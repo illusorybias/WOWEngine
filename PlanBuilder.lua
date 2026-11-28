@@ -288,7 +288,7 @@ function PB:Show()
 
         local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-        subtitle:SetText("Configure Primary Spec, Secondary Spec & Mail Strategy (|cffffd100/he plan|r | |cffffd100/he plan secondary|r).")
+        subtitle:SetText("Built for World of Warcraft: Forever — configure Primary Spec, Secondary Spec & Mail Strategy (|cffffd100/he plan|r).")
 
         local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)

@@ -84,7 +84,7 @@ function NS:GetFactionProfile()
     return {
         faction = faction or "Neutral",
         suiteName = "Neutral Core Suite",
-        plan = "Multi-Version Roster",
+        plan = "WoW Forever Roster",
         defaultWaves = {
             { wave = 1, name = "Wave 1", targetLevel = 20 },
             { wave = 2, name = "Wave 2", targetLevel = 40 },
@@ -346,7 +346,7 @@ frame:SetScript("OnEvent", function(self, event, arg1)
         NS:EnsureDB()
         local ver, _, _, iface = GetBuildInfo()
         local fp = NS:GetFactionProfile()
-        NS:Print("v" .. NS.Version .. " Unified (" .. NS.Brand .. " | " .. fp.suiteName .. " | Client " .. tostring(ver) .. " / Interface " .. tostring(iface) .. "). Type |cffffd100/he setup|r or |cffffd100/he wave|r.")
+        NS:Print("v" .. NS.Version .. " for WoW Forever (" .. NS.Brand .. " | " .. fp.suiteName .. " | Client " .. tostring(ver) .. " / Interface " .. tostring(iface) .. "). Type |cffffd100/he setup|r, |cffffd100/he plan|r, or |cffffd100/he wave|r.")
     elseif event == "PLAYER_LOGIN" then
         NS:EnsureDB()
         if NS.Roster and NS.Roster.ScanAll then

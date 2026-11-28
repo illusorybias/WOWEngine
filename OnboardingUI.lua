@@ -861,7 +861,7 @@ function OB:BuildFrame()
     p2Desc:SetPoint("TOPLEFT", p2Title, "BOTTOMLEFT", 0, -6)
     p2Desc:SetWidth(475)
     p2Desc:SetJustifyH("LEFT")
-    p2Desc:SetText("WOWEngine v1.6.0 is now a single unified addon for both Horde & Alliance with integrated IllusoryBias tools. Register your bank alt and preview your derivative naming below.")
+    p2Desc:SetText("WOWEngine for World of Warcraft: Forever — unified Horde & Alliance addon with integrated IllusoryBias tools. Register your bank alt and preview your derivative naming below.")
 
     local function StepStep2Char(delta)
         local list = NS.Roster:GetSortedVerifiedList()

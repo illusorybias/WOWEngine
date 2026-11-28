@@ -1,4 +1,5 @@
 package-as: WOWEngine
+enable-toc-creation: no
 
 ignore:
   - .github

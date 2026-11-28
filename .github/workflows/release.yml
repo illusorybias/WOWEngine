@@ -1,4 +1,4 @@
-name: Package & Publish to CurseForge
+name: Package & Publish to CurseForge (WoW Forever)
 
 on:
   push:
@@ -13,6 +13,24 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Verify WoW Forever-only TOC (Interface 16001)
+        shell: bash
+        run: |
+          if ! grep -Eq "^## Interface:\s*16001\s*$" WOWEngine.toc; then
+            echo "ERROR: WOWEngine.toc must declare strictly '## Interface: 16001'"
+            grep -i "^## Interface" WOWEngine.toc || true
+            exit 1
+          fi
+          if grep -Eiq "^## Interface-(Mainline|Classic|Vanilla|BCC|TBC|Wrath|Cata|Mists):" WOWEngine.toc; then
+            echo "ERROR: Retail/Classic flavor Interface headers are not allowed in WOWEngine.toc"
+            exit 1
+          fi
+          if ls WOWEngine_*Mainline*.toc WOWEngine_*Classic*.toc WOWEngine_*Vanilla*.toc 2>/dev/null; then
+            echo "ERROR: Flavor-specific TOC files must not exist"
+            exit 1
+          fi
+
       - name: Package and Upload to CurseForge
         uses: BigWigsMods/packager@v2
         env:

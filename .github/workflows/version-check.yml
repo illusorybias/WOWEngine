@@ -1,4 +1,4 @@
-name: WoW Version Monitor
+name: WoW Forever Version Monitor
 
 on:
   schedule:
@@ -17,7 +17,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Check live WoW versions against WOWEngine.toc
+      - name: Check live WoW Forever version against WOWEngine.toc
         id: version_check
         shell: bash
         run: |
@@ -25,53 +25,37 @@ jobs:
           echo "Current TOC: $TOC_LINE"
 
           FOREVER_VER=$(curl -s "https://us.version.battle.net/v2/products/wowf/versions" | awk -F'|' '$1=="us"{print $6}')
-          RETAIL_VER=$(curl -s "https://us.version.battle.net/v2/products/wow/versions" | awk -F'|' '$1=="us"{print $6}')
-          CLASSIC_VER=$(curl -s "https://us.version.battle.net/v2/products/wow_classic_era/versions" | awk -F'|' '$1=="us"{print $6}')
 
           to_interface() {
             echo "$1" | awk -F'.' '{printf "%d%02d%02d", $1, $2, $3}'
           }
 
           FOREVER_IFACE=$(to_interface "$FOREVER_VER")
-          RETAIL_IFACE=$(to_interface "$RETAIL_VER")
-          CLASSIC_IFACE=$(to_interface "$CLASSIC_VER")
 
-          echo "Live WoW Forever: $FOREVER_VER ($FOREVER_IFACE)"
-          echo "Live Retail: $RETAIL_VER ($RETAIL_IFACE)"
-          echo "Live Classic Era: $CLASSIC_VER ($CLASSIC_IFACE)"
+          echo "Live WoW Forever (wowf): $FOREVER_VER ($FOREVER_IFACE)"
 
           CHANGED="false"
           MISSING=""
 
           if [ -n "$FOREVER_IFACE" ] && ! echo "$TOC_LINE" | grep -q "$FOREVER_IFACE"; then
             CHANGED="true"
-            MISSING="${MISSING}WoW Forever: ${FOREVER_VER} (Interface ${FOREVER_IFACE})\n"
-          fi
-
-          if [ -n "$RETAIL_IFACE" ] && ! echo "$TOC_LINE" | grep -q "$RETAIL_IFACE"; then
-            CHANGED="true"
-            MISSING="${MISSING}Retail: ${RETAIL_VER} (Interface ${RETAIL_IFACE})\n"
-          fi
-
-          if [ -n "$CLASSIC_IFACE" ] && ! echo "$TOC_LINE" | grep -q "$CLASSIC_IFACE"; then
-            CHANGED="true"
-            MISSING="${MISSING}Classic Era: ${CLASSIC_VER} (Interface ${CLASSIC_IFACE})\n"
+            MISSING="WoW Forever (wowf): ${FOREVER_VER} (Interface ${FOREVER_IFACE})"
           fi
 
           echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
           {
             echo "missing<<EOF"
-            echo -e "$MISSING"
+            echo "$MISSING"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Open GitHub Issue if version changed
+      - name: Open GitHub Issue if WoW Forever version changed
         if: steps.version_check.outputs.changed == 'true'
         uses: actions/github-script@v8
         with:
           script: |
             const missing = `${{ steps.version_check.outputs.missing }}`.trim();
-            const title = `WoW Interface Update Detected`;
+            const title = `WoW Forever Interface Update Detected`;
             const { data: issues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -84,6 +68,6 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 title,
-                body: `A new World of Warcraft version was detected that is not in \`WOWEngine.toc\`:\n\n${missing}\nUpdate \`## Interface:\` in \`WOWEngine.toc\`, test in-game, and push a new \`v*\` tag to redeploy.`
+                body: `A new World of Warcraft: Forever (\`wowf\`) version was detected that is not in \`WOWEngine.toc\`:\n\n${missing}\n\nUpdate \`## Interface:\` in \`WOWEngine.toc\`, test in-game, and push a new \`v*\` tag to redeploy.`
               });
             }

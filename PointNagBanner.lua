@@ -61,7 +61,7 @@ PNB.ROASTS = {
     "Spend your points before the tank pulls—oh wait, the Hunter's pet already pulled.",
     "Your unspent points are collecting more dust than a Level 12 Enchanter's bank alt.",
     "Not even a Blessing of Wisdom can fix forgetting to spend your points.",
-    "You're playing Classic on Nightmare difficulty purely by ignoring your talent window.",
+    "You're playing WoW Forever on Nightmare difficulty purely by ignoring your talent window.",
     "The Flight Master flies faster than you click your talent tree.",
     "Think of it this way: every minute those points sit unspent, a Gnome gets punted.",
     "Your talents are crying in the corner like a Paladin whose bubble just expired.",

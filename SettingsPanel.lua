@@ -76,7 +76,7 @@ function SP:Init()
 
     local sub = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-    sub:SetText("Unified Horde & Alliance suite: Blizzard TOS mail & bag routing, dynamic professions, Questie wave sync, and bug reporter.")
+    sub:SetText("Built exclusively for World of Warcraft: Forever — Blizzard TOS mail & bag routing, dynamic professions, wave sync, and bug reporter.")
 
     -- Row 1: Quick Launch Buttons
     local bSetup = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
