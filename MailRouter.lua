@@ -1232,7 +1232,7 @@ function MR:StageBoEsOnly()
         if isSelf then
             NS:Print("You are currently logged into the designated AH / Disenchantable BoE recipient (self-mail blocked).")
         else
-            NS:Print("|cffff9900No Enchanter or BankAlt assigned for BoEs.|r Open |cffffd100/he setup|r -> Step 3 and check 'Enchanter: Send all AH / Disenchantable BoEs here'.")
+            NS:Print("|cffff9900No Enchanter or BankAlt assigned for BoEs.|r Open |cffffd100/he setup|r -> Step 5 and check 'Enchanter: Send all AH / Disenchantable BoEs here'.")
         end
         return 0
     end
@@ -1406,7 +1406,7 @@ function MR:StageNextBatch(explicitRecipient)
         elseif stats.skippedGrey and stats.skippedGrey > 0 then
             NS:Print(string.format("Skipped |cffffd100%d|r grey-recipe reagent(s) with no skill-up value.", stats.skippedGrey))
         elseif #missingList > 0 then
-            NS:Print("|cffff9900No recipient alt assigned for:|r " .. table.concat(missingList, ", ") .. ". Open |cffffd100/he setup|r -> Step 3 to assign alts.")
+            NS:Print("|cffff9900No recipient alt assigned for:|r " .. table.concat(missingList, ", ") .. ". Open |cffffd100/he setup|r -> Step 5 to assign alts.")
         elseif stats.keptForSelf > 0 then
             NS:Print(string.format("Nothing to mail out: kept |cff00aeff%d|r item(s) belonging to |cffffd100%s|r (a character cannot mail to themselves).", stats.keptForSelf, playerName))
         else

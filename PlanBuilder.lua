@@ -151,6 +151,7 @@ function PB:GetPlan()
     if p.secondaryCustomSpecName == nil then p.secondaryCustomSpecName = "" end
     if p.secondaryCustomSourceName == nil then p.secondaryCustomSourceName = "" end
     if p.secondaryCustomSourceUrl == nil then p.secondaryCustomSourceUrl = "" end
+    if p.levelBracket == nil then p.levelBracket = "auto" end
     if p.promptOnDualSpecUnlock == nil then p.promptOnDualSpecUnlock = (p.secondaryMode == "ask") end
     if p.secondaryConfigured == nil then p.secondaryConfigured = (p.secondaryMode ~= "ask") end
     if p.useBankAlt == nil then p.useBankAlt = true end

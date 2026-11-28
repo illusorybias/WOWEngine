@@ -2792,7 +2792,14 @@ local function GetLiveClassUnspentPoints()
 end
 
 -- Compute bonus talent points above normal (Level - 9) if WoW Forever Legacy Talented 5/5 (+5) is active
+-- Honors explicit userPlan.levelBracket override ("10-60" -> 0 shift, "5-55" -> 5 shift, "auto" -> live detection)
 local function ComputeBonusTalentPointOffset(totalSpentLive)
+    local pref = WOWEngineDB and type(WOWEngineDB.userPlan) == "table" and WOWEngineDB.userPlan.levelBracket or "auto"
+    if pref == "5-55" then
+        return 5
+    elseif pref == "10-60" then
+        return 0
+    end
     local lv = (UnitLevel and tonumber(UnitLevel("player"))) or 1
     if lv < 1 then return 0 end
     local expected = math.max(0, lv - 9)

@@ -21,7 +21,7 @@ end
 
 local function PrintHelp()
     NS:Print("=== WOWEngine v" .. NS.Version .. " for WoW Forever (IllusoryBias) Command Reference ===")
-    NS:Print("|cffffd100/he|r or |cffffd100/he setup|r (also |cffffd100/we|r, |cffffd100/wowengine|r) - Open 5-step Onboarding Wizard")
+    NS:Print("|cffffd100/he|r or |cffffd100/he setup|r (also |cffffd100/we|r, |cffffd100/wowengine|r) - Open 6-step Onboarding Wizard")
     NS:Print("|cffffd100/he plan|r / |cffffd100/he plan secondary|r - Open Playstyle & Dual-Spec Plan Builder")
     NS:Print("|cffffd100/he talent|r / |cffffd100/he talent audit|r - Show next recommended talent or run live tree audit")
     NS:Print("|cffffd100/he guide|r - Toggle In-Game Spec Guide & Reference sheet (stats, gear & native macros)")
@@ -121,7 +121,7 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 end
             end
             if count == 0 then
-                NS:Print("  No verified routes mapped yet. Open |cffffd100/he setup|r -> Step 3.")
+                NS:Print("  No verified routes mapped yet. Open |cffffd100/he setup|r -> Step 5.")
             end
         elseif cmd == "setbank" then
             NS.Roster:ScanCurrentPlayer()
@@ -855,7 +855,7 @@ local function EnsureMailButtons()
         setupBtn = CreateFrame("Button", "WOWEngineMailSetupButton", bar, "UIPanelButtonTemplate")
         setupBtn:SetText("Setup")
         setupBtn:SetScript("OnClick", function()
-            SafeOpenOnboarding("show", 3)
+            SafeOpenOnboarding("show", 5)
         end)
     elseif setupBtn:GetParent() ~= bar then
         setupBtn:SetParent(bar)

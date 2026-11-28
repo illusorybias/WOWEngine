@@ -4,7 +4,7 @@ local OB = NS.Onboarding
 local C = NS.Compat
 
 OB.currentStep = 1
-OB.totalSteps = 5
+OB.totalSteps = 6
 OB.frame = nil
 OB.customFrame = nil
 OB.customAltIndex = 1
@@ -747,8 +747,8 @@ function OB:BuildFrame()
 
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineOnboardingFrame", UIParent, template)
-    f:SetSize(535, 530)
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
+    f:SetSize(584, 540)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 26)
     f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(100)
     f:SetClampedToScreen(true)
@@ -776,26 +776,32 @@ function OB:BuildFrame()
     headerBg:SetHeight(46)
     headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.95)
 
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 16, -12)
-    title:SetText("|cff00aeffWOWEngine|r |cffffd100Setup & Onboarding Wizard|r")
-
-    local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-    f.subtitle = subtitle
-
     local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     closeBtn:SetPoint("TOPRIGHT", -4, -4)
     closeBtn:SetScript("OnClick", function() f:Hide() end)
 
-    -- Step Indicator Tabs (Clickable 1..5)
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -12)
+    title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+    title:SetJustifyH("LEFT")
+    if title.SetWordWrap then title:SetWordWrap(false) end
+    title:SetText("|cff00aeffWOWEngine|r |cffffd100Setup & Onboarding Wizard|r")
+
+    local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    subtitle:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+    subtitle:SetJustifyH("LEFT")
+    if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
+    f.subtitle = subtitle
+
+    -- Step Indicator Tabs (Clickable 1..6: Roster -> BankAlt -> Addons -> Plan Builder -> Mail -> Finish)
     f.stepTabs = {}
-    local tabNames = { "1. Scan Alts", "2. Bank & Brand", "3. Mail Routes", "4. Addons", "5. Test & Finish" }
+    local tabNames = { "1. Scan Alts", "2. BankAlt", "3. Addons", "4. Plan", "5. Mail", "6. Finish" }
     for i = 1, OB.totalSteps do
-        local tab = CreateActionButton(f, 97, 22, tabNames[i], function()
+        local tab = CreateActionButton(f, 89, 22, tabNames[i], function()
             OB:SetStep(i)
         end)
-        tab:SetPoint("TOPLEFT", 14 + (i - 1) * 102, -56)
+        tab:SetPoint("TOPLEFT", 15 + (i - 1) * 93, -56)
         f.stepTabs[i] = tab
     end
 
@@ -927,15 +933,15 @@ function OB:BuildFrame()
     p2.preview = p2Preview
 
     -- ==========================================
-    -- STEP 3: CHARACTER-FIRST DYNAMIC PROFESSION & MAIL SETUP
+    -- STEP 5: CHARACTER-FIRST DYNAMIC PROFESSION & MAIL SETUP
     -- ==========================================
     local p3 = CreateFrame("Frame", nil, content)
     p3:SetAllPoints()
-    OB.stepPanels[3] = p3
+    OB.stepPanels[5] = p3
 
     local p3Title = p3:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     p3Title:SetPoint("TOPLEFT", 14, -10)
-    p3Title:SetText("|cffffd100Step 3: Character Profession Profile & Dynamic Mail Routing|r")
+    p3Title:SetText("|cffffd100Step 5: Character Profession Profile & Dynamic Mail Routing|r")
 
     -- Character Selector Bar with "<" [Character Name] ">" buttons
     local function StepStep3Char(delta)
@@ -1176,15 +1182,15 @@ function OB:BuildFrame()
     p3.customBtn = p3CustomBtn
 
     -- ==========================================
-    -- STEP 4: ALTOHOLIC, MASTERCRAFT & SAFEGUARDS
+    -- STEP 3: ALTOHOLIC, MASTERCRAFT & SAFEGUARDS
     -- ==========================================
     local p4 = CreateFrame("Frame", nil, content)
     p4:SetAllPoints()
-    OB.stepPanels[4] = p4
+    OB.stepPanels[3] = p4
 
     local p4Title = p4:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     p4Title:SetPoint("TOPLEFT", 14, -12)
-    p4Title:SetText("|cffffd100Step 4: Addon Bridges & Blizzard TOS Safeguards|r")
+    p4Title:SetText("|cffffd100Step 3: Companion Addons & Blizzard TOS Safeguards|r")
 
     local p4Status = p4:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p4Status:SetPoint("TOPLEFT", p4Title, "BOTTOMLEFT", 0, -6)
@@ -1246,15 +1252,285 @@ function OB:BuildFrame()
     p4.modeBtn = p4ModeBtn
 
     -- ==========================================
-    -- STEP 5: LIVE TEST & FINISH
+    -- STEP 4: PLAN BUILDER (SPEC, SOURCE & LEVEL BRACKET)
+    -- ==========================================
+    local pPlan = CreateFrame("Frame", nil, content)
+    pPlan:SetAllPoints()
+    OB.stepPanels[4] = pPlan
+
+    local pPlanTitle = pPlan:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    pPlanTitle:SetPoint("TOPLEFT", 14, -10)
+    pPlanTitle:SetText("|cffffd100Step 4: Plan Builder — Spec, Guide Source & Level Bracket|r")
+
+    local function SyncAllSpecUIs()
+        if NS.TalentAdvisor and NS.TalentAdvisor.UpdateTalentHighlight then
+            pcall(function() NS.TalentAdvisor:UpdateTalentHighlight() end)
+        end
+        if NS.TalentAdvisor and NS.TalentAdvisor.fullTreeFrame and NS.TalentAdvisor.fullTreeFrame:IsShown() then
+            pcall(function() NS.TalentAdvisor:RefreshFullTreePreview() end)
+        end
+        if NS.GuideReferenceUI and NS.GuideReferenceUI.frame and NS.GuideReferenceUI.frame:IsShown() then
+            pcall(function() NS.GuideReferenceUI:Refresh() end)
+        end
+        if NS.StatCapsUI and NS.StatCapsUI.Refresh then
+            pcall(function() NS.StatCapsUI:Refresh() end)
+        end
+        if NS.PlanBuilder and NS.PlanBuilder.frame and NS.PlanBuilder.frame:IsShown() then
+            pcall(function() NS.PlanBuilder:Refresh() end)
+        end
+    end
+
+    local function SelectPlanSourceOption(srcKey)
+        NS:EnsureDB()
+        local plan = (NS.PlanBuilder and NS.PlanBuilder.GetPlan) and NS.PlanBuilder:GetPlan() or WOWEngineDB.userPlan
+        local grp = (NS.TalentAdvisor and NS.TalentAdvisor.GetActiveSpecGroup) and NS.TalentAdvisor:GetActiveSpecGroup() or 1
+        local focus, metaSrc = "PvE", nil
+        if srcKey == "CUSTOM" then
+            focus = "Custom"
+        elseif srcKey == "ILLUSORYBIAS PVP" then
+            focus = "PvP"
+        elseif srcKey == "ILLUSORYBIAS PVE RAID" then
+            focus = "PvE"
+        else
+            focus = "Meta"
+            metaSrc = srcKey
+        end
+        if type(plan) == "table" then
+            plan.completed = true
+            if grp == 2 then
+                plan.secondaryMode = focus
+                if metaSrc then plan.secondaryMetaSource = metaSrc end
+                plan.secondaryConfigured = true
+            else
+                plan.specFocus = focus
+                if metaSrc then plan.metaSource = metaSrc end
+            end
+        end
+        if NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
+            pcall(function() NS.TalentAdvisor:ApplyPlanFocus(focus, metaSrc, grp) end)
+        end
+        SyncAllSpecUIs()
+        OB:RefreshCurrentStep()
+    end
+
+    -- Row 1: Spec Selector (< [Spec X/N • SOURCE — Label] >)
+    local planPrevBtn = CreateActionButton(pPlan, 24, 24, "<", function()
+        if NS.TalentAdvisor and NS.TalentAdvisor.CycleBuild then
+            NS.TalentAdvisor:CycleBuild(-1)
+        end
+        OB:RefreshCurrentStep()
+    end)
+    planPrevBtn:SetPoint("TOPLEFT", 14, -32)
+    pPlan.prevBtn = planPrevBtn
+
+    local planNextBtn = CreateActionButton(pPlan, 24, 24, ">", function()
+        if NS.TalentAdvisor and NS.TalentAdvisor.CycleBuild then
+            NS.TalentAdvisor:CycleBuild(1)
+        end
+        OB:RefreshCurrentStep()
+    end)
+    planNextBtn:SetPoint("TOPRIGHT", -14, -32)
+    pPlan.nextBtn = planNextBtn
+
+    local planSpecBtn = CreateActionButton(pPlan, 470, 24, "Select Spec", function()
+        if NS.TalentAdvisor and NS.TalentAdvisor.CycleBuild then
+            NS.TalentAdvisor:CycleBuild(1)
+        end
+        OB:RefreshCurrentStep()
+    end)
+    planSpecBtn:ClearAllPoints()
+    planSpecBtn:SetPoint("LEFT", planPrevBtn, "RIGHT", 3, 0)
+    planSpecBtn:SetPoint("RIGHT", planNextBtn, "LEFT", -3, 0)
+    local psFS = planSpecBtn:GetFontString()
+    if psFS then
+        psFS:ClearAllPoints()
+        psFS:SetPoint("LEFT", planSpecBtn, "LEFT", 8, 0)
+        psFS:SetPoint("RIGHT", planSpecBtn, "RIGHT", -8, 0)
+        psFS:SetJustifyH("CENTER")
+        if psFS.SetWordWrap then psFS:SetWordWrap(false) end
+        if psFS.SetMaxLines then psFS:SetMaxLines(1) end
+    end
+    pPlan.specBtn = planSpecBtn
+
+    -- Row 2: Guide Source Quick Selector (Ms. Herman / IllusoryBias PvE & PvP, Third-Party Meta, Custom)
+    local srcLbl = pPlan:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    srcLbl:SetPoint("TOPLEFT", 14, -62)
+    srcLbl:SetText("|cffffd100Guide Source (Ms. Herman / IllusoryBias, Third-Party Meta, or Custom):|r")
+
+    local WIZ_SOURCES = {
+        { key = "ILLUSORYBIAS PVE RAID", label = "IB PvE / Raid" },
+        { key = "ILLUSORYBIAS PVP",      label = "IB PvP" },
+        { key = "MAXROLL.GG",            label = "Maxroll.gg" },
+        { key = "WOWFOREVERMETA.IO",     label = "ForeverMeta.io" },
+        { key = "MOBALYTICS.GG",         label = "Mobalytics.gg" },
+        { key = "ARCHON.GG",             label = "Archon.gg" },
+        { key = "WOWHEAD.COM/FOREVER",   label = "Wowhead" },
+        { key = "CUSTOM",                label = "Custom Spec" },
+    }
+    pPlan.srcBtns = {}
+    for idx, src in ipairs(WIZ_SOURCES) do
+        local row = (idx <= 4) and 0 or 1
+        local col = ((idx - 1) % 4)
+        local sb = CreateActionButton(pPlan, 128, 22, src.label, function()
+            SelectPlanSourceOption(src.key)
+        end)
+        sb:SetPoint("TOPLEFT", 14 + col * 133, -78 - row * 26)
+        pPlan.srcBtns[idx] = { btn = sb, key = src.key, label = src.label }
+    end
+
+    -- Row 3: Level Bracket Selector (Auto / Lv 10-60 Standard / Lv 5-55 Legacy Talented +5)
+    local brkLbl = pPlan:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    brkLbl:SetPoint("TOPLEFT", 14, -136)
+    brkLbl:SetText("|cffffd100Level Bracket:|r")
+
+    local BRACKET_OPTS = {
+        { id = "auto",  label = "Auto Detect",       w = 112 },
+        { id = "10-60", label = "Lv 10-60 (Std)",    w = 148 },
+        { id = "5-55",  label = "Lv 5-55 (Legacy +5)", w = 160 },
+    }
+    pPlan.bracketBtns = {}
+    local prevBrk = nil
+    for idx, bo in ipairs(BRACKET_OPTS) do
+        local bb = CreateActionButton(pPlan, bo.w, 22, bo.label, function()
+            NS:EnsureDB()
+            local plan = (NS.PlanBuilder and NS.PlanBuilder.GetPlan) and NS.PlanBuilder:GetPlan() or WOWEngineDB.userPlan
+            if type(plan) == "table" then
+                plan.levelBracket = bo.id
+            end
+            SyncAllSpecUIs()
+            OB:RefreshCurrentStep()
+        end)
+        if not prevBrk then
+            bb:SetPoint("LEFT", brkLbl, "RIGHT", 8, 0)
+        else
+            bb:SetPoint("LEFT", prevBrk, "RIGHT", 6, 0)
+        end
+        prevBrk = bb
+        pPlan.bracketBtns[idx] = { btn = bb, id = bo.id, label = bo.label }
+    end
+
+    -- Optional Compact Custom Spec Inputs Box (shown only when Custom Spec is selected)
+    local wizCustomBox = CreateFrame("Frame", nil, pPlan, template)
+    wizCustomBox:SetPoint("TOPLEFT", 14, -162)
+    wizCustomBox:SetPoint("TOPRIGHT", -14, -162)
+    wizCustomBox:SetHeight(62)
+    ApplyBlizzardBlueBackdrop(wizCustomBox, 0.92)
+
+    local wcLbl1 = wizCustomBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    wcLbl1:SetPoint("TOPLEFT", 8, -9)
+    wcLbl1:SetText("|cffffd100Spec:|r")
+    local wcName = CreateFrame("EditBox", "WOWEngineWizCustomNameEB", wizCustomBox, "InputBoxTemplate")
+    wcName:SetSize(190, 20)
+    wcName:SetPoint("LEFT", wcLbl1, "RIGHT", 8, 0)
+    wcName:SetAutoFocus(false)
+
+    local wcLbl2 = wizCustomBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    wcLbl2:SetPoint("LEFT", wcName, "RIGHT", 10, 0)
+    wcLbl2:SetText("|cffffd100Source:|r")
+    local wcSrc = CreateFrame("EditBox", "WOWEngineWizCustomSrcEB", wizCustomBox, "InputBoxTemplate")
+    wcSrc:SetSize(196, 20)
+    wcSrc:SetPoint("LEFT", wcLbl2, "RIGHT", 8, 0)
+    wcSrc:SetAutoFocus(false)
+
+    local wcLbl3 = wizCustomBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    wcLbl3:SetPoint("TOPLEFT", 8, -36)
+    wcLbl3:SetText("|cffffd100URL (Optional):|r")
+    local wcUrl = CreateFrame("EditBox", "WOWEngineWizCustomUrlEB", wizCustomBox, "InputBoxTemplate")
+    wcUrl:SetSize(392, 20)
+    wcUrl:SetPoint("LEFT", wcLbl3, "RIGHT", 8, 0)
+    wcUrl:SetAutoFocus(false)
+
+    local function SaveWizardCustomSpec(applyNow)
+        NS:EnsureDB()
+        local plan = (NS.PlanBuilder and NS.PlanBuilder.GetPlan) and NS.PlanBuilder:GetPlan() or WOWEngineDB.userPlan
+        local grp = (NS.TalentAdvisor and NS.TalentAdvisor.GetActiveSpecGroup) and NS.TalentAdvisor:GetActiveSpecGroup() or 1
+        if type(plan) == "table" then
+            if grp == 2 then
+                plan.secondaryCustomSpecName = C.Trim(wcName:GetText() or "")
+                plan.secondaryCustomSourceName = C.Trim(wcSrc:GetText() or "")
+                plan.secondaryCustomSourceUrl = C.Trim(wcUrl:GetText() or "")
+            else
+                plan.customSpecName = C.Trim(wcName:GetText() or "")
+                plan.customSourceName = C.Trim(wcSrc:GetText() or "")
+                plan.customSourceUrl = C.Trim(wcUrl:GetText() or "")
+            end
+        end
+        if applyNow then
+            SyncAllSpecUIs()
+            OB:RefreshCurrentStep()
+        end
+    end
+    for _, eb in ipairs({ wcName, wcSrc, wcUrl }) do
+        eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        eb:SetScript("OnEnterPressed", function(self) self:ClearFocus(); SaveWizardCustomSpec(true) end)
+        eb:SetScript("OnEditFocusLost", function() SaveWizardCustomSpec(true) end)
+    end
+    wizCustomBox.ebName = wcName
+    wizCustomBox.ebSrc = wcSrc
+    wizCustomBox.ebUrl = wcUrl
+    wizCustomBox:Hide()
+    pPlan.customBox = wizCustomBox
+
+    -- Live Bound GuideIndex & Companion PDF Card
+    local guideCard = CreateFrame("Frame", nil, pPlan, template)
+    guideCard:SetPoint("TOPLEFT", 14, -162)
+    guideCard:SetPoint("TOPRIGHT", -14, -162)
+    guideCard:SetPoint("BOTTOMLEFT", 14, 40)
+    guideCard:SetPoint("BOTTOMRIGHT", -14, 40)
+    ApplyBlizzardBlueBackdrop(guideCard, 0.90)
+    pPlan.guideCard = guideCard
+
+    local guideCardTxt = guideCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    guideCardTxt:SetPoint("TOPLEFT", guideCard, "TOPLEFT", 10, -8)
+    guideCardTxt:SetPoint("BOTTOMRIGHT", guideCard, "BOTTOMRIGHT", -10, 8)
+    guideCardTxt:SetJustifyH("LEFT")
+    guideCardTxt:SetJustifyV("TOP")
+    if guideCardTxt.SetWordWrap then guideCardTxt:SetWordWrap(true) end
+    pPlan.guideCardTxt = guideCardTxt
+
+    -- Bottom Quick Action Buttons inside Step 4 (well clear of outer wizard < Back / Next > footer)
+    local pPlanTreeBtn = CreateActionButton(pPlan, 114, 22, "View Full Tree", function()
+        if NS.TalentAdvisor and NS.TalentAdvisor.OpenFullTreePreview then
+            NS.TalentAdvisor:OpenFullTreePreview()
+        end
+    end)
+    pPlanTreeBtn:SetPoint("BOTTOMLEFT", 14, 10)
+
+    local pPlanGuideBtn = CreateActionButton(pPlan, 94, 22, "Spec Guide", function()
+        if NS.GuideReferenceUI and NS.GuideReferenceUI.Show then
+            NS.GuideReferenceUI:Show()
+        end
+    end)
+    pPlanGuideBtn:SetPoint("LEFT", pPlanTreeBtn, "RIGHT", 6, 0)
+
+    local pPlanAdvBtn = CreateActionButton(pPlan, 134, 22, "Full Plan Builder...", function()
+        if NS.PlanBuilder and NS.PlanBuilder.Show then
+            NS.PlanBuilder:Show()
+        end
+    end)
+    pPlanAdvBtn:SetPoint("LEFT", pPlanGuideBtn, "RIGHT", 6, 0)
+
+    local pPlanUrlBtn = CreateActionButton(pPlan, 118, 22, "Copy Source URL", function()
+        local grp = (NS.TalentAdvisor and NS.TalentAdvisor.GetActiveSpecGroup) and NS.TalentAdvisor:GetActiveSpecGroup() or 1
+        local b = (NS.TalentAdvisor and NS.TalentAdvisor.GetSelectedBuild) and NS.TalentAdvisor:GetSelectedBuild(grp) or nil
+        if NS.PlanBuilder and NS.PlanBuilder.GetSourceInfo and NS.PlanBuilder.ShowSourceUrlPopup then
+            local info = NS.PlanBuilder:GetSourceInfo(grp, b)
+            NS.PlanBuilder:ShowSourceUrlPopup(info and info.name or "Source", info and info.url or "")
+        end
+    end)
+    pPlanUrlBtn:SetPoint("BOTTOMRIGHT", -14, 10)
+    pPlan.urlBtn = pPlanUrlBtn
+
+    -- ==========================================
+    -- STEP 6: LIVE TEST & FINISH
     -- ==========================================
     local p5 = CreateFrame("Frame", nil, content)
     p5:SetAllPoints()
-    OB.stepPanels[5] = p5
+    OB.stepPanels[6] = p5
 
     local p5Title = p5:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     p5Title:SetPoint("TOPLEFT", 14, -12)
-    p5Title:SetText("|cffffd100Step 5: Run Live Step 1 Verification Tests|r")
+    p5Title:SetText("|cffffd100Step 6: Run Live Verification Tests & Finish Setup|r")
 
     local p5Desc = p5:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p5Desc:SetPoint("TOPLEFT", p5Title, "BOTTOMLEFT", 0, -6)
@@ -1440,8 +1716,8 @@ function OB:RefreshCurrentStep()
             bankStr, activeMod, WOWEngineDB.brandHandle or "Illusorybias"
         ))
 
-    elseif OB.currentStep == 3 then
-        local p3 = OB.stepPanels[3]
+    elseif OB.currentStep == 5 then
+        local p3 = OB.stepPanels[5]
         local list = NS.Roster:GetSortedVerifiedList()
         if #list == 0 then
             p3.charBanner:SetText("|cffff9900No verified characters — run Step 1 Scan|r")
@@ -1545,8 +1821,8 @@ function OB:RefreshCurrentStep()
         local customCount = #NS:GetCustomRules()
         p3.customBtn:SetText(string.format("Custom Additions (%d)...", customCount))
 
-    elseif OB.currentStep == 4 then
-        local p4 = OB.stepPanels[4]
+    elseif OB.currentStep == 3 then
+        local p4 = OB.stepPanels[3]
         local hasAlto, hasMC, hasQst, hasAuc = NS:GetCompanionAddonStatus()
         local alto = hasAlto and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
         local mc = hasMC and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
@@ -1573,8 +1849,77 @@ function OB:RefreshCurrentStep()
             p4.modeBtn:SetText("Multi-Alt: Priority (Alt #1)")
         end
 
-    elseif OB.currentStep == 5 then
-        local p5 = OB.stepPanels[5]
+    elseif OB.currentStep == 4 then
+        local pPlan = OB.stepPanels[4]
+        local ta = NS.TalentAdvisor
+        local grp = (ta and ta.GetActiveSpecGroup) and ta:GetActiveSpecGroup() or 1
+        local build = (ta and ta.GetSelectedBuild) and ta:GetSelectedBuild(grp) or nil
+        local summary = (ta and ta.GetActiveGuideSummary) and ta:GetActiveGuideSummary(build, grp) or nil
+        local plan = (NS.PlanBuilder and NS.PlanBuilder.GetPlan) and NS.PlanBuilder:GetPlan() or (WOWEngineDB and WOWEngineDB.userPlan) or {}
+
+        local activeSrcTag = (summary and (summary.sourceTag or summary.sourceLabel))
+            or (type(build) == "table" and (build.sourceTag or build.sourceName))
+            or "WOWENGINE"
+        local isCustom = (type(build) == "table" and build.isCustom) or false
+        local rotTxt = (summary and summary.rotationIndex and summary.rotationTotal)
+            and string.format("Spec %d/%d • %s", summary.rotationIndex, summary.rotationTotal, tostring(activeSrcTag))
+            or tostring(activeSrcTag)
+        local specLbl = (type(build) == "table" and build.label) or "Select Spec"
+        pPlan.specBtn:SetText(string.format("%s — %s", rotTxt, specLbl))
+
+        -- Highlight matching source button
+        for _, item in ipairs(pPlan.srcBtns or {}) do
+            local isSel = (isCustom and item.key == "CUSTOM") or ((not isCustom) and (string.upper(tostring(activeSrcTag)) == item.key))
+            item.btn:SetText((isSel and "|cff00ff00[X]|r " or "") .. item.label)
+        end
+
+        -- Highlight active Level Bracket preference
+        local curBrk = (type(plan) == "table" and plan.levelBracket) or "auto"
+        for _, item in ipairs(pPlan.bracketBtns or {}) do
+            local isSel = (curBrk == item.id)
+            item.btn:SetText((isSel and "|cff00ff00[X]|r " or "") .. item.label)
+        end
+
+        -- Toggle Custom Spec input box & cleanly adjust Guide Card top anchor (zero overlap)
+        pPlan.guideCard:ClearAllPoints()
+        pPlan.guideCard:SetPoint("BOTTOMLEFT", pPlan, "BOTTOMLEFT", 14, 40)
+        pPlan.guideCard:SetPoint("BOTTOMRIGHT", pPlan, "BOTTOMRIGHT", -14, 40)
+        if isCustom then
+            pPlan.customBox:Show()
+            pPlan.guideCard:SetPoint("TOPLEFT", pPlan, "TOPLEFT", 14, -230)
+            pPlan.guideCard:SetPoint("TOPRIGHT", pPlan, "TOPRIGHT", -14, -230)
+            local cName = (grp == 2) and (plan.secondaryCustomSpecName or "") or (plan.customSpecName or "")
+            local cSrc = (grp == 2) and (plan.secondaryCustomSourceName or "") or (plan.customSourceName or "")
+            local cUrl = (grp == 2) and (plan.secondaryCustomSourceUrl or "") or (plan.customSourceUrl or "")
+            if not pPlan.customBox.ebName:HasFocus() then pPlan.customBox.ebName:SetText(cName) end
+            if not pPlan.customBox.ebSrc:HasFocus() then pPlan.customBox.ebSrc:SetText(cSrc) end
+            if not pPlan.customBox.ebUrl:HasFocus() then pPlan.customBox.ebUrl:SetText(cUrl) end
+        else
+            pPlan.customBox:Hide()
+            pPlan.guideCard:SetPoint("TOPLEFT", pPlan, "TOPLEFT", 14, -162)
+            pPlan.guideCard:SetPoint("TOPRIGHT", pPlan, "TOPRIGHT", -14, -162)
+        end
+
+        local slotPart = (summary and summary.slot and summary.slot ~= "") and ("  |  Slot: |cff00ff00" .. tostring(summary.slot) .. "|r") or ""
+        local pdfTxt = (summary and (summary.pdfFile or summary.pdf)) or "(None)"
+        local urlTxt = (summary and summary.url and summary.url ~= "") and summary.url or "(Local / No external URL)"
+        local noteTxt = (summary and summary.notes and summary.notes ~= "") and ("\n|cff88ff88Notes:|r " .. tostring(summary.notes)) or ""
+        pPlan.guideCardTxt:SetText(string.format(
+            "|cff00aeffTracked Guide Binding (Group %d — Saved Automatically):|r\n" ..
+            "  |cffffd100Source Tag:|r %s[%s]|r   |   |cffffd100Role:|r %s%s\n" ..
+            "  |cffffd100Point Split:|r |cff00ff00%s|r   |   |cffffd100Level Bracket:|r |cff88ccff%s|r\n" ..
+            "  |cffffd100Companion PDF:|r |cffd8e4f5%s|r\n" ..
+            "  |cffffd100Source URL:|r |cff4dc3ff%s|r%s",
+            grp,
+            tostring((summary and summary.sourceColor) or "|cff00aeff"), tostring(activeSrcTag),
+            tostring((type(build) == "table" and build.role) or "DPS"), slotPart,
+            tostring((summary and summary.allocation) or "51/51"),
+            tostring((summary and summary.bracketLabel) or "Lv 10-60"),
+            tostring(pdfTxt), tostring(urlTxt), noteTxt
+        ))
+
+    elseif OB.currentStep == 6 then
+        local p5 = OB.stepPanels[6]
         local rules = NS:GetActiveRules()
         local mappedCats = 0
         for _, cat in ipairs(NS.CATEGORIES) do
@@ -1584,9 +1929,16 @@ function OB:RefreshCurrentStep()
             end
         end
         local customCount = #NS:GetCustomRules()
+        local ta = NS.TalentAdvisor
+        local b = (ta and ta.GetSelectedBuild) and ta:GetSelectedBuild() or nil
+        local sum = (ta and ta.GetActiveGuideSummary) and ta:GetActiveGuideSummary(b) or nil
+        local specLine = (b and sum)
+            and string.format("\nActive Plan: |cffffd100%s|r  |cff00aeff[%s]|r  |cff88ccff[%s]|r",
+                tostring(b.label or "Spec"), tostring(sum.sourceTag or "WOWENGINE"), tostring(sum.bracketLabel or "Lv 10-60"))
+            or ""
         p5.readyText:SetText(string.format(
-            "Status: |cff00ff00%d|r verified alts | |cff00ff00%d|r categories mapped | |cff00ff00%d|r custom additions.\nClick |cffffd100Finish Setup|r once your mailbox test sends cleanly.",
-            NS.Roster:GetVerifiedCount(), mappedCats, customCount
+            "Status: |cff00ff00%d|r verified alts | |cff00ff00%d|r categories mapped | |cff00ff00%d|r custom additions.%s\nClick |cffffd100Finish Setup|r once your mailbox test sends cleanly.",
+            NS.Roster:GetVerifiedCount(), mappedCats, customCount, specLine
         ))
     end
 end
