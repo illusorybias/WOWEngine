@@ -309,6 +309,14 @@ function MR:ResolveCategoryForItem(itemLink, itemID, bagQuality, bag, slot)
         return "Bags", itemName
     end
 
+    -- Check Recipe / Pattern / Schematic / Formula / Plans / Manual / Design BEFORE Armor/Weapon
+    -- and BEFORE Trade Goods so items like "Pattern: Azure Silk Cloak" or "Plans: Thorium Boots"
+    -- are routed by learnable/upcoming recipe status instead of misclassified as Cloth/Ore/Leather.
+    local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+    if classID == recipeClassID or itemType == "Recipe" or (MR.IsRecipeItemName and MR:IsRecipeItemName(itemName)) then
+        return "Recipe", itemName
+    end
+
     -- Check Armor & Weapons BEFORE trade-good name matching so BoE gear like
     -- "Rigid Leather Belt", "Linen Boots", "Jade Sword", or "Scale Bracers" is NEVER
     -- hijacked as Leather/Cloth/Ore.
@@ -405,8 +413,47 @@ local function FindFirstEmptyMailSlot(maxAttach)
 end
 
 -- ============================================================
--- FIRST AID LINEN CLOTH PRIORITY (< 80) & GREY-RECIPE EVALUATOR
+-- SKILL-AWARE NEXT-IN-LINE MATERIAL ROUTER & RECIPE SORTER
+-- (100% Blizzard TOS Compliant & Nil-Safe — WoW Forever 16001)
 -- ============================================================
+
+MR.RECIPE_UPCOMING_WINDOW = 50
+
+local RECIPE_PREFIXES = {
+    "pattern:", "plans:", "schematic:", "formula:", "recipe:", "manual:",
+    "design:", "technique:", "expert first aid", "expert fishing", "expert cookbook",
+}
+
+local KNOWN_PROFS_LOWER = {
+    ["herbalism"]      = "Herbalism",
+    ["alchemy"]        = "Alchemy",
+    ["enchanting"]     = "Enchanting",
+    ["mining"]         = "Mining",
+    ["blacksmithing"]  = "Blacksmithing",
+    ["engineering"]    = "Engineering",
+    ["jewelcrafting"]  = "Jewelcrafting",
+    ["leatherworking"] = "Leatherworking",
+    ["skinning"]       = "Skinning",
+    ["tailoring"]      = "Tailoring",
+    ["inscription"]    = "Inscription",
+    ["cooking"]        = "Cooking",
+    ["fishing"]        = "Fishing",
+    ["first aid"]      = "First Aid",
+}
+
+local PROF_TO_MAIL_CAT = {
+    Tailoring      = "Cloth",
+    Leatherworking = "Leather",
+    Skinning       = "Leather",
+    Alchemy        = "Herb",
+    Herbalism      = "Herb",
+    Inscription    = "Herb",
+    Blacksmithing  = "Ore",
+    Engineering    = "Ore",
+    Jewelcrafting  = "Ore",
+    Mining         = "Ore",
+    Enchanting     = "Enchanting",
+}
 
 local CATEGORY_CRAFT_PROFS = {
     Cloth      = { "Tailoring" },
@@ -416,94 +463,178 @@ local CATEGORY_CRAFT_PROFS = {
     Enchanting = { "Enchanting" },
 }
 
--- Classic / WoW Forever skill ranks where common crafting reagents turn grey (no skill-up value)
-local REAGENT_GREY_SKILL_BY_ID = {
-    -- Cloth (Tailoring)
-    [2589]  = 100, -- Linen Cloth
-    [2592]  = 150, -- Wool Cloth
-    [4306]  = 215, -- Silk Cloth
-    [4338]  = 275, -- Mageweave Cloth
-    -- Ore / Stone / Bars
-    [2835]  = 65,  -- Rough Stone
-    [2770]  = 100, -- Copper Ore
-    [2840]  = 100, -- Copper Bar
-    [2836]  = 125, -- Coarse Stone
-    [2771]  = 155, -- Tin Ore
-    [2841]  = 155, -- Bronze Bar
-    [2775]  = 175, -- Silver Ore
-    [2842]  = 175, -- Silver Bar
-    [2838]  = 185, -- Heavy Stone
-    [2772]  = 205, -- Iron Ore
-    [3575]  = 205, -- Iron Bar
-    [7912]  = 250, -- Solid Stone
-    [3858]  = 265, -- Mithril Ore
-    [3860]  = 265, -- Mithril Bar
+-- WoW: Forever (Lv 1-60 / 1-300) material brackets: { minSkill, maxSkill, profs = { { prof, minSkill, maxSkill, isSub, linenFAPriority } } }
+local function MakeSingleProfTier(profList, minSk, maxSk)
+    local out = {}
+    for _, p in ipairs(profList) do
+        table.insert(out, { prof = p, minSkill = minSk, maxSkill = maxSk, isSub = false })
+    end
+    return { minSkill = minSk, maxSkill = maxSk, profs = out }
+end
+
+local TIER_CLOTH_LINEN     = { minSkill = 1,   maxSkill = 100, profs = { { prof = "First Aid", minSkill = 0,   maxSkill = 80,  isSub = true, linenFAPriority = true }, { prof = "Tailoring", minSkill = 1,   maxSkill = 100, isSub = false } } }
+local TIER_CLOTH_WOOL      = { minSkill = 75,  maxSkill = 150, profs = { { prof = "Tailoring", minSkill = 75,  maxSkill = 150, isSub = false }, { prof = "First Aid", minSkill = 75,  maxSkill = 150, isSub = true } } }
+local TIER_CLOTH_SILK      = { minSkill = 125, maxSkill = 225, profs = { { prof = "Tailoring", minSkill = 125, maxSkill = 215, isSub = false }, { prof = "First Aid", minSkill = 150, maxSkill = 225, isSub = true } } }
+local TIER_CLOTH_MAGEWEAVE = { minSkill = 200, maxSkill = 275, profs = { { prof = "Tailoring", minSkill = 200, maxSkill = 275, isSub = false }, { prof = "First Aid", minSkill = 225, maxSkill = 260, isSub = true } } }
+local TIER_CLOTH_RUNECLOTH = { minSkill = 250, maxSkill = 300, profs = { { prof = "Tailoring", minSkill = 250, maxSkill = 300, isSub = false }, { prof = "First Aid", minSkill = 260, maxSkill = 300, isSub = true } } }
+local TIER_CLOTH_FELCLOTH  = MakeSingleProfTier({ "Tailoring" }, 265, 300)
+local TIER_CLOTH_MOONCLOTH = MakeSingleProfTier({ "Tailoring" }, 250, 300)
+
+local TIER_BOLT_LINEN      = MakeSingleProfTier({ "Tailoring" }, 1,   100)
+local TIER_BOLT_WOOL       = MakeSingleProfTier({ "Tailoring" }, 75,  150)
+local TIER_BOLT_SILK       = MakeSingleProfTier({ "Tailoring" }, 125, 215)
+local TIER_BOLT_MAGEWEAVE  = MakeSingleProfTier({ "Tailoring" }, 200, 275)
+local TIER_BOLT_RUNECLOTH  = MakeSingleProfTier({ "Tailoring" }, 250, 300)
+
+local TIER_LEATHER_SCRAPS  = MakeSingleProfTier({ "Leatherworking" }, 1,   55)
+local TIER_LEATHER_LIGHT   = MakeSingleProfTier({ "Leatherworking" }, 1,   115)
+local TIER_LEATHER_MEDIUM  = MakeSingleProfTier({ "Leatherworking" }, 85,  175)
+local TIER_LEATHER_HEAVY   = MakeSingleProfTier({ "Leatherworking" }, 150, 230)
+local TIER_LEATHER_THICK   = MakeSingleProfTier({ "Leatherworking" }, 200, 280)
+local TIER_LEATHER_RUGGED  = MakeSingleProfTier({ "Leatherworking" }, 250, 300)
+local TIER_LEATHER_ENDGAME = MakeSingleProfTier({ "Leatherworking" }, 275, 300)
+
+local ORE_CRAFT_PROFS      = { "Blacksmithing", "Engineering", "Jewelcrafting", "Mining" }
+local BAR_CRAFT_PROFS      = { "Blacksmithing", "Engineering", "Jewelcrafting" }
+local TIER_STONE_ROUGH     = MakeSingleProfTier(BAR_CRAFT_PROFS, 1,   65)
+local TIER_ORE_COPPER      = MakeSingleProfTier(ORE_CRAFT_PROFS, 1,   100)
+local TIER_BAR_COPPER      = MakeSingleProfTier(BAR_CRAFT_PROFS, 1,   100)
+local TIER_STONE_COARSE    = MakeSingleProfTier(BAR_CRAFT_PROFS, 65,  125)
+local TIER_ORE_TIN         = MakeSingleProfTier(ORE_CRAFT_PROFS, 65,  155)
+local TIER_BAR_BRONZE      = MakeSingleProfTier(BAR_CRAFT_PROFS, 65,  155)
+local TIER_ORE_SILVER      = MakeSingleProfTier(ORE_CRAFT_PROFS, 75,  175)
+local TIER_BAR_SILVER      = MakeSingleProfTier(BAR_CRAFT_PROFS, 75,  175)
+local TIER_STONE_HEAVY     = MakeSingleProfTier(BAR_CRAFT_PROFS, 125, 185)
+local TIER_ORE_IRON        = MakeSingleProfTier(ORE_CRAFT_PROFS, 125, 205)
+local TIER_BAR_IRON        = MakeSingleProfTier(BAR_CRAFT_PROFS, 125, 205)
+local TIER_ORE_GOLD        = MakeSingleProfTier(ORE_CRAFT_PROFS, 155, 225)
+local TIER_BAR_GOLD        = MakeSingleProfTier(BAR_CRAFT_PROFS, 155, 225)
+local TIER_STONE_SOLID     = MakeSingleProfTier(BAR_CRAFT_PROFS, 175, 250)
+local TIER_ORE_MITHRIL     = MakeSingleProfTier(ORE_CRAFT_PROFS, 175, 265)
+local TIER_BAR_MITHRIL     = MakeSingleProfTier(BAR_CRAFT_PROFS, 175, 265)
+local TIER_ORE_TRUESILVER  = MakeSingleProfTier(ORE_CRAFT_PROFS, 230, 285)
+local TIER_BAR_TRUESILVER  = MakeSingleProfTier(BAR_CRAFT_PROFS, 230, 285)
+local TIER_STONE_DENSE     = MakeSingleProfTier(BAR_CRAFT_PROFS, 250, 300)
+local TIER_ORE_THORIUM     = MakeSingleProfTier(ORE_CRAFT_PROFS, 245, 300)
+local TIER_BAR_THORIUM     = MakeSingleProfTier(BAR_CRAFT_PROFS, 245, 300)
+local TIER_ORE_ENDGAME     = MakeSingleProfTier(ORE_CRAFT_PROFS, 275, 300)
+local TIER_BAR_ENDGAME     = MakeSingleProfTier(BAR_CRAFT_PROFS, 275, 300)
+
+local HERB_CRAFT_PROFS     = { "Alchemy", "Inscription" }
+local TIER_HERB_T1         = MakeSingleProfTier(HERB_CRAFT_PROFS, 1,   85)
+local TIER_HERB_T2         = MakeSingleProfTier(HERB_CRAFT_PROFS, 15,  105)
+local TIER_HERB_T3         = MakeSingleProfTier(HERB_CRAFT_PROFS, 50,  135)
+local TIER_HERB_T4         = MakeSingleProfTier(HERB_CRAFT_PROFS, 85,  165)
+local TIER_HERB_T5         = MakeSingleProfTier(HERB_CRAFT_PROFS, 115, 200)
+local TIER_HERB_T6         = MakeSingleProfTier(HERB_CRAFT_PROFS, 150, 230)
+local TIER_HERB_T7         = MakeSingleProfTier(HERB_CRAFT_PROFS, 185, 260)
+local TIER_HERB_T8         = MakeSingleProfTier(HERB_CRAFT_PROFS, 210, 285)
+local TIER_HERB_T9         = MakeSingleProfTier(HERB_CRAFT_PROFS, 245, 300)
+
+local TIER_ENCH_T1         = MakeSingleProfTier({ "Enchanting" }, 1,   125)
+local TIER_ENCH_T1B        = MakeSingleProfTier({ "Enchanting" }, 70,  150)
+local TIER_ENCH_T2         = MakeSingleProfTier({ "Enchanting" }, 100, 185)
+local TIER_ENCH_T2B        = MakeSingleProfTier({ "Enchanting" }, 135, 200)
+local TIER_ENCH_T3         = MakeSingleProfTier({ "Enchanting" }, 150, 235)
+local TIER_ENCH_T3B        = MakeSingleProfTier({ "Enchanting" }, 175, 250)
+local TIER_ENCH_T4         = MakeSingleProfTier({ "Enchanting" }, 200, 280)
+local TIER_ENCH_T4B        = MakeSingleProfTier({ "Enchanting" }, 225, 290)
+local TIER_ENCH_T5         = MakeSingleProfTier({ "Enchanting" }, 250, 300)
+
+local REAGENT_TIER_BY_ID = {
+    -- Raw Cloth & Bolts
+    [2589]  = TIER_CLOTH_LINEN,     [2592]  = TIER_CLOTH_WOOL,      [4306]  = TIER_CLOTH_SILK,
+    [4338]  = TIER_CLOTH_MAGEWEAVE, [14047] = TIER_CLOTH_RUNECLOTH, [14256] = TIER_CLOTH_FELCLOTH,
+    [14342] = TIER_CLOTH_MOONCLOTH,
+    [2996]  = TIER_BOLT_LINEN,      [2997]  = TIER_BOLT_WOOL,       [4305]  = TIER_BOLT_SILK,
+    [4339]  = TIER_BOLT_MAGEWEAVE,  [14048] = TIER_BOLT_RUNECLOTH,
     -- Leather / Hides
-    [2934]  = 55,  -- Ruined Leather Scraps
-    [2318]  = 115, -- Light Leather
-    [783]   = 115, -- Light Hide
-    [2319]  = 175, -- Medium Leather
-    [4232]  = 175, -- Medium Hide
-    [4234]  = 230, -- Heavy Leather
-    [4235]  = 230, -- Heavy Hide
-    [4304]  = 280, -- Thick Leather
-    [8169]  = 280, -- Thick Hide
-    -- Herbs (Alchemy)
-    [2447]  = 85,  -- Peacebloom
-    [765]   = 85,  -- Silverleaf
-    [2449]  = 105, -- Earthroot
-    [785]   = 135, -- Mageroyal
-    [2450]  = 135, -- Briarthorn
-    [2453]  = 165, -- Bruiseweed
-    [3820]  = 165, -- Stranglekelp
-    [3355]  = 200, -- Wild Steelbloom
-    [3356]  = 200, -- Kingsblood
+    [2934]  = TIER_LEATHER_SCRAPS,  [2318]  = TIER_LEATHER_LIGHT,   [783]   = TIER_LEATHER_LIGHT,
+    [2319]  = TIER_LEATHER_MEDIUM,  [4232]  = TIER_LEATHER_MEDIUM,  [4234]  = TIER_LEATHER_HEAVY,
+    [4235]  = TIER_LEATHER_HEAVY,   [4304]  = TIER_LEATHER_THICK,   [8169]  = TIER_LEATHER_THICK,
+    [8170]  = TIER_LEATHER_RUGGED,  [8171]  = TIER_LEATHER_RUGGED,  [15417] = TIER_LEATHER_ENDGAME,
+    [17012] = TIER_LEATHER_ENDGAME, [15416] = TIER_LEATHER_ENDGAME,
+    -- Ore / Stone / Bars
+    [2835]  = TIER_STONE_ROUGH,     [2770]  = TIER_ORE_COPPER,      [2840]  = TIER_BAR_COPPER,
+    [2836]  = TIER_STONE_COARSE,    [2771]  = TIER_ORE_TIN,         [2841]  = TIER_BAR_BRONZE,
+    [2775]  = TIER_ORE_SILVER,      [2842]  = TIER_BAR_SILVER,      [2838]  = TIER_STONE_HEAVY,
+    [2772]  = TIER_ORE_IRON,        [3575]  = TIER_BAR_IRON,        [2776]  = TIER_ORE_GOLD,
+    [3577]  = TIER_BAR_GOLD,        [7912]  = TIER_STONE_SOLID,     [3858]  = TIER_ORE_MITHRIL,
+    [3860]  = TIER_BAR_MITHRIL,     [7911]  = TIER_ORE_TRUESILVER,  [6037]  = TIER_BAR_TRUESILVER,
+    [12365] = TIER_STONE_DENSE,     [10620] = TIER_ORE_THORIUM,     [12359] = TIER_BAR_THORIUM,
+    [11370] = TIER_ORE_ENDGAME,     [11371] = TIER_BAR_ENDGAME,     [12360] = TIER_BAR_ENDGAME,
+    -- Herbs
+    [2447]  = TIER_HERB_T1,  [765]   = TIER_HERB_T1,  [2449]  = TIER_HERB_T2,
+    [785]   = TIER_HERB_T3,  [2450]  = TIER_HERB_T3,  [2452]  = TIER_HERB_T3,
+    [2453]  = TIER_HERB_T4,  [3820]  = TIER_HERB_T4,  [3355]  = TIER_HERB_T5,
+    [3369]  = TIER_HERB_T5,  [3356]  = TIER_HERB_T5,  [3357]  = TIER_HERB_T6,
+    [3818]  = TIER_HERB_T6,  [3821]  = TIER_HERB_T6,  [3358]  = TIER_HERB_T7,
+    [3819]  = TIER_HERB_T7,  [4625]  = TIER_HERB_T7,  [8831]  = TIER_HERB_T8,
+    [8836]  = TIER_HERB_T8,  [8838]  = TIER_HERB_T8,  [8839]  = TIER_HERB_T8,
+    [8845]  = TIER_HERB_T8,  [8846]  = TIER_HERB_T9,  [13464] = TIER_HERB_T9,
+    [13463] = TIER_HERB_T9,  [13465] = TIER_HERB_T9,  [13466] = TIER_HERB_T9,
+    [13467] = TIER_HERB_T9,  [13468] = TIER_HERB_T9,
     -- Enchanting
-    [10940] = 125, -- Strange Dust
-    [10938] = 125, -- Lesser Magic Essence
-    [11083] = 185, -- Soul Dust
-    [10998] = 185, -- Lesser Astral Essence
-    [11137] = 235, -- Vision Dust
-    [11134] = 235, -- Lesser Mystic Essence
+    [10940] = TIER_ENCH_T1,  [10938] = TIER_ENCH_T1,  [10939] = TIER_ENCH_T1B,
+    [11083] = TIER_ENCH_T2,  [10998] = TIER_ENCH_T2,  [11082] = TIER_ENCH_T2B,
+    [11137] = TIER_ENCH_T3,  [11134] = TIER_ENCH_T3,  [11135] = TIER_ENCH_T3B,
+    [11176] = TIER_ENCH_T4,  [11174] = TIER_ENCH_T4,  [11175] = TIER_ENCH_T4B,
+    [16204] = TIER_ENCH_T5,  [16202] = TIER_ENCH_T5,  [16203] = TIER_ENCH_T5,
+    [14344] = TIER_ENCH_T5,  [20725] = TIER_ENCH_T5,
 }
 
-local REAGENT_GREY_SKILL_BY_NAME = {
-    ["linen cloth"] = 100,
-    ["wool cloth"] = 150,
-    ["silk cloth"] = 215,
-    ["mageweave cloth"] = 275,
-    ["rough stone"] = 65,
-    ["copper ore"] = 100,
-    ["copper bar"] = 100,
-    ["coarse stone"] = 125,
-    ["tin ore"] = 155,
-    ["bronze bar"] = 155,
-    ["heavy stone"] = 185,
-    ["iron ore"] = 205,
-    ["iron bar"] = 205,
-    ["solid stone"] = 250,
-    ["mithril ore"] = 265,
-    ["mithril bar"] = 265,
-    ["ruined leather scraps"] = 55,
-    ["light leather"] = 115,
-    ["light hide"] = 115,
-    ["medium leather"] = 175,
-    ["medium hide"] = 175,
-    ["heavy leather"] = 230,
-    ["heavy hide"] = 230,
-    ["thick leather"] = 280,
-    ["thick hide"] = 280,
-    ["peacebloom"] = 85,
-    ["silverleaf"] = 85,
-    ["earthroot"] = 105,
-    ["mageroyal"] = 135,
-    ["briarthorn"] = 135,
-    ["bruiseweed"] = 165,
-    ["stranglekelp"] = 165,
-    ["strange dust"] = 125,
-    ["soul dust"] = 185,
-    ["vision dust"] = 235,
+local REAGENT_TIER_BY_NAME = {
+    ["linen cloth"] = TIER_CLOTH_LINEN, ["wool cloth"] = TIER_CLOTH_WOOL, ["silk cloth"] = TIER_CLOTH_SILK,
+    ["mageweave cloth"] = TIER_CLOTH_MAGEWEAVE, ["runecloth"] = TIER_CLOTH_RUNECLOTH,
+    ["felcloth"] = TIER_CLOTH_FELCLOTH, ["mooncloth"] = TIER_CLOTH_MOONCLOTH,
+    ["bolt of linen cloth"] = TIER_BOLT_LINEN, ["bolt of woolen cloth"] = TIER_BOLT_WOOL,
+    ["bolt of silk cloth"] = TIER_BOLT_SILK, ["bolt of mageweave"] = TIER_BOLT_MAGEWEAVE,
+    ["bolt of runecloth"] = TIER_BOLT_RUNECLOTH,
+    ["ruined leather scraps"] = TIER_LEATHER_SCRAPS, ["light leather"] = TIER_LEATHER_LIGHT, ["light hide"] = TIER_LEATHER_LIGHT,
+    ["medium leather"] = TIER_LEATHER_MEDIUM, ["medium hide"] = TIER_LEATHER_MEDIUM,
+    ["heavy leather"] = TIER_LEATHER_HEAVY, ["heavy hide"] = TIER_LEATHER_HEAVY,
+    ["thick leather"] = TIER_LEATHER_THICK, ["thick hide"] = TIER_LEATHER_THICK,
+    ["rugged leather"] = TIER_LEATHER_RUGGED, ["rugged hide"] = TIER_LEATHER_RUGGED,
+    ["devilsaur leather"] = TIER_LEATHER_ENDGAME, ["core leather"] = TIER_LEATHER_ENDGAME,
+    ["rough stone"] = TIER_STONE_ROUGH, ["copper ore"] = TIER_ORE_COPPER, ["copper bar"] = TIER_BAR_COPPER,
+    ["coarse stone"] = TIER_STONE_COARSE, ["tin ore"] = TIER_ORE_TIN, ["bronze bar"] = TIER_BAR_BRONZE,
+    ["silver ore"] = TIER_ORE_SILVER, ["silver bar"] = TIER_BAR_SILVER, ["heavy stone"] = TIER_STONE_HEAVY,
+    ["iron ore"] = TIER_ORE_IRON, ["iron bar"] = TIER_BAR_IRON, ["gold ore"] = TIER_ORE_GOLD, ["gold bar"] = TIER_BAR_GOLD,
+    ["solid stone"] = TIER_STONE_SOLID, ["mithril ore"] = TIER_ORE_MITHRIL, ["mithril bar"] = TIER_BAR_MITHRIL,
+    ["truesilver ore"] = TIER_ORE_TRUESILVER, ["truesilver bar"] = TIER_BAR_TRUESILVER,
+    ["dense stone"] = TIER_STONE_DENSE, ["thorium ore"] = TIER_ORE_THORIUM, ["thorium bar"] = TIER_BAR_THORIUM,
+    ["dark iron ore"] = TIER_ORE_ENDGAME, ["dark iron bar"] = TIER_BAR_ENDGAME, ["arcanite bar"] = TIER_BAR_ENDGAME,
+    ["peacebloom"] = TIER_HERB_T1, ["silverleaf"] = TIER_HERB_T1, ["earthroot"] = TIER_HERB_T2,
+    ["mageroyal"] = TIER_HERB_T3, ["briarthorn"] = TIER_HERB_T3, ["swiftthistle"] = TIER_HERB_T3,
+    ["bruiseweed"] = TIER_HERB_T4, ["stranglekelp"] = TIER_HERB_T4, ["wild steelbloom"] = TIER_HERB_T5,
+    ["grave moss"] = TIER_HERB_T5, ["kingsblood"] = TIER_HERB_T5, ["liferoot"] = TIER_HERB_T6,
+    ["fadeleaf"] = TIER_HERB_T6, ["goldthorn"] = TIER_HERB_T6, ["khadgar's whisker"] = TIER_HERB_T7,
+    ["wintersbite"] = TIER_HERB_T7, ["firebloom"] = TIER_HERB_T7, ["purple lotus"] = TIER_HERB_T8,
+    ["arthas' tears"] = TIER_HERB_T8, ["sungrass"] = TIER_HERB_T8, ["blindweed"] = TIER_HERB_T8,
+    ["ghost mushroom"] = TIER_HERB_T8, ["gromsblood"] = TIER_HERB_T9, ["golden sansam"] = TIER_HERB_T9,
+    ["dreamfoil"] = TIER_HERB_T9, ["mountain silversage"] = TIER_HERB_T9, ["plaguebloom"] = TIER_HERB_T9,
+    ["icecap"] = TIER_HERB_T9, ["black lotus"] = TIER_HERB_T9,
+    ["strange dust"] = TIER_ENCH_T1, ["lesser magic essence"] = TIER_ENCH_T1, ["greater magic essence"] = TIER_ENCH_T1B,
+    ["soul dust"] = TIER_ENCH_T2, ["lesser astral essence"] = TIER_ENCH_T2, ["greater astral essence"] = TIER_ENCH_T2B,
+    ["vision dust"] = TIER_ENCH_T3, ["lesser mystic essence"] = TIER_ENCH_T3, ["greater mystic essence"] = TIER_ENCH_T3B,
+    ["dream dust"] = TIER_ENCH_T4, ["lesser nether essence"] = TIER_ENCH_T4, ["greater nether essence"] = TIER_ENCH_T4B,
+    ["illusion dust"] = TIER_ENCH_T5, ["lesser eternal essence"] = TIER_ENCH_T5, ["greater eternal essence"] = TIER_ENCH_T5,
+    ["large brilliant shard"] = TIER_ENCH_T5, ["nexus crystal"] = TIER_ENCH_T5,
 }
+
+-- Legacy ceiling lookup retained for backward compatibility with IsReagentGreyForTarget
+local REAGENT_GREY_SKILL_BY_ID = {}
+local REAGENT_GREY_SKILL_BY_NAME = {}
+for idKey, tierObj in pairs(REAGENT_TIER_BY_ID) do
+    if type(tierObj) == "table" and tierObj.maxSkill then
+        REAGENT_GREY_SKILL_BY_ID[idKey] = tierObj.maxSkill
+    end
+end
+for nKey, tierObj in pairs(REAGENT_TIER_BY_NAME) do
+    if type(tierObj) == "table" and tierObj.maxSkill then
+        REAGENT_GREY_SKILL_BY_NAME[nKey] = tierObj.maxSkill
+    end
+end
 
 local BOLT_OF_CLOTH_IDS = {
     [2996]  = true, -- Bolt of Linen Cloth
@@ -539,6 +670,698 @@ function MR:IsLinenClothItem(itemID, itemName)
         return string.lower(C.Trim(itemName)) == "linen cloth"
     end
     return false
+end
+
+function MR:GetMaterialTierSpec(itemID, itemName, cat)
+    local numID = tonumber(itemID)
+    if numID and REAGENT_TIER_BY_ID[numID] then
+        return REAGENT_TIER_BY_ID[numID]
+    end
+    if itemName and not C.IsSecret(itemName) then
+        local low = string.lower(C.Trim(tostring(itemName)))
+        if REAGENT_TIER_BY_NAME[low] then
+            return REAGENT_TIER_BY_NAME[low]
+        end
+    end
+    if cat and CATEGORY_CRAFT_PROFS[cat] then
+        return MakeSingleProfTier(CATEGORY_CRAFT_PROFS[cat], 1, 300)
+    end
+    return nil
+end
+
+-- Nil-safe profession skill lookup across live player APIs, RosterScanner, Altoholic/DataStore, and planned profiles
+-- Returns: skillRank (number|nil), isLearned (bool), isPlanned (bool)
+function MR:GetCharacterProfessionSkill(charName, profName)
+    if not charName or not profName then return nil, false, false end
+    local wantLow = string.lower(tostring(profName))
+
+    if C.IsCurrentPlayer(charName) then
+        if C.GetPlayerProfessions then
+            local okP, pTbl = pcall(C.GetPlayerProfessions)
+            if okP and type(pTbl) == "table" then
+                for k, v in pairs(pTbl) do
+                    if type(k) == "string" and string.lower(k) == wantLow then
+                        return tonumber(v) or 1, true, false
+                    end
+                end
+            end
+        end
+        if C.GetPlayerSubProfessions then
+            local okS, sTbl = pcall(C.GetPlayerSubProfessions)
+            if okS and type(sTbl) == "table" then
+                for k, v in pairs(sTbl) do
+                    if type(k) == "string" and string.lower(k) == wantLow then
+                        return tonumber(v) or 1, true, false
+                    end
+                end
+            end
+        end
+    end
+
+    local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or {}
+    local exact = (NS and NS.Roster and NS.Roster.FindVerifiedName) and NS.Roster:FindVerifiedName(charName) or charName
+    local info = type(roster) == "table" and roster[exact] or nil
+
+    if type(info) == "table" then
+        if type(info.professions) == "table" then
+            for k, v in pairs(info.professions) do
+                if type(k) == "string" and string.lower(k) == wantLow then
+                    return tonumber(v) or 1, true, false
+                end
+            end
+        end
+        if type(info.subProfessions) == "table" then
+            for k, v in pairs(info.subProfessions) do
+                if type(k) == "string" and string.lower(k) == wantLow then
+                    return tonumber(v) or 1, true, false
+                end
+            end
+        end
+        -- Special case: First Aid defaults to 0 (< 80) on own scanned characters without First Aid yet
+        if wantLow == "first aid" and (info.source == "login" or type(info.subProfessions) == "table") then
+            return 0, true, false
+        end
+    end
+
+    if NS and NS.Roster and type(NS.Roster.GetCharacterProfessionProfile) == "function" then
+        local okProf, prof = pcall(NS.Roster.GetCharacterProfessionProfile, NS.Roster, exact)
+        if okProf and type(prof) == "table" then
+            if prof.p1 and type(prof.p1.name) == "string" and string.lower(prof.p1.name) == wantLow then
+                return tonumber(prof.p1.skill) or 0, (tonumber(prof.p1.skill) or 0) > 0, true
+            end
+            if prof.p2 and type(prof.p2.name) == "string" and string.lower(prof.p2.name) == wantLow then
+                return tonumber(prof.p2.skill) or 0, (tonumber(prof.p2.skill) or 0) > 0, true
+            end
+        end
+    end
+
+    return nil, false, false
+end
+
+-- Resolve Wave progression priority (active wave first, then Wave 1 -> Wave 2 -> Wave 3 -> Wave 4)
+function MR:GetCharacterWavePriority(charName)
+    local ws = (NS and type(NS.GetWaveState) == "function") and NS:GetWaveState() or nil
+    local activeWave = (type(ws) == "table" and tonumber(ws.currentWave)) or 1
+    local cKey = C.CanonicalCharKey(charName or "") or ""
+    local assignedWave = (type(ws) == "table" and type(ws.waveAssignments) == "table" and tonumber(ws.waveAssignments[cKey])) or 1
+    local notActiveWave = (assignedWave == activeWave) and 0 or 1
+    return notActiveWave, assignedWave
+end
+
+-- Evaluate a single character's need for a material tier:
+-- needTier: 1 = in_bracket (actively gains skill-ups), 2 = upcoming (approaching minSkill),
+--           3 = planned_or_unranked (configured or planned, no skill yet), 4 = past_bracket (maxed / grey), 5 = no_use
+function MR:EvaluateCharacterMaterialNeed(charName, itemID, itemName, cat, tierSpec, isConfigured)
+    if not charName then return nil end
+    local isBolt = MR:IsBoltOfClothItem(itemID, itemName)
+    if isBolt and not MR:CanCharacterUseBolts(charName, itemID) then
+        return nil
+    end
+
+    local profEntries = (type(tierSpec) == "table" and type(tierSpec.profs) == "table") and tierSpec.profs or nil
+    if not profEntries or #profEntries == 0 then
+        if isConfigured then
+            return { needTier = 3, subPriority = 2, skill = 0, gap = 0, prof = cat or "Craft", maxSkill = 300, isSub = false }
+        end
+        return nil
+    end
+
+    local best = nil
+    for _, pe in ipairs(profEntries) do
+        if not (isBolt and pe.isSub) then
+            local skill, isLearned, isPlanned = MR:GetCharacterProfessionSkill(charName, pe.prof)
+            if isLearned or isPlanned then
+                local sk = tonumber(skill) or 0
+                local minSk = tonumber(pe.minSkill) or 1
+                local maxSk = tonumber(pe.maxSkill) or 300
+                local needTier, subPrio, gap
+
+                if pe.linenFAPriority and sk < maxSk then
+                    needTier = 1
+                    subPrio = 0
+                    gap = 0
+                elseif isPlanned and not isLearned and sk == 0 then
+                    needTier = 3
+                    subPrio = pe.isSub and 3 or 2
+                    gap = minSk
+                elseif sk >= minSk and sk < maxSk then
+                    needTier = 1
+                    subPrio = pe.isSub and 2 or 1
+                    gap = 0
+                elseif sk > 0 and sk < minSk then
+                    -- Sub-professions like First Aid only claim upcoming cloth within 35 skill points
+                    if pe.isSub and (minSk - sk) > 35 then
+                        needTier = 5
+                        subPrio = 9
+                        gap = minSk - sk
+                    else
+                        needTier = 2
+                        subPrio = pe.isSub and 2 or 1
+                        gap = minSk - sk
+                    end
+                elseif sk >= maxSk then
+                    needTier = 4
+                    subPrio = pe.isSub and 3 or 1
+                    gap = sk - maxSk
+                else
+                    needTier = 3
+                    subPrio = pe.isSub and 3 or 2
+                    gap = minSk
+                end
+
+                if needTier <= 4 then
+                    local better = false
+                    if not best then
+                        better = true
+                    elseif needTier < best.needTier then
+                        better = true
+                    elseif needTier == best.needTier and subPrio < best.subPriority then
+                        better = true
+                    elseif needTier == best.needTier and subPrio == best.subPriority then
+                        if needTier == 1 and sk > best.skill then better = true end
+                        if needTier == 2 and gap < best.gap then better = true end
+                    end
+                    if better then
+                        best = {
+                            needTier = needTier,
+                            subPriority = subPrio,
+                            skill = sk,
+                            gap = gap,
+                            prof = pe.prof,
+                            minSkill = minSk,
+                            maxSkill = maxSk,
+                            isSub = pe.isSub and true or false,
+                            linenFAPriority = pe.linenFAPriority and true or false,
+                        }
+                    end
+                end
+            end
+        end
+    end
+
+    if not best and isConfigured then
+        -- Configured character has no matching learned profession -> low-priority fallback only if nobody else needs it
+        best = { needTier = 3, subPriority = 4, skill = 0, gap = 999, prof = cat or "Route", minSkill = 1, maxSkill = 300, isSub = false }
+    end
+    return best
+end
+
+-- Resolve next-in-line skill-aware recipients for a profession material across configured rules + verified own roster.
+-- Returns: orderedTargets (table), keepForSelf (bool), topNeedTier (number|nil), routeLabelOverride (string|nil)
+function MR:ResolveNextInLineMaterialTargets(itemID, itemName, cat)
+    if not cat then return {}, false, nil, nil end
+    local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or {}
+    local configured = (NS and NS.Roster and NS.Roster.GetCategoryTargets) and NS.Roster:GetCategoryTargets(cat) or {}
+    local tierSpec = MR:GetMaterialTierSpec(itemID, itemName, cat)
+    local isBolt = MR:IsBoltOfClothItem(itemID, itemName)
+    local keepOwn = not (WOWEngineDB and WOWEngineDB.keepOwnCategoryMats == false)
+
+    local configOrder = {}
+    local candidateList = {}
+    local seen = {}
+
+    local function consider(rawName, cfgIdx)
+        local exact = (NS and NS.Roster and NS.Roster.FindVerifiedName) and NS.Roster:FindVerifiedName(rawName) or rawName
+        if not exact then return end
+        local info = roster[exact]
+        if info and NS and NS.Roster and NS.Roster.IsExcludedFromMail and NS.Roster:IsExcludedFromMail(info) then
+            return
+        end
+        local k = C.CanonicalCharKey(exact)
+        if not k or seen[k] then return end
+        seen[k] = true
+        if cfgIdx then configOrder[k] = cfgIdx end
+        table.insert(candidateList, { name = exact, key = k, info = info, cfgIdx = cfgIdx or 999 })
+    end
+
+    -- 1. Configured targets in user priority order
+    for idx, rawTarget in ipairs(configured) do
+        consider(rawTarget, idx)
+    end
+
+    -- 2. Verified own alts (including live player + Altoholic/DataStore alts) with matching learned professions
+    if type(roster) == "table" then
+        for exactName, info in pairs(roster) do
+            if type(info) == "table" and info.verified and not (NS.Roster and NS.Roster:IsExcludedFromMail(info)) then
+                local isOwn = (info.isOwnAlt == true) or (info.source == "login") or (info.source == "altoholic") or C.IsCurrentPlayer(exactName)
+                if isOwn then
+                    consider(exactName, nil)
+                end
+            end
+        end
+    end
+
+    -- Always ensure current logged-in player is evaluated for genuine skill-tier need
+    local selfName = C.GetPlayerName and C.GetPlayerName() or nil
+    if selfName then consider(selfName, nil) end
+
+    local selfEval = nil
+    local altEvals = {}
+
+    for _, cand in ipairs(candidateList) do
+        local isCfg = (cand.cfgIdx < 999)
+        local ev = MR:EvaluateCharacterMaterialNeed(cand.name, itemID, itemName, cat, tierSpec, isCfg)
+        if ev then
+            local notActiveW, waveNum = MR:GetCharacterWavePriority(cand.name)
+            ev.name = cand.name
+            ev.cfgIdx = cand.cfgIdx
+            ev.level = tonumber(cand.info and cand.info.level) or 0
+            ev.notActiveWave = notActiveW
+            ev.waveNum = waveNum
+            if C.IsCurrentPlayer(cand.name) then
+                selfEval = ev
+            else
+                -- Only include non-configured alts if they genuinely have the profession (needTier 1, 2, or 4)
+                -- (Never dump materials onto an unrelated alt that wasn't configured!)
+                if isCfg or ev.needTier == 1 or ev.needTier == 2 then
+                    table.insert(altEvals, ev)
+                end
+            end
+        end
+    end
+
+    local function compareEvals(a, b)
+        if a.needTier ~= b.needTier then return a.needTier < b.needTier end
+        if a.subPriority ~= b.subPriority then return a.subPriority < b.subPriority end
+        if a.notActiveWave ~= b.notActiveWave then return a.notActiveWave < b.notActiveWave end
+        if a.waveNum ~= b.waveNum then return a.waveNum < b.waveNum end
+        if a.needTier == 1 then
+            -- Push the alt furthest along within the active bracket first so they finish and graduate cleanly
+            if a.skill ~= b.skill then return a.skill > b.skill end
+        elseif a.needTier == 2 then
+            -- Route upcoming mats to the alt closest to unlocking this material bracket next
+            if a.gap ~= b.gap then return a.gap < b.gap end
+        end
+        if a.cfgIdx ~= b.cfgIdx then return a.cfgIdx < b.cfgIdx end
+        if a.level ~= b.level then return a.level > b.level end
+        return string.lower(a.name or "") < string.lower(b.name or "")
+    end
+
+    table.sort(altEvals, compareEvals)
+
+    local bestAltTier = (#altEvals > 0) and altEvals[1].needTier or nil
+
+    -- Self retention rule:
+    -- Keep on self ONLY if current character actually needs this tier right now (in_bracket),
+    -- OR is upcoming (tier 2) when no other alt is actively in_bracket (tier 1),
+    -- OR is configured (tier 3) when no other alt is tier 1/2.
+    -- If current character is past_bracket (tier 4 / maxed) or has no matching profession (selfEval == nil),
+    -- NEVER leave the material stuck on self when an eligible alt in line needs it!
+    if keepOwn and selfEval then
+        if selfEval.needTier == 1 then
+            return {}, true, 1, (selfEval.isSub and "FirstAid" or nil)
+        elseif selfEval.needTier == 2 and (not bestAltTier or bestAltTier >= 2) then
+            return {}, true, 2, nil
+        elseif selfEval.needTier == 3 and (not bestAltTier or bestAltTier >= 3) and selfEval.cfgIdx < 999 then
+            return {}, true, 3, nil
+        end
+    end
+
+    if #altEvals == 0 then
+        local selfHasAny = (selfEval ~= nil and selfEval.cfgIdx < 999 and selfEval.needTier <= 3)
+        return {}, selfHasAny, selfEval and selfEval.needTier or nil, nil
+    end
+
+    -- Keep ONLY alts in the top active need tier (skipping already-maxed / past-bracket alts whenever someone needs it!)
+    local topTier = altEvals[1].needTier
+    local filteredNames = {}
+    local routeOverride = nil
+    for _, ev in ipairs(altEvals) do
+        if ev.needTier == topTier then
+            table.insert(filteredNames, ev.name)
+            if not routeOverride and not isBolt and ev.isSub and ev.prof == "First Aid" then
+                routeOverride = "FirstAid"
+            end
+        end
+    end
+
+    return filteredNames, false, topTier, routeOverride
+end
+
+-- ============================================================
+-- RECIPE DETECTION & LEARNABLE / UPCOMING-LEARNABLE SORTER
+-- ============================================================
+
+function MR:IsRecipeItemName(name)
+    if not name or C.IsSecret(name) then return false end
+    local low = string.lower(C.Trim(tostring(name)))
+    for _, prefix in ipairs(RECIPE_PREFIXES) do
+        if string.sub(low, 1, #prefix) == prefix then
+            return true
+        end
+    end
+    return false
+end
+
+local function NormalizeRecipeNameKeys(name)
+    if not name or C.IsSecret(name) then return nil, nil end
+    local clean = string.lower(C.Trim(tostring(name)))
+    if clean == "" then return nil, nil end
+    local stripped = string.gsub(clean, "^[a-z]+:%s*", "")
+    return clean, stripped
+end
+
+local function InferProfFromRecipeMeta(itemSubType, itemName)
+    if type(itemSubType) == "string" and itemSubType ~= "" then
+        local canon = KNOWN_PROFS_LOWER[string.lower(C.Trim(itemSubType))]
+        if canon then return canon end
+    end
+    if type(itemName) == "string" then
+        local low = string.lower(C.Trim(itemName))
+        if string.sub(low, 1, 6) == "plans:" then return "Blacksmithing" end
+        if string.sub(low, 1, 10) == "schematic:" then return "Engineering" end
+        if string.sub(low, 1, 8) == "formula:" then return "Enchanting" end
+        if string.sub(low, 1, 7) == "manual:" or string.find(low, "first aid", 1, true) then return "First Aid" end
+        if string.sub(low, 1, 7) == "design:" then return "Jewelcrafting" end
+        if string.sub(low, 1, 10) == "technique:" then return "Inscription" end
+        if string.find(low, "fishing", 1, true) then return "Fishing" end
+        if string.find(low, "cookbook", 1, true) then return "Cooking" end
+    end
+    return nil
+end
+
+-- Inspect a bag slot for recipe/pattern/schematic/formula/plan/design metadata (100% nil-safe)
+function MR:InspectRecipeItem(bag, slot, itemLink, itemID)
+    if not itemLink and not itemID then return nil end
+    local itemName, _, _, _, _, itemType, itemSubType, _, _, _, _, classID = C.GetItemInfo(itemLink or itemID)
+    if classID == nil or not itemType then
+        local _, instType, instSubType, _, _, instClassID = C.GetItemInfoInstant(itemLink or itemID)
+        itemType = itemType or instType
+        itemSubType = itemSubType or instSubType
+        if classID == nil then classID = instClassID end
+    end
+    itemName = itemName or C.ExtractItemName(itemLink)
+    local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+    if classID ~= recipeClassID and itemType ~= "Recipe" and not MR:IsRecipeItemName(itemName) then
+        return nil
+    end
+
+    local reqProf = nil
+    local reqSkill = nil
+    local alreadyKnownBySelf = false
+    local knownConst = ITEM_SPELL_KNOWN and string.lower(ITEM_SPELL_KNOWN) or "already known"
+
+    local function parseTooltipLine(rawText)
+        if not rawText or C.IsSecret(rawText) then return end
+        local txt = tostring(rawText)
+        local low = string.lower(txt)
+        if string.find(low, knownConst, 1, true) or string.find(low, "already known", 1, true) then
+            alreadyKnownBySelf = true
+        end
+        if string.find(low, "requires ", 1, true) then
+            for pLow, pCanon in pairs(KNOWN_PROFS_LOWER) do
+                local sPos = string.find(low, "requires " .. pLow, 1, true)
+                if sPos then
+                    reqProf = pCanon
+                    local afterProf = string.sub(low, sPos + #("requires " .. pLow))
+                    local parsedNum = tonumber(string.match(afterProf, "%((%d+)%)") or string.match(afterProf, "%s+(%d+)"))
+                    if parsedNum then reqSkill = parsedNum end
+                    break
+                end
+            end
+        end
+    end
+
+    if bag ~= nil and slot ~= nil then
+        if C_TooltipInfo and C_TooltipInfo.GetBagItem then
+            local okT, tipData = pcall(C_TooltipInfo.GetBagItem, bag, slot)
+            if okT and type(tipData) == "table" and type(tipData.lines) == "table" then
+                for _, line in ipairs(tipData.lines) do
+                    parseTooltipLine(line.leftText)
+                    parseTooltipLine(line.rightText)
+                end
+            end
+        else
+            local tip = GetScanTooltip()
+            tip:ClearLines()
+            local okSet = pcall(tip.SetBagItem, tip, bag, slot)
+            if okSet then
+                for i = 2, tip:NumLines() do
+                    local left = _G["WOWEngineScanTooltipTextLeft" .. i]
+                    if left then parseTooltipLine(left:GetText()) end
+                    local right = _G["WOWEngineScanTooltipTextRight" .. i]
+                    if right then parseTooltipLine(right:GetText()) end
+                end
+            end
+        end
+    end
+
+    reqProf = reqProf or InferProfFromRecipeMeta(itemSubType, itemName)
+    reqSkill = tonumber(reqSkill) or 1
+    local fullKey, strippedKey = NormalizeRecipeNameKeys(itemName)
+
+    return {
+        itemID = tonumber(itemID),
+        itemLink = itemLink,
+        name = itemName or "Recipe",
+        reqProf = reqProf,
+        reqSkill = reqSkill,
+        alreadyKnownBySelf = alreadyKnownBySelf,
+        fullKey = fullKey,
+        strippedKey = strippedKey,
+        bag = bag,
+        slot = slot,
+    }
+end
+
+function MR:IsRecipeKnownByChar(charName, recipeInfo)
+    if not charName or type(recipeInfo) ~= "table" then return false end
+    if C.IsCurrentPlayer(charName) and recipeInfo.alreadyKnownBySelf then
+        return true
+    end
+    local cKey = C.CanonicalCharKey(charName)
+    if cKey and type(WOWEngineDB) == "table" and type(WOWEngineDB.learnedRecipesByChar) == "table" then
+        local charTbl = WOWEngineDB.learnedRecipesByChar[cKey]
+        if type(charTbl) == "table" then
+            if (recipeInfo.fullKey and charTbl[recipeInfo.fullKey])
+                or (recipeInfo.strippedKey and charTbl[recipeInfo.strippedKey]) then
+                return true
+            end
+        end
+    end
+    if C.IsAltoholicRecipeKnown then
+        local okA, known = pcall(C.IsAltoholicRecipeKnown, charName, recipeInfo.name)
+        if okA and known == true then return true end
+    end
+    return false
+end
+
+-- Find the best character for a recipe based on Learnable Now / Upcoming-Learnable / Future status + Wave order.
+-- Returns: recipientName (string|nil), status ("learnable"|"upcoming"|"future"|"planned"|"surplus"|"self_learnable"|"self_upcoming"|"none"), routeLabel, sortPriority, meta
+function MR:FindBestRecipeRecipient(recipeInfo)
+    if type(recipeInfo) ~= "table" then
+        return nil, "none", "Recipe", 6, nil
+    end
+
+    local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or {}
+    local reqProf = recipeInfo.reqProf
+    local reqSkill = tonumber(recipeInfo.reqSkill) or 1
+    local upcomingWin = tonumber(MR.RECIPE_UPCOMING_WINDOW) or 50
+    local keepOwn = not (WOWEngineDB and WOWEngineDB.keepOwnCategoryMats == false)
+
+    local candidateList = {}
+    local seen = {}
+    local function addCand(rawName, cfgIdx)
+        local exact = (NS and NS.Roster and NS.Roster.FindVerifiedName) and NS.Roster:FindVerifiedName(rawName) or rawName
+        if not exact then return end
+        local info = roster[exact]
+        if info and NS and NS.Roster and NS.Roster.IsExcludedFromMail and NS.Roster:IsExcludedFromMail(info) then
+            return
+        end
+        local k = C.CanonicalCharKey(exact)
+        if not k or seen[k] then return end
+        seen[k] = true
+        table.insert(candidateList, { name = exact, info = info, cfgIdx = cfgIdx or 999 })
+    end
+
+    if reqProf and PROF_TO_MAIL_CAT[reqProf] and NS and NS.Roster and NS.Roster.GetCategoryTargets then
+        for idx, rawT in ipairs(NS.Roster:GetCategoryTargets(PROF_TO_MAIL_CAT[reqProf])) do
+            addCand(rawT, idx)
+        end
+    end
+    if type(roster) == "table" then
+        for exactName, info in pairs(roster) do
+            if type(info) == "table" and info.verified and not (NS.Roster and NS.Roster:IsExcludedFromMail(info)) then
+                local isOwn = (info.isOwnAlt == true) or (info.source == "login") or (info.source == "altoholic") or C.IsCurrentPlayer(exactName)
+                if isOwn then addCand(exactName, nil) end
+            end
+        end
+    end
+    local selfName = C.GetPlayerName and C.GetPlayerName() or nil
+    if selfName then addCand(selfName, nil) end
+
+    local selfCand = nil
+    local altCands = {}
+
+    if reqProf then
+        for _, c in ipairs(candidateList) do
+            local skill, isLearned, isPlanned = MR:GetCharacterProfessionSkill(c.name, reqProf)
+            if (isLearned or isPlanned) and not MR:IsRecipeKnownByChar(c.name, recipeInfo) then
+                local sk = tonumber(skill) or 0
+                local statusRank, statusName, gap
+                if isLearned and sk >= reqSkill then
+                    statusRank = 1
+                    statusName = "learnable"
+                    gap = 0
+                elseif isLearned and sk > 0 and (reqSkill - sk) <= upcomingWin then
+                    statusRank = 2
+                    statusName = "upcoming"
+                    gap = reqSkill - sk
+                elseif isLearned and sk > 0 then
+                    statusRank = 3
+                    statusName = "future"
+                    gap = reqSkill - sk
+                else
+                    statusRank = 4
+                    statusName = "planned"
+                    gap = reqSkill
+                end
+
+                local notActiveW, waveNum = MR:GetCharacterWavePriority(c.name)
+                local rec = {
+                    name = c.name,
+                    skill = sk,
+                    statusRank = statusRank,
+                    statusName = statusName,
+                    gap = gap,
+                    notActiveWave = notActiveW,
+                    waveNum = waveNum,
+                    cfgIdx = c.cfgIdx,
+                    level = tonumber(c.info and c.info.level) or 0,
+                }
+                if C.IsCurrentPlayer(c.name) then
+                    selfCand = rec
+                else
+                    table.insert(altCands, rec)
+                end
+            end
+        end
+    end
+
+    table.sort(altCands, function(a, b)
+        if a.statusRank ~= b.statusRank then return a.statusRank < b.statusRank end
+        if a.notActiveWave ~= b.notActiveWave then return a.notActiveWave < b.notActiveWave end
+        if a.waveNum ~= b.waveNum then return a.waveNum < b.waveNum end
+        if a.statusRank == 1 then
+            -- Among characters who can learn it now, prefer the lower-skill leveling crafter (more skill-up value)
+            if a.skill ~= b.skill then return a.skill < b.skill end
+        else
+            -- Among upcoming/future characters, prefer the one closest to unlocking reqSkill
+            if a.gap ~= b.gap then return a.gap < b.gap end
+        end
+        if a.cfgIdx ~= b.cfgIdx then return a.cfgIdx < b.cfgIdx end
+        if a.level ~= b.level then return a.level > b.level end
+        return string.lower(a.name or "") < string.lower(b.name or "")
+    end)
+
+    local bestAlt = altCands[1]
+
+    -- Keep on self if current character can learn it now, or is upcoming and no alt can learn it right now
+    if keepOwn and selfCand then
+        if selfCand.statusRank == 1 then
+            return nil, "self_learnable", "Recipe(Now)", 1, selfCand
+        elseif selfCand.statusRank == 2 and (not bestAlt or bestAlt.statusRank >= 2) then
+            return nil, "self_upcoming", "Recipe(Soon)", 2, selfCand
+        end
+    end
+
+    if bestAlt then
+        if bestAlt.statusRank == 1 then
+            return bestAlt.name, "learnable", "Recipe(Now)", 1, bestAlt
+        elseif bestAlt.statusRank == 2 then
+            return bestAlt.name, "upcoming", "Recipe(Soon)", 2, bestAlt
+        elseif bestAlt.statusRank == 3 then
+            return bestAlt.name, "future", "Recipe(Future)", 3, bestAlt
+        else
+            return bestAlt.name, "planned", "Recipe(Plan)", 3, bestAlt
+        end
+    end
+
+    -- Nobody on roster needs this recipe (all crafters already know it or no matching crafter) -> BankAlt surplus fallback
+    if IsBankAltEnabled() and NS and NS.Roster and NS.Roster.GetEligibleTargetsForCategory then
+        local bankTargets = NS.Roster:GetEligibleTargetsForCategory("BankAlt")
+        if type(bankTargets) == "table" and #bankTargets > 0 then
+            return bankTargets[1], "surplus", "Recipe(Surplus)", 7, nil
+        end
+    end
+
+    return nil, "none", "Recipe", 7, nil
+end
+
+-- Visual diagnostic command (/he recipes): lists bag recipes sorted by Learnable Now / Upcoming-Learnable
+function MR:PrintRecipeSortSummary()
+    if NS and NS.Roster and NS.Roster.ScanAll then
+        pcall(NS.Roster.ScanAll, NS.Roster, true)
+    end
+    local maxBags = C.GetMaxBagIndex()
+    local found = {}
+
+    for bag = 0, maxBags do
+        local numSlots = C.GetContainerNumSlots(bag)
+        for slot = 1, numSlots do
+            local _, _, isLocked, _, link, itemID, isBound = C.GetContainerItemDetails(bag, slot)
+            if not link then link = C.GetContainerItemLink(bag, slot) end
+            if link then
+                itemID = itemID or C.ExtractItemID(link)
+                local rec = MR:InspectRecipeItem(bag, slot, link, itemID)
+                if rec then
+                    local bound = MR:IsHardProtected(itemID, link, bag, slot, isLocked, isBound)
+                    local dest, status, _, sortPrio, meta = MR:FindBestRecipeRecipient(rec)
+                    table.insert(found, {
+                        rec = rec,
+                        bound = bound,
+                        dest = dest,
+                        status = status,
+                        sortPrio = sortPrio or 7,
+                        meta = meta,
+                    })
+                end
+            end
+        end
+    end
+
+    NS:Print(string.format("=== WOWEngine Recipe Sorter (%d recipe(s) in bags 0..%d) ===", #found, maxBags))
+    if #found == 0 then
+        NS:Print("  No recipe/pattern/schematic/formula/plan/design items found in your bags.")
+        return
+    end
+
+    table.sort(found, function(a, b)
+        if a.sortPrio ~= b.sortPrio then return a.sortPrio < b.sortPrio end
+        return string.lower(a.rec.name or "") < string.lower(b.rec.name or "")
+    end)
+
+    for _, row in ipairs(found) do
+        local r = row.rec
+        local reqStr = r.reqProf and (r.reqProf .. " " .. tostring(r.reqSkill or 1)) or "Unknown Prof"
+        local tag, destStr
+        if row.status == "self_learnable" then
+            tag = "|cff00ff00[LEARN NOW - YOU]|r"
+            destStr = "Keep on self (skill " .. tostring(row.meta and row.meta.skill or "?") .. ")"
+        elseif row.status == "self_upcoming" then
+            tag = "|cffffd100[UPCOMING - YOU]|r"
+            destStr = "Keep on self (need +" .. tostring(row.meta and row.meta.gap or "?") .. " skill)"
+        elseif row.bound then
+            tag = "|cffaaaaaa[SOULBOUND]|r"
+            destStr = r.alreadyKnownBySelf and "Already known" or "Soulbound"
+        elseif row.status == "learnable" then
+            tag = "|cff00ff00[LEARN NOW]|r"
+            destStr = "-> |cff00aeff" .. tostring(row.dest) .. "|r (skill " .. tostring(row.meta and row.meta.skill or "?") .. ")"
+        elseif row.status == "upcoming" then
+            tag = "|cffffd100[UPCOMING]|r"
+            destStr = "-> |cff00aeff" .. tostring(row.dest) .. "|r (skill " .. tostring(row.meta and row.meta.skill or "?") .. ", +" .. tostring(row.meta and row.meta.gap or "?") .. " away)"
+        elseif row.status == "future" or row.status == "planned" then
+            tag = "|cff88bbff[FUTURE]|r"
+            destStr = "-> |cff00aeff" .. tostring(row.dest) .. "|r (skill " .. tostring(row.meta and row.meta.skill or 0) .. ")"
+        elseif row.status == "surplus" then
+            tag = "|cffaaaaaa[SURPLUS]|r"
+            destStr = "-> |cffffd100" .. tostring(row.dest) .. "|r (BankAlt)"
+        else
+            tag = "|cffaaaaaa[KNOWN/UNASSIGNED]|r"
+            destStr = "No eligible recipient"
+        end
+        NS:Print(string.format("  %s %s (%s) %s", tag, tostring(r.name), reqStr, destStr))
+    end
 end
 
 -- Check whether targetName is a Tailor (learned or planned) or has a known recipe requiring this bolt
@@ -702,11 +1525,16 @@ function MR:IsReagentGreyForTarget(itemID, itemName, cat, targetName)
     local exact = NS.Roster:FindVerifiedName(targetName) or targetName
     local info = roster and roster[exact]
 
-    -- Special case: raw Linen Cloth (never Bolts of Cloth!) is not grey if target still needs First Aid < 80
-    if not MR:IsBoltOfClothItem(itemID, itemName) and MR:IsLinenClothItem(itemID, itemName) and info then
+    -- Special case: raw cloth (never Bolts of Cloth!) is not grey if target still needs First Aid for that cloth tier
+    if cat == "Cloth" and not MR:IsBoltOfClothItem(itemID, itemName) and info then
         local faSkill = MR:GetFirstAidSkill(info)
-        if faSkill ~= nil and faSkill < 80 then
-            return false, "First Aid", faSkill
+        local tierSpec = MR:GetMaterialTierSpec(itemID, itemName, cat)
+        if faSkill ~= nil and type(tierSpec) == "table" and type(tierSpec.profs) == "table" then
+            for _, pe in ipairs(tierSpec.profs) do
+                if pe.prof == "First Aid" and faSkill >= (tonumber(pe.minSkill) or 0) and faSkill < (tonumber(pe.maxSkill) or 80) then
+                    return false, "First Aid", faSkill
+                end
+            end
         end
     end
 
@@ -714,7 +1542,36 @@ function MR:IsReagentGreyForTarget(itemID, itemName, cat, targetName)
         return true, cat, nil
     end
 
-    -- 2. Check reagent grey skill-up ceiling against target's crafting profession rank
+    -- 2. Check per-profession skill-up ceiling from REAGENT_TIER_BY_ID / REAGENT_TIER_BY_NAME
+    local tierSpec = MR:GetMaterialTierSpec(itemID, itemName, cat)
+    local isBolt = MR:IsBoltOfClothItem(itemID, itemName)
+    if type(tierSpec) == "table" and type(tierSpec.profs) == "table" then
+        local sawProf = false
+        local allGrey = true
+        local lowestSkill = nil
+        local matchedProf = nil
+        for _, pe in ipairs(tierSpec.profs) do
+            if not (isBolt and pe.isSub) then
+                local r, isLearned = MR:GetCharacterProfessionSkill(exact, pe.prof)
+                if isLearned and tonumber(r) and tonumber(r) > 0 then
+                    local sk = tonumber(r)
+                    local maxSk = tonumber(pe.maxSkill) or 300
+                    sawProf = true
+                    if lowestSkill == nil or sk < lowestSkill then
+                        lowestSkill = sk
+                        matchedProf = pe.prof
+                    end
+                    if sk < maxSk then
+                        allGrey = false
+                    end
+                end
+            end
+        end
+        if sawProf then
+            return allGrey, matchedProf, lowestSkill
+        end
+    end
+
     local greyAt = (itemID and REAGENT_GREY_SKILL_BY_ID[tonumber(itemID)])
         or (itemName and REAGENT_GREY_SKILL_BY_NAME[string.lower(C.Trim(itemName))])
     if not greyAt or not info or type(info.professions) ~= "table" then
@@ -960,6 +1817,7 @@ function MR:BuildShipmentPlan(forcedTarget)
                     local cat, itemName = MR:ResolveCategoryForItem(link, itemID, bagQuality, bag, slot)
                     local cleanName = itemName or C.ExtractItemName(link)
                     local routeLabel = cat
+                    local sortPriority = 6
 
                     if cat == "__SKIP_EQUIPPABLE_BOE__" then
                         -- User disabled "Include Equippable Disenchantable BoEs in Mailer": keep equippable BoE in bags
@@ -982,6 +1840,7 @@ function MR:BuildShipmentPlan(forcedTarget)
                         local customEligible, customSelf = NS.Roster:FindCustomTargetsForItem(cleanName, itemID)
                         if #customEligible > 0 or customSelf then
                             routeLabel = "Custom"
+                            sortPriority = 5
                             stats.customMatched = stats.customMatched + 1
                             if #customEligible == 0 and customSelf then
                                 stats.keptForSelf = stats.keptForSelf + 1
@@ -995,11 +1854,30 @@ function MR:BuildShipmentPlan(forcedTarget)
                                 localOffset["Custom"] = off + 1
                             end
                         else
+                            -- Priority 1.25: Recipe / Pattern / Schematic / Formula / Plan / Design Sorting
+                            -- Evaluates matching profession + skill reqs and routes by Learnable Now / Upcoming-Learnable status.
+                            local recipeInfo = (cat == "Recipe") and MR:InspectRecipeItem(bag, slot, link, itemID) or nil
+                            if recipeInfo then
+                                local addonHeld = MR:IsAddonHoldProtected(itemID)
+                                if addonHeld then
+                                    stats.skippedMC = stats.skippedMC + 1
+                                else
+                                    local recDest, recStatus, recLabel, recPrio = MR:FindBestRecipeRecipient(recipeInfo)
+                                    routeLabel = recLabel or "Recipe"
+                                    sortPriority = recPrio or 2
+                                    if recStatus == "self_learnable" or recStatus == "self_upcoming" then
+                                        stats.keptForSelf = stats.keptForSelf + 1
+                                    elseif recDest then
+                                        dest = recDest
+                                    end
+                                end
+                            else
                             -- Priority 1.5: Bag / Container Routing (runs BEFORE standard trade-good categories;
                             -- tries smart bag-upgrade recipient first, then Bags / BankAlt fallback for surplus bags)
                             local bagInfo = NS.BagRouter and NS.BagRouter:InspectBagItem(link, itemID, bag, slot) or nil
                             if cat == "Bags" or bagInfo then
                                 routeLabel = "Bags"
+                                sortPriority = 5
                                 local addonHeld = MR:IsAddonHoldProtected(itemID)
                                 if addonHeld then
                                     stats.skippedMC = stats.skippedMC + 1
@@ -1028,54 +1906,27 @@ function MR:BuildShipmentPlan(forcedTarget)
                                     end
                                 end
                             else
-                            -- Priority 2: Standard Category Routing (with First Aid < 80 Linen priority & Grey-Recipe Mastercraft profit check)
+                            -- Priority 2: Skill-Tier & Next-In-Line Profession Material Routing
+                            -- (Evaluates every verified character's profession skill + wave progression;
+                            --  skips maxed/past-bracket characters when an eligible character in line needs the tier!)
                             local addonHeld = MR:IsAddonHoldProtected(itemID)
                             if addonHeld then
                                 stats.skippedMC = stats.skippedMC + 1
                             elseif cat then
-                                local eligible, isSelfAssigned = NS.Roster:GetEligibleTargetsForCategory(cat)
-                                local usedFirstAidPriority = false
-                                local isBoltOfCloth = MR:IsBoltOfClothItem(itemID, cleanName)
-
-                                -- Bolts of Cloth (Bolt of Linen/Woolen/Silk/Mageweave/Runecloth, etc.)
-                                -- are NEVER routed to First Aid; route strictly to Tailors or characters
-                                -- whose profession/recipe specifically requires bolts.
-                                if isBoltOfCloth then
-                                    eligible, isSelfAssigned = MR:FilterBoltOfClothTargets(eligible, itemID)
-                                elseif MR:IsLinenClothItem(itemID, cleanName) then
-                                    -- First Aid Linen Cloth Evaluator Priority (raw Linen Cloth ONLY):
-                                    -- Automatically include any own character with First Aid < 80 ahead of standard Cloth recipients;
-                                    -- once a character hits 80+ First Aid they drop off this priority list automatically.
-                                    local faEligible, faSelf = MR:GetFirstAidLinenPriorityTargets()
-                                    if faSelf and #faEligible == 0 and WOWEngineDB and WOWEngineDB.keepOwnCategoryMats then
-                                        eligible = {}
-                                        isSelfAssigned = true
-                                    elseif #faEligible > 0 then
-                                        local merged = {}
-                                        local seenMerge = {}
-                                        for _, faTarget in ipairs(faEligible) do
-                                            local mk = C.CanonicalCharKey(faTarget)
-                                            if mk and not seenMerge[mk] then
-                                                seenMerge[mk] = true
-                                                table.insert(merged, faTarget)
-                                            end
-                                        end
-                                        for _, stdTarget in ipairs(eligible) do
-                                            local mk = C.CanonicalCharKey(stdTarget)
-                                            if mk and not seenMerge[mk] then
-                                                seenMerge[mk] = true
-                                                table.insert(merged, stdTarget)
-                                            end
-                                        end
-                                        eligible = merged
-                                        usedFirstAidPriority = true
-                                    end
+                                local isProfMatCat = (CATEGORY_CRAFT_PROFS[cat] ~= nil)
+                                local eligible, isSelfAssigned, topNeedTier, smartRouteOverride
+                                if isProfMatCat then
+                                    eligible, isSelfAssigned, topNeedTier, smartRouteOverride = MR:ResolveNextInLineMaterialTargets(itemID, cleanName, cat)
+                                    sortPriority = (topNeedTier == 1) and 4 or ((topNeedTier == 2) and 5 or 6)
+                                else
+                                    eligible, isSelfAssigned = NS.Roster:GetEligibleTargetsForCategory(cat)
+                                    sortPriority = 6
                                 end
 
                                 -- Filter out characters whose recipes for this reagent have turned grey
                                 -- (unless approved via Mastercraft Top-3 profit override)
                                 local hadGreySkip = false
-                                if #eligible > 0 then
+                                if #eligible > 0 and isProfMatCat then
                                     eligible, hadGreySkip = filterGreyTargets(eligible, itemID, cleanName, cat, nil)
                                 end
 
@@ -1087,30 +1938,24 @@ function MR:BuildShipmentPlan(forcedTarget)
                                     else
                                         stats.missingCats[cat] = true
                                     end
-                                elseif #eligible == 1 or mode == "priority" then
+                                elseif #eligible == 1 or mode == "priority" or (isProfMatCat and (topNeedTier == 1 or topNeedTier == 2)) then
+                                    -- Next-in-line skill-aware routing picks the highest-priority character needing this tier
                                     dest = eligible[1]
-                                    if usedFirstAidPriority then
-                                        local rInfo = NS:GetActiveRoster()[dest]
-                                        local faSk = rInfo and MR:GetFirstAidSkill(rInfo)
-                                        if faSk ~= nil and faSk < 80 then
-                                            routeLabel = "FirstAid"
-                                        end
+                                    if smartRouteOverride then
+                                        routeLabel = smartRouteOverride
                                     end
                                 else
-                                    local rrKey = usedFirstAidPriority and "FirstAid" or cat
+                                    local rrKey = smartRouteOverride or cat
                                     local baseIdx = tonumber(rrCursors[rrKey]) or 1
                                     local off = localOffset[rrKey] or 0
                                     local pickIdx = ((baseIdx - 1 + off) % #eligible) + 1
                                     dest = eligible[pickIdx]
                                     localOffset[rrKey] = off + 1
-                                    if usedFirstAidPriority then
-                                        local rInfo = NS:GetActiveRoster()[dest]
-                                        local faSk = rInfo and MR:GetFirstAidSkill(rInfo)
-                                        if faSk ~= nil and faSk < 80 then
-                                            routeLabel = "FirstAid"
-                                        end
+                                    if smartRouteOverride then
+                                        routeLabel = smartRouteOverride
                                     end
                                 end
+                            end
                             end
                             end
                         end
@@ -1130,7 +1975,13 @@ function MR:BuildShipmentPlan(forcedTarget)
                                 table.insert(recipientOrder, rKey)
                             end
                             local bucket = byRecipient[rKey]
-                            table.insert(bucket.items, { bag = bag, slot = slot, cat = routeLabel or "Item", name = cleanName })
+                            table.insert(bucket.items, {
+                                bag = bag,
+                                slot = slot,
+                                cat = routeLabel or "Item",
+                                name = cleanName,
+                                sortPriority = sortPriority or 6,
+                            })
                             bucket.catCounts[routeLabel or "Item"] = (bucket.catCounts[routeLabel or "Item"] or 0) + 1
                             if mode == "roundrobin" and routeLabel and routeLabel ~= "Direct" then
                                 bucket.rrCats[routeLabel] = true
@@ -1141,6 +1992,23 @@ function MR:BuildShipmentPlan(forcedTarget)
                     end
                 end
             end
+        end
+    end
+
+    -- Sort items inside each recipient's shipment so Learnable Now & Upcoming recipes
+    -- and In-Bracket profession materials always stage first (up to 12 mail slots per click)
+    for _, bucket in pairs(byRecipient) do
+        if type(bucket.items) == "table" and #bucket.items > 1 then
+            table.sort(bucket.items, function(a, b)
+                local pa = tonumber(a.sortPriority) or 6
+                local pb = tonumber(b.sortPriority) or 6
+                if pa ~= pb then return pa < pb end
+                local na = string.lower(tostring(a.name or ""))
+                local nb = string.lower(tostring(b.name or ""))
+                if na ~= nb then return na < nb end
+                if a.bag ~= b.bag then return (a.bag or 0) < (b.bag or 0) end
+                return (a.slot or 0) < (b.slot or 0)
+            end)
         end
     end
 

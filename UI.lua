@@ -36,6 +36,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he mode|r - Toggle Multi-Alt Mode (Round-Robin Split vs Priority)")
     NS:Print("|cffffd100/he name|r - Generate IllusoryBias derivative name for current class/profs")
     NS:Print("|cffffd100/hordeship|r [AltName | next | boe] - Stage up to 12 items (bundles all mats for same alt; blocks self-mail)")
+    NS:Print("|cffffd100/he recipes|r - Inspect bag recipes sorted by Learnable Now / Upcoming-Learnable & alt recipient")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r - Sort bank or bag containers")
     NS:Print("|cffffd100/hordebank|r - Display cross-character gold ledger")
@@ -229,6 +230,10 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             if NS.BagRouter and NS.BagRouter.PrintBagStatus then NS.BagRouter:PrintBagStatus() end
         elseif cmd == "boe" or cmd == "boes" then
             NS.MailRouter:StageBoEsOnly()
+        elseif cmd == "recipes" or cmd == "recipe" then
+            if NS.MailRouter and NS.MailRouter.PrintRecipeSortSummary then
+                NS.MailRouter:PrintRecipeSortSummary()
+            end
         elseif cmd == "mcmail" or cmd == "mastercraftmail" then
             if NS.HandleMastercraftMailCommand then
                 pcall(function() NS:HandleMastercraftMailCommand(rest) end)

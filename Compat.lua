@@ -646,6 +646,65 @@ function C.GetAltoholicCharacters(targetRealm, targetFaction)
     return results
 end
 
+-- Nil-safe Altoholic / DataStore_Crafts recipe-known query for cross-character recipe routing
+function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm)
+    if not charName or not recipeName or C.IsSecret(recipeName) then return nil end
+    local DS = _G.DataStore
+    if type(DS) ~= "table" then return nil end
+    local realm = targetRealm or C.SafeStr(GetRealmName and GetRealmName() or nil)
+    if not realm or type(DS.GetCharacters) ~= "function" then return nil end
+
+    local okChars, chars = pcall(DS.GetCharacters, DS, realm)
+    if not okChars or type(chars) ~= "table" then return nil end
+
+    local wantKey = C.CanonicalCharKey(charName)
+    local charKey = nil
+    for cName, cKey in pairs(chars) do
+        local clean = C.StripLocalRealm(cName)
+        if clean and C.CanonicalCharKey(clean) == wantKey then
+            charKey = cKey
+            break
+        end
+    end
+    if not charKey then return nil end
+
+    local cleanRec = string.lower(C.Trim(tostring(recipeName)))
+    local strippedRec = string.gsub(cleanRec, "^[a-z]+:%s*", "")
+
+    if type(DS.GetProfessions) == "function" then
+        local okP, profs = pcall(DS.GetProfessions, DS, charKey)
+        if okP and type(profs) == "table" then
+            for pName, pObj in pairs(profs) do
+                if type(DS.GetNumCraftLines) == "function" and type(DS.GetCraftLineInfo) == "function" then
+                    local okN, num = pcall(DS.GetNumCraftLines, DS, pObj)
+                    if okN and type(num) == "number" and num > 0 then
+                        for i = 1, num do
+                            local okL, isHeader, _, spellID = pcall(DS.GetCraftLineInfo, DS, pObj, i)
+                            if okL and not isHeader and spellID then
+                                local sName = nil
+                                if C_Spell and C_Spell.GetSpellName then
+                                    local okS, sn = pcall(C_Spell.GetSpellName, spellID)
+                                    if okS then sName = sn end
+                                elseif GetSpellInfo then
+                                    local okS, sn = pcall(GetSpellInfo, spellID)
+                                    if okS then sName = sn end
+                                end
+                                if type(sName) == "string" and sName ~= "" then
+                                    local lowS = string.lower(C.Trim(sName))
+                                    if lowS == cleanRec or lowS == strippedRec then
+                                        return true
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
 function C.IsMastercraftReserved(itemID)
     if not itemID then return false end
     local MC = _G.Mastercraft or _G.MasterCraft
