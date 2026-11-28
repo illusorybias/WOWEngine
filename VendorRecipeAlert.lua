@@ -13,193 +13,193 @@ VRA.mutedNPCs = {}
 VRA.COOLDOWN_SECONDS = 120
 VRA.currentVendor = nil
 
--- Curated Classic / WoW Forever Vendor Recipe Catalog keyed by NPC ID
--- Triggers on mouseover & target BEFORE opening the merchant window
--- (Live MERCHANT_SHOW scanning also catches ANY vendor & custom WoW Forever vendors automatically)
+-- Verified Classic / WoW: Forever (Interface 16001) Vendor Recipe Catalog keyed by Vendor NPC ID.
+-- Every entry carries explicit vendor npcID, zone, faction, coordinates, and verified recipe itemID / spellID / prof / reqSkill.
+-- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), plus target, mouseover, and live MERCHANT_SHOW scanning.
 VRA.VENDOR_RECIPES = {
     -- First Aid Manuals
     [12941] = {
-        name = "Deneb Walker", zone = "Arathi Highlands", x = 27.0, y = 58.8, faction = "Alliance",
+        npcID = 12941, name = "Deneb Walker", zone = "Arathi Highlands", x = 27.0, y = 58.8, faction = "Alliance",
         recipes = {
-            { name = "Expert First Aid - Under Wraps", prof = "First Aid" },
-            { name = "Manual: Heavy Silk Bandage",     prof = "First Aid" },
-            { name = "Manual: Mageweave Bandage",      prof = "First Aid" },
+            { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps" },
+            { itemID = 16112, spellID = 7929,  reqSkill = 180, prof = "First Aid", name = "Manual: Heavy Silk Bandage" },
+            { itemID = 16113, spellID = 10840, reqSkill = 210, prof = "First Aid", name = "Manual: Mageweave Bandage" },
         },
     },
     [12956] = {
-        name = "Balai Lok'Wein", zone = "Dustwallow Marsh", x = 36.4, y = 30.4, faction = "Horde",
+        npcID = 12956, name = "Balai Lok'Wein", zone = "Dustwallow Marsh", x = 36.4, y = 30.4, faction = "Horde",
         recipes = {
-            { name = "Expert First Aid - Under Wraps", prof = "First Aid" },
-            { name = "Manual: Heavy Silk Bandage",     prof = "First Aid" },
-            { name = "Manual: Mageweave Bandage",      prof = "First Aid" },
+            { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps" },
+            { itemID = 16112, spellID = 7929,  reqSkill = 180, prof = "First Aid", name = "Manual: Heavy Silk Bandage" },
+            { itemID = 16113, spellID = 10840, reqSkill = 210, prof = "First Aid", name = "Manual: Mageweave Bandage" },
         },
     },
     -- Tailoring Vendors
     [3364] = {
-        name = "Borya", zone = "Orgrimmar", x = 63.0, y = 51.2, faction = "Horde",
+        npcID = 3364, name = "Borya", zone = "Orgrimmar", x = 63.0, y = 51.2, faction = "Horde",
         recipes = {
-            { name = "Pattern: Red Woolen Bag",     prof = "Tailoring" },
-            { name = "Pattern: Heavy Woolen Cloak", prof = "Tailoring" },
-            { name = "Pattern: Azure Silk Cloak",   prof = "Tailoring" },
+            { itemID = 5772,  spellID = 6688,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
+            { itemID = 4346,  spellID = 3842,  reqSkill = 100, prof = "Tailoring", name = "Pattern: Heavy Woolen Cloak" },
+            { itemID = 7088,  spellID = 8774,  reqSkill = 175, prof = "Tailoring", name = "Pattern: Azure Silk Cloak" },
         },
     },
     [1318] = {
-        name = "Elynna", zone = "Darnassus", x = 64.4, y = 21.6, faction = "Alliance",
+        npcID = 1318, name = "Elynna", zone = "Darnassus", x = 64.4, y = 21.6, faction = "Alliance",
         recipes = {
-            { name = "Pattern: Green Silk Armor",   prof = "Tailoring" },
-            { name = "Pattern: Azure Silk Pants",   prof = "Tailoring" },
+            { itemID = 7087,  spellID = 8772,  reqSkill = 165, prof = "Tailoring", name = "Pattern: Green Silk Armor" },
+            { itemID = 4351,  spellID = 3856,  reqSkill = 140, prof = "Tailoring", name = "Pattern: Azure Silk Pants" },
         },
     },
     [8681] = {
-        name = "Outfitter Eric", zone = "Ironforge", x = 43.2, y = 29.2, faction = "Alliance",
+        npcID = 8681, name = "Outfitter Eric", zone = "Ironforge", x = 43.2, y = 29.2, faction = "Alliance",
         recipes = {
-            { name = "Pattern: Tuxedo Shirt",       prof = "Tailoring" },
-            { name = "Pattern: Tuxedo Pants",       prof = "Tailoring" },
-            { name = "Pattern: Tuxedo Jacket",      prof = "Tailoring" },
+            { itemID = 10321, spellID = 12082, reqSkill = 240, prof = "Tailoring", name = "Pattern: Tuxedo Shirt" },
+            { itemID = 10323, spellID = 12086, reqSkill = 245, prof = "Tailoring", name = "Pattern: Tuxedo Pants" },
+            { itemID = 10326, spellID = 12090, reqSkill = 250, prof = "Tailoring", name = "Pattern: Tuxedo Jacket" },
         },
     },
     [11189] = {
-        name = "Qia", zone = "Winterspring", x = 61.2, y = 37.2, faction = "Neutral",
+        npcID = 11189, name = "Qia", zone = "Winterspring", x = 61.2, y = 37.2, faction = "Neutral",
         recipes = {
-            { name = "Pattern: Runecloth Bag",      prof = "Tailoring" },
-            { name = "Pattern: Runecloth Gloves",   prof = "Tailoring" },
+            { itemID = 14468, spellID = 18405, reqSkill = 260, prof = "Tailoring", name = "Pattern: Runecloth Bag" },
+            { itemID = 14472, spellID = 18409, reqSkill = 275, prof = "Tailoring", name = "Pattern: Runecloth Gloves" },
         },
     },
     -- Alchemy Vendors
     [3346] = {
-        name = "Kulwia", zone = "Stonetalon Mountains", x = 45.4, y = 59.4, faction = "Horde",
+        npcID = 3346, name = "Kulwia", zone = "Stonetalon Mountains", x = 45.4, y = 59.4, faction = "Horde",
         recipes = {
-            { name = "Recipe: Shadow Oil",          prof = "Alchemy" },
-            { name = "Recipe: Great Rage Potion",   prof = "Alchemy" },
+            { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil" },
+            { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion" },
         },
     },
     [4610] = {
-        name = "Algernon", zone = "Undercity", x = 51.6, y = 74.6, faction = "Horde",
+        npcID = 4610, name = "Algernon", zone = "Undercity", x = 51.6, y = 74.6, faction = "Horde",
         recipes = {
-            { name = "Recipe: Elixir of Shadow Power", prof = "Alchemy" },
-            { name = "Recipe: Shadow Protection Potion", prof = "Alchemy" },
+            { itemID = 9301,  spellID = 11476, reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of Shadow Power" },
+            { itemID = 6053,  spellID = 7255,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion" },
         },
     },
     [5178] = {
-        name = "Soolie Berryfizz", zone = "Ironforge", x = 66.6, y = 55.2, faction = "Alliance",
+        npcID = 5178, name = "Soolie Berryfizz", zone = "Ironforge", x = 66.6, y = 55.2, faction = "Alliance",
         recipes = {
-            { name = "Recipe: Free Action Potion",  prof = "Alchemy" },
-            { name = "Recipe: Rage Potion",         prof = "Alchemy" },
+            { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion" },
+            { itemID = 5640,  spellID = 6617,  reqSkill = 60,  prof = "Alchemy", name = "Recipe: Rage Potion" },
         },
     },
     [4229] = {
-        name = "Dalria", zone = "Ashenvale", x = 35.0, y = 52.0, faction = "Alliance",
+        npcID = 4229, name = "Dalria", zone = "Ashenvale", x = 35.0, y = 52.0, faction = "Alliance",
         recipes = {
-            { name = "Recipe: Shadow Oil",          prof = "Alchemy" },
-            { name = "Recipe: Great Rage Potion",   prof = "Alchemy" },
+            { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil" },
+            { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion" },
         },
     },
     -- Engineering Vendors
     [3413] = {
-        name = "Sovik", zone = "Orgrimmar", x = 75.6, y = 25.2, faction = "Horde",
+        npcID = 3413, name = "Sovik", zone = "Orgrimmar", x = 75.6, y = 25.2, faction = "Horde",
         recipes = {
-            { name = "Schematic: Deadly Scope",     prof = "Engineering" },
-            { name = "Schematic: Mithril Tube",     prof = "Engineering" },
+            { itemID = 10602, spellID = 12614, reqSkill = 210, prof = "Engineering", name = "Schematic: Deadly Scope" },
+            { itemID = 10601, spellID = 12595, reqSkill = 195, prof = "Engineering", name = "Schematic: Mithril Tube" },
         },
     },
     [5175] = {
-        name = "Gearcutter Cogspinner", zone = "Ironforge", x = 67.8, y = 43.2, faction = "Alliance",
+        npcID = 5175, name = "Gearcutter Cogspinner", zone = "Ironforge", x = 67.8, y = 43.2, faction = "Alliance",
         recipes = {
-            { name = "Schematic: Gnomish Universal Remote", prof = "Engineering" },
-            { name = "Schematic: Bright-Eye Goggles",       prof = "Engineering" },
+            { itemID = 7560,  spellID = 9269,  reqSkill = 125, prof = "Engineering", name = "Schematic: Gnomish Universal Remote" },
+            { itemID = 14639, spellID = 3960,  reqSkill = 140, prof = "Engineering", name = "Schematic: Minor Recombobulator" },
         },
     },
     [3537] = {
-        name = "Zixil", zone = "Hillsbrad Foothills", x = 53.0, y = 56.0, faction = "Neutral",
+        npcID = 3537, name = "Zixil", zone = "Hillsbrad Foothills", x = 53.0, y = 56.0, faction = "Neutral",
         recipes = {
-            { name = "Schematic: EZ-Thro Dynamite", prof = "Engineering" },
-            { name = "Pattern: Shadowskin Gloves",  prof = "Leatherworking" },
+            { itemID = 6716,  spellID = 8334,  reqSkill = 100, prof = "Engineering",    name = "Schematic: EZ-Thro Dynamite" },
+            { itemID = 18239, spellID = 22711, reqSkill = 200, prof = "Leatherworking", name = "Pattern: Shadowskin Gloves" },
         },
     },
     -- Enchanting Vendors
     [4228] = {
-        name = "Mythrin'dir", zone = "Darnassus", x = 61.0, y = 17.6, faction = "Alliance",
+        npcID = 4228, name = "Mythrin'dir", zone = "Darnassus", x = 61.0, y = 17.6, faction = "Alliance",
         recipes = {
-            { name = "Formula: Enchant Bracer - Lesser Strength", prof = "Enchanting" },
-            { name = "Formula: Enchant Shield - Lesser Stamina",  prof = "Enchanting" },
+            { itemID = 11101, spellID = 13536, reqSkill = 140, prof = "Enchanting", name = "Formula: Enchant Bracer - Lesser Strength" },
+            { itemID = 11152, spellID = 13644, reqSkill = 155, prof = "Enchanting", name = "Formula: Enchant Shield - Lesser Stamina" },
         },
     },
     [12022] = {
-        name = "Lorelae Wintersong", zone = "Moonglade", x = 48.6, y = 40.2, faction = "Neutral",
+        npcID = 12022, name = "Lorelae Wintersong", zone = "Moonglade", x = 48.6, y = 40.2, faction = "Neutral",
         recipes = {
-            { name = "Formula: Enchant Cloak - Superior Defense", prof = "Enchanting" },
-            { name = "Pattern: Felcloth Robe",                    prof = "Tailoring" },
+            { itemID = 16224, spellID = 20015, reqSkill = 285, prof = "Enchanting", name = "Formula: Enchant Cloak - Superior Defense" },
+            { itemID = 14483, spellID = 18424, reqSkill = 285, prof = "Tailoring",  name = "Pattern: Felcloth Robe" },
         },
     },
     [15419] = {
-        name = "Kania", zone = "Silithus", x = 52.0, y = 39.6, faction = "Neutral",
+        npcID = 15419, name = "Kania", zone = "Silithus", x = 52.0, y = 39.6, faction = "Neutral",
         recipes = {
-            { name = "Formula: Enchant Chest - Major Mana",       prof = "Enchanting" },
+            { itemID = 16242, spellID = 20028, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant Chest - Major Mana" },
         },
     },
     -- Leatherworking Vendors
     [3550] = {
-        name = "George Candarte", zone = "Hillsbrad Foothills", x = 61.6, y = 19.2, faction = "Horde",
+        npcID = 3550, name = "George Candarte", zone = "Hillsbrad Foothills", x = 61.6, y = 19.2, faction = "Horde",
         recipes = {
-            { name = "Pattern: Hillman's Belt",     prof = "Leatherworking" },
-            { name = "Pattern: Dark Leather Shoulders", prof = "Leatherworking" },
+            { itemID = 4294,  spellID = 3767,  reqSkill = 120, prof = "Leatherworking", name = "Pattern: Hillman's Belt" },
+            { itemID = 4299,  spellID = 3774,  reqSkill = 140, prof = "Leatherworking", name = "Pattern: Dark Leather Shoulders" },
         },
     },
     [2819] = {
-        name = "Harklan Moongrove", zone = "Ashenvale", x = 50.8, y = 67.0, faction = "Alliance",
+        npcID = 2819, name = "Harklan Moongrove", zone = "Ashenvale", x = 50.8, y = 67.0, faction = "Alliance",
         recipes = {
-            { name = "Pattern: Fine Leather Gloves",prof = "Leatherworking" },
-            { name = "Pattern: Herbalist's Gloves", prof = "Leatherworking" },
+            { itemID = 2407,  spellID = 2161,  reqSkill = 75,  prof = "Leatherworking", name = "Pattern: Fine Leather Gloves" },
+            { itemID = 7361,  spellID = 9062,  reqSkill = 135, prof = "Leatherworking", name = "Pattern: Herbalist's Gloves" },
         },
     },
     [12958] = {
-        name = "Nergal", zone = "Un'Goro Crater", x = 43.2, y = 7.8, faction = "Neutral",
+        npcID = 12958, name = "Nergal", zone = "Un'Goro Crater", x = 43.2, y = 7.8, faction = "Neutral",
         recipes = {
-            { name = "Pattern: Devilsaur Gauntlets",prof = "Leatherworking" },
-            { name = "Pattern: Devilsaur Leggings", prof = "Leatherworking" },
+            { itemID = 15758, spellID = 19084, reqSkill = 290, prof = "Leatherworking", name = "Pattern: Devilsaur Gauntlets" },
+            { itemID = 15772, spellID = 19097, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Devilsaur Leggings" },
         },
     },
     -- Blacksmithing Vendors
     [12943] = {
-        name = "Jase Farlane", zone = "Eastern Plaguelands", x = 74.8, y = 51.8, faction = "Neutral",
+        npcID = 12943, name = "Jase Farlane", zone = "Eastern Plaguelands", x = 74.8, y = 51.8, faction = "Neutral",
         recipes = {
-            { name = "Plans: Thorium Boots",        prof = "Blacksmithing" },
-            { name = "Plans: Thorium Helm",         prof = "Blacksmithing" },
+            { itemID = 12691, spellID = 16657, reqSkill = 280, prof = "Blacksmithing", name = "Plans: Thorium Boots" },
+            { itemID = 12692, spellID = 16658, reqSkill = 280, prof = "Blacksmithing", name = "Plans: Thorium Helm" },
         },
     },
     [1685] = {
-        name = "Xandar Goodbeard", zone = "Loch Modan", x = 82.6, y = 63.0, faction = "Alliance",
+        npcID = 1685, name = "Xandar Goodbeard", zone = "Loch Modan", x = 82.6, y = 63.0, faction = "Alliance",
         recipes = {
-            { name = "Plans: Iron Shield Spike",    prof = "Blacksmithing" },
-            { name = "Plans: Solid Iron Maul",      prof = "Blacksmithing" },
+            { itemID = 6045,  spellID = 7222,  reqSkill = 150, prof = "Blacksmithing", name = "Plans: Iron Shield Spike" },
+            { itemID = 10858, spellID = 12260, reqSkill = 155, prof = "Blacksmithing", name = "Plans: Solid Iron Maul" },
         },
     },
     -- Cooking & Fishing Vendors
     [4617] = {
-        name = "Ronald Burch", zone = "Undercity", x = 62.4, y = 43.2, faction = "Horde",
+        npcID = 4617, name = "Ronald Burch", zone = "Undercity", x = 62.4, y = 43.2, faction = "Horde",
         recipes = {
-            { name = "Recipe: Crispy Bat Wing",     prof = "Cooking" },
-            { name = "Recipe: Lean Wolf Steak",     prof = "Cooking" },
+            { itemID = 12226, spellID = 15853, reqSkill = 1,   prof = "Cooking", name = "Recipe: Crispy Bat Wing" },
+            { itemID = 12229, spellID = 15861, reqSkill = 125, prof = "Cooking", name = "Recipe: Lean Wolf Steak" },
         },
     },
     [3027] = {
-        name = "Wulan", zone = "Desolace", x = 26.2, y = 69.8, faction = "Horde",
+        npcID = 3027, name = "Wulan", zone = "Desolace", x = 26.2, y = 69.8, faction = "Horde",
         recipes = {
-            { name = "Recipe: Mithril Head Trout",  prof = "Cooking" },
-            { name = "Recipe: Rockscale Cod",       prof = "Cooking" },
+            { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
+            { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod" },
         },
     },
     [3029] = {
-        name = "Naal Mistrunner", zone = "Thunder Bluff", x = 51.0, y = 52.2, faction = "Horde",
+        npcID = 3029, name = "Naal Mistrunner", zone = "Thunder Bluff", x = 51.0, y = 52.2, faction = "Horde",
         recipes = {
-            { name = "Recipe: Spiced Wolf Meat",    prof = "Cooking" },
-            { name = "Recipe: Longjaw Mud Snapper", prof = "Cooking" },
+            { itemID = 2697,  spellID = 2538,  reqSkill = 10,  prof = "Cooking", name = "Recipe: Spiced Wolf Meat" },
+            { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
         },
     },
     [2626] = {
-        name = "Old Man Heming", zone = "Stranglethorn", x = 27.4, y = 77.0, faction = "Neutral",
+        npcID = 2626, name = "Old Man Heming", zone = "Stranglethorn", x = 27.4, y = 77.0, faction = "Neutral",
         recipes = {
-            { name = "Expert Fishing - The Bass and You", prof = "Fishing" },
+            { itemID = 16083, spellID = 7732,  reqSkill = 125, prof = "Fishing", name = "Expert Fishing - The Bass and You" },
         },
     },
 }
@@ -320,59 +320,162 @@ local function GetCharacterAllProfessions(charInfo, charName)
     return all
 end
 
-local function IsRecipeLearnedForChar(charName, recipeName)
-    local fullKey, strippedKey = NormalizeRecipeKey(recipeName)
-    if not fullKey then return false end
-    local tbl = GetCharLearnedTable(charName)
-    if tbl[fullKey] or (strippedKey and tbl[strippedKey]) then
-        return true
+local function GetCharScanMeta(charNameOverride)
+    if NS and NS.EnsureDB then NS:EnsureDB() end
+    WOWEngineDB = WOWEngineDB or {}
+    WOWEngineDB.recipeScanMeta = WOWEngineDB.recipeScanMeta or {}
+    local cKey = C.CanonicalCharKey(charNameOverride or C.GetPlayerName() or "Player") or "player"
+    if type(WOWEngineDB.recipeScanMeta[cKey]) ~= "table" then
+        WOWEngineDB.recipeScanMeta[cKey] = { scannedAt = 0, profs = {}, count = 0 }
     end
-    if charName and C and type(C.IsAltoholicRecipeKnown) == "function" then
-        local okA, known = pcall(C.IsAltoholicRecipeKnown, charName, recipeName)
-        if okA and known == true then
-            return true
+    return WOWEngineDB.recipeScanMeta[cKey], cKey
+end
+
+local function CheckLivePlayerSpellKnown(spellID)
+    local sid = tonumber(spellID)
+    if not sid or sid <= 0 then return nil end
+    if C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeInfo) == "function" then
+        local okR, info = pcall(C_TradeSkillUI.GetRecipeInfo, sid)
+        if okR and type(info) == "table" and type(info.learned) == "boolean" then
+            return info.learned
         end
+    end
+    if type(IsPlayerSpell) == "function" then
+        local okP, known = pcall(IsPlayerSpell, sid)
+        if okP and known == true then return true end
+    end
+    if type(IsSpellKnown) == "function" then
+        local okS, known = pcall(IsSpellKnown, sid)
+        if okS and known == true then return true end
     end
     return false
 end
 
-local function IsRecipeLearned(recipeName)
-    return IsRecipeLearnedForChar(C.GetPlayerName() or "Player", recipeName)
+-- Verified 3-state recipe status for a character:
+--   "known"     = confirmed learned via verified spellID/itemID/name, live API, Mastercraft, or Altoholic/DataStore
+--   "unknown"   = confirmed unlearned via verified character scan / merchant tooltip / Mastercraft / DataStore / live spellID
+--   "unscanned" = no verified known-recipe data exists for this character yet (never blindly assumed unknown)
+function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, profOpt)
+    local recName = (type(recOrName) == "table") and recOrName.name or recOrName
+    local spellID = tonumber(spellIDOpt or (type(recOrName) == "table" and recOrName.spellID))
+    local itemID = tonumber(itemIDOpt or (type(recOrName) == "table" and recOrName.itemID))
+    local profName = profOpt or (type(recOrName) == "table" and recOrName.prof) or nil
+    local fullKey, strippedKey = NormalizeRecipeKey(recName)
+    if not fullKey and not spellID and not itemID then return "unscanned" end
+
+    local targetName = charName or (C.GetPlayerName and C.GetPlayerName()) or "Player"
+    local isSelf = C.IsCurrentPlayer and C.IsCurrentPlayer(targetName) or false
+
+    -- 1. Persisted verified learned table (checked by spellID, itemID, then normalized name)
+    local tbl = GetCharLearnedTable(targetName)
+    if (spellID and tbl["spell:" .. tostring(spellID)])
+        or (itemID and tbl["item:" .. tostring(itemID)])
+        or (fullKey and tbl[fullKey])
+        or (strippedKey and tbl[strippedKey]) then
+        return "known"
+    end
+
+    local hasVerifiedSource = false
+
+    -- 2. Live current-player WoW API spell check for verified spellIDs
+    if isSelf and spellID then
+        local liveKnown = CheckLivePlayerSpellKnown(spellID)
+        if liveKnown == true then
+            tbl["spell:" .. tostring(spellID)] = true
+            if itemID then tbl["item:" .. tostring(itemID)] = true end
+            if fullKey then tbl[fullKey] = true end
+            if strippedKey and strippedKey ~= "" then tbl[strippedKey] = true end
+            return "known"
+        elseif liveKnown == false then
+            hasVerifiedSource = true
+        end
+    end
+
+    -- 3. Optional Mastercraft bridge (verified IDs & names)
+    if C and type(C.IsMastercraftRecipeKnown) == "function" then
+        local okM, mcKnown, mcHasData = pcall(C.IsMastercraftRecipeKnown, targetName, spellID, itemID, recName)
+        if okM then
+            if mcKnown == true then return "known" end
+            if mcHasData == true then hasVerifiedSource = true end
+        end
+    end
+
+    -- 4. Optional Altoholic / DataStore_Crafts bridge (verified spellIDs & names)
+    if C and type(C.IsAltoholicRecipeKnown) == "function" then
+        local okA, dsKnown, dsHasData = pcall(C.IsAltoholicRecipeKnown, targetName, recName, nil, spellID)
+        if okA then
+            if dsKnown == true then return "known" end
+            if dsHasData == true then hasVerifiedSource = true end
+        end
+    end
+
+    -- 5. Explicitly merchant-verified unknown tag for this character
+    local unkTbl = GetCharUnknownTable(targetName)
+    local unkRec = fullKey and unkTbl[fullKey] or nil
+    if type(unkRec) == "table" and unkRec.verifiedMerchant == true then
+        return "unknown"
+    end
+
+    -- 6. Check whether this character has a verified TradeSkill/Craft scan snapshot
+    local meta = GetCharScanMeta(targetName)
+    if type(meta) == "table" and (tonumber(meta.scannedAt) or 0) > 0 then
+        if (not profName) or (type(meta.profs) == "table" and (meta.profs[profName] or next(meta.profs) == nil)) then
+            hasVerifiedSource = true
+        end
+    end
+
+    if hasVerifiedSource then
+        return "unknown"
+    end
+    return "unscanned"
 end
 
-local function RecordLearnedRecipeName(recipeName, charNameOverride)
+local function IsRecipeLearnedForChar(charName, recOrName, spellIDOpt, itemIDOpt)
+    return VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt) == "known"
+end
+
+local function IsRecipeLearned(recOrName, spellIDOpt, itemIDOpt)
+    return IsRecipeLearnedForChar(C.GetPlayerName() or "Player", recOrName, spellIDOpt, itemIDOpt)
+end
+
+local function RecordLearnedRecipeName(recipeName, charNameOverride, spellID, itemID)
     local fullKey, strippedKey = NormalizeRecipeKey(recipeName)
-    if not fullKey then return end
+    local sid = tonumber(spellID)
+    local iid = tonumber(itemID)
+    if not fullKey and not sid and not iid then return end
     local tbl = GetCharLearnedTable(charNameOverride)
-    tbl[fullKey] = true
-    if strippedKey and strippedKey ~= "" then
-        tbl[strippedKey] = true
-    end
+    if fullKey then tbl[fullKey] = true end
+    if strippedKey and strippedKey ~= "" then tbl[strippedKey] = true end
+    if sid and sid > 0 then tbl["spell:" .. tostring(sid)] = true end
+    if iid and iid > 0 then tbl["item:" .. tostring(iid)] = true end
     -- Clear from per-character unknown tag table once learned
     local unkTbl = GetCharUnknownTable(charNameOverride)
-    unkTbl[fullKey] = nil
-    if strippedKey and strippedKey ~= "" then
-        unkTbl[strippedKey] = nil
-    end
+    if fullKey then unkTbl[fullKey] = nil end
+    if strippedKey and strippedKey ~= "" then unkTbl[strippedKey] = nil end
 end
 
-local function TagUnknownRecipeForChar(charNameOverride, rec, vendorInfo)
+local function TagUnknownRecipeForChar(charNameOverride, rec, vendorInfo, verifiedMerchant)
     if type(rec) ~= "table" or not rec.name then return end
     local fullKey = NormalizeRecipeKey(rec.name)
     if not fullKey then return end
-    if IsRecipeLearnedForChar(charNameOverride or C.GetPlayerName() or "Player", rec.name) then
+    local targetName = charNameOverride or C.GetPlayerName() or "Player"
+    if IsRecipeLearnedForChar(targetName, rec) then
         return
     end
-    local unkTbl = GetCharUnknownTable(charNameOverride)
+    local unkTbl = GetCharUnknownTable(targetName)
+    local prev = type(unkTbl[fullKey]) == "table" and unkTbl[fullKey] or nil
     unkTbl[fullKey] = {
         name = tostring(rec.name),
-        prof = rec.prof,
-        reqSkill = tonumber(rec.reqSkill) or nil,
-        zone = (type(vendorInfo) == "table" and vendorInfo.zone) or "Unknown Zone",
-        vendorName = (type(vendorInfo) == "table" and vendorInfo.name) or "Vendor",
-        npcID = (type(vendorInfo) == "table" and tonumber(vendorInfo.npcID)) or nil,
-        x = (type(vendorInfo) == "table" and tonumber(vendorInfo.x)) or nil,
-        y = (type(vendorInfo) == "table" and tonumber(vendorInfo.y)) or nil,
+        itemID = tonumber(rec.itemID) or (prev and tonumber(prev.itemID)) or nil,
+        spellID = tonumber(rec.spellID) or (prev and tonumber(prev.spellID)) or nil,
+        prof = rec.prof or (prev and prev.prof) or nil,
+        reqSkill = tonumber(rec.reqSkill) or (prev and tonumber(prev.reqSkill)) or nil,
+        zone = (type(vendorInfo) == "table" and vendorInfo.zone) or (prev and prev.zone) or "Unknown Zone",
+        vendorName = (type(vendorInfo) == "table" and vendorInfo.name) or (prev and prev.vendorName) or "Vendor",
+        npcID = (type(vendorInfo) == "table" and tonumber(vendorInfo.npcID)) or (prev and tonumber(prev.npcID)) or nil,
+        x = (type(vendorInfo) == "table" and tonumber(vendorInfo.x)) or (prev and tonumber(prev.x)) or nil,
+        y = (type(vendorInfo) == "table" and tonumber(vendorInfo.y)) or (prev and tonumber(prev.y)) or nil,
+        verifiedMerchant = (verifiedMerchant == true) or (prev and prev.verifiedMerchant == true) or false,
         taggedAt = (type(time) == "function") and time() or 0,
     }
 end
@@ -402,6 +505,8 @@ local function RecordVendorSighting(vendorInfo, recipesList, sourceTag)
                     local existing = entry.recipes[rKey]
                     entry.recipes[rKey] = {
                         name = tostring(rec.name),
+                        itemID = tonumber(rec.itemID) or (type(existing) == "table" and tonumber(existing.itemID)) or nil,
+                        spellID = tonumber(rec.spellID) or (type(existing) == "table" and tonumber(existing.spellID)) or nil,
                         prof = rec.prof or (type(existing) == "table" and existing.prof) or nil,
                         reqSkill = tonumber(rec.reqSkill) or (type(existing) == "table" and tonumber(existing.reqSkill)) or nil,
                     }
@@ -412,24 +517,47 @@ local function RecordVendorSighting(vendorInfo, recipesList, sourceTag)
     db[npcKey] = entry
 end
 
--- Build lowercase vendor-name fallback index from curated catalog
+-- Build lowercase vendor-name & catalog recipe-ID lookup indexes
 VRA.VENDOR_BY_NAME = {}
+VRA.RECIPE_META_BY_ITEM_ID = {}
+VRA.RECIPE_META_BY_KEY = {}
 for npcID, vData in pairs(VRA.VENDOR_RECIPES) do
-    if type(vData) == "table" and type(vData.name) == "string" and vData.name ~= "" then
-        VRA.VENDOR_BY_NAME[string.lower(vData.name)] = { npcID = npcID, data = vData }
+    if type(vData) == "table" then
+        if type(vData.name) == "string" and vData.name ~= "" then
+            VRA.VENDOR_BY_NAME[string.lower(vData.name)] = { npcID = npcID, data = vData }
+        end
+        if type(vData.recipes) == "table" then
+            for _, rec in ipairs(vData.recipes) do
+                if type(rec) == "table" then
+                    if tonumber(rec.itemID) then VRA.RECIPE_META_BY_ITEM_ID[tonumber(rec.itemID)] = rec end
+                    local rk = NormalizeRecipeKey(rec.name)
+                    if rk then VRA.RECIPE_META_BY_KEY[rk] = rec end
+                end
+            end
+        end
     end
 end
 
--- Scan currently open TradeSkill / Craft window to persist learned recipes per character
+-- Scan currently open TradeSkill / Craft window to persist verified learned recipe IDs & scan metadata per character
 function VRA:ScanOpenTradeSkill()
+    local scannedAny = 0
+    local detectedProf = nil
+
     -- 1. Modern C_TradeSkillUI (Retail / Mainline 12.x / WoW Forever)
     if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetRecipeInfo then
+        if C_TradeSkillUI.GetBaseProfessionInfo then
+            local okBP, bp = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+            if okBP and type(bp) == "table" and type(bp.professionName) == "string" then
+                detectedProf = KNOWN_PROFS_LOWER[string.lower(C.Trim(bp.professionName))] or bp.professionName
+            end
+        end
         local okIds, ids = pcall(C_TradeSkillUI.GetAllRecipeIDs)
         if okIds and type(ids) == "table" and #ids > 0 then
             for _, rid in ipairs(ids) do
                 local okInfo, info = pcall(C_TradeSkillUI.GetRecipeInfo, rid)
                 if okInfo and type(info) == "table" and info.learned and info.name then
-                    RecordLearnedRecipeName(info.name)
+                    RecordLearnedRecipeName(info.name, nil, tonumber(info.recipeID) or tonumber(rid), nil)
+                    scannedAny = scannedAny + 1
                 end
             end
         end
@@ -437,12 +565,26 @@ function VRA:ScanOpenTradeSkill()
 
     -- 2. Classic TradeSkill API
     if GetNumTradeSkills and GetTradeSkillInfo then
+        if GetTradeSkillLine then
+            local okL, lineName = pcall(GetTradeSkillLine)
+            if okL and type(lineName) == "string" and lineName ~= "" then
+                detectedProf = detectedProf or KNOWN_PROFS_LOWER[string.lower(C.Trim(lineName))] or lineName
+            end
+        end
         local okN, num = pcall(GetNumTradeSkills)
         if okN and type(num) == "number" and num > 0 then
             for i = 1, num do
                 local okI, skillName, skillType = pcall(GetTradeSkillInfo, i)
                 if okI and skillName and skillType ~= "header" and skillType ~= "subheader" then
-                    RecordLearnedRecipeName(skillName)
+                    local spellID = nil
+                    if GetTradeSkillRecipeLink then
+                        local okRL, rLink = pcall(GetTradeSkillRecipeLink, i)
+                        if okRL and type(rLink) == "string" then
+                            spellID = tonumber(string.match(rLink, "enchant:(%d+)") or string.match(rLink, "spell:(%d+)"))
+                        end
+                    end
+                    RecordLearnedRecipeName(skillName, nil, spellID, nil)
+                    scannedAny = scannedAny + 1
                 end
             end
         end
@@ -450,14 +592,31 @@ function VRA:ScanOpenTradeSkill()
 
     -- 3. Classic Craft API (Enchanting, etc.)
     if GetNumCrafts and GetCraftInfo then
+        if GetCraftDisplaySkillLine then
+            local okL, lineName = pcall(GetCraftDisplaySkillLine)
+            if okL and type(lineName) == "string" and lineName ~= "" then
+                detectedProf = detectedProf or KNOWN_PROFS_LOWER[string.lower(C.Trim(lineName))] or lineName
+            end
+        end
         local okN, num = pcall(GetNumCrafts)
         if okN and type(num) == "number" and num > 0 then
             for i = 1, num do
                 local okI, craftName, _, craftType = pcall(GetCraftInfo, i)
                 if okI and craftName and craftType ~= "header" then
-                    RecordLearnedRecipeName(craftName)
+                    RecordLearnedRecipeName(craftName, nil, nil, nil)
+                    scannedAny = scannedAny + 1
                 end
             end
+        end
+    end
+
+    if scannedAny > 0 then
+        local meta = GetCharScanMeta()
+        meta.scannedAt = (type(time) == "function") and time() or 1
+        meta.count = math.max(tonumber(meta.count) or 0, scannedAny)
+        meta.profs = type(meta.profs) == "table" and meta.profs or {}
+        if detectedProf and detectedProf ~= "" then
+            meta.profs[detectedProf] = true
         end
     end
 end
@@ -884,17 +1043,20 @@ function VRA:CheckUnitVendor(unit, sourceTag)
         y = liveY or catalogEntry.y,
     }
 
-    -- Always persist proximity sighting & tag all unknown recipes for the active character
-    RecordVendorSighting(vendorInfo, recipesList, sourceTag or "proximity")
+    -- Always persist passive proximity/nameplate sighting & tag verified unlearned recipes for the active character
+    RecordVendorSighting(vendorInfo, recipesList, sourceTag or "nameplate")
 
     local playerName = C.GetPlayerName() or "Player"
     local playerProfs = GetPlayerAllProfessions()
     local unlearned = {}
     for _, rec in ipairs(recipesList) do
         local hasProf = (not rec.prof) or (playerProfs[rec.prof] ~= nil)
-        if hasProf and not IsRecipeLearnedForChar(playerName, rec.name) then
-            TagUnknownRecipeForChar(playerName, rec, vendorInfo)
-            table.insert(unlearned, rec)
+        if hasProf then
+            local status = VRA:GetCharRecipeStatus(playerName, rec)
+            if status == "unknown" then
+                TagUnknownRecipeForChar(playerName, rec, vendorInfo, false)
+                table.insert(unlearned, rec)
+            end
         end
     end
 
@@ -915,6 +1077,32 @@ function VRA:CheckUnitVendor(unit, sourceTag)
     VRA:ShowAlert(vendorInfo, unlearned, unit)
 end
 
+-- Passive nameplate check with safe 0.25s retry if UnitName/GUID hasn't resolved on the first nameplate tick
+function VRA:HandleNameplateUnitAdded(unitToken)
+    if type(unitToken) ~= "string" or unitToken == "" then return end
+    if WOWEngineDB and WOWEngineDB.vendorRecipeAlertEnabled == false then return end
+    local entry = ResolveVendorEntryForUnit(unitToken)
+    if entry then
+        VRA:CheckUnitVendor(unitToken, "nameplate")
+        return
+    end
+    local rawName = nil
+    if UnitName and UnitExists then
+        local okEx, exists = pcall(UnitExists, unitToken)
+        if okEx and exists then
+            local okN, nm = pcall(UnitName, unitToken)
+            if okN and type(nm) == "string" and not C.IsSecret(nm) then rawName = nm end
+        end
+    end
+    local npcID = ExtractNPCID(unitToken)
+    if (not npcID or not rawName or rawName == "" or rawName == UNKNOWNOBJECT or rawName == "Unknown")
+        and C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0.25, function()
+            pcall(VRA.CheckUnitVendor, VRA, unitToken, "nameplate")
+        end)
+    end
+end
+
 -- Scan all currently visible nameplates in proximity (nil-safe; visual guidance only)
 function VRA:ScanActiveNameplates()
     if not (C_NamePlate and type(C_NamePlate.GetNamePlates) == "function") then return 0 end
@@ -925,7 +1113,7 @@ function VRA:ScanActiveNameplates()
         local u = (type(plate) == "table") and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)) or nil
         if type(u) == "string" and u ~= "" then
             scanned = scanned + 1
-            pcall(VRA.CheckUnitVendor, VRA, u, "proximity")
+            pcall(VRA.HandleNameplateUnitAdded, VRA, u)
         end
     end
     return scanned
@@ -976,11 +1164,19 @@ function VRA:ScanOpenMerchant()
 
             if isRecipe then
                 local alreadyKnown, reqProf, reqSkill = InspectMerchantSlotTooltip(i)
-                local recObj = { name = itemName, prof = reqProf, reqSkill = reqSkill }
+                local itemID = link and C.ExtractItemID(link) or nil
+                local rk = NormalizeRecipeKey(itemName)
+                local catMeta = (itemID and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[itemID])
+                    or (rk and VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[rk]) or nil
+                local spellID = catMeta and tonumber(catMeta.spellID) or nil
+                reqProf = reqProf or (catMeta and catMeta.prof) or nil
+                reqSkill = tonumber(reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
+
+                local recObj = { name = itemName, itemID = itemID, spellID = spellID, prof = reqProf, reqSkill = reqSkill }
                 table.insert(allVendorRecipes, recObj)
                 if alreadyKnown then
-                    RecordLearnedRecipeName(itemName, playerName)
-                elseif not IsRecipeLearnedForChar(playerName, itemName) then
+                    RecordLearnedRecipeName(itemName, playerName, spellID, itemID)
+                elseif not IsRecipeLearnedForChar(playerName, recObj) then
                     local matchesProf = (not reqProf) or (playerProfs[reqProf] ~= nil)
                     if matchesProf and not seenNames[itemName] then
                         seenNames[itemName] = true
@@ -1009,7 +1205,7 @@ function VRA:ScanOpenMerchant()
     if #allVendorRecipes > 0 then
         RecordVendorSighting(vendorInfo, allVendorRecipes, "merchant")
         for _, rec in ipairs(unlearned) do
-            TagUnknownRecipeForChar(playerName, rec, vendorInfo)
+            TagUnknownRecipeForChar(playerName, rec, vendorInfo, true)
         end
         if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
             pcall(function() VRA:RefreshRecipeMatrix() end)
@@ -1100,21 +1296,30 @@ local function CreateRecipeMatrixBar(parent, width, height)
         if d.total == 0 then
             GameTooltip:AddLine("No matching profession recipes in this zone.", 0.7, 0.7, 0.7)
         else
-            GameTooltip:AddLine(string.format("Learned: |cff00ff00%d/%d|r  |  Unlearned: |cffffd100%d|r", d.known, d.total, d.unlearned), 1, 1, 1)
+            local unSc = tonumber(d.unscanned) or 0
+            local statusLine = (unSc > 0)
+                and string.format("Learned: |cff00ff00%d/%d|r  |  Verified Unlearned: |cffffd100%d|r  |  Unscanned: |cffaaaaaa%d|r", d.known, d.total, d.unlearned, unSc)
+                or  string.format("Learned: |cff00ff00%d/%d|r  |  Verified Unlearned: |cffffd100%d|r", d.known, d.total, d.unlearned)
+            GameTooltip:AddLine(statusLine, 1, 1, 1)
             if type(d.unlearnedList) == "table" and #d.unlearnedList > 0 then
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("Unlearned Recipes:", 1.0, 0.82, 0.1)
+                GameTooltip:AddLine("Verified Unlearned Recipes:", 1.0, 0.82, 0.1)
                 for i = 1, math.min(12, #d.unlearnedList) do
                     local item = d.unlearnedList[i]
                     local srcTag = item.sighted and "|cff00ff00[Sighted]|r " or "|cffaaaaaa[Catalog]|r "
+                    local idTag = item.itemID and (" #" .. tostring(item.itemID)) or ""
                     local locStr = item.vendorName and (" (" .. item.vendorName .. (item.x and item.y and string.format(" %.1f,%.1f", item.x, item.y) or "") .. ")") or ""
-                    GameTooltip:AddLine(string.format("  %s%s |cff00aeff[%s]|r%s", srcTag, tostring(item.name), tostring(item.prof or "Recipe"), locStr), 1, 0.95, 0.75)
+                    GameTooltip:AddLine(string.format("  %s%s |cff00aeff[%s%s]|r%s", srcTag, tostring(item.name), tostring(item.prof or "Recipe"), idTag, locStr), 1, 0.95, 0.75)
                 end
                 if #d.unlearnedList > 12 then
                     GameTooltip:AddLine(string.format("  ...and %d more", #d.unlearnedList - 12), 0.7, 0.7, 0.7)
                 end
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("Click to pin vendor on map (visual guidance).", 0.25, 0.95, 0.45)
+            elseif unSc > 0 then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Not yet verified for this character (not assumed unknown).", 0.75, 0.82, 0.95)
+                GameTooltip:AddLine("Open this alt's profession window or sync Altoholic/Mastercraft.", 0.65, 0.65, 0.65)
             else
                 GameTooltip:AddLine("All matching recipes in this zone are learned!", 0.2, 1.0, 0.35)
             end
@@ -1147,14 +1352,20 @@ local function UpdateRecipeMatrixBar(bar, cellData)
     end
     local total = tonumber(cellData.total) or 1
     local unlearned = tonumber(cellData.unlearned) or 0
-    local known = math.max(0, total - unlearned)
-    local pct = math.floor(((known / total) * 100) + 0.5)
+    local unscanned = tonumber(cellData.unscanned) or 0
+    local known = tonumber(cellData.known) or 0
+    local verifiedTotal = known + unlearned
+    local pct = (verifiedTotal > 0) and math.floor(((known / verifiedTotal) * 100) + 0.5) or 0
     bar.fill:Show()
 
-    if unlearned == 0 then
+    if unlearned == 0 and unscanned == 0 then
         bar.fill:SetWidth(bar.fullW)
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
         bar.txt:SetText("|cffffffff0 left|r")
+    elseif unlearned == 0 and unscanned > 0 then
+        bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 100) * 0.25)))
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.24, 0.30, 0.42, 0.85) end
+        bar.txt:SetText(string.format("|cffccccccScan (%d)|r", unscanned))
     else
         local barFrac = math.max(0.18, math.min(1.0, unlearned / math.max(1, total)))
         bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 100) * barFrac)))
@@ -1213,6 +1424,8 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     zObj.recipes[rKey] = {
                         key = rKey,
                         name = tostring(rec.name),
+                        itemID = tonumber(rec.itemID),
+                        spellID = tonumber(rec.spellID),
                         prof = rec.prof,
                         reqSkill = tonumber(rec.reqSkill),
                         vendorName = vName,
@@ -1225,6 +1438,8 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     table.insert(zObj.recipeOrder, rKey)
                 else
                     if isSighted then existing.sighted = true end
+                    if rec.itemID and not existing.itemID then existing.itemID = tonumber(rec.itemID) end
+                    if rec.spellID and not existing.spellID then existing.spellID = tonumber(rec.spellID) end
                     if rec.prof and not existing.prof then existing.prof = rec.prof end
                     if rec.reqSkill and not existing.reqSkill then existing.reqSkill = tonumber(rec.reqSkill) end
                 end
@@ -1598,7 +1813,7 @@ function VRA:RefreshRecipeMatrix()
             if pc then
                 local chName = pc.info.name
                 local profs = pc.profs
-                local totalMatch, unlearnedCnt = 0, 0
+                local totalMatch, knownCnt, unlearnedCnt, unscannedCnt = 0, 0, 0, 0
                 local unlearnedList = {}
                 local pinVendor = zObj.primaryVendor
 
@@ -1608,12 +1823,17 @@ function VRA:RefreshRecipeMatrix()
                         local hasProf = (not rec.prof) or (profs[rec.prof] ~= nil)
                         if hasProf then
                             totalMatch = totalMatch + 1
-                            if not IsRecipeLearnedForChar(chName, rec.name) then
+                            local state = VRA:GetCharRecipeStatus(chName, rec)
+                            if state == "known" then
+                                knownCnt = knownCnt + 1
+                            elseif state == "unknown" then
                                 unlearnedCnt = unlearnedCnt + 1
                                 table.insert(unlearnedList, rec)
                                 if not pinVendor or rec.sighted then
                                     pinVendor = { name = rec.vendorName, zone = zObj.zone, mapID = rec.mapID, x = rec.x, y = rec.y }
                                 end
+                            else
+                                unscannedCnt = unscannedCnt + 1
                             end
                         end
                     end
@@ -1623,8 +1843,9 @@ function VRA:RefreshRecipeMatrix()
                     charName = chName,
                     zoneName = zObj.zone,
                     total = totalMatch,
+                    known = knownCnt,
                     unlearned = unlearnedCnt,
-                    known = math.max(0, totalMatch - unlearnedCnt),
+                    unscanned = unscannedCnt,
                     unlearnedList = unlearnedList,
                     pinVendor = pinVendor,
                 }
@@ -1712,6 +1933,8 @@ end
 
 local vraEvents = CreateFrame("Frame")
 pcall(vraEvents.RegisterEvent, vraEvents, "NAME_PLATE_UNIT_ADDED")
+pcall(vraEvents.RegisterEvent, vraEvents, "UNIT_NAME_UPDATE")
+pcall(vraEvents.RegisterEvent, vraEvents, "ZONE_CHANGED_NEW_AREA")
 pcall(vraEvents.RegisterEvent, vraEvents, "UPDATE_MOUSEOVER_UNIT")
 pcall(vraEvents.RegisterEvent, vraEvents, "PLAYER_TARGET_CHANGED")
 pcall(vraEvents.RegisterEvent, vraEvents, "MERCHANT_SHOW")
@@ -1724,7 +1947,11 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
     local ok, err = pcall(function()
         if event == "NAME_PLATE_UNIT_ADDED" then
             if type(arg1) == "string" and arg1 ~= "" then
-                VRA:CheckUnitVendor(arg1, "proximity")
+                VRA:HandleNameplateUnitAdded(arg1)
+            end
+        elseif event == "UNIT_NAME_UPDATE" then
+            if type(arg1) == "string" and string.sub(arg1, 1, 9) == "nameplate" then
+                VRA:CheckUnitVendor(arg1, "nameplate")
             end
         elseif event == "UPDATE_MOUSEOVER_UNIT" then
             VRA:CheckUnitVendor("mouseover", "mouseover")
@@ -1732,9 +1959,9 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
             VRA:CheckUnitVendor("target", "target")
         elseif event == "MERCHANT_SHOW" then
             VRA:ScanOpenMerchant()
-        elseif event == "PLAYER_ENTERING_WORLD" then
+        elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
             if C_Timer and C_Timer.After then
-                C_Timer.After(2.0, function()
+                C_Timer.After(1.5, function()
                     pcall(VRA.ScanActiveNameplates, VRA)
                 end)
             else

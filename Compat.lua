@@ -646,16 +646,18 @@ function C.GetAltoholicCharacters(targetRealm, targetFaction)
     return results
 end
 
--- Nil-safe Altoholic / DataStore_Crafts recipe-known query for cross-character recipe routing
-function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm)
-    if not charName or not recipeName or C.IsSecret(recipeName) then return nil end
+-- Nil-safe Altoholic / DataStore_Crafts recipe-known query for cross-character recipe routing & matrix accuracy.
+-- Returns: (isKnownBoolOrNil, hasVerifiedDataBool)
+function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm, spellID)
+    if not charName or (not recipeName and not spellID) then return nil, false end
+    if recipeName and C.IsSecret(recipeName) then recipeName = nil end
     local DS = _G.DataStore
-    if type(DS) ~= "table" then return nil end
+    if type(DS) ~= "table" then return nil, false end
     local realm = targetRealm or C.SafeStr(GetRealmName and GetRealmName() or nil)
-    if not realm or type(DS.GetCharacters) ~= "function" then return nil end
+    if not realm or type(DS.GetCharacters) ~= "function" then return nil, false end
 
     local okChars, chars = pcall(DS.GetCharacters, DS, realm)
-    if not okChars or type(chars) ~= "table" then return nil end
+    if not okChars or type(chars) ~= "table" then return nil, false end
 
     local wantKey = C.CanonicalCharKey(charName)
     local charKey = nil
@@ -666,33 +668,41 @@ function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm)
             break
         end
     end
-    if not charKey then return nil end
+    if not charKey then return nil, false end
 
-    local cleanRec = string.lower(C.Trim(tostring(recipeName)))
-    local strippedRec = string.gsub(cleanRec, "^[a-z]+:%s*", "")
+    local wantSpell = tonumber(spellID)
+    local cleanRec = recipeName and string.lower(C.Trim(tostring(recipeName))) or nil
+    local strippedRec = cleanRec and string.gsub(cleanRec, "^[a-z]+:%s*", "") or nil
+    local hasCraftData = false
 
     if type(DS.GetProfessions) == "function" then
         local okP, profs = pcall(DS.GetProfessions, DS, charKey)
         if okP and type(profs) == "table" then
-            for pName, pObj in pairs(profs) do
+            for _, pObj in pairs(profs) do
                 if type(DS.GetNumCraftLines) == "function" and type(DS.GetCraftLineInfo) == "function" then
                     local okN, num = pcall(DS.GetNumCraftLines, DS, pObj)
                     if okN and type(num) == "number" and num > 0 then
+                        hasCraftData = true
                         for i = 1, num do
-                            local okL, isHeader, _, spellID = pcall(DS.GetCraftLineInfo, DS, pObj, i)
-                            if okL and not isHeader and spellID then
-                                local sName = nil
-                                if C_Spell and C_Spell.GetSpellName then
-                                    local okS, sn = pcall(C_Spell.GetSpellName, spellID)
-                                    if okS then sName = sn end
-                                elseif GetSpellInfo then
-                                    local okS, sn = pcall(GetSpellInfo, spellID)
-                                    if okS then sName = sn end
+                            local okL, isHeader, _, craftSpellID = pcall(DS.GetCraftLineInfo, DS, pObj, i)
+                            if okL and not isHeader and craftSpellID then
+                                if wantSpell and tonumber(craftSpellID) == wantSpell then
+                                    return true, true
                                 end
-                                if type(sName) == "string" and sName ~= "" then
-                                    local lowS = string.lower(C.Trim(sName))
-                                    if lowS == cleanRec or lowS == strippedRec then
-                                        return true
+                                if cleanRec then
+                                    local sName = nil
+                                    if C_Spell and C_Spell.GetSpellName then
+                                        local okS, sn = pcall(C_Spell.GetSpellName, craftSpellID)
+                                        if okS then sName = sn end
+                                    elseif GetSpellInfo then
+                                        local okS, sn = pcall(GetSpellInfo, craftSpellID)
+                                        if okS then sName = sn end
+                                    end
+                                    if type(sName) == "string" and sName ~= "" then
+                                        local lowS = string.lower(C.Trim(sName))
+                                        if lowS == cleanRec or lowS == strippedRec then
+                                            return true, true
+                                        end
                                     end
                                 end
                             end
@@ -702,7 +712,76 @@ function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm)
             end
         end
     end
-    return nil
+    if hasCraftData then
+        return false, true
+    end
+    return nil, false
+end
+
+-- Nil-safe Mastercraft recipe-known query (checks verified spellID / itemID / name across Mastercraft cache).
+-- Returns: (isKnownBoolOrNil, hasVerifiedDataBool)
+function C.IsMastercraftRecipeKnown(charName, spellID, itemID, recipeName)
+    local MC = _G.Mastercraft or _G.MasterCraft
+    local db = _G.MastercraftDB or _G.MasterCraftDB
+    if type(MC) ~= "table" and type(db) ~= "table" then return nil, false end
+
+    local wantSpell = tonumber(spellID)
+    local wantItem = tonumber(itemID)
+    local cleanRec = (recipeName and not C.IsSecret(recipeName)) and string.lower(C.Trim(tostring(recipeName))) or nil
+    local strippedRec = cleanRec and string.gsub(cleanRec, "^[a-z]+:%s*", "") or nil
+    local wantKey = charName and C.CanonicalCharKey(charName) or nil
+
+    if type(MC) == "table" and type(MC.IsRecipeKnown) == "function" and (wantSpell or wantItem) then
+        local okK, res = pcall(MC.IsRecipeKnown, MC, wantSpell or wantItem, charName)
+        if okK and type(res) == "boolean" then
+            return res, true
+        end
+    end
+
+    local scannedCount = 0
+    local function searchTable(tbl)
+        if type(tbl) ~= "table" then return false end
+        for k, entry in pairs(tbl) do
+            scannedCount = scannedCount + 1
+            if wantSpell and tonumber(k) == wantSpell then return true end
+            if type(entry) == "table" then
+                local eSpell = tonumber(entry.spellID or entry.recipeID or entry.id)
+                local eItem = tonumber(entry.recipeItemID or entry.itemID)
+                if wantSpell and eSpell and eSpell == wantSpell then return true end
+                if wantItem and eItem and eItem == wantItem then return true end
+                if cleanRec and type(entry.name or entry.recipeName) == "string" then
+                    local low = string.lower(C.Trim(entry.name or entry.recipeName))
+                    if low == cleanRec or low == strippedRec then return true end
+                end
+            elseif type(entry) == "string" and cleanRec then
+                local low = string.lower(C.Trim(entry))
+                if low == cleanRec or low == strippedRec then return true end
+            end
+        end
+        return false
+    end
+
+    if type(db) == "table" and type(db.char) == "table" and wantKey then
+        for ck, cdata in pairs(db.char) do
+            if type(ck) == "string" and C.CanonicalCharKey(ck) == wantKey and type(cdata) == "table" then
+                if searchTable(cdata.learnedRecipes) or searchTable(cdata.knownRecipes)
+                    or searchTable(cdata.recipes) or searchTable(cdata.crafts) then
+                    return true, true
+                end
+            end
+        end
+    end
+
+    if charName and C.IsCurrentPlayer(charName) and type(MC) == "table" then
+        if searchTable(MC.learnedRecipes) or searchTable(MC.knownRecipes) or searchTable(MC.recipes) then
+            return true, true
+        end
+    end
+
+    if scannedCount > 0 then
+        return false, true
+    end
+    return nil, false
 end
 
 function C.IsMastercraftReserved(itemID)
