@@ -41,6 +41,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/hordebank|r - Display cross-character gold ledger")
     NS:Print("|cffffd100/he minimap|r - Toggle minimap button visibility")
     NS:Print("|cffffd100/he diag|r - Print live WoW Forever, Altoholic & Mastercraft diagnostic check")
+    NS:Print("|cffffd100/he version|r [on|off] - Show loaded TOC version or toggle login/reload chat status line")
     NS:Print("|cffffd100/he wave|r (or |cffffd100/he questie|r) - Open Questie Checklist & Wave Gate Sync")
     NS:Print("|cffffd100/he trainer [prof|all]|r - Show WoW Forever faction profession trainer coordinates")
     NS:Print("|cffffd100/he dock|r - Toggle or re-snap WOWEngine heading onto Questie quest list")
@@ -206,6 +207,24 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end
         elseif cmd == "options" or cmd == "config" or cmd == "settings" then
             if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end
+        elseif cmd == "version" or cmd == "ver" or cmd == "loginmsg" then
+            NS:EnsureDB()
+            local sub = string.lower(C.Trim(rest or ""))
+            if sub == "on" or sub == "enable" or sub == "show" then
+                WOWEngineDB.showLoginVersionMsg = true
+                NS:Print("Login/reload version chat status line: |cff00ff00ON|r")
+                if NS.PrintLoginVersionStatus then NS:PrintLoginVersionStatus(true) end
+            elseif sub == "off" or sub == "disable" or sub == "hide" then
+                WOWEngineDB.showLoginVersionMsg = false
+                NS:Print("Login/reload version chat status line: |cffff9900OFF|r")
+            elseif sub == "toggle" then
+                WOWEngineDB.showLoginVersionMsg = (WOWEngineDB.showLoginVersionMsg == false)
+                NS:Print("Login/reload version chat status line: " .. (WOWEngineDB.showLoginVersionMsg and "|cff00ff00ON|r" or "|cffff9900OFF|r"))
+            else
+                if NS.PrintLoginVersionStatus then NS:PrintLoginVersionStatus(true) end
+                local isOn = not (WOWEngineDB and WOWEngineDB.showLoginVersionMsg == false)
+                NS:Print("Login/reload status line is " .. (isOn and "|cff00ff00ON|r" or "|cffff9900OFF|r") .. ". Use |cffffd100/he version on|r or |cffffd100/he version off|r to toggle.")
+            end
         elseif cmd == "bagstatus" or cmd == "bagpriority" then
             if NS.BagRouter and NS.BagRouter.PrintBagStatus then NS.BagRouter:PrintBagStatus() end
         elseif cmd == "boe" or cmd == "boes" then

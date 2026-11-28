@@ -195,6 +195,7 @@ function NS:EnsureDB()
     if WOWEngineDB.keepOwnCategoryMats == nil then WOWEngineDB.keepOwnCategoryMats = true end
     if WOWEngineDB.mailEquippableDisenchantableBoEs == nil then WOWEngineDB.mailEquippableDisenchantableBoEs = true end
     if WOWEngineDB.suppressMastercraftMailPopup == nil then WOWEngineDB.suppressMastercraftMailPopup = true end
+    if WOWEngineDB.showLoginVersionMsg == nil then WOWEngineDB.showLoginVersionMsg = true end
 
     WOWEngineDB.routingRules = nil
 
@@ -349,14 +350,71 @@ function NS:GetCompanionAddonStatus()
     return hasAlto, hasMC, hasQuestie, hasAuc, missing
 end
 
+-- Nil-safe reader for live addon version from WOWEngine.toc metadata (supports beta/prerelease tags)
+function NS:GetLoadedVersion()
+    local raw = nil
+    if C_AddOns and type(C_AddOns.GetAddOnMetadata) == "function" then
+        local ok, val = pcall(C_AddOns.GetAddOnMetadata, addonName, "Version")
+        if ok and type(val) == "string" and val ~= "" then
+            raw = val
+        end
+    end
+    if not raw and type(GetAddOnMetadata) == "function" then
+        local ok, val = pcall(GetAddOnMetadata, addonName, "Version")
+        if ok and type(val) == "string" and val ~= "" then
+            raw = val
+        end
+    end
+    if raw and NS.Compat and type(NS.Compat.IsSecret) == "function" and NS.Compat.IsSecret(raw) then
+        raw = nil
+    end
+    if type(raw) == "string" then
+        raw = (string.gsub(raw, "^%s*(.-)%s*$", "%1"))
+        raw = (string.gsub(raw, "^[vV]", ""))
+    end
+    if not raw or raw == "" or string.find(raw, "@", 1, true) then
+        raw = tostring(NS.Version or "1.60.4")
+    end
+    return raw
+end
+
+function NS:GetClientInterfaceSafe()
+    if type(GetBuildInfo) == "function" then
+        local ok, _, _, _, iface = pcall(GetBuildInfo)
+        if ok and (type(iface) == "number" or (type(iface) == "string" and iface ~= "")) then
+            return tostring(iface)
+        end
+    end
+    return "16001"
+end
+
+-- Clean, optional chat status line on login/reload showing live TOC version & interface (100% TOS-compliant)
+function NS:PrintLoginVersionStatus(forcePrint)
+    NS:EnsureDB()
+    if not forcePrint and WOWEngineDB and WOWEngineDB.showLoginVersionMsg == false then
+        return
+    end
+    local ver = NS:GetLoadedVersion()
+    local iface = NS:GetClientInterfaceSafe()
+    local line = string.format("|cff00aeffWOWEngine|r |cffffd100v%s|r loaded (Interface %s)", tostring(ver), tostring(iface))
+    if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
+        pcall(DEFAULT_CHAT_FRAME.AddMessage, DEFAULT_CHAT_FRAME, line)
+    end
+end
+
+local loginStatusPrinted = false
+
 frame:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" and arg1 == addonName then
         NS:EnsureDB()
-        local ver, _, _, iface = GetBuildInfo()
-        local fp = NS:GetFactionProfile()
-        NS:Print("v" .. NS.Version .. " for WoW Forever (" .. NS.Brand .. " | " .. fp.suiteName .. " | Client " .. tostring(ver) .. " / Interface " .. tostring(iface) .. "). Type |cffffd100/he setup|r, |cffffd100/he plan|r, or |cffffd100/he wave|r.")
+        NS.Version = NS:GetLoadedVersion()
     elseif event == "PLAYER_LOGIN" then
         NS:EnsureDB()
+        NS.Version = NS:GetLoadedVersion()
+        if not loginStatusPrinted then
+            loginStatusPrinted = true
+            NS:PrintLoginVersionStatus(false)
+        end
         if NS.Roster and NS.Roster.ScanAll then
             pcall(function() NS.Roster:ScanAll(true) end)
         end

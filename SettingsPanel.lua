@@ -155,9 +155,15 @@ function SP:Init()
         end)
     cbPrompt:SetPoint("TOPLEFT", cbDock, "BOTTOMLEFT", 0, -2)
 
+    local cbLoginMsg = CreateOptCheckbox(panel, "Show WOWEngine loaded version line in chat on login / reload",
+        function() return not (WOWEngineDB and WOWEngineDB.showLoginVersionMsg == false) end,
+        function(v) WOWEngineDB.showLoginVersionMsg = v end,
+        "Prints a single-line chat status on login/reload showing the loaded TOC version and Interface (e.g., WOWEngine v1.60.4 loaded (Interface 16001)). Also toggleable via /he version on|off.")
+    cbLoginMsg:SetPoint("TOPLEFT", cbPrompt, "BOTTOMLEFT", 0, -2)
+
     -- Section 2: Mail Routing & Companion Safeguards
     local mailHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    mailHeader:SetPoint("TOPLEFT", cbPrompt, "BOTTOMLEFT", 0, -12)
+    mailHeader:SetPoint("TOPLEFT", cbLoginMsg, "BOTTOMLEFT", 0, -12)
     mailHeader:SetText("|cffffd100Mail Routing & Safeguards:|r")
 
     local cbAlto = CreateOptCheckbox(panel, "Sync alts, professions, equipped bags & gold from Altoholic / DataStore",
@@ -259,6 +265,7 @@ function SP:Init()
         cbLock:Refresh()
         cbDock:Refresh()
         cbPrompt:Refresh()
+        cbLoginMsg:Refresh()
         cbAlto:Refresh()
         cbKeepOwn:Refresh()
         cbMC:Refresh()
