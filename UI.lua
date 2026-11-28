@@ -36,7 +36,8 @@ local function PrintHelp()
     NS:Print("|cffffd100/he mode|r - Toggle Multi-Alt Mode (Round-Robin Split vs Priority)")
     NS:Print("|cffffd100/he name|r - Generate IllusoryBias derivative name for current class/profs")
     NS:Print("|cffffd100/hordeship|r [AltName | next | boe] - Stage up to 12 items (bundles all mats for same alt; blocks self-mail)")
-    NS:Print("|cffffd100/he recipes|r - Inspect bag recipes sorted by Learnable Now / Upcoming-Learnable & alt recipient")
+    NS:Print("|cffffd100/he recipes|r [matrix] - Inspect bag recipes by learnable status or open Zone-by-Character Recipe Matrix")
+    NS:Print("|cffffd100/he recipematrix|r - Open Zone-by-Character Unlearned Recipe Matrix (Phase bar-graph view)")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r - Sort bank or bag containers")
     NS:Print("|cffffd100/hordebank|r - Display cross-character gold ledger")
@@ -231,8 +232,19 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "boe" or cmd == "boes" then
             NS.MailRouter:StageBoEsOnly()
         elseif cmd == "recipes" or cmd == "recipe" then
-            if NS.MailRouter and NS.MailRouter.PrintRecipeSortSummary then
+            local sub = string.lower(C.Trim(rest or ""))
+            if sub == "matrix" or sub == "zone" or sub == "zones" or sub == "vendors" then
+                if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+                    NS.VendorRecipeAlert:OpenRecipeMatrix()
+                end
+            elseif NS.MailRouter and NS.MailRouter.PrintRecipeSortSummary then
                 NS.MailRouter:PrintRecipeSortSummary()
+            end
+        elseif cmd == "recipematrix" or cmd == "vrecipes" or cmd == "vendorrecipes" then
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+                NS.VendorRecipeAlert:OpenRecipeMatrix()
+            else
+                NS:Print("|cffff9900VendorRecipeAlert module is not loaded.|r")
             end
         elseif cmd == "mcmail" or cmd == "mastercraftmail" then
             if NS.HandleMastercraftMailCommand then

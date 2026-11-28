@@ -151,6 +151,8 @@ function NS:EnsureDB()
     WOWEngineDB.selectedSpecs = WOWEngineDB.selectedSpecs or {}
     WOWEngineDB.trackedGuides = WOWEngineDB.trackedGuides or {}
     WOWEngineDB.learnedRecipesByChar = WOWEngineDB.learnedRecipesByChar or {}
+    WOWEngineDB.unknownRecipesByChar = WOWEngineDB.unknownRecipesByChar or {}
+    WOWEngineDB.vendorRecipeSightings = WOWEngineDB.vendorRecipeSightings or {}
     if WOWEngineDB.vendorRecipeAlertEnabled == nil then WOWEngineDB.vendorRecipeAlertEnabled = true end
     if type(WOWEngineDB.userPlan) ~= "table" then
         WOWEngineDB.userPlan = {
