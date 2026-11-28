@@ -2193,11 +2193,143 @@ local function EnsureGoldBorder()
     return g
 end
 
+-- Nil-safe single-line button text fitter with font scaling + ellipsis safety (prevents arrow/border overlap)
+local function FitBarSpecButtonText(btn, rawText, padX)
+    if type(btn) ~= "table" or not btn.SetText then return end
+    local label = tostring(rawText or "Select Pre-Load")
+    btn:SetText(label)
+    local fs = btn.GetFontString and btn:GetFontString() or nil
+    if not fs then return end
+
+    padX = padX or 8
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", btn, "LEFT", padX, 0)
+    fs:SetPoint("RIGHT", btn, "RIGHT", -padX, 0)
+    fs:SetJustifyH("CENTER")
+    fs:SetJustifyV("MIDDLE")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
+
+    local btnW = (btn.GetWidth and tonumber(btn:GetWidth())) or 0
+    if btnW <= 0 then
+        local parentW = (btn.GetParent and btn:GetParent() and btn:GetParent().GetWidth and tonumber(btn:GetParent():GetWidth())) or 580
+        btnW = math.max(180, parentW - 340)
+    end
+    local maxW = math.max(40, btnW - (padX * 2))
+
+    local fontPath, _, fontFlags = fs:GetFont()
+    fontPath = fontPath or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    local fits = false
+    for _, size in ipairs({ 11, 10, 9 }) do
+        pcall(fs.SetFont, fs, fontPath, size, fontFlags)
+        local textW = (fs.GetUnboundedStringWidth and tonumber(fs:GetUnboundedStringWidth()))
+            or (fs.GetStringWidth and tonumber(fs:GetStringWidth())) or 0
+        if textW <= maxW then
+            fits = true
+            break
+        end
+    end
+
+    if not fits and string.len(label) > 6 then
+        local trimmed = label
+        while string.len(trimmed) > 6 do
+            trimmed = string.sub(trimmed, 1, string.len(trimmed) - 2)
+            btn:SetText(trimmed .. "...")
+            local textW = (fs.GetUnboundedStringWidth and tonumber(fs:GetUnboundedStringWidth()))
+                or (fs.GetStringWidth and tonumber(fs:GetStringWidth())) or 0
+            if textW <= maxW then
+                break
+            end
+        end
+    end
+end
+
+-- Nil-safe Master Guide Index metadata line fitter (prevents right-border clipping on PDF filenames)
+local function FitGuideMetaLine(fs, summary, maxW, defaultSize)
+    if not fs or not fs.SetText then return end
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
+
+    if type(summary) ~= "table" then
+        fs:SetText("|cff00aeff[WOWENGINE]|r |cffffd10051/51|r |cff88ccff[Lv 10-60]|r")
+        return
+    end
+
+    local srcColor = tostring(summary.sourceColor or "|cff00aeff")
+    local srcLabel = tostring(summary.sourceLabel or "WOWENGINE")
+    local alloc = tostring(summary.allocation or "51/51")
+    local bracketColor = (summary.legacyShift and summary.legacyShift > 0) and "|cff00ff88" or "|cff88ccff"
+    local bracket = tostring(summary.bracketLabel or "Lv 10-60")
+    local slotPart = (summary.slot and summary.slot ~= "") and (" |cff00ff00[" .. tostring(summary.slot) .. "]|r") or ""
+    local prefix = string.format("%s[%s]|r |cffffd100%s|r %s[%s]|r%s", srcColor, srcLabel, alloc, bracketColor, bracket, slotPart)
+
+    local fullPdf = tostring(summary.pdf or "")
+    local shortPdf = string.match(fullPdf, "([^/\\]+)$") or fullPdf
+
+    local availW = (type(maxW) == "number" and maxW > 80) and maxW or 540
+    local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    local baseSize = defaultSize or 9
+
+    local function measureText(txt, sz)
+        pcall(fs.SetFont, fs, fontPath, sz, "THICKOUTLINE")
+        fs:SetText(txt)
+        return (fs.GetUnboundedStringWidth and tonumber(fs:GetUnboundedStringWidth()))
+            or (fs.GetStringWidth and tonumber(fs:GetStringWidth())) or 0
+    end
+
+    -- 1. Try full path at default size, then clean PDF basename at default & compact sizes
+    local candidates = {}
+    if fullPdf ~= "" then
+        table.insert(candidates, { text = prefix .. " |cffd8e4f5" .. fullPdf .. "|r", size = baseSize })
+        if shortPdf ~= fullPdf then
+            table.insert(candidates, { text = prefix .. " |cffd8e4f5" .. shortPdf .. "|r", size = baseSize })
+        end
+        if baseSize > 8 then
+            table.insert(candidates, { text = prefix .. " |cffd8e4f5" .. shortPdf .. "|r", size = 8 })
+        end
+    else
+        table.insert(candidates, { text = prefix, size = baseSize })
+    end
+
+    for _, cand in ipairs(candidates) do
+        if measureText(cand.text, cand.size) <= availW then
+            return
+        end
+    end
+
+    -- 2. Gracefully ellipsis-truncate the trailing PDF filename so it NEVER touches or passes the right border
+    if shortPdf ~= "" then
+        local cut = shortPdf
+        while string.len(cut) > 8 do
+            cut = string.sub(cut, 1, string.len(cut) - 3)
+            if measureText(prefix .. " |cffd8e4f5" .. cut .. "...|r", 8) <= availW then
+                return
+            end
+        end
+    end
+
+    -- 3. Final fallback: keep core source tag, 51/51 split, level bracket, and slot cleanly within bounds
+    measureText(prefix, 8)
+end
+
 local function AnchorTalentBar(bar, parent)
     if not bar or not parent then return end
     if bar:GetParent() ~= parent then
         bar:SetParent(parent)
     end
+
+    local parentW = 0
+    if parent == _G.PlayerSpellsFrame and parent.TitleContainer and parent.TitleContainer.GetWidth then
+        local okW, w = pcall(parent.TitleContainer.GetWidth, parent.TitleContainer)
+        if okW and type(w) == "number" and w > 0 then parentW = w end
+    end
+    if parentW <= 0 and parent.GetWidth then
+        local okW, w = pcall(parent.GetWidth, parent)
+        if okW and type(w) == "number" and w > 0 then parentW = w end
+    end
+    local targetW = math.max(580, math.min(760, (parentW > 0 and math.floor(parentW) or 620)))
+    bar:SetSize(targetW, 74)
+
     bar:ClearAllPoints()
     if parent == _G.PlayerSpellsFrame and parent.TitleContainer then
         bar:SetPoint("BOTTOMLEFT", parent.TitleContainer, "TOPLEFT", 0, 4)
@@ -2950,19 +3082,9 @@ function TA:RefreshFullTreePreview(buildOverride, groupOverride)
     end
     if f.guideMetaTxt then
         local summary = TA:GetActiveGuideSummary(build, grp)
-        if summary then
-            local slotPart = (summary.slot and summary.slot ~= "") and ("  |cff00ff00[Slot " .. tostring(summary.slot) .. "]|r") or ""
-            local bracketColor = (summary.legacyShift and summary.legacyShift > 0) and "|cff00ff88" or "|cff88ccff"
-            f.guideMetaTxt:SetText(string.format("%s[%s]|r  |cffffd100%s|r  %s[%s]|r%s  |cffd8e4f5%s|r",
-                summary.sourceColor or "|cff00aeff", summary.sourceLabel or "WOWENGINE",
-                tostring(summary.allocation or "51/51"),
-                bracketColor, tostring(summary.bracketLabel or "Lv 10-60"),
-                slotPart, tostring(summary.pdf or "")))
-            f.guideMetaRec = summary
-        else
-            f.guideMetaTxt:SetText("|cff00aeff[WOWENGINE]|r  |cffffd10051/51|r  |cff88ccff[Lv 10-60]|r")
-            f.guideMetaRec = nil
-        end
+        local stripW = (f.GetWidth and tonumber(f:GetWidth()) or 808) - 48
+        FitGuideMetaLine(f.guideMetaTxt, summary, stripW, 10)
+        f.guideMetaRec = summary
     end
 
     -- Gather live talent snapshot FIRST (Classic 3-tab OR WoW Forever C_Traits) so we know exact live spent & maxRanks
@@ -3601,7 +3723,8 @@ function TA:EnsureTalentBar()
     if not TA.bar then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local bar = CreateFrame("Frame", "WOWEngineTalentBar", parent, template)
-        bar:SetSize(502, 64)
+        bar:SetSize(620, 74)
+        bar:SetClampedToScreen(true)
         if bar.SetBackdrop then
             pcall(function()
                 bar:SetBackdrop({
@@ -3615,46 +3738,10 @@ function TA:EnsureTalentBar()
             end)
         end
 
-        local specPrevBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-        specPrevBtn:SetSize(20, 20)
-        specPrevBtn:SetPoint("TOPLEFT", 6, -4)
-        specPrevBtn:SetText("<")
-        specPrevBtn:SetScript("OnClick", function() TA:CycleBuild(-1) end)
-        bar.specPrevBtn = specPrevBtn
-
-        local specBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-        specBtn:SetSize(184, 20)
-        specBtn:SetPoint("LEFT", specPrevBtn, "RIGHT", 2, 0)
-        specBtn:SetScript("OnClick", function() TA:CycleBuild(1) end)
-        bar.specBtn = specBtn
-
-        local specNextBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-        specNextBtn:SetSize(20, 20)
-        specNextBtn:SetPoint("LEFT", specBtn, "RIGHT", 2, 0)
-        specNextBtn:SetText(">")
-        specNextBtn:SetScript("OnClick", function() TA:CycleBuild(1) end)
-        bar.specNextBtn = specNextBtn
-
-        local fullTreeBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-        fullTreeBtn:SetSize(90, 20)
-        fullTreeBtn:SetPoint("LEFT", specNextBtn, "RIGHT", 5, 0)
-        fullTreeBtn:SetText("View Full Tree")
-        fullTreeBtn:SetScript("OnClick", function()
-            pcall(function() TA:OpenFullTreePreview() end)
-        end)
-        bar.fullTreeBtn = fullTreeBtn
-
-        local capsBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-        capsBtn:SetSize(76, 20)
-        capsBtn:SetPoint("LEFT", fullTreeBtn, "RIGHT", 5, 0)
-        capsBtn:SetText("Stat Caps")
-        capsBtn:SetScript("OnClick", function()
-            if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end
-        end)
-
+        -- Row 1 Right-Side Action Buttons (anchored right-to-left with explicit padding so nothing overlaps)
         local guideBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-        guideBtn:SetSize(78, 20)
-        guideBtn:SetPoint("LEFT", capsBtn, "RIGHT", 5, 0)
+        guideBtn:SetSize(80, 22)
+        guideBtn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -6)
         guideBtn:SetText("Spec Guide")
         guideBtn:SetScript("OnClick", function()
             if NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
@@ -3663,32 +3750,74 @@ function TA:EnsureTalentBar()
         end)
         bar.guideBtn = guideBtn
 
+        local capsBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+        capsBtn:SetSize(76, 22)
+        capsBtn:SetPoint("RIGHT", guideBtn, "LEFT", -6, 0)
+        capsBtn:SetText("Stat Caps")
+        capsBtn:SetScript("OnClick", function()
+            if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end
+        end)
+        bar.capsBtn = capsBtn
+
+        local fullTreeBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+        fullTreeBtn:SetSize(96, 22)
+        fullTreeBtn:SetPoint("RIGHT", capsBtn, "LEFT", -6, 0)
+        fullTreeBtn:SetText("View Full Tree")
+        fullTreeBtn:SetScript("OnClick", function()
+            pcall(function() TA:OpenFullTreePreview() end)
+        end)
+        bar.fullTreeBtn = fullTreeBtn
+
+        -- Row 1 Left-Side Spec Selector: [<] [Spec Title bounded cleanly inside] [>] clear of View Full Tree
+        local specPrevBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+        specPrevBtn:SetSize(22, 22)
+        specPrevBtn:SetPoint("TOPLEFT", bar, "TOPLEFT", 8, -6)
+        specPrevBtn:SetText("<")
+        specPrevBtn:SetScript("OnClick", function() TA:CycleBuild(-1) end)
+        bar.specPrevBtn = specPrevBtn
+
+        local specNextBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+        specNextBtn:SetSize(22, 22)
+        specNextBtn:SetPoint("RIGHT", fullTreeBtn, "LEFT", -10, 0)
+        specNextBtn:SetText(">")
+        specNextBtn:SetScript("OnClick", function() TA:CycleBuild(1) end)
+        bar.specNextBtn = specNextBtn
+
+        local specBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+        specBtn:SetHeight(22)
+        specBtn:SetPoint("LEFT", specPrevBtn, "RIGHT", 3, 0)
+        specBtn:SetPoint("RIGHT", specNextBtn, "LEFT", -3, 0)
+        specBtn:SetScript("OnClick", function() TA:CycleBuild(1) end)
+        bar.specBtn = specBtn
+
+        -- Row 2: Next Pick on Left + Clickable Top-Right Source Badge cleanly separated below Spec Guide
         local nextTxt = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        nextTxt:SetPoint("TOPLEFT", bar, "TOPLEFT", 8, -28)
+        nextTxt:SetPoint("TOPLEFT", bar, "TOPLEFT", 10, -34)
         nextTxt:SetJustifyH("LEFT")
         if nextTxt.SetWordWrap then nextTxt:SetWordWrap(false) end
+        if nextTxt.SetMaxLines then nextTxt:SetMaxLines(1) end
         bar.nextTxt = nextTxt
 
         if NS.PlanBuilder and NS.PlanBuilder.CreateSourceBadge then
             local barSrcBadge = NS.PlanBuilder:CreateSourceBadge(bar, true)
-            barSrcBadge:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -6, -26)
-            nextTxt:SetPoint("RIGHT", barSrcBadge, "LEFT", -8, 0)
+            barSrcBadge:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -32)
+            nextTxt:SetPoint("RIGHT", barSrcBadge, "LEFT", -10, 0)
             bar.sourceBadge = barSrcBadge
         else
-            nextTxt:SetWidth(486)
+            nextTxt:SetPoint("RIGHT", bar, "RIGHT", -10, 0)
         end
 
-        -- Row 3: Master Guide Index Strip (Source Tag, 51/51 Allocation, Roster Slot & PDF Filename in THICKOUTLINE)
+        -- Row 3: Master Guide Index Strip with explicit left/right padding inside panel bounds
         local barDivider = bar:CreateTexture(nil, "ARTWORK")
         SetColorTexSafe(barDivider, 0.95, 0.78, 0.18, 0.45)
-        barDivider:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 6, 19)
-        barDivider:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 19)
+        barDivider:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 21)
+        barDivider:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -8, 21)
         barDivider:SetHeight(1)
 
         local barGuideBtn = CreateFrame("Button", nil, bar)
-        barGuideBtn:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 6, 3)
-        barGuideBtn:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 3)
-        barGuideBtn:SetHeight(15)
+        barGuideBtn:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 4)
+        barGuideBtn:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -8, 4)
+        barGuideBtn:SetHeight(16)
         barGuideBtn:SetScript("OnEnter", function(self)
             local rec = bar.guideMetaRec
             if not GameTooltip or not rec then return end
@@ -3723,10 +3852,11 @@ function TA:EnsureTalentBar()
         local guideInfoTxt = barGuideBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         local gFont = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
         pcall(guideInfoTxt.SetFont, guideInfoTxt, gFont, 9, "THICKOUTLINE")
-        guideInfoTxt:SetPoint("LEFT", barGuideBtn, "LEFT", 2, 0)
-        guideInfoTxt:SetPoint("RIGHT", barGuideBtn, "RIGHT", -2, 0)
+        guideInfoTxt:SetPoint("LEFT", barGuideBtn, "LEFT", 4, 0)
+        guideInfoTxt:SetPoint("RIGHT", barGuideBtn, "RIGHT", -4, 0)
         guideInfoTxt:SetJustifyH("LEFT")
         if guideInfoTxt.SetWordWrap then guideInfoTxt:SetWordWrap(false) end
+        if guideInfoTxt.SetMaxLines then guideInfoTxt:SetMaxLines(1) end
         bar.guideInfoTxt = guideInfoTxt
 
         TA.bar = bar
@@ -3838,26 +3968,16 @@ function TA:UpdateTalentHighlight()
 
     local bar = TA:EnsureTalentBar()
     if bar then
-        bar.specBtn:SetText(build and build.label or "Select Pre-Load")
+        FitBarSpecButtonText(bar.specBtn, build and build.label or "Select Pre-Load", 8)
         local activeGrp = TA:GetActiveSpecGroup()
         if bar.sourceBadge and NS.PlanBuilder and NS.PlanBuilder.GetSourceInfo then
             bar.sourceBadge:SetSource(NS.PlanBuilder:GetSourceInfo(activeGrp, build))
         end
         if bar.guideInfoTxt then
             local summary = TA:GetActiveGuideSummary(build, activeGrp)
-            if summary then
-                local slotPart = (summary.slot and summary.slot ~= "") and (" |cff00ff00[" .. tostring(summary.slot) .. "]|r") or ""
-                local bracketColor = (summary.legacyShift and summary.legacyShift > 0) and "|cff00ff88" or "|cff88ccff"
-                bar.guideInfoTxt:SetText(string.format("%s[%s]|r |cffffd100%s|r %s[%s]|r%s |cffcccccc%s|r",
-                    summary.sourceColor or "|cff00aeff", summary.sourceLabel or "WOWENGINE",
-                    tostring(summary.allocation or "51/51"),
-                    bracketColor, tostring(summary.bracketLabel or "Lv 10-60"),
-                    slotPart, tostring(summary.pdf or "")))
-                bar.guideMetaRec = summary
-            else
-                bar.guideInfoTxt:SetText("|cff00aeff[WOWENGINE]|r |cffffd10051/51|r |cff88ccff[Lv 10-60]|r")
-                bar.guideMetaRec = nil
-            end
+            local metaMaxW = math.max(200, ((bar.GetWidth and tonumber(bar:GetWidth())) or 620) - 28)
+            FitGuideMetaLine(bar.guideInfoTxt, summary, metaMaxW, 9)
+            bar.guideMetaRec = summary
         end
         if build and build.isCustom then
             bar.nextTxt:SetText("|cff00aeffCustom Spec:|r Spend points freely (edit in |cffffd100/he plan|r)")
