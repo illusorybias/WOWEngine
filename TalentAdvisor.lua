@@ -908,6 +908,71 @@ function TA:GetPlayerClassBuilds()
     return TA:GetSelectorBuildsForClass(nil)
 end
 
+-- Returns playstyle- and source-filtered candidate specs for a given spec group (1=Primary, 2=Secondary)
+-- with safe fallback when a filter has 0 exact matches.
+function TA:GetFilteredBuildsForGroup(forGroup, playstyleOverride, sourceOverride, ignoreFilter)
+    local grp = tonumber(forGroup) or TA:GetActiveSpecGroup()
+    local cTok = nil
+    if UnitClass then
+        local okC, _, ct = pcall(UnitClass, "player")
+        if okC and type(ct) == "string" and ct ~= "" then cTok = ct end
+    end
+    cTok = string.upper(tostring(cTok or "WARRIOR"))
+
+    local staticBuilds = TA.BUILDS[cTok] or TA.BUILDS.WARRIOR or {}
+    local templateById = {}
+    for _, b in ipairs(staticBuilds) do
+        if type(b) == "table" and b.id then templateById[b.id] = b end
+    end
+
+    local playstyle = playstyleOverride
+    local sourceFilter = sourceOverride
+    local showAllOverride = ignoreFilter and true or false
+    if NS.PlanBuilder and type(NS.PlanBuilder.GetGroupFilterConfig) == "function" then
+        local okF, ps, sf, showAll = pcall(NS.PlanBuilder.GetGroupFilterConfig, NS.PlanBuilder, grp)
+        if okF then
+            if playstyle == nil then playstyle = ps end
+            if sourceFilter == nil then sourceFilter = sf end
+            if ignoreFilter == nil then showAllOverride = showAll and true or false end
+        end
+    end
+
+    if showAllOverride then
+        playstyle = "All"
+        sourceFilter = "ALL"
+    end
+
+    local result = {}
+    local seenIds = {}
+    local exactCount = 0
+    local usedFallback = nil
+    local gi = NS.GuideIndex or (_G.WOWEngine and _G.WOWEngine.GuideIndex)
+    if type(gi) == "table" and type(gi.GetFilteredGuidesForClass) == "function" then
+        local okG, guideList, exCnt, fb = pcall(gi.GetFilteredGuidesForClass, gi, cTok, playstyle, sourceFilter)
+        if okG and type(guideList) == "table" then
+            exactCount = tonumber(exCnt) or 0
+            usedFallback = fb
+            for _, g in ipairs(guideList) do
+                local specObj = BuildSelectorSpecFromGuide(g, templateById)
+                if specObj and not seenIds[specObj.id] then
+                    seenIds[specObj.id] = true
+                    table.insert(result, specObj)
+                end
+            end
+        end
+    end
+
+    if #result == 0 then
+        local allBuilds = TA:GetSelectorBuildsForClass(cTok)
+        for _, b in ipairs(allBuilds) do
+            table.insert(result, b)
+        end
+        usedFallback = usedFallback or "all_class"
+    end
+
+    return result, exactCount, usedFallback, tostring(playstyle or "All"), tostring(sourceFilter or "ALL")
+end
+
 -- Persist active tracked guide binding (sourceTag + pdfFile + guideId) per character & spec group
 local function SaveTrackedGuideSelection(cKey, grp, picked)
     if not WOWEngineDB or type(picked) ~= "table" then return end
@@ -934,6 +999,30 @@ local function SaveTrackedGuideSelection(cKey, grp, picked)
     end
 end
 
+-- Directly select and persist a specific filtered spec (Meta, Ms. Herman, IllusoryBias, or Custom) for a spec group
+function TA:SelectSpecificBuild(picked, forGroup, silent)
+    NS:EnsureDB()
+    if type(picked) ~= "table" then return end
+    local grp = tonumber(forGroup) or TA:GetActiveSpecGroup()
+    local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
+    SaveTrackedGuideSelection(cKey, grp, picked)
+    if not silent then
+        local srcTag = tostring(picked.sourceTag or picked.sourceName or "WOWENGINE")
+        NS:Print(string.format("Bound Group %d Spec • |cff00aeff%s|r: |cffffd100%s|r", grp, srcTag, tostring(picked.label or "Spec")))
+    end
+    TA:UpdateTalentHighlight()
+    if TA.fullTreeFrame and TA.fullTreeFrame:IsShown() then
+        pcall(function() TA:RefreshFullTreePreview() end)
+    end
+    if NS.GuideReferenceUI and NS.GuideReferenceUI.frame and NS.GuideReferenceUI.frame:IsShown() then
+        pcall(function() NS.GuideReferenceUI:Refresh() end)
+    end
+    if NS.StatCapsUI and NS.StatCapsUI.Refresh then NS.StatCapsUI:Refresh() end
+    if NS.Onboarding and NS.Onboarding.RefreshIfShown then
+        pcall(function() NS.Onboarding:RefreshIfShown() end)
+    end
+end
+
 function TA:GetTrackedGuideBinding(forGroup)
     NS:EnsureDB()
     local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
@@ -950,19 +1039,24 @@ end
 
 function TA:GetActiveRotationMeta(buildOverride, forGroup)
     local grp = tonumber(forGroup) or TA:GetActiveSpecGroup()
-    local builds = TA:GetPlayerClassBuilds()
+    local builds = TA:GetFilteredBuildsForGroup(grp)
     local cycleList = {}
     for _, b in ipairs(builds) do table.insert(cycleList, b) end
     table.insert(cycleList, TA:BuildCustomSpecObject(grp))
 
     local cur = buildOverride or TA:GetSelectedBuild(grp)
-    local idx = 1
+    local idx = nil
     for i, b in ipairs(cycleList) do
         if type(cur) == "table" and b.id == cur.id then
             idx = i
             break
         end
     end
+    if not idx and type(cur) == "table" and not cur.isCustom then
+        table.insert(cycleList, 1, cur)
+        idx = 1
+    end
+    idx = idx or 1
     local srcTag = (type(cur) == "table" and (cur.sourceTag or cur.sourceName)) or "WOWENGINE"
     return {
         index = idx,
@@ -997,25 +1091,43 @@ end
 function TA:BuildCustomSpecObject(groupNum)
     local grp = tonumber(groupNum) or TA:GetActiveSpecGroup()
     local cName, cSrc, cUrl = "Custom Spec", "Custom", nil
+    local ps = "All"
     if NS.PlanBuilder and NS.PlanBuilder.GetCustomSpecConfig then
         cName, cSrc, cUrl = NS.PlanBuilder:GetCustomSpecConfig(grp)
     end
+    if NS.PlanBuilder and NS.PlanBuilder.GetGroupFilterConfig then
+        local okF, grpPs = pcall(NS.PlanBuilder.GetGroupFilterConfig, NS.PlanBuilder, grp)
+        if okF and type(grpPs) == "string" and grpPs ~= "" then ps = grpPs end
+    end
     local srcLabel = (cSrc and cSrc ~= "") and cSrc or "Custom"
+    local roleTag = (ps == "PvP" and "PvP")
+        or (ps == "Tank" and "Tank / Dungeon")
+        or (ps == "Raid" and "PvE Raid")
+        or (ps == "Leveling" and "Leveling")
+        or "Custom"
+    local defaultCaps = (ps == "PvP")
+        and { defense = 0, meleeHit = 5.0, spellHit = 3.0, critTarget = 25.0 }
+        or ((ps == "Tank")
+            and { defense = 440, meleeHit = 6.0, spellHit = 0, critTarget = 0 }
+            or ((ps == "Raid")
+                and { defense = 0, meleeHit = 9.0, spellHit = 16.0, critTarget = 0 }
+                or { defense = 0, meleeHit = 5.0, spellHit = 4.0, critTarget = 0 }))
     return {
         id = "custom",
         guideId = "custom",
         isCustom = true,
-        label = (cName and cName ~= "") and cName or "Custom Spec",
-        role = "Custom",
-        weapon = "Custom Weapon & Gear Setup (Player Defined)",
-        priority = "Custom Stat Priority (Configure in /he plan)",
-        caps = { defense = 0, meleeHit = 0, spellHit = 0, critTarget = 0 },
+        label = (cName and cName ~= "") and cName or ("Custom " .. roleTag .. " Spec"),
+        role = roleTag,
+        playstyle = ps,
+        weapon = "Custom Weapon & Gear Setup (" .. roleTag .. " — Player Defined)",
+        priority = "Custom " .. roleTag .. " Stat Priority (Configure in /he plan)",
+        caps = defaultCaps,
         order = {},
         hasOrder = false,
         sourceTag = string.upper(srcLabel),
         sourceName = srcLabel,
         sourceUrl = (cUrl and cUrl ~= "") and cUrl or nil,
-        pdfFile = "(Custom Spec — No Repository PDF)",
+        pdfFile = "(Custom " .. roleTag .. " Spec — No Repository PDF)",
         allocation = "Custom (51/51)",
     }
 end
@@ -1071,11 +1183,28 @@ function TA:PickBuildForPlanFocus(builds, specFocus, groupNum, metaSource)
     return builds[1]
 end
 
-function TA:ApplyPlanFocus(specFocus, metaSource, groupNum)
+function TA:ApplyPlanFocus(specFocus, metaSource, groupNum, preserveIfMatching)
     NS:EnsureDB()
-    local builds = TA:GetPlayerClassBuilds()
     local grp = tonumber(groupNum) or TA:GetActiveSpecGroup()
-    local picked = TA:PickBuildForPlanFocus(builds, specFocus, grp, metaSource)
+    local builds = TA:GetFilteredBuildsForGroup(grp)
+    local picked = nil
+    local focusLower = string.lower(tostring(specFocus or ""))
+    if focusLower == "custom" then
+        picked = TA:BuildCustomSpecObject(grp)
+    elseif preserveIfMatching then
+        local cur = TA:GetSelectedBuild(grp)
+        if type(cur) == "table" and not cur.isCustom then
+            for _, b in ipairs(builds) do
+                if type(b) == "table" and b.id == cur.id then
+                    picked = b
+                    break
+                end
+            end
+        end
+    end
+    if not picked then
+        picked = TA:PickBuildForPlanFocus(builds, specFocus, grp, metaSource)
+    end
     if not picked then return end
     local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
     SaveTrackedGuideSelection(cKey, grp, picked)
@@ -1151,13 +1280,16 @@ end
 
 function TA:CycleBuild(delta, forGroup)
     NS:EnsureDB()
-    local builds = TA:GetPlayerClassBuilds()
-    if #builds == 0 then return end
     local grp = tonumber(forGroup) or TA:GetActiveSpecGroup()
+    local builds = TA:GetFilteredBuildsForGroup(grp)
+    if #builds == 0 then
+        builds = TA:GetPlayerClassBuilds()
+    end
+    if #builds == 0 then return end
     local cur = TA:GetSelectedBuild(grp)
     local step = delta or 1
 
-    -- Include ALL class GuideIndex specs (Ms. Herman, IllusoryBias PvP/Raid, 3rd-party meta) + Custom Spec
+    -- Rotate through playstyle/source-filtered class GuideIndex specs + Custom Spec
     local cycleList = {}
     for _, b in ipairs(builds) do table.insert(cycleList, b) end
     table.insert(cycleList, TA:BuildCustomSpecObject(grp))
@@ -1185,6 +1317,12 @@ function TA:CycleBuild(delta, forGroup)
         pcall(function() NS.GuideReferenceUI:Refresh() end)
     end
     if NS.StatCapsUI and NS.StatCapsUI.Refresh then NS.StatCapsUI:Refresh() end
+    if NS.PlanBuilder and NS.PlanBuilder.frame and NS.PlanBuilder.frame:IsShown() then
+        pcall(function() NS.PlanBuilder:Refresh() end)
+    end
+    if NS.PlanBuilder and NS.PlanBuilder.secondaryFrame and NS.PlanBuilder.secondaryFrame:IsShown() then
+        pcall(function() NS.PlanBuilder:RefreshSecondaryWizard() end)
+    end
 end
 
 function TA:PrevBuild()

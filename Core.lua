@@ -431,7 +431,7 @@ frame:SetScript("OnEvent", function(self, event, arg1)
         end
         local _, _, _, _, missingAddons = NS:GetCompanionAddonStatus()
         if #missingAddons > 0 then
-            NS:Print("|cffff9900Optimal Setup Notice:|r Missing " .. table.concat(missingAddons, ", ") .. ". Some features are limited — open |cffffd100/he setup|r (Step 3) or |cffffd100Options -> AddOns -> WOWEngine|r for details.")
+            NS:Print("|cffff9900Optimal Setup Notice:|r Missing " .. table.concat(missingAddons, ", ") .. ". Some features are limited — open |cffffd100/he setup|r (Step 5) or |cffffd100Options -> AddOns -> WOWEngine|r for details.")
         end
         if not (WOWEngineDB.userPlan and WOWEngineDB.userPlan.completed) and NS.PlanBuilder and NS.PlanBuilder.Show then
             if C_Timer and C_Timer.After then

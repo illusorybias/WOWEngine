@@ -7,6 +7,14 @@ PB.frame = nil
 PB.secondaryFrame = nil
 PB.urlCopyFrame = nil
 
+PB.PLAYSTYLE_OPTIONS = {
+    { id = "Leveling", label = "Leveling",       desc = "Prioritizes leveling & solo efficiency specs (Lv 10-60 / Lv 5-55)." },
+    { id = "Raid",     label = "PvE Raid",       desc = "Prioritizes Lv 60 endgame Raid DPS, Healer, and Tank specs & caps." },
+    { id = "Tank",     label = "Tank / Dungeon", desc = "Prioritizes Tank / Prot / Bear Dungeon & Raid specs (440 Defense)." },
+    { id = "PvP",      label = "PvP",            desc = "Prioritizes PvP survivability, burst builds, and PvP Hit caps (5%/3%)." },
+    { id = "All",      label = "All",            desc = "Shows all class guides without playstyle filtering." },
+}
+
 PB.SPEC_FOCUS_OPTIONS = {
     { id = "PvE",    label = "PvE (Leveling / Solo)", desc = "Prioritizes leveling & solo efficiency builds and hit/crit milestones." },
     { id = "Raid",   label = "Raid (Endgame PvE)",    desc = "Prioritizes raid-capped DPS, Tank, and Healer talent builds & stat caps." },
@@ -16,31 +24,47 @@ PB.SPEC_FOCUS_OPTIONS = {
 }
 
 PB.SECONDARY_OPTIONS = {
-    { id = "PvE",    label = "PvE (Leveling / Solo)" },
-    { id = "Raid",   label = "Raid (Endgame PvE)" },
-    { id = "PvP",    label = "PvP (Arena / BGs)" },
-    { id = "Meta",   label = "Meta Website Spec" },
-    { id = "Custom", label = "Custom Spec" },
+    { id = "Active", label = "Configure Secondary Spec (Group 2)" },
     { id = "none",   label = "Not Using Secondary Spec" },
-    { id = "ask",    label = "Ask Me When I Unlock Secondary Spec" },
+    { id = "ask",    label = "Ask on Dual Spec Unlock" },
+}
+
+PB.SOURCE_FILTER_OPTIONS = {
+    { id = "ALL",                   label = "All Sources" },
+    { id = "ILLUSORYBIAS PVE RAID", label = "Ms. Herman PvE" },
+    { id = "ILLUSORYBIAS PVP",      label = "IllusoryBias PvP" },
+    { id = "ARCHON.GG",             label = "Archon.gg" },
+    { id = "MOBALYTICS.GG",         label = "Mobalytics.gg" },
+    { id = "MAXROLL.GG",            label = "Maxroll.gg" },
+    { id = "WOWHEAD.COM/FOREVER",   label = "Wowhead/Forever" },
+    { id = "WOWFOREVERMETA.IO",     label = "ForeverMeta.io" },
+    { id = "CUSTOM",                label = "Custom Spec" },
 }
 
 PB.META_SOURCES = {
-    "Wowhead",
-    "Icy Veins",
-    "Archon.gg",
-    "Murlok.io",
-    "Mobalytics",
-    "Ms. Herman",
+    "ARCHON.GG",
+    "MOBALYTICS.GG",
+    "MAXROLL.GG",
+    "WOWHEAD.COM/FOREVER",
+    "WOWFOREVERMETA.IO",
+    "ILLUSORYBIAS PVE RAID",
+    "ILLUSORYBIAS PVP",
 }
 
 PB.META_SOURCE_URLS = {
-    ["Wowhead"]    = "https://www.wowhead.com/classic/guides",
-    ["Icy Veins"]  = "https://www.icy-veins.com/wow-classic/",
-    ["Archon.gg"]  = "https://www.archon.gg/classic-era",
-    ["Murlok.io"]  = "https://murlok.io/",
-    ["Mobalytics"] = "https://mobalytics.gg/wow",
-    ["Ms. Herman"] = nil,
+    ["ARCHON.GG"]             = "https://www.archon.gg/classic-era",
+    ["MOBALYTICS.GG"]         = "https://mobalytics.gg/wow",
+    ["MAXROLL.GG"]            = "https://maxroll.gg/wow",
+    ["WOWHEAD.COM/FOREVER"]   = "https://www.wowhead.com/classic/guides",
+    ["WOWFOREVERMETA.IO"]     = "https://wowforevermeta.io/",
+    ["ILLUSORYBIAS PVE RAID"] = nil,
+    ["ILLUSORYBIAS PVP"]      = nil,
+    ["Wowhead"]               = "https://www.wowhead.com/classic/guides",
+    ["Icy Veins"]             = "https://www.icy-veins.com/wow-classic/",
+    ["Archon.gg"]             = "https://www.archon.gg/classic-era",
+    ["Murlok.io"]             = "https://murlok.io/",
+    ["Mobalytics"]            = "https://mobalytics.gg/wow",
+    ["Ms. Herman"]            = nil,
 }
 
 local function ApplyBlueGoldBackdrop(f, alpha)
@@ -152,12 +176,122 @@ function PB:GetPlan()
     if p.secondaryCustomSourceName == nil then p.secondaryCustomSourceName = "" end
     if p.secondaryCustomSourceUrl == nil then p.secondaryCustomSourceUrl = "" end
     if p.levelBracket == nil then p.levelBracket = "auto" end
+    if p.primaryPlaystyle == nil then
+        if p.specFocus == "PvP" then p.primaryPlaystyle = "PvP"
+        elseif p.specFocus == "Raid" then p.primaryPlaystyle = "Raid"
+        else p.primaryPlaystyle = "Leveling" end
+    end
+    if p.primarySourceFilter == nil then
+        if p.specFocus == "Custom" then p.primarySourceFilter = "CUSTOM"
+        elseif p.specFocus == "Meta" and p.metaSource then
+            local gi = NS.GuideIndex
+            p.primarySourceFilter = (gi and gi.ResolveSourceKey and gi:ResolveSourceKey(p.metaSource)) or "ALL"
+        else p.primarySourceFilter = "ALL" end
+    end
+    if p.primaryShowAll == nil then p.primaryShowAll = false end
+    if p.secondaryPlaystyle == nil then
+        if p.secondaryMode == "PvP" then p.secondaryPlaystyle = "PvP"
+        elseif p.secondaryMode == "Raid" then p.secondaryPlaystyle = "Raid"
+        else p.secondaryPlaystyle = "Raid" end
+    end
+    if p.secondarySourceFilter == nil then
+        if p.secondaryMode == "Custom" then p.secondarySourceFilter = "CUSTOM"
+        elseif p.secondaryMode == "Meta" and p.secondaryMetaSource then
+            local gi = NS.GuideIndex
+            p.secondarySourceFilter = (gi and gi.ResolveSourceKey and gi:ResolveSourceKey(p.secondaryMetaSource)) or "ALL"
+        else p.secondarySourceFilter = "ALL" end
+    end
+    if p.secondaryShowAll == nil then p.secondaryShowAll = false end
     if p.promptOnDualSpecUnlock == nil then p.promptOnDualSpecUnlock = (p.secondaryMode == "ask") end
     if p.secondaryConfigured == nil then p.secondaryConfigured = (p.secondaryMode ~= "ask") end
     if p.useBankAlt == nil then p.useBankAlt = true end
     if type(p.lastKnownSpecGroupsByChar) ~= "table" then p.lastKnownSpecGroupsByChar = {} end
     if type(p.dualSpecPromptedByChar) ~= "table" then p.dualSpecPromptedByChar = {} end
     return p
+end
+
+-- Returns (playstyle, sourceFilter, showAllOverride) for spec group 1 (Primary) or 2 (Secondary)
+function PB:GetGroupFilterConfig(groupNum)
+    local p = PB:GetPlan()
+    local g = tonumber(groupNum) or PB:GetActiveSpecGroupSafe()
+    if g == 2 then
+        return tostring(p.secondaryPlaystyle or "Raid"), tostring(p.secondarySourceFilter or "ALL"), p.secondaryShowAll == true
+    end
+    return tostring(p.primaryPlaystyle or "Leveling"), tostring(p.primarySourceFilter or "ALL"), p.primaryShowAll == true
+end
+
+local function SyncLegacyFocusFields(p, grp)
+    if type(p) ~= "table" then return end
+    if grp == 2 then
+        if p.secondaryMode ~= "none" and p.secondaryMode ~= "ask" then
+            if p.secondarySourceFilter == "CUSTOM" then
+                p.secondaryMode = "Custom"
+            elseif p.secondarySourceFilter and p.secondarySourceFilter ~= "ALL"
+                and p.secondarySourceFilter ~= "ILLUSORYBIAS PVE RAID"
+                and p.secondarySourceFilter ~= "ILLUSORYBIAS PVP" then
+                p.secondaryMode = "Meta"
+                p.secondaryMetaSource = p.secondarySourceFilter
+            elseif p.secondaryPlaystyle == "PvP" or p.secondarySourceFilter == "ILLUSORYBIAS PVP" then
+                p.secondaryMode = "PvP"
+            elseif p.secondaryPlaystyle == "Raid" or p.secondaryPlaystyle == "Tank" then
+                p.secondaryMode = "Raid"
+            else
+                p.secondaryMode = "PvE"
+            end
+        end
+    else
+        if p.primarySourceFilter == "CUSTOM" then
+            p.specFocus = "Custom"
+        elseif p.primarySourceFilter and p.primarySourceFilter ~= "ALL"
+            and p.primarySourceFilter ~= "ILLUSORYBIAS PVE RAID"
+            and p.primarySourceFilter ~= "ILLUSORYBIAS PVP" then
+            p.specFocus = "Meta"
+            p.metaSource = p.primarySourceFilter
+        elseif p.primaryPlaystyle == "PvP" or p.primarySourceFilter == "ILLUSORYBIAS PVP" then
+            p.specFocus = "PvP"
+        elseif p.primaryPlaystyle == "Raid" or p.primaryPlaystyle == "Tank" then
+            p.specFocus = "Raid"
+        else
+            p.specFocus = "PvE"
+        end
+    end
+end
+
+local function FitPBButtonText(btn, label, padX)
+    if type(btn) ~= "table" or not btn.SetText then return end
+    local txt = tostring(label or "")
+    btn:SetText(txt)
+    local fs = btn.GetFontString and btn:GetFontString() or nil
+    if not fs then return end
+    padX = padX or 6
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", btn, "LEFT", padX, 0)
+    fs:SetPoint("RIGHT", btn, "RIGHT", -padX, 0)
+    fs:SetJustifyH("CENTER")
+    fs:SetJustifyV("MIDDLE")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
+    local bw = (btn.GetWidth and tonumber(btn:GetWidth())) or 120
+    local maxW = math.max(30, bw - (padX * 2))
+    local fontPath, _, fontFlags = fs:GetFont()
+    fontPath = fontPath or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    local fits = false
+    for _, sz in ipairs({ 10, 9, 8 }) do
+        pcall(fs.SetFont, fs, fontPath, sz, fontFlags)
+        local tw = (fs.GetUnboundedStringWidth and tonumber(fs:GetUnboundedStringWidth()))
+            or (fs.GetStringWidth and tonumber(fs:GetStringWidth())) or 0
+        if tw <= maxW then fits = true; break end
+    end
+    if not fits and string.len(txt) > 8 then
+        local cut = txt
+        while string.len(cut) > 8 do
+            cut = string.sub(cut, 1, string.len(cut) - 2)
+            btn:SetText(cut .. "...")
+            local tw = (fs.GetUnboundedStringWidth and tonumber(fs:GetUnboundedStringWidth()))
+                or (fs.GetStringWidth and tonumber(fs:GetStringWidth())) or 0
+            if tw <= maxW then break end
+        end
+    end
 end
 
 function PB:GetCustomSpecConfig(groupNum)
@@ -255,18 +389,23 @@ function PB:GetSourceInfo(groupNum, build)
 end
 
 function PB:GetPlanDisplayLabel(groupNum)
+    local p = PB:GetPlan()
     local g = tonumber(groupNum) or PB:GetActiveSpecGroupSafe()
     local focus, metaSrc, grpTag = PB:GetPlanForGroup(g)
+    local ps, sf = PB:GetGroupFilterConfig(g)
     local core
-    if focus == "Meta" then
-        core = "Meta Spec (" .. tostring(metaSrc or "Wowhead") .. ")"
-    elseif focus == "Custom" then
+    if focus == "Custom" or sf == "CUSTOM" then
         local cName, cSrc = PB:GetCustomSpecConfig(g)
+        local psTag = (ps and ps ~= "All") and (" [" .. tostring(ps) .. "]") or ""
         core = (cSrc and cSrc ~= "" and cSrc ~= "Custom")
-            and ("Custom: " .. cName .. " (" .. cSrc .. ")")
-            or ("Custom: " .. cName)
+            and ("Custom" .. psTag .. ": " .. cName .. " (" .. cSrc .. ")")
+            or ("Custom" .. psTag .. ": " .. cName)
+    elseif sf and sf ~= "ALL" then
+        core = tostring(ps or focus or "Leveling") .. " • " .. tostring(sf)
+    elseif focus == "Meta" then
+        core = tostring(ps or "Meta") .. " • " .. tostring(metaSrc or "Wowhead")
     else
-        core = tostring(focus or "PvE")
+        core = tostring(ps or focus or "Leveling") .. " (All Sources)"
     end
     local numGroups = PB:GetNumSpecGroupsSafe()
     if numGroups >= 2 then
@@ -279,12 +418,19 @@ function PB:GetSecondaryDisplayLabel()
     local p = PB:GetPlan()
     if p.secondaryMode == "none" then return "Not Using Secondary Spec" end
     if p.secondaryMode == "ask" then return "Ask on Dual Spec Unlock" end
-    if p.secondaryMode == "Meta" then return "Meta Spec (" .. tostring(p.secondaryMetaSource or "Wowhead") .. ")" end
-    if p.secondaryMode == "Custom" then
+    local ps = p.secondaryPlaystyle or "Raid"
+    local sf = p.secondarySourceFilter or "ALL"
+    if p.secondaryMode == "Custom" or sf == "CUSTOM" then
         local cName = PB:GetCustomSpecConfig(2)
-        return "Custom (" .. tostring(cName) .. ")"
+        return "Custom [" .. tostring(ps) .. "] (" .. tostring(cName) .. ")"
     end
-    return tostring(p.secondaryMode or "Ask on Dual Spec Unlock")
+    if sf ~= "ALL" then
+        return tostring(ps) .. " • " .. tostring(sf)
+    end
+    if p.secondaryMode == "Meta" then
+        return tostring(ps) .. " • " .. tostring(p.secondaryMetaSource or "Wowhead")
+    end
+    return tostring(ps) .. " (All Sources)"
 end
 
 function PB:ShouldUseBankAlt()
@@ -487,10 +633,15 @@ function PB:ApplyPlan(silent)
     p.secondaryConfigured = (p.secondaryMode ~= "ask")
 
     -- 1. Sync Primary Spec (group 1) AND Secondary Spec (group 2) into Talent Advisor immediately
+    --    (preserveIfMatching=true keeps any manually cycled filtered spec intact)
+    SyncLegacyFocusFields(p, 1)
+    if p.secondaryMode ~= "none" and p.secondaryMode ~= "ask" then
+        SyncLegacyFocusFields(p, 2)
+    end
     if NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
-        pcall(function() NS.TalentAdvisor:ApplyPlanFocus(p.specFocus, p.metaSource, 1) end)
+        pcall(function() NS.TalentAdvisor:ApplyPlanFocus(p.specFocus, p.metaSource, 1, true) end)
         if p.secondaryMode == "PvE" or p.secondaryMode == "Raid" or p.secondaryMode == "PvP" or p.secondaryMode == "Meta" or p.secondaryMode == "Custom" then
-            pcall(function() NS.TalentAdvisor:ApplyPlanFocus(p.secondaryMode, p.secondaryMetaSource, 2) end)
+            pcall(function() NS.TalentAdvisor:ApplyPlanFocus(p.secondaryMode, p.secondaryMetaSource, 2, true) end)
         end
     end
 
@@ -588,83 +739,276 @@ local function BuildCustomInputPanel(parent, prefix, anchorY, onChanged)
     return box
 end
 
+local function RefreshFilteredSpecGroupSection(sec, grp, p)
+    local isSec = (grp == 2)
+    local ps = isSec and (p.secondaryPlaystyle or "Raid") or (p.primaryPlaystyle or "Leveling")
+    local sf = isSec and (p.secondarySourceFilter or "ALL") or (p.primarySourceFilter or "ALL")
+    local showAll = isSec and (p.secondaryShowAll == true) or (p.primaryShowAll == true)
+    local isCustom = (sf == "CUSTOM") or (isSec and p.secondaryMode == "Custom") or ((not isSec) and p.specFocus == "Custom")
+
+    for _, item in ipairs(sec.psBtns or {}) do
+        local sel = (ps == item.data.id)
+        FitPBButtonText(item.btn, (sel and "|cff00ff00[X]|r " or "") .. item.data.label, 4)
+    end
+
+    if sec.srcBtns then
+        for _, item in ipairs(sec.srcBtns) do
+            local sel = (isCustom and item.data.id == "CUSTOM") or ((not isCustom) and (sf == item.data.id))
+            FitPBButtonText(item.btn, (sel and "|cff00ff00[X]|r " or "") .. item.data.label, 4)
+        end
+    end
+
+    if sec.showAllBtn then
+        FitPBButtonText(sec.showAllBtn, showAll and "|cff00ff00Show All: ON|r" or "Show All: OFF", 4)
+    end
+
+    local ta = NS.TalentAdvisor
+    if isCustom then
+        if sec.specRow then sec.specRow:Hide() end
+        if sec.filterStatus then sec.filterStatus:Hide() end
+        if sec.customBox then
+            sec.customBox:Show()
+            local cName = isSec and (p.secondaryCustomSpecName or "") or (p.customSpecName or "")
+            local cSrc = isSec and (p.secondaryCustomSourceName or "") or (p.customSourceName or "")
+            local cUrl = isSec and (p.secondaryCustomSourceUrl or "") or (p.customSourceUrl or "")
+            if not sec.customBox.ebName:HasFocus() then sec.customBox.ebName:SetText(cName) end
+            if not sec.customBox.ebSrc:HasFocus() then sec.customBox.ebSrc:SetText(cSrc) end
+            if not sec.customBox.ebUrl:HasFocus() then sec.customBox.ebUrl:SetText(cUrl) end
+        end
+    else
+        if sec.customBox then sec.customBox:Hide() end
+        if sec.specRow then sec.specRow:Show() end
+        if sec.filterStatus then sec.filterStatus:Show() end
+        local list, exactCnt, fb = {}, 0, nil
+        if ta and type(ta.GetFilteredBuildsForGroup) == "function" then
+            list, exactCnt, fb = ta:GetFilteredBuildsForGroup(grp, ps, sf, showAll)
+        end
+        local curBuild = (ta and ta.GetSelectedBuild) and ta:GetSelectedBuild(grp) or list[1]
+        local curIdx = 1
+        local inList = false
+        for i, b in ipairs(list) do
+            if type(curBuild) == "table" and b.id == curBuild.id then
+                curIdx = i
+                inList = true
+                break
+            end
+        end
+        if not inList and #list > 0 then
+            curBuild = list[1]
+            curIdx = 1
+        end
+        local bLabel = (type(curBuild) == "table" and curBuild.label) or "No Specs Found"
+        local bSrc = (type(curBuild) == "table" and (curBuild.sourceTag or curBuild.sourceName)) or "WOWENGINE"
+        if sec.specBtn then
+            FitPBButtonText(sec.specBtn, string.format("[%d/%d • %s] %s", curIdx, math.max(1, #list), tostring(bSrc), tostring(bLabel)), 6)
+        end
+        if sec.filterStatus then
+            local pdfShort = (type(curBuild) == "table" and curBuild.pdfFile and curBuild.pdfFile ~= "")
+                and (string.match(curBuild.pdfFile, "([^/\\]+)$") or curBuild.pdfFile) or ""
+            local pdfNote = (pdfShort ~= "") and ("  |cffaaaaaa[" .. pdfShort .. "]|r") or ""
+            if fb and fb ~= "none" and not showAll then
+                sec.filterStatus:SetText(string.format("|cffff99000 exact matches for %s + %s|r — showing %d safe fallback specs%s",
+                    tostring(ps), tostring(sf), #list, pdfNote))
+            else
+                sec.filterStatus:SetText(string.format("|cff00ff00%d matching spec(s)|r for |cffffd100%s|r / |cff00aeff%s|r%s",
+                    #list, tostring(ps), showAll and "ALL" or tostring(sf), pdfNote))
+            end
+        end
+    end
+end
+
+local function ApplyFilterAndBindFirstMatch(grp, p)
+    SyncLegacyFocusFields(p, grp)
+    local ta = NS.TalentAdvisor
+    if not ta then return end
+    local isSec = (grp == 2)
+    local sf = isSec and (p.secondarySourceFilter or "ALL") or (p.primarySourceFilter or "ALL")
+    if sf == "CUSTOM" then
+        if ta.SelectSpecificBuild and ta.BuildCustomSpecObject then
+            ta:SelectSpecificBuild(ta:BuildCustomSpecObject(grp), grp, true)
+        end
+        return
+    end
+    if type(ta.GetFilteredBuildsForGroup) == "function" and type(ta.SelectSpecificBuild) == "function" then
+        local ps = isSec and (p.secondaryPlaystyle or "Raid") or (p.primaryPlaystyle or "Leveling")
+        local showAll = isSec and (p.secondaryShowAll == true) or (p.primaryShowAll == true)
+        local list = ta:GetFilteredBuildsForGroup(grp, ps, sf, showAll)
+        if type(list) == "table" and #list > 0 then
+            ta:SelectSpecificBuild(list[1], grp, true)
+        end
+    end
+end
+
 function PB:Refresh()
     local f = PB.frame
     if not f then return end
     local p = PB:GetPlan()
 
-    -- Step A: Primary Spec
-    local activeDesc = ""
-    for _, item in ipairs(f.focusBtns) do
-        local isSel = (p.specFocus == item.data.id)
-        StyleSelectButton(item.btn, isSel, item.data.label)
-        if isSel then activeDesc = item.data.desc end
-    end
-    f.focusDesc:SetText("|cff00aeffPrimary Focus:|r " .. activeDesc)
+    -- Step A: Primary Spec (Group 1)
+    RefreshFilteredSpecGroupSection(f.primSec, 1, p)
 
-    if p.specFocus == "Meta" then
-        f.metaBox:Show()
-        f.customBox:Hide()
-        for _, item in ipairs(f.metaBtns) do
-            StyleSelectButton(item.btn, p.metaSource == item.source, item.source)
-        end
-    elseif p.specFocus == "Custom" then
-        f.metaBox:Hide()
-        f.customBox:Show()
-        if not f.customBox.ebName:HasFocus() then f.customBox.ebName:SetText(p.customSpecName or "") end
-        if not f.customBox.ebSrc:HasFocus() then f.customBox.ebSrc:SetText(p.customSourceName or "") end
-        if not f.customBox.ebUrl:HasFocus() then f.customBox.ebUrl:SetText(p.customSourceUrl or "") end
+    -- Step B: Secondary Spec (Group 2)
+    local secActive = (p.secondaryMode ~= "none" and p.secondaryMode ~= "ask")
+    for _, item in ipairs(f.secModeBtns or {}) do
+        local isSel = (item.data.id == "Active" and secActive) or (p.secondaryMode == item.data.id)
+        FitPBButtonText(item.btn, (isSel and "|cff00ff00[X]|r " or "") .. item.data.label, 4)
+    end
+    if secActive then
+        f.secBody:Show()
+        RefreshFilteredSpecGroupSection(f.secSec, 2, p)
     else
-        f.metaBox:Hide()
-        f.customBox:Hide()
-    end
-
-    -- Step B: Secondary Spec
-    for _, item in ipairs(f.secBtns) do
-        StyleSelectButton(item.btn, p.secondaryMode == item.data.id, item.data.label)
-    end
-
-    if p.secondaryMode == "Meta" then
-        f.secMetaBox:Show()
-        f.secCustomBox:Hide()
-        for _, item in ipairs(f.secMetaBtns) do
-            StyleSelectButton(item.btn, p.secondaryMetaSource == item.source, item.source)
-        end
-    elseif p.secondaryMode == "Custom" then
-        f.secMetaBox:Hide()
-        f.secCustomBox:Show()
-        if not f.secCustomBox.ebName:HasFocus() then f.secCustomBox.ebName:SetText(p.secondaryCustomSpecName or "") end
-        if not f.secCustomBox.ebSrc:HasFocus() then f.secCustomBox.ebSrc:SetText(p.secondaryCustomSourceName or "") end
-        if not f.secCustomBox.ebUrl:HasFocus() then f.secCustomBox.ebUrl:SetText(p.secondaryCustomSourceUrl or "") end
-    else
-        f.secMetaBox:Hide()
-        f.secCustomBox:Hide()
+        f.secBody:Hide()
     end
 
     -- Step C: Bank Alt
-    StyleSelectButton(f.bankYesBtn, p.useBankAlt == true, "Yes — Use a Dedicated Bank Alt")
-    StyleSelectButton(f.bankNoBtn,  p.useBankAlt == false, "No — No Bank Alt (Route Directly Between Crafters)")
+    FitPBButtonText(f.bankYesBtn, (p.useBankAlt == true and "|cff00ff00[X]|r " or "|cffaaaaaa[ ]|r ") .. "Dedicated Bank Alt", 6)
+    FitPBButtonText(f.bankNoBtn,  (p.useBankAlt == false and "|cff00ff00[X]|r " or "|cffaaaaaa[ ]|r ") .. "Direct Crafter-to-Crafter (No Bank Alt)", 6)
 
     local bankSummary = (p.useBankAlt == false)
         and "|cff00ff00Direct Crafter-to-Crafter|r"
         or  "|cffffd100Dedicated Bank Alt|r"
-
-    local primSummary
-    if p.specFocus == "Meta" then
-        primSummary = "Meta (" .. tostring(p.metaSource) .. ")"
-    elseif p.specFocus == "Custom" then
-        local cName = PB:GetCustomSpecConfig(1)
-        primSummary = "Custom (" .. tostring(cName) .. ")"
-    else
-        primSummary = tostring(p.specFocus)
-    end
-
     f.summaryTxt:SetText(string.format(
         "|cffffd100Active Plan:|r Primary = |cff00ff00%s|r  |  Secondary = |cff00aeff%s|r  |  Mail = %s",
-        primSummary,
+        PB:GetPlanDisplayLabel(1),
         PB:GetSecondaryDisplayLabel(),
         bankSummary
     ))
+end
+
+local function BuildFilteredGroupControls(parent, grp, topY, prefix, onRefresh)
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+    local sec = {}
+    local isSec = (grp == 2)
+
+    -- Row 1: Playstyle filter buttons (5 options across 580px: 111px each + 6px gap)
+    sec.psBtns = {}
+    for i, opt in ipairs(PB.PLAYSTYLE_OPTIONS) do
+        local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+        b:SetSize(111, 22)
+        b:SetPoint("TOPLEFT", 16 + (i - 1) * 117, topY)
+        b:SetScript("OnClick", function()
+            local plan = PB:GetPlan()
+            if isSec then
+                plan.secondaryPlaystyle = opt.id
+                plan.secondaryShowAll = false
+            else
+                plan.primaryPlaystyle = opt.id
+                plan.primaryShowAll = false
+            end
+            ApplyFilterAndBindFirstMatch(grp, plan)
+            onRefresh()
+        end)
+        sec.psBtns[i] = { btn = b, data = opt }
+    end
+
+    -- Row 2 & 3: Source Filter buttons (9 options: 5 on row 1, 4 on row 2 + Show All toggle)
+    sec.srcBtns = {}
+    for i, opt in ipairs(PB.SOURCE_FILTER_OPTIONS) do
+        local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+        if i <= 5 then
+            b:SetSize(111, 20)
+            b:SetPoint("TOPLEFT", 16 + (i - 1) * 117, topY - 26)
+        else
+            b:SetSize(111, 20)
+            b:SetPoint("TOPLEFT", 16 + (i - 6) * 117, topY - 49)
+        end
+        b:SetScript("OnClick", function()
+            local plan = PB:GetPlan()
+            if isSec then
+                plan.secondarySourceFilter = opt.id
+                plan.secondaryShowAll = false
+            else
+                plan.primarySourceFilter = opt.id
+                plan.primaryShowAll = false
+            end
+            ApplyFilterAndBindFirstMatch(grp, plan)
+            onRefresh()
+        end)
+        sec.srcBtns[i] = { btn = b, data = opt }
+    end
+
+    local showAllBtn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    showAllBtn:SetSize(111, 20)
+    showAllBtn:SetPoint("TOPLEFT", 16 + 4 * 117, topY - 49)
+    showAllBtn:SetScript("OnClick", function()
+        local plan = PB:GetPlan()
+        if isSec then
+            plan.secondaryShowAll = not (plan.secondaryShowAll == true)
+        else
+            plan.primaryShowAll = not (plan.primaryShowAll == true)
+        end
+        onRefresh()
+    end)
+    sec.showAllBtn = showAllBtn
+
+    -- Row 4: Filtered Candidate Spec Selector (< [Spec X/N • SOURCE] Label >) + Filter Status Line
+    local specRow = CreateFrame("Frame", nil, parent)
+    specRow:SetPoint("TOPLEFT", 16, topY - 74)
+    specRow:SetPoint("TOPRIGHT", -16, topY - 74)
+    specRow:SetHeight(24)
+
+    local spPrev = CreateFrame("Button", nil, specRow, "UIPanelButtonTemplate")
+    spPrev:SetSize(24, 22)
+    spPrev:SetPoint("LEFT", specRow, "LEFT", 0, 0)
+    spPrev:SetText("<")
+    spPrev:SetScript("OnClick", function()
+        if NS.TalentAdvisor and NS.TalentAdvisor.CycleBuild then
+            NS.TalentAdvisor:CycleBuild(-1, grp)
+        end
+        onRefresh()
+    end)
+
+    local spNext = CreateFrame("Button", nil, specRow, "UIPanelButtonTemplate")
+    spNext:SetSize(24, 22)
+    spNext:SetPoint("RIGHT", specRow, "RIGHT", 0, 0)
+    spNext:SetText(">")
+    spNext:SetScript("OnClick", function()
+        if NS.TalentAdvisor and NS.TalentAdvisor.CycleBuild then
+            NS.TalentAdvisor:CycleBuild(1, grp)
+        end
+        onRefresh()
+    end)
+
+    local spBtn = CreateFrame("Button", nil, specRow, "UIPanelButtonTemplate")
+    spBtn:SetHeight(22)
+    spBtn:SetPoint("LEFT", spPrev, "RIGHT", 4, 0)
+    spBtn:SetPoint("RIGHT", spNext, "LEFT", -4, 0)
+    spBtn:SetScript("OnClick", function()
+        if NS.TalentAdvisor and NS.TalentAdvisor.CycleBuild then
+            NS.TalentAdvisor:CycleBuild(1, grp)
+        end
+        onRefresh()
+    end)
+    sec.specRow = specRow
+    sec.specBtn = spBtn
+
+    -- Inline Custom Spec input panel (shown cleanly in place of specRow when Custom is active)
+    sec.customBox = BuildCustomInputPanel(parent, prefix, topY - 74, function(cName, cSrc, cUrl, applyNow)
+        local plan = PB:GetPlan()
+        if isSec then
+            plan.secondaryCustomSpecName = C.Trim(cName or "")
+            plan.secondaryCustomSourceName = C.Trim(cSrc or "")
+            plan.secondaryCustomSourceUrl = C.Trim(cUrl or "")
+        else
+            plan.customSpecName = C.Trim(cName or "")
+            plan.customSourceName = C.Trim(cSrc or "")
+            plan.customSourceUrl = C.Trim(cUrl or "")
+        end
+        if applyNow then
+            ApplyFilterAndBindFirstMatch(grp, plan)
+            onRefresh()
+        end
+    end)
+
+    local filterStatus = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    filterStatus:SetPoint("TOPLEFT", 16, topY - 102)
+    filterStatus:SetPoint("TOPRIGHT", -16, topY - 102)
+    filterStatus:SetJustifyH("LEFT")
+    if filterStatus.SetWordWrap then filterStatus:SetWordWrap(false) end
+    if filterStatus.SetMaxLines then filterStatus:SetMaxLines(1) end
+    sec.filterStatus = filterStatus
+
+    return sec
 end
 
 function PB:Show()
@@ -672,7 +1016,7 @@ function PB:Show()
     if not PB.frame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEnginePlanBuilderFrame", UIParent, template)
-        f:SetSize(564, 628)
+        f:SetSize(612, 650)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 12)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(145)
@@ -699,172 +1043,77 @@ function PB:Show()
             headerBg:SetVertexColor(0.06, 0.16, 0.34, 0.96)
         end
 
-        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOPLEFT", 16, -10)
-        title:SetText("|cff00aeffWOWEngine|r |cffffd100Playstyle & Roster Plan Builder|r")
-
-        local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-        subtitle:SetText("Built for World of Warcraft: Forever — configure Primary Spec, Secondary Spec & Mail Strategy (|cffffd100/he plan|r).")
-
         local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
-        -- ==========================================
-        -- STEP A: PRIMARY SPEC FOCUS (GROUP 1)
-        -- ==========================================
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -10)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        title:SetText("|cff00aeffWOWEngine|r |cffffd100Playstyle & Spec Plan Builder|r")
+
+        local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        subtitle:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        subtitle:SetJustifyH("LEFT")
+        if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
+        subtitle:SetText("Choose Primary & Secondary Playstyle to filter Meta Website, Ms. Herman, IllusoryBias & Custom specs (|cffffd100/he plan|r).")
+
+        -- STEP A: PRIMARY SPEC (GROUP 1)
         local stepALbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        stepALbl:SetPoint("TOPLEFT", 16, -56)
-        stepALbl:SetText("|cffffd100Step A — Primary Spec Focus (Spec Group 1):|r")
+        stepALbl:SetPoint("TOPLEFT", 16, -54)
+        stepALbl:SetText("|cffffd100Step A — Primary Spec (Group 1) Playstyle, Source Filter & Spec:|r")
+        f.primSec = BuildFilteredGroupControls(f, 1, -74, "WOWEnginePrimCustom", function() PB:Refresh() end)
 
-        -- 5 options laid out cleanly on 2 rows: Row 1 (PvE, Raid, PvP), Row 2 (Meta Website Spec, Custom Spec)
-        f.focusBtns = {}
-        for i, opt in ipairs(PB.SPEC_FOCUS_OPTIONS) do
-            local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-            if i <= 3 then
-                b:SetSize(172, 22)
-                b:SetPoint("TOPLEFT", 16 + (i - 1) * 180, -76)
-            else
-                b:SetSize(262, 22)
-                b:SetPoint("TOPLEFT", 16 + (i - 4) * 270, -102)
-            end
-            b:SetScript("OnClick", function()
-                local plan = PB:GetPlan()
-                plan.specFocus = opt.id
-                if NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
-                    pcall(function() NS.TalentAdvisor:ApplyPlanFocus(plan.specFocus, plan.metaSource, 1) end)
-                end
-                PB:Refresh()
-            end)
-            f.focusBtns[i] = { btn = b, data = opt }
-        end
-
-        local focusDesc = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        focusDesc:SetPoint("TOPLEFT", 16, -129)
-        focusDesc:SetWidth(532)
-        focusDesc:SetJustifyH("LEFT")
-        f.focusDesc = focusDesc
-
-        local metaBox = CreateFrame("Frame", nil, f, template)
-        metaBox:SetPoint("TOPLEFT", 16, -148)
-        metaBox:SetPoint("TOPRIGHT", -16, -148)
-        metaBox:SetHeight(64)
-        ApplySubBoxBackdrop(metaBox)
-
-        local metaLbl = metaBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        metaLbl:SetPoint("TOPLEFT", 8, -6)
-        metaLbl:SetText("|cffffd100Primary Meta Website / Creator Spec Source:|r")
-
-        f.metaBtns = {}
-        for idx, src in ipairs(PB.META_SOURCES) do
-            local mb = CreateFrame("Button", nil, metaBox, "UIPanelButtonTemplate")
-            mb:SetSize(82, 22)
-            mb:SetPoint("TOPLEFT", 8 + (idx - 1) * 86, -28)
-            mb:SetScript("OnClick", function()
-                local plan = PB:GetPlan()
-                plan.metaSource = src
-                if NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
-                    pcall(function() NS.TalentAdvisor:ApplyPlanFocus(plan.specFocus, plan.metaSource, 1) end)
-                end
-                PB:Refresh()
-            end)
-            f.metaBtns[idx] = { btn = mb, source = src }
-        end
-        f.metaBox = metaBox
-
-        f.customBox = BuildCustomInputPanel(f, "WOWEnginePrimCustom", -148, function(cName, cSrc, cUrl, applyNow)
-            local plan = PB:GetPlan()
-            plan.customSpecName = C.Trim(cName or "")
-            plan.customSourceName = C.Trim(cSrc or "")
-            plan.customSourceUrl = C.Trim(cUrl or "")
-            if applyNow and NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
-                pcall(function() NS.TalentAdvisor:ApplyPlanFocus("Custom", nil, 1) end)
-            end
-        end)
-
-        -- ==========================================
-        -- STEP B: SECONDARY SPEC FOCUS (GROUP 2)
-        -- ==========================================
+        -- STEP B: SECONDARY SPEC (GROUP 2 — DUAL SPEC)
         local stepBLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         stepBLbl:SetPoint("TOPLEFT", 16, -222)
-        stepBLbl:SetText("|cffffd100Step B — Secondary Spec Focus (Dual Spec / Group 2):|r")
+        stepBLbl:SetText("|cffffd100Step B — Secondary Spec (Dual Spec / Group 2):|r")
 
-        -- 7 options on 3 rows: Row 1 (PvE, Raid, PvP), Row 2 (Meta, Custom), Row 3 (none, ask)
-        f.secBtns = {}
+        f.secModeBtns = {}
+        local secWidths = { 216, 178, 174 }
+        local secX = 16
         for i, opt in ipairs(PB.SECONDARY_OPTIONS) do
             local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-            if i <= 3 then
-                b:SetSize(172, 22)
-                b:SetPoint("TOPLEFT", 16 + (i - 1) * 180, -242)
-            elseif i <= 5 then
-                b:SetSize(262, 22)
-                b:SetPoint("TOPLEFT", 16 + (i - 4) * 270, -268)
-            else
-                b:SetSize(262, 22)
-                b:SetPoint("TOPLEFT", 16 + (i - 6) * 270, -294)
-            end
+            b:SetSize(secWidths[i], 22)
+            b:SetPoint("TOPLEFT", secX, -242)
+            secX = secX + secWidths[i] + 6
             b:SetScript("OnClick", function()
                 local plan = PB:GetPlan()
-                plan.secondaryMode = opt.id
-                plan.promptOnDualSpecUnlock = (opt.id == "ask")
-                plan.secondaryConfigured = (opt.id ~= "ask")
-                if (opt.id == "PvE" or opt.id == "Raid" or opt.id == "PvP" or opt.id == "Meta" or opt.id == "Custom")
-                    and NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
-                    pcall(function() NS.TalentAdvisor:ApplyPlanFocus(opt.id, plan.secondaryMetaSource, 2) end)
+                if opt.id == "Active" then
+                    if plan.secondaryMode == "none" or plan.secondaryMode == "ask" then
+                        plan.secondaryMode = "Raid"
+                    end
+                    plan.promptOnDualSpecUnlock = false
+                    plan.secondaryConfigured = true
+                    ApplyFilterAndBindFirstMatch(2, plan)
+                else
+                    plan.secondaryMode = opt.id
+                    plan.promptOnDualSpecUnlock = (opt.id == "ask")
+                    plan.secondaryConfigured = (opt.id ~= "ask")
                 end
                 PB:Refresh()
             end)
-            f.secBtns[i] = { btn = b, data = opt }
+            f.secModeBtns[i] = { btn = b, data = opt }
         end
 
-        local secMetaBox = CreateFrame("Frame", nil, f, template)
-        secMetaBox:SetPoint("TOPLEFT", 16, -324)
-        secMetaBox:SetPoint("TOPRIGHT", -16, -324)
-        secMetaBox:SetHeight(64)
-        ApplySubBoxBackdrop(secMetaBox)
+        local secBody = CreateFrame("Frame", nil, f)
+        secBody:SetPoint("TOPLEFT", 0, -270)
+        secBody:SetPoint("TOPRIGHT", 0, -270)
+        secBody:SetHeight(148)
+        f.secSec = BuildFilteredGroupControls(secBody, 2, 0, "WOWEngineSecCustom", function() PB:Refresh() end)
+        f.secBody = secBody
 
-        local secMetaLbl = secMetaBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        secMetaLbl:SetPoint("TOPLEFT", 8, -6)
-        secMetaLbl:SetText("|cffffd100Secondary Meta Website / Creator Spec Source:|r")
-
-        f.secMetaBtns = {}
-        for idx, src in ipairs(PB.META_SOURCES) do
-            local mb = CreateFrame("Button", nil, secMetaBox, "UIPanelButtonTemplate")
-            mb:SetSize(82, 22)
-            mb:SetPoint("TOPLEFT", 8 + (idx - 1) * 86, -28)
-            mb:SetScript("OnClick", function()
-                local plan = PB:GetPlan()
-                plan.secondaryMetaSource = src
-                if NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
-                    pcall(function() NS.TalentAdvisor:ApplyPlanFocus(plan.secondaryMode, plan.secondaryMetaSource, 2) end)
-                end
-                PB:Refresh()
-            end)
-            f.secMetaBtns[idx] = { btn = mb, source = src }
-        end
-        f.secMetaBox = secMetaBox
-
-        f.secCustomBox = BuildCustomInputPanel(f, "WOWEngineSecCustom", -324, function(cName, cSrc, cUrl, applyNow)
-            local plan = PB:GetPlan()
-            plan.secondaryCustomSpecName = C.Trim(cName or "")
-            plan.secondaryCustomSourceName = C.Trim(cSrc or "")
-            plan.secondaryCustomSourceUrl = C.Trim(cUrl or "")
-            if applyNow and NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
-                pcall(function() NS.TalentAdvisor:ApplyPlanFocus("Custom", nil, 2) end)
-            end
-        end)
-
-        -- ==========================================
         -- STEP C: BANK ALT CHOICE
-        -- ==========================================
         local stepCLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        stepCLbl:SetPoint("TOPLEFT", 16, -398)
+        stepCLbl:SetPoint("TOPLEFT", 16, -424)
         stepCLbl:SetText("|cffffd100Step C — Bank Alt Choice (Mail & Shipping Strategy):|r")
 
         local bankYesBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        bankYesBtn:SetSize(532, 22)
-        bankYesBtn:SetPoint("TOPLEFT", 16, -418)
+        bankYesBtn:SetSize(286, 22)
+        bankYesBtn:SetPoint("TOPLEFT", 16, -444)
         bankYesBtn:SetScript("OnClick", function()
             local plan = PB:GetPlan()
             plan.useBankAlt = true
@@ -873,8 +1122,8 @@ function PB:Show()
         f.bankYesBtn = bankYesBtn
 
         local bankNoBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        bankNoBtn:SetSize(532, 22)
-        bankNoBtn:SetPoint("TOPLEFT", 16, -444)
+        bankNoBtn:SetSize(286, 22)
+        bankNoBtn:SetPoint("LEFT", bankYesBtn, "RIGHT", 8, 0)
         bankNoBtn:SetScript("OnClick", function()
             local plan = PB:GetPlan()
             plan.useBankAlt = false
@@ -884,9 +1133,9 @@ function PB:Show()
 
         -- Live Plan Summary Box
         local summaryBox = CreateFrame("Frame", nil, f, template)
-        summaryBox:SetPoint("TOPLEFT", 16, -478)
-        summaryBox:SetPoint("TOPRIGHT", -16, -478)
-        summaryBox:SetHeight(42)
+        summaryBox:SetPoint("TOPLEFT", 16, -476)
+        summaryBox:SetPoint("TOPRIGHT", -16, -476)
+        summaryBox:SetHeight(44)
         if summaryBox.SetBackdrop then
             pcall(function()
                 summaryBox:SetBackdrop({
@@ -902,13 +1151,14 @@ function PB:Show()
 
         local summaryTxt = summaryBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         summaryTxt:SetPoint("TOPLEFT", 10, -8)
-        summaryTxt:SetPoint("RIGHT", summaryBox, "RIGHT", -10, 0)
+        summaryTxt:SetPoint("BOTTOMRIGHT", -10, 6)
         summaryTxt:SetJustifyH("LEFT")
+        if summaryTxt.SetWordWrap then summaryTxt:SetWordWrap(true) end
         f.summaryTxt = summaryTxt
 
-        -- Footer Buttons
+        -- Footer Buttons (spaced cleanly inside 612px width)
         local saveBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        saveBtn:SetSize(116, 26)
+        saveBtn:SetSize(118, 26)
         saveBtn:SetPoint("BOTTOMLEFT", 16, 14)
         saveBtn:SetText("Save & Apply")
         saveBtn:SetScript("OnClick", function()
@@ -919,8 +1169,8 @@ function PB:Show()
         end)
 
         local treeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        treeBtn:SetSize(100, 26)
-        treeBtn:SetPoint("LEFT", saveBtn, "RIGHT", 5, 0)
+        treeBtn:SetSize(108, 26)
+        treeBtn:SetPoint("LEFT", saveBtn, "RIGHT", 6, 0)
         treeBtn:SetText("View Full Tree")
         treeBtn:SetScript("OnClick", function()
             PB:ApplyPlan(true)
@@ -930,8 +1180,8 @@ function PB:Show()
         end)
 
         local guideBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        guideBtn:SetSize(84, 26)
-        guideBtn:SetPoint("LEFT", treeBtn, "RIGHT", 5, 0)
+        guideBtn:SetSize(92, 26)
+        guideBtn:SetPoint("LEFT", treeBtn, "RIGHT", 6, 0)
         guideBtn:SetText("Spec Guide")
         guideBtn:SetScript("OnClick", function()
             PB:ApplyPlan(true)
@@ -941,8 +1191,8 @@ function PB:Show()
         end)
 
         local setupBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        setupBtn:SetSize(106, 26)
-        setupBtn:SetPoint("LEFT", guideBtn, "RIGHT", 5, 0)
+        setupBtn:SetSize(110, 26)
+        setupBtn:SetPoint("LEFT", guideBtn, "RIGHT", 6, 0)
         setupBtn:SetText("Setup Wizard")
         setupBtn:SetScript("OnClick", function()
             local plan = PB:GetPlan()
@@ -955,7 +1205,7 @@ function PB:Show()
         end)
 
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        closeFoot:SetSize(66, 26)
+        closeFoot:SetSize(74, 26)
         closeFoot:SetPoint("BOTTOMRIGHT", -16, 14)
         closeFoot:SetText("Close")
         closeFoot:SetScript("OnClick", function() f:Hide() end)
@@ -977,25 +1227,16 @@ function PB:RefreshSecondaryWizard()
     if not sf then return end
     local p = PB:GetPlan()
 
-    for _, item in ipairs(sf.secBtns) do
-        StyleSelectButton(item.btn, p.secondaryMode == item.data.id, item.data.label)
+    local secActive = (p.secondaryMode ~= "none" and p.secondaryMode ~= "ask")
+    for _, item in ipairs(sf.secModeBtns or {}) do
+        local isSel = (item.data.id == "Active" and secActive) or (p.secondaryMode == item.data.id)
+        FitPBButtonText(item.btn, (isSel and "|cff00ff00[X]|r " or "") .. item.data.label, 4)
     end
-
-    if p.secondaryMode == "Meta" then
-        sf.secMetaBox:Show()
-        sf.secCustomBox:Hide()
-        for _, item in ipairs(sf.secMetaBtns) do
-            StyleSelectButton(item.btn, p.secondaryMetaSource == item.source, item.source)
-        end
-    elseif p.secondaryMode == "Custom" then
-        sf.secMetaBox:Hide()
-        sf.secCustomBox:Show()
-        if not sf.secCustomBox.ebName:HasFocus() then sf.secCustomBox.ebName:SetText(p.secondaryCustomSpecName or "") end
-        if not sf.secCustomBox.ebSrc:HasFocus() then sf.secCustomBox.ebSrc:SetText(p.secondaryCustomSourceName or "") end
-        if not sf.secCustomBox.ebUrl:HasFocus() then sf.secCustomBox.ebUrl:SetText(p.secondaryCustomSourceUrl or "") end
+    if secActive then
+        sf.secBody:Show()
+        RefreshFilteredSpecGroupSection(sf.secSec, 2, p)
     else
-        sf.secMetaBox:Hide()
-        sf.secCustomBox:Hide()
+        sf.secBody:Hide()
     end
 
     sf.statusTxt:SetText("|cffffd100Selected Secondary Spec:|r |cff00ff00" .. PB:GetSecondaryDisplayLabel() .. "|r")
@@ -1006,7 +1247,7 @@ function PB:ShowSecondaryWizard()
     if not PB.secondaryFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local sf = CreateFrame("Frame", "WOWEngineSecondarySpecFrame", UIParent, template)
-        sf:SetSize(564, 342)
+        sf:SetSize(612, 344)
         sf:SetPoint("CENTER", UIParent, "CENTER", 0, 35)
         sf:SetFrameStrata("DIALOG")
         sf:SetFrameLevel(155)
@@ -1033,85 +1274,59 @@ function PB:ShowSecondaryWizard()
             headerBg:SetVertexColor(0.06, 0.16, 0.34, 0.96)
         end
 
-        local title = sf:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOPLEFT", 16, -10)
-        title:SetText("|cff00aeffWOWEngine|r |cffffd100Secondary Spec Setup Wizard|r")
-
-        local sub = sf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-        sub:SetText("Dual Spec detected! Choose your Secondary Spec (Group 2) focus below:")
-
         local closeBtn = CreateFrame("Button", nil, sf, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() sf:Hide() end)
 
-        sf.secBtns = {}
+        local title = sf:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -10)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        title:SetText("|cff00aeffWOWEngine|r |cffffd100Secondary Spec Setup Wizard|r")
+
+        local sub = sf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        sub:SetText("Dual Spec detected! Filter Secondary Spec (Group 2) by playstyle & source:")
+
+        sf.secModeBtns = {}
+        local secWidths = { 216, 178, 174 }
+        local secX = 16
         for i, opt in ipairs(PB.SECONDARY_OPTIONS) do
             local b = CreateFrame("Button", nil, sf, "UIPanelButtonTemplate")
-            if i <= 3 then
-                b:SetSize(172, 24)
-                b:SetPoint("TOPLEFT", 16 + (i - 1) * 180, -60)
-            elseif i <= 5 then
-                b:SetSize(262, 24)
-                b:SetPoint("TOPLEFT", 16 + (i - 4) * 270, -88)
-            else
-                b:SetSize(262, 24)
-                b:SetPoint("TOPLEFT", 16 + (i - 6) * 270, -116)
-            end
+            b:SetSize(secWidths[i], 22)
+            b:SetPoint("TOPLEFT", secX, -58)
+            secX = secX + secWidths[i] + 6
             b:SetScript("OnClick", function()
                 local plan = PB:GetPlan()
-                plan.secondaryMode = opt.id
-                plan.promptOnDualSpecUnlock = (opt.id == "ask")
-                plan.secondaryConfigured = (opt.id ~= "ask")
-                if (opt.id == "PvE" or opt.id == "Raid" or opt.id == "PvP" or opt.id == "Meta" or opt.id == "Custom")
-                    and NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
-                    pcall(function() NS.TalentAdvisor:ApplyPlanFocus(opt.id, plan.secondaryMetaSource, 2) end)
+                if opt.id == "Active" then
+                    if plan.secondaryMode == "none" or plan.secondaryMode == "ask" then
+                        plan.secondaryMode = "Raid"
+                    end
+                    plan.promptOnDualSpecUnlock = false
+                    plan.secondaryConfigured = true
+                    ApplyFilterAndBindFirstMatch(2, plan)
+                else
+                    plan.secondaryMode = opt.id
+                    plan.promptOnDualSpecUnlock = (opt.id == "ask")
+                    plan.secondaryConfigured = (opt.id ~= "ask")
                 end
                 PB:RefreshSecondaryWizard()
             end)
-            sf.secBtns[i] = { btn = b, data = opt }
+            sf.secModeBtns[i] = { btn = b, data = opt }
         end
 
-        local secMetaBox = CreateFrame("Frame", nil, sf, template)
-        secMetaBox:SetPoint("TOPLEFT", 16, -150)
-        secMetaBox:SetPoint("TOPRIGHT", -16, -150)
-        secMetaBox:SetHeight(64)
-        ApplySubBoxBackdrop(secMetaBox)
-
-        local secMetaLbl = secMetaBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        secMetaLbl:SetPoint("TOPLEFT", 8, -6)
-        secMetaLbl:SetText("|cffffd100Select Meta Website / Creator Spec Source:|r")
-
-        sf.secMetaBtns = {}
-        for idx, src in ipairs(PB.META_SOURCES) do
-            local mb = CreateFrame("Button", nil, secMetaBox, "UIPanelButtonTemplate")
-            mb:SetSize(82, 22)
-            mb:SetPoint("TOPLEFT", 8 + (idx - 1) * 86, -28)
-            mb:SetScript("OnClick", function()
-                local plan = PB:GetPlan()
-                plan.secondaryMetaSource = src
-                if NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
-                    pcall(function() NS.TalentAdvisor:ApplyPlanFocus(plan.secondaryMode, plan.secondaryMetaSource, 2) end)
-                end
-                PB:RefreshSecondaryWizard()
-            end)
-            sf.secMetaBtns[idx] = { btn = mb, source = src }
-        end
-        sf.secMetaBox = secMetaBox
-
-        sf.secCustomBox = BuildCustomInputPanel(sf, "WOWEngineWizSecCustom", -150, function(cName, cSrc, cUrl, applyNow)
-            local plan = PB:GetPlan()
-            plan.secondaryCustomSpecName = C.Trim(cName or "")
-            plan.secondaryCustomSourceName = C.Trim(cSrc or "")
-            plan.secondaryCustomSourceUrl = C.Trim(cUrl or "")
-            if applyNow and NS.TalentAdvisor and NS.TalentAdvisor.ApplyPlanFocus then
-                pcall(function() NS.TalentAdvisor:ApplyPlanFocus("Custom", nil, 2) end)
-            end
-        end)
+        local secBody = CreateFrame("Frame", nil, sf)
+        secBody:SetPoint("TOPLEFT", 0, -88)
+        secBody:SetPoint("TOPRIGHT", 0, -88)
+        secBody:SetHeight(148)
+        sf.secSec = BuildFilteredGroupControls(secBody, 2, 0, "WOWEngineWizSecCustom", function() PB:RefreshSecondaryWizard() end)
+        sf.secBody = secBody
 
         local statusTxt = sf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        statusTxt:SetPoint("TOPLEFT", 16, -228)
-        statusTxt:SetWidth(532)
+        statusTxt:SetPoint("TOPLEFT", 16, -246)
+        statusTxt:SetPoint("TOPRIGHT", -16, -246)
         statusTxt:SetJustifyH("LEFT")
         sf.statusTxt = statusTxt
 

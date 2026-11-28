@@ -897,6 +897,132 @@ function GI:GetSelectorGuidesForClass(classToken)
     return dedupList
 end
 
+local function NormalizePlaystyle(raw)
+    if type(raw) ~= "string" then return "all" end
+    local low = string.lower((string.gsub(raw, "^%s*(.-)%s*$", "%1")))
+    if low == "" or low == "all" or low == "any" or low == "meta" then return "all" end
+    if low == "pvp" or low == "arena" or low == "bg" then return "pvp" end
+    if low == "tank" or low == "dungeon" or low == "tank/dungeon" then return "tank" end
+    if low == "raid" or low == "endgame" or low == "pve raid" then return "raid" end
+    if low == "leveling" or low == "pve" or low == "solo" then return "leveling" end
+    return "all"
+end
+
+function GI:GuideMatchesPlaystyle(entry, playstyle)
+    if type(entry) ~= "table" then return false end
+    local ps = NormalizePlaystyle(playstyle)
+    if ps == "all" then return true end
+
+    local roleLow = string.lower(tostring(entry.role or ""))
+    local specLow = string.lower(tostring(entry.spec or ""))
+    local srcTag = tostring(entry.sourceTag or entry.sourceKey or "")
+    local bidLow = string.lower(tostring(entry.buildId or ""))
+    local pdfLow = string.lower(tostring(entry.pdfFile or entry.pdf or ""))
+    local noteLow = string.lower(tostring(entry.notes or ""))
+
+    local isPvP = (roleLow == "pvp")
+        or (srcTag == "ILLUSORYBIAS PVP")
+        or (string.find(specLow, "pvp", 1, true) ~= nil)
+        or (string.find(bidLow, "pvp", 1, true) ~= nil)
+        or (string.find(pdfLow, "_pvp_", 1, true) ~= nil)
+
+    if ps == "pvp" then
+        return isPvP
+    end
+    if isPvP then
+        return false
+    end
+
+    if ps == "tank" then
+        return (string.find(roleLow, "tank", 1, true) ~= nil)
+            or (string.find(specLow, "tank", 1, true) ~= nil)
+            or (string.find(specLow, "prot", 1, true) ~= nil)
+            or (string.find(specLow, "bear", 1, true) ~= nil)
+            or (string.find(bidLow, "prot", 1, true) ~= nil)
+            or (string.find(bidLow, "feral", 1, true) ~= nil)
+            or (string.find(noteLow, "tank", 1, true) ~= nil)
+    elseif ps == "leveling" then
+        return (string.find(specLow, "level", 1, true) ~= nil)
+            or (string.find(bidLow, "lvl", 1, true) ~= nil)
+            or (string.find(pdfLow, "level", 1, true) ~= nil)
+            or (string.find(noteLow, "level", 1, true) ~= nil)
+            or (string.find(specLow, "aoe", 1, true) ~= nil)
+            or (string.find(specLow, "solo", 1, true) ~= nil)
+    elseif ps == "raid" then
+        return (string.find(specLow, "raid", 1, true) ~= nil)
+            or (string.find(specLow, "lv 60", 1, true) ~= nil)
+            or (string.find(bidLow, "pve", 1, true) ~= nil)
+            or (string.find(bidLow, "prot", 1, true) ~= nil)
+            or (string.find(roleLow, "healer", 1, true) ~= nil)
+            or (string.find(roleLow, "tank", 1, true) ~= nil)
+            or (srcTag == "ILLUSORYBIAS PVE RAID")
+            or (not isPvP)
+    end
+    return true
+end
+
+-- Returns (filteredGuides, exactCount, usedFallback) with nil/type guards & safe fallback if filter has 0 exact matches
+function GI:GetFilteredGuidesForClass(classToken, playstyle, sourceFilter)
+    local allGuides = GI:GetSelectorGuidesForClass(classToken)
+    if type(allGuides) ~= "table" or #allGuides == 0 then
+        return {}, 0, "none"
+    end
+
+    local ps = NormalizePlaystyle(playstyle)
+    local srcKey = nil
+    if type(sourceFilter) == "string" and sourceFilter ~= "" then
+        local up = string.upper(NormalizeKey(sourceFilter) or "")
+        if up ~= "" and up ~= "ALL" and up ~= "CUSTOM" then
+            srcKey = GI:ResolveSourceKey(sourceFilter) or up
+        end
+    end
+
+    if ps == "all" and not srcKey then
+        return allGuides, #allGuides, nil
+    end
+
+    local exact = {}
+    for _, g in ipairs(allGuides) do
+        local okPs = GI:GuideMatchesPlaystyle(g, ps)
+        local okSrc = (not srcKey) or (g.sourceTag == srcKey or g.sourceKey == srcKey)
+        if okPs and okSrc then
+            table.insert(exact, g)
+        end
+    end
+    if #exact > 0 then
+        return exact, #exact, nil
+    end
+
+    -- Safe fallback 1: match playstyle across all sources
+    if ps ~= "all" and srcKey then
+        local psOnly = {}
+        for _, g in ipairs(allGuides) do
+            if GI:GuideMatchesPlaystyle(g, ps) then
+                table.insert(psOnly, g)
+            end
+        end
+        if #psOnly > 0 then
+            return psOnly, 0, "playstyle_only"
+        end
+    end
+
+    -- Safe fallback 2: match source across all playstyles (e.g. Tank selected on pure DPS class)
+    if srcKey then
+        local srcOnly = {}
+        for _, g in ipairs(allGuides) do
+            if g.sourceTag == srcKey or g.sourceKey == srcKey then
+                table.insert(srcOnly, g)
+            end
+        end
+        if #srcOnly > 0 then
+            return srcOnly, 0, "source_only"
+        end
+    end
+
+    -- Safe fallback 3: all class guides
+    return allGuides, 0, "all_class"
+end
+
 function GI:GetGuideByBuildId(classToken, buildId, preferredSourceKey)
     local cleanId = NormalizeKey(buildId)
     if not cleanId then return nil end

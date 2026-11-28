@@ -747,7 +747,7 @@ function OB:BuildFrame()
 
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineOnboardingFrame", UIParent, template)
-    f:SetSize(584, 540)
+    f:SetSize(616, 540)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 26)
     f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(100)
@@ -794,14 +794,37 @@ function OB:BuildFrame()
     if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
     f.subtitle = subtitle
 
-    -- Step Indicator Tabs (Clickable 1..6: Roster -> BankAlt -> Addons -> Plan Builder -> Mail -> Finish)
+    -- Step Indicator Tabs (Clickable 1..6: evenly fitted inside 616px frame with 16px margins — zero right-edge clipping)
+    local function FitStepTabLabel(btn, maxTextW)
+        if type(btn) ~= "table" or not btn.GetFontString then return end
+        local fs = btn:GetFontString()
+        if not fs then return end
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", btn, "LEFT", 4, 0)
+        fs:SetPoint("RIGHT", btn, "RIGHT", -4, 0)
+        fs:SetJustifyH("CENTER")
+        fs:SetJustifyV("MIDDLE")
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        if fs.SetMaxLines then fs:SetMaxLines(1) end
+        local fontPath, _, fontFlags = fs:GetFont()
+        fontPath = fontPath or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+        for _, sz in ipairs({ 10, 9, 8 }) do
+            pcall(fs.SetFont, fs, fontPath, sz, fontFlags)
+            local tw = (fs.GetUnboundedStringWidth and tonumber(fs:GetUnboundedStringWidth()))
+                or (fs.GetStringWidth and tonumber(fs:GetStringWidth())) or 0
+            if tw <= (maxTextW or 86) then break end
+        end
+    end
+
     f.stepTabs = {}
-    local tabNames = { "1. Scan Alts", "2. BankAlt", "3. Addons", "4. Plan", "5. Mail", "6. Finish" }
+    local tabNames = { "1. Scan Alts", "2. Plan Builder", "3. Bank & Brand", "4. Mail Routes", "5. Addons", "6. Test & Finish" }
+    local tabW, tabGap = 94, 4
     for i = 1, OB.totalSteps do
-        local tab = CreateActionButton(f, 89, 22, tabNames[i], function()
+        local tab = CreateActionButton(f, tabW, 22, tabNames[i], function()
             OB:SetStep(i)
         end)
-        tab:SetPoint("TOPLEFT", 15 + (i - 1) * 93, -56)
+        tab:SetPoint("TOPLEFT", 16 + (i - 1) * (tabW + tabGap), -56)
+        FitStepTabLabel(tab, tabW - 8)
         f.stepTabs[i] = tab
     end
 
@@ -853,15 +876,15 @@ function OB:BuildFrame()
     p1.rosterList = p1List
 
     -- ==========================================
-    -- STEP 2: BANK ALT & INTEGRATED ILLUSORYBIAS BRANDING
+    -- STEP 3: BANK ALT & INTEGRATED ILLUSORYBIAS BRANDING
     -- ==========================================
     local p2 = CreateFrame("Frame", nil, content)
     p2:SetAllPoints()
-    OB.stepPanels[2] = p2
+    OB.stepPanels[3] = p2
 
     local p2Title = p2:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     p2Title:SetPoint("TOPLEFT", 14, -12)
-    p2Title:SetText("|cffffd100Step 2: Register Bank Alt & IllusoryBias Naming Profile|r")
+    p2Title:SetText("|cffffd100Step 3: Register Bank Alt & IllusoryBias Naming Profile|r")
 
     local p2Desc = p2:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p2Desc:SetPoint("TOPLEFT", p2Title, "BOTTOMLEFT", 0, -6)
@@ -933,15 +956,15 @@ function OB:BuildFrame()
     p2.preview = p2Preview
 
     -- ==========================================
-    -- STEP 5: CHARACTER-FIRST DYNAMIC PROFESSION & MAIL SETUP
+    -- STEP 4: CHARACTER-FIRST DYNAMIC PROFESSION & MAIL SETUP
     -- ==========================================
     local p3 = CreateFrame("Frame", nil, content)
     p3:SetAllPoints()
-    OB.stepPanels[5] = p3
+    OB.stepPanels[4] = p3
 
     local p3Title = p3:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     p3Title:SetPoint("TOPLEFT", 14, -10)
-    p3Title:SetText("|cffffd100Step 5: Character Profession Profile & Dynamic Mail Routing|r")
+    p3Title:SetText("|cffffd100Step 4: Character Profession Profile & Dynamic Mail Routing|r")
 
     -- Character Selector Bar with "<" [Character Name] ">" buttons
     local function StepStep3Char(delta)
@@ -1182,15 +1205,15 @@ function OB:BuildFrame()
     p3.customBtn = p3CustomBtn
 
     -- ==========================================
-    -- STEP 3: ALTOHOLIC, MASTERCRAFT & SAFEGUARDS
+    -- STEP 5: ALTOHOLIC, MASTERCRAFT & SAFEGUARDS
     -- ==========================================
     local p4 = CreateFrame("Frame", nil, content)
     p4:SetAllPoints()
-    OB.stepPanels[3] = p4
+    OB.stepPanels[5] = p4
 
     local p4Title = p4:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     p4Title:SetPoint("TOPLEFT", 14, -12)
-    p4Title:SetText("|cffffd100Step 3: Companion Addons & Blizzard TOS Safeguards|r")
+    p4Title:SetText("|cffffd100Step 5: Companion Addons & Blizzard TOS Safeguards|r")
 
     local p4Status = p4:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p4Status:SetPoint("TOPLEFT", p4Title, "BOTTOMLEFT", 0, -6)
@@ -1252,15 +1275,15 @@ function OB:BuildFrame()
     p4.modeBtn = p4ModeBtn
 
     -- ==========================================
-    -- STEP 4: PLAN BUILDER (SPEC, SOURCE & LEVEL BRACKET)
+    -- STEP 2: PLAN BUILDER (SPEC, SOURCE & LEVEL BRACKET)
     -- ==========================================
     local pPlan = CreateFrame("Frame", nil, content)
     pPlan:SetAllPoints()
-    OB.stepPanels[4] = pPlan
+    OB.stepPanels[2] = pPlan
 
     local pPlanTitle = pPlan:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     pPlanTitle:SetPoint("TOPLEFT", 14, -10)
-    pPlanTitle:SetText("|cffffd100Step 4: Plan Builder — Spec, Guide Source & Level Bracket|r")
+    pPlanTitle:SetText("|cffffd100Step 2: Plan Builder — Spec, Guide Source & Level Bracket|r")
 
     local function SyncAllSpecUIs()
         if NS.TalentAdvisor and NS.TalentAdvisor.UpdateTalentHighlight then
@@ -1299,10 +1322,16 @@ function OB:BuildFrame()
             plan.completed = true
             if grp == 2 then
                 plan.secondaryMode = focus
+                plan.secondarySourceFilter = srcKey
+                plan.secondaryShowAll = false
+                if srcKey == "ILLUSORYBIAS PVP" then plan.secondaryPlaystyle = "PvP" end
                 if metaSrc then plan.secondaryMetaSource = metaSrc end
                 plan.secondaryConfigured = true
             else
                 plan.specFocus = focus
+                plan.primarySourceFilter = srcKey
+                plan.primaryShowAll = false
+                if srcKey == "ILLUSORYBIAS PVP" then plan.primaryPlaystyle = "PvP" end
                 if metaSrc then plan.metaSource = metaSrc end
             end
         end
@@ -1371,10 +1400,10 @@ function OB:BuildFrame()
     for idx, src in ipairs(WIZ_SOURCES) do
         local row = (idx <= 4) and 0 or 1
         local col = ((idx - 1) % 4)
-        local sb = CreateActionButton(pPlan, 128, 22, src.label, function()
+        local sb = CreateActionButton(pPlan, 135, 22, src.label, function()
             SelectPlanSourceOption(src.key)
         end)
-        sb:SetPoint("TOPLEFT", 14 + col * 133, -78 - row * 26)
+        sb:SetPoint("TOPLEFT", 14 + col * 141, -78 - row * 26)
         pPlan.srcBtns[idx] = { btn = sb, key = src.key, label = src.label }
     end
 
@@ -1684,8 +1713,8 @@ function OB:RefreshCurrentStep()
         end
         p1.rosterList:SetText(table.concat(lines, "\n"))
 
-    elseif OB.currentStep == 2 then
-        local p2 = OB.stepPanels[2]
+    elseif OB.currentStep == 3 then
+        local p2 = OB.stepPanels[3]
         local list = NS.Roster:GetSortedVerifiedList()
         if #list == 0 then
             if p2.charBtn then p2.charBtn:SetText("|cffff9900No characters — run Step 1 Scan|r") end
@@ -1716,8 +1745,8 @@ function OB:RefreshCurrentStep()
             bankStr, activeMod, WOWEngineDB.brandHandle or "Illusorybias"
         ))
 
-    elseif OB.currentStep == 5 then
-        local p3 = OB.stepPanels[5]
+    elseif OB.currentStep == 4 then
+        local p3 = OB.stepPanels[4]
         local list = NS.Roster:GetSortedVerifiedList()
         if #list == 0 then
             p3.charBanner:SetText("|cffff9900No verified characters — run Step 1 Scan|r")
@@ -1821,8 +1850,8 @@ function OB:RefreshCurrentStep()
         local customCount = #NS:GetCustomRules()
         p3.customBtn:SetText(string.format("Custom Additions (%d)...", customCount))
 
-    elseif OB.currentStep == 3 then
-        local p4 = OB.stepPanels[3]
+    elseif OB.currentStep == 5 then
+        local p4 = OB.stepPanels[5]
         local hasAlto, hasMC, hasQst, hasAuc = NS:GetCompanionAddonStatus()
         local alto = hasAlto and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
         local mc = hasMC and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
@@ -1849,8 +1878,8 @@ function OB:RefreshCurrentStep()
             p4.modeBtn:SetText("Multi-Alt: Priority (Alt #1)")
         end
 
-    elseif OB.currentStep == 4 then
-        local pPlan = OB.stepPanels[4]
+    elseif OB.currentStep == 2 then
+        local pPlan = OB.stepPanels[2]
         local ta = NS.TalentAdvisor
         local grp = (ta and ta.GetActiveSpecGroup) and ta:GetActiveSpecGroup() or 1
         local build = (ta and ta.GetSelectedBuild) and ta:GetSelectedBuild(grp) or nil

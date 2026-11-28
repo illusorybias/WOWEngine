@@ -738,7 +738,7 @@ function R:PrintRoster()
         end
     end
     if not anyRule then
-        NS:Print("  |cffff9900No routes mapped yet.|r Open |cffffd100/he setup|r -> Step 5.")
+        NS:Print("  |cffff9900No routes mapped yet.|r Open |cffffd100/he setup|r -> Step 4.")
     end
 end
 

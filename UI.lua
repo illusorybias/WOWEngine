@@ -121,7 +121,7 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 end
             end
             if count == 0 then
-                NS:Print("  No verified routes mapped yet. Open |cffffd100/he setup|r -> Step 5.")
+                NS:Print("  No verified routes mapped yet. Open |cffffd100/he setup|r -> Step 4.")
             end
         elseif cmd == "setbank" then
             NS.Roster:ScanCurrentPlayer()
@@ -855,7 +855,7 @@ local function EnsureMailButtons()
         setupBtn = CreateFrame("Button", "WOWEngineMailSetupButton", bar, "UIPanelButtonTemplate")
         setupBtn:SetText("Setup")
         setupBtn:SetScript("OnClick", function()
-            SafeOpenOnboarding("show", 5)
+            SafeOpenOnboarding("show", 4)
         end)
     elseif setupBtn:GetParent() ~= bar then
         setupBtn:SetParent(bar)
