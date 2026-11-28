@@ -95,29 +95,33 @@ function SP:Init()
         if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end
     end)
 
-    local bRecipeMatrix = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bRecipeMatrix:SetSize(112, 24)
-    bRecipeMatrix:SetPoint("LEFT", bWave, "RIGHT", 6, 0)
-    bRecipeMatrix:SetText("Recipe Matrix")
-    bRecipeMatrix:SetScript("OnClick", function()
-        if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
-            NS.VendorRecipeAlert:ToggleRecipeMatrix()
-        elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
-            NS.VendorRecipeAlert:OpenRecipeMatrix()
+    local bMatrices = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    bMatrices:SetSize(112, 24)
+    bMatrices:SetPoint("LEFT", bWave, "RIGHT", 6, 0)
+    bMatrices:SetText("Matrices Hub")
+    bMatrices:SetScript("OnClick", function()
+        if NS.ToggleMatricesHub then
+            NS:ToggleMatricesHub()
+        elseif NS.OpenMatricesHub then
+            NS:OpenMatricesHub()
         end
     end)
 
-    local bAlts = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bAlts:SetSize(104, 24)
-    bAlts:SetPoint("LEFT", bRecipeMatrix, "RIGHT", 6, 0)
-    bAlts:SetText("Manage Alts")
-    bAlts:SetScript("OnClick", function()
-        if NS.WaveTracker and NS.WaveTracker.OpenManageAltsPopup then NS.WaveTracker:OpenManageAltsPopup() end
+    local bLedger = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    bLedger:SetSize(110, 24)
+    bLedger:SetPoint("LEFT", bMatrices, "RIGHT", 6, 0)
+    bLedger:SetText("Wealth Ledger")
+    bLedger:SetScript("OnClick", function()
+        if NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
+            NS.BankSorter:ToggleGoldLedgerWindow()
+        elseif NS.BankSorter and NS.BankSorter.PrintGoldLedger then
+            NS.BankSorter:PrintGoldLedger()
+        end
     end)
 
     local bBug = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     bBug:SetSize(94, 24)
-    bBug:SetPoint("LEFT", bAlts, "RIGHT", 6, 0)
+    bBug:SetPoint("LEFT", bLedger, "RIGHT", 6, 0)
     bBug:SetText("Bug Report")
     bBug:SetScript("OnClick", function()
         if NS.BugReporter and NS.BugReporter.Show then NS.BugReporter:Show() end

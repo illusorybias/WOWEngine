@@ -1974,18 +1974,18 @@ function WT:ShowUI(initialTab)
         tabMatrixBtn:SetScript("OnClick", function() WT:SetWaveTrackerTab("matrix") end)
         f.tabMatrixBtn = tabMatrixBtn
 
-        local recipeMatrixTopBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        recipeMatrixTopBtn:SetSize(116, 22)
-        recipeMatrixTopBtn:SetPoint("LEFT", tabMatrixBtn, "RIGHT", 6, 0)
-        recipeMatrixTopBtn:SetText("Recipe Matrix")
-        recipeMatrixTopBtn:SetScript("OnClick", function()
-            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
+        local matricesTopBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        matricesTopBtn:SetSize(116, 22)
+        matricesTopBtn:SetPoint("LEFT", tabMatrixBtn, "RIGHT", 6, 0)
+        matricesTopBtn:SetText("Matrices Hub")
+        matricesTopBtn:SetScript("OnClick", function()
+            if NS.ToggleMatricesHub then
+                NS:ToggleMatricesHub()
+            elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
                 NS.VendorRecipeAlert:ToggleRecipeMatrix()
-            elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
-                NS.VendorRecipeAlert:OpenRecipeMatrix()
             end
         end)
-        f.recipeMatrixTopBtn = recipeMatrixTopBtn
+        f.matricesTopBtn = matricesTopBtn
 
         local planTopBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         planTopBtn:SetSize(96, 22)

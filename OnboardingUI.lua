@@ -1602,7 +1602,11 @@ function OB:BuildFrame()
     bBank:SetPoint("LEFT", bBags, "RIGHT", 14, 0)
 
     local bLedger = CreateActionButton(p5, 222, 26, "5. Wealth Ledger (/hordebank)", function()
-        NS.BankSorter:PrintGoldLedger()
+        if NS.BankSorter and NS.BankSorter.ShowGoldLedgerWindow then
+            NS.BankSorter:ShowGoldLedgerWindow()
+        elseif NS.BankSorter and NS.BankSorter.PrintGoldLedger then
+            NS.BankSorter:PrintGoldLedger()
+        end
     end)
     bLedger:SetPoint("TOPLEFT", bBags, "BOTTOMLEFT", 0, -10)
 

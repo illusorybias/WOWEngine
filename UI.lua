@@ -36,11 +36,13 @@ local function PrintHelp()
     NS:Print("|cffffd100/he mode|r - Toggle Multi-Alt Mode (Round-Robin Split vs Priority)")
     NS:Print("|cffffd100/he name|r - Generate IllusoryBias derivative name for current class/profs")
     NS:Print("|cffffd100/hordeship|r [AltName | next | boe] - Stage up to 12 items (bundles all mats for same alt; blocks self-mail)")
+    NS:Print("|cffffd100/he matrices|r - Open Matrices Hub (Recipe Matrix, Bag Upgrade Priority Matrix, Waves & Phases, Wealth Ledger)")
     NS:Print("|cffffd100/he recipes|r [matrix] - Inspect bag recipes by learnable status or open Zone-by-Character Recipe Matrix")
     NS:Print("|cffffd100/he recipematrix|r - Open Zone-by-Character Unlearned Recipe Matrix (Phase bar-graph view)")
+    NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagstatus|r) - Open Bag Upgrade Priority Matrix (Phase bar-graph view)")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r - Sort bank or bag containers")
-    NS:Print("|cffffd100/hordebank|r - Display cross-character gold ledger")
+    NS:Print("|cffffd100/hordebank|r (or |cffffd100/he ledger|r) - Open standalone Account Wealth Ledger pop-up window")
     NS:Print("|cffffd100/he minimap|r - Toggle minimap button visibility")
     NS:Print("|cffffd100/he diag|r - Print live WoW Forever, Altoholic & Mastercraft diagnostic check")
     NS:Print("|cffffd100/he version|r [on|off] - Show loaded TOC version or toggle login/reload chat status line")
@@ -83,9 +85,16 @@ end
 SLASH_WOWENGINEBANK1 = "/hordebank"
 SLASH_WOWENGINEBANK2 = "/alliancebank"
 SLASH_WOWENGINEBANK3 = "/wowbank"
-SlashCmdList["WOWENGINEBANK"] = function()
+SlashCmdList["WOWENGINEBANK"] = function(msg)
     local ok, err = pcall(function()
-        NS.BankSorter:PrintGoldLedger()
+        local sub = string.lower(C.Trim(msg or ""))
+        if sub == "chat" or sub == "print" then
+            if NS.BankSorter and NS.BankSorter.PrintGoldLedger then NS.BankSorter:PrintGoldLedger() end
+        elseif NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
+            NS.BankSorter:ToggleGoldLedgerWindow()
+        elseif NS.BankSorter and NS.BankSorter.PrintGoldLedger then
+            NS.BankSorter:PrintGoldLedger()
+        end
     end)
     if not ok then
         NS:Print("|cffff4444Error in /hordebank:|r " .. tostring(err))
@@ -227,8 +236,21 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 local isOn = not (WOWEngineDB and WOWEngineDB.showLoginVersionMsg == false)
                 NS:Print("Login/reload status line is " .. (isOn and "|cff00ff00ON|r" or "|cffff9900OFF|r") .. ". Use |cffffd100/he version on|r or |cffffd100/he version off|r to toggle.")
             end
-        elseif cmd == "bagstatus" or cmd == "bagpriority" then
-            if NS.BagRouter and NS.BagRouter.PrintBagStatus then NS.BagRouter:PrintBagStatus() end
+        elseif cmd == "matrices" or cmd == "matrix" or cmd == "hub" then
+            if NS.ToggleMatricesHub then
+                NS:ToggleMatricesHub()
+            elseif NS.OpenMatricesHub then
+                NS:OpenMatricesHub()
+            end
+        elseif cmd == "bagmatrix" or cmd == "bagstatus" or cmd == "bagpriority" then
+            local sub = string.lower(C.Trim(rest or ""))
+            if sub == "chat" or sub == "print" then
+                if NS.BagRouter and NS.BagRouter.PrintBagStatus then NS.BagRouter:PrintBagStatus() end
+            elseif NS.BagRouter and NS.BagRouter.ToggleBagPriorityMatrix then
+                NS.BagRouter:ToggleBagPriorityMatrix()
+            elseif NS.BagRouter and NS.BagRouter.PrintBagStatus then
+                NS.BagRouter:PrintBagStatus()
+            end
         elseif cmd == "boe" or cmd == "boes" then
             NS.MailRouter:StageBoEsOnly()
         elseif cmd == "recipes" or cmd == "recipe" then
@@ -241,7 +263,9 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 NS.MailRouter:PrintRecipeSortSummary()
             end
         elseif cmd == "recipematrix" or cmd == "vrecipes" or cmd == "vendorrecipes" then
-            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
+                NS.VendorRecipeAlert:ToggleRecipeMatrix()
+            elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
                 NS.VendorRecipeAlert:OpenRecipeMatrix()
             else
                 NS:Print("|cffff9900VendorRecipeAlert module is not loaded.|r")
@@ -256,8 +280,15 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             NS.BankSorter:RunSort("bank")
         elseif cmd == "bags" or cmd == "sort" then
             NS.BankSorter:RunSort("bags")
-        elseif cmd == "gold" or cmd == "ledger" then
-            NS.BankSorter:PrintGoldLedger()
+        elseif cmd == "gold" or cmd == "ledger" or cmd == "wealth" then
+            local sub = string.lower(C.Trim(rest or ""))
+            if sub == "chat" or sub == "print" then
+                if NS.BankSorter and NS.BankSorter.PrintGoldLedger then NS.BankSorter:PrintGoldLedger() end
+            elseif NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
+                NS.BankSorter:ToggleGoldLedgerWindow()
+            elseif NS.BankSorter and NS.BankSorter.PrintGoldLedger then
+                NS.BankSorter:PrintGoldLedger()
+            end
         elseif cmd == "minimap" then
             WOWEngineDB.minimapHide = not WOWEngineDB.minimapHide
             if not _G.WOWEngineMinimapButton then
@@ -1009,6 +1040,193 @@ function _G.WOWEngine_OnAddonCompartmentClick(addon, buttonName)
     end
 end
 
+-- ============================================================
+-- MATRICES MENU HUB (Blizzard Blue & Gold — Zero Overlap)
+-- ============================================================
+
+local function FitHubBtnText(btn, label)
+    if type(btn) ~= "table" or not btn.SetText then return end
+    btn:SetText(tostring(label or ""))
+    local fs = btn.GetFontString and btn:GetFontString() or nil
+    if not fs then return end
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", btn, "LEFT", 6, 0)
+    fs:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+    fs:SetJustifyH("CENTER")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
+end
+
+function NS:OpenMatricesHub()
+    local f = _G.WOWEngineMatricesHubFrame
+    if not f then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
+        f:SetSize(468, 336)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 28)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(132)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+
+        if f.SetBackdrop then
+            pcall(function()
+                f:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    tile = true, tileSize = 16, edgeSize = 14,
+                    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+                })
+                f:SetBackdropColor(0.04, 0.09, 0.19, 0.97)
+                f:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+            end)
+        end
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineMatricesHubFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(44)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -10)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        title:SetText("|cff00aeffWOWEngine|r |cffffd100Matrices & Trackers Hub|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        if sub.SetWordWrap then sub:SetWordWrap(false) end
+        sub:SetText("Open any Phase-style bar-graph matrix or account wealth popup (|cffffd100/he matrices|r).")
+
+        local entries = {
+            {
+                title = "Training / Unlearned Recipe Matrix (Zone by Character)",
+                desc  = "Bar-graph progress by zone & character with proximity vendor sightings.",
+                btn   = "Open Recipes",
+                fn    = function()
+                    if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+                        NS.VendorRecipeAlert:OpenRecipeMatrix()
+                    end
+                end,
+            },
+            {
+                title = "Bag Upgrade Priority Matrix",
+                desc  = "Equipped bag slots & capacity bar graphs ranked by upgrade priority.",
+                btn   = "Open Bags",
+                fn    = function()
+                    if NS.BagRouter and NS.BagRouter.OpenBagPriorityMatrix then
+                        NS.BagRouter:OpenBagPriorityMatrix()
+                    end
+                end,
+            },
+            {
+                title = "Waves & Phases Progress Matrix",
+                desc  = "P1-P4 leveling, profession, and wave-gate progression across alts.",
+                btn   = "Open Phases",
+                fn    = function()
+                    if NS.WaveTracker and NS.WaveTracker.ShowUI then
+                        NS.WaveTracker:ShowUI("matrix")
+                    end
+                end,
+            },
+            {
+                title = "Account Wealth Ledger (Pop-Up Window)",
+                desc  = "Standalone cross-character gold ledger with share bars & filters.",
+                btn   = "Open Ledger",
+                fn    = function()
+                    if NS.BankSorter and NS.BankSorter.ShowGoldLedgerWindow then
+                        NS.BankSorter:ShowGoldLedgerWindow()
+                    end
+                end,
+            },
+        }
+
+        for idx, item in ipairs(entries) do
+            local card = CreateFrame("Frame", nil, f, template)
+            card:SetPoint("TOPLEFT", 14, -56 - (idx - 1) * 58)
+            card:SetPoint("TOPRIGHT", -14, -56 - (idx - 1) * 58)
+            card:SetHeight(52)
+            if card.SetBackdrop then
+                pcall(function()
+                    card:SetBackdrop({
+                        bgFile = "Interface\\Buttons\\WHITE8x8",
+                        edgeFile = "Interface\\Buttons\\WHITE8x8",
+                        edgeSize = 1,
+                        insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                    })
+                    card:SetBackdropColor(0.03, 0.08, 0.16, 0.92)
+                    card:SetBackdropBorderColor(0.35, 0.65, 0.95, 0.55)
+                end)
+            end
+
+            local openBtn = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
+            openBtn:SetSize(108, 24)
+            openBtn:SetPoint("RIGHT", card, "RIGHT", -10, 0)
+            FitHubBtnText(openBtn, item.btn)
+            openBtn:SetScript("OnClick", function()
+                f:Hide()
+                local ok, err = pcall(item.fn)
+                if not ok then
+                    if NS.RecordError then NS:RecordError("MatricesHub", err) end
+                    NS:Print("|cffff4444Matrix open error:|r " .. tostring(err))
+                end
+            end)
+
+            local cTitle = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            cTitle:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -9)
+            cTitle:SetPoint("RIGHT", openBtn, "LEFT", -10, 0)
+            cTitle:SetJustifyH("LEFT")
+            if cTitle.SetWordWrap then cTitle:SetWordWrap(false) end
+            cTitle:SetText("|cffffd100" .. item.title .. "|r")
+
+            local cDesc = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            cDesc:SetPoint("TOPLEFT", cTitle, "BOTTOMLEFT", 0, -4)
+            cDesc:SetPoint("RIGHT", openBtn, "LEFT", -10, 0)
+            cDesc:SetJustifyH("LEFT")
+            if cDesc.SetWordWrap then cDesc:SetWordWrap(false) end
+            cDesc:SetText("|cffbbbbbb" .. item.desc .. "|r")
+        end
+
+        local footNote = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        footNote:SetPoint("BOTTOMLEFT", 16, 17)
+        footNote:SetText("Visual guidance only • 100% Blizzard TOS Compliant")
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(84, 24)
+        closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
+        FitHubBtnText(closeFoot, "Close")
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+    end
+
+    f:Show()
+    f:Raise()
+end
+
+function NS:ToggleMatricesHub()
+    local f = _G.WOWEngineMatricesHubFrame
+    if f and f.IsShown and f:IsShown() then
+        f:Hide()
+    else
+        NS:OpenMatricesHub()
+    end
+end
+
 -- Blizzard Blue & Gold Right-Click Quick Actions Menu for Minimap Button
 local function ToggleMinimapQuickMenu(anchorBtn)
     local menu = _G.WOWEngineMinimapMenu
@@ -1057,11 +1275,26 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             { label = "Open Setup Wizard",       fn = function() SafeOpenOnboarding("show", 1) end },
             { label = "AddOn Options (Quick)",   fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
             { label = "Questie & Wave Sync",     fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end end },
+            { label = "Matrices Hub...",         fn = function() if NS.ToggleMatricesHub then NS:ToggleMatricesHub() end end },
             { label = "Recipe Matrix (Zones)",   fn = function()
                 if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
                     NS.VendorRecipeAlert:ToggleRecipeMatrix()
                 elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
                     NS.VendorRecipeAlert:OpenRecipeMatrix()
+                end
+            end },
+            { label = "Bag Priority Matrix",     fn = function()
+                if NS.BagRouter and NS.BagRouter.ToggleBagPriorityMatrix then
+                    NS.BagRouter:ToggleBagPriorityMatrix()
+                elseif NS.BagRouter and NS.BagRouter.PrintBagStatus then
+                    NS.BagRouter:PrintBagStatus()
+                end
+            end },
+            { label = "Wealth Ledger (Window)",  fn = function()
+                if NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
+                    NS.BankSorter:ToggleGoldLedgerWindow()
+                elseif NS.BankSorter and NS.BankSorter.PrintGoldLedger then
+                    NS.BankSorter:PrintGoldLedger()
                 end
             end },
             { label = "Wave Setup Wizard",       fn = function() if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end end },
@@ -1077,8 +1310,6 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                 end
             end },
             { label = "Stage AH / DE BoEs",     fn = function() NS.MailRouter:StageBoEsOnly() end },
-            { label = "Bag Upgrade Priority",   fn = function() if NS.BagRouter and NS.BagRouter.PrintBagStatus then NS.BagRouter:PrintBagStatus() end end },
-            { label = "Wealth Ledger (/hordebank)", fn = function() NS.BankSorter:PrintGoldLedger() end },
             { label = "Toggle Questie Heading",  fn = function() SlashCmdList["WOWENGINEHELP"]("dock") end },
             { label = "Copy Bug Report",         fn = function() if NS.BugReporter and NS.BugReporter.Show then NS.BugReporter:Show() end end },
             { label = "Lock / Unlock Minimap",   fn = function()

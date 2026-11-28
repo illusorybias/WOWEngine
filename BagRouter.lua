@@ -466,6 +466,465 @@ function BR:PrintBagStatus()
     end
 end
 
+-- ============================================================
+-- BAG UPGRADE PRIORITY MATRIX (PHASE TRACKER BAR-GRAPH STYLE)
+-- ============================================================
+
+BR.matrixFrame = nil
+
+local BAG_CLASS_COLORS = {
+    WARRIOR     = "ffc79c6e", PALADIN     = "fff58cba", HUNTER      = "ffabd473",
+    ROGUE       = "fffff569", PRIEST      = "ffffffff", DEATHKNIGHT = "ffc41f3b",
+    SHAMAN      = "ff0070de", MAGE        = "ff69ccf0", WARLOCK     = "ff9482c9",
+    MONK        = "ff00ff96", DRUID       = "ffff7d0a", DEMONHUNTER = "ffa330c9",
+    EVOKER      = "ff33937f",
+}
+
+local function GetBagMatrixClassHex(classToken)
+    local tok = string.upper(tostring(classToken or ""))
+    if RAID_CLASS_COLORS and RAID_CLASS_COLORS[tok] then
+        local c = RAID_CLASS_COLORS[tok]
+        if c.colorStr then return c.colorStr end
+        return string.format("ff%02x%02x%02x", math.floor((c.r or 1) * 255), math.floor((c.g or 1) * 255), math.floor((c.b or 1) * 255))
+    end
+    return BAG_CLASS_COLORS[tok] or "ffffd100"
+end
+
+local function ApplyBagMatrixBackdrop(f)
+    if not f then return end
+    if f.SetBackdrop then
+        local ok = pcall(function()
+            f:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            f:SetBackdropColor(0.04, 0.09, 0.19, 0.97)
+            f:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+        end)
+        if ok then return end
+    end
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(f)
+    if bg.SetColorTexture then bg:SetColorTexture(0.04, 0.09, 0.19, 0.97) end
+end
+
+local function FitBagBtnText(btn, label)
+    if type(btn) ~= "table" or not btn.SetText then return end
+    btn:SetText(tostring(label or ""))
+    local fs = btn.GetFontString and btn:GetFontString() or nil
+    if not fs then return end
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", btn, "LEFT", 6, 0)
+    fs:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+    fs:SetJustifyH("CENTER")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
+end
+
+local function CreateBagMiniBar(parent, width, height)
+    local bar = CreateFrame("Button", nil, parent)
+    bar:SetSize(width, height)
+
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(bar)
+    if bg.SetColorTexture then bg:SetColorTexture(0.03, 0.07, 0.15, 0.94) end
+    bar.bg = bg
+
+    local border = bar:CreateTexture(nil, "BORDER")
+    border:SetPoint("TOPLEFT", -1, 1)
+    border:SetPoint("BOTTOMRIGHT", 1, -1)
+    if border.SetColorTexture then border:SetColorTexture(0.28, 0.45, 0.72, 0.45) end
+
+    local fill = bar:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 1, 1)
+    fill:SetWidth(1)
+    bar.fill = fill
+
+    local txt = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    txt:SetPoint("LEFT", bar, "LEFT", 3, 0)
+    txt:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+    txt:SetJustifyH("CENTER")
+    if txt.SetWordWrap then txt:SetWordWrap(false) end
+    if txt.SetMaxLines then txt:SetMaxLines(1) end
+    bar.txt = txt
+    bar.fullW = width - 2
+
+    bar:SetScript("OnEnter", function(self)
+        if not GameTooltip or type(self.tipLines) ~= "table" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        for idx, line in ipairs(self.tipLines) do
+            if idx == 1 then
+                GameTooltip:AddLine(line)
+            else
+                GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true)
+            end
+        end
+        GameTooltip:Show()
+    end)
+    bar:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    return bar
+end
+
+local function UpdateBagSlotBar(bar, slotData, slotIdx, charName, isScanned)
+    if not isScanned then
+        bar.fill:Hide()
+        bar.txt:SetText("|cff666666--|r")
+        bar.tipLines = {
+            string.format("|cff00aeff%s|r — Bag %d", tostring(charName or "?"), slotIdx),
+            "Not scanned yet. Log into this character once or sync Altoholic/DataStore.",
+        }
+        return
+    end
+    local slots = (type(slotData) == "table" and tonumber(slotData.slots)) or 0
+    local bType = (type(slotData) == "table" and tostring(slotData.bagType or "empty")) or "empty"
+    local targetSlots = 16
+
+    if slots <= 0 then
+        bar.fill:Show()
+        bar.fill:SetWidth(math.max(6, math.floor((bar.fullW or 80) * 0.14)))
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.76, 0.22, 0.16, 0.88) end
+        bar.txt:SetText("|cffff9966Empty|r")
+        bar.tipLines = {
+            string.format("|cff00aeff%s|r — Bag Slot %d", tostring(charName or "?"), slotIdx),
+            "Empty slot (0/16 target). High priority for any bag upgrade!",
+        }
+        return
+    end
+
+    local frac = math.max(0.16, math.min(1.0, slots / targetSlots))
+    bar.fill:Show()
+    bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 80) * frac)))
+
+    if bType == "quiver" then
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.46, 0.30, 0.76, 0.90) end
+        bar.txt:SetText("|cffffffffQ" .. tostring(slots) .. "|r")
+    elseif bType ~= "regular" then
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.56, 0.72, 0.90) end
+        bar.txt:SetText(string.format("|cffffffff%d %s|r", slots, string.sub(bType, 1, 3)))
+    elseif slots >= 16 then
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
+        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r")
+    elseif slots >= 10 then
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.82, 0.62, 0.12, 0.90) end
+        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r")
+    else
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.48, 0.80, 0.90) end
+        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r")
+    end
+
+    bar.tipLines = {
+        string.format("|cff00aeff%s|r — Bag Slot %d", tostring(charName or "?"), slotIdx),
+        string.format("Equipped: |cffffd100%d-slot %s|r (Target: 16+ slots)", slots, bType),
+    }
+end
+
+local function UpdateBagTotalBar(bar, info, rankIdx)
+    local charName = tostring(info and info.name or "?")
+    local isScanned = (type(info) == "table" and type(info.equippedBags) == "table")
+    if not isScanned then
+        bar.fill:Hide()
+        bar.txt:SetText("|cff888888Unscanned|r")
+        bar.tipLines = {
+            string.format("#%d |cff00aeff%s|r", rankIdx, charName),
+            "Equipped bags not scanned yet. Log in once or enable Altoholic/DataStore.",
+        }
+        return
+    end
+    local tot = tonumber(info.totalBagSlots) or 0
+    local targetCap = 64
+    local pct = math.floor(math.min(100, (tot / targetCap) * 100) + 0.5)
+    local frac = math.max(0.10, math.min(1.0, tot / targetCap))
+    bar.fill:Show()
+    bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 94) * frac)))
+    if pct >= 100 then
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
+    elseif pct >= 60 then
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.82, 0.62, 0.12, 0.90) end
+    else
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.48, 0.80, 0.90) end
+    end
+    bar.txt:SetText(string.format("|cffffffff%d/%d (%d%%)|r", tot, targetCap, pct))
+
+    local smallest = 99
+    for i = 1, 4 do
+        local s = info.equippedBags[i] or { slots = 0, bagType = "empty" }
+        if s.bagType ~= "quiver" and (tonumber(s.slots) or 0) < smallest then
+            smallest = tonumber(s.slots) or 0
+        end
+    end
+    local nextNeed = (smallest < 99) and ("Smallest regular slot: " .. tostring(smallest) .. " (any " .. tostring(smallest + 2) .. "+ slot bag upgrades)") or "All regular slots filled"
+    bar.tipLines = {
+        string.format("Priority #%d — |cff00aeff%s|r", rankIdx, charName),
+        string.format("Total Bag Capacity: |cffffd100%d / %d|r (%d%% of 4x16 target)", tot, targetCap, pct),
+        nextNeed,
+        "Routing Order: Level -> Played Time -> Total Space -> Largest Gain.",
+    }
+end
+
+function BR:OpenBagPriorityMatrix()
+    pcall(BR.ScanCurrentPlayerBags, BR)
+    if NS and NS.Roster and NS.Roster.ScanAll then
+        pcall(NS.Roster.ScanAll, NS.Roster, true)
+    end
+
+    if not BR.matrixFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEngineBagPriorityMatrixFrame", UIParent, template)
+        f:SetSize(736, 520)
+        f:SetPoint("CENTER", UIParent, "CENTER", 12, 12)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(126)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBagMatrixBackdrop(f)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineBagPriorityMatrixFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(46)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -10)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        title:SetText("|cff00aeffWOWEngine|r |cffffd100Bag Upgrade Priority Matrix|r")
+
+        local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        subtitle:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        subtitle:SetJustifyH("LEFT")
+        if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
+        f.subtitle = subtitle
+
+        -- Column Header Bar (matches WaveTracker Phase Matrix style)
+        local colHeader = CreateFrame("Frame", nil, f)
+        colHeader:SetPoint("TOPLEFT", 14, -56)
+        colHeader:SetPoint("TOPRIGHT", -38, -56)
+        colHeader:SetHeight(26)
+        local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
+        chBg:SetAllPoints(colHeader)
+        if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.96) end
+
+        local hChar = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        hChar:SetPoint("LEFT", colHeader, "LEFT", 8, 0)
+        hChar:SetWidth(210)
+        hChar:SetJustifyH("LEFT")
+        hChar:SetText("|cffffd100Priority / Character / Lv|r")
+
+        local slotCols = {
+            { x = 226, w = 82, lbl = "Bag 1" },
+            { x = 314, w = 82, lbl = "Bag 2" },
+            { x = 402, w = 82, lbl = "Bag 3" },
+            { x = 490, w = 82, lbl = "Bag 4" },
+            { x = 580, w = 96, lbl = "Total / 64" },
+        }
+        for _, sc in ipairs(slotCols) do
+            local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            h:SetPoint("LEFT", colHeader, "LEFT", sc.x, 0)
+            h:SetWidth(sc.w)
+            h:SetJustifyH("CENTER")
+            h:SetText("|cff00aeff" .. sc.lbl .. "|r")
+        end
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineBagPriorityScroll", f, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
+        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        f.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(684, 380)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        -- Footer Controls (explicit padding, zero overlap)
+        local scanBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        scanBtn:SetSize(124, 24)
+        scanBtn:SetPoint("BOTTOMLEFT", 14, 12)
+        FitBagBtnText(scanBtn, "Scan & Refresh")
+        scanBtn:SetScript("OnClick", function()
+            pcall(BR.ScanCurrentPlayerBags, BR)
+            if NS and NS.Roster and NS.Roster.ScanAll then pcall(NS.Roster.ScanAll, NS.Roster, true) end
+            BR:RefreshBagPriorityMatrix()
+        end)
+
+        local chatBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        chatBtn:SetSize(106, 24)
+        chatBtn:SetPoint("LEFT", scanBtn, "RIGHT", 6, 0)
+        FitBagBtnText(chatBtn, "Print to Chat")
+        chatBtn:SetScript("OnClick", function() BR:PrintBagStatus() end)
+
+        local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hubBtn:SetSize(106, 24)
+        hubBtn:SetPoint("LEFT", chatBtn, "RIGHT", 6, 0)
+        FitBagBtnText(hubBtn, "Matrices Hub")
+        hubBtn:SetScript("OnClick", function()
+            if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
+        end)
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(84, 24)
+        closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
+        FitBagBtnText(closeFoot, "Close")
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        local footSummary = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        footSummary:SetPoint("LEFT", hubBtn, "RIGHT", 10, 0)
+        footSummary:SetPoint("RIGHT", closeFoot, "LEFT", -10, 0)
+        footSummary:SetJustifyH("CENTER")
+        if footSummary.SetWordWrap then footSummary:SetWordWrap(false) end
+        f.footSummary = footSummary
+
+        BR.matrixFrame = f
+    end
+
+    BR:RefreshBagPriorityMatrix()
+    BR.matrixFrame:Show()
+    BR.matrixFrame:Raise()
+end
+
+function BR:ToggleBagPriorityMatrix()
+    if BR.matrixFrame and BR.matrixFrame.IsShown and BR.matrixFrame:IsShown() then
+        BR.matrixFrame:Hide()
+    else
+        BR:OpenBagPriorityMatrix()
+    end
+end
+
+function BR:RefreshBagPriorityMatrix()
+    local f = BR.matrixFrame
+    if not f or not f.scrollChild then return end
+    local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or {}
+    local list = {}
+    for _, info in pairs(roster) do
+        if type(info) == "table" and info.verified and ((info.isOwnAlt == true) or (info.source == "login") or (info.source == "altoholic") or C.IsCurrentPlayer(info.name)) then
+            table.insert(list, info)
+        end
+    end
+
+    table.sort(list, function(a, b)
+        local la, lb = tonumber(a.level) or 0, tonumber(b.level) or 0
+        if la ~= lb then return la > lb end
+        local pa, pb = tonumber(a.playedTime) or 0, tonumber(b.playedTime) or 0
+        if pa ~= pb then return pa > pb end
+        local sa, sb = tonumber(a.totalBagSlots) or 0, tonumber(b.totalBagSlots) or 0
+        if sa ~= sb then return sa > sb end
+        return string.lower(a.name or "") < string.lower(b.name or "")
+    end)
+
+    local child = f.scrollChild
+    local curY = 2
+    local scannedCount = 0
+    local upgradeNeededCount = 0
+
+    for idx, info in ipairs(list) do
+        local isScanned = (type(info.equippedBags) == "table")
+        if isScanned then
+            scannedCount = scannedCount + 1
+            if (tonumber(info.totalBagSlots) or 0) < 64 then
+                upgradeNeededCount = upgradeNeededCount + 1
+            end
+        end
+
+        local row = f.rows[idx]
+        if not row then
+            row = CreateFrame("Frame", nil, child)
+            row:SetHeight(36)
+
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(row)
+            row.bg = bg
+
+            local nameTxt = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            nameTxt:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
+            nameTxt:SetWidth(210)
+            nameTxt:SetJustifyH("LEFT")
+            if nameTxt.SetWordWrap then nameTxt:SetWordWrap(false) end
+            if nameTxt.SetMaxLines then nameTxt:SetMaxLines(1) end
+            row.nameTxt = nameTxt
+
+            local metaTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            metaTxt:SetPoint("TOPLEFT", nameTxt, "BOTTOMLEFT", 0, -2)
+            metaTxt:SetWidth(210)
+            metaTxt:SetJustifyH("LEFT")
+            if metaTxt.SetWordWrap then metaTxt:SetWordWrap(false) end
+            if metaTxt.SetMaxLines then metaTxt:SetMaxLines(1) end
+            row.metaTxt = metaTxt
+
+            row.slotBars = {}
+            local xPos = { 226, 314, 402, 490 }
+            for sIdx = 1, 4 do
+                local sb = CreateBagMiniBar(row, 82, 20)
+                sb:SetPoint("LEFT", row, "LEFT", xPos[sIdx], 0)
+                row.slotBars[sIdx] = sb
+            end
+
+            local totBar = CreateBagMiniBar(row, 96, 20)
+            totBar:SetPoint("LEFT", row, "LEFT", 580, 0)
+            row.totBar = totBar
+
+            f.rows[idx] = row
+        end
+
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+        row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+        if row.bg and row.bg.SetColorTexture then
+            row.bg:SetColorTexture(0.04, 0.10, 0.21, (idx % 2 == 0) and 0.58 or 0.32)
+        end
+
+        local cHex = GetBagMatrixClassHex(info.class)
+        local selfTag = C.IsCurrentPlayer(info.name) and " |cff00aeff(You)|r" or ""
+        row.nameTxt:SetText(string.format("|cffffd100#%d|r |c%s%s|r%s", idx, cHex, tostring(info.name or "?"), selfTag))
+
+        local hrs = math.floor((tonumber(info.playedTime) or 0) / 3600)
+        local playedStr = (hrs > 0) and (hrs .. "h played") or "Lv priority"
+        row.metaTxt:SetText(string.format("|cffaaaaaaLv%d • %s|r", tonumber(info.level) or 0, playedStr))
+
+        for sIdx = 1, 4 do
+            local sData = isScanned and info.equippedBags[sIdx] or nil
+            UpdateBagSlotBar(row.slotBars[sIdx], sData, sIdx, info.name, isScanned)
+        end
+        UpdateBagTotalBar(row.totBar, info, idx)
+
+        row:Show()
+        curY = curY + 38
+    end
+
+    for i = #list + 1, #f.rows do
+        f.rows[i]:Hide()
+    end
+
+    child:SetHeight(math.max(360, curY + 10))
+    if f.scroll and f.scroll.UpdateScrollChildRect then
+        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+
+    local realm, faction = NS:GetContextKeys()
+    f.subtitle:SetText(string.format("%s (%s) — Ranked by Level -> Played Time -> Total Space (Target: 4x16 = 64 slots).", tostring(realm), tostring(faction)))
+    f.footSummary:SetText(string.format("|cff00aeff%d Alts|r (%d scanned) • |cffffd100%d need upgrades|r", #list, scannedCount, upgradeNeededCount))
+end
+
 -- Event listener: keep equipped bags & played time updated automatically
 local bagEvents = CreateFrame("Frame")
 bagEvents:RegisterEvent("PLAYER_LOGIN")
