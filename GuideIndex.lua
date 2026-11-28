@@ -111,9 +111,9 @@ local CORE_27_SPECS = {
     { class = "WARRIOR", spec = "Fury",          fileSlug = "Warrior_Fury",          pveAlloc = "17/34/0", pvpAlloc = "17/34/0", role = "Melee DPS",  buildId = "fury_pve",  slot = "H02" },
     { class = "WARRIOR", spec = "Protection",    fileSlug = "Warrior_Protection",    pveAlloc = "11/5/35", pvpAlloc = "11/5/35", role = "Tank",       buildId = "prot_warr", slot = "H03" },
     -- PALADIN
-    { class = "PALADIN", spec = "Holy",          fileSlug = "Paladin_Holy",          pveAlloc = "31/20/0", pvpAlloc = "31/20/0", role = "Healer",     buildId = "prot_pve",  slot = "A01" },
-    { class = "PALADIN", spec = "Protection",    fileSlug = "Paladin_Protection",    pveAlloc = "0/39/12", pvpAlloc = "0/25/26", role = "Tank",       buildId = "prot_pve",  slot = "A02" },
-    { class = "PALADIN", spec = "Retribution",   fileSlug = "Paladin_Retribution",   pveAlloc = "12/8/31", pvpAlloc = "0/25/26", role = "Melee DPS",  buildId = "ret_lvl",   slot = "A03" },
+    { class = "PALADIN", spec = "Holy",          fileSlug = "Paladin_Holy",          pveAlloc = "31/20/0", pvpAlloc = "31/20/0", role = "Healer",     buildId = "pal_holy_pve", slot = "A01", updated = "2026-11-28" },
+    { class = "PALADIN", spec = "Protection",    fileSlug = "Paladin_Protection",    pveAlloc = "0/39/12", pvpAlloc = "0/25/26", role = "Tank",       buildId = "prot_pve",     slot = "A02", updated = "2026-11-28" },
+    { class = "PALADIN", spec = "Retribution",   fileSlug = "Paladin_Retribution",   pveAlloc = "12/8/31", pvpAlloc = "0/25/26", role = "Melee DPS",  buildId = "ret_lvl",      slot = "A03", updated = "2026-11-24" },
     -- HUNTER
     { class = "HUNTER",  spec = "Beast Mastery", fileSlug = "Hunter_BeastMastery",   pveAlloc = "31/20/0", pvpAlloc = "31/20/0", role = "Ranged DPS", buildId = "bm_lvl",    slot = "H04" },
     { class = "HUNTER",  spec = "Marksmanship",  fileSlug = "Hunter_Marksmanship",   pveAlloc = "2/31/18", pvpAlloc = "0/21/30", role = "Ranged DPS", buildId = "mm_pve",    slot = "H05" },
@@ -138,10 +138,10 @@ local CORE_27_SPECS = {
     { class = "WARLOCK", spec = "Affliction",    fileSlug = "Warlock_Affliction",    pveAlloc = "40/11/0", pvpAlloc = "20/31/0", role = "Caster DPS", buildId = "aff_lvl",   slot = "H18" },
     { class = "WARLOCK", spec = "Demonology",    fileSlug = "Warlock_Demonology",    pveAlloc = "9/31/11", pvpAlloc = "20/31/0", role = "Caster DPS", buildId = "demo_pve",  slot = "A05" },
     { class = "WARLOCK", spec = "Destruction",   fileSlug = "Warlock_Destruction",   pveAlloc = "0/20/31", pvpAlloc = "0/20/31", role = "Caster DPS", buildId = "lock_pvp",  slot = "A06" },
-    -- DRUID
-    { class = "DRUID",   spec = "Balance",       fileSlug = "Druid_Balance",         pveAlloc = "31/0/20", pvpAlloc = "31/0/20", role = "Caster DPS", buildId = "bal_pve",   slot = "A07" },
+    -- DRUID (Updated for Nov 25, 2026 Starlight Wrath hotfix — live Interface 16001 Balance/Restoration trees)
+    { class = "DRUID",   spec = "Balance",       fileSlug = "Druid_Balance",         pveAlloc = "31/0/20", pvpAlloc = "31/0/20", role = "Caster DPS", buildId = "bal_pve",         slot = "A07", updated = "2026-11-25", notes = "Nov 25, 2026 Starlight Wrath hotfix applied (Row 1 Starlight Wrath 5/5)." },
     { class = "DRUID",   spec = "Feral",         fileSlug = "Druid_Feral",           pveAlloc = "0/39/12", pvpAlloc = "0/22/29", role = "Feral DPS / Tank", buildId = "feral_lvl", slot = "A08" },
-    { class = "DRUID",   spec = "Restoration",   fileSlug = "Druid_Restoration",     pveAlloc = "0/11/40", pvpAlloc = "0/22/29", role = "Healer",     buildId = "druid_pvp", slot = "A09" },
+    { class = "DRUID",   spec = "Restoration",   fileSlug = "Druid_Restoration",     pveAlloc = "11/0/40", pvpAlloc = "0/22/29", role = "Healer",     buildId = "druid_resto_pve", slot = "A09", updated = "2026-11-25", notes = "Nov 25, 2026 Starlight Wrath hotfix applied (Balance dip uses Starlight Wrath 5/5 + Genesis 5/5 + Moonglow 1/3)." },
 }
 
 -- 20 Additional IllusoryBias Master Roster Variant Guides (10 PvP + 10 PvE/Raid) bringing total to exactly 209 guides
@@ -171,10 +171,432 @@ local EXTRA_20_ROSTER_GUIDES = {
     { sourceKey = "ILLUSORYBIAS PVE RAID", class = "HUNTER",  spec = "BM Wave Leveling",      fileSlug = "Hunter_BMLeveling_PvE",    alloc = "31/20/0", role = "Ranged DPS", buildId = "bm_lvl",    slot = "H21" },
 }
 
+-- November 2026 WoW: Forever (Interface 16001) Live Build & General Reference Entries
+local NOVEMBER_2026_GUIDES = {
+    -- Class Leveling & Spec Builds (Nov 2026)
+    {
+        sourceKey = "MOBALYTICS.GG",
+        class = "WARLOCK",
+        spec = "Affliction / Demo Leveling",
+        fileSlug = "Warlock_AfflictionDemo_Leveling",
+        alloc = "40/11/0",
+        role = "Caster DPS",
+        buildId = "aff_lvl",
+        url = "https://mobalytics.gg/wow",
+        updated = "2026-11",
+        notes = "WoW Forever 40/11/0 Affliction/Demonology drain-tank leveling build.",
+    },
+    {
+        sourceKey = "WOWFOREVERMETA.IO",
+        class = "WARLOCK",
+        spec = "Affliction Leveling",
+        fileSlug = "Warlock_Affliction_44-7-0_Leveling",
+        alloc = "44/7/0",
+        role = "Caster DPS",
+        buildId = "aff_44_7_lvl",
+        url = "https://wowforevermeta.io/",
+        updated = "2026-11",
+        notes = "WoW Forever 44/7/0 deep Affliction solo & quest leveling build.",
+    },
+    {
+        sourceKey = "MAXROLL.GG",
+        class = "HUNTER",
+        spec = "Beast Mastery Leveling",
+        fileSlug = "Hunter_BeastMastery_31-20-0_Leveling",
+        alloc = "31/20/0",
+        role = "Ranged DPS",
+        buildId = "bm_lvl",
+        url = "https://maxroll.gg/wow",
+        updated = "2026-11",
+        notes = "WoW Forever 31/20/0 Beast Mastery leveling guide (Bestial Wrath + Trueshot Aura).",
+    },
+    {
+        sourceKey = "WOWFOREVERMETA.IO",
+        class = "PALADIN",
+        spec = "Retribution Leveling",
+        fileSlug = "Paladin_Retribution_12-8-31_Leveling",
+        alloc = "12/8/31",
+        role = "Melee DPS",
+        buildId = "ret_lvl",
+        url = "https://wowforevermeta.io/",
+        updated = "2026-11",
+        notes = "WoW Forever 12/8/31 Retribution leveling guide (Precision 3/3 + Unsealed Wrath).",
+    },
+    {
+        sourceKey = "MOBALYTICS.GG",
+        class = "PALADIN",
+        spec = "Protection Tank",
+        fileSlug = "Paladin_Protection_0-39-12_Tank",
+        alloc = "0/39/12",
+        role = "Tank",
+        buildId = "prot_pve",
+        url = "https://mobalytics.gg/wow",
+        updated = "2026-11",
+        notes = "WoW Forever 0/39/12 Protection Paladin dungeon & raid tanking build.",
+    },
+    {
+        sourceKey = "MAXROLL.GG",
+        class = "MAGE",
+        spec = "Frost Leveling Hybrid",
+        fileSlug = "Mage_Frost_32-16-3_Leveling",
+        alloc = "32/16/3",
+        role = "Caster DPS",
+        buildId = "frost_32_16_3",
+        url = "https://maxroll.gg/wow",
+        updated = "2026-11",
+        notes = "WoW Forever 32/16/3 Frost leveling hybrid (32 Frost / 16 Arcane / 3 Fire for sustain & burst).",
+    },
+    {
+        sourceKey = "WOWFOREVERMETA.IO",
+        class = "SHAMAN",
+        spec = "Enhancement Leveling (4/36/11)",
+        fileSlug = "Shaman_Enhancement_4-36-11_Leveling",
+        alloc = "4/36/11",
+        role = "Melee DPS",
+        buildId = "enh_4_36_11",
+        url = "https://wowforevermeta.io/",
+        updated = "2026-11-26",
+        notes = "WoW Forever 4/36/11 Enhancement: Maelstrom Weapon scales with main-hand weapon speed & Windfury procs — use slow MH weapons.",
+    },
+    {
+        sourceKey = "MOBALYTICS.GG",
+        class = "SHAMAN",
+        spec = "Enhancement Leveling (7/33/11)",
+        fileSlug = "Shaman_Enhancement_7-33-11_Leveling",
+        alloc = "7/33/11",
+        role = "Melee DPS",
+        buildId = "enh_7_33_11",
+        url = "https://mobalytics.gg/wow",
+        updated = "2026-11-26",
+        notes = "WoW Forever 7/33/11 Enhancement: Maelstrom Weapon scales with main-hand weapon speed & Windfury procs; pairs Stormstrike with Concussion 5/5.",
+    },
+    {
+        sourceKey = "WOWFOREVERMETA.IO",
+        class = "DRUID",
+        spec = "Balance PvE (Nov 25 Hotfix)",
+        fileSlug = "Druid_Balance_31-0-20_StarlightWrath",
+        alloc = "31/0/20",
+        role = "Caster DPS",
+        buildId = "bal_pve",
+        url = "https://wowforevermeta.io/",
+        updated = "2026-11-25",
+        notes = "Updated for Nov 25, 2026 Starlight Wrath hotfix (Balance Row 1 Starlight Wrath 5/5 + Moonkin Form).",
+    },
+    {
+        sourceKey = "MOBALYTICS.GG",
+        class = "DRUID",
+        spec = "Restoration PvE (Nov 25 Hotfix)",
+        fileSlug = "Druid_Restoration_11-0-40_StarlightWrath",
+        alloc = "11/0/40",
+        role = "Healer",
+        buildId = "druid_resto_pve",
+        url = "https://mobalytics.gg/wow",
+        updated = "2026-11-25",
+        notes = "Updated for Nov 25, 2026 Starlight Wrath hotfix (11 Balance Starlight Wrath/Genesis/Moonglow + 40 Restoration).",
+    },
+
+    -- Late-November 2026 Ms. Herman WoW: Forever Class Leveling & Lv 60 Guides (Nov 23-28, 2026)
+    {
+        sourceKey = "MAXROLL.GG",
+        class = "MAGE",
+        spec = "Mage Leveling (Nov 27)",
+        fileSlug = "Mage_Leveling_Nov27",
+        alloc = "32/16/3",
+        role = "Caster DPS",
+        buildId = "frost_32_16_3",
+        url = "https://maxroll.gg/wow",
+        updated = "2026-11-27",
+        notes = "Nov 27, 2026 Mage Leveling Guide (Frost/Arcane/Fire 32/16/3 hybrid sustain & Shatter burst).",
+    },
+    {
+        sourceKey = "WOWFOREVERMETA.IO",
+        class = "MAGE",
+        spec = "Arcane Mage Lv 60 Raid",
+        fileSlug = "Mage_Arcane_Lv60_Raid",
+        alloc = "31/20/0",
+        role = "Caster DPS",
+        buildId = "arc_pve",
+        url = "https://wowforevermeta.io/",
+        updated = "2026-11-27",
+        notes = "Lv 60 Arcane/Fire Raid DPS (16% Lv 63 Boss Spell Hit cap, Missile Barrage & Arcane Power burst).",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVE RAID",
+        class = "MAGE",
+        spec = "Frost Mage AoE Leveling",
+        fileSlug = "Mage_Frost_AoE_Leveling",
+        alloc = "0/0/51",
+        role = "Caster DPS",
+        buildId = "frost_lvl",
+        url = nil,
+        updated = "2026-11-27",
+        notes = "Nov 27, 2026 Pure Frost leveling & AoE grinding build (Precision 3/3 + Ice Barrier).",
+    },
+    {
+        sourceKey = "MAXROLL.GG",
+        class = "PALADIN",
+        spec = "Paladin Leveling (Nov 24)",
+        fileSlug = "Paladin_Leveling_Nov24",
+        alloc = "12/8/31",
+        role = "Melee DPS",
+        buildId = "ret_lvl",
+        url = "https://maxroll.gg/wow",
+        updated = "2026-11-24",
+        notes = "Nov 24, 2026 Paladin Leveling: Paladin Judgement uses the Ranged Hit table in WoW Forever (Precision 3/3 + gear hit).",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVP",
+        class = "PALADIN",
+        spec = "Retribution PvP Lv 60 (Nov 28)",
+        fileSlug = "Paladin_RetPvP_Lv60_Nov28",
+        alloc = "0/25/26",
+        role = "PvP",
+        buildId = "pal_pvp",
+        url = nil,
+        updated = "2026-11-28",
+        notes = "Nov 28, 2026 Ret PvP Lv 60: 5% PvP Hit cap; Paladin Judgement uses the Ranged Hit table in WoW Forever.",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVE RAID",
+        class = "PALADIN",
+        spec = "Protection Paladin Lv 60 Tank",
+        fileSlug = "Paladin_Protection_Lv60_Tank",
+        alloc = "0/39/12",
+        role = "Tank",
+        buildId = "prot_pve",
+        url = nil,
+        updated = "2026-11-28",
+        notes = "Lv 60 Prot Tank: 440 Defense crit-immunity, 8% Hit / 6.5% Expertise; Paladin Judgement uses Ranged Hit.",
+    },
+    {
+        sourceKey = "WOWFOREVERMETA.IO",
+        class = "PALADIN",
+        spec = "Retribution Paladin Lv 60 DPS",
+        fileSlug = "Paladin_Retribution_Lv60_DPS",
+        alloc = "12/8/31",
+        role = "Melee DPS",
+        buildId = "ret_lvl",
+        url = "https://wowforevermeta.io/",
+        updated = "2026-11-28",
+        notes = "Lv 60 Ret DPS: 8% Hit / 6.5% Expertise soft cap; Paladin Judgement uses the Ranged Hit table.",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVE RAID",
+        class = "PALADIN",
+        spec = "Holy Paladin Lv 60 Raid Healer",
+        fileSlug = "Paladin_Holy_Lv60_Raid",
+        alloc = "31/20/0",
+        role = "Healer",
+        buildId = "pal_holy_pve",
+        url = nil,
+        updated = "2026-11-28",
+        notes = "Lv 60 Holy Raid Healer (Illumination + Holy Shock + Blessing utility; Judgement uses Ranged Hit for seals).",
+    },
+    {
+        sourceKey = "MAXROLL.GG",
+        class = "WARLOCK",
+        spec = "Warlock Leveling (Nov 23)",
+        fileSlug = "Warlock_Leveling_Nov23",
+        alloc = "40/11/0",
+        role = "Caster DPS",
+        buildId = "aff_lvl",
+        url = "https://maxroll.gg/wow",
+        updated = "2026-11-23",
+        notes = "Nov 23, 2026 Warlock Leveling Guide: Drain-tanking Affliction/Demo 40/11/0 (Suppression 5/5 = +10% Affliction Hit).",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVE RAID",
+        class = "WARLOCK",
+        spec = "Affliction Leveling Plan (Nov 23)",
+        fileSlug = "Warlock_Affliction_Leveling_Nov23",
+        alloc = "44/7/0",
+        role = "Caster DPS",
+        buildId = "aff_44_7_lvl",
+        url = nil,
+        updated = "2026-11-23",
+        notes = "Nov 23, 2026 Deep Affliction 44/7/0 leveling plan for nonstop multi-DoT pulls.",
+    },
+    {
+        sourceKey = "MAXROLL.GG",
+        class = "WARRIOR",
+        spec = "Warrior Arms Leveling Plan",
+        fileSlug = "Warrior_Arms_Leveling_Plan",
+        alloc = "31/20/0",
+        role = "Melee DPS",
+        buildId = "arms_lvl",
+        url = "https://maxroll.gg/wow",
+        updated = "2026-11-26",
+        notes = "Lv 10-60 Arms 2H leveling plan (Sweeping Strikes + Mortal Strike; Lv 60 PvP 5% Hit / Lv 63 Raid 8% Hit).",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVE RAID",
+        class = "WARRIOR",
+        spec = "Warrior Fury / Prot Lv 60 Raid Plan",
+        fileSlug = "Warrior_FuryProt_Lv60_Plan",
+        alloc = "17/34/0",
+        role = "Melee DPS",
+        buildId = "fury_pve",
+        url = nil,
+        updated = "2026-11-26",
+        notes = "Lv 60 Raid DPS (8% Hit / 6.5% Expertise soft cap) & Prot Raid Tank 11/5/35 (440 Defense crit-immunity).",
+    },
+    {
+        sourceKey = "WOWFOREVERMETA.IO",
+        class = "HUNTER",
+        spec = "Hunter Marksmanship Lv 60 Raid Plan",
+        fileSlug = "Hunter_MM_Lv60_Raid_Plan",
+        alloc = "2/31/18",
+        role = "Ranged DPS",
+        buildId = "mm_pve",
+        url = "https://wowforevermeta.io/",
+        updated = "2026-11-26",
+        notes = "Lv 60 MM Raid Plan: Surefooted 3/3 supplies +3% Ranged Hit (5% remaining gear Hit for Lv 63 Boss cap).",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVE RAID",
+        class = "ROGUE",
+        spec = "Rogue Combat Leveling & Lv 60 Plan",
+        fileSlug = "Rogue_Combat_Lv60_Plan",
+        alloc = "16/35/0",
+        role = "Melee DPS",
+        buildId = "combat_lvl",
+        url = nil,
+        updated = "2026-11-26",
+        notes = "Lv 10-60 & Raid Combat Swords: Precision 3/3 (+3% Hit), Weapon Expertise, and 6.5% Expertise soft cap.",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVP",
+        class = "ROGUE",
+        spec = "Rogue Subtlety PvP Lv 60 Plan",
+        fileSlug = "Rogue_Subtlety_PvP_Lv60",
+        alloc = "21/0/30",
+        role = "PvP",
+        buildId = "rogue_pvp",
+        url = nil,
+        updated = "2026-11-26",
+        notes = "Lv 60 PvP Hemo/Prep Rogue: 5% PvP Hit cap + Preparation cooldown resets.",
+    },
+    {
+        sourceKey = "WOWFOREVERMETA.IO",
+        class = "PRIEST",
+        spec = "Priest Shadow Leveling & Lv 60 Plan",
+        fileSlug = "Priest_Shadow_Leveling_Lv60",
+        alloc = "13/0/38",
+        role = "Caster DPS",
+        buildId = "shadow_lvl",
+        url = "https://wowforevermeta.io/",
+        updated = "2026-11-26",
+        notes = "Spirit Tap + Shadow Focus 5/5 (+10% Shadow Hit, 6% gear Hit for Lv 63 Boss cap) leveling & endgame plan.",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVE RAID",
+        class = "PRIEST",
+        spec = "Priest Holy/Disc Lv 60 Raid Plan",
+        fileSlug = "Priest_HolyDisc_Lv60_Raid",
+        alloc = "21/30/0",
+        role = "Healer",
+        buildId = "holy_pve",
+        url = nil,
+        updated = "2026-11-26",
+        notes = "Lv 60 Raid Healer: Penance, Inner Focus, Meditation & Spiritual Guidance scaling.",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVE RAID",
+        class = "SHAMAN",
+        spec = "Shaman Enhancement Lv 60 Raid Plan",
+        fileSlug = "Shaman_Enhancement_Lv60_Raid",
+        alloc = "0/39/12",
+        role = "Melee DPS",
+        buildId = "enh_lvl",
+        url = nil,
+        updated = "2026-11-26",
+        notes = "WoW Forever Enhancement: Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons (8% Hit / 6.5% Expertise).",
+    },
+    {
+        sourceKey = "MAXROLL.GG",
+        class = "SHAMAN",
+        spec = "Shaman Elemental & Resto Lv 60 Plan",
+        fileSlug = "Shaman_EleResto_Lv60_Plan",
+        alloc = "31/0/20",
+        role = "Caster DPS",
+        buildId = "ele_pve",
+        url = "https://maxroll.gg/wow",
+        updated = "2026-11-26",
+        notes = "Lv 60 Elemental (31/0/20, 16% Spell Hit Boss cap) & Restoration (0/5/46 Chain Heal/Riptide) raid plans.",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVE RAID",
+        class = "DRUID",
+        spec = "Druid Feral Leveling & Tank Lv 60 Plan",
+        fileSlug = "Druid_Feral_Lv60_Plan",
+        alloc = "0/39/12",
+        role = "Feral DPS / Tank",
+        buildId = "feral_lvl",
+        url = nil,
+        updated = "2026-11-26",
+        notes = "Lv 10-60 Cat/Bear leveling & Lv 60 tank plan (8% Hit / 6.5% Expertise / Bear Armor & Defense).",
+    },
+
+    -- General WoW: Forever Reference Guides (Nov 2026)
+    {
+        sourceKey = "WOWFOREVERMETA.IO",
+        class = "GENERAL",
+        spec = "Legacy System Guide",
+        fileSlug = "WoWForever_Legacy_System",
+        alloc = "Account-Wide",
+        role = "Reference",
+        buildId = "general_legacy_system",
+        category = "General",
+        url = "https://wowforevermeta.io/",
+        updated = "2026-11",
+        notes = "WoW Forever Legacy Tree, Legacy Talented 5/5 (+5 bonus talent points shifting Lv 10-60 to Lv 5-55), and account perks.",
+    },
+    {
+        sourceKey = "MAXROLL.GG",
+        class = "GENERAL",
+        spec = "Level 60 Endgame Guide",
+        fileSlug = "WoWForever_Level60_Endgame",
+        alloc = "Lv 60-63 Caps",
+        role = "Reference",
+        buildId = "general_level60_endgame",
+        category = "General",
+        url = "https://maxroll.gg/wow",
+        updated = "2026-11",
+        notes = "Level 60 Endgame progression, Lv 62 Dungeon & Lv 63 Raid Boss Hit/Expertise/Defense caps, pre-BiS gearing & raids.",
+    },
+    {
+        sourceKey = "ILLUSORYBIAS PVP",
+        class = "GENERAL",
+        spec = "PvP Overview Guide",
+        fileSlug = "WoWForever_PvP_Overview",
+        alloc = "Lv 60 PvP",
+        role = "PvP",
+        buildId = "general_pvp_overview",
+        category = "General",
+        url = nil,
+        updated = "2026-11",
+        notes = "WoW Forever PvP overview: Lv 60 Hit caps (5% Melee / 3% Spell), Battlegrounds, Honor ranking & class roles.",
+    },
+    {
+        sourceKey = "MOBALYTICS.GG",
+        class = "GENERAL",
+        spec = "Riding & Mounts Guide",
+        fileSlug = "WoWForever_Riding_And_Mounts",
+        alloc = "Lv 40 / Lv 60",
+        role = "Reference",
+        buildId = "general_riding_mounts",
+        category = "General",
+        url = "https://mobalytics.gg/wow",
+        updated = "2026-11",
+        notes = "WoW Forever Riding & Mounts: Lv 40 Apprentice (60%) and Lv 60 Journeyman (100%) riding trainers, costs & faction discounts.",
+    },
+}
+
 GI.guides = {}
 GI.byClass = {}
 GI.bySlot = {}
 GI.bySource = {}
+GI.generalGuides = {}
 
 local function NormalizeKey(raw)
     if type(raw) ~= "string" then return nil end
@@ -184,10 +606,16 @@ local function NormalizeKey(raw)
 end
 
 local function AddGuideEntry(entry)
+    if type(entry) ~= "table" then return end
     table.insert(GI.guides, entry)
     local c = entry.classToken
-    GI.byClass[c] = GI.byClass[c] or {}
-    table.insert(GI.byClass[c], entry)
+    if c and c ~= "" then
+        GI.byClass[c] = GI.byClass[c] or {}
+        table.insert(GI.byClass[c], entry)
+    end
+    if c == "GENERAL" or entry.category == "General" then
+        table.insert(GI.generalGuides, entry)
+    end
 
     if entry.slot and entry.slot ~= "" then
         local sk = string.upper(entry.slot)
@@ -196,8 +624,10 @@ local function AddGuideEntry(entry)
     end
 
     local src = entry.sourceKey
-    GI.bySource[src] = GI.bySource[src] or {}
-    table.insert(GI.bySource[src], entry)
+    if src and src ~= "" then
+        GI.bySource[src] = GI.bySource[src] or {}
+        table.insert(GI.bySource[src], entry)
+    end
 end
 
 -- Populate all 189 core guides (7 sources x 27 specs) + 20 roster variant guides = 209 Master Repository guides
@@ -228,6 +658,9 @@ local function BuildMasterGuideIndex()
                 slot = isIB and sp.slot or nil,
                 role = isPvP and "PvP" or sp.role,
                 pdf = pdfFile,
+                url = srcMeta.url,
+                updated = sp.updated,
+                notes = sp.notes,
                 patch = GI.PATCH,
             })
         end
@@ -253,8 +686,44 @@ local function BuildMasterGuideIndex()
             slot = ex.slot,
             role = ex.role,
             pdf = pdfFile,
+            url = ex.url or srcMeta.url,
+            updated = ex.updated,
+            notes = ex.notes,
             patch = GI.PATCH,
         })
+    end
+
+    for _, nov in ipairs(NOVEMBER_2026_GUIDES) do
+        local srcMeta = GI.sources[nov.sourceKey]
+        if type(srcMeta) == "table" then
+            seq = seq + 1
+            local allocRaw = tostring(nov.alloc or "51/51")
+            local allocSlug = string.gsub(string.gsub(allocRaw, "/", "-"), "%s+", "_")
+            local isClassBuild = (nov.class ~= "GENERAL")
+            local allocDisplay = isClassBuild and (allocRaw .. " (51/51)") or allocRaw
+            local pdfFile = string.format("%s%s_%s_%s.pdf",
+                srcMeta.folder, tostring(nov.fileSlug or "Guide"), allocSlug, GI.PATCH)
+
+            AddGuideEntry({
+                index = seq,
+                sourceKey = nov.sourceKey,
+                folder = srcMeta.folder,
+                classToken = nov.class,
+                spec = nov.spec,
+                buildId = nov.buildId,
+                category = nov.category,
+                allocation = allocDisplay,
+                rawAlloc = allocRaw,
+                slot = nov.slot,
+                role = nov.role,
+                pdf = pdfFile,
+                url = nov.url or srcMeta.url,
+                updated = nov.updated or "2026-11",
+                notes = nov.notes,
+                isNov2026 = true,
+                patch = GI.PATCH,
+            })
+        end
     end
     GI.TOTAL_GUIDES = seq
 end
@@ -327,9 +796,38 @@ function GI:GetGuidesForSlot(slotToken)
     return copy
 end
 
+function GI:GetGeneralGuides()
+    if type(GI.generalGuides) ~= "table" then return {} end
+    local copy = {}
+    for i, entry in ipairs(GI.generalGuides) do copy[i] = entry end
+    return copy
+end
+
+function GI:GetGuideByBuildId(classToken, buildId, preferredSourceKey)
+    local cleanId = NormalizeKey(buildId)
+    if not cleanId then return nil end
+    local cTok = NormalizeKey(classToken)
+    local pool = cTok and GI.byClass[string.upper(cTok)] or GI.guides
+    if type(pool) ~= "table" then return nil end
+    local prefSrc = preferredSourceKey and GI:ResolveSourceKey(preferredSourceKey) or nil
+    local best, bestScore = nil, -1
+    for _, g in ipairs(pool) do
+        if type(g) == "table" and g.buildId == cleanId then
+            local score = 10
+            if prefSrc and g.sourceKey == prefSrc then score = score + 100 end
+            if g.isNov2026 then score = score + 25 end
+            if score > bestScore then
+                bestScore = score
+                best = g
+            end
+        end
+    end
+    return best
+end
+
 -- Nil-safely resolves the matching Master Guide Index record for the active class, build, and Plan Builder focus
 function GI:ResolveActiveGuide(classToken, build, groupNum)
-    if build and build.isCustom then
+    if type(build) == "table" and build.isCustom then
         local srcName = (build.sourceName and build.sourceName ~= "") and build.sourceName or "Custom"
         return {
             sourceKey = string.upper(srcName),
@@ -337,6 +835,7 @@ function GI:ResolveActiveGuide(classToken, build, groupNum)
             allocation = "Custom (51/51)",
             slot = nil,
             pdf = "(Custom Spec — No Repository PDF)",
+            url = build.sourceUrl,
             isCustom = true,
             patch = GI.PATCH,
         }
@@ -350,6 +849,7 @@ function GI:ResolveActiveGuide(classToken, build, groupNum)
     cTok = string.upper(cTok or "WARRIOR")
 
     local wantSourceKey = nil
+    local buildSourceKey = (type(build) == "table" and build.sourceName) and GI:ResolveSourceKey(build.sourceName) or nil
     if NS.PlanBuilder and NS.PlanBuilder.GetPlanForGroup then
         local ok, focus, metaSrc = pcall(function() return NS.PlanBuilder:GetPlanForGroup(groupNum) end)
         if ok then
@@ -358,30 +858,34 @@ function GI:ResolveActiveGuide(classToken, build, groupNum)
             elseif focus == "PvP" then
                 wantSourceKey = "ILLUSORYBIAS PVP"
             elseif focus == "Raid" or focus == "PvE" then
-                wantSourceKey = "ILLUSORYBIAS PVE RAID"
+                wantSourceKey = buildSourceKey or "ILLUSORYBIAS PVE RAID"
             end
         end
     end
 
     if not wantSourceKey then
-        local isPvPBuild = build and (string.lower(tostring(build.role or "")) == "pvp"
+        local isPvPBuild = type(build) == "table" and (string.lower(tostring(build.role or "")) == "pvp"
             or string.find(string.lower(tostring(build.id or "")), "pvp", 1, true) ~= nil)
-        wantSourceKey = isPvPBuild and "ILLUSORYBIAS PVP" or "ILLUSORYBIAS PVE RAID"
+        wantSourceKey = isPvPBuild and "ILLUSORYBIAS PVP" or (buildSourceKey or "ILLUSORYBIAS PVE RAID")
     end
 
     local classGuides = GI.byClass[cTok] or {}
-    local buildId = build and build.id or nil
+    local buildId = type(build) == "table" and build.id or nil
     local bestMatch = nil
     local bestScore = -1
 
     for _, g in ipairs(classGuides) do
-        local score = 0
-        if g.sourceKey == wantSourceKey then score = score + 100 end
-        if buildId and g.buildId == buildId then score = score + 50 end
-        if g.slot then score = score + 5 end
-        if score > bestScore then
-            bestScore = score
-            bestMatch = g
+        if type(g) == "table" then
+            local score = 0
+            if buildId and g.buildId == buildId then score = score + 120 end
+            if g.sourceKey == wantSourceKey then score = score + 100 end
+            if buildSourceKey and g.sourceKey == buildSourceKey then score = score + 40 end
+            if g.isNov2026 then score = score + 25 end
+            if g.slot then score = score + 5 end
+            if score > bestScore then
+                bestScore = score
+                bestMatch = g
+            end
         end
     end
 
@@ -390,12 +894,14 @@ function GI:ResolveActiveGuide(classToken, build, groupNum)
     end
 
     local srcLabel = GI:GetSourceLabel(wantSourceKey)
+    local srcInfo = GI:GetSourceInfo(wantSourceKey)
     return {
         sourceKey = wantSourceKey or "ILLUSORYBIAS PVE RAID",
         sourceLabel = srcLabel,
         allocation = "51/51",
         slot = nil,
         pdf = GI:GetSourceFolder(wantSourceKey) .. cTok .. "_" .. GI.PATCH .. ".pdf",
+        url = srcInfo and srcInfo.url or nil,
         patch = GI.PATCH,
     }
 end

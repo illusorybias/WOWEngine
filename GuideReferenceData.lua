@@ -9,7 +9,7 @@ GD.SPECS = {
     prot_pve = {
         summary = "Dungeon & Raid Paladin Tank built around Holy Shield uptime, Shieldsworn mitigation, and high Spell Power threat scaling via Consecration and Improved Righteous Fury.",
         tierNotes = "Rush Protection Row 1-3 (Redoubt 5 -> Divine Intellect 5 -> Precision 3 -> Sacred Duty 2 -> Toughness 5 -> Templar's Bulwark) before taking Improved Righteous Fury & Anticipation in Row 4. Unlock Holy Shield (Row 5) and Shieldsworn (Row 7) before finishing Retribution Row 1-2 (Benediction 5, Deflection 5, Improved Judgement 2).",
-        statNotes = "Defense Cap: 440 (uncrittable vs Lv63 bosses). Melee Hit: 8% (5% with Precision 3/3). Spell Hit: up to 16% for boss Consecration/Judgement reliability. Stack Stamina + Block Value/Rating alongside Spell Power for AoE threat.",
+        statNotes = "Defense Cap: 440 (uncrittable vs Lv63 bosses). Melee Hit: 8% (5% with Precision 3/3; note Paladin Judgement uses the Ranged Hit table in WoW Forever). Spell Hit: up to 16% for boss Consecration reliability. Stack Stamina + Block Value/Rating alongside Spell Power for AoE threat.",
         gearNotes = "Fast 1H Spell Power weapon (1.5-1.8 speed for Seal procs) + highest-Armor/Block Shield. Prioritize Defense/Stamina plate, Spell Power rings/trinkets, and Mithril Shield Spike or Block Value shield enchants.",
         macros = {
             {
@@ -29,7 +29,7 @@ GD.SPECS = {
     ret_lvl = {
         summary = "Fast solo & dungeon 2H Retribution leveling spec featuring Seal of Command bursts, Sacred Arbiter scaling, and Unsealed Wrath at 31 points.",
         tierNotes = "Spend 10 pts in Retribution Row 1 (Benediction 5, Deflection 5) -> Row 2 (Improved Judgement 2, Conviction 3) -> Row 3 Seal of Command immediately at Lv20. Push through 2H Spec, Vengeance, Repentance, and Unsealed Wrath (31 pts), then pick up Holy Divine Strength 5 / Spiritual Focus 5 and Protection Redoubt 5 / Precision 3.",
-        statNotes = "Melee Hit Cap: 8% vs Lv63 bosses (5% with Precision 3/3; 5% vs same-level mobs/PvP). Strength > Crit > Attack Power > Stamina. Keep Weapon Skill leveled whenever swapping 2H weapon types.",
+        statNotes = "Melee Hit Cap: 8% vs Lv63 bosses (5% with Precision 3/3; 5% vs same-level mobs/PvP). Note: In WoW Forever (16001), Paladin Judgement rolls on the Ranged Hit table. Strength > Crit > Attack Power > Stamina.",
         gearNotes = "Slowest, highest top-end damage 2H Sword/Mace/Axe (3.3+ speed maximizes Seal of Command procs). Favor Strength/Crit/Stamina mail (Lv1-39) and plate (Lv40+); Crusader enchant on endgame 2H.",
         macros = {
             {
@@ -46,10 +46,30 @@ GD.SPECS = {
             },
         },
     },
+    pal_holy_pve = {
+        summary = "Lv 60 Holy Paladin Raid Healer (31/20/0 — Nov 28, 2026) built around Illumination crit mana return, Holy Shock instant saves, Divine Favor, and Protection Blessing/Armor durability.",
+        tierNotes = "Holy 31 pts: Divine Strength 5, Spiritual Focus 5 -> Improved Seals 2, Healing Light 3 -> Illumination 5, Divine Favor -> Imp. Blessing of Wisdom 2, Sanctified Light 2 -> Holy Power 5 -> Holy Shock. Protection 20 pts: Redoubt 5, Divine Intellect 5 -> Precision 3, Guardian's Favor 2 -> Toughness 5.",
+        statNotes = "Bonus Healing > Spell Crit (triggers Illumination mana refund) > Intellect > MP5 > Stamina. Note: Paladin Judgement uses the Ranged Hit table in WoW Forever when refreshing Judgement of Light/Wisdom.",
+        gearNotes = "1H Healing Mace/Sword + high-Intellect/Healing Shield. Flash of Light spam scales cleanly with +Healing while Holy Light + Divine Favor handles spike tank healing.",
+        macros = {
+            {
+                title = "Mouseover Flash of Light",
+                body = "#showtooltip Flash of Light\n/cast [@mouseover,help,nodead][help,nodead][@player] Flash of Light",
+            },
+            {
+                title = "Divine Favor + Holy Light",
+                body = "#showtooltip Divine Favor\n/cast Divine Favor\n/cast [@mouseover,help,nodead][help,nodead][@player] Holy Light",
+            },
+            {
+                title = "Mouseover Cleanse",
+                body = "#showtooltip Cleanse\n/cast [@mouseover,help,nodead][help,nodead][@player] Cleanse",
+            },
+        },
+    },
     pal_pvp = {
-        summary = "Reckoning / Retribution PvP hybrid (0/25/26) pairing Repentance crowd control and Seal of Command burst with 5/5 Reckoning counter-burst against melee.",
+        summary = "Reckoning / Retribution PvP Lv 60 hybrid (0/25/26 — Nov 28, 2026) pairing Repentance crowd control and Seal of Command burst with 5/5 Reckoning counter-burst against melee.",
         tierNotes = "Level Retribution to 26 pts (Benediction 5, Deflection 5, Conviction 3, Seal of Command, Pursuit of Justice 2, Eye for an Eye 2, 2H Spec 3, Repentance) and Protection to 25 pts (Redoubt 5, Divine Intellect 5, Precision 3, Guardian's Favor 2, Imp. HoJ 3, Toughness 2, Reckoning 5).",
-        statNotes = "PvP Hit Cap: 5% (2% from gear with Precision 3/3). Spell Hit: 3% for Hammer of Justice / Repentance. Prioritize Stamina > Strength > Crit > Intellect to survive openers and stack Reckoning charges.",
+        statNotes = "PvP Hit Cap: 5% (2% from gear with Precision 3/3; note Paladin Judgement uses the Ranged Hit table in WoW Forever). Spell Hit: 3% for Hammer of Justice / Repentance. Prioritize Stamina > Strength > Crit > Intellect.",
         gearNotes = "Slow 2H weapon for burst windows; keep a 1H + Shield swap in bags for absorbing melee pressure while building Reckoning stacks. Iron Counterweight or Crusader on 2H.",
         macros = {
             {
@@ -73,6 +93,26 @@ GD.SPECS = {
         tierNotes = "Spend 12 pts in Affliction Row 1 (Imp. Corruption 5, Suppression 5, Imp. Life Tap 2) -> Row 2 (Imp. Drains 3, Grim Reach 2, Soul Harvest 2) -> Row 3 (Imp. Bane of Agony 2, Fel Concentration 3, Amplify Curse, Pandemic 3) -> Nightfall -> Siphon Life -> Shadow Mastery -> Wrack. Finish with Demonology Row 1-2 (Demonic Embrace 5, Imp. Voidwalker 3, Fel Vitality 3).",
         statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 10% Affliction hit, leaving 6% from gear; 3% for PvP). Shadow Spell Power > Stamina > Intellect > Spirit.",
         gearNotes = "Highest-DPS Wand for low-level finishers + 2H Staff or 1H Dagger/Sword + Shadow Off-Hand. Stack +Shadow Damage & Stamina cloth ('of Shadow Wrath' / 'of the Eagle').",
+        macros = {
+            {
+                title = "Corruption + Pet Attack",
+                body = "#showtooltip Corruption\n/cast Corruption\n/petattack",
+            },
+            {
+                title = "Mouseover Curse of Agony",
+                body = "#showtooltip Curse of Agony\n/cast [@mouseover,harm,nodead][] Curse of Agony",
+            },
+            {
+                title = "Stopcast Fear",
+                body = "#showtooltip Fear\n/stopcasting\n/cast Fear",
+            },
+        },
+    },
+    aff_44_7_lvl = {
+        summary = "Deep Affliction solo leveling Warlock (44/7/0 — Nov 2026) maximizing DoT sustain, curse utility, Pandemic crits, Siphon Life, and Wrack with a lean 7-pt Demonology durability dip.",
+        tierNotes = "Spend 44 pts in Affliction (Imp. Corruption 5, Suppression 5, Imp. Life Tap 2 -> Imp. Drains 3, Grim Reach 2, Soul Harvest 2 -> Imp. Bane of Agony 2, Fel Concentration 3, Amplify Curse, Pandemic 3 -> Nightfall 2 + Curse utility -> Siphon Life, Soul Siphon 3 -> Shadow Mastery 5 -> Wrack), then finish Demonology Row 1-2 (Demonic Embrace 5, Fel Vitality 2).",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 10% Affliction hit, leaving 6% from gear; 3% for PvP). Shadow Spell Power > Stamina > Intellect > Spirit.",
+        gearNotes = "High-DPS Wand + 2H Staff or 1H Dagger/Sword + Shadow Off-Hand. Stack +Shadow Damage & Stamina cloth for uninterrupted multi-dot pull chains.",
         macros = {
             {
                 title = "Corruption + Pet Attack",
@@ -151,8 +191,8 @@ GD.SPECS = {
         },
     },
     bal_pve = {
-        summary = "Eclipse & Moonkin Form Balance caster (31/0/20) weaving Starlight Wrath and Starfire procs while providing 5% Spell Crit aura to raid caster groups.",
-        tierNotes = "Progress Balance Rows 1-7 (Starlight Wrath 5, Genesis 5 -> Moonglow 3, Nature's Majesty 2 -> Nature's Splendor -> Vengeance 5, Imp. Starfire 2, Insect Swarm -> Nature's Grace, Eclipse 3 -> Dreamstate 2 -> Moonkin Form), then add Restoration (Heart of the Wild 5, Nature's Focus 5, Reflection 3, Naturalist 5, Subtlety 2).",
+        summary = "Eclipse & Moonkin Form Balance caster (31/0/20 — updated for the Nov 25, 2026 Starlight Wrath hotfix) weaving Starlight Wrath and Starfire procs while providing 5% Spell Crit aura to raid caster groups.",
+        tierNotes = "Progress Balance Rows 1-7 (Starlight Wrath 5 [Nov 25, 2026 hotfix], Genesis 5 -> Moonglow 3, Nature's Majesty 2 -> Nature's Splendor -> Vengeance 5, Imp. Starfire 2, Insect Swarm -> Nature's Grace, Eclipse 3 -> Dreamstate 2 -> Moonkin Form), then add Restoration (Heart of the Wild 5, Nature's Focus 5, Reflection 3, Naturalist 5, Subtlety 2).",
         statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (3% PvP). Spell Crit (triggers Nature's Grace & Eclipse) > Spell Power > Intellect > MP5.",
         gearNotes = "2H Spell Power Staff or 1H Mace/Dagger + Spell Crit Off-Hand. Mix Leather & Cloth Spell Hit/Crit/Spell Power pieces; use Innervate on cooldown for long boss fights.",
         macros = {
@@ -167,6 +207,26 @@ GD.SPECS = {
             {
                 title = "Mouseover Faerie Fire",
                 body = "#showtooltip Faerie Fire\n/cast [@mouseover,harm,nodead][] Faerie Fire",
+            },
+        },
+    },
+    druid_resto_pve = {
+        summary = "Raid & Dungeon Restoration Druid Healer (11/0/40 — updated for the Nov 25, 2026 Starlight Wrath hotfix) pairing Swiftmend, Nature's Swiftness, and Gift of Nature throughput with a lean Starlight Wrath / Genesis / Moonglow Balance dip.",
+        tierNotes = "Invest 40 pts in Restoration (Heart of the Wild 5, Nature's Focus 5 -> Reflection 3, Natural Shapeshifter 3, Naturalist 5 -> Gift of Nature 5, Subtlety 4 -> Imp. Rejuvenation 3, Swiftmend, Tranquil Spirit 5 -> Nature's Swiftness) and 11 pts in Balance (Starlight Wrath 5 [Nov 25, 2026 hotfix], Genesis 5, Moonglow 1).",
+        statNotes = "Bonus Healing > Spirit (scales Reflection regen) > MP5 > Intellect > Stamina. No Spell Hit needed for healing.",
+        gearNotes = "High-Spirit / Bonus Healing 2H Staff or 1H Healing Mace + Off-Hand. Maintain Rejuvenation & Regrowth HoTs on tanks and pair Swiftmend / Nature's Swiftness for spike damage.",
+        macros = {
+            {
+                title = "Nature's Swiftness + Healing Touch",
+                body = "#showtooltip Nature's Swiftness\n/stopcasting\n/cast Nature's Swiftness\n/cast [@mouseover,help,nodead][help,nodead][@player] Healing Touch",
+            },
+            {
+                title = "Mouseover Swiftmend",
+                body = "#showtooltip Swiftmend\n/cast [@mouseover,help,nodead][help,nodead][@player] Swiftmend",
+            },
+            {
+                title = "Mouseover Abolish Poison",
+                body = "#showtooltip Abolish Poison\n/cast [@mouseover,help,nodead][help,nodead][@player] Abolish Poison",
             },
         },
     },
@@ -259,6 +319,26 @@ GD.SPECS = {
         tierNotes = "Row 1: Imp. Frostbolt 5, Precision 3 -> Row 2: Ice Shards 5, Imp. Frost Nova 2, Permafrost 3 -> Row 3: Imp. Blizzard 3, Frost Channeling 3, Ice Lance -> Row 4: Ice Block, Shatter 3, Arctic Reach 2 -> Row 5: Cold Snap, Imp. Cone of Cold 3, Fingers of Frost 2 -> Row 6: Winter's Chill 5 -> Row 7: Ice Barrier -> finish Frostbite 3 & Frost Warding 2.",
         statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Precision 3/3 supplies 3%; solo AoE needs ~4-6%). Frost Spell Power > Intellect (bigger mana pool for Blizzard pulls) > Spell Crit > Stamina.",
         gearNotes = "2H Staff or 1H Sword/Dagger + Off-Hand + high-DPS Wand for finishing low-HP mobs without spending mana. Prioritize 'of the Eagle' (Int/Stam) for AoE grinding or +Frost Spell Damage for single-target.",
+        macros = {
+            {
+                title = "Stopcast Counterspell",
+                body = "#showtooltip Counterspell\n/stopcasting\n/cast Counterspell",
+            },
+            {
+                title = "Stopcast Ice Block",
+                body = "#showtooltip Ice Block\n/stopcasting\n/cast Ice Block",
+            },
+            {
+                title = "Mouseover Polymorph",
+                body = "#showtooltip Polymorph\n/cast [@mouseover,harm,nodead][] Polymorph",
+            },
+        },
+    },
+    frost_32_16_3 = {
+        summary = "Hybrid Frost / Arcane / Fire leveling Mage (32/16/3 — Nov 2026) combining Ice Barrier, Shatter, and Winter's Chill control with Arcane Concentration Clearcasting and Incineration crit.",
+        tierNotes = "Frost 32 pts: Imp. Frostbolt 5, Precision 3 -> Ice Shards 5, Imp. Frost Nova 2 -> Imp. Blizzard 3, Frost Channeling 1, Ice Lance -> Ice Block, Shatter 3, Arctic Reach 1 -> Cold Snap -> Winter's Chill 5 -> Ice Barrier. Arcane 16 pts: Imp. Channeling 5 -> Arcane Subtlety 2, Arcane Concentration 5, Missile Barrage 2 -> Arcane Impact 2. Fire 3 pts: Incineration 3.",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Precision 3/3 supplies 3%; Lv62 Dungeons need 2% from gear). Frost Spell Power > Intellect > Spell Crit > Stamina.",
+        gearNotes = "2H Intellect/Spell Power Staff or 1H + Off-Hand + high-DPS Wand. Clearcasting procs keep mana near full between pulls.",
         macros = {
             {
                 title = "Stopcast Counterspell",
@@ -424,7 +504,47 @@ GD.SPECS = {
         summary = "Fast-paced Enhancement Melee/Maelstrom build (0/39/12) blending Flurry, Stormstrike, Spirit Weapons, Maelstrom Weapon instant casts, and Rage of the Farseer.",
         tierNotes = "Enhancement 39 pts: Row 1 Thundering Strikes 5, Ancestral Knowledge 5 -> Row 2 Mental Dexterity 3, Imp. Lightning Shield 3 -> Row 3 Elemental Weapons 3, Shamanistic Focus -> Row 4 Flurry 5, Stormstrike, Imp. Ghost Wolf 2 -> Row 5 Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Row 6 Maelstrom Weapon 5 -> Row 7 Rage of the Farseer. Restoration 12 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 3 -> Water Shield.",
         statNotes = "Melee Hit Cap: 8% for specials (vs Lv63 bosses; 5% vs same-level/PvP). Strength > Agility (Crit for Flurry/Maelstrom uptime) > Crit > Intellect (scales Mental Dexterity AP).",
-        gearNotes = "Slow 2H Axe/Mace early, or matched slow Dual-Wield weapons once Spirit Weapons is unlocked (with Windfury / Flametongue imbues). Keep a 1H + Shield swap for heavy physical encounters.",
+        gearNotes = "Slow 2H Axe/Mace early, or slow Main-Hand Dual-Wield weapons once Spirit Weapons is unlocked (in WoW Forever 16001, Maelstrom Weapon scales with main-hand weapon speed and Windfury procs). Keep a 1H + Shield swap for heavy physical encounters.",
+        macros = {
+            {
+                title = "Stormstrike + Start Attack",
+                body = "#showtooltip Stormstrike\n/startattack\n/cast Stormstrike",
+            },
+            {
+                title = "Stopcast Earth Shock Interrupt",
+                body = "#showtooltip Earth Shock\n/stopcasting\n/cast Earth Shock",
+            },
+            {
+                title = "Self Lesser Healing Wave (Maelstrom)",
+                body = "#showtooltip Lesser Healing Wave\n/cast [@player] Lesser Healing Wave",
+            },
+        },
+    },
+    enh_4_36_11 = {
+        summary = "Nov 2026 Enhancement leveling build (4/36/11) pushing deep into Rage of the Farseer & Maelstrom Weapon 5/5 while grabbing Water Shield mana sustain and Concussion 4/5 shock damage.",
+        tierNotes = "Enhancement 36 pts: Thundering Strikes 5, Ancestral Knowledge 5 -> Mental Dexterity 3, Imp. Lightning Shield 2 -> Elemental Weapons 3, Shamanistic Focus -> Flurry 5, Stormstrike -> Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Maelstrom Weapon 5 -> Rage of the Farseer. Restoration 11 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 2 -> Water Shield. Elemental 4 pts: Concussion 4.",
+        statNotes = "Melee Hit Cap: 8% vs Lv63 Raid bosses (6% Dungeon / 5% PvP). Strength > Agility > Crit > Intellect.",
+        gearNotes = "Slow 2H Axe/Mace early or slow Main-Hand Dual-Wield weapons after Spirit Weapons (Maelstrom Weapon scales with MH weapon speed & Windfury procs in WoW Forever 16001). Maintain Water Shield and Windfury/Flametongue imbues.",
+        macros = {
+            {
+                title = "Stormstrike + Start Attack",
+                body = "#showtooltip Stormstrike\n/startattack\n/cast Stormstrike",
+            },
+            {
+                title = "Stopcast Earth Shock Interrupt",
+                body = "#showtooltip Earth Shock\n/stopcasting\n/cast Earth Shock",
+            },
+            {
+                title = "Self Lesser Healing Wave (Maelstrom)",
+                body = "#showtooltip Lesser Healing Wave\n/cast [@player] Lesser Healing Wave",
+            },
+        },
+    },
+    enh_7_33_11 = {
+        summary = "Nov 2026 Enhancement / Elemental hybrid leveling build (7/33/11) pairing Stormstrike, Flurry, and Maelstrom Weapon with Concussion 5/5 + Convection 2/5 shock efficiency and Water Shield.",
+        tierNotes = "Enhancement 33 pts: Thundering Strikes 5, Ancestral Knowledge 5 -> Mental Dexterity 3, Imp. Lightning Shield 2 -> Elemental Weapons 3, Shamanistic Focus -> Flurry 5, Stormstrike -> Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Maelstrom Weapon 3. Restoration 11 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 2 -> Water Shield. Elemental 7 pts: Concussion 5, Convection 2.",
+        statNotes = "Melee Hit Cap: 8% vs Lv63 Raid bosses (6% Dungeon / 5% PvP). Strength > Agility > Crit > Intellect.",
+        gearNotes = "Slow 2H weapon or matched slow Dual-Wield weapons with Windfury / Flametongue imbues. Keep Water Shield up for continuous zero-downtime pulls.",
         macros = {
             {
                 title = "Stormstrike + Start Attack",

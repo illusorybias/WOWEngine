@@ -17,8 +17,10 @@ TA.BUILDS = {
     PALADIN = {
         {
             id = "prot_pve", label = "Protection PvE (0/39/12)", role = "Tank",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-28",
+            mechanicNote = "WoW Forever (16001): Paladin Judgement uses the Ranged Hit table (Precision 3/3 + gear hit).",
             weapon = "1H Fast Weapon + Shield (Spell Power / Tanking)",
-            priority = "Defense Cap > Spell/Melee Hit Cap > Stamina > Intellect/Spell Power > Block/Mitigation",
+            priority = "Defense Cap (440) > Hit (Judgement = Ranged Hit) > Stamina > Intellect/Spell Power > Block",
             caps = { defense = 440, meleeHit = 8, spellHit = 16, critTarget = 10 },
             order = {
                 -- Tab 2 Protection (39 pts): WoW Forever 16001 legal tier progression (5 pts/row)
@@ -40,8 +42,10 @@ TA.BUILDS = {
         },
         {
             id = "ret_lvl", label = "Retribution Leveling (12/8/31)", role = "Melee DPS",
+            sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-11-24",
+            mechanicNote = "WoW Forever (16001): Paladin Judgement uses the Ranged Hit table (Precision 3/3 + gear hit).",
             weapon = "Slow 2H Sword / Mace / Axe",
-            priority = "Melee Hit Cap (8%) > Strength > Crit > Attack Power > Stamina",
+            priority = "Hit Cap (8% Melee / Judgement = Ranged Hit) > 6.5% Expertise > Strength > Crit > AP",
             caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
             order = {
                 -- Tab 3 Retribution (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
@@ -64,9 +68,36 @@ TA.BUILDS = {
             },
         },
         {
-            id = "pal_pvp", label = "Paladin PvP (Reckoning / Ret 0/25/26)", role = "PvP",
+            id = "pal_holy_pve", label = "Holy Raid Healer (31/20/0)", role = "Healer",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-28",
+            mechanicNote = "WoW Forever (16001): Holy Raid Healer (Illumination crit mana return); Judgement rolls on Ranged Hit.",
+            weapon = "1H Healing Mace / Sword + Healing Shield (Intellect / Crit / +Healing)",
+            priority = "Bonus Healing > Spell Crit (Illumination Mana Return) > Intellect > MP5 > Stamina",
+            caps = { spellHit = 0, critTarget = 18 },
+            order = {
+                -- Tab 1 Holy (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Row 1 (10 pts)
+                { 1, "Divine Strength", 5 }, { 1, "Spiritual Focus", 5 },
+                -- Row 2 (5 pts -> 15 total)
+                { 1, "Improved Seals", 2 }, { 1, "Healing Light", 3 },
+                -- Row 3 (6 pts -> 21 total)
+                { 1, "Illumination", 5 }, { 1, "Divine Favor", 1 },
+                -- Row 4 (4 pts -> 25 total)
+                { 1, "Improved Blessing of Wisdom", 2 }, { 1, "Sanctified Light", 2 },
+                -- Row 5 (5 pts -> 30 total) & Row 7 (1 pt -> 31 total)
+                { 1, "Holy Power", 5 }, { 1, "Holy Shock", 1 },
+                -- Tab 2 Protection (20 pts): Row 1 -> Row 4
+                { 2, "Redoubt", 5 }, { 2, "Divine Intellect", 5 },
+                { 2, "Precision", 3 }, { 2, "Guardian's Favor", 2 },
+                { 2, "Toughness", 5 },
+            },
+        },
+        {
+            id = "pal_pvp", label = "Retribution PvP Lv 60 (0/25/26)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-11-28",
+            mechanicNote = "Nov 28, 2026 Ret PvP Lv 60: 5% PvP Hit cap; Paladin Judgement uses the Ranged Hit table in WoW Forever.",
             weapon = "Slow 2H Weapon (or 1H + Shield swap vs Melee)",
-            priority = "PvP Hit (5%) > Stamina > Strength > Crit > Intellect",
+            priority = "PvP Hit (5% Melee / Judgement = Ranged Hit) > Stamina > Strength > Crit > Intellect",
             caps = { meleeHit = 5, spellHit = 3, critTarget = 20 },
             order = {
                 -- Tab 3 Retribution (26 pts): WoW Forever 16001 legal tier progression (5 pts/row)
@@ -93,6 +124,7 @@ TA.BUILDS = {
     WARLOCK = {
         {
             id = "aff_lvl", label = "Affliction Leveling (40/11/0)", role = "Caster DPS",
+            sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-11-23",
             weapon = "2H Staff or 1H Dagger/Sword + Off-Hand (+ Wand)",
             priority = "Spell Hit Cap (16% Raid / 3% PvP) > Shadow Spell Power > Stamina > Intellect > Spirit",
             caps = { spellHit = 16, critTarget = 12 },
@@ -113,6 +145,31 @@ TA.BUILDS = {
                 { 1, "Shadow Mastery", 5 }, { 1, "Wrack", 1 },
                 -- Tab 2 Demonology (11 pts): Row 1 -> Row 2
                 { 2, "Demonic Embrace", 5 }, { 2, "Improved Voidwalker", 3 }, { 2, "Fel Vitality", 3 },
+            },
+        },
+        {
+            id = "aff_44_7_lvl", label = "Affliction Deep Leveling (44/7/0)", role = "Caster DPS",
+            sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-11",
+            weapon = "2H Staff or 1H Dagger/Sword + Shadow Off-Hand (+ Wand)",
+            priority = "Spell Hit Cap (16% Raid / 6% Gear w/ Suppression 5/5) > Shadow Spell Power > Stamina > Intellect",
+            caps = { spellHit = 16, critTarget = 12 },
+            order = {
+                -- Tab 1 Affliction (44 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Row 1 (12 pts)
+                { 1, "Improved Corruption", 5 }, { 1, "Suppression", 5 }, { 1, "Improved Life Tap", 2 },
+                -- Row 2 (7 pts -> 19 total)
+                { 1, "Improved Drains", 3 }, { 1, "Grim Reach", 2 }, { 1, "Soul Harvest", 2 },
+                -- Row 3 (9 pts -> 28 total)
+                { 1, "Improved Bane of Agony", 2 }, { 1, "Fel Concentration", 3 },
+                { 1, "Amplify Curse", 1 }, { 1, "Pandemic", 3 },
+                -- Row 4 (6 pts -> 34 total)
+                { 1, "Nightfall", 2 }, { 1, "Improved Curse of Weakness", 2 }, { 1, "Curse of Exhaustion", 1 }, { 1, "Improved Curse of Exhaustion", 1 },
+                -- Row 5 (4 pts -> 38 total)
+                { 1, "Siphon Life", 1 }, { 1, "Soul Siphon", 3 },
+                -- Row 6 (5 pts -> 43 total) & Row 7 (1 pt -> 44 total)
+                { 1, "Shadow Mastery", 5 }, { 1, "Wrack", 1 },
+                -- Tab 2 Demonology (7 pts): Row 1 -> Row 2
+                { 2, "Demonic Embrace", 5 }, { 2, "Fel Vitality", 2 },
             },
         },
         {
@@ -196,11 +253,12 @@ TA.BUILDS = {
         },
         {
             id = "bal_pve", label = "Balance PvE (31/0/20)", role = "Caster DPS",
+            sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-11-25",
             weapon = "2H Staff or 1H Mace/Dagger + Off-Hand (Spell Power)",
-            priority = "Spell Hit Cap (16%) > Spell Crit > Spell Power > Intellect",
+            priority = "Spell Hit Cap (16%) > Spell Crit > Spell Power > Intellect (Nov 25 Starlight Wrath Hotfix)",
             caps = { spellHit = 16, critTarget = 20 },
             order = {
-                -- Tab 1 Balance (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Tab 1 Balance (31 pts): WoW Forever 16001 (Nov 25, 2026 Starlight Wrath hotfix)
                 -- Row 1 (10 pts)
                 { 1, "Starlight Wrath", 5 }, { 1, "Genesis", 5 },
                 -- Row 2 (5 pts -> 15 total)
@@ -217,6 +275,27 @@ TA.BUILDS = {
                 { 3, "Heart of the Wild", 5 }, { 3, "Nature's Focus", 5 },
                 { 3, "Reflection", 3 }, { 3, "Naturalist", 5 },
                 { 3, "Subtlety", 2 },
+            },
+        },
+        {
+            id = "druid_resto_pve", label = "Restoration PvE (11/0/40)", role = "Healer",
+            sourceName = "MOBALYTICS.GG", sourceUrl = "https://mobalytics.gg/wow", updated = "2026-11-25",
+            weapon = "2H Healing Staff or 1H Mace + Spirit Off-Hand",
+            priority = "Bonus Healing > Spirit / MP5 > Intellect > Stamina (Nov 25 Starlight Wrath Balance Dip)",
+            caps = { spellHit = 0, critTarget = 12 },
+            order = {
+                -- Tab 3 Restoration (40 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Row 1 (10 pts)
+                { 3, "Heart of the Wild", 5 }, { 3, "Nature's Focus", 5 },
+                -- Row 2 (11 pts -> 21 total)
+                { 3, "Reflection", 3 }, { 3, "Natural Shapeshifter", 3 }, { 3, "Naturalist", 5 },
+                -- Row 3 (9 pts -> 30 total)
+                { 3, "Gift of Nature", 5 }, { 3, "Subtlety", 4 },
+                -- Row 4 (9 pts -> 39 total) & Row 5 (1 pt -> 40 total)
+                { 3, "Improved Rejuvenation", 3 }, { 3, "Swiftmend", 1 }, { 3, "Tranquil Spirit", 5 },
+                { 3, "Nature's Swiftness", 1 },
+                -- Tab 1 Balance (11 pts): Nov 25, 2026 Starlight Wrath hotfix dip
+                { 1, "Starlight Wrath", 5 }, { 1, "Genesis", 5 }, { 1, "Moonglow", 1 },
             },
         },
         {
@@ -248,6 +327,7 @@ TA.BUILDS = {
     HUNTER = {
         {
             id = "bm_lvl", label = "Beast Mastery Leveling (31/20/0)", role = "Ranged DPS",
+            sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-11",
             weapon = "Slow Bow / Gun / Crossbow + 2H Stat Stick (Agility/AP) + Quiver",
             priority = "Ranged Hit Cap (8%) > Agility > Attack Power > Crit > Intellect",
             caps = { meleeHit = 8, critTarget = 22 },
@@ -318,6 +398,34 @@ TA.BUILDS = {
                 { 3, "Winter's Chill", 5 }, { 3, "Ice Barrier", 1 },
                 -- Remaining Frost Row 1-2 picks (5 pts -> 48 total)
                 { 3, "Frostbite", 3 }, { 3, "Frost Warding", 2 },
+            },
+        },
+        {
+            id = "frost_32_16_3", label = "Frost Leveling Hybrid (32/16/3)", role = "Caster DPS",
+            sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-11-27",
+            weapon = "2H Staff or 1H Sword/Dagger + Off-Hand (+ High-DPS Wand)",
+            priority = "Spell Hit Cap (16% Raid / 3% Precision) > Frost Spell Power > Intellect > Spell Crit",
+            caps = { spellHit = 16, critTarget = 18 },
+            order = {
+                -- Tab 3 Frost (32 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Row 1 (8 pts)
+                { 3, "Improved Frostbolt", 5 }, { 3, "Precision", 3 },
+                -- Row 2 (7 pts -> 15 total)
+                { 3, "Ice Shards", 5 }, { 3, "Improved Frost Nova", 2 },
+                -- Row 3 (5 pts -> 20 total)
+                { 3, "Improved Blizzard", 3 }, { 3, "Frost Channeling", 1 }, { 3, "Ice Lance", 1 },
+                -- Row 4 (5 pts -> 25 total)
+                { 3, "Ice Block", 1 }, { 3, "Shatter", 3 }, { 3, "Arctic Reach", 1 },
+                -- Row 5 (1 pt -> 26 total)
+                { 3, "Cold Snap", 1 },
+                -- Row 6 (5 pts -> 31 total) & Row 7 (1 pt -> 32 total)
+                { 3, "Winter's Chill", 5 }, { 3, "Ice Barrier", 1 },
+                -- Tab 1 Arcane (16 pts): Row 1 -> Row 2 -> Row 3
+                { 1, "Improved Channeling", 5 },
+                { 1, "Arcane Subtlety", 2 }, { 1, "Arcane Concentration", 5 }, { 1, "Missile Barrage", 2 },
+                { 1, "Arcane Impact", 2 },
+                -- Tab 2 Fire (3 pts): Row 1
+                { 2, "Incineration", 3 },
             },
         },
         {
@@ -496,9 +604,11 @@ TA.BUILDS = {
     },
     SHAMAN = {
         {
-            id = "enh_lvl", label = "Enhancement Leveling (0/39/12)", role = "Melee DPS",
-            weapon = "Slow 2H Axe/Mace (or Dual-Wield / 1H + Shield vs heavy melee)",
-            priority = "Melee Hit Cap (8%) > Strength > Agility > Crit > Intellect",
+            id = "enh_lvl", label = "Enhancement Leveling / Raid (0/39/12)", role = "Melee DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-26",
+            mechanicNote = "WoW Forever (16001): Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
+            weapon = "Slow Main-Hand 2H or Slow Matched Dual-Wield (Maximizes Maelstrom + Windfury)",
+            priority = "Melee Hit Cap (8%) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
             caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
             order = {
                 -- Tab 2 Enhancement (39 pts): WoW Forever 16001 legal tier progression (5 pts/row)
@@ -517,6 +627,62 @@ TA.BUILDS = {
                 -- Tab 3 Restoration (12 pts): Row 1 -> Row 2 -> Row 3
                 { 3, "Tidal Focus", 5 }, { 3, "Mindfulness", 3 }, { 3, "Natural Grace", 3 },
                 { 3, "Water Shield", 1 },
+            },
+        },
+        {
+            id = "enh_4_36_11", label = "Enhancement Leveling (4/36/11)", role = "Melee DPS",
+            sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-11-26",
+            mechanicNote = "WoW Forever (16001): Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
+            weapon = "Slow 2H Axe/Mace or Slow Main-Hand Dual-Wield (Maelstrom + Windfury scaling)",
+            priority = "Melee Hit Cap (8%) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
+            caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
+            order = {
+                -- Tab 2 Enhancement (36 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Row 1 (10 pts)
+                { 2, "Thundering Strikes", 5 }, { 2, "Ancestral Knowledge", 5 },
+                -- Row 2 (5 pts -> 15 total)
+                { 2, "Mental Dexterity", 3 }, { 2, "Improved Lightning Shield", 2 },
+                -- Row 3 (4 pts -> 19 total)
+                { 2, "Elemental Weapons", 3 }, { 2, "Shamanistic Focus", 1 },
+                -- Row 4 (6 pts -> 25 total)
+                { 2, "Flurry", 5 }, { 2, "Stormstrike", 1 },
+                -- Row 5 (5 pts -> 30 total)
+                { 2, "Spirit Weapons", 1 }, { 2, "Mental Quickness", 2 }, { 2, "Improved Stormstrike", 2 },
+                -- Row 6 (5 pts -> 35 total) & Row 7 (1 pt -> 36 total)
+                { 2, "Maelstrom Weapon", 5 }, { 2, "Rage of the Farseer", 1 },
+                -- Tab 3 Restoration (11 pts): Row 1 -> Row 2 -> Row 3
+                { 3, "Tidal Focus", 5 }, { 3, "Mindfulness", 3 }, { 3, "Natural Grace", 2 },
+                { 3, "Water Shield", 1 },
+                -- Tab 1 Elemental (4 pts): Row 1
+                { 1, "Concussion", 4 },
+            },
+        },
+        {
+            id = "enh_7_33_11", label = "Enhancement Leveling (7/33/11)", role = "Melee DPS",
+            sourceName = "MOBALYTICS.GG", sourceUrl = "https://mobalytics.gg/wow", updated = "2026-11-26",
+            mechanicNote = "WoW Forever (16001): Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
+            weapon = "Slow 2H Axe/Mace or Slow Main-Hand Dual-Wield (Maelstrom + Windfury scaling)",
+            priority = "Melee Hit Cap (8%) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
+            caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
+            order = {
+                -- Tab 2 Enhancement (33 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Row 1 (10 pts)
+                { 2, "Thundering Strikes", 5 }, { 2, "Ancestral Knowledge", 5 },
+                -- Row 2 (5 pts -> 15 total)
+                { 2, "Mental Dexterity", 3 }, { 2, "Improved Lightning Shield", 2 },
+                -- Row 3 (4 pts -> 19 total)
+                { 2, "Elemental Weapons", 3 }, { 2, "Shamanistic Focus", 1 },
+                -- Row 4 (6 pts -> 25 total)
+                { 2, "Flurry", 5 }, { 2, "Stormstrike", 1 },
+                -- Row 5 (5 pts -> 30 total)
+                { 2, "Spirit Weapons", 1 }, { 2, "Mental Quickness", 2 }, { 2, "Improved Stormstrike", 2 },
+                -- Row 6 (3 pts -> 33 total)
+                { 2, "Maelstrom Weapon", 3 },
+                -- Tab 3 Restoration (11 pts): Row 1 -> Row 2 -> Row 3
+                { 3, "Tidal Focus", 5 }, { 3, "Mindfulness", 3 }, { 3, "Natural Grace", 2 },
+                { 3, "Water Shield", 1 },
+                -- Tab 1 Elemental (7 pts): Row 1
+                { 1, "Concussion", 5 }, { 1, "Convection", 2 },
             },
         },
         {
@@ -2404,8 +2570,11 @@ function TA:GetActiveGuideSummary(buildOverride, groupOverride)
         rawAlloc = (rec and rec.rawAlloc) or nil,
         slot = (rec and rec.slot) or nil,
         pdf = (rec and rec.pdf) or "",
+        url = (rec and rec.url) or (type(build) == "table" and build.sourceUrl) or nil,
+        updated = (rec and rec.updated) or (type(build) == "table" and build.updated) or nil,
+        notes = (rec and rec.notes) or (type(build) == "table" and build.mechanicNote) or nil,
         patch = (rec and rec.patch) or (gi and gi.PATCH) or "1.60.1.71139",
-        isCustom = (rec and rec.isCustom) or (build and build.isCustom) or false,
+        isCustom = (rec and rec.isCustom) or (type(build) == "table" and build.isCustom) or false,
         bracketLabel = status.bracketLabel,
         startLv = status.startLv,
         endLv = status.endLv,
@@ -3277,6 +3446,12 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
             if rec.slot and rec.slot ~= "" then
                 GameTooltip:AddLine("Roster Slot: " .. tostring(rec.slot), 0.2, 1.0, 0.4)
             end
+            if rec.updated and rec.updated ~= "" then
+                GameTooltip:AddLine("Updated: " .. tostring(rec.updated), 0.65, 0.9, 1.0)
+            end
+            if rec.notes and rec.notes ~= "" then
+                GameTooltip:AddLine(tostring(rec.notes), 0.85, 0.95, 0.85, true)
+            end
             GameTooltip:AddLine("Companion PDF: " .. tostring(rec.pdf or ""), 0.9, 0.9, 0.9, true)
             if gi and gi.TOTAL_GUIDES then
                 GameTooltip:AddLine(string.format("Indexed %d Master Repository guides.", gi.TOTAL_GUIDES), 0.65, 0.65, 0.65)
@@ -3526,6 +3701,12 @@ function TA:EnsureTalentBar()
             GameTooltip:AddLine("Talent Order Bracket: " .. tostring(rec.bracketLabel or "Lv 10-60"), 0.55, 0.85, 1.0)
             if rec.slot and rec.slot ~= "" then
                 GameTooltip:AddLine("Roster Slot: " .. tostring(rec.slot), 0.2, 1.0, 0.4)
+            end
+            if rec.updated and rec.updated ~= "" then
+                GameTooltip:AddLine("Updated: " .. tostring(rec.updated), 0.65, 0.9, 1.0)
+            end
+            if rec.notes and rec.notes ~= "" then
+                GameTooltip:AddLine(tostring(rec.notes), 0.85, 0.95, 0.85, true)
             end
             GameTooltip:AddLine("Companion PDF: " .. tostring(rec.pdf or ""), 0.9, 0.9, 0.9, true)
             GameTooltip:Show()
