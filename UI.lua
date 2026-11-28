@@ -24,6 +24,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he|r or |cffffd100/he setup|r (also |cffffd100/we|r, |cffffd100/wowengine|r) - Open 5-step Onboarding Wizard")
     NS:Print("|cffffd100/he plan|r / |cffffd100/he plan secondary|r - Open Playstyle & Dual-Spec Plan Builder")
     NS:Print("|cffffd100/he talent|r / |cffffd100/he talent audit|r - Show next recommended talent or run live tree audit")
+    NS:Print("|cffffd100/he guide|r - Toggle In-Game Spec Guide & Reference sheet (stats, gear & native macros)")
     NS:Print("|cffffd100/he stats|r - Toggle Stat Caps & Targets panel")
     NS:Print("|cffffd100/he nag|r [test|on|off] - Manage 2-minute Unspent Point Watchdog banner")
     NS:Print("|cffffd100/he options|r - Open WOWEngine Settings panel")
@@ -35,6 +36,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he mode|r - Toggle Multi-Alt Mode (Round-Robin Split vs Priority)")
     NS:Print("|cffffd100/he name|r - Generate IllusoryBias derivative name for current class/profs")
     NS:Print("|cffffd100/hordeship|r [AltName | next | boe] - Stage up to 12 items (bundles all mats for same alt; blocks self-mail)")
+    NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r - Sort bank or bag containers")
     NS:Print("|cffffd100/hordebank|r - Display cross-character gold ledger")
     NS:Print("|cffffd100/he minimap|r - Toggle minimap button visibility")
@@ -181,6 +183,12 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             end
         elseif cmd == "stats" or cmd == "caps" or cmd == "statcaps" then
             if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end
+        elseif cmd == "guide" or cmd == "ref" or cmd == "reference" then
+            if NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
+                pcall(function() NS.GuideReferenceUI:Toggle() end)
+            else
+                NS:Print("|cffff9900Guide Reference module is not loaded.|r Reload UI and try again.")
+            end
         elseif cmd == "plan" or cmd == "planbuilder" then
             local sub = string.lower(C.Trim(rest or ""))
             if sub == "secondary" or sub == "dual" or sub == "2" then
@@ -202,6 +210,10 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             if NS.BagRouter and NS.BagRouter.PrintBagStatus then NS.BagRouter:PrintBagStatus() end
         elseif cmd == "boe" or cmd == "boes" then
             NS.MailRouter:StageBoEsOnly()
+        elseif cmd == "mcmail" or cmd == "mastercraftmail" then
+            if NS.HandleMastercraftMailCommand then
+                pcall(function() NS:HandleMastercraftMailCommand(rest) end)
+            end
         elseif cmd == "ship" then
             NS.MailRouter:StageNextBatch(C.Trim(rest))
         elseif cmd == "bank" then
@@ -329,15 +341,389 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
     end
 end
 
--- Mailbox UI Buttons: Strictly parented to SendMailFrame (NEVER shown on Inbox Tab 1)
-local function EnsureMailButtons()
-    if not SendMailFrame then return end
+-- ============================================================
+-- MASTERCRAFT "SEND MATERIALS TO AN ALT" (mcFrameHolder) SUPPRESSOR
+-- ============================================================
+-- Nil-safe & 100% Blizzard TOS compliant: dynamically locates Mastercraft's
+-- mcFrameHolder ("Send materials to an alt") via UIParent/MailFrame children
+-- without relying only on static global names, auto-suppresses it on MAIL_SHOW /
+-- MAIL_INBOX_UPDATE when enabled, and lets the user toggle it on demand.
 
+local mcCachedMailFrame = nil
+local mcCachedHolder = nil
+local mcHookedFrames = {}
+local mcManualBypass = false
+
+local function IsMastercraftSuppressEnabled()
+    return not (WOWEngineDB and WOWEngineDB.suppressMastercraftMailPopup == false)
+end
+
+local function IsOwnOrBlizzardMailFrame(frame)
+    if not frame then return true end
+    if frame == _G.MailFrame or frame == _G.SendMailFrame or frame == _G.InboxFrame
+        or frame == _G.OpenMailFrame or frame == _G.WOWEngineMailActionBar
+        or frame == _G.UIParent or frame == _G.WorldFrame then
+        return true
+    end
+    local nm = frame.GetName and frame:GetName()
+    if type(nm) == "string" and string.sub(nm, 1, 9) == "WOWEngine" then
+        return true
+    end
+    return false
+end
+
+local function ResolveTopPopupFrame(frame)
+    local cur = frame
+    local depth = 0
+    while cur and depth < 6 do
+        local p = cur.GetParent and cur:GetParent()
+        if not p or p == _G.UIParent or p == _G.WorldFrame or p == _G.MailFrame or p == _G.SendMailFrame or p == _G.InboxFrame then
+            return cur
+        end
+        cur = p
+        depth = depth + 1
+    end
+    return frame
+end
+
+local function FontStringHasMastercraftMailTitle(obj)
+    if type(obj) ~= "table" or not obj.GetText then return false end
+    local ok, t = pcall(obj.GetText, obj)
+    if ok and type(t) == "string" and t ~= "" and not (C and C.IsSecret and C.IsSecret(t)) then
+        local low = string.lower(t)
+        if string.find(low, "send materials to an alt", 1, true)
+            or string.find(low, "send materials to alt", 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function FrameTreeHasMastercraftMailText(frame, depth, visited)
+    if type(frame) ~= "table" then return false end
+    depth = depth or 0
+    visited = visited or {}
+    if depth > 3 or visited[frame] then return false end
+    visited[frame] = true
+
+    if FontStringHasMastercraftMailTitle(frame.TitleText)
+        or FontStringHasMastercraftMailTitle(frame.title)
+        or FontStringHasMastercraftMailTitle(frame.HeaderText)
+        or FontStringHasMastercraftMailTitle(frame.headerText) then
+        return true
+    end
+    if type(frame.TitleContainer) == "table" and FontStringHasMastercraftMailTitle(frame.TitleContainer.TitleText) then
+        return true
+    end
+    if frame.GetRegions then
+        local okR, regions = pcall(function() return { frame:GetRegions() } end)
+        if okR and type(regions) == "table" then
+            for _, r in ipairs(regions) do
+                if FontStringHasMastercraftMailTitle(r) then return true end
+            end
+        end
+    end
+    if type(frame.mcFrameHolder) == "table" and frame.mcFrameHolder ~= frame then
+        if FrameTreeHasMastercraftMailText(frame.mcFrameHolder, depth + 1, visited) then
+            return true
+        end
+    end
+    if depth < 3 and frame.GetChildren then
+        local okC, children = pcall(function() return { frame:GetChildren() } end)
+        if okC and type(children) == "table" then
+            for _, ch in ipairs(children) do
+                if not IsOwnOrBlizzardMailFrame(ch) and FrameTreeHasMastercraftMailText(ch, depth + 1, visited) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function ResolveMastercraftTargetPair(candidate)
+    if type(candidate) ~= "table" then return nil, nil end
+    local holder = (type(candidate.mcFrameHolder) == "table" and candidate.mcFrameHolder.Show and candidate.mcFrameHolder.Hide)
+        and candidate.mcFrameHolder or nil
+    local base = holder or candidate
+    if not (base.Show and base.Hide) then return nil, nil end
+    local top = ResolveTopPopupFrame(base)
+    if not top or IsOwnOrBlizzardMailFrame(top) then
+        if holder and not IsOwnOrBlizzardMailFrame(holder) then
+            return holder, holder
+        end
+        return nil, nil
+    end
+    return top, holder or top
+end
+
+local function InspectContainerForMcMailFrame(container)
+    if not container or not container.GetChildren then return nil, nil end
+    local okCh, children = pcall(function() return { container:GetChildren() } end)
+    if not okCh or type(children) ~= "table" then return nil, nil end
+
+    -- Pass 1: Prefer frames exposing .mcFrameHolder (Mastercraft/UI/Style.lua) whose title matches "Send materials to an alt"
+    for _, ch in ipairs(children) do
+        if type(ch) == "table" and not IsOwnOrBlizzardMailFrame(ch) then
+            if type(ch.mcFrameHolder) == "table" and FrameTreeHasMastercraftMailText(ch, 0) then
+                local top, holder = ResolveMastercraftTargetPair(ch)
+                if top then return top, holder end
+            end
+        end
+    end
+
+    -- Pass 2: Any child frame under container containing "Send materials to an alt" (including nested mcFrameHolder)
+    for _, ch in ipairs(children) do
+        if type(ch) == "table" and not IsOwnOrBlizzardMailFrame(ch) and ch.Show and ch.Hide then
+            if FrameTreeHasMastercraftMailText(ch, 0) then
+                local top, holder = ResolveMastercraftTargetPair(ch)
+                if top then return top, holder end
+            end
+        end
+    end
+
+    return nil, nil
+end
+
+local function FindMastercraftMailFrame(forceRescan)
+    if not forceRescan and type(mcCachedMailFrame) == "table" and mcCachedMailFrame.Show and mcCachedMailFrame.Hide then
+        return mcCachedMailFrame, mcCachedHolder or mcCachedMailFrame
+    end
+
+    -- 1. Scan UIParent, MailFrame, and SendMailFrame children for .mcFrameHolder / "Send materials to an alt"
+    for _, parentFrame in ipairs({ _G.UIParent, _G.MailFrame, _G.SendMailFrame }) do
+        if parentFrame then
+            local top, holder = InspectContainerForMcMailFrame(parentFrame)
+            if top then
+                mcCachedMailFrame = top
+                mcCachedHolder = holder or top
+                return mcCachedMailFrame, mcCachedHolder
+            end
+        end
+    end
+
+    -- 2. Check Mastercraft addon table fields (including nested .mcFrameHolder)
+    local MC = rawget(_G, "Mastercraft") or rawget(_G, "MasterCraft")
+    if type(MC) == "table" then
+        for _, field in ipairs({ "mcFrameHolder", "mailFrame", "MailFrame", "sendFrame", "SendFrame", "mailingFrame", "MailingFrame", "altMailFrame", "AltMailFrame", "sendMaterialsFrame" }) do
+            local obj = MC[field]
+            if type(obj) == "table" then
+                local top, holder = ResolveMastercraftTargetPair(obj)
+                if top and (field ~= "mcFrameHolder" or FrameTreeHasMastercraftMailText(top, 0)) then
+                    mcCachedMailFrame = top
+                    mcCachedHolder = holder or top
+                    return mcCachedMailFrame, mcCachedHolder
+                end
+            end
+        end
+    end
+
+    -- 3. Check known global frame names
+    local knownGlobals = {
+        "MastercraftMailFrame", "MasterCraftMailFrame",
+        "MastercraftSendMaterialsFrame", "MasterCraftSendMaterialsFrame",
+        "MastercraftAltMailFrame", "MasterCraftAltMailFrame",
+        "MastercraftMailingFrame", "MasterCraftMailingFrame",
+        "Mastercraft_MailFrame", "MCMailFrame", "MC_MailFrame",
+    }
+    for _, gName in ipairs(knownGlobals) do
+        local fr = rawget(_G, gName)
+        if type(fr) == "table" and not IsOwnOrBlizzardMailFrame(fr) then
+            local top, holder = ResolveMastercraftTargetPair(fr)
+            if top then
+                mcCachedMailFrame = top
+                mcCachedHolder = holder or top
+                return mcCachedMailFrame, mcCachedHolder
+            end
+        end
+    end
+
+    -- 4. Bounded EnumerateFrames fallback for frames exposing .mcFrameHolder or matching title text
+    if EnumerateFrames then
+        local f = EnumerateFrames()
+        local guard = 0
+        while f and guard < 8000 do
+            guard = guard + 1
+            if not IsOwnOrBlizzardMailFrame(f) and f.Show and f.Hide then
+                local hasHolder = (type(f.mcFrameHolder) == "table")
+                if hasHolder and FrameTreeHasMastercraftMailText(f, 0) then
+                    local top, holder = ResolveMastercraftTargetPair(f)
+                    if top then
+                        mcCachedMailFrame = top
+                        mcCachedHolder = holder or top
+                        return mcCachedMailFrame, mcCachedHolder
+                    end
+                end
+            end
+            f = EnumerateFrames(f)
+        end
+    end
+
+    return nil, nil
+end
+
+local function HookSingleMcFrame(targetFrame)
+    if type(targetFrame) ~= "table" or mcHookedFrames[targetFrame] or not targetFrame.HookScript then
+        return
+    end
+    mcHookedFrames[targetFrame] = true
+    pcall(targetFrame.HookScript, targetFrame, "OnShow", function(self)
+        if IsMastercraftSuppressEnabled() and not mcManualBypass then
+            pcall(self.Hide, self)
+            if mcCachedMailFrame and mcCachedMailFrame ~= self and mcCachedMailFrame.IsShown and mcCachedMailFrame:IsShown() then
+                pcall(mcCachedMailFrame.Hide, mcCachedMailFrame)
+            end
+        end
+    end)
+    pcall(targetFrame.HookScript, targetFrame, "OnHide", function()
+        mcManualBypass = false
+    end)
+end
+
+local function HookAndSuppressMastercraftMailFrame(forceRescan)
+    local top, holder = FindMastercraftMailFrame(forceRescan)
+    if not top then return nil, nil end
+
+    HookSingleMcFrame(top)
+    if holder and holder ~= top then
+        HookSingleMcFrame(holder)
+    end
+
+    if IsMastercraftSuppressEnabled() and not mcManualBypass then
+        if holder and holder.IsShown and holder:IsShown() then
+            pcall(holder.Hide, holder)
+        end
+        if top.IsShown and top:IsShown() then
+            pcall(top.Hide, top)
+        end
+    end
+    return top, holder
+end
+
+local function RefreshMcSuppressButtonLabel()
+    local sb = _G.WOWEngineMailMcSuppressButton
+    if not sb then return end
+    if IsMastercraftSuppressEnabled() then
+        sb:SetText("MC Auto-Hide: |cff00ff00ON|r")
+    else
+        sb:SetText("MC Auto-Hide: |cffff9900OFF|r")
+    end
+end
+
+function NS:ToggleMastercraftMailPopup()
+    local top, holder = HookAndSuppressMastercraftMailFrame(mcCachedMailFrame == nil)
+    if not top then
+        top, holder = HookAndSuppressMastercraftMailFrame(true)
+    end
+    if not top then
+        if C and C.IsMastercraftAvailable and not C.IsMastercraftAvailable() then
+            NS:Print("|cffff9900Mastercraft is not loaded.|r Enable Mastercraft to use its 'Send materials to an alt' window.")
+        else
+            NS:Print("|cffff9900Mastercraft's 'Send materials to an alt' window (mcFrameHolder) was not found.|r Open the mailbox with reagents needed by an alt first.")
+        end
+        return
+    end
+
+    local isVisible = (top.IsShown and top:IsShown()) or (holder and holder ~= top and holder.IsShown and holder:IsShown())
+    if isVisible then
+        mcManualBypass = false
+        if holder and holder ~= top then pcall(holder.Hide, holder) end
+        pcall(top.Hide, top)
+        NS:Print("|cffffd100Mastercraft Mail window hidden.|r")
+    else
+        mcManualBypass = true
+        pcall(top.Show, top)
+        if holder and holder ~= top then pcall(holder.Show, holder) end
+        if top.Raise then pcall(top.Raise, top) end
+        NS:Print("|cff00ff00Mastercraft Mail window opened|r (auto-hide bypassed until you close it or leave the mailbox).")
+    end
+end
+
+function NS:HandleMastercraftMailCommand(arg)
+    local sub = string.lower(C.Trim(arg or ""))
+    if sub == "on" or sub == "suppress" or sub == "hide" or sub == "enable" then
+        WOWEngineDB.suppressMastercraftMailPopup = true
+        mcManualBypass = false
+        HookAndSuppressMastercraftMailFrame()
+        RefreshMcSuppressButtonLabel()
+        NS:Print("|cff00ff00Mastercraft mail auto-popup suppression enabled.|r Click |cffffd100Mastercraft Mail|r on the mail bar anytime to open it manually.")
+    elseif sub == "off" or sub == "allow" or sub == "disable" then
+        WOWEngineDB.suppressMastercraftMailPopup = false
+        RefreshMcSuppressButtonLabel()
+        NS:Print("|cffffd100Mastercraft mail auto-popup suppression disabled.|r Mastercraft may auto-open at the mailbox.")
+    else
+        NS:ToggleMastercraftMailPopup()
+    end
+end
+
+-- Mailbox UI Action Bar: Docked cleanly ABOVE SendMailFrame (NEVER shown on Inbox Tab 1)
+local mailBarHooked = false
+
+local function AnchorMailActionBar(bar)
+    if not bar then return end
+    local smf = _G.SendMailFrame
+    local mf = _G.MailFrame
+    if not smf then return end
+
+    bar:ClearAllPoints()
+    if mf and mf.TitleContainer then
+        -- Align flush with right edge above the title bar, leaving the top-left portrait completely clear
+        bar:SetPoint("BOTTOMRIGHT", mf.TitleContainer, "TOPRIGHT", 0, 4)
+    elseif mf then
+        bar:SetPoint("BOTTOMRIGHT", mf, "TOPRIGHT", -2, 4)
+    else
+        bar:SetPoint("BOTTOM", smf, "TOP", 0, 6)
+    end
+    bar:SetFrameStrata("HIGH")
+    local baseLevel = (mf and mf.GetFrameLevel and mf:GetFrameLevel())
+        or (smf.GetFrameLevel and smf:GetFrameLevel()) or 10
+    bar:SetFrameLevel(math.max(baseLevel + 10, 40))
+end
+
+local function EnsureMailButtons()
+    local smf = _G.SendMailFrame
+    if not smf then return end
+
+    local bar = _G.WOWEngineMailActionBar
+    if not bar then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        bar = CreateFrame("Frame", "WOWEngineMailActionBar", smf, template)
+        bar:SetSize(284, 56)
+        bar:SetClampedToScreen(true)
+        if bar.SetBackdrop then
+            pcall(function()
+                bar:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    tile = true, tileSize = 16, edgeSize = 12,
+                    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+                })
+                bar:SetBackdropColor(0.04, 0.09, 0.19, 0.96)
+                bar:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+            end)
+        else
+            local bg = bar:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(bar)
+            if bg.SetColorTexture then
+                bg:SetColorTexture(0.04, 0.09, 0.19, 0.96)
+            else
+                bg:SetTexture("Interface\\Buttons\\WHITE8x8")
+                bg:SetVertexColor(0.04, 0.09, 0.19, 0.96)
+            end
+        end
+    else
+        bar:SetSize(284, 56)
+        if bar:GetParent() ~= smf then
+            bar:SetParent(smf)
+        end
+    end
+
+    AnchorMailActionBar(bar)
+
+    -- Row 1: Core WOWEngine Mail Controls ("Stage Shipment", "< Next Alt >", "Setup")
     local btn = _G.WOWEngineMailButton
     if not btn then
-        btn = CreateFrame("Button", "WOWEngineMailButton", SendMailFrame, "UIPanelButtonTemplate")
-        btn:SetSize(112, 24)
-        btn:SetFrameStrata("HIGH")
+        btn = CreateFrame("Button", "WOWEngineMailButton", bar, "UIPanelButtonTemplate")
         btn:SetText("Stage Shipment")
         btn:SetScript("OnClick", function()
             local ok, err = pcall(function()
@@ -347,19 +733,16 @@ local function EnsureMailButtons()
                 NS:Print("|cffff4444Stage Shipment error:|r " .. tostring(err))
             end
         end)
+    elseif btn:GetParent() ~= bar then
+        btn:SetParent(bar)
     end
+    btn:SetSize(104, 22)
     btn:ClearAllPoints()
-    if MailFrameTab2 then
-        btn:SetPoint("LEFT", MailFrameTab2, "RIGHT", 8, 2)
-    else
-        btn:SetPoint("BOTTOMRIGHT", SendMailFrame, "BOTTOMRIGHT", -10, -28)
-    end
+    btn:SetPoint("TOPLEFT", bar, "TOPLEFT", 6, -5)
 
     local prevAltBtn = _G.WOWEngineMailPrevAltButton
     if not prevAltBtn then
-        prevAltBtn = CreateFrame("Button", "WOWEngineMailPrevAltButton", SendMailFrame, "UIPanelButtonTemplate")
-        prevAltBtn:SetSize(22, 24)
-        prevAltBtn:SetFrameStrata("HIGH")
+        prevAltBtn = CreateFrame("Button", "WOWEngineMailPrevAltButton", bar, "UIPanelButtonTemplate")
         prevAltBtn:SetText("<")
         prevAltBtn:SetScript("OnClick", function()
             local ok, err = pcall(function()
@@ -373,15 +756,16 @@ local function EnsureMailButtons()
                 NS:Print("|cffff4444Prev Alt error:|r " .. tostring(err))
             end
         end)
+    elseif prevAltBtn:GetParent() ~= bar then
+        prevAltBtn:SetParent(bar)
     end
+    prevAltBtn:SetSize(20, 22)
     prevAltBtn:ClearAllPoints()
     prevAltBtn:SetPoint("LEFT", btn, "RIGHT", 4, 0)
 
     local nextBtn = _G.WOWEngineMailNextAltButton
     if not nextBtn then
-        nextBtn = CreateFrame("Button", "WOWEngineMailNextAltButton", SendMailFrame, "UIPanelButtonTemplate")
-        nextBtn:SetSize(64, 24)
-        nextBtn:SetFrameStrata("HIGH")
+        nextBtn = CreateFrame("Button", "WOWEngineMailNextAltButton", bar, "UIPanelButtonTemplate")
         nextBtn:SetText("Next Alt")
         nextBtn:SetScript("OnClick", function()
             local ok, err = pcall(function()
@@ -391,15 +775,16 @@ local function EnsureMailButtons()
                 NS:Print("|cffff4444Next Alt error:|r " .. tostring(err))
             end
         end)
+    elseif nextBtn:GetParent() ~= bar then
+        nextBtn:SetParent(bar)
     end
+    nextBtn:SetSize(62, 22)
     nextBtn:ClearAllPoints()
     nextBtn:SetPoint("LEFT", prevAltBtn, "RIGHT", 2, 0)
 
     local nextAltArrowBtn = _G.WOWEngineMailNextAltArrowButton
     if not nextAltArrowBtn then
-        nextAltArrowBtn = CreateFrame("Button", "WOWEngineMailNextAltArrowButton", SendMailFrame, "UIPanelButtonTemplate")
-        nextAltArrowBtn:SetSize(22, 24)
-        nextAltArrowBtn:SetFrameStrata("HIGH")
+        nextAltArrowBtn = CreateFrame("Button", "WOWEngineMailNextAltArrowButton", bar, "UIPanelButtonTemplate")
         nextAltArrowBtn:SetText(">")
         nextAltArrowBtn:SetScript("OnClick", function()
             local ok, err = pcall(function()
@@ -409,28 +794,138 @@ local function EnsureMailButtons()
                 NS:Print("|cffff4444Next Alt error:|r " .. tostring(err))
             end
         end)
+    elseif nextAltArrowBtn:GetParent() ~= bar then
+        nextAltArrowBtn:SetParent(bar)
     end
+    nextAltArrowBtn:SetSize(20, 22)
     nextAltArrowBtn:ClearAllPoints()
     nextAltArrowBtn:SetPoint("LEFT", nextBtn, "RIGHT", 2, 0)
 
     local setupBtn = _G.WOWEngineMailSetupButton
     if not setupBtn then
-        setupBtn = CreateFrame("Button", "WOWEngineMailSetupButton", SendMailFrame, "UIPanelButtonTemplate")
-        setupBtn:SetSize(52, 24)
-        setupBtn:SetFrameStrata("HIGH")
+        setupBtn = CreateFrame("Button", "WOWEngineMailSetupButton", bar, "UIPanelButtonTemplate")
         setupBtn:SetText("Setup")
         setupBtn:SetScript("OnClick", function()
             SafeOpenOnboarding("show", 3)
         end)
+    elseif setupBtn:GetParent() ~= bar then
+        setupBtn:SetParent(bar)
     end
+    setupBtn:SetSize(54, 22)
     setupBtn:ClearAllPoints()
     setupBtn:SetPoint("LEFT", nextAltArrowBtn, "RIGHT", 4, 0)
+
+    -- Row 2: On-demand Mastercraft Mail toggle + Auto-Hide toggle
+    local mcMailBtn = _G.WOWEngineMailMastercraftButton
+    if not mcMailBtn then
+        mcMailBtn = CreateFrame("Button", "WOWEngineMailMastercraftButton", bar, "UIPanelButtonTemplate")
+        mcMailBtn:SetText("Mastercraft Mail")
+        mcMailBtn:SetScript("OnClick", function()
+            pcall(function() NS:ToggleMastercraftMailPopup() end)
+        end)
+        mcMailBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("Mastercraft Mail", 1.0, 0.85, 0.1)
+            GameTooltip:AddLine("Show or hide Mastercraft's 'Send materials to an alt' window on demand (bypasses auto-hide for this open session).", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        mcMailBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+    elseif mcMailBtn:GetParent() ~= bar then
+        mcMailBtn:SetParent(bar)
+    end
+    mcMailBtn:SetSize(134, 20)
+    mcMailBtn:ClearAllPoints()
+    mcMailBtn:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 6, 5)
+
+    local mcSuppressBtn = _G.WOWEngineMailMcSuppressButton
+    if not mcSuppressBtn then
+        mcSuppressBtn = CreateFrame("Button", "WOWEngineMailMcSuppressButton", bar, "UIPanelButtonTemplate")
+        mcSuppressBtn:SetScript("OnClick", function()
+            WOWEngineDB.suppressMastercraftMailPopup = not IsMastercraftSuppressEnabled()
+            if IsMastercraftSuppressEnabled() then
+                mcManualBypass = false
+                pcall(HookAndSuppressMastercraftMailFrame)
+            end
+            RefreshMcSuppressButtonLabel()
+            NS:Print("Mastercraft mail auto-popup suppression: " .. (IsMastercraftSuppressEnabled() and "|cff00ff00ON|r" or "|cffff9900OFF|r"))
+        end)
+        mcSuppressBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("Mastercraft Auto-Hide", 1.0, 0.85, 0.1)
+            GameTooltip:AddLine("Toggle whether Mastercraft's 'Send materials to an alt' popup is suppressed automatically when opening the mailbox.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        mcSuppressBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+    elseif mcSuppressBtn:GetParent() ~= bar then
+        mcSuppressBtn:SetParent(bar)
+    end
+    mcSuppressBtn:SetSize(134, 20)
+    mcSuppressBtn:ClearAllPoints()
+    mcSuppressBtn:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 5)
+    RefreshMcSuppressButtonLabel()
+
+    if not mailBarHooked and smf.HookScript then
+        mailBarHooked = true
+        pcall(smf.HookScript, smf, "OnShow", function()
+            if _G.WOWEngineMailActionBar then
+                AnchorMailActionBar(_G.WOWEngineMailActionBar)
+                RefreshMcSuppressButtonLabel()
+                _G.WOWEngineMailActionBar:Show()
+            end
+            pcall(HookAndSuppressMastercraftMailFrame)
+        end)
+        pcall(smf.HookScript, smf, "OnHide", function()
+            if _G.WOWEngineMailActionBar then
+                _G.WOWEngineMailActionBar:Hide()
+            end
+        end)
+    end
+
+    if smf:IsShown() then
+        bar:Show()
+    else
+        bar:Hide()
+    end
 end
 
 local btnHook = CreateFrame("Frame")
-btnHook:RegisterEvent("MAIL_SHOW")
-btnHook:SetScript("OnEvent", function()
-    EnsureMailButtons()
+pcall(btnHook.RegisterEvent, btnHook, "MAIL_SHOW")
+pcall(btnHook.RegisterEvent, btnHook, "MAIL_INBOX_UPDATE")
+pcall(btnHook.RegisterEvent, btnHook, "MAIL_CLOSED")
+btnHook:SetScript("OnEvent", function(_, event)
+    if event == "MAIL_CLOSED" then
+        mcManualBypass = false
+        if _G.WOWEngineMailActionBar then
+            _G.WOWEngineMailActionBar:Hide()
+        end
+    elseif event == "MAIL_INBOX_UPDATE" then
+        if not mcManualBypass and _G.MailFrame and _G.MailFrame:IsShown() then
+            pcall(HookAndSuppressMastercraftMailFrame, mcCachedMailFrame == nil)
+        end
+    else
+        mcManualBypass = false
+        pcall(EnsureMailButtons)
+        pcall(HookAndSuppressMastercraftMailFrame, mcCachedMailFrame == nil)
+        -- Catch Mastercraft mcFrameHolder popups created/shown asynchronously right after MAIL_SHOW
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.05, function()
+                if _G.MailFrame and _G.MailFrame:IsShown() and not mcManualBypass then
+                    pcall(HookAndSuppressMastercraftMailFrame, mcCachedMailFrame == nil)
+                end
+            end)
+            C_Timer.After(0.25, function()
+                if _G.MailFrame and _G.MailFrame:IsShown() and not mcManualBypass then
+                    pcall(HookAndSuppressMastercraftMailFrame, mcCachedMailFrame == nil)
+                end
+            end)
+        end
+    end
 end)
 
 -- Native WoW Forever / Mainline 12.x Minimap Addon Compartment callback

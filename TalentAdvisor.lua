@@ -673,10 +673,32 @@ function TA:GetActiveSpecGroup()
     return 1
 end
 
-function TA:PickBuildForPlanFocus(builds, specFocus)
-    if not builds or #builds == 0 then return nil end
+function TA:BuildCustomSpecObject(groupNum)
+    local grp = tonumber(groupNum) or TA:GetActiveSpecGroup()
+    local cName, cSrc, cUrl = "Custom Spec", "Custom", nil
+    if NS.PlanBuilder and NS.PlanBuilder.GetCustomSpecConfig then
+        cName, cSrc, cUrl = NS.PlanBuilder:GetCustomSpecConfig(grp)
+    end
+    return {
+        id = "custom",
+        isCustom = true,
+        label = (cName and cName ~= "") and cName or "Custom Spec",
+        role = "Custom",
+        weapon = "Custom Weapon & Gear Setup (Player Defined)",
+        priority = "Custom Stat Priority (Configure in /he plan)",
+        caps = { defense = 0, meleeHit = 0, spellHit = 0, critTarget = 0 },
+        order = {},
+        sourceName = (cSrc and cSrc ~= "") and cSrc or "Custom",
+        sourceUrl = (cUrl and cUrl ~= "") and cUrl or nil,
+    }
+end
+
+function TA:PickBuildForPlanFocus(builds, specFocus, groupNum)
+    if not builds or #builds == 0 then return TA:BuildCustomSpecObject(groupNum) end
     local focus = string.lower(tostring(specFocus or "pve"))
-    if focus == "pvp" then
+    if focus == "custom" then
+        return TA:BuildCustomSpecObject(groupNum)
+    elseif focus == "pvp" then
         for _, b in ipairs(builds) do
             if string.lower(b.role or "") == "pvp" or string.find(string.lower(b.id or ""), "pvp", 1, true) then
                 return b
@@ -702,10 +724,10 @@ end
 function TA:ApplyPlanFocus(specFocus, metaSource, groupNum)
     NS:EnsureDB()
     local builds = TA:GetPlayerClassBuilds()
-    local picked = TA:PickBuildForPlanFocus(builds, specFocus)
+    local grp = tonumber(groupNum) or TA:GetActiveSpecGroup()
+    local picked = TA:PickBuildForPlanFocus(builds, specFocus, grp)
     if not picked then return end
     local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
-    local grp = tonumber(groupNum) or TA:GetActiveSpecGroup()
     WOWEngineDB.selectedSpecs[cKey .. ":" .. tostring(grp)] = picked.id
     if grp == 1 then
         WOWEngineDB.selectedSpecs[cKey] = picked.id
@@ -713,6 +735,9 @@ function TA:ApplyPlanFocus(specFocus, metaSource, groupNum)
     TA:UpdateTalentHighlight()
     if TA.fullTreeFrame and TA.fullTreeFrame:IsShown() then
         pcall(function() TA:RefreshFullTreePreview() end)
+    end
+    if NS.GuideReferenceUI and NS.GuideReferenceUI.frame and NS.GuideReferenceUI.frame:IsShown() then
+        pcall(function() NS.GuideReferenceUI:Refresh() end)
     end
     if NS.StatCapsUI and NS.StatCapsUI.Refresh then NS.StatCapsUI:Refresh() end
 end
@@ -723,6 +748,9 @@ function TA:GetSelectedBuild(forGroup)
     local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
     local grp = tonumber(forGroup) or TA:GetActiveSpecGroup()
     local savedId = WOWEngineDB.selectedSpecs and (WOWEngineDB.selectedSpecs[cKey .. ":" .. tostring(grp)] or (grp == 1 and WOWEngineDB.selectedSpecs[cKey] or nil))
+    if savedId == "custom" then
+        return TA:BuildCustomSpecObject(grp)
+    end
     if savedId then
         for _, b in ipairs(builds) do
             if b.id == savedId then return b end
@@ -731,12 +759,12 @@ function TA:GetSelectedBuild(forGroup)
     if NS.PlanBuilder and NS.PlanBuilder.GetPlanForGroup then
         local planFocus = NS.PlanBuilder:GetPlanForGroup(grp)
         if planFocus then
-            return TA:PickBuildForPlanFocus(builds, planFocus) or builds[1]
+            return TA:PickBuildForPlanFocus(builds, planFocus, grp) or builds[1]
         end
     end
     local planFocus = WOWEngineDB.userPlan and WOWEngineDB.userPlan.specFocus
     if planFocus then
-        return TA:PickBuildForPlanFocus(builds, planFocus) or builds[1]
+        return TA:PickBuildForPlanFocus(builds, planFocus, grp) or builds[1]
     end
     return builds[1]
 end
@@ -748,14 +776,20 @@ function TA:CycleBuild(delta, forGroup)
     local grp = tonumber(forGroup) or TA:GetActiveSpecGroup()
     local cur = TA:GetSelectedBuild(grp)
     local step = delta or 1
+
+    -- Include Custom Spec in the cycle list so players can smoothly switch to and from Custom without nil errors
+    local cycleList = {}
+    for _, b in ipairs(builds) do table.insert(cycleList, b) end
+    table.insert(cycleList, TA:BuildCustomSpecObject(grp))
+
     local nextIdx = 1
-    for i, b in ipairs(builds) do
-        if b.id == cur.id then
-            nextIdx = ((i - 1 + step) % #builds) + 1
+    for i, b in ipairs(cycleList) do
+        if b.id == (cur and cur.id) then
+            nextIdx = ((i - 1 + step) % #cycleList) + 1
             break
         end
     end
-    local picked = builds[nextIdx]
+    local picked = cycleList[nextIdx]
     local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
     WOWEngineDB.selectedSpecs[cKey .. ":" .. tostring(grp)] = picked.id
     if grp == 1 then
@@ -765,6 +799,9 @@ function TA:CycleBuild(delta, forGroup)
     TA:UpdateTalentHighlight()
     if TA.fullTreeFrame and TA.fullTreeFrame:IsShown() then
         pcall(function() TA:RefreshFullTreePreview() end)
+    end
+    if NS.GuideReferenceUI and NS.GuideReferenceUI.frame and NS.GuideReferenceUI.frame:IsShown() then
+        pcall(function() NS.GuideReferenceUI:Refresh() end)
     end
     if NS.StatCapsUI and NS.StatCapsUI.Refresh then NS.StatCapsUI:Refresh() end
 end
@@ -2012,6 +2049,55 @@ end
 TA.fullTreeFrame = nil
 TA.fullTreeGroup = nil
 
+-- Official WoW Forever (Interface 16001) 3-tree metadata (spec name, icon, Blizzard 4-quadrant tree art)
+local CLASS_TREE_META = {
+    WARRIOR = {
+        { name = "Arms",       icon = "Interface\\Icons\\Ability_Rogue_Eviscerate",      bgFile = "WarriorArms" },
+        { name = "Fury",       icon = "Interface\\Icons\\Ability_Warrior_InnerRage",     bgFile = "WarriorFury" },
+        { name = "Protection", icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance", bgFile = "WarriorProtection" },
+    },
+    PALADIN = {
+        { name = "Holy",        icon = "Interface\\Icons\\Spell_Holy_HolyBolt",          bgFile = "PaladinHoly" },
+        { name = "Protection",  icon = "Interface\\Icons\\Spell_Holy_DevotionAura",      bgFile = "PaladinProtection" },
+        { name = "Retribution", icon = "Interface\\Icons\\Spell_Holy_AuraOfLight",       bgFile = "PaladinCombat" },
+    },
+    HUNTER = {
+        { name = "Beast Mastery", icon = "Interface\\Icons\\Ability_Hunter_BeastTaming", bgFile = "HunterBeastMastery" },
+        { name = "Marksmanship",  icon = "Interface\\Icons\\Ability_Marksmanship",       bgFile = "HunterMarksmanship" },
+        { name = "Survival",      icon = "Interface\\Icons\\Ability_Hunter_SwiftStrike", bgFile = "HunterSurvival" },
+    },
+    ROGUE = {
+        { name = "Assassination", icon = "Interface\\Icons\\Ability_Rogue_Eviscerate",   bgFile = "RogueAssassination" },
+        { name = "Combat",        icon = "Interface\\Icons\\Ability_BackStab",           bgFile = "RogueCombat" },
+        { name = "Subtlety",      icon = "Interface\\Icons\\Ability_Stealth",            bgFile = "RogueSubtlety" },
+    },
+    PRIEST = {
+        { name = "Discipline", icon = "Interface\\Icons\\Spell_Holy_WordFortitude",      bgFile = "PriestDiscipline" },
+        { name = "Holy",       icon = "Interface\\Icons\\Spell_Holy_Guardianspirit",     bgFile = "PriestHoly" },
+        { name = "Shadow",     icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain",   bgFile = "PriestShadow" },
+    },
+    SHAMAN = {
+        { name = "Elemental",   icon = "Interface\\Icons\\Spell_Nature_Lightning",       bgFile = "ShamanElementalCombat" },
+        { name = "Enhancement", icon = "Interface\\Icons\\Spell_Nature_LightningShield", bgFile = "ShamanEnhancement" },
+        { name = "Restoration", icon = "Interface\\Icons\\Spell_Nature_MagicImmunity",   bgFile = "ShamanRestoration" },
+    },
+    MAGE = {
+        { name = "Arcane", icon = "Interface\\Icons\\Spell_Holy_MagicalSentry",          bgFile = "MageArcane" },
+        { name = "Fire",   icon = "Interface\\Icons\\Spell_Fire_FireBolt02",             bgFile = "MageFire" },
+        { name = "Frost",  icon = "Interface\\Icons\\Spell_Frost_FrostBolt02",           bgFile = "MageFrost" },
+    },
+    WARLOCK = {
+        { name = "Affliction",  icon = "Interface\\Icons\\Spell_Shadow_DeathCoil",       bgFile = "WarlockCurses" },
+        { name = "Demonology",  icon = "Interface\\Icons\\Spell_Shadow_Metamorphosis",   bgFile = "WarlockSummoning" },
+        { name = "Destruction", icon = "Interface\\Icons\\Spell_Shadow_RainOfFire",      bgFile = "WarlockDestruction" },
+    },
+    DRUID = {
+        { name = "Balance",     icon = "Interface\\Icons\\Spell_Nature_StarFall",        bgFile = "DruidBalance" },
+        { name = "Feral",       icon = "Interface\\Icons\\Ability_Racial_BearForm",      bgFile = "DruidFeralCombat" },
+        { name = "Restoration", icon = "Interface\\Icons\\Spell_Nature_HealingTouch",    bgFile = "DruidRestoration" },
+    },
+}
+
 local function SetColorTexSafe(tex, r, g, b, a)
     if tex.SetColorTexture then
         tex:SetColorTexture(r, g, b, a)
@@ -2021,24 +2107,165 @@ local function SetColorTexSafe(tex, r, g, b, a)
     end
 end
 
+local function GetClassTreeMeta(classToken, tabIdx, liveTabName, liveBgFile)
+    local classTbl = CLASS_TREE_META[classToken or "WARRIOR"]
+    local base = classTbl and classTbl[tabIdx] or nil
+    local name = (liveTabName and liveTabName ~= "" and liveTabName ~= ("Tab " .. tostring(tabIdx))) and liveTabName
+        or (base and base.name)
+        or ("Tree " .. tostring(tabIdx))
+    local icon = (base and base.icon) or "Interface\\Icons\\INV_Misc_QuestionMark"
+    local bgFile = (liveBgFile and liveBgFile ~= "") and liveBgFile or (base and base.bgFile) or nil
+
+    -- Try live specialization icon/name if client exposes GetSpecializationInfoForClassID
+    if C_SpecializationInfo and C_SpecializationInfo.GetSpecializationInfo then
+        local ok, _, spName, _, spIcon = pcall(C_SpecializationInfo.GetSpecializationInfo, tabIdx)
+        if ok then
+            if (not liveTabName or liveTabName == "") and type(spName) == "string" and spName ~= "" and not (C and C.IsSecret and C.IsSecret(spName)) then
+                name = spName
+            end
+            if spIcon and spIcon ~= "" then
+                icon = spIcon
+            end
+        end
+    elseif GetSpecializationInfo then
+        local ok, _, spName, _, spIcon = pcall(GetSpecializationInfo, tabIdx)
+        if ok then
+            if (not liveTabName or liveTabName == "") and type(spName) == "string" and spName ~= "" and not (C and C.IsSecret and C.IsSecret(spName)) then
+                name = spName
+            end
+            if spIcon and spIcon ~= "" then
+                icon = spIcon
+            end
+        end
+    end
+
+    return name, icon, bgFile
+end
+
 local function ApplyBlizzardTreeBackground(panel, bgFile)
     if not panel or not panel.bgQuads then return end
+    if panel.bgBase then
+        SetColorTexSafe(panel.bgBase, 0.04, 0.08, 0.16, 0.96)
+    end
     if bgFile and type(bgFile) == "string" and bgFile ~= "" then
         local base = "Interface\\TalentFrame\\" .. bgFile
-        panel.bgQuads.tl:SetTexture(base .. "-TopLeft")
-        panel.bgQuads.tr:SetTexture(base .. "-TopRight")
-        panel.bgQuads.bl:SetTexture(base .. "-BottomLeft")
-        panel.bgQuads.br:SetTexture(base .. "-BottomRight")
-        panel.bgQuads.tl:SetVertexColor(0.85, 0.85, 0.90, 0.88)
-        panel.bgQuads.tr:SetVertexColor(0.85, 0.85, 0.90, 0.88)
-        panel.bgQuads.bl:SetVertexColor(0.85, 0.85, 0.90, 0.88)
-        panel.bgQuads.br:SetVertexColor(0.85, 0.85, 0.90, 0.88)
-    else
-        SetColorTexSafe(panel.bgQuads.tl, 0.04, 0.08, 0.16, 0.92)
-        SetColorTexSafe(panel.bgQuads.tr, 0.04, 0.08, 0.16, 0.92)
-        SetColorTexSafe(panel.bgQuads.bl, 0.03, 0.06, 0.13, 0.92)
-        SetColorTexSafe(panel.bgQuads.br, 0.03, 0.06, 0.13, 0.92)
+        local ok = pcall(function()
+            panel.bgQuads.tl:SetTexture(base .. "-TopLeft")
+            panel.bgQuads.tr:SetTexture(base .. "-TopRight")
+            panel.bgQuads.bl:SetTexture(base .. "-BottomLeft")
+            panel.bgQuads.br:SetTexture(base .. "-BottomRight")
+            panel.bgQuads.tl:SetVertexColor(0.85, 0.87, 0.92, 0.90)
+            panel.bgQuads.tr:SetVertexColor(0.85, 0.87, 0.92, 0.90)
+            panel.bgQuads.bl:SetVertexColor(0.85, 0.87, 0.92, 0.90)
+            panel.bgQuads.br:SetVertexColor(0.85, 0.87, 0.92, 0.90)
+            panel.bgQuads.tl:Show()
+            panel.bgQuads.tr:Show()
+            panel.bgQuads.bl:Show()
+            panel.bgQuads.br:Show()
+        end)
+        if ok then return end
     end
+    panel.bgQuads.tl:Hide()
+    panel.bgQuads.tr:Hide()
+    panel.bgQuads.bl:Hide()
+    panel.bgQuads.br:Hide()
+end
+
+-- Resolve icon texture & spellID for any C_Traits node (works for BOTH picked AND unpicked nodes!)
+local function ResolveModernNodeIconAndSpell(configID, node, liveBtnIconMap)
+    local iconTex = nil
+    local spellID = nil
+
+    if node and node.nodeID and liveBtnIconMap and liveBtnIconMap[node.nodeID] then
+        iconTex = liveBtnIconMap[node.nodeID].icon
+        spellID = liveBtnIconMap[node.nodeID].spellID
+    end
+
+    if node and type(node.nodeInfo) == "table" and configID and C_Traits and C_Traits.GetEntryInfo and C_Traits.GetDefinitionInfo then
+        local entryID = (type(node.nodeInfo.activeEntry) == "table" and node.nodeInfo.activeEntry.entryID)
+            or (type(node.nodeInfo.entryIDs) == "table" and node.nodeInfo.entryIDs[1])
+            or nil
+        if entryID then
+            local okE, ei = pcall(C_Traits.GetEntryInfo, configID, entryID)
+            if okE and type(ei) == "table" and ei.definitionID then
+                local okD, di = pcall(C_Traits.GetDefinitionInfo, ei.definitionID)
+                if okD and type(di) == "table" then
+                    if di.overrideIcon and di.overrideIcon ~= 0 then
+                        iconTex = di.overrideIcon
+                    end
+                    if di.spellID and di.spellID > 0 then
+                        spellID = di.spellID
+                        if not iconTex then
+                            if C_Spell and C_Spell.GetSpellTexture then
+                                local okTx, tx = pcall(C_Spell.GetSpellTexture, spellID)
+                                if okTx and tx then iconTex = tx end
+                            elseif GetSpellTexture then
+                                local okTx, tx = pcall(GetSpellTexture, spellID)
+                                if okTx and tx then iconTex = tx end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return iconTex or "Interface\\Icons\\INV_Misc_QuestionMark", spellID
+end
+
+-- Read-only harvest of live icon/spellID from open PlayerSpellsFrame buttons (nil-safe when closed)
+local function BuildLiveButtonIconMap()
+    local map = {}
+    local parent = TA:GetTalentParentFrame()
+    local talentsFrame = parent and parent.TalentsFrame
+    if not talentsFrame then return map end
+    for _, btn in ipairs(CollectModernTalentButtons(talentsFrame)) do
+        local _, nodeID = GetButtonTalentMeta(btn, talentsFrame)
+        if nodeID then
+            local tex = nil
+            if btn.Icon and btn.Icon.GetTexture then
+                local okT, t = pcall(btn.Icon.GetTexture, btn.Icon)
+                if okT and t then tex = t end
+            end
+            local sid = nil
+            if btn.GetSpellID then
+                local okS, s = pcall(btn.GetSpellID, btn)
+                if okS and s then sid = s end
+            end
+            if tex or sid then
+                map[nodeID] = { icon = tex, spellID = sid }
+            end
+        end
+    end
+    return map
+end
+
+-- Compute bonus talent points above normal (Level - 9) if WoW Forever Legacy talent points are active
+local function ComputeBonusTalentPointOffset(totalSpentLive)
+    local lv = (UnitLevel and tonumber(UnitLevel("player"))) or 1
+    if lv < 10 then return 0 end
+    local expected = math.max(0, lv - 9)
+    local unspent = 0
+    if NS.PointNagBanner and NS.PointNagBanner.GetUnspentPoints then
+        local ok, tPts = pcall(function() return NS.PointNagBanner:GetUnspentPoints() end)
+        if ok and type(tPts) == "number" then unspent = tPts end
+    elseif UnitCharacterPoints then
+        local ok, pts = pcall(UnitCharacterPoints, "player")
+        if ok and type(pts) == "number" then unspent = pts end
+    end
+    local totalAvail = (tonumber(totalSpentLive) or 0) + unspent
+    if totalAvail > expected then
+        return totalAvail - expected
+    end
+    return 0
+end
+
+local function FormatLevelTag(startLv, endLv)
+    if not startLv or startLv <= 0 then return nil end
+    if not endLv or endLv <= startLv then
+        return "L" .. tostring(startLv)
+    end
+    return string.format("L%d-%d", startLv, endLv)
 end
 
 local function AcquirePreviewArrow(panel, arrowIdx)
@@ -2049,7 +2276,7 @@ local function AcquirePreviewArrow(panel, arrowIdx)
         a.line1 = panel:CreateTexture(nil, "ARTWORK")
         a.line2 = panel:CreateTexture(nil, "ARTWORK")
         a.head = panel:CreateTexture(nil, "OVERLAY")
-        a.head:SetSize(8, 8)
+        a.head:SetSize(7, 7)
         panel.arrows[arrowIdx] = a
     end
     return a
@@ -2065,39 +2292,36 @@ local function DrawPreviewPrereqArrow(panel, arrowIdx, x1, y1, x2, y2, r, g, b, 
     SetColorTexSafe(a.head, r, g, b, alpha)
 
     if math.abs(x1 - x2) < 2 then
-        -- Straight vertical arrow
         local topY = math.max(y1, y2) - 18
         local botY = math.min(y1, y2) + 18
         local h = math.max(4, topY - botY)
-        a.line1:SetSize(4, h)
+        a.line1:SetSize(3, h)
         a.line1:SetPoint("TOP", panel, "TOPLEFT", x1, topY)
         a.line1:Show()
         a.line2:Hide()
         a.head:SetPoint("CENTER", panel, "TOPLEFT", x2, botY + 2)
         a.head:Show()
     elseif math.abs(y1 - y2) < 2 then
-        -- Straight horizontal arrow
         local leftX = math.min(x1, x2) + 18
         local rightX = math.max(x1, x2) - 18
         local w = math.max(4, rightX - leftX)
-        a.line1:SetSize(w, 4)
+        a.line1:SetSize(w, 3)
         a.line1:SetPoint("LEFT", panel, "TOPLEFT", leftX, y1)
         a.line1:Show()
         a.line2:Hide()
         a.head:SetPoint("CENTER", panel, "TOPLEFT", (x2 > x1) and (rightX - 2) or (leftX + 2), y2)
         a.head:Show()
     else
-        -- L-shaped connector (horizontal then vertical)
         local leftX = math.min(x1, x2)
         local w = math.max(4, math.abs(x2 - x1))
-        a.line1:SetSize(w, 4)
+        a.line1:SetSize(w, 3)
         a.line1:SetPoint("LEFT", panel, "TOPLEFT", leftX, y1)
         a.line1:Show()
 
         local topY = math.max(y1, y2)
         local botY = math.min(y1, y2) + 18
         local h = math.max(4, topY - botY)
-        a.line2:SetSize(4, h)
+        a.line2:SetSize(3, h)
         a.line2:SetPoint("TOP", panel, "TOPLEFT", x2, topY)
         a.line2:Show()
 
@@ -2125,11 +2349,10 @@ local function AcquirePreviewSlot(panel, slotIdx)
         slotBorder:SetPoint("BOTTOMRIGHT", 11, -11)
         btn.slotBorder = slotBorder
 
-        -- Crisp gold/green frame border for planned talents
+        -- Crisp green (learned) / gold (planned) / dark (unpicked) border frame
         local edge = {}
         local function mkEdge()
-            local e = btn:CreateTexture(nil, "OVERLAY")
-            return e
+            return btn:CreateTexture(nil, "OVERLAY")
         end
         edge.t = mkEdge(); edge.t:SetPoint("TOPLEFT", 0, 0); edge.t:SetPoint("TOPRIGHT", 0, 0); edge.t:SetHeight(2)
         edge.b = mkEdge(); edge.b:SetPoint("BOTTOMLEFT", 0, 0); edge.b:SetPoint("BOTTOMRIGHT", 0, 0); edge.b:SetHeight(2)
@@ -2137,6 +2360,7 @@ local function AcquirePreviewSlot(panel, slotIdx)
         edge.r = mkEdge(); edge.r:SetPoint("TOPRIGHT", 0, 0); edge.r:SetPoint("BOTTOMRIGHT", 0, 0); edge.r:SetWidth(2)
         btn.edges = edge
 
+        -- Bottom-right rank counter pill (e.g. 5/5)
         local rankBg = btn:CreateTexture(nil, "OVERLAY")
         SetColorTexSafe(rankBg, 0.0, 0.0, 0.0, 0.88)
         rankBg:SetSize(26, 13)
@@ -2148,6 +2372,19 @@ local function AcquirePreviewSlot(panel, slotIdx)
         local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
         pcall(rankTxt.SetFont, rankTxt, fontPath, 10, "OUTLINE")
         btn.rankTxt = rankTxt
+
+        -- Top compact level milestone pill (e.g. L10-14) for planned picks
+        local lvlBg = btn:CreateTexture(nil, "OVERLAY")
+        SetColorTexSafe(lvlBg, 0.03, 0.09, 0.22, 0.92)
+        lvlBg:SetSize(42, 12)
+        lvlBg:SetPoint("BOTTOM", btn, "TOP", 0, 1)
+        btn.lvlBg = lvlBg
+
+        local lvlTxt = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        lvlTxt:SetPoint("CENTER", lvlBg, "CENTER", 0, 0)
+        pcall(lvlTxt.SetFont, lvlTxt, fontPath, 8, "OUTLINE")
+        lvlTxt:SetTextColor(1.0, 0.85, 0.15, 1.0)
+        btn.lvlTxt = lvlTxt
 
         btn:SetScript("OnEnter", function(self)
             if not GameTooltip then return end
@@ -2162,13 +2399,28 @@ local function AcquirePreviewSlot(panel, slotIdx)
             end
             if not showedBlizz then
                 GameTooltip:AddLine(tostring(self.talentName or "Talent"), 1.0, 0.85, 0.1)
-                GameTooltip:AddLine(string.format("Live Rank: %d / %d", self.curRank or 0, self.maxRank or 1), 0.9, 0.9, 0.9)
             end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(string.format("|cffaaaaaaRow %d, Col %d  |  Live Rank: %d/%d|r",
+                tonumber(self.gridRow) or 1, tonumber(self.gridCol) or 1,
+                tonumber(self.curRank) or 0, tonumber(self.maxRank) or 1), 0.85, 0.85, 0.85)
             if self.plannedRank and self.plannedRank > 0 then
-                GameTooltip:AddLine(" ")
-                local stepStr = (self.planStep and self.planStep > 0) and (" (Step #" .. tostring(self.planStep) .. ")") or ""
-                GameTooltip:AddLine(string.format("|cff00aeffWOWEngine Spec Plan:|r Target |cffffd100%d/%d|r%s",
-                    self.plannedRank, self.maxRank or 1, stepStr), 1, 1, 1)
+                local stepStr = (self.planStep and self.planStep > 0) and ("Step #" .. tostring(self.planStep)) or "Planned"
+                local lvlNote = ""
+                if self.startLv and self.startLv > 0 then
+                    if self.endLv and self.endLv > self.startLv then
+                        lvlNote = string.format("  |  Levels %d-%d", self.startLv, self.endLv)
+                    else
+                        lvlNote = string.format("  |  Level %d", self.startLv)
+                    end
+                end
+                GameTooltip:AddLine(string.format("|cff00aeffWOWEngine Plan:|r Target |cffffd100%d/%d|r  (%s%s)",
+                    self.plannedRank, self.maxRank or 1, stepStr, lvlNote), 1, 1, 1)
+                if self.legacyShift and self.legacyShift > 0 then
+                    GameTooltip:AddLine(string.format("|cff00ff00(Adjusted -%d Lv for bonus Legacy talent points)|r", self.legacyShift), 0.7, 1.0, 0.7)
+                end
+            else
+                GameTooltip:AddLine("|cff888888Not selected in this build pre-load.|r", 0.65, 0.65, 0.65)
             end
             GameTooltip:Show()
         end)
@@ -2181,6 +2433,47 @@ local function AcquirePreviewSlot(panel, slotIdx)
     return btn
 end
 
+local function ApplyPreviewSlotVisuals(btn, curRank, maxRank, plannedRank, levelTag)
+    curRank = tonumber(curRank) or 0
+    maxRank = math.max(1, tonumber(maxRank) or 1)
+    plannedRank = tonumber(plannedRank) or 0
+
+    if plannedRank > 0 then
+        if btn.icon.SetDesaturated then btn.icon:SetDesaturated(false) end
+        btn.icon:SetVertexColor(1, 1, 1, 1)
+        local isDone = (curRank >= plannedRank)
+        local er, eg, eb = isDone and 0.15 or 1.0, isDone and 0.95 or 0.84, isDone and 0.25 or 0.10
+        for _, e in pairs(btn.edges) do SetColorTexSafe(e, er, eg, eb, 1.0); e:Show() end
+        btn.rankTxt:SetText(string.format("%s%d/%d|r", isDone and "|cff00ff00" or "|cffffd100", plannedRank, maxRank))
+        if levelTag and levelTag ~= "" then
+            btn.lvlTxt:SetText(levelTag)
+            local w = (btn.lvlTxt.GetStringWidth and btn.lvlTxt:GetStringWidth()) or 30
+            btn.lvlBg:SetWidth(math.max(24, math.min(48, math.ceil(w) + 8)))
+            btn.lvlBg:Show()
+            btn.lvlTxt:Show()
+        else
+            btn.lvlBg:Hide()
+            btn.lvlTxt:Hide()
+        end
+    elseif curRank > 0 then
+        -- Learned talent (e.g. Custom Spec or off-plan point): full color + green border
+        if btn.icon.SetDesaturated then btn.icon:SetDesaturated(false) end
+        btn.icon:SetVertexColor(1, 1, 1, 1)
+        for _, e in pairs(btn.edges) do SetColorTexSafe(e, 0.15, 0.95, 0.25, 0.95); e:Show() end
+        btn.rankTxt:SetText(string.format("|cff00ff00%d/%d|r", curRank, maxRank))
+        btn.lvlBg:Hide()
+        btn.lvlTxt:Hide()
+    else
+        -- Unpicked talent: desaturated/dimmed with subtle dark border
+        if btn.icon.SetDesaturated then btn.icon:SetDesaturated(true) end
+        btn.icon:SetVertexColor(0.46, 0.46, 0.48, 0.84)
+        for _, e in pairs(btn.edges) do SetColorTexSafe(e, 0.16, 0.20, 0.28, 0.85); e:Show() end
+        btn.rankTxt:SetText(string.format("|cff7777770/%d|r", maxRank))
+        btn.lvlBg:Hide()
+        btn.lvlTxt:Hide()
+    end
+end
+
 function TA:RefreshFullTreePreview(buildOverride, groupOverride)
     local f = TA.fullTreeFrame
     if not f then return end
@@ -2190,71 +2483,152 @@ function TA:RefreshFullTreePreview(buildOverride, groupOverride)
     local build = buildOverride or TA:GetSelectedBuild(grp)
     if not build then return end
 
+    local _, classToken = UnitClass("player")
     local planTag = (NS.PlanBuilder and NS.PlanBuilder.GetPlanDisplayLabel) and NS.PlanBuilder:GetPlanDisplayLabel(grp) or "Spec Pre-Load"
     local grpLabel = (grp == 2) and "Secondary Spec (Group 2)" or "Primary Spec (Group 1)"
     f.title:SetText(string.format("|cff00aeffWOWEngine Full Talent Tree|r — |cffffd100%s|r", tostring(build.label or "Spec")))
-    f.sub:SetText(string.format("%s  |  Plan Focus: |cff00ff00%s|r  |  Hover any talent for full Blizzard tooltip", grpLabel, planTag))
-
-    -- Build planned target rank lookup from build.order
-    local plannedByTabName = { [1] = {}, [2] = {}, [3] = {} }
-    local plannedStepByTabName = { [1] = {}, [2] = {}, [3] = {} }
-    for stepIdx, step in ipairs(build.order or {}) do
-        local tabIdx, wantName, wantRank = step[1], string.lower(tostring(step[2] or "")), tonumber(step[3]) or 1
-        if plannedByTabName[tabIdx] then
-            plannedByTabName[tabIdx][wantName] = math.max(plannedByTabName[tabIdx][wantName] or 0, wantRank)
-            if not plannedStepByTabName[tabIdx][wantName] then
-                plannedStepByTabName[tabIdx][wantName] = stepIdx
-            end
-        end
+    f.sub:SetText(string.format("%s  |  Focus: |cff00ff00%s|r  |  7x4 Live Tree Map (Hover for Blizzard tooltip & Lv milestone)", grpLabel, planTag))
+    if f.sourceBadge and NS.PlanBuilder and NS.PlanBuilder.GetSourceInfo then
+        f.sourceBadge:SetSource(NS.PlanBuilder:GetSourceInfo(grp, build))
     end
 
-    local function lookupPlanned(tabIdx, talentName, maxRank)
-        local map = plannedByTabName[tabIdx]
-        if not map or not talentName then return 0, nil end
-        local low = string.lower(talentName)
-        if map[low] then
-            return math.min(map[low], maxRank or 1), plannedStepByTabName[tabIdx][low]
-        end
-        for wantKey, wantVal in pairs(map) do
-            if string.find(low, wantKey, 1, true) then
-                return math.min(wantVal, maxRank or 1), plannedStepByTabName[tabIdx][wantKey]
-            end
-        end
-        return 0, nil
-    end
-
+    -- Gather live talent snapshot FIRST (Classic 3-tab OR WoW Forever C_Traits) so we know exact live spent & maxRanks
     local hasClassic = false
     local tabSnaps = {}
+    local totalLiveSpent = 0
     if GetNumTalents and GetTalentInfo then
         for tabIdx = 1, 3 do
             local snap = SnapshotClassicTab(tabIdx)
             if snap then
                 tabSnaps[tabIdx] = snap
                 hasClassic = true
+                totalLiveSpent = totalLiveSpent + (snap.pointsSpent or 0)
             end
         end
     end
 
+    local modernNodes = {}
+    local modernConfigID = nil
+    local liveBtnIconMap = nil
+    if not hasClassic then
+        modernNodes = CollectModernTreeSnapshot()
+        local parent = TA:GetTalentParentFrame()
+        modernConfigID = GetActiveTraitConfigID(parent and parent.TalentsFrame)
+        liveBtnIconMap = BuildLiveButtonIconMap()
+        for _, n in ipairs(modernNodes) do
+            totalLiveSpent = totalLiveSpent + (tonumber(n.curRank) or 0)
+        end
+    end
+
+    -- Compute Legacy bonus point offset (0 on standard leveling; shifts Lv milestones earlier if Legacy talent points exist)
+    local legacyShift = ComputeBonusTalentPointOffset(totalLiveSpent)
+
+    -- Precompute cumulative level milestones for every step in build.order (starting at Level 10, adjusted for Legacy bonus)
+    local plannedByTabName = { [1] = {}, [2] = {}, [3] = {} }
+    local cumPts = 0
+    local prevRankByKey = {}
+    for stepIdx, step in ipairs(build.order or {}) do
+        local tabIdx = tonumber(step[1]) or 1
+        local rawName = tostring(step[2] or "")
+        local lowName = string.lower(rawName)
+        local wantRank = tonumber(step[3]) or 1
+        if plannedByTabName[tabIdx] then
+            local maxClamp = wantRank
+            if hasClassic and tabSnaps[tabIdx] then
+                local mt = MatchClassicTalentByName(tabSnaps[tabIdx], rawName)
+                if mt and mt.maxRank then maxClamp = math.min(wantRank, mt.maxRank) end
+            elseif #modernNodes > 0 then
+                local mn = MatchModernNodeByName(modernNodes, rawName, tabIdx)
+                if mn and mn.maxRank then maxClamp = math.min(wantRank, mn.maxRank) end
+            end
+
+            local rkKey = tabIdx .. ":" .. lowName
+            local prevR = prevRankByKey[rkKey] or 0
+            local added = math.max(0, maxClamp - prevR)
+            prevRankByKey[rkKey] = prevR + added
+
+            local startLv, endLv = nil, nil
+            if added > 0 then
+                local sPt = cumPts + 1
+                local ePt = cumPts + added
+                startLv = math.max(1, (9 + sPt) - legacyShift)
+                endLv = math.max(startLv, (9 + ePt) - legacyShift)
+                cumPts = ePt
+            end
+
+            local existing = plannedByTabName[tabIdx][lowName]
+            if not existing then
+                plannedByTabName[tabIdx][lowName] = {
+                    rank = maxClamp,
+                    step = stepIdx,
+                    startLv = startLv,
+                    endLv = endLv,
+                }
+            else
+                existing.rank = math.max(existing.rank, maxClamp)
+                if endLv then existing.endLv = math.max(existing.endLv or endLv, endLv) end
+            end
+        end
+    end
+
+    local function lookupPlanned(tabIdx, talentNames, maxRank)
+        local map = plannedByTabName[tabIdx]
+        if not map then return 0, nil, nil, nil end
+        local list = (type(talentNames) == "table") and talentNames or { talentNames }
+        for _, nm in ipairs(list) do
+            if type(nm) == "string" and nm ~= "" then
+                local low = string.lower(nm)
+                local rec = map[low]
+                if rec then
+                    return math.min(rec.rank, maxRank or rec.rank), rec.step, rec.startLv, rec.endLv
+                end
+            end
+        end
+        for _, nm in ipairs(list) do
+            if type(nm) == "string" and nm ~= "" then
+                local low = string.lower(nm)
+                for wantKey, rec in pairs(map) do
+                    if string.find(low, wantKey, 1, true) then
+                        return math.min(rec.rank, maxRank or rec.rank), rec.step, rec.startLv, rec.endLv
+                    end
+                end
+            end
+        end
+        return 0, nil, nil, nil
+    end
+
     local splitCounts = { 0, 0, 0 }
+    local spentCounts = { 0, 0, 0 }
+
+    -- Grid geometry inside each 254x448 panel (7 rows x 4 cols with room for L10-14 top pills & 5/5 bottom-right badges)
+    local function GridXY(row, col)
+        local c = math.max(1, math.min(4, tonumber(col) or 1))
+        local r = math.max(1, math.min(7, tonumber(row) or 1))
+        local cx = 37 + (c - 1) * 60
+        local cy = -58 - (r - 1) * 58
+        return cx, cy
+    end
 
     if hasClassic then
         for tabIdx = 1, 3 do
             local panel = f.panels[tabIdx]
             local snap = tabSnaps[tabIdx]
-            ApplyBlizzardTreeBackground(panel, snap and snap.bgFile or nil)
+            local specName, specIcon, bgFile = GetClassTreeMeta(classToken, tabIdx, GetClassicTabName(tabIdx), snap and snap.bgFile or nil)
+            ApplyBlizzardTreeBackground(panel, bgFile)
+            panel.hdrIcon:SetTexture(specIcon)
 
             local slotUsed = 0
             local arrowUsed = 0
             local plannedSum = 0
+            local spentSum = snap and snap.pointsSpent or 0
 
             if snap then
                 local posCache = {}
                 for _, t in ipairs(snap.talents) do
-                    local plannedR, planStep = lookupPlanned(tabIdx, t.name, t.maxRank)
+                    local plannedR, planStep, startLv, endLv = lookupPlanned(tabIdx, t.name, t.maxRank)
                     plannedSum = plannedSum + plannedR
 
-                    local cx = 36 + (math.max(1, math.min(4, t.col)) - 1) * 58
-                    local cy = -48 - (math.max(1, math.min(7, t.tier)) - 1) * 54
+                    local cx, cy = GridXY(t.tier, t.col)
                     posCache[t.tier .. ":" .. t.col] = { x = cx, y = cy, planned = plannedR, cur = t.curRank, max = t.maxRank }
 
                     slotUsed = slotUsed + 1
@@ -2271,28 +2645,16 @@ function TA:RefreshFullTreePreview(buildOverride, groupOverride)
                     btn.maxRank = t.maxRank
                     btn.plannedRank = plannedR
                     btn.planStep = planStep
+                    btn.startLv = startLv
+                    btn.endLv = endLv
+                    btn.legacyShift = legacyShift
+                    btn.gridRow = t.tier
+                    btn.gridCol = t.col
 
-                    if plannedR > 0 then
-                        if btn.icon.SetDesaturated then btn.icon:SetDesaturated(false) end
-                        btn.icon:SetVertexColor(1, 1, 1, 1)
-                        local isDone = (t.curRank >= plannedR)
-                        local er, eg, eb = isDone and 0.15 or 1.0, isDone and 0.95 or 0.84, isDone and 0.25 or 0.10
-                        for _, e in pairs(btn.edges) do SetColorTexSafe(e, er, eg, eb, 1.0); e:Show() end
-                        if isDone then
-                            btn.rankTxt:SetText(string.format("|cff00ff00%d/%d|r", plannedR, t.maxRank))
-                        else
-                            btn.rankTxt:SetText(string.format("|cffffd100%d/%d|r", plannedR, t.maxRank))
-                        end
-                    else
-                        if btn.icon.SetDesaturated then btn.icon:SetDesaturated(true) end
-                        btn.icon:SetVertexColor(0.55, 0.55, 0.55, 0.85)
-                        for _, e in pairs(btn.edges) do e:Hide() end
-                        btn.rankTxt:SetText(string.format("|cff777777%d/%d|r", t.curRank, t.maxRank))
-                    end
+                    ApplyPreviewSlotVisuals(btn, t.curRank, t.maxRank, plannedR, FormatLevelTag(startLv, endLv))
                     btn:Show()
                 end
 
-                -- Draw prerequisite arrows
                 for _, t in ipairs(snap.talents) do
                     local childPos = posCache[t.tier .. ":" .. t.col]
                     if childPos and t.prereqs then
@@ -2300,13 +2662,15 @@ function TA:RefreshFullTreePreview(buildOverride, groupOverride)
                             local parPos = posCache[pr.tier .. ":" .. pr.col]
                             if parPos then
                                 arrowUsed = arrowUsed + 1
-                                local ar, ag, ab, aa = 0.45, 0.45, 0.45, 0.65
+                                local ar, ag, ab, aa = 0.42, 0.48, 0.58, 0.55
                                 if childPos.planned > 0 then
                                     if childPos.cur >= childPos.planned then
-                                        ar, ag, ab, aa = 0.15, 0.95, 0.25, 0.95
+                                        ar, ag, ab, aa = 0.15, 0.95, 0.25, 0.92
                                     else
-                                        ar, ag, ab, aa = 1.0, 0.84, 0.10, 0.95
+                                        ar, ag, ab, aa = 1.0, 0.84, 0.10, 0.92
                                     end
+                                elseif childPos.cur > 0 then
+                                    ar, ag, ab, aa = 0.15, 0.95, 0.25, 0.85
                                 end
                                 DrawPreviewPrereqArrow(panel, arrowUsed, parPos.x, parPos.y, childPos.x, childPos.y, ar, ag, ab, aa)
                             end
@@ -2316,8 +2680,13 @@ function TA:RefreshFullTreePreview(buildOverride, groupOverride)
             end
 
             splitCounts[tabIdx] = plannedSum
-            local tabName = GetClassicTabName(tabIdx)
-            panel.hdrTxt:SetText(string.format("|cffffd100%s|r  |cff00ff00(%d pts)|r", tabName, plannedSum))
+            spentCounts[tabIdx] = spentSum
+            panel.hdrTxt:SetText("|cffffd100" .. specName .. "|r")
+            if build.isCustom then
+                panel.hdrPts:SetText(string.format("|cff00ff00%d pts|r", spentSum))
+            else
+                panel.hdrPts:SetText(string.format("|cff00ff00%d|r/|cffffd100%d|r", spentSum, plannedSum))
+            end
 
             for i = slotUsed + 1, #(panel.slots or {}) do panel.slots[i]:Hide() end
             for i = arrowUsed + 1, #(panel.arrows or {}) do
@@ -2327,73 +2696,165 @@ function TA:RefreshFullTreePreview(buildOverride, groupOverride)
             end
         end
     else
-        -- Modern C_Traits fallback: render build steps cleanly across the 3 panels by step tab
-        local modernNodes = CollectModernTreeSnapshot()
+        -- Full Live C_Traits 7x4 Grid across ALL 3 trees (picked AND unpicked, including 0-point trees!)
+        local nodesByTree = { [1] = {}, [2] = {}, [3] = {} }
+        for _, node in ipairs(modernNodes) do
+            local tIdx = tonumber(node.simTreeIdx) or 1
+            if tIdx >= 1 and tIdx <= 3 then
+                table.insert(nodesByTree[tIdx], node)
+            end
+        end
+
         for tabIdx = 1, 3 do
             local panel = f.panels[tabIdx]
-            ApplyBlizzardTreeBackground(panel, nil)
+            local specName, specIcon, bgFile = GetClassTreeMeta(classToken, tabIdx, nil, nil)
+            ApplyBlizzardTreeBackground(panel, bgFile)
+            panel.hdrIcon:SetTexture(specIcon)
+
             local slotUsed = 0
+            local arrowUsed = 0
             local plannedSum = 0
-            for stepIdx, step in ipairs(build.order or {}) do
-                if step[1] == tabIdx and slotUsed < 28 then
-                    local wantName, wantRank = step[2], tonumber(step[3]) or 1
-                    local node, matchedName = MatchModernNodeByName(modernNodes, wantName)
-                    local maxR = (node and node.maxRank) or wantRank
-                    local curR = (node and node.curRank) or 0
-                    local plannedR = math.min(wantRank, maxR)
-                    plannedSum = plannedSum + plannedR
+            local spentSum = 0
+            local treeNodes = nodesByTree[tabIdx] or {}
 
-                    slotUsed = slotUsed + 1
-                    local col = ((slotUsed - 1) % 4) + 1
-                    local row = math.floor((slotUsed - 1) / 4) + 1
-                    local cx = 36 + (col - 1) * 58
-                    local cy = -48 - (row - 1) * 54
+            if #treeNodes > 0 then
+                local posByNodeID = {}
+                local occupied = {}
 
-                    local btn = AcquirePreviewSlot(panel, slotUsed)
-                    btn:ClearAllPoints()
-                    btn:SetPoint("CENTER", panel, "TOPLEFT", cx, cy)
-                    local iconTex = "Interface\\Icons\\INV_Misc_QuestionMark"
-                    local sid = nil
-                    if node and node.nodeInfo and node.nodeInfo.activeEntry and node.nodeInfo.activeEntry.entryID and C_Traits and C_Traits.GetEntryInfo and C_Traits.GetDefinitionInfo then
-                        local cfgID = GetActiveTraitConfigID(nil)
-                        local okE, ei = pcall(C_Traits.GetEntryInfo, cfgID, node.nodeInfo.activeEntry.entryID)
-                        if okE and ei and ei.definitionID then
-                            local okD, di = pcall(C_Traits.GetDefinitionInfo, ei.definitionID)
-                            if okD and di and di.spellID then
-                                sid = di.spellID
-                                if C_Spell and C_Spell.GetSpellTexture then
-                                    local okTx, tx = pcall(C_Spell.GetSpellTexture, sid)
-                                    if okTx and tx then iconTex = tx end
-                                elseif GetSpellTexture then
-                                    local okTx, tx = pcall(GetSpellTexture, sid)
-                                    if okTx and tx then iconTex = tx end
-                                end
+                -- Sort top-to-bottom, left-to-right for deterministic placement
+                table.sort(treeNodes, function(a, b)
+                    if (a.simTier or 1) ~= (b.simTier or 1) then return (a.simTier or 1) < (b.simTier or 1) end
+                    if (a.simCol or 1) ~= (b.simCol or 1) then return (a.simCol or 1) < (b.simCol or 1) end
+                    return (a.nodeID or 0) < (b.nodeID or 0)
+                end)
+
+                for _, node in ipairs(treeNodes) do
+                    local row = math.max(1, math.min(7, tonumber(node.simTier) or 1))
+                    local col = math.max(1, math.min(4, tonumber(node.simCol) or 1))
+                    -- Guard against rare coordinate collisions by shifting to next open slot in row if occupied
+                    local occKey = row .. ":" .. col
+                    if occupied[occKey] then
+                        for altC = 1, 4 do
+                            if not occupied[row .. ":" .. altC] then
+                                col = altC
+                                occKey = row .. ":" .. col
+                                break
                             end
                         end
                     end
+                    occupied[occKey] = true
+
+                    local curR = tonumber(node.curRank) or 0
+                    local maxR = math.max(1, tonumber(node.maxRank) or 1)
+                    spentSum = spentSum + curR
+
+                    local plannedR, planStep, startLv, endLv = lookupPlanned(tabIdx, node.names, maxR)
+                    plannedSum = plannedSum + plannedR
+
+                    local cx, cy = GridXY(row, col)
+                    if node.nodeID then
+                        posByNodeID[node.nodeID] = { x = cx, y = cy, planned = plannedR, cur = curR, max = maxR }
+                    end
+
+                    slotUsed = slotUsed + 1
+                    local btn = AcquirePreviewSlot(panel, slotUsed)
+                    btn:ClearAllPoints()
+                    btn:SetPoint("CENTER", panel, "TOPLEFT", cx, cy)
+
+                    local iconTex, sid = ResolveModernNodeIconAndSpell(modernConfigID, node, liveBtnIconMap)
                     btn.icon:SetTexture(iconTex)
-                    if btn.icon.SetDesaturated then btn.icon:SetDesaturated(false) end
-                    btn.icon:SetVertexColor(1, 1, 1, 1)
                     btn.classicTab = nil
                     btn.classicIndex = nil
                     btn.spellID = sid
-                    btn.talentName = matchedName or wantName
+                    btn.talentName = (node.names and node.names[1]) or "Talent"
                     btn.curRank = curR
                     btn.maxRank = maxR
                     btn.plannedRank = plannedR
-                    btn.planStep = stepIdx
+                    btn.planStep = planStep
+                    btn.startLv = startLv
+                    btn.endLv = endLv
+                    btn.legacyShift = legacyShift
+                    btn.gridRow = row
+                    btn.gridCol = col
 
-                    local isDone = (curR >= plannedR)
-                    local er, eg, eb = isDone and 0.15 or 1.0, isDone and 0.95 or 0.84, isDone and 0.25 or 0.10
-                    for _, e in pairs(btn.edges) do SetColorTexSafe(e, er, eg, eb, 1.0); e:Show() end
-                    btn.rankTxt:SetText(string.format("%s%d/%d|r", isDone and "|cff00ff00" or "|cffffd100", plannedR, maxR))
+                    ApplyPreviewSlotVisuals(btn, curR, maxR, plannedR, FormatLevelTag(startLv, endLv))
                     btn:Show()
                 end
+
+                -- Draw prerequisite connector lines from C_Traits nodeInfo.visibleEdges
+                for _, node in ipairs(treeNodes) do
+                    local parPos = node.nodeID and posByNodeID[node.nodeID] or nil
+                    local edges = node.nodeInfo and node.nodeInfo.visibleEdges
+                    if parPos and type(edges) == "table" then
+                        for _, edge in ipairs(edges) do
+                            local targetID = type(edge) == "table" and edge.targetNode or nil
+                            local childPos = targetID and posByNodeID[targetID] or nil
+                            if childPos then
+                                arrowUsed = arrowUsed + 1
+                                local ar, ag, ab, aa = 0.42, 0.48, 0.58, 0.55
+                                if childPos.planned > 0 then
+                                    if childPos.cur >= childPos.planned then
+                                        ar, ag, ab, aa = 0.15, 0.95, 0.25, 0.92
+                                    else
+                                        ar, ag, ab, aa = 1.0, 0.84, 0.10, 0.92
+                                    end
+                                elseif childPos.cur > 0 then
+                                    ar, ag, ab, aa = 0.15, 0.95, 0.25, 0.85
+                                end
+                                DrawPreviewPrereqArrow(panel, arrowUsed, parPos.x, parPos.y, childPos.x, childPos.y, ar, ag, ab, aa)
+                            end
+                        end
+                    end
+                end
+            else
+                -- Fallback only if C_Traits hasn't initialized yet (e.g., before first talent data load):
+                -- render build order steps cleanly so panel is still informative with zero nil errors
+                for stepIdx, step in ipairs(build.order or {}) do
+                    if step[1] == tabIdx and slotUsed < 28 then
+                        local wantName, wantRank = step[2], tonumber(step[3]) or 1
+                        local plannedR, pStep, startLv, endLv = lookupPlanned(tabIdx, wantName, wantRank)
+                        plannedSum = plannedSum + plannedR
+
+                        slotUsed = slotUsed + 1
+                        local col = ((slotUsed - 1) % 4) + 1
+                        local row = math.floor((slotUsed - 1) / 4) + 1
+                        local cx, cy = GridXY(row, col)
+
+                        local btn = AcquirePreviewSlot(panel, slotUsed)
+                        btn:ClearAllPoints()
+                        btn:SetPoint("CENTER", panel, "TOPLEFT", cx, cy)
+                        btn.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+                        btn.classicTab = nil
+                        btn.classicIndex = nil
+                        btn.spellID = nil
+                        btn.talentName = wantName
+                        btn.curRank = 0
+                        btn.maxRank = wantRank
+                        btn.plannedRank = plannedR
+                        btn.planStep = pStep or stepIdx
+                        btn.startLv = startLv
+                        btn.endLv = endLv
+                        btn.legacyShift = legacyShift
+                        btn.gridRow = row
+                        btn.gridCol = col
+
+                        ApplyPreviewSlotVisuals(btn, 0, wantRank, plannedR, FormatLevelTag(startLv, endLv))
+                        btn:Show()
+                    end
+                end
             end
+
             splitCounts[tabIdx] = plannedSum
-            panel.hdrTxt:SetText(string.format("|cffffd100Tree %d|r  |cff00ff00(%d pts)|r", tabIdx, plannedSum))
+            spentCounts[tabIdx] = spentSum
+            panel.hdrTxt:SetText("|cffffd100" .. specName .. "|r")
+            if build.isCustom then
+                panel.hdrPts:SetText(string.format("|cff00ff00%d pts|r", spentSum))
+            else
+                panel.hdrPts:SetText(string.format("|cff00ff00%d|r/|cffffd100%d|r", spentSum, plannedSum))
+            end
+
             for i = slotUsed + 1, #(panel.slots or {}) do panel.slots[i]:Hide() end
-            for i = 1, #(panel.arrows or {}) do
+            for i = arrowUsed + 1, #(panel.arrows or {}) do
                 panel.arrows[i].line1:Hide()
                 panel.arrows[i].line2:Hide()
                 panel.arrows[i].head:Hide()
@@ -2401,15 +2862,20 @@ function TA:RefreshFullTreePreview(buildOverride, groupOverride)
         end
     end
 
-    f.splitTxt:SetText(string.format("Planned Split: |cffffd100%d / %d / %d|r  (Green = Learned to Target | Gold = Planned Pick)",
-        splitCounts[1], splitCounts[2], splitCounts[3]))
+    if build.isCustom then
+        f.splitTxt:SetText(string.format("|cff00aeffCustom Spec|r — Live Spent: |cff00ff00%d / %d / %d|r  (Edit custom spec/source in |cffffd100/he plan|r)",
+            spentCounts[1], spentCounts[2], spentCounts[3]))
+    else
+        f.splitTxt:SetText(string.format("Spent |cff00ff00%d/%d/%d|r  |  Plan |cffffd100%d/%d/%d|r  (Green=Learned | Gold=Planned | Dim=Unpicked)",
+            spentCounts[1], spentCounts[2], spentCounts[3], splitCounts[1], splitCounts[2], splitCounts[3]))
+    end
 end
 
 function TA:OpenFullTreePreview(buildOverride, groupOverride)
     if not TA.fullTreeFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineFullTreeFrame", UIParent, template)
-        f:SetSize(792, 526)
+        f:SetSize(808, 554)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(152)
@@ -2443,24 +2909,45 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
         headerBg:SetHeight(46)
         SetColorTexSafe(headerBg, 0.06, 0.16, 0.34, 0.96)
 
-        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOPLEFT", 14, -10)
-        f.title = title
-
-        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-        f.sub = sub
-
         local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
-        -- 3 Side-by-Side Official Blizzard Talent Tree Panels
+        local sourceBadge = nil
+        if NS.PlanBuilder and NS.PlanBuilder.CreateSourceBadge then
+            sourceBadge = NS.PlanBuilder:CreateSourceBadge(f, false)
+            sourceBadge:SetPoint("RIGHT", closeBtn, "LEFT", -8, -1)
+        end
+        f.sourceBadge = sourceBadge
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 14, -10)
+        if sourceBadge then
+            title:SetPoint("RIGHT", sourceBadge, "LEFT", -10, 0)
+        else
+            title:SetPoint("RIGHT", closeBtn, "LEFT", -10, 0)
+        end
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        f.title = title
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        if sourceBadge then
+            sub:SetPoint("RIGHT", sourceBadge, "LEFT", -10, 0)
+        else
+            sub:SetPoint("RIGHT", closeBtn, "LEFT", -10, 0)
+        end
+        sub:SetJustifyH("LEFT")
+        if sub.SetWordWrap then sub:SetWordWrap(false) end
+        f.sub = sub
+
+        -- 3 Side-by-Side Official Blizzard 7x4 Talent Tree Panels
         f.panels = {}
         for tabIdx = 1, 3 do
             local panel = CreateFrame("Frame", nil, f, template)
-            panel:SetSize(248, 424)
-            panel:SetPoint("TOPLEFT", 14 + (tabIdx - 1) * 258, -56)
+            panel:SetSize(254, 448)
+            panel:SetPoint("TOPLEFT", 14 + (tabIdx - 1) * 263, -56)
             if panel.SetBackdrop then
                 pcall(function()
                     panel:SetBackdrop({
@@ -2471,37 +2958,58 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
                 end)
             end
 
+            -- Solid Blizzard dark-navy base behind background art (fallback if art unavailable)
+            local bgBase = panel:CreateTexture(nil, "BACKGROUND", nil, -2)
+            bgBase:SetPoint("TOPLEFT", 1, -26)
+            bgBase:SetPoint("BOTTOMRIGHT", -1, 1)
+            SetColorTexSafe(bgBase, 0.04, 0.08, 0.16, 0.96)
+            panel.bgBase = bgBase
+
             -- 4-quadrant Blizzard talent tree background art
-            local tl = panel:CreateTexture(nil, "BACKGROUND")
-            tl:SetPoint("TOPLEFT", 1, -24)
-            tl:SetSize(196, 256)
-            local tr = panel:CreateTexture(nil, "BACKGROUND")
+            local tl = panel:CreateTexture(nil, "BACKGROUND", nil, 0)
+            tl:SetPoint("TOPLEFT", 1, -26)
+            tl:SetSize(200, 266)
+            local tr = panel:CreateTexture(nil, "BACKGROUND", nil, 0)
             tr:SetPoint("TOPLEFT", tl, "TOPRIGHT", 0, 0)
-            tr:SetPoint("TOPRIGHT", -1, -24)
-            tr:SetHeight(256)
-            local bl = panel:CreateTexture(nil, "BACKGROUND")
+            tr:SetPoint("TOPRIGHT", -1, -26)
+            tr:SetHeight(266)
+            local bl = panel:CreateTexture(nil, "BACKGROUND", nil, 0)
             bl:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, 0)
             bl:SetPoint("BOTTOMLEFT", 1, 1)
-            bl:SetWidth(196)
-            local br = panel:CreateTexture(nil, "BACKGROUND")
+            bl:SetWidth(200)
+            local br = panel:CreateTexture(nil, "BACKGROUND", nil, 0)
             br:SetPoint("TOPLEFT", bl, "TOPRIGHT", 0, 0)
             br:SetPoint("BOTTOMRIGHT", -1, 1)
             panel.bgQuads = { tl = tl, tr = tr, bl = bl, br = br }
 
-            -- Dark readability veil over background art so icons & arrows pop cleanly
+            -- Dark readability veil over background art so icons, pills & arrows pop cleanly
             local veil = panel:CreateTexture(nil, "BORDER")
-            SetColorTexSafe(veil, 0.02, 0.05, 0.10, 0.42)
-            veil:SetPoint("TOPLEFT", 1, -24)
+            SetColorTexSafe(veil, 0.02, 0.05, 0.11, 0.44)
+            veil:SetPoint("TOPLEFT", 1, -26)
             veil:SetPoint("BOTTOMRIGHT", -1, 1)
 
             local hdrBar = panel:CreateTexture(nil, "ARTWORK")
             SetColorTexSafe(hdrBar, 0.06, 0.16, 0.34, 0.96)
             hdrBar:SetPoint("TOPLEFT", 1, -1)
             hdrBar:SetPoint("TOPRIGHT", -1, -1)
-            hdrBar:SetHeight(23)
+            hdrBar:SetHeight(25)
+
+            local hdrIcon = panel:CreateTexture(nil, "OVERLAY")
+            hdrIcon:SetSize(18, 18)
+            hdrIcon:SetPoint("LEFT", hdrBar, "LEFT", 6, 0)
+            hdrIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            panel.hdrIcon = hdrIcon
+
+            local hdrPts = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            hdrPts:SetPoint("RIGHT", hdrBar, "RIGHT", -8, 0)
+            hdrPts:SetJustifyH("RIGHT")
+            panel.hdrPts = hdrPts
 
             local hdrTxt = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            hdrTxt:SetPoint("CENTER", hdrBar, "CENTER", 0, 0)
+            hdrTxt:SetPoint("LEFT", hdrIcon, "RIGHT", 6, 0)
+            hdrTxt:SetPoint("RIGHT", hdrPts, "LEFT", -6, 0)
+            hdrTxt:SetJustifyH("LEFT")
+            if hdrTxt.SetWordWrap then hdrTxt:SetWordWrap(false) end
             panel.hdrTxt = hdrTxt
 
             f.panels[tabIdx] = panel
@@ -2537,6 +3045,16 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
         closeFoot:SetText("Close")
         closeFoot:SetScript("OnClick", function() f:Hide() end)
 
+        local guideFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        guideFoot:SetSize(92, 24)
+        guideFoot:SetPoint("RIGHT", closeFoot, "LEFT", -8, 0)
+        guideFoot:SetText("Spec Guide")
+        guideFoot:SetScript("OnClick", function()
+            if NS.GuideReferenceUI and NS.GuideReferenceUI.Show then
+                pcall(function() NS.GuideReferenceUI:Show(TA:GetSelectedBuild(TA.fullTreeGroup)) end)
+            end
+        end)
+
         TA.fullTreeFrame = f
     end
 
@@ -2552,7 +3070,7 @@ function TA:EnsureTalentBar()
     if not TA.bar then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local bar = CreateFrame("Frame", "WOWEngineTalentBar", parent, template)
-        bar:SetSize(464, 44)
+        bar:SetSize(502, 44)
         if bar.SetBackdrop then
             pcall(function()
                 bar:SetBackdrop({
@@ -2574,7 +3092,7 @@ function TA:EnsureTalentBar()
         bar.specPrevBtn = specPrevBtn
 
         local specBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-        specBtn:SetSize(200, 20)
+        specBtn:SetSize(184, 20)
         specBtn:SetPoint("LEFT", specPrevBtn, "RIGHT", 2, 0)
         specBtn:SetScript("OnClick", function() TA:CycleBuild(1) end)
         bar.specBtn = specBtn
@@ -2587,8 +3105,8 @@ function TA:EnsureTalentBar()
         bar.specNextBtn = specNextBtn
 
         local fullTreeBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-        fullTreeBtn:SetSize(94, 20)
-        fullTreeBtn:SetPoint("LEFT", specNextBtn, "RIGHT", 6, 0)
+        fullTreeBtn:SetSize(90, 20)
+        fullTreeBtn:SetPoint("LEFT", specNextBtn, "RIGHT", 5, 0)
         fullTreeBtn:SetText("View Full Tree")
         fullTreeBtn:SetScript("OnClick", function()
             pcall(function() TA:OpenFullTreePreview() end)
@@ -2596,18 +3114,38 @@ function TA:EnsureTalentBar()
         bar.fullTreeBtn = fullTreeBtn
 
         local capsBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-        capsBtn:SetSize(100, 20)
-        capsBtn:SetPoint("LEFT", fullTreeBtn, "RIGHT", 6, 0)
+        capsBtn:SetSize(76, 20)
+        capsBtn:SetPoint("LEFT", fullTreeBtn, "RIGHT", 5, 0)
         capsBtn:SetText("Stat Caps")
         capsBtn:SetScript("OnClick", function()
             if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end
         end)
 
+        local guideBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+        guideBtn:SetSize(78, 20)
+        guideBtn:SetPoint("LEFT", capsBtn, "RIGHT", 5, 0)
+        guideBtn:SetText("Spec Guide")
+        guideBtn:SetScript("OnClick", function()
+            if NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
+                pcall(function() NS.GuideReferenceUI:Toggle() end)
+            end
+        end)
+        bar.guideBtn = guideBtn
+
         local nextTxt = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         nextTxt:SetPoint("BOTTOMLEFT", 8, 5)
-        nextTxt:SetWidth(448)
         nextTxt:SetJustifyH("LEFT")
+        if nextTxt.SetWordWrap then nextTxt:SetWordWrap(false) end
         bar.nextTxt = nextTxt
+
+        if NS.PlanBuilder and NS.PlanBuilder.CreateSourceBadge then
+            local barSrcBadge = NS.PlanBuilder:CreateSourceBadge(bar, true)
+            barSrcBadge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 3)
+            nextTxt:SetPoint("RIGHT", barSrcBadge, "LEFT", -8, 0)
+            bar.sourceBadge = barSrcBadge
+        else
+            nextTxt:SetWidth(486)
+        end
 
         TA.bar = bar
     end
@@ -2719,7 +3257,12 @@ function TA:UpdateTalentHighlight()
     local bar = TA:EnsureTalentBar()
     if bar then
         bar.specBtn:SetText(build and build.label or "Select Pre-Load")
-        if nextPick then
+        if bar.sourceBadge and NS.PlanBuilder and NS.PlanBuilder.GetSourceInfo then
+            bar.sourceBadge:SetSource(NS.PlanBuilder:GetSourceInfo(TA:GetActiveSpecGroup(), build))
+        end
+        if build and build.isCustom then
+            bar.nextTxt:SetText("|cff00aeffCustom Spec:|r Spend points freely (edit in |cffffd100/he plan|r)")
+        elseif nextPick then
             if nextPick.source == "modern" then
                 bar.nextTxt:SetText(string.format("|cffffd100Next Pick:|r |cff00ff00%s|r (%d/%d)",
                     nextPick.name, nextPick.curRank, nextPick.targetRank))

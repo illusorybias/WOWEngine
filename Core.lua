@@ -156,8 +156,14 @@ function NS:EnsureDB()
             completed = false,
             specFocus = "PvE",
             metaSource = "Wowhead",
+            customSpecName = "",
+            customSourceName = "",
+            customSourceUrl = "",
             secondaryMode = "ask",
             secondaryMetaSource = "Wowhead",
+            secondaryCustomSpecName = "",
+            secondaryCustomSourceName = "",
+            secondaryCustomSourceUrl = "",
             promptOnDualSpecUnlock = true,
             secondaryConfigured = false,
             useBankAlt = true,
@@ -187,6 +193,7 @@ function NS:EnsureDB()
     if WOWEngineDB.mastercraftPriority == nil then WOWEngineDB.mastercraftPriority = "leveling" end
     if WOWEngineDB.keepOwnCategoryMats == nil then WOWEngineDB.keepOwnCategoryMats = true end
     if WOWEngineDB.mailEquippableDisenchantableBoEs == nil then WOWEngineDB.mailEquippableDisenchantableBoEs = true end
+    if WOWEngineDB.suppressMastercraftMailPopup == nil then WOWEngineDB.suppressMastercraftMailPopup = true end
 
     WOWEngineDB.routingRules = nil
 

@@ -1,0 +1,568 @@
+local addonName, NS = ...
+NS.GuideReferenceData = {}
+local GD = NS.GuideReferenceData
+
+-- Compact WoW Forever (Interface 16001) per-spec reference sheets.
+-- All macros are 100% Blizzard TOS-compliant native slash commands only (zero /run or /script).
+GD.SPECS = {
+    -- ===================== PALADIN =====================
+    prot_pve = {
+        summary = "Dungeon & Raid Paladin Tank built around Holy Shield uptime, Shieldsworn mitigation, and high Spell Power threat scaling via Consecration and Improved Righteous Fury.",
+        tierNotes = "Rush Protection Row 1-3 (Redoubt 5 -> Divine Intellect 5 -> Precision 3 -> Sacred Duty 2 -> Toughness 5 -> Templar's Bulwark) before taking Improved Righteous Fury & Anticipation in Row 4. Unlock Holy Shield (Row 5) and Shieldsworn (Row 7) before finishing Retribution Row 1-2 (Benediction 5, Deflection 5, Improved Judgement 2).",
+        statNotes = "Defense Cap: 440 (uncrittable vs Lv63 bosses). Melee Hit: 8% (5% with Precision 3/3). Spell Hit: up to 16% for boss Consecration/Judgement reliability. Stack Stamina + Block Value/Rating alongside Spell Power for AoE threat.",
+        gearNotes = "Fast 1H Spell Power weapon (1.5-1.8 speed for Seal procs) + highest-Armor/Block Shield. Prioritize Defense/Stamina plate, Spell Power rings/trinkets, and Mithril Shield Spike or Block Value shield enchants.",
+        macros = {
+            {
+                title = "Pull & Seal Opener",
+                body = "#showtooltip Judgement\n/startattack\n/cast Judgement",
+            },
+            {
+                title = "Holy Shield + Attack",
+                body = "#showtooltip Holy Shield\n/startattack\n/cast Holy Shield",
+            },
+            {
+                title = "Emergency Bubble Cancel",
+                body = "#showtooltip Divine Shield\n/stopcasting\n/cast Divine Shield",
+            },
+        },
+    },
+    ret_lvl = {
+        summary = "Fast solo & dungeon 2H Retribution leveling spec featuring Seal of Command bursts, Sacred Arbiter scaling, and Unsealed Wrath at 31 points.",
+        tierNotes = "Spend 10 pts in Retribution Row 1 (Benediction 5, Deflection 5) -> Row 2 (Improved Judgement 2, Conviction 3) -> Row 3 Seal of Command immediately at Lv20. Push through 2H Spec, Vengeance, Repentance, and Unsealed Wrath (31 pts), then pick up Holy Divine Strength 5 / Spiritual Focus 5 and Protection Redoubt 5 / Precision 3.",
+        statNotes = "Melee Hit Cap: 8% vs Lv63 bosses (5% with Precision 3/3; 5% vs same-level mobs/PvP). Strength > Crit > Attack Power > Stamina. Keep Weapon Skill leveled whenever swapping 2H weapon types.",
+        gearNotes = "Slowest, highest top-end damage 2H Sword/Mace/Axe (3.3+ speed maximizes Seal of Command procs). Favor Strength/Crit/Stamina mail (Lv1-39) and plate (Lv40+); Crusader enchant on endgame 2H.",
+        macros = {
+            {
+                title = "Start Attack + Judgement",
+                body = "#showtooltip Judgement\n/startattack\n/cast Judgement",
+            },
+            {
+                title = "Mouseover Cleanse",
+                body = "#showtooltip Cleanse\n/cast [@mouseover,help,nodead][help,nodead][@player] Cleanse",
+            },
+            {
+                title = "Mouseover Blessing of Freedom",
+                body = "#showtooltip Blessing of Freedom\n/cast [@mouseover,help,nodead][help,nodead][@player] Blessing of Freedom",
+            },
+        },
+    },
+    pal_pvp = {
+        summary = "Reckoning / Retribution PvP hybrid (0/25/26) pairing Repentance crowd control and Seal of Command burst with 5/5 Reckoning counter-burst against melee.",
+        tierNotes = "Level Retribution to 26 pts (Benediction 5, Deflection 5, Conviction 3, Seal of Command, Pursuit of Justice 2, Eye for an Eye 2, 2H Spec 3, Repentance) and Protection to 25 pts (Redoubt 5, Divine Intellect 5, Precision 3, Guardian's Favor 2, Imp. HoJ 3, Toughness 2, Reckoning 5).",
+        statNotes = "PvP Hit Cap: 5% (2% from gear with Precision 3/3). Spell Hit: 3% for Hammer of Justice / Repentance. Prioritize Stamina > Strength > Crit > Intellect to survive openers and stack Reckoning charges.",
+        gearNotes = "Slow 2H weapon for burst windows; keep a 1H + Shield swap in bags for absorbing melee pressure while building Reckoning stacks. Iron Counterweight or Crusader on 2H.",
+        macros = {
+            {
+                title = "Focus / Target Hammer of Justice",
+                body = "#showtooltip Hammer of Justice\n/cast [@focus,exists,harm,nodead][] Hammer of Justice",
+            },
+            {
+                title = "Repentance Stopcast",
+                body = "#showtooltip Repentance\n/stopcasting\n/cast Repentance",
+            },
+            {
+                title = "Self Blessing of Protection",
+                body = "#showtooltip Blessing of Protection\n/cast [@player] Blessing of Protection",
+            },
+        },
+    },
+
+    -- ===================== WARLOCK =====================
+    aff_lvl = {
+        summary = "Zero-downtime Drain-Tank & DoT Warlock (40/11/0) built around Improved Corruption, Improved Drains, Pandemic DoT crits, Siphon Life, and Wrack.",
+        tierNotes = "Spend 12 pts in Affliction Row 1 (Imp. Corruption 5, Suppression 5, Imp. Life Tap 2) -> Row 2 (Imp. Drains 3, Grim Reach 2, Soul Harvest 2) -> Row 3 (Imp. Bane of Agony 2, Fel Concentration 3, Amplify Curse, Pandemic 3) -> Nightfall -> Siphon Life -> Shadow Mastery -> Wrack. Finish with Demonology Row 1-2 (Demonic Embrace 5, Imp. Voidwalker 3, Fel Vitality 3).",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 10% Affliction hit, leaving 6% from gear; 3% for PvP). Shadow Spell Power > Stamina > Intellect > Spirit.",
+        gearNotes = "Highest-DPS Wand for low-level finishers + 2H Staff or 1H Dagger/Sword + Shadow Off-Hand. Stack +Shadow Damage & Stamina cloth ('of Shadow Wrath' / 'of the Eagle').",
+        macros = {
+            {
+                title = "Corruption + Pet Attack",
+                body = "#showtooltip Corruption\n/cast Corruption\n/petattack",
+            },
+            {
+                title = "Mouseover Curse of Agony",
+                body = "#showtooltip Curse of Agony\n/cast [@mouseover,harm,nodead][] Curse of Agony",
+            },
+            {
+                title = "Stopcast Fear",
+                body = "#showtooltip Fear\n/stopcasting\n/cast Fear",
+            },
+        },
+    },
+    demo_pve = {
+        summary = "Resilient Demonology PvE/Solo build (9/31/11) maximizing pet scaling, Master Summoner, Soul Link survivability, and Demonic Pact group Spell Power.",
+        tierNotes = "Fill Demonology Rows 1-7 in strict 5-pt tiers (Demonic Embrace 5, Unholy Power 5 -> Fel Vitality 3, Imp. Voidwalker 3 -> Master Summoner 2, Demonic Sacrifice -> Fel Domination, Demonic Brand 3 -> Soul Link, Demonic Knowledge 3 -> Master Demonologist 3 -> Demonic Pact), then add Affliction (9 pts) and Destruction (11 pts).",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (3% PvP). Spell Power > Stamina (scales Demonic Knowledge & pet HP) > Intellect > Spell Crit.",
+        gearNotes = "2H Staff or 1H + Off-Hand with heavy Stamina, Intellect, and Spell Power. Keep Soul Shards stocked in a Soul Bag for Fel Domination emergency resummons.",
+        macros = {
+            {
+                title = "Fast Resummon (Fel Domination)",
+                body = "#showtooltip Fel Domination\n/cast Fel Domination\n/cast Summon Voidwalker",
+            },
+            {
+                title = "Shadow Bolt + Pet Attack",
+                body = "#showtooltip Shadow Bolt\n/cast Shadow Bolt\n/petattack",
+            },
+            {
+                title = "Pet Passive / Follow Recall",
+                body = "/petpassive\n/petfollow",
+            },
+        },
+    },
+    lock_pvp = {
+        summary = "Soul Link / Nightfall PvP juggernaut (20/31/0) combining instant Shadow Bolt procs with massive Soul Link damage reduction and Improved Felhunter utility.",
+        tierNotes = "Take Affliction to Nightfall (Row 4, 20 pts: Imp. Corruption 5, Suppression 3, Imp. Life Tap 2, Grim Reach 2, Imp. Drains 3, Fel Concentration 3, Nightfall 2) and Demonology to 31 pts (Demonic Embrace 5, Unholy Power 5, Fel Vitality 3, Demonic Aegis 2, Master Summoner 2, Fel Domination, Demonic Brand 2, Soul Link, Imp. Felhunter 3, Demonic Knowledge 3, Master Demonologist 4).",
+        statNotes = "PvP Spell Hit Cap: 3% (covered by Suppression for Affliction; grab 3% on gear for Destruction/Fear). Stamina > Spell Power > Intellect > Spell Crit.",
+        gearNotes = "High-Stamina PvP cloth + 1H Spellblade & Off-Hand (or Stamina Staff) + Insignia trinket. Run Felhunter vs casters/healers and Voidwalker Sacrifice vs burst melee.",
+        macros = {
+            {
+                title = "Spell Lock Focus / Target",
+                body = "#showtooltip Spell Lock\n/cast [@focus,exists,harm,nodead][] Spell Lock",
+            },
+            {
+                title = "Self Devour Magic Dispel",
+                body = "#showtooltip Devour Magic\n/cast [@player] Devour Magic",
+            },
+            {
+                title = "Death Coil Stopcast",
+                body = "#showtooltip Death Coil\n/stopcasting\n/cast Death Coil",
+            },
+        },
+    },
+
+    -- ===================== DRUID =====================
+    feral_lvl = {
+        summary = "Versatile Feral Cat/Bear leveling and tanking spec (0/39/12) delivering zero-downtime Cat DPS, Bear tanking with Lacerate/Thick Hide, and Primal Bite.",
+        tierNotes = "Spend 10 pts in Feral Row 1 (Ferocity 5, Furor 5) -> Row 2 (Feral Swiftness 2, Thick Hide 3, Feral Instinct 3) -> Row 3 (Sharpened Claws 2, Feral Charge, Savage Fury 2) -> Row 4 (Predatory Strikes 3, Blood Frenzy 2, Lacerate) -> Row 5-7 (Leader of the Pack, Natural Instinct 2, Rend and Tear 5, Natural Reaction 1, Primal Bite). Finish in Restoration Row 1-2 (Heart of the Wild 5, Nature's Focus 5, Natural Shapeshifter 2).",
+        statNotes = "Melee Hit Cap: 8% vs Lv63 bosses (5% vs same-level/PvP). Defense/Armor (Bear): aim for high Bonus Armor leather & rings + 415+ Defense for raid tanking. Cat DPS: Agility > Strength > Crit > Attack Power.",
+        gearNotes = "2H Staff, Polearm, or 2H Mace with high Agility/Strength/Feral AP (Druids cannot wear Shields; weapon DPS matters less than Feral AP/stats). Carry Warden Staff / armor trinkets for Bear tanking.",
+        macros = {
+            {
+                title = "Bear Form + Feral Charge",
+                body = "#showtooltip Feral Charge\n/cast [noform:1] Dire Bear Form\n/cast Feral Charge",
+            },
+            {
+                title = "Cat Form + Prowl",
+                body = "#showtooltip Prowl\n/cast [noform:3] Cat Form\n/cast !Prowl",
+            },
+            {
+                title = "Powershift Cat (Clear Roots)",
+                body = "#showtooltip Cat Form\n/cancelform\n/cast Cat Form",
+            },
+        },
+    },
+    bal_pve = {
+        summary = "Eclipse & Moonkin Form Balance caster (31/0/20) weaving Starlight Wrath and Starfire procs while providing 5% Spell Crit aura to raid caster groups.",
+        tierNotes = "Progress Balance Rows 1-7 (Starlight Wrath 5, Genesis 5 -> Moonglow 3, Nature's Majesty 2 -> Nature's Splendor -> Vengeance 5, Imp. Starfire 2, Insect Swarm -> Nature's Grace, Eclipse 3 -> Dreamstate 2 -> Moonkin Form), then add Restoration (Heart of the Wild 5, Nature's Focus 5, Reflection 3, Naturalist 5, Subtlety 2).",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (3% PvP). Spell Crit (triggers Nature's Grace & Eclipse) > Spell Power > Intellect > MP5.",
+        gearNotes = "2H Spell Power Staff or 1H Mace/Dagger + Spell Crit Off-Hand. Mix Leather & Cloth Spell Hit/Crit/Spell Power pieces; use Innervate on cooldown for long boss fights.",
+        macros = {
+            {
+                title = "Moonfire + Stopcast",
+                body = "#showtooltip Moonfire\n/cast Moonfire",
+            },
+            {
+                title = "Self Innervate",
+                body = "#showtooltip Innervate\n/cast [@player] Innervate",
+            },
+            {
+                title = "Mouseover Faerie Fire",
+                body = "#showtooltip Faerie Fire\n/cast [@mouseover,harm,nodead][] Faerie Fire",
+            },
+        },
+    },
+    druid_pvp = {
+        summary = "Hybrid Flag Carrier & PvP Healer (0/22/29) pairing Feral Charge, Feral Swiftness, and Thick Hide durability with Swiftmend and Nature's Swiftness.",
+        tierNotes = "Take Feral to 22 pts (Ferocity 5, Furor 5, Feral Swiftness 2, Brutal Impact 2, Thick Hide 3, Feral Charge, Sharpened Claws 2, Savage Fury 2) and Restoration to 29 pts (Heart of the Wild 5, Nature's Focus 5, Reflection 3, Natural Shapeshifter 3, Gift of Nature 5, Imp. Rejuvenation 3, Swiftmend, Tranquil Spirit 3, Nature's Swiftness).",
+        statNotes = "PvP Spell Hit: 3% (for Entangling Roots / Cyclone / Bash). Stamina > Intellect > Healing Power > Bonus Armor.",
+        gearNotes = "High-Stamina / Intellect / Healing Power 2H Staff + Armor rings/cloak for Warsong Gulch flag carrying. Keep Swiftness Potions and Free Action Potions bound.",
+        macros = {
+            {
+                title = "Nature's Swiftness + Healing Touch",
+                body = "#showtooltip Nature's Swiftness\n/stopcasting\n/cast Nature's Swiftness\n/cast [@mouseover,help,nodead][help,nodead][@player] Healing Touch",
+            },
+            {
+                title = "Travel Form Powershift",
+                body = "#showtooltip Travel Form\n/cancelform\n/cast Travel Form",
+            },
+            {
+                title = "Mouseover Abolish Poison",
+                body = "#showtooltip Abolish Poison\n/cast [@mouseover,help,nodead][help,nodead][@player] Abolish Poison",
+            },
+        },
+    },
+
+    -- ===================== HUNTER =====================
+    bm_lvl = {
+        summary = "Premier solo & dungeon leveling build (31/20/0) turning your pet into an unstoppable tank/DPS engine with Bestial Wrath, Frenzy, and Trueshot Aura.",
+        tierNotes = "Spend 10 legal points in BM Rows 1-2 (Endurance Training 5, Focused Fire 2, Imp. Aspect of the Monkey 3) before Row 3 (Pathfinding 2, Bestial Swiftness, Unleashed Fury 5) -> Ferocity 5 -> Intimidation -> Bestial Discipline 2 -> Frenzy 4 -> Bestial Wrath. Then fill MM Row 1 Lethal Attacks 5 before Row 2 Efficiency 5 & Careful Aim 5 -> Trueshot Aura -> Mortal Shots 4.",
+        statNotes = "Ranged Hit Cap: 8% vs Lv63 Raid bosses (5% vs same-level mobs/PvP). Agility > Attack Power > Ranged Crit > Intellect (mana pool for sustained solo farming).",
+        gearNotes = "Slow Bow/Gun/Crossbow (2.8+ speed) + Quiver/Ammo Pouch for 15% ranged haste + 2H Agility/AP stat stick (Polearm/Staff/2H Sword). Tame a Cat (fast attack speed for Frenzy) or Boar/Owl for solo leveling.",
+        macros = {
+            {
+                title = "Hunter's Mark + Pet Attack",
+                body = "#showtooltip Hunter's Mark\n/cast Hunter's Mark\n/petattack",
+            },
+            {
+                title = "Auto Shot + Pet Attack",
+                body = "#showtooltip Auto Shot\n/cast !Auto Shot\n/petattack",
+            },
+            {
+                title = "Feign Death + Pet Passive",
+                body = "#showtooltip Feign Death\n/stopcasting\n/petpassive\n/cast Feign Death",
+            },
+        },
+    },
+    mm_pve = {
+        summary = "Endgame Raid Marksmanship DPS (2/31/18) delivering Trueshot Aura party AP, Mortal Shots crit scaling, Sniper Shot burst, and Surefooted hit/root defense.",
+        tierNotes = "Start MM with Row 1 Lethal Attacks 5 before Row 2 Efficiency 5 & Careful Aim 5 -> Trueshot Aura -> Mortal Shots 5 -> Barrage 3 -> Scatter Shot -> Ranged Weapon Spec 5 -> Sniper Shot (31 pts). Then Survival Row 1 Improved Tracking 5 -> Entrapment 5 -> Survivalist 5 -> Surefooted 3 (18 pts) + 2 pts in BM Endurance Training.",
+        statNotes = "Ranged Hit Cap: 8% vs Lv63 Raid bosses (Surefooted 3/3 supplies 3% hit, leaving only 5% needed from gear!). Agility > Ranged Crit > Attack Power > Intellect.",
+        gearNotes = "Slow high top-end Bow or Crossbow (3.0+ speed) + top-tier arrows/bullets + 15% speed Quiver + Agility/Crit 2H weapon (or dual 1H Agility weapons with +15 Agi enchants).",
+        macros = {
+            {
+                title = "Rapid Fire + Sniper Shot",
+                body = "#showtooltip Sniper Shot\n/cast Rapid Fire\n/cast Sniper Shot",
+            },
+            {
+                title = "Multi-Shot + Auto Shot",
+                body = "#showtooltip Multi-Shot\n/cast !Auto Shot\n/cast Multi-Shot",
+            },
+            {
+                title = "Aspect Toggle (Hawk / Cheetah)",
+                body = "#showtooltip Aspect of the Hawk\n/cast !Aspect of the Hawk",
+            },
+        },
+    },
+    hunt_pvp = {
+        summary = "Kiting & Burst Hunter PvP build (0/21/22+) pairing Scatter Shot + Freezing Trap combos with Entrapment, Improved Wing Clip, Surefooted, and Deterrence.",
+        tierNotes = "MM 21 pts: Row 1 Lethal Attacks 5 -> Efficiency 5 -> Careful Aim 5 -> Mortal Shots 5 -> Scatter Shot. Survival 22 pts: Row 1 Deflection 5 -> Entrapment 5 -> Imp. Wing Clip 3 -> Survivalist 5 -> Surefooted 3 -> Deterrence.",
+        statNotes = "PvP Hit Cap: 5% (2% from gear with Surefooted 3/3). Stamina > Agility > Crit > Attack Power. Keep Engineering grenades & Frost Trap ready for deadzone control.",
+        gearNotes = "Slow high-burst Bow/Crossbow + high Stamina/Agility 2H stat stick + Quiver. Prioritize Mail with heavy Stamina & Agility.",
+        macros = {
+            {
+                title = "Scatter Shot + Pet Passive (No Break)",
+                body = "#showtooltip Scatter Shot\n/stopcasting\n/petpassive\n/cast Scatter Shot",
+            },
+            {
+                title = "Feign Death + Freezing Trap",
+                body = "#showtooltip Freezing Trap\n/petpassive\n/cast [combat] Feign Death\n/cast Freezing Trap",
+            },
+            {
+                title = "Melee Wing Clip + Raptor Strike",
+                body = "#showtooltip Wing Clip\n/startattack\n/cast Raptor Strike\n/cast Wing Clip",
+            },
+        },
+    },
+
+    -- ===================== MAGE =====================
+    frost_lvl = {
+        summary = "Safest solo & AoE farming Mage spec (0/0/51) featuring Improved Blizzard slows, Shatter + Ice Lance combos, Cold Snap resets, and Ice Barrier.",
+        tierNotes = "Row 1: Imp. Frostbolt 5, Precision 3 -> Row 2: Ice Shards 5, Imp. Frost Nova 2, Permafrost 3 -> Row 3: Imp. Blizzard 3, Frost Channeling 3, Ice Lance -> Row 4: Ice Block, Shatter 3, Arctic Reach 2 -> Row 5: Cold Snap, Imp. Cone of Cold 3, Fingers of Frost 2 -> Row 6: Winter's Chill 5 -> Row 7: Ice Barrier -> finish Frostbite 3 & Frost Warding 2.",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Precision 3/3 supplies 3%; solo AoE needs ~4-6%). Frost Spell Power > Intellect (bigger mana pool for Blizzard pulls) > Spell Crit > Stamina.",
+        gearNotes = "2H Staff or 1H Sword/Dagger + Off-Hand + high-DPS Wand for finishing low-HP mobs without spending mana. Prioritize 'of the Eagle' (Int/Stam) for AoE grinding or +Frost Spell Damage for single-target.",
+        macros = {
+            {
+                title = "Stopcast Counterspell",
+                body = "#showtooltip Counterspell\n/stopcasting\n/cast Counterspell",
+            },
+            {
+                title = "Stopcast Ice Block",
+                body = "#showtooltip Ice Block\n/stopcasting\n/cast Ice Block",
+            },
+            {
+                title = "Mouseover Polymorph",
+                body = "#showtooltip Polymorph\n/cast [@mouseover,harm,nodead][] Polymorph",
+            },
+        },
+    },
+    arc_pve = {
+        summary = "High-burst Arcane / Fire Raid DPS (31/20/0) leveraging Missile Barrage, Arcane Blast, Presence of Mind, Arcane Power, and Fire Ignite scaling.",
+        tierNotes = "Arcane 31 pts: Row 1 Imp. Channeling 5 -> Row 2 Arcane Subtlety 2, Arcane Concentration 5, Missile Barrage 2 -> Row 3 Arcane Impact 3, Arcane Blast -> Row 4 Arcane Meditation 3, Arcane Wrath -> Row 5 Presence of Mind, Arcane Mind 4 -> Row 6 Arcane Instability 3 -> Row 7 Arcane Power. Fire 20 pts: Incineration 5, Accelerant 5 -> Ignite 5, Flame Throwing 2 -> Pyroblast, Imp. Fire Blast 2.",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses. Spell Hit (to cap) > Spell Power > Spell Crit (scales Ignite & Arcane Instability) > Intellect.",
+        gearNotes = "1H Spellblade + Spell Hit/Crit Off-Hand (or Endgame Staff) + Spell Power Wand. Coordinate Arcane Power + Mana Gem + Trinkets during boss burn phases.",
+        macros = {
+            {
+                title = "Arcane Power + Pyroblast (PoM)",
+                body = "#showtooltip Presence of Mind\n/cast Arcane Power\n/cast Presence of Mind\n/cast Pyroblast",
+            },
+            {
+                title = "Stopcast Blink",
+                body = "#showtooltip Blink\n/stopcasting\n/cast Blink",
+            },
+            {
+                title = "Mouseover Remove Lesser Curse",
+                body = "#showtooltip Remove Lesser Curse\n/cast [@mouseover,help,nodead][help,nodead][@player] Remove Lesser Curse",
+            },
+        },
+    },
+    mage_pvp = {
+        summary = "Control & Shatter-burst PvP Frost Mage featuring Frostbite procs, Fingers of Frost + Ice Lance shatters, Ice Block, Cold Snap, and Ice Barrier.",
+        tierNotes = "Frost 40 pts: Row 1 Imp. Frostbolt 5, Precision 3 -> Row 2 Ice Shards 5, Frostbite 3, Imp. Frost Nova 2 -> Row 3 Ice Lance, Frost Channeling 3 -> Row 4 Ice Block, Shatter 3, Arctic Reach 2 -> Row 5 Cold Snap, Fingers of Frost 2, Imp. Cone of Cold 3 -> Row 6 Winter's Chill 5 -> Row 7 Ice Barrier.",
+        statNotes = "PvP Spell Hit Cap: 3% (fully covered by Precision 3/3!). Stamina > Intellect > Spell Power > Spell Crit.",
+        gearNotes = "High-Stamina PvP Cloth + 1H/Off-Hand or Stamina Staff + PvP Trinket. Keep Rank 1 Frostbolt bound for fast 1.5s chill/slow applications.",
+        macros = {
+            {
+                title = "Focus / Target Counterspell",
+                body = "#showtooltip Counterspell\n/stopcasting\n/cast [@focus,exists,harm,nodead][] Counterspell",
+            },
+            {
+                title = "Focus / Target Polymorph",
+                body = "#showtooltip Polymorph\n/stopcasting\n/cast [@focus,exists,harm,nodead][] Polymorph",
+            },
+            {
+                title = "Instant Ice Block / Cancel",
+                body = "#showtooltip Ice Block\n/stopcasting\n/cancelaura Ice Block\n/cast Ice Block",
+            },
+        },
+    },
+
+    -- ===================== PRIEST =====================
+    shadow_lvl = {
+        summary = "Zero-downtime Spirit Tap & Mind Flay leveling build (13/0/38) combining Wand Specialization efficiency with Vampiric Embrace sustain and Shadowform.",
+        tierNotes = "Take Shadow Row 1 Spirit Tap 5 & Shadow Focus 5 (or dip Discipline Row 1 Wand Spec 2 early!) -> Imp. SW:P 2, Imp. Mind Blast 5, Shadow Reach 2 -> Mind Flay, Imp. Mind Flay 2 -> Vampiric Embrace, Shadow Weaving 3 -> Devouring Contagion 2 -> Darkness 5 -> Shadowform -> Dark Inspiration 4. Finish Discipline Row 1-3 (Wand Spec 2, Twin Disciplines 5, Silent Resolve 3, Meditation 3).",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Shadow Focus 5/5 grants 10% Shadow hit, leaving 6% from gear; 0% extra needed for PvP). Shadow Spell Power > Spirit (leveling regen) > Intellect > Stamina.",
+        gearNotes = "Upgrade your Wand every 5-8 levels (Lesser/Greater Magic Wand -> Gravestone Scepter -> etc.) + 2H Spirit/Shadow Power Staff. Open with Mind Blast -> SW:P -> Mind Flay -> Wand finisher to trigger Spirit Tap.",
+        macros = {
+            {
+                title = "No-Clip Mind Flay",
+                body = "#showtooltip Mind Flay\n/cast [nochanneling:Mind Flay] Mind Flay",
+            },
+            {
+                title = "Wand Shoot Toggle",
+                body = "#showtooltip Shoot\n/cast !Shoot",
+            },
+            {
+                title = "Self Power Word: Shield",
+                body = "#showtooltip Power Word: Shield\n/cast [@player] Power Word: Shield",
+            },
+        },
+    },
+    holy_pve = {
+        summary = "Raid-ready Holy / Discipline Healer (21/30/0) uniting Discipline Penance, Inner Focus, and Meditation with Holy Divine Fury, Inspiration, and Spiritual Healing.",
+        tierNotes = "Discipline 21 pts: Twin Disciplines 5 -> Silent Resolve 3, Mental Strength 5 -> Inner Focus, Meditation 3, Mental Agility 3 -> Penance (Row 5). Holy 30 pts: Imp. Renew 3, Holy Spec 5 -> Divine Fury 5 -> Inspiration 3 -> Imp. Healing 3, Holy Reach 2 -> Spiritual Guidance 5, Spirit of Redemption -> Spiritual Healing 3.",
+        statNotes = "Bonus Healing > Spirit (scales both MP5 via Meditation AND Healing Power via Spiritual Guidance!) > MP5 > Intellect > Stamina. No Spell Hit required for healing.",
+        gearNotes = "1H Healing Mace/Dagger + Spirit/Healing Off-Hand (or high-Spirit Healing Staff). Downrank Greater Heal / Flash Heal appropriately for mana efficiency on long boss encounters.",
+        macros = {
+            {
+                title = "Mouseover Penance",
+                body = "#showtooltip Penance\n/cast [@mouseover,help,nodead][help,nodead][@player] Penance",
+            },
+            {
+                title = "Inner Focus + Greater Heal",
+                body = "#showtooltip Greater Heal\n/cast Inner Focus\n/cast [@mouseover,help,nodead][help,nodead][@player] Greater Heal",
+            },
+            {
+                title = "Mouseover Dispel Magic",
+                body = "#showtooltip Dispel Magic\n/cast [@mouseover,exists,nodead][] Dispel Magic",
+            },
+        },
+    },
+    priest_pvp = {
+        summary = "Disruptive Shadow / Silence PvP Priest (15/0/36) combining Blackout stun procs, Silence lockouts, Improved Psychic Scream, and Martyrdom pushback immunity.",
+        tierNotes = "Shadow 36 pts: Blackout 5, Shadow Focus 5 -> Imp. SW:P 2, Imp. Mind Blast 5, Shadow Reach 2 -> Mind Flay, Imp. Psychic Scream 2 -> Vampiric Embrace, Shadow Weaving 3 -> Silence, Devouring Contagion 2 -> Darkness 5, Early Demise -> Shadowform. Discipline 15 pts: Twin Disciplines 5 -> Martyrdom 2, Mental Strength 3 -> Imp. PW:S 3, Inner Focus, Meditation 1.",
+        statNotes = "PvP Spell Hit Cap: 3% (fully covered by Shadow Focus for Shadow spells!). Stamina > Shadow Spell Power > Intellect > Spirit.",
+        gearNotes = "High-Stamina Shadow Power cloth + 1H/Off-Hand or Stamina Staff + PvP Insignia. Keep Dispel Magic bound for both offensive purges and defensive cleanses.",
+        macros = {
+            {
+                title = "Stopcast Focus / Target Silence",
+                body = "#showtooltip Silence\n/stopcasting\n/cast [@focus,exists,harm,nodead][] Silence",
+            },
+            {
+                title = "Stopcast Psychic Scream",
+                body = "#showtooltip Psychic Scream\n/stopcasting\n/cast Psychic Scream",
+            },
+            {
+                title = "Self Dispel Magic",
+                body = "#showtooltip Dispel Magic\n/cast [@player] Dispel Magic",
+            },
+        },
+    },
+
+    -- ===================== ROGUE =====================
+    combat_lvl = {
+        summary = "Top-tier Combat Swords leveling & raid DPS (16/35/0) combining Efficient Strikes, Hack and Slash extra swings, Blade Flurry cleave, Flash of Steel, and Adrenaline Rush.",
+        tierNotes = "Combat 35 pts: Row 1 Efficient Strikes 2, Coup de Grace 3 -> Row 2 Deflection 3, Precision 3 -> Row 3 Riposte, Endurance 2, Composure 1 -> Row 4 Weapon Expertise 2, Aggression 3, Flawless Execution -> Row 5 Dual Wield Spec 2, Blade Flurry, Hack and Slash 5 -> Row 6 Flash of Steel 5 -> Row 7 Adrenaline Rush. Assassination 13 pts: Malice 5 -> Ruthlessness 3, Imp. Slice and Dice 3 -> Lethality 2.",
+        statNotes = "Melee Hit Cap: 8% for yellow specials (Precision 3/3 reduces gear hit needed; Weapon Expertise 2/2 dramatically reduces glancing blow penalty vs Lv63 bosses). Hit (to special cap) > Weapon Skill/Expertise > Agility > Crit > Attack Power.",
+        gearNotes = "Slow high top-end Sword in Main-Hand (2.5-2.8 speed for Sinister Strike/Hack and Slash) + Fast Off-Hand Sword/Dagger (1.4-1.8 speed for poison & Flash of Steel procs). Maintain Slice and Dice near 100% uptime.",
+        macros = {
+            {
+                title = "Sinister Strike + Riposte + Attack",
+                body = "#showtooltip Sinister Strike\n/startattack\n/cast Riposte\n/cast Sinister Strike",
+            },
+            {
+                title = "Blade Flurry + Adrenaline Rush",
+                body = "#showtooltip Adrenaline Rush\n/cast Blade Flurry\n/cast Adrenaline Rush",
+            },
+            {
+                title = "Spammable Stealth",
+                body = "#showtooltip Stealth\n/cast !Stealth",
+            },
+        },
+    },
+    rogue_pvp = {
+        summary = "High-control Subtlety / Hemorrhage PvP Rogue (21/0/30) featuring Master of Deception, Premeditation, Preparation cooldown resets, Hemorrhage, and Cold Blood.",
+        tierNotes = "Subtlety 25 pts: Row 1 Master of Deception 3, Opportunity 3, Setup 2 -> Row 2 Camouflage 3, Dirty Deeds 2 -> Row 3 Initiative 3, Serrated Blades 3, Premeditation -> Row 4 Elusiveness 2, Ghostly Strike -> Row 5 Preparation, Hemorrhage. Assassination 16 pts: Malice 5 -> Ruthlessness 3, Imp. Slice and Dice 3 -> Vigor 2, Lethality 2 -> Cold Blood.",
+        statNotes = "PvP Hit Cap: 5% melee hit (prevents Blind/Kidney Shot/Gouge misses). Stamina > Agility > Crit > Attack Power.",
+        gearNotes = "Slow high top-end Main-Hand Sword or Mace (maximizes Hemorrhage/Ghostly Strike damage) + Fast Off-Hand with Crippling/Wound Poison. Carry Blinding Powder & Flash Powder.",
+        macros = {
+            {
+                title = "Spammable Sap Nearest Enemy",
+                body = "#showtooltip Sap\n/cleartarget\n/targetenemy\n/cast Sap",
+            },
+            {
+                title = "Cold Blood + Eviscerate",
+                body = "#showtooltip Eviscerate\n/cast Cold Blood\n/cast Eviscerate",
+            },
+            {
+                title = "Focus / Target Blind",
+                body = "#showtooltip Blind\n/cast [@focus,exists,harm,nodead][] Blind",
+            },
+        },
+    },
+
+    -- ===================== SHAMAN =====================
+    enh_lvl = {
+        summary = "Fast-paced Enhancement Melee/Maelstrom build (0/39/12) blending Flurry, Stormstrike, Spirit Weapons, Maelstrom Weapon instant casts, and Rage of the Farseer.",
+        tierNotes = "Enhancement 39 pts: Row 1 Thundering Strikes 5, Ancestral Knowledge 5 -> Row 2 Mental Dexterity 3, Imp. Lightning Shield 3 -> Row 3 Elemental Weapons 3, Shamanistic Focus -> Row 4 Flurry 5, Stormstrike, Imp. Ghost Wolf 2 -> Row 5 Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Row 6 Maelstrom Weapon 5 -> Row 7 Rage of the Farseer. Restoration 12 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 3 -> Water Shield.",
+        statNotes = "Melee Hit Cap: 8% for specials (vs Lv63 bosses; 5% vs same-level/PvP). Strength > Agility (Crit for Flurry/Maelstrom uptime) > Crit > Intellect (scales Mental Dexterity AP).",
+        gearNotes = "Slow 2H Axe/Mace early, or matched slow Dual-Wield weapons once Spirit Weapons is unlocked (with Windfury / Flametongue imbues). Keep a 1H + Shield swap for heavy physical encounters.",
+        macros = {
+            {
+                title = "Stormstrike + Start Attack",
+                body = "#showtooltip Stormstrike\n/startattack\n/cast Stormstrike",
+            },
+            {
+                title = "Stopcast Earth Shock Interrupt",
+                body = "#showtooltip Earth Shock\n/stopcasting\n/cast Earth Shock",
+            },
+            {
+                title = "Self Lesser Healing Wave (Maelstrom)",
+                body = "#showtooltip Lesser Healing Wave\n/cast [@player] Lesser Healing Wave",
+            },
+        },
+    },
+    ele_pve = {
+        summary = "High-crit Elemental Caster (31/0/20) unleashing Lightning Overload procs, Elemental Fury crit damage, and Lightning Mastery alongside Restoration mana sustain.",
+        tierNotes = "Elemental 31 pts: Row 1 Concussion 5, Convection 5 -> Row 2 Elemental Alacrity 3, Call of Flame 3 -> Row 3 Elemental Focus -> Row 4 Trial by Fire 2, Eye of the Storm 2 -> Row 5 Call of Thunder, Lightning Overload 3 -> Row 6 Elemental Fury 5 -> Row 7 Lightning Mastery. Restoration 20 pts: Tidal Focus 5, Imp. Healing Wave 5 -> Totemic Focus 5 -> Water Shield, Healing Focus 3 -> Tidal Mastery 1.",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (3% PvP). Spell Hit (to cap) > Spell Crit (triggers Elemental Focus Clearcasting & Elemental Fury) > Spell Power > Intellect.",
+        gearNotes = "1H Spell Power Mace/Dagger + Spell Crit/Power Shield (never sacrifice Shield armor in PvP!). Keep Water Shield active and drop Mana Spring / Wrath of Air / Flame Tongue totems.",
+        macros = {
+            {
+                title = "Stopcast Focus Earth Shock",
+                body = "#showtooltip Earth Shock\n/stopcasting\n/cast [@focus,exists,harm,nodead][] Earth Shock",
+            },
+            {
+                title = "Chain Lightning + Stopcast",
+                body = "#showtooltip Chain Lightning\n/cast Chain Lightning",
+            },
+            {
+                title = "Offensive Purge",
+                body = "#showtooltip Purge\n/cast [@mouseover,harm,nodead][] Purge",
+            },
+        },
+    },
+    resto_pve = {
+        summary = "Premier Raid Restoration Shaman (0/5/46) delivering Chain Heal throughput, Restorative/Mana Tide Totems, Nature's Swiftness saves, and Riptide.",
+        tierNotes = "Restoration 46 pts: Row 1 Imp. Healing Wave 5, Tidal Focus 5 -> Row 2 Totemic Focus 4, Mindfulness 3, Natural Grace 3 -> Row 3 Ancestral Healing 3, Healing Focus 3, Water Shield -> Row 4 Tidal Mastery 5, Restorative Totems 5, Mana Tide Totem -> Row 5 Healing Way 1, Nature's Swiftness -> Row 6 Purification 5 -> Row 7 Riptide. Enhancement 5 pts: Ancestral Knowledge 5.",
+        statNotes = "Bonus Healing > MP5 > Intellect > Spell Crit (procs Ancestral Healing +25% armor on tanks). No Spell Hit required.",
+        gearNotes = "1H Healing Mace + MP5/Healing Shield. Prioritize Mail/Leather/Cloth with strong +Healing and MP5; keep Water Shield refreshed on cooldown.",
+        macros = {
+            {
+                title = "Mouseover Riptide",
+                body = "#showtooltip Riptide\n/cast [@mouseover,help,nodead][help,nodead][@player] Riptide",
+            },
+            {
+                title = "Nature's Swiftness + Healing Wave",
+                body = "#showtooltip Nature's Swiftness\n/stopcasting\n/cast Nature's Swiftness\n/cast [@mouseover,help,nodead][help,nodead][@player] Healing Wave",
+            },
+            {
+                title = "Mouseover Chain Heal",
+                body = "#showtooltip Chain Heal\n/cast [@mouseover,help,nodead][help,nodead][@player] Chain Heal",
+            },
+        },
+    },
+
+    -- ===================== WARRIOR =====================
+    arms_lvl = {
+        summary = "Iconic 2H Arms Leveling & PvP spec (31/20/0) delivering Sweeping Strikes cleave, Weaponmaster, Deep Wounds/Impale crits, and Mortal Strike.",
+        tierNotes = "Arms 31 pts: Row 1 Deflection 5, Imp. Rend 3 -> Row 2 Imp. Tactical Mastery 3, Imp. Overpower 2 -> Row 3 Anger Management, Deep Wounds 3 -> Row 4 Impale 2, 2H Weapon Spec 3 -> Row 5 Sweeping Strikes, Weaponmaster 5 -> Row 6 Imp. Hamstring 2 -> Row 7 Mortal Strike. Fury 20 pts: Cruelty 5, Booming Voice 5 -> Unbridled Wrath 5 -> Piercing Howl, Enrage 4.",
+        statNotes = "Melee Hit Cap: 8% PvE (vs Lv63 bosses) / 5% PvP (prevents Mortal Strike/Hamstring misses). Strength > Crit > Stamina > Attack Power. Keep Weapon Skill maxed on your 2H weapon.",
+        gearNotes = "Slowest, highest top-end damage 2H Axe/Sword/Polearm (3.4-3.8 speed: Whirlwind Axe -> Ravager -> Arcanite Reaper -> Raid 2H). Always wear highest-Strength/Crit Mail (Lv1-39) and Plate (Lv40+).",
+        macros = {
+            {
+                title = "Charge + Start Attack",
+                body = "#showtooltip Charge\n/cast [nostance:1] Battle Stance\n/cast Charge\n/startattack",
+            },
+            {
+                title = "Battle Stance + Overpower",
+                body = "#showtooltip Overpower\n/cast [nostance:1] Battle Stance\n/cast Overpower",
+            },
+            {
+                title = "Mortal Strike + Start Attack",
+                body = "#showtooltip Mortal Strike\n/startattack\n/cast Mortal Strike",
+            },
+        },
+    },
+    fury_pve = {
+        summary = "Relentless Dual-Wield Fury Raid DPS (17/34/0) scaling exponentially with Flurry haste, Death Wish burn windows, Bloodthirst, and Arms Impale.",
+        tierNotes = "Fury 34 pts: Row 1 Cruelty 5, Booming Voice 5 -> Row 2 Unbridled Wrath 5 -> Row 3 Furious Precision 3, Enrage 2 -> Row 4 Dual Wield Spec 5, Imp. Execute 2 -> Row 5 Death Wish -> Row 6 Flurry 3, Imp. Whirlwind 2 -> Row 7 Bloodthirst. Arms 17 pts: Imp. Heroic Strike 3, Imp. Rend 3 -> Imp. Tactical Mastery 3, Imp. Charge 2 -> Anger Management, Deep Wounds 3 -> Impale 2.",
+        statNotes = "Melee Hit Cap: 8% for yellow specials (6% with +5 Weapon Skill / Expertise). Hit (to special cap) > Weapon Skill/Expertise > Crit (fuels Flurry & Impale) > Strength / Attack Power.",
+        gearNotes = "Slow high-damage Main-Hand (2.5-2.8 speed) + Fast Off-Hand (1.4-2.0 speed) Swords/Axes/Daggers matching racial Weapon Skill if applicable. Dual Crusader enchants for raid.",
+        macros = {
+            {
+                title = "Bloodthirst + Start Attack",
+                body = "#showtooltip Bloodthirst\n/startattack\n/cast Bloodthirst",
+            },
+            {
+                title = "Berserker Stance + Whirlwind",
+                body = "#showtooltip Whirlwind\n/cast [nostance:3] Berserker Stance\n/cast Whirlwind",
+            },
+            {
+                title = "Berserker Stance + Pummel",
+                body = "#showtooltip Pummel\n/cast [nostance:3] Berserker Stance\n/cast Pummel",
+            },
+        },
+    },
+    prot_warr = {
+        summary = "MT-ready Protection Raid Tank (11/5/35) combining Shield Specialization, Last Stand, Defiance, Vanguard, Bastion mitigation, and Shield Slam threat.",
+        tierNotes = "Protection 35 pts: Row 1 Shield Spec 5, Imp. Bloodrage 2, Iron Will 3 -> Row 2 Anticipation 5 -> Row 3 Last Stand, Defiance 3, Master of Defense 2 -> Row 4 Imp. Sunder Armor 3, Vanguard -> Row 5 Concussion Blow, Focused Rage 3 -> Row 6 Bastion 5 -> Row 7 Shield Slam. Arms 11 pts: Deflection 5, Imp. Heroic Strike 3, Imp. Tactical Mastery 3. Fury 5 pts: Cruelty 5.",
+        statNotes = "Defense Cap: 440 (uncrittable vs Lv63 Raid bosses). Melee Hit Cap: 8% (6% with +5 Weapon Skill) to prevent Taunt/Shield Slam misses. Defense (to cap) > Hit > Stamina > Block Value / Dodge / Parry.",
+        gearNotes = "Fast 1H Sword/Dagger (1.3-1.8 speed for Heroic Strike rage dump) + highest-Armor/Block Value Shield. Maintain Shield Block against crushing blows and keep Sunder Armor / Thunder Clap / Demo Shout active.",
+        macros = {
+            {
+                title = "Defensive Stance + Taunt",
+                body = "#showtooltip Taunt\n/cast [nostance:2] Defensive Stance\n/cast Taunt",
+            },
+            {
+                title = "Shield Slam + Shield Block",
+                body = "#showtooltip Shield Slam\n/startattack\n/cast Shield Block\n/cast Shield Slam",
+            },
+            {
+                title = "Emergency Last Stand",
+                body = "#showtooltip Last Stand\n/cast Last Stand",
+            },
+        },
+    },
+}
+
+function GD:GetSpecGuide(classToken, build)
+    local b = build
+    if not b and NS.TalentAdvisor and NS.TalentAdvisor.GetSelectedBuild then
+        b = NS.TalentAdvisor:GetSelectedBuild()
+    end
+    local entry = b and b.id and GD.SPECS[b.id] or nil
+    if entry then
+        return entry, b
+    end
+    return {
+        summary = "WoW Forever (Interface 16001) spec pre-load configured via WOWEngine Talent Advisor.",
+        tierNotes = "Follow the gold NEXT highlight in your Talent Tree (press N) — WOWEngine validates every tier gate ((row - 1) * 5) and prerequisite live.",
+        statNotes = (b and b.priority) or "Follow class Hit/Defense caps before stacking primary throughput stats.",
+        gearNotes = (b and b.weapon) or "Equip your strongest level-appropriate class weapon and armor pieces.",
+        macros = {
+            {
+                title = "Start Attack Opener",
+                body = "/startattack",
+            },
+        },
+    }, b
+end

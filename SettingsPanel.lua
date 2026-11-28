@@ -189,10 +189,16 @@ function SP:Init()
         "When enabled, all disenchantable BoE gear (Uncommon, Rare, and Epic armor/weapons) is routed to your Enchanter/Bank Alt even if your current character can equip it. When disabled, BoEs equippable by the current character are skipped.")
     cbMailEqBoE:SetPoint("TOPLEFT", cbAuc, "BOTTOMLEFT", 0, -2)
 
+    local cbSuppressMC = CreateOptCheckbox(panel, "Suppress Mastercraft 'Send materials to an alt' auto-popup at mailbox",
+        function() return not (WOWEngineDB and WOWEngineDB.suppressMastercraftMailPopup == false) end,
+        function(v) WOWEngineDB.suppressMastercraftMailPopup = v end,
+        "When enabled, Mastercraft's 'Send materials to an alt' window is auto-hidden on mailbox open so WOWEngine's mail controls stay unobstructed. You can still open Mastercraft's window anytime using the 'Mastercraft Mail' button or /he mcmail.")
+    cbSuppressMC:SetPoint("TOPLEFT", cbMailEqBoE, "BOTTOMLEFT", 0, -2)
+
     -- Quick Mode Toggle Buttons
     local bMultiMode = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     bMultiMode:SetSize(215, 22)
-    bMultiMode:SetPoint("TOPLEFT", cbMailEqBoE, "BOTTOMLEFT", 0, -8)
+    bMultiMode:SetPoint("TOPLEFT", cbSuppressMC, "BOTTOMLEFT", 0, -8)
 
     local bMcMode = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     bMcMode:SetSize(215, 22)
@@ -258,6 +264,7 @@ function SP:Init()
         cbMC:Refresh()
         cbAuc:Refresh()
         cbMailEqBoE:Refresh()
+        cbSuppressMC:Refresh()
         RefreshModeButtons()
         RefreshReqStatus()
     end)

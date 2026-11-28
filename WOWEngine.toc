@@ -18,6 +18,8 @@ BankSorter.lua
 WaveTracker.lua
 VendorRecipeAlert.lua
 TalentAdvisor.lua
+GuideReferenceData.lua
+GuideReferenceUI.lua
 PointNagBanner.lua
 StatCapsUI.lua
 OnboardingUI.lua

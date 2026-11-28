@@ -151,12 +151,18 @@ local function GetCharNagState()
     local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
     if type(db.byChar[cKey]) ~= "table" then
         db.byChar[cKey] = {
-            firstUnspentAt = nil,
-            lastWarnAt = 0,
+            talentFirstUnspentAt = nil,
+            talentLastWarnAt = 0,
+            legacyFirstUnspentAt = nil,
+            legacyLastWarnAt = 0,
             snoozeUntil = 0,
         }
     end
-    return db.byChar[cKey], db
+    local st = db.byChar[cKey]
+    if st.talentLastWarnAt == nil then st.talentLastWarnAt = st.lastWarnAt or 0 end
+    if st.legacyLastWarnAt == nil then st.legacyLastWarnAt = 0 end
+    if st.snoozeUntil == nil then st.snoozeUntil = 0 end
+    return st, db
 end
 
 local function PickRandomRoast()
@@ -181,48 +187,262 @@ local function PickDismissReply()
     return PNB.DISMISS_REPLIES[idx]
 end
 
+-- Cached dynamic scan of any WoW Forever Legacy API globals (scanned once after login, re-scannable via /he nag debug)
+PNB.discoveredLegacyAPIs = nil
+PNB.lastDetectInfo = { talentSource = "none", legacySource = "none", talentPts = 0, legacyPts = 0 }
+
+local function SafeNotSecretString(val)
+    if type(val) ~= "string" or val == "" then return nil end
+    if C and C.IsSecret and C.IsSecret(val) then return nil end
+    return val
+end
+
+local function DiscoverLegacyGlobals(forceRescan)
+    if PNB.discoveredLegacyAPIs and not forceRescan then
+        return PNB.discoveredLegacyAPIs
+    end
+    local found = {}
+    local seen = {}
+    local function addFn(label, fn)
+        if type(fn) == "function" and not seen[label] then
+            seen[label] = true
+            table.insert(found, { label = label, fn = fn })
+        end
+    end
+
+    -- Known explicit candidate APIs
+    local explicitTables = { "C_Legacy", "C_LegacyTree", "C_LegacyTalents", "C_LegacyProgression", "C_LegacyPoints", "C_AccountLegacy" }
+    local explicitMethods = { "GetUnspentPoints", "GetAvailablePoints", "GetLegacyPoints", "GetUnspentLegacyPoints", "GetAvailableLegacyPoints", "GetPoints" }
+    for _, tName in ipairs(explicitTables) do
+        local tbl = rawget(_G, tName)
+        if type(tbl) == "table" then
+            for _, mName in ipairs(explicitMethods) do
+                if type(tbl[mName]) == "function" then
+                    addFn(tName .. "." .. mName, tbl[mName])
+                end
+            end
+        end
+    end
+    for _, gName in ipairs({ "GetUnspentLegacyPoints", "GetAvailableLegacyPoints", "GetLegacyPoints" }) do
+        local fn = rawget(_G, gName)
+        if type(fn) == "function" then
+            addFn(gName, fn)
+        end
+    end
+
+    -- Dynamic one-time discovery across _G for any C_*Legacy* namespaces or *Legacy*Point* getters
+    pcall(function()
+        for k, v in pairs(_G) do
+            if type(k) == "string" then
+                local low = string.lower(k)
+                if string.find(low, "legacy", 1, true) then
+                    if type(v) == "table" and string.sub(k, 1, 2) == "C_" then
+                        for mk, mv in pairs(v) do
+                            if type(mk) == "string" and type(mv) == "function" then
+                                local mlow = string.lower(mk)
+                                if (string.find(mlow, "unspent", 1, true) or string.find(mlow, "available", 1, true)
+                                    or string.find(mlow, "point", 1, true) or string.find(mlow, "currency", 1, true))
+                                    and string.sub(mlow, 1, 3) == "get" then
+                                    addFn(k .. "." .. mk, mv)
+                                end
+                            end
+                        end
+                    elseif type(v) == "function" and string.sub(low, 1, 3) == "get"
+                        and (string.find(low, "point", 1, true) or string.find(low, "unspent", 1, true)) then
+                        addFn(k, v)
+                    end
+                end
+            end
+        end
+    end)
+
+    PNB.discoveredLegacyAPIs = found
+    return found
+end
+
+local function InspectTraitCurrencyName(traitCurrencyID)
+    if not traitCurrencyID or not C_Traits or not C_Traits.GetTraitCurrencyInfo then return nil end
+    local ok, flags, curType, currencyTypesID = pcall(C_Traits.GetTraitCurrencyInfo, traitCurrencyID)
+    if ok and type(currencyTypesID) == "number" and currencyTypesID > 0 and C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
+        local okC, cInfo = pcall(C_CurrencyInfo.GetCurrencyInfo, currencyTypesID)
+        if okC and type(cInfo) == "table" then
+            return SafeNotSecretString(cInfo.name)
+        end
+    end
+    return nil
+end
+
+local function SumTraitConfigCurrencies(configID)
+    if not configID or not C_Traits or not C_Traits.GetConfigInfo or not C_Traits.GetTreeCurrencyInfo then
+        return 0, 0, nil
+    end
+    local okInfo, cfgInfo = pcall(C_Traits.GetConfigInfo, configID)
+    if not okInfo or type(cfgInfo) ~= "table" or type(cfgInfo.treeIDs) ~= "table" then
+        return 0, 0, nil
+    end
+    local cfgName = SafeNotSecretString(cfgInfo.name) or ""
+    local isLegacyConfig = string.find(string.lower(cfgName), "legacy", 1, true) ~= nil
+    local regularSum, legacySum = 0, 0
+
+    for _, treeID in ipairs(cfgInfo.treeIDs) do
+        local okCur, curList = pcall(C_Traits.GetTreeCurrencyInfo, configID, treeID, true)
+        if okCur and type(curList) == "table" then
+            for _, cur in ipairs(curList) do
+                if type(cur) == "table" and type(cur.quantity) == "number" and cur.quantity > 0 then
+                    local cName = InspectTraitCurrencyName(cur.traitCurrencyID)
+                    if isLegacyConfig or (cName and string.find(string.lower(cName), "legacy", 1, true)) then
+                        legacySum = legacySum + cur.quantity
+                    else
+                        regularSum = regularSum + cur.quantity
+                    end
+                end
+            end
+        end
+    end
+    return regularSum, legacySum, cfgInfo
+end
+
+-- Nil-safe detection of WoW Forever Legacy Points across APIs, C_Traits Generic configs, C_CurrencyInfo, and Legacy UI frames
+function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
+    local legacyPts = tonumber(alreadyFoundLegacy) or 0
+    local source = (legacyPts > 0) and "C_Traits(ClassConfig)" or "none"
+
+    -- 1. Direct & dynamically discovered Legacy API getters
+    for _, entry in ipairs(DiscoverLegacyGlobals(false)) do
+        local ok, val = pcall(entry.fn)
+        if ok and type(val) == "number" and val > legacyPts then
+            legacyPts = val
+            source = entry.label
+        end
+    end
+
+    -- 2. C_Traits Generic / Non-Combat configs (WoW Forever GenericTrait / Legacy Tree configs)
+    if C_Traits and C_Traits.GetConfigsByType then
+        local genericType = (Enum and Enum.TraitConfigType and Enum.TraitConfigType.Generic) or 3
+        local professionType = (Enum and Enum.TraitConfigType and Enum.TraitConfigType.Profession) or 2
+        local okList, cfgIDs = pcall(C_Traits.GetConfigsByType, genericType)
+        if okList and type(cfgIDs) == "table" then
+            for _, cfgID in ipairs(cfgIDs) do
+                if cfgID and cfgID ~= classConfigID then
+                    local regSum, legSum, cfgInfo = SumTraitConfigCurrencies(cfgID)
+                    local cfgType = cfgInfo and cfgInfo.type
+                    if cfgType ~= professionType then
+                        local candidate = (legSum > 0) and legSum or regSum
+                        if candidate > legacyPts then
+                            legacyPts = candidate
+                            source = "C_Traits.Generic(" .. tostring(cfgID) .. ")"
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- 3. C_CurrencyInfo list scan for any "Legacy" point currency
+    if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyListSize and C_CurrencyInfo.GetCurrencyListInfo then
+        local okSize, listSize = pcall(C_CurrencyInfo.GetCurrencyListSize)
+        if okSize and type(listSize) == "number" and listSize > 0 then
+            for i = 1, listSize do
+                local okInfo, info = pcall(C_CurrencyInfo.GetCurrencyListInfo, i)
+                if okInfo and type(info) == "table" and not info.isHeader then
+                    local name = SafeNotSecretString(info.name)
+                    if name then
+                        local low = string.lower(name)
+                        if string.find(low, "legacy", 1, true) and (string.find(low, "point", 1, true) or low == "legacy") then
+                            local qty = tonumber(info.quantity) or 0
+                            if qty > legacyPts then
+                                legacyPts = qty
+                                source = "C_CurrencyInfo(" .. name .. ")"
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- 4. Read-only inspection of WoW Forever Legacy UI frames if loaded (never shows or mutates frames)
+    local candidateFrames = {
+        { name = "LegacyFrame", frame = rawget(_G, "LegacyFrame") },
+        { name = "LegacyTreeFrame", frame = rawget(_G, "LegacyTreeFrame") },
+        { name = "PlayerLegacyFrame", frame = rawget(_G, "PlayerLegacyFrame") },
+        { name = "GenericTraitFrame", frame = rawget(_G, "GenericTraitFrame") },
+        { name = "PlayerSpellsFrame.LegacyFrame", frame = _G.PlayerSpellsFrame and _G.PlayerSpellsFrame.LegacyFrame },
+    }
+    for _, cf in ipairs(candidateFrames) do
+        local fr = cf.frame
+        if type(fr) == "table" then
+            -- Check if frame exposes a C_Traits configID
+            local fCfgID = nil
+            if fr.GetConfigID then
+                local okC, cid = pcall(fr.GetConfigID, fr)
+                if okC and type(cid) == "number" and cid > 0 then fCfgID = cid end
+            elseif type(fr.configID) == "number" and fr.configID > 0 then
+                fCfgID = fr.configID
+            end
+            if fCfgID and fCfgID ~= classConfigID then
+                local regSum, legSum = SumTraitConfigCurrencies(fCfgID)
+                local candidate = (legSum > 0) and legSum or regSum
+                if candidate > legacyPts then
+                    legacyPts = candidate
+                    source = cf.name .. ":Config(" .. tostring(fCfgID) .. ")"
+                end
+            end
+            -- Check explicit numeric getters on the Legacy frame
+            if fr.GetUnspentPoints then
+                local okU, uPts = pcall(fr.GetUnspentPoints, fr)
+                if okU and type(uPts) == "number" and uPts > legacyPts then
+                    legacyPts = uPts
+                    source = cf.name .. ":GetUnspentPoints"
+                end
+            elseif type(fr.unspentPoints) == "number" and fr.unspentPoints > legacyPts then
+                legacyPts = fr.unspentPoints
+                source = cf.name .. ".unspentPoints"
+            end
+        end
+    end
+
+    return legacyPts, source
+end
+
 -- Nil-safe detection of unspent Talent/Skill Points + WoW Forever Legacy Points
 function PNB:GetUnspentPoints()
     local talentPts = 0
-    local legacyPts = 0
+    local talentSource = "none"
+    local legacyFromClassConfig = 0
+    local classConfigID = nil
 
     -- 1. Classic / WoW Forever UnitCharacterPoints("player")
     if UnitCharacterPoints then
         local ok, pts = pcall(UnitCharacterPoints, "player")
         if ok and type(pts) == "number" and pts > talentPts then
             talentPts = pts
+            talentSource = "UnitCharacterPoints"
         end
     end
 
-    -- 2. TBC / Wrath / Cata / MoP Classic GetUnspentTalentPoints
+    -- 2. GetUnspentTalentPoints fallback
     if talentPts == 0 and GetUnspentTalentPoints then
         local ok, pts = pcall(GetUnspentTalentPoints, false, false)
         if ok and type(pts) == "number" and pts > talentPts then
             talentPts = pts
+            talentSource = "GetUnspentTalentPoints"
         end
     end
 
-    -- 3. Modern Retail / Dragonflight / TWW / Midnight / WoW Forever C_ClassTalents + C_Traits
+    -- 3. WoW Forever C_ClassTalents + C_Traits
     if C_ClassTalents then
-        if C_Traits and C_ClassTalents.GetActiveConfigID and C_Traits.GetConfigInfo and C_Traits.GetTreeCurrencyInfo then
+        if C_Traits and C_ClassTalents.GetActiveConfigID then
             local okCfg, configID = pcall(C_ClassTalents.GetActiveConfigID)
             if okCfg and configID then
-                local okInfo, cfgInfo = pcall(C_Traits.GetConfigInfo, configID)
-                if okInfo and type(cfgInfo) == "table" and type(cfgInfo.treeIDs) == "table" then
-                    local traitSum = 0
-                    for _, treeID in ipairs(cfgInfo.treeIDs) do
-                        local okCur, curList = pcall(C_Traits.GetTreeCurrencyInfo, configID, treeID, true)
-                        if okCur and type(curList) == "table" then
-                            for _, cur in ipairs(curList) do
-                                if type(cur) == "table" and type(cur.quantity) == "number" and cur.quantity > 0 then
-                                    traitSum = traitSum + cur.quantity
-                                end
-                            end
-                        end
-                    end
-                    if traitSum > talentPts then
-                        talentPts = traitSum
-                    end
+                classConfigID = configID
+                local regSum, legSum = SumTraitConfigCurrencies(configID)
+                if regSum > talentPts then
+                    talentPts = regSum
+                    talentSource = "C_Traits.Class(" .. tostring(configID) .. ")"
+                end
+                if legSum > legacyFromClassConfig then
+                    legacyFromClassConfig = legSum
                 end
             end
         end
@@ -230,34 +450,20 @@ function PNB:GetUnspentPoints()
             local okHas, hasPts = pcall(C_ClassTalents.HasUnspentTalentPoints)
             if okHas and hasPts then
                 talentPts = 1
-            end
-        end
-        if talentPts == 0 and C_ClassTalents.HasUnspentHeroTalentPoints then
-            local okHero, hasHero = pcall(C_ClassTalents.HasUnspentHeroTalentPoints)
-            if okHero and hasHero then
-                talentPts = 1
+                talentSource = "HasUnspentTalentPoints"
             end
         end
     end
 
-    -- 4. WoW Forever Legacy Points (nil-safe multi-API probe)
-    local legacyProbes = {
-        function() return _G.C_Legacy and _G.C_Legacy.GetUnspentPoints and _G.C_Legacy.GetUnspentPoints() end,
-        function() return _G.C_Legacy and _G.C_Legacy.GetAvailablePoints and _G.C_Legacy.GetAvailablePoints() end,
-        function() return _G.C_Legacy and _G.C_Legacy.GetLegacyPoints and _G.C_Legacy.GetLegacyPoints() end,
-        function() return _G.C_LegacyTree and _G.C_LegacyTree.GetUnspentPoints and _G.C_LegacyTree.GetUnspentPoints() end,
-        function() return _G.C_LegacyTree and _G.C_LegacyTree.GetAvailablePoints and _G.C_LegacyTree.GetAvailablePoints() end,
-        function() return _G.C_LegacyTalents and _G.C_LegacyTalents.GetUnspentPoints and _G.C_LegacyTalents.GetUnspentPoints() end,
-        function() return _G.GetUnspentLegacyPoints and _G.GetUnspentLegacyPoints() end,
-        function() return _G.GetLegacyPoints and _G.GetLegacyPoints() end,
+    -- 4. WoW Forever Legacy Points (independent multi-source probe)
+    local legacyPts, legacySource = PNB:GetUnspentLegacyPoints(classConfigID, legacyFromClassConfig)
+
+    PNB.lastDetectInfo = {
+        talentPts = talentPts,
+        talentSource = talentSource,
+        legacyPts = legacyPts,
+        legacySource = legacySource,
     }
-    for _, probe in ipairs(legacyProbes) do
-        local ok, val = pcall(probe)
-        if ok and type(val) == "number" and val > legacyPts then
-            legacyPts = val
-            break
-        end
-    end
 
     return talentPts, legacyPts
 end
@@ -471,21 +677,31 @@ end
 function PNB:CheckUnspentPoints()
     local charState, db = GetCharNagState()
     local talentPts, legacyPts = PNB:GetUnspentPoints()
-    local total = (talentPts or 0) + (legacyPts or 0)
+    talentPts = tonumber(talentPts) or 0
+    legacyPts = tonumber(legacyPts) or 0
     local now = time and time() or 0
 
-    if total <= 0 then
-        -- Reset timer immediately once points hit 0
-        charState.firstUnspentAt = nil
-        charState.lastWarnAt = 0
+    -- Track Talent/Skill Points timer independently
+    if talentPts <= 0 then
+        charState.talentFirstUnspentAt = nil
+        charState.talentLastWarnAt = 0
+    elseif not charState.talentFirstUnspentAt then
+        charState.talentFirstUnspentAt = now
+    end
+
+    -- Track Legacy Points timer independently (spending Talent points never resets Legacy timer & vice versa)
+    if legacyPts <= 0 then
+        charState.legacyFirstUnspentAt = nil
+        charState.legacyLastWarnAt = 0
+    elseif not charState.legacyFirstUnspentAt then
+        charState.legacyFirstUnspentAt = now
+    end
+
+    -- Hide active non-preview banner immediately once both pools reach 0
+    if talentPts <= 0 and legacyPts <= 0 then
         if PNB.frame and PNB.frame:IsShown() and not PNB.frame.isPreview then
             PNB.frame:Hide()
         end
-        return
-    end
-
-    if not charState.firstUnspentAt then
-        charState.firstUnspentAt = now
         return
     end
 
@@ -493,10 +709,19 @@ function PNB:CheckUnspentPoints()
         return
     end
 
-    local elapsedFirst = now - charState.firstUnspentAt
-    local elapsedWarn = now - (charState.lastWarnAt or 0)
-    if elapsedFirst >= PNB.NAG_INTERVAL and elapsedWarn >= PNB.NAG_INTERVAL then
-        charState.lastWarnAt = now
+    local talentDue = (talentPts > 0)
+        and charState.talentFirstUnspentAt
+        and ((now - charState.talentFirstUnspentAt) >= PNB.NAG_INTERVAL)
+        and ((now - (charState.talentLastWarnAt or 0)) >= PNB.NAG_INTERVAL)
+
+    local legacyDue = (legacyPts > 0)
+        and charState.legacyFirstUnspentAt
+        and ((now - charState.legacyFirstUnspentAt) >= PNB.NAG_INTERVAL)
+        and ((now - (charState.legacyLastWarnAt or 0)) >= PNB.NAG_INTERVAL)
+
+    if talentDue or legacyDue then
+        if talentDue then charState.talentLastWarnAt = now end
+        if legacyDue then charState.legacyLastWarnAt = now end
         local summary = PNB:FormatPointSummary(talentPts, legacyPts)
         local roast = PickRandomRoast()
         local bannerDisabled = (db.bannerPermOff == true) or (now < (db.bannerMutedUntil or 0))
@@ -508,12 +733,74 @@ function PNB:CheckUnspentPoints()
     end
 end
 
+function PNB:PrintDebugDiagnostics()
+    DiscoverLegacyGlobals(true)
+    local tPts, lPts = PNB:GetUnspentPoints()
+    local info = PNB.lastDetectInfo or {}
+    NS:Print("=== WOWEngine Point Nag Debug Diagnostics ===")
+    NS:Print(string.format("  Talent/Skill: |cffffd100%d|r (source: %s)", tPts, tostring(info.talentSource or "none")))
+    NS:Print(string.format("  Legacy Points: |cffffd100%d|r (source: %s)", lPts, tostring(info.legacySource or "none")))
+
+    local apiNames = {}
+    for _, e in ipairs(PNB.discoveredLegacyAPIs or {}) do
+        local ok, v = pcall(e.fn)
+        table.insert(apiNames, e.label .. "=" .. (ok and tostring(v) or "err"))
+    end
+    NS:Print("  Legacy Globals: " .. (#apiNames > 0 and table.concat(apiNames, ", ") or "(none found)"))
+
+    if C_Traits and C_Traits.GetConfigsByType then
+        local genericType = (Enum and Enum.TraitConfigType and Enum.TraitConfigType.Generic) or 3
+        local okL, cfgs = pcall(C_Traits.GetConfigsByType, genericType)
+        local parts = {}
+        if okL and type(cfgs) == "table" then
+            for _, cid in ipairs(cfgs) do
+                local regS, legS, ci = SumTraitConfigCurrencies(cid)
+                table.insert(parts, string.format("id=%s(%s, reg=%d, leg=%d)", tostring(cid), tostring(ci and ci.name or "?"), regS, legS))
+            end
+        end
+        NS:Print("  C_Traits Generic Configs: " .. (#parts > 0 and table.concat(parts, "; ") or "(none)"))
+    end
+
+    if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyListSize and C_CurrencyInfo.GetCurrencyListInfo then
+        local okS, sz = pcall(C_CurrencyInfo.GetCurrencyListSize)
+        local matched = {}
+        if okS and type(sz) == "number" then
+            for i = 1, sz do
+                local okI, ci = pcall(C_CurrencyInfo.GetCurrencyListInfo, i)
+                if okI and type(ci) == "table" and not ci.isHeader then
+                    local nm = SafeNotSecretString(ci.name)
+                    if nm and string.find(string.lower(nm), "legacy", 1, true) then
+                        table.insert(matched, nm .. "=" .. tostring(ci.quantity or 0))
+                    end
+                end
+            end
+        end
+        NS:Print("  C_CurrencyInfo Legacy Matches: " .. (#matched > 0 and table.concat(matched, ", ") or "(none)"))
+    end
+end
+
+local function FormatPoolTimer(pts, firstAt, lastWarnAt, now, interval)
+    if (pts or 0) <= 0 or not firstAt then
+        return "idle (0 unspent)"
+    end
+    local elapsedFirst = math.max(0, now - firstAt)
+    local remFirst = math.max(0, interval - elapsedFirst)
+    if (lastWarnAt or 0) > 0 then
+        local elapsedWarn = math.max(0, now - lastWarnAt)
+        local remWarn = math.max(0, interval - elapsedWarn)
+        return string.format("elapsed %ds (next repeat in %ds)", elapsedFirst, remWarn)
+    end
+    return string.format("elapsed %ds / %ds (triggers in %ds)", elapsedFirst, interval, remFirst)
+end
+
 function PNB:HandleSlashCommand(arg)
     local sub = string.lower(C.Trim(arg or ""))
     local charState, db = GetCharNagState()
 
     if sub == "test" or sub == "preview" then
         PNB:TestBanner()
+    elseif sub == "debug" or sub == "diag" or sub == "probe" then
+        PNB:PrintDebugDiagnostics()
     elseif sub == "off" or sub == "mute" or sub == "disable" then
         db.bannerPermOff = true
         db.chatMuted = true
@@ -524,18 +811,29 @@ function PNB:HandleSlashCommand(arg)
         db.bannerMutedUntil = 0
         db.chatMuted = false
         charState.snoozeUntil = 0
-        charState.lastWarnAt = 0
+        charState.talentLastWarnAt = 0
+        charState.legacyLastWarnAt = 0
         NS:Print("|cff00ff00Point Nag Banner & chat reminders re-enabled!|r (2-minute unspent point watchdog active)")
         pcall(function() PNB:CheckUnspentPoints() end)
     else
+        pcall(function() PNB:CheckUnspentPoints() end)
         local now = time and time() or 0
         local bannerState = db.bannerPermOff and "|cffff5555OFF (Permanent)|r"
             or (now < (db.bannerMutedUntil or 0) and "|cffff9900Muted (24h)|r" or "|cff00ff00ON|r")
         local chatState = db.chatMuted and "|cffff5555OFF|r" or "|cff00ff00ON|r"
+        local snoozeNote = (now < (charState.snoozeUntil or 0))
+            and (" | Snoozed: |cffffd100" .. tostring(math.max(0, (charState.snoozeUntil or 0) - now)) .. "s|r") or ""
         local tPts, lPts = PNB:GetUnspentPoints()
-        NS:Print(string.format("Point Nag Watchdog — Banner: %s | Chat Fallback: %s | Current Unspent: |cffffd100%s|r",
-            bannerState, chatState, ((tPts + lPts) > 0) and PNB:FormatPointSummary(tPts, lPts) or "None"))
-        NS:Print("Usage: |cffffd100/he nag test|r (preview banner) | |cffffd100/he nag off|r (silence all) | |cffffd100/he nag on|r (re-enable)")
+        local dInfo = PNB.lastDetectInfo or {}
+        NS:Print(string.format("Point Nag Watchdog (%ds) — Banner: %s | Chat Fallback: %s%s",
+            PNB.NAG_INTERVAL, bannerState, chatState, snoozeNote))
+        NS:Print(string.format("  Talent/Skill Points: |cffffd100%d|r (%s) — %s",
+            tPts, tostring(dInfo.talentSource or "none"),
+            FormatPoolTimer(tPts, charState.talentFirstUnspentAt, charState.talentLastWarnAt, now, PNB.NAG_INTERVAL)))
+        NS:Print(string.format("  Legacy Points: |cffffd100%d|r (%s) — %s",
+            lPts, tostring(dInfo.legacySource or "none"),
+            FormatPoolTimer(lPts, charState.legacyFirstUnspentAt, charState.legacyLastWarnAt, now, PNB.NAG_INTERVAL)))
+        NS:Print("Usage: |cffffd100/he nag test|r | |cffffd100/he nag debug|r | |cffffd100/he nag off|r | |cffffd100/he nag on|r")
     end
 end
 
@@ -546,6 +844,13 @@ pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_LEVEL_UP")
 pcall(nagFrame.RegisterEvent, nagFrame, "CHARACTER_POINTS_CHANGED")
 pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_TALENT_UPDATE")
 pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_CONFIG_UPDATED")
+pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_TREE_CURRENCY_INFO_UPDATED")
+pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_CONFIG_CREATED")
+pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_CONFIG_LIST_UPDATED")
+pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_NODE_CHANGED")
+pcall(nagFrame.RegisterEvent, nagFrame, "CURRENCY_DISPLAY_UPDATE")
+pcall(nagFrame.RegisterEvent, nagFrame, "QUEST_TURNED_IN")
+pcall(nagFrame.RegisterEvent, nagFrame, "ACHIEVEMENT_EARNED")
 
 local fallbackElapsed = 0
 local function StartNagTicker()
