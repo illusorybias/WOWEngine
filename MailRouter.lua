@@ -1232,7 +1232,15 @@ function MR:FindBestRecipeRecipient(recipeInfo)
                 if C.IsCurrentPlayer(c.name) then
                     selfCand = rec
                 else
-                    table.insert(altCands, rec)
+                    -- Skip mailing a duplicate recipe to an alt who already owns it in their Bag or Bank!
+                    local altOwnedLoc = nil
+                    if C and type(C.GetOwnedItemLocation) == "function" then
+                        local _, _, loc = C.GetOwnedItemLocation(c.name, recipeInfo.itemID, recipeInfo.name)
+                        altOwnedLoc = loc
+                    end
+                    if not altOwnedLoc then
+                        table.insert(altCands, rec)
+                    end
                 end
             end
         end
@@ -1337,28 +1345,33 @@ function MR:PrintRecipeSortSummary()
         local tag, destStr
         if row.status == "self_learnable" then
             tag = "|cff00ff00[LEARN NOW - YOU]|r"
-            destStr = "Keep on self (skill " .. tostring(row.meta and row.meta.skill or "?") .. ")"
+            destStr = string.format("Already owned in Bag — learnable now! (have %s / requires %d)",
+                tostring(row.meta and row.meta.skill or "?"), tonumber(r.reqSkill) or 1)
         elseif row.status == "self_upcoming" then
-            tag = "|cffffd100[UPCOMING - YOU]|r"
-            destStr = "Keep on self (need +" .. tostring(row.meta and row.meta.gap or "?") .. " skill)"
+            tag = "|cff33dddd[OWNED IN BAG - UPCOMING]|r"
+            destStr = string.format("Already owned in Bag — requires Skill %d (have %s, +%s away)",
+                tonumber(r.reqSkill) or 1, tostring(row.meta and row.meta.skill or "?"), tostring(row.meta and row.meta.gap or "?"))
         elseif row.bound then
             tag = "|cffaaaaaa[SOULBOUND]|r"
-            destStr = r.alreadyKnownBySelf and "Already known" or "Soulbound"
+            destStr = r.alreadyKnownBySelf and "Already known" or ("Soulbound — requires Skill " .. tostring(tonumber(r.reqSkill) or 1))
         elseif row.status == "learnable" then
             tag = "|cff00ff00[LEARN NOW]|r"
-            destStr = "-> |cff00aeff" .. tostring(row.dest) .. "|r (skill " .. tostring(row.meta and row.meta.skill or "?") .. ")"
+            destStr = string.format("-> |cff00aeff%s|r (have %s / requires %d)",
+                tostring(row.dest), tostring(row.meta and row.meta.skill or "?"), tonumber(r.reqSkill) or 1)
         elseif row.status == "upcoming" then
             tag = "|cffffd100[UPCOMING]|r"
-            destStr = "-> |cff00aeff" .. tostring(row.dest) .. "|r (skill " .. tostring(row.meta and row.meta.skill or "?") .. ", +" .. tostring(row.meta and row.meta.gap or "?") .. " away)"
+            destStr = string.format("-> |cff00aeff%s|r (requires Skill %d — alt has %s, +%s away)",
+                tostring(row.dest), tonumber(r.reqSkill) or 1, tostring(row.meta and row.meta.skill or "?"), tostring(row.meta and row.meta.gap or "?"))
         elseif row.status == "future" or row.status == "planned" then
             tag = "|cff88bbff[FUTURE]|r"
-            destStr = "-> |cff00aeff" .. tostring(row.dest) .. "|r (skill " .. tostring(row.meta and row.meta.skill or 0) .. ")"
+            destStr = string.format("-> |cff00aeff%s|r (requires Skill %d — alt has %s)",
+                tostring(row.dest), tonumber(r.reqSkill) or 1, tostring(row.meta and row.meta.skill or 0))
         elseif row.status == "surplus" then
             tag = "|cffaaaaaa[SURPLUS]|r"
-            destStr = "-> |cffffd100" .. tostring(row.dest) .. "|r (BankAlt)"
+            destStr = "-> |cffffd100" .. tostring(row.dest) .. "|r (BankAlt — all eligible crafters know or own it)"
         else
-            tag = "|cffaaaaaa[KNOWN/UNASSIGNED]|r"
-            destStr = "No eligible recipient"
+            tag = "|cffaaaaaa[KNOWN/OWNED]|r"
+            destStr = "No eligible recipient (already known or owned in Bag/Bank)"
         end
         NS:Print(string.format("  %s %s (%s) %s", tag, tostring(r.name), reqStr, destStr))
     end

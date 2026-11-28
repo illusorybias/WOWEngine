@@ -331,6 +331,158 @@ local function GetCharScanMeta(charNameOverride)
     return WOWEngineDB.recipeScanMeta[cKey], cKey
 end
 
+local function GetCharOwnedRecipesTable(charNameOverride)
+    if NS and NS.EnsureDB then NS:EnsureDB() end
+    WOWEngineDB = WOWEngineDB or {}
+    WOWEngineDB.ownedRecipesByChar = WOWEngineDB.ownedRecipesByChar or {}
+    local cKey = C.CanonicalCharKey(charNameOverride or C.GetPlayerName() or "Player") or "player"
+    if type(WOWEngineDB.ownedRecipesByChar[cKey]) ~= "table" then
+        WOWEngineDB.ownedRecipesByChar[cKey] = {}
+    end
+    return WOWEngineDB.ownedRecipesByChar[cKey], cKey
+end
+
+-- Scan current character's bags (and bank when open or via GetItemCount) for owned recipe items (nil-safe)
+function VRA:ScanOwnedBagAndBankRecipes(includeBankSlots)
+    local ownedTbl = GetCharOwnedRecipesTable()
+    local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+
+    -- Reset live bag counts (preserve previously scanned bank counts unless bank is open now)
+    for k, v in pairs(ownedTbl) do
+        if type(v) == "table" then
+            v.bags = 0
+            if includeBankSlots then v.bank = 0 end
+        else
+            ownedTbl[k] = nil
+        end
+    end
+
+    local function recordOwned(itemID, itemName, count, isBank)
+        local cnt = tonumber(count) or 1
+        local numID = tonumber(itemID)
+        local fullKey = NormalizeRecipeKey(itemName)
+        local keys = {}
+        if numID and numID > 0 then table.insert(keys, "item:" .. tostring(numID)) end
+        if fullKey then table.insert(keys, fullKey) end
+        for _, k in ipairs(keys) do
+            local entry = type(ownedTbl[k]) == "table" and ownedTbl[k] or { bags = 0, bank = 0 }
+            if isBank then
+                entry.bank = (tonumber(entry.bank) or 0) + cnt
+            else
+                entry.bags = (tonumber(entry.bags) or 0) + cnt
+            end
+            entry.name = itemName or entry.name
+            entry.itemID = numID or entry.itemID
+            ownedTbl[k] = entry
+        end
+    end
+
+    local function scanContainer(bagID, isBank)
+        if not C.GetContainerNumSlots then return end
+        local slots = C.GetContainerNumSlots(bagID)
+        for slot = 1, slots do
+            local _, count, _, _, link, itemID = C.GetContainerItemDetails(bagID, slot)
+            if not link then link = C.GetContainerItemLink(bagID, slot) end
+            if link then
+                itemID = tonumber(itemID) or C.ExtractItemID(link)
+                local itemName = C.ExtractItemName(link)
+                local isRec = IsRecipeItemName(itemName)
+                if not isRec then
+                    local _, instType, _, _, _, classID = C.GetItemInfoInstant(link)
+                    if classID == recipeClassID or instType == "Recipe" then
+                        isRec = true
+                    end
+                end
+                if isRec then
+                    recordOwned(itemID, itemName, count, isBank)
+                end
+            end
+        end
+    end
+
+    -- 1. Scan active bags 0..maxBags
+    local maxBags = C.GetMaxBagIndex and C.GetMaxBagIndex() or 4
+    for bag = 0, maxBags do
+        scanContainer(bag, false)
+    end
+
+    -- 2. Scan live bank containers when BankFrame is open
+    if includeBankSlots or (BankFrame and BankFrame.IsShown and BankFrame:IsShown()) then
+        scanContainer(-1, true)
+        local firstBankBag = (NUM_BAG_SLOTS or 4) + 1
+        local lastBankBag = firstBankBag + (NUM_BANKBAGSLOTS or 6) - 1
+        for bBag = firstBankBag, lastBankBag do
+            scanContainer(bBag, true)
+        end
+    end
+
+    -- 3. Also refresh bank counts for all catalog recipe itemIDs via GetItemCount(itemID, true)
+    if type(VRA.RECIPE_META_BY_ITEM_ID) == "table" then
+        for iid, rec in pairs(VRA.RECIPE_META_BY_ITEM_ID) do
+            local bagCnt, totCnt = nil, nil
+            if C_Item and type(C_Item.GetItemCount) == "function" then
+                local okB, bc = pcall(C_Item.GetItemCount, iid, false)
+                local okT, tc = pcall(C_Item.GetItemCount, iid, true)
+                if okB and type(bc) == "number" then bagCnt = bc end
+                if okT and type(tc) == "number" then totCnt = tc end
+            elseif type(GetItemCount) == "function" then
+                local okB, bc = pcall(GetItemCount, iid, false)
+                local okT, tc = pcall(GetItemCount, iid, true)
+                if okB and type(bc) == "number" then bagCnt = bc end
+                if okT and type(tc) == "number" then totCnt = tc end
+            end
+            if totCnt and bagCnt and (totCnt - bagCnt) > 0 then
+                local bankDelta = totCnt - bagCnt
+                local kId = "item:" .. tostring(iid)
+                local e = type(ownedTbl[kId]) == "table" and ownedTbl[kId] or { bags = bagCnt, bank = 0 }
+                e.bank = math.max(tonumber(e.bank) or 0, bankDelta)
+                e.itemID = iid
+                e.name = rec.name or e.name
+                ownedTbl[kId] = e
+                local rk = NormalizeRecipeKey(rec.name)
+                if rk then ownedTbl[rk] = e end
+            end
+        end
+    end
+
+    -- Prune empty entries
+    for k, v in pairs(ownedTbl) do
+        if type(v) ~= "table" or ((tonumber(v.bags) or 0) <= 0 and (tonumber(v.bank) or 0) <= 0) then
+            ownedTbl[k] = nil
+        end
+    end
+end
+
+-- Build clear required-skill & bag/bank ownership annotation string (nil-safe)
+function VRA:FormatRecipeSkillNote(charName, rec, charProfs, locLabel)
+    if type(rec) ~= "table" then return "" end
+    local prof = rec.prof
+    local reqSkill = tonumber(rec.reqSkill)
+    local curSkill = (type(charProfs) == "table" and prof) and tonumber(charProfs[prof]) or nil
+    local profLabel = prof or "Skill"
+
+    if locLabel and locLabel ~= "" then
+        if reqSkill and reqSkill > 0 then
+            if curSkill and curSkill >= reqSkill then
+                return string.format("Already owned in %s — learnable now! (%s %d/%d)", locLabel, profLabel, curSkill, reqSkill)
+            elseif curSkill then
+                return string.format("Already owned in %s — requires %s %d (have %d)", locLabel, profLabel, reqSkill, curSkill)
+            else
+                return string.format("Already owned in %s — requires Skill %d", locLabel, reqSkill)
+            end
+        end
+        return "Already owned in " .. locLabel
+    end
+
+    if reqSkill and reqSkill > 0 then
+        if curSkill then
+            return string.format("Requires %s %d (have %d)", profLabel, reqSkill, curSkill)
+        end
+        return string.format("Requires %s %d", profLabel, reqSkill)
+    end
+    return prof and ("Requires " .. prof) or ""
+end
+
 local function CheckLivePlayerSpellKnown(spellID)
     local sid = tonumber(spellID)
     if not sid or sid <= 0 then return nil end
@@ -926,10 +1078,22 @@ function VRA:ShowAlert(vendorData, unlearnedList, unit)
         if modelRendered then f.fallbackIcon:Hide() else f.fallbackIcon:Show() end
     end
 
+    local playerName = C.GetPlayerName() or "Player"
+    local playerProfs = GetPlayerAllProfessions()
     local lines = {}
     for _, rec in ipairs(unlearnedList) do
-        local profTag = rec.prof and (" |cff00aeff[" .. rec.prof .. "]|r") or ""
-        table.insert(lines, "|cffffd100•|r " .. tostring(rec.name) .. profTag)
+        local locLabel = nil
+        if C and type(C.GetOwnedItemLocation) == "function" then
+            local _, _, loc = C.GetOwnedItemLocation(playerName, rec.itemID, rec.name)
+            locLabel = loc
+        end
+        local note = VRA:FormatRecipeSkillNote(playerName, rec, playerProfs, locLabel)
+        if locLabel then
+            table.insert(lines, string.format("|cff33dddd•|r %s |cff33dddd(%s)|r", tostring(rec.name), note))
+        else
+            local skillPart = (note ~= "") and (" |cff00aeff[" .. note .. "]|r") or (rec.prof and (" |cff00aeff[" .. rec.prof .. "]|r") or "")
+            table.insert(lines, "|cffffd100•|r " .. tostring(rec.name) .. skillPart)
+        end
     end
     f.listTxt:SetText(table.concat(lines, "\n"))
     local textH = (f.listTxt.GetStringHeight and f.listTxt:GetStringHeight()) or (#lines * 14)
@@ -1048,14 +1212,21 @@ function VRA:CheckUnitVendor(unit, sourceTag)
 
     local playerName = C.GetPlayerName() or "Player"
     local playerProfs = GetPlayerAllProfessions()
-    local unlearned = {}
+    local missingToBuy = {}
     for _, rec in ipairs(recipesList) do
         local hasProf = (not rec.prof) or (playerProfs[rec.prof] ~= nil)
         if hasProf then
             local status = VRA:GetCharRecipeStatus(playerName, rec)
             if status == "unknown" then
-                TagUnknownRecipeForChar(playerName, rec, vendorInfo, false)
-                table.insert(unlearned, rec)
+                local locLabel = nil
+                if C and type(C.GetOwnedItemLocation) == "function" then
+                    local _, _, loc = C.GetOwnedItemLocation(playerName, rec.itemID, rec.name)
+                    locLabel = loc
+                end
+                if not locLabel then
+                    TagUnknownRecipeForChar(playerName, rec, vendorInfo, false)
+                    table.insert(missingToBuy, rec)
+                end
             end
         end
     end
@@ -1064,7 +1235,8 @@ function VRA:CheckUnitVendor(unit, sourceTag)
         pcall(function() VRA:RefreshRecipeMatrix() end)
     end
 
-    if #unlearned == 0 then return end
+    -- Never alert to buy recipes that are already sitting in the player's Bags or Bank!
+    if #missingToBuy == 0 then return end
     if npcID and VRA.mutedNPCs[npcID] then return end
 
     -- Per-NPC cooldown to avoid nameplate/hover/target spam
@@ -1074,7 +1246,7 @@ function VRA:CheckUnitVendor(unit, sourceTag)
     if (now - lastSeen) < VRA.COOLDOWN_SECONDS then return end
 
     VRA.npcCooldowns[cdKey] = now
-    VRA:ShowAlert(vendorInfo, unlearned, unit)
+    VRA:ShowAlert(vendorInfo, missingToBuy, unit)
 end
 
 -- Passive nameplate check with safe 0.25s retry if UnitName/GUID hasn't resolved on the first nameplate tick
@@ -1180,7 +1352,16 @@ function VRA:ScanOpenMerchant()
                     local matchesProf = (not reqProf) or (playerProfs[reqProf] ~= nil)
                     if matchesProf and not seenNames[itemName] then
                         seenNames[itemName] = true
-                        table.insert(unlearned, recObj)
+                        local locLabel = nil
+                        if C and type(C.GetOwnedItemLocation) == "function" then
+                            local _, _, loc = C.GetOwnedItemLocation(playerName, itemID, itemName)
+                            locLabel = loc
+                        end
+                        if locLabel then
+                            recObj.ownedLoc = locLabel
+                        else
+                            table.insert(unlearned, recObj)
+                        end
                     end
                 end
             end
@@ -1297,25 +1478,48 @@ local function CreateRecipeMatrixBar(parent, width, height)
             GameTooltip:AddLine("No matching profession recipes in this zone.", 0.7, 0.7, 0.7)
         else
             local unSc = tonumber(d.unscanned) or 0
-            local statusLine = (unSc > 0)
-                and string.format("Learned: |cff00ff00%d/%d|r  |  Verified Unlearned: |cffffd100%d|r  |  Unscanned: |cffaaaaaa%d|r", d.known, d.total, d.unlearned, unSc)
-                or  string.format("Learned: |cff00ff00%d/%d|r  |  Verified Unlearned: |cffffd100%d|r", d.known, d.total, d.unlearned)
-            GameTooltip:AddLine(statusLine, 1, 1, 1)
+            local ownedCnt = tonumber(d.ownedUnlearned) or 0
+            local statusParts = {
+                string.format("Learned: |cff00ff00%d/%d|r", d.known or 0, d.total or 0),
+                string.format("Missing: |cffffd100%d|r", d.unlearned or 0),
+            }
+            if ownedCnt > 0 then
+                table.insert(statusParts, string.format("Owned (Bag/Bank): |cff33dddd%d|r", ownedCnt))
+            end
+            if unSc > 0 then
+                table.insert(statusParts, string.format("Unscanned: |cffaaaaaa%d|r", unSc))
+            end
+            GameTooltip:AddLine(table.concat(statusParts, "  |  "), 1, 1, 1)
+
+            if type(d.ownedList) == "table" and #d.ownedList > 0 then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Already Owned in Bag/Bank (Unlearned):", 0.2, 0.88, 0.90)
+                for i = 1, math.min(8, #d.ownedList) do
+                    local o = d.ownedList[i]
+                    local note = VRA:FormatRecipeSkillNote(d.charName, o.rec, d.charProfs, o.locLabel)
+                    GameTooltip:AddLine(string.format("  |cff33dddd•|r %s — %s", tostring(o.rec.name), note), 0.75, 0.96, 1.0)
+                end
+            end
+
             if type(d.unlearnedList) == "table" and #d.unlearnedList > 0 then
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("Verified Unlearned Recipes:", 1.0, 0.82, 0.1)
-                for i = 1, math.min(12, #d.unlearnedList) do
+                GameTooltip:AddLine("Missing Unlearned Recipes (To Acquire):", 1.0, 0.82, 0.1)
+                for i = 1, math.min(10, #d.unlearnedList) do
                     local item = d.unlearnedList[i]
                     local srcTag = item.sighted and "|cff00ff00[Sighted]|r " or "|cffaaaaaa[Catalog]|r "
-                    local idTag = item.itemID and (" #" .. tostring(item.itemID)) or ""
+                    local skillNote = VRA:FormatRecipeSkillNote(d.charName, item, d.charProfs, nil)
+                    local skillPart = (skillNote ~= "") and (" |cff00aeff[" .. skillNote .. "]|r") or ""
                     local locStr = item.vendorName and (" (" .. item.vendorName .. (item.x and item.y and string.format(" %.1f,%.1f", item.x, item.y) or "") .. ")") or ""
-                    GameTooltip:AddLine(string.format("  %s%s |cff00aeff[%s%s]|r%s", srcTag, tostring(item.name), tostring(item.prof or "Recipe"), idTag, locStr), 1, 0.95, 0.75)
+                    GameTooltip:AddLine(string.format("  %s%s%s%s", srcTag, tostring(item.name), skillPart, locStr), 1, 0.95, 0.75)
                 end
-                if #d.unlearnedList > 12 then
-                    GameTooltip:AddLine(string.format("  ...and %d more", #d.unlearnedList - 12), 0.7, 0.7, 0.7)
+                if #d.unlearnedList > 10 then
+                    GameTooltip:AddLine(string.format("  ...and %d more", #d.unlearnedList - 10), 0.7, 0.7, 0.7)
                 end
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("Click to pin vendor on map (visual guidance).", 0.25, 0.95, 0.45)
+            elseif ownedCnt > 0 and unSc == 0 then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("No vendor purchases needed — all unlearned recipes are already in Bag/Bank!", 0.25, 0.95, 0.65)
             elseif unSc > 0 then
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("Not yet verified for this character (not assumed unknown).", 0.75, 0.82, 0.95)
@@ -1352,16 +1556,21 @@ local function UpdateRecipeMatrixBar(bar, cellData)
     end
     local total = tonumber(cellData.total) or 1
     local unlearned = tonumber(cellData.unlearned) or 0
+    local ownedUnlearned = tonumber(cellData.ownedUnlearned) or 0
     local unscanned = tonumber(cellData.unscanned) or 0
     local known = tonumber(cellData.known) or 0
-    local verifiedTotal = known + unlearned
-    local pct = (verifiedTotal > 0) and math.floor(((known / verifiedTotal) * 100) + 0.5) or 0
+    local verifiedTotal = known + unlearned + ownedUnlearned
+    local pct = (verifiedTotal > 0) and math.floor((((known + ownedUnlearned) / verifiedTotal) * 100) + 0.5) or 0
     bar.fill:Show()
 
-    if unlearned == 0 and unscanned == 0 then
+    if unlearned == 0 and ownedUnlearned == 0 and unscanned == 0 then
         bar.fill:SetWidth(bar.fullW)
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
         bar.txt:SetText("|cffffffff0 left|r")
+    elseif unlearned == 0 and ownedUnlearned > 0 then
+        bar.fill:SetWidth(bar.fullW)
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.56, 0.62, 0.92) end
+        bar.txt:SetText(string.format("|cffffffffOwned (%d)|r", ownedUnlearned))
     elseif unlearned == 0 and unscanned > 0 then
         bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 100) * 0.25)))
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.24, 0.30, 0.42, 0.85) end
@@ -1374,7 +1583,11 @@ local function UpdateRecipeMatrixBar(bar, cellData)
         else
             if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.48, 0.80, 0.90) end
         end
-        bar.txt:SetText(string.format("|cffffffff%d unk (%d%%)|r", unlearned, pct))
+        if ownedUnlearned > 0 then
+            bar.txt:SetText(string.format("|cffffffff%d unk +%d bag|r", unlearned, ownedUnlearned))
+        else
+            bar.txt:SetText(string.format("|cffffffff%d unk (%d%%)|r", unlearned, pct))
+        end
     end
 end
 
@@ -1563,6 +1776,7 @@ function VRA:OpenRecipeMatrix()
     if NS and NS.Roster and NS.Roster.ScanAll then
         pcall(NS.Roster.ScanAll, NS.Roster, true)
     end
+    pcall(VRA.ScanOwnedBagAndBankRecipes, VRA, false)
     VRA:ScanActiveNameplates()
 
     if not VRA.matrixFrame then
@@ -1813,8 +2027,9 @@ function VRA:RefreshRecipeMatrix()
             if pc then
                 local chName = pc.info.name
                 local profs = pc.profs
-                local totalMatch, knownCnt, unlearnedCnt, unscannedCnt = 0, 0, 0, 0
+                local totalMatch, knownCnt, unlearnedCnt, ownedCnt, unscannedCnt = 0, 0, 0, 0, 0
                 local unlearnedList = {}
+                local ownedList = {}
                 local pinVendor = zObj.primaryVendor
 
                 for _, rKey in ipairs(zObj.recipeOrder) do
@@ -1826,14 +2041,24 @@ function VRA:RefreshRecipeMatrix()
                             local state = VRA:GetCharRecipeStatus(chName, rec)
                             if state == "known" then
                                 knownCnt = knownCnt + 1
-                            elseif state == "unknown" then
-                                unlearnedCnt = unlearnedCnt + 1
-                                table.insert(unlearnedList, rec)
-                                if not pinVendor or rec.sighted then
-                                    pinVendor = { name = rec.vendorName, zone = zObj.zone, mapID = rec.mapID, x = rec.x, y = rec.y }
-                                end
                             else
-                                unscannedCnt = unscannedCnt + 1
+                                local locLabel = nil
+                                if C and type(C.GetOwnedItemLocation) == "function" then
+                                    local _, _, loc = C.GetOwnedItemLocation(chName, rec.itemID, rec.name)
+                                    locLabel = loc
+                                end
+                                if locLabel then
+                                    ownedCnt = ownedCnt + 1
+                                    table.insert(ownedList, { rec = rec, locLabel = locLabel })
+                                elseif state == "unknown" then
+                                    unlearnedCnt = unlearnedCnt + 1
+                                    table.insert(unlearnedList, rec)
+                                    if not pinVendor or rec.sighted then
+                                        pinVendor = { name = rec.vendorName, zone = zObj.zone, mapID = rec.mapID, x = rec.x, y = rec.y }
+                                    end
+                                else
+                                    unscannedCnt = unscannedCnt + 1
+                                end
                             end
                         end
                     end
@@ -1841,12 +2066,15 @@ function VRA:RefreshRecipeMatrix()
                 rowUnlearnedSum = rowUnlearnedSum + unlearnedCnt
                 cells[col] = {
                     charName = chName,
+                    charProfs = profs,
                     zoneName = zObj.zone,
                     total = totalMatch,
                     known = knownCnt,
                     unlearned = unlearnedCnt,
+                    ownedUnlearned = ownedCnt,
                     unscanned = unscannedCnt,
                     unlearnedList = unlearnedList,
+                    ownedList = ownedList,
                     pinVendor = pinVendor,
                 }
             else
@@ -1943,6 +2171,9 @@ pcall(vraEvents.RegisterEvent, vraEvents, "TRADE_SKILL_DATA_SOURCE_READY")
 pcall(vraEvents.RegisterEvent, vraEvents, "CRAFT_SHOW")
 pcall(vraEvents.RegisterEvent, vraEvents, "NEW_RECIPE_LEARNED")
 pcall(vraEvents.RegisterEvent, vraEvents, "PLAYER_ENTERING_WORLD")
+pcall(vraEvents.RegisterEvent, vraEvents, "BAG_UPDATE_DELAYED")
+pcall(vraEvents.RegisterEvent, vraEvents, "BANKFRAME_OPENED")
+pcall(vraEvents.RegisterEvent, vraEvents, "PLAYERBANKSLOTS_CHANGED")
 vraEvents:SetScript("OnEvent", function(self, event, arg1)
     local ok, err = pcall(function()
         if event == "NAME_PLATE_UNIT_ADDED" then
@@ -1958,8 +2189,20 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
         elseif event == "PLAYER_TARGET_CHANGED" then
             VRA:CheckUnitVendor("target", "target")
         elseif event == "MERCHANT_SHOW" then
+            VRA:ScanOwnedBagAndBankRecipes(false)
             VRA:ScanOpenMerchant()
+        elseif event == "BAG_UPDATE_DELAYED" then
+            VRA:ScanOwnedBagAndBankRecipes(false)
+            if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
+                VRA:RefreshRecipeMatrix()
+            end
+        elseif event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
+            VRA:ScanOwnedBagAndBankRecipes(true)
+            if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
+                VRA:RefreshRecipeMatrix()
+            end
         elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+            VRA:ScanOwnedBagAndBankRecipes(false)
             if C_Timer and C_Timer.After then
                 C_Timer.After(1.5, function()
                     pcall(VRA.ScanActiveNameplates, VRA)

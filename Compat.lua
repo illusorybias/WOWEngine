@@ -784,6 +784,114 @@ function C.IsMastercraftRecipeKnown(charName, spellID, itemID, recipeName)
     return nil, false
 end
 
+-- Nil-safe Bag & Bank ownership check for an itemID / recipe name across live WoW APIs,
+-- SavedVariables (ownedRecipesByChar), Altoholic/DataStore_Containers, and optional Mastercraft data.
+-- Returns: (inBagsCount, inBankCount, locationLabel)
+function C.GetOwnedItemLocation(charName, itemID, recipeName, targetRealm)
+    local numID = tonumber(itemID)
+    local cleanName = (recipeName and not C.IsSecret(recipeName)) and string.lower(C.Trim(tostring(recipeName))) or nil
+    if not numID and not cleanName then return 0, 0, nil end
+
+    local targetName = charName or (C.GetPlayerName and C.GetPlayerName()) or "Player"
+    local isSelf = C.IsCurrentPlayer and C.IsCurrentPlayer(targetName) or false
+    local inBags, inBank = 0, 0
+
+    -- 1. Live WoW API counts for the active logged-in character (exact bag + bank even away from bank!)
+    if isSelf and numID and numID > 0 then
+        local bagCnt, totalCnt = nil, nil
+        if C_Item and type(C_Item.GetItemCount) == "function" then
+            local okB, bc = pcall(C_Item.GetItemCount, numID, false)
+            local okT, tc = pcall(C_Item.GetItemCount, numID, true)
+            if okB and type(bc) == "number" then bagCnt = bc end
+            if okT and type(tc) == "number" then totalCnt = tc end
+        elseif type(GetItemCount) == "function" then
+            local okB, bc = pcall(GetItemCount, numID, false)
+            local okT, tc = pcall(GetItemCount, numID, true)
+            if okB and type(bc) == "number" then bagCnt = bc end
+            if okT and type(tc) == "number" then totalCnt = tc end
+        end
+        if bagCnt and bagCnt > inBags then inBags = bagCnt end
+        if totalCnt and bagCnt and (totalCnt - bagCnt) > inBank then
+            inBank = totalCnt - bagCnt
+        end
+    end
+
+    -- 2. Live container scan fallback for active character by normalized recipe name (catches missing itemIDs)
+    if isSelf and inBags == 0 and cleanName and C.GetMaxBagIndex and C.GetContainerNumSlots then
+        local maxBags = C.GetMaxBagIndex()
+        for bag = 0, maxBags do
+            local slots = C.GetContainerNumSlots(bag)
+            for slot = 1, slots do
+                local _, count, _, _, link, slotItemID = C.GetContainerItemDetails(bag, slot)
+                if not link then link = C.GetContainerItemLink(bag, slot) end
+                if link then
+                    local sid = tonumber(slotItemID) or C.ExtractItemID(link)
+                    local sName = C.ExtractItemName(link)
+                    if (numID and sid == numID) or (sName and string.lower(C.Trim(sName)) == cleanName) then
+                        inBags = inBags + (tonumber(count) or 1)
+                    end
+                end
+            end
+        end
+    end
+
+    -- 3. SavedVariables per-character snapshot (persisted on BAG_UPDATE_DELAYED / BANKFRAME_OPENED)
+    local cKey = C.CanonicalCharKey and C.CanonicalCharKey(targetName) or nil
+    if cKey and type(WOWEngineDB) == "table" and type(WOWEngineDB.ownedRecipesByChar) == "table" then
+        local charOwned = WOWEngineDB.ownedRecipesByChar[cKey]
+        if type(charOwned) == "table" then
+            local rec = (numID and charOwned["item:" .. tostring(numID)])
+                or (cleanName and charOwned[cleanName]) or nil
+            if type(rec) == "table" then
+                if not isSelf then
+                    inBags = math.max(inBags, tonumber(rec.bags) or 0)
+                end
+                inBank = math.max(inBank, tonumber(rec.bank) or 0)
+            end
+        end
+    end
+
+    -- 4. Optional Altoholic / DataStore_Containers bridge (offline alts & bank)
+    if numID and numID > 0 and _G.DataStore and type(_G.DataStore) == "table" then
+        local DS = _G.DataStore
+        local realm = targetRealm or C.SafeStr(GetRealmName and GetRealmName() or nil)
+        if realm and type(DS.GetCharacters) == "function" then
+            local okChars, chars = pcall(DS.GetCharacters, DS, realm)
+            if okChars and type(chars) == "table" then
+                local charKey = nil
+                for cName, ck in pairs(chars) do
+                    local clean = C.StripLocalRealm(cName)
+                    if clean and cKey and C.CanonicalCharKey(clean) == cKey then
+                        charKey = ck
+                        break
+                    end
+                end
+                if charKey and type(DS.GetContainerItemCount) == "function" then
+                    local okC, dsBags, dsBank = pcall(DS.GetContainerItemCount, DS, charKey, numID)
+                    if okC then
+                        if not isSelf and type(dsBags) == "number" and dsBags > inBags then
+                            inBags = dsBags
+                        end
+                        if type(dsBank) == "number" and dsBank > inBank then
+                            inBank = dsBank
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local loc = nil
+    if inBags > 0 and inBank > 0 then
+        loc = "Bag & Bank"
+    elseif inBags > 0 then
+        loc = "Bag"
+    elseif inBank > 0 then
+        loc = "Bank"
+    end
+    return inBags, inBank, loc
+end
+
 function C.IsMastercraftReserved(itemID)
     if not itemID then return false end
     local MC = _G.Mastercraft or _G.MasterCraft
