@@ -1,7 +1,7 @@
 local addonName, NS = ...
 _G.WOWEngine = NS
 
-NS.Version = "1.6.3"
+NS.Version = "1.60.4"
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
 

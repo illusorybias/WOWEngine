@@ -171,7 +171,7 @@ GD.SPECS = {
 
     -- ===================== DRUID =====================
     feral_lvl = {
-        summary = "Versatile Feral Cat/Bear leveling and tanking spec (0/39/12) delivering zero-downtime Cat DPS, Bear tanking with Lacerate/Thick Hide, and Primal Bite.",
+        summary = "Versatile Feral Cat/Bear leveling and tanking spec (0/39/12 — Nov 2026 hotfix: Rend and Tear applies on Pounce bleed) delivering zero-downtime Cat DPS, Bear tanking with Lacerate/Thick Hide, and Primal Bite.",
         tierNotes = "Spend 10 pts in Feral Row 1 (Ferocity 5, Furor 5) -> Row 2 (Feral Swiftness 2, Thick Hide 3, Feral Instinct 3) -> Row 3 (Sharpened Claws 2, Feral Charge, Savage Fury 2) -> Row 4 (Predatory Strikes 3, Blood Frenzy 2, Lacerate) -> Row 5-7 (Leader of the Pack, Natural Instinct 2, Rend and Tear 5, Natural Reaction 1, Primal Bite). Finish in Restoration Row 1-2 (Heart of the Wild 5, Nature's Focus 5, Natural Shapeshifter 2).",
         statNotes = "Melee Hit Cap: 8% vs Lv63 bosses (5% vs same-level/PvP). Defense/Armor (Bear): aim for high Bonus Armor leather & rings + 415+ Defense for raid tanking. Cat DPS: Agility > Strength > Crit > Attack Power.",
         gearNotes = "2H Staff, Polearm, or 2H Mace with high Agility/Strength/Feral AP (Druids cannot wear Shields; weapon DPS matters less than Feral AP/stats). Carry Warden Staff / armor trinkets for Bear tanking.",
@@ -504,7 +504,7 @@ GD.SPECS = {
         summary = "Fast-paced Enhancement Melee/Maelstrom build (0/39/12) blending Flurry, Stormstrike, Spirit Weapons, Maelstrom Weapon instant casts, and Rage of the Farseer.",
         tierNotes = "Enhancement 39 pts: Row 1 Thundering Strikes 5, Ancestral Knowledge 5 -> Row 2 Mental Dexterity 3, Imp. Lightning Shield 3 -> Row 3 Elemental Weapons 3, Shamanistic Focus -> Row 4 Flurry 5, Stormstrike, Imp. Ghost Wolf 2 -> Row 5 Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Row 6 Maelstrom Weapon 5 -> Row 7 Rage of the Farseer. Restoration 12 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 3 -> Water Shield.",
         statNotes = "Melee Hit Cap: 8% for specials (vs Lv63 bosses; 5% vs same-level/PvP). Strength > Agility (Crit for Flurry/Maelstrom uptime) > Crit > Intellect (scales Mental Dexterity AP).",
-        gearNotes = "Slow 2H Axe/Mace early, or slow Main-Hand Dual-Wield weapons once Spirit Weapons is unlocked (in WoW Forever 16001, Maelstrom Weapon scales with main-hand weapon speed and Windfury procs). Keep a 1H + Shield swap for heavy physical encounters.",
+        gearNotes = "Slow 2H Axe/Mace early, or slow Main-Hand Dual-Wield weapons once Spirit Weapons is unlocked (in WoW Forever 16001, normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs). Keep a 1H + Shield swap for heavy physical encounters.",
         macros = {
             {
                 title = "Stormstrike + Start Attack",

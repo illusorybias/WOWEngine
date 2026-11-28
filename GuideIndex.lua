@@ -510,7 +510,7 @@ local NOVEMBER_2026_GUIDES = {
         buildId = "enh_lvl",
         url = nil,
         updated = "2026-11-26",
-        notes = "WoW Forever Enhancement: Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons (8% Hit / 6.5% Expertise).",
+        notes = "WoW Forever Enhancement: Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons (8% Hit / 6.5% Expertise).",
     },
     {
         sourceKey = "MAXROLL.GG",
@@ -534,7 +534,7 @@ local NOVEMBER_2026_GUIDES = {
         buildId = "feral_lvl",
         url = nil,
         updated = "2026-11-26",
-        notes = "Lv 10-60 Cat/Bear leveling & Lv 60 tank plan (8% Hit / 6.5% Expertise / Bear Armor & Defense).",
+        notes = "Lv 10-60 Cat/Bear leveling & Lv 60 tank plan (Nov 2026 hotfix: Rend and Tear applies on Pounce bleed; 8% Hit / 6.5% Expertise / Bear Defense).",
     },
 
     -- General WoW: Forever Reference Guides (Nov 2026)

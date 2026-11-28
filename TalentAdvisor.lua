@@ -229,8 +229,10 @@ TA.BUILDS = {
     DRUID = {
         {
             id = "feral_lvl", label = "Feral Druid Leveling / Tank (0/39/12)", role = "Feral DPS / Tank",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-26",
+            mechanicNote = "Nov 2026 WoW Forever (16001) hotfix: Rend and Tear triggers on Pounce bleed in Cat Form.",
             weapon = "2H Staff / Polearm / 2H Mace (High Feral AP / Agility / Stamina — NO Shield)",
-            priority = "Melee Hit Cap (8%) > Agility > Strength > Stamina > Armor (Bear)",
+            priority = "Melee Hit Cap (8%) > 6.5% Expertise > Agility > Strength > Stamina > Armor (Bear)",
             caps = { meleeHit = 8, defense = 415, critTarget = 25 },
             order = {
                 -- Tab 2 Feral (39 pts): WoW Forever 16001 legal tier progression (5 pts/row)
@@ -606,7 +608,7 @@ TA.BUILDS = {
         {
             id = "enh_lvl", label = "Enhancement Leveling / Raid (0/39/12)", role = "Melee DPS",
             sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-26",
-            mechanicNote = "WoW Forever (16001): Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
+            mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
             weapon = "Slow Main-Hand 2H or Slow Matched Dual-Wield (Maximizes Maelstrom + Windfury)",
             priority = "Melee Hit Cap (8%) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
             caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
@@ -632,7 +634,7 @@ TA.BUILDS = {
         {
             id = "enh_4_36_11", label = "Enhancement Leveling (4/36/11)", role = "Melee DPS",
             sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-11-26",
-            mechanicNote = "WoW Forever (16001): Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
+            mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
             weapon = "Slow 2H Axe/Mace or Slow Main-Hand Dual-Wield (Maelstrom + Windfury scaling)",
             priority = "Melee Hit Cap (8%) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
             caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
@@ -660,7 +662,7 @@ TA.BUILDS = {
         {
             id = "enh_7_33_11", label = "Enhancement Leveling (7/33/11)", role = "Melee DPS",
             sourceName = "MOBALYTICS.GG", sourceUrl = "https://mobalytics.gg/wow", updated = "2026-11-26",
-            mechanicNote = "WoW Forever (16001): Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
+            mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
             weapon = "Slow 2H Axe/Mace or Slow Main-Hand Dual-Wield (Maelstrom + Windfury scaling)",
             priority = "Melee Hit Cap (8%) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
             caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
