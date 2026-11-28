@@ -1271,52 +1271,63 @@ local function ToggleMinimapQuickMenu(anchorBtn)
         closeBtn:SetScript("OnClick", function() menu:Hide() end)
 
         local actions = {
-            { label = "Plan Builder (/he plan)", fn = function() if NS.PlanBuilder and NS.PlanBuilder.Show then NS.PlanBuilder:Show() end end },
-            { label = "Open Setup Wizard",       fn = function() SafeOpenOnboarding("show", 1) end },
-            { label = "AddOn Options (Quick)",   fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
-            { label = "Questie & Wave Sync",     fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end end },
-            { label = "Matrices Hub...",         fn = function() if NS.ToggleMatricesHub then NS:ToggleMatricesHub() end end },
-            { label = "Recipe Matrix (Zones)",   fn = function()
+            { label = "Plan Builder",           fn = function() if NS.PlanBuilder and NS.PlanBuilder.Show then NS.PlanBuilder:Show() end end },
+            { label = "Open Setup Wizard",      fn = function() SafeOpenOnboarding("show", 1) end },
+            { label = "AddOn Options",          fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
+            { label = "Questie & Wave Sync",    fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end end },
+            { label = "Matrices Hub",           fn = function() if NS.ToggleMatricesHub then NS:ToggleMatricesHub() end end },
+            { label = "Recipe Matrix",          fn = function()
                 if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
                     NS.VendorRecipeAlert:ToggleRecipeMatrix()
                 elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
                     NS.VendorRecipeAlert:OpenRecipeMatrix()
                 end
             end },
-            { label = "Bag Priority Matrix",     fn = function()
+            { label = "Bag Upgrade Priority",   fn = function()
                 if NS.BagRouter and NS.BagRouter.ToggleBagPriorityMatrix then
                     NS.BagRouter:ToggleBagPriorityMatrix()
-                elseif NS.BagRouter and NS.BagRouter.PrintBagStatus then
-                    NS.BagRouter:PrintBagStatus()
+                elseif NS.BagRouter and NS.BagRouter.OpenBagPriorityMatrix then
+                    NS.BagRouter:OpenBagPriorityMatrix()
                 end
             end },
-            { label = "Wealth Ledger (Window)",  fn = function()
+            { label = "Wealth Ledger",          fn = function()
                 if NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
                     NS.BankSorter:ToggleGoldLedgerWindow()
-                elseif NS.BankSorter and NS.BankSorter.PrintGoldLedger then
-                    NS.BankSorter:PrintGoldLedger()
+                elseif NS.BankSorter and NS.BankSorter.ShowGoldLedgerWindow then
+                    NS.BankSorter:ShowGoldLedgerWindow()
                 end
             end },
-            { label = "Wave Setup Wizard",       fn = function() if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end end },
-            { label = "Stat Caps & Targets",     fn = function() if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end end },
-            { label = "Manage Wave Alts",        fn = function() if NS.WaveTracker and NS.WaveTracker.OpenManageAltsPopup then NS.WaveTracker:OpenManageAltsPopup() end end },
-            { label = "Stage Mail / Sort Bags",  fn = function()
-                if NS.MailRouter.isMailboxOpen or (MailFrame and MailFrame:IsShown()) then
-                    NS.MailRouter:StageNextBatch(nil)
-                elseif NS.BankSorter.isBankOpen or (BankFrame and BankFrame:IsShown()) then
-                    NS.BankSorter:RunSort("bank")
-                else
+            { label = "Wave Setup Wizard",      fn = function() if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end end },
+            { label = "Stat Caps & Targets",    fn = function() if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end end },
+            { label = "Manage Wave Alts",       fn = function() if NS.WaveTracker and NS.WaveTracker.OpenManageAltsPopup then NS.WaveTracker:OpenManageAltsPopup() end end },
+            { label = "Stage Mail / Sort Bags", fn = function()
+                if (NS.MailRouter and NS.MailRouter.isMailboxOpen) or (MailFrame and MailFrame:IsShown()) then
+                    if NS.MailRouter and NS.MailRouter.StageNextBatch then NS.MailRouter:StageNextBatch(nil) end
+                elseif (NS.BankSorter and NS.BankSorter.isBankOpen) or (BankFrame and BankFrame:IsShown()) then
+                    if NS.BankSorter and NS.BankSorter.RunSort then NS.BankSorter:RunSort("bank") end
+                elseif NS.BankSorter and NS.BankSorter.RunSort then
                     NS.BankSorter:RunSort("bags")
                 end
             end },
-            { label = "Stage AH / DE BoEs",     fn = function() NS.MailRouter:StageBoEsOnly() end },
-            { label = "Toggle Questie Heading",  fn = function() SlashCmdList["WOWENGINEHELP"]("dock") end },
-            { label = "Copy Bug Report",         fn = function() if NS.BugReporter and NS.BugReporter.Show then NS.BugReporter:Show() end end },
-            { label = "Lock / Unlock Minimap",   fn = function()
+            { label = "Stage AH / DE BoEs",     fn = function()
+                if NS.MailRouter and NS.MailRouter.StageBoEsOnly then NS.MailRouter:StageBoEsOnly() end
+            end },
+            { label = "Toggle Questie Heading", fn = function()
+                if SlashCmdList and type(SlashCmdList["WOWENGINEHELP"]) == "function" then
+                    SlashCmdList["WOWENGINEHELP"]("dock")
+                end
+            end },
+            { label = "Copy Bug Report",        fn = function() if NS.BugReporter and NS.BugReporter.Show then NS.BugReporter:Show() end end },
+            { label = "Lock / Unlock Minimap",  fn = function()
+                NS:EnsureDB()
                 WOWEngineDB.minimapLock = not WOWEngineDB.minimapLock
                 NS:Print("Minimap button " .. (WOWEngineDB.minimapLock and "|cffffd100Locked|r." or "|cff00ff00Unlocked|r (drag to move)."))
             end },
-            { label = "Hide Minimap Button",     fn = function() SlashCmdList["WOWENGINEHELP"]("minimap") end },
+            { label = "Hide Minimap Button",    fn = function()
+                if SlashCmdList and type(SlashCmdList["WOWENGINEHELP"]) == "function" then
+                    SlashCmdList["WOWENGINEHELP"]("minimap")
+                end
+            end },
         }
 
         menu:SetSize(208, 28 + (#actions * 24) + 10)
@@ -1324,7 +1335,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             local b = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
             b:SetSize(188, 22)
             b:SetPoint("TOPLEFT", 10, -28 - (idx - 1) * 24)
-            b:SetText(act.label)
+            FitHubBtnText(b, act.label)
             b:SetScript("OnClick", function()
                 menu:Hide()
                 local ok, err = pcall(act.fn)
