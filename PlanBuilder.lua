@@ -196,18 +196,40 @@ function PB:GetSourceInfo(groupNum, build)
         return { name = finalName or "Custom", url = finalUrl, isCustom = true }
     end
 
+    local gi = NS.GuideIndex or (_G.WOWEngine and _G.WOWEngine.GuideIndex)
     local focus, metaSrc = PB:GetPlanForGroup(g)
     if focus == "Custom" then
         local _, srcName, srcUrl = PB:GetCustomSpecConfig(g)
         return { name = srcName or "Custom", url = srcUrl, isCustom = true }
     elseif focus == "Meta" then
         local mName = tostring(metaSrc or "Wowhead")
-        return { name = mName, url = PB.META_SOURCE_URLS[mName], isCustom = false }
+        local mUrl = PB.META_SOURCE_URLS[mName]
+        if (not mUrl or mUrl == "") and type(gi) == "table" and type(gi.GetSourceInfo) == "function" then
+            local okI, info = pcall(gi.GetSourceInfo, gi, mName)
+            if okI and type(info) == "table" and type(info.url) == "string" and info.url ~= "" then
+                mUrl = info.url
+            end
+        end
+        return { name = mName, url = mUrl, isCustom = false }
     end
 
     if build and build.sourceName and build.sourceName ~= "" then
         return { name = build.sourceName, url = build.sourceUrl, isCustom = false }
     end
+
+    if type(gi) == "table" and type(gi.ResolveActiveGuide) == "function" then
+        local _, classToken = UnitClass and UnitClass("player") or nil, nil
+        local okR, rec = pcall(gi.ResolveActiveGuide, gi, classToken, build, g)
+        if okR and type(rec) == "table" and rec.sourceKey then
+            local okI, sInfo = pcall(gi.GetSourceInfo, gi, rec.sourceKey)
+            local lbl = (okI and type(sInfo) == "table" and sInfo.shortTag)
+                or (gi.GetSourceLabel and gi:GetSourceLabel(rec.sourceKey))
+                or "WOWEngine"
+            local url = (okI and type(sInfo) == "table") and sInfo.url or nil
+            return { name = lbl, url = url, isCustom = false }
+        end
+    end
+
     return { name = "WOWEngine", url = nil, isCustom = false }
 end
 
@@ -290,13 +312,16 @@ function PB:ShowSourceUrlPopup(sourceName, sourceUrl)
             headerBg:SetVertexColor(0.06, 0.16, 0.34, 0.96)
         end
 
-        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOPLEFT", 14, -10)
-        title:SetText("|cff00aeffWOWEngine|r |cffffd100Copy Spec Source URL|r")
-
         local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 14, -10)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        title:SetText("|cff00aeffWOWEngine|r |cffffd100Copy Spec Source URL|r")
 
         local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         hint:SetPoint("TOPLEFT", 14, -46)

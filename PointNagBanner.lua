@@ -272,7 +272,7 @@ local function InspectTraitCurrencyName(traitCurrencyID)
     return nil
 end
 
-local function SumTraitConfigCurrencies(configID)
+local function SumTraitConfigCurrencies(configID, isClassConfig)
     if not configID or not C_Traits or not C_Traits.GetConfigInfo or not C_Traits.GetTreeCurrencyInfo then
         return 0, 0, nil
     end
@@ -281,7 +281,7 @@ local function SumTraitConfigCurrencies(configID)
         return 0, 0, nil
     end
     local cfgName = SafeNotSecretString(cfgInfo.name) or ""
-    local isLegacyConfig = string.find(string.lower(cfgName), "legacy", 1, true) ~= nil
+    local isLegacyConfig = (not isClassConfig) and (string.find(string.lower(cfgName), "legacy", 1, true) ~= nil)
     local regularSum, legacySum = 0, 0
 
     for _, treeID in ipairs(cfgInfo.treeIDs) do
@@ -290,7 +290,9 @@ local function SumTraitConfigCurrencies(configID)
             for _, cur in ipairs(curList) do
                 if type(cur) == "table" and type(cur.quantity) == "number" and cur.quantity > 0 then
                     local cName = InspectTraitCurrencyName(cur.traitCurrencyID)
-                    if isLegacyConfig or (cName and string.find(string.lower(cName), "legacy", 1, true)) then
+                    local isLegacyCurrency = cName and (string.find(string.lower(cName), "legacy", 1, true) ~= nil)
+                    -- Never misclassify class-tree bonus currencies (e.g. Legacy Talented 5/5) as unspent Legacy Tree points
+                    if (not isClassConfig) and (isLegacyConfig or isLegacyCurrency) then
                         legacySum = legacySum + cur.quantity
                     else
                         regularSum = regularSum + cur.quantity
@@ -302,10 +304,29 @@ local function SumTraitConfigCurrencies(configID)
     return regularSum, legacySum, cfgInfo
 end
 
+-- Nil-safe query of TalentAdvisor's standard 51-point build & Legacy Talented 5/5 status
+local function GetStandard51BuildGuard()
+    if NS.TalentAdvisor and type(NS.TalentAdvisor.GetStandard51BuildStatus) == "function" then
+        local ok, status = pcall(NS.TalentAdvisor.GetStandard51BuildStatus, NS.TalentAdvisor)
+        if ok and type(status) == "table" then
+            return status
+        end
+    end
+    return nil
+end
+
 -- Nil-safe detection of WoW Forever Legacy Points across APIs, C_Traits Generic configs, C_CurrencyInfo, and Legacy UI frames
 function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
-    local legacyPts = tonumber(alreadyFoundLegacy) or 0
-    local source = (legacyPts > 0) and "C_Traits(ClassConfig)" or "none"
+    local legacyPts = 0
+    local source = "none"
+    local std51 = GetStandard51BuildGuard()
+
+    -- Note: Ignore class-config bonus currencies (Legacy Talented 5/5 shifts Lv 10-60 -> Lv 5-55 in class trees,
+    -- and must never fire false Legacy Tree unspent-point warnings when a standard 51-point build is active).
+    if tonumber(alreadyFoundLegacy) and tonumber(alreadyFoundLegacy) > 0 and not (std51 and std51.isStandard51) then
+        legacyPts = tonumber(alreadyFoundLegacy) or 0
+        source = "C_Traits(ClassConfig)"
+    end
 
     -- 1. Direct & dynamically discovered Legacy API getters
     for _, entry in ipairs(DiscoverLegacyGlobals(false)) do
@@ -316,7 +337,7 @@ function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
         end
     end
 
-    -- 2. C_Traits Generic / Non-Combat configs (WoW Forever GenericTrait / Legacy Tree configs)
+    -- 2. C_Traits Generic / Non-Combat configs explicitly identified as Legacy Tree configs
     if C_Traits and C_Traits.GetConfigsByType then
         local genericType = (Enum and Enum.TraitConfigType and Enum.TraitConfigType.Generic) or 3
         local professionType = (Enum and Enum.TraitConfigType and Enum.TraitConfigType.Profession) or 2
@@ -324,21 +345,18 @@ function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
         if okList and type(cfgIDs) == "table" then
             for _, cfgID in ipairs(cfgIDs) do
                 if cfgID and cfgID ~= classConfigID then
-                    local regSum, legSum, cfgInfo = SumTraitConfigCurrencies(cfgID)
+                    local _, legSum, cfgInfo = SumTraitConfigCurrencies(cfgID, false)
                     local cfgType = cfgInfo and cfgInfo.type
-                    if cfgType ~= professionType then
-                        local candidate = (legSum > 0) and legSum or regSum
-                        if candidate > legacyPts then
-                            legacyPts = candidate
-                            source = "C_Traits.Generic(" .. tostring(cfgID) .. ")"
-                        end
+                    if cfgType ~= professionType and legSum > legacyPts then
+                        legacyPts = legSum
+                        source = "C_Traits.Generic(" .. tostring(cfgID) .. ")"
                     end
                 end
             end
         end
     end
 
-    -- 3. C_CurrencyInfo list scan for any "Legacy" point currency
+    -- 3. C_CurrencyInfo list scan for any explicit "Legacy Point" currency
     if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyListSize and C_CurrencyInfo.GetCurrencyListInfo then
         local okSize, listSize = pcall(C_CurrencyInfo.GetCurrencyListSize)
         if okSize and type(listSize) == "number" and listSize > 0 then
@@ -363,16 +381,15 @@ function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
 
     -- 4. Read-only inspection of WoW Forever Legacy UI frames if loaded (never shows or mutates frames)
     local candidateFrames = {
-        { name = "LegacyFrame", frame = rawget(_G, "LegacyFrame") },
-        { name = "LegacyTreeFrame", frame = rawget(_G, "LegacyTreeFrame") },
-        { name = "PlayerLegacyFrame", frame = rawget(_G, "PlayerLegacyFrame") },
-        { name = "GenericTraitFrame", frame = rawget(_G, "GenericTraitFrame") },
-        { name = "PlayerSpellsFrame.LegacyFrame", frame = _G.PlayerSpellsFrame and _G.PlayerSpellsFrame.LegacyFrame },
+        { name = "LegacyFrame", frame = rawget(_G, "LegacyFrame"), explicitLegacyOnly = false },
+        { name = "LegacyTreeFrame", frame = rawget(_G, "LegacyTreeFrame"), explicitLegacyOnly = false },
+        { name = "PlayerLegacyFrame", frame = rawget(_G, "PlayerLegacyFrame"), explicitLegacyOnly = false },
+        { name = "PlayerSpellsFrame.LegacyFrame", frame = _G.PlayerSpellsFrame and _G.PlayerSpellsFrame.LegacyFrame, explicitLegacyOnly = false },
+        { name = "GenericTraitFrame", frame = rawget(_G, "GenericTraitFrame"), explicitLegacyOnly = true },
     }
     for _, cf in ipairs(candidateFrames) do
         local fr = cf.frame
         if type(fr) == "table" then
-            -- Check if frame exposes a C_Traits configID
             local fCfgID = nil
             if fr.GetConfigID then
                 local okC, cid = pcall(fr.GetConfigID, fr)
@@ -381,24 +398,37 @@ function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
                 fCfgID = fr.configID
             end
             if fCfgID and fCfgID ~= classConfigID then
-                local regSum, legSum = SumTraitConfigCurrencies(fCfgID)
-                local candidate = (legSum > 0) and legSum or regSum
+                local regSum, legSum = SumTraitConfigCurrencies(fCfgID, false)
+                local candidate = cf.explicitLegacyOnly and legSum or ((legSum > 0) and legSum or regSum)
                 if candidate > legacyPts then
                     legacyPts = candidate
                     source = cf.name .. ":Config(" .. tostring(fCfgID) .. ")"
                 end
             end
-            -- Check explicit numeric getters on the Legacy frame
-            if fr.GetUnspentPoints then
-                local okU, uPts = pcall(fr.GetUnspentPoints, fr)
-                if okU and type(uPts) == "number" and uPts > legacyPts then
-                    legacyPts = uPts
-                    source = cf.name .. ":GetUnspentPoints"
+            if not cf.explicitLegacyOnly then
+                if fr.GetUnspentPoints then
+                    local okU, uPts = pcall(fr.GetUnspentPoints, fr)
+                    if okU and type(uPts) == "number" and uPts > legacyPts then
+                        legacyPts = uPts
+                        source = cf.name .. ":GetUnspentPoints"
+                    end
+                elseif type(fr.unspentPoints) == "number" and fr.unspentPoints > legacyPts then
+                    legacyPts = fr.unspentPoints
+                    source = cf.name .. ".unspentPoints"
                 end
-            elseif type(fr.unspentPoints) == "number" and fr.unspentPoints > legacyPts then
-                legacyPts = fr.unspentPoints
-                source = cf.name .. ".unspentPoints"
             end
+        end
+    end
+
+    -- Guard: if a standard 51-point WoW: Forever build is active and Legacy Talented 5/5 bonus points exist,
+    -- never let a matching bonus-point count from an ambiguous source trigger a false Legacy Point nag warning.
+    if std51 and std51.isStandard51 and (std51.legacyShift or 0) > 0 and legacyPts > 0 then
+        local isExplicitLegacyAPI = string.find(source, "C_Legacy", 1, true)
+            or string.find(source, "LegacyFrame", 1, true)
+            or string.find(source, "C_CurrencyInfo", 1, true)
+        if not isExplicitLegacyAPI and legacyPts <= std51.legacyShift then
+            legacyPts = 0
+            source = "suppressed(LegacyTalented_51pt)"
         end
     end
 
@@ -430,13 +460,13 @@ function PNB:GetUnspentPoints()
         end
     end
 
-    -- 3. WoW Forever C_ClassTalents + C_Traits
+    -- 3. WoW Forever C_ClassTalents + C_Traits (classConfigID treated strictly as class talent pool)
     if C_ClassTalents then
         if C_Traits and C_ClassTalents.GetActiveConfigID then
             local okCfg, configID = pcall(C_ClassTalents.GetActiveConfigID)
             if okCfg and configID then
                 classConfigID = configID
-                local regSum, legSum = SumTraitConfigCurrencies(configID)
+                local regSum, legSum = SumTraitConfigCurrencies(configID, true)
                 if regSum > talentPts then
                     talentPts = regSum
                     talentSource = "C_Traits.Class(" .. tostring(configID) .. ")"
@@ -455,14 +485,24 @@ function PNB:GetUnspentPoints()
         end
     end
 
-    -- 4. WoW Forever Legacy Points (independent multi-source probe)
+    -- 4. WoW Forever Legacy Points (independent multi-source probe with standard 51-pt Legacy Talented guard)
     local legacyPts, legacySource = PNB:GetUnspentLegacyPoints(classConfigID, legacyFromClassConfig)
+
+    -- 5. Standard 51-point build cap guard: if 51/51 standard build is complete and remaining points are solely
+    -- Legacy Talented 5/5 overflow points (<= legacyShift), do not nag about completed 51-point build overflow.
+    local std51 = GetStandard51BuildGuard()
+    if std51 and std51.isComplete51 and (std51.legacyShift or 0) > 0 and talentPts > 0 and talentPts <= std51.legacyShift then
+        talentPts = 0
+        talentSource = "suppressed(51/51_complete_LegacyBonus)"
+    end
 
     PNB.lastDetectInfo = {
         talentPts = talentPts,
         talentSource = talentSource,
         legacyPts = legacyPts,
         legacySource = legacySource,
+        std51Bracket = std51 and std51.bracketLabel or "Lv 10-60",
+        std51Complete = std51 and std51.isComplete51 or false,
     }
 
     return talentPts, legacyPts
@@ -833,6 +873,9 @@ function PNB:HandleSlashCommand(arg)
         NS:Print(string.format("  Legacy Points: |cffffd100%d|r (%s) — %s",
             lPts, tostring(dInfo.legacySource or "none"),
             FormatPoolTimer(lPts, charState.legacyFirstUnspentAt, charState.legacyLastWarnAt, now, PNB.NAG_INTERVAL)))
+        NS:Print(string.format("  Active Build Bracket: |cff88ccff%s|r | 51/51 Guard: %s",
+            tostring(dInfo.std51Bracket or "Lv 10-60"),
+            dInfo.std51Complete and "|cff00ff00Active (51/51 Complete)|r" or "|cffaaaaaaLeveling|r"))
         NS:Print("Usage: |cffffd100/he nag test|r | |cffffd100/he nag debug|r | |cffffd100/he nag off|r | |cffffd100/he nag on|r")
     end
 end

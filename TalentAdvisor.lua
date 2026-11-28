@@ -2240,24 +2240,312 @@ local function BuildLiveButtonIconMap()
     return map
 end
 
--- Compute bonus talent points above normal (Level - 9) if WoW Forever Legacy talent points are active
+-- Nil-safe direct query of live class unspent talent points (never calls PointNagBanner to avoid recursion)
+local function GetLiveClassUnspentPoints()
+    local unspent = 0
+    if UnitCharacterPoints then
+        local ok, pts = pcall(UnitCharacterPoints, "player")
+        if ok and type(pts) == "number" and pts > unspent then
+            unspent = pts
+        end
+    end
+    if unspent == 0 and GetUnspentTalentPoints then
+        local ok, pts = pcall(GetUnspentTalentPoints, false, false)
+        if ok and type(pts) == "number" and pts > unspent then
+            unspent = pts
+        end
+    end
+    if unspent == 0 and C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeCurrencyInfo then
+        local okCfg, cfgID = pcall(C_ClassTalents.GetActiveConfigID)
+        if okCfg and type(cfgID) == "number" and cfgID > 0 then
+            local okInfo, cfgInfo = pcall(C_Traits.GetConfigInfo, cfgID)
+            if okInfo and type(cfgInfo) == "table" and type(cfgInfo.treeIDs) == "table" then
+                local sum = 0
+                for _, tid in ipairs(cfgInfo.treeIDs) do
+                    local okCur, curList = pcall(C_Traits.GetTreeCurrencyInfo, cfgID, tid, true)
+                    if okCur and type(curList) == "table" then
+                        for _, cur in ipairs(curList) do
+                            if type(cur) == "table" and type(cur.quantity) == "number" and cur.quantity > 0 then
+                                sum = sum + cur.quantity
+                            end
+                        end
+                    end
+                end
+                if sum > unspent then unspent = sum end
+            end
+        end
+    end
+    return unspent
+end
+
+-- Compute bonus talent points above normal (Level - 9) if WoW Forever Legacy Talented 5/5 (+5) is active
 local function ComputeBonusTalentPointOffset(totalSpentLive)
     local lv = (UnitLevel and tonumber(UnitLevel("player"))) or 1
-    if lv < 10 then return 0 end
+    if lv < 1 then return 0 end
     local expected = math.max(0, lv - 9)
-    local unspent = 0
-    if NS.PointNagBanner and NS.PointNagBanner.GetUnspentPoints then
-        local ok, tPts = pcall(function() return NS.PointNagBanner:GetUnspentPoints() end)
-        if ok and type(tPts) == "number" then unspent = tPts end
-    elseif UnitCharacterPoints then
-        local ok, pts = pcall(UnitCharacterPoints, "player")
-        if ok and type(pts) == "number" then unspent = pts end
-    end
+    local unspent = GetLiveClassUnspentPoints()
     local totalAvail = (tonumber(totalSpentLive) or 0) + unspent
     if totalAvail > expected then
-        return totalAvail - expected
+        return math.min(5, totalAvail - expected)
     end
     return 0
+end
+
+-- Nil-safe live total class talent points spent across Classic 3-tab OR WoW Forever C_Traits trees
+function TA:GetLiveTotalSpentClassPoints()
+    local totalSpent = 0
+    local hasClassic = false
+    if GetNumTalents and GetTalentInfo then
+        for tabIdx = 1, 3 do
+            local snap = SnapshotClassicTab(tabIdx)
+            if snap then
+                hasClassic = true
+                totalSpent = totalSpent + (tonumber(snap.pointsSpent) or 0)
+            end
+        end
+    end
+    if not hasClassic then
+        local modernNodes = CollectModernTreeSnapshot()
+        if type(modernNodes) == "table" then
+            for _, n in ipairs(modernNodes) do
+                if type(n) == "table" then
+                    totalSpent = totalSpent + (tonumber(n.curRank) or 0)
+                end
+            end
+        end
+    end
+    return totalSpent
+end
+
+-- Compute planned point total, live spent, Legacy Talented 5/5 level bracket shift, and standard 51-pt completion guard
+function TA:GetStandard51BuildStatus(buildOverride, groupOverride)
+    local grp = tonumber(groupOverride) or TA:GetActiveSpecGroup()
+    local build = buildOverride or TA:GetSelectedBuild(grp)
+    local totalPlanned = 0
+    if type(build) == "table" and not build.isCustom and type(build.order) == "table" then
+        local prevByKey = {}
+        for _, step in ipairs(build.order) do
+            if type(step) == "table" then
+                local tabIdx = tonumber(step[1]) or 1
+                local rawName = tostring(step[2] or "")
+                local wantRank = tonumber(step[3]) or 1
+                local key = tabIdx .. ":" .. string.lower(rawName)
+                local prevR = prevByKey[key] or 0
+                if wantRank > prevR then
+                    totalPlanned = totalPlanned + (wantRank - prevR)
+                    prevByKey[key] = wantRank
+                end
+            end
+        end
+    end
+    local liveSpent = TA:GetLiveTotalSpentClassPoints()
+    local legacyShift = ComputeBonusTalentPointOffset(liveSpent)
+    local startLv = math.max(1, 10 - legacyShift)
+    local endLv = math.max(startLv, 60 - legacyShift)
+    local bracketLabel = string.format("Lv %d-%d", startLv, endLv)
+    if legacyShift > 0 then
+        bracketLabel = string.format("Lv %d-%d (Legacy +%d)", startLv, endLv, legacyShift)
+    end
+    local isStandard51 = (type(build) == "table") and (not build.isCustom) and (totalPlanned >= 45 and totalPlanned <= 55)
+    local targetCap = (totalPlanned > 0) and math.min(51, totalPlanned) or 51
+    local isComplete51 = isStandard51 and (liveSpent >= targetCap)
+
+    return {
+        isStandard51 = isStandard51,
+        totalPlanned = totalPlanned,
+        liveSpent = liveSpent,
+        legacyShift = legacyShift,
+        startLv = startLv,
+        endLv = endLv,
+        bracketLabel = bracketLabel,
+        isComplete51 = isComplete51,
+    }
+end
+
+-- Nil-safe Master Guide Index summary for the active spec (source badge, 51/51 split, Lv 10-60/5-55 bracket, PDF)
+function TA:GetActiveGuideSummary(buildOverride, groupOverride)
+    local grp = tonumber(groupOverride) or TA:GetActiveSpecGroup()
+    local build = buildOverride or TA:GetSelectedBuild(grp)
+    local _, classToken = UnitClass("player")
+    local gi = NS.GuideIndex or (_G.WOWEngine and _G.WOWEngine.GuideIndex)
+    local rec = nil
+    if type(gi) == "table" and type(gi.ResolveActiveGuide) == "function" then
+        local okR, r = pcall(gi.ResolveActiveGuide, gi, classToken, build, grp)
+        if okR and type(r) == "table" then
+            rec = r
+        end
+    end
+
+    local status = TA:GetStandard51BuildStatus(build, grp)
+    local srcKey = rec and rec.sourceKey or nil
+    local srcLabel = "WOWENGINE"
+    if type(gi) == "table" and type(gi.GetSourceLabel) == "function" and srcKey then
+        local okL, lbl = pcall(gi.GetSourceLabel, gi, srcKey)
+        if okL and type(lbl) == "string" and lbl ~= "" then
+            srcLabel = lbl
+        end
+    elseif rec and type(rec.sourceLabel) == "string" and rec.sourceLabel ~= "" then
+        srcLabel = rec.sourceLabel
+    end
+
+    local srcColor = "|cff00aeff"
+    if type(gi) == "table" and type(gi.GetSourceInfo) == "function" and srcKey then
+        local okI, info = pcall(gi.GetSourceInfo, gi, srcKey)
+        if okI and type(info) == "table" and type(info.color) == "string" and info.color ~= "" then
+            srcColor = info.color
+        end
+    end
+
+    return {
+        sourceKey = srcKey or srcLabel,
+        sourceLabel = srcLabel,
+        sourceColor = srcColor,
+        allocation = (rec and rec.allocation) or "51/51",
+        rawAlloc = (rec and rec.rawAlloc) or nil,
+        slot = (rec and rec.slot) or nil,
+        pdf = (rec and rec.pdf) or "",
+        patch = (rec and rec.patch) or (gi and gi.PATCH) or "1.60.1.71139",
+        isCustom = (rec and rec.isCustom) or (build and build.isCustom) or false,
+        bracketLabel = status.bracketLabel,
+        startLv = status.startLv,
+        endLv = status.endLv,
+        legacyShift = status.legacyShift,
+        liveSpent = status.liveSpent,
+        totalPlanned = status.totalPlanned,
+        isStandard51 = status.isStandard51,
+        isComplete51 = status.isComplete51,
+    }
+end
+
+-- WoW: Forever (Patch 1.60.1.71139) spec hit-talent table for remaining gear Hit % calculations
+local SPEC_HIT_TALENTS = {
+    WARRIOR = {
+        { name = "furious precision", perRank = 1, maxRank = 3, kind = "melee", conditional = false, label = "Furious Precision" },
+    },
+    PALADIN = {
+        { name = "precision", perRank = 1, maxRank = 3, kind = "both", conditional = false, label = "Precision" },
+    },
+    HUNTER = {
+        { name = "surefooted", perRank = 1, maxRank = 3, kind = "melee", conditional = false, label = "Surefooted" },
+    },
+    ROGUE = {
+        { name = "precision", perRank = 1, maxRank = 3, kind = "melee", conditional = false, label = "Precision" },
+    },
+    PRIEST = {
+        { name = "shadow focus", perRank = 2, maxRank = 5, kind = "spell", conditional = true, label = "Shadow Focus" },
+    },
+    SHAMAN = {
+        { name = "nature's guidance", perRank = 1, maxRank = 3, kind = "both", conditional = false, label = "Nature's Guidance" },
+        { name = "elemental precision", perRank = 2, maxRank = 3, kind = "spell", conditional = true, label = "Elemental Precision" },
+    },
+    MAGE = {
+        { name = "elemental precision", perRank = 2, maxRank = 3, kind = "spell", conditional = true, label = "Elemental Precision" },
+        { name = "arcane focus", perRank = 2, maxRank = 5, kind = "spell", conditional = true, label = "Arcane Focus" },
+    },
+    WARLOCK = {
+        { name = "suppression", perRank = 2, maxRank = 5, kind = "spell", conditional = true, label = "Suppression" },
+    },
+    DRUID = {
+        { name = "balance of power", perRank = 2, maxRank = 2, kind = "spell", conditional = false, label = "Balance of Power" },
+    },
+}
+
+-- Nil-safe live & planned talent Hit % calculator for StatCapsUI remaining gear Hit % display
+function TA:GetLiveTalentHitBonus(buildOverride)
+    local _, classToken = UnitClass("player")
+    local defs = SPEC_HIT_TALENTS[classToken or ""]
+    local result = {
+        meleeTotal = 0,
+        meleeConditional = 0,
+        spellTotal = 0,
+        spellConditional = 0,
+        sources = {},
+        fromLive = false,
+    }
+    if type(defs) ~= "table" or #defs == 0 then
+        return result
+    end
+
+    -- Collect live ranks from Classic 3-tab OR modern C_Traits snapshot
+    local liveRanks = {}
+    local hasLiveTree = false
+    if GetNumTalents and GetTalentInfo then
+        for tabIdx = 1, 3 do
+            local snap = SnapshotClassicTab(tabIdx)
+            if snap and type(snap.talents) == "table" then
+                hasLiveTree = true
+                for _, t in ipairs(snap.talents) do
+                    if t and type(t.name) == "string" then
+                        local low = string.lower(t.name)
+                        local rk = tonumber(t.curRank) or 0
+                        if rk > (liveRanks[low] or 0) then liveRanks[low] = rk end
+                    end
+                end
+            end
+        end
+    end
+    if not hasLiveTree then
+        local modernNodes = CollectModernTreeSnapshot()
+        if type(modernNodes) == "table" and #modernNodes > 0 then
+            hasLiveTree = true
+            for _, n in ipairs(modernNodes) do
+                if type(n) == "table" and type(n.names) == "table" then
+                    local rk = tonumber(n.curRank) or 0
+                    for _, nm in ipairs(n.names) do
+                        if type(nm) == "string" then
+                            local low = string.lower(nm)
+                            if rk > (liveRanks[low] or 0) then liveRanks[low] = rk end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- If player has live talent ranks spent, prefer live ranks; otherwise fall back to planned build ranks for planning clarity
+    local plannedRanks = {}
+    local build = buildOverride or TA:GetSelectedBuild()
+    if type(build) == "table" and type(build.order) == "table" then
+        for _, step in ipairs(build.order) do
+            if type(step) == "table" and type(step[2]) == "string" then
+                local low = string.lower(step[2])
+                local rk = tonumber(step[3]) or 0
+                if rk > (plannedRanks[low] or 0) then plannedRanks[low] = rk end
+            end
+        end
+    end
+
+    local anyLiveHit = false
+    for _, def in ipairs(defs) do
+        if (liveRanks[def.name] or 0) > 0 then
+            anyLiveHit = true
+            break
+        end
+    end
+    result.fromLive = hasLiveTree and anyLiveHit
+
+    for _, def in ipairs(defs) do
+        local rk = result.fromLive and (liveRanks[def.name] or 0) or (plannedRanks[def.name] or 0)
+        if rk > 0 then
+            rk = math.min(rk, def.maxRank)
+            local bonus = rk * def.perRank
+            if def.kind == "melee" or def.kind == "both" then
+                result.meleeTotal = result.meleeTotal + bonus
+                if def.conditional then
+                    result.meleeConditional = result.meleeConditional + bonus
+                end
+            end
+            if def.kind == "spell" or def.kind == "both" then
+                result.spellTotal = result.spellTotal + bonus
+                if def.conditional then
+                    result.spellConditional = result.spellConditional + bonus
+                end
+            end
+            table.insert(result.sources, string.format("%s %d/%d (+%d%%)", def.label, rk, def.maxRank, bonus))
+        end
+    end
+
+    return result
 end
 
 local function FormatLevelTag(startLv, endLv)
@@ -2490,6 +2778,22 @@ function TA:RefreshFullTreePreview(buildOverride, groupOverride)
     f.sub:SetText(string.format("%s  |  Focus: |cff00ff00%s|r  |  7x4 Live Tree Map (Hover for Blizzard tooltip & Lv milestone)", grpLabel, planTag))
     if f.sourceBadge and NS.PlanBuilder and NS.PlanBuilder.GetSourceInfo then
         f.sourceBadge:SetSource(NS.PlanBuilder:GetSourceInfo(grp, build))
+    end
+    if f.guideMetaTxt then
+        local summary = TA:GetActiveGuideSummary(build, grp)
+        if summary then
+            local slotPart = (summary.slot and summary.slot ~= "") and ("  |cff00ff00[Slot " .. tostring(summary.slot) .. "]|r") or ""
+            local bracketColor = (summary.legacyShift and summary.legacyShift > 0) and "|cff00ff88" or "|cff88ccff"
+            f.guideMetaTxt:SetText(string.format("%s[%s]|r  |cffffd100%s|r  %s[%s]|r%s  |cffd8e4f5%s|r",
+                summary.sourceColor or "|cff00aeff", summary.sourceLabel or "WOWENGINE",
+                tostring(summary.allocation or "51/51"),
+                bracketColor, tostring(summary.bracketLabel or "Lv 10-60"),
+                slotPart, tostring(summary.pdf or "")))
+            f.guideMetaRec = summary
+        else
+            f.guideMetaTxt:SetText("|cff00aeff[WOWENGINE]|r  |cffffd10051/51|r  |cff88ccff[Lv 10-60]|r")
+            f.guideMetaRec = nil
+        end
     end
 
     -- Gather live talent snapshot FIRST (Classic 3-tab OR WoW Forever C_Traits) so we know exact live spent & maxRanks
@@ -2875,7 +3179,7 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
     if not TA.fullTreeFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineFullTreeFrame", UIParent, template)
-        f:SetSize(808, 554)
+        f:SetSize(808, 578)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(152)
@@ -2942,12 +3246,62 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.sub = sub
 
+        -- Master Guide Index Ribbon (Source Tag, 51/51 Allocation, Roster Slot & Exact PDF Filename in THICKOUTLINE)
+        local guideStrip = CreateFrame("Frame", nil, f, template)
+        guideStrip:SetPoint("TOPLEFT", 14, -54)
+        guideStrip:SetPoint("TOPRIGHT", -14, -54)
+        guideStrip:SetHeight(22)
+        if guideStrip.SetBackdrop then
+            pcall(function()
+                guideStrip:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                guideStrip:SetBackdropColor(0.03, 0.08, 0.18, 0.96)
+                guideStrip:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.75)
+            end)
+        end
+        guideStrip:EnableMouse(true)
+        guideStrip:SetScript("OnEnter", function(self)
+            local rec = f.guideMetaRec
+            if not GameTooltip or not rec then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            local gi = NS.GuideIndex
+            local srcLbl = (gi and gi.GetSourceLabel) and gi:GetSourceLabel(rec.sourceKey) or tostring(rec.sourceLabel or "CUSTOM")
+            GameTooltip:AddLine("Master Guide Index (Patch " .. tostring(rec.patch or "1.60.1.71139") .. ")", 1.0, 0.85, 0.1)
+            GameTooltip:AddLine("Source: " .. srcLbl, 0.35, 0.78, 1.0)
+            GameTooltip:AddLine("Allocation: " .. tostring(rec.allocation or "51/51"), 1.0, 0.85, 0.1)
+            GameTooltip:AddLine("Talent Order Bracket: " .. tostring(rec.bracketLabel or "Lv 10-60"), 0.55, 0.85, 1.0)
+            if rec.slot and rec.slot ~= "" then
+                GameTooltip:AddLine("Roster Slot: " .. tostring(rec.slot), 0.2, 1.0, 0.4)
+            end
+            GameTooltip:AddLine("Companion PDF: " .. tostring(rec.pdf or ""), 0.9, 0.9, 0.9, true)
+            if gi and gi.TOTAL_GUIDES then
+                GameTooltip:AddLine(string.format("Indexed %d Master Repository guides.", gi.TOTAL_GUIDES), 0.65, 0.65, 0.65)
+            end
+            GameTooltip:Show()
+        end)
+        guideStrip:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+
+        local guideMetaTxt = guideStrip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local gmFont = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+        pcall(guideMetaTxt.SetFont, guideMetaTxt, gmFont, 10, "THICKOUTLINE")
+        guideMetaTxt:SetPoint("LEFT", guideStrip, "LEFT", 8, 0)
+        guideMetaTxt:SetPoint("RIGHT", guideStrip, "RIGHT", -8, 0)
+        guideMetaTxt:SetJustifyH("LEFT")
+        if guideMetaTxt.SetWordWrap then guideMetaTxt:SetWordWrap(false) end
+        f.guideMetaTxt = guideMetaTxt
+
         -- 3 Side-by-Side Official Blizzard 7x4 Talent Tree Panels
         f.panels = {}
         for tabIdx = 1, 3 do
             local panel = CreateFrame("Frame", nil, f, template)
             panel:SetSize(254, 448)
-            panel:SetPoint("TOPLEFT", 14 + (tabIdx - 1) * 263, -56)
+            panel:SetPoint("TOPLEFT", 14 + (tabIdx - 1) * 263, -80)
             if panel.SetBackdrop then
                 pcall(function()
                     panel:SetBackdrop({
@@ -3037,6 +3391,7 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
         local splitTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         splitTxt:SetPoint("LEFT", nextSpecBtn, "RIGHT", 14, 0)
         splitTxt:SetJustifyH("LEFT")
+        if splitTxt.SetWordWrap then splitTxt:SetWordWrap(false) end
         f.splitTxt = splitTxt
 
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -3054,6 +3409,7 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
                 pcall(function() NS.GuideReferenceUI:Show(TA:GetSelectedBuild(TA.fullTreeGroup)) end)
             end
         end)
+        splitTxt:SetPoint("RIGHT", guideFoot, "LEFT", -10, 0)
 
         TA.fullTreeFrame = f
     end
@@ -3070,7 +3426,7 @@ function TA:EnsureTalentBar()
     if not TA.bar then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local bar = CreateFrame("Frame", "WOWEngineTalentBar", parent, template)
-        bar:SetSize(502, 44)
+        bar:SetSize(502, 64)
         if bar.SetBackdrop then
             pcall(function()
                 bar:SetBackdrop({
@@ -3133,19 +3489,64 @@ function TA:EnsureTalentBar()
         bar.guideBtn = guideBtn
 
         local nextTxt = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        nextTxt:SetPoint("BOTTOMLEFT", 8, 5)
+        nextTxt:SetPoint("TOPLEFT", bar, "TOPLEFT", 8, -28)
         nextTxt:SetJustifyH("LEFT")
         if nextTxt.SetWordWrap then nextTxt:SetWordWrap(false) end
         bar.nextTxt = nextTxt
 
         if NS.PlanBuilder and NS.PlanBuilder.CreateSourceBadge then
             local barSrcBadge = NS.PlanBuilder:CreateSourceBadge(bar, true)
-            barSrcBadge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 3)
+            barSrcBadge:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -6, -26)
             nextTxt:SetPoint("RIGHT", barSrcBadge, "LEFT", -8, 0)
             bar.sourceBadge = barSrcBadge
         else
             nextTxt:SetWidth(486)
         end
+
+        -- Row 3: Master Guide Index Strip (Source Tag, 51/51 Allocation, Roster Slot & PDF Filename in THICKOUTLINE)
+        local barDivider = bar:CreateTexture(nil, "ARTWORK")
+        SetColorTexSafe(barDivider, 0.95, 0.78, 0.18, 0.45)
+        barDivider:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 6, 19)
+        barDivider:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 19)
+        barDivider:SetHeight(1)
+
+        local barGuideBtn = CreateFrame("Button", nil, bar)
+        barGuideBtn:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 6, 3)
+        barGuideBtn:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 3)
+        barGuideBtn:SetHeight(15)
+        barGuideBtn:SetScript("OnEnter", function(self)
+            local rec = bar.guideMetaRec
+            if not GameTooltip or not rec then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            local gi = NS.GuideIndex
+            local srcLbl = (gi and gi.GetSourceLabel) and gi:GetSourceLabel(rec.sourceKey) or tostring(rec.sourceLabel or "CUSTOM")
+            GameTooltip:AddLine("Master Guide Index (Patch " .. tostring(rec.patch or "1.60.1.71139") .. ")", 1.0, 0.85, 0.1)
+            GameTooltip:AddLine("Source: " .. srcLbl, 0.35, 0.78, 1.0)
+            GameTooltip:AddLine("Allocation: " .. tostring(rec.allocation or "51/51"), 1.0, 0.85, 0.1)
+            GameTooltip:AddLine("Talent Order Bracket: " .. tostring(rec.bracketLabel or "Lv 10-60"), 0.55, 0.85, 1.0)
+            if rec.slot and rec.slot ~= "" then
+                GameTooltip:AddLine("Roster Slot: " .. tostring(rec.slot), 0.2, 1.0, 0.4)
+            end
+            GameTooltip:AddLine("Companion PDF: " .. tostring(rec.pdf or ""), 0.9, 0.9, 0.9, true)
+            GameTooltip:Show()
+        end)
+        barGuideBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        barGuideBtn:SetScript("OnClick", function()
+            if NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
+                pcall(function() NS.GuideReferenceUI:Toggle() end)
+            end
+        end)
+
+        local guideInfoTxt = barGuideBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local gFont = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+        pcall(guideInfoTxt.SetFont, guideInfoTxt, gFont, 9, "THICKOUTLINE")
+        guideInfoTxt:SetPoint("LEFT", barGuideBtn, "LEFT", 2, 0)
+        guideInfoTxt:SetPoint("RIGHT", barGuideBtn, "RIGHT", -2, 0)
+        guideInfoTxt:SetJustifyH("LEFT")
+        if guideInfoTxt.SetWordWrap then guideInfoTxt:SetWordWrap(false) end
+        bar.guideInfoTxt = guideInfoTxt
 
         TA.bar = bar
     end
@@ -3257,8 +3658,25 @@ function TA:UpdateTalentHighlight()
     local bar = TA:EnsureTalentBar()
     if bar then
         bar.specBtn:SetText(build and build.label or "Select Pre-Load")
+        local activeGrp = TA:GetActiveSpecGroup()
         if bar.sourceBadge and NS.PlanBuilder and NS.PlanBuilder.GetSourceInfo then
-            bar.sourceBadge:SetSource(NS.PlanBuilder:GetSourceInfo(TA:GetActiveSpecGroup(), build))
+            bar.sourceBadge:SetSource(NS.PlanBuilder:GetSourceInfo(activeGrp, build))
+        end
+        if bar.guideInfoTxt then
+            local summary = TA:GetActiveGuideSummary(build, activeGrp)
+            if summary then
+                local slotPart = (summary.slot and summary.slot ~= "") and (" |cff00ff00[" .. tostring(summary.slot) .. "]|r") or ""
+                local bracketColor = (summary.legacyShift and summary.legacyShift > 0) and "|cff00ff88" or "|cff88ccff"
+                bar.guideInfoTxt:SetText(string.format("%s[%s]|r |cffffd100%s|r %s[%s]|r%s |cffcccccc%s|r",
+                    summary.sourceColor or "|cff00aeff", summary.sourceLabel or "WOWENGINE",
+                    tostring(summary.allocation or "51/51"),
+                    bracketColor, tostring(summary.bracketLabel or "Lv 10-60"),
+                    slotPart, tostring(summary.pdf or "")))
+                bar.guideMetaRec = summary
+            else
+                bar.guideInfoTxt:SetText("|cff00aeff[WOWENGINE]|r |cffffd10051/51|r |cff88ccff[Lv 10-60]|r")
+                bar.guideMetaRec = nil
+            end
         end
         if build and build.isCustom then
             bar.nextTxt:SetText("|cff00aeffCustom Spec:|r Spend points freely (edit in |cffffd100/he plan|r)")
@@ -3389,7 +3807,17 @@ end
 
 function TA:PrintNextPick()
     local nextPick, build = TA:FindNextRecommendedTalent()
+    local summary = TA:GetActiveGuideSummary(build)
     NS:Print("Active Spec Pre-Load: |cffffd100" .. (build and build.label or "?") .. "|r")
+    if summary then
+        local slotTxt = (summary.slot and summary.slot ~= "") and (" | Slot " .. tostring(summary.slot)) or ""
+        NS:Print(string.format("  Guide Index: %s[%s]|r | |cffffd100%s|r | |cff88ccff%s|r%s",
+            summary.sourceColor or "|cff00aeff", tostring(summary.sourceLabel or "WOWENGINE"),
+            tostring(summary.allocation or "51/51"), tostring(summary.bracketLabel or "Lv 10-60"), slotTxt))
+        if summary.pdf and summary.pdf ~= "" then
+            NS:Print("  Companion PDF: |cffd8e4f5" .. tostring(summary.pdf) .. "|r")
+        end
+    end
     if nextPick then
         if nextPick.source == "modern" then
             NS:Print(string.format("  Next Recommended Talent: |cff00ff00%s|r (Rank %d/%d)",

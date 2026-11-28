@@ -129,7 +129,20 @@ function GR:Refresh(buildOverride)
         f.sourceBadge:SetSource(NS.PlanBuilder:GetSourceInfo(activeGrp, build))
     end
 
+    local gi = NS.GuideIndex
+    local idxRec = (gi and gi.ResolveActiveGuide) and gi:ResolveActiveGuide(classToken, build, activeGrp) or nil
+    local idxLine = ""
+    if idxRec then
+        local srcLbl = (gi and gi.GetSourceLabel) and gi:GetSourceLabel(idxRec.sourceKey) or tostring(idxRec.sourceLabel or "CUSTOM")
+        local slotStr = (idxRec.slot and idxRec.slot ~= "") and ("  |  Slot: |cff00ff00" .. tostring(idxRec.slot) .. "|r") or ""
+        idxLine = string.format("|cff00aeffMaster Guide Index (Patch %s — %d Guides):|r |cffffd100[%s]|r  %s%s\n|cffaaaaaaPDF:|r %s",
+            tostring(idxRec.patch or "1.60.1.71139"), tonumber(gi and gi.TOTAL_GUIDES) or 209,
+            srcLbl, tostring(idxRec.allocation or "51/51"), slotStr, tostring(idxRec.pdf or ""))
+    end
+
     local sections = {
+        idxLine,
+        idxLine ~= "" and "" or nil,
         "|cffffd1001. ROLE & SPEC SUMMARY|r",
         tostring(guide.summary or ""),
         "",
@@ -147,7 +160,13 @@ function GR:Refresh(buildOverride)
         tostring(guide.gearNotes or ""),
     }
 
-    local fullText = table.concat(sections, "\n")
+    local cleanSections = {}
+    for i = 1, 17 do
+        if sections[i] ~= nil then
+            table.insert(cleanSections, sections[i])
+        end
+    end
+    local fullText = table.concat(cleanSections, "\n")
     f.bodyText:SetText(fullText)
     local h = (f.bodyText.GetStringHeight and f.bodyText:GetStringHeight()) or 320
     f.scrollChild:SetHeight(math.max(260, math.ceil(h) + 24))

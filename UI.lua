@@ -458,7 +458,37 @@ local function ResolveMastercraftTargetPair(candidate)
 end
 
 local function InspectContainerForMcMailFrame(container)
-    if not container or not container.GetChildren then return nil, nil end
+    if not container then return nil, nil end
+
+    -- Pass 0: Check direct .mcFrameHolder or table entries on container (Mastercraft/UI/Style.lua pattern)
+    if type(container) == "table" then
+        local directHolder = rawget(container, "mcFrameHolder")
+        if type(directHolder) == "table" and not IsOwnOrBlizzardMailFrame(directHolder) and FrameTreeHasMastercraftMailText(directHolder, 0) then
+            local top, holder = ResolveMastercraftTargetPair(directHolder)
+            if top then return top, holder end
+        end
+        local okPairs, foundTop, foundHolder = pcall(function()
+            local scanned = 0
+            for k, v in pairs(container) do
+                scanned = scanned + 1
+                if scanned > 600 then break end
+                if type(v) == "table" and not IsOwnOrBlizzardMailFrame(v) then
+                    if k == "mcFrameHolder" or type(rawget(v, "mcFrameHolder")) == "table" then
+                        if FrameTreeHasMastercraftMailText(v, 0) then
+                            local t, h = ResolveMastercraftTargetPair(v)
+                            if t then return t, h end
+                        end
+                    end
+                end
+            end
+            return nil, nil
+        end)
+        if okPairs and foundTop then
+            return foundTop, foundHolder
+        end
+    end
+
+    if not container.GetChildren then return nil, nil end
     local okCh, children = pcall(function() return { container:GetChildren() } end)
     if not okCh or type(children) ~= "table" then return nil, nil end
 
