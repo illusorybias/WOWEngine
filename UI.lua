@@ -1053,13 +1053,20 @@ local function ToggleMinimapQuickMenu(anchorBtn)
         closeBtn:SetScript("OnClick", function() menu:Hide() end)
 
         local actions = {
-            { label = "Plan Builder (/he plan)", fn = function() if NS.PlanBuilder then NS.PlanBuilder:Show() end end },
+            { label = "Plan Builder (/he plan)", fn = function() if NS.PlanBuilder and NS.PlanBuilder.Show then NS.PlanBuilder:Show() end end },
             { label = "Open Setup Wizard",       fn = function() SafeOpenOnboarding("show", 1) end },
-            { label = "AddOn Options (Quick)",   fn = function() if NS.SettingsPanel then NS.SettingsPanel:Open() end end },
-            { label = "Questie & Wave Sync",     fn = function() if NS.WaveTracker then NS.WaveTracker:ShowUI() end end },
-            { label = "Wave Setup Wizard",       fn = function() if NS.WaveTracker then NS.WaveTracker:OpenWaveWizard() end end },
-            { label = "Stat Caps & Targets",     fn = function() if NS.StatCapsUI then NS.StatCapsUI:Toggle() end end },
-            { label = "Manage Wave Alts",        fn = function() if NS.WaveTracker then NS.WaveTracker:OpenManageAltsPopup() end end },
+            { label = "AddOn Options (Quick)",   fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
+            { label = "Questie & Wave Sync",     fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end end },
+            { label = "Recipe Matrix (Zones)",   fn = function()
+                if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
+                    NS.VendorRecipeAlert:ToggleRecipeMatrix()
+                elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+                    NS.VendorRecipeAlert:OpenRecipeMatrix()
+                end
+            end },
+            { label = "Wave Setup Wizard",       fn = function() if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end end },
+            { label = "Stat Caps & Targets",     fn = function() if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end end },
+            { label = "Manage Wave Alts",        fn = function() if NS.WaveTracker and NS.WaveTracker.OpenManageAltsPopup then NS.WaveTracker:OpenManageAltsPopup() end end },
             { label = "Stage Mail / Sort Bags",  fn = function()
                 if NS.MailRouter.isMailboxOpen or (MailFrame and MailFrame:IsShown()) then
                     NS.MailRouter:StageNextBatch(nil)
@@ -1070,10 +1077,10 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                 end
             end },
             { label = "Stage AH / DE BoEs",     fn = function() NS.MailRouter:StageBoEsOnly() end },
-            { label = "Bag Upgrade Priority",   fn = function() if NS.BagRouter then NS.BagRouter:PrintBagStatus() end end },
+            { label = "Bag Upgrade Priority",   fn = function() if NS.BagRouter and NS.BagRouter.PrintBagStatus then NS.BagRouter:PrintBagStatus() end end },
             { label = "Wealth Ledger (/hordebank)", fn = function() NS.BankSorter:PrintGoldLedger() end },
             { label = "Toggle Questie Heading",  fn = function() SlashCmdList["WOWENGINEHELP"]("dock") end },
-            { label = "Copy Bug Report",         fn = function() if NS.BugReporter then NS.BugReporter:Show() end end },
+            { label = "Copy Bug Report",         fn = function() if NS.BugReporter and NS.BugReporter.Show then NS.BugReporter:Show() end end },
             { label = "Lock / Unlock Minimap",   fn = function()
                 WOWEngineDB.minimapLock = not WOWEngineDB.minimapLock
                 NS:Print("Minimap button " .. (WOWEngineDB.minimapLock and "|cffffd100Locked|r." or "|cff00ff00Unlocked|r (drag to move)."))
@@ -1081,6 +1088,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             { label = "Hide Minimap Button",     fn = function() SlashCmdList["WOWENGINEHELP"]("minimap") end },
         }
 
+        menu:SetSize(208, 28 + (#actions * 24) + 10)
         for idx, act in ipairs(actions) do
             local b = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
             b:SetSize(188, 22)

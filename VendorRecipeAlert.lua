@@ -1531,6 +1531,14 @@ function VRA:OpenRecipeMatrix()
     VRA.matrixFrame:Raise()
 end
 
+function VRA:ToggleRecipeMatrix()
+    if VRA.matrixFrame and VRA.matrixFrame.IsShown and VRA.matrixFrame:IsShown() then
+        VRA.matrixFrame:Hide()
+    else
+        VRA:OpenRecipeMatrix()
+    end
+end
+
 function VRA:RefreshRecipeMatrix()
     local f = VRA.matrixFrame
     if not f or not f.scrollChild then return end

@@ -1958,23 +1958,37 @@ function WT:ShowUI(initialTab)
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
-        -- Top Tab Selector Row: [Questie & Checklist] [Waves & Phases Matrix]
+        -- Top Tab Selector Row: [Questie & Checklist] [Waves & Phases Matrix] [Recipe Matrix] [Plan Builder]
+        -- Sized cleanly for both 565px Checklist tab and 710px Matrix tab with zero overlap
         local tabChecklistBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        tabChecklistBtn:SetSize(164, 22)
+        tabChecklistBtn:SetSize(144, 22)
         tabChecklistBtn:SetPoint("TOPLEFT", 16, -56)
         tabChecklistBtn:SetText("|cffffd100Questie & Checklist|r")
         tabChecklistBtn:SetScript("OnClick", function() WT:SetWaveTrackerTab("checklist") end)
         f.tabChecklistBtn = tabChecklistBtn
 
         local tabMatrixBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        tabMatrixBtn:SetSize(176, 22)
+        tabMatrixBtn:SetSize(156, 22)
         tabMatrixBtn:SetPoint("LEFT", tabChecklistBtn, "RIGHT", 6, 0)
         tabMatrixBtn:SetText("Waves & Phases Matrix")
         tabMatrixBtn:SetScript("OnClick", function() WT:SetWaveTrackerTab("matrix") end)
         f.tabMatrixBtn = tabMatrixBtn
 
+        local recipeMatrixTopBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        recipeMatrixTopBtn:SetSize(116, 22)
+        recipeMatrixTopBtn:SetPoint("LEFT", tabMatrixBtn, "RIGHT", 6, 0)
+        recipeMatrixTopBtn:SetText("Recipe Matrix")
+        recipeMatrixTopBtn:SetScript("OnClick", function()
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
+                NS.VendorRecipeAlert:ToggleRecipeMatrix()
+            elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+                NS.VendorRecipeAlert:OpenRecipeMatrix()
+            end
+        end)
+        f.recipeMatrixTopBtn = recipeMatrixTopBtn
+
         local planTopBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        planTopBtn:SetSize(112, 22)
+        planTopBtn:SetSize(96, 22)
         planTopBtn:SetPoint("TOPRIGHT", -16, -56)
         planTopBtn:SetText("Plan Builder")
         planTopBtn:SetScript("OnClick", function()

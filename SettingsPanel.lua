@@ -78,9 +78,9 @@ function SP:Init()
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
     sub:SetText("Built exclusively for World of Warcraft: Forever — Blizzard TOS mail & bag routing, dynamic professions, wave sync, and bug reporter.")
 
-    -- Row 1: Quick Launch Buttons
+    -- Row 1: Quick Launch Buttons (evenly sized to fit cleanly without overlap)
     local bSetup = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bSetup:SetSize(132, 24)
+    bSetup:SetSize(108, 24)
     bSetup:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -12)
     bSetup:SetText("Setup Wizard")
     bSetup:SetScript("OnClick", function()
@@ -88,24 +88,36 @@ function SP:Init()
     end)
 
     local bWave = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bWave:SetSize(136, 24)
-    bWave:SetPoint("LEFT", bSetup, "RIGHT", 8, 0)
+    bWave:SetSize(116, 24)
+    bWave:SetPoint("LEFT", bSetup, "RIGHT", 6, 0)
     bWave:SetText("Questie & Wave")
     bWave:SetScript("OnClick", function()
         if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end
     end)
 
+    local bRecipeMatrix = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    bRecipeMatrix:SetSize(112, 24)
+    bRecipeMatrix:SetPoint("LEFT", bWave, "RIGHT", 6, 0)
+    bRecipeMatrix:SetText("Recipe Matrix")
+    bRecipeMatrix:SetScript("OnClick", function()
+        if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
+            NS.VendorRecipeAlert:ToggleRecipeMatrix()
+        elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+            NS.VendorRecipeAlert:OpenRecipeMatrix()
+        end
+    end)
+
     local bAlts = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bAlts:SetSize(124, 24)
-    bAlts:SetPoint("LEFT", bWave, "RIGHT", 8, 0)
+    bAlts:SetSize(104, 24)
+    bAlts:SetPoint("LEFT", bRecipeMatrix, "RIGHT", 6, 0)
     bAlts:SetText("Manage Alts")
     bAlts:SetScript("OnClick", function()
         if NS.WaveTracker and NS.WaveTracker.OpenManageAltsPopup then NS.WaveTracker:OpenManageAltsPopup() end
     end)
 
     local bBug = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bBug:SetSize(118, 24)
-    bBug:SetPoint("LEFT", bAlts, "RIGHT", 8, 0)
+    bBug:SetSize(94, 24)
+    bBug:SetPoint("LEFT", bAlts, "RIGHT", 6, 0)
     bBug:SetText("Bug Report")
     bBug:SetScript("OnClick", function()
         if NS.BugReporter and NS.BugReporter.Show then NS.BugReporter:Show() end
