@@ -1,7 +1,9 @@
 local addonName, NS = ...
 _G.WOWEngine = NS
 
-NS.Version = "1.60.4"
+NS.FALLBACK_VERSION = "1.60.4"
+NS.PACKAGER_VERSION = "@project-version@"
+NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
 
@@ -355,33 +357,58 @@ function NS:GetCompanionAddonStatus()
     return hasAlto, hasMC, hasQuestie, hasAuc, missing
 end
 
--- Nil-safe reader for live addon version from WOWEngine.toc metadata (supports beta/prerelease tags)
+-- Nil-safe reader for live addon version from WOWEngine.toc metadata
+-- Supports BigWigs Packager @project-version@ substitution, ## Version: metadata, beta/prerelease tags, and dev checkout fallback.
+local function CleanVersionString(raw)
+    if type(raw) ~= "string" then return nil end
+    if NS.Compat and type(NS.Compat.IsSecret) == "function" and NS.Compat.IsSecret(raw) then
+        return nil
+    end
+    local s = (string.gsub(raw, "^%s*(.-)%s*$", "%1"))
+    s = (string.gsub(s, "^[vV]", ""))
+    if s == "" or string.find(s, "@", 1, true) then
+        return nil
+    end
+    return s
+end
+
 function NS:GetLoadedVersion()
+    local targetName = (type(addonName) == "string" and addonName ~= "") and addonName or "WOWEngine"
     local raw = nil
+
     if C_AddOns and type(C_AddOns.GetAddOnMetadata) == "function" then
-        local ok, val = pcall(C_AddOns.GetAddOnMetadata, addonName, "Version")
-        if ok and type(val) == "string" and val ~= "" then
-            raw = val
+        local ok, val = pcall(C_AddOns.GetAddOnMetadata, targetName, "Version")
+        if ok then raw = CleanVersionString(val) end
+        if not raw and targetName ~= "WOWEngine" then
+            local ok2, val2 = pcall(C_AddOns.GetAddOnMetadata, "WOWEngine", "Version")
+            if ok2 then raw = CleanVersionString(val2) end
         end
     end
+
     if not raw and type(GetAddOnMetadata) == "function" then
-        local ok, val = pcall(GetAddOnMetadata, addonName, "Version")
-        if ok and type(val) == "string" and val ~= "" then
-            raw = val
+        local ok, val = pcall(GetAddOnMetadata, targetName, "Version")
+        if ok then raw = CleanVersionString(val) end
+        if not raw and targetName ~= "WOWEngine" then
+            local ok2, val2 = pcall(GetAddOnMetadata, "WOWEngine", "Version")
+            if ok2 then raw = CleanVersionString(val2) end
         end
     end
-    if raw and NS.Compat and type(NS.Compat.IsSecret) == "function" and NS.Compat.IsSecret(raw) then
-        raw = nil
+
+    -- Fallback 1: BigWigs Packager substituted @project-version@ token inside Core.lua
+    if not raw then
+        raw = CleanVersionString(NS.PACKAGER_VERSION)
     end
-    if type(raw) == "string" then
-        raw = (string.gsub(raw, "^%s*(.-)%s*$", "%1"))
-        raw = (string.gsub(raw, "^[vV]", ""))
+
+    -- Fallback 2: Local dev checkout fallback version
+    if not raw then
+        raw = tostring(NS.FALLBACK_VERSION or "1.60.4")
     end
-    if not raw or raw == "" or string.find(raw, "@", 1, true) then
-        raw = tostring(NS.Version or "1.60.4")
-    end
+
     return raw
 end
+
+-- Resolve live TOC version immediately on file load so every UI panel starts in sync
+NS.Version = NS:GetLoadedVersion()
 
 function NS:GetClientInterfaceSafe()
     if type(GetBuildInfo) == "function" then
@@ -400,6 +427,7 @@ function NS:PrintLoginVersionStatus(forcePrint)
         return
     end
     local ver = NS:GetLoadedVersion()
+    NS.Version = ver
     local iface = NS:GetClientInterfaceSafe()
     local line = string.format("|cff00aeffWOWEngine|r |cffffd100v%s|r loaded (Interface %s)", tostring(ver), tostring(iface))
     if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then

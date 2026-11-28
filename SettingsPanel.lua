@@ -277,6 +277,10 @@ function SP:Init()
     end
 
     panel:SetScript("OnShow", function()
+        if title and title.SetText then
+            local liveVer = (NS and type(NS.GetLoadedVersion) == "function") and NS:GetLoadedVersion() or NS.Version
+            title:SetText("|cff00aeffWOWEngine|r |cffffd100v" .. tostring(liveVer or "1.60.4") .. " — Quick Config (IllusoryBias)|r")
+        end
         cbMinimap:Refresh()
         cbLock:Refresh()
         cbDock:Refresh()
