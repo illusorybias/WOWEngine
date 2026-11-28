@@ -187,13 +187,111 @@ function WT:IsMilestoneAutoDone(item)
 end
 
 function WT:GetCurrentWaveInfo()
-    local ws = NS:GetWaveState()
-    local waveIdx = tonumber(ws.currentWave) or 1
-    local gates = ws.gates or { 20, 40, 50, 60 }
+    local ws = (NS and type(NS.GetWaveState) == "function") and NS:GetWaveState() or nil
+    local waveIdx = (type(ws) == "table" and tonumber(ws.currentWave)) or 1
+    local gates = (type(ws) == "table" and type(ws.gates) == "table" and #ws.gates > 0) and ws.gates or { 25, 45, 60 }
     if waveIdx < 1 then waveIdx = 1 end
     if waveIdx > #gates then waveIdx = #gates end
-    local targetLevel = tonumber(gates[waveIdx]) or 20
+    local targetLevel = tonumber(gates[waveIdx]) or 25
     return waveIdx, targetLevel, gates
+end
+
+WT.PHASE_LABELS = {
+    [1] = "Starter",
+    [2] = "Mid-Tier",
+    [3] = "Pre-Raid",
+    [4] = "Raid/BIS",
+}
+
+local function GetPlayerLevelSafe()
+    if type(UnitLevel) == "function" then
+        local ok, lv = pcall(UnitLevel, "player")
+        if ok and type(lv) == "number" and lv >= 1 then
+            return lv
+        end
+    end
+    return 1
+end
+
+-- Resolve active Phase (1..4) cleanly with nil/type guards from config, active wave, and character progress
+function WT:GetActivePhaseInfo(waveIdxOverride, targetLevelOverride)
+    local ws = (NS and type(NS.GetWaveState) == "function") and NS:GetWaveState() or nil
+    local waveIdx, targetLevel = waveIdxOverride, targetLevelOverride
+    if not waveIdx or not targetLevel then
+        local w, tl = WT:GetCurrentWaveInfo()
+        waveIdx = waveIdx or w
+        targetLevel = targetLevel or tl
+    end
+    waveIdx = tonumber(waveIdx) or 1
+    targetLevel = tonumber(targetLevel) or 25
+
+    local phaseNum = nil
+    -- 1. Optional explicit phase override stored in wave state or SavedVariables
+    if type(ws) == "table" then
+        local rawP = ws.currentPhase or ws.activePhase or ws.phase
+        if type(rawP) == "number" then
+            phaseNum = math.floor(rawP)
+        elseif type(rawP) == "string" then
+            local parsed = tonumber(string.match(rawP, "(%d+)"))
+            if parsed then phaseNum = parsed end
+        end
+    end
+    if not phaseNum and type(WOWEngineDB) == "table" then
+        local rawDbP = WOWEngineDB.currentPhase or WOWEngineDB.activePhase
+        if type(rawDbP) == "number" then
+            phaseNum = math.floor(rawDbP)
+        elseif type(rawDbP) == "string" then
+            local parsed = tonumber(string.match(rawDbP, "(%d+)"))
+            if parsed then phaseNum = parsed end
+        end
+    end
+
+    -- 2. Derive cleanly from active Wave & Gate level (with Phase 4 promotion at Lv60 + 2x 300 profs)
+    if not phaseNum then
+        if waveIdx >= 4 then
+            phaseNum = 4
+        elseif waveIdx == 3 or targetLevel >= 50 then
+            phaseNum = 3
+            local pLv = GetPlayerLevelSafe()
+            if pLv >= 60 and C and type(C.GetPlayerProfessions) == "function" then
+                local okP, profs = pcall(C.GetPlayerProfessions)
+                if okP and type(profs) == "table" then
+                    local maxed = 0
+                    for _, rank in pairs(profs) do
+                        if (tonumber(rank) or 0) >= 300 then maxed = maxed + 1 end
+                    end
+                    if maxed >= 2 then phaseNum = 4 end
+                end
+            end
+        elseif waveIdx == 2 or targetLevel >= 35 then
+            phaseNum = 2
+        else
+            phaseNum = 1
+        end
+    end
+
+    if phaseNum < 1 then phaseNum = 1 end
+    if phaseNum > 4 then phaseNum = 4 end
+
+    local shortTag = "P" .. tostring(phaseNum)
+    local phaseName = WT.PHASE_LABELS[phaseNum] or ("Phase " .. tostring(phaseNum))
+    return phaseNum, shortTag, phaseName
+end
+
+-- Remove redundant leading "[Lv X]" / "[Lv X ...]" prefix from checklist labels when prepending "[LvX]"
+local function FormatCompactMilestoneText(item)
+    if type(item) ~= "table" then return "" end
+    local minLv = tonumber(item.minLevel) or 1
+    local raw = tostring(item.label or "")
+    local rest = string.match(raw, "^%s*%[[Ll][Vv]%s*%d+%s*%]%s*(.*)$")
+    if rest and rest ~= "" then
+        return string.format("|cffffd100[Lv%d]|r %s", minLv, rest)
+    end
+    local tagSuffix, tail = string.match(raw, "^%s*%[[Ll][Vv]%s*%d+%s+([^%]]+)%]%s*(.*)$")
+    if tagSuffix and tail and tail ~= "" then
+        return string.format("|cffffd100[Lv%d]|r |cff00ff00%s:|r %s", minLv, tagSuffix, tail)
+    end
+    return string.format("|cffffd100[Lv%d]|r %s", minLv, raw)
 end
 
 function WT:GetCharKey()
@@ -233,16 +331,22 @@ end
 -- Uses ONLY your own leveling characters (excludes non-yours Altoholic/Guild/Friends characters!)
 function WT:GetWaveRosterStatus()
     local waveIdx, targetLevel = WT:GetCurrentWaveInfo()
-    local list = NS.Roster:GetOwnLevelingRoster()
+    local list = {}
+    if NS and type(NS.Roster) == "table" and type(NS.Roster.GetOwnLevelingRoster) == "function" then
+        local ok, res = pcall(NS.Roster.GetOwnLevelingRoster, NS.Roster)
+        if ok and type(res) == "table" then list = res end
+    end
     local ready = {}
     local behind = {}
 
     for _, info in ipairs(list) do
-        local lv = tonumber(info.level) or 0
-        if lv >= targetLevel then
-            table.insert(ready, info)
-        else
-            table.insert(behind, info)
+        if type(info) == "table" then
+            local lv = tonumber(info.level) or 0
+            if lv >= targetLevel then
+                table.insert(ready, info)
+            else
+                table.insert(behind, info)
+            end
         end
     end
 
@@ -1112,14 +1216,75 @@ local function MeasureUnboundedWidth(fs, restoreLeftTarget, restoreRightTarget)
     return (fs.GetStringWidth and fs:GetStringWidth()) or 0
 end
 
+local function FitDockButtonText(btn, label)
+    if type(btn) ~= "table" or not btn.SetText then return end
+    btn:SetText(tostring(label or ""))
+    local fs = btn.GetFontString and btn:GetFontString() or nil
+    if not fs then return end
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", btn, "LEFT", 4, 0)
+    fs:SetPoint("RIGHT", btn, "RIGHT", -4, 0)
+    fs:SetJustifyH("CENTER")
+    fs:SetJustifyV("MIDDLE")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
+end
+
+local function LayoutDockFooterButtons(dock)
+    if type(dock) ~= "table" or not dock.body or not dock.bFull or not dock.bTrain or not dock.bSetup then return end
+    local dockW = (dock.GetWidth and tonumber(dock:GetWidth())) or 264
+    local innerW = math.max(210, dockW - 16) -- 4px body inset each side + 4px outer button pad each side
+    local gap = 4
+    local usableW = innerW - (gap * 2)
+    local wFull = math.max(72, math.floor(usableW * 0.37))
+    local wTrain = math.max(68, math.floor(usableW * 0.35))
+    local wSetup = math.max(54, usableW - wFull - wTrain)
+
+    dock.bFull:ClearAllPoints()
+    dock.bFull:SetSize(wFull, 20)
+    dock.bFull:SetPoint("BOTTOMLEFT", dock.body, "BOTTOMLEFT", 4, 4)
+
+    dock.bTrain:ClearAllPoints()
+    dock.bTrain:SetSize(wTrain, 20)
+    dock.bTrain:SetPoint("LEFT", dock.bFull, "RIGHT", gap, 0)
+
+    dock.bSetup:ClearAllPoints()
+    dock.bSetup:SetSize(wSetup, 20)
+    dock.bSetup:SetPoint("LEFT", dock.bTrain, "RIGHT", gap, 0)
+end
+
 local function UpdateQuestieDockWidth(dock)
-    if not dock then return end
-    local minWidth = dock.baseWidth or 248
+    if type(dock) ~= "table" then return end
+    local minWidth = math.max(256, tonumber(dock.baseWidth) or 256)
+    local maxWidth = 368
+    local toggleW = math.max(MeasureUnboundedWidth(dock.toggleTxt), 22)
+    if dock.toggleTxt and dock.toggleTxt.SetWidth then
+        pcall(dock.toggleTxt.SetWidth, dock.toggleTxt, math.ceil(toggleW) + 2)
+    end
+    local fontPath, fontFlags = nil, nil
+    if dock.hdrTxt and dock.hdrTxt.GetFont and dock.hdrTxt.SetFont then
+        local fp, _, ff = dock.hdrTxt:GetFont()
+        fontPath = fp or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+        fontFlags = ff
+        pcall(dock.hdrTxt.SetFont, dock.hdrTxt, fontPath, 11, fontFlags)
+    end
     local titleW = MeasureUnboundedWidth(dock.hdrTxt, dock.hdrBtn, dock.toggleTxt)
-    local toggleW = math.max(MeasureUnboundedWidth(dock.toggleTxt), 18)
-    -- 2px left inset + 10px left pad + titleW + 8px clearance + toggleW + 8px right pad + 2px right inset + 4px buffer
-    local neededW = math.ceil(math.max(titleW + 52, titleW + toggleW + 34))
-    dock:SetWidth(math.max(minWidth, neededW))
+    -- 2px left inset + 10px left pad + titleW + 10px clearance + toggleW + 8px right pad + 2px right inset + 6px buffer
+    local neededW = math.ceil(math.max(titleW + 56, titleW + toggleW + 38))
+    local finalW = math.max(minWidth, math.min(maxWidth, neededW))
+    dock:SetWidth(finalW)
+
+    -- If header text is still wider than finalW allows, step font size down slightly so it never clips into [-]
+    if dock.hdrTxt and fontPath and dock.hdrTxt.SetFont then
+        local availTitleW = math.max(120, finalW - (math.ceil(toggleW) + 38))
+        for _, sz in ipairs({ 11, 10, 9 }) do
+            pcall(dock.hdrTxt.SetFont, dock.hdrTxt, fontPath, sz, fontFlags)
+            local curW = MeasureUnboundedWidth(dock.hdrTxt, dock.hdrBtn, dock.toggleTxt)
+            if curW <= availTitleW then break end
+        end
+    end
+
+    LayoutDockFooterButtons(dock)
 end
 
 function WT:AttachQuestieDockPosition()
@@ -1197,15 +1362,21 @@ function WT:InitQuestieDock()
         end)
 
         hdrBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            local wIdx, tLv = WT:GetCurrentWaveInfo()
+            local pNum, pShort, pName = WT:GetActivePhaseInfo(wIdx, tLv)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-            GameTooltip:AddLine("|cff00aeffWOWEngine|r Questie Tracker Heading")
+            GameTooltip:AddLine("|cff00aeffWOWEngine|r Compact Wave & Phase Tracker")
+            GameTooltip:AddLine(string.format("|cff4dc3ffPhase %d (%s)|r • |cffffd100Wave %d|r (Gate Lv %d)", pNum, pName, wIdx, tLv), 1.0, 0.85, 0.2)
             GameTooltip:AddLine("|cffffffffLeft-Click:|r Expand / Collapse Wave Milestones", 0.85, 0.85, 0.85)
-            GameTooltip:AddLine("|cffffffffRight-Click:|r Open Full Wave & Questie Checklist", 0.85, 0.85, 0.85)
+            GameTooltip:AddLine("|cffffffffRight-Click:|r Open Full Wave & Phase Checklist", 0.85, 0.85, 0.85)
             GameTooltip:Show()
         end)
-        hdrBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        hdrBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
 
-        -- Collapsible Body (shows top 3 active wave milestones + quick buttons)
+        -- Collapsible Body (shows top 3 active wave milestones + evenly aligned footer buttons)
         local body = CreateFrame("Frame", nil, dock)
         body:SetPoint("TOPLEFT", 4, -26)
         body:SetPoint("BOTTOMRIGHT", -4, 4)
@@ -1217,25 +1388,28 @@ function WT:InitQuestieDock()
             local cbName = "WOWEngineDockCB" .. dockCbCounter
             local cb = CreateFrame("CheckButton", cbName, body, "UICheckButtonTemplate")
             cb:SetSize(18, 18)
-            cb:SetPoint("TOPLEFT", 2, -2 - (i - 1) * 20)
+            cb:SetPoint("TOPLEFT", 4, -2 - (i - 1) * 20)
 
             local builtIn = _G[cbName .. "Text"] or cb.Text
             if builtIn and builtIn.SetText then builtIn:SetText("") end
 
             local lbl = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            lbl:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-            lbl:SetPoint("RIGHT", body, "RIGHT", -2, 0)
+            lbl:SetPoint("LEFT", cb, "RIGHT", 3, 0)
+            lbl:SetPoint("RIGHT", body, "RIGHT", -6, 0)
             lbl:SetJustifyH("LEFT")
-            lbl:SetWordWrap(false)
+            if lbl.SetWordWrap then lbl:SetWordWrap(false) end
+            if lbl.SetMaxLines then lbl:SetMaxLines(1) end
             cb.lbl = lbl
 
             cb:SetScript("OnClick", function(self)
                 if self.itemId then
                     local curWs = NS:GetWaveState()
-                    curWs.completedChecklist = curWs.completedChecklist or {}
-                    local cKey = WT:GetCharKey()
-                    curWs.completedChecklist[cKey] = curWs.completedChecklist[cKey] or {}
-                    curWs.completedChecklist[cKey][self.itemId] = self:GetChecked() and true or false
+                    if type(curWs) == "table" then
+                        curWs.completedChecklist = curWs.completedChecklist or {}
+                        local cKey = WT:GetCharKey()
+                        curWs.completedChecklist[cKey] = curWs.completedChecklist[cKey] or {}
+                        curWs.completedChecklist[cKey][self.itemId] = self:GetChecked() and true or false
+                    end
                     WT:RefreshQuestieDock()
                     WT:RefreshUI()
                 end
@@ -1245,15 +1419,14 @@ function WT:InitQuestieDock()
         end
 
         local bFull = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
-        bFull:SetSize(74, 18)
-        bFull:SetPoint("BOTTOMLEFT", 2, 2)
-        bFull:SetText("Checklist")
+        bFull:SetSize(82, 20)
+        FitDockButtonText(bFull, "Checklist")
         bFull:SetScript("OnClick", function() WT:ShowUI() end)
+        dock.bFull = bFull
 
         local bTrain = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
-        bTrain:SetSize(68, 18)
-        bTrain:SetPoint("LEFT", bFull, "RIGHT", 4, 0)
-        bTrain:SetText("Trainers")
+        bTrain:SetSize(78, 20)
+        FitDockButtonText(bTrain, "Trainers")
         bTrain:SetScript("OnClick", function()
             local ok, err = pcall(function() WT:PrintTrainerLookup("") end)
             if not ok then
@@ -1261,15 +1434,17 @@ function WT:InitQuestieDock()
                 NS:Print("|cffff4444Trainer lookup error:|r " .. tostring(err))
             end
         end)
+        dock.bTrain = bTrain
 
         local bSetup = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
-        bSetup:SetSize(56, 18)
-        bSetup:SetPoint("BOTTOMRIGHT", -2, 2)
-        bSetup:SetText("Setup")
+        bSetup:SetSize(64, 20)
+        FitDockButtonText(bSetup, "Setup")
         bSetup:SetScript("OnClick", function()
             if NS.Onboarding and NS.Onboarding.Show then NS.Onboarding:Show(1) end
         end)
+        dock.bSetup = bSetup
 
+        LayoutDockFooterButtons(dock)
         WT.questieDock = dock
     end
 
@@ -1279,8 +1454,8 @@ function WT:InitQuestieDock()
 end
 
 function WT:RefreshQuestieDock()
-    local ws = NS:GetWaveState()
-    if not ws.dockQuestieHeader then
+    local ws = (NS and type(NS.GetWaveState) == "function") and NS:GetWaveState() or nil
+    if type(ws) ~= "table" or not ws.dockQuestieHeader then
         if WT.questieDock then WT.questieDock:Hide() end
         return
     end
@@ -1289,35 +1464,44 @@ function WT:RefreshQuestieDock()
     WT:AttachQuestieDockPosition()
     local dock = WT.questieDock
     local waveIdx, targetLevel, ready, behind = WT:GetWaveRosterStatus()
-    local pLevel = UnitLevel("player") or 1
+    ready = type(ready) == "table" and ready or {}
+    behind = type(behind) == "table" and behind or {}
+    local pLevel = GetPlayerLevelSafe()
+    local _, phaseShort = WT:GetActivePhaseInfo(waveIdx, targetLevel)
     local collapsed = ws.questieHeaderCollapsed and true or false
 
-    dock.hdrTxt:SetText(string.format("|cff00aeffWOWEngine|r |cffffd100Wave %d|r (Lv%d/%d | %d/%d Alts)",
-        waveIdx, pLevel, targetLevel, #ready, #ready + #behind))
-    dock.toggleTxt:SetText(collapsed and "|cffffd100[+]|r" or "|cffaaaaaa[-]|r")
+    if dock.hdrTxt then
+        dock.hdrTxt:SetText(string.format("|cff00aeffWOWEngine|r |cff4dc3ff%s|r |cff888888•|r |cffffd100W%d|r (Lv%d/%d | %d/%d Alts)",
+            tostring(phaseShort or "P1"), waveIdx, pLevel, targetLevel, #ready, #ready + #behind))
+    end
+    if dock.toggleTxt then
+        dock.toggleTxt:SetText(collapsed and "|cffffd100[+]|r" or "|cffaaaaaa[-]|r")
+    end
     UpdateQuestieDockWidth(dock)
 
     if collapsed then
-        dock.body:Hide()
+        if dock.body then dock.body:Hide() end
         dock:SetHeight(26)
         return
     end
 
-    dock.body:Show()
+    if dock.body then dock.body:Show() end
     local cKey = WT:GetCharKey()
-    local charChecks = (ws.completedChecklist and ws.completedChecklist[cKey]) or {}
+    local charChecks = (type(ws.completedChecklist) == "table" and type(ws.completedChecklist[cKey]) == "table")
+        and ws.completedChecklist[cKey] or {}
 
     -- Show up to 3 relevant milestones (prioritizing unchecked items in current or earlier wave)
+    local checklist = type(WT.CHECKLIST) == "table" and WT.CHECKLIST or {}
     local displayItems = {}
-    for _, item in ipairs(WT.CHECKLIST) do
-        if not charChecks[item.id] and item.wave <= waveIdx then
+    for _, item in ipairs(checklist) do
+        if type(item) == "table" and not charChecks[item.id] and (tonumber(item.wave) or 1) <= waveIdx then
             table.insert(displayItems, item)
             if #displayItems >= 3 then break end
         end
     end
     if #displayItems < 3 then
-        for _, item in ipairs(WT.CHECKLIST) do
-            if not charChecks[item.id] and item.wave > waveIdx then
+        for _, item in ipairs(checklist) do
+            if type(item) == "table" and not charChecks[item.id] and (tonumber(item.wave) or 1) > waveIdx then
                 table.insert(displayItems, item)
                 if #displayItems >= 3 then break end
             end
@@ -1326,29 +1510,34 @@ function WT:RefreshQuestieDock()
 
     local shownRows = 0
     for i = 1, 3 do
-        local cb = dock.miniRows[i]
+        local cb = dock.miniRows and dock.miniRows[i]
         local item = displayItems[i]
-        if item then
+        if cb and item then
             shownRows = shownRows + 1
             cb.itemId = item.id
             cb:SetChecked(false)
-            cb.lbl:SetText(string.format("|cffffd100[Lv%d]|r %s", item.minLevel, item.label))
+            if cb.lbl then
+                cb.lbl:SetText(FormatCompactMilestoneText(item))
+            end
             cb:Show()
-        else
+        elseif cb then
             cb.itemId = nil
             cb:Hide()
         end
     end
 
-    if shownRows == 0 then
+    if shownRows == 0 and dock.miniRows and dock.miniRows[1] then
         dock.miniRows[1].itemId = nil
         dock.miniRows[1]:SetChecked(true)
-        dock.miniRows[1].lbl:SetText("|cff00ff00All Wave milestones checked!|r")
+        if dock.miniRows[1].lbl then
+            dock.miniRows[1].lbl:SetText("|cff00ff00All Wave milestones checked!|r")
+        end
         dock.miniRows[1]:Show()
         shownRows = 1
     end
 
-    dock:SetHeight(56 + (shownRows * 20))
+    dock:SetHeight(60 + (shownRows * 20))
+    LayoutDockFooterButtons(dock)
 end
 
 -- ==========================================
@@ -2032,9 +2221,10 @@ function WT:RefreshUI()
     WT.frame.subtitle:SetText(string.format("%s (%s) | %s (Lv%d) | %s",
         fp.suiteName, realm, player, pLevel, fp.plan))
 
+    local phaseNum, _, phaseName = WT:GetActivePhaseInfo(waveIdx, targetLevel)
     WT.frame.statusTxt:SetText(string.format(
-        "Active Wave: |cff00ff00Wave %d|r (Gate Lv |cffffd100%d|r)   |   Gate Alert: %s\nQuestie Bridge: %s   |   Active Quests: |cffffd100%d|r (%d ready to turn in)",
-        waveIdx, targetLevel, snoozeStr, questieStr, activeQ, doneQ
+        "Active: |cff4dc3ffPhase %d (%s)|r • |cff00ff00Wave %d|r (Gate Lv |cffffd100%d|r)   |   Gate Alert: %s\nQuestie Bridge: %s   |   Active Quests: |cffffd100%d|r (%d ready to turn in)",
+        phaseNum, phaseName, waveIdx, targetLevel, snoozeStr, questieStr, activeQ, doneQ
     ))
 
     WT.frame.cbDock:SetChecked(ws.dockQuestieHeader and true or false)
