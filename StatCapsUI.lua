@@ -7,7 +7,7 @@ SC.charBtn = nil
 
 -- Unified WoW: Forever (Patch 1.60.1.71139) Combat Cap Constants
 local HIT_CAPS = {
-    melee = { pvp = 5.0, dungeon = 6.0, raid = 8.0 },
+    melee = { pvp = 5.0, dungeon = 6.0, raid = 9.0 },
     spell = { pvp = 3.0, dungeon = 5.0, raid = 16.0 },
 }
 local EXPERTISE_SOFT_CAP_PCT = 6.5
@@ -416,7 +416,12 @@ function SC:Refresh()
     if usesPhysicalHit then
         local livePhysHit = isRanged and stats.rangedHit or stats.meleeHit
         local effPhysHit = livePhysHit + (talHit.meleeConditional or 0)
-        local physLabel = isRanged and "Ranged Hit" or "Melee Hit"
+        local pClass = nil
+        if UnitClass then
+            local okC, _, ct = pcall(UnitClass, "player")
+            if okC and type(ct) == "string" then pClass = ct end
+        end
+        local physLabel = isRanged and "Ranged Hit" or ((pClass == "PALADIN") and "Melee / Judgement Hit" or "Melee Hit")
         local talNote = ""
         if (talHit.meleeTotal or 0) > 0 then
             talNote = string.format(" |cff00ff88(+%d%% Talents%s)|r",
@@ -463,10 +468,10 @@ function SC:Refresh()
     end
 
     if isTank then
-        local defTarget = (caps.defense and caps.defense > 0) and caps.defense or DEFENSE_RAID_CRIT_IMMUNE
+        local defTarget = DEFENSE_RAID_CRIT_IMMUNE
         local okDef = stats.defense >= defTarget
         local remDef = math.max(0, defTarget - stats.defense)
-        table.insert(lines, string.format("  Defense (Crit Immune): %s%d / %d (%s)|r",
+        table.insert(lines, string.format("  Defense (Lv 63 Raid Crit-Immune): %s%d / %d (%s)|r",
             okDef and "|cff00ff00" or "|cffff9900", stats.defense, defTarget,
             okDef and "CAPPED" or string.format("Need +%d Def", remDef)))
     end

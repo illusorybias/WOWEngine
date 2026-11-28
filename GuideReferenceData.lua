@@ -9,7 +9,7 @@ GD.SPECS = {
     prot_pve = {
         summary = "Dungeon & Raid Paladin Tank built around Holy Shield uptime, Shieldsworn mitigation, and high Spell Power threat scaling via Consecration and Improved Righteous Fury.",
         tierNotes = "Rush Protection Row 1-3 (Redoubt 5 -> Divine Intellect 5 -> Precision 3 -> Sacred Duty 2 -> Toughness 5 -> Templar's Bulwark) before taking Improved Righteous Fury & Anticipation in Row 4. Unlock Holy Shield (Row 5) and Shieldsworn (Row 7) before finishing Retribution Row 1-2 (Benediction 5, Deflection 5, Improved Judgement 2).",
-        statNotes = "Defense Cap: 440 (uncrittable vs Lv63 bosses). Melee Hit: 8% (5% with Precision 3/3; note Paladin Judgement uses the Ranged Hit table in WoW Forever). Spell Hit: up to 16% for boss Consecration reliability. Stack Stamina + Block Value/Rating alongside Spell Power for AoE threat.",
+        statNotes = "Defense Cap: 440 (Lv 63 Raid Boss crit immunity). Melee/Judgement Hit: 5% PvP / 6% Dungeon / 9% Raid Boss (6% gear with Precision 3/3; note Paladin Judgement uses the Ranged Hit table in WoW Forever). Expertise Soft Cap: 6.5%. Spell Hit: up to 16% for boss Consecration reliability.",
         gearNotes = "Fast 1H Spell Power weapon (1.5-1.8 speed for Seal procs) + highest-Armor/Block Shield. Prioritize Defense/Stamina plate, Spell Power rings/trinkets, and Mithril Shield Spike or Block Value shield enchants.",
         macros = {
             {
@@ -29,7 +29,7 @@ GD.SPECS = {
     ret_lvl = {
         summary = "Fast solo & dungeon 2H Retribution leveling spec featuring Seal of Command bursts, Sacred Arbiter scaling, and Unsealed Wrath at 31 points.",
         tierNotes = "Spend 10 pts in Retribution Row 1 (Benediction 5, Deflection 5) -> Row 2 (Improved Judgement 2, Conviction 3) -> Row 3 Seal of Command immediately at Lv20. Push through 2H Spec, Vengeance, Repentance, and Unsealed Wrath (31 pts), then pick up Holy Divine Strength 5 / Spiritual Focus 5 and Protection Redoubt 5 / Precision 3.",
-        statNotes = "Melee Hit Cap: 8% vs Lv63 bosses (5% with Precision 3/3; 5% vs same-level mobs/PvP). Note: In WoW Forever (16001), Paladin Judgement rolls on the Ranged Hit table. Strength > Crit > Attack Power > Stamina.",
+        statNotes = "Melee/Judgement Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss (6% gear with Precision 3/3; note Paladin Judgement rolls on the Ranged Hit table in WoW Forever). Expertise Soft Cap: 6.5%. Strength > Crit > Attack Power > Stamina.",
         gearNotes = "Slowest, highest top-end damage 2H Sword/Mace/Axe (3.3+ speed maximizes Seal of Command procs). Favor Strength/Crit/Stamina mail (Lv1-39) and plate (Lv40+); Crusader enchant on endgame 2H.",
         macros = {
             {
@@ -173,7 +173,7 @@ GD.SPECS = {
     feral_lvl = {
         summary = "Versatile Feral Cat/Bear leveling and tanking spec (0/39/12 — Nov 2026 hotfix: Rend and Tear applies on Pounce bleed) delivering zero-downtime Cat DPS, Bear tanking with Lacerate/Thick Hide, and Primal Bite.",
         tierNotes = "Spend 10 pts in Feral Row 1 (Ferocity 5, Furor 5) -> Row 2 (Feral Swiftness 2, Thick Hide 3, Feral Instinct 3) -> Row 3 (Sharpened Claws 2, Feral Charge, Savage Fury 2) -> Row 4 (Predatory Strikes 3, Blood Frenzy 2, Lacerate) -> Row 5-7 (Leader of the Pack, Natural Instinct 2, Rend and Tear 5, Natural Reaction 1, Primal Bite). Finish in Restoration Row 1-2 (Heart of the Wild 5, Nature's Focus 5, Natural Shapeshifter 2).",
-        statNotes = "Melee Hit Cap: 8% vs Lv63 bosses (5% vs same-level/PvP). Defense/Armor (Bear): aim for high Bonus Armor leather & rings + 415+ Defense for raid tanking. Cat DPS: Agility > Strength > Crit > Attack Power.",
+        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Defense (Bear Tank): 440 for Lv 63 raid boss crit immunity alongside high Bonus Armor leather & rings. Cat DPS: Agility > Strength > Crit > Attack Power.",
         gearNotes = "2H Staff, Polearm, or 2H Mace with high Agility/Strength/Feral AP (Druids cannot wear Shields; weapon DPS matters less than Feral AP/stats). Carry Warden Staff / armor trinkets for Bear tanking.",
         macros = {
             {
@@ -255,7 +255,7 @@ GD.SPECS = {
     bm_lvl = {
         summary = "Premier solo & dungeon leveling build (31/20/0) turning your pet into an unstoppable tank/DPS engine with Bestial Wrath, Frenzy, and Trueshot Aura.",
         tierNotes = "Spend 10 legal points in BM Rows 1-2 (Endurance Training 5, Focused Fire 2, Imp. Aspect of the Monkey 3) before Row 3 (Pathfinding 2, Bestial Swiftness, Unleashed Fury 5) -> Ferocity 5 -> Intimidation -> Bestial Discipline 2 -> Frenzy 4 -> Bestial Wrath. Then fill MM Row 1 Lethal Attacks 5 before Row 2 Efficiency 5 & Careful Aim 5 -> Trueshot Aura -> Mortal Shots 4.",
-        statNotes = "Ranged Hit Cap: 8% vs Lv63 Raid bosses (5% vs same-level mobs/PvP). Agility > Attack Power > Ranged Crit > Intellect (mana pool for sustained solo farming).",
+        statNotes = "Ranged Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Agility > Attack Power > Ranged Crit > Intellect (mana pool for sustained solo farming).",
         gearNotes = "Slow Bow/Gun/Crossbow (2.8+ speed) + Quiver/Ammo Pouch for 15% ranged haste + 2H Agility/AP stat stick (Polearm/Staff/2H Sword). Tame a Cat (fast attack speed for Frenzy) or Boar/Owl for solo leveling.",
         macros = {
             {
@@ -275,7 +275,7 @@ GD.SPECS = {
     mm_pve = {
         summary = "Endgame Raid Marksmanship DPS (2/31/18) delivering Trueshot Aura party AP, Mortal Shots crit scaling, Sniper Shot burst, and Surefooted hit/root defense.",
         tierNotes = "Start MM with Row 1 Lethal Attacks 5 before Row 2 Efficiency 5 & Careful Aim 5 -> Trueshot Aura -> Mortal Shots 5 -> Barrage 3 -> Scatter Shot -> Ranged Weapon Spec 5 -> Sniper Shot (31 pts). Then Survival Row 1 Improved Tracking 5 -> Entrapment 5 -> Survivalist 5 -> Surefooted 3 (18 pts) + 2 pts in BM Endurance Training.",
-        statNotes = "Ranged Hit Cap: 8% vs Lv63 Raid bosses (Surefooted 3/3 supplies 3% hit, leaving only 5% needed from gear!). Agility > Ranged Crit > Attack Power > Intellect.",
+        statNotes = "Ranged Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss (Surefooted 3/3 supplies 3% hit, leaving 6% needed from gear for Lv 63 bosses!). Agility > Ranged Crit > Attack Power > Intellect.",
         gearNotes = "Slow high top-end Bow or Crossbow (3.0+ speed) + top-tier arrows/bullets + 15% speed Quiver + Agility/Crit 2H weapon (or dual 1H Agility weapons with +15 Agi enchants).",
         macros = {
             {
@@ -461,7 +461,7 @@ GD.SPECS = {
     combat_lvl = {
         summary = "Top-tier Combat Swords leveling & raid DPS (16/35/0) combining Efficient Strikes, Hack and Slash extra swings, Blade Flurry cleave, Flash of Steel, and Adrenaline Rush.",
         tierNotes = "Combat 35 pts: Row 1 Efficient Strikes 2, Coup de Grace 3 -> Row 2 Deflection 3, Precision 3 -> Row 3 Riposte, Endurance 2, Composure 1 -> Row 4 Weapon Expertise 2, Aggression 3, Flawless Execution -> Row 5 Dual Wield Spec 2, Blade Flurry, Hack and Slash 5 -> Row 6 Flash of Steel 5 -> Row 7 Adrenaline Rush. Assassination 13 pts: Malice 5 -> Ruthlessness 3, Imp. Slice and Dice 3 -> Lethality 2.",
-        statNotes = "Melee Hit Cap: 8% for yellow specials (Precision 3/3 reduces gear hit needed; Weapon Expertise 2/2 dramatically reduces glancing blow penalty vs Lv63 bosses). Hit (to special cap) > Weapon Skill/Expertise > Agility > Crit > Attack Power.",
+        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss (Precision 3/3 reduces gear hit needed by 3%). Expertise Soft Cap: 6.5% (reduces boss dodge from behind). Hit (to cap) > Expertise > Agility > Crit > Attack Power.",
         gearNotes = "Slow high top-end Sword in Main-Hand (2.5-2.8 speed for Sinister Strike/Hack and Slash) + Fast Off-Hand Sword/Dagger (1.4-1.8 speed for poison & Flash of Steel procs). Maintain Slice and Dice near 100% uptime.",
         macros = {
             {
@@ -503,7 +503,7 @@ GD.SPECS = {
     enh_lvl = {
         summary = "Fast-paced Enhancement Melee/Maelstrom build (0/39/12) blending Flurry, Stormstrike, Spirit Weapons, Maelstrom Weapon instant casts, and Rage of the Farseer.",
         tierNotes = "Enhancement 39 pts: Row 1 Thundering Strikes 5, Ancestral Knowledge 5 -> Row 2 Mental Dexterity 3, Imp. Lightning Shield 3 -> Row 3 Elemental Weapons 3, Shamanistic Focus -> Row 4 Flurry 5, Stormstrike, Imp. Ghost Wolf 2 -> Row 5 Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Row 6 Maelstrom Weapon 5 -> Row 7 Rage of the Farseer. Restoration 12 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 3 -> Water Shield.",
-        statNotes = "Melee Hit Cap: 8% for specials (vs Lv63 bosses; 5% vs same-level/PvP). Strength > Agility (Crit for Flurry/Maelstrom uptime) > Crit > Intellect (scales Mental Dexterity AP).",
+        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Strength > Agility (Crit for Flurry/Maelstrom uptime) > Crit > Intellect (scales Mental Dexterity AP).",
         gearNotes = "Slow 2H Axe/Mace early, or slow Main-Hand Dual-Wield weapons once Spirit Weapons is unlocked (in WoW Forever 16001, normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs). Keep a 1H + Shield swap for heavy physical encounters.",
         macros = {
             {
@@ -523,7 +523,7 @@ GD.SPECS = {
     enh_4_36_11 = {
         summary = "Nov 2026 Enhancement leveling build (4/36/11) pushing deep into Rage of the Farseer & Maelstrom Weapon 5/5 while grabbing Water Shield mana sustain and Concussion 4/5 shock damage.",
         tierNotes = "Enhancement 36 pts: Thundering Strikes 5, Ancestral Knowledge 5 -> Mental Dexterity 3, Imp. Lightning Shield 2 -> Elemental Weapons 3, Shamanistic Focus -> Flurry 5, Stormstrike -> Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Maelstrom Weapon 5 -> Rage of the Farseer. Restoration 11 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 2 -> Water Shield. Elemental 4 pts: Concussion 4.",
-        statNotes = "Melee Hit Cap: 8% vs Lv63 Raid bosses (6% Dungeon / 5% PvP). Strength > Agility > Crit > Intellect.",
+        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Strength > Agility > Crit > Intellect.",
         gearNotes = "Slow 2H Axe/Mace early or slow Main-Hand Dual-Wield weapons after Spirit Weapons (Maelstrom Weapon scales with MH weapon speed & Windfury procs in WoW Forever 16001). Maintain Water Shield and Windfury/Flametongue imbues.",
         macros = {
             {
@@ -543,7 +543,7 @@ GD.SPECS = {
     enh_7_33_11 = {
         summary = "Nov 2026 Enhancement / Elemental hybrid leveling build (7/33/11) pairing Stormstrike, Flurry, and Maelstrom Weapon with Concussion 5/5 + Convection 2/5 shock efficiency and Water Shield.",
         tierNotes = "Enhancement 33 pts: Thundering Strikes 5, Ancestral Knowledge 5 -> Mental Dexterity 3, Imp. Lightning Shield 2 -> Elemental Weapons 3, Shamanistic Focus -> Flurry 5, Stormstrike -> Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Maelstrom Weapon 3. Restoration 11 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 2 -> Water Shield. Elemental 7 pts: Concussion 5, Convection 2.",
-        statNotes = "Melee Hit Cap: 8% vs Lv63 Raid bosses (6% Dungeon / 5% PvP). Strength > Agility > Crit > Intellect.",
+        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Strength > Agility > Crit > Intellect.",
         gearNotes = "Slow 2H weapon or matched slow Dual-Wield weapons with Windfury / Flametongue imbues. Keep Water Shield up for continuous zero-downtime pulls.",
         macros = {
             {
@@ -605,7 +605,7 @@ GD.SPECS = {
     arms_lvl = {
         summary = "Iconic 2H Arms Leveling & PvP spec (31/20/0) delivering Sweeping Strikes cleave, Weaponmaster, Deep Wounds/Impale crits, and Mortal Strike.",
         tierNotes = "Arms 31 pts: Row 1 Deflection 5, Imp. Rend 3 -> Row 2 Imp. Tactical Mastery 3, Imp. Overpower 2 -> Row 3 Anger Management, Deep Wounds 3 -> Row 4 Impale 2, 2H Weapon Spec 3 -> Row 5 Sweeping Strikes, Weaponmaster 5 -> Row 6 Imp. Hamstring 2 -> Row 7 Mortal Strike. Fury 20 pts: Cruelty 5, Booming Voice 5 -> Unbridled Wrath 5 -> Piercing Howl, Enrage 4.",
-        statNotes = "Melee Hit Cap: 8% PvE (vs Lv63 bosses) / 5% PvP (prevents Mortal Strike/Hamstring misses). Strength > Crit > Stamina > Attack Power. Keep Weapon Skill maxed on your 2H weapon.",
+        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Strength > Crit > Stamina > Attack Power. Keep Weapon Skill maxed on your 2H weapon.",
         gearNotes = "Slowest, highest top-end damage 2H Axe/Sword/Polearm (3.4-3.8 speed: Whirlwind Axe -> Ravager -> Arcanite Reaper -> Raid 2H). Always wear highest-Strength/Crit Mail (Lv1-39) and Plate (Lv40+).",
         macros = {
             {
@@ -625,7 +625,7 @@ GD.SPECS = {
     fury_pve = {
         summary = "Relentless Dual-Wield Fury Raid DPS (17/34/0) scaling exponentially with Flurry haste, Death Wish burn windows, Bloodthirst, and Arms Impale.",
         tierNotes = "Fury 34 pts: Row 1 Cruelty 5, Booming Voice 5 -> Row 2 Unbridled Wrath 5 -> Row 3 Furious Precision 3, Enrage 2 -> Row 4 Dual Wield Spec 5, Imp. Execute 2 -> Row 5 Death Wish -> Row 6 Flurry 3, Imp. Whirlwind 2 -> Row 7 Bloodthirst. Arms 17 pts: Imp. Heroic Strike 3, Imp. Rend 3 -> Imp. Tactical Mastery 3, Imp. Charge 2 -> Anger Management, Deep Wounds 3 -> Impale 2.",
-        statNotes = "Melee Hit Cap: 8% for yellow specials (6% with +5 Weapon Skill / Expertise). Hit (to special cap) > Weapon Skill/Expertise > Crit (fuels Flurry & Impale) > Strength / Attack Power.",
+        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Hit (to cap) > Expertise > Crit (fuels Flurry & Impale) > Strength / Attack Power.",
         gearNotes = "Slow high-damage Main-Hand (2.5-2.8 speed) + Fast Off-Hand (1.4-2.0 speed) Swords/Axes/Daggers matching racial Weapon Skill if applicable. Dual Crusader enchants for raid.",
         macros = {
             {
@@ -645,7 +645,7 @@ GD.SPECS = {
     prot_warr = {
         summary = "MT-ready Protection Raid Tank (11/5/35) combining Shield Specialization, Last Stand, Defiance, Vanguard, Bastion mitigation, and Shield Slam threat.",
         tierNotes = "Protection 35 pts: Row 1 Shield Spec 5, Imp. Bloodrage 2, Iron Will 3 -> Row 2 Anticipation 5 -> Row 3 Last Stand, Defiance 3, Master of Defense 2 -> Row 4 Imp. Sunder Armor 3, Vanguard -> Row 5 Concussion Blow, Focused Rage 3 -> Row 6 Bastion 5 -> Row 7 Shield Slam. Arms 11 pts: Deflection 5, Imp. Heroic Strike 3, Imp. Tactical Mastery 3. Fury 5 pts: Cruelty 5.",
-        statNotes = "Defense Cap: 440 (uncrittable vs Lv63 Raid bosses). Melee Hit Cap: 8% (6% with +5 Weapon Skill) to prevent Taunt/Shield Slam misses. Defense (to cap) > Hit > Stamina > Block Value / Dodge / Parry.",
+        statNotes = "Defense Cap: 440 (Lv 63 Raid Boss crit immunity). Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Defense (440) > Hit > Expertise > Stamina > Block Value / Dodge / Parry.",
         gearNotes = "Fast 1H Sword/Dagger (1.3-1.8 speed for Heroic Strike rage dump) + highest-Armor/Block Value Shield. Maintain Shield Block against crushing blows and keep Sunder Armor / Thunder Clap / Demo Shout active.",
         macros = {
             {
@@ -669,7 +669,7 @@ function GD:GetSpecGuide(classToken, build)
     if not b and NS.TalentAdvisor and NS.TalentAdvisor.GetSelectedBuild then
         b = NS.TalentAdvisor:GetSelectedBuild()
     end
-    local entry = b and b.id and GD.SPECS[b.id] or nil
+    local entry = b and ((b.id and GD.SPECS[b.id]) or (b.baseBuildId and GD.SPECS[b.baseBuildId])) or nil
     if entry then
         return entry, b
     end

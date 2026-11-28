@@ -21,7 +21,7 @@ TA.BUILDS = {
             mechanicNote = "WoW Forever (16001): Paladin Judgement uses the Ranged Hit table (Precision 3/3 + gear hit).",
             weapon = "1H Fast Weapon + Shield (Spell Power / Tanking)",
             priority = "Defense Cap (440) > Hit (Judgement = Ranged Hit) > Stamina > Intellect/Spell Power > Block",
-            caps = { defense = 440, meleeHit = 8, spellHit = 16, critTarget = 10 },
+            caps = { defense = 440, meleeHit = 9, spellHit = 16, critTarget = 10 },
             order = {
                 -- Tab 2 Protection (39 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts)
@@ -45,8 +45,8 @@ TA.BUILDS = {
             sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-11-24",
             mechanicNote = "WoW Forever (16001): Paladin Judgement uses the Ranged Hit table (Precision 3/3 + gear hit).",
             weapon = "Slow 2H Sword / Mace / Axe",
-            priority = "Hit Cap (8% Melee / Judgement = Ranged Hit) > 6.5% Expertise > Strength > Crit > AP",
-            caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
+            priority = "Hit Cap (9% Raid / 6% Dung / 5% PvP; Judgement = Ranged Hit) > 6.5% Expertise > Strength > Crit > AP",
+            caps = { meleeHit = 9, spellHit = 0, critTarget = 20 },
             order = {
                 -- Tab 3 Retribution (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts)
@@ -232,8 +232,8 @@ TA.BUILDS = {
             sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-26",
             mechanicNote = "Nov 2026 WoW Forever (16001) hotfix: Rend and Tear triggers on Pounce bleed in Cat Form.",
             weapon = "2H Staff / Polearm / 2H Mace (High Feral AP / Agility / Stamina — NO Shield)",
-            priority = "Melee Hit Cap (8%) > 6.5% Expertise > Agility > Strength > Stamina > Armor (Bear)",
-            caps = { meleeHit = 8, defense = 415, critTarget = 25 },
+            priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > 440 Defense (Bear) > Agility > Strength > Stamina",
+            caps = { meleeHit = 9, defense = 440, critTarget = 25 },
             order = {
                 -- Tab 2 Feral (39 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts)
@@ -331,8 +331,8 @@ TA.BUILDS = {
             id = "bm_lvl", label = "Beast Mastery Leveling (31/20/0)", role = "Ranged DPS",
             sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-11",
             weapon = "Slow Bow / Gun / Crossbow + 2H Stat Stick (Agility/AP) + Quiver",
-            priority = "Ranged Hit Cap (8%) > Agility > Attack Power > Crit > Intellect",
-            caps = { meleeHit = 8, critTarget = 22 },
+            priority = "Ranged Hit Cap (9% Raid / 6% Dung / 5% PvP) > Agility > Attack Power > Crit > Intellect",
+            caps = { meleeHit = 9, critTarget = 22 },
             order = {
                 -- Tab 1 Beast Mastery (31 pts): 10 legal points in Rows 1-2 before Row 3 (WoW Forever 16001)
                 { 1, "Endurance Training", 5 }, { 1, "Focused Fire", 2 }, { 1, "Improved Aspect of the Monkey", 3 },
@@ -348,8 +348,8 @@ TA.BUILDS = {
         {
             id = "mm_pve", label = "Marksmanship Raid (2/31/18)", role = "Ranged DPS",
             weapon = "Slow High-Damage Bow / Crossbow + Agility Stat Stick + Quiver",
-            priority = "Ranged Hit Cap (8%) > Agility > Crit > Attack Power",
-            caps = { meleeHit = 8, critTarget = 25 },
+            priority = "Ranged Hit Cap (9% Raid / 6% Dung / 5% PvP) > Agility > Crit > Attack Power",
+            caps = { meleeHit = 9, critTarget = 25 },
             order = {
                 -- Tab 2 Marksmanship (31 pts): Row 1 Lethal Attacks (5/5) before Row 2 Efficiency & Careful Aim
                 { 2, "Lethal Attacks", 5 }, { 2, "Efficiency", 5 }, { 2, "Careful Aim", 5 },
@@ -560,8 +560,8 @@ TA.BUILDS = {
         {
             id = "combat_lvl", label = "Combat Swords Leveling (16/35/0)", role = "Melee DPS",
             weapon = "Slow Main-Hand Sword + Fast Off-Hand Sword/Dagger",
-            priority = "Melee Hit Cap (8% Special) > Weapon Skill > Agility > Crit > Attack Power",
-            caps = { meleeHit = 8, critTarget = 24 },
+            priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Agility > Crit > Attack Power",
+            caps = { meleeHit = 9, critTarget = 24 },
             order = {
                 -- Tab 2 Combat (35 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (5 pts -> unlocks Row 2)
@@ -610,8 +610,8 @@ TA.BUILDS = {
             sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-26",
             mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
             weapon = "Slow Main-Hand 2H or Slow Matched Dual-Wield (Maximizes Maelstrom + Windfury)",
-            priority = "Melee Hit Cap (8%) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
-            caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
+            priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
+            caps = { meleeHit = 9, spellHit = 0, critTarget = 20 },
             order = {
                 -- Tab 2 Enhancement (39 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts -> unlocks Row 2 & Row 3)
@@ -636,8 +636,8 @@ TA.BUILDS = {
             sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-11-26",
             mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
             weapon = "Slow 2H Axe/Mace or Slow Main-Hand Dual-Wield (Maelstrom + Windfury scaling)",
-            priority = "Melee Hit Cap (8%) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
-            caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
+            priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
+            caps = { meleeHit = 9, spellHit = 0, critTarget = 20 },
             order = {
                 -- Tab 2 Enhancement (36 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts)
@@ -664,8 +664,8 @@ TA.BUILDS = {
             sourceName = "MOBALYTICS.GG", sourceUrl = "https://mobalytics.gg/wow", updated = "2026-11-26",
             mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
             weapon = "Slow 2H Axe/Mace or Slow Main-Hand Dual-Wield (Maelstrom + Windfury scaling)",
-            priority = "Melee Hit Cap (8%) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
-            caps = { meleeHit = 8, spellHit = 0, critTarget = 20 },
+            priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
+            caps = { meleeHit = 9, spellHit = 0, critTarget = 20 },
             order = {
                 -- Tab 2 Enhancement (33 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts)
@@ -740,8 +740,8 @@ TA.BUILDS = {
         {
             id = "arms_lvl", label = "Arms Leveling / PvP (31/20/0)", role = "Melee DPS",
             weapon = "Slow 2H Axe / Sword / Polearm (Highest Top-End Damage)",
-            priority = "Melee Hit Cap (8% PvE / 5% PvP) > Strength > Crit > Stamina",
-            caps = { meleeHit = 8, critTarget = 22 },
+            priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Strength > Crit > Stamina",
+            caps = { meleeHit = 9, critTarget = 22 },
             order = {
                 -- Tab 1 Arms (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (8 pts)
@@ -765,8 +765,8 @@ TA.BUILDS = {
         {
             id = "fury_pve", label = "Fury Raid DPS (17/34/0)", role = "Melee DPS",
             weapon = "Slow Main-Hand + Fast Off-Hand (Swords / Axes / Daggers)",
-            priority = "Melee Hit Cap (8% Special) > Weapon Skill > Crit > Strength / AP",
-            caps = { meleeHit = 8, critTarget = 26 },
+            priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Crit > Strength / AP",
+            caps = { meleeHit = 9, critTarget = 26 },
             order = {
                 -- Tab 2 Fury (34 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts)
@@ -791,8 +791,8 @@ TA.BUILDS = {
         {
             id = "prot_warr", label = "Protection Raid Tank (11/5/35)", role = "Tank",
             weapon = "Fast 1H Sword/Dagger + High-Armor Shield",
-            priority = "Defense Cap (440) > Melee Hit Cap (8%) > Stamina > Dodge/Parry/Block",
-            caps = { defense = 440, meleeHit = 8, critTarget = 12 },
+            priority = "Defense Cap (440) > Melee Hit Cap (9% Raid / 6% Dung) > 6.5% Expertise > Stamina > Dodge/Parry/Block",
+            caps = { defense = 440, meleeHit = 9, critTarget = 12 },
             order = {
                 -- Tab 3 Protection (35 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts)
@@ -817,9 +817,162 @@ TA.BUILDS = {
     },
 }
 
+local function BuildSelectorSpecFromGuide(guideRec, templateById)
+    if type(guideRec) ~= "table" then return nil end
+    local baseId = guideRec.buildId
+    local tpl = (baseId and type(templateById) == "table") and templateById[baseId] or nil
+    local rawAlloc = tostring(guideRec.rawAlloc or guideRec.allocation or "51/51")
+    local specName = tostring(guideRec.spec or (tpl and tpl.label) or "Class Spec")
+    local label = specName
+    if rawAlloc ~= "" and not string.find(label, rawAlloc, 1, true) then
+        label = string.format("%s (%s)", specName, rawAlloc)
+    end
+    local srcTag = tostring(guideRec.sourceTag or guideRec.sourceKey or "WOWENGINE")
+    local pdfFile = tostring(guideRec.pdfFile or guideRec.pdf or "")
+    local orderTbl = (tpl and type(tpl.order) == "table") and tpl.order or {}
+    local capsTbl = (tpl and type(tpl.caps) == "table") and tpl.caps or { defense = 0, meleeHit = 0, spellHit = 0, critTarget = 0 }
+
+    return {
+        id = tostring(guideRec.id or ("gi:" .. srcTag .. ":" .. specName)),
+        baseBuildId = baseId,
+        guideId = tostring(guideRec.id or ""),
+        guideRecord = guideRec,
+        sourceTag = srcTag,
+        sourceName = srcTag,
+        sourceUrl = (type(guideRec.url) == "string" and guideRec.url ~= "") and guideRec.url or (tpl and tpl.sourceUrl) or nil,
+        pdfFile = pdfFile,
+        slot = guideRec.slot,
+        allocation = guideRec.allocation or (rawAlloc .. " (51/51)"),
+        rawAlloc = rawAlloc,
+        updated = guideRec.updated or (tpl and tpl.updated) or nil,
+        mechanicNote = guideRec.notes or (tpl and tpl.mechanicNote) or nil,
+        label = label,
+        role = guideRec.role or (tpl and tpl.role) or "DPS",
+        weapon = (tpl and tpl.weapon) or "Class Standard",
+        priority = (tpl and tpl.priority) or "Hit Cap > Crit > Primary Stat",
+        caps = capsTbl,
+        order = orderTbl,
+        hasOrder = (#orderTbl > 0),
+        isCustom = false,
+    }
+end
+
+-- Pulls all matching class specs from WOWEngine.GuideIndex (Ms. Herman / IllusoryBias PvE Raid & PvP,
+-- third-party meta sources) merged with static TA.BUILDS templates, plus nil/type guards.
+function TA:GetSelectorBuildsForClass(classTokenOverride)
+    local cTok = classTokenOverride
+    if not cTok and UnitClass then
+        local _, ct = UnitClass("player")
+        cTok = ct
+    end
+    cTok = string.upper(tostring(cTok or "WARRIOR"))
+
+    local staticBuilds = TA.BUILDS[cTok] or TA.BUILDS.WARRIOR or {}
+    local templateById = {}
+    for _, b in ipairs(staticBuilds) do
+        if type(b) == "table" and b.id then
+            templateById[b.id] = b
+        end
+    end
+
+    local result = {}
+    local seenIds = {}
+    local seenBaseIds = {}
+    local gi = NS.GuideIndex or (_G.WOWEngine and _G.WOWEngine.GuideIndex)
+    if type(gi) == "table" and type(gi.GetSelectorGuidesForClass) == "function" then
+        local okG, guideList = pcall(gi.GetSelectorGuidesForClass, gi, cTok)
+        if okG and type(guideList) == "table" then
+            for _, g in ipairs(guideList) do
+                local specObj = BuildSelectorSpecFromGuide(g, templateById)
+                if specObj and not seenIds[specObj.id] then
+                    seenIds[specObj.id] = true
+                    if specObj.baseBuildId then seenBaseIds[specObj.baseBuildId] = true end
+                    table.insert(result, specObj)
+                end
+            end
+        end
+    end
+
+    -- Preserve any static TA.BUILDS entry not already represented by a GuideIndex entry
+    for _, b in ipairs(staticBuilds) do
+        if type(b) == "table" and b.id and not seenBaseIds[b.id] and not seenIds[b.id] then
+            seenIds[b.id] = true
+            table.insert(result, b)
+        end
+    end
+
+    return result, cTok
+end
+
 function TA:GetPlayerClassBuilds()
-    local _, classToken = UnitClass("player")
-    return TA.BUILDS[classToken or "WARRIOR"] or TA.BUILDS.WARRIOR, classToken or "WARRIOR"
+    return TA:GetSelectorBuildsForClass(nil)
+end
+
+-- Persist active tracked guide binding (sourceTag + pdfFile + guideId) per character & spec group
+local function SaveTrackedGuideSelection(cKey, grp, picked)
+    if not WOWEngineDB or type(picked) ~= "table" then return end
+    WOWEngineDB.selectedSpecs = WOWEngineDB.selectedSpecs or {}
+    WOWEngineDB.trackedGuides = WOWEngineDB.trackedGuides or {}
+    local key = tostring(cKey) .. ":" .. tostring(grp)
+    WOWEngineDB.selectedSpecs[key] = picked.id
+    if grp == 1 then
+        WOWEngineDB.selectedSpecs[cKey] = picked.id
+    end
+    local binding = {
+        id = picked.id,
+        baseBuildId = picked.baseBuildId or picked.id,
+        guideId = picked.guideId or (picked.isCustom and "custom" or nil),
+        sourceTag = picked.sourceTag or picked.sourceName or (picked.isCustom and "CUSTOM" or "WOWENGINE"),
+        pdfFile = picked.pdfFile or "",
+        slot = picked.slot,
+        allocation = picked.allocation or "51/51",
+        isCustom = picked.isCustom and true or false,
+    }
+    WOWEngineDB.trackedGuides[key] = binding
+    if grp == 1 then
+        WOWEngineDB.trackedGuides[cKey] = binding
+    end
+end
+
+function TA:GetTrackedGuideBinding(forGroup)
+    NS:EnsureDB()
+    local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
+    local grp = tonumber(forGroup) or TA:GetActiveSpecGroup()
+    local tg = WOWEngineDB and WOWEngineDB.trackedGuides
+    if type(tg) == "table" then
+        local rec = tg[cKey .. ":" .. tostring(grp)] or (grp == 1 and tg[cKey] or nil)
+        if type(rec) == "table" then
+            return rec
+        end
+    end
+    return nil
+end
+
+function TA:GetActiveRotationMeta(buildOverride, forGroup)
+    local grp = tonumber(forGroup) or TA:GetActiveSpecGroup()
+    local builds = TA:GetPlayerClassBuilds()
+    local cycleList = {}
+    for _, b in ipairs(builds) do table.insert(cycleList, b) end
+    table.insert(cycleList, TA:BuildCustomSpecObject(grp))
+
+    local cur = buildOverride or TA:GetSelectedBuild(grp)
+    local idx = 1
+    for i, b in ipairs(cycleList) do
+        if type(cur) == "table" and b.id == cur.id then
+            idx = i
+            break
+        end
+    end
+    local srcTag = (type(cur) == "table" and (cur.sourceTag or cur.sourceName)) or "WOWENGINE"
+    return {
+        index = idx,
+        total = #cycleList,
+        sourceTag = tostring(srcTag),
+        label = (type(cur) == "table" and cur.label) or "Select Pre-Load",
+        pdfFile = (type(cur) == "table" and cur.pdfFile) or "",
+        slot = (type(cur) == "table" and cur.slot) or nil,
+        isCustom = (type(cur) == "table" and cur.isCustom) or false,
+    }
 end
 
 function TA:GetActiveSpecGroup()
@@ -847,8 +1000,10 @@ function TA:BuildCustomSpecObject(groupNum)
     if NS.PlanBuilder and NS.PlanBuilder.GetCustomSpecConfig then
         cName, cSrc, cUrl = NS.PlanBuilder:GetCustomSpecConfig(grp)
     end
+    local srcLabel = (cSrc and cSrc ~= "") and cSrc or "Custom"
     return {
         id = "custom",
+        guideId = "custom",
         isCustom = true,
         label = (cName and cName ~= "") and cName or "Custom Spec",
         role = "Custom",
@@ -856,17 +1011,44 @@ function TA:BuildCustomSpecObject(groupNum)
         priority = "Custom Stat Priority (Configure in /he plan)",
         caps = { defense = 0, meleeHit = 0, spellHit = 0, critTarget = 0 },
         order = {},
-        sourceName = (cSrc and cSrc ~= "") and cSrc or "Custom",
+        hasOrder = false,
+        sourceTag = string.upper(srcLabel),
+        sourceName = srcLabel,
         sourceUrl = (cUrl and cUrl ~= "") and cUrl or nil,
+        pdfFile = "(Custom Spec — No Repository PDF)",
+        allocation = "Custom (51/51)",
     }
 end
 
-function TA:PickBuildForPlanFocus(builds, specFocus, groupNum)
+function TA:PickBuildForPlanFocus(builds, specFocus, groupNum, metaSource)
     if not builds or #builds == 0 then return TA:BuildCustomSpecObject(groupNum) end
     local focus = string.lower(tostring(specFocus or "pve"))
     if focus == "custom" then
         return TA:BuildCustomSpecObject(groupNum)
+    end
+
+    local gi = NS.GuideIndex or (_G.WOWEngine and _G.WOWEngine.GuideIndex)
+    local wantSrc = nil
+    if focus == "meta" and metaSource and type(gi) == "table" and type(gi.ResolveSourceKey) == "function" then
+        local okS, resolved = pcall(gi.ResolveSourceKey, gi, metaSource)
+        if okS and type(resolved) == "string" and resolved ~= "" then wantSrc = resolved end
     elseif focus == "pvp" then
+        wantSrc = "ILLUSORYBIAS PVP"
+    elseif focus == "raid" or focus == "pve" then
+        wantSrc = "ILLUSORYBIAS PVE RAID"
+    end
+
+    if wantSrc then
+        for _, b in ipairs(builds) do
+            if type(b) == "table" and (b.sourceTag == wantSrc or b.sourceName == wantSrc) then
+                if focus ~= "pvp" or string.lower(b.role or "") == "pvp" or string.find(string.lower(b.id or ""), "pvp", 1, true) then
+                    return b
+                end
+            end
+        end
+    end
+
+    if focus == "pvp" then
         for _, b in ipairs(builds) do
             if string.lower(b.role or "") == "pvp" or string.find(string.lower(b.id or ""), "pvp", 1, true) then
                 return b
@@ -893,13 +1075,10 @@ function TA:ApplyPlanFocus(specFocus, metaSource, groupNum)
     NS:EnsureDB()
     local builds = TA:GetPlayerClassBuilds()
     local grp = tonumber(groupNum) or TA:GetActiveSpecGroup()
-    local picked = TA:PickBuildForPlanFocus(builds, specFocus, grp)
+    local picked = TA:PickBuildForPlanFocus(builds, specFocus, grp, metaSource)
     if not picked then return end
     local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
-    WOWEngineDB.selectedSpecs[cKey .. ":" .. tostring(grp)] = picked.id
-    if grp == 1 then
-        WOWEngineDB.selectedSpecs[cKey] = picked.id
-    end
+    SaveTrackedGuideSelection(cKey, grp, picked)
     TA:UpdateTalentHighlight()
     if TA.fullTreeFrame and TA.fullTreeFrame:IsShown() then
         pcall(function() TA:RefreshFullTreePreview() end)
@@ -916,25 +1095,58 @@ function TA:GetSelectedBuild(forGroup)
     local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
     local grp = tonumber(forGroup) or TA:GetActiveSpecGroup()
     local savedId = WOWEngineDB.selectedSpecs and (WOWEngineDB.selectedSpecs[cKey .. ":" .. tostring(grp)] or (grp == 1 and WOWEngineDB.selectedSpecs[cKey] or nil))
-    if savedId == "custom" then
+    local tracked = TA:GetTrackedGuideBinding(grp)
+
+    if savedId == "custom" or (tracked and tracked.isCustom) then
         return TA:BuildCustomSpecObject(grp)
     end
-    if savedId then
+
+    -- 1. Exact match by persisted guideId / id / pdfFile
+    local wantId = (tracked and tracked.id) or savedId
+    local wantPdf = tracked and tracked.pdfFile or nil
+    local wantSrc = tracked and tracked.sourceTag or nil
+    if wantId or (wantPdf and wantPdf ~= "") then
         for _, b in ipairs(builds) do
-            if b.id == savedId then return b end
+            if type(b) == "table" then
+                if wantId and (b.id == wantId or b.guideId == wantId) then
+                    return b
+                end
+                if wantPdf and wantPdf ~= "" and b.pdfFile == wantPdf then
+                    return b
+                end
+            end
         end
     end
+
+    -- 2. Backward-compatible fallback for legacy baseBuildId (e.g. "aff_lvl", "ret_lvl")
+    local legacyBase = (tracked and tracked.baseBuildId) or savedId
+    if legacyBase then
+        if wantSrc then
+            for _, b in ipairs(builds) do
+                if type(b) == "table" and b.baseBuildId == legacyBase and (b.sourceTag == wantSrc or b.sourceName == wantSrc) then
+                    return b
+                end
+            end
+        end
+        for _, b in ipairs(builds) do
+            if type(b) == "table" and (b.baseBuildId == legacyBase or b.id == legacyBase) then
+                return b
+            end
+        end
+    end
+
     if NS.PlanBuilder and NS.PlanBuilder.GetPlanForGroup then
-        local planFocus = NS.PlanBuilder:GetPlanForGroup(grp)
+        local planFocus, metaSrc = NS.PlanBuilder:GetPlanForGroup(grp)
         if planFocus then
-            return TA:PickBuildForPlanFocus(builds, planFocus, grp) or builds[1]
+            return TA:PickBuildForPlanFocus(builds, planFocus, grp, metaSrc) or builds[1]
         end
     end
     local planFocus = WOWEngineDB.userPlan and WOWEngineDB.userPlan.specFocus
+    local metaSrc = WOWEngineDB.userPlan and WOWEngineDB.userPlan.metaSource
     if planFocus then
-        return TA:PickBuildForPlanFocus(builds, planFocus, grp) or builds[1]
+        return TA:PickBuildForPlanFocus(builds, planFocus, grp, metaSrc) or builds[1]
     end
-    return builds[1]
+    return builds[1] or TA:BuildCustomSpecObject(grp)
 end
 
 function TA:CycleBuild(delta, forGroup)
@@ -945,7 +1157,7 @@ function TA:CycleBuild(delta, forGroup)
     local cur = TA:GetSelectedBuild(grp)
     local step = delta or 1
 
-    -- Include Custom Spec in the cycle list so players can smoothly switch to and from Custom without nil errors
+    -- Include ALL class GuideIndex specs (Ms. Herman, IllusoryBias PvP/Raid, 3rd-party meta) + Custom Spec
     local cycleList = {}
     for _, b in ipairs(builds) do table.insert(cycleList, b) end
     table.insert(cycleList, TA:BuildCustomSpecObject(grp))
@@ -959,11 +1171,12 @@ function TA:CycleBuild(delta, forGroup)
     end
     local picked = cycleList[nextIdx]
     local cKey = C.CanonicalCharKey(C.GetPlayerName() or "Player") or "player"
-    WOWEngineDB.selectedSpecs[cKey .. ":" .. tostring(grp)] = picked.id
-    if grp == 1 then
-        WOWEngineDB.selectedSpecs[cKey] = picked.id
-    end
-    NS:Print("Selected Spec Pre-Load (Group " .. tostring(grp) .. "): |cffffd100" .. picked.label .. "|r (" .. picked.role .. ")")
+    SaveTrackedGuideSelection(cKey, grp, picked)
+    local srcTag = tostring(picked.sourceTag or picked.sourceName or "WOWENGINE")
+    local pdfShort = string.match(tostring(picked.pdfFile or ""), "([^/\\]+)$") or tostring(picked.pdfFile or "")
+    local pdfNote = (pdfShort ~= "") and (" |cffaaaaaa[" .. pdfShort .. "]|r") or ""
+    NS:Print(string.format("Spec %d/%d (Group %d) • |cff00aeff%s|r: |cffffd100%s|r (%s)%s",
+        nextIdx, #cycleList, grp, srcTag, tostring(picked.label or "Spec"), tostring(picked.role or "DPS"), pdfNote))
     TA:UpdateTalentHighlight()
     if TA.fullTreeFrame and TA.fullTreeFrame:IsShown() then
         pcall(function() TA:RefreshFullTreePreview() end)
@@ -2677,7 +2890,10 @@ function TA:GetActiveGuideSummary(buildOverride, groupOverride)
     end
 
     local status = TA:GetStandard51BuildStatus(build, grp)
-    local srcKey = rec and rec.sourceKey or nil
+    local rot = TA:GetActiveRotationMeta(build, grp)
+    local srcKey = (rec and (rec.sourceTag or rec.sourceKey))
+        or (type(build) == "table" and (build.sourceTag or build.sourceName))
+        or nil
     local srcLabel = "WOWENGINE"
     if type(gi) == "table" and type(gi.GetSourceLabel) == "function" and srcKey then
         local okL, lbl = pcall(gi.GetSourceLabel, gi, srcKey)
@@ -2686,6 +2902,8 @@ function TA:GetActiveGuideSummary(buildOverride, groupOverride)
         end
     elseif rec and type(rec.sourceLabel) == "string" and rec.sourceLabel ~= "" then
         srcLabel = rec.sourceLabel
+    elseif type(srcKey) == "string" and srcKey ~= "" then
+        srcLabel = string.upper(srcKey)
     end
 
     local srcColor = "|cff00aeff"
@@ -2696,19 +2914,25 @@ function TA:GetActiveGuideSummary(buildOverride, groupOverride)
         end
     end
 
+    local resolvedPdf = (rec and (rec.pdfFile or rec.pdf)) or (type(build) == "table" and build.pdfFile) or ""
     return {
+        guideId = (rec and rec.id) or (type(build) == "table" and build.guideId) or nil,
         sourceKey = srcKey or srcLabel,
+        sourceTag = srcLabel,
         sourceLabel = srcLabel,
         sourceColor = srcColor,
-        allocation = (rec and rec.allocation) or "51/51",
-        rawAlloc = (rec and rec.rawAlloc) or nil,
-        slot = (rec and rec.slot) or nil,
-        pdf = (rec and rec.pdf) or "",
+        allocation = (rec and rec.allocation) or (type(build) == "table" and build.allocation) or "51/51",
+        rawAlloc = (rec and rec.rawAlloc) or (type(build) == "table" and build.rawAlloc) or nil,
+        slot = (rec and rec.slot) or (type(build) == "table" and build.slot) or nil,
+        pdf = resolvedPdf,
+        pdfFile = resolvedPdf,
         url = (rec and rec.url) or (type(build) == "table" and build.sourceUrl) or nil,
         updated = (rec and rec.updated) or (type(build) == "table" and build.updated) or nil,
         notes = (rec and rec.notes) or (type(build) == "table" and build.mechanicNote) or nil,
         patch = (rec and rec.patch) or (gi and gi.PATCH) or "1.60.1.71139",
         isCustom = (rec and rec.isCustom) or (type(build) == "table" and build.isCustom) or false,
+        rotationIndex = rot and rot.index or 1,
+        rotationTotal = rot and rot.total or 1,
         bracketLabel = status.bracketLabel,
         startLv = status.startLv,
         endLv = status.endLv,
@@ -3075,15 +3299,17 @@ function TA:RefreshFullTreePreview(buildOverride, groupOverride)
     if not build then return end
 
     local _, classToken = UnitClass("player")
-    local planTag = (NS.PlanBuilder and NS.PlanBuilder.GetPlanDisplayLabel) and NS.PlanBuilder:GetPlanDisplayLabel(grp) or "Spec Pre-Load"
     local grpLabel = (grp == 2) and "Secondary Spec (Group 2)" or "Primary Spec (Group 1)"
+    local summary = TA:GetActiveGuideSummary(build, grp)
+    local rotTag = (summary and summary.rotationIndex and summary.rotationTotal)
+        and string.format("Spec %d/%d • %s", summary.rotationIndex, summary.rotationTotal, tostring(summary.sourceTag or "WOWENGINE"))
+        or "Spec Pre-Load"
     f.title:SetText(string.format("|cff00aeffWOWEngine Full Talent Tree|r — |cffffd100%s|r", tostring(build.label or "Spec")))
-    f.sub:SetText(string.format("%s  |  Focus: |cff00ff00%s|r  |  7x4 Live Tree Map (Hover for Blizzard tooltip & Lv milestone)", grpLabel, planTag))
+    f.sub:SetText(string.format("%s  |  |cff00ff00%s|r  |  7x4 Live Tree Map (Hover for Blizzard tooltip & Lv milestone)", grpLabel, rotTag))
     if f.sourceBadge and NS.PlanBuilder and NS.PlanBuilder.GetSourceInfo then
         f.sourceBadge:SetSource(NS.PlanBuilder:GetSourceInfo(grp, build))
     end
     if f.guideMetaTxt then
-        local summary = TA:GetActiveGuideSummary(build, grp)
         local stripW = (f.GetWidth and tonumber(f:GetWidth()) or 808) - 48
         FitGuideMetaLine(f.guideMetaTxt, summary, stripW, 10)
         f.guideMetaRec = summary
@@ -3970,19 +4196,30 @@ function TA:UpdateTalentHighlight()
 
     local bar = TA:EnsureTalentBar()
     if bar then
-        FitBarSpecButtonText(bar.specBtn, build and build.label or "Select Pre-Load", 8)
         local activeGrp = TA:GetActiveSpecGroup()
+        local summary = TA:GetActiveGuideSummary(build, activeGrp)
+        local rotLabel = (type(build) == "table" and build.label) or "Select Pre-Load"
+        if summary and summary.rotationIndex and summary.rotationTotal then
+            local shortSrc = tostring(summary.sourceTag or summary.sourceLabel or "WOWENGINE")
+            rotLabel = string.format("Spec %d/%d • %s — %s", summary.rotationIndex, summary.rotationTotal, shortSrc, rotLabel)
+        end
+        FitBarSpecButtonText(bar.specBtn, rotLabel, 8)
         if bar.sourceBadge and NS.PlanBuilder and NS.PlanBuilder.GetSourceInfo then
             bar.sourceBadge:SetSource(NS.PlanBuilder:GetSourceInfo(activeGrp, build))
         end
         if bar.guideInfoTxt then
-            local summary = TA:GetActiveGuideSummary(build, activeGrp)
             local metaMaxW = math.max(200, ((bar.GetWidth and tonumber(bar:GetWidth())) or 620) - 28)
             FitGuideMetaLine(bar.guideInfoTxt, summary, metaMaxW, 9)
             bar.guideMetaRec = summary
         end
-        if build and build.isCustom then
+        local hasOrderSteps = (type(build) == "table" and type(build.order) == "table" and #build.order > 0)
+        if type(build) == "table" and build.isCustom then
             bar.nextTxt:SetText("|cff00aeffCustom Spec:|r Spend points freely (edit in |cffffd100/he plan|r)")
+        elseif not hasOrderSteps then
+            bar.nextTxt:SetText(string.format("|cff00aeff%s:|r |cffffd100%s|r (%s) — see |cffffd100Spec Guide|r / PDF",
+                tostring(summary and summary.sourceTag or "Guide"),
+                tostring(summary and summary.allocation or "51/51"),
+                tostring(summary and summary.bracketLabel or "Lv 10-60")))
         elseif nextPick then
             if nextPick.source == "modern" then
                 bar.nextTxt:SetText(string.format("|cffffd100Next Pick:|r |cff00ff00%s|r (%d/%d)",
@@ -4111,14 +4348,17 @@ end
 function TA:PrintNextPick()
     local nextPick, build = TA:FindNextRecommendedTalent()
     local summary = TA:GetActiveGuideSummary(build)
-    NS:Print("Active Spec Pre-Load: |cffffd100" .. (build and build.label or "?") .. "|r")
+    local rotPrefix = (summary and summary.rotationIndex and summary.rotationTotal)
+        and string.format("Spec %d/%d • %s — ", summary.rotationIndex, summary.rotationTotal, tostring(summary.sourceTag or "WOWENGINE"))
+        or ""
+    NS:Print("Active Spec Pre-Load: |cff00aeff" .. rotPrefix .. "|r|cffffd100" .. (build and build.label or "?") .. "|r")
     if summary then
         local slotTxt = (summary.slot and summary.slot ~= "") and (" | Slot " .. tostring(summary.slot)) or ""
         NS:Print(string.format("  Guide Index: %s[%s]|r | |cffffd100%s|r | |cff88ccff%s|r%s",
-            summary.sourceColor or "|cff00aeff", tostring(summary.sourceLabel or "WOWENGINE"),
+            summary.sourceColor or "|cff00aeff", tostring(summary.sourceTag or summary.sourceLabel or "WOWENGINE"),
             tostring(summary.allocation or "51/51"), tostring(summary.bracketLabel or "Lv 10-60"), slotTxt))
-        if summary.pdf and summary.pdf ~= "" then
-            NS:Print("  Companion PDF: |cffd8e4f5" .. tostring(summary.pdf) .. "|r")
+        if summary.pdfFile and summary.pdfFile ~= "" then
+            NS:Print("  Companion PDF: |cffd8e4f5" .. tostring(summary.pdfFile) .. "|r")
         end
     end
     if nextPick then

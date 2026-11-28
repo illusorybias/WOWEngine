@@ -149,6 +149,7 @@ function NS:EnsureDB()
     WOWEngineDB.waveByRealm = WOWEngineDB.waveByRealm or {}
     WOWEngineDB.charPlansByRealm = WOWEngineDB.charPlansByRealm or {}
     WOWEngineDB.selectedSpecs = WOWEngineDB.selectedSpecs or {}
+    WOWEngineDB.trackedGuides = WOWEngineDB.trackedGuides or {}
     WOWEngineDB.learnedRecipesByChar = WOWEngineDB.learnedRecipesByChar or {}
     if WOWEngineDB.vendorRecipeAlertEnabled == nil then WOWEngineDB.vendorRecipeAlertEnabled = true end
     if type(WOWEngineDB.userPlan) ~= "table" then

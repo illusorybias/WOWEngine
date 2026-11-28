@@ -366,7 +366,7 @@ local NOVEMBER_2026_GUIDES = {
         buildId = "prot_pve",
         url = nil,
         updated = "2026-11-28",
-        notes = "Lv 60 Prot Tank: 440 Defense crit-immunity, 8% Hit / 6.5% Expertise; Paladin Judgement uses Ranged Hit.",
+        notes = "Lv 60 Prot Tank: 440 Defense crit-immunity, 9% Raid Boss Hit / 6.5% Expertise; Paladin Judgement uses Ranged Hit.",
     },
     {
         sourceKey = "WOWFOREVERMETA.IO",
@@ -378,7 +378,7 @@ local NOVEMBER_2026_GUIDES = {
         buildId = "ret_lvl",
         url = "https://wowforevermeta.io/",
         updated = "2026-11-28",
-        notes = "Lv 60 Ret DPS: 8% Hit / 6.5% Expertise soft cap; Paladin Judgement uses the Ranged Hit table.",
+        notes = "Lv 60 Ret DPS: 9% Raid Boss Hit / 6.5% Expertise soft cap; Paladin Judgement uses the Ranged Hit table.",
     },
     {
         sourceKey = "ILLUSORYBIAS PVE RAID",
@@ -426,7 +426,7 @@ local NOVEMBER_2026_GUIDES = {
         buildId = "arms_lvl",
         url = "https://maxroll.gg/wow",
         updated = "2026-11-26",
-        notes = "Lv 10-60 Arms 2H leveling plan (Sweeping Strikes + Mortal Strike; Lv 60 PvP 5% Hit / Lv 63 Raid 8% Hit).",
+        notes = "Lv 10-60 Arms 2H leveling plan (Sweeping Strikes + Mortal Strike; 5% PvP / 6% Dung / 9% Raid Boss Hit).",
     },
     {
         sourceKey = "ILLUSORYBIAS PVE RAID",
@@ -438,7 +438,7 @@ local NOVEMBER_2026_GUIDES = {
         buildId = "fury_pve",
         url = nil,
         updated = "2026-11-26",
-        notes = "Lv 60 Raid DPS (8% Hit / 6.5% Expertise soft cap) & Prot Raid Tank 11/5/35 (440 Defense crit-immunity).",
+        notes = "Lv 60 Raid DPS (9% Raid Boss Hit / 6.5% Expertise soft cap) & Prot Raid Tank 11/5/35 (440 Defense crit-immunity).",
     },
     {
         sourceKey = "WOWFOREVERMETA.IO",
@@ -450,7 +450,7 @@ local NOVEMBER_2026_GUIDES = {
         buildId = "mm_pve",
         url = "https://wowforevermeta.io/",
         updated = "2026-11-26",
-        notes = "Lv 60 MM Raid Plan: Surefooted 3/3 supplies +3% Ranged Hit (5% remaining gear Hit for Lv 63 Boss cap).",
+        notes = "Lv 60 MM Raid Plan: Surefooted 3/3 supplies +3% Ranged Hit (6% remaining gear Hit for 9% Lv 63 Boss cap).",
     },
     {
         sourceKey = "ILLUSORYBIAS PVE RAID",
@@ -510,7 +510,7 @@ local NOVEMBER_2026_GUIDES = {
         buildId = "enh_lvl",
         url = nil,
         updated = "2026-11-26",
-        notes = "WoW Forever Enhancement: Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons (8% Hit / 6.5% Expertise).",
+        notes = "WoW Forever Enhancement: Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons (9% Raid Hit / 6.5% Expertise).",
     },
     {
         sourceKey = "MAXROLL.GG",
@@ -534,7 +534,7 @@ local NOVEMBER_2026_GUIDES = {
         buildId = "feral_lvl",
         url = nil,
         updated = "2026-11-26",
-        notes = "Lv 10-60 Cat/Bear leveling & Lv 60 tank plan (Nov 2026 hotfix: Rend and Tear applies on Pounce bleed; 8% Hit / 6.5% Expertise / Bear Defense).",
+        notes = "Lv 10-60 Cat/Bear leveling & Lv 60 tank plan (Nov 2026 hotfix: Rend and Tear applies on Pounce bleed; 9% Raid Hit / 6.5% Expertise / 440 Defense).",
     },
 
     -- General WoW: Forever Reference Guides (Nov 2026)
@@ -596,6 +596,8 @@ GI.guides = {}
 GI.byClass = {}
 GI.bySlot = {}
 GI.bySource = {}
+GI.byId = {}
+GI.byPdf = {}
 GI.generalGuides = {}
 
 local function NormalizeKey(raw)
@@ -605,9 +607,26 @@ local function NormalizeKey(raw)
     return trimmed
 end
 
+local function BuildStableGuideId(entry)
+    local srcPart = string.gsub(tostring(entry.sourceKey or entry.sourceTag or "CUSTOM"), "[^%w]+", "_")
+    local pdfPart = string.gsub(tostring(entry.pdf or entry.pdfFile or entry.spec or entry.index or "guide"), "[^%w_%-%.]+", "_")
+    return "gi:" .. srcPart .. ":" .. pdfPart
+end
+
 local function AddGuideEntry(entry)
     if type(entry) ~= "table" then return end
+    entry.sourceTag = entry.sourceTag or entry.sourceKey or "CUSTOM"
+    entry.sourceKey = entry.sourceKey or entry.sourceTag
+    entry.pdfFile = entry.pdfFile or entry.pdf or ""
+    entry.pdf = entry.pdf or entry.pdfFile
+    entry.id = entry.id or BuildStableGuideId(entry)
+
     table.insert(GI.guides, entry)
+    GI.byId[entry.id] = entry
+    if entry.pdfFile ~= "" then
+        GI.byPdf[entry.pdfFile] = entry
+    end
+
     local c = entry.classToken
     if c and c ~= "" then
         GI.byClass[c] = GI.byClass[c] or {}
@@ -803,6 +822,81 @@ function GI:GetGeneralGuides()
     return copy
 end
 
+function GI:GetGuideById(guideId)
+    local clean = NormalizeKey(guideId)
+    if not clean or type(GI.byId) ~= "table" then return nil end
+    return GI.byId[clean]
+end
+
+function GI:GetGuideByPdf(pdfFile)
+    local clean = NormalizeKey(pdfFile)
+    if not clean or type(GI.byPdf) ~= "table" then return nil end
+    return GI.byPdf[clean]
+end
+
+-- Returns a clean, deterministic, deduplicated rotation list for a class containing:
+-- Ms. Herman / IllusoryBias PvE Raid & PvP specs first, followed by all third-party meta sources.
+local SELECTOR_SOURCE_PRIORITY = {
+    ["ILLUSORYBIAS PVE RAID"] = 1,
+    ["ILLUSORYBIAS PVP"]      = 2,
+    ["MAXROLL.GG"]            = 3,
+    ["WOWFOREVERMETA.IO"]     = 4,
+    ["MOBALYTICS.GG"]         = 5,
+    ["ARCHON.GG"]             = 6,
+    ["WOWHEAD.COM/FOREVER"]   = 7,
+}
+
+function GI:GetSelectorGuidesForClass(classToken)
+    local clean = NormalizeKey(classToken)
+    if not clean then return {} end
+    local rawList = GI.byClass[string.upper(clean)]
+    if type(rawList) ~= "table" or #rawList == 0 then return {} end
+
+    -- Deduplicate identical (sourceTag, buildId/spec, rawAlloc) keeping the newest updated/Nov2026 entry
+    local dedupMap = {}
+    local dedupList = {}
+    for _, g in ipairs(rawList) do
+        if type(g) == "table" then
+            local src = tostring(g.sourceTag or g.sourceKey or "CUSTOM")
+            local specKey = string.lower(tostring(g.spec or g.buildId or ""))
+            local allocKey = tostring(g.rawAlloc or g.allocation or "")
+            local key = src .. "|" .. specKey .. "|" .. allocKey
+            local existing = dedupMap[key]
+            if not existing then
+                dedupMap[key] = g
+                table.insert(dedupList, g)
+            elseif (g.isNov2026 and not existing.isNov2026)
+                or (tostring(g.updated or "") > tostring(existing.updated or "")) then
+                dedupMap[key] = g
+                for i, cur in ipairs(dedupList) do
+                    if cur == existing then
+                        dedupList[i] = g
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    table.sort(dedupList, function(a, b)
+        local pa = SELECTOR_SOURCE_PRIORITY[a.sourceTag or a.sourceKey or ""] or 99
+        local pb = SELECTOR_SOURCE_PRIORITY[b.sourceTag or b.sourceKey or ""] or 99
+        if pa ~= pb then return pa < pb end
+        local na = a.isNov2026 and 0 or 1
+        local nb = b.isNov2026 and 0 or 1
+        if na ~= nb then return na < nb end
+        local ua = tostring(a.updated or "")
+        local ub = tostring(b.updated or "")
+        if ua ~= ub then return ua > ub end
+        local sa = string.lower(tostring(a.spec or ""))
+        local sb = string.lower(tostring(b.spec or ""))
+        if sa ~= sb then return sa < sb end
+        return (tonumber(a.index) or 0) < (tonumber(b.index) or 0)
+    end)
+
+    return dedupList
+end
+
 function GI:GetGuideByBuildId(classToken, buildId, preferredSourceKey)
     local cleanId = NormalizeKey(buildId)
     if not cleanId then return nil end
@@ -830,15 +924,34 @@ function GI:ResolveActiveGuide(classToken, build, groupNum)
     if type(build) == "table" and build.isCustom then
         local srcName = (build.sourceName and build.sourceName ~= "") and build.sourceName or "Custom"
         return {
+            id = "custom",
             sourceKey = string.upper(srcName),
+            sourceTag = string.upper(srcName),
             sourceLabel = string.upper(srcName),
             allocation = "Custom (51/51)",
             slot = nil,
             pdf = "(Custom Spec — No Repository PDF)",
+            pdfFile = "(Custom Spec — No Repository PDF)",
             url = build.sourceUrl,
             isCustom = true,
             patch = GI.PATCH,
         }
+    end
+
+    -- Direct binding: if the selected build already carries an explicit GuideIndex entry, guideId, or pdfFile,
+    -- always honor that exact bound guide so rotating specs updates sourceTag + pdfFile deterministically.
+    if type(build) == "table" then
+        if type(build.guideRecord) == "table" then
+            return build.guideRecord
+        end
+        if type(build.guideId) == "string" and build.guideId ~= "" then
+            local exact = GI:GetGuideById(build.guideId)
+            if exact then return exact end
+        end
+        if type(build.pdfFile) == "string" and build.pdfFile ~= "" then
+            local byPdf = GI:GetGuideByPdf(build.pdfFile)
+            if byPdf then return byPdf end
+        end
     end
 
     local cTok = NormalizeKey(classToken)
@@ -849,7 +962,8 @@ function GI:ResolveActiveGuide(classToken, build, groupNum)
     cTok = string.upper(cTok or "WARRIOR")
 
     local wantSourceKey = nil
-    local buildSourceKey = (type(build) == "table" and build.sourceName) and GI:ResolveSourceKey(build.sourceName) or nil
+    local buildSourceKey = (type(build) == "table" and (build.sourceTag or build.sourceName))
+        and GI:ResolveSourceKey(build.sourceTag or build.sourceName) or nil
     if NS.PlanBuilder and NS.PlanBuilder.GetPlanForGroup then
         local ok, focus, metaSrc = pcall(function() return NS.PlanBuilder:GetPlanForGroup(groupNum) end)
         if ok then
@@ -870,7 +984,7 @@ function GI:ResolveActiveGuide(classToken, build, groupNum)
     end
 
     local classGuides = GI.byClass[cTok] or {}
-    local buildId = type(build) == "table" and build.id or nil
+    local buildId = type(build) == "table" and (build.baseBuildId or build.id) or nil
     local bestMatch = nil
     local bestScore = -1
 
@@ -895,12 +1009,16 @@ function GI:ResolveActiveGuide(classToken, build, groupNum)
 
     local srcLabel = GI:GetSourceLabel(wantSourceKey)
     local srcInfo = GI:GetSourceInfo(wantSourceKey)
+    local fallbackPdf = GI:GetSourceFolder(wantSourceKey) .. cTok .. "_" .. GI.PATCH .. ".pdf"
     return {
+        id = "fallback:" .. tostring(wantSourceKey or "ILLUSORYBIAS_PVE_RAID") .. ":" .. cTok,
         sourceKey = wantSourceKey or "ILLUSORYBIAS PVE RAID",
+        sourceTag = wantSourceKey or "ILLUSORYBIAS PVE RAID",
         sourceLabel = srcLabel,
         allocation = "51/51",
         slot = nil,
-        pdf = GI:GetSourceFolder(wantSourceKey) .. cTok .. "_" .. GI.PATCH .. ".pdf",
+        pdf = fallbackPdf,
+        pdfFile = fallbackPdf,
         url = srcInfo and srcInfo.url or nil,
         patch = GI.PATCH,
     }

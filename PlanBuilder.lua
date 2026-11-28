@@ -189,7 +189,7 @@ end
 -- Returns { name = <origin label>, url = <string|nil>, isCustom = <bool> } for the active/requested spec group
 function PB:GetSourceInfo(groupNum, build)
     local g = tonumber(groupNum) or PB:GetActiveSpecGroupSafe()
-    if build and build.isCustom then
+    if type(build) == "table" and build.isCustom then
         local _, srcName, srcUrl = PB:GetCustomSpecConfig(g)
         local finalName = (build.sourceName and build.sourceName ~= "") and build.sourceName or srcName
         local finalUrl = (build.sourceUrl and build.sourceUrl ~= "") and build.sourceUrl or srcUrl
@@ -197,6 +197,21 @@ function PB:GetSourceInfo(groupNum, build)
     end
 
     local gi = NS.GuideIndex or (_G.WOWEngine and _G.WOWEngine.GuideIndex)
+
+    -- If the active rotated build is explicitly bound to a GuideIndex entry (guideId / sourceTag),
+    -- honor its exact source tag and URL first so cycling third-party / Ms. Herman specs always updates the badge.
+    if type(build) == "table" and (build.guideId or build.sourceTag) then
+        local rawTag = tostring(build.sourceTag or build.sourceName or "WOWEngine")
+        local url = (type(build.sourceUrl) == "string" and build.sourceUrl ~= "") and build.sourceUrl or nil
+        if (not url) and type(gi) == "table" and type(gi.GetSourceInfo) == "function" then
+            local okI, sInfo = pcall(gi.GetSourceInfo, gi, rawTag)
+            if okI and type(sInfo) == "table" and type(sInfo.url) == "string" and sInfo.url ~= "" then
+                url = sInfo.url
+            end
+        end
+        return { name = rawTag, url = url, isCustom = false }
+    end
+
     local focus, metaSrc = PB:GetPlanForGroup(g)
     if focus == "Custom" then
         local _, srcName, srcUrl = PB:GetCustomSpecConfig(g)
@@ -213,19 +228,24 @@ function PB:GetSourceInfo(groupNum, build)
         return { name = mName, url = mUrl, isCustom = false }
     end
 
-    if build and build.sourceName and build.sourceName ~= "" then
+    if type(build) == "table" and build.sourceName and build.sourceName ~= "" then
         return { name = build.sourceName, url = build.sourceUrl, isCustom = false }
     end
 
     if type(gi) == "table" and type(gi.ResolveActiveGuide) == "function" then
-        local _, classToken = UnitClass and UnitClass("player") or nil, nil
+        local classToken = nil
+        if UnitClass then
+            local okC, _, ct = pcall(UnitClass, "player")
+            if okC and type(ct) == "string" and ct ~= "" then classToken = ct end
+        end
         local okR, rec = pcall(gi.ResolveActiveGuide, gi, classToken, build, g)
         if okR and type(rec) == "table" and rec.sourceKey then
             local okI, sInfo = pcall(gi.GetSourceInfo, gi, rec.sourceKey)
-            local lbl = (okI and type(sInfo) == "table" and sInfo.shortTag)
+            local lbl = (okI and type(sInfo) == "table" and sInfo.label)
                 or (gi.GetSourceLabel and gi:GetSourceLabel(rec.sourceKey))
                 or "WOWEngine"
-            local url = (okI and type(sInfo) == "table") and sInfo.url or nil
+            local url = (rec.url and rec.url ~= "") and rec.url
+                or ((okI and type(sInfo) == "table") and sInfo.url or nil)
             return { name = lbl, url = url, isCustom = false }
         end
     end
