@@ -1,0 +1,23 @@
+# Local agent caches & temporary verification artifacts
+agent/.cache/
+agent/__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Local environment & secret files (never commit credentials)
+.env
+.env.*
+
+# BigWigs packager / local release build output
+.release/
+
+# OS & editor temporary/backup files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.bak
+*.tmp
+*.orig
+*.swp
+*~

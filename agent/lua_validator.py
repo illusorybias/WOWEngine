@@ -14,6 +14,9 @@ ADDON_DIRS = ["WOWEngine", "HordeEngine", "AllianceEngine"]
 # Strictly forbidden patterns under Blizzard Terms of Service & IllusoryBias rules
 FORBIDDEN_TOS_PATTERNS = [
     (r"\bRunScript\s*\(", "Protected RunScript() call violates Blizzard TOS"),
+    (r"\bSendMail\s*\(", "Automated SendMail() call violates Blizzard TOS"),
+    (r"\bBuyMerchantItem\s*\(", "Automated BuyMerchantItem() call violates Blizzard TOS"),
+    (r"\bBuyTrainerService\s*\(", "Automated BuyTrainerService() call violates Blizzard TOS"),
     (r"\bCastSpellByName\s*\(", "Protected CastSpellByName() call violates Blizzard TOS"),
     (r"\bCastSpellByID\s*\(", "Protected CastSpellByID() call violates Blizzard TOS"),
     (r"\bUseAction\s*\(", "Protected UseAction() call violates Blizzard TOS"),
@@ -21,6 +24,8 @@ FORBIDDEN_TOS_PATTERNS = [
     (r"\bMoveForwardStart\s*\(", "Automated movement violates Blizzard TOS"),
     (r'"/run\b', "Slash /run command violates IllusoryBias TOS guardrail"),
     (r"'/run\b", "Slash /run command violates IllusoryBias TOS guardrail"),
+    (r'"/script\b', "Slash /script command violates IllusoryBias TOS guardrail"),
+    (r"'/script\b", "Slash /script command violates IllusoryBias TOS guardrail"),
 ]
 
 
@@ -124,12 +129,28 @@ def validate_lua_file(path: Path) -> list[str]:
 
 def validate_repo(root: Path) -> list[str]:
     all_errors: list[str] = []
+    seen: set[Path] = set()
+
+    # Scan repository-root Lua files (standard BigWigs packager layout)
+    for lua_file in sorted(root.glob("*.lua")):
+        resolved = lua_file.resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            all_errors.extend(validate_lua_file(lua_file))
+
+    # Also scan legacy subdirectories if present
     for folder in ADDON_DIRS:
         target = root / folder
         if not target.exists():
             continue
         for lua_file in sorted(target.rglob("*.lua")):
-            all_errors.extend(validate_lua_file(lua_file))
+            resolved = lua_file.resolve()
+            if resolved not in seen:
+                seen.add(resolved)
+                all_errors.extend(validate_lua_file(lua_file))
+
+    if not seen:
+        all_errors.append(f"{root}: no .lua files found to validate")
     return all_errors
 
 

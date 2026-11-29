@@ -3,6 +3,7 @@ enable-toc-creation: no
 
 ignore:
   - .github
+  - .gitignore
   - agent
   - GEMINI.md
   - README.md
