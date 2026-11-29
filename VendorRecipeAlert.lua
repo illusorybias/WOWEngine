@@ -670,8 +670,12 @@ local KNOWN_PROFS_LOWER = {
     ["first aid"] = "First Aid",
 }
 
-local function ApplyAlertBackdrop(f)
+local function ApplyAlertBackdrop(f, opts)
     if not f then return end
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, opts or { kind = "window" })
+        return
+    end
     if f.SetBackdrop then
         local ok = pcall(function()
             f:SetBackdrop({
@@ -680,7 +684,6 @@ local function ApplyAlertBackdrop(f)
                 tile = true, tileSize = 16, edgeSize = 14,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             })
-            -- Blizzard Blue & Gold theme: #0A192F navy backdrop, #F5A623 gold border
             f:SetBackdropColor(0.039, 0.098, 0.184, 0.97)
             f:SetBackdropBorderColor(0.961, 0.651, 0.137, 1.0)
         end)
@@ -2908,6 +2911,17 @@ function VRA:OpenRecipeMatrix()
         subtitle:SetJustifyH("LEFT")
         if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
         f.subtitle = subtitle
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = subtitle,
+            })
+        end
 
         -- Top Filter & Character Pagination Row (y = -56, explicit left/right bounds)
         local filterUnkBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")

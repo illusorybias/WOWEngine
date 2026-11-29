@@ -709,7 +709,11 @@ local function GetClassHex(classToken)
     return CLASS_COLORS[tok] or "ffffd100"
 end
 
-local function ApplyBlueGoldBackdrop(f)
+local function ApplyBlueGoldBackdrop(f, opts)
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, opts or { kind = "window" })
+        return
+    end
     if f and f.SetBackdrop then
         pcall(function()
             f:SetBackdrop({
@@ -718,7 +722,6 @@ local function ApplyBlueGoldBackdrop(f)
                 tile = true, tileSize = 16, edgeSize = 14,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             })
-            -- Blizzard Blue & Gold theme: #0A192F navy backdrop, #F5A623 gold border
             f:SetBackdropColor(0.039, 0.098, 0.184, 0.97)
             f:SetBackdropBorderColor(0.961, 0.651, 0.137, 1.0)
         end)
@@ -1189,6 +1192,9 @@ function PM:OpenTrainerQuestMatrix(initialProf)
         sub:SetJustifyH("LEFT")
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
+        end
 
         -- Filter bar (y = -56)
         local profBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -1572,6 +1578,9 @@ function PM:OpenMasterMatrix(initialProfOpt)
         sub:SetJustifyH("LEFT")
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
+        end
 
         -- Top Bar (y = -56): View Toggle + All 4 Sources Drill + All Profs Overview + Roster Pagination (zero overlap)
         local viewBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -2596,6 +2605,9 @@ function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
         sub:SetJustifyH("LEFT")
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
+        end
 
         -- Top Filter Bar (y = -56, zero overlap)
         local facBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")

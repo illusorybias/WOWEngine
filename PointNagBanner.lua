@@ -622,7 +622,9 @@ function PNB:EnsureBanner()
     f:SetScript("OnDragStart", function(self) self:StartMoving() end)
     f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
 
-    if f.SetBackdrop then
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, { kind = "hud" })
+    elseif f.SetBackdrop then
         pcall(function()
             f:SetBackdrop({
                 bgFile = "Interface\\Buttons\\WHITE8x8",

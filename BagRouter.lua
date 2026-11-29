@@ -490,8 +490,12 @@ local function GetBagMatrixClassHex(classToken)
     return BAG_CLASS_COLORS[tok] or "ffffd100"
 end
 
-local function ApplyBagMatrixBackdrop(f)
+local function ApplyBagMatrixBackdrop(f, opts)
     if not f then return end
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, opts or { kind = "window" })
+        return
+    end
     if f.SetBackdrop then
         local ok = pcall(function()
             f:SetBackdrop({

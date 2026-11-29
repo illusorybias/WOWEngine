@@ -100,8 +100,14 @@ local function SafeTrimLower(str)
     return string.lower(trimmed or "")
 end
 
-local function ApplyBlueGoldBackdrop(f, alpha)
+local function ApplyBlueGoldBackdrop(f, alpha, opts)
     if not f then return end
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        local regOpts = type(opts) == "table" and opts or { kind = "window" }
+        if alpha ~= nil and regOpts.alpha == nil then regOpts.alpha = tonumber(alpha) end
+        NS.Theme:RegisterFrame(f, regOpts)
+        return
+    end
     if f.SetBackdrop then
         local ok = pcall(function()
             f:SetBackdrop({

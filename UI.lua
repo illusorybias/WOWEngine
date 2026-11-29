@@ -29,6 +29,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he stats|r - Toggle Stat Caps & Targets panel")
     NS:Print("|cffffd100/he nag|r [test|on|off] - Manage 60-second (1-minute) Unspent Point Watchdog banner")
     NS:Print("|cffffd100/he options|r - Open WOWEngine Settings panel")
+    NS:Print("|cffffd100/wowengine theme|r [default|wow] (also |cffffd100/we theme|r, |cffffd100/he theme|r) - Switch UI theme live (Default Navy & Gold vs. Standard WoW)")
     NS:Print("|cffffd100/he scan|r / |cffffd100/he roster|r - Scan current char, Altoholic/DataStore, guild & friends")
     NS:Print("|cffffd100/he rules|r - View active multi-alt mail routing rules")
     NS:Print("|cffffd100/he addrule <Category> <AltName>|r - Add verified alt to a category (supports multiple alts!)")
@@ -224,6 +225,12 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end
         elseif cmd == "options" or cmd == "config" or cmd == "settings" then
             if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end
+        elseif cmd == "theme" or cmd == "uitheme" then
+            if NS.Theme and NS.Theme.HandleSlashCommand then
+                NS.Theme:HandleSlashCommand(rest)
+            else
+                NS:Print("|cffff9900ThemeManager module is not loaded.|r")
+            end
         elseif cmd == "version" or cmd == "ver" or cmd == "loginmsg" then
             NS:EnsureDB()
             local sub = string.lower(C.Trim(rest or ""))
@@ -881,7 +888,9 @@ local function EnsureMailButtons()
         bar = CreateFrame("Frame", "WOWEngineMailActionBar", smf, template)
         bar:SetSize(284, 56)
         bar:SetClampedToScreen(true)
-        if bar.SetBackdrop then
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(bar, { kind = "hud" })
+        elseif bar.SetBackdrop then
             pcall(function()
                 bar:SetBackdrop({
                     bgFile = "Interface\\Buttons\\WHITE8x8",
@@ -1291,11 +1300,13 @@ function NS:OpenMatricesHub()
             },
         }
 
+        local hubSubPanels = {}
         for idx, item in ipairs(entries) do
             local card = CreateFrame("Frame", nil, f, template)
             card:SetPoint("TOPLEFT", 14, -56 - (idx - 1) * 58)
             card:SetPoint("TOPRIGHT", -14, -56 - (idx - 1) * 58)
             card:SetHeight(52)
+            table.insert(hubSubPanels, card)
             if card.SetBackdrop then
                 pcall(function()
                     card:SetBackdrop({
@@ -1337,15 +1348,38 @@ function NS:OpenMatricesHub()
             cDesc:SetText("|cffbbbbbb" .. item.desc .. "|r")
         end
 
-        local footNote = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        footNote:SetPoint("BOTTOMLEFT", 16, 17)
-        footNote:SetText("Visual guidance only • 100% Blizzard TOS Compliant")
-
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        closeFoot:SetSize(84, 24)
+        closeFoot:SetSize(80, 24)
         closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
         FitHubBtnText(closeFoot, "Close")
         closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        local hubThemeBtn = nil
+        if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+            hubThemeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 24, minWidth = 122 })
+            if hubThemeBtn then
+                hubThemeBtn:SetPoint("RIGHT", closeFoot, "LEFT", -6, 0)
+            end
+        end
+
+        local footNote = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        footNote:SetPoint("BOTTOMLEFT", 16, 17)
+        footNote:SetPoint("RIGHT", hubThemeBtn or closeFoot, "LEFT", -8, 0)
+        footNote:SetJustifyH("LEFT")
+        if footNote.SetWordWrap then footNote:SetWordWrap(false) end
+        footNote:SetText("Visual guidance • 100% TOS Compliant")
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 44,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                subPanels = hubSubPanels,
+            })
+        end
     end
 
     f:Show()
@@ -1378,7 +1412,9 @@ local function ToggleMinimapQuickMenu(anchorBtn)
         menu:SetClampedToScreen(true)
         menu:EnableMouse(true)
 
-        if menu.SetBackdrop then
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(menu, { kind = "hud" })
+        elseif menu.SetBackdrop then
             pcall(function()
                 menu:SetBackdrop({
                     bgFile = "Interface\\Buttons\\WHITE8x8",
@@ -1408,6 +1444,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             { label = "Plan Builder",           fn = function() if NS.PlanBuilder and NS.PlanBuilder.Show then NS.PlanBuilder:Show() end end },
             { label = "Open Setup Wizard",      fn = function() SafeOpenOnboarding("show", 1) end },
             { label = "AddOn Options",          fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
+            { label = "Switch UI Theme",        fn = function() if NS.Theme and NS.Theme.Toggle then NS.Theme:Toggle(true) end end },
             { label = "Questie & Wave Sync",    fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end end },
             { label = "Matrices Hub",           fn = function() if NS.ToggleMatricesHub then NS:ToggleMatricesHub() end end },
             { label = "Master Prof Matrix",     fn = function()

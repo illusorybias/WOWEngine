@@ -10,6 +10,7 @@
 ## IconTexture: Interface\AddOns\WOWEngine\Media\IB-CFR-ROUND
 
 Compat.lua
+ThemeManager.lua
 Core.lua
 RosterScanner.lua
 BagRouter.lua

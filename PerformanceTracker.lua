@@ -257,8 +257,15 @@ local function FormatDuration(sec)
     return string.format("%ds", s)
 end
 
-local function ApplyBlueGoldBackdrop(f, alphaOverride)
+local function ApplyBlueGoldBackdrop(f, alphaOverride, opts)
     if not f then return end
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        local regOpts = type(opts) == "table" and opts or {}
+        if regOpts.kind == nil then regOpts.kind = "window" end
+        if alphaOverride ~= nil and regOpts.alpha == nil then regOpts.alpha = tonumber(alphaOverride) end
+        NS.Theme:RegisterFrame(f, regOpts)
+        return
+    end
     local bgAlpha = tonumber(alphaOverride) or 0.96
     if f.SetBackdrop then
         local ok = pcall(function()
@@ -268,7 +275,6 @@ local function ApplyBlueGoldBackdrop(f, alphaOverride)
                 tile = true, tileSize = 16, edgeSize = 14,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             })
-            -- Blizzard Navy (#0A192F) & Gold (#F5A623)
             f:SetBackdropColor(0.039, 0.098, 0.184, bgAlpha)
             f:SetBackdropBorderColor(0.961, 0.651, 0.137, 1.0)
         end)
@@ -1071,7 +1077,7 @@ local function OpenHUDContextMenu(counterId, anchorFrame)
         menu:SetFrameLevel(175)
         menu:SetClampedToScreen(true)
         menu:EnableMouse(true)
-        ApplyBlueGoldBackdrop(menu, 0.97)
+        ApplyBlueGoldBackdrop(menu, 0.97, { kind = "hud" })
         if UISpecialFrames then table.insert(UISpecialFrames, "WOWEnginePerfHUDMenu") end
 
         local title = menu:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1158,7 +1164,7 @@ local function EnsureHUDCounterFrame(counterId)
     f:EnableMouse(true)
     f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     f:RegisterForDrag("LeftButton")
-    ApplyBlueGoldBackdrop(f, 0.90)
+    ApplyBlueGoldBackdrop(f, 0.90, { kind = "hud" })
 
     local txt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     txt:SetPoint("LEFT", f, "LEFT", 8, 0)
@@ -1582,6 +1588,9 @@ function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
         sub:SetJustifyH("LEFT")
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = hdr, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
+        end
 
         -- Row 1 (y = -56): Metric Tabs + Scope Selector + Deep-Dive Toggle
         f.metricBtns = {}
@@ -1758,6 +1767,9 @@ function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
             ddPane.rows[i] = r
         end
         f.ddPane = ddPane
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { subPanels = { chartWrap, ddPane } })
+        end
 
         -- Footer Controls
         local matrixBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -2182,6 +2194,9 @@ function PT:OpenPerformanceMatrix(timeframeOpt)
         sub:SetJustifyH("LEFT")
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = hdr, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
+        end
 
         -- Row 1 (y = -56): 8 Timeframe Tabs
         f.tfBtns = {}

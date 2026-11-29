@@ -1,0 +1,421 @@
+local addonName, NS = ...
+local C = NS.Compat
+
+-- ============================================================
+-- WOWEngine Dual Visual Theme Manager (FU-001)
+-- Exclusively for World of Warcraft: Forever (1.60.1 / Interface 16001)
+-- 100% Blizzard TOS/API Compliant: pure visual styling, zero protected hooks.
+-- ============================================================
+-- Supports two live-switchable themes (no /reload required):
+--   "default" — IllusoryBias Navy & Gold (#0A192F / #F5A623)
+--   "wow"     — Standard WoW In-Game Dialog/Tooltip Stone & Gold Theme
+-- ============================================================
+
+NS.Theme = NS.Theme or {}
+local Theme = NS.Theme
+
+Theme.registered = Theme.registered or {}
+Theme.registeredMap = Theme.registeredMap or {}
+Theme.toggleButtons = Theme.toggleButtons or {}
+
+Theme.THEMES = {
+    default = {
+        id = "default",
+        label = "Default",
+        displayName = "IllusoryBias Navy & Gold",
+        buttonText = "Theme: Default",
+        window = {
+            backdrop = {
+                bgFile = "Interface\\Buttons\\WHITE8X8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true,
+                tileSize = 16,
+                edgeSize = 14,
+                insets = { left = 4, right = 4, top = 4, bottom = 4 },
+            },
+            bgColor = { 0.039, 0.098, 0.184, 0.96 },       -- #0A192F
+            borderColor = { 0.961, 0.651, 0.137, 0.95 },   -- #F5A623
+            headerBarColor = { 0.06, 0.16, 0.34, 0.96 },
+            headerInset = 4,
+            closeOffset = 4,
+            contentPad = 14,
+        },
+        panel = {
+            backdrop = {
+                bgFile = "Interface\\Buttons\\WHITE8X8",
+                edgeFile = "Interface\\Buttons\\WHITE8X8",
+                tile = true,
+                tileSize = 16,
+                edgeSize = 1,
+                insets = { left = 1, right = 1, top = 1, bottom = 1 },
+            },
+            bgColor = { 0.059, 0.137, 0.259, 0.90 },       -- #0F2342
+            borderColor = { 0.118, 0.227, 0.373, 0.90 },   -- #1E3A5F
+        },
+        hud = {
+            backdrop = {
+                bgFile = "Interface\\Buttons\\WHITE8X8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true,
+                tileSize = 16,
+                edgeSize = 12,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            },
+            bgColor = { 0.039, 0.098, 0.184, 0.92 },
+            borderColor = { 0.961, 0.651, 0.137, 0.95 },
+        },
+        titleColor = { 0.961, 0.651, 0.137, 1.0 },         -- Blizzard Gold #F5A623
+        bodyColor  = { 0.94, 0.96, 0.99, 1.0 },            -- Crisp off-white
+        accentHex  = "|cfff5a623",
+        brandHex   = "|cff00aeff",
+    },
+
+    wow = {
+        id = "wow",
+        label = "Standard WoW",
+        displayName = "Standard WoW In-Game",
+        buttonText = "Theme: Standard WoW",
+        window = {
+            backdrop = {
+                bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+                tile = true,
+                tileSize = 32,
+                edgeSize = 32,
+                insets = { left = 11, right = 12, top = 12, bottom = 11 },
+            },
+            bgColor = { 1.0, 1.0, 1.0, 0.96 },
+            borderColor = { 1.0, 1.0, 1.0, 1.0 },
+            headerBarColor = { 0.10, 0.09, 0.08, 0.68 },
+            headerInset = 11,
+            closeOffset = 9,
+            contentPad = 16,
+        },
+        panel = {
+            backdrop = {
+                bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true,
+                tileSize = 16,
+                edgeSize = 12,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            },
+            bgColor = { 0.09, 0.08, 0.07, 0.85 },
+            borderColor = { 0.65, 0.58, 0.45, 0.90 },
+        },
+        hud = {
+            backdrop = {
+                bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true,
+                tileSize = 16,
+                edgeSize = 12,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            },
+            bgColor = { 0.08, 0.07, 0.06, 0.90 },
+            borderColor = { 0.78, 0.68, 0.42, 0.95 },
+        },
+        titleColor = { 1.0, 0.82, 0.0, 1.0 },              -- Classic Blizzard UI Gold
+        bodyColor  = { 0.95, 0.92, 0.84, 1.0 },            -- Warm standard WoW cream/white
+        accentHex  = "|cffffd100",
+        brandHex   = "|cffffd100",
+    },
+}
+
+-- Nil-safe backdrop applicator shared via Compat:ApplyBackdrop for Interface 16001
+local function SafeApplyBackdrop(frame, backdropTbl, bgColor, borderColor, alphaOverride)
+    if type(frame) ~= "table" then return false end
+    if type(frame.SetBackdrop) ~= "function" and type(Mixin) == "function" and type(BackdropTemplateMixin) == "table" then
+        pcall(Mixin, frame, BackdropTemplateMixin)
+    end
+    local r = bgColor and bgColor[1] or 0.039
+    local g = bgColor and bgColor[2] or 0.098
+    local b = bgColor and bgColor[3] or 0.184
+    local a = tonumber(alphaOverride) or (bgColor and bgColor[4]) or 0.96
+    local br = borderColor and borderColor[1] or 0.961
+    local bg = borderColor and borderColor[2] or 0.651
+    local bb = borderColor and borderColor[3] or 0.137
+    local ba = borderColor and borderColor[4] or 0.95
+
+    if type(frame.SetBackdrop) == "function" and type(backdropTbl) == "table" then
+        local ok = pcall(function()
+            frame:SetBackdrop(backdropTbl)
+            if type(frame.SetBackdropColor) == "function" then
+                frame:SetBackdropColor(r, g, b, a)
+            end
+            if type(frame.SetBackdropBorderColor) == "function" then
+                frame:SetBackdropBorderColor(br, bg, bb, ba)
+            end
+        end)
+        if ok then
+            if frame._wowEngineFallbackBg and frame._wowEngineFallbackBg.Hide then
+                frame._wowEngineFallbackBg:Hide()
+            end
+            return true
+        end
+    end
+
+    -- Fallback flat background texture when SetBackdrop is unavailable
+    if type(frame.CreateTexture) == "function" then
+        local bgTex = frame._wowEngineFallbackBg
+        if not bgTex then
+            bgTex = frame:CreateTexture(nil, "BACKGROUND")
+            bgTex:SetAllPoints(frame)
+            frame._wowEngineFallbackBg = bgTex
+        end
+        if bgTex.SetColorTexture then
+            bgTex:SetColorTexture(r, g, b, a)
+        else
+            bgTex:SetTexture("Interface\\Buttons\\WHITE8x8")
+            bgTex:SetVertexColor(r, g, b, a)
+        end
+        bgTex:Show()
+        return true
+    end
+    return false
+end
+
+if type(C) == "table" and type(C.ApplyBackdrop) ~= "function" then
+    function C:ApplyBackdrop(frame, backdropTbl, bgColor, borderColor, alphaOverride)
+        return SafeApplyBackdrop(frame, backdropTbl, bgColor, borderColor, alphaOverride)
+    end
+end
+
+function Theme:GetThemeId()
+    local id = (type(WOWEngineDB) == "table") and WOWEngineDB.uiTheme or nil
+    if id == "wow" or id == "default" then
+        return id
+    end
+    return "default"
+end
+
+function Theme:GetCurrent()
+    local id = Theme:GetThemeId()
+    return Theme.THEMES[id] or Theme.THEMES.default
+end
+
+function Theme:GetButtonLabel()
+    local spec = Theme:GetCurrent()
+    return spec.buttonText or "Theme: Default"
+end
+
+function Theme:ApplyToEntry(entry)
+    if type(entry) ~= "table" or type(entry.frame) ~= "table" then return end
+    local f = entry.frame
+    local opts = entry.opts or {}
+    local spec = Theme:GetCurrent()
+    local kind = opts.kind or "window"
+    local style = spec[kind] or spec.window
+
+    -- 1. Main frame backdrop & colors (respecting custom alpha override only for Navy default; keep Standard WoW stone crisp)
+    local effAlpha = (spec.id == "default" and tonumber(opts.alpha)) or (style.bgColor and style.bgColor[4]) or 0.96
+    SafeApplyBackdrop(f, style.backdrop, style.bgColor, style.borderColor, effAlpha)
+
+    -- 2. Optional header bar inset adjustment so 32px Blizzard DialogBox borders never overlap headers
+    if type(opts.headerBg) == "table" then
+        local hbg = opts.headerBg
+        if hbg.SetColorTexture and type(style.headerBarColor) == "table" then
+            local hc = style.headerBarColor
+            hbg:SetColorTexture(hc[1], hc[2], hc[3], hc[4])
+        end
+        if opts.adjustHeaderInset ~= false and type(hbg.ClearAllPoints) == "function" then
+            local ins = tonumber(style.headerInset) or 4
+            local hgt = tonumber(opts.headerHeight) or (hbg.GetHeight and hbg:GetHeight()) or 44
+            hbg:ClearAllPoints()
+            hbg:SetPoint("TOPLEFT", f, "TOPLEFT", ins, -ins)
+            hbg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -ins, -ins)
+            if hgt and hgt > 0 then hbg:SetHeight(hgt) end
+        end
+    end
+
+    -- 3. Optional close button inset adjustment so it sits cleanly inside 32px Blizzard stone corners
+    if type(opts.closeBtn) == "table" and opts.adjustCloseInset ~= false and type(opts.closeBtn.ClearAllPoints) == "function" then
+        local coff = tonumber(style.closeOffset) or 4
+        opts.closeBtn:ClearAllPoints()
+        opts.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -coff, -coff)
+    end
+
+    -- 4. Optional title & body FontString colors
+    if type(opts.titleFS) == "table" and type(opts.titleFS.SetTextColor) == "function" then
+        local tc = spec.titleColor
+        pcall(opts.titleFS.SetTextColor, opts.titleFS, tc[1], tc[2], tc[3], tc[4] or 1.0)
+    end
+    if type(opts.bodyFS) == "table" then
+        local bc = spec.bodyColor
+        if type(opts.bodyFS.SetTextColor) == "function" then
+            pcall(opts.bodyFS.SetTextColor, opts.bodyFS, bc[1], bc[2], bc[3], bc[4] or 1.0)
+        else
+            for _, fs in ipairs(opts.bodyFS) do
+                if type(fs) == "table" and type(fs.SetTextColor) == "function" then
+                    pcall(fs.SetTextColor, fs, bc[1], bc[2], bc[3], bc[4] or 1.0)
+                end
+            end
+        end
+    end
+
+    -- 5. Optional sub-panels / inset cards
+    if type(opts.subPanels) == "table" then
+        local pStyle = spec.panel
+        for _, sp in ipairs(opts.subPanels) do
+            if type(sp) == "table" then
+                SafeApplyBackdrop(sp, pStyle.backdrop, pStyle.bgColor, pStyle.borderColor)
+            end
+        end
+    end
+
+    -- 6. Custom per-frame callback
+    if type(opts.onThemeChanged) == "function" then
+        pcall(opts.onThemeChanged, f, spec.id, spec)
+    end
+end
+
+function Theme:RegisterFrame(frame, opts)
+    if type(frame) ~= "table" then return frame end
+    opts = type(opts) == "table" and opts or {}
+
+    local existing = Theme.registeredMap[frame]
+    if existing then
+        -- Merge any new options cleanly without losing prior refs
+        for k, v in pairs(opts) do
+            if k == "subPanels" and type(v) == "table" and type(existing.opts.subPanels) == "table" then
+                for _, sp in ipairs(v) do
+                    table.insert(existing.opts.subPanels, sp)
+                end
+            else
+                existing.opts[k] = v
+            end
+        end
+        Theme:ApplyToEntry(existing)
+        return frame
+    end
+
+    local entry = { frame = frame, opts = opts }
+    Theme.registeredMap[frame] = entry
+    table.insert(Theme.registered, entry)
+    Theme:ApplyToEntry(entry)
+    return frame
+end
+
+function Theme:AddSubPanel(parentFrame, subPanel)
+    if type(parentFrame) ~= "table" or type(subPanel) ~= "table" then return end
+    local entry = Theme.registeredMap[parentFrame]
+    if entry then
+        entry.opts.subPanels = type(entry.opts.subPanels) == "table" and entry.opts.subPanels or {}
+        table.insert(entry.opts.subPanels, subPanel)
+        local pStyle = Theme:GetCurrent().panel
+        SafeApplyBackdrop(subPanel, pStyle.backdrop, pStyle.bgColor, pStyle.borderColor)
+    else
+        Theme:RegisterFrame(subPanel, { kind = "panel" })
+    end
+end
+
+local function FitToggleBtnLabel(btn, minW)
+    if type(btn) ~= "table" or not btn.SetText then return end
+    local lbl = Theme:GetButtonLabel()
+    btn:SetText(lbl)
+    local fs = btn.GetFontString and btn:GetFontString() or nil
+    if fs then
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", btn, "LEFT", 8, 0)
+        fs:SetPoint("RIGHT", btn, "RIGHT", -8, 0)
+        fs:SetJustifyH("CENTER")
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        if fs.SetMaxLines then fs:SetMaxLines(1) end
+        local sw = (fs.GetStringWidth and fs:GetStringWidth()) or 116
+        local desiredW = math.max(tonumber(minW) or 118, math.min(168, math.ceil(sw) + 20))
+        if btn.SetWidth and not btn._fixedThemeWidth then
+            btn:SetWidth(desiredW)
+        end
+    end
+end
+
+function Theme:RefreshToggleButtons()
+    for _, rec in ipairs(Theme.toggleButtons) do
+        if type(rec) == "table" and type(rec.btn) == "table" then
+            pcall(FitToggleBtnLabel, rec.btn, rec.minW)
+        end
+    end
+end
+
+function Theme:CreateThemeToggleButton(parent, opts)
+    if type(parent) ~= "table" then return nil end
+    opts = type(opts) == "table" and opts or {}
+    local btn = CreateFrame("Button", opts.name, parent, "UIPanelButtonTemplate")
+    local h = tonumber(opts.height) or 22
+    local w = tonumber(opts.width) or 136
+    btn:SetSize(w, h)
+    if opts.fixedWidth then
+        btn._fixedThemeWidth = true
+    end
+    btn:SetScript("OnClick", function()
+        Theme:Toggle(true)
+    end)
+    btn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:ClearLines()
+        local cur = Theme:GetCurrent()
+        GameTooltip:AddLine("|cff00aeffWOWEngine|r |cfff5a623Visual Theme|r")
+        GameTooltip:AddLine("Active: |cffffffff" .. tostring(cur.displayName) .. "|r", 0.9, 0.95, 1.0)
+        GameTooltip:AddLine("Click to switch live between |cfff5a623Default (Navy & Gold)|r and |cffffd100Standard WoW|r (no /reload).", 0.85, 0.85, 0.85, true)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    table.insert(Theme.toggleButtons, { btn = btn, minW = tonumber(opts.minWidth) or 118 })
+    FitToggleBtnLabel(btn, tonumber(opts.minWidth) or 118)
+    return btn
+end
+
+function Theme:ApplyAll()
+    for _, entry in ipairs(Theme.registered) do
+        pcall(Theme.ApplyToEntry, Theme, entry)
+    end
+    Theme:RefreshToggleButtons()
+end
+
+function Theme:SetTheme(themeId, announceChat)
+    if NS and type(NS.EnsureDB) == "function" then
+        NS:EnsureDB()
+    end
+    WOWEngineDB = WOWEngineDB or {}
+    local clean = string.lower(tostring(themeId or ""))
+    if clean == "standard" or clean == "blizzard" or clean == "classic" or clean == "ingame" then
+        clean = "wow"
+    elseif clean == "navy" or clean == "gold" or clean == "illusorybias" then
+        clean = "default"
+    end
+    if clean ~= "default" and clean ~= "wow" then
+        clean = "default"
+    end
+    WOWEngineDB.uiTheme = clean
+    Theme:ApplyAll()
+    if announceChat and NS and type(NS.Print) == "function" then
+        local spec = Theme:GetCurrent()
+        NS:Print(string.format("UI Theme switched to |cfff5a623%s|r (%s) — applied live.", spec.label, spec.displayName))
+    end
+    return clean
+end
+
+function Theme:Toggle(announceChat)
+    local nextId = (Theme:GetThemeId() == "default") and "wow" or "default"
+    return Theme:SetTheme(nextId, announceChat)
+end
+
+function Theme:HandleSlashCommand(rawArgs)
+    local arg = string.lower(C and C.Trim and C.Trim(rawArgs or "") or tostring(rawArgs or ""))
+    if arg == "" or arg == "toggle" then
+        Theme:Toggle(true)
+    elseif arg == "default" or arg == "navy" or arg == "gold" then
+        Theme:SetTheme("default", true)
+    elseif arg == "wow" or arg == "standard" or arg == "blizzard" or arg == "classic" then
+        Theme:SetTheme("wow", true)
+    else
+        local cur = Theme:GetCurrent()
+        if NS and NS.Print then
+            NS:Print(string.format("Current UI Theme: |cfff5a623%s|r. Use |cffffd100/wowengine theme|r to toggle, or specify |cffffd100default|r / |cffffd100wow|r.", cur.displayName))
+        end
+    end
+end

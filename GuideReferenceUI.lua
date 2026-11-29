@@ -388,6 +388,9 @@ function GR:BuildFrame()
     local headerBg = f:CreateTexture(nil, "ARTWORK")
     headerBg:SetPoint("TOPLEFT", 4, -4)
     headerBg:SetPoint("TOPRIGHT", -4, -4)
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46 })
+    end
     headerBg:SetHeight(46)
     SetSolidColor(headerBg, 0.06, 0.16, 0.34, 0.96)
 

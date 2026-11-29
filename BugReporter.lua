@@ -212,6 +212,10 @@ function BR:Show()
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", closeBtn = closeBtn, titleFS = title })
+        end
+
         -- Step 1: Direct Bug Submission URL Box
         local urlLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         urlLabel:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)

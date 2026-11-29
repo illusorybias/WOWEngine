@@ -2045,6 +2045,9 @@ function MR:ShowGreyOverridePopup(entry)
 
         local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 34, closeBtn = closeBtn, titleFS = title })
+        end
         closeBtn:SetScript("OnClick", function()
             f:Hide()
             MR:ShowNextGreyOverridePopup()

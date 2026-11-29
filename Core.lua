@@ -205,6 +205,9 @@ function NS:EnsureDB()
     if WOWEngineDB.mailEquippableDisenchantableBoEs == nil then WOWEngineDB.mailEquippableDisenchantableBoEs = true end
     if WOWEngineDB.suppressMastercraftMailPopup == nil then WOWEngineDB.suppressMastercraftMailPopup = true end
     if WOWEngineDB.showLoginVersionMsg == nil then WOWEngineDB.showLoginVersionMsg = true end
+    if WOWEngineDB.uiTheme ~= "default" and WOWEngineDB.uiTheme ~= "wow" then
+        WOWEngineDB.uiTheme = "default"
+    end
     if type(WOWEngineDB.mapPins) ~= "table" then
         WOWEngineDB.mapPins = {}
     end
@@ -496,6 +499,9 @@ frame:SetScript("OnEvent", function(self, event, arg1)
         end
         if NS.PerformanceTracker and NS.PerformanceTracker.Init then
             pcall(function() NS.PerformanceTracker:Init() end)
+        end
+        if NS.Theme and NS.Theme.ApplyAll then
+            pcall(function() NS.Theme:ApplyAll() end)
         end
         local _, _, _, _, missingAddons = NS:GetCompanionAddonStatus()
         if #missingAddons > 0 then

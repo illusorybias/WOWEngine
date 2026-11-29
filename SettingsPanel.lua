@@ -141,7 +141,19 @@ function SP:Init()
     -- Section 1: UI, Minimap & Wave Toggles
     local uiHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     uiHeader:SetPoint("TOPLEFT", bSetup, "BOTTOMLEFT", 0, -14)
-    uiHeader:SetText("|cffffd100Interface, Minimap & Wave Sync:|r")
+    uiHeader:SetText("|cffffd100Interface, Visual Theme, Minimap & Wave Sync:|r")
+
+    local themeLbl = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    themeLbl:SetPoint("TOPLEFT", uiHeader, "BOTTOMLEFT", 4, -10)
+    themeLbl:SetText("Visual Theme (switches all frames live, no /reload):")
+
+    local themeToggleBtn = nil
+    if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+        themeToggleBtn = NS.Theme:CreateThemeToggleButton(panel, { height = 22, minWidth = 140 })
+        if themeToggleBtn then
+            themeToggleBtn:SetPoint("LEFT", themeLbl, "RIGHT", 10, 0)
+        end
+    end
 
     local cbMinimap = CreateOptCheckbox(panel, "Show Minimap Button (Left-Click: Setup | Right-Click: Quick Menu)",
         function() return not (WOWEngineDB and WOWEngineDB.minimapHide) end,
@@ -149,7 +161,7 @@ function SP:Init()
             WOWEngineDB.minimapHide = not show
             if NS.InitMinimapButton then NS:InitMinimapButton() end
         end)
-    cbMinimap:SetPoint("TOPLEFT", uiHeader, "BOTTOMLEFT", 0, -6)
+    cbMinimap:SetPoint("TOPLEFT", themeLbl, "BOTTOMLEFT", -4, -10)
 
     local cbLock = CreateOptCheckbox(panel, "Lock Minimap Button position (prevent accidental dragging)",
         function() return WOWEngineDB and WOWEngineDB.minimapLock end,

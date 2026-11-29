@@ -18,7 +18,14 @@ OB.stepPanels = {}
 
 local cbCounter = 0
 
-local function ApplyBlizzardBlueBackdrop(f, bgAlpha)
+local function ApplyBlizzardBlueBackdrop(f, bgAlpha, opts)
+    if not f then return end
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        local regOpts = type(opts) == "table" and opts or { kind = "window" }
+        if bgAlpha ~= nil and regOpts.alpha == nil then regOpts.alpha = tonumber(bgAlpha) end
+        NS.Theme:RegisterFrame(f, regOpts)
+        return
+    end
     local alpha = bgAlpha or 0.96
     if f.SetBackdrop then
         local ok = pcall(function()
@@ -780,19 +787,39 @@ function OB:BuildFrame()
     closeBtn:SetPoint("TOPRIGHT", -4, -4)
     closeBtn:SetScript("OnClick", function() f:Hide() end)
 
+    local themeBtn = nil
+    if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+        themeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 22, minWidth = 122 })
+        if themeBtn then
+            themeBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+        end
+    end
+
+    local titleRightAnchor = themeBtn or closeBtn
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -12)
-    title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+    title:SetPoint("RIGHT", titleRightAnchor, "LEFT", -8, 0)
     title:SetJustifyH("LEFT")
     if title.SetWordWrap then title:SetWordWrap(false) end
     title:SetText("|cff00aeffWOWEngine|r |cffffd100Setup & Onboarding Wizard|r")
 
     local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-    subtitle:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+    subtitle:SetPoint("RIGHT", titleRightAnchor, "LEFT", -8, 0)
     subtitle:SetJustifyH("LEFT")
     if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
     f.subtitle = subtitle
+
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, {
+            kind = "window",
+            headerBg = headerBg,
+            headerHeight = 46,
+            closeBtn = closeBtn,
+            titleFS = title,
+            bodyFS = subtitle,
+        })
+    end
 
     -- Step Indicator Tabs (Clickable 1..6: evenly fitted inside 616px frame with 16px margins — zero right-edge clipping)
     local function FitStepTabLabel(btn, maxTextW)

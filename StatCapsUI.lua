@@ -210,6 +210,9 @@ function SC:BuildFrame()
     hdrBg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
     hdrBg:SetHeight(34)
     SetSolidColor(hdrBg, 0.06, 0.16, 0.34, 0.96)
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, { kind = "window", headerBg = hdrBg, headerHeight = 34 })
+    end
 
     local hdrLine = f:CreateTexture(nil, "OVERLAY")
     hdrLine:SetPoint("TOPLEFT", hdrBg, "BOTTOMLEFT", 0, 0)
