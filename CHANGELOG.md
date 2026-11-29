@@ -1,4 +1,4 @@
-### WOWEngine v1.60.12-beta.2 — WoW Forever (1.60.1 / Interface 16001)
+### WOWEngine v1.60.12-beta.3 — WoW Forever (1.60.1 / Interface 16001)
 
-* **Build-Time Blizzard Battle.net API Static Verification:** Adds an offline/GitHub Actions verification script and workflow using `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET` (`client_credentials`) to cross-check official profession, item, and recipe metadata without runtime Lua HTTP calls or secret exposure.
-* **100% Blizzard TOS, Addon Policy & API Compliant:** Free to all players with zero paywalls, zero in-addon ads or donation prompts, visual guidance and manual actions only (zero automated `SendMail()`, zero protected hooks, zero `/run` or `/script` commands), and zero external API data resale.
+* **Reputation Recipe Matrix & Cross-Matrix Integration:** Adds a dedicated Reputation Recipe Matrix for faction- and Merchant's Favor/reputation-gated recipes with mutual exclusion across all matrix frames, Trainer Locator routing, and Master Profession / Profession Window integration.
+* **Expanded WoW: Forever Vendors, Recipe Routing & Battle.net API Check:** Adds Merchant's Favor / Tarnished Undermine Reals / Forever zone entries, refines Rare and "learn later" recipe routing (missing from known recipes, bags, and bank), and wires build-time Battle.net API verification (`BLIZZARD_CLIENT_ID` / `BLIZZARD_CLIENT_SECRET`) with 100% Blizzard TOS/API compliance.

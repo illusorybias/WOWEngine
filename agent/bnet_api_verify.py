@@ -313,13 +313,15 @@ def verify_recipe_items(
     warnings: List[str] = []
     quality_counts: Counter = Counter()
 
-    # Deduplicate classic itemIDs deterministically (skip WoW Forever custom IDs >= 200000 or nil)
+    # Deduplicate classic itemIDs deterministically and separate WoW: Forever custom entries
+    # (custom/ID-less recipes, Merchant's Favor, Guardians of Hyjal, Nightclaw Druids, custom coordinates)
+    # that require wowhead.com/forever or in-game /dump sweeps instead of Blizzard official API lookups.
     unique_items: Dict[int, Dict[str, Any]] = {}
-    custom_skipped = 0
+    forever_custom_records: List[Dict[str, Any]] = []
     for rec in records:
         iid = rec.get("itemID")
         if iid is None or iid >= 200000:
-            custom_skipped += 1
+            forever_custom_records.append(rec)
             continue
         if iid not in unique_items:
             unique_items[iid] = rec
@@ -373,12 +375,16 @@ def verify_recipe_items(
         verified += 1
 
     print(
-        f"[OK] Recipe items verified: {verified}/{len(sample_ids)} sampled "
-        f"(total unique classic IDs: {len(sorted_ids)}, custom/ID-less entries skipped: {custom_skipped})"
+        f"[OK] Official Battle.net API items verified: {verified}/{len(sample_ids)} sampled "
+        f"(total unique classic IDs: {len(sorted_ids)})"
+    )
+    print(
+        f"[INFO] WoW: Forever custom / ID-less / coordinate entries separated for wowhead.com/forever or /dump sweeps: "
+        f"{len(forever_custom_records)} record(s)"
     )
     if quality_counts:
         q_summary = ", ".join(f"{k}={v}" for k, v in sorted(quality_counts.items()))
-        print(f"[INFO] Verified item qualities: {q_summary}")
+        print(f"[INFO] Verified official item qualities: {q_summary}")
 
     return errors, warnings, verified, quality_counts
 
@@ -430,7 +436,13 @@ def main() -> int:
 
     records, schema_errors = extract_static_lua_records(repo_root)
     all_errors.extend(schema_errors)
+    classic_ids = {r["itemID"] for r in records if r.get("itemID") is not None and r["itemID"] < 200000}
+    forever_custom_cnt = sum(1 for r in records if r.get("itemID") is None or r["itemID"] >= 200000)
     print(f"[OK] Parsed {len(records)} static Lua recipe record(s) with {len(schema_errors)} schema error(s)")
+    print(
+        f"[INFO] Scope separation -> Official Battle.net Classic IDs: {len(classic_ids)} | "
+        f"WoW: Forever custom/coordinate/rep entries (wowhead.com/forever or /dump): {forever_custom_cnt}"
+    )
 
     # 2. Check Battle.net OAuth credentials from environment variables (never hardcoded/logged)
     client_id = (os.environ.get("BLIZZARD_CLIENT_ID") or "").strip()

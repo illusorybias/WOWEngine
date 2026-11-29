@@ -6,15 +6,20 @@ local PM = NS.ProfessionMatrices
 
 PM.tqFrame = nil
 PM.masterFrame = nil
+PM.repFrame = nil
 PM.tqProfFilter = "ALL"
 PM.tqSourceFilter = "ALL" -- "ALL", "trainer", "quest"
 PM.tqOnlyUnlearned = true
+PM.repFactionFilter = "ALL"
+PM.repProfFilter = "ALL"
+PM.repOnlyUnlearned = true
 PM.masterViewMode = "prof" -- "prof" (By Profession + Overview/Drilldown) or "roster" (Across Roster)
 PM.masterSelectedProf = nil
 PM.masterSourceFilter = "ALL" -- "ALL", "vendor", "trainer", "quest", "drop"
 PM.masterShowDrill = false
 PM.masterCharPage = 1
 PM.profWindowButtons = {}
+PM.profWindowRepButtons = {}
 PM.initialized = false
 
 local TRACKED_PROFS = {
@@ -88,6 +93,10 @@ function NS:CloseOtherMatrices(keepId)
     if keep ~= "master" and keep ~= "profmaster" then
         safeHide(PM.masterFrame)
         safeHide(_G.WOWEngineMasterProfMatrixFrame)
+    end
+    if keep ~= "reputation" and keep ~= "rep" then
+        safeHide(PM.repFrame)
+        safeHide(_G.WOWEngineRepRecipeMatrixFrame)
     end
     if keep ~= "bag" then
         safeHide(NS.BagRouter and NS.BagRouter.matrixFrame)
@@ -297,6 +306,49 @@ PM.DROP_RECIPES = {
     { name = "Pattern: Robe of the Void", prof = "Tailoring", reqSkill = 300, itemID = 14514, spellID = 18458, npc = "Darkmaster Gandling (Scholomance)", zone = "Western Plaguelands", x = 69.2, y = 73.0 },
     { name = "Pattern: Truefaith Vestments", prof = "Tailoring", reqSkill = 300, itemID = 14513, spellID = 18456, npc = "Balnazzar (Stratholme)", zone = "Eastern Plaguelands", x = 31.2, y = 13.0 },
     { name = "Pattern: Felcloth Gloves", prof = "Tailoring", reqSkill = 285, itemID = 14483, spellID = 18438, npc = "Hederine Slayer (Winterspring)", zone = "Winterspring", x = 58.0, y = 78.0 },
+}
+
+-- 4. Reputation & Currency-Gated Recipes (WoW: Forever 1.60.1 — Faction Separated)
+-- Covers Durotar Supply and Logistics [H], Azeroth Commerce Authority [A], Guardians of Hyjal,
+-- Thorium Brotherhood, Nightclaw Druids, Timbermaw Hold, Tarnished Undermine Real, Argent Dawn, and Cenarion Circle.
+PM.REPUTATION_RECIPES = {
+    -- Guardians of Hyjal (Mount Hyjal / Nordrassil — WoW: Forever)
+    { name = "Recipe: Elixir of the World Tree", prof = "Alchemy", reqSkill = 275, faction = "Neutral", repFaction = "Guardians of Hyjal", repStanding = "Friendly", cost = "5g", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", x = 62.0, y = 24.0, note = "Mount Hyjal Craft Notes / Guardians of Hyjal" },
+    { name = "Recipe: Nordrassil Moonberry Tart", prof = "Cooking", reqSkill = 285, faction = "Neutral", repFaction = "Guardians of Hyjal", repStanding = "Friendly", cost = "4g", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", x = 62.0, y = 24.0, note = "Guardians of Hyjal Provisioning" },
+    { name = "Formula: Enchant Bracer - Hyjal Ward", prof = "Enchanting", reqSkill = 290, faction = "Neutral", repFaction = "Guardians of Hyjal", repStanding = "Honored", cost = "8g", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", x = 62.0, y = 24.0, note = "Guardians of Hyjal Endgame Enchant" },
+    { name = "Pattern: Mantle of the World Tree", prof = "Tailoring", reqSkill = 300, faction = "Neutral", repFaction = "Guardians of Hyjal", repStanding = "Revered", cost = "12g", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", x = 62.0, y = 24.0, note = "Guardians of Hyjal Endgame Tailoring" },
+    { name = "Plans: Nordrassil Dawnblade", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", repFaction = "Guardians of Hyjal", repStanding = "Exalted", cost = "18g", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", x = 62.0, y = 24.0, note = "Guardians of Hyjal Endgame Blacksmithing" },
+
+    -- Nightclaw Druids (Felwood / Nightclaw Grove — WoW: Forever)
+    { name = "Recipe: Nightclaw Shadow Tonic", prof = "Alchemy", reqSkill = 240, faction = "Neutral", repFaction = "Nightclaw Druids", repStanding = "Friendly", cost = "3g", npc = "Nightclaw Quartermaster", zone = "Felwood", x = 44.2, y = 58.6, note = "Nightclaw Druids Reputation" },
+    { name = "Pattern: Nightclaw Stalker Gloves", prof = "Leatherworking", reqSkill = 260, faction = "Neutral", repFaction = "Nightclaw Druids", repStanding = "Honored", cost = "6g", npc = "Nightclaw Quartermaster", zone = "Felwood", x = 44.2, y = 58.6, note = "Nightclaw Druids Reputation" },
+    { name = "Recipe: Moonlit Venison Roast", prof = "Cooking", reqSkill = 275, faction = "Neutral", repFaction = "Nightclaw Druids", repStanding = "Honored", cost = "4g", npc = "Nightclaw Quartermaster", zone = "Felwood", x = 44.2, y = 58.6, note = "Nightclaw Druids Reputation" },
+    { name = "Formula: Enchant Cloak - Nightclaw Veil", prof = "Enchanting", reqSkill = 290, faction = "Neutral", repFaction = "Nightclaw Druids", repStanding = "Revered", cost = "10g", npc = "Nightclaw Quartermaster", zone = "Felwood", x = 44.2, y = 58.6, note = "Nightclaw Druids Reputation" },
+    { name = "Pattern: Nightclaw Fang Vest", prof = "Leatherworking", reqSkill = 300, faction = "Neutral", repFaction = "Nightclaw Druids", repStanding = "Exalted", cost = "15g", npc = "Nightclaw Quartermaster", zone = "Felwood", x = 44.2, y = 58.6, note = "Nightclaw Druids Reputation" },
+
+    -- Thorium Brotherhood (Blackrock Depths — Grim Guzzler)
+    { name = "Plans: Fiery Chain Girdle", prof = "Blacksmithing", reqSkill = 295, faction = "Neutral", itemID = 17049, spellID = 20173, repFaction = "Thorium Brotherhood", repStanding = "Friendly", cost = "5g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
+    { name = "Pattern: Core Armor Kit", prof = "Leatherworking", reqSkill = 285, faction = "Neutral", itemID = 18252, spellID = 22726, repFaction = "Thorium Brotherhood", repStanding = "Friendly", cost = "4g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
+    { name = "Plans: Dark Iron Leggings", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 17052, spellID = 20876, repFaction = "Thorium Brotherhood", repStanding = "Honored", cost = "7g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
+    { name = "Formula: Enchant Weapon - Mighty Spirit", prof = "Enchanting", reqSkill = 300, faction = "Neutral", itemID = 19448, spellID = 23803, repFaction = "Thorium Brotherhood", repStanding = "Honored", cost = "8g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
+    { name = "Formula: Enchant Weapon - Mighty Intellect", prof = "Enchanting", reqSkill = 300, faction = "Neutral", itemID = 19449, spellID = 22749, repFaction = "Thorium Brotherhood", repStanding = "Revered", cost = "10g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
+    { name = "Plans: Dark Iron Reaver", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 17059, spellID = 20890, repFaction = "Thorium Brotherhood", repStanding = "Exalted", cost = "15g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
+
+    -- Timbermaw Hold (Felwood)
+    { name = "Formula: Enchant 2H Weapon - Agility", prof = "Enchanting", reqSkill = 290, faction = "Neutral", itemID = 22392, spellID = 27837, repFaction = "Timbermaw Hold", repStanding = "Friendly", cost = "2g", npc = "Meilosh", zone = "Felwood", x = 65.7, y = 2.9 },
+    { name = "Pattern: Warbear Harness", prof = "Leatherworking", reqSkill = 275, faction = "Neutral", itemID = 15742, spellID = 17128, repFaction = "Timbermaw Hold", repStanding = "Friendly", cost = "2g", npc = "Meilosh", zone = "Felwood", x = 65.7, y = 2.9 },
+    { name = "Recipe: Transmute Earth to Water", prof = "Alchemy", reqSkill = 275, faction = "Neutral", itemID = 13484, spellID = 17561, repFaction = "Timbermaw Hold", repStanding = "Friendly", cost = "2g", npc = "Meilosh", zone = "Felwood", x = 65.7, y = 2.9 },
+    { name = "Formula: Enchant Weapon - Agility", prof = "Enchanting", reqSkill = 290, faction = "Neutral", itemID = 19445, spellID = 23800, repFaction = "Timbermaw Hold", repStanding = "Honored", cost = "3g", npc = "Meilosh", zone = "Felwood", x = 65.7, y = 2.9 },
+
+    -- Argent Dawn (Eastern Plaguelands — Light's Hope Chapel)
+    { name = "Recipe: Transmute Air to Fire", prof = "Alchemy", reqSkill = 275, faction = "Neutral", itemID = 13482, spellID = 17559, repFaction = "Argent Dawn", repStanding = "Honored", cost = "2g", npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 75.8, y = 53.8 },
+    { name = "Formula: Enchant Bracer - Mana Regeneration", prof = "Enchanting", reqSkill = 290, faction = "Neutral", itemID = 19446, spellID = 23801, repFaction = "Argent Dawn", repStanding = "Revered", cost = "4g", npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 75.8, y = 53.8 },
+    { name = "Pattern: Argent Boots", prof = "Tailoring", reqSkill = 290, faction = "Neutral", itemID = 19216, spellID = 23663, repFaction = "Argent Dawn", repStanding = "Honored", cost = "3g", npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 75.8, y = 53.8 },
+
+    -- Cenarion Circle (Silithus — Cenarion Hold)
+    { name = "Pattern: Sylvan Mantle", prof = "Tailoring", reqSkill = 300, faction = "Neutral", itemID = 22773, spellID = 28208, repFaction = "Cenarion Circle", repStanding = "Friendly", cost = "4g", npc = "Mishta", zone = "Silithus", x = 49.8, y = 37.0 },
+    { name = "Pattern: Bramblewood Belt", prof = "Leatherworking", reqSkill = 300, faction = "Neutral", itemID = 22769, spellID = 28222, repFaction = "Cenarion Circle", repStanding = "Friendly", cost = "4g", npc = "Mishta", zone = "Silithus", x = 49.8, y = 37.0 },
+    { name = "Plans: Ironvine Belt", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 22768, spellID = 28244, repFaction = "Cenarion Circle", repStanding = "Friendly", cost = "4g", npc = "Mishta", zone = "Silithus", x = 49.8, y = 37.0 },
 }
 
 -- ============================================================
@@ -610,6 +662,30 @@ function PM:BuildMasterCatalogByProfession()
         end
     end
 
+    -- 5. Merge any Reputation-gated recipes not already present via Vendor catalog
+    local okRep, repList = pcall(PM.BuildReputationRecipeCatalog, PM)
+    if okRep and type(repList) == "table" then
+        for _, rr in ipairs(repList) do
+            if type(rr) == "table" then
+                addRec({
+                    key = rr.key or NormalizeRecipeKey(rr.name),
+                    name = tostring(rr.name),
+                    prof = rr.prof,
+                    reqSkill = tonumber(rr.reqSkill) or 0,
+                    itemID = tonumber(rr.itemID),
+                    spellID = tonumber(rr.spellID),
+                    sourceType = "vendor",
+                    sourceLabel = "Reputation",
+                    npc = tostring(rr.npc or "Quartermaster"),
+                    zone = tostring(rr.zone or "Azeroth"),
+                    x = tonumber(rr.x),
+                    y = tonumber(rr.y),
+                    note = string.format("%s (%s) • %s", tostring(rr.repFaction or "Reputation"), tostring(rr.repStanding or "Neutral"), tostring(rr.cost or "Gold")),
+                })
+            end
+        end
+    end
+
     for _, p in ipairs(TRACKED_PROFS) do
         table.sort(byProf[p].recipes, function(a, b)
             if a.reqSkill ~= b.reqSkill then return a.reqSkill < b.reqSkill end
@@ -651,10 +727,203 @@ local function ApplyBlueGoldBackdrop(f)
                 tile = true, tileSize = 16, edgeSize = 14,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             })
-            f:SetBackdropColor(0.04, 0.09, 0.19, 0.97)
-            f:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+            -- Blizzard Blue & Gold theme: #0A192F navy backdrop, #F5A623 gold border
+            f:SetBackdropColor(0.039, 0.098, 0.184, 0.97)
+            f:SetBackdropBorderColor(0.961, 0.651, 0.137, 1.0)
         end)
     end
+end
+
+local function StyleThickOutlineTitle(fs, text)
+    if type(fs) ~= "table" or not fs.SetText then return end
+    local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    if type(fs.GetFont) == "function" then
+        local okF, p = pcall(fs.GetFont, fs)
+        if okF and type(p) == "string" and p ~= "" then fontPath = p end
+    end
+    if type(fs.SetFont) == "function" then
+        pcall(fs.SetFont, fs, fontPath, 15, "THICKOUTLINE")
+    end
+    fs:SetText(tostring(text or ""))
+end
+
+local STANDING_LABELS = {
+    [1] = "Hated", [2] = "Hostile", [3] = "Unfriendly", [4] = "Neutral",
+    [5] = "Friendly", [6] = "Honored", [7] = "Revered", [8] = "Exalted",
+}
+
+local STANDING_RANK_BY_NAME = {
+    hated = 1, hostile = 2, unfriendly = 3, neutral = 4,
+    friendly = 5, honored = 6, revered = 7, exalted = 8,
+}
+
+local function GetPlayerFactionStandingSafe(factionName)
+    if type(factionName) ~= "string" or factionName == "" then return nil, nil end
+    local wantLow = string.lower(factionName)
+    if type(C_Reputation) == "table" and type(C_Reputation.GetNumFactions) == "function" and type(C_Reputation.GetFactionDataByIndex) == "function" then
+        local okN, num = pcall(C_Reputation.GetNumFactions)
+        if okN and type(num) == "number" and num > 0 then
+            for i = 1, num do
+                local okD, data = pcall(C_Reputation.GetFactionDataByIndex, i)
+                if okD and type(data) == "table" and type(data.name) == "string" then
+                    local low = string.lower(data.name)
+                    if low == wantLow or string.find(low, wantLow, 1, true) then
+                        local sid = tonumber(data.reaction) or 4
+                        return STANDING_LABELS[sid] or "Neutral", sid
+                    end
+                end
+            end
+        end
+    end
+    if type(GetNumFactions) == "function" and type(GetFactionInfo) == "function" then
+        local okN, num = pcall(GetNumFactions)
+        if okN and type(num) == "number" and num > 0 then
+            for i = 1, num do
+                local okF, fName, _, standingID = pcall(GetFactionInfo, i)
+                if okF and type(fName) == "string" then
+                    local low = string.lower(fName)
+                    if low == wantLow or string.find(low, wantLow, 1, true) then
+                        local sid = tonumber(standingID) or 4
+                        return STANDING_LABELS[sid] or "Neutral", sid
+                    end
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
+local function ParseRepFactionAndStanding(repNote, vendorSubzone, currency)
+    if type(repNote) == "string" and repNote ~= "" then
+        local fPart, sPart = string.match(repNote, "^(.-)%s*%-%s*(Neutral|Friendly|Honored|Revered|Exalted)")
+        if fPart and sPart then
+            return (string.gsub(fPart, "^%s*(.-)%s*$", "%1")), sPart
+        end
+        if string.find(repNote, "Durotar Supply and Logistics", 1, true) then
+            return "Durotar Supply and Logistics", "Neutral–Exalted"
+        elseif string.find(repNote, "Azeroth Commerce Authority", 1, true) then
+            return "Azeroth Commerce Authority", "Neutral–Exalted"
+        elseif string.find(repNote, "Guardians of Hyjal", 1, true) then
+            return "Guardians of Hyjal", "Friendly–Exalted"
+        elseif string.find(repNote, "Nightclaw Druids", 1, true) then
+            return "Nightclaw Druids", "Friendly–Exalted"
+        elseif string.find(repNote, "Thorium Brotherhood", 1, true) then
+            return "Thorium Brotherhood", "Friendly–Exalted"
+        elseif string.find(repNote, "Timbermaw Hold", 1, true) then
+            return "Timbermaw Hold", "Friendly–Revered"
+        elseif string.find(repNote, "Tarnished Undermine Real", 1, true) then
+            return "Tarnished Undermine Real", "Neutral"
+        end
+    end
+    if type(vendorSubzone) == "string" and vendorSubzone ~= "" then
+        if string.find(vendorSubzone, "Durotar Supply", 1, true) then return "Durotar Supply and Logistics", "Neutral–Exalted" end
+        if string.find(vendorSubzone, "Azeroth Commerce", 1, true) then return "Azeroth Commerce Authority", "Neutral–Exalted" end
+    end
+    if type(currency) == "string" and string.find(currency, "Undermine Real", 1, true) then
+        return "Tarnished Undermine Real", "Neutral"
+    end
+    return nil, nil
+end
+
+-- Build unified faction-separated Reputation & Currency Recipe catalog (merges PM.REPUTATION_RECIPES + VRA rep/Favor hubs)
+function PM:BuildReputationRecipeCatalog()
+    local _, playerFaction = NS:GetContextKeys()
+    local list = {}
+    local seen = {}
+
+    local function addEntry(e)
+        if type(e) ~= "table" or not e.name then return end
+        local prof = NormalizeProf(e.prof) or tostring(e.prof or "Other")
+        local rKey = NormalizeRecipeKey(e.name) or tostring(e.name)
+        local repF = tostring(e.repFaction or "Reputation")
+        local dedup = rKey .. "::" .. prof .. "::" .. string.lower(repF)
+        if seen[dedup] then return end
+        seen[dedup] = true
+        table.insert(list, {
+            key = rKey,
+            name = tostring(e.name),
+            prof = prof,
+            reqSkill = tonumber(e.reqSkill) or 0,
+            itemID = tonumber(e.itemID),
+            spellID = tonumber(e.spellID),
+            repFaction = repF,
+            repStanding = tostring(e.repStanding or "Neutral"),
+            cost = tostring(e.cost or e.currency or "Gold"),
+            npc = tostring(e.npc or "Quartermaster"),
+            zone = tostring(e.zone or "Azeroth"),
+            subzone = e.subzone,
+            x = tonumber(e.x),
+            y = tonumber(e.y),
+            note = e.note,
+            sourceType = "vendor",
+            sourceLabel = "Reputation",
+        })
+    end
+
+    -- 1. Curated PM.REPUTATION_RECIPES filtered by active player faction
+    if type(PM.REPUTATION_RECIPES) == "table" then
+        for _, r in ipairs(PM.REPUTATION_RECIPES) do
+            if type(r) == "table" then
+                local f = r.faction or "Neutral"
+                if f == "Neutral" or not playerFaction or f == playerFaction then
+                    addEntry(r)
+                end
+            end
+        end
+    end
+
+    -- 2. Dynamically pull Merchant's Favor, Tarnished Undermine Real & Reputation vendors from VendorRecipeAlert
+    local VRA = NS and NS.VendorRecipeAlert
+    if type(VRA) == "table" and type(VRA.VENDORS_BY_FACTION) == "table" then
+        local buckets = { "Neutral" }
+        if playerFaction == "Horde" or playerFaction == "Alliance" then
+            table.insert(buckets, 1, playerFaction)
+        end
+        for _, bKey in ipairs(buckets) do
+            local bucket = VRA.VENDORS_BY_FACTION[bKey]
+            if type(bucket) == "table" then
+                for _, vData in pairs(bucket) do
+                    if type(vData) == "table" and type(vData.recipes) == "table" then
+                        local vRepF, vRepS = ParseRepFactionAndStanding(vData.repNote, vData.subzone, vData.currency)
+                        for _, rec in ipairs(vData.recipes) do
+                            if type(rec) == "table" and rec.name then
+                                local rRepF, rRepS = ParseRepFactionAndStanding(rec.repNote, vData.subzone, rec.currency or vData.currency)
+                                local finalRepF = rRepF or vRepF
+                                local finalRepS = rRepS or vRepS
+                                if finalRepF or rec.currency or vData.isFavorHub then
+                                    addEntry({
+                                        name = rec.name,
+                                        prof = rec.prof or vData.prof,
+                                        reqSkill = rec.reqSkill,
+                                        itemID = rec.itemID,
+                                        spellID = rec.spellID,
+                                        repFaction = finalRepF or (vData.subzone or "Merchant's Favor"),
+                                        repStanding = finalRepS or "Neutral",
+                                        cost = rec.currency or vData.currency or "Gold",
+                                        npc = vData.name,
+                                        zone = vData.zone,
+                                        subzone = vData.subzone,
+                                        x = vData.x,
+                                        y = vData.y,
+                                        note = rec.repNote or vData.repNote,
+                                    })
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    table.sort(list, function(a, b)
+        if a.repFaction ~= b.repFaction then return a.repFaction < b.repFaction end
+        if a.prof ~= b.prof then return a.prof < b.prof end
+        if a.reqSkill ~= b.reqSkill then return a.reqSkill < b.reqSkill end
+        return string.lower(a.name) < string.lower(b.name)
+    end)
+
+    return list
 end
 
 local function FitBtnText(btn, text, pad)
@@ -1012,19 +1281,27 @@ function PM:OpenTrainerQuestMatrix(initialProf)
 
         -- Footer
         local vendorBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        vendorBtn:SetSize(132, 24)
+        vendorBtn:SetSize(114, 24)
         vendorBtn:SetPoint("BOTTOMLEFT", 14, 12)
-        FitBtnText(vendorBtn, "Vendor Matrix", 6)
+        FitBtnText(vendorBtn, "Vendor Matrix", 4)
         vendorBtn:SetScript("OnClick", function()
             if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
                 NS.VendorRecipeAlert:OpenRecipeMatrix()
             end
         end)
 
+        local repBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        repBtn:SetSize(102, 24)
+        repBtn:SetPoint("LEFT", vendorBtn, "RIGHT", 6, 0)
+        FitBtnText(repBtn, "Rep Recipes", 4)
+        repBtn:SetScript("OnClick", function()
+            PM:OpenReputationMatrix(PM.tqProfFilter ~= "ALL" and PM.tqProfFilter or nil)
+        end)
+
         local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hubBtn:SetSize(112, 24)
-        hubBtn:SetPoint("LEFT", vendorBtn, "RIGHT", 6, 0)
-        FitBtnText(hubBtn, "Matrices Hub", 6)
+        hubBtn:SetSize(102, 24)
+        hubBtn:SetPoint("LEFT", repBtn, "RIGHT", 6, 0)
+        FitBtnText(hubBtn, "Matrices Hub", 4)
         hubBtn:SetScript("OnClick", function()
             if NS.OpenMatricesHub then NS:OpenMatricesHub() end
         end)
@@ -1533,17 +1810,25 @@ function PM:OpenMasterMatrix(initialProfOpt)
 
         -- Footer
         local tqBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        tqBtn:SetSize(134, 24)
+        tqBtn:SetSize(118, 24)
         tqBtn:SetPoint("BOTTOMLEFT", 14, 12)
-        FitBtnText(tqBtn, "Trainer & Quest", 6)
+        FitBtnText(tqBtn, "Trainer & Quest", 4)
         tqBtn:SetScript("OnClick", function()
             PM:OpenTrainerQuestMatrix(PM.masterSelectedProf)
         end)
 
+        local repBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        repBtn:SetSize(102, 24)
+        repBtn:SetPoint("LEFT", tqBtn, "RIGHT", 6, 0)
+        FitBtnText(repBtn, "Rep Recipes", 4)
+        repBtn:SetScript("OnClick", function()
+            PM:OpenReputationMatrix(PM.masterSelectedProf)
+        end)
+
         local vendBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        vendBtn:SetSize(120, 24)
-        vendBtn:SetPoint("LEFT", tqBtn, "RIGHT", 6, 0)
-        FitBtnText(vendBtn, "Vendor Matrix", 6)
+        vendBtn:SetSize(106, 24)
+        vendBtn:SetPoint("LEFT", repBtn, "RIGHT", 6, 0)
+        FitBtnText(vendBtn, "Vendor Matrix", 4)
         vendBtn:SetScript("OnClick", function()
             if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
                 NS.VendorRecipeAlert:OpenRecipeMatrix()
@@ -2256,7 +2541,423 @@ function PM:RefreshMasterMatrix()
 end
 
 -- ============================================================
--- 3. NATIVE PROFESSION WINDOW DEEP-DIVE BUTTON (100% NIL-SAFE & TOS)
+-- 3. REPUTATION RECIPE MATRIX (Blizzard Blue & Gold #0A192F / #F5A623)
+-- ============================================================
+
+function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("reputation")
+    end
+    if initialProfOpt then
+        PM.repProfFilter = NormalizeProf(initialProfOpt) or "ALL"
+    end
+    if type(initialFactionOpt) == "string" and initialFactionOpt ~= "" then
+        PM.repFactionFilter = initialFactionOpt
+    end
+    if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ScanOpenTradeSkill then
+        pcall(NS.VendorRecipeAlert.ScanOpenTradeSkill, NS.VendorRecipeAlert)
+    end
+
+    if not PM.repFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEngineRepRecipeMatrixFrame", UIParent, template)
+        f:SetSize(768, 554)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(129)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBlueGoldBackdrop(f)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineRepRecipeMatrixFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(46)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623Reputation Recipe Matrix|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        if sub.SetWordWrap then sub:SetWordWrap(false) end
+        f.subtitle = sub
+
+        -- Top Filter Bar (y = -56, zero overlap)
+        local facBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        facBtn:SetSize(214, 22)
+        facBtn:SetPoint("TOPLEFT", 14, -56)
+        facBtn:SetScript("OnClick", function()
+            local cat = PM:BuildReputationRecipeCatalog()
+            local facs = { "ALL" }
+            local seenF = { ALL = true }
+            for _, rec in ipairs(cat) do
+                if rec.repFaction and not seenF[rec.repFaction] then
+                    seenF[rec.repFaction] = true
+                    table.insert(facs, rec.repFaction)
+                end
+            end
+            local nextIdx = 1
+            for i, v in ipairs(facs) do
+                if v == PM.repFactionFilter then
+                    nextIdx = (i % #facs) + 1
+                    break
+                end
+            end
+            PM.repFactionFilter = facs[nextIdx] or "ALL"
+            PM:RefreshReputationMatrix()
+        end)
+        f.facBtn = facBtn
+
+        local profBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        profBtn:SetSize(142, 22)
+        profBtn:SetPoint("LEFT", facBtn, "RIGHT", 6, 0)
+        profBtn:SetScript("OnClick", function()
+            local cycle = { "ALL" }
+            for _, p in ipairs(TRACKED_PROFS) do table.insert(cycle, p) end
+            local nextIdx = 1
+            for i, v in ipairs(cycle) do
+                if v == PM.repProfFilter then
+                    nextIdx = (i % #cycle) + 1
+                    break
+                end
+            end
+            PM.repProfFilter = cycle[nextIdx] or "ALL"
+            PM:RefreshReputationMatrix()
+        end)
+        f.profBtn = profBtn
+
+        local unkBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        unkBtn:SetSize(134, 22)
+        unkBtn:SetPoint("LEFT", profBtn, "RIGHT", 6, 0)
+        unkBtn:SetScript("OnClick", function()
+            PM.repOnlyUnlearned = not PM.repOnlyUnlearned
+            PM:RefreshReputationMatrix()
+        end)
+        f.unkBtn = unkBtn
+
+        local masterBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        masterBtn:SetSize(142, 22)
+        masterBtn:SetPoint("TOPRIGHT", -14, -56)
+        FitBtnText(masterBtn, "Master Prof Matrix", 4)
+        masterBtn:SetScript("OnClick", function()
+            PM:OpenMasterMatrix(PM.repProfFilter ~= "ALL" and PM.repProfFilter or nil)
+        end)
+
+        -- Column Header
+        local colH = CreateFrame("Frame", nil, f)
+        colH:SetPoint("TOPLEFT", 14, -84)
+        colH:SetPoint("TOPRIGHT", -38, -84)
+        colH:SetHeight(24)
+        local chBg = colH:CreateTexture(nil, "BACKGROUND")
+        chBg:SetAllPoints(colH)
+        if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.98) end
+
+        local cols = {
+            { x = 8,   w = 212, lbl = "Recipe (Req Skill)" },
+            { x = 224, w = 82,  lbl = "Prof" },
+            { x = 310, w = 186, lbl = "Faction & Standing Gate" },
+            { x = 500, w = 122, lbl = "Cost / Currency" },
+            { x = 626, w = 86,  lbl = "Status" },
+        }
+        for _, cDef in ipairs(cols) do
+            local h = colH:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            h:SetPoint("LEFT", colH, "LEFT", cDef.x, 0)
+            h:SetWidth(cDef.w)
+            h:SetJustifyH(cDef.lbl == "Status" and "CENTER" or "LEFT")
+            h:SetText("|cfff5a623" .. cDef.lbl .. "|r")
+        end
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineRepRecipeMatrixScroll", f, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", colH, "BOTTOMLEFT", 0, -4)
+        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        f.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(716, 380)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        -- Footer Navigation
+        local vendBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        vendBtn:SetSize(112, 24)
+        vendBtn:SetPoint("BOTTOMLEFT", 14, 12)
+        FitBtnText(vendBtn, "Vendor Matrix", 4)
+        vendBtn:SetScript("OnClick", function()
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+                NS.VendorRecipeAlert:OpenRecipeMatrix()
+            end
+        end)
+
+        local tqBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        tqBtn:SetSize(114, 24)
+        tqBtn:SetPoint("LEFT", vendBtn, "RIGHT", 6, 0)
+        FitBtnText(tqBtn, "Trainer & Quest", 4)
+        tqBtn:SetScript("OnClick", function()
+            PM:OpenTrainerQuestMatrix(PM.repProfFilter ~= "ALL" and PM.repProfFilter or nil)
+        end)
+
+        local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hubBtn:SetSize(98, 24)
+        hubBtn:SetPoint("LEFT", tqBtn, "RIGHT", 6, 0)
+        FitBtnText(hubBtn, "Matrices Hub", 4)
+        hubBtn:SetScript("OnClick", function()
+            if NS.OpenMatricesHub then NS:OpenMatricesHub() end
+        end)
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(84, 24)
+        closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
+        FitBtnText(closeFoot, "Close", 6)
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        footTxt:SetPoint("LEFT", hubBtn, "RIGHT", 8, 0)
+        footTxt:SetPoint("RIGHT", closeFoot, "LEFT", -8, 0)
+        footTxt:SetJustifyH("CENTER")
+        if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
+        f.footTxt = footTxt
+
+        PM.repFrame = f
+    end
+
+    PM:RefreshReputationMatrix()
+    PM.repFrame:Show()
+    PM.repFrame:Raise()
+end
+
+function PM:ToggleReputationMatrix(initialProfOpt, initialFactionOpt)
+    if PM.repFrame and PM.repFrame.IsShown and PM.repFrame:IsShown() then
+        PM.repFrame:Hide()
+    else
+        PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
+    end
+end
+
+function PM:RefreshReputationMatrix()
+    local f = PM.repFrame
+    if type(f) ~= "table" or not f.scrollChild then return end
+
+    local realm, faction = NS:GetContextKeys()
+    local playerName = (C and type(C.GetPlayerName) == "function") and C.GetPlayerName() or "Player"
+    local playerProfs = GetCharacterAllProfessionsSafe(nil, playerName)
+    local okCat, catalog = pcall(PM.BuildReputationRecipeCatalog, PM)
+    if not okCat or type(catalog) ~= "table" then catalog = {} end
+
+    -- Reset faction filter if active faction doesn't exist for this player's Horde/Alliance side
+    if PM.repFactionFilter ~= "ALL" then
+        local foundFac = false
+        for _, rec in ipairs(catalog) do
+            if rec.repFaction == PM.repFactionFilter then
+                foundFac = true
+                break
+            end
+        end
+        if not foundFac then PM.repFactionFilter = "ALL" end
+    end
+
+    FitBtnText(f.facBtn, PM.repFactionFilter == "ALL" and "Faction: All Reputations" or ("Fac: " .. PM.repFactionFilter), 4)
+    FitBtnText(f.profBtn, PM.repProfFilter == "ALL" and "Prof: All Profs" or ("Prof: " .. PM.repProfFilter), 4)
+    FitBtnText(f.unkBtn, PM.repOnlyUnlearned and "|cff00ff00Filter: Unlearned|r" or "Filter: All Recipes", 4)
+
+    local standingCache = {}
+    local function getStanding(facName)
+        if standingCache[facName] == nil then
+            local lbl, sid = GetPlayerFactionStandingSafe(facName)
+            standingCache[facName] = { lbl = lbl, sid = sid }
+        end
+        return standingCache[facName].lbl, standingCache[facName].sid
+    end
+
+    local child = f.scrollChild
+    local rowUsed = 0
+    local curY = 2
+    local knownCnt, missingCnt = 0, 0
+
+    for _, rec in ipairs(catalog) do
+        local facMatch = (PM.repFactionFilter == "ALL") or (rec.repFaction == PM.repFactionFilter)
+        local profMatch = (PM.repProfFilter == "ALL") or (rec.prof == PM.repProfFilter)
+        if facMatch and profMatch then
+            local state, locLabel = PM:GetRecipeStatusForChar(playerName, rec)
+            if state == "known" then knownCnt = knownCnt + 1 else missingCnt = missingCnt + 1 end
+
+            if (not PM.repOnlyUnlearned) or state ~= "known" then
+                rowUsed = rowUsed + 1
+                local row = f.rows[rowUsed]
+                if not row then
+                    row = CreateFrame("Button", nil, child)
+                    row:SetHeight(28)
+
+                    local bg = row:CreateTexture(nil, "BACKGROUND")
+                    bg:SetAllPoints(row)
+                    row.bg = bg
+
+                    local hl = row:CreateTexture(nil, "HIGHLIGHT")
+                    hl:SetAllPoints(row)
+                    if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.42, 0.78, 0.30) end
+
+                    local rName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rName:SetPoint("LEFT", row, "LEFT", 8, 0)
+                    rName:SetWidth(212)
+                    rName:SetJustifyH("LEFT")
+                    if rName.SetWordWrap then rName:SetWordWrap(false) end
+                    if rName.SetMaxLines then rName:SetMaxLines(1) end
+                    row.rName = rName
+
+                    local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                    rProf:SetPoint("LEFT", row, "LEFT", 224, 0)
+                    rProf:SetWidth(82)
+                    rProf:SetJustifyH("LEFT")
+                    if rProf.SetWordWrap then rProf:SetWordWrap(false) end
+                    row.rProf = rProf
+
+                    local rFac = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rFac:SetPoint("LEFT", row, "LEFT", 310, 0)
+                    rFac:SetWidth(186)
+                    rFac:SetJustifyH("LEFT")
+                    if rFac.SetWordWrap then rFac:SetWordWrap(false) end
+                    if rFac.SetMaxLines then rFac:SetMaxLines(1) end
+                    row.rFac = rFac
+
+                    local rCost = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rCost:SetPoint("LEFT", row, "LEFT", 500, 0)
+                    rCost:SetWidth(122)
+                    rCost:SetJustifyH("LEFT")
+                    if rCost.SetWordWrap then rCost:SetWordWrap(false) end
+                    if rCost.SetMaxLines then rCost:SetMaxLines(1) end
+                    row.rCost = rCost
+
+                    local rStat = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rStat:SetPoint("LEFT", row, "LEFT", 626, 0)
+                    rStat:SetWidth(86)
+                    rStat:SetJustifyH("CENTER")
+                    if rStat.SetWordWrap then rStat:SetWordWrap(false) end
+                    row.rStat = rStat
+
+                    row:SetScript("OnEnter", function(self)
+                        if not GameTooltip or type(self.recData) ~= "table" then return end
+                        local d = self.recData
+                        AnchorTooltipOutside(self, PM.repFrame)
+                        GameTooltip:ClearLines()
+                        GameTooltip:AddLine("|cff00aeff" .. tostring(d.name) .. "|r")
+                        GameTooltip:AddLine(string.format("Profession: |cfff5a623%s|r  |  Req Skill: |cffffffff%d|r",
+                            tostring(d.prof), tonumber(d.reqSkill) or 0), 0.9, 0.95, 1.0)
+                        local mySk = tonumber(self.mySkill) or 0
+                        if mySk > 0 then
+                            local skCol = (mySk >= (tonumber(d.reqSkill) or 0)) and "|cff00ff00" or "|cffff9900"
+                            GameTooltip:AddLine(string.format("Your %s Skill: %s%d|r", tostring(d.prof), skCol, mySk), 0.9, 0.95, 1.0)
+                        else
+                            GameTooltip:AddLine("Profession not trained on current character.", 0.72, 0.78, 0.85)
+                        end
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine(string.format("Faction Gate: |cfff5a623%s|r (%s)", tostring(d.repFaction), tostring(d.repStanding)), 1, 0.92, 0.65)
+                        if self.playerStanding then
+                            GameTooltip:AddLine("Your Standing: |cff00ff00" .. tostring(self.playerStanding) .. "|r", 0.8, 1.0, 0.8)
+                        end
+                        GameTooltip:AddLine("Cost / Currency: |cff66ccff" .. tostring(d.cost or "Gold") .. "|r", 0.85, 0.95, 1.0)
+                        local coordStr = (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""
+                        GameTooltip:AddLine(string.format("Quartermaster: |cffffd100%s|r — |cff00aeff%s%s|r",
+                            tostring(d.npc or "Quartermaster"), tostring(d.zone or "Azeroth"), coordStr), 0.9, 0.95, 1.0)
+                        if d.note then
+                            GameTooltip:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85, true)
+                        end
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("Click row to pin quartermaster / hub in Trainer Locator.", 0.25, 0.95, 0.45)
+                        GameTooltip:Show()
+                    end)
+                    row:SetScript("OnLeave", function()
+                        if GameTooltip then GameTooltip:Hide() end
+                    end)
+                    row:SetScript("OnClick", function(self)
+                        if type(self.recData) == "table" then
+                            LocateRecipeTarget(self.recData)
+                        end
+                    end)
+
+                    f.rows[rowUsed] = row
+                end
+
+                local pStandLbl, pStandID = getStanding(rec.repFaction)
+                row.recData = rec
+                row.mySkill = tonumber(playerProfs[rec.prof]) or 0
+                row.playerStanding = pStandLbl
+
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+                row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                if row.bg and row.bg.SetColorTexture then
+                    row.bg:SetColorTexture(0.039, 0.098, 0.184, (rowUsed % 2 == 0) and 0.68 or 0.36)
+                end
+
+                local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
+                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. reqTag)
+                row.rProf:SetText("|cff00aeff" .. tostring(rec.prof) .. "|r")
+
+                local reqStandLow = string.lower(tostring(rec.repStanding or ""))
+                local reqRank = STANDING_RANK_BY_NAME[reqStandLow]
+                local standCol = "|cfff5a623"
+                if reqRank and pStandID then
+                    standCol = (pStandID >= reqRank) and "|cff00ff00" or "|cffff7755"
+                end
+                row.rFac:SetText(string.format("%s%s|r |cffaaaaaa(%s)|r", standCol, tostring(rec.repFaction), tostring(rec.repStanding)))
+                row.rCost:SetText("|cff66ccff" .. tostring(rec.cost or "Gold") .. "|r")
+
+                if state == "known" then
+                    row.rStat:SetText("|cff00ff00Known|r")
+                elseif state == "owned" then
+                    row.rStat:SetText("|cff33dddd" .. tostring(locLabel or "Bag") .. "|r")
+                elseif state == "unknown" then
+                    local mySk = tonumber(playerProfs[rec.prof]) or 0
+                    if mySk >= (tonumber(rec.reqSkill) or 0) and mySk > 0 then
+                        row.rStat:SetText("|cfff5a623Ready|r")
+                    else
+                        row.rStat:SetText("|cffff7755Missing|r")
+                    end
+                else
+                    row.rStat:SetText("|cff999999Unscanned|r")
+                end
+
+                row:Show()
+                curY = curY + 29
+            end
+        end
+    end
+
+    for i = rowUsed + 1, #f.rows do
+        if f.rows[i] and f.rows[i].Hide then f.rows[i]:Hide() end
+    end
+
+    child:SetHeight(math.max(360, curY + 10))
+    if f.scroll and f.scroll.UpdateScrollChildRect then
+        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+
+    f.subtitle:SetText(string.format("%s (%s) — %s | Click any row to pin quartermaster / hub in Trainer Locator.",
+        tostring(realm), tostring(faction), tostring(playerName)))
+    f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cfff5a623%d Left|r (%d shown)", knownCnt, missingCnt, rowUsed))
+end
+
+-- ============================================================
+-- 4. NATIVE PROFESSION WINDOW DEEP-DIVE BUTTONS (100% NIL-SAFE & TOS)
 -- ============================================================
 
 local function DetectOpenProfessionName()
@@ -2299,7 +3000,7 @@ local function AttachButtonToFrame(hostFrame, keyName, xOff, yOff)
         local ok, created = pcall(CreateFrame, "Button", "WOWEngineProfDeepDiveBtn_" .. keyName, hostFrame, "UIPanelButtonTemplate")
         if not ok or not created then return end
         btn = created
-        btn:SetSize(112, 20)
+        btn:SetSize(102, 20)
         FitBtnText(btn, "|cff00aeffMaster Matrix|r", 4)
         btn:SetScript("OnClick", function()
             local activeProf = DetectOpenProfessionName()
@@ -2308,7 +3009,7 @@ local function AttachButtonToFrame(hostFrame, keyName, xOff, yOff)
         btn:SetScript("OnEnter", function(self)
             if not GameTooltip then return end
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine("|cff00aeffWOWEngine|r |cffffd100Master Profession Matrix|r")
+            GameTooltip:AddLine("|cff00aeffWOWEngine|r |cfff5a623Master Profession Matrix|r")
             GameTooltip:AddLine("Open a deep-dive completionism view across Vendors, Trainers, Quests & Drops for this profession.", 0.85, 0.92, 1.0, true)
             GameTooltip:Show()
         end)
@@ -2324,6 +3025,41 @@ local function AttachButtonToFrame(hostFrame, keyName, xOff, yOff)
         pcall(btn.SetFrameLevel, btn, (hostFrame:GetFrameLevel() or 10) + 5)
     end
     btn:Show()
+
+    -- Secondary docked button: Reputation Recipe Matrix deep-dive for active profession (zero overlap)
+    local repBtn = PM.profWindowRepButtons[keyName]
+    if not repBtn then
+        local okR, createdR = pcall(CreateFrame, "Button", "WOWEngineProfRepBtn_" .. keyName, hostFrame, "UIPanelButtonTemplate")
+        if okR and createdR then
+            repBtn = createdR
+            repBtn:SetSize(88, 20)
+            FitBtnText(repBtn, "|cfff5a623Rep Matrix|r", 4)
+            repBtn:SetScript("OnClick", function()
+                local activeProf = DetectOpenProfessionName()
+                PM:OpenReputationMatrix(activeProf)
+            end)
+            repBtn:SetScript("OnEnter", function(self)
+                if not GameTooltip then return end
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:AddLine("|cff00aeffWOWEngine|r |cfff5a623Reputation Recipe Matrix|r")
+                GameTooltip:AddLine("Inspect faction-gated & Merchant's Favor recipes for this profession and pin quartermasters in Trainer Locator.", 0.85, 0.92, 1.0, true)
+                GameTooltip:Show()
+            end)
+            repBtn:SetScript("OnLeave", function()
+                if GameTooltip then GameTooltip:Hide() end
+            end)
+            PM.profWindowRepButtons[keyName] = repBtn
+        end
+    end
+    if repBtn then
+        repBtn:SetParent(hostFrame)
+        repBtn:ClearAllPoints()
+        repBtn:SetPoint("RIGHT", btn, "LEFT", -4, 0)
+        if repBtn.SetFrameLevel and hostFrame.GetFrameLevel then
+            pcall(repBtn.SetFrameLevel, repBtn, (hostFrame:GetFrameLevel() or 10) + 5)
+        end
+        repBtn:Show()
+    end
 end
 
 function PM:AttachProfessionWindowButtons()
@@ -2348,6 +3084,7 @@ function PM:Init()
     pcall(ev.RegisterEvent, ev, "ADDON_LOADED")
     pcall(ev.RegisterEvent, ev, "NEW_RECIPE_LEARNED")
     pcall(ev.RegisterEvent, ev, "QUEST_TURNED_IN")
+    pcall(ev.RegisterEvent, ev, "UPDATE_FACTION")
     ev:SetScript("OnEvent", function(_, event, arg1)
         pcall(function()
             if event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then
@@ -2356,12 +3093,15 @@ function PM:Init()
                 if arg1 == "Blizzard_Professions" or arg1 == "Blizzard_TradeSkillUI" or arg1 == "Blizzard_CraftUI" then
                     PM:AttachProfessionWindowButtons()
                 end
-            elseif event == "NEW_RECIPE_LEARNED" or event == "QUEST_TURNED_IN" then
+            elseif event == "NEW_RECIPE_LEARNED" or event == "QUEST_TURNED_IN" or event == "UPDATE_FACTION" then
                 if PM.tqFrame and PM.tqFrame.IsShown and PM.tqFrame:IsShown() then
                     PM:RefreshTrainerQuestMatrix()
                 end
                 if PM.masterFrame and PM.masterFrame.IsShown and PM.masterFrame:IsShown() then
                     PM:RefreshMasterMatrix()
+                end
+                if PM.repFrame and PM.repFrame.IsShown and PM.repFrame:IsShown() then
+                    PM:RefreshReputationMatrix()
                 end
             end
         end)

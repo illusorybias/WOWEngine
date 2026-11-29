@@ -1160,11 +1160,11 @@ local function InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassI
         end
     end
 
-    -- 1b. Check ProfessionMatrices catalogs (covers Drop / Quest / Trainer recipes like Rare drops)
+    -- 1b. Check ProfessionMatrices catalogs (covers Reputation / Drop / Quest / Trainer recipes)
     local PM = NS and NS.ProfessionMatrices
     if type(PM) == "table" then
         local numID = tonumber(itemID)
-        for _, listKey in ipairs({ "DROP_RECIPES", "QUEST_RECIPES", "TRAINER_RECIPES" }) do
+        for _, listKey in ipairs({ "REPUTATION_RECIPES", "DROP_RECIPES", "QUEST_RECIPES", "TRAINER_RECIPES" }) do
             local tbl = PM[listKey]
             if type(tbl) == "table" then
                 for _, entry in ipairs(tbl) do
@@ -1174,7 +1174,8 @@ local function InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassI
                         local matchKey = (strippedKey and eKey and eKey == strippedKey)
                         if matchID or matchKey then
                             local canon = KNOWN_PROFS_LOWER[string.lower(C.Trim(tostring(entry.prof)))]
-                            if canon then return canon, tonumber(entry.reqSkill) end
+                            local repTag = entry.repFaction and (tostring(entry.repFaction) .. " - " .. tostring(entry.repStanding or "Neutral")) or nil
+                            if canon then return canon, tonumber(entry.reqSkill), repTag end
                         end
                     end
                 end
@@ -1287,6 +1288,7 @@ function MR:InspectRecipeItem(bag, slot, itemLink, itemID, bagQuality)
 
     local reqProf = nil
     local reqSkill = nil
+    local repGate = nil
     local alreadyKnownBySelf = false
     local knownConst = ITEM_SPELL_KNOWN and string.lower(ITEM_SPELL_KNOWN) or "already known"
 
@@ -1302,6 +1304,7 @@ function MR:InspectRecipeItem(bag, slot, itemLink, itemID, bagQuality)
         end
         -- Match "Requires Tailoring (250)", "Requires: Leatherworking (180)", OR direct "Leatherworking (180)"
         local hasRequires = (string.find(low, "requires", 1, true) ~= nil)
+        local matchedProf = false
         for pLow, pCanon in pairs(KNOWN_PROFS_LOWER) do
             local sPos = string.find(low, pLow, 1, true)
             if sPos then
@@ -1310,8 +1313,17 @@ function MR:InspectRecipeItem(bag, slot, itemLink, itemID, bagQuality)
                 if hasRequires or parsedNum then
                     reqProf = pCanon
                     if parsedNum then reqSkill = parsedNum end
+                    matchedProf = true
                     break
                 end
+            end
+        end
+        -- Capture faction/reputation gate tag cleanly (never drops or blocks profession evaluation)
+        if not matchedProf and hasRequires then
+            local repMatch = string.match(clean, "[Rr]equires:?%s*(.+%-%s*[A-Za-z]+)%s*$")
+            if repMatch and (string.find(low, "friendly", 1, true) or string.find(low, "honored", 1, true)
+                or string.find(low, "revered", 1, true) or string.find(low, "exalted", 1, true)) then
+                repGate = C.Trim(repMatch)
             end
         end
         return false
@@ -1329,9 +1341,18 @@ function MR:InspectRecipeItem(bag, slot, itemLink, itemID, bagQuality)
     end
 
     local fullKey, strippedKey = NormalizeRecipeNameKeys(itemName)
-    local inferredProf, inferredSkill = InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassID, itemID, strippedKey)
+    local inferredProf, inferredSkill, inferredRep = InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassID, itemID, strippedKey)
     reqProf = reqProf or inferredProf
     reqSkill = tonumber(reqSkill) or tonumber(inferredSkill) or 1
+    repGate = repGate or inferredRep
+    if not repGate and NS and type(NS.VendorRecipeAlert) == "table" then
+        local VRA = NS.VendorRecipeAlert
+        local vMeta = (tonumber(itemID) and type(VRA.RECIPE_META_BY_ITEM_ID) == "table" and VRA.RECIPE_META_BY_ITEM_ID[tonumber(itemID)])
+            or (strippedKey and type(VRA.RECIPE_META_BY_KEY) == "table" and VRA.RECIPE_META_BY_KEY[strippedKey]) or nil
+        if type(vMeta) == "table" and type(vMeta.repNote) == "string" and vMeta.repNote ~= "" and vMeta.repNote ~= "Limited Supply" then
+            repGate = vMeta.repNote
+        end
+    end
     if not reqProf and itemID then
         C.RequestLoadItemDataByID(itemID)
     end
@@ -1345,6 +1366,7 @@ function MR:InspectRecipeItem(bag, slot, itemLink, itemID, bagQuality)
         subClassID = subClassID,
         reqProf = reqProf,
         reqSkill = reqSkill,
+        repGate = repGate,
         alreadyKnownBySelf = alreadyKnownBySelf,
         fullKey = fullKey,
         strippedKey = strippedKey,
@@ -1634,6 +1656,7 @@ function MR:PrintRecipeSortSummary()
     for _, row in ipairs(found) do
         local r = row.rec
         local reqStr = r.reqProf and (r.reqProf .. " " .. tostring(r.reqSkill or 1)) or "Unknown Prof"
+        local repStr = (type(r.repGate) == "string" and r.repGate ~= "") and (" |cfff5a623[Rep: " .. r.repGate .. "]|r") or ""
         local qualTag = (r.quality == 4 and "|cffa335ee[Epic]|r ")
             or (r.quality == 3 and "|cff0070dd[Rare]|r ")
             or (r.quality == 2 and "|cff1eff00[Uncommon]|r ") or ""
@@ -1672,7 +1695,7 @@ function MR:PrintRecipeSortSummary()
             tag = "|cffaaaaaa[KNOWN/OWNED]|r"
             destStr = "No eligible recipient (already known or owned in Bag/Bank)"
         end
-        NS:Print(string.format("  %s %s%s (%s) %s", tag, qualTag, tostring(r.name), reqStr, destStr))
+        NS:Print(string.format("  %s %s%s (%s)%s %s", tag, qualTag, tostring(r.name), reqStr, repStr, destStr))
     end
 end
 

@@ -17,7 +17,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, outdoor zones,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 8
+VRA.CATALOG_REVISION = 9
 
 VRA.VENDORS_BY_FACTION = {
     Horde = {
@@ -584,28 +584,47 @@ VRA.VENDORS_BY_FACTION = {
         },
         ["forever:hyjal_quartermaster"] = {
             npcID = nil, name = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", subzone = "Nordrassil", x = 62.0, y = 24.0,
-            repNote = "WoW Forever Mount Hyjal Endgame Hub — Open Merchant to auto-scan live recipes", isFavorHub = true, recipes = {},
+            repNote = "Guardians of Hyjal Reputation (Friendly–Exalted — Mount Hyjal Craft Notes & Endgame Recipes)", isFavorHub = true,
+            recipes = {
+                { reqSkill = 275, prof = "Alchemy",        name = "Recipe: Elixir of the World Tree",       repNote = "Guardians of Hyjal - Friendly", currency = "5g" },
+                { reqSkill = 285, prof = "Cooking",        name = "Recipe: Nordrassil Moonberry Tart",      repNote = "Guardians of Hyjal - Friendly", currency = "4g" },
+                { reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant Bracer - Hyjal Ward",   repNote = "Guardians of Hyjal - Honored",  currency = "8g" },
+                { reqSkill = 300, prof = "Tailoring",      name = "Pattern: Mantle of the World Tree",      repNote = "Guardians of Hyjal - Revered",  currency = "12g" },
+                { reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Nordrassil Dawnblade",            repNote = "Guardians of Hyjal - Exalted",  currency = "18g" },
+            },
+        },
+        ["forever:nightclaw_quartermaster"] = {
+            npcID = nil, name = "Nightclaw Quartermaster", zone = "Felwood", subzone = "Nightclaw Grove", x = 44.2, y = 58.6,
+            repNote = "Nightclaw Druids Reputation (Friendly–Exalted — WoW Forever)", isFavorHub = true,
+            recipes = {
+                { reqSkill = 240, prof = "Alchemy",        name = "Recipe: Nightclaw Shadow Tonic",         repNote = "Nightclaw Druids - Friendly",   currency = "3g" },
+                { reqSkill = 260, prof = "Leatherworking", name = "Pattern: Nightclaw Stalker Gloves",      repNote = "Nightclaw Druids - Honored",    currency = "6g" },
+                { reqSkill = 275, prof = "Cooking",        name = "Recipe: Moonlit Venison Roast",          repNote = "Nightclaw Druids - Honored",    currency = "4g" },
+                { reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant Cloak - Nightclaw Veil",repNote = "Nightclaw Druids - Revered",    currency = "10g" },
+                { reqSkill = 300, prof = "Leatherworking", name = "Pattern: Nightclaw Fang Vest",           repNote = "Nightclaw Druids - Exalted",    currency = "15g" },
+            },
         },
         -- Reputation & Endgame Recipe Vendors
         [11557] = {
             npcID = 11557, name = "Meilosh", zone = "Felwood", subzone = "Timbermaw Hold", x = 65.7, y = 2.9,
             repNote = "Timbermaw Hold Reputation (Friendly–Revered)",
             recipes = {
-                { itemID = 22392, spellID = 27837, reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant 2H Weapon - Agility", repNote = "Timbermaw Hold - Friendly" },
-                { itemID = 15742, spellID = 17128, reqSkill = 275, prof = "Leatherworking", name = "Pattern: Warbear Harness",             repNote = "Timbermaw Hold - Friendly" },
-                { itemID = 13484, spellID = 17561, reqSkill = 275, prof = "Alchemy",        name = "Recipe: Transmute Earth to Water",     repNote = "Timbermaw Hold - Friendly" },
-                { itemID = 19445, spellID = 23800, reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant Weapon - Agility",    repNote = "Timbermaw Hold - Honored" },
+                { itemID = 22392, spellID = 27837, reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant 2H Weapon - Agility", repNote = "Timbermaw Hold - Friendly", currency = "2g" },
+                { itemID = 15742, spellID = 17128, reqSkill = 275, prof = "Leatherworking", name = "Pattern: Warbear Harness",             repNote = "Timbermaw Hold - Friendly", currency = "2g" },
+                { itemID = 13484, spellID = 17561, reqSkill = 275, prof = "Alchemy",        name = "Recipe: Transmute Earth to Water",     repNote = "Timbermaw Hold - Friendly", currency = "2g" },
+                { itemID = 19445, spellID = 23800, reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant Weapon - Agility",    repNote = "Timbermaw Hold - Honored",  currency = "3g" },
             },
         },
         [12944] = {
-            npcID = 12944, name = "Lokhtos Darkbargainer", zone = "Blackrock Depths", subzone = "The Grim Guzzler", x = 50.0, y = 50.0,
+            npcID = 12944, name = "Lokhtos Darkbargainer", zone = "Blackrock Depths", subzone = "The Grim Guzzler", x = 35.0, y = 84.0,
             repNote = "Thorium Brotherhood Reputation (Friendly–Exalted, inside BRD)",
             recipes = {
-                { itemID = 17049, spellID = 20173, reqSkill = 295, prof = "Blacksmithing",  name = "Plans: Fiery Chain Girdle",                  repNote = "Thorium Brotherhood - Friendly" },
-                { itemID = 18252, spellID = 22726, reqSkill = 285, prof = "Leatherworking", name = "Pattern: Core Armor Kit",                    repNote = "Thorium Brotherhood - Friendly" },
-                { itemID = 17052, spellID = 20876, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Dark Iron Leggings",                  repNote = "Thorium Brotherhood - Honored" },
-                { itemID = 19448, spellID = 23803, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Spirit",    repNote = "Thorium Brotherhood - Honored" },
-                { itemID = 19449, spellID = 22749, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Intellect", repNote = "Thorium Brotherhood - Revered" },
+                { itemID = 17049, spellID = 20173, reqSkill = 295, prof = "Blacksmithing",  name = "Plans: Fiery Chain Girdle",                  repNote = "Thorium Brotherhood - Friendly", currency = "5g" },
+                { itemID = 18252, spellID = 22726, reqSkill = 285, prof = "Leatherworking", name = "Pattern: Core Armor Kit",                    repNote = "Thorium Brotherhood - Friendly", currency = "4g" },
+                { itemID = 17052, spellID = 20876, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Dark Iron Leggings",                  repNote = "Thorium Brotherhood - Honored",  currency = "7g" },
+                { itemID = 19448, spellID = 23803, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Spirit",    repNote = "Thorium Brotherhood - Honored",  currency = "8g" },
+                { itemID = 19449, spellID = 22749, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Intellect", repNote = "Thorium Brotherhood - Revered",  currency = "10g" },
+                { itemID = 17059, spellID = 20890, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Dark Iron Reaver",                    repNote = "Thorium Brotherhood - Exalted",  currency = "15g" },
             },
         },
     },

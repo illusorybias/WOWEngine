@@ -37,10 +37,11 @@ local function PrintHelp()
     NS:Print("|cffffd100/he mode|r - Toggle Multi-Alt Mode (Round-Robin Split vs Priority)")
     NS:Print("|cffffd100/he name|r - Generate IllusoryBias derivative name for current class/profs")
     NS:Print("|cffffd100/hordeship|r [AltName | next | boe] - Stage up to 12 items (bundles all mats for same alt; blocks self-mail)")
-    NS:Print("|cffffd100/he matrices|r - Open Matrices Hub (Vendor, Trainer/Quest, Master Prof, Bags, Waves & Wealth)")
+    NS:Print("|cffffd100/he matrices|r - Open Matrices Hub (Master Prof, Vendor, Trainer/Quest, Reputation, Bags, Waves & Wealth)")
     NS:Print("|cffffd100/he recipes|r [matrix] - Inspect bag recipes by learnable status or open Zone-by-Character Recipe Matrix")
     NS:Print("|cffffd100/he recipematrix|r - Open Zone-by-Character Unlearned Vendor Recipe Matrix")
     NS:Print("|cffffd100/he tqmatrix|r - Open Trainer & Quest Recipe Matrix (trainers, Cooking/First Aid & spec quests)")
+    NS:Print("|cffffd100/he repmatrix|r [prof] - Open Reputation Recipe Matrix (Merchant's Favor, Hyjal, Thorium, Nightclaw, etc.)")
     NS:Print("|cffffd100/he mastermatrix|r [prof] - Open Master Profession Completionism Matrix (Vendors + Trainers + Quests + Drops)")
     NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagstatus|r) - Open Bag Upgrade Priority Matrix (Phase bar-graph view)")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
@@ -283,6 +284,12 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "mastermatrix" or cmd == "profmatrix" or cmd == "completionmatrix" or cmd == "masterprof" then
             if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleMasterMatrix then
                 NS.ProfessionMatrices:ToggleMasterMatrix(rest ~= "" and rest or nil)
+            else
+                NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
+            end
+        elseif cmd == "repmatrix" or cmd == "reputation" or cmd == "reprecipes" or cmd == "rep" then
+            if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleReputationMatrix then
+                NS.ProfessionMatrices:ToggleReputationMatrix(rest ~= "" and rest or nil)
             else
                 NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
             end
@@ -1134,8 +1141,8 @@ function NS:OpenMatricesHub()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
-        f:SetSize(486, 452)
-        f:SetPoint("CENTER", UIParent, "CENTER", 0, 28)
+        f:SetSize(486, 510)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(132)
         f:SetClampedToScreen(true)
@@ -1214,6 +1221,16 @@ function NS:OpenMatricesHub()
                 fn    = function()
                     if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenTrainerQuestMatrix then
                         NS.ProfessionMatrices:OpenTrainerQuestMatrix()
+                    end
+                end,
+            },
+            {
+                title = "Reputation Recipe Matrix (Factions & Merchant's Favor)",
+                desc  = "Durotar Supply/ACA, Guardians of Hyjal, Thorium, Nightclaw & Timbermaw.",
+                btn   = "Open Rep",
+                fn    = function()
+                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenReputationMatrix then
+                        NS.ProfessionMatrices:OpenReputationMatrix()
                     end
                 end,
             },
@@ -1383,6 +1400,11 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             { label = "Trainer & Quest Matrix", fn = function()
                 if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleTrainerQuestMatrix then
                     NS.ProfessionMatrices:ToggleTrainerQuestMatrix()
+                end
+            end },
+            { label = "Reputation Matrix",      fn = function()
+                if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleReputationMatrix then
+                    NS.ProfessionMatrices:ToggleReputationMatrix()
                 end
             end },
             { label = "Map Pins & Range",       fn = function()
