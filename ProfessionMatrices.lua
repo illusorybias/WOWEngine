@@ -9,9 +9,10 @@ PM.masterFrame = nil
 PM.tqProfFilter = "ALL"
 PM.tqSourceFilter = "ALL" -- "ALL", "trainer", "quest"
 PM.tqOnlyUnlearned = true
-PM.masterViewMode = "prof" -- "prof" (By Profession + Drilldown) or "roster" (Across Roster)
+PM.masterViewMode = "prof" -- "prof" (By Profession + Overview/Drilldown) or "roster" (Across Roster)
 PM.masterSelectedProf = nil
 PM.masterSourceFilter = "ALL" -- "ALL", "vendor", "trainer", "quest", "drop"
+PM.masterShowDrill = false
 PM.masterCharPage = 1
 PM.profWindowButtons = {}
 PM.initialized = false
@@ -413,56 +414,64 @@ function PM:BuildTrainerQuestCatalog()
     local seen = {}
 
     -- A. Quest recipes filtered by faction
-    for _, q in ipairs(PM.QUEST_RECIPES) do
-        local f = q.faction or "Neutral"
-        if f == "Neutral" or not faction or f == faction then
-            local key = "quest:" .. (NormalizeRecipeKey(q.name) or tostring(q.name)) .. ":" .. tostring(q.prof or "")
-            if not seen[key] then
-                seen[key] = true
-                table.insert(list, {
-                    key = NormalizeRecipeKey(q.name) or tostring(q.name),
-                    name = tostring(q.name),
-                    prof = NormalizeProf(q.prof) or tostring(q.prof or "Other"),
-                    reqSkill = tonumber(q.reqSkill) or 0,
-                    itemID = tonumber(q.itemID),
-                    spellID = tonumber(q.spellID),
-                    questID = tonumber(q.questID),
-                    sourceType = "quest",
-                    sourceLabel = "Quest",
-                    npc = tostring(q.npc or "Quest Giver"),
-                    questName = q.questName,
-                    zone = tostring(q.zone or "Azeroth"),
-                    x = tonumber(q.x),
-                    y = tonumber(q.y),
-                    note = q.note,
-                })
+    if type(PM.QUEST_RECIPES) == "table" then
+        for _, q in ipairs(PM.QUEST_RECIPES) do
+            if type(q) == "table" and q.name then
+                local f = q.faction or "Neutral"
+                if f == "Neutral" or not faction or f == faction then
+                    local key = "quest:" .. (NormalizeRecipeKey(q.name) or tostring(q.name)) .. ":" .. tostring(q.prof or "")
+                    if not seen[key] then
+                        seen[key] = true
+                        table.insert(list, {
+                            key = NormalizeRecipeKey(q.name) or tostring(q.name),
+                            name = tostring(q.name),
+                            prof = NormalizeProf(q.prof) or tostring(q.prof or "Other"),
+                            reqSkill = tonumber(q.reqSkill) or 0,
+                            itemID = tonumber(q.itemID),
+                            spellID = tonumber(q.spellID),
+                            questID = tonumber(q.questID),
+                            sourceType = "quest",
+                            sourceLabel = "Quest",
+                            npc = tostring(q.npc or "Quest Giver"),
+                            questName = q.questName,
+                            zone = tostring(q.zone or "Azeroth"),
+                            x = tonumber(q.x),
+                            y = tonumber(q.y),
+                            note = q.note,
+                        })
+                    end
+                end
             end
         end
     end
 
     -- B. Trainer recipes bound to active faction trainers
-    for _, tr in ipairs(PM.TRAINER_RECIPES) do
-        local prof = NormalizeProf(tr.prof) or tostring(tr.prof or "Other")
-        local tPin = GetBestTrainerForProfession(prof, tr.tier, faction)
-        local key = "trainer:" .. (NormalizeRecipeKey(tr.name) or tostring(tr.name)) .. ":" .. prof
-        if not seen[key] then
-            seen[key] = true
-            table.insert(list, {
-                key = NormalizeRecipeKey(tr.name) or tostring(tr.name),
-                name = tostring(tr.name),
-                prof = prof,
-                reqSkill = tonumber(tr.reqSkill) or 0,
-                spellID = tonumber(tr.spellID),
-                tier = tr.tier,
-                sourceType = "trainer",
-                sourceLabel = "Trainer",
-                npc = tostring(tPin.npc or (prof .. " Trainer")),
-                zone = tostring(tPin.zone or "Capital City"),
-                subzone = tPin.subzone,
-                x = tonumber(tPin.x),
-                y = tonumber(tPin.y),
-                note = tr.tier and (tr.tier .. " Trainer") or nil,
-            })
+    if type(PM.TRAINER_RECIPES) == "table" then
+        for _, tr in ipairs(PM.TRAINER_RECIPES) do
+            if type(tr) == "table" and tr.name then
+                local prof = NormalizeProf(tr.prof) or tostring(tr.prof or "Other")
+                local tPin = GetBestTrainerForProfession(prof, tr.tier, faction)
+                local key = "trainer:" .. (NormalizeRecipeKey(tr.name) or tostring(tr.name)) .. ":" .. prof
+                if not seen[key] then
+                    seen[key] = true
+                    table.insert(list, {
+                        key = NormalizeRecipeKey(tr.name) or tostring(tr.name),
+                        name = tostring(tr.name),
+                        prof = prof,
+                        reqSkill = tonumber(tr.reqSkill) or 0,
+                        spellID = tonumber(tr.spellID),
+                        tier = tr.tier,
+                        sourceType = "trainer",
+                        sourceLabel = "Trainer",
+                        npc = tostring((type(tPin) == "table" and tPin.npc) or (prof .. " Trainer")),
+                        zone = tostring((type(tPin) == "table" and tPin.zone) or "Capital City"),
+                        subzone = (type(tPin) == "table") and tPin.subzone or nil,
+                        x = (type(tPin) == "table") and tonumber(tPin.x) or nil,
+                        y = (type(tPin) == "table") and tonumber(tPin.y) or nil,
+                        note = tr.tier and (tr.tier .. " Trainer") or nil,
+                    })
+                end
+            end
         end
     end
 
@@ -566,29 +575,35 @@ function PM:BuildMasterCatalogByProfession()
         end
     end
 
-    -- 2 & 3. Trainers + Quests
-    local tqList = PM:BuildTrainerQuestCatalog()
-    for _, rec in ipairs(tqList) do
-        addRec(rec)
+    -- 2 & 3. Trainers + Quests (nil-safe)
+    local okTQ, tqList = pcall(PM.BuildTrainerQuestCatalog, PM)
+    if okTQ and type(tqList) == "table" then
+        for _, rec in ipairs(tqList) do
+            addRec(rec)
+        end
     end
 
-    -- 4. World / Dungeon / Raid Drops
-    for _, d in ipairs(PM.DROP_RECIPES) do
-        addRec({
-            key = NormalizeRecipeKey(d.name),
-            name = tostring(d.name),
-            prof = d.prof,
-            reqSkill = tonumber(d.reqSkill) or 0,
-            itemID = tonumber(d.itemID),
-            spellID = tonumber(d.spellID),
-            sourceType = "drop",
-            sourceLabel = "Drop",
-            npc = tostring(d.npc or "World / Dungeon Drop"),
-            zone = tostring(d.zone or "Azeroth"),
-            x = tonumber(d.x),
-            y = tonumber(d.y),
-            note = "World / Dungeon Drop",
-        })
+    -- 4. World / Dungeon / Raid Drops & Camps (nil-safe)
+    if type(PM.DROP_RECIPES) == "table" then
+        for _, d in ipairs(PM.DROP_RECIPES) do
+            if type(d) == "table" and d.name then
+                addRec({
+                    key = NormalizeRecipeKey(d.name),
+                    name = tostring(d.name),
+                    prof = d.prof,
+                    reqSkill = tonumber(d.reqSkill) or 0,
+                    itemID = tonumber(d.itemID),
+                    spellID = tonumber(d.spellID),
+                    sourceType = "drop",
+                    sourceLabel = "Drop",
+                    npc = tostring(d.npc or "World / Dungeon Drop"),
+                    zone = tostring(d.zone or "Azeroth"),
+                    x = tonumber(d.x),
+                    y = tonumber(d.y),
+                    note = "World / Dungeon Drop",
+                })
+            end
+        end
     end
 
     for _, p in ipairs(TRACKED_PROFS) do
@@ -1221,11 +1236,15 @@ end
 -- ============================================================
 
 function PM:OpenMasterMatrix(initialProfOpt)
-    NS:CloseOtherMatrices("master")
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("master")
+    end
     local normP = NormalizeProf(initialProfOpt)
     if normP then
         PM.masterViewMode = "prof"
         PM.masterSelectedProf = normP
+        PM.masterSourceFilter = "ALL"
+        PM.masterShowDrill = true
     end
     if NS.Roster and NS.Roster.ScanAll then
         pcall(NS.Roster.ScanAll, NS.Roster, true)
@@ -1277,12 +1296,15 @@ function PM:OpenMasterMatrix(initialProfOpt)
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
 
-        -- Top Bar (y = -56): View Toggle + Source Filter + Roster Pagination
+        -- Top Bar (y = -56): View Toggle + All 4 Sources Drill + All Profs Overview + Roster Pagination (zero overlap)
         local viewBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        viewBtn:SetSize(166, 22)
+        viewBtn:SetSize(148, 22)
         viewBtn:SetPoint("TOPLEFT", 14, -56)
         viewBtn:SetScript("OnClick", function()
             PM.masterViewMode = (PM.masterViewMode == "prof") and "roster" or "prof"
+            if f.scroll and type(f.scroll.SetVerticalScroll) == "function" then
+                pcall(f.scroll.SetVerticalScroll, f.scroll, 0)
+            end
             PM:RefreshMasterMatrix()
         end)
         f.viewBtn = viewBtn
@@ -1290,28 +1312,78 @@ function PM:OpenMasterMatrix(initialProfOpt)
         local srcFilterBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         srcFilterBtn:SetSize(156, 22)
         srcFilterBtn:SetPoint("LEFT", viewBtn, "RIGHT", 6, 0)
-        srcFilterBtn:SetScript("OnClick", function()
-            local order = { "ALL", "vendor", "trainer", "quest", "drop" }
-            local nxt = "ALL"
-            for i, v in ipairs(order) do
-                if v == PM.masterSourceFilter then
-                    nxt = order[(i % #order) + 1]
-                    break
+        srcFilterBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        srcFilterBtn:SetScript("OnClick", function(_, mouseBtn)
+            if mouseBtn == "RightButton" then
+                local order = { "ALL", "vendor", "trainer", "quest", "drop" }
+                local nxt = "ALL"
+                for i, v in ipairs(order) do
+                    if v == PM.masterSourceFilter then
+                        nxt = order[(i % #order) + 1]
+                        break
+                    end
+                end
+                PM.masterSourceFilter = nxt
+                if PM.masterViewMode == "prof" then
+                    PM.masterShowDrill = true
+                end
+            else
+                if PM.masterSourceFilter ~= "ALL" then
+                    -- Clear any single-source filter lock and aggregate all 4 sources immediately
+                    PM.masterSourceFilter = "ALL"
+                    if PM.masterViewMode == "prof" then
+                        PM.masterShowDrill = true
+                    end
+                else
+                    -- Already aggregating all 4 sources: toggle/open the 4-source drill-down in Prof view or refresh Roster
+                    PM.masterSourceFilter = "ALL"
+                    if PM.masterViewMode == "prof" then
+                        PM.masterShowDrill = not PM.masterShowDrill
+                    end
                 end
             end
-            PM.masterSourceFilter = nxt
             PM:RefreshMasterMatrix()
+        end)
+        srcFilterBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            AnchorTooltipOutside(self, PM.masterFrame)
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cff00aeffAll 4 Sources Aggregation & Drill|r")
+            GameTooltip:AddLine("Aggregates Vendors, Trainers, Quests, and World/Dungeon Drops.", 0.9, 0.95, 1.0, true)
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("|cff00ff00Left-Click:|r Clear any single-source lock -> aggregate All 4 Sources & toggle missing-recipe drill list.", 0.85, 1.0, 0.85, true)
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Cycle single-source filter (Vendors / Trainers / Quests / Drops).", 1.0, 0.92, 0.65, true)
+            GameTooltip:Show()
+        end)
+        srcFilterBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
         end)
         f.srcFilterBtn = srcFilterBtn
 
         local clearSelBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        clearSelBtn:SetSize(116, 22)
+        clearSelBtn:SetSize(148, 22)
         clearSelBtn:SetPoint("LEFT", srcFilterBtn, "RIGHT", 6, 0)
         FitBtnText(clearSelBtn, "All Profs Overview", 4)
         clearSelBtn:SetScript("OnClick", function()
+            PM.masterViewMode = "prof"
             PM.masterSelectedProf = nil
             PM.masterSourceFilter = "ALL"
+            PM.masterShowDrill = false
+            if f.scroll and type(f.scroll.SetVerticalScroll) == "function" then
+                pcall(f.scroll.SetVerticalScroll, f.scroll, 0)
+            end
             PM:RefreshMasterMatrix()
+        end)
+        clearSelBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            AnchorTooltipOutside(self, PM.masterFrame)
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cffffd100All Professions Overview|r")
+            GameTooltip:AddLine("Switch to the cross-profession summary showing learned, remaining, and completion % across all professions and all 4 sources.", 0.9, 0.95, 1.0, true)
+            GameTooltip:Show()
+        end)
+        clearSelBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
         end)
         f.clearSelBtn = clearSelBtn
 
@@ -1341,7 +1413,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
         end)
         f.prevAltBtn = prevAltBtn
 
-        -- Column Header A: By Profession (4 Sources + Total %)
+        -- Column Header A: By Profession (Clickable 4-Source Headers + Total %)
         local colProf = CreateFrame("Frame", nil, f)
         colProf:SetPoint("TOPLEFT", 14, -84)
         colProf:SetPoint("TOPRIGHT", -38, -84)
@@ -1352,19 +1424,44 @@ function PM:OpenMasterMatrix(initialProfOpt)
         f.colProf = colProf
 
         local pCols = {
-            { x = 8,   w = 176, lbl = "Profession (Click to Drill Down)" },
-            { x = 192, w = 96,  lbl = "Vendors" },
-            { x = 294, w = 96,  lbl = "Trainers" },
-            { x = 396, w = 96,  lbl = "Quests" },
-            { x = 498, w = 96,  lbl = "Drops" },
-            { x = 602, w = 108, lbl = "Total %" },
+            { x = 8,   w = 176, lbl = "Profession (Click to Drill)", filter = nil },
+            { x = 192, w = 96,  lbl = "Vendors",  filter = "vendor" },
+            { x = 294, w = 96,  lbl = "Trainers", filter = "trainer" },
+            { x = 396, w = 96,  lbl = "Quests",   filter = "quest" },
+            { x = 498, w = 96,  lbl = "Drops",    filter = "drop" },
+            { x = 602, w = 108, lbl = "Total %",  filter = "ALL" },
         }
+        f.colProfBtns = {}
         for _, pc in ipairs(pCols) do
-            local h = colProf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            h:SetPoint("LEFT", colProf, "LEFT", pc.x, 0)
-            h:SetWidth(pc.w)
-            h:SetJustifyH(pc.x == 8 and "LEFT" or "CENTER")
-            h:SetText("|cffffd100" .. pc.lbl .. "|r")
+            if pc.filter then
+                local hb = CreateFrame("Button", nil, colProf)
+                hb:SetPoint("LEFT", colProf, "LEFT", pc.x, 0)
+                hb:SetSize(pc.w, 24)
+                local hl = hb:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetAllPoints(hb)
+                if hl.SetColorTexture then hl:SetColorTexture(0.20, 0.48, 0.85, 0.25) end
+                local h = hb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                h:SetAllPoints(hb)
+                h:SetJustifyH("CENTER")
+                h:SetText("|cffffd100" .. pc.lbl .. "|r")
+                hb.lbl = h
+                hb.baseLabel = pc.lbl
+                hb.filterKey = pc.filter
+                hb:SetScript("OnClick", function()
+                    PM.masterSourceFilter = pc.filter
+                    if pc.filter ~= "ALL" then
+                        PM.masterShowDrill = true
+                    end
+                    PM:RefreshMasterMatrix()
+                end)
+                table.insert(f.colProfBtns, hb)
+            else
+                local h = colProf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                h:SetPoint("LEFT", colProf, "LEFT", pc.x, 0)
+                h:SetWidth(pc.w)
+                h:SetJustifyH("LEFT")
+                h:SetText("|cffffd100" .. pc.lbl .. "|r")
+            end
         end
 
         -- Column Header B: Across Roster (Two-Line Full-Contrast Character Headers)
@@ -1382,6 +1479,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
         hrProf:SetWidth(212)
         hrProf:SetJustifyH("LEFT")
         hrProf:SetText("|cffffd100Profession (All 4 Sources)|r")
+        f.hrProf = hrProf
 
         f.rosterHeaders = {}
         for col = 1, 4 do
@@ -1424,6 +1522,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
         child:SetSize(716, 400)
         scroll:SetScrollChild(child)
         f.scrollChild = child
+        f.summaryRow = nil
         f.profRows = {}
         f.drillRows = {}
         f.rosterRows = {}
@@ -1478,212 +1577,414 @@ end
 
 function PM:RefreshMasterMatrix()
     local f = PM.masterFrame
-    if not f or not f.scrollChild then return end
+    if type(f) ~= "table" or not f.scrollChild then return end
 
     local realm, faction = NS:GetContextKeys()
-    local playerName = C.GetPlayerName and C.GetPlayerName() or "Player"
+    local playerName = (C and type(C.GetPlayerName) == "function") and C.GetPlayerName() or "Player"
     local playerProfs = GetCharacterAllProfessionsSafe(nil, playerName)
-    local byProf = PM:BuildMasterCatalogByProfession()
+    local okCat, byProf = pcall(PM.BuildMasterCatalogByProfession, PM)
+    if not okCat or type(byProf) ~= "table" then byProf = {} end
 
-    local isRoster = (PM.masterViewMode == "roster")
-    FitBtnText(f.viewBtn, isRoster and "|cff00ff00View: Across Roster|r" or "|cff00aeffView: By Profession|r", 6)
-    local srcLabels = { ALL = "All 4 Sources", vendor = "Vendors Only", trainer = "Trainers Only", quest = "Quests Only", drop = "Drops Only" }
-    FitBtnText(f.srcFilterBtn, "Drill: " .. (srcLabels[PM.masterSourceFilter] or "All 4 Sources"), 6)
-
-    if isRoster then
-        f.colProf:Hide()
-        f.colRoster:Show()
-        f.srcFilterBtn:Hide()
-        f.clearSelBtn:Hide()
-        f.prevAltBtn:Show()
-        f.nextAltBtn:Show()
-        f.pageLbl:Show()
-        f.scroll:ClearAllPoints()
-        f.scroll:SetPoint("TOPLEFT", f.colRoster, "BOTTOMLEFT", 0, -4)
-        f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
-    else
-        f.colProf:Show()
-        f.colRoster:Hide()
-        f.srcFilterBtn:Show()
-        f.clearSelBtn:Show()
-        f.prevAltBtn:Hide()
-        f.nextAltBtn:Hide()
-        f.pageLbl:Hide()
-        f.scroll:ClearAllPoints()
-        f.scroll:SetPoint("TOPLEFT", f.colProf, "BOTTOMLEFT", 0, -4)
-        f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+    local activeSrc = PM.masterSourceFilter or "ALL"
+    if activeSrc ~= "ALL" and activeSrc ~= "vendor" and activeSrc ~= "trainer" and activeSrc ~= "quest" and activeSrc ~= "drop" then
+        activeSrc = "ALL"
+        PM.masterSourceFilter = "ALL"
     end
 
-    for _, r in ipairs(f.profRows) do r:Hide() end
-    for _, r in ipairs(f.drillRows) do r:Hide() end
-    for _, r in ipairs(f.rosterRows) do r:Hide() end
+    local isRoster = (PM.masterViewMode == "roster")
+    local isOverview = (not isRoster) and (PM.masterSelectedProf == nil) and (activeSrc == "ALL") and (not PM.masterShowDrill)
+
+    FitBtnText(f.viewBtn, isRoster and "|cff00ff00View: Across Roster|r" or "|cff00aeffView: By Profession|r", 6)
+    local srcShortLabels = { ALL = "All 4 Sources", vendor = "Vendors", trainer = "Trainers", quest = "Quests", drop = "Drops" }
+    if activeSrc == "ALL" then
+        if (not isRoster) and PM.masterShowDrill then
+            FitBtnText(f.srcFilterBtn, "|cff00ff00All 4 Sources [Drill]|r", 4)
+        else
+            FitBtnText(f.srcFilterBtn, "|cff00ff00Drill: All 4 Sources|r", 4)
+        end
+    else
+        FitBtnText(f.srcFilterBtn, "|cffffd100" .. (srcShortLabels[activeSrc] or activeSrc) .. " -> All 4|r", 4)
+    end
+
+    -- Keep All Profs Overview & All 4 Sources always visible in BOTH modes with clear active indicators
+    if f.srcFilterBtn then f.srcFilterBtn:Show() end
+    if f.clearSelBtn then
+        f.clearSelBtn:Show()
+        FitBtnText(f.clearSelBtn, isOverview and "|cff00ff00* All Profs Overview|r" or "|cffffd100All Profs Overview|r", 4)
+    end
+
+    if type(f.colProfBtns) == "table" then
+        for _, hb in ipairs(f.colProfBtns) do
+            if hb and hb.lbl then
+                local isActiveCol = (hb.filterKey == activeSrc)
+                if isActiveCol then
+                    hb.lbl:SetText("|cff00ff00[" .. tostring(hb.baseLabel) .. "]|r")
+                else
+                    hb.lbl:SetText("|cffffd100" .. tostring(hb.baseLabel) .. "|r")
+                end
+            end
+        end
+    end
+
+    if isRoster then
+        if f.colProf then f.colProf:Hide() end
+        if f.colRoster then f.colRoster:Show() end
+        if f.hrProf then
+            f.hrProf:SetText("|cffffd100Profession (" .. (srcShortLabels[activeSrc] or "All 4 Sources") .. ")|r")
+        end
+        if f.prevAltBtn then f.prevAltBtn:Show() end
+        if f.nextAltBtn then f.nextAltBtn:Show() end
+        if f.pageLbl then f.pageLbl:Show() end
+        if f.scroll then
+            f.scroll:ClearAllPoints()
+            f.scroll:SetPoint("TOPLEFT", f.colRoster, "BOTTOMLEFT", 0, -4)
+            f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        end
+    else
+        if f.colProf then f.colProf:Show() end
+        if f.colRoster then f.colRoster:Hide() end
+        if f.prevAltBtn then f.prevAltBtn:Hide() end
+        if f.nextAltBtn then f.nextAltBtn:Hide() end
+        if f.pageLbl then f.pageLbl:Hide() end
+        if f.scroll then
+            f.scroll:ClearAllPoints()
+            f.scroll:SetPoint("TOPLEFT", f.colProf, "BOTTOMLEFT", 0, -4)
+            f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        end
+    end
+
+    if f.summaryRow and f.summaryRow.Hide then f.summaryRow:Hide() end
+    if type(f.profRows) == "table" then
+        for _, r in ipairs(f.profRows) do if r and r.Hide then r:Hide() end end
+    end
+    if type(f.drillRows) == "table" then
+        for _, r in ipairs(f.drillRows) do if r and r.Hide then r:Hide() end end
+    end
+    if type(f.rosterRows) == "table" then
+        for _, r in ipairs(f.rosterRows) do if r and r.Hide then r:Hide() end end
+    end
 
     local child = f.scrollChild
     local curY = 2
 
     if not isRoster then
-        -- BY PROFESSION VIEW (4-source bars + interactive missing-recipe drilldown)
-        local grandKnown, grandTotal = 0, 0
-        local rowIdx = 0
+        -- BY PROFESSION / ALL PROFS OVERVIEW (Cross-Profession Summary Banner + 8 Prof Rows + Optional 4-Source Drill-Down)
+        local aggAll = {
+            vendor  = { k = 0, o = 0, t = 0, miss = {} },
+            trainer = { k = 0, o = 0, t = 0, miss = {} },
+            quest   = { k = 0, o = 0, t = 0, miss = {} },
+            drop    = { k = 0, o = 0, t = 0, miss = {} },
+        }
+        local profComputations = {}
         local drillList = {}
 
         for _, pName in ipairs(TRACKED_PROFS) do
             local pData = byProf[pName]
-            if type(pData) == "table" then
-                rowIdx = rowIdx + 1
-                local stats = {
-                    vendor = { k = 0, o = 0, t = 0, miss = {} },
-                    trainer = { k = 0, o = 0, t = 0, miss = {} },
-                    quest = { k = 0, o = 0, t = 0, miss = {} },
-                    drop = { k = 0, o = 0, t = 0, miss = {} },
-                }
-                local pKnown, pOwned, pTotal = 0, 0, 0
-                local pMissAll = {}
-                for _, rec in ipairs(pData.recipes) do
+            local recList = (type(pData) == "table" and type(pData.recipes) == "table") and pData.recipes or {}
+            local stats = {
+                vendor  = { k = 0, o = 0, t = 0, miss = {} },
+                trainer = { k = 0, o = 0, t = 0, miss = {} },
+                quest   = { k = 0, o = 0, t = 0, miss = {} },
+                drop    = { k = 0, o = 0, t = 0, miss = {} },
+            }
+            local pKnown, pOwned, pTotal = 0, 0, 0
+            local pMissAll = {}
+
+            for _, rec in ipairs(recList) do
+                if type(rec) == "table" then
                     local sKey = rec.sourceType or "vendor"
                     local st = stats[sKey] or stats.vendor
+                    local ag = aggAll[sKey] or aggAll.vendor
                     st.t = st.t + 1
-                    pTotal = pTotal + 1
+                    ag.t = ag.t + 1
                     local state = PM:GetRecipeStatusForChar(playerName, rec)
                     if state == "known" then
                         st.k = st.k + 1
-                        pKnown = pKnown + 1
+                        ag.k = ag.k + 1
                     elseif state == "owned" then
                         st.o = st.o + 1
-                        pOwned = pOwned + 1
+                        ag.o = ag.o + 1
                     else
                         table.insert(st.miss, rec)
-                        table.insert(pMissAll, rec)
+                        table.insert(ag.miss, rec)
                     end
-                end
-                grandKnown = grandKnown + pKnown
-                grandTotal = grandTotal + pTotal
-
-                if PM.masterSelectedProf == pName then
-                    for _, rec in ipairs(pMissAll) do
-                        if PM.masterSourceFilter == "ALL" or rec.sourceType == PM.masterSourceFilter then
-                            table.insert(drillList, rec)
-                        end
-                    end
-                end
-
-                local row = f.profRows[rowIdx]
-                if not row then
-                    row = CreateFrame("Button", nil, child)
-                    row:SetHeight(34)
-
-                    local bg = row:CreateTexture(nil, "BACKGROUND")
-                    bg:SetAllPoints(row)
-                    row.bg = bg
-
-                    local pLbl = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-                    pLbl:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
-                    pLbl:SetWidth(176)
-                    pLbl:SetJustifyH("LEFT")
-                    if pLbl.SetWordWrap then pLbl:SetWordWrap(false) end
-                    row.pLbl = pLbl
-
-                    local pSub = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    pSub:SetPoint("TOPLEFT", pLbl, "BOTTOMLEFT", 0, -1)
-                    pSub:SetWidth(176)
-                    pSub:SetJustifyH("LEFT")
-                    if pSub.SetWordWrap then pSub:SetWordWrap(false) end
-                    row.pSub = pSub
-
-                    row.bars = {
-                        vendor  = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
-                        trainer = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
-                        quest   = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
-                        drop    = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
-                        total   = CreateMiniProgressBar(row, 106, 20, PM.masterFrame),
-                    }
-                    row.bars.vendor:SetPoint("LEFT", row, "LEFT", 192, 0)
-                    row.bars.trainer:SetPoint("LEFT", row, "LEFT", 294, 0)
-                    row.bars.quest:SetPoint("LEFT", row, "LEFT", 396, 0)
-                    row.bars.drop:SetPoint("LEFT", row, "LEFT", 498, 0)
-                    row.bars.total:SetPoint("LEFT", row, "LEFT", 602, 0)
-
-                    f.profRows[rowIdx] = row
-                end
-
-                row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
-                row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
-                local isSel = (PM.masterSelectedProf == pName)
-                if row.bg and row.bg.SetColorTexture then
-                    if isSel then
-                        row.bg:SetColorTexture(0.10, 0.28, 0.54, 0.85)
-                    else
-                        row.bg:SetColorTexture(0.04, 0.10, 0.21, (rowIdx % 2 == 0) and 0.58 or 0.32)
-                    end
-                end
-
-                local mySkill = tonumber(playerProfs[pName]) or 0
-                local selMark = isSel and "|cff00ff00> |r" or ""
-                row.pLbl:SetText(selMark .. "|cffffd100" .. pName .. "|r")
-                row.pSub:SetText(mySkill > 0 and string.format("|cff00ff00Skill %d|r • %d missing", mySkill, #pMissAll) or string.format("|cff888888Not trained|r • %d total", pTotal))
-
-                row:SetScript("OnClick", function()
-                    PM.masterSelectedProf = (PM.masterSelectedProf == pName) and nil or pName
-                    PM:RefreshMasterMatrix()
-                end)
-
-                local function bindSourceBar(bar, sKey, sTitle, st)
-                    SetBarVisual(bar, st.k, st.t, st.o, (st.t > 0) and string.format("|cffffffff%d/%d|r", st.k, st.t) or "|cff666666--|r")
-                    bar.onTip = function()
-                        GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r", pName, sTitle))
-                        GameTooltip:AddLine(string.format("Learned: |cff00ff00%d / %d|r  |  Remaining: |cffffd100%d|r", st.k, st.t, #st.miss), 1, 1, 1)
-                        if #st.miss > 0 then
-                            GameTooltip:AddLine(" ")
-                            GameTooltip:AddLine("Missing Recipes:", 1.0, 0.82, 0.1)
-                            for i = 1, math.min(8, #st.miss) do
-                                local m = st.miss[i]
-                                GameTooltip:AddLine(string.format("  |cffffd100•|r %s (%s — %s)", tostring(m.name), tostring(m.npc or "?"), tostring(m.zone or "?")), 1, 0.95, 0.78)
-                            end
-                            if #st.miss > 8 then
-                                GameTooltip:AddLine(string.format("  ...and %d more", #st.miss - 8), 0.7, 0.7, 0.7)
-                            end
-                            GameTooltip:AddLine(" ")
-                            GameTooltip:AddLine("Click bar to filter drill-down & locate NPCs.", 0.25, 0.95, 0.45)
+                    if activeSrc == "ALL" or sKey == activeSrc then
+                        pTotal = pTotal + 1
+                        if state == "known" then
+                            pKnown = pKnown + 1
+                        elseif state == "owned" then
+                            pOwned = pOwned + 1
                         else
-                            GameTooltip:AddLine("Complete (0 missing)!", 0.2, 1.0, 0.35)
+                            table.insert(pMissAll, rec)
                         end
                     end
-                    bar.onClick = function()
-                        PM.masterSelectedProf = pName
-                        PM.masterSourceFilter = sKey
-                        PM:RefreshMasterMatrix()
+                end
+            end
+
+            table.insert(profComputations, {
+                pName = pName,
+                stats = stats,
+                pKnown = pKnown,
+                pOwned = pOwned,
+                pTotal = pTotal,
+                pMissAll = pMissAll,
+            })
+
+            if PM.masterShowDrill then
+                local profMatches = (PM.masterSelectedProf == nil) or (PM.masterSelectedProf == pName)
+                if profMatches then
+                    for _, rec in ipairs(pMissAll) do
+                        table.insert(drillList, rec)
                     end
                 end
-
-                bindSourceBar(row.bars.vendor,  "vendor",  "Vendor Recipes",  stats.vendor)
-                bindSourceBar(row.bars.trainer, "trainer", "Trainer Recipes", stats.trainer)
-                bindSourceBar(row.bars.quest,   "quest",   "Quest Recipes",   stats.quest)
-                bindSourceBar(row.bars.drop,    "drop",    "World/Dungeon Drops", stats.drop)
-
-                local totPct = (pTotal > 0) and math.floor((((pKnown + pOwned) / pTotal) * 100) + 0.5) or 0
-                SetBarVisual(row.bars.total, pKnown, pTotal, pOwned, string.format("|cffffffff%d%% (%d/%d)|r", totPct, pKnown, pTotal))
-                row.bars.total.onTip = function()
-                    GameTooltip:AddLine(string.format("|cff00aeff%s|r — Master Completion", pName))
-                    GameTooltip:AddLine(string.format("Total: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", pKnown, pTotal, totPct, #pMissAll), 1, 1, 1)
-                    GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d", stats.vendor.k, stats.vendor.t, stats.trainer.k, stats.trainer.t), 0.85, 0.92, 1.0)
-                    GameTooltip:AddLine(string.format("  Quests: %d/%d  |  Drops: %d/%d", stats.quest.k, stats.quest.t, stats.drop.k, stats.drop.t), 0.85, 0.92, 1.0)
-                    GameTooltip:AddLine(" ")
-                    GameTooltip:AddLine("Click to expand missing recipes for " .. pName .. ".", 0.25, 0.95, 0.45)
-                end
-                row.bars.total.onClick = function()
-                    PM.masterSelectedProf = pName
-                    PM.masterSourceFilter = "ALL"
-                    PM:RefreshMasterMatrix()
-                end
-
-                row:Show()
-                curY = curY + 36
             end
         end
 
-        -- Drill-Down Section for Selected Profession (every row wired to Trainer Locator!)
-        if PM.masterSelectedProf then
+        -- Compute cross-profession totals for active source filter (ALL = Vendors + Trainers + Quests + Drops)
+        local grandKnown, grandOwned, grandTotal, grandRemaining = 0, 0, 0, 0
+        for _, sKey in ipairs({ "vendor", "trainer", "quest", "drop" }) do
+            if activeSrc == "ALL" or activeSrc == sKey then
+                local ag = aggAll[sKey]
+                grandKnown = grandKnown + (ag.k or 0)
+                grandOwned = grandOwned + (ag.o or 0)
+                grandTotal = grandTotal + (ag.t or 0)
+                grandRemaining = grandRemaining + #(ag.miss or {})
+            end
+        end
+        local grandPct = (grandTotal > 0) and math.floor((((grandKnown + grandOwned) / grandTotal) * 100) + 0.5) or 0
+
+        -- Top Cross-Profession Summary Row ("ALL PROFESSIONS SUMMARY")
+        if not f.summaryRow then
+            local sr = CreateFrame("Button", nil, child)
+            sr:SetHeight(36)
+            local sBg = sr:CreateTexture(nil, "BACKGROUND")
+            sBg:SetAllPoints(sr)
+            sr.bg = sBg
+
+            local sBorder = sr:CreateTexture(nil, "BORDER")
+            sBorder:SetPoint("BOTTOMLEFT", sr, "BOTTOMLEFT", 0, 0)
+            sBorder:SetPoint("BOTTOMRIGHT", sr, "BOTTOMRIGHT", 0, 0)
+            sBorder:SetHeight(1)
+            if sBorder.SetColorTexture then sBorder:SetColorTexture(0.95, 0.78, 0.18, 0.70) end
+
+            local sLbl = sr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            sLbl:SetPoint("TOPLEFT", sr, "TOPLEFT", 8, -4)
+            sLbl:SetWidth(176)
+            sLbl:SetJustifyH("LEFT")
+            if sLbl.SetWordWrap then sLbl:SetWordWrap(false) end
+            sr.sLbl = sLbl
+
+            local sSub = sr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            sSub:SetPoint("TOPLEFT", sLbl, "BOTTOMLEFT", 0, -1)
+            sSub:SetWidth(176)
+            sSub:SetJustifyH("LEFT")
+            if sSub.SetWordWrap then sSub:SetWordWrap(false) end
+            sr.sSub = sSub
+
+            sr.bars = {
+                vendor  = CreateMiniProgressBar(sr, 94, 20, PM.masterFrame),
+                trainer = CreateMiniProgressBar(sr, 94, 20, PM.masterFrame),
+                quest   = CreateMiniProgressBar(sr, 94, 20, PM.masterFrame),
+                drop    = CreateMiniProgressBar(sr, 94, 20, PM.masterFrame),
+                total   = CreateMiniProgressBar(sr, 106, 20, PM.masterFrame),
+            }
+            sr.bars.vendor:SetPoint("LEFT", sr, "LEFT", 192, 0)
+            sr.bars.trainer:SetPoint("LEFT", sr, "LEFT", 294, 0)
+            sr.bars.quest:SetPoint("LEFT", sr, "LEFT", 396, 0)
+            sr.bars.drop:SetPoint("LEFT", sr, "LEFT", 498, 0)
+            sr.bars.total:SetPoint("LEFT", sr, "LEFT", 602, 0)
+
+            f.summaryRow = sr
+        end
+
+        local sr = f.summaryRow
+        sr:ClearAllPoints()
+        sr:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+        sr:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+        if sr.bg and sr.bg.SetColorTexture then
+            sr.bg:SetColorTexture(0.08, 0.22, 0.44, 0.92)
+        end
+        sr.sLbl:SetText("|cff00aeffALL PROFESSIONS|r |cffffd100(" .. tostring(grandPct) .. "%)|r")
+        sr.sSub:SetText(string.format("|cff00ff00%d learned|r • |cffffd100%d left|r (%s)",
+            grandKnown, grandRemaining, srcShortLabels[activeSrc] or "All 4"))
+        sr:SetScript("OnClick", function()
+            PM.masterSelectedProf = nil
+            PM.masterSourceFilter = "ALL"
+            PM.masterShowDrill = not PM.masterShowDrill
+            PM:RefreshMasterMatrix()
+        end)
+
+        local function bindSummaryBar(bar, sKey, sTitle, ag)
+            SetBarVisual(bar, ag.k, ag.t, ag.o, (ag.t > 0) and string.format("|cffffffff%d/%d|r", ag.k, ag.t) or "|cff666666--|r")
+            bar.onTip = function()
+                local sp = (ag.t > 0) and math.floor((((ag.k + ag.o) / ag.t) * 100) + 0.5) or 0
+                GameTooltip:AddLine("|cff00aeffAll Professions|r — |cffffd100" .. sTitle .. "|r")
+                GameTooltip:AddLine(string.format("Learned: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", ag.k, ag.t, sp, #ag.miss), 1, 1, 1)
+                GameTooltip:AddLine("Click to drill all missing " .. sTitle .. " across professions.", 0.25, 0.95, 0.45)
+            end
+            bar.onClick = function()
+                PM.masterSelectedProf = nil
+                PM.masterSourceFilter = sKey
+                PM.masterShowDrill = true
+                PM:RefreshMasterMatrix()
+            end
+        end
+
+        bindSummaryBar(sr.bars.vendor,  "vendor",  "Vendor Recipes",      aggAll.vendor)
+        bindSummaryBar(sr.bars.trainer, "trainer", "Trainer Recipes",     aggAll.trainer)
+        bindSummaryBar(sr.bars.quest,   "quest",   "Quest Recipes",       aggAll.quest)
+        bindSummaryBar(sr.bars.drop,    "drop",    "World/Dungeon Drops", aggAll.drop)
+
+        SetBarVisual(sr.bars.total, grandKnown, grandTotal, grandOwned, string.format("|cffffffff%d%% (%d/%d)|r", grandPct, grandKnown, grandTotal))
+        sr.bars.total.onTip = function()
+            GameTooltip:AddLine("|cff00aeffAll Professions Overview|r — |cffffd100" .. (srcShortLabels[activeSrc] or "All 4 Sources") .. "|r")
+            GameTooltip:AddLine(string.format("Learned: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", grandKnown, grandTotal, grandPct, grandRemaining), 1, 1, 1)
+            GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d", aggAll.vendor.k, aggAll.vendor.t, aggAll.trainer.k, aggAll.trainer.t), 0.85, 0.92, 1.0)
+            GameTooltip:AddLine(string.format("  Quests: %d/%d  |  Drops: %d/%d", aggAll.quest.k, aggAll.quest.t, aggAll.drop.k, aggAll.drop.t), 0.85, 0.92, 1.0)
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("Click to aggregate All 4 Sources and drill missing recipes.", 0.25, 0.95, 0.45)
+        end
+        sr.bars.total.onClick = function()
+            PM.masterSelectedProf = nil
+            PM.masterSourceFilter = "ALL"
+            PM.masterShowDrill = true
+            PM:RefreshMasterMatrix()
+        end
+
+        sr:Show()
+        curY = curY + 38
+
+        -- Individual Profession Rows
+        for rowIdx, comp in ipairs(profComputations) do
+            local pName = comp.pName
+            local stats = comp.stats
+            local pKnown, pOwned, pTotal = comp.pKnown, comp.pOwned, comp.pTotal
+            local pMissAll = comp.pMissAll
+
+            local row = f.profRows[rowIdx]
+            if not row then
+                row = CreateFrame("Button", nil, child)
+                row:SetHeight(34)
+
+                local bg = row:CreateTexture(nil, "BACKGROUND")
+                bg:SetAllPoints(row)
+                row.bg = bg
+
+                local pLbl = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                pLbl:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
+                pLbl:SetWidth(176)
+                pLbl:SetJustifyH("LEFT")
+                if pLbl.SetWordWrap then pLbl:SetWordWrap(false) end
+                row.pLbl = pLbl
+
+                local pSub = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                pSub:SetPoint("TOPLEFT", pLbl, "BOTTOMLEFT", 0, -1)
+                pSub:SetWidth(176)
+                pSub:SetJustifyH("LEFT")
+                if pSub.SetWordWrap then pSub:SetWordWrap(false) end
+                row.pSub = pSub
+
+                row.bars = {
+                    vendor  = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
+                    trainer = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
+                    quest   = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
+                    drop    = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
+                    total   = CreateMiniProgressBar(row, 106, 20, PM.masterFrame),
+                }
+                row.bars.vendor:SetPoint("LEFT", row, "LEFT", 192, 0)
+                row.bars.trainer:SetPoint("LEFT", row, "LEFT", 294, 0)
+                row.bars.quest:SetPoint("LEFT", row, "LEFT", 396, 0)
+                row.bars.drop:SetPoint("LEFT", row, "LEFT", 498, 0)
+                row.bars.total:SetPoint("LEFT", row, "LEFT", 602, 0)
+
+                f.profRows[rowIdx] = row
+            end
+
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+            row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+            local isSel = (PM.masterSelectedProf == pName)
+            if row.bg and row.bg.SetColorTexture then
+                if isSel then
+                    row.bg:SetColorTexture(0.10, 0.28, 0.54, 0.85)
+                else
+                    row.bg:SetColorTexture(0.04, 0.10, 0.21, (rowIdx % 2 == 0) and 0.58 or 0.32)
+                end
+            end
+
+            local mySkill = tonumber(playerProfs[pName]) or 0
+            local selMark = isSel and "|cff00ff00> |r" or ""
+            row.pLbl:SetText(selMark .. "|cffffd100" .. pName .. "|r")
+            row.pSub:SetText(mySkill > 0 and string.format("|cff00ff00Skill %d|r • %d missing", mySkill, #pMissAll) or string.format("|cff888888Not trained|r • %d left", #pMissAll))
+
+            row:SetScript("OnClick", function()
+                if PM.masterSelectedProf == pName and PM.masterShowDrill then
+                    PM.masterSelectedProf = nil
+                    PM.masterShowDrill = false
+                else
+                    PM.masterSelectedProf = pName
+                    PM.masterShowDrill = true
+                end
+                PM:RefreshMasterMatrix()
+            end)
+
+            local function bindSourceBar(bar, sKey, sTitle, st)
+                SetBarVisual(bar, st.k, st.t, st.o, (st.t > 0) and string.format("|cffffffff%d/%d|r", st.k, st.t) or "|cff666666--|r")
+                bar.onTip = function()
+                    GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r", pName, sTitle))
+                    GameTooltip:AddLine(string.format("Learned: |cff00ff00%d / %d|r  |  Remaining: |cffffd100%d|r", st.k, st.t, #st.miss), 1, 1, 1)
+                    if #st.miss > 0 then
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("Missing Recipes:", 1.0, 0.82, 0.1)
+                        for i = 1, math.min(8, #st.miss) do
+                            local m = st.miss[i]
+                            GameTooltip:AddLine(string.format("  |cffffd100•|r %s (%s — %s)", tostring(m.name), tostring(m.npc or "?"), tostring(m.zone or "?")), 1, 0.95, 0.78)
+                        end
+                        if #st.miss > 8 then
+                            GameTooltip:AddLine(string.format("  ...and %d more", #st.miss - 8), 0.7, 0.7, 0.7)
+                        end
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("Click bar to filter drill-down & locate NPCs.", 0.25, 0.95, 0.45)
+                    else
+                        GameTooltip:AddLine("Complete (0 missing)!", 0.2, 1.0, 0.35)
+                    end
+                end
+                bar.onClick = function()
+                    PM.masterSelectedProf = pName
+                    PM.masterSourceFilter = sKey
+                    PM.masterShowDrill = true
+                    PM:RefreshMasterMatrix()
+                end
+            end
+
+            bindSourceBar(row.bars.vendor,  "vendor",  "Vendor Recipes",      stats.vendor)
+            bindSourceBar(row.bars.trainer, "trainer", "Trainer Recipes",     stats.trainer)
+            bindSourceBar(row.bars.quest,   "quest",   "Quest Recipes",       stats.quest)
+            bindSourceBar(row.bars.drop,    "drop",    "World/Dungeon Drops", stats.drop)
+
+            local totPct = (pTotal > 0) and math.floor((((pKnown + pOwned) / pTotal) * 100) + 0.5) or 0
+            SetBarVisual(row.bars.total, pKnown, pTotal, pOwned, string.format("|cffffffff%d%% (%d/%d)|r", totPct, pKnown, pTotal))
+            row.bars.total.onTip = function()
+                GameTooltip:AddLine(string.format("|cff00aeff%s|r — %s", pName, (activeSrc == "ALL" and "Master Completion (All 4 Sources)" or (srcShortLabels[activeSrc] or activeSrc))))
+                GameTooltip:AddLine(string.format("Total: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", pKnown, pTotal, totPct, #pMissAll), 1, 1, 1)
+                GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d", stats.vendor.k, stats.vendor.t, stats.trainer.k, stats.trainer.t), 0.85, 0.92, 1.0)
+                GameTooltip:AddLine(string.format("  Quests: %d/%d  |  Drops: %d/%d", stats.quest.k, stats.quest.t, stats.drop.k, stats.drop.t), 0.85, 0.92, 1.0)
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Click to expand all 4 sources for " .. pName .. ".", 0.25, 0.95, 0.45)
+            end
+            row.bars.total.onClick = function()
+                PM.masterSelectedProf = pName
+                PM.masterSourceFilter = "ALL"
+                PM.masterShowDrill = true
+                PM:RefreshMasterMatrix()
+            end
+
+            row:Show()
+            curY = curY + 36
+        end
+
+        -- Drill-Down Section (works for BOTH a specific profession AND "All Professions" across All 4 Sources or single source!)
+        if PM.masterShowDrill then
             curY = curY + 6
             local dHdr = f.drillRows[1]
             if not dHdr then
@@ -1703,70 +2004,111 @@ function PM:RefreshMasterMatrix()
             dHdr:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
             dHdr:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
             if dHdr.bg and dHdr.bg.SetColorTexture then dHdr.bg:SetColorTexture(0.06, 0.18, 0.36, 0.96) end
-            dHdr.txt:SetText(string.format("|cffffd100%s Missing Recipes (%d)|r — |cff00ff00Click any row to locate NPC on World Map & Trainer Locator|r",
-                PM.masterSelectedProf, #drillList))
-            dHdr:SetScript("OnClick", nil)
+            local scopeLabel = PM.masterSelectedProf or "All Professions"
+            local srcName = srcShortLabels[activeSrc] or "All 4 Sources"
+            dHdr.txt:SetText(string.format("|cffffd100%s — %s Missing (%d)|r — |cff00ff00Click row to locate NPC (click header to collapse)|r",
+                scopeLabel, srcName, #drillList))
+            dHdr:SetScript("OnClick", function()
+                PM.masterShowDrill = false
+                PM:RefreshMasterMatrix()
+            end)
             dHdr:Show()
             curY = curY + 26
 
-            for idx, rec in ipairs(drillList) do
-                local dRow = f.drillRows[idx + 1]
-                if not dRow then
-                    dRow = CreateFrame("Button", nil, child)
-                    dRow:SetHeight(24)
-                    local bg = dRow:CreateTexture(nil, "BACKGROUND")
-                    bg:SetAllPoints(dRow)
-                    dRow.bg = bg
-                    local hl = dRow:CreateTexture(nil, "HIGHLIGHT")
-                    hl:SetAllPoints(dRow)
-                    if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.42, 0.78, 0.32) end
-                    local txt = dRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    txt:SetPoint("LEFT", dRow, "LEFT", 12, 0)
-                    txt:SetPoint("RIGHT", dRow, "RIGHT", -12, 0)
+            if #drillList == 0 then
+                local emptyRow = f.drillRows[2]
+                if not emptyRow then
+                    emptyRow = CreateFrame("Button", nil, child)
+                    emptyRow:SetHeight(24)
+                    local bg = emptyRow:CreateTexture(nil, "BACKGROUND")
+                    bg:SetAllPoints(emptyRow)
+                    emptyRow.bg = bg
+                    local hl = emptyRow:CreateTexture(nil, "HIGHLIGHT")
+                    hl:SetAllPoints(emptyRow)
+                    if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.42, 0.78, 0.20) end
+                    local txt = emptyRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    txt:SetPoint("LEFT", emptyRow, "LEFT", 12, 0)
+                    txt:SetPoint("RIGHT", emptyRow, "RIGHT", -12, 0)
                     txt:SetJustifyH("LEFT")
-                    if txt.SetWordWrap then txt:SetWordWrap(false) end
-                    if txt.SetMaxLines then txt:SetMaxLines(1) end
-                    dRow.txt = txt
-                    f.drillRows[idx + 1] = dRow
+                    emptyRow.txt = txt
+                    f.drillRows[2] = emptyRow
                 end
-                dRow:ClearAllPoints()
-                dRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
-                dRow:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
-                if dRow.bg and dRow.bg.SetColorTexture then
-                    dRow.bg:SetColorTexture(0.03, 0.08, 0.17, (idx % 2 == 0) and 0.65 or 0.38)
+                emptyRow:ClearAllPoints()
+                emptyRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+                emptyRow:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                if emptyRow.bg and emptyRow.bg.SetColorTexture then emptyRow.bg:SetColorTexture(0.03, 0.12, 0.08, 0.65) end
+                emptyRow.txt:SetText("|cff00ff00Complete (0 missing recipes for " .. scopeLabel .. " / " .. srcName .. ")!|r")
+                emptyRow:SetScript("OnClick", nil)
+                emptyRow:SetScript("OnEnter", nil)
+                emptyRow:SetScript("OnLeave", nil)
+                emptyRow:Show()
+                curY = curY + 26
+            else
+                for idx, rec in ipairs(drillList) do
+                    local dRow = f.drillRows[idx + 1]
+                    if not dRow then
+                        dRow = CreateFrame("Button", nil, child)
+                        dRow:SetHeight(24)
+                        local bg = dRow:CreateTexture(nil, "BACKGROUND")
+                        bg:SetAllPoints(dRow)
+                        dRow.bg = bg
+                        local hl = dRow:CreateTexture(nil, "HIGHLIGHT")
+                        hl:SetAllPoints(dRow)
+                        if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.42, 0.78, 0.32) end
+                        local txt = dRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                        txt:SetPoint("LEFT", dRow, "LEFT", 12, 0)
+                        txt:SetPoint("RIGHT", dRow, "RIGHT", -12, 0)
+                        txt:SetJustifyH("LEFT")
+                        if txt.SetWordWrap then txt:SetWordWrap(false) end
+                        if txt.SetMaxLines then txt:SetMaxLines(1) end
+                        dRow.txt = txt
+                        f.drillRows[idx + 1] = dRow
+                    end
+                    dRow:ClearAllPoints()
+                    dRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+                    dRow:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                    if dRow.bg and dRow.bg.SetColorTexture then
+                        dRow.bg:SetColorTexture(0.03, 0.08, 0.17, (idx % 2 == 0) and 0.65 or 0.38)
+                    end
+                    local srcCol = (rec.sourceType == "vendor" and "|cff66ccff[Vendor]|r")
+                        or (rec.sourceType == "trainer" and "|cff00ff00[Trainer]|r")
+                        or (rec.sourceType == "quest" and "|cffffd100[Quest]|r")
+                        or "|cffff77cc[Drop]|r"
+                    local profPrefix = (PM.masterSelectedProf == nil and rec.prof) and ("|cff88bbff[" .. tostring(rec.prof) .. "]|r ") or ""
+                    local coordStr = (rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""
+                    dRow.txt:SetText(string.format("%s %s|cffffffff%s|r |cffaaaaaa(Req %d)|r  —  |cffffd100%s|r (%s%s)",
+                        srcCol, profPrefix, tostring(rec.name), tonumber(rec.reqSkill) or 0, tostring(rec.npc or "?"), tostring(rec.zone or "?"), coordStr))
+                    dRow:SetScript("OnClick", function() LocateRecipeTarget(rec) end)
+                    dRow:SetScript("OnEnter", function(self)
+                        if not GameTooltip then return end
+                        AnchorTooltipOutside(self, PM.masterFrame)
+                        GameTooltip:ClearLines()
+                        GameTooltip:AddLine("|cff00aeff" .. tostring(rec.name) .. "|r")
+                        if rec.prof then
+                            GameTooltip:AddLine("Profession: |cffffd100" .. tostring(rec.prof) .. "|r  |  Req Skill: " .. tostring(tonumber(rec.reqSkill) or 0), 0.9, 0.95, 1.0)
+                        end
+                        GameTooltip:AddLine(string.format("Source: %s — |cffffd100%s|r", tostring(rec.sourceLabel or ""), tostring(rec.npc or "")), 1, 1, 1)
+                        GameTooltip:AddLine("Zone: |cff00aeff" .. tostring(rec.zone or "Azeroth") .. coordStr .. "|r", 0.85, 0.92, 1.0)
+                        if rec.note then GameTooltip:AddLine("Note: " .. tostring(rec.note), 0.85, 0.85, 0.85) end
+                        GameTooltip:AddLine("Click to set map pin & highlight in Trainer Locator.", 0.25, 0.95, 0.45)
+                        GameTooltip:Show()
+                    end)
+                    dRow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+                    dRow:Show()
+                    curY = curY + 25
                 end
-                local srcCol = (rec.sourceType == "vendor" and "|cff66ccff[Vendor]|r")
-                    or (rec.sourceType == "trainer" and "|cff00ff00[Trainer]|r")
-                    or (rec.sourceType == "quest" and "|cffffd100[Quest]|r")
-                    or "|cffff77cc[Drop]|r"
-                local coordStr = (rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""
-                dRow.txt:SetText(string.format("%s |cffffffff%s|r |cffaaaaaa(Req %d)|r  —  |cffffd100%s|r (%s%s)",
-                    srcCol, tostring(rec.name), tonumber(rec.reqSkill) or 0, tostring(rec.npc or "?"), tostring(rec.zone or "?"), coordStr))
-                dRow:SetScript("OnClick", function() LocateRecipeTarget(rec) end)
-                dRow:SetScript("OnEnter", function(self)
-                    if not GameTooltip then return end
-                    AnchorTooltipOutside(self, PM.masterFrame)
-                    GameTooltip:ClearLines()
-                    GameTooltip:AddLine("|cff00aeff" .. tostring(rec.name) .. "|r")
-                    GameTooltip:AddLine(string.format("Source: %s — |cffffd100%s|r", tostring(rec.sourceLabel or ""), tostring(rec.npc or "")), 1, 1, 1)
-                    GameTooltip:AddLine("Zone: |cff00aeff" .. tostring(rec.zone or "Azeroth") .. coordStr .. "|r", 0.85, 0.92, 1.0)
-                    if rec.note then GameTooltip:AddLine("Note: " .. tostring(rec.note), 0.85, 0.85, 0.85) end
-                    GameTooltip:AddLine("Click to set map pin & highlight in Trainer Locator.", 0.25, 0.95, 0.45)
-                    GameTooltip:Show()
-                end)
-                dRow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-                dRow:Show()
-                curY = curY + 25
             end
         end
 
-        local grandPct = (grandTotal > 0) and math.floor(((grandKnown / grandTotal) * 100) + 0.5) or 0
-        f.subtitle:SetText(string.format("%s (%s) — %s | Aggregating Vendors + Trainers + Quests + Drops.",
-            tostring(realm), tostring(faction), tostring(playerName)))
-        f.footTxt:SetText(string.format("|cff00ff00%d / %d Known (%d%%)|r across all 4 sources", grandKnown, grandTotal, grandPct))
+        f.subtitle:SetText(string.format("%s (%s) — %s | Mode: %s (%s).",
+            tostring(realm), tostring(faction), tostring(playerName),
+            (PM.masterSelectedProf or "All Profs Overview"), (srcShortLabels[activeSrc] or "All 4 Sources")))
+        f.footTxt:SetText(string.format("|cff00ff00%d / %d Known (%d%%)|r • |cffffd100%d Remaining|r (%s)",
+            grandKnown, grandTotal, grandPct, grandRemaining, srcShortLabels[activeSrc] or "All 4 Sources"))
     else
-        -- ACROSS ROSTER VIEW (4-column two-line full-contrast character headers)
+        -- ACROSS ROSTER VIEW (4-column two-line full-contrast character headers; respects active source filter)
         local chars = GetRosterCharsList()
+        if type(chars) ~= "table" then chars = {} end
         local perPage = 4
         local totalPages = math.max(1, math.ceil(#chars / perPage))
         if (PM.masterCharPage or 1) > totalPages then PM.masterCharPage = totalPages end
@@ -1780,7 +2122,7 @@ function PM:RefreshMasterMatrix()
         local startIdx = ((PM.masterCharPage - 1) * perPage) + 1
         for col = 1, perPage do
             local ch = chars[startIdx + col - 1]
-            local hdr = f.rosterHeaders[col]
+            local hdr = f.rosterHeaders and f.rosterHeaders[col] or nil
             if type(ch) == "table" and ch.name and hdr then
                 local profs = GetCharacterAllProfessionsSafe(ch, ch.name)
                 local first, second = SplitFirstSecondName(ch.name)
@@ -1807,6 +2149,14 @@ function PM:RefreshMasterMatrix()
 
         for rowIdx, pName in ipairs(TRACKED_PROFS) do
             local pData = byProf[pName]
+            local rawRecs = (type(pData) == "table" and type(pData.recipes) == "table") and pData.recipes or {}
+            local filteredRecs = {}
+            for _, rec in ipairs(rawRecs) do
+                if type(rec) == "table" and (activeSrc == "ALL" or (rec.sourceType or "vendor") == activeSrc) then
+                    table.insert(filteredRecs, rec)
+                end
+            end
+
             local row = f.rosterRows[rowIdx]
             if not row then
                 row = CreateFrame("Frame", nil, child)
@@ -1840,8 +2190,9 @@ function PM:RefreshMasterMatrix()
                 row.bg:SetColorTexture(0.04, 0.10, 0.21, (rowIdx % 2 == 0) and 0.58 or 0.32)
             end
             row.lbl:SetText("|cffffd100" .. pName .. "|r")
+            local cnts = (type(pData) == "table" and type(pData.counts) == "table") and pData.counts or { vendor = 0, trainer = 0, quest = 0, drop = 0 }
             row.subL:SetText(string.format("|cffaaaaaa%d tracked (V:%d T:%d Q:%d D:%d)|r",
-                #pData.recipes, pData.counts.vendor, pData.counts.trainer, pData.counts.quest, pData.counts.drop))
+                #filteredRecs, cnts.vendor or 0, cnts.trainer or 0, cnts.quest or 0, cnts.drop or 0))
 
             for col = 1, 4 do
                 local pc = pageChars[col]
@@ -1856,9 +2207,9 @@ function PM:RefreshMasterMatrix()
                         end
                         row.bars[col].onClick = nil
                     else
-                        local kn, own, tot = 0, 0, #pData.recipes
+                        local kn, own, tot = 0, 0, #filteredRecs
                         local firstMiss = nil
-                        for _, rec in ipairs(pData.recipes) do
+                        for _, rec in ipairs(filteredRecs) do
                             local st = PM:GetRecipeStatusForChar(pc.info.name, rec)
                             if st == "known" then kn = kn + 1
                             elseif st == "owned" then own = own + 1
@@ -1868,7 +2219,7 @@ function PM:RefreshMasterMatrix()
                         SetBarVisual(row.bars[col], kn, tot, own, string.format("|cffffffff%d%% (%d/%d)|r", pct, kn, tot))
                         row.bars[col].onTip = function()
                             GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r (Skill %d)", pc.info.name, pName, tonumber(pc.profs[pName]) or 1))
-                            GameTooltip:AddLine(string.format("4-Source Mastery: |cff00ff00%d / %d|r (%d%%)", kn, tot, pct), 1, 1, 1)
+                            GameTooltip:AddLine(string.format("%s Mastery: |cff00ff00%d / %d|r (%d%%)", (srcShortLabels[activeSrc] or "4-Source"), kn, tot, pct), 1, 1, 1)
                             if firstMiss then
                                 GameTooltip:AddLine("Next Missing: |cffffd100" .. tostring(firstMiss.name) .. "|r (" .. tostring(firstMiss.npc or "?") .. ")", 1, 0.92, 0.7)
                                 GameTooltip:AddLine("Click to locate next missing recipe NPC.", 0.25, 0.95, 0.45)
@@ -1889,9 +2240,9 @@ function PM:RefreshMasterMatrix()
             curY = curY + 38
         end
 
-        f.subtitle:SetText(string.format("%s (%s) — Roster-wide 4-Source Completionism Matrix (Page %d/%d).",
-            tostring(realm), tostring(faction), PM.masterCharPage, totalPages))
-        f.footTxt:SetText(string.format("|cff00aeff%d Alts|r • Hover any cell for breakdown; click to locate missing NPC", #chars))
+        f.subtitle:SetText(string.format("%s (%s) — Roster Completionism (%s, Page %d/%d).",
+            tostring(realm), tostring(faction), (srcShortLabels[activeSrc] or "All 4 Sources"), PM.masterCharPage, totalPages))
+        f.footTxt:SetText(string.format("|cff00aeff%d Alts|r • Hover cell for breakdown; click to locate missing NPC", #chars))
     end
 
     child:SetHeight(math.max(360, curY + 12))
