@@ -43,11 +43,11 @@ Theme.THEMES = {
         panel = {
             backdrop = {
                 bgFile = "Interface\\Buttons\\WHITE8X8",
-                edgeFile = "Interface\\Buttons\\WHITE8X8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                 tile = true,
                 tileSize = 16,
-                edgeSize = 1,
-                insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                edgeSize = 12,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
             bgColor = { 0.059, 0.137, 0.259, 0.90 },       -- #0F2342
             borderColor = { 0.118, 0.227, 0.373, 0.90 },   -- #1E3A5F
@@ -61,13 +61,14 @@ Theme.THEMES = {
                 edgeSize = 12,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.039, 0.098, 0.184, 0.92 },
-            borderColor = { 0.961, 0.651, 0.137, 0.95 },
+            bgColor = { 0.039, 0.098, 0.184, 0.88 },
+            borderColor = { 0.961, 0.651, 0.137, 0.85 },
         },
-        titleColor = { 0.961, 0.651, 0.137, 1.0 },         -- Blizzard Gold #F5A623
-        bodyColor  = { 0.94, 0.96, 0.99, 1.0 },            -- Crisp off-white
-        accentHex  = "|cfff5a623",
-        brandHex   = "|cff00aeff",
+        titleColor      = { 0.961, 0.651, 0.137, 1.0 },    -- Blizzard Gold #F5A623
+        bodyColor       = { 0.94, 0.96, 0.99, 1.0 },       -- Crisp off-white
+        buttonTextColor = { 1.0, 0.96, 0.86, 1.0 },
+        accentHex       = "|cfff5a623",
+        brandHex        = "|cff00aeff",
     },
 
     wow = {
@@ -100,8 +101,8 @@ Theme.THEMES = {
                 edgeSize = 12,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.09, 0.08, 0.07, 0.85 },
-            borderColor = { 0.65, 0.58, 0.45, 0.90 },
+            bgColor = { 0.08, 0.07, 0.06, 0.86 },
+            borderColor = { 0.68, 0.60, 0.46, 0.92 },
         },
         hud = {
             backdrop = {
@@ -112,13 +113,14 @@ Theme.THEMES = {
                 edgeSize = 12,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.08, 0.07, 0.06, 0.90 },
-            borderColor = { 0.78, 0.68, 0.42, 0.95 },
+            bgColor = { 0.05, 0.05, 0.05, 0.88 },
+            borderColor = { 0.72, 0.64, 0.48, 0.92 },
         },
-        titleColor = { 1.0, 0.82, 0.0, 1.0 },              -- Classic Blizzard UI Gold
-        bodyColor  = { 0.95, 0.92, 0.84, 1.0 },            -- Warm standard WoW cream/white
-        accentHex  = "|cffffd100",
-        brandHex   = "|cffffd100",
+        titleColor      = { 1.0, 0.82, 0.0, 1.0 },         -- Classic Blizzard UI Gold
+        bodyColor       = { 0.96, 0.93, 0.86, 1.0 },       -- Warm standard WoW cream/white
+        buttonTextColor = { 1.0, 0.88, 0.45, 1.0 },
+        accentHex       = "|cffffd100",
+        brandHex        = "|cffffd100",
     },
 }
 
@@ -181,7 +183,7 @@ if type(C) == "table" and type(C.ApplyBackdrop) ~= "function" then
     end
 end
 
-function Theme:GetThemeId()
+function Theme:GetMode()
     local id = (type(WOWEngineDB) == "table") and WOWEngineDB.uiTheme or nil
     if id == "wow" or id == "default" then
         return id
@@ -189,9 +191,18 @@ function Theme:GetThemeId()
     return "default"
 end
 
+function Theme:GetThemeId()
+    return Theme:GetMode()
+end
+
 function Theme:GetCurrent()
-    local id = Theme:GetThemeId()
+    local id = Theme:GetMode()
     return Theme.THEMES[id] or Theme.THEMES.default
+end
+
+function Theme:GetLabel()
+    local spec = Theme:GetCurrent()
+    return spec.label or "Default"
 end
 
 function Theme:GetButtonLabel()
@@ -311,18 +322,23 @@ end
 
 local function FitToggleBtnLabel(btn, minW)
     if type(btn) ~= "table" or not btn.SetText then return end
+    local spec = Theme:GetCurrent()
     local lbl = Theme:GetButtonLabel()
     btn:SetText(lbl)
     local fs = btn.GetFontString and btn:GetFontString() or nil
     if fs then
         fs:ClearAllPoints()
-        fs:SetPoint("LEFT", btn, "LEFT", 8, 0)
-        fs:SetPoint("RIGHT", btn, "RIGHT", -8, 0)
+        fs:SetPoint("LEFT", btn, "LEFT", 12, 0)
+        fs:SetPoint("RIGHT", btn, "RIGHT", -12, 0)
         fs:SetJustifyH("CENTER")
         if fs.SetWordWrap then fs:SetWordWrap(false) end
         if fs.SetMaxLines then fs:SetMaxLines(1) end
-        local sw = (fs.GetStringWidth and fs:GetStringWidth()) or 116
-        local desiredW = math.max(tonumber(minW) or 118, math.min(168, math.ceil(sw) + 20))
+        if type(fs.SetTextColor) == "function" and type(spec.buttonTextColor) == "table" then
+            local bc = spec.buttonTextColor
+            pcall(fs.SetTextColor, fs, bc[1], bc[2], bc[3], bc[4] or 1.0)
+        end
+        local sw = (fs.GetStringWidth and fs:GetStringWidth()) or 124
+        local desiredW = math.max(tonumber(minW) or 128, math.min(180, math.ceil(sw) + 28))
         if btn.SetWidth and not btn._fixedThemeWidth then
             btn:SetWidth(desiredW)
         end
@@ -376,7 +392,7 @@ function Theme:ApplyAll()
     Theme:RefreshToggleButtons()
 end
 
-function Theme:SetTheme(themeId, announceChat)
+function Theme:SetMode(themeId, announceChat)
     if NS and type(NS.EnsureDB) == "function" then
         NS:EnsureDB()
     end
@@ -399,9 +415,13 @@ function Theme:SetTheme(themeId, announceChat)
     return clean
 end
 
+function Theme:SetTheme(themeId, announceChat)
+    return Theme:SetMode(themeId, announceChat)
+end
+
 function Theme:Toggle(announceChat)
-    local nextId = (Theme:GetThemeId() == "default") and "wow" or "default"
-    return Theme:SetTheme(nextId, announceChat)
+    local nextId = (Theme:GetMode() == "default") and "wow" or "default"
+    return Theme:SetMode(nextId, announceChat)
 end
 
 function Theme:HandleSlashCommand(rawArgs)

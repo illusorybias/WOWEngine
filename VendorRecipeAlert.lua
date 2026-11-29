@@ -1678,7 +1678,17 @@ function VRA:EnsureAlertFrame()
     local modelBox = CreateFrame("Frame", nil, f, template)
     modelBox:SetSize(96, 124)
     modelBox:SetPoint("TOPLEFT", 10, -42)
-    if modelBox.SetBackdrop then
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, {
+            kind = "window",
+            headerBg = headerBg,
+            headerHeight = 32,
+            closeBtn = closeBtn,
+            titleFS = title,
+            bodyFS = sub,
+            subPanels = { modelBox },
+        })
+    elseif modelBox.SetBackdrop then
         pcall(function()
             modelBox:SetBackdrop({
                 bgFile = "Interface\\Buttons\\WHITE8x8",
