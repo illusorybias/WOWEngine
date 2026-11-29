@@ -1666,57 +1666,223 @@ local function GetClassColorHex(classToken)
     return FALLBACK_CLASS_COLORS[tok] or "ffffd100"
 end
 
-local function ComputeCharacterPhasePercents(charInfo, ws)
-    local lv = tonumber(charInfo and charInfo.level) or 1
+local PHASE_MATRIX_TITLES = {
+    [1] = "P1: Starter",
+    [2] = "P2: Mid-Tier",
+    [3] = "P3: Pre-Raid",
+    [4] = "P4: Raid/BIS",
+}
+
+local function GetChecklistLabelById(checkId)
+    if type(WT.CHECKLIST) ~= "table" or type(checkId) ~= "string" then return tostring(checkId or "") end
+    for _, item in ipairs(WT.CHECKLIST) do
+        if type(item) == "table" and item.id == checkId and type(item.label) == "string" then
+            return item.label
+        end
+    end
+    return checkId
+end
+
+local function ComputeCharacterPhasePercentsAndDetails(charInfo, ws, waveNum, gateLv)
+    local safeChar = (type(charInfo) == "table") and charInfo or {}
+    local lv = tonumber(safeChar.level) or 1
     local maxProf = 0
+    local profCount = 0
     local maxedProfCount = 0
-    if charInfo and type(charInfo.professions) == "table" then
-        for _, r in pairs(charInfo.professions) do
+    if type(safeChar.professions) == "table" then
+        for _, r in pairs(safeChar.professions) do
+            profCount = profCount + 1
             local nr = tonumber(r) or 0
             if nr > maxProf then maxProf = nr end
             if nr >= 300 then maxedProfCount = maxedProfCount + 1 end
         end
     end
 
-    local cKey = C.CanonicalCharKey(charInfo and charInfo.name or "") or ""
-    local checks = (ws and ws.completedChecklist and ws.completedChecklist[cKey]) or {}
+    local charName = tostring(safeChar.name or "?")
+    local cKey = (C and type(C.CanonicalCharKey) == "function" and C.CanonicalCharKey(charName)) or string.lower(charName)
+    local checks = (type(ws) == "table" and type(ws.completedChecklist) == "table" and type(ws.completedChecklist[cKey]) == "table")
+        and ws.completedChecklist[cKey] or {}
 
     local function countChecks(ids)
+        if type(ids) ~= "table" or #ids == 0 then return 0 end
         local done = 0
         for _, id in ipairs(ids) do
             if checks[id] then done = done + 1 end
         end
-        return (#ids > 0) and (done / #ids) or 0
+        return done / #ids
     end
 
     local clamp01 = function(x) return math.max(0, math.min(1, x)) end
 
+    local p1Checks = { "lv5_profs", "lv10_class", "lv15_novice", "lv20_craft", "lv25_legacy" }
+    local p2Checks = { "lv35_exp", "lv45_legacy" }
+    local p3Checks = { "lv60_legacy" }
+    local p4Checks = { "lv60_legacy" }
+
     -- Phase 1: Starter / Cap (Lv 25 + Prof 150 + Wave 1 milestones)
-    local p1 = math.floor(100 * (0.50 * clamp01(lv / 25) + 0.30 * clamp01(maxProf / 150) + 0.20 * countChecks({ "lv5_profs", "lv10_class", "lv15_novice", "lv20_craft", "lv25_legacy" })) + 0.5)
+    local p1 = math.floor(100 * (0.50 * clamp01(lv / 25) + 0.30 * clamp01(maxProf / 150) + 0.20 * countChecks(p1Checks)) + 0.5)
     if lv >= 25 and maxProf >= 150 then p1 = 100 end
 
     -- Phase 2: Mid-Tier (Lv 45 + Prof 225 + Wave 2 milestones)
-    local p2 = math.floor(100 * (0.50 * clamp01((lv - 25) / 20) + 0.30 * clamp01((maxProf - 150) / 75) + 0.20 * countChecks({ "lv35_exp", "lv45_legacy" })) + 0.5)
+    local p2 = math.floor(100 * (0.50 * clamp01((lv - 25) / 20) + 0.30 * clamp01((maxProf - 150) / 75) + 0.20 * countChecks(p2Checks)) + 0.5)
     if lv >= 45 and maxProf >= 225 then p2 = 100 end
 
     -- Phase 3: Endgame / Pre-Raid (Lv 60 + Prof 300 + Wave 3 milestone)
-    local p3 = math.floor(100 * (0.55 * clamp01((lv - 45) / 15) + 0.30 * clamp01((maxProf - 225) / 75) + 0.15 * countChecks({ "lv60_legacy" })) + 0.5)
+    local p3 = math.floor(100 * (0.55 * clamp01((lv - 45) / 15) + 0.30 * clamp01((maxProf - 225) / 75) + 0.15 * countChecks(p3Checks)) + 0.5)
     if lv >= 60 and maxProf >= 300 then p3 = 100 end
 
     -- Phase 4: Raid / BIS (Lv 60 + 2x Prof 300 + Endgame Checklist)
-    local p4 = math.floor(100 * (0.40 * clamp01((lv - 55) / 5) + 0.30 * clamp01(maxedProfCount / 2) + 0.30 * countChecks({ "lv60_legacy" })) + 0.5)
+    local p4 = math.floor(100 * (0.40 * clamp01((lv - 55) / 5) + 0.30 * clamp01(maxedProfCount / 2) + 0.30 * countChecks(p4Checks)) + 0.5)
+    if lv >= 60 and maxedProfCount >= 2 and checks["lv60_legacy"] then p4 = 100 end
 
-    return p1, p2, p3, p4
+    local classHex = GetClassColorHex(safeChar.class)
+    local function buildDetail(phaseIdx, pctVal, reqLv, reqProf, reqMaxedProfs, checkIds)
+        local missing = {}
+        local completed = {}
+        local pClamped = math.max(0, math.min(100, tonumber(pctVal) or 0))
+
+        if lv >= reqLv then
+            table.insert(completed, string.format("Level %d/%d", lv, reqLv))
+        elseif pClamped < 100 then
+            table.insert(missing, string.format("Reach Lv %d (have Lv %d, need +%d)", reqLv, lv, reqLv - lv))
+        end
+
+        if reqMaxedProfs and reqMaxedProfs > 0 then
+            if maxedProfCount >= reqMaxedProfs then
+                table.insert(completed, string.format("%d/%d Primary Professions at 300", maxedProfCount, reqMaxedProfs))
+            elseif pClamped < 100 then
+                table.insert(missing, string.format("Max %d Primary Professions to 300 (have %d/%d, highest %d)", reqMaxedProfs, maxedProfCount, reqMaxedProfs, maxProf))
+            end
+        elseif reqProf and reqProf > 0 then
+            if maxProf >= reqProf then
+                table.insert(completed, string.format("Profession Skill %d/%d", maxProf, reqProf))
+            elseif pClamped < 100 then
+                if profCount == 0 then
+                    table.insert(missing, string.format("Learn primary professions & reach Skill %d (current 0)", reqProf))
+                else
+                    table.insert(missing, string.format("Raise Profession Skill to %d (highest %d, need +%d)", reqProf, maxProf, reqProf - maxProf))
+                end
+            end
+        end
+
+        if type(checkIds) == "table" then
+            for _, cid in ipairs(checkIds) do
+                local lbl = GetChecklistLabelById(cid)
+                if checks[cid] then
+                    table.insert(completed, lbl)
+                elseif pClamped < 100 then
+                    table.insert(missing, lbl)
+                end
+            end
+        end
+
+        return {
+            charName = charName,
+            classHex = classHex,
+            level = lv,
+            waveNum = tonumber(waveNum) or 1,
+            gateLv = tonumber(gateLv) or reqLv,
+            phaseIdx = phaseIdx,
+            phaseTitle = PHASE_MATRIX_TITLES[phaseIdx] or ("Phase " .. tostring(phaseIdx)),
+            pct = pClamped,
+            missing = missing,
+            completed = completed,
+        }
+    end
+
+    local details = {
+        [1] = buildDetail(1, p1, 25, 150, 0, p1Checks),
+        [2] = buildDetail(2, p2, 45, 225, 0, p2Checks),
+        [3] = buildDetail(3, p3, 60, 300, 0, p3Checks),
+        [4] = buildDetail(4, p4, 60, 300, 2, p4Checks),
+    }
+
+    return p1, p2, p3, p4, details
+end
+
+-- Anchor Wave & Phases matrix tooltip cleanly outside WT.frame so it never covers neighboring headers or bars
+local function AnchorWaveMatrixTooltipOutside(owner)
+    if not GameTooltip or not owner then return end
+    local mf = WT.frame
+    if mf and type(mf.GetRight) == "function" and type(mf.GetLeft) == "function" and UIParent and type(UIParent.GetWidth) == "function" then
+        local okR, mRight = pcall(mf.GetRight, mf)
+        local okW, uiW = pcall(UIParent.GetWidth, UIParent)
+        local okS, mScale = pcall(mf.GetEffectiveScale, mf)
+        local okUS, uScale = pcall(UIParent.GetEffectiveScale, UIParent)
+        local scaleRatio = (okS and okUS and type(mScale) == "number" and type(uScale) == "number" and uScale > 0) and (mScale / uScale) or 1
+        local rightPx = (okR and type(mRight) == "number") and (mRight * scaleRatio) or nil
+        local screenW = (okW and type(uiW) == "number") and uiW or nil
+
+        GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+        GameTooltip:ClearAllPoints()
+        if rightPx and screenW and (rightPx + 320) <= screenW then
+            GameTooltip:SetPoint("TOPLEFT", mf, "TOPRIGHT", 8, -4)
+        else
+            GameTooltip:SetPoint("TOPRIGHT", mf, "TOPLEFT", -8, -4)
+        end
+        return
+    end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", 12, 0)
+end
+
+local function ShowWavePhaseCellTooltip(bar)
+    if not GameTooltip or type(bar) ~= "table" or type(bar.tooltipData) ~= "table" then return end
+    local d = bar.tooltipData
+    AnchorWaveMatrixTooltipOutside(bar)
+    GameTooltip:ClearLines()
+
+    local cHex = tostring(d.classHex or "ffffd100")
+    local pct = tonumber(d.pct) or 0
+    local pctColor = (pct >= 100) and "|cff00ff00" or ((pct >= 50) and "|cffffd100" or "|cff00aeff")
+    GameTooltip:AddLine(string.format("|c%s%s|r  —  |cffffd100%s|r", cHex, tostring(d.charName or "?"), tostring(d.phaseTitle or "Phase")))
+    GameTooltip:AddLine(string.format("Wave %d (Gate Lv %d)  •  Progress: %s%d%%|r",
+        tonumber(d.waveNum) or 1, tonumber(d.gateLv) or 25, pctColor, pct), 0.85, 0.92, 1.0)
+
+    local missing = (type(d.missing) == "table") and d.missing or {}
+    local completed = (type(d.completed) == "table") and d.completed or {}
+
+    GameTooltip:AddLine(" ")
+    if pct >= 100 or #missing == 0 then
+        GameTooltip:AddLine("|cff00ff00Complete (0 missing)|r", 0.2, 1.0, 0.35)
+    else
+        GameTooltip:AddLine(string.format("Missing Objectives (%d):", #missing), 1.0, 0.82, 0.1)
+        for i = 1, math.min(10, #missing) do
+            GameTooltip:AddLine("  |cffff8800•|r " .. tostring(missing[i] or ""), 1.0, 0.94, 0.78, true)
+        end
+        if #missing > 10 then
+            GameTooltip:AddLine(string.format("  ...and %d more", #missing - 10), 0.75, 0.75, 0.75)
+        end
+    end
+
+    if #completed > 0 then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(string.format("Completed (%d):", #completed), 0.45, 0.90, 0.55)
+        for i = 1, math.min(6, #completed) do
+            GameTooltip:AddLine("  |cff00ff00•|r " .. tostring(completed[i] or ""), 0.72, 0.95, 0.75, true)
+        end
+        if #completed > 6 then
+            GameTooltip:AddLine(string.format("  ...and %d more", #completed - 6), 0.65, 0.85, 0.65)
+        end
+    end
+
+    GameTooltip:Show()
 end
 
 local function CreateMiniPhaseBar(parent, width, height)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetSize(width, height)
+    bar:EnableMouse(true)
 
     local bg = bar:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(bar)
     if bg.SetColorTexture then bg:SetColorTexture(0.03, 0.07, 0.15, 0.92) end
     bar.bg = bg
+
+    local border = bar:CreateTexture(nil, "BORDER")
+    border:SetPoint("TOPLEFT", -1, 1)
+    border:SetPoint("BOTTOMRIGHT", 1, -1)
+    if border.SetColorTexture then border:SetColorTexture(0.28, 0.45, 0.72, 0.45) end
+    bar.border = border
 
     local fill = bar:CreateTexture(nil, "ARTWORK")
     fill:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
@@ -1728,10 +1894,29 @@ local function CreateMiniPhaseBar(parent, width, height)
     txt:SetPoint("CENTER", bar, "CENTER", 0, 0)
     bar.txt = txt
     bar.fullW = width - 2
+
+    bar:SetScript("OnEnter", function(self)
+        if self.border and self.border.SetColorTexture then
+            self.border:SetColorTexture(0.95, 0.78, 0.18, 0.95)
+        end
+        pcall(ShowWavePhaseCellTooltip, self)
+    end)
+    bar:SetScript("OnLeave", function(self)
+        if self.border and self.border.SetColorTexture then
+            self.border:SetColorTexture(0.28, 0.45, 0.72, 0.45)
+        end
+        if GameTooltip then
+            if type(GameTooltip.ClearLines) == "function" then pcall(GameTooltip.ClearLines, GameTooltip) end
+            if type(GameTooltip.Hide) == "function" then pcall(GameTooltip.Hide, GameTooltip) end
+        end
+    end)
+
     return bar
 end
 
-local function UpdateMiniPhaseBar(bar, pct)
+local function UpdateMiniPhaseBar(bar, pct, tooltipData)
+    if type(bar) ~= "table" then return end
+    bar.tooltipData = (type(tooltipData) == "table") and tooltipData or nil
     local p = math.max(0, math.min(100, tonumber(pct) or 0))
     local fillW = math.max(1, math.floor((bar.fullW or 86) * (p / 100)))
     bar.fill:SetWidth(fillW)
@@ -1778,20 +1963,27 @@ function WT:RefreshWavePhaseMatrix()
     local f = WT.frame
     if not f or not f.matrixPanel or not f.matrixScrollChild then return end
     local child = f.matrixScrollChild
-    local ws = NS:GetWaveState()
-    local gates = ws.gates or { 25, 45, 60 }
-    local list = NS.Roster:GetOwnLevelingRoster()
+    local ws = (NS and type(NS.GetWaveState) == "function") and NS:GetWaveState() or {}
+    if type(ws) ~= "table" then ws = {} end
+    local gates = (type(ws.gates) == "table" and #ws.gates > 0) and ws.gates or { 25, 45, 60 }
+    local list = {}
+    if NS and type(NS.Roster) == "table" and type(NS.Roster.GetOwnLevelingRoster) == "function" then
+        local okR, res = pcall(NS.Roster.GetOwnLevelingRoster, NS.Roster)
+        if okR and type(res) == "table" then list = res end
+    end
 
     -- Group characters into Waves 1..4
     local numWaves = math.max(4, #gates)
     local byWave = {}
     for w = 1, numWaves do byWave[w] = {} end
     for _, info in ipairs(list) do
-        local cKey = C.CanonicalCharKey(info.name)
-        local assigned = (ws.waveAssignments and tonumber(ws.waveAssignments[cKey])) or 1
-        if assigned < 1 then assigned = 1 end
-        if assigned > numWaves then assigned = numWaves end
-        table.insert(byWave[assigned], info)
+        if type(info) == "table" and info.name then
+            local cKey = (C and type(C.CanonicalCharKey) == "function" and C.CanonicalCharKey(info.name)) or string.lower(tostring(info.name))
+            local assigned = (type(ws.waveAssignments) == "table" and tonumber(ws.waveAssignments[cKey])) or 1
+            if assigned < 1 then assigned = 1 end
+            if assigned > numWaves then assigned = numWaves end
+            table.insert(byWave[assigned], info)
+        end
     end
 
     for w = 1, numWaves do
@@ -1898,11 +2090,11 @@ function WT:RefreshWavePhaseMatrix()
             end
             row.profTxt:SetText((#pParts > 0) and ("|cffaaaaaa" .. table.concat(pParts, " | ") .. "|r") or "|cff777777No professions scanned|r")
 
-            local p1, p2, p3, p4 = ComputeCharacterPhasePercents(ch, ws)
-            UpdateMiniPhaseBar(row.phaseBars[1], p1)
-            UpdateMiniPhaseBar(row.phaseBars[2], p2)
-            UpdateMiniPhaseBar(row.phaseBars[3], p3)
-            UpdateMiniPhaseBar(row.phaseBars[4], p4)
+            local p1, p2, p3, p4, phaseDetails = ComputeCharacterPhasePercentsAndDetails(ch, ws, w, gateLv)
+            UpdateMiniPhaseBar(row.phaseBars[1], p1, phaseDetails and phaseDetails[1])
+            UpdateMiniPhaseBar(row.phaseBars[2], p2, phaseDetails and phaseDetails[2])
+            UpdateMiniPhaseBar(row.phaseBars[3], p3, phaseDetails and phaseDetails[3])
+            UpdateMiniPhaseBar(row.phaseBars[4], p4, phaseDetails and phaseDetails[4])
 
             row:Show()
             curY = curY + 40
