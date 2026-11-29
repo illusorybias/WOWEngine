@@ -417,18 +417,51 @@ function MP:ComputeDistanceYards(mapID, px, py, entry)
     return distYards, dxYards, dyYards
 end
 
+local CANON_PROFS_MAP = {
+    ["herbalism"]      = "Herbalism",
+    ["alchemy"]        = "Alchemy",
+    ["enchanting"]     = "Enchanting",
+    ["mining"]         = "Mining",
+    ["blacksmithing"]  = "Blacksmithing",
+    ["engineering"]    = "Engineering",
+    ["jewelcrafting"]  = "Jewelcrafting",
+    ["leatherworking"] = "Leatherworking",
+    ["skinning"]       = "Skinning",
+    ["tailoring"]      = "Tailoring",
+    ["inscription"]    = "Inscription",
+    ["cooking"]        = "Cooking",
+    ["fishing"]        = "Fishing",
+    ["first aid"]      = "First Aid",
+}
+
+local function CanonicalizeProfName(rawProf)
+    if type(rawProf) ~= "string" or rawProf == "" then return nil end
+    local low = SafeTrimLower(rawProf)
+    if CANON_PROFS_MAP[low] then return CANON_PROFS_MAP[low] end
+    for pLow, pCanon in pairs(CANON_PROFS_MAP) do
+        if string.find(low, pLow, 1, true) then return pCanon end
+    end
+    return rawProf
+end
+
 local function GetPlayerAllProfessionsSafe()
     local all = {}
     if C and type(C.GetPlayerProfessions) == "function" then
         local ok, prim = pcall(C.GetPlayerProfessions)
         if ok and type(prim) == "table" then
-            for k, v in pairs(prim) do all[k] = tonumber(v) or 1 end
+            for k, v in pairs(prim) do
+                local ck = CanonicalizeProfName(k)
+                if ck then all[ck] = math.max(tonumber(all[ck]) or 0, tonumber(v) or 1) end
+            end
         end
     end
     if C and type(C.GetPlayerSubProfessions) == "function" then
         local ok, subs = pcall(C.GetPlayerSubProfessions)
         if ok and type(subs) == "table" then
-            for k, v in pairs(subs) do all[k] = tonumber(v) or 1 end
+            for k, v in pairs(subs) do
+                local ck = CanonicalizeProfName(k)
+                if ck then all[ck] = math.max(tonumber(all[ck]) or 0, tonumber(v) or 1) end
+            end
         end
     end
     return all
@@ -777,7 +810,7 @@ function MP:AnalyzeVendorEntry(entry, opts)
         local rk = SafeTrimLower(rawRec.name)
         local rOv = recipeOvs and (recipeOvs[rawRec.itemID] or recipeOvs[tostring(rawRec.itemID or "")] or recipeOvs[rk]) or nil
         local effectiveReqSkill = (type(rOv) == "table" and tonumber(rOv.reqSkill)) or tonumber(rawRec.reqSkill)
-        local effectiveProf = (type(rOv) == "table" and rOv.prof) or rawRec.prof
+        local effectiveProf = CanonicalizeProfName((type(rOv) == "table" and rOv.prof) or rawRec.prof)
         local rec = {
             name = rawRec.name,
             itemID = tonumber(rawRec.itemID),

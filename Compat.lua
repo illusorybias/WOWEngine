@@ -568,13 +568,15 @@ function C.GetAltoholicCharacters(targetRealm, targetFaction)
                     if DS.GetProfession1 then
                         local okP1, rank1, _, name1 = pcall(DS.GetProfession1, DS, charKey)
                         if okP1 and name1 and type(name1) == "string" and name1 ~= "" then
-                            profs[name1] = tonumber(rank1) or 1
+                            local canon1 = MatchCanonicalProf(name1, KNOWN_PRIMARY_PROFS) or name1
+                            profs[canon1] = math.max(tonumber(profs[canon1]) or 0, tonumber(rank1) or 1)
                         end
                     end
                     if DS.GetProfession2 then
                         local okP2, rank2, _, name2 = pcall(DS.GetProfession2, DS, charKey)
                         if okP2 and name2 and type(name2) == "string" and name2 ~= "" then
-                            profs[name2] = tonumber(rank2) or 1
+                            local canon2 = MatchCanonicalProf(name2, KNOWN_PRIMARY_PROFS) or name2
+                            profs[canon2] = math.max(tonumber(profs[canon2]) or 0, tonumber(rank2) or 1)
                         end
                     end
                     if DS.GetFirstAid then

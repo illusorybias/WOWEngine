@@ -16,7 +16,7 @@ VRA.currentVendor = nil
 -- Verified Classic / WoW: Forever (Interface 16001) Vendor Recipe Catalog keyed by Vendor NPC ID.
 -- Every entry carries explicit verified npcID, zone, faction, coordinates, and recipe itemID / spellID / prof / reqSkill.
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), plus target, mouseover, and live MERCHANT_SHOW scanning.
-VRA.CATALOG_REVISION = 2
+VRA.CATALOG_REVISION = 3
 
 VRA.VENDOR_RECIPES = {
     -- First Aid Manuals
@@ -77,6 +77,13 @@ VRA.VENDOR_RECIPES = {
         },
     },
     -- Alchemy Vendors
+    [3348] = {
+        npcID = 3348, name = "Kor'geld", zone = "Orgrimmar", x = 56.3, y = 34.4, faction = "Horde",
+        recipes = {
+            { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion" },
+            { itemID = 13478, spellID = 17555, reqSkill = 265, prof = "Alchemy", name = "Recipe: Elixir of Superior Defense" },
+        },
+    },
     [12043] = {
         npcID = 12043, name = "Kulwia", zone = "Stonetalon Mountains", x = 45.4, y = 59.4, faction = "Horde",
         recipes = {
@@ -128,6 +135,13 @@ VRA.VENDOR_RECIPES = {
         },
     },
     -- Enchanting Vendors
+    [3346] = {
+        npcID = 3346, name = "Kithas", zone = "Orgrimmar", x = 53.8, y = 38.6, faction = "Horde",
+        recipes = {
+            { itemID = 6342,  spellID = 7443,  reqSkill = 20,  prof = "Enchanting", name = "Formula: Enchant Chest - Minor Mana" },
+            { itemID = 6349,  spellID = 7793,  reqSkill = 100, prof = "Enchanting", name = "Formula: Enchant 2H Weapon - Lesser Intellect" },
+        },
+    },
     [4229] = {
         npcID = 4229, name = "Mythrin'dir", zone = "Darnassus", x = 61.0, y = 17.6, faction = "Alliance",
         recipes = {
@@ -149,6 +163,12 @@ VRA.VENDOR_RECIPES = {
         },
     },
     -- Leatherworking Vendors
+    [3366] = {
+        npcID = 3366, name = "Tamar", zone = "Orgrimmar", x = 63.1, y = 45.5, faction = "Horde",
+        recipes = {
+            { itemID = 18731, spellID = nil,   reqSkill = 125, prof = "Leatherworking", name = "Pattern: Heavy Leather Ball" },
+        },
+    },
     [2698] = {
         npcID = 2698, name = "George Candarte", zone = "Hillsbrad Foothills", x = 61.6, y = 19.2, faction = "Horde",
         recipes = {
@@ -311,12 +331,39 @@ local function GetVendorSightingsDB()
     return WOWEngineDB.vendorRecipeSightings
 end
 
+local function NormalizeProfName(rawProf)
+    if type(rawProf) ~= "string" or rawProf == "" then return nil end
+    local trimmed = (C and type(C.Trim) == "function") and C.Trim(rawProf) or string.gsub(rawProf, "^%s*(.-)%s*$", "%1")
+    local low = string.lower(trimmed or "")
+    if low == "" then return nil end
+    if KNOWN_PROFS_LOWER[low] then return KNOWN_PROFS_LOWER[low] end
+    for pLow, pCanon in pairs(KNOWN_PROFS_LOWER) do
+        if string.find(low, pLow, 1, true) then
+            return pCanon
+        end
+    end
+    return trimmed
+end
+
+local function MergeNormalizedProfMap(dest, src)
+    if type(dest) ~= "table" or type(src) ~= "table" then return end
+    for k, v in pairs(src) do
+        local ck = NormalizeProfName(k)
+        if ck then
+            local rank = tonumber(v) or 1
+            if not dest[ck] or rank > (tonumber(dest[ck]) or 0) then
+                dest[ck] = rank
+            end
+        end
+    end
+end
+
 local function GetPlayerAllProfessions()
     local all = {}
     local prim = (C and C.GetPlayerProfessions) and C.GetPlayerProfessions() or {}
     local subs = (C and C.GetPlayerSubProfessions) and C.GetPlayerSubProfessions() or {}
-    for k, v in pairs(prim) do all[k] = tonumber(v) or 1 end
-    for k, v in pairs(subs) do all[k] = tonumber(v) or 1 end
+    MergeNormalizedProfMap(all, prim)
+    MergeNormalizedProfMap(all, subs)
     return all
 end
 
@@ -326,21 +373,19 @@ local function GetCharacterAllProfessions(charInfo, charName)
         return GetPlayerAllProfessions()
     end
     if type(charInfo) == "table" then
-        if type(charInfo.professions) == "table" then
-            for k, v in pairs(charInfo.professions) do all[k] = tonumber(v) or 1 end
-        end
-        if type(charInfo.subProfessions) == "table" then
-            for k, v in pairs(charInfo.subProfessions) do all[k] = tonumber(v) or 1 end
-        end
+        MergeNormalizedProfMap(all, charInfo.professions)
+        MergeNormalizedProfMap(all, charInfo.subProfessions)
     end
     if charName and NS and NS.Roster and type(NS.Roster.GetCharacterProfessionProfile) == "function" then
         local okP, prof = pcall(NS.Roster.GetCharacterProfessionProfile, NS.Roster, charName)
         if okP and type(prof) == "table" then
-            if prof.p1 and type(prof.p1.name) == "string" and prof.p1.name ~= "" and prof.p1.name ~= "None" and not all[prof.p1.name] then
-                all[prof.p1.name] = tonumber(prof.p1.skill) or 1
+            if prof.p1 and type(prof.p1.name) == "string" and prof.p1.name ~= "" and prof.p1.name ~= "None" then
+                local ck1 = NormalizeProfName(prof.p1.name)
+                if ck1 and not all[ck1] then all[ck1] = tonumber(prof.p1.skill) or 1 end
             end
-            if prof.p2 and type(prof.p2.name) == "string" and prof.p2.name ~= "" and prof.p2.name ~= "None" and not all[prof.p2.name] then
-                all[prof.p2.name] = tonumber(prof.p2.skill) or 1
+            if prof.p2 and type(prof.p2.name) == "string" and prof.p2.name ~= "" and prof.p2.name ~= "None" then
+                local ck2 = NormalizeProfName(prof.p2.name)
+                if ck2 and not all[ck2] then all[ck2] = tonumber(prof.p2.skill) or 1 end
             end
         end
     end
@@ -350,8 +395,9 @@ local function GetCharacterAllProfessions(charInfo, charName)
         local meta = ck and WOWEngineDB.recipeScanMeta[ck] or nil
         if type(meta) == "table" and type(meta.profs) == "table" then
             for pName, hasIt in pairs(meta.profs) do
-                if hasIt and type(pName) == "string" and pName ~= "" and not all[pName] then
-                    all[pName] = 1
+                local canon = hasIt and NormalizeProfName(pName) or nil
+                if canon and not all[canon] then
+                    all[canon] = 1
                 end
             end
         end
@@ -1897,7 +1943,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     or (VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[rKey]) or nil
                 local effItemID = tonumber(rec.itemID) or (catMeta and tonumber(catMeta.itemID)) or nil
                 local effSpellID = tonumber(rec.spellID) or (catMeta and tonumber(catMeta.spellID)) or nil
-                local effProf = rec.prof or (catMeta and catMeta.prof) or nil
+                local effProf = NormalizeProfName(rec.prof or (catMeta and catMeta.prof)) or nil
                 local effReqSkill = tonumber(rec.reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
                 local existing = zObj.recipes[rKey]
                 if not existing then
@@ -2045,6 +2091,47 @@ local function GetMatrixCharactersList()
     return list
 end
 
+-- Split two-part WoW Forever character names into (firstName, secondName) with nil-safe fallback
+local function SplitCharacterFirstAndSecondName(rawName)
+    local clean = tostring(rawName or "?")
+    if C and type(C.StripLocalRealm) == "function" then
+        clean = C.StripLocalRealm(clean) or clean
+    end
+    clean = (C and type(C.Trim) == "function") and C.Trim(clean) or string.gsub(clean, "^%s*(.-)%s*$", "%1")
+    clean = string.gsub(clean, "%s+", " ")
+    local first, second = string.match(clean, "^(%S+)%s+(.+)$")
+    if first and second and second ~= "" then
+        return first, second
+    end
+    return clean, ""
+end
+
+-- Auto-size FontString down cleanly if a single name word exceeds column width (prevents ellipsis clipping)
+local function FitHeaderNameFont(fs, coloredText, maxWidth, baseSize)
+    if type(fs) ~= "table" or not fs.SetText then return end
+    local fontPath, fontFlags = nil, nil
+    if type(fs.GetFont) == "function" then
+        local okF, p, _, fl = pcall(fs.GetFont, fs)
+        if okF and type(p) == "string" and p ~= "" then
+            fontPath, fontFlags = p, fl or ""
+        end
+    end
+    local startSz = tonumber(baseSize) or 11
+    if fontPath and type(fs.SetFont) == "function" then
+        pcall(fs.SetFont, fs, fontPath, startSz, fontFlags)
+    end
+    fs:SetText(coloredText or "")
+    if fontPath and type(fs.SetFont) == "function" and type(fs.GetStringWidth) == "function" and type(maxWidth) == "number" and maxWidth > 20 then
+        local sz = startSz
+        while sz > 8 do
+            local okW, sw = pcall(fs.GetStringWidth, fs)
+            if not okW or type(sw) ~= "number" or sw <= maxWidth then break end
+            sz = sz - 0.5
+            pcall(fs.SetFont, fs, fontPath, sz, fontFlags)
+        end
+    end
+end
+
 function VRA:OpenRecipeMatrix()
     if NS and NS.Roster and NS.Roster.ScanAll then
         pcall(NS.Roster.ScanAll, NS.Roster, true)
@@ -2056,7 +2143,7 @@ function VRA:OpenRecipeMatrix()
     if not VRA.matrixFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineRecipeMatrixFrame", UIParent, template)
-        f:SetSize(736, 540)
+        f:SetSize(768, 554)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(125)
@@ -2144,11 +2231,11 @@ function VRA:OpenRecipeMatrix()
         end)
         f.prevAltBtn = prevAltBtn
 
-        -- Column Header Bar (matches WaveTracker Phase Matrix style)
+        -- Column Header Bar (Two-Line Character Names + Profession Summary, explicit horizontal padding)
         local colHeader = CreateFrame("Frame", nil, f)
         colHeader:SetPoint("TOPLEFT", 14, -84)
         colHeader:SetPoint("TOPRIGHT", -38, -84)
-        colHeader:SetHeight(32)
+        colHeader:SetHeight(48)
         local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHeader)
         if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.96) end
@@ -2156,26 +2243,67 @@ function VRA:OpenRecipeMatrix()
 
         local hZone = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         hZone:SetPoint("LEFT", colHeader, "LEFT", 8, 0)
-        hZone:SetWidth(216)
+        hZone:SetWidth(212)
         hZone:SetJustifyH("LEFT")
         hZone:SetText("|cffffd100Zone / Sighted Vendors|r")
 
         f.charHeaders = {}
         for col = 1, 4 do
-            local colX = 232 + (col - 1) * 112
-            local cTop = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            cTop:SetPoint("TOPLEFT", colHeader, "TOPLEFT", colX, -3)
-            cTop:SetWidth(104)
+            local colX = 228 + (col - 1) * 122
+            local hBox = CreateFrame("Frame", nil, colHeader)
+            hBox:SetPoint("TOPLEFT", colHeader, "TOPLEFT", colX, -1)
+            hBox:SetSize(118, 46)
+            hBox:EnableMouse(true)
+
+            local cTop = hBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            cTop:SetPoint("TOPLEFT", hBox, "TOPLEFT", 2, -2)
+            cTop:SetPoint("TOPRIGHT", hBox, "TOPRIGHT", -2, -2)
             cTop:SetJustifyH("CENTER")
             if cTop.SetWordWrap then cTop:SetWordWrap(false) end
+            if cTop.SetMaxLines then cTop:SetMaxLines(1) end
 
-            local cSub = colHeader:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-            cSub:SetPoint("TOPLEFT", colHeader, "TOPLEFT", colX, -17)
-            cSub:SetWidth(104)
+            local cSecond = hBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            cSecond:SetPoint("TOPLEFT", hBox, "TOPLEFT", 2, -16)
+            cSecond:SetPoint("TOPRIGHT", hBox, "TOPRIGHT", -2, -16)
+            cSecond:SetJustifyH("CENTER")
+            if cSecond.SetWordWrap then cSecond:SetWordWrap(false) end
+            if cSecond.SetMaxLines then cSecond:SetMaxLines(1) end
+
+            local cSub = hBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            cSub:SetPoint("TOPLEFT", hBox, "TOPLEFT", 2, -31)
+            cSub:SetPoint("TOPRIGHT", hBox, "TOPRIGHT", -2, -31)
             cSub:SetJustifyH("CENTER")
             if cSub.SetWordWrap then cSub:SetWordWrap(false) end
+            if cSub.SetMaxLines then cSub:SetMaxLines(1) end
 
-            f.charHeaders[col] = { top = cTop, sub = cSub }
+            hBox:SetScript("OnEnter", function(self)
+                if not GameTooltip or type(self.charMeta) ~= "table" then return end
+                local m = self.charMeta
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                local cHex = GetMatrixClassHex(m.class)
+                GameTooltip:AddLine(string.format("|c%s%s|r (Lv %d)", cHex, tostring(m.name or "?"), tonumber(m.level) or 1))
+                local pLines = {}
+                if type(m.profs) == "table" then
+                    for pName, pRank in pairs(m.profs) do
+                        table.insert(pLines, { name = tostring(pName), rank = tonumber(pRank) or 1 })
+                    end
+                end
+                table.sort(pLines, function(a, b) return a.name < b.name end)
+                if #pLines > 0 then
+                    GameTooltip:AddLine("Tracked Professions:", 1.0, 0.82, 0.1)
+                    for _, pl in ipairs(pLines) do
+                        GameTooltip:AddLine(string.format("  |cff00aeff•|r %s (%d)", pl.name, pl.rank), 0.9, 0.95, 1.0)
+                    end
+                else
+                    GameTooltip:AddLine("No professions scanned yet.", 0.7, 0.7, 0.7)
+                end
+                GameTooltip:Show()
+            end)
+            hBox:SetScript("OnLeave", function()
+                if GameTooltip then GameTooltip:Hide() end
+            end)
+
+            f.charHeaders[col] = { box = hBox, top = cTop, second = cSecond, sub = cSub }
         end
 
         -- Scrollable Matrix Body
@@ -2185,7 +2313,7 @@ function VRA:OpenRecipeMatrix()
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(684, 380)
+        child:SetSize(716, 380)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.zoneRows = {}
@@ -2258,28 +2386,39 @@ function VRA:RefreshRecipeMatrix()
     if VRA.matrixCharPage > 1 then f.prevAltBtn:Enable() else f.prevAltBtn:Disable() end
     if VRA.matrixCharPage < totalPages then f.nextAltBtn:Enable() else f.nextAltBtn:Disable() end
 
-    -- Populate visible 4 character column headers
+    -- Populate visible 4 character column headers (First Name on top, Second Name below, zero ellipsis clipping)
     local pageChars = {}
     local startIdx = ((VRA.matrixCharPage - 1) * perPage) + 1
     for col = 1, perPage do
         local ch = chars[startIdx + col - 1]
         local hdr = f.charHeaders[col]
-        if ch then
+        if ch and hdr then
             local profs = GetCharacterAllProfessions(ch, ch.name)
             local pShort = {}
             for pName in pairs(profs) do
                 table.insert(pShort, string.sub(tostring(pName), 1, 4))
             end
             table.sort(pShort)
-            local displayName = tostring(ch.name or "?")
-            if string.len(displayName) > 13 then displayName = string.sub(displayName, 1, 12) .. ".." end
+            local firstName, secondName = SplitCharacterFirstAndSecondName(ch.name)
             local cHex = GetMatrixClassHex(ch.class)
-            hdr.top:SetText(string.format("|c%s%s|r", cHex, displayName))
-            hdr.sub:SetText((#pShort > 0) and table.concat(pShort, "/") or "No Profs")
+            FitHeaderNameFont(hdr.top, string.format("|c%s%s|r", cHex, firstName), 112, 11)
+            if hdr.second then
+                if secondName ~= "" then
+                    FitHeaderNameFont(hdr.second, string.format("|c%s%s|r", cHex, secondName), 112, 10)
+                else
+                    hdr.second:SetText("")
+                end
+            end
+            FitHeaderNameFont(hdr.sub, (#pShort > 0) and table.concat(pShort, "/") or "No Profs", 112, 9.5)
+            if hdr.box then
+                hdr.box.charMeta = { name = ch.name, class = ch.class, level = ch.level, profs = profs }
+            end
             pageChars[col] = { info = ch, profs = profs }
-        else
+        elseif hdr then
             hdr.top:SetText("")
+            if hdr.second then hdr.second:SetText("") end
             hdr.sub:SetText("")
+            if hdr.box then hdr.box.charMeta = nil end
             pageChars[col] = nil
         end
     end
@@ -2310,7 +2449,8 @@ function VRA:RefreshRecipeMatrix()
                 for _, rKey in ipairs(zObj.recipeOrder) do
                     local rec = zObj.recipes[rKey]
                     if rec then
-                        local hasProf = (not rec.prof) or (profs[rec.prof] ~= nil)
+                        local recProf = NormalizeProfName(rec.prof)
+                        local hasProf = (not recProf) or (profs[recProf] ~= nil)
                         if hasProf then
                             totalMatch = totalMatch + 1
                             local state = VRA:GetCharRecipeStatus(chName, rec)
@@ -2373,7 +2513,7 @@ function VRA:RefreshRecipeMatrix()
 
                 local zTxt = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
                 zTxt:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
-                zTxt:SetWidth(216)
+                zTxt:SetWidth(212)
                 zTxt:SetJustifyH("LEFT")
                 if zTxt.SetWordWrap then zTxt:SetWordWrap(false) end
                 if zTxt.SetMaxLines then zTxt:SetMaxLines(1) end
@@ -2381,7 +2521,7 @@ function VRA:RefreshRecipeMatrix()
 
                 local vTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
                 vTxt:SetPoint("TOPLEFT", zTxt, "BOTTOMLEFT", 0, -2)
-                vTxt:SetWidth(216)
+                vTxt:SetWidth(212)
                 vTxt:SetJustifyH("LEFT")
                 if vTxt.SetWordWrap then vTxt:SetWordWrap(false) end
                 if vTxt.SetMaxLines then vTxt:SetMaxLines(1) end
@@ -2389,8 +2529,8 @@ function VRA:RefreshRecipeMatrix()
 
                 row.bars = {}
                 for col = 1, 4 do
-                    local pb = CreateRecipeMatrixBar(row, 104, 20)
-                    pb:SetPoint("LEFT", row, "LEFT", 232 + (col - 1) * 112, 0)
+                    local pb = CreateRecipeMatrixBar(row, 114, 20)
+                    pb:SetPoint("LEFT", row, "LEFT", 230 + (col - 1) * 122, 0)
                     row.bars[col] = pb
                 end
 
