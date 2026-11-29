@@ -1736,6 +1736,31 @@ local function FitMatrixButtonText(btn, label, padX)
     if fs.SetMaxLines then fs:SetMaxLines(1) end
 end
 
+-- Anchor GameTooltip cleanly outside the Recipe Matrix frame so it never covers adjacent headers or bars
+local function AnchorMatrixTooltipOutside(owner)
+    if not GameTooltip or not owner then return end
+    local mf = VRA.matrixFrame
+    if mf and type(mf.GetRight) == "function" and type(mf.GetLeft) == "function" and UIParent and type(UIParent.GetWidth) == "function" then
+        local okR, mRight = pcall(mf.GetRight, mf)
+        local okW, uiW = pcall(UIParent.GetWidth, UIParent)
+        local okS, mScale = pcall(mf.GetEffectiveScale, mf)
+        local okUS, uScale = pcall(UIParent.GetEffectiveScale, UIParent)
+        local scaleRatio = (okS and okUS and type(mScale) == "number" and type(uScale) == "number" and uScale > 0) and (mScale / uScale) or 1
+        local rightPx = (okR and type(mRight) == "number") and (mRight * scaleRatio) or nil
+        local screenW = (okW and type(uiW) == "number") and uiW or nil
+
+        GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+        GameTooltip:ClearAllPoints()
+        if rightPx and screenW and (rightPx + 310) <= screenW then
+            GameTooltip:SetPoint("TOPLEFT", mf, "TOPRIGHT", 8, -4)
+        else
+            GameTooltip:SetPoint("TOPRIGHT", mf, "TOPLEFT", -8, -4)
+        end
+        return
+    end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", 12, 0)
+end
+
 local function CreateRecipeMatrixBar(parent, width, height)
     local bar = CreateFrame("Button", nil, parent)
     bar:SetSize(width, height)
@@ -1767,18 +1792,22 @@ local function CreateRecipeMatrixBar(parent, width, height)
     bar.fullW = width - 2
 
     bar:SetScript("OnEnter", function(self)
+        if self.border and self.border.SetColorTexture then
+            self.border:SetColorTexture(0.95, 0.78, 0.18, 0.95)
+        end
         if not GameTooltip or type(self.cellData) ~= "table" then return end
         local d = self.cellData
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        AnchorMatrixTooltipOutside(self)
+        GameTooltip:ClearLines()
         GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r", tostring(d.charName or "?"), tostring(d.zoneName or "?")))
-        if d.total == 0 then
-            GameTooltip:AddLine("No matching profession recipes in this zone.", 0.7, 0.7, 0.7)
+        if (tonumber(d.total) or 0) <= 0 then
+            GameTooltip:AddLine("No matching profession recipes in this zone.", 0.78, 0.82, 0.88)
         else
             local unSc = tonumber(d.unscanned) or 0
             local ownedCnt = tonumber(d.ownedUnlearned) or 0
             local statusParts = {
-                string.format("Learned: |cff00ff00%d/%d|r", d.known or 0, d.total or 0),
-                string.format("Missing: |cffffd100%d|r", d.unlearned or 0),
+                string.format("Learned: |cff00ff00%d/%d|r", tonumber(d.known) or 0, tonumber(d.total) or 0),
+                string.format("Missing: |cffffd100%d|r", tonumber(d.unlearned) or 0),
             }
             if ownedCnt > 0 then
                 table.insert(statusParts, string.format("Owned (Bag/Bank): |cff33dddd%d|r", ownedCnt))
@@ -1793,8 +1822,10 @@ local function CreateRecipeMatrixBar(parent, width, height)
                 GameTooltip:AddLine("Already Owned in Bag/Bank (Unlearned):", 0.2, 0.88, 0.90)
                 for i = 1, math.min(8, #d.ownedList) do
                     local o = d.ownedList[i]
-                    local note = VRA:FormatRecipeSkillNote(d.charName, o.rec, d.charProfs, o.locLabel)
-                    GameTooltip:AddLine(string.format("  |cff33dddd•|r %s — %s", tostring(o.rec.name), note), 0.75, 0.96, 1.0)
+                    if type(o) == "table" and type(o.rec) == "table" then
+                        local note = VRA:FormatRecipeSkillNote(d.charName, o.rec, d.charProfs, o.locLabel)
+                        GameTooltip:AddLine(string.format("  |cff33dddd•|r %s — %s", tostring(o.rec.name or "?"), tostring(note or "")), 0.75, 0.96, 1.0)
+                    end
                 end
             end
 
@@ -1803,11 +1834,13 @@ local function CreateRecipeMatrixBar(parent, width, height)
                 GameTooltip:AddLine("Missing Unlearned Recipes (To Acquire):", 1.0, 0.82, 0.1)
                 for i = 1, math.min(10, #d.unlearnedList) do
                     local item = d.unlearnedList[i]
-                    local srcTag = item.sighted and "|cff00ff00[Sighted]|r " or "|cffaaaaaa[Catalog]|r "
-                    local skillNote = VRA:FormatRecipeSkillNote(d.charName, item, d.charProfs, nil)
-                    local skillPart = (skillNote ~= "") and (" |cff00aeff[" .. skillNote .. "]|r") or ""
-                    local locStr = item.vendorName and (" (" .. item.vendorName .. (item.x and item.y and string.format(" %.1f,%.1f", item.x, item.y) or "") .. ")") or ""
-                    GameTooltip:AddLine(string.format("  %s%s%s%s", srcTag, tostring(item.name), skillPart, locStr), 1, 0.95, 0.75)
+                    if type(item) == "table" then
+                        local srcTag = item.sighted and "|cff00ff00[Sighted]|r " or "|cffaaaaaa[Catalog]|r "
+                        local skillNote = VRA:FormatRecipeSkillNote(d.charName, item, d.charProfs, nil)
+                        local skillPart = (skillNote ~= "") and (" |cff00aeff[" .. skillNote .. "]|r") or ""
+                        local locStr = item.vendorName and (" (" .. tostring(item.vendorName) .. (item.x and item.y and string.format(" %.1f,%.1f", tonumber(item.x) or 0, tonumber(item.y) or 0) or "") .. ")") or ""
+                        GameTooltip:AddLine(string.format("  %s%s%s%s", srcTag, tostring(item.name or "?"), skillPart, locStr), 1, 0.95, 0.75)
+                    end
                 end
                 if #d.unlearnedList > 10 then
                     GameTooltip:AddLine(string.format("  ...and %d more", #d.unlearnedList - 10), 0.7, 0.7, 0.7)
@@ -1826,8 +1859,10 @@ local function CreateRecipeMatrixBar(parent, width, height)
                 if type(d.knownList) == "table" and #d.knownList > 0 then
                     for i = 1, math.min(6, #d.knownList) do
                         local item = d.knownList[i]
-                        local vLoc = item.vendorName and (" (" .. tostring(item.vendorName) .. ")") or ""
-                        GameTooltip:AddLine(string.format("  |cff00ff00[Known]|r %s%s", tostring(item.name or ""), vLoc), 0.72, 0.96, 0.72)
+                        if type(item) == "table" then
+                            local vLoc = item.vendorName and (" (" .. tostring(item.vendorName) .. ")") or ""
+                            GameTooltip:AddLine(string.format("  |cff00ff00[Known]|r %s%s", tostring(item.name or ""), vLoc), 0.72, 0.96, 0.72)
+                        end
                     end
                     if #d.knownList > 6 then
                         GameTooltip:AddLine(string.format("  ...and %d more known", #d.knownList - 6), 0.65, 0.85, 0.65)
@@ -1837,7 +1872,10 @@ local function CreateRecipeMatrixBar(parent, width, height)
         end
         GameTooltip:Show()
     end)
-    bar:SetScript("OnLeave", function()
+    bar:SetScript("OnLeave", function(self)
+        if self.border and self.border.SetColorTexture then
+            self.border:SetColorTexture(0.28, 0.45, 0.72, 0.45)
+        end
         if GameTooltip then GameTooltip:Hide() end
     end)
     bar:SetScript("OnClick", function(self)
@@ -2231,14 +2269,14 @@ function VRA:OpenRecipeMatrix()
         end)
         f.prevAltBtn = prevAltBtn
 
-        -- Column Header Bar (Two-Line Character Names + Profession Summary, explicit horizontal padding)
+        -- Column Header Bar (Full-Contrast Two-Line Character Names + Profession Summary, explicit horizontal padding)
         local colHeader = CreateFrame("Frame", nil, f)
         colHeader:SetPoint("TOPLEFT", 14, -84)
         colHeader:SetPoint("TOPRIGHT", -38, -84)
-        colHeader:SetHeight(48)
+        colHeader:SetHeight(50)
         local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHeader)
-        if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.96) end
+        if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.98) end
         f.colHeader = colHeader
 
         local hZone = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -2250,36 +2288,56 @@ function VRA:OpenRecipeMatrix()
         f.charHeaders = {}
         for col = 1, 4 do
             local colX = 228 + (col - 1) * 122
+            local sep = colHeader:CreateTexture(nil, "BORDER")
+            sep:SetPoint("TOPLEFT", colHeader, "TOPLEFT", colX - 2, -4)
+            sep:SetPoint("BOTTOMLEFT", colHeader, "BOTTOMLEFT", colX - 2, 4)
+            sep:SetWidth(1)
+            if sep.SetColorTexture then sep:SetColorTexture(0.32, 0.52, 0.82, 0.38) end
+
             local hBox = CreateFrame("Frame", nil, colHeader)
             hBox:SetPoint("TOPLEFT", colHeader, "TOPLEFT", colX, -1)
-            hBox:SetSize(118, 46)
+            hBox:SetSize(118, 48)
+            hBox:SetAlpha(1)
             hBox:EnableMouse(true)
 
-            local cTop = hBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            cTop:SetPoint("TOPLEFT", hBox, "TOPLEFT", 2, -2)
-            cTop:SetPoint("TOPRIGHT", hBox, "TOPRIGHT", -2, -2)
+            local cTop = hBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            cTop:SetPoint("TOPLEFT", hBox, "TOPLEFT", 2, -3)
+            cTop:SetPoint("TOPRIGHT", hBox, "TOPRIGHT", -2, -3)
             cTop:SetJustifyH("CENTER")
+            cTop:SetTextColor(1, 1, 1, 1)
+            cTop:SetAlpha(1)
+            if cTop.SetShadowOffset then cTop:SetShadowOffset(1, -1) end
+            if cTop.SetShadowColor then cTop:SetShadowColor(0, 0, 0, 0.95) end
             if cTop.SetWordWrap then cTop:SetWordWrap(false) end
             if cTop.SetMaxLines then cTop:SetMaxLines(1) end
 
             local cSecond = hBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            cSecond:SetPoint("TOPLEFT", hBox, "TOPLEFT", 2, -16)
-            cSecond:SetPoint("TOPRIGHT", hBox, "TOPRIGHT", -2, -16)
+            cSecond:SetPoint("TOPLEFT", hBox, "TOPLEFT", 2, -18)
+            cSecond:SetPoint("TOPRIGHT", hBox, "TOPRIGHT", -2, -18)
             cSecond:SetJustifyH("CENTER")
+            cSecond:SetTextColor(1, 1, 1, 1)
+            cSecond:SetAlpha(1)
+            if cSecond.SetShadowOffset then cSecond:SetShadowOffset(1, -1) end
+            if cSecond.SetShadowColor then cSecond:SetShadowColor(0, 0, 0, 0.95) end
             if cSecond.SetWordWrap then cSecond:SetWordWrap(false) end
             if cSecond.SetMaxLines then cSecond:SetMaxLines(1) end
 
-            local cSub = hBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-            cSub:SetPoint("TOPLEFT", hBox, "TOPLEFT", 2, -31)
-            cSub:SetPoint("TOPRIGHT", hBox, "TOPRIGHT", -2, -31)
+            local cSub = hBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            cSub:SetPoint("TOPLEFT", hBox, "TOPLEFT", 2, -34)
+            cSub:SetPoint("TOPRIGHT", hBox, "TOPRIGHT", -2, -34)
             cSub:SetJustifyH("CENTER")
+            cSub:SetTextColor(0.76, 0.88, 1.0, 1.0)
+            cSub:SetAlpha(1)
+            if cSub.SetShadowOffset then cSub:SetShadowOffset(1, -1) end
+            if cSub.SetShadowColor then cSub:SetShadowColor(0, 0, 0, 0.90) end
             if cSub.SetWordWrap then cSub:SetWordWrap(false) end
             if cSub.SetMaxLines then cSub:SetMaxLines(1) end
 
             hBox:SetScript("OnEnter", function(self)
                 if not GameTooltip or type(self.charMeta) ~= "table" then return end
                 local m = self.charMeta
-                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                AnchorMatrixTooltipOutside(self)
+                GameTooltip:ClearLines()
                 local cHex = GetMatrixClassHex(m.class)
                 GameTooltip:AddLine(string.format("|c%s%s|r (Lv %d)", cHex, tostring(m.name or "?"), tonumber(m.level) or 1))
                 local pLines = {}
@@ -2295,7 +2353,7 @@ function VRA:OpenRecipeMatrix()
                         GameTooltip:AddLine(string.format("  |cff00aeff•|r %s (%d)", pl.name, pl.rank), 0.9, 0.95, 1.0)
                     end
                 else
-                    GameTooltip:AddLine("No professions scanned yet.", 0.7, 0.7, 0.7)
+                    GameTooltip:AddLine("No professions scanned yet.", 0.75, 0.80, 0.88)
                 end
                 GameTooltip:Show()
             end)
@@ -2375,6 +2433,7 @@ function VRA:RefreshRecipeMatrix()
     if not f or not f.scrollChild then return end
 
     local chars = GetMatrixCharactersList()
+    if type(chars) ~= "table" then chars = {} end
     local perPage = 4
     local totalPages = math.max(1, math.ceil(#chars / perPage))
     if (VRA.matrixCharPage or 1) > totalPages then VRA.matrixCharPage = totalPages end
@@ -2386,14 +2445,15 @@ function VRA:RefreshRecipeMatrix()
     if VRA.matrixCharPage > 1 then f.prevAltBtn:Enable() else f.prevAltBtn:Disable() end
     if VRA.matrixCharPage < totalPages then f.nextAltBtn:Enable() else f.nextAltBtn:Disable() end
 
-    -- Populate visible 4 character column headers (First Name on top, Second Name below, zero ellipsis clipping)
+    -- Populate visible 4 character column headers (Full-contrast First Name on top, Second Name below, zero ellipsis clipping)
     local pageChars = {}
     local startIdx = ((VRA.matrixCharPage - 1) * perPage) + 1
     for col = 1, perPage do
         local ch = chars[startIdx + col - 1]
-        local hdr = f.charHeaders[col]
-        if ch and hdr then
+        local hdr = type(f.charHeaders) == "table" and f.charHeaders[col] or nil
+        if type(ch) == "table" and ch.name and hdr then
             local profs = GetCharacterAllProfessions(ch, ch.name)
+            if type(profs) ~= "table" then profs = {} end
             local pShort = {}
             for pName in pairs(profs) do
                 table.insert(pShort, string.sub(tostring(pName), 1, 4))
@@ -2401,29 +2461,42 @@ function VRA:RefreshRecipeMatrix()
             table.sort(pShort)
             local firstName, secondName = SplitCharacterFirstAndSecondName(ch.name)
             local cHex = GetMatrixClassHex(ch.class)
-            FitHeaderNameFont(hdr.top, string.format("|c%s%s|r", cHex, firstName), 112, 11)
+            if hdr.top then
+                hdr.top:ClearAllPoints()
+                local topY = (secondName ~= "") and -3 or -9
+                hdr.top:SetPoint("TOPLEFT", hdr.box, "TOPLEFT", 2, topY)
+                hdr.top:SetPoint("TOPRIGHT", hdr.box, "TOPRIGHT", -2, topY)
+                hdr.top:SetAlpha(1)
+                FitHeaderNameFont(hdr.top, string.format("|c%s%s|r", cHex, firstName), 112, 11)
+            end
             if hdr.second then
+                hdr.second:SetAlpha(1)
                 if secondName ~= "" then
-                    FitHeaderNameFont(hdr.second, string.format("|c%s%s|r", cHex, secondName), 112, 10)
+                    FitHeaderNameFont(hdr.second, string.format("|c%s%s|r", cHex, secondName), 112, 10.5)
                 else
                     hdr.second:SetText("")
                 end
             end
-            FitHeaderNameFont(hdr.sub, (#pShort > 0) and table.concat(pShort, "/") or "No Profs", 112, 9.5)
+            if hdr.sub then
+                hdr.sub:SetAlpha(1)
+                FitHeaderNameFont(hdr.sub, (#pShort > 0) and table.concat(pShort, "/") or "No Profs", 112, 9.5)
+            end
             if hdr.box then
+                hdr.box:SetAlpha(1)
                 hdr.box.charMeta = { name = ch.name, class = ch.class, level = ch.level, profs = profs }
             end
             pageChars[col] = { info = ch, profs = profs }
         elseif hdr then
-            hdr.top:SetText("")
+            if hdr.top then hdr.top:SetText("") end
             if hdr.second then hdr.second:SetText("") end
-            hdr.sub:SetText("")
+            if hdr.sub then hdr.sub:SetText("") end
             if hdr.box then hdr.box.charMeta = nil end
             pageChars[col] = nil
         end
     end
 
     local zones = VRA:BuildZoneRecipeData(VRA.matrixOnlySighted)
+    if type(zones) ~= "table" then zones = {} end
     local child = f.scrollChild
     local rowUsed = 0
     local curY = 2
@@ -2431,15 +2504,16 @@ function VRA:RefreshRecipeMatrix()
     local sightedZoneCount = 0
 
     for _, zObj in ipairs(zones) do
+        if type(zObj) == "table" and type(zObj.recipeOrder) == "table" and type(zObj.recipes) == "table" then
         if zObj.hasSighted then sightedZoneCount = sightedZoneCount + 1 end
         local cells = {}
         local rowUnlearnedSum = 0
 
         for col = 1, perPage do
             local pc = pageChars[col]
-            if pc then
+            if type(pc) == "table" and type(pc.info) == "table" then
                 local chName = pc.info.name
-                local profs = pc.profs
+                local profs = type(pc.profs) == "table" and pc.profs or {}
                 local totalMatch, knownCnt, unlearnedCnt, ownedCnt, unscannedCnt = 0, 0, 0, 0, 0
                 local knownList = {}
                 local unlearnedList = {}
@@ -2559,6 +2633,7 @@ function VRA:RefreshRecipeMatrix()
 
             row:Show()
             curY = curY + 38
+        end
         end
     end
 
