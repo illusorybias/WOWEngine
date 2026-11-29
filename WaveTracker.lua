@@ -413,12 +413,13 @@ local ZONE_MAP_IDS = {
     ["Shen'dar Village"]   = { retail = nil, classic = nil },
 }
 
-local TIER_ORDER = { Apprentice = 1, Journeyman = 2, Expert = 3, Artisan = 4 }
+local TIER_ORDER = { Apprentice = 1, Journeyman = 2, Expert = 3, Artisan = 4, ["Forever Hub"] = 5 }
 local TIER_COLOR = {
-    Apprentice = "|cff00ff00",
-    Journeyman = "|cff00aeff",
-    Expert     = "|cffffd100",
-    Artisan    = "|cffff8000",
+    Apprentice      = "|cff00ff00",
+    Journeyman      = "|cff00aeff",
+    Expert          = "|cffffd100",
+    Artisan         = "|cffff8000",
+    ["Forever Hub"] = "|cfff5a623",
 }
 local PROF_TIER_GROUP = {
     Herbalism = "gathering",
@@ -627,6 +628,18 @@ WT.TRAINER_PINS = {
     },
 }
 
+-- WoW: Forever (1.60.1 / Interface 16001) Zone Crafting & Reputation Hub Pins
+-- Kept separate from progression tiers so post-training tier chat spam stays 0.
+WT.FOREVER_HUB_PINS = {
+    { faction = "Neutral",  profession = "Craft Hub",     tier = "Forever Hub", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal",        subzone = "Nordrassil (Guardians of Hyjal / Craft Notes)", x = 62.0, y = 24.0 },
+    { faction = "Neutral",  profession = "Craft Hub",     tier = "Forever Hub", npc = "Raan Wildwind",             zone = "Zephras Isle",       subzone = "Shen'dar Village (Cooking / Survival Hub)",      x = 50.4, y = 51.2 },
+    { faction = "Neutral",  profession = "Reputation",    tier = "Forever Hub", npc = "Pix Xizzix",                zone = "Stranglethorn",      subzone = "Booty Bay (Tarnished Undermine Reals)",          x = 28.4, y = 75.8 },
+    { faction = "Neutral",  profession = "Reputation",    tier = "Forever Hub", npc = "Lokhtos Darkbargainer",     zone = "Blackrock Depths",   subzone = "Grim Guzzler (Thorium Brotherhood)",             x = 35.0, y = 84.0 },
+    { faction = "Neutral",  profession = "Reputation",    tier = "Forever Hub", npc = "Nightclaw Quartermaster",   zone = "Ashenvale",          subzone = "Nightclaw Enclave (Nightclaw Druids)",           x = 44.2, y = 58.6 },
+    { faction = "Horde",    profession = "Merchant's Favor", tier = "Forever Hub", npc = "Apothecary Durelle",     zone = "The Barrens",        subzone = "Crossroads (Durotar Supply & Logistics)",        x = 51.4, y = 30.2 },
+    { faction = "Alliance", profession = "Merchant's Favor", tier = "Forever Hub", npc = "Nina Lightbrew",         zone = "Redridge Mountains", subzone = "Lakeshire (Azeroth Commerce Authority)",         x = 29.8, y = 45.2 },
+}
+
 local function ResolveTrainerMapID(zoneName)
     local zIds = ZONE_MAP_IDS[zoneName]
     if C_Map and C_Map.GetMapInfo and zIds then
@@ -807,6 +820,49 @@ function WT:BuildTrainerPinList(query)
                     tierMatches = tierMatches,
                     skillRank = skillRank,
                 })
+            end
+        end
+    end
+
+    -- Include WoW: Forever zone hubs / reputation quartermasters when viewing "all" or matching query
+    if type(WT.FOREVER_HUB_PINS) == "table" then
+        for _, hub in ipairs(WT.FOREVER_HUB_PINS) do
+            if type(hub) == "table" and (hub.faction == "Neutral" or hub.faction == faction) then
+                local hay = string.lower(table.concat({
+                    tostring(hub.profession or ""),
+                    tostring(hub.npc or ""),
+                    tostring(hub.zone or ""),
+                    tostring(hub.subzone or ""),
+                    "forever hub reputation",
+                }, " "))
+                local includeHub = (q == "all") or (q ~= "" and string.find(hay, q, 1, true) ~= nil)
+                if includeHub then
+                    local mapID = ResolveTrainerMapID(hub.zone)
+                    local sameZone = (pMapID ~= nil and mapID ~= nil and pMapID == mapID)
+                    local dist = nil
+                    if sameZone and px and py and hub.x and hub.y then
+                        local dx = hub.x - px
+                        local dy = hub.y - py
+                        dist = math.sqrt(dx * dx + dy * dy)
+                    end
+                    table.insert(results, {
+                        profession = hub.profession,
+                        tier = hub.tier,
+                        minSkill = 0,
+                        maxSkill = 300,
+                        npc = hub.npc,
+                        zone = hub.zone,
+                        subzone = hub.subzone,
+                        x = hub.x,
+                        y = hub.y,
+                        mapID = mapID,
+                        sameZone = sameZone,
+                        dist = dist,
+                        tierMatches = false,
+                        skillRank = 0,
+                        isCraftHub = true,
+                    })
+                end
             end
         end
     end

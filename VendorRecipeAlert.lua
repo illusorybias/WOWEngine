@@ -699,18 +699,19 @@ local function ApplyAlertBackdrop(f)
                 tile = true, tileSize = 16, edgeSize = 14,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             })
-            f:SetBackdropColor(0.04, 0.09, 0.19, 0.97)
-            f:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+            -- Blizzard Blue & Gold theme: #0A192F navy backdrop, #F5A623 gold border
+            f:SetBackdropColor(0.039, 0.098, 0.184, 0.97)
+            f:SetBackdropBorderColor(0.961, 0.651, 0.137, 1.0)
         end)
         if ok then return end
     end
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(f)
     if bg.SetColorTexture then
-        bg:SetColorTexture(0.04, 0.09, 0.19, 0.97)
+        bg:SetColorTexture(0.039, 0.098, 0.184, 0.97)
     else
         bg:SetTexture("Interface\\Buttons\\WHITE8x8")
-        bg:SetVertexColor(0.04, 0.09, 0.19, 0.97)
+        bg:SetVertexColor(0.039, 0.098, 0.184, 0.97)
     end
 end
 
@@ -2668,11 +2669,19 @@ function VRA:OpenRecipeMatrix()
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOPLEFT", 16, -10)
+        title:SetPoint("TOPLEFT", 16, -9)
         title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
-        title:SetText("|cff00aeffWOWEngine|r |cffffd100Zone-by-Character Unlearned Recipe Matrix|r")
+        if type(title.SetFont) == "function" then
+            local fPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+            if type(title.GetFont) == "function" then
+                local okF, p = pcall(title.GetFont, title)
+                if okF and type(p) == "string" and p ~= "" then fPath = p end
+            end
+            pcall(title.SetFont, title, fPath, 15, "THICKOUTLINE")
+        end
+        title:SetText("|cff00aeffWOWEngine|r |cfff5a623Zone-by-Character Unlearned Recipe Matrix|r")
 
         local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
@@ -2835,9 +2844,9 @@ function VRA:OpenRecipeMatrix()
 
         -- Footer Controls (explicit spacing, zero clipping)
         local scanBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        scanBtn:SetSize(152, 24)
+        scanBtn:SetSize(136, 24)
         scanBtn:SetPoint("BOTTOMLEFT", 14, 12)
-        FitMatrixButtonText(scanBtn, "Scan Nearby / Refresh", 6)
+        FitMatrixButtonText(scanBtn, "Scan / Refresh", 6)
         scanBtn:SetScript("OnClick", function()
             if NS and NS.Roster and NS.Roster.ScanAll then pcall(NS.Roster.ScanAll, NS.Roster, true) end
             VRA:ScanOpenTradeSkill()
@@ -2847,12 +2856,22 @@ function VRA:OpenRecipeMatrix()
         end)
 
         local bagRecBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        bagRecBtn:SetSize(134, 24)
+        bagRecBtn:SetSize(120, 24)
         bagRecBtn:SetPoint("LEFT", scanBtn, "RIGHT", 6, 0)
         FitMatrixButtonText(bagRecBtn, "Bag Recipe Sorter", 6)
         bagRecBtn:SetScript("OnClick", function()
             if NS.MailRouter and NS.MailRouter.PrintRecipeSortSummary then
                 NS.MailRouter:PrintRecipeSortSummary()
+            end
+        end)
+
+        local repMatBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        repMatBtn:SetSize(92, 24)
+        repMatBtn:SetPoint("LEFT", bagRecBtn, "RIGHT", 6, 0)
+        FitMatrixButtonText(repMatBtn, "Rep Matrix", 6)
+        repMatBtn:SetScript("OnClick", function()
+            if NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenReputationMatrix) == "function" then
+                NS.ProfessionMatrices:OpenReputationMatrix()
             end
         end)
 
@@ -2863,8 +2882,8 @@ function VRA:OpenRecipeMatrix()
         closeFoot:SetScript("OnClick", function() f:Hide() end)
 
         local footSummary = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        footSummary:SetPoint("LEFT", bagRecBtn, "RIGHT", 10, 0)
-        footSummary:SetPoint("RIGHT", closeFoot, "LEFT", -10, 0)
+        footSummary:SetPoint("LEFT", repMatBtn, "RIGHT", 8, 0)
+        footSummary:SetPoint("RIGHT", closeFoot, "LEFT", -8, 0)
         footSummary:SetJustifyH("CENTER")
         if footSummary.SetWordWrap then footSummary:SetWordWrap(false) end
         f.footSummary = footSummary

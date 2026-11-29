@@ -1184,11 +1184,11 @@ function PM:OpenTrainerQuestMatrix(initialProf)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOPLEFT", 16, -10)
+        title:SetPoint("TOPLEFT", 16, -9)
         title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
-        title:SetText("|cff00aeffWOWEngine|r |cffffd100Trainer & Quest Recipe Matrix|r")
+        StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623Trainer & Quest Recipe Matrix|r")
 
         local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
@@ -1564,11 +1564,11 @@ function PM:OpenMasterMatrix(initialProfOpt)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOPLEFT", 16, -10)
+        title:SetPoint("TOPLEFT", 16, -9)
         title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
-        title:SetText("|cff00aeffWOWEngine|r |cffffd100Master Profession Completionism Matrix|r")
+        StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623Master Profession Completionism Matrix|r")
 
         local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
