@@ -7,9 +7,51 @@ PNB.frame = nil
 PNB.ticker = nil
 PNB.lastRoastIdx = 0
 PNB.lastDismissIdx = 0
-PNB.NAG_INTERVAL = 120     -- 2 minutes (initial trigger & repeating chat fallback interval)
-PNB.SNOOZE_SECONDS = 900   -- 15 minutes
+PNB.NAG_INTERVAL = 60        -- 60 seconds (1 minute) unspent talent / Legacy point reminder threshold
+PNB.TICK_SECONDS = 5         -- Safe periodic check interval (5s) for timely 60-second trigger
+PNB.SNOOZE_SECONDS = 900     -- 15 minutes
 PNB.MUTE_24H_SECONDS = 86400 -- 24 hours
+
+-- Session-scoped (GetTime-based) unspent-point tracking; always cleared on spend, 0 unspent, or logout/reload
+PNB.session = {
+    talentUnspentSince = nil,
+    talentReminded = false,
+    talentLastPts = 0,
+    talentLastSpent = nil,
+    legacyUnspentSince = nil,
+    legacyReminded = false,
+    legacyLastPts = 0,
+}
+
+local function SafeGetTime()
+    if type(GetTime) == "function" then
+        local ok, t = pcall(GetTime)
+        if ok and type(t) == "number" then return t end
+    end
+    if type(time) == "function" then
+        local ok, t = pcall(time)
+        if ok and type(t) == "number" then return t end
+    end
+    return 0
+end
+
+local function SafeGetWallTime()
+    if type(time) == "function" then
+        local ok, t = pcall(time)
+        if ok and type(t) == "number" then return t end
+    end
+    return 0
+end
+
+local function GetLiveSpentClassPointsSafe()
+    if NS and type(NS.TalentAdvisor) == "table" and type(NS.TalentAdvisor.GetLiveTotalSpentClassPoints) == "function" then
+        local ok, spent = pcall(NS.TalentAdvisor.GetLiveTotalSpentClassPoints, NS.TalentAdvisor)
+        if ok and type(spent) == "number" and spent >= 0 then
+            return spent
+        end
+    end
+    return nil
+end
 
 -- 100 unique, clean, WoW-humored sarcastic roasts from a friendly guildie
 PNB.ROASTS = {
@@ -451,18 +493,24 @@ function PNB:GetUnspentPoints()
         end
     end
 
-    -- 2. GetUnspentTalentPoints fallback
-    if talentPts == 0 and GetUnspentTalentPoints then
+    -- 2. GetUnspentTalentPoints fallback (supports both 2-arg and 0-arg client variants)
+    if talentPts == 0 and type(GetUnspentTalentPoints) == "function" then
         local ok, pts = pcall(GetUnspentTalentPoints, false, false)
         if ok and type(pts) == "number" and pts > talentPts then
             talentPts = pts
             talentSource = "GetUnspentTalentPoints"
+        else
+            local ok0, pts0 = pcall(GetUnspentTalentPoints)
+            if ok0 and type(pts0) == "number" and pts0 > talentPts then
+                talentPts = pts0
+                talentSource = "GetUnspentTalentPoints()"
+            end
         end
     end
 
     -- 3. WoW Forever C_ClassTalents + C_Traits (classConfigID treated strictly as class talent pool)
-    if C_ClassTalents then
-        if C_Traits and C_ClassTalents.GetActiveConfigID then
+    if type(C_ClassTalents) == "table" then
+        if type(C_Traits) == "table" and type(C_ClassTalents.GetActiveConfigID) == "function" then
             local okCfg, configID = pcall(C_ClassTalents.GetActiveConfigID)
             if okCfg and configID then
                 classConfigID = configID
@@ -476,11 +524,18 @@ function PNB:GetUnspentPoints()
                 end
             end
         end
-        if talentPts == 0 and C_ClassTalents.HasUnspentTalentPoints then
+        if talentPts == 0 and type(C_ClassTalents.HasUnspentTalentPoints) == "function" then
             local okHas, hasPts = pcall(C_ClassTalents.HasUnspentTalentPoints)
             if okHas and hasPts then
                 talentPts = 1
                 talentSource = "HasUnspentTalentPoints"
+            end
+        end
+        if talentPts == 0 and type(C_ClassTalents.HasUnspentHeroTalentPoints) == "function" then
+            local okH, hasH = pcall(C_ClassTalents.HasUnspentHeroTalentPoints)
+            if okH and hasH then
+                talentPts = 1
+                talentSource = "HasUnspentHeroTalentPoints"
             end
         end
     end
@@ -649,7 +704,11 @@ function PNB:EnsureBanner()
     snoozeBtn:SetText("Snooze (15m)")
     snoozeBtn:SetScript("OnClick", function()
         local charState = GetCharNagState()
-        charState.snoozeUntil = (time and time() or 0) + PNB.SNOOZE_SECONDS
+        charState.snoozeUntil = SafeGetWallTime() + PNB.SNOOZE_SECONDS
+        if type(PNB.session) == "table" then
+            PNB.session.talentReminded = false
+            PNB.session.legacyReminded = false
+        end
         f:Hide()
         NS:Print("|cffffd100Point Nag Banner snoozed for 15 minutes.|r Good luck in there—try not to stand in fire!")
     end)
@@ -661,11 +720,11 @@ function PNB:EnsureBanner()
     mute24Btn:SetText("Off for 24h")
     mute24Btn:SetScript("OnClick", function()
         local db = GetNagDB()
-        db.bannerMutedUntil = (time and time() or 0) + PNB.MUTE_24H_SECONDS
+        db.bannerMutedUntil = SafeGetWallTime() + PNB.MUTE_24H_SECONDS
         f:Hide()
         local reply = PickDismissReply()
         if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-            DEFAULT_CHAT_FRAME:AddMessage("|cffff2020[WOWEngine]|r |cffffd100" .. reply .. "|r |cff00aeff(Banner muted 24h — chat reminders continue every 2 minutes; type /he nag off to silence chat too)|r")
+            DEFAULT_CHAT_FRAME:AddMessage("|cffff2020[WOWEngine]|r |cffffd100" .. reply .. "|r |cff00aeff(Banner muted 24h — 60s chat reminders remain active; type /he nag off to silence chat too)|r")
         else
             NS:Print(reply)
         end
@@ -682,7 +741,7 @@ function PNB:EnsureBanner()
         f:Hide()
         local reply = PickDismissReply()
         if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-            DEFAULT_CHAT_FRAME:AddMessage("|cffff2020[WOWEngine]|r |cffffd100" .. reply .. "|r |cff00aeff(Banner permanently disabled — chat reminders continue every 2 minutes; type /he nag off to silence chat too)|r")
+            DEFAULT_CHAT_FRAME:AddMessage("|cffff2020[WOWEngine]|r |cffffd100" .. reply .. "|r |cff00aeff(Banner permanently disabled — 60s chat reminders remain active; type /he nag off to silence chat too)|r")
         else
             NS:Print(reply)
         end
@@ -714,57 +773,124 @@ function PNB:TestBanner()
     PNB:ShowBanner(summary, PickRandomRoast(), true)
 end
 
+function PNB:ResetSessionTimers(clearTalent, clearLegacy)
+    if type(PNB.session) ~= "table" then
+        PNB.session = {}
+    end
+    local sess = PNB.session
+    local charState = GetCharNagState()
+
+    if clearTalent ~= false then
+        sess.talentUnspentSince = nil
+        sess.talentReminded = false
+        sess.talentLastPts = 0
+        sess.talentLastSpent = GetLiveSpentClassPointsSafe()
+        if type(charState) == "table" then
+            charState.talentFirstUnspentAt = nil
+            charState.talentLastWarnAt = 0
+        end
+    end
+
+    if clearLegacy ~= false then
+        sess.legacyUnspentSince = nil
+        sess.legacyReminded = false
+        sess.legacyLastPts = 0
+        if type(charState) == "table" then
+            charState.legacyFirstUnspentAt = nil
+            charState.legacyLastWarnAt = 0
+        end
+    end
+
+    if clearTalent ~= false and clearLegacy ~= false then
+        if PNB.frame and PNB.frame.IsShown and PNB.frame:IsShown() and not PNB.frame.isPreview then
+            pcall(PNB.frame.Hide, PNB.frame)
+        end
+    end
+end
+
 function PNB:CheckUnspentPoints()
     local charState, db = GetCharNagState()
+    if type(PNB.session) ~= "table" then PNB:ResetSessionTimers(true, true) end
+    local sess = PNB.session
+
     local talentPts, legacyPts = PNB:GetUnspentPoints()
     talentPts = tonumber(talentPts) or 0
     legacyPts = tonumber(legacyPts) or 0
-    local now = time and time() or 0
 
-    -- Track Talent/Skill Points timer independently
+    local now = SafeGetTime()
+    local wallNow = SafeGetWallTime()
+    local liveSpent = GetLiveSpentClassPointsSafe()
+    local interval = tonumber(PNB.NAG_INTERVAL) or 60
+
+    -- 1. Track Class Talent / Legacy Talented Points using monotonic GetTime()
+    local talentPointSpent = (sess.talentLastSpent ~= nil and liveSpent ~= nil and liveSpent > sess.talentLastSpent)
+        or ((tonumber(sess.talentLastPts) or 0) > 0 and talentPts < (tonumber(sess.talentLastPts) or 0))
+
     if talentPts <= 0 then
-        charState.talentFirstUnspentAt = nil
-        charState.talentLastWarnAt = 0
-    elseif not charState.talentFirstUnspentAt then
-        charState.talentFirstUnspentAt = now
+        -- Unspent points dropped to 0: clear timer and reminded state cleanly
+        sess.talentUnspentSince = nil
+        sess.talentReminded = false
+    elseif talentPointSpent then
+        -- A talent point was just spent: clear prior timer & reminded state, then begin a fresh 60s window for any remaining points
+        sess.talentUnspentSince = nil
+        sess.talentReminded = false
+        if PNB.frame and PNB.frame.IsShown and PNB.frame:IsShown() and not PNB.frame.isPreview then
+            pcall(PNB.frame.Hide, PNB.frame)
+        end
+        sess.talentUnspentSince = now
+    else
+        -- Points available and not yet spent: record first-seen timestamp once
+        sess.talentUnspentSince = sess.talentUnspentSince or now
     end
+    sess.talentLastPts = talentPts
+    if liveSpent ~= nil then sess.talentLastSpent = liveSpent end
 
-    -- Track Legacy Points timer independently (spending Talent points never resets Legacy timer & vice versa)
+    -- 2. Track Legacy Tree Points independently using monotonic GetTime()
+    local legacyPointSpent = ((tonumber(sess.legacyLastPts) or 0) > 0 and legacyPts < (tonumber(sess.legacyLastPts) or 0))
     if legacyPts <= 0 then
-        charState.legacyFirstUnspentAt = nil
-        charState.legacyLastWarnAt = 0
-    elseif not charState.legacyFirstUnspentAt then
-        charState.legacyFirstUnspentAt = now
+        sess.legacyUnspentSince = nil
+        sess.legacyReminded = false
+    elseif legacyPointSpent then
+        sess.legacyUnspentSince = nil
+        sess.legacyReminded = false
+        if PNB.frame and PNB.frame.IsShown and PNB.frame:IsShown() and not PNB.frame.isPreview then
+            pcall(PNB.frame.Hide, PNB.frame)
+        end
+        sess.legacyUnspentSince = now
+    else
+        sess.legacyUnspentSince = sess.legacyUnspentSince or now
     end
+    sess.legacyLastPts = legacyPts
 
     -- Hide active non-preview banner immediately once both pools reach 0
     if talentPts <= 0 and legacyPts <= 0 then
-        if PNB.frame and PNB.frame:IsShown() and not PNB.frame.isPreview then
-            PNB.frame:Hide()
+        if PNB.frame and PNB.frame.IsShown and PNB.frame:IsShown() and not PNB.frame.isPreview then
+            pcall(PNB.frame.Hide, PNB.frame)
         end
         return
     end
 
-    if now < (charState.snoozeUntil or 0) then
+    if wallNow < (tonumber(charState.snoozeUntil) or 0) then
         return
     end
 
+    -- Trigger cleanly once GetTime() - unspentSince >= 60 and reminder has not yet fired for this unspent-point window
     local talentDue = (talentPts > 0)
-        and charState.talentFirstUnspentAt
-        and ((now - charState.talentFirstUnspentAt) >= PNB.NAG_INTERVAL)
-        and ((now - (charState.talentLastWarnAt or 0)) >= PNB.NAG_INTERVAL)
+        and (type(sess.talentUnspentSince) == "number")
+        and (not sess.talentReminded)
+        and ((now - sess.talentUnspentSince) >= interval)
 
     local legacyDue = (legacyPts > 0)
-        and charState.legacyFirstUnspentAt
-        and ((now - charState.legacyFirstUnspentAt) >= PNB.NAG_INTERVAL)
-        and ((now - (charState.legacyLastWarnAt or 0)) >= PNB.NAG_INTERVAL)
+        and (type(sess.legacyUnspentSince) == "number")
+        and (not sess.legacyReminded)
+        and ((now - sess.legacyUnspentSince) >= interval)
 
     if talentDue or legacyDue then
-        if talentDue then charState.talentLastWarnAt = now end
-        if legacyDue then charState.legacyLastWarnAt = now end
+        if talentDue then sess.talentReminded = true end
+        if legacyDue then sess.legacyReminded = true end
         local summary = PNB:FormatPointSummary(talentPts, legacyPts)
         local roast = PickRandomRoast()
-        local bannerDisabled = (db.bannerPermOff == true) or (now < (db.bannerMutedUntil or 0))
+        local bannerDisabled = (db.bannerPermOff == true) or (wallNow < (tonumber(db.bannerMutedUntil) or 0))
         if not bannerDisabled then
             PNB:ShowBanner(summary, roast, false)
         elseif not db.chatMuted then
@@ -819,23 +945,23 @@ function PNB:PrintDebugDiagnostics()
     end
 end
 
-local function FormatPoolTimer(pts, firstAt, lastWarnAt, now, interval)
-    if (pts or 0) <= 0 or not firstAt then
+local function FormatPoolTimer(pts, unspentSince, reminded, now, interval)
+    if (tonumber(pts) or 0) <= 0 or type(unspentSince) ~= "number" then
         return "idle (0 unspent)"
     end
-    local elapsedFirst = math.max(0, now - firstAt)
-    local remFirst = math.max(0, interval - elapsedFirst)
-    if (lastWarnAt or 0) > 0 then
-        local elapsedWarn = math.max(0, now - lastWarnAt)
-        local remWarn = math.max(0, interval - elapsedWarn)
-        return string.format("elapsed %ds (next repeat in %ds)", elapsedFirst, remWarn)
+    local elapsed = math.max(0, math.floor(now - unspentSince))
+    local rem = math.max(0, (tonumber(interval) or 60) - elapsed)
+    if reminded then
+        return string.format("reminded after %ds (resets when point spent)", elapsed)
     end
-    return string.format("elapsed %ds / %ds (triggers in %ds)", elapsedFirst, interval, remFirst)
+    return string.format("elapsed %ds / %ds (triggers in %ds)", elapsed, tonumber(interval) or 60, rem)
 end
 
 function PNB:HandleSlashCommand(arg)
     local sub = string.lower(C.Trim(arg or ""))
     local charState, db = GetCharNagState()
+    if type(PNB.session) ~= "table" then PNB:ResetSessionTimers(true, true) end
+    local sess = PNB.session
 
     if sub == "test" or sub == "preview" then
         PNB:TestBanner()
@@ -851,28 +977,28 @@ function PNB:HandleSlashCommand(arg)
         db.bannerMutedUntil = 0
         db.chatMuted = false
         charState.snoozeUntil = 0
-        charState.talentLastWarnAt = 0
-        charState.legacyLastWarnAt = 0
-        NS:Print("|cff00ff00Point Nag Banner & chat reminders re-enabled!|r (2-minute unspent point watchdog active)")
+        PNB:ResetSessionTimers(true, true)
+        NS:Print("|cff00ff00Point Nag Banner & chat reminders re-enabled!|r (60-second unspent point watchdog active)")
         pcall(function() PNB:CheckUnspentPoints() end)
     else
         pcall(function() PNB:CheckUnspentPoints() end)
-        local now = time and time() or 0
+        local now = SafeGetTime()
+        local wallNow = SafeGetWallTime()
         local bannerState = db.bannerPermOff and "|cffff5555OFF (Permanent)|r"
-            or (now < (db.bannerMutedUntil or 0) and "|cffff9900Muted (24h)|r" or "|cff00ff00ON|r")
+            or (wallNow < (tonumber(db.bannerMutedUntil) or 0) and "|cffff9900Muted (24h)|r" or "|cff00ff00ON|r")
         local chatState = db.chatMuted and "|cffff5555OFF|r" or "|cff00ff00ON|r"
-        local snoozeNote = (now < (charState.snoozeUntil or 0))
-            and (" | Snoozed: |cffffd100" .. tostring(math.max(0, (charState.snoozeUntil or 0) - now)) .. "s|r") or ""
+        local snoozeNote = (wallNow < (tonumber(charState.snoozeUntil) or 0))
+            and (" | Snoozed: |cffffd100" .. tostring(math.max(0, (tonumber(charState.snoozeUntil) or 0) - wallNow)) .. "s|r") or ""
         local tPts, lPts = PNB:GetUnspentPoints()
         local dInfo = PNB.lastDetectInfo or {}
         NS:Print(string.format("Point Nag Watchdog (%ds) — Banner: %s | Chat Fallback: %s%s",
             PNB.NAG_INTERVAL, bannerState, chatState, snoozeNote))
         NS:Print(string.format("  Talent/Skill Points: |cffffd100%d|r (%s) — %s",
             tPts, tostring(dInfo.talentSource or "none"),
-            FormatPoolTimer(tPts, charState.talentFirstUnspentAt, charState.talentLastWarnAt, now, PNB.NAG_INTERVAL)))
+            FormatPoolTimer(tPts, sess.talentUnspentSince, sess.talentReminded, now, PNB.NAG_INTERVAL)))
         NS:Print(string.format("  Legacy Points: |cffffd100%d|r (%s) — %s",
             lPts, tostring(dInfo.legacySource or "none"),
-            FormatPoolTimer(lPts, charState.legacyFirstUnspentAt, charState.legacyLastWarnAt, now, PNB.NAG_INTERVAL)))
+            FormatPoolTimer(lPts, sess.legacyUnspentSince, sess.legacyReminded, now, PNB.NAG_INTERVAL)))
         NS:Print(string.format("  Active Build Bracket: |cff88ccff%s|r | 51/51 Guard: %s",
             tostring(dInfo.std51Bracket or "Lv 10-60"),
             dInfo.std51Complete and "|cff00ff00Active (51/51 Complete)|r" or "|cffaaaaaaLeveling|r"))
@@ -882,10 +1008,12 @@ end
 
 local nagFrame = CreateFrame("Frame")
 pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_LOGIN")
+pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_LOGOUT")
 pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_ENTERING_WORLD")
 pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_LEVEL_UP")
 pcall(nagFrame.RegisterEvent, nagFrame, "CHARACTER_POINTS_CHANGED")
 pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_TALENT_UPDATE")
+pcall(nagFrame.RegisterEvent, nagFrame, "ACTIVE_TALENT_GROUP_CHANGED")
 pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_CONFIG_UPDATED")
 pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_TREE_CURRENCY_INFO_UPDATED")
 pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_CONFIG_CREATED")
@@ -896,16 +1024,29 @@ pcall(nagFrame.RegisterEvent, nagFrame, "QUEST_TURNED_IN")
 pcall(nagFrame.RegisterEvent, nagFrame, "ACHIEVEMENT_EARNED")
 
 local fallbackElapsed = 0
+local function StopNagTicker()
+    if PNB.ticker and type(PNB.ticker.Cancel) == "function" then
+        pcall(PNB.ticker.Cancel, PNB.ticker)
+    end
+    PNB.ticker = nil
+    fallbackElapsed = 0
+    if nagFrame and nagFrame.SetScript then
+        nagFrame:SetScript("OnUpdate", nil)
+    end
+end
+
 local function StartNagTicker()
     if PNB.ticker then return end
-    if C_Timer and C_Timer.NewTicker then
-        PNB.ticker = C_Timer.NewTicker(15, function()
+    local tickSec = tonumber(PNB.TICK_SECONDS) or 5
+    if C_Timer and type(C_Timer.NewTicker) == "function" then
+        PNB.ticker = C_Timer.NewTicker(tickSec, function()
             pcall(function() PNB:CheckUnspentPoints() end)
         end)
     else
+        fallbackElapsed = 0
         nagFrame:SetScript("OnUpdate", function(_, elapsed)
-            fallbackElapsed = fallbackElapsed + (elapsed or 0)
-            if fallbackElapsed >= 15 then
+            fallbackElapsed = fallbackElapsed + (tonumber(elapsed) or 0)
+            if fallbackElapsed >= tickSec then
                 fallbackElapsed = 0
                 pcall(function() PNB:CheckUnspentPoints() end)
             end
@@ -914,7 +1055,21 @@ local function StartNagTicker()
 end
 
 nagFrame:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_LOGIN" then
+    if event == "PLAYER_LOGOUT" then
+        StopNagTicker()
+        pcall(function() PNB:ResetSessionTimers(true, true) end)
+        return
+    elseif event == "PLAYER_LOGIN" then
+        pcall(function() PNB:ResetSessionTimers(true, true) end)
+        StartNagTicker()
+        pcall(function() PNB:CheckUnspentPoints() end)
+        if C_Timer and type(C_Timer.After) == "function" then
+            C_Timer.After(2.0, function()
+                pcall(function() PNB:CheckUnspentPoints() end)
+            end)
+        end
+        return
+    elseif event == "PLAYER_ENTERING_WORLD" then
         StartNagTicker()
     end
     pcall(function() PNB:CheckUnspentPoints() end)

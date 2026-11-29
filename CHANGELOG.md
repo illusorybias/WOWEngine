@@ -1,6 +1,4 @@
-### WOWEngine v1.60.11 — WoW Forever (1.60.1 / Interface 16001)
+### WOWEngine v1.60.11-beta.2 — WoW Forever (1.60.1 / Interface 16001)
 
-* **Full-World WoW: Forever Zone, Vendor, Trainer & Quest Recipe Audit:** Cross-checked against `wowhead.com/forever` across all Horde and Alliance zones—including Tirisfal Glades (Brill/Undercity), all classic capitals and leveling zones, WoW: Forever zones (Zephras Isle, Riverglades, Shen'dralas, Mount Hyjal), Merchant's Favor hubs, Pix Xizzix (Tarnished Undermine Reals), First Aid healing potion manuals, and quest-rewarded recipes.
-* **Trainer & Quest Recipe Matrix + Master Profession Completionism Matrix:** Adds a dedicated Trainer & Quest Recipe Matrix alongside a unified Master Profession Completionism Matrix pulling across vendors, trainers, quests, and drops.
-* **Mutual-Exclusion Windows, Trainer Locator & Profession Window Deep-Dive Link:** Opening any matrix automatically closes any other open matrix; all matrices link directly into the Trainer Locator, and the native Profession Window now includes a button to open the Master Profession Matrix.
-* **Zero Post-Training Spam & 100% Blizzard TOS Compliant:** Suppresses training reminders once training is completed; visual guidance and manual user actions only—zero automated `SendMail()`, zero protected-function hooks, and zero `/run` or `/script` macro commands.
+* **1-Minute Unspent Talent Point Reminder Fix:** Tracks when an available talent point goes unspent for 60 seconds and reliably triggers the reminder, clearing the timer once spent or when unspent points reach zero.
+* **100% Blizzard TOS Compliant:** Visual guidance and manual user actions only—zero automated `SendMail()`, zero protected-function hooks, and zero `/run` or `/script` macro commands.
