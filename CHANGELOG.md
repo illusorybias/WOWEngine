@@ -1,3 +1,4 @@
-### WOWEngine v1.60.12-beta.8 — WoW Forever (1.60.1 / Interface 16001)
+### WOWEngine v1.60.12-beta.9 — WoW Forever (1.60.1 / Interface 16001)
 
-* **Dual Visual Theme System (`ThemeManager.lua` — `FU-001`):** Adds a live theme toggle (`Theme: Default` vs. `Theme: Standard WoW`) and `/wowengine theme` slash command allowing players to switch all WOWEngine matrices, popups, overlays, and Performance Tracker windows between the **IllusoryBias Navy & Gold Theme** (`#0A192F` / `#F5A623`) and native **Standard WoW Blizzard Dialog/Tooltip Styling**, persisted across `/reload` via `WOWEngineDB.uiTheme` with 100% Blizzard TOS compliance.
+* **Complete 7-Profession Merchant's Favor Catalog (`FavorCatalogData.lua` — 314 Recipes):** Populates Blacksmithing (64), Enchanting (40), Engineering (26), Leatherworking (81), and Tailoring (67) alongside Alchemy (28) and Cooking (8) across Horde and Alliance camp vendors (`CATALOG_REVISION = 12`).
+* **Deterministic Build Tool & Live Client Audit:** Adds offline `agent/build_favor_catalog.py` (ignored by `.pkgmeta`) with `--from-web` and `--merge-savedvars` support for read-only `WOWEngineDB.VendorAuditLog` captures (`npcID` + `itemID` + `bop`), 100% free and Blizzard TOS-compliant.
