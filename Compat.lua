@@ -31,23 +31,44 @@ function C.IsAddOnLoaded(name)
     return false
 end
 
--- Cross-client Item Info (WoW Forever 1.60.1 & Mainline 12.x removed global GetItemInfo)
+-- Cross-client Item Info (WoW Forever 1.60.1 & Mainline 12.x; nil-safe with C_Item.GetItemInfoByID fallback)
 function C.GetItemInfo(item)
     if not item then return nil end
-    if C_Item and C_Item.GetItemInfo then
-        return C_Item.GetItemInfo(item)
-    elseif GetItemInfo then
-        return GetItemInfo(item)
+    if type(C_Item) == "table" and type(C_Item.GetItemInfo) == "function" then
+        local ok, a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q = pcall(C_Item.GetItemInfo, item)
+        if ok and a ~= nil then
+            return a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q
+        end
+    end
+    local numID = tonumber(item) or (type(item) == "string" and tonumber(string.match(item, "item:(%d+)"))) or nil
+    if numID and type(C_Item) == "table" and type(C_Item.GetItemInfoByID) == "function" then
+        local ok, a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q = pcall(C_Item.GetItemInfoByID, numID)
+        if ok and a ~= nil then
+            return a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q
+        end
+    end
+    if type(GetItemInfo) == "function" then
+        local ok, a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q = pcall(GetItemInfo, item)
+        if ok and a ~= nil then
+            return a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q
+        end
     end
     return nil
 end
 
 function C.GetItemInfoInstant(item)
     if not item then return nil end
-    if C_Item and C_Item.GetItemInfoInstant then
-        return C_Item.GetItemInfoInstant(item)
-    elseif GetItemInfoInstant then
-        return GetItemInfoInstant(item)
+    if type(C_Item) == "table" and type(C_Item.GetItemInfoInstant) == "function" then
+        local ok, a, b, c, d, e, f, g = pcall(C_Item.GetItemInfoInstant, item)
+        if ok and a ~= nil then
+            return a, b, c, d, e, f, g
+        end
+    end
+    if type(GetItemInfoInstant) == "function" then
+        local ok, a, b, c, d, e, f, g = pcall(GetItemInfoInstant, item)
+        if ok and a ~= nil then
+            return a, b, c, d, e, f, g
+        end
     end
     return nil
 end
@@ -816,29 +837,39 @@ function C.IsMastercraftRecipeKnown(charName, spellID, itemID, recipeName)
     local strippedRec = cleanRec and string.gsub(cleanRec, "^[a-z]+:%s*", "") or nil
     local wantKey = charName and C.CanonicalCharKey(charName) or nil
 
-    if type(MC) == "table" and type(MC.IsRecipeKnown) == "function" and (wantSpell or wantItem) then
-        local okK, res = pcall(MC.IsRecipeKnown, MC, wantSpell or wantItem, charName)
+    -- Only pass verified spellID to MC:IsRecipeKnown (never pass itemID which can collide with spellIDs)
+    if type(MC) == "table" and type(MC.IsRecipeKnown) == "function" and wantSpell and wantSpell > 0 then
+        local okK, res = pcall(MC.IsRecipeKnown, MC, wantSpell, charName)
         if okK and type(res) == "boolean" then
             return res, true
         end
     end
 
     local scannedCount = 0
-    local function searchTable(tbl)
+    local function searchTable(tbl, requireExplicitKnownFlag)
         if type(tbl) ~= "table" then return false end
         for k, entry in pairs(tbl) do
             scannedCount = scannedCount + 1
-            if wantSpell and tonumber(k) == wantSpell then return true end
-            if type(entry) == "table" then
-                local eSpell = tonumber(entry.spellID or entry.recipeID or entry.id)
-                local eItem = tonumber(entry.recipeItemID or entry.itemID)
-                if wantSpell and eSpell and eSpell == wantSpell then return true end
-                if wantItem and eItem and eItem == wantItem then return true end
-                if cleanRec and type(entry.name or entry.recipeName) == "string" then
-                    local low = string.lower(C.Trim(entry.name or entry.recipeName))
-                    if low == cleanRec or low == strippedRec then return true end
+            if not requireExplicitKnownFlag and wantSpell and tonumber(k) == wantSpell then
+                if entry == true or (type(entry) == "table" and entry.known ~= false and entry.learned ~= false) then
+                    return true
                 end
-            elseif type(entry) == "string" and cleanRec then
+            end
+            if type(entry) == "table" then
+                local isKnownEntry = (not requireExplicitKnownFlag)
+                    and (entry.known ~= false and entry.learned ~= false and entry.isKnown ~= false)
+                    or (entry.known == true or entry.learned == true or entry.isKnown == true)
+                if isKnownEntry then
+                    local eSpell = tonumber(entry.spellID or entry.recipeID or entry.id)
+                    local eItem = tonumber(entry.recipeItemID or entry.itemID)
+                    if wantSpell and eSpell and eSpell == wantSpell then return true end
+                    if wantItem and eItem and eItem == wantItem then return true end
+                    if cleanRec and type(entry.name or entry.recipeName) == "string" then
+                        local low = string.lower(C.Trim(entry.name or entry.recipeName))
+                        if low == cleanRec or low == strippedRec then return true end
+                    end
+                end
+            elseif not requireExplicitKnownFlag and type(entry) == "string" and cleanRec then
                 local low = string.lower(C.Trim(entry))
                 if low == cleanRec or low == strippedRec then return true end
             end
@@ -849,8 +880,8 @@ function C.IsMastercraftRecipeKnown(charName, spellID, itemID, recipeName)
     if type(db) == "table" and type(db.char) == "table" and wantKey then
         for ck, cdata in pairs(db.char) do
             if type(ck) == "string" and C.CanonicalCharKey(ck) == wantKey and type(cdata) == "table" then
-                if searchTable(cdata.learnedRecipes) or searchTable(cdata.knownRecipes)
-                    or searchTable(cdata.recipes) or searchTable(cdata.crafts) then
+                if searchTable(cdata.learnedRecipes, false) or searchTable(cdata.knownRecipes, false)
+                    or searchTable(cdata.recipes, true) or searchTable(cdata.crafts, true) then
                     return true, true
                 end
             end
@@ -858,7 +889,8 @@ function C.IsMastercraftRecipeKnown(charName, spellID, itemID, recipeName)
     end
 
     if charName and C.IsCurrentPlayer(charName) and type(MC) == "table" then
-        if searchTable(MC.learnedRecipes) or searchTable(MC.knownRecipes) or searchTable(MC.recipes) then
+        if searchTable(MC.learnedRecipes, false) or searchTable(MC.knownRecipes, false)
+            or searchTable(MC.recipes, true) then
             return true, true
         end
     end

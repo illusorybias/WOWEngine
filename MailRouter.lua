@@ -45,6 +45,65 @@ local function IsUseEffectLine(cleanText)
     return false
 end
 
+-- Cross-client nil-safe bag tooltip line reader (supports C_TooltipInfo + TooltipUtil.SurfaceArgs + GameTooltip fallback)
+local function SafeReadBagTooltipLines(bag, slot)
+    local out = {}
+    if bag == nil or slot == nil then return out end
+
+    if type(C_TooltipInfo) == "table" and type(C_TooltipInfo.GetBagItem) == "function" then
+        local okT, tipData = pcall(C_TooltipInfo.GetBagItem, bag, slot)
+        if okT and type(tipData) == "table" and type(tipData.lines) == "table" then
+            for i, line in ipairs(tipData.lines) do
+                if type(line) == "table" then
+                    if type(TooltipUtil) == "table" and type(TooltipUtil.SurfaceArgs) == "function" then
+                        pcall(TooltipUtil.SurfaceArgs, line)
+                    end
+                    local lt = (type(line.leftText) == "string" and not C.IsSecret(line.leftText)) and line.leftText or nil
+                    local rt = (type(line.rightText) == "string" and not C.IsSecret(line.rightText)) and line.rightText or nil
+                    if (not lt or lt == "") and type(line.args) == "table" then
+                        for _, arg in ipairs(line.args) do
+                            if type(arg) == "table" and arg.field == "leftText" and type(arg.stringVal) == "string" and not C.IsSecret(arg.stringVal) then
+                                lt = arg.stringVal
+                            elseif type(arg) == "table" and arg.field == "rightText" and type(arg.stringVal) == "string" and not C.IsSecret(arg.stringVal) then
+                                rt = arg.stringVal
+                            end
+                        end
+                    end
+                    if lt or rt then
+                        table.insert(out, { index = i, left = lt, right = rt })
+                    end
+                end
+            end
+        end
+    end
+
+    -- Fallback to hidden GameTooltip if C_TooltipInfo wasn't available or returned zero readable lines
+    if #out == 0 then
+        local tip = GetScanTooltip()
+        if tip then
+            if tip.SetOwner then pcall(tip.SetOwner, tip, WorldFrame, "ANCHOR_NONE") end
+            tip:ClearLines()
+            local okSet = pcall(tip.SetBagItem, tip, bag, slot)
+            if okSet then
+                local numLines = (tip.NumLines and tip:NumLines()) or 0
+                for i = 1, numLines do
+                    local left = _G["WOWEngineScanTooltipTextLeft" .. i]
+                    local right = _G["WOWEngineScanTooltipTextRight" .. i]
+                    local lt = (left and left.GetText) and left:GetText() or nil
+                    local rt = (right and right.GetText) and right:GetText() or nil
+                    if lt and C.IsSecret(lt) then lt = nil end
+                    if rt and C.IsSecret(rt) then rt = nil end
+                    if (type(lt) == "string" and lt ~= "") or (type(rt) == "string" and rt ~= "") then
+                        table.insert(out, { index = i, left = lt, right = rt })
+                    end
+                end
+            end
+        end
+    end
+
+    return out
+end
+
 function MR:IsSoulboundOrQuest(bag, slot, isBoundFlag)
     if isBoundFlag == true then
         return true
@@ -58,45 +117,25 @@ function MR:IsSoulboundOrQuest(bag, slot, isBoundFlag)
         if IsUseEffectLine(clean) then
             return false, true -- stop scanning embedded crafted-item tooltip below "Use:"
         end
-        if clean == ITEM_SOULBOUND or clean == ITEM_BIND_ON_PICKUP or clean == ITEM_BIND_QUEST or clean == ITEM_CONJURED
+        if clean == ITEM_SOULBOUND or clean == ITEM_BIND_QUEST or clean == ITEM_CONJURED
             or string.find(clean, "Soulbound", 1, true)
-            or string.find(clean, "Binds when picked up", 1, true)
             or string.find(clean, "Quest Item", 1, true)
             or string.find(clean, "Warbound", 1, true) then
+            return true, false
+        end
+        -- Only treat "Binds when picked up" as bound when the bag item isn't explicitly reported unbound
+        if isBoundFlag ~= false and (clean == ITEM_BIND_ON_PICKUP or string.find(clean, "Binds when picked up", 1, true)) then
             return true, false
         end
         return false, false
     end
 
-    if C_TooltipInfo and C_TooltipInfo.GetBagItem then
-        local okT, tipData = pcall(C_TooltipInfo.GetBagItem, bag, slot)
-        if okT and type(tipData) == "table" and type(tipData.lines) == "table" then
-            for i, line in ipairs(tipData.lines) do
-                if i >= 2 and type(line) == "table" then
-                    local isB, stopHere = lineIndicatesBound(line.leftText)
-                    if isB then return true end
-                    if stopHere then break end
-                end
-            end
-        end
-        return false
-    end
-
-    local tip = GetScanTooltip()
-    if tip then
-        if tip.SetOwner then pcall(tip.SetOwner, tip, WorldFrame, "ANCHOR_NONE") end
-        tip:ClearLines()
-        local okSet = pcall(tip.SetBagItem, tip, bag, slot)
-        if okSet then
-            local numLines = (tip.NumLines and tip:NumLines()) or 0
-            for i = 2, numLines do
-                local left = _G["WOWEngineScanTooltipTextLeft" .. i]
-                if left and left.GetText then
-                    local isB, stopHere = lineIndicatesBound(left:GetText())
-                    if isB then return true end
-                    if stopHere then break end
-                end
-            end
+    local lines = SafeReadBagTooltipLines(bag, slot)
+    for _, entry in ipairs(lines) do
+        if (entry.index or 0) >= 2 then
+            local isB, stopHere = lineIndicatesBound(entry.left)
+            if isB then return true end
+            if stopHere then break end
         end
     end
     return false
@@ -124,7 +163,13 @@ function MR:IsHardProtected(itemID, itemLink, bag, slot, isLocked, isBoundFlag)
             itemType = itemType or instType
             classID = instClassID
         end
-        if bindType == 1 or bindType == 4 or classID == questClassID or itemType == "Quest" then
+        classID = tonumber(classID)
+        bindType = tonumber(bindType)
+        if bindType == 4 or classID == questClassID or itemType == "Quest" then
+            return true, "soulbound"
+        end
+        -- Only trust static bindType == 1 (BoP) when container API did not explicitly report isBound == false
+        if bindType == 1 and isBoundFlag ~= false then
             return true, "soulbound"
         end
     end
@@ -328,6 +373,8 @@ function MR:ResolveCategoryForItem(itemLink, itemID, bagQuality, bag, slot)
         if classID == nil then classID = instClassID end
         if subClassID == nil then subClassID = instSubClassID end
     end
+    classID = tonumber(classID)
+    subClassID = tonumber(subClassID)
     quality = tonumber(quality) or tonumber(bagQuality) or InferQualityFromLink(itemLink)
     if not itemName then
         if itemID then C.RequestLoadItemDataByID(itemID) end
@@ -345,10 +392,11 @@ function MR:ResolveCategoryForItem(itemLink, itemID, bagQuality, bag, slot)
     end
 
     -- Check Recipe / Pattern / Schematic / Formula / Plans / Manual / Design BEFORE Armor/Weapon
-    -- and BEFORE Trade Goods so items like "Pattern: Azure Silk Cloak" or "Plans: Thorium Boots"
-    -- are routed by learnable/upcoming recipe status instead of misclassified as Cloth/Ore/Leather.
+    -- and BEFORE Trade Goods across ALL rarities (Common, Uncommon, Rare, Epic) so items like
+    -- Rare Tailoring patterns or Learn-Later Leatherworking patterns are never misclassified or skipped.
     local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
-    if classID == recipeClassID or itemType == "Recipe" or (MR.IsRecipeItemName and MR:IsRecipeItemName(itemName)) then
+    if classID == recipeClassID or itemType == "Recipe" or itemType == "Recipes"
+        or (MR.IsRecipeItemName and MR:IsRecipeItemName(itemName)) then
         return "Recipe", itemName
     end
 
@@ -460,7 +508,7 @@ local RECIPE_PREFIXES = {
     "expert first aid", "expert fishing", "expert cookbook",
 }
 
--- Standard WoW Enum.ItemClass.Recipe (9) subClassID -> canonical profession
+-- Dynamic WoW Enum.ItemRecipeSubclass -> canonical profession mapping (with Classic/Forever numeric fallback)
 local RECIPE_SUBCLASS_TO_PROF = {
     [1]  = "Leatherworking",
     [2]  = "Tailoring",
@@ -474,6 +522,20 @@ local RECIPE_SUBCLASS_TO_PROF = {
     [10] = "Jewelcrafting",
     [11] = "Inscription",
 }
+if type(Enum) == "table" and type(Enum.ItemRecipeSubclass) == "table" then
+    local rs = Enum.ItemRecipeSubclass
+    if type(rs.Leatherworking) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.Leatherworking] = "Leatherworking" end
+    if type(rs.Tailoring) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.Tailoring] = "Tailoring" end
+    if type(rs.Engineering) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.Engineering] = "Engineering" end
+    if type(rs.Blacksmithing) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.Blacksmithing] = "Blacksmithing" end
+    if type(rs.Cooking) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.Cooking] = "Cooking" end
+    if type(rs.Alchemy) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.Alchemy] = "Alchemy" end
+    if type(rs.FirstAid) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.FirstAid] = "First Aid" end
+    if type(rs.Enchanting) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.Enchanting] = "Enchanting" end
+    if type(rs.Fishing) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.Fishing] = "Fishing" end
+    if type(rs.Jewelcrafting) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.Jewelcrafting] = "Jewelcrafting" end
+    if type(rs.Inscription) == "number" then RECIPE_SUBCLASS_TO_PROF[rs.Inscription] = "Inscription" end
+end
 
 local KNOWN_PROFS_LOWER = {
     ["herbalism"]      = "Herbalism",
@@ -740,31 +802,46 @@ function MR:GetMaterialTierSpec(itemID, itemName, cat)
     return nil
 end
 
+local function ExtractNumericSkill(val)
+    if type(val) == "number" then return val end
+    if type(val) == "table" then
+        return tonumber(val.rank or val.Rank or val.skill or val.level) or 1
+    end
+    return tonumber(val) or 1
+end
+
+local function MatchProfKeyInTable(tbl, wantLow)
+    if type(tbl) ~= "table" or not wantLow or wantLow == "" then return nil end
+    for k, v in pairs(tbl) do
+        if type(k) == "string" then
+            local kLow = string.lower(C.Trim(k))
+            if kLow == wantLow or string.find(kLow, wantLow, 1, true) then
+                return ExtractNumericSkill(v)
+            end
+        end
+    end
+    return nil
+end
+
 -- Nil-safe profession skill lookup across live player APIs, RosterScanner, Altoholic/DataStore, and planned profiles
 -- Returns: skillRank (number|nil), isLearned (bool), isPlanned (bool)
 function MR:GetCharacterProfessionSkill(charName, profName)
     if not charName or not profName then return nil, false, false end
-    local wantLow = string.lower(tostring(profName))
+    local wantLow = string.lower(C.Trim(tostring(profName)))
 
     if C.IsCurrentPlayer(charName) then
         if C.GetPlayerProfessions then
             local okP, pTbl = pcall(C.GetPlayerProfessions)
             if okP and type(pTbl) == "table" then
-                for k, v in pairs(pTbl) do
-                    if type(k) == "string" and string.lower(k) == wantLow then
-                        return tonumber(v) or 1, true, false
-                    end
-                end
+                local r = MatchProfKeyInTable(pTbl, wantLow)
+                if r ~= nil then return r, true, false end
             end
         end
         if C.GetPlayerSubProfessions then
             local okS, sTbl = pcall(C.GetPlayerSubProfessions)
             if okS and type(sTbl) == "table" then
-                for k, v in pairs(sTbl) do
-                    if type(k) == "string" and string.lower(k) == wantLow then
-                        return tonumber(v) or 1, true, false
-                    end
-                end
+                local r = MatchProfKeyInTable(sTbl, wantLow)
+                if r ~= nil then return r, true, false end
             end
         end
     end
@@ -774,20 +851,10 @@ function MR:GetCharacterProfessionSkill(charName, profName)
     local info = type(roster) == "table" and roster[exact] or nil
 
     if type(info) == "table" then
-        if type(info.professions) == "table" then
-            for k, v in pairs(info.professions) do
-                if type(k) == "string" and string.lower(k) == wantLow then
-                    return tonumber(v) or 1, true, false
-                end
-            end
-        end
-        if type(info.subProfessions) == "table" then
-            for k, v in pairs(info.subProfessions) do
-                if type(k) == "string" and string.lower(k) == wantLow then
-                    return tonumber(v) or 1, true, false
-                end
-            end
-        end
+        local rPrim = MatchProfKeyInTable(info.professions, wantLow)
+        if rPrim ~= nil then return rPrim, true, false end
+        local rSub = MatchProfKeyInTable(info.subProfessions, wantLow)
+        if rSub ~= nil then return rSub, true, false end
         -- Special case: First Aid defaults to 0 (< 80) on own scanned characters without First Aid yet
         if wantLow == "first aid" and (info.source == "login" or type(info.subProfessions) == "table") then
             return 0, true, false
@@ -797,11 +864,17 @@ function MR:GetCharacterProfessionSkill(charName, profName)
     if NS and NS.Roster and type(NS.Roster.GetCharacterProfessionProfile) == "function" then
         local okProf, prof = pcall(NS.Roster.GetCharacterProfessionProfile, NS.Roster, exact)
         if okProf and type(prof) == "table" then
-            if prof.p1 and type(prof.p1.name) == "string" and string.lower(prof.p1.name) == wantLow then
-                return tonumber(prof.p1.skill) or 0, (tonumber(prof.p1.skill) or 0) > 0, true
+            if prof.p1 and type(prof.p1.name) == "string" then
+                local p1Low = string.lower(C.Trim(prof.p1.name))
+                if p1Low == wantLow or string.find(p1Low, wantLow, 1, true) then
+                    return tonumber(prof.p1.skill) or 0, (tonumber(prof.p1.skill) or 0) > 0, true
+                end
             end
-            if prof.p2 and type(prof.p2.name) == "string" and string.lower(prof.p2.name) == wantLow then
-                return tonumber(prof.p2.skill) or 0, (tonumber(prof.p2.skill) or 0) > 0, true
+            if prof.p2 and type(prof.p2.name) == "string" then
+                local p2Low = string.lower(C.Trim(prof.p2.name))
+                if p2Low == wantLow or string.find(p2Low, wantLow, 1, true) then
+                    return tonumber(prof.p2.skill) or 0, (tonumber(prof.p2.skill) or 0) > 0, true
+                end
             end
         end
     end
@@ -1087,8 +1160,30 @@ local function InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassI
         end
     end
 
+    -- 1b. Check ProfessionMatrices catalogs (covers Drop / Quest / Trainer recipes like Rare drops)
+    local PM = NS and NS.ProfessionMatrices
+    if type(PM) == "table" then
+        local numID = tonumber(itemID)
+        for _, listKey in ipairs({ "DROP_RECIPES", "QUEST_RECIPES", "TRAINER_RECIPES" }) do
+            local tbl = PM[listKey]
+            if type(tbl) == "table" then
+                for _, entry in ipairs(tbl) do
+                    if type(entry) == "table" and entry.prof then
+                        local matchID = (numID and tonumber(entry.itemID) == numID)
+                        local eKey = (type(entry.name) == "string") and string.gsub(string.lower(C.Trim(entry.name)), "^[a-z]+:%s*", "") or nil
+                        local matchKey = (strippedKey and eKey and eKey == strippedKey)
+                        if matchID or matchKey then
+                            local canon = KNOWN_PROFS_LOWER[string.lower(C.Trim(tostring(entry.prof)))]
+                            if canon then return canon, tonumber(entry.reqSkill) end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
     -- 2. Check WoW Recipe subClassID directly (works synchronously via GetItemInfoInstant across all rarities)
-    if classID == recipeClassID and tonumber(subClassID) and RECIPE_SUBCLASS_TO_PROF[tonumber(subClassID)] then
+    if tonumber(classID) == recipeClassID and tonumber(subClassID) and RECIPE_SUBCLASS_TO_PROF[tonumber(subClassID)] then
         return RECIPE_SUBCLASS_TO_PROF[tonumber(subClassID)], nil
     end
 
@@ -1104,7 +1199,7 @@ local function InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassI
         end
     end
 
-    -- 4. Name-prefix & material-keyword fallback (including Tailoring vs Leatherworking patterns & Alchemy vs Cooking recipes)
+    -- 4. Name-prefix & material-keyword fallback (including Rare Tailoring & Learn-Later Leatherworking patterns)
     if type(itemName) == "string" and itemName ~= "" then
         local low = string.lower(C.Trim(itemName))
         if string.sub(low, 1, 6) == "plans:" then return "Blacksmithing", nil end
@@ -1121,9 +1216,15 @@ local function InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassI
             if string.find(low, "leather", 1, true) or string.find(low, "hide", 1, true) or string.find(low, "scale", 1, true)
                 or string.find(low, "armor kit", 1, true) or string.find(low, "devilsaur", 1, true) or string.find(low, "scorpid", 1, true)
                 or string.find(low, "turtle", 1, true) or string.find(low, "quiver", 1, true) or string.find(low, "ammo", 1, true)
-                or string.find(low, "chimaeric", 1, true) or string.find(low, "frostsaber", 1, true) or string.find(low, "wicked", 1, true)
-                or string.find(low, "raptor", 1, true) or string.find(low, "murloc", 1, true) or string.find(low, "wolf", 1, true)
-                or string.find(low, "kodo", 1, true) or string.find(low, "barbaric", 1, true) or string.find(low, "hillman", 1, true) then
+                or string.find(low, "chimaeric", 1, true) or string.find(low, "chimeric", 1, true) or string.find(low, "frostsaber", 1, true)
+                or string.find(low, "wicked", 1, true) or string.find(low, "raptor", 1, true) or string.find(low, "murloc", 1, true)
+                or string.find(low, "wolf", 1, true) or string.find(low, "kodo", 1, true) or string.find(low, "barbaric", 1, true)
+                or string.find(low, "hillman", 1, true) or string.find(low, "nightscape", 1, true) or string.find(low, "shadowskin", 1, true)
+                or string.find(low, "feathered", 1, true) or string.find(low, "dusky", 1, true) or string.find(low, "stormshroud", 1, true)
+                or string.find(low, "volcanic", 1, true) or string.find(low, "warbear", 1, true) or string.find(low, "ironfeather", 1, true)
+                or string.find(low, "living ", 1, true) or string.find(low, "runic ", 1, true) or string.find(low, "wildfeather", 1, true)
+                or string.find(low, "corehound", 1, true) or string.find(low, "onyxia", 1, true) or string.find(low, "chromatic", 1, true)
+                or string.find(low, "voodoo", 1, true) or string.find(low, "shifting cloak", 1, true) or string.find(low, "swift boots", 1, true) then
                 return "Leatherworking", nil
             end
             if string.find(low, "cloth", 1, true) or string.find(low, "silk", 1, true) or string.find(low, "linen", 1, true)
@@ -1133,7 +1234,12 @@ local function InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassI
                 or string.find(low, "sash", 1, true) or string.find(low, "cowl", 1, true) or string.find(low, "slippers", 1, true)
                 or string.find(low, "vestments", 1, true) or string.find(low, "mantle", 1, true) or string.find(low, "shadoweave", 1, true)
                 or string.find(low, "dreamweave", 1, true) or string.find(low, "cindercloth", 1, true) or string.find(low, "frostweave", 1, true)
-                or string.find(low, "archmage", 1, true) or string.find(low, "truefaith", 1, true) or string.find(low, "wizardweave", 1, true) then
+                or string.find(low, "archmage", 1, true) or string.find(low, "truefaith", 1, true) or string.find(low, "wizardweave", 1, true)
+                or string.find(low, "brightcloth", 1, true) or string.find(low, "winter night", 1, true) or string.find(low, "glacial", 1, true)
+                or string.find(low, "azure", 1, true) or string.find(low, "adept", 1, true) or string.find(low, "star belt", 1, true)
+                or string.find(low, "tuxedo", 1, true) or string.find(low, "admiral", 1, true) or string.find(low, "enchanter", 1, true)
+                or string.find(low, "crimson", 1, true) or string.find(low, "wedding", 1, true) or string.find(low, "bottomless", 1, true)
+                or string.find(low, "flarecore", 1, true) or string.find(low, "bloodvine", 1, true) or string.find(low, "argent", 1, true) then
                 return "Tailoring", nil
             end
         end
@@ -1161,8 +1267,13 @@ function MR:InspectRecipeItem(bag, slot, itemLink, itemID, bagQuality)
         if classID == nil then classID = instClassID end
         if subClassID == nil then subClassID = instSubClassID end
     end
+    classID = tonumber(classID)
+    subClassID = tonumber(subClassID)
     quality = tonumber(quality) or tonumber(bagQuality) or InferQualityFromLink(itemLink)
     itemName = itemName or C.ExtractItemName(itemLink)
+    if not itemName and itemID then
+        C.RequestLoadItemDataByID(itemID)
+    end
 
     -- Guard: never misclassify actual Bags/Containers as recipes
     if IsBagOrContainerItem(classID, itemEquipLoc, itemType) then
@@ -1170,7 +1281,7 @@ function MR:InspectRecipeItem(bag, slot, itemLink, itemID, bagQuality)
     end
 
     local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
-    if classID ~= recipeClassID and itemType ~= "Recipe" and not MR:IsRecipeItemName(itemName) then
+    if classID ~= recipeClassID and itemType ~= "Recipe" and itemType ~= "Recipes" and not MR:IsRecipeItemName(itemName) then
         return nil
     end
 
@@ -1189,13 +1300,15 @@ function MR:InspectRecipeItem(bag, slot, itemLink, itemID, bagQuality)
         if string.find(low, knownConst, 1, true) or string.find(low, "already known", 1, true) then
             alreadyKnownBySelf = true
         end
-        if string.find(low, "requires", 1, true) then
-            for pLow, pCanon in pairs(KNOWN_PROFS_LOWER) do
-                local sPos = string.find(low, pLow, 1, true)
-                if sPos then
+        -- Match "Requires Tailoring (250)", "Requires: Leatherworking (180)", OR direct "Leatherworking (180)"
+        local hasRequires = (string.find(low, "requires", 1, true) ~= nil)
+        for pLow, pCanon in pairs(KNOWN_PROFS_LOWER) do
+            local sPos = string.find(low, pLow, 1, true)
+            if sPos then
+                local afterProf = string.sub(low, sPos + #pLow)
+                local parsedNum = tonumber(string.match(afterProf, "%((%d+)%)") or string.match(afterProf, "%s+(%d+)"))
+                if hasRequires or parsedNum then
                     reqProf = pCanon
-                    local afterProf = string.sub(low, sPos + #pLow)
-                    local parsedNum = tonumber(string.match(afterProf, "%((%d+)%)") or string.match(afterProf, "%s+(%d+)"))
                     if parsedNum then reqSkill = parsedNum end
                     break
                 end
@@ -1205,33 +1318,12 @@ function MR:InspectRecipeItem(bag, slot, itemLink, itemID, bagQuality)
     end
 
     if bag ~= nil and slot ~= nil then
-        if C_TooltipInfo and C_TooltipInfo.GetBagItem then
-            local okT, tipData = pcall(C_TooltipInfo.GetBagItem, bag, slot)
-            if okT and type(tipData) == "table" and type(tipData.lines) == "table" then
-                for _, line in ipairs(tipData.lines) do
-                    if type(line) == "table" then
-                        local stopL = parseTooltipLine(line.leftText)
-                        local stopR = parseTooltipLine(line.rightText)
-                        if stopL or stopR then break end
-                    end
-                end
-            end
-        else
-            local tip = GetScanTooltip()
-            if tip then
-                if tip.SetOwner then pcall(tip.SetOwner, tip, WorldFrame, "ANCHOR_NONE") end
-                tip:ClearLines()
-                local okSet = pcall(tip.SetBagItem, tip, bag, slot)
-                if okSet then
-                    local numLines = (tip.NumLines and tip:NumLines()) or 0
-                    for i = 2, numLines do
-                        local left = _G["WOWEngineScanTooltipTextLeft" .. i]
-                        local stopL = (left and left.GetText) and parseTooltipLine(left:GetText()) or false
-                        local right = _G["WOWEngineScanTooltipTextRight" .. i]
-                        local stopR = (right and right.GetText) and parseTooltipLine(right:GetText()) or false
-                        if stopL or stopR then break end
-                    end
-                end
+        local tipLines = SafeReadBagTooltipLines(bag, slot)
+        for _, entry in ipairs(tipLines) do
+            if (entry.index or 0) >= 2 then
+                local stopL = parseTooltipLine(entry.left)
+                local stopR = parseTooltipLine(entry.right)
+                if stopL or stopR then break end
             end
         end
     end
@@ -1240,12 +1332,17 @@ function MR:InspectRecipeItem(bag, slot, itemLink, itemID, bagQuality)
     local inferredProf, inferredSkill = InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassID, itemID, strippedKey)
     reqProf = reqProf or inferredProf
     reqSkill = tonumber(reqSkill) or tonumber(inferredSkill) or 1
+    if not reqProf and itemID then
+        C.RequestLoadItemDataByID(itemID)
+    end
 
     return {
         itemID = tonumber(itemID),
         itemLink = itemLink,
         name = itemName or "Recipe",
         quality = quality,
+        classID = classID,
+        subClassID = subClassID,
         reqProf = reqProf,
         reqSkill = reqSkill,
         alreadyKnownBySelf = alreadyKnownBySelf,
@@ -1301,10 +1398,12 @@ local function HasTwoOtherPrimaryProfs(charInfo, targetProf)
     local otherCount = 0
     for pName in pairs(charInfo.professions) do
         if type(pName) == "string" then
-            local pLow = string.lower(pName)
-            if pLow == targetLow then
+            local pLow = string.lower(C.Trim(pName))
+            if pLow == targetLow or string.find(pLow, targetLow, 1, true) then
                 return false
-            elseif pLow ~= "cooking" and pLow ~= "first aid" and pLow ~= "fishing" then
+            elseif not string.find(pLow, "cooking", 1, true)
+                and not string.find(pLow, "first aid", 1, true)
+                and not string.find(pLow, "fishing", 1, true) then
                 otherCount = otherCount + 1
             end
         end
@@ -2070,10 +2169,13 @@ function MR:BuildShipmentPlan(forcedTarget)
                         else
                             -- Priority 1.25: Recipe / Pattern / Schematic / Formula / Plan / Manual / Design Sorting
                             -- Evaluates all rarities (including Rare/Epic) & "Learn Later" skill thresholds.
+                            -- Note: Recipes are not crafting reagents, so Mastercraft's reagent queue must never block them!
                             local recipeInfo = (cat == "Recipe") and MR:InspectRecipeItem(bag, slot, link, itemID, bagQuality) or nil
                             if recipeInfo then
-                                local addonHeld = MR:IsAddonHoldProtected(itemID)
-                                if addonHeld then
+                                local auctionHeld = (WOWEngineDB and WOWEngineDB.protectAuctionatorPosted
+                                    and type(_G.WOWEngine_AuctionatorExclude) == "table"
+                                    and itemID and _G.WOWEngine_AuctionatorExclude[itemID]) and true or false
+                                if auctionHeld then
                                     stats.skippedMC = stats.skippedMC + 1
                                 else
                                     local recDest, recStatus, recLabel, recPrio = MR:FindBestRecipeRecipient(recipeInfo, simQueuedRecipes)
