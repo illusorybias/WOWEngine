@@ -157,6 +157,7 @@ function NS:EnsureDB()
     WOWEngineDB.vendorRecipeSightings = WOWEngineDB.vendorRecipeSightings or {}
     WOWEngineDB.recipeScanMeta = WOWEngineDB.recipeScanMeta or {}
     WOWEngineDB.ownedRecipesByChar = WOWEngineDB.ownedRecipesByChar or {}
+    WOWEngineDB.performance = WOWEngineDB.performance or {}
     if WOWEngineDB.vendorRecipeAlertEnabled == nil then WOWEngineDB.vendorRecipeAlertEnabled = true end
     if type(WOWEngineDB.userPlan) ~= "table" then
         WOWEngineDB.userPlan = {
@@ -491,6 +492,9 @@ frame:SetScript("OnEvent", function(self, event, arg1)
         end
         if NS.ProfessionMatrices and NS.ProfessionMatrices.Init then
             pcall(function() NS.ProfessionMatrices:Init() end)
+        end
+        if NS.PerformanceTracker and NS.PerformanceTracker.Init then
+            pcall(function() NS.PerformanceTracker:Init() end)
         end
         local _, _, _, _, missingAddons = NS:GetCompanionAddonStatus()
         if #missingAddons > 0 then

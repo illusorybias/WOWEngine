@@ -1,0 +1,2688 @@
+local addonName, NS = ...
+local C = NS.Compat
+
+NS.PerformanceTracker = NS.PerformanceTracker or {}
+local PT = NS.PerformanceTracker
+
+PT.initialized = false
+PT.hudFrames = {}
+PT.hudConfigFrame = nil
+PT.hudContextMenu = nil
+PT.graphFrame = nil
+PT.matrixFrame = nil
+
+-- Active UI state
+PT.graphMetric = "gold"      -- "xp", "gold", "quests", "time"
+PT.graphTimeframe = "hour"   -- "hour", "day", "week", "month", "3month", "mtd", "ytd", "all"
+PT.graphScope = "account"    -- "account" or character key
+PT.graphDeepDive = false
+
+PT.matrixTimeframe = "day"   -- "hour", "day", "week", "month", "3month", "mtd", "ytd", "all"
+PT.matrixSortKey = "gold_hr" -- "gold_hr", "xp_hr", "gold_total", "quests_hr", "active", "name"
+
+-- Live runtime session & attribution state (in-memory only)
+PT.session = {
+    startedAt = 0,
+    xp = 0,
+    levelUps = 0,
+    gAuc = 0,
+    gLoot = 0,
+    gQuest = 0,
+    gTrade = 0,
+    gTotal = 0,
+    gNet = 0,
+    quests = 0,
+    activeSec = 0,
+    afkSec = 0,
+}
+
+local lastXP = nil
+local lastXPMax = nil
+local lastLevel = nil
+local lastMoney = nil
+local lastTickTime = nil
+local lastActivityTime = nil
+local isUnitAFK = false
+local isAHOpen = false
+local isMailOpen = false
+local isTradeOpen = false
+local isLootOpen = false
+
+-- Pending gold-source attribution hints (reconciled cleanly on PLAYER_MONEY, never double-counted)
+local pendingAuctionUntil = 0
+local pendingAuctionCopper = 0
+local lastInboxAuctionCopper = 0
+local pendingLootUntil = 0
+local pendingLootCopper = 0
+local pendingQuestUntil = 0
+local pendingQuestCopper = 0
+local pendingTradeUntil = 0
+local pendingTradeTargetCopper = 0
+local pendingLevelUpFromMax = nil
+local recentQuestTurnIns = {}
+
+-- Constants
+local TICK_INTERVAL = 2
+local DEFAULT_IDLE_THRESHOLD = 120
+local PRUNE_MIN5_SEC = 72 * 3600       -- 72 hours of 5-minute buckets
+local PRUNE_HOURLY_SEC = 14 * 86400    -- 14 days of hourly buckets
+local PRUNE_DAILY_SEC = 400 * 86400    -- ~13 months of daily buckets
+
+local TIMEFRAMES = {
+    { key = "hour",   label = "Hour",    short = "1H" },
+    { key = "day",    label = "Day",     short = "1D" },
+    { key = "week",   label = "Week",    short = "1W" },
+    { key = "month",  label = "Month",   short = "1M" },
+    { key = "3month", label = "3 Month", short = "3M" },
+    { key = "mtd",    label = "MTD",     short = "MTD" },
+    { key = "ytd",    label = "YTD",     short = "YTD" },
+    { key = "all",    label = "All Time",short = "ALL" },
+}
+
+local METRICS = {
+    { key = "xp",     label = "XP & Rate",      color = { 0.58, 0.36, 0.96, 0.95 }, hex = "|cff9b59ff" },
+    { key = "gold",   label = "Gold & Sources", color = { 0.961, 0.651, 0.137, 0.95 }, hex = "|cfff5a623" },
+    { key = "quests", label = "Quests & Pace",  color = { 0.22, 0.68, 0.96, 0.95 }, hex = "|cff38aef5" },
+    { key = "time",   label = "Active vs AFK",  color = { 0.20, 0.80, 0.45, 0.95 }, hex = "|cff33cc73" },
+}
+
+local GOLD_SOURCE_COLORS = {
+    auc   = { r = 0.961, g = 0.651, b = 0.137, hex = "|cfff5a623", label = "Auction" },
+    loot  = { r = 0.180, g = 0.800, b = 0.443, hex = "|cff2ecc71", label = "Loot" },
+    quest = { r = 0.204, g = 0.596, b = 0.859, hex = "|cff3498db", label = "Quest" },
+    trade = { r = 0.698, g = 0.400, b = 1.000, hex = "|cffb266ff", label = "Trade" },
+    other = { r = 0.580, g = 0.650, b = 0.740, hex = "|cff94a6bd", label = "Other" },
+}
+
+local HUD_COUNTER_DEFS = {
+    { id = "xp_hr",      label = "XP / hr",      short = "XP/hr",  metric = "xp",     defaultOn = true,  defX = -18, defY = -120 },
+    { id = "gold_hr",    label = "Gold / hr",    short = "G/hr",   metric = "gold",   defaultOn = true,  defX = -18, defY = -152 },
+    { id = "gold_auc",   label = "Auction Gold", short = "AH",     metric = "gold",   defaultOn = false, defX = -18, defY = -184 },
+    { id = "gold_loot",  label = "Loot Gold",    short = "Loot",   metric = "gold",   defaultOn = false, defX = -18, defY = -216 },
+    { id = "gold_quest", label = "Quest Gold",   short = "Qst G",  metric = "gold",   defaultOn = false, defX = -18, defY = -248 },
+    { id = "gold_trade", label = "Trade Gold",   short = "Trade",  metric = "gold",   defaultOn = false, defX = -18, defY = -280 },
+    { id = "quests_hr",  label = "Quests / hr",  short = "Qst/hr", metric = "quests", defaultOn = true,  defX = -18, defY = -312 },
+    { id = "afk_time",   label = "AFK / Idle %", short = "Idle",   metric = "time",   defaultOn = true,  defX = -18, defY = -344 },
+}
+
+local HUD_DEF_BY_ID = {}
+for _, d in ipairs(HUD_COUNTER_DEFS) do
+    HUD_DEF_BY_ID[d.id] = d
+end
+
+local CLASS_COLORS = {
+    WARRIOR     = "ffc79c6e", PALADIN     = "fff58cba", HUNTER      = "ffabd473",
+    ROGUE       = "fffff569", PRIEST      = "ffffffff", DEATHKNIGHT = "ffc41f3b",
+    SHAMAN      = "ff0070de", MAGE        = "ff69ccf0", WARLOCK     = "ff9482c9",
+    MONK        = "ff00ff96", DRUID       = "ffff7d0a", DEMONHUNTER = "ffa330c9",
+    EVOKER      = "ff33937f",
+}
+
+-- ============================================================
+-- NIL-SAFE HELPERS & FORMATTING
+-- ============================================================
+
+local function SafeNow()
+    if type(time) == "function" then
+        local ok, t = pcall(time)
+        if ok and type(t) == "number" and t > 0 then return t end
+    end
+    return 0
+end
+
+local function SafeGetTime()
+    if type(GetTime) == "function" then
+        local ok, t = pcall(GetTime)
+        if ok and type(t) == "number" then return t end
+    end
+    return 0
+end
+
+local function SafeNum(val)
+    if val == nil then return nil end
+    if C and type(C.IsSecret) == "function" and C.IsSecret(val) then return nil end
+    return tonumber(val)
+end
+
+local function SafePlayerXP()
+    local xp = (type(UnitXP) == "function") and SafeNum(select(2, pcall(UnitXP, "player"))) or nil
+    local xpMax = (type(UnitXPMax) == "function") and SafeNum(select(2, pcall(UnitXPMax, "player"))) or nil
+    local lvl = (type(UnitLevel) == "function") and SafeNum(select(2, pcall(UnitLevel, "player"))) or nil
+    return xp, xpMax, lvl
+end
+
+local function SafePlayerMoney()
+    if type(GetMoney) ~= "function" then return nil end
+    local ok, m = pcall(GetMoney)
+    if not ok then return nil end
+    return SafeNum(m)
+end
+
+local function SafeUnitIsAFK()
+    if type(UnitIsAFK) ~= "function" then return false end
+    local ok, flag = pcall(UnitIsAFK, "player")
+    if not ok or flag == nil then return false end
+    if C and type(C.IsSecret) == "function" and C.IsSecret(flag) then return false end
+    return flag == true or flag == 1
+end
+
+local function SafePlayerMoving()
+    if type(GetUnitSpeed) == "function" then
+        local ok, spd = pcall(GetUnitSpeed, "player")
+        if ok then
+            local n = SafeNum(spd)
+            if n and n > 0.05 then return true end
+        end
+    end
+    return false
+end
+
+local function GetCharIdentity()
+    local name = (C and type(C.GetPlayerName) == "function") and C.GetPlayerName() or nil
+    if not name or name == "" then
+        if type(UnitName) == "function" then
+            local ok, n = pcall(UnitName, "player")
+            if ok and type(n) == "string" and n ~= "" then name = n end
+        end
+    end
+    name = name or "Player"
+    local realm, faction = "UnknownRealm", "Neutral"
+    if NS and type(NS.GetContextKeys) == "function" then
+        realm, faction = NS:GetContextKeys()
+    end
+    local classToken = "UNKNOWN"
+    if type(UnitClass) == "function" then
+        local ok, _, tok = pcall(UnitClass, "player")
+        if ok and type(tok) == "string" and tok ~= "" then classToken = tok end
+    end
+    local _, _, lvl = SafePlayerXP()
+    local key = name .. " - " .. tostring(realm or "UnknownRealm")
+    return key, name, realm, faction, classToken, lvl or 1
+end
+
+local function GetClassHex(tok)
+    if type(tok) ~= "string" then return "ffffd100" end
+    return CLASS_COLORS[string.upper(tok)] or "ffffd100"
+end
+
+local function FormatCompactNumber(n)
+    n = tonumber(n) or 0
+    local sign = (n < 0) and "-" or ""
+    local a = math.abs(n)
+    if a >= 1000000 then
+        return string.format("%s%.2fM", sign, a / 1000000)
+    elseif a >= 10000 then
+        return string.format("%s%.1fk", sign, a / 1000)
+    elseif a >= 1000 then
+        return string.format("%s%.2fk", sign, a / 1000)
+    end
+    return string.format("%s%d", sign, math.floor(a + 0.5))
+end
+
+local function FormatCompactGold(copper, withColor)
+    copper = tonumber(copper) or 0
+    local sign = (copper < 0) and "-" or ""
+    local a = math.abs(copper)
+    local out
+    if a >= 10000000 then -- >= 1000g
+        out = string.format("%s%.1fk g", sign, a / 10000000)
+    elseif a >= 100000 then -- >= 10g
+        out = string.format("%s%.1fg", sign, a / 10000)
+    elseif a >= 10000 then -- >= 1g
+        out = string.format("%s%.2fg", sign, a / 10000)
+    elseif a >= 100 then -- >= 1s
+        out = string.format("%s%.1fs", sign, a / 100)
+    else
+        out = string.format("%s%dc", sign, math.floor(a + 0.5))
+    end
+    if withColor then
+        if copper < 0 then return "|cffff5555" .. out .. "|r" end
+        return "|cfff5a623" .. out .. "|r"
+    end
+    return out
+end
+
+local function FormatDuration(sec)
+    sec = math.max(0, math.floor((tonumber(sec) or 0) + 0.5))
+    local h = math.floor(sec / 3600)
+    local m = math.floor((sec % 3600) / 60)
+    local s = sec % 60
+    if h >= 100 then
+        return string.format("%dh", h)
+    elseif h > 0 then
+        return string.format("%dh %02dm", h, m)
+    elseif m > 0 then
+        return string.format("%dm %02ds", m, s)
+    end
+    return string.format("%ds", s)
+end
+
+local function ApplyBlueGoldBackdrop(f, alphaOverride)
+    if not f then return end
+    local bgAlpha = tonumber(alphaOverride) or 0.96
+    if f.SetBackdrop then
+        local ok = pcall(function()
+            f:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            -- Blizzard Navy (#0A192F) & Gold (#F5A623)
+            f:SetBackdropColor(0.039, 0.098, 0.184, bgAlpha)
+            f:SetBackdropBorderColor(0.961, 0.651, 0.137, 1.0)
+        end)
+        if ok then return end
+    end
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(f)
+    if bg.SetColorTexture then
+        bg:SetColorTexture(0.039, 0.098, 0.184, bgAlpha)
+    end
+end
+
+local function StyleThickOutline(fs, size, text)
+    if type(fs) ~= "table" or not fs.SetText then return end
+    local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    if type(fs.GetFont) == "function" then
+        local okF, p = pcall(fs.GetFont, fs)
+        if okF and type(p) == "string" and p ~= "" then fontPath = p end
+    end
+    if type(fs.SetFont) == "function" then
+        pcall(fs.SetFont, fs, fontPath, tonumber(size) or 14, "THICKOUTLINE")
+    end
+    if text ~= nil then
+        fs:SetText(tostring(text))
+    end
+end
+
+local function FitBtnText(btn, label, padX)
+    if type(btn) ~= "table" or not btn.SetText then return end
+    btn:SetText(tostring(label or ""))
+    local fs = btn.GetFontString and btn:GetFontString() or nil
+    if not fs then return end
+    local p = tonumber(padX) or 5
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", btn, "LEFT", p, 0)
+    fs:SetPoint("RIGHT", btn, "RIGHT", -p, 0)
+    fs:SetJustifyH("CENTER")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
+end
+
+local function AnchorTooltipOutside(owner, parentFrame)
+    if not GameTooltip or not owner then return end
+    if parentFrame and type(parentFrame.GetRight) == "function" and type(parentFrame.GetLeft) == "function" then
+        local uiW = (UIParent and UIParent.GetWidth and UIParent:GetWidth()) or 1280
+        local mRight = parentFrame:GetRight() or 0
+        local mLeft = parentFrame:GetLeft() or 0
+        GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+        GameTooltip:ClearAllPoints()
+        if (uiW - mRight) >= 270 or (uiW - mRight) >= mLeft then
+            GameTooltip:SetPoint("TOPLEFT", parentFrame, "TOPRIGHT", 8, -16)
+        else
+            GameTooltip:SetPoint("TOPRIGHT", parentFrame, "TOPLEFT", -8, -16)
+        end
+        return
+    end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+end
+
+-- ============================================================
+-- 1. SAVEDVARIABLES STORAGE & TIME-BUCKETED ROLLUPS
+-- ============================================================
+
+local function NewBucket()
+    return {
+        xp = 0,
+        levelUps = 0,
+        gAuc = 0,
+        gLoot = 0,
+        gQuest = 0,
+        gTrade = 0,
+        gTotal = 0,
+        gNet = 0,
+        quests = 0,
+        activeSec = 0,
+        afkSec = 0,
+    }
+end
+
+local function AddIntoBucket(dst, src)
+    if type(dst) ~= "table" or type(src) ~= "table" then return end
+    dst.xp        = (dst.xp or 0)        + (tonumber(src.xp) or 0)
+    dst.levelUps  = (dst.levelUps or 0)  + (tonumber(src.levelUps) or 0)
+    dst.gAuc      = (dst.gAuc or 0)      + (tonumber(src.gAuc) or 0)
+    dst.gLoot     = (dst.gLoot or 0)     + (tonumber(src.gLoot) or 0)
+    dst.gQuest    = (dst.gQuest or 0)    + (tonumber(src.gQuest) or 0)
+    dst.gTrade    = (dst.gTrade or 0)    + (tonumber(src.gTrade) or 0)
+    dst.gTotal    = (dst.gTotal or 0)    + (tonumber(src.gTotal) or 0)
+    dst.gNet      = (dst.gNet or 0)      + (tonumber(src.gNet) or 0)
+    dst.quests    = (dst.quests or 0)    + (tonumber(src.quests) or 0)
+    dst.activeSec = (dst.activeSec or 0) + (tonumber(src.activeSec) or 0)
+    dst.afkSec    = (dst.afkSec or 0)    + (tonumber(src.afkSec) or 0)
+end
+
+local function DateKeyFromTs(ts)
+    local d = date("*t", ts)
+    if type(d) ~= "table" then return "1970-01-01" end
+    return string.format("%04d-%02d-%02d", d.year or 1970, d.month or 1, d.day or 1)
+end
+
+local function MonthKeyFromTs(ts)
+    local d = date("*t", ts)
+    if type(d) ~= "table" then return "1970-01" end
+    return string.format("%04d-%02d", d.year or 1970, d.month or 1)
+end
+
+local function ParseDateKeyTs(dayKey)
+    local y, m, d = string.match(tostring(dayKey or ""), "^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+    if not y then return nil end
+    local ok, ts = pcall(time, { year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12, min = 0, sec = 0 })
+    return (ok and type(ts) == "number") and ts or nil
+end
+
+function PT:EnsureDB()
+    if NS and type(NS.EnsureDB) == "function" then
+        NS:EnsureDB()
+    end
+    WOWEngineDB = WOWEngineDB or {}
+    if type(WOWEngineDB.performance) ~= "table" then
+        WOWEngineDB.performance = {}
+    end
+    local db = WOWEngineDB.performance
+    if type(db.chars) ~= "table" then db.chars = {} end
+    if type(db.settings) ~= "table" then db.settings = {} end
+    if type(db.settings.idleThreshold) ~= "number" or db.settings.idleThreshold < 30 then
+        db.settings.idleThreshold = DEFAULT_IDLE_THRESHOLD
+    end
+    if type(db.hud) ~= "table" then db.hud = {} end
+    if db.hud.enabled == nil then db.hud.enabled = false end
+    if db.hud.locked == nil then db.hud.locked = false end
+    if type(db.hud.counters) ~= "table" then db.hud.counters = {} end
+    for _, def in ipairs(HUD_COUNTER_DEFS) do
+        if type(db.hud.counters[def.id]) ~= "table" then
+            db.hud.counters[def.id] = {
+                enabled = def.defaultOn,
+                scope = "char", -- "char" or "account"
+                point = "TOPRIGHT",
+                relPoint = "TOPRIGHT",
+                x = def.defX,
+                y = def.defY,
+            }
+        else
+            local cCfg = db.hud.counters[def.id]
+            if cCfg.enabled == nil then cCfg.enabled = def.defaultOn end
+            if cCfg.scope ~= "char" and cCfg.scope ~= "account" then cCfg.scope = "char" end
+            if type(cCfg.point) ~= "string" then cCfg.point = "TOPRIGHT" end
+            if type(cCfg.relPoint) ~= "string" then cCfg.relPoint = "TOPRIGHT" end
+            if type(cCfg.x) ~= "number" then cCfg.x = def.defX end
+            if type(cCfg.y) ~= "number" then cCfg.y = def.defY end
+        end
+    end
+    return db
+end
+
+function PT:GetOrCreateCurrentCharRecord()
+    local db = PT:EnsureDB()
+    local key, name, realm, faction, classToken, lvl = GetCharIdentity()
+    local rec = db.chars[key]
+    if type(rec) ~= "table" then
+        rec = {
+            key = key,
+            name = name,
+            realm = realm,
+            faction = faction,
+            class = classToken,
+            level = lvl,
+            lastSeen = SafeNow(),
+            totals = NewBucket(),
+            min5 = {},
+            hourly = {},
+            daily = {},
+            monthly = {},
+        }
+        db.chars[key] = rec
+    else
+        rec.key = key
+        rec.name = name
+        rec.realm = realm
+        rec.faction = faction
+        rec.class = classToken
+        rec.level = lvl
+        rec.lastSeen = SafeNow()
+        if type(rec.totals) ~= "table" then rec.totals = NewBucket() end
+        if type(rec.min5) ~= "table" then rec.min5 = {} end
+        if type(rec.hourly) ~= "table" then rec.hourly = {} end
+        if type(rec.daily) ~= "table" then rec.daily = {} end
+        if type(rec.monthly) ~= "table" then rec.monthly = {} end
+    end
+    return rec, key
+end
+
+function PT:PruneCharBuckets(rec, nowTs)
+    if type(rec) ~= "table" then return end
+    nowTs = nowTs or SafeNow()
+    if nowTs <= 0 then return end
+
+    local min5Cut = math.floor((nowTs - PRUNE_MIN5_SEC) / 300)
+    if type(rec.min5) == "table" then
+        for k in pairs(rec.min5) do
+            local kn = tonumber(k)
+            if not kn or kn < min5Cut then
+                rec.min5[k] = nil
+            end
+        end
+    end
+
+    local hourCut = math.floor((nowTs - PRUNE_HOURLY_SEC) / 3600)
+    if type(rec.hourly) == "table" then
+        for k in pairs(rec.hourly) do
+            local kn = tonumber(k)
+            if not kn or kn < hourCut then
+                rec.hourly[k] = nil
+            end
+        end
+    end
+
+    local dayCutTs = nowTs - PRUNE_DAILY_SEC
+    if type(rec.daily) == "table" then
+        for dayKey in pairs(rec.daily) do
+            local dts = ParseDateKeyTs(dayKey)
+            if not dts or dts < dayCutTs then
+                rec.daily[dayKey] = nil
+            end
+        end
+    end
+end
+
+function PT:PruneAllCharacters()
+    local db = PT:EnsureDB()
+    local nowTs = SafeNow()
+    for _, rec in pairs(db.chars) do
+        PT:PruneCharBuckets(rec, nowTs)
+    end
+end
+
+local function RecordMetricDelta(field, amount, tsOverride)
+    local delta = tonumber(amount)
+    if not delta or delta == 0 then return end
+    local nowTs = tsOverride or SafeNow()
+    local rec = PT:GetOrCreateCurrentCharRecord()
+
+    local b5Key = tostring(math.floor(nowTs / 300))
+    local hrKey = tostring(math.floor(nowTs / 3600))
+    local dKey  = DateKeyFromTs(nowTs)
+    local mKey  = MonthKeyFromTs(nowTs)
+
+    rec.min5[b5Key]   = rec.min5[b5Key]   or NewBucket()
+    rec.hourly[hrKey] = rec.hourly[hrKey] or NewBucket()
+    rec.daily[dKey]   = rec.daily[dKey]   or NewBucket()
+    rec.monthly[mKey] = rec.monthly[mKey] or NewBucket()
+
+    rec.min5[b5Key][field]   = (rec.min5[b5Key][field] or 0) + delta
+    rec.hourly[hrKey][field] = (rec.hourly[hrKey][field] or 0) + delta
+    rec.daily[dKey][field]   = (rec.daily[dKey][field] or 0) + delta
+    rec.monthly[mKey][field] = (rec.monthly[mKey][field] or 0) + delta
+    rec.totals[field]        = (rec.totals[field] or 0) + delta
+    PT.session[field]        = (PT.session[field] or 0) + delta
+end
+
+-- ============================================================
+-- 2. EVENT ATTRIBUTION (XP, 4-SOURCE GOLD, QUESTS, ACTIVE/AFK)
+-- ============================================================
+
+local function MarkPlayerActive()
+    lastActivityTime = SafeGetTime()
+end
+
+-- Parse localized / English coin strings from CHAT_MSG_MONEY (100% Secret-safe)
+local function ParseCopperFromMoneyChat(msg)
+    if type(msg) ~= "string" then return 0 end
+    if C and type(C.IsSecret) == "function" and C.IsSecret(msg) then return 0 end
+    local low = string.lower(msg)
+    local gWord = string.lower(tostring(GOLD_AMOUNT_SYMBOL or "gold"))
+    local sWord = string.lower(tostring(SILVER_AMOUNT_SYMBOL or "silver"))
+    local cWord = string.lower(tostring(COPPER_AMOUNT_SYMBOL or "copper"))
+
+    local gold = tonumber(string.match(low, "(%d+)%s*gold")) or tonumber(string.match(low, "(%d+)%s*" .. gWord)) or 0
+    local silver = tonumber(string.match(low, "(%d+)%s*silver")) or tonumber(string.match(low, "(%d+)%s*" .. sWord)) or 0
+    local copper = tonumber(string.match(low, "(%d+)%s*copper")) or tonumber(string.match(low, "(%d+)%s*" .. cWord)) or 0
+    return (gold * 10000) + (silver * 100) + copper
+end
+
+local function CheckInboxItemForAuction(mailIndex)
+    if type(GetInboxHeaderInfo) ~= "function" then return false, 0 end
+    local ok, _, _, sender, subject, money, _, _, _, _, _, _, _, isGM = pcall(GetInboxHeaderInfo, mailIndex)
+    if not ok or isGM then return false, 0 end
+    local mVal = SafeNum(money) or 0
+    if mVal <= 0 then return false, 0 end
+    local sLow = string.lower(tostring(C.SafeStr(sender) or ""))
+    local subLow = string.lower(tostring(C.SafeStr(subject) or ""))
+    local isAuc = string.find(sLow, "auction", 1, true) ~= nil
+        or string.find(subLow, "auction successful", 1, true) ~= nil
+        or string.find(subLow, "auction won", 1, true) ~= nil
+        or string.find(subLow, "auction expired", 1, true) ~= nil
+        or string.find(subLow, "outbid", 1, true) ~= nil
+    if not isAuc and type(GetInboxInvoiceInfo) == "function" then
+        local okI, invType = pcall(GetInboxInvoiceInfo, mailIndex)
+        if okI and type(invType) == "string" and (invType == "seller" or invType == "buyer") then
+            isAuc = true
+        end
+    end
+    return isAuc, mVal
+end
+
+local function SumInboxAuctionCopper()
+    if type(GetInboxNumItems) ~= "function" then return 0 end
+    local okN, numItems = pcall(GetInboxNumItems)
+    if not okN then return 0 end
+    local count = SafeNum(numItems) or 0
+    local total = 0
+    for idx = 1, count do
+        local isAuc, amt = CheckInboxItemForAuction(idx)
+        if isAuc and amt > 0 then
+            total = total + amt
+        end
+    end
+    return total
+end
+
+local function HandleMoneyDelta()
+    local curMoney = SafePlayerMoney()
+    if curMoney == nil then return end
+    if lastMoney == nil then
+        lastMoney = curMoney
+        return
+    end
+    local delta = curMoney - lastMoney
+    lastMoney = curMoney
+    if delta == 0 then return end
+
+    local nowMono = SafeGetTime()
+    local nowTs = SafeNow()
+    RecordMetricDelta("gNet", delta, nowTs)
+
+    if delta > 0 then
+        RecordMetricDelta("gTotal", delta, nowTs)
+        local attributed = false
+
+        -- 1. Auction House / Auction Mail Payout (passive mailbox snapshot diff; zero Blizzard function hooks)
+        local mailAuctionMatch = false
+        if isMailOpen then
+            local curInboxAuc = SumInboxAuctionCopper()
+            if lastInboxAuctionCopper > curInboxAuc then
+                local dropped = lastInboxAuctionCopper - curInboxAuc
+                pendingAuctionCopper = pendingAuctionCopper + dropped
+                pendingAuctionUntil = nowMono + 3.0
+                lastInboxAuctionCopper = curInboxAuc
+            end
+            if pendingAuctionCopper > 0 and nowMono <= pendingAuctionUntil then
+                mailAuctionMatch = true
+            end
+        end
+        if isAHOpen or mailAuctionMatch or (nowMono <= pendingAuctionUntil and (pendingAuctionCopper <= 0 or math.abs(delta - pendingAuctionCopper) <= 5 or delta <= pendingAuctionCopper)) then
+            RecordMetricDelta("gAuc", delta, nowTs)
+            pendingAuctionCopper = math.max(0, pendingAuctionCopper - delta)
+            attributed = true
+        end
+
+        -- 2. Quest Reward Money
+        if not attributed and nowMono <= pendingQuestUntil and pendingQuestCopper > 0 then
+            local qAmt = math.min(delta, pendingQuestCopper)
+            RecordMetricDelta("gQuest", qAmt, nowTs)
+            pendingQuestCopper = math.max(0, pendingQuestCopper - qAmt)
+            attributed = true
+        end
+
+        -- 3. Player Trade Money
+        if not attributed and (isTradeOpen or nowMono <= pendingTradeUntil) then
+            RecordMetricDelta("gTrade", delta, nowTs)
+            pendingTradeTargetCopper = math.max(0, pendingTradeTargetCopper - delta)
+            attributed = true
+        end
+
+        -- 4. Looted Money
+        if not attributed and (isLootOpen or (nowMono <= pendingLootUntil and pendingLootCopper > 0)) then
+            RecordMetricDelta("gLoot", delta, nowTs)
+            pendingLootCopper = math.max(0, pendingLootCopper - delta)
+            attributed = true
+        end
+
+        if attributed then
+            MarkPlayerActive()
+        end
+    else
+        -- Negative delta during open trade tracks net trade spend separately in gNet (gTrade tracks earned)
+        if isAHOpen or isTradeOpen then
+            MarkPlayerActive()
+        end
+    end
+end
+
+local function HandleXPUpdate(fromLevelUp, newLevelArg)
+    local curXP, curMax, curLvl = SafePlayerXP()
+    if curXP == nil or curMax == nil or curLvl == nil then return end
+    if fromLevelUp then
+        local targetLvl = SafeNum(newLevelArg) or curLvl
+        if lastLevel ~= nil and targetLvl > lastLevel and curLvl == lastLevel then
+            -- PLAYER_LEVEL_UP fired slightly before UnitLevel/UnitXP refreshed; cache remainder for next PLAYER_XP_UPDATE
+            pendingLevelUpFromMax = math.max(0, (lastXPMax or 0) - (lastXP or 0))
+            lastLevel = targetLvl
+            RecordMetricDelta("levelUps", 1)
+            return
+        end
+    end
+    if lastXP == nil or lastXPMax == nil or lastLevel == nil then
+        lastXP, lastXPMax, lastLevel = curXP, curMax, curLvl
+        return
+    end
+
+    local gained = 0
+    if pendingLevelUpFromMax ~= nil then
+        gained = pendingLevelUpFromMax + math.max(0, curXP)
+        pendingLevelUpFromMax = nil
+    elseif curLvl > lastLevel then
+        -- Proper level-up rollover: remainder of previous level + XP into new level
+        gained = math.max(0, (lastXPMax - lastXP)) + math.max(0, curXP)
+        local lvDiff = curLvl - lastLevel
+        RecordMetricDelta("levelUps", lvDiff)
+    elseif curXP > lastXP then
+        gained = curXP - lastXP
+    end
+
+    lastXP, lastXPMax, lastLevel = curXP, curMax, curLvl
+    if gained > 0 then
+        RecordMetricDelta("xp", gained)
+        MarkPlayerActive()
+    end
+end
+
+local function HandleQuestTurnedIn(questID, xpReward, moneyReward)
+    local nowMono = SafeGetTime()
+    local qid = SafeNum(questID) or 0
+    local dedupKey = tostring(qid)
+    if qid > 0 and recentQuestTurnIns[dedupKey] and (nowMono - recentQuestTurnIns[dedupKey]) < 2.0 then
+        return
+    end
+    recentQuestTurnIns[dedupKey] = nowMono
+
+    RecordMetricDelta("quests", 1)
+    MarkPlayerActive()
+
+    local mRew = SafeNum(moneyReward) or 0
+    if mRew > 0 then
+        pendingQuestCopper = pendingQuestCopper + mRew
+        pendingQuestUntil = nowMono + 4.0
+        -- Fallback: if PLAYER_MONEY does not fire separately for this quest reward within 1.2s, reconcile safely
+        if C_Timer and C_Timer.After then
+            local expected = mRew
+            C_Timer.After(1.2, function()
+                if pendingQuestCopper >= expected and SafeGetTime() <= pendingQuestUntil then
+                    -- Only credit if money changed or quest reward wasn't consumed by PLAYER_MONEY
+                    HandleMoneyDelta()
+                end
+            end)
+        end
+    end
+end
+
+local function HeartbeatTick()
+    local nowMono = SafeGetTime()
+    if lastTickTime == nil then
+        lastTickTime = nowMono
+        if lastActivityTime == nil then lastActivityTime = nowMono end
+        return
+    end
+    local dt = nowMono - lastTickTime
+    lastTickTime = nowMono
+    if dt <= 0 then return end
+    if dt > 15 then dt = 15 end -- Guard against sleep / loading screen spikes
+
+    if SafePlayerMoving() then
+        lastActivityTime = nowMono
+    end
+
+    isUnitAFK = SafeUnitIsAFK()
+    local db = PT:EnsureDB()
+    local idleThresh = tonumber(db.settings.idleThreshold) or DEFAULT_IDLE_THRESHOLD
+    local isIdle = isUnitAFK or ((nowMono - (lastActivityTime or nowMono)) >= idleThresh)
+
+    if isIdle then
+        RecordMetricDelta("afkSec", dt)
+    else
+        RecordMetricDelta("activeSec", dt)
+    end
+
+    PT:RefreshAllHUDCounters()
+    if PT.graphFrame and PT.graphFrame.IsShown and PT.graphFrame:IsShown() then
+        PT:RefreshGraphPopup()
+    end
+    if PT.matrixFrame and PT.matrixFrame.IsShown and PT.matrixFrame:IsShown() then
+        PT:RefreshPerformanceMatrix()
+    end
+end
+
+-- ============================================================
+-- 3. QUERY ENGINE (HOUR / DAY / WEEK / MONTH / 3M / MTD / YTD / ALL)
+-- ============================================================
+
+local function GetCharactersForScope(scope)
+    local db = PT:EnsureDB()
+    local list = {}
+    if scope == "account" or scope == nil or scope == "" then
+        for _, rec in pairs(db.chars) do
+            if type(rec) == "table" then
+                table.insert(list, rec)
+            end
+        end
+    else
+        local rec = db.chars[scope]
+        if type(rec) == "table" then
+            table.insert(list, rec)
+        end
+    end
+    return list
+end
+
+local function CalcRatePerHour(amount, activeSec, totalSec)
+    local denom = (activeSec and activeSec > 0) and activeSec or (totalSec or 0)
+    if denom < 1 then return 0 end
+    return (tonumber(amount) or 0) * (3600 / denom)
+end
+
+-- Returns (summaryBucket, seriesPoints)
+-- Each seriesPoint = { label = string, fullLabel = string, bucket = BucketTable }
+function PT:QueryTimeframe(scope, timeframeKey)
+    local tf = tostring(timeframeKey or "hour")
+    local chars = GetCharactersForScope(scope)
+    local nowTs = SafeNow()
+    if nowTs <= 0 then
+        return NewBucket(), {}
+    end
+
+    local summary = NewBucket()
+    local points = {}
+
+    if tf == "hour" then
+        -- 12 x 5-minute buckets covering the trailing 60 minutes
+        local curB5 = math.floor(nowTs / 300)
+        for i = 11, 0, -1 do
+            local bKeyNum = curB5 - i
+            local bKey = tostring(bKeyNum)
+            local bTs = bKeyNum * 300
+            local agg = NewBucket()
+            for _, rec in ipairs(chars) do
+                if type(rec.min5) == "table" and rec.min5[bKey] then
+                    AddIntoBucket(agg, rec.min5[bKey])
+                end
+            end
+            AddIntoBucket(summary, agg)
+            local d = date("*t", bTs)
+            local lbl = (i % 3 == 0 or i == 0) and string.format("%02d:%02d", d.hour or 0, d.min or 0) or ""
+            table.insert(points, {
+                label = lbl,
+                fullLabel = string.format("%02d:%02d - %02d:%02d", d.hour or 0, d.min or 0, date("*t", bTs + 300).hour or 0, date("*t", bTs + 300).min or 0),
+                bucket = agg,
+            })
+        end
+
+    elseif tf == "day" then
+        -- 24 x 1-hour buckets covering trailing 24 hours
+        local curHr = math.floor(nowTs / 3600)
+        for i = 23, 0, -1 do
+            local hKeyNum = curHr - i
+            local hKey = tostring(hKeyNum)
+            local hTs = hKeyNum * 3600
+            local agg = NewBucket()
+            for _, rec in ipairs(chars) do
+                if type(rec.hourly) == "table" and rec.hourly[hKey] then
+                    AddIntoBucket(agg, rec.hourly[hKey])
+                end
+            end
+            AddIntoBucket(summary, agg)
+            local d = date("*t", hTs)
+            local lbl = (i % 4 == 0 or i == 0) and string.format("%02dh", d.hour or 0) or ""
+            table.insert(points, {
+                label = lbl,
+                fullLabel = string.format("%s %02d:00", DateKeyFromTs(hTs), d.hour or 0),
+                bucket = agg,
+            })
+        end
+
+    elseif tf == "week" then
+        -- 7 daily buckets
+        for i = 6, 0, -1 do
+            local dTs = nowTs - (i * 86400)
+            local dKey = DateKeyFromTs(dTs)
+            local agg = NewBucket()
+            for _, rec in ipairs(chars) do
+                if type(rec.daily) == "table" and rec.daily[dKey] then
+                    AddIntoBucket(agg, rec.daily[dKey])
+                end
+            end
+            AddIntoBucket(summary, agg)
+            local d = date("*t", dTs)
+            table.insert(points, {
+                label = string.format("%d/%d", d.month or 1, d.day or 1),
+                fullLabel = dKey,
+                bucket = agg,
+            })
+        end
+
+    elseif tf == "month" then
+        -- 30 daily buckets
+        for i = 29, 0, -1 do
+            local dTs = nowTs - (i * 86400)
+            local dKey = DateKeyFromTs(dTs)
+            local agg = NewBucket()
+            for _, rec in ipairs(chars) do
+                if type(rec.daily) == "table" and rec.daily[dKey] then
+                    AddIntoBucket(agg, rec.daily[dKey])
+                end
+            end
+            AddIntoBucket(summary, agg)
+            local d = date("*t", dTs)
+            local lbl = (i % 5 == 0 or i == 0) and string.format("%d/%d", d.month or 1, d.day or 1) or ""
+            table.insert(points, {
+                label = lbl,
+                fullLabel = dKey,
+                bucket = agg,
+            })
+        end
+
+    elseif tf == "3month" then
+        -- 90 days grouped cleanly into 30 x 3-day buckets
+        for g = 29, 0, -1 do
+            local agg = NewBucket()
+            local endTs = nowTs - (g * 3 * 86400)
+            local startTs = endTs - (2 * 86400)
+            for offset = 0, 2 do
+                local dKey = DateKeyFromTs(startTs + offset * 86400)
+                for _, rec in ipairs(chars) do
+                    if type(rec.daily) == "table" and rec.daily[dKey] then
+                        AddIntoBucket(agg, rec.daily[dKey])
+                    end
+                end
+            end
+            AddIntoBucket(summary, agg)
+            local d = date("*t", endTs)
+            local lbl = (g % 5 == 0 or g == 0) and string.format("%d/%d", d.month or 1, d.day or 1) or ""
+            table.insert(points, {
+                label = lbl,
+                fullLabel = DateKeyFromTs(startTs) .. " to " .. DateKeyFromTs(endTs),
+                bucket = agg,
+            })
+        end
+
+    elseif tf == "mtd" then
+        -- 1st of current month through today
+        local nowD = date("*t", nowTs)
+        local dom = math.max(1, tonumber(nowD.day) or 1)
+        for dayNum = 1, dom do
+            local dKey = string.format("%04d-%02d-%02d", nowD.year or 1970, nowD.month or 1, dayNum)
+            local agg = NewBucket()
+            for _, rec in ipairs(chars) do
+                if type(rec.daily) == "table" and rec.daily[dKey] then
+                    AddIntoBucket(agg, rec.daily[dKey])
+                end
+            end
+            AddIntoBucket(summary, agg)
+            local step = math.max(1, math.floor(dom / 6))
+            local lbl = (dayNum == 1 or dayNum == dom or (dayNum % step == 0)) and tostring(dayNum) or ""
+            table.insert(points, {
+                label = lbl,
+                fullLabel = dKey,
+                bucket = agg,
+            })
+        end
+
+    elseif tf == "ytd" then
+        -- January through current month of current year
+        local nowD = date("*t", nowTs)
+        local curM = math.max(1, tonumber(nowD.month) or 1)
+        local mNames = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
+        for mNum = 1, curM do
+            local mKey = string.format("%04d-%02d", nowD.year or 1970, mNum)
+            local agg = NewBucket()
+            for _, rec in ipairs(chars) do
+                if type(rec.monthly) == "table" and rec.monthly[mKey] then
+                    AddIntoBucket(agg, rec.monthly[mKey])
+                end
+            end
+            AddIntoBucket(summary, agg)
+            table.insert(points, {
+                label = mNames[mNum] or tostring(mNum),
+                fullLabel = mKey,
+                bucket = agg,
+            })
+        end
+
+    else
+        -- All Time: exact totals from rec.totals + monthly trend series (or last 14 days if <= 1 month recorded)
+        local monthSet = {}
+        local monthList = {}
+        for _, rec in ipairs(chars) do
+            if type(rec.totals) == "table" then
+                AddIntoBucket(summary, rec.totals)
+            end
+            if type(rec.monthly) == "table" then
+                for mk in pairs(rec.monthly) do
+                    if not monthSet[mk] then
+                        monthSet[mk] = true
+                        table.insert(monthList, mk)
+                    end
+                end
+            end
+        end
+        table.sort(monthList)
+        if #monthList >= 2 then
+            local step = math.max(1, math.floor(#monthList / 8))
+            for idx, mk in ipairs(monthList) do
+                local agg = NewBucket()
+                for _, rec in ipairs(chars) do
+                    if type(rec.monthly) == "table" and rec.monthly[mk] then
+                        AddIntoBucket(agg, rec.monthly[mk])
+                    end
+                end
+                local lbl = (idx == 1 or idx == #monthList or (idx % step == 0)) and mk or ""
+                table.insert(points, { label = lbl, fullLabel = mk, bucket = agg })
+            end
+        else
+            -- Show last 14 days so brand-new All Time charts still display a readable curve
+            for i = 13, 0, -1 do
+                local dTs = nowTs - (i * 86400)
+                local dKey = DateKeyFromTs(dTs)
+                local agg = NewBucket()
+                for _, rec in ipairs(chars) do
+                    if type(rec.daily) == "table" and rec.daily[dKey] then
+                        AddIntoBucket(agg, rec.daily[dKey])
+                    end
+                end
+                local d = date("*t", dTs)
+                local lbl = (i % 3 == 0 or i == 0) and string.format("%d/%d", d.month or 1, d.day or 1) or ""
+                table.insert(points, { label = lbl, fullLabel = dKey, bucket = agg })
+            end
+        end
+    end
+
+    return summary, points
+end
+
+-- ============================================================
+-- 4. MOVABLE HUD OVERLAY COUNTERS (FPS-COUNTER STYLE)
+-- ============================================================
+
+local function FormatHUDCounterText(counterId, scope)
+    local def = HUD_DEF_BY_ID[counterId]
+    if not def then return "", {} end
+    local _, curKey = PT:GetOrCreateCurrentCharRecord()
+    local qScope = (scope == "account") and "account" or curKey
+    local hrSum = PT:QueryTimeframe(qScope, "hour")
+    local daySum = PT:QueryTimeframe(qScope, "day")
+    local scopeTag = (scope == "account") and "|cff00aeff[A]|r" or "|cffaaaaaa[C]|r"
+
+    local actHr = hrSum.activeSec or 0
+    local totHr = actHr + (hrSum.afkSec or 0)
+    local actDay = daySum.activeSec or 0
+    local totDay = actDay + (daySum.afkSec or 0)
+
+    local valueStr = "0"
+    if counterId == "xp_hr" then
+        local rate = CalcRatePerHour(hrSum.xp, actHr, totHr)
+        valueStr = "|cff9b59ff" .. FormatCompactNumber(rate) .. "/h|r"
+    elseif counterId == "gold_hr" then
+        local rate = CalcRatePerHour(hrSum.gTotal, actHr, totHr)
+        valueStr = FormatCompactGold(rate, true) .. "|cfff5a623/h|r"
+    elseif counterId == "gold_auc" then
+        valueStr = FormatCompactGold(daySum.gAuc, true)
+    elseif counterId == "gold_loot" then
+        valueStr = "|cff2ecc71" .. FormatCompactGold(daySum.gLoot, false) .. "|r"
+    elseif counterId == "gold_quest" then
+        valueStr = "|cff3498db" .. FormatCompactGold(daySum.gQuest, false) .. "|r"
+    elseif counterId == "gold_trade" then
+        valueStr = "|cffb266ff" .. FormatCompactGold(daySum.gTrade, false) .. "|r"
+    elseif counterId == "quests_hr" then
+        local rate = CalcRatePerHour(hrSum.quests, actHr, totHr)
+        valueStr = string.format("|cff38aef5%.1f/h|r", rate)
+    elseif counterId == "afk_time" then
+        local afk = daySum.afkSec or 0
+        local pct = (totDay > 0) and math.floor(((afk / totDay) * 100) + 0.5) or 0
+        local col = (pct >= 35) and "|cffff6655" or ((pct >= 15) and "|cfff5a623" or "|cff2ecc71")
+        valueStr = string.format("%s%s (%d%%)|r", col, FormatDuration(afk), pct)
+    end
+
+    local line = string.format("%s |cfff5a623%s:|r %s", scopeTag, def.short, valueStr)
+    return line, { hr = hrSum, day = daySum, scope = scope }
+end
+
+local function OpenHUDContextMenu(counterId, anchorFrame)
+    local db = PT:EnsureDB()
+    local cCfg = db.hud.counters[counterId]
+    local def = HUD_DEF_BY_ID[counterId]
+    if not cCfg or not def then return end
+
+    local menu = PT.hudContextMenu
+    if not menu then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        menu = CreateFrame("Frame", "WOWEnginePerfHUDMenu", UIParent, template)
+        menu:SetSize(198, 178)
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:SetFrameLevel(175)
+        menu:SetClampedToScreen(true)
+        menu:EnableMouse(true)
+        ApplyBlueGoldBackdrop(menu, 0.97)
+        if UISpecialFrames then table.insert(UISpecialFrames, "WOWEnginePerfHUDMenu") end
+
+        local title = menu:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        title:SetPoint("TOPLEFT", 10, -8)
+        title:SetPoint("RIGHT", -24, 0)
+        title:SetJustifyH("LEFT")
+        menu.title = title
+
+        local closeBtn = CreateFrame("Button", nil, menu, "UIPanelCloseButton")
+        closeBtn:SetSize(20, 20)
+        closeBtn:SetPoint("TOPRIGHT", -2, -2)
+        closeBtn:SetScript("OnClick", function() menu:Hide() end)
+
+        menu.btns = {}
+        for i = 1, 5 do
+            local b = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+            b:SetSize(178, 22)
+            b:SetPoint("TOPLEFT", 10, -28 - (i - 1) * 26)
+            menu.btns[i] = b
+        end
+        PT.hudContextMenu = menu
+    end
+
+    menu.title:SetText("|cfff5a623" .. def.label .. "|r |cffaaaaaa(HUD)|r")
+
+    local nextScope = (cCfg.scope == "account") and "Character" or "Account"
+    FitBtnText(menu.btns[1], "Scope: Switch to " .. nextScope)
+    menu.btns[1]:SetScript("OnClick", function()
+        cCfg.scope = (cCfg.scope == "account") and "char" or "account"
+        PT:RefreshHUDCounter(counterId)
+        menu:Hide()
+    end)
+
+    FitBtnText(menu.btns[2], db.hud.locked and "Unlock HUD Dragging" or "Lock HUD Positions")
+    menu.btns[2]:SetScript("OnClick", function()
+        db.hud.locked = not db.hud.locked
+        PT:RefreshAllHUDCounters()
+        NS:Print("Performance HUD counters " .. (db.hud.locked and "|cfff5a623Locked|r." or "|cff2ecc71Unlocked|r (drag any counter to move)."))
+        menu:Hide()
+    end)
+
+    FitBtnText(menu.btns[3], "Open Running Graph")
+    menu.btns[3]:SetScript("OnClick", function()
+        menu:Hide()
+        local _, curKey = PT:GetOrCreateCurrentCharRecord()
+        PT:OpenGraphPopup(def.metric, (cCfg.scope == "account") and "account" or curKey, nil, false)
+    end)
+
+    FitBtnText(menu.btns[4], "Manage All Counters...")
+    menu.btns[4]:SetScript("OnClick", function()
+        menu:Hide()
+        PT:OpenHUDManager()
+    end)
+
+    FitBtnText(menu.btns[5], "Hide This Counter")
+    menu.btns[5]:SetScript("OnClick", function()
+        cCfg.enabled = false
+        PT:RefreshHUDCounter(counterId)
+        menu:Hide()
+    end)
+
+    menu:ClearAllPoints()
+    if anchorFrame then
+        menu:SetPoint("TOPRIGHT", anchorFrame, "BOTTOMRIGHT", 0, -4)
+    else
+        menu:SetPoint("CENTER", UIParent, "CENTER")
+    end
+    menu:Show()
+    menu:Raise()
+end
+
+local function EnsureHUDCounterFrame(counterId)
+    if PT.hudFrames[counterId] then return PT.hudFrames[counterId] end
+    local def = HUD_DEF_BY_ID[counterId]
+    if not def then return nil end
+
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+    local f = CreateFrame("Button", "WOWEnginePerfHUD_" .. counterId, UIParent, template)
+    f:SetSize(164, 24)
+    f:SetFrameStrata("MEDIUM")
+    f:SetFrameLevel(45)
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    f:RegisterForDrag("LeftButton")
+    ApplyBlueGoldBackdrop(f, 0.90)
+
+    local txt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    txt:SetPoint("LEFT", f, "LEFT", 8, 0)
+    txt:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+    txt:SetJustifyH("CENTER")
+    if txt.SetWordWrap then txt:SetWordWrap(false) end
+    StyleThickOutline(txt, 11, "")
+    f.txt = txt
+    f.counterId = counterId
+    f.wasDragged = false
+
+    f:SetScript("OnDragStart", function(self)
+        local db = PT:EnsureDB()
+        if db.hud.locked then return end
+        self.wasDragged = true
+        self:StartMoving()
+    end)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local db = PT:EnsureDB()
+        local cCfg = db.hud.counters[self.counterId]
+        if type(cCfg) == "table" and type(self.GetPoint) == "function" then
+            local pt, _, relPt, x, y = self:GetPoint(1)
+            if pt and type(x) == "number" and type(y) == "number" then
+                cCfg.point = pt
+                cCfg.relPoint = relPt or pt
+                cCfg.x = math.floor(x + 0.5)
+                cCfg.y = math.floor(y + 0.5)
+            end
+        end
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.05, function() self.wasDragged = false end)
+        else
+            self.wasDragged = false
+        end
+    end)
+
+    f:SetScript("OnClick", function(self, button)
+        if self.wasDragged then
+            self.wasDragged = false
+            return
+        end
+        local db = PT:EnsureDB()
+        local cCfg = db.hud.counters[self.counterId]
+        if button == "RightButton" then
+            OpenHUDContextMenu(self.counterId, self)
+        else
+            local _, curKey = PT:GetOrCreateCurrentCharRecord()
+            local scopeArg = (cCfg and cCfg.scope == "account") and "account" or curKey
+            PT:OpenGraphPopup(def.metric, scopeArg, nil, (self.counterId == "gold_auc" or self.counterId == "gold_loot" or self.counterId == "gold_quest" or self.counterId == "gold_trade" or self.counterId == "afk_time"))
+        end
+    end)
+
+    f:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        local db = PT:EnsureDB()
+        local cCfg = db.hud.counters[self.counterId]
+        local scope = (cCfg and cCfg.scope) or "char"
+        local _, meta = FormatHUDCounterText(self.counterId, scope)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine(string.format("|cff00aeffWOWEngine|r |cfff5a623%s|r (%s)", def.label, (scope == "account") and "Account" or "Character"))
+        if meta and meta.hr and meta.day then
+            local hr, day = meta.hr, meta.day
+            GameTooltip:AddLine(string.format("Rolling Hour: XP %s | Gold %s | Quests %d", FormatCompactNumber(hr.xp), FormatCompactGold(hr.gTotal, false), hr.quests or 0), 0.9, 0.95, 1.0)
+            GameTooltip:AddLine(string.format("Last 24h Gold: AH %s | Loot %s | Qst %s | Trade %s",
+                FormatCompactGold(day.gAuc, false), FormatCompactGold(day.gLoot, false),
+                FormatCompactGold(day.gQuest, false), FormatCompactGold(day.gTrade, false)), 0.85, 0.90, 0.98)
+            GameTooltip:AddLine(string.format("Last 24h Time: Active %s | AFK/Idle %s", FormatDuration(day.activeSec), FormatDuration(day.afkSec)), 0.78, 0.96, 0.82)
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("|cff2ecc71Left-Click:|r Open Running Graph Popup", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("|cfff5a623Right-Click:|r Scope (Char/Acct), Lock & HUD Options", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine(db.hud.locked and "|cffaaaaaaDrag disabled (Locked)|r" or "|cff00aeffDrag:|r Move counter anywhere on screen", 0.7, 0.7, 0.7)
+        GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    PT.hudFrames[counterId] = f
+    return f
+end
+
+function PT:RefreshHUDCounter(counterId)
+    local db = PT:EnsureDB()
+    local cCfg = db.hud.counters[counterId]
+    if not cCfg then return end
+    if not db.hud.enabled or not cCfg.enabled then
+        if PT.hudFrames[counterId] then
+            PT.hudFrames[counterId]:Hide()
+        end
+        return
+    end
+    local f = EnsureHUDCounterFrame(counterId)
+    if not f then return end
+
+    local line = FormatHUDCounterText(counterId, cCfg.scope)
+    f.txt:SetText(line)
+    local strW = (f.txt.GetStringWidth and f.txt:GetStringWidth()) or 130
+    f:SetWidth(math.max(138, math.min(240, math.ceil(strW) + 20)))
+
+    if not f.posLoaded then
+        f:ClearAllPoints()
+        f:SetPoint(cCfg.point or "TOPRIGHT", UIParent, cCfg.relPoint or "TOPRIGHT", cCfg.x or -18, cCfg.y or -120)
+        f.posLoaded = true
+    end
+    f:Show()
+end
+
+function PT:RefreshAllHUDCounters()
+    for _, def in ipairs(HUD_COUNTER_DEFS) do
+        PT:RefreshHUDCounter(def.id)
+    end
+end
+
+function PT:ToggleHUDMaster()
+    local db = PT:EnsureDB()
+    db.hud.enabled = not db.hud.enabled
+    PT:RefreshAllHUDCounters()
+    NS:Print("Performance HUD Overlay Counters: " .. (db.hud.enabled and "|cff2ecc71ON|r (Left-Click = Graph, Right-Click = Options)" or "|cffff9900OFF|r"))
+end
+
+function PT:OpenHUDManager()
+    local db = PT:EnsureDB()
+    local f = PT.hudConfigFrame
+    if not f then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        f = CreateFrame("Frame", "WOWEnginePerfHUDManagerFrame", UIParent, template)
+        f:SetSize(412, 372)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(155)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBlueGoldBackdrop(f, 0.97)
+        if UISpecialFrames then table.insert(UISpecialFrames, "WOWEnginePerfHUDManagerFrame") end
+
+        local hdr = f:CreateTexture(nil, "ARTWORK")
+        hdr:SetPoint("TOPLEFT", 4, -4)
+        hdr:SetPoint("TOPRIGHT", -4, -4)
+        hdr:SetHeight(42)
+        if hdr.SetColorTexture then hdr:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 14, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        StyleThickOutline(title, 14, "|cff00aeffWOWEngine|r |cfff5a623HUD Counters Manager|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetText("FPS-style draggable overlays • Left-Click = Graph, Right-Click = Menu")
+
+        -- Master Controls Row
+        local masterBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        masterBtn:SetSize(124, 22)
+        masterBtn:SetPoint("TOPLEFT", 14, -54)
+        masterBtn:SetScript("OnClick", function()
+            db.hud.enabled = not db.hud.enabled
+            PT:RefreshAllHUDCounters()
+            PT:RefreshHUDManager()
+        end)
+        f.masterBtn = masterBtn
+
+        local lockBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        lockBtn:SetSize(116, 22)
+        lockBtn:SetPoint("LEFT", masterBtn, "RIGHT", 6, 0)
+        lockBtn:SetScript("OnClick", function()
+            db.hud.locked = not db.hud.locked
+            PT:RefreshAllHUDCounters()
+            PT:RefreshHUDManager()
+        end)
+        f.lockBtn = lockBtn
+
+        local resetPosBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        resetPosBtn:SetSize(128, 22)
+        resetPosBtn:SetPoint("LEFT", lockBtn, "RIGHT", 6, 0)
+        FitBtnText(resetPosBtn, "Reset Positions")
+        resetPosBtn:SetScript("OnClick", function()
+            for _, def in ipairs(HUD_COUNTER_DEFS) do
+                local cCfg = db.hud.counters[def.id]
+                if cCfg then
+                    cCfg.point = "TOPRIGHT"
+                    cCfg.relPoint = "TOPRIGHT"
+                    cCfg.x = def.defX
+                    cCfg.y = def.defY
+                end
+                if PT.hudFrames[def.id] then
+                    PT.hudFrames[def.id].posLoaded = false
+                end
+            end
+            PT:RefreshAllHUDCounters()
+            NS:Print("Performance HUD counter positions reset.")
+        end)
+
+        -- 8 Counter Toggle Rows
+        f.rows = {}
+        for idx, def in ipairs(HUD_COUNTER_DEFS) do
+            local rowY = -86 - (idx - 1) * 28
+            local row = CreateFrame("Frame", nil, f)
+            row:SetPoint("TOPLEFT", 14, rowY)
+            row:SetPoint("TOPRIGHT", -14, rowY)
+            row:SetHeight(24)
+
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(row)
+            if bg.SetColorTexture then
+                bg:SetColorTexture(0.05, 0.12, 0.24, (idx % 2 == 0) and 0.65 or 0.42)
+            end
+
+            local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+            cb:SetSize(22, 22)
+            cb:SetPoint("LEFT", 4, 0)
+            cb:SetScript("OnClick", function(self)
+                local cCfg = db.hud.counters[def.id]
+                cCfg.enabled = self:GetChecked() and true or false
+                if cCfg.enabled and not db.hud.enabled then
+                    db.hud.enabled = true
+                end
+                PT:RefreshAllHUDCounters()
+                PT:RefreshHUDManager()
+            end)
+
+            local lbl = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            lbl:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+            lbl:SetWidth(150)
+            lbl:SetJustifyH("LEFT")
+            lbl:SetText("|cfff5a623" .. def.label .. "|r")
+
+            local scopeBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+            scopeBtn:SetSize(96, 20)
+            scopeBtn:SetPoint("RIGHT", row, "RIGHT", -84, 0)
+            scopeBtn:SetScript("OnClick", function()
+                local cCfg = db.hud.counters[def.id]
+                cCfg.scope = (cCfg.scope == "account") and "char" or "account"
+                PT:RefreshHUDCounter(def.id)
+                PT:RefreshHUDManager()
+            end)
+
+            local graphBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+            graphBtn:SetSize(74, 20)
+            graphBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            FitBtnText(graphBtn, "Graph")
+            graphBtn:SetScript("OnClick", function()
+                local cCfg = db.hud.counters[def.id]
+                local _, curKey = PT:GetOrCreateCurrentCharRecord()
+                PT:OpenGraphPopup(def.metric, (cCfg.scope == "account") and "account" or curKey, nil, false)
+            end)
+
+            f.rows[def.id] = { cb = cb, scopeBtn = scopeBtn }
+        end
+
+        -- Footer Presets
+        local allOnBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        allOnBtn:SetSize(92, 22)
+        allOnBtn:SetPoint("BOTTOMLEFT", 14, 14)
+        FitBtnText(allOnBtn, "Show All 8")
+        allOnBtn:SetScript("OnClick", function()
+            db.hud.enabled = true
+            for _, def in ipairs(HUD_COUNTER_DEFS) do db.hud.counters[def.id].enabled = true end
+            PT:RefreshAllHUDCounters()
+            PT:RefreshHUDManager()
+        end)
+
+        local coreBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        coreBtn:SetSize(98, 22)
+        coreBtn:SetPoint("LEFT", allOnBtn, "RIGHT", 6, 0)
+        FitBtnText(coreBtn, "Core 4 Only")
+        coreBtn:SetScript("OnClick", function()
+            db.hud.enabled = true
+            for _, def in ipairs(HUD_COUNTER_DEFS) do db.hud.counters[def.id].enabled = def.defaultOn end
+            PT:RefreshAllHUDCounters()
+            PT:RefreshHUDManager()
+        end)
+
+        local hideAllBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hideAllBtn:SetSize(84, 22)
+        hideAllBtn:SetPoint("LEFT", coreBtn, "RIGHT", 6, 0)
+        FitBtnText(hideAllBtn, "Hide All")
+        hideAllBtn:SetScript("OnClick", function()
+            db.hud.enabled = false
+            PT:RefreshAllHUDCounters()
+            PT:RefreshHUDManager()
+        end)
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(78, 22)
+        closeFoot:SetPoint("BOTTOMRIGHT", -14, 14)
+        FitBtnText(closeFoot, "Close")
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        PT.hudConfigFrame = f
+    end
+
+    PT:RefreshHUDManager()
+    f:Show()
+    f:Raise()
+end
+
+function PT:RefreshHUDManager()
+    local f = PT.hudConfigFrame
+    if not f then return end
+    local db = PT:EnsureDB()
+    FitBtnText(f.masterBtn, db.hud.enabled and "HUD: ON" or "HUD: OFF")
+    FitBtnText(f.lockBtn, db.hud.locked and "Drag: LOCKED" or "Drag: UNLOCKED")
+    for _, def in ipairs(HUD_COUNTER_DEFS) do
+        local r = f.rows[def.id]
+        local cCfg = db.hud.counters[def.id]
+        if r and cCfg then
+            r.cb:SetChecked(cCfg.enabled and true or false)
+            FitBtnText(r.scopeBtn, (cCfg.scope == "account") and "Scope: Acct" or "Scope: Char")
+        end
+    end
+end
+
+-- ============================================================
+-- 5. STANDALONE RUNNING GRAPH POPUP WINDOW + DEEP-DIVE MODE
+-- ============================================================
+
+local function GetSortedCharList()
+    local db = PT:EnsureDB()
+    local list = {}
+    for k, rec in pairs(db.chars) do
+        if type(rec) == "table" then
+            table.insert(list, rec)
+        end
+    end
+    local _, curKey = PT:GetOrCreateCurrentCharRecord()
+    table.sort(list, function(a, b)
+        local aSelf = (a.key == curKey) and 0 or 1
+        local bSelf = (b.key == curKey) and 0 or 1
+        if aSelf ~= bSelf then return aSelf < bSelf end
+        return (tonumber(a.lastSeen) or 0) > (tonumber(b.lastSeen) or 0)
+    end)
+    return list
+end
+
+local function DrawChartSegment(parent, linePool, idx, x1, y1, x2, y2, r, g, b, a)
+    local line = linePool[idx]
+    if not line then
+        if type(parent.CreateLine) == "function" then
+            local ok, ln = pcall(parent.CreateLine, parent, nil, "OVERLAY")
+            if ok and ln then
+                ln:SetThickness(2)
+                line = ln
+            end
+        end
+        if not line then
+            -- Fallback thin dot marker if CreateLine is unavailable
+            line = parent:CreateTexture(nil, "OVERLAY")
+            line:SetSize(4, 4)
+            line._isFallbackDot = true
+        end
+        linePool[idx] = line
+    end
+
+    if line._isFallbackDot then
+        line:ClearAllPoints()
+        line:SetPoint("CENTER", parent, "BOTTOMLEFT", x2, y2)
+        if line.SetColorTexture then line:SetColorTexture(r, g, b, a) end
+        line:Show()
+    else
+        line:SetColorTexture(r, g, b, a)
+        line:SetStartPoint("BOTTOMLEFT", parent, x1, y1)
+        line:SetEndPoint("BOTTOMLEFT", parent, x2, y2)
+        line:Show()
+    end
+end
+
+function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
+    if metricOpt then PT.graphMetric = metricOpt end
+    if scopeOpt then PT.graphScope = scopeOpt end
+    if timeframeOpt then PT.graphTimeframe = timeframeOpt end
+    if deepDiveOpt ~= nil then PT.graphDeepDive = deepDiveOpt and true or false end
+
+    if not PT.graphFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEnginePerfGraphFrame", UIParent, template)
+        f:SetSize(748, 434)
+        f:SetPoint("CENTER", UIParent, "CENTER", 40, 10)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(142)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBlueGoldBackdrop(f, 0.97)
+        if UISpecialFrames then table.insert(UISpecialFrames, "WOWEnginePerfGraphFrame") end
+
+        local hdr = f:CreateTexture(nil, "ARTWORK")
+        hdr:SetPoint("TOPLEFT", 4, -4)
+        hdr:SetPoint("TOPRIGHT", -4, -4)
+        hdr:SetHeight(46)
+        if hdr.SetColorTexture then hdr:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        StyleThickOutline(title, 15, "|cff00aeffWOWEngine|r |cfff5a623Performance Running Graph|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        if sub.SetWordWrap then sub:SetWordWrap(false) end
+        f.subtitle = sub
+
+        -- Row 1 (y = -56): Metric Tabs + Scope Selector + Deep-Dive Toggle
+        f.metricBtns = {}
+        local mX = 14
+        for _, mDef in ipairs(METRICS) do
+            local mb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+            mb:SetSize(96, 22)
+            mb:SetPoint("TOPLEFT", mX, -56)
+            FitBtnText(mb, mDef.label)
+            mb:SetScript("OnClick", function()
+                PT.graphMetric = mDef.key
+                PT:RefreshGraphPopup()
+            end)
+            f.metricBtns[mDef.key] = mb
+            mX = mX + 100
+        end
+
+        local scopeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        scopeBtn:SetSize(192, 22)
+        scopeBtn:SetPoint("TOPLEFT", mX + 6, -56)
+        scopeBtn:SetScript("OnClick", function()
+            local chars = GetSortedCharList()
+            local cycle = { "account" }
+            for _, rec in ipairs(chars) do table.insert(cycle, rec.key) end
+            local nextIdx = 1
+            for idx, v in ipairs(cycle) do
+                if v == PT.graphScope then
+                    nextIdx = (idx % #cycle) + 1
+                    break
+                end
+            end
+            PT.graphScope = cycle[nextIdx] or "account"
+            PT:RefreshGraphPopup()
+        end)
+        f.scopeBtn = scopeBtn
+
+        local ddBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        ddBtn:SetSize(124, 22)
+        ddBtn:SetPoint("TOPRIGHT", -14, -56)
+        ddBtn:SetScript("OnClick", function()
+            PT.graphDeepDive = not PT.graphDeepDive
+            PT:RefreshGraphPopup()
+        end)
+        f.ddBtn = ddBtn
+
+        -- Row 2 (y = -84): 8 Timeframe Filter Tabs (Hour, Day, Week, Month, 3 Month, MTD, YTD, All Time)
+        f.tfBtns = {}
+        local tfW = 86
+        for idx, tfDef in ipairs(TIMEFRAMES) do
+            local tb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+            tb:SetSize(tfW, 20)
+            tb:SetPoint("TOPLEFT", 14 + (idx - 1) * (tfW + 4), -84)
+            FitBtnText(tb, tfDef.label)
+            tb:SetScript("OnClick", function()
+                PT.graphTimeframe = tfDef.key
+                PT:RefreshGraphPopup()
+            end)
+            f.tfBtns[tfDef.key] = tb
+        end
+
+        -- KPI Summary Strip (y = -110)
+        local kpiBar = CreateFrame("Frame", nil, f)
+        kpiBar:SetPoint("TOPLEFT", 14, -110)
+        kpiBar:SetPoint("TOPRIGHT", -14, -110)
+        kpiBar:SetHeight(24)
+        local kpiBg = kpiBar:CreateTexture(nil, "BACKGROUND")
+        kpiBg:SetAllPoints(kpiBar)
+        if kpiBg.SetColorTexture then kpiBg:SetColorTexture(0.05, 0.13, 0.27, 0.94) end
+        local kpiTxt = kpiBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        kpiTxt:SetPoint("LEFT", 10, 0)
+        kpiTxt:SetPoint("RIGHT", -10, 0)
+        kpiTxt:SetJustifyH("LEFT")
+        if kpiTxt.SetWordWrap then kpiTxt:SetWordWrap(false) end
+        f.kpiTxt = kpiTxt
+
+        -- Native Chart Canvas (y = -140, height = 228)
+        local chartWrap = CreateFrame("Frame", nil, f, template)
+        chartWrap:SetPoint("TOPLEFT", 14, -140)
+        chartWrap:SetPoint("TOPRIGHT", -14, -140)
+        chartWrap:SetHeight(232)
+        if chartWrap.SetBackdrop then
+            pcall(function()
+                chartWrap:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                chartWrap:SetBackdropColor(0.02, 0.06, 0.13, 0.94)
+                chartWrap:SetBackdropBorderColor(0.30, 0.48, 0.74, 0.55)
+            end)
+        end
+
+        -- Plot area inside chartWrap (leaving 68px left for Y-axis labels, 24px bottom for X-axis labels)
+        local plot = CreateFrame("Frame", nil, chartWrap)
+        plot:SetPoint("TOPLEFT", chartWrap, "TOPLEFT", 68, -14)
+        plot:SetPoint("BOTTOMRIGHT", chartWrap, "BOTTOMRIGHT", -14, 24)
+        f.plot = plot
+
+        f.yLabels = {}
+        f.gridLines = {}
+        for g = 0, 4 do
+            local gl = plot:CreateTexture(nil, "BORDER")
+            gl:SetHeight(1)
+            local frac = g / 4
+            gl:SetPoint("LEFT", plot, "BOTTOMLEFT", 0, math.floor(frac * 192))
+            gl:SetPoint("RIGHT", plot, "BOTTOMRIGHT", 0, math.floor(frac * 192))
+            if gl.SetColorTexture then gl:SetColorTexture(0.24, 0.38, 0.62, (g == 0) and 0.65 or 0.28) end
+            f.gridLines[g] = gl
+
+            local yl = chartWrap:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            yl:SetPoint("RIGHT", plot, "BOTTOMLEFT", -6, math.floor(frac * 192))
+            yl:SetWidth(58)
+            yl:SetJustifyH("RIGHT")
+            f.yLabels[g] = yl
+        end
+
+        f.barCols = {}
+        f.trendLines = {}
+        f.xLabels = {}
+
+        -- Deep-Dive Expanded Pane (shown only when PT.graphDeepDive == true, y = -380, height = 160)
+        local ddPane = CreateFrame("Frame", nil, f, template)
+        ddPane:SetPoint("TOPLEFT", 14, -380)
+        ddPane:SetPoint("TOPRIGHT", -14, -380)
+        ddPane:SetHeight(160)
+        if ddPane.SetBackdrop then
+            pcall(function()
+                ddPane:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                ddPane:SetBackdropColor(0.03, 0.08, 0.17, 0.94)
+                ddPane:SetBackdropBorderColor(0.961, 0.651, 0.137, 0.55)
+            end)
+        end
+        local ddTitle = ddPane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        ddTitle:SetPoint("TOPLEFT", 10, -8)
+        ddTitle:SetPoint("RIGHT", -10, 0)
+        ddTitle:SetJustifyH("LEFT")
+        ddPane.title = ddTitle
+
+        ddPane.rows = {}
+        for i = 1, 5 do
+            local r = CreateFrame("Frame", nil, ddPane)
+            r:SetPoint("TOPLEFT", 10, -28 - (i - 1) * 24)
+            r:SetPoint("TOPRIGHT", -10, -28 - (i - 1) * 24)
+            r:SetHeight(20)
+
+            local lbl = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            lbl:SetPoint("LEFT", 0, 0)
+            lbl:SetWidth(144)
+            lbl:SetJustifyH("LEFT")
+
+            local barBg = r:CreateTexture(nil, "BACKGROUND")
+            barBg:SetPoint("LEFT", 150, 0)
+            barBg:SetSize(310, 14)
+            if barBg.SetColorTexture then barBg:SetColorTexture(0.07, 0.12, 0.22, 0.95) end
+
+            local barFill = r:CreateTexture(nil, "ARTWORK")
+            barFill:SetPoint("LEFT", barBg, "LEFT", 0, 0)
+            barFill:SetSize(2, 14)
+
+            local valTxt = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            valTxt:SetPoint("LEFT", barBg, "RIGHT", 10, 0)
+            valTxt:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+            valTxt:SetJustifyH("RIGHT")
+
+            r.lbl = lbl
+            r.barFill = barFill
+            r.valTxt = valTxt
+            ddPane.rows[i] = r
+        end
+        f.ddPane = ddPane
+
+        -- Footer Controls
+        local matrixBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        matrixBtn:SetSize(138, 22)
+        matrixBtn:SetPoint("BOTTOMLEFT", 14, 14)
+        FitBtnText(matrixBtn, "Performance Matrix")
+        matrixBtn:SetScript("OnClick", function()
+            PT:OpenPerformanceMatrix()
+        end)
+
+        local hudBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hudBtn:SetSize(116, 22)
+        hudBtn:SetPoint("LEFT", matrixBtn, "RIGHT", 6, 0)
+        FitBtnText(hudBtn, "HUD Counters")
+        hudBtn:SetScript("OnClick", function()
+            PT:OpenHUDManager()
+        end)
+
+        local footHint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        footHint:SetPoint("LEFT", hudBtn, "RIGHT", 10, 0)
+        footHint:SetPoint("RIGHT", f, "BOTTOMRIGHT", -104, 25)
+        footHint:SetJustifyH("CENTER")
+        footHint:SetText("Hover any chart column for exact bucket breakdown")
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(84, 22)
+        closeFoot:SetPoint("BOTTOMRIGHT", -14, 14)
+        FitBtnText(closeFoot, "Close")
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        PT.graphFrame = f
+    end
+
+    PT:RefreshGraphPopup()
+    PT.graphFrame:Show()
+    PT.graphFrame:Raise()
+end
+
+function PT:ToggleGraphPopup(metricOpt)
+    if PT.graphFrame and PT.graphFrame.IsShown and PT.graphFrame:IsShown() then
+        PT.graphFrame:Hide()
+    else
+        PT:OpenGraphPopup(metricOpt)
+    end
+end
+
+function PT:RefreshGraphPopup()
+    local f = PT.graphFrame
+    if not f then return end
+
+    local db = PT:EnsureDB()
+    local scope = PT.graphScope or "account"
+    if scope ~= "account" and not db.chars[scope] then
+        scope = "account"
+        PT.graphScope = "account"
+    end
+
+    local metric = PT.graphMetric or "gold"
+    local tf = PT.graphTimeframe or "hour"
+    local deep = PT.graphDeepDive and true or false
+
+    -- Toggle compact vs deep-dive window height
+    f:SetHeight(deep and 588 or 424)
+    if deep then f.ddPane:Show() else f.ddPane:Hide() end
+
+    -- Update active tab highlights
+    for _, mDef in ipairs(METRICS) do
+        local b = f.metricBtns[mDef.key]
+        if b then
+            if mDef.key == metric then
+                FitBtnText(b, "|cff00ff00[" .. mDef.label .. "]|r")
+            else
+                FitBtnText(b, mDef.label)
+            end
+        end
+    end
+    for _, tfDef in ipairs(TIMEFRAMES) do
+        local b = f.tfBtns[tfDef.key]
+        if b then
+            if tfDef.key == tf then
+                FitBtnText(b, "|cfff5a623[" .. tfDef.label .. "]|r")
+            else
+                FitBtnText(b, tfDef.label)
+            end
+        end
+    end
+
+    local scopeLabel = "Account Rollup"
+    if scope ~= "account" and db.chars[scope] then
+        scopeLabel = tostring(db.chars[scope].name or scope)
+    end
+    FitBtnText(f.scopeBtn, "Scope: " .. scopeLabel)
+    FitBtnText(f.ddBtn, deep and "|cff00ff00Deep-Dive: ON|r" or "Deep-Dive: OFF")
+
+    local summary, points = PT:QueryTimeframe(scope, tf)
+    local actSec = summary.activeSec or 0
+    local afkSec = summary.afkSec or 0
+    local totSec = actSec + afkSec
+    local afkPct = (totSec > 0) and math.floor(((afkSec / totSec) * 100) + 0.5) or 0
+
+    local tfName = tf
+    for _, d in ipairs(TIMEFRAMES) do if d.key == tf then tfName = d.label break end end
+    f.subtitle:SetText(string.format("%s  •  Timeframe: |cfff5a623%s|r  •  Active: %s | AFK/Idle: %s (%d%%)",
+        scopeLabel, tfName, FormatDuration(actSec), FormatDuration(afkSec), afkPct))
+
+    -- KPI Summary Strip
+    if metric == "xp" then
+        local xpHr = CalcRatePerHour(summary.xp, actSec, totSec)
+        f.kpiTxt:SetText(string.format("|cff9b59ffXP:|r %s   |cfff5a623XP/hr (Active):|r %s   |cff2ecc71Level-Ups:|r %d   |cffaaaaaaActive:|r %s",
+            FormatCompactNumber(summary.xp), FormatCompactNumber(xpHr), summary.levelUps or 0, FormatDuration(actSec)))
+    elseif metric == "gold" then
+        local gHr = CalcRatePerHour(summary.gTotal, actSec, totSec)
+        f.kpiTxt:SetText(string.format("|cfff5a623Earned:|r %s  (|cfff5a623%s/hr|r)  |cffaaaaaaNet:|r %s  •  AH %s | Loot %s | Qst %s | Trade %s",
+            FormatCompactGold(summary.gTotal, false), FormatCompactGold(gHr, false), FormatCompactGold(summary.gNet, true),
+            FormatCompactGold(summary.gAuc, false), FormatCompactGold(summary.gLoot, false),
+            FormatCompactGold(summary.gQuest, false), FormatCompactGold(summary.gTrade, false)))
+    elseif metric == "quests" then
+        local qHr = CalcRatePerHour(summary.quests, actSec, totSec)
+        local avgG = (summary.quests and summary.quests > 0) and (summary.gQuest / summary.quests) or 0
+        f.kpiTxt:SetText(string.format("|cff38aef5Quests:|r %d   |cfff5a623Quests/hr:|r %.1f   |cff2ecc71Quest Gold:|r %s (Avg %s/qst)",
+            summary.quests or 0, qHr, FormatCompactGold(summary.gQuest, false), FormatCompactGold(avgG, false)))
+    else
+        local actPct = (totSec > 0) and (100 - afkPct) or 0
+        f.kpiTxt:SetText(string.format("|cff2ecc71Active Time:|r %s (%d%%)   |cffff6655AFK / Idle:|r %s (%d%%)   |cffaaaaaaTotal Logged:|r %s",
+            FormatDuration(actSec), actPct, FormatDuration(afkSec), afkPct, FormatDuration(totSec)))
+    end
+
+    -- Compute plot geometry & max Y scale
+    local plotW = (f.plot.GetWidth and f.plot:GetWidth()) or 638
+    local plotH = (f.plot.GetHeight and f.plot:GetHeight()) or 192
+    if plotW < 100 then plotW = 638 end
+    if plotH < 80 then plotH = 192 end
+
+    local function GetPointValue(b)
+        if metric == "xp" then return tonumber(b.xp) or 0
+        elseif metric == "gold" then return tonumber(b.gTotal) or 0
+        elseif metric == "quests" then return tonumber(b.quests) or 0
+        else return (tonumber(b.activeSec) or 0) + (tonumber(b.afkSec) or 0) end
+    end
+
+    local maxVal = 0
+    for _, pt in ipairs(points) do
+        local v = GetPointValue(pt.bucket)
+        if v > maxVal then maxVal = v end
+    end
+    if maxVal <= 0 then maxVal = 1 end
+
+    -- Update Y-Axis labels
+    for g = 0, 4 do
+        local yv = maxVal * (g / 4)
+        local lbl
+        if metric == "xp" then lbl = FormatCompactNumber(yv)
+        elseif metric == "gold" then lbl = FormatCompactGold(yv, false)
+        elseif metric == "quests" then lbl = string.format("%.0f", yv)
+        else lbl = FormatDuration(yv) end
+        if f.yLabels[g] then f.yLabels[g]:SetText(lbl) end
+    end
+
+    -- Hide previous bars/lines/labels
+    for _, c in ipairs(f.barCols) do c:Hide() end
+    for _, ln in ipairs(f.trendLines) do ln:Hide() end
+    for _, xl in ipairs(f.xLabels) do xl:Hide() end
+
+    local nPts = #points
+    if nPts > 0 then
+        local colW = plotW / nPts
+        local barW = math.max(4, math.min(28, math.floor(colW * 0.62)))
+        local mColor = { 0.961, 0.651, 0.137, 0.95 }
+        for _, md in ipairs(METRICS) do
+            if md.key == metric then mColor = md.color break end
+        end
+
+        local prevX, prevY = nil, nil
+        for i, pt in ipairs(points) do
+            local col = f.barCols[i]
+            if not col then
+                col = CreateFrame("Button", nil, f.plot)
+                col.segs = {}
+                for s = 1, 5 do
+                    local tex = col:CreateTexture(nil, "ARTWORK")
+                    col.segs[s] = tex
+                end
+                local hl = col:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetAllPoints(col)
+                if hl.SetColorTexture then hl:SetColorTexture(1, 1, 1, 0.10) end
+                f.barCols[i] = col
+            end
+
+            local xLeft = math.floor((i - 1) * colW)
+            col:ClearAllPoints()
+            col:SetPoint("BOTTOMLEFT", f.plot, "BOTTOMLEFT", xLeft, 0)
+            col:SetSize(math.max(4, math.floor(colW)), plotH)
+
+            for s = 1, 5 do col.segs[s]:Hide() end
+
+            local b = pt.bucket
+            local totalV = GetPointValue(b)
+            local totalH = math.max(0, math.floor((totalV / maxVal) * (plotH - 6)))
+            local barOffsetX = math.floor((math.max(4, math.floor(colW)) - barW) / 2)
+
+            if totalV > 0 then
+                if metric == "gold" and deep then
+                    -- Stacked 4-source + other gold bar in Deep-Dive mode
+                    local otherG = math.max(0, (b.gTotal or 0) - ((b.gAuc or 0) + (b.gLoot or 0) + (b.gQuest or 0) + (b.gTrade or 0)))
+                    local stackData = {
+                        { v = b.gAuc or 0,   c = GOLD_SOURCE_COLORS.auc },
+                        { v = b.gLoot or 0,  c = GOLD_SOURCE_COLORS.loot },
+                        { v = b.gQuest or 0, c = GOLD_SOURCE_COLORS.quest },
+                        { v = b.gTrade or 0, c = GOLD_SOURCE_COLORS.trade },
+                        { v = otherG,        c = GOLD_SOURCE_COLORS.other },
+                    }
+                    local curH = 0
+                    for sIdx, sd in ipairs(stackData) do
+                        if sd.v > 0 then
+                            local sh = math.max(2, math.floor((sd.v / maxVal) * (plotH - 6)))
+                            local seg = col.segs[sIdx]
+                            seg:ClearAllPoints()
+                            seg:SetPoint("BOTTOMLEFT", col, "BOTTOMLEFT", barOffsetX, curH)
+                            seg:SetSize(barW, sh)
+                            if seg.SetColorTexture then seg:SetColorTexture(sd.c.r, sd.c.g, sd.c.b, 0.92) end
+                            seg:Show()
+                            curH = curH + sh
+                        end
+                    end
+                elseif metric == "time" then
+                    -- Dual-color Active (green) + AFK/Idle (red) stacked bar
+                    local aH = ((b.activeSec or 0) > 0) and math.max(2, math.floor(((b.activeSec or 0) / maxVal) * (plotH - 6))) or 0
+                    local iH = ((b.afkSec or 0) > 0) and math.max(2, math.floor(((b.afkSec or 0) / maxVal) * (plotH - 6))) or 0
+                    if aH > 0 then
+                        local seg = col.segs[1]
+                        seg:ClearAllPoints()
+                        seg:SetPoint("BOTTOMLEFT", col, "BOTTOMLEFT", barOffsetX, 0)
+                        seg:SetSize(barW, aH)
+                        if seg.SetColorTexture then seg:SetColorTexture(0.18, 0.80, 0.44, 0.90) end
+                        seg:Show()
+                    end
+                    if iH > 0 then
+                        local seg = col.segs[2]
+                        seg:ClearAllPoints()
+                        seg:SetPoint("BOTTOMLEFT", col, "BOTTOMLEFT", barOffsetX, aH)
+                        seg:SetSize(barW, iH)
+                        if seg.SetColorTexture then seg:SetColorTexture(0.90, 0.30, 0.24, 0.90) end
+                        seg:Show()
+                    end
+                else
+                    local seg = col.segs[1]
+                    seg:ClearAllPoints()
+                    seg:SetPoint("BOTTOMLEFT", col, "BOTTOMLEFT", barOffsetX, 0)
+                    seg:SetSize(barW, math.max(2, totalH))
+                    if seg.SetColorTexture then seg:SetColorTexture(mColor[1], mColor[2], mColor[3], 0.72) end
+                    seg:Show()
+                end
+            end
+
+            -- Draw running trend line connecting point tops
+            local cx = xLeft + (colW / 2)
+            local cy = math.max(2, totalH)
+            if prevX ~= nil then
+                DrawChartSegment(f.plot, f.trendLines, i - 1, prevX, prevY, cx, cy, 0.98, 0.85, 0.35, 0.95)
+            end
+            prevX, prevY = cx, cy
+
+            -- Tooltip per bucket
+            col:SetScript("OnEnter", function(self)
+                AnchorTooltipOutside(self, f)
+                GameTooltip:ClearLines()
+                GameTooltip:AddLine("|cfff5a623" .. tostring(pt.fullLabel or pt.label) .. "|r (" .. scopeLabel .. ")")
+                GameTooltip:AddLine(string.format("XP: |cff9b59ff%s|r  •  Quests: |cff38aef5%d|r", FormatCompactNumber(b.xp), b.quests or 0), 1, 1, 1)
+                GameTooltip:AddLine(string.format("Gold Earned: |cfff5a623%s|r  |  Net: %s", FormatCompactGold(b.gTotal, false), FormatCompactGold(b.gNet, true)), 1, 1, 1)
+                GameTooltip:AddLine(string.format("  AH: %s  |  Loot: %s", FormatCompactGold(b.gAuc, false), FormatCompactGold(b.gLoot, false)), 0.85, 0.92, 1.0)
+                GameTooltip:AddLine(string.format("  Quest: %s  |  Trade: %s", FormatCompactGold(b.gQuest, false), FormatCompactGold(b.gTrade, false)), 0.85, 0.92, 1.0)
+                GameTooltip:AddLine(string.format("Active: |cff2ecc71%s|r  |  AFK/Idle: |cffff6655%s|r", FormatDuration(b.activeSec), FormatDuration(b.afkSec)), 0.9, 0.95, 1.0)
+                GameTooltip:Show()
+            end)
+            col:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            col:Show()
+
+            -- X-Axis tick label
+            if pt.label and pt.label ~= "" then
+                local xl = f.xLabels[i]
+                if not xl then
+                    xl = f.plot:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+                    f.xLabels[i] = xl
+                end
+                xl:ClearAllPoints()
+                xl:SetPoint("TOP", col, "BOTTOM", 0, -4)
+                xl:SetText(pt.label)
+                xl:Show()
+            end
+        end
+    end
+
+    -- Deep-Dive Expanded Breakdown Pane
+    if deep then
+        local function SetDDRow(idx, labelText, frac, r, g, b, valText)
+            local row = f.ddPane.rows[idx]
+            if not row then return end
+            row.lbl:SetText(labelText)
+            local clamped = math.max(0, math.min(1, tonumber(frac) or 0))
+            row.barFill:SetWidth(math.max(2, math.floor(310 * clamped)))
+            if row.barFill.SetColorTexture then row.barFill:SetColorTexture(r, g, b, 0.90) end
+            row.valTxt:SetText(valText)
+            row:Show()
+        end
+        for i = 1, 5 do f.ddPane.rows[i]:Hide() end
+
+        if metric == "gold" then
+            f.ddPane.title:SetText("|cfff5a623Deep-Dive Gold Breakdown|r — 4-Source Comparative Share & Hourly Rates")
+            local totG = math.max(1, summary.gTotal or 0)
+            local otherG = math.max(0, (summary.gTotal or 0) - ((summary.gAuc or 0) + (summary.gLoot or 0) + (summary.gQuest or 0) + (summary.gTrade or 0)))
+            local entries = {
+                { k = "auc",   v = summary.gAuc or 0,   c = GOLD_SOURCE_COLORS.auc },
+                { k = "loot",  v = summary.gLoot or 0,  c = GOLD_SOURCE_COLORS.loot },
+                { k = "quest", v = summary.gQuest or 0, c = GOLD_SOURCE_COLORS.quest },
+                { k = "trade", v = summary.gTrade or 0, c = GOLD_SOURCE_COLORS.trade },
+                { k = "other", v = otherG,              c = GOLD_SOURCE_COLORS.other },
+            }
+            for i, e in ipairs(entries) do
+                local pct = ((summary.gTotal or 0) > 0) and math.floor(((e.v / totG) * 100) + 0.5) or 0
+                local rate = CalcRatePerHour(e.v, actSec, totSec)
+                SetDDRow(i, e.c.hex .. e.c.label .. " Gold|r", e.v / totG, e.c.r, e.c.g, e.c.b,
+                    string.format("%s  (%d%% • %s/hr)", FormatCompactGold(e.v, false), pct, FormatCompactGold(rate, false)))
+            end
+
+        elseif metric == "time" then
+            f.ddPane.title:SetText("|cff2ecc71Deep-Dive Time & Efficiency Split|r — Active Play vs. AFK / Idle")
+            local denom = math.max(1, totSec)
+            local actFrac = actSec / denom
+            local afkFrac = afkSec / denom
+            local effXP = CalcRatePerHour(summary.xp, actSec, totSec)
+            local grossXP = (totSec > 0) and ((summary.xp or 0) * (3600 / totSec)) or 0
+            local effGold = CalcRatePerHour(summary.gTotal, actSec, totSec)
+            SetDDRow(1, "|cff2ecc71Active Play Time|r", actFrac, 0.18, 0.80, 0.44, string.format("%s  (%d%%)", FormatDuration(actSec), math.floor(actFrac * 100 + 0.5)))
+            SetDDRow(2, "|cffff6655AFK / Idle Time|r",  afkFrac, 0.90, 0.30, 0.24, string.format("%s  (%d%%)", FormatDuration(afkSec), math.floor(afkFrac * 100 + 0.5)))
+            SetDDRow(3, "|cff9b59ffActive vs Gross XP/hr|r", (effXP > 0) and (grossXP / effXP) or 0, 0.58, 0.36, 0.96,
+                string.format("Active %s/h  •  Gross %s/h", FormatCompactNumber(effXP), FormatCompactNumber(grossXP)))
+            SetDDRow(4, "|cfff5a623Active Gold/hr|r", (effGold > 0) and 1 or 0, 0.961, 0.651, 0.137, FormatCompactGold(effGold, true) .. "/hr")
+
+        elseif metric == "xp" then
+            f.ddPane.title:SetText("|cff9b59ffDeep-Dive XP & Leveling Milestones|r")
+            local curXP, curMax, curLvl = SafePlayerXP()
+            local lvlFrac = (curXP and curMax and curMax > 0) and (curXP / curMax) or 0
+            local xpHr = CalcRatePerHour(summary.xp, actSec, totSec)
+            local ttlStr = "--"
+            if curXP and curMax and xpHr > 0 and curMax > curXP then
+                ttlStr = FormatDuration(((curMax - curXP) / xpHr) * 3600)
+            end
+            local peakXP = 0
+            for _, pt in ipairs(points) do if (pt.bucket.xp or 0) > peakXP then peakXP = pt.bucket.xp end end
+            SetDDRow(1, "|cff9b59ffCurrent Level Progress|r", lvlFrac, 0.58, 0.36, 0.96,
+                string.format("Lv %d: %s / %s (%d%%)", curLvl or 1, FormatCompactNumber(curXP or 0), FormatCompactNumber(curMax or 0), math.floor(lvlFrac * 100 + 0.5)))
+            SetDDRow(2, "|cfff5a623Active XP/hr & TTL|r", (xpHr > 0) and 1 or 0, 0.961, 0.651, 0.137,
+                string.format("%s/hr  •  Est. TTL: %s", FormatCompactNumber(xpHr), ttlStr))
+            SetDDRow(3, "|cff2ecc71Level-Ups in Window|r", math.min(1, (summary.levelUps or 0) / 5), 0.18, 0.80, 0.44,
+                string.format("%d level(s) gained", summary.levelUps or 0))
+            SetDDRow(4, "|cff38aef5Peak Bucket XP|r", (maxVal > 0) and (peakXP / maxVal) or 0, 0.22, 0.68, 0.96,
+                FormatCompactNumber(peakXP) .. " XP")
+
+        else
+            f.ddPane.title:SetText("|cff38aef5Deep-Dive Quests & Pace Milestones|r")
+            local qCnt = summary.quests or 0
+            local qHr = CalcRatePerHour(qCnt, actSec, totSec)
+            local avgXP = (qCnt > 0) and ((summary.xp or 0) / qCnt) or 0
+            local avgG = (qCnt > 0) and ((summary.gQuest or 0) / qCnt) or 0
+            local peakQ = 0
+            for _, pt in ipairs(points) do if (pt.bucket.quests or 0) > peakQ then peakQ = pt.bucket.quests end end
+            SetDDRow(1, "|cff38aef5Total Quests Completed|r", math.min(1, qCnt / 25), 0.22, 0.68, 0.96, string.format("%d quests  (%.1f/hr)", qCnt, qHr))
+            SetDDRow(2, "|cfff5a623Quest Gold & Avg/Quest|r", (summary.gTotal and summary.gTotal > 0) and ((summary.gQuest or 0) / summary.gTotal) or 0, 0.961, 0.651, 0.137,
+                string.format("%s total  •  %s/qst", FormatCompactGold(summary.gQuest, false), FormatCompactGold(avgG, false)))
+            SetDDRow(3, "|cff9b59ffAvg Total XP / Quest|r", (avgXP > 0) and 0.75 or 0, 0.58, 0.36, 0.96, FormatCompactNumber(avgXP) .. " XP")
+            SetDDRow(4, "|cff2ecc71Peak Bucket Turn-Ins|r", (maxVal > 0) and (peakQ / maxVal) or 0, 0.18, 0.80, 0.44, string.format("%d quests", peakQ))
+        end
+    end
+end
+
+-- ============================================================
+-- 6. PERFORMANCE MATRIX (STRICT MUTUAL EXCLUSION)
+-- ============================================================
+
+function PT:OpenPerformanceMatrix(timeframeOpt)
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("perf")
+    end
+    if timeframeOpt then PT.matrixTimeframe = timeframeOpt end
+
+    if not PT.matrixFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEnginePerfMatrixFrame", UIParent, template)
+        f:SetSize(792, 554)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(128)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBlueGoldBackdrop(f, 0.97)
+        if UISpecialFrames then table.insert(UISpecialFrames, "WOWEnginePerfMatrixFrame") end
+
+        local hdr = f:CreateTexture(nil, "ARTWORK")
+        hdr:SetPoint("TOPLEFT", 4, -4)
+        hdr:SetPoint("TOPRIGHT", -4, -4)
+        hdr:SetHeight(46)
+        if hdr.SetColorTexture then hdr:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        StyleThickOutline(title, 15, "|cff00aeffWOWEngine|r |cfff5a623Performance Matrix|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        if sub.SetWordWrap then sub:SetWordWrap(false) end
+        f.subtitle = sub
+
+        -- Row 1 (y = -56): 8 Timeframe Tabs
+        f.tfBtns = {}
+        local tfW = 91
+        for idx, tfDef in ipairs(TIMEFRAMES) do
+            local tb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+            tb:SetSize(tfW, 20)
+            tb:SetPoint("TOPLEFT", 14 + (idx - 1) * (tfW + 5), -56)
+            FitBtnText(tb, tfDef.label)
+            tb:SetScript("OnClick", function()
+                PT.matrixTimeframe = tfDef.key
+                PT:RefreshPerformanceMatrix()
+            end)
+            f.tfBtns[tfDef.key] = tb
+        end
+
+        -- Row 2 (y = -82): Sort Selector + HUD Toggle + Graph Button
+        local sortBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        sortBtn:SetSize(166, 22)
+        sortBtn:SetPoint("TOPLEFT", 14, -82)
+        sortBtn:SetScript("OnClick", function()
+            local cycle = { "gold_hr", "xp_hr", "gold_total", "quests_hr", "active", "name" }
+            local nextIdx = 1
+            for i, v in ipairs(cycle) do
+                if v == PT.matrixSortKey then nextIdx = (i % #cycle) + 1 break end
+            end
+            PT.matrixSortKey = cycle[nextIdx]
+            PT:RefreshPerformanceMatrix()
+        end)
+        f.sortBtn = sortBtn
+
+        local openGraphBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        openGraphBtn:SetSize(134, 22)
+        openGraphBtn:SetPoint("LEFT", sortBtn, "RIGHT", 6, 0)
+        FitBtnText(openGraphBtn, "Running Graph")
+        openGraphBtn:SetScript("OnClick", function()
+            PT:OpenGraphPopup("gold", "account", PT.matrixTimeframe, false)
+        end)
+
+        local deepGraphBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        deepGraphBtn:SetSize(128, 22)
+        deepGraphBtn:SetPoint("LEFT", openGraphBtn, "RIGHT", 6, 0)
+        FitBtnText(deepGraphBtn, "Deep-Dive Graph")
+        deepGraphBtn:SetScript("OnClick", function()
+            PT:OpenGraphPopup("gold", "account", PT.matrixTimeframe, true)
+        end)
+
+        local hudMgrBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hudMgrBtn:SetSize(126, 22)
+        hudMgrBtn:SetPoint("TOPRIGHT", -14, -82)
+        FitBtnText(hudMgrBtn, "HUD Counters")
+        hudMgrBtn:SetScript("OnClick", function()
+            PT:OpenHUDManager()
+        end)
+        f.hudMgrBtn = hudMgrBtn
+
+        -- Column Headers (y = -110)
+        local colHdr = CreateFrame("Frame", nil, f)
+        colHdr:SetPoint("TOPLEFT", 14, -110)
+        colHdr:SetPoint("TOPRIGHT", -38, -110)
+        colHdr:SetHeight(24)
+        local chBg = colHdr:CreateTexture(nil, "BACKGROUND")
+        chBg:SetAllPoints(colHdr)
+        if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.98) end
+
+        local cols = {
+            { lbl = "Character (Lv)", x = 6,   w = 152, align = "LEFT" },
+            { lbl = "XP/hr",          x = 160, w = 68,  align = "CENTER" },
+            { lbl = "Gold/hr",        x = 230, w = 72,  align = "CENTER" },
+            { lbl = "Auction",        x = 304, w = 68,  align = "CENTER" },
+            { lbl = "Loot",           x = 374, w = 62,  align = "CENTER" },
+            { lbl = "Quest",          x = 438, w = 62,  align = "CENTER" },
+            { lbl = "Trade",          x = 502, w = 62,  align = "CENTER" },
+            { lbl = "Qst/hr",         x = 566, w = 54,  align = "CENTER" },
+            { lbl = "Active / AFK",   x = 622, w = 114, align = "CENTER" },
+        }
+        f.colDefs = cols
+        for _, cd in ipairs(cols) do
+            local fs = colHdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            fs:SetPoint("LEFT", colHdr, "LEFT", cd.x, 0)
+            fs:SetWidth(cd.w)
+            fs:SetJustifyH(cd.align)
+            fs:SetText("|cfff5a623" .. cd.lbl .. "|r")
+        end
+
+        -- Scrollable Matrix Body
+        local scroll = CreateFrame("ScrollFrame", "WOWEnginePerfMatrixScroll", f, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", colHdr, "BOTTOMLEFT", 0, -4)
+        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        f.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(740, 360)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        -- Footer Navigation
+        local hudToggleBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hudToggleBtn:SetSize(124, 24)
+        hudToggleBtn:SetPoint("BOTTOMLEFT", 14, 12)
+        hudToggleBtn:SetScript("OnClick", function()
+            PT:ToggleHUDMaster()
+            PT:RefreshPerformanceMatrix()
+        end)
+        f.hudToggleBtn = hudToggleBtn
+
+        local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hubBtn:SetSize(108, 24)
+        hubBtn:SetPoint("LEFT", hudToggleBtn, "RIGHT", 6, 0)
+        FitBtnText(hubBtn, "Matrices Hub")
+        hubBtn:SetScript("OnClick", function()
+            if NS and type(NS.OpenMatricesHub) == "function" then NS:OpenMatricesHub() end
+        end)
+
+        local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        footTxt:SetPoint("LEFT", hubBtn, "RIGHT", 10, 0)
+        footTxt:SetPoint("RIGHT", f, "BOTTOMRIGHT", -104, 24)
+        footTxt:SetJustifyH("CENTER")
+        if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
+        f.footTxt = footTxt
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(84, 24)
+        closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
+        FitBtnText(closeFoot, "Close")
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        PT.matrixFrame = f
+    end
+
+    PT:RefreshPerformanceMatrix()
+    PT.matrixFrame:Show()
+    PT.matrixFrame:Raise()
+end
+
+function PT:TogglePerformanceMatrix(timeframeOpt)
+    if PT.matrixFrame and PT.matrixFrame.IsShown and PT.matrixFrame:IsShown() then
+        PT.matrixFrame:Hide()
+    else
+        PT:OpenPerformanceMatrix(timeframeOpt)
+    end
+end
+
+local function CreateMatrixCellButton(parent, x, w, align)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetPoint("LEFT", parent, "LEFT", x, 0)
+    b:SetSize(w, 28)
+    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetAllPoints(b)
+    fs:SetJustifyH(align or "CENTER")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    b.fs = fs
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(b)
+    if hl.SetColorTexture then hl:SetColorTexture(0.961, 0.651, 0.137, 0.16) end
+    return b
+end
+
+function PT:RefreshPerformanceMatrix()
+    local f = PT.matrixFrame
+    if not f then return end
+    local db = PT:EnsureDB()
+    local tf = PT.matrixTimeframe or "day"
+
+    for _, tfDef in ipairs(TIMEFRAMES) do
+        local b = f.tfBtns[tfDef.key]
+        if b then
+            FitBtnText(b, (tfDef.key == tf) and ("|cfff5a623[" .. tfDef.label .. "]|r") or tfDef.label)
+        end
+    end
+
+    local sortLabels = {
+        gold_hr    = "Sort: Gold/hr",
+        xp_hr      = "Sort: XP/hr",
+        gold_total = "Sort: Total Gold",
+        quests_hr  = "Sort: Quests/hr",
+        active     = "Sort: Active Time",
+        name       = "Sort: Character Name",
+    }
+    FitBtnText(f.sortBtn, sortLabels[PT.matrixSortKey] or "Sort: Gold/hr")
+    FitBtnText(f.hudToggleBtn, db.hud.enabled and "HUD Overlay: ON" or "HUD Overlay: OFF")
+
+    -- Build Account Rollup + Per-Character Rows
+    local acctSum = PT:QueryTimeframe("account", tf)
+    local chars = GetSortedCharList()
+    local entries = {}
+    for _, rec in ipairs(chars) do
+        local s = PT:QueryTimeframe(rec.key, tf)
+        local totSec = (s.activeSec or 0) + (s.afkSec or 0)
+        table.insert(entries, {
+            isAccount = false,
+            scope = rec.key,
+            name = rec.name or rec.key,
+            level = rec.level or 1,
+            class = rec.class or "UNKNOWN",
+            sum = s,
+            xpHr = CalcRatePerHour(s.xp, s.activeSec, totSec),
+            goldHr = CalcRatePerHour(s.gTotal, s.activeSec, totSec),
+            questsHr = CalcRatePerHour(s.quests, s.activeSec, totSec),
+        })
+    end
+
+    local sk = PT.matrixSortKey or "gold_hr"
+    table.sort(entries, function(a, b)
+        if sk == "gold_hr" and a.goldHr ~= b.goldHr then return a.goldHr > b.goldHr end
+        if sk == "xp_hr" and a.xpHr ~= b.xpHr then return a.xpHr > b.xpHr end
+        if sk == "gold_total" and (a.sum.gTotal or 0) ~= (b.sum.gTotal or 0) then return (a.sum.gTotal or 0) > (b.sum.gTotal or 0) end
+        if sk == "quests_hr" and a.questsHr ~= b.questsHr then return a.questsHr > b.questsHr end
+        if sk == "active" and (a.sum.activeSec or 0) ~= (b.sum.activeSec or 0) then return (a.sum.activeSec or 0) > (b.sum.activeSec or 0) end
+        return string.lower(a.name) < string.lower(b.name)
+    end)
+
+    -- Insert Account Rollup at index 1
+    local acctTotSec = (acctSum.activeSec or 0) + (acctSum.afkSec or 0)
+    table.insert(entries, 1, {
+        isAccount = true,
+        scope = "account",
+        name = string.format("ACCOUNT ROLLUP (%d)", #chars),
+        level = 0,
+        class = nil,
+        sum = acctSum,
+        xpHr = CalcRatePerHour(acctSum.xp, acctSum.activeSec, acctTotSec),
+        goldHr = CalcRatePerHour(acctSum.gTotal, acctSum.activeSec, acctTotSec),
+        questsHr = CalcRatePerHour(acctSum.quests, acctSum.activeSec, acctTotSec),
+    })
+
+    for _, r in ipairs(f.rows) do r:Hide() end
+
+    local child = f.scrollChild
+    local curY = 2
+    local cols = f.colDefs
+    for idx, item in ipairs(entries) do
+        local row = f.rows[idx]
+        if not row then
+            row = CreateFrame("Frame", nil, child)
+            row:SetHeight(30)
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(row)
+            row.bg = bg
+            row.cells = {}
+            for cIdx, cd in ipairs(cols) do
+                row.cells[cIdx] = CreateMatrixCellButton(row, cd.x, cd.w, cd.align)
+            end
+            f.rows[idx] = row
+        end
+
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+        row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+
+        if item.isAccount then
+            if row.bg.SetColorTexture then row.bg:SetColorTexture(0.08, 0.21, 0.42, 0.96) end
+        else
+            if row.bg.SetColorTexture then row.bg:SetColorTexture(0.04, 0.09, 0.19, (idx % 2 == 0) and 0.78 or 0.56) end
+        end
+
+        local s = item.sum
+        local totSec = (s.activeSec or 0) + (s.afkSec or 0)
+        local afkPct = (totSec > 0) and math.floor((((s.afkSec or 0) / totSec) * 100) + 0.5) or 0
+
+        local nameDisplay
+        if item.isAccount then
+            nameDisplay = "|cfff5a623" .. item.name .. "|r"
+        else
+            local cHex = GetClassHex(item.class)
+            nameDisplay = string.format("|c%s%s|r |cffaaaaaa(%d)|r", cHex, tostring(item.name), tonumber(item.level) or 1)
+        end
+
+        local vals = {
+            nameDisplay,
+            "|cff9b59ff" .. FormatCompactNumber(item.xpHr) .. "|r",
+            FormatCompactGold(item.goldHr, true),
+            FormatCompactGold(s.gAuc, false),
+            "|cff2ecc71" .. FormatCompactGold(s.gLoot, false) .. "|r",
+            "|cff3498db" .. FormatCompactGold(s.gQuest, false) .. "|r",
+            "|cffb266ff" .. FormatCompactGold(s.gTrade, false) .. "|r",
+            string.format("|cff38aef5%.1f|r", item.questsHr),
+            string.format("|cff2ecc71%s|r / |cffff6655%d%%|r", FormatDuration(s.activeSec), afkPct),
+        }
+
+        local cellMetrics = { "gold", "xp", "gold", "gold", "gold", "gold", "gold", "quests", "time" }
+        local cellDeep    = { false,  true, false,  true,   true,   true,   true,   true,     true }
+
+        for cIdx = 1, #cols do
+            local cell = row.cells[cIdx]
+            cell.fs:SetText(vals[cIdx] or "--")
+            cell:SetScript("OnClick", function()
+                PT:OpenGraphPopup(cellMetrics[cIdx], item.scope, tf, cellDeep[cIdx])
+            end)
+            cell:SetScript("OnEnter", function(self)
+                AnchorTooltipOutside(self, f)
+                GameTooltip:ClearLines()
+                GameTooltip:AddLine(item.isAccount and ("|cfff5a623" .. item.name .. "|r") or nameDisplay)
+                GameTooltip:AddLine(string.format("XP: |cff9b59ff%s|r (%s/hr)  •  Quests: |cff38aef5%d|r (%.1f/hr)",
+                    FormatCompactNumber(s.xp), FormatCompactNumber(item.xpHr), s.quests or 0, item.questsHr), 1, 1, 1)
+                GameTooltip:AddLine(string.format("Gold Earned: |cfff5a623%s|r (%s/hr)  •  Net: %s",
+                    FormatCompactGold(s.gTotal, false), FormatCompactGold(item.goldHr, false), FormatCompactGold(s.gNet, true)), 1, 1, 1)
+                GameTooltip:AddLine(string.format("  AH: %s  |  Loot: %s  |  Quest: %s  |  Trade: %s",
+                    FormatCompactGold(s.gAuc, false), FormatCompactGold(s.gLoot, false),
+                    FormatCompactGold(s.gQuest, false), FormatCompactGold(s.gTrade, false)), 0.85, 0.92, 1.0)
+                GameTooltip:AddLine(string.format("Active: |cff2ecc71%s|r  |  AFK/Idle: |cffff6655%s|r (%d%%)",
+                    FormatDuration(s.activeSec), FormatDuration(s.afkSec), afkPct), 0.9, 0.96, 1.0)
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("|cff2ecc71Click cell to open Running Graph drill-down.|r", 0.25, 0.95, 0.45)
+                GameTooltip:Show()
+            end)
+            cell:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        end
+
+        row:Show()
+        curY = curY + 32
+    end
+
+    child:SetHeight(math.max(340, curY + 8))
+    if f.scroll and f.scroll.UpdateScrollChildRect then
+        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+
+    local tfName = tf
+    for _, d in ipairs(TIMEFRAMES) do if d.key == tf then tfName = d.label break end end
+    f.subtitle:SetText(string.format("Timeframe: |cfff5a623%s|r  •  %d Tracked Character(s)  •  Click any row/cell for Graph Popup drill-down.", tfName, #chars))
+    f.footTxt:SetText(string.format("Account Earned: %s  •  Active: %s", FormatCompactGold(acctSum.gTotal, true), FormatDuration(acctSum.activeSec)))
+end
+
+-- ============================================================
+-- 7. INITIALIZATION, SAFE HOOKS & EVENT REGISTRATION
+-- ============================================================
+
+local evFrame = CreateFrame("Frame")
+local tickerHandle = nil
+local fallbackAccum = 0
+
+local function OnPerfEvent(_, event, arg1, arg2, arg3)
+    if event == "PLAYER_XP_UPDATE" then
+        HandleXPUpdate(false)
+    elseif event == "PLAYER_LEVEL_UP" then
+        HandleXPUpdate(true, arg1)
+    elseif event == "PLAYER_MONEY" then
+        HandleMoneyDelta()
+    elseif event == "QUEST_TURNED_IN" then
+        HandleQuestTurnedIn(arg1, arg2, arg3)
+    elseif event == "CHAT_MSG_MONEY" then
+        local cAmt = ParseCopperFromMoneyChat(arg1)
+        if cAmt > 0 then
+            pendingLootCopper = pendingLootCopper + cAmt
+            pendingLootUntil = SafeGetTime() + 2.5
+            MarkPlayerActive()
+        end
+    elseif event == "CHAT_MSG_SYSTEM" then
+        local s = C and C.SafeStr and C.SafeStr(arg1) or nil
+        if type(s) == "string" and string.find(string.lower(s), "auction", 1, true) and string.find(string.lower(s), "sold", 1, true) then
+            pendingAuctionUntil = SafeGetTime() + 5.0
+        end
+    elseif event == "AUCTION_HOUSE_SHOW" then
+        isAHOpen = true
+        MarkPlayerActive()
+    elseif event == "AUCTION_HOUSE_CLOSED" then
+        isAHOpen = false
+        pendingAuctionUntil = SafeGetTime() + 2.5
+    elseif event == "MAIL_SHOW" then
+        isMailOpen = true
+        lastInboxAuctionCopper = SumInboxAuctionCopper()
+        MarkPlayerActive()
+    elseif event == "MAIL_INBOX_UPDATE" then
+        if isMailOpen then
+            local curAuc = SumInboxAuctionCopper()
+            if lastInboxAuctionCopper > curAuc then
+                pendingAuctionCopper = pendingAuctionCopper + (lastInboxAuctionCopper - curAuc)
+                pendingAuctionUntil = SafeGetTime() + 3.5
+            end
+            lastInboxAuctionCopper = curAuc
+        end
+    elseif event == "MAIL_CLOSED" then
+        isMailOpen = false
+        lastInboxAuctionCopper = 0
+    elseif event == "TRADE_SHOW" then
+        isTradeOpen = true
+        pendingTradeTargetCopper = 0
+        MarkPlayerActive()
+    elseif event == "TRADE_MONEY_CHANGED" or event == "TRADE_ACCEPT_UPDATE" then
+        if type(GetTargetTradeMoney) == "function" then
+            local ok, tm = pcall(GetTargetTradeMoney)
+            if ok then pendingTradeTargetCopper = SafeNum(tm) or 0 end
+        end
+        MarkPlayerActive()
+    elseif event == "TRADE_CLOSED" then
+        isTradeOpen = false
+        pendingTradeUntil = SafeGetTime() + 2.5
+    elseif event == "LOOT_OPENED" then
+        isLootOpen = true
+        pendingLootUntil = SafeGetTime() + 3.0
+        MarkPlayerActive()
+    elseif event == "LOOT_CLOSED" then
+        isLootOpen = false
+        pendingLootUntil = SafeGetTime() + 2.0
+    elseif event == "PLAYER_FLAGS_CHANGED" then
+        isUnitAFK = SafeUnitIsAFK()
+        if not isUnitAFK then
+            MarkPlayerActive()
+        end
+    elseif event == "PLAYER_STARTED_MOVING" or event == "MERCHANT_SHOW" or event == "BAG_UPDATE_DELAYED"
+        or event == "CHAT_MSG_SAY" or event == "CHAT_MSG_PARTY" or event == "CHAT_MSG_GUILD" or event == "CHAT_MSG_WHISPER_INFORM" then
+        MarkPlayerActive()
+    elseif event == "UNIT_SPELLCAST_SENT" then
+        if arg1 == "player" then
+            MarkPlayerActive()
+        end
+    elseif event == "PLAYER_LOGOUT" then
+        HeartbeatTick()
+        PT:PruneAllCharacters()
+    end
+end
+
+local function InitPerfEvents()
+    local events = {
+        "PLAYER_XP_UPDATE",
+        "PLAYER_LEVEL_UP",
+        "PLAYER_MONEY",
+        "QUEST_TURNED_IN",
+        "CHAT_MSG_MONEY",
+        "CHAT_MSG_SYSTEM",
+        "AUCTION_HOUSE_SHOW",
+        "AUCTION_HOUSE_CLOSED",
+        "MAIL_SHOW",
+        "MAIL_INBOX_UPDATE",
+        "MAIL_CLOSED",
+        "TRADE_SHOW",
+        "TRADE_MONEY_CHANGED",
+        "TRADE_ACCEPT_UPDATE",
+        "TRADE_CLOSED",
+        "LOOT_OPENED",
+        "LOOT_CLOSED",
+        "PLAYER_FLAGS_CHANGED",
+        "PLAYER_STARTED_MOVING",
+        "UNIT_SPELLCAST_SENT",
+        "MERCHANT_SHOW",
+        "BAG_UPDATE_DELAYED",
+        "CHAT_MSG_SAY",
+        "CHAT_MSG_PARTY",
+        "CHAT_MSG_GUILD",
+        "CHAT_MSG_WHISPER_INFORM",
+        "PLAYER_LOGOUT",
+    }
+    for _, ev in ipairs(events) do
+        pcall(evFrame.RegisterEvent, evFrame, ev)
+    end
+    evFrame:SetScript("OnEvent", OnPerfEvent)
+end
+
+function PT:Init()
+    if PT.initialized then return end
+    PT.initialized = true
+
+    PT:EnsureDB()
+    PT:GetOrCreateCurrentCharRecord()
+    PT:PruneAllCharacters()
+
+    lastXP, lastXPMax, lastLevel = SafePlayerXP()
+    lastMoney = SafePlayerMoney()
+    local nowMono = SafeGetTime()
+    lastTickTime = nowMono
+    lastActivityTime = nowMono
+    PT.session.startedAt = SafeNow()
+    isUnitAFK = SafeUnitIsAFK()
+
+    InitPerfEvents()
+
+    if C_Timer and type(C_Timer.NewTicker) == "function" then
+        tickerHandle = C_Timer.NewTicker(TICK_INTERVAL, HeartbeatTick)
+    else
+        evFrame:SetScript("OnUpdate", function(_, elapsed)
+            fallbackAccum = fallbackAccum + (tonumber(elapsed) or 0)
+            if fallbackAccum >= TICK_INTERVAL then
+                fallbackAccum = 0
+                HeartbeatTick()
+            end
+        end)
+    end
+
+    PT:RefreshAllHUDCounters()
+end
+
+function PT:HandleSlashCommand(rawArgs)
+    local sub = string.lower(C and C.Trim and C.Trim(rawArgs or "") or tostring(rawArgs or ""))
+    if sub == "hud" or sub == "overlay" or sub == "counters" then
+        PT:ToggleHUDMaster()
+    elseif sub == "hudconfig" or sub == "config" or sub == "manage" then
+        PT:OpenHUDManager()
+    elseif sub == "lock" then
+        local db = PT:EnsureDB()
+        db.hud.locked = not db.hud.locked
+        PT:RefreshAllHUDCounters()
+        NS:Print("Performance HUD counters " .. (db.hud.locked and "|cfff5a623Locked|r." or "|cff2ecc71Unlocked|r."))
+    elseif sub == "graph" or sub == "chart" then
+        PT:ToggleGraphPopup("gold")
+    elseif sub == "deep" or sub == "deepdive" then
+        PT:OpenGraphPopup("gold", "account", nil, true)
+    elseif sub == "xp" or sub == "gold" or sub == "quests" or sub == "time" then
+        PT:OpenGraphPopup(sub, "account", nil, false)
+    else
+        PT:TogglePerformanceMatrix()
+    end
+end

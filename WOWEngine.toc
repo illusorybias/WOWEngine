@@ -19,6 +19,7 @@ WaveTracker.lua
 VendorRecipeAlert.lua
 MapPins.lua
 ProfessionMatrices.lua
+PerformanceTracker.lua
 TalentAdvisor.lua
 GuideIndex.lua
 GuideReferenceData.lua

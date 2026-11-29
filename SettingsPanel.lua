@@ -81,7 +81,7 @@ function SP:Init()
 
     -- Row 1: Quick Launch Buttons (evenly sized to fit cleanly without overlap)
     local bSetup = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bSetup:SetSize(108, 24)
+    bSetup:SetSize(94, 24)
     bSetup:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -12)
     bSetup:SetText("Setup Wizard")
     bSetup:SetScript("OnClick", function()
@@ -89,16 +89,16 @@ function SP:Init()
     end)
 
     local bWave = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bWave:SetSize(116, 24)
-    bWave:SetPoint("LEFT", bSetup, "RIGHT", 6, 0)
+    bWave:SetSize(102, 24)
+    bWave:SetPoint("LEFT", bSetup, "RIGHT", 5, 0)
     bWave:SetText("Questie & Wave")
     bWave:SetScript("OnClick", function()
         if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end
     end)
 
     local bMatrices = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bMatrices:SetSize(112, 24)
-    bMatrices:SetPoint("LEFT", bWave, "RIGHT", 6, 0)
+    bMatrices:SetSize(96, 24)
+    bMatrices:SetPoint("LEFT", bWave, "RIGHT", 5, 0)
     bMatrices:SetText("Matrices Hub")
     bMatrices:SetScript("OnClick", function()
         if NS.ToggleMatricesHub then
@@ -108,9 +108,19 @@ function SP:Init()
         end
     end)
 
+    local bPerf = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    bPerf:SetSize(96, 24)
+    bPerf:SetPoint("LEFT", bMatrices, "RIGHT", 5, 0)
+    bPerf:SetText("Performance")
+    bPerf:SetScript("OnClick", function()
+        if NS.PerformanceTracker and NS.PerformanceTracker.TogglePerformanceMatrix then
+            NS.PerformanceTracker:TogglePerformanceMatrix()
+        end
+    end)
+
     local bLedger = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bLedger:SetSize(110, 24)
-    bLedger:SetPoint("LEFT", bMatrices, "RIGHT", 6, 0)
+    bLedger:SetSize(96, 24)
+    bLedger:SetPoint("LEFT", bPerf, "RIGHT", 5, 0)
     bLedger:SetText("Wealth Ledger")
     bLedger:SetScript("OnClick", function()
         if NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
@@ -121,8 +131,8 @@ function SP:Init()
     end)
 
     local bBug = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bBug:SetSize(94, 24)
-    bBug:SetPoint("LEFT", bLedger, "RIGHT", 6, 0)
+    bBug:SetSize(82, 24)
+    bBug:SetPoint("LEFT", bLedger, "RIGHT", 5, 0)
     bBug:SetText("Bug Report")
     bBug:SetScript("OnClick", function()
         if NS.BugReporter and NS.BugReporter.Show then NS.BugReporter:Show() end

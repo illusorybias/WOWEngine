@@ -1,4 +1,4 @@
-### WOWEngine v1.60.12-beta.3 — WoW Forever (1.60.1 / Interface 16001)
+### WOWEngine v1.60.12-beta.4 — WoW Forever (1.60.1 / Interface 16001)
 
-* **Reputation Recipe Matrix & Cross-Matrix Integration:** Adds a dedicated Reputation Recipe Matrix for faction- and reputation/Merchant's Favor-gated recipes with strict mutual exclusion across all matrix frames, Trainer Locator links, and Master Profession / Profession Window integration.
-* **Recipe Routing, Forever Hubs & Build-Time API Check:** Refines Rare and unowned "learn later" recipe routing (after container/bag checks and against known recipes, bags, and bank), integrates Forever vendor/reals/zone entries, and wires `agent/bnet_api_verify.py` (`BLIZZARD_CLIENT_ID` / `BLIZZARD_CLIENT_SECRET`) with 100% Blizzard TOS/API compliance.
+* **Performance Tracker, Overlay Counters & Running Graph Popup:** Tracks per-character and account-wide XP/hr, Gold/hr (rolled up across **Auction**, **Loot**, **Quest**, and **Trade**), **AFK/Idle vs. Active Time**, and **Quests/hr** with movable FPS-style HUD overlay counters and a dedicated running graph popup supporting **Hour**, **Day**, **Week**, **Month**, **3 Month**, **MTD**, **YTD**, and **All Time** filters plus deep-dive breakdowns.
+* **Performance Matrix & Mutual-Exclusion Integration:** Adds a Character & Account Performance Matrix wired into WOWEngine's mutual-exclusion matrix manager alongside the Reputation, Vendor, Trainer & Quest, and Master Profession matrices, maintaining 100% Blizzard TOS/API compliance.

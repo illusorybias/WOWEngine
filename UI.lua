@@ -43,6 +43,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he tqmatrix|r - Open Trainer & Quest Recipe Matrix (trainers, Cooking/First Aid & spec quests)")
     NS:Print("|cffffd100/he repmatrix|r [prof] - Open Reputation Recipe Matrix (Merchant's Favor, Hyjal, Thorium, Nightclaw, etc.)")
     NS:Print("|cffffd100/he mastermatrix|r [prof] - Open Master Profession Completionism Matrix (Vendors + Trainers + Quests + Drops)")
+    NS:Print("|cffffd100/he perf|r [hud|hudconfig|graph|deep|lock|xp|gold|quests|time] - Open Performance Matrix, Running Graph, or FPS-style HUD Counters")
     NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagstatus|r) - Open Bag Upgrade Priority Matrix (Phase bar-graph view)")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r - Sort bank or bag containers")
@@ -292,6 +293,20 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 NS.ProfessionMatrices:ToggleReputationMatrix(rest ~= "" and rest or nil)
             else
                 NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
+            end
+        elseif cmd == "perf" or cmd == "performance" or cmd == "perfmatrix" then
+            if NS.PerformanceTracker and NS.PerformanceTracker.HandleSlashCommand then
+                NS.PerformanceTracker:HandleSlashCommand(rest)
+            else
+                NS:Print("|cffff9900PerformanceTracker module is not loaded.|r")
+            end
+        elseif cmd == "perfgraph" or cmd == "graph" then
+            if NS.PerformanceTracker and NS.PerformanceTracker.ToggleGraphPopup then
+                NS.PerformanceTracker:ToggleGraphPopup(rest ~= "" and string.lower(rest) or "gold")
+            end
+        elseif cmd == "perfhud" or cmd == "hud" then
+            if NS.PerformanceTracker and NS.PerformanceTracker.HandleSlashCommand then
+                NS.PerformanceTracker:HandleSlashCommand((rest ~= "" and rest) or "hud")
             end
         elseif cmd == "mcmail" or cmd == "mastercraftmail" then
             if NS.HandleMastercraftMailCommand then
@@ -1141,7 +1156,7 @@ function NS:OpenMatricesHub()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
-        f:SetSize(486, 510)
+        f:SetSize(486, 568)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(132)
@@ -1251,6 +1266,16 @@ function NS:OpenMatricesHub()
                 fn    = function()
                     if NS.WaveTracker and NS.WaveTracker.ShowUI then
                         NS.WaveTracker:ShowUI("matrix")
+                    end
+                end,
+            },
+            {
+                title = "Performance Matrix & Running Graph (XP / Gold / Quests / AFK)",
+                desc  = "Account & per-char XP/hr, 4-source Gold/hr, Quests/hr, Idle % & HUD counters.",
+                btn   = "Open Perf",
+                fn    = function()
+                    if NS.PerformanceTracker and NS.PerformanceTracker.OpenPerformanceMatrix then
+                        NS.PerformanceTracker:OpenPerformanceMatrix()
                     end
                 end,
             },
@@ -1405,6 +1430,21 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             { label = "Reputation Matrix",      fn = function()
                 if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleReputationMatrix then
                     NS.ProfessionMatrices:ToggleReputationMatrix()
+                end
+            end },
+            { label = "Performance Matrix",     fn = function()
+                if NS.PerformanceTracker and NS.PerformanceTracker.TogglePerformanceMatrix then
+                    NS.PerformanceTracker:TogglePerformanceMatrix()
+                end
+            end },
+            { label = "Performance Graph",      fn = function()
+                if NS.PerformanceTracker and NS.PerformanceTracker.ToggleGraphPopup then
+                    NS.PerformanceTracker:ToggleGraphPopup("gold")
+                end
+            end },
+            { label = "HUD Overlay Counters",   fn = function()
+                if NS.PerformanceTracker and NS.PerformanceTracker.OpenHUDManager then
+                    NS.PerformanceTracker:OpenHUDManager()
                 end
             end },
             { label = "Map Pins & Range",       fn = function()

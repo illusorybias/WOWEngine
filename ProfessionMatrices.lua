@@ -98,6 +98,10 @@ function NS:CloseOtherMatrices(keepId)
         safeHide(PM.repFrame)
         safeHide(_G.WOWEngineRepRecipeMatrixFrame)
     end
+    if keep ~= "perf" and keep ~= "performance" then
+        safeHide(NS.PerformanceTracker and NS.PerformanceTracker.matrixFrame)
+        safeHide(_G.WOWEnginePerfMatrixFrame)
+    end
     if keep ~= "bag" then
         safeHide(NS.BagRouter and NS.BagRouter.matrixFrame)
         safeHide(_G.WOWEngineBagPriorityMatrixFrame)
