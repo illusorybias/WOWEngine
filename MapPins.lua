@@ -732,18 +732,25 @@ function MP:BuildEntries()
     return list
 end
 
--- Visibility check: ONLY controlled by user toggles (NEVER hides unvisited/unsighted entries!)
-function MP:IsEntryVisibleByToggles(entry)
+-- Data-model faction eligibility (used by minimap-range analysis even when visual pins are toggled off)
+function MP:IsEntryEligibleForFaction(entry)
     if type(entry) ~= "table" then return false end
     local cfg = MP:GetConfig()
-    if entry.kind == "vendor" and not cfg.showVendors then return false end
-    if entry.kind == "trainer" and not cfg.showTrainers then return false end
     if not cfg.showOppositeFaction then
         local _, playerFaction = GetContextKeysSafe()
         if entry.faction and entry.faction ~= "Neutral" and playerFaction and playerFaction ~= "Neutral" and entry.faction ~= playerFaction then
             return false
         end
     end
+    return true
+end
+
+-- Visual pin visibility check: ONLY controlled by user toggles (NEVER hides unvisited/unsighted entries!)
+function MP:IsEntryVisibleByToggles(entry)
+    if not MP:IsEntryEligibleForFaction(entry) then return false end
+    local cfg = MP:GetConfig()
+    if entry.kind == "vendor" and not cfg.showVendors then return false end
+    if entry.kind == "trainer" and not cfg.showTrainers then return false end
     return true
 end
 
@@ -1365,7 +1372,7 @@ function MP:RunMinimapRangeScan(forceAnalyze)
     local newlyEntered = false
 
     for _, entry in ipairs(MP.entries) do
-        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
+        if MP:IsEntryEligibleForFaction(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
             local dist = MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, entry)
             entry.lastDistYards = dist
             if dist and dist <= rangeYards then
@@ -1546,13 +1553,70 @@ local function CreatePinButton(parent, size)
     return btn
 end
 
+-- Thoroughly hide a pin button and all child textures/borders/backdrops (nil-safe)
+local function HidePinButton(btn)
+    if type(btn) ~= "table" then return end
+    if GameTooltip and type(GameTooltip.GetOwner) == "function" then
+        local okOwn, owner = pcall(GameTooltip.GetOwner, GameTooltip)
+        if okOwn and owner == btn and type(GameTooltip.Hide) == "function" then
+            pcall(GameTooltip.Hide, GameTooltip)
+        end
+    end
+    if btn.ring then
+        if type(btn.ring.SetVertexColor) == "function" then btn.ring:SetVertexColor(0, 0, 0, 0) end
+        if type(btn.ring.SetAlpha) == "function" then btn.ring:SetAlpha(0) end
+        if type(btn.ring.Hide) == "function" then btn.ring:Hide() end
+    end
+    if btn.icon then
+        if type(btn.icon.SetTexture) == "function" then btn.icon:SetTexture(nil) end
+        if type(btn.icon.SetAlpha) == "function" then btn.icon:SetAlpha(0) end
+        if type(btn.icon.Hide) == "function" then btn.icon:Hide() end
+    end
+    if btn.badge then
+        if type(btn.badge.SetVertexColor) == "function" then btn.badge:SetVertexColor(0, 0, 0, 0) end
+        if type(btn.badge.SetAlpha) == "function" then btn.badge:SetAlpha(0) end
+        if type(btn.badge.Hide) == "function" then btn.badge:Hide() end
+    end
+    if type(btn.GetRegions) == "function" then
+        local okR, r1, r2, r3, r4, r5 = pcall(btn.GetRegions, btn)
+        if okR then
+            for _, reg in ipairs({ r1, r2, r3, r4, r5 }) do
+                if type(reg) == "table" and type(reg.Hide) == "function" then
+                    pcall(reg.Hide, reg)
+                end
+            end
+        end
+    end
+    if type(btn.EnableMouse) == "function" then btn:EnableMouse(false) end
+    if type(btn.SetAlpha) == "function" then btn:SetAlpha(0) end
+    if type(btn.ClearAllPoints) == "function" then btn:ClearAllPoints() end
+    if type(btn.Hide) == "function" then btn:Hide() end
+    btn.entry = nil
+end
+
 local function StylePinButton(btn, entry)
+    if type(btn) ~= "table" or type(entry) ~= "table" then return end
     local analysis = MP.analysisCache[entry.key]
     local icon, r, g, b = GetPinVisualStyle(entry, analysis)
     btn.entry = entry
-    btn.icon:SetTexture(icon)
-    btn.ring:SetVertexColor(r, g, b, 0.92)
-    btn.badge:SetVertexColor(r, g, b, 1.0)
+    if type(btn.EnableMouse) == "function" then btn:EnableMouse(true) end
+    if btn.ring then
+        if type(btn.ring.SetTexture) == "function" then btn.ring:SetTexture("Interface\\Buttons\\WHITE8x8") end
+        if type(btn.ring.SetVertexColor) == "function" then btn.ring:SetVertexColor(r, g, b, 0.92) end
+        if type(btn.ring.SetAlpha) == "function" then btn.ring:SetAlpha(1) end
+        if type(btn.ring.Show) == "function" then btn.ring:Show() end
+    end
+    if btn.icon then
+        if type(btn.icon.SetTexture) == "function" then btn.icon:SetTexture(icon) end
+        if type(btn.icon.SetAlpha) == "function" then btn.icon:SetAlpha(1) end
+        if type(btn.icon.Show) == "function" then btn.icon:Show() end
+    end
+    if btn.badge then
+        if type(btn.badge.SetTexture) == "function" then btn.badge:SetTexture("Interface\\Buttons\\WHITE8x8") end
+        if type(btn.badge.SetVertexColor) == "function" then btn.badge:SetVertexColor(r, g, b, 1.0) end
+        if type(btn.badge.SetAlpha) == "function" then btn.badge:SetAlpha(1) end
+        if type(btn.badge.Show) == "function" then btn.badge:Show() end
+    end
 end
 
 -- ============================================================
@@ -1585,17 +1649,18 @@ local function GetViewedWorldMapIDAndZone()
     return mapID, zoneName
 end
 
-function MP:HideWorldPins()
+function MP:HideWorldPins(kindFilter)
     for _, btn in ipairs(MP.worldPinPool) do
-        btn:Hide()
-        btn.entry = nil
+        if not kindFilter or (type(btn.entry) == "table" and btn.entry.kind == kindFilter) then
+            HidePinButton(btn)
+        end
     end
 end
 
 function MP:RefreshWorldMapPins()
     MP:HideWorldPins()
     local cfg = MP:GetConfig()
-    if not cfg.showWorldPins then return end
+    if not cfg.showWorldPins or (not cfg.showVendors and not cfg.showTrainers) then return end
     if not WorldMapFrame or not (WorldMapFrame.IsShown and WorldMapFrame:IsShown()) then return end
 
     local canvas = GetWorldMapCanvas()
@@ -1645,6 +1710,7 @@ function MP:RefreshWorldMapPins()
                 end
                 StylePinButton(btn, entry)
                 btn:SetScale(1)
+                btn:SetAlpha(1)
                 btn:SetSize(pinSize, pinSize)
                 if btn.badge then btn.badge:SetSize(badgeSize, badgeSize) end
                 btn:SetFrameStrata(canvasStrata)
@@ -1736,10 +1802,17 @@ local function GetMinimapRadiusYards()
     return tbl[zoom] or 140
 end
 
-function MP:HideMinimapPins()
+function MP:HideMinimapPins(kindFilter)
+    local anyRemaining = false
     for _, btn in ipairs(MP.minimapPinPool) do
-        btn:Hide()
-        btn.entry = nil
+        if not kindFilter or (type(btn.entry) == "table" and btn.entry.kind == kindFilter) then
+            HidePinButton(btn)
+        elseif btn.IsShown and btn:IsShown() then
+            anyRemaining = true
+        end
+    end
+    if not kindFilter or not anyRemaining then
+        MP.minimapHasVisiblePins = false
     end
 end
 
@@ -1749,7 +1822,7 @@ function MP:RefreshMinimapPins()
         return
     end
     local cfg = MP:GetConfig()
-    if not cfg.showMinimapPins then
+    if not cfg.showMinimapPins or (not cfg.showVendors and not cfg.showTrainers) then
         MP:HideMinimapPins()
         return
     end
@@ -1826,12 +1899,14 @@ function MP:RefreshMinimapPins()
     end
 
     for i = used + 1, #MP.minimapPinPool do
-        MP.minimapPinPool[i]:Hide()
-        MP.minimapPinPool[i].entry = nil
+        HidePinButton(MP.minimapPinPool[i])
     end
+    MP.minimapHasVisiblePins = (used > 0)
 end
 
 function MP:RefreshAllPins()
+    pcall(MP.HideWorldPins, MP)
+    pcall(MP.HideMinimapPins, MP)
     pcall(MP.RefreshWorldMapPins, MP)
     pcall(MP.RefreshMinimapPins, MP)
 end
@@ -1886,7 +1961,7 @@ function MP:RefreshControlWindow()
     local totalVendors, totalTrainers = 0, 0
     for _, entry in ipairs(MP.entries) do
         if entry.kind == "vendor" then totalVendors = totalVendors + 1 else totalTrainers = totalTrainers + 1 end
-        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
+        if MP:IsEntryEligibleForFaction(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
             local dist = (pxNorm and pyNorm) and MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, entry) or nil
             entry.lastDistYards = dist
             if not MP.analysisCache[entry.key] then
@@ -2134,8 +2209,10 @@ function MP:Init()
             if mmElapsed >= 0.18 then
                 mmElapsed = 0
                 local cfg = MP:GetConfig()
-                if cfg.showMinimapPins then
+                if cfg.showMinimapPins and (cfg.showVendors or cfg.showTrainers) then
                     pcall(MP.RefreshMinimapPins, MP)
+                elseif MP.minimapHasVisiblePins then
+                    pcall(MP.HideMinimapPins, MP)
                 end
             end
             rangeElapsed = rangeElapsed + (dt or 0)
