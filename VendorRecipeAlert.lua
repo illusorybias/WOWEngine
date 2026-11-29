@@ -16,7 +16,7 @@ VRA.currentVendor = nil
 -- Verified Classic / WoW: Forever (Interface 16001) Vendor Recipe Catalog keyed by Vendor NPC ID.
 -- Every entry carries explicit verified npcID, zone, faction, coordinates, and recipe itemID / spellID / prof / reqSkill.
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), plus target, mouseover, and live MERCHANT_SHOW scanning.
-VRA.CATALOG_REVISION = 3
+VRA.CATALOG_REVISION = 4
 
 VRA.VENDOR_RECIPES = {
     -- First Aid Manuals
@@ -211,6 +211,14 @@ VRA.VENDOR_RECIPES = {
         recipes = {
             { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish" },
             { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight" },
+        },
+    },
+    [3333] = {
+        npcID = 3333, name = "Shankys", zone = "Orgrimmar", x = 66.6, y = 41.6, faction = "Horde",
+        recipes = {
+            { itemID = 6368,  spellID = 7827,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Rainbow Fin Albacore" },
+            { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
+            { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod" },
         },
     },
     [4553] = {
@@ -1957,55 +1965,73 @@ function VRA:BuildZoneRecipeData(onlySighted)
 
     local function ingestVendor(vData, npcID, isSighted)
         if type(vData) ~= "table" then return end
-        if vData.faction and vData.faction ~= "Neutral" and playerFaction and vData.faction ~= playerFaction then
+        local effNpcID = tonumber(npcID) or tonumber(vData.npcID)
+        local catVendor = (effNpcID and type(VRA.VENDOR_RECIPES) == "table") and VRA.VENDOR_RECIPES[effNpcID] or nil
+        if not catVendor and type(vData.name) == "string" and vData.name ~= "" and type(VRA.VENDOR_BY_NAME) == "table" then
+            local byN = VRA.VENDOR_BY_NAME[string.lower(vData.name)]
+            if type(byN) == "table" and type(byN.data) == "table" then
+                catVendor = byN.data
+                effNpcID = effNpcID or tonumber(byN.npcID)
+            end
+        end
+        local effFaction = vData.faction or (catVendor and catVendor.faction) or "Neutral"
+        if effFaction ~= "Neutral" and playerFaction and effFaction ~= playerFaction then
             return
         end
         local recs = NormalizeEntryRecipesList(vData)
         if #recs == 0 then return end
-        local zObj = ensureZone(vData.zone)
+        local effZone = (catVendor and type(catVendor.zone) == "string" and catVendor.zone ~= "") and catVendor.zone or vData.zone
+        local zObj = ensureZone(effZone)
         if isSighted then zObj.hasSighted = true end
-        local vName = tostring(vData.name or "Vendor")
+        local vName = tostring((catVendor and catVendor.name) or vData.name or "Vendor")
+        local effX = tonumber(vData.x) or (catVendor and tonumber(catVendor.x)) or nil
+        local effY = tonumber(vData.y) or (catVendor and tonumber(catVendor.y)) or nil
+        local prevV = zObj.vendors[vName]
         zObj.vendors[vName] = {
-            npcID = tonumber(npcID) or tonumber(vData.npcID),
+            npcID = effNpcID or (prevV and prevV.npcID) or nil,
             name = vName,
             zone = zObj.zone,
-            mapID = vData.mapID,
-            x = tonumber(vData.x),
-            y = tonumber(vData.y),
-            sighted = isSighted and true or false,
+            mapID = vData.mapID or (prevV and prevV.mapID) or nil,
+            x = effX or (prevV and prevV.x) or nil,
+            y = effY or (prevV and prevV.y) or nil,
+            sighted = (isSighted or (prevV and prevV.sighted)) and true or false,
         }
         for _, rec in ipairs(recs) do
-            local rKey = NormalizeRecipeKey(rec.name)
-            if rKey then
-                local catMeta = (tonumber(rec.itemID) and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[tonumber(rec.itemID)])
-                    or (VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[rKey]) or nil
-                local effItemID = tonumber(rec.itemID) or (catMeta and tonumber(catMeta.itemID)) or nil
-                local effSpellID = tonumber(rec.spellID) or (catMeta and tonumber(catMeta.spellID)) or nil
-                local effProf = NormalizeProfName(rec.prof or (catMeta and catMeta.prof)) or nil
-                local effReqSkill = tonumber(rec.reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
-                local existing = zObj.recipes[rKey]
-                if not existing then
-                    zObj.recipes[rKey] = {
-                        key = rKey,
-                        name = tostring(rec.name),
-                        itemID = effItemID,
-                        spellID = effSpellID,
-                        prof = effProf,
-                        reqSkill = effReqSkill,
-                        vendorName = vName,
-                        npcID = tonumber(npcID) or tonumber(vData.npcID),
-                        mapID = vData.mapID,
-                        x = tonumber(vData.x),
-                        y = tonumber(vData.y),
-                        sighted = isSighted and true or false,
-                    }
-                    table.insert(zObj.recipeOrder, rKey)
-                else
-                    if isSighted then existing.sighted = true end
-                    if effItemID and not existing.itemID then existing.itemID = effItemID end
-                    if effSpellID and not existing.spellID then existing.spellID = effSpellID end
-                    if effProf and not existing.prof then existing.prof = effProf end
-                    if effReqSkill and not existing.reqSkill then existing.reqSkill = effReqSkill end
+            if type(rec) == "table" and rec.name then
+                local rKey = NormalizeRecipeKey(rec.name)
+                if rKey then
+                    local catMeta = (tonumber(rec.itemID) and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[tonumber(rec.itemID)])
+                        or (VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[rKey]) or nil
+                    local effItemID = tonumber(rec.itemID) or (catMeta and tonumber(catMeta.itemID)) or nil
+                    local effSpellID = tonumber(rec.spellID) or (catMeta and tonumber(catMeta.spellID)) or nil
+                    local effProf = NormalizeProfName(rec.prof or (catMeta and catMeta.prof)) or nil
+                    local effReqSkill = tonumber(rec.reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
+                    local existing = zObj.recipes[rKey]
+                    if not existing then
+                        zObj.recipes[rKey] = {
+                            key = rKey,
+                            name = tostring(rec.name),
+                            itemID = effItemID,
+                            spellID = effSpellID,
+                            prof = effProf,
+                            reqSkill = effReqSkill,
+                            vendorName = vName,
+                            npcID = effNpcID,
+                            mapID = vData.mapID,
+                            x = effX,
+                            y = effY,
+                            sighted = isSighted and true or false,
+                        }
+                        table.insert(zObj.recipeOrder, rKey)
+                    else
+                        if isSighted then existing.sighted = true end
+                        if effItemID and not existing.itemID then existing.itemID = effItemID end
+                        if effSpellID and not existing.spellID then existing.spellID = effSpellID end
+                        if effProf and not existing.prof then existing.prof = effProf end
+                        if effReqSkill and not existing.reqSkill then existing.reqSkill = effReqSkill end
+                        if effX and not existing.x then existing.x = effX end
+                        if effY and not existing.y then existing.y = effY end
+                    end
                 end
             end
         end
