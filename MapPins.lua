@@ -1,0 +1,2082 @@
+local addonName, NS = ...
+NS.MapPins = {}
+local MP = NS.MapPins
+local C = NS.Compat
+
+MP.initialized = false
+MP.entries = {}
+MP.entriesByKey = {}
+MP.entriesByNpcID = {}
+MP.entriesByName = {}
+MP.analysisCache = {}
+MP.inRangeNow = {}
+MP.rangeAlertCooldowns = {}
+MP.mutedKeys = {}
+MP.worldPinPool = {}
+MP.minimapPinPool = {}
+MP.worldProvider = nil
+MP.worldToggleBtn = nil
+MP.controlFrame = nil
+MP.trainerAlertFrame = nil
+MP.rangeTickerFrame = nil
+MP.minimapUpdateFrame = nil
+MP.RANGE_ALERT_COOLDOWN = 120
+
+-- Comprehensive zone mapID table for World of Warcraft: Forever (Interface 16001) + Classic fallbacks
+MP.ZONE_MAP_IDS = {
+    ["orgrimmar"]                 = { retail = 85,  classic = 1454, isCity = true },
+    ["thunder bluff"]             = { retail = 88,  classic = 1456, isCity = true },
+    ["undercity"]                 = { retail = 90,  classic = 1458, isCity = true },
+    ["silvermoon city"]           = { retail = 110, classic = 1954, isCity = true },
+    ["stormwind"]                 = { retail = 84,  classic = 1453, isCity = true },
+    ["stormwind city"]            = { retail = 84,  classic = 1453, isCity = true },
+    ["ironforge"]                 = { retail = 87,  classic = 1455, isCity = true },
+    ["darnassus"]                 = { retail = 89,  classic = 1457, isCity = true },
+    ["exodar"]                    = { retail = 103, classic = 1947, isCity = true },
+    ["the exodar"]                = { retail = 103, classic = 1947, isCity = true },
+    ["arathi highlands"]          = { retail = 14,  classic = 1417, isCity = false },
+    ["dustwallow marsh"]          = { retail = 70,  classic = 1445, isCity = false },
+    ["desolace"]                  = { retail = 66,  classic = 1443, isCity = false },
+    ["eastern plaguelands"]       = { retail = 23,  classic = 1423, isCity = false },
+    ["un'goro crater"]            = { retail = 78,  classic = 1449, isCity = false },
+    ["stonetalon"]                = { retail = 65,  classic = 1442, isCity = false },
+    ["stonetalon mountains"]      = { retail = 65,  classic = 1442, isCity = false },
+    ["ashenvale"]                 = { retail = 63,  classic = 1440, isCity = false },
+    ["hillsbrad foothills"]       = { retail = 25,  classic = 1424, isCity = false },
+    ["loch modan"]                = { retail = 48,  classic = 1432, isCity = false },
+    ["moonglade"]                 = { retail = 80,  classic = 1450, isCity = false },
+    ["silithus"]                  = { retail = 81,  classic = 1451, isCity = false },
+    ["winterspring"]              = { retail = 83,  classic = 1452, isCity = false },
+    ["stranglethorn"]             = { retail = 210, classic = 1434, isCity = false },
+    ["stranglethorn vale"]        = { retail = 210, classic = 1434, isCity = false },
+    ["the cape of stranglethorn"] = { retail = 210, classic = 1434, isCity = false },
+    ["swamp of sorrows"]          = { retail = 51,  classic = 1435, isCity = false },
+    ["feralas"]                   = { retail = 69,  classic = 1444, isCity = false },
+    ["tanaris"]                   = { retail = 71,  classic = 1446, isCity = false },
+    ["hinterlands"]               = { retail = 26,  classic = 1425, isCity = false },
+    ["the hinterlands"]           = { retail = 26,  classic = 1425, isCity = false },
+}
+
+local MINIMAP_RADIUS_OUTDOOR = { [0] = 300, [1] = 240, [2] = 180, [3] = 120, [4] = 80, [5] = 50 }
+local MINIMAP_RADIUS_INDOOR  = { [0] = 150, [1] = 120, [2] = 90,  [3] = 60,  [4] = 40, [5] = 25 }
+
+local resolvedMapIDCache = {}
+
+local function SafeTime()
+    if type(time) == "function" then
+        local ok, t = pcall(time)
+        if ok and type(t) == "number" then return t end
+    end
+    return 0
+end
+
+local function SafeTrimLower(str)
+    if type(str) ~= "string" then return "" end
+    local trimmed = (C and type(C.Trim) == "function") and C.Trim(str) or string.gsub(str, "^%s*(.-)%s*$", "%1")
+    return string.lower(trimmed or "")
+end
+
+local function ApplyBlueGoldBackdrop(f, alpha)
+    if not f then return end
+    if f.SetBackdrop then
+        local ok = pcall(function()
+            f:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 12,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            f:SetBackdropColor(0.04, 0.09, 0.19, alpha or 0.96)
+            f:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+        end)
+        if ok then return end
+    end
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(f)
+    if bg.SetColorTexture then
+        bg:SetColorTexture(0.04, 0.09, 0.19, alpha or 0.96)
+    else
+        bg:SetTexture("Interface\\Buttons\\WHITE8x8")
+        bg:SetVertexColor(0.04, 0.09, 0.19, alpha or 0.96)
+    end
+end
+
+local function FitButtonText(btn, label, padX)
+    if type(btn) ~= "table" or not btn.SetText then return end
+    btn:SetText(tostring(label or ""))
+    local fs = btn.GetFontString and btn:GetFontString() or nil
+    if not fs then return end
+    padX = padX or 6
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", btn, "LEFT", padX, 0)
+    fs:SetPoint("RIGHT", btn, "RIGHT", -padX, 0)
+    fs:SetJustifyH("CENTER")
+    fs:SetJustifyV("MIDDLE")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
+end
+
+-- Nil-safe config getter
+function MP:GetConfig()
+    if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+    WOWEngineDB = WOWEngineDB or {}
+    if type(WOWEngineDB.mapPins) ~= "table" then WOWEngineDB.mapPins = {} end
+    local cfg = WOWEngineDB.mapPins
+    if cfg.showWorldPins == nil then cfg.showWorldPins = true end
+    if cfg.showMinimapPins == nil then cfg.showMinimapPins = true end
+    if cfg.showVendors == nil then cfg.showVendors = true end
+    if cfg.showTrainers == nil then cfg.showTrainers = true end
+    if cfg.showOppositeFaction == nil then cfg.showOppositeFaction = false end
+    if cfg.minimapRangeAnalysis == nil then cfg.minimapRangeAnalysis = true end
+    if cfg.minimapAlerts == nil then cfg.minimapAlerts = true end
+    if type(cfg.minimapRangeYards) ~= "number" or cfg.minimapRangeYards < 30 then
+        cfg.minimapRangeYards = 120
+    end
+    if type(cfg.overrides) ~= "table" then cfg.overrides = {} end
+    return cfg
+end
+
+local function GetContextKeysSafe()
+    if NS and type(NS.GetContextKeys) == "function" then
+        local ok, r, f = pcall(NS.GetContextKeys, NS)
+        if ok then
+            return r or "Unknown", f or "Neutral"
+        end
+    end
+    return "Unknown", "Neutral"
+end
+
+local function ExtractNPCIDFromGUID(guid)
+    if type(guid) ~= "string" or guid == "" then return nil end
+    if C and type(C.IsSecret) == "function" and C.IsSecret(guid) then return nil end
+    if type(strsplit) == "function" then
+        local _, _, _, _, _, idStr = strsplit("-", guid)
+        if idStr then return tonumber(idStr) end
+    end
+    local idStr = string.match(guid, "^[^-]+%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)")
+    return idStr and tonumber(idStr) or nil
+end
+
+local function GetTrainerCatalogDB()
+    if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+    local realm, faction = GetContextKeysSafe()
+    WOWEngineDB = WOWEngineDB or {}
+    if type(WOWEngineDB.trainerCatalogByRealm) ~= "table" then WOWEngineDB.trainerCatalogByRealm = {} end
+    if type(WOWEngineDB.trainerCatalogByRealm[realm]) ~= "table" then WOWEngineDB.trainerCatalogByRealm[realm] = {} end
+    if type(WOWEngineDB.trainerCatalogByRealm[realm][faction]) ~= "table" then WOWEngineDB.trainerCatalogByRealm[realm][faction] = {} end
+    return WOWEngineDB.trainerCatalogByRealm[realm][faction]
+end
+
+local function GetCharTrainerScanDB(charNameOverride)
+    if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+    local realm, faction = GetContextKeysSafe()
+    local pName = charNameOverride or (C and type(C.GetPlayerName) == "function" and C.GetPlayerName()) or "Player"
+    local cKey = (C and type(C.CanonicalCharKey) == "function" and C.CanonicalCharKey(pName)) or string.lower(tostring(pName))
+    WOWEngineDB = WOWEngineDB or {}
+    if type(WOWEngineDB.trainerScansByRealm) ~= "table" then WOWEngineDB.trainerScansByRealm = {} end
+    if type(WOWEngineDB.trainerScansByRealm[realm]) ~= "table" then WOWEngineDB.trainerScansByRealm[realm] = {} end
+    if type(WOWEngineDB.trainerScansByRealm[realm][faction]) ~= "table" then WOWEngineDB.trainerScansByRealm[realm][faction] = {} end
+    if type(WOWEngineDB.trainerScansByRealm[realm][faction][cKey]) ~= "table" then
+        WOWEngineDB.trainerScansByRealm[realm][faction][cKey] = {}
+    end
+    return WOWEngineDB.trainerScansByRealm[realm][faction][cKey], cKey
+end
+
+-- Local SavedVariables overrides lookup (supports keying by entry.key, numeric/string npcID, or lowercase name)
+function MP:GetEntryOverride(entry)
+    if type(entry) ~= "table" then return nil end
+    local cfg = MP:GetConfig()
+    local ovs = cfg.overrides
+    if type(ovs) ~= "table" then return nil end
+    if entry.key and type(ovs[entry.key]) == "table" then return ovs[entry.key] end
+    if entry.npcID then
+        if type(ovs[entry.npcID]) == "table" then return ovs[entry.npcID] end
+        if type(ovs[tostring(entry.npcID)]) == "table" then return ovs[tostring(entry.npcID)] end
+    end
+    local lowName = SafeTrimLower(entry.name)
+    if lowName ~= "" and type(ovs[lowName]) == "table" then return ovs[lowName] end
+    return nil
+end
+
+function MP:SetEntryOverride(entryKey, field, value)
+    if type(entryKey) ~= "string" or entryKey == "" then return end
+    local cfg = MP:GetConfig()
+    if type(cfg.overrides[entryKey]) ~= "table" then
+        cfg.overrides[entryKey] = {}
+    end
+    cfg.overrides[entryKey][field] = value
+    if next(cfg.overrides[entryKey]) == nil then
+        cfg.overrides[entryKey] = nil
+    end
+    MP:RebuildAndRefreshAll()
+end
+
+-- Resolve zone mapID (supports both WoW Forever / Retail 16001 and Classic mapIDs)
+function MP:ResolveZoneMapIDs(zoneName, explicitMapID)
+    local mapSet = {}
+    local preferred = tonumber(explicitMapID)
+    if preferred and preferred > 0 then
+        mapSet[preferred] = true
+    end
+
+    local zLow = SafeTrimLower(zoneName)
+    local meta = (zLow ~= "") and MP.ZONE_MAP_IDS[zLow] or nil
+    if not meta and zLow ~= "" then
+        for k, v in pairs(MP.ZONE_MAP_IDS) do
+            if string.find(zLow, k, 1, true) or string.find(k, zLow, 1, true) then
+                meta = v
+                break
+            end
+        end
+    end
+
+    if meta then
+        if meta.retail then mapSet[meta.retail] = true end
+        if meta.classic then mapSet[meta.classic] = true end
+        if not preferred then
+            if resolvedMapIDCache[zLow] then
+                preferred = resolvedMapIDCache[zLow]
+            elseif C_Map and type(C_Map.GetMapInfo) == "function" then
+                for _, cand in ipairs({ meta.retail, meta.classic }) do
+                    if cand then
+                        local ok, info = pcall(C_Map.GetMapInfo, cand)
+                        if ok and type(info) == "table" and type(info.name) == "string" then
+                            local infoLow = SafeTrimLower(info.name)
+                            if infoLow == zLow or string.find(infoLow, zLow, 1, true) or string.find(zLow, infoLow, 1, true) then
+                                preferred = cand
+                                break
+                            end
+                        end
+                    end
+                end
+                preferred = preferred or meta.retail or meta.classic
+                if preferred then resolvedMapIDCache[zLow] = preferred end
+            else
+                preferred = meta.retail or meta.classic
+            end
+        end
+    end
+
+    return preferred, mapSet, (meta and meta.isCity == true) or false
+end
+
+-- Nil-safe live player map position & zone text
+function MP:GetPlayerMapContext()
+    local mapID, px, py, zoneName = nil, nil, nil, nil
+    if C_Map and type(C_Map.GetBestMapForUnit) == "function" then
+        local okM, m = pcall(C_Map.GetBestMapForUnit, "player")
+        if okM and type(m) == "number" and m > 0 then
+            mapID = m
+        end
+    end
+    if mapID and C_Map and type(C_Map.GetPlayerMapPosition) == "function" then
+        local okP, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
+        if okP and pos and type(pos.GetXY) == "function" then
+            local okXY, x, y = pcall(pos.GetXY, pos)
+            if okXY and type(x) == "number" and type(y) == "number" and (x > 0 or y > 0) then
+                px = x * 100
+                py = y * 100
+            end
+        end
+    end
+    if mapID and C_Map and type(C_Map.GetMapInfo) == "function" then
+        local okI, info = pcall(C_Map.GetMapInfo, mapID)
+        if okI and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then
+            zoneName = info.name
+        end
+    end
+    if not zoneName and type(GetRealZoneText) == "function" then
+        local okZ, z = pcall(GetRealZoneText)
+        if okZ and type(z) == "string" and z ~= "" then zoneName = z end
+    end
+    if not zoneName and type(GetZoneText) == "function" then
+        local okZ, z = pcall(GetZoneText)
+        if okZ and type(z) == "string" and z ~= "" then zoneName = z end
+    end
+    return mapID, px, py, zoneName
+end
+
+-- Nil-safe map world size in yards (used for accurate minimap offset & yard-range checks)
+function MP:GetMapWorldSizeYards(mapID, isCityFallback)
+    if mapID and C_Map and type(C_Map.GetMapWorldSize) == "function" then
+        local ok, w, h = pcall(C_Map.GetMapWorldSize, mapID)
+        if ok and type(w) == "number" and type(h) == "number" and w > 10 and h > 10 then
+            return w, h
+        end
+    end
+    if isCityFallback then
+        return 1150, 770
+    end
+    return 3300, 2200
+end
+
+local function EntryMatchesMap(entry, targetMapID, targetZoneName)
+    if type(entry) ~= "table" then return false end
+    if targetMapID and type(entry.mapIDs) == "table" and entry.mapIDs[targetMapID] then
+        return true
+    end
+    if targetMapID and entry.mapID and entry.mapID == targetMapID then
+        return true
+    end
+    local tz = SafeTrimLower(targetZoneName)
+    local ez = SafeTrimLower(entry.zone)
+    if tz ~= "" and ez ~= "" then
+        if tz == ez or string.find(tz, ez, 1, true) or string.find(ez, tz, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Compute distance in yards between player (px, py in 0..100) and target entry (tx, ty in 0..100)
+function MP:ComputeDistanceYards(mapID, px, py, entry)
+    if type(px) ~= "number" or type(py) ~= "number" or type(entry) ~= "table" then
+        return nil, nil, nil
+    end
+    local tx = tonumber(entry.x)
+    local ty = tonumber(entry.y)
+    if not tx or not ty then return nil, nil, nil end
+    local mapW, mapH = MP:GetMapWorldSizeYards(mapID or entry.mapID, entry.isCity)
+    local dxYards = ((tx - px) / 100) * mapW
+    local dyYards = ((py - ty) / 100) * mapH -- north is positive on minimap
+    local distYards = math.sqrt((dxYards * dxYards) + (dyYards * dyYards))
+    return distYards, dxYards, dyYards
+end
+
+local function GetPlayerAllProfessionsSafe()
+    local all = {}
+    if C and type(C.GetPlayerProfessions) == "function" then
+        local ok, prim = pcall(C.GetPlayerProfessions)
+        if ok and type(prim) == "table" then
+            for k, v in pairs(prim) do all[k] = tonumber(v) or 1 end
+        end
+    end
+    if C and type(C.GetPlayerSubProfessions) == "function" then
+        local ok, subs = pcall(C.GetPlayerSubProfessions)
+        if ok and type(subs) == "table" then
+            for k, v in pairs(subs) do all[k] = tonumber(v) or 1 end
+        end
+    end
+    return all
+end
+
+local function GetPlayerPrimaryCountSafe()
+    local cnt = 0
+    if C and type(C.GetPlayerProfessions) == "function" then
+        local ok, prim = pcall(C.GetPlayerProfessions)
+        if ok and type(prim) == "table" then
+            for _ in pairs(prim) do cnt = cnt + 1 end
+        end
+    end
+    return cnt
+end
+
+local function GetPlayerLevelSafe()
+    if type(UnitLevel) == "function" then
+        local ok, lv = pcall(UnitLevel, "player")
+        if ok and type(lv) == "number" and lv >= 1 then return lv end
+    end
+    return 1
+end
+
+-- ============================================================
+-- ALWAYS-ON VENDOR & TRAINER ENTRY REGISTRY
+-- All vendors and trainers are ALWAYS present regardless of visit/sighting status;
+-- visibility is governed ONLY by the user's show/hide toggles.
+-- ============================================================
+function MP:BuildEntries()
+    local list = {}
+    local byKey = {}
+    local byNpcID = {}
+    local byName = {}
+
+    local VRA = NS and NS.VendorRecipeAlert
+    local WT = NS and NS.WaveTracker
+    local cfg = MP:GetConfig()
+
+    local function registerEntry(entry)
+        if type(entry) ~= "table" or not entry.key then return end
+        local ov = MP:GetEntryOverride(entry)
+        if type(ov) == "table" then
+            if tonumber(ov.x) then entry.x = tonumber(ov.x) end
+            if tonumber(ov.y) then entry.y = tonumber(ov.y) end
+            if tonumber(ov.mapID) then entry.mapID = tonumber(ov.mapID) end
+            if type(ov.note) == "string" and ov.note ~= "" then entry.overrideNote = ov.note end
+            if ov.ignored == true then entry.overrideIgnored = true end
+        end
+
+        local prefMapID, mapSet, isCity = MP:ResolveZoneMapIDs(entry.zone, entry.mapID)
+        entry.mapID = prefMapID
+        entry.mapIDs = mapSet
+        entry.isCity = isCity
+
+        table.insert(list, entry)
+        byKey[entry.key] = entry
+        if entry.npcID then
+            byNpcID[entry.npcID] = entry
+        end
+        local lowN = SafeTrimLower(entry.name)
+        if lowN ~= "" then
+            byName[lowN] = byName[lowN] or {}
+            table.insert(byName[lowN], entry)
+        end
+    end
+
+    -- 1. ALL Curated Recipe Vendors (always present, even when unvisited)
+    local seenVendorNpcIDs = {}
+    local seenVendorKeys = {}
+    if type(VRA) == "table" and type(VRA.VENDOR_RECIPES) == "table" then
+        for npcID, vData in pairs(VRA.VENDOR_RECIPES) do
+            if type(vData) == "table" and vData.name and vData.zone and tonumber(vData.x) and tonumber(vData.y) then
+                local nid = tonumber(vData.npcID) or tonumber(npcID)
+                local key = "vendor:" .. tostring(nid or SafeTrimLower(vData.name))
+                local recCopy = {}
+                if type(vData.recipes) == "table" then
+                    for _, rec in ipairs(vData.recipes) do
+                        if type(rec) == "table" and rec.name then
+                            table.insert(recCopy, rec)
+                        end
+                    end
+                end
+                local entry = {
+                    key = key,
+                    kind = "vendor",
+                    npcID = nid,
+                    name = tostring(vData.name),
+                    zone = tostring(vData.zone),
+                    faction = tostring(vData.faction or "Neutral"),
+                    x = tonumber(vData.x),
+                    y = tonumber(vData.y),
+                    recipes = recCopy,
+                    catalog = true,
+                    sighted = false,
+                }
+                if nid then seenVendorNpcIDs[nid] = entry end
+                seenVendorKeys[SafeTrimLower(entry.name) .. "::" .. SafeTrimLower(entry.zone)] = entry
+                registerEntry(entry)
+            end
+        end
+    end
+
+    -- 2. Merge live-sighted vendors from SavedVariables (never drops unvisited catalog vendors)
+    local sightings = (type(WOWEngineDB) == "table" and type(WOWEngineDB.vendorRecipeSightings) == "table")
+        and WOWEngineDB.vendorRecipeSightings or nil
+    if type(sightings) == "table" then
+        for _, sData in pairs(sightings) do
+            if type(sData) == "table" and type(sData.name) == "string" and sData.name ~= "" then
+                local nid = tonumber(sData.npcID)
+                local matchEntry = (nid and seenVendorNpcIDs[nid])
+                    or seenVendorKeys[SafeTrimLower(sData.name) .. "::" .. SafeTrimLower(sData.zone or "")]
+                if matchEntry then
+                    matchEntry.sighted = true
+                    matchEntry.lastSeen = tonumber(sData.lastSeen) or matchEntry.lastSeen
+                    matchEntry.sightSource = sData.source or matchEntry.sightSource
+                    -- Merge any extra live-discovered merchant recipes into the vendor entry
+                    if type(sData.recipes) == "table" then
+                        local haveRec = {}
+                        for _, r in ipairs(matchEntry.recipes) do
+                            haveRec[SafeTrimLower(r.name)] = true
+                        end
+                        for _, rec in pairs(sData.recipes) do
+                            if type(rec) == "table" and rec.name then
+                                local rk = SafeTrimLower(rec.name)
+                                if rk ~= "" and not haveRec[rk] then
+                                    haveRec[rk] = true
+                                    table.insert(matchEntry.recipes, rec)
+                                end
+                            end
+                        end
+                    end
+                elseif tonumber(sData.x) and tonumber(sData.y) and type(sData.zone) == "string" and sData.zone ~= "" then
+                    local recList = {}
+                    if type(sData.recipes) == "table" then
+                        for _, rec in pairs(sData.recipes) do
+                            if type(rec) == "table" and rec.name then
+                                table.insert(recList, rec)
+                            end
+                        end
+                    end
+                    if #recList > 0 then
+                        local key = "vendor:" .. tostring(nid or (SafeTrimLower(sData.name) .. "@" .. SafeTrimLower(sData.zone)))
+                        if not byKey[key] then
+                            local entry = {
+                                key = key,
+                                kind = "vendor",
+                                npcID = nid,
+                                name = tostring(sData.name),
+                                zone = tostring(sData.zone),
+                                faction = tostring(sData.faction or "Neutral"),
+                                mapID = tonumber(sData.mapID),
+                                x = tonumber(sData.x),
+                                y = tonumber(sData.y),
+                                recipes = recList,
+                                catalog = false,
+                                sighted = true,
+                                lastSeen = tonumber(sData.lastSeen),
+                                sightSource = sData.source,
+                            }
+                            registerEntry(entry)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- 3. ALL Curated Profession Trainers (always present, grouped cleanly by NPC + Zone + Coords)
+    if type(WT) == "table" and type(WT.TRAINER_PINS) == "table" then
+        local trainerGroups = {}
+        local trainerOrder = {}
+        for _, facName in ipairs({ "Horde", "Alliance" }) do
+            local facTbl = WT.TRAINER_PINS[facName]
+            if type(facTbl) == "table" then
+                for profName, tList in pairs(facTbl) do
+                    if type(tList) == "table" then
+                        for _, t in ipairs(tList) do
+                            if type(t) == "table" and t.npc and t.zone and tonumber(t.x) and tonumber(t.y) then
+                                local gKey = string.format("trainer:%s::%s::%.1f::%.1f",
+                                    SafeTrimLower(t.npc), SafeTrimLower(t.zone), tonumber(t.x), tonumber(t.y))
+                                local grp = trainerGroups[gKey]
+                                if not grp then
+                                    grp = {
+                                        key = gKey,
+                                        kind = "trainer",
+                                        npcID = tonumber(t.npcID),
+                                        name = tostring(t.npc),
+                                        zone = tostring(t.zone),
+                                        subzone = t.subzone and tostring(t.subzone) or nil,
+                                        faction = facName,
+                                        x = tonumber(t.x),
+                                        y = tonumber(t.y),
+                                        tiers = {},
+                                        professions = {},
+                                        catalog = true,
+                                        sighted = false,
+                                    }
+                                    trainerGroups[gKey] = grp
+                                    table.insert(trainerOrder, grp)
+                                elseif grp.faction ~= facName then
+                                    grp.faction = "Neutral"
+                                end
+                                grp.professions[profName] = true
+                                table.insert(grp.tiers, {
+                                    profession = profName,
+                                    tier = tostring(t.tier or "Trainer"),
+                                    minSkill = tonumber(t.minSkill) or 0,
+                                    maxSkill = tonumber(t.maxSkill) or 300,
+                                })
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        local trainerDB = GetTrainerCatalogDB()
+        for _, grp in ipairs(trainerOrder) do
+            local saved = trainerDB[grp.key] or trainerDB[SafeTrimLower(grp.name)]
+            if type(saved) == "table" then
+                grp.sighted = true
+                grp.lastSeen = tonumber(saved.lastSeen)
+                grp.npcID = grp.npcID or tonumber(saved.npcID)
+            end
+            registerEntry(grp)
+        end
+    end
+
+    -- 4. Optional user-added custom pin overrides in SavedVariables (WOWEngineDB.mapPins.overrides)
+    if type(cfg.overrides) == "table" then
+        for ovKey, ov in pairs(cfg.overrides) do
+            if type(ov) == "table" and ov.custom == true and not byKey[ovKey]
+                and type(ov.name) == "string" and type(ov.zone) == "string" and tonumber(ov.x) and tonumber(ov.y) then
+                registerEntry({
+                    key = tostring(ovKey),
+                    kind = (ov.kind == "trainer") and "trainer" or "vendor",
+                    npcID = tonumber(ov.npcID),
+                    name = ov.name,
+                    zone = ov.zone,
+                    faction = tostring(ov.faction or "Neutral"),
+                    mapID = tonumber(ov.mapID),
+                    x = tonumber(ov.x),
+                    y = tonumber(ov.y),
+                    recipes = type(ov.recipes) == "table" and ov.recipes or {},
+                    tiers = type(ov.tiers) == "table" and ov.tiers or {},
+                    professions = type(ov.professions) == "table" and ov.professions or {},
+                    catalog = false,
+                    sighted = true,
+                    overrideNote = ov.note,
+                })
+            end
+        end
+    end
+
+    MP.entries = list
+    MP.entriesByKey = byKey
+    MP.entriesByNpcID = byNpcID
+    MP.entriesByName = byName
+    return list
+end
+
+-- Visibility check: ONLY controlled by user toggles (NEVER hides unvisited/unsighted entries!)
+function MP:IsEntryVisibleByToggles(entry)
+    if type(entry) ~= "table" then return false end
+    local cfg = MP:GetConfig()
+    if entry.kind == "vendor" and not cfg.showVendors then return false end
+    if entry.kind == "trainer" and not cfg.showTrainers then return false end
+    if not cfg.showOppositeFaction then
+        local _, playerFaction = GetContextKeysSafe()
+        if entry.faction and entry.faction ~= "Neutral" and playerFaction and playerFaction ~= "Neutral" and entry.faction ~= playerFaction then
+            return false
+        end
+    end
+    return true
+end
+
+-- ============================================================
+-- VENDOR & TRAINER RECIPE / SKILL ANALYSIS ENGINE
+-- Evaluates known state, bag/bank ownership, required skill level,
+-- and local SavedVariables overrides.
+-- ============================================================
+local function GetRequiredLevelForTier(profName, tierName)
+    local isGather = (profName == "Herbalism" or profName == "Mining" or profName == "Skinning")
+    local isSecond = (profName == "Cooking" or profName == "Fishing" or profName == "First Aid")
+    if tierName == "Apprentice" then return (isGather or isSecond) and 1 or 5 end
+    if tierName == "Journeyman" then return (isGather or isSecond) and 1 or 10 end
+    if tierName == "Expert" then return isGather and 10 or 20 end
+    if tierName == "Artisan" then return isGather and 25 or 35 end
+    return 1
+end
+
+function MP:AnalyzeVendorEntry(entry, opts)
+    if type(entry) ~= "table" then return nil end
+    local VRA = NS and NS.VendorRecipeAlert
+    local playerName = (C and type(C.GetPlayerName) == "function" and C.GetPlayerName()) or "Player"
+    local playerProfs = GetPlayerAllProfessionsSafe()
+    local ov = MP:GetEntryOverride(entry)
+    local recipeOvs = (type(ov) == "table" and type(ov.recipes) == "table") and ov.recipes or nil
+
+    -- Merge catalog/sighted recipes with any local SavedVariables extraRecipes override
+    local allRecipes = {}
+    local seenRecKeys = {}
+    local function pushRec(r)
+        if type(r) ~= "table" or not r.name then return end
+        local rk = SafeTrimLower(r.name)
+        if rk == "" or seenRecKeys[rk] then return end
+        seenRecKeys[rk] = true
+        table.insert(allRecipes, r)
+    end
+    if type(entry.recipes) == "table" then
+        for _, r in ipairs(entry.recipes) do pushRec(r) end
+    end
+    if type(ov) == "table" and type(ov.extraRecipes) == "table" then
+        for _, r in ipairs(ov.extraRecipes) do pushRec(r) end
+    end
+
+    local result = {
+        kind = "vendor",
+        entryKey = entry.key,
+        analyzedAt = SafeTime(),
+        source = (type(opts) == "table" and opts.source) or "analysis",
+        total = 0,
+        matchingTotal = 0,
+        known = 0,
+        missingToBuy = {},
+        ownedUnlearned = {},
+        unscanned = {},
+        knownList = {},
+        allItems = {},
+        status = "catalog",
+        summary = "Catalog Vendor",
+        overrideNote = (type(ov) == "table" and ov.note) or entry.overrideNote,
+        overrideIgnored = (type(ov) == "table" and ov.ignored == true) or false,
+    }
+
+    for _, rawRec in ipairs(allRecipes) do
+        local rk = SafeTrimLower(rawRec.name)
+        local rOv = recipeOvs and (recipeOvs[rawRec.itemID] or recipeOvs[tostring(rawRec.itemID or "")] or recipeOvs[rk]) or nil
+        local effectiveReqSkill = (type(rOv) == "table" and tonumber(rOv.reqSkill)) or tonumber(rawRec.reqSkill)
+        local effectiveProf = (type(rOv) == "table" and rOv.prof) or rawRec.prof
+        local rec = {
+            name = rawRec.name,
+            itemID = tonumber(rawRec.itemID),
+            spellID = tonumber(rawRec.spellID),
+            prof = effectiveProf,
+            reqSkill = effectiveReqSkill,
+        }
+
+        local hasProf = (not rec.prof) or (playerProfs[rec.prof] ~= nil)
+        local curSkill = rec.prof and tonumber(playerProfs[rec.prof]) or nil
+        local status = "unscanned"
+        if type(rOv) == "table" and rOv.known == true then
+            status = "known"
+        elseif type(rOv) == "table" and rOv.ignored == true then
+            status = "ignored"
+        elseif VRA and type(VRA.GetCharRecipeStatus) == "function" then
+            local okS, st = pcall(VRA.GetCharRecipeStatus, VRA, playerName, rec)
+            if okS and type(st) == "string" then status = st end
+        end
+
+        local locLabel = nil
+        if status ~= "known" and status ~= "ignored" and C and type(C.GetOwnedItemLocation) == "function" then
+            local okL, _, _, loc = pcall(C.GetOwnedItemLocation, playerName, rec.itemID, rec.name)
+            if okL and type(loc) == "string" and loc ~= "" then
+                locLabel = loc
+            end
+        end
+
+        local skillNote = ""
+        if VRA and type(VRA.FormatRecipeSkillNote) == "function" then
+            local okN, note = pcall(VRA.FormatRecipeSkillNote, VRA, playerName, rec, playerProfs, locLabel)
+            if okN and type(note) == "string" then skillNote = note end
+        elseif effectiveReqSkill and effectiveReqSkill > 0 then
+            if locLabel then
+                skillNote = string.format("Already owned in %s — requires Skill %d", locLabel, effectiveReqSkill)
+            elseif curSkill then
+                skillNote = string.format("Requires %s %d (have %d)", tostring(rec.prof or "Skill"), effectiveReqSkill, curSkill)
+            else
+                skillNote = string.format("Requires %s %d", tostring(rec.prof or "Skill"), effectiveReqSkill)
+            end
+        end
+
+        local learnableNow = (curSkill ~= nil) and (not effectiveReqSkill or curSkill >= effectiveReqSkill)
+        local itemDetail = {
+            rec = rec,
+            hasProf = hasProf,
+            curSkill = curSkill,
+            status = status,
+            ownedLoc = locLabel,
+            skillNote = skillNote,
+            learnableNow = learnableNow,
+        }
+        table.insert(result.allItems, itemDetail)
+        result.total = result.total + 1
+
+        if hasProf and status ~= "ignored" then
+            result.matchingTotal = result.matchingTotal + 1
+            if status == "known" then
+                result.known = result.known + 1
+                table.insert(result.knownList, itemDetail)
+            elseif locLabel then
+                table.insert(result.ownedUnlearned, itemDetail)
+            elseif status == "unknown" then
+                table.insert(result.missingToBuy, itemDetail)
+            else
+                table.insert(result.unscanned, itemDetail)
+            end
+        end
+    end
+
+    if result.overrideIgnored then
+        result.status = "catalog"
+        result.summary = "Ignored via local override"
+    elseif #result.missingToBuy > 0 then
+        result.status = "actionable"
+        result.summary = string.format("%d unlearned recipe%s to buy", #result.missingToBuy, (#result.missingToBuy == 1) and "" or "s")
+    elseif #result.ownedUnlearned > 0 then
+        result.status = "owned"
+        result.summary = string.format("%d unlearned already in Bag/Bank", #result.ownedUnlearned)
+    elseif result.matchingTotal > 0 and result.known >= result.matchingTotal then
+        result.status = "known"
+        result.summary = string.format("All %d matching recipe%s known", result.known, (result.known == 1) and "" or "s")
+    elseif #result.unscanned > 0 then
+        result.status = "catalog"
+        result.summary = string.format("%d recipe%s (open TradeSkill to verify)", #result.unscanned, (#result.unscanned == 1) and "" or "s")
+    else
+        result.status = "catalog"
+        result.summary = string.format("%d catalog recipe%s", result.total, (result.total == 1) and "" or "s")
+    end
+
+    MP.analysisCache[entry.key] = result
+
+    -- When triggered from minimap range, persist passive sighting & optionally show visual recipe alert
+    if type(opts) == "table" and opts.triggerAlert and not result.overrideIgnored then
+        local vendorInfo = {
+            npcID = entry.npcID,
+            name = entry.name,
+            zone = entry.zone,
+            faction = entry.faction,
+            mapID = entry.mapID,
+            x = entry.x,
+            y = entry.y,
+        }
+        if VRA and type(VRA.RecordPassiveRangeVendor) == "function" then
+            pcall(VRA.RecordPassiveRangeVendor, VRA, vendorInfo, allRecipes, opts.source or "minimap_range")
+        end
+
+        if #result.missingToBuy > 0 and (not WOWEngineDB or WOWEngineDB.vendorRecipeAlertEnabled ~= false) then
+            local cfg = MP:GetConfig()
+            local now = SafeTime()
+            local lastAlert = MP.rangeAlertCooldowns[entry.key] or 0
+            local muted = MP.mutedKeys[entry.key] or (entry.npcID and VRA and VRA.mutedNPCs and VRA.mutedNPCs[entry.npcID])
+            if cfg.minimapAlerts and not muted and (now - lastAlert) >= MP.RANGE_ALERT_COOLDOWN then
+                MP.rangeAlertCooldowns[entry.key] = now
+                if VRA and type(VRA.ShowAlert) == "function" then
+                    local missingRecs = {}
+                    for _, item in ipairs(result.missingToBuy) do
+                        table.insert(missingRecs, item.rec)
+                    end
+                    pcall(VRA.ShowAlert, VRA, vendorInfo, missingRecs, opts.unit)
+                end
+            end
+        end
+    end
+
+    return result
+end
+
+function MP:AnalyzeTrainerEntry(entry, opts)
+    if type(entry) ~= "table" then return nil end
+    local playerProfs = GetPlayerAllProfessionsSafe()
+    local primaryCount = GetPlayerPrimaryCountSafe()
+    local playerLevel = GetPlayerLevelSafe()
+    local playerName = (C and type(C.GetPlayerName) == "function" and C.GetPlayerName()) or "Player"
+    local ov = MP:GetEntryOverride(entry)
+
+    local result = {
+        kind = "trainer",
+        entryKey = entry.key,
+        analyzedAt = SafeTime(),
+        source = (type(opts) == "table" and opts.source) or "analysis",
+        trainableTiers = {},
+        upcomingTiers = {},
+        maxedTiers = {},
+        otherTiers = {},
+        availableServices = {},
+        ownedBooks = {},
+        status = "catalog",
+        summary = "Profession Trainer",
+        overrideNote = (type(ov) == "table" and ov.note) or entry.overrideNote,
+        overrideIgnored = (type(ov) == "table" and ov.ignored == true) or false,
+    }
+
+    local isSecondary = { Cooking = true, Fishing = true, ["First Aid"] = true }
+    local seenTierKey = {}
+    if type(entry.tiers) == "table" then
+        for _, t in ipairs(entry.tiers) do
+            if type(t) == "table" and t.profession then
+                local tk = tostring(t.profession) .. ":" .. tostring(t.tier)
+                if not seenTierKey[tk] then
+                    seenTierKey[tk] = true
+                    local curSkill = tonumber(playerProfs[t.profession])
+                    local minSk = tonumber(t.minSkill) or 0
+                    local maxSk = tonumber(t.maxSkill) or 300
+                    local reqLv = GetRequiredLevelForTier(t.profession, t.tier)
+                    local info = {
+                        profession = t.profession,
+                        tier = t.tier,
+                        minSkill = minSk,
+                        maxSkill = maxSk,
+                        reqLevel = reqLv,
+                        curSkill = curSkill,
+                    }
+
+                    if curSkill ~= nil then
+                        if curSkill >= maxSk then
+                            info.state = "maxed"
+                            info.note = string.format("%s %s — Maxed (%d/%d)", t.profession, t.tier, curSkill, maxSk)
+                            table.insert(result.maxedTiers, info)
+                        elseif curSkill >= minSk and playerLevel >= reqLv then
+                            info.state = "trainable"
+                            info.note = string.format("%s %s — Trainable now! (Skill %d, cap %d)", t.profession, t.tier, curSkill, maxSk)
+                            table.insert(result.trainableTiers, info)
+                        else
+                            info.state = "upcoming"
+                            if curSkill < minSk then
+                                info.note = string.format("%s %s — Upcoming (need Skill %d, have %d)", t.profession, t.tier, minSk, curSkill)
+                            else
+                                info.note = string.format("%s %s — Upcoming (need Lv %d, have Lv %d)", t.profession, t.tier, reqLv, playerLevel)
+                            end
+                            table.insert(result.upcomingTiers, info)
+                        end
+                    else
+                        if t.tier == "Apprentice" and playerLevel >= reqLv and (isSecondary[t.profession] or primaryCount < 2) then
+                            info.state = "learnable_new"
+                            info.note = string.format("%s Apprentice — Can learn new profession (Lv %d+)", t.profession, reqLv)
+                            table.insert(result.trainableTiers, info)
+                        else
+                            info.state = "other"
+                            info.note = string.format("%s %s (Skill %d-%d, Lv %d+)", t.profession, t.tier, minSk, maxSk, reqLv)
+                            table.insert(result.otherTiers, info)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Check live-scanned trainer services (from TRAINER_SHOW / TRAINER_UPDATE) + local SavedVariables overrides
+    local trainerDB = GetTrainerCatalogDB()
+    local savedNpc = trainerDB[entry.key] or trainerDB[SafeTrimLower(entry.name)]
+    local charScan = GetCharTrainerScanDB(playerName)
+    local charNpcScan = charScan and (charScan[entry.key] or charScan[SafeTrimLower(entry.name)]) or nil
+    local serviceList = {}
+    if type(charNpcScan) == "table" and type(charNpcScan.services) == "table" then
+        for _, svc in ipairs(charNpcScan.services) do table.insert(serviceList, svc) end
+    elseif type(savedNpc) == "table" and type(savedNpc.services) == "table" then
+        for _, svc in ipairs(savedNpc.services) do table.insert(serviceList, svc) end
+    end
+    if type(ov) == "table" and type(ov.extraTrainings) == "table" then
+        for _, svc in ipairs(ov.extraTrainings) do table.insert(serviceList, svc) end
+    end
+
+    local VRA = NS and NS.VendorRecipeAlert
+    for _, svc in ipairs(serviceList) do
+        if type(svc) == "table" and type(svc.name) == "string" and svc.name ~= "" then
+            local alreadyKnown = (svc.status == "used")
+            if not alreadyKnown and VRA and type(VRA.GetCharRecipeStatus) == "function" then
+                local okK, st = pcall(VRA.GetCharRecipeStatus, VRA, playerName, svc.name, svc.spellID, svc.itemID, svc.prof)
+                if okK and st == "known" then alreadyKnown = true end
+            end
+            if not alreadyKnown then
+                local locLabel = nil
+                if C and type(C.GetOwnedItemLocation) == "function" then
+                    local okL, _, _, loc = pcall(C.GetOwnedItemLocation, playerName, svc.itemID, svc.name)
+                    if okL and type(loc) == "string" and loc ~= "" then locLabel = loc end
+                end
+                if locLabel then
+                    table.insert(result.ownedBooks, { name = svc.name, locLabel = locLabel, reqSkill = svc.reqSkill, prof = svc.prof })
+                elseif svc.status == "available" or svc.status == nil then
+                    table.insert(result.availableServices, svc)
+                end
+            end
+        end
+    end
+
+    if result.overrideIgnored then
+        result.status = "catalog"
+        result.summary = "Ignored via local override"
+    elseif #result.availableServices > 0 then
+        result.status = "trainable"
+        result.summary = string.format("%d trainable skill%s available", #result.availableServices, (#result.availableServices == 1) and "" or "s")
+    elseif #result.trainableTiers > 0 then
+        result.status = "trainable"
+        result.summary = result.trainableTiers[1].note or "Training available"
+    elseif #result.ownedBooks > 0 then
+        result.status = "owned"
+        result.summary = string.format("%d training book%s owned in Bag/Bank", #result.ownedBooks, (#result.ownedBooks == 1) and "" or "s")
+    elseif #result.upcomingTiers > 0 then
+        result.status = "upcoming"
+        result.summary = result.upcomingTiers[1].note or "Upcoming training tier"
+    elseif #result.maxedTiers > 0 then
+        result.status = "known"
+        result.summary = "Profession tier already surpassed"
+    else
+        result.status = "catalog"
+        local pNames = {}
+        if type(entry.professions) == "table" then
+            for p in pairs(entry.professions) do table.insert(pNames, p) end
+        end
+        table.sort(pNames)
+        result.summary = (#pNames > 0) and (table.concat(pNames, ", ") .. " Trainer") or "Profession Trainer"
+    end
+
+    MP.analysisCache[entry.key] = result
+
+    if type(opts) == "table" and opts.triggerAlert and not result.overrideIgnored then
+        local actionable = (#result.availableServices > 0) or (#result.trainableTiers > 0)
+        if actionable then
+            local cfg = MP:GetConfig()
+            local now = SafeTime()
+            local lastAlert = MP.rangeAlertCooldowns[entry.key] or 0
+            if cfg.minimapAlerts and not MP.mutedKeys[entry.key] and (now - lastAlert) >= MP.RANGE_ALERT_COOLDOWN then
+                MP.rangeAlertCooldowns[entry.key] = now
+                MP:ShowTrainerRangeAlert(entry, result)
+            end
+        end
+    end
+
+    return result
+end
+
+function MP:AnalyzeEntry(entry, opts)
+    if type(entry) ~= "table" then return nil end
+    if entry.kind == "vendor" then
+        return MP:AnalyzeVendorEntry(entry, opts)
+    else
+        return MP:AnalyzeTrainerEntry(entry, opts)
+    end
+end
+
+-- ============================================================
+-- LIVE TRAINER WINDOW SCANNER (TRAINER_SHOW / TRAINER_UPDATE)
+-- Pure read-only inspection (zero auto-training)
+-- ============================================================
+function MP:ScanOpenTrainer()
+    if type(GetNumTrainerServices) ~= "function" or type(GetTrainerServiceInfo) ~= "function" then return end
+    local okNum, num = pcall(GetNumTrainerServices)
+    if not okNum or type(num) ~= "number" or num <= 0 then return end
+
+    local unit = (UnitExists and UnitExists("npc")) and "npc" or "target"
+    local npcName = nil
+    if UnitName and UnitExists then
+        local okE, ex = pcall(UnitExists, unit)
+        if okE and ex then
+            local okN, n = pcall(UnitName, unit)
+            if okN and type(n) == "string" and (not C or not C.IsSecret or not C.IsSecret(n)) then
+                npcName = n
+            end
+        end
+    end
+    local npcID = nil
+    if type(UnitGUID) == "function" then
+        local okG, guid = pcall(UnitGUID, unit)
+        if okG and type(guid) == "string" then
+            npcID = ExtractNPCIDFromGUID(guid)
+        end
+    end
+
+    local mapID, px, py, zoneName = MP:GetPlayerMapContext()
+    local services = {}
+    for i = 1, num do
+        local okI, sName, sSubText, sCategory = pcall(GetTrainerServiceInfo, i)
+        if okI and type(sName) == "string" and sName ~= "" and sCategory ~= "header" then
+            local reqSkill = nil
+            local reqProf = nil
+            if type(GetTrainerServiceSkillReq) == "function" then
+                local okSk, skName, skRank = pcall(GetTrainerServiceSkillReq, i)
+                if okSk and type(skName) == "string" and skName ~= "" then
+                    reqProf = skName
+                    reqSkill = tonumber(skRank)
+                end
+            end
+            table.insert(services, {
+                name = sName,
+                subText = type(sSubText) == "string" and sSubText or nil,
+                status = tostring(sCategory or "available"),
+                prof = reqProf,
+                reqSkill = reqSkill,
+            })
+        end
+    end
+
+    -- Match catalog entry or save under normalized trainer name
+    local matchedEntry = nil
+    if npcID and MP.entriesByNpcID[npcID] and MP.entriesByNpcID[npcID].kind == "trainer" then
+        matchedEntry = MP.entriesByNpcID[npcID]
+    elseif npcName then
+        local cands = MP.entriesByName[SafeTrimLower(npcName)]
+        if type(cands) == "table" then
+            for _, cand in ipairs(cands) do
+                if cand.kind == "trainer" and (not zoneName or EntryMatchesMap(cand, mapID, zoneName)) then
+                    matchedEntry = cand
+                    break
+                end
+            end
+            matchedEntry = matchedEntry or cands[1]
+        end
+    end
+
+    local storeKey = (matchedEntry and matchedEntry.key) or SafeTrimLower(npcName or "trainer")
+    local trainerDB = GetTrainerCatalogDB()
+    trainerDB[storeKey] = {
+        npcID = npcID,
+        name = npcName or (matchedEntry and matchedEntry.name) or "Trainer",
+        zone = zoneName or (matchedEntry and matchedEntry.zone) or "Unknown Zone",
+        mapID = mapID,
+        x = px or (matchedEntry and matchedEntry.x),
+        y = py or (matchedEntry and matchedEntry.y),
+        lastSeen = SafeTime(),
+        services = services,
+    }
+    local charScan = GetCharTrainerScanDB()
+    charScan[storeKey] = {
+        scannedAt = SafeTime(),
+        services = services,
+    }
+
+    if matchedEntry then
+        matchedEntry.sighted = true
+        matchedEntry.lastSeen = SafeTime()
+        if npcID and not matchedEntry.npcID then
+            matchedEntry.npcID = npcID
+            MP.entriesByNpcID[npcID] = matchedEntry
+        end
+        MP:AnalyzeTrainerEntry(matchedEntry, { source = "trainer_open", triggerAlert = false })
+        MP:RefreshAllPins()
+    end
+end
+
+-- ============================================================
+-- COMPACT VISUAL GUIDANCE BANNER FOR TRAINERS IN MINIMAP RANGE
+-- (100% TOS-compliant: visual guidance + manual waypoint only)
+-- ============================================================
+function MP:ShowTrainerRangeAlert(entry, analysis)
+    if type(entry) ~= "table" or type(analysis) ~= "table" then return end
+    local f = MP.trainerAlertFrame
+    if not f then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        f = CreateFrame("Frame", "WOWEngineTrainerRangeAlert", UIParent, template)
+        f:SetSize(350, 118)
+        f:SetPoint("TOP", UIParent, "TOP", 0, -142)
+        f:SetFrameStrata("DIALOG")
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        f:SetClampedToScreen(true)
+        ApplyBlueGoldBackdrop(f, 0.96)
+        if UISpecialFrames then table.insert(UISpecialFrames, "WOWEngineTrainerRangeAlert") end
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 12, -10)
+        title:SetPoint("TOPRIGHT", -32, -10)
+        title:SetJustifyH("LEFT")
+        f.title = title
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetSize(22, 22)
+        closeBtn:SetPoint("TOPRIGHT", -3, -3)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+        body:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -32)
+        body:SetJustifyH("LEFT")
+        body:SetHeight(42)
+        f.body = body
+
+        local pinBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        pinBtn:SetSize(112, 22)
+        pinBtn:SetPoint("BOTTOMLEFT", 12, 10)
+        FitButtonText(pinBtn, "Pin Waypoint", 6)
+        f.pinBtn = pinBtn
+
+        local muteBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        muteBtn:SetSize(112, 22)
+        muteBtn:SetPoint("LEFT", pinBtn, "RIGHT", 8, 0)
+        FitButtonText(muteBtn, "Mute Session", 6)
+        f.muteBtn = muteBtn
+
+        local okBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        okBtn:SetSize(84, 22)
+        okBtn:SetPoint("BOTTOMRIGHT", -12, 10)
+        FitButtonText(okBtn, "Dismiss", 6)
+        okBtn:SetScript("OnClick", function() f:Hide() end)
+
+        MP.trainerAlertFrame = f
+    end
+
+    f.title:SetText(string.format("|cff00aeffTrainer Nearby:|r |cffffd100%s|r", tostring(entry.name or "Trainer")))
+    local lines = {}
+    if #analysis.availableServices > 0 then
+        table.insert(lines, string.format("|cff00ff00%d trainable skill(s) ready|r at %s (%.1f, %.1f)",
+            #analysis.availableServices, tostring(entry.zone or ""), tonumber(entry.x) or 0, tonumber(entry.y) or 0))
+    end
+    for i = 1, math.min(2, #analysis.trainableTiers) do
+        table.insert(lines, "|cffffd100•|r " .. tostring(analysis.trainableTiers[i].note or ""))
+    end
+    if #lines == 0 then
+        table.insert(lines, tostring(analysis.summary or "Training available nearby."))
+    end
+    f.body:SetText(table.concat(lines, "\n"))
+
+    f.pinBtn:SetScript("OnClick", function()
+        if NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" then
+            NS.WaveTracker:PlaceMapPin(entry.mapID, entry.x, entry.y, entry.zone,
+                entry.name .. " (Trainer)", "|cffffd100" .. entry.name .. "|r")
+        end
+    end)
+    f.muteBtn:SetScript("OnClick", function()
+        MP.mutedKeys[entry.key] = true
+        f:Hide()
+    end)
+
+    f:Show()
+    f:Raise()
+end
+
+-- ============================================================
+-- MINIMAP-RANGE CHECKER + UNIT (NAMEPLATE/TARGET/MOUSEOVER) SCAN
+-- ============================================================
+function MP:CheckUnitNPC(unit, sourceTag)
+    if type(unit) ~= "string" or unit == "" or type(UnitExists) ~= "function" then return end
+    local okEx, exists = pcall(UnitExists, unit)
+    if not okEx or not exists then return end
+    if type(UnitIsPlayer) == "function" then
+        local okPl, isPl = pcall(UnitIsPlayer, unit)
+        if okPl and isPl then return end
+    end
+
+    local npcID = nil
+    if type(UnitGUID) == "function" then
+        local okG, guid = pcall(UnitGUID, unit)
+        if okG and type(guid) == "string" then
+            npcID = ExtractNPCIDFromGUID(guid)
+        end
+    end
+    local unitName = nil
+    if type(UnitName) == "function" then
+        local okN, raw = pcall(UnitName, unit)
+        if okN and type(raw) == "string" and (not C or not C.IsSecret or not C.IsSecret(raw)) then
+            unitName = raw
+        end
+    end
+
+    local mapID, _, _, zoneName = MP:GetPlayerMapContext()
+    local matched = nil
+    if npcID and MP.entriesByNpcID[npcID] then
+        matched = MP.entriesByNpcID[npcID]
+    elseif unitName and unitName ~= "" then
+        local cands = MP.entriesByName[SafeTrimLower(unitName)]
+        if type(cands) == "table" then
+            for _, cand in ipairs(cands) do
+                if EntryMatchesMap(cand, mapID, zoneName) then
+                    matched = cand
+                    break
+                end
+            end
+            matched = matched or cands[1]
+        end
+    end
+
+    if matched then
+        matched.sighted = true
+        matched.lastSeen = SafeTime()
+        MP:AnalyzeEntry(matched, { source = sourceTag or "unit", unit = unit, triggerAlert = (matched.kind == "trainer") })
+        MP:RefreshAllPins()
+    end
+end
+
+function MP:RunMinimapRangeScan(forceAnalyze)
+    local cfg = MP:GetConfig()
+    if not cfg.minimapRangeAnalysis and not forceAnalyze then return 0 end
+
+    local mapID, px, py, zoneName = MP:GetPlayerMapContext()
+    if not mapID and not zoneName then return 0 end
+    if type(px) ~= "number" or type(py) ~= "number" then return 0 end
+
+    local rangeYards = tonumber(cfg.minimapRangeYards) or 120
+    local inRangeCount = 0
+    local newlyEntered = false
+
+    for _, entry in ipairs(MP.entries) do
+        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName) then
+            local dist = MP:ComputeDistanceYards(mapID, px, py, entry)
+            entry.lastDistYards = dist
+            if dist and dist <= rangeYards then
+                inRangeCount = inRangeCount + 1
+                local wasInRange = (MP.inRangeNow[entry.key] == true)
+                MP.inRangeNow[entry.key] = true
+                if forceAnalyze or not wasInRange or not MP.analysisCache[entry.key] then
+                    newlyEntered = true
+                    MP:AnalyzeEntry(entry, {
+                        source = "minimap_range",
+                        triggerAlert = (not wasInRange) or (forceAnalyze == true),
+                    })
+                end
+            else
+                MP.inRangeNow[entry.key] = nil
+            end
+        else
+            entry.lastDistYards = nil
+            MP.inRangeNow[entry.key] = nil
+        end
+    end
+
+    if newlyEntered or forceAnalyze then
+        MP:RefreshAllPins()
+        if MP.controlFrame and MP.controlFrame:IsShown() then
+            pcall(MP.RefreshControlWindow, MP)
+        end
+    end
+    return inRangeCount
+end
+
+-- ============================================================
+-- PIN TOOLTIP & VISUAL STYLING (SHARED BY WORLD MAP & MINIMAP)
+-- ============================================================
+local function GetPinVisualStyle(entry, analysis)
+    local isVendor = (entry.kind == "vendor")
+    local icon = isVendor and 134939 or 133741 -- Scroll (Vendor) / Book (Trainer)
+    local st = (type(analysis) == "table" and analysis.status) or "catalog"
+    local r, g, b = 0.25, 0.72, 1.0 -- Blizzard blue (catalog / always-on)
+    if st == "actionable" or st == "trainable" then
+        r, g, b = 1.0, 0.82, 0.10 -- Bright Blizzard gold
+    elseif st == "owned" or st == "upcoming" then
+        r, g, b = 0.20, 0.90, 0.92 -- Bright cyan
+    elseif st == "known" then
+        r, g, b = 0.22, 0.88, 0.35 -- Crisp green
+    end
+    return icon, r, g, b, st
+end
+
+local function PopulatePinTooltip(pinBtn, entry)
+    if not GameTooltip or type(entry) ~= "table" then return end
+    local analysis = MP:AnalyzeEntry(entry, { source = "tooltip", triggerAlert = false })
+    GameTooltip:SetOwner(pinBtn, "ANCHOR_RIGHT")
+    local kindTag = (entry.kind == "vendor") and "|cffffd100[Recipe Vendor]|r" or "|cff00aeff[Profession Trainer]|r"
+    GameTooltip:AddLine(string.format("%s %s", tostring(entry.name or "NPC"), kindTag), 1, 1, 1)
+
+    local sub = entry.subzone and (entry.zone .. " — " .. entry.subzone) or tostring(entry.zone or "")
+    local distTxt = entry.lastDistYards and string.format("  |cff00ff00(%.0f yd)|r", entry.lastDistYards) or ""
+    GameTooltip:AddLine(string.format("%s (%.1f, %.1f)  •  %s%s", sub, tonumber(entry.x) or 0, tonumber(entry.y) or 0, tostring(entry.faction or "Neutral"), distTxt), 0.78, 0.84, 0.92)
+
+    local inRange = (MP.inRangeNow[entry.key] == true)
+    local stateBadge = inRange and "|cff00ff00In Minimap Range (Analyzed)|r"
+        or (entry.sighted and "|cff00aeffVisited / Sighted|r" or "|cffaaaaaaAlways-On Catalog Pin|r")
+    GameTooltip:AddLine("Status: " .. stateBadge, 0.9, 0.9, 0.9)
+
+    if type(analysis) == "table" then
+        GameTooltip:AddLine(" ")
+        if entry.kind == "vendor" then
+            GameTooltip:AddLine("Recipe Analysis: " .. tostring(analysis.summary or ""), 1.0, 0.84, 0.2)
+            local shown = 0
+            for _, item in ipairs(analysis.allItems or {}) do
+                if shown >= 10 then
+                    GameTooltip:AddLine(string.format("  ...and %d more", #analysis.allItems - shown), 0.7, 0.7, 0.7)
+                    break
+                end
+                shown = shown + 1
+                local tag
+                local cr, cg, cb = 0.85, 0.85, 0.85
+                if item.status == "known" then
+                    tag = "|cff00ff00[Known]|r"
+                    cr, cg, cb = 0.65, 0.95, 0.65
+                elseif item.ownedLoc then
+                    tag = "|cff33dddd[In " .. item.ownedLoc .. "]|r"
+                    cr, cg, cb = 0.65, 0.95, 1.0
+                elseif item.status == "unknown" and item.hasProf then
+                    tag = "|cffffd100[Missing]|r"
+                    cr, cg, cb = 1.0, 0.94, 0.70
+                elseif item.status == "ignored" then
+                    tag = "|cff888888[Ignored]|r"
+                    cr, cg, cb = 0.6, 0.6, 0.6
+                else
+                    tag = item.hasProf and "|cffaaaaaa[Unscanned]|r" or "|cff777777[Other Prof]|r"
+                end
+                local notePart = (type(item.skillNote) == "string" and item.skillNote ~= "") and (" — " .. item.skillNote) or ""
+                GameTooltip:AddLine(string.format("  %s %s%s", tag, tostring(item.rec.name or ""), notePart), cr, cg, cb)
+            end
+        else
+            GameTooltip:AddLine("Training Analysis: " .. tostring(analysis.summary or ""), 0.4, 0.82, 1.0)
+            for _, tInfo in ipairs(analysis.trainableTiers or {}) do
+                GameTooltip:AddLine("  |cff00ff00•|r " .. tostring(tInfo.note or ""), 0.8, 1.0, 0.8)
+            end
+            for _, tInfo in ipairs(analysis.upcomingTiers or {}) do
+                GameTooltip:AddLine("  |cff33dddd•|r " .. tostring(tInfo.note or ""), 0.75, 0.95, 1.0)
+            end
+            for _, tInfo in ipairs(analysis.maxedTiers or {}) do
+                GameTooltip:AddLine("  |cff88aa88•|r " .. tostring(tInfo.note or ""), 0.65, 0.85, 0.65)
+            end
+            for _, tInfo in ipairs(analysis.otherTiers or {}) do
+                GameTooltip:AddLine("  |cffaaaaaa•|r " .. tostring(tInfo.note or ""), 0.72, 0.72, 0.76)
+            end
+            if #(analysis.availableServices or {}) > 0 then
+                GameTooltip:AddLine(string.format("  |cffffd100Live Trainer Scan:|r %d trainable spell(s) available", #analysis.availableServices), 1, 0.9, 0.4)
+            end
+            if #(analysis.ownedBooks or {}) > 0 then
+                for _, bk in ipairs(analysis.ownedBooks) do
+                    GameTooltip:AddLine(string.format("  |cff33dddd• Owned in %s:|r %s", tostring(bk.locLabel), tostring(bk.name)), 0.7, 0.95, 1.0)
+                end
+            end
+        end
+
+        if type(analysis.overrideNote) == "string" and analysis.overrideNote ~= "" then
+            GameTooltip:AddLine("Local Override Note: " .. analysis.overrideNote, 0.95, 0.80, 0.30)
+        end
+    end
+
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("|cff00ff00Left-Click:|r Place Waypoint & Analyze   |   |cffffd100Right-Click:|r Pin Options", 0.7, 0.8, 0.95)
+    GameTooltip:Show()
+end
+
+local function CreatePinButton(parent, size)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(size, size)
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+    local ring = btn:CreateTexture(nil, "BACKGROUND")
+    ring:SetPoint("TOPLEFT", -2, 2)
+    ring:SetPoint("BOTTOMRIGHT", 2, -2)
+    ring:SetTexture("Interface\\Buttons\\WHITE8x8")
+    btn.ring = ring
+
+    local tex = btn:CreateTexture(nil, "ARTWORK")
+    tex:SetAllPoints(btn)
+    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    btn.icon = tex
+
+    local badge = btn:CreateTexture(nil, "OVERLAY")
+    badge:SetSize(math.max(5, math.floor(size * 0.36)), math.max(5, math.floor(size * 0.36)))
+    badge:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 2, 2)
+    badge:SetTexture("Interface\\Buttons\\WHITE8x8")
+    btn.badge = badge
+
+    btn:SetScript("OnEnter", function(self)
+        if self.entry then
+            pcall(PopulatePinTooltip, self, self.entry)
+        end
+    end)
+    btn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    btn:SetScript("OnClick", function(self, mouseBtn)
+        local e = self.entry
+        if not e then return end
+        if mouseBtn == "RightButton" then
+            MP:ToggleControlWindow()
+            return
+        end
+        MP:AnalyzeEntry(e, { source = "pin_click", triggerAlert = false })
+        if NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" then
+            local kindLbl = (e.kind == "vendor") and "Recipe Vendor" or "Profession Trainer"
+            NS.WaveTracker:PlaceMapPin(e.mapID, e.x, e.y, e.zone,
+                string.format("%s (%s)", e.name, kindLbl),
+                string.format("|cffffd100%s|r (%s)", e.name, kindLbl))
+        end
+        MP:RefreshAllPins()
+    end)
+
+    return btn
+end
+
+local function StylePinButton(btn, entry)
+    local analysis = MP.analysisCache[entry.key]
+    local icon, r, g, b = GetPinVisualStyle(entry, analysis)
+    btn.entry = entry
+    btn.icon:SetTexture(icon)
+    btn.ring:SetVertexColor(r, g, b, 0.92)
+    btn.badge:SetVertexColor(r, g, b, 1.0)
+end
+
+-- ============================================================
+-- WORLD MAP PIN PROVIDER (NATIVE AddDataProvider + SAFE FALLBACK)
+-- ============================================================
+local function GetWorldMapCanvas()
+    if not WorldMapFrame then return nil end
+    if type(WorldMapFrame.GetCanvas) == "function" then
+        local ok, c = pcall(WorldMapFrame.GetCanvas, WorldMapFrame)
+        if ok and c then return c end
+    end
+    if WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child then
+        return WorldMapFrame.ScrollContainer.Child
+    end
+    return _G.WorldMapDetailFrame or _G.WorldMapButton or nil
+end
+
+local function GetViewedWorldMapIDAndZone()
+    local mapID, zoneName = nil, nil
+    if WorldMapFrame and type(WorldMapFrame.GetMapID) == "function" then
+        local ok, m = pcall(WorldMapFrame.GetMapID, WorldMapFrame)
+        if ok and type(m) == "number" and m > 0 then mapID = m end
+    end
+    if mapID and C_Map and type(C_Map.GetMapInfo) == "function" then
+        local okI, info = pcall(C_Map.GetMapInfo, mapID)
+        if okI and type(info) == "table" and type(info.name) == "string" then
+            zoneName = info.name
+        end
+    end
+    return mapID, zoneName
+end
+
+function MP:HideWorldPins()
+    for _, btn in ipairs(MP.worldPinPool) do
+        btn:Hide()
+        btn.entry = nil
+    end
+end
+
+function MP:RefreshWorldMapPins()
+    MP:HideWorldPins()
+    local cfg = MP:GetConfig()
+    if not cfg.showWorldPins then return end
+    if not WorldMapFrame or not (WorldMapFrame.IsShown and WorldMapFrame:IsShown()) then return end
+
+    local canvas = GetWorldMapCanvas()
+    if not canvas then return end
+    local cw = (canvas.GetWidth and canvas:GetWidth()) or 0
+    local ch = (canvas.GetHeight and canvas:GetHeight()) or 0
+    if cw <= 10 or ch <= 10 then return end
+
+    local mapID, zoneName = GetViewedWorldMapIDAndZone()
+    if not mapID and not zoneName then return end
+
+    local canvasScale = 1
+    if WorldMapFrame.GetCanvasScale then
+        local okS, sc = pcall(WorldMapFrame.GetCanvasScale, WorldMapFrame)
+        if okS and type(sc) == "number" and sc > 0.1 then canvasScale = sc end
+    end
+    local pinScale = math.max(0.65, math.min(1.35, 1 / canvasScale))
+
+    local used = 0
+    for _, entry in ipairs(MP.entries) do
+        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName)
+            and tonumber(entry.x) and tonumber(entry.y) then
+            used = used + 1
+            local btn = MP.worldPinPool[used]
+            if not btn then
+                btn = CreatePinButton(canvas, 16)
+                btn:SetFrameStrata("HIGH")
+                btn:SetFrameLevel(200)
+                MP.worldPinPool[used] = btn
+            elseif btn:GetParent() ~= canvas then
+                btn:SetParent(canvas)
+            end
+            if not MP.analysisCache[entry.key] then
+                MP:AnalyzeEntry(entry, { source = "worldmap", triggerAlert = false })
+            end
+            StylePinButton(btn, entry)
+            btn:SetScale(pinScale)
+            btn:ClearAllPoints()
+            local px = (tonumber(entry.x) / 100) * cw
+            local py = -((tonumber(entry.y) / 100) * ch)
+            btn:SetPoint("CENTER", canvas, "TOPLEFT", px, py)
+            btn:Show()
+        end
+    end
+end
+
+function MP:AttachWorldMapProvider()
+    if not WorldMapFrame or MP.worldProvider then return end
+
+    local provider = (type(CreateFromMixins) == "function" and type(MapCanvasDataProviderMixin) == "table")
+        and CreateFromMixins(MapCanvasDataProviderMixin) or {}
+
+    function provider:RemoveAllData()
+        pcall(MP.HideWorldPins, MP)
+    end
+    function provider:RefreshAllData()
+        pcall(MP.RefreshWorldMapPins, MP)
+    end
+    function provider:OnMapChanged()
+        pcall(MP.RefreshWorldMapPins, MP)
+    end
+    function provider:OnShow()
+        pcall(MP.RefreshWorldMapPins, MP)
+    end
+    function provider:OnHide()
+        pcall(MP.HideWorldPins, MP)
+    end
+    function provider:OnCanvasScaleChanged()
+        pcall(MP.RefreshWorldMapPins, MP)
+    end
+
+    MP.worldProvider = provider
+
+    if type(WorldMapFrame.AddDataProvider) == "function" then
+        pcall(WorldMapFrame.AddDataProvider, WorldMapFrame, provider)
+    else
+        pcall(function()
+            WorldMapFrame:HookScript("OnShow", function() MP:RefreshWorldMapPins() end)
+            WorldMapFrame:HookScript("OnHide", function() MP:HideWorldPins() end)
+        end)
+    end
+
+    -- Small non-overlapping World Map toggle button docked cleanly at bottom-left of WorldMapFrame
+    if not MP.worldToggleBtn then
+        local btn = CreateFrame("Button", "WOWEngineWorldMapPinsBtn", WorldMapFrame, "UIPanelButtonTemplate")
+        btn:SetSize(108, 22)
+        btn:SetFrameStrata("HIGH")
+        btn:SetFrameLevel(300)
+        btn:SetPoint("BOTTOMLEFT", WorldMapFrame, "BOTTOMLEFT", 12, 8)
+        FitButtonText(btn, "WOWEngine Pins", 6)
+        btn:SetScript("OnClick", function()
+            MP:ToggleControlWindow()
+        end)
+        btn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("|cff00aeffWOWEngine|r |cffffd100Map & Minimap Pins|r")
+            GameTooltip:AddLine("Click to toggle always-on Vendor & Trainer pins and inspect minimap-range analysis.", 0.85, 0.9, 1.0, true)
+            GameTooltip:Show()
+        end)
+        btn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        MP.worldToggleBtn = btn
+    end
+end
+
+-- ============================================================
+-- MINIMAP PIN OVERLAY (ROTATING & STATIC MINIMAP SAFE)
+-- ============================================================
+local function GetMinimapRadiusYards()
+    local zoom = 0
+    if Minimap and type(Minimap.GetZoom) == "function" then
+        local okZ, z = pcall(Minimap.GetZoom, Minimap)
+        if okZ and type(z) == "number" then zoom = z end
+    end
+    local indoor = false
+    if type(IsIndoors) == "function" then
+        local okI, res = pcall(IsIndoors)
+        if okI and res then indoor = true end
+    end
+    local tbl = indoor and MINIMAP_RADIUS_INDOOR or MINIMAP_RADIUS_OUTDOOR
+    return tbl[zoom] or 140
+end
+
+function MP:HideMinimapPins()
+    for _, btn in ipairs(MP.minimapPinPool) do
+        btn:Hide()
+        btn.entry = nil
+    end
+end
+
+function MP:RefreshMinimapPins()
+    if not Minimap or not (Minimap.IsShown and Minimap:IsShown()) then
+        MP:HideMinimapPins()
+        return
+    end
+    local cfg = MP:GetConfig()
+    if not cfg.showMinimapPins then
+        MP:HideMinimapPins()
+        return
+    end
+
+    local mapID, px, py, zoneName = MP:GetPlayerMapContext()
+    if type(px) ~= "number" or type(py) ~= "number" or (not mapID and not zoneName) then
+        MP:HideMinimapPins()
+        return
+    end
+
+    local mmW = (Minimap.GetWidth and Minimap:GetWidth()) or 140
+    local mmH = (Minimap.GetHeight and Minimap:GetHeight()) or 140
+    local mmRadiusPx = (math.min(mmW, mmH) * 0.5) - 6
+    if mmRadiusPx < 20 then mmRadiusPx = 60 end
+    local viewRadiusYards = GetMinimapRadiusYards()
+
+    local rotate = false
+    if type(GetCVar) == "function" then
+        local okR, rotVal = pcall(GetCVar, "rotateMinimap")
+        if okR and (rotVal == "1" or rotVal == 1 or rotVal == true) then rotate = true end
+    end
+    local sinF, cosF = 0, 1
+    if rotate and type(GetPlayerFacing) == "function" then
+        local okF, facing = pcall(GetPlayerFacing)
+        if okF and type(facing) == "number" then
+            sinF = math.sin(facing)
+            cosF = math.cos(facing)
+        end
+    end
+
+    local used = 0
+    for _, entry in ipairs(MP.entries) do
+        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName) then
+            local distYards, dxYards, dyYards = MP:ComputeDistanceYards(mapID, px, py, entry)
+            if distYards and dxYards and dyYards then
+                entry.lastDistYards = distYards
+                local rx, ry = dxYards, dyYards
+                if rotate then
+                    rx = (dxYards * cosF) - (dyYards * sinF)
+                    ry = (dxYards * sinF) + (dyYards * cosF)
+                end
+                local scalePxPerYd = mmRadiusPx / viewRadiusYards
+                local offX = rx * scalePxPerYd
+                local offY = ry * scalePxPerYd
+                local distPx = math.sqrt((offX * offX) + (offY * offY))
+                local isEdge = false
+                if distPx > mmRadiusPx then
+                    local clamp = mmRadiusPx / distPx
+                    offX = offX * clamp
+                    offY = offY * clamp
+                    isEdge = true
+                end
+
+                used = used + 1
+                local btn = MP.minimapPinPool[used]
+                if not btn then
+                    btn = CreatePinButton(Minimap, 12)
+                    btn:SetFrameStrata("MEDIUM")
+                    btn:SetFrameLevel(15)
+                    MP.minimapPinPool[used] = btn
+                end
+                if not MP.analysisCache[entry.key] then
+                    MP:AnalyzeEntry(entry, { source = "minimap", triggerAlert = false })
+                end
+                StylePinButton(btn, entry)
+                btn:SetAlpha(isEdge and 0.62 or 0.96)
+                btn:ClearAllPoints()
+                btn:SetPoint("CENTER", Minimap, "CENTER", offX, offY)
+                btn:Show()
+            end
+        end
+    end
+
+    for i = used + 1, #MP.minimapPinPool do
+        MP.minimapPinPool[i]:Hide()
+        MP.minimapPinPool[i].entry = nil
+    end
+end
+
+function MP:RefreshAllPins()
+    pcall(MP.RefreshWorldMapPins, MP)
+    pcall(MP.RefreshMinimapPins, MP)
+end
+
+function MP:RebuildAndRefreshAll()
+    MP.analysisCache = {}
+    MP:BuildEntries()
+    MP:RunMinimapRangeScan(false)
+    MP:RefreshAllPins()
+    if MP.controlFrame and MP.controlFrame:IsShown() then
+        pcall(MP.RefreshControlWindow, MP)
+    end
+end
+
+-- ============================================================
+-- STANDALONE BLIZZARD BLUE & GOLD PIN TOGGLES & RANGE WINDOW
+-- ============================================================
+local function CreatePinCheckbox(parent, label, getFn, setFn)
+    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    cb:SetSize(22, 22)
+    local txt = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    txt:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+    txt:SetWidth(210)
+    txt:SetJustifyH("LEFT")
+    txt:SetText(label)
+    cb.labelText = txt
+    cb:SetScript("OnClick", function(self)
+        setFn(self:GetChecked() and true or false)
+        MP:RefreshAllPins()
+        if MP.controlFrame and MP.controlFrame:IsShown() then
+            MP:RefreshControlWindow()
+        end
+    end)
+    function cb:Refresh()
+        self:SetChecked(getFn() and true or false)
+    end
+    return cb
+end
+
+function MP:RefreshControlWindow()
+    local f = MP.controlFrame
+    if not f then return end
+    local cfg = MP:GetConfig()
+
+    for _, cb in ipairs(f.checkboxes or {}) do
+        cb:Refresh()
+    end
+
+    local mapID, px, py, zoneName = MP:GetPlayerMapContext()
+    local rangeYards = tonumber(cfg.minimapRangeYards) or 120
+    local zoneEntries = {}
+    local totalVendors, totalTrainers = 0, 0
+    for _, entry in ipairs(MP.entries) do
+        if entry.kind == "vendor" then totalVendors = totalVendors + 1 else totalTrainers = totalTrainers + 1 end
+        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName) then
+            local dist = (px and py) and MP:ComputeDistanceYards(mapID, px, py, entry) or nil
+            entry.lastDistYards = dist
+            if not MP.analysisCache[entry.key] then
+                MP:AnalyzeEntry(entry, { source = "control_ui", triggerAlert = false })
+            end
+            table.insert(zoneEntries, entry)
+        end
+    end
+
+    table.sort(zoneEntries, function(a, b)
+        local da = a.lastDistYards or 999999
+        local db = b.lastDistYards or 999999
+        if math.abs(da - db) > 0.5 then return da < db end
+        return tostring(a.name) < tostring(b.name)
+    end)
+
+    f.subtitle:SetText(string.format("Catalog: |cffffd100%d Vendors|r • |cff00aeff%d Trainers|r  |  Zone: |cff00ff00%s|r (Range: %d yd)",
+        totalVendors, totalTrainers, tostring(zoneName or "Unknown"), rangeYards))
+
+    local maxRows = 7
+    for i = 1, maxRows do
+        local row = f.rows[i]
+        local entry = zoneEntries[i]
+        if entry then
+            local analysis = MP.analysisCache[entry.key]
+            local inRange = (entry.lastDistYards ~= nil and entry.lastDistYards <= rangeYards)
+            local kindTag = (entry.kind == "vendor") and "|cffffd100[V]|r" or "|cff00aeff[T]|r"
+            local distStr = entry.lastDistYards and string.format("%.0fyd", entry.lastDistYards) or "--"
+            local rangeCol = inRange and "|cff00ff00" or "|cffaaaaaa"
+            row.nameTxt:SetText(string.format("%s %s %s(%s)|r", kindTag, tostring(entry.name), rangeCol, distStr))
+            row.statTxt:SetText(tostring((analysis and analysis.summary) or "Always-On Pin"))
+            row.pinBtn:SetScript("OnClick", function()
+                if NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" then
+                    NS.WaveTracker:PlaceMapPin(entry.mapID, entry.x, entry.y, entry.zone, entry.name, "|cffffd100" .. entry.name .. "|r")
+                end
+            end)
+            row.scanBtn:SetScript("OnClick", function()
+                MP:AnalyzeEntry(entry, { source = "manual_scan", triggerAlert = true })
+                MP:RefreshAllPins()
+                MP:RefreshControlWindow()
+            end)
+            row:Show()
+        else
+            row:Hide()
+        end
+    end
+
+    if #zoneEntries == 0 then
+        f.emptyTxt:Show()
+    else
+        f.emptyTxt:Hide()
+    end
+end
+
+function MP:ToggleControlWindow()
+    local f = MP.controlFrame
+    if f and f:IsShown() then
+        f:Hide()
+        return
+    end
+
+    if not f then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        f = CreateFrame("Frame", "WOWEngineMapPinsFrame", UIParent, template)
+        f:SetSize(500, 408)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+        f:SetFrameStrata("DIALOG")
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        f:SetClampedToScreen(true)
+        ApplyBlueGoldBackdrop(f, 0.96)
+        if UISpecialFrames then table.insert(UISpecialFrames, "WOWEngineMapPinsFrame") end
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 14, -12)
+        title:SetText("|cff00aeffWOWEngine|r |cffffd100Map Pins & Minimap-Range Analyzer|r")
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetSize(24, 24)
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+        subtitle:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -34)
+        subtitle:SetJustifyH("LEFT")
+        f.subtitle = subtitle
+
+        local cbs = {}
+        local cbWorld = CreatePinCheckbox(f, "Show World Map Pins",
+            function() return MP:GetConfig().showWorldPins end,
+            function(v) MP:GetConfig().showWorldPins = v end)
+        cbWorld:SetPoint("TOPLEFT", 14, -56)
+        table.insert(cbs, cbWorld)
+
+        local cbMini = CreatePinCheckbox(f, "Show Minimap Pins",
+            function() return MP:GetConfig().showMinimapPins end,
+            function(v) MP:GetConfig().showMinimapPins = v end)
+        cbMini:SetPoint("TOPLEFT", 252, -56)
+        table.insert(cbs, cbMini)
+
+        local cbVend = CreatePinCheckbox(f, "Show All Recipe Vendors",
+            function() return MP:GetConfig().showVendors end,
+            function(v) MP:GetConfig().showVendors = v end)
+        cbVend:SetPoint("TOPLEFT", 14, -80)
+        table.insert(cbs, cbVend)
+
+        local cbTrain = CreatePinCheckbox(f, "Show All Profession Trainers",
+            function() return MP:GetConfig().showTrainers end,
+            function(v) MP:GetConfig().showTrainers = v end)
+        cbTrain:SetPoint("TOPLEFT", 252, -80)
+        table.insert(cbs, cbTrain)
+
+        local cbRange = CreatePinCheckbox(f, "Auto-Analyze in Minimap Range",
+            function() return MP:GetConfig().minimapRangeAnalysis end,
+            function(v) MP:GetConfig().minimapRangeAnalysis = v end)
+        cbRange:SetPoint("TOPLEFT", 14, -104)
+        table.insert(cbs, cbRange)
+
+        local cbAlerts = CreatePinCheckbox(f, "Show Range Guidance Alerts",
+            function() return MP:GetConfig().minimapAlerts end,
+            function(v) MP:GetConfig().minimapAlerts = v end)
+        cbAlerts:SetPoint("TOPLEFT", 252, -104)
+        table.insert(cbs, cbAlerts)
+
+        local cbOpp = CreatePinCheckbox(f, "Show Opposite Faction NPCs",
+            function() return MP:GetConfig().showOppositeFaction end,
+            function(v) MP:GetConfig().showOppositeFaction = v end)
+        cbOpp:SetPoint("TOPLEFT", 14, -128)
+        table.insert(cbs, cbOpp)
+
+        f.checkboxes = cbs
+
+        local listHdr = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        listHdr:SetPoint("TOPLEFT", 14, -158)
+        listHdr:SetText("|cffffd100Current Zone Vendors & Trainers (Closest First):|r")
+
+        local emptyTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        emptyTxt:SetPoint("TOPLEFT", 14, -184)
+        emptyTxt:SetText("|cffaaaaaaNo catalog vendors or trainers in this zone (open World Map to inspect all zones).|r")
+        emptyTxt:Hide()
+        f.emptyTxt = emptyTxt
+
+        f.rows = {}
+        for i = 1, 7 do
+            local row = CreateFrame("Frame", nil, f)
+            row:SetSize(472, 26)
+            row:SetPoint("TOPLEFT", 14, -180 - (i - 1) * 27)
+            local rbg = row:CreateTexture(nil, "BACKGROUND")
+            rbg:SetAllPoints(row)
+            if rbg.SetColorTexture then
+                rbg:SetColorTexture(0.06, 0.14, 0.28, (i % 2 == 0) and 0.55 or 0.30)
+            end
+
+            local nameTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            nameTxt:SetPoint("LEFT", 6, 0)
+            nameTxt:SetWidth(182)
+            nameTxt:SetJustifyH("LEFT")
+            if nameTxt.SetWordWrap then nameTxt:SetWordWrap(false) end
+            row.nameTxt = nameTxt
+
+            local statTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            statTxt:SetPoint("LEFT", nameTxt, "RIGHT", 6, 0)
+            statTxt:SetWidth(158)
+            statTxt:SetJustifyH("LEFT")
+            if statTxt.SetWordWrap then statTxt:SetWordWrap(false) end
+            row.statTxt = statTxt
+
+            local pinBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+            pinBtn:SetSize(50, 20)
+            pinBtn:SetPoint("RIGHT", -64, 0)
+            FitButtonText(pinBtn, "Pin", 4)
+            row.pinBtn = pinBtn
+
+            local scanBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+            scanBtn:SetSize(58, 20)
+            scanBtn:SetPoint("RIGHT", -4, 0)
+            FitButtonText(scanBtn, "Scan", 4)
+            row.scanBtn = scanBtn
+
+            row:Hide()
+            f.rows[i] = row
+        end
+
+        local scanNowBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        scanNowBtn:SetSize(140, 24)
+        scanNowBtn:SetPoint("BOTTOMLEFT", 14, 10)
+        FitButtonText(scanNowBtn, "Analyze Range Now", 6)
+        scanNowBtn:SetScript("OnClick", function()
+            local n = MP:RunMinimapRangeScan(true)
+            MP:RefreshControlWindow()
+            if NS and NS.Print then
+                NS:Print(string.format("Analyzed |cff00ff00%d|r vendor/trainer NPC(s) in minimap range.", n))
+            end
+        end)
+
+        local matrixBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        matrixBtn:SetSize(124, 24)
+        matrixBtn:SetPoint("LEFT", scanNowBtn, "RIGHT", 8, 0)
+        FitButtonText(matrixBtn, "Recipe Matrix", 6)
+        matrixBtn:SetScript("OnClick", function()
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
+                NS.VendorRecipeAlert:ToggleRecipeMatrix()
+            end
+        end)
+
+        local closeFootBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFootBtn:SetSize(84, 24)
+        closeFootBtn:SetPoint("BOTTOMRIGHT", -14, 10)
+        FitButtonText(closeFootBtn, "Close", 6)
+        closeFootBtn:SetScript("OnClick", function() f:Hide() end)
+
+        MP.controlFrame = f
+    end
+
+    MP:RefreshControlWindow()
+    f:Show()
+    f:Raise()
+end
+
+-- ============================================================
+-- INITIALIZATION, EVENT HANDLERS & THROTTLED UPDATE LOOPS
+-- ============================================================
+function MP:Init()
+    if MP.initialized then
+        MP:RebuildAndRefreshAll()
+        return
+    end
+    MP.initialized = true
+
+    MP:BuildEntries()
+    MP:AttachWorldMapProvider()
+    MP:RefreshAllPins()
+
+    -- Lightweight minimap pin position updater (0.15s throttle, zero work if hidden)
+    if not MP.minimapUpdateFrame then
+        local uf = CreateFrame("Frame")
+        local mmElapsed = 0
+        local rangeElapsed = 0
+        uf:SetScript("OnUpdate", function(_, dt)
+            mmElapsed = mmElapsed + (dt or 0)
+            if mmElapsed >= 0.18 then
+                mmElapsed = 0
+                local cfg = MP:GetConfig()
+                if cfg.showMinimapPins then
+                    pcall(MP.RefreshMinimapPins, MP)
+                end
+            end
+            rangeElapsed = rangeElapsed + (dt or 0)
+            if rangeElapsed >= 2.0 then
+                rangeElapsed = 0
+                local cfg = MP:GetConfig()
+                if cfg.minimapRangeAnalysis then
+                    pcall(MP.RunMinimapRangeScan, MP, false)
+                end
+            end
+        end)
+        MP.minimapUpdateFrame = uf
+    end
+
+    -- Event listener for zone changes, nameplate/target/mouseover, merchant/trainer, bags/skills
+    local ev = CreateFrame("Frame")
+    local evList = {
+        "PLAYER_ENTERING_WORLD",
+        "ZONE_CHANGED_NEW_AREA",
+        "ZONE_CHANGED",
+        "ZONE_CHANGED_INDOORS",
+        "NAME_PLATE_UNIT_ADDED",
+        "UNIT_NAME_UPDATE",
+        "PLAYER_TARGET_CHANGED",
+        "UPDATE_MOUSEOVER_UNIT",
+        "MERCHANT_SHOW",
+        "TRAINER_SHOW",
+        "TRAINER_UPDATE",
+        "BAG_UPDATE_DELAYED",
+        "BANKFRAME_OPENED",
+        "SKILL_LINES_CHANGED",
+        "NEW_RECIPE_LEARNED",
+        "PLAYER_LEVEL_UP",
+    }
+    for _, eName in ipairs(evList) do
+        pcall(ev.RegisterEvent, ev, eName)
+    end
+    ev:SetScript("OnEvent", function(_, event, arg1)
+        local ok, err = pcall(function()
+            if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+                MP:AttachWorldMapProvider()
+                MP:RebuildAndRefreshAll()
+            elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
+                MP:RunMinimapRangeScan(false)
+                MP:RefreshAllPins()
+            elseif event == "NAME_PLATE_UNIT_ADDED" then
+                if type(arg1) == "string" and arg1 ~= "" then
+                    MP:CheckUnitNPC(arg1, "nameplate")
+                end
+            elseif event == "UNIT_NAME_UPDATE" then
+                if type(arg1) == "string" and string.sub(arg1, 1, 9) == "nameplate" then
+                    MP:CheckUnitNPC(arg1, "nameplate")
+                end
+            elseif event == "PLAYER_TARGET_CHANGED" then
+                MP:CheckUnitNPC("target", "target")
+            elseif event == "UPDATE_MOUSEOVER_UNIT" then
+                MP:CheckUnitNPC("mouseover", "mouseover")
+            elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
+                MP:ScanOpenTrainer()
+            elseif event == "MERCHANT_SHOW" then
+                MP:RebuildAndRefreshAll()
+            elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED"
+                or event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" or event == "PLAYER_LEVEL_UP" then
+                MP.analysisCache = {}
+                MP:RunMinimapRangeScan(false)
+                MP:RefreshAllPins()
+            end
+        end)
+        if not ok and NS and NS.RecordError then
+            NS:RecordError("MapPins:" .. tostring(event), err)
+        end
+    end)
+
+    MP:RunMinimapRangeScan(false)
+end

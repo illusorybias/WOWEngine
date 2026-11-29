@@ -17,6 +17,7 @@ MailRouter.lua
 BankSorter.lua
 WaveTracker.lua
 VendorRecipeAlert.lua
+MapPins.lua
 TalentAdvisor.lua
 GuideIndex.lua
 GuideReferenceData.lua

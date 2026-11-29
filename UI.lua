@@ -45,6 +45,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r - Sort bank or bag containers")
     NS:Print("|cffffd100/hordebank|r (or |cffffd100/he ledger|r) - Open standalone Account Wealth Ledger pop-up window")
     NS:Print("|cffffd100/he minimap|r - Toggle minimap button visibility")
+    NS:Print("|cffffd100/he pins|r [world|minimap|vendors|trainers|range|scan|status] - Open Map Pins window or toggle pin visibility")
     NS:Print("|cffffd100/he diag|r - Print live WoW Forever, Altoholic & Mastercraft diagnostic check")
     NS:Print("|cffffd100/he version|r [on|off] - Show loaded TOC version or toggle login/reload chat status line")
     NS:Print("|cffffd100/he wave|r (or |cffffd100/he questie|r) - Open Questie Checklist & Wave Gate Sync")
@@ -311,6 +312,61 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "trainer" or cmd == "trainers" then
             if NS.WaveTracker and NS.WaveTracker.PrintTrainerLookup then
                 NS.WaveTracker:PrintTrainerLookup(rest)
+            end
+        elseif cmd == "pins" or cmd == "mappins" then
+            if not NS.MapPins then
+                NS:Print("Map Pins module is not loaded.")
+            else
+                local sub = string.lower(C.Trim(rest or ""))
+                local cfg = NS.MapPins:GetConfig()
+                if sub == "" then
+                    NS.MapPins:ToggleControlWindow()
+                elseif sub == "world" then
+                    cfg.showWorldPins = not cfg.showWorldPins
+                    NS.MapPins:RefreshAllPins()
+                    NS:Print("World Map Vendor & Trainer Pins: " .. (cfg.showWorldPins and "|cff00ff00Shown|r" or "|cffff9900Hidden|r"))
+                elseif sub == "minimap" then
+                    cfg.showMinimapPins = not cfg.showMinimapPins
+                    NS.MapPins:RefreshAllPins()
+                    NS:Print("Minimap Vendor & Trainer Pins: " .. (cfg.showMinimapPins and "|cff00ff00Shown|r" or "|cffff9900Hidden|r"))
+                elseif sub == "vendors" or sub == "vendor" then
+                    cfg.showVendors = not cfg.showVendors
+                    NS.MapPins:RefreshAllPins()
+                    NS:Print("Recipe Vendor Pins: " .. (cfg.showVendors and "|cff00ff00Shown|r" or "|cffff9900Hidden|r"))
+                elseif sub == "trainers" or sub == "trainer" then
+                    cfg.showTrainers = not cfg.showTrainers
+                    NS.MapPins:RefreshAllPins()
+                    NS:Print("Profession Trainer Pins: " .. (cfg.showTrainers and "|cff00ff00Shown|r" or "|cffff9900Hidden|r"))
+                elseif sub == "range" then
+                    cfg.minimapRangeAnalysis = not cfg.minimapRangeAnalysis
+                    NS:Print("Minimap-Range Auto-Analysis: " .. (cfg.minimapRangeAnalysis and "|cff00ff00ON|r" or "|cffff9900OFF|r"))
+                elseif sub == "scan" then
+                    local cnt = NS.MapPins:RunMinimapRangeScan(true)
+                    NS:Print(string.format("Analyzed |cff00ff00%d|r vendor/trainer NPC(s) within minimap range.", cnt or 0))
+                elseif sub == "on" then
+                    cfg.showWorldPins = true
+                    cfg.showMinimapPins = true
+                    cfg.showVendors = true
+                    cfg.showTrainers = true
+                    NS.MapPins:RefreshAllPins()
+                    NS:Print("All World Map & Minimap Vendor/Trainer pins |cff00ff00Enabled|r.")
+                elseif sub == "off" then
+                    cfg.showWorldPins = false
+                    cfg.showMinimapPins = false
+                    NS.MapPins:RefreshAllPins()
+                    NS:Print("World Map & Minimap Vendor/Trainer pins |cffff9900Hidden|r.")
+                elseif sub == "status" then
+                    NS:Print(string.format("Map Pins -> World: %s | Minimap: %s | Vendors: %s | Trainers: %s | Range Analysis: %s (%d yd) | Entries: %d",
+                        cfg.showWorldPins and "ON" or "OFF",
+                        cfg.showMinimapPins and "ON" or "OFF",
+                        cfg.showVendors and "ON" or "OFF",
+                        cfg.showTrainers and "ON" or "OFF",
+                        cfg.minimapRangeAnalysis and "ON" or "OFF",
+                        tonumber(cfg.minimapRangeYards) or 120,
+                        #(NS.MapPins.entries or {})))
+                else
+                    NS.MapPins:ToggleControlWindow()
+                end
             end
         elseif cmd == "dock" then
             local ws = NS:GetWaveState()
@@ -1283,6 +1339,11 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                     NS.VendorRecipeAlert:ToggleRecipeMatrix()
                 elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
                     NS.VendorRecipeAlert:OpenRecipeMatrix()
+                end
+            end },
+            { label = "Map Pins & Range",       fn = function()
+                if NS.MapPins and NS.MapPins.ToggleControlWindow then
+                    NS.MapPins:ToggleControlWindow()
                 end
             end },
             { label = "Bag Upgrade Priority",   fn = function()

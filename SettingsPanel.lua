@@ -178,9 +178,52 @@ function SP:Init()
         "Prints a single-line chat status on login/reload showing the loaded TOC version and Interface (e.g., WOWEngine <TOC Version> loaded (Interface 16001)). Also toggleable via /he version on|off.")
     cbLoginMsg:SetPoint("TOPLEFT", cbPrompt, "BOTTOMLEFT", 0, -2)
 
+    local cbWorldPins = CreateOptCheckbox(panel, "World Map Vendor & Trainer Pins",
+        function() return NS.MapPins and NS.MapPins:GetConfig().showWorldPins end,
+        function(v)
+            if NS.MapPins then
+                NS.MapPins:GetConfig().showWorldPins = v
+                NS.MapPins:RefreshAllPins()
+            end
+        end,
+        "Always keeps all Recipe Vendors and Profession Trainers present on the World Map, controlled strictly by this visibility toggle.")
+    cbWorldPins:SetPoint("TOPLEFT", cbLoginMsg, "BOTTOMLEFT", 0, -2)
+
+    local cbMiniPins = CreateOptCheckbox(panel, "Minimap Vendor & Trainer Pins",
+        function() return NS.MapPins and NS.MapPins:GetConfig().showMinimapPins end,
+        function(v)
+            if NS.MapPins then
+                NS.MapPins:GetConfig().showMinimapPins = v
+                NS.MapPins:RefreshAllPins()
+            end
+        end,
+        "Displays always-on Recipe Vendor and Profession Trainer pins on the Minimap (supports both static and rotating minimaps).")
+    cbMiniPins:SetPoint("LEFT", cbWorldPins, "LEFT", 268, 0)
+
+    local cbRangeScan = CreateOptCheckbox(panel, "Auto-analyze recipes & skills on minimap range",
+        function() return NS.MapPins and NS.MapPins:GetConfig().minimapRangeAnalysis end,
+        function(v)
+            if NS.MapPins then
+                NS.MapPins:GetConfig().minimapRangeAnalysis = v
+                if v then NS.MapPins:RunMinimapRangeScan(false) end
+            end
+        end,
+        "Automatically analyzes vendors and trainers when you enter minimap range against known recipes, bag/bank ownership, required skill level, and local SavedVariables overrides.")
+    cbRangeScan:SetPoint("TOPLEFT", cbWorldPins, "BOTTOMLEFT", 0, -2)
+
+    local bPinsHub = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    bPinsHub:SetSize(134, 20)
+    bPinsHub:SetPoint("LEFT", cbRangeScan, "LEFT", 358, 0)
+    bPinsHub:SetText("Map Pins & Range")
+    bPinsHub:SetScript("OnClick", function()
+        if NS.MapPins and NS.MapPins.ToggleControlWindow then
+            NS.MapPins:ToggleControlWindow()
+        end
+    end)
+
     -- Section 2: Mail Routing & Companion Safeguards
     local mailHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    mailHeader:SetPoint("TOPLEFT", cbLoginMsg, "BOTTOMLEFT", 0, -12)
+    mailHeader:SetPoint("TOPLEFT", cbRangeScan, "BOTTOMLEFT", 0, -10)
     mailHeader:SetText("|cffffd100Mail Routing & Safeguards:|r")
 
     local cbAlto = CreateOptCheckbox(panel, "Sync alts, professions, equipped bags & gold from Altoholic / DataStore",
@@ -287,6 +330,9 @@ function SP:Init()
         cbDock:Refresh()
         cbPrompt:Refresh()
         cbLoginMsg:Refresh()
+        cbWorldPins:Refresh()
+        cbMiniPins:Refresh()
+        cbRangeScan:Refresh()
         cbAlto:Refresh()
         cbKeepOwn:Refresh()
         cbMC:Refresh()

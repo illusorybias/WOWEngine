@@ -203,6 +203,23 @@ function NS:EnsureDB()
     if WOWEngineDB.mailEquippableDisenchantableBoEs == nil then WOWEngineDB.mailEquippableDisenchantableBoEs = true end
     if WOWEngineDB.suppressMastercraftMailPopup == nil then WOWEngineDB.suppressMastercraftMailPopup = true end
     if WOWEngineDB.showLoginVersionMsg == nil then WOWEngineDB.showLoginVersionMsg = true end
+    if type(WOWEngineDB.mapPins) ~= "table" then
+        WOWEngineDB.mapPins = {}
+    end
+    local mpCfg = WOWEngineDB.mapPins
+    if mpCfg.showWorldPins == nil then mpCfg.showWorldPins = true end
+    if mpCfg.showMinimapPins == nil then mpCfg.showMinimapPins = true end
+    if mpCfg.showVendors == nil then mpCfg.showVendors = true end
+    if mpCfg.showTrainers == nil then mpCfg.showTrainers = true end
+    if mpCfg.showOppositeFaction == nil then mpCfg.showOppositeFaction = false end
+    if mpCfg.minimapRangeAnalysis == nil then mpCfg.minimapRangeAnalysis = true end
+    if mpCfg.minimapAlerts == nil then mpCfg.minimapAlerts = true end
+    if type(mpCfg.minimapRangeYards) ~= "number" or mpCfg.minimapRangeYards < 30 then
+        mpCfg.minimapRangeYards = 120
+    end
+    if type(mpCfg.overrides) ~= "table" then mpCfg.overrides = {} end
+    if type(WOWEngineDB.trainerCatalogByRealm) ~= "table" then WOWEngineDB.trainerCatalogByRealm = {} end
+    if type(WOWEngineDB.trainerScansByRealm) ~= "table" then WOWEngineDB.trainerScansByRealm = {} end
 
     WOWEngineDB.routingRules = nil
 
@@ -468,6 +485,9 @@ frame:SetScript("OnEvent", function(self, event, arg1)
         NS:UpdateGoldLedger()
         if NS.WaveTracker and NS.WaveTracker.OnLogin then
             pcall(function() NS.WaveTracker:OnLogin() end)
+        end
+        if NS.MapPins and NS.MapPins.Init then
+            pcall(function() NS.MapPins:Init() end)
         end
         local _, _, _, _, missingAddons = NS:GetCompanionAddonStatus()
         if #missingAddons > 0 then

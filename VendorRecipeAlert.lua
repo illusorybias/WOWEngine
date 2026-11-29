@@ -666,7 +666,11 @@ local function RecordVendorSighting(vendorInfo, recipesList, sourceTag)
     entry.x = tonumber(vendorInfo.x) or entry.x
     entry.y = tonumber(vendorInfo.y) or entry.y
     entry.lastSeen = (type(time) == "function") and time() or 0
-    entry.source = sourceTag or entry.source or "proximity"
+    if entry.source == "merchant" and sourceTag ~= "merchant" then
+        entry.source = "merchant"
+    else
+        entry.source = sourceTag or entry.source or "proximity"
+    end
     entry.recipes = type(entry.recipes) == "table" and entry.recipes or {}
 
     if type(recipesList) == "table" then
@@ -687,6 +691,35 @@ local function RecordVendorSighting(vendorInfo, recipesList, sourceTag)
         end
     end
     db[npcKey] = entry
+end
+
+-- Bridge for MapPins minimap-range analysis: persist passive sighting & tag verified unlearned recipes (nil-safe)
+function VRA:RecordPassiveRangeVendor(vendorInfo, recipesList, sourceTag)
+    if type(vendorInfo) ~= "table" or type(recipesList) ~= "table" then return end
+    RecordVendorSighting(vendorInfo, recipesList, sourceTag or "minimap_range")
+    local playerName = (C and type(C.GetPlayerName) == "function" and C.GetPlayerName()) or "Player"
+    local playerProfs = GetPlayerAllProfessions()
+    for _, rec in ipairs(recipesList) do
+        if type(rec) == "table" and rec.name then
+            local hasProf = (not rec.prof) or (playerProfs[rec.prof] ~= nil)
+            if hasProf then
+                local status = VRA:GetCharRecipeStatus(playerName, rec)
+                if status == "unknown" then
+                    local locLabel = nil
+                    if C and type(C.GetOwnedItemLocation) == "function" then
+                        local _, _, loc = C.GetOwnedItemLocation(playerName, rec.itemID, rec.name)
+                        locLabel = loc
+                    end
+                    if not locLabel then
+                        TagUnknownRecipeForChar(playerName, rec, vendorInfo, false)
+                    end
+                end
+            end
+        end
+    end
+    if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
+        pcall(function() VRA:RefreshRecipeMatrix() end)
+    end
 end
 
 -- Build lowercase vendor-name & catalog recipe-ID lookup indexes
@@ -1434,6 +1467,9 @@ function VRA:ScanOpenMerchant()
         end
         if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
             pcall(function() VRA:RefreshRecipeMatrix() end)
+        end
+        if NS.MapPins and type(NS.MapPins.RebuildAndRefreshAll) == "function" then
+            pcall(NS.MapPins.RebuildAndRefreshAll, NS.MapPins)
         end
     end
 
@@ -2259,6 +2295,10 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
             VRA:ScanOpenTradeSkill()
             if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
                 VRA:RefreshRecipeMatrix()
+            end
+            if NS.MapPins and type(NS.MapPins.RefreshAllPins) == "function" then
+                NS.MapPins.analysisCache = {}
+                pcall(NS.MapPins.RefreshAllPins, NS.MapPins)
             end
         end
     end)
