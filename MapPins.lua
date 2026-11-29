@@ -211,58 +211,109 @@ function MP:SetEntryOverride(entryKey, field, value)
     MP:RebuildAndRefreshAll()
 end
 
--- Resolve zone mapID (supports both WoW Forever / Retail 16001 and Classic mapIDs)
-function MP:ResolveZoneMapIDs(zoneName, explicitMapID)
-    local mapSet = {}
-    local preferred = tonumber(explicitMapID)
-    if preferred and preferred > 0 then
-        mapSet[preferred] = true
-    end
+local ZONE_NAME_ALIASES = {
+    ["stormwind city"]            = "stormwind",
+    ["the exodar"]                = "exodar",
+    ["stonetalon"]                = "stonetalon mountains",
+    ["stranglethorn vale"]        = "stranglethorn",
+    ["the cape of stranglethorn"] = "stranglethorn",
+    ["northern stranglethorn"]    = "stranglethorn",
+    ["the hinterlands"]           = "hinterlands",
+}
 
+local function CanonicalZoneName(zoneName)
+    local z = SafeTrimLower(zoneName)
+    if z == "" then return "" end
+    return ZONE_NAME_ALIASES[z] or z
+end
+
+-- Normalize raw map coordinates (accepts either 0..1 or 0..100) into strict 0..1 space.
+-- Returns (nx, ny) in [0, 1], or (nil, nil) if missing/out-of-range/NaN.
+function MP:NormalizeCoordPair(rawX, rawY)
+    local x = tonumber(rawX)
+    local y = tonumber(rawY)
+    if type(x) ~= "number" or type(y) ~= "number" then return nil, nil end
+    if x ~= x or y ~= y or x == math.huge or y == math.huge or x == -math.huge or y == -math.huge then
+        return nil, nil
+    end
+    if x < 0 or y < 0 or x > 100 or y > 100 then
+        return nil, nil
+    end
+    if x == 0 and y == 0 then
+        return nil, nil
+    end
+    -- Coordinates already in 0..1 normalized space
+    if x <= 1 and y <= 1 then
+        return x, y
+    end
+    -- Standard 0..100 percentage coordinates -> normalize to 0..1
+    return x / 100, y / 100
+end
+
+local function IsZoneOrMicroMapType(mapType)
+    if type(mapType) ~= "number" then return true end
+    -- Exclude Cosmic (0), World (1), Continent (2), and Dungeon (4)
+    return (mapType ~= 0 and mapType ~= 1 and mapType ~= 2 and mapType ~= 4)
+end
+
+-- Resolve zone mapID strictly via C_Map.GetMapInfo verification (supports WoW Forever 16001 & Classic IDs)
+function MP:ResolveZoneMapIDs(zoneName, explicitMapID)
+    local verifiedSet = {}
+    local fallbackSet = {}
+    local preferred = nil
+    local verified = false
+
+    local zCanon = CanonicalZoneName(zoneName)
     local zLow = SafeTrimLower(zoneName)
-    local meta = (zLow ~= "") and MP.ZONE_MAP_IDS[zLow] or nil
-    if not meta and zLow ~= "" then
-        for k, v in pairs(MP.ZONE_MAP_IDS) do
-            if string.find(zLow, k, 1, true) or string.find(k, zLow, 1, true) then
-                meta = v
-                break
-            end
+    local meta = (zLow ~= "") and (MP.ZONE_MAP_IDS[zLow] or MP.ZONE_MAP_IDS[zCanon]) or nil
+
+    local candidates = {}
+    local seenCand = {}
+    local function addCand(id)
+        local n = tonumber(id)
+        if n and n > 0 and not seenCand[n] then
+            seenCand[n] = true
+            table.insert(candidates, n)
         end
     end
-
+    addCand(explicitMapID)
     if meta then
-        if meta.retail then mapSet[meta.retail] = true end
-        if meta.classic then mapSet[meta.classic] = true end
-        if not preferred then
-            if resolvedMapIDCache[zLow] then
-                preferred = resolvedMapIDCache[zLow]
-            elseif C_Map and type(C_Map.GetMapInfo) == "function" then
-                for _, cand in ipairs({ meta.retail, meta.classic }) do
-                    if cand then
-                        local ok, info = pcall(C_Map.GetMapInfo, cand)
-                        if ok and type(info) == "table" and type(info.name) == "string" then
-                            local infoLow = SafeTrimLower(info.name)
-                            if infoLow == zLow or string.find(infoLow, zLow, 1, true) or string.find(zLow, infoLow, 1, true) then
-                                preferred = cand
-                                break
-                            end
-                        end
+        addCand(meta.retail)
+        addCand(meta.classic)
+    end
+
+    if C_Map and type(C_Map.GetMapInfo) == "function" then
+        for _, cand in ipairs(candidates) do
+            local ok, info = pcall(C_Map.GetMapInfo, cand)
+            if ok and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then
+                if IsZoneOrMicroMapType(info.mapType) then
+                    local infoCanon = CanonicalZoneName(info.name)
+                    if zCanon == "" or infoCanon == zCanon then
+                        verifiedSet[cand] = true
+                        verified = true
+                        if not preferred then preferred = cand end
                     end
                 end
-                preferred = preferred or meta.retail or meta.classic
-                if preferred then resolvedMapIDCache[zLow] = preferred end
-            else
-                preferred = meta.retail or meta.classic
             end
         end
     end
 
-    return preferred, mapSet, (meta and meta.isCity == true) or false
+    if verified then
+        if zLow ~= "" and preferred then resolvedMapIDCache[zLow] = preferred end
+        return preferred, verifiedSet, (meta and meta.isCity == true) or false, true
+    end
+
+    for _, cand in ipairs(candidates) do
+        fallbackSet[cand] = true
+        if not preferred then preferred = cand end
+    end
+    return preferred, fallbackSet, (meta and meta.isCity == true) or false, false
 end
 
 -- Nil-safe live player map position & zone text
+-- Returns: mapID, pxPct (0..100), pyPct (0..100), zoneName, pxNorm (0..1), pyNorm (0..1)
 function MP:GetPlayerMapContext()
-    local mapID, px, py, zoneName = nil, nil, nil, nil
+    local mapID, px, py, zoneName, pxNorm, pyNorm = nil, nil, nil, nil, nil, nil
     if C_Map and type(C_Map.GetBestMapForUnit) == "function" then
         local okM, m = pcall(C_Map.GetBestMapForUnit, "player")
         if okM and type(m) == "number" and m > 0 then
@@ -273,9 +324,14 @@ function MP:GetPlayerMapContext()
         local okP, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
         if okP and pos and type(pos.GetXY) == "function" then
             local okXY, x, y = pcall(pos.GetXY, pos)
-            if okXY and type(x) == "number" and type(y) == "number" and (x > 0 or y > 0) then
-                px = x * 100
-                py = y * 100
+            if okXY and type(x) == "number" and type(y) == "number" then
+                local nx, ny = MP:NormalizeCoordPair(x, y)
+                if nx and ny then
+                    pxNorm = nx
+                    pyNorm = ny
+                    px = nx * 100
+                    py = ny * 100
+                end
             end
         end
     end
@@ -293,7 +349,7 @@ function MP:GetPlayerMapContext()
         local okZ, z = pcall(GetZoneText)
         if okZ and type(z) == "string" and z ~= "" then zoneName = z end
     end
-    return mapID, px, py, zoneName
+    return mapID, px, py, zoneName, pxNorm, pyNorm
 end
 
 -- Nil-safe map world size in yards (used for accurate minimap offset & yard-range checks)
@@ -310,35 +366,53 @@ function MP:GetMapWorldSizeYards(mapID, isCityFallback)
     return 3300, 2200
 end
 
-local function EntryMatchesMap(entry, targetMapID, targetZoneName)
+local function EntryMatchesMap(entry, targetMapID, targetZoneName, strictMapID)
     if type(entry) ~= "table" then return false end
-    if targetMapID and type(entry.mapIDs) == "table" and entry.mapIDs[targetMapID] then
-        return true
+
+    -- Never render zone pins on Cosmic, World, Continent, or Dungeon maps
+    if targetMapID and C_Map and type(C_Map.GetMapInfo) == "function" then
+        local okI, info = pcall(C_Map.GetMapInfo, targetMapID)
+        if okI and type(info) == "table" and not IsZoneOrMicroMapType(info.mapType) then
+            return false
+        end
     end
-    if targetMapID and entry.mapID and entry.mapID == targetMapID then
-        return true
-    end
-    local tz = SafeTrimLower(targetZoneName)
-    local ez = SafeTrimLower(entry.zone)
-    if tz ~= "" and ez ~= "" then
-        if tz == ez or string.find(tz, ez, 1, true) or string.find(ez, tz, 1, true) then
+
+    if targetMapID then
+        if type(entry.mapIDs) == "table" and entry.mapIDs[targetMapID] then
             return true
         end
+        if entry.mapID and entry.mapID == targetMapID then
+            return true
+        end
+        -- When entry's mapID was verified against C_Map.GetMapInfo, require strict mapID match
+        if entry.mapIDVerified then
+            return false
+        end
+    end
+
+    if strictMapID and targetMapID and entry.mapID then
+        return false
+    end
+
+    local tz = CanonicalZoneName(targetZoneName)
+    local ez = CanonicalZoneName(entry.zone)
+    if tz ~= "" and ez ~= "" and tz == ez then
+        return true
     end
     return false
 end
 
--- Compute distance in yards between player (px, py in 0..100) and target entry (tx, ty in 0..100)
+-- Compute distance in yards between player (0..1 or 0..100) and target entry (normalized 0..1)
 function MP:ComputeDistanceYards(mapID, px, py, entry)
-    if type(px) ~= "number" or type(py) ~= "number" or type(entry) ~= "table" then
+    if type(entry) ~= "table" then return nil, nil, nil end
+    local pnx, pny = MP:NormalizeCoordPair(px, py)
+    local tnx, tny = MP:NormalizeCoordPair(entry.nx or entry.x, entry.ny or entry.y)
+    if not pnx or not pny or not tnx or not tny then
         return nil, nil, nil
     end
-    local tx = tonumber(entry.x)
-    local ty = tonumber(entry.y)
-    if not tx or not ty then return nil, nil, nil end
     local mapW, mapH = MP:GetMapWorldSizeYards(mapID or entry.mapID, entry.isCity)
-    local dxYards = ((tx - px) / 100) * mapW
-    local dyYards = ((py - ty) / 100) * mapH -- north is positive on minimap
+    local dxYards = (tnx - pnx) * mapW
+    local dyYards = (pny - tny) * mapH -- north is positive on minimap
     local distYards = math.sqrt((dxYards * dxYards) + (dyYards * dyYards))
     return distYards, dxYards, dyYards
 end
@@ -405,10 +479,18 @@ function MP:BuildEntries()
             if ov.ignored == true then entry.overrideIgnored = true end
         end
 
-        local prefMapID, mapSet, isCity = MP:ResolveZoneMapIDs(entry.zone, entry.mapID)
+        local nx, ny = MP:NormalizeCoordPair(entry.x, entry.y)
+        if not nx or not ny then return end
+        entry.nx = nx
+        entry.ny = ny
+        entry.x = nx * 100
+        entry.y = ny * 100
+
+        local prefMapID, mapSet, isCity, mapIDVerified = MP:ResolveZoneMapIDs(entry.zone, entry.mapID)
         entry.mapID = prefMapID
         entry.mapIDs = mapSet
         entry.isCity = isCity
+        entry.mapIDVerified = mapIDVerified
 
         table.insert(list, entry)
         byKey[entry.key] = entry
@@ -1242,17 +1324,16 @@ function MP:RunMinimapRangeScan(forceAnalyze)
     local cfg = MP:GetConfig()
     if not cfg.minimapRangeAnalysis and not forceAnalyze then return 0 end
 
-    local mapID, px, py, zoneName = MP:GetPlayerMapContext()
-    if not mapID and not zoneName then return 0 end
-    if type(px) ~= "number" or type(py) ~= "number" then return 0 end
+    local mapID, _, _, zoneName, pxNorm, pyNorm = MP:GetPlayerMapContext()
+    if not mapID or type(pxNorm) ~= "number" or type(pyNorm) ~= "number" then return 0 end
 
     local rangeYards = tonumber(cfg.minimapRangeYards) or 120
     local inRangeCount = 0
     local newlyEntered = false
 
     for _, entry in ipairs(MP.entries) do
-        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName) then
-            local dist = MP:ComputeDistanceYards(mapID, px, py, entry)
+        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
+            local dist = MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, entry)
             entry.lastDistYards = dist
             if dist and dist <= rangeYards then
                 inRangeCount = inRangeCount + 1
@@ -1486,44 +1567,59 @@ function MP:RefreshWorldMapPins()
 
     local canvas = GetWorldMapCanvas()
     if not canvas then return end
-    local cw = (canvas.GetWidth and canvas:GetWidth()) or 0
-    local ch = (canvas.GetHeight and canvas:GetHeight()) or 0
-    if cw <= 10 or ch <= 10 then return end
+    local cw = (type(canvas.GetWidth) == "function" and canvas:GetWidth()) or 0
+    local ch = (type(canvas.GetHeight) == "function" and canvas:GetHeight()) or 0
+    if cw <= 10 or ch <= 10 then
+        if C_Timer and type(C_Timer.After) == "function" and not MP.pendingWorldRefresh then
+            MP.pendingWorldRefresh = true
+            C_Timer.After(0.05, function()
+                MP.pendingWorldRefresh = false
+                pcall(MP.RefreshWorldMapPins, MP)
+            end)
+        end
+        return
+    end
 
     local mapID, zoneName = GetViewedWorldMapIDAndZone()
     if not mapID and not zoneName then return end
 
     local canvasScale = 1
-    if WorldMapFrame.GetCanvasScale then
+    if type(WorldMapFrame.GetCanvasScale) == "function" then
         local okS, sc = pcall(WorldMapFrame.GetCanvasScale, WorldMapFrame)
         if okS and type(sc) == "number" and sc > 0.1 then canvasScale = sc end
     end
-    local pinScale = math.max(0.65, math.min(1.35, 1 / canvasScale))
+    -- Resize pin geometry directly at scale=1 so SetPoint offsets never multiply by pinScale and drift outside canvas!
+    local pinSize = math.max(12, math.min(22, math.floor((16 / canvasScale) + 0.5)))
+    local badgeSize = math.max(4, math.floor(pinSize * 0.34))
+    local canvasStrata = (type(canvas.GetFrameStrata) == "function" and canvas:GetFrameStrata()) or "MEDIUM"
+    local canvasLevel = ((type(canvas.GetFrameLevel) == "function" and canvas:GetFrameLevel()) or 10) + 60
 
     local used = 0
     for _, entry in ipairs(MP.entries) do
-        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName)
-            and tonumber(entry.x) and tonumber(entry.y) then
-            used = used + 1
-            local btn = MP.worldPinPool[used]
-            if not btn then
-                btn = CreatePinButton(canvas, 16)
-                btn:SetFrameStrata("HIGH")
-                btn:SetFrameLevel(200)
-                MP.worldPinPool[used] = btn
-            elseif btn:GetParent() ~= canvas then
-                btn:SetParent(canvas)
+        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
+            local nx, ny = MP:NormalizeCoordPair(entry.nx or entry.x, entry.ny or entry.y)
+            if nx and ny and nx > 0 and nx < 1 and ny > 0 and ny < 1 then
+                used = used + 1
+                local btn = MP.worldPinPool[used]
+                if not btn then
+                    btn = CreatePinButton(canvas, pinSize)
+                    MP.worldPinPool[used] = btn
+                elseif btn:GetParent() ~= canvas then
+                    btn:SetParent(canvas)
+                end
+                if not MP.analysisCache[entry.key] then
+                    MP:AnalyzeEntry(entry, { source = "worldmap", triggerAlert = false })
+                end
+                StylePinButton(btn, entry)
+                btn:SetScale(1)
+                btn:SetSize(pinSize, pinSize)
+                if btn.badge then btn.badge:SetSize(badgeSize, badgeSize) end
+                btn:SetFrameStrata(canvasStrata)
+                btn:SetFrameLevel(canvasLevel)
+                btn:ClearAllPoints()
+                btn:SetPoint("CENTER", canvas, "TOPLEFT", nx * cw, -(ny * ch))
+                btn:Show()
             end
-            if not MP.analysisCache[entry.key] then
-                MP:AnalyzeEntry(entry, { source = "worldmap", triggerAlert = false })
-            end
-            StylePinButton(btn, entry)
-            btn:SetScale(pinScale)
-            btn:ClearAllPoints()
-            local px = (tonumber(entry.x) / 100) * cw
-            local py = -((tonumber(entry.y) / 100) * ch)
-            btn:SetPoint("CENTER", canvas, "TOPLEFT", px, py)
-            btn:Show()
         end
     end
 end
@@ -1625,17 +1721,20 @@ function MP:RefreshMinimapPins()
         return
     end
 
-    local mapID, px, py, zoneName = MP:GetPlayerMapContext()
-    if type(px) ~= "number" or type(py) ~= "number" or (not mapID and not zoneName) then
+    local mapID, _, _, zoneName, pxNorm, pyNorm = MP:GetPlayerMapContext()
+    -- Require valid live mapID and normalized player coords (hides pins cleanly in instances/loading)
+    if not mapID or type(pxNorm) ~= "number" or type(pyNorm) ~= "number" then
         MP:HideMinimapPins()
         return
     end
 
-    local mmW = (Minimap.GetWidth and Minimap:GetWidth()) or 140
-    local mmH = (Minimap.GetHeight and Minimap:GetHeight()) or 140
+    local mmW = (type(Minimap.GetWidth) == "function" and Minimap:GetWidth()) or 140
+    local mmH = (type(Minimap.GetHeight) == "function" and Minimap:GetHeight()) or 140
     local mmRadiusPx = (math.min(mmW, mmH) * 0.5) - 6
     if mmRadiusPx < 20 then mmRadiusPx = 60 end
     local viewRadiusYards = GetMinimapRadiusYards()
+    local cfgRangeYards = tonumber(cfg.minimapRangeYards)
+    local maxRangeYards = (cfgRangeYards and cfgRangeYards > 0) and math.min(viewRadiusYards, cfgRangeYards) or viewRadiusYards
 
     local rotate = false
     if type(GetCVar) == "function" then
@@ -1653,43 +1752,42 @@ function MP:RefreshMinimapPins()
 
     local used = 0
     for _, entry in ipairs(MP.entries) do
-        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName) then
-            local distYards, dxYards, dyYards = MP:ComputeDistanceYards(mapID, px, py, entry)
+        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
+            local distYards, dxYards, dyYards = MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, entry)
             if distYards and dxYards and dyYards then
                 entry.lastDistYards = distYards
-                local rx, ry = dxYards, dyYards
-                if rotate then
-                    rx = (dxYards * cosF) - (dyYards * sinF)
-                    ry = (dxYards * sinF) + (dyYards * cosF)
+                -- Only render pins strictly within active minimap range (never clamp/cluster far pins onto the rim)
+                if distYards <= maxRangeYards then
+                    local rx, ry = dxYards, dyYards
+                    if rotate then
+                        -- Counter-clockwise player facing: rotate world delta so player's facing points UP (+Y)
+                        rx = (dxYards * cosF) + (dyYards * sinF)
+                        ry = -(dxYards * sinF) + (dyYards * cosF)
+                    end
+                    local scalePxPerYd = mmRadiusPx / viewRadiusYards
+                    local offX = rx * scalePxPerYd
+                    local offY = ry * scalePxPerYd
+                    local distPx = math.sqrt((offX * offX) + (offY * offY))
+                    if distPx <= (mmRadiusPx - 2) then
+                        used = used + 1
+                        local btn = MP.minimapPinPool[used]
+                        if not btn then
+                            btn = CreatePinButton(Minimap, 12)
+                            btn:SetFrameStrata("MEDIUM")
+                            btn:SetFrameLevel(15)
+                            MP.minimapPinPool[used] = btn
+                        end
+                        if not MP.analysisCache[entry.key] then
+                            MP:AnalyzeEntry(entry, { source = "minimap", triggerAlert = false })
+                        end
+                        StylePinButton(btn, entry)
+                        btn:SetScale(1)
+                        btn:SetAlpha(0.96)
+                        btn:ClearAllPoints()
+                        btn:SetPoint("CENTER", Minimap, "CENTER", offX, offY)
+                        btn:Show()
+                    end
                 end
-                local scalePxPerYd = mmRadiusPx / viewRadiusYards
-                local offX = rx * scalePxPerYd
-                local offY = ry * scalePxPerYd
-                local distPx = math.sqrt((offX * offX) + (offY * offY))
-                local isEdge = false
-                if distPx > mmRadiusPx then
-                    local clamp = mmRadiusPx / distPx
-                    offX = offX * clamp
-                    offY = offY * clamp
-                    isEdge = true
-                end
-
-                used = used + 1
-                local btn = MP.minimapPinPool[used]
-                if not btn then
-                    btn = CreatePinButton(Minimap, 12)
-                    btn:SetFrameStrata("MEDIUM")
-                    btn:SetFrameLevel(15)
-                    MP.minimapPinPool[used] = btn
-                end
-                if not MP.analysisCache[entry.key] then
-                    MP:AnalyzeEntry(entry, { source = "minimap", triggerAlert = false })
-                end
-                StylePinButton(btn, entry)
-                btn:SetAlpha(isEdge and 0.62 or 0.96)
-                btn:ClearAllPoints()
-                btn:SetPoint("CENTER", Minimap, "CENTER", offX, offY)
-                btn:Show()
             end
         end
     end
@@ -1749,14 +1847,14 @@ function MP:RefreshControlWindow()
         cb:Refresh()
     end
 
-    local mapID, px, py, zoneName = MP:GetPlayerMapContext()
+    local mapID, _, _, zoneName, pxNorm, pyNorm = MP:GetPlayerMapContext()
     local rangeYards = tonumber(cfg.minimapRangeYards) or 120
     local zoneEntries = {}
     local totalVendors, totalTrainers = 0, 0
     for _, entry in ipairs(MP.entries) do
         if entry.kind == "vendor" then totalVendors = totalVendors + 1 else totalTrainers = totalTrainers + 1 end
-        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName) then
-            local dist = (px and py) and MP:ComputeDistanceYards(mapID, px, py, entry) or nil
+        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
+            local dist = (pxNorm and pyNorm) and MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, entry) or nil
             entry.lastDistYards = dist
             if not MP.analysisCache[entry.key] then
                 MP:AnalyzeEntry(entry, { source = "control_ui", triggerAlert = false })
