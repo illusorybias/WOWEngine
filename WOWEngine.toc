@@ -16,6 +16,7 @@ BagRouter.lua
 MailRouter.lua
 BankSorter.lua
 WaveTracker.lua
+FavorCatalogData.lua
 VendorRecipeAlert.lua
 MapPins.lua
 ProfessionMatrices.lua

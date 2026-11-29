@@ -17,56 +17,21 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, outdoor zones,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 11
+VRA.CATALOG_REVISION = 12
 
--- Shared Merchant's Favor Recipe Source of Truth (Zero Horde/Alliance Drift)
--- Dynamically stamped with "Durotar Supply and Logistics" (Horde) or "Azeroth Commerce Authority" (Alliance).
-VRA.FAVOR_RECIPES_BY_PROF = {
-    Alchemy = {
-        -- Neutral / 45 Merchant's Favor (BoP)
-        { reqSkill = 65,  prof = "Alchemy", name = "Recipe: Elixir of Lesser Spirit",        bop = true, standing = "Neutral",  currency = "45 Merchant's Favor" },
-        { reqSkill = 75,  prof = "Alchemy", name = "Recipe: Lesser Mageblood Elixir",        bop = true, standing = "Neutral",  currency = "45 Merchant's Favor" },
-        { reqSkill = 95,  prof = "Alchemy", name = "Recipe: Elixir of Lesser Intellect",     bop = true, standing = "Neutral",  currency = "45 Merchant's Favor" },
-        { reqSkill = 95,  prof = "Alchemy", name = "Recipe: Lesser Cleric's Elixir",         bop = true, standing = "Neutral",  currency = "45 Merchant's Favor" },
-        { reqSkill = 120, prof = "Alchemy", name = "Recipe: Lesser Arcane Elixir",           bop = true, standing = "Neutral",  currency = "45 Merchant's Favor" },
-        { reqSkill = 130, prof = "Alchemy", name = "Recipe: Mender's Potion",                bop = true, standing = "Neutral",  currency = "45 Merchant's Favor" },
-        { reqSkill = 135, prof = "Alchemy", name = "Recipe: Spellblasting Potion",           bop = true, standing = "Neutral",  currency = "45 Merchant's Favor" },
-        { reqSkill = 140, prof = "Alchemy", name = "Recipe: Frenzy Potion",                  bop = true, standing = "Neutral",  currency = "45 Merchant's Favor" },
-        -- Friendly / 120 Merchant's Favor (BoP)
-        { reqSkill = 165, prof = "Alchemy", name = "Recipe: Elixir of Greater Spirit",       bop = true, standing = "Friendly", currency = "120 Merchant's Favor" },
-        { reqSkill = 175, prof = "Alchemy", name = "Recipe: Greater Mageblood Elixir",       bop = true, standing = "Friendly", currency = "120 Merchant's Favor" },
-        { reqSkill = 195, prof = "Alchemy", name = "Recipe: Greater Cleric's Elixir",        bop = true, standing = "Friendly", currency = "120 Merchant's Favor" },
-        { reqSkill = 200, prof = "Alchemy", name = "Recipe: Elixir of Greater Fortitude",    bop = true, standing = "Friendly", currency = "120 Merchant's Favor" },
-        { reqSkill = 245, prof = "Alchemy", name = "Recipe: Dragonfire Potion",              bop = true, standing = "Friendly", currency = "120 Merchant's Favor" },
-        -- Honored / 180 Merchant's Favor (BoP)
-        { reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of the Phalanx",          bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 265, prof = "Alchemy", name = "Recipe: Caustic Smog Potion",            bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 275, prof = "Alchemy", name = "Recipe: Elixir of Cunning",              bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 275, prof = "Alchemy", name = "Recipe: Elixir of Ferocity",             bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 275, prof = "Alchemy", name = "Recipe: Elixir of Sages",                bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 275, prof = "Alchemy", name = "Recipe: Elixir of the Whale",            bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 275, prof = "Alchemy", name = "Recipe: Potion of Venomous Blood",       bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 280, prof = "Alchemy", name = "Recipe: Elixir of the Owl",              bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 280, prof = "Alchemy", name = "Recipe: Major Mender's Potion",          bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 280, prof = "Alchemy", name = "Recipe: Potion of Elemental Purging",    bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 285, prof = "Alchemy", name = "Recipe: Elixir of Nature Power",         bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 285, prof = "Alchemy", name = "Recipe: Elixir of Wicked Regeneration",  bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        { reqSkill = 285, prof = "Alchemy", name = "Recipe: Major Spellblasting Potion",     bop = true, standing = "Honored",  currency = "180 Merchant's Favor" },
-        -- Honored / 240 Merchant's Favor (BoP)
-        { reqSkill = 290, prof = "Alchemy", name = "Recipe: Major Frenzy Potion",            bop = true, standing = "Honored",  currency = "240 Merchant's Favor" },
-        { reqSkill = 300, prof = "Alchemy", name = "Recipe: Elixir of the Grizzly",          bop = true, standing = "Honored",  currency = "240 Merchant's Favor" },
-    },
-    Cooking = {
-        { reqSkill = 25,  prof = "Cooking", name = "Recipe: Venomous Smoothie",  bop = true, standing = "Neutral",  currency = "30 Merchant's Favor" },
-        { reqSkill = 75,  prof = "Cooking", name = "Recipe: Slimy Smoothie",     bop = true, standing = "Neutral",  currency = "30 Merchant's Favor" },
-        { reqSkill = 125, prof = "Cooking", name = "Recipe: Mrrggl Smrrthle",    bop = true, standing = "Neutral",  currency = "30 Merchant's Favor" },
-        { reqSkill = 180, prof = "Cooking", name = "Recipe: Calcified Smoothie", bop = true, standing = "Friendly", currency = "60 Merchant's Favor" },
-        { reqSkill = 200, prof = "Cooking", name = "Recipe: Spicy Smoothie",     bop = true, standing = "Friendly", currency = "60 Merchant's Favor" },
-        { reqSkill = 250, prof = "Cooking", name = "Recipe: Wicked Smoothie",    bop = true, standing = "Honored",  currency = "90 Merchant's Favor" },
-        { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish" },
-        { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight" },
-    },
-}
+-- Shared Merchant's Favor Recipe Source of Truth (loaded from FavorCatalogData.lua before VendorRecipeAlert.lua)
+-- Zero Horde/Alliance drift: dynamically stamped with "Durotar Supply and Logistics" or "Azeroth Commerce Authority".
+VRA.FAVOR_RECIPES_BY_PROF = (type(NS.FAVOR_RECIPES_BY_PROF) == "table") and NS.FAVOR_RECIPES_BY_PROF or {}
+VRA.FAVOR_VENDOR_NPC_IDS  = (type(NS.FAVOR_VENDOR_NPC_IDS) == "table")  and NS.FAVOR_VENDOR_NPC_IDS  or {}
+
+local function ResolveFavorNpcID(slug, fallbackID)
+    local live = slug and VRA.FAVOR_VENDOR_NPC_IDS and tonumber(VRA.FAVOR_VENDOR_NPC_IDS[slug]) or nil
+    return live or fallbackID
+end
+
+local function ResolveFavorNpcKey(slug, fallbackID, fallbackStrKey)
+    return ResolveFavorNpcID(slug, fallbackID) or fallbackStrKey
+end
 
 local function BuildFactionFavorRecipes(profKey, factionRepName)
     local src = VRA.FAVOR_RECIPES_BY_PROF[profKey]
@@ -282,42 +247,47 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 12233, spellID = 15865, reqSkill = 175, prof = "Cooking", name = "Recipe: Mystery Stew" },
             },
         },
-        -- WoW: Forever Horde Merchant's Favor Camp (The Barrens — Durotar Supply and Logistics)
-        [256384] = {
-            npcID = 256384, name = "Gishah", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.8, y = 29.5,
+        -- WoW: Forever Horde Merchant's Favor Camp (The Barrens, West of Crossroads — Durotar Supply and Logistics)
+        [ResolveFavorNpcKey("gishah", 256384, "favor:horde:gishah")] = {
+            npcID = ResolveFavorNpcID("gishah", 256384), name = "Gishah", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.8, y = 29.5,
             currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics (Neutral–Exalted; Rep Rewards)", isFavorHub = true, recipes = {},
         },
-        [256386] = {
-            npcID = 256386, name = "Dokimi", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.4, y = 28.9,
+        [ResolveFavorNpcKey("dokimi", 256386, "favor:horde:dokimi")] = {
+            npcID = ResolveFavorNpcID("dokimi", 256386), name = "Dokimi", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.4, y = 28.9,
             currency = "Merchant's Favor", repNote = "Sealed Waylaid Crates grant Merchant's Favor ONLY (reputation comes from Craftsman's Writs / Forged Delivery Receipts)", isFavorHub = true, recipes = {},
         },
-        ["favor:horde:apothecary_durelle"] = {
-            npcID = nil, name = "Apothecary Durelle", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.2, y = 29.3, prof = "Alchemy",
+        [ResolveFavorNpcKey("apothecary_durelle", nil, "favor:horde:apothecary_durelle")] = {
+            npcID = ResolveFavorNpcID("apothecary_durelle", nil), name = "Apothecary Durelle", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.2, y = 29.3, prof = "Alchemy",
             currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Alchemy Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Alchemy", "Durotar Supply and Logistics"),
         },
-        ["favor:horde:gormak"] = {
-            npcID = nil, name = "Gor'mak", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.5, y = 29.6, prof = "Blacksmithing",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Blacksmithing Plans (Merchant's Favor)", isFavorHub = true, recipes = {},
+        [ResolveFavorNpcKey("gormak", nil, "favor:horde:gormak")] = {
+            npcID = ResolveFavorNpcID("gormak", nil), name = "Gor'mak", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.5, y = 29.6, prof = "Blacksmithing",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Blacksmithing Plans (Merchant's Favor)", isFavorHub = true,
+            recipes = BuildFactionFavorRecipes("Blacksmithing", "Durotar Supply and Logistics"),
         },
-        ["favor:horde:beneris"] = {
-            npcID = nil, name = "Beneris", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.6, y = 29.2, prof = "Enchanting",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Enchanting Formulas (Merchant's Favor)", isFavorHub = true, recipes = {},
+        [ResolveFavorNpcKey("beneris", nil, "favor:horde:beneris")] = {
+            npcID = ResolveFavorNpcID("beneris", nil), name = "Beneris", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.6, y = 29.2, prof = "Enchanting",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Enchanting Formulas (Merchant's Favor)", isFavorHub = true,
+            recipes = BuildFactionFavorRecipes("Enchanting", "Durotar Supply and Logistics"),
         },
-        [248200] = {
-            npcID = 248200, name = "Fizzlefuse", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.3, y = 29.7, prof = "Engineering",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Engineering Schematics (Merchant's Favor)", isFavorHub = true, recipes = {},
+        [ResolveFavorNpcKey("fizzlefuse", 248200, "favor:horde:fizzlefuse")] = {
+            npcID = ResolveFavorNpcID("fizzlefuse", 248200), name = "Fizzlefuse", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.3, y = 29.7, prof = "Engineering",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Engineering Schematics (Merchant's Favor)", isFavorHub = true,
+            recipes = BuildFactionFavorRecipes("Engineering", "Durotar Supply and Logistics"),
         },
-        ["favor:horde:pawani"] = {
-            npcID = nil, name = "Pawani", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.7, y = 29.1, prof = "Leatherworking",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Leatherworking Patterns (Merchant's Favor)", isFavorHub = true, recipes = {},
+        [ResolveFavorNpcKey("pawani", nil, "favor:horde:pawani")] = {
+            npcID = ResolveFavorNpcID("pawani", nil), name = "Pawani", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.7, y = 29.1, prof = "Leatherworking",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Leatherworking Patterns (Merchant's Favor)", isFavorHub = true,
+            recipes = BuildFactionFavorRecipes("Leatherworking", "Durotar Supply and Logistics"),
         },
-        ["favor:horde:jimbek"] = {
-            npcID = nil, name = "Jim'bek", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.9, y = 29.3, prof = "Tailoring",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Tailoring Patterns (Merchant's Favor)", isFavorHub = true, recipes = {},
+        [ResolveFavorNpcKey("jimbek", nil, "favor:horde:jimbek")] = {
+            npcID = ResolveFavorNpcID("jimbek", nil), name = "Jim'bek", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.9, y = 29.3, prof = "Tailoring",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Tailoring Patterns (Merchant's Favor)", isFavorHub = true,
+            recipes = BuildFactionFavorRecipes("Tailoring", "Durotar Supply and Logistics"),
         },
-        ["favor:horde:azabek"] = {
-            npcID = nil, name = "Aza'bek", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.5, y = 29.0, prof = "Cooking",
+        [ResolveFavorNpcKey("azabek", nil, "favor:horde:azabek")] = {
+            npcID = ResolveFavorNpcID("azabek", nil), name = "Aza'bek", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.5, y = 29.0, prof = "Cooking",
             currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Cooking Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Cooking", "Durotar Supply and Logistics"),
         },
@@ -481,34 +451,39 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 3682,  spellID = 6415,  reqSkill = 130, prof = "Cooking", name = "Recipe: Curiously Tasty Omelet" },
             },
         },
-        -- WoW: Forever Alliance Merchant's Favor Camp (Redridge Mountains — Azeroth Commerce Authority)
-        [256729] = {
-            npcID = 256729, name = "Nina Surefire", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 11.0, y = 72.3, prof = "Alchemy",
+        -- WoW: Forever Alliance Merchant's Favor Camp (Redridge Mountains, Three Corners — Azeroth Commerce Authority)
+        [ResolveFavorNpcKey("nina_surefire", 256729, "favor:alliance:nina_surefire")] = {
+            npcID = ResolveFavorNpcID("nina_surefire", 256729), name = "Nina Surefire", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 11.0, y = 72.3, prof = "Alchemy",
             currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Alchemy Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Alchemy", "Azeroth Commerce Authority"),
         },
-        [256730] = {
-            npcID = 256730, name = "Stondry Darkhammer", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.4, y = 74.7, prof = "Blacksmithing",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Blacksmithing Plans (Merchant's Favor)", isFavorHub = true, recipes = {},
+        [ResolveFavorNpcKey("stondry_darkhammer", 256730, "favor:alliance:stondry_darkhammer")] = {
+            npcID = ResolveFavorNpcID("stondry_darkhammer", 256730), name = "Stondry Darkhammer", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.4, y = 74.7, prof = "Blacksmithing",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Blacksmithing Plans (Merchant's Favor)", isFavorHub = true,
+            recipes = BuildFactionFavorRecipes("Blacksmithing", "Azeroth Commerce Authority"),
         },
-        [256732] = {
-            npcID = 256732, name = "Alynsia", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 11.2, y = 71.6, prof = "Enchanting",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Enchanting Formulas (Merchant's Favor)", isFavorHub = true, recipes = {},
+        [ResolveFavorNpcKey("alynsia", 256732, "favor:alliance:alynsia")] = {
+            npcID = ResolveFavorNpcID("alynsia", 256732), name = "Alynsia", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 11.2, y = 71.6, prof = "Enchanting",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Enchanting Formulas (Merchant's Favor)", isFavorHub = true,
+            recipes = BuildFactionFavorRecipes("Enchanting", "Azeroth Commerce Authority"),
         },
-        ["favor:alliance:fritz_fizzle"] = {
-            npcID = nil, name = "Fritz Fizzle", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.5, y = 74.3, prof = "Engineering",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Engineering Schematics (Merchant's Favor)", isFavorHub = true, recipes = {},
+        [ResolveFavorNpcKey("fritz_fizzle", nil, "favor:alliance:fritz_fizzle")] = {
+            npcID = ResolveFavorNpcID("fritz_fizzle", nil), name = "Fritz Fizzle", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.5, y = 74.3, prof = "Engineering",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Engineering Schematics (Merchant's Favor)", isFavorHub = true,
+            recipes = BuildFactionFavorRecipes("Engineering", "Azeroth Commerce Authority"),
         },
-        [252778] = {
-            npcID = 252778, name = "Daniel Stitchsong", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.3, y = 72.9, prof = "Leatherworking",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Leatherworking Patterns (Merchant's Favor)", isFavorHub = true, recipes = {},
+        [ResolveFavorNpcKey("daniel_stitchsong", 252778, "favor:alliance:daniel_stitchsong")] = {
+            npcID = ResolveFavorNpcID("daniel_stitchsong", 252778), name = "Daniel Stitchsong", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.3, y = 72.9, prof = "Leatherworking",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Leatherworking Patterns (Merchant's Favor)", isFavorHub = true,
+            recipes = BuildFactionFavorRecipes("Leatherworking", "Azeroth Commerce Authority"),
         },
-        ["favor:alliance:mivin_shadowweave"] = {
-            npcID = nil, name = "Mivin Shadowweave", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.6, y = 73.2, prof = "Tailoring",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Tailoring Patterns (Merchant's Favor)", isFavorHub = true, recipes = {},
+        [ResolveFavorNpcKey("mivin_shadowweave", nil, "favor:alliance:mivin_shadowweave")] = {
+            npcID = ResolveFavorNpcID("mivin_shadowweave", nil), name = "Mivin Shadowweave", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.6, y = 73.2, prof = "Tailoring",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Tailoring Patterns (Merchant's Favor)", isFavorHub = true,
+            recipes = BuildFactionFavorRecipes("Tailoring", "Azeroth Commerce Authority"),
         },
-        ["favor:alliance:kalsey_sanden"] = {
-            npcID = nil, name = "Kalsey Sanden", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.8, y = 72.7, prof = "Cooking",
+        [ResolveFavorNpcKey("kalsey_sanden", nil, "favor:alliance:kalsey_sanden")] = {
+            npcID = ResolveFavorNpcID("kalsey_sanden", nil), name = "Kalsey Sanden", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.8, y = 72.7, prof = "Cooking",
             currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Cooking Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Cooking", "Azeroth Commerce Authority"),
         },
@@ -1509,15 +1484,22 @@ local function GetVendorScanTooltip()
     return scanTip
 end
 
--- Inspect merchant slot tooltip for "Already known", "Requires <Profession> (<Skill>)", and BoP (stopping before "Use:")
+-- Inspect merchant slot tooltip for "Already known", "Requires <Profession> (<Skill>)", BoP, and standing gate (stopping before "Use:")
 local function InspectMerchantSlotTooltip(slotIdx)
     local alreadyKnown = false
     local reqProf = nil
     local reqSkill = nil
     local isBoP = false
+    local standing = nil
     local sawUseLine = false
     local knownConst = ITEM_SPELL_KNOWN and string.lower(ITEM_SPELL_KNOWN) or "already known"
     local bopConst = ITEM_BIND_ON_PICKUP and string.lower(ITEM_BIND_ON_PICKUP) or "binds when picked up"
+    local standingWords = {
+        friendly = "Friendly",
+        honored  = "Honored",
+        revered  = "Revered",
+        exalted  = "Exalted",
+    }
 
     local function checkLine(rawText)
         if not rawText or C.IsSecret(rawText) then return end
@@ -1543,6 +1525,14 @@ local function InspectMerchantSlotTooltip(slotIdx)
                 end
             end
         end
+        if not standing and not sawUseLine and string.find(low, "requires ", 1, true) then
+            for swLow, swCanon in pairs(standingWords) do
+                if string.find(low, "- " .. swLow, 1, true) or string.find(low, " " .. swLow .. "%s*$") then
+                    standing = swCanon
+                    break
+                end
+            end
+        end
     end
 
     if C_TooltipInfo and C_TooltipInfo.GetMerchantItem then
@@ -1552,7 +1542,7 @@ local function InspectMerchantSlotTooltip(slotIdx)
                 checkLine(line.leftText)
                 checkLine(line.rightText)
             end
-            return alreadyKnown, reqProf, reqSkill, isBoP
+            return alreadyKnown, reqProf, reqSkill, isBoP, standing
         end
     end
 
@@ -1567,7 +1557,29 @@ local function InspectMerchantSlotTooltip(slotIdx)
             if right then checkLine(right:GetText()) end
         end
     end
-    return alreadyKnown, reqProf, reqSkill, isBoP
+    return alreadyKnown, reqProf, reqSkill, isBoP, standing
+end
+
+-- Read non-gold alternate currency cost (e.g. "45 Merchant's Favor") for a merchant slot (100% read-only, nil-safe)
+local function InspectMerchantSlotCurrency(slotIdx)
+    if type(GetMerchantItemCostInfo) ~= "function" or type(GetMerchantItemCostItem) ~= "function" then
+        return nil
+    end
+    local okC, itemCount = pcall(GetMerchantItemCostInfo, slotIdx)
+    if not okC or type(itemCount) ~= "number" or itemCount <= 0 then
+        return nil
+    end
+    local parts = {}
+    for cIdx = 1, itemCount do
+        local okI, _, val, link, curName = pcall(GetMerchantItemCostItem, slotIdx, cIdx)
+        if okI and type(val) == "number" and val > 0 then
+            local label = (type(curName) == "string" and curName ~= "" and not C.IsSecret(curName)) and curName
+                or (link and C.ExtractItemName and C.ExtractItemName(link))
+                or "Currency"
+            table.insert(parts, string.format("%d %s", val, tostring(label)))
+        end
+    end
+    return (#parts > 0) and table.concat(parts, " + ") or nil
 end
 
 local function PlaySubtleAlertSound()
@@ -2069,7 +2081,8 @@ function VRA:AuditOpenMerchantCatalog(npcID, vendorName, liveZone, liveMapID, li
         return
     end
 
-    local logKey = npcID and ("npc:" .. tostring(npcID)) or ("name:" .. tostring(vLow or "unknown"))
+    local logKey = tonumber(npcID) or ("name:" .. tostring(vLow or "unknown"))
+    local liveSubzone = (type(GetSubZoneText) == "function" and C.SafeStr(GetSubZoneText())) or ""
     local nowTs = (type(time) == "function") and time() or 0
     local liveByKey = {}
     local compactLive = {}
@@ -2079,11 +2092,13 @@ function VRA:AuditOpenMerchantCatalog(npcID, vendorName, liveZone, liveMapID, li
             local rk = sk or string.lower(tostring(r.name))
             liveByKey[rk] = r
             table.insert(compactLive, {
-                name = r.name,
                 itemID = tonumber(r.itemID),
+                name = r.name,
                 prof = r.prof,
                 reqSkill = tonumber(r.reqSkill),
                 bop = r.bop == true or nil,
+                currency = r.currency,
+                standing = r.standing,
             })
         end
     end
@@ -2095,6 +2110,7 @@ function VRA:AuditOpenMerchantCatalog(npcID, vendorName, liveZone, liveMapID, li
             npcID = tonumber(npcID),
             name = tostring(vendorName or "Merchant"),
             zone = tostring(liveZone or "Unknown"),
+            subzone = (liveSubzone ~= "") and liveSubzone or nil,
             mapID = tonumber(liveMapID),
             x = liveX and (math.floor(liveX * 10 + 0.5) / 10) or nil,
             y = liveY and (math.floor(liveY * 10 + 0.5) / 10) or nil,
@@ -2162,31 +2178,25 @@ function VRA:AuditOpenMerchantCatalog(npcID, vendorName, liveZone, liveMapID, li
     end
 
     local discoveredNpcID = (catVendor.npcID == nil and tonumber(npcID) ~= nil)
-    if #missingRecipes > 0 or #extraRecipes > 0 or #mismatchedRecipes > 0 or discoveredNpcID then
+    local hasDiff = (#missingRecipes > 0 or #extraRecipes > 0 or #mismatchedRecipes > 0 or discoveredNpcID)
+    if hasDiff or #compactLive > 0 then
         WOWEngineDB.VendorAuditLog[logKey] = {
-            status = "diff_detected",
+            status = hasDiff and "diff_detected" or "verified_match",
             timestamp = nowTs,
             npcID = tonumber(npcID),
             catalogKey = tostring(catKey),
             catalogFaction = tostring(catFaction or ""),
             name = tostring(vendorName or catVendor.name or "Merchant"),
             zone = tostring(liveZone or catVendor.zone or "Unknown"),
+            subzone = (liveSubzone ~= "") and liveSubzone or catVendor.subzone,
             mapID = tonumber(liveMapID),
             x = liveX and (math.floor(liveX * 10 + 0.5) / 10) or nil,
             y = liveY and (math.floor(liveY * 10 + 0.5) / 10) or nil,
             discoveredNpcID = discoveredNpcID or nil,
+            liveRecipes = compactLive,
             missingRecipes = (#missingRecipes > 0) and missingRecipes or nil,
             extraRecipes = (#extraRecipes > 0) and extraRecipes or nil,
             mismatchedRecipes = (#mismatchedRecipes > 0) and mismatchedRecipes or nil,
-        }
-    elseif WOWEngineDB.VendorAuditLog[logKey] then
-        WOWEngineDB.VendorAuditLog[logKey] = {
-            status = "verified_match",
-            timestamp = nowTs,
-            npcID = tonumber(npcID),
-            name = tostring(vendorName or catVendor.name or "Merchant"),
-            zone = tostring(liveZone or catVendor.zone or "Unknown"),
-            recipeCount = #compactLive,
         }
     end
 end
@@ -2235,7 +2245,8 @@ function VRA:ScanOpenMerchant()
             end
 
             if isRecipe then
-                local alreadyKnown, reqProf, reqSkill, tipBoP = InspectMerchantSlotTooltip(i)
+                local alreadyKnown, reqProf, reqSkill, tipBoP, tipStanding = InspectMerchantSlotTooltip(i)
+                local liveCurrency = InspectMerchantSlotCurrency(i)
                 local itemID = link and C.ExtractItemID(link) or nil
                 local rk = NormalizeRecipeKey(itemName)
                 local catMeta = (itemID and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[itemID])
@@ -2244,8 +2255,19 @@ function VRA:ScanOpenMerchant()
                 reqProf = reqProf or (catMeta and catMeta.prof) or nil
                 reqSkill = tonumber(reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
                 local isBoP = (tipBoP == true) or (catMeta and catMeta.bop == true) or false
+                local effCurrency = liveCurrency or (catMeta and catMeta.currency) or nil
+                local effStanding = tipStanding or (catMeta and catMeta.standing) or nil
 
-                local recObj = { name = itemName, itemID = itemID, spellID = spellID, prof = reqProf, reqSkill = reqSkill, bop = isBoP }
+                local recObj = {
+                    name = itemName,
+                    itemID = itemID,
+                    spellID = spellID,
+                    prof = reqProf,
+                    reqSkill = reqSkill,
+                    bop = isBoP,
+                    currency = effCurrency,
+                    standing = effStanding,
+                }
                 table.insert(allVendorRecipes, recObj)
                 if alreadyKnown then
                     RecordLearnedRecipeName(itemName, playerName, spellID, itemID)
