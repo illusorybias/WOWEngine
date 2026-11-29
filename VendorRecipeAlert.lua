@@ -17,13 +17,13 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, outdoor zones,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 7
+VRA.CATALOG_REVISION = 8
 
 VRA.VENDORS_BY_FACTION = {
     Horde = {
         -- Orgrimmar (All Professions)
         [3348] = {
-            npcID = 3348, name = "Kor'geld", zone = "Orgrimmar", subzone = "The Drag", x = 56.3, y = 34.4, prof = "Alchemy",
+            npcID = 3348, name = "Kor'geld", zone = "Orgrimmar", subzone = "The Drag", x = 56.1, y = 34.1, prof = "Alchemy",
             recipes = {
                 { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion", repNote = "Limited Supply" },
                 { itemID = 13478, spellID = 17555, reqSkill = 265, prof = "Alchemy", name = "Recipe: Elixir of Superior Defense", repNote = "Limited Supply" },
@@ -97,9 +97,24 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 6330,  spellID = 7755,  reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish" },
             },
         },
+        [3009] = {
+            npcID = 3009, name = "Bena Winterhoof", zone = "Thunder Bluff", subzone = "Middle Rise", x = 46.8, y = 33.6, prof = "Alchemy",
+            repNote = "Thunder Bluff Alchemy Trainer & Supply Hub",
+            recipes = {
+                { itemID = 5640,  spellID = 6617,  reqSkill = 60,  prof = "Alchemy", name = "Recipe: Rage Potion", repNote = "Alchemy Supplies" },
+            },
+        },
+        [3010] = {
+            npcID = 3010, name = "Mani Winterhoof", zone = "Thunder Bluff", subzone = "Middle Rise", x = 47.0, y = 33.5, prof = "Alchemy",
+            repNote = "Thunder Bluff Alchemy Supplies",
+            recipes = {
+                { itemID = 5640,  spellID = 6617,  reqSkill = 60,  prof = "Alchemy", name = "Recipe: Rage Potion", repNote = "Limited Supply" },
+                { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion", repNote = "Limited Supply" },
+            },
+        },
         -- Undercity
         [4610] = {
-            npcID = 4610, name = "Algernon", zone = "Undercity", subzone = "Apothecarium", x = 51.6, y = 74.6, prof = "Alchemy",
+            npcID = 4610, name = "Algernon", zone = "Undercity", subzone = "Apothecarium", x = 51.7, y = 74.7, prof = "Alchemy",
             recipes = {
                 { itemID = 9301,  spellID = 11476, reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of Shadow Power", repNote = "Limited Supply" },
                 { itemID = 6053,  spellID = 7255,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion", repNote = "Limited Supply" },
@@ -122,7 +137,7 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [12043] = {
-            npcID = 12043, name = "Kulwia", zone = "Stonetalon Mountains", subzone = "Sun Rock Retreat", x = 45.4, y = 59.4, prof = "Alchemy",
+            npcID = 12043, name = "Kulwia", zone = "Stonetalon Mountains", subzone = "Sun Rock Retreat", x = 45.4, y = 59.3, prof = "Alchemy",
             recipes = {
                 { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil", repNote = "Limited Supply" },
                 { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion", repNote = "Limited Supply" },
@@ -143,7 +158,7 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [8145] = {
-            npcID = 8145, name = "Sheendra Tallgrass", zone = "Feralas", subzone = "Camp Mojache", x = 74.5, y = 42.7, prof = "Cooking",
+            npcID = 8145, name = "Sheendra Tallgrass", zone = "Feralas", subzone = "Camp Mojache", x = 74.6, y = 42.8, prof = "Cooking",
             recipes = {
                 { itemID = 12229, spellID = 15856, reqSkill = 175, prof = "Cooking", name = "Recipe: Hot Wolf Ribs" },
                 { itemID = 13947, spellID = 18245, reqSkill = 275, prof = "Cooking", name = "Recipe: Lobster Stew" },
@@ -176,6 +191,7 @@ VRA.VENDORS_BY_FACTION = {
             npcID = 3081, name = "Wunna Darkmane", zone = "Mulgore", subzone = "Bloodhoof Village", x = 46.1, y = 58.2, prof = "Cooking",
             recipes = {
                 { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
+                { itemID = 5484,  spellID = 6414,  reqSkill = 35,  prof = "Cooking", name = "Recipe: Roasted Kodo Meat" },
                 { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
             },
         },
@@ -210,7 +226,18 @@ VRA.VENDORS_BY_FACTION = {
         },
         ["favor:horde:apothecary_durelle"] = {
             npcID = nil, name = "Apothecary Durelle", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.2, y = 29.3, prof = "Alchemy",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Alchemy Recipes (Merchant's Favor)", isFavorHub = true, recipes = {},
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Alchemy Recipes (Merchant's Favor)", isFavorHub = true,
+            recipes = {
+                { reqSkill = 110, prof = "Alchemy", name = "Recipe: Lesser Arcane Elixir",        currency = "Merchant's Favor" },
+                { reqSkill = 130, prof = "Alchemy", name = "Recipe: Elixir of the Grizzly",       currency = "Merchant's Favor" },
+                { reqSkill = 165, prof = "Alchemy", name = "Recipe: Caustic Smog Potion",         currency = "Merchant's Favor" },
+                { reqSkill = 185, prof = "Alchemy", name = "Recipe: Mageblood Elixir",            currency = "Merchant's Favor" },
+                { reqSkill = 200, prof = "Alchemy", name = "Recipe: Elixir of the Phalanx",       currency = "Merchant's Favor" },
+                { reqSkill = 225, prof = "Alchemy", name = "Recipe: Major Frenzy Potion",         currency = "Merchant's Favor" },
+                { reqSkill = 240, prof = "Alchemy", name = "Recipe: Elixir of Greater Fortitude", currency = "Merchant's Favor" },
+                { reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of the Whale",         currency = "Merchant's Favor" },
+                { reqSkill = 275, prof = "Alchemy", name = "Recipe: Spellblasting Potion",        currency = "Merchant's Favor" },
+            },
         },
         ["favor:horde:gormak"] = {
             npcID = nil, name = "Gor'mak", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.5, y = 29.6, prof = "Blacksmithing",
@@ -234,7 +261,18 @@ VRA.VENDORS_BY_FACTION = {
         },
         ["favor:horde:azabek"] = {
             npcID = nil, name = "Aza'bek", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.5, y = 29.0, prof = "Cooking",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Cooking Recipes (Merchant's Favor)", isFavorHub = true, recipes = {},
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Cooking Recipes (Merchant's Favor)", isFavorHub = true,
+            recipes = {
+                { reqSkill = 75,  prof = "Cooking", name = "Recipe: Venomous Smoothie",    currency = "Merchant's Favor" },
+                { reqSkill = 100, prof = "Cooking", name = "Recipe: Spicy Smoothie",       currency = "Merchant's Favor" },
+                { reqSkill = 125, prof = "Cooking", name = "Recipe: Mrrggl Smoothie",      currency = "Merchant's Favor" },
+                { reqSkill = 150, prof = "Cooking", name = "Recipe: Savory Turtle Stew",   currency = "Merchant's Favor" },
+                { reqSkill = 175, prof = "Cooking", name = "Recipe: Plated Armorfish",     currency = "Merchant's Favor" },
+                { reqSkill = 200, prof = "Cooking", name = "Recipe: Steaming Stag Steak",  currency = "Merchant's Favor" },
+                { reqSkill = 225, prof = "Cooking", name = "Recipe: Swiftstrike Steak",    currency = "Merchant's Favor" },
+                { reqSkill = 250, prof = "Cooking", name = "Recipe: Flank au Poivre",      currency = "Merchant's Favor" },
+                { reqSkill = 265, prof = "Cooking", name = "Recipe: Bear Bruscitti",       currency = "Merchant's Favor" },
+            },
         },
     },
 
@@ -265,7 +303,7 @@ VRA.VENDORS_BY_FACTION = {
         },
         -- Ironforge
         [5178] = {
-            npcID = 5178, name = "Soolie Berryfizz", zone = "Ironforge", subzone = "Tinker Town", x = 66.6, y = 55.2, prof = "Alchemy",
+            npcID = 5178, name = "Soolie Berryfizz", zone = "Ironforge", subzone = "Tinker Town", x = 66.2, y = 54.5, prof = "Alchemy",
             recipes = {
                 { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion", repNote = "Limited Supply" },
                 { itemID = 5640,  spellID = 6617,  reqSkill = 60,  prof = "Alchemy", name = "Recipe: Rage Potion", repNote = "Limited Supply" },
@@ -288,7 +326,7 @@ VRA.VENDORS_BY_FACTION = {
         },
         -- Darnassus
         [4226] = {
-            npcID = 4226, name = "Ulthir", zone = "Darnassus", subzone = "Craftsmen's Terrace", x = 55.2, y = 24.0, prof = "Alchemy",
+            npcID = 4226, name = "Ulthir", zone = "Darnassus", subzone = "Craftsmen's Terrace", x = 55.8, y = 24.5, prof = "Alchemy",
             recipes = {
                 { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion", repNote = "Limited Supply" },
                 { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion", repNote = "Limited Supply" },
@@ -320,10 +358,19 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [3954] = {
-            npcID = 3954, name = "Dalria", zone = "Ashenvale", subzone = "Astranaar", x = 35.0, y = 52.0, prof = "Alchemy",
+            npcID = 3954, name = "Dalria", zone = "Ashenvale", subzone = "Astranaar", x = 35.1, y = 52.1, prof = "Alchemy",
             recipes = {
                 { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil", repNote = "Limited Supply" },
                 { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion", repNote = "Limited Supply" },
+            },
+        },
+        [8139] = {
+            npcID = 8139, name = "Vivianna", zone = "Feralas", subzone = "Feathermoon Stronghold", x = 31.4, y = 43.4, prof = "Cooking",
+            recipes = {
+                { itemID = 13940, spellID = 18238, reqSkill = 225, prof = "Cooking", name = "Recipe: Spotted Yellowtail" },
+                { itemID = 13947, spellID = 18245, reqSkill = 275, prof = "Cooking", name = "Recipe: Lobster Stew" },
+                { itemID = 13948, spellID = 18246, reqSkill = 275, prof = "Cooking", name = "Recipe: Mightfish Steak" },
+                { itemID = 13949, spellID = 18247, reqSkill = 275, prof = "Cooking", name = "Recipe: Baked Salmon" },
             },
         },
         [4183] = {
@@ -392,7 +439,18 @@ VRA.VENDORS_BY_FACTION = {
         -- WoW: Forever Alliance Merchant's Favor Camp (Redridge Mountains — Azeroth Commerce Authority)
         [256729] = {
             npcID = 256729, name = "Nina Surefire", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 11.0, y = 72.3, prof = "Alchemy",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Alchemy Recipes (Merchant's Favor)", isFavorHub = true, recipes = {},
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Alchemy Recipes (Merchant's Favor)", isFavorHub = true,
+            recipes = {
+                { reqSkill = 110, prof = "Alchemy", name = "Recipe: Lesser Arcane Elixir",        currency = "Merchant's Favor" },
+                { reqSkill = 130, prof = "Alchemy", name = "Recipe: Elixir of the Grizzly",       currency = "Merchant's Favor" },
+                { reqSkill = 165, prof = "Alchemy", name = "Recipe: Caustic Smog Potion",         currency = "Merchant's Favor" },
+                { reqSkill = 185, prof = "Alchemy", name = "Recipe: Mageblood Elixir",            currency = "Merchant's Favor" },
+                { reqSkill = 200, prof = "Alchemy", name = "Recipe: Elixir of the Phalanx",       currency = "Merchant's Favor" },
+                { reqSkill = 225, prof = "Alchemy", name = "Recipe: Major Frenzy Potion",         currency = "Merchant's Favor" },
+                { reqSkill = 240, prof = "Alchemy", name = "Recipe: Elixir of Greater Fortitude", currency = "Merchant's Favor" },
+                { reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of the Whale",         currency = "Merchant's Favor" },
+                { reqSkill = 275, prof = "Alchemy", name = "Recipe: Spellblasting Potion",        currency = "Merchant's Favor" },
+            },
         },
         [256730] = {
             npcID = 256730, name = "Stondry Darkhammer", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.4, y = 74.7, prof = "Blacksmithing",
@@ -416,7 +474,18 @@ VRA.VENDORS_BY_FACTION = {
         },
         ["favor:alliance:kalsey_sanden"] = {
             npcID = nil, name = "Kalsey Sanden", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.8, y = 72.7, prof = "Cooking",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Cooking Recipes (Merchant's Favor)", isFavorHub = true, recipes = {},
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Cooking Recipes (Merchant's Favor)", isFavorHub = true,
+            recipes = {
+                { reqSkill = 75,  prof = "Cooking", name = "Recipe: Venomous Smoothie",    currency = "Merchant's Favor" },
+                { reqSkill = 100, prof = "Cooking", name = "Recipe: Spicy Smoothie",       currency = "Merchant's Favor" },
+                { reqSkill = 125, prof = "Cooking", name = "Recipe: Mrrggl Smoothie",      currency = "Merchant's Favor" },
+                { reqSkill = 150, prof = "Cooking", name = "Recipe: Savory Turtle Stew",   currency = "Merchant's Favor" },
+                { reqSkill = 175, prof = "Cooking", name = "Recipe: Plated Armorfish",     currency = "Merchant's Favor" },
+                { reqSkill = 200, prof = "Cooking", name = "Recipe: Steaming Stag Steak",  currency = "Merchant's Favor" },
+                { reqSkill = 225, prof = "Cooking", name = "Recipe: Swiftstrike Steak",    currency = "Merchant's Favor" },
+                { reqSkill = 250, prof = "Cooking", name = "Recipe: Flank au Poivre",      currency = "Merchant's Favor" },
+                { reqSkill = 265, prof = "Cooking", name = "Recipe: Bear Bruscitti",       currency = "Merchant's Favor" },
+            },
         },
     },
 
@@ -462,14 +531,25 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 12692, spellID = 16658, reqSkill = 280, prof = "Blacksmithing", name = "Plans: Thorium Helm", repNote = "Limited Supply" },
             },
         },
+        [5594] = {
+            npcID = 5594, name = "Alchemist Pestlezugg", zone = "Tanaris", subzone = "Gadgetzan", x = 50.9, y = 27.0, prof = "Alchemy",
+            recipes = {
+                { itemID = 9300,  spellID = 11466, reqSkill = 190, prof = "Alchemy", name = "Recipe: Elixir of Demonslaying",       repNote = "Limited Supply" },
+                { itemID = 9302,  spellID = 11478, reqSkill = 225, prof = "Alchemy", name = "Recipe: Ghost Dye",                    repNote = "Limited Supply" },
+                { itemID = 9303,  spellID = 11459, reqSkill = 225, prof = "Alchemy", name = "Recipe: Philosopher's Stone" },
+                { itemID = 9304,  spellID = 11479, reqSkill = 225, prof = "Alchemy", name = "Recipe: Transmute: Iron to Gold" },
+                { itemID = 9305,  spellID = 11480, reqSkill = 225, prof = "Alchemy", name = "Recipe: Transmute: Mithril to Truesilver" },
+                { itemID = 12958, spellID = 17187, reqSkill = 275, prof = "Alchemy", name = "Recipe: Transmute: Arcanite" },
+            },
+        },
         [8125] = {
-            npcID = 8125, name = "Dirge Quikcleave", zone = "Tanaris", subzone = "Gadgetzan", x = 52.6, y = 28.1, prof = "Cooking",
+            npcID = 8125, name = "Dirge Quikcleave", zone = "Tanaris", subzone = "Gadgetzan", x = 52.6, y = 28.0, prof = "Cooking",
             recipes = {
                 { itemID = 18046, spellID = 22761, reqSkill = 225, prof = "Cooking", name = "Recipe: Tender Wolf Steak" },
             },
         },
         [11187] = {
-            npcID = 11187, name = "Himmik", zone = "Winterspring", subzone = "Everlook", x = 61.3, y = 39.2, prof = "Cooking",
+            npcID = 11187, name = "Himmik", zone = "Winterspring", subzone = "Everlook", x = 61.2, y = 39.0, prof = "Cooking",
             recipes = {
                 { itemID = 16110, spellID = 20040, reqSkill = 225, prof = "Cooking", name = "Recipe: Monster Omelet" },
             },

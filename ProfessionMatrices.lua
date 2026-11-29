@@ -130,9 +130,11 @@ PM.QUEST_RECIPES = {
     { name = "Recipe: Smoked Desert Dumplings", prof = "Cooking", reqSkill = 285, faction = "Neutral", itemID = 20452, spellID = 24801, questID = 8313, npc = "Calandrath", questName = "Sharing the Knowledge", zone = "Silithus", x = 51.8, y = 39.1 },
 
     -- Neutral & Artisan Cooking Quests + WoW Forever Custom Quests
-    { name = "Recipe: Clamlette Surprise (Artisan Cooking)", prof = "Cooking", reqSkill = 225, faction = "Neutral", itemID = 16971, spellID = 15859, questID = 6610, npc = "Dirge Quikcleave", questName = "Clamlette Surprise", zone = "Tanaris", x = 52.6, y = 28.1, note = "Unlocks Artisan Cooking (225-300)" },
+    { name = "Recipe: Clamlette Surprise (Artisan Cooking)", prof = "Cooking", reqSkill = 225, faction = "Neutral", itemID = 16971, spellID = 15859, questID = 6610, npc = "Dirge Quikcleave", questName = "Clamlette Surprise", zone = "Tanaris", x = 52.6, y = 28.0, note = "Unlocks Artisan Cooking (225-300)" },
     { name = "Recipe: Goldthorn Tea", prof = "Cooking", reqSkill = 175, faction = "Neutral", spellID = 13028, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0, note = "Razorfen Downs (inside dungeon)" },
-    { name = "Recipe: Dirge's Kickin' Chimaerok Chops", prof = "Cooking", reqSkill = 300, faction = "Neutral", itemID = 21025, spellID = 25659, questID = 8586, npc = "Dirge Quikcleave", questName = "Dirge's Kickin' Chimaerok Chops", zone = "Tanaris", x = 52.6, y = 28.1 },
+    { name = "Recipe: Dirge's Kickin' Chimaerok Chops", prof = "Cooking", reqSkill = 300, faction = "Neutral", itemID = 21025, spellID = 25659, questID = 8586, npc = "Dirge Quikcleave", questName = "Dirge's Kickin' Chimaerok Chops", zone = "Tanaris", x = 52.6, y = 28.0 },
+    { name = "Recipe: Skywall Souffle", prof = "Cooking", reqSkill = 150, faction = "Neutral", npc = "Quest Giver (Restocking The Larders)", questName = "Restocking The Larders", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Custom Cooking Quest" },
+    { name = "Recipe: Pincer Bites", prof = "Cooking", reqSkill = 75, faction = "Neutral", npc = "Quest Giver (Crab Season)", questName = "Crab Season", zone = "Westfall", x = 36.2, y = 55.4, note = "WoW Forever Custom Cooking Quest" },
     { name = "Recipe: Camping 101 Trail Rations", prof = "Cooking", reqSkill = 1, faction = "Neutral", npc = "Raan Wildwind", questName = "The Great Outdoors / Camping 101", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Shen'dar Village Quest" },
     { name = "Recipe: Shen'dar Spiced Skewers", prof = "Cooking", reqSkill = 50, faction = "Neutral", npc = "Raan Wildwind", questName = "Camping 101: Cooking", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Shen'dar Village Quest" },
     { name = "Recipe: Riverglades Field Broth", prof = "Cooking", reqSkill = 150, faction = "Neutral", npc = "Riverglades Camp Cook", questName = "Provisions of the Riverglades", zone = "Riverglades", x = 48.2, y = 52.6, note = "WoW Forever Custom Quest" },
@@ -268,9 +270,11 @@ PM.DROP_RECIPES = {
     { name = "Plans: Titanic Leggings", prof = "Blacksmithing", reqSkill = 300, itemID = 22388, spellID = 27829, npc = "World Drop (Lv 58+)", zone = "Silithus", x = 50.0, y = 50.0 },
     { name = "Plans: Stronghold Gauntlets", prof = "Blacksmithing", reqSkill = 300, itemID = 12695, spellID = 16654, npc = "World Drop (Lv 56+)", zone = "Winterspring", x = 55.0, y = 45.0 },
 
-    -- Cooking Drops
+    -- Cooking Drops (Classic & WoW Forever Custom)
+    { name = "Recipe: Peace Tea", prof = "Cooking", reqSkill = 35, npc = "Frostmane Seer (Dun Morogh Drop)", zone = "Dun Morogh", x = 25.4, y = 51.2 },
+    { name = "Recipe: Breakfast Omelette", prof = "Cooking", reqSkill = 85, npc = "Dire Condor (Redridge Mountains Drop)", zone = "Redridge Mountains", x = 58.6, y = 46.8 },
     { name = "Recipe: Savory Deviate Delight", prof = "Cooking", reqSkill = 85, itemID = 6661, spellID = 8238, npc = "Barrens / Wailing Caverns Drop", zone = "The Barrens", x = 46.5, y = 36.2 },
-    { name = "Recipe: Monster Omelette", prof = "Cooking", reqSkill = 225, itemID = 16110, spellID = 15910, npc = "High-Level Beast Drop / Vendor", zone = "Tanaris", x = 52.6, y = 28.1 },
+    { name = "Recipe: Monster Omelette", prof = "Cooking", reqSkill = 225, itemID = 16110, spellID = 15910, npc = "High-Level Beast Drop / Vendor", zone = "Tanaris", x = 52.6, y = 28.0 },
 
     -- Enchanting Drops
     { name = "Formula: Enchant Weapon - Crusader", prof = "Enchanting", reqSkill = 300, itemID = 16252, spellID = 20034, npc = "Scarlet Spellbinder (WPL)", zone = "Western Plaguelands", x = 54.0, y = 24.0 },
