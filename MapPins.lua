@@ -55,6 +55,10 @@ MP.ZONE_MAP_IDS = {
     ["tanaris"]                   = { retail = 71,  classic = 1446, isCity = false },
     ["hinterlands"]               = { retail = 26,  classic = 1425, isCity = false },
     ["the hinterlands"]           = { retail = 26,  classic = 1425, isCity = false },
+    ["the barrens"]               = { retail = 10,  classic = 1413, isCity = false },
+    ["northern barrens"]          = { retail = 10,  classic = 1413, isCity = false },
+    ["felwood"]                   = { retail = 77,  classic = 1448, isCity = false },
+    ["blackrock depths"]          = { retail = 242, classic = 1428, isCity = false },
 }
 
 local MINIMAP_RADIUS_OUTDOOR = { [0] = 300, [1] = 240, [2] = 180, [3] = 120, [4] = 80, [5] = 50 }
@@ -219,6 +223,8 @@ local ZONE_NAME_ALIASES = {
     ["the cape of stranglethorn"] = "stranglethorn",
     ["northern stranglethorn"]    = "stranglethorn",
     ["the hinterlands"]           = "hinterlands",
+    ["northern barrens"]          = "the barrens",
+    ["barrens"]                   = "the barrens",
 }
 
 local function CanonicalZoneName(zoneName)
@@ -559,10 +565,15 @@ function MP:BuildEntries()
                     npcID = nid,
                     name = tostring(vData.name),
                     zone = tostring(vData.zone),
+                    subzone = vData.subzone and tostring(vData.subzone) or nil,
                     faction = tostring(vData.faction or "Neutral"),
                     x = tonumber(vData.x),
                     y = tonumber(vData.y),
                     recipes = recCopy,
+                    currency = vData.currency and tostring(vData.currency) or nil,
+                    repNote = vData.repNote and tostring(vData.repNote) or nil,
+                    note = vData.note and tostring(vData.note) or nil,
+                    isFavorHub = (vData.isFavorHub == true) or false,
                     catalog = true,
                     sighted = false,
                 }
@@ -1426,12 +1437,22 @@ local function PopulatePinTooltip(pinBtn, entry)
     if not GameTooltip or type(entry) ~= "table" then return end
     local analysis = MP:AnalyzeEntry(entry, { source = "tooltip", triggerAlert = false })
     GameTooltip:SetOwner(pinBtn, "ANCHOR_RIGHT")
-    local kindTag = (entry.kind == "vendor") and "|cffffd100[Recipe Vendor]|r" or "|cff00aeff[Profession Trainer]|r"
+    local kindTag = (entry.kind == "vendor")
+        and (entry.isFavorHub and "|cffff9900[Merchant's Favor Hub]|r" or "|cffffd100[Recipe Vendor]|r")
+        or "|cff00aeff[Profession Trainer]|r"
     GameTooltip:AddLine(string.format("%s %s", tostring(entry.name or "NPC"), kindTag), 1, 1, 1)
 
     local sub = entry.subzone and (entry.zone .. " — " .. entry.subzone) or tostring(entry.zone or "")
     local distTxt = entry.lastDistYards and string.format("  |cff00ff00(%.0f yd)|r", entry.lastDistYards) or ""
     GameTooltip:AddLine(string.format("%s (%.1f, %.1f)  •  %s%s", sub, tonumber(entry.x) or 0, tonumber(entry.y) or 0, tostring(entry.faction or "Neutral"), distTxt), 0.78, 0.84, 0.92)
+    if type(entry.currency) == "string" and entry.currency ~= "" then
+        GameTooltip:AddLine("Currency: |cffffd100" .. entry.currency .. "|r", 1, 0.9, 0.5)
+    end
+    if type(entry.repNote) == "string" and entry.repNote ~= "" then
+        GameTooltip:AddLine("Standing / Note: |cff00aeff" .. entry.repNote .. "|r", 0.8, 0.92, 1.0, true)
+    elseif type(entry.note) == "string" and entry.note ~= "" then
+        GameTooltip:AddLine("Note: " .. entry.note, 0.85, 0.9, 1.0, true)
+    end
 
     local inRange = (MP.inRangeNow[entry.key] == true)
     local stateBadge = inRange and "|cff00ff00In Minimap Range (Analyzed)|r"

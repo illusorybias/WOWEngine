@@ -390,6 +390,9 @@ local ZONE_MAP_IDS = {
     ["Tanaris"]          = { retail = 71,  classic = 1446 },
     ["Hinterlands"]      = { retail = 26,  classic = 1425 },
     ["Stonetalon"]       = { retail = 65,  classic = 1442 },
+    ["The Barrens"]      = { retail = 10,  classic = 1413 },
+    ["Felwood"]          = { retail = 77,  classic = 1448 },
+    ["Blackrock Depths"] = { retail = 242, classic = 1428 },
 }
 
 local TIER_ORDER = { Apprentice = 1, Journeyman = 2, Expert = 3, Artisan = 4 }
