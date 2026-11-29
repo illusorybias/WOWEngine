@@ -157,6 +157,7 @@ function NS:EnsureDB()
     WOWEngineDB.vendorRecipeSightings = WOWEngineDB.vendorRecipeSightings or {}
     WOWEngineDB.recipeScanMeta = WOWEngineDB.recipeScanMeta or {}
     WOWEngineDB.ownedRecipesByChar = WOWEngineDB.ownedRecipesByChar or {}
+    WOWEngineDB.VendorAuditLog = WOWEngineDB.VendorAuditLog or {}
     WOWEngineDB.performance = WOWEngineDB.performance or {}
     if WOWEngineDB.vendorRecipeAlertEnabled == nil then WOWEngineDB.vendorRecipeAlertEnabled = true end
     if type(WOWEngineDB.userPlan) ~= "table" then

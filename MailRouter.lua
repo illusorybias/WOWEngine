@@ -141,7 +141,43 @@ function MR:IsSoulboundOrQuest(bag, slot, isBoundFlag)
     return false
 end
 
--- Hard protection (cannot ever be mailed): locked, utility tools, soulbound/quest
+-- Check static VendorRecipeAlert / ProfessionMatrices catalogs for explicit bop = true recipe flags
+local function IsCatalogBoPRecipe(itemID, itemLink)
+    local numID = tonumber(itemID)
+    local rawName = itemLink and C.ExtractItemName and C.ExtractItemName(itemLink) or nil
+    local stripped = rawName and string.gsub(string.lower(C.Trim(rawName)), "^[a-z]+:%s*", "") or nil
+    local VRA = NS and NS.VendorRecipeAlert
+    if type(VRA) == "table" then
+        local meta = (numID and type(VRA.RECIPE_META_BY_ITEM_ID) == "table" and VRA.RECIPE_META_BY_ITEM_ID[numID])
+            or (stripped and type(VRA.RECIPE_META_BY_KEY) == "table" and VRA.RECIPE_META_BY_KEY[stripped])
+            or nil
+        if type(meta) == "table" and meta.bop == true then
+            return true
+        end
+    end
+    local PM = NS and NS.ProfessionMatrices
+    if type(PM) == "table" then
+        for _, listKey in ipairs({ "DROP_RECIPES", "REPUTATION_RECIPES", "QUEST_RECIPES" }) do
+            local tbl = PM[listKey]
+            if type(tbl) == "table" then
+                for _, entry in ipairs(tbl) do
+                    if type(entry) == "table" and entry.bop == true then
+                        if numID and tonumber(entry.itemID) == numID then
+                            return true
+                        end
+                        if stripped and type(entry.name) == "string" then
+                            local ek = string.gsub(string.lower(C.Trim(entry.name)), "^[a-z]+:%s*", "")
+                            if ek == stripped then return true end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- Hard protection (cannot ever be mailed): locked, utility tools, soulbound/quest, or known bop=true recipes
 function MR:IsHardProtected(itemID, itemLink, bag, slot, isLocked, isBoundFlag)
     if isLocked then
         return true, "locked"
@@ -152,6 +188,10 @@ function MR:IsHardProtected(itemID, itemLink, bag, slot, isLocked, isBoundFlag)
     end
 
     if MR:IsSoulboundOrQuest(bag, slot, isBoundFlag) then
+        return true, "soulbound"
+    end
+
+    if IsCatalogBoPRecipe(itemID, itemLink) then
         return true, "soulbound"
     end
 
@@ -1148,6 +1188,11 @@ end
 local function InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassID, itemID, strippedKey)
     local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
 
+    -- 0. WoW: Forever 1.60.1 rule: Healing Potion recipes/manuals belong to First Aid (never fall back to Alchemy)
+    if type(itemName) == "string" and string.find(string.lower(itemName), "healing potion", 1, true) then
+        return "First Aid", nil
+    end
+
     -- 1. Check authoritative VendorRecipeAlert catalog metadata first (covers Rare/custom WoW Forever recipes)
     local VRA = NS and NS.VendorRecipeAlert
     if type(VRA) == "table" then
@@ -1206,7 +1251,8 @@ local function InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassI
         if string.sub(low, 1, 6) == "plans:" then return "Blacksmithing", nil end
         if string.sub(low, 1, 10) == "schematic:" then return "Engineering", nil end
         if string.sub(low, 1, 8) == "formula:" then return "Enchanting", nil end
-        if string.sub(low, 1, 7) == "manual:" or string.find(low, "first aid", 1, true) or string.find(low, "bandage", 1, true) then
+        if string.sub(low, 1, 7) == "manual:" or string.find(low, "first aid", 1, true)
+            or string.find(low, "bandage", 1, true) or string.find(low, "healing potion", 1, true) then
             return "First Aid", nil
         end
         if string.sub(low, 1, 7) == "design:" then return "Jewelcrafting", nil end
@@ -1245,6 +1291,10 @@ local function InferProfFromRecipeMeta(itemSubType, itemName, classID, subClassI
             end
         end
         if string.sub(low, 1, 7) == "recipe:" then
+            -- WoW: Forever 1.60.1: Healing Potions (Minor through Major) belong to First Aid, not Alchemy
+            if string.find(low, "healing potion", 1, true) then
+                return "First Aid", nil
+            end
             if string.find(low, "potion", 1, true) or string.find(low, "elixir", 1, true) or string.find(low, "flask", 1, true)
                 or string.find(low, "transmute", 1, true) or string.find(low, "oil", 1, true) or string.find(low, "philosopher", 1, true)
                 or string.find(low, "gift of arthas", 1, true) or string.find(low, "alchemist", 1, true) then

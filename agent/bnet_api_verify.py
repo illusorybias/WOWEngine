@@ -313,26 +313,32 @@ def verify_recipe_items(
     warnings: List[str] = []
     quality_counts: Counter = Counter()
 
-    # Deduplicate classic itemIDs deterministically and separate WoW: Forever custom entries
-    # (custom/ID-less recipes, Merchant's Favor, Guardians of Hyjal, Nightclaw Druids, custom coordinates)
-    # that require wowhead.com/forever or in-game /dump sweeps instead of Blizzard official API lookups.
+    # Deduplicate ALL numeric itemIDs deterministically (including WoW: Forever itemIDs >= 200000)
+    # so static-forever-{region} is queried first; ID-less custom/coordinate entries remain separated.
     unique_items: Dict[int, Dict[str, Any]] = {}
-    forever_custom_records: List[Dict[str, Any]] = []
+    idless_forever_records: List[Dict[str, Any]] = []
+    forever_high_id_count = 0
     for rec in records:
         iid = rec.get("itemID")
-        if iid is None or iid >= 200000:
-            forever_custom_records.append(rec)
+        if iid is None:
+            idless_forever_records.append(rec)
             continue
+        if iid >= 200000:
+            forever_high_id_count += 1
         if iid not in unique_items:
             unique_items[iid] = rec
 
     sorted_ids = sorted(unique_items.keys())
     if max_items > 0:
-        sample_ids = sorted_ids[:max_items]
+        # Always include Forever high-ID items (>= 200000) alongside the classic sample
+        high_ids = [i for i in sorted_ids if i >= 200000]
+        base_ids = [i for i in sorted_ids if i < 200000][:max_items]
+        sample_ids = base_ids + [i for i in high_ids if i not in base_ids]
     else:
         sample_ids = sorted_ids
 
     verified = 0
+    not_found_404 = 0
     for iid in sample_ids:
         rec = unique_items[iid]
         item_data: Optional[Dict[str, Any]] = None
@@ -347,11 +353,19 @@ def verify_recipe_items(
             if status in (401, 403):
                 errors.append(f"Battle.net item lookup denied (HTTP {status}) for itemID {iid}")
                 return errors, warnings, verified, quality_counts
+            if status == 404:
+                continue
 
         if not item_data:
-            warnings.append(
-                f"itemID {iid} ('{rec['name']}' in {rec['file']}:{rec['line']}) not returned by Battle.net (HTTP {last_status})"
-            )
+            if last_status == 404:
+                not_found_404 += 1
+                warnings.append(
+                    f"itemID {iid} ('{rec['name']}' in {rec['file']}:{rec['line']}) returned HTTP 404 across queried namespaces (gracefully skipped)"
+                )
+            else:
+                warnings.append(
+                    f"itemID {iid} ('{rec['name']}' in {rec['file']}:{rec['line']}) not returned by Battle.net (HTTP {last_status})"
+                )
             continue
 
         api_name = str(item_data.get("name") or "")
@@ -375,12 +389,12 @@ def verify_recipe_items(
         verified += 1
 
     print(
-        f"[OK] Official Battle.net API items verified: {verified}/{len(sample_ids)} sampled "
-        f"(total unique classic IDs: {len(sorted_ids)})"
+        f"[OK] Battle.net API items verified: {verified}/{len(sample_ids)} sampled "
+        f"(total unique numeric IDs: {len(sorted_ids)}, including {forever_high_id_count} Forever IDs >= 200000; 404 graceful skips: {not_found_404})"
     )
     print(
-        f"[INFO] WoW: Forever custom / ID-less / coordinate entries separated for wowhead.com/forever or /dump sweeps: "
-        f"{len(forever_custom_records)} record(s)"
+        f"[INFO] WoW: Forever ID-less / coordinate / hub entries for passive MERCHANT_SHOW audit: "
+        f"{len(idless_forever_records)} record(s)"
     )
     if quality_counts:
         q_summary = ", ".join(f"{k}={v}" for k, v in sorted(quality_counts.items()))
@@ -437,11 +451,13 @@ def main() -> int:
     records, schema_errors = extract_static_lua_records(repo_root)
     all_errors.extend(schema_errors)
     classic_ids = {r["itemID"] for r in records if r.get("itemID") is not None and r["itemID"] < 200000}
-    forever_custom_cnt = sum(1 for r in records if r.get("itemID") is None or r["itemID"] >= 200000)
+    forever_high_ids = {r["itemID"] for r in records if r.get("itemID") is not None and r["itemID"] >= 200000}
+    forever_idless_cnt = sum(1 for r in records if r.get("itemID") is None)
     print(f"[OK] Parsed {len(records)} static Lua recipe record(s) with {len(schema_errors)} schema error(s)")
     print(
-        f"[INFO] Scope separation -> Official Battle.net Classic IDs: {len(classic_ids)} | "
-        f"WoW: Forever custom/coordinate/rep entries (wowhead.com/forever or /dump): {forever_custom_cnt}"
+        f"[INFO] Scope -> Classic IDs (<200000): {len(classic_ids)} | "
+        f"Forever numeric IDs (>=200000): {len(forever_high_ids)} | "
+        f"ID-less/hub entries (MERCHANT_SHOW audit): {forever_idless_cnt}"
     )
 
     # 2. Check Battle.net OAuth credentials from environment variables (never hardcoded/logged)
@@ -468,7 +484,8 @@ def main() -> int:
 
         if token:
             region = args.region.strip().lower()
-            namespaces = [f"static-classic1x-{region}", f"static-{region}"]
+            # Query WoW: Forever namespace first, then Classic Era, then Retail fallback
+            namespaces = [f"static-forever-{region}", f"static-classic1x-{region}", f"static-{region}"]
             p_err, p_warn, _ = verify_professions(token, region, args.locale, namespaces)
             all_errors.extend(p_err)
             all_warnings.extend(p_warn)

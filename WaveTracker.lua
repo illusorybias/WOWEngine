@@ -123,7 +123,7 @@ end
 WT.TRAINERS = {
     Horde = {
         Herbalism      = "Orgrimmar (The Drag 55.6, 39.6) — Jandi | Thunder Bluff (49.8, 39.8) — Komin Winterhoof",
-        Alchemy        = "Orgrimmar (The Drag 56.6, 33.4) — Yelmak | Undercity (Apothecarium 47.6, 73.2) — Doctor Herbert Halsey",
+        Alchemy        = "Orgrimmar (The Drag 56.6, 33.4) — Yelmak | Undercity (Apothecarium 47.6, 73.2) — Doctor Herbert Halsey | Artisan: Swamp of Sorrows (Stonard 48.4, 55.8) — Rogvar",
         Enchanting     = "Orgrimmar (The Drag 53.8, 38.2) — Godan | Undercity (Magic Quarter 61.8, 61.2) — Lavinia Crowe",
         Mining         = "Orgrimmar (Valley of Honor 73.0, 26.8) — Makaru | Thunder Bluff (34.6, 57.6) — Brek Stonehoof",
         Blacksmithing  = "Orgrimmar (Valley of Honor 81.2, 22.8) — Saru Steelfury | Thunder Bluff (39.4, 55.6) — Karn Stonehoof",
@@ -131,14 +131,13 @@ WT.TRAINERS = {
         Leatherworking = "Orgrimmar (The Drag 63.2, 44.6) — Karolek | Thunder Bluff (41.8, 42.6) — Una",
         Skinning       = "Orgrimmar (The Drag 63.2, 45.2) — Thuwd | Thunder Bluff (44.4, 43.2) — Mooranta",
         Tailoring      = "Orgrimmar (The Drag 63.4, 50.0) — Magar | Undercity (Magic Quarter 70.6, 30.2) — Josef Gregorian",
-        Jewelcrafting  = "Silvermoon City (Bazaar 90.4, 73.8) — Kalinda | Orgrimmar (The Drag 72.2, 34.4)",
         Cooking        = "Orgrimmar (The Drag 57.4, 53.6) — Zamja | Thunder Bluff (51.0, 52.8) — Aska Mistrunner",
         Fishing        = "Orgrimmar (Valley of Honor 69.8, 29.6) — Lumak | Thunder Bluff (55.8, 46.8) — Kah Mistrunner",
         ["First Aid"]  = "Orgrimmar (Valley of Spirits 34.2, 84.4) — Arnok | Undercity (Rogues' Quarter 73.4, 55.6) — Mary Edras",
     },
     Alliance = {
         Herbalism      = "Stormwind (Mage Quarter 44.6, 77.6) — Tannysa | Ironforge (Mystic Ward 55.6, 58.6) — Reyna Stonebranch",
-        Alchemy        = "Stormwind (Mage Quarter 46.6, 79.4) — Lilyssia Nightbreeze | Ironforge (Tinker Town 66.6, 55.2) — Tally Berryfizz",
+        Alchemy        = "Stormwind (Mage Quarter 46.6, 79.4) — Lilyssia Nightbreeze | Ironforge (Tinker Town 66.6, 55.2) — Tally Berryfizz | Artisan: Feralas (Feathermoon Stronghold 32.6, 43.8) — Kylanna Windwhisper",
         Enchanting     = "Stormwind (Mage Quarter 43.2, 64.2) — Lucan Cordell | Ironforge (Hall of Explorers 60.0, 45.4) — Gimble Thistlefuzz",
         Mining         = "Stormwind (Dwarven District 51.2, 17.2) — Gelman Stonehand | Ironforge (Great Forge 50.4, 26.8) — Geofram Bouldertoe",
         Blacksmithing  = "Stormwind (Dwarven District 56.2, 17.0) — Therum Deepforge | Ironforge (Great Forge 52.4, 41.8) — Bengus Deepforge",
@@ -146,7 +145,6 @@ WT.TRAINERS = {
         Leatherworking = "Stormwind (Old Town 67.4, 49.4) — Simon Tanner | Ironforge (Great Forge 40.4, 33.4) — Fimble Finespindle",
         Skinning       = "Stormwind (Old Town 67.6, 49.2) — Maris Granger | Ironforge (Great Forge 40.0, 32.6) — Balthus Stoneflayer",
         Tailoring      = "Stormwind (Mage Quarter 43.4, 73.6) — Georgio Bolero | Ironforge (Great Forge 43.8, 29.2) — Jormund Stonebrow",
-        Jewelcrafting  = "Exodar (Trader's Tier 45.0, 24.4) — Farii | Stormwind (Trade District 63.4, 61.6)",
         Cooking        = "Stormwind (Old Town 77.6, 53.2) — Stephen Ryback | Ironforge (Great Forge 60.0, 36.8) — Daryl Riknussun",
         Fishing        = "Stormwind (Canals 45.8, 58.4) — Arnold Leland | Ironforge (Forlorn Cavern 48.0, 6.4) — Grimnur Stonebrand",
         ["First Aid"]  = "Stormwind (Cathedral Square 43.2, 26.2) — Shaina Fuller | Ironforge (Great Forge 54.8, 58.6) — Nissa Firestone",
@@ -521,12 +519,6 @@ WT.TRAINER_PINS = {
             { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Josef Gregorian", zone = "Undercity",     subzone = "Magic Quarter", x = 70.6, y = 30.2 },
             { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Daryl Stack",     zone = "Undercity",     subzone = "Magic Quarter", x = 70.4, y = 29.8 },
         },
-        Jewelcrafting = {
-            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Kalinda",          zone = "Silvermoon City", subzone = "Bazaar",       x = 90.4, y = 73.8 },
-            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Orgrimmar Trainer",zone = "Orgrimmar",       subzone = "The Drag",     x = 72.2, y = 34.4 },
-            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Kalinda",          zone = "Silvermoon City", subzone = "Bazaar",       x = 90.4, y = 73.8 },
-            { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Kalinda",          zone = "Silvermoon City", subzone = "Bazaar",       x = 90.4, y = 73.8 },
-        },
         Cooking = {
             { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Zamja",          zone = "Orgrimmar",     subzone = "The Drag",      x = 57.4, y = 53.6 },
             { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Aska Mistrunner",zone = "Thunder Bluff", subzone = "Middle Rise",   x = 51.0, y = 52.8 },
@@ -554,10 +546,10 @@ WT.TRAINER_PINS = {
             { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Tannysa",          zone = "Stormwind",  subzone = "Mage Quarter",    x = 44.6, y = 77.6 },
         },
         Alchemy = {
-            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Lilyssia Nightbreeze", zone = "Stormwind",  subzone = "Mage Quarter", x = 46.6, y = 79.4 },
-            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Tally Berryfizz",      zone = "Ironforge",  subzone = "Tinker Town",  x = 66.6, y = 55.2 },
-            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Ainethil",             zone = "Darnassus",  subzone = "Craftsmen's Terrace", x = 55.0, y = 24.0 },
-            { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Kylanna Windwhisper",  zone = "Feralas",    subzone = "Feathermoon",  x = 32.6, y = 43.8 },
+            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Lilyssia Nightbreeze", zone = "Stormwind",  subzone = "Mage Quarter",         x = 46.6, y = 79.4 },
+            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Tally Berryfizz",      zone = "Ironforge",  subzone = "Tinker Town",          x = 66.6, y = 55.2 },
+            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Ainethil",             zone = "Darnassus",  subzone = "Craftsmen's Terrace",  x = 55.0, y = 24.0 },
+            { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Kylanna Windwhisper",  zone = "Feralas",    subzone = "Feathermoon Stronghold", x = 32.6, y = 43.8 },
         },
         Enchanting = {
             { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Lucan Cordell",      zone = "Stormwind", subzone = "Mage Quarter",      x = 43.2, y = 64.2 },
@@ -601,12 +593,6 @@ WT.TRAINER_PINS = {
             { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Georgio Bolero",    zone = "Stormwind",        subzone = "Mage Quarter", x = 43.4, y = 73.6 },
             { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Timothy Worthington", zone = "Dustwallow Marsh", subzone = "Theramore",  x = 66.2, y = 51.6 },
         },
-        Jewelcrafting = {
-            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Farii",             zone = "Exodar",    subzone = "Trader's Tier", x = 45.0, y = 24.4 },
-            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Stormwind Trainer", zone = "Stormwind", subzone = "Trade District",x = 63.4, y = 61.6 },
-            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Farii",             zone = "Exodar",    subzone = "Trader's Tier", x = 45.0, y = 24.4 },
-            { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Farii",             zone = "Exodar",    subzone = "Trader's Tier", x = 45.0, y = 24.4 },
-        },
         Cooking = {
             { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Stephen Ryback",  zone = "Stormwind", subzone = "Old Town",       x = 77.6, y = 53.2 },
             { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Daryl Riknussun", zone = "Ironforge", subzone = "Great Forge",    x = 60.0, y = 36.8 },
@@ -631,12 +617,11 @@ WT.TRAINER_PINS = {
 -- WoW: Forever (1.60.1 / Interface 16001) Zone Crafting & Reputation Hub Pins
 -- Kept separate from progression tiers so post-training tier chat spam stays 0.
 WT.FOREVER_HUB_PINS = {
-    { faction = "Neutral",  profession = "Craft Hub",     tier = "Forever Hub", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal",        subzone = "Nordrassil (Guardians of Hyjal / Craft Notes)", x = 62.0, y = 24.0 },
     { faction = "Neutral",  profession = "Craft Hub",     tier = "Forever Hub", npc = "Raan Wildwind",             zone = "Zephras Isle",       subzone = "Shen'dar Village (Cooking / Survival Hub)",      x = 50.4, y = 51.2 },
+    { faction = "Neutral",  profession = "Reputation",    tier = "Forever Hub", npc = "Vayn Moongaze",             zone = "Zephras Isle",       subzone = "Shadowgale Forest (Nightclaw Druids)",           x = 63.8, y = 36.0 },
     { faction = "Neutral",  profession = "Reputation",    tier = "Forever Hub", npc = "Pix Xizzix",                zone = "Stranglethorn",      subzone = "Booty Bay (Tarnished Undermine Reals)",          x = 28.4, y = 75.8 },
     { faction = "Neutral",  profession = "Reputation",    tier = "Forever Hub", npc = "Lokhtos Darkbargainer",     zone = "Blackrock Depths",   subzone = "Grim Guzzler (Thorium Brotherhood)",             x = 35.0, y = 84.0 },
-    { faction = "Neutral",  profession = "Reputation",    tier = "Forever Hub", npc = "Nightclaw Quartermaster",   zone = "Ashenvale",          subzone = "Nightclaw Enclave (Nightclaw Druids)",           x = 44.2, y = 58.6 },
-    { faction = "Horde",    profession = "Merchant's Favor", tier = "Forever Hub", npc = "Apothecary Durelle",     zone = "The Barrens",        subzone = "Crossroads (Durotar Supply & Logistics)",        x = 51.4, y = 30.2 },
+    { faction = "Horde",    profession = "Merchant's Favor", tier = "Forever Hub", npc = "Apothecary Durelle",     zone = "The Barrens",        subzone = "Durotar Supply and Logistics",                   x = 49.2, y = 29.3 },
     { faction = "Alliance", profession = "Merchant's Favor", tier = "Forever Hub", npc = "Nina Lightbrew",         zone = "Redridge Mountains", subzone = "Lakeshire (Azeroth Commerce Authority)",         x = 29.8, y = 45.2 },
 }
 
@@ -1332,7 +1317,7 @@ function WT:PrintTrainerLookup(query, suppressPopup)
         end
     end
     if hits == 0 then
-        NS:Print("No trainer match for '" .. q .. "'. Try: herb, alch, ench, min, bs, eng, lw, skin, tail, jc, cook, fish, first aid, or all.")
+        NS:Print("No trainer match for '" .. q .. "'. Try: herb, alch, ench, min, bs, eng, lw, skin, tail, cook, fish, first aid, or all.")
     elseif not suppressPopup then
         WT:OpenTrainerPinPopup(q)
     end

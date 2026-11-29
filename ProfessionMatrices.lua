@@ -127,13 +127,13 @@ PM.QUEST_RECIPES = {
     -- Alliance Cooking Quests
     { name = "Recipe: Kaldorei Spider Kabob", prof = "Cooking", reqSkill = 10, faction = "Alliance", itemID = 5482, spellID = 6412, questID = 4161, npc = "Zarrin", questName = "Recipe of the Kaldorei", zone = "Teldrassil", x = 57.1, y = 61.3 },
     { name = "Recipe: Beer Basted Boar Ribs", prof = "Cooking", reqSkill = 10, faction = "Alliance", itemID = 2889, spellID = 2795, questID = 384, npc = "Ragnar Thunderbrew", questName = "Beer Basted Boar Ribs", zone = "Dun Morogh", x = 46.8, y = 52.4 },
-    { name = "Recipe: Goretusk Liver Pie", prof = "Cooking", reqSkill = 50, faction = "Alliance", itemID = 2697, spellID = 2540, questID = 22, npc = "Salma Saldean", questName = "Goretusk Liver Pie", zone = "Westfall", x = 56.4, y = 30.6 },
+    { name = "Recipe: Goretusk Liver Pie", prof = "Cooking", reqSkill = 50, faction = "Alliance", itemID = 2697, spellID = 2542, questID = 22, npc = "Salma Saldean", questName = "Goretusk Liver Pie", zone = "Westfall", x = 56.4, y = 30.6 },
     { name = "Recipe: Westfall Stew", prof = "Cooking", reqSkill = 75, faction = "Alliance", itemID = 728, spellID = 2543, questID = 38, npc = "Salma Saldean", questName = "Westfall Stew", zone = "Westfall", x = 56.4, y = 30.6 },
     { name = "Recipe: Crocolisk Steak", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 3678, spellID = 3397, questID = 385, npc = "Marek Ironheart", questName = "Crocolisk Hunting", zone = "Loch Modan", x = 81.8, y = 61.7 },
     { name = "Recipe: Redridge Goulash", prof = "Cooking", reqSkill = 100, faction = "Alliance", itemID = 2699, spellID = 2545, questID = 92, npc = "Chef Breanna", questName = "Redridge Goulash", zone = "Redridge Mountains", x = 22.6, y = 44.0 },
     { name = "Recipe: Seasoned Wolf Kabob", prof = "Cooking", reqSkill = 100, faction = "Alliance", itemID = 2701, spellID = 2549, questID = 90, npc = "Chef Grual", questName = "Seasoned Wolf Kabob", zone = "Duskwood", x = 73.9, y = 43.5 },
     { name = "Recipe: Gooey Spider Cake (Dusky Crab Cakes)", prof = "Cooking", reqSkill = 110, faction = "Alliance", itemID = 3680, spellID = 3399, questID = 93, npc = "Chef Grual", questName = "Dusky Crab Cakes", zone = "Duskwood", x = 73.9, y = 43.5 },
-    { name = "Recipe: Dry Pork Ribs", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 2698, spellID = 2542, questID = 127, npc = "Dockmaster Baren", questName = "Selling Fish", zone = "Redridge Mountains", x = 27.7, y = 47.3 },
+    { name = "Recipe: Dry Pork Ribs", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 2698, spellID = 2546, questID = 127, npc = "Dockmaster Baren", questName = "Selling Fish", zone = "Redridge Mountains", x = 27.7, y = 47.3 },
     { name = "Recipe: Soothing Turtle Bisque", prof = "Cooking", reqSkill = 175, faction = "Alliance", itemID = 3737, spellID = 4094, questID = 555, npc = "Chef Jessen", questName = "Soothing Turtle Bisque", zone = "Hillsbrad Foothills", x = 51.8, y = 58.7 },
 
     -- Horde Cooking Quests
@@ -160,7 +160,6 @@ PM.QUEST_RECIPES = {
     { name = "Recipe: Elixir of Frost Power", prof = "Alchemy", reqSkill = 190, faction = "Neutral", itemID = 17709, spellID = 21923, npc = "Smokeywood Pastures", questName = "Feast of Winter Veil Quest", zone = "Ironforge", x = 33.4, y = 67.2 },
     { name = "Recipe: Restorative Potion", prof = "Alchemy", reqSkill = 195, faction = "Neutral", itemID = 9030, spellID = 11452, questID = 2203, npc = "Jarkal Mossmeld / Ghak Healtouch", questName = "Badlands Reagent Run II", zone = "Badlands", x = 2.6, y = 46.1 },
     { name = "Recipe: Mighty Troll's Blood Potion", prof = "Alchemy", reqSkill = 180, faction = "Neutral", itemID = 3832, spellID = 3451, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0 },
-    { name = "Recipe: Hyjal Ancient Elixir", prof = "Alchemy", reqSkill = 275, faction = "Neutral", npc = "Hyjal Lorekeeper", questName = "Essence of Mount Hyjal", zone = "Mount Hyjal", x = 42.5, y = 45.8, note = "WoW Forever Custom Quest" },
 
     -- Blacksmithing Specialization & Quest Plans (Faction Separated)
     { name = "Plans: Weaponsmithing Specialization", prof = "Blacksmithing", reqSkill = 200, faction = "Horde", questID = 5284, npc = "Borgosh Corebender", questName = "The Way of the Weaponsmith", zone = "Orgrimmar", x = 79.8, y = 23.6 },
@@ -195,16 +194,11 @@ PM.QUEST_RECIPES = {
 
 -- 2. Trainer-Taught Milestone Recipes (automatically bound to active faction's trainer coords)
 PM.TRAINER_RECIPES = {
-    -- Alchemy
-    { name = "Minor Healing Potion", prof = "Alchemy", reqSkill = 1, spellID = 2329, tier = "Apprentice" },
+    -- Alchemy (Healing Potions moved to First Aid in WoW: Forever 1.60.1)
     { name = "Elixir of Minor Fortitude", prof = "Alchemy", reqSkill = 50, spellID = 2337, tier = "Apprentice" },
-    { name = "Swiftness Potion / Lesser Healing", prof = "Alchemy", reqSkill = 55, spellID = 2330, tier = "Journeyman" },
-    { name = "Healing Potion", prof = "Alchemy", reqSkill = 110, spellID = 3447, tier = "Journeyman" },
-    { name = "Greater Healing Potion", prof = "Alchemy", reqSkill = 155, spellID = 7181, tier = "Expert" },
     { name = "Elixir of Agility", prof = "Alchemy", reqSkill = 185, spellID = 11450, tier = "Expert" },
-    { name = "Superior Healing Potion", prof = "Alchemy", reqSkill = 215, spellID = 11467, tier = "Expert" },
     { name = "Elixir of Greater Intellect", prof = "Alchemy", reqSkill = 235, spellID = 11473, tier = "Artisan" },
-    { name = "Greater Stoneshield Potion", prof = "Alchemy", reqSkill = 280, spellID = 17556, tier = "Artisan" },
+    { name = "Greater Stoneshield Potion", prof = "Alchemy", reqSkill = 280, spellID = 17570, tier = "Artisan" },
 
     -- Blacksmithing
     { name = "Rough Sharpening Stone", prof = "Blacksmithing", reqSkill = 1, spellID = 2660, tier = "Apprentice" },
@@ -240,13 +234,19 @@ PM.TRAINER_RECIPES = {
     { name = "Mithril Frag Bomb", prof = "Engineering", reqSkill = 215, spellID = 12615, tier = "Expert" },
     { name = "Thorium Grenade", prof = "Engineering", reqSkill = 260, spellID = 19799, tier = "Artisan" },
 
-    -- First Aid
+    -- First Aid (includes WoW: Forever Healing Potions Minor through Major)
     { name = "Linen Bandage", prof = "First Aid", reqSkill = 1, spellID = 3275, tier = "Apprentice" },
+    { name = "Minor Healing Potion", prof = "First Aid", reqSkill = 1, spellID = 2329, tier = "Apprentice" },
     { name = "Heavy Linen Bandage", prof = "First Aid", reqSkill = 40, spellID = 3276, tier = "Apprentice" },
+    { name = "Lesser Healing Potion", prof = "First Aid", reqSkill = 55, spellID = 2330, tier = "Journeyman" },
     { name = "Wool Bandage", prof = "First Aid", reqSkill = 80, spellID = 3277, tier = "Journeyman" },
+    { name = "Healing Potion", prof = "First Aid", reqSkill = 110, spellID = 3447, tier = "Journeyman" },
     { name = "Heavy Wool Bandage", prof = "First Aid", reqSkill = 115, spellID = 3278, tier = "Journeyman" },
     { name = "Silk Bandage", prof = "First Aid", reqSkill = 150, spellID = 7928, tier = "Expert" },
+    { name = "Greater Healing Potion", prof = "First Aid", reqSkill = 155, spellID = 7181, tier = "Expert" },
+    { name = "Superior Healing Potion", prof = "First Aid", reqSkill = 215, spellID = 11467, tier = "Expert" },
     { name = "Runecloth Bandage", prof = "First Aid", reqSkill = 260, spellID = 18629, tier = "Artisan" },
+    { name = "Major Healing Potion", prof = "First Aid", reqSkill = 275, spellID = 17556, tier = "Artisan" },
 
     -- Leatherworking
     { name = "Light Armor Kit", prof = "Leatherworking", reqSkill = 1, spellID = 2152, tier = "Apprentice" },
@@ -284,8 +284,8 @@ PM.DROP_RECIPES = {
     { name = "Plans: Stronghold Gauntlets", prof = "Blacksmithing", reqSkill = 300, itemID = 12695, spellID = 16654, npc = "World Drop (Lv 56+)", zone = "Winterspring", x = 55.0, y = 45.0 },
 
     -- Cooking Drops (Classic & WoW Forever Custom)
-    { name = "Recipe: Peace Tea", prof = "Cooking", reqSkill = 35, npc = "Frostmane Seer (Dun Morogh Drop)", zone = "Dun Morogh", x = 25.4, y = 51.2 },
-    { name = "Recipe: Breakfast Omelette", prof = "Cooking", reqSkill = 85, npc = "Dire Condor (Redridge Mountains Drop)", zone = "Redridge Mountains", x = 58.6, y = 46.8 },
+    { name = "Recipe: Peace Tea", prof = "Cooking", reqSkill = 25, npc = "Frostmane Seer (Dun Morogh Drop)", zone = "Dun Morogh", x = 25.4, y = 51.2 },
+    { name = "Recipe: Breakfast Omelette", prof = "Cooking", reqSkill = 75, itemID = 250188, bop = true, npc = "Dire Condor (Redridge Mountains Drop)", zone = "Redridge Mountains", x = 58.6, y = 46.8 },
     { name = "Recipe: Savory Deviate Delight", prof = "Cooking", reqSkill = 85, itemID = 6661, spellID = 8238, npc = "Barrens / Wailing Caverns Drop", zone = "The Barrens", x = 46.5, y = 36.2 },
     { name = "Recipe: Monster Omelette", prof = "Cooking", reqSkill = 225, itemID = 16110, spellID = 15910, npc = "High-Level Beast Drop / Vendor", zone = "Tanaris", x = 52.6, y = 28.0 },
 
@@ -313,29 +313,16 @@ PM.DROP_RECIPES = {
 }
 
 -- 4. Reputation & Currency-Gated Recipes (WoW: Forever 1.60.1 — Faction Separated)
--- Covers Durotar Supply and Logistics [H], Azeroth Commerce Authority [A], Guardians of Hyjal,
--- Thorium Brotherhood, Nightclaw Druids, Timbermaw Hold, Tarnished Undermine Real, Argent Dawn, and Cenarion Circle.
+-- Covers Durotar Supply and Logistics [H], Azeroth Commerce Authority [A],
+-- Thorium Brotherhood, Timbermaw Hold, Tarnished Undermine Real, Argent Dawn, Cenarion Circle,
+-- and Nightclaw Druids hub (Shadowgale Forest, Zephras Isle — Vayn Moongaze 63.8, 36.0).
 PM.REPUTATION_RECIPES = {
-    -- Guardians of Hyjal (Mount Hyjal / Nordrassil — WoW: Forever)
-    { name = "Recipe: Elixir of the World Tree", prof = "Alchemy", reqSkill = 275, faction = "Neutral", repFaction = "Guardians of Hyjal", repStanding = "Friendly", cost = "5g", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", x = 62.0, y = 24.0, note = "Mount Hyjal Craft Notes / Guardians of Hyjal" },
-    { name = "Recipe: Nordrassil Moonberry Tart", prof = "Cooking", reqSkill = 285, faction = "Neutral", repFaction = "Guardians of Hyjal", repStanding = "Friendly", cost = "4g", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", x = 62.0, y = 24.0, note = "Guardians of Hyjal Provisioning" },
-    { name = "Formula: Enchant Bracer - Hyjal Ward", prof = "Enchanting", reqSkill = 290, faction = "Neutral", repFaction = "Guardians of Hyjal", repStanding = "Honored", cost = "8g", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", x = 62.0, y = 24.0, note = "Guardians of Hyjal Endgame Enchant" },
-    { name = "Pattern: Mantle of the World Tree", prof = "Tailoring", reqSkill = 300, faction = "Neutral", repFaction = "Guardians of Hyjal", repStanding = "Revered", cost = "12g", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", x = 62.0, y = 24.0, note = "Guardians of Hyjal Endgame Tailoring" },
-    { name = "Plans: Nordrassil Dawnblade", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", repFaction = "Guardians of Hyjal", repStanding = "Exalted", cost = "18g", npc = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", x = 62.0, y = 24.0, note = "Guardians of Hyjal Endgame Blacksmithing" },
-
-    -- Nightclaw Druids (Felwood / Nightclaw Grove — WoW: Forever)
-    { name = "Recipe: Nightclaw Shadow Tonic", prof = "Alchemy", reqSkill = 240, faction = "Neutral", repFaction = "Nightclaw Druids", repStanding = "Friendly", cost = "3g", npc = "Nightclaw Quartermaster", zone = "Felwood", x = 44.2, y = 58.6, note = "Nightclaw Druids Reputation" },
-    { name = "Pattern: Nightclaw Stalker Gloves", prof = "Leatherworking", reqSkill = 260, faction = "Neutral", repFaction = "Nightclaw Druids", repStanding = "Honored", cost = "6g", npc = "Nightclaw Quartermaster", zone = "Felwood", x = 44.2, y = 58.6, note = "Nightclaw Druids Reputation" },
-    { name = "Recipe: Moonlit Venison Roast", prof = "Cooking", reqSkill = 275, faction = "Neutral", repFaction = "Nightclaw Druids", repStanding = "Honored", cost = "4g", npc = "Nightclaw Quartermaster", zone = "Felwood", x = 44.2, y = 58.6, note = "Nightclaw Druids Reputation" },
-    { name = "Formula: Enchant Cloak - Nightclaw Veil", prof = "Enchanting", reqSkill = 290, faction = "Neutral", repFaction = "Nightclaw Druids", repStanding = "Revered", cost = "10g", npc = "Nightclaw Quartermaster", zone = "Felwood", x = 44.2, y = 58.6, note = "Nightclaw Druids Reputation" },
-    { name = "Pattern: Nightclaw Fang Vest", prof = "Leatherworking", reqSkill = 300, faction = "Neutral", repFaction = "Nightclaw Druids", repStanding = "Exalted", cost = "15g", npc = "Nightclaw Quartermaster", zone = "Felwood", x = 44.2, y = 58.6, note = "Nightclaw Druids Reputation" },
-
     -- Thorium Brotherhood (Blackrock Depths — Grim Guzzler)
     { name = "Plans: Fiery Chain Girdle", prof = "Blacksmithing", reqSkill = 295, faction = "Neutral", itemID = 17049, spellID = 20173, repFaction = "Thorium Brotherhood", repStanding = "Friendly", cost = "5g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
     { name = "Pattern: Core Armor Kit", prof = "Leatherworking", reqSkill = 285, faction = "Neutral", itemID = 18252, spellID = 22726, repFaction = "Thorium Brotherhood", repStanding = "Friendly", cost = "4g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
     { name = "Plans: Dark Iron Leggings", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 17052, spellID = 20876, repFaction = "Thorium Brotherhood", repStanding = "Honored", cost = "7g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
     { name = "Formula: Enchant Weapon - Mighty Spirit", prof = "Enchanting", reqSkill = 300, faction = "Neutral", itemID = 19448, spellID = 23803, repFaction = "Thorium Brotherhood", repStanding = "Honored", cost = "8g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
-    { name = "Formula: Enchant Weapon - Mighty Intellect", prof = "Enchanting", reqSkill = 300, faction = "Neutral", itemID = 19449, spellID = 22749, repFaction = "Thorium Brotherhood", repStanding = "Revered", cost = "10g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
+    { name = "Formula: Enchant Weapon - Mighty Intellect", prof = "Enchanting", reqSkill = 300, faction = "Neutral", itemID = 19449, spellID = 23804, repFaction = "Thorium Brotherhood", repStanding = "Revered", cost = "10g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
     { name = "Plans: Dark Iron Reaver", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 17059, spellID = 20890, repFaction = "Thorium Brotherhood", repStanding = "Exalted", cost = "15g", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "Inside BRD Grim Guzzler" },
 
     -- Timbermaw Hold (Felwood)
@@ -352,7 +339,7 @@ PM.REPUTATION_RECIPES = {
     -- Cenarion Circle (Silithus — Cenarion Hold)
     { name = "Pattern: Sylvan Mantle", prof = "Tailoring", reqSkill = 300, faction = "Neutral", itemID = 22773, spellID = 28208, repFaction = "Cenarion Circle", repStanding = "Friendly", cost = "4g", npc = "Mishta", zone = "Silithus", x = 49.8, y = 37.0 },
     { name = "Pattern: Bramblewood Belt", prof = "Leatherworking", reqSkill = 300, faction = "Neutral", itemID = 22769, spellID = 28222, repFaction = "Cenarion Circle", repStanding = "Friendly", cost = "4g", npc = "Mishta", zone = "Silithus", x = 49.8, y = 37.0 },
-    { name = "Plans: Ironvine Belt", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 22768, spellID = 28244, repFaction = "Cenarion Circle", repStanding = "Friendly", cost = "4g", npc = "Mishta", zone = "Silithus", x = 49.8, y = 37.0 },
+    { name = "Plans: Ironvine Belt", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 22768, spellID = 28244, repFaction = "Cenarion Circle", repStanding = "Friendly", cost = "4g", npc = "Vargus", zone = "Silithus", x = 51.2, y = 38.8 },
 }
 
 -- ============================================================
@@ -850,8 +837,9 @@ function PM:BuildReputationRecipeCatalog()
             reqSkill = tonumber(e.reqSkill) or 0,
             itemID = tonumber(e.itemID),
             spellID = tonumber(e.spellID),
+            bop = e.bop == true,
             repFaction = repF,
-            repStanding = tostring(e.repStanding or "Neutral"),
+            repStanding = tostring(e.repStanding or e.standing or "Neutral"),
             cost = tostring(e.cost or e.currency or "Gold"),
             npc = tostring(e.npc or "Quartermaster"),
             zone = tostring(e.zone or "Azeroth"),
@@ -901,8 +889,9 @@ function PM:BuildReputationRecipeCatalog()
                                         reqSkill = rec.reqSkill,
                                         itemID = rec.itemID,
                                         spellID = rec.spellID,
+                                        bop = rec.bop == true,
                                         repFaction = finalRepF or (vData.subzone or "Merchant's Favor"),
-                                        repStanding = finalRepS or "Neutral",
+                                        repStanding = rec.standing or finalRepS or "Neutral",
                                         cost = rec.currency or vData.currency or "Gold",
                                         npc = vData.name,
                                         zone = vData.zone,
@@ -1425,7 +1414,10 @@ function PM:RefreshTrainerQuestMatrix()
                         local d = self.recData
                         AnchorTooltipOutside(self, PM.tqFrame)
                         GameTooltip:ClearLines()
-                        GameTooltip:AddLine("|cff00aeff" .. tostring(d.name) .. "|r")
+                        GameTooltip:AddLine("|cff00aeff" .. tostring(d.name) .. "|r" .. ((d.bop == true) and " |cffff4444[BoP]|r" or ""))
+                        if d.bop == true then
+                            GameTooltip:AddLine("|cffff4444WARNING: Binds when picked up — buy on the crafter only!|r", 1, 0.35, 0.35)
+                        end
                         GameTooltip:AddLine(string.format("Profession: |cffffd100%s|r  |  Req Skill: |cffffffff%d|r",
                             tostring(d.prof), tonumber(d.reqSkill) or 0), 0.9, 0.95, 1.0)
                         local mySk = tonumber(self.mySkill) or 0
@@ -2862,7 +2854,10 @@ function PM:RefreshReputationMatrix()
                         local d = self.recData
                         AnchorTooltipOutside(self, PM.repFrame)
                         GameTooltip:ClearLines()
-                        GameTooltip:AddLine("|cff00aeff" .. tostring(d.name) .. "|r")
+                        GameTooltip:AddLine("|cff00aeff" .. tostring(d.name) .. "|r" .. ((d.bop == true) and " |cffff4444[BoP]|r" or ""))
+                        if d.bop == true then
+                            GameTooltip:AddLine("|cffff4444WARNING: Binds when picked up — buy on the crafter only!|r", 1, 0.35, 0.35)
+                        end
                         GameTooltip:AddLine(string.format("Profession: |cfff5a623%s|r  |  Req Skill: |cffffffff%d|r",
                             tostring(d.prof), tonumber(d.reqSkill) or 0), 0.9, 0.95, 1.0)
                         local mySk = tonumber(self.mySkill) or 0

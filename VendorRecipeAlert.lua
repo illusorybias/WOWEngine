@@ -17,7 +17,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, outdoor zones,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 9
+VRA.CATALOG_REVISION = 10
 
 VRA.VENDORS_BY_FACTION = {
     Horde = {
@@ -32,9 +32,13 @@ VRA.VENDORS_BY_FACTION = {
         [3364] = {
             npcID = 3364, name = "Borya", zone = "Orgrimmar", subzone = "The Drag", x = 63.0, y = 51.2, prof = "Tailoring",
             recipes = {
-                { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag" },
-                { itemID = 5772,  spellID = 6688,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
-                { itemID = 7088,  spellID = 8774,  reqSkill = 175, prof = "Tailoring", name = "Pattern: Azure Silk Cloak" },
+                { reqSkill = 5,   prof = "Tailoring", name = "Pattern: Linen Reagent Bag" },
+                { itemID = 6270,  spellID = 7623,  reqSkill = 35,  prof = "Tailoring", name = "Pattern: Blue Linen Vest" },
+                { reqSkill = 70,  prof = "Tailoring", name = "Pattern: Woolen Reagent Bag" },
+                { itemID = 6274,  spellID = 7629,  reqSkill = 75,  prof = "Tailoring", name = "Pattern: Blue Overalls" },
+                { itemID = 5772,  spellID = 6688,  reqSkill = 90,  prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
+                { itemID = 10314, spellID = 12075, reqSkill = 190, prof = "Tailoring", name = "Pattern: Lavender Mageweave Shirt" },
+                { itemID = 10317, spellID = 12080, reqSkill = 195, prof = "Tailoring", name = "Pattern: Pink Mageweave Shirt" },
             },
         },
         [3413] = {
@@ -74,11 +78,18 @@ VRA.VENDORS_BY_FACTION = {
         },
         -- Thunder Bluff
         [3005] = {
-            npcID = 3005, name = "Mahu", zone = "Thunder Bluff", subzone = "Middle Rise", x = 43.8, y = 45.1, prof = "Tailoring",
+            npcID = 3005, name = "Mahu", zone = "Thunder Bluff", subzone = "Middle Rise", x = 43.8, y = 45.1, prof = "Leatherworking & Tailoring",
             recipes = {
-                { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag" },
-                { itemID = 5772,  spellID = 6688,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
-                { itemID = 10325, spellID = 12089, reqSkill = 250, prof = "Tailoring", name = "Pattern: White Wedding Dress", repNote = "Limited Supply" },
+                { reqSkill = 80,  prof = "Leatherworking", name = "Pattern: Forceful Medium Armor Kit" },
+                { reqSkill = 80,  prof = "Leatherworking", name = "Pattern: Mystic Medium Armor Kit" },
+                { reqSkill = 135, prof = "Leatherworking", name = "Pattern: Forceful Heavy Armor Kit" },
+                { reqSkill = 135, prof = "Leatherworking", name = "Pattern: Mystic Heavy Armor Kit" },
+                { reqSkill = 5,   prof = "Tailoring",      name = "Pattern: Linen Reagent Bag" },
+                { itemID = 5771,  spellID = 6686,  reqSkill = 50,  prof = "Tailoring", name = "Pattern: Red Linen Bag" },
+                { reqSkill = 70,  prof = "Tailoring",      name = "Pattern: Woolen Reagent Bag" },
+                { itemID = 5772,  spellID = 6688,  reqSkill = 90,  prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
+                { itemID = 10325, spellID = 12089, reqSkill = 140, prof = "Tailoring", name = "Pattern: White Wedding Dress" },
+                { itemID = 10311, spellID = 12064, reqSkill = 185, prof = "Tailoring", name = "Pattern: Orange Martial Shirt" },
             },
         },
         [3027] = {
@@ -97,13 +108,6 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 6330,  spellID = 7755,  reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish" },
             },
         },
-        [3009] = {
-            npcID = 3009, name = "Bena Winterhoof", zone = "Thunder Bluff", subzone = "Middle Rise", x = 46.8, y = 33.6, prof = "Alchemy",
-            repNote = "Thunder Bluff Alchemy Trainer & Supply Hub",
-            recipes = {
-                { itemID = 5640,  spellID = 6617,  reqSkill = 60,  prof = "Alchemy", name = "Recipe: Rage Potion", repNote = "Alchemy Supplies" },
-            },
-        },
         [3010] = {
             npcID = 3010, name = "Mani Winterhoof", zone = "Thunder Bluff", subzone = "Middle Rise", x = 47.0, y = 33.5, prof = "Alchemy",
             repNote = "Thunder Bluff Alchemy Supplies",
@@ -116,15 +120,14 @@ VRA.VENDORS_BY_FACTION = {
         [4610] = {
             npcID = 4610, name = "Algernon", zone = "Undercity", subzone = "Apothecarium", x = 51.7, y = 74.7, prof = "Alchemy",
             recipes = {
-                { itemID = 9301,  spellID = 11476, reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of Shadow Power", repNote = "Limited Supply" },
-                { itemID = 6053,  spellID = 7255,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion", repNote = "Limited Supply" },
+                { itemID = 9301,  spellID = 11476, reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of Shadow Power" },
+                { itemID = 13477, spellID = 17553, reqSkill = 260, prof = "Alchemy", name = "Recipe: Superior Mana Potion" },
             },
         },
         [4553] = {
             npcID = 4553, name = "Ronald Burch", zone = "Undercity", subzone = "Trade Quarter", x = 62.4, y = 43.2, prof = "Cooking",
             recipes = {
-                { itemID = 12226, spellID = 15853, reqSkill = 1,   prof = "Cooking", name = "Recipe: Crispy Bat Wing" },
-                { itemID = 12227, spellID = 15861, reqSkill = 125, prof = "Cooking", name = "Recipe: Lean Wolf Steak" },
+                { itemID = 6368,  spellID = 7827,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Rainbow Fin Albacore" },
             },
         },
         -- Horde Outdoor Zone Vendors
@@ -137,17 +140,16 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [12043] = {
-            npcID = 12043, name = "Kulwia", zone = "Stonetalon Mountains", subzone = "Sun Rock Retreat", x = 45.4, y = 59.3, prof = "Alchemy",
+            npcID = 12043, name = "Kulwia", zone = "Stonetalon Mountains", subzone = "Sun Rock Retreat", x = 45.4, y = 59.3, prof = "Enchanting",
             recipes = {
-                { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil", repNote = "Limited Supply" },
-                { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion", repNote = "Limited Supply" },
+                { itemID = 11039, spellID = 13419, reqSkill = 110, prof = "Enchanting", name = "Formula: Enchant Cloak - Minor Agility", bop = true },
+                { itemID = 11101, spellID = 13653, reqSkill = 140, prof = "Enchanting", name = "Formula: Enchant Bracer - Lesser Strength" },
             },
         },
         [2698] = {
-            npcID = 2698, name = "George Candarte", zone = "Hillsbrad Foothills", subzone = "Tarren Mill", x = 61.6, y = 19.2, prof = "Leatherworking",
+            npcID = 2698, name = "George Candarte", zone = "Hillsbrad Foothills", subzone = "Thoradin's Wall", x = 61.6, y = 19.2, prof = "Leatherworking",
             recipes = {
-                { itemID = 4294,  spellID = 3767,  reqSkill = 120, prof = "Leatherworking", name = "Pattern: Hillman's Belt", repNote = "Limited Supply" },
-                { itemID = 4299,  spellID = 3774,  reqSkill = 140, prof = "Leatherworking", name = "Pattern: Dark Leather Shoulders", repNote = "Limited Supply" },
+                { itemID = 4255,  spellID = 3410,  reqSkill = 130, prof = "Leatherworking", name = "Pattern: Green Leather Armor", bop = true },
             },
         },
         [1146] = {
@@ -160,7 +162,7 @@ VRA.VENDORS_BY_FACTION = {
         [8145] = {
             npcID = 8145, name = "Sheendra Tallgrass", zone = "Feralas", subzone = "Camp Mojache", x = 74.6, y = 42.8, prof = "Cooking",
             recipes = {
-                { itemID = 12229, spellID = 15856, reqSkill = 175, prof = "Cooking", name = "Recipe: Hot Wolf Ribs" },
+                { itemID = 12229, spellID = 15856, reqSkill = 175, prof = "Cooking", name = "Recipe: Hot Wolf Ribs", bop = true },
                 { itemID = 13947, spellID = 18245, reqSkill = 275, prof = "Cooking", name = "Recipe: Lobster Stew" },
                 { itemID = 13948, spellID = 18246, reqSkill = 275, prof = "Cooking", name = "Recipe: Mightfish Steak" },
                 { itemID = 13949, spellID = 18247, reqSkill = 275, prof = "Cooking", name = "Recipe: Baked Salmon" },
@@ -169,16 +171,17 @@ VRA.VENDORS_BY_FACTION = {
         [12036] = {
             npcID = 12036, name = "Wulan", zone = "Desolace", subzone = "Shadowprey Village", x = 26.2, y = 69.8, prof = "Cooking",
             recipes = {
+                { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish" },
                 { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
                 { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod" },
             },
         },
         -- Starter & Mid-Zone Horde Vendors (Tirisfal / Durotar / Mulgore / Silverpine / Swamp of Sorrows)
         [3550] = {
-            npcID = 3550, name = "Martine Tramblay", zone = "Tirisfal Glades", subzone = "Brill", x = 65.8, y = 59.6, prof = "Cooking",
+            npcID = 3550, name = "Martine Tramblay", zone = "Tirisfal Glades", subzone = "Death's Watch Waystation", x = 65.8, y = 59.6, prof = "Cooking",
             recipes = {
                 { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
-                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+                { itemID = 6326,  spellID = 7752,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Slitherskin Mackerel" },
             },
         },
         [3522] = {
@@ -190,9 +193,7 @@ VRA.VENDORS_BY_FACTION = {
         [3081] = {
             npcID = 3081, name = "Wunna Darkmane", zone = "Mulgore", subzone = "Bloodhoof Village", x = 46.1, y = 58.2, prof = "Cooking",
             recipes = {
-                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
                 { itemID = 5484,  spellID = 6414,  reqSkill = 35,  prof = "Cooking", name = "Recipe: Roasted Kodo Meat" },
-                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
             },
         },
         [3172] = {
@@ -222,21 +223,43 @@ VRA.VENDORS_BY_FACTION = {
         },
         [256386] = {
             npcID = 256386, name = "Dokimi", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.4, y = 28.9,
-            currency = "Merchant's Favor", repNote = "Waylaid Crates Intake -> Merchant's Favor & Durotar Supply Rep", isFavorHub = true, recipes = {},
+            currency = "Merchant's Favor", repNote = "Sealed Waylaid Crates grant Merchant's Favor ONLY (reputation comes from Craftsman's Writs / Forged Delivery Receipts)", isFavorHub = true, recipes = {},
         },
         ["favor:horde:apothecary_durelle"] = {
             npcID = nil, name = "Apothecary Durelle", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.2, y = 29.3, prof = "Alchemy",
             currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Alchemy Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = {
-                { reqSkill = 110, prof = "Alchemy", name = "Recipe: Lesser Arcane Elixir",        currency = "Merchant's Favor" },
-                { reqSkill = 130, prof = "Alchemy", name = "Recipe: Elixir of the Grizzly",       currency = "Merchant's Favor" },
-                { reqSkill = 165, prof = "Alchemy", name = "Recipe: Caustic Smog Potion",         currency = "Merchant's Favor" },
-                { reqSkill = 185, prof = "Alchemy", name = "Recipe: Mageblood Elixir",            currency = "Merchant's Favor" },
-                { reqSkill = 200, prof = "Alchemy", name = "Recipe: Elixir of the Phalanx",       currency = "Merchant's Favor" },
-                { reqSkill = 225, prof = "Alchemy", name = "Recipe: Major Frenzy Potion",         currency = "Merchant's Favor" },
-                { reqSkill = 240, prof = "Alchemy", name = "Recipe: Elixir of Greater Fortitude", currency = "Merchant's Favor" },
-                { reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of the Whale",         currency = "Merchant's Favor" },
-                { reqSkill = 275, prof = "Alchemy", name = "Recipe: Spellblasting Potion",        currency = "Merchant's Favor" },
+                -- Neutral / 45 Merchant's Favor (BoP)
+                { reqSkill = 65,  prof = "Alchemy", name = "Recipe: Elixir of Lesser Spirit",        bop = true,  standing = "Neutral",  repNote = "Durotar Supply and Logistics - Neutral",  currency = "45 Merchant's Favor" },
+                { reqSkill = 75,  prof = "Alchemy", name = "Recipe: Lesser Mageblood Elixir",        bop = true,  standing = "Neutral",  repNote = "Durotar Supply and Logistics - Neutral",  currency = "45 Merchant's Favor" },
+                { reqSkill = 95,  prof = "Alchemy", name = "Recipe: Elixir of Lesser Intellect",     bop = true,  standing = "Neutral",  repNote = "Durotar Supply and Logistics - Neutral",  currency = "45 Merchant's Favor" },
+                { reqSkill = 95,  prof = "Alchemy", name = "Recipe: Lesser Cleric's Elixir",         bop = true,  standing = "Neutral",  repNote = "Durotar Supply and Logistics - Neutral",  currency = "45 Merchant's Favor" },
+                { reqSkill = 120, prof = "Alchemy", name = "Recipe: Lesser Arcane Elixir",           bop = true,  standing = "Neutral",  repNote = "Durotar Supply and Logistics - Neutral",  currency = "45 Merchant's Favor" },
+                { reqSkill = 130, prof = "Alchemy", name = "Recipe: Mender's Potion",                bop = true,  standing = "Neutral",  repNote = "Durotar Supply and Logistics - Neutral",  currency = "45 Merchant's Favor" },
+                { reqSkill = 135, prof = "Alchemy", name = "Recipe: Spellblasting Potion",           bop = true,  standing = "Neutral",  repNote = "Durotar Supply and Logistics - Neutral",  currency = "45 Merchant's Favor" },
+                { reqSkill = 140, prof = "Alchemy", name = "Recipe: Frenzy Potion",                  bop = true,  standing = "Neutral",  repNote = "Durotar Supply and Logistics - Neutral",  currency = "45 Merchant's Favor" },
+                -- Friendly / 120 Merchant's Favor
+                { reqSkill = 165, prof = "Alchemy", name = "Recipe: Elixir of Greater Spirit",                    standing = "Friendly", repNote = "Durotar Supply and Logistics - Friendly", currency = "120 Merchant's Favor" },
+                { reqSkill = 175, prof = "Alchemy", name = "Recipe: Greater Mageblood Elixir",                    standing = "Friendly", repNote = "Durotar Supply and Logistics - Friendly", currency = "120 Merchant's Favor" },
+                { reqSkill = 195, prof = "Alchemy", name = "Recipe: Greater Cleric's Elixir",                     standing = "Friendly", repNote = "Durotar Supply and Logistics - Friendly", currency = "120 Merchant's Favor" },
+                { reqSkill = 200, prof = "Alchemy", name = "Recipe: Elixir of Greater Fortitude",                 standing = "Friendly", repNote = "Durotar Supply and Logistics - Friendly", currency = "120 Merchant's Favor" },
+                -- Honored / 180 Merchant's Favor
+                { reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of the Phalanx",                       standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 265, prof = "Alchemy", name = "Recipe: Caustic Smog Potion",                         standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 275, prof = "Alchemy", name = "Recipe: Elixir of Cunning",                           standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 275, prof = "Alchemy", name = "Recipe: Elixir of Ferocity",                          standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 275, prof = "Alchemy", name = "Recipe: Elixir of Sages",                             standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 275, prof = "Alchemy", name = "Recipe: Elixir of the Whale",                         standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 275, prof = "Alchemy", name = "Recipe: Potion of Venomous Blood",                    standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 280, prof = "Alchemy", name = "Recipe: Elixir of the Owl",                           standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 280, prof = "Alchemy", name = "Recipe: Major Mender's Potion",                       standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 280, prof = "Alchemy", name = "Recipe: Potion of Elemental Purging",                 standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 285, prof = "Alchemy", name = "Recipe: Elixir of Nature Power",                      standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 285, prof = "Alchemy", name = "Recipe: Elixir of Wicked Regeneration",               standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                { reqSkill = 285, prof = "Alchemy", name = "Recipe: Major Spellblasting Potion",                  standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "180 Merchant's Favor" },
+                -- Honored / 240 Merchant's Favor (BoP)
+                { reqSkill = 290, prof = "Alchemy", name = "Recipe: Major Frenzy Potion",            bop = true,  standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "240 Merchant's Favor" },
+                { reqSkill = 300, prof = "Alchemy", name = "Recipe: Elixir of the Grizzly",          bop = true,  standing = "Honored",  repNote = "Durotar Supply and Logistics - Honored",  currency = "240 Merchant's Favor" },
             },
         },
         ["favor:horde:gormak"] = {
@@ -573,7 +596,7 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 13521, spellID = 17637, reqSkill = 300, prof = "Alchemy", name = "Recipe: Flask of Chromatic Resistance",currency = "50 Tarnished Undermine Real" },
             },
         },
-        -- WoW: Forever 1.60.1 Custom Zone Supply Hubs (Zephras Isle / Riverglades / Mount Hyjal)
+        -- WoW: Forever 1.60.1 Custom Zone Supply Hubs (Zephras Isle / Riverglades / Nightclaw Druids)
         ["forever:raan_wildwind"] = {
             npcID = nil, name = "Raan Wildwind", zone = "Zephras Isle", subzone = "Shen'dar Village", x = 50.4, y = 51.2, prof = "Cooking",
             repNote = "WoW Forever Camping 101 & Starter Survival Hub (Shen'dar Village)", isFavorHub = true, recipes = {},
@@ -582,27 +605,10 @@ VRA.VENDORS_BY_FACTION = {
             npcID = nil, name = "Riverglades Supply Quartermaster", zone = "Riverglades", subzone = "Riverglades Outpost", x = 50.0, y = 50.0,
             repNote = "WoW Forever Riverglades Hub — Open Merchant to auto-scan live recipes", isFavorHub = true, recipes = {},
         },
-        ["forever:hyjal_quartermaster"] = {
-            npcID = nil, name = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", subzone = "Nordrassil", x = 62.0, y = 24.0,
-            repNote = "Guardians of Hyjal Reputation (Friendly–Exalted — Mount Hyjal Craft Notes & Endgame Recipes)", isFavorHub = true,
-            recipes = {
-                { reqSkill = 275, prof = "Alchemy",        name = "Recipe: Elixir of the World Tree",       repNote = "Guardians of Hyjal - Friendly", currency = "5g" },
-                { reqSkill = 285, prof = "Cooking",        name = "Recipe: Nordrassil Moonberry Tart",      repNote = "Guardians of Hyjal - Friendly", currency = "4g" },
-                { reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant Bracer - Hyjal Ward",   repNote = "Guardians of Hyjal - Honored",  currency = "8g" },
-                { reqSkill = 300, prof = "Tailoring",      name = "Pattern: Mantle of the World Tree",      repNote = "Guardians of Hyjal - Revered",  currency = "12g" },
-                { reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Nordrassil Dawnblade",            repNote = "Guardians of Hyjal - Exalted",  currency = "18g" },
-            },
-        },
-        ["forever:nightclaw_quartermaster"] = {
-            npcID = nil, name = "Nightclaw Quartermaster", zone = "Felwood", subzone = "Nightclaw Grove", x = 44.2, y = 58.6,
-            repNote = "Nightclaw Druids Reputation (Friendly–Exalted — WoW Forever)", isFavorHub = true,
-            recipes = {
-                { reqSkill = 240, prof = "Alchemy",        name = "Recipe: Nightclaw Shadow Tonic",         repNote = "Nightclaw Druids - Friendly",   currency = "3g" },
-                { reqSkill = 260, prof = "Leatherworking", name = "Pattern: Nightclaw Stalker Gloves",      repNote = "Nightclaw Druids - Honored",    currency = "6g" },
-                { reqSkill = 275, prof = "Cooking",        name = "Recipe: Moonlit Venison Roast",          repNote = "Nightclaw Druids - Honored",    currency = "4g" },
-                { reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant Cloak - Nightclaw Veil",repNote = "Nightclaw Druids - Revered",    currency = "10g" },
-                { reqSkill = 300, prof = "Leatherworking", name = "Pattern: Nightclaw Fang Vest",           repNote = "Nightclaw Druids - Exalted",    currency = "15g" },
-            },
+        ["forever:nightclaw_vayn_moongaze"] = {
+            npcID = nil, name = "Vayn Moongaze", zone = "Zephras Isle", subzone = "Shadowgale Forest", x = 63.8, y = 36.0,
+            repNote = "Nightclaw Druids Reputation Hub (Shadowgale Forest, Zephras Isle — open merchant to auto-scan live recipes)", isFavorHub = true,
+            recipes = {},
         },
         -- Reputation & Endgame Recipe Vendors
         [11557] = {
@@ -623,7 +629,7 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 18252, spellID = 22726, reqSkill = 285, prof = "Leatherworking", name = "Pattern: Core Armor Kit",                    repNote = "Thorium Brotherhood - Friendly", currency = "4g" },
                 { itemID = 17052, spellID = 20876, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Dark Iron Leggings",                  repNote = "Thorium Brotherhood - Honored",  currency = "7g" },
                 { itemID = 19448, spellID = 23803, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Spirit",    repNote = "Thorium Brotherhood - Honored",  currency = "8g" },
-                { itemID = 19449, spellID = 22749, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Intellect", repNote = "Thorium Brotherhood - Revered",  currency = "10g" },
+                { itemID = 19449, spellID = 23804, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Intellect", repNote = "Thorium Brotherhood - Revered",  currency = "10g" },
                 { itemID = 17059, spellID = 20890, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Dark Iron Reaver",                    repNote = "Thorium Brotherhood - Exalted",  currency = "15g" },
             },
         },
@@ -1494,16 +1500,25 @@ local function GetVendorScanTooltip()
     return scanTip
 end
 
--- Inspect merchant slot tooltip for "Already known" and "Requires <Profession> (<Skill>)"
+-- Inspect merchant slot tooltip for "Already known", "Requires <Profession> (<Skill>)", and BoP (stopping before "Use:")
 local function InspectMerchantSlotTooltip(slotIdx)
     local alreadyKnown = false
     local reqProf = nil
     local reqSkill = nil
+    local isBoP = false
+    local sawUseLine = false
     local knownConst = ITEM_SPELL_KNOWN and string.lower(ITEM_SPELL_KNOWN) or "already known"
+    local bopConst = ITEM_BIND_ON_PICKUP and string.lower(ITEM_BIND_ON_PICKUP) or "binds when picked up"
 
     local function checkLine(rawText)
         if not rawText or C.IsSecret(rawText) then return end
         local low = string.lower(tostring(rawText))
+        if string.match(low, "^%s*use:") then
+            sawUseLine = true
+        end
+        if not sawUseLine and (string.find(low, bopConst, 1, true) or string.find(low, "binds when picked up", 1, true)) then
+            isBoP = true
+        end
         if string.find(low, knownConst, 1, true) or string.find(low, "already known", 1, true) then
             alreadyKnown = true
         end
@@ -1528,7 +1543,7 @@ local function InspectMerchantSlotTooltip(slotIdx)
                 checkLine(line.leftText)
                 checkLine(line.rightText)
             end
-            return alreadyKnown, reqProf, reqSkill
+            return alreadyKnown, reqProf, reqSkill, isBoP
         end
     end
 
@@ -1543,7 +1558,7 @@ local function InspectMerchantSlotTooltip(slotIdx)
             if right then checkLine(right:GetText()) end
         end
     end
-    return alreadyKnown, reqProf, reqSkill
+    return alreadyKnown, reqProf, reqSkill, isBoP
 end
 
 local function PlaySubtleAlertSound()
@@ -1775,11 +1790,12 @@ function VRA:ShowAlert(vendorData, unlearnedList, unit)
             locLabel = loc
         end
         local note = VRA:FormatRecipeSkillNote(playerName, rec, playerProfs, locLabel)
+        local bopBadge = (rec.bop == true) and " |cffff4444[BoP — Buy on Crafter Only!]|r" or ""
         if locLabel then
-            table.insert(lines, string.format("|cff33dddd•|r %s |cff33dddd(%s)|r", tostring(rec.name), note))
+            table.insert(lines, string.format("|cff33dddd•|r %s |cff33dddd(%s)|r%s", tostring(rec.name), note, bopBadge))
         else
             local skillPart = (note ~= "") and (" |cff00aeff[" .. note .. "]|r") or (rec.prof and (" |cff00aeff[" .. rec.prof .. "]|r") or "")
-            table.insert(lines, "|cffffd100•|r " .. tostring(rec.name) .. skillPart)
+            table.insert(lines, "|cffffd100•|r " .. tostring(rec.name) .. skillPart .. bopBadge)
         end
     end
     f.listTxt:SetText(table.concat(lines, "\n"))
@@ -2002,6 +2018,166 @@ function VRA:ScanActiveNameplates()
     return scanned
 end
 
+-- 100% read-only passive merchant catalog audit on MERCHANT_SHOW.
+-- Compares live npcID + merchant recipes against VRA.VENDORS_BY_FACTION and logs diffs to WOWEngineDB.VendorAuditLog.
+function VRA:AuditOpenMerchantCatalog(npcID, vendorName, liveZone, liveMapID, liveX, liveY, liveRecipes)
+    if type(liveRecipes) ~= "table" then return end
+    if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+    WOWEngineDB = WOWEngineDB or {}
+    if type(WOWEngineDB.VendorAuditLog) ~= "table" then
+        WOWEngineDB.VendorAuditLog = {}
+    end
+
+    -- Find matching vendor entry in VRA.VENDORS_BY_FACTION (by numeric npcID first, then lowercase name)
+    local catVendor = nil
+    local catFaction = nil
+    local catKey = nil
+    local vLow = type(vendorName) == "string" and string.lower(C.Trim(vendorName)) or nil
+    for facKey, facTbl in pairs(VRA.VENDORS_BY_FACTION) do
+        if type(facTbl) == "table" then
+            if npcID and type(facTbl[npcID]) == "table" then
+                catVendor, catFaction, catKey = facTbl[npcID], facKey, npcID
+                break
+            end
+            if vLow and vLow ~= "" then
+                for k, vData in pairs(facTbl) do
+                    if type(vData) == "table" and type(vData.name) == "string" and string.lower(C.Trim(vData.name)) == vLow then
+                        catVendor, catFaction, catKey = vData, facKey, k
+                        break
+                    end
+                end
+                if catVendor then break end
+            end
+        end
+    end
+
+    -- Ignore non-recipe merchants that are not in the recipe catalog
+    if not catVendor and #liveRecipes == 0 then
+        return
+    end
+
+    local logKey = npcID and ("npc:" .. tostring(npcID)) or ("name:" .. tostring(vLow or "unknown"))
+    local nowTs = (type(time) == "function") and time() or 0
+    local liveByKey = {}
+    local compactLive = {}
+    for _, r in ipairs(liveRecipes) do
+        if type(r) == "table" and r.name then
+            local _, sk = NormalizeRecipeKey(r.name)
+            local rk = sk or string.lower(tostring(r.name))
+            liveByKey[rk] = r
+            table.insert(compactLive, {
+                name = r.name,
+                itemID = tonumber(r.itemID),
+                prof = r.prof,
+                reqSkill = tonumber(r.reqSkill),
+                bop = r.bop == true or nil,
+            })
+        end
+    end
+
+    if not catVendor then
+        WOWEngineDB.VendorAuditLog[logKey] = {
+            status = "missing_vendor",
+            timestamp = nowTs,
+            npcID = tonumber(npcID),
+            name = tostring(vendorName or "Merchant"),
+            zone = tostring(liveZone or "Unknown"),
+            mapID = tonumber(liveMapID),
+            x = liveX and (math.floor(liveX * 10 + 0.5) / 10) or nil,
+            y = liveY and (math.floor(liveY * 10 + 0.5) / 10) or nil,
+            liveRecipes = compactLive,
+        }
+        return
+    end
+
+    local catByKey = {}
+    local missingRecipes = {}
+    local extraRecipes = {}
+    local mismatchedRecipes = {}
+    local catList = type(catVendor.recipes) == "table" and catVendor.recipes or {}
+
+    for _, cr in ipairs(catList) do
+        if type(cr) == "table" and cr.name then
+            local _, sk = NormalizeRecipeKey(cr.name)
+            local rk = sk or string.lower(tostring(cr.name))
+            catByKey[rk] = cr
+            local lr = liveByKey[rk]
+            if not lr then
+                table.insert(missingRecipes, {
+                    name = cr.name,
+                    itemID = tonumber(cr.itemID),
+                    prof = cr.prof,
+                    reqSkill = tonumber(cr.reqSkill),
+                })
+            else
+                local diffs = {}
+                if tonumber(lr.itemID) and tonumber(cr.itemID) and tonumber(lr.itemID) ~= tonumber(cr.itemID) then
+                    table.insert(diffs, string.format("itemID cat=%d live=%d", tonumber(cr.itemID), tonumber(lr.itemID)))
+                elseif tonumber(lr.itemID) and not tonumber(cr.itemID) then
+                    table.insert(diffs, string.format("discovered itemID=%d", tonumber(lr.itemID)))
+                end
+                if lr.prof and cr.prof and string.lower(tostring(lr.prof)) ~= string.lower(tostring(cr.prof)) then
+                    table.insert(diffs, string.format("prof cat=%s live=%s", tostring(cr.prof), tostring(lr.prof)))
+                end
+                if tonumber(lr.reqSkill) and tonumber(cr.reqSkill) and tonumber(lr.reqSkill) ~= tonumber(cr.reqSkill) then
+                    table.insert(diffs, string.format("reqSkill cat=%d live=%d", tonumber(cr.reqSkill), tonumber(lr.reqSkill)))
+                end
+                if (lr.bop == true) ~= (cr.bop == true) then
+                    table.insert(diffs, string.format("bop cat=%s live=%s", tostring(cr.bop == true), tostring(lr.bop == true)))
+                end
+                if #diffs > 0 then
+                    table.insert(mismatchedRecipes, {
+                        name = lr.name,
+                        itemID = tonumber(lr.itemID),
+                        diffs = table.concat(diffs, "; "),
+                    })
+                end
+            end
+        end
+    end
+
+    for rk, lr in pairs(liveByKey) do
+        if not catByKey[rk] then
+            table.insert(extraRecipes, {
+                name = lr.name,
+                itemID = tonumber(lr.itemID),
+                prof = lr.prof,
+                reqSkill = tonumber(lr.reqSkill),
+                bop = lr.bop == true or nil,
+            })
+        end
+    end
+
+    local discoveredNpcID = (catVendor.npcID == nil and tonumber(npcID) ~= nil)
+    if #missingRecipes > 0 or #extraRecipes > 0 or #mismatchedRecipes > 0 or discoveredNpcID then
+        WOWEngineDB.VendorAuditLog[logKey] = {
+            status = "diff_detected",
+            timestamp = nowTs,
+            npcID = tonumber(npcID),
+            catalogKey = tostring(catKey),
+            catalogFaction = tostring(catFaction or ""),
+            name = tostring(vendorName or catVendor.name or "Merchant"),
+            zone = tostring(liveZone or catVendor.zone or "Unknown"),
+            mapID = tonumber(liveMapID),
+            x = liveX and (math.floor(liveX * 10 + 0.5) / 10) or nil,
+            y = liveY and (math.floor(liveY * 10 + 0.5) / 10) or nil,
+            discoveredNpcID = discoveredNpcID or nil,
+            missingRecipes = (#missingRecipes > 0) and missingRecipes or nil,
+            extraRecipes = (#extraRecipes > 0) and extraRecipes or nil,
+            mismatchedRecipes = (#mismatchedRecipes > 0) and mismatchedRecipes or nil,
+        }
+    elseif WOWEngineDB.VendorAuditLog[logKey] then
+        WOWEngineDB.VendorAuditLog[logKey] = {
+            status = "verified_match",
+            timestamp = nowTs,
+            npcID = tonumber(npcID),
+            name = tostring(vendorName or catVendor.name or "Merchant"),
+            zone = tostring(liveZone or catVendor.zone or "Unknown"),
+            recipeCount = #compactLive,
+        }
+    end
+end
+
 -- Live scan of open merchant inventory on MERCHANT_SHOW (detects ANY vendor recipe via tooltip "Already known")
 function VRA:ScanOpenMerchant()
     if WOWEngineDB and WOWEngineDB.vendorRecipeAlertEnabled == false then return end
@@ -2046,7 +2222,7 @@ function VRA:ScanOpenMerchant()
             end
 
             if isRecipe then
-                local alreadyKnown, reqProf, reqSkill = InspectMerchantSlotTooltip(i)
+                local alreadyKnown, reqProf, reqSkill, tipBoP = InspectMerchantSlotTooltip(i)
                 local itemID = link and C.ExtractItemID(link) or nil
                 local rk = NormalizeRecipeKey(itemName)
                 local catMeta = (itemID and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[itemID])
@@ -2054,8 +2230,9 @@ function VRA:ScanOpenMerchant()
                 local spellID = catMeta and tonumber(catMeta.spellID) or nil
                 reqProf = reqProf or (catMeta and catMeta.prof) or nil
                 reqSkill = tonumber(reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
+                local isBoP = (tipBoP == true) or (catMeta and catMeta.bop == true) or false
 
-                local recObj = { name = itemName, itemID = itemID, spellID = spellID, prof = reqProf, reqSkill = reqSkill }
+                local recObj = { name = itemName, itemID = itemID, spellID = spellID, prof = reqProf, reqSkill = reqSkill, bop = isBoP }
                 table.insert(allVendorRecipes, recObj)
                 if alreadyKnown then
                     RecordLearnedRecipeName(itemName, playerName, spellID, itemID)
@@ -2083,6 +2260,9 @@ function VRA:ScanOpenMerchant()
     local vendorName = (UnitName and UnitExists and UnitExists(unit) and C.SafeStr(UnitName(unit)))
         or (npcID and VRA.VENDOR_RECIPES[npcID] and VRA.VENDOR_RECIPES[npcID].name)
         or "Merchant"
+
+    -- Passive read-only verification against static catalog (logs missing/extra/mismatched recipes into WOWEngineDB.VendorAuditLog)
+    pcall(VRA.AuditOpenMerchantCatalog, VRA, npcID, vendorName, liveZone, liveMapID, liveX, liveY, allVendorRecipes)
 
     local vendorInfo = {
         npcID = npcID,
@@ -2257,8 +2437,9 @@ local function CreateRecipeMatrixBar(parent, width, height)
                         local skillPart = (skillNote ~= "") and (" |cff00aeff[" .. skillNote .. "]|r") or ""
                         local repCur = item.repNote or item.currency
                         local repPart = (type(repCur) == "string" and repCur ~= "") and (" |cffff9900[" .. repCur .. "]|r") or ""
+                        local bopPart = (item.bop == true) and " |cffff4444[BoP]|r" or ""
                         local locStr = item.vendorName and (" (" .. tostring(item.vendorName) .. (item.x and item.y and string.format(" %.1f,%.1f", tonumber(item.x) or 0, tonumber(item.y) or 0) or "") .. ")") or ""
-                        GameTooltip:AddLine(string.format("  %s%s%s%s%s", srcTag, tostring(item.name or "?"), skillPart, repPart, locStr), 1, 0.95, 0.75)
+                        GameTooltip:AddLine(string.format("  %s%s%s%s%s%s", srcTag, tostring(item.name or "?"), bopPart, skillPart, repPart, locStr), 1, 0.95, 0.75)
                     end
                 end
                 if #d.unlearnedList > 10 then
@@ -2430,6 +2611,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     local effReqSkill = tonumber(rec.reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
                     local effRepNote = rec.repNote or (catMeta and catMeta.repNote) or (catVendor and catVendor.repNote) or vData.repNote or nil
                     local effCurrency = rec.currency or (catVendor and catVendor.currency) or vData.currency or nil
+                    local effBoP = (rec.bop == true) or (catMeta and catMeta.bop == true) or false
                     local existing = zObj.recipes[rKey]
                     if not existing then
                         zObj.recipes[rKey] = {
@@ -2439,6 +2621,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                             spellID = effSpellID,
                             prof = effProf,
                             reqSkill = effReqSkill,
+                            bop = effBoP,
                             repNote = effRepNote,
                             currency = effCurrency,
                             vendorName = vName,
@@ -2451,6 +2634,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                         table.insert(zObj.recipeOrder, rKey)
                     else
                         if isSighted then existing.sighted = true end
+                        if effBoP then existing.bop = true end
                         if effItemID and not existing.itemID then existing.itemID = effItemID end
                         if effSpellID and not existing.spellID then existing.spellID = effSpellID end
                         if effProf and not existing.prof then existing.prof = effProf end
