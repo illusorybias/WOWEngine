@@ -648,7 +648,7 @@ end
 
 -- Nil-safe Altoholic / DataStore_Crafts recipe-known query for cross-character recipe routing & matrix accuracy.
 -- Returns: (isKnownBoolOrNil, hasVerifiedDataBool)
-function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm, spellID)
+function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm, spellID, profNameOpt)
     if not charName or (not recipeName and not spellID) then return nil, false end
     if recipeName and C.IsSecret(recipeName) then recipeName = nil end
     local DS = _G.DataStore
@@ -660,10 +660,13 @@ function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm, spellID)
     if not okChars or type(chars) ~= "table" then return nil, false end
 
     local wantKey = C.CanonicalCharKey(charName)
+    local rawSelfKey = (C.IsCurrentPlayer and C.IsCurrentPlayer(charName) and C.GetRawPlayerName)
+        and C.CanonicalCharKey(C.GetRawPlayerName()) or nil
     local charKey = nil
     for cName, cKey in pairs(chars) do
         local clean = C.StripLocalRealm(cName)
-        if clean and C.CanonicalCharKey(clean) == wantKey then
+        local ck = clean and C.CanonicalCharKey(clean) or nil
+        if ck and (ck == wantKey or (rawSelfKey and ck == rawSelfKey)) then
             charKey = cKey
             break
         end
@@ -673,42 +676,122 @@ function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm, spellID)
     local wantSpell = tonumber(spellID)
     local cleanRec = recipeName and string.lower(C.Trim(tostring(recipeName))) or nil
     local strippedRec = cleanRec and string.gsub(cleanRec, "^[a-z]+:%s*", "") or nil
+    local wantProfLow = (type(profNameOpt) == "string" and profNameOpt ~= "") and string.lower(C.Trim(profNameOpt)) or nil
     local hasCraftData = false
+
+    local function matchesSpellOrName(craftSpellID, craftName)
+        if wantSpell and tonumber(craftSpellID) == wantSpell then
+            return true
+        end
+        if cleanRec then
+            local sName = (type(craftName) == "string" and craftName ~= "") and craftName or nil
+            if not sName and craftSpellID then
+                if C_Spell and C_Spell.GetSpellName then
+                    local okS, sn = pcall(C_Spell.GetSpellName, craftSpellID)
+                    if okS then sName = sn end
+                elseif GetSpellInfo then
+                    local okS, sn = pcall(GetSpellInfo, craftSpellID)
+                    if okS then sName = sn end
+                end
+            end
+            if type(sName) == "string" and sName ~= "" then
+                local lowS = string.lower(C.Trim(sName))
+                local stripS = string.gsub(lowS, "^[a-z]+:%s*", "")
+                if lowS == cleanRec or lowS == strippedRec or stripS == strippedRec then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    local function inspectProfessionObj(pName, pObj)
+        if type(pObj) ~= "table" then return false end
+        local profMatches = true
+        if wantProfLow and type(pName) == "string" and pName ~= "" then
+            local lowP = string.lower(C.Trim(pName))
+            profMatches = (lowP == wantProfLow) or (string.find(lowP, wantProfLow, 1, true) ~= nil)
+        end
+
+        -- 1. Direct DataStore_Crafts IsCraftKnown check (modern / Retail / Forever DataStore)
+        if wantSpell and type(DS.IsCraftKnown) == "function" then
+            local okIK, isKnown = pcall(DS.IsCraftKnown, DS, pObj, wantSpell)
+            if okIK and isKnown == true then
+                return true
+            end
+        end
+
+        -- 2. Classic / Legacy DataStore_Crafts GetNumCraftLines + GetCraftLineInfo
+        if type(DS.GetNumCraftLines) == "function" and type(DS.GetCraftLineInfo) == "function" then
+            local okN, num = pcall(DS.GetNumCraftLines, DS, pObj)
+            if okN and type(num) == "number" and num > 0 then
+                if profMatches then hasCraftData = true end
+                for i = 1, num do
+                    local okL, isHeader, _, craftSpellID = pcall(DS.GetCraftLineInfo, DS, pObj, i)
+                    if okL and not isHeader and craftSpellID then
+                        if matchesSpellOrName(craftSpellID, nil) then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+
+        -- 3. Modern DataStore_Crafts IterateRecipes callback API
+        if type(DS.IterateRecipes) == "function" then
+            local foundViaIter = false
+            local iterCount = 0
+            local okIt = pcall(DS.IterateRecipes, DS, pObj, 0, 0, function(recipeID, rName)
+                iterCount = iterCount + 1
+                if matchesSpellOrName(recipeID, rName) then
+                    foundViaIter = true
+                end
+            end)
+            if okIt and iterCount > 0 and profMatches then
+                hasCraftData = true
+            end
+            if foundViaIter then return true end
+        end
+
+        -- 4. Direct Crafts / Recipes / Learned subtables inside DataStore profession object
+        for _, subKey in ipairs({ "Crafts", "Recipes", "Learned", "crafts", "recipes" }) do
+            local tbl = pObj[subKey]
+            if type(tbl) == "table" and next(tbl) ~= nil then
+                if profMatches then hasCraftData = true end
+                for k, v in pairs(tbl) do
+                    if wantSpell and (tonumber(k) == wantSpell or tonumber(v) == wantSpell) then
+                        return true
+                    end
+                    if type(v) == "string" then
+                        local sid = tonumber(string.match(v, "(%d+)"))
+                        if matchesSpellOrName(sid, v) then return true end
+                    elseif type(v) == "table" then
+                        if matchesSpellOrName(v.spellID or v.recipeID or v.id, v.name or v.recipeName) then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+
+        return false
+    end
 
     if type(DS.GetProfessions) == "function" then
         local okP, profs = pcall(DS.GetProfessions, DS, charKey)
         if okP and type(profs) == "table" then
-            for _, pObj in pairs(profs) do
-                if type(DS.GetNumCraftLines) == "function" and type(DS.GetCraftLineInfo) == "function" then
-                    local okN, num = pcall(DS.GetNumCraftLines, DS, pObj)
-                    if okN and type(num) == "number" and num > 0 then
-                        hasCraftData = true
-                        for i = 1, num do
-                            local okL, isHeader, _, craftSpellID = pcall(DS.GetCraftLineInfo, DS, pObj, i)
-                            if okL and not isHeader and craftSpellID then
-                                if wantSpell and tonumber(craftSpellID) == wantSpell then
-                                    return true, true
-                                end
-                                if cleanRec then
-                                    local sName = nil
-                                    if C_Spell and C_Spell.GetSpellName then
-                                        local okS, sn = pcall(C_Spell.GetSpellName, craftSpellID)
-                                        if okS then sName = sn end
-                                    elseif GetSpellInfo then
-                                        local okS, sn = pcall(GetSpellInfo, craftSpellID)
-                                        if okS then sName = sn end
-                                    end
-                                    if type(sName) == "string" and sName ~= "" then
-                                        local lowS = string.lower(C.Trim(sName))
-                                        if lowS == cleanRec or lowS == strippedRec then
-                                            return true, true
-                                        end
-                                    end
-                                end
-                            end
-                        end
-                    end
+            for pName, pObj in pairs(profs) do
+                if inspectProfessionObj(pName, pObj) then
+                    return true, true
                 end
+            end
+        end
+    end
+    if wantProfLow and type(DS.GetProfession) == "function" then
+        local okOne, pObj = pcall(DS.GetProfession, DS, charKey, profNameOpt)
+        if okOne and type(pObj) == "table" then
+            if inspectProfessionObj(profNameOpt, pObj) then
+                return true, true
             end
         end
     end

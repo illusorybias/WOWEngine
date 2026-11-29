@@ -186,6 +186,13 @@ VRA.VENDOR_RECIPES = {
         },
     },
     -- Cooking & Fishing Vendors
+    [3400] = {
+        npcID = 3400, name = "Xen'to", zone = "Orgrimmar", x = 57.6, y = 52.9, faction = "Horde",
+        recipes = {
+            { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish" },
+            { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight" },
+        },
+    },
     [4553] = {
         npcID = 4553, name = "Ronald Burch", zone = "Undercity", x = 62.4, y = 43.2, faction = "Horde",
         recipes = {
@@ -334,6 +341,18 @@ local function GetCharacterAllProfessions(charInfo, charName)
             end
             if prof.p2 and type(prof.p2.name) == "string" and prof.p2.name ~= "" and prof.p2.name ~= "None" and not all[prof.p2.name] then
                 all[prof.p2.name] = tonumber(prof.p2.skill) or 1
+            end
+        end
+    end
+    -- Also include any profession recorded in this character's verified TradeSkill/Craft scan metadata
+    if charName and type(WOWEngineDB) == "table" and type(WOWEngineDB.recipeScanMeta) == "table" then
+        local ck = C and C.CanonicalCharKey and C.CanonicalCharKey(charName) or nil
+        local meta = ck and WOWEngineDB.recipeScanMeta[ck] or nil
+        if type(meta) == "table" and type(meta.profs) == "table" then
+            for pName, hasIt in pairs(meta.profs) do
+                if hasIt and type(pName) == "string" and pName ~= "" and not all[pName] then
+                    all[pName] = 1
+                end
             end
         end
     end
@@ -503,13 +522,96 @@ function VRA:FormatRecipeSkillNote(charName, rec, charProfs, locLabel)
     return prof and ("Requires " .. prof) or ""
 end
 
-local function CheckLivePlayerSpellKnown(spellID)
+local liveRecipeItemTip = nil
+local function GetLiveRecipeItemTooltip()
+    if not liveRecipeItemTip then
+        liveRecipeItemTip = CreateFrame("GameTooltip", "WOWEngineLiveRecipeKnownTip", nil, "GameTooltipTemplate")
+        liveRecipeItemTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    end
+    return liveRecipeItemTip
+end
+
+-- Inspect Blizzard's live item tooltip for "Already known" on the active character (nil-safe, read-only).
+-- Returns: true (confirmed known), false (recipe tooltip loaded cleanly & NOT known), or nil (uncached / unavailable).
+local function CheckLivePlayerItemRecipeKnown(itemID)
+    local iid = tonumber(itemID)
+    if not iid or iid <= 0 then return nil end
+    local knownConst = ITEM_SPELL_KNOWN and string.lower(ITEM_SPELL_KNOWN) or "already known"
+    local sawKnown = false
+    local sawRecipeBody = false
+
+    local function scanText(rawText)
+        if not rawText or (C and C.IsSecret and C.IsSecret(rawText)) then return end
+        local low = string.lower(tostring(rawText))
+        if string.find(low, knownConst, 1, true) or string.find(low, "already known", 1, true) then
+            sawKnown = true
+        end
+        if string.find(low, "requires ", 1, true) or string.find(low, "teaches you", 1, true) or string.find(low, "use:", 1, true) then
+            sawRecipeBody = true
+        end
+    end
+
+    if C_TooltipInfo and type(C_TooltipInfo.GetItemByID) == "function" then
+        local ok, tipData = pcall(C_TooltipInfo.GetItemByID, iid)
+        if ok and type(tipData) == "table" and type(tipData.lines) == "table" and #tipData.lines > 0 then
+            for _, line in ipairs(tipData.lines) do
+                if type(line) == "table" then
+                    scanText(line.leftText)
+                    scanText(line.rightText)
+                end
+            end
+            if sawKnown then return true end
+            if sawRecipeBody then return false end
+            return nil
+        end
+    end
+
+    local tip = GetLiveRecipeItemTooltip()
+    if tip and type(tip.SetItemByID) == "function" then
+        tip:ClearLines()
+        local okSet = pcall(tip.SetItemByID, tip, iid)
+        if okSet then
+            local nLines = (type(tip.NumLines) == "function") and tip:NumLines() or 0
+            for i = 2, nLines do
+                local left = _G["WOWEngineLiveRecipeKnownTipTextLeft" .. i]
+                if left and left.GetText then scanText(left:GetText()) end
+                local right = _G["WOWEngineLiveRecipeKnownTipTextRight" .. i]
+                if right and right.GetText then scanText(right:GetText()) end
+            end
+            if sawKnown then return true end
+            if sawRecipeBody then return false end
+        end
+    end
+    return nil
+end
+
+-- Check live WoW APIs for the currently logged-in character.
+-- Returns: true (confirmed learned), false (confirmed unlearned in matching open TradeSkill), or nil (unverified).
+local function CheckLivePlayerSpellKnown(spellID, profName)
     local sid = tonumber(spellID)
     if not sid or sid <= 0 then return nil end
+
     if C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeInfo) == "function" then
         local okR, info = pcall(C_TradeSkillUI.GetRecipeInfo, sid)
-        if okR and type(info) == "table" and type(info.learned) == "boolean" then
-            return info.learned
+        if okR and type(info) == "table" then
+            if info.learned == true then
+                return true
+            elseif info.learned == false then
+                local ready = false
+                if type(C_TradeSkillUI.IsTradeSkillReady) == "function" then
+                    local okRd, rdy = pcall(C_TradeSkillUI.IsTradeSkillReady)
+                    if okRd and rdy == true then ready = true end
+                end
+                if ready and C_TradeSkillUI.GetBaseProfessionInfo then
+                    local okBP, bp = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+                    if okBP and type(bp) == "table" and type(bp.professionName) == "string" then
+                        local openProf = KNOWN_PROFS_LOWER[string.lower(C.Trim(bp.professionName))] or bp.professionName
+                        if (not profName) or string.lower(openProf) == string.lower(profName) then
+                            return false
+                        end
+                    end
+                end
+            end
         end
     end
     if type(IsPlayerSpell) == "function" then
@@ -520,12 +622,48 @@ local function CheckLivePlayerSpellKnown(spellID)
         local okS, known = pcall(IsSpellKnown, sid)
         if okS and known == true then return true end
     end
-    return false
+    if C_SpellBook and type(C_SpellBook.IsSpellKnown) == "function" then
+        local okSB, known = pcall(C_SpellBook.IsSpellKnown, sid)
+        if okSB and known == true then return true end
+    end
+    return nil
+end
+
+local function ClearCharUnknownMatch(unkTbl, fullKey, strippedKey, spellID, itemID)
+    if type(unkTbl) ~= "table" then return end
+    if fullKey then unkTbl[fullKey] = nil end
+    if strippedKey and strippedKey ~= "" then unkTbl[strippedKey] = nil end
+    for k, rec in pairs(unkTbl) do
+        local kFull, kStrip = NormalizeRecipeKey(k)
+        local match = false
+        if strippedKey and strippedKey ~= "" and (kStrip == strippedKey or kFull == strippedKey) then
+            match = true
+        elseif type(rec) == "table" then
+            if spellID and tonumber(rec.spellID) == spellID then match = true end
+            if itemID and tonumber(rec.itemID) == itemID then match = true end
+            if not match and strippedKey and strippedKey ~= "" and rec.name then
+                local _, rStrip = NormalizeRecipeKey(rec.name)
+                if rStrip == strippedKey then match = true end
+            end
+        end
+        if match then
+            unkTbl[k] = nil
+        end
+    end
+end
+
+local function CheckLearnedTableMatch(tbl, fullKey, strippedKey, spellID, itemID)
+    if type(tbl) ~= "table" then return false end
+    return (spellID and tbl["spell:" .. tostring(spellID)])
+        or (itemID and tbl["item:" .. tostring(itemID)])
+        or (fullKey and tbl[fullKey])
+        or (strippedKey and strippedKey ~= "" and tbl[strippedKey])
+        or false
 end
 
 -- Verified 3-state recipe status for a character:
---   "known"     = confirmed learned via verified spellID/itemID/name, live API, Mastercraft, or Altoholic/DataStore
---   "unknown"   = confirmed unlearned via verified character scan / merchant tooltip / Mastercraft / DataStore / live spellID
+--   "known"     = confirmed learned via verified spellID/itemID/name, live API/tooltip, Mastercraft, or Altoholic/DataStore
+--   "unknown"   = confirmed unlearned via verified character scan / merchant or item tooltip / Mastercraft / DataStore / open TradeSkill
 --   "unscanned" = no verified known-recipe data exists for this character yet (never blindly assumed unknown)
 function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, profOpt)
     local recName = (type(recOrName) == "table") and recOrName.name or recOrName
@@ -538,28 +676,57 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
     local targetName = charName or (C.GetPlayerName and C.GetPlayerName()) or "Player"
     local isSelf = C.IsCurrentPlayer and C.IsCurrentPlayer(targetName) or false
 
-    -- 1. Persisted verified learned table (checked by spellID, itemID, then normalized name)
-    local tbl = GetCharLearnedTable(targetName)
-    if (spellID and tbl["spell:" .. tostring(spellID)])
-        or (itemID and tbl["item:" .. tostring(itemID)])
-        or (fullKey and tbl[fullKey])
-        or (strippedKey and tbl[strippedKey]) then
+    -- 1. Persisted verified learned table (checked across primary canonical key & short/full name aliases)
+    local tbl, primaryKey = GetCharLearnedTable(targetName)
+    if CheckLearnedTableMatch(tbl, fullKey, strippedKey, spellID, itemID) then
         return "known"
+    end
+    if isSelf and C.GetRawPlayerName and type(WOWEngineDB) == "table" and type(WOWEngineDB.learnedRecipesByChar) == "table" then
+        local rawKey = C.CanonicalCharKey(C.GetRawPlayerName())
+        if rawKey and rawKey ~= primaryKey and CheckLearnedTableMatch(WOWEngineDB.learnedRecipesByChar[rawKey], fullKey, strippedKey, spellID, itemID) then
+            return "known"
+        end
+    end
+    if NS and type(NS.GetActiveRoster) == "function" and type(WOWEngineDB) == "table" and type(WOWEngineDB.learnedRecipesByChar) == "table" then
+        local roster = NS:GetActiveRoster()
+        local rEntry = type(roster) == "table" and roster[targetName] or nil
+        if type(rEntry) == "table" and type(rEntry.shortName) == "string" and rEntry.shortName ~= "" then
+            local sk = C.CanonicalCharKey(rEntry.shortName)
+            if sk and sk ~= primaryKey and CheckLearnedTableMatch(WOWEngineDB.learnedRecipesByChar[sk], fullKey, strippedKey, spellID, itemID) then
+                return "known"
+            end
+        end
+    end
+
+    local function cacheConfirmedKnown()
+        if spellID and spellID > 0 then tbl["spell:" .. tostring(spellID)] = true end
+        if itemID and itemID > 0 then tbl["item:" .. tostring(itemID)] = true end
+        if fullKey then tbl[fullKey] = true end
+        if strippedKey and strippedKey ~= "" then tbl[strippedKey] = true end
+        ClearCharUnknownMatch(GetCharUnknownTable(targetName), fullKey, strippedKey, spellID, itemID)
     end
 
     local hasVerifiedSource = false
 
-    -- 2. Live current-player WoW API spell check for verified spellIDs
-    if isSelf and spellID then
-        local liveKnown = CheckLivePlayerSpellKnown(spellID)
-        if liveKnown == true then
-            tbl["spell:" .. tostring(spellID)] = true
-            if itemID then tbl["item:" .. tostring(itemID)] = true end
-            if fullKey then tbl[fullKey] = true end
-            if strippedKey and strippedKey ~= "" then tbl[strippedKey] = true end
-            return "known"
-        elseif liveKnown == false then
-            hasVerifiedSource = true
+    -- 2. Live current-player WoW API spell & item tooltip ("Already known") checks
+    if isSelf then
+        if spellID then
+            local liveKnown = CheckLivePlayerSpellKnown(spellID, profName)
+            if liveKnown == true then
+                cacheConfirmedKnown()
+                return "known"
+            elseif liveKnown == false then
+                hasVerifiedSource = true
+            end
+        end
+        if itemID then
+            local tipKnown = CheckLivePlayerItemRecipeKnown(itemID)
+            if tipKnown == true then
+                cacheConfirmedKnown()
+                return "known"
+            elseif tipKnown == false then
+                hasVerifiedSource = true
+            end
         end
     end
 
@@ -567,16 +734,22 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
     if C and type(C.IsMastercraftRecipeKnown) == "function" then
         local okM, mcKnown, mcHasData = pcall(C.IsMastercraftRecipeKnown, targetName, spellID, itemID, recName)
         if okM then
-            if mcKnown == true then return "known" end
+            if mcKnown == true then
+                cacheConfirmedKnown()
+                return "known"
+            end
             if mcHasData == true then hasVerifiedSource = true end
         end
     end
 
-    -- 4. Optional Altoholic / DataStore_Crafts bridge (verified spellIDs & names)
+    -- 4. Optional Altoholic / DataStore_Crafts bridge (verified spellIDs & names, per-profession guarded)
     if C and type(C.IsAltoholicRecipeKnown) == "function" then
-        local okA, dsKnown, dsHasData = pcall(C.IsAltoholicRecipeKnown, targetName, recName, nil, spellID)
+        local okA, dsKnown, dsHasData = pcall(C.IsAltoholicRecipeKnown, targetName, recName, nil, spellID, profName)
         if okA then
-            if dsKnown == true then return "known" end
+            if dsKnown == true then
+                cacheConfirmedKnown()
+                return "known"
+            end
             if dsHasData == true then hasVerifiedSource = true end
         end
     end
@@ -588,7 +761,7 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
         return "unknown"
     end
 
-    -- 6. Check whether this character has a verified TradeSkill/Craft scan snapshot
+    -- 6. Check whether this character has a verified TradeSkill/Craft scan snapshot for this profession
     local meta = GetCharScanMeta(targetName)
     if type(meta) == "table" and (tonumber(meta.scannedAt) or 0) > 0 then
         if (not profName) or (type(meta.profs) == "table" and (meta.profs[profName] or next(meta.profs) == nil)) then
@@ -620,10 +793,8 @@ local function RecordLearnedRecipeName(recipeName, charNameOverride, spellID, it
     if strippedKey and strippedKey ~= "" then tbl[strippedKey] = true end
     if sid and sid > 0 then tbl["spell:" .. tostring(sid)] = true end
     if iid and iid > 0 then tbl["item:" .. tostring(iid)] = true end
-    -- Clear from per-character unknown tag table once learned
-    local unkTbl = GetCharUnknownTable(charNameOverride)
-    if fullKey then unkTbl[fullKey] = nil end
-    if strippedKey and strippedKey ~= "" then unkTbl[strippedKey] = nil end
+    -- Clear all matching entries (by fullKey, strippedKey, spellID, or itemID) from unknown tag table once learned
+    ClearCharUnknownMatch(GetCharUnknownTable(charNameOverride), fullKey, strippedKey, sid, iid)
 end
 
 local function TagUnknownRecipeForChar(charNameOverride, rec, vendorInfo, verifiedMerchant)
@@ -1606,6 +1777,16 @@ local function CreateRecipeMatrixBar(parent, width, height)
                 GameTooltip:AddLine("Open this alt's profession window or sync Altoholic/Mastercraft.", 0.65, 0.65, 0.65)
             else
                 GameTooltip:AddLine("All matching recipes in this zone are learned!", 0.2, 1.0, 0.35)
+                if type(d.knownList) == "table" and #d.knownList > 0 then
+                    for i = 1, math.min(6, #d.knownList) do
+                        local item = d.knownList[i]
+                        local vLoc = item.vendorName and (" (" .. tostring(item.vendorName) .. ")") or ""
+                        GameTooltip:AddLine(string.format("  |cff00ff00[Known]|r %s%s", tostring(item.name or ""), vLoc), 0.72, 0.96, 0.72)
+                    end
+                    if #d.knownList > 6 then
+                        GameTooltip:AddLine(string.format("  ...and %d more known", #d.knownList - 6), 0.65, 0.85, 0.65)
+                    end
+                end
             end
         end
         GameTooltip:Show()
@@ -1712,15 +1893,21 @@ function VRA:BuildZoneRecipeData(onlySighted)
         for _, rec in ipairs(recs) do
             local rKey = NormalizeRecipeKey(rec.name)
             if rKey then
+                local catMeta = (tonumber(rec.itemID) and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[tonumber(rec.itemID)])
+                    or (VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[rKey]) or nil
+                local effItemID = tonumber(rec.itemID) or (catMeta and tonumber(catMeta.itemID)) or nil
+                local effSpellID = tonumber(rec.spellID) or (catMeta and tonumber(catMeta.spellID)) or nil
+                local effProf = rec.prof or (catMeta and catMeta.prof) or nil
+                local effReqSkill = tonumber(rec.reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
                 local existing = zObj.recipes[rKey]
                 if not existing then
                     zObj.recipes[rKey] = {
                         key = rKey,
                         name = tostring(rec.name),
-                        itemID = tonumber(rec.itemID),
-                        spellID = tonumber(rec.spellID),
-                        prof = rec.prof,
-                        reqSkill = tonumber(rec.reqSkill),
+                        itemID = effItemID,
+                        spellID = effSpellID,
+                        prof = effProf,
+                        reqSkill = effReqSkill,
                         vendorName = vName,
                         npcID = tonumber(npcID) or tonumber(vData.npcID),
                         mapID = vData.mapID,
@@ -1731,10 +1918,10 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     table.insert(zObj.recipeOrder, rKey)
                 else
                     if isSighted then existing.sighted = true end
-                    if rec.itemID and not existing.itemID then existing.itemID = tonumber(rec.itemID) end
-                    if rec.spellID and not existing.spellID then existing.spellID = tonumber(rec.spellID) end
-                    if rec.prof and not existing.prof then existing.prof = rec.prof end
-                    if rec.reqSkill and not existing.reqSkill then existing.reqSkill = tonumber(rec.reqSkill) end
+                    if effItemID and not existing.itemID then existing.itemID = effItemID end
+                    if effSpellID and not existing.spellID then existing.spellID = effSpellID end
+                    if effProf and not existing.prof then existing.prof = effProf end
+                    if effReqSkill and not existing.reqSkill then existing.reqSkill = effReqSkill end
                 end
             end
         end
@@ -1751,21 +1938,27 @@ function VRA:BuildZoneRecipeData(onlySighted)
         ingestVendor(sData, tonumber(npcKey), true)
     end
 
-    -- Also merge any explicitly tagged per-character unknown recipes (in case a sighting came from another realm/session)
+    -- Also merge any explicitly tagged per-character unknown recipes (pruning any that are now known)
     if type(WOWEngineDB) == "table" and type(WOWEngineDB.unknownRecipesByChar) == "table" then
-        for _, charUnk in pairs(WOWEngineDB.unknownRecipesByChar) do
+        for cKey, charUnk in pairs(WOWEngineDB.unknownRecipesByChar) do
             if type(charUnk) == "table" then
-                for _, rec in pairs(charUnk) do
+                for uKey, rec in pairs(charUnk) do
                     if type(rec) == "table" and rec.name then
-                        ingestVendor({
-                            npcID = rec.npcID,
-                            name = rec.vendorName or "Sighted Vendor",
-                            zone = rec.zone or "Unknown Zone",
-                            faction = "Neutral",
-                            x = rec.x,
-                            y = rec.y,
-                            recipes = { rec },
-                        }, rec.npcID, true)
+                        local learnedTbl = type(WOWEngineDB.learnedRecipesByChar) == "table" and WOWEngineDB.learnedRecipesByChar[cKey] or nil
+                        local fk, sk = NormalizeRecipeKey(rec.name)
+                        if CheckLearnedTableMatch(learnedTbl, fk, sk, tonumber(rec.spellID), tonumber(rec.itemID)) then
+                            charUnk[uKey] = nil
+                        else
+                            ingestVendor({
+                                npcID = rec.npcID,
+                                name = rec.vendorName or "Sighted Vendor",
+                                zone = rec.zone or "Unknown Zone",
+                                faction = "Neutral",
+                                x = rec.x,
+                                y = rec.y,
+                                recipes = { rec },
+                            }, rec.npcID, true)
+                        end
                     end
                 end
             end
@@ -1856,6 +2049,7 @@ function VRA:OpenRecipeMatrix()
     if NS and NS.Roster and NS.Roster.ScanAll then
         pcall(NS.Roster.ScanAll, NS.Roster, true)
     end
+    pcall(VRA.ScanOpenTradeSkill, VRA)
     pcall(VRA.ScanOwnedBagAndBankRecipes, VRA, false)
     VRA:ScanActiveNameplates()
 
@@ -2108,6 +2302,7 @@ function VRA:RefreshRecipeMatrix()
                 local chName = pc.info.name
                 local profs = pc.profs
                 local totalMatch, knownCnt, unlearnedCnt, ownedCnt, unscannedCnt = 0, 0, 0, 0, 0
+                local knownList = {}
                 local unlearnedList = {}
                 local ownedList = {}
                 local pinVendor = zObj.primaryVendor
@@ -2121,6 +2316,7 @@ function VRA:RefreshRecipeMatrix()
                             local state = VRA:GetCharRecipeStatus(chName, rec)
                             if state == "known" then
                                 knownCnt = knownCnt + 1
+                                table.insert(knownList, rec)
                             else
                                 local locLabel = nil
                                 if C and type(C.GetOwnedItemLocation) == "function" then
@@ -2153,6 +2349,7 @@ function VRA:RefreshRecipeMatrix()
                     unlearned = unlearnedCnt,
                     ownedUnlearned = ownedCnt,
                     unscanned = unscannedCnt,
+                    knownList = knownList,
                     unlearnedList = unlearnedList,
                     ownedList = ownedList,
                     pinVendor = pinVendor,
