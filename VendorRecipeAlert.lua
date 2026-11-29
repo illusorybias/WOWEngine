@@ -2366,12 +2366,35 @@ local function GetMatrixClassHex(classToken)
     return MATRIX_CLASS_COLORS[tok] or "ffffd100"
 end
 
-local function FitMatrixButtonText(btn, label, padX)
+local function GetVendorMatrixThemeSpec()
+    if NS and NS.Theme and type(NS.Theme.GetCurrent) == "function" then
+        local spec = NS.Theme:GetCurrent()
+        if type(spec) == "table" then return spec end
+    end
+    return {
+        stripBgColor = { 0.05, 0.14, 0.30, 0.98 },
+        rowEvenColor = { 0.04, 0.10, 0.21, 0.58 },
+        rowOddColor  = { 0.04, 0.10, 0.21, 0.32 },
+    }
+end
+
+local function FitMatrixButtonText(btn, label, padX, autoResize, minW, maxW)
     if type(btn) ~= "table" or not btn.SetText then return end
     btn:SetText(tostring(label or ""))
     local fs = btn.GetFontString and btn:GetFontString() or nil
     if not fs then return end
-    padX = padX or 6
+    padX = math.max(8, tonumber(padX) or 10)
+    if not btn._weOrigFontPath and type(fs.GetFont) == "function" then
+        local okF, fp, fsz, ffl = pcall(fs.GetFont, fs)
+        if okF and type(fp) == "string" and fp ~= "" then
+            btn._weOrigFontPath = fp
+            btn._weOrigFontSize = tonumber(fsz) or 11
+            btn._weOrigFontFlags = ffl or ""
+        end
+    end
+    if btn._weOrigFontPath and type(fs.SetFont) == "function" then
+        pcall(fs.SetFont, fs, btn._weOrigFontPath, btn._weOrigFontSize, btn._weOrigFontFlags)
+    end
     fs:ClearAllPoints()
     fs:SetPoint("LEFT", btn, "LEFT", padX, 0)
     fs:SetPoint("RIGHT", btn, "RIGHT", -padX, 0)
@@ -2379,6 +2402,42 @@ local function FitMatrixButtonText(btn, label, padX)
     fs:SetJustifyV("MIDDLE")
     if fs.SetWordWrap then fs:SetWordWrap(false) end
     if fs.SetMaxLines then fs:SetMaxLines(1) end
+
+    local sw = 0
+    if type(fs.GetUnboundedStringWidth) == "function" then
+        local okU, w = pcall(fs.GetUnboundedStringWidth, fs)
+        if okU and type(w) == "number" then sw = w end
+    end
+    if sw <= 0 and type(fs.GetStringWidth) == "function" then
+        local okW, w = pcall(fs.GetStringWidth, fs)
+        if okW and type(w) == "number" then sw = w end
+    end
+
+    if autoResize and type(btn.SetWidth) == "function" and sw > 0 then
+        local targetW = math.ceil(sw + (padX * 2) + 4)
+        if type(minW) == "number" and targetW < minW then targetW = minW end
+        if type(maxW) == "number" and targetW > maxW then targetW = maxW end
+        btn:SetWidth(targetW)
+    elseif type(btn.GetWidth) == "function" and btn._weOrigFontPath and type(fs.SetFont) == "function" then
+        local okBW, bw = pcall(btn.GetWidth, btn)
+        local innerW = (okBW and type(bw) == "number") and (bw - (padX * 2)) or 0
+        if innerW > 20 and sw > innerW then
+            local sz = btn._weOrigFontSize or 11
+            while sz > 8.5 and sw > innerW do
+                sz = sz - 0.5
+                pcall(fs.SetFont, fs, btn._weOrigFontPath, sz, btn._weOrigFontFlags)
+                if type(fs.GetUnboundedStringWidth) == "function" then
+                    local okU, w = pcall(fs.GetUnboundedStringWidth, fs)
+                    sw = (okU and type(w) == "number") and w or sw
+                elseif type(fs.GetStringWidth) == "function" then
+                    local okW, w = pcall(fs.GetStringWidth, fs)
+                    sw = (okW and type(w) == "number") and w or sw
+                else
+                    break
+                end
+            end
+        end
+    end
 end
 
 -- Anchor GameTooltip cleanly outside the Recipe Matrix frame so it never covers adjacent headers or bars
@@ -2930,6 +2989,13 @@ function VRA:OpenRecipeMatrix()
                 closeBtn = closeBtn,
                 titleFS = title,
                 bodyFS = subtitle,
+                onThemeChanged = function(frame, _, spec)
+                    if frame.chBg and frame.chBg.SetColorTexture then
+                        local c = (spec and spec.stripBgColor) or { 0.05, 0.14, 0.30, 0.98 }
+                        frame.chBg:SetColorTexture(c[1], c[2], c[3], c[4])
+                    end
+                    if frame:IsShown() then VRA:RefreshRecipeMatrix() end
+                end,
             })
         end
 
@@ -2985,7 +3051,11 @@ function VRA:OpenRecipeMatrix()
         colHeader:SetHeight(50)
         local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHeader)
-        if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.98) end
+        f.chBg = chBg
+        if chBg.SetColorTexture then
+            local sc = GetVendorMatrixThemeSpec().stripBgColor or { 0.05, 0.14, 0.30, 0.98 }
+            chBg:SetColorTexture(sc[1], sc[2], sc[3], sc[4])
+        end
         f.colHeader = colHeader
 
         local hZone = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -3334,7 +3404,11 @@ function VRA:RefreshRecipeMatrix()
             row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
             row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
             if row.bg and row.bg.SetColorTexture then
-                row.bg:SetColorTexture(0.04, 0.10, 0.21, (rowUsed % 2 == 0) and 0.58 or 0.32)
+                local vSpec = GetVendorMatrixThemeSpec()
+                local rc = (rowUsed % 2 == 0)
+                    and (vSpec.rowEvenColor or { 0.04, 0.10, 0.21, 0.58 })
+                    or (vSpec.rowOddColor or { 0.04, 0.10, 0.21, 0.32 })
+                row.bg:SetColorTexture(rc[1], rc[2], rc[3], rc[4])
             end
 
             local sightBadge = zObj.hasSighted and " |cff00ff00[Sighted]|r" or ""

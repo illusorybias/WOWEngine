@@ -302,18 +302,72 @@ local function StyleThickOutline(fs, size, text)
     end
 end
 
-local function FitBtnText(btn, label, padX)
-    if type(btn) ~= "table" or not btn.SetText then return end
+local function FitBtnText(btn, label, padX, autoResize, minW, maxW)
+    if type(btn) ~= "table" or not btn.SetText then return 0 end
     btn:SetText(tostring(label or ""))
     local fs = btn.GetFontString and btn:GetFontString() or nil
-    if not fs then return end
-    local p = tonumber(padX) or 5
+    if not fs then return (btn.GetWidth and btn:GetWidth()) or 80 end
+    local p = tonumber(padX) or 10
     fs:ClearAllPoints()
     fs:SetPoint("LEFT", btn, "LEFT", p, 0)
     fs:SetPoint("RIGHT", btn, "RIGHT", -p, 0)
     fs:SetJustifyH("CENTER")
     if fs.SetWordWrap then fs:SetWordWrap(false) end
     if fs.SetMaxLines then fs:SetMaxLines(1) end
+    local rawW = (fs.GetUnboundedStringWidth and tonumber(fs:GetUnboundedStringWidth()))
+        or (fs.GetStringWidth and tonumber(fs:GetStringWidth())) or 60
+    if autoResize and type(btn.SetWidth) == "function" then
+        local desired = math.ceil(rawW) + (p * 2) + 4
+        if tonumber(minW) and desired < tonumber(minW) then desired = tonumber(minW) end
+        if tonumber(maxW) and desired > tonumber(maxW) then desired = tonumber(maxW) end
+        btn:SetWidth(desired)
+        return desired
+    end
+    return (btn.GetWidth and btn:GetWidth()) or (math.ceil(rawW) + p * 2)
+end
+
+-- Shorten a long character or scope label cleanly so it fits inside a dynamic-width button without ugly mid-letter clipping
+local function ShortenLabelToWidth(btn, prefix, rawText, maxBtnW, padX)
+    local p = tonumber(padX) or 12
+    local fullText = tostring(prefix or "") .. tostring(rawText or "")
+    if type(btn) ~= "table" or not btn.SetText then return fullText end
+    btn:SetText(fullText)
+    local fs = btn.GetFontString and btn:GetFontString() or nil
+    if not fs then return fullText end
+    local avail = math.max(48, (tonumber(maxBtnW) or (btn.GetWidth and btn:GetWidth()) or 140) - (p * 2) - 4)
+    local sw = (fs.GetUnboundedStringWidth and tonumber(fs:GetUnboundedStringWidth()))
+        or (fs.GetStringWidth and tonumber(fs:GetStringWidth())) or 0
+    if sw <= avail then
+        return fullText
+    end
+    local s = tostring(rawText or "")
+    local len = #s
+    while len > 4 do
+        len = len - 1
+        local cand = tostring(prefix or "") .. string.sub(s, 1, len) .. ".."
+        btn:SetText(cand)
+        local cw = (fs.GetUnboundedStringWidth and tonumber(fs:GetUnboundedStringWidth()))
+            or (fs.GetStringWidth and tonumber(fs:GetStringWidth())) or 0
+        if cw <= avail then
+            return cand
+        end
+    end
+    return tostring(prefix or "") .. string.sub(s, 1, 4) .. ".."
+end
+
+local function GetActiveThemeSpec()
+    if NS and NS.Theme and type(NS.Theme.GetCurrent) == "function" then
+        return NS.Theme:GetCurrent()
+    end
+    return {
+        id = "default",
+        stripBgColor  = { 0.05, 0.13, 0.27, 0.98 },
+        barTrackColor = { 0.07, 0.12, 0.22, 0.98 },
+        gridLineColor = { 0.24, 0.38, 0.62, 0.42 },
+        rowEvenColor  = { 0.04, 0.09, 0.19, 0.92 },
+        rowOddColor   = { 0.05, 0.12, 0.23, 0.92 },
+        rowHighlightBg = { 0.08, 0.21, 0.42, 0.98 },
+    }
 end
 
 local function AnchorTooltipOutside(owner, parentFrame)
@@ -825,7 +879,7 @@ function PT:QueryTimeframe(scope, timeframeKey)
             end
             AddIntoBucket(summary, agg)
             local d = date("*t", bTs)
-            local lbl = (i % 3 == 0 or i == 0) and string.format("%02d:%02d", d.hour or 0, d.min or 0) or ""
+            local lbl = string.format("%02d:%02d", d.hour or 0, d.min or 0)
             table.insert(points, {
                 label = lbl,
                 fullLabel = string.format("%02d:%02d - %02d:%02d", d.hour or 0, d.min or 0, date("*t", bTs + 300).hour or 0, date("*t", bTs + 300).min or 0),
@@ -848,7 +902,7 @@ function PT:QueryTimeframe(scope, timeframeKey)
             end
             AddIntoBucket(summary, agg)
             local d = date("*t", hTs)
-            local lbl = (i % 4 == 0 or i == 0) and string.format("%02dh", d.hour or 0) or ""
+            local lbl = string.format("%02dh", d.hour or 0)
             table.insert(points, {
                 label = lbl,
                 fullLabel = string.format("%s %02d:00", DateKeyFromTs(hTs), d.hour or 0),
@@ -889,7 +943,7 @@ function PT:QueryTimeframe(scope, timeframeKey)
             end
             AddIntoBucket(summary, agg)
             local d = date("*t", dTs)
-            local lbl = (i % 5 == 0 or i == 0) and string.format("%d/%d", d.month or 1, d.day or 1) or ""
+            local lbl = string.format("%d/%d", d.month or 1, d.day or 1)
             table.insert(points, {
                 label = lbl,
                 fullLabel = dKey,
@@ -913,7 +967,7 @@ function PT:QueryTimeframe(scope, timeframeKey)
             end
             AddIntoBucket(summary, agg)
             local d = date("*t", endTs)
-            local lbl = (g % 5 == 0 or g == 0) and string.format("%d/%d", d.month or 1, d.day or 1) or ""
+            local lbl = string.format("%d/%d", d.month or 1, d.day or 1)
             table.insert(points, {
                 label = lbl,
                 fullLabel = DateKeyFromTs(startTs) .. " to " .. DateKeyFromTs(endTs),
@@ -934,8 +988,7 @@ function PT:QueryTimeframe(scope, timeframeKey)
                 end
             end
             AddIntoBucket(summary, agg)
-            local step = math.max(1, math.floor(dom / 6))
-            local lbl = (dayNum == 1 or dayNum == dom or (dayNum % step == 0)) and tostring(dayNum) or ""
+            local lbl = string.format("%d/%d", nowD.month or 1, dayNum)
             table.insert(points, {
                 label = lbl,
                 fullLabel = dKey,
@@ -983,16 +1036,14 @@ function PT:QueryTimeframe(scope, timeframeKey)
         end
         table.sort(monthList)
         if #monthList >= 2 then
-            local step = math.max(1, math.floor(#monthList / 8))
-            for idx, mk in ipairs(monthList) do
+            for _, mk in ipairs(monthList) do
                 local agg = NewBucket()
                 for _, rec in ipairs(chars) do
                     if type(rec.monthly) == "table" and rec.monthly[mk] then
                         AddIntoBucket(agg, rec.monthly[mk])
                     end
                 end
-                local lbl = (idx == 1 or idx == #monthList or (idx % step == 0)) and mk or ""
-                table.insert(points, { label = lbl, fullLabel = mk, bucket = agg })
+                table.insert(points, { label = mk, fullLabel = mk, bucket = agg })
             end
         else
             -- Show last 14 days so brand-new All Time charts still display a readable curve
@@ -1006,7 +1057,7 @@ function PT:QueryTimeframe(scope, timeframeKey)
                     end
                 end
                 local d = date("*t", dTs)
-                local lbl = (i % 3 == 0 or i == 0) and string.format("%d/%d", d.month or 1, d.day or 1) or ""
+                local lbl = string.format("%d/%d", d.month or 1, d.day or 1)
                 table.insert(points, { label = lbl, fullLabel = dKey, bucket = agg })
             end
         end
@@ -1552,8 +1603,8 @@ function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
     if not PT.graphFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEnginePerfGraphFrame", UIParent, template)
-        f:SetSize(748, 434)
-        f:SetPoint("CENTER", UIParent, "CENTER", 40, 10)
+        f:SetSize(824, 444)
+        f:SetPoint("CENTER", UIParent, "CENTER", 30, 10)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(142)
         f:SetClampedToScreen(true)
@@ -1562,55 +1613,77 @@ function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
         f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", function(self) self:StartMoving() end)
         f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-        ApplyBlueGoldBackdrop(f, 0.97)
+        ApplyBlueGoldBackdrop(f, 0.99)
         if UISpecialFrames then table.insert(UISpecialFrames, "WOWEnginePerfGraphFrame") end
 
         local hdr = f:CreateTexture(nil, "ARTWORK")
         hdr:SetPoint("TOPLEFT", 4, -4)
         hdr:SetPoint("TOPRIGHT", -4, -4)
         hdr:SetHeight(46)
-        if hdr.SetColorTexture then hdr:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+        if hdr.SetColorTexture then hdr:SetColorTexture(0.06, 0.16, 0.34, 0.98) end
 
         local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
+        local graphThemeBtn = nil
+        if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+            graphThemeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 22, minWidth = 132 })
+            if graphThemeBtn then
+                graphThemeBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+            end
+        end
+
+        local titleRightAnchor = graphThemeBtn or closeBtn
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOPLEFT", 16, -9)
-        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetPoint("TOPLEFT", 18, -10)
+        title:SetPoint("RIGHT", titleRightAnchor, "LEFT", -8, 0)
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
         StyleThickOutline(title, 15, "|cff00aeffWOWEngine|r |cfff5a623Performance Running Graph|r")
 
         local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetPoint("RIGHT", titleRightAnchor, "LEFT", -8, 0)
         sub:SetJustifyH("LEFT")
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
-        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = hdr, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
-        end
 
-        -- Row 1 (y = -56): Metric Tabs + Scope Selector + Deep-Dive Toggle
+        -- Row 1 (y = -58): Dynamically-sized Metric Tabs + Flexible Scope Selector + Deep-Dive Toggle (zero "..." truncation)
         f.metricBtns = {}
-        local mX = 14
+        local prevMetricBtn = nil
         for _, mDef in ipairs(METRICS) do
             local mb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-            mb:SetSize(96, 22)
-            mb:SetPoint("TOPLEFT", mX, -56)
-            FitBtnText(mb, mDef.label)
+            mb:SetHeight(22)
+            if prevMetricBtn then
+                mb:SetPoint("LEFT", prevMetricBtn, "RIGHT", 5, 0)
+            else
+                mb:SetPoint("TOPLEFT", 18, -58)
+            end
+            FitBtnText(mb, mDef.label, 12, true, 88, 134)
             mb:SetScript("OnClick", function()
                 PT.graphMetric = mDef.key
                 PT:RefreshGraphPopup()
             end)
             f.metricBtns[mDef.key] = mb
-            mX = mX + 100
+            prevMetricBtn = mb
         end
+        f.lastMetricBtn = prevMetricBtn
+
+        local ddBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        ddBtn:SetHeight(22)
+        ddBtn:SetPoint("TOPRIGHT", -18, -58)
+        FitBtnText(ddBtn, "Deep-Dive: OFF", 12, true, 126, 152)
+        ddBtn:SetScript("OnClick", function()
+            PT.graphDeepDive = not PT.graphDeepDive
+            PT:RefreshGraphPopup()
+        end)
+        f.ddBtn = ddBtn
 
         local scopeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        scopeBtn:SetSize(192, 22)
-        scopeBtn:SetPoint("TOPLEFT", mX + 6, -56)
+        scopeBtn:SetHeight(22)
+        scopeBtn:SetPoint("LEFT", prevMetricBtn, "RIGHT", 6, 0)
+        scopeBtn:SetPoint("RIGHT", ddBtn, "LEFT", -6, 0)
         scopeBtn:SetScript("OnClick", function()
             local chars = GetSortedCharList()
             local cycle = { "account" }
@@ -1625,25 +1698,26 @@ function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
             PT.graphScope = cycle[nextIdx] or "account"
             PT:RefreshGraphPopup()
         end)
+        scopeBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            AnchorTooltipOutside(self, f)
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cfff5a623Active Scope|r")
+            GameTooltip:AddLine(tostring(self.fullScopeText or "Account Rollup"), 1, 1, 1)
+            GameTooltip:AddLine("Click to cycle between Account Rollup and individual characters.", 0.78, 0.86, 0.94, true)
+            GameTooltip:Show()
+        end)
+        scopeBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
         f.scopeBtn = scopeBtn
 
-        local ddBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        ddBtn:SetSize(124, 22)
-        ddBtn:SetPoint("TOPRIGHT", -14, -56)
-        ddBtn:SetScript("OnClick", function()
-            PT.graphDeepDive = not PT.graphDeepDive
-            PT:RefreshGraphPopup()
-        end)
-        f.ddBtn = ddBtn
-
-        -- Row 2 (y = -84): 8 Timeframe Filter Tabs (Hour, Day, Week, Month, 3 Month, MTD, YTD, All Time)
+        -- Row 2 (y = -86): 8 Timeframe Filter Tabs evenly spaced inside 824px width (zero overlap/clipping)
         f.tfBtns = {}
-        local tfW = 86
+        local tfW = 94
         for idx, tfDef in ipairs(TIMEFRAMES) do
             local tb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-            tb:SetSize(tfW, 20)
-            tb:SetPoint("TOPLEFT", 14 + (idx - 1) * (tfW + 4), -84)
-            FitBtnText(tb, tfDef.label)
+            tb:SetSize(tfW, 21)
+            tb:SetPoint("TOPLEFT", 18 + (idx - 1) * (tfW + 5), -86)
+            FitBtnText(tb, tfDef.label, 8)
             tb:SetScript("OnClick", function()
                 PT.graphTimeframe = tfDef.key
                 PT:RefreshGraphPopup()
@@ -1651,14 +1725,14 @@ function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
             f.tfBtns[tfDef.key] = tb
         end
 
-        -- KPI Summary Strip (y = -110)
+        -- KPI Summary Strip (y = -114, theme-aware solid fill)
         local kpiBar = CreateFrame("Frame", nil, f)
-        kpiBar:SetPoint("TOPLEFT", 14, -110)
-        kpiBar:SetPoint("TOPRIGHT", -14, -110)
+        kpiBar:SetPoint("TOPLEFT", 18, -114)
+        kpiBar:SetPoint("TOPRIGHT", -18, -114)
         kpiBar:SetHeight(24)
         local kpiBg = kpiBar:CreateTexture(nil, "BACKGROUND")
         kpiBg:SetAllPoints(kpiBar)
-        if kpiBg.SetColorTexture then kpiBg:SetColorTexture(0.05, 0.13, 0.27, 0.94) end
+        f.kpiBg = kpiBg
         local kpiTxt = kpiBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         kpiTxt:SetPoint("LEFT", 10, 0)
         kpiTxt:SetPoint("RIGHT", -10, 0)
@@ -1666,28 +1740,16 @@ function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
         if kpiTxt.SetWordWrap then kpiTxt:SetWordWrap(false) end
         f.kpiTxt = kpiTxt
 
-        -- Native Chart Canvas (y = -140, height = 228)
+        -- Native Chart Canvas (y = -144, height = 236, solid opaque panel fill)
         local chartWrap = CreateFrame("Frame", nil, f, template)
-        chartWrap:SetPoint("TOPLEFT", 14, -140)
-        chartWrap:SetPoint("TOPRIGHT", -14, -140)
-        chartWrap:SetHeight(232)
-        if chartWrap.SetBackdrop then
-            pcall(function()
-                chartWrap:SetBackdrop({
-                    bgFile = "Interface\\Buttons\\WHITE8x8",
-                    edgeFile = "Interface\\Buttons\\WHITE8x8",
-                    edgeSize = 1,
-                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
-                })
-                chartWrap:SetBackdropColor(0.02, 0.06, 0.13, 0.94)
-                chartWrap:SetBackdropBorderColor(0.30, 0.48, 0.74, 0.55)
-            end)
-        end
+        chartWrap:SetPoint("TOPLEFT", 18, -144)
+        chartWrap:SetPoint("TOPRIGHT", -18, -144)
+        chartWrap:SetHeight(236)
 
-        -- Plot area inside chartWrap (leaving 68px left for Y-axis labels, 24px bottom for X-axis labels)
+        -- Plot area inside chartWrap (leaving 68px left for Y-axis labels, 28px bottom for X-axis labels)
         local plot = CreateFrame("Frame", nil, chartWrap)
         plot:SetPoint("TOPLEFT", chartWrap, "TOPLEFT", 68, -14)
-        plot:SetPoint("BOTTOMRIGHT", chartWrap, "BOTTOMRIGHT", -14, 24)
+        plot:SetPoint("BOTTOMRIGHT", chartWrap, "BOTTOMRIGHT", -16, 28)
         f.plot = plot
 
         f.yLabels = {}
@@ -1698,7 +1760,7 @@ function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
             local frac = g / 4
             gl:SetPoint("LEFT", plot, "BOTTOMLEFT", 0, math.floor(frac * 192))
             gl:SetPoint("RIGHT", plot, "BOTTOMRIGHT", 0, math.floor(frac * 192))
-            if gl.SetColorTexture then gl:SetColorTexture(0.24, 0.38, 0.62, (g == 0) and 0.65 or 0.28) end
+            if gl.SetColorTexture then gl:SetColorTexture(0.24, 0.38, 0.62, (g == 0) and 0.65 or 0.30) end
             f.gridLines[g] = gl
 
             local yl = chartWrap:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -1712,45 +1774,34 @@ function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
         f.trendLines = {}
         f.xLabels = {}
 
-        -- Deep-Dive Expanded Pane (shown only when PT.graphDeepDive == true, y = -380, height = 160)
+        -- Deep-Dive Expanded Pane (shown only when PT.graphDeepDive == true, y = -388, height = 160, solid opaque panel fill)
         local ddPane = CreateFrame("Frame", nil, f, template)
-        ddPane:SetPoint("TOPLEFT", 14, -380)
-        ddPane:SetPoint("TOPRIGHT", -14, -380)
+        ddPane:SetPoint("TOPLEFT", 18, -388)
+        ddPane:SetPoint("TOPRIGHT", -18, -388)
         ddPane:SetHeight(160)
-        if ddPane.SetBackdrop then
-            pcall(function()
-                ddPane:SetBackdrop({
-                    bgFile = "Interface\\Buttons\\WHITE8x8",
-                    edgeFile = "Interface\\Buttons\\WHITE8x8",
-                    edgeSize = 1,
-                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
-                })
-                ddPane:SetBackdropColor(0.03, 0.08, 0.17, 0.94)
-                ddPane:SetBackdropBorderColor(0.961, 0.651, 0.137, 0.55)
-            end)
-        end
         local ddTitle = ddPane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        ddTitle:SetPoint("TOPLEFT", 10, -8)
-        ddTitle:SetPoint("RIGHT", -10, 0)
+        ddTitle:SetPoint("TOPLEFT", 12, -10)
+        ddTitle:SetPoint("RIGHT", -12, 0)
         ddTitle:SetJustifyH("LEFT")
         ddPane.title = ddTitle
 
         ddPane.rows = {}
+        ddPane.barTracks = {}
         for i = 1, 5 do
             local r = CreateFrame("Frame", nil, ddPane)
-            r:SetPoint("TOPLEFT", 10, -28 - (i - 1) * 24)
-            r:SetPoint("TOPRIGHT", -10, -28 - (i - 1) * 24)
+            r:SetPoint("TOPLEFT", 12, -30 - (i - 1) * 24)
+            r:SetPoint("TOPRIGHT", -12, -30 - (i - 1) * 24)
             r:SetHeight(20)
 
             local lbl = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             lbl:SetPoint("LEFT", 0, 0)
-            lbl:SetWidth(144)
+            lbl:SetWidth(156)
             lbl:SetJustifyH("LEFT")
 
             local barBg = r:CreateTexture(nil, "BACKGROUND")
-            barBg:SetPoint("LEFT", 150, 0)
-            barBg:SetSize(310, 14)
-            if barBg.SetColorTexture then barBg:SetColorTexture(0.07, 0.12, 0.22, 0.95) end
+            barBg:SetPoint("LEFT", 162, 0)
+            barBg:SetSize(340, 14)
+            table.insert(ddPane.barTracks, barBg)
 
             local barFill = r:CreateTexture(nil, "ARTWORK")
             barFill:SetPoint("LEFT", barBg, "LEFT", 0, 0)
@@ -1762,43 +1813,79 @@ function PT:OpenGraphPopup(metricOpt, scopeOpt, timeframeOpt, deepDiveOpt)
             valTxt:SetJustifyH("RIGHT")
 
             r.lbl = lbl
+            r.barBg = barBg
             r.barFill = barFill
             r.valTxt = valTxt
             ddPane.rows[i] = r
         end
         f.ddPane = ddPane
-        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-            NS.Theme:RegisterFrame(f, { subPanels = { chartWrap, ddPane } })
-        end
 
-        -- Footer Controls
+        -- Footer Controls (dynamically padded, zero overlap)
         local matrixBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        matrixBtn:SetSize(138, 22)
-        matrixBtn:SetPoint("BOTTOMLEFT", 14, 14)
-        FitBtnText(matrixBtn, "Performance Matrix")
+        matrixBtn:SetHeight(24)
+        matrixBtn:SetPoint("BOTTOMLEFT", 18, 16)
+        FitBtnText(matrixBtn, "Performance Matrix", 12, true, 146, 178)
         matrixBtn:SetScript("OnClick", function()
             PT:OpenPerformanceMatrix()
         end)
 
         local hudBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hudBtn:SetSize(116, 22)
+        hudBtn:SetHeight(24)
         hudBtn:SetPoint("LEFT", matrixBtn, "RIGHT", 6, 0)
-        FitBtnText(hudBtn, "HUD Counters")
+        FitBtnText(hudBtn, "HUD Counters", 12, true, 118, 146)
         hudBtn:SetScript("OnClick", function()
             PT:OpenHUDManager()
         end)
 
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetHeight(24)
+        closeFoot:SetPoint("BOTTOMRIGHT", -18, 16)
+        FitBtnText(closeFoot, "Close", 12, true, 84, 100)
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
         local footHint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        footHint:SetPoint("LEFT", hudBtn, "RIGHT", 10, 0)
-        footHint:SetPoint("RIGHT", f, "BOTTOMRIGHT", -104, 25)
+        footHint:SetPoint("LEFT", hudBtn, "RIGHT", 8, 0)
+        footHint:SetPoint("RIGHT", closeFoot, "LEFT", -8, 0)
         footHint:SetJustifyH("CENTER")
+        if footHint.SetWordWrap then footHint:SetWordWrap(false) end
         footHint:SetText("Hover any chart column for exact bucket breakdown")
 
-        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        closeFoot:SetSize(84, 22)
-        closeFoot:SetPoint("BOTTOMRIGHT", -14, 14)
-        FitBtnText(closeFoot, "Close")
-        closeFoot:SetScript("OnClick", function() f:Hide() end)
+        local function ApplyGraphInternalTheme(_, _, spec)
+            local st = spec or GetActiveThemeSpec()
+            if f.kpiBg and f.kpiBg.SetColorTexture and type(st.stripBgColor) == "table" then
+                local c = st.stripBgColor
+                f.kpiBg:SetColorTexture(c[1], c[2], c[3], c[4])
+            end
+            if type(ddPane.barTracks) == "table" and type(st.barTrackColor) == "table" then
+                local c = st.barTrackColor
+                for _, trk in ipairs(ddPane.barTracks) do
+                    if trk and trk.SetColorTexture then trk:SetColorTexture(c[1], c[2], c[3], c[4]) end
+                end
+            end
+            if type(f.gridLines) == "table" and type(st.gridLineColor) == "table" then
+                local c = st.gridLineColor
+                for g, gl in pairs(f.gridLines) do
+                    if gl and gl.SetColorTexture then
+                        gl:SetColorTexture(c[1], c[2], c[3], (g == 0) and 0.72 or (c[4] or 0.35))
+                    end
+                end
+            end
+        end
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = hdr,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                subPanels = { chartWrap, ddPane },
+                onThemeChanged = ApplyGraphInternalTheme,
+            })
+        else
+            ApplyGraphInternalTheme(f, "default", GetActiveThemeSpec())
+        end
 
         PT.graphFrame = f
     end
@@ -1832,17 +1919,17 @@ function PT:RefreshGraphPopup()
     local deep = PT.graphDeepDive and true or false
 
     -- Toggle compact vs deep-dive window height
-    f:SetHeight(deep and 588 or 424)
+    f:SetHeight(deep and 598 or 434)
     if deep then f.ddPane:Show() else f.ddPane:Hide() end
 
-    -- Update active tab highlights
+    -- Update active tab highlights with dynamic widths (zero "..." truncation)
     for _, mDef in ipairs(METRICS) do
         local b = f.metricBtns[mDef.key]
         if b then
             if mDef.key == metric then
-                FitBtnText(b, "|cff00ff00[" .. mDef.label .. "]|r")
+                FitBtnText(b, "|cff00ff00" .. mDef.label .. "|r", 12, true, 88, 134)
             else
-                FitBtnText(b, mDef.label)
+                FitBtnText(b, mDef.label, 12, true, 88, 134)
             end
         end
     end
@@ -1850,19 +1937,26 @@ function PT:RefreshGraphPopup()
         local b = f.tfBtns[tfDef.key]
         if b then
             if tfDef.key == tf then
-                FitBtnText(b, "|cfff5a623[" .. tfDef.label .. "]|r")
+                FitBtnText(b, "|cfff5a623" .. tfDef.label .. "|r", 8)
             else
-                FitBtnText(b, tfDef.label)
+                FitBtnText(b, tfDef.label, 8)
             end
         end
     end
 
+    FitBtnText(f.ddBtn, deep and "|cff00ff00Deep-Dive: ON|r" or "Deep-Dive: OFF", 12, true, 126, 152)
+
     local scopeLabel = "Account Rollup"
+    local fullScopeDisplay = "Account Rollup (All Tracked Characters)"
     if scope ~= "account" and db.chars[scope] then
         scopeLabel = tostring(db.chars[scope].name or scope)
+        fullScopeDisplay = scopeLabel .. (db.chars[scope].realm and (" - " .. tostring(db.chars[scope].realm)) or "")
     end
-    FitBtnText(f.scopeBtn, "Scope: " .. scopeLabel)
-    FitBtnText(f.ddBtn, deep and "|cff00ff00Deep-Dive: ON|r" or "Deep-Dive: OFF")
+    f.scopeBtn.fullScopeText = fullScopeDisplay
+    local scopeBtnW = (f.scopeBtn.GetWidth and tonumber(f.scopeBtn:GetWidth())) or 175
+    if scopeBtnW < 80 then scopeBtnW = 175 end
+    local compactScope = ShortenLabelToWidth(f.scopeBtn, "Scope: ", (scope == "account") and "Account" or scopeLabel, scopeBtnW, 10)
+    FitBtnText(f.scopeBtn, compactScope, 10)
 
     local summary, points = PT:QueryTimeframe(scope, tf)
     local actSec = summary.activeSec or 0
@@ -2047,17 +2141,53 @@ function PT:RefreshGraphPopup()
             col:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
             col:Show()
 
-            -- X-Axis tick label
-            if pt.label and pt.label ~= "" then
+            -- X-Axis tick label (stored for pixel-accurate collision avoidance pass below)
+            col._xCenter = cx
+            col._xLabelText = pt.label
+        end
+
+        -- Pixel-accurate X-Axis Label Collision Avoidance Pass:
+        -- Never allows adjacent timestamps/dates ("16:25", "16:40", "11/29", "11/26") to overlap!
+        local minGapPx = 12
+        local lastShownIdx = nil
+        local lastShownRight = -9999
+        for i = 1, nPts do
+            local col = f.barCols[i]
+            local lblText = col and col._xLabelText or nil
+            if lblText and lblText ~= "" then
                 local xl = f.xLabels[i]
                 if not xl then
                     xl = f.plot:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+                    if xl.SetWordWrap then xl:SetWordWrap(false) end
                     f.xLabels[i] = xl
                 end
-                xl:ClearAllPoints()
-                xl:SetPoint("TOP", col, "BOTTOM", 0, -4)
-                xl:SetText(pt.label)
-                xl:Show()
+                xl:SetText(lblText)
+                local lw = (xl.GetUnboundedStringWidth and tonumber(xl:GetUnboundedStringWidth()))
+                    or (xl.GetStringWidth and tonumber(xl:GetStringWidth())) or 36
+                if lw < 18 then lw = 36 end
+
+                local cx = col._xCenter or ((i - 0.5) * colW)
+                local halfW = lw / 2
+                local clampedCenter = math.max(halfW, math.min(plotW - halfW, cx))
+                local leftEdge = clampedCenter - halfW
+                local rightEdge = clampedCenter + halfW
+
+                local isLast = (i == nPts)
+                if leftEdge >= (lastShownRight + minGapPx) then
+                    xl:ClearAllPoints()
+                    xl:SetPoint("TOP", f.plot, "BOTTOMLEFT", math.floor(clampedCenter), -5)
+                    xl:Show()
+                    lastShownIdx = i
+                    lastShownRight = rightEdge
+                elseif isLast then
+                    -- Always keep the newest rightmost timestamp visible cleanly without colliding with the prior tick
+                    if lastShownIdx and f.xLabels[lastShownIdx] then
+                        f.xLabels[lastShownIdx]:Hide()
+                    end
+                    xl:ClearAllPoints()
+                    xl:SetPoint("TOP", f.plot, "BOTTOMLEFT", math.floor(clampedCenter), -5)
+                    xl:Show()
+                end
             end
         end
     end
@@ -2069,7 +2199,7 @@ function PT:RefreshGraphPopup()
             if not row then return end
             row.lbl:SetText(labelText)
             local clamped = math.max(0, math.min(1, tonumber(frac) or 0))
-            row.barFill:SetWidth(math.max(2, math.floor(310 * clamped)))
+            row.barFill:SetWidth(math.max(2, math.floor(340 * clamped)))
             if row.barFill.SetColorTexture then row.barFill:SetColorTexture(r, g, b, 0.90) end
             row.valTxt:SetText(valText)
             row:Show()
@@ -2181,31 +2311,37 @@ function PT:OpenPerformanceMatrix(timeframeOpt)
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
+        local matThemeBtn = nil
+        if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+            matThemeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 22, minWidth = 132 })
+            if matThemeBtn then
+                matThemeBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+            end
+        end
+
+        local titleRightAnchor = matThemeBtn or closeBtn
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOPLEFT", 16, -9)
-        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetPoint("TOPLEFT", 18, -10)
+        title:SetPoint("RIGHT", titleRightAnchor, "LEFT", -8, 0)
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
         StyleThickOutline(title, 15, "|cff00aeffWOWEngine|r |cfff5a623Performance Matrix|r")
 
         local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetPoint("RIGHT", titleRightAnchor, "LEFT", -8, 0)
         sub:SetJustifyH("LEFT")
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
-        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = hdr, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
-        end
 
-        -- Row 1 (y = -56): 8 Timeframe Tabs
+        -- Row 1 (y = -58): 8 Timeframe Tabs
         f.tfBtns = {}
-        local tfW = 91
+        local tfW = 90
         for idx, tfDef in ipairs(TIMEFRAMES) do
             local tb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-            tb:SetSize(tfW, 20)
-            tb:SetPoint("TOPLEFT", 14 + (idx - 1) * (tfW + 5), -56)
-            FitBtnText(tb, tfDef.label)
+            tb:SetSize(tfW, 21)
+            tb:SetPoint("TOPLEFT", 18 + (idx - 1) * (tfW + 5), -58)
+            FitBtnText(tb, tfDef.label, 8)
             tb:SetScript("OnClick", function()
                 PT.matrixTimeframe = tfDef.key
                 PT:RefreshPerformanceMatrix()
@@ -2213,10 +2349,11 @@ function PT:OpenPerformanceMatrix(timeframeOpt)
             f.tfBtns[tfDef.key] = tb
         end
 
-        -- Row 2 (y = -82): Sort Selector + HUD Toggle + Graph Button
+        -- Row 2 (y = -85): Dynamically-sized Sort Selector + Graph Buttons + HUD Counters
         local sortBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        sortBtn:SetSize(166, 22)
-        sortBtn:SetPoint("TOPLEFT", 14, -82)
+        sortBtn:SetHeight(22)
+        sortBtn:SetPoint("TOPLEFT", 18, -85)
+        FitBtnText(sortBtn, "Sort: Gold/hr", 12, true, 148, 194)
         sortBtn:SetScript("OnClick", function()
             local cycle = { "gold_hr", "xp_hr", "gold_total", "quests_hr", "active", "name" }
             local nextIdx = 1
@@ -2229,38 +2366,61 @@ function PT:OpenPerformanceMatrix(timeframeOpt)
         f.sortBtn = sortBtn
 
         local openGraphBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        openGraphBtn:SetSize(134, 22)
+        openGraphBtn:SetHeight(22)
         openGraphBtn:SetPoint("LEFT", sortBtn, "RIGHT", 6, 0)
-        FitBtnText(openGraphBtn, "Running Graph")
+        FitBtnText(openGraphBtn, "Running Graph", 12, true, 126, 152)
         openGraphBtn:SetScript("OnClick", function()
             PT:OpenGraphPopup("gold", "account", PT.matrixTimeframe, false)
         end)
 
         local deepGraphBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        deepGraphBtn:SetSize(128, 22)
+        deepGraphBtn:SetHeight(22)
         deepGraphBtn:SetPoint("LEFT", openGraphBtn, "RIGHT", 6, 0)
-        FitBtnText(deepGraphBtn, "Deep-Dive Graph")
+        FitBtnText(deepGraphBtn, "Deep-Dive Graph", 12, true, 134, 162)
         deepGraphBtn:SetScript("OnClick", function()
             PT:OpenGraphPopup("gold", "account", PT.matrixTimeframe, true)
         end)
 
         local hudMgrBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hudMgrBtn:SetSize(126, 22)
-        hudMgrBtn:SetPoint("TOPRIGHT", -14, -82)
-        FitBtnText(hudMgrBtn, "HUD Counters")
+        hudMgrBtn:SetHeight(22)
+        hudMgrBtn:SetPoint("TOPRIGHT", -18, -85)
+        FitBtnText(hudMgrBtn, "HUD Counters", 12, true, 118, 148)
         hudMgrBtn:SetScript("OnClick", function()
             PT:OpenHUDManager()
         end)
         f.hudMgrBtn = hudMgrBtn
 
-        -- Column Headers (y = -110)
+        -- Column Headers (y = -113)
         local colHdr = CreateFrame("Frame", nil, f)
-        colHdr:SetPoint("TOPLEFT", 14, -110)
-        colHdr:SetPoint("TOPRIGHT", -38, -110)
+        colHdr:SetPoint("TOPLEFT", 18, -113)
+        colHdr:SetPoint("TOPRIGHT", -38, -113)
         colHdr:SetHeight(24)
         local chBg = colHdr:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHdr)
-        if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.98) end
+        f.chBg = chBg
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = hdr,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                onThemeChanged = function(_, _, spec)
+                    local st = spec or GetActiveThemeSpec()
+                    if f.chBg and f.chBg.SetColorTexture and type(st.stripBgColor) == "table" then
+                        local c = st.stripBgColor
+                        f.chBg:SetColorTexture(c[1], c[2], c[3], c[4])
+                    end
+                    if f.IsShown and f:IsShown() then
+                        pcall(PT.RefreshPerformanceMatrix, PT)
+                    end
+                end,
+            })
+        elseif chBg.SetColorTexture then
+            chBg:SetColorTexture(0.05, 0.14, 0.30, 0.98)
+        end
 
         local cols = {
             { lbl = "Character (Lv)", x = 6,   w = 152, align = "LEFT" },
@@ -2365,7 +2525,7 @@ function PT:RefreshPerformanceMatrix()
     for _, tfDef in ipairs(TIMEFRAMES) do
         local b = f.tfBtns[tfDef.key]
         if b then
-            FitBtnText(b, (tfDef.key == tf) and ("|cfff5a623[" .. tfDef.label .. "]|r") or tfDef.label)
+            FitBtnText(b, (tfDef.key == tf) and ("|cfff5a623" .. tfDef.label .. "|r") or tfDef.label, 8)
         end
     end
 
@@ -2377,8 +2537,8 @@ function PT:RefreshPerformanceMatrix()
         active     = "Sort: Active Time",
         name       = "Sort: Character Name",
     }
-    FitBtnText(f.sortBtn, sortLabels[PT.matrixSortKey] or "Sort: Gold/hr")
-    FitBtnText(f.hudToggleBtn, db.hud.enabled and "HUD Overlay: ON" or "HUD Overlay: OFF")
+    FitBtnText(f.sortBtn, sortLabels[PT.matrixSortKey] or "Sort: Gold/hr", 12, true, 148, 194)
+    FitBtnText(f.hudToggleBtn, db.hud.enabled and "HUD Overlay: ON" or "HUD Overlay: OFF", 12, true, 134, 162)
 
     -- Build Account Rollup + Per-Character Rows
     local acctSum = PT:QueryTimeframe("account", tf)
@@ -2448,10 +2608,13 @@ function PT:RefreshPerformanceMatrix()
         row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
         row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
 
+        local thSpec = GetActiveThemeSpec()
         if item.isAccount then
-            if row.bg.SetColorTexture then row.bg:SetColorTexture(0.08, 0.21, 0.42, 0.96) end
+            local c = thSpec.rowHighlightBg or { 0.08, 0.21, 0.42, 0.98 }
+            if row.bg.SetColorTexture then row.bg:SetColorTexture(c[1], c[2], c[3], c[4]) end
         else
-            if row.bg.SetColorTexture then row.bg:SetColorTexture(0.04, 0.09, 0.19, (idx % 2 == 0) and 0.78 or 0.56) end
+            local c = (idx % 2 == 0) and (thSpec.rowEvenColor or { 0.04, 0.09, 0.19, 0.92 }) or (thSpec.rowOddColor or { 0.05, 0.12, 0.23, 0.92 })
+            if row.bg.SetColorTexture then row.bg:SetColorTexture(c[1], c[2], c[3], c[4]) end
         end
 
         local s = item.sum

@@ -33,9 +33,10 @@ Theme.THEMES = {
                 edgeSize = 14,
                 insets = { left = 4, right = 4, top = 4, bottom = 4 },
             },
-            bgColor = { 0.039, 0.098, 0.184, 0.96 },       -- #0A192F
-            borderColor = { 0.961, 0.651, 0.137, 0.95 },   -- #F5A623
-            headerBarColor = { 0.06, 0.16, 0.34, 0.96 },
+            bgColor = { 0.039, 0.098, 0.184, 0.99 },       -- Solid #0A192F (zero bleed-through)
+            underlayColor = { 0.039, 0.098, 0.184, 0.99 },
+            borderColor = { 0.961, 0.651, 0.137, 0.98 },   -- #F5A623
+            headerBarColor = { 0.06, 0.16, 0.34, 0.98 },
             headerInset = 4,
             closeOffset = 4,
             contentPad = 14,
@@ -49,8 +50,9 @@ Theme.THEMES = {
                 edgeSize = 12,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.059, 0.137, 0.259, 0.90 },       -- #0F2342
-            borderColor = { 0.118, 0.227, 0.373, 0.90 },   -- #1E3A5F
+            bgColor = { 0.059, 0.137, 0.259, 0.98 },       -- Crisp #0F2342
+            underlayColor = { 0.059, 0.137, 0.259, 0.98 },
+            borderColor = { 0.16, 0.32, 0.54, 0.95 },      -- #1E3A5F+ crisp border
         },
         hud = {
             backdrop = {
@@ -61,9 +63,16 @@ Theme.THEMES = {
                 edgeSize = 12,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.039, 0.098, 0.184, 0.88 },
-            borderColor = { 0.961, 0.651, 0.137, 0.85 },
+            bgColor = { 0.039, 0.098, 0.184, 0.94 },
+            underlayColor = { 0.039, 0.098, 0.184, 0.94 },
+            borderColor = { 0.961, 0.651, 0.137, 0.92 },
         },
+        stripBgColor    = { 0.05, 0.13, 0.27, 0.98 },
+        barTrackColor   = { 0.07, 0.12, 0.22, 0.98 },
+        gridLineColor   = { 0.24, 0.38, 0.62, 0.42 },
+        rowEvenColor    = { 0.04, 0.09, 0.19, 0.92 },
+        rowOddColor     = { 0.05, 0.12, 0.23, 0.92 },
+        rowHighlightBg  = { 0.08, 0.21, 0.42, 0.98 },
         titleColor      = { 0.961, 0.651, 0.137, 1.0 },    -- Blizzard Gold #F5A623
         bodyColor       = { 0.94, 0.96, 0.99, 1.0 },       -- Crisp off-white
         buttonTextColor = { 1.0, 0.96, 0.86, 1.0 },
@@ -85,9 +94,10 @@ Theme.THEMES = {
                 edgeSize = 32,
                 insets = { left = 11, right = 12, top = 12, bottom = 11 },
             },
-            bgColor = { 1.0, 1.0, 1.0, 0.96 },
+            bgColor = { 1.0, 1.0, 1.0, 1.0 },
+            underlayColor = { 0.12, 0.10, 0.08, 0.98 },    -- Solid warm Blizzard stone-slate underlay (zero bleed-through, zero navy)
             borderColor = { 1.0, 1.0, 1.0, 1.0 },
-            headerBarColor = { 0.10, 0.09, 0.08, 0.68 },
+            headerBarColor = { 0.20, 0.16, 0.11, 0.96 },   -- Warm classic Blizzard bronze/stone header
             headerInset = 11,
             closeOffset = 9,
             contentPad = 16,
@@ -101,8 +111,9 @@ Theme.THEMES = {
                 edgeSize = 12,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.08, 0.07, 0.06, 0.86 },
-            borderColor = { 0.68, 0.60, 0.46, 0.92 },
+            bgColor = { 0.16, 0.13, 0.10, 0.98 },          -- Warm stone/parchment-tinted dark panel
+            underlayColor = { 0.14, 0.12, 0.09, 0.98 },    -- Solid opaque backing prevents world text bleed-through
+            borderColor = { 0.82, 0.70, 0.44, 0.98 },      -- Classic Blizzard warm gold/stone border
         },
         hud = {
             backdrop = {
@@ -113,11 +124,18 @@ Theme.THEMES = {
                 edgeSize = 12,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.05, 0.05, 0.05, 0.88 },
-            borderColor = { 0.72, 0.64, 0.48, 0.92 },
+            bgColor = { 0.10, 0.09, 0.07, 0.95 },
+            underlayColor = { 0.09, 0.08, 0.06, 0.95 },
+            borderColor = { 0.82, 0.70, 0.44, 0.96 },
         },
-        titleColor      = { 1.0, 0.82, 0.0, 1.0 },         -- Classic Blizzard UI Gold
-        bodyColor       = { 0.96, 0.93, 0.86, 1.0 },       -- Warm standard WoW cream/white
+        stripBgColor    = { 0.18, 0.15, 0.11, 0.98 },
+        barTrackColor   = { 0.11, 0.09, 0.07, 0.98 },
+        gridLineColor   = { 0.56, 0.48, 0.34, 0.42 },
+        rowEvenColor    = { 0.13, 0.11, 0.09, 0.95 },
+        rowOddColor     = { 0.16, 0.13, 0.10, 0.95 },
+        rowHighlightBg  = { 0.25, 0.20, 0.12, 0.98 },
+        titleColor      = { 1.0, 0.82, 0.0, 1.0 },         -- Classic Blizzard UI Gold #FFD100
+        bodyColor       = { 0.96, 0.93, 0.86, 1.0 },       -- Warm standard WoW ivory/stone text
         buttonTextColor = { 1.0, 0.88, 0.45, 1.0 },
         accentHex       = "|cffffd100",
         brandHex        = "|cffffd100",
@@ -125,7 +143,9 @@ Theme.THEMES = {
 }
 
 -- Nil-safe backdrop applicator shared via Compat:ApplyBackdrop for Interface 16001
-local function SafeApplyBackdrop(frame, backdropTbl, bgColor, borderColor, alphaOverride)
+-- Includes an inset opaque BACKGROUND underlay so semi-transparent Blizzard Dialog/Tooltip
+-- .blp textures NEVER allow in-world nameplates or text to bleed through.
+local function SafeApplyBackdrop(frame, backdropTbl, bgColor, borderColor, alphaOverride, underlayColor)
     if type(frame) ~= "table" then return false end
     if type(frame.SetBackdrop) ~= "function" and type(Mixin) == "function" and type(BackdropTemplateMixin) == "table" then
         pcall(Mixin, frame, BackdropTemplateMixin)
@@ -133,11 +153,33 @@ local function SafeApplyBackdrop(frame, backdropTbl, bgColor, borderColor, alpha
     local r = bgColor and bgColor[1] or 0.039
     local g = bgColor and bgColor[2] or 0.098
     local b = bgColor and bgColor[3] or 0.184
-    local a = tonumber(alphaOverride) or (bgColor and bgColor[4]) or 0.96
+    local a = tonumber(alphaOverride) or (bgColor and bgColor[4]) or 0.98
     local br = borderColor and borderColor[1] or 0.961
     local bg = borderColor and borderColor[2] or 0.651
     local bb = borderColor and borderColor[3] or 0.137
-    local ba = borderColor and borderColor[4] or 0.95
+    local ba = borderColor and borderColor[4] or 0.98
+
+    -- Maintain an inset opaque underlay at BACKGROUND sublevel -8 inside the frame's border insets
+    if type(frame.CreateTexture) == "function" and type(backdropTbl) == "table" then
+        local ins = backdropTbl.insets or { left = 4, right = 4, top = 4, bottom = 4 }
+        local ul = frame._wowEngineSolidUnderlay
+        if not ul then
+            ul = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+            frame._wowEngineSolidUnderlay = ul
+        end
+        ul:ClearAllPoints()
+        ul:SetPoint("TOPLEFT", frame, "TOPLEFT", tonumber(ins.left) or 4, -(tonumber(ins.top) or 4))
+        ul:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(tonumber(ins.right) or 4), tonumber(ins.bottom) or 4)
+        local uc = underlayColor or bgColor or { r, g, b, a }
+        local ua = math.max(tonumber(uc[4]) or a, 0.94)
+        if ul.SetColorTexture then
+            ul:SetColorTexture(uc[1] or r, uc[2] or g, uc[3] or b, ua)
+        else
+            ul:SetTexture("Interface\\Buttons\\WHITE8x8")
+            ul:SetVertexColor(uc[1] or r, uc[2] or g, uc[3] or b, ua)
+        end
+        ul:Show()
+    end
 
     if type(frame.SetBackdrop) == "function" and type(backdropTbl) == "table" then
         local ok = pcall(function()
@@ -200,6 +242,10 @@ function Theme:GetCurrent()
     return Theme.THEMES[id] or Theme.THEMES.default
 end
 
+function Theme:GetSpec()
+    return Theme:GetCurrent()
+end
+
 function Theme:GetLabel()
     local spec = Theme:GetCurrent()
     return spec.label or "Default"
@@ -218,9 +264,9 @@ function Theme:ApplyToEntry(entry)
     local kind = opts.kind or "window"
     local style = spec[kind] or spec.window
 
-    -- 1. Main frame backdrop & colors (respecting custom alpha override only for Navy default; keep Standard WoW stone crisp)
-    local effAlpha = (spec.id == "default" and tonumber(opts.alpha)) or (style.bgColor and style.bgColor[4]) or 0.96
-    SafeApplyBackdrop(f, style.backdrop, style.bgColor, style.borderColor, effAlpha)
+    -- 1. Main frame backdrop & colors (solid opaque underlay prevents world text bleed-through in both themes)
+    local effAlpha = (spec.id == "default" and tonumber(opts.alpha)) or (style.bgColor and style.bgColor[4]) or 0.98
+    SafeApplyBackdrop(f, style.backdrop, style.bgColor, style.borderColor, effAlpha, style.underlayColor)
 
     -- 2. Optional header bar inset adjustment so 32px Blizzard DialogBox borders never overlap headers
     if type(opts.headerBg) == "table" then
@@ -264,12 +310,12 @@ function Theme:ApplyToEntry(entry)
         end
     end
 
-    -- 5. Optional sub-panels / inset cards
+    -- 5. Optional sub-panels / inset cards (with solid opaque underlay)
     if type(opts.subPanels) == "table" then
         local pStyle = spec.panel
         for _, sp in ipairs(opts.subPanels) do
             if type(sp) == "table" then
-                SafeApplyBackdrop(sp, pStyle.backdrop, pStyle.bgColor, pStyle.borderColor)
+                SafeApplyBackdrop(sp, pStyle.backdrop, pStyle.bgColor, pStyle.borderColor, nil, pStyle.underlayColor)
             end
         end
     end

@@ -1,3 +1,4 @@
-### WOWEngine v1.60.12-beta.10 — WoW Forever (1.60.1 / Interface 16001)
+### WOWEngine v1.60.12-beta.11 — WoW Forever (1.60.1 / Interface 16001)
 
-* **Dual Visual Theme System (`ThemeManager.lua` — `FU-001`):** Adds a live toggle between the **IllusoryBias Default Theme** (`#0A192F` navy / `#F5A623` gold) and **Standard WoW In-Game Theme** (native Blizzard `DialogBox` and `Tooltip` styling) across WOWEngine frames, matrices, overlays, and popups via UI button and `/wowengine theme`, persisted across `/reload` in `WOWEngineDB.uiTheme` with 100% Blizzard TOS compliance.
+* **UI Polish, Button Widths & Chart Axis Spacing:** Auto-sizes toolbar and action buttons with generous padding to eliminate `...` text truncation, prevents X-axis timestamp/date label overlap on the Running Graph, and strengthens panel opacity/border contrast across matrices and overlays.
+* **Distinct Standard WoW vs. IllusoryBias Default Theme (`FU-001`):** Ensures the Standard WoW theme uses native Blizzard dialog/tooltip styling distinct from the IllusoryBias Navy & Gold (`#0A192F` / `#F5A623`) theme, persisted across `/reload` under 100% Blizzard TOS compliance.

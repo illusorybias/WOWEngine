@@ -922,18 +922,96 @@ function PM:BuildReputationRecipeCatalog()
     return list
 end
 
-local function FitBtnText(btn, text, pad)
+local function GetMatrixThemeSpec()
+    if NS and NS.Theme and type(NS.Theme.GetCurrent) == "function" then
+        local spec = NS.Theme:GetCurrent()
+        if type(spec) == "table" then return spec end
+    end
+    return {
+        stripBgColor   = { 0.05, 0.14, 0.30, 0.98 },
+        rowEvenColor   = { 0.04, 0.10, 0.21, 0.58 },
+        rowOddColor    = { 0.04, 0.10, 0.21, 0.32 },
+        rowHighlightBg = { 0.10, 0.28, 0.54, 0.85 },
+    }
+end
+
+local function ApplyStripColor(tex, spec)
+    if not tex or not tex.SetColorTexture then return end
+    local c = (spec and spec.stripBgColor) or { 0.05, 0.14, 0.30, 0.98 }
+    tex:SetColorTexture(c[1], c[2], c[3], c[4])
+end
+
+local function ApplyRowStripeColor(tex, isEven, isHighlight)
+    if not tex or not tex.SetColorTexture then return end
+    local spec = GetMatrixThemeSpec()
+    local c = isHighlight and (spec.rowHighlightBg or { 0.10, 0.28, 0.54, 0.85 })
+        or (isEven and (spec.rowEvenColor or { 0.04, 0.10, 0.21, 0.58 })
+            or (spec.rowOddColor or { 0.04, 0.10, 0.21, 0.32 }))
+    tex:SetColorTexture(c[1], c[2], c[3], c[4])
+end
+
+local function FitBtnText(btn, text, pad, autoResize, minW, maxW)
     if type(btn) ~= "table" or not btn.SetText then return end
-    btn:SetText(tostring(text or ""))
+    local rawLabel = tostring(text or "")
+    btn:SetText(rawLabel)
     local fs = btn.GetFontString and btn:GetFontString() or nil
     if not fs then return end
-    local p = tonumber(pad) or 6
+    local p = math.max(8, tonumber(pad) or 10)
+    -- Restore original button font size before measuring so repeated refreshes stay crisp
+    if not btn._weOrigFontPath and type(fs.GetFont) == "function" then
+        local okF, fp, fsz, ffl = pcall(fs.GetFont, fs)
+        if okF and type(fp) == "string" and fp ~= "" then
+            btn._weOrigFontPath = fp
+            btn._weOrigFontSize = tonumber(fsz) or 11
+            btn._weOrigFontFlags = ffl or ""
+        end
+    end
+    if btn._weOrigFontPath and type(fs.SetFont) == "function" then
+        pcall(fs.SetFont, fs, btn._weOrigFontPath, btn._weOrigFontSize, btn._weOrigFontFlags)
+    end
     fs:ClearAllPoints()
     fs:SetPoint("LEFT", btn, "LEFT", p, 0)
     fs:SetPoint("RIGHT", btn, "RIGHT", -p, 0)
     fs:SetJustifyH("CENTER")
+    fs:SetJustifyV("MIDDLE")
     if fs.SetWordWrap then fs:SetWordWrap(false) end
     if fs.SetMaxLines then fs:SetMaxLines(1) end
+
+    local sw = 0
+    if type(fs.GetUnboundedStringWidth) == "function" then
+        local okU, w = pcall(fs.GetUnboundedStringWidth, fs)
+        if okU and type(w) == "number" then sw = w end
+    end
+    if sw <= 0 and type(fs.GetStringWidth) == "function" then
+        local okW, w = pcall(fs.GetStringWidth, fs)
+        if okW and type(w) == "number" then sw = w end
+    end
+
+    if autoResize and type(btn.SetWidth) == "function" and sw > 0 then
+        local targetW = math.ceil(sw + (p * 2) + 4)
+        if type(minW) == "number" and targetW < minW then targetW = minW end
+        if type(maxW) == "number" and targetW > maxW then targetW = maxW end
+        btn:SetWidth(targetW)
+    elseif type(btn.GetWidth) == "function" and btn._weOrigFontPath and type(fs.SetFont) == "function" then
+        local okBW, bw = pcall(btn.GetWidth, btn)
+        local innerW = (okBW and type(bw) == "number") and (bw - (p * 2)) or 0
+        if innerW > 20 and sw > innerW then
+            local sz = btn._weOrigFontSize or 11
+            while sz > 8.5 and sw > innerW do
+                sz = sz - 0.5
+                pcall(fs.SetFont, fs, btn._weOrigFontPath, sz, btn._weOrigFontFlags)
+                if type(fs.GetUnboundedStringWidth) == "function" then
+                    local okU, w = pcall(fs.GetUnboundedStringWidth, fs)
+                    sw = (okU and type(w) == "number") and w or sw
+                elseif type(fs.GetStringWidth) == "function" then
+                    local okW, w = pcall(fs.GetStringWidth, fs)
+                    sw = (okW and type(w) == "number") and w or sw
+                else
+                    break
+                end
+            end
+        end
+    end
 end
 
 local function SplitFirstSecondName(rawName)
@@ -1193,7 +1271,18 @@ function PM:OpenTrainerQuestMatrix(initialProf)
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
         if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                onThemeChanged = function(frame, _, spec)
+                    ApplyStripColor(frame.chBg, spec)
+                    if frame:IsShown() then PM:RefreshTrainerQuestMatrix() end
+                end,
+            })
         end
 
         -- Filter bar (y = -56)
@@ -1250,7 +1339,8 @@ function PM:OpenTrainerQuestMatrix(initialProf)
         colH:SetHeight(24)
         local chBg = colH:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colH)
-        if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.98) end
+        f.chBg = chBg
+        ApplyStripColor(chBg, GetMatrixThemeSpec())
 
         local cols = {
             { x = 8,   w = 216, lbl = "Recipe / Unlock (Req Skill)" },
@@ -1465,7 +1555,7 @@ function PM:RefreshTrainerQuestMatrix()
                 row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
                 row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
                 if row.bg and row.bg.SetColorTexture then
-                    row.bg:SetColorTexture(0.04, 0.10, 0.21, (rowUsed % 2 == 0) and 0.58 or 0.32)
+                    ApplyRowStripeColor(row.bg, rowUsed % 2 == 0, false)
                 end
 
                 local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
@@ -1579,7 +1669,19 @@ function PM:OpenMasterMatrix(initialProfOpt)
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
         if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                onThemeChanged = function(frame, _, spec)
+                    ApplyStripColor(frame.cpBg, spec)
+                    ApplyStripColor(frame.crBg, spec)
+                    if frame:IsShown() then PM:RefreshMasterMatrix() end
+                end,
+            })
         end
 
         -- Top Bar (y = -56): View Toggle + All 4 Sources Drill + All Profs Overview + Roster Pagination (zero overlap)
@@ -1706,7 +1808,8 @@ function PM:OpenMasterMatrix(initialProfOpt)
         colProf:SetHeight(28)
         local cpBg = colProf:CreateTexture(nil, "BACKGROUND")
         cpBg:SetAllPoints(colProf)
-        if cpBg.SetColorTexture then cpBg:SetColorTexture(0.05, 0.14, 0.30, 0.98) end
+        f.cpBg = cpBg
+        ApplyStripColor(cpBg, GetMatrixThemeSpec())
         f.colProf = colProf
 
         local pCols = {
@@ -1757,7 +1860,8 @@ function PM:OpenMasterMatrix(initialProfOpt)
         colRoster:SetHeight(48)
         local crBg = colRoster:CreateTexture(nil, "BACKGROUND")
         crBg:SetAllPoints(colRoster)
-        if crBg.SetColorTexture then crBg:SetColorTexture(0.05, 0.14, 0.30, 0.98) end
+        f.crBg = crBg
+        ApplyStripColor(crBg, GetMatrixThemeSpec())
         f.colRoster = colRoster
 
         local hrProf = colRoster:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -2199,11 +2303,7 @@ function PM:RefreshMasterMatrix()
             row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
             local isSel = (PM.masterSelectedProf == pName)
             if row.bg and row.bg.SetColorTexture then
-                if isSel then
-                    row.bg:SetColorTexture(0.10, 0.28, 0.54, 0.85)
-                else
-                    row.bg:SetColorTexture(0.04, 0.10, 0.21, (rowIdx % 2 == 0) and 0.58 or 0.32)
-                end
+                ApplyRowStripeColor(row.bg, rowIdx % 2 == 0, isSel)
             end
 
             local mySkill = tonumber(playerProfs[pName]) or 0
@@ -2362,7 +2462,7 @@ function PM:RefreshMasterMatrix()
                     dRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
                     dRow:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
                     if dRow.bg and dRow.bg.SetColorTexture then
-                        dRow.bg:SetColorTexture(0.03, 0.08, 0.17, (idx % 2 == 0) and 0.65 or 0.38)
+                        ApplyRowStripeColor(dRow.bg, idx % 2 == 0, false)
                     end
                     local srcCol = (rec.sourceType == "vendor" and "|cff66ccff[Vendor]|r")
                         or (rec.sourceType == "trainer" and "|cff00ff00[Trainer]|r")
@@ -2481,7 +2581,7 @@ function PM:RefreshMasterMatrix()
             row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
             row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
             if row.bg and row.bg.SetColorTexture then
-                row.bg:SetColorTexture(0.04, 0.10, 0.21, (rowIdx % 2 == 0) and 0.58 or 0.32)
+                ApplyRowStripeColor(row.bg, rowIdx % 2 == 0, false)
             end
             row.lbl:SetText("|cffffd100" .. pName .. "|r")
             local cnts = (type(pData) == "table" and type(pData.counts) == "table") and pData.counts or { vendor = 0, trainer = 0, quest = 0, drop = 0 }
@@ -2606,7 +2706,18 @@ function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
         if sub.SetWordWrap then sub:SetWordWrap(false) end
         f.subtitle = sub
         if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                onThemeChanged = function(frame, _, spec)
+                    ApplyStripColor(frame.chBg, spec)
+                    if frame:IsShown() then PM:RefreshReputationMatrix() end
+                end,
+            })
         end
 
         -- Top Filter Bar (y = -56, zero overlap)
@@ -2677,7 +2788,8 @@ function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
         colH:SetHeight(24)
         local chBg = colH:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colH)
-        if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.98) end
+        f.chBg = chBg
+        ApplyStripColor(chBg, GetMatrixThemeSpec())
 
         local cols = {
             { x = 8,   w = 212, lbl = "Recipe (Req Skill)" },
@@ -2916,7 +3028,7 @@ function PM:RefreshReputationMatrix()
                 row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
                 row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
                 if row.bg and row.bg.SetColorTexture then
-                    row.bg:SetColorTexture(0.039, 0.098, 0.184, (rowUsed % 2 == 0) and 0.68 or 0.36)
+                    ApplyRowStripeColor(row.bg, rowUsed % 2 == 0, false)
                 end
 
                 local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
