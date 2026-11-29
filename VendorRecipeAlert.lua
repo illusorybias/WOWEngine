@@ -14,20 +14,22 @@ VRA.COOLDOWN_SECONDS = 120
 VRA.currentVendor = nil
 
 -- Verified Classic / WoW: Forever (Interface 16001) Vendor Recipe Catalog keyed by Vendor NPC ID.
--- Every entry carries explicit vendor npcID, zone, faction, coordinates, and verified recipe itemID / spellID / prof / reqSkill.
+-- Every entry carries explicit verified npcID, zone, faction, coordinates, and recipe itemID / spellID / prof / reqSkill.
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), plus target, mouseover, and live MERCHANT_SHOW scanning.
+VRA.CATALOG_REVISION = 2
+
 VRA.VENDOR_RECIPES = {
     -- First Aid Manuals
-    [12941] = {
-        npcID = 12941, name = "Deneb Walker", zone = "Arathi Highlands", x = 27.0, y = 58.8, faction = "Alliance",
+    [2805] = {
+        npcID = 2805, name = "Deneb Walker", zone = "Arathi Highlands", x = 27.0, y = 58.8, faction = "Alliance",
         recipes = {
             { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps" },
             { itemID = 16112, spellID = 7929,  reqSkill = 180, prof = "First Aid", name = "Manual: Heavy Silk Bandage" },
             { itemID = 16113, spellID = 10840, reqSkill = 210, prof = "First Aid", name = "Manual: Mageweave Bandage" },
         },
     },
-    [12956] = {
-        npcID = 12956, name = "Balai Lok'Wein", zone = "Dustwallow Marsh", x = 36.4, y = 30.4, faction = "Horde",
+    [13476] = {
+        npcID = 13476, name = "Balai Lok'Wein", zone = "Dustwallow Marsh", x = 36.4, y = 30.4, faction = "Horde",
         recipes = {
             { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps" },
             { itemID = 16112, spellID = 7929,  reqSkill = 180, prof = "First Aid", name = "Manual: Heavy Silk Bandage" },
@@ -38,16 +40,25 @@ VRA.VENDOR_RECIPES = {
     [3364] = {
         npcID = 3364, name = "Borya", zone = "Orgrimmar", x = 63.0, y = 51.2, faction = "Horde",
         recipes = {
+            { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag" },
             { itemID = 5772,  spellID = 6688,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
-            { itemID = 4346,  spellID = 3842,  reqSkill = 100, prof = "Tailoring", name = "Pattern: Heavy Woolen Cloak" },
             { itemID = 7088,  spellID = 8774,  reqSkill = 175, prof = "Tailoring", name = "Pattern: Azure Silk Cloak" },
         },
     },
-    [1318] = {
-        npcID = 1318, name = "Elynna", zone = "Darnassus", x = 64.4, y = 21.6, faction = "Alliance",
+    [3005] = {
+        npcID = 3005, name = "Mahu", zone = "Thunder Bluff", x = 43.8, y = 45.1, faction = "Horde",
         recipes = {
-            { itemID = 7087,  spellID = 8772,  reqSkill = 165, prof = "Tailoring", name = "Pattern: Green Silk Armor" },
-            { itemID = 4351,  spellID = 3856,  reqSkill = 140, prof = "Tailoring", name = "Pattern: Azure Silk Pants" },
+            { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag" },
+            { itemID = 5772,  spellID = 6688,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
+            { itemID = 10325, spellID = 12089, reqSkill = 250, prof = "Tailoring", name = "Pattern: White Wedding Dress" },
+        },
+    },
+    [4202] = {
+        npcID = 4202, name = "Elynna", zone = "Darnassus", x = 64.4, y = 21.6, faction = "Alliance",
+        recipes = {
+            { itemID = 6270,  spellID = 7623,  reqSkill = 55,  prof = "Tailoring", name = "Pattern: Blue Linen Vest" },
+            { itemID = 6274,  spellID = 7629,  reqSkill = 100, prof = "Tailoring", name = "Pattern: Blue Overalls" },
+            { itemID = 6275,  spellID = 7630,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Greater Adept's Robe" },
         },
     },
     [8681] = {
@@ -66,8 +77,8 @@ VRA.VENDOR_RECIPES = {
         },
     },
     -- Alchemy Vendors
-    [3346] = {
-        npcID = 3346, name = "Kulwia", zone = "Stonetalon Mountains", x = 45.4, y = 59.4, faction = "Horde",
+    [12043] = {
+        npcID = 12043, name = "Kulwia", zone = "Stonetalon Mountains", x = 45.4, y = 59.4, faction = "Horde",
         recipes = {
             { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil" },
             { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion" },
@@ -87,8 +98,8 @@ VRA.VENDOR_RECIPES = {
             { itemID = 5640,  spellID = 6617,  reqSkill = 60,  prof = "Alchemy", name = "Recipe: Rage Potion" },
         },
     },
-    [4229] = {
-        npcID = 4229, name = "Dalria", zone = "Ashenvale", x = 35.0, y = 52.0, faction = "Alliance",
+    [3954] = {
+        npcID = 3954, name = "Dalria", zone = "Ashenvale", x = 35.0, y = 52.0, faction = "Alliance",
         recipes = {
             { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil" },
             { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion" },
@@ -117,8 +128,8 @@ VRA.VENDOR_RECIPES = {
         },
     },
     -- Enchanting Vendors
-    [4228] = {
-        npcID = 4228, name = "Mythrin'dir", zone = "Darnassus", x = 61.0, y = 17.6, faction = "Alliance",
+    [4229] = {
+        npcID = 4229, name = "Mythrin'dir", zone = "Darnassus", x = 61.0, y = 17.6, faction = "Alliance",
         recipes = {
             { itemID = 11101, spellID = 13536, reqSkill = 140, prof = "Enchanting", name = "Formula: Enchant Bracer - Lesser Strength" },
             { itemID = 11152, spellID = 13644, reqSkill = 155, prof = "Enchanting", name = "Formula: Enchant Shield - Lesser Stamina" },
@@ -138,30 +149,30 @@ VRA.VENDOR_RECIPES = {
         },
     },
     -- Leatherworking Vendors
-    [3550] = {
-        npcID = 3550, name = "George Candarte", zone = "Hillsbrad Foothills", x = 61.6, y = 19.2, faction = "Horde",
+    [2698] = {
+        npcID = 2698, name = "George Candarte", zone = "Hillsbrad Foothills", x = 61.6, y = 19.2, faction = "Horde",
         recipes = {
             { itemID = 4294,  spellID = 3767,  reqSkill = 120, prof = "Leatherworking", name = "Pattern: Hillman's Belt" },
             { itemID = 4299,  spellID = 3774,  reqSkill = 140, prof = "Leatherworking", name = "Pattern: Dark Leather Shoulders" },
         },
     },
-    [2819] = {
-        npcID = 2819, name = "Harklan Moongrove", zone = "Ashenvale", x = 50.8, y = 67.0, faction = "Alliance",
+    [4183] = {
+        npcID = 4183, name = "Harklan Moongrove", zone = "Ashenvale", x = 50.8, y = 67.0, faction = "Alliance",
         recipes = {
             { itemID = 2407,  spellID = 2161,  reqSkill = 75,  prof = "Leatherworking", name = "Pattern: Fine Leather Gloves" },
             { itemID = 7361,  spellID = 9062,  reqSkill = 135, prof = "Leatherworking", name = "Pattern: Herbalist's Gloves" },
         },
     },
-    [12958] = {
-        npcID = 12958, name = "Nergal", zone = "Un'Goro Crater", x = 43.2, y = 7.8, faction = "Neutral",
+    [12959] = {
+        npcID = 12959, name = "Nergal", zone = "Un'Goro Crater", x = 43.2, y = 7.8, faction = "Neutral",
         recipes = {
             { itemID = 15758, spellID = 19084, reqSkill = 290, prof = "Leatherworking", name = "Pattern: Devilsaur Gauntlets" },
             { itemID = 15772, spellID = 19097, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Devilsaur Leggings" },
         },
     },
     -- Blacksmithing Vendors
-    [12943] = {
-        npcID = 12943, name = "Jase Farlane", zone = "Eastern Plaguelands", x = 74.8, y = 51.8, faction = "Neutral",
+    [12941] = {
+        npcID = 12941, name = "Jase Farlane", zone = "Eastern Plaguelands", x = 74.8, y = 51.8, faction = "Neutral",
         recipes = {
             { itemID = 12691, spellID = 16657, reqSkill = 280, prof = "Blacksmithing", name = "Plans: Thorium Boots" },
             { itemID = 12692, spellID = 16658, reqSkill = 280, prof = "Blacksmithing", name = "Plans: Thorium Helm" },
@@ -175,25 +186,34 @@ VRA.VENDOR_RECIPES = {
         },
     },
     -- Cooking & Fishing Vendors
-    [4617] = {
-        npcID = 4617, name = "Ronald Burch", zone = "Undercity", x = 62.4, y = 43.2, faction = "Horde",
+    [4553] = {
+        npcID = 4553, name = "Ronald Burch", zone = "Undercity", x = 62.4, y = 43.2, faction = "Horde",
         recipes = {
             { itemID = 12226, spellID = 15853, reqSkill = 1,   prof = "Cooking", name = "Recipe: Crispy Bat Wing" },
             { itemID = 12229, spellID = 15861, reqSkill = 125, prof = "Cooking", name = "Recipe: Lean Wolf Steak" },
         },
     },
     [3027] = {
-        npcID = 3027, name = "Wulan", zone = "Desolace", x = 26.2, y = 69.8, faction = "Horde",
+        npcID = 3027, name = "Naal Mistrunner", zone = "Thunder Bluff", x = 51.0, y = 52.5, faction = "Horde",
         recipes = {
-            { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
-            { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod" },
+            { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+            { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish" },
+            { itemID = 6330,  spellID = 7755,  reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish" },
+            { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight" },
         },
     },
     [3029] = {
-        npcID = 3029, name = "Naal Mistrunner", zone = "Thunder Bluff", x = 51.0, y = 52.2, faction = "Horde",
+        npcID = 3029, name = "Sewa Mistrunner", zone = "Thunder Bluff", x = 55.8, y = 47.0, faction = "Horde",
         recipes = {
-            { itemID = 2697,  spellID = 2538,  reqSkill = 10,  prof = "Cooking", name = "Recipe: Spiced Wolf Meat" },
-            { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+            { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
+            { itemID = 6330,  spellID = 7755,  reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish" },
+        },
+    },
+    [12036] = {
+        npcID = 12036, name = "Wulan", zone = "Desolace", x = 26.2, y = 69.8, faction = "Horde",
+        recipes = {
+            { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
+            { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod" },
         },
     },
     [2626] = {
@@ -1105,6 +1125,30 @@ function VRA:ShowAlert(vendorData, unlearnedList, unit)
     PlaySubtleAlertSound()
     f:Show()
     f:Raise()
+end
+
+-- One-time nil-safe migration: prune stale non-merchant vendor sightings whose NPC ID/name mismatched prior catalog revisions
+function VRA:ReconcileCatalogSightings()
+    if NS and NS.EnsureDB then NS:EnsureDB() end
+    if type(WOWEngineDB) ~= "table" then return end
+    if tonumber(WOWEngineDB.vendorCatalogRev) == VRA.CATALOG_REVISION then return end
+
+    local sightings = GetVendorSightingsDB()
+    for npcKey, sData in pairs(sightings) do
+        if type(sData) == "table" and sData.source ~= "merchant" then
+            local nid = tonumber(sData.npcID) or tonumber(npcKey)
+            local cat = nid and VRA.VENDOR_RECIPES[nid] or nil
+            if cat and type(cat.name) == "string" then
+                if string.lower(tostring(sData.name or "")) ~= string.lower(cat.name)
+                    or string.lower(tostring(sData.zone or "")) ~= string.lower(tostring(cat.zone or "")) then
+                    sightings[npcKey] = nil
+                end
+            elseif nid == 3027 or nid == 3029 or nid == 12941 or nid == 12943 or nid == 12956 or nid == 12958 or nid == 1318 or nid == 3346 or nid == 4228 or nid == 3550 or nid == 2819 or nid == 4617 then
+                sightings[npcKey] = nil
+            end
+        end
+    end
+    WOWEngineDB.vendorCatalogRev = VRA.CATALOG_REVISION
 end
 
 -- Resolve vendor catalog/sighting entry by NPC ID or lowercase unit name (nil-safe)
@@ -2202,6 +2246,7 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
                 VRA:RefreshRecipeMatrix()
             end
         elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+            VRA:ReconcileCatalogSightings()
             VRA:ScanOwnedBagAndBankRecipes(false)
             if C_Timer and C_Timer.After then
                 C_Timer.After(1.5, function()
