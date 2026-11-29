@@ -1,0 +1,62 @@
+# WOWEngine Build-Time Battle.net Game Data API Static Verification
+# ===================================================================
+# Compliance Notice:
+# - WOWEngine is 100% free to players (zero paid tiers, zero in-addon ads or
+#   donation prompts).
+# - Addon behavior is strictly visual guidance and manual user actions only
+#   (zero automated SendMail(), zero protected-function hooks, zero /run or
+#   /script commands, and zero runtime network calls in Lua files).
+# - This workflow runs read-only build-time verification against Blizzard's
+#   Battle.net Game Data API without redistributing raw or derived Blizzard
+#   API data outside the free addon, and .pkgmeta excludes .github and agent
+#   from the packaged CurseForge release archive.
+
+name: WOWEngine Battle.net Static Data Verify
+
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "Battle.net API region (us, eu, kr, tw)"
+        required: false
+        default: "us"
+      max_items:
+        description: "Max unique classic recipe itemIDs to verify (0 = all)"
+        required: false
+        default: "25"
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  bnet-static-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify .pkgmeta excludes CI and agent files
+        shell: bash
+        run: |
+          grep -Eq "^package-as:\s*WOWEngine\s*$" .pkgmeta
+          grep -Eq "^\s*-\s*\.github\s*$" .pkgmeta
+          grep -Eq "^\s*-\s*agent\s*$" .pkgmeta
+          echo "OK: .pkgmeta keeps package-as: WOWEngine and ignores .github and agent"
+
+      - name: Run build-time Battle.net Game Data API verification
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+          BNET_REGION: ${{ github.event.inputs.region || 'us' }}
+          BNET_MAX_ITEMS: ${{ github.event.inputs.max_items || '25' }}
+        run: |
+          python3 agent/bnet_api_verify.py --repo-root .

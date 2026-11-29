@@ -1,4 +1,4 @@
-### WOWEngine v1.60.12-beta.1 — WoW Forever (1.60.1 / Interface 16001)
+### WOWEngine v1.60.12-beta.2 — WoW Forever (1.60.1 / Interface 16001)
 
-* **WoW: Forever Vendor & Recipe Sync:** Adds missing custom WoW: Forever Cooking and Alchemy recipes (smoothies, buff foods, quest/drop recipes, and Merchant's Favor elixirs/potions), ensures Thunder Bluff / Mulgore cooking and alchemy vendors are indexed, and standardizes capital/outpost vendor coordinates.
-* **100% Blizzard TOS Compliant:** Visual guidance and manual user actions only—zero automated `SendMail()`, zero protected-function hooks, and zero `/run` or `/script` macro commands.
+* **Build-Time Blizzard Battle.net API Static Verification:** Adds an offline/GitHub Actions verification script and workflow using `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET` (`client_credentials`) to cross-check official profession, item, and recipe metadata without runtime Lua HTTP calls or secret exposure.
+* **100% Blizzard TOS, Addon Policy & API Compliant:** Free to all players with zero paywalls, zero in-addon ads or donation prompts, visual guidance and manual actions only (zero automated `SendMail()`, zero protected hooks, zero `/run` or `/script` commands), and zero external API data resale.
