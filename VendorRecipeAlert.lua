@@ -13,316 +13,444 @@ VRA.mutedNPCs = {}
 VRA.COOLDOWN_SECONDS = 120
 VRA.currentVendor = nil
 
--- Verified Classic / WoW: Forever (Interface 16001) Vendor Recipe Catalog keyed by Vendor NPC ID.
--- Every entry carries explicit verified npcID, zone, faction, coordinates, and recipe itemID / spellID / prof / reqSkill.
--- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), plus target, mouseover, and live MERCHANT_SHOW scanning.
-VRA.CATALOG_REVISION = 5
+-- Verified Classic / WoW: Forever (Interface 16001) Faction-Separated Vendor Recipe Catalog.
+-- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, outdoor zones,
+-- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
+-- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
+VRA.CATALOG_REVISION = 6
 
-VRA.VENDOR_RECIPES = {
-    -- First Aid Manuals
-    [2805] = {
-        npcID = 2805, name = "Deneb Walker", zone = "Arathi Highlands", x = 27.0, y = 58.8, faction = "Alliance",
-        recipes = {
-            { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps" },
-            { itemID = 16112, spellID = 7929,  reqSkill = 180, prof = "First Aid", name = "Manual: Heavy Silk Bandage" },
-            { itemID = 16113, spellID = 10840, reqSkill = 210, prof = "First Aid", name = "Manual: Mageweave Bandage" },
+VRA.VENDORS_BY_FACTION = {
+    Horde = {
+        -- Orgrimmar (All Professions)
+        [3348] = {
+            npcID = 3348, name = "Kor'geld", zone = "Orgrimmar", subzone = "The Drag", x = 56.3, y = 34.4, prof = "Alchemy",
+            recipes = {
+                { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion", repNote = "Limited Supply" },
+                { itemID = 13478, spellID = 17555, reqSkill = 265, prof = "Alchemy", name = "Recipe: Elixir of Superior Defense", repNote = "Limited Supply" },
+            },
+        },
+        [3364] = {
+            npcID = 3364, name = "Borya", zone = "Orgrimmar", subzone = "The Drag", x = 63.0, y = 51.2, prof = "Tailoring",
+            recipes = {
+                { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag" },
+                { itemID = 5772,  spellID = 6688,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
+                { itemID = 7088,  spellID = 8774,  reqSkill = 175, prof = "Tailoring", name = "Pattern: Azure Silk Cloak" },
+            },
+        },
+        [3413] = {
+            npcID = 3413, name = "Sovik", zone = "Orgrimmar", subzone = "Valley of Honor", x = 75.6, y = 25.2, prof = "Engineering",
+            recipes = {
+                { itemID = 10602, spellID = 12614, reqSkill = 210, prof = "Engineering", name = "Schematic: Deadly Scope" },
+                { itemID = 10601, spellID = 12595, reqSkill = 195, prof = "Engineering", name = "Schematic: Mithril Tube" },
+            },
+        },
+        [3346] = {
+            npcID = 3346, name = "Kithas", zone = "Orgrimmar", subzone = "The Drag", x = 53.8, y = 38.6, prof = "Enchanting",
+            recipes = {
+                { itemID = 6342,  spellID = 7443,  reqSkill = 20,  prof = "Enchanting", name = "Formula: Enchant Chest - Minor Mana", repNote = "Limited Supply" },
+                { itemID = 6349,  spellID = 7793,  reqSkill = 100, prof = "Enchanting", name = "Formula: Enchant 2H Weapon - Lesser Intellect" },
+            },
+        },
+        [3366] = {
+            npcID = 3366, name = "Tamar", zone = "Orgrimmar", subzone = "The Drag", x = 63.1, y = 45.5, prof = "Leatherworking",
+            recipes = {
+                { itemID = 18731, spellID = nil,   reqSkill = 125, prof = "Leatherworking", name = "Pattern: Heavy Leather Ball", repNote = "Limited Supply" },
+            },
+        },
+        [3400] = {
+            npcID = 3400, name = "Xen'to", zone = "Orgrimmar", subzone = "The Drag", x = 57.6, y = 52.9, prof = "Cooking",
+            recipes = {
+                { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish" },
+                { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight" },
+            },
+        },
+        [3333] = {
+            npcID = 3333, name = "Shankys", zone = "Orgrimmar", subzone = "Valley of Honor", x = 66.6, y = 41.6, prof = "Cooking",
+            recipes = {
+                { itemID = 6368,  spellID = 7827,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Rainbow Fin Albacore" },
+                { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
+                { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod" },
+            },
+        },
+        -- Thunder Bluff
+        [3005] = {
+            npcID = 3005, name = "Mahu", zone = "Thunder Bluff", subzone = "Middle Rise", x = 43.8, y = 45.1, prof = "Tailoring",
+            recipes = {
+                { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag" },
+                { itemID = 5772,  spellID = 6688,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
+                { itemID = 10325, spellID = 12089, reqSkill = 250, prof = "Tailoring", name = "Pattern: White Wedding Dress", repNote = "Limited Supply" },
+            },
+        },
+        [3027] = {
+            npcID = 3027, name = "Naal Mistrunner", zone = "Thunder Bluff", subzone = "High Rise", x = 51.0, y = 52.5, prof = "Cooking",
+            recipes = {
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+                { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish" },
+                { itemID = 6330,  spellID = 7755,  reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish" },
+                { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight" },
+            },
+        },
+        [3029] = {
+            npcID = 3029, name = "Sewa Mistrunner", zone = "Thunder Bluff", subzone = "Lower Rise", x = 55.8, y = 47.0, prof = "Cooking",
+            recipes = {
+                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
+                { itemID = 6330,  spellID = 7755,  reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish" },
+            },
+        },
+        -- Undercity
+        [4610] = {
+            npcID = 4610, name = "Algernon", zone = "Undercity", subzone = "Apothecarium", x = 51.6, y = 74.6, prof = "Alchemy",
+            recipes = {
+                { itemID = 9301,  spellID = 11476, reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of Shadow Power", repNote = "Limited Supply" },
+                { itemID = 6053,  spellID = 7255,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion", repNote = "Limited Supply" },
+            },
+        },
+        [4553] = {
+            npcID = 4553, name = "Ronald Burch", zone = "Undercity", subzone = "Trade Quarter", x = 62.4, y = 43.2, prof = "Cooking",
+            recipes = {
+                { itemID = 12226, spellID = 15853, reqSkill = 1,   prof = "Cooking", name = "Recipe: Crispy Bat Wing" },
+                { itemID = 12227, spellID = 15861, reqSkill = 125, prof = "Cooking", name = "Recipe: Lean Wolf Steak" },
+            },
+        },
+        -- Horde Outdoor Zone Vendors
+        [13476] = {
+            npcID = 13476, name = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, prof = "First Aid",
+            recipes = {
+                { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps" },
+                { itemID = 16112, spellID = 7929,  reqSkill = 180, prof = "First Aid", name = "Manual: Heavy Silk Bandage" },
+                { itemID = 16113, spellID = 10840, reqSkill = 210, prof = "First Aid", name = "Manual: Mageweave Bandage" },
+            },
+        },
+        [12043] = {
+            npcID = 12043, name = "Kulwia", zone = "Stonetalon Mountains", subzone = "Sun Rock Retreat", x = 45.4, y = 59.4, prof = "Alchemy",
+            recipes = {
+                { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil", repNote = "Limited Supply" },
+                { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion", repNote = "Limited Supply" },
+            },
+        },
+        [2698] = {
+            npcID = 2698, name = "George Candarte", zone = "Hillsbrad Foothills", subzone = "Tarren Mill", x = 61.6, y = 19.2, prof = "Leatherworking",
+            recipes = {
+                { itemID = 4294,  spellID = 3767,  reqSkill = 120, prof = "Leatherworking", name = "Pattern: Hillman's Belt", repNote = "Limited Supply" },
+                { itemID = 4299,  spellID = 3774,  reqSkill = 140, prof = "Leatherworking", name = "Pattern: Dark Leather Shoulders", repNote = "Limited Supply" },
+            },
+        },
+        [1146] = {
+            npcID = 1146, name = "Vharr", zone = "Stranglethorn", subzone = "Grom'gol Base Camp", x = 32.4, y = 28.0, prof = "Blacksmithing",
+            note = "Limited Supply (Grom'gol Base Camp)",
+            recipes = {
+                { itemID = 12164, spellID = 15636, reqSkill = 185, prof = "Blacksmithing", name = "Plans: Massive Iron Axe", repNote = "Limited Supply" },
+            },
+        },
+        [8145] = {
+            npcID = 8145, name = "Sheendra Tallgrass", zone = "Feralas", subzone = "Camp Mojache", x = 74.5, y = 42.7, prof = "Cooking",
+            recipes = {
+                { itemID = 12229, spellID = 15856, reqSkill = 175, prof = "Cooking", name = "Recipe: Hot Wolf Ribs" },
+                { itemID = 13947, spellID = 18245, reqSkill = 275, prof = "Cooking", name = "Recipe: Lobster Stew" },
+                { itemID = 13948, spellID = 18246, reqSkill = 275, prof = "Cooking", name = "Recipe: Mightfish Steak" },
+                { itemID = 13949, spellID = 18247, reqSkill = 275, prof = "Cooking", name = "Recipe: Baked Salmon" },
+            },
+        },
+        [12036] = {
+            npcID = 12036, name = "Wulan", zone = "Desolace", subzone = "Shadowprey Village", x = 26.2, y = 69.8, prof = "Cooking",
+            recipes = {
+                { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
+                { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod" },
+            },
+        },
+        -- WoW: Forever Horde Merchant's Favor Camp (The Barrens — Durotar Supply and Logistics)
+        [256384] = {
+            npcID = 256384, name = "Gishah", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.8, y = 29.5,
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics (Neutral–Exalted; Rep Rewards)", isFavorHub = true, recipes = {},
+        },
+        [256386] = {
+            npcID = 256386, name = "Dokimi", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.4, y = 28.9,
+            currency = "Merchant's Favor", repNote = "Waylaid Crates Intake -> Merchant's Favor & Durotar Supply Rep", isFavorHub = true, recipes = {},
+        },
+        ["favor:horde:apothecary_durelle"] = {
+            npcID = nil, name = "Apothecary Durelle", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.2, y = 29.3, prof = "Alchemy",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Alchemy Recipes (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        ["favor:horde:gormak"] = {
+            npcID = nil, name = "Gor'mak", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.5, y = 29.6, prof = "Blacksmithing",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Blacksmithing Plans (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        ["favor:horde:beneris"] = {
+            npcID = nil, name = "Beneris", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.6, y = 29.2, prof = "Enchanting",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Enchanting Formulas (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        [248200] = {
+            npcID = 248200, name = "Fizzlefuse", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.3, y = 29.7, prof = "Engineering",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Engineering Schematics (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        ["favor:horde:pawani"] = {
+            npcID = nil, name = "Pawani", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.7, y = 29.1, prof = "Leatherworking",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Leatherworking Patterns (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        ["favor:horde:jimbek"] = {
+            npcID = nil, name = "Jim'bek", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.9, y = 29.3, prof = "Tailoring",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Tailoring Patterns (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        ["favor:horde:azabek"] = {
+            npcID = nil, name = "Aza'bek", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.5, y = 29.0, prof = "Cooking",
+            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Cooking Recipes (Merchant's Favor)", isFavorHub = true, recipes = {},
         },
     },
-    [13476] = {
-        npcID = 13476, name = "Balai Lok'Wein", zone = "Dustwallow Marsh", x = 36.4, y = 30.4, faction = "Horde",
-        recipes = {
-            { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps" },
-            { itemID = 16112, spellID = 7929,  reqSkill = 180, prof = "First Aid", name = "Manual: Heavy Silk Bandage" },
-            { itemID = 16113, spellID = 10840, reqSkill = 210, prof = "First Aid", name = "Manual: Mageweave Bandage" },
+
+    Alliance = {
+        -- Stormwind City
+        [1313] = {
+            npcID = 1313, name = "Maria Lumere", zone = "Stormwind", subzone = "Mage Quarter", x = 46.7, y = 78.0, prof = "Alchemy",
+            recipes = {
+                { itemID = 9301,  spellID = 11476, reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of Shadow Power", repNote = "Limited Supply" },
+                { itemID = 6053,  spellID = 7255,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion", repNote = "Limited Supply" },
+            },
+        },
+        [1347] = {
+            npcID = 1347, name = "Alexandra Bolero", zone = "Stormwind", subzone = "Mage Quarter", x = 43.4, y = 74.0, prof = "Tailoring",
+            recipes = {
+                { itemID = 6274,  spellID = 7629,  reqSkill = 100, prof = "Tailoring", name = "Pattern: Blue Overalls", repNote = "Limited Supply" },
+                { itemID = 10325, spellID = 12089, reqSkill = 250, prof = "Tailoring", name = "Pattern: White Wedding Dress", repNote = "Limited Supply" },
+            },
+        },
+        [340] = {
+            npcID = 340, name = "Kendor Kabonka", zone = "Stormwind", subzone = "Old Town", x = 76.6, y = 53.6, prof = "Cooking",
+            recipes = {
+                { itemID = 2889,  spellID = 3394,  reqSkill = 10,  prof = "Cooking", name = "Recipe: Beer Basted Boar Ribs" },
+                { itemID = 2697,  spellID = 3103,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Goretusk Liver Pie" },
+                { itemID = 728,   spellID = 753,   reqSkill = 75,  prof = "Cooking", name = "Recipe: Westfall Stew" },
+                { itemID = 3682,  spellID = 6415,  reqSkill = 130, prof = "Cooking", name = "Recipe: Curiously Tasty Omelet" },
+            },
+        },
+        -- Ironforge
+        [5178] = {
+            npcID = 5178, name = "Soolie Berryfizz", zone = "Ironforge", subzone = "Tinker Town", x = 66.6, y = 55.2, prof = "Alchemy",
+            recipes = {
+                { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion", repNote = "Limited Supply" },
+                { itemID = 5640,  spellID = 6617,  reqSkill = 60,  prof = "Alchemy", name = "Recipe: Rage Potion", repNote = "Limited Supply" },
+            },
+        },
+        [5175] = {
+            npcID = 5175, name = "Gearcutter Cogspinner", zone = "Ironforge", subzone = "Tinker Town", x = 67.8, y = 43.2, prof = "Engineering",
+            recipes = {
+                { itemID = 7560,  spellID = 9269,  reqSkill = 125, prof = "Engineering", name = "Schematic: Gnomish Universal Remote" },
+                { itemID = 14639, spellID = 3960,  reqSkill = 140, prof = "Engineering", name = "Schematic: Minor Recombobulator" },
+            },
+        },
+        [8681] = {
+            npcID = 8681, name = "Outfitter Eric", zone = "Ironforge", subzone = "Great Forge", x = 43.2, y = 29.2, prof = "Tailoring",
+            recipes = {
+                { itemID = 10321, spellID = 12082, reqSkill = 240, prof = "Tailoring", name = "Pattern: Tuxedo Shirt" },
+                { itemID = 10323, spellID = 12086, reqSkill = 245, prof = "Tailoring", name = "Pattern: Tuxedo Pants" },
+                { itemID = 10326, spellID = 12090, reqSkill = 250, prof = "Tailoring", name = "Pattern: Tuxedo Jacket" },
+            },
+        },
+        -- Darnassus
+        [4226] = {
+            npcID = 4226, name = "Ulthir", zone = "Darnassus", subzone = "Craftsmen's Terrace", x = 55.2, y = 24.0, prof = "Alchemy",
+            recipes = {
+                { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion", repNote = "Limited Supply" },
+                { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion", repNote = "Limited Supply" },
+                { itemID = 13493, spellID = 17581, reqSkill = 260, prof = "Alchemy", name = "Recipe: Superior Mana Potion", repNote = "Limited Supply" },
+            },
+        },
+        [4202] = {
+            npcID = 4202, name = "Elynna", zone = "Darnassus", subzone = "Craftsmen's Terrace", x = 64.4, y = 21.6, prof = "Tailoring",
+            recipes = {
+                { itemID = 6270,  spellID = 7623,  reqSkill = 55,  prof = "Tailoring", name = "Pattern: Blue Linen Vest" },
+                { itemID = 6274,  spellID = 7629,  reqSkill = 100, prof = "Tailoring", name = "Pattern: Blue Overalls", repNote = "Limited Supply" },
+                { itemID = 6275,  spellID = 7630,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Greater Adept's Robe" },
+            },
+        },
+        [4229] = {
+            npcID = 4229, name = "Mythrin'dir", zone = "Darnassus", subzone = "Craftsmen's Terrace", x = 61.0, y = 17.6, prof = "Enchanting",
+            recipes = {
+                { itemID = 11101, spellID = 13536, reqSkill = 140, prof = "Enchanting", name = "Formula: Enchant Bracer - Lesser Strength" },
+                { itemID = 11152, spellID = 13644, reqSkill = 155, prof = "Enchanting", name = "Formula: Enchant Shield - Lesser Stamina" },
+            },
+        },
+        -- Alliance Outdoor Zone Vendors
+        [2805] = {
+            npcID = 2805, name = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, prof = "First Aid",
+            recipes = {
+                { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps" },
+                { itemID = 16112, spellID = 7929,  reqSkill = 180, prof = "First Aid", name = "Manual: Heavy Silk Bandage" },
+                { itemID = 16113, spellID = 10840, reqSkill = 210, prof = "First Aid", name = "Manual: Mageweave Bandage" },
+            },
+        },
+        [3954] = {
+            npcID = 3954, name = "Dalria", zone = "Ashenvale", subzone = "Astranaar", x = 35.0, y = 52.0, prof = "Alchemy",
+            recipes = {
+                { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil", repNote = "Limited Supply" },
+                { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion", repNote = "Limited Supply" },
+            },
+        },
+        [4183] = {
+            npcID = 4183, name = "Harklan Moongrove", zone = "Ashenvale", subzone = "Silverwind Refuge", x = 50.8, y = 67.0, prof = "Leatherworking",
+            recipes = {
+                { itemID = 2407,  spellID = 2161,  reqSkill = 75,  prof = "Leatherworking", name = "Pattern: Fine Leather Gloves" },
+                { itemID = 7361,  spellID = 9062,  reqSkill = 135, prof = "Leatherworking", name = "Pattern: Herbalist's Gloves", repNote = "Limited Supply" },
+            },
+        },
+        [1685] = {
+            npcID = 1685, name = "Xandar Goodbeard", zone = "Loch Modan", subzone = "Farstrider Lodge", x = 82.6, y = 63.0, prof = "Blacksmithing",
+            recipes = {
+                { itemID = 6045,  spellID = 7222,  reqSkill = 150, prof = "Blacksmithing", name = "Plans: Iron Shield Spike" },
+                { itemID = 10858, spellID = 12260, reqSkill = 155, prof = "Blacksmithing", name = "Plans: Solid Iron Maul", repNote = "Limited Supply" },
+            },
+        },
+        -- WoW: Forever Alliance Merchant's Favor Camp (Redridge Mountains — Azeroth Commerce Authority)
+        [256729] = {
+            npcID = 256729, name = "Nina Surefire", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 11.0, y = 72.3, prof = "Alchemy",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Alchemy Recipes (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        [256730] = {
+            npcID = 256730, name = "Stondry Darkhammer", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.4, y = 74.7, prof = "Blacksmithing",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Blacksmithing Plans (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        [256732] = {
+            npcID = 256732, name = "Alynsia", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 11.2, y = 71.6, prof = "Enchanting",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Enchanting Formulas (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        ["favor:alliance:fritz_fizzle"] = {
+            npcID = nil, name = "Fritz Fizzle", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.5, y = 74.3, prof = "Engineering",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Engineering Schematics (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        [252778] = {
+            npcID = 252778, name = "Daniel Stitchsong", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.3, y = 72.9, prof = "Leatherworking",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Leatherworking Patterns (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        ["favor:alliance:mivin_shadowweave"] = {
+            npcID = nil, name = "Mivin Shadowweave", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.6, y = 73.2, prof = "Tailoring",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Tailoring Patterns (Merchant's Favor)", isFavorHub = true, recipes = {},
+        },
+        ["favor:alliance:kalsey_sanden"] = {
+            npcID = nil, name = "Kalsey Sanden", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.8, y = 72.7, prof = "Cooking",
+            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Cooking Recipes (Merchant's Favor)", isFavorHub = true, recipes = {},
         },
     },
-    -- Tailoring Vendors
-    [3364] = {
-        npcID = 3364, name = "Borya", zone = "Orgrimmar", x = 63.0, y = 51.2, faction = "Horde",
-        recipes = {
-            { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag" },
-            { itemID = 5772,  spellID = 6688,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
-            { itemID = 7088,  spellID = 8774,  reqSkill = 175, prof = "Tailoring", name = "Pattern: Azure Silk Cloak" },
+
+    Neutral = {
+        [11189] = {
+            npcID = 11189, name = "Qia", zone = "Winterspring", subzone = "Everlook", x = 61.2, y = 37.2, prof = "Tailoring",
+            recipes = {
+                { itemID = 14468, spellID = 18405, reqSkill = 260, prof = "Tailoring", name = "Pattern: Runecloth Bag", repNote = "Limited Supply" },
+                { itemID = 14472, spellID = 18409, reqSkill = 275, prof = "Tailoring", name = "Pattern: Runecloth Gloves", repNote = "Limited Supply" },
+            },
         },
-    },
-    [3005] = {
-        npcID = 3005, name = "Mahu", zone = "Thunder Bluff", x = 43.8, y = 45.1, faction = "Horde",
-        recipes = {
-            { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag" },
-            { itemID = 5772,  spellID = 6688,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Red Woolen Bag" },
-            { itemID = 10325, spellID = 12089, reqSkill = 250, prof = "Tailoring", name = "Pattern: White Wedding Dress" },
+        [3537] = {
+            npcID = 3537, name = "Zixil", zone = "Hillsbrad Foothills", x = 53.0, y = 56.0, prof = "Engineering",
+            recipes = {
+                { itemID = 6716,  spellID = 8334,  reqSkill = 100, prof = "Engineering",    name = "Schematic: EZ-Thro Dynamite", repNote = "Limited Supply" },
+                { itemID = 18239, spellID = 22711, reqSkill = 200, prof = "Leatherworking", name = "Pattern: Shadowskin Gloves", repNote = "Limited Supply" },
+            },
         },
-    },
-    [4202] = {
-        npcID = 4202, name = "Elynna", zone = "Darnassus", x = 64.4, y = 21.6, faction = "Alliance",
-        recipes = {
-            { itemID = 6270,  spellID = 7623,  reqSkill = 55,  prof = "Tailoring", name = "Pattern: Blue Linen Vest" },
-            { itemID = 6274,  spellID = 7629,  reqSkill = 100, prof = "Tailoring", name = "Pattern: Blue Overalls" },
-            { itemID = 6275,  spellID = 7630,  reqSkill = 115, prof = "Tailoring", name = "Pattern: Greater Adept's Robe" },
+        [12022] = {
+            npcID = 12022, name = "Lorelae Wintersong", zone = "Moonglade", subzone = "Nighthaven", x = 48.6, y = 40.2, prof = "Enchanting",
+            recipes = {
+                { itemID = 16224, spellID = 20015, reqSkill = 285, prof = "Enchanting", name = "Formula: Enchant Cloak - Superior Defense", repNote = "Limited Supply" },
+                { itemID = 14483, spellID = 18424, reqSkill = 285, prof = "Tailoring",  name = "Pattern: Felcloth Robe", repNote = "Limited Supply" },
+            },
         },
-    },
-    [8681] = {
-        npcID = 8681, name = "Outfitter Eric", zone = "Ironforge", x = 43.2, y = 29.2, faction = "Alliance",
-        recipes = {
-            { itemID = 10321, spellID = 12082, reqSkill = 240, prof = "Tailoring", name = "Pattern: Tuxedo Shirt" },
-            { itemID = 10323, spellID = 12086, reqSkill = 245, prof = "Tailoring", name = "Pattern: Tuxedo Pants" },
-            { itemID = 10326, spellID = 12090, reqSkill = 250, prof = "Tailoring", name = "Pattern: Tuxedo Jacket" },
+        [15419] = {
+            npcID = 15419, name = "Kania", zone = "Silithus", subzone = "Cenarion Hold", x = 52.0, y = 39.6, prof = "Enchanting",
+            recipes = {
+                { itemID = 16242, spellID = 20028, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant Chest - Major Mana", repNote = "Limited Supply" },
+            },
         },
-    },
-    [11189] = {
-        npcID = 11189, name = "Qia", zone = "Winterspring", x = 61.2, y = 37.2, faction = "Neutral",
-        recipes = {
-            { itemID = 14468, spellID = 18405, reqSkill = 260, prof = "Tailoring", name = "Pattern: Runecloth Bag" },
-            { itemID = 14472, spellID = 18409, reqSkill = 275, prof = "Tailoring", name = "Pattern: Runecloth Gloves" },
+        [12959] = {
+            npcID = 12959, name = "Nergal", zone = "Un'Goro Crater", subzone = "Marshal's Refuge", x = 43.2, y = 7.8, prof = "Leatherworking",
+            recipes = {
+                { itemID = 15758, spellID = 19084, reqSkill = 290, prof = "Leatherworking", name = "Pattern: Devilsaur Gauntlets", repNote = "Limited Supply" },
+                { itemID = 15772, spellID = 19097, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Devilsaur Leggings", repNote = "Limited Supply" },
+            },
         },
-    },
-    -- Alchemy Vendors
-    [3348] = {
-        npcID = 3348, name = "Kor'geld", zone = "Orgrimmar", x = 56.3, y = 34.4, faction = "Horde",
-        recipes = {
-            { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion" },
-            { itemID = 13478, spellID = 17555, reqSkill = 265, prof = "Alchemy", name = "Recipe: Elixir of Superior Defense" },
+        [12941] = {
+            npcID = 12941, name = "Jase Farlane", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", x = 74.8, y = 51.8, prof = "Blacksmithing",
+            recipes = {
+                { itemID = 12691, spellID = 16657, reqSkill = 280, prof = "Blacksmithing", name = "Plans: Thorium Boots", repNote = "Limited Supply" },
+                { itemID = 12692, spellID = 16658, reqSkill = 280, prof = "Blacksmithing", name = "Plans: Thorium Helm", repNote = "Limited Supply" },
+            },
         },
-    },
-    [12043] = {
-        npcID = 12043, name = "Kulwia", zone = "Stonetalon Mountains", x = 45.4, y = 59.4, faction = "Horde",
-        recipes = {
-            { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil" },
-            { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion" },
+        [8125] = {
+            npcID = 8125, name = "Dirge Quikcleave", zone = "Tanaris", subzone = "Gadgetzan", x = 52.6, y = 28.1, prof = "Cooking",
+            recipes = {
+                { itemID = 18046, spellID = 22761, reqSkill = 225, prof = "Cooking", name = "Recipe: Tender Wolf Steak" },
+            },
         },
-    },
-    [4610] = {
-        npcID = 4610, name = "Algernon", zone = "Undercity", x = 51.6, y = 74.6, faction = "Horde",
-        recipes = {
-            { itemID = 9301,  spellID = 11476, reqSkill = 250, prof = "Alchemy", name = "Recipe: Elixir of Shadow Power" },
-            { itemID = 6053,  spellID = 7255,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion" },
+        [11187] = {
+            npcID = 11187, name = "Himmik", zone = "Winterspring", subzone = "Everlook", x = 61.3, y = 39.2, prof = "Cooking",
+            recipes = {
+                { itemID = 16110, spellID = 20040, reqSkill = 225, prof = "Cooking", name = "Recipe: Monster Omelet" },
+            },
         },
-    },
-    [5178] = {
-        npcID = 5178, name = "Soolie Berryfizz", zone = "Ironforge", x = 66.6, y = 55.2, faction = "Alliance",
-        recipes = {
-            { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion" },
-            { itemID = 5640,  spellID = 6617,  reqSkill = 60,  prof = "Alchemy", name = "Recipe: Rage Potion" },
+        [2626] = {
+            npcID = 2626, name = "Old Man Heming", zone = "Stranglethorn", subzone = "Booty Bay", x = 27.4, y = 77.0, prof = "Fishing",
+            recipes = {
+                { itemID = 16083, spellID = 7732,  reqSkill = 125, prof = "Fishing", name = "Expert Fishing - The Bass and You" },
+            },
         },
-    },
-    [3954] = {
-        npcID = 3954, name = "Dalria", zone = "Ashenvale", x = 35.0, y = 52.0, faction = "Alliance",
-        recipes = {
-            { itemID = 3830,  spellID = 3447,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil" },
-            { itemID = 5643,  spellID = 6618,  reqSkill = 175, prof = "Alchemy", name = "Recipe: Great Rage Potion" },
+        -- Reputation & Endgame Recipe Vendors
+        [11557] = {
+            npcID = 11557, name = "Meilosh", zone = "Felwood", subzone = "Timbermaw Hold", x = 65.7, y = 2.9,
+            repNote = "Timbermaw Hold Reputation (Friendly–Revered)",
+            recipes = {
+                { itemID = 22392, spellID = 27837, reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant 2H Weapon - Agility", repNote = "Timbermaw Hold - Friendly" },
+                { itemID = 15742, spellID = 17128, reqSkill = 275, prof = "Leatherworking", name = "Pattern: Warbear Harness",             repNote = "Timbermaw Hold - Friendly" },
+                { itemID = 13484, spellID = 17561, reqSkill = 275, prof = "Alchemy",        name = "Recipe: Transmute Earth to Water",     repNote = "Timbermaw Hold - Friendly" },
+                { itemID = 19445, spellID = 23800, reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant Weapon - Agility",    repNote = "Timbermaw Hold - Honored" },
+            },
         },
-    },
-    -- Engineering Vendors
-    [3413] = {
-        npcID = 3413, name = "Sovik", zone = "Orgrimmar", x = 75.6, y = 25.2, faction = "Horde",
-        recipes = {
-            { itemID = 10602, spellID = 12614, reqSkill = 210, prof = "Engineering", name = "Schematic: Deadly Scope" },
-            { itemID = 10601, spellID = 12595, reqSkill = 195, prof = "Engineering", name = "Schematic: Mithril Tube" },
+        [12944] = {
+            npcID = 12944, name = "Lokhtos Darkbargainer", zone = "Blackrock Depths", subzone = "The Grim Guzzler", x = 50.0, y = 50.0,
+            repNote = "Thorium Brotherhood Reputation (Friendly–Exalted, inside BRD)",
+            recipes = {
+                { itemID = 17049, spellID = 20173, reqSkill = 295, prof = "Blacksmithing",  name = "Plans: Fiery Chain Girdle",                  repNote = "Thorium Brotherhood - Friendly" },
+                { itemID = 18252, spellID = 22726, reqSkill = 285, prof = "Leatherworking", name = "Pattern: Core Armor Kit",                    repNote = "Thorium Brotherhood - Friendly" },
+                { itemID = 17052, spellID = 20876, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Dark Iron Leggings",                  repNote = "Thorium Brotherhood - Honored" },
+                { itemID = 19448, spellID = 23803, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Spirit",    repNote = "Thorium Brotherhood - Honored" },
+                { itemID = 19449, spellID = 22749, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Intellect", repNote = "Thorium Brotherhood - Revered" },
+            },
         },
-    },
-    [5175] = {
-        npcID = 5175, name = "Gearcutter Cogspinner", zone = "Ironforge", x = 67.8, y = 43.2, faction = "Alliance",
-        recipes = {
-            { itemID = 7560,  spellID = 9269,  reqSkill = 125, prof = "Engineering", name = "Schematic: Gnomish Universal Remote" },
-            { itemID = 14639, spellID = 3960,  reqSkill = 140, prof = "Engineering", name = "Schematic: Minor Recombobulator" },
-        },
-    },
-    [3537] = {
-        npcID = 3537, name = "Zixil", zone = "Hillsbrad Foothills", x = 53.0, y = 56.0, faction = "Neutral",
-        recipes = {
-            { itemID = 6716,  spellID = 8334,  reqSkill = 100, prof = "Engineering",    name = "Schematic: EZ-Thro Dynamite" },
-            { itemID = 18239, spellID = 22711, reqSkill = 200, prof = "Leatherworking", name = "Pattern: Shadowskin Gloves" },
-        },
-    },
-    -- Enchanting Vendors
-    [3346] = {
-        npcID = 3346, name = "Kithas", zone = "Orgrimmar", x = 53.8, y = 38.6, faction = "Horde",
-        recipes = {
-            { itemID = 6342,  spellID = 7443,  reqSkill = 20,  prof = "Enchanting", name = "Formula: Enchant Chest - Minor Mana" },
-            { itemID = 6349,  spellID = 7793,  reqSkill = 100, prof = "Enchanting", name = "Formula: Enchant 2H Weapon - Lesser Intellect" },
-        },
-    },
-    [4229] = {
-        npcID = 4229, name = "Mythrin'dir", zone = "Darnassus", x = 61.0, y = 17.6, faction = "Alliance",
-        recipes = {
-            { itemID = 11101, spellID = 13536, reqSkill = 140, prof = "Enchanting", name = "Formula: Enchant Bracer - Lesser Strength" },
-            { itemID = 11152, spellID = 13644, reqSkill = 155, prof = "Enchanting", name = "Formula: Enchant Shield - Lesser Stamina" },
-        },
-    },
-    [12022] = {
-        npcID = 12022, name = "Lorelae Wintersong", zone = "Moonglade", x = 48.6, y = 40.2, faction = "Neutral",
-        recipes = {
-            { itemID = 16224, spellID = 20015, reqSkill = 285, prof = "Enchanting", name = "Formula: Enchant Cloak - Superior Defense" },
-            { itemID = 14483, spellID = 18424, reqSkill = 285, prof = "Tailoring",  name = "Pattern: Felcloth Robe" },
-        },
-    },
-    [15419] = {
-        npcID = 15419, name = "Kania", zone = "Silithus", x = 52.0, y = 39.6, faction = "Neutral",
-        recipes = {
-            { itemID = 16242, spellID = 20028, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant Chest - Major Mana" },
-        },
-    },
-    -- Leatherworking Vendors
-    [3366] = {
-        npcID = 3366, name = "Tamar", zone = "Orgrimmar", x = 63.1, y = 45.5, faction = "Horde",
-        recipes = {
-            { itemID = 18731, spellID = nil,   reqSkill = 125, prof = "Leatherworking", name = "Pattern: Heavy Leather Ball" },
-        },
-    },
-    [2698] = {
-        npcID = 2698, name = "George Candarte", zone = "Hillsbrad Foothills", x = 61.6, y = 19.2, faction = "Horde",
-        recipes = {
-            { itemID = 4294,  spellID = 3767,  reqSkill = 120, prof = "Leatherworking", name = "Pattern: Hillman's Belt" },
-            { itemID = 4299,  spellID = 3774,  reqSkill = 140, prof = "Leatherworking", name = "Pattern: Dark Leather Shoulders" },
-        },
-    },
-    [4183] = {
-        npcID = 4183, name = "Harklan Moongrove", zone = "Ashenvale", x = 50.8, y = 67.0, faction = "Alliance",
-        recipes = {
-            { itemID = 2407,  spellID = 2161,  reqSkill = 75,  prof = "Leatherworking", name = "Pattern: Fine Leather Gloves" },
-            { itemID = 7361,  spellID = 9062,  reqSkill = 135, prof = "Leatherworking", name = "Pattern: Herbalist's Gloves" },
-        },
-    },
-    [12959] = {
-        npcID = 12959, name = "Nergal", zone = "Un'Goro Crater", x = 43.2, y = 7.8, faction = "Neutral",
-        recipes = {
-            { itemID = 15758, spellID = 19084, reqSkill = 290, prof = "Leatherworking", name = "Pattern: Devilsaur Gauntlets" },
-            { itemID = 15772, spellID = 19097, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Devilsaur Leggings" },
-        },
-    },
-    -- Blacksmithing Vendors
-    [1146] = {
-        npcID = 1146, name = "Vharr", zone = "Stranglethorn", subzone = "Grom'gol Base Camp", x = 32.4, y = 28.0, faction = "Horde",
-        note = "Limited Supply (Grom'gol Base Camp)",
-        recipes = {
-            { itemID = 12164, spellID = 15636, reqSkill = 185, prof = "Blacksmithing", name = "Plans: Massive Iron Axe", repNote = "Limited Supply" },
-        },
-    },
-    [12941] = {
-        npcID = 12941, name = "Jase Farlane", zone = "Eastern Plaguelands", x = 74.8, y = 51.8, faction = "Neutral",
-        recipes = {
-            { itemID = 12691, spellID = 16657, reqSkill = 280, prof = "Blacksmithing", name = "Plans: Thorium Boots" },
-            { itemID = 12692, spellID = 16658, reqSkill = 280, prof = "Blacksmithing", name = "Plans: Thorium Helm" },
-        },
-    },
-    [1685] = {
-        npcID = 1685, name = "Xandar Goodbeard", zone = "Loch Modan", x = 82.6, y = 63.0, faction = "Alliance",
-        recipes = {
-            { itemID = 6045,  spellID = 7222,  reqSkill = 150, prof = "Blacksmithing", name = "Plans: Iron Shield Spike" },
-            { itemID = 10858, spellID = 12260, reqSkill = 155, prof = "Blacksmithing", name = "Plans: Solid Iron Maul" },
-        },
-    },
-    -- Cooking & Fishing Vendors
-    [3400] = {
-        npcID = 3400, name = "Xen'to", zone = "Orgrimmar", x = 57.6, y = 52.9, faction = "Horde",
-        recipes = {
-            { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish" },
-            { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight" },
-        },
-    },
-    [3333] = {
-        npcID = 3333, name = "Shankys", zone = "Orgrimmar", x = 66.6, y = 41.6, faction = "Horde",
-        recipes = {
-            { itemID = 6368,  spellID = 7827,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Rainbow Fin Albacore" },
-            { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
-            { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod" },
-        },
-    },
-    [4553] = {
-        npcID = 4553, name = "Ronald Burch", zone = "Undercity", x = 62.4, y = 43.2, faction = "Horde",
-        recipes = {
-            { itemID = 12226, spellID = 15853, reqSkill = 1,   prof = "Cooking", name = "Recipe: Crispy Bat Wing" },
-            { itemID = 12227, spellID = 15861, reqSkill = 125, prof = "Cooking", name = "Recipe: Lean Wolf Steak" },
-        },
-    },
-    [8145] = {
-        npcID = 8145, name = "Sheendra Tallgrass", zone = "Feralas", subzone = "Camp Mojache", x = 74.5, y = 42.7, faction = "Horde",
-        recipes = {
-            { itemID = 12229, spellID = 15856, reqSkill = 175, prof = "Cooking", name = "Recipe: Hot Wolf Ribs" },
-            { itemID = 13947, spellID = 18245, reqSkill = 275, prof = "Cooking", name = "Recipe: Lobster Stew" },
-            { itemID = 13948, spellID = 18246, reqSkill = 275, prof = "Cooking", name = "Recipe: Mightfish Steak" },
-            { itemID = 13949, spellID = 18247, reqSkill = 275, prof = "Cooking", name = "Recipe: Baked Salmon" },
-        },
-    },
-    [8125] = {
-        npcID = 8125, name = "Dirge Quikcleave", zone = "Tanaris", subzone = "Gadgetzan", x = 52.6, y = 28.1, faction = "Neutral",
-        recipes = {
-            { itemID = 18046, spellID = 22761, reqSkill = 225, prof = "Cooking", name = "Recipe: Tender Wolf Steak" },
-        },
-    },
-    [11187] = {
-        npcID = 11187, name = "Himmik", zone = "Winterspring", subzone = "Everlook", x = 61.3, y = 39.2, faction = "Neutral",
-        recipes = {
-            { itemID = 16110, spellID = 20040, reqSkill = 225, prof = "Cooking", name = "Recipe: Monster Omelet" },
-        },
-    },
-    [3027] = {
-        npcID = 3027, name = "Naal Mistrunner", zone = "Thunder Bluff", x = 51.0, y = 52.5, faction = "Horde",
-        recipes = {
-            { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
-            { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish" },
-            { itemID = 6330,  spellID = 7755,  reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish" },
-            { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight" },
-        },
-    },
-    [3029] = {
-        npcID = 3029, name = "Sewa Mistrunner", zone = "Thunder Bluff", x = 55.8, y = 47.0, faction = "Horde",
-        recipes = {
-            { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
-            { itemID = 6330,  spellID = 7755,  reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish" },
-        },
-    },
-    [12036] = {
-        npcID = 12036, name = "Wulan", zone = "Desolace", x = 26.2, y = 69.8, faction = "Horde",
-        recipes = {
-            { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
-            { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod" },
-        },
-    },
-    [2626] = {
-        npcID = 2626, name = "Old Man Heming", zone = "Stranglethorn", x = 27.4, y = 77.0, faction = "Neutral",
-        recipes = {
-            { itemID = 16083, spellID = 7732,  reqSkill = 125, prof = "Fishing", name = "Expert Fishing - The Bass and You" },
-        },
-    },
-    -- Reputation & Endgame Recipe Vendors
-    [11557] = {
-        npcID = 11557, name = "Meilosh", zone = "Felwood", subzone = "Timbermaw Hold", x = 65.7, y = 2.9, faction = "Neutral",
-        repNote = "Timbermaw Hold Reputation (Friendly–Revered)",
-        recipes = {
-            { itemID = 22392, spellID = 27837, reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant 2H Weapon - Agility", repNote = "Timbermaw Hold - Friendly" },
-            { itemID = 15742, spellID = 17128, reqSkill = 275, prof = "Leatherworking", name = "Pattern: Warbear Harness",             repNote = "Timbermaw Hold - Friendly" },
-            { itemID = 13484, spellID = 17561, reqSkill = 275, prof = "Alchemy",        name = "Recipe: Transmute Earth to Water",     repNote = "Timbermaw Hold - Friendly" },
-            { itemID = 19445, spellID = 23800, reqSkill = 290, prof = "Enchanting",     name = "Formula: Enchant Weapon - Agility",    repNote = "Timbermaw Hold - Honored" },
-        },
-    },
-    [12944] = {
-        npcID = 12944, name = "Lokhtos Darkbargainer", zone = "Blackrock Depths", subzone = "The Grim Guzzler", x = 50.0, y = 50.0, faction = "Neutral",
-        repNote = "Thorium Brotherhood Reputation (Friendly–Exalted, inside BRD)",
-        recipes = {
-            { itemID = 17049, spellID = 20173, reqSkill = 295, prof = "Blacksmithing",  name = "Plans: Fiery Chain Girdle",                  repNote = "Thorium Brotherhood - Friendly" },
-            { itemID = 18252, spellID = 22726, reqSkill = 285, prof = "Leatherworking", name = "Pattern: Core Armor Kit",                    repNote = "Thorium Brotherhood - Friendly" },
-            { itemID = 17052, spellID = 20876, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Dark Iron Leggings",                  repNote = "Thorium Brotherhood - Honored" },
-            { itemID = 19448, spellID = 23803, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Spirit",    repNote = "Thorium Brotherhood - Honored" },
-            { itemID = 19449, spellID = 22749, reqSkill = 300, prof = "Enchanting",     name = "Formula: Enchant Weapon - Mighty Intellect", repNote = "Thorium Brotherhood - Revered" },
-        },
-    },
-    -- WoW: Forever Horde Merchant's Favor Supply Hub (The Barrens - Durotar Supply and Logistics)
-    [256384] = {
-        npcID = 256384, name = "Gishah", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.8, y = 29.5, faction = "Horde",
-        currency = "Merchant's Favor",
-        repNote = "Durotar Supply and Logistics (Neutral–Exalted; Waylaid Crate recipes & rewards)",
-        isFavorHub = true,
-        recipes = {},
-    },
-    [256386] = {
-        npcID = 256386, name = "Dokimi", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.4, y = 28.9, faction = "Horde",
-        currency = "Merchant's Favor",
-        repNote = "Waylaid Crates Intake -> Merchant's Favor & Durotar Supply Rep",
-        isFavorHub = true,
-        recipes = {},
     },
 }
+
+-- Flattened lookup table (preserves full backward compatibility while stamping explicit faction on every entry)
+VRA.VENDOR_RECIPES = {}
+for facKey, facTbl in pairs(VRA.VENDORS_BY_FACTION) do
+    if type(facTbl) == "table" then
+        for vKey, vData in pairs(facTbl) do
+            if type(vData) == "table" then
+                vData.faction = facKey
+                VRA.VENDOR_RECIPES[vKey] = vData
+            end
+        end
+    end
+end
+
+-- Nil-safe faction-filtered vendor table (returns ONLY active faction + Neutral vendors)
+function VRA:GetFactionVendors(factionOpt)
+    local fac = factionOpt
+    if not fac and NS and type(NS.GetContextKeys) == "function" then
+        local ok, _, f = pcall(NS.GetContextKeys, NS)
+        if ok then fac = f end
+    end
+    local out = {}
+    local function copyBucket(tbl)
+        if type(tbl) ~= "table" then return end
+        for k, v in pairs(tbl) do
+            if type(v) == "table" then out[k] = v end
+        end
+    end
+    if fac == "Horde" or fac == "Alliance" then
+        copyBucket(VRA.VENDORS_BY_FACTION[fac])
+    else
+        copyBucket(VRA.VENDORS_BY_FACTION.Horde)
+        copyBucket(VRA.VENDORS_BY_FACTION.Alliance)
+    end
+    copyBucket(VRA.VENDORS_BY_FACTION.Neutral)
+    return out
+end
 
 local RECIPE_PREFIXES = {
     "pattern:", "plans:", "schematic:", "formula:", "recipe:", "manual:",
@@ -1019,7 +1147,7 @@ VRA.RECIPE_META_BY_KEY = {}
 for npcID, vData in pairs(VRA.VENDOR_RECIPES) do
     if type(vData) == "table" then
         if type(vData.name) == "string" and vData.name ~= "" then
-            VRA.VENDOR_BY_NAME[string.lower(vData.name)] = { npcID = npcID, data = vData }
+            VRA.VENDOR_BY_NAME[string.lower(vData.name)] = { npcID = tonumber(vData.npcID) or tonumber(npcID), data = vData }
         end
         if type(vData.recipes) == "table" then
             for _, rec in ipairs(vData.recipes) do
@@ -2111,8 +2239,9 @@ function VRA:BuildZoneRecipeData(onlySighted)
     end
 
     if not onlySighted then
-        for npcID, vData in pairs(VRA.VENDOR_RECIPES) do
-            ingestVendor(vData, npcID, false)
+        local factionVendors = VRA:GetFactionVendors(playerFaction)
+        for vKey, vData in pairs(factionVendors) do
+            ingestVendor(vData, tonumber(vData.npcID) or tonumber(vKey), false)
         end
     end
 

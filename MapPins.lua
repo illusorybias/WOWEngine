@@ -59,6 +59,7 @@ MP.ZONE_MAP_IDS = {
     ["northern barrens"]          = { retail = 10,  classic = 1413, isCity = false },
     ["felwood"]                   = { retail = 77,  classic = 1448, isCity = false },
     ["blackrock depths"]          = { retail = 242, classic = 1428, isCity = false },
+    ["redridge mountains"]        = { retail = 49,  classic = 1433, isCity = false },
 }
 
 local MINIMAP_RADIUS_OUTDOOR = { [0] = 300, [1] = 240, [2] = 180, [3] = 120, [4] = 80, [5] = 50 }
@@ -573,6 +574,7 @@ function MP:BuildEntries()
                     currency = vData.currency and tostring(vData.currency) or nil,
                     repNote = vData.repNote and tostring(vData.repNote) or nil,
                     note = vData.note and tostring(vData.note) or nil,
+                    prof = vData.prof and tostring(vData.prof) or nil,
                     isFavorHub = (vData.isFavorHub == true) or false,
                     catalog = true,
                     sighted = false,
@@ -1445,8 +1447,12 @@ local function PopulatePinTooltip(pinBtn, entry)
     local sub = entry.subzone and (entry.zone .. " — " .. entry.subzone) or tostring(entry.zone or "")
     local distTxt = entry.lastDistYards and string.format("  |cff00ff00(%.0f yd)|r", entry.lastDistYards) or ""
     GameTooltip:AddLine(string.format("%s (%.1f, %.1f)  •  %s%s", sub, tonumber(entry.x) or 0, tonumber(entry.y) or 0, tostring(entry.faction or "Neutral"), distTxt), 0.78, 0.84, 0.92)
-    if type(entry.currency) == "string" and entry.currency ~= "" then
+    if type(entry.prof) == "string" and entry.prof ~= "" and type(entry.currency) == "string" and entry.currency ~= "" then
+        GameTooltip:AddLine("Profession: |cff00ff00" .. entry.prof .. "|r  •  Currency: |cffffd100" .. entry.currency .. "|r", 1, 0.92, 0.6)
+    elseif type(entry.currency) == "string" and entry.currency ~= "" then
         GameTooltip:AddLine("Currency: |cffffd100" .. entry.currency .. "|r", 1, 0.9, 0.5)
+    elseif type(entry.prof) == "string" and entry.prof ~= "" then
+        GameTooltip:AddLine("Specialty: |cff00ff00" .. entry.prof .. "|r", 0.85, 0.95, 0.85)
     end
     if type(entry.repNote) == "string" and entry.repNote ~= "" then
         GameTooltip:AddLine("Standing / Note: |cff00aeff" .. entry.repNote .. "|r", 0.8, 0.92, 1.0, true)

@@ -391,8 +391,9 @@ local ZONE_MAP_IDS = {
     ["Hinterlands"]      = { retail = 26,  classic = 1425 },
     ["Stonetalon"]       = { retail = 65,  classic = 1442 },
     ["The Barrens"]      = { retail = 10,  classic = 1413 },
-    ["Felwood"]          = { retail = 77,  classic = 1448 },
-    ["Blackrock Depths"] = { retail = 242, classic = 1428 },
+    ["Felwood"]            = { retail = 77,  classic = 1448 },
+    ["Blackrock Depths"]   = { retail = 242, classic = 1428 },
+    ["Redridge Mountains"] = { retail = 49,  classic = 1433 },
 }
 
 local TIER_ORDER = { Apprentice = 1, Journeyman = 2, Expert = 3, Artisan = 4 }
