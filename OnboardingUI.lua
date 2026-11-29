@@ -1664,8 +1664,9 @@ function OB:RefreshCurrentStep()
     if not OB.frame then return end
     local realm, faction = NS:GetContextKeys()
     local player = C.GetPlayerName() or "Player"
-    OB.frame.subtitle:SetText(string.format("v%s | %s (%s - %s) | Step %d of %d",
-        NS.Version, player, realm, faction, OB.currentStep, OB.totalSteps))
+    local verTag = (NS and type(NS.FormatVersionTag) == "function") and NS:FormatVersionTag() or tostring(NS.Version or "dev")
+    OB.frame.subtitle:SetText(string.format("%s | %s (%s - %s) | Step %d of %d",
+        verTag, player, realm, faction, OB.currentStep, OB.totalSteps))
 
     for i = 1, OB.totalSteps do
         local tab = OB.frame.stepTabs[i]

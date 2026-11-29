@@ -72,7 +72,8 @@ function SP:Init()
 
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -14)
-    title:SetText("|cff00aeffWOWEngine|r |cffffd100v" .. tostring(NS.Version) .. " — Quick Config (IllusoryBias)|r")
+    local initVerTag = (NS and type(NS.FormatVersionTag) == "function") and NS:FormatVersionTag() or tostring(NS.Version or "dev")
+    title:SetText("|cff00aeffWOWEngine|r |cffffd100" .. initVerTag .. " — Quick Config (IllusoryBias)|r")
 
     local sub = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
@@ -174,7 +175,7 @@ function SP:Init()
     local cbLoginMsg = CreateOptCheckbox(panel, "Show WOWEngine loaded version line in chat on login / reload",
         function() return not (WOWEngineDB and WOWEngineDB.showLoginVersionMsg == false) end,
         function(v) WOWEngineDB.showLoginVersionMsg = v end,
-        "Prints a single-line chat status on login/reload showing the loaded TOC version and Interface (e.g., WOWEngine v1.60.4 loaded (Interface 16001)). Also toggleable via /he version on|off.")
+        "Prints a single-line chat status on login/reload showing the loaded TOC version and Interface (e.g., WOWEngine <TOC Version> loaded (Interface 16001)). Also toggleable via /he version on|off.")
     cbLoginMsg:SetPoint("TOPLEFT", cbPrompt, "BOTTOMLEFT", 0, -2)
 
     -- Section 2: Mail Routing & Companion Safeguards
@@ -278,8 +279,8 @@ function SP:Init()
 
     panel:SetScript("OnShow", function()
         if title and title.SetText then
-            local liveVer = (NS and type(NS.GetLoadedVersion) == "function") and NS:GetLoadedVersion() or NS.Version
-            title:SetText("|cff00aeffWOWEngine|r |cffffd100v" .. tostring(liveVer or "1.60.4") .. " — Quick Config (IllusoryBias)|r")
+            local liveTag = (NS and type(NS.FormatVersionTag) == "function") and NS:FormatVersionTag() or tostring(NS.Version or "dev")
+            title:SetText("|cff00aeffWOWEngine|r |cffffd100" .. liveTag .. " — Quick Config (IllusoryBias)|r")
         end
         cbMinimap:Refresh()
         cbLock:Refresh()

@@ -1,7 +1,7 @@
 local addonName, NS = ...
 _G.WOWEngine = NS
 
-NS.FALLBACK_VERSION = "1.60.4"
+NS.FALLBACK_VERSION = "dev"
 NS.PACKAGER_VERSION = "@project-version@"
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
@@ -399,12 +399,20 @@ function NS:GetLoadedVersion()
         raw = CleanVersionString(NS.PACKAGER_VERSION)
     end
 
-    -- Fallback 2: Local dev checkout fallback version
+    -- Fallback 2: Local dev checkout fallback (never displays a stale hardcoded release number)
     if not raw then
-        raw = tostring(NS.FALLBACK_VERSION or "1.60.4")
+        raw = tostring(NS.FALLBACK_VERSION or "dev")
     end
 
     return raw
+end
+
+function NS:FormatVersionTag(verOverride)
+    local ver = tostring(verOverride or NS:GetLoadedVersion() or "dev")
+    if string.match(ver, "^%d") then
+        return "v" .. ver
+    end
+    return ver
 end
 
 -- Resolve live TOC version immediately on file load so every UI panel starts in sync
@@ -429,7 +437,7 @@ function NS:PrintLoginVersionStatus(forcePrint)
     local ver = NS:GetLoadedVersion()
     NS.Version = ver
     local iface = NS:GetClientInterfaceSafe()
-    local line = string.format("|cff00aeffWOWEngine|r |cffffd100v%s|r loaded (Interface %s)", tostring(ver), tostring(iface))
+    local line = string.format("|cff00aeffWOWEngine|r |cffffd100%s|r loaded (Interface %s)", NS:FormatVersionTag(ver), tostring(iface))
     if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
         pcall(DEFAULT_CHAT_FRAME.AddMessage, DEFAULT_CHAT_FRAME, line)
     end
