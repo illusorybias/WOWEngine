@@ -668,6 +668,9 @@ local function UpdateBagTotalBar(bar, info, rankIdx)
 end
 
 function BR:OpenBagPriorityMatrix()
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("bag")
+    end
     pcall(BR.ScanCurrentPlayerBags, BR)
     if NS and NS.Roster and NS.Roster.ScanAll then
         pcall(NS.Roster.ScanAll, NS.Roster, true)

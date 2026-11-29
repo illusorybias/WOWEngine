@@ -18,6 +18,7 @@ BankSorter.lua
 WaveTracker.lua
 VendorRecipeAlert.lua
 MapPins.lua
+ProfessionMatrices.lua
 TalentAdvisor.lua
 GuideIndex.lua
 GuideReferenceData.lua

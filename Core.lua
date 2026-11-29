@@ -489,6 +489,9 @@ frame:SetScript("OnEvent", function(self, event, arg1)
         if NS.MapPins and NS.MapPins.Init then
             pcall(function() NS.MapPins:Init() end)
         end
+        if NS.ProfessionMatrices and NS.ProfessionMatrices.Init then
+            pcall(function() NS.ProfessionMatrices:Init() end)
+        end
         local _, _, _, _, missingAddons = NS:GetCompanionAddonStatus()
         if #missingAddons > 0 then
             NS:Print("|cffff9900Optimal Setup Notice:|r Missing " .. table.concat(missingAddons, ", ") .. ". Some features are limited — open |cffffd100/he setup|r (Step 5) or |cffffd100Options -> AddOns -> WOWEngine|r for details.")

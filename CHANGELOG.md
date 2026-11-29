@@ -1,5 +1,6 @@
-### WOWEngine v1.60.10 — WoW Forever (1.60.1 / Interface 16001)
+### WOWEngine v1.60.11 — WoW Forever (1.60.1 / Interface 16001)
 
-* **Full Release (`v1.60.10`):** Publishes a fresh version after `v1.60.9` with faction-separated Horde and Alliance vendor/recipe/Merchant's Favor coverage across all professions and zones for World of Warcraft: Forever (`1.60.1` / `Interface 16001`).
-* **Matrix, Wave & Phases Tooltip & Pin Polish:** Adds missing-items hover tooltips on Wave and Phases `% complete` cells, refines matrix header clarity and tooltip anchoring, and keeps toggled-off trainer/vendor visuals hidden on map and minimap without interrupting minimap-range analysis.
-* **100% Blizzard TOS Compliant:** Visual guidance and manual user actions only—zero automated `SendMail()`, zero protected-function hooks, and zero `/run` or `/script` macro commands.
+* **Full-World WoW: Forever Zone, Vendor, Trainer & Quest Recipe Audit:** Cross-checked against `wowhead.com/forever` across all Horde and Alliance zones—including Tirisfal Glades (Brill/Undercity), all classic capitals and leveling zones, WoW: Forever zones (Zephras Isle, Riverglades, Shen'dralas, Mount Hyjal), Merchant's Favor hubs, Pix Xizzix (Tarnished Undermine Reals), First Aid healing potion manuals, and quest-rewarded recipes.
+* **Trainer & Quest Recipe Matrix + Master Profession Completionism Matrix:** Adds a dedicated Trainer & Quest Recipe Matrix alongside a unified Master Profession Completionism Matrix pulling across vendors, trainers, quests, and drops.
+* **Mutual-Exclusion Windows, Trainer Locator & Profession Window Deep-Dive Link:** Opening any matrix automatically closes any other open matrix; all matrices link directly into the Trainer Locator, and the native Profession Window now includes a button to open the Master Profession Matrix.
+* **Zero Post-Training Spam & 100% Blizzard TOS Compliant:** Suppresses training reminders once training is completed; visual guidance and manual user actions only—zero automated `SendMail()`, zero protected-function hooks, and zero `/run` or `/script` macro commands.

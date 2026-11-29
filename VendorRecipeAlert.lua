@@ -17,7 +17,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, outdoor zones,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 6
+VRA.CATALOG_REVISION = 7
 
 VRA.VENDORS_BY_FACTION = {
     Horde = {
@@ -156,6 +156,47 @@ VRA.VENDORS_BY_FACTION = {
             recipes = {
                 { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
                 { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod" },
+            },
+        },
+        -- Starter & Mid-Zone Horde Vendors (Tirisfal / Durotar / Mulgore / Silverpine / Swamp of Sorrows)
+        [3550] = {
+            npcID = 3550, name = "Martine Tramblay", zone = "Tirisfal Glades", subzone = "Brill", x = 65.8, y = 59.6, prof = "Cooking",
+            recipes = {
+                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+            },
+        },
+        [3522] = {
+            npcID = 3522, name = "Constance Brisboise", zone = "Tirisfal Glades", subzone = "Brill", x = 52.6, y = 55.6, prof = "Tailoring",
+            recipes = {
+                { itemID = 6270,  spellID = 7623,  reqSkill = 55,  prof = "Tailoring", name = "Pattern: Blue Linen Vest", repNote = "Limited Supply" },
+            },
+        },
+        [3081] = {
+            npcID = 3081, name = "Wunna Darkmane", zone = "Mulgore", subzone = "Bloodhoof Village", x = 46.1, y = 58.2, prof = "Cooking",
+            recipes = {
+                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+            },
+        },
+        [3172] = {
+            npcID = 3172, name = "Grimtak", zone = "Durotar", subzone = "Razor Hill", x = 51.1, y = 42.6, prof = "Cooking",
+            recipes = {
+                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+            },
+        },
+        [3556] = {
+            npcID = 3556, name = "Andrew Hilbert", zone = "Silverpine Forest", subzone = "The Sepulcher", x = 43.2, y = 40.6, prof = "Tailoring",
+            recipes = {
+                { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag", repNote = "Limited Supply" },
+                { itemID = 6270,  spellID = 7623,  reqSkill = 55,  prof = "Tailoring", name = "Pattern: Blue Linen Vest", repNote = "Limited Supply" },
+            },
+        },
+        [989] = {
+            npcID = 989, name = "Banalash", zone = "Swamp of Sorrows", subzone = "Stonard", x = 44.6, y = 56.6, prof = "Cooking",
+            recipes = {
+                { itemID = 12233, spellID = 15865, reqSkill = 175, prof = "Cooking", name = "Recipe: Mystery Stew" },
             },
         },
         -- WoW: Forever Horde Merchant's Favor Camp (The Barrens — Durotar Supply and Logistics)
@@ -299,6 +340,55 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 10858, spellID = 12260, reqSkill = 155, prof = "Blacksmithing", name = "Plans: Solid Iron Maul", repNote = "Limited Supply" },
             },
         },
+        -- Starter & Mid-Zone Alliance Vendors (Elwynn / Dun Morogh / Teldrassil / Westfall / Duskwood / Wetlands)
+        [66] = {
+            npcID = 66, name = "Tharynn Bouden", zone = "Elwynn Forest", subzone = "Goldshire", x = 41.9, y = 67.1, prof = "Tailoring",
+            recipes = {
+                { itemID = 6270,  spellID = 7623,  reqSkill = 55,  prof = "Tailoring", name = "Pattern: Blue Linen Vest", repNote = "Limited Supply" },
+            },
+        },
+        [1684] = {
+            npcID = 1684, name = "Khara Deepwater", zone = "Loch Modan", subzone = "Thelsamar", x = 40.4, y = 39.2, prof = "Cooking",
+            recipes = {
+                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+            },
+        },
+        [3178] = {
+            npcID = 3178, name = "Stuart Fleming", zone = "Wetlands", subzone = "Menethil Harbor", x = 8.0, y = 58.4, prof = "Cooking",
+            recipes = {
+                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+                { itemID = 6368,  spellID = 7827,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Rainbow Fin Albacore" },
+            },
+        },
+        [1694] = {
+            npcID = 1694, name = "Loslor Rudge", zone = "Dun Morogh", subzone = "Kharanos", x = 47.0, y = 52.4, prof = "Cooking",
+            recipes = {
+                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+            },
+        },
+        [3609] = {
+            npcID = 3609, name = "Androd Fadran", zone = "Teldrassil", subzone = "Dolanaar", x = 55.4, y = 57.6, prof = "Cooking",
+            recipes = {
+                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+            },
+        },
+        [843] = {
+            npcID = 843, name = "Gina MacGregor", zone = "Westfall", subzone = "Sentinel Hill", x = 57.6, y = 54.0, prof = "Tailoring",
+            recipes = {
+                { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag", repNote = "Limited Supply" },
+                { itemID = 6270,  spellID = 7623,  reqSkill = 55,  prof = "Tailoring", name = "Pattern: Blue Linen Vest", repNote = "Limited Supply" },
+            },
+        },
+        [272] = {
+            npcID = 272, name = "Chef Grual", zone = "Duskwood", subzone = "Darkshire", x = 73.9, y = 43.5, prof = "Cooking",
+            recipes = {
+                { itemID = 3682,  spellID = 6415,  reqSkill = 130, prof = "Cooking", name = "Recipe: Curiously Tasty Omelet" },
+            },
+        },
         -- WoW: Forever Alliance Merchant's Favor Camp (Redridge Mountains — Azeroth Commerce Authority)
         [256729] = {
             npcID = 256729, name = "Nina Surefire", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 11.0, y = 72.3, prof = "Alchemy",
@@ -389,6 +479,32 @@ VRA.VENDORS_BY_FACTION = {
             recipes = {
                 { itemID = 16083, spellID = 7732,  reqSkill = 125, prof = "Fishing", name = "Expert Fishing - The Bass and You" },
             },
+        },
+        -- Tarnished Undermine Real Vendor (Booty Bay)
+        ["real:pix_xizzix"] = {
+            npcID = nil, name = "Pix Xizzix", zone = "Stranglethorn", subzone = "Booty Bay", x = 28.4, y = 75.8, prof = "Alchemy",
+            currency = "50 Tarnished Undermine Real",
+            repNote = "Undermine Trader — Endgame Flask Recipes (Tarnished Undermine Real)",
+            recipes = {
+                { itemID = 13517, spellID = 17633, reqSkill = 300, prof = "Alchemy", name = "Recipe: Flask of Petrification",       currency = "50 Tarnished Undermine Real" },
+                { itemID = 13518, spellID = 17634, reqSkill = 300, prof = "Alchemy", name = "Recipe: Flask of the Titans",          currency = "50 Tarnished Undermine Real" },
+                { itemID = 13519, spellID = 17635, reqSkill = 300, prof = "Alchemy", name = "Recipe: Flask of Distilled Wisdom",    currency = "50 Tarnished Undermine Real" },
+                { itemID = 13520, spellID = 17636, reqSkill = 300, prof = "Alchemy", name = "Recipe: Flask of Supreme Power",       currency = "50 Tarnished Undermine Real" },
+                { itemID = 13521, spellID = 17637, reqSkill = 300, prof = "Alchemy", name = "Recipe: Flask of Chromatic Resistance",currency = "50 Tarnished Undermine Real" },
+            },
+        },
+        -- WoW: Forever 1.60.1 Custom Zone Supply Hubs (Zephras Isle / Riverglades / Mount Hyjal)
+        ["forever:raan_wildwind"] = {
+            npcID = nil, name = "Raan Wildwind", zone = "Zephras Isle", subzone = "Shen'dar Village", x = 50.4, y = 51.2, prof = "Cooking",
+            repNote = "WoW Forever Camping 101 & Starter Survival Hub (Shen'dar Village)", isFavorHub = true, recipes = {},
+        },
+        ["forever:riverglades_quartermaster"] = {
+            npcID = nil, name = "Riverglades Supply Quartermaster", zone = "Riverglades", subzone = "Riverglades Outpost", x = 50.0, y = 50.0,
+            repNote = "WoW Forever Riverglades Hub — Open Merchant to auto-scan live recipes", isFavorHub = true, recipes = {},
+        },
+        ["forever:hyjal_quartermaster"] = {
+            npcID = nil, name = "Mount Hyjal Quartermaster", zone = "Mount Hyjal", subzone = "Nordrassil", x = 62.0, y = 24.0,
+            repNote = "WoW Forever Mount Hyjal Endgame Hub — Open Merchant to auto-scan live recipes", isFavorHub = true, recipes = {},
         },
         -- Reputation & Endgame Recipe Vendors
         [11557] = {
@@ -2085,7 +2201,18 @@ local function CreateRecipeMatrixBar(parent, width, height)
         local d = self.cellData
         if type(d) == "table" and type(d.pinVendor) == "table" then
             local v = d.pinVendor
-            if NS.WaveTracker and NS.WaveTracker.PlaceMapPin then
+            local firstRec = (type(d.unlearnedList) == "table" and d.unlearnedList[1] and d.unlearnedList[1].name) or nil
+            if NS.WaveTracker and type(NS.WaveTracker.LocateAndPinTarget) == "function" then
+                NS.WaveTracker:LocateAndPinTarget({
+                    npc = v.name or "Vendor",
+                    zone = v.zone or d.zoneName,
+                    x = v.x,
+                    y = v.y,
+                    mapID = v.mapID,
+                    sourceType = "Vendor",
+                    recipeName = firstRec,
+                })
+            elseif NS.WaveTracker and NS.WaveTracker.PlaceMapPin then
                 NS.WaveTracker:PlaceMapPin(v.mapID, v.x, v.y, v.zone or d.zoneName,
                     tostring(v.name or "Vendor") .. " (Unlearned Recipes)",
                     "|cffffd100" .. tostring(v.name or "Vendor") .. "|r")
@@ -2399,6 +2526,9 @@ local function FitHeaderNameFont(fs, coloredText, maxWidth, baseSize)
 end
 
 function VRA:OpenRecipeMatrix()
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("vendor")
+    end
     if NS and NS.Roster and NS.Roster.ScanAll then
         pcall(NS.Roster.ScanAll, NS.Roster, true)
     end

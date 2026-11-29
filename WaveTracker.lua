@@ -394,6 +394,23 @@ local ZONE_MAP_IDS = {
     ["Felwood"]            = { retail = 77,  classic = 1448 },
     ["Blackrock Depths"]   = { retail = 242, classic = 1428 },
     ["Redridge Mountains"] = { retail = 49,  classic = 1433 },
+    ["Tirisfal Glades"]    = { retail = 18,  classic = 1420 },
+    ["Durotar"]            = { retail = 1,   classic = 1411 },
+    ["Mulgore"]            = { retail = 7,   classic = 1412 },
+    ["Elwynn Forest"]      = { retail = 37,  classic = 1429 },
+    ["Dun Morogh"]         = { retail = 27,  classic = 1426 },
+    ["Teldrassil"]         = { retail = 57,  classic = 1438 },
+    ["Silverpine Forest"]  = { retail = 21,  classic = 1421 },
+    ["Westfall"]           = { retail = 52,  classic = 1436 },
+    ["Duskwood"]           = { retail = 47,  classic = 1431 },
+    ["Wetlands"]           = { retail = 56,  classic = 1437 },
+    ["Searing Gorge"]      = { retail = 32,  classic = 1427 },
+    ["Badlands"]           = { retail = 15,  classic = 1418 },
+    ["Azshara"]            = { retail = 76,  classic = 1447 },
+    ["Mount Hyjal"]        = { retail = 198, classic = 198 },
+    ["Zephras Isle"]       = { retail = nil, classic = nil },
+    ["Riverglades"]        = { retail = nil, classic = nil },
+    ["Shen'dar Village"]   = { retail = nil, classic = nil },
 }
 
 local TIER_ORDER = { Apprentice = 1, Journeyman = 2, Expert = 3, Artisan = 4 }
@@ -1122,11 +1139,74 @@ function WT:OpenTrainerPinPopup(query)
     WT.trainerPinFrame:Raise()
 end
 
-local function PrintProfessionTrainerTiers(pName, catalog)
+-- Unified Trainer / Vendor / Quest-Giver Locator integration (called by Vendor, Trainer & Quest, and Master Matrices)
+function WT:LocateAndPinTarget(targetInfo)
+    if type(targetInfo) ~= "table" then return false end
+    local npcName = tostring(targetInfo.npc or targetInfo.vendorName or targetInfo.name or "Target NPC")
+    local zoneName = tostring(targetInfo.zone or "Current Zone")
+    local subzone = (type(targetInfo.subzone) == "string" and targetInfo.subzone ~= "") and (" — " .. targetInfo.subzone) or ""
+    local x = tonumber(targetInfo.x)
+    local y = tonumber(targetInfo.y)
+    local mapID = tonumber(targetInfo.mapID) or ResolveTrainerMapID(zoneName)
+    local roleTag = tostring(targetInfo.sourceType or targetInfo.role or "Target")
+    local recipeName = (type(targetInfo.recipeName) == "string" and targetInfo.recipeName ~= "") and (": " .. targetInfo.recipeName) or ""
+    local label = string.format("%s (%s%s)", npcName, roleTag, recipeName)
+    local chatPrefix = string.format("|cffffd100%s|r |cff00aeff[%s]|r%s", npcName, roleTag, recipeName)
+
+    WT.lastLocatedTarget = {
+        npc = npcName,
+        zone = zoneName,
+        subzone = targetInfo.subzone,
+        x = x,
+        y = y,
+        mapID = mapID,
+        role = roleTag,
+        recipeName = targetInfo.recipeName,
+        prof = targetInfo.prof,
+    }
+
+    -- Highlight matching trainer/zone inside Trainer Pin Selector if open
+    if WT.trainerPinFrame and WT.trainerPinFrame.IsShown and WT.trainerPinFrame:IsShown() and type(WT.trainerPinList) == "table" then
+        local wantLow = string.lower(npcName)
+        for idx, e in ipairs(WT.trainerPinList) do
+            if type(e) == "table" and string.lower(tostring(e.npc or "")) == wantLow then
+                WT.trainerPinSelected = idx
+                WT.trainerPinPage = math.floor((idx - 1) / 8) + 1
+                pcall(WT.RefreshTrainerPinPopup, WT)
+                break
+            end
+        end
+    end
+
+    if x and y then
+        return WT:PlaceMapPin(mapID, x, y, zoneName .. subzone, label, chatPrefix)
+    end
+    NS:Print(string.format("|cffffd100Located:|r %s in |cff00aeff%s%s|r", chatPrefix, zoneName, subzone))
+    return true
+end
+
+local function PrintProfessionTrainerTiers(pName, catalog, skipTrainedTiers, profCaps)
     local entries = catalog and catalog[pName]
     if type(entries) ~= "table" or #entries == 0 then return false end
-    NS:Print("  |cffffd100" .. pName .. ":|r")
+    local capRec = (type(profCaps) == "table") and profCaps[pName] or nil
+    local curRank = (type(capRec) == "table" and tonumber(capRec.rank)) or 0
+    local curMax = (type(capRec) == "table" and tonumber(capRec.maxRank)) or 0
+
+    local toPrint = {}
     for _, t in ipairs(entries) do
+        local tierMax = tonumber(t.maxSkill) or 300
+        -- Suppress already-trained / completed tiers so post-training chat stays clean!
+        if (not skipTrainedTiers) or (curMax < tierMax and curRank < tierMax) then
+            table.insert(toPrint, t)
+        end
+    end
+
+    if #toPrint == 0 then
+        return true -- Already fully trained through Artisan; suppress reminder spam
+    end
+
+    NS:Print("  |cffffd100" .. pName .. "|r" .. ((curMax > 0) and string.format(" |cffaaaaaa(%d/%d)|r:", curRank, curMax) or ":"))
+    for _, t in ipairs(toPrint) do
         local tierCol = TIER_COLOR[t.tier] or "|cffffd100"
         local tierDisplay = FormatTierWithRange(t.tier, pName)
         local subStr = (t.subzone and t.subzone ~= "") and (" - " .. t.subzone) or ""
@@ -1140,23 +1220,28 @@ function WT:PrintTrainerLookup(query, suppressPopup)
     local _, faction = NS:GetContextKeys()
     local catalog = WT.TRAINER_PINS[faction] or WT.TRAINER_PINS.Horde
     local q = string.lower(C.Trim(query or ""))
+    local profCaps = (C and type(C.GetPlayerProfessionCaps) == "function") and C.GetPlayerProfessionCaps() or {}
 
     if q == "" then
         local profs = C.GetPlayerProfessions()
         local subs = C.GetPlayerSubProfessions and C.GetPlayerSubProfessions() or {}
-        NS:Print("=== " .. faction .. " Profession Trainer Coordinates (WoW Forever Tiers) ===")
-        local printed = false
+        local pendingLines = 0
+        local hadAnyProf = false
         for pName in pairs(profs) do
-            if PrintProfessionTrainerTiers(pName, catalog) then
-                printed = true
-            end
+            hadAnyProf = true
+            local capRec = profCaps[pName]
+            if not capRec or (tonumber(capRec.maxRank) or 0) < 300 then pendingLines = pendingLines + 1 end
         end
         for sName in pairs(subs) do
-            if PrintProfessionTrainerTiers(sName, catalog) then
-                printed = true
-            end
+            hadAnyProf = true
+            local capRec = profCaps[sName]
+            if not capRec or (tonumber(capRec.maxRank) or 0) < 300 then pendingLines = pendingLines + 1 end
         end
-        if not printed then
+        if pendingLines > 0 then
+            NS:Print("=== " .. faction .. " Next Profession Trainer Tiers (Completed Tiers Hidden) ===")
+            for pName in pairs(profs) do PrintProfessionTrainerTiers(pName, catalog, true, profCaps) end
+            for sName in pairs(subs) do PrintProfessionTrainerTiers(sName, catalog, true, profCaps) end
+        elseif not hadAnyProf then
             NS:Print("  No professions detected yet. Showing all " .. faction .. " trainers in Map Pin Selector (or use /he trainer <profession>).")
         end
         if not suppressPopup then
@@ -1171,7 +1256,7 @@ function WT:PrintTrainerLookup(query, suppressPopup)
         for pName in pairs(catalog) do table.insert(ordered, pName) end
         table.sort(ordered)
         for _, pName in ipairs(ordered) do
-            PrintProfessionTrainerTiers(pName, catalog)
+            PrintProfessionTrainerTiers(pName, catalog, false, profCaps)
         end
         if not suppressPopup then
             WT:OpenTrainerPinPopup("all")
@@ -1185,7 +1270,7 @@ function WT:PrintTrainerLookup(query, suppressPopup)
     table.sort(ordered)
     for _, pName in ipairs(ordered) do
         if string.find(string.lower(pName), q, 1, true) then
-            if PrintProfessionTrainerTiers(pName, catalog) then
+            if PrintProfessionTrainerTiers(pName, catalog, true, profCaps) then
                 hits = hits + 1
             end
         end
@@ -1948,6 +2033,9 @@ function WT:SetWaveTrackerTab(tabId)
     WT.activeTab = (tabId == "matrix") and "matrix" or "checklist"
 
     if WT.activeTab == "matrix" then
+        if NS and type(NS.CloseOtherMatrices) == "function" then
+            NS:CloseOtherMatrices("wave")
+        end
         f:SetSize(710, 575)
         f.checklistPanel:Hide()
         f.matrixPanel:Show()

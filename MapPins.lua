@@ -60,6 +60,25 @@ MP.ZONE_MAP_IDS = {
     ["felwood"]                   = { retail = 77,  classic = 1448, isCity = false },
     ["blackrock depths"]          = { retail = 242, classic = 1428, isCity = false },
     ["redridge mountains"]        = { retail = 49,  classic = 1433, isCity = false },
+    ["tirisfal glades"]           = { retail = 18,  classic = 1420, isCity = false },
+    ["durotar"]                   = { retail = 1,   classic = 1411, isCity = false },
+    ["mulgore"]                   = { retail = 7,   classic = 1412, isCity = false },
+    ["elwynn forest"]             = { retail = 37,  classic = 1429, isCity = false },
+    ["dun morogh"]                = { retail = 27,  classic = 1426, isCity = false },
+    ["teldrassil"]                = { retail = 57,  classic = 1438, isCity = false },
+    ["silverpine forest"]         = { retail = 21,  classic = 1421, isCity = false },
+    ["westfall"]                  = { retail = 52,  classic = 1436, isCity = false },
+    ["duskwood"]                  = { retail = 47,  classic = 1431, isCity = false },
+    ["wetlands"]                  = { retail = 56,  classic = 1437, isCity = false },
+    ["searing gorge"]             = { retail = 32,  classic = 1427, isCity = false },
+    ["badlands"]                  = { retail = 15,  classic = 1418, isCity = false },
+    ["azshara"]                   = { retail = 76,  classic = 1447, isCity = false },
+    ["burning steppes"]           = { retail = 36,  classic = 1428, isCity = false },
+    ["mount hyjal"]               = { retail = 198, classic = 198,  isCity = false },
+    ["zephras isle"]              = { retail = nil, classic = nil,  isCity = false },
+    ["riverglades"]               = { retail = nil, classic = nil,  isCity = false },
+    ["shen'dar village"]          = { retail = nil, classic = nil,  isCity = false },
+    ["shen'dralas"]               = { retail = nil, classic = nil,  isCity = false },
 }
 
 local MINIMAP_RADIUS_OUTDOOR = { [0] = 300, [1] = 240, [2] = 180, [3] = 120, [4] = 80, [5] = 50 }
@@ -984,6 +1003,17 @@ function MP:AnalyzeTrainerEntry(entry, opts)
         overrideIgnored = (type(ov) == "table" and ov.ignored == true) or false,
     }
 
+    local playerCaps = {}
+    if C and type(C.GetPlayerProfessionCaps) == "function" then
+        local okC, cTbl = pcall(C.GetPlayerProfessionCaps)
+        if okC and type(cTbl) == "table" then
+            for k, v in pairs(cTbl) do
+                local ck = CanonicalizeProfName(k)
+                if ck and type(v) == "table" then playerCaps[ck] = v end
+            end
+        end
+    end
+
     local isSecondary = { Cooking = true, Fishing = true, ["First Aid"] = true }
     local seenTierKey = {}
     if type(entry.tiers) == "table" then
@@ -992,45 +1022,50 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                 local tk = tostring(t.profession) .. ":" .. tostring(t.tier)
                 if not seenTierKey[tk] then
                     seenTierKey[tk] = true
-                    local curSkill = tonumber(playerProfs[t.profession])
+                    local cProf = CanonicalizeProfName(t.profession) or t.profession
+                    local capRec = playerCaps[cProf]
+                    local curSkill = (type(capRec) == "table" and tonumber(capRec.rank)) or tonumber(playerProfs[cProf])
+                    local curMaxRank = (type(capRec) == "table" and tonumber(capRec.maxRank)) or 0
                     local minSk = tonumber(t.minSkill) or 0
                     local maxSk = tonumber(t.maxSkill) or 300
-                    local reqLv = GetRequiredLevelForTier(t.profession, t.tier)
+                    local reqLv = GetRequiredLevelForTier(cProf, t.tier)
                     local info = {
-                        profession = t.profession,
+                        profession = cProf,
                         tier = t.tier,
                         minSkill = minSk,
                         maxSkill = maxSk,
                         reqLevel = reqLv,
                         curSkill = curSkill,
+                        curMaxRank = curMaxRank,
                     }
 
                     if curSkill ~= nil then
-                        if curSkill >= maxSk then
+                        -- Suppress already-trained tiers once the player's trained skill cap (maxRank) or skill meets maxSk!
+                        if curSkill >= maxSk or curMaxRank >= maxSk then
                             info.state = "maxed"
-                            info.note = string.format("%s %s — Maxed (%d/%d)", t.profession, t.tier, curSkill, maxSk)
+                            info.note = string.format("%s %s — Already Trained (%d/%d)", cProf, t.tier, curSkill, math.max(curMaxRank, maxSk))
                             table.insert(result.maxedTiers, info)
-                        elseif curSkill >= minSk and playerLevel >= reqLv then
+                        elseif curSkill >= minSk and playerLevel >= reqLv and curMaxRank < maxSk then
                             info.state = "trainable"
-                            info.note = string.format("%s %s — Trainable now! (Skill %d, cap %d)", t.profession, t.tier, curSkill, maxSk)
+                            info.note = string.format("%s %s — Trainable now! (Skill %d/%d -> cap %d)", cProf, t.tier, curSkill, curMaxRank > 0 and curMaxRank or minSk, maxSk)
                             table.insert(result.trainableTiers, info)
                         else
                             info.state = "upcoming"
                             if curSkill < minSk then
-                                info.note = string.format("%s %s — Upcoming (need Skill %d, have %d)", t.profession, t.tier, minSk, curSkill)
+                                info.note = string.format("%s %s — Upcoming (need Skill %d, have %d)", cProf, t.tier, minSk, curSkill)
                             else
-                                info.note = string.format("%s %s — Upcoming (need Lv %d, have Lv %d)", t.profession, t.tier, reqLv, playerLevel)
+                                info.note = string.format("%s %s — Upcoming (need Lv %d, have Lv %d)", cProf, t.tier, reqLv, playerLevel)
                             end
                             table.insert(result.upcomingTiers, info)
                         end
                     else
-                        if t.tier == "Apprentice" and playerLevel >= reqLv and (isSecondary[t.profession] or primaryCount < 2) then
+                        if t.tier == "Apprentice" and playerLevel >= reqLv and (isSecondary[cProf] or primaryCount < 2) then
                             info.state = "learnable_new"
-                            info.note = string.format("%s Apprentice — Can learn new profession (Lv %d+)", t.profession, reqLv)
+                            info.note = string.format("%s Apprentice — Can learn new profession (Lv %d+)", cProf, reqLv)
                             table.insert(result.trainableTiers, info)
                         else
                             info.state = "other"
-                            info.note = string.format("%s %s (Skill %d-%d, Lv %d+)", t.profession, t.tier, minSk, maxSk, reqLv)
+                            info.note = string.format("%s %s (Skill %d-%d, Lv %d+)", cProf, t.tier, minSk, maxSk, reqLv)
                             table.insert(result.otherTiers, info)
                         end
                     end
@@ -1117,6 +1152,9 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                 MP.rangeAlertCooldowns[entry.key] = now
                 MP:ShowTrainerRangeAlert(entry, result)
             end
+        elseif MP.trainerAlertFrame and MP.trainerAlertFrame.IsShown and MP.trainerAlertFrame:IsShown()
+            and MP.trainerAlertFrame.activeEntryKey == entry.key then
+            MP.trainerAlertFrame:Hide()
         end
     end
 
@@ -1317,6 +1355,7 @@ function MP:ShowTrainerRangeAlert(entry, analysis)
         f:Hide()
     end)
 
+    f.activeEntryKey = entry.key
     f:Show()
     f:Raise()
 end

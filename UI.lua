@@ -37,9 +37,11 @@ local function PrintHelp()
     NS:Print("|cffffd100/he mode|r - Toggle Multi-Alt Mode (Round-Robin Split vs Priority)")
     NS:Print("|cffffd100/he name|r - Generate IllusoryBias derivative name for current class/profs")
     NS:Print("|cffffd100/hordeship|r [AltName | next | boe] - Stage up to 12 items (bundles all mats for same alt; blocks self-mail)")
-    NS:Print("|cffffd100/he matrices|r - Open Matrices Hub (Recipe Matrix, Bag Upgrade Priority Matrix, Waves & Phases, Wealth Ledger)")
+    NS:Print("|cffffd100/he matrices|r - Open Matrices Hub (Vendor, Trainer/Quest, Master Prof, Bags, Waves & Wealth)")
     NS:Print("|cffffd100/he recipes|r [matrix] - Inspect bag recipes by learnable status or open Zone-by-Character Recipe Matrix")
-    NS:Print("|cffffd100/he recipematrix|r - Open Zone-by-Character Unlearned Recipe Matrix (Phase bar-graph view)")
+    NS:Print("|cffffd100/he recipematrix|r - Open Zone-by-Character Unlearned Vendor Recipe Matrix")
+    NS:Print("|cffffd100/he tqmatrix|r - Open Trainer & Quest Recipe Matrix (trainers, Cooking/First Aid & spec quests)")
+    NS:Print("|cffffd100/he mastermatrix|r [prof] - Open Master Profession Completionism Matrix (Vendors + Trainers + Quests + Drops)")
     NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagstatus|r) - Open Bag Upgrade Priority Matrix (Phase bar-graph view)")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r - Sort bank or bag containers")
@@ -271,6 +273,18 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 NS.VendorRecipeAlert:OpenRecipeMatrix()
             else
                 NS:Print("|cffff9900VendorRecipeAlert module is not loaded.|r")
+            end
+        elseif cmd == "tqmatrix" or cmd == "trainerquest" or cmd == "questmatrix" or cmd == "tq" then
+            if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleTrainerQuestMatrix then
+                NS.ProfessionMatrices:ToggleTrainerQuestMatrix(rest ~= "" and rest or nil)
+            else
+                NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
+            end
+        elseif cmd == "mastermatrix" or cmd == "profmatrix" or cmd == "completionmatrix" or cmd == "masterprof" then
+            if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleMasterMatrix then
+                NS.ProfessionMatrices:ToggleMasterMatrix(rest ~= "" and rest or nil)
+            else
+                NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
             end
         elseif cmd == "mcmail" or cmd == "mastercraftmail" then
             if NS.HandleMastercraftMailCommand then
@@ -1120,7 +1134,7 @@ function NS:OpenMatricesHub()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
-        f:SetSize(468, 336)
+        f:SetSize(486, 452)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 28)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(132)
@@ -1174,12 +1188,32 @@ function NS:OpenMatricesHub()
 
         local entries = {
             {
-                title = "Training / Unlearned Recipe Matrix (Zone by Character)",
+                title = "Master Profession Completionism Matrix (All 4 Sources)",
+                desc  = "Vendors + Trainers + Quests + Drops completionism by profession & roster.",
+                btn   = "Open Master",
+                fn    = function()
+                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenMasterMatrix then
+                        NS.ProfessionMatrices:OpenMasterMatrix()
+                    end
+                end,
+            },
+            {
+                title = "Vendor Unlearned Recipe Matrix (Zone by Character)",
                 desc  = "Bar-graph progress by zone & character with proximity vendor sightings.",
-                btn   = "Open Recipes",
+                btn   = "Open Vendors",
                 fn    = function()
                     if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
                         NS.VendorRecipeAlert:OpenRecipeMatrix()
+                    end
+                end,
+            },
+            {
+                title = "Trainer & Quest Recipe Matrix",
+                desc  = "Faction-separated trainers, Cooking/First Aid quests & WoW Forever quests.",
+                btn   = "Open Tr/Qst",
+                fn    = function()
+                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenTrainerQuestMatrix then
+                        NS.ProfessionMatrices:OpenTrainerQuestMatrix()
                     end
                 end,
             },
@@ -1334,11 +1368,21 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             { label = "AddOn Options",          fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
             { label = "Questie & Wave Sync",    fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end end },
             { label = "Matrices Hub",           fn = function() if NS.ToggleMatricesHub then NS:ToggleMatricesHub() end end },
-            { label = "Recipe Matrix",          fn = function()
+            { label = "Master Prof Matrix",     fn = function()
+                if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleMasterMatrix then
+                    NS.ProfessionMatrices:ToggleMasterMatrix()
+                end
+            end },
+            { label = "Vendor Recipe Matrix",   fn = function()
                 if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
                     NS.VendorRecipeAlert:ToggleRecipeMatrix()
                 elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
                     NS.VendorRecipeAlert:OpenRecipeMatrix()
+                end
+            end },
+            { label = "Trainer & Quest Matrix", fn = function()
+                if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleTrainerQuestMatrix then
+                    NS.ProfessionMatrices:ToggleTrainerQuestMatrix()
                 end
             end },
             { label = "Map Pins & Range",       fn = function()

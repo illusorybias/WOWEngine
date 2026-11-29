@@ -1255,3 +1255,80 @@ function C.GetPlayerSubProfessions()
 
     return subs
 end
+
+-- Scan current character's profession ranks AND trained skill caps (rank, maxRank) across primary & secondary profs.
+-- Used to suppress post-training reminders once a tier cap (75/150/225/300) is already trained!
+function C.GetPlayerProfessionCaps()
+    local caps = {}
+    local function recordCap(rawName, rank, maxRank, list)
+        local canon = MatchCanonicalProf(rawName, list)
+        if not canon then return end
+        local r = tonumber(rank) or 1
+        local mr = tonumber(maxRank) or 0
+        if mr < r then
+            if r <= 75 then mr = 75
+            elseif r <= 150 then mr = 150
+            elseif r <= 225 then mr = 225
+            else mr = 300 end
+        end
+        local cur = caps[canon]
+        if not cur or r > cur.rank or mr > cur.maxRank then
+            caps[canon] = { rank = math.max(r, cur and cur.rank or 0), maxRank = math.max(mr, cur and cur.maxRank or 0) }
+        end
+    end
+
+    if GetProfessions and GetProfessionInfo then
+        local okG, p1, p2, arch, fish, cook, fa = pcall(GetProfessions)
+        if okG then
+            for _, idx in ipairs({ p1, p2 }) do
+                if idx then
+                    local ok, name, _, rank, maxRank = pcall(GetProfessionInfo, idx)
+                    if ok and name and not C.IsSecret(name) then
+                        recordCap(name, rank, maxRank, KNOWN_PRIMARY_PROFS)
+                    end
+                end
+            end
+            for _, idx in ipairs({ fish, cook, fa, arch }) do
+                if idx then
+                    local ok, name, _, rank, maxRank = pcall(GetProfessionInfo, idx)
+                    if ok and name and not C.IsSecret(name) then
+                        recordCap(name, rank, maxRank, KNOWN_SUB_PROFS)
+                    end
+                end
+            end
+        end
+    end
+
+    if GetNumSkillLines and GetSkillLineInfo then
+        local okN, num = pcall(GetNumSkillLines)
+        if okN and type(num) == "number" and num > 0 then
+            for i = 1, num do
+                local ok, skillName, isHeader, _, skillRank, _, _, skillMaxRank = pcall(GetSkillLineInfo, i)
+                if ok and not isHeader and skillName and not C.IsSecret(skillName) then
+                    recordCap(skillName, skillRank, skillMaxRank, KNOWN_PRIMARY_PROFS)
+                    recordCap(skillName, skillRank, skillMaxRank, KNOWN_SUB_PROFS)
+                end
+            end
+        end
+    end
+
+    -- Fallback: ensure any profession detected via spellbook has at least an Apprentice (75) cap recorded
+    local allPrim = C.GetPlayerProfessions()
+    for pName, r in pairs(allPrim) do
+        if not caps[pName] then
+            local rn = tonumber(r) or 1
+            local mr = (rn >= 225 and 300) or (rn >= 150 and 225) or (rn >= 75 and 150) or 75
+            caps[pName] = { rank = rn, maxRank = mr }
+        end
+    end
+    local allSub = C.GetPlayerSubProfessions()
+    for sName, r in pairs(allSub) do
+        if not caps[sName] then
+            local rn = tonumber(r) or 1
+            local mr = (rn >= 225 and 300) or (rn >= 150 and 225) or (rn >= 75 and 150) or 75
+            caps[sName] = { rank = rn, maxRank = mr }
+        end
+    end
+
+    return caps
+end
