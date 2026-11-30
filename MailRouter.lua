@@ -2510,6 +2510,10 @@ function MR:StageBoEsOnly()
         return 0
     end
 
+    if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
+        pcall(NS.SuppressMastercraftMailPopup, NS, true, false)
+    end
+
     if SendMailFrame and not SendMailFrame:IsShown() then
         if MailFrameTab_OnClick and MailFrameTab2 then
             pcall(MailFrameTab_OnClick, MailFrameTab2, 2)
@@ -2557,6 +2561,9 @@ function MR:StageBoEsOnly()
         MR.stagedCount = staged
         if SendMailNameEditBox then
             SendMailNameEditBox:SetText(targetRecipient)
+            if SendMailNameEditBox.SetCursorPosition then
+                pcall(SendMailNameEditBox.SetCursorPosition, SendMailNameEditBox, 0)
+            end
         end
         if SendMailSubjectEditBox then
             SendMailSubjectEditBox:SetText("WOWEngine: AH/DE BoEs (" .. staged .. ")")
@@ -2564,10 +2571,17 @@ function MR:StageBoEsOnly()
         if SendMailFrame_CanSend then
             pcall(SendMailFrame_CanSend)
         end
+        if SendMailNameEditBox and SendMailNameEditBox.SetCursorPosition then
+            pcall(SendMailNameEditBox.SetCursorPosition, SendMailNameEditBox, 0)
+        end
         NS:Print(string.format("Staged |cff00ff00%d|r AH / Disenchantable BoE(s) [%s] for |cffffd100%s|r. Click |cff00aeffSend|r.", staged, catUsed, targetRecipient))
     else
         NS:Print("No tradeable AH / Disenchantable BoEs found in bags 0.." .. tostring(maxBags) .. ".")
     end
+    if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
+        pcall(NS.SuppressMastercraftMailPopup, NS, true, true)
+    end
+
     return staged
 end
 
@@ -2634,6 +2648,11 @@ function MR:StageNextBatch(explicitRecipient)
         end
     end
 
+    -- Suppress Mastercraft side frame BEFORE switching cleanly to Send Mail tab (Tab 2)
+    if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
+        pcall(NS.SuppressMastercraftMailPopup, NS, true, false)
+    end
+
     -- Switch cleanly to Send Mail tab (Tab 2)
     if SendMailFrame and not SendMailFrame:IsShown() then
         if MailFrameTab_OnClick and MailFrameTab2 then
@@ -2681,6 +2700,9 @@ function MR:StageNextBatch(explicitRecipient)
                 "Scanned %d bag items across bags 0..%d (0 staged: %d soulbound/protected, %d held by Mastercraft). Run |cffffd100/he testcustom|r to inspect custom rules.",
                 stats.totalScanned, C.GetMaxBagIndex(), stats.skippedBound, stats.skippedMC
             ))
+        end
+        if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
+            pcall(NS.SuppressMastercraftMailPopup, NS, true, true)
         end
         return 0
     end
@@ -2733,12 +2755,18 @@ function MR:StageNextBatch(explicitRecipient)
 
         if SendMailNameEditBox then
             SendMailNameEditBox:SetText(targetRecipient)
+            if SendMailNameEditBox.SetCursorPosition then
+                pcall(SendMailNameEditBox.SetCursorPosition, SendMailNameEditBox, 0)
+            end
         end
         if SendMailSubjectEditBox then
             SendMailSubjectEditBox:SetText("WOWEngine: " .. table.concat(catNames, "+") .. " (" .. staged .. ")")
         end
         if SendMailFrame_CanSend then
             pcall(SendMailFrame_CanSend)
+        end
+        if SendMailNameEditBox and SendMailNameEditBox.SetCursorPosition then
+            pcall(SendMailNameEditBox.SetCursorPosition, SendMailNameEditBox, 0)
         end
 
         local extraNotes = {}
@@ -2768,6 +2796,10 @@ function MR:StageNextBatch(explicitRecipient)
         MR.stagedCount = 0
         MR.pendingRRAdvances = {}
         NS:Print("|cffff9900Could not attach items to mail slots.|r Make sure items are unlocked and tradeable.")
+    end
+
+    if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
+        pcall(NS.SuppressMastercraftMailPopup, NS, true, true)
     end
 
     return staged
