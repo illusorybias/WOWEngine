@@ -1172,7 +1172,7 @@ function MP:AnalyzeTrainerEntry(entry, opts)
             end
         elseif MP.trainerAlertFrame and MP.trainerAlertFrame.IsShown and MP.trainerAlertFrame:IsShown()
             and MP.trainerAlertFrame.activeEntryKey == entry.key then
-            MP.trainerAlertFrame:Hide()
+            MP:DismissCurrentTrainerAlert()
         end
     end
 
@@ -1288,12 +1288,34 @@ function MP:ScanOpenTrainer()
 end
 
 -- ============================================================
--- COMPACT VISUAL GUIDANCE BANNER FOR TRAINERS IN MINIMAP RANGE
+-- COMPACT VISUAL GUIDANCE BANNER FOR TRAINERS / TRACKED NPCS IN MINIMAP RANGE
 -- (100% TOS-compliant: visual guidance + manual waypoint only)
+-- FU-025: Closing/dismissing one card keeps remaining active entries visible until individually muted.
 -- ============================================================
-function MP:ShowTrainerRangeAlert(entry, analysis)
-    if type(entry) ~= "table" or type(analysis) ~= "table" then return end
+MP.activeTrainerAlerts = MP.activeTrainerAlerts or {}
+
+local function RenderTopTrainerAlert()
+    MP.activeTrainerAlerts = type(MP.activeTrainerAlerts) == "table" and MP.activeTrainerAlerts or {}
+    for i = #MP.activeTrainerAlerts, 1, -1 do
+        local item = MP.activeTrainerAlerts[i]
+        if type(item) ~= "table" or type(item.entry) ~= "table" or (item.key and MP.mutedKeys[item.key]) then
+            table.remove(MP.activeTrainerAlerts, i)
+        end
+    end
+
     local f = MP.trainerAlertFrame
+    if #MP.activeTrainerAlerts == 0 then
+        if f then
+            f.activeEntryKey = nil
+            f:Hide()
+        end
+        return
+    end
+
+    local top = MP.activeTrainerAlerts[1]
+    local entry = top.entry
+    local analysis = top.analysis or {}
+
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineTrainerRangeAlert", UIParent, template)
@@ -1318,7 +1340,9 @@ function MP:ShowTrainerRangeAlert(entry, analysis)
         local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         closeBtn:SetSize(22, 22)
         closeBtn:SetPoint("TOPRIGHT", -3, -3)
-        closeBtn:SetScript("OnClick", function() f:Hide() end)
+        closeBtn:SetScript("OnClick", function()
+            MP:DismissCurrentTrainerAlert()
+        end)
 
         local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
@@ -1343,19 +1367,24 @@ function MP:ShowTrainerRangeAlert(entry, analysis)
         okBtn:SetSize(84, 22)
         okBtn:SetPoint("BOTTOMRIGHT", -12, 10)
         FitButtonText(okBtn, "Dismiss", 6)
-        okBtn:SetScript("OnClick", function() f:Hide() end)
+        okBtn:SetScript("OnClick", function()
+            MP:DismissCurrentTrainerAlert()
+        end)
 
         MP.trainerAlertFrame = f
     end
 
-    f.title:SetText(string.format("|cff00aeffTrainer Nearby:|r |cffffd100%s|r", tostring(entry.name or "Trainer")))
+    local queueTag = (#MP.activeTrainerAlerts > 1) and string.format(" |cffaaaaaa(1/%d)|r", #MP.activeTrainerAlerts) or ""
+    f.title:SetText(string.format("|cff00aeffTrainer Nearby:|r |cffffd100%s|r%s", tostring(entry.name or "Trainer"), queueTag))
     local lines = {}
-    if #analysis.availableServices > 0 then
+    if type(analysis.availableServices) == "table" and #analysis.availableServices > 0 then
         table.insert(lines, string.format("|cff00ff00%d trainable skill(s) ready|r at %s (%.1f, %.1f)",
             #analysis.availableServices, tostring(entry.zone or ""), tonumber(entry.x) or 0, tonumber(entry.y) or 0))
     end
-    for i = 1, math.min(2, #analysis.trainableTiers) do
-        table.insert(lines, "|cffffd100•|r " .. tostring(analysis.trainableTiers[i].note or ""))
+    if type(analysis.trainableTiers) == "table" then
+        for i = 1, math.min(2, #analysis.trainableTiers) do
+            table.insert(lines, "|cffffd100•|r " .. tostring(analysis.trainableTiers[i].note or ""))
+        end
     end
     if #lines == 0 then
         table.insert(lines, tostring(analysis.summary or "Training available nearby."))
@@ -1369,13 +1398,55 @@ function MP:ShowTrainerRangeAlert(entry, analysis)
         end
     end)
     f.muteBtn:SetScript("OnClick", function()
-        MP.mutedKeys[entry.key] = true
-        f:Hide()
+        MP:MuteCurrentTrainerAlert()
     end)
 
     f.activeEntryKey = entry.key
     f:Show()
     f:Raise()
+end
+
+function MP:DismissCurrentTrainerAlert()
+    if type(MP.activeTrainerAlerts) == "table" and #MP.activeTrainerAlerts > 0 then
+        table.remove(MP.activeTrainerAlerts, 1)
+    end
+    RenderTopTrainerAlert()
+end
+
+function MP:MuteCurrentTrainerAlert()
+    if type(MP.activeTrainerAlerts) == "table" and #MP.activeTrainerAlerts > 0 then
+        local cur = MP.activeTrainerAlerts[1]
+        if type(cur) == "table" and cur.key then
+            MP.mutedKeys[cur.key] = true
+        end
+        table.remove(MP.activeTrainerAlerts, 1)
+    end
+    RenderTopTrainerAlert()
+end
+
+function MP:ShowTrainerRangeAlert(entry, analysis)
+    if type(entry) ~= "table" or type(analysis) ~= "table" then return end
+    if entry.key and MP.mutedKeys[entry.key] then return end
+
+    MP.activeTrainerAlerts = type(MP.activeTrainerAlerts) == "table" and MP.activeTrainerAlerts or {}
+    local updated = false
+    for _, existing in ipairs(MP.activeTrainerAlerts) do
+        if type(existing) == "table" and existing.key == entry.key then
+            existing.entry = entry
+            existing.analysis = analysis
+            updated = true
+            break
+        end
+    end
+    if not updated then
+        table.insert(MP.activeTrainerAlerts, {
+            key = entry.key,
+            entry = entry,
+            analysis = analysis,
+        })
+    end
+
+    RenderTopTrainerAlert()
 end
 
 -- ============================================================

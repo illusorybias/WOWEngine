@@ -11,6 +11,7 @@ VRA.matrixOnlySighted = false
 VRA.matrixLocFilter = "ALL"
 VRA.npcCooldowns = {}
 VRA.mutedNPCs = {}
+VRA.activeAlerts = {}
 VRA.COOLDOWN_SECONDS = 120
 VRA.currentVendor = nil
 
@@ -18,7 +19,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 14
+VRA.CATALOG_REVISION = 15
 
 -- Shared Merchant's Favor Recipe Source of Truth (loaded from FavorCatalogData.lua before VendorRecipeAlert.lua)
 -- Zero Horde/Alliance drift: dynamically stamped with "Durotar Supply and Logistics" or "Azeroth Commerce Authority".
@@ -74,10 +75,11 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [3413] = {
-            npcID = 3413, name = "Sovik", zone = "Orgrimmar", subzone = "Valley of Honor", x = 75.6, y = 25.2, prof = "Engineering",
+            npcID = 3413, name = "Sovik", zone = "Orgrimmar", subzone = "Valley of Honor", isMajorCity = true, x = 75.5, y = 24.9, prof = "Engineering",
             recipes = {
-                { itemID = 10602, spellID = 12614, reqSkill = 210, prof = "Engineering", name = "Schematic: Deadly Scope" },
-                { itemID = 10601, spellID = 12595, reqSkill = 195, prof = "Engineering", name = "Schematic: Mithril Tube" },
+                { itemID = 16046, reqSkill = 260, prof = "Engineering", name = "Schematic: Thorium Widget",  bop = false },
+                { itemID = 16047, reqSkill = 260, prof = "Engineering", name = "Schematic: Thorium Grenade", bop = false },
+                { itemID = 18648, reqSkill = 150, prof = "Engineering", name = "Schematic: Red Firework",    bop = false },
             },
         },
         [3346] = {
@@ -2031,7 +2033,9 @@ function VRA:EnsureAlertFrame()
 
     local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     closeBtn:SetPoint("TOPRIGHT", -3, -3)
-    closeBtn:SetScript("OnClick", function() f:Hide() end)
+    closeBtn:SetScript("OnClick", function()
+        VRA:DismissCurrentAlert()
+    end)
 
     -- Left Column: 3D PlayerModel Portrait Container
     local modelBox = CreateFrame("Frame", nil, f, template)
@@ -2124,11 +2128,7 @@ function VRA:EnsureAlertFrame()
     muteBtn:SetPoint("LEFT", matrixBtn, "RIGHT", 6, 0)
     muteBtn:SetText("Mute NPC")
     muteBtn:SetScript("OnClick", function()
-        if VRA.currentVendor and VRA.currentVendor.npcID then
-            VRA.mutedNPCs[VRA.currentVendor.npcID] = true
-            NS:Print("Muted recipe alerts for |cffffd100" .. tostring(VRA.currentVendor.name or "vendor") .. "|r for this session.")
-        end
-        f:Hide()
+        VRA:MuteCurrentAlert()
     end)
     f.muteBtn = muteBtn
 
@@ -2137,18 +2137,53 @@ function VRA:EnsureAlertFrame()
     return f
 end
 
-function VRA:ShowAlert(vendorData, unlearnedList, unit)
-    if not vendorData or not unlearnedList or #unlearnedList == 0 then return end
-    if WOWEngineDB and WOWEngineDB.vendorRecipeAlertEnabled == false then return end
+local function GetVendorAlertKey(vendorData)
+    if type(vendorData) ~= "table" then return nil end
+    if tonumber(vendorData.npcID) then
+        return tostring(tonumber(vendorData.npcID))
+    end
+    local nm = string.lower(tostring(vendorData.name or "vendor"))
+    local zn = string.lower(tostring(vendorData.zone or ""))
+    return nm .. "::" .. zn
+end
 
-    local f = VRA:EnsureAlertFrame()
+local function IsVendorAlertMuted(vendorData)
+    if type(vendorData) ~= "table" or type(VRA.mutedNPCs) ~= "table" then return false end
+    local nid = tonumber(vendorData.npcID)
+    if nid and VRA.mutedNPCs[nid] then return true end
+    local ak = GetVendorAlertKey(vendorData)
+    if ak and VRA.mutedNPCs[ak] then return true end
+    return false
+end
+
+local function RenderTopActiveAlert(playSound)
+    VRA.activeAlerts = type(VRA.activeAlerts) == "table" and VRA.activeAlerts or {}
+    -- Prune any individually muted entries while preserving all remaining active alerts
+    for i = #VRA.activeAlerts, 1, -1 do
+        local item = VRA.activeAlerts[i]
+        if type(item) ~= "table" or type(item.vendorData) ~= "table" or IsVendorAlertMuted(item.vendorData) then
+            table.remove(VRA.activeAlerts, i)
+        end
+    end
+
+    local f = VRA.frame
+    if #VRA.activeAlerts == 0 then
+        VRA.currentVendor = nil
+        if f and f.Hide then f:Hide() end
+        return
+    end
+
+    f = VRA:EnsureAlertFrame()
+    local top = VRA.activeAlerts[1]
+    local vendorData = top.vendorData
+    local unlearnedList = top.unlearnedList or {}
+    local unit = top.unit
     VRA.currentVendor = vendorData
 
-    f.title:SetText("|cff00aeffUnlearned Recipes:|r |cffffd100" .. tostring(vendorData.name or "Vendor") .. "|r")
-    local locStr = vendorData.zone or "Current Zone"
-    if vendorData.x and vendorData.y then
-        locStr = string.format("%s (%.1f, %.1f)", locStr, vendorData.x, vendorData.y)
-    end
+    local queueTag = (#VRA.activeAlerts > 1) and string.format(" |cffaaaaaa(1/%d)|r", #VRA.activeAlerts) or ""
+    f.title:SetText("|cff00aeffUnlearned Recipes:|r |cffffd100" .. tostring(vendorData.name or "Vendor") .. "|r" .. queueTag)
+    local locStr = VRA.FormatLocationLabel and VRA:FormatLocationLabel(vendorData.subzone, vendorData.zone, vendorData.x, vendorData.y)
+        or (vendorData.zone or "Current Zone")
     f.sub:SetText(string.format("|cff00ff00%d unlearned|r  —  %s", #unlearnedList, locStr))
 
     -- Render 3D PlayerModel (nil-safe across WoW Forever 16001, Classic, and Retail)
@@ -2198,9 +2233,62 @@ function VRA:ShowAlert(vendorData, unlearnedList, unit)
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
     end
 
-    PlaySubtleAlertSound()
+    if playSound then
+        PlaySubtleAlertSound()
+    end
     f:Show()
     f:Raise()
+end
+
+function VRA:DismissCurrentAlert()
+    if type(VRA.activeAlerts) == "table" and #VRA.activeAlerts > 0 then
+        table.remove(VRA.activeAlerts, 1)
+    end
+    RenderTopActiveAlert(false)
+end
+
+function VRA:MuteCurrentAlert()
+    local cur = VRA.currentVendor
+    if type(cur) == "table" then
+        local nid = tonumber(cur.npcID)
+        if nid then VRA.mutedNPCs[nid] = true end
+        local ak = GetVendorAlertKey(cur)
+        if ak then VRA.mutedNPCs[ak] = true end
+        NS:Print("Muted alerts for |cffffd100" .. tostring(cur.name or "NPC") .. "|r for this session.")
+    end
+    if type(VRA.activeAlerts) == "table" and #VRA.activeAlerts > 0 then
+        table.remove(VRA.activeAlerts, 1)
+    end
+    RenderTopActiveAlert(false)
+end
+
+function VRA:ShowAlert(vendorData, unlearnedList, unit)
+    if not vendorData or not unlearnedList or #unlearnedList == 0 then return end
+    if WOWEngineDB and WOWEngineDB.vendorRecipeAlertEnabled == false then return end
+    if IsVendorAlertMuted(vendorData) then return end
+
+    VRA.activeAlerts = type(VRA.activeAlerts) == "table" and VRA.activeAlerts or {}
+    local key = GetVendorAlertKey(vendorData)
+    local updated = false
+    for _, existing in ipairs(VRA.activeAlerts) do
+        if type(existing) == "table" and existing.key == key then
+            existing.vendorData = vendorData
+            existing.unlearnedList = unlearnedList
+            existing.unit = unit
+            updated = true
+            break
+        end
+    end
+    if not updated then
+        table.insert(VRA.activeAlerts, {
+            key = key,
+            vendorData = vendorData,
+            unlearnedList = unlearnedList,
+            unit = unit,
+        })
+    end
+
+    RenderTopActiveAlert(not updated)
 end
 
 -- One-time nil-safe migration: purge all non-merchant sightings and unverified unknown recipe tags on catalog revision bump
@@ -2211,7 +2299,9 @@ function VRA:ReconcileCatalogSightings()
 
     local sightings = GetVendorSightingsDB()
     for npcKey, sData in pairs(sightings) do
-        if type(sData) ~= "table" or sData.source ~= "merchant" then
+        local isStaleSovik = (tostring(npcKey) == "3413")
+            or (type(sData) == "table" and (tonumber(sData.npcID) == 3413 or string.lower(tostring(sData.name or "")) == "sovik"))
+        if type(sData) ~= "table" or sData.source ~= "merchant" or isStaleSovik then
             sightings[npcKey] = nil
         end
     end
@@ -2220,7 +2310,12 @@ function VRA:ReconcileCatalogSightings()
         for _, charUnk in pairs(WOWEngineDB.unknownRecipesByChar) do
             if type(charUnk) == "table" then
                 for uKey, rec in pairs(charUnk) do
-                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true then
+                    local isStaleSovikRec = (type(rec) == "table")
+                        and (tonumber(rec.npcID) == 3413 or string.lower(tostring(rec.vendorName or "")) == "sovik")
+                        and (tonumber(rec.itemID) == 10602 or tonumber(rec.itemID) == 10601
+                            or string.find(string.lower(tostring(rec.name or "")), "deadly scope", 1, true)
+                            or string.find(string.lower(tostring(rec.name or "")), "mithril tube", 1, true))
+                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec then
                         charUnk[uKey] = nil
                     end
                 end

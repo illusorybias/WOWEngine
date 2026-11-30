@@ -521,7 +521,7 @@ local mcCachedMailFrame = nil
 local mcCachedHolder = nil
 local mcHookedFrames = {}
 local mcShowHookedFrames = {}
-local mcManualBypass = false
+local manualOverrideShown = false
 local mcSuppressInFlight = false
 local mcMailFrameHooked = false
 
@@ -783,7 +783,7 @@ end
 
 local function EnforceHideMcFrame(frame)
     if mcSuppressInFlight then return end
-    if not IsMastercraftSuppressEnabled() or mcManualBypass then return end
+    if not IsMastercraftSuppressEnabled() or manualOverrideShown then return end
     if type(frame) ~= "table" or IsOwnOrBlizzardMailFrame(frame) then return end
     mcSuppressInFlight = true
     pcall(function()
@@ -811,7 +811,7 @@ local function HookSingleMcFrame(targetFrame)
         end)
         pcall(targetFrame.HookScript, targetFrame, "OnHide", function(self)
             if not mcSuppressInFlight and self == mcCachedMailFrame then
-                mcManualBypass = false
+                manualOverrideShown = false
             end
         end)
     end
@@ -844,7 +844,7 @@ local function HookAndSuppressMastercraftMailFrame(forceRescan)
         HookSingleMcFrame(holder)
     end
 
-    if IsMastercraftSuppressEnabled() and not mcManualBypass then
+    if IsMastercraftSuppressEnabled() and not manualOverrideShown then
         EnforceHideMcFrame(top)
         if holder and holder ~= top then
             EnforceHideMcFrame(holder)
@@ -870,12 +870,12 @@ local function RefreshMcSuppressButtonLabel()
 end
 
 function NS:SuppressMastercraftMailPopup(forceRescan, scheduleFollowups)
-    if not IsMastercraftSuppressEnabled() or mcManualBypass then return false end
+    if not IsMastercraftSuppressEnabled() or manualOverrideShown then return false end
     pcall(HookAndSuppressMastercraftMailFrame, forceRescan ~= false)
     if scheduleFollowups and C_Timer and C_Timer.After then
-        for _, delay in ipairs({ 0.05, 0.15 }) do
+        for _, delay in ipairs({ 0.05, 0.20 }) do
             C_Timer.After(delay, function()
-                if IsMastercraftSuppressEnabled() and not mcManualBypass then
+                if IsMastercraftSuppressEnabled() and not manualOverrideShown then
                     pcall(HookAndSuppressMastercraftMailFrame, true)
                 end
             end)
@@ -890,7 +890,7 @@ function NS:ApplyMastercraftSuppression(enabledOpt)
         WOWEngineDB.suppressMastercraftMailPopup = (enabledOpt == true)
     end
     if IsMastercraftSuppressEnabled() then
-        mcManualBypass = false
+        manualOverrideShown = false
         NS:SuppressMastercraftMailPopup(true, true)
     end
     RefreshMcSuppressButtonLabel()
@@ -912,14 +912,14 @@ function NS:ToggleMastercraftMailPopup()
 
     local isVisible = (top.IsShown and top:IsShown()) or (holder and holder ~= top and holder.IsShown and holder:IsShown())
     if isVisible then
-        mcManualBypass = false
+        manualOverrideShown = false
         mcSuppressInFlight = true
         if holder and holder ~= top then pcall(holder.Hide, holder) end
         pcall(top.Hide, top)
         mcSuppressInFlight = false
         NS:Print("|cffffd100Mastercraft Mail window hidden.|r")
     else
-        mcManualBypass = true
+        manualOverrideShown = true
         pcall(top.Show, top)
         if holder and holder ~= top then pcall(holder.Show, holder) end
         if top.Raise then pcall(top.Raise, top) end
@@ -1205,17 +1205,22 @@ pcall(btnHook.RegisterEvent, btnHook, "MAIL_INBOX_UPDATE")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_SEND_INFO_UPDATE")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_SEND_SUCCESS")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_CLOSED")
+pcall(btnHook.RegisterEvent, btnHook, "BAG_UPDATE")
 pcall(btnHook.RegisterEvent, btnHook, "PLAYER_ENTERING_WORLD")
 btnHook:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" then
-        mcManualBypass = false
+        manualOverrideShown = false
         if IsMastercraftSuppressEnabled() then
             pcall(HookAndSuppressMastercraftMailFrame, true)
         end
     elseif event == "MAIL_CLOSED" then
-        mcManualBypass = false
+        manualOverrideShown = false
         if _G.WOWEngineMailActionBar then
             _G.WOWEngineMailActionBar:Hide()
+        end
+    elseif event == "BAG_UPDATE" then
+        if IsMastercraftSuppressEnabled() and not manualOverrideShown and _G.MailFrame and _G.MailFrame:IsShown() then
+            NS:SuppressMastercraftMailPopup(mcCachedMailFrame == nil, false)
         end
     elseif event == "MAIL_SEND_INFO_UPDATE" then
         if _G.MailFrame and _G.MailFrame:IsShown() then
@@ -1226,14 +1231,14 @@ btnHook:SetScript("OnEvent", function(_, event)
             NS:SuppressMastercraftMailPopup(mcCachedMailFrame == nil, false)
         end
     else
-        mcManualBypass = false
+        manualOverrideShown = false
         pcall(EnsureMailButtons)
         NS:SuppressMastercraftMailPopup(true, false)
         -- Catch Mastercraft mcFrameHolder popups created/shown asynchronously right after MAIL_SHOW
         if C_Timer and C_Timer.After then
-            for _, delay in ipairs({ 0.05, 0.15, 0.5, 1.0 }) do
+            for _, delay in ipairs({ 0.05, 0.20, 0.5, 1.0 }) do
                 C_Timer.After(delay, function()
-                    if IsMastercraftSuppressEnabled() and _G.MailFrame and _G.MailFrame:IsShown() and not mcManualBypass then
+                    if IsMastercraftSuppressEnabled() and _G.MailFrame and _G.MailFrame:IsShown() and not manualOverrideShown then
                         pcall(HookAndSuppressMastercraftMailFrame, true)
                     end
                 end)
