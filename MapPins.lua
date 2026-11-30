@@ -57,6 +57,7 @@ MP.ZONE_MAP_IDS = {
     ["the hinterlands"]           = { retail = 26,  classic = 1425, isCity = false },
     ["the barrens"]               = { retail = 10,  classic = 1413, isCity = false },
     ["northern barrens"]          = { retail = 10,  classic = 1413, isCity = false },
+    ["thousand needles"]          = { retail = 64,  classic = 1441, isCity = false },
     ["felwood"]                   = { retail = 77,  classic = 1448, isCity = false },
     ["blackrock depths"]          = { retail = 242, classic = 1428, isCity = false },
     ["redridge mountains"]        = { retail = 49,  classic = 1433, isCity = false },
@@ -309,9 +310,20 @@ function MP:ResolveZoneMapIDs(zoneName, explicitMapID)
         end
     end
     addCand(explicitMapID)
+    -- Prefer the player's live client uiMapID when currently in this zone (guarantees exact WoW: Forever 1.60.1 coords)
+    if zCanon ~= "" and C_Map and type(C_Map.GetBestMapForUnit) == "function" and type(C_Map.GetMapInfo) == "function" then
+        local okL, liveID = pcall(C_Map.GetBestMapForUnit, "player")
+        if okL and type(liveID) == "number" and liveID > 0 then
+            local okI, lInfo = pcall(C_Map.GetMapInfo, liveID)
+            if okI and type(lInfo) == "table" and type(lInfo.name) == "string" and CanonicalZoneName(lInfo.name) == zCanon then
+                addCand(liveID)
+            end
+        end
+    end
     if meta then
-        addCand(meta.retail)
+        -- Prioritize Classic / WoW: Forever 1.60.1 mapIDs (e.g. Orgrimmar 1454) before Retail IDs (85)
         addCand(meta.classic)
+        addCand(meta.retail)
     end
 
     if C_Map and type(C_Map.GetMapInfo) == "function" then

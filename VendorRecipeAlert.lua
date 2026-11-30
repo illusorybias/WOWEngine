@@ -18,7 +18,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 13
+VRA.CATALOG_REVISION = 14
 
 -- Shared Merchant's Favor Recipe Source of Truth (loaded from FavorCatalogData.lua before VendorRecipeAlert.lua)
 -- Zero Horde/Alliance drift: dynamically stamped with "Durotar Supply and Logistics" or "Azeroth Commerce Authority".
@@ -53,9 +53,9 @@ end
 
 VRA.VENDORS_BY_FACTION = {
     Horde = {
-        -- Orgrimmar (All Professions)
+        -- Orgrimmar (All Professions — Classic / WoW: Forever 1.60.1 mapID 1454 coordinates)
         [3348] = {
-            npcID = 3348, name = "Kor'geld", zone = "Orgrimmar", subzone = "The Drag", x = 56.1, y = 34.1, prof = "Alchemy",
+            npcID = 3348, name = "Kor'geld", zone = "Orgrimmar", subzone = "The Drag", x = 56.2, y = 34.2, prof = "Alchemy",
             recipes = {
                 { itemID = 5642,  spellID = 6624,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion" },
                 { itemID = 13478, spellID = 17555, reqSkill = 265, prof = "Alchemy", name = "Recipe: Elixir of Superior Defense" },
@@ -94,14 +94,14 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [3400] = {
-            npcID = 3400, name = "Xen'to", zone = "Orgrimmar", subzone = "The Drag", x = 57.6, y = 52.9, prof = "Cooking",
+            npcID = 3400, name = "Xen'to", zone = "Orgrimmar", subzone = "The Drag", x = 57.5, y = 53.2, prof = "Cooking",
             recipes = {
                 { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish" },
                 { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight" },
             },
         },
         [3333] = {
-            npcID = 3333, name = "Shankys", zone = "Orgrimmar", subzone = "Valley of Honor", x = 66.6, y = 41.6, prof = "Cooking",
+            npcID = 3333, name = "Shankys", zone = "Orgrimmar", subzone = "Valley of Honor", x = 69.4, y = 29.0, prof = "Cooking",
             recipes = {
                 { itemID = 6368,  spellID = 7827,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Rainbow Fin Albacore" },
                 { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout" },
@@ -201,9 +201,9 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         ["town:horde:zargh"] = {
-            npcID = nil, name = "Zargh", zone = "The Barrens", subzone = "The Crossroads", x = 52.6, y = 29.9, prof = "Cooking",
+            npcID = nil, name = "Zargh", zone = "The Barrens", subzone = "The Crossroads", isMajorCity = false, x = 52.6, y = 29.8, prof = "Cooking",
             recipes = {
-                { itemID = 5484, reqSkill = 35,  prof = "Cooking", name = "Recipe: Roasted Kodo Meat" },
+                { itemID = 3734,  reqSkill = 125, prof = "Cooking", name = "Recipe: Hot Lion Chops" },
             },
         },
         ["town:horde:mooranta"] = {
@@ -271,9 +271,12 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         ["town:horde:keena"] = {
-            npcID = nil, name = "Keena", zone = "Arathi Highlands", subzone = "Hammerfall", x = 74.0, y = 32.7, prof = "Cooking",
+            npcID = nil, name = "Keena", zone = "Arathi Highlands", subzone = "Hammerfall", isMajorCity = false, x = 74.0, y = 32.7, prof = "Cooking / Enchanting / Leatherworking",
             recipes = {
-                { itemID = 5489,  reqSkill = 130, prof = "Cooking", name = "Recipe: Raptor Punch" },
+                { itemID = 3682,  reqSkill = 130, prof = "Cooking",        name = "Recipe: Curiously Tasty Omelet",              bop = false },
+                { itemID = 12232, reqSkill = 175, prof = "Cooking",        name = "Recipe: Roast Raptor",                        bop = true },
+                { itemID = 11101, reqSkill = 170, prof = "Enchanting",     name = "Formula: Enchant Bracer - Lesser Deflection", bop = true },
+                { itemID = 5973,  reqSkill = 145, prof = "Leatherworking", name = "Pattern: Barbaric Leggings",                  bop = true },
             },
         },
         ["town:horde:tukk"] = {
@@ -1688,7 +1691,7 @@ function VRA:RecordPassiveRangeVendor(vendorInfo, recipesList, sourceTag)
     end
 end
 
--- Build lowercase vendor-name & catalog recipe-ID lookup indexes
+-- Build lowercase vendor-name & catalog recipe-ID lookup indexes (strictly preserving bop = true flags across shared itemIDs)
 VRA.VENDOR_BY_NAME = {}
 VRA.RECIPE_META_BY_ITEM_ID = {}
 VRA.RECIPE_META_BY_KEY = {}
@@ -1700,9 +1703,26 @@ for npcID, vData in pairs(VRA.VENDOR_RECIPES) do
         if type(vData.recipes) == "table" then
             for _, rec in ipairs(vData.recipes) do
                 if type(rec) == "table" then
-                    if tonumber(rec.itemID) then VRA.RECIPE_META_BY_ITEM_ID[tonumber(rec.itemID)] = rec end
-                    local rk = NormalizeRecipeKey(rec.name)
-                    if rk then VRA.RECIPE_META_BY_KEY[rk] = rec end
+                    local numID = tonumber(rec.itemID)
+                    if numID then
+                        local prevIdMeta = VRA.RECIPE_META_BY_ITEM_ID[numID]
+                        if not prevIdMeta or (rec.bop == true and prevIdMeta.bop ~= true) then
+                            VRA.RECIPE_META_BY_ITEM_ID[numID] = rec
+                        end
+                    end
+                    local fullKey, strippedKey = NormalizeRecipeKey(rec.name)
+                    if fullKey then
+                        local prevKeyMeta = VRA.RECIPE_META_BY_KEY[fullKey]
+                        if not prevKeyMeta or (rec.bop == true and prevKeyMeta.bop ~= true) then
+                            VRA.RECIPE_META_BY_KEY[fullKey] = rec
+                        end
+                    end
+                    if strippedKey and strippedKey ~= "" and strippedKey ~= fullKey then
+                        local prevStripMeta = VRA.RECIPE_META_BY_KEY[strippedKey]
+                        if not prevStripMeta or (rec.bop == true and prevStripMeta.bop ~= true) then
+                            VRA.RECIPE_META_BY_KEY[strippedKey] = rec
+                        end
+                    end
                 end
             end
         end
@@ -3088,15 +3108,16 @@ function VRA:BuildZoneRecipeData(onlySighted)
             if type(rec) == "table" and rec.name then
                 local rKey = NormalizeRecipeKey(rec.name)
                 if rKey then
-                    local catMeta = (tonumber(rec.itemID) and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[tonumber(rec.itemID)])
-                        or (VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[rKey]) or nil
+                    local catMeta = (VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[rKey])
+                        or (tonumber(rec.itemID) and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[tonumber(rec.itemID)]) or nil
                     local effItemID = tonumber(rec.itemID) or (catMeta and tonumber(catMeta.itemID)) or nil
                     local effSpellID = tonumber(rec.spellID) or (catMeta and tonumber(catMeta.spellID)) or nil
                     local effProf = NormalizeProfName(rec.prof or (catMeta and catMeta.prof)) or nil
                     local effReqSkill = tonumber(rec.reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
                     local effRepNote = rec.repNote or (catMeta and catMeta.repNote) or (catVendor and catVendor.repNote) or vData.repNote or nil
                     local effCurrency = rec.currency or (catVendor and catVendor.currency) or vData.currency or nil
-                    local effBoP = (rec.bop == true) or (catMeta and catMeta.bop == true) or false
+                    local effBoP = (rec.bop == true) or (rec.bop ~= false and catMeta and catMeta.bop == true) or false
+                    if effBoP then zObj.hasBoP = true end
                     local dedupKey = (effItemID and (tostring(effItemID) .. "::" .. npcLow)) or (rKey .. "::" .. npcLow)
                     local existing = zObj.recipes[dedupKey] or zObj.recipes[rKey]
                     if not existing then
@@ -3986,6 +4007,18 @@ function VRA:RefreshRecipeMatrix()
                         local sTag = v.sighted and " |cff00ff00[Sighted]|r" or ""
                         GameTooltip:AddLine("  |cff00aeff•|r " .. tostring(v.name or "Vendor") .. xy .. sTag, 0.95, 0.95, 0.95)
                     end
+                    if z.hasBoP then
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("|cffff4444[BoP]|r Contains Bind on Pickup recipe(s) — buy on crafter only:", 1.0, 0.45, 0.45)
+                        local shownBoP = 0
+                        for _, rk in ipairs(z.recipeOrder or {}) do
+                            local rItem = z.recipes and z.recipes[rk]
+                            if type(rItem) == "table" and rItem.bop == true and shownBoP < 6 then
+                                shownBoP = shownBoP + 1
+                                GameTooltip:AddLine("  |cffff4444[BoP]|r " .. tostring(rItem.name) .. (rItem.prof and (" (" .. tostring(rItem.prof) .. ")") or ""), 1.0, 0.80, 0.80)
+                            end
+                        end
+                    end
                     GameTooltip:AddLine(" ")
                     GameTooltip:AddLine("Click to pin vendor in Trainer Locator (visual guidance).", 0.25, 0.95, 0.45)
                     GameTooltip:Show()
@@ -4034,11 +4067,12 @@ function VRA:RefreshRecipeMatrix()
             end
 
             local sightBadge = zObj.hasSighted and " |cff00ff00[Sighted]|r" or ""
+            local bopHubBadge = zObj.hasBoP and " |cffff4444[BoP]|r" or ""
             local locHead = zObj.displayLocation or zObj.zone or "Unknown Zone"
             local pv = zObj.primaryVendor
             local coordTag = (pv and pv.x and pv.y) and string.format("(%.1f, %.1f) • ", tonumber(pv.x) or 0, tonumber(pv.y) or 0) or ""
             row.zTxt:SetText("|cffffd100" .. tostring(locHead) .. "|r" .. sightBadge)
-            row.vTxt:SetText(string.format("|cffaaaaaa%s%d vendor(s) • %d recipe(s)|r", coordTag, zObj.vendorCount or 0, #zObj.recipeOrder))
+            row.vTxt:SetText(string.format("|cffaaaaaa%s%d vendor(s) • %d recipe(s)|r%s", coordTag, zObj.vendorCount or 0, #zObj.recipeOrder, bopHubBadge))
 
             for col = 1, 4 do
                 if pageChars[col] then
@@ -4069,6 +4103,256 @@ function VRA:RefreshRecipeMatrix()
     f.footSummary:SetText(string.format("|cff00aeff%d Hubs|r (%d Sighted) • |cffffd100%d Unlearned|r (%s)", rowUsed, sightedZoneCount, totalUnlearnedVisible, VRA:GetLocationFilterDisplayLabel(activeLocFilter)))
 end
 
+-- ============================================================
+-- FU-024: MERCHANT BoP BADGE & UNLEARNED-PROFESSION CONFIRMATION PROMPT
+-- 100% Blizzard TOS Compliant: visual overlay + manual StaticPopupDialogs confirmation only.
+-- Zero protected function hooks, zero automated BuyMerchantItem(), zero /run or /script.
+-- ============================================================
+VRA.merchantBoPUnlockedSlots = VRA.merchantBoPUnlockedSlots or {}
+VRA.merchantBoPOverlays = VRA.merchantBoPOverlays or {}
+VRA.merchantHooksInstalled = VRA.merchantHooksInstalled or false
+
+if type(StaticPopupDialogs) == "table" then
+    StaticPopupDialogs["WOWENGINE_CONFIRM_BOP_UNLEARNED_RECIPE"] = {
+        text = "|cffff4444[BoP Warning — Unlearned Profession]|r\n\n|cffffd100%s|r\n\nThis pattern/recipe is |cffff4444Bind on Pickup (BoP)|r and requires |cff00aeff%s|r, which this character has |cffff4444NOT learned|r.\n\nYou will NOT be able to mail or trade it to an alt.\nUnlock this merchant slot so you can purchase it manually?",
+        button1 = "Unlock Slot",
+        button2 = _G.CANCEL or "Cancel",
+        OnAccept = function(_, data)
+            if type(data) == "table" and tonumber(data.slot) then
+                VRA.merchantBoPUnlockedSlots[tonumber(data.slot)] = true
+                if NS and type(NS.Print) == "function" then
+                    NS:Print(string.format("|cffffd100BoP Guard Unlocked:|r %s unlocked for this merchant visit — right-click the item again to purchase manually.", tostring(data.name or "Recipe")))
+                end
+                pcall(VRA.UpdateMerchantBoPOverlays, VRA)
+            end
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+    }
+end
+
+local function HideAllMerchantBoPOverlays()
+    for _, ov in pairs(VRA.merchantBoPOverlays) do
+        if type(ov) == "table" then
+            if ov.badge and ov.badge.Hide then ov.badge:Hide() end
+            if ov.guard and ov.guard.Hide then ov.guard:Hide() end
+        end
+    end
+end
+
+local function EnsureMerchantSlotOverlay(btnIndex, itemBtn)
+    local ov = VRA.merchantBoPOverlays[btnIndex]
+    if ov and ov.parent == itemBtn then return ov end
+
+    -- Corner BoP Badge (visible on every BoP recipe/pattern slot; respects Default & Standard WoW themes)
+    local badge = CreateFrame("Frame", nil, itemBtn)
+    badge:SetSize(28, 13)
+    badge:SetPoint("TOPLEFT", itemBtn, "TOPLEFT", 1, -1)
+    if badge.SetFrameLevel and itemBtn.GetFrameLevel then
+        pcall(badge.SetFrameLevel, badge, (itemBtn:GetFrameLevel() or 5) + 6)
+    end
+    local bBg = badge:CreateTexture(nil, "BACKGROUND")
+    bBg:SetAllPoints(badge)
+    if bBg.SetColorTexture then bBg:SetColorTexture(0.05, 0.08, 0.16, 0.90) end
+    local bTxt = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    bTxt:SetAllPoints(badge)
+    bTxt:SetJustifyH("CENTER")
+    bTxt:SetJustifyV("MIDDLE")
+    if type(bTxt.SetFont) == "function" then
+        local fPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+        pcall(bTxt.SetFont, bTxt, fPath, 9, "OUTLINE")
+    end
+    bTxt:SetText("|cffff4444BoP|r")
+    badge.bg = bBg
+    badge.txt = bTxt
+    badge:Hide()
+
+    -- Manual Confirmation Guard Overlay (shown ONLY on BoP recipes for UNLEARNED professions; hidden for learned professions)
+    local guard = CreateFrame("Button", nil, itemBtn)
+    guard:SetAllPoints(itemBtn)
+    if guard.SetFrameLevel and itemBtn.GetFrameLevel then
+        pcall(guard.SetFrameLevel, guard, (itemBtn:GetFrameLevel() or 5) + 8)
+    end
+    guard:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local gHL = guard:CreateTexture(nil, "HIGHLIGHT")
+    gHL:SetAllPoints(guard)
+    if gHL.SetColorTexture then gHL:SetColorTexture(1.0, 0.25, 0.25, 0.22) end
+
+    guard:SetScript("OnEnter", function(self)
+        if not GameTooltip or not self._slotIdx then return end
+        GameTooltip:SetOwner(itemBtn, "ANCHOR_RIGHT")
+        if type(GameTooltip.SetMerchantItem) == "function" then
+            pcall(GameTooltip.SetMerchantItem, GameTooltip, self._slotIdx)
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(string.format("|cffff4444[BoP Warning]|r You have NOT learned |cffffd100%s|r!", tostring(self._reqProf or "this profession")), 1.0, 0.35, 0.35, true)
+        GameTooltip:AddLine("Cannot be mailed or traded to alts. Click to confirm before purchasing.", 1.0, 0.82, 0.25, true)
+        GameTooltip:Show()
+    end)
+    guard:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    guard:SetScript("OnClick", function(self)
+        local slotIdx = self._slotIdx
+        if not slotIdx then return end
+        if IsModifiedClick and IsModifiedClick("CHATLINK") and GetMerchantItemLink then
+            local okL, link = pcall(GetMerchantItemLink, slotIdx)
+            if okL and link and ChatEdit_InsertLink then
+                pcall(ChatEdit_InsertLink, link)
+                return
+            end
+        end
+        local profDesc = tostring(self._reqProf or "Unknown Profession")
+        if tonumber(self._reqSkill) and tonumber(self._reqSkill) > 0 then
+            profDesc = profDesc .. " (" .. tostring(tonumber(self._reqSkill)) .. ")"
+        end
+        if type(StaticPopup_Show) == "function" and type(StaticPopupDialogs) == "table" and StaticPopupDialogs["WOWENGINE_CONFIRM_BOP_UNLEARNED_RECIPE"] then
+            StaticPopup_Show("WOWENGINE_CONFIRM_BOP_UNLEARNED_RECIPE", tostring(self._itemName or "BoP Recipe"), profDesc, {
+                slot = slotIdx,
+                name = self._itemName,
+                prof = self._reqProf,
+            })
+        end
+    end)
+    guard:Hide()
+
+    ov = { parent = itemBtn, badge = badge, guard = guard }
+    VRA.merchantBoPOverlays[btnIndex] = ov
+    return ov
+end
+
+function VRA:UpdateMerchantBoPOverlays()
+    local mf = _G.MerchantFrame
+    if not mf or (mf.IsShown and not mf:IsShown()) or not GetMerchantNumItems then
+        HideAllMerchantBoPOverlays()
+        return
+    end
+    -- Skip Buyback tab (selectedTab == 2)
+    if tonumber(mf.selectedTab) == 2 then
+        HideAllMerchantBoPOverlays()
+        return
+    end
+
+    local okNum, numItems = pcall(GetMerchantNumItems)
+    if not okNum or type(numItems) ~= "number" or numItems <= 0 then
+        HideAllMerchantBoPOverlays()
+        return
+    end
+
+    local perPage = tonumber(_G.MERCHANT_ITEMS_PER_PAGE) or 10
+    local page = tonumber(mf.page) or 1
+    local offset = (page - 1) * perPage
+    local playerProfs = GetPlayerAllProfessions()
+    local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+    local isWoWTheme = (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode() == "wow")
+
+    for i = 1, math.max(12, perPage) do
+        local itemBtn = _G["MerchantItem" .. i .. "ItemButton"]
+        local slotIdx = offset + i
+        if type(itemBtn) == "table" and slotIdx >= 1 and slotIdx <= numItems then
+            local itemName = nil
+            if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+                local okM, info = pcall(C_MerchantFrame.GetItemInfo, slotIdx)
+                if okM and type(info) == "table" then itemName = info.name end
+            elseif GetMerchantItemInfo then
+                local okM, n = pcall(GetMerchantItemInfo, slotIdx)
+                if okM then itemName = n end
+            end
+            local link = GetMerchantItemLink and select(2, pcall(GetMerchantItemLink, slotIdx)) or nil
+            if not itemName and link then itemName = C.ExtractItemName(link) end
+
+            local isRecipe = false
+            if itemName and not C.IsSecret(itemName) then
+                isRecipe = IsRecipeItemName(itemName)
+                if not isRecipe and link then
+                    local _, instType, _, _, _, classID = C.GetItemInfoInstant(link)
+                    if classID == recipeClassID or instType == "Recipe" then
+                        isRecipe = true
+                    end
+                end
+            end
+
+            if isRecipe then
+                local _, reqProf, reqSkill, tipBoP = InspectMerchantSlotTooltip(slotIdx)
+                local itemID = link and C.ExtractItemID(link) or nil
+                local rk = NormalizeRecipeKey(itemName)
+                local catMeta = (rk and VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[rk])
+                    or (itemID and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[itemID]) or nil
+                reqProf = NormalizeProfName(reqProf or (catMeta and catMeta.prof)) or reqProf
+                reqSkill = tonumber(reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
+                local isBoP = (tipBoP == true) or (catMeta and catMeta.bop == true) or false
+
+                if isBoP then
+                    local ov = EnsureMerchantSlotOverlay(i, itemBtn)
+                    if ov.badge and ov.badge.bg and ov.badge.bg.SetColorTexture then
+                        if isWoWTheme then
+                            ov.badge.bg:SetColorTexture(0.14, 0.11, 0.08, 0.92)
+                        else
+                            ov.badge.bg:SetColorTexture(0.04, 0.10, 0.19, 0.94)
+                        end
+                    end
+                    ov.badge:Show()
+
+                    local needsConfirm = (type(reqProf) == "string" and reqProf ~= "")
+                        and (playerProfs[reqProf] == nil)
+                        and (not VRA.merchantBoPUnlockedSlots[slotIdx])
+                    if needsConfirm then
+                        ov.guard._slotIdx = slotIdx
+                        ov.guard._itemName = itemName
+                        ov.guard._reqProf = reqProf
+                        ov.guard._reqSkill = reqSkill
+                        ov.guard:Show()
+                    else
+                        ov.guard:Hide()
+                    end
+                else
+                    local ov = VRA.merchantBoPOverlays[i]
+                    if ov then
+                        if ov.badge then ov.badge:Hide() end
+                        if ov.guard then ov.guard:Hide() end
+                    end
+                end
+            else
+                local ov = VRA.merchantBoPOverlays[i]
+                if ov then
+                    if ov.badge then ov.badge:Hide() end
+                    if ov.guard then ov.guard:Hide() end
+                end
+            end
+        else
+            local ov = VRA.merchantBoPOverlays[i]
+            if ov then
+                if ov.badge then ov.badge:Hide() end
+                if ov.guard then ov.guard:Hide() end
+            end
+        end
+    end
+end
+
+function VRA:EnsureMerchantFrameBoPHooks()
+    if VRA.merchantHooksInstalled or type(hooksecurefunc) ~= "function" then return end
+    VRA.merchantHooksInstalled = true
+    if type(_G.MerchantFrame_Update) == "function" then
+        pcall(hooksecurefunc, "MerchantFrame_Update", function()
+            pcall(VRA.UpdateMerchantBoPOverlays, VRA)
+        end)
+    end
+    if type(_G.MerchantFrame_UpdateMerchantInfo) == "function" then
+        pcall(hooksecurefunc, "MerchantFrame_UpdateMerchantInfo", function()
+            pcall(VRA.UpdateMerchantBoPOverlays, VRA)
+        end)
+    end
+    if NS and NS.Theme and type(NS.Theme.RegisterListener) == "function" then
+        NS.Theme:RegisterListener("MerchantBoPOverlays", function()
+            if _G.MerchantFrame and _G.MerchantFrame.IsShown and _G.MerchantFrame:IsShown() then
+                pcall(VRA.UpdateMerchantBoPOverlays, VRA)
+            end
+        end)
+    end
+end
+
 local vraEvents = CreateFrame("Frame")
 pcall(vraEvents.RegisterEvent, vraEvents, "NAME_PLATE_UNIT_ADDED")
 pcall(vraEvents.RegisterEvent, vraEvents, "UNIT_NAME_UPDATE")
@@ -4076,6 +4360,8 @@ pcall(vraEvents.RegisterEvent, vraEvents, "ZONE_CHANGED_NEW_AREA")
 pcall(vraEvents.RegisterEvent, vraEvents, "UPDATE_MOUSEOVER_UNIT")
 pcall(vraEvents.RegisterEvent, vraEvents, "PLAYER_TARGET_CHANGED")
 pcall(vraEvents.RegisterEvent, vraEvents, "MERCHANT_SHOW")
+pcall(vraEvents.RegisterEvent, vraEvents, "MERCHANT_UPDATE")
+pcall(vraEvents.RegisterEvent, vraEvents, "MERCHANT_CLOSED")
 pcall(vraEvents.RegisterEvent, vraEvents, "TRADE_SKILL_SHOW")
 pcall(vraEvents.RegisterEvent, vraEvents, "TRADE_SKILL_DATA_SOURCE_READY")
 pcall(vraEvents.RegisterEvent, vraEvents, "CRAFT_SHOW")
@@ -4099,8 +4385,19 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
         elseif event == "PLAYER_TARGET_CHANGED" then
             VRA:CheckUnitVendor("target", "target")
         elseif event == "MERCHANT_SHOW" then
+            VRA.merchantBoPUnlockedSlots = {}
+            VRA:EnsureMerchantFrameBoPHooks()
             VRA:ScanOwnedBagAndBankRecipes(false)
             VRA:ScanOpenMerchant()
+            VRA:UpdateMerchantBoPOverlays()
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.1, function() pcall(VRA.UpdateMerchantBoPOverlays, VRA) end)
+            end
+        elseif event == "MERCHANT_UPDATE" then
+            VRA:UpdateMerchantBoPOverlays()
+        elseif event == "MERCHANT_CLOSED" then
+            VRA.merchantBoPUnlockedSlots = {}
+            HideAllMerchantBoPOverlays()
         elseif event == "BAG_UPDATE_DELAYED" then
             VRA:ScanOwnedBagAndBankRecipes(false)
             if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
@@ -4112,6 +4409,7 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
                 VRA:RefreshRecipeMatrix()
             end
         elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+            VRA:EnsureMerchantFrameBoPHooks()
             VRA:ReconcileCatalogSightings()
             VRA:ScanOwnedBagAndBankRecipes(false)
             if C_Timer and C_Timer.After then

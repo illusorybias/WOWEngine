@@ -377,45 +377,60 @@ function WT:AdvanceWave()
     WT:CycleWave(1)
 end
 
--- Structured trainer entries by faction & tier (Apprentice, Journeyman, Expert, Artisan) with Retail & Classic uiMapIDs
+-- Structured trainer/vendor zone mapIDs prioritizing Classic / WoW: Forever (Interface 16001) mapIDs first
 local ZONE_MAP_IDS = {
-    ["Orgrimmar"]        = { retail = 85,  classic = 1454 },
-    ["Thunder Bluff"]    = { retail = 88,  classic = 1456 },
-    ["Undercity"]        = { retail = 90,  classic = 1458 },
-    ["Silvermoon City"]  = { retail = 110, classic = 1954 },
-    ["Stormwind"]        = { retail = 84,  classic = 1453 },
-    ["Ironforge"]        = { retail = 87,  classic = 1455 },
-    ["Darnassus"]        = { retail = 89,  classic = 1457 },
-    ["Exodar"]           = { retail = 103, classic = 1947 },
-    ["Swamp of Sorrows"] = { retail = 51,  classic = 1435 },
-    ["Arathi Highlands"] = { retail = 14,  classic = 1417 },
-    ["Dustwallow Marsh"] = { retail = 70,  classic = 1445 },
-    ["Stranglethorn"]    = { retail = 210, classic = 1434 },
-    ["Feralas"]          = { retail = 69,  classic = 1444 },
-    ["Tanaris"]          = { retail = 71,  classic = 1446 },
-    ["Hinterlands"]      = { retail = 26,  classic = 1425 },
-    ["Stonetalon"]       = { retail = 65,  classic = 1442 },
-    ["The Barrens"]      = { retail = 10,  classic = 1413 },
-    ["Felwood"]            = { retail = 77,  classic = 1448 },
-    ["Blackrock Depths"]   = { retail = 242, classic = 1428 },
-    ["Redridge Mountains"] = { retail = 49,  classic = 1433 },
-    ["Tirisfal Glades"]    = { retail = 18,  classic = 1420 },
-    ["Durotar"]            = { retail = 1,   classic = 1411 },
-    ["Mulgore"]            = { retail = 7,   classic = 1412 },
-    ["Elwynn Forest"]      = { retail = 37,  classic = 1429 },
-    ["Dun Morogh"]         = { retail = 27,  classic = 1426 },
-    ["Teldrassil"]         = { retail = 57,  classic = 1438 },
-    ["Silverpine Forest"]  = { retail = 21,  classic = 1421 },
-    ["Westfall"]           = { retail = 52,  classic = 1436 },
-    ["Duskwood"]           = { retail = 47,  classic = 1431 },
-    ["Wetlands"]           = { retail = 56,  classic = 1437 },
-    ["Searing Gorge"]      = { retail = 32,  classic = 1427 },
-    ["Badlands"]           = { retail = 15,  classic = 1418 },
-    ["Azshara"]            = { retail = 76,  classic = 1447 },
-    ["Mount Hyjal"]        = { retail = 198, classic = 198 },
-    ["Zephras Isle"]       = { retail = nil, classic = nil },
-    ["Riverglades"]        = { retail = nil, classic = nil },
-    ["Shen'dar Village"]   = { retail = nil, classic = nil },
+    ["Orgrimmar"]            = { classic = 1454, retail = 85 },
+    ["Thunder Bluff"]        = { classic = 1456, retail = 88 },
+    ["Undercity"]            = { classic = 1458, retail = 90 },
+    ["Silvermoon City"]      = { classic = 1954, retail = 110 },
+    ["Stormwind"]            = { classic = 1453, retail = 84 },
+    ["Stormwind City"]       = { classic = 1453, retail = 84 },
+    ["Ironforge"]            = { classic = 1455, retail = 87 },
+    ["Darnassus"]            = { classic = 1457, retail = 89 },
+    ["Exodar"]               = { classic = 1947, retail = 103 },
+    ["Swamp of Sorrows"]     = { classic = 1435, retail = 51 },
+    ["Arathi Highlands"]     = { classic = 1417, retail = 14 },
+    ["Dustwallow Marsh"]     = { classic = 1445, retail = 70 },
+    ["Stranglethorn"]        = { classic = 1434, retail = 210 },
+    ["Stranglethorn Vale"]   = { classic = 1434, retail = 210 },
+    ["Feralas"]              = { classic = 1444, retail = 69 },
+    ["Tanaris"]              = { classic = 1446, retail = 71 },
+    ["Hinterlands"]          = { classic = 1425, retail = 26 },
+    ["The Hinterlands"]      = { classic = 1425, retail = 26 },
+    ["Stonetalon"]           = { classic = 1442, retail = 65 },
+    ["Stonetalon Mountains"] = { classic = 1442, retail = 65 },
+    ["The Barrens"]          = { classic = 1413, retail = 10 },
+    ["Thousand Needles"]     = { classic = 1441, retail = 64 },
+    ["Ashenvale"]            = { classic = 1440, retail = 63 },
+    ["Hillsbrad Foothills"]  = { classic = 1424, retail = 25 },
+    ["Loch Modan"]           = { classic = 1432, retail = 48 },
+    ["Desolace"]             = { classic = 1443, retail = 66 },
+    ["Moonglade"]            = { classic = 1450, retail = 80 },
+    ["Silithus"]             = { classic = 1451, retail = 81 },
+    ["Winterspring"]         = { classic = 1452, retail = 83 },
+    ["Un'Goro Crater"]       = { classic = 1449, retail = 78 },
+    ["Eastern Plaguelands"]  = { classic = 1423, retail = 23 },
+    ["Felwood"]              = { classic = 1448, retail = 77 },
+    ["Blackrock Depths"]     = { classic = 1428, retail = 242 },
+    ["Burning Steppes"]      = { classic = 1428, retail = 36 },
+    ["Redridge Mountains"]   = { classic = 1433, retail = 49 },
+    ["Tirisfal Glades"]      = { classic = 1420, retail = 18 },
+    ["Durotar"]              = { classic = 1411, retail = 1 },
+    ["Mulgore"]              = { classic = 1412, retail = 7 },
+    ["Elwynn Forest"]        = { classic = 1429, retail = 37 },
+    ["Dun Morogh"]           = { classic = 1426, retail = 27 },
+    ["Teldrassil"]           = { classic = 1438, retail = 57 },
+    ["Silverpine Forest"]    = { classic = 1421, retail = 21 },
+    ["Westfall"]             = { classic = 1436, retail = 52 },
+    ["Duskwood"]             = { classic = 1431, retail = 47 },
+    ["Wetlands"]             = { classic = 1437, retail = 56 },
+    ["Searing Gorge"]        = { classic = 1427, retail = 32 },
+    ["Badlands"]             = { classic = 1418, retail = 15 },
+    ["Azshara"]              = { classic = 1447, retail = 76 },
+    ["Mount Hyjal"]          = { classic = 198,  retail = 198 },
+    ["Zephras Isle"]         = { classic = nil,  retail = nil },
+    ["Riverglades"]          = { classic = nil,  retail = nil },
+    ["Shen'dar Village"]     = { classic = nil,  retail = nil },
 }
 
 local TIER_ORDER = { Apprentice = 1, Journeyman = 2, Expert = 3, Artisan = 4, ["Forever Hub"] = 5 }
@@ -633,22 +648,59 @@ WT.FOREVER_HUB_PINS = {
 }
 
 local function ResolveTrainerMapID(zoneName)
-    local zIds = ZONE_MAP_IDS[zoneName]
+    local cleanZone = tostring(zoneName or "")
+    local stripped = string.match(cleanZone, "^(.-)%s+—")
+    if stripped and stripped ~= "" then
+        cleanZone = stripped
+    end
+    local wantLow = string.lower(C and C.Trim and C.Trim(cleanZone) or cleanZone)
+
+    -- 1. If the player is currently in this exact zone, always use the live client uiMapID (zero offset on WoW: Forever 1.60.1)
+    if wantLow ~= "" and C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo then
+        local okLive, liveID = pcall(C_Map.GetBestMapForUnit, "player")
+        if okLive and type(liveID) == "number" and liveID > 0 then
+            local okInfo, info = pcall(C_Map.GetMapInfo, liveID)
+            if okInfo and type(info) == "table" and type(info.name) == "string" then
+                local liveLow = string.lower(info.name)
+                if liveLow == wantLow or string.find(liveLow, wantLow, 1, true) or string.find(wantLow, liveLow, 1, true) then
+                    return liveID
+                end
+            end
+        end
+    end
+
+    -- 2. Delegate to MapPins zone resolver (prefers Classic/Forever mapIDs like Orgrimmar 1454 over Retail 85)
+    if NS and NS.MapPins and type(NS.MapPins.ResolveZoneMapIDs) == "function" then
+        local okMP, prefID, _, _, verified = pcall(NS.MapPins.ResolveZoneMapIDs, NS.MapPins, cleanZone, nil)
+        if okMP and type(prefID) == "number" and prefID > 0 and verified then
+            return prefID
+        end
+    end
+
+    -- 3. Local table lookup (Classic/Forever ID FIRST, Retail fallback second)
+    local zIds = ZONE_MAP_IDS[cleanZone]
+    if not zIds and wantLow ~= "" then
+        for k, v in pairs(ZONE_MAP_IDS) do
+            if string.lower(k) == wantLow then
+                zIds = v
+                break
+            end
+        end
+    end
     if C_Map and C_Map.GetMapInfo and zIds then
-        local wantLow = string.lower(zoneName or "")
-        for _, candidateID in ipairs({ zIds.retail, zIds.classic }) do
+        for _, candidateID in ipairs({ zIds.classic, zIds.retail }) do
             if candidateID then
                 local ok, info = pcall(C_Map.GetMapInfo, candidateID)
                 if ok and type(info) == "table" and info.name then
-                    if string.find(string.lower(info.name), wantLow, 1, true) then
+                    if string.find(string.lower(info.name), wantLow, 1, true) or string.find(wantLow, string.lower(info.name), 1, true) then
                         return candidateID
                     end
                 end
             end
         end
-        return zIds.retail or zIds.classic
+        return zIds.classic or zIds.retail
     end
-    return zIds and (zIds.retail or zIds.classic) or nil
+    return zIds and (zIds.classic or zIds.retail) or nil
 end
 
 local function GetPlayerMapPositionSafe()
@@ -1227,7 +1279,9 @@ function WT:LocateAndPinTarget(targetInfo)
     end
 
     if x and y then
-        return WT:PlaceMapPin(mapID, x, y, zoneName .. subzone, label, chatPrefix)
+        local pinLabel = (subzone ~= "") and (label .. subzone) or label
+        local pinChat = (subzone ~= "") and (chatPrefix .. " |cffaaaaaa(" .. tostring(targetInfo.subzone) .. ")|r") or chatPrefix
+        return WT:PlaceMapPin(mapID, x, y, zoneName, pinLabel, pinChat)
     end
     NS:Print(string.format("|cffffd100Located:|r %s in |cff00aeff%s%s|r", chatPrefix, zoneName, subzone))
     return true

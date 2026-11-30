@@ -145,13 +145,20 @@ end
 local function IsCatalogBoPRecipe(itemID, itemLink)
     local numID = tonumber(itemID)
     local rawName = itemLink and C.ExtractItemName and C.ExtractItemName(itemLink) or nil
-    local stripped = rawName and string.gsub(string.lower(C.Trim(rawName)), "^[a-z]+:%s*", "") or nil
+    local fullLow = rawName and string.lower(C.Trim(rawName)) or nil
+    local stripped = fullLow and string.gsub(fullLow, "^[a-z]+:%s*", "") or nil
     local VRA = NS and NS.VendorRecipeAlert
     if type(VRA) == "table" then
-        local meta = (numID and type(VRA.RECIPE_META_BY_ITEM_ID) == "table" and VRA.RECIPE_META_BY_ITEM_ID[numID])
+        -- Match exact recipe name key FIRST (handles shared itemIDs where one variant is BoP and another is not)
+        local keyMeta = (fullLow and type(VRA.RECIPE_META_BY_KEY) == "table" and VRA.RECIPE_META_BY_KEY[fullLow])
             or (stripped and type(VRA.RECIPE_META_BY_KEY) == "table" and VRA.RECIPE_META_BY_KEY[stripped])
             or nil
-        if type(meta) == "table" and meta.bop == true then
+        if type(keyMeta) == "table" then
+            if keyMeta.bop == true then return true end
+            if keyMeta.bop == false then return false end
+        end
+        local idMeta = (numID and type(VRA.RECIPE_META_BY_ITEM_ID) == "table" and VRA.RECIPE_META_BY_ITEM_ID[numID]) or nil
+        if type(idMeta) == "table" and idMeta.bop == true then
             return true
         end
     end

@@ -279,7 +279,13 @@ function SP:Init()
 
     local cbSuppressMC = CreateOptCheckbox(panel, "Suppress Mastercraft 'Send materials to an alt' auto-popup at mailbox",
         function() return not (WOWEngineDB and WOWEngineDB.suppressMastercraftMailPopup == false) end,
-        function(v) WOWEngineDB.suppressMastercraftMailPopup = v end,
+        function(v)
+            if NS and type(NS.ApplyMastercraftSuppression) == "function" then
+                NS:ApplyMastercraftSuppression(v)
+            else
+                WOWEngineDB.suppressMastercraftMailPopup = v
+            end
+        end,
         "When enabled, Mastercraft's 'Send materials to an alt' window is auto-hidden on mailbox open so WOWEngine's mail controls stay unobstructed. You can still open Mastercraft's window anytime using the 'Mastercraft Mail' button or /he mcmail.")
     cbSuppressMC:SetPoint("TOPLEFT", cbMailEqBoE, "BOTTOMLEFT", 0, -2)
 

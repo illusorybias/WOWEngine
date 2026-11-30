@@ -1,3 +1,5 @@
-### v1.60.12-beta.14
-- Added non-capital town and outpost recipe vendors—including **The Crossroads** (Tari'qa, Zargh, Mooranta), Ratchet, Camp Taurajo, Freewind Post, Brackenwall Village, Grom'gol, Tarren Mill, Hammerfall, Sentinel Hill, Lakeshire, Darkshire, Southshore, and Refuge Pointe—to the Vendor Recipe Matrix and Master Profession Completionism Matrix.
-- Added a **Location / Town Filter** (`All Locations`, `Major Cities`, `Towns & Outposts`, `The Crossroads`, and regional zones) to the Vendor Recipe Matrix header and captured subzone names on `MERCHANT_SHOW`.
+### v1.60.12-beta.15
+- Fixed Hammerfall vendor Keena (`74.0, 32.7`) recipes (`3682`, `12232` BoP, `11101` BoP, `5973` BoP; removed `Recipe: Raptor Punch` `5489`) and updated The Crossroads vendor Zargh (`52.6, 29.8`) to `Recipe: Hot Lion Chops` (`3734`).
+- Fixed `MasterCrafter` suppress window behavior across open/close and `/reload`.
+- Fixed Orgrimmar vendor map pin coordinates (including `Shankys`).
+- Added explicit BoP badges on BoP patterns/recipes and a manual confirmation prompt when attempting to buy a BoP pattern/recipe for an unlearned profession.

@@ -1581,7 +1581,8 @@ function PM:RefreshTrainerQuestMatrix()
                 end
 
                 local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
-                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. reqTag)
+                local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
+                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. reqTag)
                 row.rProf:SetText("|cff00aeff" .. tostring(rec.prof) .. "|r")
                 local srcBadge = (rec.sourceType == "quest") and "|cffffd100[Q]|r " or "|cff66ccff[T]|r "
                 row.rSrc:SetText(srcBadge .. tostring(rec.npc or ""))
@@ -3137,7 +3138,8 @@ function PM:RefreshReputationMatrix()
                 end
 
                 local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
-                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. reqTag)
+                local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
+                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. reqTag)
                 row.rProf:SetText("|cff00aeff" .. tostring(rec.prof) .. "|r")
 
                 local reqStandLow = string.lower(tostring(rec.repStanding or ""))
