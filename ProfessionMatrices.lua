@@ -16,6 +16,7 @@ PM.repOnlyUnlearned = true
 PM.masterViewMode = "prof" -- "prof" (By Profession + Overview/Drilldown) or "roster" (Across Roster)
 PM.masterSelectedProf = nil
 PM.masterSourceFilter = "ALL" -- "ALL", "vendor", "trainer", "quest", "drop"
+PM.masterLocFilter = "ALL"    -- "ALL", "MAJOR_CITIES", "TOWNS_OUTPOSTS", "SUBZONE:<name>", "ZONE:<name>"
 PM.masterShowDrill = false
 PM.masterCharPage = 1
 PM.profWindowButtons = {}
@@ -567,7 +568,7 @@ function PM:BuildTrainerQuestCatalog()
 end
 
 -- Build Master 4-Source Recipe Catalog grouped by Profession: { [prof] = { recipes = {...}, counts = { vendor, trainer, quest, drop } } }
-function PM:BuildMasterCatalogByProfession()
+function PM:BuildMasterCatalogByProfession(locFilterOpt)
     local byProf = {}
     local seenByProf = {}
     for _, p in ipairs(TRACKED_PROFS) do
@@ -575,22 +576,40 @@ function PM:BuildMasterCatalogByProfession()
         seenByProf[p] = {}
     end
 
+    local VRA = NS and NS.VendorRecipeAlert
+    local activeLoc = tostring(locFilterOpt or "ALL")
+
+    local function matchesLoc(rec)
+        if activeLoc == "" or activeLoc == "ALL" then return true end
+        if VRA and type(VRA.MatchesLocationFilter) == "function" then
+            return VRA:MatchesLocationFilter(activeLoc, rec.zone, rec.subzone)
+        end
+        return true
+    end
+
     local function addRec(rec)
         if type(rec) ~= "table" or not rec.name then return end
         local prof = NormalizeProf(rec.prof)
         if not prof or not byProf[prof] then return end
+        if not matchesLoc(rec) then return end
         local rKey = rec.key or NormalizeRecipeKey(rec.name)
         if not rKey then return end
         local src = rec.sourceType or "vendor"
-        local dedupKey = rKey .. "::" .. src
+        local dedupKey
+        if src == "vendor" and activeLoc ~= "ALL" then
+            local idPart = tonumber(rec.itemID) and tostring(tonumber(rec.itemID)) or rKey
+            local npcPart = string.lower(tostring(rec.npc or ""))
+            dedupKey = idPart .. "::" .. npcPart .. "::" .. src
+        else
+            dedupKey = rKey .. "::" .. src
+        end
         if seenByProf[prof][dedupKey] then return end
         seenByProf[prof][dedupKey] = true
         table.insert(byProf[prof].recipes, rec)
         byProf[prof].counts[src] = (byProf[prof].counts[src] or 0) + 1
     end
 
-    -- 1. Vendors from VendorRecipeAlert (faction-filtered automatically by VRA:BuildZoneRecipeData)
-    local VRA = NS and NS.VendorRecipeAlert
+    -- 1. Vendors from VendorRecipeAlert (faction-filtered automatically by VRA:BuildZoneRecipeData; includes all non-capital towns & outposts)
     if VRA and type(VRA.BuildZoneRecipeData) == "function" then
         local okZ, zones = pcall(VRA.BuildZoneRecipeData, VRA, false)
         if okZ and type(zones) == "table" then
@@ -606,10 +625,13 @@ function PM:BuildMasterCatalogByProfession()
                                 reqSkill = tonumber(r.reqSkill) or 0,
                                 itemID = tonumber(r.itemID),
                                 spellID = tonumber(r.spellID),
+                                bop = (r.bop == true),
+                                faction = r.faction,
                                 sourceType = "vendor",
                                 sourceLabel = "Vendor",
                                 npc = tostring(r.vendorName or "Vendor"),
-                                zone = tostring(zObj.zone or "Azeroth"),
+                                zone = tostring(r.zone or zObj.zone or "Azeroth"),
+                                subzone = r.subzone or zObj.subzone,
                                 mapID = tonumber(r.mapID),
                                 x = tonumber(r.x),
                                 y = tonumber(r.y),
@@ -1629,7 +1651,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
     if not PM.masterFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineMasterProfMatrixFrame", UIParent, template)
-        f:SetSize(768, 554)
+        f:SetSize(816, 560)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(128)
@@ -1639,6 +1661,11 @@ function PM:OpenMasterMatrix(initialProfOpt)
         f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", function(self) self:StartMoving() end)
         f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        f:SetScript("OnHide", function()
+            if NS and NS.VendorRecipeAlert and NS.VendorRecipeAlert.locDropdownMenu and NS.VendorRecipeAlert.locDropdownMenu:IsShown() then
+                NS.VendorRecipeAlert.locDropdownMenu:Hide()
+            end
+        end)
         ApplyBlueGoldBackdrop(f)
 
         if UISpecialFrames then
@@ -1684,9 +1711,9 @@ function PM:OpenMasterMatrix(initialProfOpt)
             })
         end
 
-        -- Top Bar (y = -56): View Toggle + All 4 Sources Drill + All Profs Overview + Roster Pagination (zero overlap)
+        -- Top Bar (y = -56): View Toggle + All 4 Sources Drill + All Profs Overview + Loc Filter + Roster Pagination (zero overlap)
         local viewBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        viewBtn:SetSize(148, 22)
+        viewBtn:SetSize(134, 22)
         viewBtn:SetPoint("TOPLEFT", 14, -56)
         viewBtn:SetScript("OnClick", function()
             PM.masterViewMode = (PM.masterViewMode == "prof") and "roster" or "prof"
@@ -1698,7 +1725,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
         f.viewBtn = viewBtn
 
         local srcFilterBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        srcFilterBtn:SetSize(156, 22)
+        srcFilterBtn:SetSize(142, 22)
         srcFilterBtn:SetPoint("LEFT", viewBtn, "RIGHT", 6, 0)
         srcFilterBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         srcFilterBtn:SetScript("OnClick", function(_, mouseBtn)
@@ -1749,14 +1776,18 @@ function PM:OpenMasterMatrix(initialProfOpt)
         f.srcFilterBtn = srcFilterBtn
 
         local clearSelBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        clearSelBtn:SetSize(148, 22)
+        clearSelBtn:SetSize(124, 22)
         clearSelBtn:SetPoint("LEFT", srcFilterBtn, "RIGHT", 6, 0)
-        FitBtnText(clearSelBtn, "All Profs Overview", 4)
+        FitBtnText(clearSelBtn, "All Profs Overview", 6)
         clearSelBtn:SetScript("OnClick", function()
             PM.masterViewMode = "prof"
             PM.masterSelectedProf = nil
             PM.masterSourceFilter = "ALL"
+            PM.masterLocFilter = "ALL"
             PM.masterShowDrill = false
+            if NS and NS.VendorRecipeAlert and NS.VendorRecipeAlert.locDropdownMenu then
+                NS.VendorRecipeAlert.locDropdownMenu:Hide()
+            end
             if f.scroll and type(f.scroll.SetVerticalScroll) == "function" then
                 pcall(f.scroll.SetVerticalScroll, f.scroll, 0)
             end
@@ -1767,13 +1798,73 @@ function PM:OpenMasterMatrix(initialProfOpt)
             AnchorTooltipOutside(self, PM.masterFrame)
             GameTooltip:ClearLines()
             GameTooltip:AddLine("|cffffd100All Professions Overview|r")
-            GameTooltip:AddLine("Switch to the cross-profession summary showing learned, remaining, and completion % across all professions and all 4 sources.", 0.9, 0.95, 1.0, true)
+            GameTooltip:AddLine("Switch to the cross-profession summary showing learned, remaining, and completion % across all professions, all 4 sources, and all locations.", 0.9, 0.95, 1.0, true)
             GameTooltip:Show()
         end)
         clearSelBtn:SetScript("OnLeave", function()
             if GameTooltip then GameTooltip:Hide() end
         end)
         f.clearSelBtn = clearSelBtn
+
+        local locFilterBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        locFilterBtn:SetSize(160, 22)
+        locFilterBtn:SetPoint("LEFT", clearSelBtn, "RIGHT", 6, 0)
+        locFilterBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        locFilterBtn:SetScript("OnClick", function(self, mouseBtn)
+            local VRA = NS and NS.VendorRecipeAlert
+            if mouseBtn == "RightButton" then
+                local presets = { "ALL", "TOWNS_OUTPOSTS", "SUBZONE:The Crossroads", "MAJOR_CITIES" }
+                local nxt = "ALL"
+                for i, v in ipairs(presets) do
+                    if v == (PM.masterLocFilter or "ALL") then
+                        nxt = presets[(i % #presets) + 1]
+                        break
+                    end
+                end
+                PM.masterLocFilter = nxt
+                if nxt ~= "ALL" and PM.masterViewMode == "prof" then
+                    PM.masterShowDrill = true
+                end
+                if VRA and VRA.locDropdownMenu then VRA.locDropdownMenu:Hide() end
+                PM:RefreshMasterMatrix()
+            elseif VRA and type(VRA.BuildLocationFilterOptions) == "function" and type(VRA.ShowLocationDropdown) == "function" then
+                local allRecs = {}
+                local okAll, fullByProf = pcall(PM.BuildMasterCatalogByProfession, PM, "ALL")
+                if okAll and type(fullByProf) == "table" then
+                    for _, pData in pairs(fullByProf) do
+                        if type(pData) == "table" and type(pData.recipes) == "table" then
+                            for _, r in ipairs(pData.recipes) do table.insert(allRecs, r) end
+                        end
+                    end
+                end
+                local opts = VRA:BuildLocationFilterOptions(allRecs)
+                VRA:ShowLocationDropdown(self, opts, PM.masterLocFilter or "ALL", function(val)
+                    PM.masterLocFilter = val or "ALL"
+                    if PM.masterLocFilter ~= "ALL" and PM.masterViewMode == "prof" then
+                        PM.masterShowDrill = true
+                    end
+                    PM:RefreshMasterMatrix()
+                end)
+            end
+        end)
+        locFilterBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            local VRA = NS and NS.VendorRecipeAlert
+            local lbl = (VRA and type(VRA.GetLocationFilterDisplayLabel) == "function")
+                and VRA:GetLocationFilterDisplayLabel(PM.masterLocFilter or "ALL")
+                or tostring(PM.masterLocFilter or "All Locations")
+            AnchorTooltipOutside(self, PM.masterFrame)
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cff00aeffTown & Zone Location Filter|r")
+            GameTooltip:AddLine("Active: |cffffd100" .. tostring(lbl) .. "|r", 1, 1, 1)
+            GameTooltip:AddLine("Left-Click: Pick All Locations, Major Cities, Towns & Outposts, The Crossroads, or any discovered town/zone.", 0.85, 0.92, 1.0, true)
+            GameTooltip:AddLine("Right-Click: Quick-cycle All -> Towns & Outposts -> The Crossroads -> Major Cities.", 0.75, 0.95, 0.75, true)
+            GameTooltip:Show()
+        end)
+        locFilterBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        f.locFilterBtn = locFilterBtn
 
         local nextAltBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         nextAltBtn:SetSize(58, 22)
@@ -1980,7 +2071,7 @@ function PM:RefreshMasterMatrix()
     local realm, faction = NS:GetContextKeys()
     local playerName = (C and type(C.GetPlayerName) == "function") and C.GetPlayerName() or "Player"
     local playerProfs = GetCharacterAllProfessionsSafe(nil, playerName)
-    local okCat, byProf = pcall(PM.BuildMasterCatalogByProfession, PM)
+    local okCat, byProf = pcall(PM.BuildMasterCatalogByProfession, PM, PM.masterLocFilter or "ALL")
     if not okCat or type(byProf) ~= "table" then byProf = {} end
 
     local activeSrc = PM.masterSourceFilter or "ALL"
@@ -1989,26 +2080,36 @@ function PM:RefreshMasterMatrix()
         PM.masterSourceFilter = "ALL"
     end
 
+    local activeLoc = PM.masterLocFilter or "ALL"
     local isRoster = (PM.masterViewMode == "roster")
-    local isOverview = (not isRoster) and (PM.masterSelectedProf == nil) and (activeSrc == "ALL") and (not PM.masterShowDrill)
+    local isOverview = (not isRoster) and (PM.masterSelectedProf == nil) and (activeSrc == "ALL") and (activeLoc == "ALL") and (not PM.masterShowDrill)
 
     FitBtnText(f.viewBtn, isRoster and "|cff00ff00View: Across Roster|r" or "|cff00aeffView: By Profession|r", 6)
     local srcShortLabels = { ALL = "All 4 Sources", vendor = "Vendors", trainer = "Trainers", quest = "Quests", drop = "Drops" }
     if activeSrc == "ALL" then
         if (not isRoster) and PM.masterShowDrill then
-            FitBtnText(f.srcFilterBtn, "|cff00ff00All 4 Sources [Drill]|r", 4)
+            FitBtnText(f.srcFilterBtn, "|cff00ff00All 4 Sources [Drill]|r", 6)
         else
-            FitBtnText(f.srcFilterBtn, "|cff00ff00Drill: All 4 Sources|r", 4)
+            FitBtnText(f.srcFilterBtn, "|cff00ff00Drill: All 4 Sources|r", 6)
         end
     else
-        FitBtnText(f.srcFilterBtn, "|cffffd100" .. (srcShortLabels[activeSrc] or activeSrc) .. " -> All 4|r", 4)
+        FitBtnText(f.srcFilterBtn, "|cffffd100" .. (srcShortLabels[activeSrc] or activeSrc) .. " -> All 4|r", 6)
     end
 
-    -- Keep All Profs Overview & All 4 Sources always visible in BOTH modes with clear active indicators
+    -- Keep All Profs Overview, All 4 Sources, and Loc Filter always visible with clear active indicators
     if f.srcFilterBtn then f.srcFilterBtn:Show() end
     if f.clearSelBtn then
         f.clearSelBtn:Show()
-        FitBtnText(f.clearSelBtn, isOverview and "|cff00ff00* All Profs Overview|r" or "|cffffd100All Profs Overview|r", 4)
+        FitBtnText(f.clearSelBtn, isOverview and "|cff00ff00* All Profs Overview|r" or "|cffffd100All Profs Overview|r", 6)
+    end
+    if f.locFilterBtn then
+        local VRA = NS and NS.VendorRecipeAlert
+        local locDisp = (VRA and type(VRA.GetLocationFilterDisplayLabel) == "function")
+            and VRA:GetLocationFilterDisplayLabel(activeLoc)
+            or tostring(activeLoc)
+        local locTxt = (activeLoc ~= "ALL") and ("|cff00ff00Loc: " .. locDisp .. "|r") or ("Loc: " .. locDisp)
+        FitBtnText(f.locFilterBtn, locTxt, 6)
+        f.locFilterBtn:Show()
     end
 
     if type(f.colProfBtns) == "table" then
@@ -2469,20 +2570,24 @@ function PM:RefreshMasterMatrix()
                         or (rec.sourceType == "quest" and "|cffffd100[Quest]|r")
                         or "|cffff77cc[Drop]|r"
                     local profPrefix = (PM.masterSelectedProf == nil and rec.prof) and ("|cff88bbff[" .. tostring(rec.prof) .. "]|r ") or ""
-                    local coordStr = (rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""
-                    dRow.txt:SetText(string.format("%s %s|cffffffff%s|r |cffaaaaaa(Req %d)|r  —  |cffffd100%s|r (%s%s)",
-                        srcCol, profPrefix, tostring(rec.name), tonumber(rec.reqSkill) or 0, tostring(rec.npc or "?"), tostring(rec.zone or "?"), coordStr))
+                    local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
+                    local VRA = NS and NS.VendorRecipeAlert
+                    local locFull = (VRA and type(VRA.FormatLocationLabel) == "function")
+                        and VRA:FormatLocationLabel(rec.subzone, rec.zone, rec.x, rec.y)
+                        or (tostring(rec.zone or "?") .. ((rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""))
+                    dRow.txt:SetText(string.format("%s %s|cffffffff%s|r%s |cffaaaaaa(Req %d)|r  —  |cffffd100%s|r (%s)",
+                        srcCol, profPrefix, tostring(rec.name), bopTag, tonumber(rec.reqSkill) or 0, tostring(rec.npc or "?"), locFull))
                     dRow:SetScript("OnClick", function() LocateRecipeTarget(rec) end)
                     dRow:SetScript("OnEnter", function(self)
                         if not GameTooltip then return end
                         AnchorTooltipOutside(self, PM.masterFrame)
                         GameTooltip:ClearLines()
-                        GameTooltip:AddLine("|cff00aeff" .. tostring(rec.name) .. "|r")
+                        GameTooltip:AddLine("|cff00aeff" .. tostring(rec.name) .. "|r" .. bopTag)
                         if rec.prof then
                             GameTooltip:AddLine("Profession: |cffffd100" .. tostring(rec.prof) .. "|r  |  Req Skill: " .. tostring(tonumber(rec.reqSkill) or 0), 0.9, 0.95, 1.0)
                         end
                         GameTooltip:AddLine(string.format("Source: %s — |cffffd100%s|r", tostring(rec.sourceLabel or ""), tostring(rec.npc or "")), 1, 1, 1)
-                        GameTooltip:AddLine("Zone: |cff00aeff" .. tostring(rec.zone or "Azeroth") .. coordStr .. "|r", 0.85, 0.92, 1.0)
+                        GameTooltip:AddLine("Location: |cff00aeff" .. tostring(locFull) .. "|r", 0.85, 0.92, 1.0)
                         if rec.note then GameTooltip:AddLine("Note: " .. tostring(rec.note), 0.85, 0.85, 0.85) end
                         GameTooltip:AddLine("Click to set map pin & highlight in Trainer Locator.", 0.25, 0.95, 0.45)
                         GameTooltip:Show()

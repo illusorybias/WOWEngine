@@ -8,16 +8,17 @@ VRA.matrixFrame = nil
 VRA.matrixCharPage = 1
 VRA.matrixOnlyUnlearned = false
 VRA.matrixOnlySighted = false
+VRA.matrixLocFilter = "ALL"
 VRA.npcCooldowns = {}
 VRA.mutedNPCs = {}
 VRA.COOLDOWN_SECONDS = 120
 VRA.currentVendor = nil
 
 -- Verified Classic / WoW: Forever (Interface 16001) Faction-Separated Vendor Recipe Catalog.
--- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, outdoor zones,
+-- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 12
+VRA.CATALOG_REVISION = 13
 
 -- Shared Merchant's Favor Recipe Source of Truth (loaded from FavorCatalogData.lua before VendorRecipeAlert.lua)
 -- Zero Horde/Alliance drift: dynamically stamped with "Durotar Supply and Logistics" or "Azeroth Commerce Authority".
@@ -184,10 +185,108 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [1146] = {
-            npcID = 1146, name = "Vharr", zone = "Stranglethorn", subzone = "Grom'gol Base Camp", x = 32.4, y = 28.0, prof = "Blacksmithing",
+            npcID = 1146, name = "Vharr", zone = "Stranglethorn Vale", subzone = "Grom'gol Base Camp", x = 32.6, y = 28.0, prof = "Blacksmithing",
             note = "Limited Supply (Grom'gol Base Camp)",
             recipes = {
                 { itemID = 12164, spellID = 15636, reqSkill = 185, prof = "Blacksmithing", name = "Plans: Massive Iron Axe", repNote = "Limited Supply" },
+                { itemID = 3868,                   reqSkill = 200, prof = "Blacksmithing", name = "Plans: Frost Tiger Blade" },
+            },
+        },
+        -- Non-Capital Horde Towns & Outposts (The Crossroads / Camp Taurajo / Freewind Post / Brackenwall / Grom'gol / Tarren Mill / Hammerfall / Bloodvenom Post)
+        ["town:horde:tariqa"] = {
+            npcID = nil, name = "Tari'qa", zone = "The Barrens", subzone = "The Crossroads", x = 51.7, y = 30.1, prof = "Cooking",
+            recipes = {
+                { itemID = 5488, reqSkill = 100, prof = "Cooking", name = "Recipe: Crispy Lizard Tail" },
+                { itemID = 5483, reqSkill = 20,  prof = "Cooking", name = "Recipe: Scorpid Surprise" },
+            },
+        },
+        ["town:horde:zargh"] = {
+            npcID = nil, name = "Zargh", zone = "The Barrens", subzone = "The Crossroads", x = 52.6, y = 29.9, prof = "Cooking",
+            recipes = {
+                { itemID = 5484, reqSkill = 35,  prof = "Cooking", name = "Recipe: Roasted Kodo Meat" },
+            },
+        },
+        ["town:horde:mooranta"] = {
+            npcID = nil, name = "Mooranta", zone = "The Barrens", subzone = "The Crossroads", x = 51.5, y = 29.8, prof = "Leatherworking",
+            recipes = {
+                { itemID = 4293, reqSkill = 85,  prof = "Leatherworking", name = "Pattern: Fine Leather Tunic" },
+                { itemID = 4294, reqSkill = 110, prof = "Leatherworking", name = "Pattern: White Leather Jerkin" },
+            },
+        },
+        ["town:horde:mahnott"] = {
+            npcID = nil, name = "Mahnott", zone = "The Barrens", subzone = "Camp Taurajo", x = 45.1, y = 57.7, prof = "Blacksmithing",
+            recipes = {
+                { itemID = 3608, reqSkill = 130, prof = "Blacksmithing", name = "Plans: Silvered Bronze Shoulders" },
+                { itemID = 3866, reqSkill = 175, prof = "Blacksmithing", name = "Plans: Golden Scale Coif" },
+            },
+        },
+        ["town:horde:yonada"] = {
+            npcID = nil, name = "Yonada", zone = "The Barrens", subzone = "Camp Taurajo", x = 45.0, y = 59.3, prof = "Tailoring",
+            recipes = {
+                { itemID = 7087, reqSkill = 145, prof = "Tailoring", name = "Pattern: Azure Silk Hood" },
+            },
+        },
+        ["town:horde:jandia"] = {
+            npcID = nil, name = "Jandia", zone = "Thousand Needles", subzone = "Freewind Post", x = 46.1, y = 51.5, prof = "Cooking",
+            recipes = {
+                { itemID = 12226, reqSkill = 1,   prof = "Cooking", name = "Recipe: Crispy Bat Wing" },
+            },
+        },
+        ["town:horde:montarr"] = {
+            npcID = nil, name = "Montarr", zone = "Thousand Needles", subzone = "Freewind Post", x = 45.2, y = 50.7, prof = "Alchemy",
+            recipes = {
+                { itemID = 5634,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion" },
+            },
+        },
+        ["town:horde:oggmarr"] = {
+            npcID = nil, name = "Ogg'marr", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.7, y = 31.0, prof = "Cooking",
+            recipes = {
+                { itemID = 20075, reqSkill = 150, prof = "Cooking", name = "Recipe: Heavy Crocolisk Stew" },
+            },
+        },
+        ["town:horde:crazk_sparks"] = {
+            npcID = nil, name = "Crazk Sparks", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 35.2, y = 30.7, prof = "Engineering",
+            recipes = {
+                { itemID = 10607, reqSkill = 250, prof = "Engineering", name = "Schematic: Mithril Mechanical Dragonling" },
+            },
+        },
+        ["town:horde:nerrist"] = {
+            npcID = nil, name = "Nerrist", zone = "Stranglethorn Vale", subzone = "Grom'gol Base Camp", x = 32.7, y = 29.2, prof = "Cooking",
+            recipes = {
+                { itemID = 12231, reqSkill = 175, prof = "Cooking", name = "Recipe: Jungle Stew",  bop = true },
+                { itemID = 12232, reqSkill = 175, prof = "Cooking", name = "Recipe: Roast Raptor", bop = true },
+            },
+        },
+        ["town:horde:christoph_jeffcoat"] = {
+            npcID = nil, name = "Christoph Jeffcoat", zone = "Hillsbrad Foothills", subzone = "Tarren Mill", x = 62.3, y = 19.0, prof = "Cooking",
+            recipes = {
+                { itemID = 3734,  reqSkill = 125, prof = "Cooking", name = "Recipe: Hot Lion Chops" },
+                { itemID = 3736,  reqSkill = 175, prof = "Cooking", name = "Recipe: Soothing Turtle Bisque" },
+            },
+        },
+        ["town:horde:derak_nightfall"] = {
+            npcID = nil, name = "Derak Nightfall", zone = "Hillsbrad Foothills", subzone = "Tarren Mill", x = 63.0, y = 19.4, prof = "Leatherworking",
+            recipes = {
+                { itemID = 4296,  reqSkill = 130, prof = "Leatherworking", name = "Pattern: Hillman's Shoulders" },
+            },
+        },
+        ["town:horde:keena"] = {
+            npcID = nil, name = "Keena", zone = "Arathi Highlands", subzone = "Hammerfall", x = 74.0, y = 32.7, prof = "Cooking",
+            recipes = {
+                { itemID = 5489,  reqSkill = 130, prof = "Cooking", name = "Recipe: Raptor Punch" },
+            },
+        },
+        ["town:horde:tukk"] = {
+            npcID = nil, name = "Tukk", zone = "Arathi Highlands", subzone = "Hammerfall", x = 73.4, y = 34.4, prof = "Cooking",
+            recipes = {
+                { itemID = 4609,  reqSkill = 175, prof = "Cooking", name = "Recipe: Barbecued Buzzard Wing" },
+            },
+        },
+        ["town:horde:bale"] = {
+            npcID = nil, name = "Bale", zone = "Felwood", subzone = "Bloodvenom Post", x = 34.8, y = 53.1, prof = "Alchemy",
+            recipes = {
+                { itemID = 13478, reqSkill = 265, prof = "Alchemy", name = "Recipe: Elixir of Superior Defense", repNote = "Limited Supply" },
+                { itemID = 14634, reqSkill = 200, prof = "Alchemy", name = "Recipe: Frost Oil",                  repNote = "Limited Supply" },
             },
         },
         [8145] = {
@@ -439,16 +538,75 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [843] = {
-            npcID = 843, name = "Gina MacGregor", zone = "Westfall", subzone = "Sentinel Hill", x = 57.6, y = 54.0, prof = "Tailoring",
+            npcID = 843, name = "Gina MacGregor", zone = "Westfall", subzone = "Sentinel Hill", x = 57.6, y = 54.0, prof = "Tailoring & Cooking",
             recipes = {
                 { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag", repNote = "Limited Supply" },
                 { itemID = 6270,  spellID = 7623,  reqSkill = 55,  prof = "Tailoring", name = "Pattern: Blue Linen Vest", repNote = "Limited Supply" },
+                { itemID = 2699,                   reqSkill = 100, prof = "Cooking",   name = "Recipe: Redridge Goulash" },
+                { itemID = 2700,                   reqSkill = 100, prof = "Cooking",   name = "Recipe: Seasoned Wolf Kabob" },
             },
         },
         [272] = {
             npcID = 272, name = "Chef Grual", zone = "Duskwood", subzone = "Darkshire", x = 73.9, y = 43.5, prof = "Cooking",
             recipes = {
                 { itemID = 3682,  spellID = 6415,  reqSkill = 130, prof = "Cooking", name = "Recipe: Curiously Tasty Omelet" },
+            },
+        },
+        -- Non-Capital Alliance Towns & Outposts (Sentinel Hill / Lakeshire / Darkshire / Southshore / Refuge Pointe)
+        ["town:alliance:kriggon_talsone"] = {
+            npcID = nil, name = "Kriggon Talsone", zone = "Westfall", subzone = "Sentinel Hill", x = 36.2, y = 90.1, prof = "Cooking",
+            recipes = {
+                { itemID = 2889,  reqSkill = 75,  prof = "Cooking", name = "Recipe: Westfall Stew" },
+            },
+        },
+        ["town:alliance:amy_davenport"] = {
+            npcID = nil, name = "Amy Davenport", zone = "Redridge Mountains", subzone = "Lakeshire", x = 29.1, y = 47.5, prof = "Cooking",
+            recipes = {
+                { itemID = 3680,  reqSkill = 90,  prof = "Cooking", name = "Recipe: Murloc Fin Soup" },
+                { itemID = 3681,  reqSkill = 120, prof = "Cooking", name = "Recipe: Crocolisk Gumbo" },
+            },
+        },
+        ["town:alliance:gerald_crawley"] = {
+            npcID = nil, name = "Gerald Crawley", zone = "Redridge Mountains", subzone = "Lakeshire", x = 30.9, y = 47.3, prof = "Cooking",
+            recipes = {
+                { itemID = 3683,  reqSkill = 110, prof = "Cooking", name = "Recipe: Gooey Spider Cake" },
+            },
+        },
+        ["town:alliance:kireena"] = {
+            npcID = nil, name = "Kireena", zone = "Duskwood", subzone = "Darkshire", x = 74.0, y = 44.5, prof = "Cooking",
+            recipes = {
+                { itemID = 2700,  reqSkill = 100, prof = "Cooking", name = "Recipe: Seasoned Wolf Kabob" },
+            },
+        },
+        ["town:alliance:bliztik"] = {
+            npcID = nil, name = "Bliztik", zone = "Duskwood", subzone = "Darkshire", x = 18.0, y = 54.4, prof = "Alchemy",
+            recipes = {
+                { itemID = 6054,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion", bop = true },
+                { itemID = 6053,  reqSkill = 100, prof = "Alchemy", name = "Recipe: Holy Protection Potion",   bop = true },
+            },
+        },
+        ["town:alliance:micha_yance"] = {
+            npcID = nil, name = "Micha Yance", zone = "Hillsbrad Foothills", subzone = "Southshore", x = 49.0, y = 55.1, prof = "Cooking",
+            recipes = {
+                { itemID = 3736,  reqSkill = 175, prof = "Cooking", name = "Recipe: Soothing Turtle Bisque" },
+            },
+        },
+        ["town:alliance:nandar_branson"] = {
+            npcID = nil, name = "Nandar Branson", zone = "Hillsbrad Foothills", subzone = "Southshore", x = 50.9, y = 57.1, prof = "Alchemy",
+            recipes = {
+                { itemID = 14634, reqSkill = 200, prof = "Alchemy", name = "Recipe: Frost Oil" },
+            },
+        },
+        ["town:alliance:hammon_karwn"] = {
+            npcID = nil, name = "Hammon Karwn", zone = "Arathi Highlands", subzone = "Refuge Pointe", x = 46.5, y = 47.3, prof = "Cooking",
+            recipes = {
+                { itemID = 5489,  reqSkill = 130, prof = "Cooking", name = "Recipe: Raptor Punch" },
+            },
+        },
+        ["town:alliance:jannos_ironwill"] = {
+            npcID = nil, name = "Jannos Ironwill", zone = "Arathi Highlands", subzone = "Refuge Pointe", x = 46.0, y = 47.7, prof = "Blacksmithing",
+            recipes = {
+                { itemID = 3868,  reqSkill = 200, prof = "Blacksmithing", name = "Plans: Frost Tiger Blade" },
             },
         },
         -- WoW: Forever Alliance Merchant's Favor Camp (Redridge Mountains, Three Corners — Azeroth Commerce Authority)
@@ -498,10 +656,58 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [3537] = {
-            npcID = 3537, name = "Zixil", zone = "Hillsbrad Foothills", x = 53.0, y = 56.0, prof = "Engineering",
+            npcID = 3537, name = "Zixil", zone = "Hillsbrad Foothills", subzone = "Tarren Mill / Southshore Road", x = 53.0, y = 56.0, prof = "Engineering",
             recipes = {
                 { itemID = 6716,  spellID = 8334,  reqSkill = 100, prof = "Engineering",    name = "Schematic: EZ-Thro Dynamite", repNote = "Limited Supply" },
                 { itemID = 18239, spellID = 22711, reqSkill = 200, prof = "Leatherworking", name = "Pattern: Shadowskin Gloves", repNote = "Limited Supply" },
+            },
+        },
+        -- Non-Capital Neutral Towns & Outposts (Ratchet / Booty Bay / Gadgetzan / Everlook / Emerald Sanctuary)
+        ["town:neutral:zizzek"] = {
+            npcID = nil, name = "Zizzek", zone = "The Barrens", subzone = "Ratchet", x = 63.1, y = 38.4, prof = "Engineering",
+            recipes = {
+                { itemID = 14639, reqSkill = 140, prof = "Engineering", name = "Schematic: Minor Recombobulator" },
+                { itemID = 7561,  reqSkill = 165, prof = "Engineering", name = "Schematic: Goblin Jumper Cables" },
+            },
+        },
+        ["town:neutral:kilxx"] = {
+            npcID = nil, name = "Kilxx", zone = "The Barrens", subzone = "Ratchet", x = 62.8, y = 38.2, prof = "Cooking",
+            recipes = {
+                { itemID = 6368,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Loch Frenzy Delight" },
+                { itemID = 6369,  reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish" },
+            },
+        },
+        ["town:neutral:kelsey_yance"] = {
+            npcID = nil, name = "Kelsey Yance", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.2, y = 74.4, prof = "Cooking",
+            recipes = {
+                { itemID = 13940, reqSkill = 225, prof = "Cooking", name = "Recipe: Cooked Glossy Mightfish" },
+                { itemID = 13942, reqSkill = 240, prof = "Cooking", name = "Recipe: Grilled Squid" },
+            },
+        },
+        ["town:neutral:glyx_brewright"] = {
+            npcID = nil, name = "Glyx Brewright", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.0, y = 78.0, prof = "Alchemy",
+            recipes = {
+                { itemID = 6056,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Frost Protection Potion",  repNote = "Limited Supply" },
+                { itemID = 6057,  reqSkill = 190, prof = "Alchemy", name = "Recipe: Nature Protection Potion", repNote = "Limited Supply" },
+            },
+        },
+        ["town:neutral:blizrik_buckshot"] = {
+            npcID = nil, name = "Blizrik Buckshot", zone = "Tanaris", subzone = "Gadgetzan", x = 50.8, y = 27.6, prof = "Engineering",
+            recipes = {
+                { itemID = 10602, reqSkill = 205, prof = "Engineering", name = "Schematic: Deadly Scope", repNote = "Limited Supply" },
+            },
+        },
+        ["town:neutral:xizzer_fizzbolt"] = {
+            npcID = nil, name = "Xizzer Fizzbolt", zone = "Winterspring", subzone = "Everlook", x = 60.8, y = 38.6, prof = "Engineering",
+            recipes = {
+                { itemID = 16046, reqSkill = 275, prof = "Engineering", name = "Schematic: Masterwork Target Dummy",      repNote = "Limited Supply" },
+                { itemID = 16050, reqSkill = 285, prof = "Engineering", name = "Schematic: Delicate Arcanite Converter",  repNote = "Limited Supply" },
+            },
+        },
+        ["town:neutral:malygen"] = {
+            npcID = nil, name = "Malygen", zone = "Felwood", subzone = "Emerald Sanctuary", x = 51.2, y = 82.0, prof = "Alchemy",
+            recipes = {
+                { itemID = 13478, reqSkill = 265, prof = "Alchemy", name = "Recipe: Elixir of Superior Defense", repNote = "Limited Supply" },
             },
         },
         [12022] = {
@@ -555,14 +761,14 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [2626] = {
-            npcID = 2626, name = "Old Man Heming", zone = "Stranglethorn", subzone = "Booty Bay", x = 27.4, y = 77.0, prof = "Fishing",
+            npcID = 2626, name = "Old Man Heming", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 27.4, y = 77.0, prof = "Fishing",
             recipes = {
                 { itemID = 16083, spellID = 7732,  reqSkill = 125, prof = "Fishing", name = "Expert Fishing - The Bass and You" },
             },
         },
         -- Tarnished Undermine Real Vendor (Booty Bay)
         ["real:pix_xizzix"] = {
-            npcID = nil, name = "Pix Xizzix", zone = "Stranglethorn", subzone = "Booty Bay", x = 28.4, y = 75.8, prof = "Alchemy",
+            npcID = nil, name = "Pix Xizzix", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.4, y = 75.8, prof = "Alchemy",
             currency = "50 Tarnished Undermine Real",
             repNote = "Undermine Trader — Endgame Flask Recipes (Tarnished Undermine Real)",
             recipes = {
@@ -613,13 +819,142 @@ VRA.VENDORS_BY_FACTION = {
     },
 }
 
--- Flattened lookup table (preserves full backward compatibility while stamping explicit faction on every entry)
+-- Major capital cities (used to cleanly separate Major Cities vs. Towns & Outposts in location filters)
+VRA.MAJOR_CITIES = {
+    ["orgrimmar"] = true,
+    ["thunder bluff"] = true,
+    ["undercity"] = true,
+    ["stormwind"] = true,
+    ["stormwind city"] = true,
+    ["ironforge"] = true,
+    ["darnassus"] = true,
+}
+
+function VRA:IsMajorCityZone(zoneName)
+    if type(zoneName) ~= "string" or zoneName == "" then return false end
+    local low = string.lower(C and C.Trim and C.Trim(zoneName) or zoneName)
+    return VRA.MAJOR_CITIES[low] == true
+end
+
+function VRA:FormatLocationLabel(subzone, zone, x, y)
+    local z = (type(zone) == "string" and zone ~= "") and zone or "Unknown Zone"
+    local sz = (type(subzone) == "string" and subzone ~= "") and subzone or nil
+    local base = (sz and string.lower(sz) ~= string.lower(z)) and (sz .. " — " .. z) or z
+    local nx, ny = tonumber(x), tonumber(y)
+    if nx and ny then
+        return string.format("%s (%.1f, %.1f)", base, nx, ny)
+    end
+    return base
+end
+
+function VRA:MatchesLocationFilter(filterVal, zone, subzone)
+    local f = tostring(filterVal or "ALL")
+    if f == "" or f == "ALL" then return true end
+    local z = (type(zone) == "string") and zone or ""
+    local sz = (type(subzone) == "string") and subzone or ""
+    if f == "MAJOR_CITIES" then
+        return VRA:IsMajorCityZone(z)
+    elseif f == "TOWNS_OUTPOSTS" then
+        return not VRA:IsMajorCityZone(z)
+    elseif string.sub(f, 1, 8) == "SUBZONE:" then
+        local want = string.lower(string.sub(f, 9))
+        return string.lower(sz) == want or string.lower(z) == want
+    elseif string.sub(f, 1, 5) == "ZONE:" then
+        local want = string.lower(string.sub(f, 6))
+        return string.lower(z) == want
+    end
+    return string.lower(z) == string.lower(f) or string.lower(sz) == string.lower(f)
+end
+
+function VRA:GetLocationFilterDisplayLabel(filterVal)
+    local f = tostring(filterVal or "ALL")
+    if f == "" or f == "ALL" then return "All Locations" end
+    if f == "MAJOR_CITIES" then return "Major Cities" end
+    if f == "TOWNS_OUTPOSTS" then return "Towns & Outposts" end
+    if string.sub(f, 1, 8) == "SUBZONE:" then return string.sub(f, 9) end
+    if string.sub(f, 1, 5) == "ZONE:" then return string.sub(f, 6) end
+    return f
+end
+
+-- Build ordered dynamic Location filter options from any list of records having .zone and optional .subzone
+function VRA:BuildLocationFilterOptions(records)
+    local opts = {
+        { value = "ALL",                    label = "All Locations" },
+        { value = "MAJOR_CITIES",           label = "Major Cities" },
+        { value = "TOWNS_OUTPOSTS",         label = "Towns & Outposts" },
+        { value = "SUBZONE:The Crossroads", label = "The Crossroads" },
+    }
+    local seenZones = {}
+    local seenSubzones = { ["the crossroads"] = true }
+    local zoneList = {}
+    local townList = {}
+
+    if type(records) == "table" then
+        for _, r in ipairs(records) do
+            if type(r) == "table" then
+                local z = (type(r.zone) == "string" and r.zone ~= "") and r.zone or nil
+                local sz = (type(r.subzone) == "string" and r.subzone ~= "") and r.subzone or nil
+                if z then
+                    local zl = string.lower(z)
+                    if not seenZones[zl] then
+                        seenZones[zl] = true
+                        table.insert(zoneList, z)
+                    end
+                end
+                if sz and (not z or string.lower(sz) ~= string.lower(z)) and not VRA:IsMajorCityZone(z) then
+                    local szl = string.lower(sz)
+                    if not seenSubzones[szl] then
+                        seenSubzones[szl] = true
+                        table.insert(townList, { subzone = sz, zone = z })
+                    end
+                end
+            end
+        end
+    end
+
+    table.sort(townList, function(a, b) return string.lower(a.subzone) < string.lower(b.subzone) end)
+    table.sort(zoneList, function(a, b) return string.lower(a) < string.lower(b) end)
+
+    for _, t in ipairs(townList) do
+        local lbl = t.zone and (t.subzone .. " — " .. t.zone) or t.subzone
+        table.insert(opts, { value = "SUBZONE:" .. t.subzone, label = lbl })
+    end
+    for _, z in ipairs(zoneList) do
+        table.insert(opts, { value = "ZONE:" .. z, label = "Zone: " .. z })
+    end
+    return opts
+end
+
+-- Flattened lookup table (stamps explicit faction & deduplicates each vendor's recipes by itemID + npcName)
 VRA.VENDOR_RECIPES = {}
 for facKey, facTbl in pairs(VRA.VENDORS_BY_FACTION) do
     if type(facTbl) == "table" then
         for vKey, vData in pairs(facTbl) do
             if type(vData) == "table" then
                 vData.faction = facKey
+                if type(vData.recipes) == "table" and #vData.recipes > 1 then
+                    local deduped = {}
+                    local seenRec = {}
+                    local npcLow = string.lower(tostring(vData.name or vKey))
+                    for _, rec in ipairs(vData.recipes) do
+                        if type(rec) == "table" then
+                            local idPart = tonumber(rec.itemID) and tostring(tonumber(rec.itemID)) or string.lower(tostring(rec.name or ""))
+                            local dk = idPart .. "::" .. npcLow
+                            if not seenRec[dk] then
+                                seenRec[dk] = rec
+                                table.insert(deduped, rec)
+                            else
+                                -- Enrich existing entry without duplicating
+                                local ex = seenRec[dk]
+                                if rec.bop == true then ex.bop = true end
+                                if rec.spellID and not ex.spellID then ex.spellID = rec.spellID end
+                                if rec.repNote and not ex.repNote then ex.repNote = rec.repNote end
+                                if rec.currency and not ex.currency then ex.currency = rec.currency end
+                            end
+                        end
+                    end
+                    vData.recipes = deduped
+                end
                 VRA.VENDOR_RECIPES[vKey] = vData
             end
         end
@@ -1261,6 +1596,7 @@ local function TagUnknownRecipeForChar(charNameOverride, rec, vendorInfo, verifi
         prof = rec.prof or (prev and prev.prof) or nil,
         reqSkill = tonumber(rec.reqSkill) or (prev and tonumber(prev.reqSkill)) or nil,
         zone = (type(vendorInfo) == "table" and vendorInfo.zone) or (prev and prev.zone) or "Unknown Zone",
+        subzone = (type(vendorInfo) == "table" and type(vendorInfo.subzone) == "string" and vendorInfo.subzone ~= "" and vendorInfo.subzone) or (prev and prev.subzone) or nil,
         vendorName = (type(vendorInfo) == "table" and vendorInfo.name) or (prev and prev.vendorName) or "Vendor",
         npcID = (type(vendorInfo) == "table" and tonumber(vendorInfo.npcID)) or (prev and tonumber(prev.npcID)) or nil,
         x = (type(vendorInfo) == "table" and tonumber(vendorInfo.x)) or (prev and tonumber(prev.x)) or nil,
@@ -1279,6 +1615,9 @@ local function RecordVendorSighting(vendorInfo, recipesList, sourceTag)
     entry.npcID = tonumber(vendorInfo.npcID) or entry.npcID
     entry.name = vendorInfo.name or entry.name or "Vendor"
     entry.zone = vendorInfo.zone or entry.zone or "Unknown Zone"
+    if type(vendorInfo.subzone) == "string" and vendorInfo.subzone ~= "" then
+        entry.subzone = vendorInfo.subzone
+    end
     entry.faction = vendorInfo.faction or entry.faction or "Neutral"
     entry.mapID = vendorInfo.mapID or entry.mapID
     entry.x = tonumber(vendorInfo.x) or entry.x
@@ -2305,18 +2644,36 @@ function VRA:ScanOpenMerchant()
     end
 
     local liveMapID, liveX, liveY, liveZone = GetCurrentZoneAndCoords()
+    local liveSubzone = (type(GetSubZoneText) == "function" and C.SafeStr(GetSubZoneText())) or ""
+    if type(GetRealZoneText) == "function" then
+        local rz = C.SafeStr(GetRealZoneText())
+        if type(rz) == "string" and rz ~= "" then
+            liveZone = rz
+        end
+    end
+    local catMatch = (npcID and VRA.VENDOR_RECIPES[npcID]) or nil
     local vendorName = (UnitName and UnitExists and UnitExists(unit) and C.SafeStr(UnitName(unit)))
-        or (npcID and VRA.VENDOR_RECIPES[npcID] and VRA.VENDOR_RECIPES[npcID].name)
+        or (catMatch and catMatch.name)
         or "Merchant"
+    if not catMatch and type(vendorName) == "string" and type(VRA.VENDOR_BY_NAME) == "table" then
+        local byN = VRA.VENDOR_BY_NAME[string.lower(vendorName)]
+        if type(byN) == "table" and type(byN.data) == "table" then
+            catMatch = byN.data
+        end
+    end
 
     -- Passive read-only verification against static catalog (logs missing/extra/mismatched recipes into WOWEngineDB.VendorAuditLog)
     pcall(VRA.AuditOpenMerchantCatalog, VRA, npcID, vendorName, liveZone, liveMapID, liveX, liveY, allVendorRecipes)
+
+    local effSubzone = (type(liveSubzone) == "string" and liveSubzone ~= "") and liveSubzone
+        or (catMatch and catMatch.subzone) or nil
 
     local vendorInfo = {
         npcID = npcID,
         name = vendorName,
         zone = liveZone,
-        faction = (npcID and VRA.VENDOR_RECIPES[npcID] and VRA.VENDOR_RECIPES[npcID].faction) or playerFaction or "Neutral",
+        subzone = effSubzone,
+        faction = (catMatch and catMatch.faction) or playerFaction or "Neutral",
         mapID = liveMapID,
         x = liveX,
         y = liveY,
@@ -2329,6 +2686,9 @@ function VRA:ScanOpenMerchant()
         end
         if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
             pcall(function() VRA:RefreshRecipeMatrix() end)
+        end
+        if NS.ProfessionMatrices and NS.ProfessionMatrices.masterFrame and NS.ProfessionMatrices.masterFrame:IsShown() then
+            pcall(function() NS.ProfessionMatrices:RefreshMasterMatrix() end)
         end
         if NS.MapPins and type(NS.MapPins.RebuildAndRefreshAll) == "function" then
             pcall(NS.MapPins.RebuildAndRefreshAll, NS.MapPins)
@@ -2503,9 +2863,10 @@ local function CreateRecipeMatrixBar(parent, width, height)
         local d = self.cellData
         AnchorMatrixTooltipOutside(self)
         GameTooltip:ClearLines()
-        GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r", tostring(d.charName or "?"), tostring(d.zoneName or "?")))
+        local locTitle = d.displayLocation or d.zoneName or "?"
+        GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r", tostring(d.charName or "?"), tostring(locTitle)))
         if (tonumber(d.total) or 0) <= 0 then
-            GameTooltip:AddLine("No matching profession recipes in this zone.", 0.78, 0.82, 0.88)
+            GameTooltip:AddLine("No matching profession recipes at this location.", 0.78, 0.82, 0.88)
         else
             local unSc = tonumber(d.unscanned) or 0
             local ownedCnt = tonumber(d.ownedUnlearned) or 0
@@ -2545,7 +2906,8 @@ local function CreateRecipeMatrixBar(parent, width, height)
                         local repCur = item.repNote or item.currency
                         local repPart = (type(repCur) == "string" and repCur ~= "") and (" |cffff9900[" .. repCur .. "]|r") or ""
                         local bopPart = (item.bop == true) and " |cffff4444[BoP]|r" or ""
-                        local locStr = item.vendorName and (" (" .. tostring(item.vendorName) .. (item.x and item.y and string.format(" %.1f,%.1f", tonumber(item.x) or 0, tonumber(item.y) or 0) or "") .. ")") or ""
+                        local locPart = VRA:FormatLocationLabel(item.subzone, item.zone or d.zoneName, item.x, item.y)
+                        local locStr = item.vendorName and (" (" .. tostring(item.vendorName) .. " — " .. locPart .. ")") or (" (" .. locPart .. ")")
                         GameTooltip:AddLine(string.format("  %s%s%s%s%s%s", srcTag, tostring(item.name or "?"), bopPart, skillPart, repPart, locStr), 1, 0.95, 0.75)
                     end
                 end
@@ -2594,6 +2956,7 @@ local function CreateRecipeMatrixBar(parent, width, height)
                 NS.WaveTracker:LocateAndPinTarget({
                     npc = v.name or "Vendor",
                     zone = v.zone or d.zoneName,
+                    subzone = v.subzone or d.subzone,
                     x = v.x,
                     y = v.y,
                     mapID = v.mapID,
@@ -2654,23 +3017,32 @@ local function UpdateRecipeMatrixBar(bar, cellData)
     end
 end
 
--- Aggregate all zone recipe records from curated catalog + proximity/merchant sightings + per-char tagged unknowns
+-- Aggregate all town/zone recipe records from curated catalog + proximity/merchant sightings + per-char tagged unknowns
+-- Groups Major Cities by city and Non-Capital zones by Town/Subzone — Zone so every town/outpost appears cleanly.
 function VRA:BuildZoneRecipeData(onlySighted)
     local _, playerFaction = NS:GetContextKeys()
     local zonesMap = {}
 
-    local function ensureZone(zName)
+    local function ensureZone(zName, subzName)
         local cleanZ = (type(zName) == "string" and zName ~= "") and zName or "Unknown Zone"
-        if not zonesMap[cleanZ] then
-            zonesMap[cleanZ] = {
+        local isCity = VRA:IsMajorCityZone(cleanZ)
+        local cleanSub = (not isCity and type(subzName) == "string" and subzName ~= "" and string.lower(subzName) ~= string.lower(cleanZ))
+            and subzName or nil
+        local bucketKey = cleanSub and (string.lower(cleanZ) .. "::" .. string.lower(cleanSub)) or string.lower(cleanZ)
+        if not zonesMap[bucketKey] then
+            zonesMap[bucketKey] = {
+                bucketKey = bucketKey,
                 zone = cleanZ,
+                subzone = cleanSub,
+                isMajorCity = isCity,
+                displayLocation = cleanSub and (cleanSub .. " — " .. cleanZ) or cleanZ,
                 vendors = {},
                 recipes = {},
                 recipeOrder = {},
                 hasSighted = false,
             }
         end
-        return zonesMap[cleanZ]
+        return zonesMap[bucketKey]
     end
 
     local function ingestVendor(vData, npcID, isSighted)
@@ -2691,7 +3063,10 @@ function VRA:BuildZoneRecipeData(onlySighted)
         local recs = NormalizeEntryRecipesList(vData)
         if #recs == 0 then return end
         local effZone = (catVendor and type(catVendor.zone) == "string" and catVendor.zone ~= "") and catVendor.zone or vData.zone
-        local zObj = ensureZone(effZone)
+        local effSubzone = (type(vData.subzone) == "string" and vData.subzone ~= "" and vData.subzone)
+            or (catVendor and type(catVendor.subzone) == "string" and catVendor.subzone ~= "" and catVendor.subzone)
+            or nil
+        local zObj = ensureZone(effZone, effSubzone)
         if isSighted then zObj.hasSighted = true end
         local vName = tostring((catVendor and catVendor.name) or vData.name or "Vendor")
         local effX = tonumber(vData.x) or (catVendor and tonumber(catVendor.x)) or nil
@@ -2701,11 +3076,14 @@ function VRA:BuildZoneRecipeData(onlySighted)
             npcID = effNpcID or (prevV and prevV.npcID) or nil,
             name = vName,
             zone = zObj.zone,
+            subzone = effSubzone or zObj.subzone or (prevV and prevV.subzone) or nil,
+            faction = effFaction,
             mapID = vData.mapID or (prevV and prevV.mapID) or nil,
             x = effX or (prevV and prevV.x) or nil,
             y = effY or (prevV and prevV.y) or nil,
             sighted = (isSighted or (prevV and prevV.sighted)) and true or false,
         }
+        local npcLow = string.lower(vName)
         for _, rec in ipairs(recs) do
             if type(rec) == "table" and rec.name then
                 local rKey = NormalizeRecipeKey(rec.name)
@@ -2719,16 +3097,21 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     local effRepNote = rec.repNote or (catMeta and catMeta.repNote) or (catVendor and catVendor.repNote) or vData.repNote or nil
                     local effCurrency = rec.currency or (catVendor and catVendor.currency) or vData.currency or nil
                     local effBoP = (rec.bop == true) or (catMeta and catMeta.bop == true) or false
-                    local existing = zObj.recipes[rKey]
+                    local dedupKey = (effItemID and (tostring(effItemID) .. "::" .. npcLow)) or (rKey .. "::" .. npcLow)
+                    local existing = zObj.recipes[dedupKey] or zObj.recipes[rKey]
                     if not existing then
-                        zObj.recipes[rKey] = {
+                        zObj.recipes[dedupKey] = {
                             key = rKey,
+                            dedupKey = dedupKey,
                             name = tostring(rec.name),
                             itemID = effItemID,
                             spellID = effSpellID,
                             prof = effProf,
                             reqSkill = effReqSkill,
                             bop = effBoP,
+                            faction = effFaction,
+                            zone = zObj.zone,
+                            subzone = effSubzone or zObj.subzone,
                             repNote = effRepNote,
                             currency = effCurrency,
                             vendorName = vName,
@@ -2738,7 +3121,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                             y = effY,
                             sighted = isSighted and true or false,
                         }
-                        table.insert(zObj.recipeOrder, rKey)
+                        table.insert(zObj.recipeOrder, dedupKey)
                     else
                         if isSighted then existing.sighted = true end
                         if effBoP then existing.bop = true end
@@ -2748,6 +3131,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                         if effReqSkill and not existing.reqSkill then existing.reqSkill = effReqSkill end
                         if effRepNote and not existing.repNote then existing.repNote = effRepNote end
                         if effCurrency and not existing.currency then existing.currency = effCurrency end
+                        if effSubzone and not existing.subzone then existing.subzone = effSubzone end
                         if effX and not existing.x then existing.x = effX end
                         if effY and not existing.y then existing.y = effY end
                     end
@@ -2783,6 +3167,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                                 npcID = rec.npcID,
                                 name = rec.vendorName or "Sighted Vendor",
                                 zone = rec.zone or "Unknown Zone",
+                                subzone = rec.subzone,
                                 faction = "Neutral",
                                 x = rec.x,
                                 y = rec.y,
@@ -2798,7 +3183,10 @@ function VRA:BuildZoneRecipeData(onlySighted)
     local zoneList = {}
     for _, zObj in pairs(zonesMap) do
         if #zObj.recipeOrder > 0 then
-            table.sort(zObj.recipeOrder)
+            table.sort(zObj.recipeOrder, function(a, b)
+                local ra, rb = zObj.recipes[a], zObj.recipes[b]
+                return string.lower(tostring(ra and ra.name or a)) < string.lower(tostring(rb and rb.name or b))
+            end)
             local vCount = 0
             local firstVendor = nil
             for _, v in pairs(zObj.vendors) do
@@ -2814,12 +3202,16 @@ function VRA:BuildZoneRecipeData(onlySighted)
     end
 
     local _, _, _, liveZone = GetCurrentZoneAndCoords()
+    local liveSub = (type(GetSubZoneText) == "function" and C.SafeStr(GetSubZoneText())) or ""
     table.sort(zoneList, function(a, b)
+        local aSubCur = (liveSub ~= "" and a.subzone and string.lower(a.subzone) == string.lower(liveSub)) and 0 or 1
+        local bSubCur = (liveSub ~= "" and b.subzone and string.lower(b.subzone) == string.lower(liveSub)) and 0 or 1
+        if aSubCur ~= bSubCur then return aSubCur < bSubCur end
         local aCur = (liveZone and a.zone == liveZone) and 0 or 1
         local bCur = (liveZone and b.zone == liveZone) and 0 or 1
         if aCur ~= bCur then return aCur < bCur end
         if a.hasSighted ~= b.hasSighted then return a.hasSighted and not b.hasSighted end
-        return string.lower(a.zone) < string.lower(b.zone)
+        return string.lower(a.displayLocation or a.zone) < string.lower(b.displayLocation or b.zone)
     end)
 
     return zoneList
@@ -2916,6 +3308,111 @@ local function FitHeaderNameFont(fs, coloredText, maxWidth, baseSize)
     end
 end
 
+-- Reusable themed Location dropdown picker (zero UIDropDownMenu taint; respects Default & Standard WoW themes)
+function VRA:ShowLocationDropdown(anchorBtn, options, currentVal, onSelect)
+    if type(anchorBtn) ~= "table" or type(options) ~= "table" then return end
+    local menu = VRA.locDropdownMenu
+    if menu and menu:IsShown() and menu._anchorBtn == anchorBtn then
+        menu:Hide()
+        return
+    end
+    if not menu then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        menu = CreateFrame("Frame", "WOWEngineLocationDropdownMenu", UIParent, template)
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:SetFrameLevel(220)
+        menu:SetClampedToScreen(true)
+        menu:EnableMouse(true)
+        ApplyAlertBackdrop(menu, { kind = "panel" })
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineLocationDropdownMenu")
+        end
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineLocationDropdownScroll", menu, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", menu, "TOPLEFT", 8, -8)
+        scroll:SetPoint("BOTTOMRIGHT", menu, "BOTTOMRIGHT", -28, 8)
+        menu.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(224, 240)
+        scroll:SetScrollChild(child)
+        menu.scrollChild = child
+        menu.rows = {}
+
+        VRA.locDropdownMenu = menu
+    end
+
+    menu._anchorBtn = anchorBtn
+    local visibleRows = math.min(14, math.max(4, #options))
+    local menuH = (visibleRows * 22) + 18
+    menu:SetSize(264, menuH)
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", anchorBtn, "BOTTOMLEFT", 0, -2)
+
+    local child = menu.scrollChild
+    local spec = GetVendorMatrixThemeSpec()
+    local curY = 2
+    for idx, opt in ipairs(options) do
+        local row = menu.rows[idx]
+        if not row then
+            row = CreateFrame("Button", nil, child)
+            row:SetHeight(21)
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(row)
+            row.bg = bg
+            local hl = row:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints(row)
+            if hl.SetColorTexture then hl:SetColorTexture(0.95, 0.72, 0.16, 0.28) end
+            local txt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            txt:SetPoint("LEFT", row, "LEFT", 6, 0)
+            txt:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+            txt:SetJustifyH("LEFT")
+            if txt.SetWordWrap then txt:SetWordWrap(false) end
+            if txt.SetMaxLines then txt:SetMaxLines(1) end
+            row.txt = txt
+            menu.rows[idx] = row
+        end
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+        row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+        local isSel = (tostring(currentVal or "ALL") == tostring(opt.value))
+        if row.bg and row.bg.SetColorTexture then
+            if isSel then
+                local hc = spec.rowHighlightBg or { 0.12, 0.30, 0.56, 0.88 }
+                row.bg:SetColorTexture(hc[1], hc[2], hc[3], hc[4])
+            else
+                local rc = (idx % 2 == 0) and (spec.rowEvenColor or { 0.04, 0.10, 0.21, 0.45 })
+                    or (spec.rowOddColor or { 0.04, 0.10, 0.21, 0.22 })
+                row.bg:SetColorTexture(rc[1], rc[2], rc[3], rc[4])
+            end
+        end
+        local prefix = isSel and "|cff00ff00* |r" or "  "
+        local colorPrefix = (opt.value == "ALL" or opt.value == "MAJOR_CITIES" or opt.value == "TOWNS_OUTPOSTS" or opt.value == "SUBZONE:The Crossroads")
+            and "|cffffd100" or "|cffffffff"
+        row.txt:SetText(prefix .. colorPrefix .. tostring(opt.label or opt.value) .. "|r")
+        row:SetScript("OnClick", function()
+            menu:Hide()
+            if type(onSelect) == "function" then
+                pcall(onSelect, opt.value, opt.label)
+            end
+        end)
+        row:Show()
+        curY = curY + 22
+    end
+    for i = #options + 1, #menu.rows do
+        menu.rows[i]:Hide()
+    end
+    child:SetHeight(math.max(menuH - 16, curY + 4))
+    if menu.scroll and menu.scroll.SetVerticalScroll then
+        pcall(menu.scroll.SetVerticalScroll, menu.scroll, 0)
+    end
+    if menu.scroll and menu.scroll.UpdateScrollChildRect then
+        pcall(menu.scroll.UpdateScrollChildRect, menu.scroll)
+    end
+    menu:Show()
+    menu:Raise()
+end
+
 function VRA:OpenRecipeMatrix()
     if NS and type(NS.CloseOtherMatrices) == "function" then
         NS:CloseOtherMatrices("vendor")
@@ -2930,7 +3427,7 @@ function VRA:OpenRecipeMatrix()
     if not VRA.matrixFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineRecipeMatrixFrame", UIParent, template)
-        f:SetSize(768, 554)
+        f:SetSize(800, 560)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(125)
@@ -2940,6 +3437,11 @@ function VRA:OpenRecipeMatrix()
         f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", function(self) self:StartMoving() end)
         f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        f:SetScript("OnHide", function()
+            if VRA.locDropdownMenu and VRA.locDropdownMenu:IsShown() then
+                VRA.locDropdownMenu:Hide()
+            end
+        end)
         ApplyAlertBackdrop(f)
 
         if UISpecialFrames then
@@ -2999,9 +3501,9 @@ function VRA:OpenRecipeMatrix()
             })
         end
 
-        -- Top Filter & Character Pagination Row (y = -56, explicit left/right bounds)
+        -- Top Filter & Character Pagination Row (y = -56, explicit left/right bounds, zero overlap)
         local filterUnkBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        filterUnkBtn:SetSize(142, 22)
+        filterUnkBtn:SetSize(138, 22)
         filterUnkBtn:SetPoint("TOPLEFT", 14, -56)
         filterUnkBtn:SetScript("OnClick", function()
             VRA.matrixOnlyUnlearned = not VRA.matrixOnlyUnlearned
@@ -3010,7 +3512,7 @@ function VRA:OpenRecipeMatrix()
         f.filterUnkBtn = filterUnkBtn
 
         local filterSrcBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        filterSrcBtn:SetSize(166, 22)
+        filterSrcBtn:SetSize(152, 22)
         filterSrcBtn:SetPoint("LEFT", filterUnkBtn, "RIGHT", 6, 0)
         filterSrcBtn:SetScript("OnClick", function()
             VRA.matrixOnlySighted = not VRA.matrixOnlySighted
@@ -3021,7 +3523,7 @@ function VRA:OpenRecipeMatrix()
         local nextAltBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         nextAltBtn:SetSize(60, 22)
         nextAltBtn:SetPoint("TOPRIGHT", -14, -56)
-        FitMatrixButtonText(nextAltBtn, "Alts >", 4)
+        FitMatrixButtonText(nextAltBtn, "Alts >", 6)
         nextAltBtn:SetScript("OnClick", function()
             VRA.matrixCharPage = (VRA.matrixCharPage or 1) + 1
             VRA:RefreshRecipeMatrix()
@@ -3030,19 +3532,61 @@ function VRA:OpenRecipeMatrix()
 
         local pageLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         pageLbl:SetPoint("RIGHT", nextAltBtn, "LEFT", -6, 0)
-        pageLbl:SetWidth(78)
+        pageLbl:SetWidth(76)
         pageLbl:SetJustifyH("CENTER")
         f.pageLbl = pageLbl
 
         local prevAltBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         prevAltBtn:SetSize(60, 22)
         prevAltBtn:SetPoint("RIGHT", pageLbl, "LEFT", -6, 0)
-        FitMatrixButtonText(prevAltBtn, "< Alts", 4)
+        FitMatrixButtonText(prevAltBtn, "< Alts", 6)
         prevAltBtn:SetScript("OnClick", function()
             VRA.matrixCharPage = math.max(1, (VRA.matrixCharPage or 1) - 1)
             VRA:RefreshRecipeMatrix()
         end)
         f.prevAltBtn = prevAltBtn
+
+        local locFilterBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        locFilterBtn:SetHeight(22)
+        locFilterBtn:SetPoint("LEFT", filterSrcBtn, "RIGHT", 6, 0)
+        locFilterBtn:SetPoint("RIGHT", prevAltBtn, "LEFT", -6, 0)
+        locFilterBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        locFilterBtn:SetScript("OnClick", function(self, mouseBtn)
+            if mouseBtn == "RightButton" then
+                local presets = { "ALL", "TOWNS_OUTPOSTS", "SUBZONE:The Crossroads", "MAJOR_CITIES" }
+                local nxt = "ALL"
+                for i, v in ipairs(presets) do
+                    if v == (VRA.matrixLocFilter or "ALL") then
+                        nxt = presets[(i % #presets) + 1]
+                        break
+                    end
+                end
+                VRA.matrixLocFilter = nxt
+                if VRA.locDropdownMenu then VRA.locDropdownMenu:Hide() end
+                VRA:RefreshRecipeMatrix()
+            else
+                local allLocs = VRA:BuildZoneRecipeData(VRA.matrixOnlySighted)
+                local opts = VRA:BuildLocationFilterOptions(allLocs)
+                VRA:ShowLocationDropdown(self, opts, VRA.matrixLocFilter or "ALL", function(val)
+                    VRA.matrixLocFilter = val or "ALL"
+                    VRA:RefreshRecipeMatrix()
+                end)
+            end
+        end)
+        locFilterBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            AnchorMatrixTooltipOutside(self)
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cff00aeffTown & Zone Location Filter|r")
+            GameTooltip:AddLine("Active: |cffffd100" .. VRA:GetLocationFilterDisplayLabel(VRA.matrixLocFilter) .. "|r", 1, 1, 1)
+            GameTooltip:AddLine("Left-Click: Open dropdown (All Locations, Major Cities, Towns & Outposts, The Crossroads, and all discovered towns/zones).", 0.85, 0.92, 1.0, true)
+            GameTooltip:AddLine("Right-Click: Quick-cycle All -> Towns & Outposts -> The Crossroads -> Major Cities.", 0.75, 0.95, 0.75, true)
+            GameTooltip:Show()
+        end)
+        locFilterBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        f.locFilterBtn = locFilterBtn
 
         -- Column Header Bar (Full-Contrast Two-Line Character Names + Profession Summary, explicit horizontal padding)
         local colHeader = CreateFrame("Frame", nil, f)
@@ -3060,13 +3604,13 @@ function VRA:OpenRecipeMatrix()
 
         local hZone = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         hZone:SetPoint("LEFT", colHeader, "LEFT", 8, 0)
-        hZone:SetWidth(212)
+        hZone:SetWidth(244)
         hZone:SetJustifyH("LEFT")
-        hZone:SetText("|cffffd100Zone / Sighted Vendors|r")
+        hZone:SetText("|cffffd100Town / Subzone — Zone (Coords)|r")
 
         f.charHeaders = {}
         for col = 1, 4 do
-            local colX = 228 + (col - 1) * 122
+            local colX = 260 + (col - 1) * 122
             local sep = colHeader:CreateTexture(nil, "BORDER")
             sep:SetPoint("TOPLEFT", colHeader, "TOPLEFT", colX - 2, -4)
             sep:SetPoint("BOTTOMLEFT", colHeader, "BOTTOMLEFT", colX - 2, 4)
@@ -3150,7 +3694,7 @@ function VRA:OpenRecipeMatrix()
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(716, 380)
+        child:SetSize(748, 380)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.zoneRows = {}
@@ -3228,8 +3772,15 @@ function VRA:RefreshRecipeMatrix()
     if (VRA.matrixCharPage or 1) > totalPages then VRA.matrixCharPage = totalPages end
     if (VRA.matrixCharPage or 1) < 1 then VRA.matrixCharPage = 1 end
 
-    FitMatrixButtonText(f.filterUnkBtn, VRA.matrixOnlyUnlearned and "|cff00ff00Filter: Unlearned Only|r" or "Filter: All Zones", 6)
-    FitMatrixButtonText(f.filterSrcBtn, VRA.matrixOnlySighted and "|cff00ff00Source: Sighted Only|r" or "Source: Catalog + Sighted", 6)
+    FitMatrixButtonText(f.filterUnkBtn, VRA.matrixOnlyUnlearned and "|cff00ff00Filter: Unlearned|r" or "Filter: All Hubs", 8)
+    FitMatrixButtonText(f.filterSrcBtn, VRA.matrixOnlySighted and "|cff00ff00Source: Sighted Only|r" or "Source: All Vendors", 8)
+    if f.locFilterBtn then
+        local locDisp = VRA:GetLocationFilterDisplayLabel(VRA.matrixLocFilter or "ALL")
+        local locColored = ((VRA.matrixLocFilter or "ALL") ~= "ALL")
+            and ("|cff00ff00Loc: " .. locDisp .. "|r")
+            or ("Loc: " .. locDisp)
+        FitMatrixButtonText(f.locFilterBtn, locColored, 8)
+    end
     f.pageLbl:SetText(string.format("Alts %d/%d", VRA.matrixCharPage, totalPages))
     if VRA.matrixCharPage > 1 then f.prevAltBtn:Enable() else f.prevAltBtn:Disable() end
     if VRA.matrixCharPage < totalPages then f.nextAltBtn:Enable() else f.nextAltBtn:Disable() end
@@ -3292,8 +3843,10 @@ function VRA:RefreshRecipeMatrix()
     local totalUnlearnedVisible = 0
     local sightedZoneCount = 0
 
+    local activeLocFilter = VRA.matrixLocFilter or "ALL"
     for _, zObj in ipairs(zones) do
-        if type(zObj) == "table" and type(zObj.recipeOrder) == "table" and type(zObj.recipes) == "table" then
+        if type(zObj) == "table" and type(zObj.recipeOrder) == "table" and type(zObj.recipes) == "table"
+            and VRA:MatchesLocationFilter(activeLocFilter, zObj.zone, zObj.subzone) then
         if zObj.hasSighted then sightedZoneCount = sightedZoneCount + 1 end
         local cells = {}
         local rowUnlearnedSum = 0
@@ -3333,7 +3886,14 @@ function VRA:RefreshRecipeMatrix()
                                     unlearnedCnt = unlearnedCnt + 1
                                     table.insert(unlearnedList, rec)
                                     if not pinVendor or rec.sighted then
-                                        pinVendor = { name = rec.vendorName, zone = zObj.zone, mapID = rec.mapID, x = rec.x, y = rec.y }
+                                        pinVendor = {
+                                            name = rec.vendorName,
+                                            zone = zObj.zone,
+                                            subzone = rec.subzone or zObj.subzone,
+                                            mapID = rec.mapID,
+                                            x = rec.x,
+                                            y = rec.y,
+                                        }
                                     end
                                 else
                                     unscannedCnt = unscannedCnt + 1
@@ -3347,6 +3907,8 @@ function VRA:RefreshRecipeMatrix()
                     charName = chName,
                     charProfs = profs,
                     zoneName = zObj.zone,
+                    subzone = zObj.subzone,
+                    displayLocation = VRA:FormatLocationLabel(zObj.subzone, zObj.zone, pinVendor and pinVendor.x, pinVendor and pinVendor.y),
                     total = totalMatch,
                     known = knownCnt,
                     unlearned = unlearnedCnt,
@@ -3368,23 +3930,82 @@ function VRA:RefreshRecipeMatrix()
             local row = f.zoneRows[rowUsed]
             if not row then
                 row = CreateFrame("Frame", nil, child)
-                row:SetHeight(36)
+                row:SetHeight(38)
 
                 local bg = row:CreateTexture(nil, "BACKGROUND")
                 bg:SetAllPoints(row)
                 row.bg = bg
 
-                local zTxt = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-                zTxt:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
-                zTxt:SetWidth(212)
+                local locBtn = CreateFrame("Button", nil, row)
+                locBtn:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -1)
+                locBtn:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 2, 1)
+                locBtn:SetWidth(252)
+                local locHL = locBtn:CreateTexture(nil, "HIGHLIGHT")
+                locHL:SetAllPoints(locBtn)
+                if locHL.SetColorTexture then locHL:SetColorTexture(0.95, 0.72, 0.16, 0.20) end
+                locBtn:SetScript("OnClick", function(self)
+                    local z = self.zObj
+                    local pv = z and z.primaryVendor
+                    if type(pv) == "table" then
+                        local firstKey = z.recipeOrder and z.recipeOrder[1]
+                        local firstRec = firstKey and z.recipes and z.recipes[firstKey] and z.recipes[firstKey].name or nil
+                        if NS.WaveTracker and type(NS.WaveTracker.LocateAndPinTarget) == "function" then
+                            NS.WaveTracker:LocateAndPinTarget({
+                                npc = pv.name or "Vendor",
+                                zone = pv.zone or z.zone,
+                                subzone = pv.subzone or z.subzone,
+                                x = pv.x,
+                                y = pv.y,
+                                mapID = pv.mapID,
+                                sourceType = "Vendor",
+                                recipeName = firstRec,
+                            })
+                        elseif NS.WaveTracker and NS.WaveTracker.PlaceMapPin then
+                            NS.WaveTracker:PlaceMapPin(pv.mapID, pv.x, pv.y, pv.zone or z.zone,
+                                tostring(pv.name or "Vendor"), "|cffffd100" .. tostring(pv.name or "Vendor") .. "|r")
+                        end
+                    end
+                end)
+                locBtn:SetScript("OnEnter", function(self)
+                    local z = self.zObj
+                    if not GameTooltip or type(z) ~= "table" then return end
+                    AnchorMatrixTooltipOutside(self)
+                    GameTooltip:ClearLines()
+                    local pv = z.primaryVendor
+                    local hdrLoc = VRA:FormatLocationLabel(z.subzone, z.zone, pv and pv.x, pv and pv.y)
+                    GameTooltip:AddLine("|cffffd100" .. tostring(hdrLoc) .. "|r")
+                    local hubKind = z.isMajorCity and "Major City" or "Town / Outpost"
+                    GameTooltip:AddLine(string.format("%s • %d vendor(s) • %d recipe(s)", hubKind, tonumber(z.vendorCount) or 0, #(z.recipeOrder or {})), 0.75, 0.88, 1.0)
+                    GameTooltip:AddLine(" ")
+                    local vList = {}
+                    for _, v in pairs(z.vendors or {}) do table.insert(vList, v) end
+                    table.sort(vList, function(a, b) return string.lower(a.name or "") < string.lower(b.name or "") end)
+                    for i = 1, math.min(8, #vList) do
+                        local v = vList[i]
+                        local xy = (v.x and v.y) and string.format(" (%.1f, %.1f)", tonumber(v.x) or 0, tonumber(v.y) or 0) or ""
+                        local sTag = v.sighted and " |cff00ff00[Sighted]|r" or ""
+                        GameTooltip:AddLine("  |cff00aeff•|r " .. tostring(v.name or "Vendor") .. xy .. sTag, 0.95, 0.95, 0.95)
+                    end
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine("Click to pin vendor in Trainer Locator (visual guidance).", 0.25, 0.95, 0.45)
+                    GameTooltip:Show()
+                end)
+                locBtn:SetScript("OnLeave", function()
+                    if GameTooltip then GameTooltip:Hide() end
+                end)
+                row.locBtn = locBtn
+
+                local zTxt = locBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                zTxt:SetPoint("TOPLEFT", locBtn, "TOPLEFT", 6, -4)
+                zTxt:SetPoint("TOPRIGHT", locBtn, "TOPRIGHT", -4, -4)
                 zTxt:SetJustifyH("LEFT")
                 if zTxt.SetWordWrap then zTxt:SetWordWrap(false) end
                 if zTxt.SetMaxLines then zTxt:SetMaxLines(1) end
                 row.zTxt = zTxt
 
-                local vTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                local vTxt = locBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
                 vTxt:SetPoint("TOPLEFT", zTxt, "BOTTOMLEFT", 0, -2)
-                vTxt:SetWidth(212)
+                vTxt:SetPoint("TOPRIGHT", locBtn, "TOPRIGHT", -4, -18)
                 vTxt:SetJustifyH("LEFT")
                 if vTxt.SetWordWrap then vTxt:SetWordWrap(false) end
                 if vTxt.SetMaxLines then vTxt:SetMaxLines(1) end
@@ -3393,13 +4014,14 @@ function VRA:RefreshRecipeMatrix()
                 row.bars = {}
                 for col = 1, 4 do
                     local pb = CreateRecipeMatrixBar(row, 114, 20)
-                    pb:SetPoint("LEFT", row, "LEFT", 230 + (col - 1) * 122, 0)
+                    pb:SetPoint("LEFT", row, "LEFT", 262 + (col - 1) * 122, 0)
                     row.bars[col] = pb
                 end
 
                 f.zoneRows[rowUsed] = row
             end
 
+            row.locBtn.zObj = zObj
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
             row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
@@ -3412,8 +4034,11 @@ function VRA:RefreshRecipeMatrix()
             end
 
             local sightBadge = zObj.hasSighted and " |cff00ff00[Sighted]|r" or ""
-            row.zTxt:SetText("|cffffd100" .. tostring(zObj.zone) .. "|r" .. sightBadge)
-            row.vTxt:SetText(string.format("|cffaaaaaa%d vendor(s) • %d recipe(s)|r", zObj.vendorCount or 0, #zObj.recipeOrder))
+            local locHead = zObj.displayLocation or zObj.zone or "Unknown Zone"
+            local pv = zObj.primaryVendor
+            local coordTag = (pv and pv.x and pv.y) and string.format("(%.1f, %.1f) • ", tonumber(pv.x) or 0, tonumber(pv.y) or 0) or ""
+            row.zTxt:SetText("|cffffd100" .. tostring(locHead) .. "|r" .. sightBadge)
+            row.vTxt:SetText(string.format("|cffaaaaaa%s%d vendor(s) • %d recipe(s)|r", coordTag, zObj.vendorCount or 0, #zObj.recipeOrder))
 
             for col = 1, 4 do
                 if pageChars[col] then
@@ -3425,7 +4050,7 @@ function VRA:RefreshRecipeMatrix()
             end
 
             row:Show()
-            curY = curY + 38
+            curY = curY + 40
         end
         end
     end
@@ -3440,8 +4065,8 @@ function VRA:RefreshRecipeMatrix()
     end
 
     local realm, faction = NS:GetContextKeys()
-    f.subtitle:SetText(string.format("%s (%s) — Hover any bar for recipe list & vendor coords; click bar to pin vendor.", tostring(realm), tostring(faction)))
-    f.footSummary:SetText(string.format("|cff00aeff%d Zones|r (%d Sighted) • |cffffd100%d Unlearned|r on page", rowUsed, sightedZoneCount, totalUnlearnedVisible))
+    f.subtitle:SetText(string.format("%s (%s) — Click any town row or bar to pin vendor in Trainer Locator.", tostring(realm), tostring(faction)))
+    f.footSummary:SetText(string.format("|cff00aeff%d Hubs|r (%d Sighted) • |cffffd100%d Unlearned|r (%s)", rowUsed, sightedZoneCount, totalUnlearnedVisible, VRA:GetLocationFilterDisplayLabel(activeLocFilter)))
 end
 
 local vraEvents = CreateFrame("Frame")

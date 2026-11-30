@@ -1,2 +1,3 @@
-### v1.60.12-beta.13
-- Fixed `Pattern: Green Leather Armor` recipe itemID (`4255` -> `7613`) in `VendorRecipeAlert.lua` and reconciled 6 Cooking/Alchemy recipe itemIDs (`2697`, `3683`, `3831`, `5488`, `6053`, `6054`) against Battle.net `static-forever-us`.
+### v1.60.12-beta.14
+- Added non-capital town and outpost recipe vendors—including **The Crossroads** (Tari'qa, Zargh, Mooranta), Ratchet, Camp Taurajo, Freewind Post, Brackenwall Village, Grom'gol, Tarren Mill, Hammerfall, Sentinel Hill, Lakeshire, Darkshire, Southshore, and Refuge Pointe—to the Vendor Recipe Matrix and Master Profession Completionism Matrix.
+- Added a **Location / Town Filter** (`All Locations`, `Major Cities`, `Towns & Outposts`, `The Crossroads`, and regional zones) to the Vendor Recipe Matrix header and captured subzone names on `MERCHANT_SHOW`.
