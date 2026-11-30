@@ -3185,9 +3185,170 @@ local function AttachButtonToFrame(hostFrame, keyName, xOff, yOff)
     end
 end
 
+-- Theme-aware styling for the compact ProfessionsFrame overview button without altering native Blizzard frame borders
+local function ApplyOverviewButtonTheme(btn)
+    if type(btn) ~= "table" or not btn.SetText then return end
+    local mode = "default"
+    if NS and NS.Theme and type(NS.Theme.GetMode) == "function" then
+        mode = NS.Theme:GetMode()
+    end
+
+    if mode == "wow" then
+        -- Native Standard WoW In-Game Theme: pure Blizzard UIPanelButtonTemplate artwork + #FFD100 gold label
+        FitBtnText(btn, "|cffffd100Master Prof Matrix|r", 8)
+        if btn._weAccentTop then btn._weAccentTop:Hide() end
+        if btn._weAccentBot then btn._weAccentBot:Hide() end
+    else
+        -- IllusoryBias Navy & Gold Theme (#0A192F / #F5A623) accent strictly inside the button chrome
+        FitBtnText(btn, "|cff00aeffMaster|r |cfff5a623Prof Matrix|r", 8)
+        if not btn._weAccentTop and type(btn.CreateTexture) == "function" then
+            local topLine = btn:CreateTexture(nil, "OVERLAY")
+            topLine:SetHeight(1)
+            topLine:SetPoint("TOPLEFT", btn, "TOPLEFT", 3, -1)
+            topLine:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -3, -1)
+            if topLine.SetColorTexture then
+                topLine:SetColorTexture(0.961, 0.651, 0.137, 0.85)
+            end
+            btn._weAccentTop = topLine
+
+            local botLine = btn:CreateTexture(nil, "OVERLAY")
+            botLine:SetHeight(1)
+            botLine:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 3, 1)
+            botLine:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -3, 1)
+            if botLine.SetColorTexture then
+                botLine:SetColorTexture(0.961, 0.651, 0.137, 0.85)
+            end
+            btn._weAccentBot = botLine
+        end
+        if btn._weAccentTop then btn._weAccentTop:Show() end
+        if btn._weAccentBot then btn._weAccentBot:Show() end
+    end
+end
+
+-- Attach compact Master Profession Matrix launcher to the native Spellbook Professions overview frame (ProfessionsFrame)
+local function AttachProfessionOverviewButton()
+    local hostFrame = _G.ProfessionsFrame
+    if type(hostFrame) ~= "table" or type(hostFrame.CreateFontString) ~= "function" then
+        return nil
+    end
+
+    local btn = PM.profOverviewBtn or _G.WOWEngineProfOverviewMasterBtn
+    if not btn then
+        local ok, created = pcall(CreateFrame, "Button", "WOWEngineProfOverviewMasterBtn", hostFrame, "UIPanelButtonTemplate")
+        if not ok or not created then return nil end
+        btn = created
+        btn:SetSize(136, 20)
+        btn:SetScript("OnClick", function()
+            if NS and type(NS.CloseOtherMatrices) == "function" then
+                NS:CloseOtherMatrices("master")
+            end
+            if NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenMasterMatrix) == "function" then
+                NS.ProfessionMatrices:OpenMasterMatrix()
+            elseif type(PM.OpenMasterMatrix) == "function" then
+                PM:OpenMasterMatrix()
+            end
+        end)
+        btn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cff00aeffWOWEngine|r |cfff5a623Master Profession Matrix|r")
+            GameTooltip:AddLine("Open the account-wide Master Profession Completionism Matrix across Vendors, Trainers, Quests & Drops.", 0.85, 0.92, 1.0, true)
+            GameTooltip:Show()
+        end)
+        btn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        PM.profOverviewBtn = btn
+
+        if NS and NS.Theme and type(NS.Theme.RegisterListener) == "function" then
+            NS.Theme:RegisterListener("WOWEngineProfOverviewMasterBtn", function()
+                if PM.profOverviewBtn then
+                    pcall(ApplyOverviewButtonTheme, PM.profOverviewBtn)
+                end
+            end)
+        end
+    end
+
+    btn:SetParent(hostFrame)
+    btn:SetSize(136, 20)
+    btn:ClearAllPoints()
+    local closeBtn = _G.ProfessionsFrameCloseButton or hostFrame.CloseButton
+    local anchoredToClose = false
+    if type(closeBtn) == "table" and type(closeBtn.GetPoint) == "function" then
+        local okPt, pt = pcall(closeBtn.GetPoint, closeBtn)
+        if okPt and pt then
+            btn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+            anchoredToClose = true
+        end
+    end
+    if not anchoredToClose then
+        btn:SetPoint("TOPRIGHT", hostFrame, "TOPRIGHT", -32, -5)
+    end
+    if type(btn.SetFrameLevel) == "function" and type(hostFrame.GetFrameLevel) == "function" then
+        pcall(btn.SetFrameLevel, btn, (hostFrame:GetFrameLevel() or 10) + 5)
+    end
+    pcall(ApplyOverviewButtonTheme, btn)
+    btn:Show()
+    return btn
+end
+
+PM.hookedOverviewFrames = PM.hookedOverviewFrames or {}
+
+local function EnsureOverviewHooks()
+    -- Idempotent OnShow + hooksecurefunc wiring for ProfessionsFrame and SpellBookFrame (zero taint, zero duplicate hooks)
+    local pf = _G.ProfessionsFrame
+    if type(pf) == "table" then
+        if not PM.hookedOverviewFrames["ProfessionsFrame_OnShow"] and type(pf.HookScript) == "function" then
+            PM.hookedOverviewFrames["ProfessionsFrame_OnShow"] = true
+            pcall(pf.HookScript, pf, "OnShow", function()
+                pcall(AttachProfessionOverviewButton)
+            end)
+        end
+        if not PM.hookedOverviewFrames["ProfessionsFrame_Show"] and type(hooksecurefunc) == "function" and type(pf.Show) == "function" then
+            PM.hookedOverviewFrames["ProfessionsFrame_Show"] = true
+            pcall(hooksecurefunc, pf, "Show", function()
+                pcall(AttachProfessionOverviewButton)
+            end)
+        end
+    end
+
+    local sbf = _G.SpellBookFrame
+    if type(sbf) == "table" then
+        if not PM.hookedOverviewFrames["SpellBookFrame_OnShow"] and type(sbf.HookScript) == "function" then
+            PM.hookedOverviewFrames["SpellBookFrame_OnShow"] = true
+            pcall(sbf.HookScript, sbf, "OnShow", function()
+                pcall(EnsureOverviewHooks)
+                pcall(AttachProfessionOverviewButton)
+            end)
+        end
+        if not PM.hookedOverviewFrames["SpellBookFrame_Show"] and type(hooksecurefunc) == "function" and type(sbf.Show) == "function" then
+            PM.hookedOverviewFrames["SpellBookFrame_Show"] = true
+            pcall(hooksecurefunc, sbf, "Show", function()
+                pcall(EnsureOverviewHooks)
+                pcall(AttachProfessionOverviewButton)
+            end)
+        end
+    end
+
+    if not PM.hookedOverviewFrames["ToggleSpellBook"] and type(hooksecurefunc) == "function" and type(_G.ToggleSpellBook) == "function" then
+        PM.hookedOverviewFrames["ToggleSpellBook"] = true
+        pcall(hooksecurefunc, "ToggleSpellBook", function()
+            pcall(EnsureOverviewHooks)
+            pcall(AttachProfessionOverviewButton)
+        end)
+    end
+end
+
+function PM:AttachProfessionOverviewButton()
+    EnsureOverviewHooks()
+    return AttachProfessionOverviewButton()
+end
+
 function PM:AttachProfessionWindowButtons()
+    EnsureOverviewHooks()
     if _G.ProfessionsFrame then
-        pcall(AttachButtonToFrame, _G.ProfessionsFrame, "ProfessionsFrame", -34, -2)
+        pcall(AttachProfessionOverviewButton)
     end
     if _G.TradeSkillFrame then
         pcall(AttachButtonToFrame, _G.TradeSkillFrame, "TradeSkillFrame", -38, -14)
@@ -3205,15 +3366,21 @@ function PM:Init()
     pcall(ev.RegisterEvent, ev, "TRADE_SKILL_SHOW")
     pcall(ev.RegisterEvent, ev, "CRAFT_SHOW")
     pcall(ev.RegisterEvent, ev, "ADDON_LOADED")
+    pcall(ev.RegisterEvent, ev, "PLAYER_ENTERING_WORLD")
     pcall(ev.RegisterEvent, ev, "NEW_RECIPE_LEARNED")
     pcall(ev.RegisterEvent, ev, "QUEST_TURNED_IN")
     pcall(ev.RegisterEvent, ev, "UPDATE_FACTION")
     ev:SetScript("OnEvent", function(_, event, arg1)
         pcall(function()
-            if event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then
+            if event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" or event == "PLAYER_ENTERING_WORLD" then
                 PM:AttachProfessionWindowButtons()
             elseif event == "ADDON_LOADED" then
-                if arg1 == "Blizzard_Professions" or arg1 == "Blizzard_TradeSkillUI" or arg1 == "Blizzard_CraftUI" then
+                if arg1 == "Blizzard_Professions"
+                    or arg1 == "Blizzard_TrainerUI"
+                    or arg1 == "Blizzard_TradeSkillUI"
+                    or arg1 == "Blizzard_CraftUI"
+                    or arg1 == "Blizzard_SpellBook"
+                    or arg1 == "WOWEngine" then
                     PM:AttachProfessionWindowButtons()
                 end
             elseif event == "NEW_RECIPE_LEARNED" or event == "QUEST_TURNED_IN" or event == "UPDATE_FACTION" then

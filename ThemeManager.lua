@@ -17,6 +17,7 @@ local Theme = NS.Theme
 Theme.registered = Theme.registered or {}
 Theme.registeredMap = Theme.registeredMap or {}
 Theme.toggleButtons = Theme.toggleButtons or {}
+Theme.listeners = Theme.listeners or {}
 
 Theme.THEMES = {
     default = {
@@ -431,11 +432,26 @@ function Theme:CreateThemeToggleButton(parent, opts)
     return btn
 end
 
+function Theme:RegisterListener(key, fn)
+    if not key or type(fn) ~= "function" then return end
+    Theme.listeners = Theme.listeners or {}
+    Theme.listeners[key] = fn
+end
+
 function Theme:ApplyAll()
     for _, entry in ipairs(Theme.registered) do
         pcall(Theme.ApplyToEntry, Theme, entry)
     end
     Theme:RefreshToggleButtons()
+    if type(Theme.listeners) == "table" then
+        local mode = Theme:GetMode()
+        local spec = Theme:GetCurrent()
+        for _, fn in pairs(Theme.listeners) do
+            if type(fn) == "function" then
+                pcall(fn, mode, spec)
+            end
+        end
+    end
 end
 
 function Theme:SetMode(themeId, announceChat)

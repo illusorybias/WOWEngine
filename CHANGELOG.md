@@ -1,4 +1,2 @@
-### WOWEngine v1.60.12-beta.11 — WoW Forever (1.60.1 / Interface 16001)
-
-* **UI Polish, Button Widths & Chart Axis Spacing:** Auto-sizes toolbar and action buttons with generous padding to eliminate `...` text truncation, prevents X-axis timestamp/date label overlap on the Running Graph, and strengthens panel opacity/border contrast across matrices and overlays.
-* **Distinct Standard WoW vs. IllusoryBias Default Theme (`FU-001`):** Ensures the Standard WoW theme uses native Blizzard dialog/tooltip styling distinct from the IllusoryBias Navy & Gold (`#0A192F` / `#F5A623`) theme, persisted across `/reload` under 100% Blizzard TOS compliance.
+### v1.60.12-beta.12
+- Attached the **Master Prof Matrix** deep-dive button directly to the native WoW: Forever **Professions** overview window (`ProfessionsFrame`) in addition to individual TradeSkill/Craft windows.
