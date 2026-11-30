@@ -180,7 +180,7 @@ VRA.VENDORS_BY_FACTION = {
         [2698] = {
             npcID = 2698, name = "George Candarte", zone = "Hillsbrad Foothills", subzone = "Thoradin's Wall", x = 61.6, y = 19.2, prof = "Leatherworking",
             recipes = {
-                { itemID = 4255,  spellID = 3410,  reqSkill = 130, prof = "Leatherworking", name = "Pattern: Green Leather Armor", bop = true },
+                { itemID = 7613,  spellID = 3410,  reqSkill = 130, prof = "Leatherworking", name = "Pattern: Green Leather Armor", bop = true },
             },
         },
         [1146] = {
@@ -392,14 +392,14 @@ VRA.VENDORS_BY_FACTION = {
         [4183] = {
             npcID = 4183, name = "Harklan Moongrove", zone = "Ashenvale", subzone = "Silverwind Refuge", x = 50.8, y = 67.0, prof = "Alchemy",
             recipes = {
-                { itemID = 6053,  spellID = 7255,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion", bop = true },
+                { itemID = 6054,  spellID = 7255,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion", bop = true },
             },
         },
         [1685] = {
             npcID = 1685, name = "Xandar Goodbeard", zone = "Loch Modan", subzone = "Farstrider Lodge", x = 82.6, y = 63.0, prof = "Alchemy",
             recipes = {
                 { itemID = 5640,  spellID = 6617,  reqSkill = 60,  prof = "Alchemy", name = "Recipe: Rage Potion", repNote = "Limited Supply" },
-                { itemID = 6054,                   reqSkill = 100, prof = "Alchemy", name = "Recipe: Holy Protection Potion", bop = true },
+                { itemID = 6053,                   reqSkill = 100, prof = "Alchemy", name = "Recipe: Holy Protection Potion", bop = true },
             },
         },
         -- Starter & Mid-Zone Alliance Vendors (Elwynn / Dun Morogh / Teldrassil / Westfall / Duskwood / Wetlands)

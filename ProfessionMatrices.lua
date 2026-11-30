@@ -132,12 +132,12 @@ PM.QUEST_RECIPES = {
     { name = "Recipe: Crocolisk Steak", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 3678, spellID = 3397, questID = 385, npc = "Marek Ironheart", questName = "Crocolisk Hunting", zone = "Loch Modan", x = 81.8, y = 61.7 },
     { name = "Recipe: Redridge Goulash", prof = "Cooking", reqSkill = 100, faction = "Alliance", itemID = 2699, spellID = 2545, questID = 92, npc = "Chef Breanna", questName = "Redridge Goulash", zone = "Redridge Mountains", x = 22.6, y = 44.0 },
     { name = "Recipe: Seasoned Wolf Kabob", prof = "Cooking", reqSkill = 100, faction = "Alliance", itemID = 2701, spellID = 2549, questID = 90, npc = "Chef Grual", questName = "Seasoned Wolf Kabob", zone = "Duskwood", x = 73.9, y = 43.5 },
-    { name = "Recipe: Gooey Spider Cake (Dusky Crab Cakes)", prof = "Cooking", reqSkill = 110, faction = "Alliance", itemID = 3680, spellID = 3399, questID = 93, npc = "Chef Grual", questName = "Dusky Crab Cakes", zone = "Duskwood", x = 73.9, y = 43.5 },
-    { name = "Recipe: Dry Pork Ribs", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 2698, spellID = 2546, questID = 127, npc = "Dockmaster Baren", questName = "Selling Fish", zone = "Redridge Mountains", x = 27.7, y = 47.3 },
+    { name = "Recipe: Gooey Spider Cake", prof = "Cooking", reqSkill = 110, faction = "Alliance", itemID = 3683, spellID = 3399, questID = 93, npc = "Chef Grual", questName = "Dusky Crab Cakes", zone = "Duskwood", x = 73.9, y = 43.5 },
+    { name = "Recipe: Dry Pork Ribs", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 2697, spellID = 2546, questID = 127, npc = "Dockmaster Baren", questName = "Selling Fish", zone = "Redridge Mountains", x = 27.7, y = 47.3 },
     { name = "Recipe: Soothing Turtle Bisque", prof = "Cooking", reqSkill = 175, faction = "Alliance", itemID = 3737, spellID = 4094, questID = 555, npc = "Chef Jessen", questName = "Soothing Turtle Bisque", zone = "Hillsbrad Foothills", x = 51.8, y = 58.7 },
 
     -- Horde Cooking Quests
-    { name = "Recipe: Crispy Lizard Tail", prof = "Cooking", reqSkill = 100, faction = "Horde", itemID = 5486, spellID = 6416, questID = 862, npc = "Grub", questName = "Dig Rat Stew / Barrens Cooking", zone = "The Barrens", x = 55.3, y = 31.8 },
+    { name = "Recipe: Crispy Lizard Tail", prof = "Cooking", reqSkill = 100, faction = "Horde", itemID = 5488, spellID = 6416, questID = 862, npc = "Grub", questName = "Dig Rat Stew / Barrens Cooking", zone = "The Barrens", x = 55.3, y = 31.8 },
     { name = "Recipe: Dig Rat Stew", prof = "Cooking", reqSkill = 90, faction = "Horde", itemID = 5478, spellID = 6417, questID = 862, npc = "Grub", questName = "Dig Rat Stew", zone = "The Barrens", x = 55.3, y = 31.8 },
     { name = "Recipe: Soothing Turtle Bisque", prof = "Cooking", reqSkill = 175, faction = "Horde", itemID = 3737, spellID = 4094, questID = 7321, npc = "Christoph Jeffcoat", questName = "Soothing Turtle Bisque", zone = "Hillsbrad Foothills", x = 62.4, y = 19.1 },
     { name = "Recipe: Smoked Desert Dumplings", prof = "Cooking", reqSkill = 285, faction = "Neutral", itemID = 20452, spellID = 24801, questID = 8313, npc = "Calandrath", questName = "Sharing the Knowledge", zone = "Silithus", x = 51.8, y = 39.1 },
@@ -159,7 +159,7 @@ PM.QUEST_RECIPES = {
     -- Alchemy Quests & Discoveries
     { name = "Recipe: Elixir of Frost Power", prof = "Alchemy", reqSkill = 190, faction = "Neutral", itemID = 17709, spellID = 21923, npc = "Smokeywood Pastures", questName = "Feast of Winter Veil Quest", zone = "Ironforge", x = 33.4, y = 67.2 },
     { name = "Recipe: Restorative Potion", prof = "Alchemy", reqSkill = 195, faction = "Neutral", itemID = 9030, spellID = 11452, questID = 2203, npc = "Jarkal Mossmeld / Ghak Healtouch", questName = "Badlands Reagent Run II", zone = "Badlands", x = 2.6, y = 46.1 },
-    { name = "Recipe: Mighty Troll's Blood Potion", prof = "Alchemy", reqSkill = 180, faction = "Neutral", itemID = 3832, spellID = 3451, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0 },
+    { name = "Recipe: Mighty Troll's Blood Potion", prof = "Alchemy", reqSkill = 180, faction = "Neutral", itemID = 3831, spellID = 3451, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0 },
 
     -- Blacksmithing Specialization & Quest Plans (Faction Separated)
     { name = "Plans: Weaponsmithing Specialization", prof = "Blacksmithing", reqSkill = 200, faction = "Horde", questID = 5284, npc = "Borgosh Corebender", questName = "The Way of the Weaponsmith", zone = "Orgrimmar", x = 79.8, y = 23.6 },

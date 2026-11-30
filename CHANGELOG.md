@@ -1,2 +1,2 @@
-### v1.60.12-beta.12
-- Attached the **Master Prof Matrix** deep-dive button directly to the native WoW: Forever **Professions** overview window (`ProfessionsFrame`) in addition to individual TradeSkill/Craft windows.
+### v1.60.12-beta.13
+- Fixed `Pattern: Green Leather Armor` recipe itemID (`4255` -> `7613`) in `VendorRecipeAlert.lua` and reconciled 6 Cooking/Alchemy recipe itemIDs (`2697`, `3683`, `3831`, `5488`, `6053`, `6054`) against Battle.net `static-forever-us`.
