@@ -19,7 +19,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 20
+VRA.CATALOG_REVISION = 21
 
 -- Quest-only recipes that must NEVER trigger vendor alerts (tracked in ProfessionMatrices.lua PM.QUEST_RECIPES instead)
 VRA.QUEST_ONLY_RECIPES = {
@@ -825,10 +825,10 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 7561,  reqSkill = 165, prof = "Engineering", name = "Schematic: Goblin Jumper Cables" },
             },
         },
-        ["town:neutral:kilxx"] = {
-            npcID = nil, name = "Kilxx", zone = "The Barrens", subzone = "Ratchet", x = 62.8, y = 38.2, prof = "Cooking",
+        [3495] = {
+            npcID = 3495, name = "Kilxx", zone = "The Barrens", subzone = "Ratchet", x = 62.8, y = 38.2, prof = "Cooking",
             recipes = {
-                { itemID = 6329,  spellID = 7754, reqSkill = 50,  prof = "Cooking", name = "Recipe: Loch Frenzy Delight",     bop = false },
+                { itemID = 6368,  spellID = 7827, reqSkill = 50,  prof = "Cooking", name = "Recipe: Rainbow Fin Albacore",    bop = false },
                 { itemID = 6330,  spellID = 7755, reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish", bop = false },
             },
         },
@@ -2039,6 +2039,18 @@ local function RecordVendorSighting(vendorInfo, recipesList, sourceTag)
     if sourceTag == "merchant" then
         -- Replace recipes cleanly with live merchant inventory so stale prior-catalog recipes never stick permanently
         entry.recipes = {}
+        -- ERR-024: Remove any legacy name::zone fallback sighting for this vendor once numeric npcID is known
+        local lowVName = type(entry.name) == "string" and string.lower(C and C.Trim and C.Trim(entry.name) or entry.name) or ""
+        if vendorInfo.npcID and lowVName ~= "" then
+            for sKey, sVal in pairs(db) do
+                if sKey ~= npcKey and type(sVal) == "table" and tonumber(sKey) == nil then
+                    local sLow = type(sVal.name) == "string" and string.lower(C and C.Trim and C.Trim(sVal.name) or sVal.name) or ""
+                    if sLow == lowVName then
+                        db[sKey] = nil
+                    end
+                end
+            end
+        end
     else
         entry.recipes = type(entry.recipes) == "table" and entry.recipes or {}
     end
@@ -3062,12 +3074,13 @@ function VRA:ReconcileCatalogSightings()
     for npcKey, sData in pairs(sightings) do
         local lowNpcName = (type(sData) == "table" and string.lower(tostring(sData.name or ""))) or ""
         local nId = (type(sData) == "table" and tonumber(sData.npcID)) or tonumber(npcKey)
-        local isStaleVendor = (nId == 3413 or nId == 3172 or nId == 3482)
+        local isStaleVendor = (nId == 3413 or nId == 3172 or nId == 3482 or nId == 3495)
             or lowNpcName == "sovik"
             or lowNpcName == "christoph jeffcoat"
             or lowNpcName == "grimtak"
             or lowNpcName == "tari'qa"
             or lowNpcName == "tat'qa"
+            or lowNpcName == "kilxx"
         if type(sData) ~= "table" or sData.source ~= "merchant" or isStaleVendor then
             sightings[npcKey] = nil
         end
@@ -3096,7 +3109,11 @@ function VRA:ReconcileCatalogSightings()
                             or string.find(lowR, "longjaw mud snapper", 1, true))
                     local isStaleTariqaRec = (type(rec) == "table")
                         and (tonumber(rec.npcID) == 3482 or lowV == "tari'qa" or lowV == "tat'qa")
-                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or isStaleGrimtakRec or isStaleTariqaRec or IsQuestOnlyRecipe(rec) then
+                    local isStaleKilxxRec = (type(rec) == "table")
+                        and (tonumber(rec.npcID) == 3495 or lowV == "kilxx")
+                        and (tonumber(rec.itemID) == 6329
+                            or string.find(lowR, "loch frenzy delight", 1, true))
+                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or isStaleGrimtakRec or isStaleTariqaRec or isStaleKilxxRec or IsQuestOnlyRecipe(rec) then
                         charUnk[uKey] = nil
                     end
                 end
@@ -3132,30 +3149,63 @@ local function ResolveVendorEntryForUnit(unit)
 
     local entry = nil
     local matchedID = npcID
+    local staticEntry = nil
     if npcID and VRA.VENDOR_RECIPES[npcID] then
-        entry = VRA.VENDOR_RECIPES[npcID]
+        staticEntry = VRA.VENDOR_RECIPES[npcID]
+    elseif unitName and unitName ~= "" then
+        local byName = VRA.VENDOR_BY_NAME and VRA.VENDOR_BY_NAME[string.lower(unitName)]
+        if type(byName) == "table" then
+            staticEntry = byName.data
+            matchedID = matchedID or byName.npcID
+        end
     end
-    if not entry and npcID then
-        local db = GetVendorSightingsDB()
-        local sighted = db[tostring(npcID)]
+
+    -- ERR-024: Prefer live MERCHANT_SHOW authoritative sightings over static catalog recipe lists
+    local db = GetVendorSightingsDB()
+    local liveSighted = nil
+    if matchedID and type(db[tostring(matchedID)]) == "table" and db[tostring(matchedID)].source == "merchant" then
+        liveSighted = db[tostring(matchedID)]
+    elseif unitName and unitName ~= "" then
+        local lowName = string.lower(unitName)
+        for _, sData in pairs(db) do
+            if type(sData) == "table" and sData.source == "merchant" and type(sData.name) == "string" and string.lower(sData.name) == lowName then
+                liveSighted = sData
+                matchedID = matchedID or tonumber(sData.npcID)
+                break
+            end
+        end
+    end
+
+    if type(liveSighted) == "table" and type(liveSighted.recipes) == "table" then
+        entry = {
+            npcID = matchedID or tonumber(liveSighted.npcID) or (staticEntry and tonumber(staticEntry.npcID)) or nil,
+            name = liveSighted.name or (staticEntry and staticEntry.name) or unitName,
+            zone = (staticEntry and staticEntry.zone) or liveSighted.zone,
+            subzone = liveSighted.subzone or (staticEntry and staticEntry.subzone),
+            faction = (staticEntry and staticEntry.faction) or liveSighted.faction or "Neutral",
+            mapID = liveSighted.mapID,
+            x = tonumber(liveSighted.x) or (staticEntry and tonumber(staticEntry.x)) or nil,
+            y = tonumber(liveSighted.y) or (staticEntry and tonumber(staticEntry.y)) or nil,
+            repNote = staticEntry and staticEntry.repNote or nil,
+            currency = staticEntry and staticEntry.currency or nil,
+            source = "merchant",
+            recipes = liveSighted.recipes,
+        }
+    elseif staticEntry then
+        entry = staticEntry
+    elseif matchedID then
+        local sighted = db[tostring(matchedID)]
         if type(sighted) == "table" and type(sighted.recipes) == "table" then
             entry = sighted
         end
     end
     if not entry and unitName and unitName ~= "" then
         local lowName = string.lower(unitName)
-        local byName = VRA.VENDOR_BY_NAME and VRA.VENDOR_BY_NAME[lowName]
-        if type(byName) == "table" then
-            entry = byName.data
-            matchedID = matchedID or byName.npcID
-        else
-            local db = GetVendorSightingsDB()
-            for _, sData in pairs(db) do
-                if type(sData) == "table" and type(sData.name) == "string" and string.lower(sData.name) == lowName then
-                    entry = sData
-                    matchedID = matchedID or tonumber(sData.npcID)
-                    break
-                end
+        for _, sData in pairs(db) do
+            if type(sData) == "table" and type(sData.name) == "string" and string.lower(sData.name) == lowName then
+                entry = sData
+                matchedID = matchedID or tonumber(sData.npcID)
+                break
             end
         end
     end
@@ -3553,7 +3603,7 @@ function VRA:ScanOpenMerchant()
                     standing = effStanding,
                 }
                 table.insert(allVendorRecipes, recObj)
-                if alreadyKnown then
+                if alreadyKnown or IsConfirmedKnownOnActiveChar(playerName, recObj) then
                     RecordLearnedRecipeName(itemName, playerName, spellID, itemID)
                 elseif not IsRecipeLearnedForChar(playerName, recObj) then
                     local matchesProf = (reqProf ~= nil) and ((tonumber(playerProfs[reqProf]) or 0) >= 1)
@@ -3611,8 +3661,43 @@ function VRA:ScanOpenMerchant()
         y = liveY,
     }
 
-    if #allVendorRecipes > 0 then
+    if #allVendorRecipes > 0 or catMatch ~= nil then
         RecordVendorSighting(vendorInfo, allVendorRecipes, "merchant")
+        VRA._zoneDataCache = {}
+
+        -- ERR-024: Prune stale or already-known unknownRecipesByChar tags for this vendor against live merchant stock
+        local liveKeySet = {}
+        local liveIDSet = {}
+        for _, lr in ipairs(allVendorRecipes) do
+            if type(lr) == "table" then
+                local lfk, lsk = NormalizeRecipeKey(lr.name)
+                if lfk then liveKeySet[lfk] = true end
+                if lsk and lsk ~= "" then liveKeySet[lsk] = true end
+                if tonumber(lr.itemID) then liveIDSet[tonumber(lr.itemID)] = true end
+            end
+        end
+        if type(WOWEngineDB) == "table" and type(WOWEngineDB.unknownRecipesByChar) == "table" then
+            local charKey = C and C.GetPlayerName and C.GetPlayerName() or playerName
+            local charUnk = WOWEngineDB.unknownRecipesByChar[charKey]
+            local lowV = string.lower(tostring(vendorName or ""))
+            if type(charUnk) == "table" then
+                for uKey, uRec in pairs(charUnk) do
+                    if type(uRec) == "table" then
+                        local sameVendor = (npcID and tonumber(uRec.npcID) == npcID)
+                            or (lowV ~= "" and string.lower(tostring(uRec.vendorName or "")) == lowV)
+                        if sameVendor then
+                            local ufk, usk = NormalizeRecipeKey(uRec.name)
+                            local uid = tonumber(uRec.itemID)
+                            local stillSold = (uid and liveIDSet[uid]) or (ufk and liveKeySet[ufk]) or (usk and liveKeySet[usk])
+                            if not stillSold or IsConfirmedKnownOnActiveChar(playerName, uRec) then
+                                charUnk[uKey] = nil
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
         for _, rec in ipairs(unlearned) do
             TagUnknownRecipeForChar(playerName, rec, vendorInfo, true)
         end
@@ -3627,7 +3712,31 @@ function VRA:ScanOpenMerchant()
         end
     end
 
-    if #unlearned == 0 then return end
+    if #unlearned == 0 then
+        -- ERR-024: Dismiss any stale proximity/target alert card for this vendor when live MERCHANT_SHOW confirms 0 unlearned recipes
+        if type(VRA.activeAlerts) == "table" and #VRA.activeAlerts > 0 then
+            local vKey = GetVendorAlertKey(vendorInfo)
+            local lowV = string.lower(tostring(vendorName or ""))
+            local kept = {}
+            local removed = false
+            for _, al in ipairs(VRA.activeAlerts) do
+                local vd = type(al) == "table" and al.vendorData or nil
+                local match = (type(al) == "table" and al.key == vKey)
+                    or (type(vd) == "table" and npcID and tonumber(vd.npcID) == npcID)
+                    or (type(vd) == "table" and lowV ~= "" and string.lower(tostring(vd.name or "")) == lowV)
+                if match then
+                    removed = true
+                else
+                    table.insert(kept, al)
+                end
+            end
+            if removed then
+                VRA.activeAlerts = kept
+                RenderTopActiveAlert(false)
+            end
+        end
+        return
+    end
     local isMuted, muteRec, matchedKey = IsVendorAlertMuted(vendorInfo)
     if isMuted then
         local samples = {}
@@ -4122,10 +4231,29 @@ function VRA:BuildZoneRecipeData(onlySighted)
         end
     end
 
+    -- ERR-024: Index authoritative live MERCHANT_SHOW sightings so they replace static recipes cleanly
+    local sightings = GetVendorSightingsDB()
+    local liveMerchantByID = {}
+    local liveMerchantByName = {}
+    for npcKey, sData in pairs(sightings) do
+        if type(sData) == "table" and sData.source == "merchant" then
+            local sid = tonumber(sData.npcID) or tonumber(npcKey)
+            if sid then liveMerchantByID[sid] = sData end
+            if type(sData.name) == "string" and sData.name ~= "" then
+                liveMerchantByName[string.lower(sData.name)] = sData
+            end
+        end
+    end
+
     if not onlySighted then
         local factionVendors = VRA:GetFactionVendors(playerFaction)
         for vKey, vData in pairs(factionVendors) do
-            ingestVendor(vData, tonumber(vData.npcID) or tonumber(vKey), false)
+            local vnID = (type(vData) == "table" and tonumber(vData.npcID)) or tonumber(vKey)
+            local vLow = (type(vData) == "table" and type(vData.name) == "string") and string.lower(vData.name) or nil
+            local hasLiveMerchant = (vnID and liveMerchantByID[vnID] ~= nil) or (vLow and liveMerchantByName[vLow] ~= nil)
+            if not hasLiveMerchant then
+                ingestVendor(vData, vnID, false)
+            end
         end
 
         -- FU-028(a): Merge all verified WoW: Forever (1.60.1) vendor-sold Profession Books & Manuals
@@ -4164,12 +4292,11 @@ function VRA:BuildZoneRecipeData(onlySighted)
         end
     end
 
-    local sightings = GetVendorSightingsDB()
     for npcKey, sData in pairs(sightings) do
         ingestVendor(sData, tonumber(npcKey), true)
     end
 
-    -- Also merge any explicitly tagged per-character unknown recipes (pruning any that are now known)
+    -- Also merge any explicitly tagged per-character unknown recipes (pruning any that are now known or absent from live merchant stock)
     if type(WOWEngineDB) == "table" and type(WOWEngineDB.unknownRecipesByChar) == "table" then
         for cKey, charUnk in pairs(WOWEngineDB.unknownRecipesByChar) do
             if type(charUnk) == "table" then
@@ -4177,7 +4304,25 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     if type(rec) == "table" and rec.name then
                         local learnedTbl = type(WOWEngineDB.learnedRecipesByChar) == "table" and WOWEngineDB.learnedRecipesByChar[cKey] or nil
                         local fk, sk = NormalizeRecipeKey(rec.name)
-                        if CheckLearnedTableMatch(learnedTbl, fk, sk, tonumber(rec.spellID), tonumber(rec.itemID)) then
+                        local liveM = (tonumber(rec.npcID) and liveMerchantByID[tonumber(rec.npcID)])
+                            or (type(rec.vendorName) == "string" and liveMerchantByName[string.lower(rec.vendorName)])
+                            or nil
+                        local missingFromLiveMerchant = false
+                        if type(liveM) == "table" and type(liveM.recipes) == "table" then
+                            local found = false
+                            for _, lr in pairs(liveM.recipes) do
+                                if type(lr) == "table" then
+                                    local lfk, lsk = NormalizeRecipeKey(lr.name)
+                                    if (tonumber(rec.itemID) and tonumber(lr.itemID) == tonumber(rec.itemID))
+                                        or (fk and lfk == fk) or (sk and sk ~= "" and lsk == sk) then
+                                        found = true
+                                        break
+                                    end
+                                end
+                            end
+                            if not found then missingFromLiveMerchant = true end
+                        end
+                        if missingFromLiveMerchant or CheckLearnedTableMatch(learnedTbl, fk, sk, tonumber(rec.spellID), tonumber(rec.itemID)) then
                             charUnk[uKey] = nil
                         else
                             ingestVendor({

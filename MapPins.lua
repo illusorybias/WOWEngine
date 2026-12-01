@@ -636,18 +636,29 @@ function MP:BuildEntries()
                     matchEntry.sighted = true
                     matchEntry.lastSeen = tonumber(sData.lastSeen) or matchEntry.lastSeen
                     matchEntry.sightSource = sData.source or matchEntry.sightSource
-                    -- Merge any extra live-discovered merchant recipes into the vendor entry
                     if type(sData.recipes) == "table" then
-                        local haveRec = {}
-                        for _, r in ipairs(matchEntry.recipes) do
-                            haveRec[SafeTrimLower(r.name)] = true
-                        end
-                        for _, rec in pairs(sData.recipes) do
-                            if type(rec) == "table" and rec.name then
-                                local rk = SafeTrimLower(rec.name)
-                                if rk ~= "" and not haveRec[rk] then
-                                    haveRec[rk] = true
-                                    table.insert(matchEntry.recipes, rec)
+                        if sData.source == "merchant" then
+                            -- ERR-024: Live MERCHANT_SHOW stock is authoritative and replaces static recipes cleanly
+                            local liveRecs = {}
+                            for _, rec in pairs(sData.recipes) do
+                                if type(rec) == "table" and rec.name then
+                                    table.insert(liveRecs, rec)
+                                end
+                            end
+                            matchEntry.recipes = liveRecs
+                        else
+                            -- Merge any extra sighted recipes into the vendor entry
+                            local haveRec = {}
+                            for _, r in ipairs(matchEntry.recipes) do
+                                haveRec[SafeTrimLower(r.name)] = true
+                            end
+                            for _, rec in pairs(sData.recipes) do
+                                if type(rec) == "table" and rec.name then
+                                    local rk = SafeTrimLower(rec.name)
+                                    if rk ~= "" and not haveRec[rk] then
+                                        haveRec[rk] = true
+                                        table.insert(matchEntry.recipes, rec)
+                                    end
                                 end
                             end
                         end

@@ -186,6 +186,11 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     },
     # --- Neutral Remote, Coastal, Wandering, Reputation & Instance Vendors ---
     {
+        "npcID": 3495, "name": "Kilxx", "faction": "Neutral",
+        "zone": "The Barrens", "subzone": "Ratchet", "x": 62.8, "y": 38.2,
+        "requiredItemIDs": [6368, 6330],
+    },
+    {
         "npcID": 14637, "name": "Zorbin Fandazzle", "faction": "Neutral",
         "zone": "Feralas", "subzone": "The Forgotten Coast", "x": 44.8, "y": 43.4,
         "requiredItemIDs": [18650],

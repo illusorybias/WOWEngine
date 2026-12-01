@@ -1,2 +1,2 @@
-### v1.60.14-beta.6
-- Added the per-profession Reagent & Raw Mats view (`FU-041`) with highest-profit rankings for reagents/raw mats, owned materials across the roster, and mixed reagents/mats/craftables, plus total AH-priced bank valuation/profit and top easily-farmed character/profession profit guidance.
+### v1.60.14-beta.7
+- Reconciled vendor **Kilxx** (`The Barrens`, `62.8, 38.2`) recipe data (`ERR-024`) so `Recipe: Loch Frenzy Delight` is not falsely shown as a Kilxx vendor recipe and `Recipe: Rainbow Fin Albacore` is accurately represented.
