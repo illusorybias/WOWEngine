@@ -19,7 +19,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 19
+VRA.CATALOG_REVISION = 20
 
 -- Quest-only recipes that must NEVER trigger vendor alerts (tracked in ProfessionMatrices.lua PM.QUEST_RECIPES instead)
 VRA.QUEST_ONLY_RECIPES = {
@@ -216,11 +216,12 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         -- Non-Capital Horde Towns & Outposts (The Crossroads / Camp Taurajo / Freewind Post / Brackenwall / Grom'gol / Tarren Mill / Hammerfall / Bloodvenom Post)
-        ["town:horde:tariqa"] = {
-            npcID = nil, name = "Tari'qa", zone = "The Barrens", subzone = "The Crossroads", x = 51.7, y = 30.1, prof = "Cooking",
+        -- ERR-022: Reconciled Crossroads Cooking vendor Tari'qa (npcID 3482, The Barrens 51.7, 30.1) with verified spellIDs
+        [3482] = {
+            npcID = 3482, name = "Tari'qa", zone = "The Barrens", subzone = "The Crossroads", isMajorCity = false, x = 51.7, y = 30.1, prof = "Cooking",
             recipes = {
-                { itemID = 5488, reqSkill = 100, prof = "Cooking", name = "Recipe: Crispy Lizard Tail" },
-                { itemID = 5483, reqSkill = 20,  prof = "Cooking", name = "Recipe: Scorpid Surprise" },
+                { itemID = 5488, spellID = 6418, reqSkill = 100, prof = "Cooking", name = "Recipe: Crispy Lizard Tail", bop = false },
+                { itemID = 5483, spellID = 6412, reqSkill = 20,  prof = "Cooking", name = "Recipe: Scorpid Surprise",   bop = false },
             },
         },
         ["town:horde:zargh"] = {
@@ -1653,16 +1654,16 @@ end
 
 -- Inspect Blizzard's live item tooltip for "Already known" on the active character (nil-safe, read-only, cached).
 -- Returns: true (confirmed known), false (recipe tooltip loaded cleanly & NOT known), or nil (uncached / unavailable).
-local function CheckLivePlayerItemRecipeKnown(itemID)
+-- When allowUncached == true (single targeted/alerted vendor), queries tooltip even if item data wasn't pre-cached.
+local function CheckLivePlayerItemRecipeKnown(itemID, allowUncached)
     local iid = tonumber(itemID)
     if not iid or iid <= 0 then return nil end
     local cached = VRA._liveItemTipCache[iid]
-    if cached ~= nil then
-        if cached == "nil" then return nil end
+    if cached ~= nil and cached ~= "nil" then
         return cached
     end
     -- Avoid stalling the UI thread on uncached item IDs during bulk matrix renders
-    if C_Item and type(C_Item.IsItemDataCachedByID) == "function" then
+    if (not allowUncached) and C_Item and type(C_Item.IsItemDataCachedByID) == "function" then
         local okC, isCached = pcall(C_Item.IsItemDataCachedByID, iid)
         if okC and isCached == false then
             return nil
@@ -1701,8 +1702,6 @@ local function CheckLivePlayerItemRecipeKnown(itemID)
                 VRA._liveItemTipCache[iid] = false
                 return false
             end
-            VRA._liveItemTipCache[iid] = "nil"
-            return nil
         end
     end
 
@@ -1728,7 +1727,6 @@ local function CheckLivePlayerItemRecipeKnown(itemID)
             end
         end
     end
-    VRA._liveItemTipCache[iid] = "nil"
     return nil
 end
 
@@ -1929,6 +1927,18 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
         end
     end
 
+    -- 4b. ERR-022: For the active character, ALWAYS check Blizzard's live cached item tooltip ("Already known")
+    -- BEFORE trusting stale merchant-unknown tags or older TradeSkill scan snapshots!
+    if isSelf and itemID then
+        local tipKnown = CheckLivePlayerItemRecipeKnown(itemID, false)
+        if tipKnown == true then
+            cacheConfirmedKnown()
+            return finishStatus("known")
+        elseif tipKnown == false then
+            hasVerifiedSource = true
+        end
+    end
+
     -- 5. Explicitly merchant-verified unknown tag for this character
     local unkTbl = GetCharUnknownTable(targetName)
     local unkRec = fullKey and unkTbl[fullKey] or nil
@@ -1940,17 +1950,6 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
     local meta = GetCharScanMeta(targetName)
     if type(meta) == "table" and (tonumber(meta.scannedAt) or 0) > 0 then
         if (not profName) or (type(meta.profs) == "table" and (meta.profs[profName] or next(meta.profs) == nil)) then
-            hasVerifiedSource = true
-        end
-    end
-
-    -- 7. Cached live item tooltip fallback ONLY when no verified snapshot/bridge already resolved it
-    if isSelf and itemID and not hasVerifiedSource then
-        local tipKnown = CheckLivePlayerItemRecipeKnown(itemID)
-        if tipKnown == true then
-            cacheConfirmedKnown()
-            return finishStatus("known")
-        elseif tipKnown == false then
             hasVerifiedSource = true
         end
     end
@@ -2102,7 +2101,12 @@ VRA.RECIPE_META_BY_KEY = {}
 for npcID, vData in pairs(VRA.VENDOR_RECIPES) do
     if type(vData) == "table" then
         if type(vData.name) == "string" and vData.name ~= "" then
-            VRA.VENDOR_BY_NAME[string.lower(vData.name)] = { npcID = tonumber(vData.npcID) or tonumber(npcID), data = vData }
+            local lowVName = string.lower(vData.name)
+            local entryRef = { npcID = tonumber(vData.npcID) or tonumber(npcID), data = vData }
+            VRA.VENDOR_BY_NAME[lowVName] = entryRef
+            if lowVName == "tari'qa" then
+                VRA.VENDOR_BY_NAME["tat'qa"] = entryRef
+            end
         end
         if type(vData.recipes) == "table" then
             for _, rec in ipairs(vData.recipes) do
@@ -2943,16 +2947,82 @@ function VRA:MuteCurrentAlert(modeOpt)
     RenderTopActiveAlert(false)
 end
 
+-- ERR-022: Authoritative active-character known-recipe verification before displaying any unlearned alert card.
+-- Checks live spell API, live Blizzard item tooltip ("Already known", even if uncached), and 3-state status.
+local function IsConfirmedKnownOnActiveChar(playerName, rec)
+    if type(rec) ~= "table" then return false end
+    local itemID = tonumber(rec.itemID)
+    local spellID = tonumber(rec.spellID)
+    local prof = NormalizeProfName(rec.prof)
+    local fk = NormalizeRecipeKey(rec.name)
+    if not spellID and itemID and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[itemID] then
+        spellID = tonumber(VRA.RECIPE_META_BY_ITEM_ID[itemID].spellID)
+    end
+    if not spellID and fk and VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[fk] then
+        spellID = tonumber(VRA.RECIPE_META_BY_KEY[fk].spellID)
+    end
+    if spellID and CheckLivePlayerSpellKnown(spellID, prof) == true then
+        RecordLearnedRecipeName(rec.name, playerName, spellID, itemID)
+        return true
+    end
+    if itemID and CheckLivePlayerItemRecipeKnown(itemID, true) == true then
+        RecordLearnedRecipeName(rec.name, playerName, spellID, itemID)
+        return true
+    end
+    if VRA:GetCharRecipeStatus(playerName, rec, spellID, itemID, prof) == "known" then
+        return true
+    end
+    return false
+end
+
+function VRA:PruneLearnedFromActiveAlerts()
+    if type(VRA.activeAlerts) ~= "table" or #VRA.activeAlerts == 0 then return end
+    local playerName = C.GetPlayerName and C.GetPlayerName() or "Player"
+    local playerProfs = GetPlayerAllProfessions()
+    local keptAlerts = {}
+    local changed = false
+    for _, al in ipairs(VRA.activeAlerts) do
+        if type(al) == "table" and type(al.unlearnedList) == "table" then
+            local nextRecs = {}
+            for _, rec in ipairs(al.unlearnedList) do
+                local canonProf = NormalizeProfName(rec.prof)
+                local hasProf = (canonProf ~= nil) and ((tonumber(playerProfs[canonProf]) or 0) >= 1)
+                if type(rec) == "table" and not IsQuestOnlyRecipe(rec) and hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
+                    table.insert(nextRecs, rec)
+                else
+                    changed = true
+                end
+            end
+            if #nextRecs > 0 then
+                al.unlearnedList = nextRecs
+                table.insert(keptAlerts, al)
+            else
+                changed = true
+            end
+        end
+    end
+    if changed then
+        VRA.activeAlerts = keptAlerts
+        RenderTopActiveAlert(false)
+    end
+end
+
 function VRA:ShowAlert(vendorData, unlearnedList, unit)
     if not vendorData or not unlearnedList or #unlearnedList == 0 then return end
     if WOWEngineDB and WOWEngineDB.vendorRecipeAlertEnabled == false then return end
     if IsVendorAlertMuted(vendorData) then return end
 
-    -- Exclude quest-only recipes (such as Recipe: Soothing Turtle Bisque, quest 7321) from vendor alerts
+    -- ERR-022: Exclude quest-only recipes, unlearned professions, AND any recipe already known on the active character
+    local playerName = C.GetPlayerName and C.GetPlayerName() or "Player"
+    local playerProfs = GetPlayerAllProfessions()
     local filteredList = {}
     for _, rec in ipairs(unlearnedList) do
         if type(rec) == "table" and not IsQuestOnlyRecipe(rec) then
-            table.insert(filteredList, rec)
+            local canonProf = NormalizeProfName(rec.prof)
+            local hasProf = (canonProf ~= nil) and ((tonumber(playerProfs[canonProf]) or 0) >= 1)
+            if hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
+                table.insert(filteredList, rec)
+            end
         end
     end
     if #filteredList == 0 then return end
@@ -2991,10 +3061,13 @@ function VRA:ReconcileCatalogSightings()
     local sightings = GetVendorSightingsDB()
     for npcKey, sData in pairs(sightings) do
         local lowNpcName = (type(sData) == "table" and string.lower(tostring(sData.name or ""))) or ""
-        local isStaleVendor = (tostring(npcKey) == "3413")
-            or (type(sData) == "table" and tonumber(sData.npcID) == 3413)
+        local nId = (type(sData) == "table" and tonumber(sData.npcID)) or tonumber(npcKey)
+        local isStaleVendor = (nId == 3413 or nId == 3172 or nId == 3482)
             or lowNpcName == "sovik"
             or lowNpcName == "christoph jeffcoat"
+            or lowNpcName == "grimtak"
+            or lowNpcName == "tari'qa"
+            or lowNpcName == "tat'qa"
         if type(sData) ~= "table" or sData.source ~= "merchant" or isStaleVendor then
             sightings[npcKey] = nil
         end
@@ -3016,7 +3089,14 @@ function VRA:ReconcileCatalogSightings()
                         and (tonumber(rec.itemID) == 3734 or tonumber(rec.itemID) == 3736 or tonumber(rec.itemID) == 3737
                             or string.find(lowR, "hot lion chops", 1, true)
                             or string.find(lowR, "soothing turtle bisque", 1, true))
-                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or IsQuestOnlyRecipe(rec) then
+                    local isStaleGrimtakRec = (type(rec) == "table")
+                        and (tonumber(rec.npcID) == 3172 or lowV == "grimtak")
+                        and (tonumber(rec.itemID) == 6325 or tonumber(rec.itemID) == 6328
+                            or string.find(lowR, "brilliant smallfish", 1, true)
+                            or string.find(lowR, "longjaw mud snapper", 1, true))
+                    local isStaleTariqaRec = (type(rec) == "table")
+                        and (tonumber(rec.npcID) == 3482 or lowV == "tari'qa" or lowV == "tat'qa")
+                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or isStaleGrimtakRec or isStaleTariqaRec or IsQuestOnlyRecipe(rec) then
                         charUnk[uKey] = nil
                     end
                 end
@@ -3139,7 +3219,7 @@ function VRA:CheckUnitVendor(unit, sourceTag)
     for _, rec in ipairs(recipesList) do
         local canonProf = NormalizeProfName(rec.prof)
         local hasProf = (canonProf ~= nil) and ((tonumber(playerProfs[canonProf]) or 0) >= 1)
-        if hasProf then
+        if hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
             local status = VRA:GetCharRecipeStatus(playerName, rec)
             if status == "unknown" then
                 local locLabel = nil
@@ -5470,6 +5550,8 @@ pcall(vraEvents.RegisterEvent, vraEvents, "TRADE_SKILL_SHOW")
 pcall(vraEvents.RegisterEvent, vraEvents, "TRADE_SKILL_DATA_SOURCE_READY")
 pcall(vraEvents.RegisterEvent, vraEvents, "CRAFT_SHOW")
 pcall(vraEvents.RegisterEvent, vraEvents, "NEW_RECIPE_LEARNED")
+pcall(vraEvents.RegisterEvent, vraEvents, "LEARNED_SPELL_IN_TAB")
+pcall(vraEvents.RegisterEvent, vraEvents, "CHAT_MSG_SYSTEM")
 pcall(vraEvents.RegisterEvent, vraEvents, "PLAYER_ENTERING_WORLD")
 pcall(vraEvents.RegisterEvent, vraEvents, "BAG_UPDATE_DELAYED")
 pcall(vraEvents.RegisterEvent, vraEvents, "BANKFRAME_OPENED")
@@ -5507,9 +5589,23 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
             ScheduleDebouncedBagRecipeScan(false)
         elseif event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
             ScheduleDebouncedBagRecipeScan(true)
+        elseif event == "CHAT_MSG_SYSTEM" then
+            if type(arg1) == "string" and not C.IsSecret(arg1) then
+                local lowMsg = string.lower(arg1)
+                if string.find(lowMsg, "learned how to create", 1, true)
+                    or string.find(lowMsg, "learned a new", 1, true) then
+                    VRA:InvalidateRecipeStatusCache()
+                    VRA:InvalidateZoneDataCache()
+                    VRA:PruneLearnedFromActiveAlerts()
+                    if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
+                        VRA:RefreshRecipeMatrix()
+                    end
+                end
+            end
         elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
             VRA:EnsureMerchantFrameBoPHooks()
             VRA:ReconcileCatalogSightings()
+            VRA:InvalidateRecipeStatusCache()
             VRA:InvalidateZoneDataCache()
             ScheduleDebouncedBagRecipeScan(false)
             if C_Timer and C_Timer.After then
@@ -5522,8 +5618,10 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
                 pcall(VRA.CheckZoneMutedUnlearnedPrompt, VRA)
             end
         else
+            VRA:InvalidateRecipeStatusCache()
             VRA:ScanOpenTradeSkill()
             VRA:InvalidateZoneDataCache()
+            VRA:PruneLearnedFromActiveAlerts()
             if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
                 VRA:RefreshRecipeMatrix()
             end

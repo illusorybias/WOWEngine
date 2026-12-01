@@ -439,6 +439,16 @@ NS.FOREVER_REMOTE_VENDORS = {
             { itemID = 5483, spellID = 6412, reqSkill = 20, prof = "Cooking", name = "Recipe: Scorpid Surprise", bop = false },
         },
     },
+    -- ERR-022: Reconciled Horde Crossroads Cooking Vendor (The Barrens 51.7, 30.1)
+    {
+        npcID = 3482, name = "Tari'qa", faction = "Horde",
+        zone = "The Barrens", subzone = "The Crossroads", x = 51.7, y = 30.1,
+        prof = "Cooking",
+        recipes = {
+            { itemID = 5488, spellID = 6418, reqSkill = 100, prof = "Cooking", name = "Recipe: Crispy Lizard Tail", bop = false },
+            { itemID = 5483, spellID = 6412, reqSkill = 20,  prof = "Cooking", name = "Recipe: Scorpid Surprise",   bop = false },
+        },
+    },
     {
         npcID = 9499, name = "Plugger Spazzring", faction = "Neutral",
         zone = "Blackrock Depths", subzone = "The Grim Guzzler", x = 35.4, y = 84.2,

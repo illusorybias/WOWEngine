@@ -1202,17 +1202,44 @@ local function FormatHUDCounterText(counterId, scope, isMinimized, isStarred)
 end
 
 local function SaveHUDBarPosition(bar)
-    if type(bar) ~= "table" or type(bar.GetPoint) ~= "function" then return end
+    if type(bar) ~= "table" then return end
     local db = PT:EnsureDB()
-    local pt, _, relPt, x, y = bar:GetPoint(1)
-    if pt and type(x) == "number" and type(y) == "number" then
-        local saved = {
-            point = pt,
-            relPoint = relPt or pt,
-            x = math.floor(x + 0.5),
-            y = math.floor(y + 0.5),
-        }
-        if db.hud.layoutMode == "side" then
+    local mode = (db.hud.layoutMode == "side") and "side" or "top"
+    local uiW = (UIParent and type(UIParent.GetWidth) == "function" and tonumber(UIParent:GetWidth())) or nil
+    local uiH = (UIParent and type(UIParent.GetHeight) == "function" and tonumber(UIParent:GetHeight())) or nil
+    local l = (type(bar.GetLeft) == "function") and tonumber(bar:GetLeft()) or nil
+    local r = (type(bar.GetRight) == "function") and tonumber(bar:GetRight()) or nil
+    local t = (type(bar.GetTop) == "function") and tonumber(bar:GetTop()) or nil
+    local saved = nil
+    if uiW and uiH and t and ((mode == "side" and r) or (mode ~= "side" and l)) then
+        if mode == "side" then
+            saved = {
+                point = "TOPRIGHT",
+                relPoint = "TOPRIGHT",
+                x = math.floor((r - uiW) + 0.5),
+                y = math.floor((t - uiH) + 0.5),
+            }
+        else
+            saved = {
+                point = "TOPLEFT",
+                relPoint = "TOPLEFT",
+                x = math.floor(l + 0.5),
+                y = math.floor((t - uiH) + 0.5),
+            }
+        end
+    elseif type(bar.GetPoint) == "function" then
+        local pt, _, relPt, x, y = bar:GetPoint(1)
+        if pt and type(x) == "number" and type(y) == "number" then
+            saved = {
+                point = pt,
+                relPoint = relPt or pt,
+                x = math.floor(x + 0.5),
+                y = math.floor(y + 0.5),
+            }
+        end
+    end
+    if saved then
+        if mode == "side" then
             db.hud.sidePos = saved
         else
             db.hud.topPos = saved
@@ -1644,6 +1671,9 @@ local function EnsureHUDBarFrame()
 
     bar:SetScript("OnDragStart", function(self) StartHUDBarDrag(self) end)
     bar:SetScript("OnDragStop", function(self) StopHUDBarDrag(self) end)
+    bar:SetScript("OnMouseUp", function(self)
+        if self._isDragging then StopHUDBarDrag(self) end
+    end)
     bar:SetScript("OnHide", function(self)
         if self._isDragging then
             self:StopMovingOrSizing()
@@ -1760,6 +1790,11 @@ local function EnsureHUDMetricPill(counterId, parentBar)
 
     f:SetScript("OnDragStart", function() StartHUDBarDrag(PT.hudBarFrame) end)
     f:SetScript("OnDragStop", function() StopHUDBarDrag(PT.hudBarFrame) end)
+    f:SetScript("OnMouseUp", function()
+        if PT.hudBarFrame and PT.hudBarFrame._isDragging then
+            StopHUDBarDrag(PT.hudBarFrame)
+        end
+    end)
 
     f:SetScript("OnClick", function(self, button)
         if PT.hudBarFrame and PT.hudBarFrame.wasDragged then
@@ -2226,7 +2261,7 @@ function PT:OpenHUDManager()
 
         -- Footer Presets + Lock Dragging (no reset-position button)
         local allOnBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        allOnBtn:SetSize(80, 22)
+        allOnBtn:SetSize(74, 22)
         allOnBtn:SetPoint("BOTTOMLEFT", 14, 14)
         FitBtnText(allOnBtn, "All 8")
         allOnBtn:SetScript("OnClick", function()
@@ -2238,7 +2273,7 @@ function PT:OpenHUDManager()
         end)
 
         local coreBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        coreBtn:SetSize(82, 22)
+        coreBtn:SetSize(80, 22)
         coreBtn:SetPoint("LEFT", allOnBtn, "RIGHT", 6, 0)
         FitBtnText(coreBtn, "Core 4")
         coreBtn:SetScript("OnClick", function()
@@ -2250,7 +2285,7 @@ function PT:OpenHUDManager()
         end)
 
         local lockBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        lockBtn:SetSize(110, 22)
+        lockBtn:SetSize(104, 22)
         lockBtn:SetPoint("LEFT", coreBtn, "RIGHT", 6, 0)
         lockBtn:SetScript("OnClick", function()
             db.hud.locked = not db.hud.locked

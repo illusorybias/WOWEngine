@@ -74,6 +74,11 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
         "requiredItemIDs": [5483],
     },
     {
+        "npcID": 3482, "name": "Tari'qa", "faction": "Horde",
+        "zone": "The Barrens", "subzone": "The Crossroads", "x": 51.7, "y": 30.1,
+        "requiredItemIDs": [5488, 5483],
+    },
+    {
         "npcID": 5748, "name": "Killian Sanatha", "faction": "Horde",
         "zone": "Silverpine Forest", "subzone": "North Tide's Run", "x": 33.0, "y": 17.8,
         "requiredItemIDs": [6328, 6368],
