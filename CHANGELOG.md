@@ -1,2 +1,2 @@
-### v1.60.14-beta.4
-- Separated Auction House scans, prices, and `< 24h` scan-freshness checks across **Booty Bay AH**, **Merchant AH**, **Horde AH**, and **Alliance AH** (`FU-039`) with hub filtering and isolated SavedVariables storage.
+### v1.60.14-beta.5
+- Added row-click 3D vendor model preview with `Pin Location` action and sorting by `Closest Vendor` (from current location), `Highest Profit`, `AH Price`, and `List` count in the BoE Recipe Resale Matrix (`FU-040`).

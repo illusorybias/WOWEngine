@@ -114,6 +114,8 @@ function NS:CloseOtherMatrices(keepId)
     if keep ~= "boeresale" and keep ~= "resale" then
         safeHide(PM.boeResaleFrame)
         safeHide(_G.WOWEngineBoEResaleMatrixFrame)
+        safeHide(PM.boeVendorPreviewFrame)
+        safeHide(_G.WOWEngineBoEVendorPreviewFrame)
     end
     if keep ~= "perf" and keep ~= "performance" then
         safeHide(NS.PerformanceTracker and NS.PerformanceTracker.matrixFrame)
@@ -5327,13 +5329,107 @@ local BOE_RESALE_PROF_ORDER = {
     "ALL", "Alchemy", "Blacksmithing", "Cooking", "Enchanting",
     "Engineering", "First Aid", "Leatherworking", "Tailoring",
 }
-local BOE_RESALE_SORT_ORDER = { "PROFIT", "AH_PRICE", "LISTED", "NAME" }
+local BOE_RESALE_SORT_ORDER = { "PROFIT", "CLOSEST", "AH_PRICE", "LISTED", "NAME" }
 local BOE_RESALE_SORT_LABELS = {
-    PROFIT   = "Sort: Est. Profit",
+    PROFIT   = "Sort: Highest Profit",
+    CLOSEST  = "Sort: Closest Vendor",
     AH_PRICE = "Sort: AH Price",
     LISTED   = "Sort: Listed Cnt",
     NAME     = "Sort: Recipe A-Z",
 }
+
+-- FU-040: Player position & vendor distance helpers for Closest Vendor sorting
+local BOE_ZONE_ALIASES = {
+    ["stormwind city"]            = "stormwind",
+    ["the exodar"]                = "exodar",
+    ["stonetalon"]                = "stonetalon mountains",
+    ["stranglethorn vale"]        = "stranglethorn",
+    ["the cape of stranglethorn"] = "stranglethorn",
+    ["northern stranglethorn"]    = "stranglethorn",
+    ["the hinterlands"]           = "hinterlands",
+    ["northern barrens"]          = "the barrens",
+    ["barrens"]                   = "the barrens",
+}
+
+local function CanonicalBoEZone(zoneName)
+    if type(zoneName) ~= "string" then return "" end
+    if C and type(C.IsSecret) == "function" and C.IsSecret(zoneName) then return "" end
+    local z = string.lower((string.gsub(zoneName, "^%s*(.-)%s*$", "%1")))
+    return BOE_ZONE_ALIASES[z] or z
+end
+
+local function IsInstanceLikeZone(zoneStr, noteStr)
+    local blob = string.lower(tostring(zoneStr or "") .. " " .. tostring(noteStr or ""))
+    return (string.find(blob, "depths", 1, true) ~= nil)
+        or (string.find(blob, "spire", 1, true) ~= nil)
+        or (string.find(blob, "stratholme", 1, true) ~= nil)
+        or (string.find(blob, "scholomance", 1, true) ~= nil)
+        or (string.find(blob, "dire maul", 1, true) ~= nil)
+        or (string.find(blob, "inside dungeon", 1, true) ~= nil)
+        or (string.find(blob, "instance", 1, true) ~= nil)
+        or (string.find(blob, "raid", 1, true) ~= nil)
+        or (string.find(blob, "uldaman", 1, true) ~= nil)
+        or (string.find(blob, "gnomeregan", 1, true) ~= nil)
+end
+
+local function GetPlayerZoneAndCoordsSafe()
+    local pZone = ""
+    if type(GetRealZoneText) == "function" then
+        local ok, z = pcall(GetRealZoneText)
+        if ok and type(z) == "string" and z ~= "" then pZone = CanonicalBoEZone(z) end
+    end
+    if pZone == "" and type(GetZoneText) == "function" then
+        local ok, z = pcall(GetZoneText)
+        if ok and type(z) == "string" and z ~= "" then pZone = CanonicalBoEZone(z) end
+    end
+
+    local px, py = nil, nil
+    if C_Map and type(C_Map.GetBestMapForUnit) == "function" and type(C_Map.GetPlayerMapPosition) == "function" then
+        local okM, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+        if okM and type(mapID) == "number" and mapID > 0 then
+            local okP, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
+            if okP and type(pos) == "table" and type(pos.GetXY) == "function" then
+                local okXY, x, y = pcall(pos.GetXY, pos)
+                if okXY and type(x) == "number" and type(y) == "number" and (x > 0 or y > 0) then
+                    px, py = x * 100, y * 100
+                end
+            end
+        end
+    end
+    if (not px or not py) and type(GetPlayerMapPosition) == "function" then
+        local okP, x, y = pcall(GetPlayerMapPosition, "player")
+        if okP and type(x) == "number" and type(y) == "number" and (x > 0 or y > 0) then
+            px, py = x * 100, y * 100
+        end
+    end
+    return pZone, px, py
+end
+
+-- Returns (distTier, distValue, isSameZone)
+-- Tier 1: Same zone with numeric coords (Euclidean distance in map units)
+-- Tier 2: Same zone without coords
+-- Tier 3: Other outdoor zone with coords
+-- Tier 4: Instance / dungeon / unknown location
+local function ComputeVendorDistanceMetric(rec, pZone, px, py)
+    local vZone = CanonicalBoEZone(rec and rec.zone)
+    local vx = tonumber(rec and rec.x)
+    local vy = tonumber(rec and rec.y)
+    local hasCoords = (vx ~= nil and vy ~= nil and vx > 0 and vy > 0)
+    local isInst = IsInstanceLikeZone(rec and rec.zone, rec and rec.note)
+
+    if pZone ~= "" and vZone ~= "" and vZone == pZone then
+        if hasCoords and px and py then
+            local dx = vx - px
+            local dy = vy - py
+            return 1, math.sqrt((dx * dx) + (dy * dy)), true
+        end
+        return 2, 999, true
+    end
+    if isInst or not hasCoords then
+        return 4, 9999, false
+    end
+    return 3, 1000, false
+end
 
 local function FormatResaleCopper(copper, signed)
     local n = tonumber(copper)
@@ -5592,6 +5688,366 @@ function PM:BuildBoEResaleCatalog(hubKeyOpt)
     return out
 end
 
+-- ============================================================
+-- FU-040: 3D VENDOR MODEL PREVIEW & PIN LOCATION PANEL (BoE Resale Matrix)
+-- Dual-themed, nil-safe PlayerModel with drag-to-rotate, scroll/button zoom & fallback label
+-- ============================================================
+PM.boeVendorPreviewFrame = nil
+PM.boeSelectedRecipeKey = nil
+
+local function PinBoEVendorLocation(rec)
+    if type(rec) ~= "table" then return end
+    if type(LocateRecipeTarget) == "function" then
+        LocateRecipeTarget(rec)
+    elseif NS and NS.MapPins and type(NS.MapPins.SetPin) == "function" and rec.zone and rec.x and rec.y then
+        NS.MapPins:SetPin(rec.zone, rec.x, rec.y, tostring(rec.name or "BoE Recipe") .. " — " .. tostring(rec.npc or "Vendor"))
+    end
+end
+
+function PM:HideBoEVendorPreview()
+    if PM.boeVendorPreviewFrame and PM.boeVendorPreviewFrame.Hide then
+        pcall(PM.boeVendorPreviewFrame.Hide, PM.boeVendorPreviewFrame)
+    end
+end
+
+local function ApplyVendorPreviewZoom(model, delta)
+    if type(model) ~= "table" then return end
+    local curZ = tonumber(model._zoom) or 0.15
+    local nextZ = math.max(-0.25, math.min(0.85, curZ + (tonumber(delta) or 0)))
+    model._zoom = nextZ
+    if type(model.SetPortraitZoom) == "function" then
+        pcall(model.SetPortraitZoom, model, math.max(0, nextZ))
+    end
+    if type(model.SetCamDistanceScale) == "function" then
+        local scale = math.max(0.55, math.min(2.10, 1.15 - (nextZ * 0.65)))
+        pcall(model.SetCamDistanceScale, model, scale)
+    end
+end
+
+local function AnchorVendorPreviewBesideMatrix(pf)
+    if type(pf) ~= "table" then return end
+    pf:ClearAllPoints()
+    local mf = PM.boeResaleFrame
+    if type(mf) == "table" and mf.IsShown and mf:IsShown() then
+        local uiW = (UIParent and UIParent.GetWidth and UIParent:GetWidth()) or 1366
+        local mRight = (mf.GetRight and mf:GetRight()) or 0
+        if (uiW - mRight) >= 312 then
+            pf:SetPoint("TOPLEFT", mf, "TOPRIGHT", 8, 0)
+        else
+            pf:SetPoint("TOPRIGHT", mf, "TOPLEFT", -8, 0)
+        end
+    else
+        pf:SetPoint("CENTER", UIParent, "CENTER", 260, 14)
+    end
+end
+
+function PM:ShowBoEVendorPreview(rec)
+    if type(rec) ~= "table" then return end
+    local pf = PM.boeVendorPreviewFrame
+    if not pf then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        pf = CreateFrame("Frame", "WOWEngineBoEVendorPreviewFrame", UIParent, template)
+        pf:SetSize(304, 412)
+        pf:SetFrameStrata("DIALOG")
+        pf:SetFrameLevel(132)
+        pf:SetClampedToScreen(true)
+        pf:SetMovable(true)
+        pf:EnableMouse(true)
+        pf:RegisterForDrag("LeftButton")
+        pf:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        pf:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        if type(ApplyBlueGoldBackdrop) == "function" then
+            ApplyBlueGoldBackdrop(pf)
+        elseif pf.SetBackdrop then
+            pcall(function()
+                pf:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    tile = true, tileSize = 16, edgeSize = 14,
+                    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+                })
+                pf:SetBackdropColor(0.04, 0.09, 0.19, 0.97)
+                pf:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+            end)
+        end
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineBoEVendorPreviewFrame")
+        end
+
+        local headerBg = pf:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(42)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, pf, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() pf:Hide() end)
+
+        local title = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 12, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        SafeSetMaxLines(title, 1)
+        pf.title = title
+
+        local sub = pf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+        sub:SetJustifyH("LEFT")
+        if sub.SetWordWrap then sub:SetWordWrap(false) end
+        SafeSetMaxLines(sub, 1)
+        pf.sub = sub
+
+        -- 3D Model Viewport Container
+        local modelBox = CreateFrame("Frame", nil, pf, template)
+        modelBox:SetPoint("TOPLEFT", pf, "TOPLEFT", 14, -52)
+        modelBox:SetPoint("TOPRIGHT", pf, "TOPRIGHT", -14, -52)
+        modelBox:SetHeight(196)
+        if modelBox.SetBackdrop then
+            pcall(function()
+                modelBox:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                modelBox:SetBackdropColor(0.02, 0.05, 0.11, 0.95)
+                modelBox:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.55)
+            end)
+        end
+        pf.modelBox = modelBox
+
+        local okModel, model = pcall(CreateFrame, "PlayerModel", "WOWEngineBoEVendor3DModel", modelBox)
+        if okModel and type(model) == "table" then
+            model:SetPoint("TOPLEFT", modelBox, "TOPLEFT", 4, -4)
+            model:SetPoint("BOTTOMRIGHT", modelBox, "BOTTOMRIGHT", -4, 4)
+            model._facing = 0.15
+            model._zoom = 0.15
+            model._dragging = false
+            model._lastX = 0
+            if model.EnableMouse then model:EnableMouse(true) end
+            if model.EnableMouseWheel then model:EnableMouseWheel(true) end
+            model:SetScript("OnMouseDown", function(self, btn)
+                if btn == "LeftButton" and type(GetCursorPosition) == "function" then
+                    self._dragging = true
+                    self._lastX = select(1, GetCursorPosition()) or 0
+                end
+            end)
+            model:SetScript("OnMouseUp", function(self)
+                self._dragging = false
+            end)
+            model:SetScript("OnHide", function(self)
+                self._dragging = false
+            end)
+            model:SetScript("OnUpdate", function(self)
+                if not self._dragging or type(GetCursorPosition) ~= "function" then return end
+                local cx = select(1, GetCursorPosition()) or self._lastX
+                local dx = cx - (self._lastX or cx)
+                self._lastX = cx
+                if dx ~= 0 then
+                    self._facing = (self._facing or 0.15) + (dx * 0.016)
+                    if type(self.SetFacing) == "function" then
+                        pcall(self.SetFacing, self, self._facing)
+                    end
+                end
+            end)
+            model:SetScript("OnMouseWheel", function(self, delta)
+                ApplyVendorPreviewZoom(self, (delta or 0) * 0.12)
+            end)
+            pf.model = model
+        end
+
+        local fallbackTxt = modelBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        fallbackTxt:SetPoint("CENTER", modelBox, "CENTER", 0, 0)
+        fallbackTxt:SetWidth(244)
+        fallbackTxt:SetJustifyH("CENTER")
+        fallbackTxt:SetText("|cffaaaaaa3D vendor model preview unavailable\n(NPC model not cached on client)|r")
+        fallbackTxt:Hide()
+        pf.fallbackTxt = fallbackTxt
+
+        local dragHint = modelBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        dragHint:SetPoint("BOTTOM", modelBox, "BOTTOM", 0, 4)
+        dragHint:SetText("Drag to rotate • Scroll or +/- to zoom")
+        pf.dragHint = dragHint
+
+        -- Model Zoom / Rotate Controls Row
+        local zOutBtn = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
+        zOutBtn:SetSize(46, 20)
+        zOutBtn:SetPoint("TOPLEFT", modelBox, "BOTTOMLEFT", 0, -6)
+        FitBtnText(zOutBtn, "Zoom -", 4)
+        zOutBtn:SetScript("OnClick", function()
+            if pf.model then ApplyVendorPreviewZoom(pf.model, -0.15) end
+        end)
+
+        local zInBtn = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
+        zInBtn:SetSize(48, 20)
+        zInBtn:SetPoint("LEFT", zOutBtn, "RIGHT", 4, 0)
+        FitBtnText(zInBtn, "Zoom +", 4)
+        zInBtn:SetScript("OnClick", function()
+            if pf.model then ApplyVendorPreviewZoom(pf.model, 0.15) end
+        end)
+
+        local rotBtn = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
+        rotBtn:SetSize(56, 20)
+        rotBtn:SetPoint("LEFT", zInBtn, "RIGHT", 4, 0)
+        FitBtnText(rotBtn, "Rotate", 4)
+        rotBtn:SetScript("OnClick", function()
+            if pf.model and type(pf.model.SetFacing) == "function" then
+                pf.model._facing = (pf.model._facing or 0.15) + 0.75
+                pcall(pf.model.SetFacing, pf.model, pf.model._facing)
+            end
+        end)
+
+        local resetBtn = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
+        resetBtn:SetSize(54, 20)
+        resetBtn:SetPoint("TOPRIGHT", modelBox, "BOTTOMRIGHT", 0, -6)
+        FitBtnText(resetBtn, "Reset", 4)
+        resetBtn:SetScript("OnClick", function()
+            if pf.model then
+                pf.model._facing = 0.15
+                pf.model._zoom = 0.15
+                if type(pf.model.SetFacing) == "function" then pcall(pf.model.SetFacing, pf.model, 0.15) end
+                ApplyVendorPreviewZoom(pf.model, 0)
+            end
+        end)
+
+        -- Vendor & Recipe Details Block
+        local infoTxt = pf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        infoTxt:SetPoint("TOPLEFT", zOutBtn, "BOTTOMLEFT", 0, -8)
+        infoTxt:SetPoint("TOPRIGHT", resetBtn, "BOTTOMRIGHT", 0, -8)
+        infoTxt:SetPoint("BOTTOM", pf, "BOTTOM", 0, 42)
+        infoTxt:SetJustifyH("LEFT")
+        infoTxt:SetJustifyV("TOP")
+        pf.infoTxt = infoTxt
+
+        -- Footer: Pin Location + Close
+        local pinBtn = CreateFrame("Button", "WOWEngineBoEVendorPinBtn", pf, "UIPanelButtonTemplate")
+        pinBtn:SetSize(134, 24)
+        pinBtn:SetPoint("BOTTOMLEFT", pf, "BOTTOMLEFT", 14, 12)
+        FitBtnText(pinBtn, "Pin Location", 6)
+        pinBtn:SetScript("OnClick", function()
+            if pf._rec then
+                PinBoEVendorLocation(pf._rec)
+            end
+        end)
+        pf.pinBtn = pinBtn
+
+        local closeFoot = CreateFrame("Button", nil, pf, "UIPanelButtonTemplate")
+        closeFoot:SetSize(76, 24)
+        closeFoot:SetPoint("BOTTOMRIGHT", pf, "BOTTOMRIGHT", -14, 12)
+        FitBtnText(closeFoot, "Close", 6)
+        closeFoot:SetScript("OnClick", function() pf:Hide() end)
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(pf, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 42,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                subPanels = { modelBox },
+            })
+        end
+
+        PM.boeVendorPreviewFrame = pf
+    end
+
+    pf._rec = rec
+    PM.boeSelectedRecipeKey = tostring(rec.itemID or rec.name or "") .. "::" .. tostring(rec.npc or "")
+
+    local npcID = tonumber(rec.npcID)
+    local npcIdStr = (npcID and npcID > 0) and (" |cff8899aa(#" .. tostring(npcID) .. ")|r") or ""
+    pf.title:SetText("|cffffd100" .. tostring(rec.npc or "Vendor") .. "|r" .. npcIdStr)
+    local coordStr = (rec.x and rec.y) and string.format("(%.1f, %.1f)", rec.x, rec.y) or "(Coords N/A)"
+    local subZoneStr = (type(rec.subzone) == "string" and rec.subzone ~= "") and (" — " .. rec.subzone) or ""
+    pf.sub:SetText(string.format("%s%s %s", tostring(rec.zone or "Azeroth"), subZoneStr, coordStr))
+
+    -- Load 3D Creature Model via SetCreature / SetUnit (guarded with pcall + clean fallback)
+    local modelLoaded = false
+    if pf.model then
+        if type(pf.model.ClearModel) == "function" then
+            pcall(pf.model.ClearModel, pf.model)
+        end
+        pf.model._facing = 0.15
+        pf.model._zoom = 0.15
+        if npcID and npcID > 0 and type(pf.model.SetCreature) == "function" then
+            local okC = pcall(pf.model.SetCreature, pf.model, npcID)
+            if okC then
+                modelLoaded = true
+            end
+        end
+        if not modelLoaded and type(pf.model.SetUnit) == "function" and type(UnitName) == "function" then
+            for _, unitTok in ipairs({ "npc", "target" }) do
+                local okU, uName = pcall(UnitName, unitTok)
+                if okU and type(uName) == "string" and string.lower(uName) == string.lower(tostring(rec.npc or "")) then
+                    local okS = pcall(pf.model.SetUnit, pf.model, unitTok)
+                    if okS then
+                        modelLoaded = true
+                        break
+                    end
+                end
+            end
+        end
+        if modelLoaded then
+            if type(pf.model.SetFacing) == "function" then pcall(pf.model.SetFacing, pf.model, 0.15) end
+            ApplyVendorPreviewZoom(pf.model, 0)
+            pf.model:Show()
+            if pf.fallbackTxt then pf.fallbackTxt:Hide() end
+            if pf.dragHint then pf.dragHint:Show() end
+        else
+            pf.model:Hide()
+            if pf.fallbackTxt then
+                pf.fallbackTxt:SetText(string.format("|cffaaaaaa3D model unavailable for %s\n(NPC ID missing or not cached)\nUse Pin Location to find vendor.|r", tostring(rec.npc or "Vendor")))
+                pf.fallbackTxt:Show()
+            end
+            if pf.dragHint then pf.dragHint:Hide() end
+        end
+    elseif pf.fallbackTxt then
+        pf.fallbackTxt:Show()
+    end
+
+    local distLine = ""
+    if rec.isSameZone and type(rec.distVal) == "number" and rec.distVal < 900 then
+        distLine = string.format(" |cff00ff88(Same Zone: %.1f away)|r", rec.distVal)
+    elseif rec.isSameZone then
+        distLine = " |cff00ff88(Same Zone)|r"
+    end
+    local priceBlock
+    if rec.hasFreshScan then
+        local ageStr = FormatScanAgeCompact(rec.scanAgeSec) or "<24h"
+        local lStr = (rec.listedCount ~= nil) and (tostring(rec.listedCount) .. " listed") or "listed N/A"
+        priceBlock = string.format(
+            "|cff00aeff%s:|r %s  •  |cff00ff88Profit:|r %s\n|cffaaaaaa%s • Scan: %s (%s)|r",
+            tostring(rec.ahHubLabel or "Active AH"),
+            FormatResaleCopper(rec.ahPrice, false),
+            FormatResaleCopper(rec.estProfit, true),
+            lStr, ageStr, tostring(rec.ahSource or "AH")
+        )
+    else
+        priceBlock = "|cffff9944" .. BOE_RESALE_STALE_PROMPT .. "|r"
+    end
+
+    pf.infoTxt:SetText(string.format(
+        "|cffffd100Recipe:|r |cffffffff%s|r |cff00ff88[BoE]|r\n|cff00aeffProf:|r %s (Req %d)%s\n|cff00aeffLocation:|r %s %s%s\n|cff00aeffVendor Buy:|r %s\n%s",
+        tostring(rec.name or "Recipe"),
+        tostring(rec.prof or "Cooking"),
+        tonumber(rec.reqSkill) or 0,
+        rec.limited and " • |cffff9900Limited Stock|r" or "",
+        tostring(rec.zone or "Azeroth"),
+        coordStr,
+        distLine,
+        FormatResaleCopper(rec.vendorCopper, false),
+        priceBlock
+    ))
+
+    AnchorVendorPreviewBesideMatrix(pf)
+    pf:Show()
+    pf:Raise()
+end
+
 function PM:RefreshBoEResaleMatrix()
     local f = PM.boeResaleFrame
     if type(f) ~= "table" or not f.scrollChild then return end
@@ -5615,6 +6071,7 @@ function PM:RefreshBoEResaleMatrix()
     needle = string.gsub(needle, "^%s*(.-)%s*$", "%1")
 
     local allRows = PM:BuildBoEResaleCatalog(activeHub)
+    local pZone, px, py = GetPlayerZoneAndCoordsSafe()
     local filtered = {}
     local freshCount = 0
     local staleCount = 0
@@ -5623,6 +6080,11 @@ function PM:RefreshBoEResaleMatrix()
     local activeSourceLabel = realmSummary.source or realmSummary.addonLabel or "Auctionator/Auctioneer"
 
     for _, rec in ipairs(allRows) do
+        local dTier, dVal, sameZ = ComputeVendorDistanceMetric(rec, pZone, px, py)
+        rec.distTier = dTier
+        rec.distVal = dVal
+        rec.isSameZone = sameZ
+
         if rec.hasFreshScan then
             freshCount = freshCount + 1
             if (tonumber(rec.estProfit) or 0) > 0 then
@@ -5658,8 +6120,25 @@ function PM:RefreshBoEResaleMatrix()
     end
 
     local sortMode = PM.boeResaleSortMode or "PROFIT"
+    if type(f.colSortHeaders) == "table" then
+        for _, ch in ipairs(f.colSortHeaders) do
+            if ch and ch.fs then
+                local arrow = (ch.sortKey and ch.sortKey == sortMode) and " |cffffd100v|r" or ""
+                ch.fs:SetText(ch.baseLabel .. arrow)
+            end
+        end
+    end
+
     table.sort(filtered, function(a, b)
-        if sortMode == "PROFIT" then
+        if sortMode == "CLOSEST" then
+            local ta, tb = tonumber(a.distTier) or 4, tonumber(b.distTier) or 4
+            if ta ~= tb then return ta < tb end
+            local da, db = tonumber(a.distVal) or 9999, tonumber(b.distVal) or 9999
+            if math.abs(da - db) > 0.01 then return da < db end
+            if a.zone ~= b.zone then return string.lower(a.zone or "") < string.lower(b.zone or "") end
+            if a.npc ~= b.npc then return string.lower(a.npc or "") < string.lower(b.npc or "") end
+            return string.lower(a.name or "") < string.lower(b.name or "")
+        elseif sortMode == "PROFIT" then
             if a.hasFreshScan ~= b.hasFreshScan then return a.hasFreshScan end
             local pa = tonumber(a.estProfit) or -999999999
             local pb = tonumber(b.estProfit) or -999999999
@@ -5811,10 +6290,10 @@ function PM:RefreshBoEResaleMatrix()
 
             row:SetScript("OnClick", function(self)
                 if self._rec then
-                    if type(LocateRecipeTarget) == "function" then
-                        LocateRecipeTarget(self._rec)
-                    elseif NS and NS.MapPins and type(NS.MapPins.SetPin) == "function" and self._rec.zone and self._rec.x and self._rec.y then
-                        NS.MapPins:SetPin(self._rec.zone, self._rec.x, self._rec.y, tostring(self._rec.name or "BoE Recipe") .. " — " .. tostring(self._rec.npc or "Vendor"))
+                    if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
+                        PinBoEVendorLocation(self._rec)
+                    else
+                        PM:ShowBoEVendorPreview(self._rec)
                     end
                 end
             end)
@@ -5863,7 +6342,7 @@ function PM:RefreshBoEResaleMatrix()
                         end
                     end
                 end
-                GameTooltip:AddLine("Click row to place a Map Pin on this vendor.", 0.4, 0.95, 1, true)
+                GameTooltip:AddLine("Click: 3D Vendor Preview & Pin Location • Shift-Click: Quick Pin", 0.4, 0.95, 1, true)
                 GameTooltip:Show()
             end)
             row:SetScript("OnLeave", function()
@@ -5885,7 +6364,13 @@ function PM:RefreshBoEResaleMatrix()
         local limTag = rec.limited and "|cffff9900[Lim]|r " or ""
         row.rName:SetText(string.format("%s|cffffffff%s|r |cff8899aa— %s|r", limTag, tostring(rec.name), tostring(rec.npc)))
         row.rProf:SetText("|cff88ccff" .. tostring(rec.prof) .. "|r")
-        row.rZone:SetText("|cffcccccc" .. tostring(rec.zone) .. "|r")
+        if rec.isSameZone and type(rec.distVal) == "number" and rec.distVal < 900 then
+            row.rZone:SetText(string.format("|cff00ff88%s (%.1f)|r", tostring(rec.zone), rec.distVal))
+        elseif rec.isSameZone then
+            row.rZone:SetText("|cff00ff88" .. tostring(rec.zone) .. "|r")
+        else
+            row.rZone:SetText("|cffcccccc" .. tostring(rec.zone) .. "|r")
+        end
         row.rBuy:SetText(FormatResaleCopper(rec.vendorCopper, false))
         if rec.hasFreshScan then
             row.rStalePrompt:Hide()
@@ -6065,8 +6550,8 @@ function PM:OpenBoEResaleMatrix()
         end)
         f.profBtn = profBtn
 
-        local sortBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        sortBtn:SetSize(122, 22)
+        local sortBtn = CreateFrame("Button", "WOWEngineBoEResaleSortBtn", f, "UIPanelButtonTemplate")
+        sortBtn:SetSize(144, 22)
         sortBtn:SetPoint("LEFT", profBtn, "RIGHT", 6, 0)
         sortBtn:SetScript("OnClick", function()
             local cur = PM.boeResaleSortMode or "PROFIT"
@@ -6089,7 +6574,7 @@ function PM:OpenBoEResaleMatrix()
         f.profitBtn = profitBtn
 
         local searchBox = CreateFrame("EditBox", "WOWEngineBoEResaleSearchBox", f, "InputBoxTemplate")
-        searchBox:SetSize(168, 20)
+        searchBox:SetSize(156, 20)
         searchBox:SetPoint("LEFT", profitBtn, "RIGHT", 12, 0)
         searchBox:SetAutoFocus(false)
         searchBox:SetText("")
@@ -6129,7 +6614,7 @@ function PM:OpenBoEResaleMatrix()
         SafeSetMaxLines(freshBannerTxt, 1)
         f.freshBannerTxt = freshBannerTxt
 
-        -- Column Header Bar
+        -- Clickable Column Header Bar (FU-040: click Zone, AH Price, Est. Profit, List or Recipe to sort)
         local colHdr = CreateFrame("Frame", nil, f)
         colHdr:SetPoint("TOPLEFT", freshBanner, "BOTTOMLEFT", 0, -4)
         colHdr:SetPoint("TOPRIGHT", freshBanner, "BOTTOMRIGHT", 0, -4)
@@ -6142,21 +6627,55 @@ function PM:OpenBoEResaleMatrix()
         if chBg.SetColorTexture then chBg:SetColorTexture(initStrip[1], initStrip[2], initStrip[3], initStrip[4]) end
 
         local cols = {
-            { x = 6,   w = 238, j = "LEFT",   lbl = "|cffffd100BoE Recipe — Vendor (Click to Pin)|r" },
-            { x = 248, w = 72,  j = "LEFT",   lbl = "|cff00aeffProf|r" },
-            { x = 324, w = 104, j = "LEFT",   lbl = "|cff00aeffZone|r" },
-            { x = 432, w = 64,  j = "RIGHT",  lbl = "|cff00aeffVendor|r" },
-            { x = 500, w = 74,  j = "RIGHT",  lbl = "|cff00aeffAH Price|r" },
-            { x = 578, w = 76,  j = "RIGHT",  lbl = "|cff00ff88Est. Profit|r" },
-            { x = 658, w = 40,  j = "CENTER", lbl = "|cff00aeffList|r" },
-            { x = 702, w = 166, j = "RIGHT",  lbl = "|cff00aeffAH Hub / Scan Age|r" },
+            { x = 6,   w = 238, j = "LEFT",   sortKey = "NAME",     lbl = "|cffffd100BoE Recipe — Vendor (Click: 3D Preview)|r" },
+            { x = 248, w = 72,  j = "LEFT",   sortKey = nil,        lbl = "|cff00aeffProf|r" },
+            { x = 324, w = 104, j = "LEFT",   sortKey = "CLOSEST",  lbl = "|cff00aeffZone / Dist|r" },
+            { x = 432, w = 64,  j = "RIGHT",  sortKey = nil,        lbl = "|cff00aeffVendor|r" },
+            { x = 500, w = 74,  j = "RIGHT",  sortKey = "AH_PRICE", lbl = "|cff00aeffAH Price|r" },
+            { x = 578, w = 76,  j = "RIGHT",  sortKey = "PROFIT",   lbl = "|cff00ff88Profit|r" },
+            { x = 658, w = 40,  j = "CENTER", sortKey = "LISTED",   lbl = "|cff00aeffList|r" },
+            { x = 702, w = 166, j = "RIGHT",  sortKey = nil,        lbl = "|cff00aeffAH Hub / Scan Age|r" },
         }
+        f.colSortHeaders = {}
         for _, col in ipairs(cols) do
-            local h = colHdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            h:SetPoint("LEFT", colHdr, "LEFT", col.x, 0)
-            h:SetWidth(col.w)
-            h:SetJustifyH(col.j)
-            h:SetText(col.lbl)
+            if col.sortKey then
+                local hb = CreateFrame("Button", nil, colHdr)
+                hb:SetPoint("LEFT", colHdr, "LEFT", col.x, 0)
+                hb:SetSize(col.w, 22)
+                local hHl = hb:CreateTexture(nil, "HIGHLIGHT")
+                hHl:SetAllPoints(hb)
+                if hHl.SetColorTexture then hHl:SetColorTexture(0.95, 0.78, 0.18, 0.16) end
+                local h = hb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                h:SetAllPoints(hb)
+                h:SetJustifyH(col.j)
+                if h.SetWordWrap then h:SetWordWrap(false) end
+                SafeSetMaxLines(h, 1)
+                h:SetText(col.lbl)
+                hb:SetScript("OnClick", function()
+                    PM.boeResaleSortMode = col.sortKey
+                    PM:RefreshBoEResaleMatrix()
+                end)
+                hb:SetScript("OnEnter", function(self)
+                    if not GameTooltip then return end
+                    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                    GameTooltip:SetText("Click to sort by " .. tostring(BOE_RESALE_SORT_LABELS[col.sortKey] or col.sortKey), 1, 0.85, 0.2)
+                    GameTooltip:Show()
+                end)
+                hb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+                table.insert(f.colSortHeaders, { sortKey = col.sortKey, baseLabel = col.lbl, fs = h })
+            else
+                local h = colHdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                h:SetPoint("LEFT", colHdr, "LEFT", col.x, 0)
+                h:SetWidth(col.w)
+                h:SetJustifyH(col.j)
+                h:SetText(col.lbl)
+            end
+        end
+
+        if type(f.HookScript) == "function" then
+            pcall(f.HookScript, f, "OnHide", function()
+                PM:HideBoEVendorPreview()
+            end)
         end
 
         local listBox = CreateFrame("Frame", nil, f, template)
