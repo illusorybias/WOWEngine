@@ -157,6 +157,9 @@ local function FitLedgerBtnText(btn, label)
 end
 
 function BS:ShowGoldLedgerWindow()
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("ledger")
+    end
     if NS and NS.UpdateGoldLedger then pcall(NS.UpdateGoldLedger, NS) end
     if NS and NS.Roster and NS.Roster.ScanAltoholic then
         pcall(NS.Roster.ScanAltoholic, NS.Roster)
@@ -165,7 +168,7 @@ function BS:ShowGoldLedgerWindow()
     if not BS.ledgerFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineWealthLedgerFrame", UIParent, template)
-        f:SetSize(560, 462)
+        f:SetSize(672, 462)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 24)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(128)
@@ -247,19 +250,19 @@ function BS:ShowGoldLedgerWindow()
 
         local hChar = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         hChar:SetPoint("LEFT", colHeader, "LEFT", 8, 0)
-        hChar:SetWidth(234)
+        hChar:SetWidth(296)
         hChar:SetJustifyH("LEFT")
         hChar:SetText("|cffffd100Character (Realm / Faction)|r")
 
         local hShare = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        hShare:SetPoint("LEFT", colHeader, "LEFT", 248, 0)
-        hShare:SetWidth(112)
+        hShare:SetPoint("LEFT", colHeader, "LEFT", 312, 0)
+        hShare:SetWidth(142)
         hShare:SetJustifyH("CENTER")
         hShare:SetText("|cff00aeffWealth Share|r")
 
         local hGold = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        hGold:SetPoint("LEFT", colHeader, "LEFT", 366, 0)
-        hGold:SetWidth(134)
+        hGold:SetPoint("LEFT", colHeader, "LEFT", 462, 0)
+        hGold:SetWidth(148)
         hGold:SetJustifyH("RIGHT")
         hGold:SetText("|cffffd100Balance|r")
 
@@ -269,7 +272,7 @@ function BS:ShowGoldLedgerWindow()
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(508, 250)
+        child:SetSize(620, 250)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}
@@ -299,9 +302,9 @@ function BS:ShowGoldLedgerWindow()
         if totTxt.SetWordWrap then totTxt:SetWordWrap(false) end
         f.totTxt = totTxt
 
-        -- Footer Action Buttons
+        -- Footer Action Buttons (672px frame: 14..392 left cluster, 422..658 right cluster -> +30px clean air, zero overlap)
         local refBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        refBtn:SetSize(92, 24)
+        refBtn:SetSize(74, 24)
         refBtn:SetPoint("BOTTOMLEFT", 14, 12)
         FitLedgerBtnText(refBtn, "Refresh")
         refBtn:SetScript("OnClick", function()
@@ -311,27 +314,55 @@ function BS:ShowGoldLedgerWindow()
         end)
 
         local chatBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        chatBtn:SetSize(110, 24)
+        chatBtn:SetSize(96, 24)
         chatBtn:SetPoint("LEFT", refBtn, "RIGHT", 6, 0)
         FitLedgerBtnText(chatBtn, "Print to Chat")
         chatBtn:SetScript("OnClick", function() BS:PrintGoldLedger() end)
 
         local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hubBtn:SetSize(110, 24)
+        hubBtn:SetSize(98, 24)
         hubBtn:SetPoint("LEFT", chatBtn, "RIGHT", 6, 0)
         FitLedgerBtnText(hubBtn, "Matrices Hub")
         hubBtn:SetScript("OnClick", function()
             if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
         end)
 
+        local boeResaleBtn = CreateFrame("Button", "WOWEngineLedgerBoEResaleBtn", f, "UIPanelButtonTemplate")
+        boeResaleBtn:SetSize(92, 24)
+        boeResaleBtn:SetPoint("LEFT", hubBtn, "RIGHT", 6, 0)
+        FitLedgerBtnText(boeResaleBtn, "BoE Resale")
+        boeResaleBtn:SetScript("OnClick", function()
+            f:Hide()
+            if NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenBoEResaleMatrix) == "function" then
+                local ok, err = pcall(NS.ProfessionMatrices.OpenBoEResaleMatrix, NS.ProfessionMatrices)
+                if not ok then
+                    if NS.RecordError then NS:RecordError("LedgerBoEResale", err) end
+                    NS:Print("|cffff4444BoE Resale open error:|r " .. tostring(err))
+                end
+            else
+                NS:Print("|cffff9900BoE Recipe Resale Matrix module is not loaded.|r")
+            end
+        end)
+        boeResaleBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("|cff00aeffBoE Recipe Resale Matrix|r", 1, 1, 1)
+            GameTooltip:AddLine("Open Auctionator-backed BoE vendor recipe resale profits, last listed counts & click-to-pin waypoints.", 0.9, 0.9, 0.9, true)
+            GameTooltip:Show()
+        end)
+        boeResaleBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        f.boeResaleBtn = boeResaleBtn
+
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        closeFoot:SetSize(74, 24)
+        closeFoot:SetSize(68, 24)
         closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
         FitLedgerBtnText(closeFoot, "Close")
         closeFoot:SetScript("OnClick", function() f:Hide() end)
 
         if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
-            local themeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 24, minWidth = 112 })
+            local themeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 24, minWidth = 148 })
             if themeBtn then
                 themeBtn:SetPoint("RIGHT", closeFoot, "LEFT", -6, 0)
             end
@@ -446,15 +477,15 @@ function BS:RefreshGoldLedgerWindow()
 
             local nameTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             nameTxt:SetPoint("LEFT", row, "LEFT", 8, 0)
-            nameTxt:SetWidth(234)
+            nameTxt:SetWidth(296)
             nameTxt:SetJustifyH("LEFT")
             if nameTxt.SetWordWrap then nameTxt:SetWordWrap(false) end
             if nameTxt.SetMaxLines then nameTxt:SetMaxLines(1) end
             row.nameTxt = nameTxt
 
             local bar = CreateFrame("Frame", nil, row)
-            bar:SetSize(112, 16)
-            bar:SetPoint("LEFT", row, "LEFT", 248, 0)
+            bar:SetSize(142, 16)
+            bar:SetPoint("LEFT", row, "LEFT", 312, 0)
             local bBg = bar:CreateTexture(nil, "BACKGROUND")
             bBg:SetAllPoints(bar)
             row.barBg = bBg
@@ -471,8 +502,8 @@ function BS:RefreshGoldLedgerWindow()
             row.barTxt = bTxt
 
             local goldTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            goldTxt:SetPoint("LEFT", row, "LEFT", 366, 0)
-            goldTxt:SetWidth(134)
+            goldTxt:SetPoint("LEFT", row, "LEFT", 462, 0)
+            goldTxt:SetWidth(148)
             goldTxt:SetJustifyH("RIGHT")
             if goldTxt.SetWordWrap then goldTxt:SetWordWrap(false) end
             row.goldTxt = goldTxt
@@ -503,7 +534,7 @@ function BS:RefreshGoldLedgerWindow()
         local pct = (totalCopper > 0) and math.floor(((entry.copper / totalCopper) * 100) + 0.5) or 0
         if entry.copper > 0 and totalCopper > 0 then
             row.barFill:Show()
-            row.barFill:SetWidth(math.max(3, math.floor(110 * math.min(1, entry.copper / totalCopper))))
+            row.barFill:SetWidth(math.max(3, math.floor(140 * math.min(1, entry.copper / totalCopper))))
             if row.barFill.SetColorTexture then
                 if pct >= 40 then
                     row.barFill:SetColorTexture(0.85, 0.68, 0.14, 0.92)

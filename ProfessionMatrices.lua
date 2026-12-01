@@ -123,6 +123,10 @@ function NS:CloseOtherMatrices(keepId)
         safeHide(NS.BagRouter and NS.BagRouter.matrixFrame)
         safeHide(_G.WOWEngineBagPriorityMatrixFrame)
     end
+    if keep ~= "ledger" then
+        safeHide(NS.BankSorter and NS.BankSorter.ledgerFrame)
+        safeHide(_G.WOWEngineWealthLedgerFrame)
+    end
     if keep ~= "wave" then
         local wf = (NS.WaveTracker and NS.WaveTracker.frame) or _G.WOWEngineWaveTrackerFrame
         if wf and NS.WaveTracker and NS.WaveTracker.activeTab == "matrix" then
@@ -5639,7 +5643,11 @@ function PM:RefreshBoEResaleMatrix()
 
             row:SetScript("OnClick", function(self)
                 if self._rec then
-                    LocateRecipeTarget(self._rec)
+                    if type(LocateRecipeTarget) == "function" then
+                        LocateRecipeTarget(self._rec)
+                    elseif NS and NS.MapPins and type(NS.MapPins.SetPin) == "function" and self._rec.zone and self._rec.x and self._rec.y then
+                        NS.MapPins:SetPin(self._rec.zone, self._rec.x, self._rec.y, tostring(self._rec.name or "BoE Recipe") .. " — " .. tostring(self._rec.npc or "Vendor"))
+                    end
                 end
             end)
             row:SetScript("OnEnter", function(self)
@@ -5705,7 +5713,7 @@ function PM:RefreshBoEResaleMatrix()
 
     local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 330
     if viewH < 200 then viewH = 330 end
-    child:SetSize(802, math.max(viewH, curY + 42))
+    child:SetSize(798, math.max(viewH, curY + 42))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
     end
@@ -5741,7 +5749,21 @@ function PM:OpenBoEResaleMatrix()
         f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", function(self) self:StartMoving() end)
         f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-        ApplyMatrixBackdrop(f)
+        -- ERR-023: Use defined ApplyBlueGoldBackdrop helper with nil-safety guard
+        if type(ApplyBlueGoldBackdrop) == "function" then
+            ApplyBlueGoldBackdrop(f)
+        elseif f.SetBackdrop then
+            pcall(function()
+                f:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    tile = true, tileSize = 16, edgeSize = 14,
+                    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+                })
+                f:SetBackdropColor(0.04, 0.09, 0.19, 0.97)
+                f:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+            end)
+        end
 
         if UISpecialFrames then
             table.insert(UISpecialFrames, "WOWEngineBoEResaleMatrixFrame")
@@ -5762,7 +5784,11 @@ function PM:OpenBoEResaleMatrix()
         title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
-        title:SetText("|cff00aeffWOWEngine|r |cffffd100BoE Recipe Resale Matrix (Auctionator)|r")
+        if type(StyleThickOutlineTitle) == "function" then
+            StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623BoE Recipe Resale Matrix (Auctionator)|r")
+        else
+            title:SetText("|cff00aeffWOWEngine|r |cffffd100BoE Recipe Resale Matrix (Auctionator)|r")
+        end
 
         local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
@@ -5832,7 +5858,7 @@ function PM:OpenBoEResaleMatrix()
         -- Column Header Bar
         local colHdr = CreateFrame("Frame", nil, f)
         colHdr:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -84)
-        colHdr:SetPoint("TOPRIGHT", f, "TOPRIGHT", -38, -84)
+        colHdr:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -84)
         colHdr:SetHeight(24)
         local chBg = colHdr:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHdr)
@@ -5858,13 +5884,38 @@ function PM:OpenBoEResaleMatrix()
             h:SetText(col.lbl)
         end
 
-        local scroll = CreateFrame("ScrollFrame", "WOWEngineBoEResaleScroll", f, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", colHdr, "BOTTOMLEFT", 0, -4)
-        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 42)
+        local listBox = CreateFrame("Frame", nil, f, template)
+        listBox:SetPoint("TOPLEFT", colHdr, "BOTTOMLEFT", 0, -4)
+        listBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 42)
+        if listBox.SetClipsChildren then pcall(listBox.SetClipsChildren, listBox, true) end
+        if listBox.SetBackdrop then
+            pcall(function()
+                listBox:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                listBox:SetBackdropColor(0.02, 0.06, 0.14, 0.92)
+                listBox:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.45)
+            end)
+        end
+        f.listBox = listBox
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineBoEResaleScroll", listBox, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", listBox, "TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -28, 8)
+        scroll:EnableMouseWheel(true)
+        if scroll.SetClipsChildren then pcall(scroll.SetClipsChildren, scroll, true) end
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local cur = self:GetVerticalScroll() or 0
+            local maxR = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+            self:SetVerticalScroll(math.max(0, math.min(maxR, cur - (delta * 93))))
+        end)
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(802, 360)
+        child:SetSize(798, 360)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}
@@ -5883,9 +5934,17 @@ function PM:OpenBoEResaleMatrix()
         FitBtnText(closeFoot, "Close", 6)
         closeFoot:SetScript("OnClick", function() f:Hide() end)
 
+        local themeBtn = nil
+        if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+            themeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 22, minWidth = 122 })
+            if themeBtn then
+                themeBtn:SetPoint("RIGHT", closeFoot, "LEFT", -6, 0)
+            end
+        end
+
         local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         footTxt:SetPoint("LEFT", hubBtn, "RIGHT", 10, 0)
-        footTxt:SetPoint("RIGHT", closeFoot, "LEFT", -10, 0)
+        footTxt:SetPoint("RIGHT", themeBtn or closeFoot, "LEFT", -10, 0)
         footTxt:SetJustifyH("CENTER")
         if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
         f.footTxt = footTxt
@@ -5898,6 +5957,7 @@ function PM:OpenBoEResaleMatrix()
                 closeBtn = closeBtn,
                 titleFS = title,
                 bodyFS = subtitle,
+                subPanels = { listBox },
                 onThemeChanged = function(frame, _, spec)
                     if type(spec) ~= "table" then return end
                     local sc = spec.stripBgColor or { 0.05, 0.14, 0.30, 0.96 }
@@ -5917,6 +5977,14 @@ function PM:OpenBoEResaleMatrix()
     PM.boeResaleFrame:Show()
     PM.boeResaleFrame:Raise()
     PM:RefreshBoEResaleMatrix()
+end
+
+function PM:ToggleBoEResaleMatrix()
+    if PM.boeResaleFrame and PM.boeResaleFrame.IsShown and PM.boeResaleFrame:IsShown() then
+        PM.boeResaleFrame:Hide()
+    else
+        PM:OpenBoEResaleMatrix()
+    end
 end
 
 -- Theme-aware styling for the compact ProfessionsFrame overview button without altering native Blizzard frame borders
