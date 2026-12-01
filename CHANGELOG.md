@@ -1,3 +1,4 @@
-### v1.60.12-beta.35
-- Fixed PvP BiS buy-order sorting so items display strictly ascending (`#1` at top down to `#17` at bottom) instead of descending (`#17` above `#1`) across **Stat Caps** and **Full Bracket BiS** (`ERR-019` / `FU-036`).
-- Verified clean **WoW: Forever (`1.60.1`)** BiS sources and preserved PvP/PvE mode toggling, cost/rank metadata, eligibility toast/roast alerts, and custom buy-order persistence (`FU-036`).
+### v1.60.12-beta.36
+- Added Killian Sanatha (`North Tide's Run`, Silverpine Forest `33.0, 17.8`) and reconciled remote **WoW: Forever (`1.60.1`)** vendor recipes (`ERR-016` / `FU-030`).
+- Added vendor books/manuals to the Zone-by-Character matrix, filtered vendor recipes per alt to learned professions only, and added the World Drop Recipes & Books matrix (`FU-028`).
+- Fixed Master Profession Completionism `Across Roster` drill-down expansion, zone dropdown coverage, separate book/manual rows, and World Drop scroll bounds (`FU-029` / `ERR-014`).

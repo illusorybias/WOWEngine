@@ -1104,6 +1104,12 @@ function VRA:FormatLocationLabel(subzone, zone, x, y)
     return base
 end
 
+local function CanonicalZoneCompare(z)
+    local low = string.lower(tostring(z or ""))
+    if low == "stormwind city" then return "stormwind" end
+    return low
+end
+
 function VRA:MatchesLocationFilter(filterVal, zone, subzone)
     local f = tostring(filterVal or "ALL")
     if f == "" or f == "ALL" then return true end
@@ -1114,13 +1120,14 @@ function VRA:MatchesLocationFilter(filterVal, zone, subzone)
     elseif f == "TOWNS_OUTPOSTS" then
         return not VRA:IsMajorCityZone(z)
     elseif string.sub(f, 1, 8) == "SUBZONE:" then
-        local want = string.lower(string.sub(f, 9))
-        return string.lower(sz) == want or string.lower(z) == want
+        local want = CanonicalZoneCompare(string.sub(f, 9))
+        return CanonicalZoneCompare(sz) == want or CanonicalZoneCompare(z) == want
     elseif string.sub(f, 1, 5) == "ZONE:" then
-        local want = string.lower(string.sub(f, 6))
-        return string.lower(z) == want
+        local want = CanonicalZoneCompare(string.sub(f, 6))
+        return CanonicalZoneCompare(z) == want
     end
-    return string.lower(z) == string.lower(f) or string.lower(sz) == string.lower(f)
+    local wf = CanonicalZoneCompare(f)
+    return CanonicalZoneCompare(z) == wf or CanonicalZoneCompare(sz) == wf
 end
 
 function VRA:GetLocationFilterDisplayLabel(filterVal)
@@ -3130,7 +3137,8 @@ function VRA:CheckUnitVendor(unit, sourceTag)
     local playerProfs = GetPlayerAllProfessions()
     local missingToBuy = {}
     for _, rec in ipairs(recipesList) do
-        local hasProf = (not rec.prof) or (playerProfs[rec.prof] ~= nil)
+        local canonProf = NormalizeProfName(rec.prof)
+        local hasProf = (canonProf ~= nil) and ((tonumber(playerProfs[canonProf]) or 0) >= 1)
         if hasProf then
             local status = VRA:GetCharRecipeStatus(playerName, rec)
             if status == "unknown" then
@@ -3438,7 +3446,17 @@ function VRA:ScanOpenMerchant()
                 local catMeta = (itemID and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[itemID])
                     or (rk and VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[rk]) or nil
                 local spellID = catMeta and tonumber(catMeta.spellID) or nil
-                reqProf = reqProf or (catMeta and catMeta.prof) or nil
+                reqProf = NormalizeProfName(reqProf or (catMeta and catMeta.prof)) or nil
+                if not reqProf then
+                    local lowItem = string.lower(tostring(itemName or ""))
+                    if string.find(lowItem, "^plans:") then reqProf = "Blacksmithing"
+                    elseif string.find(lowItem, "^formula:") then reqProf = "Enchanting"
+                    elseif string.find(lowItem, "^schematic:") then reqProf = "Engineering"
+                    elseif string.find(lowItem, "^manual:") or string.find(lowItem, "first aid") then reqProf = "First Aid"
+                    elseif string.find(lowItem, "cookbook") then reqProf = "Cooking"
+                    elseif string.find(lowItem, "expert fishing") then reqProf = "Fishing"
+                    end
+                end
                 reqSkill = tonumber(reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
                 local isBoP = (tipBoP == true) or (catMeta and catMeta.bop == true) or false
                 local effCurrency = liveCurrency or (catMeta and catMeta.currency) or nil
@@ -3458,7 +3476,7 @@ function VRA:ScanOpenMerchant()
                 if alreadyKnown then
                     RecordLearnedRecipeName(itemName, playerName, spellID, itemID)
                 elseif not IsRecipeLearnedForChar(playerName, recObj) then
-                    local matchesProf = (not reqProf) or (playerProfs[reqProf] ~= nil)
+                    local matchesProf = (reqProf ~= nil) and ((tonumber(playerProfs[reqProf]) or 0) >= 1)
                     if matchesProf and not seenNames[itemName] then
                         seenNames[itemName] = true
                         local locLabel = nil
@@ -3900,6 +3918,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
 
     local function ensureZone(zName, subzName)
         local cleanZ = (type(zName) == "string" and zName ~= "") and zName or "Unknown Zone"
+        if string.lower(cleanZ) == "stormwind city" then cleanZ = "Stormwind" end
         local isCity = VRA:IsMajorCityZone(cleanZ)
         local cleanSub = (not isCity and type(subzName) == "string" and subzName ~= "" and string.lower(subzName) ~= string.lower(cleanZ))
             and subzName or nil
@@ -3914,6 +3933,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                 vendors = {},
                 recipes = {},
                 recipeOrder = {},
+                bookCount = 0,
                 hasSighted = false,
             }
         end
@@ -4112,6 +4132,14 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     firstVendor = v
                 end
             end
+            local bCount = 0
+            for _, rk in ipairs(zObj.recipeOrder) do
+                local rr = zObj.recipes[rk]
+                if type(rr) == "table" and rr.isBook == true then
+                    bCount = bCount + 1
+                end
+            end
+            zObj.bookCount = bCount
             zObj.vendorCount = vCount
             zObj.primaryVendor = firstVendor
             table.insert(zoneList, zObj)
@@ -4479,6 +4507,9 @@ function VRA:OpenRecipeMatrix()
                         local c = (spec and spec.stripBgColor) or { 0.05, 0.14, 0.30, 0.98 }
                         frame.chBg:SetColorTexture(c[1], c[2], c[3], c[4])
                     end
+                    if frame.listBox and NS and NS.Theme and type(NS.Theme.ApplySubPanel) == "function" then
+                        pcall(NS.Theme.ApplySubPanel, NS.Theme, frame.listBox, spec)
+                    end
                     if frame:IsShown() then VRA:RefreshRecipeMatrix() end
                 end,
             })
@@ -4670,70 +4701,120 @@ function VRA:OpenRecipeMatrix()
             f.charHeaders[col] = { box = hBox, top = cTop, second = cSecond, sub = cSub }
         end
 
-        -- Scrollable Matrix Body
-        local scroll = CreateFrame("ScrollFrame", "WOWEngineRecipeMatrixScroll", f, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
-        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        -- Framed Scrollable Matrix Body (dual-themed, clipped, full wheel scroll, zero bottom row truncation)
+        local listBox = CreateFrame("Frame", nil, f, template)
+        listBox:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
+        listBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 48)
+        if listBox.SetClipsChildren then pcall(listBox.SetClipsChildren, listBox, true) end
+        if listBox.SetBackdrop then
+            pcall(function()
+                listBox:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                listBox:SetBackdropColor(0.02, 0.06, 0.14, 0.90)
+                listBox:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.45)
+            end)
+        end
+        f.listBox = listBox
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineRecipeMatrixScroll", listBox, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", listBox, "TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -28, 8)
+        scroll:EnableMouseWheel(true)
+        if scroll.SetClipsChildren then pcall(scroll.SetClipsChildren, scroll, true) end
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local cur = self:GetVerticalScroll() or 0
+            local maxR = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+            self:SetVerticalScroll(math.max(0, math.min(maxR, cur - (delta * 80))))
+        end)
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(748, 380)
+        child:SetSize(740, 380)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.zoneRows = {}
 
         -- Footer Controls (explicit spacing, zero clipping)
         local scanBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        scanBtn:SetSize(136, 24)
+        scanBtn:SetSize(112, 24)
         scanBtn:SetPoint("BOTTOMLEFT", 14, 12)
         FitMatrixButtonText(scanBtn, "Scan / Refresh", 6)
         scanBtn:SetScript("OnClick", function()
             if NS and NS.Roster and NS.Roster.ScanAll then pcall(NS.Roster.ScanAll, NS.Roster, true) end
             VRA:ScanOpenTradeSkill()
             local n = VRA:ScanActiveNameplates()
+            VRA:InvalidateZoneDataCache()
             VRA:RefreshRecipeMatrix()
             NS:Print(string.format("Recipe Matrix refreshed (%d nearby nameplate(s) checked).", tonumber(n) or 0))
         end)
 
-        local bagRecBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        bagRecBtn:SetSize(120, 24)
-        bagRecBtn:SetPoint("LEFT", scanBtn, "RIGHT", 6, 0)
-        FitMatrixButtonText(bagRecBtn, "Bag Recipe Sorter", 6)
-        bagRecBtn:SetScript("OnClick", function()
-            if NS.MailRouter and NS.MailRouter.PrintRecipeSortSummary then
-                NS.MailRouter:PrintRecipeSortSummary()
+        local bookMatBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        bookMatBtn:SetSize(92, 24)
+        bookMatBtn:SetPoint("LEFT", scanBtn, "RIGHT", 6, 0)
+        FitMatrixButtonText(bookMatBtn, "Book Matrix", 6)
+        bookMatBtn:SetScript("OnClick", function()
+            if NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenBookMatrix) == "function" then
+                NS.ProfessionMatrices:OpenBookMatrix()
             end
         end)
 
-        local repMatBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        repMatBtn:SetSize(92, 24)
-        repMatBtn:SetPoint("LEFT", bagRecBtn, "RIGHT", 6, 0)
-        FitMatrixButtonText(repMatBtn, "Rep Matrix", 6)
-        repMatBtn:SetScript("OnClick", function()
-            if NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenReputationMatrix) == "function" then
-                NS.ProfessionMatrices:OpenReputationMatrix()
+        local dropMatBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        dropMatBtn:SetSize(96, 24)
+        dropMatBtn:SetPoint("LEFT", bookMatBtn, "RIGHT", 6, 0)
+        FitMatrixButtonText(dropMatBtn, "World Drops", 6)
+        dropMatBtn:SetScript("OnClick", function()
+            if NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenWorldDropMatrix) == "function" then
+                NS.ProfessionMatrices:OpenWorldDropMatrix()
             end
         end)
 
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        closeFoot:SetSize(84, 24)
+        closeFoot:SetSize(74, 24)
         closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
         FitMatrixButtonText(closeFoot, "Close", 6)
         closeFoot:SetScript("OnClick", function() f:Hide() end)
 
+        local themeBtn = nil
+        if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+            themeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 24, minWidth = 108 })
+            if themeBtn then
+                themeBtn:SetPoint("RIGHT", closeFoot, "LEFT", -6, 0)
+            end
+        end
+
         local footSummary = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        footSummary:SetPoint("LEFT", repMatBtn, "RIGHT", 8, 0)
-        footSummary:SetPoint("RIGHT", closeFoot, "LEFT", -8, 0)
+        footSummary:SetPoint("LEFT", dropMatBtn, "RIGHT", 8, 0)
+        footSummary:SetPoint("RIGHT", themeBtn or closeFoot, "LEFT", -8, 0)
         footSummary:SetJustifyH("CENTER")
         if footSummary.SetWordWrap then footSummary:SetWordWrap(false) end
         f.footSummary = footSummary
 
+        f:HookScript("OnShow", function()
+            if NS and NS.Theme and type(NS.Theme.ApplyToFrame) == "function" then
+                pcall(NS.Theme.ApplyToFrame, NS.Theme, f)
+            end
+            if f.listBox and NS and NS.Theme and type(NS.Theme.ApplySubPanel) == "function" then
+                pcall(NS.Theme.ApplySubPanel, NS.Theme, f.listBox, GetVendorMatrixThemeSpec())
+            end
+        end)
+
         VRA.matrixFrame = f
     end
 
-    VRA:RefreshRecipeMatrix()
     VRA.matrixFrame:Show()
     VRA.matrixFrame:Raise()
+    VRA:RefreshRecipeMatrix()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function()
+            if VRA.matrixFrame and VRA.matrixFrame:IsShown() and VRA.matrixFrame.scroll and VRA.matrixFrame.scroll.UpdateScrollChildRect then
+                pcall(VRA.matrixFrame.scroll.UpdateScrollChildRect, VRA.matrixFrame.scroll)
+            end
+        end)
+    end
 end
 
 function VRA:ToggleRecipeMatrix()
@@ -4970,6 +5051,18 @@ function VRA:RefreshRecipeMatrix()
                         local sTag = v.sighted and " |cff00ff00[Sighted]|r" or ""
                         GameTooltip:AddLine("  |cff00aeff•|r " .. tostring(v.name or "Vendor") .. xy .. sTag, 0.95, 0.95, 0.95)
                     end
+                    if (tonumber(z.bookCount) or 0) > 0 then
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("|cff33dddd[Books & Manuals]|r Sold at this location:", 0.20, 0.88, 0.90)
+                        local shownBk = 0
+                        for _, rk in ipairs(z.recipeOrder or {}) do
+                            local rItem = z.recipes and z.recipes[rk]
+                            if type(rItem) == "table" and rItem.isBook == true and shownBk < 6 then
+                                shownBk = shownBk + 1
+                                GameTooltip:AddLine("  |cff33dddd[Book]|r " .. tostring(rItem.name) .. (rItem.prof and (" (" .. tostring(rItem.prof) .. ")") or ""), 0.78, 0.96, 1.0)
+                            end
+                        end
+                    end
                     if z.hasBoP then
                         GameTooltip:AddLine(" ")
                         GameTooltip:AddLine("|cffff4444[BoP]|r Contains Bind on Pickup recipe(s) — buy on crafter only:", 1.0, 0.45, 0.45)
@@ -5031,11 +5124,12 @@ function VRA:RefreshRecipeMatrix()
 
             local sightBadge = zObj.hasSighted and " |cff00ff00[Sighted]|r" or ""
             local bopHubBadge = zObj.hasBoP and " |cffff4444[BoP]|r" or ""
+            local bookHubBadge = ((tonumber(zObj.bookCount) or 0) > 0) and string.format(" |cff33dddd[%d Book%s]|r", zObj.bookCount, zObj.bookCount == 1 and "" or "s") or ""
             local locHead = zObj.displayLocation or zObj.zone or "Unknown Zone"
             local pv = zObj.primaryVendor
             local coordTag = (pv and pv.x and pv.y) and string.format("(%.1f, %.1f) • ", tonumber(pv.x) or 0, tonumber(pv.y) or 0) or ""
             row.zTxt:SetText("|cffffd100" .. tostring(locHead) .. "|r" .. sightBadge)
-            row.vTxt:SetText(string.format("|cffaaaaaa%s%d vendor(s) • %d recipe(s)|r%s", coordTag, zObj.vendorCount or 0, #zObj.recipeOrder, bopHubBadge))
+            row.vTxt:SetText(string.format("|cffaaaaaa%s%d vendor(s) • %d item(s)|r%s%s", coordTag, zObj.vendorCount or 0, #zObj.recipeOrder, bookHubBadge, bopHubBadge))
 
             for col = 1, 4 do
                 if pageChars[col] then
@@ -5056,9 +5150,17 @@ function VRA:RefreshRecipeMatrix()
         f.zoneRows[i]:Hide()
     end
 
-    child:SetHeight(math.max(360, curY + 10))
+    local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 360
+    if viewH < 200 then viewH = 360 end
+    child:SetSize(740, math.max(viewH, curY + 34))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+    if f.scroll and f.scroll.GetVerticalScroll and f.scroll.GetVerticalScrollRange and f.scroll.SetVerticalScroll then
+        local maxR = f.scroll:GetVerticalScrollRange() or 0
+        if (f.scroll:GetVerticalScroll() or 0) > maxR then
+            f.scroll:SetVerticalScroll(math.max(0, maxR))
+        end
     end
 
     local realm, faction = NS:GetContextKeys()

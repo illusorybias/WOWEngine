@@ -125,6 +125,10 @@ function NS:CloseOtherMatrices(keepId)
             safeHide(wf)
         end
     end
+    if NS and NS.VendorRecipeAlert and NS.VendorRecipeAlert.locDropdownMenu then
+        safeHide(NS.VendorRecipeAlert.locDropdownMenu)
+    end
+    safeHide(_G.WOWEngineLocationDropdownMenu)
     if GameTooltip and type(GameTooltip.Hide) == "function" then
         pcall(GameTooltip.Hide, GameTooltip)
     end
@@ -359,35 +363,35 @@ PM.REPUTATION_RECIPES = {
 -- Consumed by both "WOWEngine Profession Book & Manual Recipes" and "Master Profession Completionism Matrix".
 NS.PROFESSION_BOOK_RECIPES = {
     -- First Aid Books & Manuals (including WoW: Forever 1.60.1 First Aid Healing Potion Manuals)
-    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "Unlocks Expert First Aid (125-225)" },
-    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, unlockCap = 225, faction = "Alliance", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Unlocks Expert First Aid (125-225)" },
-    { name = "Manual: Heavy Silk Bandage", prof = "First Aid", reqSkill = 180, faction = "Horde", itemID = 16112, spellID = 7929, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "Vendor Manual (1g)" },
-    { name = "Manual: Heavy Silk Bandage", prof = "First Aid", reqSkill = 180, faction = "Alliance", itemID = 16112, spellID = 7929, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Vendor Manual (1g)" },
-    { name = "Manual: Mageweave Bandage", prof = "First Aid", reqSkill = 210, faction = "Horde", itemID = 16113, spellID = 10840, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "Vendor Manual (1g 50s)" },
-    { name = "Manual: Mageweave Bandage", prof = "First Aid", reqSkill = 210, faction = "Alliance", itemID = 16113, spellID = 10840, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Vendor Manual (1g 50s)" },
-    { name = "Manual: Strong Anti-Venom", prof = "First Aid", reqSkill = 300, faction = "Neutral", itemID = 19442, spellID = 23787, originType = "vendor", bop = true, npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", x = 75.8, y = 53.8, note = "Argent Dawn (Honored)" },
+    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npcID = 13476, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, note = "Unlocks Expert First Aid (125-225)" },
+    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, unlockCap = 225, faction = "Alliance", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npcID = 12941, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Unlocks Expert First Aid (125-225)" },
+    { name = "Manual: Heavy Silk Bandage", prof = "First Aid", reqSkill = 180, faction = "Horde", itemID = 16112, spellID = 7929, originType = "vendor", bop = false, npcID = 13476, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, note = "Vendor Manual (1g)" },
+    { name = "Manual: Heavy Silk Bandage", prof = "First Aid", reqSkill = 180, faction = "Alliance", itemID = 16112, spellID = 7929, originType = "vendor", bop = false, npcID = 12941, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Vendor Manual (1g)" },
+    { name = "Manual: Mageweave Bandage", prof = "First Aid", reqSkill = 210, faction = "Horde", itemID = 16113, spellID = 10840, originType = "vendor", bop = false, npcID = 13476, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, note = "Vendor Manual (1g 50s)" },
+    { name = "Manual: Mageweave Bandage", prof = "First Aid", reqSkill = 210, faction = "Alliance", itemID = 16113, spellID = 10840, originType = "vendor", bop = false, npcID = 12941, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Vendor Manual (1g 50s)" },
+    { name = "Manual: Strong Anti-Venom", prof = "First Aid", reqSkill = 300, faction = "Neutral", itemID = 19442, spellID = 23787, originType = "vendor", bop = true, npcID = 10856, npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", x = 75.8, y = 53.8, note = "Argent Dawn (Honored)" },
     { name = "Formula: Powerful Anti-Venom (Tome Drop)", prof = "First Aid", reqSkill = 130, faction = "Neutral", itemID = 6454, spellID = 7935, originType = "drop", bop = false, npc = "World Drop (Lv 25-40 Mobs)", zone = "Hillsbrad Foothills", x = 50.0, y = 50.0, note = "World Drop Manual" },
     { name = "Manual: Minor Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 1, faction = "Horde", spellID = 2329, originType = "vendor", bop = false, npc = "Arnok", zone = "Orgrimmar", subzone = "Valley of Spirits", x = 34.1, y = 84.4, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Minor Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 1, faction = "Alliance", spellID = 2329, originType = "vendor", bop = false, npc = "Shaina Fuller", zone = "Stormwind City", subzone = "Cathedral Square", x = 43.0, y = 26.2, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Minor Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 1, faction = "Alliance", spellID = 2329, originType = "vendor", bop = false, npc = "Shaina Fuller", zone = "Stormwind", subzone = "Cathedral Square", x = 43.0, y = 26.2, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
     { name = "Manual: Lesser Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 55, faction = "Horde", spellID = 2330, originType = "vendor", bop = false, npc = "Arnok", zone = "Orgrimmar", subzone = "Valley of Spirits", x = 34.1, y = 84.4, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Lesser Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 55, faction = "Alliance", spellID = 2330, originType = "vendor", bop = false, npc = "Shaina Fuller", zone = "Stormwind City", subzone = "Cathedral Square", x = 43.0, y = 26.2, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Greater Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 155, faction = "Horde", spellID = 7181, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Greater Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 155, faction = "Alliance", spellID = 7181, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Lesser Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 55, faction = "Alliance", spellID = 2330, originType = "vendor", bop = false, npc = "Shaina Fuller", zone = "Stormwind", subzone = "Cathedral Square", x = 43.0, y = 26.2, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Greater Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 155, faction = "Horde", spellID = 7181, originType = "vendor", bop = false, npcID = 13476, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Greater Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 155, faction = "Alliance", spellID = 7181, originType = "vendor", bop = false, npcID = 12941, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
     { name = "Manual: Superior Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 215, faction = "Horde", spellID = 11467, originType = "vendor", bop = false, npc = "Doctor Gregory Victor", zone = "Arathi Highlands", subzone = "Hammerfall", x = 73.4, y = 36.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
     { name = "Manual: Superior Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 215, faction = "Alliance", spellID = 11467, originType = "vendor", bop = false, npc = "Doctor Gustaf VanHowzen", zone = "Dustwallow Marsh", subzone = "Theramore Isle", x = 67.8, y = 49.0, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Major Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 275, faction = "Neutral", spellID = 17556, originType = "vendor", bop = false, npc = "Evie Whirlbrew", zone = "Winterspring", subzone = "Everlook", x = 60.9, y = 37.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Major Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 275, faction = "Neutral", spellID = 17556, originType = "vendor", bop = false, npcID = 11185, npc = "Evie Whirlbrew", zone = "Winterspring", subzone = "Everlook", x = 60.9, y = 37.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
 
     -- Cooking Books
-    { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npc = "Wulan", zone = "Desolace", subzone = "Shadowprey Village", x = 26.2, y = 69.7, note = "Unlocks Expert Cooking (125-225)" },
-    { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, unlockCap = 225, faction = "Alliance", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npc = "Shandrina", zone = "Ashenvale", subzone = "Silverwind Refuge", x = 49.5, y = 67.1, note = "Unlocks Expert Cooking (125-225)" },
+    { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npcID = 12036, npc = "Wulan", zone = "Desolace", subzone = "Shadowprey Village", x = 26.2, y = 69.8, note = "Unlocks Expert Cooking (125-225)" },
+    { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, unlockCap = 225, faction = "Alliance", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npcID = 12043, npc = "Shandrina", zone = "Ashenvale", subzone = "Silverwind Refuge", x = 49.5, y = 67.1, note = "Unlocks Expert Cooking (125-225)" },
     { name = "Clamlette Surprise (Artisan Cooking Guide)", prof = "Cooking", reqSkill = 225, unlockCap = 300, faction = "Neutral", itemID = 16971, spellID = 15859, originType = "quest", bop = true, npc = "Dirge Quikcleave", zone = "Tanaris", subzone = "Gadgetzan", x = 52.6, y = 28.0, questID = 6610, note = "Unlocks Artisan Cooking (225-300)" },
 
     -- Fishing Books
-    { name = "Expert Fishing - The Bass and You", prof = "Fishing", reqSkill = 125, unlockCap = 225, faction = "Neutral", itemID = 16083, spellID = 7732, originType = "vendor", bop = false, npc = "Old Man Heming", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 27.4, y = 77.0, note = "Unlocks Expert Fishing (125-225)" },
+    { name = "Expert Fishing - The Bass and You", prof = "Fishing", reqSkill = 125, unlockCap = 225, faction = "Neutral", itemID = 16083, spellID = 7732, originType = "vendor", bop = false, npcID = 2626, npc = "Old Man Heming", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 27.4, y = 77.0, note = "Unlocks Expert Fishing (125-225)" },
     { name = "Nat Pagle's Guide to Extreme Anglin'", prof = "Fishing", reqSkill = 225, unlockCap = 300, faction = "Neutral", itemID = 19970, spellID = 18248, originType = "quest", bop = true, npc = "Nat Pagle", zone = "Dustwallow Marsh", subzone = "Theramore Isle", x = 58.7, y = 60.1, questID = 6607, note = "Quest: Nat Pagle, Angler Extreme (Artisan Fishing 225-300)" },
 
     -- Crafting Tomes & Compendiums (Alchemy / Blacksmithing / Enchanting / Engineering / Leatherworking / Tailoring)
-    { name = "Recipe: Philosopher's Stone (Alchemist Compendium)", prof = "Alchemy", reqSkill = 225, faction = "Neutral", itemID = 9149, spellID = 11459, originType = "vendor", bop = false, npc = "Alchemist Pestlezugg", zone = "Tanaris", subzone = "Gadgetzan", x = 50.9, y = 27.0, note = "Required for all Transmutes" },
+    { name = "Recipe: Philosopher's Stone (Alchemist Compendium)", prof = "Alchemy", reqSkill = 225, faction = "Neutral", itemID = 9149, spellID = 11459, originType = "vendor", bop = false, npcID = 5594, npc = "Alchemist Pestlezugg", zone = "Tanaris", subzone = "Gadgetzan", x = 50.9, y = 27.0, note = "Required for all Transmutes" },
     { name = "Enchanted Thorium Platemail: Volume I (Helm)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18769, spellID = 16745, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7651, note = "Dire Maul Library Tome Quest (Vol. I — Helm)" },
     { name = "Enchanted Thorium Platemail: Volume II (Breastplate)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18770, spellID = 16742, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7650, note = "Dire Maul Library Tome Quest (Vol. II — Breastplate)" },
     { name = "Enchanted Thorium Platemail: Volume III (Leggings)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18771, spellID = 16744, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7649, note = "Dire Maul Library Tome Quest (Vol. III — Leggings)" },
@@ -396,9 +400,12 @@ NS.PROFESSION_BOOK_RECIPES = {
     { name = "Gnomish Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Horde", itemID = 10790, originType = "quest", bop = true, npc = "Oglethorpe Obnoticus", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.3, y = 76.3, questID = 3635, note = "Gnomish Engineering Specialization Manual" },
     { name = "Goblin Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Neutral", itemID = 10791, originType = "quest", bop = true, npc = "Nixx Sprocketspring", zone = "Tanaris", subzone = "Gadgetzan", x = 52.4, y = 27.3, questID = 3639, note = "Goblin Engineering Specialization Manual" },
     { name = "Pattern: Chromatic Cloak (Manual)", prof = "Leatherworking", reqSkill = 300, faction = "Neutral", itemID = 15759, spellID = 19085, originType = "drop", bop = false, npc = "Warchief Rend Blackhand (UBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, note = "UBRS Drop" },
-    { name = "Pattern: Mooncloth (Tome)", prof = "Tailoring", reqSkill = 250, faction = "Neutral", itemID = 14526, spellID = 18560, originType = "vendor", bop = false, npc = "Qia", zone = "Winterspring", subzone = "Everlook", x = 61.2, y = 37.2, note = "Everlook Vendor (Limited Supply)" },
+    { name = "Pattern: Mooncloth (Tome)", prof = "Tailoring", reqSkill = 250, faction = "Neutral", itemID = 14526, spellID = 18560, originType = "vendor", bop = false, npcID = 11189, npc = "Qia", zone = "Winterspring", subzone = "Everlook", x = 61.2, y = 37.2, note = "Everlook Vendor (Limited Supply)" },
 }
 PM.BOOK_RECIPES = NS.PROFESSION_BOOK_RECIPES
+if NS and NS.VendorRecipeAlert and type(NS.VendorRecipeAlert.InvalidateZoneDataCache) == "function" then
+    NS.VendorRecipeAlert:InvalidateZoneDataCache()
+end
 
 -- 6. Dedicated World Drop Recipes & Books Catalog (FU-028(c) — Verified WoW: Forever 1.60.1)
 -- Covers world-drop recipes, patterns, formulas, schematics, plans, and manuals/tomes across all professions.
@@ -2009,15 +2016,26 @@ function PM:OpenMasterMatrix(initialProfOpt)
                 end
                 PM.masterSourceFilter = nxt
                 PM.masterShowDrill = true
+                PM.masterDrillPage = 1
+                PM.masterRosterDrillPage = 1
+                PM._scrollToMasterDrill = true
             else
                 if PM.masterSourceFilter ~= "ALL" then
                     -- Clear any single-source filter lock and aggregate all sources immediately
                     PM.masterSourceFilter = "ALL"
                     PM.masterShowDrill = true
+                    PM.masterDrillPage = 1
+                    PM.masterRosterDrillPage = 1
+                    PM._scrollToMasterDrill = true
                 else
                     -- Already aggregating all sources: toggle the drill-down in BOTH By Profession & Across Roster views
                     PM.masterSourceFilter = "ALL"
                     PM.masterShowDrill = not PM.masterShowDrill
+                    if PM.masterShowDrill then
+                        PM.masterDrillPage = 1
+                        PM.masterRosterDrillPage = 1
+                        PM._scrollToMasterDrill = true
+                    end
                 end
             end
             PM:RefreshMasterMatrix()
@@ -2086,8 +2104,11 @@ function PM:OpenMasterMatrix(initialProfOpt)
                     end
                 end
                 PM.masterLocFilter = nxt
-                if nxt ~= "ALL" and PM.masterViewMode == "prof" then
+                if nxt ~= "ALL" then
                     PM.masterShowDrill = true
+                    PM.masterDrillPage = 1
+                    PM.masterRosterDrillPage = 1
+                    PM._scrollToMasterDrill = true
                 end
                 if VRA and VRA.locDropdownMenu then VRA.locDropdownMenu:Hide() end
                 PM:RefreshMasterMatrix()
@@ -2104,8 +2125,11 @@ function PM:OpenMasterMatrix(initialProfOpt)
                 local opts = VRA:BuildLocationFilterOptions(allRecs)
                 VRA:ShowLocationDropdown(self, opts, PM.masterLocFilter or "ALL", function(val)
                     PM.masterLocFilter = val or "ALL"
-                    if PM.masterLocFilter ~= "ALL" and PM.masterViewMode == "prof" then
+                    if PM.masterLocFilter ~= "ALL" then
                         PM.masterShowDrill = true
+                        PM.masterDrillPage = 1
+                        PM.masterRosterDrillPage = 1
+                        PM._scrollToMasterDrill = true
                     end
                     PM:RefreshMasterMatrix()
                 end)
@@ -2303,24 +2327,16 @@ function PM:OpenMasterMatrix(initialProfOpt)
 
         -- Footer
         local tqBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        tqBtn:SetSize(118, 24)
+        tqBtn:SetSize(98, 24)
         tqBtn:SetPoint("BOTTOMLEFT", 14, 12)
-        FitBtnText(tqBtn, "Trainer & Quest", 4)
+        FitBtnText(tqBtn, "Trainer/Quest", 4)
         tqBtn:SetScript("OnClick", function()
             PM:OpenTrainerQuestMatrix(PM.masterSelectedProf)
         end)
 
-        local repBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        repBtn:SetSize(102, 24)
-        repBtn:SetPoint("LEFT", tqBtn, "RIGHT", 6, 0)
-        FitBtnText(repBtn, "Rep Recipes", 4)
-        repBtn:SetScript("OnClick", function()
-            PM:OpenReputationMatrix(PM.masterSelectedProf)
-        end)
-
         local vendBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        vendBtn:SetSize(98, 24)
-        vendBtn:SetPoint("LEFT", repBtn, "RIGHT", 6, 0)
+        vendBtn:SetSize(92, 24)
+        vendBtn:SetPoint("LEFT", tqBtn, "RIGHT", 5, 0)
         FitBtnText(vendBtn, "Vendor Matrix", 4)
         vendBtn:SetScript("OnClick", function()
             if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
@@ -2329,32 +2345,64 @@ function PM:OpenMasterMatrix(initialProfOpt)
         end)
 
         local bookBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        bookBtn:SetSize(84, 24)
-        bookBtn:SetPoint("LEFT", vendBtn, "RIGHT", 6, 0)
-        FitBtnText(bookBtn, "Book Recipes", 4)
+        bookBtn:SetSize(74, 24)
+        bookBtn:SetPoint("LEFT", vendBtn, "RIGHT", 5, 0)
+        FitBtnText(bookBtn, "Books", 4)
         bookBtn:SetScript("OnClick", function()
             PM:OpenBookMatrix(PM.masterSelectedProf)
         end)
 
+        local dropBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        dropBtn:SetSize(88, 24)
+        dropBtn:SetPoint("LEFT", bookBtn, "RIGHT", 5, 0)
+        FitBtnText(dropBtn, "World Drops", 4)
+        dropBtn:SetScript("OnClick", function()
+            PM:OpenWorldDropMatrix(PM.masterSelectedProf)
+        end)
+
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        closeFoot:SetSize(78, 24)
+        closeFoot:SetSize(68, 24)
         closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
         FitBtnText(closeFoot, "Close", 6)
         closeFoot:SetScript("OnClick", function() f:Hide() end)
 
+        local themeBtn = nil
+        if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+            themeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 24, minWidth = 104 })
+            if themeBtn then
+                themeBtn:SetPoint("RIGHT", closeFoot, "LEFT", -5, 0)
+            end
+        end
+
         local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        footTxt:SetPoint("LEFT", bookBtn, "RIGHT", 8, 0)
-        footTxt:SetPoint("RIGHT", closeFoot, "LEFT", -8, 0)
+        footTxt:SetPoint("LEFT", dropBtn, "RIGHT", 6, 0)
+        footTxt:SetPoint("RIGHT", themeBtn or closeFoot, "LEFT", -6, 0)
         footTxt:SetJustifyH("CENTER")
         if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
         f.footTxt = footTxt
 
+        f:HookScript("OnShow", function()
+            if NS and NS.Theme and type(NS.Theme.ApplyToFrame) == "function" then
+                pcall(NS.Theme.ApplyToFrame, NS.Theme, f)
+            end
+            if f.listBox and NS and NS.Theme and type(NS.Theme.ApplySubPanel) == "function" then
+                pcall(NS.Theme.ApplySubPanel, NS.Theme, f.listBox, GetMatrixThemeSpec())
+            end
+        end)
+
         PM.masterFrame = f
     end
 
-    PM:RefreshMasterMatrix()
     PM.masterFrame:Show()
     PM.masterFrame:Raise()
+    PM:RefreshMasterMatrix()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function()
+            if PM.masterFrame and PM.masterFrame:IsShown() and PM.masterFrame.scroll and PM.masterFrame.scroll.UpdateScrollChildRect then
+                pcall(PM.masterFrame.scroll.UpdateScrollChildRect, PM.masterFrame.scroll)
+            end
+        end)
+    end
 end
 
 function PM:ToggleMasterMatrix(initialProfOpt)
@@ -2475,6 +2523,7 @@ function PM:RefreshMasterMatrix()
 
     local child = f.scrollChild
     local curY = 2
+    local drillStartY = nil
 
     if not isRoster then
         -- BY PROFESSION / ALL PROFS OVERVIEW (Cross-Profession Summary Banner + 8 Prof Rows + Optional 5-Source Drill-Down)
@@ -2736,6 +2785,8 @@ function PM:RefreshMasterMatrix()
                 else
                     PM.masterSelectedProf = pName
                     PM.masterShowDrill = true
+                    PM.masterDrillPage = 1
+                    PM._scrollToMasterDrill = true
                 end
                 PM:RefreshMasterMatrix()
             end)
@@ -2765,6 +2816,8 @@ function PM:RefreshMasterMatrix()
                     PM.masterSelectedProf = pName
                     PM.masterSourceFilter = sKey
                     PM.masterShowDrill = true
+                    PM.masterDrillPage = 1
+                    PM._scrollToMasterDrill = true
                     PM:RefreshMasterMatrix()
                 end
             end
@@ -2789,6 +2842,8 @@ function PM:RefreshMasterMatrix()
                 PM.masterSelectedProf = pName
                 PM.masterSourceFilter = "ALL"
                 PM.masterShowDrill = true
+                PM.masterDrillPage = 1
+                PM._scrollToMasterDrill = true
                 PM:RefreshMasterMatrix()
             end
 
@@ -2799,6 +2854,7 @@ function PM:RefreshMasterMatrix()
         -- Drill-Down Section (works for BOTH a specific profession AND "All Professions" across All 4 Sources or single source!)
         if PM.masterShowDrill then
             curY = curY + 6
+            drillStartY = curY
             local dHdr = f.drillRows[1]
             if not dHdr then
                 dHdr = CreateFrame("Button", nil, child)
@@ -2980,6 +3036,16 @@ function PM:RefreshMasterMatrix()
                     pg:ClearAllPoints()
                     pg:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
                     pg:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                    pg.prevB:SetScript("OnClick", function()
+                        PM.masterDrillPage = math.max(1, (PM.masterDrillPage or 1) - 1)
+                        PM._scrollToMasterDrill = true
+                        PM:RefreshMasterMatrix()
+                    end)
+                    pg.nextB:SetScript("OnClick", function()
+                        PM.masterDrillPage = (PM.masterDrillPage or 1) + 1
+                        PM._scrollToMasterDrill = true
+                        PM:RefreshMasterMatrix()
+                    end)
                     pg.infoFS:SetText(string.format("|cffffd100Showing %d–%d of %d missing recipes (Page %d / %d)|r",
                         dStart, dEnd, totalDrill, PM.masterDrillPage, totalDrillPages))
                     if PM.masterDrillPage > 1 then pg.prevB:Enable() else pg.prevB:Disable() end
@@ -3036,6 +3102,8 @@ function PM:RefreshMasterMatrix()
                         PM.masterRosterSelectedChar = ch.name
                         PM.masterSelectedProf = nil
                         PM.masterShowDrill = true
+                        PM.masterRosterDrillPage = 1
+                        PM._scrollToMasterDrill = true
                     end
                     PM:RefreshMasterMatrix()
                 end)
@@ -3121,6 +3189,8 @@ function PM:RefreshMasterMatrix()
                     PM.masterSelectedProf = pName
                     PM.masterRosterSelectedChar = nil
                     PM.masterShowDrill = true
+                    PM.masterRosterDrillPage = 1
+                    PM._scrollToMasterDrill = true
                 end
                 PM:RefreshMasterMatrix()
             end)
@@ -3186,6 +3256,8 @@ function PM:RefreshMasterMatrix()
                                 PM.masterSelectedProf = pName
                                 PM.masterRosterSelectedChar = pc.info.name
                                 PM.masterShowDrill = true
+                                PM.masterRosterDrillPage = 1
+                                PM._scrollToMasterDrill = true
                             end
                             PM:RefreshMasterMatrix()
                         end
@@ -3199,9 +3271,10 @@ function PM:RefreshMasterMatrix()
             curY = curY + 38
         end
 
-        -- FU-029 / ERR-014: Across Roster Drill-Down Panel (per-character source counts + missing recipe/book items w/ click-to-pin)
+        -- FU-029 / ERR-014: Across Roster Drill-Down Panel (per-character source counts + paginated missing recipe/book items w/ click-to-pin)
         if PM.masterShowDrill then
             curY = curY + 6
+            drillStartY = curY
             local drillSlot = 0
             local function acquireDrillRow(height)
                 drillSlot = drillSlot + 1
@@ -3360,7 +3433,7 @@ function PM:RefreshMasterMatrix()
                     curY = curY + 25
                 end
 
-                -- Missing Recipes & Books List (Click-to-Pin)
+                -- Missing Recipes & Books List (Paginated & Pooled, Click-to-Pin)
                 if #missingOrder == 0 then
                     local doneRow = acquireDrillRow(24)
                     if doneRow.bg and doneRow.bg.SetColorTexture then doneRow.bg:SetColorTexture(0.03, 0.14, 0.08, 0.72) end
@@ -3368,8 +3441,41 @@ function PM:RefreshMasterMatrix()
                     doneRow:Show()
                     curY = curY + 26
                 else
+                    local DRILL_PAGE_SIZE = 60
+                    local totalMiss = #missingOrder
+                    local totalMissPages = math.max(1, math.ceil(totalMiss / DRILL_PAGE_SIZE))
+                    PM.masterRosterDrillPage = math.max(1, math.min(totalMissPages, tonumber(PM.masterRosterDrillPage) or 1))
+                    local rStart = ((PM.masterRosterDrillPage - 1) * DRILL_PAGE_SIZE) + 1
+                    local rEnd = math.min(totalMiss, rStart + DRILL_PAGE_SIZE - 1)
+
+                    if not PM._rosterDrillOnClick then
+                        PM._rosterDrillOnClick = function(self)
+                            if self._rec then LocateRecipeTarget(self._rec) end
+                        end
+                        PM._rosterDrillOnEnter = function(self)
+                            local r = self._rec
+                            if not GameTooltip or type(r) ~= "table" then return end
+                            AnchorTooltipOutside(self, PM.masterFrame)
+                            GameTooltip:ClearLines()
+                            GameTooltip:AddLine("|cff00aeff" .. tostring(r.name) .. "|r" .. tostring(self._bopTag or ""))
+                            GameTooltip:AddLine("Profession: |cffffd100" .. tostring(r.prof or self._profFallback or "?") .. "|r  |  Req Skill: " .. tostring(tonumber(r.reqSkill) or 0), 0.9, 0.95, 1.0)
+                            GameTooltip:AddLine("Source: |cffffffff" .. tostring(r.npc or "?") .. "|r", 1, 1, 1)
+                            GameTooltip:AddLine("Location: |cff00aeff" .. tostring(self._locFull or "?") .. "|r", 0.85, 0.92, 1.0)
+                            if type(self._neededBy) == "table" and #self._neededBy > 0 then
+                                GameTooltip:AddLine("Needed by: |cffffd100" .. table.concat(self._neededBy, ", ") .. "|r", 1, 0.95, 0.78, true)
+                            end
+                            if r.note then GameTooltip:AddLine("Note: " .. tostring(r.note), 0.85, 0.85, 0.85, true) end
+                            GameTooltip:AddLine("Click to pin NPC / farming zone on map.", 0.25, 0.95, 0.45)
+                            GameTooltip:Show()
+                        end
+                        PM._rosterDrillOnLeave = function()
+                            if GameTooltip then GameTooltip:Hide() end
+                        end
+                    end
+
                     local VRA = NS and NS.VendorRecipeAlert
-                    for mIdx, mEntry in ipairs(missingOrder) do
+                    for mIdx = rStart, rEnd do
+                        local mEntry = missingOrder[mIdx]
                         local rec = mEntry.rec
                         local mRow = acquireDrillRow(26)
                         if mRow.bg and mRow.bg.SetColorTexture then
@@ -3387,25 +3493,64 @@ function PM:RefreshMasterMatrix()
                             or (tostring(rec.zone or "?") .. ((rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""))
                         local needShort = (#mEntry.neededBy <= 2) and table.concat(mEntry.neededBy, ", ")
                             or (tostring(mEntry.neededBy[1]) .. " +" .. tostring(#mEntry.neededBy - 1))
+                        mRow._rec = rec
+                        mRow._bopTag = bopTag
+                        mRow._locFull = locFull
+                        mRow._profFallback = mEntry.prof
+                        mRow._neededBy = mEntry.neededBy
                         mRow.txt:SetText(string.format("%s %s|cffffffff%s|r%s — |cffffd100%s|r (%s) |cff88ccff[%s]|r",
                             srcCol, profPrefix, tostring(rec.name), bopTag, tostring(rec.npc or "?"), locFull, needShort))
-                        mRow:SetScript("OnClick", function() LocateRecipeTarget(rec) end)
-                        mRow:SetScript("OnEnter", function(self)
-                            if not GameTooltip then return end
-                            AnchorTooltipOutside(self, PM.masterFrame)
-                            GameTooltip:ClearLines()
-                            GameTooltip:AddLine("|cff00aeff" .. tostring(rec.name) .. "|r" .. bopTag)
-                            GameTooltip:AddLine("Profession: |cffffd100" .. tostring(rec.prof or mEntry.prof) .. "|r  |  Req Skill: " .. tostring(tonumber(rec.reqSkill) or 0), 0.9, 0.95, 1.0)
-                            GameTooltip:AddLine("Source: |cffffffff" .. tostring(rec.npc or "?") .. "|r", 1, 1, 1)
-                            GameTooltip:AddLine("Location: |cff00aeff" .. tostring(locFull) .. "|r", 0.85, 0.92, 1.0)
-                            GameTooltip:AddLine("Needed by: |cffffd100" .. table.concat(mEntry.neededBy, ", ") .. "|r", 1, 0.95, 0.78, true)
-                            if rec.note then GameTooltip:AddLine("Note: " .. tostring(rec.note), 0.85, 0.85, 0.85, true) end
-                            GameTooltip:AddLine("Click to pin NPC / farming zone on map.", 0.25, 0.95, 0.45)
-                            GameTooltip:Show()
-                        end)
-                        mRow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+                        mRow:SetScript("OnClick", PM._rosterDrillOnClick)
+                        mRow:SetScript("OnEnter", PM._rosterDrillOnEnter)
+                        mRow:SetScript("OnLeave", PM._rosterDrillOnLeave)
                         mRow:Show()
                         curY = curY + 27
+                    end
+
+                    if totalMissPages > 1 then
+                        if not f.drillPager then
+                            local pg = CreateFrame("Frame", nil, child)
+                            pg:SetHeight(26)
+                            local pBg = pg:CreateTexture(nil, "BACKGROUND")
+                            pBg:SetAllPoints(pg)
+                            if pBg.SetColorTexture then pBg:SetColorTexture(0.05, 0.14, 0.28, 0.90) end
+                            local prevB = CreateFrame("Button", nil, pg, "UIPanelButtonTemplate")
+                            prevB:SetSize(92, 20)
+                            prevB:SetPoint("LEFT", pg, "LEFT", 10, 0)
+                            FitBtnText(prevB, "< Prev 60", 4)
+                            local nextB = CreateFrame("Button", nil, pg, "UIPanelButtonTemplate")
+                            nextB:SetSize(92, 20)
+                            nextB:SetPoint("RIGHT", pg, "RIGHT", -10, 0)
+                            FitBtnText(nextB, "Next 60 >", 4)
+                            local infoFS = pg:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                            infoFS:SetPoint("LEFT", prevB, "RIGHT", 8, 0)
+                            infoFS:SetPoint("RIGHT", nextB, "LEFT", -8, 0)
+                            infoFS:SetJustifyH("CENTER")
+                            pg.prevB = prevB
+                            pg.nextB = nextB
+                            pg.infoFS = infoFS
+                            f.drillPager = pg
+                        end
+                        local pg = f.drillPager
+                        pg:ClearAllPoints()
+                        pg:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+                        pg:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                        pg.prevB:SetScript("OnClick", function()
+                            PM.masterRosterDrillPage = math.max(1, (PM.masterRosterDrillPage or 1) - 1)
+                            PM._scrollToMasterDrill = true
+                            PM:RefreshMasterMatrix()
+                        end)
+                        pg.nextB:SetScript("OnClick", function()
+                            PM.masterRosterDrillPage = (PM.masterRosterDrillPage or 1) + 1
+                            PM._scrollToMasterDrill = true
+                            PM:RefreshMasterMatrix()
+                        end)
+                        pg.infoFS:SetText(string.format("|cffffd100Showing %d–%d of %d missing roster items (Page %d / %d)|r",
+                            rStart, rEnd, totalMiss, PM.masterRosterDrillPage, totalMissPages))
+                        if PM.masterRosterDrillPage > 1 then pg.prevB:Enable() else pg.prevB:Disable() end
+                        if PM.masterRosterDrillPage < totalMissPages then pg.nextB:Enable() else pg.nextB:Disable() end
+                        pg:Show()
+                        curY = curY + 28
                     end
                 end
             end
@@ -3419,13 +3564,27 @@ function PM:RefreshMasterMatrix()
 
     local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 360
     if viewH < 200 then viewH = 360 end
-    child:SetSize(748, math.max(viewH, curY + 34))
+    child:SetSize(748, math.max(viewH, curY + 42))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
     end
     if f.scroll and f.scroll.GetVerticalScroll and f.scroll.GetVerticalScrollRange and f.scroll.SetVerticalScroll then
         local maxR = f.scroll:GetVerticalScrollRange() or 0
-        if (f.scroll:GetVerticalScroll() or 0) > maxR then
+        if PM._scrollToMasterDrill and drillStartY then
+            PM._scrollToMasterDrill = nil
+            local targetY = math.max(0, math.min(maxR, drillStartY - 8))
+            f.scroll:SetVerticalScroll(targetY)
+            if C_Timer and C_Timer.After then
+                local capturedStart = drillStartY
+                C_Timer.After(0, function()
+                    if f and f:IsShown() and f.scroll and f.scroll.UpdateScrollChildRect then
+                        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+                        local postMax = (f.scroll.GetVerticalScrollRange and f.scroll:GetVerticalScrollRange()) or 0
+                        f.scroll:SetVerticalScroll(math.max(0, math.min(postMax, capturedStart - 8)))
+                    end
+                end)
+            end
+        elseif (f.scroll:GetVerticalScroll() or 0) > maxR then
             f.scroll:SetVerticalScroll(math.max(0, maxR))
         end
     end
@@ -4265,12 +4424,25 @@ function PM:OpenBookMatrix(initialProfOpt)
             })
         end
 
+        f:HookScript("OnShow", function()
+            if NS and NS.Theme and type(NS.Theme.ApplyToFrame) == "function" then
+                pcall(NS.Theme.ApplyToFrame, NS.Theme, f)
+            end
+        end)
+
         PM.bookFrame = f
     end
 
-    PM:RefreshBookMatrix()
     PM.bookFrame:Show()
     PM.bookFrame:Raise()
+    PM:RefreshBookMatrix()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function()
+            if PM.bookFrame and PM.bookFrame:IsShown() and PM.bookFrame.scroll and PM.bookFrame.scroll.UpdateScrollChildRect then
+                pcall(PM.bookFrame.scroll.UpdateScrollChildRect, PM.bookFrame.scroll)
+            end
+        end)
+    end
 end
 
 function PM:ToggleBookMatrix(initialProfOpt)
@@ -4309,6 +4481,7 @@ function PM:RefreshBookMatrix()
     local catalog = PM:BuildBookRecipeCatalog()
     local child = f.scrollChild
     local curY = 2
+    local drillStartY = nil
     local rowUsed = 0
     local knownCnt, missingCnt = 0, 0
 
@@ -4464,7 +4637,7 @@ function PM:RefreshBookMatrix()
 
     local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 360
     if viewH < 200 then viewH = 360 end
-    child:SetSize(762, math.max(viewH, curY + 26))
+    child:SetSize(762, math.max(viewH, curY + 36))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
     end
@@ -4853,9 +5026,16 @@ function PM:OpenWorldDropMatrix(initialProfOpt)
         PM.worldDropFrame = f
     end
 
-    PM:RefreshWorldDropMatrix()
     PM.worldDropFrame:Show()
     PM.worldDropFrame:Raise()
+    PM:RefreshWorldDropMatrix()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function()
+            if PM.worldDropFrame and PM.worldDropFrame:IsShown() and PM.worldDropFrame.scroll and PM.worldDropFrame.scroll.UpdateScrollChildRect then
+                pcall(PM.worldDropFrame.scroll.UpdateScrollChildRect, PM.worldDropFrame.scroll)
+            end
+        end)
+    end
 end
 
 function PM:ToggleWorldDropMatrix(initialProfOpt)
@@ -4895,6 +5075,7 @@ function PM:RefreshWorldDropMatrix()
     local catalog = PM:BuildWorldDropCatalog()
     local child = f.scrollChild
     local curY = 2
+    local drillStartY = nil
     local rowUsed = 0
     local knownCnt, missingCnt, unlearnedProfCnt = 0, 0, 0
 
@@ -5097,7 +5278,7 @@ function PM:RefreshWorldDropMatrix()
 
     local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 330
     if viewH < 200 then viewH = 330 end
-    child:SetSize(776, math.max(viewH, curY + 28))
+    child:SetSize(776, math.max(viewH, curY + 42))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
     end
