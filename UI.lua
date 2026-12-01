@@ -520,14 +520,16 @@ end
 -- Keeps a non-recursive, crash-free architecture (ZERO EnumerateFrames,
 -- ZERO deep UIParent tree walks inside MAIL_SHOW/OnShow/BAG_UPDATE).
 -- Uses O(1) well-known global/addon lookups immediately, plus a single
--- cancellable/non-stacking C_Timer.After(0.25) pass on MAIL_SHOW,
--- MAIL_SEND_INFO_UPDATE, and after StageNextBatch() that checks known
--- Mastercraft globals and shallow top-level/MailFrame side panels matching
--- "Send materials to an alt", caches the matched frame once, and guards
--- OnShow with a per-frame mcHiding flag + C_Timer.After(0) deferred hide.
+-- debounced/cancellable C_Timer.After(0.15) pass on MAIL_SHOW,
+-- MAIL_SEND_INFO_UPDATE, BAG_UPDATE_DELAYED (while MailFrame is shown),
+-- and after StageNextBatch() that checks known Mastercraft globals and
+-- shallow top-level/MailFrame side panels matching "Send materials to an alt",
+-- caches the matched frame once, and guards OnShow with a per-frame mcHiding
+-- flag + C_Timer.After(0) deferred hide.
 
 local cachedMcMailFrame = nil
 local cachedMcHolder = nil
+local cachedMcConfirmedShown = false
 local hookedMcFrames = {}
 local mcHiding = {}
 local manualOverrideShown = false
@@ -691,6 +693,12 @@ local function IsAnchoredBesideMailFrame(frame)
         if okP and type(relTo) == "table" and not SafeIsForbidden(relTo) then
             if relTo == _G.MailFrame or relTo == _G.SendMailFrame or relTo == _G.InboxFrame then
                 return true
+            end
+            local okPar, relPar = pcall(function() return relTo.GetParent and relTo:GetParent() or nil end)
+            if okPar and type(relPar) == "table" and not SafeIsForbidden(relPar) then
+                if relPar == _G.MailFrame or relPar == _G.SendMailFrame then
+                    return true
+                end
             end
         end
     end
@@ -868,51 +876,60 @@ local function LookupMastercraftMailFrame()
 end
 
 -- Deferred, bounded, non-recursive scan of MailFrame/SendMailFrame direct children and currently-shown top-level frames.
--- Called ONLY inside the single C_Timer.After(0.25) pass or manual "Mastercraft Mail" click when frame is not yet cached.
+-- Called ONLY inside the single debounced C_Timer.After(0.15) pass or manual "Mastercraft Mail" click when needed.
 local function ShallowFindMastercraftSidePanel()
     local frame, holder = LookupMastercraftMailFrame()
-    if frame then return frame, holder end
+    if frame and (cachedMcConfirmedShown or SafeIsShown(frame) or (holder and SafeIsShown(holder))) then
+        return frame, holder
+    end
 
-    -- 1. Direct non-Blizzard children of MailFrame / SendMailFrame (max 40 each)
+    -- 1. Direct non-Blizzard children of MailFrame / SendMailFrame (reverse order so newest addon panels match first)
     for _, container in ipairs({ _G.MailFrame, _G.SendMailFrame }) do
         if type(container) == "table" and not SafeIsForbidden(container) then
             local okC, children = pcall(function()
                 return container.GetChildren and { container:GetChildren() } or nil
             end)
             if okC and type(children) == "table" then
-                local cap = math.min(#children, 40)
-                for i = 1, cap do
+                local inspected = 0
+                for i = #children, 1, -1 do
                     local ch = children[i]
-                    if SafeIsUsableMcFrame(ch) and ShallowFrameMatchesMastercraft(ch, true) then
-                        local f, h = CacheResolvedMcFrame(ch)
-                        if f then return f, h end
+                    if SafeIsUsableMcFrame(ch) then
+                        inspected = inspected + 1
+                        if ShallowFrameMatchesMastercraft(ch, true) then
+                            local f, h = CacheResolvedMcFrame(ch)
+                            if f then return f, h end
+                        end
+                        if inspected >= 40 then break end
                     end
                 end
             end
         end
     end
 
-    -- 2. Currently-shown top-level non-Blizzard children of UIParent (max 160 checked; hidden/Blizzard skipped immediately)
+    -- 2. Currently-shown top-level non-Blizzard children of UIParent (reverse order: lazily-created frames sit at the tail;
+    --    hidden/forbidden/Blizzard frames are skipped immediately; at most 40 visible addon frames are inspected)
     if type(_G.UIParent) == "table" and not SafeIsForbidden(_G.UIParent) then
         local okC, children = pcall(function()
             return _G.UIParent.GetChildren and { _G.UIParent:GetChildren() } or nil
         end)
         if okC and type(children) == "table" then
-            local cap = math.min(#children, 160)
-            for i = 1, cap do
+            local inspectedVisible = 0
+            for i = #children, 1, -1 do
                 local ch = children[i]
                 if SafeIsShown(ch) then
+                    inspectedVisible = inspectedVisible + 1
                     local anchored = IsAnchoredBesideMailFrame(ch)
                     if ShallowFrameMatchesMastercraft(ch, anchored) then
                         local f, h = CacheResolvedMcFrame(ch)
                         if f then return f, h end
                     end
+                    if inspectedVisible >= 40 then break end
                 end
             end
         end
     end
 
-    return nil, nil
+    return frame, holder
 end
 
 local function HideMcFrameGuarded(frame, holder)
@@ -921,9 +938,11 @@ local function HideMcFrameGuarded(frame, holder)
     suppressingGuard = true
     pcall(function()
         if frame and SafeIsShown(frame) then
+            cachedMcConfirmedShown = true
             frame:Hide()
         end
         if holder and holder ~= frame and SafeIsShown(holder) then
+            cachedMcConfirmedShown = true
             holder:Hide()
         end
     end)
@@ -1017,13 +1036,13 @@ local function ScheduleSingleMcSuppressPass()
         end
     end
     if type(C_Timer.NewTimer) == "function" then
-        local okT, handle = pcall(C_Timer.NewTimer, 0.25, runPass)
+        local okT, handle = pcall(C_Timer.NewTimer, 0.15, runPass)
         if okT and handle then
             pendingMcTimerHandle = handle
             return
         end
     end
-    C_Timer.After(0.25, runPass)
+    C_Timer.After(0.15, runPass)
 end
 
 function NS:SuppressMastercraftMailPopup(arg1, arg2)
@@ -1349,6 +1368,7 @@ pcall(btnHook.RegisterEvent, btnHook, "ADDON_LOADED")
 pcall(btnHook.RegisterEvent, btnHook, "PLAYER_ENTERING_WORLD")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_SHOW")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_SEND_INFO_UPDATE")
+pcall(btnHook.RegisterEvent, btnHook, "BAG_UPDATE_DELAYED")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_CLOSED")
 btnHook:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
@@ -1365,7 +1385,7 @@ btnHook:SetScript("OnEvent", function(_, event, arg1)
         if _G.WOWEngineMailActionBar then
             _G.WOWEngineMailActionBar:Hide()
         end
-    elseif event == "MAIL_SEND_INFO_UPDATE" then
+    elseif event == "MAIL_SEND_INFO_UPDATE" or event == "BAG_UPDATE_DELAYED" then
         if _G.MailFrame and _G.MailFrame:IsShown()
             and IsMastercraftSuppressEnabled() and not IsManualOverrideShown() then
             NS:SuppressMastercraftMailPopup(false, true)

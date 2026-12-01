@@ -1,2 +1,2 @@
-### v1.60.12-beta.22
+### v1.60.12-beta.23
 - Refined `MC Auto-Hide: ON` suppression in `MailRouter.lua` (`FU-015` / `ERR-006`) with debounced post-stage re-hide and re-entrancy guards to hide Mastercraft's `"Send materials to an alt"` panel safely without crashing.
