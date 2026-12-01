@@ -5303,13 +5303,25 @@ function PM:RefreshWorldDropMatrix()
 end
 
 -- ============================================================
--- FU-022: AUCTIONATOR-BACKED BoE RECIPE RESALE MATRIX (WoW: Forever 1.60.1)
+-- FU-022 / FU-039: MULTI-HUB AUCTIONATOR/AUCTIONEER BoE RECIPE RESALE MATRIX (WoW: Forever 1.60.1)
+-- Separate Hub Buckets: Booty Bay AH, Merchant AH, Horde AH, Alliance AH (<24h Freshness)
 -- ============================================================
 PM.boeResaleFrame = nil
+PM.boeResaleHubFilter = nil -- nil = auto-detect on open; "ALL", "booty_bay", "merchant", "horde", "alliance"
+PM.boeResaleHubManual = false
 PM.boeResaleProfFilter = "ALL"
 PM.boeResaleSortMode = "PROFIT" -- "PROFIT", "AH_PRICE", "LISTED", "NAME"
 PM.boeResaleOnlyProfitable = false
 PM.boeResaleSearch = ""
+
+local BOE_RESALE_HUB_ORDER = (C and C.AH_HUB_ORDER) or { "ALL", "booty_bay", "merchant", "horde", "alliance" }
+local BOE_RESALE_HUB_LABELS = (C and C.AH_HUB_LABELS) or {
+    ALL = "All Hubs", booty_bay = "Booty Bay AH", merchant = "Merchant AH", horde = "Horde AH", alliance = "Alliance AH",
+}
+local BOE_RESALE_HUB_SHORT = (C and C.AH_HUB_SHORT) or {
+    ALL = "All Hubs", booty_bay = "BB AH", merchant = "Merch AH", horde = "Horde AH", alliance = "Ally AH",
+}
+local BOE_RESALE_STALE_PROMPT = "Plz refresh Auctionator/Auctioneer (<24h) for live prices"
 
 local BOE_RESALE_PROF_ORDER = {
     "ALL", "Alchemy", "Blacksmithing", "Cooking", "Enchanting",
@@ -5400,8 +5412,49 @@ local function FormatScanAgeCompact(ageSec)
     end
 end
 
-function PM:BuildBoEResaleCatalog()
+function PM:GetBoEResaleItemIDs()
     local _, faction = NS:GetContextKeys()
+    local ids = {}
+    local seen = {}
+    local vra = NS and NS.VendorRecipeAlert
+    if vra and type(vra.GetFactionVendors) == "function" then
+        local okV, vendors = pcall(vra.GetFactionVendors, vra)
+        if okV and type(vendors) == "table" then
+            for _, v in ipairs(vendors) do
+                if type(v) == "table" and type(v.recipes) == "table" then
+                    for _, r in ipairs(v.recipes) do
+                        if IsBoERecipeCandidate(r) then
+                            local idNum = tonumber(r.itemID)
+                            if idNum and idNum > 0 and not seen[idNum] then
+                                seen[idNum] = true
+                                table.insert(ids, idNum)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if type(NS.PROFESSION_BOOK_RECIPES) == "table" then
+        for _, bk in ipairs(NS.PROFESSION_BOOK_RECIPES) do
+            if type(bk) == "table" and bk.sourceType == "Vendor" and IsBoERecipeCandidate(bk) then
+                local fac = bk.faction or "Both"
+                if fac == "Both" or fac == faction then
+                    local idNum = tonumber(bk.itemID)
+                    if idNum and idNum > 0 and not seen[idNum] then
+                        seen[idNum] = true
+                        table.insert(ids, idNum)
+                    end
+                end
+            end
+        end
+    end
+    return ids
+end
+
+function PM:BuildBoEResaleCatalog(hubKeyOpt)
+    local _, faction = NS:GetContextKeys()
+    local activeHub = (hubKeyOpt and BOE_RESALE_HUB_LABELS[hubKeyOpt]) and hubKeyOpt or (PM.boeResaleHubFilter or "ALL")
     local out = {}
     local seen = {}
 
@@ -5416,11 +5469,18 @@ function PM:BuildBoEResaleCatalog()
 
         local vendorCopper, isEstCost = EstimateVendorBuyCopper(idNum, entry.costCopper or entry.vendorCost, entry.reqSkill)
         local ahPrice, listedCount, hasFreshScan, isStaleScan, scanAgeSec, ahSource = nil, nil, false, false, nil, nil
+        local ahHubKey, ahHubLabel, ahHubShort, hubBreakdown = activeHub, BOE_RESALE_HUB_LABELS[activeHub] or "All Hubs", BOE_RESALE_HUB_SHORT[activeHub] or "All Hubs", nil
         if idNum and C and type(C.GetAuctionHouseItemData) == "function" then
-            local okAH, ahData = pcall(C.GetAuctionHouseItemData, idNum, nil, AH_SCAN_MAX_AGE_SEC)
+            local okAH, ahData = pcall(C.GetAuctionHouseItemData, idNum, nil, AH_SCAN_MAX_AGE_SEC, activeHub)
             if okAH and type(ahData) == "table" then
                 scanAgeSec = ahData.ageSeconds
                 ahSource = ahData.source
+                hubBreakdown = ahData.hubBreakdown
+                if ahData.hubKey then
+                    ahHubKey = ahData.hubKey
+                    ahHubLabel = ahData.hubLabel or BOE_RESALE_HUB_LABELS[ahData.hubKey] or ahData.hubKey
+                    ahHubShort = ahData.hubShort or BOE_RESALE_HUB_SHORT[ahData.hubKey] or ahHubLabel
+                end
                 if ahData.isFresh == true and type(ahData.price) == "number" and ahData.price > 0
                     and type(ahData.ageSeconds) == "number" and ahData.ageSeconds < AH_SCAN_MAX_AGE_SEC then
                     ahPrice = ahData.price
@@ -5435,7 +5495,7 @@ function PM:BuildBoEResaleCatalog()
 
         local estProfit = nil
         if hasFreshScan and type(ahPrice) == "number" and ahPrice > 0 then
-            -- Net resale profit after standard 5% Auction House cut (fresh <24h data only)
+            -- Net resale profit after standard 5% Auction House cut (fresh <24h hub data only)
             estProfit = math.floor((ahPrice * 0.95) - vendorCopper)
         end
 
@@ -5460,6 +5520,10 @@ function PM:BuildBoEResaleCatalog()
             isStaleScan = isStaleScan,
             scanAgeSec = scanAgeSec,
             ahSource = ahSource,
+            ahHubKey = ahHubKey,
+            ahHubLabel = ahHubLabel,
+            ahHubShort = ahHubShort,
+            hubBreakdown = hubBreakdown,
             estProfit = estProfit,
             note = entry.note,
             sourceType = "Vendor",
@@ -5533,11 +5597,16 @@ function PM:RefreshBoEResaleMatrix()
     if type(f) ~= "table" or not f.scrollChild then return end
 
     local realm, faction = NS:GetContextKeys()
+    local activeHub = (PM.boeResaleHubFilter and BOE_RESALE_HUB_LABELS[PM.boeResaleHubFilter]) and PM.boeResaleHubFilter or "ALL"
+    local activeHubLabel = BOE_RESALE_HUB_LABELS[activeHub] or "All Hubs"
     local realmSummary = (C and type(C.GetAuctionHouseScanFreshnessSummary) == "function")
-        and C.GetAuctionHouseScanFreshnessSummary(AH_SCAN_MAX_AGE_SEC)
-        or { addonLoaded = false, addonLabel = "Auctionator/Auctioneer", isFresh = false, isStale = false }
+        and C.GetAuctionHouseScanFreshnessSummary(AH_SCAN_MAX_AGE_SEC, activeHub)
+        or { addonLoaded = false, addonLabel = "Auctionator/Auctioneer", hubKey = activeHub, hubLabel = activeHubLabel, isFresh = false, isStale = false }
     local ahLoaded = realmSummary.addonLoaded and true or false
 
+    if f.hubBtn then
+        FitBtnText(f.hubBtn, "Hub: " .. tostring(activeHubLabel), 6)
+    end
     FitBtnText(f.profBtn, "Prof: " .. tostring(PM.boeResaleProfFilter or "ALL"), 6)
     FitBtnText(f.sortBtn, BOE_RESALE_SORT_LABELS[PM.boeResaleSortMode or "PROFIT"] or "Sort: Est. Profit", 6)
     FitBtnText(f.profitBtn, PM.boeResaleOnlyProfitable and "|cff00ff00Profitable: ON|r" or "Profitable: OFF", 6)
@@ -5545,7 +5614,7 @@ function PM:RefreshBoEResaleMatrix()
     local needle = string.lower(tostring(PM.boeResaleSearch or ""))
     needle = string.gsub(needle, "^%s*(.-)%s*$", "%1")
 
-    local allRows = PM:BuildBoEResaleCatalog()
+    local allRows = PM:BuildBoEResaleCatalog(activeHub)
     local filtered = {}
     local freshCount = 0
     local staleCount = 0
@@ -5614,30 +5683,30 @@ function PM:RefreshBoEResaleMatrix()
         end
     end)
 
-    -- Update prominent 24-hour freshness status banner above the column headers
+    -- Update prominent per-hub 24-hour freshness status banner above the column headers
     if f.freshBannerTxt then
         local bannerMsg
         if freshCount == 0 and (staleCount > 0 or realmSummary.isStale) then
-            bannerMsg = "|cffff6655AH Prices Stale (>24h) — Please refresh Auctionator/Auctioneer at the AH for current prices.|r"
+            bannerMsg = string.format("|cffff6655[%s] AH Prices Stale (>24h) — %s.|r", tostring(activeHubLabel), BOE_RESALE_STALE_PROMPT)
             if f.freshBannerBg and f.freshBannerBg.SetColorTexture then
                 f.freshBannerBg:SetColorTexture(0.28, 0.08, 0.08, 0.92)
             end
         elseif freshCount == 0 then
-            bannerMsg = "|cffffaa44No Fresh AH Scan (<24h) — Please refresh Auctionator/Auctioneer at the AH for current prices.|r"
+            bannerMsg = string.format("|cffffaa44[%s] No Fresh AH Scan (<24h) — %s.|r", tostring(activeHubLabel), BOE_RESALE_STALE_PROMPT)
             if f.freshBannerBg and f.freshBannerBg.SetColorTexture then
                 f.freshBannerBg:SetColorTexture(0.24, 0.14, 0.04, 0.92)
             end
         elseif staleCount > 0 then
             local ageLabel = FormatScanAgeCompact(freshestAgeSec) or "<24h"
-            bannerMsg = string.format("|cff00ff88AH Fresh (<24h):|r %d priced (%s, %s)  •  |cffff7755%d Stale (>24h) — Refresh Auctionator/Auctioneer at the AH|r",
-                freshCount, tostring(activeSourceLabel), ageLabel, staleCount)
+            bannerMsg = string.format("|cff00ff88[%s] Fresh (<24h):|r %d priced (%s, %s)  •  |cffff7755%d Stale (>24h) — %s|r",
+                tostring(activeHubLabel), freshCount, tostring(activeSourceLabel), ageLabel, staleCount, BOE_RESALE_STALE_PROMPT)
             if f.freshBannerBg and f.freshBannerBg.SetColorTexture then
                 f.freshBannerBg:SetColorTexture(0.18, 0.14, 0.05, 0.92)
             end
         else
             local ageLabel = FormatScanAgeCompact(freshestAgeSec) or "<24h"
-            bannerMsg = string.format("|cff00ff88AH Scan Fresh (<24h):|r %d/%d BoE recipes priced via |cff88ccff%s|r (freshest: %s) • Click any row to pin vendor.",
-                freshCount, #allRows, tostring(activeSourceLabel), ageLabel)
+            bannerMsg = string.format("|cff00ff88[%s] Scan Fresh (<24h):|r %d/%d BoE recipes priced via |cff88ccff%s|r (freshest: %s) • Click row to pin vendor.",
+                tostring(activeHubLabel), freshCount, #allRows, tostring(activeSourceLabel), ageLabel)
             if f.freshBannerBg and f.freshBannerBg.SetColorTexture then
                 f.freshBannerBg:SetColorTexture(0.05, 0.18, 0.12, 0.92)
             end
@@ -5657,7 +5726,7 @@ function PM:RefreshBoEResaleMatrix()
         local row = f.rows[rowUsed]
         if not row then
             row = CreateFrame("Button", nil, child)
-            row:SetSize(834, 30)
+            row:SetSize(874, 30)
             local bg = row:CreateTexture(nil, "BACKGROUND")
             bg:SetAllPoints(row)
             row.bg = bg
@@ -5672,67 +5741,68 @@ function PM:RefreshBoEResaleMatrix()
 
             local rName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             rName:SetPoint("LEFT", row, "LEFT", 6, 0)
-            rName:SetSize(250, 24)
+            rName:SetSize(238, 24)
             rName:SetJustifyH("LEFT")
             if rName.SetWordWrap then rName:SetWordWrap(false) end
             SafeSetMaxLines(rName, 1)
             row.rName = rName
 
             local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rProf:SetPoint("LEFT", row, "LEFT", 260, 0)
-            rProf:SetSize(76, 24)
+            rProf:SetPoint("LEFT", row, "LEFT", 248, 0)
+            rProf:SetSize(72, 24)
             rProf:SetJustifyH("LEFT")
             if rProf.SetWordWrap then rProf:SetWordWrap(false) end
             SafeSetMaxLines(rProf, 1)
             row.rProf = rProf
 
             local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rZone:SetPoint("LEFT", row, "LEFT", 340, 0)
-            rZone:SetSize(114, 24)
+            rZone:SetPoint("LEFT", row, "LEFT", 324, 0)
+            rZone:SetSize(104, 24)
             rZone:SetJustifyH("LEFT")
             if rZone.SetWordWrap then rZone:SetWordWrap(false) end
             SafeSetMaxLines(rZone, 1)
             row.rZone = rZone
 
             local rBuy = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rBuy:SetPoint("LEFT", row, "LEFT", 458, 0)
-            rBuy:SetSize(68, 24)
+            rBuy:SetPoint("LEFT", row, "LEFT", 432, 0)
+            rBuy:SetSize(64, 24)
             rBuy:SetJustifyH("RIGHT")
             if rBuy.SetWordWrap then rBuy:SetWordWrap(false) end
             row.rBuy = rBuy
 
             local rAH = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rAH:SetPoint("LEFT", row, "LEFT", 530, 0)
-            rAH:SetSize(80, 24)
+            rAH:SetPoint("LEFT", row, "LEFT", 500, 0)
+            rAH:SetSize(74, 24)
             rAH:SetJustifyH("RIGHT")
             if rAH.SetWordWrap then rAH:SetWordWrap(false) end
             row.rAH = rAH
 
             local rProfit = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rProfit:SetPoint("LEFT", row, "LEFT", 614, 0)
-            rProfit:SetSize(80, 24)
+            rProfit:SetPoint("LEFT", row, "LEFT", 578, 0)
+            rProfit:SetSize(76, 24)
             rProfit:SetJustifyH("RIGHT")
             if rProfit.SetWordWrap then rProfit:SetWordWrap(false) end
             row.rProfit = rProfit
 
             local rListed = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rListed:SetPoint("LEFT", row, "LEFT", 698, 0)
-            rListed:SetSize(44, 24)
+            rListed:SetPoint("LEFT", row, "LEFT", 658, 0)
+            rListed:SetSize(40, 24)
             rListed:SetJustifyH("CENTER")
             if rListed.SetWordWrap then rListed:SetWordWrap(false) end
             row.rListed = rListed
 
             local rAge = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rAge:SetPoint("LEFT", row, "LEFT", 746, 0)
-            rAge:SetSize(80, 24)
+            rAge:SetPoint("LEFT", row, "LEFT", 702, 0)
+            rAge:SetSize(166, 24)
             rAge:SetJustifyH("RIGHT")
             if rAge.SetWordWrap then rAge:SetWordWrap(false) end
+            SafeSetMaxLines(rAge, 1)
             row.rAge = rAge
 
-            -- Pooled stale/missing prompt spanning AH Price..Age so zero stale buyout/profit values ever show
+            -- Pooled stale/missing prompt spanning AH Price..Hub/Age so zero stale buyout/profit values ever show
             local rStalePrompt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rStalePrompt:SetPoint("LEFT", row, "LEFT", 530, 0)
-            rStalePrompt:SetSize(296, 24)
+            rStalePrompt:SetPoint("LEFT", row, "LEFT", 500, 0)
+            rStalePrompt:SetSize(368, 24)
             rStalePrompt:SetJustifyH("RIGHT")
             if rStalePrompt.SetWordWrap then rStalePrompt:SetWordWrap(false) end
             SafeSetMaxLines(rStalePrompt, 1)
@@ -5762,19 +5832,36 @@ function PM:RefreshBoEResaleMatrix()
                 if d.hasFreshScan then
                     local srcTag = d.ahSource or "Auctionator"
                     local ageStr = FormatScanAgeCompact(d.scanAgeSec) or "<24h"
-                    GameTooltip:AddLine(srcTag .. " Price: " .. FormatResaleCopper(d.ahPrice, false), 1, 1, 1, true)
+                    GameTooltip:AddLine(string.format("AH Hub: |cff00aeff%s|r (%s)", tostring(d.ahHubLabel or "Active Hub"), tostring(srcTag)), 0.85, 0.95, 1, true)
+                    GameTooltip:AddLine("AH Price: " .. FormatResaleCopper(d.ahPrice, false), 1, 1, 1, true)
                     GameTooltip:AddLine("Est. Profit (after 5% AH cut): " .. FormatResaleCopper(d.estProfit, true), 1, 1, 1, true)
-                    local lStr = (d.listedCount ~= nil) and (tostring(d.listedCount) .. " listed in last scan") or "Listed count unavailable"
+                    local lStr = (d.listedCount ~= nil) and (tostring(d.listedCount) .. " listed at this price") or "Listed count unavailable"
                     GameTooltip:AddLine("Last Listed Count: |cff88ccff" .. lStr .. "|r", 0.85, 0.9, 1, true)
                     GameTooltip:AddLine("Scan Age: |cff00ff88" .. ageStr .. " (Fresh <24h)|r", 0.7, 1, 0.75, true)
                 elseif d.isStaleScan then
                     local oldAge = FormatScanAgeCompact(d.scanAgeSec) or ">24h"
-                    GameTooltip:AddLine("|cffff6655AH Prices Stale (" .. oldAge .. " — >24h limit)|r", 1, 0.4, 0.35, true)
-                    GameTooltip:AddLine("Stale buyout prices and profit calculations are hidden.", 0.85, 0.85, 0.85, true)
-                    GameTooltip:AddLine("Please refresh Auctionator/Auctioneer at the AH for current prices.", 1, 0.82, 0.3, true)
+                    GameTooltip:AddLine(string.format("|cffff6655[%s] AH Prices Stale (%s — >24h limit)|r", tostring(d.ahHubLabel or "Selected Hub"), oldAge), 1, 0.4, 0.35, true)
+                    GameTooltip:AddLine("Stale buyout prices and profit calculations are withheld.", 0.85, 0.85, 0.85, true)
+                    GameTooltip:AddLine(BOE_RESALE_STALE_PROMPT, 1, 0.82, 0.3, true)
                 else
-                    GameTooltip:AddLine("|cffffaa44No Fresh AH Scan (<24h)|r", 1, 0.7, 0.3, true)
-                    GameTooltip:AddLine("Please refresh Auctionator/Auctioneer at the AH for current prices.", 0.85, 0.85, 0.85, true)
+                    GameTooltip:AddLine(string.format("|cffffaa44[%s] No Fresh AH Scan (<24h)|r", tostring(d.ahHubLabel or "Selected Hub")), 1, 0.7, 0.3, true)
+                    GameTooltip:AddLine(BOE_RESALE_STALE_PROMPT, 0.85, 0.85, 0.85, true)
+                end
+                if type(d.hubBreakdown) == "table" then
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine("|cffffd100Per-Hub Scan Status (<24h):|r", 1, 0.85, 0.2, true)
+                    for _, hk in ipairs((C and C.AH_HUB_KEYS) or { "booty_bay", "merchant", "horde", "alliance" }) do
+                        local hb = d.hubBreakdown[hk]
+                        local hLbl = BOE_RESALE_HUB_LABELS[hk] or hk
+                        if type(hb) == "table" and hb.isFresh and type(hb.price) == "number" then
+                            local hAge = FormatScanAgeCompact(hb.ageSeconds) or "<24h"
+                            GameTooltip:AddLine(string.format("  %s: %s |cff00ff88(%s)|r", hLbl, FormatResaleCopper(hb.price, false), hAge), 0.9, 0.95, 1, true)
+                        elseif type(hb) == "table" and hb.isStale then
+                            GameTooltip:AddLine(string.format("  %s: |cffff7755Stale (>24h) — refresh required|r", hLbl), 0.85, 0.65, 0.65, true)
+                        else
+                            GameTooltip:AddLine(string.format("  %s: |cff888888No <24h scan|r", hLbl), 0.65, 0.65, 0.65, true)
+                        end
+                    end
                 end
                 GameTooltip:AddLine("Click row to place a Map Pin on this vendor.", 0.4, 0.95, 1, true)
                 GameTooltip:Show()
@@ -5809,7 +5896,9 @@ function PM:RefreshBoEResaleMatrix()
             row.rAH:SetText(FormatResaleCopper(rec.ahPrice, false))
             row.rProfit:SetText(FormatResaleCopper(rec.estProfit, true))
             row.rListed:SetText(rec.listedCount ~= nil and ("|cff88ccff" .. tostring(rec.listedCount) .. "x|r") or "|cff777777--|r")
-            row.rAge:SetText("|cff00ff88" .. tostring(FormatScanAgeCompact(rec.scanAgeSec) or "<1h ago") .. "|r")
+            local hubTag = tostring(rec.ahHubShort or BOE_RESALE_HUB_SHORT[rec.ahHubKey] or "AH")
+            local ageTxt = tostring(FormatScanAgeCompact(rec.scanAgeSec) or "<1m ago")
+            row.rAge:SetText(string.format("|cff88ccff%s|r • |cff00ff88%s|r", hubTag, ageTxt))
         else
             -- Strictly hide buyout/profit/listed/age cells so stale prices are NEVER displayed
             row.rAH:Hide()
@@ -5817,7 +5906,7 @@ function PM:RefreshBoEResaleMatrix()
             row.rListed:Hide()
             row.rAge:Hide()
             local promptCol = rec.isStaleScan and "|cffff7755" or "|cffffaa44"
-            row.rStalePrompt:SetText(promptCol .. "Refresh Auctionator/Auctioneer (<24h)|r")
+            row.rStalePrompt:SetText(promptCol .. BOE_RESALE_STALE_PROMPT .. "|r")
             row.rStalePrompt:Show()
         end
 
@@ -5831,7 +5920,7 @@ function PM:RefreshBoEResaleMatrix()
 
     local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 320
     if viewH < 200 then viewH = 320 end
-    child:SetSize(834, math.max(viewH, curY + 42))
+    child:SetSize(874, math.max(viewH, curY + 42))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
     end
@@ -5844,16 +5933,17 @@ function PM:RefreshBoEResaleMatrix()
 
     local aucStatus
     if freshCount > 0 then
-        aucStatus = string.format("|cff00ff88%s Fresh (<24h)|r (%d/%d priced)", tostring(activeSourceLabel), freshCount, #allRows)
+        aucStatus = string.format("|cff00ff88%s (%s) Fresh (<24h)|r (%d/%d priced)", tostring(activeHubLabel), tostring(activeSourceLabel), freshCount, #allRows)
     elseif staleCount > 0 or realmSummary.isStale then
-        aucStatus = "|cffff6655AH Prices Stale (>24h) — Refresh at AH|r"
+        aucStatus = string.format("|cffff6655[%s] Stale (>24h)|r — %s", tostring(activeHubLabel), BOE_RESALE_STALE_PROMPT)
     elseif ahLoaded then
-        aucStatus = "|cffffaa44No Fresh Scan (<24h) — Refresh at AH|r"
+        aucStatus = string.format("|cffffaa44[%s] No <24h Scan|r — %s", tostring(activeHubLabel), BOE_RESALE_STALE_PROMPT)
     else
-        aucStatus = "|cffffaa44No Auctionator/Auctioneer Scan (<24h)|r"
+        aucStatus = string.format("|cffffaa44[%s]|r %s", tostring(activeHubLabel), BOE_RESALE_STALE_PROMPT)
     end
-    f.subtitle:SetText(string.format("%s (%s) — Strictly BoE Vendor Recipes & Manuals • %s • Click row to pin.", tostring(realm), tostring(faction), aucStatus))
-    f.footTxt:SetText(string.format("|cff00aeff%d BoE|r • |cff00ff88%d Fresh|r • |cffff7755%d Stale|r • |cff00ff88%d Profitable|r", #allRows, freshCount, staleCount, profitableCount))
+    f.subtitle:SetText(string.format("%s (%s) — %s • Click row to pin.", tostring(realm), tostring(faction), aucStatus))
+    f.footTxt:SetText(string.format("|cff00aeff%s|r • %d BoE • |cff00ff88%d Fresh|r • |cffff7755%d Stale|r • |cff00ff88%d Profitable|r",
+        tostring(activeHubLabel), #allRows, freshCount, staleCount, profitableCount))
 end
 
 function PM:OpenBoEResaleMatrix()
@@ -5861,10 +5951,24 @@ function PM:OpenBoEResaleMatrix()
         NS:CloseOtherMatrices("boeresale")
     end
 
+    -- Auto-detect active AH hub when standing at a recognized AH/zone (unless user manually picked a hub)
+    if C and type(C.DetectCurrentAHHub) == "function" then
+        local detHub, isExact = C.DetectCurrentAHHub()
+        if not PM.boeResaleHubManual then
+            if isExact and detHub then
+                PM.boeResaleHubFilter = detHub
+            elseif not PM.boeResaleHubFilter then
+                PM.boeResaleHubFilter = "ALL"
+            end
+        end
+    elseif not PM.boeResaleHubFilter then
+        PM.boeResaleHubFilter = "ALL"
+    end
+
     if not PM.boeResaleFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineBoEResaleMatrixFrame", UIParent, template)
-        f:SetSize(896, 566)
+        f:SetSize(936, 568)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 14)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(126)
@@ -5910,9 +6014,9 @@ function PM:OpenBoEResaleMatrix()
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
         if type(StyleThickOutlineTitle) == "function" then
-            StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623BoE Recipe Resale Matrix (Auctionator / Auctioneer)|r")
+            StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623BoE Recipe Resale Matrix (Multi-Hub AH)|r")
         else
-            title:SetText("|cff00aeffWOWEngine|r |cffffd100BoE Recipe Resale Matrix (Auctionator / Auctioneer)|r")
+            title:SetText("|cff00aeffWOWEngine|r |cffffd100BoE Recipe Resale Matrix (Multi-Hub AH)|r")
         end
 
         local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -5922,10 +6026,34 @@ function PM:OpenBoEResaleMatrix()
         if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
         f.subtitle = subtitle
 
-        -- Filter bar
+        -- Filter bar (Hub | Prof | Sort | Profitable | Search | Refresh Prices)
+        local hubBtn = CreateFrame("Button", "WOWEngineBoEResaleHubBtn", f, "UIPanelButtonTemplate")
+        hubBtn:SetSize(134, 22)
+        hubBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -56)
+        hubBtn:SetScript("OnClick", function()
+            local cur = PM.boeResaleHubFilter or "ALL"
+            local idx = 1
+            for i, v in ipairs(BOE_RESALE_HUB_ORDER) do
+                if v == cur then idx = i; break end
+            end
+            PM.boeResaleHubFilter = BOE_RESALE_HUB_ORDER[(idx % #BOE_RESALE_HUB_ORDER) + 1]
+            PM.boeResaleHubManual = true
+            PM:RefreshBoEResaleMatrix()
+        end)
+        hubBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+            GameTooltip:SetText("|cff00aeffAH Hub Bucket Selector|r", 1, 1, 1)
+            GameTooltip:AddLine("Cycle between All Hubs, Booty Bay AH, Merchant AH, Horde AH, and Alliance AH.", 0.9, 0.9, 0.9, true)
+            GameTooltip:AddLine("Each hub stores its own isolated <24h scan bucket so scans never overwrite each other.", 0.7, 0.9, 1, true)
+            GameTooltip:Show()
+        end)
+        hubBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        f.hubBtn = hubBtn
+
         local profBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        profBtn:SetSize(134, 22)
-        profBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -56)
+        profBtn:SetSize(118, 22)
+        profBtn:SetPoint("LEFT", hubBtn, "RIGHT", 6, 0)
         profBtn:SetScript("OnClick", function()
             local cur = PM.boeResaleProfFilter or "ALL"
             local idx = 1
@@ -5938,7 +6066,7 @@ function PM:OpenBoEResaleMatrix()
         f.profBtn = profBtn
 
         local sortBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        sortBtn:SetSize(130, 22)
+        sortBtn:SetSize(122, 22)
         sortBtn:SetPoint("LEFT", profBtn, "RIGHT", 6, 0)
         sortBtn:SetScript("OnClick", function()
             local cur = PM.boeResaleSortMode or "PROFIT"
@@ -5952,7 +6080,7 @@ function PM:OpenBoEResaleMatrix()
         f.sortBtn = sortBtn
 
         local profitBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        profitBtn:SetSize(116, 22)
+        profitBtn:SetSize(108, 22)
         profitBtn:SetPoint("LEFT", sortBtn, "RIGHT", 6, 0)
         profitBtn:SetScript("OnClick", function()
             PM.boeResaleOnlyProfitable = not PM.boeResaleOnlyProfitable
@@ -5961,7 +6089,7 @@ function PM:OpenBoEResaleMatrix()
         f.profitBtn = profitBtn
 
         local searchBox = CreateFrame("EditBox", "WOWEngineBoEResaleSearchBox", f, "InputBoxTemplate")
-        searchBox:SetSize(218, 20)
+        searchBox:SetSize(168, 20)
         searchBox:SetPoint("LEFT", profitBtn, "RIGHT", 12, 0)
         searchBox:SetAutoFocus(false)
         searchBox:SetText("")
@@ -5973,14 +6101,18 @@ function PM:OpenBoEResaleMatrix()
         f.searchBox = searchBox
 
         local rescanBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        rescanBtn:SetSize(116, 22)
+        rescanBtn:SetSize(112, 22)
         rescanBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -56)
         FitBtnText(rescanBtn, "Refresh Prices", 6)
         rescanBtn:SetScript("OnClick", function()
+            if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
+                local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
+                pcall(C.CaptureActiveAHHubSnapshot, detHub, PM:GetBoEResaleItemIDs())
+            end
             PM:RefreshBoEResaleMatrix()
         end)
 
-        -- 24-Hour AH Scan Freshness Status Banner
+        -- Per-Hub 24-Hour AH Scan Freshness Status Banner
         local freshBanner = CreateFrame("Frame", nil, f)
         freshBanner:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -84)
         freshBanner:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -84)
@@ -6010,14 +6142,14 @@ function PM:OpenBoEResaleMatrix()
         if chBg.SetColorTexture then chBg:SetColorTexture(initStrip[1], initStrip[2], initStrip[3], initStrip[4]) end
 
         local cols = {
-            { x = 6,   w = 250, j = "LEFT",   lbl = "|cffffd100BoE Recipe — Vendor (Click to Pin)|r" },
-            { x = 260, w = 76,  j = "LEFT",   lbl = "|cff00aeffProf|r" },
-            { x = 340, w = 114, j = "LEFT",   lbl = "|cff00aeffZone|r" },
-            { x = 458, w = 68,  j = "RIGHT",  lbl = "|cff00aeffVendor|r" },
-            { x = 530, w = 80,  j = "RIGHT",  lbl = "|cff00aeffAH Price|r" },
-            { x = 614, w = 80,  j = "RIGHT",  lbl = "|cff00ff88Est. Profit|r" },
-            { x = 698, w = 44,  j = "CENTER", lbl = "|cff00aeffList|r" },
-            { x = 746, w = 80,  j = "RIGHT",  lbl = "|cff00aeffScan Age|r" },
+            { x = 6,   w = 238, j = "LEFT",   lbl = "|cffffd100BoE Recipe — Vendor (Click to Pin)|r" },
+            { x = 248, w = 72,  j = "LEFT",   lbl = "|cff00aeffProf|r" },
+            { x = 324, w = 104, j = "LEFT",   lbl = "|cff00aeffZone|r" },
+            { x = 432, w = 64,  j = "RIGHT",  lbl = "|cff00aeffVendor|r" },
+            { x = 500, w = 74,  j = "RIGHT",  lbl = "|cff00aeffAH Price|r" },
+            { x = 578, w = 76,  j = "RIGHT",  lbl = "|cff00ff88Est. Profit|r" },
+            { x = 658, w = 40,  j = "CENTER", lbl = "|cff00aeffList|r" },
+            { x = 702, w = 166, j = "RIGHT",  lbl = "|cff00aeffAH Hub / Scan Age|r" },
         }
         for _, col in ipairs(cols) do
             local h = colHdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -6058,7 +6190,7 @@ function PM:OpenBoEResaleMatrix()
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(834, 340)
+        child:SetSize(874, 340)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}

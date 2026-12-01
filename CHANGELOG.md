@@ -1,2 +1,2 @@
-### v1.60.14-beta.3
-- Added a 24-hour scan-freshness check (`< 24h`) to the BoE Recipe Resale Matrix (`FU-022`), prompting players to refresh Auctionator/Auctioneer at the Auction House whenever scan data is missing or older than 24 hours so stale prices are never shown.
+### v1.60.14-beta.4
+- Separated Auction House scans, prices, and `< 24h` scan-freshness checks across **Booty Bay AH**, **Merchant AH**, **Horde AH**, and **Alliance AH** (`FU-039`) with hub filtering and isolated SavedVariables storage.
