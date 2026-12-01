@@ -1422,22 +1422,54 @@ local function OpenHUDContextMenu(counterId, anchorFrame)
 
     menu:ClearAllPoints()
     if anchorFrame then
-        local uiH = (UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 720
-        local ay = uiH * 0.5
+        local uiW = (UIParent and UIParent.GetWidth and tonumber(UIParent:GetWidth())) or 1280
+        local uiH = (UIParent and UIParent.GetHeight and tonumber(UIParent:GetHeight())) or 720
+        local ax, ay = uiW * 0.5, uiH * 0.5
         if anchorFrame.GetCenter then
-            local _, cy = anchorFrame:GetCenter()
-            if type(cy) == "number" then ay = cy end
+            local okC, cx, cy = pcall(anchorFrame.GetCenter, anchorFrame)
+            if okC and type(cx) == "number" and type(cy) == "number" then
+                ax, ay = cx, cy
+            end
         end
+        local isRight = (ax > uiW * 0.5)
         if ay < (uiH * 0.35) then
-            menu:SetPoint("BOTTOMRIGHT", anchorFrame, "TOPRIGHT", 0, 4)
+            menu:SetPoint(isRight and "BOTTOMRIGHT" or "BOTTOMLEFT", anchorFrame, isRight and "TOPRIGHT" or "TOPLEFT", 0, 4)
         else
-            menu:SetPoint("TOPRIGHT", anchorFrame, "BOTTOMRIGHT", 0, -4)
+            menu:SetPoint(isRight and "TOPRIGHT" or "TOPLEFT", anchorFrame, isRight and "BOTTOMRIGHT" or "BOTTOMLEFT", 0, -4)
         end
     else
         menu:SetPoint("CENTER", UIParent, "CENTER")
     end
     menu:Show()
     menu:Raise()
+end
+
+-- ERR-021: Screen-edge-safe tooltip anchoring so HUD tooltips (Graph Popup, HUD Options, Drag hints)
+-- NEVER clip off the left or right screen edges regardless of where the user drags the HUD bar.
+local function AnchorHUDTooltipSafe(owner)
+    if not GameTooltip or not owner then return end
+    local uiW = (UIParent and UIParent.GetWidth and tonumber(UIParent:GetWidth())) or 1280
+    local uiH = (UIParent and UIParent.GetHeight and tonumber(UIParent:GetHeight())) or 720
+    local cx, cy = uiW * 0.5, uiH * 0.5
+    if owner.GetCenter then
+        local okC, x, y = pcall(owner.GetCenter, owner)
+        if okC and type(x) == "number" and type(y) == "number" then
+            cx, cy = x, y
+        end
+    end
+    local isRightHalf = (cx > uiW * 0.55)
+    local isBottomQuarter = (cy < uiH * 0.30)
+    local anchor
+    if isBottomQuarter then
+        anchor = isRightHalf and "ANCHOR_TOPLEFT" or "ANCHOR_TOPRIGHT"
+    else
+        -- ANCHOR_BOTTOMLEFT extends LEFT (safe on right side); ANCHOR_BOTTOMRIGHT extends RIGHT (safe on left/center)
+        anchor = isRightHalf and "ANCHOR_BOTTOMLEFT" or "ANCHOR_BOTTOMRIGHT"
+    end
+    GameTooltip:SetOwner(owner, anchor)
+    if GameTooltip.SetClampedToScreen then
+        pcall(GameTooltip.SetClampedToScreen, GameTooltip, true)
+    end
 end
 
 local function ApplyHUDCounterTheme(f, themeMode, accentOverride)
@@ -1474,7 +1506,7 @@ local function StyleHUDMiniButton(btn, label, width, tipTitle, tipBody)
     end
     btn:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        AnchorHUDTooltipSafe(self)
         GameTooltip:ClearLines()
         GameTooltip:AddLine(tipTitle or "|cfff5a623HUD Control|r")
         if tipBody then
@@ -1487,8 +1519,42 @@ local function StyleHUDMiniButton(btn, label, width, tipTitle, tipBody)
     end)
 end
 
+-- ERR-021: Shared single-instance drag lifecycle prevents mid-drag HeartbeatTick layout mutations or duplicate frames
+local function StartHUDBarDrag(bar)
+    if type(bar) ~= "table" then return end
+    local db = PT:EnsureDB()
+    if db.hud.locked or bar._isDragging then return end
+    if GameTooltip and GameTooltip.Hide then pcall(GameTooltip.Hide, GameTooltip) end
+    if PT.hudContextMenu and PT.hudContextMenu.Hide then pcall(PT.hudContextMenu.Hide, PT.hudContextMenu) end
+    bar._isDragging = true
+    bar.wasDragged = true
+    bar:StartMoving()
+end
+
+local function StopHUDBarDrag(bar)
+    if type(bar) ~= "table" then return end
+    if bar._isDragging then
+        bar:StopMovingOrSizing()
+        bar._isDragging = false
+        SaveHUDBarPosition(bar)
+        local db = PT:EnsureDB()
+        bar._appliedLayoutMode = (db.hud.layoutMode == "side") and "side" or "top"
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.05, function()
+            if bar then bar.wasDragged = false end
+        end)
+    else
+        bar.wasDragged = false
+    end
+end
+
 local function EnsureHUDBarFrame()
     if PT.hudBarFrame then return PT.hudBarFrame end
+    if type(_G.WOWEnginePerfHUDBar) == "table" and _G.WOWEnginePerfHUDBar.layoutBtn then
+        PT.hudBarFrame = _G.WOWEnginePerfHUDBar
+        return PT.hudBarFrame
+    end
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local bar = CreateFrame("Button", "WOWEnginePerfHUDBar", UIParent, template)
     bar:SetSize(440, 30)
@@ -1496,10 +1562,12 @@ local function EnsureHUDBarFrame()
     bar:SetFrameLevel(65)
     bar:SetClampedToScreen(true)
     bar:SetMovable(true)
+    if bar.SetUserPlaced then pcall(bar.SetUserPlaced, bar, false) end
     bar:EnableMouse(true)
     bar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     bar:RegisterForDrag("LeftButton")
     bar.wasDragged = false
+    bar._isDragging = false
 
     local innerShade = bar:CreateTexture(nil, "BACKGROUND", nil, -4)
     innerShade:SetPoint("TOPLEFT", bar, "TOPLEFT", 3, -3)
@@ -1574,19 +1642,12 @@ local function EnsureHUDBarFrame()
     })
     ApplyHUDCounterTheme(bar, nil)
 
-    bar:SetScript("OnDragStart", function(self)
-        local db = PT:EnsureDB()
-        if db.hud.locked then return end
-        self.wasDragged = true
-        self:StartMoving()
-    end)
-    bar:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        SaveHUDBarPosition(self)
-        if C_Timer and C_Timer.After then
-            C_Timer.After(0.05, function() self.wasDragged = false end)
-        else
-            self.wasDragged = false
+    bar:SetScript("OnDragStart", function(self) StartHUDBarDrag(self) end)
+    bar:SetScript("OnDragStop", function(self) StopHUDBarDrag(self) end)
+    bar:SetScript("OnHide", function(self)
+        if self._isDragging then
+            self:StopMovingOrSizing()
+            self._isDragging = false
         end
     end)
     bar:SetScript("OnClick", function(self, button)
@@ -1604,29 +1665,29 @@ local function EnsureHUDBarFrame()
         end
     end)
     bar:SetScript("OnEnter", function(self)
-        if not GameTooltip then return end
+        if not GameTooltip or self._isDragging then return end
         local db = PT:EnsureDB()
         local minId = db.hud.minimizedCounterId or "gold_hr"
         local minDef = HUD_DEF_BY_ID[minId] or HUD_COUNTER_DEFS[2]
         local minCfg = db.hud.counters[minId]
         local minScope = (minCfg and minCfg.scope) or "char"
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        AnchorHUDTooltipSafe(self)
         GameTooltip:ClearLines()
         GameTooltip:AddLine("|cff00aeffWOWEngine|r |cfff5a623Performance HUD|r")
         GameTooltip:AddLine("Layout: |cffffd100" .. ((db.hud.layoutMode == "side") and "Right-Side Panel" or "Top-Right-Center Bar") .. "|r"
             .. (db.hud.collapsed and " |cff88ccff(Minimized)|r" or ""), 1, 1, 1)
         if db.hud.collapsed and minDef then
-            GameTooltip:AddLine(string.format("%s Minimized Metric: |cffffd100%s|r (%s)", HUD_STAR_ICON, minDef.label, (minScope == "account") and "Account" or "Character"), 0.9, 0.95, 1.0)
+            GameTooltip:AddLine(string.format("%s Minimized Metric: |cffffd100%s|r (%s)", HUD_STAR_ICON, minDef.label, (minScope == "account") and "Account" or "Character"), 0.9, 0.95, 1.0, true)
             local _, meta = FormatHUDCounterText(minId, minScope, true, false)
             if meta and meta.hr and meta.day then
-                GameTooltip:AddLine(string.format("Rolling Hour: XP %s | Gold %s | Quests %d", FormatCompactNumber(meta.hr.xp), FormatCompactGold(meta.hr.gTotal, false), meta.hr.quests or 0), 0.85, 0.92, 1.0)
+                GameTooltip:AddLine(string.format("Rolling Hour: XP %s | Gold %s | Quests %d", FormatCompactNumber(meta.hr.xp), FormatCompactGold(meta.hr.gTotal, false), meta.hr.quests or 0), 0.85, 0.92, 1.0, true)
             end
-            GameTooltip:AddLine("|cff2ecc71Left-Click:|r Expand back to full HUD bar", 0.85, 0.95, 0.85)
+            GameTooltip:AddLine("|cff2ecc71Left-Click:|r Expand back to full HUD bar", 0.85, 0.95, 0.85, true)
         else
-            GameTooltip:AddLine("|cff2ecc71Left-Click Metric:|r Open Running Graph Popup", 0.85, 0.95, 0.85)
+            GameTooltip:AddLine("|cff2ecc71Left-Click Metric:|r Open Running Graph Popup", 0.85, 0.95, 0.85, true)
         end
-        GameTooltip:AddLine("|cfff5a623Right-Click:|r Layout, Minimized Metric, Lock & HUD Options", 0.9, 0.9, 0.9)
-        GameTooltip:AddLine(db.hud.locked and "|cffaaaaaaDrag disabled (Locked)|r" or "|cff00aeffDrag:|r Move freely anywhere on screen", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("|cfff5a623Right-Click:|r Layout, Minimized Metric, Lock & HUD Options", 0.9, 0.9, 0.9, true)
+        GameTooltip:AddLine(db.hud.locked and "|cffaaaaaaDrag disabled (Locked)|r" or "|cff00aeffDrag:|r Move freely anywhere on screen", 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     bar:SetScript("OnLeave", function()
@@ -1641,6 +1702,14 @@ local function EnsureHUDMetricPill(counterId, parentBar)
     if PT.hudPills[counterId] then return PT.hudPills[counterId] end
     local def = HUD_DEF_BY_ID[counterId]
     if not def or not parentBar then return nil end
+
+    local existing = _G["WOWEnginePerfHUD_" .. counterId]
+    if type(existing) == "table" and existing.txt then
+        if existing.SetParent then pcall(existing.SetParent, existing, parentBar) end
+        PT.hudPills[counterId] = existing
+        PT.hudFrames[counterId] = existing
+        return existing
+    end
 
     local f = CreateFrame("Button", "WOWEnginePerfHUD_" .. counterId, parentBar)
     f:SetSize(156, 22)
@@ -1689,24 +1758,8 @@ local function EnsureHUDMetricPill(counterId, parentBar)
 
     ApplyHUDCounterTheme(f, nil)
 
-    f:SetScript("OnDragStart", function()
-        local db = PT:EnsureDB()
-        if db.hud.locked or not PT.hudBarFrame then return end
-        PT.hudBarFrame.wasDragged = true
-        PT.hudBarFrame:StartMoving()
-    end)
-    f:SetScript("OnDragStop", function()
-        if not PT.hudBarFrame then return end
-        PT.hudBarFrame:StopMovingOrSizing()
-        SaveHUDBarPosition(PT.hudBarFrame)
-        if C_Timer and C_Timer.After then
-            C_Timer.After(0.05, function()
-                if PT.hudBarFrame then PT.hudBarFrame.wasDragged = false end
-            end)
-        else
-            PT.hudBarFrame.wasDragged = false
-        end
-    end)
+    f:SetScript("OnDragStart", function() StartHUDBarDrag(PT.hudBarFrame) end)
+    f:SetScript("OnDragStop", function() StopHUDBarDrag(PT.hudBarFrame) end)
 
     f:SetScript("OnClick", function(self, button)
         if PT.hudBarFrame and PT.hudBarFrame.wasDragged then
@@ -1725,13 +1778,13 @@ local function EnsureHUDMetricPill(counterId, parentBar)
     end)
 
     f:SetScript("OnEnter", function(self)
-        if not GameTooltip then return end
+        if not GameTooltip or (PT.hudBarFrame and PT.hudBarFrame._isDragging) then return end
         local db = PT:EnsureDB()
         local cCfg = db.hud.counters[self.counterId]
         local scope = (cCfg and cCfg.scope) or "char"
         local isMinSel = (db.hud.minimizedCounterId == self.counterId)
         local _, meta = FormatHUDCounterText(self.counterId, scope, false, isMinSel)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        AnchorHUDTooltipSafe(self)
         GameTooltip:ClearLines()
         GameTooltip:AddLine(string.format("|cff00aeffWOWEngine|r |cfff5a623%s|r (%s)", def.label, (scope == "account") and "Account" or "Character"))
         if isMinSel then
@@ -1739,16 +1792,16 @@ local function EnsureHUDMetricPill(counterId, parentBar)
         end
         if meta and meta.hr and meta.day then
             local hr, day = meta.hr, meta.day
-            GameTooltip:AddLine(string.format("Rolling Hour: XP %s | Gold %s | Quests %d", FormatCompactNumber(hr.xp), FormatCompactGold(hr.gTotal, false), hr.quests or 0), 0.9, 0.95, 1.0)
+            GameTooltip:AddLine(string.format("Rolling Hour: XP %s | Gold %s | Quests %d", FormatCompactNumber(hr.xp), FormatCompactGold(hr.gTotal, false), hr.quests or 0), 0.9, 0.95, 1.0, true)
             GameTooltip:AddLine(string.format("Last 24h Gold: AH %s | Loot %s | Qst %s | Trade %s",
                 FormatCompactGold(day.gAuc, false), FormatCompactGold(day.gLoot, false),
-                FormatCompactGold(day.gQuest, false), FormatCompactGold(day.gTrade, false)), 0.85, 0.90, 0.98)
-            GameTooltip:AddLine(string.format("Last 24h Time: Active %s | AFK/Idle %s", FormatDuration(day.activeSec), FormatDuration(day.afkSec)), 0.78, 0.96, 0.82)
+                FormatCompactGold(day.gQuest, false), FormatCompactGold(day.gTrade, false)), 0.85, 0.90, 0.98, true)
+            GameTooltip:AddLine(string.format("Last 24h Time: Active %s | AFK/Idle %s", FormatDuration(day.activeSec), FormatDuration(day.afkSec)), 0.78, 0.96, 0.82, true)
         end
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("|cff2ecc71Left-Click:|r Open Running Graph Popup", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine("|cfff5a623Right-Click:|r Scope, Set Minimized Metric, Layout & HUD Options", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine(db.hud.locked and "|cffaaaaaaDrag disabled (Locked)|r" or "|cff00aeffDrag:|r Move HUD bar anywhere on screen", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("|cff2ecc71Left-Click:|r Open Running Graph Popup", 0.85, 0.85, 0.85, true)
+        GameTooltip:AddLine("|cfff5a623Right-Click:|r Scope, Set Minimized Metric, Layout & HUD Options", 0.85, 0.85, 0.85, true)
+        GameTooltip:AddLine(db.hud.locked and "|cffaaaaaaDrag disabled (Locked)|r" or "|cff00aeffDrag:|r Move HUD bar anywhere on screen", 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function()
@@ -1761,6 +1814,7 @@ local function EnsureHUDMetricPill(counterId, parentBar)
 end
 
 local function ApplyHUDBarAnchor(bar, barW, barH, forceReposition)
+    if type(bar) ~= "table" or bar._isDragging then return end
     local db = PT:EnsureDB()
     local mode = (db.hud.layoutMode == "side") and "side" or "top"
     if (not forceReposition) and bar._appliedLayoutMode == mode then
@@ -1782,6 +1836,9 @@ end
 
 function PT:RefreshAllHUDCounters(forceReposition)
     local db = PT:EnsureDB()
+    if PT.hudBarFrame and PT.hudBarFrame._isDragging then
+        return
+    end
     if not db.hud.enabled then
         if PT.hudBarFrame then PT.hudBarFrame:Hide() end
         return
