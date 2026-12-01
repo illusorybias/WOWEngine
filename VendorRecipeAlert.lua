@@ -912,7 +912,22 @@ function VRA:GetLocationFilterDisplayLabel(filterVal)
     return f
 end
 
--- Build ordered dynamic Location filter options from any list of records having .zone and optional .subzone
+-- Verified WoW: Forever (1.60.1 / Interface 16001) baseline zones so every represented zone/hub
+-- is always selectable in the Location dropdown without dropping or truncating any zone.
+VRA.FOREVER_CATALOG_ZONES = {
+    "Arathi Highlands", "Ashenvale", "Azshara", "Badlands", "Blackrock Depths",
+    "Burning Steppes", "Darnassus", "Desolace", "Dun Morogh", "Durotar",
+    "Duskwood", "Dustwallow Marsh", "Eastern Plaguelands", "Elwynn Forest",
+    "Felwood", "Feralas", "Hillsbrad Foothills", "Ironforge", "Loch Modan",
+    "Moonglade", "Mulgore", "Orgrimmar", "Redridge Mountains", "Rivendell",
+    "Riverglades", "Searing Gorge", "Silithus", "Silverpine Forest",
+    "Stonetalon Mountains", "Stormwind", "Stranglethorn Vale", "Swamp of Sorrows",
+    "Tanaris", "Teldrassil", "The Barrens", "Thousand Needles", "Thunder Bluff",
+    "Tirisfal Glades", "Un'Goro Crater", "Undercity", "Western Plaguelands",
+    "Westfall", "Wetlands", "Winterspring", "Zephras Isle",
+}
+
+-- Build ordered dynamic Location filter options from all represented WoW: Forever (1.60.1) zones, hubs & records
 function VRA:BuildLocationFilterOptions(records)
     local opts = {
         { value = "ALL",                    label = "All Locations" },
@@ -925,38 +940,67 @@ function VRA:BuildLocationFilterOptions(records)
     local zoneList = {}
     local townList = {}
 
-    if type(records) == "table" then
-        for _, r in ipairs(records) do
-            if type(r) == "table" then
-                local z = (type(r.zone) == "string" and r.zone ~= "") and r.zone or nil
-                local sz = (type(r.subzone) == "string" and r.subzone ~= "") and r.subzone or nil
-                if z then
-                    local zl = string.lower(z)
-                    if not seenZones[zl] then
-                        seenZones[zl] = true
-                        table.insert(zoneList, z)
-                    end
-                end
-                if sz and (not z or string.lower(sz) ~= string.lower(z)) and not VRA:IsMajorCityZone(z) then
-                    local szl = string.lower(sz)
-                    if not seenSubzones[szl] then
-                        seenSubzones[szl] = true
-                        table.insert(townList, { subzone = sz, zone = z })
-                    end
-                end
+    local function addLoc(z, sz)
+        if type(z) == "string" and z ~= "" then
+            local zl = string.lower(z)
+            if not seenZones[zl] then
+                seenZones[zl] = true
+                table.insert(zoneList, z)
+            end
+        end
+        if type(sz) == "string" and sz ~= "" and (not z or string.lower(sz) ~= string.lower(z)) and not VRA:IsMajorCityZone(z) then
+            local szl = string.lower(sz)
+            if not seenSubzones[szl] then
+                seenSubzones[szl] = true
+                table.insert(townList, { subzone = sz, zone = z })
             end
         end
     end
 
-    table.sort(townList, function(a, b) return string.lower(a.subzone) < string.lower(b.subzone) end)
-    table.sort(zoneList, function(a, b) return string.lower(a) < string.lower(b) end)
+    -- 1. Seed all verified WoW: Forever (1.60.1) catalog zones (including Dustwallow Marsh, Rivendell, Riverglades, Tirisfal Glades)
+    for _, z in ipairs(VRA.FOREVER_CATALOG_ZONES) do
+        addLoc(z, nil)
+    end
 
+    -- 2. Include all active-faction + Neutral vendors (including Favor/Supply hubs with empty initial recipe lists)
+    local facVendors = VRA:GetFactionVendors()
+    if type(facVendors) == "table" then
+        for _, vData in pairs(facVendors) do
+            if type(vData) == "table" then
+                addLoc(vData.zone, vData.subzone)
+            end
+        end
+    end
+
+    -- 3. Include all Profession Book & Manual vendor/quest/drop locations
+    if NS and type(NS.PROFESSION_BOOK_RECIPES) == "table" then
+        for _, bk in ipairs(NS.PROFESSION_BOOK_RECIPES) do
+            if type(bk) == "table" then
+                addLoc(bk.zone, bk.subzone)
+            end
+        end
+    end
+
+    -- 4. Include all passed-in dynamic/sighted records
+    if type(records) == "table" then
+        for _, r in ipairs(records) do
+            if type(r) == "table" then
+                addLoc(r.zone, r.subzone)
+            end
+        end
+    end
+
+    table.sort(zoneList, function(a, b) return string.lower(a) < string.lower(b) end)
+    table.sort(townList, function(a, b) return string.lower(a.subzone) < string.lower(b.subzone) end)
+
+    -- List all Zones alphabetically first so every zone (Dustwallow Marsh, Rivendell, Riverglades, Tirisfal Glades, etc.)
+    -- is immediately discoverable without scrolling past 40+ subzones, followed by Towns & Outposts.
+    for _, z in ipairs(zoneList) do
+        table.insert(opts, { value = "ZONE:" .. z, label = "Zone: " .. z })
+    end
     for _, t in ipairs(townList) do
         local lbl = t.zone and (t.subzone .. " — " .. t.zone) or t.subzone
         table.insert(opts, { value = "SUBZONE:" .. t.subzone, label = lbl })
-    end
-    for _, z in ipairs(zoneList) do
-        table.insert(opts, { value = "ZONE:" .. z, label = "Zone: " .. z })
     end
     return opts
 end
@@ -3879,7 +3923,7 @@ local function FitHeaderNameFont(fs, coloredText, maxWidth, baseSize)
     end
 end
 
--- Reusable themed Location dropdown picker (zero UIDropDownMenu taint; respects Default & Standard WoW themes)
+-- Reusable themed Location dropdown picker (zero UIDropDownMenu taint; live filter + full wheel scroll; Default & WoW themes)
 function VRA:ShowLocationDropdown(anchorBtn, options, currentVal, onSelect)
     if type(anchorBtn) ~= "table" or type(options) ~= "table" then return end
     local menu = VRA.locDropdownMenu
@@ -3894,92 +3938,158 @@ function VRA:ShowLocationDropdown(anchorBtn, options, currentVal, onSelect)
         menu:SetFrameLevel(220)
         menu:SetClampedToScreen(true)
         menu:EnableMouse(true)
+        menu:EnableMouseWheel(true)
         ApplyAlertBackdrop(menu, { kind = "panel" })
         if UISpecialFrames then
             table.insert(UISpecialFrames, "WOWEngineLocationDropdownMenu")
         end
 
+        local searchBox = CreateFrame("EditBox", "WOWEngineLocationDropdownSearch", menu, "InputBoxTemplate")
+        searchBox:SetHeight(20)
+        searchBox:SetPoint("TOPLEFT", menu, "TOPLEFT", 12, -8)
+        searchBox:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -12, -8)
+        searchBox:SetAutoFocus(false)
+        searchBox:SetScript("OnEscapePressed", function(self)
+            self:ClearFocus()
+            menu:Hide()
+        end)
+        searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        menu.searchBox = searchBox
+
+        local searchHint = searchBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        searchHint:SetPoint("LEFT", searchBox, "LEFT", 6, 0)
+        searchHint:SetText("Filter zones / towns...")
+        menu.searchHint = searchHint
+
         local scroll = CreateFrame("ScrollFrame", "WOWEngineLocationDropdownScroll", menu, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", menu, "TOPLEFT", 8, -8)
-        scroll:SetPoint("BOTTOMRIGHT", menu, "BOTTOMRIGHT", -28, 8)
+        scroll:SetPoint("TOPLEFT", menu, "TOPLEFT", 8, -34)
+        scroll:SetPoint("BOTTOMRIGHT", menu, "BOTTOMRIGHT", -28, 10)
+        scroll:EnableMouseWheel(true)
+        if scroll.SetClipsChildren then pcall(scroll.SetClipsChildren, scroll, true) end
         menu.scroll = scroll
 
+        local function DoWheelScroll(delta)
+            if not menu.scroll or not menu.scroll.GetVerticalScroll then return end
+            local cur = menu.scroll:GetVerticalScroll() or 0
+            local maxR = (menu.scroll.GetVerticalScrollRange and menu.scroll:GetVerticalScrollRange()) or 0
+            local nxt = math.max(0, math.min(maxR, cur - (delta * 66)))
+            menu.scroll:SetVerticalScroll(nxt)
+        end
+        scroll:SetScript("OnMouseWheel", function(_, delta) DoWheelScroll(delta) end)
+        menu:SetScript("OnMouseWheel", function(_, delta) DoWheelScroll(delta) end)
+
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(224, 240)
+        child:SetSize(256, 260)
         scroll:SetScrollChild(child)
         menu.scrollChild = child
         menu.rows = {}
+
+        menu._renderList = function()
+            local needle = string.lower(tostring((menu.searchBox and menu.searchBox:GetText()) or ""))
+            needle = string.gsub(needle, "^%s*(.-)%s*$", "%1")
+            if menu.searchHint then
+                if needle == "" then menu.searchHint:Show() else menu.searchHint:Hide() end
+            end
+
+            local allOpts = menu._allOptions or {}
+            local filtered = {}
+            for _, opt in ipairs(allOpts) do
+                if needle == ""
+                    or string.find(string.lower(tostring(opt.label or "")), needle, 1, true)
+                    or string.find(string.lower(tostring(opt.value or "")), needle, 1, true) then
+                    table.insert(filtered, opt)
+                end
+            end
+
+            local childFr = menu.scrollChild
+            local spec = GetVendorMatrixThemeSpec()
+            local curY = 2
+            local activeVal = tostring(menu._currentVal or "ALL")
+
+            for idx, opt in ipairs(filtered) do
+                local row = menu.rows[idx]
+                if not row then
+                    row = CreateFrame("Button", nil, childFr)
+                    row:SetHeight(21)
+                    local bg = row:CreateTexture(nil, "BACKGROUND")
+                    bg:SetAllPoints(row)
+                    row.bg = bg
+                    local hl = row:CreateTexture(nil, "HIGHLIGHT")
+                    hl:SetAllPoints(row)
+                    if hl.SetColorTexture then hl:SetColorTexture(0.95, 0.72, 0.16, 0.28) end
+                    local txt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    txt:SetPoint("LEFT", row, "LEFT", 6, 0)
+                    txt:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+                    txt:SetJustifyH("LEFT")
+                    if txt.SetWordWrap then txt:SetWordWrap(false) end
+                    if txt.SetMaxLines then txt:SetMaxLines(1) end
+                    row.txt = txt
+                    menu.rows[idx] = row
+                end
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", childFr, "TOPLEFT", 0, -curY)
+                row:SetPoint("TOPRIGHT", childFr, "TOPRIGHT", 0, -curY)
+                local isSel = (activeVal == tostring(opt.value))
+                if row.bg and row.bg.SetColorTexture then
+                    if isSel then
+                        local hc = spec.rowHighlightBg or { 0.12, 0.30, 0.56, 0.88 }
+                        row.bg:SetColorTexture(hc[1], hc[2], hc[3], hc[4])
+                    else
+                        local rc = (idx % 2 == 0) and (spec.rowEvenColor or { 0.04, 0.10, 0.21, 0.45 })
+                            or (spec.rowOddColor or { 0.04, 0.10, 0.21, 0.22 })
+                        row.bg:SetColorTexture(rc[1], rc[2], rc[3], rc[4])
+                    end
+                end
+                local prefix = isSel and "|cff00ff00* |r" or "  "
+                local colorPrefix = (opt.value == "ALL" or opt.value == "MAJOR_CITIES" or opt.value == "TOWNS_OUTPOSTS" or opt.value == "SUBZONE:The Crossroads")
+                    and "|cffffd100"
+                    or (string.sub(tostring(opt.value or ""), 1, 5) == "ZONE:" and "|cff88ddff" or "|cffffffff")
+                row.txt:SetText(prefix .. colorPrefix .. tostring(opt.label or opt.value) .. "|r")
+                row:SetScript("OnClick", function()
+                    menu:Hide()
+                    if type(menu._onSelect) == "function" then
+                        pcall(menu._onSelect, opt.value, opt.label)
+                    end
+                end)
+                row:Show()
+                curY = curY + 22
+            end
+            for i = #filtered + 1, #menu.rows do
+                menu.rows[i]:Hide()
+            end
+            local viewH = math.max(120, (menu:GetHeight() or 320) - 48)
+            childFr:SetWidth(256)
+            childFr:SetHeight(math.max(viewH, curY + 14))
+            if menu.scroll and menu.scroll.SetVerticalScroll then
+                pcall(menu.scroll.SetVerticalScroll, menu.scroll, 0)
+            end
+            if menu.scroll and menu.scroll.UpdateScrollChildRect then
+                pcall(menu.scroll.UpdateScrollChildRect, menu.scroll)
+            end
+        end
+
+        searchBox:SetScript("OnTextChanged", function()
+            if menu._renderList then menu._renderList() end
+        end)
 
         VRA.locDropdownMenu = menu
     end
 
     menu._anchorBtn = anchorBtn
-    local visibleRows = math.min(14, math.max(4, #options))
-    local menuH = (visibleRows * 22) + 18
-    menu:SetSize(264, menuH)
+    menu._allOptions = options
+    menu._currentVal = currentVal
+    menu._onSelect = onSelect
+
+    local visibleRows = math.min(16, math.max(5, #options))
+    local menuH = (visibleRows * 22) + 48
+    menu:SetSize(296, menuH)
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", anchorBtn, "BOTTOMLEFT", 0, -2)
 
-    local child = menu.scrollChild
-    local spec = GetVendorMatrixThemeSpec()
-    local curY = 2
-    for idx, opt in ipairs(options) do
-        local row = menu.rows[idx]
-        if not row then
-            row = CreateFrame("Button", nil, child)
-            row:SetHeight(21)
-            local bg = row:CreateTexture(nil, "BACKGROUND")
-            bg:SetAllPoints(row)
-            row.bg = bg
-            local hl = row:CreateTexture(nil, "HIGHLIGHT")
-            hl:SetAllPoints(row)
-            if hl.SetColorTexture then hl:SetColorTexture(0.95, 0.72, 0.16, 0.28) end
-            local txt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            txt:SetPoint("LEFT", row, "LEFT", 6, 0)
-            txt:SetPoint("RIGHT", row, "RIGHT", -6, 0)
-            txt:SetJustifyH("LEFT")
-            if txt.SetWordWrap then txt:SetWordWrap(false) end
-            if txt.SetMaxLines then txt:SetMaxLines(1) end
-            row.txt = txt
-            menu.rows[idx] = row
-        end
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
-        row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
-        local isSel = (tostring(currentVal or "ALL") == tostring(opt.value))
-        if row.bg and row.bg.SetColorTexture then
-            if isSel then
-                local hc = spec.rowHighlightBg or { 0.12, 0.30, 0.56, 0.88 }
-                row.bg:SetColorTexture(hc[1], hc[2], hc[3], hc[4])
-            else
-                local rc = (idx % 2 == 0) and (spec.rowEvenColor or { 0.04, 0.10, 0.21, 0.45 })
-                    or (spec.rowOddColor or { 0.04, 0.10, 0.21, 0.22 })
-                row.bg:SetColorTexture(rc[1], rc[2], rc[3], rc[4])
-            end
-        end
-        local prefix = isSel and "|cff00ff00* |r" or "  "
-        local colorPrefix = (opt.value == "ALL" or opt.value == "MAJOR_CITIES" or opt.value == "TOWNS_OUTPOSTS" or opt.value == "SUBZONE:The Crossroads")
-            and "|cffffd100" or "|cffffffff"
-        row.txt:SetText(prefix .. colorPrefix .. tostring(opt.label or opt.value) .. "|r")
-        row:SetScript("OnClick", function()
-            menu:Hide()
-            if type(onSelect) == "function" then
-                pcall(onSelect, opt.value, opt.label)
-            end
-        end)
-        row:Show()
-        curY = curY + 22
+    if menu.searchBox then
+        menu.searchBox:SetText("")
     end
-    for i = #options + 1, #menu.rows do
-        menu.rows[i]:Hide()
-    end
-    child:SetHeight(math.max(menuH - 16, curY + 4))
-    if menu.scroll and menu.scroll.SetVerticalScroll then
-        pcall(menu.scroll.SetVerticalScroll, menu.scroll, 0)
-    end
-    if menu.scroll and menu.scroll.UpdateScrollChildRect then
-        pcall(menu.scroll.UpdateScrollChildRect, menu.scroll)
-    end
+    menu._renderList()
     menu:Show()
     menu:Raise()
 end
@@ -4136,7 +4246,7 @@ function VRA:OpenRecipeMatrix()
                 if VRA.locDropdownMenu then VRA.locDropdownMenu:Hide() end
                 VRA:RefreshRecipeMatrix()
             else
-                local allLocs = VRA:BuildZoneRecipeData(VRA.matrixOnlySighted)
+                local allLocs = VRA:BuildZoneRecipeData(false)
                 local opts = VRA:BuildLocationFilterOptions(allLocs)
                 VRA:ShowLocationDropdown(self, opts, VRA.matrixLocFilter or "ALL", function(val)
                     VRA.matrixLocFilter = val or "ALL"

@@ -1633,7 +1633,13 @@ local function AnchorCharacterStatCapsDock(dock)
     end
     dock:SetFrameStrata("HIGH")
     local cfLevel = (cf.GetFrameLevel and cf:GetFrameLevel()) or 1
-    dock:SetFrameLevel(math.max(cfLevel + 10, 50))
+    local dockLevel = math.max(cfLevel + 25, 65)
+    dock:SetFrameLevel(dockLevel)
+    if dock.EnableMouse then dock:EnableMouse(false) end
+    if SC.charBtn then
+        SC.charBtn:SetFrameStrata("HIGH")
+        SC.charBtn:SetFrameLevel(dockLevel + 5)
+    end
 end
 
 function SC:AttachCharacterButton()
@@ -1644,6 +1650,7 @@ function SC:AttachCharacterButton()
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local dock = CreateFrame("Frame", "WOWEngineCharStatCapsDock", cf, template)
         dock:SetSize(96, 26)
+        dock:EnableMouse(false)
         if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
             NS.Theme:RegisterFrame(dock, { kind = "hud" })
         elseif dock.SetBackdrop then
@@ -1659,15 +1666,33 @@ function SC:AttachCharacterButton()
             end)
         end
 
+        -- FU-020 / ERR-015: Register LeftButtonDown at HIGH strata above CharacterFrame layers
+        -- so the VERY FIRST click toggles Stat Caps reliably without being eaten by CharacterFrame focus/raise.
         local btn = CreateFrame("Button", "WOWEngineCharStatCapsBtn", dock, "UIPanelButtonTemplate")
         btn:SetSize(86, 20)
         btn:SetPoint("CENTER", dock, "CENTER", 0, 0)
         btn:SetText("Stat Caps")
-        btn:SetScript("OnClick", function() SC:Toggle() end)
+        btn:EnableMouse(true)
+        btn:RegisterForClicks("LeftButtonDown")
+        local lastBtnClick = 0
+        btn:SetScript("OnClick", function()
+            local now = (GetTime and GetTime()) or 0
+            if (now - lastBtnClick) < 0.15 then return end
+            lastBtnClick = now
+            SC:Toggle()
+        end)
 
         cf:HookScript("OnShow", function()
-            pcall(function() AnchorCharacterStatCapsDock(dock) end)
+            pcall(AnchorCharacterStatCapsDock, dock)
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0, function() pcall(AnchorCharacterStatCapsDock, dock) end)
+            end
         end)
+        if _G.PaperDollFrame and type(_G.PaperDollFrame.HookScript) == "function" then
+            pcall(_G.PaperDollFrame.HookScript, _G.PaperDollFrame, "OnShow", function()
+                pcall(AnchorCharacterStatCapsDock, dock)
+            end)
+        end
 
         SC.charDock = dock
         SC.charBtn = btn
@@ -1676,8 +1701,7 @@ function SC:AttachCharacterButton()
     AnchorCharacterStatCapsDock(SC.charDock)
 end
 
-local DOUBLE_CLICK_WINDOW = 0.45
-local DOUBLE_CLICK_COOLDOWN = 0.25
+local QUICK_ZONE_COOLDOWN = 0.18
 
 local function AnchorCharacterStatsDoubleClickZone(zone)
     if not zone then return end
@@ -1702,9 +1726,11 @@ local function AnchorCharacterStatsDoubleClickZone(zone)
         zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -74, -46)
         zone:SetHeight(18)
     end
+    zone:SetFrameStrata("HIGH")
     local baseLevel = (host.GetFrameLevel and host:GetFrameLevel()) or 10
+    local cfLevel = (_G.CharacterFrame and _G.CharacterFrame.GetFrameLevel and _G.CharacterFrame:GetFrameLevel()) or baseLevel
     if zone.SetFrameLevel then
-        zone:SetFrameLevel(math.max(baseLevel + 6, 25))
+        zone:SetFrameLevel(math.max(baseLevel + 30, cfLevel + 30, 70))
     end
 end
 
@@ -1714,9 +1740,9 @@ local function ApplyDoubleClickZoneLabel(zone, spec)
         or (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode())
         or "default"
     if mode == "wow" then
-        zone.lbl:SetText("|cffffd100WOWEngine • 2x Click: Stat Caps / Menu|r")
+        zone.lbl:SetText("|cffffd100WOWEngine • Click: Stat Caps | R-Click: Menu|r")
     else
-        zone.lbl:SetText("|cff00aeffWOWEngine|r |cfff5a623• 2x Click: Stat Caps / Menu|r")
+        zone.lbl:SetText("|cff00aeffWOWEngine|r |cfff5a623• Click: Stat Caps | R-Click: Menu|r")
     end
 end
 
@@ -1729,7 +1755,9 @@ function SC:AttachCharacterStatsDoubleClickZone()
         local zone = CreateFrame("Button", "WOWEngineCharStatsDoubleClickZone", host, template)
         zone:SetHeight(18)
         zone:EnableMouse(true)
-        zone:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        -- FU-020 / ERR-015: Fire cleanly on LeftButtonDown / RightButtonDown at HIGH strata
+        -- so the first click toggles immediately instead of being eaten by CharacterFrame focus.
+        zone:RegisterForClicks("LeftButtonDown", "RightButtonDown")
 
         local hl = zone:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints(zone)
@@ -1764,16 +1792,12 @@ function SC:AttachCharacterStatsDoubleClickZone()
         end
         ApplyDoubleClickZoneLabel(zone, nil)
 
-        local lastClickTime = 0
-        local lastClickBtn = nil
         local lastTriggerTime = 0
 
-        local function FireDoubleClickAction(mouseBtn)
+        local function FireQuickAction(mouseBtn)
             local now = (GetTime and GetTime()) or 0
-            if (now - lastTriggerTime) < DOUBLE_CLICK_COOLDOWN then return end
+            if (now - lastTriggerTime) < QUICK_ZONE_COOLDOWN then return end
             lastTriggerTime = now
-            lastClickTime = 0
-            lastClickBtn = nil
 
             local wantMenu = (mouseBtn == "RightButton") or (IsShiftKeyDown and IsShiftKeyDown())
             if wantMenu then
@@ -1790,17 +1814,7 @@ function SC:AttachCharacterStatsDoubleClickZone()
         end
 
         zone:SetScript("OnClick", function(_, mouseBtn)
-            local now = (GetTime and GetTime()) or 0
-            if lastClickBtn == mouseBtn and (now - lastClickTime) > 0 and (now - lastClickTime) <= DOUBLE_CLICK_WINDOW then
-                FireDoubleClickAction(mouseBtn)
-            else
-                lastClickTime = now
-                lastClickBtn = mouseBtn
-            end
-        end)
-
-        zone:SetScript("OnDoubleClick", function(_, mouseBtn)
-            FireDoubleClickAction(mouseBtn)
+            FireQuickAction(mouseBtn)
         end)
 
         zone:SetScript("OnEnter", function(self)
@@ -1808,9 +1822,9 @@ function SC:AttachCharacterStatsDoubleClickZone()
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:ClearLines()
             GameTooltip:AddLine("|cff00aeffWOWEngine|r |cffffd100Quick Character Action|r")
-            GameTooltip:AddLine("|cff00ff00Left 2-Click (Double-Click):|r Open Stat Caps & Spec BiS", 1, 1, 1)
-            GameTooltip:AddLine("|cffffd100Right 2-Click (or Shift + 2-Click):|r Open WOWEngine Menu / Hub", 0.9, 0.95, 1.0)
-            GameTooltip:AddLine("Single-click ignored so character stats & tooltips stay unobstructed.", 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine("|cff00ff00Left-Click:|r Toggle Stat Caps & Spec BiS immediately", 1, 1, 1)
+            GameTooltip:AddLine("|cffffd100Right-Click (or Shift-Click):|r Open WOWEngine Matrices Hub", 0.9, 0.95, 1.0)
+            GameTooltip:AddLine("Positioned strictly above stats so character stat rows & tooltips stay unobstructed.", 0.7, 0.7, 0.7, true)
             GameTooltip:Show()
         end)
         zone:SetScript("OnLeave", function()
@@ -1820,11 +1834,21 @@ function SC:AttachCharacterStatsDoubleClickZone()
         if _G.PaperDollFrame and type(_G.PaperDollFrame.HookScript) == "function" then
             pcall(_G.PaperDollFrame.HookScript, _G.PaperDollFrame, "OnShow", function()
                 pcall(AnchorCharacterStatsDoubleClickZone, zone)
+                zone:Show()
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0, function() pcall(AnchorCharacterStatsDoubleClickZone, zone) end)
+                end
+            end)
+            pcall(_G.PaperDollFrame.HookScript, _G.PaperDollFrame, "OnHide", function()
+                zone:Hide()
             end)
         end
         if _G.CharacterFrame and type(_G.CharacterFrame.HookScript) == "function" then
             pcall(_G.CharacterFrame.HookScript, _G.CharacterFrame, "OnShow", function()
                 pcall(AnchorCharacterStatsDoubleClickZone, zone)
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0, function() pcall(AnchorCharacterStatsDoubleClickZone, zone) end)
+                end
             end)
         end
 

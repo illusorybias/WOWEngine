@@ -388,7 +388,9 @@ NS.PROFESSION_BOOK_RECIPES = {
 
     -- Crafting Tomes & Compendiums (Alchemy / Blacksmithing / Enchanting / Engineering / Leatherworking / Tailoring)
     { name = "Recipe: Philosopher's Stone (Alchemist Compendium)", prof = "Alchemy", reqSkill = 225, faction = "Neutral", itemID = 9149, spellID = 11459, originType = "vendor", bop = false, npc = "Alchemist Pestlezugg", zone = "Tanaris", subzone = "Gadgetzan", x = 50.9, y = 27.0, note = "Required for all Transmutes" },
-    { name = "Enchanted Thorium Armor (Vol. I-III Tome)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18771, spellID = 16745, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7651, note = "Dire Maul Library Tome Quest" },
+    { name = "Enchanted Thorium Platemail: Volume I (Helm)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18769, spellID = 16745, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7651, note = "Dire Maul Library Tome Quest (Vol. I — Helm)" },
+    { name = "Enchanted Thorium Platemail: Volume II (Breastplate)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18770, spellID = 16742, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7650, note = "Dire Maul Library Tome Quest (Vol. II — Breastplate)" },
+    { name = "Enchanted Thorium Platemail: Volume III (Leggings)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18771, spellID = 16744, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7649, note = "Dire Maul Library Tome Quest (Vol. III — Leggings)" },
     { name = "Formula: Smoking Heart of the Mountain (Tome)", prof = "Enchanting", reqSkill = 265, faction = "Neutral", itemID = 11813, spellID = 15596, originType = "drop", bop = false, npc = "Lord Roccor (Blackrock Depths)", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "BRD Boss Drop" },
     { name = "Gnomish Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Alliance", itemID = 10790, originType = "quest", bop = true, npc = "Tinkmaster Overspark", zone = "Ironforge", subzone = "Tinker Town", x = 69.5, y = 50.2, questID = 3630, note = "Gnomish Engineering Specialization Manual" },
     { name = "Gnomish Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Horde", itemID = 10790, originType = "quest", bop = true, npc = "Oglethorpe Obnoticus", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.3, y = 76.3, questID = 3635, note = "Gnomish Engineering Specialization Manual" },
@@ -1920,22 +1922,16 @@ function PM:OpenMasterMatrix(initialProfOpt)
                     end
                 end
                 PM.masterSourceFilter = nxt
-                if PM.masterViewMode == "prof" then
-                    PM.masterShowDrill = true
-                end
+                PM.masterShowDrill = true
             else
                 if PM.masterSourceFilter ~= "ALL" then
-                    -- Clear any single-source filter lock and aggregate all 4 sources immediately
+                    -- Clear any single-source filter lock and aggregate all sources immediately
                     PM.masterSourceFilter = "ALL"
-                    if PM.masterViewMode == "prof" then
-                        PM.masterShowDrill = true
-                    end
+                    PM.masterShowDrill = true
                 else
-                    -- Already aggregating all 4 sources: toggle/open the 4-source drill-down in Prof view or refresh Roster
+                    -- Already aggregating all sources: toggle the drill-down in BOTH By Profession & Across Roster views
                     PM.masterSourceFilter = "ALL"
-                    if PM.masterViewMode == "prof" then
-                        PM.masterShowDrill = not PM.masterShowDrill
-                    end
+                    PM.masterShowDrill = not PM.masterShowDrill
                 end
             end
             PM:RefreshMasterMatrix()
@@ -1963,6 +1959,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
         clearSelBtn:SetScript("OnClick", function()
             PM.masterViewMode = "prof"
             PM.masterSelectedProf = nil
+            PM.masterRosterSelectedChar = nil
             PM.masterSourceFilter = "ALL"
             PM.masterLocFilter = "ALL"
             PM.masterShowDrill = false
@@ -2147,9 +2144,12 @@ function PM:OpenMasterMatrix(initialProfOpt)
         f.rosterHeaders = {}
         for col = 1, 4 do
             local colX = 228 + (col - 1) * 122
-            local hBox = CreateFrame("Frame", nil, colRoster)
+            local hBox = CreateFrame("Button", nil, colRoster)
             hBox:SetPoint("TOPLEFT", colRoster, "TOPLEFT", colX, -1)
             hBox:SetSize(118, 46)
+            local hHl = hBox:CreateTexture(nil, "HIGHLIGHT")
+            hHl:SetAllPoints(hBox)
+            if hHl.SetColorTexture then hHl:SetColorTexture(0.20, 0.48, 0.85, 0.25) end
 
             local cTop = hBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             cTop:SetPoint("TOPLEFT", hBox, "TOPLEFT", 2, -3)
@@ -2277,7 +2277,7 @@ function PM:RefreshMasterMatrix()
     FitBtnText(f.viewBtn, isRoster and "|cff00ff00View: Across Roster|r" or "|cff00aeffView: By Profession|r", 6)
     local srcShortLabels = { ALL = "All Sources", vendor = "Vendors", trainer = "Trainers", quest = "Quests", drop = "Drops", book = "Books" }
     if activeSrc == "ALL" then
-        if (not isRoster) and PM.masterShowDrill then
+        if PM.masterShowDrill then
             FitBtnText(f.srcFilterBtn, "|cff00ff00All 4 Sources [Drill]|r", 6)
         else
             FitBtnText(f.srcFilterBtn, "|cff00ff00Drill: All 4 Sources|r", 6)
@@ -2836,11 +2836,36 @@ function PM:RefreshMasterMatrix()
                     hdr.second:SetText("")
                 end
                 FitHeaderFont(hdr.sub, string.format("Lv %d", tonumber(ch.level) or 1), 112, 9.5)
+                hdr.box:SetScript("OnClick", function()
+                    if PM.masterRosterSelectedChar == ch.name and PM.masterSelectedProf == nil and PM.masterShowDrill then
+                        PM.masterRosterSelectedChar = nil
+                        PM.masterShowDrill = false
+                    else
+                        PM.masterRosterSelectedChar = ch.name
+                        PM.masterSelectedProf = nil
+                        PM.masterShowDrill = true
+                    end
+                    PM:RefreshMasterMatrix()
+                end)
+                hdr.box:SetScript("OnEnter", function(self)
+                    if not GameTooltip then return end
+                    AnchorTooltipOutside(self, PM.masterFrame)
+                    GameTooltip:ClearLines()
+                    GameTooltip:AddLine(string.format("|c%s%s|r (Lv %d)", cHex, tostring(ch.name), tonumber(ch.level) or 1))
+                    GameTooltip:AddLine("Click character header to drill all learned professions for this alt.", 0.25, 0.95, 0.45, true)
+                    GameTooltip:Show()
+                end)
+                hdr.box:SetScript("OnLeave", function()
+                    if GameTooltip then GameTooltip:Hide() end
+                end)
                 pageChars[col] = { info = ch, profs = profs }
             elseif hdr then
                 hdr.top:SetText("")
                 hdr.second:SetText("")
                 hdr.sub:SetText("")
+                hdr.box:SetScript("OnClick", nil)
+                hdr.box:SetScript("OnEnter", nil)
+                hdr.box:SetScript("OnLeave", nil)
                 pageChars[col] = nil
             end
         end
@@ -2857,11 +2882,14 @@ function PM:RefreshMasterMatrix()
 
             local row = f.rosterRows[rowIdx]
             if not row then
-                row = CreateFrame("Frame", nil, child)
+                row = CreateFrame("Button", nil, child)
                 row:SetHeight(36)
                 local bg = row:CreateTexture(nil, "BACKGROUND")
                 bg:SetAllPoints(row)
                 row.bg = bg
+                local hl = row:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetAllPoints(row)
+                if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.42, 0.78, 0.22) end
                 local lbl = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
                 lbl:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
                 lbl:SetWidth(212)
@@ -2884,49 +2912,90 @@ function PM:RefreshMasterMatrix()
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
             row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+            local isSelRow = PM.masterShowDrill and (PM.masterSelectedProf == pName)
             if row.bg and row.bg.SetColorTexture then
-                ApplyRowStripeColor(row.bg, rowIdx % 2 == 0, false)
+                ApplyRowStripeColor(row.bg, rowIdx % 2 == 0, isSelRow)
             end
-            row.lbl:SetText("|cffffd100" .. pName .. "|r")
-            local cnts = (type(pData) == "table" and type(pData.counts) == "table") and pData.counts or { vendor = 0, trainer = 0, quest = 0, drop = 0 }
-            row.subL:SetText(string.format("|cffaaaaaa%d tracked (V:%d T:%d Q:%d D:%d)|r",
-                #filteredRecs, cnts.vendor or 0, cnts.trainer or 0, cnts.quest or 0, cnts.drop or 0))
+            local selMark = isSelRow and "|cff00ff00> |r" or ""
+            row.lbl:SetText(selMark .. "|cffffd100" .. pName .. "|r")
+            local cnts = (type(pData) == "table" and type(pData.counts) == "table") and pData.counts or { vendor = 0, trainer = 0, quest = 0, drop = 0, book = 0 }
+            row.subL:SetText(string.format("|cffaaaaaa%d tracked (V:%d T:%d Q:%d D:%d B:%d)|r",
+                #filteredRecs, cnts.vendor or 0, cnts.trainer or 0, cnts.quest or 0, cnts.drop or 0, cnts.book or 0))
+            row:SetScript("OnClick", function()
+                if PM.masterSelectedProf == pName and PM.masterRosterSelectedChar == nil and PM.masterShowDrill then
+                    PM.masterSelectedProf = nil
+                    PM.masterShowDrill = false
+                else
+                    PM.masterSelectedProf = pName
+                    PM.masterRosterSelectedChar = nil
+                    PM.masterShowDrill = true
+                end
+                PM:RefreshMasterMatrix()
+            end)
 
             for col = 1, 4 do
                 local pc = pageChars[col]
                 if pc then
                     row.bars[col]:Show()
-                    local hasProf = (pc.profs[pName] ~= nil)
+                    local hasProf = ((tonumber(pc.profs[pName]) or 0) >= 1)
                     if not hasProf then
                         SetBarVisual(row.bars[col], 0, 0, 0, "|cff666666--|r")
                         row.bars[col].onTip = function()
                             GameTooltip:AddLine(string.format("|cff00aeff%s|r — %s", pc.info.name, pName))
-                            GameTooltip:AddLine("Character does not have " .. pName .. ".", 0.72, 0.78, 0.85)
+                            GameTooltip:AddLine("Character does not have " .. pName .. " learned.", 0.72, 0.78, 0.85)
                         end
                         row.bars[col].onClick = nil
                     else
                         local kn, own, tot = 0, 0, #filteredRecs
                         local firstMiss = nil
+                        local sCounts = {
+                            vendor  = { k = 0, t = 0 },
+                            trainer = { k = 0, t = 0 },
+                            quest   = { k = 0, t = 0 },
+                            drop    = { k = 0, t = 0 },
+                            book    = { k = 0, t = 0 },
+                        }
                         for _, rec in ipairs(filteredRecs) do
+                            local sKey = rec.sourceType or "vendor"
+                            local sc = sCounts[sKey] or sCounts.vendor
+                            sc.t = sc.t + 1
                             local st = PM:GetRecipeStatusForChar(pc.info.name, rec)
-                            if st == "known" then kn = kn + 1
-                            elseif st == "owned" then own = own + 1
-                            elseif not firstMiss then firstMiss = rec end
+                            if st == "known" then
+                                kn = kn + 1
+                                sc.k = sc.k + 1
+                            elseif st == "owned" then
+                                own = own + 1
+                            elseif not firstMiss then
+                                firstMiss = rec
+                            end
                         end
                         local pct = (tot > 0) and math.floor((((kn + own) / tot) * 100) + 0.5) or 0
                         SetBarVisual(row.bars[col], kn, tot, own, string.format("|cffffffff%d%% (%d/%d)|r", pct, kn, tot))
                         row.bars[col].onTip = function()
                             GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r (Skill %d)", pc.info.name, pName, tonumber(pc.profs[pName]) or 1))
-                            GameTooltip:AddLine(string.format("%s Mastery: |cff00ff00%d / %d|r (%d%%)", (srcShortLabels[activeSrc] or "4-Source"), kn, tot, pct), 1, 1, 1)
+                            GameTooltip:AddLine(string.format("%s Mastery: |cff00ff00%d / %d|r (%d%%)", (srcShortLabels[activeSrc] or "All Sources"), kn, tot, pct), 1, 1, 1)
+                            GameTooltip:AddLine(string.format("  V: %d/%d  |  T: %d/%d  |  Q: %d/%d  |  D: %d/%d  |  B: %d/%d",
+                                sCounts.vendor.k, sCounts.vendor.t, sCounts.trainer.k, sCounts.trainer.t,
+                                sCounts.quest.k, sCounts.quest.t, sCounts.drop.k, sCounts.drop.t,
+                                sCounts.book.k, sCounts.book.t), 0.85, 0.92, 1.0)
                             if firstMiss then
                                 GameTooltip:AddLine("Next Missing: |cffffd100" .. tostring(firstMiss.name) .. "|r (" .. tostring(firstMiss.npc or "?") .. ")", 1, 0.92, 0.7)
-                                GameTooltip:AddLine("Click to locate next missing recipe NPC.", 0.25, 0.95, 0.45)
                             else
                                 GameTooltip:AddLine("Complete (0 missing)!", 0.2, 1.0, 0.35)
                             end
+                            GameTooltip:AddLine(" ")
+                            GameTooltip:AddLine("Click to open Roster Drill-Down breakdown & click-to-pin list.", 0.25, 0.95, 0.45)
                         end
                         row.bars[col].onClick = function()
-                            if firstMiss then LocateRecipeTarget(firstMiss) end
+                            if PM.masterShowDrill and PM.masterSelectedProf == pName and PM.masterRosterSelectedChar == pc.info.name then
+                                PM.masterShowDrill = false
+                                PM.masterRosterSelectedChar = nil
+                            else
+                                PM.masterSelectedProf = pName
+                                PM.masterRosterSelectedChar = pc.info.name
+                                PM.masterShowDrill = true
+                            end
+                            PM:RefreshMasterMatrix()
                         end
                     end
                 else
@@ -2938,12 +3007,225 @@ function PM:RefreshMasterMatrix()
             curY = curY + 38
         end
 
-        f.subtitle:SetText(string.format("%s (%s) — Roster Completionism (%s, Page %d/%d).",
-            tostring(realm), tostring(faction), (srcShortLabels[activeSrc] or "All 4 Sources"), PM.masterCharPage, totalPages))
-        f.footTxt:SetText(string.format("|cff00aeff%d Alts|r • Hover cell for breakdown; click to locate missing NPC", #chars))
+        -- FU-029 / ERR-014: Across Roster Drill-Down Panel (per-character source counts + missing recipe/book items w/ click-to-pin)
+        if PM.masterShowDrill then
+            curY = curY + 6
+            local drillSlot = 0
+            local function acquireDrillRow(height)
+                drillSlot = drillSlot + 1
+                local dr = f.drillRows[drillSlot]
+                if not dr then
+                    dr = CreateFrame("Button", nil, child)
+                    local bg = dr:CreateTexture(nil, "BACKGROUND")
+                    bg:SetAllPoints(dr)
+                    dr.bg = bg
+                    local hl = dr:CreateTexture(nil, "HIGHLIGHT")
+                    hl:SetAllPoints(dr)
+                    if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.42, 0.78, 0.30) end
+                    local txt = dr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    txt:SetPoint("LEFT", dr, "LEFT", 10, 0)
+                    txt:SetPoint("RIGHT", dr, "RIGHT", -10, 0)
+                    txt:SetJustifyH("LEFT")
+                    if txt.SetWordWrap then txt:SetWordWrap(false) end
+                    if txt.SetMaxLines then txt:SetMaxLines(1) end
+                    dr.txt = txt
+                    f.drillRows[drillSlot] = dr
+                end
+                dr:SetHeight(height or 24)
+                dr:ClearAllPoints()
+                dr:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+                dr:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                dr:SetScript("OnClick", nil)
+                dr:SetScript("OnEnter", nil)
+                dr:SetScript("OnLeave", nil)
+                return dr
+            end
+
+            local targetProfs = PM.masterSelectedProf and { PM.masterSelectedProf } or TRACKED_PROFS
+            local targetChars = {}
+            for _, ch in ipairs(chars) do
+                if type(ch) == "table" and ch.name then
+                    if (not PM.masterRosterSelectedChar) or (ch.name == PM.masterRosterSelectedChar) then
+                        table.insert(targetChars, { info = ch, profs = GetCharacterAllProfessionsSafe(ch, ch.name) })
+                    end
+                end
+            end
+
+            local charBreakdowns = {}
+            local missingOrder = {}
+            local missingByKey = {}
+
+            for _, tc in ipairs(targetChars) do
+                local cb = {
+                    name = tc.info.name,
+                    class = tc.info.class,
+                    level = tonumber(tc.info.level) or 1,
+                    matchedProfs = {},
+                    vendor  = { k = 0, t = 0 },
+                    trainer = { k = 0, t = 0 },
+                    quest   = { k = 0, t = 0 },
+                    drop    = { k = 0, t = 0 },
+                    book    = { k = 0, t = 0 },
+                    known = 0, owned = 0, total = 0, missing = 0,
+                }
+                for _, pName in ipairs(targetProfs) do
+                    local sk = tonumber(tc.profs[pName]) or 0
+                    if sk >= 1 then
+                        table.insert(cb.matchedProfs, string.format("%s %d", pName, sk))
+                        local pData = byProf[pName]
+                        local rawRecs = (type(pData) == "table" and type(pData.recipes) == "table") and pData.recipes or {}
+                        for _, rec in ipairs(rawRecs) do
+                            local sKey = rec.sourceType or "vendor"
+                            if type(rec) == "table" and (activeSrc == "ALL" or sKey == activeSrc) then
+                                local bucket = cb[sKey] or cb.vendor
+                                bucket.t = bucket.t + 1
+                                cb.total = cb.total + 1
+                                local st = PM:GetRecipeStatusForChar(tc.info.name, rec)
+                                if st == "known" then
+                                    bucket.k = bucket.k + 1
+                                    cb.known = cb.known + 1
+                                elseif st == "owned" then
+                                    cb.owned = cb.owned + 1
+                                else
+                                    cb.missing = cb.missing + 1
+                                    local mk = tostring(rec.itemID or rec.key or rec.name) .. "::" .. tostring(pName) .. "::" .. tostring(sKey)
+                                    local entry = missingByKey[mk]
+                                    if not entry then
+                                        entry = { rec = rec, prof = pName, neededBy = {} }
+                                        missingByKey[mk] = entry
+                                        table.insert(missingOrder, entry)
+                                    end
+                                    table.insert(entry.neededBy, tc.info.name)
+                                end
+                            end
+                        end
+                    end
+                end
+                if #cb.matchedProfs > 0 then
+                    table.insert(charBreakdowns, cb)
+                end
+            end
+
+            local scopeProf = PM.masterSelectedProf or "All Professions"
+            local scopeChar = PM.masterRosterSelectedChar or ("All Roster (" .. tostring(#charBreakdowns) .. " Alts)")
+            local srcTitle = srcShortLabels[activeSrc] or "All 4 Sources"
+
+            local hdrRow = acquireDrillRow(26)
+            if hdrRow.bg and hdrRow.bg.SetColorTexture then hdrRow.bg:SetColorTexture(0.06, 0.18, 0.36, 0.96) end
+            hdrRow.txt:SetText(string.format("|cffffd100Roster Drill: %s — %s (%s)|r |cff00ff00[%d Missing • Click to collapse]|r",
+                scopeProf, scopeChar, srcTitle, #missingOrder))
+            hdrRow:SetScript("OnClick", function()
+                PM.masterShowDrill = false
+                PM:RefreshMasterMatrix()
+            end)
+            hdrRow:Show()
+            curY = curY + 28
+
+            -- Per-Character Breakdown Summary Rows
+            if #charBreakdowns == 0 then
+                local emptyChar = acquireDrillRow(24)
+                if emptyChar.bg and emptyChar.bg.SetColorTexture then emptyChar.bg:SetColorTexture(0.08, 0.10, 0.16, 0.72) end
+                emptyChar.txt:SetText("|cffaaaaaaNo characters in your roster currently have " .. scopeProf .. " learned.|r")
+                emptyChar:Show()
+                curY = curY + 26
+            else
+                for cIdx, cb in ipairs(charBreakdowns) do
+                    local cRow = acquireDrillRow(24)
+                    local isPickedChar = (PM.masterRosterSelectedChar == cb.name)
+                    if cRow.bg and cRow.bg.SetColorTexture then
+                        ApplyRowStripeColor(cRow.bg, cIdx % 2 == 0, isPickedChar)
+                    end
+                    local cHex = GetClassHex(cb.class)
+                    local pct = (cb.total > 0) and math.floor((((cb.known + cb.owned) / cb.total) * 100) + 0.5) or 0
+                    local mark = isPickedChar and "|cff00ff00* |r" or "  "
+                    cRow.txt:SetText(string.format(
+                        "%s|c%s%s|r |cffaaaaaa(Lv%d)|r — |cff00ff00%d%%|r |cff88ccff[V:%d/%d T:%d/%d Q:%d/%d D:%d/%d B:%d/%d]|r • |cffffd100%d missing|r",
+                        mark, cHex, tostring(cb.name), cb.level, pct,
+                        cb.vendor.k, cb.vendor.t, cb.trainer.k, cb.trainer.t,
+                        cb.quest.k, cb.quest.t, cb.drop.k, cb.drop.t,
+                        cb.book.k, cb.book.t, cb.missing))
+                    cRow:SetScript("OnClick", function()
+                        if PM.masterRosterSelectedChar == cb.name then
+                            PM.masterRosterSelectedChar = nil
+                        else
+                            PM.masterRosterSelectedChar = cb.name
+                        end
+                        PM:RefreshMasterMatrix()
+                    end)
+                    cRow:SetScript("OnEnter", function(self)
+                        if not GameTooltip then return end
+                        AnchorTooltipOutside(self, PM.masterFrame)
+                        GameTooltip:ClearLines()
+                        GameTooltip:AddLine(string.format("|c%s%s|r — Per-Source Breakdown", cHex, tostring(cb.name)))
+                        GameTooltip:AddLine("Learned: " .. table.concat(cb.matchedProfs, ", "), 0.85, 0.92, 1.0, true)
+                        GameTooltip:AddLine(string.format("Vendors: %d/%d  |  Trainers: %d/%d  |  Quests: %d/%d", cb.vendor.k, cb.vendor.t, cb.trainer.k, cb.trainer.t, cb.quest.k, cb.quest.t), 1, 1, 1)
+                        GameTooltip:AddLine(string.format("Drops: %d/%d  |  Books: %d/%d  |  Missing: |cffffd100%d|r", cb.drop.k, cb.drop.t, cb.book.k, cb.book.t, cb.missing), 1, 1, 1)
+                        GameTooltip:AddLine("Click to filter missing items to this character (click again for all alts).", 0.25, 0.95, 0.45, true)
+                        GameTooltip:Show()
+                    end)
+                    cRow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+                    cRow:Show()
+                    curY = curY + 25
+                end
+
+                -- Missing Recipes & Books List (Click-to-Pin)
+                if #missingOrder == 0 then
+                    local doneRow = acquireDrillRow(24)
+                    if doneRow.bg and doneRow.bg.SetColorTexture then doneRow.bg:SetColorTexture(0.03, 0.14, 0.08, 0.72) end
+                    doneRow.txt:SetText("|cff00ff00Complete! 0 missing recipes/books across " .. scopeChar .. " (" .. scopeProf .. " / " .. srcTitle .. ").|r")
+                    doneRow:Show()
+                    curY = curY + 26
+                else
+                    local VRA = NS and NS.VendorRecipeAlert
+                    for mIdx, mEntry in ipairs(missingOrder) do
+                        local rec = mEntry.rec
+                        local mRow = acquireDrillRow(24)
+                        if mRow.bg and mRow.bg.SetColorTexture then
+                            ApplyRowStripeColor(mRow.bg, mIdx % 2 == 0, false)
+                        end
+                        local srcCol = (rec.sourceType == "vendor" and "|cff66ccff[Vendor]|r")
+                            or (rec.sourceType == "trainer" and "|cff00ff00[Trainer]|r")
+                            or (rec.sourceType == "quest" and "|cffffd100[Quest]|r")
+                            or (rec.sourceType == "book" and "|cff33dddd[Book]|r")
+                            or "|cffff77cc[Drop]|r"
+                        local profPrefix = (PM.masterSelectedProf == nil and rec.prof) and ("|cff88bbff[" .. tostring(rec.prof) .. "]|r ") or ""
+                        local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
+                        local locFull = (VRA and type(VRA.FormatLocationLabel) == "function")
+                            and VRA:FormatLocationLabel(rec.subzone, rec.zone, rec.x, rec.y)
+                            or (tostring(rec.zone or "?") .. ((rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""))
+                        local needShort = (#mEntry.neededBy <= 2) and table.concat(mEntry.neededBy, ", ")
+                            or (tostring(mEntry.neededBy[1]) .. " +" .. tostring(#mEntry.neededBy - 1))
+                        mRow.txt:SetText(string.format("%s %s|cffffffff%s|r%s — |cffffd100%s|r (%s) |cff88ccff[%s]|r",
+                            srcCol, profPrefix, tostring(rec.name), bopTag, tostring(rec.npc or "?"), locFull, needShort))
+                        mRow:SetScript("OnClick", function() LocateRecipeTarget(rec) end)
+                        mRow:SetScript("OnEnter", function(self)
+                            if not GameTooltip then return end
+                            AnchorTooltipOutside(self, PM.masterFrame)
+                            GameTooltip:ClearLines()
+                            GameTooltip:AddLine("|cff00aeff" .. tostring(rec.name) .. "|r" .. bopTag)
+                            GameTooltip:AddLine("Profession: |cffffd100" .. tostring(rec.prof or mEntry.prof) .. "|r  |  Req Skill: " .. tostring(tonumber(rec.reqSkill) or 0), 0.9, 0.95, 1.0)
+                            GameTooltip:AddLine("Source: |cffffffff" .. tostring(rec.npc or "?") .. "|r", 1, 1, 1)
+                            GameTooltip:AddLine("Location: |cff00aeff" .. tostring(locFull) .. "|r", 0.85, 0.92, 1.0)
+                            GameTooltip:AddLine("Needed by: |cffffd100" .. table.concat(mEntry.neededBy, ", ") .. "|r", 1, 0.95, 0.78, true)
+                            if rec.note then GameTooltip:AddLine("Note: " .. tostring(rec.note), 0.85, 0.85, 0.85, true) end
+                            GameTooltip:AddLine("Click to pin NPC / farming zone on map.", 0.25, 0.95, 0.45)
+                            GameTooltip:Show()
+                        end)
+                        mRow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+                        mRow:Show()
+                        curY = curY + 25
+                    end
+                end
+            end
+        end
+
+        f.subtitle:SetText(string.format("%s (%s) — Roster Completionism (%s, Page %d/%d)%s.",
+            tostring(realm), tostring(faction), (srcShortLabels[activeSrc] or "All 4 Sources"), PM.masterCharPage, totalPages,
+            PM.masterShowDrill and " [Drill Open]" or ""))
+        f.footTxt:SetText(string.format("|cff00aeff%d Alts|r • Click any row, bar, or alt header to drill & pin", #chars))
     end
 
-    child:SetHeight(math.max(360, curY + 12))
+    child:SetHeight(math.max(360, curY + 26))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
     end
@@ -3563,7 +3845,7 @@ function PM:OpenBookMatrix(initialProfOpt)
     if not PM.bookFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineBookRecipeMatrixFrame", UIParent, template)
-        f:SetSize(780, 526)
+        f:SetSize(824, 544)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(128)
@@ -3657,7 +3939,7 @@ function PM:OpenBookMatrix(initialProfOpt)
         -- Column Header
         local colHeader = CreateFrame("Frame", nil, f)
         colHeader:SetPoint("TOPLEFT", 14, -84)
-        colHeader:SetPoint("TOPRIGHT", -38, -84)
+        colHeader:SetPoint("TOPRIGHT", -14, -84)
         colHeader:SetHeight(24)
         local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHeader)
@@ -3665,11 +3947,11 @@ function PM:OpenBookMatrix(initialProfOpt)
         ApplyStripColor(chBg, GetMatrixThemeSpec())
 
         local cols = {
-            { x = 8,   w = 248, lbl = "Book / Manual (Req)", j = "LEFT" },
-            { x = 260, w = 88,  lbl = "Profession",          j = "LEFT" },
-            { x = 352, w = 160, lbl = "Source / NPC",        j = "LEFT" },
-            { x = 516, w = 140, lbl = "Zone & Coords",       j = "LEFT" },
-            { x = 660, w = 64,  lbl = "Status",              j = "RIGHT" },
+            { x = 8,   w = 272, lbl = "Book / Manual (Req)", j = "LEFT" },
+            { x = 286, w = 86,  lbl = "Profession",          j = "LEFT" },
+            { x = 378, w = 164, lbl = "Source / NPC",        j = "LEFT" },
+            { x = 548, w = 142, lbl = "Zone & Coords",       j = "LEFT" },
+            { x = 694, w = 64,  lbl = "Status",              j = "RIGHT" },
         }
         for _, col in ipairs(cols) do
             local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -3679,13 +3961,38 @@ function PM:OpenBookMatrix(initialProfOpt)
             h:SetText("|cffffd100" .. col.lbl .. "|r")
         end
 
-        local scroll = CreateFrame("ScrollFrame", "WOWEngineBookMatrixScroll", f, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
-        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        local listBox = CreateFrame("Frame", nil, f, template)
+        listBox:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
+        listBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 48)
+        if listBox.SetClipsChildren then pcall(listBox.SetClipsChildren, listBox, true) end
+        if listBox.SetBackdrop then
+            pcall(function()
+                listBox:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                listBox:SetBackdropColor(0.02, 0.06, 0.14, 0.90)
+                listBox:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.45)
+            end)
+        end
+        f.listBox = listBox
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineBookMatrixScroll", listBox, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", listBox, "TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -28, 8)
+        scroll:EnableMouseWheel(true)
+        if scroll.SetClipsChildren then pcall(scroll.SetClipsChildren, scroll, true) end
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local cur = self:GetVerticalScroll() or 0
+            local maxR = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+            self:SetVerticalScroll(math.max(0, math.min(maxR, cur - (delta * 90))))
+        end)
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(724, 360)
+        child:SetSize(762, 360)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}
@@ -3744,6 +4051,7 @@ function PM:OpenBookMatrix(initialProfOpt)
                 closeBtn = closeBtn,
                 titleFS = title,
                 bodyFS = sub,
+                subPanels = { listBox },
                 onThemeChanged = function(frame, _, spec)
                     ApplyStripColor(frame.chBg, spec)
                     if frame:IsShown() then PM:RefreshBookMatrix() end
@@ -3813,47 +4121,63 @@ function PM:RefreshBookMatrix()
                 local row = f.rows[rowUsed]
                 if not row then
                     row = CreateFrame("Button", nil, child)
-                    row:SetHeight(28)
+                    row:SetSize(762, 29)
                     local bg = row:CreateTexture(nil, "BACKGROUND")
                     bg:SetAllPoints(row)
                     row.bg = bg
+                    local sep = row:CreateTexture(nil, "BORDER")
+                    sep:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+                    sep:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+                    sep:SetHeight(1)
+                    if sep.SetColorTexture then sep:SetColorTexture(0.28, 0.44, 0.72, 0.25) end
+                    row.sep = sep
                     local hl = row:CreateTexture(nil, "HIGHLIGHT")
                     hl:SetAllPoints(row)
                     if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.45, 0.85, 0.25) end
 
                     local rName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rName:SetPoint("LEFT", row, "LEFT", 8, 0)
-                    rName:SetWidth(248)
+                    rName:SetPoint("LEFT", row, "LEFT", 6, 0)
+                    rName:SetSize(272, 24)
                     rName:SetJustifyH("LEFT")
+                    rName:SetJustifyV("MIDDLE")
                     if rName.SetWordWrap then rName:SetWordWrap(false) end
+                    if rName.SetMaxLines then rName:SetMaxLines(1) end
                     row.rName = rName
 
                     local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rProf:SetPoint("LEFT", row, "LEFT", 260, 0)
-                    rProf:SetWidth(88)
+                    rProf:SetPoint("LEFT", row, "LEFT", 284, 0)
+                    rProf:SetSize(86, 24)
                     rProf:SetJustifyH("LEFT")
+                    rProf:SetJustifyV("MIDDLE")
                     if rProf.SetWordWrap then rProf:SetWordWrap(false) end
+                    if rProf.SetMaxLines then rProf:SetMaxLines(1) end
                     row.rProf = rProf
 
                     local rSrc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rSrc:SetPoint("LEFT", row, "LEFT", 352, 0)
-                    rSrc:SetWidth(160)
+                    rSrc:SetPoint("LEFT", row, "LEFT", 376, 0)
+                    rSrc:SetSize(164, 24)
                     rSrc:SetJustifyH("LEFT")
+                    rSrc:SetJustifyV("MIDDLE")
                     if rSrc.SetWordWrap then rSrc:SetWordWrap(false) end
+                    if rSrc.SetMaxLines then rSrc:SetMaxLines(1) end
                     row.rSrc = rSrc
 
                     local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rZone:SetPoint("LEFT", row, "LEFT", 516, 0)
-                    rZone:SetWidth(140)
+                    rZone:SetPoint("LEFT", row, "LEFT", 546, 0)
+                    rZone:SetSize(142, 24)
                     rZone:SetJustifyH("LEFT")
+                    rZone:SetJustifyV("MIDDLE")
                     if rZone.SetWordWrap then rZone:SetWordWrap(false) end
+                    if rZone.SetMaxLines then rZone:SetMaxLines(1) end
                     row.rZone = rZone
 
                     local rStat = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rStat:SetPoint("LEFT", row, "LEFT", 660, 0)
-                    rStat:SetWidth(64)
+                    rStat:SetPoint("LEFT", row, "LEFT", 692, 0)
+                    rStat:SetSize(64, 24)
                     rStat:SetJustifyH("RIGHT")
+                    rStat:SetJustifyV("MIDDLE")
                     if rStat.SetWordWrap then rStat:SetWordWrap(false) end
+                    if rStat.SetMaxLines then rStat:SetMaxLines(1) end
                     row.rStat = rStat
 
                     row:SetScript("OnEnter", function(self)
@@ -3899,15 +4223,15 @@ function PM:RefreshBookMatrix()
 
                 local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
                 local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
-                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. reqTag)
-                row.rProf:SetText("|cff00aeff" .. tostring(rec.prof) .. "|r")
+                FitHeaderFont(row.rName, "|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. reqTag, 270, 10.5)
+                FitHeaderFont(row.rProf, "|cff00aeff" .. tostring(rec.prof) .. "|r", 84, 10.5)
                 local oBadge = (rec.originType == "drop" and "|cffa335ee[D]|r ") or (rec.originType == "quest" and "|cffffd100[Q]|r ") or "|cff00ff88[V]|r "
-                row.rSrc:SetText(oBadge .. tostring(rec.npc))
+                FitHeaderFont(row.rSrc, oBadge .. tostring(rec.npc), 162, 10.5)
                 local zText = tostring(rec.subzone or rec.zone or "Azeroth")
                 if rec.x and rec.y then
                     zText = string.format("%s (%.1f,%.1f)", zText, rec.x, rec.y)
                 end
-                row.rZone:SetText("|cffcccccc" .. zText .. "|r")
+                FitHeaderFont(row.rZone, "|cffcccccc" .. zText .. "|r", 140, 10)
 
                 if state == "known" then
                     row.rStat:SetText("|cff00ff00Known|r")
@@ -3923,7 +4247,7 @@ function PM:RefreshBookMatrix()
                 end
 
                 row:Show()
-                curY = curY + 29
+                curY = curY + 30
             end
         end
     end
@@ -3932,9 +4256,17 @@ function PM:RefreshBookMatrix()
         f.rows[i]:Hide()
     end
 
-    child:SetHeight(math.max(360, curY + 10))
+    local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 360
+    if viewH < 200 then viewH = 360 end
+    child:SetSize(762, math.max(viewH, curY + 26))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+    if f.scroll and f.scroll.GetVerticalScroll and f.scroll.GetVerticalScrollRange and f.scroll.SetVerticalScroll then
+        local maxR = f.scroll:GetVerticalScrollRange() or 0
+        if (f.scroll:GetVerticalScroll() or 0) > maxR then
+            f.scroll:SetVerticalScroll(math.max(0, maxR))
+        end
     end
 
     f.subtitle:SetText(string.format("%s (%s) — %s | Verified WoW: Forever (1.60.1) Profession Books & Manuals.",
@@ -4188,7 +4520,7 @@ function PM:OpenWorldDropMatrix(initialProfOpt)
         -- Column Header (y = -112)
         local colHeader = CreateFrame("Frame", nil, f)
         colHeader:SetPoint("TOPLEFT", 14, -112)
-        colHeader:SetPoint("TOPRIGHT", -38, -112)
+        colHeader:SetPoint("TOPRIGHT", -14, -112)
         colHeader:SetHeight(24)
         local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHeader)
@@ -4196,12 +4528,12 @@ function PM:OpenWorldDropMatrix(initialProfOpt)
         ApplyStripColor(chBg, GetMatrixThemeSpec())
 
         local cols = {
-            { x = 8,   w = 248, lbl = "World Drop Recipe / Tome (Req)", j = "LEFT" },
-            { x = 260, w = 86,  lbl = "Profession",                     j = "LEFT" },
-            { x = 350, w = 74,  lbl = "Lv Range",                       j = "LEFT" },
-            { x = 428, w = 166, lbl = "Mob / Drop Source",              j = "LEFT" },
-            { x = 598, w = 114, lbl = "Zone",                           j = "LEFT" },
-            { x = 716, w = 68,  lbl = "Status",                         j = "RIGHT" },
+            { x = 8,   w = 244, lbl = "World Drop Recipe / Tome (Req)", j = "LEFT" },
+            { x = 256, w = 84,  lbl = "Profession",                     j = "LEFT" },
+            { x = 344, w = 74,  lbl = "Lv Range",                       j = "LEFT" },
+            { x = 422, w = 162, lbl = "Mob / Drop Source",              j = "LEFT" },
+            { x = 588, w = 112, lbl = "Zone",                           j = "LEFT" },
+            { x = 704, w = 66,  lbl = "Status",                         j = "RIGHT" },
         }
         for _, col in ipairs(cols) do
             local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -4211,13 +4543,39 @@ function PM:OpenWorldDropMatrix(initialProfOpt)
             h:SetText("|cffffd100" .. col.lbl .. "|r")
         end
 
-        local scroll = CreateFrame("ScrollFrame", "WOWEngineWorldDropMatrixScroll", f, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
-        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        -- Framed Scroll Container (prevents bottom row & scroll thumb clipping in both Standard WoW & IllusoryBias themes)
+        local listBox = CreateFrame("Frame", nil, f, template)
+        listBox:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
+        listBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 50)
+        if listBox.SetClipsChildren then pcall(listBox.SetClipsChildren, listBox, true) end
+        if listBox.SetBackdrop then
+            pcall(function()
+                listBox:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                listBox:SetBackdropColor(0.02, 0.06, 0.14, 0.92)
+                listBox:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.45)
+            end)
+        end
+        f.listBox = listBox
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineWorldDropMatrixScroll", listBox, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", listBox, "TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -28, 10)
+        scroll:EnableMouseWheel(true)
+        if scroll.SetClipsChildren then pcall(scroll.SetClipsChildren, scroll, true) end
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local cur = self:GetVerticalScroll() or 0
+            local maxR = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+            self:SetVerticalScroll(math.max(0, math.min(maxR, cur - (delta * 87))))
+        end)
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(784, 340)
+        child:SetSize(776, 330)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}
@@ -4268,6 +4626,7 @@ function PM:OpenWorldDropMatrix(initialProfOpt)
                 closeBtn = closeBtn,
                 titleFS = title,
                 bodyFS = sub,
+                subPanels = { listBox },
                 onThemeChanged = function(frame, _, spec)
                     ApplyStripColor(frame.chBg, spec)
                     if frame:IsShown() then PM:RefreshWorldDropMatrix() end
@@ -4375,54 +4734,72 @@ function PM:RefreshWorldDropMatrix()
                 local row = f.rows[rowUsed]
                 if not row then
                     row = CreateFrame("Button", nil, child)
-                    row:SetHeight(28)
+                    row:SetSize(776, 28)
                     local bg = row:CreateTexture(nil, "BACKGROUND")
                     bg:SetAllPoints(row)
                     row.bg = bg
+                    local sep = row:CreateTexture(nil, "BORDER")
+                    sep:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+                    sep:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+                    sep:SetHeight(1)
+                    if sep.SetColorTexture then sep:SetColorTexture(0.28, 0.44, 0.72, 0.22) end
+                    row.sep = sep
                     local hl = row:CreateTexture(nil, "HIGHLIGHT")
                     hl:SetAllPoints(row)
                     if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.45, 0.85, 0.25) end
 
                     local rName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rName:SetPoint("LEFT", row, "LEFT", 8, 0)
-                    rName:SetWidth(248)
+                    rName:SetPoint("LEFT", row, "LEFT", 6, 0)
+                    rName:SetSize(244, 22)
                     rName:SetJustifyH("LEFT")
+                    rName:SetJustifyV("MIDDLE")
                     if rName.SetWordWrap then rName:SetWordWrap(false) end
+                    if rName.SetMaxLines then rName:SetMaxLines(1) end
                     row.rName = rName
 
                     local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rProf:SetPoint("LEFT", row, "LEFT", 260, 0)
-                    rProf:SetWidth(86)
+                    rProf:SetPoint("LEFT", row, "LEFT", 254, 0)
+                    rProf:SetSize(84, 22)
                     rProf:SetJustifyH("LEFT")
+                    rProf:SetJustifyV("MIDDLE")
                     if rProf.SetWordWrap then rProf:SetWordWrap(false) end
+                    if rProf.SetMaxLines then rProf.SetMaxLines(1) end
                     row.rProf = rProf
 
                     local rLv = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rLv:SetPoint("LEFT", row, "LEFT", 350, 0)
-                    rLv:SetWidth(74)
+                    rLv:SetPoint("LEFT", row, "LEFT", 342, 0)
+                    rLv:SetSize(74, 22)
                     rLv:SetJustifyH("LEFT")
+                    rLv:SetJustifyV("MIDDLE")
                     if rLv.SetWordWrap then rLv:SetWordWrap(false) end
+                    if rLv.SetMaxLines then rLv:SetMaxLines(1) end
                     row.rLv = rLv
 
                     local rSrc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rSrc:SetPoint("LEFT", row, "LEFT", 428, 0)
-                    rSrc:SetWidth(166)
+                    rSrc:SetPoint("LEFT", row, "LEFT", 420, 0)
+                    rSrc:SetSize(162, 22)
                     rSrc:SetJustifyH("LEFT")
+                    rSrc:SetJustifyV("MIDDLE")
                     if rSrc.SetWordWrap then rSrc:SetWordWrap(false) end
+                    if rSrc.SetMaxLines then rSrc.SetMaxLines(1) end
                     row.rSrc = rSrc
 
                     local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rZone:SetPoint("LEFT", row, "LEFT", 598, 0)
-                    rZone:SetWidth(114)
+                    rZone:SetPoint("LEFT", row, "LEFT", 586, 0)
+                    rZone:SetSize(112, 22)
                     rZone:SetJustifyH("LEFT")
+                    rZone:SetJustifyV("MIDDLE")
                     if rZone.SetWordWrap then rZone:SetWordWrap(false) end
+                    if rZone.SetMaxLines then rZone:SetMaxLines(1) end
                     row.rZone = rZone
 
                     local rStat = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    rStat:SetPoint("LEFT", row, "LEFT", 716, 0)
-                    rStat:SetWidth(68)
+                    rStat:SetPoint("LEFT", row, "LEFT", 702, 0)
+                    rStat:SetSize(66, 22)
                     rStat:SetJustifyH("RIGHT")
+                    rStat:SetJustifyV("MIDDLE")
                     if rStat.SetWordWrap then rStat:SetWordWrap(false) end
+                    if rStat.SetMaxLines then rStat:SetMaxLines(1) end
                     row.rStat = rStat
 
                     row:SetScript("OnEnter", function(self)
@@ -4472,11 +4849,11 @@ function PM:RefreshWorldDropMatrix()
                 local bookTag = (rec.isBook == true) and "|cff33dddd[Book]|r " or ""
                 local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
                 local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
-                row.rName:SetText(bookTag .. "|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. reqTag)
-                row.rProf:SetText(hasProf and ("|cff00aeff" .. tostring(rec.prof) .. "|r") or ("|cff777777" .. tostring(rec.prof) .. "|r"))
-                row.rLv:SetText("|cffffd100" .. tostring(rec.levelRange or "Lv 15-60") .. "|r")
-                row.rSrc:SetText("|cffe0d6ff" .. tostring(rec.npc or "World Drop") .. "|r")
-                row.rZone:SetText("|cffcccccc" .. tostring(rec.zone or "Azeroth") .. "|r")
+                FitHeaderFont(row.rName, bookTag .. "|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. reqTag, 242, 10.5)
+                FitHeaderFont(row.rProf, hasProf and ("|cff00aeff" .. tostring(rec.prof) .. "|r") or ("|cff777777" .. tostring(rec.prof) .. "|r"), 82, 10.5)
+                FitHeaderFont(row.rLv, "|cffffd100" .. tostring(rec.levelRange or "Lv 15-60") .. "|r", 72, 10)
+                FitHeaderFont(row.rSrc, "|cffe0d6ff" .. tostring(rec.npc or "World Drop") .. "|r", 160, 10)
+                FitHeaderFont(row.rZone, "|cffcccccc" .. tostring(rec.zone or "Azeroth") .. "|r", 110, 10)
 
                 if not hasProf then
                     row.rStat:SetText("|cff777777No Prof|r")
@@ -4508,9 +4885,17 @@ function PM:RefreshWorldDropMatrix()
         f.rows[i]:Hide()
     end
 
-    child:SetHeight(math.max(340, curY + 10))
+    local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 330
+    if viewH < 200 then viewH = 330 end
+    child:SetSize(776, math.max(viewH, curY + 28))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+    if f.scroll and f.scroll.GetVerticalScroll and f.scroll.GetVerticalScrollRange and f.scroll.SetVerticalScroll then
+        local maxR = f.scroll:GetVerticalScrollRange() or 0
+        if (f.scroll:GetVerticalScroll() or 0) > maxR then
+            f.scroll:SetVerticalScroll(math.max(0, maxR))
+        end
     end
 
     f.subtitle:SetText(string.format("%s (%s) — %s | Verified WoW: Forever (1.60.1) World Drop Recipes, Patterns, Formulas, Schematics, Plans & Tomes.",
