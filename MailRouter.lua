@@ -12,6 +12,51 @@ MR.selectedAltCursor = 1
 MR.greyOverrides = {}
 MR.greyPromptFrame = nil
 MR.greyPromptQueue = {}
+MR.mcManualOverride = false
+
+-- Canonical MC Auto-Hide state & persistence helpers (persisted in SavedVariables WOWEngineDB.suppressMastercraftMailPopup)
+function MR:IsMastercraftAutoHideEnabled()
+    if type(WOWEngineDB) == "table" and WOWEngineDB.suppressMastercraftMailPopup == false then
+        return false
+    end
+    return true
+end
+
+function MR:SetMastercraftAutoHideEnabled(enabled)
+    WOWEngineDB = WOWEngineDB or {}
+    local nextVal = (enabled == true)
+    WOWEngineDB.suppressMastercraftMailPopup = nextVal
+    if nextVal then
+        MR.mcManualOverride = false
+    end
+    if NS and type(NS.ApplyMastercraftSuppression) == "function" then
+        pcall(NS.ApplyMastercraftSuppression, NS, nextVal)
+    end
+    return nextVal
+end
+
+function MR:ToggleMastercraftAutoHide()
+    return MR:SetMastercraftAutoHideEnabled(not MR:IsMastercraftAutoHideEnabled())
+end
+
+function MR:IsMastercraftManualOverrideActive()
+    return MR.mcManualOverride == true
+end
+
+function MR:SetMastercraftManualOverride(active)
+    MR.mcManualOverride = (active == true)
+end
+
+function MR:SuppressMastercraftIfEnabled(forceRescan, scheduleFollowups)
+    if not MR:IsMastercraftAutoHideEnabled() or MR:IsMastercraftManualOverrideActive() then
+        return false
+    end
+    if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
+        local ok, res = pcall(NS.SuppressMastercraftMailPopup, NS, forceRescan ~= false, scheduleFollowups == true)
+        return ok and res or false
+    end
+    return false
+end
 
 local mailFrame = CreateFrame("Frame")
 mailFrame:RegisterEvent("MAIL_SHOW")
@@ -2518,9 +2563,7 @@ function MR:StageBoEsOnly()
         return 0
     end
 
-    if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
-        pcall(NS.SuppressMastercraftMailPopup, NS, true, false)
-    end
+    MR:SuppressMastercraftIfEnabled(true, false)
 
     if SendMailFrame and not SendMailFrame:IsShown() then
         if MailFrameTab_OnClick and MailFrameTab2 then
@@ -2529,6 +2572,8 @@ function MR:StageBoEsOnly()
             pcall(function() MailFrameTab2:Click() end)
         end
     end
+
+    MR:SuppressMastercraftIfEnabled(true, false)
 
     ClearAllStagedMail()
 
@@ -2586,9 +2631,7 @@ function MR:StageBoEsOnly()
     else
         NS:Print("No tradeable AH / Disenchantable BoEs found in bags 0.." .. tostring(maxBags) .. ".")
     end
-    if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
-        pcall(NS.SuppressMastercraftMailPopup, NS, true, true)
-    end
+    MR:SuppressMastercraftIfEnabled(true, true)
 
     return staged
 end
@@ -2657,9 +2700,7 @@ function MR:StageNextBatch(explicitRecipient)
     end
 
     -- Suppress Mastercraft side frame BEFORE switching cleanly to Send Mail tab (Tab 2)
-    if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
-        pcall(NS.SuppressMastercraftMailPopup, NS, true, false)
-    end
+    MR:SuppressMastercraftIfEnabled(true, false)
 
     -- Switch cleanly to Send Mail tab (Tab 2)
     if SendMailFrame and not SendMailFrame:IsShown() then
@@ -2669,6 +2710,9 @@ function MR:StageNextBatch(explicitRecipient)
             pcall(function() MailFrameTab2:Click() end)
         end
     end
+
+    -- Re-suppress immediately AFTER Tab 2 switch (catches synchronous Tab 2 / SendMailFrame OnShow popups)
+    MR:SuppressMastercraftIfEnabled(true, false)
 
     -- Synchronously clear and unlock any previously staged attachments BEFORE scanning bags
     ClearAllStagedMail()
@@ -2709,9 +2753,7 @@ function MR:StageNextBatch(explicitRecipient)
                 stats.totalScanned, C.GetMaxBagIndex(), stats.skippedBound, stats.skippedMC
             ))
         end
-        if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
-            pcall(NS.SuppressMastercraftMailPopup, NS, true, true)
-        end
+        MR:SuppressMastercraftIfEnabled(true, true)
         return 0
     end
 
@@ -2806,9 +2848,7 @@ function MR:StageNextBatch(explicitRecipient)
         NS:Print("|cffff9900Could not attach items to mail slots.|r Make sure items are unlocked and tradeable.")
     end
 
-    if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
-        pcall(NS.SuppressMastercraftMailPopup, NS, true, true)
-    end
+    MR:SuppressMastercraftIfEnabled(true, true)
 
     return staged
 end
@@ -2818,12 +2858,14 @@ mailFrame:SetScript("OnEvent", function(self, event)
         MR.isMailboxOpen = true
         MR.isSending = false
         MR.selectedAltCursor = 1
+        MR:SetMastercraftManualOverride(false)
     elseif event == "MAIL_CLOSED" then
         MR.isMailboxOpen = false
         MR.isSending = false
         MR.stagedCount = 0
         MR.currentRecipient = nil
         MR.pendingRRAdvances = {}
+        MR:SetMastercraftManualOverride(false)
     elseif event == "MAIL_SEND_SUCCESS" then
         MR.isSending = false
         if MR.pendingRRAdvances then

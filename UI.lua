@@ -514,35 +514,233 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
 end
 
 -- ============================================================
--- MASTERCRAFT "SEND MATERIALS TO AN ALT" (mcFrameHolder) SUPPRESSOR
+-- MASTERCRAFT "SEND MATERIALS TO AN ALT" SIDE PANEL SUPPRESSOR
 -- ============================================================
--- Nil-safe & 100% Blizzard TOS compliant: dynamically locates Mastercraft's
--- mcFrameHolder ("Send materials to an alt") via UIParent/MailFrame children
--- without relying only on static global names, auto-suppresses it on MAIL_SHOW /
--- MAIL_INBOX_UPDATE when enabled, and lets the user toggle it on demand.
+-- Nil-safe, forbidden-safe & 100% Blizzard TOS compliant (WoW Forever 16001):
+-- Thoroughly discovers Mastercraft's "Send materials to an alt" side panel(s)
+-- across global frame names, addon/AceAddon tables, UIParent/MailFrame/SendMailFrame
+-- child trees, anchor relationships, and bounded EnumerateFrames fallback.
+-- Caches ALL matched frames, hooks Show/SetShown/OnShow safely via hooksecurefunc
+-- & HookScript, suppresses across MAIL_SHOW / Tab 2 / MAIL_SEND_INFO_UPDATE /
+-- BAG_UPDATE / StageNextBatch when MC Auto-Hide is ON, and allows manual opening
+-- via the "Mastercraft Mail" button or /he mcmail.
 
-local mcCachedMailFrame = nil
-local mcCachedHolder = nil
+local mcCachedFrames = {}
+local mcCachedFrameSet = {}
+local mcPrimaryMailFrame = nil
+local mcPrimaryHolder = nil
 local mcHookedFrames = {}
 local mcShowHookedFrames = {}
+local mcSetScriptHooked = {}
+local mcRehookingOnShow = {}
 local manualOverrideShown = false
 local mcSuppressInFlight = false
 local mcMailFrameHooked = false
+local mcLastBagRescanTime = 0
 
 local function IsMastercraftSuppressEnabled()
-    return not (WOWEngineDB and WOWEngineDB.suppressMastercraftMailPopup == false)
+    if NS and NS.MailRouter and type(NS.MailRouter.IsMastercraftAutoHideEnabled) == "function" then
+        return NS.MailRouter:IsMastercraftAutoHideEnabled()
+    end
+    return not (type(WOWEngineDB) == "table" and WOWEngineDB.suppressMastercraftMailPopup == false)
 end
 
+local function IsManualOverrideShown()
+    if NS and NS.MailRouter and type(NS.MailRouter.IsMastercraftManualOverrideActive) == "function" then
+        return manualOverrideShown or NS.MailRouter:IsMastercraftManualOverrideActive()
+    end
+    return manualOverrideShown
+end
+
+local function SetManualOverrideShown(active)
+    manualOverrideShown = (active == true)
+    if NS and NS.MailRouter and type(NS.MailRouter.SetMastercraftManualOverride) == "function" then
+        NS.MailRouter:SetMastercraftManualOverride(manualOverrideShown)
+    end
+end
+
+local function SafeIsForbidden(obj)
+    if type(obj) ~= "table" then return true end
+    local okFn, fn = pcall(function() return obj.IsForbidden end)
+    if not okFn then return true end
+    if type(fn) == "function" then
+        local okCall, forb = pcall(fn, obj)
+        if not okCall or forb == true then
+            return true
+        end
+    end
+    return false
+end
+
+local function SafeGetName(obj)
+    if SafeIsForbidden(obj) then return nil end
+    local okFn, fn = pcall(function() return obj.GetName end)
+    if not okFn or type(fn) ~= "function" then return nil end
+    local ok, nm = pcall(fn, obj)
+    if ok and type(nm) == "string" and nm ~= "" and not (C and C.IsSecret and C.IsSecret(nm)) then
+        return nm
+    end
+    return nil
+end
+
+local function SafeGetParent(obj)
+    if SafeIsForbidden(obj) then return nil end
+    local okFn, fn = pcall(function() return obj.GetParent end)
+    if not okFn or type(fn) ~= "function" then return nil end
+    local ok, p = pcall(fn, obj)
+    if ok and type(p) == "table" and not SafeIsForbidden(p) then
+        return p
+    end
+    return nil
+end
+
+local function SafeIsShown(obj)
+    if SafeIsForbidden(obj) then return false end
+    local okFn, fn = pcall(function() return obj.IsShown end)
+    if not okFn or type(fn) ~= "function" then return false end
+    local ok, shown = pcall(fn, obj)
+    return ok and shown == true or false
+end
+
+local function SafeHasShowHide(obj)
+    if SafeIsForbidden(obj) then return false end
+    local ok, hasBoth = pcall(function()
+        return type(obj.Show) == "function" and type(obj.Hide) == "function"
+    end)
+    return ok and hasBoth == true or false
+end
+
+local EXCLUDED_FRAME_PREFIXES = {
+    "WOWEngine",
+    "MailFrame",
+    "Inbox",
+    "OpenMail",
+    "Stationery",
+    "StaticPopup",
+    "DropDownList",
+    "GameTooltip",
+    "ItemRefTooltip",
+    "ChatFrame",
+    "ContainerFrame",
+    "BagFrame",
+    "BankFrame",
+    "MerchantFrame",
+    "AuctionFrame",
+    "TradeSkillFrame",
+    "CraftFrame",
+    "SpellBookFrame",
+    "ProfessionsFrame",
+    "PlayerFrame",
+    "TargetFrame",
+    "Minimap",
+}
+
 local function IsOwnOrBlizzardMailFrame(frame)
-    if not frame then return true end
+    if not frame or type(frame) ~= "table" then return true end
+    if SafeIsForbidden(frame) then return true end
     if frame == _G.MailFrame or frame == _G.SendMailFrame or frame == _G.InboxFrame
         or frame == _G.OpenMailFrame or frame == _G.WOWEngineMailActionBar
-        or frame == _G.UIParent or frame == _G.WorldFrame then
+        or frame == _G.UIParent or frame == _G.WorldFrame
+        or frame == _G.GameTooltip or frame == _G.ItemRefTooltip then
         return true
     end
-    local nm = frame.GetName and frame:GetName()
-    if type(nm) == "string" and string.sub(nm, 1, 9) == "WOWEngine" then
+    local nm = SafeGetName(frame)
+    if nm then
+        local low = string.lower(nm)
+        local isMcNamed = (string.find(low, "mastercraft", 1, true) ~= nil) or (string.find(low, "craftonomics", 1, true) ~= nil)
+        if not isMcNamed then
+            if string.sub(nm, 1, 8) == "SendMail" then
+                return true
+            end
+            for _, pref in ipairs(EXCLUDED_FRAME_PREFIXES) do
+                if string.sub(nm, 1, #pref) == pref then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function CleanFontText(raw)
+    if type(raw) ~= "string" or raw == "" then return nil end
+    if C and C.IsSecret and C.IsSecret(raw) then return nil end
+    local s = string.gsub(raw, "|c%x%x%x%x%x%x%x%x", "")
+    s = string.gsub(s, "|r", "")
+    s = string.gsub(s, "|T.-|t", "")
+    s = string.gsub(s, "|A.-|a", "")
+    if C and C.Trim then
+        s = C.Trim(s)
+    else
+        s = string.gsub(s, "^%s*(.-)%s*$", "%1")
+    end
+    if s == "" then return nil end
+    return string.lower(s)
+end
+
+local function TextMatchesMastercraftMail(raw, allowAnchoredHint)
+    local low = CleanFontText(raw)
+    if not low then return false end
+    if string.find(low, "send materials to an alt", 1, true)
+        or string.find(low, "send materials to alt", 1, true)
+        or string.find(low, "materials to an alt", 1, true)
+        or string.find(low, "send alt materials", 1, true)
+        or string.find(low, "materials for alts", 1, true)
+        or string.find(low, "send to alt", 1, true) then
         return true
+    end
+    local hasBrand = (string.find(low, "mastercraft", 1, true) ~= nil) or (string.find(low, "craftonomics", 1, true) ~= nil)
+    if hasBrand and (string.find(low, "mail", 1, true) or string.find(low, "alt", 1, true)
+        or string.find(low, "materials", 1, true) or string.find(low, "send", 1, true)) then
+        return true
+    end
+    if allowAnchoredHint then
+        if string.find(low, "send materials", 1, true)
+            or (string.find(low, "materials", 1, true) and string.find(low, "alt", 1, true))
+            or hasBrand then
+            return true
+        end
+    end
+    return false
+end
+
+local function FontStringHasMastercraftMailTitle(obj, allowAnchoredHint)
+    if type(obj) ~= "table" or SafeIsForbidden(obj) then return false end
+    local okFn, fn = pcall(function() return obj.GetText end)
+    if not okFn or type(fn) ~= "function" then return false end
+    local ok, t = pcall(fn, obj)
+    if ok and type(t) == "string" and t ~= "" then
+        return TextMatchesMastercraftMail(t, allowAnchoredHint)
+    end
+    return false
+end
+
+local function IsDescendantOfMailFrame(obj)
+    local cur = obj
+    local guard = 0
+    while cur and guard < 8 do
+        if cur == _G.MailFrame or cur == _G.SendMailFrame or cur == _G.InboxFrame or cur == _G.OpenMailFrame then
+            return true
+        end
+        cur = SafeGetParent(cur)
+        guard = guard + 1
+    end
+    return false
+end
+
+local function IsAnchoredToMailFrame(frame)
+    if type(frame) ~= "table" or SafeIsForbidden(frame) then return false end
+    local okN, numPts = pcall(function()
+        return frame.GetNumPoints and frame:GetNumPoints() or 0
+    end)
+    if not okN or type(numPts) ~= "number" or numPts <= 0 then return false end
+    for i = 1, math.min(numPts, 8) do
+        local okP, _, relTo = pcall(frame.GetPoint, frame, i)
+        if okP and type(relTo) == "table" and not SafeIsForbidden(relTo) then
+            if IsDescendantOfMailFrame(relTo) then
+                return true
+            end
+        end
     end
     return false
 end
@@ -550,9 +748,13 @@ end
 local function ResolveTopPopupFrame(frame)
     local cur = frame
     local depth = 0
-    while cur and depth < 6 do
-        local p = cur.GetParent and cur:GetParent()
-        if not p or p == _G.UIParent or p == _G.WorldFrame or p == _G.MailFrame or p == _G.SendMailFrame or p == _G.InboxFrame then
+    while cur and depth < 8 do
+        local p = SafeGetParent(cur)
+        if not p or p == _G.UIParent or p == _G.WorldFrame
+            or p == _G.MailFrame or p == _G.SendMailFrame or p == _G.InboxFrame or p == _G.OpenMailFrame then
+            return cur
+        end
+        if IsOwnOrBlizzardMailFrame(p) then
             return cur
         end
         cur = p
@@ -561,55 +763,73 @@ local function ResolveTopPopupFrame(frame)
     return frame
 end
 
-local function FontStringHasMastercraftMailTitle(obj)
-    if type(obj) ~= "table" or not obj.GetText then return false end
-    local ok, t = pcall(obj.GetText, obj)
-    if ok and type(t) == "string" and t ~= "" and not (C and C.IsSecret and C.IsSecret(t)) then
-        local low = string.lower(t)
-        if string.find(low, "send materials to an alt", 1, true)
-            or string.find(low, "send materials to alt", 1, true)
-            or string.find(low, "send to alt", 1, true)
-            or (string.find(low, "mastercraft", 1, true) and string.find(low, "mail", 1, true)) then
-            return true
-        end
-    end
-    return false
-end
-
-local function FrameTreeHasMastercraftMailText(frame, depth, visited)
-    if type(frame) ~= "table" then return false end
+local function FrameTreeHasMastercraftMailText(frame, depth, visited, allowAnchoredHint)
+    if type(frame) ~= "table" or SafeIsForbidden(frame) then return false end
     depth = depth or 0
     visited = visited or {}
-    if depth > 4 or visited[frame] then return false end
+    if depth > 8 or visited[frame] then return false end
     visited[frame] = true
 
-    if FontStringHasMastercraftMailTitle(frame.TitleText)
-        or FontStringHasMastercraftMailTitle(frame.title)
-        or FontStringHasMastercraftMailTitle(frame.HeaderText)
-        or FontStringHasMastercraftMailTitle(frame.headerText) then
-        return true
-    end
-    if type(frame.TitleContainer) == "table" and FontStringHasMastercraftMailTitle(frame.TitleContainer.TitleText) then
-        return true
-    end
-    if frame.GetRegions then
-        local okR, regions = pcall(function() return { frame:GetRegions() } end)
-        if okR and type(regions) == "table" then
-            for _, r in ipairs(regions) do
-                if FontStringHasMastercraftMailTitle(r) then return true end
+    local directTitleFields = { "TitleText", "title", "HeaderText", "headerText", "titletext", "Text", "text", "label", "Label" }
+    for _, key in ipairs(directTitleFields) do
+        local okV, val = pcall(function() return frame[key] end)
+        if okV and val then
+            if type(val) == "string" and TextMatchesMastercraftMail(val, allowAnchoredHint) then
+                return true
+            elseif type(val) == "table" and FontStringHasMastercraftMailTitle(val, allowAnchoredHint) then
+                return true
             end
         end
     end
-    if type(frame.mcFrameHolder) == "table" and frame.mcFrameHolder ~= frame then
-        if FrameTreeHasMastercraftMailText(frame.mcFrameHolder, depth + 1, visited) then
+
+    local okTC, tc = pcall(function() return frame.TitleContainer end)
+    if okTC and type(tc) == "table" and not SafeIsForbidden(tc) then
+        local okTT, tt = pcall(function() return tc.TitleText end)
+        if okTT and FontStringHasMastercraftMailTitle(tt, allowAnchoredHint) then
             return true
         end
     end
-    if depth < 4 and frame.GetChildren then
-        local okC, children = pcall(function() return { frame:GetChildren() } end)
+
+    -- AceGUI widget container pattern (frame.obj.titletext / frame.obj.title)
+    local okObj, aceObj = pcall(function() return frame.obj end)
+    if okObj and type(aceObj) == "table" and not SafeIsForbidden(aceObj) then
+        for _, key in ipairs({ "titletext", "title", "label" }) do
+            local okAV, av = pcall(function() return aceObj[key] end)
+            if okAV and av then
+                if type(av) == "string" and TextMatchesMastercraftMail(av, allowAnchoredHint) then
+                    return true
+                elseif type(av) == "table" and FontStringHasMastercraftMailTitle(av, allowAnchoredHint) then
+                    return true
+                end
+            end
+        end
+    end
+
+    local okR, regions = pcall(function()
+        return frame.GetRegions and { frame:GetRegions() } or nil
+    end)
+    if okR and type(regions) == "table" then
+        for _, r in ipairs(regions) do
+            if FontStringHasMastercraftMailTitle(r, allowAnchoredHint) then
+                return true
+            end
+        end
+    end
+
+    local okH, holder = pcall(function() return frame.mcFrameHolder end)
+    if okH and type(holder) == "table" and holder ~= frame and not SafeIsForbidden(holder) then
+        if FrameTreeHasMastercraftMailText(holder, depth + 1, visited, allowAnchoredHint) then
+            return true
+        end
+    end
+
+    if depth < 8 then
+        local okC, children = pcall(function()
+            return frame.GetChildren and { frame:GetChildren() } or nil
+        end)
         if okC and type(children) == "table" then
             for _, ch in ipairs(children) do
-                if not IsOwnOrBlizzardMailFrame(ch) and FrameTreeHasMastercraftMailText(ch, depth + 1, visited) then
+                if not IsOwnOrBlizzardMailFrame(ch) and FrameTreeHasMastercraftMailText(ch, depth + 1, visited, allowAnchoredHint) then
                     return true
                 end
             end
@@ -619,193 +839,284 @@ local function FrameTreeHasMastercraftMailText(frame, depth, visited)
 end
 
 local function ResolveMastercraftTargetPair(candidate)
-    if type(candidate) ~= "table" then return nil, nil end
-    local holder = (type(candidate.mcFrameHolder) == "table" and candidate.mcFrameHolder.Show and candidate.mcFrameHolder.Hide)
-        and candidate.mcFrameHolder or nil
+    if type(candidate) ~= "table" or SafeIsForbidden(candidate) then return nil, nil end
+    local okH, holderRaw = pcall(function() return candidate.mcFrameHolder end)
+    local holder = (okH and type(holderRaw) == "table" and SafeHasShowHide(holderRaw) and not IsOwnOrBlizzardMailFrame(holderRaw))
+        and holderRaw or nil
     local base = holder or candidate
-    if not (base.Show and base.Hide) then return nil, nil end
+    if not SafeHasShowHide(base) then
+        local okF, innerF = pcall(function() return candidate.frame end)
+        if okF and type(innerF) == "table" and SafeHasShowHide(innerF) and not IsOwnOrBlizzardMailFrame(innerF) then
+            base = innerF
+        else
+            return nil, nil
+        end
+    end
     local top = ResolveTopPopupFrame(base)
     if not top or IsOwnOrBlizzardMailFrame(top) then
         if holder and not IsOwnOrBlizzardMailFrame(holder) then
             return holder, holder
+        end
+        if not IsOwnOrBlizzardMailFrame(base) then
+            return base, holder or base
         end
         return nil, nil
     end
     return top, holder or top
 end
 
-local function InspectContainerForMcMailFrame(container)
-    if not container then return nil, nil end
+local function CacheMastercraftFrame(frame, isPrimaryHint)
+    if type(frame) ~= "table" or not SafeHasShowHide(frame) or IsOwnOrBlizzardMailFrame(frame) then
+        return false
+    end
+    if not mcCachedFrameSet[frame] then
+        mcCachedFrameSet[frame] = true
+        table.insert(mcCachedFrames, frame)
+    end
+    if isPrimaryHint or not mcPrimaryMailFrame then
+        mcPrimaryMailFrame = frame
+    end
+    return true
+end
 
-    -- Pass 0: Check direct .mcFrameHolder or table entries on container (Mastercraft/UI/Style.lua pattern)
-    if type(container) == "table" then
-        local directHolder = rawget(container, "mcFrameHolder")
-        if type(directHolder) == "table" and not IsOwnOrBlizzardMailFrame(directHolder) and FrameTreeHasMastercraftMailText(directHolder, 0) then
-            local top, holder = ResolveMastercraftTargetPair(directHolder)
-            if top then return top, holder end
+local function RecordMastercraftCandidate(candidate, isPrimaryHint)
+    local top, holder = ResolveMastercraftTargetPair(candidate)
+    if not top then return false end
+    CacheMastercraftFrame(top, isPrimaryHint)
+    if holder and holder ~= top then
+        CacheMastercraftFrame(holder, false)
+        if isPrimaryHint or not mcPrimaryHolder then
+            mcPrimaryHolder = holder
         end
-        local okPairs, foundTop, foundHolder = pcall(function()
-            local scanned = 0
-            for k, v in pairs(container) do
-                scanned = scanned + 1
-                if scanned > 600 then break end
-                if type(v) == "table" and not IsOwnOrBlizzardMailFrame(v) then
-                    if k == "mcFrameHolder" or type(rawget(v, "mcFrameHolder")) == "table" then
-                        if FrameTreeHasMastercraftMailText(v, 0) then
-                            local t, h = ResolveMastercraftTargetPair(v)
-                            if t then return t, h end
-                        end
+    elseif isPrimaryHint or not mcPrimaryHolder then
+        mcPrimaryHolder = top
+    end
+    if type(candidate) == "table" and candidate ~= top and candidate ~= holder and SafeHasShowHide(candidate) and not IsOwnOrBlizzardMailFrame(candidate) then
+        CacheMastercraftFrame(candidate, false)
+    end
+    return true
+end
+
+local function NameLooksLikeMcMail(nameStr)
+    if type(nameStr) ~= "string" or nameStr == "" then return false end
+    local low = string.lower(nameStr)
+    local hasBrand = (string.find(low, "mastercraft", 1, true) ~= nil)
+        or (string.find(low, "craftonomics", 1, true) ~= nil)
+        or (string.sub(low, 1, 2) == "mc" and (string.find(low, "mail", 1, true) or string.find(low, "holder", 1, true)))
+    if not hasBrand then return false end
+    return (string.find(low, "mail", 1, true) ~= nil)
+        or (string.find(low, "alt", 1, true) ~= nil)
+        or (string.find(low, "send", 1, true) ~= nil)
+        or (string.find(low, "material", 1, true) ~= nil)
+end
+
+local function InspectContainerForMcMailFrames(container)
+    if not container or type(container) ~= "table" or SafeIsForbidden(container) then return end
+
+    -- Direct .mcFrameHolder or keyed frame references on container
+    local okDH, directHolder = pcall(function() return rawget(container, "mcFrameHolder") end)
+    if okDH and type(directHolder) == "table" and not IsOwnOrBlizzardMailFrame(directHolder) then
+        if FrameTreeHasMastercraftMailText(directHolder, 0, nil, true) then
+            RecordMastercraftCandidate(directHolder, true)
+        end
+    end
+
+    pcall(function()
+        local scanned = 0
+        for k, v in pairs(container) do
+            scanned = scanned + 1
+            if scanned > 600 then break end
+            if type(v) == "table" and not IsOwnOrBlizzardMailFrame(v) then
+                local hasHolderKey = (k == "mcFrameHolder")
+                local okVH, vh = pcall(function() return rawget(v, "mcFrameHolder") end)
+                if hasHolderKey or (okVH and type(vh) == "table") then
+                    if FrameTreeHasMastercraftMailText(v, 0, nil, true) then
+                        RecordMastercraftCandidate(v, true)
                     end
                 end
             end
-            return nil, nil
-        end)
-        if okPairs and foundTop then
-            return foundTop, foundHolder
         end
-    end
+    end)
 
-    if not container.GetChildren then return nil, nil end
-    local okCh, children = pcall(function() return { container:GetChildren() } end)
-    if not okCh or type(children) ~= "table" then return nil, nil end
+    local okCh, children = pcall(function()
+        return container.GetChildren and { container:GetChildren() } or nil
+    end)
+    if not okCh or type(children) ~= "table" then return end
 
-    -- Pass 1: Prefer frames exposing .mcFrameHolder (Mastercraft/UI/Style.lua) whose title matches "Send materials to an alt"
     for _, ch in ipairs(children) do
-        if type(ch) == "table" and not IsOwnOrBlizzardMailFrame(ch) then
-            if type(ch.mcFrameHolder) == "table" and FrameTreeHasMastercraftMailText(ch, 0) then
-                local top, holder = ResolveMastercraftTargetPair(ch)
-                if top then return top, holder end
+        if type(ch) == "table" and not IsOwnOrBlizzardMailFrame(ch) and SafeHasShowHide(ch) then
+            local okH, chHolder = pcall(function() return ch.mcFrameHolder end)
+            local hasHolder = (okH and type(chHolder) == "table")
+            local anchoredToMail = (container == _G.MailFrame or container == _G.SendMailFrame or container == _G.InboxFrame)
+                or IsAnchoredToMailFrame(ch)
+            local nm = SafeGetName(ch)
+            if hasHolder and FrameTreeHasMastercraftMailText(ch, 0, nil, true) then
+                RecordMastercraftCandidate(ch, true)
+            elseif FrameTreeHasMastercraftMailText(ch, 0, nil, anchoredToMail) then
+                RecordMastercraftCandidate(ch, hasHolder or anchoredToMail)
+            elseif anchoredToMail and (hasHolder or NameLooksLikeMcMail(nm)) then
+                RecordMastercraftCandidate(ch, true)
             end
         end
     end
-
-    -- Pass 2: Any child frame under container containing "Send materials to an alt" (including nested mcFrameHolder)
-    for _, ch in ipairs(children) do
-        if type(ch) == "table" and not IsOwnOrBlizzardMailFrame(ch) and ch.Show and ch.Hide then
-            if FrameTreeHasMastercraftMailText(ch, 0) then
-                local top, holder = ResolveMastercraftTargetPair(ch)
-                if top then return top, holder end
-            end
-        end
-    end
-
-    return nil, nil
 end
 
-local function FindMastercraftMailFrame(forceRescan)
-    if not forceRescan and type(mcCachedMailFrame) == "table" and mcCachedMailFrame.Show and mcCachedMailFrame.Hide then
-        return mcCachedMailFrame, mcCachedHolder or mcCachedMailFrame
-    end
+local function WalkAddonTableForMcMailFrames(tbl, depth, visited, budget)
+    if type(tbl) ~= "table" or SafeIsForbidden(tbl) then return end
+    depth = depth or 0
+    if depth > 4 or visited[tbl] or budget.count >= 800 then return end
+    visited[tbl] = true
 
-    -- 1. Scan UIParent, MailFrame, SendMailFrame, and InboxFrame children for .mcFrameHolder / "Send materials to an alt"
-    for _, parentFrame in ipairs({ _G.UIParent, _G.MailFrame, _G.SendMailFrame, _G.InboxFrame }) do
-        if parentFrame then
-            local top, holder = InspectContainerForMcMailFrame(parentFrame)
-            if top then
-                mcCachedMailFrame = top
-                mcCachedHolder = holder or top
-                return mcCachedMailFrame, mcCachedHolder
-            end
-        end
-    end
-
-    -- 2. Check Mastercraft / MasterCrafter addon table fields (including nested .mcFrameHolder)
-    local MC = rawget(_G, "Mastercraft") or rawget(_G, "MasterCraft") or rawget(_G, "MasterCrafter")
-    if type(MC) == "table" then
-        for _, field in ipairs({ "mcFrameHolder", "mailFrame", "MailFrame", "sendFrame", "SendFrame", "mailingFrame", "MailingFrame", "altMailFrame", "AltMailFrame", "sendMaterialsFrame", "SendMaterialsFrame" }) do
-            local obj = MC[field]
-            if type(obj) == "table" then
-                local top, holder = ResolveMastercraftTargetPair(obj)
-                if top and (field ~= "mcFrameHolder" or FrameTreeHasMastercraftMailText(top, 0)) then
-                    mcCachedMailFrame = top
-                    mcCachedHolder = holder or top
-                    return mcCachedMailFrame, mcCachedHolder
+    pcall(function()
+        for k, v in pairs(tbl) do
+            budget.count = budget.count + 1
+            if budget.count > 800 then break end
+            if type(v) == "table" and not SafeIsForbidden(v) then
+                local kLow = (type(k) == "string") and string.lower(k) or ""
+                local keyIsMailish = (string.find(kLow, "mail", 1, true) ~= nil)
+                    or (string.find(kLow, "alt", 1, true) ~= nil)
+                    or (string.find(kLow, "send", 1, true) ~= nil)
+                    or (kLow == "mcframeholder")
+                local isFrameObj = SafeHasShowHide(v)
+                if isFrameObj and not IsOwnOrBlizzardMailFrame(v) then
+                    local anchored = IsAnchoredToMailFrame(v)
+                    if FrameTreeHasMastercraftMailText(v, 0, nil, keyIsMailish or anchored)
+                        or (keyIsMailish and (kLow ~= "mcframeholder" or anchored)) then
+                        RecordMastercraftCandidate(v, true)
+                    end
+                elseif not isFrameObj and depth < 4 then
+                    if keyIsMailish or kLow == "ui" or kLow == "frames" or kLow == "windows" or kLow == "modules" or kLow == "widgets" or depth == 0 then
+                        WalkAddonTableForMcMailFrames(v, depth + 1, visited, budget)
+                    end
                 end
             end
         end
+    end)
+end
+
+local function ScanAndCacheMastercraftMailFrames(forceRescan)
+    -- Prune any invalid entries from cache
+    if #mcCachedFrames > 0 then
+        local valid = {}
+        mcCachedFrameSet = {}
+        for _, f in ipairs(mcCachedFrames) do
+            if type(f) == "table" and SafeHasShowHide(f) and not IsOwnOrBlizzardMailFrame(f) then
+                mcCachedFrameSet[f] = true
+                table.insert(valid, f)
+            end
+        end
+        mcCachedFrames = valid
+        if mcPrimaryMailFrame and not mcCachedFrameSet[mcPrimaryMailFrame] then
+            mcPrimaryMailFrame = mcCachedFrames[1]
+            mcPrimaryHolder = mcCachedFrames[1]
+        end
     end
 
-    -- 3. Check known global frame names
+    if not forceRescan and #mcCachedFrames > 0 then
+        return mcCachedFrames
+    end
+
+    -- Pass 1: Known global frame names (Mastercraft / MasterCrafter / Craftonomics)
     local knownGlobals = {
-        "MastercraftMailFrame", "MasterCraftMailFrame", "MasterCrafterMailFrame",
-        "MastercraftSendMaterialsFrame", "MasterCraftSendMaterialsFrame", "MasterCrafterSendMaterialsFrame",
-        "MastercraftSendMailFrame", "MasterCraftSendMailFrame", "MasterCrafterSendMailFrame",
-        "MastercraftAltMailFrame", "MasterCraftAltMailFrame", "MasterCrafterAltMailFrame",
-        "MastercraftMailingFrame", "MasterCraftMailingFrame", "MasterCrafterMailingFrame",
-        "Mastercraft_MailFrame", "MasterCrafter_MailFrame", "MCMailFrame", "MC_MailFrame",
+        "MastercraftMailFrame", "MasterCraftMailFrame", "MasterCrafterMailFrame", "CraftonomicsMailFrame",
+        "MastercraftSendMaterialsFrame", "MasterCraftSendMaterialsFrame", "MasterCrafterSendMaterialsFrame", "CraftonomicsSendMaterialsFrame",
+        "MastercraftSendMailFrame", "MasterCraftSendMailFrame", "MasterCrafterSendMailFrame", "CraftonomicsSendMailFrame",
+        "MastercraftAltMailFrame", "MasterCraftAltMailFrame", "MasterCrafterAltMailFrame", "CraftonomicsAltMailFrame",
+        "MastercraftMailingFrame", "MasterCraftMailingFrame", "MasterCrafterMailingFrame", "CraftonomicsMailingFrame",
+        "Mastercraft_MailFrame", "MasterCrafter_MailFrame", "Craftonomics_MailFrame", "MCMailFrame", "MC_MailFrame",
     }
     for _, gName in ipairs(knownGlobals) do
         local fr = rawget(_G, gName)
         if type(fr) == "table" and not IsOwnOrBlizzardMailFrame(fr) then
-            local top, holder = ResolveMastercraftTargetPair(fr)
-            if top then
-                mcCachedMailFrame = top
-                mcCachedHolder = holder or top
-                return mcCachedMailFrame, mcCachedHolder
-            end
+            RecordMastercraftCandidate(fr, true)
         end
     end
 
-    -- 4. Bounded EnumerateFrames fallback for ANY Mastercraft mail side frame (with or without .mcFrameHolder)
-    if EnumerateFrames then
-        local f = EnumerateFrames()
-        local guard = 0
-        local fallbackTop, fallbackHolder = nil, nil
-        while f and guard < 8000 do
-            guard = guard + 1
-            if not IsOwnOrBlizzardMailFrame(f) and f.Show and f.Hide then
-                local hasHolder = (type(f.mcFrameHolder) == "table")
-                local fName = f.GetName and f:GetName()
-                local lowName = (type(fName) == "string") and string.lower(fName) or ""
-                local nameMatchesMcMail = (lowName ~= "" and string.find(lowName, "mastercraft", 1, true)
-                    and (string.find(lowName, "mail", 1, true) or string.find(lowName, "alt", 1, true) or string.find(lowName, "send", 1, true)))
-                if hasHolder and FrameTreeHasMastercraftMailText(f, 0) then
-                    local top, holder = ResolveMastercraftTargetPair(f)
-                    if top then
-                        mcCachedMailFrame = top
-                        mcCachedHolder = holder or top
-                        return mcCachedMailFrame, mcCachedHolder
-                    end
-                elseif not fallbackTop and (nameMatchesMcMail or ((f.IsShown and f:IsShown()) and FrameTreeHasMastercraftMailText(f, 0))) then
-                    local top, holder = ResolveMastercraftTargetPair(f)
-                    if top then
-                        fallbackTop, fallbackHolder = top, holder or top
-                    end
+    -- Pass 2: Addon global tables & AceAddon-3.0 modules (recursive bounded walk)
+    local addonRoots = {}
+    for _, gKey in ipairs({ "Mastercraft", "MasterCraft", "MasterCrafter", "Craftonomics" }) do
+        local tbl = rawget(_G, gKey)
+        if type(tbl) == "table" then
+            table.insert(addonRoots, tbl)
+        end
+    end
+    if type(_G.LibStub) == "function" or (type(_G.LibStub) == "table" and type(_G.LibStub.GetLibrary) == "function") then
+        local okAce, aceAddon = pcall(function() return _G.LibStub("AceAddon-3.0", true) end)
+        if okAce and type(aceAddon) == "table" and type(aceAddon.GetAddon) == "function" then
+            for _, aName in ipairs({ "Mastercraft", "MasterCraft", "MasterCrafter", "Craftonomics" }) do
+                local okA, inst = pcall(aceAddon.GetAddon, aceAddon, aName, true)
+                if okA and type(inst) == "table" then
+                    table.insert(addonRoots, inst)
                 end
             end
-            f = EnumerateFrames(f)
         end
-        if fallbackTop then
-            mcCachedMailFrame = fallbackTop
-            mcCachedHolder = fallbackHolder or fallbackTop
-            return mcCachedMailFrame, mcCachedHolder
+    end
+    local walkedTables = {}
+    local walkBudget = { count = 0 }
+    for _, rootTbl in ipairs(addonRoots) do
+        WalkAddonTableForMcMailFrames(rootTbl, 0, walkedTables, walkBudget)
+    end
+
+    -- Pass 3: Walk UIParent, MailFrame, SendMailFrame, and InboxFrame children & regions
+    for _, parentFrame in ipairs({ _G.MailFrame, _G.SendMailFrame, _G.InboxFrame, _G.UIParent }) do
+        if parentFrame then
+            InspectContainerForMcMailFrames(parentFrame)
         end
     end
 
-    return nil, nil
+    -- Pass 4: Bounded EnumerateFrames fallback (100% forbidden-safe, collects ALL matches)
+    if type(EnumerateFrames) == "function" then
+        local okFirst, f = pcall(EnumerateFrames)
+        local guard = 0
+        while okFirst and f and guard < 10000 do
+            guard = guard + 1
+            if not IsOwnOrBlizzardMailFrame(f) and SafeHasShowHide(f) then
+                local okH, fHolder = pcall(function() return f.mcFrameHolder end)
+                local hasHolder = (okH and type(fHolder) == "table")
+                local fName = SafeGetName(f)
+                local anchoredToMail = IsAnchoredToMailFrame(f)
+                if hasHolder and FrameTreeHasMastercraftMailText(f, 0, nil, true) then
+                    RecordMastercraftCandidate(f, true)
+                elseif NameLooksLikeMcMail(fName) then
+                    RecordMastercraftCandidate(f, true)
+                elseif anchoredToMail and (hasHolder or FrameTreeHasMastercraftMailText(f, 0, nil, true)) then
+                    RecordMastercraftCandidate(f, true)
+                elseif SafeIsShown(f) and FrameTreeHasMastercraftMailText(f, 0, nil, false) then
+                    RecordMastercraftCandidate(f, false)
+                end
+            end
+            local okNext, nextF = pcall(EnumerateFrames, f)
+            if not okNext then break end
+            f = nextF
+        end
+    end
+
+    return mcCachedFrames
 end
 
 local function EnforceHideMcFrame(frame)
     if mcSuppressInFlight then return end
-    if not IsMastercraftSuppressEnabled() or manualOverrideShown then return end
-    if type(frame) ~= "table" or IsOwnOrBlizzardMailFrame(frame) then return end
+    if not IsMastercraftSuppressEnabled() or IsManualOverrideShown() then return end
     mcSuppressInFlight = true
     pcall(function()
-        if frame.IsShown and frame:IsShown() and frame.Hide then
-            frame:Hide()
+        if type(frame) == "table" and not IsOwnOrBlizzardMailFrame(frame) and SafeHasShowHide(frame) then
+            if SafeIsShown(frame) then
+                pcall(frame.Hide, frame)
+            end
         end
-        if mcCachedHolder and mcCachedHolder ~= frame and mcCachedHolder.IsShown and mcCachedHolder:IsShown() and mcCachedHolder.Hide then
-            mcCachedHolder:Hide()
-        end
-        if mcCachedMailFrame and mcCachedMailFrame ~= frame and mcCachedMailFrame.IsShown and mcCachedMailFrame:IsShown() and mcCachedMailFrame.Hide then
-            mcCachedMailFrame:Hide()
+        for _, cached in ipairs(mcCachedFrames) do
+            if type(cached) == "table" and not IsOwnOrBlizzardMailFrame(cached) and SafeHasShowHide(cached) then
+                if SafeIsShown(cached) then
+                    pcall(cached.Hide, cached)
+                end
+            end
         end
     end)
     mcSuppressInFlight = false
 end
 
 local function HookSingleMcFrame(targetFrame)
-    if type(targetFrame) ~= "table" or IsOwnOrBlizzardMailFrame(targetFrame) then
+    if type(targetFrame) ~= "table" or IsOwnOrBlizzardMailFrame(targetFrame) or not SafeHasShowHide(targetFrame) then
         return
     end
     if not mcHookedFrames[targetFrame] and type(targetFrame.HookScript) == "function" then
@@ -813,9 +1124,18 @@ local function HookSingleMcFrame(targetFrame)
         pcall(targetFrame.HookScript, targetFrame, "OnShow", function(self)
             EnforceHideMcFrame(self)
         end)
-        pcall(targetFrame.HookScript, targetFrame, "OnHide", function(self)
-            if not mcSuppressInFlight and self == mcCachedMailFrame then
-                manualOverrideShown = false
+        pcall(targetFrame.HookScript, targetFrame, "OnHide", function()
+            if mcSuppressInFlight then return end
+            -- Only clear manual override once all matched Mastercraft mail frames are closed
+            local anyStillShown = false
+            for _, cf in ipairs(mcCachedFrames) do
+                if SafeIsShown(cf) then
+                    anyStillShown = true
+                    break
+                end
+            end
+            if not anyStillShown then
+                SetManualOverrideShown(false)
             end
         end)
     end
@@ -834,27 +1154,37 @@ local function HookSingleMcFrame(targetFrame)
             end)
         end
     end
+    -- If Mastercraft calls SetScript("OnShow", ...) after we hooked it, re-attach our OnShow post-hook safely
+    if not mcSetScriptHooked[targetFrame] and type(hooksecurefunc) == "function" and type(targetFrame.SetScript) == "function" then
+        mcSetScriptHooked[targetFrame] = true
+        pcall(hooksecurefunc, targetFrame, "SetScript", function(self, scriptType)
+            if scriptType == "OnShow" and not mcRehookingOnShow[self] and type(self.HookScript) == "function" then
+                mcRehookingOnShow[self] = true
+                pcall(self.HookScript, self, "OnShow", function(s)
+                    EnforceHideMcFrame(s)
+                end)
+                mcRehookingOnShow[self] = false
+            end
+        end)
+    end
 end
 
 local function HookAndSuppressMastercraftMailFrame(forceRescan)
-    local top, holder = FindMastercraftMailFrame(forceRescan)
-    if not top and not forceRescan then
-        top, holder = FindMastercraftMailFrame(true)
+    local frames = ScanAndCacheMastercraftMailFrames(forceRescan)
+    if #frames == 0 and not forceRescan then
+        frames = ScanAndCacheMastercraftMailFrames(true)
     end
-    if not top then return nil, nil end
+    if #frames == 0 then return nil, nil end
 
-    HookSingleMcFrame(top)
-    if holder and holder ~= top then
-        HookSingleMcFrame(holder)
+    for _, fr in ipairs(frames) do
+        HookSingleMcFrame(fr)
     end
 
-    if IsMastercraftSuppressEnabled() and not manualOverrideShown then
-        EnforceHideMcFrame(top)
-        if holder and holder ~= top then
-            EnforceHideMcFrame(holder)
-        end
+    if IsMastercraftSuppressEnabled() and not IsManualOverrideShown() then
+        EnforceHideMcFrame(mcPrimaryMailFrame or frames[1])
     end
-    return top, holder
+
+    return mcPrimaryMailFrame or frames[1], mcPrimaryHolder or mcPrimaryMailFrame or frames[1]
 end
 
 local function RefreshMcSuppressButtonLabel()
@@ -870,16 +1200,31 @@ local function RefreshMcSuppressButtonLabel()
         fs:SetJustifyH("CENTER")
         if fs.SetWordWrap then fs:SetWordWrap(false) end
         if fs.SetMaxLines then fs:SetMaxLines(1) end
+        local sw = fs.GetStringWidth and fs:GetStringWidth() or 0
+        if type(sw) == "number" and sw > 0 then
+            local needed = math.max(134, math.ceil(sw + 22))
+            if sb.GetWidth and sb:GetWidth() < needed then
+                sb:SetWidth(needed)
+            end
+            local bar = _G.WOWEngineMailActionBar
+            if bar and bar.GetWidth and bar.SetWidth then
+                local minBarW = 134 + needed + 16
+                if bar:GetWidth() < minBarW then
+                    bar:SetWidth(minBarW)
+                end
+            end
+        end
     end
 end
 
 function NS:SuppressMastercraftMailPopup(forceRescan, scheduleFollowups)
-    if not IsMastercraftSuppressEnabled() or manualOverrideShown then return false end
+    if not IsMastercraftSuppressEnabled() or IsManualOverrideShown() then return false end
     pcall(HookAndSuppressMastercraftMailFrame, forceRescan ~= false)
     if scheduleFollowups and C_Timer and C_Timer.After then
-        for _, delay in ipairs({ 0.05, 0.25 }) do
+        for _, delay in ipairs({ 0.05, 0.20, 0.50 }) do
             C_Timer.After(delay, function()
-                if IsMastercraftSuppressEnabled() and not manualOverrideShown then
+                if IsMastercraftSuppressEnabled() and not IsManualOverrideShown()
+                    and (_G.MailFrame and _G.MailFrame:IsShown()) then
                     pcall(HookAndSuppressMastercraftMailFrame, true)
                 end
             end)
@@ -894,14 +1239,14 @@ function NS:ApplyMastercraftSuppression(enabledOpt)
         WOWEngineDB.suppressMastercraftMailPopup = (enabledOpt == true)
     end
     if IsMastercraftSuppressEnabled() then
-        manualOverrideShown = false
+        SetManualOverrideShown(false)
         NS:SuppressMastercraftMailPopup(true, true)
     end
     RefreshMcSuppressButtonLabel()
 end
 
 function NS:ToggleMastercraftMailPopup()
-    local top, holder = HookAndSuppressMastercraftMailFrame(mcCachedMailFrame == nil)
+    local top, holder = HookAndSuppressMastercraftMailFrame(#mcCachedFrames == 0)
     if not top then
         top, holder = HookAndSuppressMastercraftMailFrame(true)
     end
@@ -909,23 +1254,37 @@ function NS:ToggleMastercraftMailPopup()
         if C and C.IsMastercraftAvailable and not C.IsMastercraftAvailable() then
             NS:Print("|cffff9900Mastercraft is not loaded.|r Enable Mastercraft to use its 'Send materials to an alt' window.")
         else
-            NS:Print("|cffff9900Mastercraft's 'Send materials to an alt' window (mcFrameHolder) was not found.|r Open the mailbox with reagents needed by an alt first.")
+            NS:Print("|cffff9900Mastercraft's 'Send materials to an alt' window was not found.|r Open the mailbox with reagents needed by an alt first.")
         end
         return
     end
 
-    local isVisible = (top.IsShown and top:IsShown()) or (holder and holder ~= top and holder.IsShown and holder:IsShown())
+    local isVisible = false
+    for _, fr in ipairs(mcCachedFrames) do
+        if SafeIsShown(fr) then
+            isVisible = true
+            break
+        end
+    end
     if isVisible then
-        manualOverrideShown = false
+        SetManualOverrideShown(false)
         mcSuppressInFlight = true
-        if holder and holder ~= top then pcall(holder.Hide, holder) end
-        pcall(top.Hide, top)
+        for _, fr in ipairs(mcCachedFrames) do
+            if SafeHasShowHide(fr) and SafeIsShown(fr) then
+                pcall(fr.Hide, fr)
+            end
+        end
         mcSuppressInFlight = false
         NS:Print("|cffffd100Mastercraft Mail window hidden.|r")
     else
-        manualOverrideShown = true
+        SetManualOverrideShown(true)
         pcall(top.Show, top)
         if holder and holder ~= top then pcall(holder.Show, holder) end
+        for _, fr in ipairs(mcCachedFrames) do
+            if fr ~= top and fr ~= holder and SafeHasShowHide(fr) then
+                pcall(fr.Show, fr)
+            end
+        end
         if top.Raise then pcall(top.Raise, top) end
         NS:Print("|cff00ff00Mastercraft Mail window opened|r (auto-hide bypassed until you close it or leave the mailbox).")
     end
@@ -966,6 +1325,49 @@ local function AnchorMailActionBar(bar)
     local baseLevel = (mf and mf.GetFrameLevel and mf:GetFrameLevel())
         or (smf.GetFrameLevel and smf:GetFrameLevel()) or 10
     bar:SetFrameLevel(math.max(baseLevel + 10, 40))
+end
+
+local function EnsureBlizzardMailHooks()
+    if not mcMailFrameHooked and _G.MailFrame and type(_G.MailFrame.HookScript) == "function" then
+        mcMailFrameHooked = true
+        pcall(_G.MailFrame.HookScript, _G.MailFrame, "OnShow", function()
+            NS:SuppressMastercraftMailPopup(true, true)
+        end)
+        if _G.InboxFrame and type(_G.InboxFrame.HookScript) == "function" then
+            pcall(_G.InboxFrame.HookScript, _G.InboxFrame, "OnShow", function()
+                NS:SuppressMastercraftMailPopup(#mcCachedFrames == 0, false)
+            end)
+        end
+        if _G.MailFrameTab2 and type(_G.MailFrameTab2.HookScript) == "function" then
+            pcall(_G.MailFrameTab2.HookScript, _G.MailFrameTab2, "OnClick", function()
+                NS:SuppressMastercraftMailPopup(true, true)
+            end)
+        end
+        if type(hooksecurefunc) == "function" and type(_G.MailFrameTab_OnClick) == "function" then
+            pcall(hooksecurefunc, "MailFrameTab_OnClick", function(_, tabID)
+                if tonumber(tabID) == 2 or (_G.SendMailFrame and _G.SendMailFrame:IsShown()) then
+                    NS:SuppressMastercraftMailPopup(true, true)
+                end
+            end)
+        end
+    end
+    local smf = _G.SendMailFrame
+    if not mailBarHooked and smf and type(smf.HookScript) == "function" then
+        mailBarHooked = true
+        pcall(smf.HookScript, smf, "OnShow", function()
+            if _G.WOWEngineMailActionBar then
+                AnchorMailActionBar(_G.WOWEngineMailActionBar)
+                RefreshMcSuppressButtonLabel()
+                _G.WOWEngineMailActionBar:Show()
+            end
+            NS:SuppressMastercraftMailPopup(true, true)
+        end)
+        pcall(smf.HookScript, smf, "OnHide", function()
+            if _G.WOWEngineMailActionBar then
+                _G.WOWEngineMailActionBar:Hide()
+            end
+        end)
+    end
 end
 
 local function EnsureMailButtons()
@@ -1155,46 +1557,7 @@ local function EnsureMailButtons()
     mcSuppressBtn:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 5)
     RefreshMcSuppressButtonLabel()
 
-    if not mailBarHooked and smf.HookScript then
-        mailBarHooked = true
-        pcall(smf.HookScript, smf, "OnShow", function()
-            if _G.WOWEngineMailActionBar then
-                AnchorMailActionBar(_G.WOWEngineMailActionBar)
-                RefreshMcSuppressButtonLabel()
-                _G.WOWEngineMailActionBar:Show()
-            end
-            NS:SuppressMastercraftMailPopup(true, true)
-        end)
-        pcall(smf.HookScript, smf, "OnHide", function()
-            if _G.WOWEngineMailActionBar then
-                _G.WOWEngineMailActionBar:Hide()
-            end
-        end)
-    end
-
-    if not mcMailFrameHooked and _G.MailFrame and type(_G.MailFrame.HookScript) == "function" then
-        mcMailFrameHooked = true
-        pcall(_G.MailFrame.HookScript, _G.MailFrame, "OnShow", function()
-            NS:SuppressMastercraftMailPopup(true, true)
-        end)
-        if _G.InboxFrame and type(_G.InboxFrame.HookScript) == "function" then
-            pcall(_G.InboxFrame.HookScript, _G.InboxFrame, "OnShow", function()
-                NS:SuppressMastercraftMailPopup(mcCachedMailFrame == nil, false)
-            end)
-        end
-        if _G.MailFrameTab2 and type(_G.MailFrameTab2.HookScript) == "function" then
-            pcall(_G.MailFrameTab2.HookScript, _G.MailFrameTab2, "OnClick", function()
-                NS:SuppressMastercraftMailPopup(true, true)
-            end)
-        end
-        if type(hooksecurefunc) == "function" and type(_G.MailFrameTab_OnClick) == "function" then
-            pcall(hooksecurefunc, "MailFrameTab_OnClick", function(_, tabID)
-                if tonumber(tabID) == 2 or (_G.SendMailFrame and _G.SendMailFrame:IsShown()) then
-                    NS:SuppressMastercraftMailPopup(true, true)
-                end
-            end)
-        end
-    end
+    EnsureBlizzardMailHooks()
 
     if smf:IsShown() then
         bar:Show()
@@ -1204,6 +1567,7 @@ local function EnsureMailButtons()
 end
 
 local btnHook = CreateFrame("Frame")
+pcall(btnHook.RegisterEvent, btnHook, "ADDON_LOADED")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_SHOW")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_INBOX_UPDATE")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_SEND_INFO_UPDATE")
@@ -1212,20 +1576,30 @@ pcall(btnHook.RegisterEvent, btnHook, "MAIL_CLOSED")
 pcall(btnHook.RegisterEvent, btnHook, "BAG_UPDATE")
 pcall(btnHook.RegisterEvent, btnHook, "BAG_UPDATE_DELAYED")
 pcall(btnHook.RegisterEvent, btnHook, "PLAYER_ENTERING_WORLD")
-btnHook:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_ENTERING_WORLD" then
-        manualOverrideShown = false
+btnHook:SetScript("OnEvent", function(_, event, arg1)
+    if event == "ADDON_LOADED" then
+        if arg1 == addonName then
+            RefreshMcSuppressButtonLabel()
+            pcall(EnsureBlizzardMailHooks)
+        end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        SetManualOverrideShown(false)
+        pcall(EnsureBlizzardMailHooks)
+        RefreshMcSuppressButtonLabel()
         if IsMastercraftSuppressEnabled() then
             pcall(HookAndSuppressMastercraftMailFrame, true)
         end
     elseif event == "MAIL_CLOSED" then
-        manualOverrideShown = false
+        SetManualOverrideShown(false)
         if _G.WOWEngineMailActionBar then
             _G.WOWEngineMailActionBar:Hide()
         end
     elseif event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" then
-        if IsMastercraftSuppressEnabled() and not manualOverrideShown and _G.MailFrame and _G.MailFrame:IsShown() then
-            NS:SuppressMastercraftMailPopup(mcCachedMailFrame == nil, false)
+        if IsMastercraftSuppressEnabled() and not IsManualOverrideShown() and _G.MailFrame and _G.MailFrame:IsShown() then
+            local now = (GetTime and GetTime()) or 0
+            local needRescan = (#mcCachedFrames == 0) or ((now - mcLastBagRescanTime) >= 0.20)
+            if needRescan then mcLastBagRescanTime = now end
+            NS:SuppressMastercraftMailPopup(needRescan, false)
         end
     elseif event == "MAIL_SEND_INFO_UPDATE" then
         if _G.MailFrame and _G.MailFrame:IsShown() then
@@ -1233,17 +1607,18 @@ btnHook:SetScript("OnEvent", function(_, event)
         end
     elseif event == "MAIL_INBOX_UPDATE" or event == "MAIL_SEND_SUCCESS" then
         if _G.MailFrame and _G.MailFrame:IsShown() then
-            NS:SuppressMastercraftMailPopup(mcCachedMailFrame == nil, false)
+            NS:SuppressMastercraftMailPopup(true, false)
         end
-    else
-        manualOverrideShown = false
+    elseif event == "MAIL_SHOW" then
+        SetManualOverrideShown(false)
+        pcall(EnsureBlizzardMailHooks)
         pcall(EnsureMailButtons)
         NS:SuppressMastercraftMailPopup(true, false)
-        -- Catch Mastercraft mcFrameHolder popups created/shown asynchronously right after MAIL_SHOW
+        -- Catch Mastercraft side panels created/shown lazily right after MAIL_SHOW
         if C_Timer and C_Timer.After then
-            for _, delay in ipairs({ 0.05, 0.25, 0.5, 1.0 }) do
+            for _, delay in ipairs({ 0.05, 0.20, 0.50, 1.00 }) do
                 C_Timer.After(delay, function()
-                    if IsMastercraftSuppressEnabled() and _G.MailFrame and _G.MailFrame:IsShown() and not manualOverrideShown then
+                    if IsMastercraftSuppressEnabled() and _G.MailFrame and _G.MailFrame:IsShown() and not IsManualOverrideShown() then
                         pcall(HookAndSuppressMastercraftMailFrame, true)
                     end
                 end)
