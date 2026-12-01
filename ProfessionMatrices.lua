@@ -5384,6 +5384,22 @@ local function IsBoERecipeCandidate(rec)
     return true
 end
 
+local AH_SCAN_MAX_AGE_SEC = (C and C.AH_SCAN_MAX_AGE_SECONDS) or 86400
+
+local function FormatScanAgeCompact(ageSec)
+    local s = tonumber(ageSec)
+    if not s or s < 0 then return nil end
+    if s < 60 then
+        return "<1m ago"
+    elseif s < 3600 then
+        return string.format("%dm ago", math.floor(s / 60))
+    elseif s < 86400 then
+        return string.format("%dh ago", math.floor(s / 3600))
+    else
+        return string.format("%dd ago", math.floor(s / 86400))
+    end
+end
+
 function PM:BuildBoEResaleCatalog()
     local _, faction = NS:GetContextKeys()
     local out = {}
@@ -5399,13 +5415,27 @@ function PM:BuildBoEResaleCatalog()
         seen[key] = true
 
         local vendorCopper, isEstCost = EstimateVendorBuyCopper(idNum, entry.costCopper or entry.vendorCost, entry.reqSkill)
-        local ahPrice, listedCount, hasScan = nil, nil, false
-        if idNum and C and type(C.GetAuctionatorItemPrice) == "function" then
-            ahPrice, listedCount, hasScan = C.GetAuctionatorItemPrice(idNum, nil)
+        local ahPrice, listedCount, hasFreshScan, isStaleScan, scanAgeSec, ahSource = nil, nil, false, false, nil, nil
+        if idNum and C and type(C.GetAuctionHouseItemData) == "function" then
+            local okAH, ahData = pcall(C.GetAuctionHouseItemData, idNum, nil, AH_SCAN_MAX_AGE_SEC)
+            if okAH and type(ahData) == "table" then
+                scanAgeSec = ahData.ageSeconds
+                ahSource = ahData.source
+                if ahData.isFresh == true and type(ahData.price) == "number" and ahData.price > 0
+                    and type(ahData.ageSeconds) == "number" and ahData.ageSeconds < AH_SCAN_MAX_AGE_SEC then
+                    ahPrice = ahData.price
+                    listedCount = ahData.listedCount
+                    hasFreshScan = true
+                elseif ahData.isStale == true then
+                    -- Strictly suppress stale (>= 24h) buyout prices & profits
+                    isStaleScan = true
+                end
+            end
         end
+
         local estProfit = nil
-        if hasScan and type(ahPrice) == "number" and ahPrice > 0 then
-            -- Net resale profit after standard 5% Auction House cut
+        if hasFreshScan and type(ahPrice) == "number" and ahPrice > 0 then
+            -- Net resale profit after standard 5% Auction House cut (fresh <24h data only)
             estProfit = math.floor((ahPrice * 0.95) - vendorCopper)
         end
 
@@ -5425,7 +5455,11 @@ function PM:BuildBoEResaleCatalog()
             isEstCost = isEstCost,
             ahPrice = ahPrice,
             listedCount = listedCount,
-            hasScan = hasScan and true or false,
+            hasScan = hasFreshScan,
+            hasFreshScan = hasFreshScan,
+            isStaleScan = isStaleScan,
+            scanAgeSec = scanAgeSec,
+            ahSource = ahSource,
             estProfit = estProfit,
             note = entry.note,
             sourceType = "Vendor",
@@ -5499,7 +5533,11 @@ function PM:RefreshBoEResaleMatrix()
     if type(f) ~= "table" or not f.scrollChild then return end
 
     local realm, faction = NS:GetContextKeys()
-    local aucLoaded = (C and type(C.IsAuctionatorAvailable) == "function" and C.IsAuctionatorAvailable()) and true or false
+    local realmSummary = (C and type(C.GetAuctionHouseScanFreshnessSummary) == "function")
+        and C.GetAuctionHouseScanFreshnessSummary(AH_SCAN_MAX_AGE_SEC)
+        or { addonLoaded = false, addonLabel = "Auctionator/Auctioneer", isFresh = false, isStale = false }
+    local ahLoaded = realmSummary.addonLoaded and true or false
+
     FitBtnText(f.profBtn, "Prof: " .. tostring(PM.boeResaleProfFilter or "ALL"), 6)
     FitBtnText(f.sortBtn, BOE_RESALE_SORT_LABELS[PM.boeResaleSortMode or "PROFIT"] or "Sort: Est. Profit", 6)
     FitBtnText(f.profitBtn, PM.boeResaleOnlyProfitable and "|cff00ff00Profitable: ON|r" or "Profitable: OFF", 6)
@@ -5509,19 +5547,30 @@ function PM:RefreshBoEResaleMatrix()
 
     local allRows = PM:BuildBoEResaleCatalog()
     local filtered = {}
-    local scannedCount = 0
+    local freshCount = 0
+    local staleCount = 0
     local profitableCount = 0
+    local freshestAgeSec = nil
+    local activeSourceLabel = realmSummary.source or realmSummary.addonLabel or "Auctionator/Auctioneer"
 
     for _, rec in ipairs(allRows) do
-        if rec.hasScan then
-            scannedCount = scannedCount + 1
+        if rec.hasFreshScan then
+            freshCount = freshCount + 1
             if (tonumber(rec.estProfit) or 0) > 0 then
                 profitableCount = profitableCount + 1
             end
+            if type(rec.scanAgeSec) == "number" and ((not freshestAgeSec) or rec.scanAgeSec < freshestAgeSec) then
+                freshestAgeSec = rec.scanAgeSec
+            end
+            if rec.ahSource then
+                activeSourceLabel = rec.ahSource
+            end
+        elseif rec.isStaleScan then
+            staleCount = staleCount + 1
         end
 
         local passProf = (PM.boeResaleProfFilter == "ALL") or (rec.prof == PM.boeResaleProfFilter)
-        local passProfit = (not PM.boeResaleOnlyProfitable) or (rec.hasScan and (tonumber(rec.estProfit) or 0) > 0)
+        local passProfit = (not PM.boeResaleOnlyProfitable) or (rec.hasFreshScan and (tonumber(rec.estProfit) or 0) > 0)
         local passSearch = true
         if needle ~= "" then
             local hay = string.lower(table.concat({
@@ -5542,19 +5591,20 @@ function PM:RefreshBoEResaleMatrix()
     local sortMode = PM.boeResaleSortMode or "PROFIT"
     table.sort(filtered, function(a, b)
         if sortMode == "PROFIT" then
-            if a.hasScan ~= b.hasScan then return a.hasScan end
+            if a.hasFreshScan ~= b.hasFreshScan then return a.hasFreshScan end
             local pa = tonumber(a.estProfit) or -999999999
             local pb = tonumber(b.estProfit) or -999999999
             if pa ~= pb then return pa > pb end
             if a.limited ~= b.limited then return a.limited end
             return string.lower(a.name) < string.lower(b.name)
         elseif sortMode == "AH_PRICE" then
-            if a.hasScan ~= b.hasScan then return a.hasScan end
+            if a.hasFreshScan ~= b.hasFreshScan then return a.hasFreshScan end
             local pa = tonumber(a.ahPrice) or -1
             local pb = tonumber(b.ahPrice) or -1
             if pa ~= pb then return pa > pb end
             return string.lower(a.name) < string.lower(b.name)
         elseif sortMode == "LISTED" then
+            if a.hasFreshScan ~= b.hasFreshScan then return a.hasFreshScan end
             local la = tonumber(a.listedCount) or -1
             local lb = tonumber(b.listedCount) or -1
             if la ~= lb then return la > lb end
@@ -5563,6 +5613,37 @@ function PM:RefreshBoEResaleMatrix()
             return string.lower(a.name) < string.lower(b.name)
         end
     end)
+
+    -- Update prominent 24-hour freshness status banner above the column headers
+    if f.freshBannerTxt then
+        local bannerMsg
+        if freshCount == 0 and (staleCount > 0 or realmSummary.isStale) then
+            bannerMsg = "|cffff6655AH Prices Stale (>24h) — Please refresh Auctionator/Auctioneer at the AH for current prices.|r"
+            if f.freshBannerBg and f.freshBannerBg.SetColorTexture then
+                f.freshBannerBg:SetColorTexture(0.28, 0.08, 0.08, 0.92)
+            end
+        elseif freshCount == 0 then
+            bannerMsg = "|cffffaa44No Fresh AH Scan (<24h) — Please refresh Auctionator/Auctioneer at the AH for current prices.|r"
+            if f.freshBannerBg and f.freshBannerBg.SetColorTexture then
+                f.freshBannerBg:SetColorTexture(0.24, 0.14, 0.04, 0.92)
+            end
+        elseif staleCount > 0 then
+            local ageLabel = FormatScanAgeCompact(freshestAgeSec) or "<24h"
+            bannerMsg = string.format("|cff00ff88AH Fresh (<24h):|r %d priced (%s, %s)  •  |cffff7755%d Stale (>24h) — Refresh Auctionator/Auctioneer at the AH|r",
+                freshCount, tostring(activeSourceLabel), ageLabel, staleCount)
+            if f.freshBannerBg and f.freshBannerBg.SetColorTexture then
+                f.freshBannerBg:SetColorTexture(0.18, 0.14, 0.05, 0.92)
+            end
+        else
+            local ageLabel = FormatScanAgeCompact(freshestAgeSec) or "<24h"
+            bannerMsg = string.format("|cff00ff88AH Scan Fresh (<24h):|r %d/%d BoE recipes priced via |cff88ccff%s|r (freshest: %s) • Click any row to pin vendor.",
+                freshCount, #allRows, tostring(activeSourceLabel), ageLabel)
+            if f.freshBannerBg and f.freshBannerBg.SetColorTexture then
+                f.freshBannerBg:SetColorTexture(0.05, 0.18, 0.12, 0.92)
+            end
+        end
+        f.freshBannerTxt:SetText(bannerMsg)
+    end
 
     local child = f.scrollChild
     local spec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
@@ -5576,7 +5657,7 @@ function PM:RefreshBoEResaleMatrix()
         local row = f.rows[rowUsed]
         if not row then
             row = CreateFrame("Button", nil, child)
-            row:SetSize(802, 30)
+            row:SetSize(834, 30)
             local bg = row:CreateTexture(nil, "BACKGROUND")
             bg:SetAllPoints(row)
             row.bg = bg
@@ -5591,55 +5672,72 @@ function PM:RefreshBoEResaleMatrix()
 
             local rName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             rName:SetPoint("LEFT", row, "LEFT", 6, 0)
-            rName:SetSize(272, 24)
+            rName:SetSize(250, 24)
             rName:SetJustifyH("LEFT")
             if rName.SetWordWrap then rName:SetWordWrap(false) end
             SafeSetMaxLines(rName, 1)
             row.rName = rName
 
             local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rProf:SetPoint("LEFT", row, "LEFT", 282, 0)
-            rProf:SetSize(82, 24)
+            rProf:SetPoint("LEFT", row, "LEFT", 260, 0)
+            rProf:SetSize(76, 24)
             rProf:SetJustifyH("LEFT")
             if rProf.SetWordWrap then rProf:SetWordWrap(false) end
             SafeSetMaxLines(rProf, 1)
             row.rProf = rProf
 
             local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rZone:SetPoint("LEFT", row, "LEFT", 368, 0)
-            rZone:SetSize(124, 24)
+            rZone:SetPoint("LEFT", row, "LEFT", 340, 0)
+            rZone:SetSize(114, 24)
             rZone:SetJustifyH("LEFT")
             if rZone.SetWordWrap then rZone:SetWordWrap(false) end
             SafeSetMaxLines(rZone, 1)
             row.rZone = rZone
 
             local rBuy = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rBuy:SetPoint("LEFT", row, "LEFT", 496, 0)
-            rBuy:SetSize(74, 24)
+            rBuy:SetPoint("LEFT", row, "LEFT", 458, 0)
+            rBuy:SetSize(68, 24)
             rBuy:SetJustifyH("RIGHT")
             if rBuy.SetWordWrap then rBuy:SetWordWrap(false) end
             row.rBuy = rBuy
 
             local rAH = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rAH:SetPoint("LEFT", row, "LEFT", 574, 0)
-            rAH:SetSize(84, 24)
+            rAH:SetPoint("LEFT", row, "LEFT", 530, 0)
+            rAH:SetSize(80, 24)
             rAH:SetJustifyH("RIGHT")
             if rAH.SetWordWrap then rAH:SetWordWrap(false) end
             row.rAH = rAH
 
             local rProfit = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rProfit:SetPoint("LEFT", row, "LEFT", 662, 0)
-            rProfit:SetSize(84, 24)
+            rProfit:SetPoint("LEFT", row, "LEFT", 614, 0)
+            rProfit:SetSize(80, 24)
             rProfit:SetJustifyH("RIGHT")
             if rProfit.SetWordWrap then rProfit:SetWordWrap(false) end
             row.rProfit = rProfit
 
             local rListed = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            rListed:SetPoint("LEFT", row, "LEFT", 750, 0)
-            rListed:SetSize(46, 24)
+            rListed:SetPoint("LEFT", row, "LEFT", 698, 0)
+            rListed:SetSize(44, 24)
             rListed:SetJustifyH("CENTER")
             if rListed.SetWordWrap then rListed:SetWordWrap(false) end
             row.rListed = rListed
+
+            local rAge = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rAge:SetPoint("LEFT", row, "LEFT", 746, 0)
+            rAge:SetSize(80, 24)
+            rAge:SetJustifyH("RIGHT")
+            if rAge.SetWordWrap then rAge:SetWordWrap(false) end
+            row.rAge = rAge
+
+            -- Pooled stale/missing prompt spanning AH Price..Age so zero stale buyout/profit values ever show
+            local rStalePrompt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rStalePrompt:SetPoint("LEFT", row, "LEFT", 530, 0)
+            rStalePrompt:SetSize(296, 24)
+            rStalePrompt:SetJustifyH("RIGHT")
+            if rStalePrompt.SetWordWrap then rStalePrompt:SetWordWrap(false) end
+            SafeSetMaxLines(rStalePrompt, 1)
+            rStalePrompt:Hide()
+            row.rStalePrompt = rStalePrompt
 
             row:SetScript("OnClick", function(self)
                 if self._rec then
@@ -5661,13 +5759,22 @@ function PM:RefreshBoEResaleMatrix()
                 GameTooltip:AddLine(string.format("Profession: %s (Req %d)%s",
                     tostring(d.prof), tonumber(d.reqSkill) or 0, d.limited and " • |cffff9900Limited Stock|r" or ""), 0.8, 0.85, 0.9, true)
                 GameTooltip:AddLine("Vendor Buy: " .. FormatResaleCopper(d.vendorCopper, false) .. (d.isEstCost and " |cff888888(est.)|r" or ""), 1, 1, 1, true)
-                if d.hasScan then
-                    GameTooltip:AddLine("Auctionator Price: " .. FormatResaleCopper(d.ahPrice, false), 1, 1, 1, true)
+                if d.hasFreshScan then
+                    local srcTag = d.ahSource or "Auctionator"
+                    local ageStr = FormatScanAgeCompact(d.scanAgeSec) or "<24h"
+                    GameTooltip:AddLine(srcTag .. " Price: " .. FormatResaleCopper(d.ahPrice, false), 1, 1, 1, true)
                     GameTooltip:AddLine("Est. Profit (after 5% AH cut): " .. FormatResaleCopper(d.estProfit, true), 1, 1, 1, true)
                     local lStr = (d.listedCount ~= nil) and (tostring(d.listedCount) .. " listed in last scan") or "Listed count unavailable"
                     GameTooltip:AddLine("Last Listed Count: |cff88ccff" .. lStr .. "|r", 0.85, 0.9, 1, true)
+                    GameTooltip:AddLine("Scan Age: |cff00ff88" .. ageStr .. " (Fresh <24h)|r", 0.7, 1, 0.75, true)
+                elseif d.isStaleScan then
+                    local oldAge = FormatScanAgeCompact(d.scanAgeSec) or ">24h"
+                    GameTooltip:AddLine("|cffff6655AH Prices Stale (" .. oldAge .. " — >24h limit)|r", 1, 0.4, 0.35, true)
+                    GameTooltip:AddLine("Stale buyout prices and profit calculations are hidden.", 0.85, 0.85, 0.85, true)
+                    GameTooltip:AddLine("Please refresh Auctionator/Auctioneer at the AH for current prices.", 1, 0.82, 0.3, true)
                 else
-                    GameTooltip:AddLine("Auctionator Scan: |cffaaaaaaNo local scan data for this recipe yet.|r", 0.7, 0.7, 0.7, true)
+                    GameTooltip:AddLine("|cffffaa44No Fresh AH Scan (<24h)|r", 1, 0.7, 0.3, true)
+                    GameTooltip:AddLine("Please refresh Auctionator/Auctioneer at the AH for current prices.", 0.85, 0.85, 0.85, true)
                 end
                 GameTooltip:AddLine("Click row to place a Map Pin on this vendor.", 0.4, 0.95, 1, true)
                 GameTooltip:Show()
@@ -5693,14 +5800,25 @@ function PM:RefreshBoEResaleMatrix()
         row.rProf:SetText("|cff88ccff" .. tostring(rec.prof) .. "|r")
         row.rZone:SetText("|cffcccccc" .. tostring(rec.zone) .. "|r")
         row.rBuy:SetText(FormatResaleCopper(rec.vendorCopper, false))
-        if rec.hasScan then
+        if rec.hasFreshScan then
+            row.rStalePrompt:Hide()
+            row.rAH:Show()
+            row.rProfit:Show()
+            row.rListed:Show()
+            row.rAge:Show()
             row.rAH:SetText(FormatResaleCopper(rec.ahPrice, false))
             row.rProfit:SetText(FormatResaleCopper(rec.estProfit, true))
             row.rListed:SetText(rec.listedCount ~= nil and ("|cff88ccff" .. tostring(rec.listedCount) .. "x|r") or "|cff777777--|r")
+            row.rAge:SetText("|cff00ff88" .. tostring(FormatScanAgeCompact(rec.scanAgeSec) or "<1h ago") .. "|r")
         else
-            row.rAH:SetText("|cff888888No Scan|r")
-            row.rProfit:SetText("|cff888888No Scan|r")
-            row.rListed:SetText("|cff666666--|r")
+            -- Strictly hide buyout/profit/listed/age cells so stale prices are NEVER displayed
+            row.rAH:Hide()
+            row.rProfit:Hide()
+            row.rListed:Hide()
+            row.rAge:Hide()
+            local promptCol = rec.isStaleScan and "|cffff7755" or "|cffffaa44"
+            row.rStalePrompt:SetText(promptCol .. "Refresh Auctionator/Auctioneer (<24h)|r")
+            row.rStalePrompt:Show()
         end
 
         row:Show()
@@ -5711,9 +5829,9 @@ function PM:RefreshBoEResaleMatrix()
         f.rows[i]:Hide()
     end
 
-    local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 330
-    if viewH < 200 then viewH = 330 end
-    child:SetSize(798, math.max(viewH, curY + 42))
+    local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 320
+    if viewH < 200 then viewH = 320 end
+    child:SetSize(834, math.max(viewH, curY + 42))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
     end
@@ -5724,11 +5842,18 @@ function PM:RefreshBoEResaleMatrix()
         end
     end
 
-    local aucStatus = aucLoaded
-        and string.format("|cff00ff88Auctionator Ready|r (%d/%d scanned)", scannedCount, #allRows)
-        or "|cffffaa44No Auctionator Scan Data|r (manual AH scan updates prices)"
-    f.subtitle:SetText(string.format("%s (%s) — Strictly BoE Vendor Recipes & Manuals • %s • Click any row to pin vendor.", tostring(realm), tostring(faction), aucStatus))
-    f.footTxt:SetText(string.format("|cff00aeff%d BoE Recipes|r • |cff00ff88%d Profitable|r • Showing %d", #allRows, profitableCount, rowUsed))
+    local aucStatus
+    if freshCount > 0 then
+        aucStatus = string.format("|cff00ff88%s Fresh (<24h)|r (%d/%d priced)", tostring(activeSourceLabel), freshCount, #allRows)
+    elseif staleCount > 0 or realmSummary.isStale then
+        aucStatus = "|cffff6655AH Prices Stale (>24h) — Refresh at AH|r"
+    elseif ahLoaded then
+        aucStatus = "|cffffaa44No Fresh Scan (<24h) — Refresh at AH|r"
+    else
+        aucStatus = "|cffffaa44No Auctionator/Auctioneer Scan (<24h)|r"
+    end
+    f.subtitle:SetText(string.format("%s (%s) — Strictly BoE Vendor Recipes & Manuals • %s • Click row to pin.", tostring(realm), tostring(faction), aucStatus))
+    f.footTxt:SetText(string.format("|cff00aeff%d BoE|r • |cff00ff88%d Fresh|r • |cffff7755%d Stale|r • |cff00ff88%d Profitable|r", #allRows, freshCount, staleCount, profitableCount))
 end
 
 function PM:OpenBoEResaleMatrix()
@@ -5739,7 +5864,7 @@ function PM:OpenBoEResaleMatrix()
     if not PM.boeResaleFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineBoEResaleMatrixFrame", UIParent, template)
-        f:SetSize(860, 540)
+        f:SetSize(896, 566)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 14)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(126)
@@ -5785,9 +5910,9 @@ function PM:OpenBoEResaleMatrix()
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
         if type(StyleThickOutlineTitle) == "function" then
-            StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623BoE Recipe Resale Matrix (Auctionator)|r")
+            StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623BoE Recipe Resale Matrix (Auctionator / Auctioneer)|r")
         else
-            title:SetText("|cff00aeffWOWEngine|r |cffffd100BoE Recipe Resale Matrix (Auctionator)|r")
+            title:SetText("|cff00aeffWOWEngine|r |cffffd100BoE Recipe Resale Matrix (Auctionator / Auctioneer)|r")
         end
 
         local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -5836,7 +5961,7 @@ function PM:OpenBoEResaleMatrix()
         f.profitBtn = profitBtn
 
         local searchBox = CreateFrame("EditBox", "WOWEngineBoEResaleSearchBox", f, "InputBoxTemplate")
-        searchBox:SetSize(188, 20)
+        searchBox:SetSize(218, 20)
         searchBox:SetPoint("LEFT", profitBtn, "RIGHT", 12, 0)
         searchBox:SetAutoFocus(false)
         searchBox:SetText("")
@@ -5848,17 +5973,34 @@ function PM:OpenBoEResaleMatrix()
         f.searchBox = searchBox
 
         local rescanBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        rescanBtn:SetSize(108, 22)
+        rescanBtn:SetSize(116, 22)
         rescanBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -56)
         FitBtnText(rescanBtn, "Refresh Prices", 6)
         rescanBtn:SetScript("OnClick", function()
             PM:RefreshBoEResaleMatrix()
         end)
 
+        -- 24-Hour AH Scan Freshness Status Banner
+        local freshBanner = CreateFrame("Frame", nil, f)
+        freshBanner:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -84)
+        freshBanner:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -84)
+        freshBanner:SetHeight(22)
+        local freshBannerBg = freshBanner:CreateTexture(nil, "BACKGROUND")
+        freshBannerBg:SetAllPoints(freshBanner)
+        if freshBannerBg.SetColorTexture then freshBannerBg:SetColorTexture(0.24, 0.14, 0.04, 0.92) end
+        f.freshBannerBg = freshBannerBg
+        local freshBannerTxt = freshBanner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        freshBannerTxt:SetPoint("LEFT", freshBanner, "LEFT", 8, 0)
+        freshBannerTxt:SetPoint("RIGHT", freshBanner, "RIGHT", -8, 0)
+        freshBannerTxt:SetJustifyH("LEFT")
+        if freshBannerTxt.SetWordWrap then freshBannerTxt:SetWordWrap(false) end
+        SafeSetMaxLines(freshBannerTxt, 1)
+        f.freshBannerTxt = freshBannerTxt
+
         -- Column Header Bar
         local colHdr = CreateFrame("Frame", nil, f)
-        colHdr:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -84)
-        colHdr:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -84)
+        colHdr:SetPoint("TOPLEFT", freshBanner, "BOTTOMLEFT", 0, -4)
+        colHdr:SetPoint("TOPRIGHT", freshBanner, "BOTTOMRIGHT", 0, -4)
         colHdr:SetHeight(24)
         local chBg = colHdr:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHdr)
@@ -5868,13 +6010,14 @@ function PM:OpenBoEResaleMatrix()
         if chBg.SetColorTexture then chBg:SetColorTexture(initStrip[1], initStrip[2], initStrip[3], initStrip[4]) end
 
         local cols = {
-            { x = 6,   w = 272, j = "LEFT",   lbl = "|cffffd100BoE Recipe — Vendor (Click to Pin)|r" },
-            { x = 282, w = 82,  j = "LEFT",   lbl = "|cff00aeffProf|r" },
-            { x = 368, w = 124, j = "LEFT",   lbl = "|cff00aeffZone|r" },
-            { x = 496, w = 74,  j = "RIGHT",  lbl = "|cff00aeffVendor|r" },
-            { x = 574, w = 84,  j = "RIGHT",  lbl = "|cff00aeffAH Price|r" },
-            { x = 662, w = 84,  j = "RIGHT",  lbl = "|cff00ff88Est. Profit|r" },
-            { x = 750, w = 46,  j = "CENTER", lbl = "|cff00aeffList|r" },
+            { x = 6,   w = 250, j = "LEFT",   lbl = "|cffffd100BoE Recipe — Vendor (Click to Pin)|r" },
+            { x = 260, w = 76,  j = "LEFT",   lbl = "|cff00aeffProf|r" },
+            { x = 340, w = 114, j = "LEFT",   lbl = "|cff00aeffZone|r" },
+            { x = 458, w = 68,  j = "RIGHT",  lbl = "|cff00aeffVendor|r" },
+            { x = 530, w = 80,  j = "RIGHT",  lbl = "|cff00aeffAH Price|r" },
+            { x = 614, w = 80,  j = "RIGHT",  lbl = "|cff00ff88Est. Profit|r" },
+            { x = 698, w = 44,  j = "CENTER", lbl = "|cff00aeffList|r" },
+            { x = 746, w = 80,  j = "RIGHT",  lbl = "|cff00aeffScan Age|r" },
         }
         for _, col in ipairs(cols) do
             local h = colHdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -5915,7 +6058,7 @@ function PM:OpenBoEResaleMatrix()
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(798, 360)
+        child:SetSize(834, 340)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}

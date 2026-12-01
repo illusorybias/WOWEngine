@@ -489,26 +489,176 @@ function C.IsMastercraftAvailable()
     return (_G.Mastercraft ~= nil) or (_G.MasterCraft ~= nil) or (_G.MastercraftDB ~= nil) or C.IsAddOnLoaded("Mastercraft")
 end
 
+C.AH_SCAN_MAX_AGE_SECONDS = 86400 -- 24 hours
+
 function C.IsAuctionatorAvailable()
     return (_G.Auctionator ~= nil) or (_G.AUCTIONATOR_PRICE_DATABASE ~= nil) or C.IsAddOnLoaded("Auctionator")
 end
 
--- Read-only local Auctionator price & last-listed-count lookup (FU-022 / FU-019)
--- Returns: (priceCopper or nil, listedCount or nil, hasScanData boolean)
-function C.GetAuctionatorItemPrice(itemID, itemLink)
-    local idNum = tonumber(itemID)
-    if (not idNum or idNum <= 0) and type(itemLink) == "string" then
-        idNum = C.ExtractItemID(itemLink)
+function C.IsAuctioneerAvailable()
+    return (_G.AucAdvanced ~= nil)
+        or (_G.AucAdvancedData ~= nil)
+        or C.IsAddOnLoaded("Auc-Advanced")
+        or C.IsAddOnLoaded("Auctioneer")
+end
+
+function C.IsAuctionHouseAddonAvailable()
+    return C.IsAuctionatorAvailable() or C.IsAuctioneerAvailable()
+end
+
+local function SafeUnixNow()
+    if type(time) == "function" then
+        local ok, t = pcall(time)
+        if ok and type(t) == "number" and t > 0 then
+            return t
+        end
     end
-    if not idNum or idNum <= 0 then
-        return nil, nil, false
+    return 0
+end
+
+local function GetAuctionatorRealmScanTimestamp()
+    local bestTs = nil
+    local function consider(val)
+        local n = tonumber(val)
+        if n and n > 1000000000 and ((not bestTs) or n > bestTs) then
+            bestTs = n
+        end
     end
 
+    local Auc = _G.Auctionator
+    if type(Auc) == "table" then
+        if type(Auc.SavedState) == "table" then
+            consider(Auc.SavedState.TimeOfLastReplicateScan)
+            consider(Auc.SavedState.TimeOfLastGetAllScan)
+            consider(Auc.SavedState.TimeOfLastBrowseScan)
+            consider(Auc.SavedState.LastFullScanTime)
+        end
+        if type(Auc.State) == "table" then
+            consider(Auc.State.LastFullScanTime)
+            consider(Auc.State.TimeOfLastReplicateScan)
+        end
+    end
+    consider(_G.AUCTIONATOR_LAST_SCAN_TIME)
+    if type(_G.AUCTIONATOR_SAVEDVARS) == "table" then
+        consider(_G.AUCTIONATOR_SAVEDVARS.lastScanTime)
+        consider(_G.AUCTIONATOR_SAVEDVARS.TimeOfLastReplicateScan)
+    end
+    return bestTs
+end
+
+local function GetAuctioneerRealmScanTimestamp()
+    local bestTs = nil
+    local function consider(val)
+        local n = tonumber(val)
+        if n and n > 1000000000 and ((not bestTs) or n > bestTs) then
+            bestTs = n
+        end
+    end
+
+    local AA = _G.AucAdvanced
+    if type(AA) == "table" then
+        if type(AA.Scan) == "table" then
+            if type(AA.Scan.GetScanStats) == "function" then
+                local ok, stats = pcall(AA.Scan.GetScanStats)
+                if ok and type(stats) == "table" then
+                    consider(stats.endTime)
+                    consider(stats.startTime)
+                    consider(stats.time)
+                end
+            end
+            if type(AA.Scan.GetImageInfo) == "function" then
+                local ok, info = pcall(AA.Scan.GetImageInfo)
+                if ok and type(info) == "table" then
+                    consider(info.time)
+                    consider(info.imageTime)
+                end
+            end
+        end
+    end
+
+    local aaData = _G.AucAdvancedData
+    if type(aaData) == "table" then
+        local serverKey = (type(AA) == "table" and type(AA.Resources) == "table" and AA.Resources.ServerKeyCurrent) or nil
+        if type(aaData.Scans) == "table" then
+            if serverKey and type(aaData.Scans[serverKey]) == "table" then
+                local sc = aaData.Scans[serverKey]
+                consider(sc.time)
+                consider(sc.lastScan)
+                consider(sc.image and sc.image.time)
+            end
+            if not bestTs then
+                for _, sc in pairs(aaData.Scans) do
+                    if type(sc) == "table" then
+                        consider(sc.time)
+                        consider(sc.lastScan)
+                        consider(sc.image and sc.image.time)
+                    end
+                end
+            end
+        end
+        if type(aaData.UtilScanStats) == "table" then
+            if serverKey and type(aaData.UtilScanStats[serverKey]) == "table" then
+                consider(aaData.UtilScanStats[serverKey].lastScan)
+                consider(aaData.UtilScanStats[serverKey].time)
+            end
+        end
+    end
+
+    return bestTs
+end
+
+-- Summarize active realm/faction scan freshness across Auctionator & Auctioneer
+function C.GetAuctionHouseScanFreshnessSummary(maxAgeSec)
+    local limit = tonumber(maxAgeSec) or C.AH_SCAN_MAX_AGE_SECONDS
+    local now = SafeUnixNow()
+    local hasAuc = C.IsAuctionatorAvailable()
+    local hasAeer = C.IsAuctioneerAvailable()
+    local aucTs = hasAuc and GetAuctionatorRealmScanTimestamp() or nil
+    local aeerTs = hasAeer and GetAuctioneerRealmScanTimestamp() or nil
+
+    local bestTs = nil
+    local source = nil
+    if aucTs and ((not aeerTs) or aucTs >= aeerTs) then
+        bestTs = aucTs
+        source = "Auctionator"
+    elseif aeerTs then
+        bestTs = aeerTs
+        source = "Auctioneer"
+    end
+
+    local ageSec = (bestTs and now > 0) and math.max(0, now - bestTs) or nil
+    local isFresh = (ageSec ~= nil and ageSec < limit) and true or false
+    local isStale = (ageSec ~= nil and ageSec >= limit) and true or false
+
+    local addonLabel = "Auctionator/Auctioneer"
+    if hasAuc and not hasAeer then
+        addonLabel = "Auctionator"
+    elseif hasAeer and not hasAuc then
+        addonLabel = "Auctioneer"
+    end
+
+    return {
+        addonLoaded = (hasAuc or hasAeer) and true or false,
+        hasAuctionator = hasAuc and true or false,
+        hasAuctioneer = hasAeer and true or false,
+        addonLabel = addonLabel,
+        source = source,
+        lastScanAgeSec = ageSec,
+        isFresh = isFresh,
+        isStale = isStale,
+    }
+end
+
+local function QueryAuctionatorRecord(idNum, itemLink, now)
     local price = nil
     local listedCount = nil
+    local ageSeconds = nil
+    local ageDays = nil
 
-    -- 1. Official Auctionator v1 read-only API (preferred when loaded)
     local Auc = _G.Auctionator
+    local idKey = tostring(idNum)
+
+    -- 1. Official Auctionator v1 read-only API (price + age in days)
     if type(Auc) == "table" and type(Auc.API) == "table" and type(Auc.API.v1) == "table" then
         local api = Auc.API.v1
         if type(api.GetAuctionPriceByItemID) == "function" then
@@ -523,10 +673,62 @@ function C.GetAuctionatorItemPrice(itemID, itemLink)
                 price = p
             end
         end
+        if type(api.GetAuctionAgeByItemID) == "function" then
+            local ok, d = pcall(api.GetAuctionAgeByItemID, "WOWEngine", idNum)
+            if ok and type(d) == "number" and d >= 0 then
+                ageDays = d
+            end
+        end
+        if (ageDays == nil) and type(itemLink) == "string" and type(api.GetAuctionAgeByItemLink) == "function" then
+            local ok, d = pcall(api.GetAuctionAgeByItemLink, "WOWEngine", itemLink)
+            if ok and type(d) == "number" and d >= 0 then
+                ageDays = d
+            end
+        end
     end
 
-    -- 2. Auctionator in-memory Database helper (for price + last available count)
-    local idKey = tostring(idNum)
+    local scanDay0 = (type(Auc) == "table" and type(Auc.Constants) == "table" and tonumber(Auc.Constants.SCAN_DAY_0)) or 1577836800
+    local curScanDay = (now > scanDay0) and math.floor((now - scanDay0) / 86400) or nil
+
+    local function inspectPriceRec(rec)
+        if type(rec) ~= "table" then return end
+        if (not price) and tonumber(rec.m) and tonumber(rec.m) > 0 then
+            price = tonumber(rec.m)
+        end
+        if tonumber(rec.t) and tonumber(rec.t) > 1000000000 and now > 0 then
+            local recAge = math.max(0, now - tonumber(rec.t))
+            if ageSeconds == nil or recAge < ageSeconds then
+                ageSeconds = recAge
+            end
+        end
+        local bestDay = -1
+        if type(rec.a) == "table" then
+            for dayK, cnt in pairs(rec.a) do
+                local dn = tonumber(dayK)
+                if dn and dn >= bestDay then
+                    bestDay = dn
+                    if tonumber(cnt) then
+                        listedCount = tonumber(cnt)
+                    end
+                end
+            end
+        elseif tonumber(rec.l) then
+            listedCount = tonumber(rec.l)
+        end
+        if bestDay < 0 and type(rec.h) == "table" then
+            for dayK in pairs(rec.h) do
+                local dn = tonumber(dayK)
+                if dn and dn > bestDay then
+                    bestDay = dn
+                end
+            end
+        end
+        if ageDays == nil and curScanDay ~= nil and bestDay >= 0 then
+            ageDays = math.max(0, curScanDay - bestDay)
+        end
+    end
+
+    -- 2. Auctionator in-memory Database helper
     if type(Auc) == "table" and type(Auc.Database) == "table" then
         local adb = Auc.Database
         if (not price) and type(adb.GetPrice) == "function" then
@@ -535,31 +737,20 @@ function C.GetAuctionatorItemPrice(itemID, itemLink)
                 price = p
             end
         end
-        if type(adb.db) == "table" then
-            local rec = adb.db[idKey]
-            if type(rec) == "table" then
-                if (not price) and tonumber(rec.m) and tonumber(rec.m) > 0 then
-                    price = tonumber(rec.m)
-                end
-                if type(rec.a) == "table" then
-                    local bestDay = -1
-                    for dayK, cnt in pairs(rec.a) do
-                        local dn = tonumber(dayK) or 0
-                        if dn >= bestDay and tonumber(cnt) then
-                            bestDay = dn
-                            listedCount = tonumber(cnt)
-                        end
-                    end
-                elseif tonumber(rec.l) then
-                    listedCount = tonumber(rec.l)
-                end
+        if ageDays == nil and type(adb.GetPriceAge) == "function" then
+            local ok, d = pcall(adb.GetPriceAge, adb, idKey)
+            if ok and type(d) == "number" and d >= 0 then
+                ageDays = d
             end
+        end
+        if type(adb.db) == "table" then
+            inspectPriceRec(adb.db[idKey] or adb.db[idNum])
         end
     end
 
     -- 3. SavedVariables fallback: AUCTIONATOR_PRICE_DATABASE[realm][itemID]
     local rawDB = _G.AUCTIONATOR_PRICE_DATABASE
-    if type(rawDB) == "table" and ((not price) or (listedCount == nil)) then
+    if type(rawDB) == "table" and ((not price) or (listedCount == nil) or (ageSeconds == nil and ageDays == nil)) then
         local realmName = (type(GetRealmName) == "function") and GetRealmName() or nil
         local faction = (type(UnitFactionGroup) == "function") and UnitFactionGroup("player") or nil
         local candidateKeys = {}
@@ -572,48 +763,204 @@ function C.GetAuctionatorItemPrice(itemID, itemLink)
             table.insert(candidateKeys, realmName)
         end
 
-        local function inspectBucket(bucket)
-            if type(bucket) ~= "table" then return end
-            local rec = bucket[idKey] or bucket[idNum]
-            if type(rec) ~= "table" then return end
-            if (not price) and tonumber(rec.m) and tonumber(rec.m) > 0 then
-                price = tonumber(rec.m)
-            end
-            if listedCount == nil then
-                if type(rec.a) == "table" then
-                    local bestDay = -1
-                    for dayK, cnt in pairs(rec.a) do
-                        local dn = tonumber(dayK) or 0
-                        if dn >= bestDay and tonumber(cnt) then
-                            bestDay = dn
-                            listedCount = tonumber(cnt)
-                        end
-                    end
-                elseif tonumber(rec.l) then
-                    listedCount = tonumber(rec.l)
-                end
-            end
-        end
-
+        local matchedKey = false
         for _, rk in ipairs(candidateKeys) do
             if type(rawDB[rk]) == "table" then
-                inspectBucket(rawDB[rk])
+                local rec = rawDB[rk][idKey] or rawDB[rk][idNum]
+                if type(rec) == "table" then
+                    inspectPriceRec(rec)
+                    matchedKey = true
+                end
             end
         end
-        if (not price) then
+        if not matchedKey and not price then
             for k, bucket in pairs(rawDB) do
                 if k ~= "__dbversion" and type(bucket) == "table" then
-                    inspectBucket(bucket)
-                    if price then break end
+                    local rec = bucket[idKey] or bucket[idNum]
+                    if type(rec) == "table" then
+                        inspectPriceRec(rec)
+                        if price then break end
+                    end
                 end
             end
         end
     end
 
-    if type(price) == "number" and price > 0 then
-        return price, listedCount, true
+    -- Derive exact ageSeconds cleanly from item timestamp, realm last-scan timestamp, or Auctionator ageDays
+    local realmScanTs = GetAuctionatorRealmScanTimestamp()
+    if ageSeconds == nil then
+        if ageDays ~= nil then
+            if ageDays == 0 then
+                if realmScanTs and now > 0 then
+                    ageSeconds = math.max(0, now - realmScanTs)
+                else
+                    ageSeconds = 0
+                end
+            else
+                ageSeconds = ageDays * 86400
+            end
+        elseif price and realmScanTs and now > 0 then
+            ageSeconds = math.max(0, now - realmScanTs)
+        end
     end
-    return nil, nil, false
+
+    return price, listedCount, ageSeconds
+end
+
+local function QueryAuctioneerRecord(idNum, itemLink, now)
+    local AA = _G.AucAdvanced
+    if type(AA) ~= "table" then
+        return nil, nil, nil
+    end
+
+    local queryRef = (type(itemLink) == "string" and itemLink ~= "") and itemLink or ("item:" .. tostring(idNum))
+    local price = nil
+    local listedCount = nil
+
+    -- 1. AucAdvanced.API.GetMarketValue(itemLink)
+    if type(AA.API) == "table" and type(AA.API.GetMarketValue) == "function" then
+        local ok, mv, seen = pcall(AA.API.GetMarketValue, queryRef)
+        if ok and type(mv) == "number" and mv > 0 then
+            price = math.floor(mv + 0.5)
+            if type(seen) == "number" and seen >= 0 then
+                listedCount = math.floor(seen + 0.5)
+            end
+        end
+    end
+
+    -- 2. Auc-Stat-Simple fallback
+    if (not price) and type(AA.Modules) == "table" and type(AA.Modules.Stat) == "table" then
+        local statSimple = AA.Modules.Stat.Simple
+        if type(statSimple) == "table" and type(statSimple.GetPrice) == "function" then
+            local ok, avg, _, _, _, _, seen = pcall(statSimple.GetPrice, queryRef)
+            if ok and type(avg) == "number" and avg > 0 then
+                price = math.floor(avg + 0.5)
+                if listedCount == nil and type(seen) == "number" and seen >= 0 then
+                    listedCount = math.floor(seen + 0.5)
+                end
+            end
+        end
+        -- 3. Auc-Stat-Histogram fallback
+        local statHist = AA.Modules.Stat.Histogram
+        if (not price) and type(statHist) == "table" and type(statHist.GetPrice) == "function" then
+            local ok, med, _, _, _, seen = pcall(statHist.GetPrice, queryRef)
+            if ok and type(med) == "number" and med > 0 then
+                price = math.floor(med + 0.5)
+                if listedCount == nil and type(seen) == "number" and seen >= 0 then
+                    listedCount = math.floor(seen + 0.5)
+                end
+            end
+        end
+    end
+
+    if not price then
+        return nil, nil, nil
+    end
+
+    local scanTs = GetAuctioneerRealmScanTimestamp()
+    local ageSeconds = (scanTs and now > 0) and math.max(0, now - scanTs) or nil
+    return price, listedCount, ageSeconds
+end
+
+-- Unified read-only Auctionator + Auctioneer lookup with 24-hour (86400s) freshness enforcement (FU-022)
+-- Never returns stale (>= maxAgeSec) prices in .price; sets .isStale = true and .status = "STALE" instead.
+function C.GetAuctionHouseItemData(itemID, itemLink, maxAgeSec)
+    local limit = tonumber(maxAgeSec) or C.AH_SCAN_MAX_AGE_SECONDS
+    local idNum = tonumber(itemID)
+    if (not idNum or idNum <= 0) and type(itemLink) == "string" then
+        idNum = C.ExtractItemID(itemLink)
+    end
+    if not idNum or idNum <= 0 then
+        return {
+            price = nil,
+            rawPrice = nil,
+            listedCount = nil,
+            ageSeconds = nil,
+            isFresh = false,
+            isStale = false,
+            source = nil,
+            status = "NO_DATA",
+        }
+    end
+
+    local now = SafeUnixNow()
+    local aucPrice, aucListed, aucAge = nil, nil, nil
+    if C.IsAuctionatorAvailable() then
+        aucPrice, aucListed, aucAge = QueryAuctionatorRecord(idNum, itemLink, now)
+    end
+
+    local aeerPrice, aeerListed, aeerAge = nil, nil, nil
+    if C.IsAuctioneerAvailable() then
+        aeerPrice, aeerListed, aeerAge = QueryAuctioneerRecord(idNum, itemLink, now)
+    end
+
+    local aucFresh = (type(aucPrice) == "number" and aucPrice > 0 and type(aucAge) == "number" and aucAge < limit)
+    local aeerFresh = (type(aeerPrice) == "number" and aeerPrice > 0 and type(aeerAge) == "number" and aeerAge < limit)
+
+    -- Prefer freshest valid (< 24h) source across Auctionator and Auctioneer
+    if aucFresh and aeerFresh then
+        if aeerAge < aucAge then
+            return {
+                price = aeerPrice, rawPrice = aeerPrice, listedCount = aeerListed,
+                ageSeconds = aeerAge, isFresh = true, isStale = false,
+                source = "Auctioneer", status = "FRESH",
+            }
+        end
+        return {
+            price = aucPrice, rawPrice = aucPrice, listedCount = aucListed,
+            ageSeconds = aucAge, isFresh = true, isStale = false,
+            source = "Auctionator", status = "FRESH",
+        }
+    elseif aucFresh then
+        return {
+            price = aucPrice, rawPrice = aucPrice, listedCount = aucListed,
+            ageSeconds = aucAge, isFresh = true, isStale = false,
+            source = "Auctionator", status = "FRESH",
+        }
+    elseif aeerFresh then
+        return {
+            price = aeerPrice, rawPrice = aeerPrice, listedCount = aeerListed,
+            ageSeconds = aeerAge, isFresh = true, isStale = false,
+            source = "Auctioneer", status = "FRESH",
+        }
+    end
+
+    -- Price exists in local DB, but timestamp is missing or >= 24 hours old -> strictly mark STALE and suppress price
+    if (type(aucPrice) == "number" and aucPrice > 0) or (type(aeerPrice) == "number" and aeerPrice > 0) then
+        local staleSrc = (type(aucPrice) == "number" and aucPrice > 0) and "Auctionator" or "Auctioneer"
+        local staleAge = (staleSrc == "Auctionator") and aucAge or aeerAge
+        return {
+            price = nil,
+            rawPrice = nil,
+            listedCount = nil,
+            ageSeconds = staleAge,
+            isFresh = false,
+            isStale = true,
+            source = staleSrc,
+            status = "STALE",
+        }
+    end
+
+    return {
+        price = nil,
+        rawPrice = nil,
+        listedCount = nil,
+        ageSeconds = nil,
+        isFresh = false,
+        isStale = false,
+        source = nil,
+        status = "NO_DATA",
+    }
+end
+
+-- Read-only local Auctionator/Auctioneer price lookup (backwards-compatible wrapper for FU-019 / FU-022)
+-- Returns: (priceCopper or nil, listedCount or nil, hasFreshScan boolean, ageSeconds or nil, isStale boolean, source or nil)
+function C.GetAuctionatorItemPrice(itemID, itemLink, maxAgeSec)
+    local d = C.GetAuctionHouseItemData(itemID, itemLink, maxAgeSec)
+    if type(d) == "table" and d.isFresh and type(d.price) == "number" and d.price > 0 then
+        return d.price, d.listedCount, true, d.ageSeconds, false, d.source
+    end
+    return nil, nil, false, (type(d) == "table" and d.ageSeconds or nil), (type(d) == "table" and d.isStale or false), (type(d) == "table" and d.source or nil)
 end
 
 
