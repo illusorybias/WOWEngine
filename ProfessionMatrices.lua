@@ -7,15 +7,19 @@ local PM = NS.ProfessionMatrices
 PM.tqFrame = nil
 PM.masterFrame = nil
 PM.repFrame = nil
+PM.bookFrame = nil
 PM.tqProfFilter = "ALL"
 PM.tqSourceFilter = "ALL" -- "ALL", "trainer", "quest"
 PM.tqOnlyUnlearned = true
 PM.repFactionFilter = "ALL"
 PM.repProfFilter = "ALL"
 PM.repOnlyUnlearned = true
+PM.bookProfFilter = "ALL"
+PM.bookOriginFilter = "ALL" -- "ALL", "vendor", "drop", "quest"
+PM.bookOnlyUnlearned = true
 PM.masterViewMode = "prof" -- "prof" (By Profession + Overview/Drilldown) or "roster" (Across Roster)
 PM.masterSelectedProf = nil
-PM.masterSourceFilter = "ALL" -- "ALL", "vendor", "trainer", "quest", "drop"
+PM.masterSourceFilter = "ALL" -- "ALL", "vendor", "trainer", "quest", "drop", "book"
 PM.masterLocFilter = "ALL"    -- "ALL", "MAJOR_CITIES", "TOWNS_OUTPOSTS", "SUBZONE:<name>", "ZONE:<name>"
 PM.masterShowDrill = false
 PM.masterCharPage = 1
@@ -98,6 +102,10 @@ function NS:CloseOtherMatrices(keepId)
     if keep ~= "reputation" and keep ~= "rep" then
         safeHide(PM.repFrame)
         safeHide(_G.WOWEngineRepRecipeMatrixFrame)
+    end
+    if keep ~= "book" and keep ~= "books" then
+        safeHide(PM.bookFrame)
+        safeHide(_G.WOWEngineBookRecipeMatrixFrame)
     end
     if keep ~= "perf" and keep ~= "performance" then
         safeHide(NS.PerformanceTracker and NS.PerformanceTracker.matrixFrame)
@@ -343,6 +351,37 @@ PM.REPUTATION_RECIPES = {
     { name = "Plans: Ironvine Belt", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 22768, spellID = 28244, repFaction = "Cenarion Circle", repStanding = "Friendly", cost = "4g", npc = "Vargus", zone = "Silithus", x = 51.2, y = 38.8 },
 }
 
+-- 5. Profession Book & Manual Recipes (FU-014 — Verified WoW: Forever 1.60.1 Sources)
+PM.BOOK_RECIPES = {
+    -- First Aid Books & Manuals
+    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, faction = "Horde", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "Unlocks Expert First Aid (125-225)" },
+    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, faction = "Alliance", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Unlocks Expert First Aid (125-225)" },
+    { name = "Manual: Heavy Silk Bandage", prof = "First Aid", reqSkill = 180, faction = "Horde", itemID = 16112, spellID = 7929, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "Vendor Manual (1g)" },
+    { name = "Manual: Heavy Silk Bandage", prof = "First Aid", reqSkill = 180, faction = "Alliance", itemID = 16112, spellID = 7929, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Vendor Manual (1g)" },
+    { name = "Manual: Mageweave Bandage", prof = "First Aid", reqSkill = 210, faction = "Horde", itemID = 16113, spellID = 10840, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "Vendor Manual (1g 50s)" },
+    { name = "Manual: Mageweave Bandage", prof = "First Aid", reqSkill = 210, faction = "Alliance", itemID = 16113, spellID = 10840, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Vendor Manual (1g 50s)" },
+    { name = "Manual: Strong Anti-Venom", prof = "First Aid", reqSkill = 300, faction = "Neutral", itemID = 19442, spellID = 23787, originType = "vendor", bop = true, npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", x = 75.8, y = 53.8, note = "Argent Dawn (Honored)" },
+    { name = "Formula: Powerful Anti-Venom (Tome Drop)", prof = "First Aid", reqSkill = 130, faction = "Neutral", itemID = 6454, spellID = 7935, originType = "drop", bop = false, npc = "World Drop (Lv 25-40 Mobs)", zone = "Hillsbrad Foothills", x = 50.0, y = 50.0, note = "World Drop Manual" },
+
+    -- Cooking Books
+    { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, faction = "Horde", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npc = "Wulan", zone = "Desolace", subzone = "Shadowprey Village", x = 26.2, y = 69.7, note = "Unlocks Expert Cooking (125-225)" },
+    { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, faction = "Alliance", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npc = "Shandrina", zone = "Ashenvale", subzone = "Silverwind Refuge", x = 49.5, y = 67.1, note = "Unlocks Expert Cooking (125-225)" },
+
+    -- Fishing Books
+    { name = "Expert Fishing - The Bass and You", prof = "Fishing", reqSkill = 125, faction = "Neutral", itemID = 16083, spellID = 7732, originType = "vendor", bop = false, npc = "Old Man Heming", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 27.4, y = 77.0, note = "Unlocks Expert Fishing (125-225)" },
+    { name = "Nat Pagle's Guide to Extreme Anglin'", prof = "Fishing", reqSkill = 225, faction = "Neutral", itemID = 19970, spellID = 18248, originType = "quest", bop = true, npc = "Nat Pagle", zone = "Dustwallow Marsh", subzone = "Theramore Isle", x = 58.7, y = 60.1, questID = 6607, note = "Quest: Nat Pagle, Angler Extreme (Artisan Fishing 225-300)" },
+
+    -- Crafting Tomes & Compendiums (Alchemy / Blacksmithing / Enchanting / Engineering / Leatherworking / Tailoring)
+    { name = "Recipe: Philosopher's Stone (Alchemist Compendium)", prof = "Alchemy", reqSkill = 225, faction = "Neutral", itemID = 9149, spellID = 11459, originType = "vendor", bop = false, npc = "Alchemist Pestlezugg", zone = "Tanaris", subzone = "Gadgetzan", x = 50.9, y = 27.0, note = "Required for all Transmutes" },
+    { name = "Enchanted Thorium Armor (Vol. I-III Tome)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18771, spellID = 16745, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7651, note = "Dire Maul Library Tome Quest" },
+    { name = "Formula: Smoking Heart of the Mountain (Tome)", prof = "Enchanting", reqSkill = 265, faction = "Neutral", itemID = 11813, spellID = 15596, originType = "drop", bop = false, npc = "Lord Roccor (Blackrock Depths)", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "BRD Boss Drop" },
+    { name = "Gnomish Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Alliance", itemID = 10790, originType = "quest", bop = true, npc = "Tinkmaster Overspark", zone = "Ironforge", subzone = "Tinker Town", x = 69.5, y = 50.2, questID = 3630, note = "Gnomish Engineering Specialization Manual" },
+    { name = "Gnomish Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Horde", itemID = 10790, originType = "quest", bop = true, npc = "Oglethorpe Obnoticus", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.3, y = 76.3, questID = 3635, note = "Gnomish Engineering Specialization Manual" },
+    { name = "Goblin Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Neutral", itemID = 10791, originType = "quest", bop = true, npc = "Nixx Sprocketspring", zone = "Tanaris", subzone = "Gadgetzan", x = 52.4, y = 27.3, questID = 3639, note = "Goblin Engineering Specialization Manual" },
+    { name = "Pattern: Chromatic Cloak (Manual)", prof = "Leatherworking", reqSkill = 300, faction = "Neutral", itemID = 15759, spellID = 19085, originType = "drop", bop = false, npc = "Warchief Rend Blackhand (UBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, note = "UBRS Drop" },
+    { name = "Pattern: Mooncloth (Tome)", prof = "Tailoring", reqSkill = 250, faction = "Neutral", itemID = 14526, spellID = 18560, originType = "vendor", bop = false, npc = "Qia", zone = "Winterspring", subzone = "Everlook", x = 61.2, y = 37.2, note = "Everlook Vendor (Limited Supply)" },
+}
+
 -- ============================================================
 -- HELPERS: TRAINER BINDING, RECIPE STATUS & 4-SOURCE AGGREGATION
 -- ============================================================
@@ -572,7 +611,7 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
     local byProf = {}
     local seenByProf = {}
     for _, p in ipairs(TRACKED_PROFS) do
-        byProf[p] = { prof = p, recipes = {}, counts = { vendor = 0, trainer = 0, quest = 0, drop = 0 } }
+        byProf[p] = { prof = p, recipes = {}, counts = { vendor = 0, trainer = 0, quest = 0, drop = 0, book = 0 } }
         seenByProf[p] = {}
     end
 
@@ -695,6 +734,36 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
                     y = tonumber(rr.y),
                     note = string.format("%s (%s) • %s", tostring(rr.repFaction or "Reputation"), tostring(rr.repStanding or "Neutral"), tostring(rr.cost or "Gold")),
                 })
+            end
+        end
+    end
+
+    -- 6. Merge Profession Books & Manuals (FU-014 — faction-filtered)
+    if type(PM.BOOK_RECIPES) == "table" then
+        local _, activeFac = NS:GetContextKeys()
+        for _, bk in ipairs(PM.BOOK_RECIPES) do
+            if type(bk) == "table" and bk.name then
+                local bFac = bk.faction or "Neutral"
+                if bFac == "Neutral" or bFac == activeFac then
+                    addRec({
+                        key = NormalizeRecipeKey(bk.name),
+                        name = tostring(bk.name),
+                        prof = bk.prof,
+                        reqSkill = tonumber(bk.reqSkill) or 0,
+                        itemID = tonumber(bk.itemID),
+                        spellID = tonumber(bk.spellID),
+                        bop = bk.bop == true,
+                        sourceType = "book",
+                        originType = bk.originType or "vendor",
+                        sourceLabel = "Book",
+                        npc = tostring(bk.npc or "Book Source"),
+                        zone = tostring(bk.zone or "Azeroth"),
+                        subzone = bk.subzone,
+                        x = tonumber(bk.x),
+                        y = tonumber(bk.y),
+                        note = bk.note or "Profession Book",
+                    })
+                end
             end
         end
     end
@@ -1731,7 +1800,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
         srcFilterBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         srcFilterBtn:SetScript("OnClick", function(_, mouseBtn)
             if mouseBtn == "RightButton" then
-                local order = { "ALL", "vendor", "trainer", "quest", "drop" }
+                local order = { "ALL", "vendor", "trainer", "quest", "drop", "book" }
                 local nxt = "ALL"
                 for i, v in ipairs(order) do
                     if v == PM.masterSourceFilter then
@@ -2027,7 +2096,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
         end)
 
         local vendBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        vendBtn:SetSize(106, 24)
+        vendBtn:SetSize(98, 24)
         vendBtn:SetPoint("LEFT", repBtn, "RIGHT", 6, 0)
         FitBtnText(vendBtn, "Vendor Matrix", 4)
         vendBtn:SetScript("OnClick", function()
@@ -2036,14 +2105,22 @@ function PM:OpenMasterMatrix(initialProfOpt)
             end
         end)
 
+        local bookBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        bookBtn:SetSize(84, 24)
+        bookBtn:SetPoint("LEFT", vendBtn, "RIGHT", 6, 0)
+        FitBtnText(bookBtn, "Book Recipes", 4)
+        bookBtn:SetScript("OnClick", function()
+            PM:OpenBookMatrix(PM.masterSelectedProf)
+        end)
+
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        closeFoot:SetSize(84, 24)
+        closeFoot:SetSize(78, 24)
         closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
         FitBtnText(closeFoot, "Close", 6)
         closeFoot:SetScript("OnClick", function() f:Hide() end)
 
         local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        footTxt:SetPoint("LEFT", vendBtn, "RIGHT", 8, 0)
+        footTxt:SetPoint("LEFT", bookBtn, "RIGHT", 8, 0)
         footTxt:SetPoint("RIGHT", closeFoot, "LEFT", -8, 0)
         footTxt:SetJustifyH("CENTER")
         if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
@@ -2076,7 +2153,7 @@ function PM:RefreshMasterMatrix()
     if not okCat or type(byProf) ~= "table" then byProf = {} end
 
     local activeSrc = PM.masterSourceFilter or "ALL"
-    if activeSrc ~= "ALL" and activeSrc ~= "vendor" and activeSrc ~= "trainer" and activeSrc ~= "quest" and activeSrc ~= "drop" then
+    if activeSrc ~= "ALL" and activeSrc ~= "vendor" and activeSrc ~= "trainer" and activeSrc ~= "quest" and activeSrc ~= "drop" and activeSrc ~= "book" then
         activeSrc = "ALL"
         PM.masterSourceFilter = "ALL"
     end
@@ -2086,7 +2163,7 @@ function PM:RefreshMasterMatrix()
     local isOverview = (not isRoster) and (PM.masterSelectedProf == nil) and (activeSrc == "ALL") and (activeLoc == "ALL") and (not PM.masterShowDrill)
 
     FitBtnText(f.viewBtn, isRoster and "|cff00ff00View: Across Roster|r" or "|cff00aeffView: By Profession|r", 6)
-    local srcShortLabels = { ALL = "All 4 Sources", vendor = "Vendors", trainer = "Trainers", quest = "Quests", drop = "Drops" }
+    local srcShortLabels = { ALL = "All Sources", vendor = "Vendors", trainer = "Trainers", quest = "Quests", drop = "Drops", book = "Books" }
     if activeSrc == "ALL" then
         if (not isRoster) and PM.masterShowDrill then
             FitBtnText(f.srcFilterBtn, "|cff00ff00All 4 Sources [Drill]|r", 6)
@@ -3290,6 +3367,442 @@ local function AttachButtonToFrame(hostFrame, keyName, xOff, yOff)
         end
         repBtn:Show()
     end
+end
+
+-- ============================================================
+-- 4. BOOK & MANUAL RECIPE MATRIX / FILTER VIEW (FU-014)
+-- ============================================================
+
+local BOOK_PROFS = {
+    "ALL", "First Aid", "Cooking", "Fishing",
+    "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring",
+}
+
+function PM:BuildBookRecipeCatalog()
+    local _, faction = NS:GetContextKeys()
+    local list = {}
+    if type(PM.BOOK_RECIPES) ~= "table" then return list end
+    for _, bk in ipairs(PM.BOOK_RECIPES) do
+        if type(bk) == "table" and bk.name then
+            local bFac = bk.faction or "Neutral"
+            if bFac == "Neutral" or bFac == faction then
+                table.insert(list, {
+                    key = NormalizeRecipeKey(bk.name),
+                    name = tostring(bk.name),
+                    prof = tostring(bk.prof or "Profession"),
+                    reqSkill = tonumber(bk.reqSkill) or 0,
+                    itemID = tonumber(bk.itemID),
+                    spellID = tonumber(bk.spellID),
+                    bop = bk.bop == true,
+                    originType = tostring(bk.originType or "vendor"),
+                    sourceType = "book",
+                    npc = tostring(bk.npc or "Book Source"),
+                    zone = tostring(bk.zone or "Azeroth"),
+                    subzone = bk.subzone,
+                    x = tonumber(bk.x),
+                    y = tonumber(bk.y),
+                    questID = tonumber(bk.questID),
+                    note = bk.note,
+                })
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.prof ~= b.prof then return a.prof < b.prof end
+        if a.reqSkill ~= b.reqSkill then return a.reqSkill < b.reqSkill end
+        return string.lower(a.name) < string.lower(b.name)
+    end)
+    return list
+end
+
+function PM:OpenBookMatrix(initialProfOpt)
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("book")
+    end
+    if type(initialProfOpt) == "string" and initialProfOpt ~= "" then
+        local normP = NormalizeProf(initialProfOpt)
+        if normP then
+            PM.bookProfFilter = normP
+        elseif string.lower(initialProfOpt) == "fishing" then
+            PM.bookProfFilter = "Fishing"
+        end
+    end
+    if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ScanOpenTradeSkill then
+        pcall(NS.VendorRecipeAlert.ScanOpenTradeSkill, NS.VendorRecipeAlert)
+    end
+
+    if not PM.bookFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEngineBookRecipeMatrixFrame", UIParent, template)
+        f:SetSize(780, 526)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(128)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBlueGoldBackdrop(f)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineBookRecipeMatrixFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(46)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623Profession Book & Manual Recipes|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        if sub.SetWordWrap then sub:SetWordWrap(false) end
+        f.subtitle = sub
+
+        -- Filter Row (y = -56)
+        local profBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        profBtn:SetSize(166, 22)
+        profBtn:SetPoint("TOPLEFT", 14, -56)
+        profBtn:SetScript("OnClick", function()
+            local nxtIdx = 1
+            for i, p in ipairs(BOOK_PROFS) do
+                if p == PM.bookProfFilter then
+                    nxtIdx = (i % #BOOK_PROFS) + 1
+                    break
+                end
+            end
+            PM.bookProfFilter = BOOK_PROFS[nxtIdx] or "ALL"
+            PM:RefreshBookMatrix()
+        end)
+        f.profBtn = profBtn
+
+        local originBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        originBtn:SetSize(136, 22)
+        originBtn:SetPoint("LEFT", profBtn, "RIGHT", 6, 0)
+        originBtn:SetScript("OnClick", function()
+            local cycle = { "ALL", "vendor", "drop", "quest" }
+            local nxt = "ALL"
+            for i, v in ipairs(cycle) do
+                if v == PM.bookOriginFilter then
+                    nxt = cycle[(i % #cycle) + 1]
+                    break
+                end
+            end
+            PM.bookOriginFilter = nxt
+            PM:RefreshBookMatrix()
+        end)
+        f.originBtn = originBtn
+
+        local onlyBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        onlyBtn:SetSize(136, 22)
+        onlyBtn:SetPoint("LEFT", originBtn, "RIGHT", 6, 0)
+        onlyBtn:SetScript("OnClick", function()
+            PM.bookOnlyUnlearned = not PM.bookOnlyUnlearned
+            PM:RefreshBookMatrix()
+        end)
+        f.onlyBtn = onlyBtn
+
+        local masterJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        masterJump:SetSize(124, 22)
+        masterJump:SetPoint("TOPRIGHT", -14, -56)
+        FitBtnText(masterJump, "Master Matrix", 6)
+        masterJump:SetScript("OnClick", function()
+            PM:OpenMasterMatrix()
+        end)
+
+        -- Column Header
+        local colHeader = CreateFrame("Frame", nil, f)
+        colHeader:SetPoint("TOPLEFT", 14, -84)
+        colHeader:SetPoint("TOPRIGHT", -38, -84)
+        colHeader:SetHeight(24)
+        local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
+        chBg:SetAllPoints(colHeader)
+        f.chBg = chBg
+        ApplyStripColor(chBg, GetMatrixThemeSpec())
+
+        local cols = {
+            { x = 8,   w = 248, lbl = "Book / Manual (Req)", j = "LEFT" },
+            { x = 260, w = 88,  lbl = "Profession",          j = "LEFT" },
+            { x = 352, w = 160, lbl = "Source / NPC",        j = "LEFT" },
+            { x = 516, w = 140, lbl = "Zone & Coords",       j = "LEFT" },
+            { x = 660, w = 64,  lbl = "Status",              j = "RIGHT" },
+        }
+        for _, col in ipairs(cols) do
+            local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            h:SetPoint("LEFT", colHeader, "LEFT", col.x, 0)
+            h:SetWidth(col.w)
+            h:SetJustifyH(col.j)
+            h:SetText("|cffffd100" .. col.lbl .. "|r")
+        end
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineBookMatrixScroll", f, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
+        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        f.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(724, 360)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        -- Footer
+        local tqJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        tqJump:SetSize(116, 24)
+        tqJump:SetPoint("BOTTOMLEFT", 14, 12)
+        FitBtnText(tqJump, "Trainer & Quest", 4)
+        tqJump:SetScript("OnClick", function() PM:OpenTrainerQuestMatrix() end)
+
+        local vendJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        vendJump:SetSize(108, 24)
+        vendJump:SetPoint("LEFT", tqJump, "RIGHT", 6, 0)
+        FitBtnText(vendJump, "Vendor Matrix", 4)
+        vendJump:SetScript("OnClick", function()
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+                NS.VendorRecipeAlert:OpenRecipeMatrix()
+            end
+        end)
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(78, 24)
+        closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
+        FitBtnText(closeFoot, "Close", 6)
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        local themeBtn = nil
+        if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+            themeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 24, minWidth = 116 })
+            if themeBtn then
+                themeBtn:SetPoint("RIGHT", closeFoot, "LEFT", -6, 0)
+            end
+        end
+
+        local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        footTxt:SetPoint("LEFT", vendJump, "RIGHT", 8, 0)
+        footTxt:SetPoint("RIGHT", themeBtn or closeFoot, "LEFT", -8, 0)
+        footTxt:SetJustifyH("CENTER")
+        if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
+        f.footTxt = footTxt
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                onThemeChanged = function(frame, _, spec)
+                    ApplyStripColor(frame.chBg, spec)
+                    if frame:IsShown() then PM:RefreshBookMatrix() end
+                end,
+            })
+        end
+
+        PM.bookFrame = f
+    end
+
+    PM:RefreshBookMatrix()
+    PM.bookFrame:Show()
+    PM.bookFrame:Raise()
+end
+
+function PM:ToggleBookMatrix(initialProfOpt)
+    if PM.bookFrame and PM.bookFrame.IsShown and PM.bookFrame:IsShown() then
+        PM.bookFrame:Hide()
+    else
+        PM:OpenBookMatrix(initialProfOpt)
+    end
+end
+
+function PM:RefreshBookMatrix()
+    local f = PM.bookFrame
+    if type(f) ~= "table" or not f.scrollChild then return end
+
+    local realm, faction = NS:GetContextKeys()
+    local playerName = (C and type(C.GetPlayerName) == "function") and C.GetPlayerName() or "Player"
+    local playerProfs = GetCharacterAllProfessionsSafe(nil, playerName)
+    if C and type(C.GetPlayerSubProfessions) == "function" then
+        local okSub, subTbl = pcall(C.GetPlayerSubProfessions)
+        if okSub and type(subTbl) == "table" then
+            for k, v in pairs(subTbl) do
+                if type(k) == "string" then
+                    if string.find(string.lower(k), "fishing", 1, true) then
+                        playerProfs["Fishing"] = tonumber(v) or 1
+                    end
+                end
+            end
+        end
+    end
+
+    FitBtnText(f.profBtn, "Prof: " .. tostring(PM.bookProfFilter or "ALL"), 6)
+    local originLabels = { ALL = "Origin: ALL", vendor = "Origin: Vendor", drop = "Origin: Drop", quest = "Origin: Quest" }
+    FitBtnText(f.originBtn, originLabels[PM.bookOriginFilter or "ALL"] or "Origin: ALL", 6)
+    FitBtnText(f.onlyBtn, PM.bookOnlyUnlearned and "|cff00ff00Only Missing: ON|r" or "Only Missing: OFF", 6)
+
+    local catalog = PM:BuildBookRecipeCatalog()
+    local child = f.scrollChild
+    local curY = 2
+    local rowUsed = 0
+    local knownCnt, missingCnt = 0, 0
+
+    for _, rec in ipairs(catalog) do
+        local passProf = (PM.bookProfFilter == "ALL") or (rec.prof == PM.bookProfFilter)
+        local passOrig = (PM.bookOriginFilter == "ALL") or (rec.originType == PM.bookOriginFilter)
+        if passProf and passOrig then
+            local state, locLabel = GetRecipeStatusForChar(playerName, rec, nil)
+            if state == "known" then
+                knownCnt = knownCnt + 1
+            else
+                missingCnt = missingCnt + 1
+            end
+            if (not PM.bookOnlyUnlearned) or (state ~= "known") then
+                rowUsed = rowUsed + 1
+                local row = f.rows[rowUsed]
+                if not row then
+                    row = CreateFrame("Button", nil, child)
+                    row:SetHeight(28)
+                    local bg = row:CreateTexture(nil, "BACKGROUND")
+                    bg:SetAllPoints(row)
+                    row.bg = bg
+                    local hl = row:CreateTexture(nil, "HIGHLIGHT")
+                    hl:SetAllPoints(row)
+                    if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.45, 0.85, 0.25) end
+
+                    local rName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rName:SetPoint("LEFT", row, "LEFT", 8, 0)
+                    rName:SetWidth(248)
+                    rName:SetJustifyH("LEFT")
+                    if rName.SetWordWrap then rName:SetWordWrap(false) end
+                    row.rName = rName
+
+                    local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rProf:SetPoint("LEFT", row, "LEFT", 260, 0)
+                    rProf:SetWidth(88)
+                    rProf:SetJustifyH("LEFT")
+                    if rProf.SetWordWrap then rProf:SetWordWrap(false) end
+                    row.rProf = rProf
+
+                    local rSrc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rSrc:SetPoint("LEFT", row, "LEFT", 352, 0)
+                    rSrc:SetWidth(160)
+                    rSrc:SetJustifyH("LEFT")
+                    if rSrc.SetWordWrap then rSrc:SetWordWrap(false) end
+                    row.rSrc = rSrc
+
+                    local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rZone:SetPoint("LEFT", row, "LEFT", 516, 0)
+                    rZone:SetWidth(140)
+                    rZone:SetJustifyH("LEFT")
+                    if rZone.SetWordWrap then rZone:SetWordWrap(false) end
+                    row.rZone = rZone
+
+                    local rStat = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rStat:SetPoint("LEFT", row, "LEFT", 660, 0)
+                    rStat:SetWidth(64)
+                    rStat:SetJustifyH("RIGHT")
+                    if rStat.SetWordWrap then rStat:SetWordWrap(false) end
+                    row.rStat = rStat
+
+                    row:SetScript("OnEnter", function(self)
+                        if not GameTooltip or type(self.recData) ~= "table" then return end
+                        local d = self.recData
+                        AnchorTooltipOutside(self, PM.bookFrame)
+                        GameTooltip:ClearLines()
+                        GameTooltip:AddLine("|cffffd100" .. tostring(d.name) .. "|r")
+                        GameTooltip:AddLine("Profession: |cff00aeff" .. tostring(d.prof) .. "|r (Req " .. tostring(d.reqSkill or 0) .. ")", 1, 1, 1)
+                        local oTag = (d.originType == "drop" and "Dungeon / World Drop") or (d.originType == "quest" and "Quest Reward") or "Vendor Purchase"
+                        GameTooltip:AddLine("Source (" .. oTag .. "): |cffffffff" .. tostring(d.npc) .. "|r", 0.9, 0.9, 0.9)
+                        local locStr = tostring(d.zone or "Azeroth")
+                        if d.subzone and d.subzone ~= "" then locStr = locStr .. " — " .. tostring(d.subzone) end
+                        if d.x and d.y then locStr = locStr .. string.format(" (%.1f, %.1f)", d.x, d.y) end
+                        GameTooltip:AddLine("Location: |cff00aeff" .. locStr .. "|r", 0.8, 0.92, 1.0)
+                        GameTooltip:AddLine("Binding: " .. (d.bop and "|cffff4444Bind on Pickup (BoP)|r" or "|cff00ff00Tradeable (BoE / Non-BoP)|r"), 1, 1, 1)
+                        if d.note then
+                            GameTooltip:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85, true)
+                        end
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("Click row to set Map Pin & zone guidance.", 0.25, 0.95, 0.45)
+                        GameTooltip:Show()
+                    end)
+                    row:SetScript("OnLeave", function()
+                        if GameTooltip then GameTooltip:Hide() end
+                    end)
+                    row:SetScript("OnClick", function(self)
+                        if type(self.recData) == "table" then
+                            LocateRecipeTarget(self.recData)
+                        end
+                    end)
+
+                    f.rows[rowUsed] = row
+                end
+
+                row.recData = rec
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+                row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                if row.bg and row.bg.SetColorTexture then
+                    ApplyRowStripeColor(row.bg, rowUsed % 2 == 0, false)
+                end
+
+                local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
+                local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
+                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. reqTag)
+                row.rProf:SetText("|cff00aeff" .. tostring(rec.prof) .. "|r")
+                local oBadge = (rec.originType == "drop" and "|cffa335ee[D]|r ") or (rec.originType == "quest" and "|cffffd100[Q]|r ") or "|cff00ff88[V]|r "
+                row.rSrc:SetText(oBadge .. tostring(rec.npc))
+                local zText = tostring(rec.subzone or rec.zone or "Azeroth")
+                if rec.x and rec.y then
+                    zText = string.format("%s (%.1f,%.1f)", zText, rec.x, rec.y)
+                end
+                row.rZone:SetText("|cffcccccc" .. zText .. "|r")
+
+                if state == "known" then
+                    row.rStat:SetText("|cff00ff00Known|r")
+                elseif state == "owned" then
+                    row.rStat:SetText("|cff33dddd" .. tostring(locLabel or "Bag") .. "|r")
+                else
+                    local mySk = tonumber(playerProfs[rec.prof]) or 0
+                    if mySk >= (tonumber(rec.reqSkill) or 0) and mySk > 0 then
+                        row.rStat:SetText("|cffffd100Ready|r")
+                    else
+                        row.rStat:SetText("|cffff7755Missing|r")
+                    end
+                end
+
+                row:Show()
+                curY = curY + 29
+            end
+        end
+    end
+
+    for i = rowUsed + 1, #f.rows do
+        f.rows[i]:Hide()
+    end
+
+    child:SetHeight(math.max(360, curY + 10))
+    if f.scroll and f.scroll.UpdateScrollChildRect then
+        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+
+    f.subtitle:SetText(string.format("%s (%s) — %s | Verified WoW: Forever (1.60.1) Profession Books & Manuals.",
+        tostring(realm), tostring(faction), tostring(playerName)))
+    f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cffffd100%d Missing|r • Showing %d", knownCnt, missingCnt, rowUsed))
 end
 
 -- Theme-aware styling for the compact ProfessionsFrame overview button without altering native Blizzard frame borders

@@ -2185,6 +2185,9 @@ function TA:ShowAuditReportPopup(reportText, classToken)
         local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", closeBtn = closeBtn, titleFS = title })
+        end
 
         local hint = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
@@ -3880,6 +3883,9 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
         local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46, closeBtn = closeBtn })
+        end
 
         local sourceBadge = nil
         if NS.PlanBuilder and NS.PlanBuilder.CreateSourceBadge then
@@ -4098,7 +4104,9 @@ function TA:EnsureTalentBar()
         local bar = CreateFrame("Frame", "WOWEngineTalentBar", parent, template)
         bar:SetSize(620, 74)
         bar:SetClampedToScreen(true)
-        if bar.SetBackdrop then
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(bar, { kind = "hud" })
+        elseif bar.SetBackdrop then
             pcall(function()
                 bar:SetBackdrop({
                     bgFile = "Interface\\Buttons\\WHITE8x8",

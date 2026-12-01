@@ -19,7 +19,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 16
+VRA.CATALOG_REVISION = 17
 
 -- Quest-only recipes that must NEVER trigger vendor alerts (tracked in ProfessionMatrices.lua PM.QUEST_RECIPES instead)
 VRA.QUEST_ONLY_RECIPES = {
@@ -360,10 +360,20 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [3556] = {
-            npcID = 3556, name = "Andrew Hilbert", zone = "Silverpine Forest", subzone = "The Sepulcher", x = 43.2, y = 40.6, prof = "Tailoring",
+            npcID = 3556, name = "Andrew Hilbert", zone = "Silverpine Forest", subzone = "The Sepulcher", isMajorCity = false, x = 43.2, y = 40.6, prof = "Tailoring",
             recipes = {
                 { itemID = 5771,  spellID = 6686,  reqSkill = 70,  prof = "Tailoring", name = "Pattern: Red Linen Bag", repNote = "Limited Supply" },
                 { itemID = 6270,  spellID = 7623,  reqSkill = 55,  prof = "Tailoring", name = "Pattern: Blue Linen Vest", repNote = "Limited Supply" },
+            },
+        },
+        [5757] = {
+            npcID = 5757, name = "Lilly", zone = "Silverpine Forest", subzone = "The Sepulcher", isMajorCity = false, x = 43.0, y = 50.8, faction = "Horde", prof = "Enchanting & Tailoring",
+            recipes = {
+                { itemID = 20758, spellID = 25124, reqSkill = 45,  prof = "Enchanting", name = "Formula: Minor Wizard Oil",                bop = false },
+                { itemID = 20752, spellID = 25127, reqSkill = 150, prof = "Enchanting", name = "Formula: Minor Mana Oil",                  bop = false },
+                { itemID = 20753, spellID = 25126, reqSkill = 200, prof = "Enchanting", name = "Formula: Lesser Wizard Oil",               bop = false },
+                { itemID = 6342,  spellID = 7443,  reqSkill = 60,  prof = "Enchanting", name = "Formula: Enchant Chest - Minor Intellect", bop = false },
+                { itemID = 22307, spellID = 27658, reqSkill = 225, prof = "Tailoring",  name = "Pattern: Enchanted Mageweave Pouch",       bop = false },
             },
         },
         [989] = {

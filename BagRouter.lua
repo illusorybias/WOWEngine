@@ -730,7 +730,10 @@ function BR:OpenBagPriorityMatrix()
         colHeader:SetHeight(26)
         local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHeader)
-        if chBg.SetColorTexture then chBg:SetColorTexture(0.05, 0.14, 0.30, 0.96) end
+        f.chBg = chBg
+        local initSpec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
+        local initStrip = (initSpec and initSpec.stripBgColor) or { 0.05, 0.14, 0.30, 0.96 }
+        if chBg.SetColorTexture then chBg:SetColorTexture(initStrip[1], initStrip[2], initStrip[3], initStrip[4]) end
 
         local hChar = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         hChar:SetPoint("LEFT", colHeader, "LEFT", 8, 0)
@@ -801,6 +804,34 @@ function BR:OpenBagPriorityMatrix()
         footSummary:SetJustifyH("CENTER")
         if footSummary.SetWordWrap then footSummary:SetWordWrap(false) end
         f.footSummary = footSummary
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = subtitle,
+                onThemeChanged = function(frame, _, spec)
+                    if type(spec) ~= "table" then return end
+                    local sc = spec.stripBgColor or { 0.05, 0.14, 0.30, 0.96 }
+                    if frame.chBg and frame.chBg.SetColorTexture then
+                        frame.chBg:SetColorTexture(sc[1], sc[2], sc[3], sc[4])
+                    end
+                    local evenC = spec.rowEvenColor or { 0.04, 0.10, 0.21, 0.58 }
+                    local oddC = spec.rowOddColor or { 0.04, 0.10, 0.21, 0.32 }
+                    if type(frame.rows) == "table" then
+                        for idx, r in ipairs(frame.rows) do
+                            if r and r.bg and r.bg.SetColorTexture then
+                                local c = (idx % 2 == 0) and evenC or oddC
+                                r.bg:SetColorTexture(c[1], c[2], c[3], c[4])
+                            end
+                        end
+                    end
+                end,
+            })
+        end
 
         BR.matrixFrame = f
     end
@@ -897,7 +928,11 @@ function BR:RefreshBagPriorityMatrix()
         row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
         row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
         if row.bg and row.bg.SetColorTexture then
-            row.bg:SetColorTexture(0.04, 0.10, 0.21, (idx % 2 == 0) and 0.58 or 0.32)
+            local spec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
+            local evenC = (spec and spec.rowEvenColor) or { 0.04, 0.10, 0.21, 0.58 }
+            local oddC = (spec and spec.rowOddColor) or { 0.04, 0.10, 0.21, 0.32 }
+            local c = (idx % 2 == 0) and evenC or oddC
+            row.bg:SetColorTexture(c[1], c[2], c[3], c[4])
         end
 
         local cHex = GetBagMatrixClassHex(info.class)

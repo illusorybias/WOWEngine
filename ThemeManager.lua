@@ -327,6 +327,28 @@ function Theme:ApplyToEntry(entry)
     end
 end
 
+Theme._applyingFrame = Theme._applyingFrame or {}
+
+function Theme:ApplyToFrame(frame)
+    if type(frame) ~= "table" then return end
+    local entry = Theme.registeredMap[frame]
+    if not entry then return end
+    if Theme._applyingFrame[frame] then return end
+    Theme._applyingFrame[frame] = true
+    pcall(Theme.ApplyToEntry, Theme, entry)
+    Theme._applyingFrame[frame] = nil
+end
+
+local function HookFrameThemeOnShow(frame)
+    if type(frame) ~= "table" or frame._wowEngineThemeOnShowHooked then return end
+    if type(frame.HookScript) == "function" then
+        frame._wowEngineThemeOnShowHooked = true
+        pcall(frame.HookScript, frame, "OnShow", function(self)
+            Theme:ApplyToFrame(self)
+        end)
+    end
+end
+
 function Theme:RegisterFrame(frame, opts)
     if type(frame) ~= "table" then return frame end
     opts = type(opts) == "table" and opts or {}
@@ -343,14 +365,16 @@ function Theme:RegisterFrame(frame, opts)
                 existing.opts[k] = v
             end
         end
-        Theme:ApplyToEntry(existing)
+        HookFrameThemeOnShow(frame)
+        Theme:ApplyToFrame(frame)
         return frame
     end
 
     local entry = { frame = frame, opts = opts }
     Theme.registeredMap[frame] = entry
     table.insert(Theme.registered, entry)
-    Theme:ApplyToEntry(entry)
+    HookFrameThemeOnShow(frame)
+    Theme:ApplyToFrame(frame)
     return frame
 end
 
@@ -361,7 +385,7 @@ function Theme:AddSubPanel(parentFrame, subPanel)
         entry.opts.subPanels = type(entry.opts.subPanels) == "table" and entry.opts.subPanels or {}
         table.insert(entry.opts.subPanels, subPanel)
         local pStyle = Theme:GetCurrent().panel
-        SafeApplyBackdrop(subPanel, pStyle.backdrop, pStyle.bgColor, pStyle.borderColor)
+        SafeApplyBackdrop(subPanel, pStyle.backdrop, pStyle.bgColor, pStyle.borderColor, nil, pStyle.underlayColor)
     else
         Theme:RegisterFrame(subPanel, { kind = "panel" })
     end
@@ -501,3 +525,12 @@ function Theme:HandleSlashCommand(rawArgs)
         end
     end
 end
+
+-- Persist & re-apply active theme automatically after SavedVariables load (/reload)
+local themeInitFrame = CreateFrame("Frame")
+pcall(themeInitFrame.RegisterEvent, themeInitFrame, "ADDON_LOADED")
+pcall(themeInitFrame.RegisterEvent, themeInitFrame, "PLAYER_LOGIN")
+themeInitFrame:SetScript("OnEvent", function(_, event, arg1)
+    if event == "ADDON_LOADED" and arg1 ~= addonName then return end
+    pcall(Theme.ApplyAll, Theme)
+end)

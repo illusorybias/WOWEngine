@@ -272,6 +272,9 @@ function OB:OpenCustomAdditionsPopup()
         local closeBtn = CreateFrame("Button", nil, cf, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() cf:Hide() end)
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(cf, { kind = "window", closeBtn = closeBtn, titleFS = title })
+        end
 
         local desc = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
@@ -552,6 +555,9 @@ function OB:OpenSharedPriorityPopup(profName, catKey)
         local closeBtn = CreateFrame("Button", nil, sf, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() sf:Hide() end)
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(sf, { kind = "window", headerBg = headerBg, headerHeight = 42, closeBtn = closeBtn, titleFS = title, bodyFS = subtitle })
+        end
 
         local hint = sf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         hint:SetPoint("TOPLEFT", 14, -52)

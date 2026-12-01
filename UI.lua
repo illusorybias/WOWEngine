@@ -329,6 +329,10 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             NS.BankSorter:RunSort("bank")
         elseif cmd == "bags" or cmd == "sort" then
             NS.BankSorter:RunSort("bags")
+        elseif cmd == "books" or cmd == "book" or cmd == "bookmatrix" then
+            if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleBookMatrix then
+                NS.ProfessionMatrices:ToggleBookMatrix(C.Trim(rest))
+            end
         elseif cmd == "gold" or cmd == "ledger" or cmd == "wealth" then
             local sub = string.lower(C.Trim(rest or ""))
             if sub == "chat" or sub == "print" then
@@ -1434,7 +1438,7 @@ function NS:OpenMatricesHub()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
-        f:SetSize(486, 568)
+        f:SetSize(486, 574)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(132)
@@ -1528,6 +1532,16 @@ function NS:OpenMatricesHub()
                 end,
             },
             {
+                title = "Profession Book & Manual Recipes Matrix",
+                desc  = "Verified WoW: Forever profession books, manuals & tomes by origin & coords.",
+                btn   = "Open Books",
+                fn    = function()
+                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenBookMatrix then
+                        NS.ProfessionMatrices:OpenBookMatrix()
+                    end
+                end,
+            },
+            {
                 title = "Bag Upgrade Priority Matrix",
                 desc  = "Equipped bag slots & capacity bar graphs ranked by upgrade priority.",
                 btn   = "Open Bags",
@@ -1572,9 +1586,9 @@ function NS:OpenMatricesHub()
         local hubSubPanels = {}
         for idx, item in ipairs(entries) do
             local card = CreateFrame("Frame", nil, f, template)
-            card:SetPoint("TOPLEFT", 14, -56 - (idx - 1) * 58)
-            card:SetPoint("TOPRIGHT", -14, -56 - (idx - 1) * 58)
-            card:SetHeight(52)
+            card:SetPoint("TOPLEFT", 14, -56 - (idx - 1) * 52)
+            card:SetPoint("TOPRIGHT", -14, -56 - (idx - 1) * 52)
+            card:SetHeight(46)
             table.insert(hubSubPanels, card)
             if card.SetBackdrop then
                 pcall(function()
@@ -1737,6 +1751,11 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             { label = "Reputation Matrix",      fn = function()
                 if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleReputationMatrix then
                     NS.ProfessionMatrices:ToggleReputationMatrix()
+                end
+            end },
+            { label = "Book Recipes Matrix",    fn = function()
+                if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleBookMatrix then
+                    NS.ProfessionMatrices:ToggleBookMatrix()
                 end
             end },
             { label = "Performance Matrix",     fn = function()
