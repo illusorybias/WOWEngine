@@ -351,25 +351,36 @@ PM.REPUTATION_RECIPES = {
     { name = "Plans: Ironvine Belt", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 22768, spellID = 28244, repFaction = "Cenarion Circle", repStanding = "Friendly", cost = "4g", npc = "Vargus", zone = "Silithus", x = 51.2, y = 38.8 },
 }
 
--- 5. Profession Book & Manual Recipes (FU-014 — Verified WoW: Forever 1.60.1 Sources)
-PM.BOOK_RECIPES = {
-    -- First Aid Books & Manuals
-    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, faction = "Horde", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "Unlocks Expert First Aid (125-225)" },
-    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, faction = "Alliance", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Unlocks Expert First Aid (125-225)" },
+-- 5. Shared Profession Book & Manual Recipes (ERR-013 / FU-014 — Verified WoW: Forever 1.60.1 Single Source of Truth)
+-- Consumed by both "WOWEngine Profession Book & Manual Recipes" and "Master Profession Completionism Matrix".
+NS.PROFESSION_BOOK_RECIPES = {
+    -- First Aid Books & Manuals (including WoW: Forever 1.60.1 First Aid Healing Potion Manuals)
+    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "Unlocks Expert First Aid (125-225)" },
+    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, unlockCap = 225, faction = "Alliance", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Unlocks Expert First Aid (125-225)" },
     { name = "Manual: Heavy Silk Bandage", prof = "First Aid", reqSkill = 180, faction = "Horde", itemID = 16112, spellID = 7929, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "Vendor Manual (1g)" },
     { name = "Manual: Heavy Silk Bandage", prof = "First Aid", reqSkill = 180, faction = "Alliance", itemID = 16112, spellID = 7929, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Vendor Manual (1g)" },
     { name = "Manual: Mageweave Bandage", prof = "First Aid", reqSkill = 210, faction = "Horde", itemID = 16113, spellID = 10840, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "Vendor Manual (1g 50s)" },
     { name = "Manual: Mageweave Bandage", prof = "First Aid", reqSkill = 210, faction = "Alliance", itemID = 16113, spellID = 10840, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Vendor Manual (1g 50s)" },
     { name = "Manual: Strong Anti-Venom", prof = "First Aid", reqSkill = 300, faction = "Neutral", itemID = 19442, spellID = 23787, originType = "vendor", bop = true, npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", x = 75.8, y = 53.8, note = "Argent Dawn (Honored)" },
     { name = "Formula: Powerful Anti-Venom (Tome Drop)", prof = "First Aid", reqSkill = 130, faction = "Neutral", itemID = 6454, spellID = 7935, originType = "drop", bop = false, npc = "World Drop (Lv 25-40 Mobs)", zone = "Hillsbrad Foothills", x = 50.0, y = 50.0, note = "World Drop Manual" },
+    { name = "Manual: Minor Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 1, faction = "Horde", spellID = 2329, originType = "vendor", bop = false, npc = "Arnok", zone = "Orgrimmar", subzone = "Valley of Spirits", x = 34.1, y = 84.4, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Minor Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 1, faction = "Alliance", spellID = 2329, originType = "vendor", bop = false, npc = "Shaina Fuller", zone = "Stormwind City", subzone = "Cathedral Square", x = 43.0, y = 26.2, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Lesser Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 55, faction = "Horde", spellID = 2330, originType = "vendor", bop = false, npc = "Arnok", zone = "Orgrimmar", subzone = "Valley of Spirits", x = 34.1, y = 84.4, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Lesser Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 55, faction = "Alliance", spellID = 2330, originType = "vendor", bop = false, npc = "Shaina Fuller", zone = "Stormwind City", subzone = "Cathedral Square", x = 43.0, y = 26.2, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Greater Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 155, faction = "Horde", spellID = 7181, originType = "vendor", bop = false, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.5, y = 30.5, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Greater Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 155, faction = "Alliance", spellID = 7181, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Superior Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 215, faction = "Horde", spellID = 11467, originType = "vendor", bop = false, npc = "Doctor Gregory Victor", zone = "Arathi Highlands", subzone = "Hammerfall", x = 73.4, y = 36.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Superior Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 215, faction = "Alliance", spellID = 11467, originType = "vendor", bop = false, npc = "Doctor Gustaf VanHowzen", zone = "Dustwallow Marsh", subzone = "Theramore Isle", x = 67.8, y = 49.0, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Major Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 275, faction = "Neutral", itemID = 13478, spellID = 17556, originType = "vendor", bop = false, npc = "Evie Whirlbrew", zone = "Winterspring", subzone = "Everlook", x = 60.9, y = 37.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
 
     -- Cooking Books
-    { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, faction = "Horde", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npc = "Wulan", zone = "Desolace", subzone = "Shadowprey Village", x = 26.2, y = 69.7, note = "Unlocks Expert Cooking (125-225)" },
-    { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, faction = "Alliance", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npc = "Shandrina", zone = "Ashenvale", subzone = "Silverwind Refuge", x = 49.5, y = 67.1, note = "Unlocks Expert Cooking (125-225)" },
+    { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npc = "Wulan", zone = "Desolace", subzone = "Shadowprey Village", x = 26.2, y = 69.7, note = "Unlocks Expert Cooking (125-225)" },
+    { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, unlockCap = 225, faction = "Alliance", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npc = "Shandrina", zone = "Ashenvale", subzone = "Silverwind Refuge", x = 49.5, y = 67.1, note = "Unlocks Expert Cooking (125-225)" },
+    { name = "Clamlette Surprise (Artisan Cooking Guide)", prof = "Cooking", reqSkill = 225, unlockCap = 300, faction = "Neutral", itemID = 16971, spellID = 15859, originType = "quest", bop = true, npc = "Dirge Quikcleave", zone = "Tanaris", subzone = "Gadgetzan", x = 52.6, y = 28.0, questID = 6610, note = "Unlocks Artisan Cooking (225-300)" },
 
     -- Fishing Books
-    { name = "Expert Fishing - The Bass and You", prof = "Fishing", reqSkill = 125, faction = "Neutral", itemID = 16083, spellID = 7732, originType = "vendor", bop = false, npc = "Old Man Heming", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 27.4, y = 77.0, note = "Unlocks Expert Fishing (125-225)" },
-    { name = "Nat Pagle's Guide to Extreme Anglin'", prof = "Fishing", reqSkill = 225, faction = "Neutral", itemID = 19970, spellID = 18248, originType = "quest", bop = true, npc = "Nat Pagle", zone = "Dustwallow Marsh", subzone = "Theramore Isle", x = 58.7, y = 60.1, questID = 6607, note = "Quest: Nat Pagle, Angler Extreme (Artisan Fishing 225-300)" },
+    { name = "Expert Fishing - The Bass and You", prof = "Fishing", reqSkill = 125, unlockCap = 225, faction = "Neutral", itemID = 16083, spellID = 7732, originType = "vendor", bop = false, npc = "Old Man Heming", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 27.4, y = 77.0, note = "Unlocks Expert Fishing (125-225)" },
+    { name = "Nat Pagle's Guide to Extreme Anglin'", prof = "Fishing", reqSkill = 225, unlockCap = 300, faction = "Neutral", itemID = 19970, spellID = 18248, originType = "quest", bop = true, npc = "Nat Pagle", zone = "Dustwallow Marsh", subzone = "Theramore Isle", x = 58.7, y = 60.1, questID = 6607, note = "Quest: Nat Pagle, Angler Extreme (Artisan Fishing 225-300)" },
 
     -- Crafting Tomes & Compendiums (Alchemy / Blacksmithing / Enchanting / Engineering / Leatherworking / Tailoring)
     { name = "Recipe: Philosopher's Stone (Alchemist Compendium)", prof = "Alchemy", reqSkill = 225, faction = "Neutral", itemID = 9149, spellID = 11459, originType = "vendor", bop = false, npc = "Alchemist Pestlezugg", zone = "Tanaris", subzone = "Gadgetzan", x = 50.9, y = 27.0, note = "Required for all Transmutes" },
@@ -381,6 +392,7 @@ PM.BOOK_RECIPES = {
     { name = "Pattern: Chromatic Cloak (Manual)", prof = "Leatherworking", reqSkill = 300, faction = "Neutral", itemID = 15759, spellID = 19085, originType = "drop", bop = false, npc = "Warchief Rend Blackhand (UBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, note = "UBRS Drop" },
     { name = "Pattern: Mooncloth (Tome)", prof = "Tailoring", reqSkill = 250, faction = "Neutral", itemID = 14526, spellID = 18560, originType = "vendor", bop = false, npc = "Qia", zone = "Winterspring", subzone = "Everlook", x = 61.2, y = 37.2, note = "Everlook Vendor (Limited Supply)" },
 }
+PM.BOOK_RECIPES = NS.PROFESSION_BOOK_RECIPES
 
 -- ============================================================
 -- HELPERS: TRAINER BINDING, RECIPE STATUS & 4-SOURCE AGGREGATION
@@ -446,11 +458,22 @@ function PM:GetRecipeStatusForChar(charName, rec)
     if type(rec) ~= "table" then return "unscanned", nil end
     local isSelf = (C and type(C.IsCurrentPlayer) == "function") and C.IsCurrentPlayer(charName) or false
 
-    -- 1. Check quest completion directly for current player on quest-reward recipes
-    if isSelf and rec.sourceType == "quest" and tonumber(rec.questID) and NS.WaveTracker and type(NS.WaveTracker.IsQuestCompleted) == "function" then
+    -- 1. Check quest completion directly for current player on quest-reward recipes & quest books
+    if isSelf and (rec.sourceType == "quest" or rec.sourceType == "book") and tonumber(rec.questID) and NS.WaveTracker and type(NS.WaveTracker.IsQuestCompleted) == "function" then
         local okQ, done = pcall(NS.WaveTracker.IsQuestCompleted, NS.WaveTracker, tonumber(rec.questID))
         if okQ and done then
             return "known", "Quest Completed"
+        end
+    end
+
+    -- 1b. For tier-unlock books (e.g., Expert 225 / Artisan 300), check live profession cap on self
+    if isSelf and rec.sourceType == "book" and tonumber(rec.unlockCap) and C and type(C.GetPlayerProfessionCaps) == "function" and rec.prof then
+        local okCap, caps = pcall(C.GetPlayerProfessionCaps)
+        if okCap and type(caps) == "table" and type(caps[rec.prof]) == "table" then
+            local maxRk = tonumber(caps[rec.prof].maxRank) or 0
+            if maxRk >= tonumber(rec.unlockCap) then
+                return "known", nil
+            end
         end
     end
 
@@ -738,20 +761,21 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
         end
     end
 
-    -- 6. Merge Profession Books & Manuals (FU-014 — faction-filtered)
-    if type(PM.BOOK_RECIPES) == "table" then
-        local _, activeFac = NS:GetContextKeys()
-        for _, bk in ipairs(PM.BOOK_RECIPES) do
-            if type(bk) == "table" and bk.name then
-                local bFac = bk.faction or "Neutral"
-                if bFac == "Neutral" or bFac == activeFac then
+    -- 6. Merge Shared Profession Books & Manuals (ERR-013 / FU-014 — single source of truth via PM:BuildBookRecipeCatalog)
+    if type(PM.BuildBookRecipeCatalog) == "function" then
+        local okBk, bkList = pcall(PM.BuildBookRecipeCatalog, PM)
+        if okBk and type(bkList) == "table" then
+            for _, bk in ipairs(bkList) do
+                if type(bk) == "table" and bk.name then
                     addRec({
-                        key = NormalizeRecipeKey(bk.name),
+                        key = bk.key or NormalizeRecipeKey(bk.name),
                         name = tostring(bk.name),
                         prof = bk.prof,
                         reqSkill = tonumber(bk.reqSkill) or 0,
+                        unlockCap = tonumber(bk.unlockCap),
                         itemID = tonumber(bk.itemID),
                         spellID = tonumber(bk.spellID),
+                        questID = tonumber(bk.questID),
                         bop = bk.bop == true,
                         sourceType = "book",
                         originType = bk.originType or "vendor",
@@ -1721,7 +1745,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
     if not PM.masterFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineMasterProfMatrixFrame", UIParent, template)
-        f:SetSize(816, 560)
+        f:SetSize(856, 560)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(128)
@@ -1974,12 +1998,13 @@ function PM:OpenMasterMatrix(initialProfOpt)
         f.colProf = colProf
 
         local pCols = {
-            { x = 8,   w = 176, lbl = "Profession (Click to Drill)", filter = nil },
-            { x = 192, w = 96,  lbl = "Vendors",  filter = "vendor" },
-            { x = 294, w = 96,  lbl = "Trainers", filter = "trainer" },
-            { x = 396, w = 96,  lbl = "Quests",   filter = "quest" },
-            { x = 498, w = 96,  lbl = "Drops",    filter = "drop" },
-            { x = 602, w = 108, lbl = "Total %",  filter = "ALL" },
+            { x = 8,   w = 166, lbl = "Profession (Click to Drill)", filter = nil },
+            { x = 180, w = 84,  lbl = "Vendors",  filter = "vendor" },
+            { x = 270, w = 84,  lbl = "Trainers", filter = "trainer" },
+            { x = 360, w = 84,  lbl = "Quests",   filter = "quest" },
+            { x = 450, w = 84,  lbl = "Drops",    filter = "drop" },
+            { x = 540, w = 84,  lbl = "Books",    filter = "book" },
+            { x = 630, w = 104, lbl = "Total %",  filter = "ALL" },
         }
         f.colProfBtns = {}
         for _, pc in ipairs(pCols) do
@@ -2070,7 +2095,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(716, 400)
+        child:SetSize(756, 400)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.summaryRow = nil
@@ -2245,12 +2270,13 @@ function PM:RefreshMasterMatrix()
     local curY = 2
 
     if not isRoster then
-        -- BY PROFESSION / ALL PROFS OVERVIEW (Cross-Profession Summary Banner + 8 Prof Rows + Optional 4-Source Drill-Down)
+        -- BY PROFESSION / ALL PROFS OVERVIEW (Cross-Profession Summary Banner + 8 Prof Rows + Optional 5-Source Drill-Down)
         local aggAll = {
             vendor  = { k = 0, o = 0, t = 0, miss = {} },
             trainer = { k = 0, o = 0, t = 0, miss = {} },
             quest   = { k = 0, o = 0, t = 0, miss = {} },
             drop    = { k = 0, o = 0, t = 0, miss = {} },
+            book    = { k = 0, o = 0, t = 0, miss = {} },
         }
         local profComputations = {}
         local drillList = {}
@@ -2263,6 +2289,7 @@ function PM:RefreshMasterMatrix()
                 trainer = { k = 0, o = 0, t = 0, miss = {} },
                 quest   = { k = 0, o = 0, t = 0, miss = {} },
                 drop    = { k = 0, o = 0, t = 0, miss = {} },
+                book    = { k = 0, o = 0, t = 0, miss = {} },
             }
             local pKnown, pOwned, pTotal = 0, 0, 0
             local pMissAll = {}
@@ -2317,9 +2344,9 @@ function PM:RefreshMasterMatrix()
             end
         end
 
-        -- Compute cross-profession totals for active source filter (ALL = Vendors + Trainers + Quests + Drops)
+        -- Compute cross-profession totals for active source filter (ALL = Vendors + Trainers + Quests + Drops + Books)
         local grandKnown, grandOwned, grandTotal, grandRemaining = 0, 0, 0, 0
-        for _, sKey in ipairs({ "vendor", "trainer", "quest", "drop" }) do
+        for _, sKey in ipairs({ "vendor", "trainer", "quest", "drop", "book" }) do
             if activeSrc == "ALL" or activeSrc == sKey then
                 local ag = aggAll[sKey]
                 grandKnown = grandKnown + (ag.k or 0)
@@ -2346,30 +2373,32 @@ function PM:RefreshMasterMatrix()
 
             local sLbl = sr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             sLbl:SetPoint("TOPLEFT", sr, "TOPLEFT", 8, -4)
-            sLbl:SetWidth(176)
+            sLbl:SetWidth(166)
             sLbl:SetJustifyH("LEFT")
             if sLbl.SetWordWrap then sLbl:SetWordWrap(false) end
             sr.sLbl = sLbl
 
             local sSub = sr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             sSub:SetPoint("TOPLEFT", sLbl, "BOTTOMLEFT", 0, -1)
-            sSub:SetWidth(176)
+            sSub:SetWidth(166)
             sSub:SetJustifyH("LEFT")
             if sSub.SetWordWrap then sSub:SetWordWrap(false) end
             sr.sSub = sSub
 
             sr.bars = {
-                vendor  = CreateMiniProgressBar(sr, 94, 20, PM.masterFrame),
-                trainer = CreateMiniProgressBar(sr, 94, 20, PM.masterFrame),
-                quest   = CreateMiniProgressBar(sr, 94, 20, PM.masterFrame),
-                drop    = CreateMiniProgressBar(sr, 94, 20, PM.masterFrame),
-                total   = CreateMiniProgressBar(sr, 106, 20, PM.masterFrame),
+                vendor  = CreateMiniProgressBar(sr, 82, 20, PM.masterFrame),
+                trainer = CreateMiniProgressBar(sr, 82, 20, PM.masterFrame),
+                quest   = CreateMiniProgressBar(sr, 82, 20, PM.masterFrame),
+                drop    = CreateMiniProgressBar(sr, 82, 20, PM.masterFrame),
+                book    = CreateMiniProgressBar(sr, 82, 20, PM.masterFrame),
+                total   = CreateMiniProgressBar(sr, 102, 20, PM.masterFrame),
             }
-            sr.bars.vendor:SetPoint("LEFT", sr, "LEFT", 192, 0)
-            sr.bars.trainer:SetPoint("LEFT", sr, "LEFT", 294, 0)
-            sr.bars.quest:SetPoint("LEFT", sr, "LEFT", 396, 0)
-            sr.bars.drop:SetPoint("LEFT", sr, "LEFT", 498, 0)
-            sr.bars.total:SetPoint("LEFT", sr, "LEFT", 602, 0)
+            sr.bars.vendor:SetPoint("LEFT", sr, "LEFT", 180, 0)
+            sr.bars.trainer:SetPoint("LEFT", sr, "LEFT", 270, 0)
+            sr.bars.quest:SetPoint("LEFT", sr, "LEFT", 360, 0)
+            sr.bars.drop:SetPoint("LEFT", sr, "LEFT", 450, 0)
+            sr.bars.book:SetPoint("LEFT", sr, "LEFT", 540, 0)
+            sr.bars.total:SetPoint("LEFT", sr, "LEFT", 630, 0)
 
             f.summaryRow = sr
         end
@@ -2407,19 +2436,20 @@ function PM:RefreshMasterMatrix()
             end
         end
 
-        bindSummaryBar(sr.bars.vendor,  "vendor",  "Vendor Recipes",      aggAll.vendor)
-        bindSummaryBar(sr.bars.trainer, "trainer", "Trainer Recipes",     aggAll.trainer)
-        bindSummaryBar(sr.bars.quest,   "quest",   "Quest Recipes",       aggAll.quest)
-        bindSummaryBar(sr.bars.drop,    "drop",    "World/Dungeon Drops", aggAll.drop)
+        bindSummaryBar(sr.bars.vendor,  "vendor",  "Vendor Recipes",             aggAll.vendor)
+        bindSummaryBar(sr.bars.trainer, "trainer", "Trainer Recipes",            aggAll.trainer)
+        bindSummaryBar(sr.bars.quest,   "quest",   "Quest Recipes",              aggAll.quest)
+        bindSummaryBar(sr.bars.drop,    "drop",    "World/Dungeon Drops",        aggAll.drop)
+        bindSummaryBar(sr.bars.book,    "book",    "Profession Books & Manuals", aggAll.book)
 
         SetBarVisual(sr.bars.total, grandKnown, grandTotal, grandOwned, string.format("|cffffffff%d%% (%d/%d)|r", grandPct, grandKnown, grandTotal))
         sr.bars.total.onTip = function()
-            GameTooltip:AddLine("|cff00aeffAll Professions Overview|r — |cffffd100" .. (srcShortLabels[activeSrc] or "All 4 Sources") .. "|r")
+            GameTooltip:AddLine("|cff00aeffAll Professions Overview|r — |cffffd100" .. (srcShortLabels[activeSrc] or "All Sources") .. "|r")
             GameTooltip:AddLine(string.format("Learned: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", grandKnown, grandTotal, grandPct, grandRemaining), 1, 1, 1)
             GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d", aggAll.vendor.k, aggAll.vendor.t, aggAll.trainer.k, aggAll.trainer.t), 0.85, 0.92, 1.0)
-            GameTooltip:AddLine(string.format("  Quests: %d/%d  |  Drops: %d/%d", aggAll.quest.k, aggAll.quest.t, aggAll.drop.k, aggAll.drop.t), 0.85, 0.92, 1.0)
+            GameTooltip:AddLine(string.format("  Quests: %d/%d  |  Drops: %d/%d  |  Books: %d/%d", aggAll.quest.k, aggAll.quest.t, aggAll.drop.k, aggAll.drop.t, aggAll.book.k, aggAll.book.t), 0.85, 0.92, 1.0)
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Click to aggregate All 4 Sources and drill missing recipes.", 0.25, 0.95, 0.45)
+            GameTooltip:AddLine("Click to aggregate All Sources and drill missing recipes.", 0.25, 0.95, 0.45)
         end
         sr.bars.total.onClick = function()
             PM.masterSelectedProf = nil
@@ -2449,30 +2479,32 @@ function PM:RefreshMasterMatrix()
 
                 local pLbl = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
                 pLbl:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
-                pLbl:SetWidth(176)
+                pLbl:SetWidth(166)
                 pLbl:SetJustifyH("LEFT")
                 if pLbl.SetWordWrap then pLbl:SetWordWrap(false) end
                 row.pLbl = pLbl
 
                 local pSub = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
                 pSub:SetPoint("TOPLEFT", pLbl, "BOTTOMLEFT", 0, -1)
-                pSub:SetWidth(176)
+                pSub:SetWidth(166)
                 pSub:SetJustifyH("LEFT")
                 if pSub.SetWordWrap then pSub:SetWordWrap(false) end
                 row.pSub = pSub
 
                 row.bars = {
-                    vendor  = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
-                    trainer = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
-                    quest   = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
-                    drop    = CreateMiniProgressBar(row, 94, 20, PM.masterFrame),
-                    total   = CreateMiniProgressBar(row, 106, 20, PM.masterFrame),
+                    vendor  = CreateMiniProgressBar(row, 82, 20, PM.masterFrame),
+                    trainer = CreateMiniProgressBar(row, 82, 20, PM.masterFrame),
+                    quest   = CreateMiniProgressBar(row, 82, 20, PM.masterFrame),
+                    drop    = CreateMiniProgressBar(row, 82, 20, PM.masterFrame),
+                    book    = CreateMiniProgressBar(row, 82, 20, PM.masterFrame),
+                    total   = CreateMiniProgressBar(row, 102, 20, PM.masterFrame),
                 }
-                row.bars.vendor:SetPoint("LEFT", row, "LEFT", 192, 0)
-                row.bars.trainer:SetPoint("LEFT", row, "LEFT", 294, 0)
-                row.bars.quest:SetPoint("LEFT", row, "LEFT", 396, 0)
-                row.bars.drop:SetPoint("LEFT", row, "LEFT", 498, 0)
-                row.bars.total:SetPoint("LEFT", row, "LEFT", 602, 0)
+                row.bars.vendor:SetPoint("LEFT", row, "LEFT", 180, 0)
+                row.bars.trainer:SetPoint("LEFT", row, "LEFT", 270, 0)
+                row.bars.quest:SetPoint("LEFT", row, "LEFT", 360, 0)
+                row.bars.drop:SetPoint("LEFT", row, "LEFT", 450, 0)
+                row.bars.book:SetPoint("LEFT", row, "LEFT", 540, 0)
+                row.bars.total:SetPoint("LEFT", row, "LEFT", 630, 0)
 
                 f.profRows[rowIdx] = row
             end
@@ -2530,20 +2562,21 @@ function PM:RefreshMasterMatrix()
                 end
             end
 
-            bindSourceBar(row.bars.vendor,  "vendor",  "Vendor Recipes",      stats.vendor)
-            bindSourceBar(row.bars.trainer, "trainer", "Trainer Recipes",     stats.trainer)
-            bindSourceBar(row.bars.quest,   "quest",   "Quest Recipes",       stats.quest)
-            bindSourceBar(row.bars.drop,    "drop",    "World/Dungeon Drops", stats.drop)
+            bindSourceBar(row.bars.vendor,  "vendor",  "Vendor Recipes",             stats.vendor)
+            bindSourceBar(row.bars.trainer, "trainer", "Trainer Recipes",            stats.trainer)
+            bindSourceBar(row.bars.quest,   "quest",   "Quest Recipes",              stats.quest)
+            bindSourceBar(row.bars.drop,    "drop",    "World/Dungeon Drops",        stats.drop)
+            bindSourceBar(row.bars.book,    "book",    "Profession Books & Manuals", stats.book)
 
             local totPct = (pTotal > 0) and math.floor((((pKnown + pOwned) / pTotal) * 100) + 0.5) or 0
             SetBarVisual(row.bars.total, pKnown, pTotal, pOwned, string.format("|cffffffff%d%% (%d/%d)|r", totPct, pKnown, pTotal))
             row.bars.total.onTip = function()
-                GameTooltip:AddLine(string.format("|cff00aeff%s|r — %s", pName, (activeSrc == "ALL" and "Master Completion (All 4 Sources)" or (srcShortLabels[activeSrc] or activeSrc))))
+                GameTooltip:AddLine(string.format("|cff00aeff%s|r — %s", pName, (activeSrc == "ALL" and "Master Completion (All 5 Sources)" or (srcShortLabels[activeSrc] or activeSrc))))
                 GameTooltip:AddLine(string.format("Total: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", pKnown, pTotal, totPct, #pMissAll), 1, 1, 1)
                 GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d", stats.vendor.k, stats.vendor.t, stats.trainer.k, stats.trainer.t), 0.85, 0.92, 1.0)
-                GameTooltip:AddLine(string.format("  Quests: %d/%d  |  Drops: %d/%d", stats.quest.k, stats.quest.t, stats.drop.k, stats.drop.t), 0.85, 0.92, 1.0)
+                GameTooltip:AddLine(string.format("  Quests: %d/%d  |  Drops: %d/%d  |  Books: %d/%d", stats.quest.k, stats.quest.t, stats.drop.k, stats.drop.t, stats.book.k, stats.book.t), 0.85, 0.92, 1.0)
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("Click to expand all 4 sources for " .. pName .. ".", 0.25, 0.95, 0.45)
+                GameTooltip:AddLine("Click to expand all 5 sources for " .. pName .. ".", 0.25, 0.95, 0.45)
             end
             row.bars.total.onClick = function()
                 PM.masterSelectedProf = pName
@@ -2646,6 +2679,7 @@ function PM:RefreshMasterMatrix()
                     local srcCol = (rec.sourceType == "vendor" and "|cff66ccff[Vendor]|r")
                         or (rec.sourceType == "trainer" and "|cff00ff00[Trainer]|r")
                         or (rec.sourceType == "quest" and "|cffffd100[Quest]|r")
+                        or (rec.sourceType == "book" and "|cff33dddd[Book]|r")
                         or "|cffff77cc[Drop]|r"
                     local profPrefix = (PM.masterSelectedProf == nil and rec.prof) and ("|cff88bbff[" .. tostring(rec.prof) .. "]|r ") or ""
                     local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
@@ -3381,29 +3415,37 @@ local BOOK_PROFS = {
 function PM:BuildBookRecipeCatalog()
     local _, faction = NS:GetContextKeys()
     local list = {}
-    if type(PM.BOOK_RECIPES) ~= "table" then return list end
-    for _, bk in ipairs(PM.BOOK_RECIPES) do
+    local seen = {}
+    local srcTbl = (type(NS.PROFESSION_BOOK_RECIPES) == "table" and NS.PROFESSION_BOOK_RECIPES) or PM.BOOK_RECIPES
+    if type(srcTbl) ~= "table" then return list end
+    for _, bk in ipairs(srcTbl) do
         if type(bk) == "table" and bk.name then
             local bFac = bk.faction or "Neutral"
             if bFac == "Neutral" or bFac == faction then
-                table.insert(list, {
-                    key = NormalizeRecipeKey(bk.name),
-                    name = tostring(bk.name),
-                    prof = tostring(bk.prof or "Profession"),
-                    reqSkill = tonumber(bk.reqSkill) or 0,
-                    itemID = tonumber(bk.itemID),
-                    spellID = tonumber(bk.spellID),
-                    bop = bk.bop == true,
-                    originType = tostring(bk.originType or "vendor"),
-                    sourceType = "book",
-                    npc = tostring(bk.npc or "Book Source"),
-                    zone = tostring(bk.zone or "Azeroth"),
-                    subzone = bk.subzone,
-                    x = tonumber(bk.x),
-                    y = tonumber(bk.y),
-                    questID = tonumber(bk.questID),
-                    note = bk.note,
-                })
+                local rKey = NormalizeRecipeKey(bk.name)
+                local dedup = tostring(bk.itemID or rKey) .. "::" .. tostring(bk.prof or "") .. "::" .. tostring(rKey or "")
+                if not seen[dedup] then
+                    seen[dedup] = true
+                    table.insert(list, {
+                        key = rKey,
+                        name = tostring(bk.name),
+                        prof = tostring(bk.prof or "Profession"),
+                        reqSkill = tonumber(bk.reqSkill) or 0,
+                        unlockCap = tonumber(bk.unlockCap),
+                        itemID = tonumber(bk.itemID),
+                        spellID = tonumber(bk.spellID),
+                        bop = bk.bop == true,
+                        originType = tostring(bk.originType or "vendor"),
+                        sourceType = "book",
+                        npc = tostring(bk.npc or "Book Source"),
+                        zone = tostring(bk.zone or "Azeroth"),
+                        subzone = bk.subzone,
+                        x = tonumber(bk.x),
+                        y = tonumber(bk.y),
+                        questID = tonumber(bk.questID),
+                        note = bk.note,
+                    })
+                end
             end
         end
     end
@@ -3665,7 +3707,7 @@ function PM:RefreshBookMatrix()
         local passProf = (PM.bookProfFilter == "ALL") or (rec.prof == PM.bookProfFilter)
         local passOrig = (PM.bookOriginFilter == "ALL") or (rec.originType == PM.bookOriginFilter)
         if passProf and passOrig then
-            local state, locLabel = GetRecipeStatusForChar(playerName, rec, nil)
+            local state, locLabel = PM:GetRecipeStatusForChar(playerName, rec)
             if state == "known" then
                 knownCnt = knownCnt + 1
             else

@@ -1022,6 +1022,164 @@ function SC:AttachCharacterButton()
     AnchorCharacterStatCapsDock(SC.charDock)
 end
 
+local DOUBLE_CLICK_WINDOW = 0.45
+local DOUBLE_CLICK_COOLDOWN = 0.25
+
+local function AnchorCharacterStatsDoubleClickZone(zone)
+    if not zone then return end
+    local host = _G.PaperDollFrame or _G.CharacterFrame
+    if not host then return end
+    if zone.GetParent and zone:GetParent() ~= host then
+        pcall(zone.SetParent, zone, host)
+    end
+    zone:ClearAllPoints()
+    -- Position strictly ABOVE the character stats container so stat rows, stat tooltips,
+    -- equipment slots, and CharacterFrame tabs/buttons are NEVER blocked or overlapped.
+    if _G.CharacterStatsPane then
+        zone:SetPoint("BOTTOMLEFT", _G.CharacterStatsPane, "TOPLEFT", 4, 2)
+        zone:SetPoint("BOTTOMRIGHT", _G.CharacterStatsPane, "TOPRIGHT", -4, 2)
+        zone:SetHeight(18)
+    elseif _G.CharacterAttributesFrame then
+        zone:SetPoint("BOTTOMLEFT", _G.CharacterAttributesFrame, "TOPLEFT", 6, 2)
+        zone:SetPoint("BOTTOMRIGHT", _G.CharacterAttributesFrame, "TOPRIGHT", -6, 2)
+        zone:SetHeight(18)
+    else
+        zone:SetPoint("TOPLEFT", host, "TOPLEFT", 74, -46)
+        zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -74, -46)
+        zone:SetHeight(18)
+    end
+    local baseLevel = (host.GetFrameLevel and host:GetFrameLevel()) or 10
+    if zone.SetFrameLevel then
+        zone:SetFrameLevel(math.max(baseLevel + 6, 25))
+    end
+end
+
+local function ApplyDoubleClickZoneLabel(zone, spec)
+    if type(zone) ~= "table" or not zone.lbl then return end
+    local mode = (type(spec) == "table" and spec.id)
+        or (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode())
+        or "default"
+    if mode == "wow" then
+        zone.lbl:SetText("|cffffd100WOWEngine • 2x Click: Stat Caps / Menu|r")
+    else
+        zone.lbl:SetText("|cff00aeffWOWEngine|r |cfff5a623• 2x Click: Stat Caps / Menu|r")
+    end
+end
+
+function SC:AttachCharacterStatsDoubleClickZone()
+    local host = _G.PaperDollFrame or _G.CharacterFrame
+    if not host then return end
+
+    if not SC.statsDoubleClickZone then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local zone = CreateFrame("Button", "WOWEngineCharStatsDoubleClickZone", host, template)
+        zone:SetHeight(18)
+        zone:EnableMouse(true)
+        zone:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+        local hl = zone:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(zone)
+        SetSolidColor(hl, 0.96, 0.65, 0.14, 0.22)
+
+        local lbl = zone:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        lbl:SetPoint("LEFT", zone, "LEFT", 6, 0)
+        lbl:SetPoint("RIGHT", zone, "RIGHT", -6, 0)
+        lbl:SetJustifyH("CENTER")
+        if lbl.SetWordWrap then lbl:SetWordWrap(false) end
+        if lbl.SetMaxLines then lbl:SetMaxLines(1) end
+        zone.lbl = lbl
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(zone, {
+                kind = "hud",
+                onThemeChanged = function(fr, _, spec)
+                    ApplyDoubleClickZoneLabel(fr, spec)
+                end,
+            })
+        elseif zone.SetBackdrop then
+            pcall(function()
+                zone:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                zone:SetBackdropColor(0.04, 0.09, 0.19, 0.88)
+                zone:SetBackdropBorderColor(0.96, 0.65, 0.14, 0.85)
+            end)
+        end
+        ApplyDoubleClickZoneLabel(zone, nil)
+
+        local lastClickTime = 0
+        local lastClickBtn = nil
+        local lastTriggerTime = 0
+
+        local function FireDoubleClickAction(mouseBtn)
+            local now = (GetTime and GetTime()) or 0
+            if (now - lastTriggerTime) < DOUBLE_CLICK_COOLDOWN then return end
+            lastTriggerTime = now
+            lastClickTime = 0
+            lastClickBtn = nil
+
+            local wantMenu = (mouseBtn == "RightButton") or (IsShiftKeyDown and IsShiftKeyDown())
+            if wantMenu then
+                if NS and type(NS.ToggleMatricesHub) == "function" then
+                    pcall(NS.ToggleMatricesHub, NS)
+                elseif NS and type(NS.ToggleMinimapMenu) == "function" then
+                    pcall(NS.ToggleMinimapMenu, NS)
+                else
+                    pcall(SC.Toggle, SC)
+                end
+            else
+                pcall(SC.Toggle, SC)
+            end
+        end
+
+        zone:SetScript("OnClick", function(_, mouseBtn)
+            local now = (GetTime and GetTime()) or 0
+            if lastClickBtn == mouseBtn and (now - lastClickTime) > 0 and (now - lastClickTime) <= DOUBLE_CLICK_WINDOW then
+                FireDoubleClickAction(mouseBtn)
+            else
+                lastClickTime = now
+                lastClickBtn = mouseBtn
+            end
+        end)
+
+        zone:SetScript("OnDoubleClick", function(_, mouseBtn)
+            FireDoubleClickAction(mouseBtn)
+        end)
+
+        zone:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cff00aeffWOWEngine|r |cffffd100Quick Character Action|r")
+            GameTooltip:AddLine("|cff00ff00Left 2-Click (Double-Click):|r Open Stat Caps & Spec BiS", 1, 1, 1)
+            GameTooltip:AddLine("|cffffd100Right 2-Click (or Shift + 2-Click):|r Open WOWEngine Menu / Hub", 0.9, 0.95, 1.0)
+            GameTooltip:AddLine("Single-click ignored so character stats & tooltips stay unobstructed.", 0.7, 0.7, 0.7, true)
+            GameTooltip:Show()
+        end)
+        zone:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+
+        if _G.PaperDollFrame and type(_G.PaperDollFrame.HookScript) == "function" then
+            pcall(_G.PaperDollFrame.HookScript, _G.PaperDollFrame, "OnShow", function()
+                pcall(AnchorCharacterStatsDoubleClickZone, zone)
+            end)
+        end
+        if _G.CharacterFrame and type(_G.CharacterFrame.HookScript) == "function" then
+            pcall(_G.CharacterFrame.HookScript, _G.CharacterFrame, "OnShow", function()
+                pcall(AnchorCharacterStatsDoubleClickZone, zone)
+            end)
+        end
+
+        SC.statsDoubleClickZone = zone
+    end
+
+    AnchorCharacterStatsDoubleClickZone(SC.statsDoubleClickZone)
+end
+
 local scEvents = CreateFrame("Frame")
 scEvents:RegisterEvent("PLAYER_LOGIN")
 scEvents:RegisterEvent("UNIT_STATS")
@@ -1032,6 +1190,7 @@ pcall(scEvents.RegisterEvent, scEvents, "TRAIT_CONFIG_UPDATED")
 scEvents:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" then
         pcall(function() SC:AttachCharacterButton() end)
+        pcall(function() SC:AttachCharacterStatsDoubleClickZone() end)
     else
         pcall(function() SC:Refresh() end)
     end
