@@ -1,4 +1,3 @@
-### v1.60.12-beta.29
-- Expanded bracket **Spec BiS** pop-out list up to 17 gear slots across level ranges sorted from easiest-to-acquire uncollected items at the top down to already-collected items at the bottom while keeping the top 3 easiest uncollected in the default Stat Caps view (`FU-017` / `FU-031`).
-- Hardened the Quick Menu `SetMaxLines` guard in `ProfessionMatrices.lua:4766` (`ERR-017` / `FU-031`).
-- Fixed `Plans: Lionheart Helm` source/zone data using verified **WoW: Forever (`1.60.1`)** sources and resolved bottom row clipping in the Master Profession Completionism Matrix drill-down pane (`ERR-018` / `FU-031`).
+### v1.60.12-beta.30
+- Removed the problematic character stats button/hit-zone above character stats for **Stat Caps** so character stats and tooltips work cleanly with zero click/focus interference (`FU-020` / `FU-032`).
+- Increased visual prominence, contrast, and readability of the top-left performance bar (`FU-027` / `FU-032`).

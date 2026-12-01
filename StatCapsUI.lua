@@ -2053,242 +2053,30 @@ function SC:Toggle()
     end
 end
 
-local function AnchorCharacterStatCapsDock(dock)
-    local cf = _G.CharacterFrame
-    if not dock or not cf then return end
-    dock:ClearAllPoints()
-    -- Dock cleanly above the top-right title edge of CharacterFrame (matching the Talent Tree bar style)
-    -- so it never overlaps Blizzard's Equipment Manager / Titles tabs, collapse arrow, or close button.
-    if cf.TitleContainer then
-        dock:SetPoint("BOTTOMRIGHT", cf.TitleContainer, "TOPRIGHT", -6, 4)
-    else
-        dock:SetPoint("BOTTOMRIGHT", cf, "TOPRIGHT", -28, 2)
+-- FU-020 / FU-032: CharacterFrame Stat Caps button and above-stats hit-zone are
+-- intentionally removed/disabled so CharacterFrame clicks, focus, stat rows, and
+-- tooltips remain 100% unobstructed. Stat Caps stays accessible via /he stats,
+-- /he fullbis, Minimap Quick Menu, Guide Reference, and Talent Advisor.
+local function DisableLegacyCharacterStatOverlay(frame)
+    if type(frame) ~= "table" then return end
+    if type(frame.EnableMouse) == "function" then
+        pcall(frame.EnableMouse, frame, false)
     end
-    dock:SetFrameStrata("HIGH")
-    local cfLevel = (cf.GetFrameLevel and cf:GetFrameLevel()) or 1
-    local dockLevel = math.max(cfLevel + 25, 65)
-    dock:SetFrameLevel(dockLevel)
-    if dock.EnableMouse then dock:EnableMouse(false) end
-    if SC.charBtn then
-        SC.charBtn:SetFrameStrata("HIGH")
-        SC.charBtn:SetFrameLevel(dockLevel + 5)
+    if type(frame.Hide) == "function" then
+        pcall(frame.Hide, frame)
     end
 end
 
 function SC:AttachCharacterButton()
-    local cf = _G.CharacterFrame
-    if not cf then return end
-
-    if not SC.charDock then
-        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-        local dock = CreateFrame("Frame", "WOWEngineCharStatCapsDock", cf, template)
-        dock:SetSize(96, 26)
-        dock:EnableMouse(false)
-        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-            NS.Theme:RegisterFrame(dock, { kind = "hud" })
-        elseif dock.SetBackdrop then
-            pcall(function()
-                dock:SetBackdrop({
-                    bgFile = "Interface\\Buttons\\WHITE8x8",
-                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                    tile = true, tileSize = 16, edgeSize = 10,
-                    insets = { left = 2, right = 2, top = 2, bottom = 2 },
-                })
-                dock:SetBackdropColor(0.04, 0.09, 0.19, 0.96)
-                dock:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
-            end)
-        end
-
-        -- FU-020 / ERR-015: Register LeftButtonDown at HIGH strata above CharacterFrame layers
-        -- so the VERY FIRST click toggles Stat Caps reliably without being eaten by CharacterFrame focus/raise.
-        local btn = CreateFrame("Button", "WOWEngineCharStatCapsBtn", dock, "UIPanelButtonTemplate")
-        btn:SetSize(86, 20)
-        btn:SetPoint("CENTER", dock, "CENTER", 0, 0)
-        btn:SetText("Stat Caps")
-        btn:EnableMouse(true)
-        btn:RegisterForClicks("LeftButtonDown")
-        local lastBtnClick = 0
-        btn:SetScript("OnClick", function()
-            local now = (GetTime and GetTime()) or 0
-            if (now - lastBtnClick) < 0.15 then return end
-            lastBtnClick = now
-            SC:Toggle()
-        end)
-
-        cf:HookScript("OnShow", function()
-            pcall(AnchorCharacterStatCapsDock, dock)
-            if C_Timer and C_Timer.After then
-                C_Timer.After(0, function() pcall(AnchorCharacterStatCapsDock, dock) end)
-            end
-        end)
-        if _G.PaperDollFrame and type(_G.PaperDollFrame.HookScript) == "function" then
-            pcall(_G.PaperDollFrame.HookScript, _G.PaperDollFrame, "OnShow", function()
-                pcall(AnchorCharacterStatCapsDock, dock)
-            end)
-        end
-
-        SC.charDock = dock
-        SC.charBtn = btn
-    end
-
-    AnchorCharacterStatCapsDock(SC.charDock)
-end
-
-local QUICK_ZONE_COOLDOWN = 0.18
-
-local function AnchorCharacterStatsDoubleClickZone(zone)
-    if not zone then return end
-    local host = _G.PaperDollFrame or _G.CharacterFrame
-    if not host then return end
-    if zone.GetParent and zone:GetParent() ~= host then
-        pcall(zone.SetParent, zone, host)
-    end
-    zone:ClearAllPoints()
-    -- Position strictly ABOVE the character stats container so stat rows, stat tooltips,
-    -- equipment slots, and CharacterFrame tabs/buttons are NEVER blocked or overlapped.
-    if _G.CharacterStatsPane then
-        zone:SetPoint("BOTTOMLEFT", _G.CharacterStatsPane, "TOPLEFT", 4, 2)
-        zone:SetPoint("BOTTOMRIGHT", _G.CharacterStatsPane, "TOPRIGHT", -4, 2)
-        zone:SetHeight(18)
-    elseif _G.CharacterAttributesFrame then
-        zone:SetPoint("BOTTOMLEFT", _G.CharacterAttributesFrame, "TOPLEFT", 6, 2)
-        zone:SetPoint("BOTTOMRIGHT", _G.CharacterAttributesFrame, "TOPRIGHT", -6, 2)
-        zone:SetHeight(18)
-    else
-        zone:SetPoint("TOPLEFT", host, "TOPLEFT", 74, -46)
-        zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -74, -46)
-        zone:SetHeight(18)
-    end
-    zone:SetFrameStrata("HIGH")
-    local baseLevel = (host.GetFrameLevel and host:GetFrameLevel()) or 10
-    local cfLevel = (_G.CharacterFrame and _G.CharacterFrame.GetFrameLevel and _G.CharacterFrame:GetFrameLevel()) or baseLevel
-    if zone.SetFrameLevel then
-        zone:SetFrameLevel(math.max(baseLevel + 30, cfLevel + 30, 70))
-    end
-end
-
-local function ApplyDoubleClickZoneLabel(zone, spec)
-    if type(zone) ~= "table" or not zone.lbl then return end
-    local mode = (type(spec) == "table" and spec.id)
-        or (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode())
-        or "default"
-    if mode == "wow" then
-        zone.lbl:SetText("|cffffd100WOWEngine • Click: Stat Caps | R-Click: Menu|r")
-    else
-        zone.lbl:SetText("|cff00aeffWOWEngine|r |cfff5a623• Click: Stat Caps | R-Click: Menu|r")
-    end
+    DisableLegacyCharacterStatOverlay(SC.charBtn or _G.WOWEngineCharStatCapsBtn)
+    DisableLegacyCharacterStatOverlay(SC.charDock or _G.WOWEngineCharStatCapsDock)
+    SC.charBtn = nil
+    SC.charDock = nil
 end
 
 function SC:AttachCharacterStatsDoubleClickZone()
-    local host = _G.PaperDollFrame or _G.CharacterFrame
-    if not host then return end
-
-    if not SC.statsDoubleClickZone then
-        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-        local zone = CreateFrame("Button", "WOWEngineCharStatsDoubleClickZone", host, template)
-        zone:SetHeight(18)
-        zone:EnableMouse(true)
-        -- FU-020 / ERR-015: Fire cleanly on LeftButtonDown / RightButtonDown at HIGH strata
-        -- so the first click toggles immediately instead of being eaten by CharacterFrame focus.
-        zone:RegisterForClicks("LeftButtonDown", "RightButtonDown")
-
-        local hl = zone:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints(zone)
-        SetSolidColor(hl, 0.96, 0.65, 0.14, 0.22)
-
-        local lbl = zone:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        lbl:SetPoint("LEFT", zone, "LEFT", 6, 0)
-        lbl:SetPoint("RIGHT", zone, "RIGHT", -6, 0)
-        lbl:SetJustifyH("CENTER")
-        if lbl.SetWordWrap then lbl:SetWordWrap(false) end
-        if lbl.SetMaxLines then lbl:SetMaxLines(1) end
-        zone.lbl = lbl
-
-        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-            NS.Theme:RegisterFrame(zone, {
-                kind = "hud",
-                onThemeChanged = function(fr, _, spec)
-                    ApplyDoubleClickZoneLabel(fr, spec)
-                end,
-            })
-        elseif zone.SetBackdrop then
-            pcall(function()
-                zone:SetBackdrop({
-                    bgFile = "Interface\\Buttons\\WHITE8x8",
-                    edgeFile = "Interface\\Buttons\\WHITE8x8",
-                    edgeSize = 1,
-                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
-                })
-                zone:SetBackdropColor(0.04, 0.09, 0.19, 0.88)
-                zone:SetBackdropBorderColor(0.96, 0.65, 0.14, 0.85)
-            end)
-        end
-        ApplyDoubleClickZoneLabel(zone, nil)
-
-        local lastTriggerTime = 0
-
-        local function FireQuickAction(mouseBtn)
-            local now = (GetTime and GetTime()) or 0
-            if (now - lastTriggerTime) < QUICK_ZONE_COOLDOWN then return end
-            lastTriggerTime = now
-
-            local wantMenu = (mouseBtn == "RightButton") or (IsShiftKeyDown and IsShiftKeyDown())
-            if wantMenu then
-                if NS and type(NS.ToggleMatricesHub) == "function" then
-                    pcall(NS.ToggleMatricesHub, NS)
-                elseif NS and type(NS.ToggleMinimapMenu) == "function" then
-                    pcall(NS.ToggleMinimapMenu, NS)
-                else
-                    pcall(SC.Toggle, SC)
-                end
-            else
-                pcall(SC.Toggle, SC)
-            end
-        end
-
-        zone:SetScript("OnClick", function(_, mouseBtn)
-            FireQuickAction(mouseBtn)
-        end)
-
-        zone:SetScript("OnEnter", function(self)
-            if not GameTooltip then return end
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:ClearLines()
-            GameTooltip:AddLine("|cff00aeffWOWEngine|r |cffffd100Quick Character Action|r")
-            GameTooltip:AddLine("|cff00ff00Left-Click:|r Toggle Stat Caps & Spec BiS immediately", 1, 1, 1)
-            GameTooltip:AddLine("|cffffd100Right-Click (or Shift-Click):|r Open WOWEngine Matrices Hub", 0.9, 0.95, 1.0)
-            GameTooltip:AddLine("Positioned strictly above stats so character stat rows & tooltips stay unobstructed.", 0.7, 0.7, 0.7, true)
-            GameTooltip:Show()
-        end)
-        zone:SetScript("OnLeave", function()
-            if GameTooltip then GameTooltip:Hide() end
-        end)
-
-        if _G.PaperDollFrame and type(_G.PaperDollFrame.HookScript) == "function" then
-            pcall(_G.PaperDollFrame.HookScript, _G.PaperDollFrame, "OnShow", function()
-                pcall(AnchorCharacterStatsDoubleClickZone, zone)
-                zone:Show()
-                if C_Timer and C_Timer.After then
-                    C_Timer.After(0, function() pcall(AnchorCharacterStatsDoubleClickZone, zone) end)
-                end
-            end)
-            pcall(_G.PaperDollFrame.HookScript, _G.PaperDollFrame, "OnHide", function()
-                zone:Hide()
-            end)
-        end
-        if _G.CharacterFrame and type(_G.CharacterFrame.HookScript) == "function" then
-            pcall(_G.CharacterFrame.HookScript, _G.CharacterFrame, "OnShow", function()
-                pcall(AnchorCharacterStatsDoubleClickZone, zone)
-                if C_Timer and C_Timer.After then
-                    C_Timer.After(0, function() pcall(AnchorCharacterStatsDoubleClickZone, zone) end)
-                end
-            end)
-        end
-
-        SC.statsDoubleClickZone = zone
-    end
-
-    AnchorCharacterStatsDoubleClickZone(SC.statsDoubleClickZone)
+    DisableLegacyCharacterStatOverlay(SC.statsDoubleClickZone or _G.WOWEngineCharStatsDoubleClickZone)
+    SC.statsDoubleClickZone = nil
 end
 
 local scEvents = CreateFrame("Frame")
@@ -2301,6 +2089,7 @@ pcall(scEvents.RegisterEvent, scEvents, "PLAYER_TALENT_UPDATE")
 pcall(scEvents.RegisterEvent, scEvents, "TRAIT_CONFIG_UPDATED")
 scEvents:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" then
+        -- Ensure no legacy CharacterFrame Stat Caps overlay remains active (FU-032).
         pcall(function() SC:AttachCharacterButton() end)
         pcall(function() SC:AttachCharacterStatsDoubleClickZone() end)
     else

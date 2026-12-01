@@ -1067,8 +1067,39 @@ function PT:QueryTimeframe(scope, timeframeKey)
 end
 
 -- ============================================================
--- 4. MOVABLE HUD OVERLAY COUNTERS (FPS-COUNTER STYLE)
+-- 4. MOVABLE HUD OVERLAY COUNTERS (HIGH-CONTRAST INSTRUMENT BAR — FU-027 / FU-032)
 -- ============================================================
+
+local HUD_ACCENT_COLORS = {
+    xp_hr      = { 0.78, 0.56, 1.00, 1.0 }, -- Bright violet-lavender
+    gold_hr    = { 1.00, 0.82, 0.20, 1.0 }, -- Vivid Blizzard gold
+    gold_auc   = { 0.96, 0.65, 0.14, 1.0 }, -- Warm amber-gold
+    gold_loot  = { 0.26, 0.94, 0.56, 1.0 }, -- Vivid emerald
+    gold_quest = { 0.36, 0.78, 1.00, 1.0 }, -- Crisp sky blue
+    gold_trade = { 0.82, 0.58, 1.00, 1.0 }, -- Bright orchid
+    quests_hr  = { 0.36, 0.88, 1.00, 1.0 }, -- Electric cyan
+    afk_time   = { 0.26, 0.94, 0.56, 1.0 }, -- Dynamic idle indicator (green/gold/coral)
+}
+
+local function SetHUDTextureColor(tex, r, g, b, a)
+    if type(tex) ~= "table" then return end
+    if type(tex.SetColorTexture) == "function" then
+        tex:SetColorTexture(r, g, b, a or 1.0)
+    elseif type(tex.SetTexture) == "function" then
+        tex:SetTexture("Interface\\Buttons\\WHITE8x8")
+        if type(tex.SetVertexColor) == "function" then
+            tex:SetVertexColor(r, g, b, a or 1.0)
+        end
+    end
+end
+
+local function GetActiveThemeMode()
+    if NS and NS.Theme and type(NS.Theme.GetMode) == "function" then
+        local ok, m = pcall(NS.Theme.GetMode, NS.Theme)
+        if ok and (m == "wow" or m == "default") then return m end
+    end
+    return "default"
+end
 
 local function FormatHUDCounterText(counterId, scope)
     local def = HUD_DEF_BY_ID[counterId]
@@ -1077,40 +1108,55 @@ local function FormatHUDCounterText(counterId, scope)
     local qScope = (scope == "account") and "account" or curKey
     local hrSum = PT:QueryTimeframe(qScope, "hour")
     local daySum = PT:QueryTimeframe(qScope, "day")
-    local scopeTag = (scope == "account") and "|cff00aeff[A]|r" or "|cffaaaaaa[C]|r"
+    local themeMode = GetActiveThemeMode()
+    local scopeTag = (scope == "account") and "|cff45d4ff[A]|r" or "|cffe6eef8[C]|r"
+    local labelHex = (themeMode == "wow") and "|cffffd100" or "|cffffc043"
 
     local actHr = hrSum.activeSec or 0
     local totHr = actHr + (hrSum.afkSec or 0)
     local actDay = daySum.activeSec or 0
     local totDay = actDay + (daySum.afkSec or 0)
 
-    local valueStr = "0"
+    local valueStr = "|cffffffff0|r"
+    local accentOverride = nil
     if counterId == "xp_hr" then
         local rate = CalcRatePerHour(hrSum.xp, actHr, totHr)
-        valueStr = "|cff9b59ff" .. FormatCompactNumber(rate) .. "/h|r"
+        valueStr = "|cffcca0ff" .. FormatCompactNumber(rate) .. "/h|r"
     elseif counterId == "gold_hr" then
         local rate = CalcRatePerHour(hrSum.gTotal, actHr, totHr)
-        valueStr = FormatCompactGold(rate, true) .. "|cfff5a623/h|r"
+        local gCol = (rate < 0) and "|cffff6b6b" or "|cffffd94a"
+        valueStr = gCol .. FormatCompactGold(rate, false) .. "/h|r"
     elseif counterId == "gold_auc" then
-        valueStr = FormatCompactGold(daySum.gAuc, true)
+        local gCol = ((daySum.gAuc or 0) < 0) and "|cffff6b6b" or "|cffffbe3b"
+        valueStr = gCol .. FormatCompactGold(daySum.gAuc, false) .. "|r"
     elseif counterId == "gold_loot" then
-        valueStr = "|cff2ecc71" .. FormatCompactGold(daySum.gLoot, false) .. "|r"
+        valueStr = "|cff44f08e" .. FormatCompactGold(daySum.gLoot, false) .. "|r"
     elseif counterId == "gold_quest" then
-        valueStr = "|cff3498db" .. FormatCompactGold(daySum.gQuest, false) .. "|r"
+        valueStr = "|cff5cc8ff" .. FormatCompactGold(daySum.gQuest, false) .. "|r"
     elseif counterId == "gold_trade" then
-        valueStr = "|cffb266ff" .. FormatCompactGold(daySum.gTrade, false) .. "|r"
+        valueStr = "|cffd194ff" .. FormatCompactGold(daySum.gTrade, false) .. "|r"
     elseif counterId == "quests_hr" then
         local rate = CalcRatePerHour(hrSum.quests, actHr, totHr)
-        valueStr = string.format("|cff38aef5%.1f/h|r", rate)
+        valueStr = string.format("|cff5ce1ff%.1f/h|r", rate)
     elseif counterId == "afk_time" then
         local afk = daySum.afkSec or 0
         local pct = (totDay > 0) and math.floor(((afk / totDay) * 100) + 0.5) or 0
-        local col = (pct >= 35) and "|cffff6655" or ((pct >= 15) and "|cfff5a623" or "|cff2ecc71")
+        local col
+        if pct >= 35 then
+            col = "|cffff6b6b"
+            accentOverride = { 1.00, 0.42, 0.42, 1.0 }
+        elseif pct >= 15 then
+            col = "|cffffc43d"
+            accentOverride = { 1.00, 0.77, 0.24, 1.0 }
+        else
+            col = "|cff44f08e"
+            accentOverride = { 0.26, 0.94, 0.56, 1.0 }
+        end
         valueStr = string.format("%s%s (%d%%)|r", col, FormatDuration(afk), pct)
     end
 
-    local line = string.format("%s |cfff5a623%s:|r %s", scopeTag, def.short, valueStr)
-    return line, { hr = hrSum, day = daySum, scope = scope }
+    local line = string.format("%s %s%s:|r %s", scopeTag, labelHex, def.short, valueStr)
+    return line, { hr = hrSum, day = daySum, scope = scope, accentColor = accentOverride }
 end
 
 local function OpenHUDContextMenu(counterId, anchorFrame)
@@ -1200,6 +1246,24 @@ local function OpenHUDContextMenu(counterId, anchorFrame)
     menu:Raise()
 end
 
+local function ApplyHUDCounterTheme(f, themeMode, accentOverride)
+    if type(f) ~= "table" then return end
+    local mode = (themeMode == "wow" or themeMode == "default") and themeMode or GetActiveThemeMode()
+    if mode == "wow" then
+        SetHUDTextureColor(f.innerShade, 0.06, 0.05, 0.04, 0.96)
+        SetHUDTextureColor(f.topGlow,    1.00, 0.84, 0.28, 0.55)
+        SetHUDTextureColor(f.bottomGlow, 0.72, 0.56, 0.22, 0.40)
+        SetHUDTextureColor(f.hoverGlow,  1.00, 0.84, 0.25, 0.18)
+    else
+        SetHUDTextureColor(f.innerShade, 0.031, 0.082, 0.160, 0.96)
+        SetHUDTextureColor(f.topGlow,    0.961, 0.651, 0.137, 0.62)
+        SetHUDTextureColor(f.bottomGlow, 0.180, 0.360, 0.620, 0.45)
+        SetHUDTextureColor(f.hoverGlow,  0.961, 0.651, 0.137, 0.18)
+    end
+    local ac = accentOverride or f._lastAccentColor or HUD_ACCENT_COLORS[f.counterId] or { 0.961, 0.651, 0.137, 1.0 }
+    SetHUDTextureColor(f.accentBar, ac[1], ac[2], ac[3], ac[4] or 1.0)
+end
+
 local function EnsureHUDCounterFrame(counterId)
     if PT.hudFrames[counterId] then return PT.hudFrames[counterId] end
     local def = HUD_DEF_BY_ID[counterId]
@@ -1207,25 +1271,78 @@ local function EnsureHUDCounterFrame(counterId)
 
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Button", "WOWEnginePerfHUD_" .. counterId, UIParent, template)
-    f:SetSize(164, 24)
+    f:SetSize(168, 26)
     f:SetFrameStrata("MEDIUM")
-    f:SetFrameLevel(45)
+    f:SetFrameLevel(65)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     f:RegisterForDrag("LeftButton")
-    ApplyBlueGoldBackdrop(f, 0.90, { kind = "hud" })
-
-    local txt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    txt:SetPoint("LEFT", f, "LEFT", 8, 0)
-    txt:SetPoint("RIGHT", f, "RIGHT", -8, 0)
-    txt:SetJustifyH("CENTER")
-    if txt.SetWordWrap then txt:SetWordWrap(false) end
-    StyleThickOutline(txt, 11, "")
-    f.txt = txt
     f.counterId = counterId
     f.wasDragged = false
+
+    -- High-contrast interior backing + crisp gold bezel accents + left metric color stripe (FU-027 / FU-032)
+    local innerShade = f:CreateTexture(nil, "BACKGROUND", nil, -4)
+    innerShade:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
+    innerShade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
+    f.innerShade = innerShade
+
+    local topGlow = f:CreateTexture(nil, "ARTWORK", nil, 0)
+    topGlow:SetHeight(1)
+    topGlow:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -3)
+    topGlow:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -3)
+    f.topGlow = topGlow
+
+    local bottomGlow = f:CreateTexture(nil, "ARTWORK", nil, 0)
+    bottomGlow:SetHeight(1)
+    bottomGlow:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 4, 3)
+    bottomGlow:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 3)
+    f.bottomGlow = bottomGlow
+
+    local accentBar = f:CreateTexture(nil, "ARTWORK", nil, 1)
+    accentBar:SetWidth(3)
+    accentBar:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4)
+    accentBar:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 4, 4)
+    f.accentBar = accentBar
+
+    local hoverGlow = f:CreateTexture(nil, "HIGHLIGHT")
+    hoverGlow:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
+    hoverGlow:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
+    f.hoverGlow = hoverGlow
+
+    ApplyBlueGoldBackdrop(f, 0.97, {
+        kind = "hud",
+        onThemeChanged = function(fr, mode)
+            ApplyHUDCounterTheme(fr, mode)
+            if fr.counterId and not fr._themeRefreshing then
+                fr._themeRefreshing = true
+                local db = PT:EnsureDB()
+                local cCfg = db.hud and db.hud.counters and db.hud.counters[fr.counterId]
+                if cCfg and fr.txt then
+                    local line, meta = FormatHUDCounterText(fr.counterId, cCfg.scope)
+                    fr.txt:SetText(line)
+                    if meta and meta.accentColor then
+                        fr._lastAccentColor = meta.accentColor
+                        ApplyHUDCounterTheme(fr, mode, meta.accentColor)
+                    end
+                end
+                fr._themeRefreshing = false
+            end
+        end,
+    })
+    ApplyHUDCounterTheme(f, nil)
+
+    local txt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    txt:SetPoint("LEFT", f, "LEFT", 11, 0)
+    txt:SetPoint("RIGHT", f, "RIGHT", -9, 0)
+    txt:SetJustifyH("CENTER")
+    if txt.SetWordWrap then txt:SetWordWrap(false) end
+    if txt.SetMaxLines then txt:SetMaxLines(1) end
+    StyleThickOutline(txt, 12, "")
+    if txt.SetShadowColor then txt:SetShadowColor(0, 0, 0, 1.0) end
+    if txt.SetShadowOffset then txt:SetShadowOffset(1, -1) end
+    f.txt = txt
 
     f:SetScript("OnDragStart", function(self)
         local db = PT:EnsureDB()
@@ -1313,10 +1430,15 @@ function PT:RefreshHUDCounter(counterId)
     local f = EnsureHUDCounterFrame(counterId)
     if not f then return end
 
-    local line = FormatHUDCounterText(counterId, cCfg.scope)
+    local line, meta = FormatHUDCounterText(counterId, cCfg.scope)
     f.txt:SetText(line)
-    local strW = (f.txt.GetStringWidth and f.txt:GetStringWidth()) or 130
-    f:SetWidth(math.max(138, math.min(240, math.ceil(strW) + 20)))
+    if meta and meta.accentColor then
+        f._lastAccentColor = meta.accentColor
+    end
+    ApplyHUDCounterTheme(f, nil, meta and meta.accentColor or nil)
+    local strW = (f.txt.GetUnboundedStringWidth and tonumber(f.txt:GetUnboundedStringWidth()))
+        or (f.txt.GetStringWidth and tonumber(f.txt:GetStringWidth())) or 132
+    f:SetWidth(math.max(150, math.min(256, math.ceil(strW) + 26)))
 
     if not f.posLoaded then
         f:ClearAllPoints()

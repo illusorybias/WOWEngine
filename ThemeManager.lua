@@ -61,12 +61,12 @@ Theme.THEMES = {
                 edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                 tile = true,
                 tileSize = 16,
-                edgeSize = 12,
+                edgeSize = 14,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.039, 0.098, 0.184, 0.94 },
-            underlayColor = { 0.039, 0.098, 0.184, 0.94 },
-            borderColor = { 0.961, 0.651, 0.137, 0.92 },
+            bgColor = { 0.039, 0.098, 0.184, 0.97 },       -- High-contrast #0A192F HUD pill
+            underlayColor = { 0.028, 0.075, 0.145, 0.98 }, -- Solid opaque backing over bright terrain
+            borderColor = { 0.961, 0.651, 0.137, 1.0 },    -- Crisp full-opacity #F5A623 gold border
         },
         stripBgColor    = { 0.05, 0.13, 0.27, 0.98 },
         barTrackColor   = { 0.07, 0.12, 0.22, 0.98 },
@@ -122,12 +122,12 @@ Theme.THEMES = {
                 edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                 tile = true,
                 tileSize = 16,
-                edgeSize = 12,
+                edgeSize = 14,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.10, 0.09, 0.07, 0.95 },
-            underlayColor = { 0.09, 0.08, 0.06, 0.95 },
-            borderColor = { 0.82, 0.70, 0.44, 0.96 },
+            bgColor = { 0.08, 0.07, 0.055, 0.97 },         -- Deep obsidian-bronze backing for high legibility
+            underlayColor = { 0.06, 0.05, 0.04, 0.98 },    -- Solid opaque backing over bright gameplay scenes
+            borderColor = { 0.95, 0.80, 0.35, 1.0 },       -- Crisp full-opacity classic Blizzard gold border
         },
         stripBgColor    = { 0.18, 0.15, 0.11, 0.98 },
         barTrackColor   = { 0.11, 0.09, 0.07, 0.98 },
