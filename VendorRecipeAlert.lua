@@ -3045,6 +3045,9 @@ end
 -- Scan nameplate, mouseover, or target NPC against curated vendor catalog + prior sightings (no trade window required)
 function VRA:CheckUnitVendor(unit, sourceTag)
     if WOWEngineDB and WOWEngineDB.vendorRecipeAlertEnabled == false then return end
+    if type(unit) ~= "string" or unit == "" then return end
+    if type(UnitExists) == "function" and not UnitExists(unit) then return end
+    if type(UnitIsPlayer) == "function" and UnitIsPlayer(unit) then return end
     local catalogEntry, npcID, unitName = ResolveVendorEntryForUnit(unit)
     if not catalogEntry then return end
 
@@ -3817,9 +3820,29 @@ local function UpdateRecipeMatrixBar(bar, cellData)
 end
 
 -- Aggregate all town/zone recipe records from curated catalog + proximity/merchant sightings + per-char tagged unknowns
+-- Memoization cache for VRA:BuildZoneRecipeData (invalidated only on sighting/faction/recipe change)
+VRA._catalogVersion = VRA._catalogVersion or 1
+VRA._zoneDataCache = VRA._zoneDataCache or {}
+
+function VRA:InvalidateZoneDataCache()
+    VRA._catalogVersion = (VRA._catalogVersion or 0) + 1
+    VRA._zoneDataCache = {}
+    if NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.InvalidateCatalogCaches) == "function" then
+        pcall(NS.ProfessionMatrices.InvalidateCatalogCaches, NS.ProfessionMatrices)
+    end
+end
+
 -- Groups Major Cities by city and Non-Capital zones by Town/Subzone — Zone so every town/outpost appears cleanly.
 function VRA:BuildZoneRecipeData(onlySighted)
     local _, playerFaction = NS:GetContextKeys()
+    local _, _, _, liveZone = GetCurrentZoneAndCoords()
+    local liveSub = (type(GetSubZoneText) == "function" and C.SafeStr(GetSubZoneText())) or ""
+    local cacheKey = tostring(playerFaction or "") .. "::" .. (onlySighted and "1" or "0")
+        .. "::" .. tostring(liveZone or "") .. "::" .. tostring(liveSub or "")
+        .. "::" .. tostring(VRA._catalogVersion or 1)
+    if type(VRA._zoneDataCache) == "table" and type(VRA._zoneDataCache[cacheKey]) == "table" then
+        return VRA._zoneDataCache[cacheKey]
+    end
     local zonesMap = {}
 
     local function ensureZone(zName, subzName)
@@ -4042,8 +4065,6 @@ function VRA:BuildZoneRecipeData(onlySighted)
         end
     end
 
-    local _, _, _, liveZone = GetCurrentZoneAndCoords()
-    local liveSub = (type(GetSubZoneText) == "function" and C.SafeStr(GetSubZoneText())) or ""
     table.sort(zoneList, function(a, b)
         local aSubCur = (liveSub ~= "" and a.subzone and string.lower(a.subzone) == string.lower(liveSub)) and 0 or 1
         local bSubCur = (liveSub ~= "" and b.subzone and string.lower(b.subzone) == string.lower(liveSub)) and 0 or 1
@@ -4055,6 +4076,8 @@ function VRA:BuildZoneRecipeData(onlySighted)
         return string.lower(a.displayLocation or a.zone) < string.lower(b.displayLocation or b.zone)
     end)
 
+    if type(VRA._zoneDataCache) ~= "table" then VRA._zoneDataCache = {} end
+    VRA._zoneDataCache[cacheKey] = zoneList
     return zoneList
 end
 
@@ -5253,6 +5276,28 @@ function VRA:EnsureMerchantFrameBoPHooks()
     end
 end
 
+local vraBagScanPending = false
+local vraBagScanIncludeBank = false
+local function ScheduleDebouncedBagRecipeScan(includeBank)
+    if includeBank then vraBagScanIncludeBank = true end
+    if vraBagScanPending then return end
+    vraBagScanPending = true
+    local function runScan()
+        vraBagScanPending = false
+        local doBank = vraBagScanIncludeBank
+        vraBagScanIncludeBank = false
+        pcall(VRA.ScanOwnedBagAndBankRecipes, VRA, doBank)
+        if VRA.matrixFrame and VRA.matrixFrame.IsShown and VRA.matrixFrame:IsShown() then
+            pcall(VRA.RefreshRecipeMatrix, VRA)
+        end
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.25, runScan)
+    else
+        runScan()
+    end
+end
+
 local vraEvents = CreateFrame("Frame")
 pcall(vraEvents.RegisterEvent, vraEvents, "NAME_PLATE_UNIT_ADDED")
 pcall(vraEvents.RegisterEvent, vraEvents, "UNIT_NAME_UPDATE")
@@ -5290,6 +5335,7 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
             VRA:EnsureMerchantFrameBoPHooks()
             VRA:ScanOwnedBagAndBankRecipes(false)
             VRA:ScanOpenMerchant()
+            VRA:InvalidateZoneDataCache()
             VRA:UpdateMerchantBoPOverlays()
             if C_Timer and C_Timer.After then
                 C_Timer.After(0.1, function() pcall(VRA.UpdateMerchantBoPOverlays, VRA) end)
@@ -5300,19 +5346,14 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
             VRA.merchantBoPUnlockedSlots = {}
             HideAllMerchantBoPOverlays()
         elseif event == "BAG_UPDATE_DELAYED" then
-            VRA:ScanOwnedBagAndBankRecipes(false)
-            if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
-                VRA:RefreshRecipeMatrix()
-            end
+            ScheduleDebouncedBagRecipeScan(false)
         elseif event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
-            VRA:ScanOwnedBagAndBankRecipes(true)
-            if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
-                VRA:RefreshRecipeMatrix()
-            end
+            ScheduleDebouncedBagRecipeScan(true)
         elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
             VRA:EnsureMerchantFrameBoPHooks()
             VRA:ReconcileCatalogSightings()
-            VRA:ScanOwnedBagAndBankRecipes(false)
+            VRA:InvalidateZoneDataCache()
+            ScheduleDebouncedBagRecipeScan(false)
             if C_Timer and C_Timer.After then
                 C_Timer.After(1.5, function()
                     pcall(VRA.ScanActiveNameplates, VRA)
@@ -5324,6 +5365,7 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
             end
         else
             VRA:ScanOpenTradeSkill()
+            VRA:InvalidateZoneDataCache()
             if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
                 VRA:RefreshRecipeMatrix()
             end

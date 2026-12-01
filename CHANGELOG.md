@@ -1,3 +1,4 @@
-### v1.60.12-beta.30
-- Removed the problematic character stats button/hit-zone above character stats for **Stat Caps** so character stats and tooltips work cleanly with zero click/focus interference (`FU-020` / `FU-032`).
-- Increased visual prominence, contrast, and readability of the top-left performance bar (`FU-027` / `FU-032`).
+### v1.60.12-beta.31
+- Validated and cleaned Spec / Bracket **BiS** entries against **WoW: Forever (`1.60.1`)** sources to remove Classic/Molten Core bleed while keeping top 3 easiest uncollected in the default Stat Caps view and expanding up to 17 slots across level ranges sorted easiest-uncollected-to-collected.
+- Kept/restored the working **Stat Caps** bar under the three icons on the character frame while keeping the button above character stats removed.
+- Optimized menu and matrix load speed via lazy rendering on open/filter/theme/character change, pooled/reused row frames and FontStrings, pre-indexed lookups, and lightweight event handlers.

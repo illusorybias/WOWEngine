@@ -292,7 +292,7 @@ PM.DROP_RECIPES = {
 
     -- Blacksmithing Drops
     { name = "Plans: Arcanite Reaper", prof = "Blacksmithing", reqSkill = 300, itemID = 12821, spellID = 16729, npc = "Bannok Grimaxe (LBRS)", zone = "Burning Steppes", x = 29.4, y = 38.2 },
-    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12717, npc = "Lv 61+ World Bosses & Raid Elites (Onyxia, Azuregos, Kazzak, MC)", zone = "Azeroth (World / Raid Drop)", note = "Armorsmithing (BS 300) — Rare BoE world/raid drop" },
+    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12717, npc = "Lv 61+ World Bosses & Raid Elites (Onyxia, Azuregos, Kazzak)", zone = "Azeroth (World / Raid Drop)", note = "Armorsmithing (BS 300) — Rare BoE world/raid drop" },
     { name = "Plans: Titanic Leggings", prof = "Blacksmithing", reqSkill = 300, itemID = 22388, spellID = 27829, npc = "World Drop (Lv 58+)", zone = "Silithus", x = 50.0, y = 50.0 },
     { name = "Plans: Stronghold Gauntlets", prof = "Blacksmithing", reqSkill = 300, itemID = 12695, spellID = 16654, npc = "World Drop (Lv 56+)", zone = "Winterspring", x = 55.0, y = 45.0 },
 
@@ -423,7 +423,7 @@ NS.WORLD_DROP_RECIPES = {
     { name = "Plans: Radiance Breastplate", prof = "Blacksmithing", reqSkill = 270, itemID = 12690, spellID = 16648, levelRange = "Lv 52-58", npc = "World Drop (Lv 52-58 Mobs)", zone = "Western Plaguelands", x = 49.0, y = 55.0, bop = false },
     { name = "Plans: Arcanite Reaper", prof = "Blacksmithing", reqSkill = 300, itemID = 12821, spellID = 16729, levelRange = "Lv 56-60", npc = "Bannok Grimaxe (LBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false },
     { name = "Plans: Stronghold Gauntlets", prof = "Blacksmithing", reqSkill = 300, itemID = 12695, spellID = 16654, levelRange = "Lv 56-60", npc = "World Drop (Lv 56+ Mobs)", zone = "Winterspring", x = 55.0, y = 45.0, bop = false },
-    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12717, levelRange = "Lv 61+ World / Raid", npc = "Lv 61+ World Bosses & Raid Elites (Onyxia, Azuregos, Kazzak, MC)", zone = "Azeroth (World / Raid Drop)", subzone = "Onyxia's Lair / Azshara / Blasted Lands / Molten Core", bop = false, note = "Armorsmithing (BS 300) — Rare BoE world/raid drop (no fixed NPC)" },
+    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12717, levelRange = "Lv 61+ World / Raid", npc = "Lv 61+ World Bosses & Raid Elites (Onyxia, Azuregos, Kazzak)", zone = "Azeroth (World / Raid Drop)", subzone = "Onyxia's Lair / Azshara / Blasted Lands / Barrow Deeps / Hyjal", bop = false, note = "Armorsmithing (BS 300) — Rare BoE world/raid drop (no fixed NPC)" },
     { name = "Plans: Titanic Leggings", prof = "Blacksmithing", reqSkill = 300, itemID = 22388, spellID = 27829, levelRange = "Lv 58-60", npc = "World Drop (Lv 58+ / Raid)", zone = "Silithus", x = 50.0, y = 50.0, bop = false },
 
     -- Cooking World Drops (WoW: Forever 1.60.1)
@@ -606,9 +606,30 @@ function PM:GetRecipeStatusForChar(charName, rec)
     return state, nil
 end
 
+-- Memoization caches for heavy catalog builders (invalidated only on sighting/faction/recipe/trainer updates)
+PM._catalogCacheVersion = PM._catalogCacheVersion or 1
+PM._tqCache = PM._tqCache or {}
+PM._masterCache = PM._masterCache or {}
+PM._repCache = PM._repCache or {}
+PM._bookCache = PM._bookCache or {}
+PM._worldDropCache = nil
+
+function PM:InvalidateCatalogCaches()
+    PM._catalogCacheVersion = (PM._catalogCacheVersion or 0) + 1
+    PM._tqCache = {}
+    PM._masterCache = {}
+    PM._repCache = {}
+    PM._bookCache = {}
+    PM._worldDropCache = nil
+end
+
 -- Build unified list of Trainer + Quest recipes for active faction
 function PM:BuildTrainerQuestCatalog()
     local realm, faction = NS:GetContextKeys()
+    local cacheKey = tostring(faction or "Neutral") .. "::" .. tostring(PM._catalogCacheVersion or 1)
+    if type(PM._tqCache) == "table" and type(PM._tqCache[cacheKey]) == "table" then
+        return PM._tqCache[cacheKey]
+    end
     local list = {}
     local seen = {}
 
@@ -715,20 +736,28 @@ function PM:BuildTrainerQuestCatalog()
         return string.lower(a.name) < string.lower(b.name)
     end)
 
+    if type(PM._tqCache) ~= "table" then PM._tqCache = {} end
+    PM._tqCache[cacheKey] = list
     return list
 end
 
 -- Build Master 4-Source Recipe Catalog grouped by Profession: { [prof] = { recipes = {...}, counts = { vendor, trainer, quest, drop } } }
 function PM:BuildMasterCatalogByProfession(locFilterOpt)
+    local VRA = NS and NS.VendorRecipeAlert
+    local _, playerFaction = NS:GetContextKeys()
+    local activeLoc = tostring(locFilterOpt or "ALL")
+    local vraVer = (VRA and tonumber(VRA._catalogVersion)) or 1
+    local cacheKey = tostring(playerFaction or "Neutral") .. "::" .. activeLoc .. "::" .. tostring(vraVer) .. "::" .. tostring(PM._catalogCacheVersion or 1)
+    if type(PM._masterCache) == "table" and type(PM._masterCache[cacheKey]) == "table" then
+        return PM._masterCache[cacheKey]
+    end
+
     local byProf = {}
     local seenByProf = {}
     for _, p in ipairs(TRACKED_PROFS) do
         byProf[p] = { prof = p, recipes = {}, counts = { vendor = 0, trainer = 0, quest = 0, drop = 0, book = 0 } }
         seenByProf[p] = {}
     end
-
-    local VRA = NS and NS.VendorRecipeAlert
-    local activeLoc = tostring(locFilterOpt or "ALL")
 
     local function matchesLoc(rec)
         if activeLoc == "" or activeLoc == "ALL" then return true end
@@ -888,6 +917,8 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
         end)
     end
 
+    if type(PM._masterCache) ~= "table" then PM._masterCache = {} end
+    PM._masterCache[cacheKey] = byProf
     return byProf
 end
 
@@ -1026,6 +1057,10 @@ end
 -- Build unified faction-separated Reputation & Currency Recipe catalog (merges PM.REPUTATION_RECIPES + VRA rep/Favor hubs)
 function PM:BuildReputationRecipeCatalog()
     local _, playerFaction = NS:GetContextKeys()
+    local cacheKey = tostring(playerFaction or "Neutral") .. "::" .. tostring(PM._catalogCacheVersion or 1)
+    if type(PM._repCache) == "table" and type(PM._repCache[cacheKey]) == "table" then
+        return PM._repCache[cacheKey]
+    end
     local list = {}
     local seen = {}
 
@@ -1123,6 +1158,8 @@ function PM:BuildReputationRecipeCatalog()
         return string.lower(a.name) < string.lower(b.name)
     end)
 
+    if type(PM._repCache) ~= "table" then PM._repCache = {} end
+    PM._repCache[cacheKey] = list
     return list
 end
 
@@ -3836,6 +3873,10 @@ local BOOK_PROFS = {
 
 function PM:BuildBookRecipeCatalog()
     local _, faction = NS:GetContextKeys()
+    local cacheKey = tostring(faction or "Neutral") .. "::" .. tostring(PM._catalogCacheVersion or 1)
+    if type(PM._bookCache) == "table" and type(PM._bookCache[cacheKey]) == "table" then
+        return PM._bookCache[cacheKey]
+    end
     local list = {}
     local seen = {}
     local srcTbl = (type(NS.PROFESSION_BOOK_RECIPES) == "table" and NS.PROFESSION_BOOK_RECIPES) or PM.BOOK_RECIPES
@@ -3876,6 +3917,8 @@ function PM:BuildBookRecipeCatalog()
         if a.reqSkill ~= b.reqSkill then return a.reqSkill < b.reqSkill end
         return string.lower(a.name) < string.lower(b.name)
     end)
+    if type(PM._bookCache) ~= "table" then PM._bookCache = {} end
+    PM._bookCache[cacheKey] = list
     return list
 end
 
@@ -4346,6 +4389,9 @@ PM.worldDropSearch = ""
 PM.worldDropCharIdx = 1
 
 function PM:BuildWorldDropCatalog()
+    if type(PM._worldDropCache) == "table" then
+        return PM._worldDropCache
+    end
     local list = {}
     local seen = {}
 
@@ -4411,6 +4457,7 @@ function PM:BuildWorldDropCatalog()
         if a.reqSkill ~= b.reqSkill then return a.reqSkill < b.reqSkill end
         return string.lower(a.name) < string.lower(b.name)
     end)
+    PM._worldDropCache = list
     return list
 end
 
@@ -5141,20 +5188,19 @@ function PM:Init()
     pcall(ev.RegisterEvent, ev, "NEW_RECIPE_LEARNED")
     pcall(ev.RegisterEvent, ev, "QUEST_TURNED_IN")
     pcall(ev.RegisterEvent, ev, "UPDATE_FACTION")
-    ev:SetScript("OnEvent", function(_, event, arg1)
-        pcall(function()
-            if event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" or event == "PLAYER_ENTERING_WORLD" then
-                PM:AttachProfessionWindowButtons()
-            elseif event == "ADDON_LOADED" then
-                if arg1 == "Blizzard_Professions"
-                    or arg1 == "Blizzard_TrainerUI"
-                    or arg1 == "Blizzard_TradeSkillUI"
-                    or arg1 == "Blizzard_CraftUI"
-                    or arg1 == "Blizzard_SpellBook"
-                    or arg1 == "WOWEngine" then
-                    PM:AttachProfessionWindowButtons()
-                end
-            elseif event == "NEW_RECIPE_LEARNED" or event == "QUEST_TURNED_IN" or event == "UPDATE_FACTION" then
+    local pmEventRefreshPending = false
+    local function ScheduleVisibleMatricesRefresh()
+        if pmEventRefreshPending then return end
+        local anyShown = (PM.tqFrame and PM.tqFrame.IsShown and PM.tqFrame:IsShown())
+            or (PM.masterFrame and PM.masterFrame.IsShown and PM.masterFrame:IsShown())
+            or (PM.repFrame and PM.repFrame.IsShown and PM.repFrame:IsShown())
+            or (PM.bookFrame and PM.bookFrame.IsShown and PM.bookFrame:IsShown())
+            or (PM.worldDropFrame and PM.worldDropFrame.IsShown and PM.worldDropFrame:IsShown())
+        if not anyShown then return end
+        pmEventRefreshPending = true
+        local function doRefresh()
+            pmEventRefreshPending = false
+            pcall(function()
                 if PM.tqFrame and PM.tqFrame.IsShown and PM.tqFrame:IsShown() then
                     PM:RefreshTrainerQuestMatrix()
                 end
@@ -5170,6 +5216,34 @@ function PM:Init()
                 if PM.worldDropFrame and PM.worldDropFrame.IsShown and PM.worldDropFrame:IsShown() then
                     PM:RefreshWorldDropMatrix()
                 end
+            end)
+        end
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.20, doRefresh)
+        else
+            doRefresh()
+        end
+    end
+
+    ev:SetScript("OnEvent", function(_, event, arg1)
+        pcall(function()
+            if event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" or event == "PLAYER_ENTERING_WORLD" then
+                if event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then
+                    PM:InvalidateCatalogCaches()
+                end
+                PM:AttachProfessionWindowButtons()
+            elseif event == "ADDON_LOADED" then
+                if arg1 == "Blizzard_Professions"
+                    or arg1 == "Blizzard_TrainerUI"
+                    or arg1 == "Blizzard_TradeSkillUI"
+                    or arg1 == "Blizzard_CraftUI"
+                    or arg1 == "Blizzard_SpellBook"
+                    or arg1 == "WOWEngine" then
+                    PM:AttachProfessionWindowButtons()
+                end
+            elseif event == "NEW_RECIPE_LEARNED" or event == "QUEST_TURNED_IN" or event == "UPDATE_FACTION" then
+                PM:InvalidateCatalogCaches()
+                ScheduleVisibleMatricesRefresh()
             end
         end)
     end)

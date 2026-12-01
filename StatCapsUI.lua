@@ -70,11 +70,11 @@ local SPEC_BIS_CATALOG = {
         },
         ["60"] = {
             { itemID = 11810, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Force of Will",            boss = "General Angerforge", zone = "Blackrock Depths", note = "+7 Defense + mitigation proc" },
-            { itemID = 12602, icon = 134955, q = 3, ease = 3, slot = "Shield",  name = "Draconian Deflector",      boss = "General Drakkisath", zone = "Upper Blackrock Spire", note = "Pre-Raid BiS Defense/Block shield" },
+            { itemID = 12602, icon = 134955, q = 3, ease = 3, slot = "Shield",  name = "Draconian Deflector",      boss = "General Drakkisath", zone = "Upper Blackrock Spire", note = "Pre-Raid Defense/Block shield (upgrade in Barrow Deeps / Hyjal)" },
             { itemID = 18348, icon = 135328, q = 4, ease = 4, slot = "1H Sword",name = "Quel'Serrar",              boss = "Dire Maul Tome + Onyxia", zone = "Dire Maul / Onyxia's Lair", note = "Premier 1H Defense + Armor tank blade" },
-            { itemID = 17066, icon = 134955, q = 4, ease = 5, slot = "Shield",  name = "Drillborer Disk",          boss = "Garr", zone = "Molten Core", note = "Raid BiS Block + Defense + thorns" },
-            { itemID = 16865, icon = 132624, q = 4, ease = 5, slot = "Chest",   name = "Breastplate of Might / Lawbringer", boss = "Golemagg the Incinerator", zone = "Molten Core", note = "Tier 1 high Defense/Stamina plate" },
-            { itemID = 18879, icon = 133345, q = 4, ease = 5, slot = "Ring",    name = "Heavy Dark Iron Ring",     boss = "Molten Core Bosses", zone = "Molten Core", note = "+110 Armor + 20 Sta + 5 Defense" },
+            { itemID = 12895, icon = 132624, q = 4, ease = 4, slot = "Chest",   name = "Breastplate of the Chromatic Flight", boss = "UBRS Quest / Crafted", zone = "Upper Blackrock Spire", note = "+20 Str/+30 Sta/+15 Fire Res epic chest" },
+            { itemID = 16963, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Helm of Wrath",            boss = "Onyxia", zone = "Onyxia's Lair", note = "Tier 2 Defense + Stamina Onyxia tank helm" },
+            { itemID = 18813, icon = 133345, q = 4, ease = 5, slot = "Ring",    name = "Ring of Binding",          boss = "Onyxia", zone = "Onyxia's Lair", note = "+10 Defense + All Resistances Onyxia tank ring" },
         },
     },
     MELEE_2H = {
@@ -104,11 +104,11 @@ local SPEC_BIS_CATALOG = {
         },
         ["60"] = {
             { itemID = 13965, icon = 133784, q = 3, ease = 1, slot = "Trinket", name = "Blackhand's Breadth",      boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Melee Crit quest trinket" },
-            { itemID = 12640, icon = 133131, q = 4, ease = 2, slot = "Helm",    name = "Lionheart Helm",           boss = "Blacksmithing (Crafted)", zone = "Capital Forge / Raid", note = "2% Hit + 2% Crit + 18 Str BiS helm" },
+            { itemID = 12640, icon = 133131, q = 4, ease = 2, slot = "Helm",    name = "Lionheart Helm",           boss = "Blacksmithing (Crafted)", zone = "Capital Forge", note = "2% Hit + 2% Crit + 18 Str BiS helm" },
             { itemID = 11815, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Hand of Justice",          boss = "General Angerforge", zone = "Blackrock Depths", note = "+20 AP & 2% extra swing proc" },
+            { itemID = 19325, icon = 133345, q = 4, ease = 4, slot = "Ring",    name = "Don Julio's Band",         boss = "Alterac Valley Exalted", zone = "Alterac Valley", note = "1% Hit + 1% Crit + 16 AP melee ring" },
+            { itemID = 19323, icon = 135145, q = 4, ease = 4, slot = "2H Mace", name = "The Unstoppable Force",    boss = "Alterac Valley Exalted", zone = "Alterac Valley", note = "2% Crit slow 2H epic (upgrade in Barrow Deeps / Hyjal)" },
             { itemID = 18404, icon = 133294, q = 4, ease = 5, slot = "Neck",    name = "Onyxia Tooth Pendant",     boss = "Onyxia (Head Quest)", zone = "Onyxia's Lair", note = "1% Hit + 1% Crit + 12 Agi neck" },
-            { itemID = 17076, icon = 135328, q = 4, ease = 5, slot = "2H Sword",name = "Bonereaver's Edge",        boss = "Ragnaros", zone = "Molten Core", note = "Armor-shredding 2H Raid BiS" },
-            { itemID = 17063, icon = 133345, q = 4, ease = 5, slot = "Ring",    name = "Band of Accuria",          boss = "Ragnaros", zone = "Molten Core", note = "2% Hit + 16 Agi BiS melee ring" },
         },
     },
     MELEE_DW = {
@@ -140,9 +140,9 @@ local SPEC_BIS_CATALOG = {
             { itemID = 13965, icon = 133784, q = 3, ease = 1, slot = "Trinket", name = "Blackhand's Breadth",      boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Crit permanent trinket" },
             { itemID = 15062, icon = 132624, q = 3, ease = 2, slot = "Legs/Hands",name = "Devilsaur Set (2pc)",    boss = "Leatherworking (Crafted)", zone = "Un'Goro Crater", note = "2% Hit + 2% Crit + AP set bonus" },
             { itemID = 11815, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Hand of Justice",          boss = "General Angerforge", zone = "Blackrock Depths", note = "2% extra swing + 20 AP" },
+            { itemID = 19325, icon = 133345, q = 4, ease = 4, slot = "Ring",    name = "Don Julio's Band",         boss = "Alterac Valley Exalted", zone = "Alterac Valley", note = "1% Hit + 1% Crit + 16 AP melee ring" },
             { itemID = 18404, icon = 133294, q = 4, ease = 5, slot = "Neck",    name = "Onyxia Tooth Pendant",     boss = "Onyxia (Head Quest)", zone = "Onyxia's Lair", note = "1% Hit + 1% Crit + 12 Agi" },
-            { itemID = 18832, icon = 135328, q = 4, ease = 5, slot = "1H Sword",name = "Brutality Blade",          boss = "Garr", zone = "Molten Core", note = "1% Crit + 9 Agi + 9 Str Raid sword" },
-            { itemID = 17063, icon = 133345, q = 4, ease = 5, slot = "Ring",    name = "Band of Accuria",          boss = "Ragnaros", zone = "Molten Core", note = "2% Hit + 16 Agi BiS melee ring" },
+            { itemID = 17075, icon = 135328, q = 4, ease = 5, slot = "1H Sword",name = "Vis'kag the Bloodletter",  boss = "Onyxia", zone = "Onyxia's Lair", note = "Iconic Onyxia slow 1H proc sword" },
         },
     },
     FERAL = {
@@ -175,8 +175,8 @@ local SPEC_BIS_CATALOG = {
             { itemID = 15062, icon = 132624, q = 3, ease = 2, slot = "Legs/Hands",name = "Devilsaur Set (2pc)",    boss = "Leatherworking (Crafted)", zone = "Un'Goro Crater", note = "2% Hit + 2% Crit for Cat & Bear" },
             { itemID = 13965, icon = 133784, q = 3, ease = 2, slot = "Trinket", name = "Blackhand's Breadth",      boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Melee Crit trinket" },
             { itemID = 11815, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Hand of Justice",          boss = "General Angerforge", zone = "Blackrock Depths", note = "Cat extra swing + 20 AP" },
+            { itemID = 19325, icon = 133345, q = 4, ease = 4, slot = "Ring",    name = "Don Julio's Band",         boss = "Alterac Valley Exalted", zone = "Alterac Valley", note = "1% Hit + 1% Crit + 16 AP Feral ring" },
             { itemID = 18404, icon = 133294, q = 4, ease = 5, slot = "Neck",    name = "Onyxia Tooth Pendant",     boss = "Onyxia (Head Quest)", zone = "Onyxia's Lair", note = "1% Hit + 1% Crit + 12 Agi" },
-            { itemID = 17063, icon = 133345, q = 4, ease = 5, slot = "Ring",    name = "Band of Accuria",          boss = "Ragnaros", zone = "Molten Core", note = "2% Hit + 16 Agi Raid BiS ring" },
         },
     },
     RANGED_HUNTER = {
@@ -207,10 +207,10 @@ local SPEC_BIS_CATALOG = {
         ["60"] = {
             { itemID = 13965, icon = 133784, q = 3, ease = 1, slot = "Trinket", name = "Blackhand's Breadth",      boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Ranged Crit trinket" },
             { itemID = 18473, icon = 133784, q = 3, ease = 2, slot = "Trinket", name = "Royal Seal of Eldre'Thalas", boss = "Dire Maul Class Book", zone = "Dire Maul", note = "+48 RAP permanent Hunter trinket" },
+            { itemID = 12651, icon = 135498, q = 3, ease = 3, slot = "Crossbow",name = "Blackcrow",                boss = "Shadow Hunter Vosh'gajin", zone = "Lower Blackrock Spire", note = "1% Hit slow Aimed Shot crossbow (upgrade in Barrow Deeps / Hyjal)" },
             { itemID = 18520, icon = 135328, q = 3, ease = 3, slot = "2H Sword",name = "Barbarous Blade",          boss = "King Gordok", zone = "Dire Maul North", note = "+60 AP + 1% Crit stat stick" },
             { itemID = 18404, icon = 133294, q = 4, ease = 5, slot = "Neck",    name = "Onyxia Tooth Pendant",     boss = "Onyxia (Head Quest)", zone = "Onyxia's Lair", note = "1% Hit + 1% Crit + 12 Agi" },
-            { itemID = 16846, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Giantstalker's Helmet",    boss = "Garr", zone = "Molten Core", note = "Tier 1 Agi + Crit + Hit helm" },
-            { itemID = 18713, icon = 135498, q = 4, ease = 5, slot = "Bow",     name = "Rhok'delar, Longbow",      boss = "Majordomo Executus (Quest)", zone = "Molten Core", note = "1% Crit + 17 RAP Raid BiS bow" },
+            { itemID = 16939, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Dragonstalker's Helm",     boss = "Onyxia", zone = "Onyxia's Lair", note = "Tier 2 Agi + Crit + Hit Onyxia helm" },
         },
     },
     CASTER_SHADOW = {
@@ -242,9 +242,9 @@ local SPEC_BIS_CATALOG = {
             { itemID = 13968, icon = 133784, q = 3, ease = 1, slot = "Trinket", name = "Eye of the Beast",         boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Spell Crit trinket" },
             { itemID = 14153, icon = 132624, q = 4, ease = 2, slot = "Chest",   name = "Robe of the Void",         boss = "Tailoring (Crafted)", zone = "Scholomance Pattern", note = "+46 Shadow Damage BiS chest" },
             { itemID = 12930, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Briarwood Reed",           boss = "Jed Runewatcher", zone = "Upper Blackrock Spire", note = "+29 Spell Power trinket" },
-            { itemID = 17103, icon = 135328, q = 4, ease = 5, slot = "1H Sword",name = "Azuresong Mageblade",      boss = "Golemagg the Incinerator", zone = "Molten Core", note = "+40 SP + 1% Spell Crit Raid BiS" },
-            { itemID = 18814, icon = 133294, q = 4, ease = 5, slot = "Neck",    name = "Choker of the Fire Lord",  boss = "Ragnaros", zone = "Molten Core", note = "+34 Spell Power BiS caster neck" },
-            { itemID = 18820, icon = 133784, q = 4, ease = 5, slot = "Trinket", name = "Talisman of Ephemeral Power", boss = "Molten Core Bosses", zone = "Molten Core", note = "+175 SP on-use burst trinket" },
+            { itemID = 16929, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Nemesis Skullcap / Halo",  boss = "Onyxia", zone = "Onyxia's Lair", note = "Tier 2 Onyxia Raid caster helm" },
+            { itemID = 17078, icon = 133768, q = 4, ease = 5, slot = "Cloak",   name = "Sapphiron Drape",          boss = "Onyxia", zone = "Onyxia's Lair", note = "+14 Spell Power + Int Onyxia cloak" },
+            { itemID = 17070, icon = 135328, q = 4, ease = 5, slot = "1H Dagger",name = "Fang of the Mystics",     boss = "Azuregos", zone = "Azshara (World Boss)", note = "+40 SP + 1% Spell Crit + MP5 epic dagger" },
         },
     },
     CASTER_ELE_ARC = {
@@ -276,9 +276,9 @@ local SPEC_BIS_CATALOG = {
             { itemID = 13968, icon = 133784, q = 3, ease = 1, slot = "Trinket", name = "Eye of the Beast",         boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Spell Crit trinket" },
             { itemID = 14152, icon = 132624, q = 4, ease = 2, slot = "Chest",   name = "Robe of the Archmage",     boss = "Tailoring (Crafted)", zone = "LBRS Pattern", note = "+40 SP + 1% Crit chest" },
             { itemID = 12930, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Briarwood Reed",           boss = "Jed Runewatcher", zone = "Upper Blackrock Spire", note = "+29 Spell Power trinket" },
-            { itemID = 17103, icon = 135328, q = 4, ease = 5, slot = "1H Sword",name = "Azuresong Mageblade",      boss = "Golemagg the Incinerator", zone = "Molten Core", note = "+40 SP + 1% Crit Raid weapon" },
-            { itemID = 19136, icon = 132500, q = 4, ease = 5, slot = "Belt",    name = "Mana Igniting Cord",       boss = "Molten Core Bosses", zone = "Molten Core", note = "+25 SP + 1% Spell Crit BiS belt" },
-            { itemID = 18820, icon = 133784, q = 4, ease = 5, slot = "Trinket", name = "Talisman of Ephemeral Power", boss = "Molten Core Bosses", zone = "Molten Core", note = "+175 SP burst trinket" },
+            { itemID = 16914, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Netherwind Crown",         boss = "Onyxia", zone = "Onyxia's Lair", note = "Tier 2 Spell Power + Crit Onyxia helm" },
+            { itemID = 17078, icon = 133768, q = 4, ease = 5, slot = "Cloak",   name = "Sapphiron Drape",          boss = "Onyxia", zone = "Onyxia's Lair", note = "+14 Spell Power + Int Onyxia cloak" },
+            { itemID = 17070, icon = 135328, q = 4, ease = 5, slot = "1H Dagger",name = "Fang of the Mystics",     boss = "Azuregos", zone = "Azshara (World Boss)", note = "+40 SP + 1% Spell Crit + MP5 epic dagger" },
         },
     },
     HEALER = {
@@ -311,25 +311,44 @@ local SPEC_BIS_CATALOG = {
             { itemID = 14154, icon = 132624, q = 4, ease = 2, slot = "Chest",   name = "Truefaith Vestments",      boss = "Tailoring (Crafted)", zone = "Stratholme Pattern", note = "+73 Healing + MP5 chest" },
             { itemID = 18510, icon = 133768, q = 4, ease = 2, slot = "Cloak",   name = "Hide of the Wild",         boss = "Leatherworking (Crafted)", zone = "Dire Maul North", note = "+42 Healing BiS cloak" },
             { itemID = 12930, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Briarwood Reed",           boss = "Jed Runewatcher", zone = "Upper Blackrock Spire", note = "+29 Healing trinket" },
-            { itemID = 19140, icon = 133345, q = 4, ease = 5, slot = "Ring",    name = "Cauterizing Band",         boss = "Majordomo Executus", zone = "Molten Core", note = "+46 Healing + 12 Int BiS ring" },
-            { itemID = 18608, icon = 135145, q = 4, ease = 5, slot = "Staff",   name = "Benediction / Aurastone Hammer", boss = "Majordomo / Garr", zone = "Molten Core", note = "+106 Healing + 2% Crit Raid BiS" },
+            { itemID = 16921, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Halo of Transcendence / Stormrage", boss = "Onyxia", zone = "Onyxia's Lair", note = "Tier 2 Onyxia Raid healer helm" },
+            { itemID = 17064, icon = 133784, q = 4, ease = 5, slot = "Trinket", name = "Shard of the Scale",       boss = "Onyxia", zone = "Onyxia's Lair", note = "+16 MP5 Onyxia Raid BiS healer trinket" },
         },
     },
 }
 
+-- Pre-index equipped itemIDs once per refresh pass (O(1) lookup across all 17 BiS slots)
+local function BuildEquippedItemSet()
+    local eqSet = {}
+    if type(GetInventoryItemID) == "function" then
+        for invSlot = 1, 19 do
+            local okI, eqID = pcall(GetInventoryItemID, "player", invSlot)
+            local num = okI and tonumber(eqID) or nil
+            if num then
+                eqSet[num] = true
+            end
+        end
+    end
+    return eqSet
+end
+
 -- Nil-safe live check whether a BiS item is already collected (Equipped, Bags, or Bank)
-local function IsBisItemCollected(itemID, itemName)
+local function IsBisItemCollected(itemID, itemName, equippedSet, playerNameCache)
     local numID = tonumber(itemID)
     if numID then
-        if type(IsEquippedItem) == "function" then
-            local okE, eq = pcall(IsEquippedItem, numID)
-            if okE and eq then return true, "Equipped" end
-        end
-        if type(GetInventoryItemID) == "function" then
-            for invSlot = 1, 19 do
-                local okI, eqID = pcall(GetInventoryItemID, "player", invSlot)
-                if okI and tonumber(eqID) == numID then
-                    return true, "Equipped"
+        if type(equippedSet) == "table" then
+            if equippedSet[numID] then return true, "Equipped" end
+        else
+            if type(IsEquippedItem) == "function" then
+                local okE, eq = pcall(IsEquippedItem, numID)
+                if okE and eq then return true, "Equipped" end
+            end
+            if type(GetInventoryItemID) == "function" then
+                for invSlot = 1, 19 do
+                    local okI, eqID = pcall(GetInventoryItemID, "player", invSlot)
+                    if okI and tonumber(eqID) == numID then
+                        return true, "Equipped"
+                    end
                 end
             end
         end
@@ -347,7 +366,7 @@ local function IsBisItemCollected(itemID, itemName)
     end
     local C = NS and NS.Compat
     if C and type(C.GetOwnedItemLocation) == "function" then
-        local pName = (type(C.GetPlayerName) == "function") and C.GetPlayerName() or nil
+        local pName = playerNameCache or ((type(C.GetPlayerName) == "function") and C.GetPlayerName() or nil)
         if pName then
             local okO, _, _, loc = pcall(C.GetOwnedItemLocation, pName, numID, itemName)
             if okO and loc then
@@ -463,7 +482,7 @@ local ROLE_17SLOT_CATALOG = {
         ["45-59"] = {
             Head      = { itemID = 12640, icon = 133131, q = 3, ease = 4, minLevel = 55, name = "Helm of the Executioner",       boss = "Baron Rivendare",            zone = "Stratholme (Undead)",  note = "Pre-60 Defense + Stamina plate helm" },
             Neck      = { itemID = 13091, icon = 133294, q = 3, ease = 3, minLevel = 54, name = "Medallion of Grand Marshal / Morris", boss = "World / Stratholme",   zone = "Stratholme",           note = "+7 Defense + Stamina tank neck" },
-            Shoulders = { itemID = 12936, icon = 135033, q = 3, ease = 4, minLevel = 55, name = "Stockade Pauldrons",            boss = "World Drop / UBRS",          zone = "Upper Blackrock Spire",note = "+10 Defense + 20 Sta tank shoulders" },
+            Shoulders = { itemID = 14552, icon = 135033, q = 4, ease = 4, minLevel = 55, name = "Stockade Pauldrons",            boss = "World Drop / UBRS",          zone = "Upper Blackrock Spire",note = "+10 Defense + 20 Sta tank shoulders" },
             Back      = { itemID = 11930, icon = 133768, q = 3, ease = 3, minLevel = 54, name = "The Emperor's New Cape",        boss = "Emperor Dagran Thaurissan",  zone = "Blackrock Depths",     note = "High Armor + Stamina tank cloak" },
             Chest     = { itemID = 14624, icon = 132624, q = 3, ease = 4, minLevel = 56, name = "Deathbone Chestplate",          boss = "Scholomance Bosses",         zone = "Scholomance",          note = "High Defense + Stamina plate" },
             Wrist     = { itemID = 18754, icon = 132606, q = 3, ease = 3, minLevel = 55, name = "Fel Hardened Bracers",          boss = "Immol'thar",                 zone = "Dire Maul West",       note = "Defense + Stamina plate bracers" },
@@ -480,23 +499,23 @@ local ROLE_17SLOT_CATALOG = {
             Ranged    = { itemID = 18323, icon = 135498, q = 3, ease = 2, minLevel = 55, name = "Satyr's Bow",                   boss = "Zevrim Thornhoof",           zone = "Dire Maul East",       note = "1% Hit pulling bow" },
         },
         ["60"] = {
-            Head      = { itemID = 16866, icon = 133131, q = 4, ease = 5, minLevel = 60, name = "Helm of Might / Lawbringer",    boss = "Garr",                       zone = "Molten Core",          note = "Tier 1 Defense + Stamina helm" },
+            Head      = { itemID = 16963, icon = 133131, q = 4, ease = 5, minLevel = 60, name = "Helm of Wrath",                 boss = "Onyxia",                     zone = "Onyxia's Lair",        note = "Tier 2 Defense + Stamina Onyxia helm" },
             Neck      = { itemID = 18404, icon = 133294, q = 4, ease = 5, minLevel = 60, name = "Onyxia Tooth Pendant",          boss = "Onyxia (Head Quest)",        zone = "Onyxia's Lair",        note = "Hit + Crit + Fire Res threat neck" },
-            Shoulders = { itemID = 16868, icon = 135033, q = 4, ease = 5, minLevel = 60, name = "Pauldrons of Might",            boss = "Baron Geddon",               zone = "Molten Core",          note = "Tier 1 Defense + Stamina shoulders" },
+            Shoulders = { itemID = 14552, icon = 135033, q = 4, ease = 4, minLevel = 55, name = "Stockade Pauldrons",            boss = "World Drop / UBRS",          zone = "Upper Blackrock Spire",note = "+10 Defense + 20 Sta (upgrade in Barrow Deeps / Hyjal)" },
             Back      = { itemID = 18495, icon = 133768, q = 3, ease = 3, minLevel = 60, name = "Redoubt Cloak",                 boss = "King Gordok",                zone = "Dire Maul North",      note = "+7 Defense + 15 Sta tank cloak" },
-            Chest     = { itemID = 16865, icon = 132624, q = 4, ease = 5, minLevel = 60, name = "Breastplate of Might / Lawbringer", boss = "Golemagg the Incinerator",zone = "Molten Core",          note = "Tier 1 high Defense/Stamina plate" },
-            Wrist     = { itemID = 16861, icon = 132606, q = 4, ease = 4, minLevel = 60, name = "Bracers of Might",              boss = "Molten Core Trash",          zone = "Molten Core",          note = "Tier 1 Defense + Stamina bracers" },
-            Hands     = { itemID = 16863, icon = 132940, q = 4, ease = 5, minLevel = 60, name = "Gauntlets of Might",            boss = "Lucifron",                   zone = "Molten Core",          note = "Tier 1 Hit + Defense gauntlets" },
-            Waist     = { itemID = 16864, icon = 132500, q = 4, ease = 4, minLevel = 60, name = "Belt of Might",                 boss = "Molten Core Trash",          zone = "Molten Core",          note = "Tier 1 Dodge + Defense belt" },
-            Legs      = { itemID = 16867, icon = 134588, q = 4, ease = 5, minLevel = 60, name = "Legplates of Might",            boss = "Magmadar",                   zone = "Molten Core",          note = "Tier 1 Parry + Defense legs" },
-            Feet      = { itemID = 16862, icon = 132540, q = 4, ease = 5, minLevel = 60, name = "Sabatons of Might",             boss = "Gehennas",                   zone = "Molten Core",          note = "Tier 1 Defense + Stamina boots" },
-            ["Ring 1"]= { itemID = 18879, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Heavy Dark Iron Ring",          boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+110 Armor + 20 Sta + 5 Defense" },
-            ["Ring 2"]= { itemID = 17063, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Band of Accuria",               boss = "Ragnaros",                   zone = "Molten Core",          note = "2% Hit threat/cap ring" },
+            Chest     = { itemID = 12895, icon = 132624, q = 4, ease = 4, minLevel = 60, name = "Breastplate of the Chromatic Flight", boss = "UBRS Quest / Crafted", zone = "Upper Blackrock Spire",note = "+20 Str/+30 Sta/+15 Fire Res epic chest" },
+            Wrist     = { itemID = 18754, icon = 132606, q = 3, ease = 3, minLevel = 55, name = "Fel Hardened Bracers",          boss = "Immol'thar",                 zone = "Dire Maul West",       note = "Defense + Stamina plate bracers" },
+            Hands     = { itemID = 12639, icon = 132940, q = 4, ease = 3, minLevel = 57, name = "Stronghold Gauntlets",          boss = "Blacksmithing (Crafted)",    zone = "Capital Forge",        note = "1% Crit + 1% Parry + Disarm Immune gauntlets" },
+            Waist     = { itemID = 13142, icon = 132500, q = 3, ease = 3, minLevel = 58, name = "Brigam Girdle",                 boss = "General Drakkisath",         zone = "Upper Blackrock Spire",note = "1% Hit + 16 Sta + 15 Str tank belt" },
+            Legs      = { itemID = 14623, icon = 134588, q = 3, ease = 4, minLevel = 56, name = "Deathbone Legguards",           boss = "Scholomance Bosses",         zone = "Scholomance",          note = "High Defense + Stamina legs (upgrade in Barrow Deeps / Hyjal)" },
+            Feet      = { itemID = 14549, icon = 132540, q = 4, ease = 4, minLevel = 57, name = "Boots of Avoidance",            boss = "World Drop",                 zone = "Azeroth / AH",         note = "2% Dodge + 11 Defense epic plate boots" },
+            ["Ring 1"]= { itemID = 18813, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Ring of Binding",               boss = "Onyxia",                     zone = "Onyxia's Lair",        note = "+10 Defense + All Resistances Onyxia ring" },
+            ["Ring 2"]= { itemID = 19325, icon = 133345, q = 4, ease = 4, minLevel = 60, name = "Don Julio's Band",              boss = "Alterac Valley Exalted",     zone = "Alterac Valley",       note = "1% Hit + 1% Crit + 16 AP threat ring" },
             ["Trinket 1"]={itemID= 11810, icon = 133784, q = 3, ease = 3, minLevel = 55, name = "Force of Will",                 boss = "General Angerforge",         zone = "Blackrock Depths",     note = "+7 Defense + mitigation proc" },
-            ["Trinket 2"]={itemID= 18815, icon = 133784, q = 4, ease = 5, minLevel = 60, name = "Essence of the Pure Flame",     boss = "Ragnaros",                   zone = "Molten Core",          note = "Thorns threat & raid mitigation" },
+            ["Trinket 2"]={itemID= 13966, icon = 133784, q = 3, ease = 1, minLevel = 55, name = "Mark of Tyranny",               boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire",note = "+180 Armor + 1% Dodge tank trinket" },
             ["Main Hand"]={itemID= 18348, icon = 135328, q = 4, ease = 4, minLevel = 60, name = "Quel'Serrar",                   boss = "Dire Maul Tome + Onyxia",    zone = "Dire Maul / Onyxia's Lair", note = "Premier 1H Defense + Armor tank blade" },
-            ["Off Hand"] ={itemID= 17066, icon = 134955, q = 4, ease = 5, minLevel = 60, name = "Drillborer Disk",               boss = "Garr",                       zone = "Molten Core",          note = "Raid BiS Block + Defense + thorns" },
-            Ranged    = { itemID = 17072, icon = 135498, q = 4, ease = 5, minLevel = 60, name = "Blastershot Launcher",          boss = "Golemagg the Incinerator",   zone = "Molten Core",          note = "1% Crit + Stamina tank gun" },
+            ["Off Hand"] ={itemID= 12602, icon = 134955, q = 3, ease = 3, minLevel = 58, name = "Draconian Deflector",           boss = "General Drakkisath",         zone = "Upper Blackrock Spire",note = "Defense + Block + Fire Res (upgrade in Barrow Deeps / Hyjal)" },
+            Ranged    = { itemID = 18323, icon = 135498, q = 3, ease = 2, minLevel = 55, name = "Satyr's Bow",                   boss = "Zevrim Thornhoof",           zone = "Dire Maul East",       note = "1% Hit tank pulling bow" },
         },
     },
     MELEE_PHYS = {
@@ -561,20 +580,20 @@ local ROLE_17SLOT_CATALOG = {
             Head      = { itemID = 12640, icon = 133131, q = 4, ease = 2, minLevel = 56, name = "Lionheart Helm",                boss = "Blacksmithing (Crafted)",    zone = "Capital Forge",        note = "2% Hit + 2% Crit + 18 Str BiS helm" },
             Neck      = { itemID = 18404, icon = 133294, q = 4, ease = 5, minLevel = 60, name = "Onyxia Tooth Pendant",          boss = "Onyxia (Head Quest)",        zone = "Onyxia's Lair",        note = "1% Hit + 1% Crit + 12 Agi neck" },
             Shoulders = { itemID = 12927, icon = 135033, q = 3, ease = 3, minLevel = 55, name = "Truestrike Shoulders",          boss = "Pyroguard Emberseer",        zone = "Upper Blackrock Spire",note = "2% Hit + 24 AP raid shoulders" },
-            Back      = { itemID = 13340, icon = 133768, q = 3, ease = 3, minLevel = 56, name = "Cape of the Black Baron",       boss = "Baron Rivendare",            zone = "Stratholme (Undead)",  note = "+20 AP + 15 Agi BiS cloak" },
+            Back      = { itemID = 18541, icon = 133768, q = 4, ease = 5, minLevel = 60, name = "Puissant Cape / Black Baron",   boss = "Azuregos / Stratholme",      zone = "Azshara / Stratholme", note = "+40 AP + 1% Hit epic melee cloak" },
             Chest     = { itemID = 11726, icon = 132624, q = 4, ease = 4, minLevel = 52, name = "Savage Gladiator Chain",        boss = "Gorosh the Dervish (Arena)", zone = "Blackrock Depths",     note = "2% Crit + 13 Str + 14 Agi chest" },
-            Wrist     = { itemID = 19146, icon = 132606, q = 4, ease = 5, minLevel = 60, name = "Wristguards of Stability",      boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+24 Str Raid BiS melee bracers" },
-            Hands     = { itemID = 19143, icon = 132940, q = 4, ease = 5, minLevel = 60, name = "Flameguard Gauntlets",          boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+54 AP + 1% Crit Raid gauntlets" },
-            Waist     = { itemID = 19137, icon = 132500, q = 4, ease = 5, minLevel = 60, name = "Onslaught Girdle",              boss = "Ragnaros",                   zone = "Molten Core",          note = "1% Hit + 1% Crit + 31 Str BiS belt" },
+            Wrist     = { itemID = 12936, icon = 132606, q = 3, ease = 3, minLevel = 56, name = "Battleborn Armbraces",          boss = "Warchief Rend Blackhand",    zone = "Upper Blackrock Spire",note = "1% Hit + 1% Crit melee bracers" },
+            Hands     = { itemID = 15063, icon = 132940, q = 3, ease = 2, minLevel = 53, name = "Devilsaur Gauntlets",           boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2pc Hit + Crit + AP BiS gloves" },
+            Waist     = { itemID = 13959, icon = 132500, q = 3, ease = 3, minLevel = 54, name = "Omokk's Girth Restrainer",      boss = "Highlord Omokk",             zone = "Lower Blackrock Spire",note = "1% Crit + 15 Str (upgrade in Barrow Deeps / Hyjal)" },
             Legs      = { itemID = 15062, icon = 134588, q = 3, ease = 2, minLevel = 55, name = "Devilsaur Leggings",            boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2% Hit + 2% Crit set legs" },
-            Feet      = { itemID = 14616, icon = 132540, q = 3, ease = 3, minLevel = 56, name = "Bloodmail Boots / Chromatic",   boss = "Scholomance / Raid",         zone = "Scholomance",          note = "1% Hit + Str/Agi melee boots" },
-            ["Ring 1"]= { itemID = 17063, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Band of Accuria",               boss = "Ragnaros",                   zone = "Molten Core",          note = "2% Hit + 16 Agi BiS melee ring" },
-            ["Ring 2"]= { itemID = 18821, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Quick Strike Ring",             boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+30 AP + 1% Crit Raid ring" },
+            Feet      = { itemID = 14616, icon = 132540, q = 3, ease = 3, minLevel = 56, name = "Bloodmail Boots / Windreaver",  boss = "Scholomance Bosses",         zone = "Scholomance",          note = "1% Hit + Str/Agi melee boots" },
+            ["Ring 1"]= { itemID = 19325, icon = 133345, q = 4, ease = 4, minLevel = 60, name = "Don Julio's Band",              boss = "Alterac Valley Exalted",     zone = "Alterac Valley",       note = "1% Hit + 1% Crit + 16 AP melee ring" },
+            ["Ring 2"]= { itemID = 18500, icon = 133345, q = 3, ease = 3, minLevel = 57, name = "Tarnished Elven Ring",          boss = "Gordok Tribute",             zone = "Dire Maul North",      note = "1% Hit + 15 Agi tribute ring" },
             ["Trinket 1"]={itemID= 13965, icon = 133784, q = 3, ease = 1, minLevel = 55, name = "Blackhand's Breadth",           boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire",note = "2% Melee Crit quest trinket" },
             ["Trinket 2"]={itemID= 11815, icon = 133784, q = 3, ease = 3, minLevel = 53, name = "Hand of Justice",               boss = "General Angerforge",         zone = "Blackrock Depths",     note = "+20 AP & 2% extra swing proc" },
-            ["Main Hand"]={itemID= 18832, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Brutality Blade / Bonereaver's",boss = "Garr / Ragnaros",            zone = "Molten Core",          note = "Raid BiS Melee Weapon" },
-            ["Off Hand"] ={itemID= 18805, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Core Hound Tooth (or 2H Slot)", boss = "Majordomo Executus",         zone = "Molten Core",          note = "1% Crit + 20 AP fast off-hand" },
-            Ranged    = { itemID = 17069, icon = 135498, q = 4, ease = 5, minLevel = 60, name = "Striker's Mark",                boss = "Magmadar",                   zone = "Molten Core",          note = "1% Hit + 22 AP BiS stat bow" },
+            ["Main Hand"]={itemID= 17075, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Vis'kag / Unstoppable Force",   boss = "Onyxia / AV Exalted",        zone = "Onyxia's Lair / AV",   note = "Launch Raid / AV BiS melee weapon" },
+            ["Off Hand"] ={itemID= 15806, icon = 135328, q = 3, ease = 1, minLevel = 56, name = "Mirah's Song (or 2H Slot)",     boss = "Scholomance Quest",          zone = "Scholomance",          note = "Fast 1.80 DW off-hand (upgrade in Barrow Deeps / Hyjal)" },
+            Ranged    = { itemID = 12651, icon = 135498, q = 3, ease = 3, minLevel = 55, name = "Blackcrow / Satyr's Bow",       boss = "LBRS / Dire Maul East",      zone = "Lower Blackrock Spire",note = "1% Hit melee stat stick" },
         },
     },
     RANGED_HUNTER = {
@@ -636,23 +655,23 @@ local ROLE_17SLOT_CATALOG = {
             Ranged    = { itemID = 19107, icon = 135498, q = 3, ease = 1, minLevel = 51, name = "Bloodseeker / Blackcrow",       boss = "AV Win Quest / LBRS",        zone = "Alterac Valley / LBRS",note = "High slow Aimed Shot crossbow" },
         },
         ["60"] = {
-            Head      = { itemID = 16846, icon = 133131, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Helmet",         boss = "Garr",                       zone = "Molten Core",          note = "Tier 1 Agi + Crit + Hit helm" },
+            Head      = { itemID = 16939, icon = 133131, q = 4, ease = 5, minLevel = 60, name = "Dragonstalker's Helm",          boss = "Onyxia",                     zone = "Onyxia's Lair",        note = "Tier 2 Agi + Crit + Hit Onyxia helm" },
             Neck      = { itemID = 18404, icon = 133294, q = 4, ease = 5, minLevel = 60, name = "Onyxia Tooth Pendant",          boss = "Onyxia (Head Quest)",        zone = "Onyxia's Lair",        note = "1% Hit + 1% Crit + 12 Agi" },
-            Shoulders = { itemID = 16848, icon = 135033, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Epaulets",       boss = "Sulfuron Harbinger",         zone = "Molten Core",          note = "Tier 1 Agi + Hit shoulders" },
+            Shoulders = { itemID = 12927, icon = 135033, q = 3, ease = 3, minLevel = 55, name = "Truestrike Shoulders",          boss = "Pyroguard Emberseer",        zone = "Upper Blackrock Spire",note = "2% Hit + 24 AP Hunter shoulders" },
             Back      = { itemID = 13340, icon = 133768, q = 3, ease = 3, minLevel = 56, name = "Cape of the Black Baron",       boss = "Baron Rivendare",            zone = "Stratholme (Undead)",  note = "+20 AP + 15 Agi cloak" },
-            Chest     = { itemID = 16845, icon = 132624, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Breastplate",    boss = "Golemagg the Incinerator",   zone = "Molten Core",          note = "Tier 1 Agi + Crit chest" },
-            Wrist     = { itemID = 16850, icon = 132606, q = 4, ease = 4, minLevel = 60, name = "Giantstalker's Bracers",        boss = "Molten Core Trash",          zone = "Molten Core",          note = "Tier 1 Agi + Int bracers" },
-            Hands     = { itemID = 16852, icon = 132940, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Gloves",         boss = "Shazzrah",                   zone = "Molten Core",          note = "Tier 1 Crit + Agi gloves" },
-            Waist     = { itemID = 16851, icon = 132500, q = 4, ease = 4, minLevel = 60, name = "Giantstalker's Belt",           boss = "Molten Core Trash",          zone = "Molten Core",          note = "Tier 1 Agi + Crit belt" },
-            Legs      = { itemID = 16847, icon = 134588, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Leggings",       boss = "Magmadar",                   zone = "Molten Core",          note = "Tier 1 Agi + Crit + Hit legs" },
-            Feet      = { itemID = 16849, icon = 132540, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Boots",          boss = "Gehennas",                   zone = "Molten Core",          note = "Tier 1 Agi + Hit boots" },
-            ["Ring 1"]= { itemID = 17063, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Band of Accuria",               boss = "Ragnaros",                   zone = "Molten Core",          note = "2% Hit + 16 Agi BiS ring" },
+            Chest     = { itemID = 11726, icon = 132624, q = 4, ease = 4, minLevel = 52, name = "Savage Gladiator Chain",        boss = "Gorosh the Dervish (Arena)", zone = "Blackrock Depths",     note = "2% Crit + Agi mail chest" },
+            Wrist     = { itemID = 13211, icon = 132606, q = 3, ease = 3, minLevel = 55, name = "Slashclaw Bracers",             boss = "Gizrul the Slavener",        zone = "Lower Blackrock Spire",note = "1% Hit + Agi mail bracers" },
+            Hands     = { itemID = 15063, icon = 132940, q = 3, ease = 2, minLevel = 53, name = "Devilsaur Gauntlets",           boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2pc Hit + Crit + AP gloves" },
+            Waist     = { itemID = 18393, icon = 132500, q = 3, ease = 2, minLevel = 56, name = "Warpwood Binding",              boss = "Tendris Warpwood",           zone = "Dire Maul West",       note = "High Agi + Sta Hunter belt" },
+            Legs      = { itemID = 15062, icon = 134588, q = 3, ease = 2, minLevel = 55, name = "Devilsaur Leggings",            boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2pc Hit + Crit + AP legs" },
+            Feet      = { itemID = 13967, icon = 132540, q = 3, ease = 3, minLevel = 56, name = "Windreaver Greaves",            boss = "Kirtonos the Herald",        zone = "Scholomance",          note = "1% Hit + 20 Agi mail boots" },
+            ["Ring 1"]= { itemID = 19325, icon = 133345, q = 4, ease = 4, minLevel = 60, name = "Don Julio's Band",              boss = "Alterac Valley Exalted",     zone = "Alterac Valley",       note = "1% Hit + 1% Crit + 16 AP ring" },
             ["Ring 2"]= { itemID = 18500, icon = 133345, q = 3, ease = 3, minLevel = 57, name = "Tarnished Elven Ring",          boss = "Gordok Tribute",             zone = "Dire Maul North",      note = "1% Hit + 15 Agi ring" },
             ["Trinket 1"]={itemID= 13965, icon = 133784, q = 3, ease = 1, minLevel = 55, name = "Blackhand's Breadth",           boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire",note = "2% Ranged Crit trinket" },
             ["Trinket 2"]={itemID= 18473, icon = 133784, q = 3, ease = 2, minLevel = 57, name = "Royal Seal of Eldre'Thalas",    boss = "Dire Maul Class Book",       zone = "Dire Maul",            note = "+48 RAP permanent trinket" },
-            ["Main Hand"]={itemID= 18715, icon = 135145, q = 4, ease = 5, minLevel = 60, name = "Lok'delar, Stave of the Ancient",boss = "Majordomo Executus (Quest)",zone = "Molten Core",          note = "2% Crit + 48 AP Raid staff" },
-            ["Off Hand"] ={itemID= 18805, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Core Hound Tooth (or 2H Staff)",boss = "Majordomo Executus",         zone = "Molten Core",          note = "1% Crit + 20 AP stat off-hand" },
-            Ranged    = { itemID = 18713, icon = 135498, q = 4, ease = 5, minLevel = 60, name = "Rhok'delar, Longbow",           boss = "Majordomo Executus (Quest)", zone = "Molten Core",          note = "1% Crit + 17 RAP Raid BiS bow" },
+            ["Main Hand"]={itemID= 18520, icon = 135328, q = 3, ease = 3, minLevel = 58, name = "Barbarous Blade",               boss = "King Gordok",                zone = "Dire Maul North",      note = "+60 AP + 1% Crit Hunter stat stick" },
+            ["Off Hand"] ={itemID= 18738, icon = 135328, q = 3, ease = 3, minLevel = 56, name = "Bone Slicing Hatchet (or 2H)",  boss = "Maleki the Pallid",          zone = "Stratholme (Undead)",  note = "+13 Agi DW stat stick" },
+            Ranged    = { itemID = 12651, icon = 135498, q = 3, ease = 3, minLevel = 55, name = "Blackcrow / Bloodseeker",       boss = "LBRS / AV Win Quest",        zone = "LBRS / Alterac Valley",note = "1% Hit slow Aimed Shot (upgrade in Barrow Deeps / Hyjal)" },
         },
     },
     CASTER_HEALER = {
@@ -715,22 +734,22 @@ local ROLE_17SLOT_CATALOG = {
         },
         ["60"] = {
             Head      = { itemID = 16914, icon = 133131, q = 4, ease = 5, minLevel = 60, name = "Netherwind / Halo of Transcendence", boss = "Onyxia",                zone = "Onyxia's Lair",        note = "Tier 2 Raid BiS caster/healer helm" },
-            Neck      = { itemID = 18814, icon = 133294, q = 4, ease = 5, minLevel = 60, name = "Choker of the Fire Lord",       boss = "Ragnaros",                   zone = "Molten Core",          note = "+34 Spell Power BiS neck" },
-            Shoulders = { itemID = 16797, icon = 135033, q = 4, ease = 5, minLevel = 60, name = "Arcanist / Prophecy Mantle",    boss = "Baron Geddon / Sulfuron",    zone = "Molten Core",          note = "Tier 1 Raid caster shoulders" },
+            Neck      = { itemID = 12103, icon = 133294, q = 3, ease = 3, minLevel = 55, name = "Star of Mystaria / Animated Chain",  boss = "Stratholme Bosses",     zone = "Stratholme",           note = "1% Spell Hit / +33 Healing neck" },
+            Shoulders = { itemID = 11782, icon = 135033, q = 3, ease = 3, minLevel = 52, name = "Boreal Mantle / Living Shoulders",   boss = "Warder Stilgiss / LW",  zone = "Blackrock Depths",     note = "+29 SP / +33 Healing (upgrade in Barrow Deeps / Hyjal)" },
             Back      = { itemID = 17078, icon = 133768, q = 4, ease = 5, minLevel = 60, name = "Sapphiron Drape / Hide of Wild",boss = "Onyxia / Leatherworking",    zone = "Onyxia's Lair / DMN",  note = "Raid BiS Spell/Healing cloak" },
             Chest     = { itemID = 14152, icon = 132624, q = 4, ease = 2, minLevel = 57, name = "Robe of the Archmage / Truefaith",boss = "Tailoring (Crafted)",      zone = "Capital Tailoring",    note = "Endgame crafted BiS chest" },
-            Wrist     = { itemID = 16799, icon = 132606, q = 4, ease = 4, minLevel = 60, name = "Arcanist / Prophecy Bindings",  boss = "Molten Core Trash",          zone = "Molten Core",          note = "Tier 1 Raid bracers" },
-            Hands     = { itemID = 16801, icon = 132940, q = 4, ease = 5, minLevel = 60, name = "Arcanist / Felheart Gloves",    boss = "Shazzrah / Gehennas",        zone = "Molten Core",          note = "Tier 1 Raid gloves" },
-            Waist     = { itemID = 19136, icon = 132500, q = 4, ease = 5, minLevel = 60, name = "Mana Igniting Cord",            boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+25 SP + 1% Spell Crit BiS belt" },
-            Legs      = { itemID = 16915, icon = 134588, q = 4, ease = 5, minLevel = 60, name = "Netherwind / Empowered Leggings",boss = "Ragnaros",                  zone = "Molten Core",          note = "Tier 2 Raid legs" },
-            Feet      = { itemID = 19131, icon = 132540, q = 4, ease = 5, minLevel = 60, name = "Snowblind Shoes / Omnicast",    boss = "Azuregos / BRD",             zone = "Azshara / BRD",        note = "+32 SP + MP5 Raid boots" },
-            ["Ring 1"]= { itemID = 19147, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Ring of Spell Power / Cauterizing",boss = "Molten Core Bosses",      zone = "Molten Core",          note = "+33 SP / +46 Healing BiS ring" },
-            ["Ring 2"]= { itemID = 18879, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Ring of Spell Power #2 / Freezing",boss = "Molten Core / World",     zone = "Molten Core",          note = "Secondary Raid caster ring" },
-            ["Trinket 1"]={itemID= 18820, icon = 133784, q = 4, ease = 5, minLevel = 60, name = "Talisman of Ephemeral Power",   boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+175 SP on-use burst trinket" },
-            ["Trinket 2"]={itemID= 12930, icon = 133784, q = 3, ease = 3, minLevel = 55, name = "Briarwood Reed / Eye of Beast", boss = "UBRS",                       zone = "Upper Blackrock Spire",note = "+29 SP / 2% Spell Crit trinket" },
-            ["Main Hand"]={itemID= 17103, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Azuresong Mageblade / Benediction",boss = "Golemagg / Majordomo",    zone = "Molten Core",          note = "Raid BiS Caster / Healer weapon" },
-            ["Off Hand"] ={itemID= 11904, icon = 134955, q = 3, ease = 1, minLevel = 52, name = "Spirit of Aquementas / Tome",   boss = "Un'Goro Quest / AV",         zone = "Un'Goro / AV",         note = "High SP / Healing off-hand" },
-            Ranged    = { itemID = 13938, icon = 135468, q = 3, ease = 3, minLevel = 57, name = "Bonecreeper Stylus / Crimson",  boss = "Scholomance / MC",           zone = "Scholomance",          note = "+11 SP Raid wand" },
+            Wrist     = { itemID = 18497, icon = 132606, q = 3, ease = 3, minLevel = 57, name = "Sublime Wristguards / Flameweave",boss = "Guard Mol'dar / BRD",      zone = "Dire Maul North",      note = "+12 SP + Int caster bracers" },
+            Hands     = { itemID = 18407, icon = 132940, q = 3, ease = 2, minLevel = 54, name = "Felcloth Gloves / Hands of Power",boss = "Tailoring / LBRS",         zone = "Winterspring / LBRS",  note = "+26-33 Spell Power gloves" },
+            Waist     = { itemID = 11662, icon = 132500, q = 3, ease = 3, minLevel = 53, name = "Ban'thok Sash",                 boss = "Ok'thor the Breaker (Arena)",zone = "Blackrock Depths",     note = "1% Spell Hit + 12 SP (upgrade in Barrow Deeps / Hyjal)" },
+            Legs      = { itemID = 13170, icon = 134588, q = 3, ease = 4, minLevel = 55, name = "Skyshroud Leggings",            boss = "Highlord Omokk",             zone = "Lower Blackrock Spire",note = "+34 Spell Power legs (upgrade in Barrow Deeps / Hyjal)" },
+            Feet      = { itemID = 19131, icon = 132540, q = 4, ease = 5, minLevel = 60, name = "Snowblind Shoes / Omnicast",    boss = "Azuregos / BRD",             zone = "Azshara / BRD",        note = "+32 SP + MP5 World Boss boots" },
+            ["Ring 1"]= { itemID = 16058, icon = 133345, q = 3, ease = 1, minLevel = 52, name = "Songstone / Fordring's Seal",   boss = "BRD / In Dreams Quest",      zone = "BRD / EPL",            note = "+18 SP / +37 Healing quest ring" },
+            ["Ring 2"]= { itemID = 13178, icon = 133345, q = 3, ease = 4, minLevel = 55, name = "Rosewine Circle / Maiden's",    boss = "Urok Doomhowl / World",      zone = "Lower Blackrock Spire",note = "+29 Healing / +18 SP ring" },
+            ["Trinket 1"]={itemID= 17064, icon = 133784, q = 4, ease = 5, minLevel = 60, name = "Shard of the Scale / Eye of Beast",boss = "Onyxia / UBRS Quest",     zone = "Onyxia's Lair / UBRS", note = "+16 MP5 Onyxia / 2% Spell Crit trinket" },
+            ["Trinket 2"]={itemID= 12930, icon = 133784, q = 3, ease = 3, minLevel = 55, name = "Briarwood Reed",                boss = "Jed Runewatcher",            zone = "Upper Blackrock Spire",note = "+29 SP / Healing Power trinket" },
+            ["Main Hand"]={itemID= 17070, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Fang of the Mystics / Hammer",  boss = "Azuregos / BRD",             zone = "Azshara / BRD",        note = "+40 SP + 1% Spell Crit World Boss weapon" },
+            ["Off Hand"] ={itemID= 17067, icon = 134955, q = 4, ease = 5, minLevel = 60, name = "Ancient Cornerstone / Aquementas",boss = "Onyxia / Un'Goro Quest",   zone = "Onyxia's Lair / Un'Goro",note = "Onyxia Raid / Quest caster off-hand" },
+            Ranged    = { itemID = 13938, icon = 135468, q = 3, ease = 3, minLevel = 57, name = "Bonecreeper Stylus",            boss = "Darkmaster Gandling",        zone = "Scholomance",          note = "+11 SP caster wand (upgrade in Barrow Deeps / Hyjal)" },
         },
     },
 }
@@ -780,6 +799,9 @@ local function GetSortedBracketBisList(build, pClass, brKey)
     end
 
     local defaultMinLv = (brKey == "1-29" and 16) or (brKey == "30-44" and 34) or (brKey == "45-59" and 52) or 60
+    local equippedSet = BuildEquippedItemSet()
+    local C = NS and NS.Compat
+    local playerNameCache = (C and type(C.GetPlayerName) == "function") and C.GetPlayerName() or nil
     local out = {}
     local uncollectedOnly = {}
     local collectedCount = 0
@@ -795,7 +817,7 @@ local function GetSortedBracketBisList(build, pClass, brKey)
         seenKeys[dedupK] = true
         usedSlots[canonSlot] = true
 
-        local isCol, colLoc = IsBisItemCollected(item.itemID, item.name)
+        local isCol, colLoc = IsBisItemCollected(item.itemID, item.name, equippedSet, playerNameCache)
         if isCol then collectedCount = collectedCount + 1 end
         local minLv = tonumber(item.minLevel) or defaultMinLv
         local lockedByLevel = (playerLv < minLv)
@@ -2053,10 +2075,11 @@ function SC:Toggle()
     end
 end
 
--- FU-020 / FU-032: CharacterFrame Stat Caps button and above-stats hit-zone are
--- intentionally removed/disabled so CharacterFrame clicks, focus, stat rows, and
--- tooltips remain 100% unobstructed. Stat Caps stays accessible via /he stats,
--- /he fullbis, Minimap Quick Menu, Guide Reference, and Talent Advisor.
+-- FU-020 / FU-032 / beta.31:
+-- 1) Keep the floating "Stat Caps" button above character stats REMOVED so it never
+--    blocks or interferes with CharacterFrame clicks, focus, or tooltips.
+-- 2) Restore the working Stat Caps bar located cleanly under the three sidebar icons
+--    on CharacterFrame so it opens Stat Caps cleanly with zero Lua errors.
 local function DisableLegacyCharacterStatOverlay(frame)
     if type(frame) ~= "table" then return end
     if type(frame.EnableMouse) == "function" then
@@ -2074,9 +2097,184 @@ function SC:AttachCharacterButton()
     SC.charDock = nil
 end
 
+local QUICK_ZONE_COOLDOWN = 0.18
+
+local function AnchorCharacterStatCapsBar(bar)
+    if not bar then return end
+    local host = _G.PaperDollFrame or _G.CharacterFrame
+    if not host then return end
+    if bar.GetParent and bar:GetParent() ~= host then
+        pcall(bar.SetParent, bar, host)
+    end
+    bar:ClearAllPoints()
+    -- Position cleanly under the three CharacterFrame sidebar icons (PaperDollSidebarTabs)
+    -- and strictly above the stat rows so character stats and tooltips stay unobstructed.
+    if _G.CharacterStatsPane then
+        bar:SetPoint("BOTTOMLEFT", _G.CharacterStatsPane, "TOPLEFT", 4, 2)
+        bar:SetPoint("BOTTOMRIGHT", _G.CharacterStatsPane, "TOPRIGHT", -4, 2)
+        bar:SetHeight(18)
+    elseif _G.PaperDollSidebarTabs then
+        bar:SetPoint("TOPLEFT", _G.PaperDollSidebarTabs, "BOTTOMLEFT", 0, -2)
+        bar:SetPoint("TOPRIGHT", _G.PaperDollSidebarTabs, "BOTTOMRIGHT", 0, -2)
+        bar:SetHeight(18)
+    elseif _G.CharacterAttributesFrame then
+        bar:SetPoint("BOTTOMLEFT", _G.CharacterAttributesFrame, "TOPLEFT", 6, 2)
+        bar:SetPoint("BOTTOMRIGHT", _G.CharacterAttributesFrame, "TOPRIGHT", -6, 2)
+        bar:SetHeight(18)
+    else
+        bar:SetPoint("TOPLEFT", host, "TOPLEFT", 74, -46)
+        bar:SetPoint("TOPRIGHT", host, "TOPRIGHT", -74, -46)
+        bar:SetHeight(18)
+    end
+    bar:SetFrameStrata("HIGH")
+    local baseLevel = (host.GetFrameLevel and host:GetFrameLevel()) or 10
+    local cfLevel = (_G.CharacterFrame and _G.CharacterFrame.GetFrameLevel and _G.CharacterFrame:GetFrameLevel()) or baseLevel
+    if bar.SetFrameLevel then
+        bar:SetFrameLevel(math.max(baseLevel + 30, cfLevel + 30, 70))
+    end
+end
+
+local function ApplyCharacterStatCapsBarLabel(bar, spec)
+    if type(bar) ~= "table" or not bar.lbl then return end
+    local mode = (type(spec) == "table" and spec.id)
+        or (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode())
+        or "default"
+    if mode == "wow" then
+        bar.lbl:SetText("|cffffd100WOWEngine • Click: Stat Caps | R-Click: Menu|r")
+    else
+        bar.lbl:SetText("|cff00aeffWOWEngine|r |cfff5a623• Click: Stat Caps | R-Click: Menu|r")
+    end
+end
+
 function SC:AttachCharacterStatsDoubleClickZone()
-    DisableLegacyCharacterStatOverlay(SC.statsDoubleClickZone or _G.WOWEngineCharStatsDoubleClickZone)
-    SC.statsDoubleClickZone = nil
+    local host = _G.PaperDollFrame or _G.CharacterFrame
+    if not host then return end
+
+    if not SC.statsDoubleClickZone then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local bar = CreateFrame("Button", "WOWEngineCharStatsDoubleClickZone", host, template)
+        bar:SetHeight(18)
+        bar:EnableMouse(true)
+        bar:RegisterForClicks("LeftButtonDown", "RightButtonDown")
+
+        local hl = bar:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(bar)
+        SetSolidColor(hl, 0.96, 0.65, 0.14, 0.22)
+
+        local lbl = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        lbl:SetPoint("LEFT", bar, "LEFT", 6, 0)
+        lbl:SetPoint("RIGHT", bar, "RIGHT", -6, 0)
+        lbl:SetJustifyH("CENTER")
+        if lbl.SetWordWrap then lbl:SetWordWrap(false) end
+        if lbl.SetMaxLines then lbl:SetMaxLines(1) end
+        bar.lbl = lbl
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(bar, {
+                kind = "hud",
+                onThemeChanged = function(fr, _, spec)
+                    ApplyCharacterStatCapsBarLabel(fr, spec)
+                end,
+            })
+        elseif bar.SetBackdrop then
+            pcall(function()
+                bar:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                bar:SetBackdropColor(0.04, 0.09, 0.19, 0.92)
+                bar:SetBackdropBorderColor(0.96, 0.65, 0.14, 0.90)
+            end)
+        end
+        ApplyCharacterStatCapsBarLabel(bar, nil)
+
+        local lastTriggerTime = 0
+        bar:SetScript("OnClick", function(_, mouseBtn)
+            local now = (GetTime and GetTime()) or 0
+            if (now - lastTriggerTime) < QUICK_ZONE_COOLDOWN then return end
+            lastTriggerTime = now
+
+            local wantMenu = (mouseBtn == "RightButton") or (IsShiftKeyDown and IsShiftKeyDown())
+            if wantMenu then
+                if NS and type(NS.ToggleMatricesHub) == "function" then
+                    pcall(NS.ToggleMatricesHub, NS)
+                elseif NS and type(NS.ToggleMinimapMenu) == "function" then
+                    pcall(NS.ToggleMinimapMenu, NS)
+                else
+                    pcall(SC.Toggle, SC)
+                end
+            else
+                pcall(SC.Toggle, SC)
+            end
+        end)
+
+        bar:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cff00aeffWOWEngine|r |cffffd100Stat Caps Bar|r")
+            GameTooltip:AddLine("|cff00ff00Left-Click:|r Toggle Stat Caps & Spec BiS", 1, 1, 1)
+            GameTooltip:AddLine("|cffffd100Right-Click (or Shift-Click):|r Open WOWEngine Matrices Hub", 0.9, 0.95, 1.0)
+            GameTooltip:Show()
+        end)
+        bar:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+
+        if _G.PaperDollFrame and type(_G.PaperDollFrame.HookScript) == "function" then
+            pcall(_G.PaperDollFrame.HookScript, _G.PaperDollFrame, "OnShow", function()
+                pcall(AnchorCharacterStatCapsBar, bar)
+                bar:Show()
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0, function() pcall(AnchorCharacterStatCapsBar, bar) end)
+                end
+            end)
+            pcall(_G.PaperDollFrame.HookScript, _G.PaperDollFrame, "OnHide", function()
+                bar:Hide()
+            end)
+        end
+        if _G.CharacterFrame and type(_G.CharacterFrame.HookScript) == "function" then
+            pcall(_G.CharacterFrame.HookScript, _G.CharacterFrame, "OnShow", function()
+                pcall(AnchorCharacterStatCapsBar, bar)
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0, function() pcall(AnchorCharacterStatCapsBar, bar) end)
+                end
+            end)
+        end
+
+        SC.statsDoubleClickZone = bar
+    end
+
+    AnchorCharacterStatCapsBar(SC.statsDoubleClickZone)
+end
+
+-- Lazy & debounced event refresh: ZERO work on UNIT_STATS / BAG_UPDATE_DELAYED while Stat Caps windows are hidden
+local scRefreshPending = false
+local function ScheduleLazyStatCapsRefresh()
+    local statShown = (SC.frame and SC.frame.IsShown and SC.frame:IsShown()) and true or false
+    local bisShown  = (SC.fullBisFrame and SC.fullBisFrame.IsShown and SC.fullBisFrame:IsShown()) and true or false
+    if not statShown and not bisShown then
+        SC._dirty = true
+        return
+    end
+    if scRefreshPending then return end
+    scRefreshPending = true
+    local function doRefresh()
+        scRefreshPending = false
+        SC._dirty = false
+        if SC.frame and SC.frame.IsShown and SC.frame:IsShown() then
+            pcall(function() SC:Refresh() end)
+        elseif SC.fullBisFrame and SC.fullBisFrame.IsShown and SC.fullBisFrame:IsShown() then
+            pcall(function() SC:RefreshFullBracketBis() end)
+        end
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.15, doRefresh)
+    else
+        doRefresh()
+    end
 end
 
 local scEvents = CreateFrame("Frame")
@@ -2087,15 +2285,14 @@ scEvents:RegisterEvent("PLAYER_LEVEL_UP")
 pcall(scEvents.RegisterEvent, scEvents, "BAG_UPDATE_DELAYED")
 pcall(scEvents.RegisterEvent, scEvents, "PLAYER_TALENT_UPDATE")
 pcall(scEvents.RegisterEvent, scEvents, "TRAIT_CONFIG_UPDATED")
-scEvents:SetScript("OnEvent", function(self, event)
+scEvents:SetScript("OnEvent", function(self, event, arg1)
     if event == "PLAYER_LOGIN" then
-        -- Ensure no legacy CharacterFrame Stat Caps overlay remains active (FU-032).
+        -- Keep the floating button above stats removed; restore the bar under the three sidebar icons.
         pcall(function() SC:AttachCharacterButton() end)
         pcall(function() SC:AttachCharacterStatsDoubleClickZone() end)
+    elseif event == "UNIT_STATS" and arg1 ~= nil and arg1 ~= "player" then
+        return
     else
-        pcall(function() SC:Refresh() end)
-        if SC.fullBisFrame and SC.fullBisFrame:IsShown() then
-            pcall(function() SC:RefreshFullBracketBis() end)
-        end
+        ScheduleLazyStatCapsRefresh()
     end
 end)
