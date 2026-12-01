@@ -1,2 +1,2 @@
-### v1.60.14-beta.7
-- Reconciled vendor **Kilxx** (`The Barrens`, `62.8, 38.2`) recipe data (`ERR-024`) so `Recipe: Loch Frenzy Delight` is not falsely shown as a Kilxx vendor recipe and `Recipe: Rainbow Fin Albacore` is accurately represented.
+### v1.60.14-beta.8
+- Added Shift+Left-Click (while focused in the search box) and drag-and-drop item insertion onto matrix search boxes (`FU-042`) so items immediately populate the filter and filter matching rows with zero Lua errors.

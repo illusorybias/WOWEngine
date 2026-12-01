@@ -2211,6 +2211,199 @@ function C.ExtractItemID(link)
     return tonumber(string.match(tostring(link), "item:(%d+)"))
 end
 
+-- FU-042: Safely resolve a clean display item name from an item link, itemID, or raw text (nil-safe + pcall)
+function C.ResolveCleanItemName(itemLink, itemID)
+    local clean = nil
+    if itemLink ~= nil and not C.IsSecret(itemLink) then
+        local okE, extracted = pcall(C.ExtractItemName, itemLink)
+        if okE and type(extracted) == "string" and extracted ~= "" then
+            clean = extracted
+        end
+    end
+    if not clean then
+        local queryRef = tonumber(itemID)
+        if (not queryRef or queryRef <= 0) and itemLink ~= nil and not C.IsSecret(itemLink) then
+            queryRef = C.ExtractItemID(itemLink) or itemLink
+        end
+        if queryRef ~= nil and type(C.GetItemInfo) == "function" then
+            local okI, infoName = pcall(C.GetItemInfo, queryRef)
+            if okI and type(infoName) == "string" and infoName ~= "" and not C.IsSecret(infoName) then
+                local okC, trimmed = pcall(C.ExtractItemName, infoName)
+                if okC and type(trimmed) == "string" and trimmed ~= "" then
+                    clean = trimmed
+                else
+                    clean = C.Trim(infoName)
+                end
+            end
+        end
+    end
+    if type(clean) == "string" and clean ~= "" then
+        return clean
+    end
+    return nil
+end
+
+-- FU-042: Shared Shift+Left-Click (while focused) & Drag-and-Drop item-to-search-box attachment
+-- Strictly visual guidance & manual actions only; zero protected hooks; leaves normal Shift+Click untouched outside active WOWEngine search boxes.
+local _matrixSearchBoxes = {}
+local _matrixSearchHooksInstalled = false
+local _lastFocusedSearchBox = nil
+local _lastSearchFocusLostAt = 0
+local _lastAppliedSearchLink = nil
+local _lastAppliedSearchAt = 0
+
+local function ApplyItemNameToSearchBox(eb, cleanName)
+    if type(eb) ~= "table" or type(cleanName) ~= "string" or cleanName == "" then return false end
+    local prevText = ""
+    if eb.GetText then
+        local okG, cur = pcall(eb.GetText, eb)
+        if okG and type(cur) == "string" then prevText = cur end
+    end
+    local hasOnTextChanged = (eb.GetScript and eb:GetScript("OnTextChanged") ~= nil) and true or false
+    if eb.SetText then
+        pcall(eb.SetText, eb, cleanName)
+    end
+    if eb.SetCursorPosition then
+        pcall(eb.SetCursorPosition, eb, #cleanName)
+    end
+    if eb.HighlightText then
+        pcall(eb.HighlightText, eb, 0, 0)
+    end
+    local cb = eb._wowEngineSearchOnApply
+    if type(cb) == "function" and (not hasOnTextChanged or prevText == cleanName) then
+        pcall(cb, eb, cleanName)
+    end
+    return true
+end
+
+local function FindActiveMatrixSearchBox()
+    local now = (type(GetTime) == "function" and GetTime()) or 0
+    for _, eb in ipairs(_matrixSearchBoxes) do
+        if type(eb) == "table" and eb.IsVisible and eb.HasFocus then
+            local okV, vis = pcall(eb.IsVisible, eb)
+            local okF, foc = pcall(eb.HasFocus, eb)
+            if okV and vis and okF and foc then
+                return eb
+            end
+        end
+    end
+    -- Short grace window (0.20s) for WoW frames where Shift+Left-Click on an item slot blurs the EditBox first
+    if type(_lastFocusedSearchBox) == "table" and _lastFocusedSearchBox.IsVisible and (now - _lastSearchFocusLostAt) <= 0.20 then
+        local otherFocus = (type(GetCurrentKeyBoardFocus) == "function") and GetCurrentKeyBoardFocus() or nil
+        if not otherFocus or otherFocus == _lastFocusedSearchBox then
+            local okV, vis = pcall(_lastFocusedSearchBox.IsVisible, _lastFocusedSearchBox)
+            if okV and vis then
+                return _lastFocusedSearchBox
+            end
+        end
+    end
+    return nil
+end
+
+local function HandleMatrixSearchShiftClick(rawLink)
+    if rawLink == nil or C.IsSecret(rawLink) then return end
+    -- Never interfere when the player is actively typing in a WoW chat edit box
+    if type(ChatEdit_GetActiveWindow) == "function" then
+        local okW, activeChat = pcall(ChatEdit_GetActiveWindow)
+        if okW and activeChat then return end
+    end
+    -- Strictly require Shift key (leaves Ctrl+Click DressUp / Alt+Click / plain clicks completely untouched)
+    if type(IsShiftKeyDown) == "function" then
+        local okS, shiftDown = pcall(IsShiftKeyDown)
+        if okS and not shiftDown then return end
+    end
+    local targetBox = FindActiveMatrixSearchBox()
+    if not targetBox then return end
+
+    local linkStr = tostring(rawLink)
+    local now = (type(GetTime) == "function" and GetTime()) or 0
+    if _lastAppliedSearchLink == linkStr and (now - _lastAppliedSearchAt) < 0.08 then
+        return
+    end
+
+    local cleanName = C.ResolveCleanItemName(rawLink, nil)
+    if not cleanName then return end
+
+    _lastAppliedSearchLink = linkStr
+    _lastAppliedSearchAt = now
+    ApplyItemNameToSearchBox(targetBox, cleanName)
+end
+
+local function EnsureMatrixSearchHooksInstalled()
+    if _matrixSearchHooksInstalled then return end
+    _matrixSearchHooksInstalled = true
+
+    if type(hooksecurefunc) == "function" then
+        if type(ChatEdit_InsertLink) == "function" then
+            pcall(hooksecurefunc, "ChatEdit_InsertLink", function(link)
+                pcall(HandleMatrixSearchShiftClick, link)
+            end)
+        end
+        if type(HandleModifiedItemClick) == "function" then
+            pcall(hooksecurefunc, "HandleModifiedItemClick", function(link)
+                pcall(HandleMatrixSearchShiftClick, link)
+            end)
+        end
+    end
+end
+
+function C.AttachSearchBoxItemInput(editBox, onApplyFn, tooltipTextOpt)
+    if type(editBox) ~= "table" then return end
+    EnsureMatrixSearchHooksInstalled()
+
+    if type(onApplyFn) == "function" then
+        editBox._wowEngineSearchOnApply = onApplyFn
+    end
+
+    if editBox._wowEngineSearchItemInputAttached then return end
+    editBox._wowEngineSearchItemInputAttached = true
+    table.insert(_matrixSearchBoxes, editBox)
+
+    if editBox.HookScript then
+        pcall(editBox.HookScript, editBox, "OnEditFocusGained", function(self)
+            _lastFocusedSearchBox = self
+        end)
+        pcall(editBox.HookScript, editBox, "OnEditFocusLost", function(self)
+            if _lastFocusedSearchBox == self then
+                _lastSearchFocusLostAt = (type(GetTime) == "function" and GetTime()) or 0
+            end
+        end)
+    end
+
+    local function HandleCursorDrop(self)
+        if type(GetCursorInfo) ~= "function" then return end
+        local okC, infoType, arg1, arg2 = pcall(GetCursorInfo)
+        if not okC or infoType ~= "item" then return end
+        local cleanName = C.ResolveCleanItemName(arg2, arg1)
+        if not cleanName then return end
+        if type(ClearCursor) == "function" then
+            pcall(ClearCursor)
+        end
+        ApplyItemNameToSearchBox(self, cleanName)
+    end
+
+    if editBox.SetScript and editBox.HookScript then
+        if editBox.GetScript and editBox:GetScript("OnReceiveDrag") then
+            pcall(editBox.HookScript, editBox, "OnReceiveDrag", HandleCursorDrop)
+        else
+            pcall(editBox.SetScript, editBox, "OnReceiveDrag", HandleCursorDrop)
+        end
+        pcall(editBox.HookScript, editBox, "OnMouseUp", HandleCursorDrop)
+        pcall(editBox.HookScript, editBox, "OnEnter", function(self)
+            if not GameTooltip then return end
+            pcall(function()
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText("|cffffd100Search Filter|r", 1, 0.85, 0.2)
+                GameTooltip:AddLine(tooltipTextOpt or "Type to filter, |cff00ff88Shift+Left-Click|r an item while focused, or |cff00ff88Drag & Drop|r an item here.", 0.88, 0.94, 1, true)
+                GameTooltip:Show()
+            end)
+        end)
+        pcall(editBox.HookScript, editBox, "OnLeave", function()
+            if GameTooltip then pcall(GameTooltip.Hide, GameTooltip) end
+        end)
+    end
+end
+
 
 -- Return highest equipped bag index (includes Reagent Bag = 5 on WoW Forever 1.60.1 / Mainline 12.x)
 function C.GetMaxBagIndex()

@@ -4894,6 +4894,12 @@ function PM:OpenWorldDropMatrix(initialProfOpt)
         end)
         searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
         searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        if C and type(C.AttachSearchBoxItemInput) == "function" then
+            C.AttachSearchBoxItemInput(searchBox, function(_, itemName)
+                PM.worldDropSearch = tostring(itemName or "")
+                PM:RefreshWorldDropMatrix()
+            end)
+        end
         f.searchBox = searchBox
 
         local clearBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -6587,6 +6593,13 @@ function PM:OpenBoEResaleMatrix()
             PM:RefreshBoEResaleMatrix()
         end)
         searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        if C and type(C.AttachSearchBoxItemInput) == "function" then
+            C.AttachSearchBoxItemInput(searchBox, function(_, itemName)
+                PM.boeResaleSearch = tostring(itemName or "")
+                PM:RefreshBoEResaleMatrix()
+            end)
+        end
         f.searchBox = searchBox
 
         local rescanBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -7142,26 +7155,28 @@ function PM:RefreshMatsProfitMatrix()
     end
 
     -- 3. Filter & Sort Rows by Selected Profit Mode
-    local needle = string.lower((string.gsub(tostring(PM.matsProfitSearch or ""), "^%s*(.-)%s*$", "%1")))
-    local rows = {}
-    local freshCount = 0
-    for _, item in ipairs(evaluated) do
-        if item.hasFreshScan then freshCount = freshCount + 1 end
-        local passMode = true
-        if mode == "MATS_ONLY" then
-            passMode = (item.kind == "MAT")
-        elseif mode == "OWNED_MATS" then
-            passMode = ((item.ownedQty or 0) > 0) or ((item.craftableFromOwned or 0) > 0)
-        end
-        local passProf = (PM.matsProfitProfFilter == "ALL") or (item.prof == PM.matsProfitProfFilter)
-        local passSearch = true
-        if needle ~= "" then
-            local hay = string.lower(table.concat({
-                tostring(item.name or ""), tostring(item.prof or ""),
-                tostring(item.subType or ""), tostring(item.farmZone or ""),
-            }, " "))
-            passSearch = (string.find(hay, needle, 1, true) ~= nil)
-        end
+        local needle = string.lower((string.gsub(tostring(PM.matsProfitSearch or ""), "^%s*(.-)%s*$", "%1")))
+        local needleStripped = (needle ~= "") and string.gsub(needle, "^[a-z]+:%s*", "") or ""
+        local rows = {}
+        local freshCount = 0
+        for _, item in ipairs(evaluated) do
+            if item.hasFreshScan then freshCount = freshCount + 1 end
+            local passMode = true
+            if mode == "MATS_ONLY" then
+                passMode = (item.kind == "MAT")
+            elseif mode == "OWNED_MATS" then
+                passMode = ((item.ownedQty or 0) > 0) or ((item.craftableFromOwned or 0) > 0)
+            end
+            local passProf = (PM.matsProfitProfFilter == "ALL") or (item.prof == PM.matsProfitProfFilter)
+            local passSearch = true
+            if needle ~= "" then
+                local hay = string.lower(table.concat({
+                    tostring(item.name or ""), tostring(item.prof or ""),
+                    tostring(item.subType or ""), tostring(item.farmZone or ""),
+                }, " "))
+                passSearch = (string.find(hay, needle, 1, true) ~= nil)
+                    or (needleStripped ~= "" and needleStripped ~= needle and string.find(hay, needleStripped, 1, true) ~= nil)
+            end
         if passMode and passProf and passSearch then
             table.insert(rows, item)
         end
@@ -7483,6 +7498,14 @@ function PM:OpenMatsProfitMatrix(profFilterOpt)
             PM:RefreshMatsProfitMatrix()
         end)
         searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        if C and type(C.AttachSearchBoxItemInput) == "function" then
+            C.AttachSearchBoxItemInput(searchBox, function(_, itemName)
+                PM.matsProfitSearch = tostring(itemName or "")
+                PM:RefreshMatsProfitMatrix()
+            end)
+        end
+        f.searchBox = searchBox
 
         local refBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         refBtn:SetSize(108, 22)

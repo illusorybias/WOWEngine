@@ -4509,6 +4509,13 @@ function VRA:ShowLocationDropdown(anchorBtn, options, currentVal, onSelect)
             menu:Hide()
         end)
         searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        if C and type(C.AttachSearchBoxItemInput) == "function" then
+            C.AttachSearchBoxItemInput(searchBox, function()
+                if type(menu._renderList) == "function" then
+                    menu._renderList()
+                end
+            end, "Filter zones / towns, or Shift+Left-Click / Drag & Drop an item here.")
+        end
         menu.searchBox = searchBox
 
         local searchHint = searchBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
