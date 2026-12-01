@@ -768,6 +768,11 @@ local PVP_DEFAULT_SLOT_ORDER = {
     "Main Hand", "Off Hand", "Ranged",
 }
 
+local PVP_VALID_SLOT_SET = {}
+for _, _s in ipairs(PVP_DEFAULT_SLOT_ORDER) do
+    PVP_VALID_SLOT_SET[_s] = true
+end
+
 local PVP_ROLE_LABELS = {
     PLATE_TANK    = { armor = "Plate",   setRare = "Lieutenant Commander's / Champion's Plate",  mh = "High Warlord's / Grand Marshal's Blade",   oh = "High Warlord's / Grand Marshal's Aegis",      rng = "High Warlord's / Grand Marshal's Crossbow", ring1 = "Don Julio's Band",   ring1ID = 19325, wrist = "Berserker Bracers",       wristID = 19578, waist = "Highlander's / Defiler's Plate Girdle", waistID = 20041 },
     MELEE_PHYS    = { armor = "Melee",   setRare = "Lieutenant Commander's / Champion's Battlegear", mh = "High Warlord's / Grand Marshal's Greatsword", oh = "High Warlord's / Grand Marshal's Swiftblade", rng = "High Warlord's / Grand Marshal's Recurve",  ring1 = "Don Julio's Band",   ring1ID = 19325, wrist = "Berserker Bracers",       wristID = 19578, waist = "Highlander's / Defiler's Girdle",       waistID = 20041 },
@@ -1084,7 +1089,7 @@ local function GetPvPBuyOrderList(scopeKey)
     local seen = {}
     if type(saved) == "table" and #saved > 0 then
         for _, slotName in ipairs(saved) do
-            if type(slotName) == "string" and not seen[slotName] then
+            if type(slotName) == "string" and PVP_VALID_SLOT_SET[slotName] and not seen[slotName] then
                 seen[slotName] = true
                 table.insert(order, slotName)
             end
@@ -1099,22 +1104,31 @@ local function GetPvPBuyOrderList(scopeKey)
     return order
 end
 
-function SC:MovePvPBuyOrder(scopeKey, slotName, delta)
-    if not scopeKey or not slotName or not delta then return end
+function SC:MovePvPBuyOrder(scopeKey, slotName, delta, uncollectedSlotSet)
+    if not scopeKey or not slotName or not delta or delta == 0 then return end
+    local step = (delta < 0) and -1 or 1
     local order = GetPvPBuyOrderList(scopeKey)
     local pos = nil
     for i, s in ipairs(order) do
         if s == slotName then pos = i; break end
     end
     if not pos then return end
-    local target = pos + delta
+    local target = pos + step
+    if type(uncollectedSlotSet) == "table" then
+        while target >= 1 and target <= #order and not uncollectedSlotSet[order[target]] do
+            target = target + step
+        end
+    end
     if target < 1 or target > #order then return end
     order[pos], order[target] = order[target], order[pos]
     local db = EnsureStatCapsBisDB()
     db.pvpBuyOrder[scopeKey] = order
     SC:InvalidateBisCache()
-    if SC.fullBisFrame and SC.fullBisFrame:IsShown() then SC:RefreshFullBracketBis() end
-    if SC.frame and SC.frame:IsShown() then SC:Refresh() end
+    if SC.frame and SC.frame:IsShown() then
+        SC:Refresh()
+    elseif SC.fullBisFrame and SC.fullBisFrame:IsShown() then
+        SC:RefreshFullBracketBis()
+    end
 end
 
 function SC:ResetPvPBuyOrder(scopeKey)
@@ -1122,8 +1136,11 @@ function SC:ResetPvPBuyOrder(scopeKey)
     local db = EnsureStatCapsBisDB()
     db.pvpBuyOrder[scopeKey] = nil
     SC:InvalidateBisCache()
-    if SC.fullBisFrame and SC.fullBisFrame:IsShown() then SC:RefreshFullBracketBis() end
-    if SC.frame and SC.frame:IsShown() then SC:Refresh() end
+    if SC.frame and SC.frame:IsShown() then
+        SC:Refresh()
+    elseif SC.fullBisFrame and SC.fullBisFrame:IsShown() then
+        SC:RefreshFullBracketBis()
+    end
 end
 
 local function FormatHonorCompact(h)
@@ -1182,6 +1199,13 @@ local function GetSortedBracketBisList(build, pClass, brKey, modeOpt)
     if UnitLevel then
         local okL, lv = pcall(UnitLevel, "player")
         if okL and type(lv) == "number" and lv > 0 then playerLv = lv end
+    end
+
+    SC._bisListCache = SC._bisListCache or {}
+    local cacheKey = tostring(archKey) .. "::" .. tostring(brKey) .. "::" .. tostring(activeMode) .. "::" .. tostring(playerLv)
+    local cached = SC._bisListCache[cacheKey]
+    if type(cached) == "table" then
+        return cached.out, cached.uncollectedOnly, cached.collectedCount, cached.activeMode, cached.orderScopeKey
     end
 
     local defaultMinLv = (brKey == "1-29" and 16) or (brKey == "30-44" and 34) or (brKey == "45-59" and 52) or 60
@@ -1271,12 +1295,17 @@ local function GetSortedBracketBisList(build, pClass, brKey, modeOpt)
             return (not a.collected) and b.collected
         end
         if activeMode == "PVP" then
-            if (not a.collected) and (a.notYetEquippable ~= b.notYetEquippable) then
-                return (not a.notYetEquippable) and b.notYetEquippable
+            -- ERR-019: Strictly ascending PvP buy priority (#1 at top -> #2 -> #3 -> ... -> #17 at bottom).
+            -- Never let level-lock partition invert higher priority ranks (#1-#13) below lower priority ranks (#14-#17).
+            local pa = tonumber(a.buyPriority) or 999
+            local pb = tonumber(b.buyPriority) or 999
+            if pa ~= pb then
+                return pa < pb
             end
-            local pa, pb = tonumber(a.buyPriority) or 99, tonumber(b.buyPriority) or 99
-            if pa ~= pb then return pa < pb end
-            return a.slot < b.slot
+            if a.slot ~= b.slot then
+                return a.slot < b.slot
+            end
+            return string.lower(a.name) < string.lower(b.name)
         end
         if (not a.collected) and (a.notYetEquippable ~= b.notYetEquippable) then
             return (not a.notYetEquippable) and b.notYetEquippable
@@ -1295,6 +1324,14 @@ local function GetSortedBracketBisList(build, pClass, brKey, modeOpt)
             table.insert(uncollectedOnly, entry)
         end
     end
+
+    SC._bisListCache[cacheKey] = {
+        out = out,
+        uncollectedOnly = uncollectedOnly,
+        collectedCount = collectedCount,
+        activeMode = activeMode,
+        orderScopeKey = orderScopeKey,
+    }
 
     return out, uncollectedOnly, collectedCount, activeMode, orderScopeKey
 end
@@ -2381,7 +2418,15 @@ function SC:RefreshFullBracketBis()
     local brLabel = BIS_BRACKET_LABELS[brKey] or "Lv 60 BiS"
     local fullList, uncollectedOnly, collectedCount, activeMode, orderScopeKey = GetSortedBracketBisList(build, pClass, brKey)
     local totalCount = #fullList
+    local uncollectedCount = #uncollectedOnly
     f._activeOrderScopeKey = orderScopeKey
+    local uncollectedSlotSet = {}
+    for _, uItem in ipairs(uncollectedOnly) do
+        if uItem and uItem.slot then
+            uncollectedSlotSet[uItem.slot] = true
+        end
+    end
+    f._uncollectedSlotSet = uncollectedSlotSet
 
     if f.modeBtn then
         f.modeBtn:SetText((activeMode == "PVP") and "|cffff6655Mode: PvP|r" or "|cff44ddffMode: PvE|r")
@@ -2454,7 +2499,7 @@ function SC:RefreshFullBracketBis()
             dnBtn:SetScript("OnClick", function()
                 local d = row.bisData
                 if d and d.orderScopeKey and d.slot then
-                    SC:MovePvPBuyOrder(d.orderScopeKey, d.slot, 1)
+                    SC:MovePvPBuyOrder(d.orderScopeKey, d.slot, 1, f._uncollectedSlotSet)
                 end
             end)
             row.dnBtn = dnBtn
@@ -2466,7 +2511,7 @@ function SC:RefreshFullBracketBis()
             upBtn:SetScript("OnClick", function()
                 local d = row.bisData
                 if d and d.orderScopeKey and d.slot then
-                    SC:MovePvPBuyOrder(d.orderScopeKey, d.slot, -1)
+                    SC:MovePvPBuyOrder(d.orderScopeKey, d.slot, -1, f._uncollectedSlotSet)
                 end
             end)
             row.upBtn = upBtn
@@ -2551,6 +2596,8 @@ function SC:RefreshFullBracketBis()
             if showReorder then
                 row.upBtn:Show()
                 row.dnBtn:Show()
+                if row.upBtn.SetEnabled then row.upBtn:SetEnabled(idx > 1) end
+                if row.dnBtn.SetEnabled then row.dnBtn:SetEnabled(idx < uncollectedCount) end
                 row.statusFS:ClearAllPoints()
                 row.statusFS:SetPoint("TOPRIGHT", row.upBtn, "TOPLEFT", -6, 6)
             else
@@ -3109,6 +3156,7 @@ end
 -- Lazy & debounced event refresh: ZERO work on UNIT_STATS / BAG_UPDATE_DELAYED while Stat Caps windows are hidden
 local scRefreshPending = false
 local function ScheduleLazyStatCapsRefresh()
+    SC:InvalidateBisCache()
     local statShown = (SC.frame and SC.frame.IsShown and SC.frame:IsShown()) and true or false
     local bisShown  = (SC.fullBisFrame and SC.fullBisFrame.IsShown and SC.fullBisFrame:IsShown()) and true or false
     if not statShown and not bisShown then
@@ -3120,6 +3168,7 @@ local function ScheduleLazyStatCapsRefresh()
     local function doRefresh()
         scRefreshPending = false
         SC._dirty = false
+        SC:InvalidateBisCache()
         if SC.frame and SC.frame.IsShown and SC.frame:IsShown() then
             pcall(function() SC:Refresh() end)
         elseif SC.fullBisFrame and SC.fullBisFrame.IsShown and SC.fullBisFrame:IsShown() then

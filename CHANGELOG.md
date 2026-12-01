@@ -1,4 +1,3 @@
-### v1.60.12-beta.34
-- Purged unconfirmed Classic world boss and Molten Core assumptions from BiS and drop labels in favor of verified **WoW: Forever (`1.60.1`)** sources (`FU-036`).
-- Added spec-aware **`Mode: PvP` / `Mode: PvE`** toggle to **Stat Caps** and **Full Bracket BiS** with separate verified **WoW: Forever (`1.60.1`)** PvP and PvE gear sets (`FU-036`).
-- Added PvP Honor, Battleground Mark, Rank, and Emboldened Seal upgrade metadata, eligibility toast/roast alerts, and default + user-overridable PvP BiS buy-order prioritization (`FU-036`).
+### v1.60.12-beta.35
+- Fixed PvP BiS buy-order sorting so items display strictly ascending (`#1` at top down to `#17` at bottom) instead of descending (`#17` above `#1`) across **Stat Caps** and **Full Bracket BiS** (`ERR-019` / `FU-036`).
+- Verified clean **WoW: Forever (`1.60.1`)** BiS sources and preserved PvP/PvE mode toggling, cost/rank metadata, eligibility toast/roast alerts, and custom buy-order persistence (`FU-036`).
