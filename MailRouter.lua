@@ -47,12 +47,12 @@ function MR:SetMastercraftManualOverride(active)
     MR.mcManualOverride = (active == true)
 end
 
-function MR:SuppressMastercraftIfEnabled(forceRescan, scheduleFollowups)
+function MR:SuppressMastercraftIfEnabled(scheduleDelayed)
     if not MR:IsMastercraftAutoHideEnabled() or MR:IsMastercraftManualOverrideActive() then
         return false
     end
     if NS and type(NS.SuppressMastercraftMailPopup) == "function" then
-        local ok, res = pcall(NS.SuppressMastercraftMailPopup, NS, forceRescan ~= false, scheduleFollowups == true)
+        local ok, res = pcall(NS.SuppressMastercraftMailPopup, NS, false, scheduleDelayed ~= false)
         return ok and res or false
     end
     return false
@@ -2563,8 +2563,6 @@ function MR:StageBoEsOnly()
         return 0
     end
 
-    MR:SuppressMastercraftIfEnabled(true, false)
-
     if SendMailFrame and not SendMailFrame:IsShown() then
         if MailFrameTab_OnClick and MailFrameTab2 then
             pcall(MailFrameTab_OnClick, MailFrameTab2, 2)
@@ -2572,8 +2570,6 @@ function MR:StageBoEsOnly()
             pcall(function() MailFrameTab2:Click() end)
         end
     end
-
-    MR:SuppressMastercraftIfEnabled(true, false)
 
     ClearAllStagedMail()
 
@@ -2631,7 +2627,7 @@ function MR:StageBoEsOnly()
     else
         NS:Print("No tradeable AH / Disenchantable BoEs found in bags 0.." .. tostring(maxBags) .. ".")
     end
-    MR:SuppressMastercraftIfEnabled(true, true)
+    MR:SuppressMastercraftIfEnabled(true)
 
     return staged
 end
@@ -2699,9 +2695,6 @@ function MR:StageNextBatch(explicitRecipient)
         end
     end
 
-    -- Suppress Mastercraft side frame BEFORE switching cleanly to Send Mail tab (Tab 2)
-    MR:SuppressMastercraftIfEnabled(true, false)
-
     -- Switch cleanly to Send Mail tab (Tab 2)
     if SendMailFrame and not SendMailFrame:IsShown() then
         if MailFrameTab_OnClick and MailFrameTab2 then
@@ -2710,9 +2703,6 @@ function MR:StageNextBatch(explicitRecipient)
             pcall(function() MailFrameTab2:Click() end)
         end
     end
-
-    -- Re-suppress immediately AFTER Tab 2 switch (catches synchronous Tab 2 / SendMailFrame OnShow popups)
-    MR:SuppressMastercraftIfEnabled(true, false)
 
     -- Synchronously clear and unlock any previously staged attachments BEFORE scanning bags
     ClearAllStagedMail()
@@ -2753,7 +2743,7 @@ function MR:StageNextBatch(explicitRecipient)
                 stats.totalScanned, C.GetMaxBagIndex(), stats.skippedBound, stats.skippedMC
             ))
         end
-        MR:SuppressMastercraftIfEnabled(true, true)
+        MR:SuppressMastercraftIfEnabled(true)
         return 0
     end
 
@@ -2848,7 +2838,7 @@ function MR:StageNextBatch(explicitRecipient)
         NS:Print("|cffff9900Could not attach items to mail slots.|r Make sure items are unlocked and tradeable.")
     end
 
-    MR:SuppressMastercraftIfEnabled(true, true)
+    MR:SuppressMastercraftIfEnabled(true)
 
     return staged
 end

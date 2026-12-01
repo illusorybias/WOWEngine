@@ -1,2 +1,2 @@
-### v1.60.12-beta.20
-- Deep-audited and hardened `MC Auto-Hide: ON` (`FU-015` / `ERR-006`) with recursive/lazy discovery of Mastercraft's `"Send materials to an alt"` panel, post-stage timer re-checks, and `OnShow` suppression during mailbox open and `Stage Shipment`.
+### v1.60.12-beta.21
+- Fixed mailbox-open crash in `MailRouter.lua` (`ERR-011`) by removing heavy/recursive frame scans and adding a re-entrancy guard while preserving `MC Auto-Hide: ON` suppression during mailbox open and `Stage Shipment` (`FU-015`).
