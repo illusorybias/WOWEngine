@@ -979,7 +979,9 @@ function MP:AnalyzeVendorEntry(entry, opts)
             local cfg = MP:GetConfig()
             local now = SafeTime()
             local lastAlert = MP.rangeAlertCooldowns[entry.key] or 0
-            local muted = MP.mutedKeys[entry.key] or (entry.npcID and VRA and VRA.mutedNPCs and VRA.mutedNPCs[entry.npcID])
+            local muted = MP.mutedKeys[entry.key]
+                or (NS.Mutes and type(NS.Mutes.IsMuted) == "function" and NS.Mutes:IsMuted(entry.key, entry.npcID, entry.zone))
+                or (entry.npcID and VRA and VRA.mutedNPCs and VRA.mutedNPCs[entry.npcID])
             if cfg.minimapAlerts and not muted and (now - lastAlert) >= MP.RANGE_ALERT_COOLDOWN then
                 MP.rangeAlertCooldowns[entry.key] = now
                 if VRA and type(VRA.ShowAlert) == "function" then
@@ -1166,7 +1168,9 @@ function MP:AnalyzeTrainerEntry(entry, opts)
             local cfg = MP:GetConfig()
             local now = SafeTime()
             local lastAlert = MP.rangeAlertCooldowns[entry.key] or 0
-            if cfg.minimapAlerts and not MP.mutedKeys[entry.key] and (now - lastAlert) >= MP.RANGE_ALERT_COOLDOWN then
+            local trainerMuted = MP.mutedKeys[entry.key]
+                or (NS.Mutes and type(NS.Mutes.IsMuted) == "function" and NS.Mutes:IsMuted(entry.key, entry.npcID, entry.zone))
+            if cfg.minimapAlerts and not trainerMuted and (now - lastAlert) >= MP.RANGE_ALERT_COOLDOWN then
                 MP.rangeAlertCooldowns[entry.key] = now
                 MP:ShowTrainerRangeAlert(entry, result)
             end
@@ -1294,11 +1298,21 @@ end
 -- ============================================================
 MP.activeTrainerAlerts = MP.activeTrainerAlerts or {}
 
+local function IsTrainerEntryMuted(entry)
+    if type(entry) ~= "table" then return false end
+    if entry.key and MP.mutedKeys[entry.key] then return true end
+    if NS.Mutes and type(NS.Mutes.IsMuted) == "function" then
+        local m = NS.Mutes:IsMuted(entry.key, entry.npcID, entry.zone)
+        if m then return true end
+    end
+    return false
+end
+
 local function RenderTopTrainerAlert()
     MP.activeTrainerAlerts = type(MP.activeTrainerAlerts) == "table" and MP.activeTrainerAlerts or {}
     for i = #MP.activeTrainerAlerts, 1, -1 do
         local item = MP.activeTrainerAlerts[i]
-        if type(item) ~= "table" or type(item.entry) ~= "table" or (item.key and MP.mutedKeys[item.key]) then
+        if type(item) ~= "table" or type(item.entry) ~= "table" or IsTrainerEntryMuted(item.entry) then
             table.remove(MP.activeTrainerAlerts, i)
         end
     end
@@ -1360,7 +1374,7 @@ local function RenderTopTrainerAlert()
         local muteBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         muteBtn:SetSize(112, 22)
         muteBtn:SetPoint("LEFT", pinBtn, "RIGHT", 8, 0)
-        FitButtonText(muteBtn, "Mute Session", 6)
+        FitButtonText(muteBtn, "Mute...", 6)
         f.muteBtn = muteBtn
 
         local okBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -1397,8 +1411,25 @@ local function RenderTopTrainerAlert()
                 entry.name .. " (Trainer)", "|cffffd100" .. entry.name .. "|r")
         end
     end)
-    f.muteBtn:SetScript("OnClick", function()
-        MP:MuteCurrentTrainerAlert()
+    f.muteBtn:SetScript("OnClick", function(self)
+        if NS.Mutes and type(NS.Mutes.OpenDurationPicker) == "function" then
+            NS.Mutes:OpenDurationPicker(self, {
+                key = entry.key,
+                label = entry.name or "Trainer",
+                name = entry.name or "Trainer",
+                kind = "trainer",
+                npcID = entry.npcID,
+                zone = entry.zone,
+            }, function(_, scope)
+                if scope == "zone" then
+                    RenderTopTrainerAlert()
+                else
+                    MP:DismissCurrentTrainerAlert()
+                end
+            end)
+        else
+            MP:MuteCurrentTrainerAlert()
+        end
     end)
 
     f.activeEntryKey = entry.key
@@ -1426,7 +1457,7 @@ end
 
 function MP:ShowTrainerRangeAlert(entry, analysis)
     if type(entry) ~= "table" or type(analysis) ~= "table" then return end
-    if entry.key and MP.mutedKeys[entry.key] then return end
+    if IsTrainerEntryMuted(entry) then return end
 
     MP.activeTrainerAlerts = type(MP.activeTrainerAlerts) == "table" and MP.activeTrainerAlerts or {}
     local updated = false

@@ -295,8 +295,18 @@ function SP:Init()
     bMultiMode:SetPoint("TOPLEFT", cbSuppressMC, "BOTTOMLEFT", 0, -8)
 
     local bMcMode = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bMcMode:SetSize(215, 22)
-    bMcMode:SetPoint("LEFT", bMultiMode, "RIGHT", 10, 0)
+    bMcMode:SetSize(195, 22)
+    bMcMode:SetPoint("LEFT", bMultiMode, "RIGHT", 8, 0)
+
+    local bMutedMgr = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    bMutedMgr:SetSize(148, 22)
+    bMutedMgr:SetPoint("LEFT", bMcMode, "RIGHT", 8, 0)
+    bMutedMgr:SetText("Muted Vendors & Zones")
+    bMutedMgr:SetScript("OnClick", function()
+        if NS.Mutes and type(NS.Mutes.OpenMutedManager) == "function" then
+            NS.Mutes:OpenMutedManager()
+        end
+    end)
 
     local function RefreshModeButtons()
         if WOWEngineDB and WOWEngineDB.multiAltMode == "priority" then

@@ -158,6 +158,7 @@ function NS:EnsureDB()
     WOWEngineDB.recipeScanMeta = WOWEngineDB.recipeScanMeta or {}
     WOWEngineDB.ownedRecipesByChar = WOWEngineDB.ownedRecipesByChar or {}
     WOWEngineDB.VendorAuditLog = WOWEngineDB.VendorAuditLog or {}
+    WOWEngineDB.alertMutes = WOWEngineDB.alertMutes or {}
     WOWEngineDB.performance = WOWEngineDB.performance or {}
     if WOWEngineDB.vendorRecipeAlertEnabled == nil then WOWEngineDB.vendorRecipeAlertEnabled = true end
     if type(WOWEngineDB.userPlan) ~= "table" then
@@ -530,8 +531,552 @@ frame:SetScript("OnEvent", function(self, event, arg1)
         end
     elseif event == "PLAYER_MONEY" or event == "PLAYER_ENTERING_WORLD" then
         NS:UpdateGoldLedger()
+        if NS.Mutes and type(NS.Mutes.PruneExpired) == "function" then
+            pcall(NS.Mutes.PruneExpired, NS.Mutes)
+        end
         if NS.WaveTracker and NS.WaveTracker.OnLogin then
             pcall(function() NS.WaveTracker:OnLogin() end)
         end
     end
 end)
+
+-- ============================================================
+-- FU-026: UNIFIED ALERT MUTE DURATION MANAGER
+-- Supports: "forever" (persisted), "session" (in-memory only), "30m" (time() + 1800, persisted)
+-- Dual-theme aware (Default #0A192F/#F5A623 & Standard WoW), 100% Blizzard TOS compliant.
+-- ============================================================
+NS.Mutes = NS.Mutes or {}
+local Mutes = NS.Mutes
+Mutes.session = Mutes.session or {}
+Mutes.UNMUTE_PATH_TEXT = "WOWEngine Menu -> Alerts / Mutes -> Muted Vendors & Zones"
+
+local function MuteNow()
+    if type(time) == "function" then
+        local ok, t = pcall(time)
+        if ok and type(t) == "number" then return t end
+    end
+    return 0
+end
+
+local function NormalizeZoneMuteKey(zoneName)
+    if type(zoneName) ~= "string" then return nil end
+    local z = C and C.Trim and C.Trim(zoneName) or zoneName
+    if z == "" then return nil end
+    return "zone:" .. string.lower(z)
+end
+
+local function GetPersistentMutesDB()
+    NS:EnsureDB()
+    WOWEngineDB.alertMutes = type(WOWEngineDB.alertMutes) == "table" and WOWEngineDB.alertMutes or {}
+    return WOWEngineDB.alertMutes
+end
+
+function Mutes:PruneExpired()
+    local now = MuteNow()
+    local pdb = GetPersistentMutesDB()
+    local removed = 0
+    for k, rec in pairs(pdb) do
+        if type(rec) ~= "table" then
+            pdb[k] = nil
+            removed = removed + 1
+        elseif rec.mode == "30m" and tonumber(rec.expiresAt) and now >= tonumber(rec.expiresAt) then
+            pdb[k] = nil
+            removed = removed + 1
+        elseif rec.mode == "session" then
+            -- Defensive guard: session mutes must never linger in SavedVariables
+            pdb[k] = nil
+            removed = removed + 1
+        end
+    end
+    for k, rec in pairs(Mutes.session) do
+        if type(rec) ~= "table" then
+            Mutes.session[k] = nil
+            removed = removed + 1
+        elseif rec.mode == "30m" and tonumber(rec.expiresAt) and now >= tonumber(rec.expiresAt) then
+            Mutes.session[k] = nil
+            removed = removed + 1
+        end
+    end
+    return removed
+end
+
+function Mutes:FormatModeLabel(rec)
+    if type(rec) ~= "table" then return "Muted" end
+    if rec.mode == "forever" then
+        return "Mute Forever"
+    elseif rec.mode == "session" then
+        return "This Session"
+    elseif rec.mode == "30m" then
+        local rem = math.max(1, math.ceil(((tonumber(rec.expiresAt) or 0) - MuteNow()) / 60))
+        return string.format("30 Mins (%dm left)", rem)
+    end
+    return tostring(rec.mode or "Muted")
+end
+
+local function CheckSingleMuteKey(k, now, pdb)
+    if not k then return nil end
+    local sRec = Mutes.session[k]
+    if type(sRec) == "table" then
+        if sRec.mode == "30m" and tonumber(sRec.expiresAt) and now >= tonumber(sRec.expiresAt) then
+            Mutes.session[k] = nil
+        else
+            return sRec
+        end
+    end
+    local pRec = pdb and pdb[k]
+    if type(pRec) == "table" then
+        if pRec.mode == "30m" and tonumber(pRec.expiresAt) and now >= tonumber(pRec.expiresAt) then
+            pdb[k] = nil
+        elseif pRec.mode == "session" then
+            pdb[k] = nil
+        else
+            return pRec
+        end
+    end
+    return nil
+end
+
+-- Dynamic mute evaluation: checks entry key, npcID key, and zone key; auto-clears expired 30m mutes.
+-- Returns: isMuted (boolean), muteRecord (table|nil), matchedKey (string|nil)
+function Mutes:IsMuted(entryKey, npcIDOpt, zoneOpt)
+    local now = MuteNow()
+    local pdb = GetPersistentMutesDB()
+    local candidates = {}
+    if type(entryKey) == "string" and entryKey ~= "" then
+        table.insert(candidates, entryKey)
+        table.insert(candidates, string.lower(entryKey))
+    end
+    local nid = tonumber(npcIDOpt)
+    if nid and nid > 0 then
+        table.insert(candidates, "npc:" .. tostring(nid))
+        table.insert(candidates, tostring(nid))
+    end
+    local zKey = NormalizeZoneMuteKey(zoneOpt)
+    if zKey then
+        table.insert(candidates, zKey)
+    end
+
+    for _, k in ipairs(candidates) do
+        local rec = CheckSingleMuteKey(k, now, pdb)
+        if rec then
+            return true, rec, k
+        end
+    end
+    return false, nil, nil
+end
+
+function Mutes:SetMute(key, mode, meta)
+    if type(key) ~= "string" or key == "" then return nil end
+    mode = string.lower(tostring(mode or "session"))
+    if mode ~= "forever" and mode ~= "session" and mode ~= "30m" then
+        mode = "session"
+    end
+    meta = type(meta) == "table" and meta or {}
+    local now = MuteNow()
+    local pdb = GetPersistentMutesDB()
+
+    -- Clear any prior entry under this key from both session & persistent tables
+    Mutes.session[key] = nil
+    pdb[key] = nil
+
+    local rec = {
+        key = key,
+        mode = mode,
+        label = tostring(meta.label or meta.name or key),
+        kind = tostring(meta.kind or "vendor"),
+        npcID = tonumber(meta.npcID),
+        zone = (type(meta.zone) == "string" and meta.zone ~= "") and meta.zone or nil,
+        mutedAt = now,
+        expiresAt = (mode == "30m") and (now + 1800) or nil,
+    }
+
+    if mode == "session" then
+        Mutes.session[key] = rec
+    else
+        pdb[key] = rec
+    end
+
+    if Mutes.managerFrame and Mutes.managerFrame.IsShown and Mutes.managerFrame:IsShown() then
+        pcall(Mutes.RefreshMutedManager, Mutes)
+    end
+    return rec
+end
+
+function Mutes:ClearMute(key, npcIDOpt, zoneOpt)
+    local pdb = GetPersistentMutesDB()
+    local cleared = false
+    local function drop(k)
+        if not k then return end
+        if Mutes.session[k] ~= nil then Mutes.session[k] = nil; cleared = true end
+        if pdb[k] ~= nil then pdb[k] = nil; cleared = true end
+        if NS.VendorRecipeAlert and type(NS.VendorRecipeAlert.mutedNPCs) == "table" and NS.VendorRecipeAlert.mutedNPCs[k] ~= nil then
+            NS.VendorRecipeAlert.mutedNPCs[k] = nil
+            cleared = true
+        end
+        if NS.MapPins and type(NS.MapPins.mutedKeys) == "table" and NS.MapPins.mutedKeys[k] ~= nil then
+            NS.MapPins.mutedKeys[k] = nil
+            cleared = true
+        end
+    end
+
+    if type(key) == "string" and key ~= "" then
+        drop(key)
+        drop(string.lower(key))
+    end
+    local nid = tonumber(npcIDOpt)
+    if nid and nid > 0 then
+        drop("npc:" .. tostring(nid))
+        drop(tostring(nid))
+        if NS.VendorRecipeAlert and type(NS.VendorRecipeAlert.mutedNPCs) == "table" and NS.VendorRecipeAlert.mutedNPCs[nid] ~= nil then
+            NS.VendorRecipeAlert.mutedNPCs[nid] = nil
+            cleared = true
+        end
+    end
+    local zKey = NormalizeZoneMuteKey(zoneOpt)
+    if zKey then
+        drop(zKey)
+    end
+
+    if Mutes.managerFrame and Mutes.managerFrame.IsShown and Mutes.managerFrame:IsShown() then
+        pcall(Mutes.RefreshMutedManager, Mutes)
+    end
+    return cleared
+end
+
+function Mutes:ClearAllMutes()
+    local pdb = GetPersistentMutesDB()
+    for k in pairs(pdb) do pdb[k] = nil end
+    for k in pairs(Mutes.session) do Mutes.session[k] = nil end
+    if NS.VendorRecipeAlert and type(NS.VendorRecipeAlert.mutedNPCs) == "table" then
+        for k in pairs(NS.VendorRecipeAlert.mutedNPCs) do NS.VendorRecipeAlert.mutedNPCs[k] = nil end
+    end
+    if NS.MapPins and type(NS.MapPins.mutedKeys) == "table" then
+        for k in pairs(NS.MapPins.mutedKeys) do NS.MapPins.mutedKeys[k] = nil end
+    end
+    if Mutes.managerFrame and Mutes.managerFrame.IsShown and Mutes.managerFrame:IsShown() then
+        pcall(Mutes.RefreshMutedManager, Mutes)
+    end
+end
+
+function Mutes:ListActiveMutes()
+    Mutes:PruneExpired()
+    local pdb = GetPersistentMutesDB()
+    local out = {}
+    local seen = {}
+    local now = MuteNow()
+    local function collect(tbl)
+        for k, rec in pairs(tbl) do
+            if type(rec) == "table" and not seen[k] then
+                seen[k] = true
+                local remSec = (rec.mode == "30m" and tonumber(rec.expiresAt)) and math.max(0, tonumber(rec.expiresAt) - now) or nil
+                table.insert(out, {
+                    key = k,
+                    label = tostring(rec.label or k),
+                    kind = tostring(rec.kind or "vendor"),
+                    zone = rec.zone,
+                    npcID = tonumber(rec.npcID),
+                    mode = tostring(rec.mode or "session"),
+                    modeLabel = Mutes:FormatModeLabel(rec),
+                    remainingSec = remSec,
+                })
+            end
+        end
+    end
+    collect(Mutes.session)
+    collect(pdb)
+    table.sort(out, function(a, b)
+        if a.kind ~= b.kind then return a.kind < b.kind end
+        return string.lower(a.label) < string.lower(b.label)
+    end)
+    return out
+end
+
+-- Compact dual-themed Mute Duration Picker ("Mute Forever", "This Session", "30 Mins", plus optional Zone mutes)
+function Mutes:OpenDurationPicker(anchorBtn, meta, onApplied)
+    if type(anchorBtn) ~= "table" or type(meta) ~= "table" then return end
+    local picker = Mutes.durationPicker
+    if picker and picker:IsShown() and picker._anchorBtn == anchorBtn then
+        picker:Hide()
+        return
+    end
+    if not picker then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        picker = CreateFrame("Frame", "WOWEngineMuteDurationMenu", UIParent, template)
+        picker:SetFrameStrata("FULLSCREEN_DIALOG")
+        picker:SetFrameLevel(235)
+        picker:SetClampedToScreen(true)
+        picker:EnableMouse(true)
+        if NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(picker, { kind = "panel" })
+        elseif picker.SetBackdrop then
+            pcall(function()
+                picker:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8X8",
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    tile = true, tileSize = 16, edgeSize = 12,
+                    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+                })
+                picker:SetBackdropColor(0.04, 0.10, 0.18, 0.98)
+                picker:SetBackdropBorderColor(0.96, 0.65, 0.14, 0.95)
+            end)
+        end
+        if UISpecialFrames then table.insert(UISpecialFrames, "WOWEngineMuteDurationMenu") end
+
+        local hdr = picker:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        hdr:SetPoint("TOPLEFT", 10, -8)
+        hdr:SetPoint("TOPRIGHT", -24, -8)
+        hdr:SetJustifyH("LEFT")
+        picker.hdr = hdr
+
+        local xBtn = CreateFrame("Button", nil, picker, "UIPanelCloseButton")
+        xBtn:SetSize(18, 18)
+        xBtn:SetPoint("TOPRIGHT", -2, -2)
+        xBtn:SetScript("OnClick", function() picker:Hide() end)
+
+        picker.btns = {}
+        Mutes.durationPicker = picker
+    end
+
+    picker._anchorBtn = anchorBtn
+    local targetLabel = tostring(meta.label or meta.name or "Entry")
+    local targetZone = (type(meta.zone) == "string" and meta.zone ~= "") and meta.zone or nil
+    picker.hdr:SetText("|cffffd100Mute:|r |cffffffff" .. targetLabel .. "|r")
+
+    local choices = {
+        { text = "Mute Forever (Persists)",  scope = "entry", mode = "forever" },
+        { text = "This Session Only",        scope = "entry", mode = "session" },
+        { text = "30 Mins (Auto-Expires)",   scope = "entry", mode = "30m" },
+    }
+    if targetZone then
+        table.insert(choices, { text = "Zone (" .. targetZone .. "): 30 Mins",      scope = "zone", mode = "30m" })
+        table.insert(choices, { text = "Zone (" .. targetZone .. "): This Session", scope = "zone", mode = "session" })
+        table.insert(choices, { text = "Zone (" .. targetZone .. "): Forever",      scope = "zone", mode = "forever" })
+    end
+
+    local h = 28 + (#choices * 24) + 10
+    picker:SetSize(232, h)
+    picker:ClearAllPoints()
+    picker:SetPoint("BOTTOMLEFT", anchorBtn, "TOPLEFT", 0, 4)
+
+    for idx, ch in ipairs(choices) do
+        local b = picker.btns[idx]
+        if not b then
+            b = CreateFrame("Button", nil, picker, "UIPanelButtonTemplate")
+            b:SetSize(212, 22)
+            picker.btns[idx] = b
+        end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", picker, "TOPLEFT", 10, -26 - ((idx - 1) * 24))
+        b:SetText(ch.text)
+        local fs = b.GetFontString and b:GetFontString() or nil
+        if fs then
+            fs:ClearAllPoints()
+            fs:SetPoint("LEFT", b, "LEFT", 8, 0)
+            fs:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+            fs:SetJustifyH("CENTER")
+            if fs.SetWordWrap then fs:SetWordWrap(false) end
+            if fs.SetMaxLines then fs:SetMaxLines(1) end
+        end
+        b:SetScript("OnClick", function()
+            picker:Hide()
+            local useKey = (ch.scope == "zone") and NormalizeZoneMuteKey(targetZone) or meta.key
+            local useMeta = (ch.scope == "zone")
+                and { label = targetZone, kind = "zone", zone = targetZone }
+                or meta
+            local rec = Mutes:SetMute(useKey, ch.mode, useMeta)
+            if rec then
+                NS:Print(string.format("Muted |cffffd100%s|r (%s). Unmute anytime via |cff00aeff%s|r.",
+                    tostring(rec.label), Mutes:FormatModeLabel(rec), Mutes.UNMUTE_PATH_TEXT))
+            end
+            if type(onApplied) == "function" then
+                pcall(onApplied, rec, ch.scope, ch.mode)
+            end
+        end)
+        b:Show()
+    end
+    for i = #choices + 1, #picker.btns do
+        picker.btns[i]:Hide()
+    end
+
+    picker:Show()
+    picker:Raise()
+end
+
+-- Dual-Themed "Muted Vendors & Zones" Management Window (WOWEngine Menu -> Alerts / Mutes -> Muted Vendors & Zones)
+function Mutes:RefreshMutedManager()
+    local f = Mutes.managerFrame
+    if not f or not f.scrollChild then return end
+    local list = Mutes:ListActiveMutes()
+    local child = f.scrollChild
+    local spec = (NS.Theme and type(NS.Theme.GetCurrent) == "function" and NS.Theme:GetCurrent()) or {}
+    local curY = 2
+
+    if #list == 0 then
+        if f.emptyTxt then f.emptyTxt:Show() end
+    else
+        if f.emptyTxt then f.emptyTxt:Hide() end
+    end
+
+    for idx, item in ipairs(list) do
+        local row = f.rows[idx]
+        if not row then
+            row = CreateFrame("Frame", nil, child)
+            row:SetHeight(28)
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(row)
+            row.bg = bg
+
+            local unmuteBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+            unmuteBtn:SetSize(74, 20)
+            unmuteBtn:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+            unmuteBtn:SetText("Unmute")
+            row.unmuteBtn = unmuteBtn
+
+            local modeTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            modeTxt:SetPoint("RIGHT", unmuteBtn, "LEFT", -8, 0)
+            modeTxt:SetWidth(124)
+            modeTxt:SetJustifyH("RIGHT")
+            row.modeTxt = modeTxt
+
+            local nameTxt = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            nameTxt:SetPoint("LEFT", row, "LEFT", 8, 0)
+            nameTxt:SetPoint("RIGHT", modeTxt, "LEFT", -8, 0)
+            nameTxt:SetJustifyH("LEFT")
+            if nameTxt.SetWordWrap then nameTxt:SetWordWrap(false) end
+            if nameTxt.SetMaxLines then nameTxt:SetMaxLines(1) end
+            row.nameTxt = nameTxt
+
+            f.rows[idx] = row
+        end
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+        row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+        if row.bg and row.bg.SetColorTexture then
+            local rc = (idx % 2 == 0)
+                and (spec.rowEvenColor or { 0.04, 0.10, 0.21, 0.58 })
+                or (spec.rowOddColor or { 0.04, 0.10, 0.21, 0.32 })
+            row.bg:SetColorTexture(rc[1], rc[2], rc[3], rc[4])
+        end
+        local kindTag = (item.kind == "zone" and "|cff00aeff[Zone]|r ")
+            or (item.kind == "trainer" and "|cff00ff00[Trainer]|r ")
+            or "|cffffd100[Vendor]|r "
+        local zSuffix = (item.kind ~= "zone" and item.zone) and (" |cffaaaaaa(" .. tostring(item.zone) .. ")|r") or ""
+        row.nameTxt:SetText(kindTag .. "|cffffffff" .. tostring(item.label) .. "|r" .. zSuffix)
+        row.modeTxt:SetText("|cfff5a623" .. tostring(item.modeLabel) .. "|r")
+        row.unmuteBtn:SetScript("OnClick", function()
+            Mutes:ClearMute(item.key, item.npcID, (item.kind == "zone") and item.zone or nil)
+            NS:Print("|cff00ff00Re-enabled alerts for|r |cffffd100" .. tostring(item.label) .. "|r.")
+            Mutes:RefreshMutedManager()
+        end)
+        row:Show()
+        curY = curY + 30
+    end
+
+    for i = #list + 1, #f.rows do
+        f.rows[i]:Hide()
+    end
+    child:SetHeight(math.max(220, curY + 8))
+    if f.scroll and f.scroll.UpdateScrollChildRect then
+        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+    if f.footTxt then
+        f.footTxt:SetText(string.format("|cff00aeff%d active mute(s)|r • Expired 30-Min mutes clear automatically.", #list))
+    end
+end
+
+function Mutes:OpenMutedManager()
+    if not Mutes.managerFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEngineMutedManagerFrame", UIParent, template)
+        f:SetSize(520, 360)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(145)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        if UISpecialFrames then table.insert(UISpecialFrames, "WOWEngineMutedManagerFrame") end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(42)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 14, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        title:SetText("|cff00aeffWOWEngine|r |cfff5a623Muted Vendors & Zones|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        sub:SetText("Path: " .. Mutes.UNMUTE_PATH_TEXT)
+
+        if NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 42,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                onThemeChanged = function(frame)
+                    if frame:IsShown() then Mutes:RefreshMutedManager() end
+                end,
+            })
+        end
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineMutedManagerScroll", f, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -56)
+        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -36, 44)
+        f.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(464, 240)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        local emptyTxt = child:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        emptyTxt:SetPoint("CENTER", child, "CENTER", 0, 20)
+        emptyTxt:SetText("|cffaaaaaaNo vendors, trainers, or zones are currently muted.|r")
+        f.emptyTxt = emptyTxt
+
+        local clearAllBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        clearAllBtn:SetSize(116, 22)
+        clearAllBtn:SetPoint("BOTTOMLEFT", 14, 12)
+        clearAllBtn:SetText("Unmute All")
+        clearAllBtn:SetScript("OnClick", function()
+            Mutes:ClearAllMutes()
+            NS:Print("|cff00ff00All muted vendors, trainers, and zones have been re-enabled.|r")
+        end)
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(84, 22)
+        closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
+        closeFoot:SetText("Close")
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        footTxt:SetPoint("LEFT", clearAllBtn, "RIGHT", 8, 0)
+        footTxt:SetPoint("RIGHT", closeFoot, "LEFT", -8, 0)
+        footTxt:SetJustifyH("CENTER")
+        f.footTxt = footTxt
+
+        Mutes.managerFrame = f
+    end
+
+    Mutes:RefreshMutedManager()
+    Mutes.managerFrame:Show()
+    Mutes.managerFrame:Raise()
+end

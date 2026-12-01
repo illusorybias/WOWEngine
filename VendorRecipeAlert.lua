@@ -1977,6 +1977,10 @@ local function GetCurrentZoneAndCoords()
     return mapID, px, py, zoneName
 end
 
+-- Forward declarations for local helpers shared across Alert Frame, Mute Re-Enable Prompt, and Vendor Matrix
+local GetVendorAlertKey, IsVendorAlertMuted, RenderTopActiveAlert
+local NormalizeEntryRecipesList, FitMatrixButtonText, GetMatrixCharactersList
+
 -- RareScanner-style Blizzard blue-and-gold alert frame (visual guidance only; zero automated purchasing)
 function VRA:EnsureAlertFrame()
     if VRA.frame then return VRA.frame end
@@ -2126,9 +2130,39 @@ function VRA:EnsureAlertFrame()
     local muteBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     muteBtn:SetSize(84, 22)
     muteBtn:SetPoint("LEFT", matrixBtn, "RIGHT", 6, 0)
-    muteBtn:SetText("Mute NPC")
-    muteBtn:SetScript("OnClick", function()
-        VRA:MuteCurrentAlert()
+    muteBtn:SetText("Mute...")
+    muteBtn:SetScript("OnClick", function(self)
+        local cur = VRA.currentVendor
+        if type(cur) == "table" and NS.Mutes and type(NS.Mutes.OpenDurationPicker) == "function" then
+            local ak = GetVendorAlertKey(cur)
+            NS.Mutes:OpenDurationPicker(self, {
+                key = ak,
+                label = cur.name or "Vendor",
+                name = cur.name or "Vendor",
+                kind = "vendor",
+                npcID = cur.npcID,
+                zone = cur.zone,
+            }, function(_, scope)
+                if scope == "zone" then
+                    -- Remove all queued alerts in that muted zone; keep alerts from other zones visible
+                    RenderTopActiveAlert(false)
+                else
+                    VRA:DismissCurrentAlert()
+                end
+            end)
+        else
+            VRA:MuteCurrentAlert("session")
+        end
+    end)
+    muteBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("|cffffd100Mute Vendor or Zone Alerts|r")
+        GameTooltip:AddLine("Choose |cffffffffMute Forever|r, |cffffffffThis Session|r, or |cffffffff30 Mins|r (auto-expires).", 0.9, 0.95, 1.0, true)
+        GameTooltip:Show()
+    end)
+    muteBtn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
     end)
     f.muteBtn = muteBtn
 
@@ -2137,7 +2171,7 @@ function VRA:EnsureAlertFrame()
     return f
 end
 
-local function GetVendorAlertKey(vendorData)
+GetVendorAlertKey = function(vendorData)
     if type(vendorData) ~= "table" then return nil end
     if tonumber(vendorData.npcID) then
         return tostring(tonumber(vendorData.npcID))
@@ -2147,16 +2181,248 @@ local function GetVendorAlertKey(vendorData)
     return nm .. "::" .. zn
 end
 
-local function IsVendorAlertMuted(vendorData)
-    if type(vendorData) ~= "table" or type(VRA.mutedNPCs) ~= "table" then return false end
-    local nid = tonumber(vendorData.npcID)
-    if nid and VRA.mutedNPCs[nid] then return true end
+IsVendorAlertMuted = function(vendorData)
+    if type(vendorData) ~= "table" then return false, nil, nil end
     local ak = GetVendorAlertKey(vendorData)
-    if ak and VRA.mutedNPCs[ak] then return true end
-    return false
+    if NS.Mutes and type(NS.Mutes.IsMuted) == "function" then
+        local muted, rec, mKey = NS.Mutes:IsMuted(ak, vendorData.npcID, vendorData.zone)
+        if muted then return true, rec, mKey end
+    end
+    if type(VRA.mutedNPCs) == "table" then
+        local nid = tonumber(vendorData.npcID)
+        if nid and VRA.mutedNPCs[nid] then return true, { mode = "session", label = vendorData.name or tostring(nid) }, tostring(nid) end
+        if ak and VRA.mutedNPCs[ak] then return true, { mode = "session", label = vendorData.name or ak }, ak end
+    end
+    return false, nil, nil
 end
 
-local function RenderTopActiveAlert(playSound)
+VRA.reEnablePromptedKeys = VRA.reEnablePromptedKeys or {}
+VRA.lastEnteredZoneForMutePrompt = VRA.lastEnteredZoneForMutePrompt or nil
+
+-- Non-intrusive dual-themed confirmation card when entering a muted zone or interacting with a muted vendor with matching unlearned recipes
+function VRA:ShowMutedReEnablePrompt(info)
+    if type(info) ~= "table" then return end
+    local pKey = tostring(info.promptKey or info.label or "muted")
+    if VRA.reEnablePromptedKeys[pKey] then return end
+    VRA.reEnablePromptedKeys[pKey] = true
+
+    local f = VRA.reEnablePromptFrame
+    if not f then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        f = CreateFrame("Frame", "WOWEngineMutedReEnablePrompt", UIParent, template)
+        f:SetSize(412, 162)
+        f:SetPoint("TOP", UIParent, "TOP", 0, -172)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(155)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        if UISpecialFrames then table.insert(UISpecialFrames, "WOWEngineMutedReEnablePrompt") end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(32)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -3, -3)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 12, -10)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+        title:SetJustifyH("LEFT")
+        title:SetText("|cff00aeffWOWEngine|r |cfff5a623— Muted Alerts Notice|r")
+        f.title = title
+
+        local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        body:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -42)
+        body:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -42)
+        body:SetHeight(76)
+        body:SetJustifyH("LEFT")
+        body:SetJustifyV("TOP")
+        f.body = body
+
+        local reEnableBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        reEnableBtn:SetSize(130, 22)
+        reEnableBtn:SetPoint("BOTTOMLEFT", 14, 12)
+        FitMatrixButtonText(reEnableBtn, "|cff00ff00Re-Enable|r", 8)
+        f.reEnableBtn = reEnableBtn
+
+        local keepMutedBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        keepMutedBtn:SetSize(130, 22)
+        keepMutedBtn:SetPoint("LEFT", reEnableBtn, "RIGHT", 8, 0)
+        FitMatrixButtonText(keepMutedBtn, "Keep Muted", 8)
+        f.keepMutedBtn = keepMutedBtn
+
+        local openMgrBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        openMgrBtn:SetSize(112, 22)
+        openMgrBtn:SetPoint("BOTTOMRIGHT", -14, 12)
+        FitMatrixButtonText(openMgrBtn, "Manage Mutes", 8)
+        openMgrBtn:SetScript("OnClick", function()
+            f:Hide()
+            if NS.Mutes and type(NS.Mutes.OpenMutedManager) == "function" then
+                NS.Mutes:OpenMutedManager()
+            end
+        end)
+        f.openMgrBtn = openMgrBtn
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 32,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = body,
+            })
+        else
+            ApplyAlertBackdrop(f)
+        end
+
+        VRA.reEnablePromptFrame = f
+    end
+
+    local modeLbl = (NS.Mutes and type(NS.Mutes.FormatModeLabel) == "function" and info.muteRec)
+        and NS.Mutes:FormatModeLabel(info.muteRec) or "Muted"
+    local sampleStr = ""
+    if type(info.sampleRecipes) == "table" and #info.sampleRecipes > 0 then
+        sampleStr = "\n|cffaaaaaaMatching:|r " .. table.concat(info.sampleRecipes, ", ")
+    end
+    local unmutePath = (NS.Mutes and NS.Mutes.UNMUTE_PATH_TEXT) or "WOWEngine Menu -> Alerts / Mutes -> Muted Vendors & Zones"
+    f.body:SetText(string.format(
+        "|cffffd100%s|r is currently muted (|cfff5a623%s|r), and |cff00ff00%d matching unlearned recipe(s)|r were found for your character/alts.%s\nWould you like to re-enable alerts now?",
+        tostring(info.label or "Vendor / Zone"),
+        tostring(modeLbl),
+        tonumber(info.matchCount) or 1,
+        sampleStr
+    ))
+
+    f.reEnableBtn:SetScript("OnClick", function()
+        f:Hide()
+        VRA.reEnablePromptedKeys[pKey] = nil
+        if NS.Mutes and type(NS.Mutes.ClearMute) == "function" then
+            if type(info.clearTargets) == "table" then
+                for _, t in ipairs(info.clearTargets) do
+                    NS.Mutes:ClearMute(t.key, t.npcID, t.zone)
+                end
+            else
+                NS.Mutes:ClearMute(info.matchedKey or info.entryKey, info.npcID, info.zone)
+            end
+        end
+        NS:Print("|cff00ff00Re-enabled alerts for|r |cffffd100" .. tostring(info.label or "Vendor / Zone") .. "|r.")
+        if type(info.onReEnabled) == "function" then
+            pcall(info.onReEnabled)
+        end
+    end)
+
+    f.keepMutedBtn:SetScript("OnClick", function()
+        f:Hide()
+        NS:Print(string.format("|cffffd100Kept muted:|r %s (%s). To unmute later, go to |cff00aeff%s|r (or |cffffd100/wowengine mutes|r).",
+            tostring(info.label or "Vendor / Zone"), tostring(modeLbl), unmutePath))
+    end)
+
+    f:Show()
+    f:Raise()
+end
+
+-- Check on zone entry if muted vendors/zone in the current zone carry matching unlearned recipes for player or alts
+function VRA:CheckZoneMutedUnlearnedPrompt()
+    if WOWEngineDB and WOWEngineDB.vendorRecipeAlertEnabled == false then return end
+    if not (NS.Mutes and type(NS.Mutes.IsMuted) == "function") then return end
+    NS.Mutes:PruneExpired()
+
+    local _, _, _, liveZone = GetCurrentZoneAndCoords()
+    if type(GetRealZoneText) == "function" then
+        local rz = C.SafeStr(GetRealZoneText())
+        if type(rz) == "string" and rz ~= "" then liveZone = rz end
+    end
+    if type(liveZone) ~= "string" or liveZone == "" then return end
+
+    local lowZone = string.lower(liveZone)
+    if VRA.lastEnteredZoneForMutePrompt ~= lowZone then
+        -- Reset per-visit zone prompts when moving into a new zone so re-entering later prompts cleanly
+        VRA.reEnablePromptedKeys = {}
+        VRA.lastEnteredZoneForMutePrompt = lowZone
+    end
+
+    local _, playerFaction = NS:GetContextKeys()
+    local chars = GetMatrixCharactersList()
+    local factionVendors = VRA:GetFactionVendors(playerFaction)
+    local mutedVendorsMatched = {}
+    local clearTargets = {}
+    local seenClear = {}
+    local sampleRecipes = {}
+    local seenSample = {}
+    local matchCount = 0
+    local firstMuteRec = nil
+
+    for vKey, vData in pairs(factionVendors) do
+        if type(vData) == "table" and type(vData.zone) == "string" and string.lower(vData.zone) == lowZone then
+            local ak = GetVendorAlertKey(vData)
+            local isMuted, mRec, mKey = IsVendorAlertMuted(vData)
+            if isMuted then
+                local vHasMatch = false
+                for _, rec in ipairs(NormalizeEntryRecipesList(vData)) do
+                    if type(rec) == "table" and rec.name then
+                        local recProf = NormalizeProfName(rec.prof)
+                        for _, ch in ipairs(chars) do
+                            local cProfs = GetCharacterAllProfessions(ch, ch.name)
+                            if (not recProf) or (type(cProfs) == "table" and cProfs[recProf] ~= nil) then
+                                local st = VRA:GetCharRecipeStatus(ch.name, rec)
+                                if st == "unknown" then
+                                    local ownedLoc = (C and C.GetOwnedItemLocation) and select(3, C.GetOwnedItemLocation(ch.name, rec.itemID, rec.name)) or nil
+                                    if not ownedLoc then
+                                        vHasMatch = true
+                                        matchCount = matchCount + 1
+                                        if #sampleRecipes < 3 and not seenSample[rec.name] then
+                                            seenSample[rec.name] = true
+                                            table.insert(sampleRecipes, tostring(rec.name))
+                                        end
+                                        break
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                if vHasMatch then
+                    firstMuteRec = firstMuteRec or mRec
+                    table.insert(mutedVendorsMatched, tostring(vData.name or "Vendor"))
+                    local ck = tostring(mKey or ak or vKey)
+                    if not seenClear[ck] then
+                        seenClear[ck] = true
+                        table.insert(clearTargets, { key = mKey or ak, npcID = vData.npcID, zone = (mKey and string.sub(mKey, 1, 5) == "zone:") and vData.zone or nil })
+                    end
+                end
+            end
+        end
+    end
+
+    if matchCount > 0 and #clearTargets > 0 then
+        table.sort(mutedVendorsMatched)
+        local lbl = (#mutedVendorsMatched == 1)
+            and (mutedVendorsMatched[1] .. " (" .. liveZone .. ")")
+            or (liveZone .. " (" .. tostring(#mutedVendorsMatched) .. " muted vendors)")
+        VRA:ShowMutedReEnablePrompt({
+            promptKey = "zone:" .. lowZone,
+            label = lbl,
+            muteRec = firstMuteRec,
+            matchCount = matchCount,
+            sampleRecipes = sampleRecipes,
+            clearTargets = clearTargets,
+            onReEnabled = function()
+                pcall(VRA.ScanActiveNameplates, VRA)
+            end,
+        })
+    end
+end
+
+RenderTopActiveAlert = function(playSound)
     VRA.activeAlerts = type(VRA.activeAlerts) == "table" and VRA.activeAlerts or {}
     -- Prune any individually muted entries while preserving all remaining active alerts
     for i = #VRA.activeAlerts, 1, -1 do
@@ -2247,14 +2513,27 @@ function VRA:DismissCurrentAlert()
     RenderTopActiveAlert(false)
 end
 
-function VRA:MuteCurrentAlert()
+function VRA:MuteCurrentAlert(modeOpt)
     local cur = VRA.currentVendor
     if type(cur) == "table" then
-        local nid = tonumber(cur.npcID)
-        if nid then VRA.mutedNPCs[nid] = true end
         local ak = GetVendorAlertKey(cur)
-        if ak then VRA.mutedNPCs[ak] = true end
-        NS:Print("Muted alerts for |cffffd100" .. tostring(cur.name or "NPC") .. "|r for this session.")
+        local mode = modeOpt or "session"
+        if NS.Mutes and type(NS.Mutes.SetMute) == "function" and ak then
+            local rec = NS.Mutes:SetMute(ak, mode, {
+                label = cur.name or "Vendor",
+                name = cur.name or "Vendor",
+                kind = "vendor",
+                npcID = cur.npcID,
+                zone = cur.zone,
+            })
+            NS:Print(string.format("Muted alerts for |cffffd100%s|r (%s). Unmute via |cff00aeff%s|r.",
+                tostring(cur.name or "NPC"), NS.Mutes:FormatModeLabel(rec), NS.Mutes.UNMUTE_PATH_TEXT))
+        else
+            local nid = tonumber(cur.npcID)
+            if nid then VRA.mutedNPCs[nid] = true end
+            if ak then VRA.mutedNPCs[ak] = true end
+            NS:Print("Muted alerts for |cffffd100" .. tostring(cur.name or "NPC") .. "|r for this session.")
+        end
     end
     if type(VRA.activeAlerts) == "table" and #VRA.activeAlerts > 0 then
         table.remove(VRA.activeAlerts, 1)
@@ -2381,7 +2660,7 @@ local function ResolveVendorEntryForUnit(unit)
     return entry, matchedID, unitName
 end
 
-local function NormalizeEntryRecipesList(entry)
+NormalizeEntryRecipesList = function(entry)
     local list = {}
     if type(entry) ~= "table" or type(entry.recipes) ~= "table" then return list end
     if #entry.recipes > 0 then
@@ -2456,7 +2735,29 @@ function VRA:CheckUnitVendor(unit, sourceTag)
 
     -- Never alert to buy recipes that are already sitting in the player's Bags or Bank!
     if #missingToBuy == 0 then return end
-    if npcID and VRA.mutedNPCs[npcID] then return end
+    local isMuted, muteRec, matchedKey = IsVendorAlertMuted(vendorInfo)
+    if isMuted then
+        -- When player explicitly targets a muted vendor with matching unlearned recipes, offer non-intrusive Re-Enable prompt
+        if sourceTag == "target" then
+            local samples = {}
+            for i = 1, math.min(3, #missingToBuy) do table.insert(samples, tostring(missingToBuy[i].name)) end
+            VRA:ShowMutedReEnablePrompt({
+                promptKey = "vendor:" .. tostring(GetVendorAlertKey(vendorInfo)),
+                label = tostring(vendorInfo.name or "Vendor") .. (vendorInfo.zone and (" (" .. tostring(vendorInfo.zone) .. ")") or ""),
+                muteRec = muteRec,
+                matchedKey = matchedKey,
+                entryKey = GetVendorAlertKey(vendorInfo),
+                npcID = vendorInfo.npcID,
+                zone = (matchedKey and string.sub(matchedKey, 1, 5) == "zone:") and vendorInfo.zone or nil,
+                matchCount = #missingToBuy,
+                sampleRecipes = samples,
+                onReEnabled = function()
+                    VRA:ShowAlert(vendorInfo, missingToBuy, unit)
+                end,
+            })
+        end
+        return
+    end
 
     -- Per-NPC cooldown to avoid nameplate/hover/target spam
     local now = (type(time) == "function") and time() or 0
@@ -2811,7 +3112,26 @@ function VRA:ScanOpenMerchant()
     end
 
     if #unlearned == 0 then return end
-    if npcID and VRA.mutedNPCs[npcID] then return end
+    local isMuted, muteRec, matchedKey = IsVendorAlertMuted(vendorInfo)
+    if isMuted then
+        local samples = {}
+        for i = 1, math.min(3, #unlearned) do table.insert(samples, tostring(unlearned[i].name)) end
+        VRA:ShowMutedReEnablePrompt({
+            promptKey = "merchant:" .. tostring(GetVendorAlertKey(vendorInfo)),
+            label = tostring(vendorInfo.name or "Vendor") .. (vendorInfo.zone and (" (" .. tostring(vendorInfo.zone) .. ")") or ""),
+            muteRec = muteRec,
+            matchedKey = matchedKey,
+            entryKey = GetVendorAlertKey(vendorInfo),
+            npcID = vendorInfo.npcID,
+            zone = (matchedKey and string.sub(matchedKey, 1, 5) == "zone:") and vendorInfo.zone or nil,
+            matchCount = #unlearned,
+            sampleRecipes = samples,
+            onReEnabled = function()
+                VRA:ShowAlert(vendorInfo, unlearned, unit)
+            end,
+        })
+        return
+    end
 
     local now = (type(time) == "function") and time() or 0
     if npcID then VRA.npcCooldowns[npcID] = now end
@@ -2853,7 +3173,7 @@ local function GetVendorMatrixThemeSpec()
     }
 end
 
-local function FitMatrixButtonText(btn, label, padX, autoResize, minW, maxW)
+FitMatrixButtonText = function(btn, label, padX, autoResize, minW, maxW)
     if type(btn) ~= "table" or not btn.SetText then return end
     btn:SetText(tostring(label or ""))
     local fs = btn.GetFontString and btn:GetFontString() or nil
@@ -3333,7 +3653,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
     return zoneList
 end
 
-local function GetMatrixCharactersList()
+GetMatrixCharactersList = function()
     local list = {}
     local seen = {}
     if NS and NS.Roster and type(NS.Roster.GetOwnLevelingRoster) == "function" then
@@ -4510,9 +4830,11 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
             if C_Timer and C_Timer.After then
                 C_Timer.After(1.5, function()
                     pcall(VRA.ScanActiveNameplates, VRA)
+                    pcall(VRA.CheckZoneMutedUnlearnedPrompt, VRA)
                 end)
             else
                 VRA:ScanActiveNameplates()
+                pcall(VRA.CheckZoneMutedUnlearnedPrompt, VRA)
             end
         else
             VRA:ScanOpenTradeSkill()

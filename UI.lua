@@ -225,6 +225,10 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end
         elseif cmd == "options" or cmd == "config" or cmd == "settings" then
             if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end
+        elseif cmd == "mutes" or cmd == "mute" or cmd == "unmute" then
+            if NS.Mutes and NS.Mutes.OpenMutedManager then
+                NS.Mutes:OpenMutedManager()
+            end
         elseif cmd == "theme" or cmd == "uitheme" then
             if NS.Theme and NS.Theme.HandleSlashCommand then
                 NS.Theme:HandleSlashCommand(rest)
@@ -873,7 +877,7 @@ function NS:SuppressMastercraftMailPopup(forceRescan, scheduleFollowups)
     if not IsMastercraftSuppressEnabled() or manualOverrideShown then return false end
     pcall(HookAndSuppressMastercraftMailFrame, forceRescan ~= false)
     if scheduleFollowups and C_Timer and C_Timer.After then
-        for _, delay in ipairs({ 0.05, 0.20 }) do
+        for _, delay in ipairs({ 0.05, 0.25 }) do
             C_Timer.After(delay, function()
                 if IsMastercraftSuppressEnabled() and not manualOverrideShown then
                     pcall(HookAndSuppressMastercraftMailFrame, true)
@@ -1206,6 +1210,7 @@ pcall(btnHook.RegisterEvent, btnHook, "MAIL_SEND_INFO_UPDATE")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_SEND_SUCCESS")
 pcall(btnHook.RegisterEvent, btnHook, "MAIL_CLOSED")
 pcall(btnHook.RegisterEvent, btnHook, "BAG_UPDATE")
+pcall(btnHook.RegisterEvent, btnHook, "BAG_UPDATE_DELAYED")
 pcall(btnHook.RegisterEvent, btnHook, "PLAYER_ENTERING_WORLD")
 btnHook:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" then
@@ -1218,7 +1223,7 @@ btnHook:SetScript("OnEvent", function(_, event)
         if _G.WOWEngineMailActionBar then
             _G.WOWEngineMailActionBar:Hide()
         end
-    elseif event == "BAG_UPDATE" then
+    elseif event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" then
         if IsMastercraftSuppressEnabled() and not manualOverrideShown and _G.MailFrame and _G.MailFrame:IsShown() then
             NS:SuppressMastercraftMailPopup(mcCachedMailFrame == nil, false)
         end
@@ -1236,7 +1241,7 @@ btnHook:SetScript("OnEvent", function(_, event)
         NS:SuppressMastercraftMailPopup(true, false)
         -- Catch Mastercraft mcFrameHolder popups created/shown asynchronously right after MAIL_SHOW
         if C_Timer and C_Timer.After then
-            for _, delay in ipairs({ 0.05, 0.20, 0.5, 1.0 }) do
+            for _, delay in ipairs({ 0.05, 0.25, 0.5, 1.0 }) do
                 C_Timer.After(delay, function()
                     if IsMastercraftSuppressEnabled() and _G.MailFrame and _G.MailFrame:IsShown() and not manualOverrideShown then
                         pcall(HookAndSuppressMastercraftMailFrame, true)
@@ -1525,7 +1530,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
     if not menu then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         menu = CreateFrame("Frame", "WOWEngineMinimapMenu", UIParent, template)
-        menu:SetSize(208, 396)
+        menu:SetSize(208, 420)
         menu:SetFrameStrata("FULLSCREEN_DIALOG")
         menu:SetFrameLevel(160)
         menu:SetClampedToScreen(true)
@@ -1563,6 +1568,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             { label = "Plan Builder",           fn = function() if NS.PlanBuilder and NS.PlanBuilder.Show then NS.PlanBuilder:Show() end end },
             { label = "Open Setup Wizard",      fn = function() SafeOpenOnboarding("show", 1) end },
             { label = "AddOn Options",          fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
+            { label = "Alerts / Mutes",         fn = function() if NS.Mutes and NS.Mutes.OpenMutedManager then NS.Mutes:OpenMutedManager() end end },
             { label = "Switch UI Theme",        fn = function() if NS.Theme and NS.Theme.Toggle then NS.Theme:Toggle(true) end end },
             { label = "Questie & Wave Sync",    fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end end },
             { label = "Matrices Hub",           fn = function() if NS.ToggleMatricesHub then NS:ToggleMatricesHub() end end },
