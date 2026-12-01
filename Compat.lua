@@ -734,9 +734,19 @@ local function GetAuctioneerRealmScanTimestamp()
     return bestTs
 end
 
-local function MatchBucketKeyToHub(bucketKey, hubKey)
+local function MatchBucketKeyToHub(bucketKey, hubKey, isLiveHub)
     if type(bucketKey) ~= "string" then return false end
     local low = string.lower(bucketKey)
+    local hasExplicitHub = (string.find(low, "merchant", 1, true) ~= nil)
+        or (string.find(low, "neutral", 1, true) ~= nil)
+        or (string.find(low, "booty", 1, true) ~= nil)
+        or (string.find(low, "goblin", 1, true) ~= nil)
+        or (string.find(low, "horde", 1, true) ~= nil)
+        or (string.find(low, "alliance", 1, true) ~= nil)
+    -- ERR-026: Single-realm Auctionator buckets without a faction/hub suffix belong to the active live hub
+    if not hasExplicitHub then
+        return (isLiveHub == true)
+    end
     if hubKey == "merchant" then
         return string.find(low, "merchant", 1, true) ~= nil
     elseif hubKey == "booty_bay" then
@@ -758,6 +768,84 @@ end
 local function IsCurrentPlayerHub(hubKey)
     local curHub = C.DetectCurrentAHHub()
     return curHub == hubKey
+end
+
+-- ERR-026: Per-bucket normalized key index & max-scan-day cache (cleared on scan complete / Refresh)
+local _aucBucketMetaCache = {}
+local _aucBucketMetaCacheTime = 0
+
+function C.InvalidateAuctionHouseCaches()
+    _aucBucketMetaCache = {}
+    _aucBucketMetaCacheTime = 0
+end
+
+local function GetAuctionatorBucketMeta(bucket)
+    if type(bucket) ~= "table" then return nil end
+    local now = (type(GetTime) == "function" and GetTime()) or 0
+    if (now - _aucBucketMetaCacheTime) > 15 then
+        _aucBucketMetaCache = {}
+        _aucBucketMetaCacheTime = now
+    end
+    local cached = _aucBucketMetaCache[bucket]
+    if cached then return cached end
+
+    local lowerIndex = {}
+    local maxDay = -1
+    for k, rec in pairs(bucket) do
+        if type(k) == "string" and type(rec) == "table" then
+            local lk = string.lower(k)
+            if not lowerIndex[lk] then
+                lowerIndex[lk] = rec
+            end
+            if type(rec.a) == "table" then
+                for dk in pairs(rec.a) do
+                    local dn = tonumber(dk)
+                    if dn and dn > maxDay then maxDay = dn end
+                end
+            end
+            if type(rec.h) == "table" then
+                for dk in pairs(rec.h) do
+                    local dn = tonumber(dk)
+                    if dn and dn > maxDay then maxDay = dn end
+                end
+            end
+            if type(rec.l) == "table" then
+                for dk in pairs(rec.l) do
+                    local dn = tonumber(dk)
+                    if dn and dn > maxDay then maxDay = dn end
+                end
+            end
+        end
+    end
+    local meta = { lowerIndex = lowerIndex, maxDay = maxDay }
+    _aucBucketMetaCache[bucket] = meta
+    return meta
+end
+
+local function LookupRecordInAuctionatorBucket(bucket, idNum, idKey, itemLink, itemName, itemNameLow)
+    if type(bucket) ~= "table" then return nil end
+    -- Fast O(1) lookups across numeric/string itemID, Auctionator Classic prefixes, link, and exact name
+    local rec = bucket[idKey] or bucket[idNum]
+        or bucket["g:" .. idKey] or bucket["gr:" .. idKey] or bucket["i:" .. idKey]
+    if type(rec) == "table" then return rec end
+    if type(itemLink) == "string" and itemLink ~= "" then
+        rec = bucket[itemLink]
+        if type(rec) == "table" then return rec end
+    end
+    if type(itemName) == "string" and itemName ~= "" then
+        rec = bucket[itemName]
+        if type(rec) == "table" then return rec end
+    end
+    if type(itemNameLow) == "string" and itemNameLow ~= "" then
+        rec = bucket[itemNameLow]
+        if type(rec) == "table" then return rec end
+        local meta = GetAuctionatorBucketMeta(bucket)
+        if meta and meta.lowerIndex then
+            rec = meta.lowerIndex[itemNameLow]
+            if type(rec) == "table" then return rec end
+        end
+    end
+    return nil
 end
 
 -- Summarize scan freshness for a specific AH hub (or across all 4 hubs when hubKeyOpt == "ALL")
@@ -860,7 +948,8 @@ function C.GetAuctionHouseScanFreshnessSummary(maxAgeSec, hubKeyOpt)
 end
 
 -- Query Auctionator strictly scoped to a hubKey (or active hub if nil) so hubs never cross-contaminate
-local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey)
+-- ERR-026: Normalizes lookups across itemID, full itemLink, g:/i: keys, and exact/lowercase itemName
+local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastScanTs)
     local price = nil
     local listedCount = nil
     local ageSeconds = nil
@@ -869,6 +958,25 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey)
     local Auc = _G.Auctionator
     local idKey = tostring(idNum)
     local isLiveHub = (not hubKey) or IsCurrentPlayerHub(hubKey)
+
+    -- Resolve itemName and itemLink when available via WoW item cache
+    local resolvedName = (type(itemNameOpt) == "string" and itemNameOpt ~= "") and itemNameOpt or nil
+    local resolvedLink = (type(itemLink) == "string" and itemLink ~= "") and itemLink or nil
+    if (not resolvedName or not resolvedLink) and type(C.GetItemInfo) == "function" then
+        local okI, iName, iLink = pcall(C.GetItemInfo, idNum)
+        if okI then
+            if not resolvedName and type(iName) == "string" and iName ~= "" and not C.IsSecret(iName) then
+                resolvedName = iName
+            end
+            if not resolvedLink and type(iLink) == "string" and iLink ~= "" and not C.IsSecret(iLink) then
+                resolvedLink = iLink
+            end
+        end
+    end
+    if not resolvedName and resolvedLink then
+        resolvedName = C.ExtractItemName(resolvedLink)
+    end
+    local resolvedNameLow = resolvedName and string.lower(C.Trim(resolvedName)) or nil
 
     -- 1. Live Auctionator v1 API applies strictly to the active hub the player is at
     if isLiveHub and type(Auc) == "table" and type(Auc.API) == "table" and type(Auc.API.v1) == "table" then
@@ -879,8 +987,8 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey)
                 price = p
             end
         end
-        if (not price) and type(itemLink) == "string" and type(api.GetAuctionPriceByItemLink) == "function" then
-            local ok, p = pcall(api.GetAuctionPriceByItemLink, "WOWEngine", itemLink)
+        if (not price) and resolvedLink and type(api.GetAuctionPriceByItemLink) == "function" then
+            local ok, p = pcall(api.GetAuctionPriceByItemLink, "WOWEngine", resolvedLink)
             if ok and type(p) == "number" and p > 0 then
                 price = p
             end
@@ -891,8 +999,8 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey)
                 ageDays = d
             end
         end
-        if (ageDays == nil) and type(itemLink) == "string" and type(api.GetAuctionAgeByItemLink) == "function" then
-            local ok, d = pcall(api.GetAuctionAgeByItemLink, "WOWEngine", itemLink)
+        if (ageDays == nil) and resolvedLink and type(api.GetAuctionAgeByItemLink) == "function" then
+            local ok, d = pcall(api.GetAuctionAgeByItemLink, "WOWEngine", resolvedLink)
             if ok and type(d) == "number" and d >= 0 then
                 ageDays = d
             end
@@ -901,18 +1009,11 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey)
 
     local scanDay0 = (type(Auc) == "table" and type(Auc.Constants) == "table" and tonumber(Auc.Constants.SCAN_DAY_0)) or 1577836800
     local curScanDay = (now > scanDay0) and math.floor((now - scanDay0) / 86400) or nil
+    local bestObservedDay = -1
+    local bucketMaxDay = -1
 
-    local function inspectPriceRec(rec)
+    local function inspectPriceRec(rec, parentBucket)
         if type(rec) ~= "table" then return end
-        if (not price) and tonumber(rec.m) and tonumber(rec.m) > 0 then
-            price = tonumber(rec.m)
-        end
-        if tonumber(rec.t) and tonumber(rec.t) > 1000000000 and now > 0 then
-            local recAge = math.max(0, now - tonumber(rec.t))
-            if ageSeconds == nil or recAge < ageSeconds then
-                ageSeconds = recAge
-            end
-        end
         local bestDay = -1
         if type(rec.a) == "table" then
             for dayK, cnt in pairs(rec.a) do
@@ -927,7 +1028,7 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey)
         elseif tonumber(rec.l) then
             listedCount = tonumber(rec.l)
         end
-        if bestDay < 0 and type(rec.h) == "table" then
+        if type(rec.h) == "table" then
             for dayK in pairs(rec.h) do
                 local dn = tonumber(dayK)
                 if dn and dn > bestDay then
@@ -935,32 +1036,86 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey)
                 end
             end
         end
-        if ageDays == nil and curScanDay ~= nil and bestDay >= 0 then
-            ageDays = math.max(0, curScanDay - bestDay)
+        if type(rec.l) == "table" then
+            for dayK in pairs(rec.l) do
+                local dn = tonumber(dayK)
+                if dn and dn > bestDay then
+                    bestDay = dn
+                end
+            end
+        end
+        if bestDay > bestObservedDay then
+            bestObservedDay = bestDay
+        end
+
+        if not price then
+            local mVal = tonumber(rec.m) or tonumber(rec.mr)
+            if mVal and mVal > 0 then
+                price = mVal
+            elseif bestDay >= 0 then
+                local lDayVal = (type(rec.l) == "table") and tonumber(rec.l[tostring(bestDay)] or rec.l[bestDay]) or nil
+                local hDayVal = (type(rec.h) == "table") and tonumber(rec.h[tostring(bestDay)] or rec.h[bestDay]) or nil
+                if lDayVal and lDayVal > 0 then
+                    price = lDayVal
+                elseif hDayVal and hDayVal > 0 then
+                    price = hDayVal
+                end
+            end
+        end
+
+        if tonumber(rec.t) and tonumber(rec.t) > 1000000000 and now > 0 then
+            local recAge = math.max(0, now - tonumber(rec.t))
+            if ageSeconds == nil or recAge < ageSeconds then
+                ageSeconds = recAge
+            end
+        end
+
+        if type(parentBucket) == "table" then
+            local meta = GetAuctionatorBucketMeta(parentBucket)
+            if meta and meta.maxDay and meta.maxDay > bucketMaxDay then
+                bucketMaxDay = meta.maxDay
+            end
+        end
+
+        if ageDays == nil and bestDay >= 0 then
+            if bucketMaxDay >= 0 and bestDay == bucketMaxDay then
+                -- Item was seen on the latest scan day stored in this Auctionator DB (immune to SCAN_DAY_0 timezone drift)
+                ageDays = 0
+            elseif curScanDay ~= nil then
+                ageDays = math.max(0, curScanDay - bestDay)
+            end
         end
     end
 
     -- 2. Auctionator in-memory Database helper (active hub only)
     if isLiveHub and type(Auc) == "table" and type(Auc.Database) == "table" then
         local adb = Auc.Database
-        if (not price) and type(adb.GetPrice) == "function" then
-            local ok, p = pcall(adb.GetPrice, adb, idKey)
-            if ok and type(p) == "number" and p > 0 then
-                price = p
+        local candidateKeys = { idKey, "g:" .. idKey, "gr:" .. idKey }
+        if resolvedName then table.insert(candidateKeys, resolvedName) end
+        if resolvedNameLow and resolvedNameLow ~= resolvedName then table.insert(candidateKeys, resolvedNameLow) end
+        for _, ck in ipairs(candidateKeys) do
+            if (not price) and type(adb.GetPrice) == "function" then
+                local ok, p = pcall(adb.GetPrice, adb, ck)
+                if ok and type(p) == "number" and p > 0 then
+                    price = p
+                end
             end
-        end
-        if ageDays == nil and type(adb.GetPriceAge) == "function" then
-            local ok, d = pcall(adb.GetPriceAge, adb, idKey)
-            if ok and type(d) == "number" and d >= 0 then
-                ageDays = d
+            if ageDays == nil and type(adb.GetPriceAge) == "function" then
+                local ok, d = pcall(adb.GetPriceAge, adb, ck)
+                if ok and type(d) == "number" and d >= 0 then
+                    ageDays = d
+                end
             end
         end
         if type(adb.db) == "table" then
-            inspectPriceRec(adb.db[idKey] or adb.db[idNum])
+            local rec = LookupRecordInAuctionatorBucket(adb.db, idNum, idKey, resolvedLink, resolvedName, resolvedNameLow)
+            if type(rec) == "table" then
+                inspectPriceRec(rec, adb.db)
+            end
         end
     end
 
-    -- 3. SavedVariables fallback: AUCTIONATOR_PRICE_DATABASE[realmBucket][itemID] filtered strictly by hubKey
+    -- 3. SavedVariables fallback: AUCTIONATOR_PRICE_DATABASE[realmBucket][key] filtered by hubKey
     local rawDB = _G.AUCTIONATOR_PRICE_DATABASE
     if type(rawDB) == "table" and ((not price) or (listedCount == nil) or (ageSeconds == nil and ageDays == nil)) then
         local realmName = SafeLowerString(SafeRealmKey())
@@ -968,19 +1123,29 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey)
             if k ~= "__dbversion" and type(bucket) == "table" and type(k) == "string" then
                 local kLow = string.lower(k)
                 local realmOk = (realmName == "") or (string.find(kLow, realmName, 1, true) ~= nil)
-                local hubOk = (not hubKey) or MatchBucketKeyToHub(k, hubKey)
+                local hubOk = (not hubKey) or MatchBucketKeyToHub(k, hubKey, isLiveHub)
                 if realmOk and hubOk then
-                    local rec = bucket[idKey] or bucket[idNum]
+                    local rec = LookupRecordInAuctionatorBucket(bucket, idNum, idKey, resolvedLink, resolvedName, resolvedNameLow)
                     if type(rec) == "table" then
-                        inspectPriceRec(rec)
+                        inspectPriceRec(rec, bucket)
                     end
                 end
             end
         end
     end
 
-    -- Derive exact ageSeconds cleanly
+    -- Derive exact ageSeconds cleanly without false-stale timezone drift
     local realmScanTs = isLiveHub and GetAuctionatorRealmScanTimestamp() or nil
+    if (not realmScanTs) and isLiveHub and tonumber(hubLastScanTs) and tonumber(hubLastScanTs) > 1000000000 then
+        realmScanTs = tonumber(hubLastScanTs)
+    end
+    local scanIsRecent = (realmScanTs and now > 0 and (now - realmScanTs) < C.AH_SCAN_MAX_AGE_SECONDS) and true or false
+
+    -- If item was observed on the database's latest scan day while the realm scan is fresh (<24h), treat as fresh
+    if bestObservedDay >= 0 and bucketMaxDay >= 0 and bestObservedDay == bucketMaxDay and scanIsRecent then
+        ageDays = 0
+    end
+
     if ageSeconds == nil then
         if ageDays ~= nil then
             if ageDays == 0 then
@@ -1000,7 +1165,7 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey)
     return price, listedCount, ageSeconds
 end
 
-local function QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey)
+local function QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastScanTs)
     -- Auctioneer API reflects the active hub; never cross-assign to non-active hubs
     if hubKey and not IsCurrentPlayerHub(hubKey) then
         return nil, nil, nil
@@ -1010,38 +1175,59 @@ local function QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey)
         return nil, nil, nil
     end
 
-    local queryRef = (type(itemLink) == "string" and itemLink ~= "") and itemLink or ("item:" .. tostring(idNum))
+    -- ERR-026: Normalize Auctioneer queries across full itemLink, item:<id>, numeric id, and itemName
+    local queryRefs = {}
+    if type(itemLink) == "string" and itemLink ~= "" then
+        table.insert(queryRefs, itemLink)
+    elseif type(C.GetItemInfo) == "function" then
+        local okI, iName, iLink = pcall(C.GetItemInfo, idNum)
+        if okI and type(iLink) == "string" and iLink ~= "" and not C.IsSecret(iLink) then
+            table.insert(queryRefs, iLink)
+        end
+        if (not itemNameOpt) and okI and type(iName) == "string" and iName ~= "" and not C.IsSecret(iName) then
+            itemNameOpt = iName
+        end
+    end
+    table.insert(queryRefs, "item:" .. tostring(idNum))
+    table.insert(queryRefs, idNum)
+    if type(itemNameOpt) == "string" and itemNameOpt ~= "" then
+        table.insert(queryRefs, itemNameOpt)
+    end
+
     local price = nil
     local listedCount = nil
 
-    if type(AA.API) == "table" and type(AA.API.GetMarketValue) == "function" then
-        local ok, mv, seen = pcall(AA.API.GetMarketValue, queryRef)
-        if ok and type(mv) == "number" and mv > 0 then
-            price = math.floor(mv + 0.5)
-            if type(seen) == "number" and seen >= 0 then
-                listedCount = math.floor(seen + 0.5)
-            end
-        end
-    end
-
-    if (not price) and type(AA.Modules) == "table" and type(AA.Modules.Stat) == "table" then
-        local statSimple = AA.Modules.Stat.Simple
-        if type(statSimple) == "table" and type(statSimple.GetPrice) == "function" then
-            local ok, avg, _, _, _, _, seen = pcall(statSimple.GetPrice, queryRef)
-            if ok and type(avg) == "number" and avg > 0 then
-                price = math.floor(avg + 0.5)
-                if listedCount == nil and type(seen) == "number" and seen >= 0 then
+    for _, queryRef in ipairs(queryRefs) do
+        if price then break end
+        if type(AA.API) == "table" and type(AA.API.GetMarketValue) == "function" then
+            local ok, mv, seen = pcall(AA.API.GetMarketValue, queryRef)
+            if ok and type(mv) == "number" and mv > 0 then
+                price = math.floor(mv + 0.5)
+                if type(seen) == "number" and seen >= 0 then
                     listedCount = math.floor(seen + 0.5)
                 end
             end
         end
-        local statHist = AA.Modules.Stat.Histogram
-        if (not price) and type(statHist) == "table" and type(statHist.GetPrice) == "function" then
-            local ok, med, _, _, _, seen = pcall(statHist.GetPrice, queryRef)
-            if ok and type(med) == "number" and med > 0 then
-                price = math.floor(med + 0.5)
-                if listedCount == nil and type(seen) == "number" and seen >= 0 then
-                    listedCount = math.floor(seen + 0.5)
+
+        if (not price) and type(AA.Modules) == "table" and type(AA.Modules.Stat) == "table" then
+            local statSimple = AA.Modules.Stat.Simple
+            if type(statSimple) == "table" and type(statSimple.GetPrice) == "function" then
+                local ok, avg, _, _, _, _, seen = pcall(statSimple.GetPrice, queryRef)
+                if ok and type(avg) == "number" and avg > 0 then
+                    price = math.floor(avg + 0.5)
+                    if listedCount == nil and type(seen) == "number" and seen >= 0 then
+                        listedCount = math.floor(seen + 0.5)
+                    end
+                end
+            end
+            local statHist = AA.Modules.Stat.Histogram
+            if (not price) and type(statHist) == "table" and type(statHist.GetPrice) == "function" then
+                local ok, med, _, _, _, seen = pcall(statHist.GetPrice, queryRef)
+                if ok and type(med) == "number" and med > 0 then
+                    price = math.floor(med + 0.5)
+                    if listedCount == nil and type(seen) == "number" and seen >= 0 then
+                        listedCount = math.floor(seen + 0.5)
+                    end
                 end
             end
         end
@@ -1052,11 +1238,14 @@ local function QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey)
     end
 
     local scanTs = GetAuctioneerRealmScanTimestamp()
+    if (not scanTs) and tonumber(hubLastScanTs) and tonumber(hubLastScanTs) > 1000000000 then
+        scanTs = tonumber(hubLastScanTs)
+    end
     local ageSeconds = (scanTs and now > 0) and math.max(0, now - scanTs) or nil
     return price, listedCount, ageSeconds
 end
 
-local function EvaluateSingleHubItemData(idNum, itemLink, limit, now, hubKey, rdb)
+local function EvaluateSingleHubItemData(idNum, itemLink, limit, now, hubKey, rdb, itemNameOpt)
     local idKey = tostring(idNum)
     local bestFresh = nil
     local staleFound = false
@@ -1092,8 +1281,12 @@ local function EvaluateSingleHubItemData(idNum, itemLink, limit, now, hubKey, rd
 
     -- 1. WOWEngine per-hub persisted SavedVariables bucket (strictly isolated per hub)
     local hubBucket = (type(rdb) == "table") and rdb[hubKey] or nil
+    local hubLastTs = (type(hubBucket) == "table") and tonumber(hubBucket.lastScanTs) or nil
     if type(hubBucket) == "table" and type(hubBucket.items) == "table" then
         local saved = hubBucket.items[idKey]
+        if (not saved) and type(itemNameOpt) == "string" and itemNameOpt ~= "" then
+            saved = hubBucket.items["name:" .. string.lower(C.Trim(itemNameOpt))]
+        end
         if type(saved) == "table" and tonumber(saved.price) and tonumber(saved.price) > 0 then
             local ts = tonumber(saved.ts)
             local age = (ts and now > 0) and math.max(0, now - ts) or nil
@@ -1103,13 +1296,13 @@ local function EvaluateSingleHubItemData(idNum, itemLink, limit, now, hubKey, rd
 
     -- 2. Auctionator scoped strictly to hubKey
     if C.IsAuctionatorAvailable() then
-        local ap, al, aa = QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey)
+        local ap, al, aa = QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastTs)
         consider(ap, al, aa, "Auctionator")
     end
 
     -- 3. Auctioneer scoped strictly to hubKey
     if C.IsAuctioneerAvailable() then
-        local ep, el, ea = QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey)
+        local ep, el, ea = QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastTs)
         consider(ep, el, ea, "Auctioneer")
     end
 
@@ -1118,7 +1311,6 @@ local function EvaluateSingleHubItemData(idNum, itemLink, limit, now, hubKey, rd
     end
 
     -- Never return stale prices; mark STALE if old price data or old hub scan exists
-    local hubLastTs = (type(hubBucket) == "table") and tonumber(hubBucket.lastScanTs) or nil
     if (not staleFound) and hubLastTs and now > 0 and (now - hubLastTs) >= limit then
         staleFound = true
         staleAge = now - hubLastTs
@@ -1140,14 +1332,18 @@ local function EvaluateSingleHubItemData(idNum, itemLink, limit, now, hubKey, rd
     }
 end
 
--- Unified hub-aware read-only Auctionator + Auctioneer + SavedVariables lookup with 24h (86400s) freshness enforcement (FU-022 / FU-039)
+-- Unified hub-aware read-only Auctionator + Auctioneer + SavedVariables lookup with 24h (86400s) freshness enforcement (FU-022 / FU-039 / ERR-026)
 -- hubKeyOpt: "ALL" (default), "booty_bay", "merchant", "horde", or "alliance"
-function C.GetAuctionHouseItemData(itemID, itemLink, maxAgeSec, hubKeyOpt)
+function C.GetAuctionHouseItemData(itemID, itemLink, maxAgeSec, hubKeyOpt, itemNameOpt)
     local limit = tonumber(maxAgeSec) or C.AH_SCAN_MAX_AGE_SECONDS
     local hubKey = (hubKeyOpt and C.AH_HUB_LABELS[hubKeyOpt]) and hubKeyOpt or "ALL"
     local idNum = tonumber(itemID)
     if (not idNum or idNum <= 0) and type(itemLink) == "string" then
         idNum = C.ExtractItemID(itemLink)
+    end
+    local cleanName = (type(itemNameOpt) == "string" and itemNameOpt ~= "") and itemNameOpt or nil
+    if (not cleanName) and type(itemLink) == "string" then
+        cleanName = C.ExtractItemName(itemLink)
     end
     if not idNum or idNum <= 0 then
         return {
@@ -1162,7 +1358,7 @@ function C.GetAuctionHouseItemData(itemID, itemLink, maxAgeSec, hubKeyOpt)
     local rdb = C.EnsureAHHubDB()
 
     if hubKey ~= "ALL" then
-        return EvaluateSingleHubItemData(idNum, itemLink, limit, now, hubKey, rdb)
+        return EvaluateSingleHubItemData(idNum, itemLink, limit, now, hubKey, rdb, cleanName)
     end
 
     -- Evaluate all 4 hubs independently; pick freshest valid (< 24h) hub and attach per-hub breakdown
@@ -1172,7 +1368,7 @@ function C.GetAuctionHouseItemData(itemID, itemLink, maxAgeSec, hubKeyOpt)
     local hubBreakdown = {}
 
     for _, hk in ipairs(C.AH_HUB_KEYS) do
-        local hd = EvaluateSingleHubItemData(idNum, itemLink, limit, now, hk, rdb)
+        local hd = EvaluateSingleHubItemData(idNum, itemLink, limit, now, hk, rdb, cleanName)
         hubBreakdown[hk] = hd
         if hd.isFresh and type(hd.price) == "number" and hd.price > 0 then
             if (not bestFresh) or ((hd.ageSeconds or 999999) < (bestFresh.ageSeconds or 999999)) then
@@ -1204,8 +1400,9 @@ function C.GetAuctionHouseItemData(itemID, itemLink, maxAgeSec, hubKeyOpt)
     }
 end
 
--- Passive read-only capture of visible AH list rows & fresh Auctionator/Auctioneer prices strictly into the active hub bucket (FU-039)
-function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItemIDs)
+-- Passive read-only capture of visible AH list rows & fresh Auctionator/Auctioneer prices strictly into the active hub bucket (FU-039 / ERR-026)
+function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItems)
+    C.InvalidateAuctionHouseCaches()
     local now = SafeUnixNow()
     if now <= 0 then return 0 end
     local hubKey = (hubKeyOpt and C.AH_HUB_LABELS[hubKeyOpt] and hubKeyOpt ~= "ALL") and hubKeyOpt or C.DetectCurrentAHHub()
@@ -1221,8 +1418,9 @@ function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItemIDs)
         if okN and type(numBatch) == "number" and numBatch > 0 then
             local pageMin = {}
             local pageCounts = {}
+            local pageNames = {}
             for i = 1, math.min(numBatch, 200) do
-                local okI, _, _, count, _, _, _, _, _, _, buyoutPrice = pcall(GetAuctionItemInfo, "list", i)
+                local okI, itemName, _, count, _, _, _, _, _, _, buyoutPrice = pcall(GetAuctionItemInfo, "list", i)
                 local okL, link = pcall(GetAuctionItemLink, "list", i)
                 if okI and okL and type(link) == "string" and type(buyoutPrice) == "number" and buyoutPrice > 0 then
                     local iid = C.ExtractItemID(link)
@@ -1236,16 +1434,23 @@ function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItemIDs)
                         elseif unitBuyout == prev then
                             pageCounts[iid] = (pageCounts[iid] or 0) + 1
                         end
+                        if type(itemName) == "string" and itemName ~= "" and not C.IsSecret(itemName) then
+                            pageNames[iid] = itemName
+                        end
                     end
                 end
             end
             for iid, unitP in pairs(pageMin) do
-                bucket.items[tostring(iid)] = {
+                local rec = {
                     price = unitP,
                     listedCount = pageCounts[iid] or 1,
                     ts = now,
                     source = "AH Scan",
                 }
+                bucket.items[tostring(iid)] = rec
+                if pageNames[iid] then
+                    bucket.items["name:" .. string.lower(C.Trim(pageNames[iid]))] = rec
+                end
                 captured = captured + 1
             end
             if captured > 0 then
@@ -1256,15 +1461,25 @@ function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItemIDs)
     end
 
     -- 2. Sync fresh (< 24h) Auctionator/Auctioneer items for the active hub into this hub's isolated bucket
+    -- ERR-026: Fixed multi-return capture so ap/al/aa and ep/el/ea are NEVER truncated to 1 value!
     local hasAuc = C.IsAuctionatorAvailable()
     local hasAeer = C.IsAuctioneerAvailable()
-    if (hasAuc or hasAeer) and type(targetItemIDs) == "table" then
+    if (hasAuc or hasAeer) and type(targetItems) == "table" then
         local synced = 0
-        for _, iid in ipairs(targetItemIDs) do
-            local idNum = tonumber(iid)
+        local hubLastTs = tonumber(bucket.lastScanTs)
+        for _, entry in ipairs(targetItems) do
+            local idNum = (type(entry) == "table") and tonumber(entry.itemID or entry.matID) or tonumber(entry)
+            local itemName = (type(entry) == "table") and (entry.name or entry.label) or nil
+            local itemLink = (type(entry) == "table") and entry.itemLink or nil
             if idNum and idNum > 0 then
-                local ap, al, aa = hasAuc and QueryAuctionatorRecordForHub(idNum, nil, now, hubKey) or nil, nil, nil
-                local ep, el, ea = hasAeer and QueryAuctioneerRecordForHub(idNum, nil, now, hubKey) or nil, nil, nil
+                local ap, al, aa = nil, nil, nil
+                if hasAuc then
+                    ap, al, aa = QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemName, hubLastTs)
+                end
+                local ep, el, ea = nil, nil, nil
+                if hasAeer then
+                    ep, el, ea = QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey, itemName, hubLastTs)
+                end
                 local chosenP, chosenL, chosenAge, chosenSrc = nil, nil, nil, nil
                 if type(ap) == "number" and ap > 0 and type(aa) == "number" and aa < C.AH_SCAN_MAX_AGE_SECONDS then
                     chosenP, chosenL, chosenAge, chosenSrc = ap, al, aa, "Auctionator"
@@ -1275,12 +1490,16 @@ function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItemIDs)
                     end
                 end
                 if chosenP then
-                    bucket.items[tostring(idNum)] = {
+                    local savedRec = {
                         price = chosenP,
                         listedCount = chosenL,
                         ts = math.max(1, now - (chosenAge or 0)),
                         source = chosenSrc,
                     }
+                    bucket.items[tostring(idNum)] = savedRec
+                    if type(itemName) == "string" and itemName ~= "" then
+                        bucket.items["name:" .. string.lower(C.Trim(itemName))] = savedRec
+                    end
                     synced = synced + 1
                 end
             end
@@ -1295,14 +1514,70 @@ function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItemIDs)
     return captured
 end
 
+-- Refresh open economy/resale matrices after a scan or capture (visual guidance only)
+local function NotifyEconomyMatricesOfAHUpdate()
+    C.InvalidateAuctionHouseCaches()
+    if NS and NS.ProfessionMatrices then
+        local pm = NS.ProfessionMatrices
+        if pm.boeResaleFrame and pm.boeResaleFrame.IsShown and pm.boeResaleFrame:IsShown() and type(pm.RefreshBoEResaleMatrix) == "function" then
+            pcall(pm.RefreshBoEResaleMatrix, pm)
+        end
+        if pm.matsProfitFrame and pm.matsProfitFrame.IsShown and pm.matsProfitFrame:IsShown() and type(pm.RefreshMatsProfitMatrix) == "function" then
+            pcall(pm.RefreshMatsProfitMatrix, pm)
+        end
+    end
+end
+
+local function CollectTrackedAHItems()
+    if NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.GetAllTrackedEconomyItems) == "function" then
+        local okI, list = pcall(NS.ProfessionMatrices.GetAllTrackedEconomyItems, NS.ProfessionMatrices)
+        if okI and type(list) == "table" then return list end
+    end
+    if NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.GetBoEResaleItemIDs) == "function" then
+        local okI, list = pcall(NS.ProfessionMatrices.GetBoEResaleItemIDs, NS.ProfessionMatrices)
+        if okI and type(list) == "table" then return list end
+    end
+    return nil
+end
+
 -- Passive read-only AH hub capture listener (never automates any AH action; records visible scans per hub)
 local ahHubEvFrame = CreateFrame("Frame")
 pcall(ahHubEvFrame.RegisterEvent, ahHubEvFrame, "AUCTION_HOUSE_SHOW")
 pcall(ahHubEvFrame.RegisterEvent, ahHubEvFrame, "AUCTION_HOUSE_CLOSED")
 pcall(ahHubEvFrame.RegisterEvent, ahHubEvFrame, "AUCTION_ITEM_LIST_UPDATE")
 local lastPassiveAHCapture = 0
+local aucBusRegistered = false
+
+local function TryHookAuctionatorScanBus()
+    if aucBusRegistered then return end
+    local Auc = _G.Auctionator
+    if type(Auc) == "table" and type(Auc.EventBus) == "table" and type(Auc.EventBus.Register) == "function" then
+        local evList = {}
+        if type(Auc.FullScan) == "table" and type(Auc.FullScan.Events) == "table" then
+            if Auc.FullScan.Events.ScanComplete then table.insert(evList, Auc.FullScan.Events.ScanComplete) end
+        end
+        if type(Auc.IncrementalScan) == "table" and type(Auc.IncrementalScan.Events) == "table" then
+            if Auc.IncrementalScan.Events.ScanComplete then table.insert(evList, Auc.IncrementalScan.Events.ScanComplete) end
+        end
+        if #evList > 0 then
+            local listener = {
+                ReceiveEvent = function()
+                    local hubKey = C._lastOpenedAHHub or C.DetectCurrentAHHub()
+                    pcall(C.CaptureActiveAHHubSnapshot, hubKey, CollectTrackedAHItems())
+                    pcall(NotifyEconomyMatricesOfAHUpdate)
+                end,
+            }
+            local okReg = pcall(Auc.EventBus.Register, Auc.EventBus, listener, evList)
+            if okReg then
+                aucBusRegistered = true
+            end
+        end
+    end
+end
+
 ahHubEvFrame:SetScript("OnEvent", function(_, event)
     local now = SafeUnixNow()
+    TryHookAuctionatorScanBus()
     if event == "AUCTION_HOUSE_SHOW" then
         local hubKey = C.DetectCurrentAHHub()
         C._lastOpenedAHHub = hubKey
@@ -1312,22 +1587,19 @@ ahHubEvFrame:SetScript("OnEvent", function(_, event)
             lastPassiveAHCapture = now
             local hubKey = C._lastOpenedAHHub or C.DetectCurrentAHHub()
             pcall(C.CaptureActiveAHHubSnapshot, hubKey, nil)
+            pcall(NotifyEconomyMatricesOfAHUpdate)
         end
     elseif event == "AUCTION_HOUSE_CLOSED" then
         local hubKey = C._lastOpenedAHHub or C.DetectCurrentAHHub()
-        local ids = nil
-        if NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.GetBoEResaleItemIDs) == "function" then
-            local okI, list = pcall(NS.ProfessionMatrices.GetBoEResaleItemIDs, NS.ProfessionMatrices)
-            if okI and type(list) == "table" then ids = list end
-        end
-        pcall(C.CaptureActiveAHHubSnapshot, hubKey, ids)
+        pcall(C.CaptureActiveAHHubSnapshot, hubKey, CollectTrackedAHItems())
+        pcall(NotifyEconomyMatricesOfAHUpdate)
     end
 end)
 
--- Read-only local Auctionator/Auctioneer price lookup (backwards-compatible wrapper for FU-019 / FU-022 / FU-039)
+-- Read-only local Auctionator/Auctioneer price lookup (backwards-compatible wrapper for FU-019 / FU-022 / FU-039 / ERR-026)
 -- Returns: (priceCopper or nil, listedCount or nil, hasFreshScan boolean, ageSeconds or nil, isStale boolean, source or nil, hubKey or nil)
-function C.GetAuctionatorItemPrice(itemID, itemLink, maxAgeSec, hubKeyOpt)
-    local d = C.GetAuctionHouseItemData(itemID, itemLink, maxAgeSec, hubKeyOpt)
+function C.GetAuctionatorItemPrice(itemID, itemLink, maxAgeSec, hubKeyOpt, itemNameOpt)
+    local d = C.GetAuctionHouseItemData(itemID, itemLink, maxAgeSec, hubKeyOpt, itemNameOpt)
     if type(d) == "table" and d.isFresh and type(d.price) == "number" and d.price > 0 then
         return d.price, d.listedCount, true, d.ageSeconds, false, d.source, d.hubKey
     end

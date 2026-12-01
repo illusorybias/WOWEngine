@@ -204,14 +204,17 @@ function BS:ComputeBankValuation(hubKeyOpt)
             totalUnits = totalUnits + qty
 
             local sellPrice = 0
+            local itemName, itemLink = nil, nil
             if C and type(C.GetItemInfo) == "function" then
-                local _, _, _, _, _, _, _, _, _, _, sp = C.GetItemInfo(idNum)
+                local iName, iLink, _, _, _, _, _, _, _, _, sp = C.GetItemInfo(idNum)
+                itemName = (type(iName) == "string" and iName ~= "" and not C.IsSecret(iName)) and iName or nil
+                itemLink = (type(iLink) == "string" and iLink ~= "" and not C.IsSecret(iLink)) and iLink or nil
                 sellPrice = tonumber(sp) or 0
             end
             local vendorFloor = sellPrice * qty
 
             local ahData = (C and type(C.GetAuctionHouseItemData) == "function")
-                and C.GetAuctionHouseItemData(idNum, nil, maxAge, hubKeyOpt or "ALL")
+                and C.GetAuctionHouseItemData(idNum, itemLink, maxAge, hubKeyOpt or "ALL", itemName)
                 or nil
             if type(ahData) == "table" and ahData.isFresh and type(ahData.price) == "number" and ahData.price > 0 then
                 freshPricedItems = freshPricedItems + 1

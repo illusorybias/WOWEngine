@@ -5493,10 +5493,14 @@ end
 local function IsBoERecipeCandidate(rec)
     if type(rec) ~= "table" then return false end
     if rec.bop == true or rec.soulbound == true then return false end
-    local note = string.lower(tostring(rec.note or ""))
+    local src = string.lower(tostring(rec.sourceType or rec.originType or ""))
+    if src == "quest" or src == "trainer" then return false end
+    local note = string.lower(tostring(rec.note or rec.repNote or ""))
     if string.find(note, "bind on pickup", 1, true)
         or string.find(note, "(bop)", 1, true)
-        or string.find(note, "soulbound", 1, true) then
+        or string.find(note, "soulbound", 1, true)
+        or string.find(note, "quest only", 1, true)
+        or string.find(note, "trainer only", 1, true) then
         return false
     end
     return true
@@ -5524,11 +5528,12 @@ function PM:GetBoEResaleItemIDs()
     local seen = {}
     local vra = NS and NS.VendorRecipeAlert
     if vra and type(vra.GetFactionVendors) == "function" then
-        local okV, vendors = pcall(vra.GetFactionVendors, vra)
+        local okV, vendors = pcall(vra.GetFactionVendors, vra, faction)
         if okV and type(vendors) == "table" then
-            for _, v in ipairs(vendors) do
+            -- ERR-026: GetFactionVendors returns a dictionary keyed by npcID/slug, so use pairs() not ipairs()
+            for _, v in pairs(vendors) do
                 if type(v) == "table" and type(v.recipes) == "table" then
-                    for _, r in ipairs(v.recipes) do
+                    for _, r in pairs(v.recipes) do
                         if IsBoERecipeCandidate(r) then
                             local idNum = tonumber(r.itemID)
                             if idNum and idNum > 0 and not seen[idNum] then
@@ -5543,9 +5548,10 @@ function PM:GetBoEResaleItemIDs()
     end
     if type(NS.PROFESSION_BOOK_RECIPES) == "table" then
         for _, bk in ipairs(NS.PROFESSION_BOOK_RECIPES) do
-            if type(bk) == "table" and bk.sourceType == "Vendor" and IsBoERecipeCandidate(bk) then
-                local fac = bk.faction or "Both"
-                if fac == "Both" or fac == faction then
+            local isVendorBook = (type(bk) == "table") and (bk.originType == "vendor" or bk.sourceType == "Vendor")
+            if isVendorBook and IsBoERecipeCandidate(bk) then
+                local fac = bk.faction or "Neutral"
+                if fac == "Neutral" or fac == "Both" or fac == faction then
                     local idNum = tonumber(bk.itemID)
                     if idNum and idNum > 0 and not seen[idNum] then
                         seen[idNum] = true
@@ -5556,6 +5562,69 @@ function PM:GetBoEResaleItemIDs()
         end
     end
     return ids
+end
+
+-- ERR-026: Collect all BoE resale recipes + Mats/Reagents/Craftables + Bank items as { itemID, name } descriptors for unified hub capture
+function PM:GetAllTrackedEconomyItems()
+    local _, faction = NS:GetContextKeys()
+    local items = {}
+    local seen = {}
+    local function push(idVal, nameVal)
+        local idNum = tonumber(idVal)
+        if idNum and idNum > 0 and not seen[idNum] then
+            seen[idNum] = true
+            table.insert(items, { itemID = idNum, name = (type(nameVal) == "string" and nameVal ~= "") and nameVal or nil })
+        end
+    end
+
+    local vra = NS and NS.VendorRecipeAlert
+    if vra and type(vra.GetFactionVendors) == "function" then
+        local okV, vendors = pcall(vra.GetFactionVendors, vra, faction)
+        if okV and type(vendors) == "table" then
+            for _, v in pairs(vendors) do
+                if type(v) == "table" and type(v.recipes) == "table" then
+                    for _, r in pairs(v.recipes) do
+                        if IsBoERecipeCandidate(r) then
+                            push(r.itemID, r.name)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if type(NS.PROFESSION_BOOK_RECIPES) == "table" then
+        for _, bk in ipairs(NS.PROFESSION_BOOK_RECIPES) do
+            if type(bk) == "table" and (bk.originType == "vendor" or bk.sourceType == "Vendor") and IsBoERecipeCandidate(bk) then
+                local fac = bk.faction or "Neutral"
+                if fac == "Neutral" or fac == "Both" or fac == faction then
+                    push(bk.itemID, bk.name)
+                end
+            end
+        end
+    end
+    if type(PM.FOREVER_MATS_ECONOMY_CATALOG) == "table" then
+        for _, entry in ipairs(PM.FOREVER_MATS_ECONOMY_CATALOG) do
+            if type(entry) == "table" then
+                push(entry.matID or entry.itemID, entry.label or entry.name)
+                if type(entry.reagents) == "table" then
+                    for _, rg in ipairs(entry.reagents) do
+                        if type(rg) == "table" then
+                            push(rg.matID or rg.itemID, rg.label or rg.name)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if NS and NS.BankSorter and type(NS.BankSorter.GetOwnedItemCountsAcrossRoster) == "function" then
+        local okI, inv = pcall(NS.BankSorter.GetOwnedItemCountsAcrossRoster, NS.BankSorter)
+        if okI and type(inv) == "table" and type(inv.bankByItem) == "table" then
+            for idNum in pairs(inv.bankByItem) do
+                push(idNum, nil)
+            end
+        end
+    end
+    return items
 end
 
 function PM:BuildBoEResaleCatalog(hubKeyOpt)
@@ -5577,7 +5646,7 @@ function PM:BuildBoEResaleCatalog(hubKeyOpt)
         local ahPrice, listedCount, hasFreshScan, isStaleScan, scanAgeSec, ahSource = nil, nil, false, false, nil, nil
         local ahHubKey, ahHubLabel, ahHubShort, hubBreakdown = activeHub, BOE_RESALE_HUB_LABELS[activeHub] or "All Hubs", BOE_RESALE_HUB_SHORT[activeHub] or "All Hubs", nil
         if idNum and C and type(C.GetAuctionHouseItemData) == "function" then
-            local okAH, ahData = pcall(C.GetAuctionHouseItemData, idNum, nil, AH_SCAN_MAX_AGE_SEC, activeHub)
+            local okAH, ahData = pcall(C.GetAuctionHouseItemData, idNum, nil, AH_SCAN_MAX_AGE_SEC, activeHub, name)
             if okAH and type(ahData) == "table" then
                 scanAgeSec = ahData.ageSeconds
                 ahSource = ahData.source
@@ -5636,31 +5705,54 @@ function PM:BuildBoEResaleCatalog(hubKeyOpt)
         })
     end
 
-    -- 1. Verified faction-available & neutral WoW: Forever vendor recipes
+    -- Authoritative live MERCHANT_SHOW vendor stock overrides (ERR-024 / ERR-026)
+    local liveMerchantByID = {}
+    local liveMerchantByName = {}
+    if type(WOWEngineDB) == "table" and type(WOWEngineDB.vendorRecipeSightings) == "table" then
+        for npcKey, sData in pairs(WOWEngineDB.vendorRecipeSightings) do
+            if type(sData) == "table" and sData.source == "merchant" and type(sData.recipes) == "table" then
+                local sid = tonumber(sData.npcID) or tonumber(npcKey)
+                if sid then liveMerchantByID[sid] = sData end
+                if type(sData.name) == "string" and sData.name ~= "" then
+                    liveMerchantByName[string.lower(sData.name)] = sData
+                end
+            end
+        end
+    end
+
+    -- 1. Verified faction-available & neutral WoW: Forever vendor recipes (pairs() on dictionary!)
     local vra = NS and NS.VendorRecipeAlert
     if vra and type(vra.GetFactionVendors) == "function" then
-        local okV, vendors = pcall(vra.GetFactionVendors, vra)
+        local okV, vendors = pcall(vra.GetFactionVendors, vra, faction)
         if okV and type(vendors) == "table" then
-            for _, v in ipairs(vendors) do
-                if type(v) == "table" and type(v.recipes) == "table" then
-                    for _, r in ipairs(v.recipes) do
-                        if type(r) == "table" and r.bop ~= true then
-                            pushCandidate({
-                                itemID = r.itemID,
-                                name = r.name,
-                                prof = r.prof,
-                                reqSkill = r.reqSkill,
-                                npc = v.name,
-                                npcID = v.npcID,
-                                zone = v.zone,
-                                subzone = v.subzone,
-                                x = v.x,
-                                y = v.y,
-                                limited = r.limited,
-                                costCopper = r.costCopper,
-                                bop = r.bop,
-                                note = r.note or (r.limited and "Limited stock vendor recipe (BoE)" or "Vendor recipe (BoE)"),
-                            })
+            for vKey, v in pairs(vendors) do
+                if type(v) == "table" then
+                    local vnID = tonumber(v.npcID) or tonumber(vKey)
+                    local vLow = (type(v.name) == "string" and v.name ~= "") and string.lower(v.name) or nil
+                    local liveM = (vnID and liveMerchantByID[vnID]) or (vLow and liveMerchantByName[vLow]) or nil
+                    local recSource = (type(liveM) == "table" and type(liveM.recipes) == "table") and liveM.recipes or v.recipes
+                    if type(recSource) == "table" then
+                        for _, r in pairs(recSource) do
+                            if type(r) == "table" and r.bop ~= true then
+                                local isLim = (r.limited == true) or (type(r.repNote) == "string" and string.find(string.lower(r.repNote), "limited", 1, true) ~= nil)
+                                pushCandidate({
+                                    itemID = r.itemID,
+                                    name = r.name,
+                                    prof = r.prof or v.prof,
+                                    reqSkill = r.reqSkill,
+                                    npc = v.name,
+                                    npcID = vnID,
+                                    zone = v.zone,
+                                    subzone = v.subzone,
+                                    x = v.x,
+                                    y = v.y,
+                                    limited = isLim,
+                                    costCopper = r.costCopper,
+                                    bop = r.bop,
+                                    repNote = r.repNote,
+                                    note = r.note or r.repNote or (isLim and "Limited stock vendor recipe (BoE)" or "Vendor recipe (BoE)"),
+                                })
+                            end
                         end
                     end
                 end
@@ -5668,12 +5760,12 @@ function PM:BuildBoEResaleCatalog(hubKeyOpt)
         end
     end
 
-    -- 2. Verified BoE Vendor Profession Books & Manuals
+    -- 2. Verified BoE Vendor Profession Books & Manuals (originType == "vendor", Neutral/Both/faction)
     if type(NS.PROFESSION_BOOK_RECIPES) == "table" then
         for _, bk in ipairs(NS.PROFESSION_BOOK_RECIPES) do
-            if type(bk) == "table" and bk.bop ~= true and bk.sourceType == "Vendor" then
-                local fac = bk.faction or "Both"
-                if fac == "Both" or fac == faction then
+            if type(bk) == "table" and bk.bop ~= true and (bk.originType == "vendor" or bk.sourceType == "Vendor") then
+                local fac = bk.faction or "Neutral"
+                if fac == "Neutral" or fac == "Both" or fac == faction then
                     pushCandidate({
                         itemID = bk.itemID,
                         name = bk.name,
@@ -6061,6 +6153,9 @@ end
 function PM:RefreshBoEResaleMatrix()
     local f = PM.boeResaleFrame
     if type(f) ~= "table" or not f.scrollChild then return end
+    if C and type(C.InvalidateAuctionHouseCaches) == "function" then
+        C.InvalidateAuctionHouseCaches()
+    end
 
     local realm, faction = NS:GetContextKeys()
     local activeHub = (PM.boeResaleHubFilter and BOE_RESALE_HUB_LABELS[PM.boeResaleHubFilter]) and PM.boeResaleHubFilter or "ALL"
@@ -6607,9 +6702,12 @@ function PM:OpenBoEResaleMatrix()
         rescanBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -56)
         FitBtnText(rescanBtn, "Refresh Prices", 6)
         rescanBtn:SetScript("OnClick", function()
+            if C and type(C.InvalidateAuctionHouseCaches) == "function" then
+                C.InvalidateAuctionHouseCaches()
+            end
             if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
                 local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
-                pcall(C.CaptureActiveAHHubSnapshot, detHub, PM:GetBoEResaleItemIDs())
+                pcall(C.CaptureActiveAHHubSnapshot, detHub, PM:GetAllTrackedEconomyItems())
             end
             PM:RefreshBoEResaleMatrix()
         end)
@@ -6793,6 +6891,10 @@ function PM:OpenBoEResaleMatrix()
         PM.boeResaleFrame = f
     end
 
+    if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
+        local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
+        pcall(C.CaptureActiveAHHubSnapshot, detHub, PM:GetAllTrackedEconomyItems())
+    end
     PM.boeResaleFrame:Show()
     PM.boeResaleFrame:Raise()
     PM:RefreshBoEResaleMatrix()
@@ -6906,10 +7008,25 @@ PM.FOREVER_MATS_ECONOMY_CATALOG = {
     { matID = 14342, label = "Mooncloth",               econProf = "Tailoring",      kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 250, reagents = { { matID = 14256, qty = 2 } } },
 }
 
+local _economyItemNameByID = nil
+local function GetEconomyItemNameByID(idNum)
+    if not _economyItemNameByID then
+        _economyItemNameByID = {}
+        for _, entry in ipairs(PM.FOREVER_MATS_ECONOMY_CATALOG or {}) do
+            local mid = tonumber(entry.matID or entry.itemID)
+            if mid and (entry.label or entry.name) then
+                _economyItemNameByID[mid] = entry.label or entry.name
+            end
+        end
+    end
+    return idNum and _economyItemNameByID[idNum] or nil
+end
+
 local function EvaluateEconomyCatalogEntry(entry, activeHub, ownedTotals)
     local idNum = tonumber(entry.matID or entry.itemID)
+    local itemName = entry.label or entry.name
     local ahData = (idNum and C and type(C.GetAuctionHouseItemData) == "function")
-        and C.GetAuctionHouseItemData(idNum, nil, AH_SCAN_MAX_AGE_SEC, activeHub)
+        and C.GetAuctionHouseItemData(idNum, nil, AH_SCAN_MAX_AGE_SEC, activeHub, itemName)
         or nil
     local hasFresh = (type(ahData) == "table" and ahData.isFresh == true and type(ahData.price) == "number" and ahData.price > 0) and true or false
     local isStale = (type(ahData) == "table" and ahData.isStale == true) and true or false
@@ -6944,8 +7061,9 @@ local function EvaluateEconomyCatalogEntry(entry, activeHub, ownedTotals)
             local canMake = math.floor(rOwned / math.max(1, rqty))
             if canMake < maxCraft then maxCraft = canMake end
 
+            local rName = rg.label or rg.name or GetEconomyItemNameByID(rid)
             local rAH = (rid and C and type(C.GetAuctionHouseItemData) == "function")
-                and C.GetAuctionHouseItemData(rid, nil, AH_SCAN_MAX_AGE_SEC, activeHub)
+                and C.GetAuctionHouseItemData(rid, nil, AH_SCAN_MAX_AGE_SEC, activeHub, rName)
                 or nil
             if type(rAH) == "table" and rAH.isFresh and type(rAH.price) == "number" and rAH.price > 0 then
                 reagentCostSum = reagentCostSum + (rAH.price * rqty)
@@ -7083,6 +7201,9 @@ end
 function PM:RefreshMatsProfitMatrix()
     local f = PM.matsProfitFrame
     if type(f) ~= "table" or not f.scrollChild then return end
+    if C and type(C.InvalidateAuctionHouseCaches) == "function" then
+        C.InvalidateAuctionHouseCaches()
+    end
 
     local realm, faction = NS:GetContextKeys()
     local mode = PM.matsProfitMode or "MATS_ONLY"
@@ -7511,7 +7632,16 @@ function PM:OpenMatsProfitMatrix(profFilterOpt)
         refBtn:SetSize(108, 22)
         refBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -56)
         FitBtnText(refBtn, "Refresh", 6)
-        refBtn:SetScript("OnClick", function() PM:RefreshMatsProfitMatrix() end)
+        refBtn:SetScript("OnClick", function()
+            if C and type(C.InvalidateAuctionHouseCaches) == "function" then
+                C.InvalidateAuctionHouseCaches()
+            end
+            if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
+                local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
+                pcall(C.CaptureActiveAHHubSnapshot, detHub, PM:GetAllTrackedEconomyItems())
+            end
+            PM:RefreshMatsProfitMatrix()
+        end)
 
         -- Strip 1: Total AH-Priced Bank Valuation & Total Estimated Profit
         local bankBanner = CreateFrame("Frame", nil, f)
@@ -7686,6 +7816,10 @@ function PM:OpenMatsProfitMatrix(profFilterOpt)
         PM.matsProfitFrame = f
     end
 
+    if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
+        local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
+        pcall(C.CaptureActiveAHHubSnapshot, detHub, PM:GetAllTrackedEconomyItems())
+    end
     PM.matsProfitFrame:Show()
     PM.matsProfitFrame:Raise()
     PM:RefreshMatsProfitMatrix()
