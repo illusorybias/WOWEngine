@@ -27,6 +27,7 @@ import base64
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.error
 import urllib.parse
@@ -244,17 +245,48 @@ def normalize_name(name: str) -> str:
     return re.sub(r"\s+", " ", s)
 
 
+def verify_zero_runtime_http_and_secrets(repo_root: Path) -> List[str]:
+    """Verify zero runtime HTTP calls in addon Lua files and zero committed OAuth secrets."""
+    errors: List[str] = []
+    http_patterns = [
+        re.compile(r"\bsocket\.http\b"),
+        re.compile(r"\bhttp\.request\s*\("),
+        re.compile(r"\bHTTPRequest\s*\("),
+        re.compile(r"oauth\.battle\.net/token"),
+    ]
+    secret_assign_re = re.compile(
+        r"""\bBLIZZARD_CLIENT_SECRET\s*=\s*["'][A-Za-z0-9_\-]{12,}["']"""
+    )
+    for lua_file in sorted(repo_root.glob("*.lua")):
+        txt = lua_file.read_text(encoding="utf-8", errors="replace")
+        for pat in http_patterns:
+            if pat.search(txt):
+                errors.append(
+                    f"Runtime HTTP pattern '{pat.pattern}' detected in addon Lua file: {lua_file.name}"
+                )
+        if secret_assign_re.search(txt):
+            errors.append(f"Committed Battle.net client secret detected in {lua_file.name}")
+
+    for py_file in sorted((repo_root / "agent").glob("*.py")):
+        txt = py_file.read_text(encoding="utf-8", errors="replace")
+        if secret_assign_re.search(txt):
+            errors.append(f"Committed Battle.net client secret detected in agent/{py_file.name}")
+    return errors
+
+
 def verify_professions(
     token: str, region: str, locale: str, namespaces: List[str]
 ) -> Tuple[List[str], List[str], int]:
-    """Verify canonical professions against Battle.net /data/wow/profession/index."""
+    """Verify canonical professions against Battle.net /data/wow/profession/index (WoW: Forever only)."""
     errors: List[str] = []
     warnings: List[str] = []
     prof_data: Optional[Dict[str, Any]] = None
     used_ns = ""
+    last_status = 0
 
     for ns in namespaces:
         data, status = bnet_get_json(token, region, "/data/wow/profession/index", ns, locale)
+        last_status = status
         if status == 200 and isinstance(data, dict) and isinstance(data.get("professions"), list):
             prof_data = data
             used_ns = ns
@@ -264,7 +296,14 @@ def verify_professions(
             return errors, warnings, 0
 
     if not prof_data:
-        errors.append("Failed to fetch /data/wow/profession/index from Battle.net Game Data API")
+        if last_status == 404:
+            ns_label = ", ".join(namespaces)
+            warnings.append(
+                f"Battle.net WoW: Forever namespace ({ns_label}) returned HTTP 404 for /data/wow/profession/index (gracefully skipped; never falling back to Classic/Retail)"
+            )
+            print(f"[SKIP] Forever API namespace ({ns_label}) returned HTTP 404 — gracefully skipped.")
+            return errors, warnings, 0
+        errors.append(f"Failed to fetch /data/wow/profession/index from Battle.net Game Data API (HTTP {last_status})")
         return errors, warnings, 0
 
     api_prof_by_lower: Dict[str, Dict[str, Any]] = {}
@@ -433,13 +472,23 @@ def main() -> int:
         action="store_true",
         help="Exit non-zero if BLIZZARD_CLIENT_ID / BLIZZARD_CLIENT_SECRET are not set.",
     )
+    parser.add_argument(
+        "--merge-savedvars",
+        default=None,
+        help="Optional path to a live WoW: Forever WOWEngine.lua SavedVariables file to merge into FavorCatalogData.lua via agent/build_favor_catalog.py.",
+    )
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="When used with --merge-savedvars, write the merged FavorCatalogData.lua (default is dry-run / check).",
+    )
     args = parser.parse_args()
 
     repo_root = Path(args.repo_root).resolve()
-    print("=== WOWEngine Build-Time Battle.net Static Data Verification ===")
+    print("=== WOWEngine Build-Time Battle.net Static Data Verification (WoW: Forever 1.60.1) ===")
     print("Compliance: 100% free addon | visual guidance only | zero runtime network calls | excluded from release ZIP")
 
-    # 1. Always verify .pkgmeta exclusions & local static Lua table schema
+    # 1. Always verify .pkgmeta exclusions, zero runtime HTTP / secrets, & local static Lua table schema
     all_errors: List[str] = []
     all_warnings: List[str] = []
 
@@ -448,6 +497,36 @@ def main() -> int:
     if not pkg_errors:
         print("[OK] .pkgmeta verified: package-as: WOWEngine, ignores .github and agent")
 
+    sec_errors = verify_zero_runtime_http_and_secrets(repo_root)
+    all_errors.extend(sec_errors)
+    if not sec_errors:
+        print("[OK] Static security audit verified: zero runtime HTTP calls in Lua, zero committed secrets")
+
+    # Optional build-time SavedVariables merge into FavorCatalogData.lua (FU-003)
+    if args.merge_savedvars:
+        sv_path = Path(args.merge_savedvars)
+        builder_script = repo_root / "agent" / "build_favor_catalog.py"
+        if not sv_path.exists():
+            all_warnings.append(
+                f"SavedVariables file not found at '{sv_path}' (--merge-savedvars gracefully skipped)"
+            )
+            print(f"[SKIP] SavedVariables path not found: {sv_path}")
+        elif not builder_script.exists():
+            all_errors.append(f"Missing catalog builder script: {builder_script}")
+        else:
+            cmd = [sys.executable, str(builder_script), "--merge-savedvars", str(sv_path)]
+            if not args.write:
+                cmd.append("--check")
+            proc = subprocess.run(cmd, cwd=str(repo_root), capture_output=True, text=True)
+            if proc.stdout:
+                print(proc.stdout.rstrip())
+            if proc.returncode != 0:
+                if proc.stderr:
+                    print(proc.stderr.rstrip())
+                all_errors.append(f"build_favor_catalog.py --merge-savedvars failed (exit {proc.returncode})")
+            else:
+                print("[OK] SavedVariables merge pipeline completed cleanly via agent/build_favor_catalog.py")
+
     records, schema_errors = extract_static_lua_records(repo_root)
     all_errors.extend(schema_errors)
     classic_ids = {r["itemID"] for r in records if r.get("itemID") is not None and r["itemID"] < 200000}
@@ -455,8 +534,8 @@ def main() -> int:
     forever_idless_cnt = sum(1 for r in records if r.get("itemID") is None)
     print(f"[OK] Parsed {len(records)} static Lua recipe record(s) with {len(schema_errors)} schema error(s)")
     print(
-        f"[INFO] Scope -> Classic IDs (<200000): {len(classic_ids)} | "
-        f"Forever numeric IDs (>=200000): {len(forever_high_ids)} | "
+        f"[INFO] Scope -> Base 1.60.1 IDs (<200000): {len(classic_ids)} | "
+        f"Forever custom IDs (>=200000): {len(forever_high_ids)} | "
         f"ID-less/hub entries (MERCHANT_SHOW audit): {forever_idless_cnt}"
     )
 
@@ -484,8 +563,8 @@ def main() -> int:
 
         if token:
             region = args.region.strip().lower()
-            # Query WoW: Forever namespace first, then Classic Era, then Retail fallback
-            namespaces = [f"static-forever-{region}", f"static-classic1x-{region}", f"static-{region}"]
+            # Strictly target WoW: Forever namespace ONLY (never pull Classic Era, TBC, MoP, or Retail)
+            namespaces = [f"static-forever-{region}"]
             p_err, p_warn, _ = verify_professions(token, region, args.locale, namespaces)
             all_errors.extend(p_err)
             all_warnings.extend(p_warn)

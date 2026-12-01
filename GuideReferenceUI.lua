@@ -160,11 +160,11 @@ function GR:UpdateMacroBox(macros)
         GR.selectedMacroIdx = 1
     end
 
-    -- Anchor visible macro buttons cleanly right-to-left and anchor macroHdr strictly left of the leftmost visible button
+    -- Anchor visible macro buttons cleanly right-to-left (Button 1 = Rotation, Buttons 2-4 = Utility Macros)
     local prevBtn = nil
     local leftmostBtn = nil
-    local visCount = math.min(3, #macros)
-    for i = 3, 1, -1 do
+    local visCount = math.min(4, #macros)
+    for i = 4, 1, -1 do
         local btn = f.macroBtns[i]
         if btn then
             if i <= visCount then
@@ -174,7 +174,8 @@ function GR:UpdateMacroBox(macros)
                 else
                     btn:SetPoint("RIGHT", prevBtn, "LEFT", -4, 0)
                 end
-                btn:SetText((i == GR.selectedMacroIdx and "|cff00ff00[x]|r " or "") .. "Macro " .. tostring(i))
+                local baseLbl = (i == 1) and "Rotation" or ("Macro " .. tostring(i))
+                btn:SetText((i == GR.selectedMacroIdx and "|cff00ff00[x]|r " or "") .. baseLbl)
                 btn:Show()
                 prevBtn = btn
                 leftmostBtn = btn
@@ -193,9 +194,9 @@ function GR:UpdateMacroBox(macros)
             f.macroHdr:SetPoint("RIGHT", f.macroBox, "RIGHT", -10, 0)
         end
         local boxW = (f.macroBox.GetWidth and tonumber(f.macroBox:GetWidth())) or 568
-        local btnClusterW = (visCount * 78) + (math.max(0, visCount - 1) * 4) + 28
+        local btnClusterW = (visCount * 68) + (math.max(0, visCount - 1) * 4) + 28
         local hdrAvailW = math.max(120, boxW - btnClusterW)
-        FitFontStringToWidth(f.macroHdr, "|cffffd1005. COPYABLE NATIVE MACROS (Slash Commands Only)|r", hdrAvailW, { 10, 9, 8 })
+        FitFontStringToWidth(f.macroHdr, "|cffffd1006. NATIVE ROTATION & UTILITY MACROS (Slash Only)|r", hdrAvailW, { 10, 9, 8 })
     end
 
     local cur = macros[GR.selectedMacroIdx] or macros[1]
@@ -324,10 +325,13 @@ function GR:Refresh(buildOverride)
         "|cffffd1004. WEAPON & GEAR SETUP|r",
         "|cff00aeffLoadout:|r " .. tostring((type(build) == "table" and build.weapon) or "Class Standard"),
         tostring(guide.gearNotes or ""),
+        "",
+        "|cffffd1005. PRIORITY ROTATION & OPENER (Native Slash Commands Only)|r",
+        tostring(guide.rotation or "Follow core class opener and cooldown priority."),
     }
 
     local cleanSections = {}
-    for i = 1, 17 do
+    for i = 1, 20 do
         if sections[i] ~= nil then
             table.insert(cleanSections, sections[i])
         end
@@ -548,10 +552,10 @@ function GR:BuildFrame()
     f.macroBox = macroBox
 
     f.macroBtns = {}
-    for i = 1, 3 do
+    for i = 1, 4 do
         local mb = CreateFrame("Button", nil, macroBox, "UIPanelButtonTemplate")
-        mb:SetSize(78, 20)
-        mb:SetText("Macro " .. tostring(i))
+        mb:SetSize((i == 1) and 72 or 64, 20)
+        mb:SetText((i == 1) and "Rotation" or ("Macro " .. tostring(i)))
         mb:SetScript("OnClick", function()
             GR.selectedMacroIdx = i
             GR:UpdateMacroBox(f.currentMacros)
@@ -565,7 +569,7 @@ function GR:BuildFrame()
     macroHdr:SetJustifyH("LEFT")
     if macroHdr.SetWordWrap then macroHdr:SetWordWrap(false) end
     if macroHdr.SetMaxLines then macroHdr:SetMaxLines(1) end
-    macroHdr:SetText("|cffffd1005. COPYABLE NATIVE MACROS (Slash Commands Only)|r")
+    macroHdr:SetText("|cffffd1006. NATIVE ROTATION & UTILITY MACROS (Slash Only)|r")
     f.macroHdr = macroHdr
 
     local macroTitle = macroBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

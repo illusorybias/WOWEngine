@@ -111,6 +111,10 @@ function NS:CloseOtherMatrices(keepId)
         safeHide(PM.worldDropFrame)
         safeHide(_G.WOWEngineWorldDropMatrixFrame)
     end
+    if keep ~= "boeresale" and keep ~= "resale" then
+        safeHide(PM.boeResaleFrame)
+        safeHide(_G.WOWEngineBoEResaleMatrixFrame)
+    end
     if keep ~= "perf" and keep ~= "performance" then
         safeHide(NS.PerformanceTracker and NS.PerformanceTracker.matrixFrame)
         safeHide(_G.WOWEnginePerfMatrixFrame)
@@ -5292,6 +5296,627 @@ function PM:RefreshWorldDropMatrix()
     f.subtitle:SetText(string.format("%s (%s) — %s | Verified WoW: Forever (1.60.1) World Drop Recipes, Patterns, Formulas, Schematics, Plans & Tomes.",
         tostring(realm), tostring(faction), tostring(charName)))
     f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cffffd100%d Missing|r • Showing %d", knownCnt, missingCnt, rowUsed))
+end
+
+-- ============================================================
+-- FU-022: AUCTIONATOR-BACKED BoE RECIPE RESALE MATRIX (WoW: Forever 1.60.1)
+-- ============================================================
+PM.boeResaleFrame = nil
+PM.boeResaleProfFilter = "ALL"
+PM.boeResaleSortMode = "PROFIT" -- "PROFIT", "AH_PRICE", "LISTED", "NAME"
+PM.boeResaleOnlyProfitable = false
+PM.boeResaleSearch = ""
+
+local BOE_RESALE_PROF_ORDER = {
+    "ALL", "Alchemy", "Blacksmithing", "Cooking", "Enchanting",
+    "Engineering", "First Aid", "Leatherworking", "Tailoring",
+}
+local BOE_RESALE_SORT_ORDER = { "PROFIT", "AH_PRICE", "LISTED", "NAME" }
+local BOE_RESALE_SORT_LABELS = {
+    PROFIT   = "Sort: Est. Profit",
+    AH_PRICE = "Sort: AH Price",
+    LISTED   = "Sort: Listed Cnt",
+    NAME     = "Sort: Recipe A-Z",
+}
+
+local function FormatResaleCopper(copper, signed)
+    local n = tonumber(copper)
+    if not n then return "|cff888888No Scan Data|r" end
+    local neg = (n < 0)
+    local absN = math.floor(math.abs(n) + 0.5)
+    local g = math.floor(absN / 10000)
+    local s = math.floor((absN % 10000) / 100)
+    local c = absN % 100
+    local str
+    if g > 0 then
+        str = string.format("%dg %02ds", g, s)
+    elseif s > 0 then
+        str = string.format("%ds %02dc", s, c)
+    else
+        str = string.format("%dc", c)
+    end
+    if signed then
+        if neg then
+            return "|cffff6655-" .. str .. "|r"
+        elseif absN > 0 then
+            return "|cff00ff88+" .. str .. "|r"
+        else
+            return "|cffcccccc0c|r"
+        end
+    end
+    return "|cffffd100" .. str .. "|r"
+end
+
+local function EstimateVendorBuyCopper(itemID, explicitCost, reqSkill)
+    local exp = tonumber(explicitCost)
+    if exp and exp > 0 then
+        return exp, false
+    end
+    if itemID and C and type(C.GetItemInfo) == "function" then
+        local _, _, _, _, _, _, _, _, _, _, sellPrice = C.GetItemInfo(itemID)
+        local sp = tonumber(sellPrice)
+        if sp and sp > 0 then
+            -- Standard WoW vendor buy price is 4x item sell price
+            return sp * 4, true
+        end
+    end
+    local sk = tonumber(reqSkill) or 0
+    if sk >= 275 then return 20000, true end
+    if sk >= 200 then return 10000, true end
+    if sk >= 125 then return 4000, true end
+    if sk >= 50  then return 1000, true end
+    return 250, true
+end
+
+local function IsBoERecipeCandidate(rec)
+    if type(rec) ~= "table" then return false end
+    if rec.bop == true or rec.soulbound == true then return false end
+    local note = string.lower(tostring(rec.note or ""))
+    if string.find(note, "bind on pickup", 1, true)
+        or string.find(note, "(bop)", 1, true)
+        or string.find(note, "soulbound", 1, true) then
+        return false
+    end
+    return true
+end
+
+function PM:BuildBoEResaleCatalog()
+    local _, faction = NS:GetContextKeys()
+    local out = {}
+    local seen = {}
+
+    local function pushCandidate(entry)
+        if not IsBoERecipeCandidate(entry) then return end
+        local idNum = tonumber(entry.itemID)
+        local name = tostring(entry.name or "")
+        if name == "" then return end
+        local key = (idNum and idNum > 0) and ("id:" .. tostring(idNum)) or ("n:" .. string.lower(name) .. "::" .. string.lower(tostring(entry.npc or "")))
+        if seen[key] then return end
+        seen[key] = true
+
+        local vendorCopper, isEstCost = EstimateVendorBuyCopper(idNum, entry.costCopper or entry.vendorCost, entry.reqSkill)
+        local ahPrice, listedCount, hasScan = nil, nil, false
+        if idNum and C and type(C.GetAuctionatorItemPrice) == "function" then
+            ahPrice, listedCount, hasScan = C.GetAuctionatorItemPrice(idNum, nil)
+        end
+        local estProfit = nil
+        if hasScan and type(ahPrice) == "number" and ahPrice > 0 then
+            -- Net resale profit after standard 5% Auction House cut
+            estProfit = math.floor((ahPrice * 0.95) - vendorCopper)
+        end
+
+        table.insert(out, {
+            itemID = idNum,
+            name = name,
+            prof = tostring(entry.prof or "Cooking"),
+            reqSkill = tonumber(entry.reqSkill) or 0,
+            npc = tostring(entry.npc or "Vendor"),
+            npcID = tonumber(entry.npcID),
+            zone = tostring(entry.zone or "Azeroth"),
+            subzone = entry.subzone,
+            x = tonumber(entry.x),
+            y = tonumber(entry.y),
+            limited = (entry.limited == true),
+            vendorCopper = vendorCopper,
+            isEstCost = isEstCost,
+            ahPrice = ahPrice,
+            listedCount = listedCount,
+            hasScan = hasScan and true or false,
+            estProfit = estProfit,
+            note = entry.note,
+            sourceType = "Vendor",
+        })
+    end
+
+    -- 1. Verified faction-available & neutral WoW: Forever vendor recipes
+    local vra = NS and NS.VendorRecipeAlert
+    if vra and type(vra.GetFactionVendors) == "function" then
+        local okV, vendors = pcall(vra.GetFactionVendors, vra)
+        if okV and type(vendors) == "table" then
+            for _, v in ipairs(vendors) do
+                if type(v) == "table" and type(v.recipes) == "table" then
+                    for _, r in ipairs(v.recipes) do
+                        if type(r) == "table" and r.bop ~= true then
+                            pushCandidate({
+                                itemID = r.itemID,
+                                name = r.name,
+                                prof = r.prof,
+                                reqSkill = r.reqSkill,
+                                npc = v.name,
+                                npcID = v.npcID,
+                                zone = v.zone,
+                                subzone = v.subzone,
+                                x = v.x,
+                                y = v.y,
+                                limited = r.limited,
+                                costCopper = r.costCopper,
+                                bop = r.bop,
+                                note = r.note or (r.limited and "Limited stock vendor recipe (BoE)" or "Vendor recipe (BoE)"),
+                            })
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2. Verified BoE Vendor Profession Books & Manuals
+    if type(NS.PROFESSION_BOOK_RECIPES) == "table" then
+        for _, bk in ipairs(NS.PROFESSION_BOOK_RECIPES) do
+            if type(bk) == "table" and bk.bop ~= true and bk.sourceType == "Vendor" then
+                local fac = bk.faction or "Both"
+                if fac == "Both" or fac == faction then
+                    pushCandidate({
+                        itemID = bk.itemID,
+                        name = bk.name,
+                        prof = bk.prof,
+                        reqSkill = bk.reqSkill,
+                        npc = bk.npc or "Vendor",
+                        npcID = bk.npcID,
+                        zone = bk.zone,
+                        subzone = bk.subzone,
+                        x = bk.x,
+                        y = bk.y,
+                        limited = bk.limited,
+                        costCopper = bk.costCopper,
+                        bop = bk.bop,
+                        note = bk.note or "Vendor manual/book (BoE)",
+                    })
+                end
+            end
+        end
+    end
+
+    return out
+end
+
+function PM:RefreshBoEResaleMatrix()
+    local f = PM.boeResaleFrame
+    if type(f) ~= "table" or not f.scrollChild then return end
+
+    local realm, faction = NS:GetContextKeys()
+    local aucLoaded = (C and type(C.IsAuctionatorAvailable) == "function" and C.IsAuctionatorAvailable()) and true or false
+    FitBtnText(f.profBtn, "Prof: " .. tostring(PM.boeResaleProfFilter or "ALL"), 6)
+    FitBtnText(f.sortBtn, BOE_RESALE_SORT_LABELS[PM.boeResaleSortMode or "PROFIT"] or "Sort: Est. Profit", 6)
+    FitBtnText(f.profitBtn, PM.boeResaleOnlyProfitable and "|cff00ff00Profitable: ON|r" or "Profitable: OFF", 6)
+
+    local needle = string.lower(tostring(PM.boeResaleSearch or ""))
+    needle = string.gsub(needle, "^%s*(.-)%s*$", "%1")
+
+    local allRows = PM:BuildBoEResaleCatalog()
+    local filtered = {}
+    local scannedCount = 0
+    local profitableCount = 0
+
+    for _, rec in ipairs(allRows) do
+        if rec.hasScan then
+            scannedCount = scannedCount + 1
+            if (tonumber(rec.estProfit) or 0) > 0 then
+                profitableCount = profitableCount + 1
+            end
+        end
+
+        local passProf = (PM.boeResaleProfFilter == "ALL") or (rec.prof == PM.boeResaleProfFilter)
+        local passProfit = (not PM.boeResaleOnlyProfitable) or (rec.hasScan and (tonumber(rec.estProfit) or 0) > 0)
+        local passSearch = true
+        if needle ~= "" then
+            local hay = string.lower(table.concat({
+                tostring(rec.name or ""),
+                tostring(rec.prof or ""),
+                tostring(rec.npc or ""),
+                tostring(rec.zone or ""),
+                tostring(rec.subzone or ""),
+            }, " "))
+            passSearch = (string.find(hay, needle, 1, true) ~= nil)
+        end
+
+        if passProf and passProfit and passSearch then
+            table.insert(filtered, rec)
+        end
+    end
+
+    local sortMode = PM.boeResaleSortMode or "PROFIT"
+    table.sort(filtered, function(a, b)
+        if sortMode == "PROFIT" then
+            if a.hasScan ~= b.hasScan then return a.hasScan end
+            local pa = tonumber(a.estProfit) or -999999999
+            local pb = tonumber(b.estProfit) or -999999999
+            if pa ~= pb then return pa > pb end
+            if a.limited ~= b.limited then return a.limited end
+            return string.lower(a.name) < string.lower(b.name)
+        elseif sortMode == "AH_PRICE" then
+            if a.hasScan ~= b.hasScan then return a.hasScan end
+            local pa = tonumber(a.ahPrice) or -1
+            local pb = tonumber(b.ahPrice) or -1
+            if pa ~= pb then return pa > pb end
+            return string.lower(a.name) < string.lower(b.name)
+        elseif sortMode == "LISTED" then
+            local la = tonumber(a.listedCount) or -1
+            local lb = tonumber(b.listedCount) or -1
+            if la ~= lb then return la > lb end
+            return string.lower(a.name) < string.lower(b.name)
+        else
+            return string.lower(a.name) < string.lower(b.name)
+        end
+    end)
+
+    local child = f.scrollChild
+    local spec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
+    local evenC = (spec and spec.rowEvenColor) or { 0.04, 0.10, 0.21, 0.58 }
+    local oddC = (spec and spec.rowOddColor) or { 0.04, 0.10, 0.21, 0.32 }
+    local curY = 2
+    local rowUsed = 0
+
+    for _, rec in ipairs(filtered) do
+        rowUsed = rowUsed + 1
+        local row = f.rows[rowUsed]
+        if not row then
+            row = CreateFrame("Button", nil, child)
+            row:SetSize(802, 30)
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(row)
+            row.bg = bg
+            local sep = row:CreateTexture(nil, "BORDER")
+            sep:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+            sep:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+            sep:SetHeight(1)
+            if sep.SetColorTexture then sep:SetColorTexture(0.28, 0.44, 0.72, 0.22) end
+            local hl = row:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints(row)
+            if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.45, 0.85, 0.25) end
+
+            local rName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rName:SetPoint("LEFT", row, "LEFT", 6, 0)
+            rName:SetSize(272, 24)
+            rName:SetJustifyH("LEFT")
+            if rName.SetWordWrap then rName:SetWordWrap(false) end
+            SafeSetMaxLines(rName, 1)
+            row.rName = rName
+
+            local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rProf:SetPoint("LEFT", row, "LEFT", 282, 0)
+            rProf:SetSize(82, 24)
+            rProf:SetJustifyH("LEFT")
+            if rProf.SetWordWrap then rProf:SetWordWrap(false) end
+            SafeSetMaxLines(rProf, 1)
+            row.rProf = rProf
+
+            local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rZone:SetPoint("LEFT", row, "LEFT", 368, 0)
+            rZone:SetSize(124, 24)
+            rZone:SetJustifyH("LEFT")
+            if rZone.SetWordWrap then rZone:SetWordWrap(false) end
+            SafeSetMaxLines(rZone, 1)
+            row.rZone = rZone
+
+            local rBuy = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rBuy:SetPoint("LEFT", row, "LEFT", 496, 0)
+            rBuy:SetSize(74, 24)
+            rBuy:SetJustifyH("RIGHT")
+            if rBuy.SetWordWrap then rBuy:SetWordWrap(false) end
+            row.rBuy = rBuy
+
+            local rAH = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rAH:SetPoint("LEFT", row, "LEFT", 574, 0)
+            rAH:SetSize(84, 24)
+            rAH:SetJustifyH("RIGHT")
+            if rAH.SetWordWrap then rAH:SetWordWrap(false) end
+            row.rAH = rAH
+
+            local rProfit = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rProfit:SetPoint("LEFT", row, "LEFT", 662, 0)
+            rProfit:SetSize(84, 24)
+            rProfit:SetJustifyH("RIGHT")
+            if rProfit.SetWordWrap then rProfit:SetWordWrap(false) end
+            row.rProfit = rProfit
+
+            local rListed = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rListed:SetPoint("LEFT", row, "LEFT", 750, 0)
+            rListed:SetSize(46, 24)
+            rListed:SetJustifyH("CENTER")
+            if rListed.SetWordWrap then rListed:SetWordWrap(false) end
+            row.rListed = rListed
+
+            row:SetScript("OnClick", function(self)
+                if self._rec then
+                    LocateRecipeTarget(self._rec)
+                end
+            end)
+            row:SetScript("OnEnter", function(self)
+                local d = self._rec
+                if not d then return end
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText("|cffffd100" .. tostring(d.name) .. "|r |cff00ff88[BoE]|r", 1, 1, 1)
+                GameTooltip:AddLine(string.format("Vendor: |cffffffff%s|r — %s%s",
+                    tostring(d.npc), tostring(d.zone),
+                    (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""), 0.85, 0.9, 1, true)
+                GameTooltip:AddLine(string.format("Profession: %s (Req %d)%s",
+                    tostring(d.prof), tonumber(d.reqSkill) or 0, d.limited and " • |cffff9900Limited Stock|r" or ""), 0.8, 0.85, 0.9, true)
+                GameTooltip:AddLine("Vendor Buy: " .. FormatResaleCopper(d.vendorCopper, false) .. (d.isEstCost and " |cff888888(est.)|r" or ""), 1, 1, 1, true)
+                if d.hasScan then
+                    GameTooltip:AddLine("Auctionator Price: " .. FormatResaleCopper(d.ahPrice, false), 1, 1, 1, true)
+                    GameTooltip:AddLine("Est. Profit (after 5% AH cut): " .. FormatResaleCopper(d.estProfit, true), 1, 1, 1, true)
+                    local lStr = (d.listedCount ~= nil) and (tostring(d.listedCount) .. " listed in last scan") or "Listed count unavailable"
+                    GameTooltip:AddLine("Last Listed Count: |cff88ccff" .. lStr .. "|r", 0.85, 0.9, 1, true)
+                else
+                    GameTooltip:AddLine("Auctionator Scan: |cffaaaaaaNo local scan data for this recipe yet.|r", 0.7, 0.7, 0.7, true)
+                end
+                GameTooltip:AddLine("Click row to place a Map Pin on this vendor.", 0.4, 0.95, 1, true)
+                GameTooltip:Show()
+            end)
+            row:SetScript("OnLeave", function()
+                if GameTooltip then GameTooltip:Hide() end
+            end)
+
+            f.rows[rowUsed] = row
+        end
+
+        row._rec = rec
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+        row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+        if row.bg and row.bg.SetColorTexture then
+            local c = (rowUsed % 2 == 0) and evenC or oddC
+            row.bg:SetColorTexture(c[1], c[2], c[3], c[4])
+        end
+
+        local limTag = rec.limited and "|cffff9900[Lim]|r " or ""
+        row.rName:SetText(string.format("%s|cffffffff%s|r |cff8899aa— %s|r", limTag, tostring(rec.name), tostring(rec.npc)))
+        row.rProf:SetText("|cff88ccff" .. tostring(rec.prof) .. "|r")
+        row.rZone:SetText("|cffcccccc" .. tostring(rec.zone) .. "|r")
+        row.rBuy:SetText(FormatResaleCopper(rec.vendorCopper, false))
+        if rec.hasScan then
+            row.rAH:SetText(FormatResaleCopper(rec.ahPrice, false))
+            row.rProfit:SetText(FormatResaleCopper(rec.estProfit, true))
+            row.rListed:SetText(rec.listedCount ~= nil and ("|cff88ccff" .. tostring(rec.listedCount) .. "x|r") or "|cff777777--|r")
+        else
+            row.rAH:SetText("|cff888888No Scan|r")
+            row.rProfit:SetText("|cff888888No Scan|r")
+            row.rListed:SetText("|cff666666--|r")
+        end
+
+        row:Show()
+        curY = curY + 31
+    end
+
+    for i = rowUsed + 1, #f.rows do
+        f.rows[i]:Hide()
+    end
+
+    local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 330
+    if viewH < 200 then viewH = 330 end
+    child:SetSize(802, math.max(viewH, curY + 42))
+    if f.scroll and f.scroll.UpdateScrollChildRect then
+        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+    if f.scroll and f.scroll.GetVerticalScroll and f.scroll.GetVerticalScrollRange and f.scroll.SetVerticalScroll then
+        local maxR = f.scroll:GetVerticalScrollRange() or 0
+        if (f.scroll:GetVerticalScroll() or 0) > maxR then
+            f.scroll:SetVerticalScroll(math.max(0, maxR))
+        end
+    end
+
+    local aucStatus = aucLoaded
+        and string.format("|cff00ff88Auctionator Ready|r (%d/%d scanned)", scannedCount, #allRows)
+        or "|cffffaa44No Auctionator Scan Data|r (manual AH scan updates prices)"
+    f.subtitle:SetText(string.format("%s (%s) — Strictly BoE Vendor Recipes & Manuals • %s • Click any row to pin vendor.", tostring(realm), tostring(faction), aucStatus))
+    f.footTxt:SetText(string.format("|cff00aeff%d BoE Recipes|r • |cff00ff88%d Profitable|r • Showing %d", #allRows, profitableCount, rowUsed))
+end
+
+function PM:OpenBoEResaleMatrix()
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("boeresale")
+    end
+
+    if not PM.boeResaleFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEngineBoEResaleMatrixFrame", UIParent, template)
+        f:SetSize(860, 540)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 14)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(126)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyMatrixBackdrop(f)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineBoEResaleMatrixFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(44)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        title:SetText("|cff00aeffWOWEngine|r |cffffd100BoE Recipe Resale Matrix (Auctionator)|r")
+
+        local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        subtitle:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        subtitle:SetJustifyH("LEFT")
+        if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
+        f.subtitle = subtitle
+
+        -- Filter bar
+        local profBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        profBtn:SetSize(134, 22)
+        profBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -56)
+        profBtn:SetScript("OnClick", function()
+            local cur = PM.boeResaleProfFilter or "ALL"
+            local idx = 1
+            for i, v in ipairs(BOE_RESALE_PROF_ORDER) do
+                if v == cur then idx = i; break end
+            end
+            PM.boeResaleProfFilter = BOE_RESALE_PROF_ORDER[(idx % #BOE_RESALE_PROF_ORDER) + 1]
+            PM:RefreshBoEResaleMatrix()
+        end)
+        f.profBtn = profBtn
+
+        local sortBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        sortBtn:SetSize(130, 22)
+        sortBtn:SetPoint("LEFT", profBtn, "RIGHT", 6, 0)
+        sortBtn:SetScript("OnClick", function()
+            local cur = PM.boeResaleSortMode or "PROFIT"
+            local idx = 1
+            for i, v in ipairs(BOE_RESALE_SORT_ORDER) do
+                if v == cur then idx = i; break end
+            end
+            PM.boeResaleSortMode = BOE_RESALE_SORT_ORDER[(idx % #BOE_RESALE_SORT_ORDER) + 1]
+            PM:RefreshBoEResaleMatrix()
+        end)
+        f.sortBtn = sortBtn
+
+        local profitBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        profitBtn:SetSize(116, 22)
+        profitBtn:SetPoint("LEFT", sortBtn, "RIGHT", 6, 0)
+        profitBtn:SetScript("OnClick", function()
+            PM.boeResaleOnlyProfitable = not PM.boeResaleOnlyProfitable
+            PM:RefreshBoEResaleMatrix()
+        end)
+        f.profitBtn = profitBtn
+
+        local searchBox = CreateFrame("EditBox", "WOWEngineBoEResaleSearchBox", f, "InputBoxTemplate")
+        searchBox:SetSize(188, 20)
+        searchBox:SetPoint("LEFT", profitBtn, "RIGHT", 12, 0)
+        searchBox:SetAutoFocus(false)
+        searchBox:SetText("")
+        searchBox:SetScript("OnTextChanged", function(self)
+            PM.boeResaleSearch = self:GetText() or ""
+            PM:RefreshBoEResaleMatrix()
+        end)
+        searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        f.searchBox = searchBox
+
+        local rescanBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        rescanBtn:SetSize(108, 22)
+        rescanBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -56)
+        FitBtnText(rescanBtn, "Refresh Prices", 6)
+        rescanBtn:SetScript("OnClick", function()
+            PM:RefreshBoEResaleMatrix()
+        end)
+
+        -- Column Header Bar
+        local colHdr = CreateFrame("Frame", nil, f)
+        colHdr:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -84)
+        colHdr:SetPoint("TOPRIGHT", f, "TOPRIGHT", -38, -84)
+        colHdr:SetHeight(24)
+        local chBg = colHdr:CreateTexture(nil, "BACKGROUND")
+        chBg:SetAllPoints(colHdr)
+        f.chBg = chBg
+        local initSpec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
+        local initStrip = (initSpec and initSpec.stripBgColor) or { 0.05, 0.14, 0.30, 0.96 }
+        if chBg.SetColorTexture then chBg:SetColorTexture(initStrip[1], initStrip[2], initStrip[3], initStrip[4]) end
+
+        local cols = {
+            { x = 6,   w = 272, j = "LEFT",   lbl = "|cffffd100BoE Recipe — Vendor (Click to Pin)|r" },
+            { x = 282, w = 82,  j = "LEFT",   lbl = "|cff00aeffProf|r" },
+            { x = 368, w = 124, j = "LEFT",   lbl = "|cff00aeffZone|r" },
+            { x = 496, w = 74,  j = "RIGHT",  lbl = "|cff00aeffVendor|r" },
+            { x = 574, w = 84,  j = "RIGHT",  lbl = "|cff00aeffAH Price|r" },
+            { x = 662, w = 84,  j = "RIGHT",  lbl = "|cff00ff88Est. Profit|r" },
+            { x = 750, w = 46,  j = "CENTER", lbl = "|cff00aeffList|r" },
+        }
+        for _, col in ipairs(cols) do
+            local h = colHdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            h:SetPoint("LEFT", colHdr, "LEFT", col.x, 0)
+            h:SetWidth(col.w)
+            h:SetJustifyH(col.j)
+            h:SetText(col.lbl)
+        end
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineBoEResaleScroll", f, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", colHdr, "BOTTOMLEFT", 0, -4)
+        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 42)
+        f.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(802, 360)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hubBtn:SetSize(108, 22)
+        hubBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 10)
+        FitBtnText(hubBtn, "Matrices Hub", 6)
+        hubBtn:SetScript("OnClick", function()
+            if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
+        end)
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(84, 22)
+        closeFoot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 10)
+        FitBtnText(closeFoot, "Close", 6)
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        footTxt:SetPoint("LEFT", hubBtn, "RIGHT", 10, 0)
+        footTxt:SetPoint("RIGHT", closeFoot, "LEFT", -10, 0)
+        footTxt:SetJustifyH("CENTER")
+        if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
+        f.footTxt = footTxt
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 44,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = subtitle,
+                onThemeChanged = function(frame, _, spec)
+                    if type(spec) ~= "table" then return end
+                    local sc = spec.stripBgColor or { 0.05, 0.14, 0.30, 0.96 }
+                    if frame.chBg and frame.chBg.SetColorTexture then
+                        frame.chBg:SetColorTexture(sc[1], sc[2], sc[3], sc[4])
+                    end
+                    if frame:IsShown() then
+                        PM:RefreshBoEResaleMatrix()
+                    end
+                end,
+            })
+        end
+
+        PM.boeResaleFrame = f
+    end
+
+    PM.boeResaleFrame:Show()
+    PM.boeResaleFrame:Raise()
+    PM:RefreshBoEResaleMatrix()
 end
 
 -- Theme-aware styling for the compact ProfessionsFrame overview button without altering native Blizzard frame borders

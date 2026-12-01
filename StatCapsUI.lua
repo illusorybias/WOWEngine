@@ -1047,6 +1047,10 @@ end
 
 function SC:InvalidateBisCache()
     SC._bisListCache = {}
+    SC._activeBisLookupCache = nil
+    if NS and NS.BagRouter and type(NS.BagRouter.ScheduleBagBiSOverlayRefresh) == "function" then
+        NS.BagRouter:ScheduleBagBiSOverlayRefresh()
+    end
 end
 
 function SC:GetActiveBisMode(build)
@@ -1334,6 +1338,97 @@ local function GetSortedBracketBisList(build, pClass, brKey, modeOpt)
     }
 
     return out, uncollectedOnly, collectedCount, activeMode, orderScopeKey
+end
+
+-- ============================================================
+-- FU-038: O(1) ACTIVE SPEC/BRACKET/MODE BiS LOOKUP (For Bag Badges & Tooltips)
+-- ============================================================
+local function IndexBisEntryName(map, rawName, entry)
+    if type(rawName) ~= "string" or rawName == "" then return end
+    local trimmed = rawName:gsub("^%s+", ""):gsub("%s+$", "")
+    if trimmed ~= "" then
+        map[string.lower(trimmed)] = entry
+    end
+    if string.find(trimmed, "/", 1, true) then
+        for part in string.gmatch(trimmed, "([^/]+)") do
+            local p = part:gsub("^%s+", ""):gsub("%s+$", "")
+            if p ~= "" and #p >= 4 then
+                map[string.lower(p)] = entry
+            end
+        end
+    end
+end
+
+function SC:GetActiveBisLookup()
+    local ta = NS and NS.TalentAdvisor
+    local build = (ta and type(ta.GetSelectedBuild) == "function") and ta:GetSelectedBuild() or nil
+    local pClass = nil
+    local pClassLocal = nil
+    if UnitClass then
+        local okC, loc, ct = pcall(UnitClass, "player")
+        if okC then
+            if type(ct) == "string" then pClass = ct end
+            if type(loc) == "string" then pClassLocal = loc end
+        end
+    end
+    local brKey = ResolvePlayerBracketKey()
+    local activeMode = SC:GetActiveBisMode(build)
+    local specKey = GetSpecOverrideKey(build)
+    local lookupKey = tostring(specKey) .. "::" .. tostring(pClass or "CLASS") .. "::" .. tostring(brKey) .. "::" .. tostring(activeMode)
+
+    if type(SC._activeBisLookupCache) == "table" and SC._activeBisLookupCache.key == lookupKey then
+        return SC._activeBisLookupCache
+    end
+
+    local fullList = GetSortedBracketBisList(build, pClass, brKey, activeMode)
+    local byItemID = {}
+    local byLowerName = {}
+    if type(fullList) == "table" then
+        for _, entry in ipairs(fullList) do
+            if type(entry) == "table" then
+                local idNum = tonumber(entry.itemID)
+                if idNum and idNum > 0 then
+                    byItemID[idNum] = entry
+                end
+                IndexBisEntryName(byLowerName, entry.name, entry)
+            end
+        end
+    end
+
+    local specLabel = (type(build) == "table" and type(build.label) == "string" and build.label ~= "")
+        and build.label
+        or (pClassLocal or "Active Spec")
+    local modeLabel = (activeMode == "PVP") and "PvP" or "PvE"
+    local bracketLabel = BIS_BRACKET_LABELS[brKey] or ("Lv " .. tostring(brKey))
+
+    local cache = {
+        key = lookupKey,
+        byItemID = byItemID,
+        byLowerName = byLowerName,
+        specLabel = specLabel,
+        mode = activeMode,
+        modeLabel = modeLabel,
+        bracketKey = brKey,
+        bracketLabel = bracketLabel,
+    }
+    SC._activeBisLookupCache = cache
+    return cache
+end
+
+function SC:GetActiveBisMatch(itemID, itemName)
+    local lookup = SC:GetActiveBisLookup()
+    if type(lookup) ~= "table" then return nil end
+
+    local entry = nil
+    local idNum = tonumber(itemID)
+    if idNum and idNum > 0 then
+        entry = lookup.byItemID[idNum]
+    end
+    if not entry and type(itemName) == "string" and itemName ~= "" then
+        entry = lookup.byLowerName[string.lower(itemName)]
+    end
+    if not entry then return nil end
+    return entry, lookup.specLabel, lookup.modeLabel, lookup.bracketLabel, lookup.mode
 end
 
 local function GetItemPreviewIcon(itemID, fallbackIcon)
@@ -3199,6 +3294,9 @@ scEvents:SetScript("OnEvent", function(self, event, arg1)
         pcall(function() SC:AttachCharacterButton() end)
         pcall(function() SC:AttachCharacterStatsDoubleClickZone() end)
         SchedulePvPBisEligibilityCheck(3.5)
+        if NS and NS.BagRouter and type(NS.BagRouter.ScheduleBagBiSOverlayRefresh) == "function" then
+            NS.BagRouter:ScheduleBagBiSOverlayRefresh()
+        end
     elseif event == "PLAYER_PVP_RANK_CHANGED" or event == "CURRENCY_DISPLAY_UPDATE" or event == "HONOR_XP_UPDATE" then
         SchedulePvPBisEligibilityCheck(2.0)
         ScheduleLazyStatCapsRefresh()

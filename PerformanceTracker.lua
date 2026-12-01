@@ -36,6 +36,8 @@ PT.session = {
     quests = 0,
     activeSec = 0,
     afkSec = 0,
+    matsCopper = 0,
+    matsItems = 0,
 }
 
 local lastXP = nil
@@ -103,8 +105,9 @@ local HUD_COUNTER_DEFS = {
     { id = "gold_loot",  label = "Loot Gold",    short = "Loot",   metric = "gold",   defaultOn = false, defX = -18, defY = -216 },
     { id = "gold_quest", label = "Quest Gold",   short = "Qst G",  metric = "gold",   defaultOn = false, defX = -18, defY = -248 },
     { id = "gold_trade", label = "Trade Gold",   short = "Trade",  metric = "gold",   defaultOn = false, defX = -18, defY = -280 },
-    { id = "quests_hr",  label = "Quests / hr",  short = "Qst/hr", metric = "quests", defaultOn = true,  defX = -18, defY = -312 },
-    { id = "afk_time",   label = "AFK / Idle %", short = "Idle",   metric = "time",   defaultOn = true,  defX = -18, defY = -344 },
+    { id = "quests_hr",  label = "Quests / hr",   short = "Qst/hr", metric = "quests", defaultOn = true,  defX = -18, defY = -312 },
+    { id = "afk_time",   label = "AFK / Idle %",  short = "Idle",   metric = "time",   defaultOn = true,  defX = -18, defY = -344 },
+    { id = "mats_val",   label = "Gathered Mats", short = "Mats",   metric = "gold",   defaultOn = false, defX = -18, defY = -376 },
 }
 
 local HUD_DEF_BY_ID = {}
@@ -473,6 +476,12 @@ function PT:EnsureDB()
     end
     if type(db.hud.topPos) ~= "table" then db.hud.topPos = nil end
     if type(db.hud.sidePos) ~= "table" then db.hud.sidePos = nil end
+    -- FU-019: Persisted gathered reagent/material valuation ledger across sessions & /reload
+    if type(db.gathered) ~= "table" then db.gathered = {} end
+    if type(db.gathered.totalCopper) ~= "number" then db.gathered.totalCopper = 0 end
+    if type(db.gathered.totalItems) ~= "number" then db.gathered.totalItems = 0 end
+    if type(db.gathered.byChar) ~= "table" then db.gathered.byChar = {} end
+    if type(db.gathered.byItem) ~= "table" then db.gathered.byItem = {} end
     if type(db.hud.counters) ~= "table" then db.hud.counters = {} end
     for _, def in ipairs(HUD_COUNTER_DEFS) do
         if type(db.hud.counters[def.id]) ~= "table" then
@@ -1187,6 +1196,16 @@ local function FormatHUDCounterText(counterId, scope, isMinimized, isStarred)
             accentOverride = { 0.26, 0.94, 0.56, 1.0 }
         end
         valueStr = string.format("%s%s (%d%%)|r", col, FormatDuration(afk), pct)
+    elseif counterId == "mats_val" then
+        local db = PT:EnsureDB()
+        local gCopper = 0
+        if scope == "account" then
+            gCopper = tonumber(db.gathered.totalCopper) or 0
+        else
+            local cRec = db.gathered.byChar[curKey]
+            gCopper = (type(cRec) == "table" and tonumber(cRec.totalCopper)) or 0
+        end
+        valueStr = "|cff44f08e" .. FormatCompactGold(gCopper, false) .. "|r"
     end
 
     local line
@@ -2070,7 +2089,7 @@ function PT:OpenHUDManager()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEnginePerfHUDManagerFrame", UIParent, template)
-        f:SetSize(468, 404)
+        f:SetSize(468, 432)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(155)
@@ -2263,7 +2282,7 @@ function PT:OpenHUDManager()
         local allOnBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         allOnBtn:SetSize(74, 22)
         allOnBtn:SetPoint("BOTTOMLEFT", 14, 14)
-        FitBtnText(allOnBtn, "All 8")
+        FitBtnText(allOnBtn, "All 9")
         allOnBtn:SetScript("OnClick", function()
             db.hud.enabled = true
             db.hud.collapsed = false
@@ -3488,8 +3507,154 @@ function PT:RefreshPerformanceMatrix()
 
     local tfName = tf
     for _, d in ipairs(TIMEFRAMES) do if d.key == tf then tfName = d.label break end end
+    local matTotalC = tonumber(db.gathered and db.gathered.totalCopper) or 0
+    local matTotalN = tonumber(db.gathered and db.gathered.totalItems) or 0
     f.subtitle:SetText(string.format("Timeframe: |cfff5a623%s|r  •  %d Tracked Character(s)  •  Click any row/cell for Graph Popup drill-down.", tfName, #chars))
-    f.footTxt:SetText(string.format("Account Earned: %s  •  Active: %s", FormatCompactGold(acctSum.gTotal, true), FormatDuration(acctSum.activeSec)))
+    f.footTxt:SetText(string.format("Account Earned: %s  •  Gathered Mats: |cff44f08e%s|r (%d)  •  Active: %s",
+        FormatCompactGold(acctSum.gTotal, true), FormatCompactGold(matTotalC, false), matTotalN, FormatDuration(acctSum.activeSec)))
+end
+
+-- ============================================================
+-- FU-019: GATHERED REAGENT / MATERIAL VALUE TRACKER (Persisted across /reload)
+-- ============================================================
+local function IsGatheredMaterialItem(itemLink, itemID)
+    if not itemLink and not itemID then return false, nil, 0 end
+    local itemName, _, _, _, _, itemType, itemSubType, _, _, _, sellPrice, classID = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+    if C and type(C.GetItemInfo) == "function" then
+        itemName, _, _, _, _, itemType, itemSubType, _, _, _, sellPrice, classID = C.GetItemInfo(itemLink or itemID)
+    end
+    if classID == nil and C and type(C.GetItemInfoInstant) == "function" then
+        local _, instType, instSub, _, _, instClassID = C.GetItemInfoInstant(itemLink or itemID)
+        itemType = itemType or instType
+        itemSubType = itemSubType or instSub
+        classID = instClassID
+    end
+    itemName = itemName or (C and C.ExtractItemName and C.ExtractItemName(itemLink)) or ""
+    local tradeGoodsClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7
+    local reagentClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Reagent) or 5
+    local isMat = (classID == tradeGoodsClassID) or (classID == reagentClassID)
+        or (itemType == "Trade Goods") or (itemType == "Reagent")
+    if not isMat and itemName ~= "" then
+        local low = string.lower(itemName)
+        if string.find(low, " ore", 1, true) or string.find(low, " stone", 1, true)
+            or string.find(low, " leather", 1, true) or string.find(low, " hide", 1, true)
+            or string.find(low, " cloth", 1, true) or string.find(low, " dust", 1, true)
+            or string.find(low, " essence", 1, true) or string.find(low, " shard", 1, true)
+            or string.find(low, "lotus", 1, true) or string.find(low, "leaf", 1, true)
+            or string.find(low, "weed", 1, true) or string.find(low, "bloom", 1, true)
+            or string.find(low, "bar", 1, true) or string.find(low, "scale", 1, true) then
+            isMat = true
+        end
+    end
+    return isMat, itemName, tonumber(sellPrice) or 0
+end
+
+local function HandleGatheredLootMessage(msg)
+    if type(msg) ~= "string" or msg == "" then return end
+    if C and type(C.IsSecret) == "function" and C.IsSecret(msg) then return end
+    -- Only count items received by the local player (ignore party/raid member loot lines)
+    local isSelfLoot = (string.find(msg, "You receive loot:", 1, true) ~= nil)
+        or (string.find(msg, "You receive item:", 1, true) ~= nil)
+    if not isSelfLoot then return end
+
+    local itemLink = string.match(msg, "(|c%x+|Hitem:[^|]+|h%[[^%]]+%]|h|r)")
+        or string.match(msg, "(|Hitem:[^|]+|h%[[^%]]+%]|h)")
+    if not itemLink then return end
+    local itemID = (C and C.ExtractItemID) and C.ExtractItemID(itemLink) or tonumber(string.match(itemLink, "item:(%d+)"))
+    if not itemID or itemID <= 0 then return end
+
+    local isMat, itemName, sellPrice = IsGatheredMaterialItem(itemLink, itemID)
+    if not isMat then return end
+
+    local qty = tonumber(string.match(msg, "|h|r%s*x(%d+)")) or tonumber(string.match(msg, "|h%s*x(%d+)")) or 1
+    if qty < 1 then qty = 1 end
+
+    local unitCopper = 0
+    local priceSource = "vendor"
+    if C and type(C.GetAuctionatorItemPrice) == "function" then
+        local aucP, _, hasScan = C.GetAuctionatorItemPrice(itemID, itemLink)
+        if hasScan and type(aucP) == "number" and aucP > 0 then
+            unitCopper = aucP
+            priceSource = "auctionator"
+        end
+    end
+    if unitCopper <= 0 then
+        unitCopper = sellPrice or 0
+    end
+    local deltaCopper = math.floor((unitCopper * qty) + 0.5)
+
+    local db = PT:EnsureDB()
+    local _, curKey = PT:GetOrCreateCurrentCharRecord()
+    PT.session.matsCopper = (PT.session.matsCopper or 0) + deltaCopper
+    PT.session.matsItems = (PT.session.matsItems or 0) + qty
+
+    db.gathered.totalCopper = (tonumber(db.gathered.totalCopper) or 0) + deltaCopper
+    db.gathered.totalItems = (tonumber(db.gathered.totalItems) or 0) + qty
+
+    if curKey then
+        if type(db.gathered.byChar[curKey]) ~= "table" then
+            db.gathered.byChar[curKey] = { totalCopper = 0, totalItems = 0 }
+        end
+        db.gathered.byChar[curKey].totalCopper = (tonumber(db.gathered.byChar[curKey].totalCopper) or 0) + deltaCopper
+        db.gathered.byChar[curKey].totalItems = (tonumber(db.gathered.byChar[curKey].totalItems) or 0) + qty
+    end
+
+    local idKey = tostring(itemID)
+    local rec = db.gathered.byItem[idKey]
+    if type(rec) ~= "table" then
+        rec = { name = itemName or ("Item " .. idKey), qty = 0, copper = 0, source = priceSource }
+        db.gathered.byItem[idKey] = rec
+    end
+    rec.name = (itemName and itemName ~= "") and itemName or rec.name
+    rec.qty = (tonumber(rec.qty) or 0) + qty
+    rec.copper = (tonumber(rec.copper) or 0) + deltaCopper
+    rec.source = priceSource
+    rec.updatedAt = SafeNow()
+
+    PT:RefreshAllHUDCounters(false)
+    if PT.matrixFrame and PT.matrixFrame.IsShown and PT.matrixFrame:IsShown() then
+        PT:RefreshPerformanceMatrix()
+    end
+end
+
+function PT:GetGatheredMatsSummary(scope)
+    local db = PT:EnsureDB()
+    local _, curKey = PT:GetOrCreateCurrentCharRecord()
+    if scope == "char" and curKey and type(db.gathered.byChar[curKey]) == "table" then
+        return {
+            totalCopper = tonumber(db.gathered.byChar[curKey].totalCopper) or 0,
+            totalItems = tonumber(db.gathered.byChar[curKey].totalItems) or 0,
+            sessionCopper = PT.session.matsCopper or 0,
+            sessionItems = PT.session.matsItems or 0,
+        }
+    end
+    return {
+        totalCopper = tonumber(db.gathered.totalCopper) or 0,
+        totalItems = tonumber(db.gathered.totalItems) or 0,
+        sessionCopper = PT.session.matsCopper or 0,
+        sessionItems = PT.session.matsItems or 0,
+    }
+end
+
+function PT:PrintGatheredMatsSummary()
+    local acct = PT:GetGatheredMatsSummary("account")
+    local ch = PT:GetGatheredMatsSummary("char")
+    NS:Print(string.format("|cff00aeffGathered Reagents & Materials:|r Session: |cff44f08e%s|r (%d items) • Char Lifetime: |cfff5a623%s|r (%d) • Account Lifetime: |cfff5a623%s|r (%d)",
+        FormatCompactGold(acct.sessionCopper, false), acct.sessionItems,
+        FormatCompactGold(ch.totalCopper, false), ch.totalItems,
+        FormatCompactGold(acct.totalCopper, false), acct.totalItems))
+end
+
+function PT:ResetGatheredMats()
+    local db = PT:EnsureDB()
+    db.gathered = { totalCopper = 0, totalItems = 0, byChar = {}, byItem = {} }
+    PT.session.matsCopper = 0
+    PT.session.matsItems = 0
+    PT:RefreshAllHUDCounters(false)
+    if PT.matrixFrame and PT.matrixFrame.IsShown and PT.matrixFrame:IsShown() then
+        PT:RefreshPerformanceMatrix()
+    end
+    NS:Print("|cff00ff88Gathered reagent/material value ledger reset.|r")
 end
 
 -- ============================================================
@@ -3509,6 +3674,9 @@ local function OnPerfEvent(_, event, arg1, arg2, arg3)
         HandleMoneyDelta()
     elseif event == "QUEST_TURNED_IN" then
         HandleQuestTurnedIn(arg1, arg2, arg3)
+    elseif event == "CHAT_MSG_LOOT" then
+        HandleGatheredLootMessage(arg1)
+        MarkPlayerActive()
     elseif event == "CHAT_MSG_MONEY" then
         local cAmt = ParseCopperFromMoneyChat(arg1)
         if cAmt > 0 then
@@ -3587,6 +3755,7 @@ local function InitPerfEvents()
         "PLAYER_LEVEL_UP",
         "PLAYER_MONEY",
         "QUEST_TURNED_IN",
+        "CHAT_MSG_LOOT",
         "CHAT_MSG_MONEY",
         "CHAT_MSG_SYSTEM",
         "AUCTION_HOUSE_SHOW",
@@ -3683,6 +3852,10 @@ function PT:HandleSlashCommand(rawArgs)
         PT:OpenGraphPopup("gold", "account", nil, true)
     elseif sub == "xp" or sub == "gold" or sub == "quests" or sub == "time" then
         PT:OpenGraphPopup(sub, "account", nil, false)
+    elseif sub == "mats" or sub == "materials" or sub == "reagents" then
+        PT:PrintGatheredMatsSummary()
+    elseif sub == "mats reset" or sub == "resetmats" then
+        PT:ResetGatheredMats()
     else
         PT:TogglePerformanceMatrix()
     end

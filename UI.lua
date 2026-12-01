@@ -46,8 +46,9 @@ local function PrintHelp()
     NS:Print("|cffffd100/he mastermatrix|r [prof] - Open Master Profession Completionism Matrix (Vendors + Trainers + Quests + Drops)")
     NS:Print("|cffffd100/he books|r [prof] - Open Profession Book & Manual Recipes Matrix")
     NS:Print("|cffffd100/he drops|r [prof] - Open World Drop Recipes & Books Matrix (all professions, search & learned filter)")
+    NS:Print("|cffffd100/he resale|r - Open Auctionator-Backed BoE Recipe Resale Matrix (est. profit, listed count & click-to-pin)")
     NS:Print("|cffffd100/he perf|r [hud|hudconfig|graph|deep|lock|xp|gold|quests|time] - Open Performance Matrix, Running Graph, or FPS-style HUD Counters")
-    NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagstatus|r) - Open Bag Upgrade Priority Matrix (Phase bar-graph view)")
+    NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagsources|r) - Open Bag Upgrade Priority Matrix or Verified Bag Sources Pop-Up")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r - Sort bank or bag containers")
     NS:Print("|cffffd100/hordebank|r (or |cffffd100/he ledger|r) - Open standalone Account Wealth Ledger pop-up window")
@@ -271,10 +272,22 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             local sub = string.lower(C.Trim(rest or ""))
             if sub == "chat" or sub == "print" then
                 if NS.BagRouter and NS.BagRouter.PrintBagStatus then NS.BagRouter:PrintBagStatus() end
+            elseif sub == "sources" or sub == "source" then
+                if NS.BagRouter and NS.BagRouter.OpenBagSourcesPopup then NS.BagRouter:OpenBagSourcesPopup() end
             elseif NS.BagRouter and NS.BagRouter.ToggleBagPriorityMatrix then
                 NS.BagRouter:ToggleBagPriorityMatrix()
             elseif NS.BagRouter and NS.BagRouter.PrintBagStatus then
                 NS.BagRouter:PrintBagStatus()
+            end
+        elseif cmd == "bagsources" or cmd == "bagsource" then
+            if NS.BagRouter and NS.BagRouter.OpenBagSourcesPopup then
+                NS.BagRouter:OpenBagSourcesPopup()
+            end
+        elseif cmd == "resale" or cmd == "boeresale" or cmd == "reciperesale" then
+            if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenBoEResaleMatrix then
+                NS.ProfessionMatrices:OpenBoEResaleMatrix()
+            else
+                NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
             end
         elseif cmd == "boe" or cmd == "boes" then
             NS.MailRouter:StageBoEsOnly()
@@ -1450,7 +1463,7 @@ function NS:OpenMatricesHub()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
-        f:SetSize(486, 626)
+        f:SetSize(486, 678)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(132)
@@ -1560,6 +1573,16 @@ function NS:OpenMatricesHub()
                 fn    = function()
                     if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenWorldDropMatrix then
                         NS.ProfessionMatrices:OpenWorldDropMatrix()
+                    end
+                end,
+            },
+            {
+                title = "BoE Recipe Resale Matrix (Auctionator)",
+                desc  = "BoE vendor recipes with Auctionator profit, last listed count & click-to-pin.",
+                btn   = "Open Resale",
+                fn    = function()
+                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenBoEResaleMatrix then
+                        NS.ProfessionMatrices:OpenBoEResaleMatrix()
                     end
                 end,
             },

@@ -664,25 +664,244 @@ GD.SPECS = {
     },
 }
 
+-- ============================================================
+-- FU-021: NATIVE SLASH-COMMAND ROTATION GUIDANCE (WoW: Forever 1.60.1)
+-- Strictly native Blizzard slash commands only (zero dynamic script execution).
+-- ============================================================
+GD.ROTATIONS = {
+    WARRIOR_ARMS = {
+        priority = "1. Keep Battle Shout active and open with Charge -> Rend (if leveling) / Sweeping Strikes (2+ targets).\n2. Mortal Strike on cooldown -> Whirlwind (when Berserker Stance rage allows) -> Overpower on dodge procs.\n3. Dump excess rage (>60) with Heroic Strike or Cleave; use Execute below 20% HP.",
+        macro = {
+            title = "Arms Rotation Opener (Native Slash)",
+            body = "#showtooltip Mortal Strike\n/startattack\n/castsequence reset=combat/target/6 Mortal Strike, Whirlwind, Heroic Strike",
+        },
+    },
+    WARRIOR_FURY = {
+        priority = "1. Maintain Battle Shout; use Death Wish / Recklessness on burn windows.\n2. Bloodthirst on cooldown -> Whirlwind on cooldown -> Overpower / Execute (<20% HP).\n3. Queue Heroic Strike (or Cleave on 2+ targets) when above 55 rage to keep Flurry uptime maxed.",
+        macro = {
+            title = "Fury Rotation Sequence (Native Slash)",
+            body = "#showtooltip Bloodthirst\n/startattack\n/castsequence reset=combat/target/6 Bloodthirst, Whirlwind, Bloodthirst, Heroic Strike",
+        },
+    },
+    WARRIOR_PROT = {
+        priority = "1. Keep Defensive Stance & Shield Block up against heavy melee bosses; pull with Bloodrage / Shield Slam.\n2. Priority: Shield Slam > Revenge (proc) > Sunder Armor (maintain 5 stacks) > Demo Shout / Thunder Clap.\n3. Spend excess rage (>45) on Heroic Strike without starving Shield Block.",
+        macro = {
+            title = "Prot Threat Sequence (Native Slash)",
+            body = "#showtooltip Shield Slam\n/startattack\n/castsequence reset=combat/target/6 Shield Slam, Revenge, Sunder Armor, Sunder Armor",
+        },
+    },
+    PALADIN_PROT = {
+        priority = "1. Keep Righteous Fury and Sanctuary/Kings active; maintain Seal of Wisdom or Righteousness.\n2. Keep Holy Shield active on cooldown -> Consecration (Rank 1 for mana efficiency, max rank for snap AoE) -> Judgement.\n3. Use Exorcism on Undead/Demons and Hammer of Justice / Divine Shield defensively.",
+        macro = {
+            title = "Prot Paladin Rotation (Native Slash)",
+            body = "#showtooltip Holy Shield\n/startattack\n/castsequence reset=combat/target/8 Holy Shield, Judgement, Consecration, Seal of Righteousness",
+        },
+    },
+    PALADIN_RET = {
+        priority = "1. Maintain Seal of Command (or Seal of the Crusader on long boss fights) and Blessing of Might.\n2. Opener: Seal of Command -> Judgement -> Re-seal immediately -> Consecration (if mana allows).\n3. Use Hammer of Wrath below 20% HP and Exorcism vs Undead/Demons.",
+        macro = {
+            title = "Retribution Seal/Judge Rotation (Native Slash)",
+            body = "#showtooltip Seal of Command\n/startattack\n/castsequence reset=combat/target/8 Seal of Command, Judgement, Seal of Command",
+        },
+    },
+    PALADIN_HOLY = {
+        priority = "1. Keep Blessing of Wisdom / Light active; Judge Light or Wisdom on bosses when safe.\n2. Tank sustain: Flash of Light (downranked or max rank) for steady triage; Holy Light + Divine Favor for spike damage.\n3. Use Holy Shock for instant movement saves and Cleanse magic/poison/disease immediately.",
+        macro = {
+            title = "Holy Triage Sequence (Native Slash)",
+            body = "#showtooltip Flash of Light\n/cast [@mouseover,help,nodead][help,nodead][@player] Flash of Light",
+        },
+    },
+    HUNTER_ALL = {
+        priority = "1. Open with Hunter's Mark -> send Pet -> Serpent Sting (solo/trash) -> weave Aimed Shot / Multi-Shot between Auto Shots.\n2. Never clip Auto Shot timers; use Rapid Fire + Bestial Wrath (BM) on cooldown.\n3. Feign Death early to drop threat and weave Aspect of the Hawk / Viper/Cheetah cleanly.",
+        macro = {
+            title = "Hunter Mark + Pet + Shot Opener (Native Slash)",
+            body = "#showtooltip Auto Shot\n/petattack\n/castsequence reset=combat/target/8 Hunter's Mark, Serpent Sting, Arcane Shot",
+        },
+    },
+    ROGUE_ALL = {
+        priority = "1. Open from Stealth (Cheap Shot / Ambush / Garrote) -> keep Slice and Dice active at 100% uptime.\n2. Build combo points with Sinister Strike (Combat) or Backstab (Dagger) -> dump 5 CP into Eviscerate or Rupture.\n3. Pair Blade Flurry + Adrenaline Rush on cleave/boss windows and Kick dangerous casts.",
+        macro = {
+            title = "Rogue Builder & Finisher (Native Slash)",
+            body = "#showtooltip Sinister Strike\n/startattack\n/castsequence reset=combat/target/6 Sinister Strike, Sinister Strike, Slice and Dice",
+        },
+    },
+    PRIEST_SHADOW = {
+        priority = "1. Maintain Shadowform & Inner Fire; open with Vampiric Embrace -> Shadow Word: Pain -> Mind Blast.\n2. Channel Mind Flay between Mind Blast cooldowns without clipping ticks.\n3. Refresh Shadow Word: Pain immediately on expiry and Wand/Dispersion when conserving mana.",
+        macro = {
+            title = "Shadow Priest Opener (Native Slash)",
+            body = "#showtooltip Shadow Word: Pain\n/castsequence reset=combat/target/10 Shadow Word: Pain, Mind Blast, Mind Flay, Mind Flay",
+        },
+    },
+    PRIEST_HEAL = {
+        priority = "1. Pre-shield / Renew the active tank and maintain Power Word: Fortitude + Divine Spirit.\n2. Primary efficiency: Heal / Greater Heal (rank-matched to damage) + Flash Heal for emergencies.\n3. Use Inner Focus with Prayer of Healing or Greater Heal and Dispel Magic promptly.",
+        macro = {
+            title = "Mouseover Heal Rotation (Native Slash)",
+            body = "#showtooltip Flash Heal\n/cast [@mouseover,help,nodead][help,nodead][@player] Flash Heal",
+        },
+    },
+    SHAMAN_ENH = {
+        priority = "1. Keep Windfury Weapon (or Rockbiter early) and Lightning Shield active; drop Strength of Earth + Windfury/Grace of Air Totems.\n2. Priority: Stormstrike on cooldown -> Earth Shock (Rank 1 interrupt or max rank with Stormstrike debuff) -> Flame Shock.\n3. Maintain Water/Mana Spring totem or weave Lesser Healing Wave between pulls.",
+        macro = {
+            title = "Enhancement Melee Rotation (Native Slash)",
+            body = "#showtooltip Stormstrike\n/startattack\n/castsequence reset=combat/target/8 Stormstrike, Earth Shock, Lightning Shield",
+        },
+    },
+    SHAMAN_ELE = {
+        priority = "1. Drop Searing Totem / Mana Spring Totem and maintain Lightning Shield.\n2. Cast Lightning Bolt as primary filler -> Chain Lightning on cooldown (paired with Elemental Mastery for burst).\n3. Finish low-HP targets or interrupt casts with Earth Shock.",
+        macro = {
+            title = "Elemental Cast Sequence (Native Slash)",
+            body = "#showtooltip Lightning Bolt\n/castsequence reset=combat/target/6 Flame Shock, Lightning Bolt, Lightning Bolt, Chain Lightning",
+        },
+    },
+    SHAMAN_RESTO = {
+        priority = "1. Maintain Mana Tide / Mana Spring and Windfury/Tranquil Air totems for your party.\n2. Chain Heal (Rank 1 / Rank 3) for multi-target raid healing; Healing Wave / Lesser Healing Wave for tank spikes.\n3. Pair Nature's Swiftness + max-rank Healing Wave for instant saves.",
+        macro = {
+            title = "Mouseover Chain Heal (Native Slash)",
+            body = "#showtooltip Chain Heal\n/cast [@mouseover,help,nodead][help,nodead][@player] Chain Heal",
+        },
+    },
+    MAGE_FROST = {
+        priority = "1. Maintain Ice Armor / Mage Armor and Arcane Intellect.\n2. Single-target: Frostbolt spam -> Fire Blast / Cone of Cold for instant finishers; use Cold Snap + Icy Veins/Ice Barrier defensively.\n3. AoE: Frost Nova -> Blink/step back -> Blizzard (with Improved Blizzard chill).",
+        macro = {
+            title = "Frost Rotation Sequence (Native Slash)",
+            body = "#showtooltip Frostbolt\n/castsequence reset=combat/target/6 Frostbolt, Frostbolt, Frostbolt, Fire Blast",
+        },
+    },
+    MAGE_FIRE = {
+        priority = "1. Maintain Molten/Mage Armor and keep Scorch (Improved Scorch 5x Fire Vulnerability) rolling on bosses.\n2. Core: Fireball spam -> Fire Blast on movement -> Combustion on crit burn windows.\n3. Use Blast Wave / Flamestrike on clustered packs and Counterspell casters.",
+        macro = {
+            title = "Fire Rotation Sequence (Native Slash)",
+            body = "#showtooltip Fireball\n/castsequence reset=combat/target/8 Scorch, Fireball, Fireball, Fire Blast",
+        },
+    },
+    WARLOCK_AFF = {
+        priority = "1. Send Pet -> apply Curse of Agony (or Elements/Shadow in raids) -> Corruption -> Siphon Life -> Immolate.\n2. Filler: Drain Life (drain-tanking) or Shadow Bolt (on Nightfall procs / raid DPS); Life Tap whenever mana dips.\n3. Finish low-HP mobs with Drain Soul (for Soul Shards) or Wand.",
+        macro = {
+            title = "Affliction DoT Opener (Native Slash)",
+            body = "#showtooltip Corruption\n/petattack\n/castsequence reset=combat/target/12 Curse of Agony, Corruption, Siphon Life, Drain Life",
+        },
+    },
+    WARLOCK_DESTRO = {
+        priority = "1. Maintain Demon Armor / Fel Armor and active Raid Curse; keep Immolate up for Conflagrate.\n2. Core: Shadow Bolt (or Incinerate/Searing Pain) -> Shadowburn finisher -> Conflagrate on cooldown.\n3. Use Life Tap during movement and Soulshatter / Death Coil if threat spikes.",
+        macro = {
+            title = "Destruction Rotation Opener (Native Slash)",
+            body = "#showtooltip Shadow Bolt\n/petattack\n/castsequence reset=combat/target/10 Immolate, Corruption, Shadow Bolt, Shadow Bolt",
+        },
+    },
+    DRUID_FERAL = {
+        priority = "1. Cat DPS: Maintain Faerie Fire (Feral) -> open with Ravage/Shred -> keep Tiger's Fury / Rip / Ferocious Bite rolling.\n2. Bear Tank: Keep Demoralizing Roar + Faerie Fire up -> Maul / Swipe -> Bash & Feral Charge for control.\n3. Shift out cleanly between pulls to Rejuvenation/Regrowth for zero downtime.",
+        macro = {
+            title = "Feral Cat Opener (Native Slash)",
+            body = "#showtooltip Claw\n/startattack\n/castsequence reset=combat/target/6 Faerie Fire (Feral), Claw, Claw, Ferocious Bite",
+        },
+    },
+    DRUID_BALANCE = {
+        priority = "1. Maintain Moonkin Form, Mark of the Wild, and Faerie Fire on priority targets.\n2. Open with Starfire -> Moonfire -> Wrath / Starfire weave (respecting Arcane/Nature resists).\n3. Use Innervate early on long boss fights and Hurricane on AoE packs.",
+        macro = {
+            title = "Balance Cast Sequence (Native Slash)",
+            body = "#showtooltip Moonfire\n/castsequence reset=combat/target/8 Moonfire, Wrath, Wrath, Starfire",
+        },
+    },
+    DRUID_RESTO = {
+        priority = "1. Keep Mark of the Wild & Thorns on tank; roll Rejuvenation / Regrowth on active damage targets.\n2. Primary throughput: Healing Touch (downranked to match damage) + Swiftmend / Nature's Swiftness for spikes.\n3. Use Innervate proactively and Abolish Poison / Remove Curse immediately.",
+        macro = {
+            title = "Mouseover Rejuvenation (Native Slash)",
+            body = "#showtooltip Rejuvenation\n/cast [@mouseover,help,nodead][help,nodead][@player] Rejuvenation",
+        },
+    },
+}
+
+function GD:GetSpecRotation(classToken, build)
+    local cls = string.upper(tostring(classToken or ""))
+    if cls == "" and type(UnitClass) == "function" then
+        local ok, _, tok = pcall(UnitClass, "player")
+        if ok and type(tok) == "string" then cls = string.upper(tok) end
+    end
+    local blob = string.lower(
+        tostring(type(build) == "table" and build.id or "") .. " " ..
+        tostring(type(build) == "table" and build.label or "") .. " " ..
+        tostring(type(build) == "table" and build.role or "")
+    )
+
+    if cls == "WARRIOR" then
+        if string.find(blob, "prot", 1, true) or string.find(blob, "tank", 1, true) then return GD.ROTATIONS.WARRIOR_PROT end
+        if string.find(blob, "fury", 1, true) then return GD.ROTATIONS.WARRIOR_FURY end
+        return GD.ROTATIONS.WARRIOR_ARMS
+    elseif cls == "PALADIN" then
+        if string.find(blob, "holy", 1, true) or string.find(blob, "heal", 1, true) then return GD.ROTATIONS.PALADIN_HOLY end
+        if string.find(blob, "prot", 1, true) or string.find(blob, "tank", 1, true) then return GD.ROTATIONS.PALADIN_PROT end
+        return GD.ROTATIONS.PALADIN_RET
+    elseif cls == "HUNTER" then
+        return GD.ROTATIONS.HUNTER_ALL
+    elseif cls == "ROGUE" then
+        return GD.ROTATIONS.ROGUE_ALL
+    elseif cls == "PRIEST" then
+        if string.find(blob, "shadow", 1, true) or string.find(blob, "dps", 1, true) or string.find(blob, "level", 1, true) then
+            return GD.ROTATIONS.PRIEST_SHADOW
+        end
+        return GD.ROTATIONS.PRIEST_HEAL
+    elseif cls == "SHAMAN" then
+        if string.find(blob, "resto", 1, true) or string.find(blob, "heal", 1, true) then return GD.ROTATIONS.SHAMAN_RESTO end
+        if string.find(blob, "ele", 1, true) then return GD.ROTATIONS.SHAMAN_ELE end
+        return GD.ROTATIONS.SHAMAN_ENH
+    elseif cls == "MAGE" then
+        if string.find(blob, "fire", 1, true) then return GD.ROTATIONS.MAGE_FIRE end
+        return GD.ROTATIONS.MAGE_FROST
+    elseif cls == "WARLOCK" then
+        if string.find(blob, "destro", 1, true) or string.find(blob, "ruin", 1, true) then return GD.ROTATIONS.WARLOCK_DESTRO end
+        return GD.ROTATIONS.WARLOCK_AFF
+    elseif cls == "DRUID" then
+        if string.find(blob, "resto", 1, true) or string.find(blob, "heal", 1, true) then return GD.ROTATIONS.DRUID_RESTO end
+        if string.find(blob, "bal", 1, true) or string.find(blob, "moonkin", 1, true) then return GD.ROTATIONS.DRUID_BALANCE end
+        return GD.ROTATIONS.DRUID_FERAL
+    end
+
+    return {
+        priority = "1. Maintain core class buffs and open with your primary threat/damage ability.\n2. Keep highest-priority cooldowns on rotation without overcapping resource.\n3. Use class utility (interrupts, dispels, defensives) proactively.",
+        macro = {
+            title = "Start Attack Opener (Native Slash)",
+            body = "/startattack",
+        },
+    }
+end
+
 function GD:GetSpecGuide(classToken, build)
     local b = build
     if not b and NS.TalentAdvisor and NS.TalentAdvisor.GetSelectedBuild then
         b = NS.TalentAdvisor:GetSelectedBuild()
     end
     local entry = b and ((b.id and GD.SPECS[b.id]) or (b.baseBuildId and GD.SPECS[b.baseBuildId])) or nil
+    local rot = GD:GetSpecRotation(classToken, b)
+
+    local combinedMacros = {}
+    if type(rot) == "table" and type(rot.macro) == "table" then
+        table.insert(combinedMacros, rot.macro)
+    end
+    if entry and type(entry.macros) == "table" then
+        for _, m in ipairs(entry.macros) do
+            table.insert(combinedMacros, m)
+        end
+    end
+    if #combinedMacros == 0 then
+        table.insert(combinedMacros, { title = "Start Attack Opener", body = "/startattack" })
+    end
+
     if entry then
-        return entry, b
+        return {
+            summary = entry.summary,
+            tierNotes = entry.tierNotes,
+            statNotes = entry.statNotes,
+            gearNotes = entry.gearNotes,
+            rotation = entry.rotation or (rot and rot.priority) or "",
+            macros = combinedMacros,
+        }, b
     end
     return {
         summary = "WoW Forever (Interface 16001) spec pre-load configured via WOWEngine Talent Advisor.",
         tierNotes = "Follow the gold NEXT highlight in your Talent Tree (press N) — WOWEngine validates every tier gate ((row - 1) * 5) and prerequisite live.",
         statNotes = (b and b.priority) or "Follow class Hit/Defense caps before stacking primary throughput stats.",
         gearNotes = (b and b.weapon) or "Equip your strongest level-appropriate class weapon and armor pieces.",
-        macros = {
-            {
-                title = "Start Attack Opener",
-                body = "/startattack",
-            },
-        },
+        rotation = (rot and rot.priority) or "",
+        macros = combinedMacros,
     }, b
 end

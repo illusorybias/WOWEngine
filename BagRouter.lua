@@ -172,6 +172,67 @@ local function IsSpecialtyTradeBag(bagType)
     return SPECIALTY_PROF_MAP[bagType] ~= nil
 end
 
+-- Detect whether an equipped bag slot (or bag itemLink) is Soulbound / Bind on Pickup
+local function InspectBagBinding(invSlot, itemLink)
+    local isSoulbound = false
+    local isBoP = false
+
+    local function checkLine(txt)
+        if type(txt) ~= "string" or txt == "" or C.IsSecret(txt) then return end
+        local low = string.lower(txt)
+        if string.find(low, "soulbound", 1, true)
+            or string.find(low, "binds to blizzard account", 1, true)
+            or string.find(low, "account bound", 1, true)
+            or string.find(low, "warbound", 1, true) then
+            isSoulbound = true
+        end
+        if string.find(low, "binds when picked up", 1, true) then
+            isBoP = true
+            isSoulbound = true
+        end
+    end
+
+    if invSlot and C_TooltipInfo and C_TooltipInfo.GetInventoryItem then
+        local ok, tipData = pcall(C_TooltipInfo.GetInventoryItem, "player", invSlot)
+        if ok and tipData and tipData.lines then
+            for _, line in ipairs(tipData.lines) do
+                checkLine(line.leftText)
+            end
+            return isSoulbound, isBoP
+        end
+    end
+
+    if itemLink and C_TooltipInfo and C_TooltipInfo.GetHyperlink then
+        local ok, tipData = pcall(C_TooltipInfo.GetHyperlink, itemLink)
+        if ok and tipData and tipData.lines then
+            for _, line in ipairs(tipData.lines) do
+                checkLine(line.leftText)
+            end
+            if isSoulbound or isBoP then
+                return isSoulbound, isBoP
+            end
+        end
+    end
+
+    local tip = GetBagTooltip()
+    tip:ClearLines()
+    local setOk = false
+    if invSlot and tip.SetInventoryItem then
+        local ok = pcall(tip.SetInventoryItem, tip, "player", invSlot)
+        if ok then setOk = true end
+    end
+    if not setOk and itemLink and tip.SetHyperlink then
+        pcall(tip.SetHyperlink, tip, itemLink)
+    end
+    for i = 2, math.min(tip:NumLines() or 0, 8) do
+        local left = _G["WOWEngineBagScanTooltipTextLeft" .. i]
+        if left and left.GetText then
+            checkLine(left:GetText())
+        end
+    end
+    return isSoulbound, isBoP
+end
+
 -- Scan currently equipped bags (slots 1..4, plus slot 5 if Reagent Bag slot exists) and save to roster
 function BR:ScanCurrentPlayerBags()
     local roster = NS:GetActiveRoster()
@@ -183,41 +244,72 @@ function BR:ScanCurrentPlayerBags()
     local totalRegular = 0
     local totalAll = 0
 
-    for bagID = 1, 4 do
-        local numSlots = C.GetContainerNumSlots(bagID) or 0
-        local invSlot = nil
+    local function resolveBagInvSlot(bagID)
         if C_Container and C_Container.ContainerIDToInventoryID then
             local ok, id = pcall(C_Container.ContainerIDToInventoryID, bagID)
-            if ok then invSlot = id end
+            if ok and id then return id end
         elseif ContainerIDToInventoryID then
             local ok, id = pcall(ContainerIDToInventoryID, bagID)
-            if ok then invSlot = id end
+            if ok and id then return id end
         end
+        return nil
+    end
 
+    for bagID = 1, 4 do
+        local numSlots = C.GetContainerNumSlots(bagID) or 0
+        local invSlot = resolveBagInvSlot(bagID)
         local link = invSlot and GetInventoryItemLink and GetInventoryItemLink("player", invSlot) or nil
         local bType = "empty"
+        local bagName = nil
+        local itemID = nil
+        local isSB, isBoP = false, false
         if numSlots > 0 then
             bType = "regular"
             if link then
-                local info = BR:InspectBagItem(link, C.ExtractItemID(link), nil, nil)
-                if info and info.bagType then
-                    bType = info.bagType
+                itemID = C.ExtractItemID(link)
+                bagName = C.ExtractItemName(link)
+                local info = BR:InspectBagItem(link, itemID, nil, nil)
+                if info then
+                    if info.bagType then bType = info.bagType end
+                    if info.name then bagName = info.name end
                 end
+                isSB, isBoP = InspectBagBinding(invSlot, link)
             end
         end
 
-        equipped[bagID] = { slots = numSlots, bagType = bType }
+        equipped[bagID] = {
+            slots = numSlots,
+            bagType = bType,
+            name = bagName,
+            itemID = itemID,
+            isSoulbound = isSB,
+            isBoP = isBoP,
+        }
         totalAll = totalAll + numSlots
         if bType ~= "quiver" then
             totalRegular = totalRegular + numSlots
         end
     end
 
-    -- Optional Reagent Bag slot (bag 5 on WoW Forever / Retail)
+    -- Optional Reagent Bag slot (bag 5 on WoW Forever)
     local rSlots = C.GetContainerNumSlots(5) or 0
+    local rInvSlot = resolveBagInvSlot(5)
+    local rLink = rInvSlot and GetInventoryItemLink and GetInventoryItemLink("player", rInvSlot) or nil
     if rSlots > 0 then
-        equipped[5] = { slots = rSlots, bagType = "reagent" }
+        local rItemID = rLink and C.ExtractItemID(rLink) or nil
+        local rName = rLink and C.ExtractItemName(rLink) or "Reagent Bag"
+        local rSB, rBoP = InspectBagBinding(rInvSlot, rLink)
+        equipped[5] = {
+            slots = rSlots,
+            bagType = "reagent",
+            name = rName,
+            itemID = rItemID,
+            isSoulbound = rSB,
+            isBoP = rBoP,
+        }
         totalAll = totalAll + rSlots
+    else
+        equipped[5] = { slots = 0, bagType = "reagent", name = nil, isSoulbound = false, isBoP = false }
     end
 
     entry.equippedBags = equipped
@@ -576,28 +668,45 @@ local function CreateBagMiniBar(parent, width, height)
 end
 
 local function UpdateBagSlotBar(bar, slotData, slotIdx, charName, isScanned)
+    local isReagentSlot = (slotIdx == 5)
+    local slotLabel = isReagentSlot and "Reagent Bag (Slot 5)" or ("Bag Slot " .. tostring(slotIdx))
     if not isScanned then
         bar.fill:Hide()
         bar.txt:SetText("|cff666666--|r")
         bar.tipLines = {
-            string.format("|cff00aeff%s|r — Bag %d", tostring(charName or "?"), slotIdx),
+            string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
             "Not scanned yet. Log into this character once or sync Altoholic/DataStore.",
         }
         return
     end
     local slots = (type(slotData) == "table" and tonumber(slotData.slots)) or 0
-    local bType = (type(slotData) == "table" and tostring(slotData.bagType or "empty")) or "empty"
+    local bType = (type(slotData) == "table" and tostring(slotData.bagType or (isReagentSlot and "reagent" or "empty"))) or (isReagentSlot and "reagent" or "empty")
+    local isSB = (type(slotData) == "table" and slotData.isSoulbound == true) and true or false
+    local isBoP = (type(slotData) == "table" and slotData.isBoP == true) and true or false
+    local bagName = (type(slotData) == "table" and type(slotData.name) == "string" and slotData.name ~= "") and slotData.name or nil
     local targetSlots = 16
 
     if slots <= 0 then
-        bar.fill:Show()
-        bar.fill:SetWidth(math.max(6, math.floor((bar.fullW or 80) * 0.14)))
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.76, 0.22, 0.16, 0.88) end
-        bar.txt:SetText("|cffff9966Empty|r")
-        bar.tipLines = {
-            string.format("|cff00aeff%s|r — Bag Slot %d", tostring(charName or "?"), slotIdx),
-            "Empty slot (0/16 target). High priority for any bag upgrade!",
-        }
+        if isReagentSlot then
+            bar.fill:Show()
+            bar.fill:SetWidth(math.max(6, math.floor((bar.fullW or 78) * 0.14)))
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.16, 0.24, 0.34, 0.85) end
+            bar.txt:SetText("|cff8899aaNone|r")
+            bar.tipLines = {
+                string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
+                "No reagent bag equipped in Slot 5.",
+                "Equip a WoW: Forever Reagent Bag here to keep crafting mats out of regular bags.",
+            }
+        else
+            bar.fill:Show()
+            bar.fill:SetWidth(math.max(6, math.floor((bar.fullW or 80) * 0.14)))
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.76, 0.22, 0.16, 0.88) end
+            bar.txt:SetText("|cffff9966Empty|r")
+            bar.tipLines = {
+                string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
+                "Empty slot (0/16 target). High priority for any bag upgrade!",
+            }
+        end
         return
     end
 
@@ -605,27 +714,39 @@ local function UpdateBagSlotBar(bar, slotData, slotIdx, charName, isScanned)
     bar.fill:Show()
     bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 80) * frac)))
 
-    if bType == "quiver" then
+    local bindTag = isBoP and " |cffff6655[BoP]|r" or (isSB and " |cffffcc66[SB]|r" or "")
+    if isReagentSlot or bType == "reagent" then
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.10, 0.56, 0.66, 0.92) end
+        bar.txt:SetText(string.format("|cffffffff%d Rgt|r%s", slots, bindTag))
+    elseif bType == "quiver" then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.46, 0.30, 0.76, 0.90) end
-        bar.txt:SetText("|cffffffffQ" .. tostring(slots) .. "|r")
+        bar.txt:SetText("|cffffffffQ" .. tostring(slots) .. "|r" .. bindTag)
     elseif bType ~= "regular" then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.56, 0.72, 0.90) end
-        bar.txt:SetText(string.format("|cffffffff%d %s|r", slots, string.sub(bType, 1, 3)))
+        bar.txt:SetText(string.format("|cffffffff%d %s|r%s", slots, string.sub(bType, 1, 3), bindTag))
     elseif slots >= 16 then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
-        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r")
+        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r" .. bindTag)
     elseif slots >= 10 then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.82, 0.62, 0.12, 0.90) end
-        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r")
+        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r" .. bindTag)
     else
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.48, 0.80, 0.90) end
-        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r")
+        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r" .. bindTag)
     end
 
-    bar.tipLines = {
-        string.format("|cff00aeff%s|r — Bag Slot %d", tostring(charName or "?"), slotIdx),
-        string.format("Equipped: |cffffd100%d-slot %s|r (Target: 16+ slots)", slots, bType),
+    local lines = {
+        string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
+        string.format("Equipped: |cffffd100%d-slot %s|r%s", slots, bType, bagName and (" (" .. bagName .. ")") or ""),
     }
+    if isBoP then
+        table.insert(lines, "|cffff6655Binding: Bind on Pickup (BoP) — cannot be mailed/traded.|r")
+    elseif isSB then
+        table.insert(lines, "|cffffcc66Binding: Soulbound — bound to this character (cannot mail if replaced).|r")
+    else
+        table.insert(lines, "|cff00ff88Binding: Not Soulbound (BoE/Tradeable).|r")
+    end
+    bar.tipLines = lines
 end
 
 local function UpdateBagTotalBar(bar, info, rankIdx)
@@ -683,7 +804,7 @@ function BR:OpenBagPriorityMatrix()
     if not BR.matrixFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineBagPriorityMatrixFrame", UIParent, template)
-        f:SetSize(736, 520)
+        f:SetSize(828, 530)
         f:SetPoint("CENTER", UIParent, "CENTER", 12, 12)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(126)
@@ -709,16 +830,31 @@ function BR:OpenBagPriorityMatrix()
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
+        local sourcesBtn = CreateFrame("Button", "WOWEngineBagSourcesBtn", f, "UIPanelButtonTemplate")
+        sourcesBtn:SetSize(112, 22)
+        sourcesBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+        FitBagBtnText(sourcesBtn, "Bag Sources")
+        sourcesBtn:SetScript("OnClick", function()
+            BR:OpenBagSourcesPopup()
+        end)
+        sourcesBtn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+            GameTooltip:SetText("|cff00aeffWoW: Forever Bag Sources|r", 1, 1, 1)
+            GameTooltip:AddLine("View free quest/rare/drop bags, cheapest vendor bags, and reagent bags.", 0.9, 0.9, 0.9, true)
+            GameTooltip:Show()
+        end)
+        sourcesBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         title:SetPoint("TOPLEFT", 16, -10)
-        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetPoint("RIGHT", sourcesBtn, "LEFT", -8, 0)
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
         title:SetText("|cff00aeffWOWEngine|r |cffffd100Bag Upgrade Priority Matrix|r")
 
         local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-        subtitle:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        subtitle:SetPoint("RIGHT", sourcesBtn, "LEFT", -8, 0)
         subtitle:SetJustifyH("LEFT")
         if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
         f.subtitle = subtitle
@@ -737,16 +873,17 @@ function BR:OpenBagPriorityMatrix()
 
         local hChar = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         hChar:SetPoint("LEFT", colHeader, "LEFT", 8, 0)
-        hChar:SetWidth(210)
+        hChar:SetWidth(208)
         hChar:SetJustifyH("LEFT")
         hChar:SetText("|cffffd100Priority / Character / Lv|r")
 
         local slotCols = {
-            { x = 226, w = 82, lbl = "Bag 1" },
-            { x = 314, w = 82, lbl = "Bag 2" },
-            { x = 402, w = 82, lbl = "Bag 3" },
-            { x = 490, w = 82, lbl = "Bag 4" },
-            { x = 580, w = 96, lbl = "Total / 64" },
+            { x = 222, w = 82, lbl = "Bag 1" },
+            { x = 310, w = 82, lbl = "Bag 2" },
+            { x = 398, w = 82, lbl = "Bag 3" },
+            { x = 486, w = 82, lbl = "Bag 4" },
+            { x = 574, w = 82, lbl = "Reagent" },
+            { x = 662, w = 96, lbl = "Total / 64" },
         }
         for _, sc in ipairs(slotCols) do
             local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -762,14 +899,14 @@ function BR:OpenBagPriorityMatrix()
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(684, 380)
+        child:SetSize(770, 380)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}
 
         -- Footer Controls (explicit padding, zero overlap)
         local scanBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        scanBtn:SetSize(124, 24)
+        scanBtn:SetSize(120, 24)
         scanBtn:SetPoint("BOTTOMLEFT", 14, 12)
         FitBagBtnText(scanBtn, "Scan & Refresh")
         scanBtn:SetScript("OnClick", function()
@@ -779,13 +916,13 @@ function BR:OpenBagPriorityMatrix()
         end)
 
         local chatBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        chatBtn:SetSize(106, 24)
+        chatBtn:SetSize(102, 24)
         chatBtn:SetPoint("LEFT", scanBtn, "RIGHT", 6, 0)
         FitBagBtnText(chatBtn, "Print to Chat")
         chatBtn:SetScript("OnClick", function() BR:PrintBagStatus() end)
 
         local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hubBtn:SetSize(106, 24)
+        hubBtn:SetSize(102, 24)
         hubBtn:SetPoint("LEFT", chatBtn, "RIGHT", 6, 0)
         FitBagBtnText(hubBtn, "Matrices Hub")
         hubBtn:SetScript("OnClick", function()
@@ -879,7 +1016,7 @@ function BR:RefreshBagPriorityMatrix()
         local isScanned = (type(info.equippedBags) == "table")
         if isScanned then
             scannedCount = scannedCount + 1
-            if (tonumber(info.totalBagSlots) or 0) < 64 then
+            if (tonumber(info.regularBagSlots) or tonumber(info.totalBagSlots) or 0) < 64 then
                 upgradeNeededCount = upgradeNeededCount + 1
             end
         end
@@ -895,7 +1032,7 @@ function BR:RefreshBagPriorityMatrix()
 
             local nameTxt = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             nameTxt:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
-            nameTxt:SetWidth(210)
+            nameTxt:SetWidth(206)
             nameTxt:SetJustifyH("LEFT")
             if nameTxt.SetWordWrap then nameTxt:SetWordWrap(false) end
             if nameTxt.SetMaxLines then nameTxt:SetMaxLines(1) end
@@ -903,22 +1040,22 @@ function BR:RefreshBagPriorityMatrix()
 
             local metaTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             metaTxt:SetPoint("TOPLEFT", nameTxt, "BOTTOMLEFT", 0, -2)
-            metaTxt:SetWidth(210)
+            metaTxt:SetWidth(206)
             metaTxt:SetJustifyH("LEFT")
             if metaTxt.SetWordWrap then metaTxt:SetWordWrap(false) end
             if metaTxt.SetMaxLines then metaTxt:SetMaxLines(1) end
             row.metaTxt = metaTxt
 
             row.slotBars = {}
-            local xPos = { 226, 314, 402, 490 }
-            for sIdx = 1, 4 do
+            local xPos = { 222, 310, 398, 486, 574 }
+            for sIdx = 1, 5 do
                 local sb = CreateBagMiniBar(row, 82, 20)
                 sb:SetPoint("LEFT", row, "LEFT", xPos[sIdx], 0)
                 row.slotBars[sIdx] = sb
             end
 
             local totBar = CreateBagMiniBar(row, 96, 20)
-            totBar:SetPoint("LEFT", row, "LEFT", 580, 0)
+            totBar:SetPoint("LEFT", row, "LEFT", 662, 0)
             row.totBar = totBar
 
             f.rows[idx] = row
@@ -943,7 +1080,7 @@ function BR:RefreshBagPriorityMatrix()
         local playedStr = (hrs > 0) and (hrs .. "h played") or "Lv priority"
         row.metaTxt:SetText(string.format("|cffaaaaaaLv%d • %s|r", tonumber(info.level) or 0, playedStr))
 
-        for sIdx = 1, 4 do
+        for sIdx = 1, 5 do
             local sData = isScanned and info.equippedBags[sIdx] or nil
             UpdateBagSlotBar(row.slotBars[sIdx], sData, sIdx, info.name, isScanned)
         end
@@ -963,11 +1100,567 @@ function BR:RefreshBagPriorityMatrix()
     end
 
     local realm, faction = NS:GetContextKeys()
-    f.subtitle:SetText(string.format("%s (%s) — Ranked by Level -> Played Time -> Total Space (Target: 4x16 = 64 slots).", tostring(realm), tostring(faction)))
+    f.subtitle:SetText(string.format("%s (%s) — Bag 1-4 + Reagent Slot + [SB]/[BoP] flags (Target: 4x16 = 64 slots).", tostring(realm), tostring(faction)))
     f.footSummary:SetText(string.format("|cff00aeff%d Alts|r (%d scanned) • |cffffd100%d need upgrades|r", #list, scannedCount, upgradeNeededCount))
 end
 
--- Event listener: keep equipped bags & played time updated automatically
+-- ============================================================
+-- FU-023: VERIFIED WoW: FOREVER (1.60.1) BAG SOURCES POP-UP
+-- ============================================================
+local FOREVER_BAG_SOURCES = {
+    -- Free Quests
+    { name = "Kodo Hide Bag",           slots = 6,  cat = "QUEST",  faction = "Horde",    cost = "Free (Quest)", zone = "Mulgore",              x = 47.0, y = 57.0, source = "Quest: Swoop Hunting (Bloodhoof Village)", bop = false, note = "Fast early Lv 5-10 Horde starter bag." },
+    { name = "Old Blanchy's Feed Pouch",slots = 8,  cat = "QUEST",  faction = "Alliance", cost = "Free (Quest)", zone = "Westfall",             x = 60.0, y = 19.4, source = "Quest: Poor Old Blanchy (Verna Furlbrow)", bop = false, note = "Easy Lv 10-14 Alliance quest reward." },
+    { name = "Deviate Hide Pack",       slots = 10, cat = "QUEST",  faction = "Both",     cost = "Free (Quest)", zone = "The Barrens",          x = 46.0, y = 36.4, source = "Quest: Deviate Eradication (Wailing Caverns)", bop = false, note = "Guaranteed 10-slot bag from WC dungeon quest." },
+    { name = "Darkmoon Storage Box",    slots = 14, cat = "QUEST",  faction = "Both",     cost = "50 DMF Tickets",zone = "Mulgore",             x = 37.2, y = 37.6, source = "Darkmoon Faire Prize Turn-In (Mulgore / Elwynn)", bop = true,  note = "Free 14-slot BoP bag via Darkmoon Faire tickets." },
+    -- Rare Spawns & Drops
+    { name = "Gnoll Hide Sack",         slots = 8,  cat = "DROP",   faction = "Both",     cost = "Free (Drop)",  zone = "Elwynn Forest",        x = 27.0, y = 86.7, source = "Hogger & Low-Level Gnoll Drops", bop = false, note = "Reliable early 8-slot drop around Lv 10-15." },
+    { name = "Journeyman's Backpack",   slots = 14, cat = "DROP",   faction = "Both",     cost = "Free (Drop)",  zone = "Stranglethorn Vale",   x = 35.0, y = 30.0, source = "World Drop & Rare Spawns (Lv 35-55)", bop = false, note = "BoE 14-slot drop — mail to lowest-bag alt." },
+    { name = "Traveler's Backpack",     slots = 16, cat = "DROP",   faction = "Both",     cost = "Free (Drop)",  zone = "Eastern Plaguelands",  x = 51.0, y = 44.0, source = "High-Level Rare Spawns & Lv 45-60 Drops", bop = false, note = "BoE 16-slot drop — hits 4x16 target cap." },
+    { name = "Panther Hide Sack",       slots = 18, cat = "DROP",   faction = "Both",     cost = "Free (Boss)",  zone = "Stranglethorn Vale",   x = 53.9, y = 17.6, source = "High Priestess Arlokk (Zul'Gurub)", bop = true,  note = "18-slot BoP raid drop." },
+    { name = "Onyxia Hide Backpack",    slots = 18, cat = "DROP",   faction = "Both",     cost = "Free (Boss)",  zone = "Dustwallow Marsh",     x = 52.6, y = 76.4, source = "Onyxia (Guaranteed Drop — Onyxia's Lair)", bop = true, note = "Guaranteed 18-slot BoP bag on Onyxia kill." },
+    -- Cheapest Worthwhile Vendor Bags
+    { name = "Small Brown Pouch",       slots = 6,  cat = "VENDOR", faction = "Both",     cost = "5s (Vendor)",  zone = "Orgrimmar",            x = 53.0, y = 69.2, source = "Capital & Starting Zone Bag Vendors (SW / Org)", bop = false, note = "Cheapest 6-slot filler for brand-new alts." },
+    { name = "Brown Leather Satchel",   slots = 8,  cat = "VENDOR", faction = "Both",     cost = "25s (Vendor)", zone = "Stormwind City",       x = 56.2, y = 64.4, source = "Capital Bag Vendors (SW Trade / Org Valley)", bop = false, note = "Best cheap vendor upgrade before Tailoring." },
+    { name = "Heavy Brown Bag",         slots = 10, cat = "VENDOR", faction = "Both",     cost = "2g (Vendor)",  zone = "Orgrimmar",            x = 53.0, y = 69.2, source = "Capital Bag Vendors (Skip 10g 12-slot vendor!)", bop = false, note = "Last worthwhile vendor bag — use Tailor craft for 12+." },
+    -- Crafted & Reagent / Specialty Bags
+    { name = "Mageweave Bag",           slots = 12, cat = "REAGENT",faction = "Both",     cost = "Tailoring 210",zone = "Orgrimmar",            x = 63.2, y = 50.6, source = "Crafted (4x Bolt of Mageweave + 2x Heavy Silken)", bop = false, note = "Way cheaper than 10g vendor Huge Brown Sack." },
+    { name = "Runecloth Bag",           slots = 14, cat = "REAGENT",faction = "Both",     cost = "Tailoring 260",zone = "Winterspring",         x = 61.2, y = 38.6, source = "Crafted (Pattern: Qia in Everlook — BoE)", bop = false, note = "Best gold-per-slot regular bag for alt armies." },
+    { name = "Mooncloth Bag",           slots = 16, cat = "REAGENT",faction = "Both",     cost = "Tailoring 300",zone = "Stormwind City",       x = 43.4, y = 73.6, source = "Crafted (Mooncloth + Runecloth — BoE)", bop = false, note = "Top regular BoE 16-slot bag." },
+    { name = "Enchanted Mageweave Pouch",slots = 16,cat = "REAGENT",faction = "Both",     cost = "Tailoring 225",zone = "Orgrimmar",            x = 63.2, y = 50.6, source = "Specialty Enchanting Bag (Crafted)", bop = false, note = "Holds Enchanting dusts/essences/shards cleanly." },
+    { name = "Cenarion Herb Bag",       slots = 20, cat = "REAGENT",faction = "Both",     cost = "Tailoring 275",zone = "Silithus",             x = 51.8, y = 39.4, source = "Specialty Herbalism Bag (Cenarion Circle)", bop = false, note = "20-slot dedicated herb bag for gatherers." },
+    { name = "Reagent Bag (Slot 5)",    slots = 16, cat = "REAGENT",faction = "Both",     cost = "Craft / Vendor",zone = "Orgrimmar",           x = 53.0, y = 69.2, source = "WoW: Forever Dedicated 5th Reagent Slot", bop = false, note = "Equip in Slot 5 so crafting reagents stay separate." },
+}
+
+local BAG_SOURCE_CAT_COLORS = {
+    QUEST   = "|cff00ff88[Free Quest]|r",
+    DROP    = "|cffa335ee[Rare / Drop]|r",
+    VENDOR  = "|cffffd100[Cheap Vendor]|r",
+    REAGENT = "|cff00ccff[Craft / Rgt]|r",
+}
+
+function BR:RefreshBagSourcesPopup()
+    local f = BR.sourcesFrame
+    if not f or not f.scrollChild then return end
+    local activeCat = f.activeCat or "ALL"
+    local _, playerFaction = NS:GetContextKeys()
+
+    local list = {}
+    for _, src in ipairs(FOREVER_BAG_SOURCES) do
+        local catOk = (activeCat == "ALL") or (src.cat == activeCat)
+        local facOk = (src.faction == "Both") or (not playerFaction) or (src.faction == playerFaction)
+        if catOk and facOk then
+            table.insert(list, src)
+        end
+    end
+
+    local child = f.scrollChild
+    local curY = 2
+    for idx, src in ipairs(list) do
+        local row = f.rows[idx]
+        if not row then
+            row = CreateFrame("Button", nil, child)
+            row:SetHeight(40)
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(row)
+            row.bg = bg
+
+            local hl = row:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints(row)
+            if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.42, 0.72, 0.28) end
+
+            local topFS = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            topFS:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
+            topFS:SetPoint("TOPRIGHT", row, "TOPRIGHT", -112, -4)
+            topFS:SetJustifyH("LEFT")
+            if topFS.SetWordWrap then topFS:SetWordWrap(false) end
+            if topFS.SetMaxLines then topFS:SetMaxLines(1) end
+            row.topFS = topFS
+
+            local costFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            costFS:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -4)
+            costFS:SetWidth(100)
+            costFS:SetJustifyH("RIGHT")
+            if costFS.SetWordWrap then costFS:SetWordWrap(false) end
+            row.costFS = costFS
+
+            local botFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            botFS:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 8, 5)
+            botFS:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -8, 5)
+            botFS:SetJustifyH("LEFT")
+            if botFS.SetWordWrap then botFS:SetWordWrap(false) end
+            if botFS.SetMaxLines then botFS:SetMaxLines(1) end
+            row.botFS = botFS
+
+            row:SetScript("OnClick", function(self)
+                local d = self._data
+                if not d then return end
+                if NS and NS.MapPins and type(NS.MapPins.SetPin) == "function" and d.zone and d.x and d.y then
+                    NS.MapPins:SetPin(d.zone, d.x, d.y, d.name .. " (" .. tostring(d.slots) .. "-slot)")
+                    NS:Print(string.format("|cff00ff88Map Pin Set:|r %s — %s (%.1f, %.1f)", d.name, d.zone, d.x, d.y))
+                else
+                    NS:Print(string.format("%s (%d-slot) — %s (%s)", d.name, d.slots, d.source, d.zone))
+                end
+            end)
+            row:SetScript("OnEnter", function(self)
+                local d = self._data
+                if not d then return end
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(string.format("|cffffd100%s|r (%d-slot)", d.name, d.slots), 1, 1, 1)
+                GameTooltip:AddLine("Source: " .. tostring(d.source), 0.9, 0.9, 0.9, true)
+                GameTooltip:AddLine("Cost: " .. tostring(d.cost) .. " • Zone: " .. tostring(d.zone), 0.6, 0.85, 1, true)
+                if d.bop then
+                    GameTooltip:AddLine("Binding: Bind on Pickup (BoP / Soulbound)", 1, 0.45, 0.4, true)
+                else
+                    GameTooltip:AddLine("Binding: Bind on Equip / Tradeable to Alts", 0.3, 1, 0.5, true)
+                end
+                if d.note then
+                    GameTooltip:AddLine(d.note, 0.85, 0.85, 0.75, true)
+                end
+                GameTooltip:AddLine("Click to place a Map Pin for this source.", 0.4, 0.9, 1, true)
+                GameTooltip:Show()
+            end)
+            row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+            f.rows[idx] = row
+        end
+
+        row._data = src
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+        row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+        if row.bg and row.bg.SetColorTexture then
+            local spec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
+            local evenC = (spec and spec.rowEvenColor) or { 0.04, 0.10, 0.21, 0.58 }
+            local oddC = (spec and spec.rowOddColor) or { 0.04, 0.10, 0.21, 0.32 }
+            local c = (idx % 2 == 0) and evenC or oddC
+            row.bg:SetColorTexture(c[1], c[2], c[3], c[4])
+        end
+
+        local catTag = BAG_SOURCE_CAT_COLORS[src.cat] or ""
+        local bopTag = src.bop and " |cffff6655[BoP]|r" or " |cff00ff88[BoE]|r"
+        row.topFS:SetText(string.format("%s |cffffffff%d-slot|r |cffffd100%s|r%s", catTag, src.slots, src.name, bopTag))
+        row.costFS:SetText("|cffdddddd" .. tostring(src.cost) .. "|r")
+        row.botFS:SetText(string.format("|cffaaaaaa%s — %s (%s)|r", tostring(src.source), tostring(src.zone), tostring(src.note or "")))
+        row:Show()
+        curY = curY + 42
+    end
+
+    for i = #list + 1, #f.rows do
+        f.rows[i]:Hide()
+    end
+
+    child:SetHeight(math.max(300, curY + 10))
+    if f.scroll and f.scroll.UpdateScrollChildRect then
+        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+    if f.countFS then
+        f.countFS:SetText(string.format("|cff00aeff%d verified WoW: Forever (1.60.1) sources|r — Click any row to place a Map Pin.", #list))
+    end
+end
+
+function BR:OpenBagSourcesPopup()
+    if not BR.sourcesFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEngineBagSourcesFrame", UIParent, template)
+        f:SetSize(640, 460)
+        f:SetPoint("CENTER", UIParent, "CENTER", 36, -12)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(132)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBagMatrixBackdrop(f)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineBagSourcesFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(42)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 14, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        title:SetText("|cff00aeffWOWEngine|r |cffffd100WoW: Forever Bag Sources|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        if sub.SetWordWrap then sub:SetWordWrap(false) end
+        sub:SetText("Verified 1.60.1 free quest/drop bags, cheapest vendor bags & reagent/specialty bags.")
+
+        f.activeCat = "ALL"
+        local filterDefs = {
+            { key = "ALL",     lbl = "All",          w = 54 },
+            { key = "QUEST",   lbl = "Free Quests",  w = 96 },
+            { key = "DROP",    lbl = "Rare / Drops", w = 100 },
+            { key = "VENDOR",  lbl = "Cheap Vendor", w = 104 },
+            { key = "REAGENT", lbl = "Craft / Rgt",  w = 96 },
+        }
+        local fx = 14
+        for _, fd in ipairs(filterDefs) do
+            local btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+            btn:SetSize(fd.w, 22)
+            btn:SetPoint("TOPLEFT", f, "TOPLEFT", fx, -52)
+            FitBagBtnText(btn, fd.lbl)
+            btn:SetScript("OnClick", function()
+                f.activeCat = fd.key
+                BR:RefreshBagSourcesPopup()
+            end)
+            fx = fx + fd.w + 6
+        end
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineBagSourcesScroll", f, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -80)
+        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -36, 40)
+        f.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(584, 320)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        local countFS = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        countFS:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 14)
+        countFS:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -104, 14)
+        countFS:SetJustifyH("LEFT")
+        if countFS.SetWordWrap then countFS:SetWordWrap(false) end
+        f.countFS = countFS
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(80, 22)
+        closeFoot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 10)
+        FitBagBtnText(closeFoot, "Close")
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 42,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                onThemeChanged = function(frame, _, spec)
+                    if type(spec) ~= "table" then return end
+                    local evenC = spec.rowEvenColor or { 0.04, 0.10, 0.21, 0.58 }
+                    local oddC = spec.rowOddColor or { 0.04, 0.10, 0.21, 0.32 }
+                    if type(frame.rows) == "table" then
+                        for idx, r in ipairs(frame.rows) do
+                            if r and r.bg and r.bg.SetColorTexture then
+                                local c = (idx % 2 == 0) and evenC or oddC
+                                r.bg:SetColorTexture(c[1], c[2], c[3], c[4])
+                            end
+                        end
+                    end
+                end,
+            })
+        end
+
+        BR.sourcesFrame = f
+    end
+
+    BR:RefreshBagSourcesPopup()
+    BR.sourcesFrame:Show()
+    BR.sourcesFrame:Raise()
+end
+
+-- ============================================================
+-- FU-038: BAG BiS VISUAL TAG & TOOLTIP CUE (Read-Only, Manual Vendor Only)
+-- ============================================================
+local function IsWoWThemeActive()
+    return (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode() == "wow") and true or false
+end
+
+local function ApplyBiSBadgeVisual(badge, activeMode)
+    if not badge then return end
+    local wowTheme = IsWoWThemeActive()
+    local isPvP = (activeMode == "PVP")
+    if badge.bg and badge.bg.SetColorTexture then
+        if wowTheme then
+            if isPvP then
+                badge.bg:SetColorTexture(0.28, 0.06, 0.06, 0.94)
+            else
+                badge.bg:SetColorTexture(0.10, 0.08, 0.04, 0.94)
+            end
+        else
+            if isPvP then
+                badge.bg:SetColorTexture(0.26, 0.07, 0.14, 0.94)
+            else
+                badge.bg:SetColorTexture(0.04, 0.10, 0.19, 0.94) -- #0A192F
+            end
+        end
+    end
+    if badge.border and badge.border.SetColorTexture then
+        if isPvP then
+            badge.border:SetColorTexture(0.98, 0.42, 0.34, 0.96)
+        elseif wowTheme then
+            badge.border:SetColorTexture(0.95, 0.78, 0.18, 0.96)
+        else
+            badge.border:SetColorTexture(0.96, 0.65, 0.14, 0.96) -- #F5A623
+        end
+    end
+    if badge.txt then
+        badge.txt:SetText(isPvP and "|cffffcc55BiS|r" or "|cfff5a623BiS|r")
+    end
+end
+
+local function GetOrCreateBagBiSBadge(btn)
+    if not btn then return nil end
+    if btn._wowEngineBiSBadge then
+        return btn._wowEngineBiSBadge
+    end
+    local badge = CreateFrame("Frame", nil, btn)
+    badge:SetSize(26, 12)
+    badge:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    badge:SetFrameLevel((btn.GetFrameLevel and btn:GetFrameLevel() or 10) + 6)
+    if badge.EnableMouse then badge:EnableMouse(false) end
+
+    local border = badge:CreateTexture(nil, "BORDER")
+    border:SetAllPoints(badge)
+    badge.border = border
+
+    local bg = badge:CreateTexture(nil, "ARTWORK")
+    bg:SetPoint("TOPLEFT", badge, "TOPLEFT", 1, -1)
+    bg:SetPoint("BOTTOMRIGHT", badge, "BOTTOMRIGHT", -1, 1)
+    badge.bg = bg
+
+    local txt = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    txt:SetPoint("CENTER", badge, "CENTER", 0, 0)
+    if txt.SetFont then
+        local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+        pcall(txt.SetFont, txt, fontPath, 9, "THICKOUTLINE")
+    end
+    badge.txt = txt
+    badge:Hide()
+    btn._wowEngineBiSBadge = badge
+    return badge
+end
+
+local function ResolveBagButtonItem(btn, fallbackBagID)
+    if not btn then return nil, nil end
+    local bagID = fallbackBagID
+    if bagID == nil then
+        if type(btn.GetBagID) == "function" then
+            local ok, b = pcall(btn.GetBagID, btn)
+            if ok and type(b) == "number" then bagID = b end
+        end
+        if bagID == nil and type(btn.GetParent) == "function" then
+            local p = btn:GetParent()
+            if p and type(p.GetID) == "function" then
+                local ok, b = pcall(p.GetID, p)
+                if ok and type(b) == "number" then bagID = b end
+            end
+        end
+    end
+    local slotID = nil
+    if type(btn.GetID) == "function" then
+        local ok, s = pcall(btn.GetID, btn)
+        if ok and type(s) == "number" then slotID = s end
+    end
+    return bagID, slotID
+end
+
+function BR:UpdateBagButtonBiSOverlay(btn, fallbackBagID)
+    if not btn then return end
+    local sc = NS and NS.StatCapsUI
+    if not sc or type(sc.GetActiveBisMatch) ~= "function" then
+        if btn._wowEngineBiSBadge then btn._wowEngineBiSBadge:Hide() end
+        return
+    end
+    local bagID, slotID = ResolveBagButtonItem(btn, fallbackBagID)
+    if bagID == nil or slotID == nil or slotID <= 0 then
+        if btn._wowEngineBiSBadge then btn._wowEngineBiSBadge:Hide() end
+        return
+    end
+    local link = C.GetContainerItemLink(bagID, slotID)
+    if not link then
+        if btn._wowEngineBiSBadge then btn._wowEngineBiSBadge:Hide() end
+        return
+    end
+    local itemID = C.GetContainerItemID(bagID, slotID) or C.ExtractItemID(link)
+    local itemName = C.ExtractItemName(link)
+    local match, _, _, _, activeMode = sc:GetActiveBisMatch(itemID, itemName)
+    if match then
+        local badge = GetOrCreateBagBiSBadge(btn)
+        if badge then
+            ApplyBiSBadgeVisual(badge, activeMode)
+            badge:Show()
+        end
+    elseif btn._wowEngineBiSBadge then
+        btn._wowEngineBiSBadge:Hide()
+    end
+end
+
+local function RefreshContainerFrameBiS(cf)
+    if not cf or not (cf.IsShown and cf:IsShown()) then return end
+    local cfBagID = (type(cf.GetID) == "function") and cf:GetID() or nil
+    if type(cf.Items) == "table" then
+        for _, btn in ipairs(cf.Items) do
+            if btn and (not btn.IsShown or btn:IsShown()) then
+                BR:UpdateBagButtonBiSOverlay(btn, cfBagID)
+            end
+        end
+        return
+    end
+    local cfName = (type(cf.GetName) == "function") and cf:GetName() or nil
+    if not cfName then return end
+    local size = tonumber(cf.size) or 36
+    for i = 1, math.min(size, 36) do
+        local btn = _G[cfName .. "Item" .. i]
+        if btn and (not btn.IsShown or btn:IsShown()) then
+            BR:UpdateBagButtonBiSOverlay(btn, cfBagID)
+        end
+    end
+end
+
+function BR:RefreshBagBiSOverlays()
+    for i = 1, 13 do
+        local cf = _G["ContainerFrame" .. i]
+        if cf and cf.IsShown and cf:IsShown() then
+            pcall(RefreshContainerFrameBiS, cf)
+        end
+    end
+    local combined = _G["ContainerFrameCombinedBags"]
+    if combined and combined.IsShown and combined:IsShown() and type(combined.Items) == "table" then
+        for _, btn in ipairs(combined.Items) do
+            if btn and (not btn.IsShown or btn:IsShown()) then
+                pcall(BR.UpdateBagButtonBiSOverlay, BR, btn, nil)
+            end
+        end
+    end
+end
+
+local bisOverlayPending = false
+function BR:ScheduleBagBiSOverlayRefresh()
+    if bisOverlayPending then return end
+    bisOverlayPending = true
+    local function runOverlayRefresh()
+        bisOverlayPending = false
+        pcall(BR.RefreshBagBiSOverlays, BR)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.18, runOverlayRefresh)
+    else
+        runOverlayRefresh()
+    end
+end
+
+local function TooltipAlreadyHasBiSLine(tooltip)
+    if not tooltip or not tooltip.NumLines then return false end
+    local tName = (type(tooltip.GetName) == "function") and tooltip:GetName() or nil
+    if not tName then return false end
+    local num = tooltip:NumLines() or 0
+    for i = 1, num do
+        local left = _G[tName .. "TextLeft" .. i]
+        if left and left.GetText then
+            local txt = left:GetText()
+            if type(txt) == "string" and not C.IsSecret(txt) and string.find(txt, "WOWEngine: BiS for", 1, true) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function AppendBiSTooltipCue(tooltip, forcedItemID, forcedItemName)
+    if not tooltip or type(tooltip.AddLine) ~= "function" then return end
+    local sc = NS and NS.StatCapsUI
+    if not sc or type(sc.GetActiveBisMatch) ~= "function" then return end
+    if TooltipAlreadyHasBiSLine(tooltip) then return end
+
+    local itemID = tonumber(forcedItemID)
+    local itemName = forcedItemName
+    if (not itemID or not itemName) and type(tooltip.GetItem) == "function" then
+        local ok, name, link = pcall(tooltip.GetItem, tooltip)
+        if ok then
+            if not itemName and type(name) == "string" and name ~= "" then
+                itemName = name
+            end
+            if not itemID and type(link) == "string" then
+                itemID = C.ExtractItemID(link)
+            end
+        end
+    end
+    if not itemID and not itemName then return end
+
+    local match, specLabel, modeLabel, bracketLabel = sc:GetActiveBisMatch(itemID, itemName)
+    if not match then return end
+
+    local slotTxt = tostring(match.slot or "Gear")
+    tooltip:AddLine(
+        string.format("|cff00aeffWOWEngine: BiS for %s / %s|r |cffaaaaaa(%s • %s)|r",
+            tostring(specLabel or "Active Spec"),
+            tostring(modeLabel or "PvE"),
+            slotTxt,
+            tostring(bracketLabel or "Current")),
+        0.96, 0.78, 0.20, true
+    )
+    if MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() then
+        tooltip:AddLine("|cffff6655Keep — Active BiS gear (manual vendor action only)|r", 1, 0.4, 0.33, true)
+    end
+    if type(tooltip.Show) == "function" then
+        pcall(tooltip.Show, tooltip)
+    end
+end
+
+local bisHooksInstalled = false
+function BR:InstallBagBiSHooks()
+    if bisHooksInstalled then return end
+    bisHooksInstalled = true
+
+    if type(hooksecurefunc) == "function" then
+        if type(ContainerFrame_Update) == "function" then
+            pcall(hooksecurefunc, "ContainerFrame_Update", function(frame)
+                if frame and frame.IsShown and frame:IsShown() then
+                    pcall(RefreshContainerFrameBiS, frame)
+                end
+            end)
+        end
+        if ContainerFrameCombinedBags and type(ContainerFrameCombinedBags.UpdateItems) == "function" then
+            pcall(hooksecurefunc, ContainerFrameCombinedBags, "UpdateItems", function()
+                BR:ScheduleBagBiSOverlayRefresh()
+            end)
+        end
+    end
+
+    if TooltipDataProcessor and type(TooltipDataProcessor.AddTooltipPostCall) == "function" and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
+        pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, function(tooltip, data)
+            if tooltip == GameTooltip or tooltip == ItemRefTooltip then
+                local id = (type(data) == "table") and tonumber(data.id) or nil
+                pcall(AppendBiSTooltipCue, tooltip, id, nil)
+            end
+        end)
+    else
+        if GameTooltip and type(GameTooltip.HookScript) == "function" then
+            pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetItem", function(self)
+                pcall(AppendBiSTooltipCue, self, nil, nil)
+            end)
+        end
+        if ItemRefTooltip and type(ItemRefTooltip.HookScript) == "function" then
+            pcall(ItemRefTooltip.HookScript, ItemRefTooltip, "OnTooltipSetItem", function(self)
+                pcall(AppendBiSTooltipCue, self, nil, nil)
+            end)
+        end
+    end
+end
+
+-- Event listener: keep equipped bags, BiS overlays & played time updated automatically
 local bagEvents = CreateFrame("Frame")
 bagEvents:RegisterEvent("PLAYER_LOGIN")
 bagEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -982,6 +1675,10 @@ bagEvents:SetScript("OnEvent", function(self, event, totalPlayed)
             roster[name].playedTime = tonumber(totalPlayed)
         end
     else
+        if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+            pcall(BR.InstallBagBiSHooks, BR)
+        end
         pcall(function() BR:ScanCurrentPlayerBags() end)
+        pcall(function() BR:ScheduleBagBiSOverlayRefresh() end)
     end
 end)

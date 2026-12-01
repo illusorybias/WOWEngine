@@ -490,7 +490,130 @@ function C.IsMastercraftAvailable()
 end
 
 function C.IsAuctionatorAvailable()
-    return (_G.Auctionator ~= nil) or C.IsAddOnLoaded("Auctionator")
+    return (_G.Auctionator ~= nil) or (_G.AUCTIONATOR_PRICE_DATABASE ~= nil) or C.IsAddOnLoaded("Auctionator")
+end
+
+-- Read-only local Auctionator price & last-listed-count lookup (FU-022 / FU-019)
+-- Returns: (priceCopper or nil, listedCount or nil, hasScanData boolean)
+function C.GetAuctionatorItemPrice(itemID, itemLink)
+    local idNum = tonumber(itemID)
+    if (not idNum or idNum <= 0) and type(itemLink) == "string" then
+        idNum = C.ExtractItemID(itemLink)
+    end
+    if not idNum or idNum <= 0 then
+        return nil, nil, false
+    end
+
+    local price = nil
+    local listedCount = nil
+
+    -- 1. Official Auctionator v1 read-only API (preferred when loaded)
+    local Auc = _G.Auctionator
+    if type(Auc) == "table" and type(Auc.API) == "table" and type(Auc.API.v1) == "table" then
+        local api = Auc.API.v1
+        if type(api.GetAuctionPriceByItemID) == "function" then
+            local ok, p = pcall(api.GetAuctionPriceByItemID, "WOWEngine", idNum)
+            if ok and type(p) == "number" and p > 0 then
+                price = p
+            end
+        end
+        if (not price) and type(itemLink) == "string" and type(api.GetAuctionPriceByItemLink) == "function" then
+            local ok, p = pcall(api.GetAuctionPriceByItemLink, "WOWEngine", itemLink)
+            if ok and type(p) == "number" and p > 0 then
+                price = p
+            end
+        end
+    end
+
+    -- 2. Auctionator in-memory Database helper (for price + last available count)
+    local idKey = tostring(idNum)
+    if type(Auc) == "table" and type(Auc.Database) == "table" then
+        local adb = Auc.Database
+        if (not price) and type(adb.GetPrice) == "function" then
+            local ok, p = pcall(adb.GetPrice, adb, idKey)
+            if ok and type(p) == "number" and p > 0 then
+                price = p
+            end
+        end
+        if type(adb.db) == "table" then
+            local rec = adb.db[idKey]
+            if type(rec) == "table" then
+                if (not price) and tonumber(rec.m) and tonumber(rec.m) > 0 then
+                    price = tonumber(rec.m)
+                end
+                if type(rec.a) == "table" then
+                    local bestDay = -1
+                    for dayK, cnt in pairs(rec.a) do
+                        local dn = tonumber(dayK) or 0
+                        if dn >= bestDay and tonumber(cnt) then
+                            bestDay = dn
+                            listedCount = tonumber(cnt)
+                        end
+                    end
+                elseif tonumber(rec.l) then
+                    listedCount = tonumber(rec.l)
+                end
+            end
+        end
+    end
+
+    -- 3. SavedVariables fallback: AUCTIONATOR_PRICE_DATABASE[realm][itemID]
+    local rawDB = _G.AUCTIONATOR_PRICE_DATABASE
+    if type(rawDB) == "table" and ((not price) or (listedCount == nil)) then
+        local realmName = (type(GetRealmName) == "function") and GetRealmName() or nil
+        local faction = (type(UnitFactionGroup) == "function") and UnitFactionGroup("player") or nil
+        local candidateKeys = {}
+        if realmName and faction then
+            table.insert(candidateKeys, realmName .. " " .. faction)
+            table.insert(candidateKeys, realmName .. "_" .. faction)
+            table.insert(candidateKeys, realmName .. "-" .. faction)
+        end
+        if realmName then
+            table.insert(candidateKeys, realmName)
+        end
+
+        local function inspectBucket(bucket)
+            if type(bucket) ~= "table" then return end
+            local rec = bucket[idKey] or bucket[idNum]
+            if type(rec) ~= "table" then return end
+            if (not price) and tonumber(rec.m) and tonumber(rec.m) > 0 then
+                price = tonumber(rec.m)
+            end
+            if listedCount == nil then
+                if type(rec.a) == "table" then
+                    local bestDay = -1
+                    for dayK, cnt in pairs(rec.a) do
+                        local dn = tonumber(dayK) or 0
+                        if dn >= bestDay and tonumber(cnt) then
+                            bestDay = dn
+                            listedCount = tonumber(cnt)
+                        end
+                    end
+                elseif tonumber(rec.l) then
+                    listedCount = tonumber(rec.l)
+                end
+            end
+        end
+
+        for _, rk in ipairs(candidateKeys) do
+            if type(rawDB[rk]) == "table" then
+                inspectBucket(rawDB[rk])
+            end
+        end
+        if (not price) then
+            for k, bucket in pairs(rawDB) do
+                if k ~= "__dbversion" and type(bucket) == "table" then
+                    inspectBucket(bucket)
+                    if price then break end
+                end
+            end
+        end
+    end
+
+    if type(price) == "number" and price > 0 then
+        return price, listedCount, true
+    end
+    return nil, nil, false
 end
 
 
