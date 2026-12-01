@@ -26,7 +26,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he plan|r / |cffffd100/he plan secondary|r - Open Playstyle & Dual-Spec Plan Builder")
     NS:Print("|cffffd100/he talent|r / |cffffd100/he talent audit|r - Show next recommended talent or run live tree audit")
     NS:Print("|cffffd100/he guide|r - Toggle In-Game Spec Guide & Reference sheet (stats, gear & native macros)")
-    NS:Print("|cffffd100/he stats|r - Toggle Stat Caps & Targets panel")
+    NS:Print("|cffffd100/he stats|r / |cffffd100/he fullbis|r - Toggle Stat Caps (Top-3 Easiest BiS) or Full Bracket BiS pop-out")
     NS:Print("|cffffd100/he nag|r [test|on|off] - Manage 60-second (1-minute) Unspent Point Watchdog banner")
     NS:Print("|cffffd100/he options|r - Open WOWEngine Settings panel")
     NS:Print("|cffffd100/wowengine theme|r [default|wow] (also |cffffd100/we theme|r, |cffffd100/he theme|r) - Switch UI theme live (Default Navy & Gold vs. Standard WoW)")
@@ -44,6 +44,8 @@ local function PrintHelp()
     NS:Print("|cffffd100/he tqmatrix|r - Open Trainer & Quest Recipe Matrix (trainers, Cooking/First Aid & spec quests)")
     NS:Print("|cffffd100/he repmatrix|r [prof] - Open Reputation Recipe Matrix (Merchant's Favor, Hyjal, Thorium, Nightclaw, etc.)")
     NS:Print("|cffffd100/he mastermatrix|r [prof] - Open Master Profession Completionism Matrix (Vendors + Trainers + Quests + Drops)")
+    NS:Print("|cffffd100/he books|r [prof] - Open Profession Book & Manual Recipes Matrix")
+    NS:Print("|cffffd100/he drops|r [prof] - Open World Drop Recipes & Books Matrix (all professions, search & learned filter)")
     NS:Print("|cffffd100/he perf|r [hud|hudconfig|graph|deep|lock|xp|gold|quests|time] - Open Performance Matrix, Running Graph, or FPS-style HUD Counters")
     NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagstatus|r) - Open Bag Upgrade Priority Matrix (Phase bar-graph view)")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
@@ -202,6 +204,12 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             end
         elseif cmd == "stats" or cmd == "caps" or cmd == "statcaps" then
             if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end
+        elseif cmd == "bis" or cmd == "fullbis" then
+            if NS.StatCapsUI and NS.StatCapsUI.ToggleFullBracketBis then
+                NS.StatCapsUI:ToggleFullBracketBis()
+            elseif NS.StatCapsUI and NS.StatCapsUI.Toggle then
+                NS.StatCapsUI:Toggle()
+            end
         elseif cmd == "guide" or cmd == "ref" or cmd == "reference" then
             if NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
                 pcall(function() NS.GuideReferenceUI:Toggle() end)
@@ -332,6 +340,10 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "books" or cmd == "book" or cmd == "bookmatrix" then
             if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleBookMatrix then
                 NS.ProfessionMatrices:ToggleBookMatrix(C.Trim(rest))
+            end
+        elseif cmd == "drops" or cmd == "worlddrops" or cmd == "worlddrop" or cmd == "dropmatrix" then
+            if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleWorldDropMatrix then
+                NS.ProfessionMatrices:ToggleWorldDropMatrix(C.Trim(rest))
             end
         elseif cmd == "gold" or cmd == "ledger" or cmd == "wealth" then
             local sub = string.lower(C.Trim(rest or ""))
@@ -1438,7 +1450,7 @@ function NS:OpenMatricesHub()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
-        f:SetSize(486, 574)
+        f:SetSize(486, 626)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(132)
@@ -1538,6 +1550,16 @@ function NS:OpenMatricesHub()
                 fn    = function()
                     if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenBookMatrix then
                         NS.ProfessionMatrices:OpenBookMatrix()
+                    end
+                end,
+            },
+            {
+                title = "World Drop Recipes & Books Matrix",
+                desc  = "World-drop recipes, patterns, formulas, schematics, plans & tomes across all profs.",
+                btn   = "Open Drops",
+                fn    = function()
+                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenWorldDropMatrix then
+                        NS.ProfessionMatrices:OpenWorldDropMatrix()
                     end
                 end,
             },
@@ -1756,6 +1778,11 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             { label = "Book Recipes Matrix",    fn = function()
                 if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleBookMatrix then
                     NS.ProfessionMatrices:ToggleBookMatrix()
+                end
+            end },
+            { label = "World Drops Matrix",     fn = function()
+                if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleWorldDropMatrix then
+                    NS.ProfessionMatrices:ToggleWorldDropMatrix()
                 end
             end },
             { label = "Performance Matrix",     fn = function()

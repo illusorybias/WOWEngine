@@ -107,6 +107,10 @@ function NS:CloseOtherMatrices(keepId)
         safeHide(PM.bookFrame)
         safeHide(_G.WOWEngineBookRecipeMatrixFrame)
     end
+    if keep ~= "worlddrop" and keep ~= "drops" and keep ~= "worlddrops" then
+        safeHide(PM.worldDropFrame)
+        safeHide(_G.WOWEngineWorldDropMatrixFrame)
+    end
     if keep ~= "perf" and keep ~= "performance" then
         safeHide(NS.PerformanceTracker and NS.PerformanceTracker.matrixFrame)
         safeHide(_G.WOWEnginePerfMatrixFrame)
@@ -394,6 +398,79 @@ NS.PROFESSION_BOOK_RECIPES = {
 }
 PM.BOOK_RECIPES = NS.PROFESSION_BOOK_RECIPES
 
+-- 6. Dedicated World Drop Recipes & Books Catalog (FU-028(c) — Verified WoW: Forever 1.60.1)
+-- Covers world-drop recipes, patterns, formulas, schematics, plans, and manuals/tomes across all professions.
+NS.WORLD_DROP_RECIPES = {
+    -- Alchemy World & Dungeon Drops
+    { name = "Recipe: Swiftness Potion", prof = "Alchemy", reqSkill = 60, itemID = 2555, spellID = 2334, levelRange = "Lv 15-30", npc = "World Drop (Lv 15-30 Mobs)", zone = "The Barrens", x = 50.0, y = 50.0, bop = false, note = "Classic speed consumable world drop" },
+    { name = "Recipe: Elixir of Giant Growth", prof = "Alchemy", reqSkill = 90, itemID = 6663, spellID = 8240, levelRange = "Lv 15-28", npc = "Barrens / Silverpine World Drop", zone = "The Barrens", x = 48.0, y = 42.0, bop = false, note = "+8 Strength & enlarged size" },
+    { name = "Recipe: Shadow Protection Potion", prof = "Alchemy", reqSkill = 135, itemID = 6048, spellID = 7257, levelRange = "Lv 25-38", npc = "World Drop (Lv 25-38 Mobs)", zone = "Hillsbrad Foothills", x = 50.0, y = 50.0, bop = false },
+    { name = "Recipe: Elixir of Greater Agility", prof = "Alchemy", reqSkill = 240, itemID = 9298, spellID = 11467, levelRange = "Lv 45-55", npc = "World Drop (Lv 45-55 Mobs)", zone = "Tanaris", x = 50.0, y = 50.0, bop = false },
+    { name = "Recipe: Elixir of the Mongoose", prof = "Alchemy", reqSkill = 280, itemID = 13480, spellID = 17556, levelRange = "Lv 52-58", npc = "Jadefire Satyr (Felwood / Azshara)", zone = "Felwood", x = 41.0, y = 66.0, bop = false, note = "+25 Agi & 2% Crit BiS raid elixir" },
+    { name = "Recipe: Transmute Undeath to Water", prof = "Alchemy", reqSkill = 275, itemID = 13485, spellID = 17562, levelRange = "Lv 55-60", npc = "World Drop (Lv 55+ Mobs)", zone = "Eastern Plaguelands", x = 52.0, y = 45.0, bop = false },
+    { name = "Recipe: Greater Fire Protection Potion", prof = "Alchemy", reqSkill = 290, itemID = 13494, spellID = 17574, levelRange = "Lv 55-60", npc = "Pyroguard Emberseer / LBRS Invoker", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false },
+    { name = "Recipe: Greater Shadow Protection Potion", prof = "Alchemy", reqSkill = 290, itemID = 13496, spellID = 17576, levelRange = "Lv 55-60", npc = "Dark Adepts (Eastern Plaguelands)", zone = "Eastern Plaguelands", x = 56.0, y = 32.0, bop = false },
+    { name = "Recipe: Greater Arcane Protection Potion", prof = "Alchemy", reqSkill = 290, itemID = 13499, spellID = 17577, levelRange = "Lv 56-60", npc = "Cobalt Mageweaver (Winterspring)", zone = "Winterspring", x = 58.2, y = 52.0, bop = false },
+    { name = "Recipe: Major Mana Potion", prof = "Alchemy", reqSkill = 295, itemID = 13493, spellID = 17573, levelRange = "Lv 56-60", npc = "Darkmaster Gandling / Scholomance", zone = "Western Plaguelands", subzone = "Scholomance", x = 69.2, y = 73.0, bop = false },
+    { name = "Recipe: Flask of the Titans", prof = "Alchemy", reqSkill = 300, itemID = 13518, spellID = 17634, levelRange = "Lv 60 Dungeon", npc = "General Drakkisath (UBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false },
+    { name = "Recipe: Flask of Supreme Power", prof = "Alchemy", reqSkill = 300, itemID = 13520, spellID = 17636, levelRange = "Lv 60 Dungeon", npc = "Ras Frostwhisper (Scholomance)", zone = "Western Plaguelands", subzone = "Scholomance", x = 69.2, y = 73.0, bop = false },
+
+    -- Blacksmithing World & Dungeon Drops
+    { name = "Plans: Silvered Bronze Breastplate", prof = "Blacksmithing", reqSkill = 130, itemID = 2883, spellID = 3482, levelRange = "Lv 20-32", npc = "World Drop (Lv 20-32 Mobs)", zone = "Wetlands", x = 48.0, y = 45.0, bop = false },
+    { name = "Plans: Mithril Spurs", prof = "Blacksmithing", reqSkill = 215, itemID = 7989, spellID = 9788, levelRange = "Lv 40-52", npc = "World Drop (Lv 40-52 Mobs)", zone = "Tanaris", x = 52.0, y = 48.0, bop = false, note = "+4% Mount Speed boot enchant" },
+    { name = "Plans: Radiance Breastplate", prof = "Blacksmithing", reqSkill = 270, itemID = 12690, spellID = 16648, levelRange = "Lv 52-58", npc = "World Drop (Lv 52-58 Mobs)", zone = "Western Plaguelands", x = 49.0, y = 55.0, bop = false },
+    { name = "Plans: Arcanite Reaper", prof = "Blacksmithing", reqSkill = 300, itemID = 12821, spellID = 16729, levelRange = "Lv 56-60", npc = "Bannok Grimaxe (LBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false },
+    { name = "Plans: Stronghold Gauntlets", prof = "Blacksmithing", reqSkill = 300, itemID = 12695, spellID = 16654, levelRange = "Lv 56-60", npc = "World Drop (Lv 56+ Mobs)", zone = "Winterspring", x = 55.0, y = 45.0, bop = false },
+    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12696, spellID = 16655, levelRange = "Lv 60 World/Raid", npc = "World Drop / Molten Core / Raid", zone = "Burning Steppes", subzone = "Blackrock Mountain", x = 29.4, y = 38.2, bop = false, note = "Iconic Fury/Arms BiS Helm plan" },
+    { name = "Plans: Titanic Leggings", prof = "Blacksmithing", reqSkill = 300, itemID = 22388, spellID = 27829, levelRange = "Lv 58-60", npc = "World Drop (Lv 58+ / Raid)", zone = "Silithus", x = 50.0, y = 50.0, bop = false },
+
+    -- Cooking World Drops (WoW: Forever 1.60.1)
+    { name = "Recipe: Peace Tea", prof = "Cooking", reqSkill = 25, levelRange = "Lv 5-15", npc = "Frostmane Seer (Dun Morogh Drop)", zone = "Dun Morogh", x = 25.4, y = 51.2, bop = false, note = "WoW: Forever Cooking drop" },
+    { name = "Recipe: Breakfast Omelette", prof = "Cooking", reqSkill = 75, itemID = 250188, levelRange = "Lv 15-25", npc = "Dire Condor (Redridge Mountains)", zone = "Redridge Mountains", x = 58.6, y = 46.8, bop = true, note = "WoW: Forever BoP Cooking drop" },
+    { name = "Recipe: Savory Deviate Delight", prof = "Cooking", reqSkill = 85, itemID = 6661, spellID = 8238, levelRange = "Lv 12-25", npc = "Barrens / Wailing Caverns Mobs", zone = "The Barrens", x = 46.5, y = 36.2, bop = false },
+    { name = "Recipe: Sagefish Delight", prof = "Cooking", reqSkill = 175, itemID = 21219, spellID = 25954, levelRange = "Lv 30-45", npc = "World Drop / Coastal Mobs", zone = "Hillsbrad Foothills", x = 54.0, y = 62.0, bop = false, note = "MP5 caster food recipe" },
+    { name = "Recipe: Nightfin Soup", prof = "Cooking", reqSkill = 250, itemID = 13942, spellID = 18240, levelRange = "Lv 50-60", npc = "High-Level World Drop / Fishing Hub", zone = "Feralas", x = 62.0, y = 45.0, bop = false },
+
+    -- Enchanting World Drops & Tomes
+    { name = "Formula: Enchant Boots - Minor Speed", prof = "Enchanting", reqSkill = 225, itemID = 11163, spellID = 13890, levelRange = "Lv 38-50", npc = "World Drop (Lv 38-50 Mobs)", zone = "Stranglethorn Vale", x = 40.0, y = 48.0, bop = false, note = "+8% Run Speed utility enchant" },
+    { name = "Formula: Enchant Weapon - Fiery Weapon", prof = "Enchanting", reqSkill = 265, itemID = 11207, spellID = 13898, levelRange = "Lv 52-58", npc = "Pyromancer Loregrain (BRD)", zone = "Burning Steppes", subzone = "Blackrock Depths", x = 35.0, y = 84.0, bop = false },
+    { name = "Formula: Smoking Heart of the Mountain (Tome)", prof = "Enchanting", reqSkill = 265, itemID = 11813, spellID = 15596, levelRange = "Lv 52-58", npc = "Lord Roccor (Blackrock Depths)", zone = "Blackrock Depths", x = 35.0, y = 84.0, bop = false, isBook = true, note = "BRD Boss Tome Drop" },
+    { name = "Formula: Enchant Weapon - Icy Chill", prof = "Enchanting", reqSkill = 285, itemID = 16223, spellID = 20029, levelRange = "Lv 55-60", npc = "Anguished Highborne (Winterspring)", zone = "Winterspring", x = 52.0, y = 43.0, bop = false },
+    { name = "Formula: Enchant Weapon - Lifestealing", prof = "Enchanting", reqSkill = 300, itemID = 16254, spellID = 20032, levelRange = "Lv 57-60", npc = "Spectral Researcher (Scholomance)", zone = "Western Plaguelands", subzone = "Scholomance", x = 69.2, y = 73.0, bop = false },
+    { name = "Formula: Enchant Weapon - Crusader", prof = "Enchanting", reqSkill = 300, itemID = 16252, spellID = 20034, levelRange = "Lv 55-60", npc = "Scarlet Spellbinder (WPL)", zone = "Western Plaguelands", x = 54.0, y = 24.0, bop = false, note = "+100 Str & heal proc BiS melee enchant" },
+    { name = "Formula: Enchant Chest - Greater Stats", prof = "Enchanting", reqSkill = 300, itemID = 16253, spellID = 20025, levelRange = "Lv 55-60", npc = "World Drop (Lv 55+ Mobs)", zone = "Eastern Plaguelands", x = 50.0, y = 50.0, bop = false },
+    { name = "Formula: Enchant Weapon - Spell Power", prof = "Enchanting", reqSkill = 300, itemID = 18259, spellID = 22749, levelRange = "Lv 60 Raid", npc = "Molten Core Bosses", zone = "Burning Steppes", subzone = "Molten Core", x = 29.4, y = 38.2, bop = false },
+    { name = "Formula: Enchant Weapon - Healing Power", prof = "Enchanting", reqSkill = 300, itemID = 18260, spellID = 22750, levelRange = "Lv 60 Raid", npc = "Molten Core Bosses", zone = "Burning Steppes", subzone = "Molten Core", x = 29.4, y = 38.2, bop = false },
+
+    -- Engineering World & Dungeon Drops
+    { name = "Schematic: Discombobulator Ray", prof = "Engineering", reqSkill = 160, itemID = 4413, spellID = 4060, levelRange = "Lv 28-36", npc = "Mekgineer Thermaplugg (Gnomeregan)", zone = "Dun Morogh", subzone = "Gnomeregan", x = 24.0, y = 39.8, bop = false },
+    { name = "Schematic: Parachute Cloak", prof = "Engineering", reqSkill = 225, itemID = 10602, spellID = 12614, levelRange = "Lv 40-52", npc = "World Drop (Lv 40-52 Mobs)", zone = "Tanaris", x = 48.0, y = 44.0, bop = false },
+    { name = "Schematic: Sniper Scope", prof = "Engineering", reqSkill = 240, itemID = 10607, spellID = 12620, levelRange = "Lv 45-55", npc = "World Drop (Lv 45-55 Mobs)", zone = "Tanaris", x = 50.0, y = 50.0, bop = false },
+    { name = "Schematic: Arcanite Dragonling", prof = "Engineering", reqSkill = 300, itemID = 16054, spellID = 19825, levelRange = "Lv 56-60", npc = "Cobalt Mageweaver (Winterspring)", zone = "Winterspring", x = 58.2, y = 52.0, bop = false },
+    { name = "Schematic: Force Reactive Disk", prof = "Engineering", reqSkill = 300, itemID = 18290, spellID = 22795, levelRange = "Lv 60 Raid", npc = "Molten Core Bosses", zone = "Burning Steppes", subzone = "Molten Core", x = 29.4, y = 38.2, bop = false },
+    { name = "Schematic: Biznicks 247x128 Accurascope", prof = "Engineering", reqSkill = 300, itemID = 18292, spellID = 22797, levelRange = "Lv 60 Raid", npc = "Molten Core Bosses", zone = "Burning Steppes", subzone = "Molten Core", x = 29.4, y = 38.2, bop = false },
+
+    -- First Aid World Drop Manuals / Tomes
+    { name = "Formula: Powerful Anti-Venom (Tome Drop)", prof = "First Aid", reqSkill = 130, itemID = 6454, spellID = 7935, levelRange = "Lv 25-40", npc = "World Drop (Lv 25-40 Mobs)", zone = "Hillsbrad Foothills", x = 50.0, y = 50.0, bop = false, isBook = true, note = "World Drop First Aid Manual" },
+
+    -- Leatherworking World Drops & Manuals
+    { name = "Pattern: Deviate Scale Belt", prof = "Leatherworking", reqSkill = 115, itemID = 6476, spellID = 7955, levelRange = "Lv 15-24", npc = "Wailing Caverns Mobs", zone = "The Barrens", subzone = "Wailing Caverns", x = 46.5, y = 36.2, bop = false },
+    { name = "Pattern: Wolfshead Helm", prof = "Leatherworking", reqSkill = 225, itemID = 8385, spellID = 10621, levelRange = "Lv 40-50", npc = "World Drop (Lv 40-50 Mobs)", zone = "Feralas", x = 54.0, y = 48.0, bop = false, note = "BiS Feral Druid powershifting helm" },
+    { name = "Pattern: Devilsaur Gauntlets", prof = "Leatherworking", reqSkill = 290, itemID = 15758, spellID = 19084, levelRange = "Lv 52-58", npc = "Un'Goro Ooze / Devilsaur Drop", zone = "Un'Goro Crater", x = 50.0, y = 50.0, bop = false },
+    { name = "Pattern: Devilsaur Leggings", prof = "Leatherworking", reqSkill = 300, itemID = 15772, spellID = 19097, levelRange = "Lv 53-58", npc = "Cloned Ooze (Un'Goro Crater)", zone = "Un'Goro Crater", x = 52.0, y = 46.0, bop = false },
+    { name = "Pattern: Hide of the Wild", prof = "Leatherworking", reqSkill = 300, itemID = 18518, spellID = 22927, levelRange = "Lv 58-60 Dungeon", npc = "Knot Thimblejack's Cache (DMN)", zone = "Feralas", subzone = "Dire Maul North", x = 60.2, y = 34.8, bop = false },
+    { name = "Pattern: Chromatic Cloak (Manual)", prof = "Leatherworking", reqSkill = 300, itemID = 15759, spellID = 19085, levelRange = "Lv 60 Dungeon", npc = "Warchief Rend Blackhand (UBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false, isBook = true, note = "UBRS Boss Manual Drop" },
+
+    -- Tailoring World & Dungeon Drops
+    { name = "Pattern: Robe of Power", prof = "Tailoring", reqSkill = 190, itemID = 7087, spellID = 8774, levelRange = "Lv 32-42", npc = "World Drop (Lv 32-42 Mobs)", zone = "Stranglethorn Vale", x = 42.0, y = 44.0, bop = false },
+    { name = "Pattern: Felcloth Gloves", prof = "Tailoring", reqSkill = 285, itemID = 14483, spellID = 18438, levelRange = "Lv 55-60", npc = "Hederine Slayer (Winterspring)", zone = "Winterspring", x = 58.0, y = 78.0, bop = false },
+    { name = "Pattern: Mooncloth Bag", prof = "Tailoring", reqSkill = 300, itemID = 14510, spellID = 18455, levelRange = "Lv 56-60", npc = "World Drop (Lv 56+ Mobs)", zone = "Eastern Plaguelands", x = 52.0, y = 50.0, bop = false, note = "16-slot BiS craftable bag" },
+    { name = "Pattern: Robe of the Archmage", prof = "Tailoring", reqSkill = 300, itemID = 14512, spellID = 18457, levelRange = "Lv 56-60 Dungeon", npc = "Firebrand Pyromancer (LBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false },
+    { name = "Pattern: Robe of the Void", prof = "Tailoring", reqSkill = 300, itemID = 14514, spellID = 18458, levelRange = "Lv 58-60 Dungeon", npc = "Darkmaster Gandling (Scholomance)", zone = "Western Plaguelands", subzone = "Scholomance", x = 69.2, y = 73.0, bop = false },
+    { name = "Pattern: Truefaith Vestments", prof = "Tailoring", reqSkill = 300, itemID = 14513, spellID = 18456, levelRange = "Lv 58-60 Dungeon", npc = "Balnazzar (Stratholme Live)", zone = "Eastern Plaguelands", subzone = "Stratholme", x = 31.2, y = 13.0, bop = false },
+}
+PM.WORLD_DROP_RECIPES = NS.WORLD_DROP_RECIPES
+
 -- ============================================================
 -- HELPERS: TRAINER BINDING, RECIPE STATUS & 4-SOURCE AGGREGATION
 -- ============================================================
@@ -417,17 +494,25 @@ local function GetBestTrainerForProfession(profName, tier, faction)
 end
 
 local function GetCharacterAllProfessionsSafe(charInfo, charName)
+    if NS and NS.VendorRecipeAlert and type(NS.VendorRecipeAlert.GetCharacterLearnedProfessions) == "function" then
+        local okL, learned = pcall(NS.VendorRecipeAlert.GetCharacterLearnedProfessions, charInfo, charName)
+        if okL and type(learned) == "table" then
+            return learned
+        end
+    end
     local profs = {}
     if type(charInfo) == "table" and type(charInfo.professions) == "table" then
         for p, r in pairs(charInfo.professions) do
-            local canon = NormalizeProf(p)
-            if canon then profs[canon] = math.max(tonumber(r) or 1, profs[canon] or 0) end
+            local rk = tonumber(r) or 0
+            local canon = (rk >= 1) and NormalizeProf(p) or nil
+            if canon then profs[canon] = math.max(rk, profs[canon] or 0) end
         end
     end
     if type(charInfo) == "table" and type(charInfo.subProfessions) == "table" then
         for p, r in pairs(charInfo.subProfessions) do
-            local canon = NormalizeProf(p)
-            if canon then profs[canon] = math.max(tonumber(r) or 1, profs[canon] or 0) end
+            local rk = tonumber(r) or 0
+            local canon = (rk >= 1) and NormalizeProf(p) or nil
+            if canon then profs[canon] = math.max(rk, profs[canon] or 0) end
         end
     end
     if C and type(C.IsCurrentPlayer) == "function" and C.IsCurrentPlayer(charName) then
@@ -435,8 +520,9 @@ local function GetCharacterAllProfessionsSafe(charInfo, charName)
             local okP, liveP = pcall(C.GetPlayerProfessions)
             if okP and type(liveP) == "table" then
                 for p, r in pairs(liveP) do
-                    local canon = NormalizeProf(p)
-                    if canon then profs[canon] = math.max(tonumber(r) or 1, profs[canon] or 0) end
+                    local rk = tonumber(r) or 0
+                    local canon = (rk >= 1) and NormalizeProf(p) or nil
+                    if canon then profs[canon] = math.max(rk, profs[canon] or 0) end
                 end
             end
         end
@@ -444,8 +530,9 @@ local function GetCharacterAllProfessionsSafe(charInfo, charName)
             local okS, liveS = pcall(C.GetPlayerSubProfessions)
             if okS and type(liveS) == "table" then
                 for p, r in pairs(liveS) do
-                    local canon = NormalizeProf(p)
-                    if canon then profs[canon] = math.max(tonumber(r) or 1, profs[canon] or 0) end
+                    local rk = tonumber(r) or 0
+                    local canon = (rk >= 1) and NormalizeProf(p) or nil
+                    if canon then profs[canon] = math.max(rk, profs[canon] or 0) end
                 end
             end
         end
@@ -3611,13 +3698,21 @@ function PM:OpenBookMatrix(initialProfOpt)
         tqJump:SetScript("OnClick", function() PM:OpenTrainerQuestMatrix() end)
 
         local vendJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        vendJump:SetSize(108, 24)
+        vendJump:SetSize(102, 24)
         vendJump:SetPoint("LEFT", tqJump, "RIGHT", 6, 0)
         FitBtnText(vendJump, "Vendor Matrix", 4)
         vendJump:SetScript("OnClick", function()
             if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
                 NS.VendorRecipeAlert:OpenRecipeMatrix()
             end
+        end)
+
+        local dropJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        dropJump:SetSize(98, 24)
+        dropJump:SetPoint("LEFT", vendJump, "RIGHT", 6, 0)
+        FitBtnText(dropJump, "World Drops", 4)
+        dropJump:SetScript("OnClick", function()
+            PM:OpenWorldDropMatrix()
         end)
 
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -3635,7 +3730,7 @@ function PM:OpenBookMatrix(initialProfOpt)
         end
 
         local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        footTxt:SetPoint("LEFT", vendJump, "RIGHT", 8, 0)
+        footTxt:SetPoint("LEFT", dropJump, "RIGHT", 8, 0)
         footTxt:SetPoint("RIGHT", themeBtn or closeFoot, "LEFT", -8, 0)
         footTxt:SetJustifyH("CENTER")
         if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
@@ -3847,6 +3942,582 @@ function PM:RefreshBookMatrix()
     f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cffffd100%d Missing|r • Showing %d", knownCnt, missingCnt, rowUsed))
 end
 
+-- ============================================================
+-- FU-028(c): DEDICATED WORLD DROP RECIPES & BOOKS MATRIX
+-- Exclusively for World of Warcraft: Forever (1.60.1 / Interface 16001)
+-- ============================================================
+
+local WORLD_DROP_PROFS = {
+    "ALL", "LEARNED", "Alchemy", "Blacksmithing", "Cooking",
+    "Enchanting", "Engineering", "First Aid", "Leatherworking", "Tailoring",
+}
+local WORLD_DROP_TYPES = { "ALL", "RECIPES", "BOOKS" }
+
+PM.worldDropFrame = nil
+PM.worldDropProfFilter = "ALL"
+PM.worldDropTypeFilter = "ALL"
+PM.worldDropOnlyMissing = false
+PM.worldDropSearch = ""
+PM.worldDropCharIdx = 1
+
+function PM:BuildWorldDropCatalog()
+    local list = {}
+    local seen = {}
+
+    local function ingest(rec, forceBook)
+        if type(rec) ~= "table" or type(rec.name) ~= "string" or rec.name == "" then return end
+        local canonProf = NormalizeProf(rec.prof) or tostring(rec.prof or "General")
+        local dedupKey = (tonumber(rec.itemID) and ("id:" .. tostring(tonumber(rec.itemID))))
+            or (string.lower(rec.name) .. "::" .. string.lower(canonProf))
+        local existing = seen[dedupKey]
+        if existing then
+            if forceBook or rec.isBook then existing.isBook = true end
+            if rec.bop == true then existing.bop = true end
+            if rec.levelRange and (not existing.levelRange or existing.levelRange == "") then existing.levelRange = rec.levelRange end
+            if rec.note and (not existing.note or existing.note == "") then existing.note = rec.note end
+            if rec.subzone and (not existing.subzone or existing.subzone == "") then existing.subzone = rec.subzone end
+            if rec.x and not existing.x then existing.x = rec.x end
+            if rec.y and not existing.y then existing.y = rec.y end
+            if tonumber(rec.spellID) and not existing.spellID then existing.spellID = tonumber(rec.spellID) end
+            return
+        end
+        local entry = {
+            name = rec.name,
+            prof = canonProf,
+            reqSkill = tonumber(rec.reqSkill) or 0,
+            itemID = tonumber(rec.itemID),
+            spellID = tonumber(rec.spellID),
+            levelRange = rec.levelRange or "Lv 15-60",
+            npc = rec.npc or "World Drop",
+            zone = rec.zone or "Azeroth",
+            subzone = rec.subzone,
+            x = rec.x,
+            y = rec.y,
+            bop = (rec.bop == true),
+            isBook = (forceBook == true) or (rec.isBook == true),
+            note = rec.note,
+            sourceType = "drop",
+            sourceLabel = (forceBook or rec.isBook) and "World Drop Tome" or "World Drop",
+        }
+        seen[dedupKey] = entry
+        table.insert(list, entry)
+    end
+
+    if type(NS.WORLD_DROP_RECIPES) == "table" then
+        for _, r in ipairs(NS.WORLD_DROP_RECIPES) do
+            ingest(r, r.isBook == true)
+        end
+    end
+    if type(NS.PROFESSION_BOOK_RECIPES) == "table" then
+        for _, bk in ipairs(NS.PROFESSION_BOOK_RECIPES) do
+            if type(bk) == "table" and bk.originType == "drop" then
+                ingest(bk, true)
+            end
+        end
+    end
+    if type(PM.DROP_RECIPES) == "table" then
+        for _, dr in ipairs(PM.DROP_RECIPES) do
+            ingest(dr, false)
+        end
+    end
+
+    table.sort(list, function(a, b)
+        if a.prof ~= b.prof then return a.prof < b.prof end
+        if a.reqSkill ~= b.reqSkill then return a.reqSkill < b.reqSkill end
+        return string.lower(a.name) < string.lower(b.name)
+    end)
+    return list
+end
+
+function PM:OpenWorldDropMatrix(initialProfOpt)
+    NS:CloseOtherMatrices("worlddrop")
+    if type(initialProfOpt) == "string" and initialProfOpt ~= "" then
+        local norm = NormalizeProf(initialProfOpt)
+        if norm then
+            PM.worldDropProfFilter = norm
+        elseif string.lower(initialProfOpt) == "learned" then
+            PM.worldDropProfFilter = "LEARNED"
+        elseif string.lower(initialProfOpt) == "all" then
+            PM.worldDropProfFilter = "ALL"
+        end
+    end
+    if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ScanOpenTradeSkill then
+        pcall(NS.VendorRecipeAlert.ScanOpenTradeSkill, NS.VendorRecipeAlert)
+    end
+
+    if not PM.worldDropFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEngineWorldDropMatrixFrame", UIParent, template)
+        f:SetSize(840, 548)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(128)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBlueGoldBackdrop(f)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineWorldDropMatrixFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(46)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623World Drop Recipes & Books Matrix|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        if sub.SetWordWrap then sub:SetWordWrap(false) end
+        f.subtitle = sub
+
+        -- Filter Row 1 (y = -56): Character Cycle | Profession Filter | Type Filter | Only Missing | Master Jump
+        local charBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        charBtn:SetSize(148, 22)
+        charBtn:SetPoint("TOPLEFT", 14, -56)
+        charBtn:SetScript("OnClick", function()
+            local chars = GetRosterCharsList()
+            if #chars > 1 then
+                PM.worldDropCharIdx = (PM.worldDropCharIdx % #chars) + 1
+            else
+                PM.worldDropCharIdx = 1
+            end
+            PM:RefreshWorldDropMatrix()
+        end)
+        f.charBtn = charBtn
+
+        local profBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        profBtn:SetSize(148, 22)
+        profBtn:SetPoint("LEFT", charBtn, "RIGHT", 6, 0)
+        profBtn:SetScript("OnClick", function()
+            local nxtIdx = 1
+            for i, p in ipairs(WORLD_DROP_PROFS) do
+                if p == PM.worldDropProfFilter then
+                    nxtIdx = (i % #WORLD_DROP_PROFS) + 1
+                    break
+                end
+            end
+            PM.worldDropProfFilter = WORLD_DROP_PROFS[nxtIdx] or "ALL"
+            PM:RefreshWorldDropMatrix()
+        end)
+        f.profBtn = profBtn
+
+        local typeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        typeBtn:SetSize(124, 22)
+        typeBtn:SetPoint("LEFT", profBtn, "RIGHT", 6, 0)
+        typeBtn:SetScript("OnClick", function()
+            local nxtIdx = 1
+            for i, t in ipairs(WORLD_DROP_TYPES) do
+                if t == PM.worldDropTypeFilter then
+                    nxtIdx = (i % #WORLD_DROP_TYPES) + 1
+                    break
+                end
+            end
+            PM.worldDropTypeFilter = WORLD_DROP_TYPES[nxtIdx] or "ALL"
+            PM:RefreshWorldDropMatrix()
+        end)
+        f.typeBtn = typeBtn
+
+        local onlyBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        onlyBtn:SetSize(134, 22)
+        onlyBtn:SetPoint("LEFT", typeBtn, "RIGHT", 6, 0)
+        onlyBtn:SetScript("OnClick", function()
+            PM.worldDropOnlyMissing = not PM.worldDropOnlyMissing
+            PM:RefreshWorldDropMatrix()
+        end)
+        f.onlyBtn = onlyBtn
+
+        local masterJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        masterJump:SetSize(116, 22)
+        masterJump:SetPoint("TOPRIGHT", -14, -56)
+        FitBtnText(masterJump, "Master Matrix", 6)
+        masterJump:SetScript("OnClick", function() PM:OpenMasterMatrix() end)
+
+        -- Filter Row 2 (y = -84): Search Box + Clear
+        local searchLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        searchLbl:SetPoint("TOPLEFT", 16, -88)
+        searchLbl:SetText("|cffffd100Search:|r")
+
+        local searchBox = CreateFrame("EditBox", "WOWEngineWorldDropSearchBox", f, "InputBoxTemplate")
+        searchBox:SetSize(280, 20)
+        searchBox:SetPoint("LEFT", searchLbl, "RIGHT", 10, 0)
+        searchBox:SetAutoFocus(false)
+        searchBox:SetScript("OnTextChanged", function(self)
+            PM.worldDropSearch = tostring(self:GetText() or "")
+            PM:RefreshWorldDropMatrix()
+        end)
+        searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        f.searchBox = searchBox
+
+        local clearBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        clearBtn:SetSize(64, 20)
+        clearBtn:SetPoint("LEFT", searchBox, "RIGHT", 6, 0)
+        FitBtnText(clearBtn, "Clear", 4)
+        clearBtn:SetScript("OnClick", function()
+            PM.worldDropSearch = ""
+            if f.searchBox then f.searchBox:SetText("") end
+            PM:RefreshWorldDropMatrix()
+        end)
+
+        local learnedNote = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        learnedNote:SetPoint("LEFT", clearBtn, "RIGHT", 10, 0)
+        learnedNote:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+        learnedNote:SetJustifyH("RIGHT")
+        if learnedNote.SetWordWrap then learnedNote:SetWordWrap(false) end
+        learnedNote:SetText("Missing counts strictly match selected char's learned profs")
+        f.learnedNote = learnedNote
+
+        -- Column Header (y = -112)
+        local colHeader = CreateFrame("Frame", nil, f)
+        colHeader:SetPoint("TOPLEFT", 14, -112)
+        colHeader:SetPoint("TOPRIGHT", -38, -112)
+        colHeader:SetHeight(24)
+        local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
+        chBg:SetAllPoints(colHeader)
+        f.chBg = chBg
+        ApplyStripColor(chBg, GetMatrixThemeSpec())
+
+        local cols = {
+            { x = 8,   w = 248, lbl = "World Drop Recipe / Tome (Req)", j = "LEFT" },
+            { x = 260, w = 86,  lbl = "Profession",                     j = "LEFT" },
+            { x = 350, w = 74,  lbl = "Lv Range",                       j = "LEFT" },
+            { x = 428, w = 166, lbl = "Mob / Drop Source",              j = "LEFT" },
+            { x = 598, w = 114, lbl = "Zone",                           j = "LEFT" },
+            { x = 716, w = 68,  lbl = "Status",                         j = "RIGHT" },
+        }
+        for _, col in ipairs(cols) do
+            local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            h:SetPoint("LEFT", colHeader, "LEFT", col.x, 0)
+            h:SetWidth(col.w)
+            h:SetJustifyH(col.j)
+            h:SetText("|cffffd100" .. col.lbl .. "|r")
+        end
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineWorldDropMatrixScroll", f, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
+        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        f.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(784, 340)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        -- Footer
+        local vendJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        vendJump:SetSize(104, 24)
+        vendJump:SetPoint("BOTTOMLEFT", 14, 12)
+        FitBtnText(vendJump, "Vendor Matrix", 4)
+        vendJump:SetScript("OnClick", function()
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+                NS.VendorRecipeAlert:OpenRecipeMatrix()
+            end
+        end)
+
+        local bookJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        bookJump:SetSize(102, 24)
+        bookJump:SetPoint("LEFT", vendJump, "RIGHT", 6, 0)
+        FitBtnText(bookJump, "Book Matrix", 4)
+        bookJump:SetScript("OnClick", function() PM:OpenBookMatrix() end)
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(78, 24)
+        closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
+        FitBtnText(closeFoot, "Close", 6)
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        local themeBtn = nil
+        if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+            themeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 24, minWidth = 116 })
+            if themeBtn then
+                themeBtn:SetPoint("RIGHT", closeFoot, "LEFT", -6, 0)
+            end
+        end
+
+        local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        footTxt:SetPoint("LEFT", bookJump, "RIGHT", 8, 0)
+        footTxt:SetPoint("RIGHT", themeBtn or closeFoot, "LEFT", -8, 0)
+        footTxt:SetJustifyH("CENTER")
+        if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
+        f.footTxt = footTxt
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                onThemeChanged = function(frame, _, spec)
+                    ApplyStripColor(frame.chBg, spec)
+                    if frame:IsShown() then PM:RefreshWorldDropMatrix() end
+                end,
+            })
+        end
+
+        f:HookScript("OnShow", function()
+            if NS and NS.Theme and type(NS.Theme.ApplyToFrame) == "function" then
+                pcall(NS.Theme.ApplyToFrame, NS.Theme, f)
+            end
+        end)
+
+        PM.worldDropFrame = f
+    end
+
+    PM:RefreshWorldDropMatrix()
+    PM.worldDropFrame:Show()
+    PM.worldDropFrame:Raise()
+end
+
+function PM:ToggleWorldDropMatrix(initialProfOpt)
+    if PM.worldDropFrame and PM.worldDropFrame.IsShown and PM.worldDropFrame:IsShown() then
+        PM.worldDropFrame:Hide()
+    else
+        PM:OpenWorldDropMatrix(initialProfOpt)
+    end
+end
+
+function PM:RefreshWorldDropMatrix()
+    local f = PM.worldDropFrame
+    if type(f) ~= "table" or not f.scrollChild then return end
+
+    local realm, faction = NS:GetContextKeys()
+    local chars = GetRosterCharsList()
+    if #chars == 0 then
+        chars = { { name = (C and C.GetPlayerName and C.GetPlayerName()) or "Player" } }
+    end
+    if PM.worldDropCharIdx < 1 or PM.worldDropCharIdx > #chars then
+        PM.worldDropCharIdx = 1
+    end
+    local selChar = chars[PM.worldDropCharIdx]
+    local charName = (selChar and selChar.name) or "Player"
+    local charProfs = GetCharacterAllProfessionsSafe(selChar, charName)
+
+    FitBtnText(f.charBtn, "Char: " .. tostring(charName), 6)
+    local profLabel = (PM.worldDropProfFilter == "LEARNED") and "Prof: Learned Only" or ("Prof: " .. tostring(PM.worldDropProfFilter or "ALL"))
+    FitBtnText(f.profBtn, profLabel, 6)
+    local typeLabels = { ALL = "Type: All Drops", RECIPES = "Type: Recipes", BOOKS = "Type: Books/Tomes" }
+    FitBtnText(f.typeBtn, typeLabels[PM.worldDropTypeFilter or "ALL"] or "Type: All Drops", 6)
+    FitBtnText(f.onlyBtn, PM.worldDropOnlyMissing and "|cff00ff00Only Missing: ON|r" or "Only Missing: OFF", 6)
+
+    local needle = string.lower(tostring(PM.worldDropSearch or ""))
+    needle = string.gsub(needle, "^%s*(.-)%s*$", "%1")
+
+    local catalog = PM:BuildWorldDropCatalog()
+    local child = f.scrollChild
+    local curY = 2
+    local rowUsed = 0
+    local knownCnt, missingCnt, unlearnedProfCnt = 0, 0, 0
+
+    for _, rec in ipairs(catalog) do
+        local hasProf = ((tonumber(charProfs[rec.prof]) or 0) >= 1)
+        local passProf = (PM.worldDropProfFilter == "ALL")
+            or (PM.worldDropProfFilter == "LEARNED" and hasProf)
+            or (rec.prof == PM.worldDropProfFilter)
+        local passType = (PM.worldDropTypeFilter == "ALL")
+            or (PM.worldDropTypeFilter == "BOOKS" and rec.isBook == true)
+            or (PM.worldDropTypeFilter == "RECIPES" and rec.isBook ~= true)
+        local passSearch = true
+        if needle ~= "" then
+            local hay = string.lower(table.concat({
+                tostring(rec.name or ""),
+                tostring(rec.prof or ""),
+                tostring(rec.npc or ""),
+                tostring(rec.zone or ""),
+                tostring(rec.subzone or ""),
+                tostring(rec.levelRange or ""),
+                tostring(rec.note or ""),
+            }, " "))
+            passSearch = (string.find(hay, needle, 1, true) ~= nil)
+        end
+
+        if passProf and passType and passSearch then
+            local state, locLabel = "notlearned", nil
+            if hasProf then
+                state, locLabel = PM:GetRecipeStatusForChar(charName, rec)
+                if state == "known" then
+                    knownCnt = knownCnt + 1
+                else
+                    missingCnt = missingCnt + 1
+                end
+            else
+                unlearnedProfCnt = unlearnedProfCnt + 1
+            end
+
+            local showRow = true
+            if PM.worldDropOnlyMissing then
+                -- Strictly only show genuinely missing recipes for professions this character has learned
+                showRow = hasProf and (state ~= "known")
+            end
+
+            if showRow then
+                rowUsed = rowUsed + 1
+                local row = f.rows[rowUsed]
+                if not row then
+                    row = CreateFrame("Button", nil, child)
+                    row:SetHeight(28)
+                    local bg = row:CreateTexture(nil, "BACKGROUND")
+                    bg:SetAllPoints(row)
+                    row.bg = bg
+                    local hl = row:CreateTexture(nil, "HIGHLIGHT")
+                    hl:SetAllPoints(row)
+                    if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.45, 0.85, 0.25) end
+
+                    local rName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rName:SetPoint("LEFT", row, "LEFT", 8, 0)
+                    rName:SetWidth(248)
+                    rName:SetJustifyH("LEFT")
+                    if rName.SetWordWrap then rName:SetWordWrap(false) end
+                    row.rName = rName
+
+                    local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rProf:SetPoint("LEFT", row, "LEFT", 260, 0)
+                    rProf:SetWidth(86)
+                    rProf:SetJustifyH("LEFT")
+                    if rProf.SetWordWrap then rProf:SetWordWrap(false) end
+                    row.rProf = rProf
+
+                    local rLv = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rLv:SetPoint("LEFT", row, "LEFT", 350, 0)
+                    rLv:SetWidth(74)
+                    rLv:SetJustifyH("LEFT")
+                    if rLv.SetWordWrap then rLv:SetWordWrap(false) end
+                    row.rLv = rLv
+
+                    local rSrc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rSrc:SetPoint("LEFT", row, "LEFT", 428, 0)
+                    rSrc:SetWidth(166)
+                    rSrc:SetJustifyH("LEFT")
+                    if rSrc.SetWordWrap then rSrc:SetWordWrap(false) end
+                    row.rSrc = rSrc
+
+                    local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rZone:SetPoint("LEFT", row, "LEFT", 598, 0)
+                    rZone:SetWidth(114)
+                    rZone:SetJustifyH("LEFT")
+                    if rZone.SetWordWrap then rZone:SetWordWrap(false) end
+                    row.rZone = rZone
+
+                    local rStat = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    rStat:SetPoint("LEFT", row, "LEFT", 716, 0)
+                    rStat:SetWidth(68)
+                    rStat:SetJustifyH("RIGHT")
+                    if rStat.SetWordWrap then rStat:SetWordWrap(false) end
+                    row.rStat = rStat
+
+                    row:SetScript("OnEnter", function(self)
+                        if not GameTooltip or type(self.recData) ~= "table" then return end
+                        local d = self.recData
+                        AnchorTooltipOutside(self, PM.worldDropFrame)
+                        GameTooltip:ClearLines()
+                        GameTooltip:AddLine("|cffffd100" .. tostring(d.name) .. "|r")
+                        local kindStr = d.isBook and "|cff33ddddProfession Book / Tome|r" or "|cffa335eeWorld Drop Recipe|r"
+                        GameTooltip:AddLine("Type: " .. kindStr .. "   Profession: |cff00aeff" .. tostring(d.prof) .. "|r (Req " .. tostring(d.reqSkill or 0) .. ")", 1, 1, 1)
+                        GameTooltip:AddLine("Level Range: |cffffd100" .. tostring(d.levelRange or "Lv 15-60") .. "|r", 1, 1, 1)
+                        GameTooltip:AddLine("Drop Source: |cffffffff" .. tostring(d.npc or "World Drop") .. "|r", 0.9, 0.95, 1.0)
+                        local locStr = tostring(d.zone or "Azeroth")
+                        if d.subzone and d.subzone ~= "" then locStr = locStr .. " — " .. tostring(d.subzone) end
+                        if d.x and d.y then locStr = locStr .. string.format(" (%.1f, %.1f)", d.x, d.y) end
+                        GameTooltip:AddLine("Zone / Coords: |cff00aeff" .. locStr .. "|r", 0.8, 0.92, 1.0)
+                        GameTooltip:AddLine("Binding: " .. (d.bop and "|cffff4444Bind on Pickup (BoP)|r" or "|cff00ff00Tradeable (BoE / AH)|r"), 1, 1, 1)
+                        GameTooltip:AddLine("Character (" .. tostring(self.charName or "?") .. "): " .. tostring(self.statusTip or ""), 1, 1, 1)
+                        if d.note then
+                            GameTooltip:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85, true)
+                        end
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("Click row to pin farming zone on map (visual guidance).", 0.25, 0.95, 0.45)
+                        GameTooltip:Show()
+                    end)
+                    row:SetScript("OnLeave", function()
+                        if GameTooltip then GameTooltip:Hide() end
+                    end)
+                    row:SetScript("OnClick", function(self)
+                        if type(self.recData) == "table" then
+                            LocateRecipeTarget(self.recData)
+                        end
+                    end)
+
+                    f.rows[rowUsed] = row
+                end
+
+                row.recData = rec
+                row.charName = charName
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+                row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                if row.bg and row.bg.SetColorTexture then
+                    ApplyRowStripeColor(row.bg, rowUsed % 2 == 0, false)
+                end
+
+                local bookTag = (rec.isBook == true) and "|cff33dddd[Book]|r " or ""
+                local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
+                local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
+                row.rName:SetText(bookTag .. "|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. reqTag)
+                row.rProf:SetText(hasProf and ("|cff00aeff" .. tostring(rec.prof) .. "|r") or ("|cff777777" .. tostring(rec.prof) .. "|r"))
+                row.rLv:SetText("|cffffd100" .. tostring(rec.levelRange or "Lv 15-60") .. "|r")
+                row.rSrc:SetText("|cffe0d6ff" .. tostring(rec.npc or "World Drop") .. "|r")
+                row.rZone:SetText("|cffcccccc" .. tostring(rec.zone or "Azeroth") .. "|r")
+
+                if not hasProf then
+                    row.rStat:SetText("|cff777777No Prof|r")
+                    row.statusTip = "|cff888888Profession not learned on this character (excluded from missing count).|r"
+                elseif state == "known" then
+                    row.rStat:SetText("|cff00ff00Known|r")
+                    row.statusTip = "|cff00ff00Known|r"
+                elseif state == "owned" then
+                    row.rStat:SetText("|cff33dddd" .. tostring(locLabel or "Bag") .. "|r")
+                    row.statusTip = "|cff33ddddOwned in " .. tostring(locLabel or "Bag/Bank") .. "|r"
+                else
+                    local mySk = tonumber(charProfs[rec.prof]) or 0
+                    if mySk >= (tonumber(rec.reqSkill) or 0) and mySk > 0 then
+                        row.rStat:SetText("|cffffd100Ready|r")
+                        row.statusTip = string.format("|cffffd100Missing — Ready to learn (Skill %d / %d)|r", mySk, tonumber(rec.reqSkill) or 0)
+                    else
+                        row.rStat:SetText("|cffff7755Missing|r")
+                        row.statusTip = string.format("|cffff7755Missing (Skill %d / %d)|r", mySk, tonumber(rec.reqSkill) or 0)
+                    end
+                end
+
+                row:Show()
+                curY = curY + 29
+            end
+        end
+    end
+
+    for i = rowUsed + 1, #f.rows do
+        f.rows[i]:Hide()
+    end
+
+    child:SetHeight(math.max(340, curY + 10))
+    if f.scroll and f.scroll.UpdateScrollChildRect then
+        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+
+    f.subtitle:SetText(string.format("%s (%s) — %s | Verified WoW: Forever (1.60.1) World Drop Recipes, Patterns, Formulas, Schematics, Plans & Tomes.",
+        tostring(realm), tostring(faction), tostring(charName)))
+    f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cffffd100%d Missing|r • Showing %d", knownCnt, missingCnt, rowUsed))
+end
+
 -- Theme-aware styling for the compact ProfessionsFrame overview button without altering native Blizzard frame borders
 local function ApplyOverviewButtonTheme(btn)
     if type(btn) ~= "table" or not btn.SetText then return end
@@ -4054,6 +4725,12 @@ function PM:Init()
                 end
                 if PM.repFrame and PM.repFrame.IsShown and PM.repFrame:IsShown() then
                     PM:RefreshReputationMatrix()
+                end
+                if PM.bookFrame and PM.bookFrame.IsShown and PM.bookFrame:IsShown() then
+                    PM:RefreshBookMatrix()
+                end
+                if PM.worldDropFrame and PM.worldDropFrame.IsShown and PM.worldDropFrame:IsShown() then
+                    PM:RefreshWorldDropMatrix()
                 end
             end
         end)

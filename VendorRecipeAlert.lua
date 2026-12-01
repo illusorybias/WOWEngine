@@ -19,7 +19,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 17
+VRA.CATALOG_REVISION = 18
 
 -- Quest-only recipes that must NEVER trigger vendor alerts (tracked in ProfessionMatrices.lua PM.QUEST_RECIPES instead)
 VRA.QUEST_ONLY_RECIPES = {
@@ -1117,14 +1117,23 @@ local function NormalizeProfName(rawProf)
     return trimmed
 end
 
-local function MergeNormalizedProfMap(dest, src)
+local function MergeNormalizedProfMap(dest, src, strictPositiveOnly)
     if type(dest) ~= "table" or type(src) ~= "table" then return end
     for k, v in pairs(src) do
         local ck = NormalizeProfName(k)
         if ck then
-            local rank = tonumber(v) or 1
-            if not dest[ck] or rank > (tonumber(dest[ck]) or 0) then
-                dest[ck] = rank
+            local rawNum = tonumber(v)
+            if strictPositiveOnly then
+                if rawNum and rawNum >= 1 then
+                    if not dest[ck] or rawNum > (tonumber(dest[ck]) or 0) then
+                        dest[ck] = rawNum
+                    end
+                end
+            else
+                local rank = rawNum or 1
+                if not dest[ck] or rank > (tonumber(dest[ck]) or 0) then
+                    dest[ck] = rank
+                end
             end
         end
     end
@@ -1134,47 +1143,56 @@ local function GetPlayerAllProfessions()
     local all = {}
     local prim = (C and C.GetPlayerProfessions) and C.GetPlayerProfessions() or {}
     local subs = (C and C.GetPlayerSubProfessions) and C.GetPlayerSubProfessions() or {}
-    MergeNormalizedProfMap(all, prim)
-    MergeNormalizedProfMap(all, subs)
+    MergeNormalizedProfMap(all, prim, true)
+    MergeNormalizedProfMap(all, subs, true)
     return all
 end
 
-local function GetCharacterAllProfessions(charInfo, charName)
-    local all = {}
+-- FU-028(b): Strictly returns ONLY professions this character has ACTUALLY LEARNED (rank >= 1 or verified TradeSkill scan).
+-- Never pulls unlearned/planned professions (skill == 0) into vendor/recipe missing counts or hover tooltips.
+local function GetCharacterLearnedProfessions(charInfo, charName)
+    local learned = {}
     if charName and C.IsCurrentPlayer(charName) then
         return GetPlayerAllProfessions()
     end
     if type(charInfo) == "table" then
-        MergeNormalizedProfMap(all, charInfo.professions)
-        MergeNormalizedProfMap(all, charInfo.subProfessions)
+        MergeNormalizedProfMap(learned, charInfo.professions, true)
+        MergeNormalizedProfMap(learned, charInfo.subProfessions, true)
     end
     if charName and NS and NS.Roster and type(NS.Roster.GetCharacterProfessionProfile) == "function" then
         local okP, prof = pcall(NS.Roster.GetCharacterProfessionProfile, NS.Roster, charName)
         if okP and type(prof) == "table" then
             if prof.p1 and type(prof.p1.name) == "string" and prof.p1.name ~= "" and prof.p1.name ~= "None" then
-                local ck1 = NormalizeProfName(prof.p1.name)
-                if ck1 and not all[ck1] then all[ck1] = tonumber(prof.p1.skill) or 1 end
+                local sk1 = tonumber(prof.p1.skill) or 0
+                local ck1 = (sk1 >= 1) and NormalizeProfName(prof.p1.name) or nil
+                if ck1 and (not learned[ck1] or sk1 > learned[ck1]) then learned[ck1] = sk1 end
             end
             if prof.p2 and type(prof.p2.name) == "string" and prof.p2.name ~= "" and prof.p2.name ~= "None" then
-                local ck2 = NormalizeProfName(prof.p2.name)
-                if ck2 and not all[ck2] then all[ck2] = tonumber(prof.p2.skill) or 1 end
+                local sk2 = tonumber(prof.p2.skill) or 0
+                local ck2 = (sk2 >= 1) and NormalizeProfName(prof.p2.name) or nil
+                if ck2 and (not learned[ck2] or sk2 > learned[ck2]) then learned[ck2] = sk2 end
             end
         end
     end
-    -- Also include any profession recorded in this character's verified TradeSkill/Craft scan metadata
     if charName and type(WOWEngineDB) == "table" and type(WOWEngineDB.recipeScanMeta) == "table" then
         local ck = C and C.CanonicalCharKey and C.CanonicalCharKey(charName) or nil
         local meta = ck and WOWEngineDB.recipeScanMeta[ck] or nil
         if type(meta) == "table" and type(meta.profs) == "table" then
             for pName, hasIt in pairs(meta.profs) do
                 local canon = hasIt and NormalizeProfName(pName) or nil
-                if canon and not all[canon] then
-                    all[canon] = 1
+                if canon and not learned[canon] then
+                    learned[canon] = 1
                 end
             end
         end
     end
-    return all
+    return learned
+end
+
+VRA.GetCharacterLearnedProfessions = GetCharacterLearnedProfessions
+
+local function GetCharacterAllProfessions(charInfo, charName)
+    return GetCharacterLearnedProfessions(charInfo, charName)
 end
 
 local function GetCharScanMeta(charNameOverride)
@@ -1526,8 +1544,32 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
 
     local hasVerifiedSource = false
 
-    -- 2. Live current-player WoW API spell & item tooltip ("Already known") checks
+    -- 2. Live current-player WoW API spell, profession cap unlock, & item tooltip ("Already known") checks
     if isSelf then
+        local unlockCap = (type(recOrName) == "table") and tonumber(recOrName.unlockCap) or nil
+        if unlockCap and profName and C and type(C.GetPlayerProfessionCaps) == "function" then
+            local okCaps, caps = pcall(C.GetPlayerProfessionCaps)
+            if okCaps and type(caps) == "table" then
+                local normP = NormalizeProfName(profName)
+                local capEntry = caps[profName] or (normP and caps[normP]) or nil
+                if not capEntry and normP then
+                    for k, v in pairs(caps) do
+                        if NormalizeProfName(k) == normP then
+                            capEntry = v
+                            break
+                        end
+                    end
+                end
+                if type(capEntry) == "table" and tonumber(capEntry.maxRank) then
+                    if tonumber(capEntry.maxRank) >= unlockCap then
+                        cacheConfirmedKnown()
+                        return "known"
+                    elseif tonumber(capEntry.maxRank) > 0 then
+                        hasVerifiedSource = true
+                    end
+                end
+            end
+        end
         if spellID then
             local liveKnown = CheckLivePlayerSpellKnown(spellID, profName)
             if liveKnown == true then
@@ -3392,9 +3434,10 @@ local function CreateRecipeMatrixBar(parent, width, height)
                         local repCur = item.repNote or item.currency
                         local repPart = (type(repCur) == "string" and repCur ~= "") and (" |cffff9900[" .. repCur .. "]|r") or ""
                         local bopPart = (item.bop == true) and " |cffff4444[BoP]|r" or ""
+                        local bookPart = (item.isBook == true) and " |cff33dddd[Book]|r" or ""
                         local locPart = VRA:FormatLocationLabel(item.subzone, item.zone or d.zoneName, item.x, item.y)
                         local locStr = item.vendorName and (" (" .. tostring(item.vendorName) .. " — " .. locPart .. ")") or (" (" .. locPart .. ")")
-                        GameTooltip:AddLine(string.format("  %s%s%s%s%s%s", srcTag, tostring(item.name or "?"), bopPart, skillPart, repPart, locStr), 1, 0.95, 0.75)
+                        GameTooltip:AddLine(string.format("  %s%s%s%s%s%s%s", srcTag, tostring(item.name or "?"), bookPart, bopPart, skillPart, repPart, locStr), 1, 0.95, 0.75)
                     end
                 end
                 if #d.unlearnedList > 10 then
@@ -3583,6 +3626,8 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     local effRepNote = rec.repNote or (catMeta and catMeta.repNote) or (catVendor and catVendor.repNote) or vData.repNote or nil
                     local effCurrency = rec.currency or (catVendor and catVendor.currency) or vData.currency or nil
                     local effBoP = (rec.bop == true) or (rec.bop ~= false and catMeta and catMeta.bop == true) or false
+                    local effIsBook = (rec.isBook == true) or (catMeta and catMeta.isBook == true) or false
+                    local effUnlockCap = tonumber(rec.unlockCap) or (catMeta and tonumber(catMeta.unlockCap)) or nil
                     if effBoP then zObj.hasBoP = true end
                     local dedupKey = (effItemID and (tostring(effItemID) .. "::" .. npcLow)) or (rKey .. "::" .. npcLow)
                     local existing = zObj.recipes[dedupKey] or zObj.recipes[rKey]
@@ -3596,6 +3641,8 @@ function VRA:BuildZoneRecipeData(onlySighted)
                             prof = effProf,
                             reqSkill = effReqSkill,
                             bop = effBoP,
+                            isBook = effIsBook,
+                            unlockCap = effUnlockCap,
                             faction = effFaction,
                             zone = zObj.zone,
                             subzone = effSubzone or zObj.subzone,
@@ -3612,6 +3659,8 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     else
                         if isSighted then existing.sighted = true end
                         if effBoP then existing.bop = true end
+                        if effIsBook then existing.isBook = true end
+                        if effUnlockCap and not existing.unlockCap then existing.unlockCap = effUnlockCap end
                         if effItemID and not existing.itemID then existing.itemID = effItemID end
                         if effSpellID and not existing.spellID then existing.spellID = effSpellID end
                         if effProf and not existing.prof then existing.prof = effProf end
@@ -3631,6 +3680,41 @@ function VRA:BuildZoneRecipeData(onlySighted)
         local factionVendors = VRA:GetFactionVendors(playerFaction)
         for vKey, vData in pairs(factionVendors) do
             ingestVendor(vData, tonumber(vData.npcID) or tonumber(vKey), false)
+        end
+
+        -- FU-028(a): Merge all verified WoW: Forever (1.60.1) vendor-sold Profession Books & Manuals
+        local bookCatalog = NS and NS.PROFESSION_BOOK_RECIPES or nil
+        if type(bookCatalog) == "table" then
+            for _, bk in ipairs(bookCatalog) do
+                if type(bk) == "table" and bk.originType == "vendor" and bk.name then
+                    local bkF = bk.faction or "Neutral"
+                    if bkF == "Neutral" or bkF == playerFaction then
+                        ingestVendor({
+                            npcID = bk.npcID,
+                            name = bk.npc or "Profession Book Vendor",
+                            zone = bk.zone or "Azeroth",
+                            subzone = bk.subzone,
+                            faction = bkF,
+                            x = bk.x,
+                            y = bk.y,
+                            repNote = bk.note,
+                            recipes = {
+                                {
+                                    name = bk.name,
+                                    itemID = bk.itemID,
+                                    spellID = bk.spellID,
+                                    prof = bk.prof,
+                                    reqSkill = bk.reqSkill,
+                                    bop = (bk.bop == true),
+                                    isBook = true,
+                                    unlockCap = bk.unlockCap,
+                                    repNote = bk.note,
+                                },
+                            },
+                        }, tonumber(bk.npcID), false)
+                    end
+                end
+            end
         end
     end
 
@@ -4279,7 +4363,7 @@ function VRA:RefreshRecipeMatrix()
         local ch = chars[startIdx + col - 1]
         local hdr = type(f.charHeaders) == "table" and f.charHeaders[col] or nil
         if type(ch) == "table" and ch.name and hdr then
-            local profs = GetCharacterAllProfessions(ch, ch.name)
+            local profs = GetCharacterLearnedProfessions(ch, ch.name)
             if type(profs) ~= "table" then profs = {} end
             local pShort = {}
             for pName in pairs(profs) do
@@ -4353,7 +4437,8 @@ function VRA:RefreshRecipeMatrix()
                     local rec = zObj.recipes[rKey]
                     if rec then
                         local recProf = NormalizeProfName(rec.prof)
-                        local hasProf = (not recProf) or (profs[recProf] ~= nil)
+                        -- FU-028(b): Strictly evaluate vendor recipes/books ONLY for professions this character has learned (rank >= 1)
+                        local hasProf = (recProf ~= nil) and ((tonumber(profs[recProf]) or 0) >= 1)
                         if hasProf then
                             totalMatch = totalMatch + 1
                             local state = VRA:GetCharRecipeStatus(chName, rec)
