@@ -142,8 +142,16 @@ function MR:IsSoulboundOrQuest(bag, slot, isBoundFlag)
 end
 
 -- Check static VendorRecipeAlert / ProfessionMatrices catalogs for explicit bop = true recipe flags
+-- Strictly ignores Trade Goods / materials (e.g. Wool Cloth, Herbs, Ore) so alt mail staging never treats them as BoP recipes.
 local function IsCatalogBoPRecipe(itemID, itemLink)
     local numID = tonumber(itemID)
+    if itemLink or numID then
+        local _, instType, _, _, _, instClassID = C.GetItemInfoInstant(itemLink or numID)
+        local tradeGoodsClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7
+        if tonumber(instClassID) == tradeGoodsClassID or instType == "Trade Goods" then
+            return false
+        end
+    end
     local rawName = itemLink and C.ExtractItemName and C.ExtractItemName(itemLink) or nil
     local fullLow = rawName and string.lower(C.Trim(rawName)) or nil
     local stripped = fullLow and string.gsub(fullLow, "^[a-z]+:%s*", "") or nil

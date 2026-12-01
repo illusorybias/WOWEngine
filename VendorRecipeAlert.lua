@@ -19,7 +19,28 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 15
+VRA.CATALOG_REVISION = 16
+
+-- Quest-only recipes that must NEVER trigger vendor alerts (tracked in ProfessionMatrices.lua PM.QUEST_RECIPES instead)
+VRA.QUEST_ONLY_RECIPES = {
+    ["recipe: soothing turtle bisque"] = true,
+    ["soothing turtle bisque"] = true,
+    [3736] = true,
+    [3737] = true,
+}
+
+local function IsQuestOnlyRecipe(recOrName, itemIDOpt)
+    local iid = tonumber(itemIDOpt) or (type(recOrName) == "table" and tonumber(recOrName.itemID)) or nil
+    if iid and VRA.QUEST_ONLY_RECIPES[iid] then return true end
+    local nm = (type(recOrName) == "table") and recOrName.name or recOrName
+    if type(nm) == "string" and nm ~= "" then
+        local low = string.lower(C and C.Trim and C.Trim(nm) or nm)
+        if VRA.QUEST_ONLY_RECIPES[low] then return true end
+        local stripped = string.gsub(low, "^[a-z]+:%s*", "")
+        if VRA.QUEST_ONLY_RECIPES[stripped] then return true end
+    end
+    return false
+end
 
 -- Shared Merchant's Favor Recipe Source of Truth (loaded from FavorCatalogData.lua before VendorRecipeAlert.lua)
 -- Zero Horde/Alliance drift: dynamically stamped with "Durotar Supply and Logistics" or "Azeroth Commerce Authority".
@@ -260,10 +281,10 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         ["town:horde:christoph_jeffcoat"] = {
-            npcID = nil, name = "Christoph Jeffcoat", zone = "Hillsbrad Foothills", subzone = "Tarren Mill", x = 62.3, y = 19.0, prof = "Cooking",
+            npcID = nil, name = "Christoph Jeffcoat", zone = "Hillsbrad Foothills", subzone = "Tarren Mill", isMajorCity = false, x = 62.3, y = 19.0, prof = "Alchemy & Leatherworking",
             recipes = {
-                { itemID = 3734,  reqSkill = 125, prof = "Cooking", name = "Recipe: Hot Lion Chops" },
-                { itemID = 3736,  reqSkill = 175, prof = "Cooking", name = "Recipe: Soothing Turtle Bisque" },
+                { itemID = 6054, reqSkill = 135, prof = "Alchemy",        name = "Recipe: Shadow Protection Potion", bop = true },
+                { itemID = 5788, reqSkill = 145, prof = "Leatherworking", name = "Pattern: Thick Murloc Armor",      bop = true },
             },
         },
         ["town:horde:derak_nightfall"] = {
@@ -2546,6 +2567,16 @@ function VRA:ShowAlert(vendorData, unlearnedList, unit)
     if WOWEngineDB and WOWEngineDB.vendorRecipeAlertEnabled == false then return end
     if IsVendorAlertMuted(vendorData) then return end
 
+    -- Exclude quest-only recipes (such as Recipe: Soothing Turtle Bisque, quest 7321) from vendor alerts
+    local filteredList = {}
+    for _, rec in ipairs(unlearnedList) do
+        if type(rec) == "table" and not IsQuestOnlyRecipe(rec) then
+            table.insert(filteredList, rec)
+        end
+    end
+    if #filteredList == 0 then return end
+    unlearnedList = filteredList
+
     VRA.activeAlerts = type(VRA.activeAlerts) == "table" and VRA.activeAlerts or {}
     local key = GetVendorAlertKey(vendorData)
     local updated = false
@@ -2578,9 +2609,12 @@ function VRA:ReconcileCatalogSightings()
 
     local sightings = GetVendorSightingsDB()
     for npcKey, sData in pairs(sightings) do
-        local isStaleSovik = (tostring(npcKey) == "3413")
-            or (type(sData) == "table" and (tonumber(sData.npcID) == 3413 or string.lower(tostring(sData.name or "")) == "sovik"))
-        if type(sData) ~= "table" or sData.source ~= "merchant" or isStaleSovik then
+        local lowNpcName = (type(sData) == "table" and string.lower(tostring(sData.name or ""))) or ""
+        local isStaleVendor = (tostring(npcKey) == "3413")
+            or (type(sData) == "table" and tonumber(sData.npcID) == 3413)
+            or lowNpcName == "sovik"
+            or lowNpcName == "christoph jeffcoat"
+        if type(sData) ~= "table" or sData.source ~= "merchant" or isStaleVendor then
             sightings[npcKey] = nil
         end
     end
@@ -2589,12 +2623,19 @@ function VRA:ReconcileCatalogSightings()
         for _, charUnk in pairs(WOWEngineDB.unknownRecipesByChar) do
             if type(charUnk) == "table" then
                 for uKey, rec in pairs(charUnk) do
+                    local lowV = (type(rec) == "table") and string.lower(tostring(rec.vendorName or "")) or ""
+                    local lowR = (type(rec) == "table") and string.lower(tostring(rec.name or "")) or ""
                     local isStaleSovikRec = (type(rec) == "table")
-                        and (tonumber(rec.npcID) == 3413 or string.lower(tostring(rec.vendorName or "")) == "sovik")
+                        and (tonumber(rec.npcID) == 3413 or lowV == "sovik")
                         and (tonumber(rec.itemID) == 10602 or tonumber(rec.itemID) == 10601
-                            or string.find(string.lower(tostring(rec.name or "")), "deadly scope", 1, true)
-                            or string.find(string.lower(tostring(rec.name or "")), "mithril tube", 1, true))
-                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec then
+                            or string.find(lowR, "deadly scope", 1, true)
+                            or string.find(lowR, "mithril tube", 1, true))
+                    local isStaleChristophRec = (type(rec) == "table")
+                        and (lowV == "christoph jeffcoat")
+                        and (tonumber(rec.itemID) == 3734 or tonumber(rec.itemID) == 3736 or tonumber(rec.itemID) == 3737
+                            or string.find(lowR, "hot lion chops", 1, true)
+                            or string.find(lowR, "soothing turtle bisque", 1, true))
+                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or IsQuestOnlyRecipe(rec) then
                         charUnk[uKey] = nil
                     end
                 end
@@ -3520,7 +3561,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
         }
         local npcLow = string.lower(vName)
         for _, rec in ipairs(recs) do
-            if type(rec) == "table" and rec.name then
+            if type(rec) == "table" and rec.name and not IsQuestOnlyRecipe(rec) then
                 local rKey = NormalizeRecipeKey(rec.name)
                 if rKey then
                     local catMeta = (VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[rKey])
@@ -4612,6 +4653,12 @@ local function EnsureMerchantSlotOverlay(btnIndex, itemBtn)
     guard:SetScript("OnClick", function(self)
         local slotIdx = self._slotIdx
         if not slotIdx then return end
+        -- Extra guard: never fire BoP recipe purchase prompt while MailFrame is shown or MerchantFrame is closed
+        if (_G.MailFrame and _G.MailFrame.IsShown and _G.MailFrame:IsShown())
+            or not (_G.MerchantFrame and _G.MerchantFrame.IsShown and _G.MerchantFrame:IsShown()) then
+            self:Hide()
+            return
+        end
         if IsModifiedClick and IsModifiedClick("CHATLINK") and GetMerchantItemLink then
             local okL, link = pcall(GetMerchantItemLink, slotIdx)
             if okL and link and ChatEdit_InsertLink then
@@ -4640,7 +4687,9 @@ end
 
 function VRA:UpdateMerchantBoPOverlays()
     local mf = _G.MerchantFrame
-    if not mf or (mf.IsShown and not mf:IsShown()) or not GetMerchantNumItems then
+    -- Never show merchant BoP purchase overlays while MailFrame is open or MerchantFrame is hidden
+    if (_G.MailFrame and _G.MailFrame.IsShown and _G.MailFrame:IsShown())
+        or not mf or (mf.IsShown and not mf:IsShown()) or not GetMerchantNumItems then
         HideAllMerchantBoPOverlays()
         return
     end
@@ -4661,6 +4710,7 @@ function VRA:UpdateMerchantBoPOverlays()
     local offset = (page - 1) * perPage
     local playerProfs = GetPlayerAllProfessions()
     local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+    local tradeGoodsClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7
     local isWoWTheme = (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode() == "wow")
 
     for i = 1, math.max(12, perPage) do
@@ -4680,10 +4730,14 @@ function VRA:UpdateMerchantBoPOverlays()
 
             local isRecipe = false
             if itemName and not C.IsSecret(itemName) then
-                isRecipe = IsRecipeItemName(itemName)
-                if not isRecipe and link then
-                    local _, instType, _, _, _, classID = C.GetItemInfoInstant(link)
-                    if classID == recipeClassID or instType == "Recipe" then
+                local instType, classID = nil, nil
+                if link then
+                    local _, it, _, _, _, cid = C.GetItemInfoInstant(link)
+                    instType, classID = it, tonumber(cid)
+                end
+                -- Strictly exclude Trade Goods / Cloth / Materials (e.g. Wool Cloth) from BoP recipe purchase prompts
+                if classID ~= tradeGoodsClassID and instType ~= "Trade Goods" then
+                    if classID == recipeClassID or instType == "Recipe" or IsRecipeItemName(itemName) then
                         isRecipe = true
                     end
                 end
@@ -4777,6 +4831,7 @@ pcall(vraEvents.RegisterEvent, vraEvents, "PLAYER_TARGET_CHANGED")
 pcall(vraEvents.RegisterEvent, vraEvents, "MERCHANT_SHOW")
 pcall(vraEvents.RegisterEvent, vraEvents, "MERCHANT_UPDATE")
 pcall(vraEvents.RegisterEvent, vraEvents, "MERCHANT_CLOSED")
+pcall(vraEvents.RegisterEvent, vraEvents, "MAIL_SHOW")
 pcall(vraEvents.RegisterEvent, vraEvents, "TRADE_SKILL_SHOW")
 pcall(vraEvents.RegisterEvent, vraEvents, "TRADE_SKILL_DATA_SOURCE_READY")
 pcall(vraEvents.RegisterEvent, vraEvents, "CRAFT_SHOW")
@@ -4810,7 +4865,7 @@ vraEvents:SetScript("OnEvent", function(self, event, arg1)
             end
         elseif event == "MERCHANT_UPDATE" then
             VRA:UpdateMerchantBoPOverlays()
-        elseif event == "MERCHANT_CLOSED" then
+        elseif event == "MERCHANT_CLOSED" or event == "MAIL_SHOW" then
             VRA.merchantBoPUnlockedSlots = {}
             HideAllMerchantBoPOverlays()
         elseif event == "BAG_UPDATE_DELAYED" then
