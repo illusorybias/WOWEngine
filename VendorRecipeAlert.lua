@@ -19,7 +19,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 18
+VRA.CATALOG_REVISION = 19
 
 -- Quest-only recipes that must NEVER trigger vendor alerts (tracked in ProfessionMatrices.lua PM.QUEST_RECIPES instead)
 VRA.QUEST_ONLY_RECIPES = {
@@ -376,6 +376,79 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 22307, spellID = 27658, reqSkill = 225, prof = "Tailoring",  name = "Pattern: Enchanted Mageweave Pouch",       bop = false },
             },
         },
+        -- ERR-016: Coastal Horde Vendor (Silverpine Forest — North Tide's Run)
+        [5748] = {
+            npcID = 5748, name = "Killian Sanatha", zone = "Silverpine Forest", subzone = "North Tide's Run", isMajorCity = false, x = 33.0, y = 17.8, faction = "Horde", prof = "Cooking",
+            recipes = {
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper",  bop = false },
+                { itemID = 6368,  spellID = 7827,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Rainbow Fin Albacore", bop = false },
+            },
+        },
+        -- FU-030: Remote, Coastal & Off-Path Horde Vendors (Zoram'gar / Shadowprey / Camp Mojache / Stonard / Revantusk / Sun Rock)
+        [11969] = {
+            npcID = 11969, name = "Wik'Tar", zone = "Ashenvale", subzone = "Zoram'gar Outpost", isMajorCity = false, x = 11.8, y = 34.0, faction = "Horde", prof = "Cooking",
+            recipes = {
+                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish",  bop = false },
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper",  bop = false },
+                { itemID = 6368,  spellID = 7827,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Rainbow Fin Albacore", bop = false },
+            },
+        },
+        [12028] = {
+            npcID = 12028, name = "Kireena", zone = "Desolace", subzone = "Shadowprey Village", isMajorCity = false, x = 25.8, y = 68.4, faction = "Horde", prof = "Cooking",
+            recipes = {
+                { itemID = 12233, spellID = 15865, reqSkill = 175, prof = "Cooking", name = "Recipe: Mystery Stew",    bop = false },
+                { itemID = 12227, spellID = 15853, reqSkill = 200, prof = "Cooking", name = "Recipe: Heavy Kodo Stew", bop = false },
+            },
+        },
+        [12029] = {
+            npcID = 12029, name = "Muuran", zone = "Desolace", subzone = "Shadowprey Village", isMajorCity = false, x = 55.6, y = 56.6, faction = "Horde", prof = "Blacksmithing",
+            recipes = {
+                { itemID = 7995,  spellID = 9935,  reqSkill = 215, prof = "Blacksmithing", name = "Plans: Mithril Scale Bracers", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [8160] = {
+            npcID = 8160, name = "Jangdor Swiftstrider", zone = "Feralas", subzone = "Camp Mojache", isMajorCity = false, x = 74.4, y = 42.9, faction = "Horde", prof = "Leatherworking",
+            recipes = {
+                { itemID = 7451,  spellID = 9193,  reqSkill = 190, prof = "Leatherworking", name = "Pattern: Green Whelp Bracers", bop = false, repNote = "Limited Supply" },
+                { itemID = 8385,  spellID = 10511, reqSkill = 205, prof = "Leatherworking", name = "Pattern: Turtle Scale Gloves", bop = false, repNote = "Limited Supply" },
+                { itemID = 15734, spellID = 19054, reqSkill = 270, prof = "Leatherworking", name = "Pattern: Living Shoulders",    bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [8157] = {
+            npcID = 8157, name = "Bronk", zone = "Feralas", subzone = "Camp Mojache", isMajorCity = false, x = 76.1, y = 43.3, faction = "Horde", prof = "Alchemy",
+            recipes = {
+                { itemID = 6057,  spellID = 7258,  reqSkill = 190, prof = "Alchemy", name = "Recipe: Nature Protection Potion", bop = false, repNote = "Limited Supply" },
+                { itemID = 9302,  spellID = 11478, reqSkill = 245, prof = "Alchemy", name = "Recipe: Ghost Dye",                bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [8176] = {
+            npcID = 8176, name = "Gharash", zone = "Swamp of Sorrows", subzone = "Stonard", isMajorCity = false, x = 45.5, y = 51.6, faction = "Horde", prof = "Blacksmithing",
+            recipes = {
+                { itemID = 7995,  spellID = 9935,  reqSkill = 215, prof = "Blacksmithing", name = "Plans: Mithril Scale Bracers", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [984] = {
+            npcID = 984, name = "Rartar", zone = "Swamp of Sorrows", subzone = "Stonard", isMajorCity = false, x = 45.4, y = 57.0, faction = "Horde", prof = "Alchemy",
+            recipes = {
+                { itemID = 6048,  spellID = 7257,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion",  bop = false, repNote = "Limited Supply" },
+                { itemID = 13478, spellID = 17554, reqSkill = 265, prof = "Alchemy", name = "Recipe: Elixir of Superior Defense", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [14740] = {
+            npcID = 14740, name = "Katoom the Angler", zone = "The Hinterlands", subzone = "Revantusk Village", isMajorCity = false, x = 80.3, y = 81.4, faction = "Horde", prof = "Cooking",
+            recipes = {
+                { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod",           bop = false },
+                { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout",      bop = false },
+                { itemID = 16767, spellID = 20626, reqSkill = 225, prof = "Cooking", name = "Recipe: Undermine Clam Chowder",  bop = false },
+            },
+        },
+        [4083] = {
+            npcID = 4083, name = "Jeeda", zone = "Stonetalon Mountains", subzone = "Sun Rock Retreat", isMajorCity = false, x = 47.6, y = 61.6, faction = "Horde", prof = "Alchemy",
+            recipes = {
+                { itemID = 6056,  spellID = 7257,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Fire Protection Potion", bop = false, repNote = "Limited Supply" },
+                { itemID = 5640,  spellID = 6617,  reqSkill = 60,  prof = "Alchemy", name = "Recipe: Rage Potion",            bop = false, repNote = "Limited Supply" },
+            },
+        },
         [989] = {
             npcID = 989, name = "Banalash", zone = "Swamp of Sorrows", subzone = "Stonard", x = 44.6, y = 56.6, prof = "Cooking",
             recipes = {
@@ -645,6 +718,56 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 3868,  reqSkill = 200, prof = "Blacksmithing", name = "Plans: Frost Tiger Blade" },
             },
         },
+        -- FU-030: Remote, Coastal & Off-Path Alliance Vendors (Nijel's Point / Feathermoon / Aerie Peak / Theramore / Auberdine)
+        [12042] = {
+            npcID = 12042, name = "Janet Hommers", zone = "Desolace", subzone = "Nijel's Point", isMajorCity = false, x = 66.2, y = 6.7, faction = "Alliance", prof = "Cooking",
+            recipes = {
+                { itemID = 12233, spellID = 15865, reqSkill = 175, prof = "Cooking", name = "Recipe: Mystery Stew",    bop = false },
+                { itemID = 12227, spellID = 15853, reqSkill = 200, prof = "Cooking", name = "Recipe: Heavy Kodo Stew", bop = false },
+            },
+        },
+        [8161] = {
+            npcID = 8161, name = "Pratt McGrubben", zone = "Feralas", subzone = "Feathermoon Stronghold", isMajorCity = false, x = 30.6, y = 42.7, faction = "Alliance", prof = "Leatherworking",
+            recipes = {
+                { itemID = 7451,  spellID = 9193,  reqSkill = 190, prof = "Leatherworking", name = "Pattern: Green Whelp Bracers", bop = false, repNote = "Limited Supply" },
+                { itemID = 8385,  spellID = 10511, reqSkill = 205, prof = "Leatherworking", name = "Pattern: Turtle Scale Gloves", bop = false, repNote = "Limited Supply" },
+                { itemID = 15734, spellID = 19054, reqSkill = 270, prof = "Leatherworking", name = "Pattern: Living Shoulders",    bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [8158] = {
+            npcID = 8158, name = "Logannas", zone = "Feralas", subzone = "Feathermoon Stronghold", isMajorCity = false, x = 32.7, y = 44.0, faction = "Alliance", prof = "Alchemy",
+            recipes = {
+                { itemID = 6057,  spellID = 7258,  reqSkill = 190, prof = "Alchemy", name = "Recipe: Nature Protection Potion", bop = false, repNote = "Limited Supply" },
+                { itemID = 9302,  spellID = 11478, reqSkill = 245, prof = "Alchemy", name = "Recipe: Ghost Dye",                bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [8178] = {
+            npcID = 8178, name = "Harggan", zone = "The Hinterlands", subzone = "Aerie Peak", isMajorCity = false, x = 13.4, y = 44.0, faction = "Alliance", prof = "Blacksmithing",
+            recipes = {
+                { itemID = 7995,  spellID = 9935,  reqSkill = 215, prof = "Blacksmithing", name = "Plans: Mithril Scale Bracers", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [8137] = {
+            npcID = 8137, name = "Truk Wildbeard", zone = "The Hinterlands", subzone = "Aerie Peak", isMajorCity = false, x = 14.4, y = 42.5, faction = "Alliance", prof = "Cooking",
+            recipes = {
+                { itemID = 18046, spellID = 22761, reqSkill = 225, prof = "Cooking", name = "Recipe: Tender Wolf Steak", bop = false },
+            },
+        },
+        [4897] = {
+            npcID = 4897, name = "Helenia Olden", zone = "Dustwallow Marsh", subzone = "Theramore Isle", isMajorCity = false, x = 66.4, y = 51.4, faction = "Alliance", prof = "Leatherworking & Tailoring",
+            recipes = {
+                { itemID = 5789,  spellID = 6705,  reqSkill = 190, prof = "Leatherworking", name = "Pattern: Murloc Scale Bracers", bop = false, repNote = "Limited Supply" },
+                { itemID = 7088,  spellID = 8776,  reqSkill = 165, prof = "Tailoring",      name = "Pattern: Green Silk Armor",     bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [4166] = {
+            npcID = 4166, name = "Laird", zone = "Darkshore", subzone = "Auberdine", isMajorCity = false, x = 36.8, y = 44.3, faction = "Alliance", prof = "Cooking",
+            recipes = {
+                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish",  bop = false },
+                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper",  bop = false },
+                { itemID = 6368,  spellID = 7827,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Rainbow Fin Albacore", bop = false },
+            },
+        },
         -- WoW: Forever Alliance Merchant's Favor Camp (Redridge Mountains, Three Corners — Azeroth Commerce Authority)
         [ResolveFavorNpcKey("nina_surefire", 256729, "favor:alliance:nina_surefire")] = {
             npcID = ResolveFavorNpcID("nina_surefire", 256729), name = "Nina Surefire", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 11.0, y = 72.3, prof = "Alchemy",
@@ -852,6 +975,109 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 17059, spellID = 20890, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Dark Iron Reaver",                    repNote = "Thorium Brotherhood - Exalted",  currency = "15g" },
             },
         },
+        -- FU-030: Remote, Coastal, Wandering & Instance Neutral Vendors across Azeroth
+        [14637] = {
+            npcID = 14637, name = "Zorbin Fandazzle", zone = "Feralas", subzone = "The Forgotten Coast", isMajorCity = false, x = 44.8, y = 43.4, faction = "Neutral", prof = "Engineering",
+            recipes = {
+                { itemID = 18650, spellID = 23069, reqSkill = 250, prof = "Engineering", name = "Schematic: Snake Burst Firework", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [12958] = {
+            npcID = 12958, name = "Gigget Zipcoil", zone = "The Hinterlands", subzone = "Quel'Danil Lodge", isMajorCity = false, x = 34.5, y = 38.5, faction = "Neutral", prof = "Leatherworking",
+            recipes = {
+                { itemID = 15740, spellID = 19065, reqSkill = 270, prof = "Leatherworking", name = "Pattern: Ironfeather Shoulders", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [2688] = {
+            npcID = 2688, name = "Ruppo Zipcoil", zone = "The Hinterlands", subzone = "Quel'Danil Lodge", isMajorCity = false, x = 34.3, y = 37.9, faction = "Neutral", prof = "Engineering",
+            recipes = {
+                { itemID = 10609, spellID = 12759, reqSkill = 250, prof = "Engineering", name = "Schematic: Mithril Mechanical Dragonling", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [2806] = {
+            npcID = 2806, name = "Jazzrik", zone = "Badlands", subzone = "Valley of Fangs", isMajorCity = false, x = 42.6, y = 52.6, faction = "Neutral", prof = "Blacksmithing",
+            recipes = {
+                { itemID = 10858, spellID = 12260, reqSkill = 155, prof = "Blacksmithing", name = "Plans: Solid Iron Maul", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [12246] = {
+            npcID = 12246, name = "Super-Seller 680", zone = "Desolace", subzone = "Gizelton Caravan", isMajorCity = false, x = 40.6, y = 79.3, faction = "Neutral", prof = "Alchemy & Leatherworking",
+            recipes = {
+                { itemID = 17709, spellID = 21923, reqSkill = 190, prof = "Alchemy",        name = "Recipe: Elixir of Frost Power", bop = false, repNote = "Limited Supply — Caravan" },
+                { itemID = 18239, spellID = 22711, reqSkill = 200, prof = "Leatherworking", name = "Pattern: Shadowskin Gloves",    bop = false, repNote = "Limited Supply — Caravan" },
+            },
+        },
+        [12245] = {
+            npcID = 12245, name = "Vendor-Tron 1000", zone = "Desolace", subzone = "Gizelton Caravan", isMajorCity = false, x = 60.3, y = 38.1, faction = "Neutral", prof = "Tailoring & Cooking",
+            recipes = {
+                { itemID = 7087,  spellID = 8772,  reqSkill = 215, prof = "Tailoring", name = "Pattern: Crimson Silk Robe", bop = false, repNote = "Limited Supply — Caravan" },
+                { itemID = 12228, spellID = 15855, reqSkill = 175, prof = "Cooking",   name = "Recipe: Carrion Surprise",   bop = false, repNote = "Caravan Vendor" },
+            },
+        },
+        [9544] = {
+            npcID = 9544, name = "Veenix", zone = "Stonetalon Mountains", subzone = "Windshear Crag", isMajorCity = false, x = 58.2, y = 51.6, faction = "Neutral", prof = "Engineering",
+            recipes = {
+                { itemID = 6716,  spellID = 8334,  reqSkill = 100, prof = "Engineering", name = "Schematic: EZ-Thro Dynamite", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [11188] = {
+            npcID = 11188, name = "Evie Whirlbrew", zone = "Winterspring", subzone = "Everlook", isMajorCity = false, x = 60.9, y = 37.8, faction = "Neutral", prof = "Alchemy",
+            recipes = {
+                { itemID = 13478, spellID = 17556, reqSkill = 275, prof = "Alchemy", name = "Recipe: Major Healing Potion",    bop = false, repNote = "Limited Supply" },
+                { itemID = 13483, spellID = 17560, reqSkill = 275, prof = "Alchemy", name = "Recipe: Transmute: Water to Air", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [11185] = {
+            npcID = 11185, name = "Daleohm", zone = "Winterspring", subzone = "Everlook", isMajorCity = false, x = 60.0, y = 37.2, faction = "Neutral", prof = "Blacksmithing",
+            recipes = {
+                { itemID = 12836, spellID = 16741, reqSkill = 300, prof = "Blacksmithing", name = "Plans: Frostguard", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        [10856] = {
+            npcID = 10856, name = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", isMajorCity = false, x = 75.8, y = 53.8, faction = "Neutral", prof = "Alchemy / Enchanting / Tailoring / First Aid",
+            repNote = "Argent Dawn Reputation (Honored–Revered)",
+            recipes = {
+                { itemID = 13482, spellID = 17559, reqSkill = 275, prof = "Alchemy",    name = "Recipe: Transmute Air to Fire",             bop = true, repNote = "Argent Dawn - Honored" },
+                { itemID = 19446, spellID = 23801, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant Bracer - Mana Regeneration", bop = true, repNote = "Argent Dawn - Revered" },
+                { itemID = 19216, spellID = 23663, reqSkill = 290, prof = "Tailoring",  name = "Pattern: Argent Boots",                     bop = true, repNote = "Argent Dawn - Honored" },
+                { itemID = 19442, spellID = 23787, reqSkill = 300, prof = "First Aid",  name = "Manual: Strong Anti-Venom",                 bop = true, repNote = "Argent Dawn - Honored" },
+            },
+        },
+        [15179] = {
+            npcID = 15179, name = "Mishta", zone = "Silithus", subzone = "Cenarion Hold", isMajorCity = false, x = 49.8, y = 37.0, faction = "Neutral", prof = "Tailoring & Leatherworking",
+            repNote = "Cenarion Circle Reputation",
+            recipes = {
+                { itemID = 22773, spellID = 28208, reqSkill = 300, prof = "Tailoring",      name = "Pattern: Sylvan Mantle",    bop = true, repNote = "Cenarion Circle - Friendly" },
+                { itemID = 22769, spellID = 28222, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Bramblewood Belt", bop = true, repNote = "Cenarion Circle - Friendly" },
+            },
+        },
+        [15176] = {
+            npcID = 15176, name = "Vargus", zone = "Silithus", subzone = "Cenarion Hold", isMajorCity = false, x = 51.2, y = 38.8, faction = "Neutral", prof = "Blacksmithing",
+            repNote = "Cenarion Circle Reputation",
+            recipes = {
+                { itemID = 22768, spellID = 28244, reqSkill = 300, prof = "Blacksmithing", name = "Plans: Ironvine Belt", bop = true, repNote = "Cenarion Circle - Friendly" },
+            },
+        },
+        [14371] = {
+            npcID = 14371, name = "Shen'dralar Provisioner", zone = "Feralas", subzone = "Dire Maul Library", isMajorCity = false, x = 60.2, y = 34.8, faction = "Neutral", prof = "Tailoring",
+            recipes = {
+                { itemID = 18487, spellID = 22866, reqSkill = 300, prof = "Tailoring", name = "Pattern: Mooncloth Robe", bop = false, repNote = "Instance Vendor — Dire Maul West" },
+            },
+        },
+        [9499] = {
+            npcID = 9499, name = "Plugger Spazzring", zone = "Blackrock Depths", subzone = "The Grim Guzzler", isMajorCity = false, x = 35.4, y = 84.2, faction = "Neutral", prof = "Blacksmithing",
+            recipes = {
+                { itemID = 11610, spellID = 15292, reqSkill = 265, prof = "Blacksmithing", name = "Plans: Dark Iron Pulverizer", bop = false, repNote = "Instance Vendor — BRD Grim Guzzler" },
+            },
+        },
+        [14624] = {
+            npcID = 14624, name = "Master Smith Burninate", zone = "Searing Gorge", subzone = "Thorium Point", isMajorCity = false, x = 38.8, y = 28.5, faction = "Neutral", prof = "Blacksmithing",
+            repNote = "Thorium Brotherhood — Thorium Point",
+            recipes = {
+                { itemID = 19202, spellID = 23628, reqSkill = 290, prof = "Blacksmithing", name = "Plans: Heavy Timbermaw Boots", bop = true, repNote = "Thorium Point — Searing Gorge" },
+                { itemID = 17051, spellID = 20874, reqSkill = 295, prof = "Blacksmithing", name = "Plans: Dark Iron Bracers",     bop = true, repNote = "Thorium Brotherhood - Friendly" },
+            },
+        },
     },
 }
 
@@ -916,15 +1142,15 @@ end
 -- is always selectable in the Location dropdown without dropping or truncating any zone.
 VRA.FOREVER_CATALOG_ZONES = {
     "Arathi Highlands", "Ashenvale", "Azshara", "Badlands", "Blackrock Depths",
-    "Burning Steppes", "Darnassus", "Desolace", "Dun Morogh", "Durotar",
-    "Duskwood", "Dustwallow Marsh", "Eastern Plaguelands", "Elwynn Forest",
+    "Burning Steppes", "Darkshore", "Darnassus", "Desolace", "Dun Morogh",
+    "Durotar", "Duskwood", "Dustwallow Marsh", "Eastern Plaguelands", "Elwynn Forest",
     "Felwood", "Feralas", "Hillsbrad Foothills", "Ironforge", "Loch Modan",
     "Moonglade", "Mulgore", "Orgrimmar", "Redridge Mountains", "Rivendell",
     "Riverglades", "Searing Gorge", "Silithus", "Silverpine Forest",
     "Stonetalon Mountains", "Stormwind", "Stranglethorn Vale", "Swamp of Sorrows",
-    "Tanaris", "Teldrassil", "The Barrens", "Thousand Needles", "Thunder Bluff",
-    "Tirisfal Glades", "Un'Goro Crater", "Undercity", "Western Plaguelands",
-    "Westfall", "Wetlands", "Winterspring", "Zephras Isle",
+    "Tanaris", "Teldrassil", "The Barrens", "The Hinterlands", "Thousand Needles",
+    "Thunder Bluff", "Tirisfal Glades", "Un'Goro Crater", "Undercity",
+    "Western Plaguelands", "Westfall", "Wetlands", "Winterspring", "Zephras Isle",
 }
 
 -- Build ordered dynamic Location filter options from all represented WoW: Forever (1.60.1) zones, hubs & records
