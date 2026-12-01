@@ -1,2 +1,3 @@
-### v1.60.12-beta.32
-- Reduced first-open load time on the **Professions Matrix** and other complex views via lookup pre-indexing, filter/state caching, row frame/FontString pooling, and visibility-gated/debounced event refreshes for **WoW: Forever (`1.60.1`)**.
+### v1.60.12-beta.33
+- Added isolated coastal Horde vendor **Killian Sanatha** (`Silverpine Forest — North Tide's Run`, `33.0, 17.8`; `npcID 5748`) with `Recipe: Longjaw Mud Snapper` (`6328`) and `Recipe: Rainbow Fin Albacore` (`6368`) (`ERR-016`).
+- Audited and reconciled remote, coastal, and outpost recipe vendors across **WoW: Forever (`1.60.1`)** tables and pre-indexed matrix caches (`FU-030`).

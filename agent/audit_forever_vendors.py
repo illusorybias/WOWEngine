@@ -90,7 +90,7 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     },
     {
         "npcID": 12029, "name": "Muuran", "faction": "Horde",
-        "zone": "Desolace", "subzone": "Shadowprey Village", "x": 55.6, "y": 56.6,
+        "zone": "Desolace", "subzone": "Ghost Walker Post", "x": 55.6, "y": 56.6,
         "requiredItemIDs": [7995],
     },
     {
@@ -126,7 +126,7 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     {
         "npcID": 4083, "name": "Jeeda", "faction": "Horde",
         "zone": "Stonetalon Mountains", "subzone": "Sun Rock Retreat", "x": 47.6, "y": 61.6,
-        "requiredItemIDs": [6056, 5640],
+        "requiredItemIDs": [6055, 5640],
     },
     {
         "npcID": 13476, "name": "Balai Lok'Wein", "faction": "Horde",
@@ -162,7 +162,7 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     {
         "npcID": 4897, "name": "Helenia Olden", "faction": "Alliance",
         "zone": "Dustwallow Marsh", "subzone": "Theramore Isle", "x": 66.4, "y": 51.4,
-        "requiredItemIDs": [5789, 7088],
+        "requiredItemIDs": [5789, 7090],
     },
     {
         "npcID": 4166, "name": "Laird", "faction": "Alliance",
@@ -203,7 +203,7 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     {
         "npcID": 12245, "name": "Vendor-Tron 1000", "faction": "Neutral",
         "zone": "Desolace", "subzone": "Gizelton Caravan", "x": 60.3, "y": 38.1,
-        "requiredItemIDs": [7087, 12228],
+        "requiredItemIDs": [7088, 12228],
     },
     {
         "npcID": 9544, "name": "Veenix", "faction": "Neutral",
@@ -213,7 +213,7 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     {
         "npcID": 11188, "name": "Evie Whirlbrew", "faction": "Neutral",
         "zone": "Winterspring", "subzone": "Everlook", "x": 60.9, "y": 37.8,
-        "requiredItemIDs": [13478, 13483],
+        "requiredItemIDs": [13480, 13483],
     },
     {
         "npcID": 11185, "name": "Daleohm", "faction": "Neutral",

@@ -146,7 +146,7 @@ PM.QUEST_RECIPES = {
     { name = "Recipe: Redridge Goulash", prof = "Cooking", reqSkill = 100, faction = "Alliance", itemID = 2699, spellID = 2545, questID = 92, npc = "Chef Breanna", questName = "Redridge Goulash", zone = "Redridge Mountains", x = 22.6, y = 44.0 },
     { name = "Recipe: Seasoned Wolf Kabob", prof = "Cooking", reqSkill = 100, faction = "Alliance", itemID = 2701, spellID = 2549, questID = 90, npc = "Chef Grual", questName = "Seasoned Wolf Kabob", zone = "Duskwood", x = 73.9, y = 43.5 },
     { name = "Recipe: Gooey Spider Cake", prof = "Cooking", reqSkill = 110, faction = "Alliance", itemID = 3683, spellID = 3399, questID = 93, npc = "Chef Grual", questName = "Dusky Crab Cakes", zone = "Duskwood", x = 73.9, y = 43.5 },
-    { name = "Recipe: Dry Pork Ribs", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 2697, spellID = 2546, questID = 127, npc = "Dockmaster Baren", questName = "Selling Fish", zone = "Redridge Mountains", x = 27.7, y = 47.3 },
+    { name = "Recipe: Dry Pork Ribs", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 2698, spellID = 2546, questID = 127, npc = "Dockmaster Baren", questName = "Selling Fish", zone = "Redridge Mountains", x = 27.7, y = 47.3 },
     { name = "Recipe: Soothing Turtle Bisque", prof = "Cooking", reqSkill = 175, faction = "Alliance", itemID = 3737, spellID = 4094, questID = 555, npc = "Chef Jessen", questName = "Soothing Turtle Bisque", zone = "Hillsbrad Foothills", x = 51.8, y = 58.7 },
 
     -- Horde Cooking Quests
@@ -300,7 +300,7 @@ PM.DROP_RECIPES = {
     { name = "Recipe: Peace Tea", prof = "Cooking", reqSkill = 25, npc = "Frostmane Seer (Dun Morogh Drop)", zone = "Dun Morogh", x = 25.4, y = 51.2 },
     { name = "Recipe: Breakfast Omelette", prof = "Cooking", reqSkill = 75, itemID = 250188, bop = true, npc = "Dire Condor (Redridge Mountains Drop)", zone = "Redridge Mountains", x = 58.6, y = 46.8 },
     { name = "Recipe: Savory Deviate Delight", prof = "Cooking", reqSkill = 85, itemID = 6661, spellID = 8238, npc = "Barrens / Wailing Caverns Drop", zone = "The Barrens", x = 46.5, y = 36.2 },
-    { name = "Recipe: Monster Omelette", prof = "Cooking", reqSkill = 225, itemID = 16110, spellID = 15910, npc = "High-Level Beast Drop / Vendor", zone = "Tanaris", x = 52.6, y = 28.0 },
+    { name = "Recipe: Monster Omelet", prof = "Cooking", reqSkill = 225, itemID = 16110, spellID = 15910, npc = "High-Level Beast Drop / Vendor", zone = "Tanaris", x = 52.6, y = 28.0 },
 
     -- Enchanting Drops
     { name = "Formula: Enchant Weapon - Crusader", prof = "Enchanting", reqSkill = 300, itemID = 16252, spellID = 20034, npc = "Scarlet Spellbinder (WPL)", zone = "Western Plaguelands", x = 54.0, y = 24.0 },
@@ -309,7 +309,7 @@ PM.DROP_RECIPES = {
     { name = "Formula: Enchant Weapon - Healing Power", prof = "Enchanting", reqSkill = 300, itemID = 18260, spellID = 22750, npc = "Molten Core Bosses", zone = "Burning Steppes", x = 29.4, y = 38.2 },
 
     -- Engineering Drops
-    { name = "Schematic: Sniper Scope", prof = "Engineering", reqSkill = 240, itemID = 10607, spellID = 12620, npc = "World Drop (Lv 45-55)", zone = "Tanaris", x = 50.0, y = 50.0 },
+    { name = "Schematic: Sniper Scope", prof = "Engineering", reqSkill = 240, itemID = 10608, spellID = 12620, npc = "World Drop (Lv 45-55)", zone = "Tanaris", x = 50.0, y = 50.0 },
     { name = "Schematic: Force Reactive Disk", prof = "Engineering", reqSkill = 300, itemID = 18290, spellID = 22795, npc = "Molten Core Bosses", zone = "Burning Steppes", x = 29.4, y = 38.2 },
     { name = "Schematic: Biznicks 247x128 Accurascope", prof = "Engineering", reqSkill = 300, itemID = 18292, spellID = 22797, npc = "Molten Core Bosses", zone = "Burning Steppes", x = 29.4, y = 38.2 },
 
@@ -322,7 +322,7 @@ PM.DROP_RECIPES = {
     { name = "Pattern: Robe of the Archmage", prof = "Tailoring", reqSkill = 300, itemID = 14512, spellID = 18457, npc = "Firebrand Pyromancer (LBRS)", zone = "Burning Steppes", x = 29.4, y = 38.2 },
     { name = "Pattern: Robe of the Void", prof = "Tailoring", reqSkill = 300, itemID = 14514, spellID = 18458, npc = "Darkmaster Gandling (Scholomance)", zone = "Western Plaguelands", x = 69.2, y = 73.0 },
     { name = "Pattern: Truefaith Vestments", prof = "Tailoring", reqSkill = 300, itemID = 14513, spellID = 18456, npc = "Balnazzar (Stratholme)", zone = "Eastern Plaguelands", x = 31.2, y = 13.0 },
-    { name = "Pattern: Felcloth Gloves", prof = "Tailoring", reqSkill = 285, itemID = 14483, spellID = 18438, npc = "Hederine Slayer (Winterspring)", zone = "Winterspring", x = 58.0, y = 78.0 },
+    { name = "Pattern: Felcloth Gloves", prof = "Tailoring", reqSkill = 285, spellID = 18438, npc = "Hederine Slayer (Winterspring)", zone = "Winterspring", x = 58.0, y = 78.0 },
 }
 
 -- 4. Reputation & Currency-Gated Recipes (WoW: Forever 1.60.1 — Faction Separated)
@@ -375,7 +375,7 @@ NS.PROFESSION_BOOK_RECIPES = {
     { name = "Manual: Greater Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 155, faction = "Alliance", spellID = 7181, originType = "vendor", bop = false, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
     { name = "Manual: Superior Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 215, faction = "Horde", spellID = 11467, originType = "vendor", bop = false, npc = "Doctor Gregory Victor", zone = "Arathi Highlands", subzone = "Hammerfall", x = 73.4, y = 36.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
     { name = "Manual: Superior Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 215, faction = "Alliance", spellID = 11467, originType = "vendor", bop = false, npc = "Doctor Gustaf VanHowzen", zone = "Dustwallow Marsh", subzone = "Theramore Isle", x = 67.8, y = 49.0, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Major Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 275, faction = "Neutral", itemID = 13478, spellID = 17556, originType = "vendor", bop = false, npc = "Evie Whirlbrew", zone = "Winterspring", subzone = "Everlook", x = 60.9, y = 37.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Manual: Major Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 275, faction = "Neutral", spellID = 17556, originType = "vendor", bop = false, npc = "Evie Whirlbrew", zone = "Winterspring", subzone = "Everlook", x = 60.9, y = 37.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
 
     -- Cooking Books
     { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npc = "Wulan", zone = "Desolace", subzone = "Shadowprey Village", x = 26.2, y = 69.7, note = "Unlocks Expert Cooking (125-225)" },
@@ -408,12 +408,12 @@ NS.WORLD_DROP_RECIPES = {
     { name = "Recipe: Elixir of Giant Growth", prof = "Alchemy", reqSkill = 90, itemID = 6663, spellID = 8240, levelRange = "Lv 15-28", npc = "Barrens / Silverpine World Drop", zone = "The Barrens", x = 48.0, y = 42.0, bop = false, note = "+8 Strength & enlarged size" },
     { name = "Recipe: Shadow Protection Potion", prof = "Alchemy", reqSkill = 135, itemID = 6048, spellID = 7257, levelRange = "Lv 25-38", npc = "World Drop (Lv 25-38 Mobs)", zone = "Hillsbrad Foothills", x = 50.0, y = 50.0, bop = false },
     { name = "Recipe: Elixir of Greater Agility", prof = "Alchemy", reqSkill = 240, itemID = 9298, spellID = 11467, levelRange = "Lv 45-55", npc = "World Drop (Lv 45-55 Mobs)", zone = "Tanaris", x = 50.0, y = 50.0, bop = false },
-    { name = "Recipe: Elixir of the Mongoose", prof = "Alchemy", reqSkill = 280, itemID = 13480, spellID = 17556, levelRange = "Lv 52-58", npc = "Jadefire Satyr (Felwood / Azshara)", zone = "Felwood", x = 41.0, y = 66.0, bop = false, note = "+25 Agi & 2% Crit BiS raid elixir" },
+    { name = "Recipe: Elixir of the Mongoose", prof = "Alchemy", reqSkill = 280, itemID = 13491, spellID = 17571, levelRange = "Lv 52-58", npc = "Jadefire Satyr (Felwood / Azshara)", zone = "Felwood", x = 41.0, y = 66.0, bop = false, note = "+25 Agi & 2% Crit BiS raid elixir" },
     { name = "Recipe: Transmute Undeath to Water", prof = "Alchemy", reqSkill = 275, itemID = 13485, spellID = 17562, levelRange = "Lv 55-60", npc = "World Drop (Lv 55+ Mobs)", zone = "Eastern Plaguelands", x = 52.0, y = 45.0, bop = false },
     { name = "Recipe: Greater Fire Protection Potion", prof = "Alchemy", reqSkill = 290, itemID = 13494, spellID = 17574, levelRange = "Lv 55-60", npc = "Pyroguard Emberseer / LBRS Invoker", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false },
     { name = "Recipe: Greater Shadow Protection Potion", prof = "Alchemy", reqSkill = 290, itemID = 13496, spellID = 17576, levelRange = "Lv 55-60", npc = "Dark Adepts (Eastern Plaguelands)", zone = "Eastern Plaguelands", x = 56.0, y = 32.0, bop = false },
     { name = "Recipe: Greater Arcane Protection Potion", prof = "Alchemy", reqSkill = 290, itemID = 13499, spellID = 17577, levelRange = "Lv 56-60", npc = "Cobalt Mageweaver (Winterspring)", zone = "Winterspring", x = 58.2, y = 52.0, bop = false },
-    { name = "Recipe: Major Mana Potion", prof = "Alchemy", reqSkill = 295, itemID = 13493, spellID = 17573, levelRange = "Lv 56-60", npc = "Darkmaster Gandling / Scholomance", zone = "Western Plaguelands", subzone = "Scholomance", x = 69.2, y = 73.0, bop = false },
+    { name = "Recipe: Major Mana Potion", prof = "Alchemy", reqSkill = 295, itemID = 13501, spellID = 17580, levelRange = "Lv 56-60", npc = "Darkmaster Gandling / Scholomance", zone = "Western Plaguelands", subzone = "Scholomance", x = 69.2, y = 73.0, bop = false },
     { name = "Recipe: Flask of the Titans", prof = "Alchemy", reqSkill = 300, itemID = 13518, spellID = 17634, levelRange = "Lv 60 Dungeon", npc = "General Drakkisath (UBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false },
     { name = "Recipe: Flask of Supreme Power", prof = "Alchemy", reqSkill = 300, itemID = 13520, spellID = 17636, levelRange = "Lv 60 Dungeon", npc = "Ras Frostwhisper (Scholomance)", zone = "Western Plaguelands", subzone = "Scholomance", x = 69.2, y = 73.0, bop = false },
 
@@ -431,7 +431,7 @@ NS.WORLD_DROP_RECIPES = {
     { name = "Recipe: Breakfast Omelette", prof = "Cooking", reqSkill = 75, itemID = 250188, levelRange = "Lv 15-25", npc = "Dire Condor (Redridge Mountains)", zone = "Redridge Mountains", x = 58.6, y = 46.8, bop = true, note = "WoW: Forever BoP Cooking drop" },
     { name = "Recipe: Savory Deviate Delight", prof = "Cooking", reqSkill = 85, itemID = 6661, spellID = 8238, levelRange = "Lv 12-25", npc = "Barrens / Wailing Caverns Mobs", zone = "The Barrens", x = 46.5, y = 36.2, bop = false },
     { name = "Recipe: Sagefish Delight", prof = "Cooking", reqSkill = 175, itemID = 21219, spellID = 25954, levelRange = "Lv 30-45", npc = "World Drop / Coastal Mobs", zone = "Hillsbrad Foothills", x = 54.0, y = 62.0, bop = false, note = "MP5 caster food recipe" },
-    { name = "Recipe: Nightfin Soup", prof = "Cooking", reqSkill = 250, itemID = 13942, spellID = 18240, levelRange = "Lv 50-60", npc = "High-Level World Drop / Fishing Hub", zone = "Feralas", x = 62.0, y = 45.0, bop = false },
+    { name = "Recipe: Nightfin Soup", prof = "Cooking", reqSkill = 250, itemID = 13945, spellID = 18240, levelRange = "Lv 50-60", npc = "High-Level World Drop / Fishing Hub", zone = "Feralas", x = 62.0, y = 45.0, bop = false },
 
     -- Enchanting World Drops & Tomes
     { name = "Formula: Enchant Boots - Minor Speed", prof = "Enchanting", reqSkill = 225, itemID = 11163, spellID = 13890, levelRange = "Lv 38-50", npc = "World Drop (Lv 38-50 Mobs)", zone = "Stranglethorn Vale", x = 40.0, y = 48.0, bop = false, note = "+8% Run Speed utility enchant" },
@@ -446,8 +446,8 @@ NS.WORLD_DROP_RECIPES = {
 
     -- Engineering World & Dungeon Drops
     { name = "Schematic: Discombobulator Ray", prof = "Engineering", reqSkill = 160, itemID = 4413, spellID = 4060, levelRange = "Lv 28-36", npc = "Mekgineer Thermaplugg (Gnomeregan)", zone = "Dun Morogh", subzone = "Gnomeregan", x = 24.0, y = 39.8, bop = false },
-    { name = "Schematic: Parachute Cloak", prof = "Engineering", reqSkill = 225, itemID = 10602, spellID = 12614, levelRange = "Lv 40-52", npc = "World Drop (Lv 40-52 Mobs)", zone = "Tanaris", x = 48.0, y = 44.0, bop = false },
-    { name = "Schematic: Sniper Scope", prof = "Engineering", reqSkill = 240, itemID = 10607, spellID = 12620, levelRange = "Lv 45-55", npc = "World Drop (Lv 45-55 Mobs)", zone = "Tanaris", x = 50.0, y = 50.0, bop = false },
+    { name = "Schematic: Parachute Cloak", prof = "Engineering", reqSkill = 225, itemID = 10606, spellID = 12614, levelRange = "Lv 40-52", npc = "World Drop (Lv 40-52 Mobs)", zone = "Tanaris", x = 48.0, y = 44.0, bop = false },
+    { name = "Schematic: Sniper Scope", prof = "Engineering", reqSkill = 240, itemID = 10608, spellID = 12620, levelRange = "Lv 45-55", npc = "World Drop (Lv 45-55 Mobs)", zone = "Tanaris", x = 50.0, y = 50.0, bop = false },
     { name = "Schematic: Arcanite Dragonling", prof = "Engineering", reqSkill = 300, itemID = 16054, spellID = 19825, levelRange = "Lv 56-60", npc = "Cobalt Mageweaver (Winterspring)", zone = "Winterspring", x = 58.2, y = 52.0, bop = false },
     { name = "Schematic: Force Reactive Disk", prof = "Engineering", reqSkill = 300, itemID = 18290, spellID = 22795, levelRange = "Lv 60 Raid", npc = "Molten Core Bosses", zone = "Burning Steppes", subzone = "Molten Core", x = 29.4, y = 38.2, bop = false },
     { name = "Schematic: Biznicks 247x128 Accurascope", prof = "Engineering", reqSkill = 300, itemID = 18292, spellID = 22797, levelRange = "Lv 60 Raid", npc = "Molten Core Bosses", zone = "Burning Steppes", subzone = "Molten Core", x = 29.4, y = 38.2, bop = false },
@@ -457,15 +457,15 @@ NS.WORLD_DROP_RECIPES = {
 
     -- Leatherworking World Drops & Manuals
     { name = "Pattern: Deviate Scale Belt", prof = "Leatherworking", reqSkill = 115, itemID = 6476, spellID = 7955, levelRange = "Lv 15-24", npc = "Wailing Caverns Mobs", zone = "The Barrens", subzone = "Wailing Caverns", x = 46.5, y = 36.2, bop = false },
-    { name = "Pattern: Wolfshead Helm", prof = "Leatherworking", reqSkill = 225, itemID = 8385, spellID = 10621, levelRange = "Lv 40-50", npc = "World Drop (Lv 40-50 Mobs)", zone = "Feralas", x = 54.0, y = 48.0, bop = false, note = "BiS Feral Druid powershifting helm" },
+    { name = "Pattern: Wolfshead Helm", prof = "Leatherworking", reqSkill = 225, spellID = 10621, levelRange = "Lv 40-50", npc = "Tribal Leatherworking / Feralas", zone = "Feralas", x = 54.0, y = 48.0, bop = false, note = "BiS Feral Druid powershifting helm" },
     { name = "Pattern: Devilsaur Gauntlets", prof = "Leatherworking", reqSkill = 290, itemID = 15758, spellID = 19084, levelRange = "Lv 52-58", npc = "Un'Goro Ooze / Devilsaur Drop", zone = "Un'Goro Crater", x = 50.0, y = 50.0, bop = false },
     { name = "Pattern: Devilsaur Leggings", prof = "Leatherworking", reqSkill = 300, itemID = 15772, spellID = 19097, levelRange = "Lv 53-58", npc = "Cloned Ooze (Un'Goro Crater)", zone = "Un'Goro Crater", x = 52.0, y = 46.0, bop = false },
     { name = "Pattern: Hide of the Wild", prof = "Leatherworking", reqSkill = 300, itemID = 18518, spellID = 22927, levelRange = "Lv 58-60 Dungeon", npc = "Knot Thimblejack's Cache (DMN)", zone = "Feralas", subzone = "Dire Maul North", x = 60.2, y = 34.8, bop = false },
     { name = "Pattern: Chromatic Cloak (Manual)", prof = "Leatherworking", reqSkill = 300, itemID = 15759, spellID = 19085, levelRange = "Lv 60 Dungeon", npc = "Warchief Rend Blackhand (UBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false, isBook = true, note = "UBRS Boss Manual Drop" },
 
     -- Tailoring World & Dungeon Drops
-    { name = "Pattern: Robe of Power", prof = "Tailoring", reqSkill = 190, itemID = 7087, spellID = 8774, levelRange = "Lv 32-42", npc = "World Drop (Lv 32-42 Mobs)", zone = "Stranglethorn Vale", x = 42.0, y = 44.0, bop = false },
-    { name = "Pattern: Felcloth Gloves", prof = "Tailoring", reqSkill = 285, itemID = 14483, spellID = 18438, levelRange = "Lv 55-60", npc = "Hederine Slayer (Winterspring)", zone = "Winterspring", x = 58.0, y = 78.0, bop = false },
+    { name = "Pattern: Robe of Power", prof = "Tailoring", reqSkill = 190, spellID = 8774, levelRange = "Lv 32-42", npc = "World Drop (Lv 32-42 Mobs)", zone = "Stranglethorn Vale", x = 42.0, y = 44.0, bop = false },
+    { name = "Pattern: Felcloth Gloves", prof = "Tailoring", reqSkill = 285, spellID = 18438, levelRange = "Lv 55-60", npc = "Hederine Slayer (Winterspring)", zone = "Winterspring", x = 58.0, y = 78.0, bop = false },
     { name = "Pattern: Mooncloth Bag", prof = "Tailoring", reqSkill = 300, itemID = 14510, spellID = 18455, levelRange = "Lv 56-60", npc = "World Drop (Lv 56+ Mobs)", zone = "Eastern Plaguelands", x = 52.0, y = 50.0, bop = false, note = "16-slot BiS craftable bag" },
     { name = "Pattern: Robe of the Archmage", prof = "Tailoring", reqSkill = 300, itemID = 14512, spellID = 18457, levelRange = "Lv 56-60 Dungeon", npc = "Firebrand Pyromancer (LBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false },
     { name = "Pattern: Robe of the Void", prof = "Tailoring", reqSkill = 300, itemID = 14514, spellID = 18458, levelRange = "Lv 58-60 Dungeon", npc = "Darkmaster Gandling (Scholomance)", zone = "Western Plaguelands", subzone = "Scholomance", x = 69.2, y = 73.0, bop = false },
@@ -819,6 +819,43 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
                                 x = tonumber(r.x),
                                 y = tonumber(r.y),
                                 note = r.repNote or r.currency,
+                            })
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- 1b. Shared Coastal & Remote Vendor Registry from FavorCatalogData.lua (ERR-016: Killian Sanatha npcID 5748 + FU-030)
+    -- Ensures Killian Sanatha (Silverpine Forest — North Tide's Run 33.0, 17.8) and all remote vendors
+    -- remain reconciled across VendorRecipeAlert.lua, FavorCatalogData.lua, and ProfessionMatrices.lua.
+    PM.REMOTE_VENDOR_BY_NPC_ID = NS and NS.FOREVER_REMOTE_VENDORS_BY_NPC_ID or PM.REMOTE_VENDOR_BY_NPC_ID or {}
+    if NS and type(NS.FOREVER_REMOTE_VENDORS) == "table" then
+        for _, rv in ipairs(NS.FOREVER_REMOTE_VENDORS) do
+            if type(rv) == "table" and type(rv.recipes) == "table" then
+                local rvFac = rv.faction or "Neutral"
+                if rvFac == "Neutral" or not playerFaction or rvFac == playerFaction then
+                    for _, r in ipairs(rv.recipes) do
+                        if type(r) == "table" and r.name then
+                            addRec({
+                                key = NormalizeRecipeKey(r.name),
+                                name = tostring(r.name),
+                                prof = r.prof or rv.prof,
+                                reqSkill = tonumber(r.reqSkill) or 0,
+                                itemID = tonumber(r.itemID),
+                                spellID = tonumber(r.spellID),
+                                bop = (r.bop == true),
+                                faction = rvFac,
+                                sourceType = "vendor",
+                                sourceLabel = "Vendor",
+                                npc = tostring(rv.name or "Vendor"),
+                                npcID = tonumber(rv.npcID),
+                                zone = tostring(rv.zone or "Azeroth"),
+                                subzone = rv.subzone,
+                                x = tonumber(rv.x),
+                                y = tonumber(rv.y),
+                                note = r.repNote,
                             })
                         end
                     end
