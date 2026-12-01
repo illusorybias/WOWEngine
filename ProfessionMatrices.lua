@@ -292,7 +292,7 @@ PM.DROP_RECIPES = {
 
     -- Blacksmithing Drops
     { name = "Plans: Arcanite Reaper", prof = "Blacksmithing", reqSkill = 300, itemID = 12821, spellID = 16729, npc = "Bannok Grimaxe (LBRS)", zone = "Burning Steppes", x = 29.4, y = 38.2 },
-    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12717, npc = "Lv 61+ World Bosses & Raid Elites (Onyxia, Azuregos, Kazzak)", zone = "Azeroth (World / Raid Drop)", note = "Armorsmithing (BS 300) — Rare BoE world/raid drop" },
+    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12717, npc = "Lv 61+ Raid Elites & High-End Drops (Onyxia / Barrow Deeps / Hyjal)", zone = "Azeroth (World / Raid Drop)", note = "Armorsmithing (BS 300) — Rare BoE world/raid drop" },
     { name = "Plans: Titanic Leggings", prof = "Blacksmithing", reqSkill = 300, itemID = 22388, spellID = 27829, npc = "World Drop (Lv 58+)", zone = "Silithus", x = 50.0, y = 50.0 },
     { name = "Plans: Stronghold Gauntlets", prof = "Blacksmithing", reqSkill = 300, itemID = 12695, spellID = 16654, npc = "World Drop (Lv 56+)", zone = "Winterspring", x = 55.0, y = 45.0 },
 
@@ -305,13 +305,13 @@ PM.DROP_RECIPES = {
     -- Enchanting Drops
     { name = "Formula: Enchant Weapon - Crusader", prof = "Enchanting", reqSkill = 300, itemID = 16252, spellID = 20034, npc = "Scarlet Spellbinder (WPL)", zone = "Western Plaguelands", x = 54.0, y = 24.0 },
     { name = "Formula: Enchant Chest - Greater Stats", prof = "Enchanting", reqSkill = 300, itemID = 16253, spellID = 20025, npc = "World Drop (Lv 55+)", zone = "Eastern Plaguelands", x = 50.0, y = 50.0 },
-    { name = "Formula: Enchant Weapon - Spell Power", prof = "Enchanting", reqSkill = 300, itemID = 18259, spellID = 22749, npc = "Molten Core Bosses", zone = "Burning Steppes", x = 29.4, y = 38.2 },
-    { name = "Formula: Enchant Weapon - Healing Power", prof = "Enchanting", reqSkill = 300, itemID = 18260, spellID = 22750, npc = "Molten Core Bosses", zone = "Burning Steppes", x = 29.4, y = 38.2 },
+    { name = "Formula: Enchant Weapon - Spell Power", prof = "Enchanting", reqSkill = 300, itemID = 18259, spellID = 22749, npc = "Lv 60 Raid Bosses (Onyxia / Barrow Deeps / Hyjal)", zone = "Azeroth (Lv 60 Raid Drop)" },
+    { name = "Formula: Enchant Weapon - Healing Power", prof = "Enchanting", reqSkill = 300, itemID = 18260, spellID = 22750, npc = "Lv 60 Raid Bosses (Onyxia / Barrow Deeps / Hyjal)", zone = "Azeroth (Lv 60 Raid Drop)" },
 
     -- Engineering Drops
     { name = "Schematic: Sniper Scope", prof = "Engineering", reqSkill = 240, itemID = 10608, spellID = 12620, npc = "World Drop (Lv 45-55)", zone = "Tanaris", x = 50.0, y = 50.0 },
-    { name = "Schematic: Force Reactive Disk", prof = "Engineering", reqSkill = 300, itemID = 18290, spellID = 22795, npc = "Molten Core Bosses", zone = "Burning Steppes", x = 29.4, y = 38.2 },
-    { name = "Schematic: Biznicks 247x128 Accurascope", prof = "Engineering", reqSkill = 300, itemID = 18292, spellID = 22797, npc = "Molten Core Bosses", zone = "Burning Steppes", x = 29.4, y = 38.2 },
+    { name = "Schematic: Force Reactive Disk", prof = "Engineering", reqSkill = 300, itemID = 18290, spellID = 22795, npc = "Lv 60 Raid Bosses (Onyxia / Barrow Deeps / Hyjal)", zone = "Azeroth (Lv 60 Raid Drop)" },
+    { name = "Schematic: Biznicks 247x128 Accurascope", prof = "Engineering", reqSkill = 300, itemID = 18292, spellID = 22797, npc = "Lv 60 Raid Bosses (Onyxia / Barrow Deeps / Hyjal)", zone = "Azeroth (Lv 60 Raid Drop)" },
 
     -- Leatherworking Drops
     { name = "Pattern: Devilsaur Gauntlets", prof = "Leatherworking", reqSkill = 290, itemID = 15758, spellID = 19084, npc = "Un'Goro Ooze / Devilsaur Drop", zone = "Un'Goro Crater", x = 50.0, y = 50.0 },
@@ -423,7 +423,7 @@ NS.WORLD_DROP_RECIPES = {
     { name = "Plans: Radiance Breastplate", prof = "Blacksmithing", reqSkill = 270, itemID = 12690, spellID = 16648, levelRange = "Lv 52-58", npc = "World Drop (Lv 52-58 Mobs)", zone = "Western Plaguelands", x = 49.0, y = 55.0, bop = false },
     { name = "Plans: Arcanite Reaper", prof = "Blacksmithing", reqSkill = 300, itemID = 12821, spellID = 16729, levelRange = "Lv 56-60", npc = "Bannok Grimaxe (LBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false },
     { name = "Plans: Stronghold Gauntlets", prof = "Blacksmithing", reqSkill = 300, itemID = 12695, spellID = 16654, levelRange = "Lv 56-60", npc = "World Drop (Lv 56+ Mobs)", zone = "Winterspring", x = 55.0, y = 45.0, bop = false },
-    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12717, levelRange = "Lv 61+ World / Raid", npc = "Lv 61+ World Bosses & Raid Elites (Onyxia, Azuregos, Kazzak)", zone = "Azeroth (World / Raid Drop)", subzone = "Onyxia's Lair / Azshara / Blasted Lands / Barrow Deeps / Hyjal", bop = false, note = "Armorsmithing (BS 300) — Rare BoE world/raid drop (no fixed NPC)" },
+    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12717, levelRange = "Lv 61+ World / Raid", npc = "Lv 61+ Raid Elites & High-End Drops (Onyxia / Barrow Deeps / Hyjal)", zone = "Azeroth (World / Raid Drop)", subzone = "Onyxia's Lair / Barrow Deeps / Hyjal Summit", bop = false, note = "Armorsmithing (BS 300) — Rare BoE world/raid drop (no fixed NPC)" },
     { name = "Plans: Titanic Leggings", prof = "Blacksmithing", reqSkill = 300, itemID = 22388, spellID = 27829, levelRange = "Lv 58-60", npc = "World Drop (Lv 58+ / Raid)", zone = "Silithus", x = 50.0, y = 50.0, bop = false },
 
     -- Cooking World Drops (WoW: Forever 1.60.1)
@@ -441,16 +441,16 @@ NS.WORLD_DROP_RECIPES = {
     { name = "Formula: Enchant Weapon - Lifestealing", prof = "Enchanting", reqSkill = 300, itemID = 16254, spellID = 20032, levelRange = "Lv 57-60", npc = "Spectral Researcher (Scholomance)", zone = "Western Plaguelands", subzone = "Scholomance", x = 69.2, y = 73.0, bop = false },
     { name = "Formula: Enchant Weapon - Crusader", prof = "Enchanting", reqSkill = 300, itemID = 16252, spellID = 20034, levelRange = "Lv 55-60", npc = "Scarlet Spellbinder (WPL)", zone = "Western Plaguelands", x = 54.0, y = 24.0, bop = false, note = "+100 Str & heal proc BiS melee enchant" },
     { name = "Formula: Enchant Chest - Greater Stats", prof = "Enchanting", reqSkill = 300, itemID = 16253, spellID = 20025, levelRange = "Lv 55-60", npc = "World Drop (Lv 55+ Mobs)", zone = "Eastern Plaguelands", x = 50.0, y = 50.0, bop = false },
-    { name = "Formula: Enchant Weapon - Spell Power", prof = "Enchanting", reqSkill = 300, itemID = 18259, spellID = 22749, levelRange = "Lv 60 Raid", npc = "Molten Core Bosses", zone = "Burning Steppes", subzone = "Molten Core", x = 29.4, y = 38.2, bop = false },
-    { name = "Formula: Enchant Weapon - Healing Power", prof = "Enchanting", reqSkill = 300, itemID = 18260, spellID = 22750, levelRange = "Lv 60 Raid", npc = "Molten Core Bosses", zone = "Burning Steppes", subzone = "Molten Core", x = 29.4, y = 38.2, bop = false },
+    { name = "Formula: Enchant Weapon - Spell Power", prof = "Enchanting", reqSkill = 300, itemID = 18259, spellID = 22749, levelRange = "Lv 60 Raid", npc = "Lv 60 Raid Bosses (Onyxia / Barrow Deeps / Hyjal)", zone = "Azeroth (Lv 60 Raid Drop)", subzone = "Onyxia's Lair / Barrow Deeps / Hyjal Summit", bop = false },
+    { name = "Formula: Enchant Weapon - Healing Power", prof = "Enchanting", reqSkill = 300, itemID = 18260, spellID = 22750, levelRange = "Lv 60 Raid", npc = "Lv 60 Raid Bosses (Onyxia / Barrow Deeps / Hyjal)", zone = "Azeroth (Lv 60 Raid Drop)", subzone = "Onyxia's Lair / Barrow Deeps / Hyjal Summit", bop = false },
 
     -- Engineering World & Dungeon Drops
     { name = "Schematic: Discombobulator Ray", prof = "Engineering", reqSkill = 160, itemID = 4413, spellID = 4060, levelRange = "Lv 28-36", npc = "Mekgineer Thermaplugg (Gnomeregan)", zone = "Dun Morogh", subzone = "Gnomeregan", x = 24.0, y = 39.8, bop = false },
     { name = "Schematic: Parachute Cloak", prof = "Engineering", reqSkill = 225, itemID = 10606, spellID = 12614, levelRange = "Lv 40-52", npc = "World Drop (Lv 40-52 Mobs)", zone = "Tanaris", x = 48.0, y = 44.0, bop = false },
     { name = "Schematic: Sniper Scope", prof = "Engineering", reqSkill = 240, itemID = 10608, spellID = 12620, levelRange = "Lv 45-55", npc = "World Drop (Lv 45-55 Mobs)", zone = "Tanaris", x = 50.0, y = 50.0, bop = false },
     { name = "Schematic: Arcanite Dragonling", prof = "Engineering", reqSkill = 300, itemID = 16054, spellID = 19825, levelRange = "Lv 56-60", npc = "Cobalt Mageweaver (Winterspring)", zone = "Winterspring", x = 58.2, y = 52.0, bop = false },
-    { name = "Schematic: Force Reactive Disk", prof = "Engineering", reqSkill = 300, itemID = 18290, spellID = 22795, levelRange = "Lv 60 Raid", npc = "Molten Core Bosses", zone = "Burning Steppes", subzone = "Molten Core", x = 29.4, y = 38.2, bop = false },
-    { name = "Schematic: Biznicks 247x128 Accurascope", prof = "Engineering", reqSkill = 300, itemID = 18292, spellID = 22797, levelRange = "Lv 60 Raid", npc = "Molten Core Bosses", zone = "Burning Steppes", subzone = "Molten Core", x = 29.4, y = 38.2, bop = false },
+    { name = "Schematic: Force Reactive Disk", prof = "Engineering", reqSkill = 300, itemID = 18290, spellID = 22795, levelRange = "Lv 60 Raid", npc = "Lv 60 Raid Bosses (Onyxia / Barrow Deeps / Hyjal)", zone = "Azeroth (Lv 60 Raid Drop)", subzone = "Onyxia's Lair / Barrow Deeps / Hyjal Summit", bop = false },
+    { name = "Schematic: Biznicks 247x128 Accurascope", prof = "Engineering", reqSkill = 300, itemID = 18292, spellID = 22797, levelRange = "Lv 60 Raid", npc = "Lv 60 Raid Bosses (Onyxia / Barrow Deeps / Hyjal)", zone = "Azeroth (Lv 60 Raid Drop)", subzone = "Onyxia's Lair / Barrow Deeps / Hyjal Summit", bop = false },
 
     -- First Aid World Drop Manuals / Tomes
     { name = "Formula: Powerful Anti-Venom (Tome Drop)", prof = "First Aid", reqSkill = 130, itemID = 6454, spellID = 7935, levelRange = "Lv 25-40", npc = "World Drop (Lv 25-40 Mobs)", zone = "Hillsbrad Foothills", x = 50.0, y = 50.0, bop = false, isBook = true, note = "World Drop First Aid Manual" },

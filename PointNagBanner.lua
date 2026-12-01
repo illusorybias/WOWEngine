@@ -87,7 +87,7 @@ PNB.ROASTS = {
     "News flash: unspent points do not unlock the secret cow level.",
     "You've been holding those points for 2 minutes. Did your mouse run out of mana?",
     "Your spellbook called—it's worried you forgot how buttons work.",
-    "Leaving points unspent is like bringing Rank 1 Frostbolt to Molten Core.",
+    "Leaving points unspent is like bringing Rank 1 Frostbolt to Onyxia's Lair.",
     "At this rate, the Zeppelins will arrive on time before you spend a single point.",
     "Your talent tree looks emptier than the Auction House five minutes before server maintenance.",
     "You know you don't get a refund on unused talent points when you hit level 60, right?",

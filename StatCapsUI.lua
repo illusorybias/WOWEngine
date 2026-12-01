@@ -244,7 +244,7 @@ local SPEC_BIS_CATALOG = {
             { itemID = 12930, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Briarwood Reed",           boss = "Jed Runewatcher", zone = "Upper Blackrock Spire", note = "+29 Spell Power trinket" },
             { itemID = 16929, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Nemesis Skullcap / Halo",  boss = "Onyxia", zone = "Onyxia's Lair", note = "Tier 2 Onyxia Raid caster helm" },
             { itemID = 17078, icon = 133768, q = 4, ease = 5, slot = "Cloak",   name = "Sapphiron Drape",          boss = "Onyxia", zone = "Onyxia's Lair", note = "+14 Spell Power + Int Onyxia cloak" },
-            { itemID = 17070, icon = 135328, q = 4, ease = 5, slot = "1H Dagger",name = "Fang of the Mystics",     boss = "Azuregos", zone = "Azshara (World Boss)", note = "+40 SP + 1% Spell Crit + MP5 epic dagger" },
+            { itemID = 13964, icon = 135328, q = 3, ease = 3, slot = "1H Sword",name = "Witchblade",               boss = "Darkmaster Gandling", zone = "Scholomance", note = "+14 SP + 1% Spell Crit (upgrade in Barrow Deeps / Hyjal)" },
         },
     },
     CASTER_ELE_ARC = {
@@ -278,7 +278,7 @@ local SPEC_BIS_CATALOG = {
             { itemID = 12930, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Briarwood Reed",           boss = "Jed Runewatcher", zone = "Upper Blackrock Spire", note = "+29 Spell Power trinket" },
             { itemID = 16914, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Netherwind Crown",         boss = "Onyxia", zone = "Onyxia's Lair", note = "Tier 2 Spell Power + Crit Onyxia helm" },
             { itemID = 17078, icon = 133768, q = 4, ease = 5, slot = "Cloak",   name = "Sapphiron Drape",          boss = "Onyxia", zone = "Onyxia's Lair", note = "+14 Spell Power + Int Onyxia cloak" },
-            { itemID = 17070, icon = 135328, q = 4, ease = 5, slot = "1H Dagger",name = "Fang of the Mystics",     boss = "Azuregos", zone = "Azshara (World Boss)", note = "+40 SP + 1% Spell Crit + MP5 epic dagger" },
+            { itemID = 13964, icon = 135328, q = 3, ease = 3, slot = "1H Sword",name = "Witchblade",               boss = "Darkmaster Gandling", zone = "Scholomance", note = "+14 SP + 1% Spell Crit (upgrade in Barrow Deeps / Hyjal)" },
         },
     },
     HEALER = {
@@ -580,7 +580,7 @@ local ROLE_17SLOT_CATALOG = {
             Head      = { itemID = 12640, icon = 133131, q = 4, ease = 2, minLevel = 56, name = "Lionheart Helm",                boss = "Blacksmithing (Crafted)",    zone = "Capital Forge",        note = "2% Hit + 2% Crit + 18 Str BiS helm" },
             Neck      = { itemID = 18404, icon = 133294, q = 4, ease = 5, minLevel = 60, name = "Onyxia Tooth Pendant",          boss = "Onyxia (Head Quest)",        zone = "Onyxia's Lair",        note = "1% Hit + 1% Crit + 12 Agi neck" },
             Shoulders = { itemID = 12927, icon = 135033, q = 3, ease = 3, minLevel = 55, name = "Truestrike Shoulders",          boss = "Pyroguard Emberseer",        zone = "Upper Blackrock Spire",note = "2% Hit + 24 AP raid shoulders" },
-            Back      = { itemID = 18541, icon = 133768, q = 4, ease = 5, minLevel = 60, name = "Puissant Cape / Black Baron",   boss = "Azuregos / Stratholme",      zone = "Azshara / Stratholme", note = "+40 AP + 1% Hit epic melee cloak" },
+            Back      = { itemID = 13340, icon = 133768, q = 3, ease = 3, minLevel = 56, name = "Cape of the Black Baron",       boss = "Baron Rivendare",            zone = "Stratholme (Undead)",  note = "+20 AP + 15 Agi (upgrade in Barrow Deeps / Hyjal)" },
             Chest     = { itemID = 11726, icon = 132624, q = 4, ease = 4, minLevel = 52, name = "Savage Gladiator Chain",        boss = "Gorosh the Dervish (Arena)", zone = "Blackrock Depths",     note = "2% Crit + 13 Str + 14 Agi chest" },
             Wrist     = { itemID = 12936, icon = 132606, q = 3, ease = 3, minLevel = 56, name = "Battleborn Armbraces",          boss = "Warchief Rend Blackhand",    zone = "Upper Blackrock Spire",note = "1% Hit + 1% Crit melee bracers" },
             Hands     = { itemID = 15063, icon = 132940, q = 3, ease = 2, minLevel = 53, name = "Devilsaur Gauntlets",           boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2pc Hit + Crit + AP BiS gloves" },
@@ -742,17 +742,402 @@ local ROLE_17SLOT_CATALOG = {
             Hands     = { itemID = 18407, icon = 132940, q = 3, ease = 2, minLevel = 54, name = "Felcloth Gloves / Hands of Power",boss = "Tailoring / LBRS",         zone = "Winterspring / LBRS",  note = "+26-33 Spell Power gloves" },
             Waist     = { itemID = 11662, icon = 132500, q = 3, ease = 3, minLevel = 53, name = "Ban'thok Sash",                 boss = "Ok'thor the Breaker (Arena)",zone = "Blackrock Depths",     note = "1% Spell Hit + 12 SP (upgrade in Barrow Deeps / Hyjal)" },
             Legs      = { itemID = 13170, icon = 134588, q = 3, ease = 4, minLevel = 55, name = "Skyshroud Leggings",            boss = "Highlord Omokk",             zone = "Lower Blackrock Spire",note = "+34 Spell Power legs (upgrade in Barrow Deeps / Hyjal)" },
-            Feet      = { itemID = 19131, icon = 132540, q = 4, ease = 5, minLevel = 60, name = "Snowblind Shoes / Omnicast",    boss = "Azuregos / BRD",             zone = "Azshara / BRD",        note = "+32 SP + MP5 World Boss boots" },
+            Feet      = { itemID = 11822, icon = 132540, q = 3, ease = 3, minLevel = 54, name = "Omnicast Boots",                boss = "Golem Lord Argelmach",       zone = "Blackrock Depths",     note = "+22 Spell Power (upgrade in Barrow Deeps / Hyjal)" },
             ["Ring 1"]= { itemID = 16058, icon = 133345, q = 3, ease = 1, minLevel = 52, name = "Songstone / Fordring's Seal",   boss = "BRD / In Dreams Quest",      zone = "BRD / EPL",            note = "+18 SP / +37 Healing quest ring" },
             ["Ring 2"]= { itemID = 13178, icon = 133345, q = 3, ease = 4, minLevel = 55, name = "Rosewine Circle / Maiden's",    boss = "Urok Doomhowl / World",      zone = "Lower Blackrock Spire",note = "+29 Healing / +18 SP ring" },
             ["Trinket 1"]={itemID= 17064, icon = 133784, q = 4, ease = 5, minLevel = 60, name = "Shard of the Scale / Eye of Beast",boss = "Onyxia / UBRS Quest",     zone = "Onyxia's Lair / UBRS", note = "+16 MP5 Onyxia / 2% Spell Crit trinket" },
             ["Trinket 2"]={itemID= 12930, icon = 133784, q = 3, ease = 3, minLevel = 55, name = "Briarwood Reed",                boss = "Jed Runewatcher",            zone = "Upper Blackrock Spire",note = "+29 SP / Healing Power trinket" },
-            ["Main Hand"]={itemID= 17070, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Fang of the Mystics / Hammer",  boss = "Azuregos / BRD",             zone = "Azshara / BRD",        note = "+40 SP + 1% Spell Crit World Boss weapon" },
+            ["Main Hand"]={itemID= 13964, icon = 135328, q = 3, ease = 3, minLevel = 56, name = "Witchblade / Hammer of Grace",  boss = "Darkmaster Gandling / BRD",  zone = "Scholomance / BRD",    note = "+14 SP + 1% Crit / +31 Healing (upgrade in Barrow Deeps / Hyjal)" },
             ["Off Hand"] ={itemID= 17067, icon = 134955, q = 4, ease = 5, minLevel = 60, name = "Ancient Cornerstone / Aquementas",boss = "Onyxia / Un'Goro Quest",   zone = "Onyxia's Lair / Un'Goro",note = "Onyxia Raid / Quest caster off-hand" },
             Ranged    = { itemID = 13938, icon = 135468, q = 3, ease = 3, minLevel = 57, name = "Bonecreeper Stylus",            boss = "Darkmaster Gandling",        zone = "Scholomance",          note = "+11 SP caster wand (upgrade in Barrow Deeps / Hyjal)" },
         },
     },
 }
+
+-- ============================================================
+-- FU-036: VERIFIED WoW: FOREVER (1.60.1) PvP 17-SLOT BiS CATALOG,
+-- HONOR / BG MARK / RANK / EMBOLDENED SEAL METADATA & BUY-ORDER ENGINE
+-- ============================================================
+-- Default recommended PvP buy order (user-overridable per spec & bracket in SavedVariables):
+--   #1 Rank 2 PvP Trinket -> #2-#5 High-impact Rare Base armor (Hands/Feet/Chest/Legs) ->
+--   #6-#7 Rank 10 Head/Shoulders -> #8-#13 BG Honor/Mark Jewelry & Off-pieces ->
+--   #14 Trinket 2 -> #15-#17 Rank 14 Weapons
+local PVP_DEFAULT_SLOT_ORDER = {
+    "Trinket 1", "Hands", "Feet", "Chest", "Legs", "Head", "Shoulders",
+    "Neck", "Back", "Waist", "Wrist", "Ring 1", "Ring 2", "Trinket 2",
+    "Main Hand", "Off Hand", "Ranged",
+}
+
+local PVP_ROLE_LABELS = {
+    PLATE_TANK    = { armor = "Plate",   setRare = "Lieutenant Commander's / Champion's Plate",  mh = "High Warlord's / Grand Marshal's Blade",   oh = "High Warlord's / Grand Marshal's Aegis",      rng = "High Warlord's / Grand Marshal's Crossbow", ring1 = "Don Julio's Band",   ring1ID = 19325, wrist = "Berserker Bracers",       wristID = 19578, waist = "Highlander's / Defiler's Plate Girdle", waistID = 20041 },
+    MELEE_PHYS    = { armor = "Melee",   setRare = "Lieutenant Commander's / Champion's Battlegear", mh = "High Warlord's / Grand Marshal's Greatsword", oh = "High Warlord's / Grand Marshal's Swiftblade", rng = "High Warlord's / Grand Marshal's Recurve",  ring1 = "Don Julio's Band",   ring1ID = 19325, wrist = "Berserker Bracers",       wristID = 19578, waist = "Highlander's / Defiler's Girdle",       waistID = 20041 },
+    RANGED_HUNTER = { armor = "Mail",    setRare = "Lieutenant Commander's / Champion's Pursuit", mh = "High Warlord's / Grand Marshal's Claymore", oh = "High Warlord's / Grand Marshal's Stat Blade", rng = "High Warlord's / Grand Marshal's Longbow",  ring1 = "Don Julio's Band",   ring1ID = 19325, wrist = "Windtalker's / Berserker Bracers", wristID = 19582, waist = "Highlander's / Defiler's Chain Girdle", waistID = 20043 },
+    CASTER_HEALER = { armor = "Caster",  setRare = "Lieutenant Commander's / Champion's Regalia",  mh = "High Warlord's / Grand Marshal's Spellblade", oh = "High Warlord's / Grand Marshal's Tome",       rng = "High Warlord's / Grand Marshal's Wand",     ring1 = "Don Rodrigo's Band", ring1ID = 21563, wrist = "Dryad's Wrist Bindings",  wristID = 19595, waist = "Highlander's / Defiler's Cloth Girdle", waistID = 20047 },
+}
+
+local _pvpBracketMapCache = {}
+
+local function BuildPvPBracketSlotMap(roleFam, brKey)
+    local cacheKey = tostring(roleFam) .. "::" .. tostring(brKey)
+    if _pvpBracketMapCache[cacheKey] then
+        return _pvpBracketMapCache[cacheKey]
+    end
+    local rl = PVP_ROLE_LABELS[roleFam] or PVP_ROLE_LABELS.MELEE_PHYS
+    local baseRoleTbl = ROLE_17SLOT_CATALOG[roleFam] or ROLE_17SLOT_CATALOG.MELEE_PHYS
+    local baseMap = (type(baseRoleTbl) == "table" and baseRoleTbl[brKey]) or (type(baseRoleTbl) == "table" and baseRoleTbl["60"]) or {}
+    local out = {}
+
+    if brKey == "60" then
+        out["Trinket 1"] = {
+            itemID = 18845, icon = 133784, q = 3, ease = 1, minLevel = 18, pvpMode = true,
+            pvpRank = 2, honorCost = 2500, marksText = "None",
+            upgradePath = "Rank 2 Rare CC-Break Trinket (Mandatory PvP #1 Buy)",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = "Insignia of the Horde / Alliance", boss = "Rank 2 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "Instant CC break — #1 mandatory PvP purchase for every spec",
+        }
+        out["Hands"] = {
+            itemID = 16484, icon = 132940, q = 3, ease = 2, minLevel = 60, pvpMode = true,
+            pvpRank = 7, honorCost = 4500, marksText = "10 WSG / AB Marks",
+            upgradePath = "Rank 7 Rare Base -> Rank 12 Epic via Emboldened Seal (7,500 Honor + 20 AB/DSI)",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = "Knight-Lieutenant's / Blood Guard's Hands (" .. rl.armor .. ")", boss = "Rank 7 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "High Stamina + spec PvP bonus; upgradeable to Epic with Rank 12 Emboldened Seal",
+        }
+        out["Feet"] = {
+            itemID = 16483, icon = 132540, q = 3, ease = 2, minLevel = 60, pvpMode = true,
+            pvpRank = 7, honorCost = 4500, marksText = "10 WSG / AB Marks",
+            upgradePath = "Rank 7 Rare Base -> Rank 12 Epic via Emboldened Seal (7,500 Honor + 20 AB/DSI)",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = "Knight-Lieutenant's / Blood Guard's Boots (" .. rl.armor .. ")", boss = "Rank 7 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "2pc PvP set stamina/stat bonus with Hands; upgradeable via Rank 12 Emboldened Seal",
+        }
+        out["Chest"] = {
+            itemID = 16491, icon = 132624, q = 3, ease = 3, minLevel = 60, pvpMode = true,
+            pvpRank = 8, honorCost = 6000, marksText = "15 AB / Darkspear Islands Marks",
+            upgradePath = "Rank 8 Rare Base -> Rank 13 Epic via Emboldened Seal (10,000 Honor + 20 AV/DSI)",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = "Knight-Captain's / Legionnaire's Chest (" .. rl.armor .. ")", boss = "Rank 8 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "Massive Stamina & survivability core; upgradeable via Rank 13 Emboldened Seal",
+        }
+        out["Legs"] = {
+            itemID = 16490, icon = 134588, q = 3, ease = 3, minLevel = 60, pvpMode = true,
+            pvpRank = 8, honorCost = 6000, marksText = "15 AB / Darkspear Islands Marks",
+            upgradePath = "Rank 8 Rare Base -> Rank 12 Epic via Emboldened Seal (9,000 Honor + 20 AB/DSI)",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = "Knight-Captain's / Legionnaire's Legs (" .. rl.armor .. ")", boss = "Rank 8 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "4pc PvP cooldown/utility bonus; upgradeable via Rank 12 Emboldened Seal",
+        }
+        out["Head"] = {
+            itemID = 16503, icon = 133131, q = 3, ease = 4, minLevel = 60, pvpMode = true,
+            pvpRank = 10, honorCost = 7000, marksText = "20 WSG / Darkspear Islands Marks",
+            upgradePath = "Rank 10 Rare Base -> Rank 13 Epic via Emboldened Seal (11,000 Honor + 20 WSG/DSI)",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = "Lt. Commander's / Champion's Helm (" .. rl.armor .. ")", boss = "Rank 10 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "Top Stamina + Crit PvP helm; upgradeable via Rank 13 Emboldened Seal",
+        }
+        out["Shoulders"] = {
+            itemID = 16507, icon = 135033, q = 3, ease = 4, minLevel = 60, pvpMode = true,
+            pvpRank = 10, honorCost = 6500, marksText = "15 AB / Darkspear Islands Marks",
+            upgradePath = "Rank 10 Rare Base -> Rank 13 Epic via Emboldened Seal (10,000 Honor + 20 AB/DSI)",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = "Lt. Commander's / Champion's Shoulders (" .. rl.armor .. ")", boss = "Rank 10 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "Completes 6pc PvP bonus; upgradeable via Rank 13 Emboldened Seal",
+        }
+        out["Neck"] = {
+            itemID = 19534, icon = 133294, q = 3, ease = 2, minLevel = 58, pvpMode = true,
+            pvpRank = 3, honorCost = 3500, marksText = "10 WSG Marks",
+            upgradePath = "WSG Honored/Exalted Honor & Mark Reward",
+            vendorName = "WSG Outfitter (Kelm Hargunth / Illiyana)", vendorZone = "Ashenvale / Northern Barrens",
+            name = "Scout's / Sentinel's Medallion (Lv 58)", boss = "Warsong Gulch Quartermaster", zone = "Ashenvale / Barrens BG Hub",
+            note = "High Stamina + burst stat PvP neck",
+        }
+        out["Back"] = {
+            itemID = 20073, icon = 133768, q = 3, ease = 2, minLevel = 58, pvpMode = true,
+            pvpRank = 3, honorCost = 3500, marksText = "10 AB / Darkspear Islands Marks",
+            upgradePath = "Rank 3 / AB Honored Honor & Mark Reward",
+            vendorName = "AB / PvP Quartermaster", vendorZone = "Arathi Highlands / Capital PvP Hall",
+            name = "Battle Healer's / Sergeant's Cloak", boss = "Arathi Basin / Rank 3 Vendor", zone = "Arathi Highlands / Capital",
+            note = "High Stamina + survivability PvP cloak",
+        }
+        out["Waist"] = {
+            itemID = rl.waistID, icon = 132500, q = 3, ease = 3, minLevel = 58, pvpMode = true,
+            pvpRank = 0, honorCost = 4500, marksText = "15 AB Marks",
+            upgradePath = "Arathi Basin Honored Honor & Mark Reward",
+            vendorName = "AB Quartermaster (Rutherford / Samuel)", vendorZone = "Arathi Highlands (AB Hub)",
+            name = rl.waist, boss = "Arathi Basin Quartermaster", zone = "Arathi Highlands (AB Hub)",
+            note = "High Stamina + Crit PvP belt",
+        }
+        out["Wrist"] = {
+            itemID = rl.wristID, icon = 132606, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+            pvpRank = 0, honorCost = 5000, marksText = "15 WSG Marks",
+            upgradePath = "Warsong Gulch Exalted Epic Honor & Mark Reward",
+            vendorName = "WSG Outfitter (Kelm Hargunth / Illiyana)", vendorZone = "Ashenvale / Northern Barrens",
+            name = rl.wrist, boss = "Warsong Gulch Exalted", zone = "Ashenvale / Barrens BG Hub",
+            note = "BiS Epic Stamina + combat stat PvP bracers",
+        }
+        out["Ring 1"] = {
+            itemID = rl.ring1ID, icon = 133345, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+            pvpRank = 0, honorCost = 5000, marksText = "15 AV Marks",
+            upgradePath = "Alterac Valley Exalted Epic Reward",
+            vendorName = "AV Quartermaster (Jekyll / Gaelden)", vendorZone = "Alterac Valley Entrance",
+            name = rl.ring1, boss = "Alterac Valley Exalted", zone = "Hillsbrad / Alterac Valley",
+            note = "Top Stamina + Crit/Spell Pen Epic PvP ring",
+        }
+        out["Ring 2"] = {
+            itemID = 19514, icon = 133345, q = 3, ease = 3, minLevel = 58, pvpMode = true,
+            pvpRank = 0, honorCost = 4000, marksText = "15 WSG Marks",
+            upgradePath = "Warsong Gulch Revered Honor & Mark Reward",
+            vendorName = "WSG Outfitter (Kelm Hargunth / Illiyana)", vendorZone = "Ashenvale / Northern Barrens",
+            name = "Legionnaire's / Protector's Band (Lv 58)", boss = "Warsong Gulch Quartermaster", zone = "Ashenvale / Barrens BG Hub",
+            note = "Stamina + Hit/AP/SP secondary PvP ring",
+        }
+        out["Trinket 2"] = {
+            itemID = 17909, icon = 133784, q = 4, ease = 3, minLevel = 55, pvpMode = true,
+            pvpRank = 0, honorCost = 3000, marksText = "10 AV Marks",
+            upgradePath = "Alterac Valley Exalted Insignia / Utility Trinket",
+            vendorName = "AV Quartermaster", vendorZone = "Alterac Valley Entrance",
+            name = "Frostwolf / Stormpike Insignia (Rank 6)", boss = "Alterac Valley Exalted", zone = "Alterac Valley",
+            note = "Survivability + Dodge/Health Regen + BG recall utility",
+        }
+        out["Main Hand"] = {
+            itemID = 18876, icon = 135328, q = 4, ease = 5, minLevel = 60, pvpMode = true,
+            pvpRank = 14, honorCost = 12000, marksText = "30 WSG / AB / AV / DSI Marks",
+            upgradePath = "Rank 14 Epic PvP Weapon (Endgame Pinnacle)",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = rl.mh, boss = "Rank 14 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "Premier Rank 14 burst/survivability PvP weapon",
+        }
+        out["Off Hand"] = {
+            itemID = 18825, icon = 134955, q = 4, ease = 5, minLevel = 60, pvpMode = true,
+            pvpRank = 14, honorCost = 8000, marksText = "20 AB / AV / DSI Marks",
+            upgradePath = "Rank 14 Epic PvP Off-Hand / Shield",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = rl.oh, boss = "Rank 14 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "Rank 14 off-hand / shield (or 2H slot)",
+        }
+        out["Ranged"] = {
+            itemID = 18833, icon = 135498, q = 4, ease = 5, minLevel = 60, pvpMode = true,
+            pvpRank = 14, honorCost = 7500, marksText = "20 WSG / Darkspear Islands Marks",
+            upgradePath = "Rank 14 Epic PvP Ranged / Wand",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = rl.rng, boss = "Rank 14 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "Rank 14 Stamina + burst ranged/wand slot",
+        }
+    else
+        -- Lower brackets (1-29, 30-44, 45-59): Stamina/Survivability baseline + bracket BG Honor/Mark & Rank 2 rewards
+        for _, slotName in ipairs(ALL_17_BIS_SLOTS) do
+            local src = baseMap[slotName]
+            if type(src) == "table" then
+                out[slotName] = {
+                    itemID = src.itemID, icon = src.icon, q = src.q, ease = src.ease,
+                    minLevel = src.minLevel, pvpMode = true,
+                    pvpRank = 0, honorCost = 0, marksText = "Dungeon / Crafted (Stamina Focus)",
+                    upgradePath = "Bracket Stamina/Burst Piece -> Replace with Lv 60 Rare Base + Emboldened Seal",
+                    vendorName = src.boss, vendorZone = src.zone,
+                    name = src.name, boss = src.boss, zone = src.zone,
+                    note = tostring(src.note or "Bracket Stamina/survivability upgrade") .. " (PvP Survivability)",
+                }
+            end
+        end
+        local bMin = (brKey == "1-29" and 18) or (brKey == "30-44" and 38) or 48
+        out["Trinket 1"] = {
+            itemID = 18845, icon = 133784, q = 3, ease = 1, minLevel = 18, pvpMode = true,
+            pvpRank = 2, honorCost = 2500, marksText = "None",
+            upgradePath = "Rank 2 Rare CC-Break Trinket (#1 PvP Buy)",
+            vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
+            name = "Insignia of the Horde / Alliance", boss = "Rank 2 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "CC-break trinket usable from Lv 18 through Lv 60",
+        }
+        out["Neck"] = {
+            itemID = (brKey == "1-29" and 19537) or (brKey == "30-44" and 19536) or 19535,
+            icon = 133294, q = 3, ease = 2, minLevel = bMin, pvpMode = true,
+            pvpRank = 0, honorCost = 1500, marksText = "5 WSG Marks",
+            upgradePath = "Warsong Gulch Bracket Honor & Mark Reward",
+            vendorName = "WSG Outfitter", vendorZone = "Ashenvale / Northern Barrens",
+            name = string.format("Scout's / Sentinel's Medallion (Lv %d)", bMin), boss = "Warsong Gulch Quartermaster", zone = "Ashenvale / Barrens BG Hub",
+            note = "Bracket-scaled Stamina & offensive PvP neck",
+        }
+        out["Ring 1"] = {
+            itemID = (brKey == "1-29" and 19517) or (brKey == "30-44" and 19515) or 19513,
+            icon = 133345, q = 3, ease = 2, minLevel = bMin, pvpMode = true,
+            pvpRank = 0, honorCost = 1800, marksText = "10 WSG Marks",
+            upgradePath = "Warsong Gulch Bracket Honor & Mark Reward",
+            vendorName = "WSG Outfitter", vendorZone = "Ashenvale / Northern Barrens",
+            name = string.format("Legionnaire's / Protector's Band (Lv %d)", bMin), boss = "Warsong Gulch Quartermaster", zone = "Ashenvale / Barrens BG Hub",
+            note = "High Stamina bracket PvP ring",
+        }
+        if brKey ~= "1-29" then
+            out["Waist"] = {
+                itemID = (brKey == "30-44" and 20206) or 20205,
+                icon = 132500, q = 3, ease = 2, minLevel = bMin, pvpMode = true,
+                pvpRank = 0, honorCost = 2000, marksText = "10 AB Marks",
+                upgradePath = "Arathi Basin Bracket Honor & Mark Reward",
+                vendorName = "AB Quartermaster", vendorZone = "Arathi Highlands (AB Hub)",
+                name = string.format("Defiler's / Highlander's Girdle (Lv %d)", bMin), boss = "Arathi Basin Quartermaster", zone = "Arathi Highlands (AB Hub)",
+                note = "Stamina + Crit/Resist bracket PvP waist",
+            }
+            out["Feet"] = {
+                itemID = (brKey == "30-44" and 20209) or 20208,
+                icon = 132540, q = 3, ease = 2, minLevel = bMin, pvpMode = true,
+                pvpRank = 0, honorCost = 2000, marksText = "10 AB Marks",
+                upgradePath = "Arathi Basin Bracket Honor & Mark Reward",
+                vendorName = "AB Quartermaster", vendorZone = "Arathi Highlands (AB Hub)",
+                name = string.format("Defiler's / Highlander's Boots (Lv %d)", bMin), boss = "Arathi Basin Quartermaster", zone = "Arathi Highlands (AB Hub)",
+                note = "Stamina + speed-enchantable bracket PvP boots",
+            }
+            out["Back"] = {
+                itemID = 20073, icon = 133768, q = 3, ease = 2, minLevel = bMin, pvpMode = true,
+                pvpRank = 3, honorCost = 1800, marksText = "5 AB / DSI Marks",
+                upgradePath = "Rank 3 / AB Bracket Honor & Mark Reward",
+                vendorName = "AB / PvP Quartermaster", vendorZone = "Arathi Highlands / Capital PvP Hall",
+                name = string.format("Sergeant's / Battle Cloak (Lv %d)", bMin), boss = "Rank 3 / AB Quartermaster", zone = "Capital / Arathi Highlands",
+                note = "High Stamina bracket PvP cloak",
+            }
+        end
+        if brKey == "45-59" then
+            out["Trinket 2"] = {
+                itemID = 17904, icon = 133784, q = 3, ease = 1, minLevel = 51, pvpMode = true,
+                pvpRank = 0, honorCost = 1500, marksText = "5 AV Marks",
+                upgradePath = "Alterac Valley Quest / Rep Insignia",
+                vendorName = "AV Quartermaster", vendorZone = "Alterac Valley",
+                name = "Frostwolf / Stormpike Insignia (Lv 51)", boss = "Alterac Valley Quest", zone = "Alterac Valley",
+                note = "Stamina/Dodge/Health Regen + BG recall trinket",
+            }
+        end
+    end
+
+    _pvpBracketMapCache[cacheKey] = out
+    return out
+end
+
+-- SavedVariables persistence for FU-036 (PvP/PvE mode overrides, custom PvP buy order, dismissed eligibility toasts)
+local function EnsureStatCapsBisDB()
+    if type(WOWEngineDB) ~= "table" then WOWEngineDB = {} end
+    if type(WOWEngineDB.statCapsBis) ~= "table" then WOWEngineDB.statCapsBis = {} end
+    local db = WOWEngineDB.statCapsBis
+    if type(db.modeOverrides) ~= "table" then db.modeOverrides = {} end
+    if type(db.pvpBuyOrder) ~= "table" then db.pvpBuyOrder = {} end
+    if type(db.dismissedToasts) ~= "table" then db.dismissedToasts = {} end
+    return db
+end
+
+local function GetSpecOverrideKey(build)
+    if type(build) == "table" then
+        if type(build.id) == "string" and build.id ~= "" then return build.id end
+        if type(build.label) == "string" and build.label ~= "" then return build.label end
+    end
+    return "ACTIVE_SPEC"
+end
+
+local function IsSpecDefaultPvP(build)
+    if type(build) ~= "table" then return false end
+    local blob = string.lower(tostring(build.id or "") .. " " .. tostring(build.role or "") .. " " .. tostring(build.label or ""))
+    if string.find(blob, "pvp", 1, true) or string.find(blob, "battleground", 1, true)
+        or string.find(blob, "arena", 1, true) or string.find(blob, "rank 14", 1, true) then
+        return true
+    end
+    return false
+end
+
+function SC:InvalidateBisCache()
+    SC._bisListCache = {}
+end
+
+function SC:GetActiveBisMode(build)
+    local ta = NS and NS.TalentAdvisor
+    local b = build or ((ta and ta.GetSelectedBuild) and ta:GetSelectedBuild()) or nil
+    local specKey = GetSpecOverrideKey(b)
+    local db = EnsureStatCapsBisDB()
+    local ov = db.modeOverrides[specKey]
+    if ov == "PVP" or ov == "PVE" then
+        return ov, true, specKey
+    end
+    return (IsSpecDefaultPvP(b) and "PVP" or "PVE"), false, specKey
+end
+
+function SC:SetActiveBisMode(mode, build)
+    if mode ~= "PVP" and mode ~= "PVE" then return end
+    local ta = NS and NS.TalentAdvisor
+    local b = build or ((ta and ta.GetSelectedBuild) and ta:GetSelectedBuild()) or nil
+    local specKey = GetSpecOverrideKey(b)
+    local db = EnsureStatCapsBisDB()
+    db.modeOverrides[specKey] = mode
+    SC:InvalidateBisCache()
+    if SC.frame and SC.frame:IsShown() then SC:Refresh() end
+    if SC.fullBisFrame and SC.fullBisFrame:IsShown() then SC:RefreshFullBracketBis() end
+end
+
+function SC:ToggleBisMode()
+    local cur = SC:GetActiveBisMode(nil)
+    SC:SetActiveBisMode((cur == "PVP") and "PVE" or "PVP", nil)
+end
+
+local function GetPvPBuyOrderScopeKey(archKey, brKey)
+    return tostring(archKey or "MELEE_2H") .. "::" .. tostring(brKey or "60")
+end
+
+local function GetPvPBuyOrderList(scopeKey)
+    local db = EnsureStatCapsBisDB()
+    local saved = db.pvpBuyOrder[scopeKey]
+    local order = {}
+    local seen = {}
+    if type(saved) == "table" and #saved > 0 then
+        for _, slotName in ipairs(saved) do
+            if type(slotName) == "string" and not seen[slotName] then
+                seen[slotName] = true
+                table.insert(order, slotName)
+            end
+        end
+    end
+    for _, slotName in ipairs(PVP_DEFAULT_SLOT_ORDER) do
+        if not seen[slotName] then
+            seen[slotName] = true
+            table.insert(order, slotName)
+        end
+    end
+    return order
+end
+
+function SC:MovePvPBuyOrder(scopeKey, slotName, delta)
+    if not scopeKey or not slotName or not delta then return end
+    local order = GetPvPBuyOrderList(scopeKey)
+    local pos = nil
+    for i, s in ipairs(order) do
+        if s == slotName then pos = i; break end
+    end
+    if not pos then return end
+    local target = pos + delta
+    if target < 1 or target > #order then return end
+    order[pos], order[target] = order[target], order[pos]
+    local db = EnsureStatCapsBisDB()
+    db.pvpBuyOrder[scopeKey] = order
+    SC:InvalidateBisCache()
+    if SC.fullBisFrame and SC.fullBisFrame:IsShown() then SC:RefreshFullBracketBis() end
+    if SC.frame and SC.frame:IsShown() then SC:Refresh() end
+end
+
+function SC:ResetPvPBuyOrder(scopeKey)
+    if not scopeKey then return end
+    local db = EnsureStatCapsBisDB()
+    db.pvpBuyOrder[scopeKey] = nil
+    SC:InvalidateBisCache()
+    if SC.fullBisFrame and SC.fullBisFrame:IsShown() then SC:RefreshFullBracketBis() end
+    if SC.frame and SC.frame:IsShown() then SC:Refresh() end
+end
+
+local function FormatHonorCompact(h)
+    local n = tonumber(h) or 0
+    if n <= 0 then return "0 Honor" end
+    if n >= 1000 then
+        local k = n / 1000
+        if math.floor(k) == k then
+            return string.format("%dk Honor", k)
+        end
+        return string.format("%.1fk Honor", k)
+    end
+    return string.format("%d Honor", n)
+end
 
 local function NormalizeBisSlotName(rawSlot, usedSlots)
     local s = string.lower(tostring(rawSlot or ""))
@@ -786,11 +1171,12 @@ local function NormalizeBisSlotName(rawSlot, usedSlots)
     return tostring(rawSlot or "Gear")
 end
 
--- Returns sorted full-bracket BiS list (up to all 17 gear slots; Easiest Uncollected at top -> Collected at bottom)
-local function GetSortedBracketBisList(build, pClass, brKey)
+-- Returns sorted full-bracket BiS list (up to all 17 gear slots; supports PvE and PvP modes with cached lookups)
+local function GetSortedBracketBisList(build, pClass, brKey, modeOpt)
     local archKey = ResolveBisArchetype(build, pClass)
-    local archTbl = SPEC_BIS_CATALOG[archKey] or SPEC_BIS_CATALOG.MELEE_2H
-    local rawList = (type(archTbl) == "table" and archTbl[brKey]) or (type(archTbl) == "table" and archTbl["60"]) or {}
+    local activeMode = (modeOpt == "PVP" or modeOpt == "PVE") and modeOpt or SC:GetActiveBisMode(build)
+    local roleFam = ARCHETYPE_ROLE_FAMILY[archKey] or "MELEE_PHYS"
+    local orderScopeKey = GetPvPBuyOrderScopeKey(archKey, brKey)
 
     local playerLv = 60
     if UnitLevel then
@@ -802,6 +1188,15 @@ local function GetSortedBracketBisList(build, pClass, brKey)
     local equippedSet = BuildEquippedItemSet()
     local C = NS and NS.Compat
     local playerNameCache = (C and type(C.GetPlayerName) == "function") and C.GetPlayerName() or nil
+
+    local buyRankMap = {}
+    if activeMode == "PVP" then
+        local orderList = GetPvPBuyOrderList(orderScopeKey)
+        for i, sName in ipairs(orderList) do
+            buyRankMap[sName] = i
+        end
+    end
+
     local out = {}
     local uncollectedOnly = {}
     local collectedCount = 0
@@ -821,6 +1216,7 @@ local function GetSortedBracketBisList(build, pClass, brKey)
         if isCol then collectedCount = collectedCount + 1 end
         local minLv = tonumber(item.minLevel) or defaultMinLv
         local lockedByLevel = (playerLv < minLv)
+        local buyPrio = (activeMode == "PVP") and (buyRankMap[canonSlot] or 99) or nil
         table.insert(out, {
             itemID = item.itemID,
             icon = item.icon,
@@ -836,27 +1232,51 @@ local function GetSortedBracketBisList(build, pClass, brKey)
             note = item.note,
             collected = isCol and true or false,
             collectedLoc = colLoc,
+            pvpMode = (activeMode == "PVP"),
+            pvpRank = tonumber(item.pvpRank) or 0,
+            honorCost = tonumber(item.honorCost) or 0,
+            marksText = item.marksText,
+            upgradePath = item.upgradePath,
+            vendorName = item.vendorName or item.boss,
+            vendorZone = item.vendorZone or item.zone,
+            buyPriority = buyPrio,
+            orderScopeKey = orderScopeKey,
         })
     end
 
-    -- 1. Signature archetype BiS items first
-    for _, item in ipairs(rawList) do
-        pushItem(item, nil)
-    end
-
-    -- 2. Fill remaining slots up to all 17 WoW: Forever (1.60.1) gear slots
-    local roleFam = ARCHETYPE_ROLE_FAMILY[archKey] or "MELEE_PHYS"
-    local roleTbl = ROLE_17SLOT_CATALOG[roleFam] or ROLE_17SLOT_CATALOG.MELEE_PHYS
-    local slotMap = (type(roleTbl) == "table" and roleTbl[brKey]) or (type(roleTbl) == "table" and roleTbl["60"]) or {}
-    for _, slotName in ipairs(ALL_17_BIS_SLOTS) do
-        if not usedSlots[slotName] and type(slotMap[slotName]) == "table" then
-            pushItem(slotMap[slotName], slotName)
+    if activeMode == "PVP" then
+        local pvpSlotMap = BuildPvPBracketSlotMap(roleFam, brKey)
+        for _, slotName in ipairs(ALL_17_BIS_SLOTS) do
+            if type(pvpSlotMap[slotName]) == "table" then
+                pushItem(pvpSlotMap[slotName], slotName)
+            end
+        end
+    else
+        local archTbl = SPEC_BIS_CATALOG[archKey] or SPEC_BIS_CATALOG.MELEE_2H
+        local rawList = (type(archTbl) == "table" and archTbl[brKey]) or (type(archTbl) == "table" and archTbl["60"]) or {}
+        for _, item in ipairs(rawList) do
+            pushItem(item, nil)
+        end
+        local roleTbl = ROLE_17SLOT_CATALOG[roleFam] or ROLE_17SLOT_CATALOG.MELEE_PHYS
+        local slotMap = (type(roleTbl) == "table" and roleTbl[brKey]) or (type(roleTbl) == "table" and roleTbl["60"]) or {}
+        for _, slotName in ipairs(ALL_17_BIS_SLOTS) do
+            if not usedSlots[slotName] and type(slotMap[slotName]) == "table" then
+                pushItem(slotMap[slotName], slotName)
+            end
         end
     end
 
     table.sort(out, function(a, b)
         if a.collected ~= b.collected then
             return (not a.collected) and b.collected
+        end
+        if activeMode == "PVP" then
+            if (not a.collected) and (a.notYetEquippable ~= b.notYetEquippable) then
+                return (not a.notYetEquippable) and b.notYetEquippable
+            end
+            local pa, pb = tonumber(a.buyPriority) or 99, tonumber(b.buyPriority) or 99
+            if pa ~= pb then return pa < pb end
+            return a.slot < b.slot
         end
         if (not a.collected) and (a.notYetEquippable ~= b.notYetEquippable) then
             return (not a.notYetEquippable) and b.notYetEquippable
@@ -876,7 +1296,7 @@ local function GetSortedBracketBisList(build, pClass, brKey)
         end
     end
 
-    return out, uncollectedOnly, collectedCount
+    return out, uncollectedOnly, collectedCount, activeMode, orderScopeKey
 end
 
 local function GetItemPreviewIcon(itemID, fallbackIcon)
@@ -1237,11 +1657,12 @@ function SC:BuildFrame()
     bisHdr:SetPoint("TOPLEFT", bisBox, "TOPLEFT", 8, -6)
     bisHdr:SetJustifyH("LEFT")
     if bisHdr.SetWordWrap then bisHdr:SetWordWrap(false) end
-    bisHdr:SetText("|cffffd100Top 3 Easiest Uncollected BiS|r")
+    if bisHdr.SetMaxLines then bisHdr:SetMaxLines(1) end
+    bisHdr:SetText("|cffffd100Top 3 BiS|r")
     f.bisHdr = bisHdr
 
     local bracketBtn = CreateFrame("Button", nil, bisBox, "UIPanelButtonTemplate")
-    bracketBtn:SetSize(102, 18)
+    bracketBtn:SetSize(92, 18)
     bracketBtn:SetPoint("TOPRIGHT", bisBox, "TOPRIGHT", -6, -4)
     bracketBtn:SetScript("OnClick", function()
         local cur = SC.bracketOverride or "AUTO"
@@ -1261,9 +1682,9 @@ function SC:BuildFrame()
     f.bracketBtn = bracketBtn
 
     local fullBisBtn = CreateFrame("Button", "WOWEngineFullBracketBisBtn", bisBox, "UIPanelButtonTemplate")
-    fullBisBtn:SetSize(106, 18)
+    fullBisBtn:SetSize(92, 18)
     fullBisBtn:SetPoint("RIGHT", bracketBtn, "LEFT", -4, 0)
-    fullBisBtn:SetText("Full Bracket BiS")
+    fullBisBtn:SetText("Full BiS")
     FitSpecButtonText(fullBisBtn, 4)
     fullBisBtn:SetScript("OnClick", function()
         SC:ToggleFullBracketBis()
@@ -1273,14 +1694,37 @@ function SC:BuildFrame()
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:ClearLines()
         GameTooltip:AddLine("|cffffd100Full Bracket BiS Pop-Out|r")
-        GameTooltip:AddLine("Opens a dedicated window listing ALL verified WoW: Forever (1.60.1) BiS items for this spec & bracket, sorted from easiest uncollected to already collected.", 1, 1, 1, true)
+        GameTooltip:AddLine("Opens a dedicated window listing ALL 17 verified WoW: Forever (1.60.1) BiS slots for this spec, mode, and bracket (including custom PvP buy order).", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     fullBisBtn:SetScript("OnLeave", function()
         if GameTooltip then GameTooltip:Hide() end
     end)
     f.fullBisBtn = fullBisBtn
-    bisHdr:SetPoint("RIGHT", fullBisBtn, "LEFT", -6, 0)
+
+    local modeBtn = CreateFrame("Button", "WOWEngineStatCapsModeBtn", bisBox, "UIPanelButtonTemplate")
+    modeBtn:SetSize(74, 18)
+    modeBtn:SetPoint("RIGHT", fullBisBtn, "LEFT", -4, 0)
+    modeBtn:SetText("Mode: PvE")
+    FitSpecButtonText(modeBtn, 4)
+    modeBtn:SetScript("OnClick", function()
+        SC:ToggleBisMode()
+    end)
+    modeBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        local curMode, isOv = SC:GetActiveBisMode(nil)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine("|cff00aeffWOWEngine|r |cffffd100BiS Mode Toggle (PvP / PvE)|r")
+        GameTooltip:AddLine("Current Mode: " .. (curMode == "PVP" and "|cffff6655PvP|r" or "|cff44ddffPvE|r") .. (isOv and " |cffaaaaaa(Manual Override)|r" or " |cffaaaaaa(Auto by Spec)|r"), 1, 1, 1)
+        GameTooltip:AddLine("Click to switch between verified WoW: Forever (1.60.1) PvP Honor/Mark/Seal BiS and PvE Dungeon/Raid BiS. Persists across /reload.", 0.85, 0.95, 1.0, true)
+        GameTooltip:Show()
+    end)
+    modeBtn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    f.modeBtn = modeBtn
+    bisHdr:SetPoint("RIGHT", modeBtn, "LEFT", -6, 0)
 
     local bisAllDoneFS = bisBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     bisAllDoneFS:SetPoint("CENTER", bisBox, "CENTER", 0, -10)
@@ -1341,9 +1785,20 @@ function SC:BuildFrame()
             GameTooltip:ClearLines()
             local qHex = QUALITY_HEX[d.q] or "|cff0070dd"
             GameTooltip:AddLine(qHex .. tostring(d.name) .. "|r |cffaaaaaa(" .. tostring(d.slot or "Gear") .. ")|r")
-            local easeTxt = EASE_BADGES[d.ease] or "|cff88ccff[Dungeon]|r"
-            GameTooltip:AddLine("Acquisition Ease: " .. easeTxt .. "   Status: |cffff9900Uncollected|r", 1, 1, 1)
-            GameTooltip:AddLine("Boss / Source: |cffffd100" .. tostring(d.boss or "Dungeon") .. "|r", 1, 1, 1)
+            if d.pvpMode then
+                local rkStr = (tonumber(d.pvpRank) or 0) > 0 and ("Rank " .. tostring(d.pvpRank)) or "No Rank Req"
+                GameTooltip:AddLine(string.format("PvP Buy Priority: |cffffd100#%d|r   Req: |cffff6655%s|r", tonumber(d.buyPriority) or 1, rkStr), 1, 1, 1)
+                if (tonumber(d.honorCost) or 0) > 0 or d.marksText then
+                    GameTooltip:AddLine(string.format("Cost: |cffffd100%s|r  |  Marks: |cff66ccff%s|r", FormatHonorCompact(d.honorCost), tostring(d.marksText or "None")), 1, 1, 1)
+                end
+                if d.upgradePath then
+                    GameTooltip:AddLine("Upgrade Path: |cffa335ee" .. tostring(d.upgradePath) .. "|r", 0.9, 0.8, 1.0, true)
+                end
+            else
+                local easeTxt = EASE_BADGES[d.ease] or "|cff88ccff[Dungeon]|r"
+                GameTooltip:AddLine("Acquisition Ease: " .. easeTxt .. "   Status: |cffff9900Uncollected|r", 1, 1, 1)
+            end
+            GameTooltip:AddLine("Vendor / Source: |cffffd100" .. tostring(d.boss or "Dungeon") .. "|r", 1, 1, 1)
             GameTooltip:AddLine("Zone / Location: |cff00aeff" .. tostring(d.zone or "Azeroth") .. "|r", 0.85, 0.95, 1.0)
             if d.note then
                 GameTooltip:AddLine("Why BiS: " .. tostring(d.note), 0.75, 1.0, 0.75, true)
@@ -1564,15 +2019,20 @@ function SC:Refresh()
     end
     local brKey, isAuto = ResolvePlayerBracketKey()
     local brLabel = BIS_BRACKET_LABELS[brKey] or "Lv 60 BiS"
-    local fullList, uncollectedOnly, collectedCount = GetSortedBracketBisList(build, pClass, brKey)
+    local fullList, uncollectedOnly, collectedCount, activeMode = GetSortedBracketBisList(build, pClass, brKey)
     local totalCount = #fullList
 
+    if SC.frame.modeBtn then
+        SC.frame.modeBtn:SetText((activeMode == "PVP") and "|cffff6655Mode: PvP|r" or "|cff44ddffMode: PvE|r")
+        FitSpecButtonText(SC.frame.modeBtn, 4)
+    end
     if SC.frame.bracketBtn then
         SC.frame.bracketBtn:SetText(isAuto and ("Auto: " .. brLabel) or brLabel)
         FitSpecButtonText(SC.frame.bracketBtn, 6)
     end
     if SC.frame.bisHdr then
-        SC.frame.bisHdr:SetText(string.format("|cffffd100Top 3 Easiest BiS|r |cff88ccff(%d/%d Owned)|r", collectedCount, totalCount))
+        local modeTitle = (activeMode == "PVP") and "|cffff6655Top 3 PvP BiS|r" or "|cffffd100Top 3 PvE BiS|r"
+        SC.frame.bisHdr:SetText(string.format("%s |cff88ccff(%d/%d)|r", modeTitle, collectedCount, totalCount))
     end
 
     local themeSpec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
@@ -1603,11 +2063,21 @@ function SC:Refresh()
                         row.iconTex:SetTexture(GetItemPreviewIcon(item.itemID, item.icon))
                     end
                     local qHex = QUALITY_HEX[item.q] or "|cff0070dd"
-                    local easeTag = EASE_BADGES[item.ease] or "|cff88ccff[Dungeon]|r"
-                    row.line1:SetText(string.format("%s %s%s|r |cffaaaaaa[%s]|r",
-                        easeTag, qHex, tostring(item.name or "BiS"), tostring(item.slot or "Slot")))
-                    row.line2:SetText(string.format("|cffffd100%s|r • |cff88ccff%s|r",
-                        tostring(item.boss or "Boss"), tostring(item.zone or "Zone")))
+                    if item.pvpMode then
+                        local prioTag = string.format("|cffff6655[#%d]|r", tonumber(item.buyPriority) or idx)
+                        row.line1:SetText(string.format("%s %s%s|r |cffaaaaaa[%s]|r",
+                            prioTag, qHex, tostring(item.name or "BiS"), tostring(item.slot or "Slot")))
+                        local rkPart = (tonumber(item.pvpRank) or 0) > 0 and ("Rk " .. tostring(item.pvpRank) .. " • ") or ""
+                        local hPart = (tonumber(item.honorCost) or 0) > 0 and (FormatHonorCompact(item.honorCost) .. " • ") or ""
+                        row.line2:SetText(string.format("|cffffd100%s%s%s|r • |cff88ccff%s|r",
+                            rkPart, hPart, tostring(item.marksText or "BG Reward"), tostring(item.zone or "Capital")))
+                    else
+                        local easeTag = EASE_BADGES[item.ease] or "|cff88ccff[Dungeon]|r"
+                        row.line1:SetText(string.format("%s %s%s|r |cffaaaaaa[%s]|r",
+                            easeTag, qHex, tostring(item.name or "BiS"), tostring(item.slot or "Slot")))
+                        row.line2:SetText(string.format("|cffffd100%s|r • |cff88ccff%s|r",
+                            tostring(item.boss or "Boss"), tostring(item.zone or "Zone")))
+                    end
                     row:Show()
                 else
                     row.bisData = nil
@@ -1715,7 +2185,7 @@ function SC:BuildFullBracketBisFrame()
     f.ctrlStrip = ctrlStrip
 
     local refreshBtn = CreateFrame("Button", nil, ctrlStrip, "UIPanelButtonTemplate")
-    refreshBtn:SetSize(72, 20)
+    refreshBtn:SetSize(64, 20)
     refreshBtn:SetPoint("RIGHT", ctrlStrip, "RIGHT", -6, 0)
     refreshBtn:SetText("Refresh")
     refreshBtn:SetScript("OnClick", function()
@@ -1724,8 +2194,8 @@ function SC:BuildFullBracketBisFrame()
     end)
 
     local brBtn = CreateFrame("Button", nil, ctrlStrip, "UIPanelButtonTemplate")
-    brBtn:SetSize(116, 20)
-    brBtn:SetPoint("RIGHT", refreshBtn, "LEFT", -6, 0)
+    brBtn:SetSize(108, 20)
+    brBtn:SetPoint("RIGHT", refreshBtn, "LEFT", -4, 0)
     brBtn:SetScript("OnClick", function()
         local cur = SC.bracketOverride or "AUTO"
         local nxt = "AUTO"
@@ -1741,11 +2211,35 @@ function SC:BuildFullBracketBisFrame()
     end)
     f.brBtn = brBtn
 
+    local modeBtn = CreateFrame("Button", "WOWEngineFullBisModeBtn", ctrlStrip, "UIPanelButtonTemplate")
+    modeBtn:SetSize(82, 20)
+    modeBtn:SetPoint("RIGHT", brBtn, "LEFT", -4, 0)
+    modeBtn:SetText("Mode: PvE")
+    FitSpecButtonText(modeBtn, 4)
+    modeBtn:SetScript("OnClick", function()
+        SC:ToggleBisMode()
+    end)
+    modeBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        local curMode, isOv = SC:GetActiveBisMode(nil)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine("|cff00aeffWOWEngine|r |cffffd100BiS Mode Toggle (PvP / PvE)|r")
+        GameTooltip:AddLine("Current Mode: " .. (curMode == "PVP" and "|cffff6655PvP|r" or "|cff44ddffPvE|r") .. (isOv and " |cffaaaaaa(Manual Override)|r" or " |cffaaaaaa(Auto by Spec)|r"), 1, 1, 1)
+        GameTooltip:AddLine("Switch between verified WoW: Forever (1.60.1) PvP Honor/Mark/Emboldened Seal BiS and PvE Dungeon/Raid BiS.", 0.85, 0.95, 1.0, true)
+        GameTooltip:Show()
+    end)
+    modeBtn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    f.modeBtn = modeBtn
+
     local specLbl = ctrlStrip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     specLbl:SetPoint("LEFT", ctrlStrip, "LEFT", 8, 0)
-    specLbl:SetPoint("RIGHT", brBtn, "LEFT", -8, 0)
+    specLbl:SetPoint("RIGHT", modeBtn, "LEFT", -8, 0)
     specLbl:SetJustifyH("LEFT")
     if specLbl.SetWordWrap then specLbl:SetWordWrap(false) end
+    if specLbl.SetMaxLines then specLbl:SetMaxLines(1) end
     f.specLbl = specLbl
 
     -- Summary Banner
@@ -1811,20 +2305,38 @@ function SC:BuildFullBracketBisFrame()
 
     -- Footer Bar
     local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    closeFoot:SetSize(78, 22)
+    closeFoot:SetSize(74, 22)
     closeFoot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 11)
     closeFoot:SetText("Close")
     closeFoot:SetScript("OnClick", function() f:Hide() end)
 
+    local rightAnchor = closeFoot
     if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
-        local tBtn = NS.Theme:CreateThemeToggleButton(f, { height = 22, minWidth = 114 })
+        local tBtn = NS.Theme:CreateThemeToggleButton(f, { height = 22, minWidth = 110 })
         if tBtn then
             tBtn:SetPoint("RIGHT", closeFoot, "LEFT", -6, 0)
+            rightAnchor = tBtn
         end
     end
 
+    local resetOrderBtn = CreateFrame("Button", "WOWEnginePvPResetOrderBtn", f, "UIPanelButtonTemplate")
+    resetOrderBtn:SetSize(128, 22)
+    resetOrderBtn:SetPoint("RIGHT", rightAnchor, "LEFT", -6, 0)
+    resetOrderBtn:SetText("Reset Default Order")
+    FitSpecButtonText(resetOrderBtn, 4)
+    resetOrderBtn:SetScript("OnClick", function()
+        if f._activeOrderScopeKey then
+            SC:ResetPvPBuyOrder(f._activeOrderScopeKey)
+        end
+    end)
+    resetOrderBtn:Hide()
+    f.resetOrderBtn = resetOrderBtn
+
     local footHint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     footHint:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 15)
+    footHint:SetPoint("RIGHT", resetOrderBtn, "LEFT", -8, 0)
+    footHint:SetJustifyH("LEFT")
+    if footHint.SetWordWrap then footHint:SetWordWrap(false) end
     footHint:SetText("Sorted: Easiest Uncollected (top) -> Already Collected (bottom)")
     f.footHint = footHint
 
@@ -1867,9 +2379,28 @@ function SC:RefreshFullBracketBis()
     end
     local brKey, isAuto = ResolvePlayerBracketKey()
     local brLabel = BIS_BRACKET_LABELS[brKey] or "Lv 60 BiS"
-    local fullList, uncollectedOnly, collectedCount = GetSortedBracketBisList(build, pClass, brKey)
+    local fullList, uncollectedOnly, collectedCount, activeMode, orderScopeKey = GetSortedBracketBisList(build, pClass, brKey)
     local totalCount = #fullList
+    f._activeOrderScopeKey = orderScopeKey
 
+    if f.modeBtn then
+        f.modeBtn:SetText((activeMode == "PVP") and "|cffff6655Mode: PvP|r" or "|cff44ddffMode: PvE|r")
+        FitSpecButtonText(f.modeBtn, 4)
+    end
+    if f.resetOrderBtn then
+        if activeMode == "PVP" then
+            f.resetOrderBtn:Show()
+        else
+            f.resetOrderBtn:Hide()
+        end
+    end
+    if f.footHint then
+        if activeMode == "PVP" then
+            f.footHint:SetText("PvP Buy Order: Use ^ / v to prioritize upgrades (saved per spec/bracket)")
+        else
+            f.footHint:SetText("Sorted: Easiest Uncollected (top) -> Already Collected (bottom)")
+        end
+    end
     if f.specLbl then
         f.specLbl:SetText("|cff00aeffSpec:|r |cffffd100" .. tostring(build.label or "Active Spec") .. "|r |cffaaaaaa(" .. tostring(build.role or "DPS") .. ")|r")
     end
@@ -1878,9 +2409,10 @@ function SC:RefreshFullBracketBis()
         FitSpecButtonText(f.brBtn, 6)
     end
     if f.summaryFS then
+        local modeBadge = (activeMode == "PVP") and "|cffff6655PvP Honor/Seal BiS|r" or "|cff44ddffPvE BiS|r"
         f.summaryFS:SetText(string.format(
-            "|cffffd100%s (%d Slots)|r  |  |cffff9900Uncollected: %d|r  |  |cff00ff00Collected: %d / %d|r  |  |cff88ccffWoW: Forever 1.60.1|r",
-            brLabel, totalCount, #uncollectedOnly, collectedCount, totalCount))
+            "%s • |cffffd100%s (%d Slots)|r  |  |cffff9900Uncollected: %d|r  |  |cff00ff00Owned: %d/%d|r  |  |cff88ccffForever 1.60.1|r",
+            modeBadge, brLabel, totalCount, #uncollectedOnly, collectedCount, totalCount))
     end
 
     local themeSpec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
@@ -1914,28 +2446,53 @@ function SC:RefreshFullBracketBis()
             icTex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             row.iconTex = icTex
 
+            -- Pooled PvP Buy-Order Move Up / Move Down buttons (shown only in PvP mode on uncollected rows)
+            local dnBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+            dnBtn:SetSize(20, 18)
+            dnBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            dnBtn:SetText("v")
+            dnBtn:SetScript("OnClick", function()
+                local d = row.bisData
+                if d and d.orderScopeKey and d.slot then
+                    SC:MovePvPBuyOrder(d.orderScopeKey, d.slot, 1)
+                end
+            end)
+            row.dnBtn = dnBtn
+
+            local upBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+            upBtn:SetSize(20, 18)
+            upBtn:SetPoint("RIGHT", dnBtn, "LEFT", -2, 0)
+            upBtn:SetText("^")
+            upBtn:SetScript("OnClick", function()
+                local d = row.bisData
+                if d and d.orderScopeKey and d.slot then
+                    SC:MovePvPBuyOrder(d.orderScopeKey, d.slot, -1)
+                end
+            end)
+            row.upBtn = upBtn
+
             local statusFS = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             statusFS:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -6)
-            statusFS:SetWidth(116)
+            statusFS:SetWidth(112)
             statusFS:SetJustifyH("RIGHT")
             row.statusFS = statusFS
 
             local statusSub = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
             statusSub:SetPoint("TOPRIGHT", statusFS, "BOTTOMRIGHT", 0, -2)
-            statusSub:SetWidth(116)
+            statusSub:SetWidth(112)
             statusSub:SetJustifyH("RIGHT")
             row.statusSub = statusSub
 
             local l1 = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             l1:SetPoint("TOPLEFT", icF, "TOPRIGHT", 8, 2)
-            l1:SetPoint("RIGHT", statusFS, "LEFT", -8, 0)
+            l1:SetPoint("RIGHT", statusFS, "LEFT", -6, 0)
             l1:SetJustifyH("LEFT")
             if l1.SetWordWrap then l1:SetWordWrap(false) end
             row.l1 = l1
 
             local l2 = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
             l2:SetPoint("TOPLEFT", l1, "BOTTOMLEFT", 0, -2)
-            l2:SetPoint("RIGHT", statusFS, "LEFT", -8, 0)
+            l2:SetPoint("RIGHT", statusFS, "LEFT", -6, 0)
             l2:SetJustifyH("LEFT")
             if l2.SetWordWrap then l2:SetWordWrap(false) end
             row.l2 = l2
@@ -1950,15 +2507,25 @@ function SC:RefreshFullBracketBis()
                 GameTooltip:ClearLines()
                 local qHex = QUALITY_HEX[d.q] or "|cff0070dd"
                 GameTooltip:AddLine(qHex .. tostring(d.name) .. "|r |cffaaaaaa(" .. tostring(d.slot or "Gear") .. ")|r")
-                local easeTxt = EASE_BADGES[d.ease] or "|cff88ccff[Dungeon]|r"
                 local statusStr = d.collected
                     and ("|cff00ff00Collected (" .. tostring(d.collectedLoc or "Owned") .. ")|r")
                     or (d.notYetEquippable and ("|cffffaa44Uncollected (Unlocks at Lv " .. tostring(d.minLevel or "?") .. ")|r") or "|cffff9900Uncollected|r")
-                GameTooltip:AddLine("Status: " .. statusStr .. "   Ease: " .. easeTxt, 1, 1, 1)
+                if d.pvpMode then
+                    local rkStr = (tonumber(d.pvpRank) or 0) > 0 and ("Rank " .. tostring(d.pvpRank)) or "No Rank Req"
+                    GameTooltip:AddLine("Status: " .. statusStr .. "   Buy Order: |cffffd100#" .. tostring(d.buyPriority or "?") .. "|r", 1, 1, 1)
+                    GameTooltip:AddLine(string.format("PvP Req: |cffff6655%s|r  |  Cost: |cffffd100%s|r  |  Marks: |cff66ccff%s|r",
+                        rkStr, FormatHonorCompact(d.honorCost), tostring(d.marksText or "None")), 1, 1, 1)
+                    if d.upgradePath then
+                        GameTooltip:AddLine("Upgrade Path: |cffa335ee" .. tostring(d.upgradePath) .. "|r", 0.9, 0.8, 1.0, true)
+                    end
+                else
+                    local easeTxt = EASE_BADGES[d.ease] or "|cff88ccff[Dungeon]|r"
+                    GameTooltip:AddLine("Status: " .. statusStr .. "   Ease: " .. easeTxt, 1, 1, 1)
+                end
                 if d.notYetEquippable then
                     GameTooltip:AddLine("Slot Equippability: |cffffaa44Not yet equippable at current level (Req Lv " .. tostring(d.minLevel or "?") .. ")|r", 1, 0.85, 0.45, true)
                 end
-                GameTooltip:AddLine("Boss / Source: |cffffd100" .. tostring(d.boss or "Dungeon") .. "|r", 1, 1, 1)
+                GameTooltip:AddLine("Vendor / Source: |cffffd100" .. tostring(d.boss or "Dungeon") .. "|r", 1, 1, 1)
                 GameTooltip:AddLine("Zone / Location: |cff00aeff" .. tostring(d.zone or "Azeroth") .. "|r", 0.85, 0.95, 1.0)
                 if d.note then
                     GameTooltip:AddLine("Why BiS: " .. tostring(d.note), 0.75, 1.0, 0.75, true)
@@ -1979,6 +2546,21 @@ function SC:RefreshFullBracketBis()
         row.bisData = item
         row.bracketLabel = brLabel
 
+        local showReorder = (activeMode == "PVP") and (not item.collected)
+        if row.upBtn and row.dnBtn then
+            if showReorder then
+                row.upBtn:Show()
+                row.dnBtn:Show()
+                row.statusFS:ClearAllPoints()
+                row.statusFS:SetPoint("TOPRIGHT", row.upBtn, "TOPLEFT", -6, 6)
+            else
+                row.upBtn:Hide()
+                row.dnBtn:Hide()
+                row.statusFS:ClearAllPoints()
+                row.statusFS:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -6)
+            end
+        end
+
         if item.collected then
             SetSolidColor(row.bg, 0.04, 0.16, 0.08, 0.42)
             row.statusFS:SetText("|cff00ff00[COLLECTED]|r")
@@ -1988,13 +2570,13 @@ function SC:RefreshFullBracketBis()
             local c = (idx % 2 == 0) and evenC or oddC
             SetSolidColor(row.bg, c[1], c[2], c[3], c[4])
             row.statusFS:SetText("|cffffaa44[LV " .. tostring(item.minLevel or "?") .. "+ LOCKED]|r")
-            row.statusSub:SetText("|cffaaaaaaNot yet equippable|r")
+            row.statusSub:SetText(item.pvpMode and ("|cffff6655Buy #" .. tostring(item.buyPriority or idx) .. "|r") or "|cffaaaaaaNot yet equippable|r")
             if row.iconTex then row.iconTex:SetAlpha(0.85) end
         else
             local c = (idx % 2 == 0) and evenC or oddC
             SetSolidColor(row.bg, c[1], c[2], c[3], c[4])
             row.statusFS:SetText("|cffff9900[UNCOLLECTED]|r")
-            row.statusSub:SetText("|cffaaaaaaPriority #" .. tostring(idx) .. "|r")
+            row.statusSub:SetText(item.pvpMode and ("|cffff6655Buy #" .. tostring(item.buyPriority or idx) .. "|r") or ("|cffaaaaaaPriority #" .. tostring(idx) .. "|r"))
             if row.iconTex then row.iconTex:SetAlpha(1.0) end
         end
 
@@ -2002,13 +2584,24 @@ function SC:RefreshFullBracketBis()
             row.iconTex:SetTexture(GetItemPreviewIcon(item.itemID, item.icon))
         end
         local qHex = QUALITY_HEX[item.q] or "|cff0070dd"
-        local easeTag = EASE_BADGES[item.ease] or "|cff88ccff[Dungeon]|r"
         local lvTag = item.notYetEquippable and (" |cffffaa44[Lv " .. tostring(item.minLevel or "?") .. "+]|r") or ""
-        row.l1:SetText(string.format("%s %s%s|r |cffaaaaaa[%s]|r%s",
-            easeTag, qHex, tostring(item.name or "BiS"), tostring(item.slot or "Slot"), lvTag))
-        local notePart = item.note and (" |cff888888— " .. tostring(item.note) .. "|r") or ""
-        row.l2:SetText(string.format("|cffffd100%s|r • |cff88ccff%s|r%s",
-            tostring(item.boss or "Boss"), tostring(item.zone or "Zone"), notePart))
+        if item.pvpMode then
+            local prioTag = string.format("|cffff6655[Buy #%d]|r", tonumber(item.buyPriority) or idx)
+            row.l1:SetText(string.format("%s %s%s|r |cffaaaaaa[%s]|r%s",
+                prioTag, qHex, tostring(item.name or "BiS"), tostring(item.slot or "Slot"), lvTag))
+            local rkPart = (tonumber(item.pvpRank) or 0) > 0 and ("Rk " .. tostring(item.pvpRank) .. " • ") or ""
+            local hPart = (tonumber(item.honorCost) or 0) > 0 and (FormatHonorCompact(item.honorCost) .. " • ") or ""
+            local sealTag = (item.upgradePath and string.find(item.upgradePath, "Emboldened Seal", 1, true)) and " |cffa335ee[Emboldened Seal]|r" or ""
+            row.l2:SetText(string.format("|cffffd100%s%s%s|r%s • |cff88ccff%s|r",
+                rkPart, hPart, tostring(item.marksText or "BG Reward"), sealTag, tostring(item.zone or "Capital")))
+        else
+            local easeTag = EASE_BADGES[item.ease] or "|cff88ccff[Dungeon]|r"
+            row.l1:SetText(string.format("%s %s%s|r |cffaaaaaa[%s]|r%s",
+                easeTag, qHex, tostring(item.name or "BiS"), tostring(item.slot or "Slot"), lvTag))
+            local notePart = item.note and (" |cff888888— " .. tostring(item.note) .. "|r") or ""
+            row.l2:SetText(string.format("|cffffd100%s|r • |cff88ccff%s|r%s",
+                tostring(item.boss or "Boss"), tostring(item.zone or "Zone"), notePart))
+        end
 
         row:Show()
         y = y + rowH
@@ -2250,6 +2843,269 @@ function SC:AttachCharacterStatsDoubleClickZone()
     AnchorCharacterStatCapsBar(SC.statsDoubleClickZone)
 end
 
+-- ============================================================
+-- FU-036: NON-INTRUSIVE PvP BiS ELIGIBILITY TOAST / ROAST ALERT CARD
+-- Deduplicated per item/session + dismissible in SavedVariables (zero spam, dual-themed).
+-- ============================================================
+SC._toastedPvpItemsSession = SC._toastedPvpItemsSession or {}
+SC.pvpToastFrame = nil
+
+local PVP_TOAST_ROASTS = {
+    "You earned the rank & Honor — go claim it before the next BG queue pops!",
+    "Your PvP Quartermaster is literally waiting with your upgrade — stop hoarding Honor!",
+    "Unspent Honor won't save you in a 1v2 — go grab your unlocked PvP BiS piece!",
+    "Rank unlocked, vendor waiting — upgrade now before your next WSG/AB/DSI match!",
+}
+
+local function GetPlayerLivePvPRankAndHonor()
+    local pvpRank = 0
+    if type(UnitPVPRank) == "function" then
+        local okR, rawRank = pcall(UnitPVPRank, "player")
+        if okR and type(rawRank) == "number" and rawRank > 0 then
+            if type(GetPVPRankInfo) == "function" then
+                local okI, _, rNum = pcall(GetPVPRankInfo, rawRank)
+                if okI and type(rNum) == "number" and rNum >= 0 then
+                    pvpRank = rNum
+                else
+                    pvpRank = math.max(0, rawRank - 4)
+                end
+            else
+                pvpRank = math.max(0, rawRank - 4)
+            end
+        end
+    end
+
+    local honor = nil
+    if C_CurrencyInfo and type(C_CurrencyInfo.GetCurrencyInfo) == "function" then
+        local okH, info = pcall(C_CurrencyInfo.GetCurrencyInfo, 1901)
+        if okH and type(info) == "table" and type(info.quantity) == "number" then
+            honor = info.quantity
+        end
+    end
+    if honor == nil and type(GetHonorCurrency) == "function" then
+        local okH, hVal = pcall(GetHonorCurrency)
+        if okH and type(hVal) == "number" then
+            honor = hVal
+        end
+    end
+    return pvpRank, honor
+end
+
+local function BuildPvPBisToastFrame()
+    if SC.pvpToastFrame then return SC.pvpToastFrame end
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+    local f = CreateFrame("Frame", "WOWEnginePvPBisToastFrame", UIParent, template)
+    f:SetSize(356, 112)
+    f:SetPoint("TOP", UIParent, "TOP", 0, -108)
+    f:SetFrameStrata("HIGH")
+    f:SetFrameLevel(160)
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+
+    if f.SetBackdrop then
+        pcall(function()
+            f:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            f:SetBackdropColor(0.039, 0.098, 0.184, 0.97)
+            f:SetBackdropBorderColor(0.961, 0.651, 0.137, 1.0)
+        end)
+    end
+
+    local hdrBg = f:CreateTexture(nil, "ARTWORK")
+    hdrBg:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4)
+    hdrBg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+    hdrBg:SetHeight(22)
+    SetSolidColor(hdrBg, 0.14, 0.06, 0.08, 0.96)
+    f.hdrBg = hdrBg
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(20, 20)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
+    closeBtn:SetScript("OnClick", function() f:Hide() end)
+    f.closeBtn = closeBtn
+
+    local titleFS = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    titleFS:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
+    titleFS:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+    titleFS:SetJustifyH("LEFT")
+    if titleFS.SetWordWrap then titleFS:SetWordWrap(false) end
+    titleFS:SetText("|cffff6655PvP BiS UNLOCKED!|r |cffffd100(WoW: Forever 1.60.1)|r")
+    f.titleFS = titleFS
+
+    local icF = CreateFrame("Frame", nil, f)
+    icF:SetSize(34, 34)
+    icF:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -32)
+    local icTex = icF:CreateTexture(nil, "ARTWORK")
+    icTex:SetAllPoints(icF)
+    icTex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.iconTex = icTex
+
+    local itemFS = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    itemFS:SetPoint("TOPLEFT", icF, "TOPRIGHT", 8, 1)
+    itemFS:SetPoint("RIGHT", f, "RIGHT", -10, 0)
+    itemFS:SetJustifyH("LEFT")
+    if itemFS.SetWordWrap then itemFS:SetWordWrap(false) end
+    f.itemFS = itemFS
+
+    local metaFS = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    metaFS:SetPoint("TOPLEFT", itemFS, "BOTTOMLEFT", 0, -2)
+    metaFS:SetPoint("RIGHT", f, "RIGHT", -10, 0)
+    metaFS:SetJustifyH("LEFT")
+    if metaFS.SetWordWrap then metaFS:SetWordWrap(false) end
+    f.metaFS = metaFS
+
+    local roastFS = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    roastFS:SetPoint("TOPLEFT", metaFS, "BOTTOMLEFT", 0, -2)
+    roastFS:SetPoint("RIGHT", f, "RIGHT", -10, 0)
+    roastFS:SetJustifyH("LEFT")
+    if roastFS.SetWordWrap then roastFS:SetWordWrap(true) end
+    f.roastFS = roastFS
+
+    local openBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    openBtn:SetSize(112, 20)
+    openBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 10, 8)
+    openBtn:SetText("Open PvP BiS")
+    FitSpecButtonText(openBtn, 4)
+    openBtn:SetScript("OnClick", function()
+        f:Hide()
+        SC:SetActiveBisMode("PVP", nil)
+        SC:OpenFullBracketBis()
+    end)
+
+    local dismissBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    dismissBtn:SetSize(110, 20)
+    dismissBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 8)
+    dismissBtn:SetText("Dismiss Alert")
+    FitSpecButtonText(dismissBtn, 4)
+    dismissBtn:SetScript("OnClick", function()
+        if f._toastDedupKey then
+            local db = EnsureStatCapsBisDB()
+            db.dismissedToasts[f._toastDedupKey] = true
+        end
+        f:Hide()
+    end)
+
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, {
+            kind = "hud",
+            headerBg = hdrBg,
+            headerHeight = 22,
+            closeBtn = closeBtn,
+            titleFS = titleFS,
+        })
+    end
+
+    f:Hide()
+    SC.pvpToastFrame = f
+    return f
+end
+
+function SC:ShowPvPBisEligibilityToast(item)
+    if type(item) ~= "table" or not item.name then return end
+    local f = BuildPvPBisToastFrame()
+    local dedupKey = tostring(item.itemID or item.name) .. "::" .. tostring(item.slot or "Slot")
+    f._toastDedupKey = dedupKey
+    SC._toastedPvpItemsSession[dedupKey] = true
+
+    if f.iconTex then
+        f.iconTex:SetTexture(GetItemPreviewIcon(item.itemID, item.icon))
+    end
+    local qHex = QUALITY_HEX[item.q] or "|cff0070dd"
+    f.itemFS:SetText(string.format("|cffff6655[Buy #%d]|r %s%s|r |cffaaaaaa[%s]|r",
+        tonumber(item.buyPriority) or 1, qHex, tostring(item.name), tostring(item.slot or "Gear")))
+    local rkStr = (tonumber(item.pvpRank) or 0) > 0 and ("Rk " .. tostring(item.pvpRank) .. " • ") or ""
+    f.metaFS:SetText(string.format("|cffffd100%s%s|r • |cff88ccff%s|r",
+        rkStr, FormatHonorCompact(item.honorCost), tostring(item.vendorZone or item.zone or "Capital PvP Hall")))
+    local rIdx = ((tonumber(item.buyPriority) or 1) % #PVP_TOAST_ROASTS) + 1
+    f.roastFS:SetText("|cffdddddd" .. PVP_TOAST_ROASTS[rIdx] .. "|r")
+
+    if NS and NS.Theme and type(NS.Theme.ApplyToFrame) == "function" then
+        pcall(NS.Theme.ApplyToFrame, NS.Theme, f)
+    end
+    f:Show()
+    f:Raise()
+
+    f._toastToken = (f._toastToken or 0) + 1
+    local tok = f._toastToken
+    if C_Timer and C_Timer.After then
+        C_Timer.After(18.0, function()
+            if f and f._toastToken == tok and f:IsShown() and not (f.IsMouseOver and f:IsMouseOver()) then
+                f:Hide()
+            end
+        end)
+    end
+end
+
+function SC:CheckPvPBisEligibility()
+    if type(InCombatLockdown) == "function" and InCombatLockdown() then return end
+    if SC.pvpToastFrame and SC.pvpToastFrame:IsShown() then return end
+
+    local ta = NS and NS.TalentAdvisor
+    local build = (ta and ta.GetSelectedBuild) and ta:GetSelectedBuild() or { label = "Active Spec", id = "", role = "DPS" }
+    local pClass = nil
+    if UnitClass then
+        local okC, _, ct = pcall(UnitClass, "player")
+        if okC and type(ct) == "string" then pClass = ct end
+    end
+    local playerLv = 1
+    if UnitLevel then
+        local okL, lv = pcall(UnitLevel, "player")
+        if okL and type(lv) == "number" and lv > 0 then playerLv = lv end
+    end
+    local pvpRank, honor = GetPlayerLivePvPRankAndHonor()
+    local activeMode = SC:GetActiveBisMode(build)
+    -- Only alert when the player has earned a PvP rank or Honor (or is actively in PvP mode with Honor/Rank)
+    if (pvpRank or 0) < 2 and ((tonumber(honor) or 0) < 1500) then
+        return
+    end
+    if activeMode ~= "PVP" and (pvpRank or 0) < 2 then
+        return
+    end
+
+    local brKey = ResolvePlayerBracketKey()
+    local _, uncollected = GetSortedBracketBisList(build, pClass, brKey, "PVP")
+    local db = EnsureStatCapsBisDB()
+    for _, item in ipairs(uncollected) do
+        if type(item) == "table" and not item.collected and not item.notYetEquippable then
+            local reqLv = tonumber(item.minLevel) or 1
+            local reqRank = tonumber(item.pvpRank) or 0
+            local reqHonor = tonumber(item.honorCost) or 0
+            local meetsRank = (pvpRank >= reqRank)
+            local meetsHonor = (reqHonor <= 0) or (honor ~= nil and honor >= reqHonor) or (reqRank > 0 and pvpRank >= reqRank and honor == nil)
+            if playerLv >= reqLv and meetsRank and meetsHonor and (reqRank > 0 or reqHonor > 0) then
+                local dedupKey = tostring(item.itemID or item.name) .. "::" .. tostring(item.slot or "Slot")
+                if not SC._toastedPvpItemsSession[dedupKey] and not db.dismissedToasts[dedupKey] then
+                    SC:ShowPvPBisEligibilityToast(item)
+                    return
+                end
+            end
+        end
+    end
+end
+
+local pvpToastCheckPending = false
+local function SchedulePvPBisEligibilityCheck(delaySec)
+    if pvpToastCheckPending then return end
+    pvpToastCheckPending = true
+    local function runCheck()
+        pvpToastCheckPending = false
+        pcall(SC.CheckPvPBisEligibility, SC)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(tonumber(delaySec) or 2.0, runCheck)
+    else
+        runCheck()
+    end
+end
+
 -- Lazy & debounced event refresh: ZERO work on UNIT_STATS / BAG_UPDATE_DELAYED while Stat Caps windows are hidden
 local scRefreshPending = false
 local function ScheduleLazyStatCapsRefresh()
@@ -2285,11 +3141,21 @@ scEvents:RegisterEvent("PLAYER_LEVEL_UP")
 pcall(scEvents.RegisterEvent, scEvents, "BAG_UPDATE_DELAYED")
 pcall(scEvents.RegisterEvent, scEvents, "PLAYER_TALENT_UPDATE")
 pcall(scEvents.RegisterEvent, scEvents, "TRAIT_CONFIG_UPDATED")
+pcall(scEvents.RegisterEvent, scEvents, "PLAYER_PVP_RANK_CHANGED")
+pcall(scEvents.RegisterEvent, scEvents, "CURRENCY_DISPLAY_UPDATE")
+pcall(scEvents.RegisterEvent, scEvents, "HONOR_XP_UPDATE")
 scEvents:SetScript("OnEvent", function(self, event, arg1)
     if event == "PLAYER_LOGIN" then
         -- Keep the floating button above stats removed; restore the bar under the three sidebar icons.
         pcall(function() SC:AttachCharacterButton() end)
         pcall(function() SC:AttachCharacterStatsDoubleClickZone() end)
+        SchedulePvPBisEligibilityCheck(3.5)
+    elseif event == "PLAYER_PVP_RANK_CHANGED" or event == "CURRENCY_DISPLAY_UPDATE" or event == "HONOR_XP_UPDATE" then
+        SchedulePvPBisEligibilityCheck(2.0)
+        ScheduleLazyStatCapsRefresh()
+    elseif event == "PLAYER_LEVEL_UP" then
+        SchedulePvPBisEligibilityCheck(2.5)
+        ScheduleLazyStatCapsRefresh()
     elseif event == "UNIT_STATS" and arg1 ~= nil and arg1 ~= "player" then
         return
     else

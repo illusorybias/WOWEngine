@@ -1,3 +1,4 @@
-### v1.60.12-beta.33
-- Added isolated coastal Horde vendor **Killian Sanatha** (`Silverpine Forest — North Tide's Run`, `33.0, 17.8`; `npcID 5748`) with `Recipe: Longjaw Mud Snapper` (`6328`) and `Recipe: Rainbow Fin Albacore` (`6368`) (`ERR-016`).
-- Audited and reconciled remote, coastal, and outpost recipe vendors across **WoW: Forever (`1.60.1`)** tables and pre-indexed matrix caches (`FU-030`).
+### v1.60.12-beta.34
+- Purged unconfirmed Classic world boss and Molten Core assumptions from BiS and drop labels in favor of verified **WoW: Forever (`1.60.1`)** sources (`FU-036`).
+- Added spec-aware **`Mode: PvP` / `Mode: PvE`** toggle to **Stat Caps** and **Full Bracket BiS** with separate verified **WoW: Forever (`1.60.1`)** PvP and PvE gear sets (`FU-036`).
+- Added PvP Honor, Battleground Mark, Rank, and Emboldened Seal upgrade metadata, eligibility toast/roast alerts, and default + user-overridable PvP BiS buy-order prioritization (`FU-036`).
