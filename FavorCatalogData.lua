@@ -430,6 +430,15 @@ NS.FOREVER_REMOTE_VENDORS = {
             { itemID = 18487, spellID = 22866, reqSkill = 300, prof = "Tailoring", name = "Pattern: Mooncloth Robe", bop = false, repNote = "Instance Vendor — Dire Maul West" },
         },
     },
+    -- ERR-020: Reconciled Horde Razor Hill Butcher/Cooking Vendor (Durotar 51.1, 42.6)
+    {
+        npcID = 3172, name = "Grimtak", faction = "Horde",
+        zone = "Durotar", subzone = "Razor Hill", x = 51.1, y = 42.6,
+        prof = "Cooking",
+        recipes = {
+            { itemID = 5483, spellID = 6412, reqSkill = 20, prof = "Cooking", name = "Recipe: Scorpid Surprise", bop = false },
+        },
+    },
     {
         npcID = 9499, name = "Plugger Spazzring", faction = "Neutral",
         zone = "Blackrock Depths", subzone = "The Grim Guzzler", x = 35.4, y = 84.2,

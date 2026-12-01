@@ -834,9 +834,9 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
         end
     end
 
-    -- 1b. Shared Coastal & Remote Vendor Registry from FavorCatalogData.lua (ERR-016: Killian Sanatha npcID 5748 + FU-030)
-    -- Ensures Killian Sanatha (Silverpine Forest — North Tide's Run 33.0, 17.8) and all remote vendors
-    -- remain reconciled across VendorRecipeAlert.lua, FavorCatalogData.lua, and ProfessionMatrices.lua.
+    -- 1b. Shared Coastal, Outpost & Remote Vendor Registry from FavorCatalogData.lua
+    -- (ERR-016: Killian Sanatha npcID 5748 | ERR-020: Grimtak npcID 3172 Durotar 51.1, 42.6 -> Recipe: Scorpid Surprise 5483 | FU-030)
+    -- Reconciled across VendorRecipeAlert.lua, FavorCatalogData.lua, and ProfessionMatrices.lua.
     PM.REMOTE_VENDOR_BY_NPC_ID = NS and NS.FOREVER_REMOTE_VENDORS_BY_NPC_ID or PM.REMOTE_VENDOR_BY_NPC_ID or {}
     if NS and type(NS.FOREVER_REMOTE_VENDORS) == "table" then
         for _, rv in ipairs(NS.FOREVER_REMOTE_VENDORS) do

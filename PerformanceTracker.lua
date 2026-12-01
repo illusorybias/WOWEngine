@@ -5,6 +5,8 @@ NS.PerformanceTracker = NS.PerformanceTracker or {}
 local PT = NS.PerformanceTracker
 
 PT.initialized = false
+PT.hudBarFrame = nil
+PT.hudPills = {}
 PT.hudFrames = {}
 PT.hudConfigFrame = nil
 PT.hudContextMenu = nil
@@ -459,6 +461,14 @@ function PT:EnsureDB()
     if type(db.hud) ~= "table" then db.hud = {} end
     if db.hud.enabled == nil then db.hud.enabled = false end
     if db.hud.locked == nil then db.hud.locked = false end
+    -- FU-027: Default HUD layout = "top" (centered between mid-screen and right edge at top);
+    -- toggleable to "side" (right-screen-side clear of Minimap & Questie) + collapsible small bar mode.
+    if db.hud.layoutMode ~= "top" and db.hud.layoutMode ~= "side" then
+        db.hud.layoutMode = "top"
+    end
+    if db.hud.collapsed == nil then db.hud.collapsed = false end
+    if type(db.hud.topPos) ~= "table" then db.hud.topPos = nil end
+    if type(db.hud.sidePos) ~= "table" then db.hud.sidePos = nil end
     if type(db.hud.counters) ~= "table" then db.hud.counters = {} end
     for _, def in ipairs(HUD_COUNTER_DEFS) do
         if type(db.hud.counters[def.id]) ~= "table" then
@@ -1159,17 +1169,131 @@ local function FormatHUDCounterText(counterId, scope)
     return line, { hr = hrSum, day = daySum, scope = scope, accentColor = accentOverride }
 end
 
+local function SaveHUDBarPosition(bar)
+    if type(bar) ~= "table" or type(bar.GetPoint) ~= "function" then return end
+    local db = PT:EnsureDB()
+    local pt, _, relPt, x, y = bar:GetPoint(1)
+    if pt and type(x) == "number" and type(y) == "number" then
+        local saved = {
+            point = pt,
+            relPoint = relPt or pt,
+            x = math.floor(x + 0.5),
+            y = math.floor(y + 0.5),
+        }
+        if db.hud.layoutMode == "side" then
+            db.hud.sidePos = saved
+        else
+            db.hud.topPos = saved
+        end
+    end
+end
+
+local function SafeFrameBounds(fr)
+    if type(fr) ~= "table" or type(fr.IsShown) ~= "function" then return nil end
+    local okS, shown = pcall(fr.IsShown, fr)
+    if not okS or not shown then return nil end
+    if type(fr.GetLeft) ~= "function" or type(fr.GetRight) ~= "function"
+        or type(fr.GetTop) ~= "function" or type(fr.GetBottom) ~= "function" then
+        return nil
+    end
+    local okL, l = pcall(fr.GetLeft, fr)
+    local okR, r = pcall(fr.GetRight, fr)
+    local okT, t = pcall(fr.GetTop, fr)
+    local okB, b = pcall(fr.GetBottom, fr)
+    if okL and okR and okT and okB
+        and type(l) == "number" and type(r) == "number"
+        and type(t) == "number" and type(b) == "number"
+        and r > l and t > b then
+        return l, r, t, b
+    end
+    return nil
+end
+
+-- FU-027: Top HUD default position centered horizontally between mid-screen and right screen edge at the top
+local function ComputeDefaultTopPos(barW)
+    local uiW = (UIParent and type(UIParent.GetWidth) == "function" and tonumber(UIParent:GetWidth())) or 1280
+    if uiW < 640 then uiW = 1280 end
+    local w = tonumber(barW) or 420
+    local idealX = math.floor(uiW * 0.25) -- exact midpoint between mid-screen (0) and right edge (+uiW/2)
+    local maxX = math.floor((uiW * 0.5) - (w * 0.5) - 14)
+    local mmL = SafeFrameBounds(_G.MinimapCluster) or SafeFrameBounds(_G.Minimap)
+    if type(mmL) == "number" and mmL > (uiW * 0.5) then
+        local clearOfMinimapX = math.floor((mmL - (uiW * 0.5)) - (w * 0.5) - 10)
+        if clearOfMinimapX >= 24 then
+            maxX = math.min(maxX, clearOfMinimapX)
+        end
+    end
+    local x = math.min(idealX, maxX)
+    if x < 16 then x = math.min(idealX, math.floor((uiW * 0.5) - (w * 0.5) - 12)) end
+    return "TOP", "TOP", x, -12
+end
+
+-- FU-027: Right-screen-side layout positioned cleanly with zero overlap on Minimap or Questie tracker
+local function ComputeSafeRightSidePos(barW, barH)
+    local uiW = (UIParent and type(UIParent.GetWidth) == "function" and tonumber(UIParent:GetWidth())) or 1280
+    local uiH = (UIParent and type(UIParent.GetHeight) == "function" and tonumber(UIParent:GetHeight())) or 720
+    if uiW < 640 then uiW = 1280 end
+    if uiH < 400 then uiH = 720 end
+    local h = tonumber(barH) or 140
+
+    local minimapBottomY = uiH - 216
+    for _, mf in ipairs({ _G.MinimapCluster, _G.Minimap }) do
+        local l, r, _, b = SafeFrameBounds(mf)
+        if l and r and b and r >= (uiW - 340) then
+            if b < minimapBottomY then minimapBottomY = b end
+        end
+    end
+
+    local trackerFrames = {
+        _G.Questie_BaseFrame,
+        _G.Questie_HeaderFrame,
+        _G.QuestieTracker,
+        _G.ObjectiveTrackerFrame,
+        _G.QuestWatchFrame,
+        NS and NS.WaveTracker and NS.WaveTracker.questieDock,
+    }
+    local hasRightTracker = false
+    local trackerLeftX = uiW
+    local trackerBottomY = minimapBottomY
+    for _, tf in ipairs(trackerFrames) do
+        local l, r, _, b = SafeFrameBounds(tf)
+        if l and r and b and r >= (uiW - 360) and l >= (uiW * 0.52) then
+            hasRightTracker = true
+            if l < trackerLeftX then trackerLeftX = l end
+            if b < trackerBottomY then trackerBottomY = b end
+        end
+    end
+
+    if hasRightTracker then
+        -- Prefer below Questie if clean vertical space remains above bottom action/bag bars
+        local belowTopY = trackerBottomY - 14
+        if (belowTopY - h) >= 108 and belowTopY <= (minimapBottomY - 8) then
+            local yOff = -math.max(226, math.floor((uiH - belowTopY) + 0.5))
+            return "TOPRIGHT", "TOPRIGHT", -12, yOff
+        end
+        -- Otherwise dock cleanly immediately to the left of the Questie/Minimap column, below Minimap line
+        local leftOffset = math.max(246, math.ceil(uiW - trackerLeftX) + 12)
+        local maxLeftOffset = math.floor(uiW * 0.42)
+        if leftOffset > maxLeftOffset then leftOffset = maxLeftOffset end
+        local yOff = -math.max(222, math.floor((uiH - minimapBottomY) + 12))
+        return "TOPRIGHT", "TOPRIGHT", -leftOffset, yOff
+    end
+
+    -- No Questie tracker occupying right column: place cleanly on right edge below Minimap
+    local yOff = -math.max(226, math.floor((uiH - minimapBottomY) + 14))
+    return "TOPRIGHT", "TOPRIGHT", -12, yOff
+end
+
 local function OpenHUDContextMenu(counterId, anchorFrame)
     local db = PT:EnsureDB()
-    local cCfg = db.hud.counters[counterId]
-    local def = HUD_DEF_BY_ID[counterId]
-    if not cCfg or not def then return end
+    local def = counterId and HUD_DEF_BY_ID[counterId] or nil
+    local cCfg = (counterId and db.hud.counters[counterId]) or nil
 
     local menu = PT.hudContextMenu
     if not menu then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         menu = CreateFrame("Frame", "WOWEnginePerfHUDMenu", UIParent, template)
-        menu:SetSize(198, 178)
+        menu:SetSize(212, 206)
         menu:SetFrameStrata("FULLSCREEN_DIALOG")
         menu:SetFrameLevel(175)
         menu:SetClampedToScreen(true)
@@ -1189,56 +1313,80 @@ local function OpenHUDContextMenu(counterId, anchorFrame)
         closeBtn:SetScript("OnClick", function() menu:Hide() end)
 
         menu.btns = {}
-        for i = 1, 5 do
+        for i = 1, 6 do
             local b = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
-            b:SetSize(178, 22)
+            b:SetSize(192, 22)
             b:SetPoint("TOPLEFT", 10, -28 - (i - 1) * 26)
             menu.btns[i] = b
         end
         PT.hudContextMenu = menu
     end
 
-    menu.title:SetText("|cfff5a623" .. def.label .. "|r |cffaaaaaa(HUD)|r")
+    menu.title:SetText(def and ("|cfff5a623" .. def.label .. "|r |cffaaaaaa(HUD)|r") or "|cff00aeffWOWEngine|r |cfff5a623Perf HUD|r")
 
-    local nextScope = (cCfg.scope == "account") and "Character" or "Account"
-    FitBtnText(menu.btns[1], "Scope: Switch to " .. nextScope)
-    menu.btns[1]:SetScript("OnClick", function()
-        cCfg.scope = (cCfg.scope == "account") and "char" or "account"
-        PT:RefreshHUDCounter(counterId)
+    if cCfg and def then
+        local nextScope = (cCfg.scope == "account") and "Character" or "Account"
+        FitBtnText(menu.btns[1], "Scope: Switch to " .. nextScope)
+        menu.btns[1]:SetScript("OnClick", function()
+            cCfg.scope = (cCfg.scope == "account") and "char" or "account"
+            PT:RefreshAllHUDCounters()
+            menu:Hide()
+        end)
+    else
+        FitBtnText(menu.btns[1], "Open Running Graph")
+        menu.btns[1]:SetScript("OnClick", function()
+            menu:Hide()
+            PT:OpenGraphPopup("gold", "account", nil, false)
+        end)
+    end
+
+    local nextLayoutLabel = (db.hud.layoutMode == "side") and "Layout: Switch to Top Bar" or "Layout: Switch to Right Side"
+    FitBtnText(menu.btns[2], nextLayoutLabel)
+    menu.btns[2]:SetScript("OnClick", function()
+        PT:ToggleHUDLayoutMode()
         menu:Hide()
     end)
 
-    FitBtnText(menu.btns[2], db.hud.locked and "Unlock HUD Dragging" or "Lock HUD Positions")
-    menu.btns[2]:SetScript("OnClick", function()
+    FitBtnText(menu.btns[3], db.hud.collapsed and "Expand Full HUD Bar" or "Collapse to Small Bar")
+    menu.btns[3]:SetScript("OnClick", function()
+        PT:ToggleHUDCollapsed()
+        menu:Hide()
+    end)
+
+    FitBtnText(menu.btns[4], db.hud.locked and "Unlock HUD Dragging" or "Lock HUD Position")
+    menu.btns[4]:SetScript("OnClick", function()
         db.hud.locked = not db.hud.locked
         PT:RefreshAllHUDCounters()
-        NS:Print("Performance HUD counters " .. (db.hud.locked and "|cfff5a623Locked|r." or "|cff2ecc71Unlocked|r (drag any counter to move)."))
+        PT:RefreshHUDManager()
+        NS:Print("Performance HUD " .. (db.hud.locked and "|cfff5a623Locked|r." or "|cff2ecc71Unlocked|r (drag bar freely to move)."))
         menu:Hide()
     end)
 
-    FitBtnText(menu.btns[3], "Open Running Graph")
-    menu.btns[3]:SetScript("OnClick", function()
-        menu:Hide()
-        local _, curKey = PT:GetOrCreateCurrentCharRecord()
-        PT:OpenGraphPopup(def.metric, (cCfg.scope == "account") and "account" or curKey, nil, false)
-    end)
-
-    FitBtnText(menu.btns[4], "Manage All Counters...")
-    menu.btns[4]:SetScript("OnClick", function()
+    FitBtnText(menu.btns[5], "Manage All Counters...")
+    menu.btns[5]:SetScript("OnClick", function()
         menu:Hide()
         PT:OpenHUDManager()
     end)
 
-    FitBtnText(menu.btns[5], "Hide This Counter")
-    menu.btns[5]:SetScript("OnClick", function()
-        cCfg.enabled = false
-        PT:RefreshHUDCounter(counterId)
+    FitBtnText(menu.btns[6], "Hide HUD Bar")
+    menu.btns[6]:SetScript("OnClick", function()
         menu:Hide()
+        PT:HideHUD()
     end)
 
     menu:ClearAllPoints()
     if anchorFrame then
-        menu:SetPoint("TOPRIGHT", anchorFrame, "BOTTOMRIGHT", 0, -4)
+        local uiH = (UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 720
+        local ay = uiH * 0.5
+        if anchorFrame.GetCenter then
+            local _, cy = anchorFrame:GetCenter()
+            if type(cy) == "number" then ay = cy end
+        end
+        if ay < (uiH * 0.35) then
+            menu:SetPoint("BOTTOMRIGHT", anchorFrame, "TOPRIGHT", 0, 4)
+        else
+            menu:SetPoint("TOPRIGHT", anchorFrame, "BOTTOMRIGHT", 0, -4)
+        end
     else
         menu:SetPoint("CENTER", UIParent, "CENTER")
     end
@@ -1260,119 +1408,243 @@ local function ApplyHUDCounterTheme(f, themeMode, accentOverride)
         SetHUDTextureColor(f.bottomGlow, 0.180, 0.360, 0.620, 0.45)
         SetHUDTextureColor(f.hoverGlow,  0.961, 0.651, 0.137, 0.18)
     end
-    local ac = accentOverride or f._lastAccentColor or HUD_ACCENT_COLORS[f.counterId] or { 0.961, 0.651, 0.137, 1.0 }
-    SetHUDTextureColor(f.accentBar, ac[1], ac[2], ac[3], ac[4] or 1.0)
+    if f.accentBar then
+        local ac = accentOverride or f._lastAccentColor or HUD_ACCENT_COLORS[f.counterId] or { 0.961, 0.651, 0.137, 1.0 }
+        SetHUDTextureColor(f.accentBar, ac[1], ac[2], ac[3], ac[4] or 1.0)
+    end
 end
 
-local function EnsureHUDCounterFrame(counterId)
-    if PT.hudFrames[counterId] then return PT.hudFrames[counterId] end
-    local def = HUD_DEF_BY_ID[counterId]
-    if not def then return nil end
+local function StyleHUDMiniButton(btn, label, width, tipTitle, tipBody)
+    btn:SetSize(width or 20, 18)
+    btn:SetText(label)
+    local fs = btn.GetFontString and btn:GetFontString() or nil
+    if fs then
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", btn, "LEFT", 2, 0)
+        fs:SetPoint("RIGHT", btn, "RIGHT", -2, 0)
+        fs:SetJustifyH("CENTER")
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        if fs.SetMaxLines then fs:SetMaxLines(1) end
+    end
+    btn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine(tipTitle or "|cfff5a623HUD Control|r")
+        if tipBody then
+            GameTooltip:AddLine(tipBody, 0.9, 0.95, 1.0, true)
+        end
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+end
 
+local function EnsureHUDBarFrame()
+    if PT.hudBarFrame then return PT.hudBarFrame end
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-    local f = CreateFrame("Button", "WOWEnginePerfHUD_" .. counterId, UIParent, template)
-    f:SetSize(168, 26)
-    f:SetFrameStrata("MEDIUM")
-    f:SetFrameLevel(65)
-    f:SetClampedToScreen(true)
-    f:SetMovable(true)
-    f:EnableMouse(true)
-    f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    f:RegisterForDrag("LeftButton")
-    f.counterId = counterId
-    f.wasDragged = false
+    local bar = CreateFrame("Button", "WOWEnginePerfHUDBar", UIParent, template)
+    bar:SetSize(440, 30)
+    bar:SetFrameStrata("MEDIUM")
+    bar:SetFrameLevel(65)
+    bar:SetClampedToScreen(true)
+    bar:SetMovable(true)
+    bar:EnableMouse(true)
+    bar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    bar:RegisterForDrag("LeftButton")
+    bar.wasDragged = false
 
-    -- High-contrast interior backing + crisp gold bezel accents + left metric color stripe (FU-027 / FU-032)
-    local innerShade = f:CreateTexture(nil, "BACKGROUND", nil, -4)
-    innerShade:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
-    innerShade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
-    f.innerShade = innerShade
+    local innerShade = bar:CreateTexture(nil, "BACKGROUND", nil, -4)
+    innerShade:SetPoint("TOPLEFT", bar, "TOPLEFT", 3, -3)
+    innerShade:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -3, 3)
+    bar.innerShade = innerShade
 
-    local topGlow = f:CreateTexture(nil, "ARTWORK", nil, 0)
+    local topGlow = bar:CreateTexture(nil, "ARTWORK", nil, 0)
     topGlow:SetHeight(1)
-    topGlow:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -3)
-    topGlow:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -3)
-    f.topGlow = topGlow
+    topGlow:SetPoint("TOPLEFT", bar, "TOPLEFT", 4, -3)
+    topGlow:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -4, -3)
+    bar.topGlow = topGlow
 
-    local bottomGlow = f:CreateTexture(nil, "ARTWORK", nil, 0)
+    local bottomGlow = bar:CreateTexture(nil, "ARTWORK", nil, 0)
     bottomGlow:SetHeight(1)
-    bottomGlow:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 4, 3)
-    bottomGlow:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 3)
-    f.bottomGlow = bottomGlow
+    bottomGlow:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 4, 3)
+    bottomGlow:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -4, 3)
+    bar.bottomGlow = bottomGlow
 
-    local accentBar = f:CreateTexture(nil, "ARTWORK", nil, 1)
-    accentBar:SetWidth(3)
-    accentBar:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4)
-    accentBar:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 4, 4)
-    f.accentBar = accentBar
+    local hoverGlow = bar:CreateTexture(nil, "HIGHLIGHT")
+    hoverGlow:SetPoint("TOPLEFT", bar, "TOPLEFT", 3, -3)
+    hoverGlow:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -3, 3)
+    bar.hoverGlow = hoverGlow
 
-    local hoverGlow = f:CreateTexture(nil, "HIGHLIGHT")
-    hoverGlow:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
-    hoverGlow:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
-    f.hoverGlow = hoverGlow
+    local headerFS = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    headerFS:SetJustifyH("LEFT")
+    if headerFS.SetWordWrap then headerFS:SetWordWrap(false) end
+    if headerFS.SetMaxLines then headerFS:SetMaxLines(1) end
+    StyleThickOutline(headerFS, 11, "|cff00aeffWE|r |cfff5a623HUD|r")
+    bar.headerFS = headerFS
 
-    ApplyBlueGoldBackdrop(f, 0.97, {
+    local layoutBtn = CreateFrame("Button", "WOWEnginePerfHUDLayoutBtn", bar, "UIPanelButtonTemplate")
+    StyleHUDMiniButton(layoutBtn, "Side", 34, "|cff00aeffToggle HUD Layout|r", "Switch between default Top-Right-Center bar and Right-Screen-Side panel (positioned clear of Minimap & Questie).")
+    layoutBtn:SetScript("OnClick", function()
+        PT:ToggleHUDLayoutMode()
+    end)
+    bar.layoutBtn = layoutBtn
+
+    local collapseBtn = CreateFrame("Button", "WOWEnginePerfHUDCollapseBtn", bar, "UIPanelButtonTemplate")
+    StyleHUDMiniButton(collapseBtn, "-", 18, "|cfff5a623Collapse / Expand HUD|r", "Shrink into a compact small bar or expand back to full performance counters.")
+    collapseBtn:SetScript("OnClick", function()
+        PT:ToggleHUDCollapsed()
+    end)
+    bar.collapseBtn = collapseBtn
+
+    local hideBtn = CreateFrame("Button", "WOWEnginePerfHUDHideBtn", bar, "UIPanelButtonTemplate")
+    StyleHUDMiniButton(hideBtn, "x", 18, "|cffff6b6bHide Performance HUD|r", "Cleanly hide the HUD bar. Re-enable anytime with /he perf hud or the HUD Manager.")
+    hideBtn:SetScript("OnClick", function()
+        PT:HideHUD()
+    end)
+    bar.hideBtn = hideBtn
+
+    ApplyBlueGoldBackdrop(bar, 0.97, {
         kind = "hud",
         onThemeChanged = function(fr, mode)
             ApplyHUDCounterTheme(fr, mode)
-            if fr.counterId and not fr._themeRefreshing then
+            if not fr._themeRefreshing then
                 fr._themeRefreshing = true
-                local db = PT:EnsureDB()
-                local cCfg = db.hud and db.hud.counters and db.hud.counters[fr.counterId]
-                if cCfg and fr.txt then
-                    local line, meta = FormatHUDCounterText(fr.counterId, cCfg.scope)
-                    fr.txt:SetText(line)
-                    if meta and meta.accentColor then
-                        fr._lastAccentColor = meta.accentColor
-                        ApplyHUDCounterTheme(fr, mode, meta.accentColor)
-                    end
-                end
+                PT:RefreshAllHUDCounters()
                 fr._themeRefreshing = false
             end
         end,
     })
-    ApplyHUDCounterTheme(f, nil)
+    ApplyHUDCounterTheme(bar, nil)
 
-    local txt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    txt:SetPoint("LEFT", f, "LEFT", 11, 0)
-    txt:SetPoint("RIGHT", f, "RIGHT", -9, 0)
-    txt:SetJustifyH("CENTER")
-    if txt.SetWordWrap then txt:SetWordWrap(false) end
-    if txt.SetMaxLines then txt:SetMaxLines(1) end
-    StyleThickOutline(txt, 12, "")
-    if txt.SetShadowColor then txt:SetShadowColor(0, 0, 0, 1.0) end
-    if txt.SetShadowOffset then txt:SetShadowOffset(1, -1) end
-    f.txt = txt
-
-    f:SetScript("OnDragStart", function(self)
+    bar:SetScript("OnDragStart", function(self)
         local db = PT:EnsureDB()
         if db.hud.locked then return end
         self.wasDragged = true
         self:StartMoving()
     end)
-    f:SetScript("OnDragStop", function(self)
+    bar:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
-        local db = PT:EnsureDB()
-        local cCfg = db.hud.counters[self.counterId]
-        if type(cCfg) == "table" and type(self.GetPoint) == "function" then
-            local pt, _, relPt, x, y = self:GetPoint(1)
-            if pt and type(x) == "number" and type(y) == "number" then
-                cCfg.point = pt
-                cCfg.relPoint = relPt or pt
-                cCfg.x = math.floor(x + 0.5)
-                cCfg.y = math.floor(y + 0.5)
-            end
-        end
+        SaveHUDBarPosition(self)
         if C_Timer and C_Timer.After then
             C_Timer.After(0.05, function() self.wasDragged = false end)
         else
             self.wasDragged = false
         end
     end)
-
-    f:SetScript("OnClick", function(self, button)
+    bar:SetScript("OnClick", function(self, button)
         if self.wasDragged then
             self.wasDragged = false
+            return
+        end
+        local db = PT:EnsureDB()
+        if button == "RightButton" then
+            OpenHUDContextMenu(nil, self)
+        elseif db.hud.collapsed then
+            PT:ToggleHUDCollapsed()
+        else
+            PT:OpenHUDManager()
+        end
+    end)
+    bar:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        local db = PT:EnsureDB()
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine("|cff00aeffWOWEngine|r |cfff5a623Performance HUD|r")
+        GameTooltip:AddLine("Layout: |cffffd100" .. ((db.hud.layoutMode == "side") and "Right-Side Panel" or "Top-Right-Center Bar") .. "|r"
+            .. (db.hud.collapsed and " |cff88ccff(Compact)|r" or ""), 1, 1, 1)
+        if db.hud.collapsed then
+            GameTooltip:AddLine("|cff2ecc71Left-Click:|r Expand back to full HUD bar", 0.85, 0.95, 0.85)
+        else
+            GameTooltip:AddLine("|cff2ecc71Left-Click Metric:|r Open Running Graph Popup", 0.85, 0.95, 0.85)
+        end
+        GameTooltip:AddLine("|cfff5a623Right-Click:|r Layout, Collapse, Lock & HUD Options", 0.9, 0.9, 0.9)
+        GameTooltip:AddLine(db.hud.locked and "|cffaaaaaaDrag disabled (Locked)|r" or "|cff00aeffDrag:|r Move freely anywhere on screen", 0.7, 0.7, 0.7)
+        GameTooltip:Show()
+    end)
+    bar:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    PT.hudBarFrame = bar
+    return bar
+end
+
+local function EnsureHUDMetricPill(counterId, parentBar)
+    if PT.hudPills[counterId] then return PT.hudPills[counterId] end
+    local def = HUD_DEF_BY_ID[counterId]
+    if not def or not parentBar then return nil end
+
+    local f = CreateFrame("Button", "WOWEnginePerfHUD_" .. counterId, parentBar)
+    f:SetSize(148, 22)
+    f:EnableMouse(true)
+    f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    f:RegisterForDrag("LeftButton")
+    f.counterId = counterId
+
+    local innerShade = f:CreateTexture(nil, "BACKGROUND", nil, -2)
+    innerShade:SetAllPoints(f)
+    f.innerShade = innerShade
+
+    local topGlow = f:CreateTexture(nil, "ARTWORK", nil, 0)
+    topGlow:SetHeight(1)
+    topGlow:SetPoint("TOPLEFT", f, "TOPLEFT", 1, 0)
+    topGlow:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, 0)
+    f.topGlow = topGlow
+
+    local bottomGlow = f:CreateTexture(nil, "ARTWORK", nil, 0)
+    bottomGlow:SetHeight(1)
+    bottomGlow:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 0)
+    bottomGlow:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 0)
+    f.bottomGlow = bottomGlow
+
+    local accentBar = f:CreateTexture(nil, "ARTWORK", nil, 1)
+    accentBar:SetWidth(3)
+    accentBar:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+    accentBar:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
+    f.accentBar = accentBar
+
+    local hoverGlow = f:CreateTexture(nil, "HIGHLIGHT")
+    hoverGlow:SetAllPoints(f)
+    f.hoverGlow = hoverGlow
+
+    local txt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    txt:SetPoint("LEFT", f, "LEFT", 8, 0)
+    txt:SetPoint("RIGHT", f, "RIGHT", -6, 0)
+    txt:SetJustifyH("CENTER")
+    if txt.SetWordWrap then txt:SetWordWrap(false) end
+    if txt.SetMaxLines then txt:SetMaxLines(1) end
+    StyleThickOutline(txt, 11.5, "")
+    if txt.SetShadowColor then txt:SetShadowColor(0, 0, 0, 1.0) end
+    if txt.SetShadowOffset then txt:SetShadowOffset(1, -1) end
+    f.txt = txt
+
+    ApplyHUDCounterTheme(f, nil)
+
+    f:SetScript("OnDragStart", function()
+        local db = PT:EnsureDB()
+        if db.hud.locked or not PT.hudBarFrame then return end
+        PT.hudBarFrame.wasDragged = true
+        PT.hudBarFrame:StartMoving()
+    end)
+    f:SetScript("OnDragStop", function()
+        if not PT.hudBarFrame then return end
+        PT.hudBarFrame:StopMovingOrSizing()
+        SaveHUDBarPosition(PT.hudBarFrame)
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.05, function()
+                if PT.hudBarFrame then PT.hudBarFrame.wasDragged = false end
+            end)
+        else
+            PT.hudBarFrame.wasDragged = false
+        end
+    end)
+
+    f:SetScript("OnClick", function(self, button)
+        if PT.hudBarFrame and PT.hudBarFrame.wasDragged then
+            PT.hudBarFrame.wasDragged = false
             return
         end
         local db = PT:EnsureDB()
@@ -1405,60 +1677,198 @@ local function EnsureHUDCounterFrame(counterId)
         end
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("|cff2ecc71Left-Click:|r Open Running Graph Popup", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine("|cfff5a623Right-Click:|r Scope (Char/Acct), Lock & HUD Options", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine(db.hud.locked and "|cffaaaaaaDrag disabled (Locked)|r" or "|cff00aeffDrag:|r Move counter anywhere on screen", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("|cfff5a623Right-Click:|r Scope, Layout, Collapse & HUD Options", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine(db.hud.locked and "|cffaaaaaaDrag disabled (Locked)|r" or "|cff00aeffDrag:|r Move HUD bar anywhere on screen", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function()
         if GameTooltip then GameTooltip:Hide() end
     end)
 
+    PT.hudPills[counterId] = f
     PT.hudFrames[counterId] = f
     return f
 end
 
-function PT:RefreshHUDCounter(counterId)
+local function ApplyHUDBarAnchor(bar, barW, barH, forceReposition)
     local db = PT:EnsureDB()
-    local cCfg = db.hud.counters[counterId]
-    if not cCfg then return end
-    if not db.hud.enabled or not cCfg.enabled then
-        if PT.hudFrames[counterId] then
-            PT.hudFrames[counterId]:Hide()
-        end
+    local mode = (db.hud.layoutMode == "side") and "side" or "top"
+    if (not forceReposition) and bar._appliedLayoutMode == mode then
         return
     end
-    local f = EnsureHUDCounterFrame(counterId)
-    if not f then return end
-
-    local line, meta = FormatHUDCounterText(counterId, cCfg.scope)
-    f.txt:SetText(line)
-    if meta and meta.accentColor then
-        f._lastAccentColor = meta.accentColor
+    local saved = (mode == "side") and db.hud.sidePos or db.hud.topPos
+    bar:ClearAllPoints()
+    if type(saved) == "table" and type(saved.point) == "string" and type(saved.x) == "number" and type(saved.y) == "number" then
+        bar:SetPoint(saved.point, UIParent, saved.relPoint or saved.point, saved.x, saved.y)
+    elseif mode == "side" then
+        local pt, relPt, x, y = ComputeSafeRightSidePos(barW, barH)
+        bar:SetPoint(pt, UIParent, relPt, x, y)
+    else
+        local pt, relPt, x, y = ComputeDefaultTopPos(barW)
+        bar:SetPoint(pt, UIParent, relPt, x, y)
     end
-    ApplyHUDCounterTheme(f, nil, meta and meta.accentColor or nil)
-    local strW = (f.txt.GetUnboundedStringWidth and tonumber(f.txt:GetUnboundedStringWidth()))
-        or (f.txt.GetStringWidth and tonumber(f.txt:GetStringWidth())) or 132
-    f:SetWidth(math.max(150, math.min(256, math.ceil(strW) + 26)))
-
-    if not f.posLoaded then
-        f:ClearAllPoints()
-        f:SetPoint(cCfg.point or "TOPRIGHT", UIParent, cCfg.relPoint or "TOPRIGHT", cCfg.x or -18, cCfg.y or -120)
-        f.posLoaded = true
-    end
-    f:Show()
+    bar._appliedLayoutMode = mode
 end
 
-function PT:RefreshAllHUDCounters()
-    for _, def in ipairs(HUD_COUNTER_DEFS) do
-        PT:RefreshHUDCounter(def.id)
+function PT:RefreshAllHUDCounters(forceReposition)
+    local db = PT:EnsureDB()
+    if not db.hud.enabled then
+        if PT.hudBarFrame then PT.hudBarFrame:Hide() end
+        return
     end
+
+    local bar = EnsureHUDBarFrame()
+    if not bar then return end
+
+    local themeMode = GetActiveThemeMode()
+    ApplyHUDCounterTheme(bar, themeMode)
+
+    local layoutMode = (db.hud.layoutMode == "side") and "side" or "top"
+    local collapsed = (db.hud.collapsed == true)
+
+    -- Collect enabled metric pills
+    local activePills = {}
+    for _, def in ipairs(HUD_COUNTER_DEFS) do
+        local cCfg = db.hud.counters[def.id]
+        local pill = EnsureHUDMetricPill(def.id, bar)
+        if pill then
+            if cCfg and cCfg.enabled and not collapsed then
+                local line, meta = FormatHUDCounterText(def.id, cCfg.scope)
+                pill.txt:SetText(line)
+                if meta and meta.accentColor then
+                    pill._lastAccentColor = meta.accentColor
+                end
+                ApplyHUDCounterTheme(pill, themeMode, meta and meta.accentColor or nil)
+                local strW = (pill.txt.GetUnboundedStringWidth and tonumber(pill.txt:GetUnboundedStringWidth()))
+                    or (pill.txt.GetStringWidth and tonumber(pill.txt:GetStringWidth())) or 116
+                pill._calcW = math.max(122, math.min(200, math.ceil(strW) + 20))
+                table.insert(activePills, pill)
+            else
+                pill:Hide()
+            end
+        end
+    end
+
+    -- Update inline toggle buttons
+    bar.layoutBtn:SetText((layoutMode == "side") and "Top" or "Side")
+    bar.collapseBtn:SetText(collapsed and "+" or "-")
+
+    local barW, barH = 148, 24
+    if collapsed or #activePills == 0 then
+        -- Collapsible small bar mode (can expand back to normal or hide/disappear cleanly)
+        barW = 146
+        barH = 24
+        bar.headerFS:ClearAllPoints()
+        bar.headerFS:SetPoint("LEFT", bar, "LEFT", 8, 0)
+        bar.headerFS:SetText("|cff00aeffWE|r |cfff5a623HUD|r")
+        bar.headerFS:Show()
+
+        bar.hideBtn:ClearAllPoints()
+        bar.hideBtn:SetPoint("RIGHT", bar, "RIGHT", -5, 0)
+        bar.collapseBtn:ClearAllPoints()
+        bar.collapseBtn:SetPoint("RIGHT", bar.hideBtn, "LEFT", -2, 0)
+        bar.layoutBtn:ClearAllPoints()
+        bar.layoutBtn:SetPoint("RIGHT", bar.collapseBtn, "LEFT", -2, 0)
+        bar.layoutBtn:SetWidth(34)
+    elseif layoutMode == "side" then
+        -- Right-screen-side vertical instrument bar (positioned clear of Minimap & Questie tracker)
+        local maxPillW = 166
+        for _, pill in ipairs(activePills) do
+            if pill._calcW and pill._calcW > maxPillW then maxPillW = pill._calcW end
+        end
+        maxPillW = math.min(204, maxPillW)
+        barW = maxPillW + 12
+        local hdrH = 24
+        bar.headerFS:ClearAllPoints()
+        bar.headerFS:SetPoint("TOPLEFT", bar, "TOPLEFT", 8, -7)
+        bar.headerFS:SetText("|cff00aeffWE|r |cfff5a623HUD|r")
+        bar.headerFS:Show()
+
+        bar.hideBtn:ClearAllPoints()
+        bar.hideBtn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -5, -4)
+        bar.collapseBtn:ClearAllPoints()
+        bar.collapseBtn:SetPoint("RIGHT", bar.hideBtn, "LEFT", -2, 0)
+        bar.layoutBtn:ClearAllPoints()
+        bar.layoutBtn:SetPoint("RIGHT", bar.collapseBtn, "LEFT", -2, 0)
+        bar.layoutBtn:SetWidth(34)
+
+        local yOff = -(hdrH + 3)
+        for _, pill in ipairs(activePills) do
+            pill:ClearAllPoints()
+            pill:SetSize(maxPillW, 22)
+            pill:SetPoint("TOPLEFT", bar, "TOPLEFT", 6, yOff)
+            pill:Show()
+            yOff = yOff - 25
+        end
+        barH = hdrH + 6 + (#activePills * 25)
+    else
+        -- Default top-right-center horizontal instrument bar
+        bar.headerFS:Hide()
+        local xOff = 6
+        for _, pill in ipairs(activePills) do
+            pill:ClearAllPoints()
+            pill:SetSize(pill._calcW or 136, 22)
+            pill:SetPoint("LEFT", bar, "LEFT", xOff, 0)
+            pill:Show()
+            xOff = xOff + (pill._calcW or 136) + 4
+        end
+        bar.layoutBtn:ClearAllPoints()
+        bar.layoutBtn:SetWidth(34)
+        bar.layoutBtn:SetPoint("LEFT", bar, "LEFT", xOff + 2, 0)
+        bar.collapseBtn:ClearAllPoints()
+        bar.collapseBtn:SetPoint("LEFT", bar.layoutBtn, "RIGHT", 2, 0)
+        bar.hideBtn:ClearAllPoints()
+        bar.hideBtn:SetPoint("LEFT", bar.collapseBtn, "RIGHT", 2, 0)
+        barW = xOff + 34 + 18 + 18 + 12
+        barH = 30
+    end
+
+    bar:SetSize(barW, barH)
+    ApplyHUDBarAnchor(bar, barW, barH, forceReposition)
+    bar:Show()
+end
+
+function PT:RefreshHUDCounter(counterId)
+    PT:RefreshAllHUDCounters(false)
+end
+
+function PT:SetHUDLayoutMode(mode)
+    if mode ~= "top" and mode ~= "side" then return end
+    local db = PT:EnsureDB()
+    db.hud.layoutMode = mode
+    db.hud.enabled = true
+    PT:RefreshAllHUDCounters(true)
+    PT:RefreshHUDManager()
+    NS:Print("Performance HUD layout: " .. ((mode == "side") and "|cff00aeffRight-Side Panel|r (clear of Minimap & Questie)" or "|cfff5a623Top-Right-Center Bar|r"))
+end
+
+function PT:ToggleHUDLayoutMode()
+    local db = PT:EnsureDB()
+    PT:SetHUDLayoutMode((db.hud.layoutMode == "side") and "top" or "side")
+end
+
+function PT:ToggleHUDCollapsed()
+    local db = PT:EnsureDB()
+    db.hud.collapsed = not db.hud.collapsed
+    if not db.hud.enabled then db.hud.enabled = true end
+    PT:RefreshAllHUDCounters(false)
+    PT:RefreshHUDManager()
+end
+
+function PT:HideHUD()
+    local db = PT:EnsureDB()
+    db.hud.enabled = false
+    PT:RefreshAllHUDCounters(false)
+    PT:RefreshHUDManager()
+    NS:Print("Performance HUD hidden. Type |cffffd100/he perf hud|r or open HUD Manager to show it again.")
 end
 
 function PT:ToggleHUDMaster()
     local db = PT:EnsureDB()
     db.hud.enabled = not db.hud.enabled
-    PT:RefreshAllHUDCounters()
-    NS:Print("Performance HUD Overlay Counters: " .. (db.hud.enabled and "|cff2ecc71ON|r (Left-Click = Graph, Right-Click = Options)" or "|cffff9900OFF|r"))
+    PT:RefreshAllHUDCounters(false)
+    PT:RefreshHUDManager()
+    NS:Print("Performance HUD: " .. (db.hud.enabled and "|cff2ecc71ON|r (Drag freely • Toggle Top/Side, Collapse, or Hide inline)" or "|cffff9900OFF|r"))
 end
 
 function PT:OpenHUDManager()
@@ -1467,7 +1877,7 @@ function PT:OpenHUDManager()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEnginePerfHUDManagerFrame", UIParent, template)
-        f:SetSize(412, 372)
+        f:SetSize(432, 376)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(155)
@@ -1498,49 +1908,45 @@ function PT:OpenHUDManager()
 
         local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-        sub:SetText("FPS-style draggable overlays • Left-Click = Graph, Right-Click = Menu")
+        sub:SetText("Freely movable HUD • Toggle Top / Right-Side, Compact Bar, or Hide")
 
-        -- Master Controls Row
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = hdr,
+                headerHeight = 42,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+            })
+        end
+
+        -- Master Controls Row (FU-027: Top/Side Layout + Compact Collapse toggles; NO reset-position button)
         local masterBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        masterBtn:SetSize(124, 22)
+        masterBtn:SetSize(102, 22)
         masterBtn:SetPoint("TOPLEFT", 14, -54)
         masterBtn:SetScript("OnClick", function()
             db.hud.enabled = not db.hud.enabled
-            PT:RefreshAllHUDCounters()
+            PT:RefreshAllHUDCounters(false)
             PT:RefreshHUDManager()
         end)
         f.masterBtn = masterBtn
 
-        local lockBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        lockBtn:SetSize(116, 22)
-        lockBtn:SetPoint("LEFT", masterBtn, "RIGHT", 6, 0)
-        lockBtn:SetScript("OnClick", function()
-            db.hud.locked = not db.hud.locked
-            PT:RefreshAllHUDCounters()
-            PT:RefreshHUDManager()
+        local layoutBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        layoutBtn:SetSize(142, 22)
+        layoutBtn:SetPoint("LEFT", masterBtn, "RIGHT", 6, 0)
+        layoutBtn:SetScript("OnClick", function()
+            PT:ToggleHUDLayoutMode()
         end)
-        f.lockBtn = lockBtn
+        f.layoutBtn = layoutBtn
 
-        local resetPosBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        resetPosBtn:SetSize(128, 22)
-        resetPosBtn:SetPoint("LEFT", lockBtn, "RIGHT", 6, 0)
-        FitBtnText(resetPosBtn, "Reset Positions")
-        resetPosBtn:SetScript("OnClick", function()
-            for _, def in ipairs(HUD_COUNTER_DEFS) do
-                local cCfg = db.hud.counters[def.id]
-                if cCfg then
-                    cCfg.point = "TOPRIGHT"
-                    cCfg.relPoint = "TOPRIGHT"
-                    cCfg.x = def.defX
-                    cCfg.y = def.defY
-                end
-                if PT.hudFrames[def.id] then
-                    PT.hudFrames[def.id].posLoaded = false
-                end
-            end
-            PT:RefreshAllHUDCounters()
-            NS:Print("Performance HUD counter positions reset.")
+        local collapseBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        collapseBtn:SetSize(148, 22)
+        collapseBtn:SetPoint("LEFT", layoutBtn, "RIGHT", 6, 0)
+        collapseBtn:SetScript("OnClick", function()
+            PT:ToggleHUDCollapsed()
         end)
+        f.collapseBtn = collapseBtn
 
         -- 8 Counter Toggle Rows
         f.rows = {}
@@ -1566,13 +1972,13 @@ function PT:OpenHUDManager()
                 if cCfg.enabled and not db.hud.enabled then
                     db.hud.enabled = true
                 end
-                PT:RefreshAllHUDCounters()
+                PT:RefreshAllHUDCounters(false)
                 PT:RefreshHUDManager()
             end)
 
             local lbl = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             lbl:SetPoint("LEFT", cb, "RIGHT", 4, 0)
-            lbl:SetWidth(150)
+            lbl:SetWidth(164)
             lbl:SetJustifyH("LEFT")
             lbl:SetText("|cfff5a623" .. def.label .. "|r")
 
@@ -1582,7 +1988,7 @@ function PT:OpenHUDManager()
             scopeBtn:SetScript("OnClick", function()
                 local cCfg = db.hud.counters[def.id]
                 cCfg.scope = (cCfg.scope == "account") and "char" or "account"
-                PT:RefreshHUDCounter(def.id)
+                PT:RefreshAllHUDCounters(false)
                 PT:RefreshHUDManager()
             end)
 
@@ -1599,41 +2005,51 @@ function PT:OpenHUDManager()
             f.rows[def.id] = { cb = cb, scopeBtn = scopeBtn }
         end
 
-        -- Footer Presets
+        -- Footer Presets + Lock Dragging (no reset-position button)
         local allOnBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        allOnBtn:SetSize(92, 22)
+        allOnBtn:SetSize(74, 22)
         allOnBtn:SetPoint("BOTTOMLEFT", 14, 14)
-        FitBtnText(allOnBtn, "Show All 8")
+        FitBtnText(allOnBtn, "All 8")
         allOnBtn:SetScript("OnClick", function()
             db.hud.enabled = true
+            db.hud.collapsed = false
             for _, def in ipairs(HUD_COUNTER_DEFS) do db.hud.counters[def.id].enabled = true end
-            PT:RefreshAllHUDCounters()
+            PT:RefreshAllHUDCounters(false)
             PT:RefreshHUDManager()
         end)
 
         local coreBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        coreBtn:SetSize(98, 22)
-        coreBtn:SetPoint("LEFT", allOnBtn, "RIGHT", 6, 0)
-        FitBtnText(coreBtn, "Core 4 Only")
+        coreBtn:SetSize(76, 22)
+        coreBtn:SetPoint("LEFT", allOnBtn, "RIGHT", 5, 0)
+        FitBtnText(coreBtn, "Core 4")
         coreBtn:SetScript("OnClick", function()
             db.hud.enabled = true
+            db.hud.collapsed = false
             for _, def in ipairs(HUD_COUNTER_DEFS) do db.hud.counters[def.id].enabled = def.defaultOn end
-            PT:RefreshAllHUDCounters()
+            PT:RefreshAllHUDCounters(false)
             PT:RefreshHUDManager()
         end)
 
-        local hideAllBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hideAllBtn:SetSize(84, 22)
-        hideAllBtn:SetPoint("LEFT", coreBtn, "RIGHT", 6, 0)
-        FitBtnText(hideAllBtn, "Hide All")
-        hideAllBtn:SetScript("OnClick", function()
-            db.hud.enabled = false
-            PT:RefreshAllHUDCounters()
+        local lockBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        lockBtn:SetSize(102, 22)
+        lockBtn:SetPoint("LEFT", coreBtn, "RIGHT", 5, 0)
+        lockBtn:SetScript("OnClick", function()
+            db.hud.locked = not db.hud.locked
+            PT:RefreshAllHUDCounters(false)
             PT:RefreshHUDManager()
+        end)
+        f.lockBtn = lockBtn
+
+        local hideAllBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hideAllBtn:SetSize(68, 22)
+        hideAllBtn:SetPoint("LEFT", lockBtn, "RIGHT", 5, 0)
+        FitBtnText(hideAllBtn, "Hide")
+        hideAllBtn:SetScript("OnClick", function()
+            PT:HideHUD()
         end)
 
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        closeFoot:SetSize(78, 22)
+        closeFoot:SetSize(68, 22)
         closeFoot:SetPoint("BOTTOMRIGHT", -14, 14)
         FitBtnText(closeFoot, "Close")
         closeFoot:SetScript("OnClick", function() f:Hide() end)
@@ -1650,8 +2066,16 @@ function PT:RefreshHUDManager()
     local f = PT.hudConfigFrame
     if not f then return end
     local db = PT:EnsureDB()
-    FitBtnText(f.masterBtn, db.hud.enabled and "HUD: ON" or "HUD: OFF")
-    FitBtnText(f.lockBtn, db.hud.locked and "Drag: LOCKED" or "Drag: UNLOCKED")
+    FitBtnText(f.masterBtn, db.hud.enabled and "|cff2ecc71HUD: ON|r" or "HUD: OFF")
+    if f.layoutBtn then
+        FitBtnText(f.layoutBtn, (db.hud.layoutMode == "side") and "Layout: Right Side" or "Layout: Top Bar")
+    end
+    if f.collapseBtn then
+        FitBtnText(f.collapseBtn, db.hud.collapsed and "Bar: Small (Compact)" or "Bar: Full Expanded")
+    end
+    if f.lockBtn then
+        FitBtnText(f.lockBtn, db.hud.locked and "Drag: Locked" or "Drag: Free")
+    end
     for _, def in ipairs(HUD_COUNTER_DEFS) do
         local r = f.rows[def.id]
         local cCfg = db.hud.counters[def.id]
@@ -2971,11 +3395,27 @@ function PT:HandleSlashCommand(rawArgs)
         PT:ToggleHUDMaster()
     elseif sub == "hudconfig" or sub == "config" or sub == "manage" then
         PT:OpenHUDManager()
+    elseif sub == "side" or sub == "right" then
+        PT:SetHUDLayoutMode("side")
+    elseif sub == "top" then
+        PT:SetHUDLayoutMode("top")
+    elseif sub == "layout" then
+        PT:ToggleHUDLayoutMode()
+    elseif sub == "collapse" or sub == "mini" or sub == "compact" then
+        PT:ToggleHUDCollapsed()
+    elseif sub == "hide" then
+        PT:HideHUD()
+    elseif sub == "show" then
+        local db = PT:EnsureDB()
+        db.hud.enabled = true
+        PT:RefreshAllHUDCounters(false)
+        PT:RefreshHUDManager()
     elseif sub == "lock" then
         local db = PT:EnsureDB()
         db.hud.locked = not db.hud.locked
-        PT:RefreshAllHUDCounters()
-        NS:Print("Performance HUD counters " .. (db.hud.locked and "|cfff5a623Locked|r." or "|cff2ecc71Unlocked|r."))
+        PT:RefreshAllHUDCounters(false)
+        PT:RefreshHUDManager()
+        NS:Print("Performance HUD " .. (db.hud.locked and "|cfff5a623Locked|r." or "|cff2ecc71Unlocked|r."))
     elseif sub == "graph" or sub == "chart" then
         PT:ToggleGraphPopup("gold")
     elseif sub == "deep" or sub == "deepdive" then

@@ -352,11 +352,11 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 5484,  spellID = 6414,  reqSkill = 35,  prof = "Cooking", name = "Recipe: Roasted Kodo Meat" },
             },
         },
+        -- ERR-020: Reconciled against live WoW: Forever (1.60.1) Razor Hill vendor state (sells Scorpid Surprise, not Brilliant Smallfish)
         [3172] = {
-            npcID = 3172, name = "Grimtak", zone = "Durotar", subzone = "Razor Hill", x = 51.1, y = 42.6, prof = "Cooking",
+            npcID = 3172, name = "Grimtak", zone = "Durotar", subzone = "Razor Hill", isMajorCity = false, x = 51.1, y = 42.6, prof = "Cooking",
             recipes = {
-                { itemID = 6325,  spellID = 7751,  reqSkill = 1,   prof = "Cooking", name = "Recipe: Brilliant Smallfish" },
-                { itemID = 6328,  spellID = 7753,  reqSkill = 50,  prof = "Cooking", name = "Recipe: Longjaw Mud Snapper" },
+                { itemID = 5483,  spellID = 6412,  reqSkill = 20,  prof = "Cooking", name = "Recipe: Scorpid Surprise", bop = false },
             },
         },
         [3556] = {

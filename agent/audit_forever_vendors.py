@@ -69,6 +69,11 @@ RE_CAPTCHA_MARKER = re.compile(
 AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     # --- Horde Coastal, Isolated & Remote Vendors ---
     {
+        "npcID": 3172, "name": "Grimtak", "faction": "Horde",
+        "zone": "Durotar", "subzone": "Razor Hill", "x": 51.1, "y": 42.6,
+        "requiredItemIDs": [5483],
+    },
+    {
         "npcID": 5748, "name": "Killian Sanatha", "faction": "Horde",
         "zone": "Silverpine Forest", "subzone": "North Tide's Run", "x": 33.0, "y": 17.8,
         "requiredItemIDs": [6328, 6368],
