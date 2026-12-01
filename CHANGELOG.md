@@ -1,3 +1,4 @@
-### v1.60.12-beta.28
-- Added missing isolated Silverpine Forest vendor **Killian Sanatha** (`North Tide's Run`, `33.0, 17.8`) with `Recipe: Longjaw Mud Snapper` and `Recipe: Rainbow Fin Albacore` (`ERR-016`).
-- Completed a full Azeroth & remote-location recipe vendor web-scrape cross-check against **WoW: Forever (`1.60.1`)** sources and reconciled missing off-path vendors across all zones (`FU-030`).
+### v1.60.12-beta.29
+- Expanded bracket **Spec BiS** pop-out list up to 17 gear slots across level ranges sorted from easiest-to-acquire uncollected items at the top down to already-collected items at the bottom while keeping the top 3 easiest uncollected in the default Stat Caps view (`FU-017` / `FU-031`).
+- Hardened the Quick Menu `SetMaxLines` guard in `ProfessionMatrices.lua:4766` (`ERR-017` / `FU-031`).
+- Fixed `Plans: Lionheart Helm` source/zone data using verified **WoW: Forever (`1.60.1`)** sources and resolved bottom row clipping in the Master Profession Completionism Matrix drill-down pane (`ERR-018` / `FU-031`).

@@ -292,7 +292,7 @@ PM.DROP_RECIPES = {
 
     -- Blacksmithing Drops
     { name = "Plans: Arcanite Reaper", prof = "Blacksmithing", reqSkill = 300, itemID = 12821, spellID = 16729, npc = "Bannok Grimaxe (LBRS)", zone = "Burning Steppes", x = 29.4, y = 38.2 },
-    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12696, spellID = 16655, npc = "World Boss / Raid Drop", zone = "Burning Steppes", x = 29.4, y = 38.2 },
+    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12717, npc = "Lv 61+ World Bosses & Raid Elites (Onyxia, Azuregos, Kazzak, MC)", zone = "Azeroth (World / Raid Drop)", note = "Armorsmithing (BS 300) — Rare BoE world/raid drop" },
     { name = "Plans: Titanic Leggings", prof = "Blacksmithing", reqSkill = 300, itemID = 22388, spellID = 27829, npc = "World Drop (Lv 58+)", zone = "Silithus", x = 50.0, y = 50.0 },
     { name = "Plans: Stronghold Gauntlets", prof = "Blacksmithing", reqSkill = 300, itemID = 12695, spellID = 16654, npc = "World Drop (Lv 56+)", zone = "Winterspring", x = 55.0, y = 45.0 },
 
@@ -423,7 +423,7 @@ NS.WORLD_DROP_RECIPES = {
     { name = "Plans: Radiance Breastplate", prof = "Blacksmithing", reqSkill = 270, itemID = 12690, spellID = 16648, levelRange = "Lv 52-58", npc = "World Drop (Lv 52-58 Mobs)", zone = "Western Plaguelands", x = 49.0, y = 55.0, bop = false },
     { name = "Plans: Arcanite Reaper", prof = "Blacksmithing", reqSkill = 300, itemID = 12821, spellID = 16729, levelRange = "Lv 56-60", npc = "Bannok Grimaxe (LBRS)", zone = "Burning Steppes", subzone = "Blackrock Spire", x = 29.4, y = 38.2, bop = false },
     { name = "Plans: Stronghold Gauntlets", prof = "Blacksmithing", reqSkill = 300, itemID = 12695, spellID = 16654, levelRange = "Lv 56-60", npc = "World Drop (Lv 56+ Mobs)", zone = "Winterspring", x = 55.0, y = 45.0, bop = false },
-    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12696, spellID = 16655, levelRange = "Lv 60 World/Raid", npc = "World Drop / Molten Core / Raid", zone = "Burning Steppes", subzone = "Blackrock Mountain", x = 29.4, y = 38.2, bop = false, note = "Iconic Fury/Arms BiS Helm plan" },
+    { name = "Plans: Lionheart Helm", prof = "Blacksmithing", reqSkill = 300, itemID = 12717, levelRange = "Lv 61+ World / Raid", npc = "Lv 61+ World Bosses & Raid Elites (Onyxia, Azuregos, Kazzak, MC)", zone = "Azeroth (World / Raid Drop)", subzone = "Onyxia's Lair / Azshara / Blasted Lands / Molten Core", bop = false, note = "Armorsmithing (BS 300) — Rare BoE world/raid drop (no fixed NPC)" },
     { name = "Plans: Titanic Leggings", prof = "Blacksmithing", reqSkill = 300, itemID = 22388, spellID = 27829, levelRange = "Lv 58-60", npc = "World Drop (Lv 58+ / Raid)", zone = "Silithus", x = 50.0, y = 50.0, bop = false },
 
     -- Cooking World Drops (WoW: Forever 1.60.1)
@@ -1154,6 +1154,12 @@ local function ApplyRowStripeColor(tex, isEven, isHighlight)
     tex:SetColorTexture(c[1], c[2], c[3], c[4])
 end
 
+local function SafeSetMaxLines(obj, maxLines)
+    if type(obj) == "table" and type(obj.SetMaxLines) == "function" then
+        obj:SetMaxLines(tonumber(maxLines) or 1)
+    end
+end
+
 local function FitBtnText(btn, text, pad, autoResize, minW, maxW)
     if type(btn) ~= "table" or not btn.SetText then return end
     local rawLabel = tostring(text or "")
@@ -1179,7 +1185,7 @@ local function FitBtnText(btn, text, pad, autoResize, minW, maxW)
     fs:SetJustifyH("CENTER")
     fs:SetJustifyV("MIDDLE")
     if fs.SetWordWrap then fs:SetWordWrap(false) end
-    if fs.SetMaxLines then fs:SetMaxLines(1) end
+    SafeSetMaxLines(fs, 1)
 
     local sw = 0
     if type(fs.GetUnboundedStringWidth) == "function" then
@@ -1676,7 +1682,7 @@ function PM:RefreshTrainerQuestMatrix()
                     rName:SetWidth(216)
                     rName:SetJustifyH("LEFT")
                     if rName.SetWordWrap then rName:SetWordWrap(false) end
-                    if rName.SetMaxLines then rName:SetMaxLines(1) end
+                    SafeSetMaxLines(rName, 1)
                     row.rName = rName
 
                     local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1691,7 +1697,7 @@ function PM:RefreshTrainerQuestMatrix()
                     rSrc:SetWidth(166)
                     rSrc:SetJustifyH("LEFT")
                     if rSrc.SetWordWrap then rSrc:SetWordWrap(false) end
-                    if rSrc.SetMaxLines then rSrc:SetMaxLines(1) end
+                    SafeSetMaxLines(rSrc, 1)
                     row.rSrc = rSrc
 
                     local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1699,7 +1705,7 @@ function PM:RefreshTrainerQuestMatrix()
                     rZone:SetWidth(136)
                     rZone:SetJustifyH("LEFT")
                     if rZone.SetWordWrap then rZone:SetWordWrap(false) end
-                    if rZone.SetMaxLines then rZone:SetMaxLines(1) end
+                    SafeSetMaxLines(rZone, 1)
                     row.rZone = rZone
 
                     local rStat = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1889,6 +1895,9 @@ function PM:OpenMasterMatrix(initialProfOpt)
                 onThemeChanged = function(frame, _, spec)
                     ApplyStripColor(frame.cpBg, spec)
                     ApplyStripColor(frame.crBg, spec)
+                    if frame.listBox and NS and NS.Theme and type(NS.Theme.ApplySubPanel) == "function" then
+                        pcall(NS.Theme.ApplySubPanel, NS.Theme, frame.listBox, spec)
+                    end
                     if frame:IsShown() then PM:RefreshMasterMatrix() end
                 end,
             })
@@ -2175,14 +2184,39 @@ function PM:OpenMasterMatrix(initialProfOpt)
             f.rosterHeaders[col] = { box = hBox, top = cTop, second = cSec, sub = cSub }
         end
 
-        -- Scroll Frame
-        local scroll = CreateFrame("ScrollFrame", "WOWEngineMasterProfScroll", f, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", colProf, "BOTTOMLEFT", 0, -4)
-        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        -- Framed Scroll Container (ERR-018: prevents drill-down rows & scroll thumb clipping at bottom in both themes)
+        local listBox = CreateFrame("Frame", nil, f, template)
+        listBox:SetPoint("TOPLEFT", colProf, "BOTTOMLEFT", 0, -4)
+        listBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 50)
+        if listBox.SetClipsChildren then pcall(listBox.SetClipsChildren, listBox, true) end
+        if listBox.SetBackdrop then
+            pcall(function()
+                listBox:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                listBox:SetBackdropColor(0.02, 0.06, 0.14, 0.90)
+                listBox:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.45)
+            end)
+        end
+        f.listBox = listBox
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineMasterProfScroll", listBox, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", listBox, "TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -28, 10)
+        scroll:EnableMouseWheel(true)
+        if scroll.SetClipsChildren then pcall(scroll.SetClipsChildren, scroll, true) end
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local cur = self:GetVerticalScroll() or 0
+            local maxR = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+            self:SetVerticalScroll(math.max(0, math.min(maxR, cur - (delta * 81))))
+        end)
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(756, 400)
+        child:SetSize(748, 400)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.summaryRow = nil
@@ -2324,10 +2358,14 @@ function PM:RefreshMasterMatrix()
         if f.prevAltBtn then f.prevAltBtn:Show() end
         if f.nextAltBtn then f.nextAltBtn:Show() end
         if f.pageLbl then f.pageLbl:Show() end
-        if f.scroll then
+        if f.listBox then
+            f.listBox:ClearAllPoints()
+            f.listBox:SetPoint("TOPLEFT", f.colRoster, "BOTTOMLEFT", 0, -4)
+            f.listBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 50)
+        elseif f.scroll then
             f.scroll:ClearAllPoints()
             f.scroll:SetPoint("TOPLEFT", f.colRoster, "BOTTOMLEFT", 0, -4)
-            f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+            f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 50)
         end
     else
         if f.colProf then f.colProf:Show() end
@@ -2335,10 +2373,14 @@ function PM:RefreshMasterMatrix()
         if f.prevAltBtn then f.prevAltBtn:Hide() end
         if f.nextAltBtn then f.nextAltBtn:Hide() end
         if f.pageLbl then f.pageLbl:Hide() end
-        if f.scroll then
+        if f.listBox then
+            f.listBox:ClearAllPoints()
+            f.listBox:SetPoint("TOPLEFT", f.colProf, "BOTTOMLEFT", 0, -4)
+            f.listBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 50)
+        elseif f.scroll then
             f.scroll:ClearAllPoints()
             f.scroll:SetPoint("TOPLEFT", f.colProf, "BOTTOMLEFT", 0, -4)
-            f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+            f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 50)
         end
     end
 
@@ -2741,7 +2783,7 @@ function PM:RefreshMasterMatrix()
                     local dRow = f.drillRows[idx + 1]
                     if not dRow then
                         dRow = CreateFrame("Button", nil, child)
-                        dRow:SetHeight(24)
+                        dRow:SetHeight(26)
                         local bg = dRow:CreateTexture(nil, "BACKGROUND")
                         bg:SetAllPoints(dRow)
                         dRow.bg = bg
@@ -2751,12 +2793,15 @@ function PM:RefreshMasterMatrix()
                         local txt = dRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
                         txt:SetPoint("LEFT", dRow, "LEFT", 12, 0)
                         txt:SetPoint("RIGHT", dRow, "RIGHT", -12, 0)
+                        txt:SetHeight(22)
                         txt:SetJustifyH("LEFT")
+                        txt:SetJustifyV("MIDDLE")
                         if txt.SetWordWrap then txt:SetWordWrap(false) end
-                        if txt.SetMaxLines then txt:SetMaxLines(1) end
+                        SafeSetMaxLines(txt, 1)
                         dRow.txt = txt
                         f.drillRows[idx + 1] = dRow
                     end
+                    dRow:SetHeight(26)
                     dRow:ClearAllPoints()
                     dRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
                     dRow:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
@@ -2793,7 +2838,7 @@ function PM:RefreshMasterMatrix()
                     end)
                     dRow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
                     dRow:Show()
-                    curY = curY + 25
+                    curY = curY + 27
                 end
             end
         end
@@ -3027,7 +3072,7 @@ function PM:RefreshMasterMatrix()
                     txt:SetPoint("RIGHT", dr, "RIGHT", -10, 0)
                     txt:SetJustifyH("LEFT")
                     if txt.SetWordWrap then txt:SetWordWrap(false) end
-                    if txt.SetMaxLines then txt:SetMaxLines(1) end
+                    SafeSetMaxLines(txt, 1)
                     dr.txt = txt
                     f.drillRows[drillSlot] = dr
                 end
@@ -3179,7 +3224,7 @@ function PM:RefreshMasterMatrix()
                     local VRA = NS and NS.VendorRecipeAlert
                     for mIdx, mEntry in ipairs(missingOrder) do
                         local rec = mEntry.rec
-                        local mRow = acquireDrillRow(24)
+                        local mRow = acquireDrillRow(26)
                         if mRow.bg and mRow.bg.SetColorTexture then
                             ApplyRowStripeColor(mRow.bg, mIdx % 2 == 0, false)
                         end
@@ -3213,7 +3258,7 @@ function PM:RefreshMasterMatrix()
                         end)
                         mRow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
                         mRow:Show()
-                        curY = curY + 25
+                        curY = curY + 27
                     end
                 end
             end
@@ -3225,9 +3270,17 @@ function PM:RefreshMasterMatrix()
         f.footTxt:SetText(string.format("|cff00aeff%d Alts|r • Click any row, bar, or alt header to drill & pin", #chars))
     end
 
-    child:SetHeight(math.max(360, curY + 26))
+    local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 360
+    if viewH < 200 then viewH = 360 end
+    child:SetSize(748, math.max(viewH, curY + 34))
     if f.scroll and f.scroll.UpdateScrollChildRect then
         pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+    if f.scroll and f.scroll.GetVerticalScroll and f.scroll.GetVerticalScrollRange and f.scroll.SetVerticalScroll then
+        local maxR = f.scroll:GetVerticalScrollRange() or 0
+        if (f.scroll:GetVerticalScroll() or 0) > maxR then
+            f.scroll:SetVerticalScroll(math.max(0, maxR))
+        end
     end
 end
 
@@ -3526,7 +3579,7 @@ function PM:RefreshReputationMatrix()
                     rName:SetWidth(212)
                     rName:SetJustifyH("LEFT")
                     if rName.SetWordWrap then rName:SetWordWrap(false) end
-                    if rName.SetMaxLines then rName:SetMaxLines(1) end
+                    SafeSetMaxLines(rName, 1)
                     row.rName = rName
 
                     local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -3541,7 +3594,7 @@ function PM:RefreshReputationMatrix()
                     rFac:SetWidth(186)
                     rFac:SetJustifyH("LEFT")
                     if rFac.SetWordWrap then rFac:SetWordWrap(false) end
-                    if rFac.SetMaxLines then rFac:SetMaxLines(1) end
+                    SafeSetMaxLines(rFac, 1)
                     row.rFac = rFac
 
                     local rCost = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -3549,7 +3602,7 @@ function PM:RefreshReputationMatrix()
                     rCost:SetWidth(122)
                     rCost:SetJustifyH("LEFT")
                     if rCost.SetWordWrap then rCost:SetWordWrap(false) end
-                    if rCost.SetMaxLines then rCost:SetMaxLines(1) end
+                    SafeSetMaxLines(rCost, 1)
                     row.rCost = rCost
 
                     local rStat = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4141,7 +4194,7 @@ function PM:RefreshBookMatrix()
                     rName:SetJustifyH("LEFT")
                     rName:SetJustifyV("MIDDLE")
                     if rName.SetWordWrap then rName:SetWordWrap(false) end
-                    if rName.SetMaxLines then rName:SetMaxLines(1) end
+                    SafeSetMaxLines(rName, 1)
                     row.rName = rName
 
                     local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4150,7 +4203,7 @@ function PM:RefreshBookMatrix()
                     rProf:SetJustifyH("LEFT")
                     rProf:SetJustifyV("MIDDLE")
                     if rProf.SetWordWrap then rProf:SetWordWrap(false) end
-                    if rProf.SetMaxLines then rProf:SetMaxLines(1) end
+                    SafeSetMaxLines(rProf, 1)
                     row.rProf = rProf
 
                     local rSrc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4159,7 +4212,7 @@ function PM:RefreshBookMatrix()
                     rSrc:SetJustifyH("LEFT")
                     rSrc:SetJustifyV("MIDDLE")
                     if rSrc.SetWordWrap then rSrc:SetWordWrap(false) end
-                    if rSrc.SetMaxLines then rSrc:SetMaxLines(1) end
+                    SafeSetMaxLines(rSrc, 1)
                     row.rSrc = rSrc
 
                     local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4168,7 +4221,7 @@ function PM:RefreshBookMatrix()
                     rZone:SetJustifyH("LEFT")
                     rZone:SetJustifyV("MIDDLE")
                     if rZone.SetWordWrap then rZone:SetWordWrap(false) end
-                    if rZone.SetMaxLines then rZone:SetMaxLines(1) end
+                    SafeSetMaxLines(rZone, 1)
                     row.rZone = rZone
 
                     local rStat = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4177,7 +4230,7 @@ function PM:RefreshBookMatrix()
                     rStat:SetJustifyH("RIGHT")
                     rStat:SetJustifyV("MIDDLE")
                     if rStat.SetWordWrap then rStat:SetWordWrap(false) end
-                    if rStat.SetMaxLines then rStat:SetMaxLines(1) end
+                    SafeSetMaxLines(rStat, 1)
                     row.rStat = rStat
 
                     row:SetScript("OnEnter", function(self)
@@ -4754,7 +4807,7 @@ function PM:RefreshWorldDropMatrix()
                     rName:SetJustifyH("LEFT")
                     rName:SetJustifyV("MIDDLE")
                     if rName.SetWordWrap then rName:SetWordWrap(false) end
-                    if rName.SetMaxLines then rName:SetMaxLines(1) end
+                    SafeSetMaxLines(rName, 1)
                     row.rName = rName
 
                     local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4763,7 +4816,7 @@ function PM:RefreshWorldDropMatrix()
                     rProf:SetJustifyH("LEFT")
                     rProf:SetJustifyV("MIDDLE")
                     if rProf.SetWordWrap then rProf:SetWordWrap(false) end
-                    if rProf.SetMaxLines then rProf.SetMaxLines(1) end
+                    SafeSetMaxLines(rProf, 1)
                     row.rProf = rProf
 
                     local rLv = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4772,7 +4825,7 @@ function PM:RefreshWorldDropMatrix()
                     rLv:SetJustifyH("LEFT")
                     rLv:SetJustifyV("MIDDLE")
                     if rLv.SetWordWrap then rLv:SetWordWrap(false) end
-                    if rLv.SetMaxLines then rLv:SetMaxLines(1) end
+                    SafeSetMaxLines(rLv, 1)
                     row.rLv = rLv
 
                     local rSrc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4781,7 +4834,7 @@ function PM:RefreshWorldDropMatrix()
                     rSrc:SetJustifyH("LEFT")
                     rSrc:SetJustifyV("MIDDLE")
                     if rSrc.SetWordWrap then rSrc:SetWordWrap(false) end
-                    if rSrc.SetMaxLines then rSrc.SetMaxLines(1) end
+                    SafeSetMaxLines(rSrc, 1)
                     row.rSrc = rSrc
 
                     local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4790,7 +4843,7 @@ function PM:RefreshWorldDropMatrix()
                     rZone:SetJustifyH("LEFT")
                     rZone:SetJustifyV("MIDDLE")
                     if rZone.SetWordWrap then rZone:SetWordWrap(false) end
-                    if rZone.SetMaxLines then rZone:SetMaxLines(1) end
+                    SafeSetMaxLines(rZone, 1)
                     row.rZone = rZone
 
                     local rStat = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4799,7 +4852,7 @@ function PM:RefreshWorldDropMatrix()
                     rStat:SetJustifyH("RIGHT")
                     rStat:SetJustifyV("MIDDLE")
                     if rStat.SetWordWrap then rStat:SetWordWrap(false) end
-                    if rStat.SetMaxLines then rStat:SetMaxLines(1) end
+                    SafeSetMaxLines(rStat, 1)
                     row.rStat = rStat
 
                     row:SetScript("OnEnter", function(self)

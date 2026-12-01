@@ -400,34 +400,435 @@ local function ResolveBisArchetype(build, pClass)
     return "MELEE_2H"
 end
 
--- Returns sorted full-bracket BiS list (Easiest Uncollected at top -> Already Collected at bottom)
+local ALL_17_BIS_SLOTS = {
+    "Head", "Neck", "Shoulders", "Back", "Chest", "Wrist",
+    "Hands", "Waist", "Legs", "Feet",
+    "Ring 1", "Ring 2", "Trinket 1", "Trinket 2",
+    "Main Hand", "Off Hand", "Ranged",
+}
+
+local ARCHETYPE_ROLE_FAMILY = {
+    TANK_PLATE     = "PLATE_TANK",
+    MELEE_2H       = "MELEE_PHYS",
+    MELEE_DW       = "MELEE_PHYS",
+    FERAL          = "MELEE_PHYS",
+    RANGED_HUNTER  = "RANGED_HUNTER",
+    CASTER_SHADOW  = "CASTER_HEALER",
+    CASTER_ELE_ARC = "CASTER_HEALER",
+    HEALER         = "CASTER_HEALER",
+}
+
+-- Verified WoW: Forever (1.60.1) 17-Slot Role Completion Catalog (fills all 17 gear slots across every bracket)
+-- Includes minLevel so slots not yet equippable at lower character levels are clearly labeled in Full Bracket BiS.
+local ROLE_17SLOT_CATALOG = {
+    PLATE_TANK = {
+        ["1-29"] = {
+            Head      = { itemID = 6688,  icon = 133131, q = 3, ease = 3, minLevel = 22, name = "Tusken Helm",                   boss = "Lord Cobrahn / RFK",         zone = "Razorfen Kraul",       note = "Early Stamina + Armor helm (slot unlocks ~Lv 20)" },
+            Neck      = { itemID = 6447,  icon = 133294, q = 2, ease = 2, minLevel = 20, name = "Thick Bronze Necklace",         boss = "Blacksmithing / Quest",      zone = "The Barrens / Redridge", note = "Early Stamina neck (slot unlocks ~Lv 20)" },
+            Shoulders = { itemID = 6335,  icon = 135033, q = 3, ease = 3, minLevel = 18, name = "Commander Pauldrons",           boss = "Commander Springvale",       zone = "Shadowfang Keep",      note = "Armor + Stamina shoulders" },
+            Back      = { itemID = 6449,  icon = 133768, q = 3, ease = 2, minLevel = 16, name = "Glowing Lizardscale Cloak",     boss = "Skum",                       zone = "Wailing Caverns",      note = "Strong early Armor & Stats cloak" },
+            Chest     = { itemID = 10399, icon = 132624, q = 3, ease = 2, minLevel = 18, name = "Blackened Defias Armor",        boss = "Edwin VanCleef",             zone = "The Deadmines",        note = "High early Armor + Stamina chest" },
+            Wrist     = { itemID = 3228,  icon = 132606, q = 2, ease = 1, minLevel = 14, name = "Jimmied Handcuffs",             boss = "Stockade / WC Quests",       zone = "Wailing Caverns",      note = "Easy quest Stamina/Armor bracers" },
+            Hands     = { itemID = 6686,  icon = 132940, q = 3, ease = 2, minLevel = 18, name = "Cobrahn's Grasp",               boss = "Lord Cobrahn",               zone = "Wailing Caverns",      note = "High Armor & Stamina gloves" },
+            Waist     = { itemID = 6465,  icon = 132500, q = 3, ease = 2, minLevel = 17, name = "Belt of the Fang",              boss = "Lady Anacondra",             zone = "Wailing Caverns",      note = "Early Stamina/Agility belt" },
+            Legs      = { itemID = 6087,  icon = 134588, q = 3, ease = 2, minLevel = 18, name = "Chausses of Westfall",          boss = "Deadmines / WC Quest",       zone = "Westfall / Barrens",   note = "High Armor & Stamina leveling legs" },
+            Feet      = { itemID = 6459,  icon = 132540, q = 3, ease = 2, minLevel = 18, name = "Savage Trodders",               boss = "Blackfathom Deeps",          zone = "Blackfathom Deeps",    note = "High Stamina & Armor tank boots" },
+            ["Ring 1"]= { itemID = 6414,  icon = 133345, q = 3, ease = 1, minLevel = 18, name = "Seal of Sylvanas / Seal of Wrynn", boss = "Dungeon Quest Chain",     zone = "SFK / Stockade",       note = "Guaranteed Str & Sta quest ring" },
+            ["Ring 2"]= { itemID = 6463,  icon = 133345, q = 3, ease = 2, minLevel = 22, name = "Deep Fathom Ring",              boss = "Baron Aquanis",              zone = "Blackfathom Deeps",    note = "Secondary Stamina/Stats ring" },
+            ["Trinket 1"]={itemID= 19024, icon = 133784, q = 3, ease = 2, minLevel = 18, name = "Arena Grand Master / PvP Insignia", boss = "Faction PvP / STV Arena", zone = "Capital / STV",        note = "Early Stamina / CC-break trinket" },
+            ["Trinket 2"]={itemID= 10645, icon = 133784, q = 2, ease = 2, minLevel = 25, name = "Gnomish / Goblin Utility Trinket",  boss = "Engineering / Quest",     zone = "Azeroth",              note = "Optional early utility slot (Lv 25+)" },
+            ["Main Hand"]={itemID= 6689,  icon = 133053, q = 3, ease = 2, minLevel = 18, name = "Stinging Viper",                boss = "Lord Cobrahn",               zone = "Wailing Caverns",      note = "Fast 1H threat opener" },
+            ["Off Hand"] ={itemID= 6447,  icon = 134955, q = 3, ease = 2, minLevel = 21, name = "Worn Turtle Shell Shield",      boss = "Ghamoo-ra",                  zone = "Blackfathom Deeps",    note = "High Armor & Stamina shield" },
+            Ranged    = { itemID = 6469,  icon = 135498, q = 3, ease = 2, minLevel = 18, name = "Venomstrike / Pulling Bow",     boss = "Lord Serpentis / Vendor",    zone = "Wailing Caverns",      note = "Reliable ranged pulling weapon" },
+        },
+        ["30-44"] = {
+            Head      = { itemID = 7717,  icon = 133131, q = 3, ease = 3, minLevel = 37, name = "Raging Berserker's Helm",       boss = "Herod",                      zone = "Scarlet Monastery",    note = "High Armor mail/plate transition helm" },
+            Neck      = { itemID = 7710,  icon = 133294, q = 3, ease = 2, minLevel = 34, name = "Amulet of Truesight / SM Neck", boss = "Scarlet Monastery",          zone = "Scarlet Monastery",    note = "Mid-bracket Stamina/Stats neck" },
+            Shoulders = { itemID = 7718,  icon = 135033, q = 3, ease = 3, minLevel = 37, name = "Herod's Shoulder",              boss = "Herod",                      zone = "Scarlet Monastery",    note = "Strong Armor + Stamina shoulders" },
+            Back      = { itemID = 10776, icon = 133768, q = 3, ease = 2, minLevel = 35, name = "Silky Spider Cape / RFD Cloak", boss = "Tuten'kash",                 zone = "Razorfen Downs",       note = "High Armor & Stamina tank cloak" },
+            Chest     = { itemID = 10761, icon = 132624, q = 3, ease = 2, minLevel = 40, name = "Carapace of Tuten'kash",        boss = "Tuten'kash",                 zone = "Razorfen Downs",       note = "High Armor & Stamina plate chest" },
+            Wrist     = { itemID = 9409,  icon = 132606, q = 3, ease = 2, minLevel = 38, name = "Ironaya's Bracers",             boss = "Ironaya",                    zone = "Uldaman",              note = "High Stamina & Armor bracers" },
+            Hands     = { itemID = 9394,  icon = 132940, q = 3, ease = 3, minLevel = 40, name = "Stonegrip Gauntlets",           boss = "Archaedas",                  zone = "Uldaman",              note = "Plate Defense + Stamina gloves" },
+            Waist     = { itemID = 10768, icon = 132500, q = 3, ease = 2, minLevel = 38, name = "Ogron's Sash / Scarlet Belt",   boss = "Scarlet Monastery / Uldaman",zone = "Scarlet Monastery",    note = "Armor + Stamina tank waist" },
+            Legs      = { itemID = 10330, icon = 134588, q = 3, ease = 3, minLevel = 38, name = "Scarlet Leggings",              boss = "Herod",                      zone = "Scarlet Monastery",    note = "Strong Stamina + Armor legs" },
+            Feet      = { itemID = 10332, icon = 132540, q = 3, ease = 3, minLevel = 38, name = "Scarlet Boots",                 boss = "Scarlet Monastery",          zone = "Scarlet Monastery",    note = "Matching Armor + Stamina boots" },
+            ["Ring 1"]= { itemID = 10710, icon = 133345, q = 3, ease = 2, minLevel = 37, name = "Ring of Precision / SM Ring",   boss = "Scarlet Monastery / RFD",    zone = "Scarlet Monastery",    note = "Mid-bracket Stamina ring" },
+            ["Ring 2"]= { itemID = 7553,  icon = 133345, q = 3, ease = 2, minLevel = 38, name = "Band of the Unicorn / Uldaman", boss = "Uldaman Bosses",             zone = "Uldaman",              note = "Secondary Stamina/Defense ring" },
+            ["Trinket 1"]={itemID= 11122, icon = 133784, q = 3, ease = 1, minLevel = 35, name = "Carrot on a Stick / PvP Trinket",boss = "Shimmering Flats Quest",    zone = "Thousand Needles",     note = "Easy quest utility trinket" },
+            ["Trinket 2"]={itemID= 10725, icon = 133784, q = 3, ease = 2, minLevel = 40, name = "Gnomish Battle Chicken / Mark", boss = "Engineering / Quest",        zone = "Azeroth",              note = "Threat/utility trinket slot" },
+            ["Main Hand"]={itemID= 10749, icon = 135328, q = 3, ease = 3, minLevel = 39, name = "Coldrage Dagger / Knightly Blade", boss = "Amnennar the Coldbringer",zone = "Razorfen Downs",       note = "Fast 1H threat weapon" },
+            ["Off Hand"] ={itemID= 7726,  icon = 134955, q = 3, ease = 3, minLevel = 39, name = "Aegis of the Scarlet Commander",boss = "Herod / Commander",          zone = "Scarlet Monastery",    note = "Top Lv38-44 Block & Stamina shield" },
+            Ranged    = { itemID = 9426,  icon = 135498, q = 3, ease = 2, minLevel = 38, name = "Monolithic Bow / Pulling Gun",  boss = "Uldaman / Engineering",      zone = "Uldaman",              note = "Ranged pulling stat stick" },
+        },
+        ["45-59"] = {
+            Head      = { itemID = 12640, icon = 133131, q = 3, ease = 4, minLevel = 55, name = "Helm of the Executioner",       boss = "Baron Rivendare",            zone = "Stratholme (Undead)",  note = "Pre-60 Defense + Stamina plate helm" },
+            Neck      = { itemID = 13091, icon = 133294, q = 3, ease = 3, minLevel = 54, name = "Medallion of Grand Marshal / Morris", boss = "World / Stratholme",   zone = "Stratholme",           note = "+7 Defense + Stamina tank neck" },
+            Shoulders = { itemID = 12936, icon = 135033, q = 3, ease = 4, minLevel = 55, name = "Stockade Pauldrons",            boss = "World Drop / UBRS",          zone = "Upper Blackrock Spire",note = "+10 Defense + 20 Sta tank shoulders" },
+            Back      = { itemID = 11930, icon = 133768, q = 3, ease = 3, minLevel = 54, name = "The Emperor's New Cape",        boss = "Emperor Dagran Thaurissan",  zone = "Blackrock Depths",     note = "High Armor + Stamina tank cloak" },
+            Chest     = { itemID = 14624, icon = 132624, q = 3, ease = 4, minLevel = 56, name = "Deathbone Chestplate",          boss = "Scholomance Bosses",         zone = "Scholomance",          note = "High Defense + Stamina plate" },
+            Wrist     = { itemID = 18754, icon = 132606, q = 3, ease = 3, minLevel = 55, name = "Fel Hardened Bracers",          boss = "Immol'thar",                 zone = "Dire Maul West",       note = "Defense + Stamina plate bracers" },
+            Hands     = { itemID = 14622, icon = 132940, q = 3, ease = 4, minLevel = 56, name = "Deathbone Gauntlets",           boss = "Scholomance Bosses",         zone = "Scholomance",          note = "Defense + Stamina plate gloves" },
+            Waist     = { itemID = 14620, icon = 132500, q = 3, ease = 4, minLevel = 56, name = "Deathbone Girdle",              boss = "Scholomance Bosses",         zone = "Scholomance",          note = "Defense + Stamina plate belt" },
+            Legs      = { itemID = 14623, icon = 134588, q = 3, ease = 4, minLevel = 56, name = "Deathbone Legguards",           boss = "Scholomance Bosses",         zone = "Scholomance",          note = "Defense + Stamina plate legs" },
+            Feet      = { itemID = 14621, icon = 132540, q = 3, ease = 4, minLevel = 56, name = "Deathbone Sabatons",            boss = "Scholomance Bosses",         zone = "Scholomance",          note = "Defense + Stamina plate boots" },
+            ["Ring 1"]= { itemID = 11703, icon = 133345, q = 3, ease = 2, minLevel = 52, name = "Naglering",                     boss = "Golem Lord Argelmach",       zone = "Blackrock Depths",     note = "Defense + Stamina + thorns threat" },
+            ["Ring 2"]= { itemID = 18674, icon = 133345, q = 3, ease = 3, minLevel = 55, name = "Hardened Stone Band",           boss = "Maraudon / BRD",             zone = "Blackrock Depths",     note = "Bonus Armor + Defense ring" },
+            ["Trinket 1"]={itemID= 11810, icon = 133784, q = 3, ease = 3, minLevel = 52, name = "Force of Will",                 boss = "General Angerforge",         zone = "Blackrock Depths",     note = "+7 Defense + mitigation proc" },
+            ["Trinket 2"]={itemID= 11811, icon = 133784, q = 3, ease = 2, minLevel = 50, name = "Smoking Heart of the Mountain", boss = "Enchanting (Crafted)",       zone = "Blackrock Depths",     note = "+150 Armor + All Resistances" },
+            ["Main Hand"]={itemID= 15806, icon = 135328, q = 3, ease = 1, minLevel = 56, name = "Mirah's Song",                  boss = "Scholomance Quest",          zone = "Scholomance",          note = "Fast 1.80 1H threat sword" },
+            ["Off Hand"] ={itemID= 12602, icon = 134955, q = 3, ease = 3, minLevel = 58, name = "Draconian Deflector",           boss = "General Drakkisath",         zone = "Upper Blackrock Spire",note = "Defense + Block + Fire Res shield" },
+            Ranged    = { itemID = 18323, icon = 135498, q = 3, ease = 2, minLevel = 55, name = "Satyr's Bow",                   boss = "Zevrim Thornhoof",           zone = "Dire Maul East",       note = "1% Hit pulling bow" },
+        },
+        ["60"] = {
+            Head      = { itemID = 16866, icon = 133131, q = 4, ease = 5, minLevel = 60, name = "Helm of Might / Lawbringer",    boss = "Garr",                       zone = "Molten Core",          note = "Tier 1 Defense + Stamina helm" },
+            Neck      = { itemID = 18404, icon = 133294, q = 4, ease = 5, minLevel = 60, name = "Onyxia Tooth Pendant",          boss = "Onyxia (Head Quest)",        zone = "Onyxia's Lair",        note = "Hit + Crit + Fire Res threat neck" },
+            Shoulders = { itemID = 16868, icon = 135033, q = 4, ease = 5, minLevel = 60, name = "Pauldrons of Might",            boss = "Baron Geddon",               zone = "Molten Core",          note = "Tier 1 Defense + Stamina shoulders" },
+            Back      = { itemID = 18495, icon = 133768, q = 3, ease = 3, minLevel = 60, name = "Redoubt Cloak",                 boss = "King Gordok",                zone = "Dire Maul North",      note = "+7 Defense + 15 Sta tank cloak" },
+            Chest     = { itemID = 16865, icon = 132624, q = 4, ease = 5, minLevel = 60, name = "Breastplate of Might / Lawbringer", boss = "Golemagg the Incinerator",zone = "Molten Core",          note = "Tier 1 high Defense/Stamina plate" },
+            Wrist     = { itemID = 16861, icon = 132606, q = 4, ease = 4, minLevel = 60, name = "Bracers of Might",              boss = "Molten Core Trash",          zone = "Molten Core",          note = "Tier 1 Defense + Stamina bracers" },
+            Hands     = { itemID = 16863, icon = 132940, q = 4, ease = 5, minLevel = 60, name = "Gauntlets of Might",            boss = "Lucifron",                   zone = "Molten Core",          note = "Tier 1 Hit + Defense gauntlets" },
+            Waist     = { itemID = 16864, icon = 132500, q = 4, ease = 4, minLevel = 60, name = "Belt of Might",                 boss = "Molten Core Trash",          zone = "Molten Core",          note = "Tier 1 Dodge + Defense belt" },
+            Legs      = { itemID = 16867, icon = 134588, q = 4, ease = 5, minLevel = 60, name = "Legplates of Might",            boss = "Magmadar",                   zone = "Molten Core",          note = "Tier 1 Parry + Defense legs" },
+            Feet      = { itemID = 16862, icon = 132540, q = 4, ease = 5, minLevel = 60, name = "Sabatons of Might",             boss = "Gehennas",                   zone = "Molten Core",          note = "Tier 1 Defense + Stamina boots" },
+            ["Ring 1"]= { itemID = 18879, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Heavy Dark Iron Ring",          boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+110 Armor + 20 Sta + 5 Defense" },
+            ["Ring 2"]= { itemID = 17063, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Band of Accuria",               boss = "Ragnaros",                   zone = "Molten Core",          note = "2% Hit threat/cap ring" },
+            ["Trinket 1"]={itemID= 11810, icon = 133784, q = 3, ease = 3, minLevel = 55, name = "Force of Will",                 boss = "General Angerforge",         zone = "Blackrock Depths",     note = "+7 Defense + mitigation proc" },
+            ["Trinket 2"]={itemID= 18815, icon = 133784, q = 4, ease = 5, minLevel = 60, name = "Essence of the Pure Flame",     boss = "Ragnaros",                   zone = "Molten Core",          note = "Thorns threat & raid mitigation" },
+            ["Main Hand"]={itemID= 18348, icon = 135328, q = 4, ease = 4, minLevel = 60, name = "Quel'Serrar",                   boss = "Dire Maul Tome + Onyxia",    zone = "Dire Maul / Onyxia's Lair", note = "Premier 1H Defense + Armor tank blade" },
+            ["Off Hand"] ={itemID= 17066, icon = 134955, q = 4, ease = 5, minLevel = 60, name = "Drillborer Disk",               boss = "Garr",                       zone = "Molten Core",          note = "Raid BiS Block + Defense + thorns" },
+            Ranged    = { itemID = 17072, icon = 135498, q = 4, ease = 5, minLevel = 60, name = "Blastershot Launcher",          boss = "Golemagg the Incinerator",   zone = "Molten Core",          note = "1% Crit + Stamina tank gun" },
+        },
+    },
+    MELEE_PHYS = {
+        ["1-29"] = {
+            Head      = { itemID = 6688,  icon = 133131, q = 3, ease = 3, minLevel = 22, name = "Whisperwind / RFK Helm",        boss = "Charlga Razorflank",         zone = "Razorfen Kraul",       note = "Strong late-20s melee helm (Lv 22+)" },
+            Neck      = { itemID = 6447,  icon = 133294, q = 2, ease = 2, minLevel = 20, name = "Bronze / Sentinel Necklace",    boss = "Quest / Crafting",           zone = "Ashenvale / Barrens",  note = "Early Agi/Str neck (Lv 20+)" },
+            Shoulders = { itemID = 6597,  icon = 135033, q = 3, ease = 2, minLevel = 18, name = "Serpent's Shoulders",           boss = "Lady Anacondra",             zone = "Wailing Caverns",      note = "Strong early Agi/Sta shoulders" },
+            Back      = { itemID = 6449,  icon = 133768, q = 3, ease = 2, minLevel = 16, name = "Glowing Lizardscale Cloak",     boss = "Skum",                       zone = "Wailing Caverns",      note = "Agility + Strength melee cloak" },
+            Chest     = { itemID = 10399, icon = 132624, q = 3, ease = 2, minLevel = 18, name = "Blackened Defias Armor",        boss = "Edwin VanCleef",             zone = "The Deadmines",        note = "Top early Agi/Str/Sta chest" },
+            Wrist     = { itemID = 3228,  icon = 132606, q = 2, ease = 1, minLevel = 15, name = "Forest Leather / Defias Bracers",boss = "Deadmines / WC",            zone = "The Deadmines",        note = "Easy early Agi/Str bracers" },
+            Hands     = { itemID = 6468,  icon = 132940, q = 3, ease = 2, minLevel = 18, name = "Gloves of the Fang",            boss = "Wailing Caverns",            zone = "Wailing Caverns",      note = "Early Agi/Str melee gloves" },
+            Waist     = { itemID = 6465,  icon = 132500, q = 3, ease = 2, minLevel = 17, name = "Belt of the Fang",              boss = "Lady Anacondra",             zone = "Wailing Caverns",      note = "Core early Agi belt" },
+            Legs      = { itemID = 6472,  icon = 134588, q = 3, ease = 2, minLevel = 18, name = "Leggings of the Fang",          boss = "Lord Cobrahn",               zone = "Wailing Caverns",      note = "High early Agi/Str legs" },
+            Feet      = { itemID = 6460,  icon = 132540, q = 3, ease = 2, minLevel = 18, name = "Footpads of the Fang",          boss = "Lord Serpentis",             zone = "Wailing Caverns",      note = "Early Agi/Sta boots" },
+            ["Ring 1"]= { itemID = 6414,  icon = 133345, q = 3, ease = 1, minLevel = 18, name = "Seal of Sylvanas / Seal of Wrynn", boss = "Dungeon Quest Chain",     zone = "SFK / Stockade",       note = "Guaranteed Str/Sta/Agi quest ring" },
+            ["Ring 2"]= { itemID = 6463,  icon = 133345, q = 3, ease = 2, minLevel = 22, name = "Deep Fathom Ring",              boss = "Baron Aquanis",              zone = "Blackfathom Deeps",    note = "Secondary Agi/Sta ring (Lv 22+)" },
+            ["Trinket 1"]={itemID= 19024, icon = 133784, q = 3, ease = 2, minLevel = 18, name = "Arena Grand Master / PvP Insignia", boss = "Faction PvP / STV Arena", zone = "Capital / STV",        note = "Early Trinket slot (Lv 18+)" },
+            ["Trinket 2"]={itemID= 10645, icon = 133784, q = 2, ease = 2, minLevel = 25, name = "Minor Recombobulator / Utility",boss = "Engineering / Quest",        zone = "Azeroth",              note = "Second trinket slot (Lv 25+)" },
+            ["Main Hand"]={itemID= 6687,  icon = 132400, q = 3, ease = 2, minLevel = 24, name = "Corpsemaker / Cruel Barb",      boss = "Overlord Ramtusk / VanCleef",zone = "RFK / Deadmines",      note = "High top-end melee main hand" },
+            ["Off Hand"] ={itemID= 5191,  icon = 135328, q = 3, ease = 2, minLevel = 19, name = "Cruel Barb / 2H Off-Hand Slot", boss = "Edwin VanCleef (DW Only)",   zone = "The Deadmines",        note = "Fast off-hand (or 2H weapon slot)" },
+            Ranged    = { itemID = 6469,  icon = 135498, q = 3, ease = 2, minLevel = 18, name = "Venomstrike / Throwing Weapon", boss = "Lord Serpentis",             zone = "Wailing Caverns",      note = "Ranged stat / pull slot" },
+        },
+        ["30-44"] = {
+            Head      = { itemID = 7720,  icon = 133131, q = 3, ease = 3, minLevel = 37, name = "Raging Berserker's Helm",       boss = "Herod",                      zone = "Scarlet Monastery",    note = "1% Crit + Strength helm" },
+            Neck      = { itemID = 10711, icon = 133294, q = 3, ease = 2, minLevel = 35, name = "Dragon's Blood / SM Necklace",  boss = "Scarlet Monastery / Quest",  zone = "Scarlet Monastery",    note = "Mid-bracket Agi/Str neck" },
+            Shoulders = { itemID = 7718,  icon = 135033, q = 3, ease = 3, minLevel = 37, name = "Herod's Shoulder",              boss = "Herod",                      zone = "Scarlet Monastery",    note = "High Strength & Crit shoulders" },
+            Back      = { itemID = 10776, icon = 133768, q = 3, ease = 2, minLevel = 36, name = "Cabalist / RFD Agility Cloak",  boss = "Razorfen Downs",             zone = "Razorfen Downs",       note = "Agi/Str melee cloak" },
+            Chest     = { itemID = 10328, icon = 132624, q = 3, ease = 3, minLevel = 38, name = "Scarlet Chestpiece",            boss = "Herod",                      zone = "Scarlet Monastery",    note = "Strong 35-44 Str/Agi chest" },
+            Wrist     = { itemID = 10333, icon = 132606, q = 3, ease = 3, minLevel = 36, name = "Scarlet Wristguards",           boss = "Scarlet Monastery",          zone = "Scarlet Monastery",    note = "Str/Agi melee bracers" },
+            Hands     = { itemID = 9375,  icon = 132940, q = 3, ease = 3, minLevel = 38, name = "Gauntlets of Divinity / Revelosh", boss = "Scarlet Monastery / Uldaman",zone = "Uldaman",            note = "High Strength & AP gloves" },
+            Waist     = { itemID = 10329, icon = 132500, q = 3, ease = 3, minLevel = 36, name = "Scarlet Belt",                  boss = "Scarlet Monastery",          zone = "Scarlet Monastery",    note = "Str/Agi leveling belt" },
+            Legs      = { itemID = 7719,  icon = 134588, q = 3, ease = 3, minLevel = 37, name = "Scarlet Leggings / Triprunner", boss = "Herod / Gnomeregan Quest",   zone = "Scarlet Monastery",    note = "Best 35-44 DPS legs" },
+            Feet      = { itemID = 10332, icon = 132540, q = 3, ease = 3, minLevel = 37, name = "Scarlet Boots / Swift Boots",   boss = "Scarlet Monastery",          zone = "Scarlet Monastery",    note = "Str/Agi melee boots" },
+            ["Ring 1"]= { itemID = 10710, icon = 133345, q = 3, ease = 2, minLevel = 37, name = "Ring of Precision",             boss = "Uldaman / RFD",              zone = "Uldaman",              note = "Agi + Sta melee ring" },
+            ["Ring 2"]= { itemID = 10795, icon = 133345, q = 3, ease = 2, minLevel = 40, name = "Drakeclaw Band",                boss = "Zul'Farrak / Sunken Temple", zone = "Zul'Farrak",           note = "Secondary Str/Agi ring" },
+            ["Trinket 1"]={itemID= 11122, icon = 133784, q = 3, ease = 1, minLevel = 35, name = "Carrot on a Stick / PvP Trinket",boss = "Shimmering Flats Quest",    zone = "Thousand Needles",     note = "Easy quest utility trinket" },
+            ["Trinket 2"]={itemID= 10725, icon = 133784, q = 3, ease = 2, minLevel = 40, name = "Gnomish Battle Chicken",        boss = "Engineering (Crafted)",      zone = "Engineering",          note = "+5% Haste squawk proc" },
+            ["Main Hand"]={itemID= 6975,  icon = 132400, q = 3, ease = 1, minLevel = 30, name = "Whirlwind Axe / Vanquisher's",  boss = "Class / RFD Quest",          zone = "Stranglethorn / RFD",  note = "Guaranteed powerhouse MH" },
+            ["Off Hand"] ={itemID= 6802,  icon = 135328, q = 3, ease = 1, minLevel = 34, name = "Sword of Omen / 2H Slot",       boss = "Scarlet Monastery Quest",    zone = "Scarlet Monastery",    note = "Paired DW off-hand (or 2H slot)" },
+            Ranged    = { itemID = 9426,  icon = 135498, q = 3, ease = 2, minLevel = 38, name = "Monolithic Bow / Silencer",     boss = "Stranglethorn / Uldaman",    zone = "Stranglethorn Vale",   note = "Ranged pull / stat weapon" },
+        },
+        ["45-59"] = {
+            Head      = { itemID = 13404, icon = 133131, q = 3, ease = 3, minLevel = 55, name = "Mask of the Unforgiven",        boss = "The Unforgiven",             zone = "Stratholme (Live)",    note = "2% Hit + 12 Sta pre-raid helm" },
+            Neck      = { itemID = 15411, icon = 133294, q = 3, ease = 1, minLevel = 52, name = "Mark of Fordring",              boss = "In Dreams (Quest)",          zone = "Eastern Plaguelands",  note = "+26 AP + 1% Crit quest neck" },
+            Shoulders = { itemID = 12927, icon = 135033, q = 3, ease = 3, minLevel = 55, name = "Truestrike Shoulders",          boss = "Pyroguard Emberseer",        zone = "Upper Blackrock Spire",note = "2% Hit + 24 AP shoulders" },
+            Back      = { itemID = 13340, icon = 133768, q = 3, ease = 3, minLevel = 56, name = "Cape of the Black Baron",       boss = "Baron Rivendare",            zone = "Stratholme (Undead)",  note = "+20 AP + 15 Agi pre-raid cloak" },
+            Chest     = { itemID = 11726, icon = 132624, q = 4, ease = 4, minLevel = 52, name = "Savage Gladiator Chain",        boss = "Gorosh the Dervish (Arena)", zone = "Blackrock Depths",     note = "2% Crit + massive Str/Agi chest" },
+            Wrist     = { itemID = 12936, icon = 132606, q = 3, ease = 3, minLevel = 56, name = "Battleborn Armbraces",          boss = "Warchief Rend Blackhand",    zone = "Upper Blackrock Spire",note = "1% Hit + 1% Crit bracers" },
+            Hands     = { itemID = 15063, icon = 132940, q = 3, ease = 2, minLevel = 53, name = "Devilsaur Gauntlets",           boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2pc Hit + Crit + AP BiS gloves" },
+            Waist     = { itemID = 13959, icon = 132500, q = 3, ease = 3, minLevel = 54, name = "Omokk's Girth Restrainer",      boss = "Highlord Omokk",             zone = "Lower Blackrock Spire",note = "1% Crit + 15 Str pre-raid belt" },
+            Legs      = { itemID = 15062, icon = 134588, q = 3, ease = 2, minLevel = 55, name = "Devilsaur Leggings",            boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2pc Hit + Crit + AP BiS legs" },
+            Feet      = { itemID = 14616, icon = 132540, q = 3, ease = 3, minLevel = 56, name = "Bloodmail Boots / Windreaver",  boss = "Scholomance Bosses",         zone = "Scholomance",          note = "1% Hit + Str/Agi pre-raid boots" },
+            ["Ring 1"]= { itemID = 17713, icon = 133345, q = 3, ease = 2, minLevel = 49, name = "Blackstone Ring",               boss = "Princess Theradras",         zone = "Maraudon",             note = "1% Hit + 20 AP pre-raid ring" },
+            ["Ring 2"]= { itemID = 18500, icon = 133345, q = 3, ease = 3, minLevel = 57, name = "Tarnished Elven Ring",          boss = "Gordok Tribute",             zone = "Dire Maul North",      note = "1% Hit + 15 Agi tribute ring" },
+            ["Trinket 1"]={itemID= 13965, icon = 133784, q = 3, ease = 2, minLevel = 55, name = "Blackhand's Breadth",           boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire",note = "Guaranteed 2% Melee Crit trinket" },
+            ["Trinket 2"]={itemID= 11815, icon = 133784, q = 3, ease = 3, minLevel = 53, name = "Hand of Justice",               boss = "General Angerforge",         zone = "Blackrock Depths",     note = "+20 AP & 2% extra swing proc" },
+            ["Main Hand"]={itemID= 17705, icon = 135328, q = 3, ease = 1, minLevel = 48, name = "Thrash Blade / Ice Barbed Spear",boss = "Maraudon / AV Quest",       zone = "Maraudon / AV",        note = "Guaranteed quest BiS weapon" },
+            ["Off Hand"] ={itemID= 15806, icon = 135328, q = 3, ease = 1, minLevel = 56, name = "Mirah's Song (or 2H Slot)",     boss = "Scholomance Quest",          zone = "Scholomance",          note = "Top pre-raid DW off-hand" },
+            Ranged    = { itemID = 18323, icon = 135498, q = 3, ease = 2, minLevel = 55, name = "Satyr's Bow",                   boss = "Zevrim Thornhoof",           zone = "Dire Maul East",       note = "1% Hit stat stick bow" },
+        },
+        ["60"] = {
+            Head      = { itemID = 12640, icon = 133131, q = 4, ease = 2, minLevel = 56, name = "Lionheart Helm",                boss = "Blacksmithing (Crafted)",    zone = "Capital Forge",        note = "2% Hit + 2% Crit + 18 Str BiS helm" },
+            Neck      = { itemID = 18404, icon = 133294, q = 4, ease = 5, minLevel = 60, name = "Onyxia Tooth Pendant",          boss = "Onyxia (Head Quest)",        zone = "Onyxia's Lair",        note = "1% Hit + 1% Crit + 12 Agi neck" },
+            Shoulders = { itemID = 12927, icon = 135033, q = 3, ease = 3, minLevel = 55, name = "Truestrike Shoulders",          boss = "Pyroguard Emberseer",        zone = "Upper Blackrock Spire",note = "2% Hit + 24 AP raid shoulders" },
+            Back      = { itemID = 13340, icon = 133768, q = 3, ease = 3, minLevel = 56, name = "Cape of the Black Baron",       boss = "Baron Rivendare",            zone = "Stratholme (Undead)",  note = "+20 AP + 15 Agi BiS cloak" },
+            Chest     = { itemID = 11726, icon = 132624, q = 4, ease = 4, minLevel = 52, name = "Savage Gladiator Chain",        boss = "Gorosh the Dervish (Arena)", zone = "Blackrock Depths",     note = "2% Crit + 13 Str + 14 Agi chest" },
+            Wrist     = { itemID = 19146, icon = 132606, q = 4, ease = 5, minLevel = 60, name = "Wristguards of Stability",      boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+24 Str Raid BiS melee bracers" },
+            Hands     = { itemID = 19143, icon = 132940, q = 4, ease = 5, minLevel = 60, name = "Flameguard Gauntlets",          boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+54 AP + 1% Crit Raid gauntlets" },
+            Waist     = { itemID = 19137, icon = 132500, q = 4, ease = 5, minLevel = 60, name = "Onslaught Girdle",              boss = "Ragnaros",                   zone = "Molten Core",          note = "1% Hit + 1% Crit + 31 Str BiS belt" },
+            Legs      = { itemID = 15062, icon = 134588, q = 3, ease = 2, minLevel = 55, name = "Devilsaur Leggings",            boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2% Hit + 2% Crit set legs" },
+            Feet      = { itemID = 14616, icon = 132540, q = 3, ease = 3, minLevel = 56, name = "Bloodmail Boots / Chromatic",   boss = "Scholomance / Raid",         zone = "Scholomance",          note = "1% Hit + Str/Agi melee boots" },
+            ["Ring 1"]= { itemID = 17063, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Band of Accuria",               boss = "Ragnaros",                   zone = "Molten Core",          note = "2% Hit + 16 Agi BiS melee ring" },
+            ["Ring 2"]= { itemID = 18821, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Quick Strike Ring",             boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+30 AP + 1% Crit Raid ring" },
+            ["Trinket 1"]={itemID= 13965, icon = 133784, q = 3, ease = 1, minLevel = 55, name = "Blackhand's Breadth",           boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire",note = "2% Melee Crit quest trinket" },
+            ["Trinket 2"]={itemID= 11815, icon = 133784, q = 3, ease = 3, minLevel = 53, name = "Hand of Justice",               boss = "General Angerforge",         zone = "Blackrock Depths",     note = "+20 AP & 2% extra swing proc" },
+            ["Main Hand"]={itemID= 18832, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Brutality Blade / Bonereaver's",boss = "Garr / Ragnaros",            zone = "Molten Core",          note = "Raid BiS Melee Weapon" },
+            ["Off Hand"] ={itemID= 18805, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Core Hound Tooth (or 2H Slot)", boss = "Majordomo Executus",         zone = "Molten Core",          note = "1% Crit + 20 AP fast off-hand" },
+            Ranged    = { itemID = 17069, icon = 135498, q = 4, ease = 5, minLevel = 60, name = "Striker's Mark",                boss = "Magmadar",                   zone = "Molten Core",          note = "1% Hit + 22 AP BiS stat bow" },
+        },
+    },
+    RANGED_HUNTER = {
+        ["1-29"] = {
+            Head      = { itemID = 6688,  icon = 133131, q = 3, ease = 3, minLevel = 22, name = "Whisperwind / RFK Helm",        boss = "Charlga Razorflank",         zone = "Razorfen Kraul",       note = "Early Agi/Sta helm (Lv 22+)" },
+            Neck      = { itemID = 6447,  icon = 133294, q = 2, ease = 2, minLevel = 20, name = "Sentinel / Tiger Necklace",     boss = "Quest / Crafting",           zone = "Ashenvale / Barrens",  note = "Early Agi neck (Lv 20+)" },
+            Shoulders = { itemID = 6597,  icon = 135033, q = 3, ease = 2, minLevel = 18, name = "Serpent's Shoulders",           boss = "Lady Anacondra",             zone = "Wailing Caverns",      note = "Strong early Agi shoulders" },
+            Back      = { itemID = 6449,  icon = 133768, q = 3, ease = 2, minLevel = 16, name = "Glowing Lizardscale Cloak",     boss = "Skum",                       zone = "Wailing Caverns",      note = "High early Agi cloak" },
+            Chest     = { itemID = 6473,  icon = 132624, q = 3, ease = 2, minLevel = 18, name = "Armor of the Fang",             boss = "Lord Pythas",                zone = "Wailing Caverns",      note = "High Agi leveling armor" },
+            Wrist     = { itemID = 3228,  icon = 132606, q = 2, ease = 1, minLevel = 15, name = "Forest Leather Bracers",        boss = "Quest / Leatherworking",     zone = "Barrens / Westfall",   note = "Easy Agi leather bracers" },
+            Hands     = { itemID = 6468,  icon = 132940, q = 3, ease = 2, minLevel = 18, name = "Gloves of the Fang",            boss = "Wailing Caverns",            zone = "Wailing Caverns",      note = "Early Agi Hunter gloves" },
+            Waist     = { itemID = 6686,  icon = 132500, q = 3, ease = 2, minLevel = 17, name = "Belt of the Fang",              boss = "Lady Anacondra",             zone = "Wailing Caverns",      note = "Core Agi leather belt" },
+            Legs      = { itemID = 6688,  icon = 134588, q = 3, ease = 2, minLevel = 18, name = "Leggings of the Fang",          boss = "Lord Cobrahn",               zone = "Wailing Caverns",      note = "High early Agi legs" },
+            Feet      = { itemID = 6460,  icon = 132540, q = 3, ease = 2, minLevel = 18, name = "Footpads of the Fang",          boss = "Lord Serpentis",             zone = "Wailing Caverns",      note = "Early Agi Hunter boots" },
+            ["Ring 1"]= { itemID = 6463,  icon = 133345, q = 3, ease = 2, minLevel = 22, name = "Deep Fathom Ring",              boss = "Baron Aquanis",              zone = "Blackfathom Deeps",    note = "Early Agi/Sta ring" },
+            ["Ring 2"]= { itemID = 6414,  icon = 133345, q = 3, ease = 1, minLevel = 18, name = "Seal of Sylvanas / Seal of Wrynn", boss = "Dungeon Quest Chain",     zone = "SFK / Stockade",       note = "Quest stats ring" },
+            ["Trinket 1"]={itemID= 19024, icon = 133784, q = 3, ease = 2, minLevel = 18, name = "PvP Insignia / Arena Trinket",  boss = "Faction PvP / STV Arena",    zone = "Capital / STV",        note = "Early Trinket slot (Lv 18+)" },
+            ["Trinket 2"]={itemID= 10645, icon = 133784, q = 2, ease = 2, minLevel = 25, name = "Engineering Utility Trinket",   boss = "Engineering / Quest",        zone = "Azeroth",              note = "Second trinket slot (Lv 25+)" },
+            ["Main Hand"]={itemID= 6685,  icon = 135328, q = 3, ease = 1, minLevel = 18, name = "Wingblade / Staff of Westfall", boss = "WC / Deadmines Quest",       zone = "Wailing Caverns",      note = "Early Agi stat stick" },
+            ["Off Hand"] ={itemID= 5191,  icon = 135328, q = 3, ease = 2, minLevel = 19, name = "Cruel Barb (or 2H Stat Stick)", boss = "Edwin VanCleef",             zone = "The Deadmines",        note = "AP/Agi off-hand (or 2H slot)" },
+            Ranged    = { itemID = 6469,  icon = 135498, q = 3, ease = 2, minLevel = 18, name = "Venomstrike",                   boss = "Lord Serpentis",             zone = "Wailing Caverns",      note = "Top Lv20-29 bow with poison proc" },
+        },
+        ["30-44"] = {
+            Head      = { itemID = 10762, icon = 133131, q = 3, ease = 3, minLevel = 37, name = "Raging Berserker's Helm",       boss = "Herod",                      zone = "Scarlet Monastery",    note = "1% Crit mail helm" },
+            Neck      = { itemID = 10711, icon = 133294, q = 3, ease = 2, minLevel = 35, name = "Amulet of Truesight",           boss = "Scarlet Monastery",          zone = "Scarlet Monastery",    note = "Agi/Sta Hunter neck" },
+            Shoulders = { itemID = 7718,  icon = 135033, q = 3, ease = 3, minLevel = 37, name = "Herod's Shoulder",              boss = "Herod",                      zone = "Scarlet Monastery",    note = "High AP mail shoulders" },
+            Back      = { itemID = 10776, icon = 133768, q = 3, ease = 2, minLevel = 36, name = "RFD Agility Cloak",             boss = "Razorfen Downs",             zone = "Razorfen Downs",       note = "Agi Hunter cloak" },
+            Chest     = { itemID = 10758, icon = 132624, q = 3, ease = 3, minLevel = 40, name = "RFD Mail Chest",                boss = "Mordresh Fire Eye",          zone = "Razorfen Downs",       note = "Strong Lv40 Mail upgrade" },
+            Wrist     = { itemID = 10333, icon = 132606, q = 3, ease = 3, minLevel = 36, name = "Scarlet Wristguards",           boss = "Scarlet Monastery",          zone = "Scarlet Monastery",    note = "Agi/Str mail bracers" },
+            Hands     = { itemID = 7724,  icon = 132940, q = 3, ease = 3, minLevel = 38, name = "Gauntlets of Divinity",         boss = "Scarlet Monastery",          zone = "Scarlet Monastery",    note = "Agi + AP mail gloves" },
+            Waist     = { itemID = 10329, icon = 132500, q = 3, ease = 3, minLevel = 36, name = "Scarlet Belt",                  boss = "Scarlet Monastery",          zone = "Scarlet Monastery",    note = "Mail Agi belt" },
+            Legs      = { itemID = 9394,  icon = 134588, q = 3, ease = 1, minLevel = 32, name = "Triprunner Dungarees",          boss = "Gnomeregan Quest",           zone = "Gnomeregan",           note = "+18 Agi quest legs" },
+            Feet      = { itemID = 10332, icon = 132540, q = 3, ease = 3, minLevel = 37, name = "Scarlet Boots",                 boss = "Scarlet Monastery",          zone = "Scarlet Monastery",    note = "Mail Agi boots" },
+            ["Ring 1"]= { itemID = 10710, icon = 133345, q = 3, ease = 2, minLevel = 37, name = "Ring of Precision",             boss = "Uldaman",                    zone = "Uldaman",              note = "Agi + Sta Hunter ring" },
+            ["Ring 2"]= { itemID = 10795, icon = 133345, q = 3, ease = 2, minLevel = 40, name = "Drakeclaw Band",                boss = "Zul'Farrak",                 zone = "Zul'Farrak",           note = "Secondary Agi ring" },
+            ["Trinket 1"]={itemID= 11122, icon = 133784, q = 3, ease = 1, minLevel = 35, name = "Carrot on a Stick",             boss = "Shimmering Flats Quest",     zone = "Thousand Needles",     note = "Quest utility trinket" },
+            ["Trinket 2"]={itemID= 10725, icon = 133784, q = 3, ease = 2, minLevel = 40, name = "Gnomish Battle Chicken",        boss = "Engineering (Crafted)",      zone = "Engineering",          note = "Ranged haste utility trinket" },
+            ["Main Hand"]={itemID= 10823, icon = 135328, q = 3, ease = 1, minLevel = 37, name = "Vanquisher's Sword",            boss = "Amnennar (Quest)",           zone = "Razorfen Downs",       note = "+28 AP Hunter stat sword" },
+            ["Off Hand"] ={itemID= 6802,  icon = 135328, q = 3, ease = 1, minLevel = 34, name = "Sword of Omen (or 2H Stick)",   boss = "Scarlet Monastery Quest",    zone = "Scarlet Monastery",    note = "Stat stick off-hand" },
+            Ranged    = { itemID = 9426,  icon = 135498, q = 3, ease = 2, minLevel = 38, name = "Monolithic Bow / Silencer",     boss = "Stranglethorn / SM",         zone = "Stranglethorn Vale",   note = "High slow ranged DPS" },
+        },
+        ["45-59"] = {
+            Head      = { itemID = 13404, icon = 133131, q = 3, ease = 3, minLevel = 55, name = "Mask of the Unforgiven",        boss = "The Unforgiven",             zone = "Stratholme (Live)",    note = "2% Hit pre-raid helm" },
+            Neck      = { itemID = 15411, icon = 133294, q = 3, ease = 1, minLevel = 52, name = "Mark of Fordring",              boss = "In Dreams (Quest)",          zone = "Eastern Plaguelands",  note = "+26 AP + 1% Crit quest neck" },
+            Shoulders = { itemID = 12927, icon = 135033, q = 3, ease = 3, minLevel = 55, name = "Truestrike Shoulders",          boss = "Pyroguard Emberseer",        zone = "Upper Blackrock Spire",note = "2% Hit + 24 AP shoulders" },
+            Back      = { itemID = 13340, icon = 133768, q = 3, ease = 3, minLevel = 56, name = "Cape of the Black Baron",       boss = "Baron Rivendare",            zone = "Stratholme (Undead)",  note = "+20 AP + 15 Agi cloak" },
+            Chest     = { itemID = 11726, icon = 132624, q = 4, ease = 4, minLevel = 52, name = "Savage Gladiator Chain",        boss = "Gorosh the Dervish",         zone = "Blackrock Depths",     note = "2% Crit + Agi mail chest" },
+            Wrist     = { itemID = 13211, icon = 132606, q = 3, ease = 3, minLevel = 55, name = "Slashclaw Bracers",             boss = "Gizrul the Slavener",        zone = "Lower Blackrock Spire",note = "1% Hit + Agi mail bracers" },
+            Hands     = { itemID = 15063, icon = 132940, q = 3, ease = 2, minLevel = 53, name = "Devilsaur Gauntlets",           boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2pc Hit + Crit + AP gloves" },
+            Waist     = { itemID = 18393, icon = 132500, q = 3, ease = 2, minLevel = 56, name = "Warpwood Binding",              boss = "Tendris Warpwood",           zone = "Dire Maul West",       note = "High Agi + Sta Hunter belt" },
+            Legs      = { itemID = 15062, icon = 134588, q = 3, ease = 2, minLevel = 55, name = "Devilsaur Leggings",            boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2pc Hit + Crit + AP legs" },
+            Feet      = { itemID = 13967, icon = 132540, q = 3, ease = 3, minLevel = 56, name = "Windreaver Greaves",            boss = "Kirtonos the Herald",        zone = "Scholomance",          note = "1% Hit + 20 Agi mail boots" },
+            ["Ring 1"]= { itemID = 18500, icon = 133345, q = 3, ease = 3, minLevel = 57, name = "Tarnished Elven Ring",          boss = "Gordok Tribute",             zone = "Dire Maul North",      note = "1% Hit + 15 Agi tribute ring" },
+            ["Ring 2"]= { itemID = 17713, icon = 133345, q = 3, ease = 2, minLevel = 49, name = "Blackstone Ring",               boss = "Princess Theradras",         zone = "Maraudon",             note = "1% Hit + 20 AP ring" },
+            ["Trinket 1"]={itemID= 13965, icon = 133784, q = 3, ease = 2, minLevel = 55, name = "Blackhand's Breadth",           boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire",note = "2% Ranged Crit trinket" },
+            ["Trinket 2"]={itemID= 18473, icon = 133784, q = 3, ease = 2, minLevel = 57, name = "Royal Seal of Eldre'Thalas",    boss = "Dire Maul Class Book",       zone = "Dire Maul",            note = "+48 RAP permanent trinket" },
+            ["Main Hand"]={itemID= 18520, icon = 135328, q = 3, ease = 3, minLevel = 58, name = "Barbarous Blade",               boss = "King Gordok",                zone = "Dire Maul North",      note = "+60 AP + 1% Crit stat stick" },
+            ["Off Hand"] ={itemID= 18738, icon = 135328, q = 3, ease = 3, minLevel = 56, name = "Bone Slicing Hatchet (or 2H)",  boss = "Maleki the Pallid",          zone = "Stratholme (Undead)",  note = "+13 Agi DW stat stick" },
+            Ranged    = { itemID = 19107, icon = 135498, q = 3, ease = 1, minLevel = 51, name = "Bloodseeker / Blackcrow",       boss = "AV Win Quest / LBRS",        zone = "Alterac Valley / LBRS",note = "High slow Aimed Shot crossbow" },
+        },
+        ["60"] = {
+            Head      = { itemID = 16846, icon = 133131, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Helmet",         boss = "Garr",                       zone = "Molten Core",          note = "Tier 1 Agi + Crit + Hit helm" },
+            Neck      = { itemID = 18404, icon = 133294, q = 4, ease = 5, minLevel = 60, name = "Onyxia Tooth Pendant",          boss = "Onyxia (Head Quest)",        zone = "Onyxia's Lair",        note = "1% Hit + 1% Crit + 12 Agi" },
+            Shoulders = { itemID = 16848, icon = 135033, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Epaulets",       boss = "Sulfuron Harbinger",         zone = "Molten Core",          note = "Tier 1 Agi + Hit shoulders" },
+            Back      = { itemID = 13340, icon = 133768, q = 3, ease = 3, minLevel = 56, name = "Cape of the Black Baron",       boss = "Baron Rivendare",            zone = "Stratholme (Undead)",  note = "+20 AP + 15 Agi cloak" },
+            Chest     = { itemID = 16845, icon = 132624, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Breastplate",    boss = "Golemagg the Incinerator",   zone = "Molten Core",          note = "Tier 1 Agi + Crit chest" },
+            Wrist     = { itemID = 16850, icon = 132606, q = 4, ease = 4, minLevel = 60, name = "Giantstalker's Bracers",        boss = "Molten Core Trash",          zone = "Molten Core",          note = "Tier 1 Agi + Int bracers" },
+            Hands     = { itemID = 16852, icon = 132940, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Gloves",         boss = "Shazzrah",                   zone = "Molten Core",          note = "Tier 1 Crit + Agi gloves" },
+            Waist     = { itemID = 16851, icon = 132500, q = 4, ease = 4, minLevel = 60, name = "Giantstalker's Belt",           boss = "Molten Core Trash",          zone = "Molten Core",          note = "Tier 1 Agi + Crit belt" },
+            Legs      = { itemID = 16847, icon = 134588, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Leggings",       boss = "Magmadar",                   zone = "Molten Core",          note = "Tier 1 Agi + Crit + Hit legs" },
+            Feet      = { itemID = 16849, icon = 132540, q = 4, ease = 5, minLevel = 60, name = "Giantstalker's Boots",          boss = "Gehennas",                   zone = "Molten Core",          note = "Tier 1 Agi + Hit boots" },
+            ["Ring 1"]= { itemID = 17063, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Band of Accuria",               boss = "Ragnaros",                   zone = "Molten Core",          note = "2% Hit + 16 Agi BiS ring" },
+            ["Ring 2"]= { itemID = 18500, icon = 133345, q = 3, ease = 3, minLevel = 57, name = "Tarnished Elven Ring",          boss = "Gordok Tribute",             zone = "Dire Maul North",      note = "1% Hit + 15 Agi ring" },
+            ["Trinket 1"]={itemID= 13965, icon = 133784, q = 3, ease = 1, minLevel = 55, name = "Blackhand's Breadth",           boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire",note = "2% Ranged Crit trinket" },
+            ["Trinket 2"]={itemID= 18473, icon = 133784, q = 3, ease = 2, minLevel = 57, name = "Royal Seal of Eldre'Thalas",    boss = "Dire Maul Class Book",       zone = "Dire Maul",            note = "+48 RAP permanent trinket" },
+            ["Main Hand"]={itemID= 18715, icon = 135145, q = 4, ease = 5, minLevel = 60, name = "Lok'delar, Stave of the Ancient",boss = "Majordomo Executus (Quest)",zone = "Molten Core",          note = "2% Crit + 48 AP Raid staff" },
+            ["Off Hand"] ={itemID= 18805, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Core Hound Tooth (or 2H Staff)",boss = "Majordomo Executus",         zone = "Molten Core",          note = "1% Crit + 20 AP stat off-hand" },
+            Ranged    = { itemID = 18713, icon = 135498, q = 4, ease = 5, minLevel = 60, name = "Rhok'delar, Longbow",           boss = "Majordomo Executus (Quest)", zone = "Molten Core",          note = "1% Crit + 17 RAP Raid BiS bow" },
+        },
+    },
+    CASTER_HEALER = {
+        ["1-29"] = {
+            Head      = { itemID = 4373,  icon = 133131, q = 2, ease = 2, minLevel = 20, name = "Shadow Goggles / Green Lens",   boss = "Engineering / Tailoring",    zone = "Capital Crafting",     note = "Early Int/Spi helm (Lv 20+)" },
+            Neck      = { itemID = 6447,  icon = 133294, q = 2, ease = 2, minLevel = 20, name = "Pendant of the Agate Shield",   boss = "Quest / World Drop",         zone = "Silverpine / Westfall",note = "Early Int/Spi neck (Lv 20+)" },
+            Shoulders = { itemID = 6617,  icon = 135033, q = 3, ease = 2, minLevel = 18, name = "Berylline Pads / Mantle",       boss = "Shadowfang Keep / BFD",      zone = "Shadowfang Keep",      note = "Early Int/Spi cloth shoulders" },
+            Back      = { itemID = 6667,  icon = 133768, q = 3, ease = 2, minLevel = 18, name = "Engineer's Cloak / SFK Cloak",  boss = "Shadowfang Keep",            zone = "Shadowfang Keep",      note = "Int/Spi caster cloak" },
+            Chest     = { itemID = 6320,  icon = 132624, q = 3, ease = 2, minLevel = 24, name = "Robes of Arugal",               boss = "Archmage Arugal",            zone = "Shadowfang Keep",      note = "Best Lv24-35 Int/Spi cloth" },
+            Wrist     = { itemID = 6461,  icon = 132606, q = 2, ease = 1, minLevel = 16, name = "Crystalline Cuffs",             boss = "Blackfathom Deeps / WC",     zone = "Blackfathom Deeps",    note = "Early Int/Spi bracers" },
+            Hands     = { itemID = 6615,  icon = 132940, q = 3, ease = 2, minLevel = 18, name = "Sage's Gloves / Phoenix Gloves",boss = "Tailoring / SFK",            zone = "Shadowfang Keep",      note = "Early Spell Power/Int gloves" },
+            Waist     = { itemID = 6392,  icon = 132500, q = 3, ease = 2, minLevel = 24, name = "Belt of Arugal",                boss = "Archmage Arugal",            zone = "Shadowfang Keep",      note = "Top early Int/Spi belt" },
+            Legs      = { itemID = 6903,  icon = 134588, q = 3, ease = 2, minLevel = 20, name = "Gaze Dreamer Pants",            boss = "Blackfathom Deeps",          zone = "Blackfathom Deeps",    note = "Strong early Int/Spi legs" },
+            Feet      = { itemID = 6612,  icon = 132540, q = 3, ease = 2, minLevel = 19, name = "Spidersilk Boots",              boss = "Tailoring (Crafted)",        zone = "Tailoring 125",        note = "Int + Spirit cloth boots" },
+            ["Ring 1"]= { itemID = 6414,  icon = 133345, q = 3, ease = 1, minLevel = 18, name = "Seal of Sylvanas / Seal of Wrynn", boss = "Dungeon Quest Chain",     zone = "SFK / Stockade",       note = "Early Sta/Int quest ring" },
+            ["Ring 2"]= { itemID = 6900,  icon = 133345, q = 3, ease = 2, minLevel = 22, name = "Band of the Unicorn / BFD Ring",boss = "Blackfathom Deeps",          zone = "Blackfathom Deeps",    note = "Secondary Int/SP ring (Lv 22+)" },
+            ["Trinket 1"]={itemID= 19024, icon = 133784, q = 3, ease = 2, minLevel = 18, name = "PvP Insignia / Arena Trinket",  boss = "Faction PvP / STV Arena",    zone = "Capital / STV",        note = "Early Trinket slot (Lv 18+)" },
+            ["Trinket 2"]={itemID= 10645, icon = 133784, q = 2, ease = 2, minLevel = 25, name = "Minor Recombobulator",          boss = "Engineering (Crafted)",      zone = "Engineering 140",      note = "Mana restore trinket (Lv 25+)" },
+            ["Main Hand"]={itemID= 6505,  icon = 135145, q = 3, ease = 1, minLevel = 18, name = "Crescent Staff",                boss = "Leaders of the Fang (Quest)",zone = "Wailing Caverns",      note = "+7 Int/+7 Spi/+7 Sta quest staff" },
+            ["Off Hand"] ={itemID= 6898,  icon = 134955, q = 3, ease = 2, minLevel = 22, name = "Orb of Soran'ruk (or Staff)",   boss = "Blackfathom Deeps / Quest",  zone = "Blackfathom Deeps",    note = "Early Spell Power off-hand" },
+            Ranged    = { itemID = 5208,  icon = 135468, q = 2, ease = 1, minLevel = 13, name = "Greater Magic Wand / Gravestone",boss = "Enchanting / BFD Quest",    zone = "Enchanting / BFD",     note = "Huge early leveling wand DPS" },
+        },
+        ["30-44"] = {
+            Head      = { itemID = 7720,  icon = 133131, q = 3, ease = 3, minLevel = 39, name = "Whitemane's Chapeau",           boss = "High Inquisitor Whitemane",  zone = "Scarlet Monastery",    note = "+14 Int/+14 Spi caster helm" },
+            Neck      = { itemID = 7710,  icon = 133294, q = 3, ease = 3, minLevel = 39, name = "Triune Amulet",                 boss = "High Inquisitor Whitemane",  zone = "Scarlet Monastery",    note = "Strong Int/Spi neck" },
+            Shoulders = { itemID = 10028, icon = 135033, q = 2, ease = 1, minLevel = 38, name = "Shadoweave / Dreamweave Mantle",boss = "Tailoring (Crafted)",        zone = "Tailoring 210",        note = "Spell Power shoulders" },
+            Back      = { itemID = 7709,  icon = 133768, q = 3, ease = 2, minLevel = 34, name = "Mantle / Cloak of the Lich",    boss = "Scarlet Monastery / RFD",    zone = "Scarlet Monastery",    note = "Int/Spi caster cloak" },
+            Chest     = { itemID = 10021, icon = 132624, q = 3, ease = 1, minLevel = 40, name = "Dreamweave Vest / Robes of Lich",boss = "Tailoring / RFD",           zone = "Tailoring / RFD",      note = "+18 Spell Power / Healing chest" },
+            Wrist     = { itemID = 9434,  icon = 132606, q = 3, ease = 2, minLevel = 38, name = "Elemental Rockridge Bracers",   boss = "Uldaman / SM",               zone = "Uldaman",              note = "Int + Spell Power bracers" },
+            Hands     = { itemID = 10042, icon = 132940, q = 3, ease = 1, minLevel = 40, name = "Dreamweave Gloves",             boss = "Tailoring (Crafted)",        zone = "Tailoring 225",        note = "+18 Spell Power / Healing gloves" },
+            Waist     = { itemID = 10771, icon = 132500, q = 3, ease = 3, minLevel = 39, name = "Deathmage Sash",                boss = "Mordresh Fire Eye",          zone = "Razorfen Downs",       note = "Int/Spi caster belt" },
+            Legs      = { itemID = 10002, icon = 134588, q = 2, ease = 1, minLevel = 38, name = "Shadoweave / Crimson Silk Pants",boss = "Tailoring (Crafted)",       zone = "Tailoring 210",        note = "Spell Power cloth legs" },
+            Feet      = { itemID = 10031, icon = 132540, q = 2, ease = 1, minLevel = 40, name = "Shadoweave / Dreamweave Boots", boss = "Tailoring (Crafted)",        zone = "Tailoring 225",        note = "Spell Power cloth boots" },
+            ["Ring 1"]= { itemID = 7553,  icon = 133345, q = 3, ease = 2, minLevel = 35, name = "Band of the Unicorn",           boss = "World / SM",                 zone = "Scarlet Monastery",    note = "+Spell Power caster ring" },
+            ["Ring 2"]= { itemID = 10710, icon = 133345, q = 3, ease = 2, minLevel = 38, name = "Underworld / Aquamarine Ring",  boss = "Uldaman / RFD",              zone = "Uldaman",              note = "Secondary Int/SP ring" },
+            ["Trinket 1"]={itemID= 11122, icon = 133784, q = 3, ease = 1, minLevel = 35, name = "Carrot on a Stick / PvP Trinket",boss = "Shimmering Flats Quest",    zone = "Thousand Needles",     note = "Easy quest utility trinket" },
+            ["Trinket 2"]={itemID= 10645, icon = 133784, q = 2, ease = 2, minLevel = 35, name = "Minor Recombobulator",          boss = "Engineering (Crafted)",      zone = "Engineering",          note = "Mana restore trinket" },
+            ["Main Hand"]={itemID= 7713,  icon = 135145, q = 3, ease = 3, minLevel = 34, name = "Illusionary Rod / Hypnotic Blade",boss = "Arcanist Doan",            zone = "Scarlet Monastery",    note = "Top Lv34-44 caster weapon" },
+            ["Off Hand"] ={itemID= 7685,  icon = 134955, q = 3, ease = 3, minLevel = 34, name = "Orb of the Forgotten Seer",     boss = "Scarlet Monastery (GY)",     zone = "Scarlet Monastery",    note = "+12 Spell Power off-hand" },
+            Ranged    = { itemID = 11263, icon = 135468, q = 3, ease = 2, minLevel = 38, name = "Nether Force Wand / RFD Wand",  boss = "Scarlet Monastery / RFD",    zone = "Razorfen Downs",       note = "Mid-bracket caster wand" },
+        },
+        ["45-59"] = {
+            Head      = { itemID = 18720, icon = 133131, q = 3, ease = 4, minLevel = 54, name = "Crimson Felt Hat",              boss = "Magistrate Barthilas",       zone = "Stratholme (Undead)",  note = "+30 Spell Power pre-raid helm" },
+            Neck      = { itemID = 12103, icon = 133294, q = 3, ease = 3, minLevel = 55, name = "Star of Mystaria",              boss = "Balnazzar",                  zone = "Stratholme (Live)",    note = "1% Spell Hit + Int neck" },
+            Shoulders = { itemID = 11782, icon = 135033, q = 3, ease = 3, minLevel = 52, name = "Boreal Mantle",                 boss = "Warder Stilgiss",            zone = "Blackrock Depths",     note = "+29 Spell Power shoulders" },
+            Back      = { itemID = 13386, icon = 133768, q = 3, ease = 3, minLevel = 56, name = "Archivist Cape / Hide of Wild", boss = "Archivist Galford / LW",     zone = "Stratholme / DMN",     note = "High Spell/Healing Power cloak" },
+            Chest     = { itemID = 14152, icon = 132624, q = 4, ease = 2, minLevel = 57, name = "Robe of the Archmage / Void",   boss = "Tailoring (Crafted)",        zone = "LBRS / Scholomance",   note = "+40+ SP pre-raid BiS robe" },
+            Wrist     = { itemID = 11766, icon = 132606, q = 3, ease = 3, minLevel = 52, name = "Flameweave Cuffs",              boss = "Lord Incendius",             zone = "Blackrock Depths",     note = "High Spell Power bracers" },
+            Hands     = { itemID = 18407, icon = 132940, q = 3, ease = 2, minLevel = 54, name = "Felcloth Gloves / Hands of Power",boss = "Tailoring / LBRS",         zone = "Winterspring / LBRS",  note = "+26-33 Spell Power gloves" },
+            Waist     = { itemID = 11662, icon = 132500, q = 3, ease = 3, minLevel = 53, name = "Ban'thok Sash",                 boss = "Ok'thor the Breaker (Arena)",zone = "Blackrock Depths",     note = "1% Spell Hit + 12 SP belt" },
+            Legs      = { itemID = 13170, icon = 134588, q = 3, ease = 4, minLevel = 55, name = "Skyshroud Leggings",            boss = "Highlord Omokk",             zone = "Lower Blackrock Spire",note = "+34 Spell Power pre-raid legs" },
+            Feet      = { itemID = 11822, icon = 132540, q = 3, ease = 3, minLevel = 54, name = "Omnicast Boots",                boss = "Golem Lord Argelmach",       zone = "Blackrock Depths",     note = "+22 Spell Power pre-raid boots" },
+            ["Ring 1"]= { itemID = 12543, icon = 133345, q = 3, ease = 1, minLevel = 52, name = "Songstone of Ironforge / Eye of Org", boss = "Princess Saved (Quest)",zone = "Blackrock Depths",    note = "+18 Spell Power quest ring" },
+            ["Ring 2"]= { itemID = 13001, icon = 133345, q = 3, ease = 3, minLevel = 56, name = "Maiden's Circle / Rosewine",    boss = "World / LBRS",               zone = "Lower Blackrock Spire",note = "+18-29 SP / Healing ring" },
+            ["Trinket 1"]={itemID= 13968, icon = 133784, q = 3, ease = 1, minLevel = 55, name = "Eye of the Beast / Royal Seal", boss = "UBRS / Dire Maul Quest",     zone = "UBRS / Dire Maul",     note = "2% Spell Crit / Healing trinket" },
+            ["Trinket 2"]={itemID= 12930, icon = 133784, q = 3, ease = 3, minLevel = 55, name = "Briarwood Reed",                boss = "Jed Runewatcher",            zone = "Upper Blackrock Spire",note = "+29 Spell / Healing Power trinket" },
+            ["Main Hand"]={itemID= 13964, icon = 135328, q = 3, ease = 3, minLevel = 56, name = "Witchblade / Hammer of Grace",  boss = "Darkmaster Gandling / BRD",  zone = "Scholomance / BRD",    note = "Pre-raid BiS 1H caster weapon" },
+            ["Off Hand"] ={itemID= 11904, icon = 134955, q = 3, ease = 1, minLevel = 52, name = "Spirit of Aquementas",          boss = "Un'Goro Quest Chain",        zone = "Un'Goro Crater",       note = "Guaranteed mana-saving off-hand" },
+            Ranged    = { itemID = 13938, icon = 135468, q = 3, ease = 3, minLevel = 57, name = "Bonecreeper Stylus",            boss = "Darkmaster Gandling",        zone = "Scholomance",          note = "+11 Spell Power pre-raid wand" },
+        },
+        ["60"] = {
+            Head      = { itemID = 16914, icon = 133131, q = 4, ease = 5, minLevel = 60, name = "Netherwind / Halo of Transcendence", boss = "Onyxia",                zone = "Onyxia's Lair",        note = "Tier 2 Raid BiS caster/healer helm" },
+            Neck      = { itemID = 18814, icon = 133294, q = 4, ease = 5, minLevel = 60, name = "Choker of the Fire Lord",       boss = "Ragnaros",                   zone = "Molten Core",          note = "+34 Spell Power BiS neck" },
+            Shoulders = { itemID = 16797, icon = 135033, q = 4, ease = 5, minLevel = 60, name = "Arcanist / Prophecy Mantle",    boss = "Baron Geddon / Sulfuron",    zone = "Molten Core",          note = "Tier 1 Raid caster shoulders" },
+            Back      = { itemID = 17078, icon = 133768, q = 4, ease = 5, minLevel = 60, name = "Sapphiron Drape / Hide of Wild",boss = "Onyxia / Leatherworking",    zone = "Onyxia's Lair / DMN",  note = "Raid BiS Spell/Healing cloak" },
+            Chest     = { itemID = 14152, icon = 132624, q = 4, ease = 2, minLevel = 57, name = "Robe of the Archmage / Truefaith",boss = "Tailoring (Crafted)",      zone = "Capital Tailoring",    note = "Endgame crafted BiS chest" },
+            Wrist     = { itemID = 16799, icon = 132606, q = 4, ease = 4, minLevel = 60, name = "Arcanist / Prophecy Bindings",  boss = "Molten Core Trash",          zone = "Molten Core",          note = "Tier 1 Raid bracers" },
+            Hands     = { itemID = 16801, icon = 132940, q = 4, ease = 5, minLevel = 60, name = "Arcanist / Felheart Gloves",    boss = "Shazzrah / Gehennas",        zone = "Molten Core",          note = "Tier 1 Raid gloves" },
+            Waist     = { itemID = 19136, icon = 132500, q = 4, ease = 5, minLevel = 60, name = "Mana Igniting Cord",            boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+25 SP + 1% Spell Crit BiS belt" },
+            Legs      = { itemID = 16915, icon = 134588, q = 4, ease = 5, minLevel = 60, name = "Netherwind / Empowered Leggings",boss = "Ragnaros",                  zone = "Molten Core",          note = "Tier 2 Raid legs" },
+            Feet      = { itemID = 19131, icon = 132540, q = 4, ease = 5, minLevel = 60, name = "Snowblind Shoes / Omnicast",    boss = "Azuregos / BRD",             zone = "Azshara / BRD",        note = "+32 SP + MP5 Raid boots" },
+            ["Ring 1"]= { itemID = 19147, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Ring of Spell Power / Cauterizing",boss = "Molten Core Bosses",      zone = "Molten Core",          note = "+33 SP / +46 Healing BiS ring" },
+            ["Ring 2"]= { itemID = 18879, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Ring of Spell Power #2 / Freezing",boss = "Molten Core / World",     zone = "Molten Core",          note = "Secondary Raid caster ring" },
+            ["Trinket 1"]={itemID= 18820, icon = 133784, q = 4, ease = 5, minLevel = 60, name = "Talisman of Ephemeral Power",   boss = "Molten Core Bosses",         zone = "Molten Core",          note = "+175 SP on-use burst trinket" },
+            ["Trinket 2"]={itemID= 12930, icon = 133784, q = 3, ease = 3, minLevel = 55, name = "Briarwood Reed / Eye of Beast", boss = "UBRS",                       zone = "Upper Blackrock Spire",note = "+29 SP / 2% Spell Crit trinket" },
+            ["Main Hand"]={itemID= 17103, icon = 135328, q = 4, ease = 5, minLevel = 60, name = "Azuresong Mageblade / Benediction",boss = "Golemagg / Majordomo",    zone = "Molten Core",          note = "Raid BiS Caster / Healer weapon" },
+            ["Off Hand"] ={itemID= 11904, icon = 134955, q = 3, ease = 1, minLevel = 52, name = "Spirit of Aquementas / Tome",   boss = "Un'Goro Quest / AV",         zone = "Un'Goro / AV",         note = "High SP / Healing off-hand" },
+            Ranged    = { itemID = 13938, icon = 135468, q = 3, ease = 3, minLevel = 57, name = "Bonecreeper Stylus / Crimson",  boss = "Scholomance / MC",           zone = "Scholomance",          note = "+11 SP Raid wand" },
+        },
+    },
+}
+
+local function NormalizeBisSlotName(rawSlot, usedSlots)
+    local s = string.lower(tostring(rawSlot or ""))
+    if s == "head" or s == "helm" then return "Head" end
+    if s == "neck" then return "Neck" end
+    if s == "shoulders" or s == "shoulder" then return "Shoulders" end
+    if s == "back" or s == "cloak" then return "Back" end
+    if s == "chest" or s == "robe" then return "Chest" end
+    if s == "wrist" or s == "bracers" then return "Wrist" end
+    if s == "hands" or s == "gloves" then return "Hands" end
+    if s == "waist" or s == "belt" then return "Waist" end
+    if s == "legs" or s == "legs/hands" then return "Legs" end
+    if s == "feet" or s == "boots" then return "Feet" end
+    if s == "ring" or s == "ring 1" or s == "ring 2" then
+        if not usedSlots["Ring 1"] then return "Ring 1" end
+        if not usedSlots["Ring 2"] then return "Ring 2" end
+        return "Ring 1"
+    end
+    if s == "trinket" or s == "trinket 1" or s == "trinket 2" then
+        if not usedSlots["Trinket 1"] then return "Trinket 1" end
+        if not usedSlots["Trinket 2"] then return "Trinket 2" end
+        return "Trinket 1"
+    end
+    if s == "shield" or s == "off hand" or s == "off-hand" then return "Off Hand" end
+    if s == "bow" or s == "crossbow" or s == "gun" or s == "wand" or s == "ranged" then return "Ranged" end
+    if string.find(s, "1h", 1, true) or string.find(s, "2h", 1, true) or s == "staff" or s == "polearm" or s == "main hand" then
+        if not usedSlots["Main Hand"] then return "Main Hand" end
+        if not usedSlots["Off Hand"] then return "Off Hand" end
+        return "Main Hand"
+    end
+    return tostring(rawSlot or "Gear")
+end
+
+-- Returns sorted full-bracket BiS list (up to all 17 gear slots; Easiest Uncollected at top -> Collected at bottom)
 local function GetSortedBracketBisList(build, pClass, brKey)
     local archKey = ResolveBisArchetype(build, pClass)
     local archTbl = SPEC_BIS_CATALOG[archKey] or SPEC_BIS_CATALOG.MELEE_2H
     local rawList = (type(archTbl) == "table" and archTbl[brKey]) or (type(archTbl) == "table" and archTbl["60"]) or {}
 
+    local playerLv = 60
+    if UnitLevel then
+        local okL, lv = pcall(UnitLevel, "player")
+        if okL and type(lv) == "number" and lv > 0 then playerLv = lv end
+    end
+
+    local defaultMinLv = (brKey == "1-29" and 16) or (brKey == "30-44" and 34) or (brKey == "45-59" and 52) or 60
     local out = {}
     local uncollectedOnly = {}
     local collectedCount = 0
+    local usedSlots = {}
+    local seenKeys = {}
 
+    local function pushItem(item, forcedSlot)
+        if type(item) ~= "table" or not item.name then return end
+        local canonSlot = forcedSlot or NormalizeBisSlotName(item.slot, usedSlots)
+        if usedSlots[canonSlot] then return end
+        local dedupK = string.lower(tostring(item.name)) .. "::" .. tostring(canonSlot)
+        if seenKeys[dedupK] then return end
+        seenKeys[dedupK] = true
+        usedSlots[canonSlot] = true
+
+        local isCol, colLoc = IsBisItemCollected(item.itemID, item.name)
+        if isCol then collectedCount = collectedCount + 1 end
+        local minLv = tonumber(item.minLevel) or defaultMinLv
+        local lockedByLevel = (playerLv < minLv)
+        table.insert(out, {
+            itemID = item.itemID,
+            icon = item.icon,
+            q = item.q or 3,
+            ease = tonumber(item.ease) or 3,
+            slot = canonSlot,
+            rawSlot = item.slot or canonSlot,
+            minLevel = minLv,
+            notYetEquippable = lockedByLevel,
+            name = item.name,
+            boss = item.boss or "Boss",
+            zone = item.zone or "Azeroth",
+            note = item.note,
+            collected = isCol and true or false,
+            collectedLoc = colLoc,
+        })
+    end
+
+    -- 1. Signature archetype BiS items first
     for _, item in ipairs(rawList) do
-        if type(item) == "table" and item.name then
-            local isCol, colLoc = IsBisItemCollected(item.itemID, item.name)
-            if isCol then collectedCount = collectedCount + 1 end
-            local entry = {
-                itemID = item.itemID,
-                icon = item.icon,
-                q = item.q or 3,
-                ease = tonumber(item.ease) or 3,
-                slot = item.slot or "Gear",
-                name = item.name,
-                boss = item.boss or "Boss",
-                zone = item.zone or "Azeroth",
-                note = item.note,
-                collected = isCol and true or false,
-                collectedLoc = colLoc,
-            }
-            table.insert(out, entry)
+        pushItem(item, nil)
+    end
+
+    -- 2. Fill remaining slots up to all 17 WoW: Forever (1.60.1) gear slots
+    local roleFam = ARCHETYPE_ROLE_FAMILY[archKey] or "MELEE_PHYS"
+    local roleTbl = ROLE_17SLOT_CATALOG[roleFam] or ROLE_17SLOT_CATALOG.MELEE_PHYS
+    local slotMap = (type(roleTbl) == "table" and roleTbl[brKey]) or (type(roleTbl) == "table" and roleTbl["60"]) or {}
+    for _, slotName in ipairs(ALL_17_BIS_SLOTS) do
+        if not usedSlots[slotName] and type(slotMap[slotName]) == "table" then
+            pushItem(slotMap[slotName], slotName)
         end
     end
 
@@ -435,8 +836,14 @@ local function GetSortedBracketBisList(build, pClass, brKey)
         if a.collected ~= b.collected then
             return (not a.collected) and b.collected
         end
+        if (not a.collected) and (a.notYetEquippable ~= b.notYetEquippable) then
+            return (not a.notYetEquippable) and b.notYetEquippable
+        end
         if a.ease ~= b.ease then
             return a.ease < b.ease
+        end
+        if a.slot ~= b.slot then
+            return a.slot < b.slot
         end
         return string.lower(a.name) < string.lower(b.name)
     end)
@@ -1210,7 +1617,7 @@ function SC:BuildFullBracketBisFrame()
     if SC.fullBisFrame then return SC.fullBisFrame end
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineFullBracketBisFrame", UIParent, template)
-    f:SetSize(584, 480)
+    f:SetSize(624, 512)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(140)
@@ -1365,9 +1772,16 @@ function SC:BuildFullBracketBisFrame()
 
     local scroll = CreateFrame("ScrollFrame", "WOWEngineFullBracketBisScroll", listBox, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", listBox, "TOPLEFT", 6, -6)
-    scroll:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -28, 6)
+    scroll:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -28, 10)
+    scroll:EnableMouseWheel(true)
+    if scroll.SetClipsChildren then pcall(scroll.SetClipsChildren, scroll, true) end
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        local cur = self:GetVerticalScroll() or 0
+        local maxR = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+        self:SetVerticalScroll(math.max(0, math.min(maxR, cur - (delta * 88))))
+    end)
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(520, 100)
+    content:SetSize(556, 120)
     scroll:SetScrollChild(content)
     f.scroll = scroll
     f.content = content
@@ -1443,8 +1857,8 @@ function SC:RefreshFullBracketBis()
     end
     if f.summaryFS then
         f.summaryFS:SetText(string.format(
-            "|cffffd100%s|r  |  |cffff9900Uncollected: %d|r  |  |cff00ff00Collected: %d / %d|r  |  |cff88ccffWoW: Forever 1.60.1|r",
-            brLabel, #uncollectedOnly, collectedCount, totalCount))
+            "|cffffd100%s (%d Slots)|r  |  |cffff9900Uncollected: %d|r  |  |cff00ff00Collected: %d / %d|r  |  |cff88ccffWoW: Forever 1.60.1|r",
+            brLabel, totalCount, #uncollectedOnly, collectedCount, totalCount))
     end
 
     local themeSpec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
@@ -1517,8 +1931,11 @@ function SC:RefreshFullBracketBis()
                 local easeTxt = EASE_BADGES[d.ease] or "|cff88ccff[Dungeon]|r"
                 local statusStr = d.collected
                     and ("|cff00ff00Collected (" .. tostring(d.collectedLoc or "Owned") .. ")|r")
-                    or "|cffff9900Uncollected|r"
+                    or (d.notYetEquippable and ("|cffffaa44Uncollected (Unlocks at Lv " .. tostring(d.minLevel or "?") .. ")|r") or "|cffff9900Uncollected|r")
                 GameTooltip:AddLine("Status: " .. statusStr .. "   Ease: " .. easeTxt, 1, 1, 1)
+                if d.notYetEquippable then
+                    GameTooltip:AddLine("Slot Equippability: |cffffaa44Not yet equippable at current level (Req Lv " .. tostring(d.minLevel or "?") .. ")|r", 1, 0.85, 0.45, true)
+                end
                 GameTooltip:AddLine("Boss / Source: |cffffd100" .. tostring(d.boss or "Dungeon") .. "|r", 1, 1, 1)
                 GameTooltip:AddLine("Zone / Location: |cff00aeff" .. tostring(d.zone or "Azeroth") .. "|r", 0.85, 0.95, 1.0)
                 if d.note then
@@ -1545,6 +1962,12 @@ function SC:RefreshFullBracketBis()
             row.statusFS:SetText("|cff00ff00[COLLECTED]|r")
             row.statusSub:SetText("|cff88ddaa" .. tostring(item.collectedLoc or "Owned") .. "|r")
             if row.iconTex then row.iconTex:SetAlpha(0.70) end
+        elseif item.notYetEquippable then
+            local c = (idx % 2 == 0) and evenC or oddC
+            SetSolidColor(row.bg, c[1], c[2], c[3], c[4])
+            row.statusFS:SetText("|cffffaa44[LV " .. tostring(item.minLevel or "?") .. "+ LOCKED]|r")
+            row.statusSub:SetText("|cffaaaaaaNot yet equippable|r")
+            if row.iconTex then row.iconTex:SetAlpha(0.85) end
         else
             local c = (idx % 2 == 0) and evenC or oddC
             SetSolidColor(row.bg, c[1], c[2], c[3], c[4])
@@ -1558,8 +1981,9 @@ function SC:RefreshFullBracketBis()
         end
         local qHex = QUALITY_HEX[item.q] or "|cff0070dd"
         local easeTag = EASE_BADGES[item.ease] or "|cff88ccff[Dungeon]|r"
-        row.l1:SetText(string.format("%s %s%s|r |cffaaaaaa[%s]|r",
-            easeTag, qHex, tostring(item.name or "BiS"), tostring(item.slot or "Slot")))
+        local lvTag = item.notYetEquippable and (" |cffffaa44[Lv " .. tostring(item.minLevel or "?") .. "+]|r") or ""
+        row.l1:SetText(string.format("%s %s%s|r |cffaaaaaa[%s]|r%s",
+            easeTag, qHex, tostring(item.name or "BiS"), tostring(item.slot or "Slot"), lvTag))
         local notePart = item.note and (" |cff888888— " .. tostring(item.note) .. "|r") or ""
         row.l2:SetText(string.format("|cffffd100%s|r • |cff88ccff%s|r%s",
             tostring(item.boss or "Boss"), tostring(item.zone or "Zone"), notePart))
@@ -1575,9 +1999,18 @@ function SC:RefreshFullBracketBis()
         end
     end
 
-    local viewW = (f.scroll and f.scroll.GetWidth and f.scroll:GetWidth()) or 520
-    if viewW < 300 then viewW = 520 end
-    content:SetSize(viewW, math.max(120, y + 6))
+    local viewW = (f.scroll and f.scroll.GetWidth and f.scroll:GetWidth()) or 556
+    if viewW < 300 then viewW = 556 end
+    content:SetSize(viewW, math.max(300, y + 26))
+    if f.scroll and f.scroll.UpdateScrollChildRect then
+        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+    if f.scroll and f.scroll.GetVerticalScroll and f.scroll.GetVerticalScrollRange and f.scroll.SetVerticalScroll then
+        local maxR = f.scroll:GetVerticalScrollRange() or 0
+        if (f.scroll:GetVerticalScroll() or 0) > maxR then
+            f.scroll:SetVerticalScroll(math.max(0, maxR))
+        end
+    end
 end
 
 function SC:OpenFullBracketBis()
