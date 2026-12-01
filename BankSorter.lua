@@ -12,14 +12,236 @@ BS.ledgerSortBy = "gold"
 local bankFrame = CreateFrame("Frame")
 bankFrame:RegisterEvent("BANKFRAME_OPENED")
 bankFrame:RegisterEvent("BANKFRAME_CLOSED")
+bankFrame:RegisterEvent("PLAYER_LOGIN")
+pcall(bankFrame.RegisterEvent, bankFrame, "BAG_UPDATE_DELAYED")
+pcall(bankFrame.RegisterEvent, bankFrame, "PLAYERBANKSLOTS_CHANGED")
+
+local invScanPending = false
+local function ScheduleInventorySnapshot(includeBank)
+    if includeBank then
+        BS._pendingIncludeBank = true
+    end
+    if invScanPending then return end
+    invScanPending = true
+    local function doScan()
+        invScanPending = false
+        local doBank = BS._pendingIncludeBank or BS.isBankOpen
+        BS._pendingIncludeBank = false
+        pcall(BS.ScanCurrentPlayerInventory, BS, doBank)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.25, doScan)
+    else
+        doScan()
+    end
+end
 
 bankFrame:SetScript("OnEvent", function(self, event)
     if event == "BANKFRAME_OPENED" then
         BS.isBankOpen = true
+        ScheduleInventorySnapshot(true)
     elseif event == "BANKFRAME_CLOSED" then
+        pcall(BS.ScanCurrentPlayerInventory, BS, true)
         BS.isBankOpen = false
+    elseif event == "PLAYERBANKSLOTS_CHANGED" then
+        if BS.isBankOpen then
+            ScheduleInventorySnapshot(true)
+        end
+    else
+        ScheduleInventorySnapshot(false)
     end
 end)
+
+-- ============================================================
+-- FU-041: PER-CHARACTER BAG & BANK INVENTORY SNAPSHOT & AH BANK VALUATION
+-- ============================================================
+local function EnsureItemInventoryDB()
+    if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+    WOWEngineDB = WOWEngineDB or {}
+    if type(WOWEngineDB.itemInventory) ~= "table" then WOWEngineDB.itemInventory = {} end
+    local realm, faction = (NS and type(NS.GetContextKeys) == "function") and NS:GetContextKeys() or "Forever", "Horde"
+    if type(WOWEngineDB.itemInventory[realm]) ~= "table" then WOWEngineDB.itemInventory[realm] = {} end
+    if type(WOWEngineDB.itemInventory[realm][faction]) ~= "table" then WOWEngineDB.itemInventory[realm][faction] = {} end
+    return WOWEngineDB.itemInventory[realm][faction], realm, faction
+end
+
+function BS:ScanCurrentPlayerInventory(includeBank)
+    local pName = (C and type(C.GetPlayerName) == "function") and C.GetPlayerName() or nil
+    if not pName or pName == "" then return end
+
+    local invDB = EnsureItemInventoryDB()
+    if type(invDB[pName]) ~= "table" then
+        invDB[pName] = { bags = {}, bank = {}, updatedAt = 0 }
+    end
+    local charInv = invDB[pName]
+
+    -- Scan backpack (0) + bags 1..NUM_BAG_SLOTS (plus optional Reagent Bag slot 5 if present)
+    local maxBag = tonumber(NUM_BAG_SLOTS) or 4
+    local bagsMap = {}
+    local scannedBagIDs = {}
+    for b = 0, maxBag do
+        table.insert(scannedBagIDs, b)
+    end
+    -- Check dedicated Reagent Bag slot (Enum.BagIndex.ReagentBag = 5 on WoW Forever) without colliding with bank bags
+    if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) > maxBag then
+        table.insert(scannedBagIDs, tonumber(Enum.BagIndex.ReagentBag))
+    end
+
+    for _, bagID in ipairs(scannedBagIDs) do
+        local numSlots = C.GetContainerNumSlots(bagID) or 0
+        for slot = 1, numSlots do
+            local _, count, _, _, link, itemID = C.GetContainerItemDetails(bagID, slot)
+            local idNum = tonumber(itemID) or (link and C.ExtractItemID(link)) or nil
+            local qty = tonumber(count) or 1
+            if idNum and idNum > 0 and qty > 0 then
+                bagsMap[idNum] = (bagsMap[idNum] or 0) + qty
+            end
+        end
+    end
+    charInv.bags = bagsMap
+
+    -- Scan bank container (-1) + bank bags when bank frame is open
+    if includeBank and (BS.isBankOpen or (BankFrame and BankFrame.IsShown and BankFrame:IsShown())) then
+        local bankMap = {}
+        local bankBags = { tonumber(BANK_CONTAINER) or -1 }
+        local firstBankBag = maxBag + 1
+        if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) == firstBankBag then
+            firstBankBag = firstBankBag + 1
+        end
+        local numBankBags = tonumber(NUM_BANKBAGSLOTS) or 6
+        for b = firstBankBag, firstBankBag + numBankBags - 1 do
+            table.insert(bankBags, b)
+        end
+        for _, bagID in ipairs(bankBags) do
+            local numSlots = C.GetContainerNumSlots(bagID) or 0
+            for slot = 1, numSlots do
+                local _, count, _, _, link, itemID = C.GetContainerItemDetails(bagID, slot)
+                local idNum = tonumber(itemID) or (link and C.ExtractItemID(link)) or nil
+                local qty = tonumber(count) or 1
+                if idNum and idNum > 0 and qty > 0 then
+                    bankMap[idNum] = (bankMap[idNum] or 0) + qty
+                end
+            end
+        end
+        charInv.bank = bankMap
+        charInv.bankUpdatedAt = (type(time) == "function" and time()) or 0
+    end
+
+    charInv.updatedAt = (type(time) == "function" and time()) or 0
+end
+
+-- Aggregate owned item counts (bags + bank) across all characters on the current realm/faction
+function BS:GetOwnedItemCountsAcrossRoster()
+    local invDB = EnsureItemInventoryDB()
+    local totalByItem = {}
+    local bagsByItem = {}
+    local bankByItem = {}
+    local ownersByItem = {}
+    local charCount = 0
+    local bankCharCount = 0
+
+    for charName, rec in pairs(invDB) do
+        if type(rec) == "table" then
+            charCount = charCount + 1
+            local hasAnyBank = false
+            if type(rec.bags) == "table" then
+                for rawID, qty in pairs(rec.bags) do
+                    local idNum = tonumber(rawID)
+                    local n = tonumber(qty) or 0
+                    if idNum and idNum > 0 and n > 0 then
+                        bagsByItem[idNum] = (bagsByItem[idNum] or 0) + n
+                        totalByItem[idNum] = (totalByItem[idNum] or 0) + n
+                        ownersByItem[idNum] = ownersByItem[idNum] or {}
+                        ownersByItem[idNum][charName] = (ownersByItem[idNum][charName] or 0) + n
+                    end
+                end
+            end
+            if type(rec.bank) == "table" then
+                for rawID, qty in pairs(rec.bank) do
+                    local idNum = tonumber(rawID)
+                    local n = tonumber(qty) or 0
+                    if idNum and idNum > 0 and n > 0 then
+                        hasAnyBank = true
+                        bankByItem[idNum] = (bankByItem[idNum] or 0) + n
+                        totalByItem[idNum] = (totalByItem[idNum] or 0) + n
+                        ownersByItem[idNum] = ownersByItem[idNum] or {}
+                        ownersByItem[idNum][charName] = (ownersByItem[idNum][charName] or 0) + n
+                    end
+                end
+            end
+            if hasAnyBank then
+                bankCharCount = bankCharCount + 1
+            end
+        end
+    end
+
+    return {
+        totalByItem = totalByItem,
+        bagsByItem = bagsByItem,
+        bankByItem = bankByItem,
+        ownersByItem = ownersByItem,
+        charCount = charCount,
+        bankCharCount = bankCharCount,
+    }
+end
+
+-- Compute total AH-priced bank item value & estimated profit respecting < 24h (86400s) scan freshness (FU-041)
+function BS:ComputeBankValuation(hubKeyOpt)
+    local inv = BS:GetOwnedItemCountsAcrossRoster()
+    local maxAge = (C and C.AH_SCAN_MAX_AGE_SECONDS) or 86400
+    local totalUnits = 0
+    local uniqueItems = 0
+    local freshPricedItems = 0
+    local staleOrUnpricedItems = 0
+    local totalAHCopper = 0
+    local totalVendorCopper = 0
+    local totalEstProfitCopper = 0
+    local hasAnyStale = false
+
+    for idNum, qty in pairs(inv.bankByItem) do
+        if qty and qty > 0 then
+            uniqueItems = uniqueItems + 1
+            totalUnits = totalUnits + qty
+
+            local sellPrice = 0
+            if C and type(C.GetItemInfo) == "function" then
+                local _, _, _, _, _, _, _, _, _, _, sp = C.GetItemInfo(idNum)
+                sellPrice = tonumber(sp) or 0
+            end
+            local vendorFloor = sellPrice * qty
+
+            local ahData = (C and type(C.GetAuctionHouseItemData) == "function")
+                and C.GetAuctionHouseItemData(idNum, nil, maxAge, hubKeyOpt or "ALL")
+                or nil
+            if type(ahData) == "table" and ahData.isFresh and type(ahData.price) == "number" and ahData.price > 0 then
+                freshPricedItems = freshPricedItems + 1
+                local grossAH = ahData.price * qty
+                local netAH = math.floor(grossAH * 0.95)
+                totalAHCopper = totalAHCopper + grossAH
+                totalVendorCopper = totalVendorCopper + vendorFloor
+                totalEstProfitCopper = totalEstProfitCopper + (netAH - vendorFloor)
+            else
+                staleOrUnpricedItems = staleOrUnpricedItems + 1
+                if type(ahData) == "table" and ahData.isStale then
+                    hasAnyStale = true
+                end
+            end
+        end
+    end
+
+    return {
+        bankCharCount = inv.bankCharCount,
+        uniqueItems = uniqueItems,
+        totalUnits = totalUnits,
+        freshPricedItems = freshPricedItems,
+        staleOrUnpricedItems = staleOrUnpricedItems,
+        totalAHCopper = totalAHCopper,
+        totalVendorCopper = totalVendorCopper,
+        totalEstProfitCopper = totalEstProfitCopper,
+        hasAnyFresh = (freshPricedItems > 0),
+        hasAnyStale = hasAnyStale,
+    }
+end
 
 function BS:RunSort(mode)
     if BankFrame and BankFrame:IsShown() then

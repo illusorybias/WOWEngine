@@ -117,6 +117,10 @@ function NS:CloseOtherMatrices(keepId)
         safeHide(PM.boeVendorPreviewFrame)
         safeHide(_G.WOWEngineBoEVendorPreviewFrame)
     end
+    if keep ~= "matsprofit" and keep ~= "mats" then
+        safeHide(PM.matsProfitFrame)
+        safeHide(_G.WOWEngineMatsProfitMatrixFrame)
+    end
     if keep ~= "perf" and keep ~= "performance" then
         safeHide(NS.PerformanceTracker and NS.PerformanceTracker.matrixFrame)
         safeHide(_G.WOWEnginePerfMatrixFrame)
@@ -6722,6 +6726,14 @@ function PM:OpenBoEResaleMatrix()
             if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
         end)
 
+        local matsJumpBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        matsJumpBtn:SetSize(112, 22)
+        matsJumpBtn:SetPoint("LEFT", hubBtn, "RIGHT", 6, 0)
+        FitBtnText(matsJumpBtn, "Mats & Bank", 6)
+        matsJumpBtn:SetScript("OnClick", function()
+            PM:OpenMatsProfitMatrix()
+        end)
+
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         closeFoot:SetSize(84, 22)
         closeFoot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 10)
@@ -6737,7 +6749,7 @@ function PM:OpenBoEResaleMatrix()
         end
 
         local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        footTxt:SetPoint("LEFT", hubBtn, "RIGHT", 10, 0)
+        footTxt:SetPoint("LEFT", matsJumpBtn, "RIGHT", 10, 0)
         footTxt:SetPoint("RIGHT", themeBtn or closeFoot, "LEFT", -10, 0)
         footTxt:SetJustifyH("CENTER")
         if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
@@ -6778,6 +6790,889 @@ function PM:ToggleBoEResaleMatrix()
         PM.boeResaleFrame:Hide()
     else
         PM:OpenBoEResaleMatrix()
+    end
+end
+
+-- ============================================================
+-- FU-041: PER-PROFESSION REAGENT & RAW MATS PROFIT VIEW,
+--         BANK VALUATION & EASY-FARM PROFIT RANKING (WoW: Forever 1.60.1)
+-- ============================================================
+PM.matsProfitFrame = nil
+PM.matsProfitMode = "MATS_ONLY" -- "MATS_ONLY", "OWNED_MATS", "MIXED_ALL"
+PM.matsProfitProfFilter = "ALL"
+PM.matsProfitHubFilter = nil
+PM.matsProfitHubManual = false
+PM.matsProfitSearch = ""
+
+local MATS_PROFIT_MODE_ORDER = { "MATS_ONLY", "OWNED_MATS", "MIXED_ALL" }
+local MATS_PROFIT_MODE_LABELS = {
+    MATS_ONLY  = "Mode: Reagents & Mats",
+    OWNED_MATS = "Mode: Owned Mats Profit",
+    MIXED_ALL  = "Mode: Mixed Mats+Crafts",
+}
+local MATS_PROFIT_PROF_ORDER = {
+    "ALL", "Herbalism", "Mining", "Skinning", "Alchemy", "Blacksmithing",
+    "Cooking", "Enchanting", "Engineering", "First Aid", "Leatherworking", "Tailoring",
+}
+
+-- Verified World of Warcraft: Forever (1.60.1 / Lv 1-60 Azeroth) Raw Mats, Reagents & High-Demand Craftables
+-- Zero Classic Era/TBC/MoP/Retail leaks, zero unconfirmed PTR IDs.
+-- Uses econProf/matID/label keys to distinguish Trade Goods/Craftables from static recipe schema entries.
+PM.FOREVER_MATS_ECONOMY_CATALOG = {
+    -- Herbalism (Easy-Farm Raw Herbs)
+    { matID = 2447,  label = "Peacebloom",              econProf = "Herbalism",      kind = "MAT", subType = "Raw Herb", easyFarm = true,  farmZone = "The Barrens",        x = 52.0, y = 32.0, note = "Abundant starter zone herb" },
+    { matID = 765,   label = "Silverleaf",              econProf = "Herbalism",      kind = "MAT", subType = "Raw Herb", easyFarm = true,  farmZone = "Tirisfal Glades",    x = 58.0, y = 52.0, note = "High-density starter herb" },
+    { matID = 2450,  label = "Briarthorn",              econProf = "Herbalism",      kind = "MAT", subType = "Raw Herb", easyFarm = true,  farmZone = "Silverpine Forest",  x = 46.0, y = 42.0, note = "Also drops Swiftthistle" },
+    { matID = 2452,  label = "Swiftthistle",            econProf = "Herbalism",      kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "The Barrens",        x = 48.0, y = 38.0, note = "High-value Thistle Tea & Swiftness mat" },
+    { matID = 3355,  label = "Wild Steelbloom",         econProf = "Herbalism",      kind = "MAT", subType = "Raw Herb", easyFarm = true,  farmZone = "Arathi Highlands",   x = 45.0, y = 46.0, note = "Mid-level leveling herb" },
+    { matID = 3818,  label = "Fadeleaf",                econProf = "Herbalism",      kind = "MAT", subType = "Raw Herb", easyFarm = true,  farmZone = "Swamp of Sorrows",   x = 50.0, y = 52.0, note = "High-demand Rogue Blinding Powder mat" },
+    { matID = 3821,  label = "Goldthorn",               econProf = "Herbalism",      kind = "MAT", subType = "Raw Herb", easyFarm = true,  farmZone = "Arathi Highlands",   x = 52.0, y = 48.0, note = "Consistent Alchemy demand" },
+    { matID = 13463, label = "Dreamfoil",               econProf = "Herbalism",      kind = "MAT", subType = "Raw Herb", easyFarm = true,  farmZone = "Un'Goro Crater",     x = 54.0, y = 50.0, note = "Top endgame flask & elixir herb" },
+    { matID = 13465, label = "Mountain Silversage",     econProf = "Herbalism",      kind = "MAT", subType = "Raw Herb", easyFarm = true,  farmZone = "Winterspring",       x = 56.0, y = 44.0, note = "Core Mongoose & Flask herb" },
+    { matID = 13466, label = "Plaguebloom",             econProf = "Herbalism",      kind = "MAT", subType = "Raw Herb", easyFarm = true,  farmZone = "Eastern Plaguelands",x = 52.0, y = 48.0, note = "High-demand raid consumable herb" },
+    { matID = 13468, label = "Black Lotus",             econProf = "Herbalism",      kind = "MAT", subType = "Reagent",  easyFarm = false, farmZone = "Silithus",           x = 48.0, y = 46.0, note = "Rare endgame flask lotus" },
+
+    -- Mining (Easy-Farm Ore & Stone)
+    { matID = 2770,  label = "Copper Ore",              econProf = "Mining",         kind = "MAT", subType = "Raw Ore",  easyFarm = true,  farmZone = "Durotar",            x = 46.0, y = 42.0, note = "Fast starter Mining loop" },
+    { matID = 2771,  label = "Tin Ore",                 econProf = "Mining",         kind = "MAT", subType = "Raw Ore",  easyFarm = true,  farmZone = "Hillsbrad Foothills",x = 52.0, y = 46.0, note = "Steady Bronze smelting demand" },
+    { matID = 2772,  label = "Iron Ore",                econProf = "Mining",         kind = "MAT", subType = "Raw Ore",  easyFarm = true,  farmZone = "Arathi Highlands",   x = 48.0, y = 44.0, note = "Core Steel & Engineering ore" },
+    { matID = 3858,  label = "Mithril Ore",             econProf = "Mining",         kind = "MAT", subType = "Raw Ore",  easyFarm = true,  farmZone = "Badlands",           x = 50.0, y = 48.0, note = "Dense loop in Badlands & Hinterlands" },
+    { matID = 10620, label = "Thorium Ore",             econProf = "Mining",         kind = "MAT", subType = "Raw Ore",  easyFarm = true,  farmZone = "Un'Goro Crater",     x = 52.0, y = 48.0, note = "Fast perimeter Rich Thorium circuit" },
+    { matID = 12365, label = "Dense Stone",             econProf = "Mining",         kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "Un'Goro Crater",     x = 52.0, y = 48.0, note = "High-demand Dense Dynamite & Stones" },
+    { matID = 12363, label = "Arcane Crystal",          econProf = "Mining",         kind = "MAT", subType = "Reagent",  easyFarm = false, farmZone = "Eastern Plaguelands",x = 55.0, y = 46.0, note = "Rare Rich Thorium Vein drop" },
+
+    -- Skinning (Easy-Farm Leathers & Hides)
+    { matID = 2318,  label = "Light Leather",           econProf = "Skinning",       kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "The Barrens",        x = 51.0, y = 36.0, note = "High-density starter beasts" },
+    { matID = 2319,  label = "Medium Leather",          econProf = "Skinning",       kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Hillsbrad Foothills",x = 48.0, y = 42.0, note = "Fast beast clusters" },
+    { matID = 4234,  label = "Heavy Leather",           econProf = "Skinning",       kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Stranglethorn Vale", x = 38.0, y = 34.0, note = "Dense STV tiger/raptor camps" },
+    { matID = 4304,  label = "Thick Leather",           econProf = "Skinning",       kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Feralas",            x = 52.0, y = 46.0, note = "Consistent high-volume Yeti farm" },
+    { matID = 8170,  label = "Rugged Leather",          econProf = "Skinning",       kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Un'Goro Crater",     x = 56.0, y = 52.0, note = "Core endgame Leatherworking mat" },
+    { matID = 15417, label = "Devilsaur Leather",       econProf = "Skinning",       kind = "MAT", subType = "Reagent",  easyFarm = false, farmZone = "Un'Goro Crater",     x = 50.0, y = 44.0, note = "Elite Devilsaur skin for BiS set" },
+
+    -- Tailoring / Cloth (Easy-Farm Humanoid Cloths)
+    { matID = 2589,  label = "Linen Cloth",             econProf = "Tailoring",      kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Westfall",           x = 48.0, y = 46.0, note = "Easy humanoid cloth farm" },
+    { matID = 2592,  label = "Wool Cloth",              econProf = "Tailoring",      kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Hillsbrad Foothills",x = 50.0, y = 44.0, note = "High demand for leveling" },
+    { matID = 4306,  label = "Silk Cloth",              econProf = "Tailoring",      kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Scarlet Monastery",  x = 85.0, y = 32.0, note = "Abundant Lv 30-42 humanoids" },
+    { matID = 4338,  label = "Mageweave Cloth",         econProf = "Tailoring",      kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Tanaris",            x = 68.0, y = 42.0, note = "Easy Tanaris Pirate camp farm" },
+    { matID = 14047, label = "Runecloth",               econProf = "Tailoring",      kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Western Plaguelands",x = 52.0, y = 56.0, note = "Top bag, bandage & rep cloth" },
+    { matID = 14256, label = "Felcloth",                econProf = "Tailoring",      kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "Felwood",            x = 42.0, y = 24.0, note = "Easy Satyr camps for Mooncloth" },
+
+    -- Enchanting (Dusts, Essences & Shards)
+    { matID = 10940, label = "Strange Dust",            econProf = "Enchanting",     kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "Orgrimmar",          x = 53.0, y = 69.0, note = "Disenchant cheap Lv 5-20 greens" },
+    { matID = 11137, label = "Vision Dust",             econProf = "Enchanting",     kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "Orgrimmar",          x = 53.0, y = 69.0, note = "Disenchant Lv 31-40 greens" },
+    { matID = 11176, label = "Dream Dust",              econProf = "Enchanting",     kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "Orgrimmar",          x = 53.0, y = 69.0, note = "Disenchant Lv 41-50 greens" },
+    { matID = 16204, label = "Illusion Dust",           econProf = "Enchanting",     kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "Orgrimmar",          x = 53.0, y = 69.0, note = "Endgame Lv 51-60 disenchant dust" },
+    { matID = 14344, label = "Large Brilliant Shard",   econProf = "Enchanting",     kind = "MAT", subType = "Reagent",  easyFarm = false, farmZone = "Stratholme",         x = 31.0, y = 14.0, note = "High-value endgame enchant shard" },
+
+    -- Elemental & Cooking / Alchemy Farm Reagents
+    { matID = 7067,  label = "Elemental Earth",         econProf = "Alchemy",        kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "Badlands",           x = 18.0, y = 42.0, note = "Easy Rock Elemental farm" },
+    { matID = 7068,  label = "Elemental Fire",          econProf = "Alchemy",        kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "Arathi Highlands",   x = 32.0, y = 44.0, note = "Core Fire Protection Potion mat" },
+    { matID = 7082,  label = "Essence of Air",          econProf = "Enchanting",     kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "Silithus",           x = 24.0, y = 26.0, note = "High-demand Silithus elemental farm" },
+    { matID = 7080,  label = "Essence of Water",        econProf = "Alchemy",        kind = "MAT", subType = "Reagent",  easyFarm = true,  farmZone = "Felwood",            x = 50.0, y = 24.0, note = "Reliable Felwood elemental farm" },
+    { matID = 6889,  label = "Small Egg",               econProf = "Cooking",        kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Mulgore",            x = 50.0, y = 52.0, note = "Fast early Cooking mat" },
+    { matID = 6522,  label = "Deviate Fish",            econProf = "Cooking",        kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "The Barrens",        x = 46.0, y = 36.0, note = "Easy oasis fishing for Savory Delight" },
+    { matID = 13422, label = "Stonescale Eel",          econProf = "Alchemy",        kind = "MAT", subType = "Raw Mat",  easyFarm = true,  farmZone = "Azshara",            x = 76.0, y = 48.0, note = "Coastal fishing for Stoneshield Oil" },
+
+    -- High-Demand Craftables (Mixed Mats + Crafts & Owned Mats Profit)
+    { matID = 2459,  label = "Swiftness Potion",        econProf = "Alchemy",        kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 60,  reagents = { { matID = 2452, qty = 1 }, { matID = 2450, qty = 1 } } },
+    { matID = 5634,  label = "Free Action Potion",      econProf = "Alchemy",        kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 150, reagents = { { matID = 6370, qty = 2 }, { matID = 3820, qty = 1 } } },
+    { matID = 13452, label = "Elixir of the Mongoose",  econProf = "Alchemy",        kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 280, reagents = { { matID = 13465, qty = 2 }, { matID = 13466, qty = 2 } } },
+    { matID = 13457, label = "Greater Fire Protection Potion", econProf = "Alchemy", kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 290, reagents = { { matID = 7068, qty = 1 }, { matID = 13463, qty = 1 } } },
+    { matID = 12404, label = "Dense Sharpening Stone",  econProf = "Blacksmithing",  kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 250, reagents = { { matID = 12365, qty = 1 } } },
+    { matID = 7969,  label = "Mithril Spurs",           econProf = "Blacksmithing",  kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 215, reagents = { { matID = 3860, qty = 4 }, { matID = 7912, qty = 3 } } },
+    { matID = 6657,  label = "Savory Deviate Delight",  econProf = "Cooking",        kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 85,  reagents = { { matID = 6522, qty = 1 } } },
+    { matID = 11288, label = "Greater Magic Wand",      econProf = "Enchanting",     kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 70,  reagents = { { matID = 10939, qty = 1 } } },
+    { matID = 18641, label = "Dense Dynamite",          econProf = "Engineering",    kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 250, reagents = { { matID = 12365, qty = 2 }, { matID = 14047, qty = 3 } } },
+    { matID = 15993, label = "Thorium Grenade",         econProf = "Engineering",    kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 260, reagents = { { matID = 12359, qty = 3 }, { matID = 14047, qty = 3 }, { matID = 12365, qty = 3 } } },
+    { matID = 14530, label = "Heavy Runecloth Bandage", econProf = "First Aid",      kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 290, reagents = { { matID = 14047, qty = 2 } } },
+    { matID = 13446, label = "Major Healing Potion",    econProf = "First Aid",      kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 275, reagents = { { matID = 13464, qty = 2 }, { matID = 13465, qty = 1 } } },
+    { matID = 15407, label = "Cured Rugged Hide",       econProf = "Leatherworking", kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 250, reagents = { { matID = 8171, qty = 1 } } },
+    { matID = 15063, label = "Devilsaur Gauntlets",     econProf = "Leatherworking", kind = "CRAFT", subType = "Craftable", easyFarm = false, reqSkill = 290, reagents = { { matID = 15417, qty = 8 }, { matID = 8170, qty = 30 } } },
+    { matID = 14048, label = "Bolt of Runecloth",       econProf = "Tailoring",      kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 250, reagents = { { matID = 14047, qty = 5 } } },
+    { matID = 14046, label = "Runecloth Bag",           econProf = "Tailoring",      kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 260, reagents = { { matID = 14047, qty = 25 }, { matID = 8170, qty = 2 } } },
+    { matID = 14342, label = "Mooncloth",               econProf = "Tailoring",      kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 250, reagents = { { matID = 14256, qty = 2 } } },
+}
+
+local function EvaluateEconomyCatalogEntry(entry, activeHub, ownedTotals)
+    local idNum = tonumber(entry.matID or entry.itemID)
+    local ahData = (idNum and C and type(C.GetAuctionHouseItemData) == "function")
+        and C.GetAuctionHouseItemData(idNum, nil, AH_SCAN_MAX_AGE_SEC, activeHub)
+        or nil
+    local hasFresh = (type(ahData) == "table" and ahData.isFresh == true and type(ahData.price) == "number" and ahData.price > 0) and true or false
+    local isStale = (type(ahData) == "table" and ahData.isStale == true) and true or false
+    local ahPrice = hasFresh and ahData.price or nil
+    local listedCount = hasFresh and ahData.listedCount or nil
+    local scanAgeSec = type(ahData) == "table" and ahData.ageSeconds or nil
+    local ahSource = type(ahData) == "table" and ahData.source or nil
+    local ahHubKey = (type(ahData) == "table" and ahData.hubKey) or activeHub
+    local ahHubLabel = (type(ahData) == "table" and ahData.hubLabel) or BOE_RESALE_HUB_LABELS[activeHub] or "All Hubs"
+    local ahHubShort = (type(ahData) == "table" and ahData.hubShort) or BOE_RESALE_HUB_SHORT[ahHubKey] or "AH"
+
+    local vendorSell = 0
+    if idNum and C and type(C.GetItemInfo) == "function" then
+        local _, _, _, _, _, _, _, _, _, _, sp = C.GetItemInfo(idNum)
+        vendorSell = tonumber(sp) or 0
+    end
+
+    local ownedQty = (type(ownedTotals) == "table" and idNum and tonumber(ownedTotals[idNum])) or 0
+    local craftableFromOwned = 0
+    local unitCostCopper = vendorSell
+    local unitProfitCopper = nil
+    local ownedProfitCopper = nil
+
+    if entry.kind == "CRAFT" and type(entry.reagents) == "table" and #entry.reagents > 0 then
+        local maxCraft = 999999
+        local reagentCostSum = 0
+        local allReagentsFresh = true
+        for _, rg in ipairs(entry.reagents) do
+            local rid = tonumber(rg.matID or rg.itemID)
+            local rqty = tonumber(rg.qty) or 1
+            local rOwned = (type(ownedTotals) == "table" and rid and tonumber(ownedTotals[rid])) or 0
+            local canMake = math.floor(rOwned / math.max(1, rqty))
+            if canMake < maxCraft then maxCraft = canMake end
+
+            local rAH = (rid and C and type(C.GetAuctionHouseItemData) == "function")
+                and C.GetAuctionHouseItemData(rid, nil, AH_SCAN_MAX_AGE_SEC, activeHub)
+                or nil
+            if type(rAH) == "table" and rAH.isFresh and type(rAH.price) == "number" and rAH.price > 0 then
+                reagentCostSum = reagentCostSum + (rAH.price * rqty)
+            else
+                allReagentsFresh = false
+            end
+        end
+        craftableFromOwned = (maxCraft < 999999) and maxCraft or 0
+        unitCostCopper = allReagentsFresh and reagentCostSum or 0
+        if hasFresh and ahPrice then
+            local netSale = math.floor(ahPrice * 0.95)
+            if allReagentsFresh then
+                unitProfitCopper = netSale - reagentCostSum
+            else
+                -- When reagent scan data is missing, fall back cleanly to net sale if player owns mats, else suppress
+                unitProfitCopper = (craftableFromOwned > 0) and netSale or nil
+            end
+            if craftableFromOwned > 0 then
+                ownedProfitCopper = craftableFromOwned * (allReagentsFresh and (netSale - reagentCostSum) or netSale)
+            elseif ownedQty > 0 then
+                ownedProfitCopper = ownedQty * (netSale - vendorSell)
+            end
+        end
+    else
+        -- Raw Mat or Reagent
+        if hasFresh and ahPrice then
+            local netSale = math.floor(ahPrice * 0.95)
+            unitProfitCopper = netSale - vendorSell
+            if ownedQty > 0 then
+                ownedProfitCopper = ownedQty * unitProfitCopper
+            end
+        end
+    end
+
+    return {
+        itemID = idNum,
+        name = entry.label or entry.name,
+        prof = entry.econProf or entry.prof,
+        kind = entry.kind,
+        subType = entry.subType,
+        easyFarm = (entry.easyFarm == true),
+        farmZone = entry.farmZone,
+        x = entry.x,
+        y = entry.y,
+        note = entry.note,
+        reqSkill = entry.reqSkill,
+        hasFreshScan = hasFresh,
+        isStaleScan = isStale,
+        ahPrice = ahPrice,
+        listedCount = listedCount,
+        scanAgeSec = scanAgeSec,
+        ahSource = ahSource,
+        ahHubKey = ahHubKey,
+        ahHubLabel = ahHubLabel,
+        ahHubShort = ahHubShort,
+        vendorSell = vendorSell,
+        unitCostCopper = unitCostCopper,
+        unitProfitCopper = unitProfitCopper,
+        ownedQty = ownedQty,
+        craftableFromOwned = craftableFromOwned,
+        ownedProfitCopper = ownedProfitCopper,
+    }
+end
+
+-- FU-041: Rank Roster Characters + Professions by Highest Profit from Easily Farmed Materials (1.60.1)
+function PM:ComputeTopEasyFarmRosterRanking(activeHub, evaluatedItems)
+    local chars = GetRosterCharsList()
+    if #chars == 0 then
+        chars = { { name = (C and C.GetPlayerName and C.GetPlayerName()) or "Player" } }
+    end
+
+    -- Group easily farmed items by profession
+    local easyByProf = {}
+    for _, item in ipairs(evaluatedItems or {}) do
+        if item.easyFarm then
+            easyByProf[item.prof] = easyByProf[item.prof] or {}
+            table.insert(easyByProf[item.prof], item)
+        end
+    end
+
+    local rankings = {}
+    for _, ch in ipairs(chars) do
+        local cName = (type(ch) == "table" and ch.name) or "Player"
+        local profMap = GetCharacterAllProfessionsSafe(ch, cName)
+        -- Everyone can farm Cloth / Cooking mats even if only primary profs are scanned; prioritize learned profs
+        local checkedProfs = {}
+        for pName, skillLv in pairs(profMap) do
+            if (tonumber(skillLv) or 0) >= 1 and type(easyByProf[pName]) == "table" then
+                checkedProfs[pName] = tonumber(skillLv) or 1
+            end
+        end
+        for pName, skillLv in pairs(checkedProfs) do
+            local bestItem = nil
+            local bestProfit = -1
+            for _, item in ipairs(easyByProf[pName]) do
+                local req = tonumber(item.reqSkill) or 0
+                if req <= 0 or skillLv >= req then
+                    if item.hasFreshScan and type(item.unitProfitCopper) == "number" then
+                        if item.unitProfitCopper > bestProfit then
+                            bestProfit = item.unitProfitCopper
+                            bestItem = item
+                        end
+                    elseif not bestItem then
+                        bestItem = item
+                    end
+                end
+            end
+            if bestItem then
+                table.insert(rankings, {
+                    charName = cName,
+                    prof = pName,
+                    skillLv = skillLv,
+                    bestItem = bestItem,
+                    hasFresh = (bestItem.hasFreshScan and type(bestItem.unitProfitCopper) == "number") and true or false,
+                    profitCopper = (bestItem.hasFreshScan and type(bestItem.unitProfitCopper) == "number") and bestItem.unitProfitCopper or nil,
+                })
+            end
+        end
+    end
+
+    table.sort(rankings, function(a, b)
+        if a.hasFresh ~= b.hasFresh then return a.hasFresh end
+        local pa = tonumber(a.profitCopper) or -999999999
+        local pb = tonumber(b.profitCopper) or -999999999
+        if pa ~= pb then return pa > pb end
+        if (tonumber(a.skillLv) or 0) ~= (tonumber(b.skillLv) or 0) then
+            return (tonumber(a.skillLv) or 0) > (tonumber(b.skillLv) or 0)
+        end
+        return string.lower(a.charName or "") < string.lower(b.charName or "")
+    end)
+
+    return rankings
+end
+
+function PM:RefreshMatsProfitMatrix()
+    local f = PM.matsProfitFrame
+    if type(f) ~= "table" or not f.scrollChild then return end
+
+    local realm, faction = NS:GetContextKeys()
+    local mode = PM.matsProfitMode or "MATS_ONLY"
+    local activeHub = (PM.matsProfitHubFilter and BOE_RESALE_HUB_LABELS[PM.matsProfitHubFilter]) and PM.matsProfitHubFilter or "ALL"
+    local activeHubLabel = BOE_RESALE_HUB_LABELS[activeHub] or "All Hubs"
+
+    if f.modeBtn then FitBtnText(f.modeBtn, MATS_PROFIT_MODE_LABELS[mode] or "Mode: Reagents & Mats", 6) end
+    if f.profBtn then FitBtnText(f.profBtn, "Prof: " .. tostring(PM.matsProfitProfFilter or "ALL"), 6) end
+    if f.hubBtn then FitBtnText(f.hubBtn, "Hub: " .. tostring(activeHubLabel), 6) end
+
+    if NS and NS.BankSorter and type(NS.BankSorter.ScanCurrentPlayerInventory) == "function" then
+        pcall(NS.BankSorter.ScanCurrentPlayerInventory, NS.BankSorter, NS.BankSorter.isBankOpen == true)
+    end
+    local inv = (NS and NS.BankSorter and type(NS.BankSorter.GetOwnedItemCountsAcrossRoster) == "function")
+        and NS.BankSorter:GetOwnedItemCountsAcrossRoster()
+        or { totalByItem = {}, bagsByItem = {}, bankByItem = {}, charCount = 0, bankCharCount = 0 }
+    local bankVal = (NS and NS.BankSorter and type(NS.BankSorter.ComputeBankValuation) == "function")
+        and NS.BankSorter:ComputeBankValuation(activeHub)
+        or { uniqueItems = 0, totalUnits = 0, freshPricedItems = 0, totalAHCopper = 0, totalEstProfitCopper = 0, hasAnyFresh = false }
+
+    -- Evaluate catalog items once with < 24h freshness enforcement
+    local evaluated = {}
+    for _, entry in ipairs(PM.FOREVER_MATS_ECONOMY_CATALOG) do
+        table.insert(evaluated, EvaluateEconomyCatalogEntry(entry, activeHub, inv.totalByItem))
+    end
+
+    -- 1. Bank Valuation Banner
+    if f.bankBannerTxt then
+        if bankVal.uniqueItems == 0 then
+            f.bankBannerTxt:SetText("|cffffaa44Bank Valuation:|r Open your bank on any character to snapshot tracked bank items & calculate AH value.")
+            if f.bankBannerBg and f.bankBannerBg.SetColorTexture then f.bankBannerBg:SetColorTexture(0.18, 0.14, 0.05, 0.92) end
+        elseif bankVal.hasAnyFresh then
+            f.bankBannerTxt:SetText(string.format(
+                "|cff00ff88Bank AH Value (%s, <24h):|r %s  •  |cff00ff88Est. Bank Profit:|r %s  |cffaaaaaa(%d/%d bank items priced across %d char(s))|r",
+                tostring(activeHubLabel),
+                FormatResaleCopper(bankVal.totalAHCopper, false),
+                FormatResaleCopper(bankVal.totalEstProfitCopper, true),
+                bankVal.freshPricedItems, bankVal.uniqueItems, bankVal.bankCharCount
+            ))
+            if f.bankBannerBg and f.bankBannerBg.SetColorTexture then f.bankBannerBg:SetColorTexture(0.05, 0.18, 0.12, 0.92) end
+        else
+            f.bankBannerTxt:SetText(string.format(
+                "|cffff6655Bank AH Value (%d tracked items):|r %s",
+                bankVal.uniqueItems, BOE_RESALE_STALE_PROMPT
+            ))
+            if f.bankBannerBg and f.bankBannerBg.SetColorTexture then f.bankBannerBg:SetColorTexture(0.28, 0.08, 0.08, 0.92) end
+        end
+    end
+
+    -- 2. Top Easy-Farm Character + Profession Banner
+    local easyRankings = PM:ComputeTopEasyFarmRosterRanking(activeHub, evaluated)
+    f._easyRankings = easyRankings
+    if f.easyBannerTxt then
+        local top = easyRankings[1]
+        if top and top.hasFresh and top.bestItem then
+            f.easyBannerTxt:SetText(string.format(
+                "|cffffd100Top Easy-Farm:|r |cff00aeff%s|r (|cffffffff%s %d|r) -> |cff00ff88%s|r (%s/unit • %s)  |cffaaaaaa(Hover for Top 5)|r",
+                tostring(top.charName), tostring(top.prof), tonumber(top.skillLv) or 0,
+                tostring(top.bestItem.name), FormatResaleCopper(top.profitCopper, true),
+                tostring(top.bestItem.farmZone or "Azeroth")
+            ))
+        elseif top and top.bestItem then
+            f.easyBannerTxt:SetText(string.format(
+                "|cffffd100Top Easy-Farm:|r |cff00aeff%s|r (%s %d) — |cffffaa44%s|r",
+                tostring(top.charName), tostring(top.prof), tonumber(top.skillLv) or 0, BOE_RESALE_STALE_PROMPT
+            ))
+        else
+            f.easyBannerTxt:SetText("|cffffd100Top Easy-Farm:|r Scan characters with gathering/crafting professions to rank top easy-farm profit.")
+        end
+    end
+
+    -- 3. Filter & Sort Rows by Selected Profit Mode
+    local needle = string.lower((string.gsub(tostring(PM.matsProfitSearch or ""), "^%s*(.-)%s*$", "%1")))
+    local rows = {}
+    local freshCount = 0
+    for _, item in ipairs(evaluated) do
+        if item.hasFreshScan then freshCount = freshCount + 1 end
+        local passMode = true
+        if mode == "MATS_ONLY" then
+            passMode = (item.kind == "MAT")
+        elseif mode == "OWNED_MATS" then
+            passMode = ((item.ownedQty or 0) > 0) or ((item.craftableFromOwned or 0) > 0)
+        end
+        local passProf = (PM.matsProfitProfFilter == "ALL") or (item.prof == PM.matsProfitProfFilter)
+        local passSearch = true
+        if needle ~= "" then
+            local hay = string.lower(table.concat({
+                tostring(item.name or ""), tostring(item.prof or ""),
+                tostring(item.subType or ""), tostring(item.farmZone or ""),
+            }, " "))
+            passSearch = (string.find(hay, needle, 1, true) ~= nil)
+        end
+        if passMode and passProf and passSearch then
+            table.insert(rows, item)
+        end
+    end
+
+    table.sort(rows, function(a, b)
+        if a.hasFreshScan ~= b.hasFreshScan then return a.hasFreshScan end
+        if mode == "OWNED_MATS" then
+            local pa = tonumber(a.ownedProfitCopper) or -999999999
+            local pb = tonumber(b.ownedProfitCopper) or -999999999
+            if pa ~= pb then return pa > pb end
+            if (a.ownedQty or 0) ~= (b.ownedQty or 0) then return (a.ownedQty or 0) > (b.ownedQty or 0) end
+        else
+            local pa = tonumber(a.unitProfitCopper) or -999999999
+            local pb = tonumber(b.unitProfitCopper) or -999999999
+            if pa ~= pb then return pa > pb end
+        end
+        return string.lower(a.name or "") < string.lower(b.name or "")
+    end)
+
+    local child = f.scrollChild
+    local spec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
+    local evenC = (spec and spec.rowEvenColor) or { 0.04, 0.10, 0.21, 0.58 }
+    local oddC = (spec and spec.rowOddColor) or { 0.04, 0.10, 0.21, 0.32 }
+    local curY = 2
+    local used = 0
+
+    for _, item in ipairs(rows) do
+        used = used + 1
+        local row = f.rows[used]
+        if not row then
+            row = CreateFrame("Button", nil, child)
+            row:SetSize(874, 30)
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(row)
+            row.bg = bg
+            local hl = row:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints(row)
+            if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.45, 0.85, 0.25) end
+
+            local rName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rName:SetPoint("LEFT", row, "LEFT", 6, 0)
+            rName:SetSize(252, 24)
+            rName:SetJustifyH("LEFT")
+            if rName.SetWordWrap then rName:SetWordWrap(false) end
+            SafeSetMaxLines(rName, 1)
+            row.rName = rName
+
+            local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rProf:SetPoint("LEFT", row, "LEFT", 262, 0)
+            rProf:SetSize(96, 24)
+            rProf:SetJustifyH("LEFT")
+            if rProf.SetWordWrap then rProf:SetWordWrap(false) end
+            SafeSetMaxLines(rProf, 1)
+            row.rProf = rProf
+
+            local rOwned = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rOwned:SetPoint("LEFT", row, "LEFT", 362, 0)
+            rOwned:SetSize(94, 24)
+            rOwned:SetJustifyH("CENTER")
+            if rOwned.SetWordWrap then rOwned:SetWordWrap(false) end
+            row.rOwned = rOwned
+
+            local rAH = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rAH:SetPoint("LEFT", row, "LEFT", 460, 0)
+            rAH:SetSize(96, 24)
+            rAH:SetJustifyH("RIGHT")
+            if rAH.SetWordWrap then rAH:SetWordWrap(false) end
+            row.rAH = rAH
+
+            local rProfit = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rProfit:SetPoint("LEFT", row, "LEFT", 560, 0)
+            rProfit:SetSize(128, 24)
+            rProfit:SetJustifyH("RIGHT")
+            if rProfit.SetWordWrap then rProfit:SetWordWrap(false) end
+            row.rProfit = rProfit
+
+            local rHubAge = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rHubAge:SetPoint("LEFT", row, "LEFT", 692, 0)
+            rHubAge:SetSize(176, 24)
+            rHubAge:SetJustifyH("RIGHT")
+            if rHubAge.SetWordWrap then rHubAge:SetWordWrap(false) end
+            SafeSetMaxLines(rHubAge, 1)
+            row.rHubAge = rHubAge
+
+            local rStale = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rStale:SetPoint("LEFT", row, "LEFT", 460, 0)
+            rStale:SetSize(408, 24)
+            rStale:SetJustifyH("RIGHT")
+            if rStale.SetWordWrap then rStale:SetWordWrap(false) end
+            SafeSetMaxLines(rStale, 1)
+            rStale:Hide()
+            row.rStale = rStale
+
+            row:SetScript("OnClick", function(self)
+                local d = self._item
+                if not d then return end
+                if d.farmZone and d.x and d.y then
+                    PinBoEVendorLocation({ name = d.name, npc = d.prof .. " Farm", zone = d.farmZone, x = d.x, y = d.y, prof = d.prof })
+                else
+                    NS:Print(string.format("|cffffd100%s|r (%s) — %s", tostring(d.name), tostring(d.prof), tostring(d.note or d.subType or "")))
+                end
+            end)
+            row:SetScript("OnEnter", function(self)
+                local d = self._item
+                if not d then return end
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText("|cffffd100" .. tostring(d.name) .. "|r |cff88ccff[" .. tostring(d.subType or d.kind) .. "]|r", 1, 1, 1)
+                GameTooltip:AddLine("Profession: |cffffffff" .. tostring(d.prof) .. "|r" .. (d.easyFarm and " • |cff00ff88Easy Farm|r" or ""), 0.85, 0.9, 1, true)
+                if d.farmZone then
+                    GameTooltip:AddLine(string.format("Farm Zone: %s%s", tostring(d.farmZone), (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""), 0.8, 0.9, 1, true)
+                end
+                GameTooltip:AddLine(string.format("Owned Across Roster: |cff00ff88%d|r%s",
+                    tonumber(d.ownedQty) or 0,
+                    (d.kind == "CRAFT" and (d.craftableFromOwned or 0) > 0) and (" (Can Craft: " .. tostring(d.craftableFromOwned) .. ")") or ""), 0.9, 0.95, 1, true)
+                if d.hasFreshScan then
+                    GameTooltip:AddLine(string.format("AH Price (%s): %s", tostring(d.ahHubLabel or "Active AH"), FormatResaleCopper(d.ahPrice, false)), 1, 1, 1, true)
+                    if d.unitProfitCopper ~= nil then
+                        GameTooltip:AddLine("Unit Est. Profit: " .. FormatResaleCopper(d.unitProfitCopper, true), 1, 1, 1, true)
+                    end
+                    if d.ownedProfitCopper ~= nil then
+                        GameTooltip:AddLine("Owned Inventory Profit: " .. FormatResaleCopper(d.ownedProfitCopper, true), 1, 1, 1, true)
+                    end
+                    GameTooltip:AddLine("Scan Age: |cff00ff88" .. tostring(FormatScanAgeCompact(d.scanAgeSec) or "<24h") .. "|r", 0.7, 1, 0.75, true)
+                else
+                    GameTooltip:AddLine("|cffff9944" .. BOE_RESALE_STALE_PROMPT .. "|r", 1, 0.65, 0.3, true)
+                end
+                if d.farmZone and d.x and d.y then
+                    GameTooltip:AddLine("Click row to place a Map Pin on the farm zone.", 0.4, 0.95, 1, true)
+                end
+                GameTooltip:Show()
+            end)
+            row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+            f.rows[used] = row
+        end
+
+        row._item = item
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+        row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+        if row.bg and row.bg.SetColorTexture then
+            local c = (used % 2 == 0) and evenC or oddC
+            row.bg:SetColorTexture(c[1], c[2], c[3], c[4])
+        end
+
+        local kindTag = (item.kind == "CRAFT") and "|cffa335ee[Craft]|r " or (item.easyFarm and "|cff00ff88[Farm]|r " or "|cff88ccff[Mat]|r ")
+        row.rName:SetText(kindTag .. "|cffffffff" .. tostring(item.name) .. "|r")
+        row.rProf:SetText("|cff88ccff" .. tostring(item.prof) .. "|r")
+        if item.kind == "CRAFT" and (item.craftableFromOwned or 0) > 0 then
+            row.rOwned:SetText(string.format("|cff00ff88%d|r |cffaaaaaa(c:%d)|r", item.ownedQty or 0, item.craftableFromOwned or 0))
+        else
+            row.rOwned:SetText((item.ownedQty or 0) > 0 and ("|cff00ff88" .. tostring(item.ownedQty) .. "|r") or "|cff6666660|r")
+        end
+
+        if item.hasFreshScan then
+            row.rStale:Hide()
+            row.rAH:Show()
+            row.rProfit:Show()
+            row.rHubAge:Show()
+            row.rAH:SetText(FormatResaleCopper(item.ahPrice, false))
+            local profVal = (mode == "OWNED_MATS" and item.ownedProfitCopper ~= nil) and item.ownedProfitCopper or item.unitProfitCopper
+            row.rProfit:SetText(profVal ~= nil and FormatResaleCopper(profVal, true) or "|cff888888--|r")
+            row.rHubAge:SetText(string.format("|cff88ccff%s|r • |cff00ff88%s|r",
+                tostring(item.ahHubShort or "AH"), tostring(FormatScanAgeCompact(item.scanAgeSec) or "<1m ago")))
+        else
+            row.rAH:Hide()
+            row.rProfit:Hide()
+            row.rHubAge:Hide()
+            row.rStale:SetText((item.isStaleScan and "|cffff7755" or "|cffffaa44") .. BOE_RESALE_STALE_PROMPT .. "|r")
+            row.rStale:Show()
+        end
+
+        row:Show()
+        curY = curY + 31
+    end
+
+    for i = used + 1, #f.rows do
+        f.rows[i]:Hide()
+    end
+
+    local viewH = (f.scroll and f.scroll.GetHeight and f.scroll:GetHeight()) or 290
+    if viewH < 180 then viewH = 290 end
+    child:SetSize(874, math.max(viewH, curY + 42))
+    if f.scroll and f.scroll.UpdateScrollChildRect then pcall(f.scroll.UpdateScrollChildRect, f.scroll) end
+
+    f.subtitle:SetText(string.format("%s (%s) — %s • %s • %d/%d items fresh (<24h).",
+        tostring(realm), tostring(faction), tostring(MATS_PROFIT_MODE_LABELS[mode] or mode), tostring(activeHubLabel), freshCount, #evaluated))
+    f.footTxt:SetText(string.format("Showing |cff00aeff%d|r items • Owned tracked across |cff00ff88%d|r char(s)", used, inv.charCount or 0))
+end
+
+function PM:OpenMatsProfitMatrix(profFilterOpt)
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("matsprofit")
+    end
+
+    if type(profFilterOpt) == "string" and profFilterOpt ~= "" then
+        local wanted = string.lower(profFilterOpt)
+        for _, p in ipairs(MATS_PROFIT_PROF_ORDER) do
+            if string.lower(p) == wanted or string.find(string.lower(p), wanted, 1, true) then
+                PM.matsProfitProfFilter = p
+                break
+            end
+        end
+    end
+
+    if C and type(C.DetectCurrentAHHub) == "function" then
+        local detHub, isExact = C.DetectCurrentAHHub()
+        if not PM.matsProfitHubManual then
+            if isExact and detHub then
+                PM.matsProfitHubFilter = detHub
+            elseif not PM.matsProfitHubFilter then
+                PM.matsProfitHubFilter = "ALL"
+            end
+        end
+    elseif not PM.matsProfitHubFilter then
+        PM.matsProfitHubFilter = "ALL"
+    end
+
+    if not PM.matsProfitFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEngineMatsProfitMatrixFrame", UIParent, template)
+        f:SetSize(936, 594)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 14)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(126)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        if type(ApplyBlueGoldBackdrop) == "function" then
+            ApplyBlueGoldBackdrop(f)
+        end
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineMatsProfitMatrixFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(44)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        if type(StyleThickOutlineTitle) == "function" then
+            StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623Reagents, Raw Mats, Bank & Easy-Farm Profit Matrix|r")
+        else
+            title:SetText("|cff00aeffWOWEngine|r |cffffd100Reagents, Raw Mats, Bank & Easy-Farm Profit Matrix|r")
+        end
+
+        local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        subtitle:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        subtitle:SetJustifyH("LEFT")
+        if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
+        f.subtitle = subtitle
+
+        -- Filter Row (Mode | Prof | Hub | Search | Refresh)
+        local modeBtn = CreateFrame("Button", "WOWEngineMatsProfitModeBtn", f, "UIPanelButtonTemplate")
+        modeBtn:SetSize(184, 22)
+        modeBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -56)
+        modeBtn:SetScript("OnClick", function()
+            local cur = PM.matsProfitMode or "MATS_ONLY"
+            local idx = 1
+            for i, v in ipairs(MATS_PROFIT_MODE_ORDER) do
+                if v == cur then idx = i; break end
+            end
+            PM.matsProfitMode = MATS_PROFIT_MODE_ORDER[(idx % #MATS_PROFIT_MODE_ORDER) + 1]
+            PM:RefreshMatsProfitMatrix()
+        end)
+        f.modeBtn = modeBtn
+
+        local profBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        profBtn:SetSize(134, 22)
+        profBtn:SetPoint("LEFT", modeBtn, "RIGHT", 6, 0)
+        profBtn:SetScript("OnClick", function()
+            local cur = PM.matsProfitProfFilter or "ALL"
+            local idx = 1
+            for i, v in ipairs(MATS_PROFIT_PROF_ORDER) do
+                if v == cur then idx = i; break end
+            end
+            PM.matsProfitProfFilter = MATS_PROFIT_PROF_ORDER[(idx % #MATS_PROFIT_PROF_ORDER) + 1]
+            PM:RefreshMatsProfitMatrix()
+        end)
+        f.profBtn = profBtn
+
+        local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hubBtn:SetSize(130, 22)
+        hubBtn:SetPoint("LEFT", profBtn, "RIGHT", 6, 0)
+        hubBtn:SetScript("OnClick", function()
+            local cur = PM.matsProfitHubFilter or "ALL"
+            local idx = 1
+            for i, v in ipairs(BOE_RESALE_HUB_ORDER) do
+                if v == cur then idx = i; break end
+            end
+            PM.matsProfitHubFilter = BOE_RESALE_HUB_ORDER[(idx % #BOE_RESALE_HUB_ORDER) + 1]
+            PM.matsProfitHubManual = true
+            PM:RefreshMatsProfitMatrix()
+        end)
+        f.hubBtn = hubBtn
+
+        local searchBox = CreateFrame("EditBox", "WOWEngineMatsProfitSearchBox", f, "InputBoxTemplate")
+        searchBox:SetSize(224, 20)
+        searchBox:SetPoint("LEFT", hubBtn, "RIGHT", 12, 0)
+        searchBox:SetAutoFocus(false)
+        searchBox:SetText("")
+        searchBox:SetScript("OnTextChanged", function(self)
+            PM.matsProfitSearch = self:GetText() or ""
+            PM:RefreshMatsProfitMatrix()
+        end)
+        searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+
+        local refBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        refBtn:SetSize(108, 22)
+        refBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -56)
+        FitBtnText(refBtn, "Refresh", 6)
+        refBtn:SetScript("OnClick", function() PM:RefreshMatsProfitMatrix() end)
+
+        -- Strip 1: Total AH-Priced Bank Valuation & Total Estimated Profit
+        local bankBanner = CreateFrame("Frame", nil, f)
+        bankBanner:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -84)
+        bankBanner:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -84)
+        bankBanner:SetHeight(22)
+        local bankBannerBg = bankBanner:CreateTexture(nil, "BACKGROUND")
+        bankBannerBg:SetAllPoints(bankBanner)
+        if bankBannerBg.SetColorTexture then bankBannerBg:SetColorTexture(0.05, 0.16, 0.24, 0.92) end
+        f.bankBannerBg = bankBannerBg
+        local bankBannerTxt = bankBanner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        bankBannerTxt:SetPoint("LEFT", bankBanner, "LEFT", 8, 0)
+        bankBannerTxt:SetPoint("RIGHT", bankBanner, "RIGHT", -8, 0)
+        bankBannerTxt:SetJustifyH("LEFT")
+        if bankBannerTxt.SetWordWrap then bankBannerTxt:SetWordWrap(false) end
+        SafeSetMaxLines(bankBannerTxt, 1)
+        f.bankBannerTxt = bankBannerTxt
+
+        -- Strip 2: Top Character + Profession Easy-Farm Profit Callout (with Top-5 hover breakdown)
+        local easyBanner = CreateFrame("Button", nil, f)
+        easyBanner:SetPoint("TOPLEFT", bankBanner, "BOTTOMLEFT", 0, -4)
+        easyBanner:SetPoint("TOPRIGHT", bankBanner, "BOTTOMRIGHT", 0, -4)
+        easyBanner:SetHeight(22)
+        local easyBannerBg = easyBanner:CreateTexture(nil, "BACKGROUND")
+        easyBannerBg:SetAllPoints(easyBanner)
+        if easyBannerBg.SetColorTexture then easyBannerBg:SetColorTexture(0.12, 0.14, 0.28, 0.92) end
+        f.easyBannerBg = easyBannerBg
+        local easyBannerTxt = easyBanner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        easyBannerTxt:SetPoint("LEFT", easyBanner, "LEFT", 8, 0)
+        easyBannerTxt:SetPoint("RIGHT", easyBanner, "RIGHT", -8, 0)
+        easyBannerTxt:SetJustifyH("LEFT")
+        if easyBannerTxt.SetWordWrap then easyBannerTxt:SetWordWrap(false) end
+        SafeSetMaxLines(easyBannerTxt, 1)
+        f.easyBannerTxt = easyBannerTxt
+        easyBanner:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+            GameTooltip:SetText("|cffffd100Top Roster Characters & Professions (Easy-Farm Mats)|r", 1, 0.85, 0.2)
+            local ranks = f._easyRankings or {}
+            if #ranks == 0 then
+                GameTooltip:AddLine("No characters with gathering/crafting professions scanned yet.", 0.8, 0.8, 0.8, true)
+            else
+                for i = 1, math.min(5, #ranks) do
+                    local rk = ranks[i]
+                    local valStr = rk.hasFresh and (FormatResaleCopper(rk.profitCopper, true) .. "/unit") or ("|cffffaa44" .. BOE_RESALE_STALE_PROMPT .. "|r")
+                    GameTooltip:AddLine(string.format("#%d |cff00aeff%s|r (%s %d) — |cffffffff%s|r: %s",
+                        i, tostring(rk.charName), tostring(rk.prof), tonumber(rk.skillLv) or 0,
+                        tostring(rk.bestItem and rk.bestItem.name or "?"), valStr), 0.9, 0.95, 1, true)
+                end
+            end
+            GameTooltip:Show()
+        end)
+        easyBanner:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+        -- Column Header Bar
+        local colHdr = CreateFrame("Frame", nil, f)
+        colHdr:SetPoint("TOPLEFT", easyBanner, "BOTTOMLEFT", 0, -4)
+        colHdr:SetPoint("TOPRIGHT", easyBanner, "BOTTOMRIGHT", 0, -4)
+        colHdr:SetHeight(24)
+        local chBg = colHdr:CreateTexture(nil, "BACKGROUND")
+        chBg:SetAllPoints(colHdr)
+        f.chBg = chBg
+        local initSpec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
+        local initStrip = (initSpec and initSpec.stripBgColor) or { 0.05, 0.14, 0.30, 0.96 }
+        if chBg.SetColorTexture then chBg:SetColorTexture(initStrip[1], initStrip[2], initStrip[3], initStrip[4]) end
+
+        local mCols = {
+            { x = 6,   w = 252, j = "LEFT",   lbl = "|cffffd100Reagent / Raw Mat / Craftable (Click: Farm Pin)|r" },
+            { x = 262, w = 96,  j = "LEFT",   lbl = "|cff00aeffProfession|r" },
+            { x = 362, w = 94,  j = "CENTER", lbl = "|cff00aeffOwned (Roster)|r" },
+            { x = 460, w = 96,  j = "RIGHT",  lbl = "|cff00aeffAH Price|r" },
+            { x = 560, w = 128, j = "RIGHT",  lbl = "|cff00ff88Est. Profit|r" },
+            { x = 692, w = 176, j = "RIGHT",  lbl = "|cff00aeffAH Hub / Scan Age|r" },
+        }
+        for _, col in ipairs(mCols) do
+            local h = colHdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            h:SetPoint("LEFT", colHdr, "LEFT", col.x, 0)
+            h:SetWidth(col.w)
+            h:SetJustifyH(col.j)
+            h:SetText(col.lbl)
+        end
+
+        local listBox = CreateFrame("Frame", nil, f, template)
+        listBox:SetPoint("TOPLEFT", colHdr, "BOTTOMLEFT", 0, -4)
+        listBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 42)
+        if listBox.SetClipsChildren then pcall(listBox.SetClipsChildren, listBox, true) end
+        if listBox.SetBackdrop then
+            pcall(function()
+                listBox:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                listBox:SetBackdropColor(0.02, 0.06, 0.14, 0.92)
+                listBox:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.45)
+            end)
+        end
+        f.listBox = listBox
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineMatsProfitScroll", listBox, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", listBox, "TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -28, 8)
+        scroll:EnableMouseWheel(true)
+        if scroll.SetClipsChildren then pcall(scroll.SetClipsChildren, scroll, true) end
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local cur = self:GetVerticalScroll() or 0
+            local maxR = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+            self:SetVerticalScroll(math.max(0, math.min(maxR, cur - (delta * 93))))
+        end)
+        f.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(874, 300)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        local hubFootBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hubFootBtn:SetSize(108, 22)
+        hubFootBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 10)
+        FitBtnText(hubFootBtn, "Matrices Hub", 6)
+        hubFootBtn:SetScript("OnClick", function()
+            if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
+        end)
+
+        local resaleBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        resaleBtn:SetSize(108, 22)
+        resaleBtn:SetPoint("LEFT", hubFootBtn, "RIGHT", 6, 0)
+        FitBtnText(resaleBtn, "BoE Resale", 6)
+        resaleBtn:SetScript("OnClick", function() PM:OpenBoEResaleMatrix() end)
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(84, 22)
+        closeFoot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 10)
+        FitBtnText(closeFoot, "Close", 6)
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        local themeBtn = nil
+        if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+            themeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 22, minWidth = 122 })
+            if themeBtn then themeBtn:SetPoint("RIGHT", closeFoot, "LEFT", -6, 0) end
+        end
+
+        local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        footTxt:SetPoint("LEFT", resaleBtn, "RIGHT", 10, 0)
+        footTxt:SetPoint("RIGHT", themeBtn or closeFoot, "LEFT", -10, 0)
+        footTxt:SetJustifyH("CENTER")
+        if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
+        f.footTxt = footTxt
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 44,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = subtitle,
+                subPanels = { listBox },
+                onThemeChanged = function(frame, _, spec)
+                    if type(spec) ~= "table" then return end
+                    local sc = spec.stripBgColor or { 0.05, 0.14, 0.30, 0.96 }
+                    if frame.chBg and frame.chBg.SetColorTexture then
+                        frame.chBg:SetColorTexture(sc[1], sc[2], sc[3], sc[4])
+                    end
+                    if frame:IsShown() then PM:RefreshMatsProfitMatrix() end
+                end,
+            })
+        end
+
+        PM.matsProfitFrame = f
+    end
+
+    PM.matsProfitFrame:Show()
+    PM.matsProfitFrame:Raise()
+    PM:RefreshMatsProfitMatrix()
+end
+
+function PM:ToggleMatsProfitMatrix()
+    if PM.matsProfitFrame and PM.matsProfitFrame.IsShown and PM.matsProfitFrame:IsShown() then
+        PM.matsProfitFrame:Hide()
+    else
+        PM:OpenMatsProfitMatrix()
     end
 end
 

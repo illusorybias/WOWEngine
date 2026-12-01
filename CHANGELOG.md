@@ -1,2 +1,2 @@
-### v1.60.14-beta.5
-- Added row-click 3D vendor model preview with `Pin Location` action and sorting by `Closest Vendor` (from current location), `Highest Profit`, `AH Price`, and `List` count in the BoE Recipe Resale Matrix (`FU-040`).
+### v1.60.14-beta.6
+- Added the per-profession Reagent & Raw Mats view (`FU-041`) with highest-profit rankings for reagents/raw mats, owned materials across the roster, and mixed reagents/mats/craftables, plus total AH-priced bank valuation/profit and top easily-farmed character/profession profit guidance.

@@ -47,6 +47,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he books|r [prof] - Open Profession Book & Manual Recipes Matrix")
     NS:Print("|cffffd100/he drops|r [prof] - Open World Drop Recipes & Books Matrix (all professions, search & learned filter)")
     NS:Print("|cffffd100/he resale|r - Open Auctionator-Backed BoE Recipe Resale Matrix (est. profit, listed count & click-to-pin)")
+    NS:Print("|cffffd100/he matsprofit|r - Open Per-Profession Reagents & Raw Mats Profit Matrix, Bank Valuation & Top Easy-Farm Roster")
     NS:Print("|cffffd100/he perf|r [hud|hudconfig|graph|deep|lock|xp|gold|quests|time] - Open Performance Matrix, Running Graph, or FPS-style HUD Counters")
     NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagsources|r) - Open Bag Upgrade Priority Matrix or Verified Bag Sources Pop-Up")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
@@ -286,6 +287,12 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "resale" or cmd == "boeresale" or cmd == "reciperesale" then
             if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenBoEResaleMatrix then
                 NS.ProfessionMatrices:OpenBoEResaleMatrix()
+            else
+                NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
+            end
+        elseif cmd == "matsprofit" or cmd == "mats" or cmd == "farmprofit" or cmd == "bankvalue" or cmd == "bankprofit" then
+            if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenMatsProfitMatrix then
+                NS.ProfessionMatrices:OpenMatsProfitMatrix(rest ~= "" and rest or nil)
             else
                 NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
             end
@@ -1463,7 +1470,7 @@ function NS:OpenMatricesHub()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
-        f:SetSize(486, 678)
+        f:SetSize(496, 654)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(132)
@@ -1577,12 +1584,22 @@ function NS:OpenMatricesHub()
                 end,
             },
             {
-                title = "BoE Recipe Resale Matrix (Auctionator)",
-                desc  = "BoE vendor recipes with Auctionator profit, last listed count & click-to-pin.",
+                title = "BoE Recipe Resale Matrix (Auctionator / Auctioneer)",
+                desc  = "BoE vendor recipes with 4-hub AH profit, 3D vendor preview & click-to-pin.",
                 btn   = "Open Resale",
                 fn    = function()
                     if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenBoEResaleMatrix then
                         NS.ProfessionMatrices:OpenBoEResaleMatrix()
+                    end
+                end,
+            },
+            {
+                title = "Reagents, Raw Mats & Bank Profit Matrix",
+                desc  = "Per-prof mats/owned/mixed profit, bank AH valuation & top easy-farm alt.",
+                btn   = "Open Mats",
+                fn    = function()
+                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenMatsProfitMatrix then
+                        NS.ProfessionMatrices:OpenMatsProfitMatrix()
                     end
                 end,
             },
@@ -1631,9 +1648,9 @@ function NS:OpenMatricesHub()
         local hubSubPanels = {}
         for idx, item in ipairs(entries) do
             local card = CreateFrame("Frame", nil, f, template)
-            card:SetPoint("TOPLEFT", 14, -56 - (idx - 1) * 52)
-            card:SetPoint("TOPRIGHT", -14, -56 - (idx - 1) * 52)
-            card:SetHeight(46)
+            card:SetPoint("TOPLEFT", 14, -54 - (idx - 1) * 46)
+            card:SetPoint("TOPRIGHT", -14, -54 - (idx - 1) * 46)
+            card:SetHeight(42)
             table.insert(hubSubPanels, card)
             if card.SetBackdrop then
                 pcall(function()
@@ -1662,14 +1679,14 @@ function NS:OpenMatricesHub()
             end)
 
             local cTitle = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            cTitle:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -9)
+            cTitle:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -7)
             cTitle:SetPoint("RIGHT", openBtn, "LEFT", -10, 0)
             cTitle:SetJustifyH("LEFT")
             if cTitle.SetWordWrap then cTitle:SetWordWrap(false) end
             cTitle:SetText("|cffffd100" .. item.title .. "|r")
 
             local cDesc = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            cDesc:SetPoint("TOPLEFT", cTitle, "BOTTOMLEFT", 0, -4)
+            cDesc:SetPoint("TOPLEFT", cTitle, "BOTTOMLEFT", 0, -3)
             cDesc:SetPoint("RIGHT", openBtn, "LEFT", -10, 0)
             cDesc:SetJustifyH("LEFT")
             if cDesc.SetWordWrap then cDesc:SetWordWrap(false) end
