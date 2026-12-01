@@ -1637,11 +1637,36 @@ local function GetLiveRecipeItemTooltip()
     return liveRecipeItemTip
 end
 
--- Inspect Blizzard's live item tooltip for "Already known" on the active character (nil-safe, read-only).
+-- Per-revision caches for item tooltips & character recipe status (eliminates 400+ synchronous tooltip scans per matrix open)
+VRA._liveItemTipCache = VRA._liveItemTipCache or {}
+VRA._charStatusCache = VRA._charStatusCache or {}
+
+function VRA:InvalidateRecipeStatusCache()
+    VRA._liveItemTipCache = {}
+    VRA._charStatusCache = {}
+    if C and type(C.InvalidateRecipeLookupCaches) == "function" then
+        C.InvalidateRecipeLookupCaches()
+    end
+end
+
+-- Inspect Blizzard's live item tooltip for "Already known" on the active character (nil-safe, read-only, cached).
 -- Returns: true (confirmed known), false (recipe tooltip loaded cleanly & NOT known), or nil (uncached / unavailable).
 local function CheckLivePlayerItemRecipeKnown(itemID)
     local iid = tonumber(itemID)
     if not iid or iid <= 0 then return nil end
+    local cached = VRA._liveItemTipCache[iid]
+    if cached ~= nil then
+        if cached == "nil" then return nil end
+        return cached
+    end
+    -- Avoid stalling the UI thread on uncached item IDs during bulk matrix renders
+    if C_Item and type(C_Item.IsItemDataCachedByID) == "function" then
+        local okC, isCached = pcall(C_Item.IsItemDataCachedByID, iid)
+        if okC and isCached == false then
+            return nil
+        end
+    end
+
     local knownConst = ITEM_SPELL_KNOWN and string.lower(ITEM_SPELL_KNOWN) or "already known"
     local sawKnown = false
     local sawRecipeBody = false
@@ -1666,8 +1691,15 @@ local function CheckLivePlayerItemRecipeKnown(itemID)
                     scanText(line.rightText)
                 end
             end
-            if sawKnown then return true end
-            if sawRecipeBody then return false end
+            if sawKnown then
+                VRA._liveItemTipCache[iid] = true
+                return true
+            end
+            if sawRecipeBody then
+                VRA._liveItemTipCache[iid] = false
+                return false
+            end
+            VRA._liveItemTipCache[iid] = "nil"
             return nil
         end
     end
@@ -1684,10 +1716,17 @@ local function CheckLivePlayerItemRecipeKnown(itemID)
                 local right = _G["WOWEngineLiveRecipeKnownTipTextRight" .. i]
                 if right and right.GetText then scanText(right:GetText()) end
             end
-            if sawKnown then return true end
-            if sawRecipeBody then return false end
+            if sawKnown then
+                VRA._liveItemTipCache[iid] = true
+                return true
+            end
+            if sawRecipeBody then
+                VRA._liveItemTipCache[iid] = false
+                return false
+            end
         end
     end
+    VRA._liveItemTipCache[iid] = "nil"
     return nil
 end
 
@@ -1780,17 +1819,30 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
     if not fullKey and not spellID and not itemID then return "unscanned" end
 
     local targetName = charName or (C.GetPlayerName and C.GetPlayerName()) or "Player"
+    local statusKey = tostring(targetName) .. "::" .. tostring(spellID or "") .. "::" .. tostring(itemID or "")
+        .. "::" .. tostring(fullKey or "") .. "::" .. tostring(profName or "")
+    if type(VRA._charStatusCache) == "table" and VRA._charStatusCache[statusKey] ~= nil then
+        return VRA._charStatusCache[statusKey]
+    end
+
+    local function finishStatus(res)
+        if type(VRA._charStatusCache) == "table" then
+            VRA._charStatusCache[statusKey] = res
+        end
+        return res
+    end
+
     local isSelf = C.IsCurrentPlayer and C.IsCurrentPlayer(targetName) or false
 
     -- 1. Persisted verified learned table (checked across primary canonical key & short/full name aliases)
     local tbl, primaryKey = GetCharLearnedTable(targetName)
     if CheckLearnedTableMatch(tbl, fullKey, strippedKey, spellID, itemID) then
-        return "known"
+        return finishStatus("known")
     end
     if isSelf and C.GetRawPlayerName and type(WOWEngineDB) == "table" and type(WOWEngineDB.learnedRecipesByChar) == "table" then
         local rawKey = C.CanonicalCharKey(C.GetRawPlayerName())
         if rawKey and rawKey ~= primaryKey and CheckLearnedTableMatch(WOWEngineDB.learnedRecipesByChar[rawKey], fullKey, strippedKey, spellID, itemID) then
-            return "known"
+            return finishStatus("known")
         end
     end
     if NS and type(NS.GetActiveRoster) == "function" and type(WOWEngineDB) == "table" and type(WOWEngineDB.learnedRecipesByChar) == "table" then
@@ -1799,7 +1851,7 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
         if type(rEntry) == "table" and type(rEntry.shortName) == "string" and rEntry.shortName ~= "" then
             local sk = C.CanonicalCharKey(rEntry.shortName)
             if sk and sk ~= primaryKey and CheckLearnedTableMatch(WOWEngineDB.learnedRecipesByChar[sk], fullKey, strippedKey, spellID, itemID) then
-                return "known"
+                return finishStatus("known")
             end
         end
     end
@@ -1814,7 +1866,7 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
 
     local hasVerifiedSource = false
 
-    -- 2. Live current-player WoW API spell, profession cap unlock, & item tooltip ("Already known") checks
+    -- 2. Live current-player WoW API spell & profession cap unlock checks (fast O(1) calls)
     if isSelf then
         local unlockCap = (type(recOrName) == "table") and tonumber(recOrName.unlockCap) or nil
         if unlockCap and profName and C and type(C.GetPlayerProfessionCaps) == "function" then
@@ -1833,7 +1885,7 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
                 if type(capEntry) == "table" and tonumber(capEntry.maxRank) then
                     if tonumber(capEntry.maxRank) >= unlockCap then
                         cacheConfirmedKnown()
-                        return "known"
+                        return finishStatus("known")
                     elseif tonumber(capEntry.maxRank) > 0 then
                         hasVerifiedSource = true
                     end
@@ -1844,41 +1896,32 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
             local liveKnown = CheckLivePlayerSpellKnown(spellID, profName)
             if liveKnown == true then
                 cacheConfirmedKnown()
-                return "known"
+                return finishStatus("known")
             elseif liveKnown == false then
-                hasVerifiedSource = true
-            end
-        end
-        if itemID then
-            local tipKnown = CheckLivePlayerItemRecipeKnown(itemID)
-            if tipKnown == true then
-                cacheConfirmedKnown()
-                return "known"
-            elseif tipKnown == false then
                 hasVerifiedSource = true
             end
         end
     end
 
-    -- 3. Optional Mastercraft bridge (verified IDs & names)
+    -- 3. Optional Mastercraft bridge (O(1) pre-indexed hash lookup)
     if C and type(C.IsMastercraftRecipeKnown) == "function" then
         local okM, mcKnown, mcHasData = pcall(C.IsMastercraftRecipeKnown, targetName, spellID, itemID, recName)
         if okM then
             if mcKnown == true then
                 cacheConfirmedKnown()
-                return "known"
+                return finishStatus("known")
             end
             if mcHasData == true then hasVerifiedSource = true end
         end
     end
 
-    -- 4. Optional Altoholic / DataStore_Crafts bridge (verified spellIDs & names, per-profession guarded)
+    -- 4. Optional Altoholic / DataStore_Crafts bridge (O(1) pre-indexed hash lookup)
     if C and type(C.IsAltoholicRecipeKnown) == "function" then
         local okA, dsKnown, dsHasData = pcall(C.IsAltoholicRecipeKnown, targetName, recName, nil, spellID, profName)
         if okA then
             if dsKnown == true then
                 cacheConfirmedKnown()
-                return "known"
+                return finishStatus("known")
             end
             if dsHasData == true then hasVerifiedSource = true end
         end
@@ -1888,7 +1931,7 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
     local unkTbl = GetCharUnknownTable(targetName)
     local unkRec = fullKey and unkTbl[fullKey] or nil
     if type(unkRec) == "table" and unkRec.verifiedMerchant == true then
-        return "unknown"
+        return finishStatus("unknown")
     end
 
     -- 6. Check whether this character has a verified TradeSkill/Craft scan snapshot for this profession
@@ -1899,10 +1942,21 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
         end
     end
 
-    if hasVerifiedSource then
-        return "unknown"
+    -- 7. Cached live item tooltip fallback ONLY when no verified snapshot/bridge already resolved it
+    if isSelf and itemID and not hasVerifiedSource then
+        local tipKnown = CheckLivePlayerItemRecipeKnown(itemID)
+        if tipKnown == true then
+            cacheConfirmedKnown()
+            return finishStatus("known")
+        elseif tipKnown == false then
+            hasVerifiedSource = true
+        end
     end
-    return "unscanned"
+
+    if hasVerifiedSource then
+        return finishStatus("unknown")
+    end
+    return finishStatus("unscanned")
 end
 
 local function IsRecipeLearnedForChar(charName, recOrName, spellIDOpt, itemIDOpt)
@@ -1925,6 +1979,9 @@ local function RecordLearnedRecipeName(recipeName, charNameOverride, spellID, it
     if iid and iid > 0 then tbl["item:" .. tostring(iid)] = true end
     -- Clear all matching entries (by fullKey, strippedKey, spellID, or itemID) from unknown tag table once learned
     ClearCharUnknownMatch(GetCharUnknownTable(charNameOverride), fullKey, strippedKey, sid, iid)
+    if type(VRA.InvalidateRecipeStatusCache) == "function" then
+        VRA:InvalidateRecipeStatusCache()
+    end
 end
 
 local function TagUnknownRecipeForChar(charNameOverride, rec, vendorInfo, verifiedMerchant)
@@ -3827,6 +3884,7 @@ VRA._zoneDataCache = VRA._zoneDataCache or {}
 function VRA:InvalidateZoneDataCache()
     VRA._catalogVersion = (VRA._catalogVersion or 0) + 1
     VRA._zoneDataCache = {}
+    VRA:InvalidateRecipeStatusCache()
     if NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.InvalidateCatalogCaches) == "function" then
         pcall(NS.ProfessionMatrices.InvalidateCatalogCaches, NS.ProfessionMatrices)
     end
@@ -5279,6 +5337,9 @@ end
 local vraBagScanPending = false
 local vraBagScanIncludeBank = false
 local function ScheduleDebouncedBagRecipeScan(includeBank)
+    if C and type(C.InvalidateLiveBagIndex) == "function" then
+        C.InvalidateLiveBagIndex()
+    end
     if includeBank then vraBagScanIncludeBank = true end
     if vraBagScanPending then return end
     vraBagScanPending = true

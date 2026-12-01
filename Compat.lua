@@ -209,40 +209,96 @@ function C.GetPlayerName()
     return C.GetRawPlayerName()
 end
 
--- Strict self-mail guard: matches both resolved full two-part name AND short "Hide Second Name" display name
-function C.IsCurrentPlayer(candidateName)
-    if not candidateName then return false end
-    local resolved = NS and NS.resolvedPlayerFullName
-    if resolved and C.IsSameCharacter(candidateName, resolved) then
-        return true
+-- Performance caches for high-frequency matrix / recipe lookups (beta.32)
+local _selfKeyCache = nil
+local _selfKeyGuid = nil
+local _selfKeyResolved = nil
+local _selfKeyStamp = 0
+
+local _dsCharKeyCache = {}
+local _dsCharKeyStamp = 0
+local _dsRecipeIndexCache = {}
+local _mcRecipeIndexCache = {}
+local _liveBagIndexCache = nil
+local _liveBagIndexStamp = 0
+local _profCapsCache = nil
+local _profCapsStamp = 0
+
+local function SafeNowPerf()
+    if type(GetTime) == "function" then
+        local ok, t = pcall(GetTime)
+        if ok and type(t) == "number" then return t end
     end
-    local rawName = C.GetRawPlayerName()
-    if rawName and C.IsSameCharacter(candidateName, rawName) then
-        return true
+    return 0
+end
+
+function C.InvalidateLiveBagIndex()
+    _liveBagIndexCache = nil
+    _liveBagIndexStamp = 0
+end
+
+function C.InvalidateRecipeLookupCaches()
+    _dsCharKeyCache = {}
+    _dsCharKeyStamp = 0
+    _dsRecipeIndexCache = {}
+    _mcRecipeIndexCache = {}
+    _profCapsCache = nil
+    _profCapsStamp = 0
+    _liveBagIndexCache = nil
+    _liveBagIndexStamp = 0
+end
+
+local function GetSelfCanonicalKeySet()
+    local now = SafeNowPerf()
+    local pGuid = nil
+    if UnitGUID then
+        local okG, g = pcall(UnitGUID, "player")
+        if okG and g and not C.IsSecret(g) then pGuid = g end
     end
+    local resolved = NS and NS.resolvedPlayerFullName or nil
+    if _selfKeyCache and _selfKeyGuid == pGuid and _selfKeyResolved == resolved and (now - _selfKeyStamp) < 10.0 then
+        return _selfKeyCache
+    end
+    local set = {}
+    local function addName(n)
+        local k = n and C.CanonicalCharKey(n) or nil
+        if k then set[k] = true end
+    end
+    addName(resolved)
+    addName(C.GetRawPlayerName())
     if UnitFullName then
         local ok, fn, fr = pcall(UnitFullName, "player")
         if ok and fn and not C.IsSecret(fn) then
-            if C.IsSameCharacter(candidateName, fn) then return true end
+            addName(fn)
             if fr and not C.IsSecret(fr) and fr ~= "" then
-                if C.IsSameCharacter(candidateName, fn .. "-" .. fr) then return true end
+                addName(fn .. "-" .. fr)
             end
         end
     end
-    -- Also match by saved UnitGUID if available in active roster
-    if UnitGUID and NS and NS.GetActiveRoster then
-        local okG, pGuid = pcall(UnitGUID, "player")
-        if okG and pGuid and not C.IsSecret(pGuid) then
-            local roster = NS:GetActiveRoster()
-            local key = C.CanonicalCharKey(candidateName)
+    if pGuid and NS and NS.GetActiveRoster then
+        local roster = NS:GetActiveRoster()
+        if type(roster) == "table" then
             for exactName, info in pairs(roster) do
-                if info and info.guid == pGuid and C.CanonicalCharKey(exactName) == key then
-                    return true
+                if info and info.guid == pGuid then
+                    addName(exactName)
                 end
             end
         end
     end
-    return false
+    _selfKeyCache = set
+    _selfKeyGuid = pGuid
+    _selfKeyResolved = resolved
+    _selfKeyStamp = now
+    return set
+end
+
+-- Strict self-mail guard: matches both resolved full two-part name AND short "Hide Second Name" display name
+function C.IsCurrentPlayer(candidateName)
+    if not candidateName then return false end
+    local key = C.CanonicalCharKey(candidateName)
+    if not key then return false end
+    local set = GetSelfCanonicalKeySet()
+    return set[key] == true
 end
 
 local KNOWN_PRIMARY_PROFS = {
@@ -669,6 +725,135 @@ function C.GetAltoholicCharacters(targetRealm, targetFaction)
     return results
 end
 
+-- Pre-indexed DataStore character key resolution (O(1) per realm/char)
+local function ResolveDataStoreCharKey(DS, realm, charName)
+    if type(DS) ~= "table" or not realm or type(DS.GetCharacters) ~= "function" then return nil end
+    local now = SafeNowPerf()
+    if (now - _dsCharKeyStamp) > 30.0 then
+        _dsCharKeyCache = {}
+        _dsCharKeyStamp = now
+    end
+    local wantKey = C.CanonicalCharKey(charName)
+    if not wantKey then return nil end
+    local rMap = _dsCharKeyCache[realm]
+    if not rMap then
+        rMap = {}
+        local okChars, chars = pcall(DS.GetCharacters, DS, realm)
+        if okChars and type(chars) == "table" then
+            for cName, cKey in pairs(chars) do
+                local clean = C.StripLocalRealm(cName)
+                local ck = clean and C.CanonicalCharKey(clean) or nil
+                if ck then rMap[ck] = cKey end
+            end
+        end
+        _dsCharKeyCache[realm] = rMap
+    end
+    if rMap[wantKey] then return rMap[wantKey] end
+    if C.IsCurrentPlayer and C.IsCurrentPlayer(charName) and C.GetRawPlayerName then
+        local rawSelfKey = C.CanonicalCharKey(C.GetRawPlayerName())
+        if rawSelfKey and rMap[rawSelfKey] then return rMap[rawSelfKey] end
+    end
+    return nil
+end
+
+-- Build flat O(1) hash index for a character's DataStore_Crafts learned recipes (TTL 20s)
+local function GetDataStoreRecipeIndex(DS, charKey)
+    local now = SafeNowPerf()
+    local cached = _dsRecipeIndexCache[charKey]
+    if cached and (now - cached.stamp) < 20.0 then
+        return cached
+    end
+    local idx = {
+        stamp = now,
+        bySpell = {},
+        byName = {},
+        profHasData = {},
+        profObjects = {},
+        hasAny = false,
+    }
+    local function recordEntry(spellID, rawName)
+        local sid = tonumber(spellID)
+        if sid and sid > 0 then
+            idx.bySpell[sid] = true
+        end
+        local sName = (type(rawName) == "string" and rawName ~= "") and rawName or nil
+        if sName then
+            local low = string.lower(C.Trim(sName))
+            if low ~= "" then
+                idx.byName[low] = true
+                local stripped = string.gsub(low, "^[a-z]+:%s*", "")
+                if stripped ~= "" then idx.byName[stripped] = true end
+            end
+        end
+    end
+
+    local function indexProfObj(pName, pObj)
+        if type(pObj) ~= "table" then return end
+        local lowP = (type(pName) == "string" and pName ~= "") and string.lower(C.Trim(pName)) or nil
+        if lowP then idx.profObjects[lowP] = pObj end
+        local foundInProf = false
+
+        if type(DS.GetNumCraftLines) == "function" and type(DS.GetCraftLineInfo) == "function" then
+            local okN, num = pcall(DS.GetNumCraftLines, DS, pObj)
+            if okN and type(num) == "number" and num > 0 then
+                foundInProf = true
+                for i = 1, num do
+                    local okL, isHeader, _, craftSpellID = pcall(DS.GetCraftLineInfo, DS, pObj, i)
+                    if okL and not isHeader and craftSpellID then
+                        recordEntry(craftSpellID, nil)
+                    end
+                end
+            end
+        end
+
+        if type(DS.IterateRecipes) == "function" then
+            local iterCount = 0
+            local okIt = pcall(DS.IterateRecipes, DS, pObj, 0, 0, function(recipeID, rName)
+                iterCount = iterCount + 1
+                recordEntry(recipeID, rName)
+            end)
+            if okIt and iterCount > 0 then
+                foundInProf = true
+            end
+        end
+
+        for _, subKey in ipairs({ "Crafts", "Recipes", "Learned", "crafts", "recipes" }) do
+            local tbl = pObj[subKey]
+            if type(tbl) == "table" and next(tbl) ~= nil then
+                foundInProf = true
+                for k, v in pairs(tbl) do
+                    local nk = tonumber(k)
+                    if nk and nk > 0 then idx.bySpell[nk] = true end
+                    local nv = tonumber(v)
+                    if nv and nv > 0 then idx.bySpell[nv] = true end
+                    if type(v) == "string" then
+                        local sid = tonumber(string.match(v, "(%d+)"))
+                        recordEntry(sid, v)
+                    elseif type(v) == "table" then
+                        recordEntry(v.spellID or v.recipeID or v.id, v.name or v.recipeName)
+                    end
+                end
+            end
+        end
+
+        if foundInProf then
+            idx.hasAny = true
+            if lowP then idx.profHasData[lowP] = true end
+        end
+    end
+
+    if type(DS.GetProfessions) == "function" then
+        local okP, profs = pcall(DS.GetProfessions, DS, charKey)
+        if okP and type(profs) == "table" then
+            for pName, pObj in pairs(profs) do
+                indexProfObj(pName, pObj)
+            end
+        end
+    end
+    _dsRecipeIndexCache[charKey] = idx
+    return idx
+end
+
 -- Nil-safe Altoholic / DataStore_Crafts recipe-known query for cross-character recipe routing & matrix accuracy.
 -- Returns: (isKnownBoolOrNil, hasVerifiedDataBool)
 function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm, spellID, profNameOpt)
@@ -677,144 +862,53 @@ function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm, spellID, pr
     local DS = _G.DataStore
     if type(DS) ~= "table" then return nil, false end
     local realm = targetRealm or C.SafeStr(GetRealmName and GetRealmName() or nil)
-    if not realm or type(DS.GetCharacters) ~= "function" then return nil, false end
-
-    local okChars, chars = pcall(DS.GetCharacters, DS, realm)
-    if not okChars or type(chars) ~= "table" then return nil, false end
-
-    local wantKey = C.CanonicalCharKey(charName)
-    local rawSelfKey = (C.IsCurrentPlayer and C.IsCurrentPlayer(charName) and C.GetRawPlayerName)
-        and C.CanonicalCharKey(C.GetRawPlayerName()) or nil
-    local charKey = nil
-    for cName, cKey in pairs(chars) do
-        local clean = C.StripLocalRealm(cName)
-        local ck = clean and C.CanonicalCharKey(clean) or nil
-        if ck and (ck == wantKey or (rawSelfKey and ck == rawSelfKey)) then
-            charKey = cKey
-            break
-        end
-    end
+    local charKey = ResolveDataStoreCharKey(DS, realm, charName)
     if not charKey then return nil, false end
 
+    local idx = GetDataStoreRecipeIndex(DS, charKey)
     local wantSpell = tonumber(spellID)
     local cleanRec = recipeName and string.lower(C.Trim(tostring(recipeName))) or nil
     local strippedRec = cleanRec and string.gsub(cleanRec, "^[a-z]+:%s*", "") or nil
     local wantProfLow = (type(profNameOpt) == "string" and profNameOpt ~= "") and string.lower(C.Trim(profNameOpt)) or nil
-    local hasCraftData = false
 
-    local function matchesSpellOrName(craftSpellID, craftName)
-        if wantSpell and tonumber(craftSpellID) == wantSpell then
-            return true
-        end
-        if cleanRec then
-            local sName = (type(craftName) == "string" and craftName ~= "") and craftName or nil
-            if not sName and craftSpellID then
-                if C_Spell and C_Spell.GetSpellName then
-                    local okS, sn = pcall(C_Spell.GetSpellName, craftSpellID)
-                    if okS then sName = sn end
-                elseif GetSpellInfo then
-                    local okS, sn = pcall(GetSpellInfo, craftSpellID)
-                    if okS then sName = sn end
-                end
-            end
-            if type(sName) == "string" and sName ~= "" then
-                local lowS = string.lower(C.Trim(sName))
-                local stripS = string.gsub(lowS, "^[a-z]+:%s*", "")
-                if lowS == cleanRec or lowS == strippedRec or stripS == strippedRec then
-                    return true
-                end
-            end
-        end
-        return false
+    -- 1. O(1) pre-indexed spellID & normalized name match
+    if wantSpell and idx.bySpell[wantSpell] then
+        return true, true
+    end
+    if cleanRec and (idx.byName[cleanRec] or (strippedRec and idx.byName[strippedRec])) then
+        return true, true
     end
 
-    local function inspectProfessionObj(pName, pObj)
-        if type(pObj) ~= "table" then return false end
-        local profMatches = true
-        if wantProfLow and type(pName) == "string" and pName ~= "" then
-            local lowP = string.lower(C.Trim(pName))
-            profMatches = (lowP == wantProfLow) or (string.find(lowP, wantProfLow, 1, true) ~= nil)
-        end
-
-        -- 1. Direct DataStore_Crafts IsCraftKnown check (modern / Retail / Forever DataStore)
-        if wantSpell and type(DS.IsCraftKnown) == "function" then
-            local okIK, isKnown = pcall(DS.IsCraftKnown, DS, pObj, wantSpell)
+    -- 2. Direct DataStore_Crafts IsCraftKnown O(1) check if available (only on matching profession or all profObjects)
+    if wantSpell and type(DS.IsCraftKnown) == "function" then
+        if wantProfLow and idx.profObjects[wantProfLow] then
+            local okIK, isKnown = pcall(DS.IsCraftKnown, DS, idx.profObjects[wantProfLow], wantSpell)
             if okIK and isKnown == true then
-                return true
+                idx.bySpell[wantSpell] = true
+                return true, true
             end
-        end
-
-        -- 2. Classic / Legacy DataStore_Crafts GetNumCraftLines + GetCraftLineInfo
-        if type(DS.GetNumCraftLines) == "function" and type(DS.GetCraftLineInfo) == "function" then
-            local okN, num = pcall(DS.GetNumCraftLines, DS, pObj)
-            if okN and type(num) == "number" and num > 0 then
-                if profMatches then hasCraftData = true end
-                for i = 1, num do
-                    local okL, isHeader, _, craftSpellID = pcall(DS.GetCraftLineInfo, DS, pObj, i)
-                    if okL and not isHeader and craftSpellID then
-                        if matchesSpellOrName(craftSpellID, nil) then
-                            return true
-                        end
-                    end
-                end
-            end
-        end
-
-        -- 3. Modern DataStore_Crafts IterateRecipes callback API
-        if type(DS.IterateRecipes) == "function" then
-            local foundViaIter = false
-            local iterCount = 0
-            local okIt = pcall(DS.IterateRecipes, DS, pObj, 0, 0, function(recipeID, rName)
-                iterCount = iterCount + 1
-                if matchesSpellOrName(recipeID, rName) then
-                    foundViaIter = true
-                end
-            end)
-            if okIt and iterCount > 0 and profMatches then
-                hasCraftData = true
-            end
-            if foundViaIter then return true end
-        end
-
-        -- 4. Direct Crafts / Recipes / Learned subtables inside DataStore profession object
-        for _, subKey in ipairs({ "Crafts", "Recipes", "Learned", "crafts", "recipes" }) do
-            local tbl = pObj[subKey]
-            if type(tbl) == "table" and next(tbl) ~= nil then
-                if profMatches then hasCraftData = true end
-                for k, v in pairs(tbl) do
-                    if wantSpell and (tonumber(k) == wantSpell or tonumber(v) == wantSpell) then
-                        return true
-                    end
-                    if type(v) == "string" then
-                        local sid = tonumber(string.match(v, "(%d+)"))
-                        if matchesSpellOrName(sid, v) then return true end
-                    elseif type(v) == "table" then
-                        if matchesSpellOrName(v.spellID or v.recipeID or v.id, v.name or v.recipeName) then
-                            return true
-                        end
-                    end
-                end
-            end
-        end
-
-        return false
-    end
-
-    if type(DS.GetProfessions) == "function" then
-        local okP, profs = pcall(DS.GetProfessions, DS, charKey)
-        if okP and type(profs) == "table" then
-            for pName, pObj in pairs(profs) do
-                if inspectProfessionObj(pName, pObj) then
+        else
+            for _, pObj in pairs(idx.profObjects) do
+                local okIK, isKnown = pcall(DS.IsCraftKnown, DS, pObj, wantSpell)
+                if okIK and isKnown == true then
+                    idx.bySpell[wantSpell] = true
                     return true, true
                 end
             end
         end
     end
-    if wantProfLow and type(DS.GetProfession) == "function" then
-        local okOne, pObj = pcall(DS.GetProfession, DS, charKey, profNameOpt)
-        if okOne and type(pObj) == "table" then
-            if inspectProfessionObj(profNameOpt, pObj) then
-                return true, true
+
+    -- 3. Determine whether verified craft data exists for the requested profession
+    local hasCraftData = false
+    if not wantProfLow then
+        hasCraftData = idx.hasAny
+    elseif idx.profHasData[wantProfLow] then
+        hasCraftData = true
+    else
+        for lowP in pairs(idx.profHasData) do
+            if string.find(lowP, wantProfLow, 1, true) ~= nil then
+                hasCraftData = true
+                break
             end
         end
     end
@@ -824,7 +918,84 @@ function C.IsAltoholicRecipeKnown(charName, recipeName, targetRealm, spellID, pr
     return nil, false
 end
 
--- Nil-safe Mastercraft recipe-known query (checks verified spellID / itemID / name across Mastercraft cache).
+-- Build flat O(1) hash index for a character's Mastercraft known recipes (TTL 20s)
+local function GetMastercraftRecipeIndex(charName)
+    local wantKey = charName and C.CanonicalCharKey(charName) or nil
+    if not wantKey then return nil end
+    local now = SafeNowPerf()
+    local cached = _mcRecipeIndexCache[wantKey]
+    if cached and (now - cached.stamp) < 20.0 then
+        return cached
+    end
+    local MC = _G.Mastercraft or _G.MasterCraft
+    local db = _G.MastercraftDB or _G.MasterCraftDB
+    local idx = {
+        stamp = now,
+        bySpell = {},
+        byItem = {},
+        byName = {},
+        hasAny = false,
+    }
+    local function indexTable(tbl, requireExplicitKnownFlag)
+        if type(tbl) ~= "table" then return end
+        for k, entry in pairs(tbl) do
+            idx.hasAny = true
+            local nk = tonumber(k)
+            if not requireExplicitKnownFlag and nk and nk > 0 then
+                if entry == true or (type(entry) == "table" and entry.known ~= false and entry.learned ~= false) then
+                    idx.bySpell[nk] = true
+                end
+            end
+            if type(entry) == "table" then
+                local isKnownEntry = (not requireExplicitKnownFlag)
+                    and (entry.known ~= false and entry.learned ~= false and entry.isKnown ~= false)
+                    or (entry.known == true or entry.learned == true or entry.isKnown == true)
+                if isKnownEntry then
+                    local eSpell = tonumber(entry.spellID or entry.recipeID or entry.id)
+                    local eItem = tonumber(entry.recipeItemID or entry.itemID)
+                    if eSpell and eSpell > 0 then idx.bySpell[eSpell] = true end
+                    if eItem and eItem > 0 then idx.byItem[eItem] = true end
+                    local rName = entry.name or entry.recipeName
+                    if type(rName) == "string" and rName ~= "" then
+                        local low = string.lower(C.Trim(rName))
+                        if low ~= "" then
+                            idx.byName[low] = true
+                            local stripped = string.gsub(low, "^[a-z]+:%s*", "")
+                            if stripped ~= "" then idx.byName[stripped] = true end
+                        end
+                    end
+                end
+            elseif not requireExplicitKnownFlag and type(entry) == "string" and entry ~= "" then
+                local low = string.lower(C.Trim(entry))
+                if low ~= "" then
+                    idx.byName[low] = true
+                    local stripped = string.gsub(low, "^[a-z]+:%s*", "")
+                    if stripped ~= "" then idx.byName[stripped] = true end
+                end
+            end
+        end
+    end
+
+    if type(db) == "table" and type(db.char) == "table" then
+        for ck, cdata in pairs(db.char) do
+            if type(ck) == "string" and C.CanonicalCharKey(ck) == wantKey and type(cdata) == "table" then
+                indexTable(cdata.learnedRecipes, false)
+                indexTable(cdata.knownRecipes, false)
+                indexTable(cdata.recipes, true)
+                indexTable(cdata.crafts, true)
+            end
+        end
+    end
+    if C.IsCurrentPlayer and C.IsCurrentPlayer(charName) and type(MC) == "table" then
+        indexTable(MC.learnedRecipes, false)
+        indexTable(MC.knownRecipes, false)
+        indexTable(MC.recipes, true)
+    end
+    _mcRecipeIndexCache[wantKey] = idx
+    return idx
+end
+
+-- Nil-safe Mastercraft recipe-known query (checks verified spellID / itemID / name across pre-indexed Mastercraft cache).
 -- Returns: (isKnownBoolOrNil, hasVerifiedDataBool)
 function C.IsMastercraftRecipeKnown(charName, spellID, itemID, recipeName)
     local MC = _G.Mastercraft or _G.MasterCraft
@@ -835,7 +1006,6 @@ function C.IsMastercraftRecipeKnown(charName, spellID, itemID, recipeName)
     local wantItem = tonumber(itemID)
     local cleanRec = (recipeName and not C.IsSecret(recipeName)) and string.lower(C.Trim(tostring(recipeName))) or nil
     local strippedRec = cleanRec and string.gsub(cleanRec, "^[a-z]+:%s*", "") or nil
-    local wantKey = charName and C.CanonicalCharKey(charName) or nil
 
     -- Only pass verified spellID to MC:IsRecipeKnown (never pass itemID which can collide with spellIDs)
     if type(MC) == "table" and type(MC.IsRecipeKnown) == "function" and wantSpell and wantSpell > 0 then
@@ -845,60 +1015,54 @@ function C.IsMastercraftRecipeKnown(charName, spellID, itemID, recipeName)
         end
     end
 
-    local scannedCount = 0
-    local function searchTable(tbl, requireExplicitKnownFlag)
-        if type(tbl) ~= "table" then return false end
-        for k, entry in pairs(tbl) do
-            scannedCount = scannedCount + 1
-            if not requireExplicitKnownFlag and wantSpell and tonumber(k) == wantSpell then
-                if entry == true or (type(entry) == "table" and entry.known ~= false and entry.learned ~= false) then
-                    return true
-                end
-            end
-            if type(entry) == "table" then
-                local isKnownEntry = (not requireExplicitKnownFlag)
-                    and (entry.known ~= false and entry.learned ~= false and entry.isKnown ~= false)
-                    or (entry.known == true or entry.learned == true or entry.isKnown == true)
-                if isKnownEntry then
-                    local eSpell = tonumber(entry.spellID or entry.recipeID or entry.id)
-                    local eItem = tonumber(entry.recipeItemID or entry.itemID)
-                    if wantSpell and eSpell and eSpell == wantSpell then return true end
-                    if wantItem and eItem and eItem == wantItem then return true end
-                    if cleanRec and type(entry.name or entry.recipeName) == "string" then
-                        local low = string.lower(C.Trim(entry.name or entry.recipeName))
-                        if low == cleanRec or low == strippedRec then return true end
-                    end
-                end
-            elseif not requireExplicitKnownFlag and type(entry) == "string" and cleanRec then
-                local low = string.lower(C.Trim(entry))
-                if low == cleanRec or low == strippedRec then return true end
-            end
-        end
-        return false
+    local idx = GetMastercraftRecipeIndex(charName)
+    if not idx then return nil, false end
+    if wantSpell and idx.bySpell[wantSpell] then return true, true end
+    if wantItem and idx.byItem[wantItem] then return true, true end
+    if cleanRec and (idx.byName[cleanRec] or (strippedRec and idx.byName[strippedRec])) then
+        return true, true
     end
-
-    if type(db) == "table" and type(db.char) == "table" and wantKey then
-        for ck, cdata in pairs(db.char) do
-            if type(ck) == "string" and C.CanonicalCharKey(ck) == wantKey and type(cdata) == "table" then
-                if searchTable(cdata.learnedRecipes, false) or searchTable(cdata.knownRecipes, false)
-                    or searchTable(cdata.recipes, true) or searchTable(cdata.crafts, true) then
-                    return true, true
-                end
-            end
-        end
-    end
-
-    if charName and C.IsCurrentPlayer(charName) and type(MC) == "table" then
-        if searchTable(MC.learnedRecipes, false) or searchTable(MC.knownRecipes, false)
-            or searchTable(MC.recipes, true) then
-            return true, true
-        end
-    end
-
-    if scannedCount > 0 then
+    if idx.hasAny then
         return false, true
     end
     return nil, false
+end
+
+-- Pre-indexed live bag snapshot for active character (eliminates 50,000+ container API calls per matrix open!)
+function C.GetLiveBagIndex()
+    local now = SafeNowPerf()
+    if _liveBagIndexCache and (now - _liveBagIndexStamp) < 1.5 then
+        return _liveBagIndexCache
+    end
+    local byID = {}
+    local byName = {}
+    if C.GetMaxBagIndex and C.GetContainerNumSlots then
+        local maxBags = C.GetMaxBagIndex()
+        for bag = 0, maxBags do
+            local slots = C.GetContainerNumSlots(bag)
+            for slot = 1, slots do
+                local _, count, _, _, link, slotItemID = C.GetContainerItemDetails(bag, slot)
+                if not link then link = C.GetContainerItemLink(bag, slot) end
+                if link or slotItemID then
+                    local cnt = tonumber(count) or 1
+                    local sid = tonumber(slotItemID) or (link and C.ExtractItemID(link))
+                    if sid and sid > 0 then
+                        byID[sid] = (byID[sid] or 0) + cnt
+                    end
+                    local sName = link and C.ExtractItemName(link)
+                    if type(sName) == "string" and sName ~= "" then
+                        local low = string.lower(C.Trim(sName))
+                        if low ~= "" then
+                            byName[low] = (byName[low] or 0) + cnt
+                        end
+                    end
+                end
+            end
+        end
+    end
+    _liveBagIndexCache = { byID = byID, byName = byName }
+    _liveBagIndexStamp = now
+    return _liveBagIndexCache
 end
 
 -- Nil-safe Bag & Bank ownership check for an itemID / recipe name across live WoW APIs,
@@ -933,22 +1097,13 @@ function C.GetOwnedItemLocation(charName, itemID, recipeName, targetRealm)
         end
     end
 
-    -- 2. Live container scan fallback for active character by normalized recipe name (catches missing itemIDs)
-    if isSelf and inBags == 0 and cleanName and C.GetMaxBagIndex and C.GetContainerNumSlots then
-        local maxBags = C.GetMaxBagIndex()
-        for bag = 0, maxBags do
-            local slots = C.GetContainerNumSlots(bag)
-            for slot = 1, slots do
-                local _, count, _, _, link, slotItemID = C.GetContainerItemDetails(bag, slot)
-                if not link then link = C.GetContainerItemLink(bag, slot) end
-                if link then
-                    local sid = tonumber(slotItemID) or C.ExtractItemID(link)
-                    local sName = C.ExtractItemName(link)
-                    if (numID and sid == numID) or (sName and string.lower(C.Trim(sName)) == cleanName) then
-                        inBags = inBags + (tonumber(count) or 1)
-                    end
-                end
-            end
+    -- 2. Pre-indexed O(1) live bag lookup for active character (replaces per-recipe 100-slot container loop!)
+    if isSelf and inBags == 0 then
+        local bagIdx = C.GetLiveBagIndex()
+        if numID and bagIdx.byID[numID] and bagIdx.byID[numID] > 0 then
+            inBags = bagIdx.byID[numID]
+        elseif cleanName and bagIdx.byName[cleanName] and bagIdx.byName[cleanName] > 0 then
+            inBags = bagIdx.byName[cleanName]
         end
     end
 
@@ -968,31 +1123,19 @@ function C.GetOwnedItemLocation(charName, itemID, recipeName, targetRealm)
         end
     end
 
-    -- 4. Optional Altoholic / DataStore_Containers bridge (offline alts & bank)
+    -- 4. Optional Altoholic / DataStore_Containers bridge (offline alts & bank — O(1) pre-indexed charKey)
     if numID and numID > 0 and _G.DataStore and type(_G.DataStore) == "table" then
         local DS = _G.DataStore
         local realm = targetRealm or C.SafeStr(GetRealmName and GetRealmName() or nil)
-        if realm and type(DS.GetCharacters) == "function" then
-            local okChars, chars = pcall(DS.GetCharacters, DS, realm)
-            if okChars and type(chars) == "table" then
-                local charKey = nil
-                for cName, ck in pairs(chars) do
-                    local clean = C.StripLocalRealm(cName)
-                    if clean and cKey and C.CanonicalCharKey(clean) == cKey then
-                        charKey = ck
-                        break
-                    end
+        local charKey = ResolveDataStoreCharKey(DS, realm, targetName)
+        if charKey and type(DS.GetContainerItemCount) == "function" then
+            local okC, dsBags, dsBank = pcall(DS.GetContainerItemCount, DS, charKey, numID)
+            if okC then
+                if not isSelf and type(dsBags) == "number" and dsBags > inBags then
+                    inBags = dsBags
                 end
-                if charKey and type(DS.GetContainerItemCount) == "function" then
-                    local okC, dsBags, dsBank = pcall(DS.GetContainerItemCount, DS, charKey, numID)
-                    if okC then
-                        if not isSelf and type(dsBags) == "number" and dsBags > inBags then
-                            inBags = dsBags
-                        end
-                        if type(dsBank) == "number" and dsBank > inBank then
-                            inBank = dsBank
-                        end
-                    end
+                if type(dsBank) == "number" and dsBank > inBank then
+                    inBank = dsBank
                 end
             end
         end
@@ -1289,8 +1432,12 @@ function C.GetPlayerSubProfessions()
 end
 
 -- Scan current character's profession ranks AND trained skill caps (rank, maxRank) across primary & secondary profs.
--- Used to suppress post-training reminders once a tier cap (75/150/225/300) is already trained!
+-- Cached (1.0s TTL, invalidated via C.InvalidateRecipeLookupCaches) so matrix refreshes never re-scan skill lines 500x.
 function C.GetPlayerProfessionCaps()
+    local now = SafeNowPerf()
+    if _profCapsCache and (now - _profCapsStamp) < 1.0 then
+        return _profCapsCache
+    end
     local caps = {}
     local function recordCap(rawName, rank, maxRank, list)
         local canon = MatchCanonicalProf(rawName, list)
@@ -1362,5 +1509,7 @@ function C.GetPlayerProfessionCaps()
         end
     end
 
+    _profCapsCache = caps
+    _profCapsStamp = now
     return caps
 end

@@ -621,6 +621,9 @@ function PM:InvalidateCatalogCaches()
     PM._repCache = {}
     PM._bookCache = {}
     PM._worldDropCache = nil
+    if C and type(C.InvalidateRecipeLookupCaches) == "function" then
+        C.InvalidateRecipeLookupCaches()
+    end
 end
 
 -- Build unified list of Trainer + Quest recipes for active faction
@@ -2422,6 +2425,7 @@ function PM:RefreshMasterMatrix()
     end
 
     if f.summaryRow and f.summaryRow.Hide then f.summaryRow:Hide() end
+    if f.drillPager and f.drillPager.Hide then f.drillPager:Hide() end
     if type(f.profRows) == "table" then
         for _, r in ipairs(f.profRows) do if r and r.Hide then r:Hide() end end
     end
@@ -2816,8 +2820,44 @@ function PM:RefreshMasterMatrix()
                 emptyRow:Show()
                 curY = curY + 26
             else
-                for idx, rec in ipairs(drillList) do
-                    local dRow = f.drillRows[idx + 1]
+                -- Paginated pooled drill-down (caps frame allocation to <= 60 rows per page + shared static handlers)
+                local DRILL_PAGE_SIZE = 60
+                local totalDrill = #drillList
+                local totalDrillPages = math.max(1, math.ceil(totalDrill / DRILL_PAGE_SIZE))
+                PM.masterDrillPage = math.max(1, math.min(totalDrillPages, tonumber(PM.masterDrillPage) or 1))
+                local dStart = ((PM.masterDrillPage - 1) * DRILL_PAGE_SIZE) + 1
+                local dEnd = math.min(totalDrill, dStart + DRILL_PAGE_SIZE - 1)
+
+                if not PM._masterDrillOnClick then
+                    PM._masterDrillOnClick = function(self)
+                        if self._rec then LocateRecipeTarget(self._rec) end
+                    end
+                    PM._masterDrillOnEnter = function(self)
+                        local r = self._rec
+                        if not GameTooltip or type(r) ~= "table" then return end
+                        AnchorTooltipOutside(self, PM.masterFrame)
+                        GameTooltip:ClearLines()
+                        GameTooltip:AddLine("|cff00aeff" .. tostring(r.name) .. "|r" .. tostring(self._bopTag or ""))
+                        if r.prof then
+                            GameTooltip:AddLine("Profession: |cffffd100" .. tostring(r.prof) .. "|r  |  Req Skill: " .. tostring(tonumber(r.reqSkill) or 0), 0.9, 0.95, 1.0)
+                        end
+                        GameTooltip:AddLine(string.format("Source: %s — |cffffd100%s|r", tostring(r.sourceLabel or ""), tostring(r.npc or "")), 1, 1, 1)
+                        GameTooltip:AddLine("Location: |cff00aeff" .. tostring(self._locFull or "?") .. "|r", 0.85, 0.92, 1.0)
+                        if r.note then GameTooltip:AddLine("Note: " .. tostring(r.note), 0.85, 0.85, 0.85) end
+                        GameTooltip:AddLine("Click to set map pin & highlight in Trainer Locator.", 0.25, 0.95, 0.45)
+                        GameTooltip:Show()
+                    end
+                    PM._masterDrillOnLeave = function()
+                        if GameTooltip then GameTooltip:Hide() end
+                    end
+                end
+
+                local VRA = NS and NS.VendorRecipeAlert
+                local slotIdx = 0
+                for idx = dStart, dEnd do
+                    local rec = drillList[idx]
+                    slotIdx = slotIdx + 1
+                    local dRow = f.drillRows[slotIdx + 1]
                     if not dRow then
                         dRow = CreateFrame("Button", nil, child)
                         dRow:SetHeight(26)
@@ -2836,14 +2876,14 @@ function PM:RefreshMasterMatrix()
                         if txt.SetWordWrap then txt:SetWordWrap(false) end
                         SafeSetMaxLines(txt, 1)
                         dRow.txt = txt
-                        f.drillRows[idx + 1] = dRow
+                        f.drillRows[slotIdx + 1] = dRow
                     end
                     dRow:SetHeight(26)
                     dRow:ClearAllPoints()
                     dRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
                     dRow:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
                     if dRow.bg and dRow.bg.SetColorTexture then
-                        ApplyRowStripeColor(dRow.bg, idx % 2 == 0, false)
+                        ApplyRowStripeColor(dRow.bg, slotIdx % 2 == 0, false)
                     end
                     local srcCol = (rec.sourceType == "vendor" and "|cff66ccff[Vendor]|r")
                         or (rec.sourceType == "trainer" and "|cff00ff00[Trainer]|r")
@@ -2852,30 +2892,63 @@ function PM:RefreshMasterMatrix()
                         or "|cffff77cc[Drop]|r"
                     local profPrefix = (PM.masterSelectedProf == nil and rec.prof) and ("|cff88bbff[" .. tostring(rec.prof) .. "]|r ") or ""
                     local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
-                    local VRA = NS and NS.VendorRecipeAlert
                     local locFull = (VRA and type(VRA.FormatLocationLabel) == "function")
                         and VRA:FormatLocationLabel(rec.subzone, rec.zone, rec.x, rec.y)
                         or (tostring(rec.zone or "?") .. ((rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""))
+                    dRow._rec = rec
+                    dRow._bopTag = bopTag
+                    dRow._locFull = locFull
                     dRow.txt:SetText(string.format("%s %s|cffffffff%s|r%s |cffaaaaaa(Req %d)|r  —  |cffffd100%s|r (%s)",
                         srcCol, profPrefix, tostring(rec.name), bopTag, tonumber(rec.reqSkill) or 0, tostring(rec.npc or "?"), locFull))
-                    dRow:SetScript("OnClick", function() LocateRecipeTarget(rec) end)
-                    dRow:SetScript("OnEnter", function(self)
-                        if not GameTooltip then return end
-                        AnchorTooltipOutside(self, PM.masterFrame)
-                        GameTooltip:ClearLines()
-                        GameTooltip:AddLine("|cff00aeff" .. tostring(rec.name) .. "|r" .. bopTag)
-                        if rec.prof then
-                            GameTooltip:AddLine("Profession: |cffffd100" .. tostring(rec.prof) .. "|r  |  Req Skill: " .. tostring(tonumber(rec.reqSkill) or 0), 0.9, 0.95, 1.0)
-                        end
-                        GameTooltip:AddLine(string.format("Source: %s — |cffffd100%s|r", tostring(rec.sourceLabel or ""), tostring(rec.npc or "")), 1, 1, 1)
-                        GameTooltip:AddLine("Location: |cff00aeff" .. tostring(locFull) .. "|r", 0.85, 0.92, 1.0)
-                        if rec.note then GameTooltip:AddLine("Note: " .. tostring(rec.note), 0.85, 0.85, 0.85) end
-                        GameTooltip:AddLine("Click to set map pin & highlight in Trainer Locator.", 0.25, 0.95, 0.45)
-                        GameTooltip:Show()
-                    end)
-                    dRow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+                    dRow:SetScript("OnClick", PM._masterDrillOnClick)
+                    dRow:SetScript("OnEnter", PM._masterDrillOnEnter)
+                    dRow:SetScript("OnLeave", PM._masterDrillOnLeave)
                     dRow:Show()
                     curY = curY + 27
+                end
+
+                if totalDrillPages > 1 then
+                    if not f.drillPager then
+                        local pg = CreateFrame("Frame", nil, child)
+                        pg:SetHeight(26)
+                        local pBg = pg:CreateTexture(nil, "BACKGROUND")
+                        pBg:SetAllPoints(pg)
+                        if pBg.SetColorTexture then pBg:SetColorTexture(0.05, 0.14, 0.28, 0.90) end
+                        local prevB = CreateFrame("Button", nil, pg, "UIPanelButtonTemplate")
+                        prevB:SetSize(92, 20)
+                        prevB:SetPoint("LEFT", pg, "LEFT", 10, 0)
+                        FitBtnText(prevB, "< Prev 60", 4)
+                        prevB:SetScript("OnClick", function()
+                            PM.masterDrillPage = math.max(1, (PM.masterDrillPage or 1) - 1)
+                            PM:RefreshMasterMatrix()
+                        end)
+                        local nextB = CreateFrame("Button", nil, pg, "UIPanelButtonTemplate")
+                        nextB:SetSize(92, 20)
+                        nextB:SetPoint("RIGHT", pg, "RIGHT", -10, 0)
+                        FitBtnText(nextB, "Next 60 >", 4)
+                        nextB:SetScript("OnClick", function()
+                            PM.masterDrillPage = (PM.masterDrillPage or 1) + 1
+                            PM:RefreshMasterMatrix()
+                        end)
+                        local infoFS = pg:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                        infoFS:SetPoint("LEFT", prevB, "RIGHT", 8, 0)
+                        infoFS:SetPoint("RIGHT", nextB, "LEFT", -8, 0)
+                        infoFS:SetJustifyH("CENTER")
+                        pg.prevB = prevB
+                        pg.nextB = nextB
+                        pg.infoFS = infoFS
+                        f.drillPager = pg
+                    end
+                    local pg = f.drillPager
+                    pg:ClearAllPoints()
+                    pg:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+                    pg:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                    pg.infoFS:SetText(string.format("|cffffd100Showing %d–%d of %d missing recipes (Page %d / %d)|r",
+                        dStart, dEnd, totalDrill, PM.masterDrillPage, totalDrillPages))
+                    if PM.masterDrillPage > 1 then pg.prevB:Enable() else pg.prevB:Disable() end
+                    if PM.masterDrillPage < totalDrillPages then pg.nextB:Enable() else pg.nextB:Disable() end
+                    pg:Show()
+                    curY = curY + 28
                 end
             end
         end
@@ -5188,6 +5261,7 @@ function PM:Init()
     pcall(ev.RegisterEvent, ev, "NEW_RECIPE_LEARNED")
     pcall(ev.RegisterEvent, ev, "QUEST_TURNED_IN")
     pcall(ev.RegisterEvent, ev, "UPDATE_FACTION")
+    pcall(ev.RegisterEvent, ev, "SKILL_LINES_CHANGED")
     local pmEventRefreshPending = false
     local function ScheduleVisibleMatricesRefresh()
         if pmEventRefreshPending then return end
@@ -5241,8 +5315,11 @@ function PM:Init()
                     or arg1 == "WOWEngine" then
                     PM:AttachProfessionWindowButtons()
                 end
-            elseif event == "NEW_RECIPE_LEARNED" or event == "QUEST_TURNED_IN" or event == "UPDATE_FACTION" then
+            elseif event == "NEW_RECIPE_LEARNED" or event == "QUEST_TURNED_IN" or event == "UPDATE_FACTION" or event == "SKILL_LINES_CHANGED" then
                 PM:InvalidateCatalogCaches()
+                if NS and NS.VendorRecipeAlert and type(NS.VendorRecipeAlert.InvalidateRecipeStatusCache) == "function" then
+                    NS.VendorRecipeAlert:InvalidateRecipeStatusCache()
+                end
                 ScheduleVisibleMatricesRefresh()
             end
         end)
