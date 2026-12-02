@@ -16,6 +16,7 @@ Strict Constraints:
 
 import argparse
 import hashlib
+import importlib
 import io
 import json
 import os
@@ -26,7 +27,7 @@ import zipfile
 from datetime import datetime, timezone
 
 try:
-    from pypdf import PdfReader as _ExternalPdfReader
+    _ExternalPdfReader = importlib.import_module("pypdf").PdfReader
 except ImportError:
     _ExternalPdfReader = None
 
