@@ -3298,7 +3298,10 @@ local function ResolveSleepingBagCharKey(charName)
 end
 
 function WT:GetSleepingBagSteps()
-    local _, faction = (NS and type(NS.GetContextKeys) == "function") and NS:GetContextKeys() or "Forever", "Horde"
+    local _, faction = "Forever", "Horde"
+    if NS and type(NS.GetContextKeys) == "function" then
+        _, faction = NS:GetContextKeys()
+    end
     return WT.SLEEPING_BAG_STEPS[faction] or WT.SLEEPING_BAG_STEPS.Horde
 end
 
@@ -3422,7 +3425,10 @@ function WT:DetectSleepingBagOwnership(charName, includeLiveBank)
 
     -- 3. Cached BankSorter inventory snapshot (bags + bank itemIDs persisted across /reload)
     if not found and WOWEngineDB and type(WOWEngineDB.itemInventory) == "table" then
-        local realm, faction = (NS and type(NS.GetContextKeys) == "function") and NS:GetContextKeys() or "Forever", "Horde"
+        local realm, faction = "Forever", "Horde"
+        if NS and type(NS.GetContextKeys) == "function" then
+            realm, faction = NS:GetContextKeys()
+        end
         local invRealm = WOWEngineDB.itemInventory[realm]
         local invFaction = type(invRealm) == "table" and invRealm[faction] or nil
         local charInv = type(invFaction) == "table" and invFaction[key] or nil

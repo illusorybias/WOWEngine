@@ -558,6 +558,252 @@ function MR:ResolveCategoryForItem(itemLink, itemID, bagQuality, bag, slot)
     return nil, itemName
 end
 
+-- ============================================================
+-- FU-049: COMPREHENSION SCROLL DETECTOR (WoW: Forever 1.60.1)
+-- Strictly preserves bag/container classID/INVTYPE_BAG & material safeguards.
+-- ============================================================
+local STANDARD_STAT_SCROLLS = {
+    ["scroll of agility"] = true,
+    ["scroll of intellect"] = true,
+    ["scroll of protection"] = true,
+    ["scroll of spirit"] = true,
+    ["scroll of stamina"] = true,
+    ["scroll of strength"] = true,
+}
+
+local function IsStandardStatScrollName(lowName)
+    if type(lowName) ~= "string" or lowName == "" then return false end
+    for prefix in pairs(STANDARD_STAT_SCROLLS) do
+        if string.sub(lowName, 1, #prefix) == prefix then
+            return true
+        end
+    end
+    return false
+end
+
+function MR:InspectComprehensionScroll(bag, slot, itemLink, itemID, itemName)
+    if not itemLink and not itemID and not itemName then return nil end
+    local name, _, _, _, _, itemType, _, _, itemEquipLoc, _, _, classID = C.GetItemInfo(itemLink or itemID)
+    if classID == nil or not itemEquipLoc or itemEquipLoc == "" then
+        local _, instType, _, instEquipLoc, _, instClassID = C.GetItemInfoInstant(itemLink or itemID)
+        itemType = itemType or instType
+        if not itemEquipLoc or itemEquipLoc == "" then itemEquipLoc = instEquipLoc end
+        if classID == nil then classID = instClassID end
+    end
+    classID = tonumber(classID)
+    local cleanName = itemName or name or (itemLink and C.ExtractItemName and C.ExtractItemName(itemLink)) or nil
+    if type(cleanName) ~= "string" or cleanName == "" then return nil end
+
+    -- Keep bag/container, weapon/armor, recipe, and trade-good safeguards 100% intact
+    if IsBagOrContainerItem(classID, itemEquipLoc, itemType) then return nil end
+    local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
+    local armorClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Armor) or 4
+    local tradeGoodsClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7
+    local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+    if classID == weaponClassID or classID == armorClassID or classID == tradeGoodsClassID or classID == recipeClassID then
+        return nil
+    end
+
+    local lowName = string.lower(C.Trim(cleanName))
+    if IsStandardStatScrollName(lowName) then
+        return nil
+    end
+
+    local isComp = false
+    local reqSkill = nil
+
+    -- 1. WoW: Forever undeciphered Mage Comprehension scrolls use "Scroll: <Name>" prefix or mention Comprehension
+    if string.sub(lowName, 1, 7) == "scroll:" then
+        isComp = true
+    elseif string.find(lowName, "scroll", 1, true)
+        and (string.find(lowName, "comprehension", 1, true)
+            or string.find(lowName, "comprehend", 1, true)
+            or string.find(lowName, "undeciphered", 1, true)
+            or string.find(lowName, "decipher", 1, true)) then
+        isComp = true
+    end
+
+    -- 2. Nil-safe tooltip check for any scroll/parchment item mentioning Comprehension / Comprehend Scroll / decipher
+    if (not isComp) and bag ~= nil and slot ~= nil
+        and (string.find(lowName, "scroll", 1, true) or string.find(lowName, "parchment", 1, true) or string.find(lowName, "note", 1, true)) then
+        local lines = SafeReadBagTooltipLines(bag, slot)
+        for _, entry in ipairs(lines) do
+            local lt = entry.left and StripColorCodes(entry.left) or nil
+            if lt and lt ~= "" then
+                local lLow = string.lower(lt)
+                if string.find(lLow, "comprehension", 1, true)
+                    or string.find(lLow, "comprehend scroll", 1, true)
+                    or string.find(lLow, "decipher", 1, true) then
+                    isComp = true
+                    local reqNum = string.match(lLow, "comprehension%s*%((%d+)%)")
+                    if reqNum then reqSkill = tonumber(reqNum) end
+                    break
+                end
+            end
+        end
+    end
+
+    if not isComp then return nil end
+    return {
+        name = cleanName,
+        itemID = tonumber(itemID) or (itemLink and C.ExtractItemID and C.ExtractItemID(itemLink)) or nil,
+        reqSkill = reqSkill,
+    }
+end
+
+-- ============================================================
+-- FU-050: BOE REPUTATION GENERATOR DETECTOR (WoW: Forever 1.60.1)
+-- Name & tooltip based (zero unconfirmed PTR IDs); strictly excludes BoP/bags/gear/core trade goods.
+-- ============================================================
+local BOE_REP_EXACT = {
+    -- Argent Dawn
+    ["core of elements"]        = { faction = "Argent Dawn",         shortTag = "AD" },
+    ["crypt fiend parts"]       = { faction = "Argent Dawn",         shortTag = "AD" },
+    ["bone fragments"]          = { faction = "Argent Dawn",         shortTag = "AD" },
+    ["dark iron scraps"]        = { faction = "Argent Dawn",         shortTag = "AD" },
+    ["savage frond"]            = { faction = "Argent Dawn",         shortTag = "AD" },
+    -- Cenarion Circle
+    ["encrypted twilight text"] = { faction = "Cenarion Circle",     shortTag = "CC" },
+    ["abyssal crest"]           = { faction = "Cenarion Circle",     shortTag = "CC" },
+    ["abyssal signet"]          = { faction = "Cenarion Circle",     shortTag = "CC" },
+    ["abyssal scepter"]         = { faction = "Cenarion Circle",     shortTag = "CC" },
+    ["twilight cultist cowl"]   = { faction = "Cenarion Circle",     shortTag = "CC" },
+    ["twilight cultist mantle"] = { faction = "Cenarion Circle",     shortTag = "CC" },
+    ["twilight cultist robe"]   = { faction = "Cenarion Circle",     shortTag = "CC" },
+    -- Zandalar Tribe (ZG Bijous & Coins)
+    ["red hakkari bijou"]       = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["blue hakkari bijou"]      = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["yellow hakkari bijou"]    = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["orange hakkari bijou"]    = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["green hakkari bijou"]     = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["purple hakkari bijou"]    = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["bronze hakkari bijou"]    = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["silver hakkari bijou"]    = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["gold hakkari bijou"]      = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["zulian coin"]             = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["razzashi coin"]           = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["hakkari coin"]            = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["sandfury coin"]           = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["skullsplitter coin"]      = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["bloodscalp coin"]         = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["gurubashi coin"]          = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["vilebranch coin"]         = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    ["witherbark coin"]         = { faction = "Zandalar Tribe",      shortTag = "ZG" },
+    -- Thorium Brotherhood (pure rep items only; never hijacks core mining/leather/herb trade goods)
+    ["dark iron residue"]       = { faction = "Thorium Brotherhood", shortTag = "TB" },
+    ["incendosaur scale"]       = { faction = "Thorium Brotherhood", shortTag = "TB" },
+    ["fiery core"]              = { faction = "Thorium Brotherhood", shortTag = "TB" },
+    ["lava core"]               = { faction = "Thorium Brotherhood", shortTag = "TB" },
+    ["blood of the mountain"]   = { faction = "Thorium Brotherhood", shortTag = "TB" },
+    -- Timbermaw Hold (tradeable variants only; BoP versions are already blocked by IsHardProtected)
+    ["blackmaw pouch"]          = { faction = "Timbermaw Hold",      shortTag = "TM" },
+    ["deadwood headdress feather"] = { faction = "Timbermaw Hold",   shortTag = "TM" },
+    ["winterfall spirit beads"] = { faction = "Timbermaw Hold",      shortTag = "TM" },
+    -- Shen'dralar
+    ["pristine black diamond"]  = { faction = "Shen'dralar",         shortTag = "SD" },
+    ["libram of rapidity"]      = { faction = "Shen'dralar",         shortTag = "SD" },
+    ["libram of focus"]         = { faction = "Shen'dralar",         shortTag = "SD" },
+    ["libram of protection"]    = { faction = "Shen'dralar",         shortTag = "SD" },
+    ["libram of rumination"]    = { faction = "Shen'dralar",         shortTag = "SD" },
+    ["libram of constitution"]  = { faction = "Shen'dralar",         shortTag = "SD" },
+    ["libram of tenacity"]      = { faction = "Shen'dralar",         shortTag = "SD" },
+    ["libram of resilience"]    = { faction = "Shen'dralar",         shortTag = "SD" },
+    ["libram of voracity"]      = { faction = "Shen'dralar",         shortTag = "SD" },
+}
+
+local REP_SHORT_BY_FACTION = {
+    ["Argent Dawn"]          = "AD",
+    ["Cenarion Circle"]      = "CC",
+    ["Zandalar Tribe"]       = "ZG",
+    ["Thorium Brotherhood"]  = "TB",
+    ["Timbermaw Hold"]       = "TM",
+    ["Shen'dralar"]          = "SD",
+    ["WoW Forever Factions"] = "FOV",
+}
+
+local CORE_PROTECTED_CATS = {
+    ["Herb"] = true,
+    ["Cloth"] = true,
+    ["Ore"] = true,
+    ["Leather"] = true,
+    ["Enchanting"] = true,
+    ["Bags"] = true,
+    ["Recipe"] = true,
+}
+
+function MR:InspectBoERepItem(bag, slot, itemLink, itemID, itemName, resolvedCat, charName)
+    if not itemLink and not itemID and not itemName then return nil end
+    local name, _, _, _, _, itemType, _, _, itemEquipLoc, _, _, classID = C.GetItemInfo(itemLink or itemID)
+    if classID == nil or not itemEquipLoc or itemEquipLoc == "" then
+        local _, instType, _, instEquipLoc, _, instClassID = C.GetItemInfoInstant(itemLink or itemID)
+        itemType = itemType or instType
+        if not itemEquipLoc or itemEquipLoc == "" then itemEquipLoc = instEquipLoc end
+        if classID == nil then classID = instClassID end
+    end
+    classID = tonumber(classID)
+    local cleanName = itemName or name or (itemLink and C.ExtractItemName and C.ExtractItemName(itemLink)) or nil
+    if type(cleanName) ~= "string" or cleanName == "" then return nil end
+
+    -- Strictly keep bag/container & recipe safeguards intact
+    if IsBagOrContainerItem(classID, itemEquipLoc, itemType) then return nil end
+    local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+    if classID == recipeClassID or resolvedCat == "Recipe" or resolvedCat == "Bags" then
+        return nil
+    end
+
+    local lowName = string.lower(C.Trim(cleanName))
+    local numID = tonumber(itemID) or (itemLink and C.ExtractItemID and C.ExtractItemID(itemLink)) or nil
+
+    -- 1. Per-character custom BoE Rep items configured by user (explicit opt-in)
+    if NS and NS.Roster and type(NS.Roster.GetRepConfigForChar) == "function" then
+        local cfg = NS.Roster:GetRepConfigForChar(charName or C.GetPlayerName())
+        if type(cfg) == "table" and type(cfg.customItems) == "table" then
+            for _, entry in ipairs(cfg.customItems) do
+                if type(entry) == "table" then
+                    local matched = (numID and entry.itemID and tonumber(entry.itemID) == numID)
+                        or (type(entry.keyword) == "string" and entry.keyword ~= "" and string.find(lowName, string.lower(entry.keyword), 1, true))
+                    if matched then
+                        local fk = entry.faction or "WoW Forever Factions"
+                        return { name = cleanName, itemID = numID, faction = fk, shortTag = REP_SHORT_BY_FACTION[fk] or "Rep" }
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2. Built-in WoW: Forever 1.60.1 BoE Reputation Generator items
+    local exact = BOE_REP_EXACT[lowName]
+    if exact then
+        return { name = cleanName, itemID = numID, faction = exact.faction, shortTag = exact.shortTag }
+    end
+
+    -- Never hijack core profession materials or standard armor/weapon BoEs in generic tooltip detection
+    if resolvedCat and CORE_PROTECTED_CATS[resolvedCat] then return nil end
+    local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
+    local armorClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Armor) or 4
+    if classID == weaponClassID or classID == armorClassID then return nil end
+
+    -- 3. Tooltip fallback for unbound WoW: Forever faction rep tokens (Favor / Nightclaw / Hyjal / etc.)
+    if bag ~= nil and slot ~= nil then
+        local lines = SafeReadBagTooltipLines(bag, slot)
+        for _, entry in ipairs(lines) do
+            local lt = entry.left and StripColorCodes(entry.left) or nil
+            if lt and lt ~= "" then
+                local lLow = string.lower(lt)
+                if string.find(lLow, "reputation with", 1, true)
+                    or string.find(lLow, "standing with", 1, true)
+                    or string.find(lLow, "merchant's favor", 1, true)
+                    or string.find(lLow, "nightclaw druids", 1, true)
+                    or string.find(lLow, "guardians of hyjal", 1, true) then
+                    return { name = cleanName, itemID = numID, faction = "WoW Forever Factions", shortTag = "FOV" }
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
 local function HasAttachmentInSlot(i)
     if HasSendMailItem then
         return HasSendMailItem(i)
@@ -2312,6 +2558,40 @@ function MR:BuildShipmentPlan(forcedTarget)
                                 localOffset["Custom"] = off + 1
                             end
                         else
+                            -- Priority 1.15: FU-049 Comprehension Scroll Routing (chosen Mage or BankAlt)
+                            local compInfo = MR:InspectComprehensionScroll(bag, slot, link, itemID, cleanName)
+                            if compInfo then
+                                local addonHeld = MR:IsAddonHoldProtected(itemID)
+                                if addonHeld then
+                                    stats.skippedMC = stats.skippedMC + 1
+                                else
+                                    local compDest, compSelf, compLabel = NS.Roster:ResolveComprehensionTarget(cleanName, itemID)
+                                    routeLabel = compLabel or "Comprehension"
+                                    sortPriority = 4
+                                    if compSelf then
+                                        stats.keptForSelf = stats.keptForSelf + 1
+                                    elseif compDest then
+                                        dest = compDest
+                                    end
+                                end
+                            else
+                            -- Priority 1.2: FU-050 Per-Character BoE Reputation Generator Routing
+                            local repInfo = MR:InspectBoERepItem(bag, slot, link, itemID, cleanName, cat, playerName)
+                            if repInfo then
+                                local addonHeld = MR:IsAddonHoldProtected(itemID)
+                                if addonHeld then
+                                    stats.skippedMC = stats.skippedMC + 1
+                                else
+                                    local repDest, repSelf, repLabel = NS.Roster:ResolveRepBoETarget(playerName, repInfo.faction)
+                                    routeLabel = repLabel or ("Rep(" .. tostring(repInfo.shortTag or "BoE") .. ")")
+                                    sortPriority = 4
+                                    if repSelf then
+                                        stats.keptForSelf = stats.keptForSelf + 1
+                                    elseif repDest then
+                                        dest = repDest
+                                    end
+                                end
+                            else
                             -- Priority 1.25: Recipe / Pattern / Schematic / Formula / Plan / Manual / Design Sorting
                             -- Evaluates all rarities (including Rare/Epic) & "Learn Later" skill thresholds.
                             -- Note: Recipes are not crafting reagents, so Mastercraft's reagent queue must never block them!
@@ -2416,6 +2696,8 @@ function MR:BuildShipmentPlan(forcedTarget)
                                         routeLabel = smartRouteOverride
                                     end
                                 end
+                            end
+                            end
                             end
                             end
                             end

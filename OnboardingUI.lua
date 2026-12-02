@@ -179,18 +179,42 @@ OB.exclFrame = nil
 OB.exclAltIndex = 1
 OB.exclPage = 1
 OB.pendingExclItemID = nil
+OB.compFrame = nil
+OB.compMageIndex = 1
+OB.compRuleMode = "mage"
+OB.compPage = 1
+OB.pendingCompItemID = nil
+OB.repFrame = nil
+OB.repCharIndex = 1
+OB.repTargetAltIndex = 1
+OB.pendingRepItemID = nil
 OB.itemHooksInstalled = false
+
+function OB:HideOtherStep4Popups(keepFrame)
+    for _, f in ipairs({ OB.customFrame, OB.exclFrame, OB.compFrame, OB.repFrame }) do
+        if f and f ~= keepFrame and f:IsShown() then
+            f:Hide()
+        end
+    end
+end
 
 function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
     local targetFrame = nil
-    local isExcl = false
-    if OB.exclFrame and OB.exclFrame:IsShown() then
+    local mode = nil
+    if OB.repFrame and OB.repFrame:IsShown() then
+        targetFrame = OB.repFrame
+        mode = "rep"
+    elseif OB.compFrame and OB.compFrame:IsShown() then
+        targetFrame = OB.compFrame
+        mode = "comp"
+    elseif OB.exclFrame and OB.exclFrame:IsShown() then
         targetFrame = OB.exclFrame
-        isExcl = true
+        mode = "excl"
     elseif OB.customFrame and OB.customFrame:IsShown() then
         targetFrame = OB.customFrame
+        mode = "custom"
     end
-    if not targetFrame then return false end
+    if not targetFrame or not targetFrame.editBox then return false end
 
     local name = nil
     if itemLink then
@@ -205,10 +229,20 @@ function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
 
     targetFrame.editBox:SetText(name)
     targetFrame.editBox:HighlightText(0, 0)
-    if isExcl then
+    if mode == "excl" then
         OB.pendingExclItemID = tonumber(itemID)
         if targetFrame.statusHint then
             targetFrame.statusHint:SetText("|cff00ff00Captured:|r |cffffd100" .. name .. "|r — click |cfff5a623+ Exclude|r (or press Enter) to save for this character.")
+        end
+    elseif mode == "comp" then
+        OB.pendingCompItemID = tonumber(itemID)
+        if targetFrame.statusHint then
+            targetFrame.statusHint:SetText("|cff00ff00Captured:|r |cffffd100" .. name .. "|r — click |cff00aeff+ Save Rule|r (or press Enter) to tag for Mage or Bank Alt.")
+        end
+    elseif mode == "rep" then
+        OB.pendingRepItemID = tonumber(itemID)
+        if targetFrame.statusHint then
+            targetFrame.statusHint:SetText("|cff00ff00Captured:|r |cffffd100" .. name .. "|r — click |cff00aeff+ Add Rep Item|r (or press Enter) to save.")
         end
     else
         OB.pendingCustomItemID = tonumber(itemID)
@@ -223,7 +257,10 @@ function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
 end
 
 local function IsAnyCustomItemPopupShown()
-    return (OB.customFrame and OB.customFrame:IsShown()) or (OB.exclFrame and OB.exclFrame:IsShown())
+    return (OB.customFrame and OB.customFrame:IsShown())
+        or (OB.exclFrame and OB.exclFrame:IsShown())
+        or (OB.compFrame and OB.compFrame:IsShown())
+        or (OB.repFrame and OB.repFrame:IsShown())
 end
 
 function OB:InstallItemClickHooks()
@@ -474,9 +511,7 @@ function OB:OpenCustomAdditionsPopup()
         end
     end
 
-    if OB.exclFrame and OB.exclFrame:IsShown() then
-        OB.exclFrame:Hide()
-    end
+    OB:HideOtherStep4Popups(OB.customFrame)
 
     OB:RefreshCustomPopup()
     OB.customFrame:Show()
@@ -769,9 +804,7 @@ function OB:OpenCustomExclusionsPopup(charNameOpt)
     end
     OB.exclPage = 1
 
-    if OB.customFrame and OB.customFrame:IsShown() then
-        OB.customFrame:Hide()
-    end
+    OB:HideOtherStep4Popups(OB.exclFrame)
 
     OB:RefreshCustomExclusionsPopup()
     OB.exclFrame:Show()
@@ -835,6 +868,666 @@ function OB:RefreshCustomExclusionsPopup()
     end
     if ef.pageTxt then
         ef.pageTxt:SetText(string.format("Page %d/%d (%d total)", OB.exclPage, totalPages, #excl))
+    end
+end
+
+-- ==========================================
+-- FU-049 POPUP: COMPREHENSION SCROLL MAIL ROUTING (CHOSEN MAGE OR BANK ALT)
+-- ==========================================
+function OB:OpenComprehensionPopup()
+    OB:InstallItemClickHooks()
+
+    if not OB.compFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local cf = CreateFrame("Frame", "WOWEngineComprehensionFrame", UIParent, template)
+        cf:SetSize(506, 404)
+        cf:SetPoint("CENTER", UIParent, "CENTER", 45, 10)
+        cf:SetFrameStrata("DIALOG")
+        cf:SetFrameLevel(134)
+        cf:SetClampedToScreen(true)
+        cf:SetMovable(true)
+        cf:EnableMouse(true)
+        cf:RegisterForDrag("LeftButton")
+        cf:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        cf:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBlizzardBlueBackdrop(cf, 0.98)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineComprehensionFrame")
+        end
+
+        local title = cf:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 14, -12)
+        title:SetText("|cff00aeffComprehension Scrolls|r |cfff5a623(Mage / Bank Alt)|r")
+
+        local closeBtn = CreateFrame("Button", nil, cf, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() cf:Hide() end)
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(cf, { kind = "window", closeBtn = closeBtn, titleFS = title })
+        end
+
+        local desc = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+        desc:SetWidth(454)
+        desc:SetJustifyH("LEFT")
+        desc:SetText("Route undeciphered WoW: Forever Comprehension scrolls (|cffffd100Scroll: ...|r) to a chosen |cff69ccf0Mage|r to decipher or to your |cfff5a623Bank Alt|r. Persists across /reload.")
+
+        -- Default Route Mode Row
+        local defLbl = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        defLbl:SetPoint("TOPLEFT", 14, -76)
+        defLbl:SetText("Default Route:")
+
+        local defModeBtn = CreateActionButton(cf, 146, 22, "Mode: Bank Alt", function()
+            local cfg = NS:GetComprehensionConfig()
+            local cur = cfg.defaultMode or "bankalt"
+            local nextMode = (cur == "mage" and "bankalt") or (cur == "bankalt" and "none") or "mage"
+            local mages = NS.Roster:GetVerifiedMages()
+            local pickMage = cfg.defaultMage or (#mages > 0 and mages[1].name or nil)
+            NS.Roster:SetComprehensionDefaultRoute(nextMode, pickMage)
+            OB:RefreshComprehensionPopup()
+            OB:RefreshCurrentStep()
+        end)
+        defModeBtn:SetPoint("LEFT", defLbl, "RIGHT", 8, 0)
+        cf.defModeBtn = defModeBtn
+
+        local function StepCompMage(delta)
+            local mages = NS.Roster:GetVerifiedMages()
+            if #mages == 0 then return end
+            OB.compMageIndex = ((OB.compMageIndex - 1 + (delta or 1)) % #mages) + 1
+            local chosen = mages[OB.compMageIndex] and mages[OB.compMageIndex].name
+            local cfg = NS:GetComprehensionConfig()
+            if chosen then
+                cfg.defaultMage = chosen
+            end
+            OB:RefreshComprehensionPopup()
+            OB:RefreshCurrentStep()
+        end
+
+        local magePrevBtn = CreateActionButton(cf, 22, 22, "<", function() StepCompMage(-1) end)
+        magePrevBtn:SetPoint("LEFT", defModeBtn, "RIGHT", 8, 0)
+        cf.magePrevBtn = magePrevBtn
+
+        local mageBtn = CreateActionButton(cf, 168, 22, "Select Mage", function() StepCompMage(1) end)
+        mageBtn:SetPoint("LEFT", magePrevBtn, "RIGHT", 3, 0)
+        cf.mageBtn = mageBtn
+
+        local mageNextBtn = CreateActionButton(cf, 22, 22, ">", function() StepCompMage(1) end)
+        mageNextBtn:SetPoint("LEFT", mageBtn, "RIGHT", 3, 0)
+        cf.mageNextBtn = mageNextBtn
+
+        -- Per-Scroll Override Row
+        local ovLbl = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        ovLbl:SetPoint("TOPLEFT", 14, -108)
+        ovLbl:SetText("Scroll Rule:")
+
+        local editBox = CreateFrame("EditBox", "WOWEngineComprehensionScrollBox", cf, "InputBoxTemplate")
+        editBox:SetSize(172, 22)
+        editBox:SetPoint("LEFT", ovLbl, "RIGHT", 8, 0)
+        editBox:SetAutoFocus(false)
+        editBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        editBox:SetScript("OnTextChanged", function(self, userInput)
+            if userInput then OB.pendingCompItemID = nil end
+        end)
+        local function HandleCompDrop()
+            if GetCursorInfo then
+                local infoType, itemID, itemLink = GetCursorInfo()
+                if infoType == "item" then
+                    OB:PopulateCustomFromItem(itemLink, itemID, true)
+                end
+            end
+        end
+        editBox:SetScript("OnReceiveDrag", HandleCompDrop)
+        editBox:HookScript("OnMouseDown", HandleCompDrop)
+        cf.editBox = editBox
+
+        local ruleModeBtn = CreateActionButton(cf, 92, 22, "-> Mage", function()
+            OB.compRuleMode = (OB.compRuleMode == "mage") and "bankalt" or "mage"
+            OB:RefreshComprehensionPopup()
+        end)
+        ruleModeBtn:SetPoint("LEFT", editBox, "RIGHT", 6, 0)
+        cf.ruleModeBtn = ruleModeBtn
+
+        local function DoSaveScrollRule()
+            local raw = cf.editBox:GetText() or ""
+            local clean = (C and C.ResolveCleanItemName and C.ResolveCleanItemName(raw)) or C.ExtractItemName(raw)
+            if not clean or clean == "" then
+                NS:Print("|cffff9900Click/drag a Comprehension scroll or type a scroll name first|r (e.g. Scroll: KWYJIBO).")
+                return
+            end
+            local mages = NS.Roster:GetVerifiedMages()
+            local mageTarget = (mages[OB.compMageIndex] and mages[OB.compMageIndex].name) or NS:GetComprehensionConfig().defaultMage
+            local ok, res, savedLabel, savedMode, savedTarget = NS.Roster:SetComprehensionScrollRule(clean, OB.compRuleMode, mageTarget, OB.pendingCompItemID)
+            if ok then
+                cf.editBox:SetText("")
+                cf.editBox:ClearFocus()
+                OB.pendingCompItemID = nil
+                if cf.statusHint then
+                    local destTxt = (savedMode == "mage") and ("|cff69ccf0Mage: " .. tostring(savedTarget) .. "|r") or "|cfff5a623Bank Alt|r"
+                    cf.statusHint:SetText("|cff00ff00Saved:|r '" .. tostring(savedLabel) .. "' -> " .. destTxt)
+                end
+                OB:RefreshComprehensionPopup()
+                OB:RefreshCurrentStep()
+            else
+                NS:Print("|cffff9900Could not save scroll rule:|r " .. tostring(res))
+            end
+        end
+
+        editBox:SetScript("OnEnterPressed", DoSaveScrollRule)
+
+        local saveRuleBtn = CreateActionButton(cf, 84, 22, "+ Save Rule", DoSaveScrollRule)
+        saveRuleBtn:SetPoint("LEFT", ruleModeBtn, "RIGHT", 6, 0)
+
+        local statusHint = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        statusHint:SetPoint("TOPLEFT", 14, -136)
+        statusHint:SetWidth(454)
+        statusHint:SetJustifyH("LEFT")
+        statusHint:SetText("|cffaaaaaaTip: Click, Shift-Click, or drag any scroll from your bags to add a per-scroll rule.|r")
+        cf.statusHint = statusHint
+
+        local listHeader = cf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        listHeader:SetPoint("TOPLEFT", 14, -162)
+        listHeader:SetText("Per-Scroll Overrides (overrides Default Route):")
+
+        cf.entryRows = {}
+        for i = 1, 7 do
+            local rowY = -184 - (i - 1) * 24
+            local rowTxt = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rowTxt:SetPoint("TOPLEFT", 16, rowY - 3)
+            rowTxt:SetWidth(382)
+            rowTxt:SetJustifyH("LEFT")
+
+            local delBtn = CreateActionButton(cf, 58, 18, "Remove", function()
+                local rules = NS.Roster:GetComprehensionScrollOverrides()
+                local realIdx = ((OB.compPage - 1) * 7) + i
+                local entry = rules[realIdx]
+                if entry and entry.key then
+                    NS.Roster:RemoveComprehensionScrollRule(entry.key)
+                    OB:RefreshComprehensionPopup()
+                    OB:RefreshCurrentStep()
+                end
+            end)
+            delBtn:SetPoint("TOPRIGHT", -14, rowY)
+
+            cf.entryRows[i] = { txt = rowTxt, delBtn = delBtn }
+        end
+
+        local prevPageBtn = CreateActionButton(cf, 60, 22, "< Prev", function()
+            if OB.compPage > 1 then
+                OB.compPage = OB.compPage - 1
+                OB:RefreshComprehensionPopup()
+            end
+        end)
+        prevPageBtn:SetPoint("BOTTOMLEFT", 14, 10)
+        cf.prevPageBtn = prevPageBtn
+
+        local nextPageBtn = CreateActionButton(cf, 60, 22, "Next >", function()
+            local rules = NS.Roster:GetComprehensionScrollOverrides()
+            local totalPages = math.max(1, math.ceil(#rules / 7))
+            if OB.compPage < totalPages then
+                OB.compPage = OB.compPage + 1
+                OB:RefreshComprehensionPopup()
+            end
+        end)
+        nextPageBtn:SetPoint("LEFT", prevPageBtn, "RIGHT", 6, 0)
+        cf.nextPageBtn = nextPageBtn
+
+        local pageTxt = cf:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        pageTxt:SetPoint("LEFT", nextPageBtn, "RIGHT", 10, 0)
+        cf.pageTxt = pageTxt
+
+        local doneBtn = CreateActionButton(cf, 72, 24, "Done", function() cf:Hide() end)
+        doneBtn:SetPoint("BOTTOMRIGHT", -14, 10)
+
+        OB.compFrame = cf
+    end
+
+    -- Align Mage index to saved defaultMage
+    local mages = NS.Roster:GetVerifiedMages()
+    local cfg = NS:GetComprehensionConfig()
+    if #mages > 0 then
+        local foundIdx = nil
+        if cfg.defaultMage then
+            for i, m in ipairs(mages) do
+                if C.IsSameCharacter(m.name, cfg.defaultMage) then foundIdx = i break end
+            end
+        end
+        OB.compMageIndex = foundIdx or 1
+    else
+        OB.compRuleMode = "bankalt"
+    end
+
+    OB:HideOtherStep4Popups(OB.compFrame)
+    OB:RefreshComprehensionPopup()
+    OB.compFrame:Show()
+    OB.compFrame:Raise()
+end
+
+function OB:RefreshComprehensionPopup()
+    local cf = OB.compFrame
+    if not cf then return end
+
+    local cfg = NS:GetComprehensionConfig()
+    local defMode, defTarget = NS.Roster:GetComprehensionDefaultRoute()
+    if defMode == "mage" then
+        cf.defModeBtn:SetText("|cff69ccf0Mode: Chosen Mage|r")
+    elseif defMode == "bankalt" then
+        cf.defModeBtn:SetText("|cfff5a623Mode: Bank Alt|r")
+    else
+        cf.defModeBtn:SetText("|cffaaaaaaMode: Off|r")
+    end
+
+    local mages = NS.Roster:GetVerifiedMages()
+    if #mages > 0 then
+        if OB.compMageIndex < 1 or OB.compMageIndex > #mages then OB.compMageIndex = 1 end
+        local mName = mages[OB.compMageIndex].name
+        local tag = C.IsCurrentPlayer(mName) and " (You)" or ""
+        cf.mageBtn:SetText("|cff69ccf0" .. mName .. "|r" .. tag)
+        cf.magePrevBtn:Enable()
+        cf.mageNextBtn:Enable()
+    else
+        cf.mageBtn:SetText("|cff888888No Verified Mage|r")
+        cf.magePrevBtn:Disable()
+        cf.mageNextBtn:Disable()
+    end
+
+    if OB.compRuleMode == "mage" then
+        cf.ruleModeBtn:SetText("|cff69ccf0-> Mage|r")
+    else
+        cf.ruleModeBtn:SetText("|cfff5a623-> Bank Alt|r")
+    end
+
+    local rules = NS.Roster:GetComprehensionScrollOverrides()
+    local perPage = 7
+    local totalPages = math.max(1, math.ceil(#rules / perPage))
+    if OB.compPage > totalPages then OB.compPage = totalPages end
+    if OB.compPage < 1 then OB.compPage = 1 end
+
+    for i = 1, perPage do
+        local row = cf.entryRows[i]
+        local realIdx = ((OB.compPage - 1) * perPage) + i
+        local entry = rules[realIdx]
+        if entry then
+            local destStr = (entry.mode == "mage")
+                and ("|cff69ccf0Mage: " .. tostring(entry.target or "?") .. "|r")
+                or "|cfff5a623Bank Alt|r"
+            row.txt:SetText(string.format("%d. '|cffffd100%s|r' -> %s", realIdx, tostring(entry.label or entry.key or "?"), destStr))
+            row.txt:Show()
+            row.delBtn:Show()
+        else
+            if i == 1 and #rules == 0 then
+                local fallbackTxt = (defMode == "mage" and defTarget) and ("Mage: " .. defTarget)
+                    or (defMode == "bankalt" and ("Bank Alt" .. (defTarget and (" (" .. defTarget .. ")") or "")))
+                    or "Off"
+                row.txt:SetText("|cff888888No per-scroll overrides yet. All Comprehension scrolls use Default (" .. tostring(fallbackTxt) .. ").|r")
+                row.txt:Show()
+            else
+                row.txt:Hide()
+            end
+            row.delBtn:Hide()
+        end
+    end
+
+    if cf.prevPageBtn then
+        if OB.compPage > 1 then cf.prevPageBtn:Enable() else cf.prevPageBtn:Disable() end
+    end
+    if cf.nextPageBtn then
+        if OB.compPage < totalPages then cf.nextPageBtn:Enable() else cf.nextPageBtn:Disable() end
+    end
+    if cf.pageTxt then
+        cf.pageTxt:SetText(string.format("Page %d/%d (%d override%s)", OB.compPage, totalPages, #rules, #rules == 1 and "" or "s"))
+    end
+end
+
+-- ==========================================
+-- FU-050 POPUP: PER-CHARACTER REPUTATION CONFIG (BOE REP GENERATOR ROUTING)
+-- ==========================================
+function OB:OpenRepConfigPopup(charNameOpt)
+    OB:InstallItemClickHooks()
+
+    if not OB.repFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local rf = CreateFrame("Frame", "WOWEngineRepConfigFrame", UIParent, template)
+        rf:SetSize(526, 448)
+        rf:SetPoint("CENTER", UIParent, "CENTER", 45, 10)
+        rf:SetFrameStrata("DIALOG")
+        rf:SetFrameLevel(136)
+        rf:SetClampedToScreen(true)
+        rf:SetMovable(true)
+        rf:EnableMouse(true)
+        rf:RegisterForDrag("LeftButton")
+        rf:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        rf:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBlizzardBlueBackdrop(rf, 0.98)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineRepConfigFrame")
+        end
+
+        local title = rf:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 14, -12)
+        title:SetText("|cff00aeffCharacter Reputation Routing|r |cfff5a623(BoE Rep Items)|r")
+
+        local closeBtn = CreateFrame("Button", nil, rf, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() rf:Hide() end)
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(rf, { kind = "window", closeBtn = closeBtn, titleFS = title })
+        end
+
+        local desc = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+        desc:SetWidth(494)
+        desc:SetJustifyH("LEFT")
+        desc:SetText("Configure per character where Bind on Equip (BoE) reputation turn-in items route (Active Char, Chosen Alt, or Bank Alt). Persists across /reload.")
+
+        local function GetSelectedRepChar()
+            local list = NS.Roster:GetSortedVerifiedList()
+            if #list > 0 then
+                if OB.repCharIndex < 1 or OB.repCharIndex > #list then OB.repCharIndex = 1 end
+                return list[OB.repCharIndex] and list[OB.repCharIndex].name
+            end
+            return C and C.GetPlayerName and C.GetPlayerName() or "Player"
+        end
+
+        local function GetSelectedRepTargetAlt()
+            local list = NS.Roster:GetSortedVerifiedList()
+            if #list > 0 then
+                if OB.repTargetAltIndex < 1 or OB.repTargetAltIndex > #list then OB.repTargetAltIndex = 1 end
+                return list[OB.repTargetAltIndex] and list[OB.repTargetAltIndex].name
+            end
+            return nil
+        end
+
+        -- Row 1: Active Character Selector + Enabled Toggle
+        local chLbl = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        chLbl:SetPoint("TOPLEFT", 14, -74)
+        chLbl:SetText("Character:")
+
+        local function StepRepChar(delta)
+            local list = NS.Roster:GetSortedVerifiedList()
+            if #list == 0 then return end
+            OB.repCharIndex = ((OB.repCharIndex - 1 + (delta or 1)) % #list) + 1
+            OB:RefreshRepConfigPopup()
+        end
+
+        local chPrev = CreateActionButton(rf, 22, 22, "<", function() StepRepChar(-1) end)
+        chPrev:SetPoint("LEFT", chLbl, "RIGHT", 8, 0)
+        local chBtn = CreateActionButton(rf, 196, 22, "Select Character", function() StepRepChar(1) end)
+        chBtn:SetPoint("LEFT", chPrev, "RIGHT", 3, 0)
+        rf.chBtn = chBtn
+        local chNext = CreateActionButton(rf, 22, 22, ">", function() StepRepChar(1) end)
+        chNext:SetPoint("LEFT", chBtn, "RIGHT", 3, 0)
+
+        local enableBtn = CreateActionButton(rf, 148, 22, "Routing: Enabled", function()
+            local charName = GetSelectedRepChar()
+            local cfg = NS.Roster:GetRepConfigForChar(charName)
+            cfg.enabled = not (cfg.enabled ~= false)
+            OB:RefreshRepConfigPopup()
+            OB:RefreshCurrentStep()
+        end)
+        enableBtn:SetPoint("LEFT", chNext, "RIGHT", 10, 0)
+        rf.enableBtn = enableBtn
+
+        -- Row 2: Default BoE Rep Destination + Chosen Alt Selector
+        local defLbl = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        defLbl:SetPoint("TOPLEFT", 14, -104)
+        defLbl:SetText("Default BoE Rep:")
+
+        local defModeBtn = CreateActionButton(rf, 134, 22, "Keep on Char", function()
+            local charName = GetSelectedRepChar()
+            local cfg = NS.Roster:GetRepConfigForChar(charName)
+            local cur = cfg.defaultMode or "self"
+            local nextMode = (cur == "self" and "alt") or (cur == "alt" and "bankalt") or "self"
+            local altTarget = GetSelectedRepTargetAlt()
+            NS.Roster:SetRepDefaultForChar(charName, nextMode, altTarget)
+            OB:RefreshRepConfigPopup()
+            OB:RefreshCurrentStep()
+        end)
+        defModeBtn:SetPoint("LEFT", defLbl, "RIGHT", 8, 0)
+        rf.defModeBtn = defModeBtn
+
+        local function StepRepTargetAlt(delta)
+            local list = NS.Roster:GetSortedVerifiedList()
+            if #list == 0 then return end
+            OB.repTargetAltIndex = ((OB.repTargetAltIndex - 1 + (delta or 1)) % #list) + 1
+            local charName = GetSelectedRepChar()
+            local altName = GetSelectedRepTargetAlt()
+            local cfg = NS.Roster:GetRepConfigForChar(charName)
+            if cfg.defaultMode == "alt" and altName then
+                cfg.defaultTarget = altName
+            end
+            OB:RefreshRepConfigPopup()
+            OB:RefreshCurrentStep()
+        end
+
+        local altPrev = CreateActionButton(rf, 22, 22, "<", function() StepRepTargetAlt(-1) end)
+        altPrev:SetPoint("LEFT", defModeBtn, "RIGHT", 8, 0)
+        rf.altPrev = altPrev
+        local altBtn = CreateActionButton(rf, 162, 22, "Chosen Alt", function() StepRepTargetAlt(1) end)
+        altBtn:SetPoint("LEFT", altPrev, "RIGHT", 3, 0)
+        rf.altBtn = altBtn
+        local altNext = CreateActionButton(rf, 22, 22, ">", function() StepRepTargetAlt(1) end)
+        altNext:SetPoint("LEFT", altBtn, "RIGHT", 3, 0)
+        rf.altNext = altNext
+
+        -- Section Header: Per-Faction Overrides
+        local facHeader = rf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        facHeader:SetPoint("TOPLEFT", 14, -134)
+        facHeader:SetText("Per-Faction BoE Rep Overrides (Click button to cycle destination):")
+
+        rf.factionRows = {}
+        local factions = NS.Roster.REP_FACTIONS or {}
+        for i, fac in ipairs(factions) do
+            local rowY = -156 - (i - 1) * 24
+            local lbl = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            lbl:SetPoint("TOPLEFT", 16, rowY - 4)
+            lbl:SetWidth(318)
+            lbl:SetJustifyH("LEFT")
+            lbl:SetText("|cffffd100" .. tostring(fac.key) .. "|r |cffaaaaaa(" .. tostring(fac.shortTag) .. ")|r")
+
+            local routeBtn = CreateActionButton(rf, 166, 20, "Use Default", function()
+                local charName = GetSelectedRepChar()
+                local cfg = NS.Roster:GetRepConfigForChar(charName)
+                local ov = cfg.byFaction and cfg.byFaction[fac.key]
+                local curMode = ov and ov.mode or "default"
+                local altName = GetSelectedRepTargetAlt()
+                local nextMode
+                if curMode == "default" then
+                    nextMode = "self"
+                elseif curMode == "self" then
+                    nextMode = "alt"
+                elseif curMode == "alt" then
+                    nextMode = "bankalt"
+                else
+                    nextMode = "default"
+                end
+                NS.Roster:SetRepFactionOverrideForChar(charName, fac.key, nextMode, altName)
+                OB:RefreshRepConfigPopup()
+                OB:RefreshCurrentStep()
+            end)
+            routeBtn:SetPoint("TOPRIGHT", -14, rowY)
+
+            rf.factionRows[i] = { key = fac.key, lbl = lbl, btn = routeBtn }
+        end
+
+        -- Bottom Custom BoE Rep Item Quick-Add
+        local custLbl = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        custLbl:SetPoint("TOPLEFT", 14, -334)
+        custLbl:SetText("Add Custom BoE Rep Item:")
+
+        local editBox = CreateFrame("EditBox", "WOWEngineRepCustomItemBox", rf, "InputBoxTemplate")
+        editBox:SetSize(188, 22)
+        editBox:SetPoint("LEFT", custLbl, "RIGHT", 8, 0)
+        editBox:SetAutoFocus(false)
+        editBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        editBox:SetScript("OnTextChanged", function(self, userInput)
+            if userInput then OB.pendingRepItemID = nil end
+        end)
+        local function HandleRepDrop()
+            if GetCursorInfo then
+                local infoType, itemID, itemLink = GetCursorInfo()
+                if infoType == "item" then
+                    OB:PopulateCustomFromItem(itemLink, itemID, true)
+                end
+            end
+        end
+        editBox:SetScript("OnReceiveDrag", HandleRepDrop)
+        editBox:HookScript("OnMouseDown", HandleRepDrop)
+        rf.editBox = editBox
+
+        local function DoAddRepItem()
+            local charName = GetSelectedRepChar()
+            local raw = rf.editBox:GetText() or ""
+            local clean = (C and C.ResolveCleanItemName and C.ResolveCleanItemName(raw)) or C.ExtractItemName(raw)
+            if not clean or clean == "" then
+                NS:Print("|cffff9900Click/drag a BoE rep item or type a keyword first.|r")
+                return
+            end
+            local ok, resChar, savedKw = NS.Roster:AddRepCustomItemForChar(charName, clean, "WoW Forever Factions", OB.pendingRepItemID)
+            if ok then
+                rf.editBox:SetText("")
+                rf.editBox:ClearFocus()
+                OB.pendingRepItemID = nil
+                if rf.statusHint then
+                    rf.statusHint:SetText("|cff00ff00Added BoE Rep Item for " .. tostring(resChar) .. ":|r '" .. tostring(savedKw) .. "'")
+                end
+                OB:RefreshRepConfigPopup()
+                OB:RefreshCurrentStep()
+            end
+        end
+        editBox:SetScript("OnEnterPressed", DoAddRepItem)
+
+        local addRepBtn = CreateActionButton(rf, 108, 22, "+ Add Rep Item", DoAddRepItem)
+        addRepBtn:SetPoint("LEFT", editBox, "RIGHT", 8, 0)
+
+        local statusHint = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        statusHint:SetPoint("TOPLEFT", 14, -364)
+        statusHint:SetWidth(494)
+        statusHint:SetJustifyH("LEFT")
+        statusHint:SetText("|cffaaaaaaTip: Click, Shift-Click, or drag any BoE reputation token from bags to add it.|r")
+        rf.statusHint = statusHint
+
+        local customListTxt = rf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        customListTxt:SetPoint("TOPLEFT", 14, -384)
+        customListTxt:SetWidth(355)
+        customListTxt:SetJustifyH("LEFT")
+        rf.customListTxt = customListTxt
+
+        local clearLastBtn = CreateActionButton(rf, 92, 20, "Remove Last", function()
+            local charName = GetSelectedRepChar()
+            local cfg = NS.Roster:GetRepConfigForChar(charName)
+            if cfg.customItems and #cfg.customItems > 0 then
+                NS.Roster:RemoveRepCustomItemByIndex(charName, #cfg.customItems)
+                OB:RefreshRepConfigPopup()
+                OB:RefreshCurrentStep()
+            end
+        end)
+        clearLastBtn:SetPoint("BOTTOMLEFT", 14, 12)
+        rf.clearLastBtn = clearLastBtn
+
+        local doneBtn = CreateActionButton(rf, 76, 24, "Done", function() rf:Hide() end)
+        doneBtn:SetPoint("BOTTOMRIGHT", -14, 10)
+
+        OB.repFrame = rf
+    end
+
+    -- Sync character selector to requested charName or Step 4 active character
+    local list = NS.Roster:GetSortedVerifiedList()
+    if #list > 0 then
+        local desired = charNameOpt
+        if (not desired or desired == "") and list[OB.step3CharIndex] then
+            desired = list[OB.step3CharIndex].name
+        end
+        local matchedIdx = nil
+        if desired and desired ~= "" then
+            for i, info in ipairs(list) do
+                if C.IsSameCharacter(info.name, desired) then matchedIdx = i break end
+            end
+        end
+        OB.repCharIndex = matchedIdx or 1
+
+        -- Sync target alt selector to this char's saved defaultTarget (if set)
+        local charName = list[OB.repCharIndex].name
+        local cfg = NS.Roster:GetRepConfigForChar(charName)
+        if cfg.defaultTarget then
+            for i, info in ipairs(list) do
+                if C.IsSameCharacter(info.name, cfg.defaultTarget) then OB.repTargetAltIndex = i break end
+            end
+        elseif OB.repTargetAltIndex < 1 or OB.repTargetAltIndex > #list then
+            OB.repTargetAltIndex = 1
+        end
+    end
+
+    OB:HideOtherStep4Popups(OB.repFrame)
+    OB:RefreshRepConfigPopup()
+    OB.repFrame:Show()
+    OB.repFrame:Raise()
+end
+
+function OB:RefreshRepConfigPopup()
+    local rf = OB.repFrame
+    if not rf then return end
+
+    local list = NS.Roster:GetSortedVerifiedList()
+    local charName = nil
+    if #list > 0 then
+        if OB.repCharIndex < 1 or OB.repCharIndex > #list then OB.repCharIndex = 1 end
+        charName = list[OB.repCharIndex].name
+        local tag = C.IsCurrentPlayer(charName) and " (You)" or ""
+        rf.chBtn:SetText("|cff00ff00" .. charName .. "|r" .. tag)
+
+        if OB.repTargetAltIndex < 1 or OB.repTargetAltIndex > #list then OB.repTargetAltIndex = 1 end
+        local altName = list[OB.repTargetAltIndex].name
+        local altTag = C.IsCurrentPlayer(altName) and " (You)" or ""
+        rf.altBtn:SetText("|cff00aeff" .. altName .. "|r" .. altTag)
+    else
+        charName = C and C.GetPlayerName and C.GetPlayerName() or "Player"
+        rf.chBtn:SetText("|cff00ff00" .. charName .. "|r (You)")
+        rf.altBtn:SetText("|cff888888No Alts|r")
+    end
+
+    local cfg = NS.Roster:GetRepConfigForChar(charName)
+    if cfg.enabled ~= false then
+        rf.enableBtn:SetText("|cff00ff00Routing: Enabled|r")
+    else
+        rf.enableBtn:SetText("|cffff9900Routing: Disabled|r")
+    end
+
+    if cfg.defaultMode == "bankalt" then
+        rf.defModeBtn:SetText("|cfff5a623Send to Bank Alt|r")
+    elseif cfg.defaultMode == "alt" then
+        rf.defModeBtn:SetText("|cff00aeffSend to Chosen Alt|r")
+    else
+        rf.defModeBtn:SetText("|cff00ff00Keep on Char|r")
+    end
+
+    for _, row in ipairs(rf.factionRows or {}) do
+        local ov = cfg.byFaction and cfg.byFaction[row.key]
+        if not ov then
+            row.btn:SetText("|cffaaaaaaUse Default|r")
+        elseif ov.mode == "self" then
+            row.btn:SetText("|cff00ff00Keep on Char|r")
+        elseif ov.mode == "bankalt" then
+            row.btn:SetText("|cfff5a623Bank Alt|r")
+        elseif ov.mode == "alt" then
+            row.btn:SetText("|cff00aeff-> " .. tostring(ov.target or "Alt") .. "|r")
+        end
+    end
+
+    local ci = cfg.customItems or {}
+    if rf.customListTxt then
+        if #ci == 0 then
+            rf.customListTxt:SetText("|cff888888Custom BoE Rep Items: None (built-in Forever BoE rep items active)|r")
+        else
+            local names = {}
+            for i = 1, math.min(4, #ci) do table.insert(names, tostring(ci[i].keyword or "?")) end
+            local more = (#ci > 4) and (" (+" .. tostring(#ci - 4) .. ")") or ""
+            rf.customListTxt:SetText("|cffffd100Custom Items (" .. tostring(#ci) .. "):|r " .. table.concat(names, ", ") .. more)
+        end
+    end
+    if rf.clearLastBtn then
+        if #ci > 0 then rf.clearLastBtn:Enable() else rf.clearLastBtn:Disable() end
     end
 end
 
@@ -1540,6 +2233,30 @@ function OB:BuildFrame()
     mcTxt:SetWidth(560)
     mcTxt:SetJustifyH("LEFT")
     p3.mcTxt = mcTxt
+
+    -- FU-049 & FU-050: Comprehension Scroll Routing + Per-Character Reputation BoE Config Row (y=66..88, zero overlap)
+    local p3RepBtn = CreateActionButton(p3, 146, 22, "Rep: Keep...", function()
+        local list = NS.Roster:GetSortedVerifiedList()
+        local info = list[OB.step3CharIndex]
+        OB:OpenRepConfigPopup(info and info.name or nil)
+    end)
+    p3RepBtn:SetPoint("BOTTOMRIGHT", -14, 66)
+    p3.repBtn = p3RepBtn
+
+    local p3CompBtn = CreateActionButton(p3, 142, 22, "Scrolls: BankAlt...", function()
+        OB:OpenComprehensionPopup()
+    end)
+    p3CompBtn:SetPoint("RIGHT", p3RepBtn, "LEFT", -6, 0)
+    p3.compBtn = p3CompBtn
+
+    local p3RepScrollSummary = p3:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    p3RepScrollSummary:SetPoint("LEFT", p3, "BOTTOMLEFT", 14, 77)
+    p3RepScrollSummary:SetPoint("RIGHT", p3CompBtn, "LEFT", -8, 0)
+    p3RepScrollSummary:SetJustifyH("LEFT")
+    if p3RepScrollSummary.SetWordWrap then p3RepScrollSummary:SetWordWrap(false) end
+    if p3RepScrollSummary.SetMaxLines then p3RepScrollSummary:SetMaxLines(1) end
+    p3RepScrollSummary:SetText("|cff69ccf0Scrolls & BoE Rep:|r |cff888888Configure routing|r")
+    p3.repScrollSummaryTxt = p3RepScrollSummary
 
     -- FU-047: Per-Character Custom Exclusions Section (inline summary + editor button, zero overlap)
     local p3ExclBtn = CreateActionButton(p3, 175, 22, "Custom Exclusions (0)...", function()
@@ -2253,6 +2970,25 @@ function OB:RefreshCurrentStep()
                 p3.exclSummaryTxt:SetText(string.format("|cfff5a623Exclusions (%s):|r |cffffffff%s%s|r",
                     tostring(selChar or "Char"), table.concat(preview, ", "), extra))
             end
+        end
+
+        -- FU-049 & FU-050: Refresh Comprehension Scroll & Per-Character Rep BoE routing buttons/summary
+        local compMode, compTarget = "bankalt", nil
+        if NS.Roster and type(NS.Roster.GetComprehensionDefaultRoute) == "function" then
+            compMode, compTarget = NS.Roster:GetComprehensionDefaultRoute()
+        end
+        local compOv = (NS.Roster and NS.Roster.GetComprehensionScrollOverrides) and NS.Roster:GetComprehensionScrollOverrides() or {}
+        local compShort = (compMode == "mage" and (compTarget or "Mage")) or (compMode == "bankalt" and "BankAlt") or "Off"
+        if p3.compBtn then
+            p3.compBtn:SetText(string.format("Scrolls (%d)...", #compOv))
+        end
+        local repSummary = (NS.Roster and NS.Roster.GetRepSummaryLabel) and NS.Roster:GetRepSummaryLabel(selChar) or "Keep"
+        if p3.repBtn then
+            p3.repBtn:SetText("Rep: " .. tostring(repSummary))
+        end
+        if p3.repScrollSummaryTxt then
+            p3.repScrollSummaryTxt:SetText(string.format("|cff69ccf0Scrolls:|r %s  |  |cfff5a623Rep (%s):|r %s",
+                tostring(compShort), tostring(selChar or "Char"), tostring(repSummary)))
         end
 
     elseif OB.currentStep == 5 then

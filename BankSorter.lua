@@ -59,7 +59,10 @@ local function EnsureItemInventoryDB()
     if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
     WOWEngineDB = WOWEngineDB or {}
     if type(WOWEngineDB.itemInventory) ~= "table" then WOWEngineDB.itemInventory = {} end
-    local realm, faction = (NS and type(NS.GetContextKeys) == "function") and NS:GetContextKeys() or "Forever", "Horde"
+    local realm, faction = "Forever", "Horde"
+    if NS and type(NS.GetContextKeys) == "function" then
+        realm, faction = NS:GetContextKeys()
+    end
     if type(WOWEngineDB.itemInventory[realm]) ~= "table" then WOWEngineDB.itemInventory[realm] = {} end
     if type(WOWEngineDB.itemInventory[realm][faction]) ~= "table" then WOWEngineDB.itemInventory[realm][faction] = {} end
     return WOWEngineDB.itemInventory[realm][faction], realm, faction

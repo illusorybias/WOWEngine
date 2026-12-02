@@ -254,6 +254,25 @@ function NS:EnsureDB()
     WOWEngineDB.sleepingBagByRealm[realm] = WOWEngineDB.sleepingBagByRealm[realm] or {}
     WOWEngineDB.sleepingBagByRealm[realm][faction] = WOWEngineDB.sleepingBagByRealm[realm][faction] or {}
 
+    WOWEngineDB.comprehensionRoutingByRealm = WOWEngineDB.comprehensionRoutingByRealm or {}
+    WOWEngineDB.comprehensionRoutingByRealm[realm] = WOWEngineDB.comprehensionRoutingByRealm[realm] or {}
+    if type(WOWEngineDB.comprehensionRoutingByRealm[realm][faction]) ~= "table" then
+        WOWEngineDB.comprehensionRoutingByRealm[realm][faction] = {
+            defaultMode = "bankalt",
+            defaultMage = nil,
+            perScroll = {},
+        }
+    end
+    local compCfg = WOWEngineDB.comprehensionRoutingByRealm[realm][faction]
+    if type(compCfg.perScroll) ~= "table" then compCfg.perScroll = {} end
+    if compCfg.defaultMode ~= "mage" and compCfg.defaultMode ~= "bankalt" and compCfg.defaultMode ~= "none" then
+        compCfg.defaultMode = "bankalt"
+    end
+
+    WOWEngineDB.repRoutingByRealm = WOWEngineDB.repRoutingByRealm or {}
+    WOWEngineDB.repRoutingByRealm[realm] = WOWEngineDB.repRoutingByRealm[realm] or {}
+    WOWEngineDB.repRoutingByRealm[realm][faction] = WOWEngineDB.repRoutingByRealm[realm][faction] or {}
+
     WOWEngineDB.manualCatsByRealm[realm] = WOWEngineDB.manualCatsByRealm[realm] or {}
     WOWEngineDB.manualCatsByRealm[realm][faction] = WOWEngineDB.manualCatsByRealm[realm][faction] or {}
 
@@ -340,6 +359,20 @@ function NS:GetSleepingBagDB()
     NS:EnsureDB()
     local realm, faction = NS:GetContextKeys()
     return WOWEngineDB.sleepingBagByRealm[realm][faction]
+end
+
+-- FU-049: Comprehension scroll routing config (chosen Mage or BankAlt, default + per-scroll overrides)
+function NS:GetComprehensionConfig()
+    NS:EnsureDB()
+    local realm, faction = NS:GetContextKeys()
+    return WOWEngineDB.comprehensionRoutingByRealm[realm][faction]
+end
+
+-- FU-050: Per-character BoE Reputation Generator routing config
+function NS:GetRepRoutingDB()
+    NS:EnsureDB()
+    local realm, faction = NS:GetContextKeys()
+    return WOWEngineDB.repRoutingByRealm[realm][faction]
 end
 
 function NS:GetManualFlags()
