@@ -28,7 +28,7 @@ import textwrap
 from datetime import datetime, timezone
 
 try:
-    from PIL import Image as _PILImage
+    _PILImage = importlib.import_module("PIL.Image")
 except ImportError:
     _PILImage = None
 
