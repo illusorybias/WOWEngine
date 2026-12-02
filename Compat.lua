@@ -1526,6 +1526,12 @@ local function NotifyEconomyMatricesOfAHUpdate()
             pcall(pm.RefreshMatsProfitMatrix, pm)
         end
     end
+    if NS and NS.BankSorter then
+        local bs = NS.BankSorter
+        if bs.ledgerFrame and bs.ledgerFrame.IsShown and bs.ledgerFrame:IsShown() and bs.ledgerView == "profit" and type(bs.RefreshGoldLedgerWindow) == "function" then
+            pcall(bs.RefreshGoldLedgerWindow, bs)
+        end
+    end
 end
 
 local function CollectTrackedAHItems()

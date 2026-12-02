@@ -101,6 +101,8 @@ SlashCmdList["WOWENGINEBANK"] = function(msg)
         local sub = string.lower(C.Trim(msg or ""))
         if sub == "chat" or sub == "print" then
             if NS.BankSorter and NS.BankSorter.PrintGoldLedger then NS.BankSorter:PrintGoldLedger() end
+        elseif sub == "profit" or sub == "maxprofit" then
+            if NS.BankSorter and NS.BankSorter.ShowGoldLedgerWindow then NS.BankSorter:ShowGoldLedgerWindow("profit") end
         elseif NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
             NS.BankSorter:ToggleGoldLedgerWindow()
         elseif NS.BankSorter and NS.BankSorter.PrintGoldLedger then
@@ -369,6 +371,8 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             local sub = string.lower(C.Trim(rest or ""))
             if sub == "chat" or sub == "print" then
                 if NS.BankSorter and NS.BankSorter.PrintGoldLedger then NS.BankSorter:PrintGoldLedger() end
+            elseif sub == "profit" or sub == "maxprofit" then
+                if NS.BankSorter and NS.BankSorter.ShowGoldLedgerWindow then NS.BankSorter:ShowGoldLedgerWindow("profit") end
             elseif NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
                 NS.BankSorter:ToggleGoldLedgerWindow()
             elseif NS.BankSorter and NS.BankSorter.PrintGoldLedger then

@@ -246,6 +246,315 @@ function BS:ComputeBankValuation(hubKeyOpt)
     }
 end
 
+-- ============================================================
+-- FU-044: TOTAL MAX PROFIT MATRIX BY CHARACTER (Account Wealth Ledger)
+-- Categories as rows, Roster Characters as columns, plus All Characters roll-up & Total row.
+-- Strictly enforces per-hub isolation and < 24h (86400s) scan freshness.
+-- ============================================================
+local MAX_PROFIT_STALE_PROMPT = "Plz refresh Auctionator/Auctioneer (<24h) for live prices"
+local MAX_PROFIT_HUB_ORDER = { "ALL", "booty_bay", "merchant", "horde", "alliance" }
+local MAX_PROFIT_HUB_LABELS = {
+    ALL       = "All Hubs",
+    booty_bay = "Booty Bay AH",
+    merchant  = "Merchant AH",
+    horde     = "Horde AH",
+    alliance  = "Alliance AH",
+}
+
+local MAX_PROFIT_CATEGORIES = {
+    { key = "herbs",   label = "Herbs & Alchemy Mats" },
+    { key = "mining",  label = "Ores, Bars & Stone" },
+    { key = "leather", label = "Leather & Skins" },
+    { key = "cloth",   label = "Cloth & Tailoring" },
+    { key = "enchant", label = "Enchanting & Elementals" },
+    { key = "cooking", label = "Cooking & Fishing Mats" },
+    { key = "crafts",  label = "Craftable Goods (Owned)" },
+    { key = "other",   label = "Other Bank & Bag Items" },
+}
+
+local function BuildCatalogCategoryIndex()
+    local idx = {}
+    local pm = NS and NS.ProfessionMatrices
+    if type(pm) == "table" and type(pm.FOREVER_MATS_ECONOMY_CATALOG) == "table" then
+        for _, entry in ipairs(pm.FOREVER_MATS_ECONOMY_CATALOG) do
+            if type(entry) == "table" then
+                local mid = tonumber(entry.matID or entry.itemID)
+                if mid and mid > 0 then
+                    local ep = tostring(entry.econProf or entry.prof or "")
+                    if entry.kind == "CRAFT" then
+                        idx[mid] = "crafts"
+                    elseif ep == "Herbalism" or ep == "Alchemy" then
+                        idx[mid] = "herbs"
+                    elseif ep == "Mining" or ep == "Blacksmithing" or ep == "Engineering" then
+                        idx[mid] = "mining"
+                    elseif ep == "Skinning" or ep == "Leatherworking" then
+                        idx[mid] = "leather"
+                    elseif ep == "Tailoring" then
+                        idx[mid] = "cloth"
+                    elseif ep == "Enchanting" then
+                        idx[mid] = "enchant"
+                    elseif ep == "Cooking" or ep == "Fishing" then
+                        idx[mid] = "cooking"
+                    else
+                        idx[mid] = "other"
+                    end
+                end
+            end
+        end
+    end
+    return idx
+end
+
+local function ClassifyItemProfitCategory(idNum, itemName, itemSubType, catIndex)
+    if idNum and type(catIndex) == "table" and catIndex[idNum] then
+        return catIndex[idNum]
+    end
+    local sub = string.lower(tostring(itemSubType or ""))
+    local nm = string.lower(tostring(itemName or ""))
+    if string.find(sub, "herb", 1, true) or string.find(nm, "lotus", 1, true) or string.find(nm, "bloom", 1, true) or string.find(nm, "foil", 1, true) then
+        return "herbs"
+    elseif string.find(sub, "metal", 1, true) or string.find(sub, "stone", 1, true) or string.find(nm, " ore", 1, true) or string.find(nm, " bar", 1, true) then
+        return "mining"
+    elseif string.find(sub, "leather", 1, true) or string.find(nm, "leather", 1, true) or string.find(nm, "hide", 1, true) then
+        return "leather"
+    elseif string.find(sub, "cloth", 1, true) or string.find(nm, "cloth", 1, true) then
+        return "cloth"
+    elseif string.find(sub, "enchant", 1, true) or string.find(sub, "elemental", 1, true) or string.find(nm, "essence of ", 1, true) or string.find(nm, " shard", 1, true) or string.find(nm, " dust", 1, true) then
+        return "enchant"
+    elseif string.find(sub, "cooking", 1, true) or string.find(nm, "fish", 1, true) or string.find(nm, "egg", 1, true) or string.find(nm, "meat", 1, true) then
+        return "cooking"
+    elseif string.find(sub, "potion", 1, true) or string.find(sub, "elixir", 1, true) or string.find(sub, "flask", 1, true) or string.find(sub, "bandage", 1, true) then
+        return "crafts"
+    end
+    return "other"
+end
+
+-- Compute per-character & All-Characters max profit breakdown by category, strictly enforcing < 24h & hub isolation (FU-044)
+function BS:ComputeMaxProfitMatrixByChar(hubKeyOpt)
+    BS:ScanCurrentPlayerInventory(BS.isBankOpen == true)
+    local curRealm, curFaction = NS:GetContextKeys()
+    local activeHub = (hubKeyOpt and MAX_PROFIT_HUB_LABELS[hubKeyOpt]) and hubKeyOpt or (BS.ledgerHubFilter or "ALL")
+    local maxAge = (C and C.AH_SCAN_MAX_AGE_SECONDS) or 86400
+    local invDB = EnsureItemInventoryDB()
+    local catIndex = BuildCatalogCategoryIndex()
+
+    local ledger = (type(WOWEngineDB) == "table" and type(WOWEngineDB.goldLedger) == "table") and WOWEngineDB.goldLedger or {}
+    local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or {}
+
+    -- Collect union of tracked characters on active realm/faction
+    local charMap = {}
+    local function ensureChar(rawName, classHint, goldCopper)
+        if type(rawName) ~= "string" or rawName == "" then return nil end
+        local cName = string.match(rawName, "^(.-)%s+%-%s+") or rawName
+        cName = (C and C.Trim and C.Trim(cName)) or cName
+        if cName == "" then return nil end
+        if not charMap[cName] then
+            charMap[cName] = {
+                name = cName,
+                class = classHint or "UNKNOWN",
+                goldCopper = tonumber(goldCopper) or 0,
+                items = {},
+                byCat = {},
+                totalProfit = 0,
+                totalAHValue = 0,
+                freshItems = 0,
+                staleItems = 0,
+                hasInventory = false,
+            }
+            for _, cat in ipairs(MAX_PROFIT_CATEGORIES) do
+                charMap[cName].byCat[cat.key] = 0
+            end
+        else
+            if classHint and classHint ~= "UNKNOWN" and charMap[cName].class == "UNKNOWN" then
+                charMap[cName].class = classHint
+            end
+            if tonumber(goldCopper) and tonumber(goldCopper) > (charMap[cName].goldCopper or 0) then
+                charMap[cName].goldCopper = tonumber(goldCopper)
+            end
+        end
+        return charMap[cName]
+    end
+
+    -- 1. Seed from inventory snapshots (bags + bank)
+    for cName, rec in pairs(invDB) do
+        if type(rec) == "table" then
+            local ch = ensureChar(cName, nil, 0)
+            if ch then
+                for _, srcTbl in ipairs({ rec.bags, rec.bank }) do
+                    if type(srcTbl) == "table" then
+                        for rawID, qty in pairs(srcTbl) do
+                            local idNum = tonumber(rawID)
+                            local n = tonumber(qty) or 0
+                            if idNum and idNum > 0 and n > 0 then
+                                ch.items[idNum] = (ch.items[idNum] or 0) + n
+                                ch.hasInventory = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2. Enrich with roster & goldLedger class/gold metadata (current realm & faction)
+    for cName, rInfo in pairs(roster) do
+        if type(rInfo) == "table" then
+            ensureChar(rInfo.shortName or cName, rInfo.class, rInfo.goldCopper or rInfo.gold)
+        end
+    end
+    for charKey, data in pairs(ledger) do
+        if type(data) == "table" then
+            local cName, cRealm = string.match(tostring(charKey), "^(.-)%s+%-%s+(.+)$")
+            cName = cName or tostring(charKey)
+            cRealm = cRealm or tostring(curRealm or "")
+            local cFaction = tostring(data.faction or "Neutral")
+            if string.lower(cRealm) == string.lower(tostring(curRealm or ""))
+                and string.lower(cFaction) == string.lower(tostring(curFaction or "")) then
+                ensureChar(cName, data.class, data.copper)
+            end
+        end
+    end
+
+    -- Ensure current player always appears
+    local curPlayer = (C and C.GetPlayerName and C.GetPlayerName()) or "Player"
+    local curClass = (type(UnitClass) == "function") and select(2, pcall(UnitClass, "player")) or nil
+    ensureChar(curPlayer, curClass, (type(GetMoney) == "function" and GetMoney()) or 0)
+
+    -- Cache item info + AH price lookups per unique itemID across all characters
+    local itemEvalCache = {}
+    local function evalItem(idNum)
+        if itemEvalCache[idNum] ~= nil then return itemEvalCache[idNum] end
+        local itemName, itemLink, itemSubType, sellPrice = nil, nil, nil, 0
+        if C and type(C.GetItemInfo) == "function" then
+            local iName, iLink, _, _, _, _, iSub, _, _, _, sp = C.GetItemInfo(idNum)
+            if type(iName) == "string" and iName ~= "" and not C.IsSecret(iName) then itemName = iName end
+            if type(iLink) == "string" and iLink ~= "" and not C.IsSecret(iLink) then itemLink = iLink end
+            if type(iSub) == "string" and not C.IsSecret(iSub) then itemSubType = iSub end
+            sellPrice = tonumber(sp) or 0
+        end
+        local catKey = ClassifyItemProfitCategory(idNum, itemName, itemSubType, catIndex)
+        local ahData = (C and type(C.GetAuctionHouseItemData) == "function")
+            and C.GetAuctionHouseItemData(idNum, itemLink, maxAge, activeHub, itemName)
+            or nil
+        local isFresh = (type(ahData) == "table" and ahData.isFresh == true and type(ahData.price) == "number" and ahData.price > 0) and true or false
+        local isStale = (type(ahData) == "table" and ahData.isStale == true) and true or false
+        local unitAH = isFresh and ahData.price or 0
+        local unitNetProfit = isFresh and math.max(0, math.floor(unitAH * 0.95) - sellPrice) or 0
+        local res = {
+            id = idNum,
+            name = itemName or ("Item #" .. tostring(idNum)),
+            catKey = catKey,
+            isFresh = isFresh,
+            isStale = isStale,
+            unitAH = unitAH,
+            unitNetProfit = unitNetProfit,
+            ageSeconds = type(ahData) == "table" and ahData.ageSeconds or nil,
+            source = type(ahData) == "table" and ahData.source or nil,
+        }
+        itemEvalCache[idNum] = res
+        return res
+    end
+
+    local catTotals = {}
+    local catTopItems = {}
+    for _, cat in ipairs(MAX_PROFIT_CATEGORIES) do
+        catTotals[cat.key] = 0
+        catTopItems[cat.key] = {}
+    end
+
+    local totalFreshItems = 0
+    local totalStaleItems = 0
+    local grandTotalProfit = 0
+    local grandTotalAHValue = 0
+    local freshestAge = nil
+    local activeSource = nil
+
+    for _, ch in pairs(charMap) do
+        for idNum, qty in pairs(ch.items) do
+            local ev = evalItem(idNum)
+            if ev.isFresh then
+                local profC = ev.unitNetProfit * qty
+                local valC = ev.unitAH * qty
+                ch.byCat[ev.catKey] = (ch.byCat[ev.catKey] or 0) + profC
+                ch.totalProfit = ch.totalProfit + profC
+                ch.totalAHValue = ch.totalAHValue + valC
+                ch.freshItems = ch.freshItems + 1
+
+                catTotals[ev.catKey] = (catTotals[ev.catKey] or 0) + profC
+                grandTotalProfit = grandTotalProfit + profC
+                grandTotalAHValue = grandTotalAHValue + valC
+                totalFreshItems = totalFreshItems + 1
+                if type(ev.ageSeconds) == "number" and ((not freshestAge) or ev.ageSeconds < freshestAge) then
+                    freshestAge = ev.ageSeconds
+                end
+                if ev.source and not activeSource then activeSource = ev.source end
+
+                local topBucket = catTopItems[ev.catKey]
+                if topBucket then
+                    topBucket[idNum] = topBucket[idNum] or { name = ev.name, profit = 0, qty = 0 }
+                    topBucket[idNum].profit = topBucket[idNum].profit + profC
+                    topBucket[idNum].qty = topBucket[idNum].qty + qty
+                end
+            else
+                ch.staleItems = ch.staleItems + 1
+                if ev.isStale then totalStaleItems = totalStaleItems + 1 end
+            end
+        end
+    end
+
+    local chars = {}
+    for _, ch in pairs(charMap) do
+        table.insert(chars, ch)
+    end
+    table.sort(chars, function(a, b)
+        if a.totalProfit ~= b.totalProfit then return a.totalProfit > b.totalProfit end
+        if a.goldCopper ~= b.goldCopper then return a.goldCopper > b.goldCopper end
+        return string.lower(a.name) < string.lower(b.name)
+    end)
+
+    local rows = {}
+    for _, cat in ipairs(MAX_PROFIT_CATEGORIES) do
+        local topList = {}
+        for _, ti in pairs(catTopItems[cat.key] or {}) do
+            table.insert(topList, ti)
+        end
+        table.sort(topList, function(a, b) return a.profit > b.profit end)
+        table.insert(rows, {
+            key = cat.key,
+            label = cat.label,
+            allCharsProfit = catTotals[cat.key] or 0,
+            topItems = topList,
+            isTotal = false,
+        })
+    end
+    table.insert(rows, {
+        key = "__total__",
+        label = "TOTAL MAX PROFIT",
+        allCharsProfit = grandTotalProfit,
+        topItems = {},
+        isTotal = true,
+    })
+
+    local summary = (C and type(C.GetAuctionHouseScanFreshnessSummary) == "function")
+        and C.GetAuctionHouseScanFreshnessSummary(maxAge, activeHub)
+        or { isFresh = false, isStale = false, hubLabel = MAX_PROFIT_HUB_LABELS[activeHub] or "All Hubs" }
+
+    return {
+        hubKey = activeHub,
+        hubLabel = MAX_PROFIT_HUB_LABELS[activeHub] or "All Hubs",
+        chars = chars,
+        rows = rows,
+        grandTotalProfit = grandTotalProfit,
+        grandTotalAHValue = grandTotalAHValue,
+        totalFreshItems = totalFreshItems,
+        totalStaleItems = totalStaleItems,
+        hasAnyFresh = (totalFreshItems > 0) or (summary.isFresh == true),
+        hasAnyStale = (totalStaleItems > 0) or (summary.isStale == true),
+        freshestAge = freshestAge or summary.lastScanAgeSec,
+        source = activeSource or summary.source or "Auctionator/Auctioneer",
+    }
+end
+
 function BS:RunSort(mode)
     if BankFrame and BankFrame:IsShown() then
         BS.isBankOpen = true
@@ -381,20 +690,73 @@ local function FitLedgerBtnText(btn, label)
     if fs.SetMaxLines then fs:SetMaxLines(1) end
 end
 
-function BS:ShowGoldLedgerWindow()
+BS.ledgerView = BS.ledgerView or "gold" -- "gold" or "profit"
+BS.ledgerHubFilter = BS.ledgerHubFilter or nil
+BS.ledgerHubManual = BS.ledgerHubManual or false
+BS.ledgerCharPage = BS.ledgerCharPage or 1
+
+local function FormatProfitCompact(copper)
+    local n = math.floor(tonumber(copper) or 0)
+    if n <= 0 then return "|cff666666--|r" end
+    local g = math.floor(n / 10000)
+    local s = math.floor((n % 10000) / 100)
+    local c = n % 100
+    if g >= 100 then
+        return string.format("|cff00ff88%dg|r", g)
+    elseif g > 0 then
+        return string.format("|cff00ff88%dg %ds|r", g, s)
+    elseif s > 0 then
+        return string.format("|cff00ff88%ds %dc|r", s, c)
+    end
+    return string.format("|cff00ff88%dc|r", c)
+end
+
+local function FormatLedgerAgeCompact(ageSec)
+    local s = tonumber(ageSec)
+    if not s or s < 0 then return nil end
+    if s < 60 then return "<1m ago" end
+    if s < 3600 then return string.format("%dm ago", math.floor(s / 60)) end
+    if s < 86400 then return string.format("%dh ago", math.floor(s / 3600)) end
+    return string.format("%dd ago", math.floor(s / 86400))
+end
+
+function BS:ShowGoldLedgerWindow(viewOpt)
     if NS and type(NS.CloseOtherMatrices) == "function" then
         NS:CloseOtherMatrices("ledger")
     end
+    if viewOpt == "profit" or viewOpt == "maxprofit" then
+        BS.ledgerView = "profit"
+    elseif viewOpt == "gold" then
+        BS.ledgerView = "gold"
+    end
+    if C and type(C.DetectCurrentAHHub) == "function" then
+        local detHub, isExact = C.DetectCurrentAHHub()
+        if not BS.ledgerHubManual then
+            if isExact and detHub then
+                BS.ledgerHubFilter = detHub
+            elseif not BS.ledgerHubFilter then
+                BS.ledgerHubFilter = "ALL"
+            end
+        end
+    elseif not BS.ledgerHubFilter then
+        BS.ledgerHubFilter = "ALL"
+    end
+
     if NS and NS.UpdateGoldLedger then pcall(NS.UpdateGoldLedger, NS) end
     if NS and NS.Roster and NS.Roster.ScanAltoholic then
         pcall(NS.Roster.ScanAltoholic, NS.Roster)
+    end
+    if BS.ledgerView == "profit" and C and type(C.CaptureActiveAHHubSnapshot) == "function"
+        and NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.GetAllTrackedEconomyItems) == "function" then
+        local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
+        pcall(C.CaptureActiveAHHubSnapshot, detHub, NS.ProfessionMatrices:GetAllTrackedEconomyItems())
     end
 
     if not BS.ledgerFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineWealthLedgerFrame", UIParent, template)
-        f:SetSize(672, 462)
-        f:SetPoint("CENTER", UIParent, "CENTER", 0, 24)
+        f:SetSize(780, 520)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(128)
         f:SetClampedToScreen(true)
@@ -433,10 +795,35 @@ function BS:ShowGoldLedgerWindow()
         if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
         f.subtitle = subtitle
 
-        -- Top Filter & Sort Row (y = -56, zero overlap inside 560px)
+        -- Top View Switcher + Filter Row (y = -56, zero overlap inside 780px width)
+        local goldTabBtn = CreateFrame("Button", "WOWEngineLedgerGoldTabBtn", f, "UIPanelButtonTemplate")
+        goldTabBtn:SetSize(108, 22)
+        goldTabBtn:SetPoint("TOPLEFT", 14, -56)
+        goldTabBtn:SetScript("OnClick", function()
+            BS.ledgerView = "gold"
+            BS:RefreshGoldLedgerWindow()
+        end)
+        f.goldTabBtn = goldTabBtn
+
+        local profitTabBtn = CreateFrame("Button", "WOWEngineLedgerMaxProfitTabBtn", f, "UIPanelButtonTemplate")
+        profitTabBtn:SetSize(144, 22)
+        profitTabBtn:SetPoint("LEFT", goldTabBtn, "RIGHT", 6, 0)
+        profitTabBtn:SetScript("OnClick", function()
+            BS.ledgerView = "profit"
+            if C and type(C.InvalidateAuctionHouseCaches) == "function" then C.InvalidateAuctionHouseCaches() end
+            if C and type(C.CaptureActiveAHHubSnapshot) == "function"
+                and NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.GetAllTrackedEconomyItems) == "function" then
+                local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
+                pcall(C.CaptureActiveAHHubSnapshot, detHub, NS.ProfessionMatrices:GetAllTrackedEconomyItems())
+            end
+            BS:RefreshGoldLedgerWindow()
+        end)
+        f.profitTabBtn = profitTabBtn
+
+        -- Gold View Filters (x = 282..766)
         local realmBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        realmBtn:SetSize(160, 22)
-        realmBtn:SetPoint("TOPLEFT", 14, -56)
+        realmBtn:SetSize(154, 22)
+        realmBtn:SetPoint("LEFT", profitTabBtn, "RIGHT", 10, 0)
         realmBtn:SetScript("OnClick", function()
             BS.ledgerFilterRealm = not BS.ledgerFilterRealm
             BS:RefreshGoldLedgerWindow()
@@ -444,7 +831,7 @@ function BS:ShowGoldLedgerWindow()
         f.realmBtn = realmBtn
 
         local factionBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        factionBtn:SetSize(148, 22)
+        factionBtn:SetSize(144, 22)
         factionBtn:SetPoint("LEFT", realmBtn, "RIGHT", 6, 0)
         factionBtn:SetScript("OnClick", function()
             BS.ledgerFilterFaction = not BS.ledgerFilterFaction
@@ -453,7 +840,7 @@ function BS:ShowGoldLedgerWindow()
         f.factionBtn = factionBtn
 
         local sortBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        sortBtn:SetSize(124, 22)
+        sortBtn:SetSize(116, 22)
         sortBtn:SetPoint("TOPRIGHT", -14, -56)
         sortBtn:SetScript("OnClick", function()
             BS.ledgerSortBy = (BS.ledgerSortBy == "gold") and "name" or "gold"
@@ -461,7 +848,52 @@ function BS:ShowGoldLedgerWindow()
         end)
         f.sortBtn = sortBtn
 
-        -- Column Header Bar
+        -- Max Profit View Controls (x = 282..766: Hub selector + Alt pagination)
+        local hubBtn = CreateFrame("Button", "WOWEngineLedgerHubBtn", f, "UIPanelButtonTemplate")
+        hubBtn:SetSize(150, 22)
+        hubBtn:SetPoint("LEFT", profitTabBtn, "RIGHT", 10, 0)
+        hubBtn:SetScript("OnClick", function()
+            local cur = BS.ledgerHubFilter or "ALL"
+            local idx = 1
+            for i, hk in ipairs(MAX_PROFIT_HUB_ORDER) do
+                if hk == cur then idx = i; break end
+            end
+            BS.ledgerHubFilter = MAX_PROFIT_HUB_ORDER[(idx % #MAX_PROFIT_HUB_ORDER) + 1]
+            BS.ledgerHubManual = true
+            BS:RefreshGoldLedgerWindow()
+        end)
+        f.hubBtn = hubBtn
+
+        local nextAltBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        nextAltBtn:SetSize(58, 22)
+        nextAltBtn:SetPoint("TOPRIGHT", -14, -56)
+        FitLedgerBtnText(nextAltBtn, "Alts >")
+        nextAltBtn:SetScript("OnClick", function()
+            BS.ledgerCharPage = (BS.ledgerCharPage or 1) + 1
+            BS:RefreshGoldLedgerWindow()
+        end)
+        f.nextAltBtn = nextAltBtn
+
+        local pageLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        pageLbl:SetPoint("RIGHT", nextAltBtn, "LEFT", -4, 0)
+        pageLbl:SetWidth(72)
+        pageLbl:SetJustifyH("CENTER")
+        f.pageLbl = pageLbl
+
+        local prevAltBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        prevAltBtn:SetSize(58, 22)
+        prevAltBtn:SetPoint("RIGHT", pageLbl, "LEFT", -4, 0)
+        FitLedgerBtnText(prevAltBtn, "< Alts")
+        prevAltBtn:SetScript("OnClick", function()
+            BS.ledgerCharPage = math.max(1, (BS.ledgerCharPage or 1) - 1)
+            BS:RefreshGoldLedgerWindow()
+        end)
+        f.prevAltBtn = prevAltBtn
+
+        local initSpec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
+        local initStrip = (initSpec and initSpec.stripBgColor) or { 0.05, 0.14, 0.30, 0.96 }
+
+        -- === GOLD VIEW CONTAINER ===
         local colHeader = CreateFrame("Frame", nil, f)
         colHeader:SetPoint("TOPLEFT", 14, -84)
         colHeader:SetPoint("TOPRIGHT", -38, -84)
@@ -469,25 +901,24 @@ function BS:ShowGoldLedgerWindow()
         local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHeader)
         f.chBg = chBg
-        local initSpec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
-        local initStrip = (initSpec and initSpec.stripBgColor) or { 0.05, 0.14, 0.30, 0.96 }
         if chBg.SetColorTexture then chBg:SetColorTexture(initStrip[1], initStrip[2], initStrip[3], initStrip[4]) end
+        f.colHeader = colHeader
 
         local hChar = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         hChar:SetPoint("LEFT", colHeader, "LEFT", 8, 0)
-        hChar:SetWidth(296)
+        hChar:SetWidth(366)
         hChar:SetJustifyH("LEFT")
         hChar:SetText("|cffffd100Character (Realm / Faction)|r")
 
         local hShare = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        hShare:SetPoint("LEFT", colHeader, "LEFT", 312, 0)
-        hShare:SetWidth(142)
+        hShare:SetPoint("LEFT", colHeader, "LEFT", 382, 0)
+        hShare:SetWidth(164)
         hShare:SetJustifyH("CENTER")
         hShare:SetText("|cff00aeffWealth Share|r")
 
         local hGold = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        hGold:SetPoint("LEFT", colHeader, "LEFT", 462, 0)
-        hGold:SetWidth(148)
+        hGold:SetPoint("LEFT", colHeader, "LEFT", 554, 0)
+        hGold:SetWidth(166)
         hGold:SetJustifyH("RIGHT")
         hGold:SetText("|cffffd100Balance|r")
 
@@ -497,12 +928,75 @@ function BS:ShowGoldLedgerWindow()
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(620, 250)
+        child:SetSize(728, 280)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}
 
-        -- Total Wealth Summary Banner
+        -- === FU-044: TOTAL MAX PROFIT MATRIX VIEW CONTAINER ===
+        local profitBanner = CreateFrame("Frame", nil, f)
+        profitBanner:SetPoint("TOPLEFT", 14, -84)
+        profitBanner:SetPoint("TOPRIGHT", -14, -84)
+        profitBanner:SetHeight(22)
+        local pbBg = profitBanner:CreateTexture(nil, "BACKGROUND")
+        pbBg:SetAllPoints(profitBanner)
+        if pbBg.SetColorTexture then pbBg:SetColorTexture(0.18, 0.14, 0.05, 0.92) end
+        f.profitBannerBg = pbBg
+        local pbTxt = profitBanner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        pbTxt:SetPoint("LEFT", profitBanner, "LEFT", 8, 0)
+        pbTxt:SetPoint("RIGHT", profitBanner, "RIGHT", -8, 0)
+        pbTxt:SetJustifyH("LEFT")
+        if pbTxt.SetWordWrap then pbTxt:SetWordWrap(false) end
+        if pbTxt.SetMaxLines then pbTxt:SetMaxLines(1) end
+        f.profitBannerTxt = pbTxt
+        f.profitBanner = profitBanner
+
+        local pColHeader = CreateFrame("Frame", nil, f)
+        pColHeader:SetPoint("TOPLEFT", 14, -110)
+        pColHeader:SetPoint("TOPRIGHT", -38, -110)
+        pColHeader:SetHeight(26)
+        local pChBg = pColHeader:CreateTexture(nil, "BACKGROUND")
+        pChBg:SetAllPoints(pColHeader)
+        if pChBg.SetColorTexture then pChBg:SetColorTexture(initStrip[1], initStrip[2], initStrip[3], initStrip[4]) end
+        f.pChBg = pChBg
+        f.pColHeader = pColHeader
+
+        local phCat = pColHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        phCat:SetPoint("LEFT", pColHeader, "LEFT", 6, 0)
+        phCat:SetWidth(176)
+        phCat:SetJustifyH("LEFT")
+        phCat:SetText("|cffffd100Profit Category|r")
+
+        f.pCharHeaders = {}
+        local pCharColsX = { 186, 294, 402, 510 }
+        for c = 1, 4 do
+            local hc = pColHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            hc:SetPoint("LEFT", pColHeader, "LEFT", pCharColsX[c], 0)
+            hc:SetWidth(104)
+            hc:SetJustifyH("RIGHT")
+            if hc.SetWordWrap then hc:SetWordWrap(false) end
+            if hc.SetMaxLines then hc:SetMaxLines(1) end
+            f.pCharHeaders[c] = hc
+        end
+
+        local phAll = pColHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        phAll:SetPoint("LEFT", pColHeader, "LEFT", 618, 0)
+        phAll:SetWidth(106)
+        phAll:SetJustifyH("RIGHT")
+        phAll:SetText("|cff00ff88All Characters|r")
+
+        local pScroll = CreateFrame("ScrollFrame", "WOWEngineWealthProfitScroll", f, "UIPanelScrollFrameTemplate")
+        pScroll:SetPoint("TOPLEFT", pColHeader, "BOTTOMLEFT", 0, -4)
+        pScroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 88)
+        f.pScroll = pScroll
+
+        local pChild = CreateFrame("Frame", nil, pScroll)
+        pChild:SetSize(728, 290)
+        pScroll:SetScrollChild(pChild)
+        f.pScrollChild = pChild
+        f.pRows = {}
+
+        -- Total Wealth / Total Max Profit Summary Banner
         local totBox = CreateFrame("Frame", nil, f, template)
         totBox:SetPoint("BOTTOMLEFT", 14, 44)
         totBox:SetPoint("BOTTOMRIGHT", -14, 44)
@@ -527,7 +1021,7 @@ function BS:ShowGoldLedgerWindow()
         if totTxt.SetWordWrap then totTxt:SetWordWrap(false) end
         f.totTxt = totTxt
 
-        -- Footer Action Buttons (672px frame: 14..392 left cluster, 422..658 right cluster -> +30px clean air, zero overlap)
+        -- Footer Action Buttons (780px frame: 14..476 left cluster, 544..766 right cluster -> +68px clean air, zero overlap)
         local refBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         refBtn:SetSize(74, 24)
         refBtn:SetPoint("BOTTOMLEFT", 14, 12)
@@ -535,26 +1029,32 @@ function BS:ShowGoldLedgerWindow()
         refBtn:SetScript("OnClick", function()
             if NS and NS.UpdateGoldLedger then pcall(NS.UpdateGoldLedger, NS) end
             if NS and NS.Roster and NS.Roster.ScanAltoholic then pcall(NS.Roster.ScanAltoholic, NS.Roster) end
+            if C and type(C.InvalidateAuctionHouseCaches) == "function" then C.InvalidateAuctionHouseCaches() end
+            if C and type(C.CaptureActiveAHHubSnapshot) == "function"
+                and NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.GetAllTrackedEconomyItems) == "function" then
+                local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
+                pcall(C.CaptureActiveAHHubSnapshot, detHub, NS.ProfessionMatrices:GetAllTrackedEconomyItems())
+            end
             BS:RefreshGoldLedgerWindow()
         end)
 
         local chatBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        chatBtn:SetSize(96, 24)
+        chatBtn:SetSize(92, 24)
         chatBtn:SetPoint("LEFT", refBtn, "RIGHT", 6, 0)
         FitLedgerBtnText(chatBtn, "Print to Chat")
         chatBtn:SetScript("OnClick", function() BS:PrintGoldLedger() end)
 
-        local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hubBtn:SetSize(98, 24)
-        hubBtn:SetPoint("LEFT", chatBtn, "RIGHT", 6, 0)
-        FitLedgerBtnText(hubBtn, "Matrices Hub")
-        hubBtn:SetScript("OnClick", function()
+        local hubBtnFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hubBtnFoot:SetSize(96, 24)
+        hubBtnFoot:SetPoint("LEFT", chatBtn, "RIGHT", 6, 0)
+        FitLedgerBtnText(hubBtnFoot, "Matrices Hub")
+        hubBtnFoot:SetScript("OnClick", function()
             if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
         end)
 
         local boeResaleBtn = CreateFrame("Button", "WOWEngineLedgerBoEResaleBtn", f, "UIPanelButtonTemplate")
-        boeResaleBtn:SetSize(92, 24)
-        boeResaleBtn:SetPoint("LEFT", hubBtn, "RIGHT", 6, 0)
+        boeResaleBtn:SetSize(86, 24)
+        boeResaleBtn:SetPoint("LEFT", hubBtnFoot, "RIGHT", 6, 0)
         FitLedgerBtnText(boeResaleBtn, "BoE Resale")
         boeResaleBtn:SetScript("OnClick", function()
             f:Hide()
@@ -572,13 +1072,25 @@ function BS:ShowGoldLedgerWindow()
             if not GameTooltip then return end
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText("|cff00aeffBoE Recipe Resale Matrix|r", 1, 1, 1)
-            GameTooltip:AddLine("Open Auctionator-backed BoE vendor recipe resale profits, last listed counts & click-to-pin waypoints.", 0.9, 0.9, 0.9, true)
+            GameTooltip:AddLine("Open Auctionator/Auctioneer-backed BoE vendor recipe resale profits, 3D vendor preview & click-to-pin.", 0.9, 0.9, 0.9, true)
             GameTooltip:Show()
         end)
         boeResaleBtn:SetScript("OnLeave", function()
             if GameTooltip then GameTooltip:Hide() end
         end)
         f.boeResaleBtn = boeResaleBtn
+
+        local matsFootBtn = CreateFrame("Button", "WOWEngineLedgerMatsProfitBtn", f, "UIPanelButtonTemplate")
+        matsFootBtn:SetSize(90, 24)
+        matsFootBtn:SetPoint("LEFT", boeResaleBtn, "RIGHT", 6, 0)
+        FitLedgerBtnText(matsFootBtn, "Mats & Bank")
+        matsFootBtn:SetScript("OnClick", function()
+            f:Hide()
+            if NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenMatsProfitMatrix) == "function" then
+                pcall(NS.ProfessionMatrices.OpenMatsProfitMatrix, NS.ProfessionMatrices)
+            end
+        end)
+        f.matsFootBtn = matsFootBtn
 
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         closeFoot:SetSize(68, 24)
@@ -609,19 +1121,11 @@ function BS:ShowGoldLedgerWindow()
                     if frame.chBg and frame.chBg.SetColorTexture then
                         frame.chBg:SetColorTexture(sc[1], sc[2], sc[3], sc[4])
                     end
-                    local evenC = spec.rowEvenColor or { 0.04, 0.10, 0.21, 0.58 }
-                    local oddC = spec.rowOddColor or { 0.04, 0.10, 0.21, 0.32 }
-                    local barC = spec.barTrackColor or { 0.03, 0.07, 0.15, 0.94 }
-                    if type(frame.rows) == "table" then
-                        for idx, r in ipairs(frame.rows) do
-                            if r and r.bg and r.bg.SetColorTexture then
-                                local c = (idx % 2 == 0) and evenC or oddC
-                                r.bg:SetColorTexture(c[1], c[2], c[3], c[4])
-                            end
-                            if r and r.barBg and r.barBg.SetColorTexture then
-                                r.barBg:SetColorTexture(barC[1], barC[2], barC[3], barC[4])
-                            end
-                        end
+                    if frame.pChBg and frame.pChBg.SetColorTexture then
+                        frame.pChBg:SetColorTexture(sc[1], sc[2], sc[3], sc[4])
+                    end
+                    if frame:IsShown() then
+                        BS:RefreshGoldLedgerWindow()
                     end
                 end,
             })
@@ -635,17 +1139,261 @@ function BS:ShowGoldLedgerWindow()
     BS.ledgerFrame:Raise()
 end
 
-function BS:ToggleGoldLedgerWindow()
-    if BS.ledgerFrame and BS.ledgerFrame.IsShown and BS.ledgerFrame:IsShown() then
+function BS:ToggleGoldLedgerWindow(viewOpt)
+    if BS.ledgerFrame and BS.ledgerFrame.IsShown and BS.ledgerFrame:IsShown() and not viewOpt then
         BS.ledgerFrame:Hide()
     else
-        BS:ShowGoldLedgerWindow()
+        BS:ShowGoldLedgerWindow(viewOpt)
+    end
+end
+
+local function RenderMaxProfitMatrixView(f)
+    local activeHub = (BS.ledgerHubFilter and MAX_PROFIT_HUB_LABELS[BS.ledgerHubFilter]) and BS.ledgerHubFilter or "ALL"
+    local data = BS:ComputeMaxProfitMatrixByChar(activeHub)
+    local chars = data.chars or {}
+    local perPage = 4
+    local totalPages = math.max(1, math.ceil(#chars / perPage))
+    local page = math.max(1, math.min(totalPages, tonumber(BS.ledgerCharPage) or 1))
+    BS.ledgerCharPage = page
+
+    FitLedgerBtnText(f.hubBtn, "Hub: " .. tostring(data.hubLabel))
+    if f.pageLbl then f.pageLbl:SetText(string.format("Page %d/%d", page, totalPages)) end
+    if f.prevAltBtn then f.prevAltBtn:SetEnabled(page > 1) end
+    if f.nextAltBtn then f.nextAltBtn:SetEnabled(page < totalPages) end
+
+    local startIdx = (page - 1) * perPage + 1
+    local pageChars = {}
+    for c = 1, perPage do
+        local ch = chars[startIdx + c - 1]
+        pageChars[c] = ch
+        local hdr = f.pCharHeaders and f.pCharHeaders[c]
+        if hdr then
+            if ch then
+                local hex = GetLedgerClassHex(ch.class)
+                hdr:SetText(string.format("|c%s%s|r", hex, tostring(ch.name)))
+            else
+                hdr:SetText("")
+            end
+        end
+    end
+
+    -- Freshness Banner (< 24h strict guard)
+    if f.profitBannerTxt then
+        if data.hasAnyFresh then
+            local ageStr = FormatLedgerAgeCompact(data.freshestAge) or "<24h"
+            f.profitBannerTxt:SetText(string.format(
+                "|cff00ff88[%s] Fresh (<24h):|r %d priced item stacks via |cff88ccff%s|r (%s)  •  Hover any row for top profitable items.",
+                tostring(data.hubLabel), data.totalFreshItems, tostring(data.source), ageStr
+            ))
+            if f.profitBannerBg and f.profitBannerBg.SetColorTexture then
+                f.profitBannerBg:SetColorTexture(0.05, 0.18, 0.12, 0.92)
+            end
+        else
+            f.profitBannerTxt:SetText(string.format(
+                "|cffff6655[%s]|r %s",
+                tostring(data.hubLabel), MAX_PROFIT_STALE_PROMPT
+            ))
+            if f.profitBannerBg and f.profitBannerBg.SetColorTexture then
+                f.profitBannerBg:SetColorTexture(0.28, 0.08, 0.08, 0.92)
+            end
+        end
+    end
+
+    local child = f.pScrollChild
+    local spec = (NS and NS.Theme and NS.Theme.GetCurrent) and NS.Theme:GetCurrent() or nil
+    local evenC = (spec and spec.rowEvenColor) or { 0.04, 0.10, 0.21, 0.58 }
+    local oddC = (spec and spec.rowOddColor) or { 0.04, 0.10, 0.21, 0.32 }
+    local pCharColsX = { 186, 294, 402, 510 }
+    local curY = 2
+
+    for idx, rData in ipairs(data.rows or {}) do
+        local row = f.pRows[idx]
+        if not row then
+            row = CreateFrame("Button", nil, child)
+            row:SetHeight(28)
+
+            local bg = row:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(row)
+            row.bg = bg
+
+            local hl = row:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints(row)
+            if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.45, 0.85, 0.24) end
+
+            local catTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            catTxt:SetPoint("LEFT", row, "LEFT", 6, 0)
+            catTxt:SetWidth(176)
+            catTxt:SetJustifyH("LEFT")
+            if catTxt.SetWordWrap then catTxt:SetWordWrap(false) end
+            if catTxt.SetMaxLines then catTxt:SetMaxLines(1) end
+            row.catTxt = catTxt
+
+            row.charCells = {}
+            for c = 1, 4 do
+                local cc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                cc:SetPoint("LEFT", row, "LEFT", pCharColsX[c], 0)
+                cc:SetWidth(104)
+                cc:SetJustifyH("RIGHT")
+                if cc.SetWordWrap then cc:SetWordWrap(false) end
+                if cc.SetMaxLines then cc:SetMaxLines(1) end
+                row.charCells[c] = cc
+            end
+
+            local allCell = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            allCell:SetPoint("LEFT", row, "LEFT", 618, 0)
+            allCell:SetWidth(106)
+            allCell:SetJustifyH("RIGHT")
+            if allCell.SetWordWrap then allCell:SetWordWrap(false) end
+            if allCell.SetMaxLines then allCell:SetMaxLines(1) end
+            row.allCell = allCell
+
+            local staleSpan = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            staleSpan:SetPoint("LEFT", row, "LEFT", 186, 0)
+            staleSpan:SetWidth(538)
+            staleSpan:SetJustifyH("RIGHT")
+            if staleSpan.SetWordWrap then staleSpan:SetWordWrap(false) end
+            if staleSpan.SetMaxLines then staleSpan:SetMaxLines(1) end
+            staleSpan:Hide()
+            row.staleSpan = staleSpan
+
+            row:SetScript("OnEnter", function(self)
+                local d = self._rData
+                local meta = self._matrixMeta
+                if not d or not meta or not GameTooltip then return end
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText("|cffffd100" .. tostring(d.label) .. "|r |cff88ccff(" .. tostring(meta.hubLabel) .. ")|r", 1, 1, 1)
+                if not meta.hasAnyFresh then
+                    GameTooltip:AddLine("|cffff7755" .. MAX_PROFIT_STALE_PROMPT .. "|r", 1, 0.55, 0.35, true)
+                else
+                    GameTooltip:AddLine("All Characters Roll-Up: " .. FormatProfitCompact(d.allCharsProfit), 1, 1, 1, true)
+                    if type(meta.chars) == "table" and #meta.chars > 0 then
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("|cff00aeffPer-Character Breakdown:|r", 0.5, 0.85, 1)
+                        local shownC = 0
+                        for _, ch in ipairs(meta.chars) do
+                            local val = d.isTotal and ch.totalProfit or (ch.byCat and ch.byCat[d.key] or 0)
+                            if val > 0 and shownC < 8 then
+                                shownC = shownC + 1
+                                local hex = GetLedgerClassHex(ch.class)
+                                GameTooltip:AddLine(string.format("  |c%s%s|r: %s", hex, tostring(ch.name), FormatProfitCompact(val)), 0.9, 0.95, 1)
+                            end
+                        end
+                        if shownC == 0 then
+                            GameTooltip:AddLine("  |cff888888No fresh AH-priced items in this category.|r", 0.7, 0.7, 0.7)
+                        end
+                    end
+                    if type(d.topItems) == "table" and #d.topItems > 0 then
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("|cffffd100Top Items (Bags + Bank):|r", 1, 0.85, 0.2)
+                        for i = 1, math.min(5, #d.topItems) do
+                            local ti = d.topItems[i]
+                            GameTooltip:AddLine(string.format("  %s x%d — %s", tostring(ti.name), tonumber(ti.qty) or 0, FormatProfitCompact(ti.profit)), 0.9, 0.95, 1)
+                        end
+                    end
+                end
+                GameTooltip:Show()
+            end)
+            row:SetScript("OnLeave", function()
+                if GameTooltip then GameTooltip:Hide() end
+            end)
+
+            f.pRows[idx] = row
+        end
+
+        row._rData = rData
+        row._matrixMeta = data
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+        row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+        if row.bg and row.bg.SetColorTexture then
+            if rData.isTotal then
+                row.bg:SetColorTexture(0.10, 0.22, 0.36, 0.92)
+            else
+                local rc = (idx % 2 == 0) and evenC or oddC
+                row.bg:SetColorTexture(rc[1], rc[2], rc[3], rc[4])
+            end
+        end
+
+        row.catTxt:SetText(rData.isTotal and ("|cffffd100" .. tostring(rData.label) .. "|r") or ("|cffffffff" .. tostring(rData.label) .. "|r"))
+
+        if data.hasAnyFresh then
+            row.staleSpan:Hide()
+            for c = 1, 4 do
+                local cell = row.charCells[c]
+                local ch = pageChars[c]
+                cell:Show()
+                if ch then
+                    local val = rData.isTotal and ch.totalProfit or (ch.byCat and ch.byCat[rData.key] or 0)
+                    cell:SetText(FormatProfitCompact(val))
+                else
+                    cell:SetText("")
+                end
+            end
+            row.allCell:Show()
+            row.allCell:SetText(rData.isTotal
+                and ("|cffffd100" .. FormatProfitCompact(rData.allCharsProfit) .. "|r")
+                or FormatProfitCompact(rData.allCharsProfit))
+        else
+            for c = 1, 4 do row.charCells[c]:Hide() end
+            row.allCell:Hide()
+            row.staleSpan:SetText((rData.isTotal and "|cffff6655" or "|cffffaa44") .. MAX_PROFIT_STALE_PROMPT .. "|r")
+            row.staleSpan:Show()
+        end
+
+        row:Show()
+        curY = curY + 30
+    end
+
+    for i = #(data.rows or {}) + 1, #f.pRows do
+        f.pRows[i]:Hide()
+    end
+
+    child:SetHeight(math.max(260, curY + 8))
+    if f.pScroll and f.pScroll.UpdateScrollChildRect then
+        pcall(f.pScroll.UpdateScrollChildRect, f.pScroll)
+    end
+
+    f.subtitle:SetText(string.format("Total Max Profit Matrix by Character (%d char(s) • %s) — Bags + Bank (<24h AH)", #chars, tostring(data.hubLabel)))
+    if data.hasAnyFresh then
+        f.totTxt:SetText(string.format("|cffffd100Total Max Profit (All %d Chars • %s):|r  %s   |cff88ccff(Gross AH: %s)|r",
+            #chars, tostring(data.hubLabel), C.FormatMoney(data.grandTotalProfit), C.FormatMoney(data.grandTotalAHValue)))
+    else
+        f.totTxt:SetText(string.format("|cffff7755Total Max Profit (%s):|r  %s", tostring(data.hubLabel), MAX_PROFIT_STALE_PROMPT))
     end
 end
 
 function BS:RefreshGoldLedgerWindow()
     local f = BS.ledgerFrame
     if not f or not f.scrollChild then return end
+
+    local isProfit = (BS.ledgerView == "profit")
+    FitLedgerBtnText(f.goldTabBtn, isProfit and "Gold Balances" or "|cff00ff88Gold Balances|r")
+    FitLedgerBtnText(f.profitTabBtn, isProfit and "|cff00ff88Total Max Profit|r" or "Total Max Profit")
+
+    -- Toggle visibility cleanly between Gold Balances view and Total Max Profit Matrix view
+    local function setVis(obj, show)
+        if obj and obj.Show and obj.Hide then
+            if show then obj:Show() else obj:Hide() end
+        end
+    end
+    setVis(f.realmBtn, not isProfit)
+    setVis(f.factionBtn, not isProfit)
+    setVis(f.sortBtn, not isProfit)
+    setVis(f.colHeader, not isProfit)
+    setVis(f.scroll, not isProfit)
+
+    setVis(f.hubBtn, isProfit)
+    setVis(f.prevAltBtn, isProfit)
+    setVis(f.pageLbl, isProfit)
+    setVis(f.nextAltBtn, isProfit)
+    setVis(f.profitBanner, isProfit)
+    setVis(f.pColHeader, isProfit)
+    setVis(f.pScroll, isProfit)
+
+    if isProfit then
+        RenderMaxProfitMatrixView(f)
+        return
+    end
 
     local curRealm, curFaction = NS:GetContextKeys()
     FitLedgerBtnText(f.realmBtn, BS.ledgerFilterRealm and ("|cff00ff00Realm: " .. tostring(curRealm) .. "|r") or "Realm: All Realms")
@@ -702,15 +1450,15 @@ function BS:RefreshGoldLedgerWindow()
 
             local nameTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             nameTxt:SetPoint("LEFT", row, "LEFT", 8, 0)
-            nameTxt:SetWidth(296)
+            nameTxt:SetWidth(366)
             nameTxt:SetJustifyH("LEFT")
             if nameTxt.SetWordWrap then nameTxt:SetWordWrap(false) end
             if nameTxt.SetMaxLines then nameTxt:SetMaxLines(1) end
             row.nameTxt = nameTxt
 
             local bar = CreateFrame("Frame", nil, row)
-            bar:SetSize(142, 16)
-            bar:SetPoint("LEFT", row, "LEFT", 312, 0)
+            bar:SetSize(164, 16)
+            bar:SetPoint("LEFT", row, "LEFT", 382, 0)
             local bBg = bar:CreateTexture(nil, "BACKGROUND")
             bBg:SetAllPoints(bar)
             row.barBg = bBg
@@ -727,8 +1475,8 @@ function BS:RefreshGoldLedgerWindow()
             row.barTxt = bTxt
 
             local goldTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            goldTxt:SetPoint("LEFT", row, "LEFT", 462, 0)
-            goldTxt:SetWidth(148)
+            goldTxt:SetPoint("LEFT", row, "LEFT", 554, 0)
+            goldTxt:SetWidth(166)
             goldTxt:SetJustifyH("RIGHT")
             if goldTxt.SetWordWrap then goldTxt:SetWordWrap(false) end
             row.goldTxt = goldTxt
@@ -759,7 +1507,7 @@ function BS:RefreshGoldLedgerWindow()
         local pct = (totalCopper > 0) and math.floor(((entry.copper / totalCopper) * 100) + 0.5) or 0
         if entry.copper > 0 and totalCopper > 0 then
             row.barFill:Show()
-            row.barFill:SetWidth(math.max(3, math.floor(140 * math.min(1, entry.copper / totalCopper))))
+            row.barFill:SetWidth(math.max(3, math.floor(162 * math.min(1, entry.copper / totalCopper))))
             if row.barFill.SetColorTexture then
                 if pct >= 40 then
                     row.barFill:SetColorTexture(0.85, 0.68, 0.14, 0.92)

@@ -1,2 +1,2 @@
-### v1.60.14-beta.11
-- Moved the `WOWEngine...` map button clear of the map coordinate readout (`FU-043` / `ERR-028`) and defaulted both minimap and map WOWEngine toggles to `OFF` until explicitly enabled by the user.
+### v1.60.14-beta.12
+- Added a **Total Max Profit Matrix by Character** (`FU-044`) to the Account Wealth Ledger with categories as rows, characters as columns, and an `All Characters` roll-up, plus `< 24h` scan freshness guards and dual-theme support.
