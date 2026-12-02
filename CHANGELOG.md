@@ -1,2 +1,2 @@
-### v1.60.14-beta.9
-- Fixed BoE recipes not appearing after AH scans (`ERR-026` / `FU-022` / `FU-039`) and fixed partial/stale item updates (such as `Silk Cloth`) after scans or `Refresh` (`FU-041`).
+### v1.60.14-beta.10
+- Completed high-scrutiny **WoW: Forever (`1.60.1`)** vendor and recipe audit (`ERR-027` / `FU-030`), reconciling Booty Bay vendors (`Kelsey Yance` at `28.2, 74.4`, `Old Man Heming` at `27.4, 77.0`) and tightening Forever-only recipe/skill verification with zero Classic bleed.

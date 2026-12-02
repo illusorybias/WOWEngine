@@ -19,7 +19,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 21
+VRA.CATALOG_REVISION = 22
 
 -- Quest-only recipes that must NEVER trigger vendor alerts (tracked in ProfessionMatrices.lua PM.QUEST_RECIPES instead)
 VRA.QUEST_ONLY_RECIPES = {
@@ -99,8 +99,8 @@ VRA.VENDORS_BY_FACTION = {
             npcID = 3413, name = "Sovik", zone = "Orgrimmar", subzone = "Valley of Honor", isMajorCity = true, x = 75.5, y = 24.9, prof = "Engineering",
             recipes = {
                 { itemID = 16042, spellID = 19791, reqSkill = 260, prof = "Engineering", name = "Schematic: Thorium Widget",  bop = false },
-                { itemID = 16047, reqSkill = 260, prof = "Engineering", name = "Schematic: Thorium Grenade", bop = false },
-                { itemID = 18648, reqSkill = 150, prof = "Engineering", name = "Schematic: Red Firework",    bop = false },
+                { itemID = 16047, spellID = 19799, reqSkill = 260, prof = "Engineering", name = "Schematic: Thorium Grenade", bop = false },
+                { itemID = 18648, spellID = 23070, reqSkill = 150, prof = "Engineering", name = "Schematic: Red Firework",    bop = false },
             },
         },
         [3346] = {
@@ -189,7 +189,7 @@ VRA.VENDORS_BY_FACTION = {
         [13476] = {
             npcID = 13476, name = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, prof = "First Aid",
             recipes = {
-                { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps" },
+                { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps", bop = false, isBook = true, unlockCap = 225 },
                 { itemID = 16112, spellID = 7929,  reqSkill = 180, prof = "First Aid", name = "Manual: Heavy Silk Bandage" },
                 { itemID = 16113, spellID = 10840, reqSkill = 210, prof = "First Aid", name = "Manual: Mageweave Bandage" },
             },
@@ -224,10 +224,10 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 5483, spellID = 6412, reqSkill = 20,  prof = "Cooking", name = "Recipe: Scorpid Surprise",   bop = false },
             },
         },
-        ["town:horde:zargh"] = {
-            npcID = nil, name = "Zargh", zone = "The Barrens", subzone = "The Crossroads", isMajorCity = false, x = 52.6, y = 29.8, prof = "Cooking",
+        [3481] = {
+            npcID = 3481, name = "Zargh", zone = "The Barrens", subzone = "The Crossroads", isMajorCity = false, x = 52.6, y = 29.8, prof = "Cooking",
             recipes = {
-                { itemID = 3734,  reqSkill = 125, prof = "Cooking", name = "Recipe: Hot Lion Chops" },
+                { itemID = 3735,  spellID = 3400, reqSkill = 125, prof = "Cooking", name = "Recipe: Hot Lion Chops", bop = false },
             },
         },
         ["town:horde:mooranta"] = {
@@ -259,7 +259,7 @@ VRA.VENDORS_BY_FACTION = {
         ["town:horde:montarr"] = {
             npcID = nil, name = "Montarr", zone = "Thousand Needles", subzone = "Freewind Post", x = 45.2, y = 50.7, prof = "Alchemy",
             recipes = {
-                { itemID = 5634,  reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion", bop = false },
+                { itemID = 5642,  spellID = 6624, reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion", bop = false },
             },
         },
         ["town:horde:oggmarr"] = {
@@ -577,7 +577,7 @@ VRA.VENDORS_BY_FACTION = {
         [2805] = {
             npcID = 2805, name = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, prof = "First Aid",
             recipes = {
-                { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps" },
+                { itemID = 16084, spellID = 7924,  reqSkill = 125, prof = "First Aid", name = "Expert First Aid - Under Wraps", bop = false, isBook = true, unlockCap = 225 },
                 { itemID = 16112, spellID = 7929,  reqSkill = 180, prof = "First Aid", name = "Manual: Heavy Silk Bandage" },
                 { itemID = 16113, spellID = 10840, reqSkill = 210, prof = "First Aid", name = "Manual: Mageweave Bandage" },
             },
@@ -690,10 +690,11 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 6053,  reqSkill = 100, prof = "Alchemy", name = "Recipe: Holy Protection Potion",   bop = false, repNote = "Limited Supply" },
             },
         },
-        ["town:alliance:micha_yance"] = {
-            npcID = nil, name = "Micha Yance", zone = "Hillsbrad Foothills", subzone = "Southshore", x = 49.0, y = 55.1, prof = "Cooking",
+        [2381] = {
+            npcID = 2381, name = "Micha Yance", zone = "Hillsbrad Foothills", subzone = "Southshore", x = 49.0, y = 55.1, prof = "Cooking",
             recipes = {
-                { itemID = 3736,  reqSkill = 175, prof = "Cooking", name = "Recipe: Soothing Turtle Bisque" },
+                { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish",  bop = false },
+                { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight", bop = false },
             },
         },
         ["town:alliance:nandar_branson"] = {
@@ -832,18 +833,33 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 6330,  spellID = 7755, reqSkill = 100, prof = "Cooking", name = "Recipe: Bristle Whisker Catfish", bop = false },
             },
         },
-        ["town:neutral:kelsey_yance"] = {
-            npcID = nil, name = "Kelsey Yance", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.2, y = 74.4, prof = "Cooking",
+        [2664] = {
+            npcID = 2664, name = "Kelsey Yance", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.2, y = 74.4, prof = "Cooking",
             recipes = {
-                { itemID = 13940, reqSkill = 225, prof = "Cooking", name = "Recipe: Cooked Glossy Mightfish" },
-                { itemID = 13942, reqSkill = 240, prof = "Cooking", name = "Recipe: Grilled Squid" },
+                { itemID = 21099, spellID = 25704, reqSkill = 80,  prof = "Cooking", name = "Recipe: Smoked Sagefish",         bop = false, costCopper = 500 },
+                { itemID = 6039,  spellID = 7213,  reqSkill = 175, prof = "Cooking", name = "Recipe: Giant Clam Scorcho",      bop = false, costCopper = 5000 },
+                { itemID = 17062, spellID = 20916, reqSkill = 175, prof = "Cooking", name = "Recipe: Mithril Head Trout",      bop = false, costCopper = 2200 },
+                { itemID = 6369,  spellID = 7828,  reqSkill = 175, prof = "Cooking", name = "Recipe: Rockscale Cod",           bop = false, costCopper = 2200 },
+                { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight",        bop = false, costCopper = 5000 },
+                { itemID = 13940, spellID = 18238, reqSkill = 225, prof = "Cooking", name = "Recipe: Cooked Glossy Mightfish", bop = false, costCopper = 16000 },
+                { itemID = 13941, spellID = 18239, reqSkill = 225, prof = "Cooking", name = "Recipe: Filet of Redgill",        bop = false, costCopper = 16000 },
+                { itemID = 13943, spellID = 18241, reqSkill = 240, prof = "Cooking", name = "Recipe: Hot Smoked Bass",         bop = false, costCopper = 16000 },
             },
         },
-        ["town:neutral:glyx_brewright"] = {
-            npcID = nil, name = "Glyx Brewright", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.0, y = 78.0, prof = "Alchemy",
+        [2848] = {
+            npcID = 2848, name = "Glyx Brewright", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.0, y = 78.0, prof = "Alchemy",
             recipes = {
-                { itemID = 6056,  reqSkill = 165, prof = "Alchemy", name = "Recipe: Frost Protection Potion",  repNote = "Limited Supply" },
-                { itemID = 6057,  reqSkill = 190, prof = "Alchemy", name = "Recipe: Nature Protection Potion", repNote = "Limited Supply" },
+                { itemID = 6056,  spellID = 7258, reqSkill = 190, prof = "Alchemy", name = "Recipe: Frost Protection Potion",  bop = false, repNote = "Limited Supply" },
+                { itemID = 6057,  spellID = 7259, reqSkill = 190, prof = "Alchemy", name = "Recipe: Nature Protection Potion", bop = false, repNote = "Limited Supply" },
+            },
+        },
+        ["town:neutral:gikkix"] = {
+            npcID = nil, name = "Gikkix", zone = "Tanaris", subzone = "Steamwheedle Port", x = 66.6, y = 22.0, prof = "Cooking",
+            recipes = {
+                { itemID = 13939, spellID = 18237, reqSkill = 225, prof = "Cooking", name = "Recipe: Spotted Yellowtail",      bop = false, costCopper = 16000 },
+                { itemID = 13942, spellID = 18240, reqSkill = 240, prof = "Cooking", name = "Recipe: Grilled Squid",           bop = false, costCopper = 16000 },
+                { itemID = 13945, spellID = 18243, reqSkill = 250, prof = "Cooking", name = "Recipe: Poached Sunscale Salmon", bop = false, costCopper = 16000 },
+                { itemID = 13946, spellID = 18244, reqSkill = 250, prof = "Cooking", name = "Recipe: Nightfin Soup",           bop = false, costCopper = 16000 },
             },
         },
         ["town:neutral:blizrik_buckshot"] = {
@@ -918,7 +934,7 @@ VRA.VENDORS_BY_FACTION = {
         [2626] = {
             npcID = 2626, name = "Old Man Heming", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 27.4, y = 77.0, prof = "Fishing",
             recipes = {
-                { itemID = 16083, spellID = 7732,  reqSkill = 125, prof = "Fishing", name = "Expert Fishing - The Bass and You" },
+                { itemID = 16083, spellID = 7732,  reqSkill = 125, prof = "Fishing", name = "Expert Fishing - The Bass and You", bop = false, isBook = true, unlockCap = 225, costCopper = 10000 },
             },
         },
         -- Tarnished Undermine Real Vendor (Booty Bay)
@@ -1806,6 +1822,37 @@ local function CheckLearnedTableMatch(tbl, fullKey, strippedKey, spellID, itemID
         or false
 end
 
+local CAP_UNLOCK_BOOKS_BY_ITEM_ID = {
+    [16083] = { prof = "Fishing",   cap = 225 }, -- Expert Fishing - The Bass and You
+    [16084] = { prof = "First Aid", cap = 225 }, -- Expert First Aid - Under Wraps
+    [16072] = { prof = "Cooking",   cap = 225 }, -- Expert Cookbook
+}
+local CAP_UNLOCK_BOOKS_BY_NAME = {
+    ["expert fishing - the bass and you"] = { prof = "Fishing",   cap = 225 },
+    ["expert first aid - under wraps"]    = { prof = "First Aid", cap = 225 },
+    ["expert cookbook"]                   = { prof = "Cooking",   cap = 225 },
+}
+
+local function ResolveBookUnlockCap(recOrName, itemID, profName)
+    local cap = (type(recOrName) == "table") and tonumber(recOrName.unlockCap) or nil
+    local effProf = profName or ((type(recOrName) == "table") and recOrName.prof) or nil
+    if (not cap) and itemID and CAP_UNLOCK_BOOKS_BY_ITEM_ID[itemID] then
+        cap = CAP_UNLOCK_BOOKS_BY_ITEM_ID[itemID].cap
+        effProf = effProf or CAP_UNLOCK_BOOKS_BY_ITEM_ID[itemID].prof
+    end
+    if not cap then
+        local nm = (type(recOrName) == "table") and recOrName.name or recOrName
+        if type(nm) == "string" and nm ~= "" then
+            local low = string.lower(C and C.Trim and C.Trim(nm) or nm)
+            if CAP_UNLOCK_BOOKS_BY_NAME[low] then
+                cap = CAP_UNLOCK_BOOKS_BY_NAME[low].cap
+                effProf = effProf or CAP_UNLOCK_BOOKS_BY_NAME[low].prof
+            end
+        end
+    end
+    return cap, effProf
+end
+
 -- Verified 3-state recipe status for a character:
 --   "known"     = confirmed learned via verified spellID/itemID/name, live API/tooltip, Mastercraft, or Altoholic/DataStore
 --   "unknown"   = confirmed unlearned via verified character scan / merchant or item tooltip / Mastercraft / DataStore / open TradeSkill
@@ -1867,13 +1914,13 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
     local hasVerifiedSource = false
 
     -- 2. Live current-player WoW API spell & profession cap unlock checks (fast O(1) calls)
+    local unlockCap, capProfName = ResolveBookUnlockCap(recOrName, itemID, profName)
     if isSelf then
-        local unlockCap = (type(recOrName) == "table") and tonumber(recOrName.unlockCap) or nil
-        if unlockCap and profName and C and type(C.GetPlayerProfessionCaps) == "function" then
+        if unlockCap and capProfName and C and type(C.GetPlayerProfessionCaps) == "function" then
             local okCaps, caps = pcall(C.GetPlayerProfessionCaps)
             if okCaps and type(caps) == "table" then
-                local normP = NormalizeProfName(profName)
-                local capEntry = caps[profName] or (normP and caps[normP]) or nil
+                local normP = NormalizeProfName(capProfName)
+                local capEntry = caps[capProfName] or (normP and caps[normP]) or nil
                 if not capEntry and normP then
                     for k, v in pairs(caps) do
                         if NormalizeProfName(k) == normP then
@@ -1882,11 +1929,13 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
                         end
                     end
                 end
-                if type(capEntry) == "table" and tonumber(capEntry.maxRank) then
-                    if tonumber(capEntry.maxRank) >= unlockCap then
+                if type(capEntry) == "table" then
+                    local maxR = tonumber(capEntry.maxRank) or 0
+                    local curR = tonumber(capEntry.rank) or 0
+                    if maxR >= unlockCap or curR > (unlockCap - 75) then
                         cacheConfirmedKnown()
                         return finishStatus("known")
-                    elseif tonumber(capEntry.maxRank) > 0 then
+                    elseif maxR > 0 or curR > 0 then
                         hasVerifiedSource = true
                     end
                 end
@@ -1900,6 +1949,30 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
             elseif liveKnown == false then
                 hasVerifiedSource = true
             end
+        end
+    elseif unlockCap and capProfName and NS and type(NS.GetActiveRoster) == "function" then
+        -- ERR-027: Also mark Expert skill-cap books (225) known for offline roster alts whose skill already exceeds 150
+        local roster = NS:GetActiveRoster()
+        local rEntry = type(roster) == "table" and roster[targetName] or nil
+        if type(rEntry) == "table" then
+            local normP = NormalizeProfName(capProfName)
+            local altRank = 0
+            for _, pTbl in ipairs({ rEntry.profs, rEntry.subProfs }) do
+                if type(pTbl) == "table" then
+                    for k, v in pairs(pTbl) do
+                        if k == capProfName or (normP and NormalizeProfName(k) == normP) then
+                            local rn = (type(v) == "table") and (tonumber(v.rank) or 0) or (tonumber(v) or 0)
+                            local mr = (type(v) == "table") and (tonumber(v.maxRank) or 0) or 0
+                            if mr >= unlockCap or rn > (unlockCap - 75) then
+                                cacheConfirmedKnown()
+                                return finishStatus("known")
+                            end
+                            if rn > altRank then altRank = rn end
+                        end
+                    end
+                end
+            end
+            if altRank > 0 then hasVerifiedSource = true end
         end
     end
 
@@ -2973,6 +3046,19 @@ local function IsConfirmedKnownOnActiveChar(playerName, rec)
     if not spellID and fk and VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[fk] then
         spellID = tonumber(VRA.RECIPE_META_BY_KEY[fk].spellID)
     end
+    -- ERR-027: Check skill-cap unlock books (e.g. Expert Fishing / First Aid / Cookbook) directly against active profession caps
+    local unlockCap, capProf = ResolveBookUnlockCap(rec, itemID, prof)
+    if unlockCap and capProf and C and type(C.GetPlayerProfessionCaps) == "function" then
+        local okCaps, caps = pcall(C.GetPlayerProfessionCaps)
+        if okCaps and type(caps) == "table" then
+            local normP = NormalizeProfName(capProf)
+            local capEntry = caps[capProf] or (normP and caps[normP]) or nil
+            if type(capEntry) == "table" and ((tonumber(capEntry.maxRank) or 0) >= unlockCap or (tonumber(capEntry.rank) or 0) > (unlockCap - 75)) then
+                RecordLearnedRecipeName(rec.name, playerName, spellID, itemID)
+                return true
+            end
+        end
+    end
     if spellID and CheckLivePlayerSpellKnown(spellID, prof) == true then
         RecordLearnedRecipeName(rec.name, playerName, spellID, itemID)
         return true
@@ -3074,13 +3160,19 @@ function VRA:ReconcileCatalogSightings()
     for npcKey, sData in pairs(sightings) do
         local lowNpcName = (type(sData) == "table" and string.lower(tostring(sData.name or ""))) or ""
         local nId = (type(sData) == "table" and tonumber(sData.npcID)) or tonumber(npcKey)
-        local isStaleVendor = (nId == 3413 or nId == 3172 or nId == 3482 or nId == 3495)
+        local isStaleVendor = (nId == 3413 or nId == 3172 or nId == 3482 or nId == 3495 or nId == 2664 or nId == 2848 or nId == 2626 or nId == 2381 or nId == 3481)
             or lowNpcName == "sovik"
             or lowNpcName == "christoph jeffcoat"
             or lowNpcName == "grimtak"
             or lowNpcName == "tari'qa"
             or lowNpcName == "tat'qa"
             or lowNpcName == "kilxx"
+            or lowNpcName == "kelsey yance"
+            or lowNpcName == "glyx brewright"
+            or lowNpcName == "old man heming"
+            or lowNpcName == "micha yance"
+            or lowNpcName == "zargh"
+            or lowNpcName == "montarr"
         if type(sData) ~= "table" or sData.source ~= "merchant" or isStaleVendor then
             sightings[npcKey] = nil
         end
@@ -3113,7 +3205,17 @@ function VRA:ReconcileCatalogSightings()
                         and (tonumber(rec.npcID) == 3495 or lowV == "kilxx")
                         and (tonumber(rec.itemID) == 6329
                             or string.find(lowR, "loch frenzy delight", 1, true))
-                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or isStaleGrimtakRec or isStaleTariqaRec or isStaleKilxxRec or IsQuestOnlyRecipe(rec) then
+                    local isStaleKelseyRec = (type(rec) == "table")
+                        and (tonumber(rec.npcID) == 2664 or lowV == "kelsey yance")
+                        and (tonumber(rec.itemID) == 13942
+                            or string.find(lowR, "grilled squid", 1, true))
+                    local isStaleMontarrRec = (type(rec) == "table")
+                        and (lowV == "montarr")
+                        and (tonumber(rec.itemID) == 5634)
+                    local isStaleZarghRec = (type(rec) == "table")
+                        and (tonumber(rec.npcID) == 3481 or lowV == "zargh")
+                        and (tonumber(rec.itemID) == 3734)
+                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or isStaleGrimtakRec or isStaleTariqaRec or isStaleKilxxRec or isStaleKelseyRec or isStaleMontarrRec or isStaleZarghRec or IsQuestOnlyRecipe(rec) then
                         charUnk[uKey] = nil
                     end
                 end

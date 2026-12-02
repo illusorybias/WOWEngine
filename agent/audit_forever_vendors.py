@@ -64,6 +64,14 @@ RE_CAPTCHA_MARKER = re.compile(
     re.IGNORECASE,
 )
 
+# Global high-scrutiny guardrails: itemIDs that must NEVER appear in static vendor recipe tables
+# (quest-only recipes or non-recipe consumables accidentally entered instead of recipe itemIDs).
+FORBIDDEN_VENDOR_ITEM_IDS: Dict[int, str] = {
+    3736: "Quest-only Recipe: Soothing Turtle Bisque",
+    3737: "Quest-only Recipe: Soothing Turtle Bisque",
+    5634: "Free Action Potion consumable (recipe itemID is 5642)",
+}
+
 # Deterministic curated baseline of verified WoW: Forever (1.60.1) isolated, coastal,
 # off-path, wandering, reputation, and instance recipe vendors across Azeroth.
 AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
@@ -72,11 +80,18 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
         "npcID": 3172, "name": "Grimtak", "faction": "Horde",
         "zone": "Durotar", "subzone": "Razor Hill", "x": 51.1, "y": 42.6,
         "requiredItemIDs": [5483],
+        "forbiddenItemIDs": [6325, 6328],
     },
     {
         "npcID": 3482, "name": "Tari'qa", "faction": "Horde",
         "zone": "The Barrens", "subzone": "The Crossroads", "x": 51.7, "y": 30.1,
         "requiredItemIDs": [5488, 5483],
+    },
+    {
+        "npcID": 3481, "name": "Zargh", "faction": "Horde",
+        "zone": "The Barrens", "subzone": "The Crossroads", "x": 52.6, "y": 29.8,
+        "requiredItemIDs": [3735],
+        "forbiddenItemIDs": [3734],
     },
     {
         "npcID": 5748, "name": "Killian Sanatha", "faction": "Horde",
@@ -184,11 +199,39 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
         "zone": "Arathi Highlands", "subzone": "Stromgarde Keep", "x": 27.0, "y": 58.8,
         "requiredItemIDs": [16084, 16112, 16113],
     },
+    {
+        "npcID": 2381, "name": "Micha Yance", "faction": "Alliance",
+        "zone": "Hillsbrad Foothills", "subzone": "Southshore", "x": 49.0, "y": 55.1,
+        "requiredItemIDs": [21099, 21219],
+        "forbiddenItemIDs": [3736, 3737],
+    },
     # --- Neutral Remote, Coastal, Wandering, Reputation & Instance Vendors ---
     {
         "npcID": 3495, "name": "Kilxx", "faction": "Neutral",
         "zone": "The Barrens", "subzone": "Ratchet", "x": 62.8, "y": 38.2,
         "requiredItemIDs": [6368, 6330],
+        "forbiddenItemIDs": [6329],
+    },
+    {
+        "npcID": 2664, "name": "Kelsey Yance", "faction": "Neutral",
+        "zone": "Stranglethorn Vale", "subzone": "Booty Bay", "x": 28.2, "y": 74.4,
+        "requiredItemIDs": [21099, 6039, 17062, 6369, 21219, 13940, 13941, 13943],
+        "forbiddenItemIDs": [13942],
+    },
+    {
+        "npcID": 2626, "name": "Old Man Heming", "faction": "Neutral",
+        "zone": "Stranglethorn Vale", "subzone": "Booty Bay", "x": 27.4, "y": 77.0,
+        "requiredItemIDs": [16083],
+    },
+    {
+        "npcID": 2848, "name": "Glyx Brewright", "faction": "Neutral",
+        "zone": "Stranglethorn Vale", "subzone": "Booty Bay", "x": 28.0, "y": 78.0,
+        "requiredItemIDs": [6056, 6057],
+    },
+    {
+        "npcID": 0, "name": "Gikkix", "faction": "Neutral",
+        "zone": "Tanaris", "subzone": "Steamwheedle Port", "x": 66.6, "y": 22.0,
+        "requiredItemIDs": [13939, 13942, 13945, 13946],
     },
     {
         "npcID": 14637, "name": "Zorbin Fandazzle", "faction": "Neutral",
@@ -506,6 +549,32 @@ def cross_check_baseline(vendors: List[Dict[str, Any]]) -> Tuple[List[str], Dict
             if req_id not in have_items:
                 errors.append(
                     f"MISSING RECIPE itemID={req_id} on vendor {expected['name']} ({expected['zone']} — {expected['subzone']})"
+                )
+        for bad_id in expected.get("forbiddenItemIDs") or []:
+            if bad_id in have_items:
+                errors.append(
+                    f"FORBIDDEN/CONTRADICTED RECIPE itemID={bad_id} on vendor {expected['name']} ({expected['zone']} — {expected['subzone']})"
+                )
+
+    # Global guardrail across ALL catalog vendors: block duplicate numeric npcIDs across distinct vendors
+    # and block quest-only or non-recipe consumable IDs
+    seen_npc_global: Dict[int, str] = {}
+    for v in vendors:
+        vnid = v.get("npcID")
+        vname = str(v.get("name") or "")
+        if isinstance(vnid, int) and vnid > 0:
+            prev_nm = seen_npc_global.get(vnid)
+            if prev_nm and prev_nm.lower() != vname.lower():
+                errors.append(
+                    f"DUPLICATE NPC ID npcID={vnid} shared between '{prev_nm}' and '{vname}'"
+                )
+            else:
+                seen_npc_global[vnid] = vname
+        v_items = set(v.get("itemIDs") or [])
+        for bad_id, reason in FORBIDDEN_VENDOR_ITEM_IDS.items():
+            if bad_id in v_items:
+                errors.append(
+                    f"FORBIDDEN VENDOR ITEM itemID={bad_id} ({reason}) on vendor {v.get('name')} ({v.get('zone')})"
                 )
 
     summary = {
