@@ -1,2 +1,2 @@
-### v1.60.14-beta.12
-- Added a **Total Max Profit Matrix by Character** (`FU-044`) to the Account Wealth Ledger with categories as rows, characters as columns, and an `All Characters` roll-up, plus `< 24h` scan freshness guards and dual-theme support.
+### v1.60.14-beta.13
+- Fixed underlying `X` close button bleed-through when opening matrices (`ERR-029`), restored a non-overlapping `WOWEngine...` map menu launcher (`ERR-030`), wired column header sorting (`ERR-031`), and improved 3D vendor model loading (`ERR-030` / `FU-046`).

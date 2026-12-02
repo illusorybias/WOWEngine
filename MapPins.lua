@@ -1957,9 +1957,23 @@ function MP:RefreshWorldMapPins()
     end
 end
 
--- FU-043 / ERR-028: Nil-safe top-right WorldMap header positioning (never overlaps bottom-left coordinates like 0, 40.8)
+-- FU-043 / ERR-028 / ERR-030: Nil-safe top-right WorldMap header positioning & dynamic strata/level sync
+-- (Never buried behind fullscreen WorldMapFrame, never overlaps bottom-left/top map coordinates)
 local function PositionWorldMapPinsButton(btn)
     if type(btn) ~= "table" or not WorldMapFrame then return end
+    local host = (type(WorldMapFrame.BorderFrame) == "table") and WorldMapFrame.BorderFrame or WorldMapFrame
+    if btn.GetParent and btn:GetParent() ~= host and btn.SetParent then
+        pcall(btn.SetParent, btn, host)
+    end
+    local targetStrata = (host.GetFrameStrata and host:GetFrameStrata())
+        or (WorldMapFrame.GetFrameStrata and WorldMapFrame:GetFrameStrata())
+        or "FULLSCREEN_DIALOG"
+    local baseLevel = (host.GetFrameLevel and host:GetFrameLevel())
+        or (WorldMapFrame.GetFrameLevel and WorldMapFrame:GetFrameLevel())
+        or 100
+    if btn.SetFrameStrata then pcall(btn.SetFrameStrata, btn, targetStrata) end
+    if btn.SetFrameLevel then pcall(btn.SetFrameLevel, btn, baseLevel + 30) end
+
     btn:ClearAllPoints()
     local border = WorldMapFrame.BorderFrame
     local maxMin = (type(border) == "table") and border.MaximizeMinimizeFrame or nil
@@ -1968,7 +1982,10 @@ local function PositionWorldMapPinsButton(btn)
     local anchorTarget = nil
     if type(maxMin) == "table" and maxMin.IsShown then
         local okS, shown = pcall(maxMin.IsShown, maxMin)
-        if okS and shown then anchorTarget = maxMin end
+        local okW, mw = pcall(maxMin.GetWidth, maxMin)
+        if okS and shown and (not okW or (tonumber(mw) or 0) > 4) then
+            anchorTarget = maxMin
+        end
     end
     if not anchorTarget and type(closeB) == "table" and closeB.IsShown then
         local okS, shown = pcall(closeB.IsShown, closeB)
@@ -1976,10 +1993,11 @@ local function PositionWorldMapPinsButton(btn)
     end
 
     if anchorTarget then
-        pcall(btn.SetPoint, btn, "RIGHT", anchorTarget, "LEFT", -6, 0)
+        pcall(btn.SetPoint, btn, "RIGHT", anchorTarget, "LEFT", -8, 0)
     else
-        pcall(btn.SetPoint, btn, "TOPRIGHT", WorldMapFrame, "TOPRIGHT", -76, -4)
+        pcall(btn.SetPoint, btn, "TOPRIGHT", host, "TOPRIGHT", -74, -3)
     end
+    if btn.Show then pcall(btn.Show, btn) end
 end
 
 function MP:UpdateWorldMapButtonVisual()
@@ -2041,12 +2059,11 @@ function MP:AttachWorldMapProvider()
         end)
     end
 
-    -- FU-043 / ERR-028: Non-overlapping World Map toggle button anchored in the top-right header bar (clear of bottom coordinates)
+    -- FU-043 / ERR-028 / ERR-030: Non-overlapping World Map menu button anchored in the top-right header bar (clear of bottom coordinates)
     if not MP.worldToggleBtn then
-        local btn = CreateFrame("Button", "WOWEngineWorldMapPinsBtn", WorldMapFrame, "UIPanelButtonTemplate")
+        local hostParent = (type(WorldMapFrame.BorderFrame) == "table") and WorldMapFrame.BorderFrame or WorldMapFrame
+        local btn = CreateFrame("Button", "WOWEngineWorldMapPinsBtn", hostParent, "UIPanelButtonTemplate")
         btn:SetSize(126, 22)
-        btn:SetFrameStrata("HIGH")
-        btn:SetFrameLevel(300)
         btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         PositionWorldMapPinsButton(btn)
         btn:SetScript("OnClick", function(_, mouseBtn)
@@ -2330,6 +2347,9 @@ function MP:ToggleControlWindow()
         f:Hide()
         return
     end
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("mappins")
+    end
 
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
@@ -2337,6 +2357,7 @@ function MP:ToggleControlWindow()
         f:SetSize(500, 408)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(124)
         f:SetMovable(true)
         f:EnableMouse(true)
         f:RegisterForDrag("LeftButton")
@@ -2474,7 +2495,11 @@ function MP:ToggleControlWindow()
         matrixBtn:SetPoint("LEFT", scanNowBtn, "RIGHT", 8, 0)
         FitButtonText(matrixBtn, "Recipe Matrix", 6)
         matrixBtn:SetScript("OnClick", function()
-            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
+            -- ERR-029: Hide Map Pins Analyzer before opening Recipe Matrix so its close 'X' button never bleeds through
+            f:Hide()
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
+                NS.VendorRecipeAlert:OpenRecipeMatrix()
+            elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
                 NS.VendorRecipeAlert:ToggleRecipeMatrix()
             end
         end)

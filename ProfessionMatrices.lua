@@ -133,6 +133,15 @@ function NS:CloseOtherMatrices(keepId)
         safeHide(NS.BankSorter and NS.BankSorter.ledgerFrame)
         safeHide(_G.WOWEngineWealthLedgerFrame)
     end
+    if keep ~= "mappins" and keep ~= "pins" then
+        safeHide(NS.MapPins and NS.MapPins.controlFrame)
+        safeHide(_G.WOWEngineMapPinsFrame)
+    end
+    if keep ~= "hub" and keep ~= "matrices" then
+        safeHide(_G.WOWEngineMatricesHubFrame)
+    end
+    safeHide(_G.WOWEngineBagSourcesFrame)
+    safeHide(_G.WOWEnginePerfGraphFrame)
     if keep ~= "wave" then
         local wf = (NS.WaveTracker and NS.WaveTracker.frame) or _G.WOWEngineWaveTrackerFrame
         if wf and NS.WaveTracker and NS.WaveTracker.activeTab == "matrix" then
@@ -5322,7 +5331,8 @@ PM.boeResaleFrame = nil
 PM.boeResaleHubFilter = nil -- nil = auto-detect on open; "ALL", "booty_bay", "merchant", "horde", "alliance"
 PM.boeResaleHubManual = false
 PM.boeResaleProfFilter = "ALL"
-PM.boeResaleSortMode = "PROFIT" -- "PROFIT", "AH_PRICE", "LISTED", "NAME"
+PM.boeResaleSortMode = "PROFIT" -- "PROFIT", "CLOSEST", "AH_PRICE", "LISTED", "NAME", "PROF", "VENDOR_COST", "SCAN_AGE"
+PM.boeResaleSortAsc = false     -- toggles ascending/descending when clicking the active column header
 PM.boeResaleOnlyProfitable = false
 PM.boeResaleSearch = ""
 
@@ -5339,13 +5349,26 @@ local BOE_RESALE_PROF_ORDER = {
     "ALL", "Alchemy", "Blacksmithing", "Cooking", "Enchanting",
     "Engineering", "First Aid", "Leatherworking", "Tailoring",
 }
-local BOE_RESALE_SORT_ORDER = { "PROFIT", "CLOSEST", "AH_PRICE", "LISTED", "NAME" }
+local BOE_RESALE_SORT_ORDER = { "PROFIT", "CLOSEST", "AH_PRICE", "LISTED", "NAME", "PROF", "VENDOR_COST", "SCAN_AGE" }
+local BOE_RESALE_SORT_DEFAULT_ASC = {
+    PROFIT      = false,
+    CLOSEST     = true,
+    AH_PRICE    = false,
+    LISTED      = false,
+    NAME        = true,
+    PROF        = true,
+    VENDOR_COST = true,
+    SCAN_AGE    = true,
+}
 local BOE_RESALE_SORT_LABELS = {
-    PROFIT   = "Sort: Highest Profit",
-    CLOSEST  = "Sort: Closest Vendor",
-    AH_PRICE = "Sort: AH Price",
-    LISTED   = "Sort: Listed Cnt",
-    NAME     = "Sort: Recipe A-Z",
+    PROFIT      = "Sort: Profit",
+    CLOSEST     = "Sort: Zone / Dist",
+    AH_PRICE    = "Sort: AH Price",
+    LISTED      = "Sort: Listed Cnt",
+    NAME        = "Sort: Recipe",
+    PROF        = "Sort: Profession",
+    VENDOR_COST = "Sort: Vendor Cost",
+    SCAN_AGE    = "Sort: Scan Age",
 }
 
 -- FU-040: Player position & vendor distance helpers for Closest Vendor sorting
@@ -5843,6 +5866,95 @@ local function AnchorVendorPreviewBesideMatrix(pf)
     end
 end
 
+-- ERR-030: Verified fallback NPC ID table for 3D Vendor Model Preview (WoW: Forever 1.60.1)
+PM.VENDOR_PREVIEW_NPC_IDS = {
+    ["mahnott"] = 3077, ["mahnott roughwound"] = 3077,
+    ["yonada"] = 5944, ["jandia"] = 4877, ["montarr"] = 4878, ["ogg'marr"] = 4879,
+    ["crazk sparks"] = 2838, ["nerrist"] = 1148, ["christoph jeffcoat"] = 2393,
+    ["derak nightfall"] = 2397, ["keena"] = 2821, ["blizrik buckshot"] = 8131,
+    ["kriggon talsone"] = 4305, ["amy davenport"] = 777, ["bliztik"] = 2481,
+    ["nandar branson"] = 2380, ["hammon karwn"] = 2810, ["jannos ironwill"] = 1471,
+    ["kelsey yance"] = 2664, ["old man heming"] = 2626, ["glyx brewright"] = 2848,
+    ["kilxx"] = 3495, ["grimtak"] = 3172, ["tari'qa"] = 3482, ["zargh"] = 3481,
+    ["micha yance"] = 2381, ["killian sanatha"] = 5748, ["wik'tar"] = 11969,
+    ["balai lok'wein"] = 13476, ["deneb walker"] = 2805, ["laird"] = 4166,
+}
+
+local function ResolveVendorPreviewIds(rec)
+    local npcID = tonumber(rec and rec.npcID)
+    local displayID = tonumber(rec and rec.displayID)
+    local lowName = (type(rec and rec.npc) == "string" and rec.npc ~= "") and string.lower(rec.npc) or ""
+    if (not npcID or npcID <= 0) and lowName ~= "" then
+        local vra = NS and NS.VendorRecipeAlert
+        if vra and type(vra.VENDOR_BY_NAME) == "table" and type(vra.VENDOR_BY_NAME[lowName]) == "table" then
+            npcID = tonumber(vra.VENDOR_BY_NAME[lowName].npcID)
+        end
+    end
+    if (not npcID or npcID <= 0) and lowName ~= "" and type(WOWEngineDB) == "table" and type(WOWEngineDB.vendorRecipeSightings) == "table" then
+        for sKey, sVal in pairs(WOWEngineDB.vendorRecipeSightings) do
+            if type(sVal) == "table" and type(sVal.name) == "string" and string.lower(sVal.name) == lowName then
+                local sid = tonumber(sVal.npcID) or tonumber(sKey)
+                if sid and sid > 0 then
+                    npcID = sid
+                    break
+                end
+            end
+        end
+    end
+    if (not npcID or npcID <= 0) and lowName ~= "" then
+        npcID = PM.VENDOR_PREVIEW_NPC_IDS[lowName]
+    end
+    return npcID, displayID
+end
+
+local function ApplyVendorPreviewModel(pf, npcID, displayID, vendorName)
+    if type(pf) ~= "table" or not pf.model then return false end
+    local modelLoaded = false
+    if type(pf.model.ClearModel) == "function" then
+        pcall(pf.model.ClearModel, pf.model)
+    end
+    pf.model._facing = 0.15
+    pf.model._zoom = 0.15
+    pf.model:Show()
+
+    if displayID and displayID > 0 and type(pf.model.SetDisplayInfo) == "function" then
+        local okD = pcall(pf.model.SetDisplayInfo, pf.model, displayID)
+        if okD then modelLoaded = true end
+    end
+    if not modelLoaded and npcID and npcID > 0 and type(pf.model.SetCreature) == "function" then
+        local okC = pcall(pf.model.SetCreature, pf.model, npcID)
+        if okC then modelLoaded = true end
+    end
+    if not modelLoaded and type(pf.model.SetUnit) == "function" and type(UnitName) == "function" then
+        for _, unitTok in ipairs({ "npc", "target" }) do
+            local okU, uName = pcall(UnitName, unitTok)
+            if okU and type(uName) == "string" and string.lower(uName) == string.lower(tostring(vendorName or "")) then
+                local okS = pcall(pf.model.SetUnit, pf.model, unitTok)
+                if okS then
+                    modelLoaded = true
+                    break
+                end
+            end
+        end
+    end
+
+    if modelLoaded then
+        if type(pf.model.SetFacing) == "function" then pcall(pf.model.SetFacing, pf.model, 0.15) end
+        ApplyVendorPreviewZoom(pf.model, 0)
+        pf.model:Show()
+        if pf.fallbackTxt then pf.fallbackTxt:Hide() end
+        if pf.dragHint then pf.dragHint:Show() end
+    else
+        pf.model:Hide()
+        if pf.fallbackTxt then
+            pf.fallbackTxt:SetText(string.format("|cffaaaaaa3D model unavailable for %s\n(NPC ID missing or not cached)\nUse Pin Location to find vendor.|r", tostring(vendorName or "Vendor")))
+            pf.fallbackTxt:Show()
+        end
+        if pf.dragHint then pf.dragHint:Hide() end
+    end
+    return modelLoaded
+end
+
 function PM:ShowBoEVendorPreview(rec)
     if type(rec) ~= "table" then return end
     local pf = PM.boeVendorPreviewFrame
@@ -6060,56 +6172,12 @@ function PM:ShowBoEVendorPreview(rec)
     pf._rec = rec
     PM.boeSelectedRecipeKey = tostring(rec.itemID or rec.name or "") .. "::" .. tostring(rec.npc or "")
 
-    local npcID = tonumber(rec.npcID)
+    local npcID, displayID = ResolveVendorPreviewIds(rec)
     local npcIdStr = (npcID and npcID > 0) and (" |cff8899aa(#" .. tostring(npcID) .. ")|r") or ""
     pf.title:SetText("|cffffd100" .. tostring(rec.npc or "Vendor") .. "|r" .. npcIdStr)
     local coordStr = (rec.x and rec.y) and string.format("(%.1f, %.1f)", rec.x, rec.y) or "(Coords N/A)"
     local subZoneStr = (type(rec.subzone) == "string" and rec.subzone ~= "") and (" — " .. rec.subzone) or ""
     pf.sub:SetText(string.format("%s%s %s", tostring(rec.zone or "Azeroth"), subZoneStr, coordStr))
-
-    -- Load 3D Creature Model via SetCreature / SetUnit (guarded with pcall + clean fallback)
-    local modelLoaded = false
-    if pf.model then
-        if type(pf.model.ClearModel) == "function" then
-            pcall(pf.model.ClearModel, pf.model)
-        end
-        pf.model._facing = 0.15
-        pf.model._zoom = 0.15
-        if npcID and npcID > 0 and type(pf.model.SetCreature) == "function" then
-            local okC = pcall(pf.model.SetCreature, pf.model, npcID)
-            if okC then
-                modelLoaded = true
-            end
-        end
-        if not modelLoaded and type(pf.model.SetUnit) == "function" and type(UnitName) == "function" then
-            for _, unitTok in ipairs({ "npc", "target" }) do
-                local okU, uName = pcall(UnitName, unitTok)
-                if okU and type(uName) == "string" and string.lower(uName) == string.lower(tostring(rec.npc or "")) then
-                    local okS = pcall(pf.model.SetUnit, pf.model, unitTok)
-                    if okS then
-                        modelLoaded = true
-                        break
-                    end
-                end
-            end
-        end
-        if modelLoaded then
-            if type(pf.model.SetFacing) == "function" then pcall(pf.model.SetFacing, pf.model, 0.15) end
-            ApplyVendorPreviewZoom(pf.model, 0)
-            pf.model:Show()
-            if pf.fallbackTxt then pf.fallbackTxt:Hide() end
-            if pf.dragHint then pf.dragHint:Show() end
-        else
-            pf.model:Hide()
-            if pf.fallbackTxt then
-                pf.fallbackTxt:SetText(string.format("|cffaaaaaa3D model unavailable for %s\n(NPC ID missing or not cached)\nUse Pin Location to find vendor.|r", tostring(rec.npc or "Vendor")))
-                pf.fallbackTxt:Show()
-            end
-            if pf.dragHint then pf.dragHint:Hide() end
-        end
-    elseif pf.fallbackTxt then
-        pf.fallbackTxt:Show()
-    end
 
     local distLine = ""
     if rec.isSameZone and type(rec.distVal) == "number" and rec.distVal < 900 then
@@ -6145,9 +6213,25 @@ function PM:ShowBoEVendorPreview(rec)
         priceBlock
     ))
 
+    -- ERR-030: Show & layout the frame FIRST so PlayerModel has a valid viewport before SetCreature / SetDisplayInfo!
     AnchorVendorPreviewBesideMatrix(pf)
     pf:Show()
     pf:Raise()
+
+    local previewToken = tostring(PM.boeSelectedRecipeKey)
+    local okLoaded = ApplyVendorPreviewModel(pf, npcID, displayID, rec.npc)
+    if okLoaded and C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0.06, function()
+            if pf and pf.IsShown and pf:IsShown() and tostring(PM.boeSelectedRecipeKey) == previewToken and pf.model then
+                local hasFile = (type(pf.model.GetModelFileID) == "function") and select(2, pcall(pf.model.GetModelFileID, pf.model)) or nil
+                if (not hasFile or hasFile == 0) and npcID and npcID > 0 and type(pf.model.SetCreature) == "function" then
+                    pcall(pf.model.SetCreature, pf.model, npcID)
+                end
+                if type(pf.model.SetFacing) == "function" then pcall(pf.model.SetFacing, pf.model, pf.model._facing or 0.15) end
+                ApplyVendorPreviewZoom(pf.model, 0)
+            end
+        end)
+    end
 end
 
 function PM:RefreshBoEResaleMatrix()
@@ -6225,45 +6309,72 @@ function PM:RefreshBoEResaleMatrix()
     end
 
     local sortMode = PM.boeResaleSortMode or "PROFIT"
+    local sortAsc = (PM.boeResaleSortAsc == true)
+    local dirArrow = sortAsc and " |cffffd100^|r" or " |cffffd100v|r"
+    if f.sortBtn then
+        local baseLbl = BOE_RESALE_SORT_LABELS[sortMode] or "Sort: Profit"
+        FitBtnText(f.sortBtn, baseLbl .. (sortAsc and " ^" or " v"), 6)
+    end
     if type(f.colSortHeaders) == "table" then
         for _, ch in ipairs(f.colSortHeaders) do
             if ch and ch.fs then
-                local arrow = (ch.sortKey and ch.sortKey == sortMode) and " |cffffd100v|r" or ""
+                local arrow = (ch.sortKey and ch.sortKey == sortMode) and dirArrow or ""
                 ch.fs:SetText(ch.baseLabel .. arrow)
             end
         end
     end
 
     table.sort(filtered, function(a, b)
+        local function cmpVal(va, vb)
+            if va == vb then return nil end
+            if sortAsc then return va < vb else return va > vb end
+        end
+
         if sortMode == "CLOSEST" then
             local ta, tb = tonumber(a.distTier) or 4, tonumber(b.distTier) or 4
-            if ta ~= tb then return ta < tb end
+            local r = cmpVal(ta, tb)
+            if r ~= nil then return r end
             local da, db = tonumber(a.distVal) or 9999, tonumber(b.distVal) or 9999
-            if math.abs(da - db) > 0.01 then return da < db end
-            if a.zone ~= b.zone then return string.lower(a.zone or "") < string.lower(b.zone or "") end
-            if a.npc ~= b.npc then return string.lower(a.npc or "") < string.lower(b.npc or "") end
+            if math.abs(da - db) > 0.01 then
+                return sortAsc and (da < db) or (da > db)
+            end
+            local rz = cmpVal(string.lower(a.zone or ""), string.lower(b.zone or ""))
+            if rz ~= nil then return rz end
             return string.lower(a.name or "") < string.lower(b.name or "")
         elseif sortMode == "PROFIT" then
             if a.hasFreshScan ~= b.hasFreshScan then return a.hasFreshScan end
-            local pa = tonumber(a.estProfit) or -999999999
-            local pb = tonumber(b.estProfit) or -999999999
-            if pa ~= pb then return pa > pb end
-            if a.limited ~= b.limited then return a.limited end
-            return string.lower(a.name) < string.lower(b.name)
+            local r = cmpVal(tonumber(a.estProfit) or -999999999, tonumber(b.estProfit) or -999999999)
+            if r ~= nil then return r end
+            return string.lower(a.name or "") < string.lower(b.name or "")
         elseif sortMode == "AH_PRICE" then
             if a.hasFreshScan ~= b.hasFreshScan then return a.hasFreshScan end
-            local pa = tonumber(a.ahPrice) or -1
-            local pb = tonumber(b.ahPrice) or -1
-            if pa ~= pb then return pa > pb end
-            return string.lower(a.name) < string.lower(b.name)
+            local r = cmpVal(tonumber(a.ahPrice) or -1, tonumber(b.ahPrice) or -1)
+            if r ~= nil then return r end
+            return string.lower(a.name or "") < string.lower(b.name or "")
         elseif sortMode == "LISTED" then
             if a.hasFreshScan ~= b.hasFreshScan then return a.hasFreshScan end
-            local la = tonumber(a.listedCount) or -1
-            local lb = tonumber(b.listedCount) or -1
-            if la ~= lb then return la > lb end
-            return string.lower(a.name) < string.lower(b.name)
+            local r = cmpVal(tonumber(a.listedCount) or -1, tonumber(b.listedCount) or -1)
+            if r ~= nil then return r end
+            return string.lower(a.name or "") < string.lower(b.name or "")
+        elseif sortMode == "PROF" then
+            local r = cmpVal(string.lower(a.prof or ""), string.lower(b.prof or ""))
+            if r ~= nil then return r end
+            return string.lower(a.name or "") < string.lower(b.name or "")
+        elseif sortMode == "VENDOR_COST" then
+            local r = cmpVal(tonumber(a.vendorCopper) or 0, tonumber(b.vendorCopper) or 0)
+            if r ~= nil then return r end
+            return string.lower(a.name or "") < string.lower(b.name or "")
+        elseif sortMode == "SCAN_AGE" then
+            if a.hasFreshScan ~= b.hasFreshScan then return a.hasFreshScan end
+            local r = cmpVal(tonumber(a.scanAgeSec) or 99999999, tonumber(b.scanAgeSec) or 99999999)
+            if r ~= nil then return r end
+            local rh = cmpVal(string.lower(a.ahHubLabel or ""), string.lower(b.ahHubLabel or ""))
+            if rh ~= nil then return rh end
+            return string.lower(a.name or "") < string.lower(b.name or "")
         else
-            return string.lower(a.name) < string.lower(b.name)
+            local r = cmpVal(string.lower(a.name or ""), string.lower(b.name or ""))
+            if r ~= nil then return r end
+            return string.lower(a.npc or "") < string.lower(b.npc or "")
         end
     end)
 
@@ -6664,7 +6775,9 @@ function PM:OpenBoEResaleMatrix()
             for i, v in ipairs(BOE_RESALE_SORT_ORDER) do
                 if v == cur then idx = i; break end
             end
-            PM.boeResaleSortMode = BOE_RESALE_SORT_ORDER[(idx % #BOE_RESALE_SORT_ORDER) + 1]
+            local nextMode = BOE_RESALE_SORT_ORDER[(idx % #BOE_RESALE_SORT_ORDER) + 1]
+            PM.boeResaleSortMode = nextMode
+            PM.boeResaleSortAsc = (BOE_RESALE_SORT_DEFAULT_ASC[nextMode] == true)
             PM:RefreshBoEResaleMatrix()
         end)
         f.sortBtn = sortBtn
@@ -6729,7 +6842,7 @@ function PM:OpenBoEResaleMatrix()
         SafeSetMaxLines(freshBannerTxt, 1)
         f.freshBannerTxt = freshBannerTxt
 
-        -- Clickable Column Header Bar (FU-040: click Zone, AH Price, Est. Profit, List or Recipe to sort)
+        -- Clickable Column Header Bar (FU-040 / ERR-031: ALL 8 columns sortable with Asc/Desc toggle & Sort: sync)
         local colHdr = CreateFrame("Frame", nil, f)
         colHdr:SetPoint("TOPLEFT", freshBanner, "BOTTOMLEFT", 0, -4)
         colHdr:SetPoint("TOPRIGHT", freshBanner, "BOTTOMRIGHT", 0, -4)
@@ -6742,49 +6855,48 @@ function PM:OpenBoEResaleMatrix()
         if chBg.SetColorTexture then chBg:SetColorTexture(initStrip[1], initStrip[2], initStrip[3], initStrip[4]) end
 
         local cols = {
-            { x = 6,   w = 238, j = "LEFT",   sortKey = "NAME",     lbl = "|cffffd100BoE Recipe — Vendor (Click: 3D Preview)|r" },
-            { x = 248, w = 72,  j = "LEFT",   sortKey = nil,        lbl = "|cff00aeffProf|r" },
-            { x = 324, w = 104, j = "LEFT",   sortKey = "CLOSEST",  lbl = "|cff00aeffZone / Dist|r" },
-            { x = 432, w = 64,  j = "RIGHT",  sortKey = nil,        lbl = "|cff00aeffVendor|r" },
-            { x = 500, w = 74,  j = "RIGHT",  sortKey = "AH_PRICE", lbl = "|cff00aeffAH Price|r" },
-            { x = 578, w = 76,  j = "RIGHT",  sortKey = "PROFIT",   lbl = "|cff00ff88Profit|r" },
-            { x = 658, w = 40,  j = "CENTER", sortKey = "LISTED",   lbl = "|cff00aeffList|r" },
-            { x = 702, w = 166, j = "RIGHT",  sortKey = nil,        lbl = "|cff00aeffAH Hub / Scan Age|r" },
+            { x = 6,   w = 238, j = "LEFT",   sortKey = "NAME",        lbl = "|cffffd100BoE Recipe — Vendor|r" },
+            { x = 248, w = 72,  j = "LEFT",   sortKey = "PROF",        lbl = "|cff00aeffProf|r" },
+            { x = 324, w = 104, j = "LEFT",   sortKey = "CLOSEST",     lbl = "|cff00aeffZone / Dist|r" },
+            { x = 432, w = 64,  j = "RIGHT",  sortKey = "VENDOR_COST", lbl = "|cff00aeffVendor|r" },
+            { x = 500, w = 74,  j = "RIGHT",  sortKey = "AH_PRICE",    lbl = "|cff00aeffAH Price|r" },
+            { x = 578, w = 76,  j = "RIGHT",  sortKey = "PROFIT",      lbl = "|cff00ff88Profit|r" },
+            { x = 658, w = 40,  j = "CENTER", sortKey = "LISTED",      lbl = "|cff00aeffList|r" },
+            { x = 702, w = 166, j = "RIGHT",  sortKey = "SCAN_AGE",    lbl = "|cff00aeffAH Hub / Scan Age|r" },
         }
         f.colSortHeaders = {}
         for _, col in ipairs(cols) do
-            if col.sortKey then
-                local hb = CreateFrame("Button", nil, colHdr)
-                hb:SetPoint("LEFT", colHdr, "LEFT", col.x, 0)
-                hb:SetSize(col.w, 22)
-                local hHl = hb:CreateTexture(nil, "HIGHLIGHT")
-                hHl:SetAllPoints(hb)
-                if hHl.SetColorTexture then hHl:SetColorTexture(0.95, 0.78, 0.18, 0.16) end
-                local h = hb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-                h:SetAllPoints(hb)
-                h:SetJustifyH(col.j)
-                if h.SetWordWrap then h:SetWordWrap(false) end
-                SafeSetMaxLines(h, 1)
-                h:SetText(col.lbl)
-                hb:SetScript("OnClick", function()
+            local hb = CreateFrame("Button", nil, colHdr)
+            hb:SetPoint("LEFT", colHdr, "LEFT", col.x, 0)
+            hb:SetSize(col.w, 22)
+            hb:EnableMouse(true)
+            local hHl = hb:CreateTexture(nil, "HIGHLIGHT")
+            hHl:SetAllPoints(hb)
+            if hHl.SetColorTexture then hHl:SetColorTexture(0.95, 0.78, 0.18, 0.20) end
+            local h = hb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            h:SetAllPoints(hb)
+            h:SetJustifyH(col.j)
+            if h.SetWordWrap then h:SetWordWrap(false) end
+            SafeSetMaxLines(h, 1)
+            h:SetText(col.lbl)
+            hb:SetScript("OnClick", function()
+                if PM.boeResaleSortMode == col.sortKey then
+                    PM.boeResaleSortAsc = not (PM.boeResaleSortAsc == true)
+                else
                     PM.boeResaleSortMode = col.sortKey
-                    PM:RefreshBoEResaleMatrix()
-                end)
-                hb:SetScript("OnEnter", function(self)
-                    if not GameTooltip then return end
-                    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-                    GameTooltip:SetText("Click to sort by " .. tostring(BOE_RESALE_SORT_LABELS[col.sortKey] or col.sortKey), 1, 0.85, 0.2)
-                    GameTooltip:Show()
-                end)
-                hb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-                table.insert(f.colSortHeaders, { sortKey = col.sortKey, baseLabel = col.lbl, fs = h })
-            else
-                local h = colHdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-                h:SetPoint("LEFT", colHdr, "LEFT", col.x, 0)
-                h:SetWidth(col.w)
-                h:SetJustifyH(col.j)
-                h:SetText(col.lbl)
-            end
+                    PM.boeResaleSortAsc = (BOE_RESALE_SORT_DEFAULT_ASC[col.sortKey] == true)
+                end
+                PM:RefreshBoEResaleMatrix()
+            end)
+            hb:SetScript("OnEnter", function(self)
+                if not GameTooltip then return end
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText("Click to sort by " .. tostring(BOE_RESALE_SORT_LABELS[col.sortKey] or col.sortKey), 1, 0.85, 0.2)
+                GameTooltip:AddLine("Click again to toggle Ascending / Descending.", 0.85, 0.9, 1.0, true)
+                GameTooltip:Show()
+            end)
+            hb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            table.insert(f.colSortHeaders, { sortKey = col.sortKey, baseLabel = col.lbl, fs = h })
         end
 
         if type(f.HookScript) == "function" then

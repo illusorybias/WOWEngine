@@ -237,65 +237,65 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 4294, reqSkill = 110, prof = "Leatherworking", name = "Pattern: White Leather Jerkin" },
             },
         },
-        ["town:horde:mahnott"] = {
-            npcID = nil, name = "Mahnott", zone = "The Barrens", subzone = "Camp Taurajo", x = 45.1, y = 57.7, prof = "Blacksmithing",
+        [3077] = {
+            npcID = 3077, name = "Mahnott", zone = "The Barrens", subzone = "Camp Taurajo", x = 45.1, y = 57.7, prof = "Blacksmithing",
             recipes = {
                 { itemID = 3608, reqSkill = 130, prof = "Blacksmithing", name = "Plans: Silvered Bronze Shoulders" },
                 { itemID = 3866, reqSkill = 175, prof = "Blacksmithing", name = "Plans: Golden Scale Coif" },
             },
         },
-        ["town:horde:yonada"] = {
-            npcID = nil, name = "Yonada", zone = "The Barrens", subzone = "Camp Taurajo", x = 45.0, y = 59.3, prof = "Tailoring",
+        [5944] = {
+            npcID = 5944, name = "Yonada", zone = "The Barrens", subzone = "Camp Taurajo", x = 45.0, y = 59.3, prof = "Tailoring",
             recipes = {
                 { reqSkill = 145, prof = "Tailoring", name = "Pattern: Azure Silk Hood", bop = false },
             },
         },
-        ["town:horde:jandia"] = {
-            npcID = nil, name = "Jandia", zone = "Thousand Needles", subzone = "Freewind Post", x = 46.1, y = 51.5, prof = "Cooking",
+        [4877] = {
+            npcID = 4877, name = "Jandia", zone = "Thousand Needles", subzone = "Freewind Post", x = 46.1, y = 51.5, prof = "Cooking",
             recipes = {
                 { itemID = 12226, reqSkill = 1,   prof = "Cooking", name = "Recipe: Crispy Bat Wing", bop = false },
             },
         },
-        ["town:horde:montarr"] = {
-            npcID = nil, name = "Montarr", zone = "Thousand Needles", subzone = "Freewind Post", x = 45.2, y = 50.7, prof = "Alchemy",
+        [4878] = {
+            npcID = 4878, name = "Montarr", zone = "Thousand Needles", subzone = "Freewind Post", x = 45.2, y = 50.7, prof = "Alchemy",
             recipes = {
                 { itemID = 5642,  spellID = 6624, reqSkill = 150, prof = "Alchemy", name = "Recipe: Free Action Potion", bop = false },
             },
         },
-        ["town:horde:oggmarr"] = {
-            npcID = nil, name = "Ogg'marr", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.7, y = 31.0, prof = "Cooking",
+        [4879] = {
+            npcID = 4879, name = "Ogg'marr", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.7, y = 31.0, prof = "Cooking",
             recipes = {
                 { itemID = 20075, reqSkill = 150, prof = "Cooking", name = "Recipe: Heavy Crocolisk Stew", bop = false },
             },
         },
-        ["town:horde:crazk_sparks"] = {
-            npcID = nil, name = "Crazk Sparks", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 35.2, y = 30.7, prof = "Engineering",
+        [2838] = {
+            npcID = 2838, name = "Crazk Sparks", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 35.2, y = 30.7, prof = "Engineering",
             recipes = {
                 { itemID = 10609, spellID = 12622, reqSkill = 250, prof = "Engineering", name = "Schematic: Mithril Mechanical Dragonling", bop = false, repNote = "Limited Supply" },
             },
         },
-        ["town:horde:nerrist"] = {
-            npcID = nil, name = "Nerrist", zone = "Stranglethorn Vale", subzone = "Grom'gol Base Camp", x = 32.7, y = 29.2, prof = "Cooking",
+        [1148] = {
+            npcID = 1148, name = "Nerrist", zone = "Stranglethorn Vale", subzone = "Grom'gol Base Camp", x = 32.7, y = 29.2, prof = "Cooking",
             recipes = {
                 { itemID = 12231, reqSkill = 175, prof = "Cooking", name = "Recipe: Jungle Stew",  bop = false },
                 { itemID = 12232, reqSkill = 175, prof = "Cooking", name = "Recipe: Roast Raptor", bop = false },
             },
         },
-        ["town:horde:christoph_jeffcoat"] = {
-            npcID = nil, name = "Christoph Jeffcoat", zone = "Hillsbrad Foothills", subzone = "Tarren Mill", isMajorCity = false, x = 62.3, y = 19.0, prof = "Alchemy & Leatherworking",
+        [2393] = {
+            npcID = 2393, name = "Christoph Jeffcoat", zone = "Hillsbrad Foothills", subzone = "Tarren Mill", isMajorCity = false, x = 62.3, y = 19.0, prof = "Alchemy & Leatherworking",
             recipes = {
                 { itemID = 6054, reqSkill = 135, prof = "Alchemy",        name = "Recipe: Shadow Protection Potion", bop = false, repNote = "Limited Supply" },
                 { itemID = 5788, reqSkill = 145, prof = "Leatherworking", name = "Pattern: Thick Murloc Armor",      bop = false, repNote = "Limited Supply" },
             },
         },
-        ["town:horde:derak_nightfall"] = {
-            npcID = nil, name = "Derak Nightfall", zone = "Hillsbrad Foothills", subzone = "Tarren Mill", x = 63.0, y = 19.4, prof = "Leatherworking",
+        [2397] = {
+            npcID = 2397, name = "Derak Nightfall", zone = "Hillsbrad Foothills", subzone = "Tarren Mill", x = 63.0, y = 19.4, prof = "Leatherworking",
             recipes = {
                 { itemID = 4296,  reqSkill = 130, prof = "Leatherworking", name = "Pattern: Hillman's Shoulders", bop = false },
             },
         },
-        ["town:horde:keena"] = {
-            npcID = nil, name = "Keena", zone = "Arathi Highlands", subzone = "Hammerfall", isMajorCity = false, x = 74.0, y = 32.7, prof = "Cooking / Enchanting / Leatherworking",
+        [2821] = {
+            npcID = 2821, name = "Keena", zone = "Arathi Highlands", subzone = "Hammerfall", isMajorCity = false, x = 74.0, y = 32.7, prof = "Cooking / Enchanting / Leatherworking",
             recipes = {
                 { itemID = 3682,  reqSkill = 130, prof = "Cooking",        name = "Recipe: Curiously Tasty Omelet",              bop = false },
                 { itemID = 12232, reqSkill = 175, prof = "Cooking",        name = "Recipe: Roast Raptor",                        bop = false },
@@ -664,14 +664,14 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         -- Non-Capital Alliance Towns & Outposts (Sentinel Hill / Lakeshire / Darkshire / Southshore / Refuge Pointe)
-        ["town:alliance:kriggon_talsone"] = {
-            npcID = nil, name = "Kriggon Talsone", zone = "Westfall", subzone = "Sentinel Hill", x = 36.2, y = 90.1, prof = "Cooking",
+        [4305] = {
+            npcID = 4305, name = "Kriggon Talsone", zone = "Westfall", subzone = "Sentinel Hill", x = 36.2, y = 90.1, prof = "Cooking",
             recipes = {
                 { itemID = 728,   spellID = 2543, reqSkill = 75,  prof = "Cooking", name = "Recipe: Westfall Stew", bop = false },
             },
         },
-        ["town:alliance:amy_davenport"] = {
-            npcID = nil, name = "Amy Davenport", zone = "Redridge Mountains", subzone = "Lakeshire", x = 29.1, y = 47.5, prof = "Cooking",
+        [777] = {
+            npcID = 777, name = "Amy Davenport", zone = "Redridge Mountains", subzone = "Lakeshire", x = 29.1, y = 47.5, prof = "Cooking",
             recipes = {
                 { itemID = 3680,  reqSkill = 90,  prof = "Cooking", name = "Recipe: Murloc Fin Soup", bop = false },
                 { itemID = 3681,  reqSkill = 120, prof = "Cooking", name = "Recipe: Crocolisk Gumbo", bop = false },
@@ -683,8 +683,8 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 3683,  reqSkill = 110, prof = "Cooking", name = "Recipe: Gooey Spider Cake", bop = false },
             },
         },
-        ["town:alliance:bliztik"] = {
-            npcID = nil, name = "Bliztik", zone = "Duskwood", subzone = "Darkshire", x = 18.0, y = 54.4, prof = "Alchemy",
+        [2481] = {
+            npcID = 2481, name = "Bliztik", zone = "Duskwood", subzone = "Darkshire", x = 18.0, y = 54.4, prof = "Alchemy",
             recipes = {
                 { itemID = 6054,  reqSkill = 135, prof = "Alchemy", name = "Recipe: Shadow Protection Potion", bop = false, repNote = "Limited Supply" },
                 { itemID = 6053,  reqSkill = 100, prof = "Alchemy", name = "Recipe: Holy Protection Potion",   bop = false, repNote = "Limited Supply" },
@@ -697,20 +697,20 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 21219, spellID = 25954, reqSkill = 175, prof = "Cooking", name = "Recipe: Sagefish Delight", bop = false },
             },
         },
-        ["town:alliance:nandar_branson"] = {
-            npcID = nil, name = "Nandar Branson", zone = "Hillsbrad Foothills", subzone = "Southshore", x = 50.9, y = 57.1, prof = "Alchemy",
+        [2380] = {
+            npcID = 2380, name = "Nandar Branson", zone = "Hillsbrad Foothills", subzone = "Southshore", x = 50.9, y = 57.1, prof = "Alchemy",
             recipes = {
                 { itemID = 14634, reqSkill = 200, prof = "Alchemy", name = "Recipe: Frost Oil" },
             },
         },
-        ["town:alliance:hammon_karwn"] = {
-            npcID = nil, name = "Hammon Karwn", zone = "Arathi Highlands", subzone = "Refuge Pointe", x = 46.5, y = 47.3, prof = "Cooking",
+        [2810] = {
+            npcID = 2810, name = "Hammon Karwn", zone = "Arathi Highlands", subzone = "Refuge Pointe", x = 46.5, y = 47.3, prof = "Cooking",
             recipes = {
                 { itemID = 5489,  reqSkill = 130, prof = "Cooking", name = "Recipe: Raptor Punch" },
             },
         },
-        ["town:alliance:jannos_ironwill"] = {
-            npcID = nil, name = "Jannos Ironwill", zone = "Arathi Highlands", subzone = "Refuge Pointe", x = 46.0, y = 47.7, prof = "Blacksmithing",
+        [1471] = {
+            npcID = 1471, name = "Jannos Ironwill", zone = "Arathi Highlands", subzone = "Refuge Pointe", x = 46.0, y = 47.7, prof = "Blacksmithing",
             recipes = {
                 { itemID = 3868,  reqSkill = 200, prof = "Blacksmithing", name = "Plans: Frost Tiger Blade" },
             },
@@ -862,8 +862,8 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 13946, spellID = 18244, reqSkill = 250, prof = "Cooking", name = "Recipe: Nightfin Soup",           bop = false, costCopper = 16000 },
             },
         },
-        ["town:neutral:blizrik_buckshot"] = {
-            npcID = nil, name = "Blizrik Buckshot", zone = "Tanaris", subzone = "Gadgetzan", x = 50.8, y = 27.6, prof = "Engineering",
+        [8131] = {
+            npcID = 8131, name = "Blizrik Buckshot", zone = "Tanaris", subzone = "Gadgetzan", x = 50.8, y = 27.6, prof = "Engineering",
             recipes = {
                 { itemID = 10602, reqSkill = 205, prof = "Engineering", name = "Schematic: Deadly Scope", repNote = "Limited Supply" },
             },
@@ -4775,7 +4775,7 @@ function VRA:OpenRecipeMatrix()
         f:SetSize(800, 560)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("DIALOG")
-        f:SetFrameLevel(125)
+        f:SetFrameLevel(130)
         f:SetClampedToScreen(true)
         f:SetMovable(true)
         f:EnableMouse(true)
