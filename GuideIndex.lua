@@ -32,7 +32,7 @@ GI.sources = {
         label = "ARCHON.GG",
         shortTag = "Archon",
         color = "|cffa335ee",
-        url = "https://www.archon.gg/classic-era",
+        url = "https://www.archon.gg",
     },
     ["MOBALYTICS.GG"] = {
         key = "MOBALYTICS.GG",
@@ -56,7 +56,7 @@ GI.sources = {
         label = "WOWHEAD.COM/FOREVER",
         shortTag = "Wowhead",
         color = "|cffffd100",
-        url = "https://www.wowhead.com/classic/guides",
+        url = "https://www.wowhead.com/forever/database",
     },
     ["WOWFOREVERMETA.IO"] = {
         key = "WOWFOREVERMETA.IO",
