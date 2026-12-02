@@ -1,2 +1,2 @@
-### v1.60.14-beta.14
-- Added a per-character custom exclusion item section (`FU-047`) and a level 20+ sleeping bag tracker & navigation (`FU-048`) with per-character disable and automatic hiding for characters who already have a sleeping bag.
+### v1.60.14-beta.15
+- Added Comprehension scroll mail routing (`FU-049`) with per-scroll/rule options to tag a specific **Mage** or send to the **Bank Alt**, and added a per-character reputation configuration system (`FU-050`) to route Bind on Equip (BoE) reputation generator items per character.

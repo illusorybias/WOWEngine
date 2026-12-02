@@ -346,6 +346,371 @@ function R:IsItemExcludedForChar(charName, itemName, itemID)
     return false, nil
 end
 
+-- ============================================================
+-- FU-049: COMPREHENSION SCROLL MAIL ROUTING (CHOSEN MAGE OR BANK ALT)
+-- Persists in WOWEngineDB.comprehensionRoutingByRealm[realm][faction] across /reload.
+-- ============================================================
+function R:GetVerifiedMages()
+    local list = R:GetSortedVerifiedList()
+    local mages = {}
+    for _, info in ipairs(list) do
+        if type(info) == "table" and info.name and not R:IsExcludedFromMail(info) then
+            local cls = string.upper(tostring(info.class or ""))
+            if cls == "MAGE" then
+                table.insert(mages, info)
+            end
+        end
+    end
+    return mages
+end
+
+function R:GetComprehensionDefaultRoute()
+    local cfg = (NS and type(NS.GetComprehensionConfig) == "function") and NS:GetComprehensionConfig() or {}
+    local mode = cfg.defaultMode or "bankalt"
+    if mode == "mage" then
+        local chosen = cfg.defaultMage
+        if chosen and chosen ~= "" then
+            local exact = R:FindVerifiedName(chosen) or chosen
+            local rInfo = NS:GetActiveRoster()[exact]
+            if rInfo and not R:IsExcludedFromMail(rInfo) then
+                return "mage", exact
+            end
+        end
+        -- Auto-pick first verified Mage if user selected Mage mode without specifying one
+        local mages = R:GetVerifiedMages()
+        if #mages > 0 then
+            return "mage", mages[1].name
+        end
+        return "mage", nil
+    elseif mode == "bankalt" then
+        local bankTargets = R:GetCategoryTargets("BankAlt")
+        return "bankalt", (type(bankTargets) == "table" and bankTargets[1]) or nil
+    end
+    return "none", nil
+end
+
+function R:SetComprehensionDefaultRoute(mode, mageName)
+    local cfg = NS:GetComprehensionConfig()
+    if mode ~= "mage" and mode ~= "bankalt" and mode ~= "none" then
+        mode = "bankalt"
+    end
+    cfg.defaultMode = mode
+    if mode == "mage" then
+        if mageName and mageName ~= "" then
+            cfg.defaultMage = R:FindVerifiedName(mageName) or C.StripLocalRealm(mageName)
+        end
+    elseif mode == "bankalt" then
+        cfg.defaultMage = cfg.defaultMage -- preserve last chosen Mage for quick switch-back
+    end
+    return cfg.defaultMode, cfg.defaultMage
+end
+
+function R:GetComprehensionScrollOverrides()
+    local cfg = (NS and type(NS.GetComprehensionConfig) == "function") and NS:GetComprehensionConfig() or {}
+    local out = {}
+    if type(cfg.perScroll) == "table" then
+        for k, rec in pairs(cfg.perScroll) do
+            if type(rec) == "table" then
+                table.insert(out, {
+                    key = k,
+                    label = rec.label or k,
+                    mode = rec.mode or "bankalt",
+                    target = rec.target,
+                    itemID = rec.itemID,
+                })
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        return string.lower(tostring(a.label or "")) < string.lower(tostring(b.label or ""))
+    end)
+    return out
+end
+
+function R:SetComprehensionScrollRule(scrollName, mode, targetName, itemID)
+    local clean = (C and C.ResolveCleanItemName and C.ResolveCleanItemName(scrollName))
+        or (C and C.ExtractItemName and C.ExtractItemName(scrollName))
+        or tostring(scrollName or "")
+    clean = (C and C.Trim and C.Trim(clean)) or clean
+    local numID = tonumber(itemID)
+    if (not clean or clean == "") and numID then
+        local fetched = C and C.GetItemInfo and C.GetItemInfo(numID) or nil
+        clean = (C and C.ExtractItemName and C.ExtractItemName(fetched)) or ("Scroll #" .. tostring(numID))
+    end
+    if not clean or clean == "" then return false, "empty scroll name" end
+
+    if mode ~= "mage" and mode ~= "bankalt" and mode ~= "none" then
+        mode = "bankalt"
+    end
+    local exactTarget = nil
+    if mode == "mage" then
+        if targetName and targetName ~= "" then
+            exactTarget = R:FindVerifiedName(targetName) or C.StripLocalRealm(targetName)
+        else
+            local mages = R:GetVerifiedMages()
+            exactTarget = (#mages > 0) and mages[1].name or nil
+        end
+        if not exactTarget then
+            return false, "no verified mage selected"
+        end
+    end
+
+    local cfg = NS:GetComprehensionConfig()
+    cfg.perScroll = type(cfg.perScroll) == "table" and cfg.perScroll or {}
+    local key = string.lower(clean)
+    cfg.perScroll[key] = {
+        label = clean,
+        mode = mode,
+        target = exactTarget,
+        itemID = numID,
+    }
+    return true, key, clean, mode, exactTarget
+end
+
+function R:RemoveComprehensionScrollRule(key)
+    local cfg = NS:GetComprehensionConfig()
+    if type(cfg.perScroll) == "table" and key and cfg.perScroll[key] then
+        cfg.perScroll[key] = nil
+        return true
+    end
+    return false
+end
+
+function R:ResolveComprehensionTarget(itemName, itemID)
+    local cfg = (NS and type(NS.GetComprehensionConfig) == "function") and NS:GetComprehensionConfig() or {}
+    local cleanName = (C and C.ExtractItemName and C.ExtractItemName(itemName)) or tostring(itemName or "")
+    local lowName = string.lower(cleanName)
+    local numID = tonumber(itemID)
+
+    local matchedRule = nil
+    if type(cfg.perScroll) == "table" then
+        -- 1. Exact itemID or exact lowercase name match first
+        if lowName ~= "" and type(cfg.perScroll[lowName]) == "table" then
+            matchedRule = cfg.perScroll[lowName]
+        end
+        if not matchedRule then
+            for k, rec in pairs(cfg.perScroll) do
+                if type(rec) == "table" then
+                    if numID and rec.itemID and tonumber(rec.itemID) == numID then
+                        matchedRule = rec
+                        break
+                    end
+                    local rk = string.lower(tostring(rec.label or k or ""))
+                    if rk ~= "" and lowName ~= "" and string.find(lowName, rk, 1, true) then
+                        matchedRule = rec
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    local mode, targetName
+    if matchedRule then
+        mode = matchedRule.mode or "bankalt"
+        targetName = matchedRule.target
+    else
+        mode, targetName = R:GetComprehensionDefaultRoute()
+    end
+
+    if mode == "none" then
+        return nil, false, nil
+    end
+
+    if mode == "mage" then
+        local exact = targetName and (R:FindVerifiedName(targetName) or targetName) or nil
+        if not exact then
+            local mages = R:GetVerifiedMages()
+            exact = (#mages > 0) and mages[1].name or nil
+        end
+        if not exact then return nil, false, nil end
+        local rInfo = NS:GetActiveRoster()[exact]
+        if rInfo and R:IsExcludedFromMail(rInfo) then return nil, false, nil end
+        if C.IsCurrentPlayer(exact) then
+            return nil, true, "Comprehension(Mage)"
+        end
+        return exact, false, "Comprehension(Mage)"
+    elseif mode == "bankalt" then
+        local eligible, isSelf = R:GetEligibleTargetsForCategory("BankAlt")
+        if isSelf and #eligible == 0 then
+            return nil, true, "Comprehension(BankAlt)"
+        end
+        if #eligible > 0 then
+            return eligible[1], false, "Comprehension(BankAlt)"
+        end
+    end
+
+    return nil, false, nil
+end
+
+-- ============================================================
+-- FU-050: PER-CHARACTER REPUTATION CONFIGURATION & BOE REP GENERATOR ROUTING
+-- Persists in WOWEngineDB.repRoutingByRealm[realm][faction][charName] across /reload.
+-- ============================================================
+R.REP_FACTIONS = {
+    { key = "Argent Dawn",         shortTag = "AD",  label = "Argent Dawn (Cores / Bone / Crypt / Scraps / Fronds)" },
+    { key = "Cenarion Circle",     shortTag = "CC",  label = "Cenarion Circle (Encrypted Twilight Text / Abyssal)" },
+    { key = "Zandalar Tribe",      shortTag = "ZG",  label = "Zandalar Tribe (Hakkari Bijous & ZG Coins)" },
+    { key = "Thorium Brotherhood", shortTag = "TB",  label = "Thorium Brotherhood (Dark Iron Residue / Scales / Cores)" },
+    { key = "Timbermaw Hold",      shortTag = "TM",  label = "Timbermaw Hold (Tradeable Pouches / Rep Tokens)" },
+    { key = "Shen'dralar",         shortTag = "SD",  label = "Shen'dralar (Librams & Pristine Black Diamond)" },
+    { key = "WoW Forever Factions",shortTag = "FOV", label = "WoW Forever Factions (Favor / Hyjal / Nightclaw BoE Tokens)" },
+}
+
+function R:GetRepConfigForChar(charName)
+    local exact = ResolveExclusionCharKey(charName) or "Player"
+    local repDB = (NS and type(NS.GetRepRoutingDB) == "function") and NS:GetRepRoutingDB() or {}
+    if type(repDB[exact]) ~= "table" then
+        local exactLow = string.lower(exact)
+        for k, v in pairs(repDB) do
+            if type(k) == "string" and string.lower(k) == exactLow and type(v) == "table" then
+                repDB[exact] = v
+                if k ~= exact then repDB[k] = nil end
+                break
+            end
+        end
+    end
+    if type(repDB[exact]) ~= "table" then
+        repDB[exact] = {
+            enabled = true,
+            defaultMode = "self",   -- "self" (keep on active char) | "alt" (chosen alt) | "bankalt" (Bank Alt)
+            defaultTarget = nil,
+            byFaction = {},
+            customItems = {},
+        }
+    end
+    local cfg = repDB[exact]
+    if cfg.enabled == nil then cfg.enabled = true end
+    if cfg.defaultMode ~= "self" and cfg.defaultMode ~= "alt" and cfg.defaultMode ~= "bankalt" then
+        cfg.defaultMode = "self"
+    end
+    if type(cfg.byFaction) ~= "table" then cfg.byFaction = {} end
+    if type(cfg.customItems) ~= "table" then cfg.customItems = {} end
+    return cfg, exact
+end
+
+function R:SetRepDefaultForChar(charName, mode, targetName)
+    local cfg, exact = R:GetRepConfigForChar(charName)
+    if mode ~= "self" and mode ~= "alt" and mode ~= "bankalt" then
+        mode = "self"
+    end
+    cfg.defaultMode = mode
+    if mode == "alt" and targetName and targetName ~= "" then
+        cfg.defaultTarget = R:FindVerifiedName(targetName) or C.StripLocalRealm(targetName)
+    end
+    return cfg, exact
+end
+
+function R:SetRepFactionOverrideForChar(charName, factionKey, mode, targetName)
+    local cfg, exact = R:GetRepConfigForChar(charName)
+    if not factionKey or factionKey == "" then return cfg, exact end
+    if mode == "default" or mode == nil then
+        cfg.byFaction[factionKey] = nil
+    else
+        if mode ~= "self" and mode ~= "alt" and mode ~= "bankalt" then
+            mode = "self"
+        end
+        local exactTarget = nil
+        if mode == "alt" and targetName and targetName ~= "" then
+            exactTarget = R:FindVerifiedName(targetName) or C.StripLocalRealm(targetName)
+        end
+        cfg.byFaction[factionKey] = { mode = mode, target = exactTarget }
+    end
+    return cfg, exact
+end
+
+function R:AddRepCustomItemForChar(charName, keyword, factionKey, itemID)
+    local clean = (C and C.ResolveCleanItemName and C.ResolveCleanItemName(keyword))
+        or (C and C.ExtractItemName and C.ExtractItemName(keyword))
+        or tostring(keyword or "")
+    clean = (C and C.Trim and C.Trim(clean)) or clean
+    local numID = tonumber(itemID)
+    if (not clean or clean == "") and numID then
+        local fetched = C and C.GetItemInfo and C.GetItemInfo(numID) or nil
+        clean = (C and C.ExtractItemName and C.ExtractItemName(fetched)) or ("Item #" .. tostring(numID))
+    end
+    if not clean or clean == "" then return false, "empty keyword" end
+
+    local cfg, exact = R:GetRepConfigForChar(charName)
+    local fKey = (type(factionKey) == "string" and factionKey ~= "") and factionKey or "WoW Forever Factions"
+    local low = string.lower(clean)
+    for _, entry in ipairs(cfg.customItems) do
+        if type(entry) == "table" then
+            local ek = string.lower(tostring(entry.keyword or ""))
+            if ek == low or (numID and entry.itemID and tonumber(entry.itemID) == numID) then
+                entry.faction = fKey
+                if numID and not entry.itemID then entry.itemID = numID end
+                return true, exact, entry.keyword or clean
+            end
+        end
+    end
+    table.insert(cfg.customItems, { keyword = clean, itemID = numID, faction = fKey })
+    return true, exact, clean
+end
+
+function R:RemoveRepCustomItemByIndex(charName, idx)
+    local cfg = R:GetRepConfigForChar(charName)
+    if idx and cfg.customItems[idx] then
+        table.remove(cfg.customItems, idx)
+        return true
+    end
+    return false
+end
+
+function R:GetRepSummaryLabel(charName)
+    local cfg = R:GetRepConfigForChar(charName)
+    if cfg.enabled == false then
+        return "Off"
+    end
+    local ovCount = 0
+    for _ in pairs(cfg.byFaction or {}) do ovCount = ovCount + 1 end
+    local base
+    if cfg.defaultMode == "bankalt" then
+        base = "BankAlt"
+    elseif cfg.defaultMode == "alt" and cfg.defaultTarget then
+        base = tostring(cfg.defaultTarget)
+    else
+        base = "Keep"
+    end
+    if ovCount > 0 then
+        return string.format("%s (+%d)", base, ovCount)
+    end
+    return base
+end
+
+function R:ResolveRepBoETarget(charName, factionKey)
+    local cfg = R:GetRepConfigForChar(charName)
+    if cfg.enabled == false then
+        return nil, false, nil
+    end
+
+    local ov = (factionKey and type(cfg.byFaction) == "table") and cfg.byFaction[factionKey] or nil
+    local mode = (type(ov) == "table" and ov.mode) or cfg.defaultMode or "self"
+    local target = (type(ov) == "table" and ov.target) or cfg.defaultTarget
+
+    if mode == "self" then
+        return nil, true, "Rep(Self)"
+    elseif mode == "alt" then
+        local exact = target and (R:FindVerifiedName(target) or target) or nil
+        if not exact then return nil, false, nil end
+        local rInfo = NS:GetActiveRoster()[exact]
+        if rInfo and R:IsExcludedFromMail(rInfo) then return nil, false, nil end
+        if C.IsCurrentPlayer(exact) then
+            return nil, true, "Rep(Self)"
+        end
+        return exact, false, "Rep"
+    elseif mode == "bankalt" then
+        local eligible, isSelf = R:GetEligibleTargetsForCategory("BankAlt")
+        if isSelf and #eligible == 0 then
+            return nil, true, "Rep(BankAlt)"
+        end
+        if #eligible > 0 then
+            return eligible[1], false, "Rep(BankAlt)"
+        end
+    end
+    return nil, false, nil
+end
+
 -- Resolve full two-name character when WoW Forever "Hide Second Name" is enabled, and purge duplicate short-name entry
 function R:ResolvePlayerFullName(rawName, playerClass, playerLevel, playerGuid)
     if not rawName then return nil end
