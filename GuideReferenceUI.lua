@@ -392,9 +392,6 @@ function GR:BuildFrame()
     local headerBg = f:CreateTexture(nil, "ARTWORK")
     headerBg:SetPoint("TOPLEFT", 4, -4)
     headerBg:SetPoint("TOPRIGHT", -4, -4)
-    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-        NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46 })
-    end
     headerBg:SetHeight(46)
     SetSolidColor(headerBg, 0.06, 0.16, 0.34, 0.96)
 
@@ -428,6 +425,16 @@ function GR:BuildFrame()
     f.title = title
 
     local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, {
+            kind = "window",
+            headerBg = headerBg,
+            headerHeight = 46,
+            closeBtn = closeBtn,
+            titleFS = title,
+            bodyFS = sub,
+        })
+    end
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
     if sourceBadge then
         sub:SetPoint("RIGHT", sourceBadge, "LEFT", -12, 0)
@@ -626,6 +633,9 @@ function GR:BuildFrame()
 end
 
 function GR:Show(buildOverride)
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("guide")
+    end
     local f = GR:BuildFrame()
     GR.selectedMacroIdx = 1
     GR:Refresh(buildOverride)

@@ -1439,11 +1439,21 @@ local function CollectModernTalentButtons(talentsFrame)
     end
     if #buttons == 0 then
         local container = talentsFrame.ButtonsParent or talentsFrame
-        if container and container.GetChildren then
+        local isForbContainer = false
+        if type(container) == "table" and type(container.IsForbidden) == "function" then
+            local okF, forb = pcall(container.IsForbidden, container)
+            if okF and forb then isForbContainer = true end
+        end
+        if container and not isForbContainer and container.GetChildren then
             local okCh, children = pcall(function() return { container:GetChildren() } end)
             if okCh and type(children) == "table" then
                 for _, child in ipairs(children) do
-                    if child and not seen[child] and (child.GetNodeInfo or child.GetNodeID or child.GetSpellID or child.nodeInfo) then
+                    local childForb = false
+                    if type(child) == "table" and type(child.IsForbidden) == "function" then
+                        local okCF, cf = pcall(child.IsForbidden, child)
+                        if okCF and cf then childForb = true end
+                    end
+                    if child and not childForb and not seen[child] and (child.GetNodeInfo or child.GetNodeID or child.GetSpellID or child.nodeInfo) then
                         seen[child] = true
                         table.insert(buttons, child)
                     end

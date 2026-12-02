@@ -143,11 +143,21 @@ Theme.THEMES = {
     },
 }
 
+-- Nil-safe & forbidden-frame-safe guard shared across ThemeManager
+local function SafeIsForbidden(obj)
+    if type(obj) ~= "table" then return true end
+    if type(obj.IsForbidden) == "function" then
+        local ok, forb = pcall(obj.IsForbidden, obj)
+        if ok and forb then return true end
+    end
+    return false
+end
+
 -- Nil-safe backdrop applicator shared via Compat:ApplyBackdrop for Interface 16001
 -- Includes an inset opaque BACKGROUND underlay so semi-transparent Blizzard Dialog/Tooltip
 -- .blp textures NEVER allow in-world nameplates or text to bleed through.
 local function SafeApplyBackdrop(frame, backdropTbl, bgColor, borderColor, alphaOverride, underlayColor)
-    if type(frame) ~= "table" then return false end
+    if SafeIsForbidden(frame) then return false end
     if type(frame.SetBackdrop) ~= "function" and type(Mixin) == "function" and type(BackdropTemplateMixin) == "table" then
         pcall(Mixin, frame, BackdropTemplateMixin)
     end
@@ -258,7 +268,7 @@ function Theme:GetButtonLabel()
 end
 
 function Theme:ApplyToEntry(entry)
-    if type(entry) ~= "table" or type(entry.frame) ~= "table" then return end
+    if type(entry) ~= "table" or SafeIsForbidden(entry.frame) then return end
     local f = entry.frame
     local opts = entry.opts or {}
     local spec = Theme:GetCurrent()
@@ -270,7 +280,7 @@ function Theme:ApplyToEntry(entry)
     SafeApplyBackdrop(f, style.backdrop, style.bgColor, style.borderColor, effAlpha, style.underlayColor)
 
     -- 2. Optional header bar inset adjustment so 32px Blizzard DialogBox borders never overlap headers
-    if type(opts.headerBg) == "table" then
+    if type(opts.headerBg) == "table" and not SafeIsForbidden(opts.headerBg) then
         local hbg = opts.headerBg
         if hbg.SetColorTexture and type(style.headerBarColor) == "table" then
             local hc = style.headerBarColor
@@ -286,25 +296,52 @@ function Theme:ApplyToEntry(entry)
         end
     end
 
-    -- 3. Optional close button inset adjustment so it sits cleanly inside 32px Blizzard stone corners
-    if type(opts.closeBtn) == "table" and opts.adjustCloseInset ~= false and type(opts.closeBtn.ClearAllPoints) == "function" then
-        local coff = tonumber(style.closeOffset) or 4
-        opts.closeBtn:ClearAllPoints()
-        opts.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -coff, -coff)
+    -- 3. Optional close button inset & layering adjustment so X never clips or bleeds under headers
+    if type(opts.closeBtn) == "table" and not SafeIsForbidden(opts.closeBtn) then
+        if opts.adjustCloseInset ~= false and type(opts.closeBtn.ClearAllPoints) == "function" then
+            local coff = tonumber(style.closeOffset) or 4
+            opts.closeBtn:ClearAllPoints()
+            opts.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -coff, -coff)
+        end
+        if type(opts.closeBtn.SetFrameLevel) == "function" and type(f.GetFrameLevel) == "function" then
+            local okL, fLvl = pcall(f.GetFrameLevel, f)
+            if okL and type(fLvl) == "number" then
+                pcall(opts.closeBtn.SetFrameLevel, opts.closeBtn, fLvl + 4)
+            end
+        end
     end
 
-    -- 4. Optional title & body FontString colors
-    if type(opts.titleFS) == "table" and type(opts.titleFS.SetTextColor) == "function" then
-        local tc = spec.titleColor
-        pcall(opts.titleFS.SetTextColor, opts.titleFS, tc[1], tc[2], tc[3], tc[4] or 1.0)
+    -- 4. Optional title & body FontString colors + dynamic THICKOUTLINE on IllusoryBias Default Theme
+    if type(opts.titleFS) == "table" and not SafeIsForbidden(opts.titleFS) then
+        local tfs = opts.titleFS
+        if type(tfs.SetTextColor) == "function" then
+            local tc = spec.titleColor
+            pcall(tfs.SetTextColor, tfs, tc[1], tc[2], tc[3], tc[4] or 1.0)
+        end
+        if type(tfs.GetFont) == "function" and type(tfs.SetFont) == "function" then
+            if type(tfs._wowEngineOrigFont) ~= "table" then
+                local okF, fp, fs, ff = pcall(tfs.GetFont, tfs)
+                if okF and type(fp) == "string" and type(fs) == "number" and fs > 0 then
+                    tfs._wowEngineOrigFont = { fp, fs, type(ff) == "string" and ff or "" }
+                end
+            end
+            local orig = tfs._wowEngineOrigFont
+            if type(orig) == "table" and orig[1] and orig[2] then
+                if spec.id == "default" then
+                    pcall(tfs.SetFont, tfs, orig[1], orig[2], "THICKOUTLINE")
+                else
+                    pcall(tfs.SetFont, tfs, orig[1], orig[2], orig[3] or "")
+                end
+            end
+        end
     end
-    if type(opts.bodyFS) == "table" then
+    if type(opts.bodyFS) == "table" and not SafeIsForbidden(opts.bodyFS) then
         local bc = spec.bodyColor
         if type(opts.bodyFS.SetTextColor) == "function" then
             pcall(opts.bodyFS.SetTextColor, opts.bodyFS, bc[1], bc[2], bc[3], bc[4] or 1.0)
         else
             for _, fs in ipairs(opts.bodyFS) do
-                if type(fs) == "table" and type(fs.SetTextColor) == "function" then
+                if type(fs) == "table" and not SafeIsForbidden(fs) and type(fs.SetTextColor) == "function" then
                     pcall(fs.SetTextColor, fs, bc[1], bc[2], bc[3], bc[4] or 1.0)
                 end
             end
@@ -315,7 +352,7 @@ function Theme:ApplyToEntry(entry)
     if type(opts.subPanels) == "table" then
         local pStyle = spec.panel
         for _, sp in ipairs(opts.subPanels) do
-            if type(sp) == "table" then
+            if type(sp) == "table" and not SafeIsForbidden(sp) then
                 SafeApplyBackdrop(sp, pStyle.backdrop, pStyle.bgColor, pStyle.borderColor, nil, pStyle.underlayColor)
             end
         end
@@ -330,7 +367,7 @@ end
 Theme._applyingFrame = Theme._applyingFrame or {}
 
 function Theme:ApplyToFrame(frame)
-    if type(frame) ~= "table" then return end
+    if SafeIsForbidden(frame) then return end
     local entry = Theme.registeredMap[frame]
     if not entry then return end
     if Theme._applyingFrame[frame] then return end
@@ -340,7 +377,7 @@ function Theme:ApplyToFrame(frame)
 end
 
 local function HookFrameThemeOnShow(frame)
-    if type(frame) ~= "table" or frame._wowEngineThemeOnShowHooked then return end
+    if SafeIsForbidden(frame) or frame._wowEngineThemeOnShowHooked then return end
     if type(frame.HookScript) == "function" then
         frame._wowEngineThemeOnShowHooked = true
         pcall(frame.HookScript, frame, "OnShow", function(self)
@@ -350,7 +387,7 @@ local function HookFrameThemeOnShow(frame)
 end
 
 function Theme:RegisterFrame(frame, opts)
-    if type(frame) ~= "table" then return frame end
+    if SafeIsForbidden(frame) then return frame end
     opts = type(opts) == "table" and opts or {}
 
     local existing = Theme.registeredMap[frame]
@@ -379,7 +416,7 @@ function Theme:RegisterFrame(frame, opts)
 end
 
 function Theme:AddSubPanel(parentFrame, subPanel)
-    if type(parentFrame) ~= "table" or type(subPanel) ~= "table" then return end
+    if SafeIsForbidden(parentFrame) or SafeIsForbidden(subPanel) then return end
     local entry = Theme.registeredMap[parentFrame]
     if entry then
         entry.opts.subPanels = type(entry.opts.subPanels) == "table" and entry.opts.subPanels or {}
@@ -392,12 +429,12 @@ function Theme:AddSubPanel(parentFrame, subPanel)
 end
 
 local function FitToggleBtnLabel(btn, minW)
-    if type(btn) ~= "table" or not btn.SetText then return end
+    if SafeIsForbidden(btn) or not btn.SetText then return end
     local spec = Theme:GetCurrent()
     local lbl = Theme:GetButtonLabel()
     btn:SetText(lbl)
     local fs = btn.GetFontString and btn:GetFontString() or nil
-    if fs then
+    if fs and not SafeIsForbidden(fs) then
         fs:ClearAllPoints()
         fs:SetPoint("LEFT", btn, "LEFT", 12, 0)
         fs:SetPoint("RIGHT", btn, "RIGHT", -12, 0)
@@ -418,14 +455,14 @@ end
 
 function Theme:RefreshToggleButtons()
     for _, rec in ipairs(Theme.toggleButtons) do
-        if type(rec) == "table" and type(rec.btn) == "table" then
+        if type(rec) == "table" and not SafeIsForbidden(rec.btn) then
             pcall(FitToggleBtnLabel, rec.btn, rec.minW)
         end
     end
 end
 
 function Theme:CreateThemeToggleButton(parent, opts)
-    if type(parent) ~= "table" then return nil end
+    if SafeIsForbidden(parent) then return nil end
     opts = type(opts) == "table" and opts or {}
     local btn = CreateFrame("Button", opts.name, parent, "UIPanelButtonTemplate")
     local h = tonumber(opts.height) or 22

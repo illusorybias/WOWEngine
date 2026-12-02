@@ -52,6 +52,24 @@ bankFrame:SetScript("OnEvent", function(self, event)
     end
 end)
 
+local function SafeIsForbiddenFrame(f)
+    if type(f) ~= "table" then return true end
+    if type(f.IsForbidden) == "function" then
+        local ok, forb = pcall(f.IsForbidden, f)
+        if ok and forb then return true end
+    end
+    return false
+end
+
+local function SafeIsFrameShown(f)
+    if SafeIsForbiddenFrame(f) then return false end
+    if type(f.IsShown) == "function" then
+        local ok, shown = pcall(f.IsShown, f)
+        return ok and shown == true
+    end
+    return false
+end
+
 -- ============================================================
 -- FU-041: PER-CHARACTER BAG & BANK INVENTORY SNAPSHOT & AH BANK VALUATION
 -- ============================================================
@@ -104,7 +122,7 @@ function BS:ScanCurrentPlayerInventory(includeBank)
     charInv.bags = bagsMap
 
     -- Scan bank container (-1) + bank bags when bank frame is open
-    if includeBank and (BS.isBankOpen or (BankFrame and BankFrame.IsShown and BankFrame:IsShown())) then
+    if includeBank and (BS.isBankOpen or SafeIsFrameShown(BankFrame)) then
         local bankMap = {}
         local bankBags = { tonumber(BANK_CONTAINER) or -1 }
         local firstBankBag = maxBag + 1
@@ -797,6 +815,22 @@ function BS:ShowGoldLedgerWindow(viewOpt)
         subtitle:SetJustifyH("LEFT")
         if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
         f.subtitle = subtitle
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = subtitle,
+                onThemeChanged = function(frame)
+                    if SafeIsFrameShown(frame) and type(BS.RefreshGoldLedgerWindow) == "function" then
+                        pcall(BS.RefreshGoldLedgerWindow, BS)
+                    end
+                end,
+            })
+        end
 
         -- Top View Switcher + Filter Row (y = -56, zero overlap inside 780px width)
         local goldTabBtn = CreateFrame("Button", "WOWEngineLedgerGoldTabBtn", f, "UIPanelButtonTemplate")

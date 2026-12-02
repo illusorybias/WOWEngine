@@ -79,7 +79,12 @@ end
 function NS:CloseOtherMatrices(keepId)
     local keep = string.lower(tostring(keepId or ""))
     local function safeHide(f)
-        if type(f) == "table" and type(f.IsShown) == "function" and type(f.Hide) == "function" then
+        if type(f) ~= "table" then return end
+        if type(f.IsForbidden) == "function" then
+            local okF, forb = pcall(f.IsForbidden, f)
+            if okF and forb then return end
+        end
+        if type(f.IsShown) == "function" and type(f.Hide) == "function" then
             local ok, shown = pcall(f.IsShown, f)
             if ok and shown then
                 pcall(f.Hide, f)
@@ -124,6 +129,7 @@ function NS:CloseOtherMatrices(keepId)
     if keep ~= "perf" and keep ~= "performance" then
         safeHide(NS.PerformanceTracker and NS.PerformanceTracker.matrixFrame)
         safeHide(_G.WOWEnginePerfMatrixFrame)
+        safeHide(_G.WOWEnginePerfHUDManagerFrame)
     end
     if keep ~= "bag" then
         safeHide(NS.BagRouter and NS.BagRouter.matrixFrame)
@@ -140,13 +146,35 @@ function NS:CloseOtherMatrices(keepId)
     if keep ~= "hub" and keep ~= "matrices" then
         safeHide(_G.WOWEngineMatricesHubFrame)
     end
+    if keep ~= "statcaps" and keep ~= "bis" then
+        safeHide(NS.StatCapsUI and NS.StatCapsUI.frame)
+        safeHide(_G.WOWEngineStatCapsFrame)
+        safeHide(NS.StatCapsUI and NS.StatCapsUI.fullBisFrame)
+        safeHide(_G.WOWEngineFullBracketBisFrame)
+    end
+    if keep ~= "guide" then
+        safeHide(NS.GuideReferenceUI and NS.GuideReferenceUI.frame)
+        safeHide(_G.WOWEngineGuideReferenceFrame)
+    end
+    if keep ~= "onboarding" and keep ~= "setup" then
+        safeHide(NS.Onboarding and NS.Onboarding.frame)
+        safeHide(_G.WOWEngineOnboardingFrame)
+        safeHide(_G.WOWEngineCustomAdditionsFrame)
+        safeHide(_G.WOWEngineCustomExclusionsFrame)
+        safeHide(_G.WOWEngineComprehensionFrame)
+        safeHide(_G.WOWEngineRepConfigFrame)
+        safeHide(_G.WOWEngineSharedPriorityFrame)
+    end
     safeHide(_G.WOWEngineBagSourcesFrame)
     safeHide(_G.WOWEnginePerfGraphFrame)
+    safeHide(_G.WOWEngineMutedManagerFrame)
+    safeHide(_G.WOWEngineTrainerPinFrame)
+    safeHide(_G.WOWEngineManageAltsFrame)
+    safeHide(_G.WOWEngineWaveWizardFrame)
+    safeHide(_G.WOWEngineWaveProcessFrame)
     if keep ~= "wave" then
         local wf = (NS.WaveTracker and NS.WaveTracker.frame) or _G.WOWEngineWaveTrackerFrame
-        if wf and NS.WaveTracker and NS.WaveTracker.activeTab == "matrix" then
-            safeHide(wf)
-        end
+        safeHide(wf)
     end
     if NS and NS.VendorRecipeAlert and NS.VendorRecipeAlert.locDropdownMenu then
         safeHide(NS.VendorRecipeAlert.locDropdownMenu)
@@ -6014,6 +6042,17 @@ function PM:ShowBoEVendorPreview(rec)
         SafeSetMaxLines(sub, 1)
         pf.sub = sub
 
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(pf, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 42,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+            })
+        end
+
         -- 3D Model Viewport Container
         local modelBox = CreateFrame("Frame", nil, pf, template)
         modelBox:SetPoint("TOPLEFT", pf, "TOPLEFT", 14, -52)
@@ -6043,20 +6082,11 @@ function PM:ShowBoEVendorPreview(rec)
             model._lastX = 0
             if model.EnableMouse then model:EnableMouse(true) end
             if model.EnableMouseWheel then model:EnableMouseWheel(true) end
-            model:SetScript("OnMouseDown", function(self, btn)
-                if btn == "LeftButton" and type(GetCursorPosition) == "function" then
-                    self._dragging = true
-                    self._lastX = select(1, GetCursorPosition()) or 0
+            local function OnModelDragUpdate(self)
+                if not self._dragging or type(GetCursorPosition) ~= "function" then
+                    self:SetScript("OnUpdate", nil)
+                    return
                 end
-            end)
-            model:SetScript("OnMouseUp", function(self)
-                self._dragging = false
-            end)
-            model:SetScript("OnHide", function(self)
-                self._dragging = false
-            end)
-            model:SetScript("OnUpdate", function(self)
-                if not self._dragging or type(GetCursorPosition) ~= "function" then return end
                 local cx = select(1, GetCursorPosition()) or self._lastX
                 local dx = cx - (self._lastX or cx)
                 self._lastX = cx
@@ -6066,6 +6096,21 @@ function PM:ShowBoEVendorPreview(rec)
                         pcall(self.SetFacing, self, self._facing)
                     end
                 end
+            end
+            model:SetScript("OnMouseDown", function(self, btn)
+                if btn == "LeftButton" and type(GetCursorPosition) == "function" then
+                    self._dragging = true
+                    self._lastX = select(1, GetCursorPosition()) or 0
+                    self:SetScript("OnUpdate", OnModelDragUpdate)
+                end
+            end)
+            model:SetScript("OnMouseUp", function(self)
+                self._dragging = false
+                self:SetScript("OnUpdate", nil)
+            end)
+            model:SetScript("OnHide", function(self)
+                self._dragging = false
+                self:SetScript("OnUpdate", nil)
             end)
             model:SetScript("OnMouseWheel", function(self, delta)
                 ApplyVendorPreviewZoom(self, (delta or 0) * 0.12)

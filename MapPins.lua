@@ -1957,11 +1957,21 @@ function MP:RefreshWorldMapPins()
     end
 end
 
+local function SafeIsForbidden(obj)
+    if type(obj) ~= "table" then return true end
+    if type(obj.IsForbidden) == "function" then
+        local ok, forb = pcall(obj.IsForbidden, obj)
+        if ok and forb then return true end
+    end
+    return false
+end
+
 -- FU-043 / ERR-028 / ERR-030: Nil-safe top-right WorldMap header positioning & dynamic strata/level sync
 -- (Never buried behind fullscreen WorldMapFrame, never overlaps bottom-left/top map coordinates)
 local function PositionWorldMapPinsButton(btn)
-    if type(btn) ~= "table" or not WorldMapFrame then return end
-    local host = (type(WorldMapFrame.BorderFrame) == "table") and WorldMapFrame.BorderFrame or WorldMapFrame
+    if SafeIsForbidden(btn) or SafeIsForbidden(WorldMapFrame) then return end
+    local border = (type(WorldMapFrame.BorderFrame) == "table" and not SafeIsForbidden(WorldMapFrame.BorderFrame)) and WorldMapFrame.BorderFrame or nil
+    local host = border or WorldMapFrame
     if btn.GetParent and btn:GetParent() ~= host and btn.SetParent then
         pcall(btn.SetParent, btn, host)
     end
@@ -1975,19 +1985,19 @@ local function PositionWorldMapPinsButton(btn)
     if btn.SetFrameLevel then pcall(btn.SetFrameLevel, btn, baseLevel + 30) end
 
     btn:ClearAllPoints()
-    local border = WorldMapFrame.BorderFrame
-    local maxMin = (type(border) == "table") and border.MaximizeMinimizeFrame or nil
-    local closeB = (type(border) == "table" and border.CloseButton) or _G.WorldMapFrameCloseButton or nil
+    local maxMin = (border and type(border.MaximizeMinimizeFrame) == "table" and not SafeIsForbidden(border.MaximizeMinimizeFrame)) and border.MaximizeMinimizeFrame or nil
+    local closeB = (border and type(border.CloseButton) == "table" and not SafeIsForbidden(border.CloseButton) and border.CloseButton)
+        or (not SafeIsForbidden(_G.WorldMapFrameCloseButton) and _G.WorldMapFrameCloseButton) or nil
 
     local anchorTarget = nil
-    if type(maxMin) == "table" and maxMin.IsShown then
+    if maxMin and maxMin.IsShown then
         local okS, shown = pcall(maxMin.IsShown, maxMin)
         local okW, mw = pcall(maxMin.GetWidth, maxMin)
         if okS and shown and (not okW or (tonumber(mw) or 0) > 4) then
             anchorTarget = maxMin
         end
     end
-    if not anchorTarget and type(closeB) == "table" and closeB.IsShown then
+    if not anchorTarget and closeB and closeB.IsShown then
         local okS, shown = pcall(closeB.IsShown, closeB)
         if okS and shown then anchorTarget = closeB end
     end
@@ -2002,7 +2012,7 @@ end
 
 function MP:UpdateWorldMapButtonVisual()
     local btn = MP.worldToggleBtn
-    if type(btn) ~= "table" then return end
+    if SafeIsForbidden(btn) then return end
     local cfg = MP:GetConfig()
     local worldOn = cfg.showWorldPins == true
     local miniOn = cfg.showMinimapPins == true
@@ -2103,6 +2113,11 @@ function MP:AttachWorldMapProvider()
         end)
         MP.worldToggleBtn = btn
         MP:UpdateWorldMapButtonVisual()
+        if NS and NS.Theme and type(NS.Theme.RegisterListener) == "function" then
+            NS.Theme:RegisterListener("MapPinsWorldMapBtn", function()
+                MP:UpdateWorldMapButtonVisual()
+            end)
+        end
     else
         PositionWorldMapPinsButton(MP.worldToggleBtn)
         MP:UpdateWorldMapButtonVisual()
@@ -2552,21 +2567,26 @@ function MP:Init()
         local mmElapsed = 0
         local rangeElapsed = 0
         uf:SetScript("OnUpdate", function(_, dt)
+            local cfg = MP:GetConfig()
+            local needPins = (cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers)
+            local needHide = MP.minimapHasVisiblePins == true
+            local needRange = cfg.minimapRangeAnalysis == true
+            if not needPins and not needHide and not needRange then
+                return
+            end
             mmElapsed = mmElapsed + (dt or 0)
             if mmElapsed >= 0.18 then
                 mmElapsed = 0
-                local cfg = MP:GetConfig()
-                if cfg.showMinimapPins and (cfg.showVendors or cfg.showTrainers) then
+                if needPins then
                     pcall(MP.RefreshMinimapPins, MP)
-                elseif MP.minimapHasVisiblePins then
+                elseif needHide then
                     pcall(MP.HideMinimapPins, MP)
                 end
             end
-            rangeElapsed = rangeElapsed + (dt or 0)
-            if rangeElapsed >= 2.0 then
-                rangeElapsed = 0
-                local cfg = MP:GetConfig()
-                if cfg.minimapRangeAnalysis then
+            if needRange then
+                rangeElapsed = rangeElapsed + (dt or 0)
+                if rangeElapsed >= 2.0 then
+                    rangeElapsed = 0
                     pcall(MP.RunMinimapRangeScan, MP, false)
                 end
             end

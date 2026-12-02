@@ -1514,23 +1514,47 @@ function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItems)
     return captured
 end
 
--- Refresh open economy/resale matrices after a scan or capture (visual guidance only)
+local function SafeIsFrameShown(f)
+    if type(f) ~= "table" then return false end
+    if type(f.IsForbidden) == "function" then
+        local okF, forb = pcall(f.IsForbidden, f)
+        if okF and forb then return false end
+    end
+    if type(f.IsShown) == "function" then
+        local okS, shown = pcall(f.IsShown, f)
+        return okS and shown == true
+    end
+    return false
+end
+
+-- Refresh open economy/resale matrices after a scan or capture (visual guidance only; debounced for zero hot-event overhead)
+local ahNotifyPending = false
 local function NotifyEconomyMatricesOfAHUpdate()
     C.InvalidateAuctionHouseCaches()
-    if NS and NS.ProfessionMatrices then
-        local pm = NS.ProfessionMatrices
-        if pm.boeResaleFrame and pm.boeResaleFrame.IsShown and pm.boeResaleFrame:IsShown() and type(pm.RefreshBoEResaleMatrix) == "function" then
-            pcall(pm.RefreshBoEResaleMatrix, pm)
+    if ahNotifyPending then return end
+    ahNotifyPending = true
+    local function doNotify()
+        ahNotifyPending = false
+        if NS and NS.ProfessionMatrices then
+            local pm = NS.ProfessionMatrices
+            if SafeIsFrameShown(pm.boeResaleFrame) and type(pm.RefreshBoEResaleMatrix) == "function" then
+                pcall(pm.RefreshBoEResaleMatrix, pm)
+            end
+            if SafeIsFrameShown(pm.matsProfitFrame) and type(pm.RefreshMatsProfitMatrix) == "function" then
+                pcall(pm.RefreshMatsProfitMatrix, pm)
+            end
         end
-        if pm.matsProfitFrame and pm.matsProfitFrame.IsShown and pm.matsProfitFrame:IsShown() and type(pm.RefreshMatsProfitMatrix) == "function" then
-            pcall(pm.RefreshMatsProfitMatrix, pm)
+        if NS and NS.BankSorter then
+            local bs = NS.BankSorter
+            if SafeIsFrameShown(bs.ledgerFrame) and bs.ledgerView == "profit" and type(bs.RefreshGoldLedgerWindow) == "function" then
+                pcall(bs.RefreshGoldLedgerWindow, bs)
+            end
         end
     end
-    if NS and NS.BankSorter then
-        local bs = NS.BankSorter
-        if bs.ledgerFrame and bs.ledgerFrame.IsShown and bs.ledgerFrame:IsShown() and bs.ledgerView == "profit" and type(bs.RefreshGoldLedgerWindow) == "function" then
-            pcall(bs.RefreshGoldLedgerWindow, bs)
-        end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.25, doNotify)
+    else
+        doNotify()
     end
 end
 
@@ -1589,7 +1613,16 @@ ahHubEvFrame:SetScript("OnEvent", function(_, event)
         C._lastOpenedAHHub = hubKey
         pcall(C.CaptureActiveAHHubSnapshot, hubKey, nil)
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
-        if (now - lastPassiveAHCapture) >= 2 then
+        -- Skip mid-full-scan bulk dumps (>500 items on list) to guarantee zero hot-event overhead;
+        -- Auctionator ScanComplete & AUCTION_HOUSE_CLOSED perform the clean post-scan snapshot capture.
+        local isBulkDump = false
+        if type(GetNumAuctionItems) == "function" then
+            local okN, numBatch = pcall(GetNumAuctionItems, "list")
+            if okN and type(numBatch) == "number" and numBatch > 500 then
+                isBulkDump = true
+            end
+        end
+        if (not isBulkDump) and (now - lastPassiveAHCapture) >= 2 then
             lastPassiveAHCapture = now
             local hubKey = C._lastOpenedAHHub or C.DetectCurrentAHHub()
             pcall(C.CaptureActiveAHHubSnapshot, hubKey, nil)

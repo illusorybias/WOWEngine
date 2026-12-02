@@ -3119,6 +3119,9 @@ function OB:SetStep(stepNum)
 end
 
 function OB:Show(stepNum)
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("onboarding")
+    end
     local f = OB:BuildFrame()
     if stepNum then
         OB.currentStep = stepNum

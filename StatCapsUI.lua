@@ -2800,6 +2800,9 @@ function SC:Toggle()
     if f:IsShown() then
         f:Hide()
     else
+        if NS and type(NS.CloseOtherMatrices) == "function" then
+            NS:CloseOtherMatrices("statcaps")
+        end
         if _G.CharacterFrame and _G.CharacterFrame:IsShown() then
             f:ClearAllPoints()
             f:SetPoint("TOPLEFT", _G.CharacterFrame, "TOPRIGHT", 6, -12)
