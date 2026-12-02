@@ -200,6 +200,21 @@ function SP:Init()
         "Prints a single-line chat status on login/reload showing the loaded TOC version and Interface (e.g., WOWEngine <TOC Version> loaded (Interface 16001)). Also toggleable via /he version on|off.")
     cbLoginMsg:SetPoint("TOPLEFT", cbPrompt, "BOTTOMLEFT", 0, -2)
 
+    local cbSleepBagOff = CreateOptCheckbox(panel, "Disable Lv20+ Sleeping Bag Tracker on this character",
+        function()
+            if NS.WaveTracker and type(NS.WaveTracker.IsSleepingBagDisabled) == "function" then
+                return NS.WaveTracker:IsSleepingBagDisabled()
+            end
+            return false
+        end,
+        function(v)
+            if NS.WaveTracker and type(NS.WaveTracker.SetSleepingBagDisabled) == "function" then
+                NS.WaveTracker:SetSleepingBagDisabled(v)
+            end
+        end,
+        "Per-character toggle (persists across /reload). The tracker also automatically hides whenever this character already owns a Sleeping Bag.")
+    cbSleepBagOff:SetPoint("TOPLEFT", cbLoginMsg, "BOTTOMLEFT", 0, -2)
+
     local cbWorldPins = CreateOptCheckbox(panel, "World Map Vendor & Trainer Pins",
         function() return NS.MapPins and NS.MapPins:GetConfig().showWorldPins end,
         function(v)
@@ -213,7 +228,7 @@ function SP:Init()
             end
         end,
         "Displays Recipe Vendors and Profession Trainers on the World Map (defaults to OFF until enabled here or via /he pins).")
-    cbWorldPins:SetPoint("TOPLEFT", cbLoginMsg, "BOTTOMLEFT", 0, -2)
+    cbWorldPins:SetPoint("TOPLEFT", cbSleepBagOff, "BOTTOMLEFT", 0, -2)
 
     local cbMiniPins = CreateOptCheckbox(panel, "Minimap Vendor & Trainer Pins",
         function() return NS.MapPins and NS.MapPins:GetConfig().showMinimapPins end,
@@ -376,6 +391,7 @@ function SP:Init()
         cbDock:Refresh()
         cbPrompt:Refresh()
         cbLoginMsg:Refresh()
+        cbSleepBagOff:Refresh()
         cbWorldPins:Refresh()
         cbMiniPins:Refresh()
         cbRangeScan:Refresh()

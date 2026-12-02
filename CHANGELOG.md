@@ -1,2 +1,2 @@
-### v1.60.14-beta.13
-- Fixed underlying `X` close button bleed-through when opening matrices (`ERR-029`), restored a non-overlapping `WOWEngine...` map menu launcher (`ERR-030`), wired column header sorting (`ERR-031`), and improved 3D vendor model loading (`ERR-030` / `FU-046`).
+### v1.60.14-beta.14
+- Added a per-character custom exclusion item section (`FU-047`) and a level 20+ sleeping bag tracker & navigation (`FU-048`) with per-character disable and automatic hiding for characters who already have a sleeping bag.

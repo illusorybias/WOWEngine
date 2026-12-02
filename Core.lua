@@ -246,6 +246,14 @@ function NS:EnsureDB()
     WOWEngineDB.customRulesByRealm[realm] = WOWEngineDB.customRulesByRealm[realm] or {}
     WOWEngineDB.customRulesByRealm[realm][faction] = WOWEngineDB.customRulesByRealm[realm][faction] or {}
 
+    WOWEngineDB.customExclusionsByRealm = WOWEngineDB.customExclusionsByRealm or {}
+    WOWEngineDB.customExclusionsByRealm[realm] = WOWEngineDB.customExclusionsByRealm[realm] or {}
+    WOWEngineDB.customExclusionsByRealm[realm][faction] = WOWEngineDB.customExclusionsByRealm[realm][faction] or {}
+
+    WOWEngineDB.sleepingBagByRealm = WOWEngineDB.sleepingBagByRealm or {}
+    WOWEngineDB.sleepingBagByRealm[realm] = WOWEngineDB.sleepingBagByRealm[realm] or {}
+    WOWEngineDB.sleepingBagByRealm[realm][faction] = WOWEngineDB.sleepingBagByRealm[realm][faction] or {}
+
     WOWEngineDB.manualCatsByRealm[realm] = WOWEngineDB.manualCatsByRealm[realm] or {}
     WOWEngineDB.manualCatsByRealm[realm][faction] = WOWEngineDB.manualCatsByRealm[realm][faction] or {}
 
@@ -317,6 +325,21 @@ function NS:GetCustomRules()
     NS:EnsureDB()
     local realm, faction = NS:GetContextKeys()
     return WOWEngineDB.customRulesByRealm[realm][faction]
+end
+
+-- FU-047: Per-character custom item exclusions: { [charName] = { { keyword = "...", itemID = 1234 }, ... } }
+function NS:GetCustomExclusions()
+    NS:EnsureDB()
+    local realm, faction = NS:GetContextKeys()
+    return WOWEngineDB.customExclusionsByRealm[realm][faction]
+end
+
+-- FU-048: Per-character Sleeping Bag tracker & ownership cache:
+-- { [charName] = { owned = bool, ownedSource = str, disabled = bool, stepIndex = int, updatedAt = ts } }
+function NS:GetSleepingBagDB()
+    NS:EnsureDB()
+    local realm, faction = NS:GetContextKeys()
+    return WOWEngineDB.sleepingBagByRealm[realm][faction]
 end
 
 function NS:GetManualFlags()

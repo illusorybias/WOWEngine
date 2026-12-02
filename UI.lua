@@ -58,6 +58,8 @@ local function PrintHelp()
     NS:Print("|cffffd100/he diag|r - Print live WoW Forever, Altoholic & Mastercraft diagnostic check")
     NS:Print("|cffffd100/he version|r [on|off] - Show loaded TOC version or toggle login/reload chat status line")
     NS:Print("|cffffd100/he wave|r (or |cffffd100/he questie|r) - Open Questie Checklist & Wave Gate Sync")
+    NS:Print("|cffffd100/he sleep|r [on|off|pin|status] - Lv20+ Sleeping Bag Tracker & navigation (auto-hides when owned)")
+    NS:Print("|cffffd100/he exclusions|r - Open Per-Character Custom Item Exclusions editor (also in Step 4)")
     NS:Print("|cffffd100/he trainer [prof|all]|r - Show WoW Forever faction profession trainer coordinates")
     NS:Print("|cffffd100/he dock|r - Toggle or re-snap WOWEngine heading onto Questie quest list")
     NS:Print("|cffffd100/he snooze [mins]|r - Snooze Wave Gate alert on this character")
@@ -189,6 +191,14 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "custom" then
             if NS.Onboarding and NS.Onboarding.OpenCustomAdditionsPopup then
                 NS.Onboarding:OpenCustomAdditionsPopup()
+            end
+        elseif cmd == "exclusions" or cmd == "exclude" or cmd == "customexclusions" then
+            if NS.Onboarding and NS.Onboarding.OpenCustomExclusionsPopup then
+                NS.Onboarding:OpenCustomExclusionsPopup()
+            end
+        elseif cmd == "sleep" or cmd == "sleepingbag" or cmd == "sleepbag" then
+            if NS.WaveTracker and NS.WaveTracker.HandleSleepingBagSlash then
+                NS.WaveTracker:HandleSleepingBagSlash(rest)
             end
         elseif cmd == "mode" then
             if WOWEngineDB.multiAltMode == "roundrobin" then
@@ -1888,6 +1898,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                 end
             end },
             { label = "Wave Setup Wizard",      fn = function() if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end end },
+            { label = "Sleeping Bag (Lv20+)",   fn = function() if NS.WaveTracker and NS.WaveTracker.HandleSleepingBagSlash then NS.WaveTracker:HandleSleepingBagSlash("") end end },
             { label = "Stat Caps & Targets",    fn = function() if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end end },
             { label = "Manage Wave Alts",       fn = function() if NS.WaveTracker and NS.WaveTracker.OpenManageAltsPopup then NS.WaveTracker:OpenManageAltsPopup() end end },
             { label = "Stage Mail / Sort Bags", fn = function()

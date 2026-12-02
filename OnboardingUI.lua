@@ -175,11 +175,22 @@ end
 -- ==========================================
 OB.customPage = 1
 OB.pendingCustomItemID = nil
+OB.exclFrame = nil
+OB.exclAltIndex = 1
+OB.exclPage = 1
+OB.pendingExclItemID = nil
 OB.itemHooksInstalled = false
 
 function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
-    local cf = OB.customFrame
-    if not cf or not cf:IsShown() then return false end
+    local targetFrame = nil
+    local isExcl = false
+    if OB.exclFrame and OB.exclFrame:IsShown() then
+        targetFrame = OB.exclFrame
+        isExcl = true
+    elseif OB.customFrame and OB.customFrame:IsShown() then
+        targetFrame = OB.customFrame
+    end
+    if not targetFrame then return false end
 
     local name = nil
     if itemLink then
@@ -192,11 +203,18 @@ function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
     end
     if not name or name == "" then return false end
 
-    cf.editBox:SetText(name)
-    cf.editBox:HighlightText(0, 0)
-    OB.pendingCustomItemID = tonumber(itemID)
-    if cf.statusHint then
-        cf.statusHint:SetText("|cff00ff00Captured:|r |cffffd100" .. name .. "|r — click |cff00aeff+ Add|r (or press Enter) to save.")
+    targetFrame.editBox:SetText(name)
+    targetFrame.editBox:HighlightText(0, 0)
+    if isExcl then
+        OB.pendingExclItemID = tonumber(itemID)
+        if targetFrame.statusHint then
+            targetFrame.statusHint:SetText("|cff00ff00Captured:|r |cffffd100" .. name .. "|r — click |cfff5a623+ Exclude|r (or press Enter) to save for this character.")
+        end
+    else
+        OB.pendingCustomItemID = tonumber(itemID)
+        if targetFrame.statusHint then
+            targetFrame.statusHint:SetText("|cff00ff00Captured:|r |cffffd100" .. name .. "|r — click |cff00aeff+ Add|r (or press Enter) to save.")
+        end
     end
     if clearCursorAfter and ClearCursor then
         ClearCursor()
@@ -204,15 +222,19 @@ function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
     return true
 end
 
+local function IsAnyCustomItemPopupShown()
+    return (OB.customFrame and OB.customFrame:IsShown()) or (OB.exclFrame and OB.exclFrame:IsShown())
+end
+
 function OB:InstallItemClickHooks()
     if OB.itemHooksInstalled then return end
     OB.itemHooksInstalled = true
 
-    -- 1. Left-Clicking an item in bags/bank (triggers CURSOR_CHANGED while Custom Additions is open)
+    -- 1. Left-Clicking an item in bags/bank (triggers CURSOR_CHANGED while Custom Additions or Custom Exclusions is open)
     local cursorWatch = CreateFrame("Frame")
     cursorWatch:RegisterEvent("CURSOR_CHANGED")
     cursorWatch:SetScript("OnEvent", function()
-        if not (OB.customFrame and OB.customFrame:IsShown()) then return end
+        if not IsAnyCustomItemPopupShown() then return end
         if not GetCursorInfo then return end
         local infoType, itemID, itemLink = GetCursorInfo()
         if infoType == "item" then
@@ -223,7 +245,7 @@ function OB:InstallItemClickHooks()
     -- 2. Shift-Clicking an item in bags/bank/chat/professions/Auctionator/Mastercraft
     if ChatEdit_InsertLink then
         hooksecurefunc("ChatEdit_InsertLink", function(link)
-            if not (OB.customFrame and OB.customFrame:IsShown()) then return end
+            if not IsAnyCustomItemPopupShown() then return end
             -- Only capture if the user isn't actively typing in chat
             if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then return end
             if link and string.find(tostring(link), "Hitem:") then
@@ -234,7 +256,7 @@ function OB:InstallItemClickHooks()
 
     if HandleModifiedItemClick then
         hooksecurefunc("HandleModifiedItemClick", function(link)
-            if not (OB.customFrame and OB.customFrame:IsShown()) then return end
+            if not IsAnyCustomItemPopupShown() then return end
             if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then return end
             if link and string.find(tostring(link), "Hitem:") then
                 OB:PopulateCustomFromItem(link, nil, false)
@@ -452,6 +474,10 @@ function OB:OpenCustomAdditionsPopup()
         end
     end
 
+    if OB.exclFrame and OB.exclFrame:IsShown() then
+        OB.exclFrame:Hide()
+    end
+
     OB:RefreshCustomPopup()
     OB.customFrame:Show()
     OB.customFrame:Raise()
@@ -506,6 +532,309 @@ function OB:RefreshCustomPopup()
     end
     if cf.pageTxt then
         cf.pageTxt:SetText(string.format("Page %d/%d (%d total)", OB.customPage, totalPages, #custom))
+    end
+end
+
+-- ==========================================
+-- FU-047 POPUP: PER-CHARACTER CUSTOM ITEM EXCLUSIONS (WITH CLICK/SHIFT-CLICK/DRAG-DROP)
+-- ==========================================
+function OB:OpenCustomExclusionsPopup(charNameOpt)
+    OB:InstallItemClickHooks()
+
+    if not OB.exclFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local ef = CreateFrame("Frame", "WOWEngineCustomExclusionsFrame", UIParent, template)
+        ef:SetSize(465, 375)
+        ef:SetPoint("CENTER", UIParent, "CENTER", 45, 10)
+        ef:SetFrameStrata("DIALOG")
+        ef:SetFrameLevel(132)
+        ef:SetClampedToScreen(true)
+        ef:SetMovable(true)
+        ef:EnableMouse(true)
+        ef:RegisterForDrag("LeftButton")
+        ef:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        ef:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBlizzardBlueBackdrop(ef, 0.98)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineCustomExclusionsFrame")
+        end
+
+        local title = ef:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 14, -12)
+        title:SetText("|cff00aeffCustom Character Exclusions|r |cfff5a623(Keep on Char)|r")
+
+        local closeBtn = CreateFrame("Button", nil, ef, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() ef:Hide() end)
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(ef, { kind = "window", closeBtn = closeBtn, titleFS = title })
+        end
+
+        local desc = ef:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+        desc:SetWidth(430)
+        desc:SetJustifyH("LEFT")
+        desc:SetText("Items added here will |cffffd100NEVER|r be staged or mailed away from the selected character. Click, Shift-Click, drag an item onto the box, or type a keyword.")
+
+        local altLbl = ef:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        altLbl:SetPoint("TOPLEFT", 14, -78)
+        altLbl:SetText("Character:")
+
+        local function StepExclAlt(delta)
+            local list = NS.Roster:GetSortedVerifiedList()
+            if #list == 0 then return end
+            OB.exclAltIndex = ((OB.exclAltIndex - 1 + (delta or 1)) % #list) + 1
+            OB.exclPage = 1
+            OB:RefreshCustomExclusionsPopup()
+        end
+
+        local altPrevBtn = CreateActionButton(ef, 22, 22, "<", function() StepExclAlt(-1) end)
+        altPrevBtn:SetPoint("LEFT", altLbl, "RIGHT", 10, 0)
+        ef.altPrevBtn = altPrevBtn
+
+        local altBtn = CreateActionButton(ef, 255, 22, "Select Character", function() StepExclAlt(1) end)
+        altBtn:SetPoint("LEFT", altPrevBtn, "RIGHT", 3, 0)
+        ef.altBtn = altBtn
+
+        local altNextBtn = CreateActionButton(ef, 22, 22, ">", function() StepExclAlt(1) end)
+        altNextBtn:SetPoint("LEFT", altBtn, "RIGHT", 3, 0)
+        ef.altNextBtn = altNextBtn
+
+        local kwLbl = ef:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        kwLbl:SetPoint("TOPLEFT", 14, -110)
+        kwLbl:SetText("Exclude Item:")
+
+        local editBox = CreateFrame("EditBox", "WOWEngineCustomExclusionBox", ef, "InputBoxTemplate")
+        editBox:SetSize(210, 22)
+        editBox:SetPoint("LEFT", kwLbl, "RIGHT", 12, 0)
+        editBox:SetAutoFocus(false)
+        editBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        editBox:SetScript("OnTextChanged", function(self, userInput)
+            if userInput then
+                OB.pendingExclItemID = nil
+            end
+        end)
+
+        local function HandleExclDrop()
+            if GetCursorInfo then
+                local infoType, itemID, itemLink = GetCursorInfo()
+                if infoType == "item" then
+                    OB:PopulateCustomFromItem(itemLink, itemID, true)
+                end
+            end
+        end
+        editBox:SetScript("OnReceiveDrag", HandleExclDrop)
+        editBox:HookScript("OnMouseDown", HandleExclDrop)
+        ef.editBox = editBox
+
+        local function DoAddExclusion()
+            local list = NS.Roster:GetSortedVerifiedList()
+            local target = nil
+            if #list > 0 then
+                if OB.exclAltIndex > #list or OB.exclAltIndex < 1 then OB.exclAltIndex = 1 end
+                target = list[OB.exclAltIndex] and list[OB.exclAltIndex].name or nil
+            end
+            target = target or (C and C.GetPlayerName and C.GetPlayerName())
+            if not target or target == "" then
+                NS:Print("|cffff9900Scan characters in Step 1 first.|r")
+                return
+            end
+            local rawKw = ef.editBox:GetText() or ""
+            local cleanKw = (C and C.ResolveCleanItemName and C.ResolveCleanItemName(rawKw)) or C.ExtractItemName(rawKw)
+            if not cleanKw or cleanKw == "" then
+                NS:Print("|cffff9900Click/drag an item from your bags or type a keyword first|r (e.g. Healing Potion).")
+                return
+            end
+            local ok, resChar, savedKw = NS.Roster:AddCustomExclusion(cleanKw, target, OB.pendingExclItemID)
+            if ok then
+                ef.editBox:SetText("")
+                ef.editBox:ClearFocus()
+                OB.pendingExclItemID = nil
+                if ef.statusHint then
+                    ef.statusHint:SetText("|cff00ff00Excluded for " .. tostring(resChar) .. ":|r '" .. tostring(savedKw) .. "' (persisted across /reload)")
+                end
+                NS:Print("Added custom exclusion for |cffffd100" .. tostring(resChar) .. "|r: '|cff00ff00" .. tostring(savedKw) .. "|r'")
+                OB:RefreshCustomExclusionsPopup()
+                OB:RefreshCurrentStep()
+            end
+        end
+
+        editBox:SetScript("OnEnterPressed", function()
+            DoAddExclusion()
+        end)
+
+        local addBtn = CreateActionButton(ef, 78, 22, "+ Exclude", DoAddExclusion)
+        addBtn:SetPoint("LEFT", editBox, "RIGHT", 8, 0)
+
+        local statusHint = ef:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        statusHint:SetPoint("TOPLEFT", 14, -136)
+        statusHint:SetWidth(435)
+        statusHint:SetJustifyH("LEFT")
+        statusHint:SetText("|cffaaaaaaTip: Open your bags and click, Shift-Click, or drag any item to exclude it for this character.|r")
+        ef.statusHint = statusHint
+
+        local listHeader = ef:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        listHeader:SetPoint("TOPLEFT", 14, -160)
+        listHeader:SetText("Excluded Items for Selected Character:")
+        ef.listHeader = listHeader
+
+        ef.entryRows = {}
+        for i = 1, 7 do
+            local rowY = -182 - (i - 1) * 22
+            local rowTxt = ef:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rowTxt:SetPoint("TOPLEFT", 16, rowY - 3)
+            rowTxt:SetWidth(365)
+            rowTxt:SetJustifyH("LEFT")
+
+            local delBtn = CreateActionButton(ef, 58, 18, "Remove", function()
+                local list = NS.Roster:GetSortedVerifiedList()
+                local target = (list[OB.exclAltIndex] and list[OB.exclAltIndex].name) or (C and C.GetPlayerName and C.GetPlayerName())
+                local realIdx = ((OB.exclPage - 1) * 7) + i
+                if target then
+                    NS.Roster:RemoveCustomExclusionByIndex(target, realIdx)
+                end
+                OB:RefreshCustomExclusionsPopup()
+                OB:RefreshCurrentStep()
+            end)
+            delBtn:SetPoint("TOPRIGHT", -14, rowY)
+
+            ef.entryRows[i] = { txt = rowTxt, delBtn = delBtn }
+        end
+
+        local prevPageBtn = CreateActionButton(ef, 60, 22, "< Prev", function()
+            if OB.exclPage > 1 then
+                OB.exclPage = OB.exclPage - 1
+                OB:RefreshCustomExclusionsPopup()
+            end
+        end)
+        prevPageBtn:SetPoint("BOTTOMLEFT", 14, 10)
+        ef.prevPageBtn = prevPageBtn
+
+        local nextPageBtn = CreateActionButton(ef, 60, 22, "Next >", function()
+            local list = NS.Roster:GetSortedVerifiedList()
+            local target = (list[OB.exclAltIndex] and list[OB.exclAltIndex].name) or (C and C.GetPlayerName and C.GetPlayerName())
+            local excl = NS.Roster:GetCustomExclusionsForChar(target)
+            local totalPages = math.max(1, math.ceil(#excl / 7))
+            if OB.exclPage < totalPages then
+                OB.exclPage = OB.exclPage + 1
+                OB:RefreshCustomExclusionsPopup()
+            end
+        end)
+        nextPageBtn:SetPoint("LEFT", prevPageBtn, "RIGHT", 6, 0)
+        ef.nextPageBtn = nextPageBtn
+
+        local pageTxt = ef:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        pageTxt:SetPoint("LEFT", nextPageBtn, "RIGHT", 10, 0)
+        ef.pageTxt = pageTxt
+
+        local doneBtn = CreateActionButton(ef, 72, 24, "Done", function()
+            ef:Hide()
+        end)
+        doneBtn:SetPoint("BOTTOMRIGHT", -14, 10)
+
+        local testBagsBtn = CreateActionButton(ef, 86, 24, "Test Bags", function()
+            local list = NS.Roster:GetSortedVerifiedList()
+            local target = (list[OB.exclAltIndex] and list[OB.exclAltIndex].name) or (C and C.GetPlayerName and C.GetPlayerName())
+            if NS.MailRouter and NS.MailRouter.DiagnoseCustomExclusions then
+                NS.MailRouter:DiagnoseCustomExclusions(target)
+            end
+        end)
+        testBagsBtn:SetPoint("RIGHT", doneBtn, "LEFT", -6, 0)
+
+        OB.exclFrame = ef
+    end
+
+    -- Sync character selector to requested charName or Step 4's currently selected character
+    local list = NS.Roster:GetSortedVerifiedList()
+    if #list > 0 then
+        local desired = charNameOpt
+        if (not desired or desired == "") and list[OB.step3CharIndex] then
+            desired = list[OB.step3CharIndex].name
+        end
+        local matchedIdx = nil
+        if desired and desired ~= "" then
+            for i, info in ipairs(list) do
+                if C.IsSameCharacter(info.name, desired) then
+                    matchedIdx = i
+                    break
+                end
+            end
+        end
+        if matchedIdx then
+            OB.exclAltIndex = matchedIdx
+        elseif OB.exclAltIndex < 1 or OB.exclAltIndex > #list then
+            OB.exclAltIndex = 1
+        end
+    end
+    OB.exclPage = 1
+
+    if OB.customFrame and OB.customFrame:IsShown() then
+        OB.customFrame:Hide()
+    end
+
+    OB:RefreshCustomExclusionsPopup()
+    OB.exclFrame:Show()
+    OB.exclFrame:Raise()
+end
+
+function OB:RefreshCustomExclusionsPopup()
+    local ef = OB.exclFrame
+    if not ef then return end
+
+    local list = NS.Roster:GetSortedVerifiedList()
+    local targetName = nil
+    if #list > 0 then
+        if OB.exclAltIndex < 1 or OB.exclAltIndex > #list then
+            OB.exclAltIndex = 1
+        end
+        targetName = list[OB.exclAltIndex].name
+        local tag = C.IsCurrentPlayer(targetName) and " (You)" or ""
+        ef.altBtn:SetText("|cff00ff00" .. targetName .. "|r" .. tag)
+    else
+        targetName = C and C.GetPlayerName and C.GetPlayerName() or nil
+        ef.altBtn:SetText(targetName and ("|cff00ff00" .. targetName .. "|r (You)") or "|cffaaaaaaNo characters scanned|r")
+    end
+
+    if ef.listHeader then
+        ef.listHeader:SetText("Excluded Items for |cffffd100" .. tostring(targetName or "Character") .. "|r:")
+    end
+
+    local excl = NS.Roster:GetCustomExclusionsForChar(targetName)
+    local perPage = 7
+    local totalPages = math.max(1, math.ceil(#excl / perPage))
+    if OB.exclPage > totalPages then OB.exclPage = totalPages end
+    if OB.exclPage < 1 then OB.exclPage = 1 end
+
+    for i = 1, perPage do
+        local row = ef.entryRows[i]
+        local realIdx = ((OB.exclPage - 1) * perPage) + i
+        local entry = excl[realIdx]
+        if entry then
+            local idTag = entry.itemID and (" |cff888888(#" .. tostring(entry.itemID) .. ")|r") or ""
+            row.txt:SetText(string.format("%d. '|cffffd100%s|r'%s — |cfff5a623Keep on %s|r",
+                realIdx, tostring(entry.keyword or "?"), idTag, tostring(targetName or "Char")))
+            row.txt:Show()
+            row.delBtn:Show()
+        else
+            if i == 1 and #excl == 0 then
+                row.txt:SetText("|cff888888No excluded items for this character yet. Click an item or type above.|r")
+                row.txt:Show()
+            else
+                row.txt:Hide()
+            end
+            row.delBtn:Hide()
+        end
+    end
+
+    if ef.prevPageBtn then
+        if OB.exclPage > 1 then ef.prevPageBtn:Enable() else ef.prevPageBtn:Disable() end
+    end
+    if ef.nextPageBtn then
+        if OB.exclPage < totalPages then ef.nextPageBtn:Enable() else ef.nextPageBtn:Disable() end
+    end
+    if ef.pageTxt then
+        ef.pageTxt:SetText(string.format("Page %d/%d (%d total)", OB.exclPage, totalPages, #excl))
     end
 end
 
@@ -1208,9 +1537,27 @@ function OB:BuildFrame()
     -- Mastercraft Guidance & Shared Alts Summary Box
     local mcTxt = p3:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     mcTxt:SetPoint("TOPLEFT", 14, -258)
-    mcTxt:SetWidth(478)
+    mcTxt:SetWidth(560)
     mcTxt:SetJustifyH("LEFT")
     p3.mcTxt = mcTxt
+
+    -- FU-047: Per-Character Custom Exclusions Section (inline summary + editor button, zero overlap)
+    local p3ExclBtn = CreateActionButton(p3, 175, 22, "Custom Exclusions (0)...", function()
+        local list = NS.Roster:GetSortedVerifiedList()
+        local info = list[OB.step3CharIndex]
+        OB:OpenCustomExclusionsPopup(info and info.name or nil)
+    end)
+    p3ExclBtn:SetPoint("BOTTOMRIGHT", -14, 38)
+    p3.exclBtn = p3ExclBtn
+
+    local p3ExclSummary = p3:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    p3ExclSummary:SetPoint("LEFT", p3, "BOTTOMLEFT", 14, 49)
+    p3ExclSummary:SetPoint("RIGHT", p3ExclBtn, "LEFT", -10, 0)
+    p3ExclSummary:SetJustifyH("LEFT")
+    if p3ExclSummary.SetWordWrap then p3ExclSummary:SetWordWrap(false) end
+    if p3ExclSummary.SetMaxLines then p3ExclSummary:SetMaxLines(1) end
+    p3ExclSummary:SetText("|cfff5a623Custom Exclusions:|r |cff888888None for this character|r")
+    p3.exclSummaryTxt = p3ExclSummary
 
     -- Bottom Action Buttons
     local p3McBtn = CreateActionButton(p3, 175, 22, "Mastercraft: Leveling Use", function()
@@ -1887,6 +2234,26 @@ function OB:RefreshCurrentStep()
 
         local customCount = #NS:GetCustomRules()
         p3.customBtn:SetText(string.format("Custom Additions (%d)...", customCount))
+
+        -- FU-047: Refresh per-character Custom Exclusions count & inline preview
+        local selChar = (list and list[OB.step3CharIndex] and list[OB.step3CharIndex].name) or (C and C.GetPlayerName and C.GetPlayerName())
+        local charExcl = (NS.Roster and NS.Roster.GetCustomExclusionsForChar) and NS.Roster:GetCustomExclusionsForChar(selChar) or {}
+        if p3.exclBtn then
+            p3.exclBtn:SetText(string.format("Custom Exclusions (%d)...", #charExcl))
+        end
+        if p3.exclSummaryTxt then
+            if #charExcl == 0 then
+                p3.exclSummaryTxt:SetText(string.format("|cfff5a623Exclusions (%s):|r |cff888888None (items route normally)|r", tostring(selChar or "Char")))
+            else
+                local preview = {}
+                for i = 1, math.min(3, #charExcl) do
+                    table.insert(preview, tostring(charExcl[i].keyword or "?"))
+                end
+                local extra = (#charExcl > 3) and (" (+" .. tostring(#charExcl - 3) .. ")") or ""
+                p3.exclSummaryTxt:SetText(string.format("|cfff5a623Exclusions (%s):|r |cffffffff%s%s|r",
+                    tostring(selChar or "Char"), table.concat(preview, ", "), extra))
+            end
+        end
 
     elseif OB.currentStep == 5 then
         local p4 = OB.stepPanels[5]

@@ -223,6 +223,129 @@ function R:FindCustomTargetsForItem(itemName, itemID)
     return eligible, isSelfAssigned, matchedKeyword
 end
 
+-- ============================================================
+-- FU-047: PER-CHARACTER CUSTOM ITEM EXCLUSIONS
+-- Items listed for a character are never staged or routed away from that character.
+-- Persists in WOWEngineDB.customExclusionsByRealm[realm][faction][charName] across /reload.
+-- ============================================================
+local function ResolveExclusionCharKey(charName)
+    local raw = charName
+    if not raw or raw == "" then
+        raw = C and C.GetPlayerName and C.GetPlayerName() or nil
+    end
+    if not raw or raw == "" then return nil end
+    local exact = R:FindVerifiedName(raw) or (C and C.StripLocalRealm and C.StripLocalRealm(raw)) or tostring(raw)
+    return exact
+end
+
+function R:GetCustomExclusionsForChar(charName)
+    local exact = ResolveExclusionCharKey(charName)
+    if not exact then return {} end
+    local exclDB = NS and NS.GetCustomExclusions and NS:GetCustomExclusions() or {}
+    if type(exclDB[exact]) == "table" then
+        return exclDB[exact]
+    end
+    local exactLow = string.lower(exact)
+    for k, list in pairs(exclDB) do
+        if type(k) == "string" and string.lower(k) == exactLow and type(list) == "table" then
+            if k ~= exact then
+                exclDB[exact] = list
+                exclDB[k] = nil
+            end
+            return exclDB[exact]
+        end
+    end
+    return {}
+end
+
+function R:GetCustomExclusionCount(charName)
+    local list = R:GetCustomExclusionsForChar(charName)
+    return type(list) == "table" and #list or 0
+end
+
+function R:AddCustomExclusion(keyword, charName, itemID)
+    local cleanKw = (C and C.ResolveCleanItemName and C.ResolveCleanItemName(keyword))
+        or (C and C.ExtractItemName and C.ExtractItemName(keyword))
+        or tostring(keyword or "")
+    cleanKw = (C and C.Trim and C.Trim(cleanKw)) or cleanKw
+    local numID = tonumber(itemID)
+    if (not cleanKw or cleanKw == "") and numID then
+        local fetched = C and C.GetItemInfo and C.GetItemInfo(numID) or nil
+        cleanKw = (C and C.ExtractItemName and C.ExtractItemName(fetched)) or ("Item #" .. tostring(numID))
+    end
+    if not cleanKw or cleanKw == "" then return false, "empty keyword" end
+
+    local exact = ResolveExclusionCharKey(charName)
+    if not exact then return false, "unverified character" end
+
+    local exclDB = NS:GetCustomExclusions()
+    local list = R:GetCustomExclusionsForChar(exact)
+    if exclDB[exact] ~= list then
+        exclDB[exact] = list
+    end
+
+    local kwLow = string.lower(cleanKw)
+    for _, entry in ipairs(list) do
+        if type(entry) == "table" then
+            local exKw = string.lower((C and C.ExtractItemName and C.ExtractItemName(entry.keyword)) or tostring(entry.keyword or ""))
+            local sameID = numID and entry.itemID and tonumber(entry.itemID) == numID
+            if exKw == kwLow or sameID then
+                if numID and not entry.itemID then
+                    entry.itemID = numID
+                end
+                return true, exact, entry.keyword or cleanKw
+            end
+        end
+    end
+
+    table.insert(list, { keyword = cleanKw, itemID = numID })
+    return true, exact, cleanKw
+end
+
+function R:RemoveCustomExclusionByIndex(charName, idx)
+    local exact = ResolveExclusionCharKey(charName)
+    if not exact then return false end
+    local exclDB = NS:GetCustomExclusions()
+    local list = R:GetCustomExclusionsForChar(exact)
+    if type(list) == "table" and idx and list[idx] then
+        table.remove(list, idx)
+        if #list == 0 then
+            exclDB[exact] = nil
+        else
+            exclDB[exact] = list
+        end
+        return true
+    end
+    return false
+end
+
+function R:IsItemExcludedForChar(charName, itemName, itemID)
+    local exact = ResolveExclusionCharKey(charName)
+    if not exact then return false, nil end
+    local list = R:GetCustomExclusionsForChar(exact)
+    if type(list) ~= "table" or #list == 0 then return false, nil end
+
+    local cleanName = (C and C.ExtractItemName and C.ExtractItemName(itemName)) or itemName
+    local lowName = (type(cleanName) == "string" and cleanName ~= "") and string.lower(cleanName) or nil
+    local numID = tonumber(itemID)
+    if not lowName and not numID then return false, nil end
+
+    for _, entry in ipairs(list) do
+        if type(entry) == "table" then
+            if numID and entry.itemID and tonumber(entry.itemID) == numID then
+                return true, entry.keyword
+            end
+            if lowName then
+                local kw = (C and C.ExtractItemName and C.ExtractItemName(entry.keyword)) or entry.keyword
+                if type(kw) == "string" and kw ~= "" and string.find(lowName, string.lower(kw), 1, true) then
+                    return true, entry.keyword
+                end
+            end
+        end
+    end
+    return false, nil
+end
+
 -- Resolve full two-name character when WoW Forever "Hide Second Name" is enabled, and purge duplicate short-name entry
 function R:ResolvePlayerFullName(rawName, playerClass, playerLevel, playerGuid)
     if not rawName then return nil end

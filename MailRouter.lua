@@ -2197,6 +2197,7 @@ function MR:BuildShipmentPlan(forcedTarget)
         skippedBound = 0,
         skippedMC = 0,
         skippedGrey = 0,
+        skippedExcluded = 0,
         keptForSelf = 0,
         customMatched = 0,
         missingCats = {},
@@ -2268,7 +2269,15 @@ function MR:BuildShipmentPlan(forcedTarget)
                     local routeLabel = cat
                     local sortPriority = 6
 
-                    if cat == "__SKIP_EQUIPPABLE_BOE__" then
+                    -- FU-047: Per-character Custom Exclusions always keep matching items on this character
+                    local playerName = C.GetPlayerName()
+                    local isCharExcluded = NS.Roster and type(NS.Roster.IsItemExcludedForChar) == "function"
+                        and NS.Roster:IsItemExcludedForChar(playerName, cleanName, itemID)
+
+                    if isCharExcluded then
+                        stats.skippedExcluded = (stats.skippedExcluded or 0) + 1
+                        stats.keptForSelf = stats.keptForSelf + 1
+                    elseif cat == "__SKIP_EQUIPPABLE_BOE__" then
                         -- User disabled "Include Equippable Disenchantable BoEs in Mailer": keep equippable BoE in bags
                         stats.keptForSelf = stats.keptForSelf + 1
                     elseif forcedTarget then
@@ -2526,6 +2535,42 @@ function MR:DiagnoseCustomMatches()
     end
 end
 
+-- FU-047 Diagnostic helper: shows which current bag items are protected by per-character Custom Exclusions
+function MR:DiagnoseCustomExclusions(charName)
+    local targetChar = charName or C.GetPlayerName()
+    local excl = NS.Roster and NS.Roster.GetCustomExclusionsForChar and NS.Roster:GetCustomExclusionsForChar(targetChar) or {}
+    local maxBags = C.GetMaxBagIndex()
+    NS:Print(string.format("=== Custom Exclusions Bag Test for %s (Bags 0..%d) ===", tostring(targetChar or "Current"), maxBags))
+    if #excl == 0 then
+        NS:Print("  No custom exclusions configured for this character yet.")
+        return
+    end
+    for idx, entry in ipairs(excl) do
+        local kw = C.ExtractItemName(entry.keyword) or tostring(entry.keyword or "?")
+        local hits = 0
+        for bag = 0, maxBags do
+            local numSlots = C.GetContainerNumSlots(bag)
+            for slot = 1, numSlots do
+                local _, _, _, _, link, itemID = C.GetContainerItemDetails(bag, slot)
+                if not link then link = C.GetContainerItemLink(bag, slot) end
+                if link then
+                    itemID = itemID or C.ExtractItemID(link)
+                    local cleanName = C.ExtractItemName(link)
+                    if (itemID and entry.itemID and tonumber(entry.itemID) == tonumber(itemID))
+                        or (cleanName and string.find(string.lower(cleanName), string.lower(kw), 1, true)) then
+                        hits = hits + 1
+                    end
+                end
+            end
+        end
+        if hits > 0 then
+            NS:Print(string.format("  #%d '|cffffd100%s|r': |cff00ff00PROTECTED (%d stack(s) kept on %s)|r", idx, kw, hits, tostring(targetChar or "char")))
+        else
+            NS:Print(string.format("  #%d '|cffffd100%s|r': |cffaaaaaa0 matching stacks currently in bags 0..%d|r", idx, kw, maxBags))
+        end
+    end
+end
+
 -- 1-click staging for ONLY AH / Disenchantable BoEs to your opted-in Enchanter (or BankAlt fallback)
 function MR:StageBoEsOnly()
     if MailFrame and MailFrame:IsShown() then
@@ -2586,7 +2631,10 @@ function MR:StageBoEsOnly()
             if link then
                 itemID = itemID or C.ExtractItemID(link)
                 local hardProt = MR:IsHardProtected(itemID, link, bag, slot, isLocked, isBound)
-                if not hardProt then
+                local cleanName = C.ExtractItemName(link)
+                local isCharExcluded = NS.Roster and type(NS.Roster.IsItemExcludedForChar) == "function"
+                    and NS.Roster:IsItemExcludedForChar(C.GetPlayerName(), cleanName, itemID)
+                if not hardProt and not isCharExcluded then
                     local cat = MR:ResolveCategoryForItem(link, itemID, bagQuality, bag, slot)
                     if cat == "DisenchantBoE" or cat == "BankAlt" then
                         local emptySlot = FindFirstEmptyMailSlot(maxAttach)
