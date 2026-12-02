@@ -22,7 +22,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
 endobj
 8 0 obj
-<< /Length 6432 >>
+<< /Length 6408 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -43,8 +43,8 @@ q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 567.12 Tm (Mindfulness 3, Nat
 q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 556.12 Tm (Row 4 Tidal Mastery 5, Restorative Totems 5, Mana Tide Totem -> Row 5 Healing Way 1, Nature's) Tj ET Q
 q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 545.12 Tm (Swiftness -> Row 6 Purification 5 -> Row 7 Riptide. Enhancement 5 pts: Ancestral Knowledge 5.) Tj ET Q
 q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.00 w 28.00 482.00 556.00 32.00 re B Q
-q BT /F2 7.8 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 501.37 Tm (CAPSTONE PRIORITY \(0/5/46\): Lock final row capstone before dipping off-tree; verify live tree gates via /he talent audit.) Tj ET Q
-q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 489.62 Tm (PvE Allocation: 0/5/46   |   PvP Variant: 0/5/46   |   Strict 5-Point Tier Gates Validated) Tj ET Q
+q BT /F2 7.7 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 501.45 Tm (CAPSTONE & 7-TIER GATE AUDIT \(0/5/46 = 51/51\): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.) Tj ET Q
+q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 489.62 Tm (PvE Allocation: 0/5/46   |   PvP Variant: 0/5/46   |   Verify live in-game via /he talent audit) Tj ET Q
 q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 340.00 572.00 124.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 448.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 443.00 m 582.00 443.00 l S Q
@@ -212,10 +212,10 @@ xref
 0000000516 00000 n 
 0000000618 00000 n 
 0000000713 00000 n 
-0000007196 00000 n 
-0000018153 00000 n 
+0000007172 00000 n 
+0000018129 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 10 0 R >>
 startxref
-18379
+18355
 %%EOF

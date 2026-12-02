@@ -335,6 +335,7 @@ TA.BUILDS = {
             caps = { meleeHit = 9, critTarget = 22 },
             order = {
                 -- Tab 1 Beast Mastery (31 pts): 10 legal points in Rows 1-2 before Row 3 (WoW Forever 16001)
+                -- Row 1 (5 pts) & Row 2 (5 pts -> 10 total)
                 { 1, "Endurance Training", 5 }, { 1, "Focused Fire", 2 }, { 1, "Improved Aspect of the Monkey", 3 },
                 -- Row 3+ (unlocked at 10+ pts in BM)
                 { 1, "Pathfinding", 2 }, { 1, "Bestial Swiftness", 1 }, { 1, "Unleashed Fury", 5 },
@@ -364,17 +365,29 @@ TA.BUILDS = {
             },
         },
         {
-            id = "hunt_pvp", label = "Hunter PvP (MM / Survival)", role = "PvP",
+            id = "hunt_pvp", label = "Hunter PvP (0/21/30 MM / Survival)", role = "PvP",
             weapon = "Slow Bow / Crossbow + Stamina/Agility 2H + Quiver",
             priority = "PvP Hit (5%) > Stamina > Agility > Crit",
             caps = { meleeHit = 5, critTarget = 22 },
             order = {
-                -- Tab 2 Marksmanship (21 pts): Row 1 Lethal Attacks (5/5) before Row 2+
-                { 2, "Lethal Attacks", 5 }, { 2, "Efficiency", 5 }, { 2, "Careful Aim", 5 },
+                -- Tab 2 Marksmanship (21 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Row 1 (5 pts)
+                { 2, "Lethal Attacks", 5 },
+                -- Row 2 (10 pts -> 15 total)
+                { 2, "Efficiency", 5 }, { 2, "Careful Aim", 5 },
+                -- Row 3 (5 pts -> 20 total) & Row 5 (1 pt -> 21 total)
                 { 2, "Mortal Shots", 5 }, { 2, "Scatter Shot", 1 },
-                -- Tab 3 Survival (22 pts): Row 1 Deflection (5/5) before Row 2+
-                { 3, "Deflection", 5 }, { 3, "Entrapment", 5 }, { 3, "Improved Wing Clip", 3 },
-                { 3, "Survivalist", 5 }, { 3, "Surefooted", 3 }, { 3, "Deterrence", 1 },
+                -- Tab 3 Survival (30 pts): Row 1 -> Row 6 (5 pts/row gates)
+                -- Row 1 (5 pts)
+                { 3, "Deflection", 5 },
+                -- Row 2 (8 pts -> 13 total)
+                { 3, "Entrapment", 5 }, { 3, "Improved Wing Clip", 3 },
+                -- Row 3 (6 pts -> 19 total)
+                { 3, "Survivalist", 5 }, { 3, "Deterrence", 1 },
+                -- Row 4 (6 pts -> 25 total)
+                { 3, "Surefooted", 3 }, { 3, "Killer Instinct", 3 },
+                -- Row 5 (1 pt -> 26 total) & Row 6 (4 pts -> 30 total)
+                { 3, "Counterattack", 1 }, { 3, "Lightning Reflexes", 4 },
             },
         },
     },
@@ -385,25 +398,25 @@ TA.BUILDS = {
             priority = "Spell Hit Cap (16% Raid / 6% Solo) > Frost Spell Power > Intellect > Crit",
             caps = { spellHit = 16, critTarget = 18 },
             order = {
-                -- Tab 3 Frost (48 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Tab 3 Frost (51 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (8 pts)
                 { 3, "Improved Frostbolt", 5 }, { 3, "Precision", 3 },
                 -- Row 2 (10 pts -> 18 total)
                 { 3, "Ice Shards", 5 }, { 3, "Improved Frost Nova", 2 }, { 3, "Permafrost", 3 },
-                -- Row 3 (7 pts -> 25 total)
-                { 3, "Improved Blizzard", 3 }, { 3, "Frost Channeling", 3 }, { 3, "Ice Lance", 1 },
-                -- Row 4 (6 pts -> 31 total)
+                -- Row 3 (10 pts -> 28 total)
+                { 3, "Piercing Ice", 3 }, { 3, "Improved Blizzard", 3 }, { 3, "Frost Channeling", 3 }, { 3, "Ice Lance", 1 },
+                -- Row 4 (6 pts -> 34 total)
                 { 3, "Ice Block", 1 }, { 3, "Shatter", 3 }, { 3, "Arctic Reach", 2 },
-                -- Row 5 (6 pts -> 37 total)
+                -- Row 5 (6 pts -> 40 total)
                 { 3, "Cold Snap", 1 }, { 3, "Improved Cone of Cold", 3 }, { 3, "Fingers of Frost", 2 },
-                -- Row 6 (5 pts -> 42 total) & Row 7 (1 pt -> 43 total)
+                -- Row 6 (5 pts -> 45 total) & Row 7 (1 pt -> 46 total)
                 { 3, "Winter's Chill", 5 }, { 3, "Ice Barrier", 1 },
-                -- Remaining Frost Row 1-2 picks (5 pts -> 48 total)
+                -- Remaining Frost Row 1-2 utility picks (5 pts -> 51 total)
                 { 3, "Frostbite", 3 }, { 3, "Frost Warding", 2 },
             },
         },
         {
-            id = "frost_32_16_3", label = "Frost Leveling Hybrid (32/16/3)", role = "Caster DPS",
+            id = "frost_32_16_3", label = "Frost Leveling Hybrid (16/3/32)", role = "Caster DPS",
             sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-11-27",
             weapon = "2H Staff or 1H Sword/Dagger + Off-Hand (+ High-DPS Wand)",
             priority = "Spell Hit Cap (16% Raid / 3% Precision) > Frost Spell Power > Intellect > Spell Crit",
@@ -456,7 +469,7 @@ TA.BUILDS = {
             },
         },
         {
-            id = "mage_pvp", label = "Mage PvP (Frost / Shatter)", role = "PvP",
+            id = "mage_pvp", label = "Mage PvP (11/0/40 Frost / Shatter)", role = "PvP",
             weapon = "2H Staff or 1H + Off-Hand (Stamina / Intellect / Spell Power)",
             priority = "Spell Hit (3% PvP) > Stamina > Intellect > Spell Power > Crit",
             caps = { spellHit = 3, critTarget = 18 },
@@ -474,6 +487,9 @@ TA.BUILDS = {
                 { 3, "Cold Snap", 1 }, { 3, "Fingers of Frost", 2 }, { 3, "Improved Cone of Cold", 3 },
                 -- Row 6 (5 pts -> 39 total) & Row 7 (1 pt -> 40 total)
                 { 3, "Winter's Chill", 5 }, { 3, "Ice Barrier", 1 },
+                -- Tab 1 Arcane (11 pts): Row 1 -> Row 2
+                { 1, "Improved Channeling", 5 },
+                { 1, "Arcane Subtlety", 2 }, { 1, "Arcane Concentration", 4 },
             },
         },
     },
@@ -576,9 +592,13 @@ TA.BUILDS = {
                 { 2, "Dual Wield Specialization", 2 }, { 2, "Blade Flurry", 1 }, { 2, "Hack and Slash", 5 },
                 -- Row 6 (5 pts -> 34 total, unlocks Row 7) & Row 7 (1 pt -> 35 total)
                 { 2, "Flash of Steel", 5 }, { 2, "Adrenaline Rush", 1 },
-                -- Tab 1 Assassination (13 pts): Row 1 Malice (5/5) before Row 2 & Row 3
-                { 1, "Malice", 5 }, { 1, "Ruthlessness", 3 }, { 1, "Improved Slice and Dice", 3 },
-                { 1, "Lethality", 2 },
+                -- Tab 1 Assassination (16 pts): Row 1 -> Row 2 -> Row 3 (5 pts/row gates)
+                -- Row 1 (5 pts)
+                { 1, "Malice", 5 },
+                -- Row 2 (5 pts -> 10 total)
+                { 1, "Ruthlessness", 3 }, { 1, "Murder", 2 },
+                -- Row 3 (6 pts -> 16 total)
+                { 1, "Improved Slice and Dice", 3 }, { 1, "Relentless Strikes", 1 }, { 1, "Lethality", 2 },
             },
         },
         {
@@ -587,7 +607,7 @@ TA.BUILDS = {
             priority = "PvP Hit (5%) > Stamina > Agility > Crit > Attack Power",
             caps = { meleeHit = 5, critTarget = 22 },
             order = {
-                -- Tab 3 Subtlety (25 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Tab 3 Subtlety (30 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (8 pts -> unlocks Row 2)
                 { 3, "Master of Deception", 3 }, { 3, "Opportunity", 3 }, { 3, "Setup", 2 },
                 -- Row 2 (5 pts -> 13 total, unlocks Row 3)
@@ -598,9 +618,17 @@ TA.BUILDS = {
                 { 3, "Elusiveness", 2 }, { 3, "Ghostly Strike", 1 },
                 -- Row 5 (2 pts -> 25 total)
                 { 3, "Preparation", 1 }, { 3, "Hemorrhage", 1 },
-                -- Tab 1 Assassination (16 pts): Row 1 Malice (5/5) before Row 2-4
-                { 1, "Malice", 5 }, { 1, "Ruthlessness", 3 }, { 1, "Improved Slice and Dice", 3 },
-                { 1, "Vigor", 2 }, { 1, "Lethality", 2 }, { 1, "Cold Blood", 1 },
+                -- Row 6 (5 pts -> 30 total)
+                { 3, "Deadliness", 5 },
+                -- Tab 1 Assassination (21 pts): Row 1 -> Row 5 (5 pts/row gates)
+                -- Row 1 (5 pts)
+                { 1, "Malice", 5 },
+                -- Row 2 (5 pts -> 10 total)
+                { 1, "Ruthlessness", 3 }, { 1, "Murder", 2 },
+                -- Row 3 (9 pts -> 19 total)
+                { 1, "Improved Slice and Dice", 3 }, { 1, "Relentless Strikes", 1 }, { 1, "Lethality", 5 },
+                -- Row 4 (1 pt -> 20 total) & Row 5 (1 pt -> 21 total)
+                { 1, "Vigor", 1 }, { 1, "Cold Blood", 1 },
             },
         },
     },

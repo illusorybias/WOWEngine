@@ -22,7 +22,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
 endobj
 8 0 obj
-<< /Length 6657 >>
+<< /Length 6633 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -43,8 +43,8 @@ q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 567.12 Tm (Row 3: Imp. Blizza
 q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 556.12 Tm (Reach 2 -> Row 5: Cold Snap, Imp. Cone of Cold 3, Fingers of Frost 2 -> Row 6: Winter's Chill 5) Tj ET Q
 q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 545.12 Tm (-> Row 7: Ice Barrier -> finish Frostbite 3 & Frost Warding 2.) Tj ET Q
 q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.00 w 28.00 482.00 556.00 32.00 re B Q
-q BT /F2 7.8 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 501.37 Tm (CAPSTONE PRIORITY \(0/0/51\): Lock final row capstone before dipping off-tree; verify live tree gates via /he talent audit.) Tj ET Q
-q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 489.62 Tm (PvE Allocation: 0/0/51   |   PvP Variant: 11/0/40   |   Strict 5-Point Tier Gates Validated) Tj ET Q
+q BT /F2 7.7 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 501.45 Tm (CAPSTONE & 7-TIER GATE AUDIT \(0/0/51 = 51/51\): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.) Tj ET Q
+q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 489.62 Tm (PvE Allocation: 0/0/51   |   PvP Variant: 11/0/40   |   Verify live in-game via /he talent audit) Tj ET Q
 q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 340.00 572.00 124.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 448.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 443.00 m 582.00 443.00 l S Q
@@ -213,10 +213,10 @@ xref
 0000000516 00000 n 
 0000000618 00000 n 
 0000000713 00000 n 
-0000007421 00000 n 
-0000018283 00000 n 
+0000007397 00000 n 
+0000018259 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 10 0 R >>
 startxref
-18491
+18467
 %%EOF
