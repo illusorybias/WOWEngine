@@ -213,8 +213,15 @@ function NS:EnsureDB()
         WOWEngineDB.mapPins = {}
     end
     local mpCfg = WOWEngineDB.mapPins
-    if mpCfg.showWorldPins == nil then mpCfg.showWorldPins = true end
-    if mpCfg.showMinimapPins == nil then mpCfg.showMinimapPins = true end
+    -- FU-043 / ERR-028: Default both World Map & Minimap WOWEngine pin toggles to OFF initially;
+    -- one-time migration resets prior auto-populated defaults while strictly preserving explicit user choices across /reload.
+    if tonumber(mpCfg.defaultsRev) ~= 2 then
+        if mpCfg.userSetWorldPins ~= true then mpCfg.showWorldPins = false end
+        if mpCfg.userSetMinimapPins ~= true then mpCfg.showMinimapPins = false end
+        mpCfg.defaultsRev = 2
+    end
+    if mpCfg.showWorldPins == nil then mpCfg.showWorldPins = false end
+    if mpCfg.showMinimapPins == nil then mpCfg.showMinimapPins = false end
     if mpCfg.showVendors == nil then mpCfg.showVendors = true end
     if mpCfg.showTrainers == nil then mpCfg.showTrainers = true end
     if mpCfg.showOppositeFaction == nil then mpCfg.showOppositeFaction = false end

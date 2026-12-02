@@ -1,2 +1,2 @@
-### v1.60.14-beta.10
-- Completed high-scrutiny **WoW: Forever (`1.60.1`)** vendor and recipe audit (`ERR-027` / `FU-030`), reconciling Booty Bay vendors (`Kelsey Yance` at `28.2, 74.4`, `Old Man Heming` at `27.4, 77.0`) and tightening Forever-only recipe/skill verification with zero Classic bleed.
+### v1.60.14-beta.11
+- Moved the `WOWEngine...` map button clear of the map coordinate readout (`FU-043` / `ERR-028`) and defaulted both minimap and map WOWEngine toggles to `OFF` until explicitly enabled by the user.

@@ -204,22 +204,30 @@ function SP:Init()
         function() return NS.MapPins and NS.MapPins:GetConfig().showWorldPins end,
         function(v)
             if NS.MapPins then
-                NS.MapPins:GetConfig().showWorldPins = v
-                NS.MapPins:RefreshAllPins()
+                if type(NS.MapPins.SetWorldPinsEnabled) == "function" then
+                    NS.MapPins:SetWorldPinsEnabled(v, true)
+                else
+                    NS.MapPins:GetConfig().showWorldPins = v
+                    NS.MapPins:RefreshAllPins()
+                end
             end
         end,
-        "Always keeps all Recipe Vendors and Profession Trainers present on the World Map, controlled strictly by this visibility toggle.")
+        "Displays Recipe Vendors and Profession Trainers on the World Map (defaults to OFF until enabled here or via /he pins).")
     cbWorldPins:SetPoint("TOPLEFT", cbLoginMsg, "BOTTOMLEFT", 0, -2)
 
     local cbMiniPins = CreateOptCheckbox(panel, "Minimap Vendor & Trainer Pins",
         function() return NS.MapPins and NS.MapPins:GetConfig().showMinimapPins end,
         function(v)
             if NS.MapPins then
-                NS.MapPins:GetConfig().showMinimapPins = v
-                NS.MapPins:RefreshAllPins()
+                if type(NS.MapPins.SetMinimapPinsEnabled) == "function" then
+                    NS.MapPins:SetMinimapPinsEnabled(v, true)
+                else
+                    NS.MapPins:GetConfig().showMinimapPins = v
+                    NS.MapPins:RefreshAllPins()
+                end
             end
         end,
-        "Displays always-on Recipe Vendor and Profession Trainer pins on the Minimap (supports both static and rotating minimaps).")
+        "Displays Recipe Vendor and Profession Trainer pins on the Minimap (defaults to OFF until enabled; supports static & rotating minimaps).")
     cbMiniPins:SetPoint("LEFT", cbWorldPins, "LEFT", 268, 0)
 
     local cbRangeScan = CreateOptCheckbox(panel, "Auto-analyze recipes & skills on minimap range",

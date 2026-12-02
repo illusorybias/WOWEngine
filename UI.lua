@@ -405,12 +405,22 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 if sub == "" then
                     NS.MapPins:ToggleControlWindow()
                 elseif sub == "world" then
-                    cfg.showWorldPins = not cfg.showWorldPins
-                    NS.MapPins:RefreshAllPins()
+                    if type(NS.MapPins.SetWorldPinsEnabled) == "function" then
+                        NS.MapPins:SetWorldPinsEnabled(not cfg.showWorldPins, true)
+                    else
+                        cfg.showWorldPins = not cfg.showWorldPins
+                        cfg.userSetWorldPins = true
+                        NS.MapPins:RefreshAllPins()
+                    end
                     NS:Print("World Map Vendor & Trainer Pins: " .. (cfg.showWorldPins and "|cff00ff00Shown|r" or "|cffff9900Hidden|r"))
                 elseif sub == "minimap" then
-                    cfg.showMinimapPins = not cfg.showMinimapPins
-                    NS.MapPins:RefreshAllPins()
+                    if type(NS.MapPins.SetMinimapPinsEnabled) == "function" then
+                        NS.MapPins:SetMinimapPinsEnabled(not cfg.showMinimapPins, true)
+                    else
+                        cfg.showMinimapPins = not cfg.showMinimapPins
+                        cfg.userSetMinimapPins = true
+                        NS.MapPins:RefreshAllPins()
+                    end
                     NS:Print("Minimap Vendor & Trainer Pins: " .. (cfg.showMinimapPins and "|cff00ff00Shown|r" or "|cffff9900Hidden|r"))
                 elseif sub == "vendors" or sub == "vendor" then
                     cfg.showVendors = not cfg.showVendors
@@ -427,16 +437,30 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                     local cnt = NS.MapPins:RunMinimapRangeScan(true)
                     NS:Print(string.format("Analyzed |cff00ff00%d|r vendor/trainer NPC(s) within minimap range.", cnt or 0))
                 elseif sub == "on" then
-                    cfg.showWorldPins = true
-                    cfg.showMinimapPins = true
                     cfg.showVendors = true
                     cfg.showTrainers = true
-                    NS.MapPins:RefreshAllPins()
+                    if type(NS.MapPins.SetWorldPinsEnabled) == "function" then
+                        NS.MapPins:SetWorldPinsEnabled(true, true)
+                        NS.MapPins:SetMinimapPinsEnabled(true, true)
+                    else
+                        cfg.showWorldPins = true
+                        cfg.showMinimapPins = true
+                        cfg.userSetWorldPins = true
+                        cfg.userSetMinimapPins = true
+                        NS.MapPins:RefreshAllPins()
+                    end
                     NS:Print("All World Map & Minimap Vendor/Trainer pins |cff00ff00Enabled|r.")
                 elseif sub == "off" then
-                    cfg.showWorldPins = false
-                    cfg.showMinimapPins = false
-                    NS.MapPins:RefreshAllPins()
+                    if type(NS.MapPins.SetWorldPinsEnabled) == "function" then
+                        NS.MapPins:SetWorldPinsEnabled(false, true)
+                        NS.MapPins:SetMinimapPinsEnabled(false, true)
+                    else
+                        cfg.showWorldPins = false
+                        cfg.showMinimapPins = false
+                        cfg.userSetWorldPins = true
+                        cfg.userSetMinimapPins = true
+                        NS.MapPins:RefreshAllPins()
+                    end
                     NS:Print("World Map & Minimap Vendor/Trainer pins |cffff9900Hidden|r.")
                 elseif sub == "status" then
                     NS:Print(string.format("Map Pins -> World: %s | Minimap: %s | Vendors: %s | Trainers: %s | Range Analysis: %s (%d yd) | Entries: %d",

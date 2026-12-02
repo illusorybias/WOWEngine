@@ -147,14 +147,19 @@ local function FitButtonText(btn, label, padX)
     if fs.SetMaxLines then fs:SetMaxLines(1) end
 end
 
--- Nil-safe config getter
+-- Nil-safe config getter (FU-043 / ERR-028: World Map & Minimap toggles default to OFF until user enables them)
 function MP:GetConfig()
     if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
     WOWEngineDB = WOWEngineDB or {}
     if type(WOWEngineDB.mapPins) ~= "table" then WOWEngineDB.mapPins = {} end
     local cfg = WOWEngineDB.mapPins
-    if cfg.showWorldPins == nil then cfg.showWorldPins = true end
-    if cfg.showMinimapPins == nil then cfg.showMinimapPins = true end
+    if tonumber(cfg.defaultsRev) ~= 2 then
+        if cfg.userSetWorldPins ~= true then cfg.showWorldPins = false end
+        if cfg.userSetMinimapPins ~= true then cfg.showMinimapPins = false end
+        cfg.defaultsRev = 2
+    end
+    if cfg.showWorldPins == nil then cfg.showWorldPins = false end
+    if cfg.showMinimapPins == nil then cfg.showMinimapPins = false end
     if cfg.showVendors == nil then cfg.showVendors = true end
     if cfg.showTrainers == nil then cfg.showTrainers = true end
     if cfg.showOppositeFaction == nil then cfg.showOppositeFaction = false end
@@ -165,6 +170,38 @@ function MP:GetConfig()
     end
     if type(cfg.overrides) ~= "table" then cfg.overrides = {} end
     return cfg
+end
+
+function MP:SetWorldPinsEnabled(enabled, isUserExplicit)
+    local cfg = MP:GetConfig()
+    cfg.showWorldPins = enabled and true or false
+    if isUserExplicit ~= false then
+        cfg.userSetWorldPins = true
+    end
+    cfg.defaultsRev = 2
+    MP:RefreshAllPins()
+    if type(MP.UpdateWorldMapButtonVisual) == "function" then
+        pcall(MP.UpdateWorldMapButtonVisual, MP)
+    end
+    if MP.controlFrame and MP.controlFrame.IsShown and MP.controlFrame:IsShown() then
+        pcall(MP.RefreshControlWindow, MP)
+    end
+end
+
+function MP:SetMinimapPinsEnabled(enabled, isUserExplicit)
+    local cfg = MP:GetConfig()
+    cfg.showMinimapPins = enabled and true or false
+    if isUserExplicit ~= false then
+        cfg.userSetMinimapPins = true
+    end
+    cfg.defaultsRev = 2
+    MP:RefreshAllPins()
+    if type(MP.UpdateWorldMapButtonVisual) == "function" then
+        pcall(MP.UpdateWorldMapButtonVisual, MP)
+    end
+    if MP.controlFrame and MP.controlFrame.IsShown and MP.controlFrame:IsShown() then
+        pcall(MP.RefreshControlWindow, MP)
+    end
 end
 
 local function GetContextKeysSafe()
@@ -1920,6 +1957,54 @@ function MP:RefreshWorldMapPins()
     end
 end
 
+-- FU-043 / ERR-028: Nil-safe top-right WorldMap header positioning (never overlaps bottom-left coordinates like 0, 40.8)
+local function PositionWorldMapPinsButton(btn)
+    if type(btn) ~= "table" or not WorldMapFrame then return end
+    btn:ClearAllPoints()
+    local border = WorldMapFrame.BorderFrame
+    local maxMin = (type(border) == "table") and border.MaximizeMinimizeFrame or nil
+    local closeB = (type(border) == "table" and border.CloseButton) or _G.WorldMapFrameCloseButton or nil
+
+    local anchorTarget = nil
+    if type(maxMin) == "table" and maxMin.IsShown then
+        local okS, shown = pcall(maxMin.IsShown, maxMin)
+        if okS and shown then anchorTarget = maxMin end
+    end
+    if not anchorTarget and type(closeB) == "table" and closeB.IsShown then
+        local okS, shown = pcall(closeB.IsShown, closeB)
+        if okS and shown then anchorTarget = closeB end
+    end
+
+    if anchorTarget then
+        pcall(btn.SetPoint, btn, "RIGHT", anchorTarget, "LEFT", -6, 0)
+    else
+        pcall(btn.SetPoint, btn, "TOPRIGHT", WorldMapFrame, "TOPRIGHT", -76, -4)
+    end
+end
+
+function MP:UpdateWorldMapButtonVisual()
+    local btn = MP.worldToggleBtn
+    if type(btn) ~= "table" then return end
+    local cfg = MP:GetConfig()
+    local worldOn = cfg.showWorldPins == true
+    local miniOn = cfg.showMinimapPins == true
+    local anyOn = worldOn or miniOn
+    local label = anyOn and "|cff00ff88WOWEngine: ON|r" or "|cffccccccWOWEngine: OFF|r"
+    FitButtonText(btn, label, 6)
+    if NS and NS.Theme and type(NS.Theme.GetCurrent) == "function" then
+        local spec = NS.Theme:GetCurrent()
+        if type(spec) == "table" and btn.SetBackdropColor and btn.SetBackdropBorderColor then
+            if spec.id == "default" then
+                pcall(btn.SetBackdropColor, btn, 0.04, 0.10, 0.18, 0.96)
+                pcall(btn.SetBackdropBorderColor, btn, 0.96, 0.65, 0.14, 0.95)
+            else
+                pcall(btn.SetBackdropColor, btn, 0.12, 0.10, 0.08, 0.92)
+                pcall(btn.SetBackdropBorderColor, btn, 0.72, 0.60, 0.32, 0.95)
+            end
+        end
+    end
+end
+
 function MP:AttachWorldMapProvider()
     if not WorldMapFrame or MP.worldProvider then return end
 
@@ -1956,28 +2041,54 @@ function MP:AttachWorldMapProvider()
         end)
     end
 
-    -- Small non-overlapping World Map toggle button docked cleanly at bottom-left of WorldMapFrame
+    -- FU-043 / ERR-028: Non-overlapping World Map toggle button anchored in the top-right header bar (clear of bottom coordinates)
     if not MP.worldToggleBtn then
         local btn = CreateFrame("Button", "WOWEngineWorldMapPinsBtn", WorldMapFrame, "UIPanelButtonTemplate")
-        btn:SetSize(108, 22)
+        btn:SetSize(126, 22)
         btn:SetFrameStrata("HIGH")
         btn:SetFrameLevel(300)
-        btn:SetPoint("BOTTOMLEFT", WorldMapFrame, "BOTTOMLEFT", 12, 8)
-        FitButtonText(btn, "WOWEngine Pins", 6)
-        btn:SetScript("OnClick", function()
-            MP:ToggleControlWindow()
+        btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        PositionWorldMapPinsButton(btn)
+        btn:SetScript("OnClick", function(_, mouseBtn)
+            if mouseBtn == "RightButton" then
+                local cfg = MP:GetConfig()
+                MP:SetWorldPinsEnabled(not cfg.showWorldPins, true)
+                if NS and NS.Print then
+                    NS:Print("World Map Vendor & Trainer Pins: " .. (MP:GetConfig().showWorldPins and "|cff00ff00ON|r" or "|cffff9900OFF|r"))
+                end
+            else
+                MP:ToggleControlWindow()
+            end
         end)
         btn:SetScript("OnEnter", function(self)
             if not GameTooltip then return end
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            local cfg = MP:GetConfig()
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
             GameTooltip:AddLine("|cff00aeffWOWEngine|r |cffffd100Map & Minimap Pins|r")
-            GameTooltip:AddLine("Click to toggle always-on Vendor & Trainer pins and inspect minimap-range analysis.", 0.85, 0.9, 1.0, true)
+            GameTooltip:AddLine(string.format("World Map Pins: %s  •  Minimap Pins: %s",
+                cfg.showWorldPins and "|cff00ff88ON|r" or "|cffff9900OFF|r",
+                cfg.showMinimapPins and "|cff00ff88ON|r" or "|cffff9900OFF|r"), 1, 1, 1)
+            GameTooltip:AddLine("Left-Click: Open Map & Minimap Pin Controls.", 0.85, 0.9, 1.0, true)
+            GameTooltip:AddLine("Right-Click: Quick-toggle World Map Pins ON/OFF.", 0.75, 0.95, 0.80, true)
             GameTooltip:Show()
         end)
         btn:SetScript("OnLeave", function()
             if GameTooltip then GameTooltip:Hide() end
         end)
+        pcall(function()
+            WorldMapFrame:HookScript("OnShow", function()
+                PositionWorldMapPinsButton(btn)
+                MP:UpdateWorldMapButtonVisual()
+            end)
+            WorldMapFrame:HookScript("OnSizeChanged", function()
+                PositionWorldMapPinsButton(btn)
+            end)
+        end)
         MP.worldToggleBtn = btn
+        MP:UpdateWorldMapButtonVisual()
+    else
+        PositionWorldMapPinsButton(MP.worldToggleBtn)
+        MP:UpdateWorldMapButtonVisual()
     end
 end
 
@@ -2253,13 +2364,13 @@ function MP:ToggleControlWindow()
         local cbs = {}
         local cbWorld = CreatePinCheckbox(f, "Show World Map Pins",
             function() return MP:GetConfig().showWorldPins end,
-            function(v) MP:GetConfig().showWorldPins = v end)
+            function(v) MP:SetWorldPinsEnabled(v, true) end)
         cbWorld:SetPoint("TOPLEFT", 14, -56)
         table.insert(cbs, cbWorld)
 
         local cbMini = CreatePinCheckbox(f, "Show Minimap Pins",
             function() return MP:GetConfig().showMinimapPins end,
-            function(v) MP:GetConfig().showMinimapPins = v end)
+            function(v) MP:SetMinimapPinsEnabled(v, true) end)
         cbMini:SetPoint("TOPLEFT", 252, -56)
         table.insert(cbs, cbMini)
 
@@ -2373,6 +2484,20 @@ function MP:ToggleControlWindow()
         closeFootBtn:SetPoint("BOTTOMRIGHT", -14, 10)
         FitButtonText(closeFootBtn, "Close", 6)
         closeFootBtn:SetScript("OnClick", function() f:Hide() end)
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = subtitle,
+                onThemeChanged = function()
+                    if type(MP.UpdateWorldMapButtonVisual) == "function" then
+                        pcall(MP.UpdateWorldMapButtonVisual, MP)
+                    end
+                end,
+            })
+        end
 
         MP.controlFrame = f
     end
