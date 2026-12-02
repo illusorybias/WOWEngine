@@ -22,7 +22,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
 endobj
 8 0 obj
-<< /Length 6690 >>
+<< /Length 7883 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -35,28 +35,42 @@ q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 690.35 Tm (PICKED ROSTER SPEC
 q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 675.95 Tm (Zero-downtime Spirit Tap & Mind Flay leveling build \(13/0/38\) combining Wand Specialization) Tj ET Q
 q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 664.95 Tm (efficiency with Vampiric Embrace sustain and Shadowform.) Tj ET Q
 q BT /F1 7.6 Tf 0.720 0.800 0.900 rg 1 0 0 1 30.00 635.54 Tm (Database Reference: wowhead.com/forever/database  |  Zero Classic Era/TBC/WotLK/MoP/Retail imports) Tj ET Q
-q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 474.00 572.00 138.00 re B Q
-q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 596.35 Tm (51/51 TALENT PROGRESSION ROADMAP \(13/0/38 -- INTERFACE 16001\)) Tj ET Q
-q 0.961 0.651 0.137 RG 0.60 w 30.00 591.00 m 582.00 591.00 l S Q
-q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 578.12 Tm (Take Shadow Row 1 Spirit Tap 5 & Shadow Focus 5 \(or dip Discipline Row 1 Wand Spec 2 early!\) ->) Tj ET Q
-q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 567.12 Tm (Imp. SW:P 2, Imp. Mind Blast 5, Shadow Reach 2 -> Mind Flay, Imp. Mind Flay 2 -> Vampiric) Tj ET Q
-q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 556.12 Tm (Embrace, Shadow Weaving 3 -> Devouring Contagion 2 -> Darkness 5 -> Shadowform -> Dark) Tj ET Q
-q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 545.12 Tm (Inspiration 4. Finish Discipline Row 1-3 \(Wand Spec 2, Twin Disciplines 5, Silent Resolve 3,) Tj ET Q
-q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 534.12 Tm (Meditation 3\).) Tj ET Q
-q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.00 w 28.00 482.00 556.00 32.00 re B Q
-q BT /F2 7.7 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 501.45 Tm (CAPSTONE & 7-TIER GATE AUDIT \(13/0/38 = 51/51\): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.) Tj ET Q
-q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 489.62 Tm (PvE Allocation: 13/0/38   |   PvP Variant: 15/0/36   |   Verify live in-game via /he talent audit) Tj ET Q
-q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 340.00 572.00 124.00 re B Q
-q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 448.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
-q 0.961 0.651 0.137 RG 0.60 w 30.00 443.00 m 582.00 443.00 l S Q
-q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 431.20 Tm (Stat Caps & Weights:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 419.20 Tm (Spell Hit Cap: 16% vs Lv63 Raid bosses \(Shadow Focus 5/5 grants 10% Shadow hit, leaving 6% from) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 408.70 Tm (gear; 0% extra needed for PvP\). Shadow Spell Power > Spirit \(leveling regen\) > Intellect >) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 398.20 Tm (Stamina.) Tj ET Q
-q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 383.20 Tm (Weapon & Armor Priority:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 371.20 Tm (Upgrade your Wand every 5-8 levels \(Lesser/Greater Magic Wand -> Gravestone Scepter -> etc.\) +) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 360.70 Tm (2H Spirit/Shadow Power Staff. Open with Mind Blast -> SW:P -> Mind Flay -> Wand finisher to) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 350.20 Tm (trigger Spirit Tap.) Tj ET Q
+q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 470.00 572.00 142.00 re B Q
+q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 597.35 Tm (51/51 TALENT PROGRESSION ROADMAP \(13/0/38 -- INTERFACE 16001\)) Tj ET Q
+q 0.961 0.651 0.137 RG 0.60 w 30.00 593.00 m 582.00 593.00 l S Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 28.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 33.00 579.13 Tm (R1 \(Gate 0\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 108.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 113.00 579.13 Tm (R2 \(Gate 5\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 188.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 193.00 579.13 Tm (R3 \(Gate 10\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 268.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 273.00 579.13 Tm (R4 \(Gate 15\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 348.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 353.00 579.13 Tm (R5 \(Gate 20\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 428.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 433.00 579.13 Tm (R6 \(Gate 25\)) Tj ET Q
+q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 0.60 w 508.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.471 0.208 0.059 rg 1 0 0 1 513.00 579.13 Tm (R7 \(Gate 30\)) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 562.28 Tm (Take Shadow Row 1 Spirit Tap 5 & Shadow Focus 5 \(or dip Discipline Row 1 Wand Spec 2 early!\) ->) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 552.08 Tm (Imp. SW:P 2, Imp. Mind Blast 5, Shadow Reach 2 -> Mind Flay, Imp. Mind Flay 2 -> Vampiric) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 541.88 Tm (Embrace, Shadow Weaving 3 -> Devouring Contagion 2 -> Darkness 5 -> Shadowform -> Dark) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 531.69 Tm (Inspiration 4. Finish Discipline Row 1-3 \(Wand Spec 2, Twin Disciplines 5, Silent Resolve 3,) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 521.49 Tm (Meditation 3\).) Tj ET Q
+q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.00 w 28.00 478.00 556.00 32.00 re B Q
+q BT /F2 7.7 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 497.45 Tm (CAPSTONE & 7-TIER GATE AUDIT \(13/0/38 = 51/51\): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.) Tj ET Q
+q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 485.62 Tm (PvE Allocation: 13/0/38   |   PvP Variant: 15/0/36   |   Verify live in-game via /he talent audit) Tj ET Q
+q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 338.00 572.00 124.00 re B Q
+q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 446.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
+q 0.961 0.651 0.137 RG 0.60 w 30.00 441.00 m 582.00 441.00 l S Q
+q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 429.20 Tm (Stat Caps & Weights:) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 417.20 Tm (Spell Hit Cap: 16% vs Lv63 Raid bosses \(Shadow Focus 5/5 grants 10% Shadow hit, leaving 6% from) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 406.70 Tm (gear; 0% extra needed for PvP\). Shadow Spell Power > Spirit \(leveling regen\) > Intellect >) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 396.20 Tm (Stamina.) Tj ET Q
+q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 381.20 Tm (Weapon & Armor Priority:) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 369.20 Tm (Upgrade your Wand every 5-8 levels \(Lesser/Greater Magic Wand -> Gravestone Scepter -> etc.\) +) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 358.70 Tm (2H Spirit/Shadow Power Staff. Open with Mind Blast -> SW:P -> Mind Flay -> Wand finisher to) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 348.20 Tm (trigger Spirit Tap.) Tj ET Q
 q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 232.00 572.00 98.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 314.35 Tm (COMBAT ROTATION & ABILITY PRIORITY) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 309.00 m 582.00 309.00 l S Q
@@ -214,10 +228,10 @@ xref
 0000000516 00000 n 
 0000000618 00000 n 
 0000000713 00000 n 
-0000007454 00000 n 
-0000018435 00000 n 
+0000008647 00000 n 
+0000019628 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 10 0 R >>
 startxref
-18646
+19839
 %%EOF

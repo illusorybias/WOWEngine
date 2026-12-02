@@ -22,7 +22,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
 endobj
 8 0 obj
-<< /Length 6640 >>
+<< /Length 7833 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -35,25 +35,39 @@ q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 690.35 Tm (PICKED ROSTER SPEC
 q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 675.95 Tm (Hybrid Flag Carrier & PvP Healer \(0/22/29\) pairing Feral Charge, Feral Swiftness, and Thick Hide) Tj ET Q
 q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 664.95 Tm (durability with Swiftmend and Nature's Swiftness.) Tj ET Q
 q BT /F1 7.6 Tf 0.720 0.800 0.900 rg 1 0 0 1 30.00 635.54 Tm (Database Reference: wowhead.com/forever/database  |  Zero Classic Era/TBC/WotLK/MoP/Retail imports) Tj ET Q
-q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 474.00 572.00 138.00 re B Q
-q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 596.35 Tm (51/51 TALENT PROGRESSION ROADMAP \(0/22/29 -- INTERFACE 16001\)) Tj ET Q
-q 0.961 0.651 0.137 RG 0.60 w 30.00 591.00 m 582.00 591.00 l S Q
-q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 578.12 Tm (Take Feral to 22 pts \(Ferocity 5, Furor 5, Feral Swiftness 2, Brutal Impact 2, Thick Hide 3,) Tj ET Q
-q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 567.12 Tm (Feral Charge, Sharpened Claws 2, Savage Fury 2\) and Restoration to 29 pts \(Heart of the Wild 5,) Tj ET Q
-q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 556.12 Tm (Nature's Focus 5, Reflection 3, Natural Shapeshifter 3, Gift of Nature 5, Imp. Rejuvenation 3,) Tj ET Q
-q BT /F1 8.1 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 545.12 Tm (Swiftmend, Tranquil Spirit 3, Nature's Swiftness\).) Tj ET Q
-q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.00 w 28.00 482.00 556.00 32.00 re B Q
-q BT /F2 7.7 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 501.45 Tm (CAPSTONE & 7-TIER GATE AUDIT \(0/22/29 = 51/51\): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.) Tj ET Q
-q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 489.62 Tm (PvE Allocation: 0/22/29   |   PvP Variant: 0/22/29   |   Verify live in-game via /he talent audit) Tj ET Q
-q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 340.00 572.00 124.00 re B Q
-q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 448.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
-q 0.961 0.651 0.137 RG 0.60 w 30.00 443.00 m 582.00 443.00 l S Q
-q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 431.20 Tm (Stat Caps & Weights:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 419.20 Tm (PvP Spell Hit: 3% \(for Entangling Roots / Cyclone / Bash\). Stamina > Intellect > Healing Power >) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 408.70 Tm (Bonus Armor.) Tj ET Q
-q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 383.20 Tm (Weapon & Armor Priority:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 371.20 Tm (High-Stamina / Intellect / Healing Power 2H Staff + Armor rings/cloak for Warsong Gulch flag) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 360.70 Tm (carrying. Keep Swiftness Potions and Free Action Potions bound.) Tj ET Q
+q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 470.00 572.00 142.00 re B Q
+q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 597.35 Tm (51/51 TALENT PROGRESSION ROADMAP \(0/22/29 -- INTERFACE 16001\)) Tj ET Q
+q 0.961 0.651 0.137 RG 0.60 w 30.00 593.00 m 582.00 593.00 l S Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 28.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 33.00 579.13 Tm (R1 \(Gate 0\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 108.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 113.00 579.13 Tm (R2 \(Gate 5\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 188.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 193.00 579.13 Tm (R3 \(Gate 10\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 268.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 273.00 579.13 Tm (R4 \(Gate 15\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 348.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 353.00 579.13 Tm (R5 \(Gate 20\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 428.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 433.00 579.13 Tm (R6 \(Gate 25\)) Tj ET Q
+q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 0.60 w 508.00 574.00 76.00 15.00 re B Q
+q BT /F2 6.9 Tf 0.471 0.208 0.059 rg 1 0 0 1 513.00 579.13 Tm (R7 \(Gate 30\)) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 562.28 Tm (Take Feral to 22 pts \(Ferocity 5, Furor 5, Feral Swiftness 2, Brutal Impact 2, Thick Hide 3,) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 552.08 Tm (Feral Charge, Sharpened Claws 2, Savage Fury 2\) and Restoration to 29 pts \(Heart of the Wild 5,) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 541.88 Tm (Nature's Focus 5, Reflection 3, Natural Shapeshifter 3, Gift of Nature 5, Imp. Rejuvenation 3,) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 531.69 Tm (Swiftmend, Tranquil Spirit 3, Nature's Swiftness\).) Tj ET Q
+q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.00 w 28.00 478.00 556.00 32.00 re B Q
+q BT /F2 7.7 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 497.45 Tm (CAPSTONE & 7-TIER GATE AUDIT \(0/22/29 = 51/51\): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.) Tj ET Q
+q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 485.62 Tm (PvE Allocation: 0/22/29   |   PvP Variant: 0/22/29   |   Verify live in-game via /he talent audit) Tj ET Q
+q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 338.00 572.00 124.00 re B Q
+q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 446.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
+q 0.961 0.651 0.137 RG 0.60 w 30.00 441.00 m 582.00 441.00 l S Q
+q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 429.20 Tm (Stat Caps & Weights:) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 417.20 Tm (PvP Spell Hit: 3% \(for Entangling Roots / Cyclone / Bash\). Stamina > Intellect > Healing Power >) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 406.70 Tm (Bonus Armor.) Tj ET Q
+q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 381.20 Tm (Weapon & Armor Priority:) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 369.20 Tm (High-Stamina / Intellect / Healing Power 2H Staff + Armor rings/cloak for Warsong Gulch flag) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 358.70 Tm (carrying. Keep Swiftness Potions and Free Action Potions bound.) Tj ET Q
 q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 232.00 572.00 98.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 314.35 Tm (COMBAT ROTATION & ABILITY PRIORITY) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 309.00 m 582.00 309.00 l S Q
@@ -214,10 +228,10 @@ xref
 0000000516 00000 n 
 0000000618 00000 n 
 0000000713 00000 n 
-0000007404 00000 n 
-0000018307 00000 n 
+0000008597 00000 n 
+0000019500 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 10 0 R >>
 startxref
-18530
+19723
 %%EOF

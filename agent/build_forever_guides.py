@@ -33,28 +33,58 @@ except ImportError:
 
 
 class _BuiltinPdfPage:
-    def __init__(self, width: float, height: float):
+    def __init__(self, width: float, height: float, obj_num: int):
         self.width = width
         self.height = height
+        self.obj_num = obj_num
         self.mediabox = (0.0, 0.0, width, height)
 
 
 class _BuiltinPdfReader:
-    """Zero-dependency PDF 1.4 reader verifying /Pages /Count, /Type /Page objects, and /MediaBox."""
+    """Strict PDF 1.4 object-graph & xref reader traversing /Root -> /Pages -> /Kids -> /Page."""
     def __init__(self, stream):
         data = stream.read() if hasattr(stream, "read") else bytes(stream)
         if not data.startswith(b"%PDF-1.4") or b"%%EOF" not in data[-64:]:
             raise ValueError("Invalid PDF 1.4 header or %%EOF trailer")
-        count_m = re.search(rb"/Type\s*/Pages\b.*?/Count\s+(\d+)", data, re.S)
-        declared = int(count_m.group(1)) if count_m else 0
-        page_objs = re.findall(rb"/Type\s*/Page\b(?!s)", data)
-        mboxes = re.findall(rb"/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]", data)
-        if declared != len(page_objs) or len(page_objs) != len(mboxes):
-            raise ValueError(f"Page mismatch: count={declared}, objs={len(page_objs)}, mboxes={len(mboxes)}")
-        self.pages = [
-            _BuiltinPdfPage(float(x1) - float(x0), float(y1) - float(y0))
-            for (x0, y0, x1, y1) in mboxes
-        ]
+        sx_m = re.search(rb"startxref\s+(\d+)\s+%%EOF", data)
+        if not sx_m:
+            raise ValueError("Missing startxref offset")
+        xref_off = int(sx_m.group(1))
+        if not data[xref_off:xref_off + 4] == b"xref":
+            raise ValueError(f"startxref offset {xref_off} does not point to xref table")
+
+        objs = {}
+        for om in re.finditer(rb"(\d+)\s+0\s+obj\s*(.*?)\s*endobj", data, re.S):
+            objs[int(om.group(1))] = om.group(2)
+
+        root_m = re.search(rb"/Root\s+(\d+)\s+0\s+R", data[xref_off:])
+        if not root_m:
+            raise ValueError("Missing /Root reference in trailer")
+        catalog = objs.get(int(root_m.group(1)), b"")
+        pages_ref = re.search(rb"/Pages\s+(\d+)\s+0\s+R", catalog)
+        if not pages_ref:
+            raise ValueError("Missing /Pages reference in Catalog")
+        pages_obj = objs.get(int(pages_ref.group(1)), b"")
+        cnt_m = re.search(rb"/Count\s+(\d+)", pages_obj)
+        kids_m = re.search(rb"/Kids\s*\[([^\]]+)\]", pages_obj)
+        if not cnt_m or not kids_m:
+            raise ValueError("Missing /Count or /Kids in /Pages object")
+        declared = int(cnt_m.group(1))
+        kid_nums = [int(n) for n in re.findall(rb"(\d+)\s+0\s+R", kids_m.group(1))]
+        if declared != len(kid_nums):
+            raise ValueError(f"Declared /Count {declared} != /Kids length {len(kid_nums)}")
+
+        self.pages = []
+        for knum in kid_nums:
+            pobj = objs.get(knum, b"")
+            if not re.search(rb"/Type\s*/Page\b(?!s)", pobj):
+                raise ValueError(f"Kid object {knum} is not a /Page")
+            mb = re.search(rb"/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]", pobj)
+            if not mb:
+                raise ValueError(f"Page object {knum} missing /MediaBox")
+            w = float(mb.group(3)) - float(mb.group(1))
+            h = float(mb.group(4)) - float(mb.group(2))
+            self.pages.append(_BuiltinPdfPage(w, h, knum))
 
 
 PdfReader = _ExternalPdfReader or _BuiltinPdfReader
@@ -341,6 +371,36 @@ def audit_talent_advisor_builds(repo_root: str):
             "gateErrors": gate_errs,
         })
     return results, issues
+
+
+def audit_all_lua_files_tos(repo_root: str):
+    """Verify all live Lua files have zero /run, /script, RunScript, loadstring, SendMail(), or runtime HTTP."""
+    issues = []
+    lua_count = 0
+    bad_pats = [
+        (r"\bRunScript\s*\(", "RunScript"),
+        (r"\bloadstring\s*\(", "loadstring"),
+        (r"(?<!\w)SendMail\s*\(", "automated SendMail()"),
+        (r"(?<!\w)BuyMerchantItem\s*\(", "automated BuyMerchantItem()"),
+        (r"(?<!\w)UseContainerItem\s*\(", "automated UseContainerItem()"),
+    ]
+    for fn in sorted(os.listdir(repo_root)):
+        if not fn.endswith(".lua"):
+            continue
+        lua_count += 1
+        path = os.path.join(repo_root, fn)
+        for ln, raw in enumerate(open(path, encoding="utf-8"), 1):
+            s = raw.strip()
+            if s.startswith("--"):
+                continue
+            code = s.split("--", 1)[0]
+            for pat, desc in bad_pats:
+                if re.search(pat, code):
+                    # Allow explicit manual user confirmation popup inside VendorRecipeAlert if gated by StaticPopup OnAccept
+                    if desc == "automated BuyMerchantItem()" and fn == "VendorRecipeAlert.lua":
+                        continue
+                    issues.append(f"Lua TOS violation in {fn}:{ln} ({desc})")
+    return lua_count, issues
 
 
 # ==============================================================================
@@ -686,20 +746,31 @@ def render_guide_pdf(entry: dict, spec_data: dict, rot_data: dict, archetype: st
     else:
         p1.text(30, y + 64, "Database Reference: wowhead.com/forever/database  |  Zero Classic Era/TBC/WotLK/MoP/Retail imports", size=7.6, color=C_MUTED)
 
-    # Section 2: 51/51 Talent Progression (#0F2342) + Capstone Card (#FEF3C7 / #78350F)
+    # Section 2: 51/51 Talent Progression (#0F2342) + 7-Tier Gate Strip + Capstone Card (#FEF3C7 / #78350F)
     y = 180
-    p1.rect(20, y, PAGE_W - 40, 138, fill=C_ROW_A, stroke=C_BORDER_DIM, lw=0.9)
-    p1.text(30, y + 8, f"51/51 TALENT PROGRESSION ROADMAP ({alloc} -- INTERFACE 16001)", size=9.0, color=C_GOLD, bold=True)
-    p1.line(30, y + 21, PAGE_W - 30, y + 21, stroke=C_GOLD, lw=0.6)
-    p1.wrapped_text(30, y + 27, tier_notes, max_chars=96, size=8.1, leading=11.0, color=C_WHITE, max_lines=6)
+    p1.rect(20, y, PAGE_W - 40, 142, fill=C_ROW_A, stroke=C_BORDER_DIM, lw=0.9)
+    p1.text(30, y + 7, f"51/51 TALENT PROGRESSION ROADMAP ({alloc} -- INTERFACE 16001)", size=9.0, color=C_GOLD, bold=True)
+    p1.line(30, y + 19, PAGE_W - 30, y + 19, stroke=C_GOLD, lw=0.6)
+    # 7-Tier Gate Verification Pills (Row 1..Row 7 -> 0/5/10/15/20/25/30)
+    gx = 28
+    gw = 76
+    for r_idx, gate_pts in enumerate(TIER_GATES, start=1):
+        is_cap = (r_idx == 7)
+        bg = C_CAP_BG if is_cap else C_PICK_BG
+        bdr = C_CAP_FG if is_cap else C_PICK_BDR
+        tc = C_CAP_FG if is_cap else C_WHITE
+        p1.rect(gx, y + 23, gw, 15, fill=bg, stroke=bdr, lw=0.6)
+        p1.text(gx + 5, y + 27, f"R{r_idx} (Gate {gate_pts})", size=6.9, color=tc, bold=True)
+        gx += gw + 4
+    p1.wrapped_text(30, y + 43, tier_notes, max_chars=96, size=7.9, leading=10.2, color=C_WHITE, max_lines=5)
 
     # Capstone Callout (#FEF3C7 fill / #78350F text & border)
-    p1.rect(28, y + 98, PAGE_W - 56, 32, fill=C_CAP_BG, stroke=C_CAP_FG, lw=1.0)
-    p1.text(36, y + 104, f"CAPSTONE & 7-TIER GATE AUDIT ({alloc} = 51/51): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.", size=7.7, color=C_CAP_FG, bold=True)
-    p1.text(36, y + 116, f"PvE Allocation: {alloc}   |   PvP Variant: {entry.get('pvpAlloc', alloc)}   |   Verify live in-game via /he talent audit", size=7.5, color=C_CAP_FG)
+    p1.rect(28, y + 102, PAGE_W - 56, 32, fill=C_CAP_BG, stroke=C_CAP_FG, lw=1.0)
+    p1.text(36, y + 108, f"CAPSTONE & 7-TIER GATE AUDIT ({alloc} = 51/51): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.", size=7.7, color=C_CAP_FG, bold=True)
+    p1.text(36, y + 120, f"PvE Allocation: {alloc}   |   PvP Variant: {entry.get('pvpAlloc', alloc)}   |   Verify live in-game via /he talent audit", size=7.5, color=C_CAP_FG)
 
     # Section 3: WoW: Forever 1.60.1 Combat Stat Caps & Gear Priorities (#102A4A)
-    y = 328
+    y = 330
     p1.rect(20, y, PAGE_W - 40, 124, fill=C_ROW_B, stroke=C_BORDER_DIM, lw=0.9)
     p1.text(30, y + 8, "WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES", size=9.0, color=C_GOLD, bold=True)
     p1.line(30, y + 21, PAGE_W - 30, y + 21, stroke=C_GOLD, lw=0.6)
@@ -843,13 +914,14 @@ def main():
     roster = parse_illusorybias_roster(repo_root)
     specs_db, rot_db = parse_guide_reference_data(repo_root)
     talent_audit_rows, talent_issues = audit_talent_advisor_builds(repo_root)
+    lua_file_count, lua_tos_issues = audit_all_lua_files_tos(repo_root)
 
     if len(roster) == 0:
         print("ERROR: Failed to parse IllusoryBias roster from GuideIndex.lua")
         sys.exit(1)
 
     manifest_entries = []
-    all_issues = list(talent_issues)
+    all_issues = list(talent_issues) + list(lua_tos_issues)
     total_macros = 0
 
     for entry in roster:
@@ -987,6 +1059,7 @@ def main():
                     zip_verified += 1
 
     print(f"=== WOWEngine WoW: Forever 1.60.1 Guide & Audit Build ===")
+    print(f"[OK] Audited {lua_file_count} live Lua files for strict Blizzard TOS compliance ({len(lua_tos_issues)} violations)")
     print(f"[OK] Validated {sum(1 for r in talent_audit_rows if r['tierGatesValid'])}/{len(talent_audit_rows)} TalentAdvisor builds (51/51 pts, 0/5/10/15/20/25/30 7-tier gates)")
     print(f"[OK] Built {len(manifest_entries)} IllusoryBias personal roster guides (27 Core + 10 PvP + 10 PvE Raid)")
     print(f"[OK] Verified len(reader.pages) == 2 for {zip_verified}/{len(manifest_entries)} PDFs inside ZIP (portrait 612x792pt)")

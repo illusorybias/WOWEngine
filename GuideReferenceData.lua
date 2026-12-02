@@ -335,7 +335,7 @@ GD.SPECS = {
         },
     },
     frost_32_16_3 = {
-        summary = "Hybrid Frost / Arcane / Fire leveling Mage (32/16/3 — Nov 2026) combining Ice Barrier, Shatter, and Winter's Chill control with Arcane Concentration Clearcasting and Incineration crit.",
+        summary = "Hybrid Arcane / Fire / Frost leveling Mage (16/3/32 — Nov 2026) combining Ice Barrier, Shatter, and Winter's Chill control with Arcane Concentration Clearcasting and Incineration crit.",
         tierNotes = "Frost 32 pts: Imp. Frostbolt 5, Precision 3 -> Ice Shards 5, Imp. Frost Nova 2 -> Imp. Blizzard 3, Frost Channeling 1, Ice Lance -> Ice Block, Shatter 3, Arctic Reach 1 -> Cold Snap -> Winter's Chill 5 -> Ice Barrier. Arcane 16 pts: Imp. Channeling 5 -> Arcane Subtlety 2, Arcane Concentration 5, Missile Barrage 2 -> Arcane Impact 2. Fire 3 pts: Incineration 3.",
         statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Precision 3/3 supplies 3%; Lv62 Dungeons need 2% from gear). Frost Spell Power > Intellect > Spell Crit > Stamina.",
         gearNotes = "2H Intellect/Spell Power Staff or 1H + Off-Hand + high-DPS Wand. Clearcasting procs keep mana near full between pulls.",
