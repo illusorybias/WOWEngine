@@ -2319,8 +2319,9 @@ function OB:BuildFrame()
     p4.statusText = p4Status
 
     local cbAlto = CreateCheckbox(p4, "Sync alts, professions, bags & gold from Altoholic / DataStore",
-        function() return WOWEngineDB.syncAltoholic end,
+        function() return WOWEngineDB and WOWEngineDB.syncAltoholic end,
         function(v)
+            NS:EnsureDB()
             WOWEngineDB.syncAltoholic = v
             if v then NS.Roster:ScanAll(true) end
         end)
@@ -2328,26 +2329,26 @@ function OB:BuildFrame()
     p4.cbAlto = cbAlto
 
     local cbMC = CreateCheckbox(p4, "Protect reagents queued in Mastercraft from being mailed",
-        function() return WOWEngineDB.protectMastercraftQueue end,
-        function(v) WOWEngineDB.protectMastercraftQueue = v end)
+        function() return WOWEngineDB and WOWEngineDB.protectMastercraftQueue end,
+        function(v) NS:EnsureDB(); WOWEngineDB.protectMastercraftQueue = v end)
     cbMC:SetPoint("TOPLEFT", cbAlto, "BOTTOMLEFT", 0, -2)
     p4.cbMC = cbMC
 
     local cbAuc = CreateCheckbox(p4, "Protect items flagged by Auctionator holds",
-        function() return WOWEngineDB.protectAuctionatorPosted end,
-        function(v) WOWEngineDB.protectAuctionatorPosted = v end)
+        function() return WOWEngineDB and WOWEngineDB.protectAuctionatorPosted end,
+        function(v) NS:EnsureDB(); WOWEngineDB.protectAuctionatorPosted = v end)
     cbAuc:SetPoint("TOPLEFT", cbMC, "BOTTOMLEFT", 0, -2)
     p4.cbAuc = cbAuc
 
     local cbKeepOwn = CreateCheckbox(p4, "Keep mats on this character if it is assigned to that category",
-        function() return WOWEngineDB.keepOwnCategoryMats end,
-        function(v) WOWEngineDB.keepOwnCategoryMats = v end)
+        function() return WOWEngineDB and WOWEngineDB.keepOwnCategoryMats end,
+        function(v) NS:EnsureDB(); WOWEngineDB.keepOwnCategoryMats = v end)
     cbKeepOwn:SetPoint("TOPLEFT", cbAuc, "BOTTOMLEFT", 0, -2)
     p4.cbKeepOwn = cbKeepOwn
 
     local cbMailEqBoE = CreateCheckbox(p4, "Include Equippable Disenchantable BoEs in Mailer",
         function() return not (WOWEngineDB and WOWEngineDB.mailEquippableDisenchantableBoEs == false) end,
-        function(v) WOWEngineDB.mailEquippableDisenchantableBoEs = v end,
+        function(v) NS:EnsureDB(); WOWEngineDB.mailEquippableDisenchantableBoEs = v end,
         "When enabled, all disenchantable BoE gear (Uncommon, Rare, and Epic armor/weapons) is routed to your Enchanter/Bank Alt even if your current character can equip it. When disabled, BoEs equippable by the current character are skipped.")
     cbMailEqBoE:SetPoint("TOPLEFT", cbKeepOwn, "BOTTOMLEFT", 0, -2)
     p4.cbMailEqBoE = cbMailEqBoE

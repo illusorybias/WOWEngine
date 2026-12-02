@@ -1270,8 +1270,9 @@ function TA:GetSelectedBuild(forGroup)
             return TA:PickBuildForPlanFocus(builds, planFocus, grp, metaSrc) or builds[1]
         end
     end
-    local planFocus = WOWEngineDB.userPlan and WOWEngineDB.userPlan.specFocus
-    local metaSrc = WOWEngineDB.userPlan and WOWEngineDB.userPlan.metaSource
+    local planTbl = (type(WOWEngineDB) == "table" and type(WOWEngineDB.userPlan) == "table") and WOWEngineDB.userPlan or nil
+    local planFocus = planTbl and planTbl.specFocus or nil
+    local metaSrc = planTbl and planTbl.metaSource or nil
     if planFocus then
         return TA:PickBuildForPlanFocus(builds, planFocus, grp, metaSrc) or builds[1]
     end
@@ -3893,9 +3894,6 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
         local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
-        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46, closeBtn = closeBtn })
-        end
 
         local sourceBadge = nil
         if NS.PlanBuilder and NS.PlanBuilder.CreateSourceBadge then
@@ -3916,6 +3914,9 @@ function TA:OpenFullTreePreview(buildOverride, groupOverride)
         f.title = title
 
         local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 46, closeBtn = closeBtn, titleFS = title, bodyFS = sub })
+        end
         sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
         if sourceBadge then
             sub:SetPoint("RIGHT", sourceBadge, "LEFT", -10, 0)

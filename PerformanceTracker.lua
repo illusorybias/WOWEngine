@@ -1267,7 +1267,12 @@ local function SaveHUDBarPosition(bar)
 end
 
 local function SafeFrameBounds(fr)
-    if type(fr) ~= "table" or type(fr.IsShown) ~= "function" then return nil end
+    if type(fr) ~= "table" then return nil end
+    if type(fr.IsForbidden) == "function" then
+        local okF, forb = pcall(fr.IsForbidden, fr)
+        if okF and forb then return nil end
+    end
+    if type(fr.IsShown) ~= "function" then return nil end
     local okS, shown = pcall(fr.IsShown, fr)
     if not okS or not shown then return nil end
     if type(fr.GetLeft) ~= "function" or type(fr.GetRight) ~= "function"

@@ -58,6 +58,19 @@ function MR:SuppressMastercraftIfEnabled(scheduleDelayed)
     return false
 end
 
+local function SafeIsFrameShown(fr)
+    if type(fr) ~= "table" then return false end
+    if type(fr.IsForbidden) == "function" then
+        local okF, forb = pcall(fr.IsForbidden, fr)
+        if okF and forb then return false end
+    end
+    if type(fr.IsShown) == "function" then
+        local okS, shown = pcall(fr.IsShown, fr)
+        return okS and shown == true
+    end
+    return false
+end
+
 local mailFrame = CreateFrame("Frame")
 mailFrame:RegisterEvent("MAIL_SHOW")
 mailFrame:RegisterEvent("MAIL_CLOSED")
@@ -2855,7 +2868,7 @@ end
 
 -- 1-click staging for ONLY AH / Disenchantable BoEs to your opted-in Enchanter (or BankAlt fallback)
 function MR:StageBoEsOnly()
-    if MailFrame and MailFrame:IsShown() then
+    if SafeIsFrameShown(MailFrame) then
         MR.isMailboxOpen = true
     end
     if not MR.isMailboxOpen then
@@ -2976,7 +2989,7 @@ function MR:CycleNextTarget()
 end
 
 function MR:StageNextBatch(explicitRecipient)
-    if MailFrame and MailFrame:IsShown() then
+    if SafeIsFrameShown(MailFrame) then
         MR.isMailboxOpen = true
     end
 

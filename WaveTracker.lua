@@ -66,6 +66,24 @@ function WT:IsQuestieLoaded()
     return (_G.Questie ~= nil) or (_G.QuestieLoader ~= nil) or (_G.Questie_BaseFrame ~= nil) or C.IsAddOnLoaded("Questie")
 end
 
+local function SafeIsForbiddenFrame(fr)
+    if type(fr) ~= "table" then return true end
+    if type(fr.IsForbidden) == "function" then
+        local ok, forb = pcall(fr.IsForbidden, fr)
+        if ok and forb then return true end
+    end
+    return false
+end
+
+local function SafeIsFrameShown(fr)
+    if SafeIsForbiddenFrame(fr) then return false end
+    if type(fr.IsShown) == "function" then
+        local ok, shown = pcall(fr.IsShown, fr)
+        return ok and shown == true
+    end
+    return false
+end
+
 -- Locate Questie's live Quest Tracker frame (which replaces Blizzard's quest list), with clean fallback
 function WT:FindQuestTrackerAnchor()
     local candidates = {
@@ -76,13 +94,13 @@ function WT:FindQuestTrackerAnchor()
         { frame = _G.QuestWatchFrame,     name = "Quest Watch" },
     }
     for _, c in ipairs(candidates) do
-        if c.frame and c.frame.IsShown and c.frame:IsShown() then
+        if SafeIsFrameShown(c.frame) then
             return c.frame, c.name
         end
     end
     -- Second pass: return Questie_BaseFrame even if currently collapsed/empty
     for _, c in ipairs(candidates) do
-        if c.frame then
+        if not SafeIsForbiddenFrame(c.frame) then
             return c.frame, c.name
         end
     end
@@ -3400,7 +3418,7 @@ function WT:DetectSleepingBagOwnership(charName, includeLiveBank)
 
         -- 2. Live bank scan when BankFrame is open
         local bankOpen = includeLiveBank
-            or (BankFrame and BankFrame.IsShown and BankFrame:IsShown())
+            or SafeIsFrameShown(BankFrame)
             or (NS and NS.BankSorter and NS.BankSorter.isBankOpen)
         if not found and bankOpen then
             liveBankScanned = true

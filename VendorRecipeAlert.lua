@@ -5628,11 +5628,24 @@ local function EnsureMerchantSlotOverlay(btnIndex, itemBtn)
     return ov
 end
 
+local function SafeIsFrameShown(fr)
+    if type(fr) ~= "table" then return false end
+    if type(fr.IsForbidden) == "function" then
+        local okF, forb = pcall(fr.IsForbidden, fr)
+        if okF and forb then return false end
+    end
+    if type(fr.IsShown) == "function" then
+        local okS, shown = pcall(fr.IsShown, fr)
+        return okS and shown == true
+    end
+    return false
+end
+
 function VRA:UpdateMerchantBoPOverlays()
     local mf = _G.MerchantFrame
     -- Never show merchant BoP purchase overlays while MailFrame is open or MerchantFrame is hidden
-    if (_G.MailFrame and _G.MailFrame.IsShown and _G.MailFrame:IsShown())
-        or not mf or (mf.IsShown and not mf:IsShown()) or not GetMerchantNumItems then
+    if SafeIsFrameShown(_G.MailFrame)
+        or not SafeIsFrameShown(mf) or not GetMerchantNumItems then
         HideAllMerchantBoPOverlays()
         return
     end

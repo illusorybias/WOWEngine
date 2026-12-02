@@ -2837,9 +2837,19 @@ end
 
 local QUICK_ZONE_COOLDOWN = 0.18
 
+local function SafeIsUsableFrame(fr)
+    if type(fr) ~= "table" then return false end
+    if type(fr.IsForbidden) == "function" then
+        local okF, forb = pcall(fr.IsForbidden, fr)
+        if okF and forb then return false end
+    end
+    return true
+end
+
 local function AnchorCharacterStatCapsBar(bar)
-    if not bar then return end
-    local host = _G.PaperDollFrame or _G.CharacterFrame
+    if not SafeIsUsableFrame(bar) then return end
+    local host = (SafeIsUsableFrame(_G.PaperDollFrame) and _G.PaperDollFrame)
+        or (SafeIsUsableFrame(_G.CharacterFrame) and _G.CharacterFrame) or nil
     if not host then return end
     if bar.GetParent and bar:GetParent() ~= host then
         pcall(bar.SetParent, bar, host)
@@ -2847,15 +2857,15 @@ local function AnchorCharacterStatCapsBar(bar)
     bar:ClearAllPoints()
     -- Position cleanly under the three CharacterFrame sidebar icons (PaperDollSidebarTabs)
     -- and strictly above the stat rows so character stats and tooltips stay unobstructed.
-    if _G.CharacterStatsPane then
+    if SafeIsUsableFrame(_G.CharacterStatsPane) then
         bar:SetPoint("BOTTOMLEFT", _G.CharacterStatsPane, "TOPLEFT", 4, 2)
         bar:SetPoint("BOTTOMRIGHT", _G.CharacterStatsPane, "TOPRIGHT", -4, 2)
         bar:SetHeight(18)
-    elseif _G.PaperDollSidebarTabs then
+    elseif SafeIsUsableFrame(_G.PaperDollSidebarTabs) then
         bar:SetPoint("TOPLEFT", _G.PaperDollSidebarTabs, "BOTTOMLEFT", 0, -2)
         bar:SetPoint("TOPRIGHT", _G.PaperDollSidebarTabs, "BOTTOMRIGHT", 0, -2)
         bar:SetHeight(18)
-    elseif _G.CharacterAttributesFrame then
+    elseif SafeIsUsableFrame(_G.CharacterAttributesFrame) then
         bar:SetPoint("BOTTOMLEFT", _G.CharacterAttributesFrame, "TOPLEFT", 6, 2)
         bar:SetPoint("BOTTOMRIGHT", _G.CharacterAttributesFrame, "TOPRIGHT", -6, 2)
         bar:SetHeight(18)
@@ -2866,7 +2876,7 @@ local function AnchorCharacterStatCapsBar(bar)
     end
     bar:SetFrameStrata("HIGH")
     local baseLevel = (host.GetFrameLevel and host:GetFrameLevel()) or 10
-    local cfLevel = (_G.CharacterFrame and _G.CharacterFrame.GetFrameLevel and _G.CharacterFrame:GetFrameLevel()) or baseLevel
+    local cfLevel = (SafeIsUsableFrame(_G.CharacterFrame) and _G.CharacterFrame.GetFrameLevel and _G.CharacterFrame:GetFrameLevel()) or baseLevel
     if bar.SetFrameLevel then
         bar:SetFrameLevel(math.max(baseLevel + 30, cfLevel + 30, 70))
     end

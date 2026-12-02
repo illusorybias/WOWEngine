@@ -137,9 +137,10 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "scan" or cmd == "roster" then
             NS.Roster:ScanAll(false)
         elseif cmd == "rules" then
+            NS:EnsureDB()
             NS.Roster:ScanAll(true)
             local rules = NS:GetActiveRules()
-            NS:Print("=== Active Multi-Alt Mail Routes (Mode: " .. tostring(WOWEngineDB.multiAltMode) .. ") ===")
+            NS:Print("=== Active Multi-Alt Mail Routes (Mode: " .. tostring(WOWEngineDB and WOWEngineDB.multiAltMode or "roundrobin") .. ") ===")
             local count = 0
             for _, cat in ipairs(NS.CATEGORIES) do
                 local t = rules[cat.key]

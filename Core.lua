@@ -896,6 +896,10 @@ function Mutes:OpenDurationPicker(anchorBtn, meta, onApplied)
         xBtn:SetPoint("TOPRIGHT", -2, -2)
         xBtn:SetScript("OnClick", function() picker:Hide() end)
 
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(picker, { kind = "window", closeBtn = xBtn, titleFS = hdr, adjustCloseInset = false })
+        end
+
         picker.btns = {}
         Mutes.durationPicker = picker
     end

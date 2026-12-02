@@ -158,6 +158,7 @@ function SP:Init()
     local cbMinimap = CreateOptCheckbox(panel, "Show Minimap Button (Left-Click: Setup | Right-Click: Quick Menu)",
         function() return not (WOWEngineDB and WOWEngineDB.minimapHide) end,
         function(show)
+            NS:EnsureDB()
             WOWEngineDB.minimapHide = not show
             if NS.InitMinimapButton then NS:InitMinimapButton() end
         end)
@@ -165,7 +166,7 @@ function SP:Init()
 
     local cbLock = CreateOptCheckbox(panel, "Lock Minimap Button position (prevent accidental dragging)",
         function() return WOWEngineDB and WOWEngineDB.minimapLock end,
-        function(v) WOWEngineDB.minimapLock = v end)
+        function(v) NS:EnsureDB(); WOWEngineDB.minimapLock = v end)
     cbLock:SetPoint("TOPLEFT", cbMinimap, "BOTTOMLEFT", 0, -2)
 
     local cbDock = CreateOptCheckbox(panel, "Dock WOWEngine Wave Heading onto Questie Quest List",
@@ -196,7 +197,7 @@ function SP:Init()
 
     local cbLoginMsg = CreateOptCheckbox(panel, "Show WOWEngine loaded version line in chat on login / reload",
         function() return not (WOWEngineDB and WOWEngineDB.showLoginVersionMsg == false) end,
-        function(v) WOWEngineDB.showLoginVersionMsg = v end,
+        function(v) NS:EnsureDB(); WOWEngineDB.showLoginVersionMsg = v end,
         "Prints a single-line chat status on login/reload showing the loaded TOC version and Interface (e.g., WOWEngine <TOC Version> loaded (Interface 16001)). Also toggleable via /he version on|off.")
     cbLoginMsg:SetPoint("TOPLEFT", cbPrompt, "BOTTOMLEFT", 0, -2)
 
@@ -274,6 +275,7 @@ function SP:Init()
     local cbAlto = CreateOptCheckbox(panel, "Sync alts, professions, equipped bags & gold from Altoholic / DataStore",
         function() return WOWEngineDB and WOWEngineDB.syncAltoholic end,
         function(v)
+            NS:EnsureDB()
             WOWEngineDB.syncAltoholic = v
             if v and NS.Roster and NS.Roster.ScanAll then NS.Roster:ScanAll(true) end
         end)
@@ -281,22 +283,22 @@ function SP:Init()
 
     local cbKeepOwn = CreateOptCheckbox(panel, "Keep mats on this character if it is assigned to that profession/category",
         function() return WOWEngineDB and WOWEngineDB.keepOwnCategoryMats end,
-        function(v) WOWEngineDB.keepOwnCategoryMats = v end)
+        function(v) NS:EnsureDB(); WOWEngineDB.keepOwnCategoryMats = v end)
     cbKeepOwn:SetPoint("TOPLEFT", cbAlto, "BOTTOMLEFT", 0, -2)
 
     local cbMC = CreateOptCheckbox(panel, "Protect reagents queued in Mastercraft from being mailed",
         function() return WOWEngineDB and WOWEngineDB.protectMastercraftQueue end,
-        function(v) WOWEngineDB.protectMastercraftQueue = v end)
+        function(v) NS:EnsureDB(); WOWEngineDB.protectMastercraftQueue = v end)
     cbMC:SetPoint("TOPLEFT", cbKeepOwn, "BOTTOMLEFT", 0, -2)
 
     local cbAuc = CreateOptCheckbox(panel, "Protect items flagged by Auctionator holds",
         function() return WOWEngineDB and WOWEngineDB.protectAuctionatorPosted end,
-        function(v) WOWEngineDB.protectAuctionatorPosted = v end)
+        function(v) NS:EnsureDB(); WOWEngineDB.protectAuctionatorPosted = v end)
     cbAuc:SetPoint("TOPLEFT", cbMC, "BOTTOMLEFT", 0, -2)
 
     local cbMailEqBoE = CreateOptCheckbox(panel, "Include Equippable Disenchantable BoEs in Mailer",
         function() return not (WOWEngineDB and WOWEngineDB.mailEquippableDisenchantableBoEs == false) end,
-        function(v) WOWEngineDB.mailEquippableDisenchantableBoEs = v end,
+        function(v) NS:EnsureDB(); WOWEngineDB.mailEquippableDisenchantableBoEs = v end,
         "When enabled, all disenchantable BoE gear (Uncommon, Rare, and Epic armor/weapons) is routed to your Enchanter/Bank Alt even if your current character can equip it. When disabled, BoEs equippable by the current character are skipped.")
     cbMailEqBoE:SetPoint("TOPLEFT", cbAuc, "BOTTOMLEFT", 0, -2)
 
