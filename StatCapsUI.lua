@@ -5,13 +5,115 @@ local SC = NS.StatCapsUI
 SC.frame = nil
 SC.charBtn = nil
 
--- Unified WoW: Forever (Patch 1.60.1.71139) Combat Cap Constants
+-- Unified WoW: Forever (Patch 1.60.1.71139, Dec 1-2, 2026 Hotfix) Combat Cap & Scaling Constants
 local HIT_CAPS = {
     melee = { pvp = 5.0, dungeon = 6.0, raid = 9.0 },
     spell = { pvp = 3.0, dungeon = 5.0, raid = 16.0 },
 }
 local EXPERTISE_SOFT_CAP_PCT = 6.5
 local DEFENSE_RAID_CRIT_IMMUNE = 440
+
+-- Dec 1-2, 2026 WoW: Forever 1.60.1 Stamina -> Health scaling: 1 HP/Stam up to 20, 15 HP/Stam above 20
+SC.HEALTH_PER_STAMINA = 15
+SC.HEALTH_PER_STAMINA_THRESHOLD = 20
+SC.HEALTH_PER_STAMINA_BASE = 1
+
+function SC:CalculateStaminaHealth(stamina)
+    local s = tonumber(stamina) or 0
+    if s <= 0 then return 0 end
+    local thresh = SC.HEALTH_PER_STAMINA_THRESHOLD or 20
+    local basePart = math.min(s, thresh) * (SC.HEALTH_PER_STAMINA_BASE or 1)
+    local scaledPart = math.max(0, s - thresh) * (SC.HEALTH_PER_STAMINA or 15)
+    return basePart + scaledPart
+end
+
+-- Dec 1-2, 2026 WoW: Forever 1.60.1 Paladin Weapon, Enchant & Libram Rules
+SC.PALADIN_WEAPON_RULES = {
+    judgementOfCommand = {
+        usesRangedHitTable = true,
+        procsWeaponEnchants = false,
+        procsChanceOnHit = false,
+        note = "Judgement of Command does NOT proc weapon enchants or chance-on-hit effects (Dec 2, 2026 hotfix).",
+    },
+    libramOfLaw = {
+        name = "Libram of Law",
+        jocDamageBonusPct = 4,
+        note = "Libram of Law grants +4% Judgement of Command damage (Dec 2, 2026 hotfix).",
+    },
+}
+
+-- Dec 1-2, 2026 WoW: Forever 1.60.1 Unique-Equipped Groups & Item Class Eligibility
+local ALL_FOREVER_CLASSES = {
+    WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true,
+    PRIEST = true, SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true,
+}
+
+SC.UNIQUE_EQUIPPED_GROUPS = {
+    DonRing = {
+        label = "Unique-Equipped: Don Ring (Don Julio's Band / Don Rodrigo's Band)",
+        itemIDs = { [19325] = true, [21563] = true },
+    },
+}
+
+SC.ITEM_ELIGIBILITY_RULES = {
+    [19325] = {
+        itemID = 19325,
+        name = "Don Julio's Band",
+        slot = "Ring",
+        uniqueEquippedGroup = "DonRing",
+        allClasses = true,
+        classes = ALL_FOREVER_CLASSES,
+        note = "Unique-Equipped with Don Rodrigo's Band.",
+    },
+    [21563] = {
+        itemID = 21563,
+        name = "Don Rodrigo's Band",
+        slot = "Ring",
+        uniqueEquippedGroup = "DonRing",
+        allClasses = true,
+        classes = ALL_FOREVER_CLASSES,
+        note = "Usable by all classes; Unique-Equipped with Don Julio's Band.",
+    },
+    ["Magician's Cord"] = {
+        name = "Magician's Cord",
+        slot = "Waist",
+        source = "Pix Xizzix (Tarnished Undermine Reals)",
+        classes = { MAGE = true, PRIEST = true, WARLOCK = true },
+        note = "Eligible for Mage, Priest, and Warlock (Dec 2, 2026 hotfix).",
+    },
+    ["Totem of the Maelstrom"] = {
+        name = "Totem of the Maelstrom",
+        slot = "Relic",
+        classes = { SHAMAN = true },
+        note = "Shaman Relic (Dec 2, 2026 rename).",
+    },
+}
+
+function SC:GetUniqueEquippedGroup(itemID)
+    local num = tonumber(itemID)
+    if not num then return nil end
+    local rule = SC.ITEM_ELIGIBILITY_RULES and SC.ITEM_ELIGIBILITY_RULES[num]
+    if type(rule) == "table" and rule.uniqueEquippedGroup then
+        return rule.uniqueEquippedGroup
+    end
+    for grpKey, grp in pairs(SC.UNIQUE_EQUIPPED_GROUPS or {}) do
+        if type(grp) == "table" and type(grp.itemIDs) == "table" and grp.itemIDs[num] then
+            return grpKey
+        end
+    end
+    return nil
+end
+
+function SC:IsClassEligibleForItem(itemKey, classToken)
+    if type(classToken) ~= "string" or classToken == "" then return true end
+    local rule = SC.ITEM_ELIGIBILITY_RULES and (SC.ITEM_ELIGIBILITY_RULES[tonumber(itemKey) or itemKey] or SC.ITEM_ELIGIBILITY_RULES[tostring(itemKey)])
+    if type(rule) ~= "table" then return true end
+    if rule.allClasses then return true end
+    if type(rule.classes) == "table" then
+        return rule.classes[string.upper(classToken)] == true
+    end
+    return true
+end
 
 -- ============================================================
 -- FU-017: BRACKET-APPROPRIATE SPEC BiS CATALOG (WoW: Forever 1.60.1 ONLY)
@@ -106,7 +208,7 @@ local SPEC_BIS_CATALOG = {
             { itemID = 13965, icon = 133784, q = 3, ease = 1, slot = "Trinket", name = "Blackhand's Breadth",      boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Melee Crit quest trinket" },
             { itemID = 12640, icon = 133131, q = 4, ease = 2, slot = "Helm",    name = "Lionheart Helm",           boss = "Blacksmithing (Crafted)", zone = "Capital Forge", note = "2% Hit + 2% Crit + 18 Str BiS helm" },
             { itemID = 11815, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Hand of Justice",          boss = "General Angerforge", zone = "Blackrock Depths", note = "+20 AP & 2% extra swing proc" },
-            { itemID = 19325, icon = 133345, q = 4, ease = 4, slot = "Ring",    name = "Don Julio's Band",         boss = "Alterac Valley Exalted", zone = "Alterac Valley", note = "1% Hit + 1% Crit + 16 AP melee ring" },
+            { itemID = 19325, icon = 133345, q = 4, ease = 4, slot = "Ring",    name = "Don Julio's Band",         boss = "Alterac Valley Exalted", zone = "Alterac Valley", uniqueEquippedGroup = "DonRing", note = "1% Hit + 1% Crit + 16 AP melee ring (Unique-Equipped w/ Don Rodrigo's Band)" },
             { itemID = 19323, icon = 135145, q = 4, ease = 4, slot = "2H Mace", name = "The Unstoppable Force",    boss = "Alterac Valley Exalted", zone = "Alterac Valley", note = "2% Crit slow 2H epic (upgrade in Barrow Deeps / Hyjal)" },
             { itemID = 18404, icon = 133294, q = 4, ease = 5, slot = "Neck",    name = "Onyxia Tooth Pendant",     boss = "Onyxia (Head Quest)", zone = "Onyxia's Lair", note = "1% Hit + 1% Crit + 12 Agi neck" },
         },
@@ -140,7 +242,7 @@ local SPEC_BIS_CATALOG = {
             { itemID = 13965, icon = 133784, q = 3, ease = 1, slot = "Trinket", name = "Blackhand's Breadth",      boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Crit permanent trinket" },
             { itemID = 15062, icon = 132624, q = 3, ease = 2, slot = "Legs/Hands",name = "Devilsaur Set (2pc)",    boss = "Leatherworking (Crafted)", zone = "Un'Goro Crater", note = "2% Hit + 2% Crit + AP set bonus" },
             { itemID = 11815, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Hand of Justice",          boss = "General Angerforge", zone = "Blackrock Depths", note = "2% extra swing + 20 AP" },
-            { itemID = 19325, icon = 133345, q = 4, ease = 4, slot = "Ring",    name = "Don Julio's Band",         boss = "Alterac Valley Exalted", zone = "Alterac Valley", note = "1% Hit + 1% Crit + 16 AP melee ring" },
+            { itemID = 19325, icon = 133345, q = 4, ease = 4, slot = "Ring",    name = "Don Julio's Band",         boss = "Alterac Valley Exalted", zone = "Alterac Valley", uniqueEquippedGroup = "DonRing", note = "1% Hit + 1% Crit + 16 AP melee ring (Unique-Equipped w/ Don Rodrigo's Band)" },
             { itemID = 18404, icon = 133294, q = 4, ease = 5, slot = "Neck",    name = "Onyxia Tooth Pendant",     boss = "Onyxia (Head Quest)", zone = "Onyxia's Lair", note = "1% Hit + 1% Crit + 12 Agi" },
             { itemID = 17075, icon = 135328, q = 4, ease = 5, slot = "1H Sword",name = "Vis'kag the Bloodletter",  boss = "Onyxia", zone = "Onyxia's Lair", note = "Iconic Onyxia slow 1H proc sword" },
         },
@@ -175,7 +277,7 @@ local SPEC_BIS_CATALOG = {
             { itemID = 15062, icon = 132624, q = 3, ease = 2, slot = "Legs/Hands",name = "Devilsaur Set (2pc)",    boss = "Leatherworking (Crafted)", zone = "Un'Goro Crater", note = "2% Hit + 2% Crit for Cat & Bear" },
             { itemID = 13965, icon = 133784, q = 3, ease = 2, slot = "Trinket", name = "Blackhand's Breadth",      boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Melee Crit trinket" },
             { itemID = 11815, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Hand of Justice",          boss = "General Angerforge", zone = "Blackrock Depths", note = "Cat extra swing + 20 AP" },
-            { itemID = 19325, icon = 133345, q = 4, ease = 4, slot = "Ring",    name = "Don Julio's Band",         boss = "Alterac Valley Exalted", zone = "Alterac Valley", note = "1% Hit + 1% Crit + 16 AP Feral ring" },
+            { itemID = 19325, icon = 133345, q = 4, ease = 4, slot = "Ring",    name = "Don Julio's Band",         boss = "Alterac Valley Exalted", zone = "Alterac Valley", uniqueEquippedGroup = "DonRing", note = "1% Hit + 1% Crit + 16 AP Feral ring (Unique-Equipped w/ Don Rodrigo's Band)" },
             { itemID = 18404, icon = 133294, q = 4, ease = 5, slot = "Neck",    name = "Onyxia Tooth Pendant",     boss = "Onyxia (Head Quest)", zone = "Onyxia's Lair", note = "1% Hit + 1% Crit + 12 Agi" },
         },
     },
@@ -510,7 +612,7 @@ local ROLE_17SLOT_CATALOG = {
             Legs      = { itemID = 14623, icon = 134588, q = 3, ease = 4, minLevel = 56, name = "Deathbone Legguards",           boss = "Scholomance Bosses",         zone = "Scholomance",          note = "High Defense + Stamina legs (upgrade in Barrow Deeps / Hyjal)" },
             Feet      = { itemID = 14549, icon = 132540, q = 4, ease = 4, minLevel = 57, name = "Boots of Avoidance",            boss = "World Drop",                 zone = "Azeroth / AH",         note = "2% Dodge + 11 Defense epic plate boots" },
             ["Ring 1"]= { itemID = 18813, icon = 133345, q = 4, ease = 5, minLevel = 60, name = "Ring of Binding",               boss = "Onyxia",                     zone = "Onyxia's Lair",        note = "+10 Defense + All Resistances Onyxia ring" },
-            ["Ring 2"]= { itemID = 19325, icon = 133345, q = 4, ease = 4, minLevel = 60, name = "Don Julio's Band",              boss = "Alterac Valley Exalted",     zone = "Alterac Valley",       note = "1% Hit + 1% Crit + 16 AP threat ring" },
+            ["Ring 2"]= { itemID = 19325, icon = 133345, q = 4, ease = 4, minLevel = 60, uniqueEquippedGroup = "DonRing", name = "Don Julio's Band",              boss = "Alterac Valley Exalted",     zone = "Alterac Valley",       note = "1% Hit + 1% Crit + 16 AP threat ring (Unique-Equipped w/ Don Rodrigo's Band)" },
             ["Trinket 1"]={itemID= 11810, icon = 133784, q = 3, ease = 3, minLevel = 55, name = "Force of Will",                 boss = "General Angerforge",         zone = "Blackrock Depths",     note = "+7 Defense + mitigation proc" },
             ["Trinket 2"]={itemID= 13966, icon = 133784, q = 3, ease = 1, minLevel = 55, name = "Mark of Tyranny",               boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire",note = "+180 Armor + 1% Dodge tank trinket" },
             ["Main Hand"]={itemID= 18348, icon = 135328, q = 4, ease = 4, minLevel = 60, name = "Quel'Serrar",                   boss = "Dire Maul Tome + Onyxia",    zone = "Dire Maul / Onyxia's Lair", note = "Premier 1H Defense + Armor tank blade" },
@@ -587,7 +689,7 @@ local ROLE_17SLOT_CATALOG = {
             Waist     = { itemID = 13959, icon = 132500, q = 3, ease = 3, minLevel = 54, name = "Omokk's Girth Restrainer",      boss = "Highlord Omokk",             zone = "Lower Blackrock Spire",note = "1% Crit + 15 Str (upgrade in Barrow Deeps / Hyjal)" },
             Legs      = { itemID = 15062, icon = 134588, q = 3, ease = 2, minLevel = 55, name = "Devilsaur Leggings",            boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2% Hit + 2% Crit set legs" },
             Feet      = { itemID = 14616, icon = 132540, q = 3, ease = 3, minLevel = 56, name = "Bloodmail Boots / Windreaver",  boss = "Scholomance Bosses",         zone = "Scholomance",          note = "1% Hit + Str/Agi melee boots" },
-            ["Ring 1"]= { itemID = 19325, icon = 133345, q = 4, ease = 4, minLevel = 60, name = "Don Julio's Band",              boss = "Alterac Valley Exalted",     zone = "Alterac Valley",       note = "1% Hit + 1% Crit + 16 AP melee ring" },
+            ["Ring 1"]= { itemID = 19325, icon = 133345, q = 4, ease = 4, minLevel = 60, uniqueEquippedGroup = "DonRing", name = "Don Julio's Band",              boss = "Alterac Valley Exalted",     zone = "Alterac Valley",       note = "1% Hit + 1% Crit + 16 AP melee ring (Unique-Equipped w/ Don Rodrigo's Band)" },
             ["Ring 2"]= { itemID = 18500, icon = 133345, q = 3, ease = 3, minLevel = 57, name = "Tarnished Elven Ring",          boss = "Gordok Tribute",             zone = "Dire Maul North",      note = "1% Hit + 15 Agi tribute ring" },
             ["Trinket 1"]={itemID= 13965, icon = 133784, q = 3, ease = 1, minLevel = 55, name = "Blackhand's Breadth",           boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire",note = "2% Melee Crit quest trinket" },
             ["Trinket 2"]={itemID= 11815, icon = 133784, q = 3, ease = 3, minLevel = 53, name = "Hand of Justice",               boss = "General Angerforge",         zone = "Blackrock Depths",     note = "+20 AP & 2% extra swing proc" },
@@ -665,7 +767,7 @@ local ROLE_17SLOT_CATALOG = {
             Waist     = { itemID = 18393, icon = 132500, q = 3, ease = 2, minLevel = 56, name = "Warpwood Binding",              boss = "Tendris Warpwood",           zone = "Dire Maul West",       note = "High Agi + Sta Hunter belt" },
             Legs      = { itemID = 15062, icon = 134588, q = 3, ease = 2, minLevel = 55, name = "Devilsaur Leggings",            boss = "Leatherworking (Crafted)",   zone = "Un'Goro Crater",       note = "2pc Hit + Crit + AP legs" },
             Feet      = { itemID = 13967, icon = 132540, q = 3, ease = 3, minLevel = 56, name = "Windreaver Greaves",            boss = "Kirtonos the Herald",        zone = "Scholomance",          note = "1% Hit + 20 Agi mail boots" },
-            ["Ring 1"]= { itemID = 19325, icon = 133345, q = 4, ease = 4, minLevel = 60, name = "Don Julio's Band",              boss = "Alterac Valley Exalted",     zone = "Alterac Valley",       note = "1% Hit + 1% Crit + 16 AP ring" },
+            ["Ring 1"]= { itemID = 19325, icon = 133345, q = 4, ease = 4, minLevel = 60, uniqueEquippedGroup = "DonRing", name = "Don Julio's Band",              boss = "Alterac Valley Exalted",     zone = "Alterac Valley",       note = "1% Hit + 1% Crit + 16 AP ring (Unique-Equipped w/ Don Rodrigo's Band)" },
             ["Ring 2"]= { itemID = 18500, icon = 133345, q = 3, ease = 3, minLevel = 57, name = "Tarnished Elven Ring",          boss = "Gordok Tribute",             zone = "Dire Maul North",      note = "1% Hit + 15 Agi ring" },
             ["Trinket 1"]={itemID= 13965, icon = 133784, q = 3, ease = 1, minLevel = 55, name = "Blackhand's Breadth",           boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire",note = "2% Ranged Crit trinket" },
             ["Trinket 2"]={itemID= 18473, icon = 133784, q = 3, ease = 2, minLevel = 57, name = "Royal Seal of Eldre'Thalas",    boss = "Dire Maul Class Book",       zone = "Dire Maul",            note = "+48 RAP permanent trinket" },
@@ -740,7 +842,7 @@ local ROLE_17SLOT_CATALOG = {
             Chest     = { itemID = 14152, icon = 132624, q = 4, ease = 2, minLevel = 57, name = "Robe of the Archmage / Truefaith",boss = "Tailoring (Crafted)",      zone = "Capital Tailoring",    note = "Endgame crafted BiS chest" },
             Wrist     = { itemID = 18497, icon = 132606, q = 3, ease = 3, minLevel = 57, name = "Sublime Wristguards / Flameweave",boss = "Guard Mol'dar / BRD",      zone = "Dire Maul North",      note = "+12 SP + Int caster bracers" },
             Hands     = { itemID = 18407, icon = 132940, q = 3, ease = 2, minLevel = 54, name = "Felcloth Gloves / Hands of Power",boss = "Tailoring / LBRS",         zone = "Winterspring / LBRS",  note = "+26-33 Spell Power gloves" },
-            Waist     = { itemID = 11662, icon = 132500, q = 3, ease = 3, minLevel = 53, name = "Ban'thok Sash",                 boss = "Ok'thor the Breaker (Arena)",zone = "Blackrock Depths",     note = "1% Spell Hit + 12 SP (upgrade in Barrow Deeps / Hyjal)" },
+            Waist     = { itemID = 11662, icon = 132500, q = 3, ease = 3, minLevel = 53, classes = { MAGE = true, PRIEST = true, WARLOCK = true }, name = "Magician's Cord / Ban'thok Sash", boss = "Pix Xizzix (Reals) / BRD Arena", zone = "Booty Bay / Blackrock Depths", note = "Pre-Raid Waist BiS: Magician's Cord (Undermine Reals — Mage, Priest & Warlock) or Ban'thok Sash" },
             Legs      = { itemID = 13170, icon = 134588, q = 3, ease = 4, minLevel = 55, name = "Skyshroud Leggings",            boss = "Highlord Omokk",             zone = "Lower Blackrock Spire",note = "+34 Spell Power legs (upgrade in Barrow Deeps / Hyjal)" },
             Feet      = { itemID = 11822, icon = 132540, q = 3, ease = 3, minLevel = 54, name = "Omnicast Boots",                boss = "Golem Lord Argelmach",       zone = "Blackrock Depths",     note = "+22 Spell Power (upgrade in Barrow Deeps / Hyjal)" },
             ["Ring 1"]= { itemID = 16058, icon = 133345, q = 3, ease = 1, minLevel = 52, name = "Songstone / Fordring's Seal",   boss = "BRD / In Dreams Quest",      zone = "BRD / EPL",            note = "+18 SP / +37 Healing quest ring" },
@@ -883,11 +985,15 @@ local function BuildPvPBracketSlotMap(roleFam, brKey)
         }
         out["Ring 1"] = {
             itemID = rl.ring1ID, icon = 133345, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+            uniqueEquippedGroup = "DonRing",
+            allClasses = (rl.ring1ID == 21563) and true or nil,
             pvpRank = 0, honorCost = 5000, marksText = "15 AV Marks",
             upgradePath = "Alterac Valley Exalted Epic Reward",
             vendorName = "AV Quartermaster (Jekyll / Gaelden)", vendorZone = "Alterac Valley Entrance",
             name = rl.ring1, boss = "Alterac Valley Exalted", zone = "Hillsbrad / Alterac Valley",
-            note = "Top Stamina + Crit/Spell Pen Epic PvP ring",
+            note = (rl.ring1ID == 21563)
+                and "Usable by ALL classes; Unique-Equipped with Don Julio's Band (Dec 2, 2026)"
+                or "Top Stamina + Crit/Hit Epic PvP ring (Unique-Equipped with Don Rodrigo's Band)",
         }
         out["Ring 2"] = {
             itemID = 19514, icon = 133345, q = 3, ease = 3, minLevel = 58, pvpMode = true,
@@ -1258,6 +1364,9 @@ local function GetSortedBracketBisList(build, pClass, brKey, modeOpt)
             boss = item.boss or "Boss",
             zone = item.zone or "Azeroth",
             note = item.note,
+            uniqueEquippedGroup = item.uniqueEquippedGroup or SC:GetUniqueEquippedGroup(item.itemID),
+            allClasses = item.allClasses,
+            classes = item.classes,
             collected = isCol and true or false,
             collectedLoc = colLoc,
             pvpMode = (activeMode == "PVP"),
@@ -1550,6 +1659,14 @@ local function GetLivePlayerStats()
         end
     end
 
+    local staminaTotal = 0
+    if UnitStat then
+        local okS, _, effStam = pcall(UnitStat, "player", 3)
+        if okS and type(effStam) == "number" then
+            staminaTotal = effStam
+        end
+    end
+
     return {
         meleeHit = meleeHit,
         rangedHit = rangedHit,
@@ -1563,6 +1680,8 @@ local function GetLivePlayerStats()
         ap = totalAP,
         rap = totalRAP,
         expertisePct = expertisePct,
+        stamina = staminaTotal,
+        staminaHealth = SC:CalculateStaminaHealth(staminaTotal),
     }
 end
 
@@ -1935,6 +2054,9 @@ function SC:BuildFrame()
             if d.note then
                 GameTooltip:AddLine("Why BiS: " .. tostring(d.note), 0.75, 1.0, 0.75, true)
             end
+            if d.uniqueEquippedGroup and SC.UNIQUE_EQUIPPED_GROUPS and SC.UNIQUE_EQUIPPED_GROUPS[d.uniqueEquippedGroup] then
+                GameTooltip:AddLine("|cffff9900" .. tostring(SC.UNIQUE_EQUIPPED_GROUPS[d.uniqueEquippedGroup].label) .. "|r", 1.0, 0.75, 0.35, true)
+            end
             GameTooltip:AddLine("Bracket: |cffffffff" .. tostring(self.bracketLabel or "WoW: Forever") .. "|r (WoW: Forever 1.60.1)", 0.7, 0.7, 0.7)
             GameTooltip:AddLine("|cff00ff88Click to open Full Bracket BiS pop-out.|r", 0.7, 1.0, 0.7)
             GameTooltip:Show()
@@ -2140,6 +2262,18 @@ function SC:Refresh()
     end
     table.insert(lines, string.format("  AP: |cffffd100%d|r  |  RAP: |cffffd100%d|r  |  SP: |cffffd100%d|r  |  Heal: |cffffd100%d|r",
         stats.ap, stats.rap, stats.spellPower, stats.healPower))
+    if (stats.stamina or 0) > 0 then
+        table.insert(lines, string.format("  Stamina: |cffffd100%d|r (+|cff00ff88%d HP|r @ %d HP/Stam > %d)",
+            stats.stamina, stats.staminaHealth or 0, SC.HEALTH_PER_STAMINA, SC.HEALTH_PER_STAMINA_THRESHOLD))
+    end
+    local pClassStat = nil
+    if UnitClass then
+        local okCS, _, ctS = pcall(UnitClass, "player")
+        if okCS and type(ctS) == "string" then pClassStat = ctS end
+    end
+    if pClassStat == "PALADIN" then
+        table.insert(lines, "  |cff88ccffPaladin (16001):|r JoC does NOT proc weapon enchants/on-hit; Libram of Law +4% JoC.")
+    end
 
     SC.frame.body:SetText(table.concat(lines, "\n"))
 

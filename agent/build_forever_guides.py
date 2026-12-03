@@ -112,15 +112,24 @@ C_BORDER_DIM = (0.16, 0.31, 0.52)
 PAGE_W = 612.0  # US Letter Portrait width (pt)
 PAGE_H = 792.0  # US Letter Portrait height (pt)
 
-# Forbidden non-Forever expansion terms & TOS-violating macro tokens
+# Forbidden non-Forever expansion terms, superseded Dec 1-2 mechanics & TOS-violating macro tokens
 FORBIDDEN_EXPANSION_TERMS = [
     "classic-era", "/classic/", "molten core", "blackwing lair", "naxxramas",
     "ahn'qiraj", "outland", "northrend", "pandaria", "shadowlands", "dragonflight",
     "burning crusade", "wrath of the lich king", "cataclysm",
 ]
+FORBIDDEN_OUTDATED_NOTES = [
+    "plated armorfish",
+    "totem of the storm",
+    "frostfire double-dip",
+    "double-pyroblast",
+]
 FORBIDDEN_TOS_TOKENS = [
     "/run ", "/script ", "runscript(", "loadstring(", "sendmail(",
 ]
+
+GLOBAL_STAT_FOOTER_LINE1 = "DEC 1-2, 2026 LIVE 1.60.1 SCALING: 15 HP/Stamina above 20 Stamina  |  +25% consumable/bandage/drink restore  |  +10% Lv50+ dungeon dmg"
+GLOBAL_STAT_FOOTER_LINE2 = "PRE-RAID BiS RINGS: Don Julio's Band + Don Rodrigo's Band are Unique-Equipped together  |  Don Rodrigo's Band usable by all classes"
 
 # ==============================================================================
 # PURE-PYTHON VECTOR PDF 1.4 ENGINE (STRICTLY 2 PORTRAIT PAGES, SEARCHABLE TEXT)
@@ -143,9 +152,17 @@ class PageCanvas:
         self.w = width
         self.h = height
         self.ops = []
+        self.max_y = 0.0
+
+    def _track_y(self, y_bottom: float):
+        if y_bottom > self.max_y:
+            self.max_y = y_bottom
 
     def rect(self, x, y_top, w, h, fill=None, stroke=None, lw=1.0):
-        # Convert top-down y_top into PDF bottom-up y
+        # Convert top-down y_top into PDF bottom-up y (ignore full-page bg & outer page border frame for content overflow check)
+        is_page_chrome = (x == 0 and y_top == 0 and w == self.w and h == self.h) or (x == 14 and y_top == 14 and w == self.w - 28 and h == self.h - 28)
+        if not is_page_chrome:
+            self._track_y(y_top + h)
         y = self.h - y_top - h
         parts = ["q"]
         if fill:
@@ -164,6 +181,7 @@ class PageCanvas:
         self.ops.append(" ".join(parts))
 
     def line(self, x1, y1_top, x2, y2_top, stroke=C_GOLD, lw=0.8):
+        self._track_y(max(y1_top, y2_top))
         y1 = self.h - y1_top
         y2 = self.h - y2_top
         self.ops.append(
@@ -172,6 +190,7 @@ class PageCanvas:
         )
 
     def text(self, x, y_top, txt, size=8.5, color=C_WHITE, bold=False, mono=False):
+        self._track_y(y_top + size)
         font = "F3" if mono else ("F2" if bold else "F1")
         y = self.h - y_top - size * 0.85
         esc = pdf_escape(str(txt))
@@ -590,7 +609,7 @@ TEN_LEVEL_BIS = {
         ("Lv 30", "Gnomeregan / SM Quests", "Triprunner Dungarees (Gnomer) + Sword of Omen/Serenity", "Confirmed 1.60.1 Quest"),
         ("Lv 40", "RFD / SM / Uldaman", "Vanquisher's Sword (RFD) + Shadowcraft / Agi Mail", "Confirmed 1.60.1 Quest/Dungeon"),
         ("Lv 50", "Maraudon / BRD / Un'Goro LW", "Thrash Blade (Maraudon) + Devilsaur 2pc + Hand of Justice", "Confirmed 1.60.1 Craft/Dungeon"),
-        ("Lv 60 Pre", "UBRS / Strath / AV Exalted", "Dal'Rend's Set + Blackhand's Breadth + Don Julio's Band", "Confirmed 1.60.1 Pre-Raid"),
+        ("Lv 60 Pre", "UBRS / Strath / AV Exalted", "Dal'Rend's Set + Blackhand's + Don Julio's (Unique w/ Rodrigo's)", "Confirmed 1.60.1 Pre-Raid"),
     ],
     "FERAL": [
         ("Lv 10", "Starter Zone / Darkshore / Barrens", "High-Agi/Str Quest Leather + Stamina Staff/Mace", "Confirmed 1.60.1 Quest"),
@@ -598,7 +617,7 @@ TEN_LEVEL_BIS = {
         ("Lv 30", "Gnomeregan / RFK", "Manual Crowd Pummeler + Triprunner Dungarees (Gnomer)", "Confirmed 1.60.1 Dungeon/Quest"),
         ("Lv 40", "Tribal Leatherworking / RFD", "Wolfshead Helm (LW BiS!) + High-Agi Leather", "Confirmed 1.60.1 Crafted BiS"),
         ("Lv 50", "Un'Goro LW / BRD / Maraudon", "Devilsaur 2pc + Hand of Justice + Thrash/Feral Mace", "Confirmed 1.60.1 Craft/Dungeon"),
-        ("Lv 60 Pre", "UBRS / Dire Maul / AV Exalted", "Wolfshead Helm + Blackhand's Breadth + Don Julio's Band", "Confirmed 1.60.1 Pre-Raid"),
+        ("Lv 60 Pre", "UBRS / Dire Maul / AV Exalted", "Wolfshead Helm + Blackhand's + Don Julio's (Unique w/ Rodrigo's)", "Confirmed 1.60.1 Pre-Raid"),
     ],
     "RANGED_HUNTER": [
         ("Lv 10", "Starter Zone / Loch Modan / Barrens", "Crafted Gun/Bow + Agility Quest Leather + Quiver", "Confirmed 1.60.1 Quest/Craft"),
@@ -614,7 +633,7 @@ TEN_LEVEL_BIS = {
         ("Lv 30", "SM Library / GY / Tailoring", "Hypnotic Blade + Orb of Lorica + Shadoweave Prep", "Confirmed 1.60.1 Dungeon"),
         ("Lv 40", "SM Cathedral / RFD / Tailoring", "Illusionary Rod (SM) + Shadoweave Set (Tailoring)", "Confirmed 1.60.1 Craft/Dungeon"),
         ("Lv 50", "Maraudon / BRD / Tailoring", "Felcloth Hood/Gloves + Witchblade / Shadow Wrath Cloth", "Confirmed 1.60.1 Craft/Dungeon"),
-        ("Lv 60 Pre", "Scholo / Strath / Dire Maul", "Robe of the Void / Felcloth + Briarwood Reed + Eye of the Beast", "Confirmed 1.60.1 Pre-Raid"),
+        ("Lv 60 Pre", "Scholo / Strath / Undermine Reals", "Magician's Cord (Reals Waist BiS!) + Briarwood Reed + Don Rodrigo's", "Confirmed 1.60.1 Pre-Raid"),
     ],
     "CASTER_ELE_ARC": [
         ("Lv 10", "Starter Zone / Enchanting Wand", "Lesser/Greater Magic Wand + Intellect Quest Cloth/Mail", "Confirmed 1.60.1 Crafted"),
@@ -622,7 +641,7 @@ TEN_LEVEL_BIS = {
         ("Lv 30", "SM Library / Gnomeregan", "Hypnotic Blade + Whitemane's Chapeau Prep + Int Gear", "Confirmed 1.60.1 Dungeon"),
         ("Lv 40", "SM Cathedral / RFD / ZF", "Illusionary Rod + Amulet of Truesight + Spell Power Gear", "Confirmed 1.60.1 Dungeon"),
         ("Lv 50", "BRD / Maraudon / Tailoring", "Spellweaver's Turban Prep + Ban'thok Sash (BRD Arena)", "Confirmed 1.60.1 Dungeon"),
-        ("Lv 60 Pre", "UBRS / Scholo / Dire Maul", "Briarwood Reed + Eye of the Beast + Freezing/Spell Power Ring", "Confirmed 1.60.1 Pre-Raid"),
+        ("Lv 60 Pre", "UBRS / Scholo / AV Exalted", "Briarwood Reed + Eye of the Beast + Don Rodrigo's (All Classes)", "Confirmed 1.60.1 Pre-Raid"),
     ],
     "HEALER": [
         ("Lv 10", "Starter Zone / RFC / Westfall", "Intellect/Spirit Quest Cloth/Leather + Fast Mana Staff", "Confirmed 1.60.1 Quest"),
@@ -692,6 +711,9 @@ def audit_guide_text(blob: str, label: str):
     for bad in FORBIDDEN_EXPANSION_TERMS:
         if bad in low:
             issues.append(f"Non-Forever term '{bad}' in {label}")
+    for bad in FORBIDDEN_OUTDATED_NOTES:
+        if bad in low:
+            issues.append(f"Outdated pre-Dec-2 note '{bad}' in {label}")
     for bad in FORBIDDEN_TOS_TOKENS:
         if bad in low:
             issues.append(f"TOS violation '{bad}' in {label}")
@@ -860,35 +882,36 @@ def render_guide_pdf(entry: dict, spec_data: dict, rot_data: dict, archetype: st
         p2.wrapped_text(490, ry + 10, flag, max_chars=16, size=7.3, leading=9.2, color=fcol, bold=True, max_lines=2)
         ry += 40
 
-    # Section 3: Picked Wave & Profession Synergy Card (#064E3B / #10B981)
-    y = 548
+    # Section 3: Global Stat Scaling & Pre-Raid Ring Footer Card (#064E3B / #10B981)
+    y = 546
     p2.rect(20, y, PAGE_W - 40, 88, fill=C_PICK_BG, stroke=C_PICK_BDR, lw=1.0)
-    p2.text(30, y + 8, "WOWENGINE ADDON INTEGRATION & WAVE LEVELING CHECKPOINTS", size=8.8, color=C_GOLD, bold=True)
+    p2.text(30, y + 7, "GLOBAL STAT FOOTER (DEC 1-2, 2026 LIVE 1.60.1) & ADDON INTEGRATION", size=8.6, color=C_GOLD, bold=True)
     p2.wrapped_text(
-        30, y + 23,
-        "1. In-Game Spec Reference: /he guide (live stats, gear notes & native slash macros)  |  Stat Caps & BiS: /he stats or /he fullbis.\n"
-        "2. Wave Checkpoints: Lv 20 (Cozy Sleeping Bag + Novice Spelunker) -> Lv 25 (Wave 1 Legacy Pt + Crafting 150) -> Lv 45 (Wave 2 + 225) -> Lv 60 (300).\n"
-        "3. Mail & Economy: /he setup (Step 4 Mail Routes, Custom Exclusions, Comprehension Scrolls & Per-Char BoE Rep Routing) + /he ledger profit.",
-        max_chars=96, size=7.8, leading=11.0, color=C_WHITE, max_lines=5
+        30, y + 21,
+        "* " + GLOBAL_STAT_FOOTER_LINE1 + "\n"
+        "* " + GLOBAL_STAT_FOOTER_LINE2 + "\n"
+        "* Addon: /he guide | /he stats | /he fullbis | /he setup (Step 4 Mail, Comprehension Scrolls, BoE Rep) | /he ledger profit",
+        max_chars=100, size=7.4, leading=10.2, color=C_WHITE, max_lines=6
     )
 
     # Section 4: Capstone Verification & Blizzard TOS Compliance Callout (#FEF3C7 / #78350F)
-    y = 646
-    p2.rect(20, y, PAGE_W - 40, 100, fill=C_CAP_BG, stroke=C_CAP_FG, lw=1.2)
-    p2.text(30, y + 8, "CAPSTONE AUDIT DECLARATION -- WOW: FOREVER (1.60.1 / INTERFACE 16001)", size=9.0, color=C_CAP_FG, bold=True)
-    p2.line(30, y + 21, PAGE_W - 30, y + 21, stroke=C_CAP_FG, lw=0.7)
+    y = 642
+    p2.rect(20, y, PAGE_W - 40, 96, fill=C_CAP_BG, stroke=C_CAP_FG, lw=1.2)
+    p2.text(30, y + 7, "CAPSTONE AUDIT DECLARATION -- WOW: FOREVER (1.60.1 / INTERFACE 16001)", size=8.8, color=C_CAP_FG, bold=True)
+    p2.line(30, y + 19, PAGE_W - 30, y + 19, stroke=C_CAP_FG, lw=0.7)
     p2.wrapped_text(
-        30, y + 27,
-        "* Scope: Strictly World of Warcraft: Forever (1.60.1 / Interface 16001). Zero Classic Era, TBC, WotLK, Cataclysm, MoP, or Retail assumptions.\n"
+        30, y + 24,
+        "* Scope: Strictly World of Warcraft: Forever (Dec 1-2, 2026 live 1.60.1 / Interface 16001). Zero Classic Era bleed or unconfirmed PTR proposals.\n"
         "* Accuracy: Unconfirmed Barrow Deeps / Hyjal Summit boss drops and future raid tiers are explicitly flagged rather than inventing item IDs or stats.\n"
         "* Blizzard TOS: 100% free visual guidance & manual actions only. Native Blizzard slash macros only -- zero /run, zero /script, zero runtime HTTP.",
-        max_chars=96, size=7.8, leading=11.2, color=C_CAP_FG, max_lines=6
+        max_chars=98, size=7.6, leading=10.6, color=C_CAP_FG, max_lines=6
     )
 
-    # Page 2 Footer
-    p2.line(20, PAGE_H - 36, PAGE_W - 20, PAGE_H - 36, stroke=C_GOLD, lw=0.6)
-    p2.text(26, PAGE_H - 31, f"IllusoryBias Personal Roster [{slot}]  |  {entry['fileSlug']}.pdf  |  Verified via wowhead.com/forever/database", size=7.2, color=C_MUTED)
-    p2.text(PAGE_W - 96, PAGE_H - 31, "Page 2 of 2 (Portrait)", size=7.2, color=C_GOLD, bold=True)
+    # Page 2 Footer (compact 2-line global scaling strip + page marker, strictly inside 792pt height)
+    p2.line(20, PAGE_H - 46, PAGE_W - 20, PAGE_H - 46, stroke=C_GOLD, lw=0.6)
+    p2.text(26, PAGE_H - 42, "15 HP/Stam (>20) | +25% Consumable/Bandage/Drink Restore | +10% Lv50+ Dungeon Dmg | Don Julio's+Rodrigo's Unique-Eq Together", size=6.7, color=C_CYAN, bold=True)
+    p2.text(26, PAGE_H - 30, f"IllusoryBias Personal Roster [{slot}]  |  {entry['fileSlug']}.pdf  |  Verified via wowhead.com/forever/database (Dec 2, 2026)", size=7.1, color=C_MUTED)
+    p2.text(PAGE_W - 96, PAGE_H - 30, "Page 2 of 2 (Portrait)", size=7.2, color=C_GOLD, bold=True)
 
     full_audit_blob = " ".join([
         summary, tier_notes, stat_notes, gear_notes, rotation,
@@ -897,8 +920,178 @@ def render_guide_pdf(entry: dict, spec_data: dict, rot_data: dict, archetype: st
         " ".join(x[2] for x in raid_rows),
     ])
     audit_issues = audit_guide_text(full_audit_blob, f"{slot}:{entry['fileSlug']}")
+    if p1.max_y > PAGE_H - 12 or p2.max_y > PAGE_H - 12:
+        audit_issues.append(f"Layout overflow detected in {entry['fileSlug']}: p1_max_y={p1.max_y:.1f}, p2_max_y={p2.max_y:.1f}")
     pdf_bytes = build_two_page_pdf(p1, p2, f"WOWEngine Forever 1.60.1 - {cls.title()} {spec} [{slot}]")
     return pdf_bytes, macros, audit_issues
+
+
+def render_professions_vendor_sheet_pdf():
+    """Render the dedicated 2-Page Portrait Professions & Vendor Sheet PDF (Dec 1-2, 2026 live 1.60.1)."""
+    # ======================== PAGE 1 (PORTRAIT) ========================
+    p1 = PageCanvas()
+    p1.rect(0, 0, PAGE_W, PAGE_H, fill=C_NAVY)
+    p1.rect(14, 14, PAGE_W - 28, PAGE_H - 28, stroke=C_GOLD, lw=1.2)
+
+    p1.rect(20, 20, PAGE_W - 40, 56, fill=C_ROW_A, stroke=C_GOLD, lw=1.0)
+    p1.text(30, 28, "WOWENGINE // ILLUSORYBIAS FOREVER 1.60.1 REFERENCE SHEET  [P01]", size=8.5, color=C_CYAN, bold=True)
+    p1.text(30, 41, "Professions, Reagents & Verified Vendors (Dec 1-2, 2026)", size=14.2, color=C_GOLD, bold=True)
+    p1.text(30, 61, "WoW: Forever 1.60.1 (Interface 16001)  |  Live Reagent & Coordinate Audit  |  Zero Classic Era Bleed", size=7.8, color=C_MUTED)
+
+    # Section 1: Dec 1-2, 2026 Live Profession & Reagent Updates
+    y = 86
+    p1.rect(20, y, PAGE_W - 40, 178, fill=C_PICK_BG, stroke=C_PICK_BDR, lw=1.1)
+    p1.text(30, y + 8, "DEC 1-2, 2026 LIVE PROFESSION & REAGENT UPDATES (FOREVER 1.60.1)", size=9.0, color=C_GOLD, bold=True)
+    p1.line(30, y + 20, PAGE_W - 30, y + 20, stroke=C_GOLD, lw=0.6)
+    reagent_rows = [
+        ("Cooking", "Pincer Bites (Lv75 Quest)", "Updated Reagents: Mild Spices, 1 Small Egg (Crab Season, Westfall 36.2, 55.4)", "LIVE 1.60.1"),
+        ("Cooking", "Skywall Souffle (Lv150 Quest)", "Updated Reagents: Mild Spices, 1 Small Egg (Restocking The Larders, Zephras Isle)", "LIVE 1.60.1"),
+        ("Engineering", "Schematic: SAF-T Tabs (264201)", "Updated Reagent: Linen Cloth (Merchant's Favor Neutral -- 30 Favor)", "LIVE 1.60.1"),
+        ("Engineering", "Schematic: SAF-T Copper Bomb (264203)", "Updated Reagent: Linen Cloth (Merchant's Favor Neutral -- 30 Favor)", "LIVE 1.60.1"),
+    ]
+    ry = y + 26
+    for idx, (prof, item_nm, detail, tag) in enumerate(reagent_rows):
+        row_bg = C_ROW_B if idx % 2 == 0 else C_ROW_A
+        p1.rect(26, ry, PAGE_W - 52, 34, fill=row_bg, stroke=C_PICK_BDR, lw=0.6)
+        p1.text(32, ry + 6, f"[{prof}] {item_nm}", size=8.0, color=C_GOLD, bold=True)
+        p1.text(PAGE_W - 92, ry + 6, tag, size=7.4, color=C_PICK_BDR, bold=True)
+        p1.wrapped_text(32, ry + 18, detail, max_chars=94, size=7.5, leading=9.5, color=C_WHITE, max_lines=2)
+        ry += 36
+
+    # Section 2: Key Audited Vendor Coordinates & Stock Rules (Dec 1-2, 2026)
+    y = 274
+    p1.rect(20, y, PAGE_W - 40, 290, fill=C_ROW_A, stroke=C_GOLD, lw=0.9)
+    p1.text(30, y + 8, "KEY VERIFIED FOREVER 1.60.1 VENDOR LOCATIONS & STOCK RULES", size=9.0, color=C_GOLD, bold=True)
+    p1.rect(26, y + 22, PAGE_W - 52, 18, fill=C_NAVY, stroke=C_GOLD, lw=0.6)
+    p1.text(32, y + 27, "VENDOR (NPC ID)", size=7.4, color=C_GOLD, bold=True)
+    p1.text(162, y + 27, "ZONE / SUBZONE / COORDS", size=7.4, color=C_GOLD, bold=True)
+    p1.text(330, y + 27, "VERIFIED RECIPES / STOCK FLAG", size=7.4, color=C_GOLD, bold=True)
+
+    vendor_rows = [
+        ("Naal Mistrunner (3027)", "Thunder Bluff -- High Rise (51.0, 52.5)", "Cooking: Longjaw Mud Snapper, Smoked Sagefish, Bristle Whisker Catfish, Sagefish Delight"),
+        ("Shankys (3333)", "Orgrimmar -- Valley of Honor (70.0, 29.8)", "Cooking: Rainbow Fin Albacore, Mithril Head Trout, Rockscale Cod"),
+        ("Tunkk (2819) [limitedSupply]", "Arathi Highlands -- Hammerfall (74.9, 34.6)", "Pattern: Raptor Hide Harness (13287, BoE). Inside house w/ hole in roof; opt-in toggle only!"),
+        ("Pix Xizzix (227853)", "Stranglethorn Vale -- Booty Bay (28.4, 75.8)", "Tarnished Undermine Reals: Magician's Cord (Priest/Warlock Waist BiS), 5x Endgame Flask Recipes"),
+        ("Vayn Moongaze (254151)", "Zephras Isle -- Nightclaw Cavern (63.8, 36.0)", "Nightclaw Druids Quartermaster: 48 live 1.60.1 armor/craft recipes (inside cavern)"),
+        ("Constance Brisboise (3522)", "Tirisfal Glades -- Cold Hearth Manor (52.6, 55.6)", "Tailoring: Pattern: Blue Linen Vest (reqSkill 35, inside Cold Hearth Manor)"),
+        ("Andrew Hilbert (3556)", "Silverpine Forest -- The Sepulcher (43.2, 40.6)", "Red Linen Bag (reqSkill 50), Blue Linen Robe, Murloc Scale Belt/Breastplate, Smoked Bear Meat"),
+    ]
+    ry = y + 44
+    for idx, (vnm, loc, stock) in enumerate(vendor_rows):
+        row_bg = C_ROW_B if idx % 2 == 0 else C_NAVY
+        p1.rect(26, ry, PAGE_W - 52, 32, fill=row_bg, stroke=C_BORDER_DIM, lw=0.5)
+        p1.wrapped_text(32, ry + 6, vnm, max_chars=24, size=7.5, leading=9.5, color=C_GOLD, bold=True, max_lines=2)
+        p1.wrapped_text(162, ry + 6, loc, max_chars=30, size=7.3, leading=9.5, color=C_CYAN, max_lines=2)
+        p1.wrapped_text(330, ry + 6, stock, max_chars=48, size=7.2, leading=9.2, color=C_WHITE, max_lines=2)
+        ry += 34
+
+    # Section 3: Global Stat & Consumable Scaling Banner (#102A4A)
+    y = 574
+    p1.rect(20, y, PAGE_W - 40, 162, fill=C_ROW_B, stroke=C_GOLD, lw=0.9)
+    p1.text(30, y + 8, "GLOBAL DEC 1-2, 2026 COMBAT, CONSUMABLE & PRE-RAID RING RULES", size=8.8, color=C_GOLD, bold=True)
+    p1.line(30, y + 21, PAGE_W - 30, y + 21, stroke=C_GOLD, lw=0.6)
+    p1.wrapped_text(
+        30, y + 27,
+        "* Stamina Scaling: 15 HP per Stamina above 20 Stamina across all classes & forms (Bear Tank EHP scales cleanly via Stamina + Bonus Armor).\n"
+        "* Consumable & Dungeon Tuning: +25% consumable, bandage, and drink restore across Azeroth; +10% Lv50+ dungeon damage.\n"
+        "* Pre-Raid BiS Rings: Don Julio's Band + Don Rodrigo's Band are now Unique-Equipped together; Don Rodrigo's Band is usable by ALL classes.\n"
+        "* Class Highlights: Druid Balance 7-tier rebuild (Starlight Wrath, Moon and Stars, 2-pt Imp. Starfire, passive Eclipse, Dreamstate, Moonkin +10% Arcane/Nature); Paladin JoC no longer procs weapon enchants/on-hit (+ Libram of Law +4% JoC, 1-hr Oath of Light); Mage Fingers of Frost once per Blizzard wave; Priest Shadow Focus Mana Burn hit + Chastise in Shadowform; Shaman Totem of the Maelstrom + Flurry unaffected by Windfury Totem swings.",
+        max_chars=96, size=7.5, leading=10.3, color=C_WHITE, max_lines=12
+    )
+
+    p1.line(20, PAGE_H - 36, PAGE_W - 20, PAGE_H - 36, stroke=C_GOLD, lw=0.6)
+    p1.text(26, PAGE_H - 31, "WOWEngine Professions & Vendor Sheet [P01]  |  WoW: Forever 1.60.1 (Dec 1-2, 2026)  |  100% Free & TOS Compliant", size=7.2, color=C_MUTED)
+    p1.text(PAGE_W - 96, PAGE_H - 31, "Page 1 of 2 (Portrait)", size=7.2, color=C_GOLD, bold=True)
+
+    # ======================== PAGE 2 (PORTRAIT) ========================
+    p2 = PageCanvas()
+    p2.rect(0, 0, PAGE_W, PAGE_H, fill=C_NAVY)
+    p2.rect(14, 14, PAGE_W - 28, PAGE_H - 28, stroke=C_GOLD, lw=1.2)
+
+    p2.rect(20, 20, PAGE_W - 40, 44, fill=C_ROW_A, stroke=C_GOLD, lw=1.0)
+    p2.text(30, 27, "MERCHANT'S FAVOR CAMP PARITY & ZERO-ERROR VENDOR AUDIT [P01]", size=10.5, color=C_GOLD, bold=True)
+    p2.text(30, 45, "Horde: Durotar Supply and Logistics (The Barrens)  <->  Alliance: Azeroth Commerce Authority (Redridge Mountains)", size=7.8, color=C_MUTED)
+
+    # Section 1: Paired 7-Profession Merchant's Favor Camp Table
+    y = 74
+    p2.rect(20, y, PAGE_W - 40, 272, fill=C_ROW_A, stroke=C_GOLD, lw=0.9)
+    p2.text(30, y + 8, "100% HORDE / ALLIANCE MERCHANT'S FAVOR CAMP PARITY (314 VERIFIED RECIPES)", size=8.8, color=C_GOLD, bold=True)
+    p2.rect(26, y + 22, PAGE_W - 52, 18, fill=C_NAVY, stroke=C_GOLD, lw=0.6)
+    p2.text(32, y + 27, "PROFESSION", size=7.4, color=C_GOLD, bold=True)
+    p2.text(122, y + 27, "HORDE (THE BARRENS)", size=7.4, color=C_GOLD, bold=True)
+    p2.text(308, y + 27, "ALLIANCE (REDRIDGE MTNS)", size=7.4, color=C_GOLD, bold=True)
+    p2.text(496, y + 27, "RECIPES", size=7.4, color=C_GOLD, bold=True)
+
+    favor_rows = [
+        ("Alchemy", "Apothecary Durelle (248196) 49.8, 29.5", "Nina Surefire (256729) 10.8, 72.5", "28 / 28"),
+        ("Blacksmithing", "Gor'mak (248197) 49.8, 29.6", "Stondry Darkhammer (256730) 10.4, 74.5", "64 / 64"),
+        ("Cooking", "Aza'bek (248198) 49.6, 29.4", "Kalsey Sanden (256731) 10.8, 72.5", "8 / 8"),
+        ("Enchanting", "Beneris (248199) 49.6, 29.8", "Alynsia (256732) 11.2, 71.5", "40 / 40"),
+        ("Engineering", "Fizzlefuse (248200) 49.8, 29.6", "Fritz Fizzle (256733) 10.4, 74.4", "26 / 26"),
+        ("Leatherworking", "Pawani (248201) 49.6, 29.6", "Daniel Stitchsong (256734) 10.0, 72.5", "81 / 81"),
+        ("Tailoring", "Jim'bek (248202) 49.6, 29.5", "Mivin Shadowweave (256735) 10.0, 72.6", "67 / 67"),
+    ]
+    ry = y + 44
+    for idx, (pr, hn, an, cnt) in enumerate(favor_rows):
+        row_bg = C_ROW_B if idx % 2 == 0 else C_NAVY
+        p2.rect(26, ry, PAGE_W - 52, 29, fill=row_bg, stroke=C_BORDER_DIM, lw=0.5)
+        p2.text(32, ry + 9, pr, size=7.8, color=C_GOLD, bold=True)
+        p2.text(122, ry + 9, hn, size=7.4, color=C_WHITE)
+        p2.text(308, ry + 9, an, size=7.4, color=C_CYAN)
+        p2.text(496, ry + 9, cnt, size=7.6, color=C_PICK_BDR, bold=True)
+        ry += 31
+
+    # Section 2: Purged Non-Vendor NPCs & Limited-Supply Opt-In Policy
+    y = 356
+    p2.rect(20, y, PAGE_W - 40, 174, fill=C_ROW_B, stroke=C_BORDER_DIM, lw=0.9)
+    p2.text(30, y + 8, "PURGED NON-RECIPE NPCS & LIMITED-SUPPLY FILTER POLICY (ZERO-ERROR STANDARD)", size=8.8, color=C_GOLD, bold=True)
+    p2.line(30, y + 21, PAGE_W - 30, y + 21, stroke=C_GOLD, lw=0.6)
+    p2.wrapped_text(
+        30, y + 27,
+        "* Purged Non-Recipe / Non-Vendor NPCs (never trigger recipe locator alerts):\n"
+        "  - Raan Wildwind (263664 -- Quest Giver / Adventurer), Dokimi (256386 -- Waylaid Crate Turn-In), Gishah (256384 -- 0 recipes)\n"
+        "  - Mani Winterhoof (3010 -- Alchemy vials only), Tukk (12027 -- Shadowprey general goods), Zizzek (3572 -- fishing/trade goods)\n"
+        "  - Mooranta (7089 -- Skinning Trainer), Gerald Crawley (3090 -- Rogue poisons), Daleohm (nonexistent in 1.60.1)\n"
+        "* Riverglades Verification Note: Placeholder quartermaster purged; verified NPCs Friz Frazzlespark (255897, 77.0, 52.8) & Dorb (263230) held pending live MERCHANT_SHOW recipe stock confirmation.\n"
+        "* Limited-Supply Opt-In: Camped BoE vendors (e.g., Tunkk 2819 at Hammerfall 74.9, 34.6) are flagged limitedSupply = true and hidden from default locator alerts & pins unless the user opts in via Settings -> Include Limited-Supply Vendors.",
+        max_chars=96, size=7.5, leading=10.5, color=C_WHITE, max_lines=13
+    )
+
+    # Section 3: Addon Commands & Daily Automated Audit
+    y = 540
+    p2.rect(20, y, PAGE_W - 40, 92, fill=C_PICK_BG, stroke=C_PICK_BDR, lw=1.0)
+    p2.text(30, y + 8, "IN-GAME MERCHANT_SHOW AUDIT & BUILD-TIME CI PIPELINE", size=8.8, color=C_GOLD, bold=True)
+    p2.wrapped_text(
+        30, y + 23,
+        "1. Passive In-Game Audit: Opening any vendor logs live stock diffs & lastZeroStock = time() into WOWEngineDB.VendorAuditLog (read-only).\n"
+        "2. Offline Build-Time Auditor: python agent/forever_vendor_audit.py --repo-root . --strict enforces all 6 hard-fail gates (TOTAL ERRORS: 0).\n"
+        "3. Packaging Safety: .pkgmeta ignores agent/, agent/*, .github, and .github/* so zero build scripts ship in the CurseForge addon ZIP.",
+        max_chars=96, size=7.6, leading=10.8, color=C_WHITE, max_lines=6
+    )
+
+    # Section 4: Capstone Declaration
+    y = 642
+    p2.rect(20, y, PAGE_W - 40, 96, fill=C_CAP_BG, stroke=C_CAP_FG, lw=1.2)
+    p2.text(30, y + 7, "CAPSTONE AUDIT DECLARATION -- WOW: FOREVER (1.60.1 / INTERFACE 16001)", size=8.8, color=C_CAP_FG, bold=True)
+    p2.line(30, y + 19, PAGE_W - 30, y + 19, stroke=C_CAP_FG, lw=0.7)
+    p2.wrapped_text(
+        30, y + 24,
+        "* Scope: Strictly World of Warcraft: Forever (Dec 1-2, 2026 live 1.60.1 / Interface 16001). Zero Classic Era bleed or unconfirmed PTR proposals.\n"
+        "* Cross-Validation: Verified against wowhead.com/forever/database, wowdb.dev (build 1.60.1.70959), and forever.warcraftdb.com.\n"
+        "* Blizzard TOS: 100% free visual guidance & manual actions only. Zero /run, zero /script, zero automated BuyMerchantItem/SendMail, zero Lua HTTP.",
+        max_chars=98, size=7.6, leading=10.6, color=C_CAP_FG, max_lines=6
+    )
+
+    p2.line(20, PAGE_H - 46, PAGE_W - 20, PAGE_H - 46, stroke=C_GOLD, lw=0.6)
+    p2.text(26, PAGE_H - 42, "15 HP/Stam (>20) | +25% Consumable/Bandage/Drink Restore | +10% Lv50+ Dungeon Dmg | Don Julio's+Rodrigo's Unique-Eq Together", size=6.7, color=C_CYAN, bold=True)
+    p2.text(26, PAGE_H - 30, "WOWEngine Reference [P01]  |  P01_Professions_and_Vendors_Forever_1.60.1.pdf  |  Verified Dec 2, 2026", size=7.1, color=C_MUTED)
+    p2.text(PAGE_W - 96, PAGE_H - 30, "Page 2 of 2 (Portrait)", size=7.2, color=C_GOLD, bold=True)
+
+    issues = []
+    if p1.max_y > PAGE_H - 12 or p2.max_y > PAGE_H - 12:
+        issues.append(f"Layout overflow detected in P01_Professions_and_Vendors: p1_max_y={p1.max_y:.1f}, p2_max_y={p2.max_y:.1f}")
+    pdf_bytes = build_two_page_pdf(p1, p2, "WOWEngine Forever 1.60.1 - Professions & Vendor Sheet [P01]")
+    return pdf_bytes, issues
 
 
 def main():
@@ -920,9 +1113,21 @@ def main():
         print("ERROR: Failed to parse IllusoryBias roster from GuideIndex.lua")
         sys.exit(1)
 
+    manifest_path = os.path.join(dist_dir, "audit_manifest.json")
+    prev_hashes = {}
+    if os.path.isfile(manifest_path):
+        try:
+            prev_data = json.load(open(manifest_path, encoding="utf-8"))
+            for pg in prev_data.get("guides", []):
+                if pg.get("pdfPath") and pg.get("sha256"):
+                    prev_hashes[pg["pdfPath"]] = pg["sha256"]
+        except Exception:
+            pass
+
     manifest_entries = []
     all_issues = list(talent_issues) + list(lua_tos_issues)
     total_macros = 0
+    rebuilt_changelog = []
 
     for entry in roster:
         ok_alloc, alloc_msg = validate_alloc_string_51(entry["alloc"])
@@ -952,6 +1157,11 @@ def main():
         with open(out_pdf, "wb") as f:
             f.write(pdf_bytes)
 
+        new_sha = hashlib.sha256(pdf_bytes).hexdigest()
+        status_tag = "NEW" if rel_pdf not in prev_hashes else ("REBUILT" if prev_hashes[rel_pdf] != new_sha else "UNCHANGED")
+        if status_tag != "UNCHANGED":
+            rebuilt_changelog.append((status_tag, entry["slot"], f"{entry['class'].title()} -- {entry['spec']}", rel_pdf, len(pdf_bytes)))
+
         manifest_entries.append({
             "slot": entry["slot"],
             "folder": entry["folder"],
@@ -968,10 +1178,48 @@ def main():
             "pageCheck": pdf_msg,
             "macroCount": len(macros),
             "bytes": len(pdf_bytes),
-            "sha256": hashlib.sha256(pdf_bytes).hexdigest(),
+            "sha256": new_sha,
+            "rebuildStatus": status_tag,
             "forever1601Compliant": len(issues) == 0,
             "tosCompliant": True,
         })
+
+    # Also build & verify the dedicated 2-Page Portrait Professions & Vendor Sheet PDF [P01]
+    prof_pdf_bytes, prof_issues = render_professions_vendor_sheet_pdf()
+    ok_prof_pdf, prof_pdf_msg = verify_pdf_strict_two_portrait_pages(prof_pdf_bytes)
+    if not ok_prof_pdf:
+        prof_issues.append(f"PDF verification failed for P01_Professions_and_Vendors: {prof_pdf_msg}")
+    all_issues.extend(prof_issues)
+    prof_rel = "03_Professions_and_Vendors/P01_Professions_and_Vendors_Forever_1.60.1.pdf"
+    prof_dir = os.path.join(guides_dir, "03_Professions_and_Vendors")
+    os.makedirs(prof_dir, exist_ok=True)
+    with open(os.path.join(guides_dir, prof_rel.replace("/", os.sep)), "wb") as f:
+        f.write(prof_pdf_bytes)
+    prof_sha = hashlib.sha256(prof_pdf_bytes).hexdigest()
+    prof_status = "NEW" if prof_rel not in prev_hashes else ("REBUILT" if prev_hashes[prof_rel] != prof_sha else "UNCHANGED")
+    if prof_status != "UNCHANGED":
+        rebuilt_changelog.append((prof_status, "P01", "Professions, Reagents & Verified Vendors", prof_rel, len(prof_pdf_bytes)))
+    manifest_entries.append({
+        "slot": "P01",
+        "folder": "03_Professions_and_Vendors",
+        "source": "ILLUSORYBIAS REFERENCE SHEET",
+        "class": "PROFESSIONS",
+        "spec": "Professions & Vendors (Dec 1-2, 2026)",
+        "alloc": "N/A",
+        "alloc51Verified": True,
+        "role": "Reference",
+        "archetype": "PROFESSIONS_VENDORS",
+        "pdfPath": prof_rel,
+        "pages": 2 if ok_prof_pdf else -1,
+        "orientation": "portrait (612x792pt)",
+        "pageCheck": prof_pdf_msg,
+        "macroCount": 0,
+        "bytes": len(prof_pdf_bytes),
+        "sha256": prof_sha,
+        "rebuildStatus": prof_status,
+        "forever1601Compliant": len(prof_issues) == 0,
+        "tosCompliant": True,
+    })
 
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     manifest = {
@@ -1007,10 +1255,10 @@ def main():
     report_lines = [
         "# WOWEngine — World of Warcraft: Forever (1.60.1 / Interface 16001) Guide & Audit Report",
         "",
-        f"- **Roster Source**: `illusorybias` Personal Roster (`00_IllusoryBias_Core_27/`, `01_IllusoryBias_PvP/`, `02_IllusoryBias_PvE_Raid/`)",
-        f"- **Target Client**: World of Warcraft: Forever (`1.60.1` / Interface `16001`) — `wowhead.com/forever/database` & live 1.60.1 data only",
+        f"- **Roster Source**: `illusorybias` Personal Roster (`00_IllusoryBias_Core_27/`, `01_IllusoryBias_PvP/`, `02_IllusoryBias_PvE_Raid/`, `03_Professions_and_Vendors/`)",
+        f"- **Target Client**: World of Warcraft: Forever (`1.60.1` / Interface `16001`) — live Dec 1–2, 2026 `wowhead.com/forever/database` data only",
         f"- **Generated (UTC)**: `{generated_at}`",
-        f"- **Guides Built & Verified**: **{len(manifest_entries)} / {len(manifest_entries)}** (`len(reader.pages) == 2`, portrait `612 x 792 pt`)",
+        f"- **Guides Built & Verified**: **{len(manifest_entries)} / {len(manifest_entries)}** (`len(reader.pages) == 2`, portrait `612 x 792 pt`, zero page-3 overflow)",
         f"- **51-Point 7-Tier Talent Math Audit (`0/5/10/15/20/25/30`)**: **{sum(1 for r in talent_audit_rows if r['tierGatesValid'])} / {len(talent_audit_rows)}** `TalentAdvisor.lua` builds & **47 / 47** roster allocations passed",
         f"- **Macros Audited**: **{total_macros}** native Blizzard slash-command macros (`0` `/run`, `0` `/script`, `0` dynamic execution)",
         f"- **Audit Violations**: **{len(all_issues)}**",
@@ -1020,12 +1268,21 @@ def main():
         "- Picked Spec/Integration Cards: `#064E3B` fill / `#10B981` border",
         "- Capstone & Audit Callouts: `#FEF3C7` fill / `#78350F` text & border",
         "",
+        "## Dec 1–2, 2026 Live 1.60.1 Global & Priority Changelog",
+        "- **Global Stat Footer (All 48 PDFs)**: 15 HP/Stamina above 20 Stamina (+25% consumable/bandage/drink restore; +10% Lv50+ dungeon damage); Don Julio's Band + Don Rodrigo's Band Unique-Equipped together (Don Rodrigo's usable by all classes).",
+        "- **Druid (Balance/Feral/Resto)**: Rebuilt 51-pt 7-tier Balance tree with Starlight Wrath (-0.5s Starfire), Moon and Stars (Starfire pushback), 2-pt Improved Starfire (8/15% stun), passive Eclipse Wrath crit (+7/13/20%), Dreamstate, and Moonkin Form (+10% Arcane/Nature). Zero Bear Form Plated Armorfish scaling notes.",
+        "- **Paladin (Ret/Prot/Holy/PvP)**: Judgement of Command no longer triggers weapon enchants or chance-on-hit effects; added Libram of Law (+4% JoC) and 1-hour Oath of Light.",
+        "- **Mage (Arcane/Fire/Frost/PvP)**: Frost AoE updated (Fingers of Frost rolls once per Blizzard wave); clean single-school scaling with zero Frostfire double-dip or double-Pyroblast notes.",
+        "- **Priest & Warlock**: Added Magician's Cord (Tarnished Undermine Reals) to Pre-Raid Waist BiS; added Priest Shadow Focus Mana Burn hit & Chastise-in-Shadowform notes.",
+        "- **Shaman (Ele/Enh/Resto)**: Renamed to Totem of the Maelstrom; noted Flurry no longer consumes stacks on Windfury Totem swings.",
+        "- **Professions & Vendor Sheet (`P01`)**: Pincer Bites & Skywall Souffle (Mild Spices, 1 Small Egg), SAF-T Tabs & SAF-T Copper Bomb (Linen Cloth), Naal Mistrunner (`51.0, 52.5`), Shankys (`70.0, 29.8`), and Tunkk (`74.9, 34.6`, `limitedSupply = true`).",
+        "",
         "## Raid Tier & Unconfirmed Drop Transparency",
         "- **Confirmed Live 1.60.1**: Onyxia's Lair (Tier 2 Helms, Onyxia Tooth Pendant, Vis'kag, Quel'Serrar, Ring of Binding, Sapphiron Drape, Shard of the Scale).",
         "- **Flagged Unconfirmed 1.60.1 Drops**: Barrow Deeps and Hyjal Summit boss-specific item tables are explicitly flagged `[UNCONFIRMED 1.60.1 DROP TABLE]` rather than inventing IDs or stats.",
         "- **Upcoming Raid Tiers**: Marked `[UPCOMING / UNRELEASED IN 1.60.1]` with zero Classic Era/TBC/WotLK/Cataclysm/MoP/Retail imports.",
         "",
-        "## Roster Guide Index (All 47 Verified 2-Page Portrait PDFs)",
+        f"## Roster Guide Index (All {len(manifest_entries)} Verified 2-Page Portrait PDFs)",
         "| Slot | Class & Spec | Alloc | Role | Archetype | Pages | Macros | PDF File |",
         "|---|---|---|---|---|---:|---:|---|",
     ]
@@ -1061,8 +1318,9 @@ def main():
     print(f"=== WOWEngine WoW: Forever 1.60.1 Guide & Audit Build ===")
     print(f"[OK] Audited {lua_file_count} live Lua files for strict Blizzard TOS compliance ({len(lua_tos_issues)} violations)")
     print(f"[OK] Validated {sum(1 for r in talent_audit_rows if r['tierGatesValid'])}/{len(talent_audit_rows)} TalentAdvisor builds (51/51 pts, 0/5/10/15/20/25/30 7-tier gates)")
-    print(f"[OK] Built {len(manifest_entries)} IllusoryBias personal roster guides (27 Core + 10 PvP + 10 PvE Raid)")
-    print(f"[OK] Verified len(reader.pages) == 2 for {zip_verified}/{len(manifest_entries)} PDFs inside ZIP (portrait 612x792pt)")
+    print(f"[OK] Built {len(manifest_entries)} guides (27 Core + 10 PvP + 10 PvE Raid + 1 Professions/Vendors Sheet)")
+    print(f"[OK] Rebuilt/New PDFs in this pass: {len(rebuilt_changelog)}/{len(manifest_entries)}")
+    print(f"[OK] Verified len(reader.pages) == 2 for {zip_verified}/{len(manifest_entries)} PDFs inside ZIP (portrait 612x792pt, zero page-3 overflow)")
     print(f"[OK] Audited {total_macros} native Blizzard slash macros (0 /run, 0 /script, 0 non-Forever leaks)")
     print(f"[OK] Audit Report: {report_path}")
     print(f"[OK] Guide ZIP:    {zip_path} ({os.path.getsize(zip_path):,} bytes)")

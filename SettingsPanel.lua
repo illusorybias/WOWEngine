@@ -257,6 +257,21 @@ function SP:Init()
         "Automatically analyzes vendors and trainers when you enter minimap range against known recipes, bag/bank ownership, required skill level, and local SavedVariables overrides.")
     cbRangeScan:SetPoint("TOPLEFT", cbWorldPins, "BOTTOMLEFT", 0, -2)
 
+    local cbLimitedVendors = CreateOptCheckbox(panel, "Include Limited-Supply / Camped BoE Vendors in alerts & pins",
+        function() return type(WOWEngineDB) == "table" and WOWEngineDB.showLimitedSupplyVendors == true end,
+        function(v)
+            NS:EnsureDB()
+            WOWEngineDB.showLimitedSupplyVendors = v and true or false
+            if NS.MapPins and type(NS.MapPins.RefreshAllPins) == "function" then
+                NS.MapPins:RefreshAllPins()
+            end
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.matrixFrame and NS.VendorRecipeAlert.matrixFrame:IsShown() then
+                pcall(function() NS.VendorRecipeAlert:RefreshRecipeMatrix() end)
+            end
+        end,
+        "Defaults to OFF so camped limited-supply BoE vendors (e.g., Tunkk in Hammerfall) do not clutter default locator alerts unless you explicitly opt in.")
+    cbLimitedVendors:SetPoint("TOPLEFT", cbRangeScan, "BOTTOMLEFT", 0, -2)
+
     local bPinsHub = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     bPinsHub:SetSize(134, 20)
     bPinsHub:SetPoint("LEFT", cbRangeScan, "LEFT", 358, 0)
@@ -269,7 +284,7 @@ function SP:Init()
 
     -- Section 2: Mail Routing & Companion Safeguards
     local mailHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    mailHeader:SetPoint("TOPLEFT", cbRangeScan, "BOTTOMLEFT", 0, -10)
+    mailHeader:SetPoint("TOPLEFT", cbLimitedVendors, "BOTTOMLEFT", 0, -10)
     mailHeader:SetText("|cffffd100Mail Routing & Safeguards:|r")
 
     local cbAlto = CreateOptCheckbox(panel, "Sync alts, professions, equipped bags & gold from Altoholic / DataStore",
@@ -397,6 +412,7 @@ function SP:Init()
         cbWorldPins:Refresh()
         cbMiniPins:Refresh()
         cbRangeScan:Refresh()
+        cbLimitedVendors:Refresh()
         cbAlto:Refresh()
         cbKeepOwn:Refresh()
         cbMC:Refresh()

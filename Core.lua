@@ -1,8 +1,8 @@
 local addonName, NS = ...
 _G.WOWEngine = NS
 
-NS.FALLBACK_VERSION = "dev"
-NS.PACKAGER_VERSION = "@project-version@"
+NS.FALLBACK_VERSION = "1.60.15"
+NS.PACKAGER_VERSION = "1.60.15"
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
@@ -161,6 +161,7 @@ function NS:EnsureDB()
     WOWEngineDB.alertMutes = WOWEngineDB.alertMutes or {}
     WOWEngineDB.performance = WOWEngineDB.performance or {}
     if WOWEngineDB.vendorRecipeAlertEnabled == nil then WOWEngineDB.vendorRecipeAlertEnabled = true end
+    if WOWEngineDB.showLimitedSupplyVendors == nil then WOWEngineDB.showLimitedSupplyVendors = false end
     if type(WOWEngineDB.userPlan) ~= "table" then
         WOWEngineDB.userPlan = {
             completed = false,
@@ -253,6 +254,10 @@ function NS:EnsureDB()
     WOWEngineDB.sleepingBagByRealm = WOWEngineDB.sleepingBagByRealm or {}
     WOWEngineDB.sleepingBagByRealm[realm] = WOWEngineDB.sleepingBagByRealm[realm] or {}
     WOWEngineDB.sleepingBagByRealm[realm][faction] = WOWEngineDB.sleepingBagByRealm[realm][faction] or {}
+
+    WOWEngineDB.bankBagsByRealm = WOWEngineDB.bankBagsByRealm or {}
+    WOWEngineDB.bankBagsByRealm[realm] = WOWEngineDB.bankBagsByRealm[realm] or {}
+    WOWEngineDB.bankBagsByRealm[realm][faction] = WOWEngineDB.bankBagsByRealm[realm][faction] or {}
 
     WOWEngineDB.comprehensionRoutingByRealm = WOWEngineDB.comprehensionRoutingByRealm or {}
     WOWEngineDB.comprehensionRoutingByRealm[realm] = WOWEngineDB.comprehensionRoutingByRealm[realm] or {}
@@ -354,11 +359,19 @@ function NS:GetCustomExclusions()
 end
 
 -- FU-048: Per-character Sleeping Bag tracker & ownership cache:
--- { [charName] = { owned = bool, ownedSource = str, disabled = bool, stepIndex = int, updatedAt = ts } }
+-- { [charName] = { owned = bool, ownedSource = str, disabled = bool, stepIndex = int, completedSteps = tbl, questCompleted = tbl, manualCompleted = tbl, updatedAt = ts } }
 function NS:GetSleepingBagDB()
     NS:EnsureDB()
     local realm, faction = NS:GetContextKeys()
     return WOWEngineDB.sleepingBagByRealm[realm][faction]
+end
+
+-- Per-character cached Bank Slot & Bank Bag tracker (updated live at Bank, read from SavedVariables away from Bank):
+-- { [charName] = { purchasedSlots = int, maxBankSlots = int, baseBankSlots = int, baseBankFree = int, slots = { [1..7] = {...} }, totalBankCapacity = int, totalBankFree = int, scannedAt = ts } }
+function NS:GetBankBagsDB()
+    NS:EnsureDB()
+    local realm, faction = NS:GetContextKeys()
+    return WOWEngineDB.bankBagsByRealm[realm][faction]
 end
 
 -- FU-049: Comprehension scroll routing config (chosen Mage or BankAlt, default + per-scroll overrides)

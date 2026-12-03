@@ -1,0 +1,63 @@
+# WOWEngine Daily Forever (1.60.1) Zero-Error Vendor & Recipe Audit
+# ==================================================================
+# Target: World of Warcraft: Forever (1.60.1 / Interface 16001) ONLY.
+# Compliance:
+# - 100% free addon; visual guidance and manual user actions only.
+# - Zero runtime HTTP calls in Lua; all verification runs build-time under agent/.
+# - .pkgmeta explicitly ignores agent/, agent/*, .github, and .github/*.
+
+name: Daily Forever Vendor & Recipe Audit
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      refresh_cache:
+        description: "Force re-fetch of cached Forever database entries"
+        required: false
+        default: "false"
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  forever-vendor-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify .pkgmeta excludes agent and .github
+        shell: bash
+        run: |
+          grep -Eq "^package-as:\s*WOWEngine\s*$" .pkgmeta
+          grep -Eq "^\s*-\s*\.github\s*$" .pkgmeta
+          grep -Eq "^\s*-\s*agent\s*$" .pkgmeta
+          grep -Eq "^\s*-\s*agent/\*\s*$" .pkgmeta
+
+      - name: Run Zero-Error Forever Vendor & Recipe Auditor (Gates 1-6)
+        id: audit
+        shell: bash
+        run: |
+          EXTRA_ARGS=""
+          if [ "${{ github.event.inputs.refresh_cache }}" = "true" ]; then
+            EXTRA_ARGS="--refresh-cache"
+          fi
+          python agent/forever_vendor_audit.py --repo-root . --strict $EXTRA_ARGS
+
+      - name: Upload Daily Forever Vendor Audit Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-forever-vendor-audit
+          path: |
+            agent/reports/daily_vendor_audit.md
+            agent/reports/daily_vendor_audit.json
+          if-no-files-found: error

@@ -395,7 +395,7 @@ function WT:AdvanceWave()
     WT:CycleWave(1)
 end
 
--- Structured trainer/vendor zone mapIDs prioritizing Classic / WoW: Forever (Interface 16001) mapIDs first
+-- Structured trainer/vendor zone mapIDs for WoW: Forever (1.60.1 / Interface 16001)
 local ZONE_MAP_IDS = {
     ["Orgrimmar"]            = { classic = 1454, retail = 85 },
     ["Thunder Bluff"]        = { classic = 1456, retail = 88 },
@@ -660,12 +660,11 @@ WT.TRAINER_PINS = {
 -- WoW: Forever (1.60.1 / Interface 16001) Zone Crafting & Reputation Hub Pins
 -- Kept separate from progression tiers so post-training tier chat spam stays 0.
 WT.FOREVER_HUB_PINS = {
-    { faction = "Neutral",  profession = "Craft Hub",     tier = "Forever Hub", npc = "Raan Wildwind",             zone = "Zephras Isle",       subzone = "Shen'dar Village (Cooking / Survival Hub)",      x = 50.4, y = 51.2 },
-    { faction = "Neutral",  profession = "Reputation",    tier = "Forever Hub", npc = "Vayn Moongaze",             zone = "Zephras Isle",       subzone = "Shadowgale Forest (Nightclaw Druids)",           x = 63.8, y = 36.0 },
-    { faction = "Neutral",  profession = "Reputation",    tier = "Forever Hub", npc = "Pix Xizzix",                zone = "Stranglethorn",      subzone = "Booty Bay (Tarnished Undermine Reals)",          x = 28.4, y = 75.8 },
-    { faction = "Neutral",  profession = "Reputation",    tier = "Forever Hub", npc = "Lokhtos Darkbargainer",     zone = "Blackrock Depths",   subzone = "Grim Guzzler (Thorium Brotherhood)",             x = 35.0, y = 84.0 },
-    { faction = "Horde",    profession = "Merchant's Favor", tier = "Forever Hub", npc = "Apothecary Durelle",     zone = "The Barrens",        subzone = "Durotar Supply and Logistics",                   x = 49.2, y = 29.3 },
-    { faction = "Alliance", profession = "Merchant's Favor", tier = "Forever Hub", npc = "Nina Lightbrew",         zone = "Redridge Mountains", subzone = "Lakeshire (Azeroth Commerce Authority)",         x = 29.8, y = 45.2 },
+    { faction = "Neutral",  profession = "Reputation",       tier = "Forever Hub", npc = "Vayn Moongaze",         zone = "Zephras Isle",       subzone = "Nightclaw Cavern (Nightclaw Druids)",    x = 63.8, y = 36.0 },
+    { faction = "Neutral",  profession = "Reputation",       tier = "Forever Hub", npc = "Pix Xizzix",            zone = "Stranglethorn Vale", subzone = "Booty Bay (Tarnished Undermine Reals)",  x = 28.4, y = 75.8 },
+    { faction = "Neutral",  profession = "Reputation",       tier = "Forever Hub", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths",   subzone = "The Grim Guzzler (Thorium Brotherhood)", x = 35.0, y = 84.0 },
+    { faction = "Horde",    profession = "Merchant's Favor", tier = "Forever Hub", npc = "Apothecary Durelle",    zone = "The Barrens",        subzone = "Durotar Supply and Logistics",           x = 49.8, y = 29.5 },
+    { faction = "Alliance", profession = "Merchant's Favor", tier = "Forever Hub", npc = "Nina Surefire",         zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority",             x = 10.8, y = 72.5 },
 }
 
 local function ResolveTrainerMapID(zoneName)
@@ -690,7 +689,7 @@ local function ResolveTrainerMapID(zoneName)
         end
     end
 
-    -- 2. Delegate to MapPins zone resolver (prefers Classic/Forever mapIDs like Orgrimmar 1454 over Retail 85)
+    -- 2. Delegate to MapPins zone resolver (prefers WoW: Forever 1.60.1 mapIDs like Orgrimmar 1454)
     if NS and NS.MapPins and type(NS.MapPins.ResolveZoneMapIDs) == "function" then
         local okMP, prefID, _, _, verified = pcall(NS.MapPins.ResolveZoneMapIDs, NS.MapPins, cleanZone, nil)
         if okMP and type(prefID) == "number" and prefID > 0 and verified then
@@ -698,7 +697,7 @@ local function ResolveTrainerMapID(zoneName)
         end
     end
 
-    -- 3. Local table lookup (Classic/Forever ID FIRST, Retail fallback second)
+    -- 3. Local table lookup (WoW: Forever 1.60.1 mapID first)
     local zIds = ZONE_MAP_IDS[cleanZone]
     if not zIds and wantLow ~= "" then
         for k, v in pairs(ZONE_MAP_IDS) do
@@ -2755,17 +2754,19 @@ end
 
 local levelWatch = CreateFrame("Frame")
 levelWatch:RegisterEvent("PLAYER_LEVEL_UP")
+levelWatch:RegisterEvent("PLAYER_ENTERING_WORLD")
 levelWatch:RegisterEvent("QUEST_LOG_UPDATE")
+pcall(levelWatch.RegisterEvent, levelWatch, "QUEST_TURNED_IN")
 pcall(levelWatch.RegisterEvent, levelWatch, "BAG_UPDATE_DELAYED")
 pcall(levelWatch.RegisterEvent, levelWatch, "BANKFRAME_OPENED")
 pcall(levelWatch.RegisterEvent, levelWatch, "PLAYERBANKSLOTS_CHANGED")
-levelWatch:SetScript("OnEvent", function(self, event, newLevel)
+levelWatch:SetScript("OnEvent", function(self, event, arg1)
     if event == "PLAYER_LEVEL_UP" then
         if NS.Roster and NS.Roster.ScanCurrentPlayer then
             NS.Roster:ScanCurrentPlayer()
         end
         local _, targetLevel = WT:GetCurrentWaveInfo()
-        local lv = tonumber(newLevel) or UnitLevel("player") or 1
+        local lv = tonumber(arg1) or UnitLevel("player") or 1
         if lv >= targetLevel then
             WT:ClearSnooze()
             WT:ShowGatePrompt(false)
@@ -2778,11 +2779,27 @@ levelWatch:SetScript("OnEvent", function(self, event, newLevel)
         if lv >= 20 and WT and type(WT.EvaluateSleepingBagTracker) == "function" then
             pcall(WT.EvaluateSleepingBagTracker, WT, false, lv)
         end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        if WT and type(WT.ScheduleSleepingBagCheck) == "function" then
+            WT:ScheduleSleepingBagCheck(false, true)
+        end
+    elseif event == "QUEST_TURNED_IN" then
+        local turnedInID = tonumber(arg1)
+        local isSleepQuest = turnedInID and WT.SLEEPING_BAG_QUEST_SET and WT.SLEEPING_BAG_QUEST_SET[turnedInID] == true
+        if isSleepQuest then
+            WT.sleepingBagManualBrowse = false
+        end
+        if WT and type(WT.ScheduleSleepingBagCheck) == "function" then
+            WT:ScheduleSleepingBagCheck(false, isSleepQuest)
+        end
     elseif event == "QUEST_LOG_UPDATE" then
         WT:RefreshQuestieDock()
+        if WT and type(WT.ScheduleSleepingBagCheck) == "function" then
+            WT:ScheduleSleepingBagCheck(false, false)
+        end
     elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
         if WT and type(WT.ScheduleSleepingBagCheck) == "function" then
-            WT:ScheduleSleepingBagCheck(event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED")
+            WT:ScheduleSleepingBagCheck(event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED", false)
         end
     end
 end)
@@ -3199,14 +3216,28 @@ end
 -- 100% Blizzard TOS compliant: visual guidance & manual Pin Location only.
 -- ============================================================
 WT.SLEEPING_BAG_MIN_LEVEL = 20
+WT.SLEEPING_BAG_ITEM_ID = 211527
 WT.sleepingBagFrame = nil
 WT.sleepingBagSessionDismissed = false
+WT.sleepingBagManualBrowse = false
 WT._sleepingBagScanPending = false
 WT._sleepingBagPendingBank = false
+WT._sleepingBagPendingAdvance = false
+
+WT.SLEEPING_BAG_QUEST_SET = {
+    [79007] = true,
+    [79008] = true,
+    [79192] = true,
+    [79980] = true,
+    [79974] = true,
+    [79975] = true,
+    [79976] = true,
+}
 
 WT.SLEEPING_BAG_STEPS = {
     Horde = {
         {
+            questID = 79007, altQuestID = 79008,
             title = "Step 1: Start Chain (...and that note you found)",
             zone = "The Barrens",
             subzone = "Burned-Out Remains (South of Camp Taurajo)",
@@ -3214,6 +3245,7 @@ WT.SLEEPING_BAG_STEPS = {
             tip = "Inspect the Burned-Out Remains near the Great Lift to start the Cozy Sleeping Bag chain.",
         },
         {
+            questID = 79192,
             title = "Step 2: Stepping Stones",
             zone = "Westfall",
             subzone = "Burned-Out Remains (Alexston Farmstead)",
@@ -3221,6 +3253,7 @@ WT.SLEEPING_BAG_STEPS = {
             tip = "Inspect the Burned-Out Remains at Alexston Farmstead in Westfall.",
         },
         {
+            questID = 79980,
             title = "Step 3: Scramble",
             zone = "Stonetalon Mountains",
             subzone = "Pocket Litter (Abandoned Camp)",
@@ -3228,6 +3261,7 @@ WT.SLEEPING_BAG_STEPS = {
             tip = "Find the Pocket Litter at the abandoned camp northeast of Sun Rock Retreat.",
         },
         {
+            questID = 79974,
             title = "Step 4: Wet Job",
             zone = "Stonetalon Mountains",
             subzone = "Mound of Dirt (Hilltop Jump)",
@@ -3235,6 +3269,7 @@ WT.SLEEPING_BAG_STEPS = {
             tip = "Climb the hill above the camp and inspect the Mound of Dirt.",
         },
         {
+            questID = 79975,
             title = "Step 5: Eagle's Fist",
             zone = "Loch Modan",
             subzone = "Eagle Figurine (Stonewrought Dam)",
@@ -3242,6 +3277,7 @@ WT.SLEEPING_BAG_STEPS = {
             tip = "Inspect the carved Eagle Figurine atop Stonewrought Dam.",
         },
         {
+            questID = 79976,
             title = "Step 6: This Must Be The Place (Cozy Sleeping Bag)",
             zone = "Arathi Highlands",
             subzone = "Messenger Bag (via Hillsbrad 87.3, 49.6 Cart)",
@@ -3251,6 +3287,7 @@ WT.SLEEPING_BAG_STEPS = {
     },
     Alliance = {
         {
+            questID = 79008, altQuestID = 79007,
             title = "Step 1: Start Chain (...and that note you found)",
             zone = "Westfall",
             subzone = "Burned-Out Remains (Alexston Farmstead)",
@@ -3258,6 +3295,7 @@ WT.SLEEPING_BAG_STEPS = {
             tip = "Inspect the Burned-Out Remains at Alexston Farmstead to start the Cozy Sleeping Bag chain.",
         },
         {
+            questID = 79192,
             title = "Step 2: Stepping Stones",
             zone = "The Barrens",
             subzone = "Burned-Out Remains (South of Camp Taurajo)",
@@ -3265,6 +3303,7 @@ WT.SLEEPING_BAG_STEPS = {
             tip = "Inspect the Burned-Out Remains south of Camp Taurajo in The Barrens.",
         },
         {
+            questID = 79980,
             title = "Step 3: Scramble",
             zone = "Stonetalon Mountains",
             subzone = "Pocket Litter (Abandoned Camp)",
@@ -3272,6 +3311,7 @@ WT.SLEEPING_BAG_STEPS = {
             tip = "Find the Pocket Litter at the abandoned camp in Stonetalon Mountains.",
         },
         {
+            questID = 79974,
             title = "Step 4: Wet Job",
             zone = "Stonetalon Mountains",
             subzone = "Mound of Dirt (Hilltop Jump)",
@@ -3279,6 +3319,7 @@ WT.SLEEPING_BAG_STEPS = {
             tip = "Climb the hill above the camp and inspect the Mound of Dirt.",
         },
         {
+            questID = 79975,
             title = "Step 5: Eagle's Fist",
             zone = "Loch Modan",
             subzone = "Eagle Figurine (Stonewrought Dam)",
@@ -3286,6 +3327,7 @@ WT.SLEEPING_BAG_STEPS = {
             tip = "Inspect the carved Eagle Figurine atop Stonewrought Dam.",
         },
         {
+            questID = 79976,
             title = "Step 6: This Must Be The Place (Cozy Sleeping Bag)",
             zone = "Arathi Highlands",
             subzone = "Messenger Bag (via Hillsbrad 87.3, 49.6 Cart)",
@@ -3342,12 +3384,33 @@ function WT:GetSleepingBagState(charName)
             ownedSource = nil,
             disabled = false,
             stepIndex = 1,
+            completedSteps = {},
+            questCompleted = {},
+            manualCompleted = {},
+            completedCount = 0,
+            allStepsDone = false,
             updatedAt = 0,
         }
     end
     local st = db[key]
     if type(st.stepIndex) ~= "number" or st.stepIndex < 1 then st.stepIndex = 1 end
+    if type(st.completedSteps) ~= "table" then st.completedSteps = {} end
+    if type(st.questCompleted) ~= "table" then st.questCompleted = {} end
+    if type(st.manualCompleted) ~= "table" then st.manualCompleted = {} end
     return st, key
+end
+
+local function IsSleepingBagStepFlagged(step)
+    if type(step) ~= "table" or not C or type(C.IsQuestFlaggedCompleted) ~= "function" then
+        return false
+    end
+    if step.questID and C.IsQuestFlaggedCompleted(step.questID) then
+        return true
+    end
+    if step.altQuestID and C.IsQuestFlaggedCompleted(step.altQuestID) then
+        return true
+    end
+    return false
 end
 
 function WT:IsSleepingBagDisabled(charName)
@@ -3400,19 +3463,30 @@ function WT:DetectSleepingBagOwnership(charName, includeLiveBank)
     local source = nil
     local liveBankScanned = false
 
-    -- 1. Live bag scan (active character)
+    -- 1. Live item count & bag scan (active character)
     if isCurrent then
-        local maxBag = tonumber(NUM_BAG_SLOTS) or (C and C.GetMaxBagIndex and C.GetMaxBagIndex()) or 4
-        local bagIDs = {}
-        for b = 0, maxBag do table.insert(bagIDs, b) end
-        if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) > maxBag then
-            table.insert(bagIDs, tonumber(Enum.BagIndex.ReagentBag))
-        end
-        for _, bagID in ipairs(bagIDs) do
-            if ContainerHasSleepingBag(bagID) then
+        if WT.SLEEPING_BAG_ITEM_ID and C and type(C.GetItemCountSafe) == "function" then
+            local totalOwned = C.GetItemCountSafe(WT.SLEEPING_BAG_ITEM_ID, true)
+            if totalOwned > 0 then
                 found = true
-                source = "bags"
-                break
+                local inBags = C.GetItemCountSafe(WT.SLEEPING_BAG_ITEM_ID, false)
+                source = (inBags > 0) and "bags" or "bank"
+            end
+        end
+
+        if not found then
+            local maxBag = tonumber(NUM_BAG_SLOTS) or (C and C.GetMaxBagIndex and C.GetMaxBagIndex()) or 4
+            local bagIDs = {}
+            for b = 0, maxBag do table.insert(bagIDs, b) end
+            if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) > maxBag then
+                table.insert(bagIDs, tonumber(Enum.BagIndex.ReagentBag))
+            end
+            for _, bagID in ipairs(bagIDs) do
+                if ContainerHasSleepingBag(bagID) then
+                    found = true
+                    source = "bags"
+                    break
+                end
             end
         end
 
@@ -3493,11 +3567,78 @@ function WT:DetectSleepingBagOwnership(charName, includeLiveBank)
     return false, nil, st
 end
 
-function WT:ShouldShowSleepingBagTracker(charName, levelOverride, includeLiveBank)
-    local lv = tonumber(levelOverride) or (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+-- Auto-sync Cozy Sleeping Bag chain progress from live quest completion flags & item ownership.
+-- Completed game flags ALWAYS take precedence and stay green/checked; manual browsing is non-destructive.
+function WT:SyncSleepingBagProgress(charName, includeLiveBank, forceAutoAdvance)
+    local steps = WT:GetSleepingBagSteps()
     local owned, ownedSrc, st = WT:DetectSleepingBagOwnership(charName, includeLiveBank)
-    if owned then
-        return false, "owned", st, ownedSrc
+    local key = ResolveSleepingBagCharKey(charName) or "Player"
+    local isCurrent = (not charName) or (C and C.IsCurrentPlayer and C.IsCurrentPlayer(key))
+
+    local totalSteps = #steps
+    local finalQuestDone = false
+    if isCurrent then
+        for i, step in ipairs(steps) do
+            if IsSleepingBagStepFlagged(step) then
+                st.questCompleted[i] = true
+                if i == totalSteps then
+                    finalQuestDone = true
+                end
+            end
+        end
+    end
+
+    if owned or finalQuestDone then
+        for i = 1, totalSteps do
+            st.questCompleted[i] = true
+            st.completedSteps[i] = true
+        end
+        st.completedCount = totalSteps
+        st.allStepsDone = true
+        st.stepIndex = totalSteps
+        if finalQuestDone and not owned then
+            st.owned = true
+            st.ownedSource = st.ownedSource or "quest_complete"
+            owned = true
+            ownedSrc = st.ownedSource
+        end
+        st.updatedAt = (type(time) == "function" and time()) or 0
+        return owned, ownedSrc, st
+    end
+
+    local doneCount = 0
+    local firstIncomplete = nil
+    for i = 1, totalSteps do
+        -- Game flags always take precedence over any manual override
+        local isDone = (st.questCompleted[i] == true) or (st.manualCompleted[i] == true)
+        st.completedSteps[i] = isDone and true or false
+        if isDone then
+            doneCount = doneCount + 1
+        elseif not firstIncomplete then
+            firstIncomplete = i
+        end
+    end
+
+    st.completedCount = doneCount
+    st.allStepsDone = (doneCount >= totalSteps)
+    local targetIdx = firstIncomplete or totalSteps
+    local curIdx = tonumber(st.stepIndex) or 1
+    if curIdx < 1 or curIdx > totalSteps then curIdx = targetIdx end
+
+    -- Auto-advance to the first incomplete step on login/turn-in or whenever the active step finishes
+    if forceAutoAdvance or (not WT.sleepingBagManualBrowse) or st.completedSteps[curIdx] then
+        st.stepIndex = targetIdx
+    end
+
+    st.updatedAt = (type(time) == "function" and time()) or 0
+    return owned, ownedSrc, st
+end
+
+function WT:ShouldShowSleepingBagTracker(charName, levelOverride, includeLiveBank, forceAutoAdvance)
+    local lv = tonumber(levelOverride) or (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+    local owned, ownedSrc, st = WT:SyncSleepingBagProgress(charName, includeLiveBank, forceAutoAdvance)
+    if owned or (st and st.allStepsDone == true) then
+        return false, "owned", st, ownedSrc or "quest_complete"
     end
     if st and st.disabled == true then
         return false, "disabled", st, nil
@@ -3536,17 +3677,22 @@ function WT:RefreshSleepingBagFrame()
 
     local step = steps[idx]
     local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+    local doneCount = tonumber(st.completedCount) or 0
+    local isCurDone = (type(st.completedSteps) == "table" and st.completedSteps[idx] == true)
+    local isCurGameDone = (type(st.questCompleted) == "table" and st.questCompleted[idx] == true)
 
     if f.stepHeader then
-        f.stepHeader:SetText(string.format("|cffffd100%s|r |cff888888(%s Lv%d)|r",
-            tostring(step.title or "Sleeping Bag"), tostring(charKey or "Char"), lv))
+        local doneTag = isCurDone and " |cff00ff88[DONE]|r" or ""
+        f.stepHeader:SetText(string.format("|cffffd100%s|r%s |cff888888(%s Lv%d • %d/%d)|r",
+            tostring(step.title or "Sleeping Bag"), doneTag, tostring(charKey or "Char"), lv, doneCount, #steps))
     end
     if f.locTxt then
         f.locTxt:SetText(string.format("|cff00aeffLocation:|r |cffffffff%s|r — %s |cff00ff00(%.1f, %.1f)|r",
             tostring(step.zone or "?"), tostring(step.subzone or ""), tonumber(step.x) or 0, tonumber(step.y) or 0))
     end
     if f.tipTxt then
-        f.tipTxt:SetText("|cffcccccc" .. tostring(step.tip or "") .. "|r")
+        local statusHint = isCurGameDone and "|cff00ff88Auto-verified completed in quest log.|r " or ""
+        f.tipTxt:SetText(statusHint .. "|cffcccccc" .. tostring(step.tip or "") .. "|r")
     end
     if f.stepLbl then
         f.stepLbl:SetText(string.format("Step %d/%d", idx, #steps))
@@ -3557,13 +3703,62 @@ function WT:RefreshSleepingBagFrame()
     if f.nextBtn then
         if idx < #steps then f.nextBtn:Enable() else f.nextBtn:Disable() end
     end
+
+    if type(f.stepPills) == "table" then
+        local isWoW = (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode() == "wow")
+        for i, pill in ipairs(f.stepPills) do
+            local sObj = steps[i]
+            local sDone = (type(st.completedSteps) == "table" and st.completedSteps[i] == true)
+            local sGameDone = (type(st.questCompleted) == "table" and st.questCompleted[i] == true)
+            local isSel = (i == idx)
+            pill._stepIdx = i
+            pill._stepObj = sObj
+            pill._isDone = sDone
+            pill._isGameDone = sGameDone
+            if pill.bg and pill.bg.SetColorTexture then
+                if sDone then
+                    pill.bg:SetColorTexture(0.04, 0.34, 0.24, 0.94)
+                elseif isSel then
+                    if isWoW then
+                        pill.bg:SetColorTexture(0.32, 0.24, 0.08, 0.96)
+                    else
+                        pill.bg:SetColorTexture(0.14, 0.28, 0.50, 0.96)
+                    end
+                else
+                    if isWoW then
+                        pill.bg:SetColorTexture(0.10, 0.09, 0.07, 0.90)
+                    else
+                        pill.bg:SetColorTexture(0.04, 0.10, 0.20, 0.90)
+                    end
+                end
+            end
+            if pill.border and pill.border.SetColorTexture then
+                if isSel then
+                    pill.border:SetColorTexture(0.96, 0.65, 0.14, 1.0)
+                elseif sDone then
+                    pill.border:SetColorTexture(0.06, 0.73, 0.51, 0.95)
+                else
+                    pill.border:SetColorTexture(0.30, 0.42, 0.60, 0.50)
+                end
+            end
+            if pill.txt then
+                if sDone then
+                    pill.txt:SetText(string.format("|cff00ff88OK %d|r", i))
+                elseif isSel then
+                    pill.txt:SetText(string.format("|cfff5a623> %d|r", i))
+                else
+                    pill.txt:SetText(string.format("|cff99aacc%d|r", i))
+                end
+            end
+        end
+    end
 end
 
 function WT:EnsureSleepingBagFrame()
     if WT.sleepingBagFrame then return WT.sleepingBagFrame end
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineSleepingBagFrame", UIParent, template)
-    f:SetSize(424, 154)
+    f:SetSize(436, 184)
     f:SetPoint("TOP", UIParent, "TOP", 0, -148)
     f:SetFrameStrata("MEDIUM")
     f:SetFrameLevel(40)
@@ -3599,11 +3794,72 @@ function WT:EnsureSleepingBagFrame()
         headerHeight = 26,
         closeBtn = closeBtn,
         titleFS = title,
+        onThemeChanged = function()
+            if WT.sleepingBagFrame and WT.sleepingBagFrame:IsShown() then
+                pcall(WT.RefreshSleepingBagFrame, WT)
+            end
+        end,
     })
 
+    -- Auto-detected 6-step progress pill strip (completed game flags stay green/checked; click to inspect)
+    f.stepPills = {}
+    local pillW = 64
+    local pillGap = 5
+    for i = 1, 6 do
+        local pill = CreateFrame("Button", nil, f)
+        pill:SetSize(pillW, 20)
+        pill:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + (i - 1) * (pillW + pillGap), -34)
+
+        local pBorder = pill:CreateTexture(nil, "BORDER")
+        pBorder:SetAllPoints(pill)
+        pill.border = pBorder
+
+        local pBg = pill:CreateTexture(nil, "ARTWORK")
+        pBg:SetPoint("TOPLEFT", 1, -1)
+        pBg:SetPoint("BOTTOMRIGHT", -1, 1)
+        pill.bg = pBg
+
+        local pTxt = pill:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        pTxt:SetPoint("CENTER", pill, "CENTER", 0, 0)
+        pill.txt = pTxt
+
+        pill:SetScript("OnClick", function(self)
+            local st = WT:GetSleepingBagState()
+            WT.sleepingBagManualBrowse = true
+            st.stepIndex = self._stepIdx or i
+            WT:RefreshSleepingBagFrame()
+        end)
+        pill:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            local sObj = self._stepObj
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine(tostring((sObj and sObj.title) or ("Step " .. tostring(i))), 1, 0.85, 0.15)
+            if sObj then
+                GameTooltip:AddLine(string.format("%s — %s (%.1f, %.1f)", tostring(sObj.zone or ""), tostring(sObj.subzone or ""), tonumber(sObj.x) or 0, tonumber(sObj.y) or 0), 0.75, 0.90, 1.0, true)
+                if sObj.questID then
+                    GameTooltip:AddLine("Quest ID: " .. tostring(sObj.questID), 0.7, 0.7, 0.7)
+                end
+            end
+            if self._isGameDone then
+                GameTooltip:AddLine("|cff00ff88Status: Completed (Auto-verified via quest completion flag)|r", 0.3, 1.0, 0.5)
+            elseif self._isDone then
+                GameTooltip:AddLine("|cff00ff88Status: Completed|r", 0.3, 1.0, 0.5)
+            else
+                GameTooltip:AddLine("|cffffd100Status: Incomplete — auto-checks when turned in|r", 1.0, 0.85, 0.2)
+            end
+            GameTooltip:AddLine("|cffaaaaaaClick to inspect or pin this step (non-destructive).|r", 0.75, 0.75, 0.75)
+            GameTooltip:Show()
+        end)
+        pill:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        f.stepPills[i] = pill
+    end
+
     local stepHeader = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    stepHeader:SetPoint("TOPLEFT", 12, -36)
-    stepHeader:SetPoint("TOPRIGHT", -12, -36)
+    stepHeader:SetPoint("TOPLEFT", 12, -60)
+    stepHeader:SetPoint("TOPRIGHT", -12, -60)
     stepHeader:SetJustifyH("LEFT")
     if stepHeader.SetWordWrap then stepHeader:SetWordWrap(false) end
     f.stepHeader = stepHeader
@@ -3618,18 +3874,19 @@ function WT:EnsureSleepingBagFrame()
     local tipTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     tipTxt:SetPoint("TOPLEFT", locTxt, "BOTTOMLEFT", 0, -5)
     tipTxt:SetPoint("TOPRIGHT", locTxt, "BOTTOMRIGHT", 0, -5)
-    tipTxt:SetHeight(34)
+    tipTxt:SetHeight(36)
     tipTxt:SetJustifyH("LEFT")
     tipTxt:SetJustifyV("TOP")
     f.tipTxt = tipTxt
 
-    -- Bottom Action Bar (400px usable inside 424px frame; zero overlap)
+    -- Bottom Action Bar (412px usable inside 436px frame; zero overlap)
     local prevBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     prevBtn:SetSize(24, 22)
     prevBtn:SetPoint("BOTTOMLEFT", 12, 12)
     prevBtn:SetText("<")
     prevBtn:SetScript("OnClick", function()
         local st = WT:GetSleepingBagState()
+        WT.sleepingBagManualBrowse = true
         st.stepIndex = math.max(1, (tonumber(st.stepIndex) or 1) - 1)
         WT:RefreshSleepingBagFrame()
     end)
@@ -3648,13 +3905,14 @@ function WT:EnsureSleepingBagFrame()
     nextBtn:SetScript("OnClick", function()
         local steps = WT:GetSleepingBagSteps()
         local st = WT:GetSleepingBagState()
+        WT.sleepingBagManualBrowse = true
         st.stepIndex = math.min(#steps, (tonumber(st.stepIndex) or 1) + 1)
         WT:RefreshSleepingBagFrame()
     end)
     f.nextBtn = nextBtn
 
     local pinBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    pinBtn:SetSize(108, 22)
+    pinBtn:SetSize(112, 22)
     pinBtn:SetPoint("LEFT", nextBtn, "RIGHT", 10, 0)
     pinBtn:SetText("Pin Location")
     pinBtn:SetScript("OnClick", function()
@@ -3663,7 +3921,7 @@ function WT:EnsureSleepingBagFrame()
     f.pinBtn = pinBtn
 
     local disableBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    disableBtn:SetSize(146, 22)
+    disableBtn:SetSize(150, 22)
     disableBtn:SetPoint("BOTTOMRIGHT", -12, 12)
     disableBtn:SetText("Disable (This Char)")
     disableBtn:SetScript("OnClick", function()
@@ -3676,23 +3934,23 @@ function WT:EnsureSleepingBagFrame()
     return f
 end
 
-function WT:EvaluateSleepingBagTracker(forceShow, levelOverride, includeLiveBank)
-    local shouldShow, reason, st, ownedSrc = WT:ShouldShowSleepingBagTracker(nil, levelOverride, includeLiveBank)
+function WT:EvaluateSleepingBagTracker(forceShow, levelOverride, includeLiveBank, forceAutoAdvance)
+    local shouldShow, reason, st, ownedSrc = WT:ShouldShowSleepingBagTracker(nil, levelOverride, includeLiveBank, forceAutoAdvance)
     if not shouldShow then
         local wasShown = WT.sleepingBagFrame and WT.sleepingBagFrame:IsShown()
         if wasShown then
             WT.sleepingBagFrame:Hide()
             if reason == "owned" then
-                NS:Print("|cff00ff00Sleeping Bag detected (" .. tostring(ownedSrc or "owned") .. ")!|r Sleeping Bag Tracker automatically hidden for this character.")
+                NS:Print("|cff00ff00Sleeping Bag completed/detected (" .. tostring(ownedSrc or "owned") .. ")!|r Sleeping Bag Tracker automatically hidden for this character.")
             end
         elseif forceShow then
             if reason == "owned" then
-                NS:Print("|cff00ff00You already own a Sleeping Bag|r (" .. tostring(ownedSrc or "cached") .. ") — tracker is automatically suppressed for this character.")
+                NS:Print("|cff00ff00Cozy Sleeping Bag chain complete / owned|r (" .. tostring(ownedSrc or "cached") .. ") — all 6/6 steps checked and tracker suppressed.")
             elseif reason == "disabled" then
                 NS:Print("|cffff9900Sleeping Bag Tracker is disabled for this character.|r Run |cffffd100/he sleep on|r to re-enable.")
             elseif reason == "under_level" then
                 local lv = tonumber(levelOverride) or (type(UnitLevel) == "function" and UnitLevel("player")) or 1
-                NS:Print(string.format("|cffffd100Sleeping Bag Tracker activates at Level %d+|r (currently Lv%d).", WT.SLEEPING_BAG_MIN_LEVEL or 20, lv))
+                NS:Print(string.format("|cffffd100Sleeping Bag Tracker activates at Level %d+|r (currently Lv%d; %d/6 steps auto-detected).", WT.SLEEPING_BAG_MIN_LEVEL or 20, lv, tonumber(st and st.completedCount) or 0))
             end
         end
         return false, reason
@@ -3711,15 +3969,18 @@ function WT:EvaluateSleepingBagTracker(forceShow, levelOverride, includeLiveBank
     return true, "shown"
 end
 
-function WT:ScheduleSleepingBagCheck(includeBank)
+function WT:ScheduleSleepingBagCheck(includeBank, forceAutoAdvance)
     if includeBank then WT._sleepingBagPendingBank = true end
+    if forceAutoAdvance then WT._sleepingBagPendingAdvance = true end
     if WT._sleepingBagScanPending then return end
     WT._sleepingBagScanPending = true
     local function runCheck()
         WT._sleepingBagScanPending = false
         local doBank = WT._sleepingBagPendingBank
+        local doAdv = WT._sleepingBagPendingAdvance
         WT._sleepingBagPendingBank = false
-        pcall(WT.EvaluateSleepingBagTracker, WT, false, nil, doBank)
+        WT._sleepingBagPendingAdvance = false
+        pcall(WT.EvaluateSleepingBagTracker, WT, false, nil, doBank, doAdv)
     end
     if C_Timer and C_Timer.After then
         C_Timer.After(0.35, runCheck)
@@ -3742,17 +4003,19 @@ function WT:HandleSleepingBagSlash(rest)
             WT:PinSleepingBagStep()
         end
     elseif sub == "status" then
-        local owned, ownedSrc, st = WT:DetectSleepingBagOwnership()
+        local owned, ownedSrc, st = WT:SyncSleepingBagProgress(nil, false, false)
         local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
         local dis = st and st.disabled == true
-        NS:Print(string.format("Sleeping Bag Tracker (%s Lv%d): Owned=%s%s | Disabled=%s | Step=%d/6",
+        NS:Print(string.format("Sleeping Bag Tracker (%s Lv%d): Owned=%s%s | Disabled=%s | Completed=%d/6 | Active Step=%d/6",
             tostring(C.GetPlayerName() or "Player"), lv,
             owned and "|cff00ff00YES|r" or "|cffff9900NO|r",
             ownedSrc and (" (" .. tostring(ownedSrc) .. ")") or "",
             dis and "|cffff9900YES|r" or "|cff00ff00NO|r",
+            tonumber(st and st.completedCount) or 0,
             tonumber(st and st.stepIndex) or 1))
     else
         WT.sleepingBagSessionDismissed = false
-        WT:EvaluateSleepingBagTracker(true)
+        WT.sleepingBagManualBrowse = false
+        WT:EvaluateSleepingBagTracker(true, nil, false, true)
     end
 end

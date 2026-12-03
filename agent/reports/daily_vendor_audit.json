@@ -1,0 +1,37 @@
+{
+  "generated_utc": "2026-12-03T23:16:23Z",
+  "target": "World of Warcraft: Forever (1.60.1 / Interface 16001)",
+  "vendors_audited": 132,
+  "unique_recipes_audited": 527,
+  "http_calls": 0,
+  "cache_hits": 1205,
+  "warcraftdb_status": {
+    "https://forever.warcraftdb.com/list/items": {
+      "bytes": 69027,
+      "status": 200,
+      "title": "Items - Forever - Warcraft DB"
+    },
+    "https://forever.warcraftdb.com/list/items/recipe": {
+      "bytes": 69202,
+      "status": 200,
+      "title": "Recipe - Items - Forever - Warcraft DB"
+    }
+  },
+  "gate_counts": {
+    "gate1_existence": 0,
+    "gate2_vendor_role": 0,
+    "gate3_zone_coords": 0,
+    "gate4_metadata_parity": 0,
+    "gate5_limited_supply": 0,
+    "gate6_bleed_placeholders": 0
+  },
+  "total_errors": 0,
+  "gates": {
+    "gate1_existence": [],
+    "gate2_vendor_role": [],
+    "gate3_zone_coords": [],
+    "gate4_metadata_parity": [],
+    "gate5_limited_supply": [],
+    "gate6_bleed_placeholders": []
+  }
+}

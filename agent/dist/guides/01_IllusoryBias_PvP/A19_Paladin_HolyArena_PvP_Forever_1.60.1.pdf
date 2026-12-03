@@ -22,19 +22,20 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
 endobj
 8 0 obj
-<< /Length 7695 >>
+<< /Length 7936 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
 q 0.059 0.137 0.259 rg 0.961 0.651 0.137 RG 1.00 w 20.00 716.00 572.00 56.00 re B Q
 q BT /F2 8.5 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 756.77 Tm (WOWENGINE // ILLUSORYBIAS PERSONAL ROSTER  [A19]) Tj ET Q
 q BT /F2 15.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 738.25 Tm (Paladin -- Holy Shock Arena PvP  \(31/20/0\)) Tj ET Q
-q BT /F1 7.8 Tf 0.720 0.800 0.900 rg 1 0 0 1 30.00 724.37 Tm (WoW: Forever 1.60.1 \(Interface 16001\)  |  Role: PvP  |  Source: ILLUSORYBIAS PVP  |  Updated: 2026-12) Tj ET Q
+q BT /F1 7.8 Tf 0.720 0.800 0.900 rg 1 0 0 1 30.00 724.37 Tm (WoW: Forever 1.60.1 \(Interface 16001\)  |  Role: PvP  |  Source: ILLUSORYBIAS PVP  |  Updated: 2026-12-02) Tj ET Q
 q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 1.10 w 20.00 622.00 572.00 84.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 690.35 Tm (PICKED ROSTER SPEC PROFILE & EXECUTIVE SUMMARY \(LIVE 1.60.1\)) Tj ET Q
-q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 675.95 Tm (Reckoning / Retribution PvP Lv 60 hybrid \(0/25/26 -- Nov 28, 2026\) pairing Repentance crowd) Tj ET Q
-q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 664.95 Tm (control and Seal of Command burst with 5/5 Reckoning counter-burst against melee.) Tj ET Q
-q BT /F1 7.6 Tf 0.720 0.800 0.900 rg 1 0 0 1 30.00 635.54 Tm (Database Reference: wowhead.com/forever/database  |  Zero Classic Era/TBC/WotLK/MoP/Retail imports) Tj ET Q
+q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 675.95 Tm (Reckoning / Retribution PvP Lv 60 hybrid \(0/25/26 -- Dec 2, 2026\) pairing Repentance, Libram of) Tj ET Q
+q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 664.95 Tm (Law \(+4% JoC\), 1-hour Oath of Light, and 5/5 Reckoning counter-burst against melee.) Tj ET Q
+q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 641.37 Tm (Hotfix / Audit Note: Dec 2, 2026: 1-hr Oath of Light; JoC no longer procs weapon) Tj ET Q
+q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 631.37 Tm (enchants/on-hit; Libram of Law.) Tj ET Q
 q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 470.00 572.00 142.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 597.35 Tm (51/51 TALENT PROGRESSION ROADMAP \(31/20/0 -- INTERFACE 16001\)) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 593.00 m 582.00 593.00 l S Q
@@ -62,12 +63,13 @@ q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 338.00 572.00 124.00 re
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 446.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 441.00 m 582.00 441.00 l S Q
 q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 429.20 Tm (Stat Caps & Weights:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 417.20 Tm (PvP Hit Cap: 5% \(2% from gear with Precision 3/3; note Paladin Judgement uses the Ranged Hit) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 406.70 Tm (table in WoW Forever\). Spell Hit: 3% for Hammer of Justice / Repentance. Prioritize Stamina >) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 396.20 Tm (Strength > Crit > Intellect.) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 417.20 Tm (PvP Hit Cap: 5% \(2% from gear with Precision 3/3; Judgement uses Ranged Hit\). Dec 2026 Rule:) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 406.70 Tm (Judgement of Command no longer triggers weapon enchants or chance-on-hit effects; Oath of Light) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 396.20 Tm (lasts 1 hour. Stamina \(15 HP/Stam >20\) > Strength > Crit > Intellect.) Tj ET Q
 q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 381.20 Tm (Weapon & Armor Priority:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 369.20 Tm (Slow 2H weapon for burst windows; keep a 1H + Shield swap in bags for absorbing melee pressure) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 358.70 Tm (while building Reckoning stacks. Iron Counterweight or Crusader on 2H.) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 369.20 Tm (Slow 2H weapon + Libram of Law \(+4% JoC\) for burst windows; keep a 1H + Shield swap in bags) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 358.70 Tm (while building Reckoning stacks. Don Julio's Band + Don Rodrigo's Band are Unique-Equipped) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 348.20 Tm (together.) Tj ET Q
 q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 232.00 572.00 98.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 314.35 Tm (COMBAT ROTATION & ABILITY PRIORITY) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 309.00 m 582.00 309.00 l S Q
@@ -97,7 +99,7 @@ q BT /F2 7.2 Tf 0.961 0.651 0.137 rg 1 0 0 1 516.00 24.88 Tm (Page 1 of 2 \(Port
 endstream
 endobj
 9 0 obj
-<< /Length 10904 >>
+<< /Length 11215 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -191,25 +193,27 @@ q BT /F2 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 122.00 275.57 Tm (Releases) Tj ET Q
 q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 287.71 Tm ([UPCOMING / UNRELEASED IN 1.60.1] Zero Classic) Tj ET Q
 q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 278.31 Tm (Era/TBC/Retail assumptions imported) Tj ET Q
 q BT /F2 7.3 Tf 0.720 0.800 0.900 rg 1 0 0 1 490.00 283.80 Tm (UPCOMING) Tj ET Q
-q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 1.00 w 20.00 156.00 572.00 88.00 re B Q
-q BT /F2 8.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 228.52 Tm (WOWENGINE ADDON INTEGRATION & WAVE LEVELING CHECKPOINTS) Tj ET Q
-q BT /F1 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 214.37 Tm (1. In-Game Spec Reference: /he guide \(live stats, gear notes & native slash macros\)  |  Stat) Tj ET Q
-q BT /F1 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 203.37 Tm (Caps & BiS: /he stats or /he fullbis.) Tj ET Q
-q BT /F1 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 192.37 Tm (2. Wave Checkpoints: Lv 20 \(Cozy Sleeping Bag + Novice Spelunker\) -> Lv 25 \(Wave 1 Legacy Pt +) Tj ET Q
-q BT /F1 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 181.37 Tm (Crafting 150\) -> Lv 45 \(Wave 2 + 225\) -> Lv 60 \(300\).) Tj ET Q
-q BT /F1 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 170.37 Tm (3. Mail & Economy: /he setup \(Step 4 Mail Routes, Custom Exclusions, Comprehension Scroll...) Tj ET Q
-q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.20 w 20.00 46.00 572.00 100.00 re B Q
-q BT /F2 9.0 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 130.35 Tm (CAPSTONE AUDIT DECLARATION -- WOW: FOREVER \(1.60.1 / INTERFACE 16001\)) Tj ET Q
-q 0.471 0.208 0.059 RG 0.70 w 30.00 125.00 m 582.00 125.00 l S Q
-q BT /F1 7.8 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 112.37 Tm (* Scope: Strictly World of Warcraft: Forever \(1.60.1 / Interface 16001\). Zero Classic Era, TBC,) Tj ET Q
-q BT /F1 7.8 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 101.17 Tm (WotLK, Cataclysm, MoP, or Retail assumptions.) Tj ET Q
-q BT /F1 7.8 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 89.97 Tm (* Accuracy: Unconfirmed Barrow Deeps / Hyjal Summit boss drops and future raid tiers are) Tj ET Q
-q BT /F1 7.8 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 78.77 Tm (explicitly flagged rather than inventing item IDs or stats.) Tj ET Q
-q BT /F1 7.8 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 67.57 Tm (* Blizzard TOS: 100% free visual guidance & manual actions only. Native Blizzard slash macros) Tj ET Q
-q BT /F1 7.8 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 56.37 Tm (only -- zero /run, zero /script, zero runtime HTTP.) Tj ET Q
-q 0.961 0.651 0.137 RG 0.60 w 20.00 36.00 m 592.00 36.00 l S Q
-q BT /F1 7.2 Tf 0.720 0.800 0.900 rg 1 0 0 1 26.00 24.88 Tm (IllusoryBias Personal Roster [A19]  |  Paladin_HolyArena_PvP.pdf  |  Verified via wowhead.com/forever/database) Tj ET Q
-q BT /F2 7.2 Tf 0.961 0.651 0.137 rg 1 0 0 1 516.00 24.88 Tm (Page 2 of 2 \(Portrait\)) Tj ET Q
+q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 1.00 w 20.00 158.00 572.00 88.00 re B Q
+q BT /F2 8.6 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 231.69 Tm (GLOBAL STAT FOOTER \(DEC 1-2, 2026 LIVE 1.60.1\) & ADDON INTEGRATION) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 218.71 Tm (* DEC 1-2, 2026 LIVE 1.60.1 SCALING: 15 HP/Stamina above 20 Stamina  |  +25%) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 208.51 Tm (consumable/bandage/drink restore  |  +10% Lv50+ dungeon dmg) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 198.31 Tm (* PRE-RAID BiS RINGS: Don Julio's Band + Don Rodrigo's Band are Unique-Equipped together  |  Don) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 188.11 Tm (Rodrigo's Band usable by all classes) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 177.91 Tm (* Addon: /he guide | /he stats | /he fullbis | /he setup \(Step 4 Mail, Comprehension Scrolls, BoE) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 167.71 Tm (Rep\) | /he ledger profit) Tj ET Q
+q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.20 w 20.00 54.00 572.00 96.00 re B Q
+q BT /F2 8.8 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 135.52 Tm (CAPSTONE AUDIT DECLARATION -- WOW: FOREVER \(1.60.1 / INTERFACE 16001\)) Tj ET Q
+q 0.471 0.208 0.059 RG 0.70 w 30.00 131.00 m 582.00 131.00 l S Q
+q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 119.54 Tm (* Scope: Strictly World of Warcraft: Forever \(Dec 1-2, 2026 live 1.60.1 / Interface 16001\). Zero) Tj ET Q
+q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 108.94 Tm (Classic Era bleed or unconfirmed PTR proposals.) Tj ET Q
+q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 98.34 Tm (* Accuracy: Unconfirmed Barrow Deeps / Hyjal Summit boss drops and future raid tiers are) Tj ET Q
+q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 87.74 Tm (explicitly flagged rather than inventing item IDs or stats.) Tj ET Q
+q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 77.14 Tm (* Blizzard TOS: 100% free visual guidance & manual actions only. Native Blizzard slash macros only) Tj ET Q
+q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 66.54 Tm (-- zero /run, zero /script, zero runtime HTTP.) Tj ET Q
+q 0.961 0.651 0.137 RG 0.60 w 20.00 46.00 m 592.00 46.00 l S Q
+q BT /F2 6.7 Tf 0.220 0.780 0.980 rg 1 0 0 1 26.00 36.30 Tm (15 HP/Stam \(>20\) | +25% Consumable/Bandage/Drink Restore | +10% Lv50+ Dungeon Dmg | Don Julio's+Rodrigo's Unique-Eq Together) Tj ET Q
+q BT /F1 7.1 Tf 0.720 0.800 0.900 rg 1 0 0 1 26.00 23.96 Tm (IllusoryBias Personal Roster [A19]  |  Paladin_HolyArena_PvP.pdf  |  Verified via wowhead.com/forever/database \(Dec 2, 2026\)) Tj ET Q
+q BT /F2 7.2 Tf 0.961 0.651 0.137 rg 1 0 0 1 516.00 23.88 Tm (Page 2 of 2 \(Portrait\)) Tj ET Q
 endstream
 endobj
 10 0 obj
@@ -226,10 +230,10 @@ xref
 0000000516 00000 n 
 0000000618 00000 n 
 0000000713 00000 n 
-0000008459 00000 n 
-0000019415 00000 n 
+0000008700 00000 n 
+0000019967 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 10 0 R >>
 startxref
-19641
+20193
 %%EOF

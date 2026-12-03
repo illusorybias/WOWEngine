@@ -17,8 +17,8 @@ TA.BUILDS = {
     PALADIN = {
         {
             id = "prot_pve", label = "Protection PvE (0/39/12)", role = "Tank",
-            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-28",
-            mechanicNote = "WoW Forever (16001): Paladin Judgement uses the Ranged Hit table (Precision 3/3 + gear hit).",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-02",
+            mechanicNote = "WoW Forever (16001, Dec 2 2026): Judgement uses Ranged Hit (Precision 3/3); JoC does not proc weapon enchants/chance-on-hit; Libram of Law grants +4% JoC; 15 HP/Stamina (>20).",
             weapon = "1H Fast Weapon + Shield (Spell Power / Tanking)",
             priority = "Defense Cap (440) > Hit (Judgement = Ranged Hit) > Stamina > Intellect/Spell Power > Block",
             caps = { defense = 440, meleeHit = 9, spellHit = 16, critTarget = 10 },
@@ -42,8 +42,8 @@ TA.BUILDS = {
         },
         {
             id = "ret_lvl", label = "Retribution Leveling (12/8/31)", role = "Melee DPS",
-            sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-11-24",
-            mechanicNote = "WoW Forever (16001): Paladin Judgement uses the Ranged Hit table (Precision 3/3 + gear hit).",
+            sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-12-02",
+            mechanicNote = "WoW Forever (16001, Dec 2 2026): Judgement uses Ranged Hit; Judgement of Command does NOT proc weapon enchants or chance-on-hit effects; Libram of Law grants +4% JoC damage.",
             weapon = "Slow 2H Sword / Mace / Axe",
             priority = "Hit Cap (9% Raid / 6% Dung / 5% PvP; Judgement = Ranged Hit) > 6.5% Expertise > Strength > Crit > AP",
             caps = { meleeHit = 9, spellHit = 0, critTarget = 20 },
@@ -94,8 +94,8 @@ TA.BUILDS = {
         },
         {
             id = "pal_pvp", label = "Retribution PvP Lv 60 (0/25/26)", role = "PvP",
-            sourceName = "ILLUSORYBIAS PVP", updated = "2026-11-28",
-            mechanicNote = "Nov 28, 2026 Ret PvP Lv 60: 5% PvP Hit cap; Paladin Judgement uses the Ranged Hit table in WoW Forever.",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-02",
+            mechanicNote = "Dec 2, 2026 Ret PvP Lv 60: 5% PvP Hit cap; Judgement uses Ranged Hit; JoC does NOT proc weapon enchants/on-hit; Libram of Law +4% JoC.",
             weapon = "Slow 2H Weapon (or 1H + Shield swap vs Melee)",
             priority = "PvP Hit (5% Melee / Judgement = Ranged Hit) > Stamina > Strength > Crit > Intellect",
             caps = { meleeHit = 5, spellHit = 3, critTarget = 20 },
@@ -255,14 +255,15 @@ TA.BUILDS = {
         },
         {
             id = "bal_pve", label = "Balance PvE (31/0/20)", role = "Caster DPS",
-            sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-11-25",
+            sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-12-02",
+            mechanicNote = "Dec 2, 2026 Balance Rebuild (16001): Starlight Wrath (-0.5s Wrath/Starfire), Moon and Stars (50/100% Starfire pushback), 2-pt Improved Starfire (8/15% stun), passive Eclipse (+7/13/20% Wrath crit), Dreamstate (20-100% ally Innervate), Moonkin Form (+10% Arcane & Nature dmg).",
             weapon = "2H Staff or 1H Mace/Dagger + Off-Hand (Spell Power)",
-            priority = "Spell Hit Cap (16%) > Spell Crit > Spell Power > Intellect (Nov 25 Starlight Wrath Hotfix)",
+            priority = "Spell Hit Cap (16%) > Spell Crit > Spell Power > Intellect (Dec 2, 2026 Balance Rebuild)",
             caps = { spellHit = 16, critTarget = 20 },
             order = {
-                -- Tab 1 Balance (31 pts): WoW Forever 16001 (Nov 25, 2026 Starlight Wrath hotfix)
+                -- Tab 1 Balance (31 pts): WoW Forever 16001 (Dec 1-2, 2026 Balance 7-tier rebuild)
                 -- Row 1 (10 pts)
-                { 1, "Starlight Wrath", 5 }, { 1, "Genesis", 5 },
+                { 1, "Starlight Wrath", 5 }, { 1, "Moon and Stars", 5 },
                 -- Row 2 (5 pts -> 15 total)
                 { 1, "Moonglow", 3 }, { 1, "Nature's Majesty", 2 },
                 -- Row 3 (1 pt -> 16 total)
@@ -281,9 +282,9 @@ TA.BUILDS = {
         },
         {
             id = "druid_resto_pve", label = "Restoration PvE (11/0/40)", role = "Healer",
-            sourceName = "MOBALYTICS.GG", sourceUrl = "https://mobalytics.gg/wow", updated = "2026-11-25",
+            sourceName = "MOBALYTICS.GG", sourceUrl = "https://mobalytics.gg/wow", updated = "2026-12-02",
             weapon = "2H Healing Staff or 1H Mace + Spirit Off-Hand",
-            priority = "Bonus Healing > Spirit / MP5 > Intellect > Stamina (Nov 25 Starlight Wrath Balance Dip)",
+            priority = "Bonus Healing > Spirit / MP5 > Intellect > Stamina (Dec 2, 2026 Starlight Wrath / Moon and Stars Dip)",
             caps = { spellHit = 0, critTarget = 12 },
             order = {
                 -- Tab 3 Restoration (40 pts): WoW Forever 16001 legal tier progression (5 pts/row)
@@ -296,8 +297,8 @@ TA.BUILDS = {
                 -- Row 4 (9 pts -> 39 total) & Row 5 (1 pt -> 40 total)
                 { 3, "Improved Rejuvenation", 3 }, { 3, "Swiftmend", 1 }, { 3, "Tranquil Spirit", 5 },
                 { 3, "Nature's Swiftness", 1 },
-                -- Tab 1 Balance (11 pts): Nov 25, 2026 Starlight Wrath hotfix dip
-                { 1, "Starlight Wrath", 5 }, { 1, "Genesis", 5 }, { 1, "Moonglow", 1 },
+                -- Tab 1 Balance (11 pts): Dec 2, 2026 Balance Row 1-2 dip
+                { 1, "Starlight Wrath", 5 }, { 1, "Moon and Stars", 5 }, { 1, "Moonglow", 1 },
             },
         },
         {
@@ -3164,6 +3165,69 @@ local SPEC_HIT_TALENTS = {
     },
 }
 
+-- WoW: Forever (Patch 1.60.1, Dec 1-2, 2026 Hotfix) 51-Point / 7-Tier Balance Druid Talent Metadata
+-- Authoritative rank caps, passive bonuses, and tooltip summaries for preview/advisor display.
+TA.FOREVER_TALENT_DATA = {
+    DRUID_BALANCE = {
+        ["Starlight Wrath"] = {
+            name = "Starlight Wrath",
+            replaces = "Improved Wrath",
+            tab = 1, tier = 1, maxRank = 5,
+            wrathCastTimeSec = { -0.1, -0.2, -0.3, -0.4, -0.5 },
+            starfireCastTimeSec = { -0.1, -0.2, -0.3, -0.4, -0.5 },
+            tooltip = "Reduces the cast time of Wrath and Starfire by 0.1/0.2/0.3/0.4/0.5 sec.",
+        },
+        ["Moon and Stars"] = {
+            name = "Moon and Stars",
+            replaces = "Improved Moonfire",
+            tab = 1, tier = 1, maxRank = 5,
+            starfirePushbackResistPct = { 50, 100 },
+            tooltip = "Enhances Moonfire and grants Starfire 50%/100% chance to resist spell casting pushback.",
+        },
+        ["Improved Starfire"] = {
+            name = "Improved Starfire",
+            tab = 1, tier = 4, maxRank = 2,
+            stunChancePct = { 8, 15 },
+            tooltip = "Gives your Starfire spell an 8%/15% chance to stun the target for 3 sec (maxRank 2 in Forever 1.60.1).",
+        },
+        ["Eclipse"] = {
+            name = "Eclipse",
+            tab = 1, tier = 5, maxRank = 3,
+            passiveWrathCritPct = { 7, 13, 20 },
+            tooltip = "Passively increases Wrath critical strike chance by +7%/13%/20% and triggers Eclipse procs.",
+        },
+        ["Dreamstate"] = {
+            name = "Dreamstate",
+            replaces = "Moonfury",
+            tab = 1, tier = 6, maxRank = 5,
+            allyInnervateBenefitPct = { 20, 40, 60, 80, 100 },
+            tooltip = "When casting Innervate on an ally, you also gain 20%/40%/60%/80%/100% of its benefit.",
+        },
+        ["Moonkin Form"] = {
+            name = "Moonkin Form",
+            tab = 1, tier = 7, maxRank = 1,
+            arcaneDamagePct = 10,
+            natureDamagePct = 10,
+            spellCritAuraPct = 5,
+            tooltip = "Shapeshift into Moonkin Form, increasing Arcane and Nature damage by +10% and party Spell Crit by 5%.",
+        },
+    },
+}
+
+local _FOREVER_TALENT_BY_LOW = {}
+for _, treeTbl in pairs(TA.FOREVER_TALENT_DATA) do
+    if type(treeTbl) == "table" then
+        for tName, meta in pairs(treeTbl) do
+            _FOREVER_TALENT_BY_LOW[string.lower(tostring(tName))] = meta
+        end
+    end
+end
+
+function TA:GetForeverTalentMeta(talentName)
+    if type(talentName) ~= "string" or talentName == "" then return nil end
+    return _FOREVER_TALENT_BY_LOW[string.lower(talentName)]
+end
+
 -- Nil-safe live & planned talent Hit % calculator for StatCapsUI remaining gear Hit % display
 function TA:GetLiveTalentHitBonus(buildOverride)
     local _, classToken = UnitClass("player")
@@ -3401,6 +3465,10 @@ local function AcquirePreviewSlot(panel, slotIdx)
             end
             if not showedBlizz then
                 GameTooltip:AddLine(tostring(self.talentName or "Talent"), 1.0, 0.85, 0.1)
+            end
+            local fMeta = (TA and TA.GetForeverTalentMeta) and TA:GetForeverTalentMeta(self.talentName) or nil
+            if type(fMeta) == "table" and type(fMeta.tooltip) == "string" and fMeta.tooltip ~= "" then
+                GameTooltip:AddLine("|cff00ff88Forever 1.60.1:|r " .. fMeta.tooltip, 0.85, 1.0, 0.85, true)
             end
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(string.format("|cffaaaaaaRow %d, Col %d  |  Live Rank: %d/%d|r",

@@ -77,18 +77,18 @@ FORBIDDEN_VENDOR_ITEM_IDS: Dict[int, str] = {
 AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     # --- Horde Coastal, Isolated & Remote Vendors ---
     {
-        "npcID": 3172, "name": "Grimtak", "faction": "Horde",
-        "zone": "Durotar", "subzone": "Razor Hill", "x": 51.1, "y": 42.6,
+        "npcID": 3881, "name": "Grimtak", "faction": "Horde",
+        "zone": "Durotar", "subzone": "Razor Hill", "x": 51.2, "y": 42.6,
         "requiredItemIDs": [5483],
         "forbiddenItemIDs": [6325, 6328],
     },
     {
         "npcID": 3482, "name": "Tari'qa", "faction": "Horde",
-        "zone": "The Barrens", "subzone": "The Crossroads", "x": 51.7, "y": 30.1,
-        "requiredItemIDs": [5488, 5483],
+        "zone": "The Barrens", "subzone": "The Crossroads", "x": 51.6, "y": 30.0,
+        "requiredItemIDs": [5488, 5486],
     },
     {
-        "npcID": 3481, "name": "Zargh", "faction": "Horde",
+        "npcID": 3489, "name": "Zargh", "faction": "Horde",
         "zone": "The Barrens", "subzone": "The Crossroads", "x": 52.6, "y": 29.8,
         "requiredItemIDs": [3735],
         "forbiddenItemIDs": [3734],
@@ -99,22 +99,22 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
         "requiredItemIDs": [6328, 6368],
     },
     {
-        "npcID": 11969, "name": "Wik'Tar", "faction": "Horde",
+        "npcID": 12962, "name": "Wik'Tar", "faction": "Horde",
         "zone": "Ashenvale", "subzone": "Zoram'gar Outpost", "x": 11.8, "y": 34.0,
-        "requiredItemIDs": [6325, 6328, 6368],
+        "requiredItemIDs": [17062, 6369],
     },
     {
-        "npcID": 12036, "name": "Wulan", "faction": "Horde",
+        "npcID": 12033, "name": "Wulan", "faction": "Horde",
         "zone": "Desolace", "subzone": "Shadowprey Village", "x": 26.2, "y": 69.8,
         "requiredItemIDs": [21099, 17062, 6369],
     },
     {
-        "npcID": 12028, "name": "Kireena", "faction": "Horde",
-        "zone": "Desolace", "subzone": "Shadowprey Village", "x": 25.8, "y": 68.4,
-        "requiredItemIDs": [12233, 12227],
+        "npcID": 9636, "name": "Kireena", "faction": "Horde",
+        "zone": "Desolace", "subzone": "Ghost Walker Post", "x": 51.0, "y": 53.4,
+        "requiredItemIDs": [12233, 12240],
     },
     {
-        "npcID": 12029, "name": "Muuran", "faction": "Horde",
+        "npcID": 8878, "name": "Muuran", "faction": "Horde",
         "zone": "Desolace", "subzone": "Ghost Walker Post", "x": 55.6, "y": 56.6,
         "requiredItemIDs": [7995],
     },
@@ -124,13 +124,13 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
         "requiredItemIDs": [12229, 13947, 13948, 13949],
     },
     {
-        "npcID": 8160, "name": "Jangdor Swiftstrider", "faction": "Horde",
-        "zone": "Feralas", "subzone": "Camp Mojache", "x": 74.4, "y": 42.9,
+        "npcID": 7854, "name": "Jangdor Swiftstrider", "faction": "Horde",
+        "zone": "Feralas", "subzone": "Camp Mojache", "x": 74.4, "y": 42.8,
         "requiredItemIDs": [7451, 8385, 15734],
     },
     {
-        "npcID": 8157, "name": "Bronk", "faction": "Horde",
-        "zone": "Feralas", "subzone": "Camp Mojache", "x": 76.1, "y": 43.3,
+        "npcID": 8158, "name": "Bronk", "faction": "Horde",
+        "zone": "Feralas", "subzone": "Camp Mojache", "x": 76.0, "y": 43.4,
         "requiredItemIDs": [6057, 9302],
     },
     {
@@ -139,9 +139,9 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
         "requiredItemIDs": [7995],
     },
     {
-        "npcID": 984, "name": "Rartar", "faction": "Horde",
+        "npcID": 8177, "name": "Rartar", "faction": "Horde",
         "zone": "Swamp of Sorrows", "subzone": "Stonard", "x": 45.4, "y": 57.0,
-        "requiredItemIDs": [6048, 13478],
+        "requiredItemIDs": [6054, 13478],
     },
     {
         "npcID": 14740, "name": "Katoom the Angler", "faction": "Horde",
@@ -160,27 +160,27 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     },
     # --- Alliance Coastal, Isolated & Remote Vendors ---
     {
-        "npcID": 12042, "name": "Janet Hommers", "faction": "Alliance",
-        "zone": "Desolace", "subzone": "Nijel's Point", "x": 66.2, "y": 6.7,
-        "requiredItemIDs": [12233, 12227],
+        "npcID": 8150, "name": "Janet Hommers", "faction": "Alliance",
+        "zone": "Desolace", "subzone": "Nijel's Point", "x": 66.2, "y": 6.6,
+        "requiredItemIDs": [12233, 12240],
     },
     {
-        "npcID": 8161, "name": "Pratt McGrubben", "faction": "Alliance",
-        "zone": "Feralas", "subzone": "Feathermoon Stronghold", "x": 30.6, "y": 42.7,
+        "npcID": 7852, "name": "Pratt McGrubben", "faction": "Alliance",
+        "zone": "Feralas", "subzone": "Feathermoon Stronghold", "x": 30.6, "y": 42.6,
         "requiredItemIDs": [7451, 8385, 15734],
     },
     {
-        "npcID": 8158, "name": "Logannas", "faction": "Alliance",
-        "zone": "Feralas", "subzone": "Feathermoon Stronghold", "x": 32.7, "y": 44.0,
+        "npcID": 8157, "name": "Logannas", "faction": "Alliance",
+        "zone": "Feralas", "subzone": "Feathermoon Stronghold", "x": 32.6, "y": 44.0,
         "requiredItemIDs": [6057, 9302],
     },
     {
-        "npcID": 8178, "name": "Harggan", "faction": "Alliance",
+        "npcID": 8161, "name": "Harggan", "faction": "Alliance",
         "zone": "The Hinterlands", "subzone": "Aerie Peak", "x": 13.4, "y": 44.0,
         "requiredItemIDs": [7995],
     },
     {
-        "npcID": 8137, "name": "Truk Wildbeard", "faction": "Alliance",
+        "npcID": 4782, "name": "Truk Wildbeard", "faction": "Alliance",
         "zone": "The Hinterlands", "subzone": "Aerie Peak", "x": 14.4, "y": 42.5,
         "requiredItemIDs": [18046],
     },
@@ -190,8 +190,8 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
         "requiredItemIDs": [5789, 7090],
     },
     {
-        "npcID": 4166, "name": "Laird", "faction": "Alliance",
-        "zone": "Darkshore", "subzone": "Auberdine", "x": 36.8, "y": 44.3,
+        "npcID": 4200, "name": "Laird", "faction": "Alliance",
+        "zone": "Darkshore", "subzone": "Auberdine", "x": 36.8, "y": 44.2,
         "requiredItemIDs": [6325, 6328, 6368],
     },
     {
@@ -207,7 +207,7 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     },
     # --- Neutral Remote, Coastal, Wandering, Reputation & Instance Vendors ---
     {
-        "npcID": 3495, "name": "Kilxx", "faction": "Neutral",
+        "npcID": 3497, "name": "Kilxx", "faction": "Neutral",
         "zone": "The Barrens", "subzone": "Ratchet", "x": 62.8, "y": 38.2,
         "requiredItemIDs": [6368, 6330],
         "forbiddenItemIDs": [6329],
@@ -229,19 +229,19 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
         "requiredItemIDs": [6056, 6057],
     },
     {
-        "npcID": 0, "name": "Gikkix", "faction": "Neutral",
+        "npcID": 8137, "name": "Gikkix", "faction": "Neutral",
         "zone": "Tanaris", "subzone": "Steamwheedle Port", "x": 66.6, "y": 22.0,
         "requiredItemIDs": [13939, 13942, 13945, 13946],
     },
     {
         "npcID": 14637, "name": "Zorbin Fandazzle", "faction": "Neutral",
         "zone": "Feralas", "subzone": "The Forgotten Coast", "x": 44.8, "y": 43.4,
-        "requiredItemIDs": [18650],
+        "requiredItemIDs": [19027],
     },
     {
         "npcID": 12958, "name": "Gigget Zipcoil", "faction": "Neutral",
         "zone": "The Hinterlands", "subzone": "Quel'Danil Lodge", "x": 34.5, "y": 38.5,
-        "requiredItemIDs": [15740],
+        "requiredItemIDs": [15735],
     },
     {
         "npcID": 2688, "name": "Ruppo Zipcoil", "faction": "Neutral",
@@ -249,7 +249,7 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
         "requiredItemIDs": [10609],
     },
     {
-        "npcID": 2806, "name": "Jazzrik", "faction": "Neutral",
+        "npcID": 9179, "name": "Jazzrik", "faction": "Neutral",
         "zone": "Badlands", "subzone": "Valley of Fangs", "x": 42.6, "y": 52.6,
         "requiredItemIDs": [10858],
     },
@@ -261,37 +261,27 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     {
         "npcID": 12245, "name": "Vendor-Tron 1000", "faction": "Neutral",
         "zone": "Desolace", "subzone": "Gizelton Caravan", "x": 60.3, "y": 38.1,
-        "requiredItemIDs": [7088, 12228],
+        "requiredItemIDs": [7088, 12232],
     },
     {
-        "npcID": 9544, "name": "Veenix", "faction": "Neutral",
+        "npcID": 4086, "name": "Veenix", "faction": "Neutral",
         "zone": "Stonetalon Mountains", "subzone": "Windshear Crag", "x": 58.2, "y": 51.6,
         "requiredItemIDs": [6716],
     },
     {
         "npcID": 11188, "name": "Evie Whirlbrew", "faction": "Neutral",
-        "zone": "Winterspring", "subzone": "Everlook", "x": 60.9, "y": 37.8,
-        "requiredItemIDs": [13480, 13483],
+        "zone": "Winterspring", "subzone": "Everlook", "x": 60.8, "y": 37.8,
+        "requiredItemIDs": [13485],
     },
     {
-        "npcID": 11185, "name": "Daleohm", "faction": "Neutral",
-        "zone": "Winterspring", "subzone": "Everlook", "x": 60.0, "y": 37.2,
-        "requiredItemIDs": [12836],
-    },
-    {
-        "npcID": 10856, "name": "Quartermaster Miranda Breechlock", "faction": "Neutral",
-        "zone": "Eastern Plaguelands", "subzone": "Light's Hope Chapel", "x": 75.8, "y": 53.8,
+        "npcID": 11536, "name": "Quartermaster Miranda Breechlock", "faction": "Neutral",
+        "zone": "Eastern Plaguelands", "subzone": "Light's Hope Chapel", "x": 71.6, "y": 50.2,
         "requiredItemIDs": [13482, 19446, 19216, 19442],
     },
     {
         "npcID": 15179, "name": "Mishta", "faction": "Neutral",
         "zone": "Silithus", "subzone": "Cenarion Hold", "x": 49.8, "y": 37.0,
-        "requiredItemIDs": [22773, 22769],
-    },
-    {
-        "npcID": 15176, "name": "Vargus", "faction": "Neutral",
-        "zone": "Silithus", "subzone": "Cenarion Hold", "x": 51.2, "y": 38.8,
-        "requiredItemIDs": [22768],
+        "requiredItemIDs": [22773],
     },
     {
         "npcID": 12022, "name": "Lorelae Wintersong", "faction": "Neutral",
@@ -321,7 +311,7 @@ AUDITED_FOREVER_VENDORS: List[Dict[str, Any]] = [
     {
         "npcID": 14624, "name": "Master Smith Burninate", "faction": "Neutral",
         "zone": "Searing Gorge", "subzone": "Thorium Point", "x": 38.8, "y": 28.5,
-        "requiredItemIDs": [19202, 17051],
+        "requiredItemIDs": [17051],
     },
 ]
 

@@ -1,3 +1,7 @@
-## v1.60.14
-- Published final release build for World of Warcraft: Forever (1.60.1 / Interface 16001).
-- Verified dual-theme switching, matrix mutual exclusion, BoP/mail safety, cache hygiene, and strict Blizzard TOS compliance.
+Release v1.60.15: Zero-Error Forever Vendor Audit, Dec 1-2 Hotfixes, Bank Bag Matrix & Sleeping Bag Auto-Tracker
+
+- Vendor & Recipe Audit (6-Gate CI): Added build-time `agent/forever_vendor_audit.py` (0 errors across 132 vendors / 527 recipes) and daily GitHub Action (`daily-forever-vendor-audit.yml`) locked strictly to Wowhead Forever, wowdb.dev, forever.warcraftdb.com, and live `MERCHANT_SHOW` logs; purged Classic bleed, non-vendors, and placeholders, and added `limitedSupply` filtering + interior `locationNote` tooltips.
+- WoW: Forever 1.60.1 Hotfix Sync (Dec 1-2): Updated 51-pt Balance Druid talent tree, 15 HP/Stamina scaling, Paladin Judgement of Command / Libram of Law rules, Don Julio's / Don Rodrigo's Band unique-equipped group, Magician's Cord class eligibility, Totem of the Maelstrom rename, and Cooking/Engineering reagent updates.
+- Repo & Snapshot Hygiene: Updated `.pkgmeta` exclusions (`agent/`, `.github/`) and `agent/export_code_snapshot.ps1` to sync audit scripts and daily reports.
+- Bag Matrix Bank Tracking: Added bank bag slot tracking (purchased/locked slots, equipped bank bags, and cached capacity) to the Bag Matrix with live bank-open refresh.
+- Sleeping Bag Auto-Tracker: Added automatic Cozy Sleeping Bag step detection via `IsQuestFlaggedCompleted` and item ownership checks so completed steps auto-update on login and quest turn-in.

@@ -82,9 +82,90 @@ end
 -- Cross-client Container API shim
 function C.GetContainerNumSlots(bag)
     if C_Container and C_Container.GetContainerNumSlots then
-        return C_Container.GetContainerNumSlots(bag) or 0
+        local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
+        if ok and type(n) == "number" then return n end
     elseif GetContainerNumSlots then
-        return GetContainerNumSlots(bag) or 0
+        local ok, n = pcall(GetContainerNumSlots, bag)
+        if ok and type(n) == "number" then return n end
+    end
+    return 0
+end
+
+function C.GetContainerNumFreeSlots(bag)
+    if C_Container and C_Container.GetContainerNumFreeSlots then
+        local ok, free, bType = pcall(C_Container.GetContainerNumFreeSlots, bag)
+        if ok and type(free) == "number" then return free, bType or 0 end
+    elseif GetContainerNumFreeSlots then
+        local ok, free, bType = pcall(GetContainerNumFreeSlots, bag)
+        if ok and type(free) == "number" then return free, bType or 0 end
+    end
+    return 0, 0
+end
+
+function C.ContainerIDToInventoryID(bag)
+    if C_Container and C_Container.ContainerIDToInventoryID then
+        local ok, id = pcall(C_Container.ContainerIDToInventoryID, bag)
+        if ok and id then return id end
+    elseif ContainerIDToInventoryID then
+        local ok, id = pcall(ContainerIDToInventoryID, bag)
+        if ok and id then return id end
+    end
+    return nil
+end
+
+function C.GetNumBankSlots()
+    if type(GetNumBankSlots) == "function" then
+        local ok, numSlots, full = pcall(GetNumBankSlots)
+        if ok then
+            return tonumber(numSlots) or 0, (full == true)
+        end
+    end
+    return 0, false
+end
+
+-- Resolve Classic / WoW: Forever (1.60.1) bank container IDs safely:
+-- Returns baseBankID (-1), firstBankBagID (5 or 6 if ReagentBag occupies 5), maxBankBagSlots (6 or 7)
+function C.GetBankBagIDRange()
+    local baseBankID = tonumber(BANK_CONTAINER) or -1
+    local numBagSlots = tonumber(NUM_BAG_SLOTS) or 4
+    local firstBankBag = nil
+    if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.BankBag_1) then
+        firstBankBag = tonumber(Enum.BagIndex.BankBag_1)
+    else
+        firstBankBag = numBagSlots + 1
+        if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) == firstBankBag then
+            firstBankBag = firstBankBag + 1
+        end
+    end
+    local maxBankBagSlots = tonumber(NUM_BANKBAGSLOTS) or 7
+    if maxBankBagSlots < 6 then maxBankBagSlots = 6 end
+    return baseBankID, firstBankBag, maxBankBagSlots
+end
+
+function C.IsQuestFlaggedCompleted(questID)
+    local qid = tonumber(questID)
+    if not qid or qid <= 0 then return false end
+    if C_QuestLog and type(C_QuestLog.IsQuestFlaggedCompleted) == "function" then
+        local ok, done = pcall(C_QuestLog.IsQuestFlaggedCompleted, qid)
+        if ok and done == true then return true end
+    end
+    if type(IsQuestFlaggedCompleted) == "function" then
+        local ok, done = pcall(IsQuestFlaggedCompleted, qid)
+        if ok and done == true then return true end
+    end
+    return false
+end
+
+function C.GetItemCountSafe(itemID, includeBank)
+    local id = tonumber(itemID)
+    if not id or id <= 0 then return 0 end
+    if C_Item and type(C_Item.GetItemCount) == "function" then
+        local ok, cnt = pcall(C_Item.GetItemCount, id, includeBank and true or false)
+        if ok and type(cnt) == "number" then return cnt end
+    end
+    if type(GetItemCount) == "function" then
+        local ok, cnt = pcall(GetItemCount, id, includeBank and true or false)
+        if ok and type(cnt) == "number" then return cnt end
     end
     return 0
 end

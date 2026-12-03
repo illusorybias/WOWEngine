@@ -22,7 +22,7 @@ MP.rangeTickerFrame = nil
 MP.minimapUpdateFrame = nil
 MP.RANGE_ALERT_COOLDOWN = 120
 
--- Comprehensive zone mapID table for World of Warcraft: Forever (Interface 16001) + Classic fallbacks
+-- Comprehensive zone mapID table for World of Warcraft: Forever (1.60.1 / Interface 16001)
 MP.ZONE_MAP_IDS = {
     ["orgrimmar"]                 = { retail = 85,  classic = 1454, isCity = true },
     ["thunder bluff"]             = { retail = 88,  classic = 1456, isCity = true },
@@ -358,7 +358,7 @@ function MP:ResolveZoneMapIDs(zoneName, explicitMapID)
         end
     end
     if meta then
-        -- Prioritize Classic / WoW: Forever 1.60.1 mapIDs (e.g. Orgrimmar 1454) before Retail IDs (85)
+        -- Prioritize WoW: Forever 1.60.1 mapIDs (e.g. Orgrimmar 1454)
         addCand(meta.classic)
         addCand(meta.retail)
     end
@@ -505,11 +505,9 @@ local CANON_PROFS_MAP = {
     ["mining"]         = "Mining",
     ["blacksmithing"]  = "Blacksmithing",
     ["engineering"]    = "Engineering",
-    ["jewelcrafting"]  = "Jewelcrafting",
     ["leatherworking"] = "Leatherworking",
     ["skinning"]       = "Skinning",
     ["tailoring"]      = "Tailoring",
-    ["inscription"]    = "Inscription",
     ["cooking"]        = "Cooking",
     ["fishing"]        = "Fishing",
     ["first aid"]      = "First Aid",
@@ -648,6 +646,8 @@ function MP:BuildEntries()
                     currency = vData.currency and tostring(vData.currency) or nil,
                     repNote = vData.repNote and tostring(vData.repNote) or nil,
                     note = vData.note and tostring(vData.note) or nil,
+                    locationNote = (type(vData.locationNote) == "string" and vData.locationNote ~= "") and vData.locationNote or nil,
+                    limitedSupply = (vData.limitedSupply == true) or false,
                     prof = vData.prof and tostring(vData.prof) or nil,
                     isFavorHub = (vData.isFavorHub == true) or false,
                     catalog = true,
@@ -843,11 +843,16 @@ function MP:IsEntryEligibleForFaction(entry)
     return true
 end
 
+local function IsLimitedSupplyAllowed()
+    return (type(WOWEngineDB) == "table" and WOWEngineDB.showLimitedSupplyVendors == true)
+end
+
 -- Visual pin visibility check: ONLY controlled by user toggles (NEVER hides unvisited/unsighted entries!)
 function MP:IsEntryVisibleByToggles(entry)
     if not MP:IsEntryEligibleForFaction(entry) then return false end
     local cfg = MP:GetConfig()
     if entry.kind == "vendor" and not cfg.showVendors then return false end
+    if entry.kind == "vendor" and entry.limitedSupply == true and not IsLimitedSupplyAllowed() then return false end
     if entry.kind == "trainer" and not cfg.showTrainers then return false end
     return true
 end
@@ -1023,7 +1028,8 @@ function MP:AnalyzeVendorEntry(entry, opts)
             pcall(VRA.RecordPassiveRangeVendor, VRA, vendorInfo, allRecipes, opts.source or "minimap_range")
         end
 
-        if #result.missingToBuy > 0 and (not WOWEngineDB or WOWEngineDB.vendorRecipeAlertEnabled ~= false) then
+        if #result.missingToBuy > 0 and (not WOWEngineDB or WOWEngineDB.vendorRecipeAlertEnabled ~= false)
+            and (entry.limitedSupply ~= true or IsLimitedSupplyAllowed()) then
             local cfg = MP:GetConfig()
             local now = SafeTime()
             local lastAlert = MP.rangeAlertCooldowns[entry.key] or 0
@@ -1660,6 +1666,12 @@ local function PopulatePinTooltip(pinBtn, entry)
         GameTooltip:AddLine("Currency: |cffffd100" .. entry.currency .. "|r", 1, 0.9, 0.5)
     elseif type(entry.prof) == "string" and entry.prof ~= "" then
         GameTooltip:AddLine("Specialty: |cff00ff00" .. entry.prof .. "|r", 0.85, 0.95, 0.85)
+    end
+    if type(entry.locationNote) == "string" and entry.locationNote ~= "" then
+        GameTooltip:AddLine("Location: |cffffd100" .. entry.locationNote .. "|r", 1.0, 0.92, 0.65, true)
+    end
+    if entry.limitedSupply == true then
+        GameTooltip:AddLine("Stock Type: |cffff9900Limited Supply (Camped BoE — Opt-In)|r", 1.0, 0.72, 0.30, true)
     end
     if type(entry.repNote) == "string" and entry.repNote ~= "" then
         GameTooltip:AddLine("Standing / Note: |cff00aeff" .. entry.repNote .. "|r", 0.8, 0.92, 1.0, true)
@@ -2439,6 +2451,19 @@ function MP:ToggleControlWindow()
             function(v) MP:GetConfig().showOppositeFaction = v end)
         cbOpp:SetPoint("TOPLEFT", 14, -128)
         table.insert(cbs, cbOpp)
+
+        local cbLim = CreatePinCheckbox(f, "Include Limited-Supply Vendors",
+            function() return type(WOWEngineDB) == "table" and WOWEngineDB.showLimitedSupplyVendors == true end,
+            function(v)
+                if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+                WOWEngineDB = WOWEngineDB or {}
+                WOWEngineDB.showLimitedSupplyVendors = v and true or false
+                if NS.VendorRecipeAlert and NS.VendorRecipeAlert.matrixFrame and NS.VendorRecipeAlert.matrixFrame:IsShown() then
+                    pcall(function() NS.VendorRecipeAlert:RefreshRecipeMatrix() end)
+                end
+            end)
+        cbLim:SetPoint("TOPLEFT", 252, -128)
+        table.insert(cbs, cbLim)
 
         f.checkboxes = cbs
 
