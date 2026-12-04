@@ -1,5 +1,7 @@
+import json
+import re
+from pathlib import Path
 from typing import Any
-
 
 CACHE_MAP_KEYS = (
     "wowhead_item",
