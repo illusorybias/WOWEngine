@@ -2,7 +2,7 @@
 
 - **Roster Source**: `illusorybias` Personal Roster (`00_IllusoryBias_Core_27/`, `01_IllusoryBias_PvP/`, `02_IllusoryBias_PvE_Raid/`, `03_Professions_and_Vendors/`)
 - **Target Client**: World of Warcraft: Forever (`1.60.1` / Interface `16001`) — live Dec 1–2, 2026 `wowhead.com/forever/database` data only
-- **Generated (UTC)**: `2026-12-04T02:53:13Z`
+- **Generated (UTC)**: `2026-12-04T03:17:44Z`
 - **Guides Built & Verified**: **48 / 48** (`len(reader.pages) == 2`, portrait `612 x 792 pt`, zero page-3 overflow)
 - **51-Point 7-Tier Talent Math Audit (`0/5/10/15/20/25/30`)**: **32 / 32** `TalentAdvisor.lua` builds & **47 / 47** roster allocations passed
 - **Macros Audited**: **141** native Blizzard slash-command macros (`0` `/run`, `0` `/script`, `0` dynamic execution)

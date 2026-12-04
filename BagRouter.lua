@@ -1017,7 +1017,10 @@ end
 local function CreateBagMiniBar(parent, width, height)
     local bar = CreateFrame("Button", nil, parent)
     bar:SetSize(width, height)
-    if bar.SetClipsChildren then bar:SetClipsChildren(true) end
+    -- NOTE: Do NOT call bar:SetClipsChildren(true) inside a ScrollFrame!
+    -- In WoW's UI renderer, calling SetClipsChildren(true) on a descendant inside a ScrollFrame
+    -- replaces (instead of intersecting) the ScrollFrame's scissor rect and causes bottom rows to
+    -- escape behind the footer bar, while also clipping vertical glyph shadows/ascenders.
 
     local border = bar:CreateTexture(nil, "BACKGROUND", nil, 0)
     border:SetAllPoints(bar)
@@ -1037,15 +1040,16 @@ local function CreateBagMiniBar(parent, width, height)
     bar.fill = fill
 
     local txt = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    txt:SetPoint("LEFT", bar, "LEFT", 3, 0)
-    txt:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+    txt:SetPoint("TOPLEFT", bar, "TOPLEFT", 3, -1)
+    txt:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -3, 1)
     txt:SetJustifyH("CENTER")
+    if txt.SetJustifyV then txt:SetJustifyV("MIDDLE") end
     if txt.SetWordWrap then txt:SetWordWrap(false) end
     if txt.SetMaxLines then txt:SetMaxLines(1) end
     bar.txt = txt
     bar.fullW = math.max(8, (tonumber(width) or 60) - 2)
     bar.innerW = math.max(16, (tonumber(width) or 60) - 6)
-    bar.defaultFontSize = ((tonumber(width) or 60) <= 56) and 9 or 10
+    bar.defaultFontSize = ((tonumber(width) or 60) <= 68) and 9 or 10
 
     bar:SetScript("OnEnter", function(self)
         if not GameTooltip or type(self.tipLines) ~= "table" then return end
@@ -1085,45 +1089,52 @@ local function FitMiniBarText(bar, text)
         pcall(fs.SetFont, fs, bar.baseFont, startSize, bar.baseFontFlags or "")
     end
 
+    -- Measure true unconstrained pixel width synchronously before applying LEFT/RIGHT/TOP/BOTTOM insets
+    -- so font down-stepping works reliably even on newly created rows before the next layout frame.
     fs:ClearAllPoints()
-    fs:SetPoint("LEFT", bar, "LEFT", 3, 0)
-    fs:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
-    fs:SetJustifyH("CENTER")
+    if fs.SetWidth then fs:SetWidth(0) end
     if fs.SetWordWrap then fs:SetWordWrap(false) end
     if fs.SetMaxLines then fs:SetMaxLines(1) end
     fs:SetText(text or "")
 
-    local function needsShrink()
-        if fs.IsTruncated then
-            local okT, trunc = pcall(fs.IsTruncated, fs)
-            if okT and trunc then return true end
-        end
+    local function measureNaturalWidth()
         if fs.GetUnboundedStringWidth then
             local okU, uW = pcall(fs.GetUnboundedStringWidth, fs)
-            if okU and type(uW) == "number" then
-                return uW > maxW
+            if okU and type(uW) == "number" and uW > 0 then
+                return uW
             end
         end
         if fs.GetStringWidth then
             local okW, sW = pcall(fs.GetStringWidth, fs)
-            if okW and type(sW) == "number" then
-                return sW > maxW
+            if okW and type(sW) == "number" and sW > 0 then
+                return sW
             end
         end
-        return false
+        return 0
     end
 
-    if bar.baseFont and fs.SetFont and needsShrink() then
-        local stepSizes = { 9.5, 9, 8.5, 8, 7.5, 7 }
-        for _, sz in ipairs(stepSizes) do
-            if sz < startSize then
-                pcall(fs.SetFont, fs, bar.baseFont, sz, bar.baseFontFlags or "")
-                if not needsShrink() then
-                    break
+    if bar.baseFont and fs.SetFont then
+        local natW = measureNaturalWidth()
+        if natW > maxW then
+            local stepSizes = { 9.5, 9, 8.5, 8, 7.5, 7 }
+            for _, sz in ipairs(stepSizes) do
+                if sz < startSize then
+                    pcall(fs.SetFont, fs, bar.baseFont, sz, bar.baseFontFlags or "")
+                    if measureNaturalWidth() <= maxW then
+                        break
+                    end
                 end
             end
         end
     end
+
+    fs:ClearAllPoints()
+    fs:SetPoint("TOPLEFT", bar, "TOPLEFT", 3, -1)
+    fs:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -3, 1)
+    fs:SetJustifyH("CENTER")
+    if fs.SetJustifyV then fs:SetJustifyV("MIDDLE") end
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
 end
 
 local function UpdateBagSlotBar(bar, slotData, slotIdx, charName, isScanned)
@@ -1482,7 +1493,7 @@ function BR:OpenBagPriorityMatrix()
     if not BR.matrixFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineBagPriorityMatrixFrame", UIParent, template)
-        f:SetSize(838, 552)
+        f:SetSize(924, 568)
         f:SetPoint("CENTER", UIParent, "CENTER", 12, 12)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(126)
@@ -1541,7 +1552,7 @@ function BR:OpenBagPriorityMatrix()
         local colHeader = CreateFrame("Frame", nil, f)
         colHeader:SetPoint("TOPLEFT", 14, -56)
         colHeader:SetPoint("TOPRIGHT", -38, -56)
-        colHeader:SetHeight(42)
+        colHeader:SetHeight(44)
         local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
         chBg:SetAllPoints(colHeader)
         f.chBg = chBg
@@ -1557,77 +1568,93 @@ function BR:OpenBagPriorityMatrix()
         f.chMidLine = chMidLine
 
         local hChar = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        hChar:SetPoint("TOPLEFT", colHeader, "TOPLEFT", 8, -4)
-        hChar:SetWidth(208)
+        hChar:SetPoint("TOPLEFT", colHeader, "TOPLEFT", 8, -5)
+        hChar:SetWidth(202)
         hChar:SetJustifyH("LEFT")
         hChar:SetText("|cffffd100Priority / Character / Lv|r")
 
         local hBankSub = colHeader:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        hBankSub:SetPoint("BOTTOMLEFT", colHeader, "BOTTOMLEFT", 8, 4)
-        hBankSub:SetWidth(208)
+        hBankSub:SetPoint("BOTTOMLEFT", colHeader, "BOTTOMLEFT", 8, 5)
+        hBankSub:SetWidth(202)
         hBankSub:SetJustifyH("LEFT")
         hBankSub:SetText("|cff88ccffBank Vault & Bank Bag Slots|r")
 
         local slotCols = {
-            { x = 222, w = 82, lbl = "Bag 1" },
-            { x = 310, w = 82, lbl = "Bag 2" },
-            { x = 398, w = 82, lbl = "Bag 3" },
-            { x = 486, w = 82, lbl = "Bag 4" },
-            { x = 574, w = 82, lbl = "Reagent" },
-            { x = 662, w = 108, lbl = "Inv / 64" },
+            { x = 216, w = 98,  lbl = "Bag 1" },
+            { x = 318, w = 98,  lbl = "Bag 2" },
+            { x = 420, w = 98,  lbl = "Bag 3" },
+            { x = 522, w = 98,  lbl = "Bag 4" },
+            { x = 624, w = 104, lbl = "Reagent" },
+            { x = 734, w = 128, lbl = "Inv / 64" },
         }
         for _, sc in ipairs(slotCols) do
             local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            h:SetPoint("TOPLEFT", colHeader, "TOPLEFT", sc.x, -4)
+            h:SetPoint("TOPLEFT", colHeader, "TOPLEFT", sc.x, -5)
             h:SetWidth(sc.w)
             h:SetJustifyH("CENTER")
             h:SetText("|cff00aeff" .. sc.lbl .. "|r")
         end
 
         local bankCols = {
-            { x = 222, w = 60, lbl = "Vault" },
-            { x = 286, w = 50, lbl = "B1" },
-            { x = 340, w = 50, lbl = "B2" },
-            { x = 394, w = 50, lbl = "B3" },
-            { x = 448, w = 50, lbl = "B4" },
-            { x = 502, w = 50, lbl = "B5" },
-            { x = 556, w = 50, lbl = "B6" },
-            { x = 610, w = 48, lbl = "B7" },
-            { x = 662, w = 108, lbl = "Bank Cap" },
+            { x = 216, w = 62,  lbl = "Vault" },
+            { x = 282, w = 61,  lbl = "B1" },
+            { x = 346, w = 61,  lbl = "B2" },
+            { x = 410, w = 61,  lbl = "B3" },
+            { x = 474, w = 61,  lbl = "B4" },
+            { x = 538, w = 61,  lbl = "B5" },
+            { x = 602, w = 61,  lbl = "B6" },
+            { x = 666, w = 62,  lbl = "B7" },
+            { x = 734, w = 128, lbl = "Bank Cap" },
         }
         for _, bc in ipairs(bankCols) do
             local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            h:SetPoint("BOTTOMLEFT", colHeader, "BOTTOMLEFT", bc.x, 4)
+            h:SetPoint("BOTTOMLEFT", colHeader, "BOTTOMLEFT", bc.x, 5)
             h:SetWidth(bc.w)
             h:SetJustifyH("CENTER")
             h:SetText("|cfff5a623" .. bc.lbl .. "|r")
         end
 
-        local footLine = f:CreateTexture(nil, "ARTWORK")
-        footLine:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 42)
-        footLine:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 42)
-        footLine:SetHeight(1)
-        local initBorder = (initSpec and initSpec.borderColor) or { 0.95, 0.78, 0.18, 0.45 }
-        if footLine.SetColorTexture then footLine:SetColorTexture(initBorder[1], initBorder[2], initBorder[3], 0.38) end
-        f.footLine = footLine
-
         local scroll = CreateFrame("ScrollFrame", "WOWEngineBagPriorityScroll", f, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
-        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 48)
+        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 54)
         if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(780, 380)
-        if child.SetClipsChildren then child:SetClipsChildren(true) end
+        child:SetSize(868, 410)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}
 
-        -- Footer Controls (explicit padding, zero overlap)
-        local scanBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        -- Opaque themed footer bar above ScrollFrame level so scrolled rows can never bleed behind buttons
+        local footerBar = CreateFrame("Frame", nil, f)
+        local initInset = (initSpec and initSpec.window and tonumber(initSpec.window.headerInset)) or 4
+        footerBar:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", initInset, initInset)
+        footerBar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -initInset, initInset)
+        footerBar:SetHeight(46 - initInset)
+        footerBar:SetFrameLevel((scroll:GetFrameLevel() or 126) + 15)
+        f.footerBar = footerBar
+
+        local footBg = footerBar:CreateTexture(nil, "BACKGROUND")
+        footBg:SetAllPoints(footerBar)
+        local initUnderlay = (initSpec and initSpec.window and initSpec.window.underlayColor) or { 0.039, 0.098, 0.184, 0.99 }
+        if footBg.SetColorTexture then footBg:SetColorTexture(initUnderlay[1], initUnderlay[2], initUnderlay[3], 1.0) end
+        f.footBg = footBg
+
+        local footLine = footerBar:CreateTexture(nil, "ARTWORK")
+        footLine:SetPoint("TOPLEFT", footerBar, "TOPLEFT", 10, 0)
+        footLine:SetPoint("TOPRIGHT", footerBar, "TOPRIGHT", -10, 0)
+        footLine:SetHeight(1)
+        local initBorder = (initSpec and initSpec.panel and initSpec.panel.borderColor)
+            or (initSpec and initSpec.window and initSpec.window.borderColor)
+            or { 0.95, 0.78, 0.18, 0.45 }
+        if footLine.SetColorTexture then footLine:SetColorTexture(initBorder[1], initBorder[2], initBorder[3], 0.45) end
+        f.footLine = footLine
+
+        -- Footer Controls (16px clear margin below ScrollFrame bottom at y=54)
+        local scanBtn = CreateFrame("Button", nil, footerBar, "UIPanelButtonTemplate")
         scanBtn:SetSize(120, 24)
-        scanBtn:SetPoint("BOTTOMLEFT", 14, 12)
+        scanBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 14)
         FitBagBtnText(scanBtn, "Scan & Refresh")
         scanBtn:SetScript("OnClick", function()
             pcall(BR.ScanCurrentPlayerBags, BR)
@@ -1635,13 +1662,13 @@ function BR:OpenBagPriorityMatrix()
             BR:RefreshBagPriorityMatrix()
         end)
 
-        local chatBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local chatBtn = CreateFrame("Button", nil, footerBar, "UIPanelButtonTemplate")
         chatBtn:SetSize(102, 24)
         chatBtn:SetPoint("LEFT", scanBtn, "RIGHT", 6, 0)
         FitBagBtnText(chatBtn, "Print to Chat")
         chatBtn:SetScript("OnClick", function() BR:PrintBagStatus() end)
 
-        local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local hubBtn = CreateFrame("Button", nil, footerBar, "UIPanelButtonTemplate")
         hubBtn:SetSize(102, 24)
         hubBtn:SetPoint("LEFT", chatBtn, "RIGHT", 6, 0)
         FitBagBtnText(hubBtn, "Matrices Hub")
@@ -1649,13 +1676,13 @@ function BR:OpenBagPriorityMatrix()
             if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
         end)
 
-        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local closeFoot = CreateFrame("Button", nil, footerBar, "UIPanelButtonTemplate")
         closeFoot:SetSize(84, 24)
-        closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
+        closeFoot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 14)
         FitBagBtnText(closeFoot, "Close")
         closeFoot:SetScript("OnClick", function() f:Hide() end)
 
-        local footSummary = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local footSummary = footerBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         footSummary:SetPoint("LEFT", hubBtn, "RIGHT", 10, 0)
         footSummary:SetPoint("RIGHT", closeFoot, "LEFT", -10, 0)
         footSummary:SetJustifyH("CENTER")
@@ -1676,13 +1703,25 @@ function BR:OpenBagPriorityMatrix()
                     if frame.chBg and frame.chBg.SetColorTexture then
                         frame.chBg:SetColorTexture(sc[1], sc[2], sc[3], sc[4])
                     end
+                    local lineC = (spec.panel and spec.panel.borderColor)
+                        or (spec.window and spec.window.borderColor)
+                        or { 0.95, 0.78, 0.18, 0.45 }
                     if frame.chMidLine and frame.chMidLine.SetColorTexture then
-                        local bc = spec.borderColor or { 0.95, 0.78, 0.18, 0.45 }
-                        frame.chMidLine:SetColorTexture(bc[1], bc[2], bc[3], 0.32)
+                        frame.chMidLine:SetColorTexture(lineC[1], lineC[2], lineC[3], 0.32)
+                    end
+                    if frame.footerBar then
+                        local ins = (spec.window and tonumber(spec.window.headerInset)) or 4
+                        frame.footerBar:ClearAllPoints()
+                        frame.footerBar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", ins, ins)
+                        frame.footerBar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -ins, ins)
+                        frame.footerBar:SetHeight(math.max(34, 46 - ins))
+                    end
+                    if frame.footBg and frame.footBg.SetColorTexture then
+                        local uc = (spec.window and spec.window.underlayColor) or { 0.039, 0.098, 0.184, 0.99 }
+                        frame.footBg:SetColorTexture(uc[1], uc[2], uc[3], 1.0)
                     end
                     if frame.footLine and frame.footLine.SetColorTexture then
-                        local bc = spec.borderColor or { 0.95, 0.78, 0.18, 0.45 }
-                        frame.footLine:SetColorTexture(bc[1], bc[2], bc[3], 0.38)
+                        frame.footLine:SetColorTexture(lineC[1], lineC[2], lineC[3], 0.45)
                     end
                     local evenC = spec.rowEvenColor or { 0.04, 0.10, 0.21, 0.58 }
                     local oddC = spec.rowOddColor or { 0.04, 0.10, 0.21, 0.32 }
@@ -1769,32 +1808,31 @@ function BR:RefreshBagPriorityMatrix()
         local row = f.rows[idx]
         if not row then
             row = CreateFrame("Frame", nil, child)
-            row:SetHeight(62)
-            if row.SetClipsChildren then row:SetClipsChildren(true) end
+            row:SetHeight(66)
 
             local bg = row:CreateTexture(nil, "BACKGROUND")
             bg:SetAllPoints(row)
             row.bg = bg
 
             local nameTxt = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            nameTxt:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -5)
-            nameTxt:SetWidth(206)
+            nameTxt:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -7)
+            nameTxt:SetWidth(202)
             nameTxt:SetJustifyH("LEFT")
             if nameTxt.SetWordWrap then nameTxt:SetWordWrap(false) end
             if nameTxt.SetMaxLines then nameTxt:SetMaxLines(1) end
             row.nameTxt = nameTxt
 
             local metaTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            metaTxt:SetPoint("TOPLEFT", nameTxt, "BOTTOMLEFT", 0, -3)
-            metaTxt:SetWidth(206)
+            metaTxt:SetPoint("TOPLEFT", nameTxt, "BOTTOMLEFT", 0, -4)
+            metaTxt:SetWidth(202)
             metaTxt:SetJustifyH("LEFT")
             if metaTxt.SetWordWrap then metaTxt:SetWordWrap(false) end
             if metaTxt.SetMaxLines then metaTxt:SetMaxLines(1) end
             row.metaTxt = metaTxt
 
             local bankMetaTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            bankMetaTxt:SetPoint("TOPLEFT", metaTxt, "BOTTOMLEFT", 0, -3)
-            bankMetaTxt:SetWidth(206)
+            bankMetaTxt:SetPoint("TOPLEFT", metaTxt, "BOTTOMLEFT", 0, -4)
+            bankMetaTxt:SetWidth(202)
             bankMetaTxt:SetJustifyH("LEFT")
             if bankMetaTxt.SetWordWrap then bankMetaTxt:SetWordWrap(false) end
             if bankMetaTxt.SetMaxLines then bankMetaTxt:SetMaxLines(1) end
@@ -1802,40 +1840,46 @@ function BR:RefreshBagPriorityMatrix()
 
             -- Line 1 (Inventory Bags 1..4 + Reagent + Inv Total)
             row.slotBars = {}
-            local xPos = { 222, 310, 398, 486, 574 }
+            local invSpec = {
+                { x = 216, w = 98 },
+                { x = 318, w = 98 },
+                { x = 420, w = 98 },
+                { x = 522, w = 98 },
+                { x = 624, w = 104 },
+            }
             for sIdx = 1, 5 do
-                local sb = CreateBagMiniBar(row, 82, 20)
-                sb:SetPoint("TOPLEFT", row, "TOPLEFT", xPos[sIdx], -6)
+                local sb = CreateBagMiniBar(row, invSpec[sIdx].w, 22)
+                sb:SetPoint("TOPLEFT", row, "TOPLEFT", invSpec[sIdx].x, -7)
                 row.slotBars[sIdx] = sb
             end
 
-            local totBar = CreateBagMiniBar(row, 108, 20)
-            totBar:SetPoint("TOPLEFT", row, "TOPLEFT", 662, -6)
+            local totBar = CreateBagMiniBar(row, 128, 22)
+            totBar:SetPoint("TOPLEFT", row, "TOPLEFT", 734, -7)
             row.totBar = totBar
 
             -- Line 2 (Bank Vault -1 + Bank Bag Slots B1..B7 + Bank Total Capacity)
-            local bankBaseBar = CreateBagMiniBar(row, 60, 20)
-            bankBaseBar:SetPoint("TOPLEFT", row, "TOPLEFT", 222, -34)
+            local bankBaseBar = CreateBagMiniBar(row, 62, 22)
+            bankBaseBar:SetPoint("TOPLEFT", row, "TOPLEFT", 216, -36)
             row.bankBaseBar = bankBaseBar
 
             row.bankSlotBars = {}
             local bxPos = {
-                { x = 286, w = 50 },
-                { x = 340, w = 50 },
-                { x = 394, w = 50 },
-                { x = 448, w = 50 },
-                { x = 502, w = 50 },
-                { x = 556, w = 50 },
-                { x = 610, w = 48 },
+                { x = 282, w = 61 },
+                { x = 346, w = 61 },
+                { x = 410, w = 61 },
+                { x = 474, w = 61 },
+                { x = 538, w = 61 },
+                { x = 602, w = 61 },
+                { x = 666, w = 62 },
             }
             for bIdx = 1, 7 do
-                local bb = CreateBagMiniBar(row, bxPos[bIdx].w, 20)
-                bb:SetPoint("TOPLEFT", row, "TOPLEFT", bxPos[bIdx].x, -34)
+                local bb = CreateBagMiniBar(row, bxPos[bIdx].w, 22)
+                bb:SetPoint("TOPLEFT", row, "TOPLEFT", bxPos[bIdx].x, -36)
                 row.bankSlotBars[bIdx] = bb
             end
 
-            local bankTotBar = CreateBagMiniBar(row, 108, 20)
-            bankTotBar:SetPoint("TOPLEFT", row, "TOPLEFT", 662, -34)
+            local bankTotBar = CreateBagMiniBar(row, 128, 22)
+            bankTotBar:SetPoint("TOPLEFT", row, "TOPLEFT", 734, -36)
             row.bankTotBar = bankTotBar
 
             f.rows[idx] = row
@@ -1889,14 +1933,14 @@ function BR:RefreshBagPriorityMatrix()
         UpdateBankTotalBar(row.bankTotBar, bankData, info.name)
 
         row:Show()
-        curY = curY + 64
+        curY = curY + 68
     end
 
     for i = #list + 1, #f.rows do
         f.rows[i]:Hide()
     end
 
-    child:SetHeight(math.max(360, curY + 12))
+    child:SetHeight(math.max(410, curY + 10))
     if f.scroll then
         if f.scroll.UpdateScrollChildRect then
             pcall(f.scroll.UpdateScrollChildRect, f.scroll)
