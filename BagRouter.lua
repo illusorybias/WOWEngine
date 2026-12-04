@@ -367,6 +367,120 @@ function BR:ScanCurrentPlayerBags()
     end
 end
 
+-- Normalize and validate a cached bank snapshot so Vault, B1..B7, unlocked counts,
+-- and total capacity always reconcile 1:1 (and stale 0/0 snapshots from closed-bank scans are ignored).
+local function NormalizeBankData(bankData)
+    if type(bankData) ~= "table" then return nil end
+
+    local baseSlots = tonumber(bankData.baseBankSlots) or 0
+    local baseFree = tonumber(bankData.baseBankFree) or 0
+    if baseFree < 0 then baseFree = 0 end
+    if baseSlots > 0 and baseFree > baseSlots then baseFree = baseSlots end
+    local baseUsed = math.max(0, baseSlots - baseFree)
+
+    local maxSlots = tonumber(bankData.maxBankSlots) or 7
+    if maxSlots < 6 then maxSlots = 6 end
+    if maxSlots > 7 then maxSlots = 7 end
+
+    local rawSlots = (type(bankData.slots) == "table") and bankData.slots or {}
+    local purchased = tonumber(bankData.purchasedSlots) or 0
+    if purchased < 0 then purchased = 0 end
+
+    for idx = 1, maxSlots do
+        local s = rawSlots[idx]
+        if type(s) == "table" then
+            local sl = tonumber(s.slots) or 0
+            if sl > 0 or s.purchased == true then
+                if idx > purchased then purchased = idx end
+            end
+        end
+    end
+    if purchased > maxSlots then purchased = maxSlots end
+
+    local normSlots = {}
+    local bagTotal = 0
+    local bagFree = 0
+    local bagUsed = 0
+    local equippedCount = 0
+
+    for idx = 1, maxSlots do
+        local s = rawSlots[idx]
+        local isPurchased = (idx <= purchased)
+        if not isPurchased then
+            normSlots[idx] = {
+                slotIdx = idx,
+                bagID = (type(s) == "table" and tonumber(s.bagID)) or nil,
+                purchased = false,
+                slots = 0,
+                freeSlots = 0,
+                usedSlots = 0,
+                bagType = "locked",
+                name = nil,
+                itemID = nil,
+                isSoulbound = false,
+                isBoP = false,
+            }
+        else
+            local sl = (type(s) == "table" and tonumber(s.slots)) or 0
+            if sl < 0 then sl = 0 end
+            local fr = (type(s) == "table" and tonumber(s.freeSlots)) or 0
+            if fr < 0 then fr = 0 end
+            if sl > 0 and fr > sl then fr = sl end
+            local us = math.max(0, sl - fr)
+            local bType = (sl > 0) and ((type(s) == "table" and tostring(s.bagType or "regular")) or "regular") or "empty"
+            if sl > 0 and (bType == "empty" or bType == "locked") then
+                bType = "regular"
+            end
+            if sl > 0 then
+                equippedCount = equippedCount + 1
+                bagTotal = bagTotal + sl
+                bagFree = bagFree + fr
+                bagUsed = bagUsed + us
+            end
+            normSlots[idx] = {
+                slotIdx = idx,
+                bagID = (type(s) == "table" and tonumber(s.bagID)) or nil,
+                purchased = true,
+                slots = sl,
+                freeSlots = fr,
+                usedSlots = us,
+                bagType = bType,
+                name = (sl > 0 and type(s) == "table" and type(s.name) == "string" and s.name ~= "") and s.name or nil,
+                itemID = (sl > 0 and type(s) == "table") and s.itemID or nil,
+                isSoulbound = (sl > 0 and type(s) == "table" and s.isSoulbound == true) or false,
+                isBoP = (sl > 0 and type(s) == "table" and s.isBoP == true) or false,
+            }
+        end
+    end
+
+    -- Reject corrupted all-zero snapshots (e.g. if scanned after BankFrame had already closed)
+    if baseSlots <= 0 and bagTotal <= 0 then
+        return nil
+    end
+
+    local totCap = baseSlots + bagTotal
+    local totFree = baseFree + bagFree
+    local totUsed = math.max(0, totCap - totFree)
+
+    return {
+        purchasedSlots = purchased,
+        maxBankSlots = maxSlots,
+        isFull = (purchased >= maxSlots) or (bankData.isFull == true),
+        equippedCount = equippedCount,
+        baseBankSlots = baseSlots,
+        baseBankFree = baseFree,
+        baseBankUsed = baseUsed,
+        bagSlotsTotal = bagTotal,
+        bagSlotsFree = bagFree,
+        bagSlotsUsed = bagUsed,
+        totalBankCapacity = totCap,
+        totalBankFree = totFree,
+        totalBankUsed = totUsed,
+        slots = normSlots,
+        scannedAt = tonumber(bankData.scannedAt) or 0,
+    }
+end
+
 -- Retrieve cached bank bag snapshot from WOWEngineDB.bankBagsByRealm (or roster entry fallback)
 function BR:GetCachedBankData(charName, rosterInfo)
     local db = (NS and type(NS.GetBankBagsDB) == "function") and NS:GetBankBagsDB() or nil
@@ -385,16 +499,34 @@ function BR:GetCachedBankData(charName, rosterInfo)
         end
     end
     local fromRoster = (type(rosterInfo) == "table" and type(rosterInfo.bankBags) == "table") and rosterInfo.bankBags or nil
-    if fromDB and fromRoster then
-        local tsDB = tonumber(fromDB.scannedAt) or 0
-        local tsR = tonumber(fromRoster.scannedAt) or 0
-        return (tsDB >= tsR) and fromDB or fromRoster
+    local normDB = NormalizeBankData(fromDB)
+    local normRoster = NormalizeBankData(fromRoster)
+    if normDB and normRoster then
+        return ((normDB.scannedAt or 0) >= (normRoster.scannedAt or 0)) and normDB or normRoster
     end
-    return fromDB or fromRoster
+    return normDB or normRoster
 end
 
--- Scan live Bank Vault (-1) and Bank Bag Slots (5..11 / NUM_BAG_SLOTS+1..NUM_BAG_SLOTS+NUM_BANKBAGSLOTS)
--- Only runs while at the Bank so cached SavedVariables data is NEVER wiped when away from the Bank.
+-- Direct named BankSlotsFrame button fallback (zero UIParent tree walk) when GetNumBankSlots lags
+local function ProbeNativeBankPurchasedSlots(maxBankSlots)
+    local count = 0
+    if type(BankSlotsFrame) == "table" and SafeIsFrameShown(BankSlotsFrame) then
+        for i = 1, maxBankSlots do
+            local btn = BankSlotsFrame["Bag" .. tostring(i)]
+            if type(btn) == "table" then
+                if btn.isPurchaseable == false then
+                    if i > count then count = i end
+                elseif btn.tooltipText and BANK_BAG and btn.tooltipText == BANK_BAG then
+                    if i > count then count = i end
+                end
+            end
+        end
+    end
+    return count
+end
+
+-- Scan live Bank Vault (-1) and Bank Bag Slots (B1..B7 mapped 1:1 via C.GetBankBagSlotInfo)
+-- Only runs while at the Bank and never overwrites cached SavedVariables with empty/closed-bank zeros.
 function BR:ScanCurrentPlayerBankBags(forceAtBank)
     if not (forceAtBank or IsPlayerAtBank()) then return nil end
 
@@ -403,10 +535,7 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
 
     local baseBankID, firstBankBag, defaultMaxBank = C.GetBankBagIDRange()
     local baseSlots = C.GetContainerNumSlots(baseBankID) or 0
-    if baseSlots <= 0 and not forceAtBank then
-        return nil
-    end
-    local baseFree = C.GetContainerNumFreeSlots(baseBankID) or 0
+    local baseFree = (baseSlots > 0) and (C.GetContainerNumFreeSlots(baseBankID) or 0) or 0
     local baseUsed = math.max(0, baseSlots - baseFree)
 
     local purchasedSlots, isFull = C.GetNumBankSlots()
@@ -416,17 +545,80 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     elseif purchasedSlots > maxBankSlots then
         maxBankSlots = purchasedSlots
     end
+    if maxBankSlots < 6 then maxBankSlots = 6 end
     if maxBankSlots > 7 then maxBankSlots = 7 end
 
-    local function resolveBankBagInvSlot(bagID, slotIdx)
-        local invSlot = C.ContainerIDToInventoryID(bagID)
-        if invSlot then return invSlot end
-        if type(BankButtonIDToInvSlotID) == "function" then
-            local ok, id = pcall(BankButtonIDToInvSlotID, slotIdx, 1)
-            if ok and id then return id end
+    local nativePurchased = ProbeNativeBankPurchasedSlots(maxBankSlots)
+    local highestEquippedSlot = 0
+    local probed = {}
+    local anyBagData = false
+
+    -- Probe all B1..B7 slots in exact 1:1 left-to-right order before locking/finalizing
+    for slotIdx = 1, maxBankSlots do
+        local bagID, invSlot = nil, nil
+        if type(C.GetBankBagSlotInfo) == "function" then
+            bagID, invSlot = C.GetBankBagSlotInfo(slotIdx)
+        else
+            bagID = firstBankBag + slotIdx - 1
+            invSlot = C.ContainerIDToInventoryID(bagID)
         end
+
+        local numSlots = (bagID and (C.GetContainerNumSlots(bagID) or 0)) or 0
+        local freeSlots = (numSlots > 0 and bagID) and (C.GetContainerNumFreeSlots(bagID) or 0) or 0
+        local link = nil
+        if invSlot and type(GetInventoryItemLink) == "function" then
+            local okL, l = pcall(GetInventoryItemLink, "player", invSlot)
+            if okL and type(l) == "string" and l ~= "" then link = l end
+        end
+
+        local bType = "empty"
+        local bagName = nil
+        local itemID = nil
+        local isSB, isBoP = false, false
+
+        if link then
+            itemID = C.ExtractItemID(link)
+            bagName = C.ExtractItemName(link)
+            local info = BR:InspectBagItem(link, itemID, nil, nil)
+            if info then
+                if info.bagType then bType = info.bagType end
+                if info.name then bagName = info.name end
+                if numSlots <= 0 and tonumber(info.slots) and tonumber(info.slots) > 0 then
+                    numSlots = tonumber(info.slots)
+                end
+            end
+            isSB, isBoP = InspectBagBinding(invSlot, link)
+        end
+
+        if numSlots > 0 or link ~= nil then
+            anyBagData = true
+            highestEquippedSlot = slotIdx
+            if bType == "empty" then bType = "regular" end
+        end
+
+        probed[slotIdx] = {
+            slotIdx = slotIdx,
+            bagID = bagID,
+            invSlot = invSlot,
+            slots = numSlots,
+            freeSlots = freeSlots,
+            usedSlots = math.max(0, numSlots - freeSlots),
+            bagType = bType,
+            name = bagName,
+            itemID = itemID,
+            isSoulbound = isSB,
+            isBoP = isBoP,
+            hasEquip = (numSlots > 0 or link ~= nil),
+        }
+    end
+
+    -- Guard: if Bank is actually closed / not populated yet, never wipe cached SavedVariables
+    if baseSlots <= 0 and not anyBagData then
         return nil
     end
+
+    local effectivePurchased = math.max(purchasedSlots, nativePurchased, highestEquippedSlot)
+    if effectivePurchased > maxBankSlots then effectivePurchased = maxBankSlots end
 
     local slotsTbl = {}
     local bagSlotsTotal = 0
@@ -435,65 +627,52 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     local equippedCount = 0
 
     for slotIdx = 1, maxBankSlots do
-        local bagID = firstBankBag + slotIdx - 1
-        local isPurchased = (slotIdx <= purchasedSlots)
-        local numSlots = 0
-        local freeSlots = 0
-        local usedSlots = 0
-        local bType = isPurchased and "empty" or "locked"
-        local bagName = nil
-        local itemID = nil
-        local isSB, isBoP = false, false
-
-        if isPurchased then
-            numSlots = C.GetContainerNumSlots(bagID) or 0
-            if numSlots > 0 then
-                freeSlots = C.GetContainerNumFreeSlots(bagID) or 0
-                usedSlots = math.max(0, numSlots - freeSlots)
-                bType = "regular"
+        local p = probed[slotIdx]
+        local isPurchased = (slotIdx <= effectivePurchased)
+        if not isPurchased then
+            slotsTbl[slotIdx] = {
+                slotIdx = slotIdx,
+                bagID = p.bagID,
+                purchased = false,
+                slots = 0,
+                freeSlots = 0,
+                usedSlots = 0,
+                bagType = "locked",
+                name = nil,
+                itemID = nil,
+                isSoulbound = false,
+                isBoP = false,
+            }
+        else
+            local sl = p.slots or 0
+            local fr = (sl > 0) and math.min(sl, math.max(0, p.freeSlots or 0)) or 0
+            local us = math.max(0, sl - fr)
+            if sl > 0 then
                 equippedCount = equippedCount + 1
-                local invSlot = resolveBankBagInvSlot(bagID, slotIdx)
-                local link = nil
-                if invSlot and type(GetInventoryItemLink) == "function" then
-                    local okL, l = pcall(GetInventoryItemLink, "player", invSlot)
-                    if okL and type(l) == "string" then link = l end
-                end
-                if link then
-                    itemID = C.ExtractItemID(link)
-                    bagName = C.ExtractItemName(link)
-                    local info = BR:InspectBagItem(link, itemID, nil, nil)
-                    if info then
-                        if info.bagType then bType = info.bagType end
-                        if info.name then bagName = info.name end
-                    end
-                    isSB, isBoP = InspectBagBinding(invSlot, link)
-                end
+                bagSlotsTotal = bagSlotsTotal + sl
+                bagSlotsFree = bagSlotsFree + fr
+                bagSlotsUsed = bagSlotsUsed + us
             end
+            slotsTbl[slotIdx] = {
+                slotIdx = slotIdx,
+                bagID = p.bagID,
+                purchased = true,
+                slots = sl,
+                freeSlots = fr,
+                usedSlots = us,
+                bagType = (sl > 0) and (p.bagType or "regular") or "empty",
+                name = (sl > 0) and p.name or nil,
+                itemID = (sl > 0) and p.itemID or nil,
+                isSoulbound = (sl > 0) and (p.isSoulbound == true) or false,
+                isBoP = (sl > 0) and (p.isBoP == true) or false,
+            }
         end
-
-        slotsTbl[slotIdx] = {
-            slotIdx = slotIdx,
-            bagID = bagID,
-            purchased = isPurchased,
-            slots = numSlots,
-            freeSlots = freeSlots,
-            usedSlots = usedSlots,
-            bagType = bType,
-            name = bagName,
-            itemID = itemID,
-            isSoulbound = isSB,
-            isBoP = isBoP,
-        }
-
-        bagSlotsTotal = bagSlotsTotal + numSlots
-        bagSlotsFree = bagSlotsFree + freeSlots
-        bagSlotsUsed = bagSlotsUsed + usedSlots
     end
 
     local snap = {
-        purchasedSlots = purchasedSlots,
+        purchasedSlots = effectivePurchased,
         maxBankSlots = maxBankSlots,
-        isFull = isFull and true or false,
+        isFull = (isFull == true) or (effectivePurchased >= maxBankSlots),
         equippedCount = equippedCount,
         baseBankSlots = baseSlots,
         baseBankFree = baseFree,
@@ -503,7 +682,7 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
         bagSlotsUsed = bagSlotsUsed,
         totalBankCapacity = baseSlots + bagSlotsTotal,
         totalBankFree = baseFree + bagSlotsFree,
-        totalBankUsed = baseUsed + bagSlotsUsed,
+        totalBankUsed = math.max(0, (baseSlots + bagSlotsTotal) - (baseFree + bagSlotsFree)),
         slots = slotsTbl,
         scannedAt = (type(time) == "function" and time()) or 0,
     }
@@ -935,7 +1114,7 @@ local function FitMiniBarText(bar, text)
     end
 
     if bar.baseFont and fs.SetFont and needsShrink() then
-        local stepSizes = { 9.5, 9, 8.5, 8, 7.5 }
+        local stepSizes = { 9.5, 9, 8.5, 8, 7.5, 7 }
         for _, sz in ipairs(stepSizes) do
             if sz < startSize then
                 pcall(fs.SetFont, fs, bar.baseFont, sz, bar.baseFontFlags or "")
@@ -1126,6 +1305,18 @@ local function UpdateBankBaseBar(bar, bankData, charName)
     }
 end
 
+local BANK_SPECIAL_SHORT = {
+    reagent     = "R",
+    soul        = "S",
+    herb        = "H",
+    enchanting  = "E",
+    engineering = "G",
+    mining      = "M",
+    leather     = "L",
+    gem         = "J",
+    inscription = "I",
+}
+
 local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
     local slotLabel = "Bank Bag Slot " .. tostring(slotIdx)
     if type(bankData) ~= "table" then
@@ -1150,10 +1341,14 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
     end
 
     local sData = (type(bankData.slots) == "table") and bankData.slots[slotIdx] or nil
-    local purchased = (type(sData) == "table" and sData.purchased == true)
-        or (slotIdx <= (tonumber(bankData.purchasedSlots) or 0))
+    local slots = (type(sData) == "table" and tonumber(sData.slots)) or 0
+    local bType = (type(sData) == "table" and tostring(sData.bagType or "empty")) or "empty"
+    local purchased = (slotIdx <= (tonumber(bankData.purchasedSlots) or 0))
+        or (type(sData) == "table" and sData.purchased == true)
+        or (slots > 0)
 
-    if not purchased then
+    -- Locked / unpurchased slots MUST render explicitly as "Lock" (never "0 sl" or "Empty")
+    if not purchased or (bType == "locked" and slots <= 0) then
         bar.fill:Show()
         bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 48) * 0.14)))
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.22, 0.24, 0.30, 0.78) end
@@ -1166,14 +1361,13 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
         return
     end
 
-    local slots = (type(sData) == "table" and tonumber(sData.slots)) or 0
     local free = (type(sData) == "table" and tonumber(sData.freeSlots)) or 0
     local used = (type(sData) == "table" and tonumber(sData.usedSlots)) or math.max(0, slots - free)
-    local bType = (type(sData) == "table" and tostring(sData.bagType or "empty")) or "empty"
     local bagName = (type(sData) == "table" and type(sData.name) == "string" and sData.name ~= "") and sData.name or nil
     local isSB = (type(sData) == "table" and sData.isSoulbound == true)
     local isBoP = (type(sData) == "table" and sData.isBoP == true)
 
+    -- Unlocked & unequipped slot renders explicitly as "Empty"
     if slots <= 0 then
         bar.fill:Show()
         bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 48) * 0.16)))
@@ -1181,7 +1375,7 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
         FitMiniBarText(bar, "|cffff9966Empty|r")
         bar.tipLines = {
             string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
-            "|cff00ff88Status: Purchased (Empty)|r — 0 slots equipped.",
+            "|cff00ff88Status: Unlocked (Empty)|r — 0 slots equipped.",
             "Place a spare bag in this bank slot to expand vault capacity.",
         }
         return
@@ -1191,16 +1385,31 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
     local frac = math.max(0.18, math.min(1.0, slots / targetSlots))
     bar.fill:Show()
     bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 48) * frac)))
-    if bType ~= "regular" then
+
+    local bindTag = isBoP and "|cffff6655[BoP]|r" or (isSB and "|cffffcc66[SB]|r" or "")
+    local labelCore = nil
+    if bType == "quiver" then
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.46, 0.30, 0.76, 0.90) end
+        labelCore = string.format("|cffffffffQ%d|r", slots)
+    elseif bType == "reagent" then
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.10, 0.56, 0.66, 0.92) end
+        labelCore = string.format("|cffffffff%dR|r", slots)
+    elseif bType ~= "regular" then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.56, 0.72, 0.90) end
-    elseif slots >= 16 then
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
-    elseif slots >= 10 then
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.82, 0.62, 0.12, 0.90) end
+        local code = BANK_SPECIAL_SHORT[bType] or string.upper(string.sub(bType, 1, 1))
+        labelCore = string.format("|cffffffff%d%s|r", slots, code)
     else
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.48, 0.80, 0.90) end
+        if slots >= 16 then
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
+        elseif slots >= 10 then
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.82, 0.62, 0.12, 0.90) end
+        else
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.48, 0.80, 0.90) end
+        end
+        labelCore = string.format("|cffffffff%ds|r", slots)
     end
-    FitMiniBarText(bar, string.format("|cffffffff%ds|r", slots))
+    local cellText = (bindTag ~= "") and (labelCore .. " " .. bindTag) or labelCore
+    FitMiniBarText(bar, cellText)
 
     local lines = {
         string.format("|cff00aeff%s|r — %s (BagID %s)", tostring(charName or "?"), slotLabel, tostring((sData and sData.bagID) or "?")),
@@ -2268,6 +2477,7 @@ end
 local bagEvents = CreateFrame("Frame")
 bagEvents:RegisterEvent("PLAYER_LOGIN")
 bagEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
+bagEvents:RegisterEvent("BAG_UPDATE")
 bagEvents:RegisterEvent("BAG_UPDATE_DELAYED")
 bagEvents:RegisterEvent("MAIL_SHOW")
 bagEvents:RegisterEvent("TIME_PLAYED_MSG")
@@ -2290,18 +2500,18 @@ local function ScheduleBankBagRefresh()
         end
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.20, doBankScan)
+        C_Timer.After(0.25, doBankScan)
     else
         doBankScan()
     end
 end
 
-bagEvents:SetScript("OnEvent", function(self, event, totalPlayed)
+bagEvents:SetScript("OnEvent", function(self, event, arg1)
     if event == "TIME_PLAYED_MSG" then
         local roster = NS:GetActiveRoster()
         local name = C.GetPlayerName()
-        if name and roster[name] and tonumber(totalPlayed) then
-            roster[name].playedTime = tonumber(totalPlayed)
+        if name and roster[name] and tonumber(arg1) then
+            roster[name].playedTime = tonumber(arg1)
         end
     elseif event == "BANKFRAME_OPENED" then
         BR.isBankOpen = true
@@ -2309,12 +2519,22 @@ bagEvents:SetScript("OnEvent", function(self, event, totalPlayed)
         if BR.matrixFrame and BR.matrixFrame.IsShown and BR.matrixFrame:IsShown() then
             pcall(BR.RefreshBagPriorityMatrix, BR)
         end
+        -- Follow-up refresh after server finishes populating bank bag containers & purchased slot count
+        ScheduleBankBagRefresh()
     elseif event == "BANKFRAME_CLOSED" then
-        pcall(BR.ScanCurrentPlayerBankBags, BR, true)
+        -- Never re-scan after BANKFRAME_CLOSED: bank containers return 0 once closed and would wipe cache
         BR.isBankOpen = false
     elseif event == "PLAYERBANKBAGSLOTS_CHANGED" or event == "PLAYERBANKSLOTS_CHANGED" then
         if IsPlayerAtBank() then
             ScheduleBankBagRefresh()
+        end
+    elseif event == "BAG_UPDATE" then
+        if IsPlayerAtBank() then
+            local bagID = tonumber(arg1)
+            local baseBankID, firstBankBag, maxBank = C.GetBankBagIDRange()
+            if bagID == baseBankID or (bagID and bagID >= firstBankBag and bagID <= (firstBankBag + maxBank)) then
+                ScheduleBankBagRefresh()
+            end
         end
     else
         if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then

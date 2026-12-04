@@ -117,29 +117,122 @@ function C.GetNumBankSlots()
     if type(GetNumBankSlots) == "function" then
         local ok, numSlots, full = pcall(GetNumBankSlots)
         if ok then
-            return tonumber(numSlots) or 0, (full == true)
+            return tonumber(numSlots) or 0, (full == true or full == 1)
         end
     end
     return 0, false
 end
 
+local function GetReagentBagContainerID()
+    if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) then
+        return tonumber(Enum.BagIndex.ReagentBag)
+    end
+    if tonumber(REAGENTBAG_CONTAINER) then
+        return tonumber(REAGENTBAG_CONTAINER)
+    end
+    local numBagSlots = tonumber(NUM_BAG_SLOTS) or 4
+    local totalEquipped = tonumber(NUM_TOTAL_EQUIPPED_BAG_SLOTS) or 0
+    local numReagent = tonumber(NUM_REAGENTBAG_SLOTS) or 0
+    if totalEquipped > numBagSlots or numReagent > 0 then
+        return numBagSlots + 1
+    end
+    return nil
+end
+
+local function ResolveBankSlotInvID(slotIdx)
+    if C_Container and type(C_Container.BankButtonIDToInvSlotID) == "function" then
+        local ok, id = pcall(C_Container.BankButtonIDToInvSlotID, slotIdx, true)
+        if ok and tonumber(id) then return tonumber(id) end
+    end
+    if type(BankButtonIDToInvSlotID) == "function" then
+        local ok, id = pcall(BankButtonIDToInvSlotID, slotIdx, true)
+        if ok and tonumber(id) then return tonumber(id) end
+    end
+    if type(BankSlotsFrame) == "table" then
+        local btn = BankSlotsFrame["Bag" .. tostring(slotIdx)]
+        if type(btn) == "table" and type(btn.GetInventorySlot) == "function" then
+            local ok, id = pcall(btn.GetInventorySlot, btn)
+            if ok and tonumber(id) then return tonumber(id) end
+        end
+    end
+    return nil
+end
+
 -- Resolve Classic / WoW: Forever (1.60.1) bank container IDs safely:
--- Returns baseBankID (-1), firstBankBagID (5 or 6 if ReagentBag occupies 5), maxBankBagSlots (6 or 7)
+-- Returns baseBankID (-1), firstBankBagID (6 when ReagentBag occupies 5; 5 otherwise), maxBankBagSlots (6 or 7)
 function C.GetBankBagIDRange()
     local baseBankID = tonumber(BANK_CONTAINER) or -1
     local numBagSlots = tonumber(NUM_BAG_SLOTS) or 4
+    local reagentBagID = GetReagentBagContainerID()
     local firstBankBag = nil
-    if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.BankBag_1) then
-        firstBankBag = tonumber(Enum.BagIndex.BankBag_1)
-    else
-        firstBankBag = numBagSlots + 1
-        if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) == firstBankBag then
-            firstBankBag = firstBankBag + 1
+
+    -- 1. Authoritative 1:1 match via BankButtonIDToInvSlotID(1, true) <-> ContainerIDToInventoryID
+    local b1Inv = ResolveBankSlotInvID(1)
+    if b1Inv then
+        for candBagID = 5, 12 do
+            if candBagID ~= reagentBagID then
+                local candInv = C.ContainerIDToInventoryID(candBagID)
+                if candInv and candInv == b1Inv then
+                    firstBankBag = candBagID
+                    break
+                end
+            end
         end
     end
+
+    -- 2. Enum.BagIndex.BankBag_1 (guarded against colliding with reagentBagID)
+    if not firstBankBag and Enum and Enum.BagIndex and tonumber(Enum.BagIndex.BankBag_1) then
+        local enumB1 = tonumber(Enum.BagIndex.BankBag_1)
+        if not reagentBagID or enumB1 ~= reagentBagID then
+            firstBankBag = enumB1
+        end
+    end
+
+    -- 3. Fallback: skip past standard inventory bags + Reagent Bag slot
+    if not firstBankBag then
+        firstBankBag = numBagSlots + 1
+        if reagentBagID and firstBankBag == reagentBagID then
+            firstBankBag = firstBankBag + 1
+        elseif (tonumber(NUM_TOTAL_EQUIPPED_BAG_SLOTS) or 0) >= 5 then
+            firstBankBag = 6
+        end
+    end
+
     local maxBankBagSlots = tonumber(NUM_BANKBAGSLOTS) or 7
     if maxBankBagSlots < 6 then maxBankBagSlots = 6 end
+    if maxBankBagSlots > 7 then maxBankBagSlots = 7 end
     return baseBankID, firstBankBag, maxBankBagSlots
+end
+
+-- Resolve exact container bagID and equipment invSlot for Bank Bag Slot `slotIdx` (1..7)
+-- Uses BankButtonIDToInvSlotID <-> ContainerIDToInventoryID 1:1 matching first so Slot 5 Reagent Bag
+-- never shifts B1..B7 columns on WoW: Forever 1.60.1 (Interface 16001).
+function C.GetBankBagSlotInfo(slotIdx)
+    local idx = tonumber(slotIdx) or 1
+    local expectedInvSlot = ResolveBankSlotInvID(idx)
+    local reagentBagID = GetReagentBagContainerID()
+
+    if expectedInvSlot then
+        for candBagID = 5, 16 do
+            if candBagID ~= reagentBagID then
+                local candInv = C.ContainerIDToInventoryID(candBagID)
+                if candInv and candInv == expectedInvSlot then
+                    return candBagID, expectedInvSlot
+                end
+            end
+        end
+    end
+
+    if Enum and Enum.BagIndex then
+        local enumID = tonumber(Enum.BagIndex["BankBag_" .. tostring(idx)])
+        if enumID and enumID ~= reagentBagID then
+            return enumID, expectedInvSlot or C.ContainerIDToInventoryID(enumID)
+        end
+    end
+
+    local _, firstBankBag = C.GetBankBagIDRange()
+    local fallbackBagID = firstBankBag + idx - 1
+    return fallbackBagID, expectedInvSlot or C.ContainerIDToInventoryID(fallbackBagID)
 end
 
 function C.IsQuestFlaggedCompleted(questID)

@@ -1,6 +1,6 @@
 # WOWEngine Daily Forever (1.60.1) World-Drop & Non-Vendor Recipe Audit
 
-- **Generated (UTC):** `2026-12-04T02:31:23Z`
+- **Generated (UTC):** `2026-12-04T02:59:35Z`
 - **Target:** `World of Warcraft: Forever (1.60.1 / Interface 16001)`
 - **World/Dungeon/Raid/Chest Drop Recipes Audited:** `180`
 - **Quest-Reward Recipes Tracked:** `49`
