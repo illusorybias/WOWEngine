@@ -1816,9 +1816,11 @@ function C.GetAltoholicEquippedBags(charKey)
             end
             if bagID <= 4 or slots > 0 then
                 equipped[bagID] = { slots = slots, bagType = bType }
-                totalAll = totalAll + slots
-                if bType ~= "quiver" and bagID <= 4 then
-                    totalRegular = totalRegular + slots
+                if bagID <= 4 then
+                    totalAll = totalAll + slots
+                    if bType ~= "quiver" then
+                        totalRegular = totalRegular + slots
+                    end
                 end
             end
         elseif bagID <= 4 then

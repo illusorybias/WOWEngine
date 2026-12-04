@@ -254,6 +254,25 @@ local function InspectBagBinding(invSlot, itemLink)
     return isSoulbound, isBoP
 end
 
+-- Compute standard 4-bag inventory total (Bags 1-4 ONLY, excluding Slot 5 Reagent Bag).
+-- Always sums equippedBags[1..4] so both live scans and older SavedVariables stay accurate.
+local function ComputeStandardInvBagSlots(info)
+    if type(info) ~= "table" then return 0, 0 end
+    local bags = info.equippedBags
+    if type(bags) ~= "table" then
+        return tonumber(info.totalBagSlots) or 0, tonumber(info.reagentBagSlots) or 0
+    end
+    local stdTotal = 0
+    for i = 1, 4 do
+        local s = bags[i]
+        if type(s) == "table" then
+            stdTotal = stdTotal + (tonumber(s.slots) or 0)
+        end
+    end
+    local reagentSlots = (type(bags[5]) == "table" and tonumber(bags[5].slots)) or 0
+    return stdTotal, reagentSlots
+end
+
 -- Scan currently equipped bags (slots 1..4, plus slot 5 if Reagent Bag slot exists) and save to roster
 function BR:ScanCurrentPlayerBags()
     local roster = NS:GetActiveRoster()
@@ -328,14 +347,14 @@ function BR:ScanCurrentPlayerBags()
             isSoulbound = rSB,
             isBoP = rBoP,
         }
-        totalAll = totalAll + rSlots
     else
         equipped[5] = { slots = 0, bagType = "reagent", name = nil, isSoulbound = false, isBoP = false }
     end
 
     entry.equippedBags = equipped
-    entry.totalBagSlots = totalAll
+    entry.totalBagSlots = totalAll -- Strictly Bags 1-4 (standard inventory capacity / 64)
     entry.regularBagSlots = totalRegular
+    entry.reagentBagSlots = rSlots
 
     -- Sync cached bank bag data onto roster entry (or refresh live when at Bank)
     if IsPlayerAtBank() then
@@ -661,7 +680,8 @@ function BR:FindBestRecipientForBag(bagInfo, simState)
                 local canUpgrade, gain, slotIdx = BR:EvaluateUpgradeForChar(info, bagInfo, simBags)
                 if canUpgrade then
                     local totSpace = 0
-                    for _, s in pairs(simBags) do
+                    for i = 1, 4 do
+                        local s = simBags[i]
                         if type(s) == "table" then totSpace = totSpace + (tonumber(s.slots) or 0) end
                     end
                     table.insert(candidates, {
@@ -714,7 +734,9 @@ function BR:PrintBagStatus()
         if la ~= lb then return la > lb end
         local pa, pb = tonumber(a.playedTime) or 0, tonumber(b.playedTime) or 0
         if pa ~= pb then return pa > pb end
-        return (tonumber(a.totalBagSlots) or 0) > (tonumber(b.totalBagSlots) or 0)
+        local sa = ComputeStandardInvBagSlots(a)
+        local sb = ComputeStandardInvBagSlots(b)
+        return sa > sb
     end)
 
     NS:Print("=== WOWEngine Bag Upgrade Priority (Level -> Played -> Total Space) ===")
@@ -734,7 +756,9 @@ function BR:PrintBagStatus()
                     table.insert(parts, tostring(s.slots))
                 end
             end
-            slotsStr = table.concat(parts, " / ") .. " [Total: " .. tostring(info.totalBagSlots or 0) .. "]"
+            local stdTot, rSlots = ComputeStandardInvBagSlots(info)
+            local rTag = (rSlots > 0) and (" + " .. tostring(rSlots) .. " Rgt") or ""
+            slotsStr = table.concat(parts, " / ") .. string.format(" [Inv: %d/64%s]", stdTot, rTag)
         end
         local hrs = math.floor((tonumber(info.playedTime) or 0) / 3600)
         local bankData = BR:GetCachedBankData(info.name, info)
@@ -814,17 +838,18 @@ end
 local function CreateBagMiniBar(parent, width, height)
     local bar = CreateFrame("Button", nil, parent)
     bar:SetSize(width, height)
+    if bar.SetClipsChildren then bar:SetClipsChildren(true) end
 
-    local bg = bar:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(bar)
-    if bg.SetColorTexture then bg:SetColorTexture(0.03, 0.07, 0.15, 0.94) end
-    bar.bg = bg
-
-    local border = bar:CreateTexture(nil, "BORDER")
-    border:SetPoint("TOPLEFT", -1, 1)
-    border:SetPoint("BOTTOMRIGHT", 1, -1)
+    local border = bar:CreateTexture(nil, "BACKGROUND", nil, 0)
+    border:SetAllPoints(bar)
     if border.SetColorTexture then border:SetColorTexture(0.28, 0.45, 0.72, 0.45) end
     bar.border = border
+
+    local bg = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
+    bg:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
+    bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -1, 1)
+    if bg.SetColorTexture then bg:SetColorTexture(0.03, 0.07, 0.15, 0.94) end
+    bar.bg = bg
 
     local fill = bar:CreateTexture(nil, "ARTWORK")
     fill:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
@@ -839,7 +864,9 @@ local function CreateBagMiniBar(parent, width, height)
     if txt.SetWordWrap then txt:SetWordWrap(false) end
     if txt.SetMaxLines then txt:SetMaxLines(1) end
     bar.txt = txt
-    bar.fullW = width - 2
+    bar.fullW = math.max(8, (tonumber(width) or 60) - 2)
+    bar.innerW = math.max(16, (tonumber(width) or 60) - 6)
+    bar.defaultFontSize = ((tonumber(width) or 60) <= 56) and 9 or 10
 
     bar:SetScript("OnEnter", function(self)
         if not GameTooltip or type(self.tipLines) ~= "table" then return end
@@ -860,12 +887,72 @@ local function CreateBagMiniBar(parent, width, height)
     return bar
 end
 
+local function FitMiniBarText(bar, text)
+    if not bar or not bar.txt then return end
+    local fs = bar.txt
+    local maxW = bar.innerW or math.max(16, (bar.fullW or 60) - 4)
+
+    if not bar.baseFont and fs.GetFont then
+        local okF, fPath, fSize, fFlags = pcall(fs.GetFont, fs)
+        if okF and fPath then
+            bar.baseFont = fPath
+            bar.baseFontSize = tonumber(fSize) or 10
+            bar.baseFontFlags = fFlags or ""
+        end
+    end
+
+    local startSize = bar.defaultFontSize or bar.baseFontSize or 10
+    if bar.baseFont and fs.SetFont then
+        pcall(fs.SetFont, fs, bar.baseFont, startSize, bar.baseFontFlags or "")
+    end
+
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", bar, "LEFT", 3, 0)
+    fs:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+    fs:SetJustifyH("CENTER")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if fs.SetMaxLines then fs:SetMaxLines(1) end
+    fs:SetText(text or "")
+
+    local function needsShrink()
+        if fs.IsTruncated then
+            local okT, trunc = pcall(fs.IsTruncated, fs)
+            if okT and trunc then return true end
+        end
+        if fs.GetUnboundedStringWidth then
+            local okU, uW = pcall(fs.GetUnboundedStringWidth, fs)
+            if okU and type(uW) == "number" then
+                return uW > maxW
+            end
+        end
+        if fs.GetStringWidth then
+            local okW, sW = pcall(fs.GetStringWidth, fs)
+            if okW and type(sW) == "number" then
+                return sW > maxW
+            end
+        end
+        return false
+    end
+
+    if bar.baseFont and fs.SetFont and needsShrink() then
+        local stepSizes = { 9.5, 9, 8.5, 8, 7.5 }
+        for _, sz in ipairs(stepSizes) do
+            if sz < startSize then
+                pcall(fs.SetFont, fs, bar.baseFont, sz, bar.baseFontFlags or "")
+                if not needsShrink() then
+                    break
+                end
+            end
+        end
+    end
+end
+
 local function UpdateBagSlotBar(bar, slotData, slotIdx, charName, isScanned)
     local isReagentSlot = (slotIdx == 5)
     local slotLabel = isReagentSlot and "Reagent Bag (Slot 5)" or ("Bag Slot " .. tostring(slotIdx))
     if not isScanned then
         bar.fill:Hide()
-        bar.txt:SetText("|cff666666--|r")
+        FitMiniBarText(bar, "|cff666666--|r")
         bar.tipLines = {
             string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
             "Not scanned yet. Log into this character once or sync Altoholic/DataStore.",
@@ -884,7 +971,7 @@ local function UpdateBagSlotBar(bar, slotData, slotIdx, charName, isScanned)
             bar.fill:Show()
             bar.fill:SetWidth(math.max(6, math.floor((bar.fullW or 78) * 0.14)))
             if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.16, 0.24, 0.34, 0.85) end
-            bar.txt:SetText("|cff8899aaNone|r")
+            FitMiniBarText(bar, "|cff8899aaNone|r")
             bar.tipLines = {
                 string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
                 "No reagent bag equipped in Slot 5.",
@@ -894,7 +981,7 @@ local function UpdateBagSlotBar(bar, slotData, slotIdx, charName, isScanned)
             bar.fill:Show()
             bar.fill:SetWidth(math.max(6, math.floor((bar.fullW or 80) * 0.14)))
             if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.76, 0.22, 0.16, 0.88) end
-            bar.txt:SetText("|cffff9966Empty|r")
+            FitMiniBarText(bar, "|cffff9966Empty|r")
             bar.tipLines = {
                 string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
                 "Empty slot (0/16 target). High priority for any bag upgrade!",
@@ -910,22 +997,22 @@ local function UpdateBagSlotBar(bar, slotData, slotIdx, charName, isScanned)
     local bindTag = isBoP and " |cffff6655[BoP]|r" or (isSB and " |cffffcc66[SB]|r" or "")
     if isReagentSlot or bType == "reagent" then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.10, 0.56, 0.66, 0.92) end
-        bar.txt:SetText(string.format("|cffffffff%d Rgt|r%s", slots, bindTag))
+        FitMiniBarText(bar, string.format("|cffffffff%d Rgt|r%s", slots, bindTag))
     elseif bType == "quiver" then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.46, 0.30, 0.76, 0.90) end
-        bar.txt:SetText("|cffffffffQ" .. tostring(slots) .. "|r" .. bindTag)
+        FitMiniBarText(bar, "|cffffffffQ" .. tostring(slots) .. "|r" .. bindTag)
     elseif bType ~= "regular" then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.56, 0.72, 0.90) end
-        bar.txt:SetText(string.format("|cffffffff%d %s|r%s", slots, string.sub(bType, 1, 3), bindTag))
+        FitMiniBarText(bar, string.format("|cffffffff%d %s|r%s", slots, string.sub(bType, 1, 3), bindTag))
     elseif slots >= 16 then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
-        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r" .. bindTag)
+        FitMiniBarText(bar, "|cffffffff" .. tostring(slots) .. " sl|r" .. bindTag)
     elseif slots >= 10 then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.82, 0.62, 0.12, 0.90) end
-        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r" .. bindTag)
+        FitMiniBarText(bar, "|cffffffff" .. tostring(slots) .. " sl|r" .. bindTag)
     else
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.48, 0.80, 0.90) end
-        bar.txt:SetText("|cffffffff" .. tostring(slots) .. " sl|r" .. bindTag)
+        FitMiniBarText(bar, "|cffffffff" .. tostring(slots) .. " sl|r" .. bindTag)
     end
 
     local lines = {
@@ -947,19 +1034,19 @@ local function UpdateBagTotalBar(bar, info, rankIdx)
     local isScanned = (type(info) == "table" and type(info.equippedBags) == "table")
     if not isScanned then
         bar.fill:Hide()
-        bar.txt:SetText("|cff888888Unscanned|r")
+        FitMiniBarText(bar, "|cff888888Unscanned|r")
         bar.tipLines = {
             string.format("#%d |cff00aeff%s|r", rankIdx, charName),
             "Equipped bags not scanned yet. Log in once or enable Altoholic/DataStore.",
         }
         return
     end
-    local tot = tonumber(info.totalBagSlots) or 0
+    local tot, reagentSlots = ComputeStandardInvBagSlots(info)
     local targetCap = 64
     local pct = math.floor(math.min(100, (tot / targetCap) * 100) + 0.5)
     local frac = math.max(0.10, math.min(1.0, tot / targetCap))
     bar.fill:Show()
-    bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 94) * frac)))
+    bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 106) * frac)))
     if pct >= 100 then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
     elseif pct >= 60 then
@@ -967,7 +1054,7 @@ local function UpdateBagTotalBar(bar, info, rankIdx)
     else
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.48, 0.80, 0.90) end
     end
-    bar.txt:SetText(string.format("|cffffffff%d/%d (%d%%)|r", tot, targetCap, pct))
+    FitMiniBarText(bar, string.format("|cffffffff%d/%d (%d%%)|r", tot, targetCap, pct))
 
     local smallest = 99
     for i = 1, 4 do
@@ -977,12 +1064,16 @@ local function UpdateBagTotalBar(bar, info, rankIdx)
         end
     end
     local nextNeed = (smallest < 99) and ("Smallest regular slot: " .. tostring(smallest) .. " (any " .. tostring(smallest + 2) .. "+ slot bag upgrades)") or "All regular slots filled"
-    bar.tipLines = {
+    local tipLines = {
         string.format("Priority #%d — |cff00aeff%s|r", rankIdx, charName),
-        string.format("Total Bag Capacity: |cffffd100%d / %d|r (%d%% of 4x16 target)", tot, targetCap, pct),
-        nextNeed,
-        "Routing Order: Level -> Played Time -> Total Space -> Largest Gain.",
+        string.format("Standard Bag Capacity (Bags 1-4): |cffffd100%d / %d|r (%d%% of 4x16 target)", tot, targetCap, pct),
     }
+    if reagentSlots > 0 then
+        table.insert(tipLines, string.format("Reagent Bag (Slot 5): |cff00ccdd%d slots|r (tracked separately, excluded from 64-slot cap)", reagentSlots))
+    end
+    table.insert(tipLines, nextNeed)
+    table.insert(tipLines, "Routing Order: Level -> Played Time -> Total Space -> Largest Gain.")
+    bar.tipLines = tipLines
 end
 
 local function ApplyMiniBarTheme(bar, spec)
@@ -1007,7 +1098,7 @@ end
 local function UpdateBankBaseBar(bar, bankData, charName)
     if type(bankData) ~= "table" then
         bar.fill:Hide()
-        bar.txt:SetText("|cff666666--|r")
+        FitMiniBarText(bar, "|cff666666--|r")
         bar.tipLines = {
             string.format("|cff00aeff%s|r — Bank Vault (Container -1)", tostring(charName or "?")),
             "|cffaaaaaaVisit Bank to refresh bank vault & bank bag slots.|r",
@@ -1027,7 +1118,7 @@ local function UpdateBankBaseBar(bar, bankData, charName)
     else
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.16, 0.42, 0.72, 0.90) end
     end
-    bar.txt:SetText(string.format("|cffffffff%d/%d|r", free, total))
+    FitMiniBarText(bar, string.format("|cffffffff%d/%d|r", free, total))
     bar.tipLines = {
         string.format("|cff00aeff%s|r — Base Bank Vault (Container -1)", tostring(charName or "?")),
         string.format("Vault Capacity: |cffffd100%d slots|r  (|cff00ff88%d free|r / %d used)", total, free, used),
@@ -1039,7 +1130,7 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
     local slotLabel = "Bank Bag Slot " .. tostring(slotIdx)
     if type(bankData) ~= "table" then
         bar.fill:Hide()
-        bar.txt:SetText("|cff666666--|r")
+        FitMiniBarText(bar, "|cff666666--|r")
         bar.tipLines = {
             string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
             "|cffaaaaaaVisit Bank to refresh bank bag slots for this character.|r",
@@ -1050,7 +1141,7 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
     local maxSlots = tonumber(bankData.maxBankSlots) or 7
     if slotIdx > maxSlots then
         bar.fill:Hide()
-        bar.txt:SetText("|cff444444N/A|r")
+        FitMiniBarText(bar, "|cff444444N/A|r")
         bar.tipLines = {
             string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
             string.format("Not available on this client (Max %d bank bag slots).", maxSlots),
@@ -1066,7 +1157,7 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
         bar.fill:Show()
         bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 48) * 0.14)))
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.22, 0.24, 0.30, 0.78) end
-        bar.txt:SetText("|cff778899Lock|r")
+        FitMiniBarText(bar, "|cff778899Lock|r")
         bar.tipLines = {
             string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
             "|cffff9966Status: Locked (Unpurchased)|r",
@@ -1087,7 +1178,7 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
         bar.fill:Show()
         bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 48) * 0.16)))
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.76, 0.22, 0.16, 0.88) end
-        bar.txt:SetText("|cffff9966Empty|r")
+        FitMiniBarText(bar, "|cffff9966Empty|r")
         bar.tipLines = {
             string.format("|cff00aeff%s|r — %s", tostring(charName or "?"), slotLabel),
             "|cff00ff88Status: Purchased (Empty)|r — 0 slots equipped.",
@@ -1109,7 +1200,7 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
     else
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.48, 0.80, 0.90) end
     end
-    bar.txt:SetText(string.format("|cffffffff%ds|r", slots))
+    FitMiniBarText(bar, string.format("|cffffffff%ds|r", slots))
 
     local lines = {
         string.format("|cff00aeff%s|r — %s (BagID %s)", tostring(charName or "?"), slotLabel, tostring((sData and sData.bagID) or "?")),
@@ -1129,7 +1220,7 @@ end
 local function UpdateBankTotalBar(bar, bankData, charName)
     if type(bankData) ~= "table" then
         bar.fill:Hide()
-        bar.txt:SetText("|cff888888Visit Bank|r")
+        FitMiniBarText(bar, "|cff888888Visit Bank|r")
         bar.tipLines = {
             string.format("|cff00aeff%s|r — Bank Bag Capacity", tostring(charName or "?")),
             "|cffffd100No cached bank snapshot yet.|r",
@@ -1159,7 +1250,7 @@ local function UpdateBankTotalBar(bar, bankData, charName)
     else
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.48, 0.80, 0.90) end
     end
-    bar.txt:SetText(string.format("|cffffffff%d sl (%d/%d)|r", totCap, purchased, maxSlots))
+    FitMiniBarText(bar, string.format("|cffffffff%d sl (%d/%d)|r", totCap, purchased, maxSlots))
 
     bar.tipLines = {
         string.format("|cff00aeff%s|r — Total Bank Capacity", tostring(charName or "?")),
@@ -1303,13 +1394,23 @@ function BR:OpenBagPriorityMatrix()
             h:SetText("|cfff5a623" .. bc.lbl .. "|r")
         end
 
+        local footLine = f:CreateTexture(nil, "ARTWORK")
+        footLine:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 42)
+        footLine:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 42)
+        footLine:SetHeight(1)
+        local initBorder = (initSpec and initSpec.borderColor) or { 0.95, 0.78, 0.18, 0.45 }
+        if footLine.SetColorTexture then footLine:SetColorTexture(initBorder[1], initBorder[2], initBorder[3], 0.38) end
+        f.footLine = footLine
+
         local scroll = CreateFrame("ScrollFrame", "WOWEngineBagPriorityScroll", f, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
-        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 46)
+        scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -38, 48)
+        if scroll.SetClipsChildren then scroll:SetClipsChildren(true) end
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
         child:SetSize(780, 380)
+        if child.SetClipsChildren then child:SetClipsChildren(true) end
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}
@@ -1370,6 +1471,10 @@ function BR:OpenBagPriorityMatrix()
                         local bc = spec.borderColor or { 0.95, 0.78, 0.18, 0.45 }
                         frame.chMidLine:SetColorTexture(bc[1], bc[2], bc[3], 0.32)
                     end
+                    if frame.footLine and frame.footLine.SetColorTexture then
+                        local bc = spec.borderColor or { 0.95, 0.78, 0.18, 0.45 }
+                        frame.footLine:SetColorTexture(bc[1], bc[2], bc[3], 0.38)
+                    end
                     local evenC = spec.rowEvenColor or { 0.04, 0.10, 0.21, 0.58 }
                     local oddC = spec.rowOddColor or { 0.04, 0.10, 0.21, 0.32 }
                     if type(frame.rows) == "table" then
@@ -1425,7 +1530,8 @@ function BR:RefreshBagPriorityMatrix()
         if la ~= lb then return la > lb end
         local pa, pb = tonumber(a.playedTime) or 0, tonumber(b.playedTime) or 0
         if pa ~= pb then return pa > pb end
-        local sa, sb = tonumber(a.totalBagSlots) or 0, tonumber(b.totalBagSlots) or 0
+        local sa = ComputeStandardInvBagSlots(a)
+        local sb = ComputeStandardInvBagSlots(b)
         if sa ~= sb then return sa > sb end
         return string.lower(a.name or "") < string.lower(b.name or "")
     end)
@@ -1441,7 +1547,8 @@ function BR:RefreshBagPriorityMatrix()
         local isScanned = (type(info.equippedBags) == "table")
         if isScanned then
             scannedCount = scannedCount + 1
-            if (tonumber(info.regularBagSlots) or tonumber(info.totalBagSlots) or 0) < 64 then
+            local stdTot = ComputeStandardInvBagSlots(info)
+            if stdTot < 64 then
                 upgradeNeededCount = upgradeNeededCount + 1
             end
         end
@@ -1454,6 +1561,7 @@ function BR:RefreshBagPriorityMatrix()
         if not row then
             row = CreateFrame("Frame", nil, child)
             row:SetHeight(62)
+            if row.SetClipsChildren then row:SetClipsChildren(true) end
 
             local bg = row:CreateTexture(nil, "BACKGROUND")
             bg:SetAllPoints(row)
@@ -1579,9 +1687,18 @@ function BR:RefreshBagPriorityMatrix()
         f.rows[i]:Hide()
     end
 
-    child:SetHeight(math.max(360, curY + 10))
-    if f.scroll and f.scroll.UpdateScrollChildRect then
-        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    child:SetHeight(math.max(360, curY + 12))
+    if f.scroll then
+        if f.scroll.UpdateScrollChildRect then
+            pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+        end
+        if f.scroll.GetVerticalScroll and f.scroll.GetVerticalScrollRange and f.scroll.SetVerticalScroll then
+            local okC, curS = pcall(f.scroll.GetVerticalScroll, f.scroll)
+            local okR, maxS = pcall(f.scroll.GetVerticalScrollRange, f.scroll)
+            if okC and okR and type(curS) == "number" and type(maxS) == "number" and curS > maxS then
+                pcall(f.scroll.SetVerticalScroll, f.scroll, math.max(0, maxS))
+            end
+        end
     end
 
     local realm, faction = NS:GetContextKeys()
@@ -1608,10 +1725,12 @@ local FOREVER_BAG_SOURCES = {
     { name = "Small Brown Pouch",       slots = 6,  cat = "VENDOR", faction = "Both",     cost = "5s (Vendor)",  zone = "Orgrimmar",            x = 53.0, y = 69.2, source = "Capital & Starting Zone Bag Vendors (SW / Org)", bop = false, note = "Cheapest 6-slot filler for brand-new alts." },
     { name = "Brown Leather Satchel",   slots = 8,  cat = "VENDOR", faction = "Both",     cost = "25s (Vendor)", zone = "Stormwind City",       x = 56.2, y = 64.4, source = "Capital Bag Vendors (SW Trade / Org Valley)", bop = false, note = "Best cheap vendor upgrade before Tailoring." },
     { name = "Heavy Brown Bag",         slots = 10, cat = "VENDOR", faction = "Both",     cost = "2g (Vendor)",  zone = "Orgrimmar",            x = 53.0, y = 69.2, source = "Capital Bag Vendors (Skip 10g 12-slot vendor!)", bop = false, note = "Last worthwhile vendor bag — use Tailor craft for 12+." },
-    -- Crafted & Reagent / Specialty Bags
+    -- Crafted & Reagent / Specialty Bags (WoW: Forever 1.60.1 Verified)
+    { name = "Green Silk Pack",         slots = 12, cat = "REAGENT",faction = "Both",     cost = "Tailoring 140",zone = "Stranglethorn Vale",   x = 38.0, y = 42.0, source = "World Drop Pattern: Green Silk Pack (Lvl 27-39 Mobs — STV, Desolace, Arathi / Iron & Strong Iron Lockboxes & Chests)", bop = false, note = "Forever 1.60.1: 12-slot bag at Tailoring 140 (5x Bolt of Silk Cloth, 3x Heavy Leather)." },
     { name = "Mageweave Bag",           slots = 12, cat = "REAGENT",faction = "Both",     cost = "Tailoring 210",zone = "Orgrimmar",            x = 63.2, y = 50.6, source = "Crafted (4x Bolt of Mageweave + 2x Heavy Silken)", bop = false, note = "Way cheaper than 10g vendor Huge Brown Sack." },
     { name = "Runecloth Bag",           slots = 14, cat = "REAGENT",faction = "Both",     cost = "Tailoring 260",zone = "Winterspring",         x = 61.2, y = 38.6, source = "Crafted (Pattern: Qia in Everlook — BoE)", bop = false, note = "Best gold-per-slot regular bag for alt armies." },
-    { name = "Mooncloth Bag",           slots = 16, cat = "REAGENT",faction = "Both",     cost = "Tailoring 300",zone = "Stormwind City",       x = 43.4, y = 73.6, source = "Crafted (Mooncloth + Runecloth — BoE)", bop = false, note = "Top regular BoE 16-slot bag." },
+    { name = "Mooncloth Bag",           slots = 18, cat = "REAGENT",faction = "Both",     cost = "Tailoring 255",zone = "Eastern Plaguelands",  x = 52.0, y = 50.0, source = "World Drop Pattern: Mooncloth Bag (Lvl 54-60 Mobs — EPL, WPL, Winterspring, Silithus)", bop = false, note = "Forever 1.60.1: 18-slot BoE crafted bag (Tailoring 255)." },
+    { name = "Bottomless Bag",          slots = 20, cat = "REAGENT",faction = "Both",     cost = "Tailoring 300",zone = "Silithus",             x = 52.0, y = 48.0, source = "World Drop Pattern: Bottomless Bag (Lvl 58-60 Elites — Silithus, EPL, Winterspring)", bop = false, note = "Forever 1.60.1: 20-slot pinnacle crafted bag (Tailoring 300)." },
     { name = "Enchanted Mageweave Pouch",slots = 16,cat = "REAGENT",faction = "Both",     cost = "Tailoring 225",zone = "Orgrimmar",            x = 63.2, y = 50.6, source = "Specialty Enchanting Bag (Crafted)", bop = false, note = "Holds Enchanting dusts/essences/shards cleanly." },
     { name = "Cenarion Herb Bag",       slots = 20, cat = "REAGENT",faction = "Both",     cost = "Tailoring 275",zone = "Silithus",             x = 51.8, y = 39.4, source = "Specialty Herbalism Bag (Cenarion Circle)", bop = false, note = "20-slot dedicated herb bag for gatherers." },
     { name = "Reagent Bag (Slot 5)",    slots = 16, cat = "REAGENT",faction = "Both",     cost = "Craft / Vendor",zone = "Orgrimmar",           x = 53.0, y = 69.2, source = "WoW: Forever Dedicated 5th Reagent Slot", bop = false, note = "Equip in Slot 5 so crafting reagents stay separate." },

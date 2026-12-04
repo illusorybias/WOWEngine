@@ -1,6 +1,6 @@
 # WOWEngine Daily Forever (1.60.1) Vendor & Recipe Audit Report
 
-- **Generated (UTC):** `2026-12-03T23:16:23Z`
+- **Generated (UTC):** `2026-12-04T02:31:19Z`
 - **Target:** World of Warcraft: Forever (1.60.1 / Interface 16001)
 - **Vendors Audited:** `132`
 - **Unique Recipe ItemIDs Audited:** `527`

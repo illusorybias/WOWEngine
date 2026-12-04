@@ -5,6 +5,7 @@
 # - 100% free addon; visual guidance and manual user actions only.
 # - Zero runtime HTTP calls in Lua; all verification runs build-time under agent/.
 # - .pkgmeta explicitly ignores agent/, agent/*, .github, and .github/*.
+# fixed error
 
 name: Daily Forever Vendor & Recipe Audit
 
@@ -52,7 +53,17 @@ jobs:
           fi
           python agent/forever_vendor_audit.py --repo-root . --strict $EXTRA_ARGS
 
-      - name: Upload Daily Forever Vendor Audit Reports
+      - name: Run Zero-Error Forever World-Drop Recipe Auditor (Gates 1-6)
+        id: drop_audit
+        shell: bash
+        run: |
+          EXTRA_ARGS=""
+          if [ "${{ github.event.inputs.refresh_cache }}" = "true" ]; then
+            EXTRA_ARGS="--refresh-cache"
+          fi
+          python agent/forever_drop_recipe_audit.py --repo-root . --strict $EXTRA_ARGS
+
+      - name: Upload Daily Forever Vendor & World-Drop Audit Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -60,4 +71,6 @@ jobs:
           path: |
             agent/reports/daily_vendor_audit.md
             agent/reports/daily_vendor_audit.json
+            agent/reports/daily_drop_recipe_audit.md
+            agent/reports/daily_drop_recipe_audit.json
           if-no-files-found: error

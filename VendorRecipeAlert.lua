@@ -4782,6 +4782,121 @@ function VRA:ShowLocationDropdown(anchorBtn, options, currentVal, onSelect)
     menu:Raise()
 end
 
+VRA.matrixSourceMode = VRA.matrixSourceMode or "VENDORS" -- "VENDORS", "WORLD_DROPS", "ALL"
+
+local MATRIX_SOURCE_MODE_ORDER = { "VENDORS", "WORLD_DROPS", "ALL" }
+local MATRIX_SOURCE_MODE_LABELS = {
+    VENDORS     = "Show: Vendors",
+    WORLD_DROPS = "|cffa335eeShow: World Drops|r",
+    ALL         = "|cff00ff88Show: All|r",
+}
+
+-- Build virtual zone-grouped World Drop rows directly from NS.WORLD_DROP_RECIPES (zero pollution of VRA.VENDORS_BY_FACTION / Vendor Locator)
+function VRA:BuildWorldDropZoneData()
+    local srcList = (NS and type(NS.WORLD_DROP_RECIPES) == "table") and NS.WORLD_DROP_RECIPES or {}
+    local byZone = {}
+    local zoneOrder = {}
+
+    for _, d in ipairs(srcList) do
+        if type(d) == "table" and type(d.name) == "string" and d.name ~= "" then
+            local zName = tostring(d.zone or "Azeroth")
+            local zKey = "WD::" .. string.lower(zName)
+            local zObj = byZone[zKey]
+            if not zObj then
+                zObj = {
+                    zone = zName,
+                    subzone = "World Drops",
+                    displayLocation = zName .. " (World Drops)",
+                    isMajorCity = false,
+                    isWorldDrop = true,
+                    sourceType = "World Drop",
+                    hasSighted = false,
+                    hasBoP = false,
+                    bookCount = 0,
+                    vendorCount = 0,
+                    vendors = {},
+                    recipes = {},
+                    recipeOrder = {},
+                    levelBands = {},
+                    farmingSummary = d.farmingZones or zName,
+                    primaryVendor = {
+                        name = tostring(d.npc or ("World Drop — " .. zName)),
+                        zone = zName,
+                        subzone = d.farmingZones or "World Drops",
+                        x = tonumber(d.x),
+                        y = tonumber(d.y),
+                        isWorldDrop = true,
+                    },
+                }
+                byZone[zKey] = zObj
+                table.insert(zoneOrder, zKey)
+            end
+
+            local rKey = (tonumber(d.itemID) and ("wd:" .. tostring(tonumber(d.itemID))))
+                or ("wd:" .. string.lower(d.name))
+            if not zObj.recipes[rKey] then
+                local lr = tostring(d.levelRange or "Lvl 15-60")
+                local fz = tostring(d.farmingZones or zName)
+                local srcLabel = tostring(d.npc or (lr .. " Mobs — " .. fz))
+                local rec = {
+                    key = rKey,
+                    name = d.name,
+                    prof = d.prof,
+                    reqSkill = tonumber(d.reqSkill) or 0,
+                    itemID = tonumber(d.itemID),
+                    spellID = tonumber(d.spellID),
+                    bop = (d.bop == true),
+                    isBook = (d.isBook == true),
+                    sourceType = "World Drop",
+                    dropSourceType = d.dropSourceType or "world_drop",
+                    levelRange = lr,
+                    farmingZones = fz,
+                    vendorName = srcLabel,
+                    zone = zName,
+                    subzone = fz,
+                    x = tonumber(d.x),
+                    y = tonumber(d.y),
+                    note = d.note,
+                    isWorldDrop = true,
+                }
+                zObj.recipes[rKey] = rec
+                table.insert(zObj.recipeOrder, rKey)
+                if rec.bop then zObj.hasBoP = true end
+                if rec.isBook then zObj.bookCount = (zObj.bookCount or 0) + 1 end
+                if not zObj.vendors[srcLabel] then
+                    zObj.vendors[srcLabel] = {
+                        name = srcLabel,
+                        zone = zName,
+                        subzone = fz,
+                        x = tonumber(d.x),
+                        y = tonumber(d.y),
+                        sighted = false,
+                        isWorldDrop = true,
+                    }
+                    zObj.vendorCount = (zObj.vendorCount or 0) + 1
+                end
+            end
+        end
+    end
+
+    local out = {}
+    for _, zk in ipairs(zoneOrder) do
+        local zObj = byZone[zk]
+        table.sort(zObj.recipeOrder, function(a, b)
+            local ra, rb = zObj.recipes[a], zObj.recipes[b]
+            local sa = tonumber(ra and ra.reqSkill) or 0
+            local sb = tonumber(rb and rb.reqSkill) or 0
+            if sa ~= sb then return sa < sb end
+            return string.lower(tostring(ra and ra.name or a)) < string.lower(tostring(rb and rb.name or b))
+        end)
+        table.insert(out, zObj)
+    end
+    table.sort(out, function(a, b)
+        return string.lower(tostring(a.zone or "")) < string.lower(tostring(b.zone or ""))
+    end)
+    return out
+end
+
 function VRA:OpenRecipeMatrix()
     if NS and type(NS.CloseOtherMatrices) == "function" then
         NS:CloseOtherMatrices("vendor")
@@ -4875,7 +4990,7 @@ function VRA:OpenRecipeMatrix()
 
         -- Top Filter & Character Pagination Row (y = -56, explicit left/right bounds, zero overlap)
         local filterUnkBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        filterUnkBtn:SetSize(138, 22)
+        filterUnkBtn:SetSize(114, 22)
         filterUnkBtn:SetPoint("TOPLEFT", 14, -56)
         filterUnkBtn:SetScript("OnClick", function()
             VRA.matrixOnlyUnlearned = not VRA.matrixOnlyUnlearned
@@ -4883,9 +4998,38 @@ function VRA:OpenRecipeMatrix()
         end)
         f.filterUnkBtn = filterUnkBtn
 
+        local sourceModeBtn = CreateFrame("Button", "WOWEngineRecipeSourceModeBtn", f, "UIPanelButtonTemplate")
+        sourceModeBtn:SetSize(134, 22)
+        sourceModeBtn:SetPoint("LEFT", filterUnkBtn, "RIGHT", 6, 0)
+        sourceModeBtn:SetScript("OnClick", function()
+            local cur = VRA.matrixSourceMode or "VENDORS"
+            local nxt = "VENDORS"
+            for i, mode in ipairs(MATRIX_SOURCE_MODE_ORDER) do
+                if mode == cur then
+                    nxt = MATRIX_SOURCE_MODE_ORDER[(i % #MATRIX_SOURCE_MODE_ORDER) + 1]
+                    break
+                end
+            end
+            VRA.matrixSourceMode = nxt
+            VRA:RefreshRecipeMatrix()
+        end)
+        sourceModeBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            AnchorMatrixTooltipOutside(self)
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cff00aeffRecipe Source Filter|r")
+            GameTooltip:AddLine("Cycles cleanly between |cffffd100Vendors|r, |cffa335eeWorld Drops|r, and |cff00ff88All|r.", 0.9, 0.9, 0.9, true)
+            GameTooltip:AddLine("World Drops stay strictly isolated from Vendor Locator & live vendor alerts.", 0.75, 0.92, 1.0, true)
+            GameTooltip:Show()
+        end)
+        sourceModeBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        f.sourceModeBtn = sourceModeBtn
+
         local filterSrcBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        filterSrcBtn:SetSize(152, 22)
-        filterSrcBtn:SetPoint("LEFT", filterUnkBtn, "RIGHT", 6, 0)
+        filterSrcBtn:SetSize(116, 22)
+        filterSrcBtn:SetPoint("LEFT", sourceModeBtn, "RIGHT", 6, 0)
         filterSrcBtn:SetScript("OnClick", function()
             VRA.matrixOnlySighted = not VRA.matrixOnlySighted
             VRA:RefreshRecipeMatrix()
@@ -5194,8 +5338,20 @@ function VRA:RefreshRecipeMatrix()
     if (VRA.matrixCharPage or 1) > totalPages then VRA.matrixCharPage = totalPages end
     if (VRA.matrixCharPage or 1) < 1 then VRA.matrixCharPage = 1 end
 
-    FitMatrixButtonText(f.filterUnkBtn, VRA.matrixOnlyUnlearned and "|cff00ff00Filter: Unlearned|r" or "Filter: All Hubs", 8)
-    FitMatrixButtonText(f.filterSrcBtn, VRA.matrixOnlySighted and "|cff00ff00Source: Sighted Only|r" or "Source: All Vendors", 8)
+    local srcMode = VRA.matrixSourceMode or "VENDORS"
+    FitMatrixButtonText(f.filterUnkBtn, VRA.matrixOnlyUnlearned and "|cff00ff00Unlearned|r" or "All Hubs", 6)
+    if f.sourceModeBtn then
+        FitMatrixButtonText(f.sourceModeBtn, MATRIX_SOURCE_MODE_LABELS[srcMode] or "Show: Vendors", 6)
+    end
+    if f.filterSrcBtn then
+        if srcMode == "WORLD_DROPS" then
+            FitMatrixButtonText(f.filterSrcBtn, "|cff777777Sighted (N/A)|r", 6)
+            if f.filterSrcBtn.Disable then f.filterSrcBtn:Disable() end
+        else
+            if f.filterSrcBtn.Enable then f.filterSrcBtn:Enable() end
+            FitMatrixButtonText(f.filterSrcBtn, VRA.matrixOnlySighted and "|cff00ff00Sighted Only|r" or "All Vendors", 6)
+        end
+    end
     if f.locFilterBtn then
         local locDisp = VRA:GetLocationFilterDisplayLabel(VRA.matrixLocFilter or "ALL")
         local locColored = ((VRA.matrixLocFilter or "ALL") ~= "ALL")
@@ -5257,8 +5413,19 @@ function VRA:RefreshRecipeMatrix()
         end
     end
 
-    local zones = VRA:BuildZoneRecipeData(VRA.matrixOnlySighted)
-    if type(zones) ~= "table" then zones = {} end
+    local zones = {}
+    if srcMode == "VENDORS" or srcMode == "ALL" then
+        local vZones = VRA:BuildZoneRecipeData(VRA.matrixOnlySighted)
+        if type(vZones) == "table" then
+            for _, z in ipairs(vZones) do table.insert(zones, z) end
+        end
+    end
+    if srcMode == "WORLD_DROPS" or srcMode == "ALL" then
+        local wdZones = VRA:BuildWorldDropZoneData()
+        if type(wdZones) == "table" then
+            for _, z in ipairs(wdZones) do table.insert(zones, z) end
+        end
+    end
     local child = f.scrollChild
     local rowUsed = 0
     local curY = 2
@@ -5372,7 +5539,13 @@ function VRA:RefreshRecipeMatrix()
                     if type(pv) == "table" then
                         local firstKey = z.recipeOrder and z.recipeOrder[1]
                         local firstRec = firstKey and z.recipes and z.recipes[firstKey] and z.recipes[firstKey].name or nil
-                        if NS.WaveTracker and type(NS.WaveTracker.LocateAndPinTarget) == "function" then
+                        if z.isWorldDrop then
+                            if NS.WaveTracker and NS.WaveTracker.PlaceMapPin then
+                                NS.WaveTracker:PlaceMapPin(pv.mapID, pv.x, pv.y, pv.zone or z.zone,
+                                    "World Drops: " .. tostring(z.zone or "Azeroth"),
+                                    "|cffa335ee[World Drop]|r " .. tostring(z.zone or "Azeroth"))
+                            end
+                        elseif NS.WaveTracker and type(NS.WaveTracker.LocateAndPinTarget) == "function" then
                             NS.WaveTracker:LocateAndPinTarget({
                                 npc = pv.name or "Vendor",
                                 zone = pv.zone or z.zone,
@@ -5395,8 +5568,29 @@ function VRA:RefreshRecipeMatrix()
                     AnchorMatrixTooltipOutside(self)
                     GameTooltip:ClearLines()
                     local pv = z.primaryVendor
-                    local hdrLoc = VRA:FormatLocationLabel(z.subzone, z.zone, pv and pv.x, pv and pv.y)
+                    local hdrLoc = z.isWorldDrop and ("|cffa335ee[World Drop]|r " .. tostring(z.zone or "Azeroth")) or VRA:FormatLocationLabel(z.subzone, z.zone, pv and pv.x, pv and pv.y)
                     GameTooltip:AddLine("|cffffd100" .. tostring(hdrLoc) .. "|r")
+                    if z.isWorldDrop then
+                        GameTooltip:AddLine(string.format("World / Dungeon / Raid / Cache Drops • %d recipe(s)", #(z.recipeOrder or {})), 0.85, 0.75, 1.0)
+                        GameTooltip:AddLine(" ")
+                        local shownWD = 0
+                        for _, rk in ipairs(z.recipeOrder or {}) do
+                            local rItem = z.recipes and z.recipes[rk]
+                            if type(rItem) == "table" and shownWD < 8 then
+                                shownWD = shownWD + 1
+                                GameTooltip:AddLine(string.format("  |cffa335ee•|r %s (%s %d) — |cffaaaaaa%s • %s|r",
+                                    tostring(rItem.name), tostring(rItem.prof or "?"), tonumber(rItem.reqSkill) or 0,
+                                    tostring(rItem.levelRange or ""), tostring(rItem.farmingZones or z.zone)), 0.95, 0.95, 0.95, true)
+                            end
+                        end
+                        if #(z.recipeOrder or {}) > shownWD then
+                            GameTooltip:AddLine(string.format("  |cff888888...and %d more world-drop recipe(s)|r", #(z.recipeOrder or {}) - shownWD), 0.7, 0.7, 0.7)
+                        end
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("Click to pin primary farming zone on map (visual guidance).", 0.25, 0.95, 0.45)
+                        GameTooltip:Show()
+                        return
+                    end
                     local hubKind = z.isMajorCity and "Major City" or "Town / Outpost"
                     GameTooltip:AddLine(string.format("%s • %d vendor(s) • %d recipe(s)", hubKind, tonumber(z.vendorCount) or 0, #(z.recipeOrder or {})), 0.75, 0.88, 1.0)
                     GameTooltip:AddLine(" ")
@@ -5481,13 +5675,18 @@ function VRA:RefreshRecipeMatrix()
             end
 
             local sightBadge = zObj.hasSighted and " |cff00ff00[Sighted]|r" or ""
+            local wdBadge = zObj.isWorldDrop and "|cffa335ee[World Drop]|r " or ""
             local bopHubBadge = zObj.hasBoP and " |cffff4444[BoP]|r" or ""
             local bookHubBadge = ((tonumber(zObj.bookCount) or 0) > 0) and string.format(" |cff33dddd[%d Book%s]|r", zObj.bookCount, zObj.bookCount == 1 and "" or "s") or ""
-            local locHead = zObj.displayLocation or zObj.zone or "Unknown Zone"
+            local locHead = zObj.isWorldDrop and (zObj.zone or "Azeroth") or (zObj.displayLocation or zObj.zone or "Unknown Zone")
             local pv = zObj.primaryVendor
             local coordTag = (pv and pv.x and pv.y) and string.format("(%.1f, %.1f) • ", tonumber(pv.x) or 0, tonumber(pv.y) or 0) or ""
-            row.zTxt:SetText("|cffffd100" .. tostring(locHead) .. "|r" .. sightBadge)
-            row.vTxt:SetText(string.format("|cffaaaaaa%s%d vendor(s) • %d item(s)|r%s%s", coordTag, zObj.vendorCount or 0, #zObj.recipeOrder, bookHubBadge, bopHubBadge))
+            row.zTxt:SetText(wdBadge .. "|cffffd100" .. tostring(locHead) .. "|r" .. sightBadge)
+            if zObj.isWorldDrop then
+                row.vTxt:SetText(string.format("|cffaaaaaa%d drop recipe(s) • %s|r%s%s", #zObj.recipeOrder, tostring(zObj.farmingSummary or zObj.zone or "Farming Zone"), bookHubBadge, bopHubBadge))
+            else
+                row.vTxt:SetText(string.format("|cffaaaaaa%s%d vendor(s) • %d item(s)|r%s%s", coordTag, zObj.vendorCount or 0, #zObj.recipeOrder, bookHubBadge, bopHubBadge))
+            end
 
             for col = 1, 4 do
                 if pageChars[col] then
@@ -5522,7 +5721,8 @@ function VRA:RefreshRecipeMatrix()
     end
 
     local realm, faction = NS:GetContextKeys()
-    f.subtitle:SetText(string.format("%s (%s) — Click any town row or bar to pin vendor in Trainer Locator.", tostring(realm), tostring(faction)))
+    local modeLabel = (srcMode == "WORLD_DROPS" and "World Drops") or (srcMode == "ALL" and "Vendors + World Drops") or "Vendors"
+    f.subtitle:SetText(string.format("%s (%s) [%s] — Click any row or bar to pin location (visual guidance).", tostring(realm), tostring(faction), modeLabel))
     f.footSummary:SetText(string.format("|cff00aeff%d Hubs|r (%d Sighted) • |cffffd100%d Unlearned|r (%s)", rowUsed, sightedZoneCount, totalUnlearnedVisible, VRA:GetLocationFilterDisplayLabel(activeLocFilter)))
 end
 

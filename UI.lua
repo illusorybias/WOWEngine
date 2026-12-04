@@ -254,6 +254,12 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             if NS.PointNagBanner and NS.PointNagBanner.HandleSlashCommand then
                 NS.PointNagBanner:HandleSlashCommand(rest)
             end
+        elseif cmd == "legacytest" or cmd == "legacytoast" then
+            if NS.PointNagBanner and NS.PointNagBanner.RunLegacyTestCommand then
+                NS.PointNagBanner:RunLegacyTestCommand()
+            else
+                NS:Print("|cffff9900PointNagBanner module is not loaded.|r")
+            end
         elseif cmd == "wavewizard" or cmd == "wizard" then
             if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end
         elseif cmd == "options" or cmd == "config" or cmd == "settings" then

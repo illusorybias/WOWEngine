@@ -4,13 +4,32 @@ local PNB = NS.PointNagBanner
 local C = NS.Compat
 
 PNB.frame = nil
+PNB.legacyToastFrame = nil
 PNB.ticker = nil
+PNB.legacyFallbackTicker = nil
 PNB.lastRoastIdx = 0
 PNB.lastDismissIdx = 0
-PNB.NAG_INTERVAL = 60        -- 60 seconds (1 minute) unspent talent / Legacy point reminder threshold
-PNB.TICK_SECONDS = 5         -- Safe periodic check interval (5s) for timely 60-second trigger
-PNB.SNOOZE_SECONDS = 900     -- 15 minutes
-PNB.MUTE_24H_SECONDS = 86400 -- 24 hours
+PNB.NAG_INTERVAL = 60            -- 60 seconds (1 minute) unspent talent / Legacy point reminder threshold
+PNB.TICK_SECONDS = 5             -- Safe periodic check interval (5s) for talent nag banner
+PNB.LEGACY_FALLBACK_SECONDS = 12 -- Lightweight non-combat fallback poll (12s) for Legacy Points
+PNB.SNOOZE_SECONDS = 900         -- 15 minutes
+PNB.LEGACY_SNOOZE_SECONDS = 1800 -- 30 minutes
+PNB.MUTE_24H_SECONDS = 86400     -- 24 hours
+
+-- Dedicated 60-second Legacy Point Toast state machine (C_Timer.NewTimer(60, ...))
+PNB.legacyToastState = {
+    lastUnspentCount = 0,
+    timerHandle = nil,
+    timerStartedAt = nil,
+    timerTargetAt = nil,
+    dismissedForCount = 0,
+    sessionMuted = false,
+    snoozeUntil = 0,
+    lastSource = "none",
+}
+
+-- Known WoW: Forever (1.60.1) Legacy Tree IDs (Professions / Adventure / Resourcefulness)
+PNB.FOREVER_LEGACY_TREE_IDS = { 1118, 1187 }
 
 -- Session-scoped (GetTime-based) unspent-point tracking; always cleared on spend, 0 unspent, or logout/reload
 PNB.session = {
@@ -177,6 +196,8 @@ local function GetNagDB()
             bannerMutedUntil = 0,
             bannerPermOff = false,
             chatMuted = false,
+            legacyPermOff = false,
+            legacyMutedUntil = 0,
             byChar = {},
         }
     end
@@ -184,6 +205,8 @@ local function GetNagDB()
     if db.bannerMutedUntil == nil then db.bannerMutedUntil = 0 end
     if db.bannerPermOff == nil then db.bannerPermOff = false end
     if db.chatMuted == nil then db.chatMuted = false end
+    if db.legacyPermOff == nil then db.legacyPermOff = false end
+    if db.legacyMutedUntil == nil then db.legacyMutedUntil = 0 end
     if type(db.byChar) ~= "table" then db.byChar = {} end
     return db
 end
@@ -314,7 +337,16 @@ local function InspectTraitCurrencyName(traitCurrencyID)
     return nil
 end
 
-local function SumTraitConfigCurrencies(configID, isClassConfig)
+local function SafeIsUsableFrame(fr)
+    if type(fr) ~= "table" then return false end
+    if type(fr.IsForbidden) == "function" then
+        local okF, forb = pcall(fr.IsForbidden, fr)
+        if okF and forb then return false end
+    end
+    return true
+end
+
+local function SumTraitConfigCurrencies(configID, isClassConfig, treatGenericAsLegacy)
     if not configID or not C_Traits or not C_Traits.GetConfigInfo or not C_Traits.GetTreeCurrencyInfo then
         return 0, 0, nil
     end
@@ -322,28 +354,83 @@ local function SumTraitConfigCurrencies(configID, isClassConfig)
     if not okInfo or type(cfgInfo) ~= "table" or type(cfgInfo.treeIDs) ~= "table" then
         return 0, 0, nil
     end
+    local professionType = (Enum and Enum.TraitConfigType and Enum.TraitConfigType.Profession) or 2
+    local combatType = (Enum and Enum.TraitConfigType and Enum.TraitConfigType.Combat) or 1
+    if (not isClassConfig) and (cfgInfo.type == professionType or cfgInfo.type == combatType) then
+        return 0, 0, cfgInfo
+    end
+
     local cfgName = SafeNotSecretString(cfgInfo.name) or ""
-    local isLegacyConfig = (not isClassConfig) and (string.find(string.lower(cfgName), "legacy", 1, true) ~= nil)
-    local regularSum, legacySum = 0, 0
+    local isLegacyConfig = (not isClassConfig) and (treatGenericAsLegacy == true or (string.find(string.lower(cfgName), "legacy", 1, true) ~= nil))
+    local regularByCurrency = {}
+    local legacyByCurrency = {}
 
     for _, treeID in ipairs(cfgInfo.treeIDs) do
         local okCur, curList = pcall(C_Traits.GetTreeCurrencyInfo, configID, treeID, true)
+        if (not okCur) or type(curList) ~= "table" or #curList == 0 then
+            okCur, curList = pcall(C_Traits.GetTreeCurrencyInfo, configID, treeID, false)
+        end
         if okCur and type(curList) == "table" then
-            for _, cur in ipairs(curList) do
+            for idx, cur in ipairs(curList) do
                 if type(cur) == "table" and type(cur.quantity) == "number" and cur.quantity > 0 then
+                    local cidKey = tostring(cur.traitCurrencyID or ("tree_" .. tostring(treeID) .. "_" .. tostring(idx)))
                     local cName = InspectTraitCurrencyName(cur.traitCurrencyID)
                     local isLegacyCurrency = cName and (string.find(string.lower(cName), "legacy", 1, true) ~= nil)
                     -- Never misclassify class-tree bonus currencies (e.g. Legacy Talented 5/5) as unspent Legacy Tree points
                     if (not isClassConfig) and (isLegacyConfig or isLegacyCurrency) then
-                        legacySum = legacySum + cur.quantity
+                        if cur.quantity > (legacyByCurrency[cidKey] or 0) then
+                            legacyByCurrency[cidKey] = cur.quantity
+                        end
                     else
-                        regularSum = regularSum + cur.quantity
+                        if cur.quantity > (regularByCurrency[cidKey] or 0) then
+                            regularByCurrency[cidKey] = cur.quantity
+                        end
                     end
                 end
             end
         end
     end
+
+    local regularSum, legacySum = 0, 0
+    for _, q in pairs(regularByCurrency) do regularSum = regularSum + q end
+    for _, q in pairs(legacyByCurrency) do legacySum = legacySum + q end
     return regularSum, legacySum, cfgInfo
+end
+
+-- Safe direct FontString reader on a known native Legacy frame (never walks UIParent!)
+local function ReadDirectCounterField(fr, fieldNames)
+    if not SafeIsUsableFrame(fr) then return 0, nil end
+    for _, fName in ipairs(fieldNames) do
+        local obj = rawget(fr, fName)
+        if type(obj) == "number" and obj > 0 then
+            return obj, fName
+        elseif SafeIsUsableFrame(obj) then
+            if type(obj.GetText) == "function" then
+                local okT, txt = pcall(obj.GetText, obj)
+                local clean = okT and SafeNotSecretString(txt) or nil
+                if clean then
+                    local num = tonumber(string.match(clean, "%d+"))
+                    if num and num > 0 then
+                        return num, fName
+                    end
+                end
+            end
+            for _, subName in ipairs({ "CurrencyAmount", "Amount", "Count", "Text", "Value" }) do
+                local subObj = rawget(obj, subName)
+                if SafeIsUsableFrame(subObj) and type(subObj.GetText) == "function" then
+                    local okS, sTxt = pcall(subObj.GetText, subObj)
+                    local sClean = okS and SafeNotSecretString(sTxt) or nil
+                    if sClean then
+                        local num = tonumber(string.match(sClean, "%d+"))
+                        if num and num > 0 then
+                            return num, fName .. "." .. subName
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return 0, nil
 end
 
 -- Nil-safe query of TalentAdvisor's standard 51-point build & Legacy Talented 5/5 status
@@ -357,20 +444,25 @@ local function GetStandard51BuildGuard()
     return nil
 end
 
--- Nil-safe detection of WoW Forever Legacy Points across APIs, C_Traits Generic configs, C_CurrencyInfo, and Legacy UI frames
+-- Nil-safe detection of WoW: Forever (1.60.1) unspent Legacy Points across:
+--   1. Forever Legacy Tree C_Traits configs (GetConfigIDByTreeID for 1118/1187 + Generic configs)
+--   2. Direct & discovered Legacy global APIs (C_Legacy*, GetUnspentLegacyPoints, etc.)
+--   3. C_CurrencyInfo Legacy Point currency entries
+--   4. Safe direct references to native Forever Legacy UI frames/counters (ZERO recursive UIParent walks)
 function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
     local legacyPts = 0
     local source = "none"
     local std51 = GetStandard51BuildGuard()
 
-    -- Note: Ignore class-config bonus currencies (Legacy Talented 5/5 shifts Lv 10-60 -> Lv 5-55 in class trees,
-    -- and must never fire false Legacy Tree unspent-point warnings when a standard 51-point build is active).
-    if tonumber(alreadyFoundLegacy) and tonumber(alreadyFoundLegacy) > 0 and not (std51 and std51.isStandard51) then
-        legacyPts = tonumber(alreadyFoundLegacy) or 0
-        source = "C_Traits(ClassConfig)"
+    -- Resolve active class configID if caller omitted it so class talent points are never miscounted as Legacy Points
+    if not classConfigID and type(C_ClassTalents) == "table" and type(C_ClassTalents.GetActiveConfigID) == "function" then
+        local okCfg, cid = pcall(C_ClassTalents.GetActiveConfigID)
+        if okCfg and type(cid) == "number" and cid > 0 then
+            classConfigID = cid
+        end
     end
 
-    -- 1. Direct & dynamically discovered Legacy API getters
+    -- 1. Direct & dynamically discovered Forever Legacy API getters
     for _, entry in ipairs(DiscoverLegacyGlobals(false)) do
         local ok, val = pcall(entry.fn)
         if ok and type(val) == "number" and val > legacyPts then
@@ -379,17 +471,34 @@ function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
         end
     end
 
-    -- 2. C_Traits Generic / Non-Combat configs explicitly identified as Legacy Tree configs
-    if C_Traits and C_Traits.GetConfigsByType then
+    -- 2. Known WoW: Forever (1.60.1) Legacy Tree IDs via C_Traits.GetConfigIDByTreeID (deduplicated per currency)
+    if type(C_Traits) == "table" and type(C_Traits.GetConfigIDByTreeID) == "function" then
+        local seenLegacyConfigs = {}
+        for _, treeID in ipairs(PNB.FOREVER_LEGACY_TREE_IDS or { 1118, 1187 }) do
+            local okCfg, cfgID = pcall(C_Traits.GetConfigIDByTreeID, treeID)
+            if okCfg and type(cfgID) == "number" and cfgID > 0 and cfgID ~= classConfigID and not seenLegacyConfigs[cfgID] then
+                seenLegacyConfigs[cfgID] = true
+                local _, legSum = SumTraitConfigCurrencies(cfgID, false, true)
+                if legSum > legacyPts then
+                    legacyPts = legSum
+                    source = string.format("C_Traits.LegacyTree(%d/cfg:%d)", treeID, cfgID)
+                end
+            end
+        end
+    end
+
+    -- 3. C_Traits Generic configs (non-combat, non-profession) — treat Generic trait currencies as Legacy Tree points
+    if type(C_Traits) == "table" and type(C_Traits.GetConfigsByType) == "function" then
         local genericType = (Enum and Enum.TraitConfigType and Enum.TraitConfigType.Generic) or 3
         local professionType = (Enum and Enum.TraitConfigType and Enum.TraitConfigType.Profession) or 2
+        local combatType = (Enum and Enum.TraitConfigType and Enum.TraitConfigType.Combat) or 1
         local okList, cfgIDs = pcall(C_Traits.GetConfigsByType, genericType)
         if okList and type(cfgIDs) == "table" then
             for _, cfgID in ipairs(cfgIDs) do
-                if cfgID and cfgID ~= classConfigID then
-                    local _, legSum, cfgInfo = SumTraitConfigCurrencies(cfgID, false)
+                if type(cfgID) == "number" and cfgID > 0 and cfgID ~= classConfigID then
+                    local _, legSum, cfgInfo = SumTraitConfigCurrencies(cfgID, false, true)
                     local cfgType = cfgInfo and cfgInfo.type
-                    if cfgType ~= professionType and legSum > legacyPts then
+                    if cfgType ~= professionType and cfgType ~= combatType and legSum > legacyPts then
                         legacyPts = legSum
                         source = "C_Traits.Generic(" .. tostring(cfgID) .. ")"
                     end
@@ -398,7 +507,7 @@ function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
         end
     end
 
-    -- 3. C_CurrencyInfo list scan for any explicit "Legacy Point" currency
+    -- 4. C_CurrencyInfo list scan for any explicit "Legacy Point" currency
     if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyListSize and C_CurrencyInfo.GetCurrencyListInfo then
         local okSize, listSize = pcall(C_CurrencyInfo.GetCurrencyListSize)
         if okSize and type(listSize) == "number" and listSize > 0 then
@@ -421,26 +530,34 @@ function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
         end
     end
 
-    -- 4. Read-only inspection of WoW Forever Legacy UI frames if loaded (never shows or mutates frames)
+    -- 5. Safe direct read-only inspection of native Forever Legacy UI frames (never walks UIParent or mutates frames)
+    local psf = rawget(_G, "PlayerSpellsFrame")
     local candidateFrames = {
         { name = "LegacyFrame", frame = rawget(_G, "LegacyFrame"), explicitLegacyOnly = false },
         { name = "LegacyTreeFrame", frame = rawget(_G, "LegacyTreeFrame"), explicitLegacyOnly = false },
+        { name = "LegacyTalentFrame", frame = rawget(_G, "LegacyTalentFrame"), explicitLegacyOnly = false },
+        { name = "LegacyProgressionFrame", frame = rawget(_G, "LegacyProgressionFrame"), explicitLegacyOnly = false },
         { name = "PlayerLegacyFrame", frame = rawget(_G, "PlayerLegacyFrame"), explicitLegacyOnly = false },
-        { name = "PlayerSpellsFrame.LegacyFrame", frame = _G.PlayerSpellsFrame and _G.PlayerSpellsFrame.LegacyFrame, explicitLegacyOnly = false },
+        { name = "PlayerSpellsFrame.LegacyFrame", frame = SafeIsUsableFrame(psf) and rawget(psf, "LegacyFrame") or nil, explicitLegacyOnly = false },
+        { name = "PlayerSpellsFrame.LegacyTalentsFrame", frame = SafeIsUsableFrame(psf) and rawget(psf, "LegacyTalentsFrame") or nil, explicitLegacyOnly = false },
         { name = "GenericTraitFrame", frame = rawget(_G, "GenericTraitFrame"), explicitLegacyOnly = true },
+    }
+    local directCounterFields = {
+        "unspentPoints", "PointsRemaining", "UnspentPoints", "UnspentPointsText",
+        "LegacyPointsText", "CurrencyDisplay", "CurrencyFrame", "AvailablePoints",
     }
     for _, cf in ipairs(candidateFrames) do
         local fr = cf.frame
-        if type(fr) == "table" then
+        if SafeIsUsableFrame(fr) then
             local fCfgID = nil
-            if fr.GetConfigID then
+            if type(fr.GetConfigID) == "function" then
                 local okC, cid = pcall(fr.GetConfigID, fr)
                 if okC and type(cid) == "number" and cid > 0 then fCfgID = cid end
             elseif type(fr.configID) == "number" and fr.configID > 0 then
                 fCfgID = fr.configID
             end
             if fCfgID and fCfgID ~= classConfigID then
-                local regSum, legSum = SumTraitConfigCurrencies(fCfgID, false)
+                local regSum, legSum = SumTraitConfigCurrencies(fCfgID, false, not cf.explicitLegacyOnly)
                 local candidate = cf.explicitLegacyOnly and legSum or ((legSum > 0) and legSum or regSum)
                 if candidate > legacyPts then
                     legacyPts = candidate
@@ -448,30 +565,26 @@ function PNB:GetUnspentLegacyPoints(classConfigID, alreadyFoundLegacy)
                 end
             end
             if not cf.explicitLegacyOnly then
-                if fr.GetUnspentPoints then
+                if type(fr.GetUnspentPoints) == "function" then
                     local okU, uPts = pcall(fr.GetUnspentPoints, fr)
                     if okU and type(uPts) == "number" and uPts > legacyPts then
                         legacyPts = uPts
                         source = cf.name .. ":GetUnspentPoints"
                     end
-                elseif type(fr.unspentPoints) == "number" and fr.unspentPoints > legacyPts then
-                    legacyPts = fr.unspentPoints
-                    source = cf.name .. ".unspentPoints"
+                end
+                local cntVal, cntField = ReadDirectCounterField(fr, directCounterFields)
+                if cntVal > legacyPts then
+                    legacyPts = cntVal
+                    source = cf.name .. "." .. tostring(cntField)
                 end
             end
         end
     end
 
-    -- Guard: if a standard 51-point WoW: Forever build is active and Legacy Talented 5/5 bonus points exist,
-    -- never let a matching bonus-point count from an ambiguous source trigger a false Legacy Point nag warning.
-    if std51 and std51.isStandard51 and (std51.legacyShift or 0) > 0 and legacyPts > 0 then
-        local isExplicitLegacyAPI = string.find(source, "C_Legacy", 1, true)
-            or string.find(source, "LegacyFrame", 1, true)
-            or string.find(source, "C_CurrencyInfo", 1, true)
-        if not isExplicitLegacyAPI and legacyPts <= std51.legacyShift then
-            legacyPts = 0
-            source = "suppressed(LegacyTalented_51pt)"
-        end
+    -- Fallback only if explicitly passed from a non-51pt class-config currency
+    if legacyPts == 0 and tonumber(alreadyFoundLegacy) and tonumber(alreadyFoundLegacy) > 0 and not (std51 and std51.isStandard51) then
+        legacyPts = tonumber(alreadyFoundLegacy) or 0
+        source = "C_Traits(ClassConfig)"
     end
 
     return legacyPts, source
@@ -775,6 +888,409 @@ function PNB:TestBanner()
     PNB:ShowBanner(summary, PickRandomRoast(), true)
 end
 
+-- ============================================================
+-- DEDICATED UNSPENT LEGACY POINTS 1-MINUTE TOAST & STATE MACHINE
+-- WoW: Forever (1.60.1 / Interface 16001) — Dual-Theme Parity
+-- ============================================================
+
+local function CancelLegacyTimer()
+    local st = PNB.legacyToastState
+    if type(st) ~= "table" then return end
+    if st.timerHandle and type(st.timerHandle.Cancel) == "function" then
+        pcall(st.timerHandle.Cancel, st.timerHandle)
+    end
+    st.timerHandle = nil
+    st.timerStartedAt = nil
+    st.timerTargetAt = nil
+end
+
+local function ApplyLegacyToastTheme(f, spec)
+    if not SafeIsUsableFrame(f) then return end
+    local isWoW = (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode() == "wow")
+    if f.SetBackdrop then
+        pcall(function()
+            if isWoW then
+                f:SetBackdrop({
+                    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+                    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+                    tile = true, tileSize = 32, edgeSize = 24,
+                    insets = { left = 6, right = 6, top = 6, bottom = 6 },
+                })
+                f:SetBackdropColor(0.08, 0.06, 0.04, 0.96)
+                f:SetBackdropBorderColor(0.95, 0.80, 0.25, 1.0)
+            else
+                f:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    tile = true, tileSize = 16, edgeSize = 14,
+                    insets = { left = 4, right = 4, top = 4, bottom = 4 },
+                })
+                -- IllusoryBias Navy & Gold (#0A192F / #F5A623)
+                f:SetBackdropColor(0.039, 0.098, 0.184, 0.97)
+                f:SetBackdropBorderColor(0.961, 0.651, 0.137, 1.0)
+            end
+        end)
+    end
+    if f.headerBg then
+        if isWoW then
+            SetSolidColor(f.headerBg, 0.18, 0.13, 0.06, 0.94)
+        else
+            SetSolidColor(f.headerBg, 0.06, 0.16, 0.32, 0.95)
+        end
+    end
+    if f.accentRail then
+        if isWoW then
+            SetSolidColor(f.accentRail, 0.95, 0.80, 0.25, 0.90)
+        else
+            SetSolidColor(f.accentRail, 0.961, 0.651, 0.137, 0.96) -- #F5A623
+        end
+    end
+    if f.titleTxt then
+        local fPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+        if isWoW then
+            pcall(f.titleTxt.SetFont, f.titleTxt, fPath, 14, "OUTLINE")
+            f.titleTxt:SetTextColor(1.0, 0.82, 0.0, 1.0)
+        else
+            pcall(f.titleTxt.SetFont, f.titleTxt, fPath, 14, "THICKOUTLINE")
+            f.titleTxt:SetTextColor(0.961, 0.651, 0.137, 1.0) -- #F5A623
+        end
+    end
+    if f.bodyTxt then
+        f.bodyTxt:SetTextColor(0.96, 0.97, 1.0, 1.0)
+    end
+end
+
+function PNB:EnsureLegacyToastFrame()
+    if SafeIsUsableFrame(PNB.legacyToastFrame) then
+        return PNB.legacyToastFrame
+    end
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+    local f = CreateFrame("Frame", "WOWEngineLegacyPointToast", UIParent, template)
+    f:SetSize(468, 128)
+    f:ClearAllPoints()
+    f:SetPoint("TOP", UIParent, "TOP", 0, -108)
+    f:SetFrameStrata("DIALOG")
+    f:SetFrameLevel(185)
+    f:SetAlpha(1)
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+
+    local headerBg = f:CreateTexture(nil, "ARTWORK")
+    headerBg:SetPoint("TOPLEFT", 5, -5)
+    headerBg:SetPoint("TOPRIGHT", -5, -5)
+    headerBg:SetHeight(32)
+    f.headerBg = headerBg
+
+    local accentRail = f:CreateTexture(nil, "OVERLAY")
+    accentRail:SetPoint("TOPLEFT", headerBg, "BOTTOMLEFT", 0, 0)
+    accentRail:SetPoint("TOPRIGHT", headerBg, "BOTTOMRIGHT", 0, 0)
+    accentRail:SetHeight(2)
+    f.accentRail = accentRail
+
+    local icon = f:CreateTexture(nil, "OVERLAY")
+    icon:SetSize(24, 24)
+    icon:SetPoint("LEFT", headerBg, "LEFT", 10, 0)
+    icon:SetTexture("Interface\\Icons\\Achievement_General_StayClassy")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.icon = icon
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetPoint("TOPRIGHT", -3, -3)
+    closeBtn:SetScript("OnClick", function()
+        PNB:DismissLegacyToast(f.isPreview)
+    end)
+    f.closeBtn = closeBtn
+
+    local titleTxt = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    titleTxt:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+    titleTxt:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+    titleTxt:SetJustifyH("LEFT")
+    if titleTxt.SetWordWrap then titleTxt:SetWordWrap(false) end
+    titleTxt:SetText("Legacy Point Available")
+    f.titleTxt = titleTxt
+
+    local bodyTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    bodyTxt:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -46)
+    bodyTxt:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -46)
+    bodyTxt:SetHeight(34)
+    bodyTxt:SetJustifyH("CENTER")
+    bodyTxt:SetJustifyV("MIDDLE")
+    if bodyTxt.SetWordWrap then bodyTxt:SetWordWrap(true) end
+    f.bodyTxt = bodyTxt
+
+    -- Bottom Action Bar: Dismiss | Snooze (30m) | Mute Session | Mute Forever
+    local dismissBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    dismissBtn:SetSize(96, 24)
+    dismissBtn:SetPoint("BOTTOMLEFT", 14, 12)
+    dismissBtn:SetText("Dismiss")
+    dismissBtn:SetScript("OnClick", function()
+        PNB:DismissLegacyToast(f.isPreview)
+    end)
+    f.dismissBtn = dismissBtn
+
+    local snoozeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    snoozeBtn:SetSize(108, 24)
+    snoozeBtn:SetPoint("LEFT", dismissBtn, "RIGHT", 6, 0)
+    snoozeBtn:SetText("Snooze (30m)")
+    snoozeBtn:SetScript("OnClick", function()
+        local st = PNB.legacyToastState
+        if not f.isPreview then
+            st.snoozeUntil = SafeGetWallTime() + (PNB.LEGACY_SNOOZE_SECONDS or 1800)
+            CancelLegacyTimer()
+            NS:Print("|cffffd100Legacy Point toast snoozed for 30 minutes.|r")
+        end
+        f:Hide()
+    end)
+    f.snoozeBtn = snoozeBtn
+
+    local muteSessBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    muteSessBtn:SetSize(112, 24)
+    muteSessBtn:SetPoint("LEFT", snoozeBtn, "RIGHT", 6, 0)
+    muteSessBtn:SetText("This Session")
+    muteSessBtn:SetScript("OnClick", function()
+        if not f.isPreview then
+            PNB.legacyToastState.sessionMuted = true
+            CancelLegacyTimer()
+            NS:Print("|cffffd100Legacy Point toast muted for this session.|r Type |cff00ff00/we nag on|r to re-enable.")
+        end
+        f:Hide()
+    end)
+    f.muteSessBtn = muteSessBtn
+
+    local mutePermBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    mutePermBtn:SetSize(112, 24)
+    mutePermBtn:SetPoint("BOTTOMRIGHT", -14, 12)
+    mutePermBtn:SetText("Mute Forever")
+    mutePermBtn:SetScript("OnClick", function()
+        if not f.isPreview then
+            local db = GetNagDB()
+            db.legacyPermOff = true
+            CancelLegacyTimer()
+            NS:Print("|cffffd100Legacy Point toast muted permanently.|r Type |cff00ff00/we nag on|r anytime to re-enable.")
+        end
+        f:Hide()
+    end)
+    f.mutePermBtn = mutePermBtn
+
+    f:SetScript("OnShow", function(self)
+        self:SetAlpha(1)
+        self:SetFrameStrata("DIALOG")
+        self:SetFrameLevel(185)
+        local curSpec = (NS and NS.Theme and type(NS.Theme.GetCurrent) == "function") and NS.Theme:GetCurrent() or nil
+        ApplyLegacyToastTheme(self, curSpec)
+    end)
+
+    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, {
+            kind = "window",
+            headerBg = headerBg,
+            headerHeight = 32,
+            closeBtn = closeBtn,
+            titleFS = titleTxt,
+            bodyFS = bodyTxt,
+            onThemeChanged = function(frame, _, spec)
+                ApplyLegacyToastTheme(frame, spec)
+            end,
+        })
+    else
+        ApplyLegacyToastTheme(f, nil)
+    end
+
+    if UISpecialFrames then
+        table.insert(UISpecialFrames, "WOWEngineLegacyPointToast")
+    end
+
+    f:Hide()
+    PNB.legacyToastFrame = f
+    return f
+end
+
+function PNB:DismissLegacyToast(isPreview)
+    local st = PNB.legacyToastState
+    local f = PNB.legacyToastFrame
+    if not isPreview and type(st) == "table" then
+        local shownCount = (SafeIsUsableFrame(f) and tonumber(f.displayedCount)) or tonumber(st.lastUnspentCount) or 0
+        if shownCount > (tonumber(st.dismissedForCount) or 0) then
+            st.dismissedForCount = shownCount
+        end
+        CancelLegacyTimer()
+    end
+    if SafeIsUsableFrame(f) then
+        f:Hide()
+    end
+end
+
+function PNB:ShowLegacyToast(unspentCount, sourceLabel, isPreview)
+    local count = tonumber(unspentCount) or 0
+    if count <= 0 and isPreview then
+        count = 1
+    end
+    if count <= 0 then return false end
+
+    local f = PNB:EnsureLegacyToastFrame()
+    f.isPreview = isPreview and true or false
+    f.displayedCount = count
+
+    local plural = (count == 1) and "Point" or "Points"
+    local previewTag = f.isPreview and "  |cff88ccff(Test Preview)|r" or ""
+    if f.titleTxt then
+        f.titleTxt:SetText("Legacy Point Available" .. previewTag)
+    end
+    if f.bodyTxt then
+        f.bodyTxt:SetText(string.format(
+            "You have |cffffd100%d|r unspent Legacy %s ready to apply.",
+            count, plural
+        ))
+    end
+
+    f:SetAlpha(1)
+    f:SetFrameStrata("DIALOG")
+    f:SetFrameLevel(185)
+    local curSpec = (NS and NS.Theme and type(NS.Theme.GetCurrent) == "function") and NS.Theme:GetCurrent() or nil
+    ApplyLegacyToastTheme(f, curSpec)
+    PlayRaidAlertSound()
+    f:Show()
+    f:Raise()
+    return true
+end
+
+function PNB:GetLegacyTimerStatus()
+    local st = PNB.legacyToastState or {}
+    local now = SafeGetTime()
+    if st.timerHandle and type(st.timerTargetAt) == "number" then
+        local rem = math.max(0, math.ceil(st.timerTargetAt - now))
+        return "active", rem
+    end
+    if (tonumber(st.lastUnspentCount) or 0) > 0 and (tonumber(st.dismissedForCount) or 0) >= (tonumber(st.lastUnspentCount) or 0) then
+        return "dismissed", 0
+    end
+    return "idle", 0
+end
+
+-- Exact 60-second C_Timer.NewTimer state machine for unspent Legacy Points:
+--   - Starts a single 60s timer on 0 -> >0, count increase, or login/reload with undismissed unspent points.
+--   - NEVER overwrites/resets an already-running 60s timer on unrelated events.
+--   - Cancels immediately if unspent count drops to 0 or user dismisses.
+--   - Re-arms automatically if currentCount > dismissedForCount.
+function PNB:UpdateLegacyPointTimer(reason)
+    local db = GetNagDB()
+    local st = PNB.legacyToastState
+    if type(st) ~= "table" then
+        PNB.legacyToastState = { lastUnspentCount = 0, dismissedForCount = 0, snoozeUntil = 0, lastSource = "none" }
+        st = PNB.legacyToastState
+    end
+
+    local currentCount, source = PNB:GetUnspentLegacyPoints(nil, 0)
+    currentCount = tonumber(currentCount) or 0
+    st.lastSource = tostring(source or "none")
+    if type(PNB.lastDetectInfo) == "table" then
+        PNB.lastDetectInfo.legacyPts = currentCount
+        PNB.lastDetectInfo.legacySource = st.lastSource
+    end
+
+    -- Case 1: Points dropped to 0 -> cancel timer, reset dismissal state, hide live toast immediately
+    if currentCount <= 0 then
+        CancelLegacyTimer()
+        st.lastUnspentCount = 0
+        st.dismissedForCount = 0
+        local f = PNB.legacyToastFrame
+        if SafeIsUsableFrame(f) and f.IsShown and f:IsShown() and not f.isPreview then
+            f:Hide()
+        end
+        return currentCount, st.lastSource
+    end
+
+    -- Case 2: Points > 0 -> check mute/snooze state
+    local wallNow = SafeGetWallTime()
+    local isMuted = (db.legacyPermOff == true)
+        or (st.sessionMuted == true)
+        or (wallNow < (tonumber(db.legacyMutedUntil) or 0))
+        or (wallNow < (tonumber(st.snoozeUntil) or 0))
+
+    local prevCount = tonumber(st.lastUnspentCount) or 0
+    st.lastUnspentCount = currentCount
+
+    if isMuted then
+        return currentCount, st.lastSource
+    end
+
+    -- If live toast is already visible for an older lower count, refresh its count cleanly
+    local f = PNB.legacyToastFrame
+    local liveToastVisible = SafeIsUsableFrame(f) and f.IsShown and f:IsShown() and not f.isPreview
+    if liveToastVisible then
+        if currentCount ~= (tonumber(f.displayedCount) or 0) then
+            PNB:ShowLegacyToast(currentCount, st.lastSource, false)
+        end
+        return currentCount, st.lastSource
+    end
+
+    -- Only arm if unspent count exceeds any previously dismissed count for this session
+    if currentCount > (tonumber(st.dismissedForCount) or 0) then
+        -- Never overwrite/reset an already-running 60-second timer!
+        if st.timerHandle == nil then
+            local delaySec = tonumber(PNB.NAG_INTERVAL) or 60
+            local now = SafeGetTime()
+            st.timerStartedAt = now
+            st.timerTargetAt = now + delaySec
+
+            local function onTimerFired()
+                st.timerHandle = nil
+                st.timerStartedAt = nil
+                st.timerTargetAt = nil
+
+                -- Re-query live unspent Legacy Points before showing toast
+                local liveCount, liveSource = PNB:GetUnspentLegacyPoints(nil, 0)
+                liveCount = tonumber(liveCount) or 0
+                st.lastUnspentCount = liveCount
+                st.lastSource = tostring(liveSource or "none")
+
+                local curDB = GetNagDB()
+                local curWall = SafeGetWallTime()
+                local mutedNow = (curDB.legacyPermOff == true)
+                    or (st.sessionMuted == true)
+                    or (curWall < (tonumber(curDB.legacyMutedUntil) or 0))
+                    or (curWall < (tonumber(st.snoozeUntil) or 0))
+
+                if liveCount > 0 and liveCount > (tonumber(st.dismissedForCount) or 0) and not mutedNow then
+                    PNB:ShowLegacyToast(liveCount, st.lastSource, false)
+                end
+            end
+
+            if C_Timer and type(C_Timer.NewTimer) == "function" then
+                st.timerHandle = C_Timer.NewTimer(delaySec, onTimerFired)
+            elseif C_Timer and type(C_Timer.After) == "function" then
+                local cancelled = false
+                st.timerHandle = { Cancel = function() cancelled = true end }
+                C_Timer.After(delaySec, function()
+                    if not cancelled then onTimerFired() end
+                end)
+            end
+        end
+    end
+
+    return currentCount, st.lastSource
+end
+
+function PNB:RunLegacyTestCommand()
+    DiscoverLegacyGlobals(true)
+    local count, source = PNB:UpdateLegacyPointTimer("legacytest")
+    local stateStr, remSec = PNB:GetLegacyTimerStatus()
+    local timerDesc = (stateStr == "active")
+        and string.format("|cff00ff88active|r (%ds remaining)", remSec)
+        or ((stateStr == "dismissed") and string.format("|cffffd100dismissed|r (for count %d)", tonumber(PNB.legacyToastState.dismissedForCount) or 0) or "|cffaaaaaaidle|r")
+
+    NS:Print("=== WOWEngine Legacy Points 1-Minute Toast Test ===")
+    NS:Print(string.format("  Detected Unspent Legacy Points: |cffffd100%d|r  (API/Source: |cff00aeff%s|r)", tonumber(count) or 0, tostring(source or "none")))
+    NS:Print(string.format("  60-Second Timer Status: %s", timerDesc))
+    local previewCount = (tonumber(count) or 0) > 0 and tonumber(count) or 1
+    PNB:ShowLegacyToast(previewCount, source, true)
+    NS:Print(string.format("  |cff00ff00Sample Legacy Toast displayed|r (%d point%s — test preview does not alter live dismissal state).", previewCount, previewCount == 1 and "" or "s"))
+end
+
 function PNB:ResetSessionTimers(clearTalent, clearLegacy)
     if type(PNB.session) ~= "table" then
         PNB.session = {}
@@ -794,12 +1310,22 @@ function PNB:ResetSessionTimers(clearTalent, clearLegacy)
     end
 
     if clearLegacy ~= false then
+        CancelLegacyTimer()
+        if type(PNB.legacyToastState) == "table" then
+            PNB.legacyToastState.lastUnspentCount = 0
+            PNB.legacyToastState.dismissedForCount = 0
+            PNB.legacyToastState.sessionMuted = false
+            PNB.legacyToastState.snoozeUntil = 0
+        end
         sess.legacyUnspentSince = nil
         sess.legacyReminded = false
         sess.legacyLastPts = 0
         if type(charState) == "table" then
             charState.legacyFirstUnspentAt = nil
             charState.legacyLastWarnAt = 0
+        end
+        if SafeIsUsableFrame(PNB.legacyToastFrame) and PNB.legacyToastFrame.IsShown and PNB.legacyToastFrame:IsShown() and not PNB.legacyToastFrame.isPreview then
+            pcall(PNB.legacyToastFrame.Hide, PNB.legacyToastFrame)
         end
     end
 
@@ -847,25 +1373,11 @@ function PNB:CheckUnspentPoints()
     sess.talentLastPts = talentPts
     if liveSpent ~= nil then sess.talentLastSpent = liveSpent end
 
-    -- 2. Track Legacy Tree Points independently using monotonic GetTime()
-    local legacyPointSpent = ((tonumber(sess.legacyLastPts) or 0) > 0 and legacyPts < (tonumber(sess.legacyLastPts) or 0))
-    if legacyPts <= 0 then
-        sess.legacyUnspentSince = nil
-        sess.legacyReminded = false
-    elseif legacyPointSpent then
-        sess.legacyUnspentSince = nil
-        sess.legacyReminded = false
-        if PNB.frame and PNB.frame.IsShown and PNB.frame:IsShown() and not PNB.frame.isPreview then
-            pcall(PNB.frame.Hide, PNB.frame)
-        end
-        sess.legacyUnspentSince = now
-    else
-        sess.legacyUnspentSince = sess.legacyUnspentSince or now
-    end
-    sess.legacyLastPts = legacyPts
+    -- 2. Drive the dedicated 60-second Legacy Point Toast state machine cleanly
+    pcall(PNB.UpdateLegacyPointTimer, PNB, "check")
 
-    -- Hide active non-preview banner immediately once both pools reach 0
-    if talentPts <= 0 and legacyPts <= 0 then
+    -- Hide active non-preview talent roast banner immediately once talent pool reaches 0
+    if talentPts <= 0 then
         if PNB.frame and PNB.frame.IsShown and PNB.frame:IsShown() and not PNB.frame.isPreview then
             pcall(PNB.frame.Hide, PNB.frame)
         end
@@ -876,21 +1388,15 @@ function PNB:CheckUnspentPoints()
         return
     end
 
-    -- Trigger cleanly once GetTime() - unspentSince >= 60 and reminder has not yet fired for this unspent-point window
+    -- Trigger cleanly once GetTime() - unspentSince >= 60 for Class Talent Points
     local talentDue = (talentPts > 0)
         and (type(sess.talentUnspentSince) == "number")
         and (not sess.talentReminded)
         and ((now - sess.talentUnspentSince) >= interval)
 
-    local legacyDue = (legacyPts > 0)
-        and (type(sess.legacyUnspentSince) == "number")
-        and (not sess.legacyReminded)
-        and ((now - sess.legacyUnspentSince) >= interval)
-
-    if talentDue or legacyDue then
-        if talentDue then sess.talentReminded = true end
-        if legacyDue then sess.legacyReminded = true end
-        local summary = PNB:FormatPointSummary(talentPts, legacyPts)
+    if talentDue then
+        sess.talentReminded = true
+        local summary = PNB:FormatPointSummary(talentPts, 0)
         local roast = PickRandomRoast()
         local bannerDisabled = (db.bannerPermOff == true) or (wallNow < (tonumber(db.bannerMutedUntil) or 0))
         if not bannerDisabled then
@@ -967,20 +1473,27 @@ function PNB:HandleSlashCommand(arg)
 
     if sub == "test" or sub == "preview" then
         PNB:TestBanner()
+    elseif sub == "legacytest" or sub == "legacy" then
+        PNB:RunLegacyTestCommand()
     elseif sub == "debug" or sub == "diag" or sub == "probe" then
         PNB:PrintDebugDiagnostics()
     elseif sub == "off" or sub == "mute" or sub == "disable" then
         db.bannerPermOff = true
         db.chatMuted = true
+        db.legacyPermOff = true
+        CancelLegacyTimer()
         if PNB.frame then PNB.frame:Hide() end
-        NS:Print("|cffffd100Point Nag Banner AND chat reminders are now completely silenced.|r Type |cff00ff00/he nag on|r anytime to re-enable.")
+        if SafeIsUsableFrame(PNB.legacyToastFrame) then PNB.legacyToastFrame:Hide() end
+        NS:Print("|cffffd100Point Nag Banner, Legacy Toast & chat reminders are now completely silenced.|r Type |cff00ff00/we nag on|r anytime to re-enable.")
     elseif sub == "on" or sub == "enable" or sub == "reset" then
         db.bannerPermOff = false
         db.bannerMutedUntil = 0
         db.chatMuted = false
+        db.legacyPermOff = false
+        db.legacyMutedUntil = 0
         charState.snoozeUntil = 0
         PNB:ResetSessionTimers(true, true)
-        NS:Print("|cff00ff00Point Nag Banner & chat reminders re-enabled!|r (60-second unspent point watchdog active)")
+        NS:Print("|cff00ff00Point Nag Banner, Legacy Point Toast & chat reminders re-enabled!|r (60-second unspent point watchdog active)")
         pcall(function() PNB:CheckUnspentPoints() end)
     else
         pcall(function() PNB:CheckUnspentPoints() end)
@@ -993,18 +1506,21 @@ function PNB:HandleSlashCommand(arg)
             and (" | Snoozed: |cffffd100" .. tostring(math.max(0, (tonumber(charState.snoozeUntil) or 0) - wallNow)) .. "s|r") or ""
         local tPts, lPts = PNB:GetUnspentPoints()
         local dInfo = PNB.lastDetectInfo or {}
+        local legStateStr, legRem = PNB:GetLegacyTimerStatus()
+        local legTimerDesc = (legStateStr == "active")
+            and string.format("active (%ds remaining)", legRem)
+            or ((legStateStr == "dismissed") and ("dismissed (count " .. tostring(PNB.legacyToastState.dismissedForCount or 0) .. ")") or "idle")
         NS:Print(string.format("Point Nag Watchdog (%ds) — Banner: %s | Chat Fallback: %s%s",
             PNB.NAG_INTERVAL, bannerState, chatState, snoozeNote))
         NS:Print(string.format("  Talent/Skill Points: |cffffd100%d|r (%s) — %s",
             tPts, tostring(dInfo.talentSource or "none"),
             FormatPoolTimer(tPts, sess.talentUnspentSince, sess.talentReminded, now, PNB.NAG_INTERVAL)))
         NS:Print(string.format("  Legacy Points: |cffffd100%d|r (%s) — %s",
-            lPts, tostring(dInfo.legacySource or "none"),
-            FormatPoolTimer(lPts, sess.legacyUnspentSince, sess.legacyReminded, now, PNB.NAG_INTERVAL)))
+            lPts, tostring(dInfo.legacySource or "none"), legTimerDesc))
         NS:Print(string.format("  Active Build Bracket: |cff88ccff%s|r | 51/51 Guard: %s",
             tostring(dInfo.std51Bracket or "Lv 10-60"),
             dInfo.std51Complete and "|cff00ff00Active (51/51 Complete)|r" or "|cffaaaaaaLeveling|r"))
-        NS:Print("Usage: |cffffd100/he nag test|r | |cffffd100/he nag debug|r | |cffffd100/he nag off|r | |cffffd100/he nag on|r")
+        NS:Print("Usage: |cffffd100/we legacytest|r | |cffffd100/we nag test|r | |cffffd100/we nag debug|r | |cffffd100/we nag off|r | |cffffd100/we nag on|r")
     end
 end
 
@@ -1013,6 +1529,7 @@ pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_LOGIN")
 pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_LOGOUT")
 pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_ENTERING_WORLD")
 pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_LEVEL_UP")
+pcall(nagFrame.RegisterEvent, nagFrame, "ADDON_LOADED")
 pcall(nagFrame.RegisterEvent, nagFrame, "CHARACTER_POINTS_CHANGED")
 pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_TALENT_UPDATE")
 pcall(nagFrame.RegisterEvent, nagFrame, "ACTIVE_TALENT_GROUP_CHANGED")
@@ -1021,9 +1538,18 @@ pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_TREE_CURRENCY_INFO_UPDATED")
 pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_CONFIG_CREATED")
 pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_CONFIG_LIST_UPDATED")
 pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_NODE_CHANGED")
+pcall(nagFrame.RegisterEvent, nagFrame, "TRAIT_SYSTEM_INTERACTION_STARTED")
 pcall(nagFrame.RegisterEvent, nagFrame, "CURRENCY_DISPLAY_UPDATE")
 pcall(nagFrame.RegisterEvent, nagFrame, "QUEST_TURNED_IN")
 pcall(nagFrame.RegisterEvent, nagFrame, "ACHIEVEMENT_EARNED")
+pcall(nagFrame.RegisterEvent, nagFrame, "PLAYER_XP_UPDATE")
+-- WoW: Forever Legacy-specific event candidates (nil/pcall-safe so unknown event names never throw)
+pcall(nagFrame.RegisterEvent, nagFrame, "LEGACY_POINTS_CHANGED")
+pcall(nagFrame.RegisterEvent, nagFrame, "LEGACY_POINT_GAINED")
+pcall(nagFrame.RegisterEvent, nagFrame, "LEGACY_TALENT_UPDATE")
+pcall(nagFrame.RegisterEvent, nagFrame, "LEGACY_TREE_UPDATED")
+pcall(nagFrame.RegisterEvent, nagFrame, "LEGACY_PROGRESSION_UPDATED")
+pcall(nagFrame.RegisterEvent, nagFrame, "ACCOUNT_LEGACY_UPDATED")
 
 local fallbackElapsed = 0
 local function StopNagTicker()
@@ -1031,6 +1557,11 @@ local function StopNagTicker()
         pcall(PNB.ticker.Cancel, PNB.ticker)
     end
     PNB.ticker = nil
+    if PNB.legacyFallbackTicker and type(PNB.legacyFallbackTicker.Cancel) == "function" then
+        pcall(PNB.legacyFallbackTicker.Cancel, PNB.legacyFallbackTicker)
+    end
+    PNB.legacyFallbackTicker = nil
+    CancelLegacyTimer()
     fallbackElapsed = 0
     if nagFrame and nagFrame.SetScript then
         nagFrame:SetScript("OnUpdate", nil)
@@ -1038,28 +1569,49 @@ local function StopNagTicker()
 end
 
 local function StartNagTicker()
-    if PNB.ticker then return end
     local tickSec = tonumber(PNB.TICK_SECONDS) or 5
-    if C_Timer and type(C_Timer.NewTicker) == "function" then
-        PNB.ticker = C_Timer.NewTicker(tickSec, function()
-            pcall(function() PNB:CheckUnspentPoints() end)
-        end)
-    else
-        fallbackElapsed = 0
-        nagFrame:SetScript("OnUpdate", function(_, elapsed)
-            fallbackElapsed = fallbackElapsed + (tonumber(elapsed) or 0)
-            if fallbackElapsed >= tickSec then
-                fallbackElapsed = 0
+    if not PNB.ticker then
+        if C_Timer and type(C_Timer.NewTicker) == "function" then
+            PNB.ticker = C_Timer.NewTicker(tickSec, function()
+                if InCombatLockdown and InCombatLockdown() then return end
                 pcall(function() PNB:CheckUnspentPoints() end)
-            end
+            end)
+        else
+            fallbackElapsed = 0
+            nagFrame:SetScript("OnUpdate", function(_, elapsed)
+                fallbackElapsed = fallbackElapsed + (tonumber(elapsed) or 0)
+                if fallbackElapsed >= tickSec then
+                    fallbackElapsed = 0
+                    if not (InCombatLockdown and InCombatLockdown()) then
+                        pcall(function() PNB:CheckUnspentPoints() end)
+                    end
+                end
+            end)
+        end
+    end
+    -- Dedicated lightweight 12-second non-combat fallback poll for Legacy Points in case Forever updates silently
+    if not PNB.legacyFallbackTicker and C_Timer and type(C_Timer.NewTicker) == "function" then
+        local legPollSec = tonumber(PNB.LEGACY_FALLBACK_SECONDS) or 12
+        PNB.legacyFallbackTicker = C_Timer.NewTicker(legPollSec, function()
+            if InCombatLockdown and InCombatLockdown() then return end
+            pcall(PNB.UpdateLegacyPointTimer, PNB, "fallback_poll")
         end)
     end
 end
 
-nagFrame:SetScript("OnEvent", function(_, event)
+nagFrame:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_LOGOUT" then
         StopNagTicker()
         pcall(function() PNB:ResetSessionTimers(true, true) end)
+        return
+    elseif event == "ADDON_LOADED" then
+        if type(arg1) == "string" then
+            local low = string.lower(arg1)
+            if string.find(low, "legacy", 1, true) or string.find(low, "talent", 1, true) or string.find(low, "spells", 1, true) then
+                DiscoverLegacyGlobals(true)
+                pcall(PNB.UpdateLegacyPointTimer, PNB, "addon_loaded")
+            end
+        end
         return
     elseif event == "PLAYER_LOGIN" then
         pcall(function() PNB:ResetSessionTimers(true, true) end)
@@ -1067,12 +1619,20 @@ nagFrame:SetScript("OnEvent", function(_, event)
         pcall(function() PNB:CheckUnspentPoints() end)
         if C_Timer and type(C_Timer.After) == "function" then
             C_Timer.After(2.0, function()
+                DiscoverLegacyGlobals(true)
                 pcall(function() PNB:CheckUnspentPoints() end)
             end)
         end
         return
     elseif event == "PLAYER_ENTERING_WORLD" then
         StartNagTicker()
+        pcall(PNB.UpdateLegacyPointTimer, PNB, "entering_world")
+        if C_Timer and type(C_Timer.After) == "function" then
+            C_Timer.After(2.5, function()
+                pcall(PNB.UpdateLegacyPointTimer, PNB, "entering_world_deferred")
+            end)
+        end
+        return
     end
     pcall(function() PNB:CheckUnspentPoints() end)
 end)
