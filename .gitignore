@@ -11,6 +11,8 @@ agent/__pycache__/
 
 # BigWigs packager / local release build output
 .release/
+dist_release/
+curseforge_upload/
 
 # OS & editor temporary/backup files
 .DS_Store
