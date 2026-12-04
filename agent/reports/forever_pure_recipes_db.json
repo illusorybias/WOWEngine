@@ -1,0 +1,166 @@
+{
+  "generated_at_utc": "2026-12-04T15:17:45.610363+00:00",
+  "game_version": "WoW: Forever 1.60.1",
+  "interface": 16001,
+  "unique_recipe_count": 0,
+  "duplicate_recipe_ids": 0,
+  "rejected_non_forever_rows": 0,
+  "location_flagged_recipes": 0,
+  "total_listview_base": 1735,
+  "total_buffered_target": 2235,
+  "per_profession_unique_counts": {
+    "Alchemy": 0,
+    "Blacksmithing": 0,
+    "Cooking": 0,
+    "Enchanting": 0,
+    "Engineering": 0,
+    "First Aid": 0,
+    "Fishing": 0,
+    "Leatherworking": 0,
+    "Mining": 0,
+    "Tailoring": 0
+  },
+  "pagination_plan": {
+    "Alchemy": {
+      "type_id": 6,
+      "base": 138,
+      "buffer": 50,
+      "buffered_target": 188,
+      "tracked_unique_recipes": 0,
+      "slice_offsets": [
+        0,
+        50,
+        100,
+        150
+      ]
+    },
+    "Blacksmithing": {
+      "type_id": 4,
+      "base": 354,
+      "buffer": 50,
+      "buffered_target": 404,
+      "tracked_unique_recipes": 0,
+      "slice_offsets": [
+        0,
+        50,
+        100,
+        150,
+        200,
+        250,
+        300,
+        350,
+        400
+      ]
+    },
+    "Cooking": {
+      "type_id": 5,
+      "base": 117,
+      "buffer": 50,
+      "buffered_target": 167,
+      "tracked_unique_recipes": 0,
+      "slice_offsets": [
+        0,
+        50,
+        100,
+        150
+      ]
+    },
+    "Enchanting": {
+      "type_id": 8,
+      "base": 166,
+      "buffer": 50,
+      "buffered_target": 216,
+      "tracked_unique_recipes": 0,
+      "slice_offsets": [
+        0,
+        50,
+        100,
+        150,
+        200
+      ]
+    },
+    "Engineering": {
+      "type_id": 3,
+      "base": 171,
+      "buffer": 50,
+      "buffered_target": 221,
+      "tracked_unique_recipes": 0,
+      "slice_offsets": [
+        0,
+        50,
+        100,
+        150,
+        200
+      ]
+    },
+    "First Aid": {
+      "type_id": 7,
+      "base": 17,
+      "buffer": 50,
+      "buffered_target": 67,
+      "tracked_unique_recipes": 0,
+      "slice_offsets": [
+        0,
+        50
+      ]
+    },
+    "Fishing": {
+      "type_id": 9,
+      "base": 3,
+      "buffer": 50,
+      "buffered_target": 53,
+      "tracked_unique_recipes": 0,
+      "slice_offsets": [
+        0,
+        50
+      ]
+    },
+    "Leatherworking": {
+      "type_id": 1,
+      "base": 434,
+      "buffer": 50,
+      "buffered_target": 484,
+      "tracked_unique_recipes": 0,
+      "slice_offsets": [
+        0,
+        50,
+        100,
+        150,
+        200,
+        250,
+        300,
+        350,
+        400,
+        450
+      ]
+    },
+    "Mining": {
+      "type_id": 12,
+      "base": 0,
+      "buffer": 50,
+      "buffered_target": 50,
+      "tracked_unique_recipes": 0,
+      "slice_offsets": [
+        0
+      ]
+    },
+    "Tailoring": {
+      "type_id": 2,
+      "base": 335,
+      "buffer": 50,
+      "buffered_target": 385,
+      "tracked_unique_recipes": 0,
+      "slice_offsets": [
+        0,
+        50,
+        100,
+        150,
+        200,
+        250,
+        300,
+        350
+      ]
+    }
+  },
+  "recipes": []
+}
