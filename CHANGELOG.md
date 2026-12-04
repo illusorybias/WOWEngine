@@ -1,3 +1,7 @@
+## 1.60.20 (Full Release)
+- Pure WoW: Forever 1.60.1 (Interface 16001) sync with 907 unique recipes, 0 duplicates, 2 non-Forever rows rejected, 180 zone-verified, 0 unverified zones, and 0 bad coordinate strings (unverified fields remain nil).
+- Preserves Standard WoW and IllusoryBias Navy & Gold themes, zero runtime HTTP calls in Lua, and zero /run or /script macros.
+
 # Changelog
 
 ## v1.60.19 (WoW: Forever 1.60.1 / Interface 16001)
