@@ -1,11 +1,11 @@
 {
-  "generated_at_utc": "2026-12-04T15:44:32.302098+00:00",
+  "generated_at_utc": "2026-12-04T15:48:58.871017+00:00",
   "game_version": "WoW: Forever 1.60.1",
   "interface": 16001,
   "unique_recipe_count": 907,
   "duplicate_recipe_ids": 0,
   "rejected_non_forever_rows": 2,
-  "location_flagged_recipes": 907,
+  "location_flagged_recipes": 727,
   "total_listview_base": 1735,
   "total_buffered_target": 2235,
   "per_profession_unique_counts": {
@@ -181,7 +181,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Westfall Stew"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -210,9 +210,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Fine Leather Boots"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 2407,
@@ -232,7 +230,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: White Leather Jerkin"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -253,7 +251,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Fine Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -282,9 +280,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Dark Leather Tunic"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 2553,
@@ -312,9 +308,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Minor Agility"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 2555,
@@ -342,9 +336,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Swiftness Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 2697,
@@ -364,7 +356,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Goretusk Liver Pie"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -385,7 +377,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Cooked Crab Claw"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -406,7 +398,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Redridge Goulash"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -427,7 +419,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Succulent Pork Ribs"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -448,7 +440,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Seasoned Wolf Kabob"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -477,9 +469,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Runed Copper Breastplate"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 2882,
@@ -499,7 +489,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Silvered Bronze Shoulders"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -528,10 +518,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Deadly Bronze Poniard",
-        "unverified_forever_zone:Wetlands"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 2889,
@@ -551,7 +538,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Beer Basted Boar Ribs"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -580,9 +567,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Minor Magic Resistance Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 3394,
@@ -610,10 +595,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Potion of Poison Cleansing",
-        "unverified_forever_zone:Wetlands"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 3395,
@@ -641,9 +623,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Limited Invulnerability Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 3396,
@@ -671,9 +651,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Lesser Agility"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 3608,
@@ -693,7 +671,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Mighty Iron Hammer"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -722,9 +700,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Copper Chain Vest"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 3610,
@@ -744,7 +720,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Gemmed Copper Gauntlets"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -773,9 +749,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Green Iron Boots"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 3612,
@@ -795,7 +769,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Green Iron Gauntlets"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -816,7 +790,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Crocolisk Steak"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -837,7 +811,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Blood Sausage"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -858,7 +832,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Murloc Fin Soup"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -879,7 +853,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Crocolisk Gumbo"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -900,7 +874,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Curiously Tasty Omelet"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -921,7 +895,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Gooey Spider Cake"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -942,7 +916,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Big Bear Steak"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -963,7 +937,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Hot Lion Chops"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -984,7 +958,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Tasty Lion Steak"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -1005,7 +979,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Soothing Turtle Bisque"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -1026,7 +1000,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Troll's Blood Elixir"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -1047,7 +1021,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Jade Serpentblade"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -1068,7 +1042,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Golden Iron Destroyer"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -1089,7 +1063,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Frost Tiger Blade"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -1118,9 +1092,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Shadow Crescent Axe"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 3870,
@@ -1148,9 +1120,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Green Iron Shoulders"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 3871,
@@ -1170,7 +1140,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Golden Scale Shoulders"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -1191,7 +1161,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Golden Scale Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -1212,7 +1182,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Golden Scale Cuirass"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -1241,9 +1211,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Green Woolen Bag"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4293,
@@ -1263,7 +1231,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Hillman's Leather Vest"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -1284,7 +1252,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Hillman's Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -1305,7 +1273,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Dark Leather Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -1326,7 +1294,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Barbaric Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -1355,9 +1323,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Guardian Belt"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4299,
@@ -1377,7 +1343,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Guardian Armor"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -1398,7 +1364,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Guardian Leather Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -1419,7 +1385,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Barbaric Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -1448,9 +1414,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Red Woolen Boots"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4346,
@@ -1478,10 +1442,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Heavy Woolen Cloak",
-        "unverified_forever_zone:Duskwood"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4347,
@@ -1509,9 +1470,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Reinforced Woolen Shoulders"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4348,
@@ -1539,10 +1498,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Phoenix Gloves",
-        "unverified_forever_zone:Wetlands"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4349,
@@ -1570,10 +1526,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Phoenix Pants",
-        "unverified_forever_zone:Wetlands"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4350,
@@ -1601,10 +1554,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Spider Silk Slippers",
-        "unverified_forever_zone:Ashenvale"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4351,
@@ -1632,9 +1582,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Shadow Hood"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4352,
@@ -1662,9 +1610,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Boots of the Enchanter"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4353,
@@ -1692,9 +1638,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Spider Belt"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4354,
@@ -1722,9 +1666,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Rich Purple Silk Shirt"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4355,
@@ -1752,9 +1694,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Icy Cloak"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4356,
@@ -1782,9 +1722,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Star Belt"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4408,
@@ -1812,9 +1750,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Mechanical Squirrel"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4409,
@@ -1842,10 +1778,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Small Seaforium Charge",
-        "unverified_forever_zone:Wetlands"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4410,
@@ -1873,9 +1806,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Shadow Goggles"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4411,
@@ -1903,9 +1834,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Flame Deflector"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4412,
@@ -1933,9 +1862,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Moonsight Rifle"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4413,
@@ -1963,10 +1890,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Discombobulator Ray",
-        "unverified_forever_zone:Dun Morogh"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4414,
@@ -1986,7 +1910,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Portable Bronze Mortar"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -2015,9 +1939,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Craftsman's Monocle"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 4416,
@@ -2037,7 +1959,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Goblin Land Mine"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -2058,7 +1980,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Large Seaforium Charge"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -2079,7 +2001,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Minor Discolored Healing Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -2100,7 +2022,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Barbecued Buzzard Wing"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2121,7 +2043,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Kodo Hide Bag"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -2142,7 +2064,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Kaldorei Spider Kabob"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2163,7 +2085,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Scorpid Surprise"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2184,7 +2106,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Roasted Kodo Meat"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2205,7 +2127,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Strider Stew"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2226,7 +2148,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Crispy Lizard Tail"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2247,7 +2169,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Lean Venison"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2268,7 +2190,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Iridescent Hammer"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -2289,7 +2211,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Rage Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -2310,7 +2232,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Free Action Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -2331,7 +2253,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Great Rage Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -2352,7 +2274,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Red Linen Bag"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -2373,7 +2295,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Red Woolen Bag"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -2402,10 +2324,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Robes of Arcana",
-        "unverified_forever_zone:Duskwood"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 5774,
@@ -2433,9 +2352,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Green Silk Pack"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 5775,
@@ -2463,9 +2380,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Black Silk Pack"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 5786,
@@ -2485,7 +2400,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Murloc Scale Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -2506,7 +2421,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Murloc Scale Breastplate"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -2527,7 +2442,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Thick Murloc Armor"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -2548,7 +2463,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Murloc Scale Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -2569,7 +2484,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Barbaric Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -2590,7 +2505,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Giant Clam Scorcho"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2619,9 +2534,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Iron Shield Spike"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6045,
@@ -2649,9 +2562,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Iron Counterweight"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6046,
@@ -2679,9 +2590,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Steel Weapon Chain"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6047,
@@ -2701,7 +2610,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Golden Scale Coif"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -2722,7 +2631,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Holy Protection Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -2743,7 +2652,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Shadow Protection Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -2764,7 +2673,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Fire Protection Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -2785,7 +2694,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Frost Protection Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -2806,7 +2715,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Nature Protection Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -2827,7 +2736,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Shadow Oil"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -2848,7 +2757,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Blue Linen Vest"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -2869,7 +2778,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Blue Linen Robe"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -2890,7 +2799,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Blue Overalls"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -2911,7 +2820,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Greater Adept's Robe"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -2932,7 +2841,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Brilliant Smallfish"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2953,7 +2862,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Slitherskin Mackerel"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2974,7 +2883,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Longjaw Mud Snapper"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -2995,7 +2904,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Bristle Whisker Catfish"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -3016,7 +2925,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Chest - Minor Intellect"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -3045,9 +2954,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Minor Spirit"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6346,
@@ -3067,7 +2974,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Chest - Lesser Intellect"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -3096,9 +3003,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Minor Strength"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6348,
@@ -3126,10 +3031,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Minor Beastslayer",
-        "unverified_forever_zone:Stonetalon Mountains"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6349,
@@ -3149,7 +3051,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant 2H Weapon - Lesser Intellect"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -3170,7 +3072,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Rainbow Fin Albacore"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -3191,7 +3093,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Rockscale Cod"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -3212,7 +3114,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Lesser Spirit"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -3241,9 +3143,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Boots - Minor Agility"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6454,
@@ -3271,9 +3171,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Manual: Strong Anti-Venom"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6474,
@@ -3301,9 +3199,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Deviate Scale Cloak"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6475,
@@ -3331,9 +3227,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Deviate Scale Gloves"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6476,
@@ -3361,9 +3255,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Deviate Scale Belt"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6661,
@@ -3391,9 +3283,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Savory Deviate Delight"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6663,
@@ -3421,9 +3311,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Giant Growth"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 6672,
@@ -3443,7 +3331,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Flash Bomb"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -3464,7 +3352,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: EZ-Thro Dynamite"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -3485,7 +3373,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Smoked Bear Meat"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -3506,7 +3394,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Crimson Silk Shoulders"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -3527,7 +3415,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Shoulders"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -3548,7 +3436,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Earthen Silk Belt"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -3569,7 +3457,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Crimson Silk Cloak"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -3590,7 +3478,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Crimson Silk Robe"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -3611,7 +3499,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Silk Cloak"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -3632,7 +3520,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Green Silk Armor"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -3661,9 +3549,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Truefaith Gloves"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 7092,
@@ -3691,9 +3577,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Hands of Darkness"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 7289,
@@ -3721,9 +3605,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Black Whelp Cloak"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 7290,
@@ -3751,10 +3633,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Red Whelp Gloves",
-        "unverified_forever_zone:Wetlands"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 7361,
@@ -3782,9 +3661,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Herbalist's Gloves"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 7362,
@@ -3804,7 +3681,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Earthen Leather Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -3825,7 +3702,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pilferer's Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -3846,7 +3723,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Heavy Earthen Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -3867,7 +3744,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Dusky Leather Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -3896,9 +3773,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Green Whelp Armor"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 7451,
@@ -3918,7 +3793,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Green Whelp Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -3939,7 +3814,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Dusky Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -3968,9 +3843,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Swift Boots"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 7560,
@@ -3990,7 +3863,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Gnomish Universal Remote"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -4019,9 +3892,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Goblin Jumper Cables"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 7613,
@@ -4041,7 +3912,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Green Leather Armor"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4062,7 +3933,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Heavy Mithril Pants"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4091,9 +3962,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Mithril Shield Spike"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 7978,
@@ -4113,7 +3982,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Barbaric Iron Shoulders"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4134,7 +4003,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Barbaric Iron Breastplate"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4155,7 +4024,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Barbaric Iron Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4176,7 +4045,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Barbaric Iron Boots"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4197,7 +4066,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Barbaric Iron Gloves"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4218,7 +4087,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Mithril Spurs"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4247,9 +4116,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Heavy Mithril Helm"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 7991,
@@ -4269,7 +4136,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Mithril Plate Shoulders"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4290,7 +4157,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Blue Glittering Axe"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4311,7 +4178,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Dazzling Mithril Rapier"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4332,7 +4199,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Mithril Plate Bracers"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -4361,9 +4228,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Comfortable Leather Hat"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 8385,
@@ -4383,7 +4248,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Turtle Scale Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4412,9 +4277,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Big Voodoo Robe"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 8387,
@@ -4442,9 +4305,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Big Voodoo Mask"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 8388,
@@ -4464,7 +4325,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Nightscape Cloak"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4485,7 +4346,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Big Voodoo Pants"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4506,7 +4367,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Big Voodoo Cloak"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4527,7 +4388,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Tough Scorpid Breastplate"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4548,7 +4409,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Tough Scorpid Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4569,7 +4430,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Tough Scorpid Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4590,7 +4451,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Tough Scorpid Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4611,7 +4472,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Tough Scorpid Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4632,7 +4493,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Tough Scorpid Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4653,7 +4514,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Tough Scorpid Helm"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4674,7 +4535,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wild Leather Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4695,7 +4556,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wild Leather Vest"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4716,7 +4577,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wild Leather Helmet"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4737,7 +4598,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wild Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4758,7 +4619,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wild Leather Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4779,7 +4640,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wild Leather Cloak"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4800,7 +4661,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Nightscape Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -4829,9 +4690,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Magic Resistance Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 9294,
@@ -4859,9 +4718,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Wildvine Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 9295,
@@ -4889,9 +4746,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Invisibility Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 9296,
@@ -4919,9 +4774,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Gift of Arthas"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 9297,
@@ -4949,9 +4802,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Draught of Dream Vision"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 9298,
@@ -4979,9 +4830,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Giants"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 9300,
@@ -5001,7 +4850,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Potion of Demon Slaying"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -5022,7 +4871,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Shadow Power"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -5043,7 +4892,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Ghost Dye"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -5064,7 +4913,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Philosopher's Stone"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -5085,7 +4934,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Transmute Iron to Gold"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -5106,7 +4955,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Transmute Mithril to Truesilver"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -5135,9 +4984,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Red Mageweave Vest"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10301,
@@ -5165,9 +5012,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: White Bandit Mask"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10302,
@@ -5195,9 +5040,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Red Mageweave Pants"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10311,
@@ -5217,7 +5060,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Orange Martial Shirt"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -5246,9 +5089,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Red Mageweave Gloves"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10314,
@@ -5268,7 +5109,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Lavender Mageweave Shirt"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -5297,9 +5138,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Red Mageweave Shoulders"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10317,
@@ -5319,7 +5158,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pink Mageweave Shirt"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -5348,9 +5187,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Admiral's Hat"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10320,
@@ -5378,9 +5215,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Red Mageweave Headband"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10321,
@@ -5400,7 +5235,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Tuxedo Shirt"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -5421,7 +5256,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Tuxedo Pants"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -5442,7 +5277,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: White Wedding Dress"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -5463,7 +5298,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Tuxedo Jacket"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -5484,7 +5319,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Silvered Bronze Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -5513,9 +5348,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Bright-Eye Goggles"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10602,
@@ -5535,7 +5368,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Deadly Scope"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -5564,9 +5397,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Catseye Ultra Goggles"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10604,
@@ -5586,7 +5417,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Mithril Heavy-bore Rifle"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -5607,7 +5438,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Spellpower Goggles Xtreme"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -5636,9 +5467,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Parachute Cloak"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10607,
@@ -5658,7 +5487,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Deepdive Helmet"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -5687,9 +5516,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Sniper Scope"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 10609,
@@ -5709,7 +5536,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Mithril Mechanical Dragonling"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -5730,7 +5557,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Solid Iron Maul"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -5751,7 +5578,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant 2H Weapon - Lesser Spirit"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -5772,7 +5599,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Cloak - Minor Agility"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -5793,7 +5620,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Shield - Lesser Protection"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -5814,7 +5641,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Cloak - Lesser Shadow Resistance"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -5835,7 +5662,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Lesser Strength"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -5864,9 +5691,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Mining"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11151,
@@ -5894,9 +5719,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Herbalism"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11152,
@@ -5916,7 +5739,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Fishing"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -5937,7 +5760,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Lesser Deflection"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -5958,7 +5781,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Lesser Beastslayer"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -5979,7 +5802,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Lesser Elemental Slayer"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -6008,9 +5831,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Skinning"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11167,
@@ -6030,7 +5851,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Boots - Lesser Spirit"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -6051,7 +5872,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Shield - Lesser Block"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -6080,9 +5901,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Shield - Stamina"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11203,
@@ -6110,9 +5929,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Advanced Mining"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11204,
@@ -6132,7 +5949,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Greater Spirit"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -6161,9 +5978,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Advanced Herbalism"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11206,
@@ -6191,9 +6006,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Cloak - Lesser Agility"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11207,
@@ -6221,9 +6034,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Fiery Weapon"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11208,
@@ -6251,9 +6062,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Demonslaying"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11223,
@@ -6273,7 +6082,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Deflection"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -6294,7 +6103,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Shield - Frost Resistance"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -6323,9 +6132,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Greater Stamina"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11226,
@@ -6353,9 +6160,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Riding Skill"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 11610,
@@ -6375,7 +6180,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Dark Iron Pulverizer"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6404,9 +6209,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Smoking Heart of the Mountain"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12164,
@@ -6426,7 +6229,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Massive Iron Axe"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6447,7 +6250,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Crispy Bat Wing"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -6468,7 +6271,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Lean Wolf Steak"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -6489,7 +6292,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Roast Raptor"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -6510,7 +6313,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Hot Wolf Ribs"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -6531,7 +6334,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Jungle Stew"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -6552,7 +6355,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Carrion Surprise"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -6573,7 +6376,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Mystery Stew"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -6594,7 +6397,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Heavy Kodo Stew"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -6623,9 +6426,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Thorium Armor"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12683,
@@ -6645,7 +6446,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Thorium Belt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6666,7 +6467,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Thorium Bracers"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6687,7 +6488,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Radiant Belt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6708,7 +6509,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Imperial Plate Shoulders"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6729,7 +6530,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Imperial Plate Belt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6758,9 +6559,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Radiant Breastplate"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12690,
@@ -6780,7 +6579,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Imperial Plate Bracers"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6801,7 +6600,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wildthorn Mail"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -6830,9 +6629,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Thorium Shield Spike"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12693,
@@ -6852,7 +6649,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Thorium Boots"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6873,7 +6670,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Thorium Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6902,9 +6699,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Radiant Gloves"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12697,
@@ -6924,7 +6719,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Radiant Boots"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6945,7 +6740,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Fiery Plate Gauntlets"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6966,7 +6761,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Imperial Plate Boots"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -6987,7 +6782,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Imperial Plate Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7008,7 +6803,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Radiant Circlet"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7029,7 +6824,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Storm Gauntlets"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -7050,7 +6845,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Thorium Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7071,7 +6866,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Imperial Plate Chest"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7092,7 +6887,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Runic Plate Shoulders"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7113,7 +6908,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Runic Plate Boots"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7142,9 +6937,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Whitesoul Helm"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12713,
@@ -7164,7 +6957,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Radiant Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7185,7 +6978,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Runic Plate Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7206,7 +6999,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Imperial Plate Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7235,9 +7028,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Helm of the Great Chief"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12717,
@@ -7265,9 +7056,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Lionheart Helm"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12718,
@@ -7287,7 +7076,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Runic Breastplate"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7308,7 +7097,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Runic Plate Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7337,9 +7126,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Stronghold Gauntlets"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12725,
@@ -7359,7 +7146,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Enchanted Thorium Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7380,7 +7167,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Enchanted Thorium Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7401,7 +7188,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Enchanted Thorium Breastplate"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7430,9 +7217,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Invulnerable Mail"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12821,
@@ -7460,9 +7245,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Dawn's Edge"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12823,
@@ -7482,7 +7265,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Huge Thorium Battleaxe"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7503,7 +7286,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Enchanted Battlehammer"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7524,7 +7307,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Blazing Rapier"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7545,7 +7328,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Serenity"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7566,7 +7349,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Volcanic Hammer"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7587,7 +7370,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Corruption"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7608,7 +7391,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Hammer of the Titans"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7629,7 +7412,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Arcanite Champion"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7658,9 +7441,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Annihilator"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12836,
@@ -7688,9 +7469,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Frostguard"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12837,
@@ -7710,7 +7489,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Masterwork Stormhammer"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -7739,9 +7518,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Arcanite Reaper"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12839,
@@ -7769,9 +7546,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Heartseeker"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 12958,
@@ -7791,7 +7566,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Transmute Arcanite"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -7812,7 +7587,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Raptor Hide Harness"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -7833,7 +7608,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Raptor Hide Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -7854,7 +7629,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Superior Mana Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -7875,7 +7650,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Superior Defense"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -7904,9 +7679,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of the Sages"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13481,
@@ -7926,7 +7699,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Brute Force"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -7947,7 +7720,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Transmute Air to Fire"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -7968,7 +7741,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Transmute Earth to Water"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -7989,7 +7762,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Transmute Water to Air"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -8018,9 +7791,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Transmute Undeath to Water"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13487,
@@ -8048,9 +7819,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Transmute Water to Undeath"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13488,
@@ -8078,9 +7847,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Transmute Life to Earth"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13489,
@@ -8108,9 +7875,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Transmute Earth to Life"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13490,
@@ -8138,9 +7903,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Greater Stoneshield Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13491,
@@ -8168,9 +7931,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of the Mongoose"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13492,
@@ -8198,9 +7959,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Purification Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13493,
@@ -8228,9 +7987,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Greater Arcane Elixir"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13494,
@@ -8258,9 +8015,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Greater Fire Protection Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13495,
@@ -8288,9 +8043,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Greater Frost Protection Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13496,
@@ -8318,9 +8071,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Greater Nature Protection Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13497,
@@ -8348,9 +8099,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Greater Arcane Protection Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13499,
@@ -8378,9 +8127,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Greater Shadow Protection Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13500,
@@ -8408,9 +8155,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Greater Holy Protection Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13501,
@@ -8438,9 +8183,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Major Mana Potion"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13517,
@@ -8460,7 +8203,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Alchemist's Stone"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -8481,7 +8224,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Flask of Petrification"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -8502,7 +8245,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Flask of the Titans"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -8523,7 +8266,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Flask of Distilled Wisdom"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -8544,7 +8287,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Flask of Supreme Power"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -8573,9 +8316,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Flask of Chromatic Resistance"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 13939,
@@ -8595,7 +8336,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Spotted Yellowtail"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -8616,7 +8357,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Cooked Glossy Mightfish"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -8637,7 +8378,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Filet of Redgill"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -8658,7 +8399,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Grilled Squid"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -8679,7 +8420,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Hot Smoked Bass"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -8700,7 +8441,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Nightfin Soup"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -8721,7 +8462,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Poached Sunscale Salmon"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -8742,7 +8483,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Lobster Stew"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -8763,7 +8504,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Mightfish Steak"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -8784,7 +8525,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Baked Salmon"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -8805,7 +8546,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Frostweave Tunic"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -8826,7 +8567,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runecloth Bag"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -8847,7 +8588,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runecloth Robe"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -8868,7 +8609,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runecloth Tunic"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -8889,7 +8630,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runecloth Cloak"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -8918,9 +8659,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Ghostweave Belt"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14474,
@@ -8940,7 +8679,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Frostweave Gloves"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -8961,7 +8700,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cindercloth Gloves"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -8990,9 +8729,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Brightcloth Robe"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14480,
@@ -9012,7 +8749,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Ghostweave Vest"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -9033,7 +8770,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runecloth Gloves"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -9054,7 +8791,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cindercloth Cloak"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -9075,7 +8812,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Felcloth Pants"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -9104,9 +8841,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Brightcloth Cloak"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14485,
@@ -9134,9 +8869,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Wizardweave Leggings"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14486,
@@ -9156,7 +8889,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloak of Fire"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -9177,7 +8910,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runecloth Boots"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -9198,7 +8931,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cindercloth Pants"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -9227,9 +8960,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Felcloth Boots"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14494,
@@ -9249,7 +8980,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Brightcloth Pants"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -9278,9 +9009,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Felcloth Hood"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14498,
@@ -9300,7 +9029,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runecloth Headband"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -9329,9 +9058,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Mooncloth Bag"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14500,
@@ -9359,9 +9086,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Wizardweave Robe"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14501,
@@ -9389,9 +9114,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Mooncloth Vest"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14504,
@@ -9411,7 +9134,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runecloth Shoulders"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -9440,9 +9163,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Wizardweave Turban"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14506,
@@ -9470,9 +9191,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Felcloth Robe"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14507,
@@ -9500,9 +9219,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Mooncloth Shoulders"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14508,
@@ -9530,9 +9247,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Felcloth Shoulders"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14509,
@@ -9560,9 +9275,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Mooncloth Circlet"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14510,
@@ -9590,9 +9303,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Bottomless Bag"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14511,
@@ -9620,9 +9331,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Gloves of Spell Mastery"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14512,
@@ -9650,9 +9359,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Truefaith Vestments"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14513,
@@ -9680,9 +9387,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Robe of the Archmage"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14514,
@@ -9710,9 +9415,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Robe of the Void"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 14634,
@@ -9732,7 +9435,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Frost Oil"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -9753,7 +9456,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Minor Recombobulator"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -9774,7 +9477,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Heavy Scorpid Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -9795,7 +9498,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wicked Leather Gauntlets"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -9824,9 +9527,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Green Dragonscale Breastplate"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 15727,
@@ -9846,7 +9547,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Heavy Scorpid Vest"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -9867,7 +9568,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wicked Leather Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -9888,7 +9589,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Chimeric Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -9909,7 +9610,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Red Dragonscale Breastplate"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -9930,7 +9631,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runic Leather Gauntlets"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -9951,7 +9652,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Volcanic Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -9972,7 +9673,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Green Dragonscale Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -9993,7 +9694,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Living Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10014,7 +9715,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Ironfeather Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10035,7 +9736,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Chimeric Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10056,7 +9757,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Heavy Scorpid Gauntlets"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10077,7 +9778,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runic Leather Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10098,7 +9799,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Frostsaber Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10127,9 +9828,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Stormshroud Pants"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 15742,
@@ -10149,7 +9848,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Warbear Harness"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10170,7 +9869,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Heavy Scorpid Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10191,7 +9890,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wicked Leather Headband"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10212,7 +9911,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runic Leather Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10233,7 +9932,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Chimeric Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10254,7 +9953,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Frostsaber Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10275,7 +9974,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Heavy Scorpid Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10296,7 +9995,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Volcanic Breastplate"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10317,7 +10016,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Blue Dragonscale Breastplate"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10338,7 +10037,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Living Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10367,9 +10066,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Stormshroud Armor"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 15755,
@@ -10389,7 +10086,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Chimeric Vest"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10410,7 +10107,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runic Leather Headband"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10431,7 +10128,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wicked Leather Pants"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10452,7 +10149,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Devilsaur Gauntlets"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10481,9 +10178,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Black Dragonscale Breastplate"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 15760,
@@ -10503,7 +10198,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Ironfeather Breastplate"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10524,7 +10219,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Frostsaber Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10545,7 +10240,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Heavy Scorpid Helm"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10566,7 +10261,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Blue Dragonscale Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10595,9 +10290,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Stormshroud Shoulders"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 15765,
@@ -10617,7 +10310,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runic Leather Pants"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10638,7 +10331,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wicked Leather Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10667,9 +10360,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Black Dragonscale Shoulders"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 15771,
@@ -10689,7 +10380,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Living Breastplate"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10710,7 +10401,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Devilsaur Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10731,7 +10422,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wicked Leather Armor"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10752,7 +10443,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Heavy Scorpid Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10773,7 +10464,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Volcanic Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10794,7 +10485,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runic Leather Armor"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10815,7 +10506,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runic Leather Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10836,7 +10527,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Frostsaber Tunic"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -10865,9 +10556,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Black Dragonscale Leggings"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16041,
@@ -10887,7 +10576,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Thorium Grenade"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -10908,7 +10597,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Thorium Widget"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -10929,7 +10618,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Thorium Rifle"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -10958,9 +10647,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Lifelike Mechanical Toad"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16045,
@@ -10988,9 +10675,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Spellpower Goggles Xtreme Plus"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16046,
@@ -11010,7 +10695,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Masterwork Target Dummy"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -11031,7 +10716,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Thorium Tube"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -11052,7 +10737,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Dark Iron Rifle"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -11081,9 +10766,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Dark Iron Bomb"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16050,
@@ -11103,7 +10786,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Delicate Arcanite Converter"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -11132,9 +10815,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Thorium Shells"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16052,
@@ -11154,7 +10835,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Voice Amplification Modulator"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -11175,7 +10856,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Master Engineer's Goggles"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -11204,9 +10885,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Arcanite Dragonling"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16055,
@@ -11234,9 +10913,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Arcane Bomb"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16056,
@@ -11256,7 +10933,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Flawless Arcanite Rifle"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -11277,7 +10954,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Expert Fishing - The Bass and You"
+        "missing_verified_zone:Fishing"
       ]
     },
     {
@@ -11298,7 +10975,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Expert First Aid - Under Wraps"
+        "missing_verified_zone:First Aid"
       ]
     },
     {
@@ -11319,7 +10996,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Monster Omelet"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -11340,7 +11017,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Manual: Heavy Silk Bandage"
+        "missing_verified_zone:First Aid"
       ]
     },
     {
@@ -11361,7 +11038,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Manual: Mageweave Bandage"
+        "missing_verified_zone:First Aid"
       ]
     },
     {
@@ -11382,7 +11059,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Greater Intellect"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11403,7 +11080,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Boots - Greater Stamina"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11424,7 +11101,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Cloak - Greater Resistance"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11445,7 +11122,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Shield - Greater Stamina"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11466,7 +11143,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Superior Spirit"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11495,9 +11172,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Greater Agility"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16220,
@@ -11517,7 +11192,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Boots - Spirit"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11538,7 +11213,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Chest - Major Stamina"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11559,7 +11234,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Shield - Superior Spirit"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11588,9 +11263,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Icy Chill"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16224,
@@ -11610,7 +11283,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Cloak - Superior Defense"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11631,7 +11304,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Chest - Major Intellect"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11652,7 +11325,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Runed Arcanite Rod"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11681,9 +11354,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Greater Strength"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16245,
@@ -11711,9 +11382,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Boots - Greater Agility"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16246,
@@ -11741,9 +11410,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Superior Strength"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16247,
@@ -11763,7 +11430,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant 2H Weapon - Superior Impact"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11792,9 +11459,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Unholy Weapon"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16249,
@@ -11814,7 +11479,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant 2H Weapon - Major Intellect"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11835,7 +11500,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Superior Striking"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11856,7 +11521,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Superior Stamina"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11885,9 +11550,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Crusader"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16253,
@@ -11915,9 +11578,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Chest - Greater Stats"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16254,
@@ -11945,9 +11606,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Lifestealing"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 16255,
@@ -11967,7 +11626,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant 2H Weapon - Major Spirit"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -11988,7 +11647,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Undermine Clam Chowder"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -12009,7 +11668,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Fiery Chain Girdle"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -12030,7 +11689,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Dark Iron Bracers"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -12051,7 +11710,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Dark Iron Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -12072,7 +11731,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Dark Iron Reaver"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -12093,7 +11752,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Mithril Head Trout"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -12114,7 +11773,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Frost Power"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -12135,7 +11794,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Tender Wolf Steak"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -12156,7 +11815,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shadowskin Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -12177,7 +11836,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Core Armor Kit"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -12206,9 +11865,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Spell Power"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 18260,
@@ -12236,9 +11893,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Healing Power"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 18290,
@@ -12266,9 +11921,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Biznicks 247x128 Accurascope"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 18291,
@@ -12296,9 +11949,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Force Reactive Disk"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 18292,
@@ -12326,9 +11977,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Schematic: Core Marksman Rifle"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 18487,
@@ -12348,7 +11997,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mooncloth Robe"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -12369,7 +12018,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Girdle of Insight"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -12390,7 +12039,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mongoose Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -12411,7 +12060,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Swift Flight Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -12440,9 +12089,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Chromatic Cloak"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 18518,
@@ -12470,9 +12117,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Hide of the Wild"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 18519,
@@ -12500,9 +12145,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Pattern: Shifting Cloak"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 18647,
@@ -12522,7 +12165,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Red Firework"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -12543,7 +12186,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Green Firework"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -12564,7 +12207,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Blue Firework"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -12585,7 +12228,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Heavy Leather Ball"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -12606,7 +12249,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Snake Burst Firework"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -12627,7 +12270,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Argent Boots"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -12648,7 +12291,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Powerful Anti-Venom"
+        "missing_verified_zone:First Aid"
       ]
     },
     {
@@ -12669,7 +12312,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Agility"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -12690,7 +12333,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Mana Regeneration"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -12711,7 +12354,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Mighty Spirit"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -12732,7 +12375,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Mighty Intellect"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -12753,7 +12396,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Bloodvine Vest"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -12774,7 +12417,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Heavy Crocolisk Stew"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -12795,7 +12438,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Minor Mana Oil"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -12816,7 +12459,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Lesser Wizard Oil"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -12837,7 +12480,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Minor Wizard Oil"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -12858,7 +12501,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Dirge's Kickin' Chimaerok Chops"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -12879,7 +12522,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Smoked Sagefish"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -12900,7 +12543,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Sagefish Delight"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -12929,9 +12572,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Holy Power"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 22307,
@@ -12951,7 +12592,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Enchanted Mageweave Pouch"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -12980,9 +12621,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Titanic Leggings"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 22389,
@@ -13010,9 +12649,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Sageblade"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 22390,
@@ -13040,9 +12677,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Plans: Persuader"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 22392,
@@ -13062,7 +12697,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant 2H Weapon - Agility"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13083,7 +12718,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Sylvan Crown"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -13104,7 +12739,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Mystic Mushroom"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13125,7 +12760,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Tenets of the Silver Hand"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13146,7 +12781,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Polished Driftwood Icon"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13167,7 +12802,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Insight"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13188,7 +12823,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Recovery"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13209,7 +12844,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Weapon - Revelation"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13230,7 +12865,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Glimmering Staff"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13251,7 +12886,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Soulstaff"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13272,7 +12907,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Orb of Mystic Insight"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13293,7 +12928,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Orb of Souls"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13314,7 +12949,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Libram of Invocation"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13335,7 +12970,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Totem of Ancestral Protection"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13356,7 +12991,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Necklace - Strength"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13377,7 +13012,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Necklace - Spell Power"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13398,7 +13033,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Necklace - Healing Power"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13419,7 +13054,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Necklace - Agility"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13440,7 +13075,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Necklace - Deflection"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13461,7 +13096,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Radiant Staff"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13482,7 +13117,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Dreamstaff"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13503,7 +13138,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Truesilver Conduit"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13524,7 +13159,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Twisting Essence Jar"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13545,7 +13180,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Chest - Absorption"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13566,7 +13201,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant 2H Weapon - Mighty Spell Power"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13587,7 +13222,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant 2H Weapon - Mighty Healing Power"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13608,7 +13243,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Idol of the Dream"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13629,7 +13264,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Libram of Holy Alacrity"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13650,7 +13285,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Totem of Thunder"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13671,7 +13306,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Arcane Power"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13692,7 +13327,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Natural Power"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13713,7 +13348,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Holy Power"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13734,7 +13369,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Brilliant Wand"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13755,7 +13390,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Superior Intellect"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13776,7 +13411,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Superior Deflection"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -13797,7 +13432,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Venomous Smoothie"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -13818,7 +13453,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Slimy Smoothie"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -13839,7 +13474,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Mrrggl Smrrthle"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -13860,7 +13495,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Calcified Smoothie"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -13881,7 +13516,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Spicy Smoothie"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -13902,7 +13537,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Wicked Smoothie"
+        "missing_verified_zone:Cooking"
       ]
     },
     {
@@ -13931,9 +13566,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Tasty Raptor Bites"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 250188,
@@ -13961,9 +13594,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Breakfast Omelette"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 250189,
@@ -13991,9 +13622,7 @@
           "game_version": "WoW: Forever 1.60.1"
         }
       ],
-      "location_issues": [
-        "missing_zone:vendor:Recipe: Clam Linguine"
-      ]
+      "location_issues": []
     },
     {
       "item_id": 250364,
@@ -14013,7 +13642,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Cunning"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14034,7 +13663,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of the Phalanx"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14055,7 +13684,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Lesser Cleric's Elixir"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14076,7 +13705,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Greater Cleric's Elixir"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14097,7 +13726,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Greater Fortitude"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14118,7 +13747,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Wicked Regeneration"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14139,7 +13768,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of the Owl"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14160,7 +13789,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Sages"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14181,7 +13810,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Lesser Mageblood Elixir"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14202,7 +13831,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Greater Mageblood Elixir"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14223,7 +13852,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Lesser Arcane Elixir"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14244,7 +13873,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Nature Power"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14265,7 +13894,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Lesser Spirit"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14286,7 +13915,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Greater Spirit"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14307,7 +13936,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of the Whale"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14328,7 +13957,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Ferocity"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14349,7 +13978,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of the Grizzly"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14370,7 +13999,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Elixir of Lesser Intellect"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14391,7 +14020,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Spellblasting Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14412,7 +14041,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Major Spellblasting Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14433,7 +14062,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Frenzy Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14454,7 +14083,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Major Frenzy Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14475,7 +14104,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Mender's Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14496,7 +14125,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Major Mender's Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14517,7 +14146,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Potion of Venomous Blood"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14538,7 +14167,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Caustic Smog Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14559,7 +14188,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Dragonfire Potion"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14580,7 +14209,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Recipe: Potion of Elemental Purging"
+        "missing_verified_zone:Alchemy"
       ]
     },
     {
@@ -14601,7 +14230,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Veteran's Boots"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14622,7 +14251,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Guard's Boots"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14643,7 +14272,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Protector's Boots"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14664,7 +14293,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Acolyte's Boots"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14685,7 +14314,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Crusader's Boots"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14706,7 +14335,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Veteran's Gloves"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14727,7 +14356,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Guard's Gloves"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14748,7 +14377,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Protector's Gloves"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14769,7 +14398,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Acolyte's Gloves"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14790,7 +14419,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Crusader's Gloves"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14811,7 +14440,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Veteran's Chain Belt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14832,7 +14461,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Guard's Chain Belt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14853,7 +14482,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Protector's Chain Belt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14874,7 +14503,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Acolyte's Chain Belt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14895,7 +14524,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Crusader's Chain Belt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14916,7 +14545,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Veteran's Silvered Chain Shirt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14937,7 +14566,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Guard's Silvered Chain Shirt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14958,7 +14587,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Protector's Silvered Chain Shirt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -14979,7 +14608,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Acolyte's Silvered Chain Shirt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15000,7 +14629,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Crusader's Silvered Chain Shirt"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15021,7 +14650,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Veteran's Silvered Chain Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15042,7 +14671,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Guard's Silvered Chain Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15063,7 +14692,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Protector's Silvered Chain Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15084,7 +14713,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Acolyte's Silvered Chain Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15105,7 +14734,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Crusader's Silvered Chain Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15126,7 +14755,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Veteran's Silvered Chain Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15147,7 +14776,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Guard's Silvered Chain Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15168,7 +14797,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Protector's Silvered Chain Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15189,7 +14818,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Acolyte's Silvered Chain Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15210,7 +14839,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Crusader's Silvered Chain Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15231,7 +14860,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Officer's Sabatons"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15252,7 +14881,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Sentinel's Sabatons"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15273,7 +14902,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Warder's Sabatons"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15294,7 +14923,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Prefect's Sabatons"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15315,7 +14944,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Justicar's Sabatons"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15336,7 +14965,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Officer's Gauntlet"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15357,7 +14986,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Sentinel's Gauntlet"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15378,7 +15007,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Warder's Gauntlet"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15399,7 +15028,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Prefect's Gauntlet"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15420,7 +15049,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Justicar's Gauntlet"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15441,7 +15070,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Officer's Waistguard"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15462,7 +15091,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Sentinel's Waistguard"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15483,7 +15112,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Warder's Waistguard"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15504,7 +15133,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Prefect's Waistguard"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15525,7 +15154,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Justicar's Waistguard"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15546,7 +15175,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Officer's Pauldrons"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15567,7 +15196,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Sentinel's Pauldrons"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15588,7 +15217,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Warder's Pauldrons"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15609,7 +15238,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Prefect's Pauldrons"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15630,7 +15259,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Justicar's Pauldrons"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15651,7 +15280,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Officer's Wristguard"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15672,7 +15301,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Sentinel's Wristguard"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15693,7 +15322,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Warder's Wristguard"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15714,7 +15343,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Prefect's Wristguard"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15735,7 +15364,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Justicar's Wristguards"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15756,7 +15385,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Enriched Thorium Breastplate"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15777,7 +15406,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Enriched Thorium Leggings"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15798,7 +15427,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Enriched Thorium Helm"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15819,7 +15448,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Thorium Greatmace"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15840,7 +15469,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Thorium Cestus"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15861,7 +15490,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Legionite Glaive"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -15882,7 +15511,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Brawler's Leather Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -15903,7 +15532,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Trapper's Leather Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -15924,7 +15553,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Defender's Leather Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -15945,7 +15574,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Totemic Leather Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -15966,7 +15595,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stormrider's Leather Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -15987,7 +15616,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wisdom's Leather Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16008,7 +15637,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Brawler's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16029,7 +15658,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Trapper's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16050,7 +15679,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Defender's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16071,7 +15700,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Totemic Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16092,7 +15721,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stormrider's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16113,7 +15742,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wisdom's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16134,7 +15763,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mystic Medium Armor Kit"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16155,7 +15784,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Forceful Medium Armor Kit"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16176,7 +15805,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Brawler's Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16197,7 +15826,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Trapper's Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16218,7 +15847,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Defender's Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16239,7 +15868,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Totemic Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16260,7 +15889,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stormrider's Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16281,7 +15910,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wisdom's Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16302,7 +15931,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Brawler's Leather Hood"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16323,7 +15952,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Trapper's Leather Hood"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16344,7 +15973,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Defender's Leather Hood"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16365,7 +15994,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Totemic Leather Hood"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16386,7 +16015,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stormrider's Leather Hood"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16407,7 +16036,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wisdom's Leather Hood"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16428,7 +16057,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Brawler's Leather Tunic"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16449,7 +16078,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Trapper's Leather Tunic"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16470,7 +16099,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Defender's Leather Tunic"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16491,7 +16120,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Totemic Leather Tunic"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16512,7 +16141,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stormrider's Leather Tunic"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16533,7 +16162,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wisdom's Leather Tunic"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16554,7 +16183,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mystic Heavy Armor Kit"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16575,7 +16204,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Forceful Heavy Armor Kit"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16596,7 +16225,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Brawler's Leather Legguards"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16617,7 +16246,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Trapper's Leather Legguards"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16638,7 +16267,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Defender's Leather Kilt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16659,7 +16288,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Totemic Leather Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16680,7 +16309,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stormrider's Leather Kilt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16701,7 +16330,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Wisdom's Leather Leggings"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16722,7 +16351,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Forceful Thick Armor Kit"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16743,7 +16372,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Prowler's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16764,7 +16393,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skulker's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16785,7 +16414,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stalker's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16806,7 +16435,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Warden's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16827,7 +16456,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skirmisher's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16848,7 +16477,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skycaller's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16869,7 +16498,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mender's Leather Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16890,7 +16519,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Prowler's Leather Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16911,7 +16540,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skulker's Leather Shoulder"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16932,7 +16561,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Warden's Leather Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16953,7 +16582,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skycaller's Leather Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16974,7 +16603,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mender's Leather Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -16995,7 +16624,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Prowler's Leather Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17016,7 +16645,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skulker's Leather Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17037,7 +16666,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Warden's Leather Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17058,7 +16687,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skycaller's Leather Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17079,7 +16708,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mender's Leather Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17100,7 +16729,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Prowler's Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17121,7 +16750,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skulker's Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17142,7 +16771,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Warden's Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17163,7 +16792,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skycaller's Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17184,7 +16813,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mender's Leather Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17205,7 +16834,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Prowler's Leather Waistguard"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17226,7 +16855,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skulker's Leather Waistguard"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17247,7 +16876,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Warden's Leather Waistguard"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17268,7 +16897,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skycaller's Leather Waistguard"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17289,7 +16918,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mender's Leather Waistguard"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17310,7 +16939,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stalker's Mail Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17331,7 +16960,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skycaller's Mail Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17352,7 +16981,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skirmisher's Mail Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17373,7 +17002,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mender's Mail Shoulders"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17394,7 +17023,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stalker's Mail Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17415,7 +17044,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skycaller's Mail Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17436,7 +17065,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skirmisher's Mail Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17457,7 +17086,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mender's Mail Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17478,7 +17107,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stalker's Mail Sabatons"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17499,7 +17128,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skycaller's Mail Sabatons"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17520,7 +17149,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skirmisher's Mail Sabatons"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17541,7 +17170,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mender's Mail Sabatons"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17562,7 +17191,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Stalker's Mail Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17583,7 +17212,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skycaller's Mail Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17604,7 +17233,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Skirmisher's Mail Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17625,7 +17254,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mender's Mail Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17646,7 +17275,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mystic Rugged Armor Kit"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -17667,7 +17296,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Linen Reagent Bag"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17688,7 +17317,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Woolen Reagent Bag"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17709,7 +17338,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pristine Boots"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17730,7 +17359,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Silky Boots"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17751,7 +17380,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Flame Boots"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17772,7 +17401,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shadow Boots"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17793,7 +17422,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pearly Boots"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17814,7 +17443,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shining Boots"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17835,7 +17464,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pristine Gloves"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17856,7 +17485,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Silky Gloves"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17877,7 +17506,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Flame Gloves"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17898,7 +17527,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shadow Gloves"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17919,7 +17548,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pearly Gloves"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17940,7 +17569,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shining Gloves"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17961,7 +17590,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pristine Sash"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -17982,7 +17611,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Silky Sash"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18003,7 +17632,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Flame Sash"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18024,7 +17653,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shadow Sash"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18045,7 +17674,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pearly Sash"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18066,7 +17695,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shining Sash"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18087,7 +17716,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pristine Circlet"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18108,7 +17737,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Silky Circlet"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18129,7 +17758,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Flame Circlet"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18150,7 +17779,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shadow Circlet"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18171,7 +17800,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pearly Circlet"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18192,7 +17821,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shining Circlet"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18213,7 +17842,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pristine Gown"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18234,7 +17863,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Silky Gown"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18255,7 +17884,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Flame Gown"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18276,7 +17905,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shadow Gown"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18297,7 +17926,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pearly Gown"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18318,7 +17947,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shining Gown"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18339,7 +17968,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pristine Leggings"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18360,7 +17989,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Silky Leggings"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18381,7 +18010,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Flame Leggings"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18402,7 +18031,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shadow Leggings"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18423,7 +18052,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Pearly Leggings"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18444,7 +18073,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Shining Leggings"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18465,7 +18094,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Frothing Handwraps"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18486,7 +18115,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Fiery Handwraps"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18507,7 +18136,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Black Handwraps"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18528,7 +18157,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Golden Handwraps"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18549,7 +18178,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Radiant Handwraps"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18570,7 +18199,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Mageweave Reagent Bag"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18591,7 +18220,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Nethergeld Shoulders"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18612,7 +18241,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Netherfroth Shoulders"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18633,7 +18262,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Netherflame Shoulders"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18654,7 +18283,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Netherpearl Shoulders"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18675,7 +18304,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Nethershine Shoulders"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18696,7 +18325,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Netherlight Shoulders"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18717,7 +18346,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Nethergeld Cuffs"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18738,7 +18367,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Netherfroth Cuffs"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18759,7 +18388,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Netherflame Cuffs"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18780,7 +18409,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Netherpearl Cuffs"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18801,7 +18430,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Nethershine Cuffs"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18822,7 +18451,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Netherlight Cuffs"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18843,7 +18472,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Runecloth Reagent Bag"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18864,7 +18493,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Gilded Waistcord"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18885,7 +18514,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Frothing Waistcord"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18906,7 +18535,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Fiery Waistcord"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18927,7 +18556,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Black Waistcord"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18948,7 +18577,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Golden Waistcord"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18969,7 +18598,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Radiant Waistcord"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -18990,7 +18619,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Gilded Sandals"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -19011,7 +18640,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Frothing Sandals"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -19032,7 +18661,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Fiery Sandals"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -19053,7 +18682,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Black Sandals"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -19074,7 +18703,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Golden Sandals"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -19095,7 +18724,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Radiant Sandals"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -19116,7 +18745,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: SAF-T Tabs"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19137,7 +18766,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: SAF-T Dynamite"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19158,7 +18787,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: SAF-T Copper Bomb"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19179,7 +18808,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: EZ-Thro Wrap"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19200,7 +18829,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: EZ-Thro Copper Bomb XL"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19221,7 +18850,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: No Slip SAF-T Padding"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19242,7 +18871,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: SAF-T Bell"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19263,7 +18892,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: EZ-Thro Fireproof Fuse"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19284,7 +18913,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Emergency Field Cloak"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19305,7 +18934,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Compact Critter Carrier"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19326,7 +18955,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: SAF-T Disposable Parachute"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19347,7 +18976,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Ultrasafe Rechargeable Battery"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19368,7 +18997,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Gnomish Poultryizer"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19389,7 +19018,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Ultralight Goblin Glider"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19410,7 +19039,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Stealthman 52"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -19431,7 +19060,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Off Hand - Wisdom"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -19452,7 +19081,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant 2H Weapon - Spellblasting"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -19473,7 +19102,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Gloves - Superior Strength"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -19494,7 +19123,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Cloak - Agility"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -19515,7 +19144,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Bracer - Greater Spellpower"
+        "missing_verified_zone:Enchanting"
       ]
     },
     {
@@ -19536,7 +19165,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Cloudy Skyforged Chainmail"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -19557,7 +19186,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Cloudy Skyforged Wristguards"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -19578,7 +19207,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Cloudy Skyforged Gauntlets"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -19599,7 +19228,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Cloudy Skyforged Chain"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -19620,7 +19249,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Cloudy Skyforged Legguards"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -19641,7 +19270,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Cloudy Skyforged Greaves"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -19662,7 +19291,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Gustwoven Harness"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19683,7 +19312,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Gustwoven Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19704,7 +19333,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Gustwoven Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19725,7 +19354,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Gustwoven Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19746,7 +19375,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Gustwoven Trousers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19767,7 +19396,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Gustwoven Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19788,7 +19417,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Windraveled Jerkin"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19809,7 +19438,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Windraveled Armguards"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19830,7 +19459,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Windraveled Mitts"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19851,7 +19480,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Windraveled Strap"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19872,7 +19501,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Windraveled Pants"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19893,7 +19522,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Windraveled Footwraps"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -19914,7 +19543,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Stormsewn Vest"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -19935,7 +19564,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Stormsewn Cuffs"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -19956,7 +19585,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Stormsewn Handwraps"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -19977,7 +19606,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Stormsewn Cord"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -19998,7 +19627,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Stormsewn Leggings"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -20019,7 +19648,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Cloudy Stormsewn Shoes"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -20040,7 +19669,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Azure Skyforged Chainmail"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -20061,7 +19690,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Azure Skyforged Wristguards"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -20082,7 +19711,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Azure Skyforged Gauntlets"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -20103,7 +19732,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Azure Skyforged Chain"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -20124,7 +19753,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Azure Skyforged Legguards"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -20145,7 +19774,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Azure Skyforged Greaves"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -20166,7 +19795,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Gustwoven Harness"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20187,7 +19816,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Gustwoven Bracers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20208,7 +19837,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Gustwoven Gloves"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20229,7 +19858,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Gustwoven Belt"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20250,7 +19879,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Gustwoven Trousers"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20271,7 +19900,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Gustwoven Boots"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20292,7 +19921,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Windraveled Jerkin"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20313,7 +19942,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Windraveled Armguards"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20334,7 +19963,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Windraveled Mitts"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20355,7 +19984,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Windraveled Strap"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20376,7 +20005,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Windraveled Pants"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20397,7 +20026,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Windraveled Footwraps"
+        "missing_verified_zone:Leatherworking"
       ]
     },
     {
@@ -20418,7 +20047,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Stormsewn Vest"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -20439,7 +20068,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Stormsewn Cuffs"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -20460,7 +20089,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Stormsewn Handwraps"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -20481,7 +20110,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Stormsewn Cord"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -20502,7 +20131,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Stormsewn Leggings"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -20523,7 +20152,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Pattern: Azure Stormsewn Shoes"
+        "missing_verified_zone:Tailoring"
       ]
     },
     {
@@ -20544,7 +20173,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Whimsical Waistwrap"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20565,7 +20194,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Gizmo Girdle"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20586,7 +20215,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Clanking Cord"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20607,7 +20236,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Floppy Goggles"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20628,7 +20257,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Bent Goggles"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20649,7 +20278,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Stuckbutton Goggles"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20670,7 +20299,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Dented Goggles"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20691,7 +20320,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Satchel of Copper Bombs"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20712,7 +20341,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Satchel of Bronze Bombs"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20733,7 +20362,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Satchel of Iron Bombs"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20754,7 +20383,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Schematic: Satchel of Dark Iron Bombs"
+        "missing_verified_zone:Engineering"
       ]
     },
     {
@@ -20775,7 +20404,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Cracked Blacksmith Hammer"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -20796,7 +20425,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Mithril Blacksmith Hammer"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -20817,7 +20446,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Plans: Arcanite Blacksmith Hammer"
+        "missing_verified_zone:Blacksmithing"
       ]
     },
     {
@@ -20838,7 +20467,7 @@
         }
       ],
       "location_issues": [
-        "missing_zone:vendor:Formula: Enchant Boots - Speed"
+        "missing_verified_zone:Enchanting"
       ]
     }
   ]

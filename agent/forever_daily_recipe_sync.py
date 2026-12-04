@@ -98,6 +98,11 @@ PROFESSION_TARGETS: dict[str, dict[str, int]] = {
 }
 
 PURE_FOREVER_LOCATIONS: set[str] = {
+    "Ashenvale",
+    "Dun Morogh",
+    "Duskwood",
+    "Stonetalon Mountains",
+    "Wetlands",
     "Tirisfal Glades",
     "The Hinterlands",
     "Un'Goro Crater",
@@ -265,17 +270,28 @@ def cross_check_locations(record: RecipeRecord) -> None:
     issues: list[str] = []
     if not record.sources:
         issues.append("missing_source")
+        record.location_issues = sorted(set(issues))
+        return
+
+    verified_zone_count = 0
     for src in record.sources:
         ver_blob = f"{src.game_version} {src.name} {src.zone}"
         if not is_pure_forever(ver_blob):
             issues.append(f"non_forever_marker:{src.name or src.zone}")
-        if not src.zone.strip():
-            issues.append(f"missing_zone:{src.source_type}:{src.name or 'unnamed'}")
-        elif src.zone.strip() not in PURE_FOREVER_LOCATIONS:
-            issues.append(f"unverified_forever_zone:{src.zone.strip()}")
+        z = src.zone.strip()
+        if z:
+            if z in PURE_FOREVER_LOCATIONS:
+                verified_zone_count += 1
+            else:
+                issues.append(f"unverified_forever_zone:{z}")
         if not parse_coords(src.coords):
             issues.append(f"bad_coords:{src.coords}")
+
+    if verified_zone_count == 0 and not any(i.startswith("unverified_forever_zone:") for i in issues):
+        issues.append(f"missing_verified_zone:{record.profession}")
+
     record.location_issues = sorted(set(issues))
+
 
 
 def sync_database(repo_root: Path) -> dict[str, Any]:

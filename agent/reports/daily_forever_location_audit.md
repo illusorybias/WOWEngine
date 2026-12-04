@@ -4,7 +4,7 @@
 - **Unique Recipes Tracked:** 907
 - **Duplicate Recipe IDs:** 0
 - **Rejected Non-Forever Rows:** 2
-- **Recipes With Location Issues:** 907
+- **Recipes With Location Issues:** 727
 - **Listview Base / Buffered Target (+50/prof):** 1735 / 2235
 
 ## Per-Profession Coverage & +50 Buffered Targets
@@ -24,910 +24,730 @@
 
 ## Location Cross-Check Flags
 
-- **Recipe: Westfall Stew** (`item_id: 728`, Cooking): missing_zone:vendor:Recipe: Westfall Stew
-- **Pattern: Fine Leather Boots** (`item_id: 2406`, Leatherworking): missing_zone:vendor:Pattern: Fine Leather Boots
-- **Pattern: White Leather Jerkin** (`item_id: 2407`, Leatherworking): missing_zone:vendor:Pattern: White Leather Jerkin
-- **Pattern: Fine Leather Gloves** (`item_id: 2408`, Leatherworking): missing_zone:vendor:Pattern: Fine Leather Gloves
-- **Pattern: Dark Leather Tunic** (`item_id: 2409`, Leatherworking): missing_zone:vendor:Pattern: Dark Leather Tunic
-- **Recipe: Elixir of Minor Agility** (`item_id: 2553`, Alchemy): missing_zone:vendor:Recipe: Elixir of Minor Agility
-- **Recipe: Swiftness Potion** (`item_id: 2555`, Alchemy): missing_zone:vendor:Recipe: Swiftness Potion
-- **Recipe: Goretusk Liver Pie** (`item_id: 2697`, Cooking): missing_zone:vendor:Recipe: Goretusk Liver Pie
-- **Recipe: Cooked Crab Claw** (`item_id: 2698`, Cooking): missing_zone:vendor:Recipe: Cooked Crab Claw
-- **Recipe: Redridge Goulash** (`item_id: 2699`, Cooking): missing_zone:vendor:Recipe: Redridge Goulash
-- **Recipe: Succulent Pork Ribs** (`item_id: 2700`, Cooking): missing_zone:vendor:Recipe: Succulent Pork Ribs
-- **Recipe: Seasoned Wolf Kabob** (`item_id: 2701`, Cooking): missing_zone:vendor:Recipe: Seasoned Wolf Kabob
-- **Plans: Runed Copper Breastplate** (`item_id: 2881`, Blacksmithing): missing_zone:vendor:Plans: Runed Copper Breastplate
-- **Plans: Silvered Bronze Shoulders** (`item_id: 2882`, Blacksmithing): missing_zone:vendor:Plans: Silvered Bronze Shoulders
-- **Plans: Deadly Bronze Poniard** (`item_id: 2883`, Blacksmithing): missing_zone:vendor:Plans: Deadly Bronze Poniard, unverified_forever_zone:Wetlands
-- **Recipe: Beer Basted Boar Ribs** (`item_id: 2889`, Cooking): missing_zone:vendor:Recipe: Beer Basted Boar Ribs
-- **Recipe: Minor Magic Resistance Potion** (`item_id: 3393`, Alchemy): missing_zone:vendor:Recipe: Minor Magic Resistance Potion
-- **Recipe: Potion of Poison Cleansing** (`item_id: 3394`, Alchemy): missing_zone:vendor:Recipe: Potion of Poison Cleansing, unverified_forever_zone:Wetlands
-- **Recipe: Limited Invulnerability Potion** (`item_id: 3395`, Alchemy): missing_zone:vendor:Recipe: Limited Invulnerability Potion
-- **Recipe: Elixir of Lesser Agility** (`item_id: 3396`, Alchemy): missing_zone:vendor:Recipe: Elixir of Lesser Agility
-- **Plans: Mighty Iron Hammer** (`item_id: 3608`, Blacksmithing): missing_zone:vendor:Plans: Mighty Iron Hammer
-- **Plans: Copper Chain Vest** (`item_id: 3609`, Blacksmithing): missing_zone:vendor:Plans: Copper Chain Vest
-- **Plans: Gemmed Copper Gauntlets** (`item_id: 3610`, Blacksmithing): missing_zone:vendor:Plans: Gemmed Copper Gauntlets
-- **Plans: Green Iron Boots** (`item_id: 3611`, Blacksmithing): missing_zone:vendor:Plans: Green Iron Boots
-- **Plans: Green Iron Gauntlets** (`item_id: 3612`, Blacksmithing): missing_zone:vendor:Plans: Green Iron Gauntlets
-- **Recipe: Crocolisk Steak** (`item_id: 3678`, Cooking): missing_zone:vendor:Recipe: Crocolisk Steak
-- **Recipe: Blood Sausage** (`item_id: 3679`, Cooking): missing_zone:vendor:Recipe: Blood Sausage
-- **Recipe: Murloc Fin Soup** (`item_id: 3680`, Cooking): missing_zone:vendor:Recipe: Murloc Fin Soup
-- **Recipe: Crocolisk Gumbo** (`item_id: 3681`, Cooking): missing_zone:vendor:Recipe: Crocolisk Gumbo
-- **Recipe: Curiously Tasty Omelet** (`item_id: 3682`, Cooking): missing_zone:vendor:Recipe: Curiously Tasty Omelet
-- **Recipe: Gooey Spider Cake** (`item_id: 3683`, Cooking): missing_zone:vendor:Recipe: Gooey Spider Cake
-- **Recipe: Big Bear Steak** (`item_id: 3734`, Cooking): missing_zone:vendor:Recipe: Big Bear Steak
-- **Recipe: Hot Lion Chops** (`item_id: 3735`, Cooking): missing_zone:vendor:Recipe: Hot Lion Chops
-- **Recipe: Tasty Lion Steak** (`item_id: 3736`, Cooking): missing_zone:vendor:Recipe: Tasty Lion Steak
-- **Recipe: Soothing Turtle Bisque** (`item_id: 3737`, Cooking): missing_zone:vendor:Recipe: Soothing Turtle Bisque
-- **Recipe: Troll's Blood Elixir** (`item_id: 3831`, Alchemy): missing_zone:vendor:Recipe: Troll's Blood Elixir
-- **Plans: Jade Serpentblade** (`item_id: 3866`, Blacksmithing): missing_zone:vendor:Plans: Jade Serpentblade
-- **Plans: Golden Iron Destroyer** (`item_id: 3867`, Blacksmithing): missing_zone:vendor:Plans: Golden Iron Destroyer
-- **Plans: Frost Tiger Blade** (`item_id: 3868`, Blacksmithing): missing_zone:vendor:Plans: Frost Tiger Blade
-- **Plans: Shadow Crescent Axe** (`item_id: 3869`, Blacksmithing): missing_zone:vendor:Plans: Shadow Crescent Axe
-- **Plans: Green Iron Shoulders** (`item_id: 3870`, Blacksmithing): missing_zone:vendor:Plans: Green Iron Shoulders
-- **Plans: Golden Scale Shoulders** (`item_id: 3871`, Blacksmithing): missing_zone:vendor:Plans: Golden Scale Shoulders
-- **Plans: Golden Scale Leggings** (`item_id: 3872`, Blacksmithing): missing_zone:vendor:Plans: Golden Scale Leggings
-- **Plans: Golden Scale Cuirass** (`item_id: 3873`, Blacksmithing): missing_zone:vendor:Plans: Golden Scale Cuirass
-- **Pattern: Green Woolen Bag** (`item_id: 4292`, Tailoring): missing_zone:vendor:Pattern: Green Woolen Bag
-- **Pattern: Hillman's Leather Vest** (`item_id: 4293`, Leatherworking): missing_zone:vendor:Pattern: Hillman's Leather Vest
-- **Pattern: Hillman's Belt** (`item_id: 4294`, Leatherworking): missing_zone:vendor:Pattern: Hillman's Belt
-- **Pattern: Dark Leather Shoulders** (`item_id: 4296`, Leatherworking): missing_zone:vendor:Pattern: Dark Leather Shoulders
-- **Pattern: Barbaric Gloves** (`item_id: 4297`, Leatherworking): missing_zone:vendor:Pattern: Barbaric Gloves
-- **Pattern: Guardian Belt** (`item_id: 4298`, Leatherworking): missing_zone:vendor:Pattern: Guardian Belt
-- **Pattern: Guardian Armor** (`item_id: 4299`, Leatherworking): missing_zone:vendor:Pattern: Guardian Armor
-- **Pattern: Guardian Leather Bracers** (`item_id: 4300`, Leatherworking): missing_zone:vendor:Pattern: Guardian Leather Bracers
-- **Pattern: Barbaric Belt** (`item_id: 4301`, Leatherworking): missing_zone:vendor:Pattern: Barbaric Belt
-- **Pattern: Red Woolen Boots** (`item_id: 4345`, Tailoring): missing_zone:vendor:Pattern: Red Woolen Boots
-- **Pattern: Heavy Woolen Cloak** (`item_id: 4346`, Tailoring): missing_zone:vendor:Pattern: Heavy Woolen Cloak, unverified_forever_zone:Duskwood
-- **Pattern: Reinforced Woolen Shoulders** (`item_id: 4347`, Tailoring): missing_zone:vendor:Pattern: Reinforced Woolen Shoulders
-- **Pattern: Phoenix Gloves** (`item_id: 4348`, Tailoring): missing_zone:vendor:Pattern: Phoenix Gloves, unverified_forever_zone:Wetlands
-- **Pattern: Phoenix Pants** (`item_id: 4349`, Tailoring): missing_zone:vendor:Pattern: Phoenix Pants, unverified_forever_zone:Wetlands
-- **Pattern: Spider Silk Slippers** (`item_id: 4350`, Tailoring): missing_zone:vendor:Pattern: Spider Silk Slippers, unverified_forever_zone:Ashenvale
-- **Pattern: Shadow Hood** (`item_id: 4351`, Tailoring): missing_zone:vendor:Pattern: Shadow Hood
-- **Pattern: Boots of the Enchanter** (`item_id: 4352`, Tailoring): missing_zone:vendor:Pattern: Boots of the Enchanter
-- **Pattern: Spider Belt** (`item_id: 4353`, Tailoring): missing_zone:vendor:Pattern: Spider Belt
-- **Pattern: Rich Purple Silk Shirt** (`item_id: 4354`, Tailoring): missing_zone:vendor:Pattern: Rich Purple Silk Shirt
-- **Pattern: Icy Cloak** (`item_id: 4355`, Tailoring): missing_zone:vendor:Pattern: Icy Cloak
-- **Pattern: Star Belt** (`item_id: 4356`, Tailoring): missing_zone:vendor:Pattern: Star Belt
-- **Schematic: Mechanical Squirrel** (`item_id: 4408`, Engineering): missing_zone:vendor:Schematic: Mechanical Squirrel
-- **Schematic: Small Seaforium Charge** (`item_id: 4409`, Engineering): missing_zone:vendor:Schematic: Small Seaforium Charge, unverified_forever_zone:Wetlands
-- **Schematic: Shadow Goggles** (`item_id: 4410`, Engineering): missing_zone:vendor:Schematic: Shadow Goggles
-- **Schematic: Flame Deflector** (`item_id: 4411`, Engineering): missing_zone:vendor:Schematic: Flame Deflector
-- **Schematic: Moonsight Rifle** (`item_id: 4412`, Engineering): missing_zone:vendor:Schematic: Moonsight Rifle
-- **Schematic: Discombobulator Ray** (`item_id: 4413`, Engineering): missing_zone:vendor:Schematic: Discombobulator Ray, unverified_forever_zone:Dun Morogh
-- **Schematic: Portable Bronze Mortar** (`item_id: 4414`, Engineering): missing_zone:vendor:Schematic: Portable Bronze Mortar
-- **Schematic: Craftsman's Monocle** (`item_id: 4415`, Engineering): missing_zone:vendor:Schematic: Craftsman's Monocle
-- **Schematic: Goblin Land Mine** (`item_id: 4416`, Engineering): missing_zone:vendor:Schematic: Goblin Land Mine
-- **Schematic: Large Seaforium Charge** (`item_id: 4417`, Engineering): missing_zone:vendor:Schematic: Large Seaforium Charge
-- **Recipe: Minor Discolored Healing Potion** (`item_id: 4597`, Alchemy): missing_zone:vendor:Recipe: Minor Discolored Healing Potion
-- **Recipe: Barbecued Buzzard Wing** (`item_id: 4609`, Cooking): missing_zone:vendor:Recipe: Barbecued Buzzard Wing
-- **Pattern: Kodo Hide Bag** (`item_id: 5083`, Leatherworking): missing_zone:vendor:Pattern: Kodo Hide Bag
-- **Recipe: Kaldorei Spider Kabob** (`item_id: 5482`, Cooking): missing_zone:vendor:Recipe: Kaldorei Spider Kabob
-- **Recipe: Scorpid Surprise** (`item_id: 5483`, Cooking): missing_zone:vendor:Recipe: Scorpid Surprise
-- **Recipe: Roasted Kodo Meat** (`item_id: 5484`, Cooking): missing_zone:vendor:Recipe: Roasted Kodo Meat
-- **Recipe: Strider Stew** (`item_id: 5486`, Cooking): missing_zone:vendor:Recipe: Strider Stew
-- **Recipe: Crispy Lizard Tail** (`item_id: 5488`, Cooking): missing_zone:vendor:Recipe: Crispy Lizard Tail
-- **Recipe: Lean Venison** (`item_id: 5489`, Cooking): missing_zone:vendor:Recipe: Lean Venison
-- **Plans: Iridescent Hammer** (`item_id: 5543`, Blacksmithing): missing_zone:vendor:Plans: Iridescent Hammer
-- **Recipe: Rage Potion** (`item_id: 5640`, Alchemy): missing_zone:vendor:Recipe: Rage Potion
-- **Recipe: Free Action Potion** (`item_id: 5642`, Alchemy): missing_zone:vendor:Recipe: Free Action Potion
-- **Recipe: Great Rage Potion** (`item_id: 5643`, Alchemy): missing_zone:vendor:Recipe: Great Rage Potion
-- **Pattern: Red Linen Bag** (`item_id: 5771`, Tailoring): missing_zone:vendor:Pattern: Red Linen Bag
-- **Pattern: Red Woolen Bag** (`item_id: 5772`, Tailoring): missing_zone:vendor:Pattern: Red Woolen Bag
-- **Pattern: Robes of Arcana** (`item_id: 5773`, Tailoring): missing_zone:vendor:Pattern: Robes of Arcana, unverified_forever_zone:Duskwood
-- **Pattern: Green Silk Pack** (`item_id: 5774`, Tailoring): missing_zone:vendor:Pattern: Green Silk Pack
-- **Pattern: Black Silk Pack** (`item_id: 5775`, Tailoring): missing_zone:vendor:Pattern: Black Silk Pack
-- **Pattern: Murloc Scale Belt** (`item_id: 5786`, Leatherworking): missing_zone:vendor:Pattern: Murloc Scale Belt
-- **Pattern: Murloc Scale Breastplate** (`item_id: 5787`, Leatherworking): missing_zone:vendor:Pattern: Murloc Scale Breastplate
-- **Pattern: Thick Murloc Armor** (`item_id: 5788`, Leatherworking): missing_zone:vendor:Pattern: Thick Murloc Armor
-- **Pattern: Murloc Scale Bracers** (`item_id: 5789`, Leatherworking): missing_zone:vendor:Pattern: Murloc Scale Bracers
-- **Pattern: Barbaric Leggings** (`item_id: 5973`, Leatherworking): missing_zone:vendor:Pattern: Barbaric Leggings
-- **Recipe: Giant Clam Scorcho** (`item_id: 6039`, Cooking): missing_zone:vendor:Recipe: Giant Clam Scorcho
-- **Plans: Iron Shield Spike** (`item_id: 6044`, Blacksmithing): missing_zone:vendor:Plans: Iron Shield Spike
-- **Plans: Iron Counterweight** (`item_id: 6045`, Blacksmithing): missing_zone:vendor:Plans: Iron Counterweight
-- **Plans: Steel Weapon Chain** (`item_id: 6046`, Blacksmithing): missing_zone:vendor:Plans: Steel Weapon Chain
-- **Plans: Golden Scale Coif** (`item_id: 6047`, Blacksmithing): missing_zone:vendor:Plans: Golden Scale Coif
-- **Recipe: Holy Protection Potion** (`item_id: 6053`, Alchemy): missing_zone:vendor:Recipe: Holy Protection Potion
-- **Recipe: Shadow Protection Potion** (`item_id: 6054`, Alchemy): missing_zone:vendor:Recipe: Shadow Protection Potion
-- **Recipe: Fire Protection Potion** (`item_id: 6055`, Alchemy): missing_zone:vendor:Recipe: Fire Protection Potion
-- **Recipe: Frost Protection Potion** (`item_id: 6056`, Alchemy): missing_zone:vendor:Recipe: Frost Protection Potion
-- **Recipe: Nature Protection Potion** (`item_id: 6057`, Alchemy): missing_zone:vendor:Recipe: Nature Protection Potion
-- **Recipe: Shadow Oil** (`item_id: 6068`, Alchemy): missing_zone:vendor:Recipe: Shadow Oil
-- **Pattern: Blue Linen Vest** (`item_id: 6270`, Tailoring): missing_zone:vendor:Pattern: Blue Linen Vest
-- **Pattern: Blue Linen Robe** (`item_id: 6272`, Tailoring): missing_zone:vendor:Pattern: Blue Linen Robe
-- **Pattern: Blue Overalls** (`item_id: 6274`, Tailoring): missing_zone:vendor:Pattern: Blue Overalls
-- **Pattern: Greater Adept's Robe** (`item_id: 6275`, Tailoring): missing_zone:vendor:Pattern: Greater Adept's Robe
-- **Recipe: Brilliant Smallfish** (`item_id: 6325`, Cooking): missing_zone:vendor:Recipe: Brilliant Smallfish
-- **Recipe: Slitherskin Mackerel** (`item_id: 6326`, Cooking): missing_zone:vendor:Recipe: Slitherskin Mackerel
-- **Recipe: Longjaw Mud Snapper** (`item_id: 6328`, Cooking): missing_zone:vendor:Recipe: Longjaw Mud Snapper
-- **Recipe: Bristle Whisker Catfish** (`item_id: 6330`, Cooking): missing_zone:vendor:Recipe: Bristle Whisker Catfish
-- **Formula: Enchant Chest - Minor Intellect** (`item_id: 6342`, Enchanting): missing_zone:vendor:Formula: Enchant Chest - Minor Intellect
-- **Formula: Enchant Bracer - Minor Spirit** (`item_id: 6344`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Minor Spirit
-- **Formula: Enchant Chest - Lesser Intellect** (`item_id: 6346`, Enchanting): missing_zone:vendor:Formula: Enchant Chest - Lesser Intellect
-- **Formula: Enchant Bracer - Minor Strength** (`item_id: 6347`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Minor Strength
-- **Formula: Enchant Weapon - Minor Beastslayer** (`item_id: 6348`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Minor Beastslayer, unverified_forever_zone:Stonetalon Mountains
-- **Formula: Enchant 2H Weapon - Lesser Intellect** (`item_id: 6349`, Enchanting): missing_zone:vendor:Formula: Enchant 2H Weapon - Lesser Intellect
-- **Recipe: Rainbow Fin Albacore** (`item_id: 6368`, Cooking): missing_zone:vendor:Recipe: Rainbow Fin Albacore
-- **Recipe: Rockscale Cod** (`item_id: 6369`, Cooking): missing_zone:vendor:Recipe: Rockscale Cod
-- **Formula: Enchant Bracer - Lesser Spirit** (`item_id: 6375`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Lesser Spirit
-- **Formula: Enchant Boots - Minor Agility** (`item_id: 6377`, Enchanting): missing_zone:vendor:Formula: Enchant Boots - Minor Agility
-- **Manual: Strong Anti-Venom** (`item_id: 6454`, First Aid): missing_zone:vendor:Manual: Strong Anti-Venom
-- **Pattern: Deviate Scale Cloak** (`item_id: 6474`, Leatherworking): missing_zone:vendor:Pattern: Deviate Scale Cloak
-- **Pattern: Deviate Scale Gloves** (`item_id: 6475`, Leatherworking): missing_zone:vendor:Pattern: Deviate Scale Gloves
-- **Pattern: Deviate Scale Belt** (`item_id: 6476`, Leatherworking): missing_zone:vendor:Pattern: Deviate Scale Belt
-- **Recipe: Savory Deviate Delight** (`item_id: 6661`, Cooking): missing_zone:vendor:Recipe: Savory Deviate Delight
-- **Recipe: Elixir of Giant Growth** (`item_id: 6663`, Alchemy): missing_zone:vendor:Recipe: Elixir of Giant Growth
-- **Schematic: Flash Bomb** (`item_id: 6672`, Engineering): missing_zone:vendor:Schematic: Flash Bomb
-- **Schematic: EZ-Thro Dynamite** (`item_id: 6716`, Engineering): missing_zone:vendor:Schematic: EZ-Thro Dynamite
-- **Recipe: Smoked Bear Meat** (`item_id: 6892`, Cooking): missing_zone:vendor:Recipe: Smoked Bear Meat
-- **Pattern: Crimson Silk Shoulders** (`item_id: 7084`, Tailoring): missing_zone:vendor:Pattern: Crimson Silk Shoulders
-- **Pattern: Azure Shoulders** (`item_id: 7085`, Tailoring): missing_zone:vendor:Pattern: Azure Shoulders
-- **Pattern: Earthen Silk Belt** (`item_id: 7086`, Tailoring): missing_zone:vendor:Pattern: Earthen Silk Belt
-- **Pattern: Crimson Silk Cloak** (`item_id: 7087`, Tailoring): missing_zone:vendor:Pattern: Crimson Silk Cloak
-- **Pattern: Crimson Silk Robe** (`item_id: 7088`, Tailoring): missing_zone:vendor:Pattern: Crimson Silk Robe
-- **Pattern: Azure Silk Cloak** (`item_id: 7089`, Tailoring): missing_zone:vendor:Pattern: Azure Silk Cloak
-- **Pattern: Green Silk Armor** (`item_id: 7090`, Tailoring): missing_zone:vendor:Pattern: Green Silk Armor
-- **Pattern: Truefaith Gloves** (`item_id: 7091`, Tailoring): missing_zone:vendor:Pattern: Truefaith Gloves
-- **Pattern: Hands of Darkness** (`item_id: 7092`, Tailoring): missing_zone:vendor:Pattern: Hands of Darkness
-- **Pattern: Black Whelp Cloak** (`item_id: 7289`, Leatherworking): missing_zone:vendor:Pattern: Black Whelp Cloak
-- **Pattern: Red Whelp Gloves** (`item_id: 7290`, Leatherworking): missing_zone:vendor:Pattern: Red Whelp Gloves, unverified_forever_zone:Wetlands
-- **Pattern: Herbalist's Gloves** (`item_id: 7361`, Leatherworking): missing_zone:vendor:Pattern: Herbalist's Gloves
-- **Pattern: Earthen Leather Shoulders** (`item_id: 7362`, Leatherworking): missing_zone:vendor:Pattern: Earthen Leather Shoulders
-- **Pattern: Pilferer's Gloves** (`item_id: 7363`, Leatherworking): missing_zone:vendor:Pattern: Pilferer's Gloves
-- **Pattern: Heavy Earthen Gloves** (`item_id: 7364`, Leatherworking): missing_zone:vendor:Pattern: Heavy Earthen Gloves
-- **Pattern: Dusky Leather Leggings** (`item_id: 7449`, Leatherworking): missing_zone:vendor:Pattern: Dusky Leather Leggings
-- **Pattern: Green Whelp Armor** (`item_id: 7450`, Leatherworking): missing_zone:vendor:Pattern: Green Whelp Armor
-- **Pattern: Green Whelp Bracers** (`item_id: 7451`, Leatherworking): missing_zone:vendor:Pattern: Green Whelp Bracers
-- **Pattern: Dusky Boots** (`item_id: 7452`, Leatherworking): missing_zone:vendor:Pattern: Dusky Boots
-- **Pattern: Swift Boots** (`item_id: 7453`, Leatherworking): missing_zone:vendor:Pattern: Swift Boots
-- **Schematic: Gnomish Universal Remote** (`item_id: 7560`, Engineering): missing_zone:vendor:Schematic: Gnomish Universal Remote
-- **Schematic: Goblin Jumper Cables** (`item_id: 7561`, Engineering): missing_zone:vendor:Schematic: Goblin Jumper Cables
-- **Pattern: Green Leather Armor** (`item_id: 7613`, Leatherworking): missing_zone:vendor:Pattern: Green Leather Armor
-- **Plans: Heavy Mithril Pants** (`item_id: 7975`, Blacksmithing): missing_zone:vendor:Plans: Heavy Mithril Pants
-- **Plans: Mithril Shield Spike** (`item_id: 7976`, Blacksmithing): missing_zone:vendor:Plans: Mithril Shield Spike
-- **Plans: Barbaric Iron Shoulders** (`item_id: 7978`, Blacksmithing): missing_zone:vendor:Plans: Barbaric Iron Shoulders
-- **Plans: Barbaric Iron Breastplate** (`item_id: 7979`, Blacksmithing): missing_zone:vendor:Plans: Barbaric Iron Breastplate
-- **Plans: Barbaric Iron Helm** (`item_id: 7980`, Blacksmithing): missing_zone:vendor:Plans: Barbaric Iron Helm
-- **Plans: Barbaric Iron Boots** (`item_id: 7981`, Blacksmithing): missing_zone:vendor:Plans: Barbaric Iron Boots
-- **Plans: Barbaric Iron Gloves** (`item_id: 7982`, Blacksmithing): missing_zone:vendor:Plans: Barbaric Iron Gloves
-- **Plans: Mithril Spurs** (`item_id: 7989`, Blacksmithing): missing_zone:vendor:Plans: Mithril Spurs
-- **Plans: Heavy Mithril Helm** (`item_id: 7990`, Blacksmithing): missing_zone:vendor:Plans: Heavy Mithril Helm
-- **Plans: Mithril Plate Shoulders** (`item_id: 7991`, Blacksmithing): missing_zone:vendor:Plans: Mithril Plate Shoulders
-- **Plans: Blue Glittering Axe** (`item_id: 7992`, Blacksmithing): missing_zone:vendor:Plans: Blue Glittering Axe
-- **Plans: Dazzling Mithril Rapier** (`item_id: 7993`, Blacksmithing): missing_zone:vendor:Plans: Dazzling Mithril Rapier
-- **Plans: Mithril Plate Bracers** (`item_id: 7995`, Blacksmithing): missing_zone:vendor:Plans: Mithril Plate Bracers
-- **Pattern: Comfortable Leather Hat** (`item_id: 8384`, Leatherworking): missing_zone:vendor:Pattern: Comfortable Leather Hat
-- **Pattern: Turtle Scale Gloves** (`item_id: 8385`, Leatherworking): missing_zone:vendor:Pattern: Turtle Scale Gloves
-- **Pattern: Big Voodoo Robe** (`item_id: 8386`, Leatherworking): missing_zone:vendor:Pattern: Big Voodoo Robe
-- **Pattern: Big Voodoo Mask** (`item_id: 8387`, Leatherworking): missing_zone:vendor:Pattern: Big Voodoo Mask
-- **Pattern: Nightscape Cloak** (`item_id: 8388`, Leatherworking): missing_zone:vendor:Pattern: Nightscape Cloak
-- **Pattern: Big Voodoo Pants** (`item_id: 8389`, Leatherworking): missing_zone:vendor:Pattern: Big Voodoo Pants
-- **Pattern: Big Voodoo Cloak** (`item_id: 8390`, Leatherworking): missing_zone:vendor:Pattern: Big Voodoo Cloak
-- **Pattern: Tough Scorpid Breastplate** (`item_id: 8395`, Leatherworking): missing_zone:vendor:Pattern: Tough Scorpid Breastplate
-- **Pattern: Tough Scorpid Bracers** (`item_id: 8397`, Leatherworking): missing_zone:vendor:Pattern: Tough Scorpid Bracers
-- **Pattern: Tough Scorpid Gloves** (`item_id: 8398`, Leatherworking): missing_zone:vendor:Pattern: Tough Scorpid Gloves
-- **Pattern: Tough Scorpid Boots** (`item_id: 8399`, Leatherworking): missing_zone:vendor:Pattern: Tough Scorpid Boots
-- **Pattern: Tough Scorpid Shoulders** (`item_id: 8400`, Leatherworking): missing_zone:vendor:Pattern: Tough Scorpid Shoulders
-- **Pattern: Tough Scorpid Leggings** (`item_id: 8401`, Leatherworking): missing_zone:vendor:Pattern: Tough Scorpid Leggings
-- **Pattern: Tough Scorpid Helm** (`item_id: 8402`, Leatherworking): missing_zone:vendor:Pattern: Tough Scorpid Helm
-- **Pattern: Wild Leather Shoulders** (`item_id: 8403`, Leatherworking): missing_zone:vendor:Pattern: Wild Leather Shoulders
-- **Pattern: Wild Leather Vest** (`item_id: 8404`, Leatherworking): missing_zone:vendor:Pattern: Wild Leather Vest
-- **Pattern: Wild Leather Helmet** (`item_id: 8405`, Leatherworking): missing_zone:vendor:Pattern: Wild Leather Helmet
-- **Pattern: Wild Leather Boots** (`item_id: 8406`, Leatherworking): missing_zone:vendor:Pattern: Wild Leather Boots
-- **Pattern: Wild Leather Leggings** (`item_id: 8407`, Leatherworking): missing_zone:vendor:Pattern: Wild Leather Leggings
-- **Pattern: Wild Leather Cloak** (`item_id: 8408`, Leatherworking): missing_zone:vendor:Pattern: Wild Leather Cloak
-- **Pattern: Nightscape Shoulders** (`item_id: 8409`, Leatherworking): missing_zone:vendor:Pattern: Nightscape Shoulders
-- **Recipe: Magic Resistance Potion** (`item_id: 9293`, Alchemy): missing_zone:vendor:Recipe: Magic Resistance Potion
-- **Recipe: Wildvine Potion** (`item_id: 9294`, Alchemy): missing_zone:vendor:Recipe: Wildvine Potion
-- **Recipe: Invisibility Potion** (`item_id: 9295`, Alchemy): missing_zone:vendor:Recipe: Invisibility Potion
-- **Recipe: Gift of Arthas** (`item_id: 9296`, Alchemy): missing_zone:vendor:Recipe: Gift of Arthas
-- **Recipe: Draught of Dream Vision** (`item_id: 9297`, Alchemy): missing_zone:vendor:Recipe: Draught of Dream Vision
-- **Recipe: Elixir of Giants** (`item_id: 9298`, Alchemy): missing_zone:vendor:Recipe: Elixir of Giants
-- **Recipe: Potion of Demon Slaying** (`item_id: 9300`, Alchemy): missing_zone:vendor:Recipe: Potion of Demon Slaying
-- **Recipe: Elixir of Shadow Power** (`item_id: 9301`, Alchemy): missing_zone:vendor:Recipe: Elixir of Shadow Power
-- **Recipe: Ghost Dye** (`item_id: 9302`, Alchemy): missing_zone:vendor:Recipe: Ghost Dye
-- **Recipe: Philosopher's Stone** (`item_id: 9303`, Alchemy): missing_zone:vendor:Recipe: Philosopher's Stone
-- **Recipe: Transmute Iron to Gold** (`item_id: 9304`, Alchemy): missing_zone:vendor:Recipe: Transmute Iron to Gold
-- **Recipe: Transmute Mithril to Truesilver** (`item_id: 9305`, Alchemy): missing_zone:vendor:Recipe: Transmute Mithril to Truesilver
-- **Pattern: Red Mageweave Vest** (`item_id: 10300`, Tailoring): missing_zone:vendor:Pattern: Red Mageweave Vest
-- **Pattern: White Bandit Mask** (`item_id: 10301`, Tailoring): missing_zone:vendor:Pattern: White Bandit Mask
-- **Pattern: Red Mageweave Pants** (`item_id: 10302`, Tailoring): missing_zone:vendor:Pattern: Red Mageweave Pants
-- **Pattern: Orange Martial Shirt** (`item_id: 10311`, Tailoring): missing_zone:vendor:Pattern: Orange Martial Shirt
-- **Pattern: Red Mageweave Gloves** (`item_id: 10312`, Tailoring): missing_zone:vendor:Pattern: Red Mageweave Gloves
-- **Pattern: Lavender Mageweave Shirt** (`item_id: 10314`, Tailoring): missing_zone:vendor:Pattern: Lavender Mageweave Shirt
-- **Pattern: Red Mageweave Shoulders** (`item_id: 10315`, Tailoring): missing_zone:vendor:Pattern: Red Mageweave Shoulders
-- **Pattern: Pink Mageweave Shirt** (`item_id: 10317`, Tailoring): missing_zone:vendor:Pattern: Pink Mageweave Shirt
-- **Pattern: Admiral's Hat** (`item_id: 10318`, Tailoring): missing_zone:vendor:Pattern: Admiral's Hat
-- **Pattern: Red Mageweave Headband** (`item_id: 10320`, Tailoring): missing_zone:vendor:Pattern: Red Mageweave Headband
-- **Pattern: Tuxedo Shirt** (`item_id: 10321`, Tailoring): missing_zone:vendor:Pattern: Tuxedo Shirt
-- **Pattern: Tuxedo Pants** (`item_id: 10323`, Tailoring): missing_zone:vendor:Pattern: Tuxedo Pants
-- **Pattern: White Wedding Dress** (`item_id: 10325`, Tailoring): missing_zone:vendor:Pattern: White Wedding Dress
-- **Pattern: Tuxedo Jacket** (`item_id: 10326`, Tailoring): missing_zone:vendor:Pattern: Tuxedo Jacket
-- **Plans: Silvered Bronze Leggings** (`item_id: 10424`, Blacksmithing): missing_zone:vendor:Plans: Silvered Bronze Leggings
-- **Schematic: Bright-Eye Goggles** (`item_id: 10601`, Engineering): missing_zone:vendor:Schematic: Bright-Eye Goggles
-- **Schematic: Deadly Scope** (`item_id: 10602`, Engineering): missing_zone:vendor:Schematic: Deadly Scope
-- **Schematic: Catseye Ultra Goggles** (`item_id: 10603`, Engineering): missing_zone:vendor:Schematic: Catseye Ultra Goggles
-- **Schematic: Mithril Heavy-bore Rifle** (`item_id: 10604`, Engineering): missing_zone:vendor:Schematic: Mithril Heavy-bore Rifle
-- **Schematic: Spellpower Goggles Xtreme** (`item_id: 10605`, Engineering): missing_zone:vendor:Schematic: Spellpower Goggles Xtreme
-- **Schematic: Parachute Cloak** (`item_id: 10606`, Engineering): missing_zone:vendor:Schematic: Parachute Cloak
-- **Schematic: Deepdive Helmet** (`item_id: 10607`, Engineering): missing_zone:vendor:Schematic: Deepdive Helmet
-- **Schematic: Sniper Scope** (`item_id: 10608`, Engineering): missing_zone:vendor:Schematic: Sniper Scope
-- **Schematic: Mithril Mechanical Dragonling** (`item_id: 10609`, Engineering): missing_zone:vendor:Schematic: Mithril Mechanical Dragonling
-- **Plans: Solid Iron Maul** (`item_id: 10858`, Blacksmithing): missing_zone:vendor:Plans: Solid Iron Maul
-- **Formula: Enchant 2H Weapon - Lesser Spirit** (`item_id: 11038`, Enchanting): missing_zone:vendor:Formula: Enchant 2H Weapon - Lesser Spirit
-- **Formula: Enchant Cloak - Minor Agility** (`item_id: 11039`, Enchanting): missing_zone:vendor:Formula: Enchant Cloak - Minor Agility
-- **Formula: Enchant Shield - Lesser Protection** (`item_id: 11081`, Enchanting): missing_zone:vendor:Formula: Enchant Shield - Lesser Protection
-- **Formula: Enchant Cloak - Lesser Shadow Resistance** (`item_id: 11098`, Enchanting): missing_zone:vendor:Formula: Enchant Cloak - Lesser Shadow Resistance
-- **Formula: Enchant Bracer - Lesser Strength** (`item_id: 11101`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Lesser Strength
-- **Formula: Enchant Gloves - Mining** (`item_id: 11150`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Mining
-- **Formula: Enchant Gloves - Herbalism** (`item_id: 11151`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Herbalism
-- **Formula: Enchant Gloves - Fishing** (`item_id: 11152`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Fishing
-- **Formula: Enchant Bracer - Lesser Deflection** (`item_id: 11163`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Lesser Deflection
-- **Formula: Enchant Weapon - Lesser Beastslayer** (`item_id: 11164`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Lesser Beastslayer
-- **Formula: Enchant Weapon - Lesser Elemental Slayer** (`item_id: 11165`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Lesser Elemental Slayer
-- **Formula: Enchant Gloves - Skinning** (`item_id: 11166`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Skinning
-- **Formula: Enchant Boots - Lesser Spirit** (`item_id: 11167`, Enchanting): missing_zone:vendor:Formula: Enchant Boots - Lesser Spirit
-- **Formula: Enchant Shield - Lesser Block** (`item_id: 11168`, Enchanting): missing_zone:vendor:Formula: Enchant Shield - Lesser Block
-- **Formula: Enchant Shield - Stamina** (`item_id: 11202`, Enchanting): missing_zone:vendor:Formula: Enchant Shield - Stamina
-- **Formula: Enchant Gloves - Advanced Mining** (`item_id: 11203`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Advanced Mining
-- **Formula: Enchant Bracer - Greater Spirit** (`item_id: 11204`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Greater Spirit
-- **Formula: Enchant Gloves - Advanced Herbalism** (`item_id: 11205`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Advanced Herbalism
-- **Formula: Enchant Cloak - Lesser Agility** (`item_id: 11206`, Enchanting): missing_zone:vendor:Formula: Enchant Cloak - Lesser Agility
-- **Formula: Enchant Weapon - Fiery Weapon** (`item_id: 11207`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Fiery Weapon
-- **Formula: Enchant Weapon - Demonslaying** (`item_id: 11208`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Demonslaying
-- **Formula: Enchant Bracer - Deflection** (`item_id: 11223`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Deflection
-- **Formula: Enchant Shield - Frost Resistance** (`item_id: 11224`, Enchanting): missing_zone:vendor:Formula: Enchant Shield - Frost Resistance
-- **Formula: Enchant Bracer - Greater Stamina** (`item_id: 11225`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Greater Stamina
-- **Formula: Enchant Gloves - Riding Skill** (`item_id: 11226`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Riding Skill
-- **Plans: Dark Iron Pulverizer** (`item_id: 11610`, Blacksmithing): missing_zone:vendor:Plans: Dark Iron Pulverizer
-- **Formula: Smoking Heart of the Mountain** (`item_id: 11813`, Enchanting): missing_zone:vendor:Formula: Smoking Heart of the Mountain
-- **Plans: Massive Iron Axe** (`item_id: 12164`, Blacksmithing): missing_zone:vendor:Plans: Massive Iron Axe
-- **Recipe: Crispy Bat Wing** (`item_id: 12226`, Cooking): missing_zone:vendor:Recipe: Crispy Bat Wing
-- **Recipe: Lean Wolf Steak** (`item_id: 12227`, Cooking): missing_zone:vendor:Recipe: Lean Wolf Steak
-- **Recipe: Roast Raptor** (`item_id: 12228`, Cooking): missing_zone:vendor:Recipe: Roast Raptor
-- **Recipe: Hot Wolf Ribs** (`item_id: 12229`, Cooking): missing_zone:vendor:Recipe: Hot Wolf Ribs
-- **Recipe: Jungle Stew** (`item_id: 12231`, Cooking): missing_zone:vendor:Recipe: Jungle Stew
-- **Recipe: Carrion Surprise** (`item_id: 12232`, Cooking): missing_zone:vendor:Recipe: Carrion Surprise
-- **Recipe: Mystery Stew** (`item_id: 12233`, Cooking): missing_zone:vendor:Recipe: Mystery Stew
-- **Recipe: Heavy Kodo Stew** (`item_id: 12240`, Cooking): missing_zone:vendor:Recipe: Heavy Kodo Stew
-- **Plans: Thorium Armor** (`item_id: 12682`, Blacksmithing): missing_zone:vendor:Plans: Thorium Armor
-- **Plans: Thorium Belt** (`item_id: 12683`, Blacksmithing): missing_zone:vendor:Plans: Thorium Belt
-- **Plans: Thorium Bracers** (`item_id: 12684`, Blacksmithing): missing_zone:vendor:Plans: Thorium Bracers
-- **Plans: Radiant Belt** (`item_id: 12685`, Blacksmithing): missing_zone:vendor:Plans: Radiant Belt
-- **Plans: Imperial Plate Shoulders** (`item_id: 12687`, Blacksmithing): missing_zone:vendor:Plans: Imperial Plate Shoulders
-- **Plans: Imperial Plate Belt** (`item_id: 12688`, Blacksmithing): missing_zone:vendor:Plans: Imperial Plate Belt
-- **Plans: Radiant Breastplate** (`item_id: 12689`, Blacksmithing): missing_zone:vendor:Plans: Radiant Breastplate
-- **Plans: Imperial Plate Bracers** (`item_id: 12690`, Blacksmithing): missing_zone:vendor:Plans: Imperial Plate Bracers
-- **Pattern: Wildthorn Mail** (`item_id: 12691`, Leatherworking): missing_zone:vendor:Pattern: Wildthorn Mail
-- **Plans: Thorium Shield Spike** (`item_id: 12692`, Blacksmithing): missing_zone:vendor:Plans: Thorium Shield Spike
-- **Plans: Thorium Boots** (`item_id: 12693`, Blacksmithing): missing_zone:vendor:Plans: Thorium Boots
-- **Plans: Thorium Helm** (`item_id: 12694`, Blacksmithing): missing_zone:vendor:Plans: Thorium Helm
-- **Plans: Radiant Gloves** (`item_id: 12695`, Blacksmithing): missing_zone:vendor:Plans: Radiant Gloves
-- **Plans: Radiant Boots** (`item_id: 12697`, Blacksmithing): missing_zone:vendor:Plans: Radiant Boots
-- **Plans: Fiery Plate Gauntlets** (`item_id: 12699`, Blacksmithing): missing_zone:vendor:Plans: Fiery Plate Gauntlets
-- **Plans: Imperial Plate Boots** (`item_id: 12700`, Blacksmithing): missing_zone:vendor:Plans: Imperial Plate Boots
-- **Plans: Imperial Plate Helm** (`item_id: 12701`, Blacksmithing): missing_zone:vendor:Plans: Imperial Plate Helm
-- **Plans: Radiant Circlet** (`item_id: 12702`, Blacksmithing): missing_zone:vendor:Plans: Radiant Circlet
-- **Pattern: Storm Gauntlets** (`item_id: 12703`, Leatherworking): missing_zone:vendor:Pattern: Storm Gauntlets
-- **Plans: Thorium Leggings** (`item_id: 12704`, Blacksmithing): missing_zone:vendor:Plans: Thorium Leggings
-- **Plans: Imperial Plate Chest** (`item_id: 12705`, Blacksmithing): missing_zone:vendor:Plans: Imperial Plate Chest
-- **Plans: Runic Plate Shoulders** (`item_id: 12706`, Blacksmithing): missing_zone:vendor:Plans: Runic Plate Shoulders
-- **Plans: Runic Plate Boots** (`item_id: 12707`, Blacksmithing): missing_zone:vendor:Plans: Runic Plate Boots
-- **Plans: Whitesoul Helm** (`item_id: 12711`, Blacksmithing): missing_zone:vendor:Plans: Whitesoul Helm
-- **Plans: Radiant Leggings** (`item_id: 12713`, Blacksmithing): missing_zone:vendor:Plans: Radiant Leggings
-- **Plans: Runic Plate Helm** (`item_id: 12714`, Blacksmithing): missing_zone:vendor:Plans: Runic Plate Helm
-- **Plans: Imperial Plate Leggings** (`item_id: 12715`, Blacksmithing): missing_zone:vendor:Plans: Imperial Plate Leggings
-- **Pattern: Helm of the Great Chief** (`item_id: 12716`, Leatherworking): missing_zone:vendor:Pattern: Helm of the Great Chief
-- **Plans: Lionheart Helm** (`item_id: 12717`, Blacksmithing): missing_zone:vendor:Plans: Lionheart Helm
-- **Plans: Runic Breastplate** (`item_id: 12718`, Blacksmithing): missing_zone:vendor:Plans: Runic Breastplate
-- **Plans: Runic Plate Leggings** (`item_id: 12719`, Blacksmithing): missing_zone:vendor:Plans: Runic Plate Leggings
-- **Plans: Stronghold Gauntlets** (`item_id: 12720`, Blacksmithing): missing_zone:vendor:Plans: Stronghold Gauntlets
-- **Plans: Enchanted Thorium Helm** (`item_id: 12725`, Blacksmithing): missing_zone:vendor:Plans: Enchanted Thorium Helm
-- **Plans: Enchanted Thorium Leggings** (`item_id: 12726`, Blacksmithing): missing_zone:vendor:Plans: Enchanted Thorium Leggings
-- **Plans: Enchanted Thorium Breastplate** (`item_id: 12727`, Blacksmithing): missing_zone:vendor:Plans: Enchanted Thorium Breastplate
-- **Pattern: Invulnerable Mail** (`item_id: 12728`, Leatherworking): missing_zone:vendor:Pattern: Invulnerable Mail
-- **Plans: Dawn's Edge** (`item_id: 12821`, Blacksmithing): missing_zone:vendor:Plans: Dawn's Edge
-- **Plans: Huge Thorium Battleaxe** (`item_id: 12823`, Blacksmithing): missing_zone:vendor:Plans: Huge Thorium Battleaxe
-- **Plans: Enchanted Battlehammer** (`item_id: 12824`, Blacksmithing): missing_zone:vendor:Plans: Enchanted Battlehammer
-- **Plans: Blazing Rapier** (`item_id: 12825`, Blacksmithing): missing_zone:vendor:Plans: Blazing Rapier
-- **Plans: Serenity** (`item_id: 12827`, Blacksmithing): missing_zone:vendor:Plans: Serenity
-- **Plans: Volcanic Hammer** (`item_id: 12828`, Blacksmithing): missing_zone:vendor:Plans: Volcanic Hammer
-- **Plans: Corruption** (`item_id: 12830`, Blacksmithing): missing_zone:vendor:Plans: Corruption
-- **Plans: Hammer of the Titans** (`item_id: 12833`, Blacksmithing): missing_zone:vendor:Plans: Hammer of the Titans
-- **Plans: Arcanite Champion** (`item_id: 12834`, Blacksmithing): missing_zone:vendor:Plans: Arcanite Champion
-- **Plans: Annihilator** (`item_id: 12835`, Blacksmithing): missing_zone:vendor:Plans: Annihilator
-- **Plans: Frostguard** (`item_id: 12836`, Blacksmithing): missing_zone:vendor:Plans: Frostguard
-- **Plans: Masterwork Stormhammer** (`item_id: 12837`, Blacksmithing): missing_zone:vendor:Plans: Masterwork Stormhammer
-- **Plans: Arcanite Reaper** (`item_id: 12838`, Blacksmithing): missing_zone:vendor:Plans: Arcanite Reaper
-- **Plans: Heartseeker** (`item_id: 12839`, Blacksmithing): missing_zone:vendor:Plans: Heartseeker
-- **Recipe: Transmute Arcanite** (`item_id: 12958`, Alchemy): missing_zone:vendor:Recipe: Transmute Arcanite
-- **Pattern: Raptor Hide Harness** (`item_id: 13287`, Leatherworking): missing_zone:vendor:Pattern: Raptor Hide Harness
-- **Pattern: Raptor Hide Belt** (`item_id: 13288`, Leatherworking): missing_zone:vendor:Pattern: Raptor Hide Belt
-- **Recipe: Superior Mana Potion** (`item_id: 13477`, Alchemy): missing_zone:vendor:Recipe: Superior Mana Potion
-- **Recipe: Elixir of Superior Defense** (`item_id: 13478`, Alchemy): missing_zone:vendor:Recipe: Elixir of Superior Defense
-- **Recipe: Elixir of the Sages** (`item_id: 13479`, Alchemy): missing_zone:vendor:Recipe: Elixir of the Sages
-- **Recipe: Elixir of Brute Force** (`item_id: 13481`, Alchemy): missing_zone:vendor:Recipe: Elixir of Brute Force
-- **Recipe: Transmute Air to Fire** (`item_id: 13482`, Alchemy): missing_zone:vendor:Recipe: Transmute Air to Fire
-- **Recipe: Transmute Earth to Water** (`item_id: 13484`, Alchemy): missing_zone:vendor:Recipe: Transmute Earth to Water
-- **Recipe: Transmute Water to Air** (`item_id: 13485`, Alchemy): missing_zone:vendor:Recipe: Transmute Water to Air
-- **Recipe: Transmute Undeath to Water** (`item_id: 13486`, Alchemy): missing_zone:vendor:Recipe: Transmute Undeath to Water
-- **Recipe: Transmute Water to Undeath** (`item_id: 13487`, Alchemy): missing_zone:vendor:Recipe: Transmute Water to Undeath
-- **Recipe: Transmute Life to Earth** (`item_id: 13488`, Alchemy): missing_zone:vendor:Recipe: Transmute Life to Earth
-- **Recipe: Transmute Earth to Life** (`item_id: 13489`, Alchemy): missing_zone:vendor:Recipe: Transmute Earth to Life
-- **Recipe: Greater Stoneshield Potion** (`item_id: 13490`, Alchemy): missing_zone:vendor:Recipe: Greater Stoneshield Potion
-- **Recipe: Elixir of the Mongoose** (`item_id: 13491`, Alchemy): missing_zone:vendor:Recipe: Elixir of the Mongoose
-- **Recipe: Purification Potion** (`item_id: 13492`, Alchemy): missing_zone:vendor:Recipe: Purification Potion
-- **Recipe: Greater Arcane Elixir** (`item_id: 13493`, Alchemy): missing_zone:vendor:Recipe: Greater Arcane Elixir
-- **Recipe: Greater Fire Protection Potion** (`item_id: 13494`, Alchemy): missing_zone:vendor:Recipe: Greater Fire Protection Potion
-- **Recipe: Greater Frost Protection Potion** (`item_id: 13495`, Alchemy): missing_zone:vendor:Recipe: Greater Frost Protection Potion
-- **Recipe: Greater Nature Protection Potion** (`item_id: 13496`, Alchemy): missing_zone:vendor:Recipe: Greater Nature Protection Potion
-- **Recipe: Greater Arcane Protection Potion** (`item_id: 13497`, Alchemy): missing_zone:vendor:Recipe: Greater Arcane Protection Potion
-- **Recipe: Greater Shadow Protection Potion** (`item_id: 13499`, Alchemy): missing_zone:vendor:Recipe: Greater Shadow Protection Potion
-- **Recipe: Greater Holy Protection Potion** (`item_id: 13500`, Alchemy): missing_zone:vendor:Recipe: Greater Holy Protection Potion
-- **Recipe: Major Mana Potion** (`item_id: 13501`, Alchemy): missing_zone:vendor:Recipe: Major Mana Potion
-- **Recipe: Alchemist's Stone** (`item_id: 13517`, Alchemy): missing_zone:vendor:Recipe: Alchemist's Stone
-- **Recipe: Flask of Petrification** (`item_id: 13518`, Alchemy): missing_zone:vendor:Recipe: Flask of Petrification
-- **Recipe: Flask of the Titans** (`item_id: 13519`, Alchemy): missing_zone:vendor:Recipe: Flask of the Titans
-- **Recipe: Flask of Distilled Wisdom** (`item_id: 13520`, Alchemy): missing_zone:vendor:Recipe: Flask of Distilled Wisdom
-- **Recipe: Flask of Supreme Power** (`item_id: 13521`, Alchemy): missing_zone:vendor:Recipe: Flask of Supreme Power
-- **Recipe: Flask of Chromatic Resistance** (`item_id: 13522`, Alchemy): missing_zone:vendor:Recipe: Flask of Chromatic Resistance
-- **Recipe: Spotted Yellowtail** (`item_id: 13939`, Cooking): missing_zone:vendor:Recipe: Spotted Yellowtail
-- **Recipe: Cooked Glossy Mightfish** (`item_id: 13940`, Cooking): missing_zone:vendor:Recipe: Cooked Glossy Mightfish
-- **Recipe: Filet of Redgill** (`item_id: 13941`, Cooking): missing_zone:vendor:Recipe: Filet of Redgill
-- **Recipe: Grilled Squid** (`item_id: 13942`, Cooking): missing_zone:vendor:Recipe: Grilled Squid
-- **Recipe: Hot Smoked Bass** (`item_id: 13943`, Cooking): missing_zone:vendor:Recipe: Hot Smoked Bass
-- **Recipe: Nightfin Soup** (`item_id: 13945`, Cooking): missing_zone:vendor:Recipe: Nightfin Soup
-- **Recipe: Poached Sunscale Salmon** (`item_id: 13946`, Cooking): missing_zone:vendor:Recipe: Poached Sunscale Salmon
-- **Recipe: Lobster Stew** (`item_id: 13947`, Cooking): missing_zone:vendor:Recipe: Lobster Stew
-- **Recipe: Mightfish Steak** (`item_id: 13948`, Cooking): missing_zone:vendor:Recipe: Mightfish Steak
-- **Recipe: Baked Salmon** (`item_id: 13949`, Cooking): missing_zone:vendor:Recipe: Baked Salmon
-- **Pattern: Frostweave Tunic** (`item_id: 14466`, Tailoring): missing_zone:vendor:Pattern: Frostweave Tunic
-- **Pattern: Runecloth Bag** (`item_id: 14468`, Tailoring): missing_zone:vendor:Pattern: Runecloth Bag
-- **Pattern: Runecloth Robe** (`item_id: 14469`, Tailoring): missing_zone:vendor:Pattern: Runecloth Robe
-- **Pattern: Runecloth Tunic** (`item_id: 14470`, Tailoring): missing_zone:vendor:Pattern: Runecloth Tunic
-- **Pattern: Runecloth Cloak** (`item_id: 14472`, Tailoring): missing_zone:vendor:Pattern: Runecloth Cloak
-- **Pattern: Ghostweave Belt** (`item_id: 14473`, Tailoring): missing_zone:vendor:Pattern: Ghostweave Belt
-- **Pattern: Frostweave Gloves** (`item_id: 14474`, Tailoring): missing_zone:vendor:Pattern: Frostweave Gloves
-- **Pattern: Cindercloth Gloves** (`item_id: 14476`, Tailoring): missing_zone:vendor:Pattern: Cindercloth Gloves
-- **Pattern: Brightcloth Robe** (`item_id: 14478`, Tailoring): missing_zone:vendor:Pattern: Brightcloth Robe
-- **Pattern: Ghostweave Vest** (`item_id: 14480`, Tailoring): missing_zone:vendor:Pattern: Ghostweave Vest
-- **Pattern: Runecloth Gloves** (`item_id: 14481`, Tailoring): missing_zone:vendor:Pattern: Runecloth Gloves
-- **Pattern: Cindercloth Cloak** (`item_id: 14482`, Tailoring): missing_zone:vendor:Pattern: Cindercloth Cloak
-- **Pattern: Felcloth Pants** (`item_id: 14483`, Tailoring): missing_zone:vendor:Pattern: Felcloth Pants
-- **Pattern: Brightcloth Cloak** (`item_id: 14484`, Tailoring): missing_zone:vendor:Pattern: Brightcloth Cloak
-- **Pattern: Wizardweave Leggings** (`item_id: 14485`, Tailoring): missing_zone:vendor:Pattern: Wizardweave Leggings
-- **Pattern: Cloak of Fire** (`item_id: 14486`, Tailoring): missing_zone:vendor:Pattern: Cloak of Fire
-- **Pattern: Runecloth Boots** (`item_id: 14488`, Tailoring): missing_zone:vendor:Pattern: Runecloth Boots
-- **Pattern: Cindercloth Pants** (`item_id: 14490`, Tailoring): missing_zone:vendor:Pattern: Cindercloth Pants
-- **Pattern: Felcloth Boots** (`item_id: 14492`, Tailoring): missing_zone:vendor:Pattern: Felcloth Boots
-- **Pattern: Brightcloth Pants** (`item_id: 14494`, Tailoring): missing_zone:vendor:Pattern: Brightcloth Pants
-- **Pattern: Felcloth Hood** (`item_id: 14496`, Tailoring): missing_zone:vendor:Pattern: Felcloth Hood
-- **Pattern: Runecloth Headband** (`item_id: 14498`, Tailoring): missing_zone:vendor:Pattern: Runecloth Headband
-- **Pattern: Mooncloth Bag** (`item_id: 14499`, Tailoring): missing_zone:vendor:Pattern: Mooncloth Bag
-- **Pattern: Wizardweave Robe** (`item_id: 14500`, Tailoring): missing_zone:vendor:Pattern: Wizardweave Robe
-- **Pattern: Mooncloth Vest** (`item_id: 14501`, Tailoring): missing_zone:vendor:Pattern: Mooncloth Vest
-- **Pattern: Runecloth Shoulders** (`item_id: 14504`, Tailoring): missing_zone:vendor:Pattern: Runecloth Shoulders
-- **Pattern: Wizardweave Turban** (`item_id: 14505`, Tailoring): missing_zone:vendor:Pattern: Wizardweave Turban
-- **Pattern: Felcloth Robe** (`item_id: 14506`, Tailoring): missing_zone:vendor:Pattern: Felcloth Robe
-- **Pattern: Mooncloth Shoulders** (`item_id: 14507`, Tailoring): missing_zone:vendor:Pattern: Mooncloth Shoulders
-- **Pattern: Felcloth Shoulders** (`item_id: 14508`, Tailoring): missing_zone:vendor:Pattern: Felcloth Shoulders
-- **Pattern: Mooncloth Circlet** (`item_id: 14509`, Tailoring): missing_zone:vendor:Pattern: Mooncloth Circlet
-- **Pattern: Bottomless Bag** (`item_id: 14510`, Tailoring): missing_zone:vendor:Pattern: Bottomless Bag
-- **Pattern: Gloves of Spell Mastery** (`item_id: 14511`, Tailoring): missing_zone:vendor:Pattern: Gloves of Spell Mastery
-- **Pattern: Truefaith Vestments** (`item_id: 14512`, Tailoring): missing_zone:vendor:Pattern: Truefaith Vestments
-- **Pattern: Robe of the Archmage** (`item_id: 14513`, Tailoring): missing_zone:vendor:Pattern: Robe of the Archmage
-- **Pattern: Robe of the Void** (`item_id: 14514`, Tailoring): missing_zone:vendor:Pattern: Robe of the Void
-- **Recipe: Frost Oil** (`item_id: 14634`, Alchemy): missing_zone:vendor:Recipe: Frost Oil
-- **Schematic: Minor Recombobulator** (`item_id: 14639`, Engineering): missing_zone:vendor:Schematic: Minor Recombobulator
-- **Pattern: Heavy Scorpid Bracers** (`item_id: 15724`, Leatherworking): missing_zone:vendor:Pattern: Heavy Scorpid Bracers
-- **Pattern: Wicked Leather Gauntlets** (`item_id: 15725`, Leatherworking): missing_zone:vendor:Pattern: Wicked Leather Gauntlets
-- **Pattern: Green Dragonscale Breastplate** (`item_id: 15726`, Leatherworking): missing_zone:vendor:Pattern: Green Dragonscale Breastplate
-- **Pattern: Heavy Scorpid Vest** (`item_id: 15727`, Leatherworking): missing_zone:vendor:Pattern: Heavy Scorpid Vest
-- **Pattern: Wicked Leather Bracers** (`item_id: 15728`, Leatherworking): missing_zone:vendor:Pattern: Wicked Leather Bracers
-- **Pattern: Chimeric Gloves** (`item_id: 15729`, Leatherworking): missing_zone:vendor:Pattern: Chimeric Gloves
-- **Pattern: Red Dragonscale Breastplate** (`item_id: 15730`, Leatherworking): missing_zone:vendor:Pattern: Red Dragonscale Breastplate
-- **Pattern: Runic Leather Gauntlets** (`item_id: 15731`, Leatherworking): missing_zone:vendor:Pattern: Runic Leather Gauntlets
-- **Pattern: Volcanic Leggings** (`item_id: 15732`, Leatherworking): missing_zone:vendor:Pattern: Volcanic Leggings
-- **Pattern: Green Dragonscale Leggings** (`item_id: 15733`, Leatherworking): missing_zone:vendor:Pattern: Green Dragonscale Leggings
-- **Pattern: Living Shoulders** (`item_id: 15734`, Leatherworking): missing_zone:vendor:Pattern: Living Shoulders
-- **Pattern: Ironfeather Shoulders** (`item_id: 15735`, Leatherworking): missing_zone:vendor:Pattern: Ironfeather Shoulders
-- **Pattern: Chimeric Boots** (`item_id: 15737`, Leatherworking): missing_zone:vendor:Pattern: Chimeric Boots
-- **Pattern: Heavy Scorpid Gauntlets** (`item_id: 15738`, Leatherworking): missing_zone:vendor:Pattern: Heavy Scorpid Gauntlets
-- **Pattern: Runic Leather Bracers** (`item_id: 15739`, Leatherworking): missing_zone:vendor:Pattern: Runic Leather Bracers
-- **Pattern: Frostsaber Boots** (`item_id: 15740`, Leatherworking): missing_zone:vendor:Pattern: Frostsaber Boots
-- **Pattern: Stormshroud Pants** (`item_id: 15741`, Leatherworking): missing_zone:vendor:Pattern: Stormshroud Pants
-- **Pattern: Warbear Harness** (`item_id: 15742`, Leatherworking): missing_zone:vendor:Pattern: Warbear Harness
-- **Pattern: Heavy Scorpid Belt** (`item_id: 15743`, Leatherworking): missing_zone:vendor:Pattern: Heavy Scorpid Belt
-- **Pattern: Wicked Leather Headband** (`item_id: 15744`, Leatherworking): missing_zone:vendor:Pattern: Wicked Leather Headband
-- **Pattern: Runic Leather Belt** (`item_id: 15745`, Leatherworking): missing_zone:vendor:Pattern: Runic Leather Belt
-- **Pattern: Chimeric Leggings** (`item_id: 15746`, Leatherworking): missing_zone:vendor:Pattern: Chimeric Leggings
-- **Pattern: Frostsaber Leggings** (`item_id: 15747`, Leatherworking): missing_zone:vendor:Pattern: Frostsaber Leggings
-- **Pattern: Heavy Scorpid Leggings** (`item_id: 15748`, Leatherworking): missing_zone:vendor:Pattern: Heavy Scorpid Leggings
-- **Pattern: Volcanic Breastplate** (`item_id: 15749`, Leatherworking): missing_zone:vendor:Pattern: Volcanic Breastplate
-- **Pattern: Blue Dragonscale Breastplate** (`item_id: 15751`, Leatherworking): missing_zone:vendor:Pattern: Blue Dragonscale Breastplate
-- **Pattern: Living Leggings** (`item_id: 15752`, Leatherworking): missing_zone:vendor:Pattern: Living Leggings
-- **Pattern: Stormshroud Armor** (`item_id: 15753`, Leatherworking): missing_zone:vendor:Pattern: Stormshroud Armor
-- **Pattern: Chimeric Vest** (`item_id: 15755`, Leatherworking): missing_zone:vendor:Pattern: Chimeric Vest
-- **Pattern: Runic Leather Headband** (`item_id: 15756`, Leatherworking): missing_zone:vendor:Pattern: Runic Leather Headband
-- **Pattern: Wicked Leather Pants** (`item_id: 15757`, Leatherworking): missing_zone:vendor:Pattern: Wicked Leather Pants
-- **Pattern: Devilsaur Gauntlets** (`item_id: 15758`, Leatherworking): missing_zone:vendor:Pattern: Devilsaur Gauntlets
-- **Pattern: Black Dragonscale Breastplate** (`item_id: 15759`, Leatherworking): missing_zone:vendor:Pattern: Black Dragonscale Breastplate
-- **Pattern: Ironfeather Breastplate** (`item_id: 15760`, Leatherworking): missing_zone:vendor:Pattern: Ironfeather Breastplate
-- **Pattern: Frostsaber Gloves** (`item_id: 15761`, Leatherworking): missing_zone:vendor:Pattern: Frostsaber Gloves
-- **Pattern: Heavy Scorpid Helm** (`item_id: 15762`, Leatherworking): missing_zone:vendor:Pattern: Heavy Scorpid Helm
-- **Pattern: Blue Dragonscale Shoulders** (`item_id: 15763`, Leatherworking): missing_zone:vendor:Pattern: Blue Dragonscale Shoulders
-- **Pattern: Stormshroud Shoulders** (`item_id: 15764`, Leatherworking): missing_zone:vendor:Pattern: Stormshroud Shoulders
-- **Pattern: Runic Leather Pants** (`item_id: 15765`, Leatherworking): missing_zone:vendor:Pattern: Runic Leather Pants
-- **Pattern: Wicked Leather Belt** (`item_id: 15768`, Leatherworking): missing_zone:vendor:Pattern: Wicked Leather Belt
-- **Pattern: Black Dragonscale Shoulders** (`item_id: 15770`, Leatherworking): missing_zone:vendor:Pattern: Black Dragonscale Shoulders
-- **Pattern: Living Breastplate** (`item_id: 15771`, Leatherworking): missing_zone:vendor:Pattern: Living Breastplate
-- **Pattern: Devilsaur Leggings** (`item_id: 15772`, Leatherworking): missing_zone:vendor:Pattern: Devilsaur Leggings
-- **Pattern: Wicked Leather Armor** (`item_id: 15773`, Leatherworking): missing_zone:vendor:Pattern: Wicked Leather Armor
-- **Pattern: Heavy Scorpid Shoulders** (`item_id: 15774`, Leatherworking): missing_zone:vendor:Pattern: Heavy Scorpid Shoulders
-- **Pattern: Volcanic Shoulders** (`item_id: 15775`, Leatherworking): missing_zone:vendor:Pattern: Volcanic Shoulders
-- **Pattern: Runic Leather Armor** (`item_id: 15776`, Leatherworking): missing_zone:vendor:Pattern: Runic Leather Armor
-- **Pattern: Runic Leather Shoulders** (`item_id: 15777`, Leatherworking): missing_zone:vendor:Pattern: Runic Leather Shoulders
-- **Pattern: Frostsaber Tunic** (`item_id: 15779`, Leatherworking): missing_zone:vendor:Pattern: Frostsaber Tunic
-- **Pattern: Black Dragonscale Leggings** (`item_id: 15781`, Leatherworking): missing_zone:vendor:Pattern: Black Dragonscale Leggings
-- **Schematic: Thorium Grenade** (`item_id: 16041`, Engineering): missing_zone:vendor:Schematic: Thorium Grenade
-- **Schematic: Thorium Widget** (`item_id: 16042`, Engineering): missing_zone:vendor:Schematic: Thorium Widget
-- **Schematic: Thorium Rifle** (`item_id: 16043`, Engineering): missing_zone:vendor:Schematic: Thorium Rifle
-- **Schematic: Lifelike Mechanical Toad** (`item_id: 16044`, Engineering): missing_zone:vendor:Schematic: Lifelike Mechanical Toad
-- **Schematic: Spellpower Goggles Xtreme Plus** (`item_id: 16045`, Engineering): missing_zone:vendor:Schematic: Spellpower Goggles Xtreme Plus
-- **Schematic: Masterwork Target Dummy** (`item_id: 16046`, Engineering): missing_zone:vendor:Schematic: Masterwork Target Dummy
-- **Schematic: Thorium Tube** (`item_id: 16047`, Engineering): missing_zone:vendor:Schematic: Thorium Tube
-- **Schematic: Dark Iron Rifle** (`item_id: 16048`, Engineering): missing_zone:vendor:Schematic: Dark Iron Rifle
-- **Schematic: Dark Iron Bomb** (`item_id: 16049`, Engineering): missing_zone:vendor:Schematic: Dark Iron Bomb
-- **Schematic: Delicate Arcanite Converter** (`item_id: 16050`, Engineering): missing_zone:vendor:Schematic: Delicate Arcanite Converter
-- **Schematic: Thorium Shells** (`item_id: 16051`, Engineering): missing_zone:vendor:Schematic: Thorium Shells
-- **Schematic: Voice Amplification Modulator** (`item_id: 16052`, Engineering): missing_zone:vendor:Schematic: Voice Amplification Modulator
-- **Schematic: Master Engineer's Goggles** (`item_id: 16053`, Engineering): missing_zone:vendor:Schematic: Master Engineer's Goggles
-- **Schematic: Arcanite Dragonling** (`item_id: 16054`, Engineering): missing_zone:vendor:Schematic: Arcanite Dragonling
-- **Schematic: Arcane Bomb** (`item_id: 16055`, Engineering): missing_zone:vendor:Schematic: Arcane Bomb
-- **Schematic: Flawless Arcanite Rifle** (`item_id: 16056`, Engineering): missing_zone:vendor:Schematic: Flawless Arcanite Rifle
-- **Expert Fishing - The Bass and You** (`item_id: 16083`, Fishing): missing_zone:vendor:Expert Fishing - The Bass and You
-- **Expert First Aid - Under Wraps** (`item_id: 16084`, First Aid): missing_zone:vendor:Expert First Aid - Under Wraps
-- **Recipe: Monster Omelet** (`item_id: 16110`, Cooking): missing_zone:vendor:Recipe: Monster Omelet
-- **Manual: Heavy Silk Bandage** (`item_id: 16112`, First Aid): missing_zone:vendor:Manual: Heavy Silk Bandage
-- **Manual: Mageweave Bandage** (`item_id: 16113`, First Aid): missing_zone:vendor:Manual: Mageweave Bandage
-- **Formula: Enchant Bracer - Greater Intellect** (`item_id: 16214`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Greater Intellect
-- **Formula: Enchant Boots - Greater Stamina** (`item_id: 16215`, Enchanting): missing_zone:vendor:Formula: Enchant Boots - Greater Stamina
-- **Formula: Enchant Cloak - Greater Resistance** (`item_id: 16216`, Enchanting): missing_zone:vendor:Formula: Enchant Cloak - Greater Resistance
-- **Formula: Enchant Shield - Greater Stamina** (`item_id: 16217`, Enchanting): missing_zone:vendor:Formula: Enchant Shield - Greater Stamina
-- **Formula: Enchant Bracer - Superior Spirit** (`item_id: 16218`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Superior Spirit
-- **Formula: Enchant Gloves - Greater Agility** (`item_id: 16219`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Greater Agility
-- **Formula: Enchant Boots - Spirit** (`item_id: 16220`, Enchanting): missing_zone:vendor:Formula: Enchant Boots - Spirit
-- **Formula: Enchant Chest - Major Stamina** (`item_id: 16221`, Enchanting): missing_zone:vendor:Formula: Enchant Chest - Major Stamina
-- **Formula: Enchant Shield - Superior Spirit** (`item_id: 16222`, Enchanting): missing_zone:vendor:Formula: Enchant Shield - Superior Spirit
-- **Formula: Enchant Weapon - Icy Chill** (`item_id: 16223`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Icy Chill
-- **Formula: Enchant Cloak - Superior Defense** (`item_id: 16224`, Enchanting): missing_zone:vendor:Formula: Enchant Cloak - Superior Defense
-- **Formula: Enchant Chest - Major Intellect** (`item_id: 16242`, Enchanting): missing_zone:vendor:Formula: Enchant Chest - Major Intellect
-- **Formula: Runed Arcanite Rod** (`item_id: 16243`, Enchanting): missing_zone:vendor:Formula: Runed Arcanite Rod
-- **Formula: Enchant Gloves - Greater Strength** (`item_id: 16244`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Greater Strength
-- **Formula: Enchant Boots - Greater Agility** (`item_id: 16245`, Enchanting): missing_zone:vendor:Formula: Enchant Boots - Greater Agility
-- **Formula: Enchant Bracer - Superior Strength** (`item_id: 16246`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Superior Strength
-- **Formula: Enchant 2H Weapon - Superior Impact** (`item_id: 16247`, Enchanting): missing_zone:vendor:Formula: Enchant 2H Weapon - Superior Impact
-- **Formula: Enchant Weapon - Unholy Weapon** (`item_id: 16248`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Unholy Weapon
-- **Formula: Enchant 2H Weapon - Major Intellect** (`item_id: 16249`, Enchanting): missing_zone:vendor:Formula: Enchant 2H Weapon - Major Intellect
-- **Formula: Enchant Weapon - Superior Striking** (`item_id: 16250`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Superior Striking
-- **Formula: Enchant Bracer - Superior Stamina** (`item_id: 16251`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Superior Stamina
-- **Formula: Enchant Weapon - Crusader** (`item_id: 16252`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Crusader
-- **Formula: Enchant Chest - Greater Stats** (`item_id: 16253`, Enchanting): missing_zone:vendor:Formula: Enchant Chest - Greater Stats
-- **Formula: Enchant Weapon - Lifestealing** (`item_id: 16254`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Lifestealing
-- **Formula: Enchant 2H Weapon - Major Spirit** (`item_id: 16255`, Enchanting): missing_zone:vendor:Formula: Enchant 2H Weapon - Major Spirit
-- **Recipe: Undermine Clam Chowder** (`item_id: 16767`, Cooking): missing_zone:vendor:Recipe: Undermine Clam Chowder
-- **Plans: Fiery Chain Girdle** (`item_id: 17049`, Blacksmithing): missing_zone:vendor:Plans: Fiery Chain Girdle
-- **Plans: Dark Iron Bracers** (`item_id: 17051`, Blacksmithing): missing_zone:vendor:Plans: Dark Iron Bracers
-- **Plans: Dark Iron Leggings** (`item_id: 17052`, Blacksmithing): missing_zone:vendor:Plans: Dark Iron Leggings
-- **Plans: Dark Iron Reaver** (`item_id: 17059`, Blacksmithing): missing_zone:vendor:Plans: Dark Iron Reaver
-- **Recipe: Mithril Head Trout** (`item_id: 17062`, Cooking): missing_zone:vendor:Recipe: Mithril Head Trout
-- **Recipe: Elixir of Frost Power** (`item_id: 17709`, Alchemy): missing_zone:vendor:Recipe: Elixir of Frost Power
-- **Recipe: Tender Wolf Steak** (`item_id: 18046`, Cooking): missing_zone:vendor:Recipe: Tender Wolf Steak
-- **Pattern: Shadowskin Gloves** (`item_id: 18239`, Leatherworking): missing_zone:vendor:Pattern: Shadowskin Gloves
-- **Pattern: Core Armor Kit** (`item_id: 18252`, Leatherworking): missing_zone:vendor:Pattern: Core Armor Kit
-- **Formula: Enchant Weapon - Spell Power** (`item_id: 18259`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Spell Power
-- **Formula: Enchant Weapon - Healing Power** (`item_id: 18260`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Healing Power
-- **Schematic: Biznicks 247x128 Accurascope** (`item_id: 18290`, Engineering): missing_zone:vendor:Schematic: Biznicks 247x128 Accurascope
-- **Schematic: Force Reactive Disk** (`item_id: 18291`, Engineering): missing_zone:vendor:Schematic: Force Reactive Disk
-- **Schematic: Core Marksman Rifle** (`item_id: 18292`, Engineering): missing_zone:vendor:Schematic: Core Marksman Rifle
-- **Pattern: Mooncloth Robe** (`item_id: 18487`, Tailoring): missing_zone:vendor:Pattern: Mooncloth Robe
-- **Pattern: Girdle of Insight** (`item_id: 18514`, Leatherworking): missing_zone:vendor:Pattern: Girdle of Insight
-- **Pattern: Mongoose Boots** (`item_id: 18515`, Leatherworking): missing_zone:vendor:Pattern: Mongoose Boots
-- **Pattern: Swift Flight Bracers** (`item_id: 18516`, Leatherworking): missing_zone:vendor:Pattern: Swift Flight Bracers
-- **Pattern: Chromatic Cloak** (`item_id: 18517`, Leatherworking): missing_zone:vendor:Pattern: Chromatic Cloak
-- **Pattern: Hide of the Wild** (`item_id: 18518`, Leatherworking): missing_zone:vendor:Pattern: Hide of the Wild
-- **Pattern: Shifting Cloak** (`item_id: 18519`, Leatherworking): missing_zone:vendor:Pattern: Shifting Cloak
-- **Schematic: Red Firework** (`item_id: 18647`, Engineering): missing_zone:vendor:Schematic: Red Firework
-- **Schematic: Green Firework** (`item_id: 18648`, Engineering): missing_zone:vendor:Schematic: Green Firework
-- **Schematic: Blue Firework** (`item_id: 18649`, Engineering): missing_zone:vendor:Schematic: Blue Firework
-- **Pattern: Heavy Leather Ball** (`item_id: 18731`, Leatherworking): missing_zone:vendor:Pattern: Heavy Leather Ball
-- **Schematic: Snake Burst Firework** (`item_id: 19027`, Engineering): missing_zone:vendor:Schematic: Snake Burst Firework
-- **Pattern: Argent Boots** (`item_id: 19216`, Tailoring): missing_zone:vendor:Pattern: Argent Boots
-- **Formula: Powerful Anti-Venom** (`item_id: 19442`, First Aid): missing_zone:vendor:Formula: Powerful Anti-Venom
-- **Formula: Enchant Weapon - Agility** (`item_id: 19445`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Agility
-- **Formula: Enchant Bracer - Mana Regeneration** (`item_id: 19446`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Mana Regeneration
-- **Formula: Enchant Weapon - Mighty Spirit** (`item_id: 19448`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Mighty Spirit
-- **Formula: Enchant Weapon - Mighty Intellect** (`item_id: 19449`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Mighty Intellect
-- **Pattern: Bloodvine Vest** (`item_id: 19764`, Tailoring): missing_zone:vendor:Pattern: Bloodvine Vest
-- **Recipe: Heavy Crocolisk Stew** (`item_id: 20075`, Cooking): missing_zone:vendor:Recipe: Heavy Crocolisk Stew
-- **Formula: Minor Mana Oil** (`item_id: 20752`, Enchanting): missing_zone:vendor:Formula: Minor Mana Oil
-- **Formula: Lesser Wizard Oil** (`item_id: 20753`, Enchanting): missing_zone:vendor:Formula: Lesser Wizard Oil
-- **Formula: Minor Wizard Oil** (`item_id: 20758`, Enchanting): missing_zone:vendor:Formula: Minor Wizard Oil
-- **Recipe: Dirge's Kickin' Chimaerok Chops** (`item_id: 21025`, Cooking): missing_zone:vendor:Recipe: Dirge's Kickin' Chimaerok Chops
-- **Recipe: Smoked Sagefish** (`item_id: 21099`, Cooking): missing_zone:vendor:Recipe: Smoked Sagefish
-- **Recipe: Sagefish Delight** (`item_id: 21219`, Cooking): missing_zone:vendor:Recipe: Sagefish Delight
-- **Recipe: Elixir of Holy Power** (`item_id: 21547`, Alchemy): missing_zone:vendor:Recipe: Elixir of Holy Power
-- **Pattern: Enchanted Mageweave Pouch** (`item_id: 22307`, Tailoring): missing_zone:vendor:Pattern: Enchanted Mageweave Pouch
-- **Plans: Titanic Leggings** (`item_id: 22388`, Blacksmithing): missing_zone:vendor:Plans: Titanic Leggings
-- **Plans: Sageblade** (`item_id: 22389`, Blacksmithing): missing_zone:vendor:Plans: Sageblade
-- **Plans: Persuader** (`item_id: 22390`, Blacksmithing): missing_zone:vendor:Plans: Persuader
-- **Formula: Enchant 2H Weapon - Agility** (`item_id: 22392`, Enchanting): missing_zone:vendor:Formula: Enchant 2H Weapon - Agility
-- **Pattern: Sylvan Crown** (`item_id: 22773`, Tailoring): missing_zone:vendor:Pattern: Sylvan Crown
-- **Formula: Mystic Mushroom** (`item_id: 249476`, Enchanting): missing_zone:vendor:Formula: Mystic Mushroom
-- **Formula: Tenets of the Silver Hand** (`item_id: 249477`, Enchanting): missing_zone:vendor:Formula: Tenets of the Silver Hand
-- **Formula: Polished Driftwood Icon** (`item_id: 249478`, Enchanting): missing_zone:vendor:Formula: Polished Driftwood Icon
-- **Formula: Enchant Weapon - Insight** (`item_id: 249479`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Insight
-- **Formula: Enchant Weapon - Recovery** (`item_id: 249480`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Recovery
-- **Formula: Enchant Weapon - Revelation** (`item_id: 249481`, Enchanting): missing_zone:vendor:Formula: Enchant Weapon - Revelation
-- **Formula: Glimmering Staff** (`item_id: 249482`, Enchanting): missing_zone:vendor:Formula: Glimmering Staff
-- **Formula: Soulstaff** (`item_id: 249483`, Enchanting): missing_zone:vendor:Formula: Soulstaff
-- **Formula: Orb of Mystic Insight** (`item_id: 249484`, Enchanting): missing_zone:vendor:Formula: Orb of Mystic Insight
-- **Formula: Orb of Souls** (`item_id: 249485`, Enchanting): missing_zone:vendor:Formula: Orb of Souls
-- **Formula: Libram of Invocation** (`item_id: 249494`, Enchanting): missing_zone:vendor:Formula: Libram of Invocation
-- **Formula: Totem of Ancestral Protection** (`item_id: 249495`, Enchanting): missing_zone:vendor:Formula: Totem of Ancestral Protection
-- **Formula: Enchant Necklace - Strength** (`item_id: 249496`, Enchanting): missing_zone:vendor:Formula: Enchant Necklace - Strength
-- **Formula: Enchant Necklace - Spell Power** (`item_id: 249502`, Enchanting): missing_zone:vendor:Formula: Enchant Necklace - Spell Power
-- **Formula: Enchant Necklace - Healing Power** (`item_id: 249503`, Enchanting): missing_zone:vendor:Formula: Enchant Necklace - Healing Power
-- **Formula: Enchant Necklace - Agility** (`item_id: 249504`, Enchanting): missing_zone:vendor:Formula: Enchant Necklace - Agility
-- **Formula: Enchant Necklace - Deflection** (`item_id: 249505`, Enchanting): missing_zone:vendor:Formula: Enchant Necklace - Deflection
-- **Formula: Radiant Staff** (`item_id: 249506`, Enchanting): missing_zone:vendor:Formula: Radiant Staff
-- **Formula: Dreamstaff** (`item_id: 249507`, Enchanting): missing_zone:vendor:Formula: Dreamstaff
-- **Formula: Truesilver Conduit** (`item_id: 249508`, Enchanting): missing_zone:vendor:Formula: Truesilver Conduit
-- **Formula: Twisting Essence Jar** (`item_id: 249509`, Enchanting): missing_zone:vendor:Formula: Twisting Essence Jar
-- **Formula: Enchant Chest - Absorption** (`item_id: 249510`, Enchanting): missing_zone:vendor:Formula: Enchant Chest - Absorption
-- **Formula: Enchant 2H Weapon - Mighty Spell Power** (`item_id: 249525`, Enchanting): missing_zone:vendor:Formula: Enchant 2H Weapon - Mighty Spell Power
-- **Formula: Enchant 2H Weapon - Mighty Healing Power** (`item_id: 249526`, Enchanting): missing_zone:vendor:Formula: Enchant 2H Weapon - Mighty Healing Power
-- **Formula: Idol of the Dream** (`item_id: 249529`, Enchanting): missing_zone:vendor:Formula: Idol of the Dream
-- **Formula: Libram of Holy Alacrity** (`item_id: 249530`, Enchanting): missing_zone:vendor:Formula: Libram of Holy Alacrity
-- **Formula: Totem of Thunder** (`item_id: 249532`, Enchanting): missing_zone:vendor:Formula: Totem of Thunder
-- **Formula: Enchant Gloves - Arcane Power** (`item_id: 249534`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Arcane Power
-- **Formula: Enchant Gloves - Natural Power** (`item_id: 249535`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Natural Power
-- **Formula: Enchant Gloves - Holy Power** (`item_id: 249536`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Holy Power
-- **Formula: Brilliant Wand** (`item_id: 249537`, Enchanting): missing_zone:vendor:Formula: Brilliant Wand
-- **Formula: Enchant Bracer - Superior Intellect** (`item_id: 249538`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Superior Intellect
-- **Formula: Enchant Bracer - Superior Deflection** (`item_id: 249539`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Superior Deflection
-- **Recipe: Venomous Smoothie** (`item_id: 249885`, Cooking): missing_zone:vendor:Recipe: Venomous Smoothie
-- **Recipe: Slimy Smoothie** (`item_id: 249886`, Cooking): missing_zone:vendor:Recipe: Slimy Smoothie
-- **Recipe: Mrrggl Smrrthle** (`item_id: 249887`, Cooking): missing_zone:vendor:Recipe: Mrrggl Smrrthle
-- **Recipe: Calcified Smoothie** (`item_id: 249888`, Cooking): missing_zone:vendor:Recipe: Calcified Smoothie
-- **Recipe: Spicy Smoothie** (`item_id: 249889`, Cooking): missing_zone:vendor:Recipe: Spicy Smoothie
-- **Recipe: Wicked Smoothie** (`item_id: 249890`, Cooking): missing_zone:vendor:Recipe: Wicked Smoothie
-- **Recipe: Tasty Raptor Bites** (`item_id: 250187`, Cooking): missing_zone:vendor:Recipe: Tasty Raptor Bites
-- **Recipe: Breakfast Omelette** (`item_id: 250188`, Cooking): missing_zone:vendor:Recipe: Breakfast Omelette
-- **Recipe: Clam Linguine** (`item_id: 250189`, Cooking): missing_zone:vendor:Recipe: Clam Linguine
-- **Recipe: Elixir of Cunning** (`item_id: 250364`, Alchemy): missing_zone:vendor:Recipe: Elixir of Cunning
-- **Recipe: Elixir of the Phalanx** (`item_id: 250365`, Alchemy): missing_zone:vendor:Recipe: Elixir of the Phalanx
-- **Recipe: Lesser Cleric's Elixir** (`item_id: 250367`, Alchemy): missing_zone:vendor:Recipe: Lesser Cleric's Elixir
-- **Recipe: Greater Cleric's Elixir** (`item_id: 250369`, Alchemy): missing_zone:vendor:Recipe: Greater Cleric's Elixir
-- **Recipe: Elixir of Greater Fortitude** (`item_id: 250371`, Alchemy): missing_zone:vendor:Recipe: Elixir of Greater Fortitude
-- **Recipe: Elixir of Wicked Regeneration** (`item_id: 250372`, Alchemy): missing_zone:vendor:Recipe: Elixir of Wicked Regeneration
-- **Recipe: Elixir of the Owl** (`item_id: 250373`, Alchemy): missing_zone:vendor:Recipe: Elixir of the Owl
-- **Recipe: Elixir of Sages** (`item_id: 250374`, Alchemy): missing_zone:vendor:Recipe: Elixir of Sages
-- **Recipe: Lesser Mageblood Elixir** (`item_id: 250376`, Alchemy): missing_zone:vendor:Recipe: Lesser Mageblood Elixir
-- **Recipe: Greater Mageblood Elixir** (`item_id: 250377`, Alchemy): missing_zone:vendor:Recipe: Greater Mageblood Elixir
-- **Recipe: Lesser Arcane Elixir** (`item_id: 250378`, Alchemy): missing_zone:vendor:Recipe: Lesser Arcane Elixir
-- **Recipe: Elixir of Nature Power** (`item_id: 250379`, Alchemy): missing_zone:vendor:Recipe: Elixir of Nature Power
-- **Recipe: Elixir of Lesser Spirit** (`item_id: 250381`, Alchemy): missing_zone:vendor:Recipe: Elixir of Lesser Spirit
-- **Recipe: Elixir of Greater Spirit** (`item_id: 250383`, Alchemy): missing_zone:vendor:Recipe: Elixir of Greater Spirit
-- **Recipe: Elixir of the Whale** (`item_id: 250384`, Alchemy): missing_zone:vendor:Recipe: Elixir of the Whale
-- **Recipe: Elixir of Ferocity** (`item_id: 250386`, Alchemy): missing_zone:vendor:Recipe: Elixir of Ferocity
-- **Recipe: Elixir of the Grizzly** (`item_id: 250387`, Alchemy): missing_zone:vendor:Recipe: Elixir of the Grizzly
-- **Recipe: Elixir of Lesser Intellect** (`item_id: 250388`, Alchemy): missing_zone:vendor:Recipe: Elixir of Lesser Intellect
-- **Recipe: Spellblasting Potion** (`item_id: 250978`, Alchemy): missing_zone:vendor:Recipe: Spellblasting Potion
-- **Recipe: Major Spellblasting Potion** (`item_id: 250981`, Alchemy): missing_zone:vendor:Recipe: Major Spellblasting Potion
-- **Recipe: Frenzy Potion** (`item_id: 250984`, Alchemy): missing_zone:vendor:Recipe: Frenzy Potion
-- **Recipe: Major Frenzy Potion** (`item_id: 250987`, Alchemy): missing_zone:vendor:Recipe: Major Frenzy Potion
-- **Recipe: Mender's Potion** (`item_id: 250990`, Alchemy): missing_zone:vendor:Recipe: Mender's Potion
-- **Recipe: Major Mender's Potion** (`item_id: 250993`, Alchemy): missing_zone:vendor:Recipe: Major Mender's Potion
-- **Recipe: Potion of Venomous Blood** (`item_id: 250994`, Alchemy): missing_zone:vendor:Recipe: Potion of Venomous Blood
-- **Recipe: Caustic Smog Potion** (`item_id: 250995`, Alchemy): missing_zone:vendor:Recipe: Caustic Smog Potion
-- **Recipe: Dragonfire Potion** (`item_id: 250997`, Alchemy): missing_zone:vendor:Recipe: Dragonfire Potion
-- **Recipe: Potion of Elemental Purging** (`item_id: 250998`, Alchemy): missing_zone:vendor:Recipe: Potion of Elemental Purging
-- **Plans: Veteran's Boots** (`item_id: 251355`, Blacksmithing): missing_zone:vendor:Plans: Veteran's Boots
-- **Plans: Guard's Boots** (`item_id: 251356`, Blacksmithing): missing_zone:vendor:Plans: Guard's Boots
-- **Plans: Protector's Boots** (`item_id: 251357`, Blacksmithing): missing_zone:vendor:Plans: Protector's Boots
-- **Plans: Acolyte's Boots** (`item_id: 251358`, Blacksmithing): missing_zone:vendor:Plans: Acolyte's Boots
-- **Plans: Crusader's Boots** (`item_id: 251359`, Blacksmithing): missing_zone:vendor:Plans: Crusader's Boots
-- **Plans: Veteran's Gloves** (`item_id: 251360`, Blacksmithing): missing_zone:vendor:Plans: Veteran's Gloves
-- **Plans: Guard's Gloves** (`item_id: 251361`, Blacksmithing): missing_zone:vendor:Plans: Guard's Gloves
-- **Plans: Protector's Gloves** (`item_id: 251362`, Blacksmithing): missing_zone:vendor:Plans: Protector's Gloves
-- **Plans: Acolyte's Gloves** (`item_id: 251363`, Blacksmithing): missing_zone:vendor:Plans: Acolyte's Gloves
-- **Plans: Crusader's Gloves** (`item_id: 251364`, Blacksmithing): missing_zone:vendor:Plans: Crusader's Gloves
-- **Plans: Veteran's Chain Belt** (`item_id: 251365`, Blacksmithing): missing_zone:vendor:Plans: Veteran's Chain Belt
-- **Plans: Guard's Chain Belt** (`item_id: 251366`, Blacksmithing): missing_zone:vendor:Plans: Guard's Chain Belt
-- **Plans: Protector's Chain Belt** (`item_id: 251367`, Blacksmithing): missing_zone:vendor:Plans: Protector's Chain Belt
-- **Plans: Acolyte's Chain Belt** (`item_id: 251368`, Blacksmithing): missing_zone:vendor:Plans: Acolyte's Chain Belt
-- **Plans: Crusader's Chain Belt** (`item_id: 251369`, Blacksmithing): missing_zone:vendor:Plans: Crusader's Chain Belt
-- **Plans: Veteran's Silvered Chain Shirt** (`item_id: 251370`, Blacksmithing): missing_zone:vendor:Plans: Veteran's Silvered Chain Shirt
-- **Plans: Guard's Silvered Chain Shirt** (`item_id: 251371`, Blacksmithing): missing_zone:vendor:Plans: Guard's Silvered Chain Shirt
-- **Plans: Protector's Silvered Chain Shirt** (`item_id: 251372`, Blacksmithing): missing_zone:vendor:Plans: Protector's Silvered Chain Shirt
-- **Plans: Acolyte's Silvered Chain Shirt** (`item_id: 251373`, Blacksmithing): missing_zone:vendor:Plans: Acolyte's Silvered Chain Shirt
-- **Plans: Crusader's Silvered Chain Shirt** (`item_id: 251374`, Blacksmithing): missing_zone:vendor:Plans: Crusader's Silvered Chain Shirt
-- **Plans: Veteran's Silvered Chain Leggings** (`item_id: 251375`, Blacksmithing): missing_zone:vendor:Plans: Veteran's Silvered Chain Leggings
-- **Plans: Guard's Silvered Chain Leggings** (`item_id: 251376`, Blacksmithing): missing_zone:vendor:Plans: Guard's Silvered Chain Leggings
-- **Plans: Protector's Silvered Chain Leggings** (`item_id: 251377`, Blacksmithing): missing_zone:vendor:Plans: Protector's Silvered Chain Leggings
-- **Plans: Acolyte's Silvered Chain Leggings** (`item_id: 251378`, Blacksmithing): missing_zone:vendor:Plans: Acolyte's Silvered Chain Leggings
-- **Plans: Crusader's Silvered Chain Leggings** (`item_id: 251379`, Blacksmithing): missing_zone:vendor:Plans: Crusader's Silvered Chain Leggings
-- **Plans: Veteran's Silvered Chain Helm** (`item_id: 251380`, Blacksmithing): missing_zone:vendor:Plans: Veteran's Silvered Chain Helm
-- **Plans: Guard's Silvered Chain Helm** (`item_id: 251381`, Blacksmithing): missing_zone:vendor:Plans: Guard's Silvered Chain Helm
-- **Plans: Protector's Silvered Chain Helm** (`item_id: 251382`, Blacksmithing): missing_zone:vendor:Plans: Protector's Silvered Chain Helm
-- **Plans: Acolyte's Silvered Chain Helm** (`item_id: 251383`, Blacksmithing): missing_zone:vendor:Plans: Acolyte's Silvered Chain Helm
-- **Plans: Crusader's Silvered Chain Helm** (`item_id: 251384`, Blacksmithing): missing_zone:vendor:Plans: Crusader's Silvered Chain Helm
-- **Plans: Officer's Sabatons** (`item_id: 251413`, Blacksmithing): missing_zone:vendor:Plans: Officer's Sabatons
-- **Plans: Sentinel's Sabatons** (`item_id: 251414`, Blacksmithing): missing_zone:vendor:Plans: Sentinel's Sabatons
-- **Plans: Warder's Sabatons** (`item_id: 251415`, Blacksmithing): missing_zone:vendor:Plans: Warder's Sabatons
-- **Plans: Prefect's Sabatons** (`item_id: 251416`, Blacksmithing): missing_zone:vendor:Plans: Prefect's Sabatons
-- **Plans: Justicar's Sabatons** (`item_id: 251417`, Blacksmithing): missing_zone:vendor:Plans: Justicar's Sabatons
-- **Plans: Officer's Gauntlet** (`item_id: 251418`, Blacksmithing): missing_zone:vendor:Plans: Officer's Gauntlet
-- **Plans: Sentinel's Gauntlet** (`item_id: 251419`, Blacksmithing): missing_zone:vendor:Plans: Sentinel's Gauntlet
-- **Plans: Warder's Gauntlet** (`item_id: 251420`, Blacksmithing): missing_zone:vendor:Plans: Warder's Gauntlet
-- **Plans: Prefect's Gauntlet** (`item_id: 251421`, Blacksmithing): missing_zone:vendor:Plans: Prefect's Gauntlet
-- **Plans: Justicar's Gauntlet** (`item_id: 251422`, Blacksmithing): missing_zone:vendor:Plans: Justicar's Gauntlet
-- **Plans: Officer's Waistguard** (`item_id: 251423`, Blacksmithing): missing_zone:vendor:Plans: Officer's Waistguard
-- **Plans: Sentinel's Waistguard** (`item_id: 251424`, Blacksmithing): missing_zone:vendor:Plans: Sentinel's Waistguard
-- **Plans: Warder's Waistguard** (`item_id: 251425`, Blacksmithing): missing_zone:vendor:Plans: Warder's Waistguard
-- **Plans: Prefect's Waistguard** (`item_id: 251426`, Blacksmithing): missing_zone:vendor:Plans: Prefect's Waistguard
-- **Plans: Justicar's Waistguard** (`item_id: 251427`, Blacksmithing): missing_zone:vendor:Plans: Justicar's Waistguard
-- **Plans: Officer's Pauldrons** (`item_id: 251428`, Blacksmithing): missing_zone:vendor:Plans: Officer's Pauldrons
-- **Plans: Sentinel's Pauldrons** (`item_id: 251429`, Blacksmithing): missing_zone:vendor:Plans: Sentinel's Pauldrons
-- **Plans: Warder's Pauldrons** (`item_id: 251430`, Blacksmithing): missing_zone:vendor:Plans: Warder's Pauldrons
-- **Plans: Prefect's Pauldrons** (`item_id: 251431`, Blacksmithing): missing_zone:vendor:Plans: Prefect's Pauldrons
-- **Plans: Justicar's Pauldrons** (`item_id: 251432`, Blacksmithing): missing_zone:vendor:Plans: Justicar's Pauldrons
-- **Plans: Officer's Wristguard** (`item_id: 251433`, Blacksmithing): missing_zone:vendor:Plans: Officer's Wristguard
-- **Plans: Sentinel's Wristguard** (`item_id: 251434`, Blacksmithing): missing_zone:vendor:Plans: Sentinel's Wristguard
-- **Plans: Warder's Wristguard** (`item_id: 251435`, Blacksmithing): missing_zone:vendor:Plans: Warder's Wristguard
-- **Plans: Prefect's Wristguard** (`item_id: 251436`, Blacksmithing): missing_zone:vendor:Plans: Prefect's Wristguard
-- **Plans: Justicar's Wristguards** (`item_id: 251437`, Blacksmithing): missing_zone:vendor:Plans: Justicar's Wristguards
-- **Plans: Enriched Thorium Breastplate** (`item_id: 251447`, Blacksmithing): missing_zone:vendor:Plans: Enriched Thorium Breastplate
-- **Plans: Enriched Thorium Leggings** (`item_id: 251448`, Blacksmithing): missing_zone:vendor:Plans: Enriched Thorium Leggings
-- **Plans: Enriched Thorium Helm** (`item_id: 251449`, Blacksmithing): missing_zone:vendor:Plans: Enriched Thorium Helm
-- **Plans: Thorium Greatmace** (`item_id: 251465`, Blacksmithing): missing_zone:vendor:Plans: Thorium Greatmace
-- **Plans: Thorium Cestus** (`item_id: 251466`, Blacksmithing): missing_zone:vendor:Plans: Thorium Cestus
-- **Plans: Legionite Glaive** (`item_id: 251471`, Blacksmithing): missing_zone:vendor:Plans: Legionite Glaive
-- **Pattern: Brawler's Leather Belt** (`item_id: 252765`, Leatherworking): missing_zone:vendor:Pattern: Brawler's Leather Belt
-- **Pattern: Trapper's Leather Belt** (`item_id: 252766`, Leatherworking): missing_zone:vendor:Pattern: Trapper's Leather Belt
-- **Pattern: Defender's Leather Belt** (`item_id: 252767`, Leatherworking): missing_zone:vendor:Pattern: Defender's Leather Belt
-- **Pattern: Totemic Leather Belt** (`item_id: 252768`, Leatherworking): missing_zone:vendor:Pattern: Totemic Leather Belt
-- **Pattern: Stormrider's Leather Belt** (`item_id: 252769`, Leatherworking): missing_zone:vendor:Pattern: Stormrider's Leather Belt
-- **Pattern: Wisdom's Leather Belt** (`item_id: 252770`, Leatherworking): missing_zone:vendor:Pattern: Wisdom's Leather Belt
-- **Pattern: Brawler's Leather Gloves** (`item_id: 252777`, Leatherworking): missing_zone:vendor:Pattern: Brawler's Leather Gloves
-- **Pattern: Trapper's Leather Gloves** (`item_id: 252778`, Leatherworking): missing_zone:vendor:Pattern: Trapper's Leather Gloves
-- **Pattern: Defender's Leather Gloves** (`item_id: 252779`, Leatherworking): missing_zone:vendor:Pattern: Defender's Leather Gloves
-- **Pattern: Totemic Leather Gloves** (`item_id: 252780`, Leatherworking): missing_zone:vendor:Pattern: Totemic Leather Gloves
-- **Pattern: Stormrider's Leather Gloves** (`item_id: 252781`, Leatherworking): missing_zone:vendor:Pattern: Stormrider's Leather Gloves
-- **Pattern: Wisdom's Leather Gloves** (`item_id: 252782`, Leatherworking): missing_zone:vendor:Pattern: Wisdom's Leather Gloves
-- **Pattern: Mystic Medium Armor Kit** (`item_id: 252783`, Leatherworking): missing_zone:vendor:Pattern: Mystic Medium Armor Kit
-- **Pattern: Forceful Medium Armor Kit** (`item_id: 252784`, Leatherworking): missing_zone:vendor:Pattern: Forceful Medium Armor Kit
-- **Pattern: Brawler's Leather Boots** (`item_id: 252786`, Leatherworking): missing_zone:vendor:Pattern: Brawler's Leather Boots
-- **Pattern: Trapper's Leather Boots** (`item_id: 252787`, Leatherworking): missing_zone:vendor:Pattern: Trapper's Leather Boots
-- **Pattern: Defender's Leather Boots** (`item_id: 252788`, Leatherworking): missing_zone:vendor:Pattern: Defender's Leather Boots
-- **Pattern: Totemic Leather Boots** (`item_id: 252789`, Leatherworking): missing_zone:vendor:Pattern: Totemic Leather Boots
-- **Pattern: Stormrider's Leather Boots** (`item_id: 252790`, Leatherworking): missing_zone:vendor:Pattern: Stormrider's Leather Boots
-- **Pattern: Wisdom's Leather Boots** (`item_id: 252791`, Leatherworking): missing_zone:vendor:Pattern: Wisdom's Leather Boots
-- **Pattern: Brawler's Leather Hood** (`item_id: 252798`, Leatherworking): missing_zone:vendor:Pattern: Brawler's Leather Hood
-- **Pattern: Trapper's Leather Hood** (`item_id: 252799`, Leatherworking): missing_zone:vendor:Pattern: Trapper's Leather Hood
-- **Pattern: Defender's Leather Hood** (`item_id: 252800`, Leatherworking): missing_zone:vendor:Pattern: Defender's Leather Hood
-- **Pattern: Totemic Leather Hood** (`item_id: 252801`, Leatherworking): missing_zone:vendor:Pattern: Totemic Leather Hood
-- **Pattern: Stormrider's Leather Hood** (`item_id: 252802`, Leatherworking): missing_zone:vendor:Pattern: Stormrider's Leather Hood
-- **Pattern: Wisdom's Leather Hood** (`item_id: 252803`, Leatherworking): missing_zone:vendor:Pattern: Wisdom's Leather Hood
-- **Pattern: Brawler's Leather Tunic** (`item_id: 252805`, Leatherworking): missing_zone:vendor:Pattern: Brawler's Leather Tunic
-- **Pattern: Trapper's Leather Tunic** (`item_id: 252806`, Leatherworking): missing_zone:vendor:Pattern: Trapper's Leather Tunic
-- **Pattern: Defender's Leather Tunic** (`item_id: 252807`, Leatherworking): missing_zone:vendor:Pattern: Defender's Leather Tunic
-- **Pattern: Totemic Leather Tunic** (`item_id: 252808`, Leatherworking): missing_zone:vendor:Pattern: Totemic Leather Tunic
-- **Pattern: Stormrider's Leather Tunic** (`item_id: 252809`, Leatherworking): missing_zone:vendor:Pattern: Stormrider's Leather Tunic
-- **Pattern: Wisdom's Leather Tunic** (`item_id: 252810`, Leatherworking): missing_zone:vendor:Pattern: Wisdom's Leather Tunic
-- **Pattern: Mystic Heavy Armor Kit** (`item_id: 252811`, Leatherworking): missing_zone:vendor:Pattern: Mystic Heavy Armor Kit
-- **Pattern: Forceful Heavy Armor Kit** (`item_id: 252812`, Leatherworking): missing_zone:vendor:Pattern: Forceful Heavy Armor Kit
-- **Pattern: Brawler's Leather Legguards** (`item_id: 252820`, Leatherworking): missing_zone:vendor:Pattern: Brawler's Leather Legguards
-- **Pattern: Trapper's Leather Legguards** (`item_id: 252821`, Leatherworking): missing_zone:vendor:Pattern: Trapper's Leather Legguards
-- **Pattern: Defender's Leather Kilt** (`item_id: 252822`, Leatherworking): missing_zone:vendor:Pattern: Defender's Leather Kilt
-- **Pattern: Totemic Leather Leggings** (`item_id: 252823`, Leatherworking): missing_zone:vendor:Pattern: Totemic Leather Leggings
-- **Pattern: Stormrider's Leather Kilt** (`item_id: 252824`, Leatherworking): missing_zone:vendor:Pattern: Stormrider's Leather Kilt
-- **Pattern: Wisdom's Leather Leggings** (`item_id: 252825`, Leatherworking): missing_zone:vendor:Pattern: Wisdom's Leather Leggings
-- **Pattern: Forceful Thick Armor Kit** (`item_id: 252834`, Leatherworking): missing_zone:vendor:Pattern: Forceful Thick Armor Kit
-- **Pattern: Prowler's Leather Gloves** (`item_id: 252836`, Leatherworking): missing_zone:vendor:Pattern: Prowler's Leather Gloves
-- **Pattern: Skulker's Leather Gloves** (`item_id: 252837`, Leatherworking): missing_zone:vendor:Pattern: Skulker's Leather Gloves
-- **Pattern: Stalker's Leather Gloves** (`item_id: 252838`, Leatherworking): missing_zone:vendor:Pattern: Stalker's Leather Gloves
-- **Pattern: Warden's Leather Gloves** (`item_id: 252839`, Leatherworking): missing_zone:vendor:Pattern: Warden's Leather Gloves
-- **Pattern: Skirmisher's Leather Gloves** (`item_id: 252840`, Leatherworking): missing_zone:vendor:Pattern: Skirmisher's Leather Gloves
-- **Pattern: Skycaller's Leather Gloves** (`item_id: 252841`, Leatherworking): missing_zone:vendor:Pattern: Skycaller's Leather Gloves
-- **Pattern: Mender's Leather Gloves** (`item_id: 252842`, Leatherworking): missing_zone:vendor:Pattern: Mender's Leather Gloves
-- **Pattern: Prowler's Leather Shoulders** (`item_id: 252848`, Leatherworking): missing_zone:vendor:Pattern: Prowler's Leather Shoulders
-- **Pattern: Skulker's Leather Shoulder** (`item_id: 252849`, Leatherworking): missing_zone:vendor:Pattern: Skulker's Leather Shoulder
-- **Pattern: Warden's Leather Shoulders** (`item_id: 252850`, Leatherworking): missing_zone:vendor:Pattern: Warden's Leather Shoulders
-- **Pattern: Skycaller's Leather Shoulders** (`item_id: 252851`, Leatherworking): missing_zone:vendor:Pattern: Skycaller's Leather Shoulders
-- **Pattern: Mender's Leather Shoulders** (`item_id: 252852`, Leatherworking): missing_zone:vendor:Pattern: Mender's Leather Shoulders
-- **Pattern: Prowler's Leather Bracers** (`item_id: 252853`, Leatherworking): missing_zone:vendor:Pattern: Prowler's Leather Bracers
-- **Pattern: Skulker's Leather Bracers** (`item_id: 252854`, Leatherworking): missing_zone:vendor:Pattern: Skulker's Leather Bracers
-- **Pattern: Warden's Leather Bracers** (`item_id: 252855`, Leatherworking): missing_zone:vendor:Pattern: Warden's Leather Bracers
-- **Pattern: Skycaller's Leather Bracers** (`item_id: 252856`, Leatherworking): missing_zone:vendor:Pattern: Skycaller's Leather Bracers
-- **Pattern: Mender's Leather Bracers** (`item_id: 252857`, Leatherworking): missing_zone:vendor:Pattern: Mender's Leather Bracers
-- **Pattern: Prowler's Leather Boots** (`item_id: 252860`, Leatherworking): missing_zone:vendor:Pattern: Prowler's Leather Boots
-- **Pattern: Skulker's Leather Boots** (`item_id: 252861`, Leatherworking): missing_zone:vendor:Pattern: Skulker's Leather Boots
-- **Pattern: Warden's Leather Boots** (`item_id: 252862`, Leatherworking): missing_zone:vendor:Pattern: Warden's Leather Boots
-- **Pattern: Skycaller's Leather Boots** (`item_id: 252863`, Leatherworking): missing_zone:vendor:Pattern: Skycaller's Leather Boots
-- **Pattern: Mender's Leather Boots** (`item_id: 252864`, Leatherworking): missing_zone:vendor:Pattern: Mender's Leather Boots
-- **Pattern: Prowler's Leather Waistguard** (`item_id: 252872`, Leatherworking): missing_zone:vendor:Pattern: Prowler's Leather Waistguard
-- **Pattern: Skulker's Leather Waistguard** (`item_id: 252873`, Leatherworking): missing_zone:vendor:Pattern: Skulker's Leather Waistguard
-- **Pattern: Warden's Leather Waistguard** (`item_id: 252874`, Leatherworking): missing_zone:vendor:Pattern: Warden's Leather Waistguard
-- **Pattern: Skycaller's Leather Waistguard** (`item_id: 252875`, Leatherworking): missing_zone:vendor:Pattern: Skycaller's Leather Waistguard
-- **Pattern: Mender's Leather Waistguard** (`item_id: 252876`, Leatherworking): missing_zone:vendor:Pattern: Mender's Leather Waistguard
-- **Pattern: Stalker's Mail Shoulders** (`item_id: 252900`, Leatherworking): missing_zone:vendor:Pattern: Stalker's Mail Shoulders
-- **Pattern: Skycaller's Mail Shoulders** (`item_id: 252901`, Leatherworking): missing_zone:vendor:Pattern: Skycaller's Mail Shoulders
-- **Pattern: Skirmisher's Mail Shoulders** (`item_id: 252902`, Leatherworking): missing_zone:vendor:Pattern: Skirmisher's Mail Shoulders
-- **Pattern: Mender's Mail Shoulders** (`item_id: 252903`, Leatherworking): missing_zone:vendor:Pattern: Mender's Mail Shoulders
-- **Pattern: Stalker's Mail Bracers** (`item_id: 252904`, Leatherworking): missing_zone:vendor:Pattern: Stalker's Mail Bracers
-- **Pattern: Skycaller's Mail Bracers** (`item_id: 252905`, Leatherworking): missing_zone:vendor:Pattern: Skycaller's Mail Bracers
-- **Pattern: Skirmisher's Mail Bracers** (`item_id: 252906`, Leatherworking): missing_zone:vendor:Pattern: Skirmisher's Mail Bracers
-- **Pattern: Mender's Mail Bracers** (`item_id: 252907`, Leatherworking): missing_zone:vendor:Pattern: Mender's Mail Bracers
-- **Pattern: Stalker's Mail Sabatons** (`item_id: 252910`, Leatherworking): missing_zone:vendor:Pattern: Stalker's Mail Sabatons
-- **Pattern: Skycaller's Mail Sabatons** (`item_id: 252911`, Leatherworking): missing_zone:vendor:Pattern: Skycaller's Mail Sabatons
-- **Pattern: Skirmisher's Mail Sabatons** (`item_id: 252912`, Leatherworking): missing_zone:vendor:Pattern: Skirmisher's Mail Sabatons
-- **Pattern: Mender's Mail Sabatons** (`item_id: 252913`, Leatherworking): missing_zone:vendor:Pattern: Mender's Mail Sabatons
-- **Pattern: Stalker's Mail Belt** (`item_id: 252922`, Leatherworking): missing_zone:vendor:Pattern: Stalker's Mail Belt
-- **Pattern: Skycaller's Mail Belt** (`item_id: 252923`, Leatherworking): missing_zone:vendor:Pattern: Skycaller's Mail Belt
-- **Pattern: Skirmisher's Mail Belt** (`item_id: 252924`, Leatherworking): missing_zone:vendor:Pattern: Skirmisher's Mail Belt
-- **Pattern: Mender's Mail Belt** (`item_id: 252925`, Leatherworking): missing_zone:vendor:Pattern: Mender's Mail Belt
-- **Pattern: Mystic Rugged Armor Kit** (`item_id: 252941`, Leatherworking): missing_zone:vendor:Pattern: Mystic Rugged Armor Kit
-- **Pattern: Linen Reagent Bag** (`item_id: 253665`, Tailoring): missing_zone:vendor:Pattern: Linen Reagent Bag
-- **Pattern: Woolen Reagent Bag** (`item_id: 253668`, Tailoring): missing_zone:vendor:Pattern: Woolen Reagent Bag
-- **Pattern: Pristine Boots** (`item_id: 253890`, Tailoring): missing_zone:vendor:Pattern: Pristine Boots
-- **Pattern: Silky Boots** (`item_id: 253892`, Tailoring): missing_zone:vendor:Pattern: Silky Boots
-- **Pattern: Flame Boots** (`item_id: 253894`, Tailoring): missing_zone:vendor:Pattern: Flame Boots
-- **Pattern: Shadow Boots** (`item_id: 253896`, Tailoring): missing_zone:vendor:Pattern: Shadow Boots
-- **Pattern: Pearly Boots** (`item_id: 253898`, Tailoring): missing_zone:vendor:Pattern: Pearly Boots
-- **Pattern: Shining Boots** (`item_id: 253900`, Tailoring): missing_zone:vendor:Pattern: Shining Boots
-- **Pattern: Pristine Gloves** (`item_id: 253914`, Tailoring): missing_zone:vendor:Pattern: Pristine Gloves
-- **Pattern: Silky Gloves** (`item_id: 253916`, Tailoring): missing_zone:vendor:Pattern: Silky Gloves
-- **Pattern: Flame Gloves** (`item_id: 253918`, Tailoring): missing_zone:vendor:Pattern: Flame Gloves
-- **Pattern: Shadow Gloves** (`item_id: 253920`, Tailoring): missing_zone:vendor:Pattern: Shadow Gloves
-- **Pattern: Pearly Gloves** (`item_id: 253922`, Tailoring): missing_zone:vendor:Pattern: Pearly Gloves
-- **Pattern: Shining Gloves** (`item_id: 253924`, Tailoring): missing_zone:vendor:Pattern: Shining Gloves
-- **Pattern: Pristine Sash** (`item_id: 253926`, Tailoring): missing_zone:vendor:Pattern: Pristine Sash
-- **Pattern: Silky Sash** (`item_id: 253928`, Tailoring): missing_zone:vendor:Pattern: Silky Sash
-- **Pattern: Flame Sash** (`item_id: 253930`, Tailoring): missing_zone:vendor:Pattern: Flame Sash
-- **Pattern: Shadow Sash** (`item_id: 253932`, Tailoring): missing_zone:vendor:Pattern: Shadow Sash
-- **Pattern: Pearly Sash** (`item_id: 253934`, Tailoring): missing_zone:vendor:Pattern: Pearly Sash
-- **Pattern: Shining Sash** (`item_id: 253936`, Tailoring): missing_zone:vendor:Pattern: Shining Sash
-- **Pattern: Pristine Circlet** (`item_id: 253950`, Tailoring): missing_zone:vendor:Pattern: Pristine Circlet
-- **Pattern: Silky Circlet** (`item_id: 253952`, Tailoring): missing_zone:vendor:Pattern: Silky Circlet
-- **Pattern: Flame Circlet** (`item_id: 253954`, Tailoring): missing_zone:vendor:Pattern: Flame Circlet
-- **Pattern: Shadow Circlet** (`item_id: 253956`, Tailoring): missing_zone:vendor:Pattern: Shadow Circlet
-- **Pattern: Pearly Circlet** (`item_id: 253958`, Tailoring): missing_zone:vendor:Pattern: Pearly Circlet
-- **Pattern: Shining Circlet** (`item_id: 253960`, Tailoring): missing_zone:vendor:Pattern: Shining Circlet
-- **Pattern: Pristine Gown** (`item_id: 253962`, Tailoring): missing_zone:vendor:Pattern: Pristine Gown
-- **Pattern: Silky Gown** (`item_id: 253964`, Tailoring): missing_zone:vendor:Pattern: Silky Gown
-- **Pattern: Flame Gown** (`item_id: 253966`, Tailoring): missing_zone:vendor:Pattern: Flame Gown
-- **Pattern: Shadow Gown** (`item_id: 253968`, Tailoring): missing_zone:vendor:Pattern: Shadow Gown
-- **Pattern: Pearly Gown** (`item_id: 253970`, Tailoring): missing_zone:vendor:Pattern: Pearly Gown
-- **Pattern: Shining Gown** (`item_id: 253972`, Tailoring): missing_zone:vendor:Pattern: Shining Gown
-- **Pattern: Pristine Leggings** (`item_id: 253988`, Tailoring): missing_zone:vendor:Pattern: Pristine Leggings
-- **Pattern: Silky Leggings** (`item_id: 253990`, Tailoring): missing_zone:vendor:Pattern: Silky Leggings
-- **Pattern: Flame Leggings** (`item_id: 253992`, Tailoring): missing_zone:vendor:Pattern: Flame Leggings
-- **Pattern: Shadow Leggings** (`item_id: 253994`, Tailoring): missing_zone:vendor:Pattern: Shadow Leggings
-- **Pattern: Pearly Leggings** (`item_id: 253996`, Tailoring): missing_zone:vendor:Pattern: Pearly Leggings
-- **Pattern: Shining Leggings** (`item_id: 253998`, Tailoring): missing_zone:vendor:Pattern: Shining Leggings
-- **Pattern: Frothing Handwraps** (`item_id: 254024`, Tailoring): missing_zone:vendor:Pattern: Frothing Handwraps
-- **Pattern: Fiery Handwraps** (`item_id: 254026`, Tailoring): missing_zone:vendor:Pattern: Fiery Handwraps
-- **Pattern: Black Handwraps** (`item_id: 254028`, Tailoring): missing_zone:vendor:Pattern: Black Handwraps
-- **Pattern: Golden Handwraps** (`item_id: 254030`, Tailoring): missing_zone:vendor:Pattern: Golden Handwraps
-- **Pattern: Radiant Handwraps** (`item_id: 254032`, Tailoring): missing_zone:vendor:Pattern: Radiant Handwraps
-- **Pattern: Mageweave Reagent Bag** (`item_id: 254036`, Tailoring): missing_zone:vendor:Pattern: Mageweave Reagent Bag
-- **Pattern: Nethergeld Shoulders** (`item_id: 254050`, Tailoring): missing_zone:vendor:Pattern: Nethergeld Shoulders
-- **Pattern: Netherfroth Shoulders** (`item_id: 254052`, Tailoring): missing_zone:vendor:Pattern: Netherfroth Shoulders
-- **Pattern: Netherflame Shoulders** (`item_id: 254054`, Tailoring): missing_zone:vendor:Pattern: Netherflame Shoulders
-- **Pattern: Netherpearl Shoulders** (`item_id: 254056`, Tailoring): missing_zone:vendor:Pattern: Netherpearl Shoulders
-- **Pattern: Nethershine Shoulders** (`item_id: 254058`, Tailoring): missing_zone:vendor:Pattern: Nethershine Shoulders
-- **Pattern: Netherlight Shoulders** (`item_id: 254060`, Tailoring): missing_zone:vendor:Pattern: Netherlight Shoulders
-- **Pattern: Nethergeld Cuffs** (`item_id: 254062`, Tailoring): missing_zone:vendor:Pattern: Nethergeld Cuffs
-- **Pattern: Netherfroth Cuffs** (`item_id: 254064`, Tailoring): missing_zone:vendor:Pattern: Netherfroth Cuffs
-- **Pattern: Netherflame Cuffs** (`item_id: 254066`, Tailoring): missing_zone:vendor:Pattern: Netherflame Cuffs
-- **Pattern: Netherpearl Cuffs** (`item_id: 254068`, Tailoring): missing_zone:vendor:Pattern: Netherpearl Cuffs
-- **Pattern: Nethershine Cuffs** (`item_id: 254070`, Tailoring): missing_zone:vendor:Pattern: Nethershine Cuffs
-- **Pattern: Netherlight Cuffs** (`item_id: 254072`, Tailoring): missing_zone:vendor:Pattern: Netherlight Cuffs
-- **Pattern: Runecloth Reagent Bag** (`item_id: 254080`, Tailoring): missing_zone:vendor:Pattern: Runecloth Reagent Bag
-- **Pattern: Gilded Waistcord** (`item_id: 254082`, Tailoring): missing_zone:vendor:Pattern: Gilded Waistcord
-- **Pattern: Frothing Waistcord** (`item_id: 254084`, Tailoring): missing_zone:vendor:Pattern: Frothing Waistcord
-- **Pattern: Fiery Waistcord** (`item_id: 254086`, Tailoring): missing_zone:vendor:Pattern: Fiery Waistcord
-- **Pattern: Black Waistcord** (`item_id: 254088`, Tailoring): missing_zone:vendor:Pattern: Black Waistcord
-- **Pattern: Golden Waistcord** (`item_id: 254090`, Tailoring): missing_zone:vendor:Pattern: Golden Waistcord
-- **Pattern: Radiant Waistcord** (`item_id: 254092`, Tailoring): missing_zone:vendor:Pattern: Radiant Waistcord
-- **Pattern: Gilded Sandals** (`item_id: 254108`, Tailoring): missing_zone:vendor:Pattern: Gilded Sandals
-- **Pattern: Frothing Sandals** (`item_id: 254110`, Tailoring): missing_zone:vendor:Pattern: Frothing Sandals
-- **Pattern: Fiery Sandals** (`item_id: 254112`, Tailoring): missing_zone:vendor:Pattern: Fiery Sandals
-- **Pattern: Black Sandals** (`item_id: 254114`, Tailoring): missing_zone:vendor:Pattern: Black Sandals
-- **Pattern: Golden Sandals** (`item_id: 254116`, Tailoring): missing_zone:vendor:Pattern: Golden Sandals
-- **Pattern: Radiant Sandals** (`item_id: 254118`, Tailoring): missing_zone:vendor:Pattern: Radiant Sandals
-- **Schematic: SAF-T Tabs** (`item_id: 264201`, Engineering): missing_zone:vendor:Schematic: SAF-T Tabs
-- **Schematic: SAF-T Dynamite** (`item_id: 264202`, Engineering): missing_zone:vendor:Schematic: SAF-T Dynamite
-- **Schematic: SAF-T Copper Bomb** (`item_id: 264203`, Engineering): missing_zone:vendor:Schematic: SAF-T Copper Bomb
-- **Schematic: EZ-Thro Wrap** (`item_id: 264204`, Engineering): missing_zone:vendor:Schematic: EZ-Thro Wrap
-- **Schematic: EZ-Thro Copper Bomb XL** (`item_id: 264205`, Engineering): missing_zone:vendor:Schematic: EZ-Thro Copper Bomb XL
-- **Schematic: No Slip SAF-T Padding** (`item_id: 264206`, Engineering): missing_zone:vendor:Schematic: No Slip SAF-T Padding
-- **Schematic: SAF-T Bell** (`item_id: 264209`, Engineering): missing_zone:vendor:Schematic: SAF-T Bell
-- **Schematic: EZ-Thro Fireproof Fuse** (`item_id: 264211`, Engineering): missing_zone:vendor:Schematic: EZ-Thro Fireproof Fuse
-- **Schematic: Emergency Field Cloak** (`item_id: 264216`, Engineering): missing_zone:vendor:Schematic: Emergency Field Cloak
-- **Schematic: Compact Critter Carrier** (`item_id: 264217`, Engineering): missing_zone:vendor:Schematic: Compact Critter Carrier
-- **Schematic: SAF-T Disposable Parachute** (`item_id: 264220`, Engineering): missing_zone:vendor:Schematic: SAF-T Disposable Parachute
-- **Schematic: Ultrasafe Rechargeable Battery** (`item_id: 264232`, Engineering): missing_zone:vendor:Schematic: Ultrasafe Rechargeable Battery
-- **Schematic: Gnomish Poultryizer** (`item_id: 264234`, Engineering): missing_zone:vendor:Schematic: Gnomish Poultryizer
-- **Schematic: Ultralight Goblin Glider** (`item_id: 264235`, Engineering): missing_zone:vendor:Schematic: Ultralight Goblin Glider
-- **Schematic: Stealthman 52** (`item_id: 264237`, Engineering): missing_zone:vendor:Schematic: Stealthman 52
-- **Formula: Enchant Off Hand - Wisdom** (`item_id: 274393`, Enchanting): missing_zone:vendor:Formula: Enchant Off Hand - Wisdom
-- **Formula: Enchant 2H Weapon - Spellblasting** (`item_id: 274394`, Enchanting): missing_zone:vendor:Formula: Enchant 2H Weapon - Spellblasting
-- **Formula: Enchant Gloves - Superior Strength** (`item_id: 274398`, Enchanting): missing_zone:vendor:Formula: Enchant Gloves - Superior Strength
-- **Formula: Enchant Cloak - Agility** (`item_id: 274399`, Enchanting): missing_zone:vendor:Formula: Enchant Cloak - Agility
-- **Formula: Enchant Bracer - Greater Spellpower** (`item_id: 274401`, Enchanting): missing_zone:vendor:Formula: Enchant Bracer - Greater Spellpower
-- **Plans: Cloudy Skyforged Chainmail** (`item_id: 276928`, Blacksmithing): missing_zone:vendor:Plans: Cloudy Skyforged Chainmail
-- **Plans: Cloudy Skyforged Wristguards** (`item_id: 276929`, Blacksmithing): missing_zone:vendor:Plans: Cloudy Skyforged Wristguards
-- **Plans: Cloudy Skyforged Gauntlets** (`item_id: 276930`, Blacksmithing): missing_zone:vendor:Plans: Cloudy Skyforged Gauntlets
-- **Plans: Cloudy Skyforged Chain** (`item_id: 276931`, Blacksmithing): missing_zone:vendor:Plans: Cloudy Skyforged Chain
-- **Plans: Cloudy Skyforged Legguards** (`item_id: 276932`, Blacksmithing): missing_zone:vendor:Plans: Cloudy Skyforged Legguards
-- **Plans: Cloudy Skyforged Greaves** (`item_id: 276933`, Blacksmithing): missing_zone:vendor:Plans: Cloudy Skyforged Greaves
-- **Pattern: Cloudy Gustwoven Harness** (`item_id: 276934`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Gustwoven Harness
-- **Pattern: Cloudy Gustwoven Bracers** (`item_id: 276935`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Gustwoven Bracers
-- **Pattern: Cloudy Gustwoven Gloves** (`item_id: 276936`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Gustwoven Gloves
-- **Pattern: Cloudy Gustwoven Belt** (`item_id: 276937`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Gustwoven Belt
-- **Pattern: Cloudy Gustwoven Trousers** (`item_id: 276938`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Gustwoven Trousers
-- **Pattern: Cloudy Gustwoven Boots** (`item_id: 276939`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Gustwoven Boots
-- **Pattern: Cloudy Windraveled Jerkin** (`item_id: 276940`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Windraveled Jerkin
-- **Pattern: Cloudy Windraveled Armguards** (`item_id: 276941`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Windraveled Armguards
-- **Pattern: Cloudy Windraveled Mitts** (`item_id: 276942`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Windraveled Mitts
-- **Pattern: Cloudy Windraveled Strap** (`item_id: 276943`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Windraveled Strap
-- **Pattern: Cloudy Windraveled Pants** (`item_id: 276944`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Windraveled Pants
-- **Pattern: Cloudy Windraveled Footwraps** (`item_id: 276945`, Leatherworking): missing_zone:vendor:Pattern: Cloudy Windraveled Footwraps
-- **Pattern: Cloudy Stormsewn Vest** (`item_id: 276946`, Tailoring): missing_zone:vendor:Pattern: Cloudy Stormsewn Vest
-- **Pattern: Cloudy Stormsewn Cuffs** (`item_id: 276947`, Tailoring): missing_zone:vendor:Pattern: Cloudy Stormsewn Cuffs
-- **Pattern: Cloudy Stormsewn Handwraps** (`item_id: 276948`, Tailoring): missing_zone:vendor:Pattern: Cloudy Stormsewn Handwraps
-- **Pattern: Cloudy Stormsewn Cord** (`item_id: 276949`, Tailoring): missing_zone:vendor:Pattern: Cloudy Stormsewn Cord
-- **Pattern: Cloudy Stormsewn Leggings** (`item_id: 276950`, Tailoring): missing_zone:vendor:Pattern: Cloudy Stormsewn Leggings
-- **Pattern: Cloudy Stormsewn Shoes** (`item_id: 276951`, Tailoring): missing_zone:vendor:Pattern: Cloudy Stormsewn Shoes
-- **Plans: Azure Skyforged Chainmail** (`item_id: 276952`, Blacksmithing): missing_zone:vendor:Plans: Azure Skyforged Chainmail
-- **Plans: Azure Skyforged Wristguards** (`item_id: 276953`, Blacksmithing): missing_zone:vendor:Plans: Azure Skyforged Wristguards
-- **Plans: Azure Skyforged Gauntlets** (`item_id: 276954`, Blacksmithing): missing_zone:vendor:Plans: Azure Skyforged Gauntlets
-- **Plans: Azure Skyforged Chain** (`item_id: 276955`, Blacksmithing): missing_zone:vendor:Plans: Azure Skyforged Chain
-- **Plans: Azure Skyforged Legguards** (`item_id: 276956`, Blacksmithing): missing_zone:vendor:Plans: Azure Skyforged Legguards
-- **Plans: Azure Skyforged Greaves** (`item_id: 276957`, Blacksmithing): missing_zone:vendor:Plans: Azure Skyforged Greaves
-- **Pattern: Azure Gustwoven Harness** (`item_id: 276958`, Leatherworking): missing_zone:vendor:Pattern: Azure Gustwoven Harness
-- **Pattern: Azure Gustwoven Bracers** (`item_id: 276959`, Leatherworking): missing_zone:vendor:Pattern: Azure Gustwoven Bracers
-- **Pattern: Azure Gustwoven Gloves** (`item_id: 276960`, Leatherworking): missing_zone:vendor:Pattern: Azure Gustwoven Gloves
-- **Pattern: Azure Gustwoven Belt** (`item_id: 276961`, Leatherworking): missing_zone:vendor:Pattern: Azure Gustwoven Belt
-- **Pattern: Azure Gustwoven Trousers** (`item_id: 276962`, Leatherworking): missing_zone:vendor:Pattern: Azure Gustwoven Trousers
-- **Pattern: Azure Gustwoven Boots** (`item_id: 276963`, Leatherworking): missing_zone:vendor:Pattern: Azure Gustwoven Boots
-- **Pattern: Azure Windraveled Jerkin** (`item_id: 276964`, Leatherworking): missing_zone:vendor:Pattern: Azure Windraveled Jerkin
-- **Pattern: Azure Windraveled Armguards** (`item_id: 276965`, Leatherworking): missing_zone:vendor:Pattern: Azure Windraveled Armguards
-- **Pattern: Azure Windraveled Mitts** (`item_id: 276966`, Leatherworking): missing_zone:vendor:Pattern: Azure Windraveled Mitts
-- **Pattern: Azure Windraveled Strap** (`item_id: 276967`, Leatherworking): missing_zone:vendor:Pattern: Azure Windraveled Strap
-- **Pattern: Azure Windraveled Pants** (`item_id: 276968`, Leatherworking): missing_zone:vendor:Pattern: Azure Windraveled Pants
-- **Pattern: Azure Windraveled Footwraps** (`item_id: 276969`, Leatherworking): missing_zone:vendor:Pattern: Azure Windraveled Footwraps
-- **Pattern: Azure Stormsewn Vest** (`item_id: 276970`, Tailoring): missing_zone:vendor:Pattern: Azure Stormsewn Vest
-- **Pattern: Azure Stormsewn Cuffs** (`item_id: 276971`, Tailoring): missing_zone:vendor:Pattern: Azure Stormsewn Cuffs
-- **Pattern: Azure Stormsewn Handwraps** (`item_id: 276972`, Tailoring): missing_zone:vendor:Pattern: Azure Stormsewn Handwraps
-- **Pattern: Azure Stormsewn Cord** (`item_id: 276973`, Tailoring): missing_zone:vendor:Pattern: Azure Stormsewn Cord
-- **Pattern: Azure Stormsewn Leggings** (`item_id: 276974`, Tailoring): missing_zone:vendor:Pattern: Azure Stormsewn Leggings
-- **Pattern: Azure Stormsewn Shoes** (`item_id: 276975`, Tailoring): missing_zone:vendor:Pattern: Azure Stormsewn Shoes
-- **Schematic: Whimsical Waistwrap** (`item_id: 280321`, Engineering): missing_zone:vendor:Schematic: Whimsical Waistwrap
-- **Schematic: Gizmo Girdle** (`item_id: 280322`, Engineering): missing_zone:vendor:Schematic: Gizmo Girdle
-- **Schematic: Clanking Cord** (`item_id: 280323`, Engineering): missing_zone:vendor:Schematic: Clanking Cord
-- **Schematic: Floppy Goggles** (`item_id: 280325`, Engineering): missing_zone:vendor:Schematic: Floppy Goggles
-- **Schematic: Bent Goggles** (`item_id: 280326`, Engineering): missing_zone:vendor:Schematic: Bent Goggles
-- **Schematic: Stuckbutton Goggles** (`item_id: 280327`, Engineering): missing_zone:vendor:Schematic: Stuckbutton Goggles
-- **Schematic: Dented Goggles** (`item_id: 280328`, Engineering): missing_zone:vendor:Schematic: Dented Goggles
-- **Schematic: Satchel of Copper Bombs** (`item_id: 285285`, Engineering): missing_zone:vendor:Schematic: Satchel of Copper Bombs
-- **Schematic: Satchel of Bronze Bombs** (`item_id: 285286`, Engineering): missing_zone:vendor:Schematic: Satchel of Bronze Bombs
-- **Schematic: Satchel of Iron Bombs** (`item_id: 285287`, Engineering): missing_zone:vendor:Schematic: Satchel of Iron Bombs
-- **Schematic: Satchel of Dark Iron Bombs** (`item_id: 285288`, Engineering): missing_zone:vendor:Schematic: Satchel of Dark Iron Bombs
-- **Plans: Cracked Blacksmith Hammer** (`item_id: 285289`, Blacksmithing): missing_zone:vendor:Plans: Cracked Blacksmith Hammer
-- **Plans: Mithril Blacksmith Hammer** (`item_id: 285290`, Blacksmithing): missing_zone:vendor:Plans: Mithril Blacksmith Hammer
-- **Plans: Arcanite Blacksmith Hammer** (`item_id: 285291`, Blacksmithing): missing_zone:vendor:Plans: Arcanite Blacksmith Hammer
-- **Formula: Enchant Boots - Speed** (`item_id: 289560`, Enchanting): missing_zone:vendor:Formula: Enchant Boots - Speed
+- **Recipe: Westfall Stew** (`item_id: 728`, Cooking): missing_verified_zone:Cooking
+- **Pattern: White Leather Jerkin** (`item_id: 2407`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Fine Leather Gloves** (`item_id: 2408`, Leatherworking): missing_verified_zone:Leatherworking
+- **Recipe: Goretusk Liver Pie** (`item_id: 2697`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Cooked Crab Claw** (`item_id: 2698`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Redridge Goulash** (`item_id: 2699`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Succulent Pork Ribs** (`item_id: 2700`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Seasoned Wolf Kabob** (`item_id: 2701`, Cooking): missing_verified_zone:Cooking
+- **Plans: Silvered Bronze Shoulders** (`item_id: 2882`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Recipe: Beer Basted Boar Ribs** (`item_id: 2889`, Cooking): missing_verified_zone:Cooking
+- **Plans: Mighty Iron Hammer** (`item_id: 3608`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Gemmed Copper Gauntlets** (`item_id: 3610`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Green Iron Gauntlets** (`item_id: 3612`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Recipe: Crocolisk Steak** (`item_id: 3678`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Blood Sausage** (`item_id: 3679`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Murloc Fin Soup** (`item_id: 3680`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Crocolisk Gumbo** (`item_id: 3681`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Curiously Tasty Omelet** (`item_id: 3682`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Gooey Spider Cake** (`item_id: 3683`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Big Bear Steak** (`item_id: 3734`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Hot Lion Chops** (`item_id: 3735`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Tasty Lion Steak** (`item_id: 3736`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Soothing Turtle Bisque** (`item_id: 3737`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Troll's Blood Elixir** (`item_id: 3831`, Alchemy): missing_verified_zone:Alchemy
+- **Plans: Jade Serpentblade** (`item_id: 3866`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Golden Iron Destroyer** (`item_id: 3867`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Frost Tiger Blade** (`item_id: 3868`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Golden Scale Shoulders** (`item_id: 3871`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Golden Scale Leggings** (`item_id: 3872`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Golden Scale Cuirass** (`item_id: 3873`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Pattern: Hillman's Leather Vest** (`item_id: 4293`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Hillman's Belt** (`item_id: 4294`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Dark Leather Shoulders** (`item_id: 4296`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Barbaric Gloves** (`item_id: 4297`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Guardian Armor** (`item_id: 4299`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Guardian Leather Bracers** (`item_id: 4300`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Barbaric Belt** (`item_id: 4301`, Leatherworking): missing_verified_zone:Leatherworking
+- **Schematic: Portable Bronze Mortar** (`item_id: 4414`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Goblin Land Mine** (`item_id: 4416`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Large Seaforium Charge** (`item_id: 4417`, Engineering): missing_verified_zone:Engineering
+- **Recipe: Minor Discolored Healing Potion** (`item_id: 4597`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Barbecued Buzzard Wing** (`item_id: 4609`, Cooking): missing_verified_zone:Cooking
+- **Pattern: Kodo Hide Bag** (`item_id: 5083`, Leatherworking): missing_verified_zone:Leatherworking
+- **Recipe: Kaldorei Spider Kabob** (`item_id: 5482`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Scorpid Surprise** (`item_id: 5483`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Roasted Kodo Meat** (`item_id: 5484`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Strider Stew** (`item_id: 5486`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Crispy Lizard Tail** (`item_id: 5488`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Lean Venison** (`item_id: 5489`, Cooking): missing_verified_zone:Cooking
+- **Plans: Iridescent Hammer** (`item_id: 5543`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Recipe: Rage Potion** (`item_id: 5640`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Free Action Potion** (`item_id: 5642`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Great Rage Potion** (`item_id: 5643`, Alchemy): missing_verified_zone:Alchemy
+- **Pattern: Red Linen Bag** (`item_id: 5771`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Red Woolen Bag** (`item_id: 5772`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Murloc Scale Belt** (`item_id: 5786`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Murloc Scale Breastplate** (`item_id: 5787`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Thick Murloc Armor** (`item_id: 5788`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Murloc Scale Bracers** (`item_id: 5789`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Barbaric Leggings** (`item_id: 5973`, Leatherworking): missing_verified_zone:Leatherworking
+- **Recipe: Giant Clam Scorcho** (`item_id: 6039`, Cooking): missing_verified_zone:Cooking
+- **Plans: Golden Scale Coif** (`item_id: 6047`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Recipe: Holy Protection Potion** (`item_id: 6053`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Shadow Protection Potion** (`item_id: 6054`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Fire Protection Potion** (`item_id: 6055`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Frost Protection Potion** (`item_id: 6056`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Nature Protection Potion** (`item_id: 6057`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Shadow Oil** (`item_id: 6068`, Alchemy): missing_verified_zone:Alchemy
+- **Pattern: Blue Linen Vest** (`item_id: 6270`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Blue Linen Robe** (`item_id: 6272`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Blue Overalls** (`item_id: 6274`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Greater Adept's Robe** (`item_id: 6275`, Tailoring): missing_verified_zone:Tailoring
+- **Recipe: Brilliant Smallfish** (`item_id: 6325`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Slitherskin Mackerel** (`item_id: 6326`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Longjaw Mud Snapper** (`item_id: 6328`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Bristle Whisker Catfish** (`item_id: 6330`, Cooking): missing_verified_zone:Cooking
+- **Formula: Enchant Chest - Minor Intellect** (`item_id: 6342`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Chest - Lesser Intellect** (`item_id: 6346`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant 2H Weapon - Lesser Intellect** (`item_id: 6349`, Enchanting): missing_verified_zone:Enchanting
+- **Recipe: Rainbow Fin Albacore** (`item_id: 6368`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Rockscale Cod** (`item_id: 6369`, Cooking): missing_verified_zone:Cooking
+- **Formula: Enchant Bracer - Lesser Spirit** (`item_id: 6375`, Enchanting): missing_verified_zone:Enchanting
+- **Schematic: Flash Bomb** (`item_id: 6672`, Engineering): missing_verified_zone:Engineering
+- **Schematic: EZ-Thro Dynamite** (`item_id: 6716`, Engineering): missing_verified_zone:Engineering
+- **Recipe: Smoked Bear Meat** (`item_id: 6892`, Cooking): missing_verified_zone:Cooking
+- **Pattern: Crimson Silk Shoulders** (`item_id: 7084`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Azure Shoulders** (`item_id: 7085`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Earthen Silk Belt** (`item_id: 7086`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Crimson Silk Cloak** (`item_id: 7087`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Crimson Silk Robe** (`item_id: 7088`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Azure Silk Cloak** (`item_id: 7089`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Green Silk Armor** (`item_id: 7090`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Earthen Leather Shoulders** (`item_id: 7362`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Pilferer's Gloves** (`item_id: 7363`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Heavy Earthen Gloves** (`item_id: 7364`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Dusky Leather Leggings** (`item_id: 7449`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Green Whelp Bracers** (`item_id: 7451`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Dusky Boots** (`item_id: 7452`, Leatherworking): missing_verified_zone:Leatherworking
+- **Schematic: Gnomish Universal Remote** (`item_id: 7560`, Engineering): missing_verified_zone:Engineering
+- **Pattern: Green Leather Armor** (`item_id: 7613`, Leatherworking): missing_verified_zone:Leatherworking
+- **Plans: Heavy Mithril Pants** (`item_id: 7975`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Barbaric Iron Shoulders** (`item_id: 7978`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Barbaric Iron Breastplate** (`item_id: 7979`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Barbaric Iron Helm** (`item_id: 7980`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Barbaric Iron Boots** (`item_id: 7981`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Barbaric Iron Gloves** (`item_id: 7982`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Mithril Spurs** (`item_id: 7989`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Mithril Plate Shoulders** (`item_id: 7991`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Blue Glittering Axe** (`item_id: 7992`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Dazzling Mithril Rapier** (`item_id: 7993`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Mithril Plate Bracers** (`item_id: 7995`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Pattern: Turtle Scale Gloves** (`item_id: 8385`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Nightscape Cloak** (`item_id: 8388`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Big Voodoo Pants** (`item_id: 8389`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Big Voodoo Cloak** (`item_id: 8390`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Tough Scorpid Breastplate** (`item_id: 8395`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Tough Scorpid Bracers** (`item_id: 8397`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Tough Scorpid Gloves** (`item_id: 8398`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Tough Scorpid Boots** (`item_id: 8399`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Tough Scorpid Shoulders** (`item_id: 8400`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Tough Scorpid Leggings** (`item_id: 8401`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Tough Scorpid Helm** (`item_id: 8402`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wild Leather Shoulders** (`item_id: 8403`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wild Leather Vest** (`item_id: 8404`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wild Leather Helmet** (`item_id: 8405`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wild Leather Boots** (`item_id: 8406`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wild Leather Leggings** (`item_id: 8407`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wild Leather Cloak** (`item_id: 8408`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Nightscape Shoulders** (`item_id: 8409`, Leatherworking): missing_verified_zone:Leatherworking
+- **Recipe: Potion of Demon Slaying** (`item_id: 9300`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Shadow Power** (`item_id: 9301`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Ghost Dye** (`item_id: 9302`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Philosopher's Stone** (`item_id: 9303`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Transmute Iron to Gold** (`item_id: 9304`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Transmute Mithril to Truesilver** (`item_id: 9305`, Alchemy): missing_verified_zone:Alchemy
+- **Pattern: Orange Martial Shirt** (`item_id: 10311`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Lavender Mageweave Shirt** (`item_id: 10314`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pink Mageweave Shirt** (`item_id: 10317`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Tuxedo Shirt** (`item_id: 10321`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Tuxedo Pants** (`item_id: 10323`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: White Wedding Dress** (`item_id: 10325`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Tuxedo Jacket** (`item_id: 10326`, Tailoring): missing_verified_zone:Tailoring
+- **Plans: Silvered Bronze Leggings** (`item_id: 10424`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Schematic: Deadly Scope** (`item_id: 10602`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Mithril Heavy-bore Rifle** (`item_id: 10604`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Spellpower Goggles Xtreme** (`item_id: 10605`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Deepdive Helmet** (`item_id: 10607`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Mithril Mechanical Dragonling** (`item_id: 10609`, Engineering): missing_verified_zone:Engineering
+- **Plans: Solid Iron Maul** (`item_id: 10858`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Formula: Enchant 2H Weapon - Lesser Spirit** (`item_id: 11038`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Cloak - Minor Agility** (`item_id: 11039`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Shield - Lesser Protection** (`item_id: 11081`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Cloak - Lesser Shadow Resistance** (`item_id: 11098`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Bracer - Lesser Strength** (`item_id: 11101`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Gloves - Fishing** (`item_id: 11152`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Bracer - Lesser Deflection** (`item_id: 11163`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Weapon - Lesser Beastslayer** (`item_id: 11164`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Weapon - Lesser Elemental Slayer** (`item_id: 11165`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Boots - Lesser Spirit** (`item_id: 11167`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Shield - Lesser Block** (`item_id: 11168`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Bracer - Greater Spirit** (`item_id: 11204`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Bracer - Deflection** (`item_id: 11223`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Shield - Frost Resistance** (`item_id: 11224`, Enchanting): missing_verified_zone:Enchanting
+- **Plans: Dark Iron Pulverizer** (`item_id: 11610`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Massive Iron Axe** (`item_id: 12164`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Recipe: Crispy Bat Wing** (`item_id: 12226`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Lean Wolf Steak** (`item_id: 12227`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Roast Raptor** (`item_id: 12228`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Hot Wolf Ribs** (`item_id: 12229`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Jungle Stew** (`item_id: 12231`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Carrion Surprise** (`item_id: 12232`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Mystery Stew** (`item_id: 12233`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Heavy Kodo Stew** (`item_id: 12240`, Cooking): missing_verified_zone:Cooking
+- **Plans: Thorium Belt** (`item_id: 12683`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Thorium Bracers** (`item_id: 12684`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Radiant Belt** (`item_id: 12685`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Imperial Plate Shoulders** (`item_id: 12687`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Imperial Plate Belt** (`item_id: 12688`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Imperial Plate Bracers** (`item_id: 12690`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Pattern: Wildthorn Mail** (`item_id: 12691`, Leatherworking): missing_verified_zone:Leatherworking
+- **Plans: Thorium Boots** (`item_id: 12693`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Thorium Helm** (`item_id: 12694`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Radiant Boots** (`item_id: 12697`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Fiery Plate Gauntlets** (`item_id: 12699`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Imperial Plate Boots** (`item_id: 12700`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Imperial Plate Helm** (`item_id: 12701`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Radiant Circlet** (`item_id: 12702`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Pattern: Storm Gauntlets** (`item_id: 12703`, Leatherworking): missing_verified_zone:Leatherworking
+- **Plans: Thorium Leggings** (`item_id: 12704`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Imperial Plate Chest** (`item_id: 12705`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Runic Plate Shoulders** (`item_id: 12706`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Runic Plate Boots** (`item_id: 12707`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Radiant Leggings** (`item_id: 12713`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Runic Plate Helm** (`item_id: 12714`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Imperial Plate Leggings** (`item_id: 12715`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Runic Breastplate** (`item_id: 12718`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Runic Plate Leggings** (`item_id: 12719`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Enchanted Thorium Helm** (`item_id: 12725`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Enchanted Thorium Leggings** (`item_id: 12726`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Enchanted Thorium Breastplate** (`item_id: 12727`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Huge Thorium Battleaxe** (`item_id: 12823`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Enchanted Battlehammer** (`item_id: 12824`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Blazing Rapier** (`item_id: 12825`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Serenity** (`item_id: 12827`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Volcanic Hammer** (`item_id: 12828`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Corruption** (`item_id: 12830`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Hammer of the Titans** (`item_id: 12833`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Arcanite Champion** (`item_id: 12834`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Masterwork Stormhammer** (`item_id: 12837`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Recipe: Transmute Arcanite** (`item_id: 12958`, Alchemy): missing_verified_zone:Alchemy
+- **Pattern: Raptor Hide Harness** (`item_id: 13287`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Raptor Hide Belt** (`item_id: 13288`, Leatherworking): missing_verified_zone:Leatherworking
+- **Recipe: Superior Mana Potion** (`item_id: 13477`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Superior Defense** (`item_id: 13478`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Brute Force** (`item_id: 13481`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Transmute Air to Fire** (`item_id: 13482`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Transmute Earth to Water** (`item_id: 13484`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Transmute Water to Air** (`item_id: 13485`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Alchemist's Stone** (`item_id: 13517`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Flask of Petrification** (`item_id: 13518`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Flask of the Titans** (`item_id: 13519`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Flask of Distilled Wisdom** (`item_id: 13520`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Flask of Supreme Power** (`item_id: 13521`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Spotted Yellowtail** (`item_id: 13939`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Cooked Glossy Mightfish** (`item_id: 13940`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Filet of Redgill** (`item_id: 13941`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Grilled Squid** (`item_id: 13942`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Hot Smoked Bass** (`item_id: 13943`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Nightfin Soup** (`item_id: 13945`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Poached Sunscale Salmon** (`item_id: 13946`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Lobster Stew** (`item_id: 13947`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Mightfish Steak** (`item_id: 13948`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Baked Salmon** (`item_id: 13949`, Cooking): missing_verified_zone:Cooking
+- **Pattern: Frostweave Tunic** (`item_id: 14466`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Runecloth Bag** (`item_id: 14468`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Runecloth Robe** (`item_id: 14469`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Runecloth Tunic** (`item_id: 14470`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Runecloth Cloak** (`item_id: 14472`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Frostweave Gloves** (`item_id: 14474`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Cindercloth Gloves** (`item_id: 14476`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Ghostweave Vest** (`item_id: 14480`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Runecloth Gloves** (`item_id: 14481`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Cindercloth Cloak** (`item_id: 14482`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Felcloth Pants** (`item_id: 14483`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Cloak of Fire** (`item_id: 14486`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Runecloth Boots** (`item_id: 14488`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Cindercloth Pants** (`item_id: 14490`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Brightcloth Pants** (`item_id: 14494`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Runecloth Headband** (`item_id: 14498`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Runecloth Shoulders** (`item_id: 14504`, Tailoring): missing_verified_zone:Tailoring
+- **Recipe: Frost Oil** (`item_id: 14634`, Alchemy): missing_verified_zone:Alchemy
+- **Schematic: Minor Recombobulator** (`item_id: 14639`, Engineering): missing_verified_zone:Engineering
+- **Pattern: Heavy Scorpid Bracers** (`item_id: 15724`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wicked Leather Gauntlets** (`item_id: 15725`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Heavy Scorpid Vest** (`item_id: 15727`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wicked Leather Bracers** (`item_id: 15728`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Chimeric Gloves** (`item_id: 15729`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Red Dragonscale Breastplate** (`item_id: 15730`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Runic Leather Gauntlets** (`item_id: 15731`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Volcanic Leggings** (`item_id: 15732`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Green Dragonscale Leggings** (`item_id: 15733`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Living Shoulders** (`item_id: 15734`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Ironfeather Shoulders** (`item_id: 15735`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Chimeric Boots** (`item_id: 15737`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Heavy Scorpid Gauntlets** (`item_id: 15738`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Runic Leather Bracers** (`item_id: 15739`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Frostsaber Boots** (`item_id: 15740`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Warbear Harness** (`item_id: 15742`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Heavy Scorpid Belt** (`item_id: 15743`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wicked Leather Headband** (`item_id: 15744`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Runic Leather Belt** (`item_id: 15745`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Chimeric Leggings** (`item_id: 15746`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Frostsaber Leggings** (`item_id: 15747`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Heavy Scorpid Leggings** (`item_id: 15748`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Volcanic Breastplate** (`item_id: 15749`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Blue Dragonscale Breastplate** (`item_id: 15751`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Living Leggings** (`item_id: 15752`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Chimeric Vest** (`item_id: 15755`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Runic Leather Headband** (`item_id: 15756`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wicked Leather Pants** (`item_id: 15757`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Devilsaur Gauntlets** (`item_id: 15758`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Ironfeather Breastplate** (`item_id: 15760`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Frostsaber Gloves** (`item_id: 15761`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Heavy Scorpid Helm** (`item_id: 15762`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Blue Dragonscale Shoulders** (`item_id: 15763`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Runic Leather Pants** (`item_id: 15765`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wicked Leather Belt** (`item_id: 15768`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Living Breastplate** (`item_id: 15771`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Devilsaur Leggings** (`item_id: 15772`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wicked Leather Armor** (`item_id: 15773`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Heavy Scorpid Shoulders** (`item_id: 15774`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Volcanic Shoulders** (`item_id: 15775`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Runic Leather Armor** (`item_id: 15776`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Runic Leather Shoulders** (`item_id: 15777`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Frostsaber Tunic** (`item_id: 15779`, Leatherworking): missing_verified_zone:Leatherworking
+- **Schematic: Thorium Grenade** (`item_id: 16041`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Thorium Widget** (`item_id: 16042`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Thorium Rifle** (`item_id: 16043`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Masterwork Target Dummy** (`item_id: 16046`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Thorium Tube** (`item_id: 16047`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Dark Iron Rifle** (`item_id: 16048`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Delicate Arcanite Converter** (`item_id: 16050`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Voice Amplification Modulator** (`item_id: 16052`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Master Engineer's Goggles** (`item_id: 16053`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Flawless Arcanite Rifle** (`item_id: 16056`, Engineering): missing_verified_zone:Engineering
+- **Expert Fishing - The Bass and You** (`item_id: 16083`, Fishing): missing_verified_zone:Fishing
+- **Expert First Aid - Under Wraps** (`item_id: 16084`, First Aid): missing_verified_zone:First Aid
+- **Recipe: Monster Omelet** (`item_id: 16110`, Cooking): missing_verified_zone:Cooking
+- **Manual: Heavy Silk Bandage** (`item_id: 16112`, First Aid): missing_verified_zone:First Aid
+- **Manual: Mageweave Bandage** (`item_id: 16113`, First Aid): missing_verified_zone:First Aid
+- **Formula: Enchant Bracer - Greater Intellect** (`item_id: 16214`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Boots - Greater Stamina** (`item_id: 16215`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Cloak - Greater Resistance** (`item_id: 16216`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Shield - Greater Stamina** (`item_id: 16217`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Bracer - Superior Spirit** (`item_id: 16218`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Boots - Spirit** (`item_id: 16220`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Chest - Major Stamina** (`item_id: 16221`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Shield - Superior Spirit** (`item_id: 16222`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Cloak - Superior Defense** (`item_id: 16224`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Chest - Major Intellect** (`item_id: 16242`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Runed Arcanite Rod** (`item_id: 16243`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant 2H Weapon - Superior Impact** (`item_id: 16247`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant 2H Weapon - Major Intellect** (`item_id: 16249`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Weapon - Superior Striking** (`item_id: 16250`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Bracer - Superior Stamina** (`item_id: 16251`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant 2H Weapon - Major Spirit** (`item_id: 16255`, Enchanting): missing_verified_zone:Enchanting
+- **Recipe: Undermine Clam Chowder** (`item_id: 16767`, Cooking): missing_verified_zone:Cooking
+- **Plans: Fiery Chain Girdle** (`item_id: 17049`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Dark Iron Bracers** (`item_id: 17051`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Dark Iron Leggings** (`item_id: 17052`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Dark Iron Reaver** (`item_id: 17059`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Recipe: Mithril Head Trout** (`item_id: 17062`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Elixir of Frost Power** (`item_id: 17709`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Tender Wolf Steak** (`item_id: 18046`, Cooking): missing_verified_zone:Cooking
+- **Pattern: Shadowskin Gloves** (`item_id: 18239`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Core Armor Kit** (`item_id: 18252`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mooncloth Robe** (`item_id: 18487`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Girdle of Insight** (`item_id: 18514`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mongoose Boots** (`item_id: 18515`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Swift Flight Bracers** (`item_id: 18516`, Leatherworking): missing_verified_zone:Leatherworking
+- **Schematic: Red Firework** (`item_id: 18647`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Green Firework** (`item_id: 18648`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Blue Firework** (`item_id: 18649`, Engineering): missing_verified_zone:Engineering
+- **Pattern: Heavy Leather Ball** (`item_id: 18731`, Leatherworking): missing_verified_zone:Leatherworking
+- **Schematic: Snake Burst Firework** (`item_id: 19027`, Engineering): missing_verified_zone:Engineering
+- **Pattern: Argent Boots** (`item_id: 19216`, Tailoring): missing_verified_zone:Tailoring
+- **Formula: Powerful Anti-Venom** (`item_id: 19442`, First Aid): missing_verified_zone:First Aid
+- **Formula: Enchant Weapon - Agility** (`item_id: 19445`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Bracer - Mana Regeneration** (`item_id: 19446`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Weapon - Mighty Spirit** (`item_id: 19448`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Weapon - Mighty Intellect** (`item_id: 19449`, Enchanting): missing_verified_zone:Enchanting
+- **Pattern: Bloodvine Vest** (`item_id: 19764`, Tailoring): missing_verified_zone:Tailoring
+- **Recipe: Heavy Crocolisk Stew** (`item_id: 20075`, Cooking): missing_verified_zone:Cooking
+- **Formula: Minor Mana Oil** (`item_id: 20752`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Lesser Wizard Oil** (`item_id: 20753`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Minor Wizard Oil** (`item_id: 20758`, Enchanting): missing_verified_zone:Enchanting
+- **Recipe: Dirge's Kickin' Chimaerok Chops** (`item_id: 21025`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Smoked Sagefish** (`item_id: 21099`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Sagefish Delight** (`item_id: 21219`, Cooking): missing_verified_zone:Cooking
+- **Pattern: Enchanted Mageweave Pouch** (`item_id: 22307`, Tailoring): missing_verified_zone:Tailoring
+- **Formula: Enchant 2H Weapon - Agility** (`item_id: 22392`, Enchanting): missing_verified_zone:Enchanting
+- **Pattern: Sylvan Crown** (`item_id: 22773`, Tailoring): missing_verified_zone:Tailoring
+- **Formula: Mystic Mushroom** (`item_id: 249476`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Tenets of the Silver Hand** (`item_id: 249477`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Polished Driftwood Icon** (`item_id: 249478`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Weapon - Insight** (`item_id: 249479`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Weapon - Recovery** (`item_id: 249480`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Weapon - Revelation** (`item_id: 249481`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Glimmering Staff** (`item_id: 249482`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Soulstaff** (`item_id: 249483`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Orb of Mystic Insight** (`item_id: 249484`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Orb of Souls** (`item_id: 249485`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Libram of Invocation** (`item_id: 249494`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Totem of Ancestral Protection** (`item_id: 249495`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Necklace - Strength** (`item_id: 249496`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Necklace - Spell Power** (`item_id: 249502`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Necklace - Healing Power** (`item_id: 249503`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Necklace - Agility** (`item_id: 249504`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Necklace - Deflection** (`item_id: 249505`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Radiant Staff** (`item_id: 249506`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Dreamstaff** (`item_id: 249507`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Truesilver Conduit** (`item_id: 249508`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Twisting Essence Jar** (`item_id: 249509`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Chest - Absorption** (`item_id: 249510`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant 2H Weapon - Mighty Spell Power** (`item_id: 249525`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant 2H Weapon - Mighty Healing Power** (`item_id: 249526`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Idol of the Dream** (`item_id: 249529`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Libram of Holy Alacrity** (`item_id: 249530`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Totem of Thunder** (`item_id: 249532`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Gloves - Arcane Power** (`item_id: 249534`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Gloves - Natural Power** (`item_id: 249535`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Gloves - Holy Power** (`item_id: 249536`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Brilliant Wand** (`item_id: 249537`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Bracer - Superior Intellect** (`item_id: 249538`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Bracer - Superior Deflection** (`item_id: 249539`, Enchanting): missing_verified_zone:Enchanting
+- **Recipe: Venomous Smoothie** (`item_id: 249885`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Slimy Smoothie** (`item_id: 249886`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Mrrggl Smrrthle** (`item_id: 249887`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Calcified Smoothie** (`item_id: 249888`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Spicy Smoothie** (`item_id: 249889`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Wicked Smoothie** (`item_id: 249890`, Cooking): missing_verified_zone:Cooking
+- **Recipe: Elixir of Cunning** (`item_id: 250364`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of the Phalanx** (`item_id: 250365`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Lesser Cleric's Elixir** (`item_id: 250367`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Greater Cleric's Elixir** (`item_id: 250369`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Greater Fortitude** (`item_id: 250371`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Wicked Regeneration** (`item_id: 250372`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of the Owl** (`item_id: 250373`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Sages** (`item_id: 250374`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Lesser Mageblood Elixir** (`item_id: 250376`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Greater Mageblood Elixir** (`item_id: 250377`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Lesser Arcane Elixir** (`item_id: 250378`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Nature Power** (`item_id: 250379`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Lesser Spirit** (`item_id: 250381`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Greater Spirit** (`item_id: 250383`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of the Whale** (`item_id: 250384`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Ferocity** (`item_id: 250386`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of the Grizzly** (`item_id: 250387`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Elixir of Lesser Intellect** (`item_id: 250388`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Spellblasting Potion** (`item_id: 250978`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Major Spellblasting Potion** (`item_id: 250981`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Frenzy Potion** (`item_id: 250984`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Major Frenzy Potion** (`item_id: 250987`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Mender's Potion** (`item_id: 250990`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Major Mender's Potion** (`item_id: 250993`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Potion of Venomous Blood** (`item_id: 250994`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Caustic Smog Potion** (`item_id: 250995`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Dragonfire Potion** (`item_id: 250997`, Alchemy): missing_verified_zone:Alchemy
+- **Recipe: Potion of Elemental Purging** (`item_id: 250998`, Alchemy): missing_verified_zone:Alchemy
+- **Plans: Veteran's Boots** (`item_id: 251355`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Guard's Boots** (`item_id: 251356`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Protector's Boots** (`item_id: 251357`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Acolyte's Boots** (`item_id: 251358`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Crusader's Boots** (`item_id: 251359`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Veteran's Gloves** (`item_id: 251360`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Guard's Gloves** (`item_id: 251361`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Protector's Gloves** (`item_id: 251362`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Acolyte's Gloves** (`item_id: 251363`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Crusader's Gloves** (`item_id: 251364`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Veteran's Chain Belt** (`item_id: 251365`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Guard's Chain Belt** (`item_id: 251366`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Protector's Chain Belt** (`item_id: 251367`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Acolyte's Chain Belt** (`item_id: 251368`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Crusader's Chain Belt** (`item_id: 251369`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Veteran's Silvered Chain Shirt** (`item_id: 251370`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Guard's Silvered Chain Shirt** (`item_id: 251371`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Protector's Silvered Chain Shirt** (`item_id: 251372`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Acolyte's Silvered Chain Shirt** (`item_id: 251373`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Crusader's Silvered Chain Shirt** (`item_id: 251374`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Veteran's Silvered Chain Leggings** (`item_id: 251375`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Guard's Silvered Chain Leggings** (`item_id: 251376`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Protector's Silvered Chain Leggings** (`item_id: 251377`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Acolyte's Silvered Chain Leggings** (`item_id: 251378`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Crusader's Silvered Chain Leggings** (`item_id: 251379`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Veteran's Silvered Chain Helm** (`item_id: 251380`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Guard's Silvered Chain Helm** (`item_id: 251381`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Protector's Silvered Chain Helm** (`item_id: 251382`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Acolyte's Silvered Chain Helm** (`item_id: 251383`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Crusader's Silvered Chain Helm** (`item_id: 251384`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Officer's Sabatons** (`item_id: 251413`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Sentinel's Sabatons** (`item_id: 251414`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Warder's Sabatons** (`item_id: 251415`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Prefect's Sabatons** (`item_id: 251416`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Justicar's Sabatons** (`item_id: 251417`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Officer's Gauntlet** (`item_id: 251418`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Sentinel's Gauntlet** (`item_id: 251419`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Warder's Gauntlet** (`item_id: 251420`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Prefect's Gauntlet** (`item_id: 251421`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Justicar's Gauntlet** (`item_id: 251422`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Officer's Waistguard** (`item_id: 251423`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Sentinel's Waistguard** (`item_id: 251424`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Warder's Waistguard** (`item_id: 251425`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Prefect's Waistguard** (`item_id: 251426`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Justicar's Waistguard** (`item_id: 251427`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Officer's Pauldrons** (`item_id: 251428`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Sentinel's Pauldrons** (`item_id: 251429`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Warder's Pauldrons** (`item_id: 251430`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Prefect's Pauldrons** (`item_id: 251431`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Justicar's Pauldrons** (`item_id: 251432`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Officer's Wristguard** (`item_id: 251433`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Sentinel's Wristguard** (`item_id: 251434`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Warder's Wristguard** (`item_id: 251435`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Prefect's Wristguard** (`item_id: 251436`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Justicar's Wristguards** (`item_id: 251437`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Enriched Thorium Breastplate** (`item_id: 251447`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Enriched Thorium Leggings** (`item_id: 251448`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Enriched Thorium Helm** (`item_id: 251449`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Thorium Greatmace** (`item_id: 251465`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Thorium Cestus** (`item_id: 251466`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Legionite Glaive** (`item_id: 251471`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Pattern: Brawler's Leather Belt** (`item_id: 252765`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Trapper's Leather Belt** (`item_id: 252766`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Defender's Leather Belt** (`item_id: 252767`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Totemic Leather Belt** (`item_id: 252768`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stormrider's Leather Belt** (`item_id: 252769`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wisdom's Leather Belt** (`item_id: 252770`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Brawler's Leather Gloves** (`item_id: 252777`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Trapper's Leather Gloves** (`item_id: 252778`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Defender's Leather Gloves** (`item_id: 252779`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Totemic Leather Gloves** (`item_id: 252780`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stormrider's Leather Gloves** (`item_id: 252781`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wisdom's Leather Gloves** (`item_id: 252782`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mystic Medium Armor Kit** (`item_id: 252783`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Forceful Medium Armor Kit** (`item_id: 252784`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Brawler's Leather Boots** (`item_id: 252786`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Trapper's Leather Boots** (`item_id: 252787`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Defender's Leather Boots** (`item_id: 252788`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Totemic Leather Boots** (`item_id: 252789`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stormrider's Leather Boots** (`item_id: 252790`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wisdom's Leather Boots** (`item_id: 252791`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Brawler's Leather Hood** (`item_id: 252798`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Trapper's Leather Hood** (`item_id: 252799`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Defender's Leather Hood** (`item_id: 252800`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Totemic Leather Hood** (`item_id: 252801`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stormrider's Leather Hood** (`item_id: 252802`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wisdom's Leather Hood** (`item_id: 252803`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Brawler's Leather Tunic** (`item_id: 252805`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Trapper's Leather Tunic** (`item_id: 252806`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Defender's Leather Tunic** (`item_id: 252807`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Totemic Leather Tunic** (`item_id: 252808`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stormrider's Leather Tunic** (`item_id: 252809`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wisdom's Leather Tunic** (`item_id: 252810`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mystic Heavy Armor Kit** (`item_id: 252811`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Forceful Heavy Armor Kit** (`item_id: 252812`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Brawler's Leather Legguards** (`item_id: 252820`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Trapper's Leather Legguards** (`item_id: 252821`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Defender's Leather Kilt** (`item_id: 252822`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Totemic Leather Leggings** (`item_id: 252823`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stormrider's Leather Kilt** (`item_id: 252824`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Wisdom's Leather Leggings** (`item_id: 252825`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Forceful Thick Armor Kit** (`item_id: 252834`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Prowler's Leather Gloves** (`item_id: 252836`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skulker's Leather Gloves** (`item_id: 252837`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stalker's Leather Gloves** (`item_id: 252838`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Warden's Leather Gloves** (`item_id: 252839`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skirmisher's Leather Gloves** (`item_id: 252840`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skycaller's Leather Gloves** (`item_id: 252841`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mender's Leather Gloves** (`item_id: 252842`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Prowler's Leather Shoulders** (`item_id: 252848`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skulker's Leather Shoulder** (`item_id: 252849`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Warden's Leather Shoulders** (`item_id: 252850`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skycaller's Leather Shoulders** (`item_id: 252851`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mender's Leather Shoulders** (`item_id: 252852`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Prowler's Leather Bracers** (`item_id: 252853`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skulker's Leather Bracers** (`item_id: 252854`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Warden's Leather Bracers** (`item_id: 252855`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skycaller's Leather Bracers** (`item_id: 252856`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mender's Leather Bracers** (`item_id: 252857`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Prowler's Leather Boots** (`item_id: 252860`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skulker's Leather Boots** (`item_id: 252861`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Warden's Leather Boots** (`item_id: 252862`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skycaller's Leather Boots** (`item_id: 252863`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mender's Leather Boots** (`item_id: 252864`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Prowler's Leather Waistguard** (`item_id: 252872`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skulker's Leather Waistguard** (`item_id: 252873`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Warden's Leather Waistguard** (`item_id: 252874`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skycaller's Leather Waistguard** (`item_id: 252875`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mender's Leather Waistguard** (`item_id: 252876`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stalker's Mail Shoulders** (`item_id: 252900`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skycaller's Mail Shoulders** (`item_id: 252901`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skirmisher's Mail Shoulders** (`item_id: 252902`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mender's Mail Shoulders** (`item_id: 252903`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stalker's Mail Bracers** (`item_id: 252904`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skycaller's Mail Bracers** (`item_id: 252905`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skirmisher's Mail Bracers** (`item_id: 252906`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mender's Mail Bracers** (`item_id: 252907`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stalker's Mail Sabatons** (`item_id: 252910`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skycaller's Mail Sabatons** (`item_id: 252911`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skirmisher's Mail Sabatons** (`item_id: 252912`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mender's Mail Sabatons** (`item_id: 252913`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Stalker's Mail Belt** (`item_id: 252922`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skycaller's Mail Belt** (`item_id: 252923`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Skirmisher's Mail Belt** (`item_id: 252924`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mender's Mail Belt** (`item_id: 252925`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Mystic Rugged Armor Kit** (`item_id: 252941`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Linen Reagent Bag** (`item_id: 253665`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Woolen Reagent Bag** (`item_id: 253668`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pristine Boots** (`item_id: 253890`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Silky Boots** (`item_id: 253892`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Flame Boots** (`item_id: 253894`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shadow Boots** (`item_id: 253896`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pearly Boots** (`item_id: 253898`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shining Boots** (`item_id: 253900`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pristine Gloves** (`item_id: 253914`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Silky Gloves** (`item_id: 253916`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Flame Gloves** (`item_id: 253918`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shadow Gloves** (`item_id: 253920`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pearly Gloves** (`item_id: 253922`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shining Gloves** (`item_id: 253924`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pristine Sash** (`item_id: 253926`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Silky Sash** (`item_id: 253928`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Flame Sash** (`item_id: 253930`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shadow Sash** (`item_id: 253932`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pearly Sash** (`item_id: 253934`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shining Sash** (`item_id: 253936`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pristine Circlet** (`item_id: 253950`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Silky Circlet** (`item_id: 253952`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Flame Circlet** (`item_id: 253954`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shadow Circlet** (`item_id: 253956`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pearly Circlet** (`item_id: 253958`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shining Circlet** (`item_id: 253960`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pristine Gown** (`item_id: 253962`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Silky Gown** (`item_id: 253964`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Flame Gown** (`item_id: 253966`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shadow Gown** (`item_id: 253968`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pearly Gown** (`item_id: 253970`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shining Gown** (`item_id: 253972`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pristine Leggings** (`item_id: 253988`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Silky Leggings** (`item_id: 253990`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Flame Leggings** (`item_id: 253992`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shadow Leggings** (`item_id: 253994`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Pearly Leggings** (`item_id: 253996`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Shining Leggings** (`item_id: 253998`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Frothing Handwraps** (`item_id: 254024`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Fiery Handwraps** (`item_id: 254026`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Black Handwraps** (`item_id: 254028`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Golden Handwraps** (`item_id: 254030`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Radiant Handwraps** (`item_id: 254032`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Mageweave Reagent Bag** (`item_id: 254036`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Nethergeld Shoulders** (`item_id: 254050`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Netherfroth Shoulders** (`item_id: 254052`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Netherflame Shoulders** (`item_id: 254054`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Netherpearl Shoulders** (`item_id: 254056`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Nethershine Shoulders** (`item_id: 254058`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Netherlight Shoulders** (`item_id: 254060`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Nethergeld Cuffs** (`item_id: 254062`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Netherfroth Cuffs** (`item_id: 254064`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Netherflame Cuffs** (`item_id: 254066`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Netherpearl Cuffs** (`item_id: 254068`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Nethershine Cuffs** (`item_id: 254070`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Netherlight Cuffs** (`item_id: 254072`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Runecloth Reagent Bag** (`item_id: 254080`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Gilded Waistcord** (`item_id: 254082`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Frothing Waistcord** (`item_id: 254084`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Fiery Waistcord** (`item_id: 254086`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Black Waistcord** (`item_id: 254088`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Golden Waistcord** (`item_id: 254090`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Radiant Waistcord** (`item_id: 254092`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Gilded Sandals** (`item_id: 254108`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Frothing Sandals** (`item_id: 254110`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Fiery Sandals** (`item_id: 254112`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Black Sandals** (`item_id: 254114`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Golden Sandals** (`item_id: 254116`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Radiant Sandals** (`item_id: 254118`, Tailoring): missing_verified_zone:Tailoring
+- **Schematic: SAF-T Tabs** (`item_id: 264201`, Engineering): missing_verified_zone:Engineering
+- **Schematic: SAF-T Dynamite** (`item_id: 264202`, Engineering): missing_verified_zone:Engineering
+- **Schematic: SAF-T Copper Bomb** (`item_id: 264203`, Engineering): missing_verified_zone:Engineering
+- **Schematic: EZ-Thro Wrap** (`item_id: 264204`, Engineering): missing_verified_zone:Engineering
+- **Schematic: EZ-Thro Copper Bomb XL** (`item_id: 264205`, Engineering): missing_verified_zone:Engineering
+- **Schematic: No Slip SAF-T Padding** (`item_id: 264206`, Engineering): missing_verified_zone:Engineering
+- **Schematic: SAF-T Bell** (`item_id: 264209`, Engineering): missing_verified_zone:Engineering
+- **Schematic: EZ-Thro Fireproof Fuse** (`item_id: 264211`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Emergency Field Cloak** (`item_id: 264216`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Compact Critter Carrier** (`item_id: 264217`, Engineering): missing_verified_zone:Engineering
+- **Schematic: SAF-T Disposable Parachute** (`item_id: 264220`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Ultrasafe Rechargeable Battery** (`item_id: 264232`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Gnomish Poultryizer** (`item_id: 264234`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Ultralight Goblin Glider** (`item_id: 264235`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Stealthman 52** (`item_id: 264237`, Engineering): missing_verified_zone:Engineering
+- **Formula: Enchant Off Hand - Wisdom** (`item_id: 274393`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant 2H Weapon - Spellblasting** (`item_id: 274394`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Gloves - Superior Strength** (`item_id: 274398`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Cloak - Agility** (`item_id: 274399`, Enchanting): missing_verified_zone:Enchanting
+- **Formula: Enchant Bracer - Greater Spellpower** (`item_id: 274401`, Enchanting): missing_verified_zone:Enchanting
+- **Plans: Cloudy Skyforged Chainmail** (`item_id: 276928`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Cloudy Skyforged Wristguards** (`item_id: 276929`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Cloudy Skyforged Gauntlets** (`item_id: 276930`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Cloudy Skyforged Chain** (`item_id: 276931`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Cloudy Skyforged Legguards** (`item_id: 276932`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Cloudy Skyforged Greaves** (`item_id: 276933`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Pattern: Cloudy Gustwoven Harness** (`item_id: 276934`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Gustwoven Bracers** (`item_id: 276935`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Gustwoven Gloves** (`item_id: 276936`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Gustwoven Belt** (`item_id: 276937`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Gustwoven Trousers** (`item_id: 276938`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Gustwoven Boots** (`item_id: 276939`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Windraveled Jerkin** (`item_id: 276940`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Windraveled Armguards** (`item_id: 276941`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Windraveled Mitts** (`item_id: 276942`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Windraveled Strap** (`item_id: 276943`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Windraveled Pants** (`item_id: 276944`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Windraveled Footwraps** (`item_id: 276945`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Cloudy Stormsewn Vest** (`item_id: 276946`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Cloudy Stormsewn Cuffs** (`item_id: 276947`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Cloudy Stormsewn Handwraps** (`item_id: 276948`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Cloudy Stormsewn Cord** (`item_id: 276949`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Cloudy Stormsewn Leggings** (`item_id: 276950`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Cloudy Stormsewn Shoes** (`item_id: 276951`, Tailoring): missing_verified_zone:Tailoring
+- **Plans: Azure Skyforged Chainmail** (`item_id: 276952`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Azure Skyforged Wristguards** (`item_id: 276953`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Azure Skyforged Gauntlets** (`item_id: 276954`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Azure Skyforged Chain** (`item_id: 276955`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Azure Skyforged Legguards** (`item_id: 276956`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Azure Skyforged Greaves** (`item_id: 276957`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Pattern: Azure Gustwoven Harness** (`item_id: 276958`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Gustwoven Bracers** (`item_id: 276959`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Gustwoven Gloves** (`item_id: 276960`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Gustwoven Belt** (`item_id: 276961`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Gustwoven Trousers** (`item_id: 276962`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Gustwoven Boots** (`item_id: 276963`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Windraveled Jerkin** (`item_id: 276964`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Windraveled Armguards** (`item_id: 276965`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Windraveled Mitts** (`item_id: 276966`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Windraveled Strap** (`item_id: 276967`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Windraveled Pants** (`item_id: 276968`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Windraveled Footwraps** (`item_id: 276969`, Leatherworking): missing_verified_zone:Leatherworking
+- **Pattern: Azure Stormsewn Vest** (`item_id: 276970`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Azure Stormsewn Cuffs** (`item_id: 276971`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Azure Stormsewn Handwraps** (`item_id: 276972`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Azure Stormsewn Cord** (`item_id: 276973`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Azure Stormsewn Leggings** (`item_id: 276974`, Tailoring): missing_verified_zone:Tailoring
+- **Pattern: Azure Stormsewn Shoes** (`item_id: 276975`, Tailoring): missing_verified_zone:Tailoring
+- **Schematic: Whimsical Waistwrap** (`item_id: 280321`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Gizmo Girdle** (`item_id: 280322`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Clanking Cord** (`item_id: 280323`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Floppy Goggles** (`item_id: 280325`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Bent Goggles** (`item_id: 280326`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Stuckbutton Goggles** (`item_id: 280327`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Dented Goggles** (`item_id: 280328`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Satchel of Copper Bombs** (`item_id: 285285`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Satchel of Bronze Bombs** (`item_id: 285286`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Satchel of Iron Bombs** (`item_id: 285287`, Engineering): missing_verified_zone:Engineering
+- **Schematic: Satchel of Dark Iron Bombs** (`item_id: 285288`, Engineering): missing_verified_zone:Engineering
+- **Plans: Cracked Blacksmith Hammer** (`item_id: 285289`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Mithril Blacksmith Hammer** (`item_id: 285290`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Plans: Arcanite Blacksmith Hammer** (`item_id: 285291`, Blacksmithing): missing_verified_zone:Blacksmithing
+- **Formula: Enchant Boots - Speed** (`item_id: 289560`, Enchanting): missing_verified_zone:Enchanting
