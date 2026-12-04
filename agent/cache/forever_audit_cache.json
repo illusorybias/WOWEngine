@@ -2,7 +2,7 @@
   "meta": {
     "schema": 1,
     "target": "WoW: Forever 1.60.1 (Interface 16001)",
-    "updated_utc": "2026-12-04T14:06:40Z"
+    "updated_utc": "2026-12-04T14:45:09Z"
   },
   "warcraftdb_status": {
     "https://forever.warcraftdb.com/list/items": {
@@ -15779,5 +15779,6 @@
       "zone_id": 8,
       "zone_name": "Swamp of Sorrows"
     }
-  }
+  },
+  "wowhead_recipe_list_totals": {}
 }

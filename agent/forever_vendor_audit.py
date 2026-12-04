@@ -35,6 +35,7 @@ Hard-Fail Gates (exit 1 if TOTAL ERRORS > 0; exit 0 ONLY when TOTAL ERRORS: 0):
 
 Usage:
   python agent/forever_vendor_audit.py --repo-root . --strict
+  python agent/forever_vendor_audit.py --repo-root . --strict --list-totals
   python agent/forever_vendor_audit.py --repo-root . --strict --merge-savedvars path/to/WOWEngine.lua
 """
 
@@ -222,6 +223,128 @@ RECIPE_NAME_PREFIXES = (
     "expert cookbook",
 )
 
+# Wowhead Forever (1.60.1) recipe category base URLs for `--list-totals` pre-check
+WOWHEAD_FOREVER_RECIPE_CATEGORIES: List[Tuple[int, str]] = [
+    (6, "Alchemy"),
+    (4, "Blacksmithing"),
+    (5, "Cooking"),
+    (8, "Enchanting"),
+    (3, "Engineering"),
+    (7, "First Aid"),
+    (9, "Fishing"),
+    (1, "Leatherworking"),
+    (12, "Mining"),
+    (2, "Tailoring"),
+]
+WOWHEAD_FOREVER_RECIPE_BASE = "https://www.wowhead.com/forever/items/recipes/type:{type_id}"
+LISTVIEW_PAGE_SIZE = 50
+
+
+def _extract_js_bracket_block(text: str, start_idx: int, open_ch: str, close_ch: str) -> Tuple[str, int]:
+    """Extract a balanced [...] or {...} JS/JSON block starting at start_idx."""
+    depth = 0
+    in_str = False
+    quote_ch = ""
+    esc = False
+    n = len(text)
+    for idx in range(start_idx, n):
+        ch = text[idx]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == quote_ch:
+                in_str = False
+        else:
+            if ch in ('"', "'"):
+                in_str = True
+                quote_ch = ch
+            elif ch == open_ch:
+                depth += 1
+            elif ch == close_ch:
+                depth -= 1
+                if depth == 0:
+                    return text[start_idx : idx + 1], idx + 1
+    return text[start_idx:], n
+
+
+def _parse_listview_items_array(arr_text: str) -> List[Dict[str, Any]]:
+    """Parse Wowhead `listviewitems` / `data: [...]` JS array into item dicts."""
+    if not arr_text or not arr_text.lstrip().startswith("["):
+        return []
+    try:
+        parsed = json.loads(arr_text)
+        if isinstance(parsed, list):
+            return [it for it in parsed if isinstance(it, dict) and isinstance(it.get("id"), int)]
+    except Exception:
+        pass
+
+    # Fallback parser for JS object literals with unquoted keys (e.g. {id:5774,name:"..."})
+    items: List[Dict[str, Any]] = []
+    i = 1
+    n = len(arr_text)
+    while i < n:
+        ch = arr_text[i]
+        if ch == "{":
+            obj_blk, next_i = _extract_js_bracket_block(arr_text, i, "{", "}")
+            m_id = re.search(r'(?:"id"|\bid)\s*:\s*(\d+)', obj_blk)
+            if m_id:
+                rec: Dict[str, Any] = {"id": int(m_id.group(1))}
+                m_nm = re.search(r'(?:"name"|\bname)\s*:\s*"((?:\\.|[^"\\])*)"', obj_blk)
+                if m_nm:
+                    try:
+                        rec["name"] = json.loads(f'"{m_nm.group(1)}"')
+                    except Exception:
+                        rec["name"] = m_nm.group(1)
+                m_sk = re.search(r'(?:"reqskill"|\breqskill)\s*:\s*(\d+)', obj_blk)
+                if m_sk:
+                    rec["reqskill"] = int(m_sk.group(1))
+                items.append(rec)
+            i = next_i
+            continue
+        i += 1
+    return items
+
+
+def parse_wowhead_listview_page(body: str) -> Tuple[Optional[int], List[Dict[str, Any]]]:
+    """
+    Extract exact total item count `N` and item records from a Wowhead Forever
+    recipe category HTML page (`var listviewitems = [...]` + `new Listview({...})`).
+    """
+    items: List[Dict[str, Any]] = []
+    m_var = re.search(r"\bvar\s+listviewitems\s*=\s*\[", body)
+    if m_var:
+        arr_blk, _ = _extract_js_bracket_block(body, m_var.end() - 1, "[", "]")
+        items = _parse_listview_items_array(arr_blk)
+
+    explicit_total: Optional[int] = None
+    for m_lv in re.finditer(r"new\s+Listview\s*\(\s*\{", body):
+        lv_blk, _ = _extract_js_bracket_block(body, m_lv.end() - 1, "{", "}")
+        is_items_lv = bool(
+            re.search(r"(?:template\s*:\s*['\"]item['\"]|id\s*:\s*['\"]items['\"]|data\s*:\s*listviewitems)", lv_blk)
+        )
+        if not is_items_lv:
+            continue
+        m_tot = re.search(r'(?:"totalCount"|totalCount|_totalCount)\s*:\s*(\d+)', lv_blk)
+        if m_tot:
+            explicit_total = int(m_tot.group(1))
+        if not items:
+            m_data = re.search(r"\bdata\s*:\s*\[", lv_blk)
+            if m_data:
+                arr_blk, _ = _extract_js_bracket_block(lv_blk, m_data.end() - 1, "[", "]")
+                items = _parse_listview_items_array(arr_blk)
+        if explicit_total is not None or items:
+            break
+
+    if explicit_total is not None:
+        total_n: Optional[int] = max(explicit_total, len(items))
+    elif items:
+        total_n = len(items)
+    else:
+        total_n = None
+    return total_n, items
+
 
 def norm_zone(z: str) -> str:
     s = re.sub(r"\s+", " ", (z or "").strip().lower())
@@ -270,14 +393,15 @@ class ForeverCacheClient:
             "wowhead_item": {},
             "wowdb_npc": {},
             "warcraftdb_status": {},
+            "wowhead_recipe_list_totals": {},
         }
         if cache_path.is_file():
             try:
                 loaded = json.loads(cache_path.read_text(encoding="utf-8"))
                 if isinstance(loaded, dict):
-                    for k in ("meta", "wowhead_npc", "wowhead_item", "wowdb_npc", "warcraftdb_status"):
+                    for k in ("meta", "wowhead_npc", "wowhead_item", "wowdb_npc", "warcraftdb_status", "wowhead_recipe_list_totals"):
                         if isinstance(loaded.get(k), dict):
-                            if k in ("wowhead_npc", "wowhead_item", "wowdb_npc"):
+                            if k in ("wowhead_npc", "wowhead_item", "wowdb_npc", "wowhead_recipe_list_totals"):
                                 # Never keep transient rate-limit / network errors (403, 429, -1) in cache
                                 self.data[k] = {
                                     ek: ev for ek, ev in loaded[k].items()
@@ -321,6 +445,106 @@ class ForeverCacheClient:
     def _maybe_checkpoint(self) -> None:
         if self.http_calls > 0 and self.http_calls % 25 == 0:
             self.save()
+
+    def fetch_recipe_category_totals(self, type_id: int, prof_name: str) -> Dict[str, Any]:
+        """
+        Fetch a Wowhead Forever recipe category base URL, extract exact total count `N`
+        from listview data, and paginate in +50 increments (`offset = 0, 50, 100, ...`
+        while `offset < N`) until 0 unaccounted items remain.
+        """
+        cache_key = f"type:{type_id}"
+        bucket = self.data.setdefault("wowhead_recipe_list_totals", {})
+        if not self.refresh and cache_key in bucket:
+            cached = bucket[cache_key]
+            if isinstance(cached, dict) and cached.get("status") == 200 and cached.get("unaccounted") == 0:
+                self.cache_hits += 1
+                return cached
+        if self.offline:
+            return {
+                "type_id": type_id,
+                "profession": prof_name,
+                "base_url": WOWHEAD_FOREVER_RECIPE_BASE.format(type_id=type_id),
+                "status": -2,
+                "expected_total": None,
+                "accounted": 0,
+                "unaccounted": None,
+                "offsets": [],
+                "item_ids": [],
+                "error": "offline_cache_miss",
+            }
+
+        base_url = WOWHEAD_FOREVER_RECIPE_BASE.format(type_id=type_id)
+        status, body = self._http_get(base_url)
+        rec: Dict[str, Any] = {
+            "type_id": type_id,
+            "profession": prof_name,
+            "base_url": base_url,
+            "status": status,
+            "expected_total": None,
+            "accounted": 0,
+            "unaccounted": None,
+            "offsets": [],
+            "item_ids": [],
+        }
+        if status != 200:
+            rec["error"] = f"HTTP {status}: {body[:160]}"
+            return rec
+
+        total_n, base_items = parse_wowhead_listview_page(body)
+        if total_n is None:
+            rec["status"] = -3
+            rec["error"] = "Unable to extract listview totalCount/items from base page"
+            return rec
+
+        rec["expected_total"] = total_n
+        seen_ids: Dict[int, str] = {}
+        offsets_processed: List[int] = []
+
+        # Step through +50 increments: offset = 0, 50, 100, ... while offset < N
+        if total_n == 0:
+            offsets_processed.append(0)
+        else:
+            offset = 0
+            while offset < total_n:
+                offsets_processed.append(offset)
+                if offset == 0:
+                    page_items = base_items[:LISTVIEW_PAGE_SIZE] if len(base_items) >= total_n else base_items
+                elif len(base_items) >= total_n:
+                    # Base listview payload already delivered all N entries; account in +50 slices
+                    page_items = base_items[offset : offset + LISTVIEW_PAGE_SIZE]
+                else:
+                    page_url = f"{base_url}?offset={offset}"
+                    p_status, p_body = self._http_get(page_url)
+                    if p_status != 200:
+                        rec["error"] = f"Pagination failed at offset={offset} (HTTP {p_status})"
+                        break
+                    _, page_items = parse_wowhead_listview_page(p_body)
+                    if not page_items:
+                        rec["error"] = f"Empty listview slice at offset={offset}"
+                        break
+
+                added_this_page = 0
+                for it in page_items:
+                    iid = it.get("id")
+                    if isinstance(iid, int) and iid not in seen_ids:
+                        seen_ids[iid] = str(it.get("name") or "")
+                        added_this_page += 1
+
+                if len(seen_ids) >= total_n:
+                    break
+                if offset > 0 and len(base_items) < total_n and added_this_page == 0:
+                    rec["error"] = f"Pagination stalled with 0 new items at offset={offset}"
+                    break
+                offset += LISTVIEW_PAGE_SIZE
+
+        rec["offsets"] = offsets_processed
+        rec["item_ids"] = sorted(seen_ids.keys())
+        rec["accounted"] = len(seen_ids)
+        rec["unaccounted"] = max(0, total_n - len(seen_ids))
+        if rec["unaccounted"] == 0 and "error" not in rec:
+            bucket[cache_key] = rec
+            self._maybe_checkpoint()
+        return rec
 
     def get_wowhead_npc(self, npc_id: int) -> Dict[str, Any]:
         key = str(npc_id)
@@ -1206,6 +1430,64 @@ def write_reports(repo_root: Path, report: Dict[str, Any]) -> Tuple[Path, Path]:
     return md_path, json_path
 
 
+def run_list_totals_precheck(client: ForeverCacheClient) -> Dict[str, Any]:
+    """
+    Pre-check all 10 Wowhead Forever recipe categories (`type:6` Alchemy through `type:2` Tailoring):
+    extract exact total `N` from listview data, print expected count per profession, and paginate
+    in +50 increments (`offset = 0, 50, 100, ...` while `offset < N`) until 0 unaccounted remain.
+    """
+    print("=" * 76)
+    print("Wowhead Forever (1.60.1) Recipe Category Totals Pre-Check (--list-totals)")
+    print("=" * 76)
+    print(f"{'Profession':<18} {'Type':<8} {'Expected(N)':>11} {'Accounted':>10} {'Unaccounted':>12}  {'Offsets (+50)'}")
+    print("-" * 76)
+
+    categories: List[Dict[str, Any]] = []
+    total_expected = 0
+    total_accounted = 0
+    total_unaccounted = 0
+    failures: List[str] = []
+
+    for type_id, prof_name in WOWHEAD_FOREVER_RECIPE_CATEGORIES:
+        res = client.fetch_recipe_category_totals(type_id, prof_name)
+        categories.append(res)
+        exp = res.get("expected_total")
+        acc = int(res.get("accounted") or 0)
+        unacc = res.get("unaccounted")
+        offsets_str = ",".join(str(o) for o in (res.get("offsets") or [])) or "-"
+        if exp is None or unacc is None or res.get("status") != 200:
+            err_msg = res.get("error") or ("status=" + str(res.get("status")))
+            failures.append(f"{prof_name} (type:{type_id}): {err_msg}")
+            exp_disp = "ERR"
+            unacc_disp = "ERR"
+        else:
+            total_expected += int(exp)
+            total_accounted += acc
+            total_unaccounted += int(unacc)
+            exp_disp = str(exp)
+            unacc_disp = str(unacc)
+            if int(unacc) > 0:
+                failures.append(
+                    f"{prof_name} (type:{type_id}): {unacc} unaccounted items remain (expected {exp}, accounted {acc})"
+                )
+        print(f"{prof_name:<18} type:{type_id:<3} {exp_disp:>11} {acc:>10} {unacc_disp:>12}  {offsets_str}")
+
+    print("-" * 76)
+    print(f"{'TOTAL (10 PROFS)':<27} {total_expected:>11} {total_accounted:>10} {total_unaccounted:>12}")
+    if failures:
+        for msg in failures:
+            print(f"  [LIST-TOTALS WARN/ERR] {msg}")
+    print("=" * 76)
+
+    return {
+        "categories": categories,
+        "total_expected": total_expected,
+        "total_accounted": total_accounted,
+        "total_unaccounted": total_unaccounted,
+        "failures": failures,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="WOWEngine Zero-Error Forever (1.60.1) Vendor & Recipe Auditor")
     parser.add_argument("--repo-root", default=".", help="Repository root directory")
@@ -1215,6 +1497,11 @@ def main() -> int:
     parser.add_argument("--offline", action="store_true", help="Use local cache only without making HTTP calls")
     parser.add_argument("--refresh-cache", action="store_true", help="Force re-fetch of cached HTTP entries")
     parser.add_argument("--delay", type=float, default=DEFAULT_DELAY, help="Polite delay in seconds between live HTTP requests")
+    parser.add_argument(
+        "--list-totals",
+        action="store_true",
+        help="Pre-check all 10 Wowhead Forever recipe category URLs, print expected count N per profession, and paginate in +50 increments until 0 unaccounted items remain",
+    )
     args = parser.parse_args()
 
     repo_root = Path(args.repo_root).resolve()
@@ -1226,8 +1513,13 @@ def main() -> int:
     savedvars_log = parse_savedvars_audit_log(sv_path)
 
     client = ForeverCacheClient(cache_path, offline=args.offline, refresh=args.refresh_cache, delay=args.delay)
+    list_totals_result: Optional[Dict[str, Any]] = None
     try:
+        if args.list_totals:
+            list_totals_result = run_list_totals_precheck(client)
         report = run_audit(repo_root, client, savedvars_log)
+        if list_totals_result is not None:
+            report["list_totals"] = list_totals_result
     finally:
         client.save()
     md_path, json_path = write_reports(repo_root, report)
@@ -1249,8 +1541,11 @@ def main() -> int:
     print(f"TOTAL ERRORS: {report['total_errors']}")
     print(f"Reports: {md_path} | {json_path}")
 
-    if args.strict and report["total_errors"] > 0:
-        return 1
+    if args.strict:
+        if report["total_errors"] > 0:
+            return 1
+        if list_totals_result is not None and (list_totals_result["total_unaccounted"] > 0 or list_totals_result["failures"]):
+            return 1
     return 0
 
 

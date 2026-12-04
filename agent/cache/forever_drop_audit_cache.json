@@ -4089,7 +4089,7 @@
   "meta": {
     "schema": 1,
     "target": "WoW: Forever 1.60.1 (Interface 16001)",
-    "updated_utc": "2026-12-04T14:06:43Z"
+    "updated_utc": "2026-12-04T14:45:21Z"
   },
   "warcraftdb_status": {
     "bytes": 69226,
@@ -16083,5 +16083,6 @@
       "tooltip_url": "https://nether.wowhead.com/forever/tooltip/item/9305",
       "url": "https://www.wowhead.com/forever/item=9305"
     }
-  }
+  },
+  "wowhead_recipe_list_totals": {}
 }
