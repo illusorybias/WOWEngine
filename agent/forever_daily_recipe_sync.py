@@ -98,6 +98,7 @@ PROFESSION_TARGETS: dict[str, dict[str, int]] = {
 }
 
 PURE_FOREVER_LOCATIONS: set[str] = {
+    "Tirisfal Glades",
     "The Hinterlands",
     "Un'Goro Crater",
     "Desolace",
@@ -235,6 +236,31 @@ def parse_coords(coords: str) -> bool:
     return bool(re.fullmatch(r"\d{1,2}(?:\.\d)?,\s*\d{1,2}(?:\.\d)?", coords.strip()))
 
 
+def _load_wowhead_npc_index(repo_root: Path) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    by_id: dict[str, dict[str, Any]] = {}
+    by_name: dict[str, dict[str, Any]] = {}
+    cache_path = repo_root / "agent" / "cache" / "forever_audit_cache.json"
+    if not cache_path.exists():
+        return by_id, by_name
+    data = json.loads(cache_path.read_text(encoding="utf-8"))
+    npc_map = data.get("wowhead_npc") if isinstance(data, dict) else None
+    if not isinstance(npc_map, dict):
+        return by_id, by_name
+    for npc_id, info in npc_map.items():
+        if not isinstance(info, dict):
+            continue
+        zone_name = str(info.get("zone_name") or "").strip()
+        raw_coords = info.get("coords")
+        coord_str = ""
+        if isinstance(raw_coords, list) and raw_coords and isinstance(raw_coords[0], (list, tuple)) and len(raw_coords[0]) >= 2:
+            coord_str = f"{raw_coords[0][0]}, {raw_coords[0][1]}"
+        entry = {"zone": zone_name, "coords": coord_str, "name": str(info.get("name") or "").strip()}
+        by_id[str(npc_id).strip()] = entry
+        if entry["name"]:
+            by_name[entry["name"].lower()] = entry
+    return by_id, by_name
+
+
 def cross_check_locations(record: RecipeRecord) -> None:
     issues: list[str] = []
     if not record.sources:
@@ -254,6 +280,7 @@ def cross_check_locations(record: RecipeRecord) -> None:
 
 def sync_database(repo_root: Path) -> dict[str, Any]:
     raw_records = load_raw_records(repo_root)
+    npc_by_id, npc_by_name = _load_wowhead_npc_index(repo_root)
     by_item_id: dict[int, RecipeRecord] = {}
     rejected_non_forever = 0
 
@@ -287,11 +314,21 @@ def sync_database(repo_root: Path) -> dict[str, Any]:
             )
             by_item_id[item_id] = record
 
+        vendor_ref = str(row.get("vendor") or row.get("npc") or row.get("npcID") or row.get("vendorID") or "").strip()
+        npc_hit = npc_by_id.get(vendor_ref) or npc_by_name.get(vendor_ref.lower())
+        resolved_zone = str(row.get("zone") or row.get("location") or row.get("farmingZones") or "").strip()
+        resolved_coords = str(row.get("coords") or row.get("xy") or "").strip()
+        if npc_hit:
+            if not resolved_zone and npc_hit.get("zone"):
+                resolved_zone = npc_hit["zone"]
+            if not resolved_coords and npc_hit.get("coords"):
+                resolved_coords = npc_hit["coords"]
+
         source = SourceEntry(
             source_type=str(row.get("sourceType") or row.get("source_type") or row.get("source") or "vendor").strip().lower(),
             name=str(row.get("vendor") or row.get("npc") or row.get("drop_from") or row.get("quest") or name).strip(),
-            zone=str(row.get("zone") or row.get("location") or row.get("farmingZones") or "").strip(),
-            coords=str(row.get("coords") or row.get("xy") or "").strip(),
+            zone=resolved_zone,
+            coords=resolved_coords,
             faction=str(row.get("faction") or "").strip(),
             sell_price_copper=row.get("sell_price_copper"),
             game_version="WoW: Forever 1.60.1",
