@@ -1,8 +1,8 @@
 local addonName, NS = ...
 _G.WOWEngine = NS
 
-NS.FALLBACK_VERSION = "1.60.18"
-NS.PACKAGER_VERSION = "1.60.18"
+NS.FALLBACK_VERSION = "1.60.19"
+NS.PACKAGER_VERSION = "1.60.19"
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
@@ -367,7 +367,7 @@ function NS:GetSleepingBagDB()
 end
 
 -- Per-character cached Bank Slot & Bank Bag tracker (updated live at Bank, read from SavedVariables away from Bank):
--- { [charName] = { purchasedSlots = int, maxBankSlots = int, baseBankSlots = int, baseBankFree = int, slots = { [1..7] = {...} }, totalBankCapacity = int, totalBankFree = int, scannedAt = ts } }
+-- { [charName] = { purchasedSlots = int, maxBankSlots = int, baseBankSlots = int, baseBankFree = int, slots = { [1..8] = {...} }, totalBankCapacity = int, totalBankFree = int, scannedAt = ts } }
 function NS:GetBankBagsDB()
     NS:EnsureDB()
     local realm, faction = NS:GetContextKeys()

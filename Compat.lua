@@ -159,7 +159,7 @@ local function ResolveBankSlotInvID(slotIdx)
 end
 
 -- Resolve Classic / WoW: Forever (1.60.1) bank container IDs safely:
--- Returns baseBankID (-1), firstBankBagID (6 when ReagentBag occupies 5; 5 otherwise), maxBankBagSlots (6 or 7)
+-- Returns baseBankID (-1, 48-slot 8x6 Forever vault), firstBankBagID (6 when ReagentBag occupies 5; 5 otherwise), maxBankBagSlots (8 on WoW: Forever 1.60.1)
 function C.GetBankBagIDRange()
     local baseBankID = tonumber(BANK_CONTAINER) or -1
     local numBagSlots = tonumber(NUM_BAG_SLOTS) or 4
@@ -169,7 +169,7 @@ function C.GetBankBagIDRange()
     -- 1. Authoritative 1:1 match via BankButtonIDToInvSlotID(1, true) <-> ContainerIDToInventoryID
     local b1Inv = ResolveBankSlotInvID(1)
     if b1Inv then
-        for candBagID = 5, 12 do
+        for candBagID = 5, 14 do
             if candBagID ~= reagentBagID then
                 local candInv = C.ContainerIDToInventoryID(candBagID)
                 if candInv and candInv == b1Inv then
@@ -198,22 +198,27 @@ function C.GetBankBagIDRange()
         end
     end
 
-    local maxBankBagSlots = tonumber(NUM_BANKBAGSLOTS) or 7
+    -- WoW: Forever (1.60.1 / Interface 16001) supports 8 bank bag slots (B1-B8)
+    local maxBankBagSlots = tonumber(NUM_BANKBAGSLOTS) or 8
+    if (Enum and Enum.BagIndex and tonumber(Enum.BagIndex.BankBag_8))
+        or (type(BankSlotsFrame) == "table" and BankSlotsFrame.Bag8 ~= nil) then
+        if maxBankBagSlots < 8 then maxBankBagSlots = 8 end
+    end
     if maxBankBagSlots < 6 then maxBankBagSlots = 6 end
-    if maxBankBagSlots > 7 then maxBankBagSlots = 7 end
+    if maxBankBagSlots > 8 then maxBankBagSlots = 8 end
     return baseBankID, firstBankBag, maxBankBagSlots
 end
 
--- Resolve exact container bagID and equipment invSlot for Bank Bag Slot `slotIdx` (1..7)
+-- Resolve exact container bagID and equipment invSlot for Bank Bag Slot `slotIdx` (1..8)
 -- Uses BankButtonIDToInvSlotID <-> ContainerIDToInventoryID 1:1 matching first so Slot 5 Reagent Bag
--- never shifts B1..B7 columns on WoW: Forever 1.60.1 (Interface 16001).
+-- never shifts B1..B8 columns on WoW: Forever 1.60.1 (Interface 16001).
 function C.GetBankBagSlotInfo(slotIdx)
     local idx = tonumber(slotIdx) or 1
     local expectedInvSlot = ResolveBankSlotInvID(idx)
     local reagentBagID = GetReagentBagContainerID()
 
     if expectedInvSlot then
-        for candBagID = 5, 16 do
+        for candBagID = 5, 18 do
             if candBagID ~= reagentBagID then
                 local candInv = C.ContainerIDToInventoryID(candBagID)
                 if candInv and candInv == expectedInvSlot then

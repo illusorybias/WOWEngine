@@ -3496,14 +3496,11 @@ function WT:DetectSleepingBagOwnership(charName, includeLiveBank)
             or (NS and NS.BankSorter and NS.BankSorter.isBankOpen)
         if not found and bankOpen then
             liveBankScanned = true
-            local bankBags = { tonumber(BANK_CONTAINER) or -1 }
-            local firstBankBag = maxBag + 1
-            if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) == firstBankBag then
-                firstBankBag = firstBankBag + 1
-            end
-            local numBankBags = tonumber(NUM_BANKBAGSLOTS) or 6
-            for b = firstBankBag, firstBankBag + numBankBags - 1 do
-                table.insert(bankBags, b)
+            local baseBankID, firstBankBag, numBankBags = C.GetBankBagIDRange()
+            local bankBags = { baseBankID }
+            for slotIdx = 1, numBankBags do
+                local bBag = (type(C.GetBankBagSlotInfo) == "function" and C.GetBankBagSlotInfo(slotIdx)) or (firstBankBag + slotIdx - 1)
+                table.insert(bankBags, bBag)
             end
             for _, bagID in ipairs(bankBags) do
                 if ContainerHasSleepingBag(bagID) then

@@ -21,6 +21,7 @@ end
 local function IsPlayerAtBank()
     return BR.isBankOpen == true
         or SafeIsFrameShown(BankFrame)
+        or SafeIsFrameShown(BankSlotsFrame)
         or (NS and NS.BankSorter and NS.BankSorter.isBankOpen == true)
 end
 
@@ -367,8 +368,8 @@ function BR:ScanCurrentPlayerBags()
     end
 end
 
--- Normalize and validate a cached bank snapshot so Vault, B1..B7, unlocked counts,
--- and total capacity always reconcile 1:1 (and stale 0/0 snapshots from closed-bank scans are ignored).
+-- Normalize and validate a cached bank snapshot so Vault (48-slot 8x6 on Forever), B1..B8,
+-- unlocked counts, and total capacity always reconcile 1:1 (and stale 0/0 snapshots are ignored).
 local function NormalizeBankData(bankData)
     if type(bankData) ~= "table" then return nil end
 
@@ -378,9 +379,10 @@ local function NormalizeBankData(bankData)
     if baseSlots > 0 and baseFree > baseSlots then baseFree = baseSlots end
     local baseUsed = math.max(0, baseSlots - baseFree)
 
-    local maxSlots = tonumber(bankData.maxBankSlots) or 7
+    local _, _, clientMaxBank = C.GetBankBagIDRange()
+    local maxSlots = math.max(tonumber(bankData.maxBankSlots) or 8, tonumber(clientMaxBank) or 8)
     if maxSlots < 6 then maxSlots = 6 end
-    if maxSlots > 7 then maxSlots = 7 end
+    if maxSlots > 8 then maxSlots = 8 end
 
     local rawSlots = (type(bankData.slots) == "table") and bankData.slots or {}
     local purchased = tonumber(bankData.purchasedSlots) or 0
@@ -525,7 +527,7 @@ local function ProbeNativeBankPurchasedSlots(maxBankSlots)
     return count
 end
 
--- Scan live Bank Vault (-1) and Bank Bag Slots (B1..B7 mapped 1:1 via C.GetBankBagSlotInfo)
+-- Scan live Bank Vault (-1, 48-slot 8x6 on Forever) and Bank Bag Slots (B1..B8 mapped 1:1 via C.GetBankBagSlotInfo)
 -- Only runs while at the Bank and never overwrites cached SavedVariables with empty/closed-bank zeros.
 function BR:ScanCurrentPlayerBankBags(forceAtBank)
     if not (forceAtBank or IsPlayerAtBank()) then return nil end
@@ -546,14 +548,14 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
         maxBankSlots = purchasedSlots
     end
     if maxBankSlots < 6 then maxBankSlots = 6 end
-    if maxBankSlots > 7 then maxBankSlots = 7 end
+    if maxBankSlots > 8 then maxBankSlots = 8 end
 
     local nativePurchased = ProbeNativeBankPurchasedSlots(maxBankSlots)
     local highestEquippedSlot = 0
     local probed = {}
     local anyBagData = false
 
-    -- Probe all B1..B7 slots in exact 1:1 left-to-right order before locking/finalizing
+    -- Probe all B1..B8 slots in exact 1:1 left-to-right order before locking/finalizing
     for slotIdx = 1, maxBankSlots do
         local bagID, invSlot = nil, nil
         if type(C.GetBankBagSlotInfo) == "function" then
@@ -669,6 +671,29 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
         end
     end
 
+    local db = (NS and type(NS.GetBankBagsDB) == "function") and NS:GetBankBagsDB() or nil
+    local prevTs = 0
+    if type(db) == "table" then
+        local lowName = string.lower(name)
+        for k, v in pairs(db) do
+            if type(k) == "string" and string.lower(k) == lowName then
+                if type(v) == "table" and tonumber(v.scannedAt) and tonumber(v.scannedAt) > prevTs then
+                    prevTs = tonumber(v.scannedAt)
+                end
+                if k ~= name then
+                    db[k] = nil
+                end
+            end
+        end
+    end
+    local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or nil
+    if type(roster) == "table" and type(roster[name]) == "table" and type(roster[name].bankBags) == "table" then
+        local rTs = tonumber(roster[name].bankBags.scannedAt) or 0
+        if rTs > prevTs then prevTs = rTs end
+    end
+    local nowTs = (type(time) == "function" and time()) or 0
+    local nextTs = (nowTs > prevTs) and nowTs or (prevTs + 1)
+
     local snap = {
         purchasedSlots = effectivePurchased,
         maxBankSlots = maxBankSlots,
@@ -684,14 +709,12 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
         totalBankFree = baseFree + bagSlotsFree,
         totalBankUsed = math.max(0, (baseSlots + bagSlotsTotal) - (baseFree + bagSlotsFree)),
         slots = slotsTbl,
-        scannedAt = (type(time) == "function" and time()) or 0,
+        scannedAt = nextTs,
     }
 
-    local db = (NS and type(NS.GetBankBagsDB) == "function") and NS:GetBankBagsDB() or nil
     if type(db) == "table" then
         db[name] = snap
     end
-    local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or nil
     if type(roster) == "table" and type(roster[name]) == "table" then
         roster[name].bankBags = snap
     end
@@ -945,7 +968,7 @@ function BR:PrintBagStatus()
         if type(bankData) == "table" then
             bankStr = string.format("Bank: %d/%d slots (%d/%d free)",
                 tonumber(bankData.purchasedSlots) or 0,
-                tonumber(bankData.maxBankSlots) or 7,
+                tonumber(bankData.maxBankSlots) or 8,
                 tonumber(bankData.totalBankFree) or 0,
                 tonumber(bankData.totalBankCapacity) or 0)
         end
@@ -1340,7 +1363,7 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
         return
     end
 
-    local maxSlots = tonumber(bankData.maxBankSlots) or 7
+    local maxSlots = tonumber(bankData.maxBankSlots) or 8
     if slotIdx > maxSlots then
         bar.fill:Hide()
         FitMiniBarText(bar, "|cff444444N/A|r")
@@ -1449,7 +1472,7 @@ local function UpdateBankTotalBar(bar, bankData, charName)
         return
     end
     local purchased = tonumber(bankData.purchasedSlots) or 0
-    local maxSlots = tonumber(bankData.maxBankSlots) or 7
+    local maxSlots = tonumber(bankData.maxBankSlots) or 8
     local locked = math.max(0, maxSlots - purchased)
     local baseSlots = tonumber(bankData.baseBankSlots) or 0
     local baseFree = tonumber(bankData.baseBankFree) or 0
@@ -1459,10 +1482,10 @@ local function UpdateBankTotalBar(bar, bankData, charName)
     local totFree = tonumber(bankData.totalBankFree) or (baseFree + bagFree)
     local totUsed = tonumber(bankData.totalBankUsed) or math.max(0, totCap - totFree)
 
-    local targetBankCap = math.max(baseSlots + (maxSlots * 16), 124)
+    local targetBankCap = math.max(baseSlots + (maxSlots * 16), 176)
     local frac = math.max(0.12, math.min(1.0, totCap / targetBankCap))
     bar.fill:Show()
-    bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 106) * frac)))
+    bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 134) * frac)))
     if purchased >= maxSlots and bagTotal >= (maxSlots * 14) then
         if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
     elseif purchased >= math.ceil(maxSlots * 0.5) then
@@ -1493,7 +1516,7 @@ function BR:OpenBagPriorityMatrix()
     if not BR.matrixFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineBagPriorityMatrixFrame", UIParent, template)
-        f:SetSize(924, 568)
+        f:SetSize(988, 568)
         f:SetPoint("CENTER", UIParent, "CENTER", 12, 12)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(126)
@@ -1580,12 +1603,12 @@ function BR:OpenBagPriorityMatrix()
         hBankSub:SetText("|cff88ccffBank Vault & Bank Bag Slots|r")
 
         local slotCols = {
-            { x = 216, w = 98,  lbl = "Bag 1" },
-            { x = 318, w = 98,  lbl = "Bag 2" },
-            { x = 420, w = 98,  lbl = "Bag 3" },
-            { x = 522, w = 98,  lbl = "Bag 4" },
-            { x = 624, w = 104, lbl = "Reagent" },
-            { x = 734, w = 128, lbl = "Inv / 64" },
+            { x = 216, w = 110, lbl = "Bag 1" },
+            { x = 330, w = 110, lbl = "Bag 2" },
+            { x = 444, w = 110, lbl = "Bag 3" },
+            { x = 558, w = 110, lbl = "Bag 4" },
+            { x = 672, w = 111, lbl = "Reagent" },
+            { x = 789, w = 136, lbl = "Inv / 64" },
         }
         for _, sc in ipairs(slotCols) do
             local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1597,14 +1620,15 @@ function BR:OpenBagPriorityMatrix()
 
         local bankCols = {
             { x = 216, w = 62,  lbl = "Vault" },
-            { x = 282, w = 61,  lbl = "B1" },
-            { x = 346, w = 61,  lbl = "B2" },
-            { x = 410, w = 61,  lbl = "B3" },
-            { x = 474, w = 61,  lbl = "B4" },
-            { x = 538, w = 61,  lbl = "B5" },
-            { x = 602, w = 61,  lbl = "B6" },
-            { x = 666, w = 62,  lbl = "B7" },
-            { x = 734, w = 128, lbl = "Bank Cap" },
+            { x = 282, w = 60,  lbl = "B1" },
+            { x = 345, w = 60,  lbl = "B2" },
+            { x = 408, w = 60,  lbl = "B3" },
+            { x = 471, w = 60,  lbl = "B4" },
+            { x = 534, w = 60,  lbl = "B5" },
+            { x = 597, w = 60,  lbl = "B6" },
+            { x = 660, w = 60,  lbl = "B7" },
+            { x = 723, w = 60,  lbl = "B8" },
+            { x = 789, w = 136, lbl = "Bank Cap" },
         }
         for _, bc in ipairs(bankCols) do
             local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1621,7 +1645,7 @@ function BR:OpenBagPriorityMatrix()
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(868, 410)
+        child:SetSize(932, 410)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}
@@ -1657,8 +1681,12 @@ function BR:OpenBagPriorityMatrix()
         scanBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 14)
         FitBagBtnText(scanBtn, "Scan & Refresh")
         scanBtn:SetScript("OnClick", function()
-            pcall(BR.ScanCurrentPlayerBags, BR)
             if NS and NS.Roster and NS.Roster.ScanAll then pcall(NS.Roster.ScanAll, NS.Roster, true) end
+            pcall(BR.ScanCurrentPlayerBags, BR)
+            -- Perform a live bank scan when at the Bank so removed/swapped B1-B8 bags clear immediately
+            if IsPlayerAtBank() then
+                pcall(BR.ScanCurrentPlayerBankBags, BR, true)
+            end
             BR:RefreshBagPriorityMatrix()
         end)
 
@@ -1841,11 +1869,11 @@ function BR:RefreshBagPriorityMatrix()
             -- Line 1 (Inventory Bags 1..4 + Reagent + Inv Total)
             row.slotBars = {}
             local invSpec = {
-                { x = 216, w = 98 },
-                { x = 318, w = 98 },
-                { x = 420, w = 98 },
-                { x = 522, w = 98 },
-                { x = 624, w = 104 },
+                { x = 216, w = 110 },
+                { x = 330, w = 110 },
+                { x = 444, w = 110 },
+                { x = 558, w = 110 },
+                { x = 672, w = 111 },
             }
             for sIdx = 1, 5 do
                 local sb = CreateBagMiniBar(row, invSpec[sIdx].w, 22)
@@ -1853,33 +1881,34 @@ function BR:RefreshBagPriorityMatrix()
                 row.slotBars[sIdx] = sb
             end
 
-            local totBar = CreateBagMiniBar(row, 128, 22)
-            totBar:SetPoint("TOPLEFT", row, "TOPLEFT", 734, -7)
+            local totBar = CreateBagMiniBar(row, 136, 22)
+            totBar:SetPoint("TOPLEFT", row, "TOPLEFT", 789, -7)
             row.totBar = totBar
 
-            -- Line 2 (Bank Vault -1 + Bank Bag Slots B1..B7 + Bank Total Capacity)
+            -- Line 2 (Bank Vault -1 [48-slot Forever 8x6] + Bank Bag Slots B1..B8 + Bank Total Capacity)
             local bankBaseBar = CreateBagMiniBar(row, 62, 22)
             bankBaseBar:SetPoint("TOPLEFT", row, "TOPLEFT", 216, -36)
             row.bankBaseBar = bankBaseBar
 
             row.bankSlotBars = {}
             local bxPos = {
-                { x = 282, w = 61 },
-                { x = 346, w = 61 },
-                { x = 410, w = 61 },
-                { x = 474, w = 61 },
-                { x = 538, w = 61 },
-                { x = 602, w = 61 },
-                { x = 666, w = 62 },
+                { x = 282, w = 60 },
+                { x = 345, w = 60 },
+                { x = 408, w = 60 },
+                { x = 471, w = 60 },
+                { x = 534, w = 60 },
+                { x = 597, w = 60 },
+                { x = 660, w = 60 },
+                { x = 723, w = 60 },
             }
-            for bIdx = 1, 7 do
+            for bIdx = 1, 8 do
                 local bb = CreateBagMiniBar(row, bxPos[bIdx].w, 22)
                 bb:SetPoint("TOPLEFT", row, "TOPLEFT", bxPos[bIdx].x, -36)
                 row.bankSlotBars[bIdx] = bb
             end
 
-            local bankTotBar = CreateBagMiniBar(row, 128, 22)
-            bankTotBar:SetPoint("TOPLEFT", row, "TOPLEFT", 734, -36)
+            local bankTotBar = CreateBagMiniBar(row, 136, 22)
+            bankTotBar:SetPoint("TOPLEFT", row, "TOPLEFT", 789, -36)
             row.bankTotBar = bankTotBar
 
             f.rows[idx] = row
@@ -1907,7 +1936,7 @@ function BR:RefreshBagPriorityMatrix()
             if type(bankData) == "table" then
                 row.bankMetaTxt:SetText(string.format("|cfff5a623Bank:|r |cff00ff88%d/%d|r slots • |cffffffff%d/%d|r free",
                     tonumber(bankData.purchasedSlots) or 0,
-                    tonumber(bankData.maxBankSlots) or 7,
+                    tonumber(bankData.maxBankSlots) or 8,
                     tonumber(bankData.totalBankFree) or 0,
                     tonumber(bankData.totalBankCapacity) or 0))
             else
@@ -1925,7 +1954,7 @@ function BR:RefreshBagPriorityMatrix()
 
         ApplyMiniBarTheme(row.bankBaseBar, curThemeSpec)
         UpdateBankBaseBar(row.bankBaseBar, bankData, info.name)
-        for bIdx = 1, 7 do
+        for bIdx = 1, 8 do
             ApplyMiniBarTheme(row.bankSlotBars[bIdx], curThemeSpec)
             UpdateBankSlotBar(row.bankSlotBars[bIdx], bankData, bIdx, info.name)
         end
@@ -1955,7 +1984,7 @@ function BR:RefreshBagPriorityMatrix()
     end
 
     local realm, faction = NS:GetContextKeys()
-    f.subtitle:SetText(string.format("%s (%s) — Inventory Bags (1-4 + Reagent) & Cached Bank Vault/Bag Slots (B1-B7).", tostring(realm), tostring(faction)))
+    f.subtitle:SetText(string.format("%s (%s) — Inventory Bags (1-4 + Reagent) & Forever 48-Slot Bank Vault + Bank Bags (B1-B8).", tostring(realm), tostring(faction)))
     f.footSummary:SetText(string.format("|cff00aeff%d Alts|r (%d inv • %d bank) • |cffffd100%d need upgrades|r", #list, scannedCount, bankScannedCount, upgradeNeededCount))
 end
 

@@ -1563,12 +1563,12 @@ function VRA:ScanOwnedBagAndBankRecipes(includeBankSlots)
         scanContainer(bag, false)
     end
 
-    -- 2. Scan live bank containers when BankFrame is open
+    -- 2. Scan live bank containers (-1 + B1-B8) when BankFrame is open
     if includeBankSlots or (BankFrame and BankFrame.IsShown and BankFrame:IsShown()) then
-        scanContainer(-1, true)
-        local firstBankBag = (NUM_BAG_SLOTS or 4) + 1
-        local lastBankBag = firstBankBag + (NUM_BANKBAGSLOTS or 6) - 1
-        for bBag = firstBankBag, lastBankBag do
+        local baseBankID, firstBankBag, numBankBags = C.GetBankBagIDRange()
+        scanContainer(baseBankID, true)
+        for slotIdx = 1, numBankBags do
+            local bBag = (type(C.GetBankBagSlotInfo) == "function" and C.GetBankBagSlotInfo(slotIdx)) or (firstBankBag + slotIdx - 1)
             scanContainer(bBag, true)
         end
     end

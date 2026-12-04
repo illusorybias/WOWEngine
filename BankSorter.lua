@@ -121,17 +121,14 @@ function BS:ScanCurrentPlayerInventory(includeBank)
     end
     charInv.bags = bagsMap
 
-    -- Scan bank container (-1) + bank bags when bank frame is open
+    -- Scan bank container (-1, 48-slot Forever vault) + bank bags (B1-B8) when bank frame is open
     if includeBank and (BS.isBankOpen or SafeIsFrameShown(BankFrame)) then
         local bankMap = {}
-        local bankBags = { tonumber(BANK_CONTAINER) or -1 }
-        local firstBankBag = maxBag + 1
-        if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) == firstBankBag then
-            firstBankBag = firstBankBag + 1
-        end
-        local numBankBags = tonumber(NUM_BANKBAGSLOTS) or 6
-        for b = firstBankBag, firstBankBag + numBankBags - 1 do
-            table.insert(bankBags, b)
+        local baseBankID, firstBankBag, numBankBags = C.GetBankBagIDRange()
+        local bankBags = { baseBankID }
+        for slotIdx = 1, numBankBags do
+            local bagID = (type(C.GetBankBagSlotInfo) == "function" and C.GetBankBagSlotInfo(slotIdx)) or (firstBankBag + slotIdx - 1)
+            table.insert(bankBags, bagID)
         end
         for _, bagID in ipairs(bankBags) do
             local numSlots = C.GetContainerNumSlots(bagID) or 0
