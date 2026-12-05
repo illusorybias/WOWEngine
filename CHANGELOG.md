@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.60.21-beta.3 (Beta Release — Snuggies 3-Stack & Group Suggest + Safe-Delete Quest Tag + Small Furry Paw Fix)
+
+- **Snuggies 3/3 Buff Suppression (`ERR-035`)**: Fixed hyphenated `"Well-Rested"` aura matching + Sleeping Bag spell ID detection so the refresh toast never pops when you already have 3/3 stacks and bonus XP buff active (and auto-hides any stale refresh toast).
+- **Snuggies Group + In-Bag Invite / Suggest Mode (`FU-059`)**: When in a party and in a Cozy Sleeping Bag with open spots, switches the toast from `"Ask for Snuggies (/s)"` to the Host Invite toast for Party Leaders and enables 1-click **Suggest Invite to Leader** (`SUGGEST` addon-comm + party/whisper relay) for non-leaders when nearby campers ask for Snuggies.
+- **Completed Quest Item Safe-to-Delete Bag & Bank Tag (`FU-058`)**: Added high-contrast bottom-left crimson **`DEL?`** slot badges on both Bags and 48-slot Bank Vault + tooltip cue (`WOWEngine: Completed Quest Item — Safe to Delete`) strictly for authoritatively verified completed non-repeatable quest items (100% visual guidance & manual deletion only).
+- **Small Furry Paw & Tradeable Turn-In Fix (`ERR-036`)**: Fixed `MailRouter.lua` so unbound tradeable quest/Darkmoon Faire turn-in items (including **Small Furry Paw** `5134`, Vibrant Plume, Soft Bushy Tail, Torn Bear Pelt, Evil Bat Eye, Glowing Scorpid Blood) are no longer falsely flagged as `[SOULBOUND]`.
+
 ## 1.60.21-beta.2 (Beta Release — Snuggies Toast /s Fix, ERR-034)
 
 - Fixed `ADDON_ACTION_BLOCKED` on the embedded Snuggies toast `"Ask for Snuggies (/s)"`, host `/s` shout buttons, and Main Hub `Ask (/s)` button by upgrading open-world `/say` controls to `SecureActionButtonTemplate` with pure native `/say` `macrotext` and `InCombatLockdown()` guards (byte-identical with standalone `Snuggies v1.0.0-beta.2`).

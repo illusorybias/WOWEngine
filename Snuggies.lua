@@ -357,11 +357,19 @@ end
 function S:HasSleepingBagInBags()
     local count = 0
     if C_Item and C_Item.GetItemCount then
-        local ok, c = pcall(C_Item.GetItemCount, "Cozy Sleeping Bag")
-        if ok and type(c) == "number" then count = c end
+        local okId, cId = pcall(C_Item.GetItemCount, 211527)
+        if okId and type(cId) == "number" and cId > 0 then count = cId end
+        if count == 0 then
+            local ok, c = pcall(C_Item.GetItemCount, "Cozy Sleeping Bag")
+            if ok and type(c) == "number" then count = c end
+        end
     elseif type(GetItemCount) == "function" then
-        local ok, c = pcall(GetItemCount, "Cozy Sleeping Bag")
-        if ok and type(c) == "number" then count = c end
+        local okId, cId = pcall(GetItemCount, 211527)
+        if okId and type(cId) == "number" and cId > 0 then count = cId end
+        if count == 0 then
+            local ok, c = pcall(GetItemCount, "Cozy Sleeping Bag")
+            if ok and type(c) == "number" then count = c end
+        end
     end
     if count > 0 then return true end
 
@@ -401,40 +409,86 @@ function S:IsHostActive()
     return false
 end
 
+local SLEEPING_BAG_SPELL_IDS = {
+    [439879] = true, -- Cozy Sleeping Bag / Well-Rested (WoW Forever / SoD)
+    [439880] = true,
+    [439881] = true,
+}
+
+function S:GetPartyLeaderName()
+    if not (IsInGroup and IsInGroup()) then return nil end
+    if UnitIsGroupLeader and UnitIsGroupLeader("player") then
+        local key = GetPlayerKey()
+        return key
+    end
+    for i = 1, 4 do
+        local unit = "party" .. i
+        if UnitExists and UnitExists(unit) and UnitIsGroupLeader and UnitIsGroupLeader(unit) then
+            local name, realm = UnitName(unit)
+            if name and name ~= "" then
+                if realm and realm ~= "" then
+                    return name .. "-" .. realm, name
+                end
+                return name, name
+            end
+        end
+    end
+    return nil
+end
+
+function S:HasPartyRoom()
+    if IsInRaid and IsInRaid() then return false end
+    local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    return count < 5
+end
+
 function S:ScanUnitBuffs(unit)
     local hasCampfire = false
     local bagStacks = 0
     local bagRemaining = 0
+    local inSleepingBag = false
+    local hasBonusXP = false
     local now = (GetTime and GetTime()) or 0
 
     for i = 1, 40 do
-        local name, applications, expirationTime
+        local name, applications, expirationTime, spellID
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
             local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
             if not ok or not aura then break end
             name = aura.name
             applications = aura.applications or 0
             expirationTime = aura.expirationTime or 0
+            spellID = aura.spellId
         elseif type(UnitBuff) == "function" then
-            local ok, bName, _, bCount, _, _, bExp = pcall(UnitBuff, unit, i)
+            local ok, bName, _, bCount, _, _, bExp, _, _, _, bSpellID = pcall(UnitBuff, unit, i)
             if not ok or not bName then break end
             name = bName
             applications = bCount or 0
             expirationTime = bExp or 0
+            spellID = bSpellID
         else
             break
         end
 
         if type(name) == "string" then
-            local low = string.lower(name)
+            -- Normalize hyphens/underscores to spaces so "Well-Rested" and "Well Rested" both match
+            local low = string.lower(name):gsub("[%-_]+", " ")
+            local isBagSpell = spellID and SLEEPING_BAG_SPELL_IDS[spellID] or false
+
             if low:find("cozy fire", 1, true) or low:find("campfire", 1, true) then
                 hasCampfire = true
             end
-            if low:find("sleeping bag", 1, true) or low:find("cozy sleeping", 1, true) or low:find("well rested", 1, true) then
-                local st = tonumber(applications) or 1
+            if low:find("sleeping bag", 1, true) or low:find("cozy sleeping", 1, true) then
+                inSleepingBag = true
+            end
+            if low:find("bonus experience", 1, true) or low:find("bonus xp", 1, true) or low:find("student fodder", 1, true) or low:find("discoverer", 1, true) then
+                hasBonusXP = true
+            end
+            if isBagSpell or low:find("well rested", 1, true) or low:find("sleeping bag", 1, true) or low:find("cozy sleeping", 1, true) then
+                local st = tonumber(applications) or 0
                 if st < 1 then st = 1 end
                 local rem = (expirationTime and expirationTime > now) and (expirationTime - now) or 0
-                if st >= bagStacks then
+                if st > bagStacks or (st == bagStacks and rem > bagRemaining) then
                     bagStacks = st
                     bagRemaining = rem
                 end
@@ -442,7 +496,11 @@ function S:ScanUnitBuffs(unit)
         end
     end
 
-    return hasCampfire, bagStacks, bagRemaining
+    if bagStacks >= 3 then
+        hasBonusXP = true
+    end
+
+    return hasCampfire, bagStacks, bagRemaining, inSleepingBag, hasBonusXP
 end
 
 -- ============================================================
@@ -605,6 +663,26 @@ function S:HandleAddonMessage(prefix, message, channel, sender)
         end
     elseif kind == "CLAIM" and a and a ~= "" then
         self.claimedRequests[string.lower(a)] = time() + self.CLAIM_WINDOW
+    elseif kind == "SUGGEST" and a and a ~= "" then
+        local targetFull = a
+        local targetShort = (b and b ~= "") and b or StripRealm(targetFull)
+        local suggesterShort = StripRealm(sender or "Party member")
+        if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused() then
+            if self:IsHostActive() then
+                self:InvitePlayerForSnuggies(targetFull, targetShort)
+            else
+                self:ShowToast(
+                    "|cff00ff00Snuggies Invite Suggested!|r",
+                    suggesterShort .. " suggested inviting " .. targetShort .. " for Snuggies!",
+                    "Invite " .. string.sub(targetShort, 1, 16),
+                    function()
+                        S:InvitePlayerForSnuggies(targetFull, targetShort, true)
+                    end,
+                    "Dismiss",
+                    function() end
+                )
+            end
+        end
     elseif kind == "PING" then
         self:BroadcastSelfStats(sender)
     end
@@ -832,10 +910,13 @@ local function IsSleepingBagDerivative(lowMsg)
     return false
 end
 
-function S:InvitePlayerForSnuggies(senderFull, senderShort)
-    if not self:IsHostActive() then return end
+function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
+    if not manualClick and not self:IsHostActive() then return end
+    if manualClick then
+        if self:IsAutoPaused() or not self:HasOpenPartySlot() then return end
+    end
     local claimExp = self.claimedRequests[string.lower(senderShort)] or 0
-    if time() < claimExp then
+    if not manualClick and time() < claimExp then
         return
     end
 
@@ -872,51 +953,103 @@ function S:InvitePlayerForSnuggies(senderFull, senderShort)
     end
 end
 
+function S:SuggestInviteToLeader(targetFull, targetShort)
+    if not (IsInGroup and IsInGroup()) then return end
+    local payload = "SUGGEST|" .. tostring(targetFull or targetShort or "") .. "|" .. tostring(targetShort or "")
+    self:SendAddonMsg(payload, (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
+
+    local leaderFull, leaderShort = self:GetPartyLeaderName()
+    if type(SendChatMessage) == "function" then
+        pcall(SendChatMessage, "Snuggies: Suggesting invite for " .. tostring(targetShort) .. " (asking for snuggies)!", "PARTY")
+        if leaderFull and leaderFull ~= "" then
+            pcall(SendChatMessage, "Snuggies: Please invite " .. tostring(targetShort) .. " for snuggies!", "WHISPER", nil, leaderFull)
+        end
+    end
+    self:Print("Suggested |cff00ff00" .. tostring(targetShort) .. "|r to " .. tostring(leaderShort or "party leader") .. " for Snuggies!")
+end
+
 function S:HandleChatMessage(event, msg, sender)
     if type(msg) ~= "string" or type(sender) ~= "string" or sender == "" then return end
     local _, myName = GetPlayerKey()
     local senderShort = StripRealm(sender)
     if senderShort == myName then return end
-    if not self:IsHostActive() then return end
+    if UnitInParty and UnitInParty(senderShort) then return end
 
     local low = string.lower(Trim(msg))
     local lowSender = string.lower(senderShort)
 
-    if IsSnuggiesRequest(low) then
-        -- Avoid re-inviting the same player within 20 seconds
+    -- If Host Mode is ON and active, handle full auto-invite & derivative redirect
+    if self:IsHostActive() then
+        if IsSnuggiesRequest(low) then
+            -- Avoid re-inviting the same player within 20 seconds
+            if (time() - (self.recentInvited[lowSender] or 0)) < 20 then return end
+            local jitter = 0.25 + (math.random() * 0.85)
+            if C_Timer and C_Timer.After then
+                C_Timer.After(jitter, function()
+                    S:InvitePlayerForSnuggies(sender, senderShort)
+                end)
+            else
+                self:InvitePlayerForSnuggies(sender, senderShort)
+            end
+        elseif IsSleepingBagDerivative(low) then
+            local db = self:EnsureDB()
+            if not db.settings.redirectDerivatives then return end
+            local lastRedir = self.redirectCooldowns[lowSender] or 0
+            if (time() - lastRedir) < self.REDIRECT_COOLDOWN then return end
+            local claimExp = self.claimedRequests[lowSender] or 0
+            if time() < claimExp then return end
+
+            self.redirectCooldowns[lowSender] = time()
+            self.claimedRequests[lowSender] = time() + self.CLAIM_WINDOW
+            self:BroadcastClaim(senderShort)
+
+            if type(SendChatMessage) == "function" then
+                pcall(SendChatMessage, "Ask for snuggies if you want an invite! ;)", "WHISPER", nil, sender)
+            end
+            self:RecordStat("redirect", 1)
+            self:Print("Playfully nudged |cffffd100" .. senderShort .. "|r to ask for Snuggies!")
+
+            if db.settings.hostSayButtonToast then
+                self:ShowToast(
+                    "|cfff5a623Sleeping Bag Request Spotted|r",
+                    senderShort .. " asked for a sleeping bag without saying 'snuggies'! Whisper sent -- click below to reply in /s too.",
+                    "Say 'Ask for snuggies...'",
+                    "/say Ask for snuggies if you want an invite!",
+                    "Dismiss",
+                    function() end
+                )
+            end
+        end
+        return
+    end
+
+    -- In a party at a camp/sleeping bag with open spots: switch to manual Invite (Leader) or Suggest Invite (Non-Leader)
+    if IsSnuggiesRequest(low) and IsInGroup and IsInGroup() and self:HasPartyRoom() and not self:IsAutoPaused() then
+        local hasFire, stacks, _, inBag = self:ScanUnitBuffs("player")
+        if not (hasFire or inBag or stacks > 0 or time() <= (self.bagDownUntil or 0)) then return end
         if (time() - (self.recentInvited[lowSender] or 0)) < 20 then return end
-        local jitter = 0.25 + (math.random() * 0.85)
-        if C_Timer and C_Timer.After then
-            C_Timer.After(jitter, function()
-                S:InvitePlayerForSnuggies(sender, senderShort)
-            end)
-        else
-            self:InvitePlayerForSnuggies(sender, senderShort)
-        end
-    elseif IsSleepingBagDerivative(low) then
-        local db = self:EnsureDB()
-        if not db.settings.redirectDerivatives then return end
-        local lastRedir = self.redirectCooldowns[lowSender] or 0
-        if (time() - lastRedir) < self.REDIRECT_COOLDOWN then return end
-        local claimExp = self.claimedRequests[lowSender] or 0
-        if time() < claimExp then return end
+        self.recentInvited[lowSender] = time()
 
-        self.redirectCooldowns[lowSender] = time()
-        self.claimedRequests[lowSender] = time() + self.CLAIM_WINDOW
-        self:BroadcastClaim(senderShort)
-
-        if type(SendChatMessage) == "function" then
-            pcall(SendChatMessage, "Ask for snuggies if you want an invite! ;)", "WHISPER", nil, sender)
-        end
-        self:RecordStat("redirect", 1)
-        self:Print("Playfully nudged |cffffd100" .. senderShort .. "|r to ask for Snuggies!")
-
-        if db.settings.hostSayButtonToast then
+        if UnitIsGroupLeader and UnitIsGroupLeader("player") then
             self:ShowToast(
-                "|cfff5a623Sleeping Bag Request Spotted|r",
-                senderShort .. " asked for a sleeping bag without saying 'snuggies'! Whisper sent -- click below to reply in /s too.",
-                "Say 'Ask for snuggies...'",
-                "/say Ask for snuggies if you want an invite!",
+                "|cff00ff00Snuggies Seeker Nearby!|r",
+                senderShort .. " is asking for Snuggies! Click below to invite them to your camp.",
+                "Invite " .. string.sub(senderShort, 1, 16),
+                function()
+                    S:InvitePlayerForSnuggies(sender, senderShort, true)
+                end,
+                "Dismiss",
+                function() end
+            )
+        else
+            local _, leaderShort = self:GetPartyLeaderName()
+            self:ShowToast(
+                "|cfff5a623Suggest Snuggies Invite|r",
+                senderShort .. " asked for Snuggies! Suggest inviting them to " .. tostring(leaderShort or "your party leader") .. "?",
+                "Suggest " .. string.sub(senderShort, 1, 15),
+                function()
+                    S:SuggestInviteToLeader(sender, senderShort)
+                end,
                 "Dismiss",
                 function() end
             )
@@ -930,7 +1063,7 @@ end
 
 function S:EvaluatePlayerBuffs()
     local db = self:EnsureDB()
-    local hasCampfire, stacks, rem = self:ScanUnitBuffs("player")
+    local hasCampfire, stacks, rem, inBag, hasBonusXP = self:ScanUnitBuffs("player")
 
     -- Track buff refresh gains
     if stacks > (self.lastStackCount or 0) then
@@ -938,10 +1071,19 @@ function S:EvaluatePlayerBuffs()
     end
     self.lastStackCount = stacks
 
-    -- Guest 3/3 stack turnover helper when in a non-host party
-    if stacks >= 3 then
+    local warnSecs = (tonumber(db.settings.refreshWarnMins) or 10) * 60
+    local isFullyBuffed = (stacks >= 3) and (rem == 0 or rem >= warnSecs)
+
+    -- Already at 3/3 stacks (and bonus XP buff) with plenty of duration: NEVER show refresh toast!
+    if isFullyBuffed then
+        if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "refresh" then
+            if not (InCombatLockdown and InCombatLockdown()) then
+                self.toastFrame:Hide()
+            end
+        end
         if db.settings.turnoverToast and not self.turnoverNotified and IsInGroup and IsInGroup() and not (UnitIsGroupLeader and UnitIsGroupLeader("player")) and not self:IsAutoPaused() then
             self.turnoverNotified = true
+            self._toastKind = "turnover"
             self:ShowToast(
                 "|cff10b9813/3 Snuggies Stacks Reached!|r",
                 "You're maximally cozy (3/3 stacks)! Ready to free up a camp spot for the next adventurer?",
@@ -962,10 +1104,45 @@ function S:EvaluatePlayerBuffs()
         self.turnoverNotified = false
     end
 
-    -- Campfire detected + missing/partial/expiring buff -> humorous refresh toast!
-    local warnSecs = (tonumber(db.settings.refreshWarnMins) or 10) * 60
+    -- Also suppress refresh toast if player already has 3 stacks + bonus XP buff
+    if stacks >= 3 and hasBonusXP and (rem == 0 or rem >= warnSecs) then
+        return
+    end
+
+    -- In a group and already in a sleeping bag / campfire: switch toast from "Ask for Snuggies" to Invite / Group mode!
+    local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+    if inParty and (inBag or hasCampfire) then
+        if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "refresh" then
+            if not (InCombatLockdown and InCombatLockdown()) then
+                self.toastFrame:Hide()
+            end
+        end
+        if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused() then
+            if db.settings.refreshToasts and time() >= (self.snoozeUntil or 0) and (time() - (self.lastToastAt or 0)) >= self.TOAST_COOLDOWN then
+                self.lastToastAt = time()
+                self._toastKind = "invite"
+                local count = (GetNumGroupMembers and GetNumGroupMembers()) or 1
+                self:ShowToast(
+                    "|cff00ff00Snuggies Camp Active (" .. count .. "/5)|r",
+                    "You're in a group & Cozy Sleeping Bag! Call out in /s to invite nearby campers, or turn on Host Auto-Invite.",
+                    "Say 'Join me for some snuggies!!!'",
+                    "/say Join me for some snuggies!!!",
+                    db.settings.hostEnabled and "Dismiss" or "Host Mode ON",
+                    function()
+                        if not db.settings.hostEnabled then
+                            S:ToggleHostMode(true)
+                        end
+                    end
+                )
+            end
+        end
+        return
+    end
+
+    -- Solo / not yet in a bag group: campfire detected + missing/partial/expiring buff -> humorous refresh toast!
     local needsRefresh = (stacks < 3) or (rem > 0 and rem < warnSecs)
     if hasCampfire and needsRefresh and not self:IsHostActive() then
+        self._toastKind = "refresh"
         self:ShowRefreshToast(false)
     end
 end

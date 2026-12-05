@@ -162,10 +162,23 @@ local function SafeReadBagTooltipLines(bag, slot)
     return out
 end
 
-function MR:IsSoulboundOrQuest(bag, slot, isBoundFlag)
+-- Known tradeable/unbound Darkmoon Faire & quest turn-in items that Blizzard tags classID=12 ("Quest")
+-- even though they are NOT soulbound and can be freely traded/mailed between alts (ERR-036).
+local TRADEABLE_QUEST_TURNIN_IDS = {
+    [5134]  = true, -- Small Furry Paw
+    [5117]  = true, -- Vibrant Plume
+    [4582]  = true, -- Soft Bushy Tail
+    [11407] = true, -- Torn Bear Pelt
+    [11404] = true, -- Evil Bat Eye
+    [19933] = true, -- Glowing Scorpid Blood
+}
+
+function MR:IsSoulboundOrQuest(bag, slot, isBoundFlag, itemID)
     if isBoundFlag == true then
         return true
     end
+    local numID = tonumber(itemID)
+    local isKnownTradeableTurnIn = (numID and TRADEABLE_QUEST_TURNIN_IDS[numID]) and true or false
 
     -- Stop scanning at the "Use:" line so tradeable Rare/Epic recipes that teach a BoP/Soulbound
     -- crafted item are NEVER falsely flagged as Soulbound by their embedded crafted-item preview!
@@ -175,10 +188,14 @@ function MR:IsSoulboundOrQuest(bag, slot, isBoundFlag)
         if IsUseEffectLine(clean) then
             return false, true -- stop scanning embedded crafted-item tooltip below "Use:"
         end
-        if clean == ITEM_SOULBOUND or clean == ITEM_BIND_QUEST or clean == ITEM_CONJURED
+        if clean == ITEM_SOULBOUND or clean == ITEM_CONJURED
             or string.find(clean, "Soulbound", 1, true)
-            or string.find(clean, "Quest Item", 1, true)
             or string.find(clean, "Warbound", 1, true) then
+            return true, false
+        end
+        -- Unbound tradeable quest/turn-in items (e.g. Small Furry Paw) carry "Quest Item" / classID 12
+        -- while isBoundFlag == false; never falsely flag them as Soulbound!
+        if not isKnownTradeableTurnIn and isBoundFlag ~= false and (clean == ITEM_BIND_QUEST or string.find(clean, "Quest Item", 1, true)) then
             return true, false
         end
         -- Only treat "Binds when picked up" as bound when the bag item isn't explicitly reported unbound
@@ -260,13 +277,16 @@ function MR:IsHardProtected(itemID, itemLink, bag, slot, isLocked, isBoundFlag)
         return true, "utility"
     end
 
-    if MR:IsSoulboundOrQuest(bag, slot, isBoundFlag) then
+    if MR:IsSoulboundOrQuest(bag, slot, isBoundFlag, itemID) then
         return true, "soulbound"
     end
 
     if IsCatalogBoPRecipe(itemID, itemLink) then
         return true, "soulbound"
     end
+
+    local numID = tonumber(itemID)
+    local isKnownTradeableTurnIn = (numID and TRADEABLE_QUEST_TURNIN_IDS[numID]) and true or false
 
     if itemLink or itemID then
         local questClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
@@ -278,7 +298,8 @@ function MR:IsHardProtected(itemID, itemLink, bag, slot, isLocked, isBoundFlag)
         end
         classID = tonumber(classID)
         bindType = tonumber(bindType)
-        if bindType == 4 or classID == questClassID or itemType == "Quest" then
+        -- Only treat Quest-class / bindType 4 items as soulbound when actually bound (not unbound tradeable turn-ins like Small Furry Paw)
+        if not isKnownTradeableTurnIn and isBoundFlag ~= false and (bindType == 4 or classID == questClassID or itemType == "Quest") then
             return true, "soulbound"
         end
         -- Only trust static bindType == 1 (BoP) when container API did not explicitly report isBound == false

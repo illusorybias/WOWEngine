@@ -2362,34 +2362,308 @@ local function ResolveBagButtonItem(btn, fallbackBagID)
     return bagID, slotID
 end
 
+-- ============================================================
+-- FU-058: Completed Quest Item Safe-to-Delete Bag & Bank Tag
+-- Strictly visual guidance & manual deletion only (100% Blizzard TOS).
+-- Zero false positives: only tags items whose quest(s) are authoritatively
+-- verified completed and NOT active or repeatable.
+-- ============================================================
+
+local NEVER_DELETE_QUEST_ITEM_IDS = {
+    [5134]  = true, -- Small Furry Paw (tradeable DMF turn-in)
+    [5117]  = true, -- Vibrant Plume (tradeable DMF turn-in)
+    [4582]  = true, -- Soft Bushy Tail (tradeable DMF turn-in)
+    [11407] = true, -- Torn Bear Pelt (tradeable DMF turn-in)
+    [11404] = true, -- Evil Bat Eye (tradeable DMF turn-in)
+    [19933] = true, -- Glowing Scorpid Blood (tradeable DMF turn-in)
+    [211527] = true, -- Cozy Sleeping Bag
+}
+
+local activeQuestCache = { ids = {}, objTexts = {}, builtAt = 0 }
+
+local function SafeIsQuestCompleted(questID)
+    questID = tonumber(questID)
+    if not questID or questID <= 0 then return false end
+    if C_QuestLog and type(C_QuestLog.IsQuestFlaggedCompleted) == "function" then
+        local ok, done = pcall(C_QuestLog.IsQuestFlaggedCompleted, questID)
+        if ok and done == true then return true end
+    elseif type(IsQuestFlaggedCompleted) == "function" then
+        local ok, done = pcall(IsQuestFlaggedCompleted, questID)
+        if ok and done == true then return true end
+    end
+    return false
+end
+
+local function RefreshActiveQuestCache(force)
+    local now = (GetTime and GetTime()) or 0
+    if not force and (now - (activeQuestCache.builtAt or 0)) < 1.5 then
+        return activeQuestCache
+    end
+    local ids = {}
+    local objTexts = {}
+    local numEntries = 0
+    if type(GetNumQuestLogEntries) == "function" then
+        local ok, n = pcall(GetNumQuestLogEntries)
+        if ok and type(n) == "number" then numEntries = n end
+    elseif C_QuestLog and type(C_QuestLog.GetNumQuestLogEntries) == "function" then
+        local ok, n = pcall(C_QuestLog.GetNumQuestLogEntries)
+        if ok and type(n) == "number" then numEntries = n end
+    end
+
+    for idx = 1, numEntries do
+        local isHeader, qid = false, nil
+        if type(GetQuestLogTitle) == "function" then
+            local ok, _, _, _, header, _, _, _, questID = pcall(GetQuestLogTitle, idx)
+            if ok then
+                isHeader = header and true or false
+                qid = tonumber(questID)
+            end
+        elseif C_QuestLog and type(C_QuestLog.GetInfo) == "function" then
+            local ok, info = pcall(C_QuestLog.GetInfo, idx)
+            if ok and type(info) == "table" then
+                isHeader = info.isHeader and true or false
+                qid = tonumber(info.questID)
+            end
+        end
+
+        if not isHeader and qid and qid > 0 then
+            ids[qid] = true
+            if C_QuestLog and type(C_QuestLog.GetQuestObjectives) == "function" then
+                local okO, objs = pcall(C_QuestLog.GetQuestObjectives, qid)
+                if okO and type(objs) == "table" then
+                    for _, o in ipairs(objs) do
+                        if type(o) == "table" and type(o.text) == "string" and o.text ~= "" then
+                            table.insert(objTexts, string.lower(o.text))
+                        end
+                    end
+                end
+            elseif type(GetNumQuestLeaderBoards) == "function" and type(GetQuestLogLeaderBoard) == "function" then
+                local okN, nObj = pcall(GetNumQuestLeaderBoards, idx)
+                if okN and type(nObj) == "number" then
+                    for j = 1, nObj do
+                        local okL, txt = pcall(GetQuestLogLeaderBoard, j, idx)
+                        if okL and type(txt) == "string" and txt ~= "" then
+                            table.insert(objTexts, string.lower(txt))
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    activeQuestCache.ids = ids
+    activeQuestCache.objTexts = objTexts
+    activeQuestCache.builtAt = now
+    return activeQuestCache
+end
+
+local function SafeGetContainerQuestInfo(bagID, slotID)
+    if C_Container and type(C_Container.GetContainerItemQuestInfo) == "function" then
+        local ok, a, b, c = pcall(C_Container.GetContainerItemQuestInfo, bagID, slotID)
+        if ok then
+            if type(a) == "table" then
+                return a.isQuestItem and true or false, tonumber(a.questID), a.isActive and true or false
+            end
+            return a and true or false, tonumber(b), c and true or false
+        end
+    elseif type(GetContainerItemQuestInfo) == "function" then
+        local ok, isQ, qid, isAct = pcall(GetContainerItemQuestInfo, bagID, slotID)
+        if ok then
+            return isQ and true or false, tonumber(qid), isAct and true or false
+        end
+    end
+    return false, nil, false
+end
+
+local function IsItemNameInActiveObjectives(itemName, cache)
+    if type(itemName) ~= "string" or itemName == "" then return false end
+    local low = string.lower(itemName)
+    for _, txt in ipairs(cache.objTexts or {}) do
+        if string.find(txt, low, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
+    itemID = tonumber(itemID)
+    if not itemID or itemID <= 0 then return false, nil end
+    if NEVER_DELETE_QUEST_ITEM_IDS[itemID] then return false, nil end
+
+    local questClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
+    local _, instType, _, _, _, instClassID = C.GetItemInfoInstant(itemLink or itemID)
+    local isQuestClass = (tonumber(instClassID) == questClassID) or (instType == "Quest")
+
+    local isQuestItem, containerQuestID, isActive = false, nil, false
+    local isBound = nil
+    if bagID ~= nil and slotID ~= nil then
+        isQuestItem, containerQuestID, isActive = SafeGetContainerQuestInfo(bagID, slotID)
+        if C_Container and type(C_Container.GetContainerItemInfo) == "function" then
+            local okInfo, info = pcall(C_Container.GetContainerItemInfo, bagID, slotID)
+            if okInfo and type(info) == "table" then
+                isBound = info.isBound
+            end
+        end
+    end
+
+    if not isQuestClass and not isQuestItem and not containerQuestID then
+        return false, nil
+    end
+    if isActive then
+        return false, nil
+    end
+
+    local cache = RefreshActiveQuestCache(false)
+    local itemName = itemLink and C.ExtractItemName(itemLink) or nil
+    if itemName and IsItemNameInActiveObjectives(itemName, cache) then
+        return false, nil
+    end
+
+    -- Authoritative Path A: Blizzard container API directly provides questID
+    if containerQuestID and containerQuestID > 0 then
+        if cache.ids[containerQuestID] then
+            return false, nil
+        end
+        if SafeIsQuestCompleted(containerQuestID) then
+            return true, containerQuestID
+        end
+        return false, nil
+    end
+
+    -- Authoritative Path B: Read-only QuestieDB cross-check for bound quest items only
+    -- (Never flag unbound tradeable turn-ins when Blizzard API did not bind a completed questID)
+    if isBound == false then
+        return false, nil
+    end
+    local QDB = _G.QuestieDB
+    if type(QDB) == "table" and type(QDB.QueryItemSingle) == "function" then
+        local qids = {}
+        local seen = {}
+        local okS, startQ = pcall(QDB.QueryItemSingle, itemID, "startQuest")
+        if okS and tonumber(startQ) and tonumber(startQ) > 0 then
+            local q = tonumber(startQ)
+            seen[q] = true
+            table.insert(qids, q)
+        end
+        local okR, relQ = pcall(QDB.QueryItemSingle, itemID, "relatedQuests")
+        if okR and type(relQ) == "table" then
+            for _, rq in ipairs(relQ) do
+                local q = tonumber(rq)
+                if q and q > 0 and not seen[q] then
+                    seen[q] = true
+                    table.insert(qids, q)
+                end
+            end
+        end
+
+        if #qids > 0 then
+            local allCompleted = true
+            for _, q in ipairs(qids) do
+                if cache.ids[q] then
+                    allCompleted = false
+                    break
+                end
+                -- Skip repeatable quests (specialFlags bit 0 = repeatable)
+                if type(QDB.QueryQuestSingle) == "function" then
+                    local okF, sFlags = pcall(QDB.QueryQuestSingle, q, "specialFlags")
+                    if okF and type(sFlags) == "number" and (sFlags % 2 == 1) then
+                        allCompleted = false
+                        break
+                    end
+                end
+                if not SafeIsQuestCompleted(q) then
+                    allCompleted = false
+                    break
+                end
+            end
+            if allCompleted then
+                return true, qids[1]
+            end
+        end
+    end
+
+    return false, nil
+end
+
+local function GetOrCreateQuestDelBadge(btn)
+    if not btn then return nil end
+    if btn._wowEngineQuestDelBadge then
+        return btn._wowEngineQuestDelBadge
+    end
+    local badge = CreateFrame("Frame", nil, btn)
+    badge:SetSize(28, 12)
+    badge:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 1, 1)
+    badge:SetFrameLevel((btn.GetFrameLevel and btn:GetFrameLevel() or 10) + 7)
+    if badge.EnableMouse then badge:EnableMouse(false) end
+
+    local border = badge:CreateTexture(nil, "BORDER")
+    border:SetAllPoints(badge)
+    if border.SetColorTexture then border:SetColorTexture(0.95, 0.28, 0.28, 0.98) end
+    badge.border = border
+
+    local bg = badge:CreateTexture(nil, "ARTWORK")
+    bg:SetPoint("TOPLEFT", badge, "TOPLEFT", 1, -1)
+    bg:SetPoint("BOTTOMRIGHT", badge, "BOTTOMRIGHT", -1, 1)
+    if bg.SetColorTexture then bg:SetColorTexture(0.28, 0.04, 0.04, 0.96) end
+    badge.bg = bg
+
+    local txt = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    txt:SetPoint("CENTER", badge, "CENTER", 0, 0)
+    if txt.SetFont then
+        local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+        pcall(txt.SetFont, txt, fontPath, 8, "THICKOUTLINE")
+    end
+    txt:SetText("|cffff6666DEL?|r")
+    badge.txt = txt
+    badge:Hide()
+    btn._wowEngineQuestDelBadge = badge
+    return badge
+end
+
 function BR:UpdateBagButtonBiSOverlay(btn, fallbackBagID)
     if not btn then return end
-    local sc = NS and NS.StatCapsUI
-    if not sc or type(sc.GetActiveBisMatch) ~= "function" then
-        if btn._wowEngineBiSBadge then btn._wowEngineBiSBadge:Hide() end
-        return
-    end
     local bagID, slotID = ResolveBagButtonItem(btn, fallbackBagID)
     if bagID == nil or slotID == nil or slotID <= 0 then
         if btn._wowEngineBiSBadge then btn._wowEngineBiSBadge:Hide() end
+        if btn._wowEngineQuestDelBadge then btn._wowEngineQuestDelBadge:Hide() end
         return
     end
     local link = C.GetContainerItemLink(bagID, slotID)
     if not link then
         if btn._wowEngineBiSBadge then btn._wowEngineBiSBadge:Hide() end
+        if btn._wowEngineQuestDelBadge then btn._wowEngineQuestDelBadge:Hide() end
         return
     end
     local itemID = C.GetContainerItemID(bagID, slotID) or C.ExtractItemID(link)
     local itemName = C.ExtractItemName(link)
-    local match, _, _, _, activeMode = sc:GetActiveBisMatch(itemID, itemName)
-    if match then
-        local badge = GetOrCreateBagBiSBadge(btn)
-        if badge then
-            ApplyBiSBadgeVisual(badge, activeMode)
-            badge:Show()
+
+    -- 1. BiS overlay badge (top-left)
+    local sc = NS and NS.StatCapsUI
+    if sc and type(sc.GetActiveBisMatch) == "function" then
+        local match, _, _, _, activeMode = sc:GetActiveBisMatch(itemID, itemName)
+        if match then
+            local badge = GetOrCreateBagBiSBadge(btn)
+            if badge then
+                ApplyBiSBadgeVisual(badge, activeMode)
+                badge:Show()
+            end
+        elseif btn._wowEngineBiSBadge then
+            btn._wowEngineBiSBadge:Hide()
         end
     elseif btn._wowEngineBiSBadge then
         btn._wowEngineBiSBadge:Hide()
+    end
+
+    -- 2. Completed Quest Item Safe-to-Delete badge (bottom-left)
+    local safeDel = self:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, link)
+    if safeDel then
+        local delBadge = GetOrCreateQuestDelBadge(btn)
+        if delBadge then
+            delBadge:Show()
+        end
+    elseif btn._wowEngineQuestDelBadge then
+        btn._wowEngineQuestDelBadge:Hide()
     end
 end
 
@@ -2430,6 +2704,16 @@ function BR:RefreshBagBiSOverlays()
             end
         end
     end
+    -- Also tag completed quest items & BiS inside WoW: Forever 48-slot Bank Vault when open
+    if BankFrame and BankFrame.IsShown and BankFrame:IsShown() then
+        local baseBankID = (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or -1
+        for slot = 1, 48 do
+            local bBtn = _G["BankFrameItem" .. slot]
+            if bBtn and (not bBtn.IsShown or bBtn:IsShown()) then
+                pcall(BR.UpdateBagButtonBiSOverlay, BR, bBtn, baseBankID)
+            end
+        end
+    end
 end
 
 local bisOverlayPending = false
@@ -2447,7 +2731,7 @@ function BR:ScheduleBagBiSOverlayRefresh()
     end
 end
 
-local function TooltipAlreadyHasBiSLine(tooltip)
+local function TooltipAlreadyHasLine(tooltip, needle)
     if not tooltip or not tooltip.NumLines then return false end
     local tName = (type(tooltip.GetName) == "function") and tooltip:GetName() or nil
     if not tName then return false end
@@ -2456,7 +2740,7 @@ local function TooltipAlreadyHasBiSLine(tooltip)
         local left = _G[tName .. "TextLeft" .. i]
         if left and left.GetText then
             local txt = left:GetText()
-            if type(txt) == "string" and not C.IsSecret(txt) and string.find(txt, "WOWEngine: BiS for", 1, true) then
+            if type(txt) == "string" and not C.IsSecret(txt) and string.find(txt, needle, 1, true) then
                 return true
             end
         end
@@ -2466,15 +2750,14 @@ end
 
 local function AppendBiSTooltipCue(tooltip, forcedItemID, forcedItemName)
     if not tooltip or type(tooltip.AddLine) ~= "function" then return end
-    local sc = NS and NS.StatCapsUI
-    if not sc or type(sc.GetActiveBisMatch) ~= "function" then return end
-    if TooltipAlreadyHasBiSLine(tooltip) then return end
 
     local itemID = tonumber(forcedItemID)
     local itemName = forcedItemName
-    if (not itemID or not itemName) and type(tooltip.GetItem) == "function" then
+    local itemLink = nil
+    if type(tooltip.GetItem) == "function" then
         local ok, name, link = pcall(tooltip.GetItem, tooltip)
         if ok then
+            if type(link) == "string" then itemLink = link end
             if not itemName and type(name) == "string" and name ~= "" then
                 itemName = name
             end
@@ -2483,6 +2766,37 @@ local function AppendBiSTooltipCue(tooltip, forcedItemID, forcedItemName)
             end
         end
     end
+
+    -- 1. Completed Quest Item Safe-to-Delete Tooltip Cue (FU-058)
+    if itemID and not TooltipAlreadyHasLine(tooltip, "WOWEngine: Completed Quest Item") then
+        local owner = (type(tooltip.GetOwner) == "function") and tooltip:GetOwner() or nil
+        local oBag, oSlot = nil, nil
+        if owner then
+            local oName = (type(owner.GetName) == "function") and owner:GetName() or nil
+            if type(oName) == "string" and string.find(oName, "^BankFrameItem%d+$") then
+                oBag = (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or -1
+                oSlot = (type(owner.GetID) == "function") and owner:GetID() or nil
+            else
+                oBag, oSlot = ResolveBagButtonItem(owner, nil)
+            end
+        end
+        local safeDel, doneQID = BR:IsCompletedQuestItemSafeToDelete(oBag, oSlot, itemID, itemLink)
+        if safeDel then
+            local qSuffix = doneQID and (" (Quest #" .. tostring(doneQID) .. ")") or ""
+            tooltip:AddLine(
+                "|cffff5555WOWEngine: Completed Quest Item — Safe to Delete|r |cffaaaaaa" .. qSuffix .. " (Manual deletion only)|r",
+                1.0, 0.35, 0.35, true
+            )
+            if type(tooltip.Show) == "function" then
+                pcall(tooltip.Show, tooltip)
+            end
+        end
+    end
+
+    -- 2. BiS Tooltip Cue (FU-038)
+    local sc = NS and NS.StatCapsUI
+    if not sc or type(sc.GetActiveBisMatch) ~= "function" then return end
+    if TooltipAlreadyHasLine(tooltip, "WOWEngine: BiS for") then return end
     if not itemID and not itemName then return end
 
     local match, specLabel, modeLabel, bracketLabel = sc:GetActiveBisMatch(itemID, itemName)
@@ -2523,6 +2837,14 @@ function BR:InstallBagBiSHooks()
                 BR:ScheduleBagBiSOverlayRefresh()
             end)
         end
+        if type(BankFrameItemButton_Update) == "function" then
+            pcall(hooksecurefunc, "BankFrameItemButton_Update", function(btn)
+                if btn and (not btn.IsShown or btn:IsShown()) then
+                    local baseBankID = (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or -1
+                    pcall(BR.UpdateBagButtonBiSOverlay, BR, btn, baseBankID)
+                end
+            end)
+        end
     end
 
     if TooltipDataProcessor and type(TooltipDataProcessor.AddTooltipPostCall) == "function" and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
@@ -2558,6 +2880,8 @@ pcall(bagEvents.RegisterEvent, bagEvents, "BANKFRAME_OPENED")
 pcall(bagEvents.RegisterEvent, bagEvents, "BANKFRAME_CLOSED")
 pcall(bagEvents.RegisterEvent, bagEvents, "PLAYERBANKBAGSLOTS_CHANGED")
 pcall(bagEvents.RegisterEvent, bagEvents, "PLAYERBANKSLOTS_CHANGED")
+pcall(bagEvents.RegisterEvent, bagEvents, "QUEST_LOG_UPDATE")
+pcall(bagEvents.RegisterEvent, bagEvents, "QUEST_TURNED_IN")
 
 local bankBagScanPending = false
 local function ScheduleBankBagRefresh()
@@ -2592,6 +2916,7 @@ bagEvents:SetScript("OnEvent", function(self, event, arg1)
         if BR.matrixFrame and BR.matrixFrame.IsShown and BR.matrixFrame:IsShown() then
             pcall(BR.RefreshBagPriorityMatrix, BR)
         end
+        pcall(function() BR:ScheduleBagBiSOverlayRefresh() end)
         -- Follow-up refresh after server finishes populating bank bag containers & purchased slot count
         ScheduleBankBagRefresh()
     elseif event == "BANKFRAME_CLOSED" then
@@ -2600,7 +2925,11 @@ bagEvents:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "PLAYERBANKBAGSLOTS_CHANGED" or event == "PLAYERBANKSLOTS_CHANGED" then
         if IsPlayerAtBank() then
             ScheduleBankBagRefresh()
+            pcall(function() BR:ScheduleBagBiSOverlayRefresh() end)
         end
+    elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_TURNED_IN" then
+        RefreshActiveQuestCache(true)
+        pcall(function() BR:ScheduleBagBiSOverlayRefresh() end)
     elseif event == "BAG_UPDATE" then
         if IsPlayerAtBank() then
             local bagID = tonumber(arg1)
