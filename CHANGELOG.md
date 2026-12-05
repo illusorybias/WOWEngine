@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.21-beta.4 (Beta Release — Snuggies 60-Min No-Bonus-XP Refresh Rule)
+
+- **Snuggies Refresh Threshold Refined**: Updated `Snuggies.lua` (`settingsRev = 2`, default `refreshWarnMins = 60`) so the humorous refresh toast stays completely silent when you have 3/3 `Well-Rested` stacks **and** a Bonus XP buff active (or `>= 60m` remaining), and pops cleanly when the Bonus XP buff is **not** present and your 3-stack buff has **under 60 minutes** remaining (or whenever stacks `< 3`).
+
 ## 1.60.21-beta.3 (Beta Release — Snuggies 3-Stack & Group Suggest + Safe-Delete Quest Tag + Small Furry Paw Fix)
 
 - **Snuggies 3/3 Buff Suppression (`ERR-035`)**: Fixed hyphenated `"Well-Rested"` aura matching + Sleeping Bag spell ID detection so the refresh toast never pops when you already have 3/3 stacks and bonus XP buff active (and auto-hides any stale refresh toast).

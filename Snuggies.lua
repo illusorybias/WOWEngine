@@ -37,7 +37,7 @@ S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
 S.REDIRECT_COOLDOWN = 300        -- 5 minutes per player anti-spam cooldown
 S.CLAIM_WINDOW = 10              -- 10s multi-host deduplication window
 S.TOAST_COOLDOWN = 90            -- Minimum seconds between automatic refresh toasts
-S.REFRESH_WARN_SECS = 600        -- Warn when Sleeping Bag buff < 10 minutes remaining
+S.REFRESH_WARN_SECS = 3600       -- Warn when 3/3 Sleeping Bag buff < 60 minutes remaining (and no Bonus XP buff)
 
 -- Runtime state
 S.bagDownUntil = 0
@@ -184,7 +184,13 @@ function S:EnsureDB()
     if cfg.turnoverToast == nil then cfg.turnoverToast = true end
     if cfg.channelSync == nil then cfg.channelSync = false end
     if cfg.theme ~= "wow" and cfg.theme ~= "default" then cfg.theme = "default" end
-    if type(cfg.refreshWarnMins) ~= "number" then cfg.refreshWarnMins = 10 end
+    if (cfg.settingsRev or 0) < 2 then
+        if cfg.refreshWarnMins == nil or cfg.refreshWarnMins == 10 then
+            cfg.refreshWarnMins = 60
+        end
+        cfg.settingsRev = 2
+    end
+    if type(cfg.refreshWarnMins) ~= "number" then cfg.refreshWarnMins = 60 end
 
     if type(root.leaderboard) ~= "table" then root.leaderboard = {} end
     if type(root.leaderboard.Horde) ~= "table" then root.leaderboard.Horde = {} end
@@ -494,10 +500,6 @@ function S:ScanUnitBuffs(unit)
                 end
             end
         end
-    end
-
-    if bagStacks >= 3 then
-        hasBonusXP = true
     end
 
     return hasCampfire, bagStacks, bagRemaining, inSleepingBag, hasBonusXP
@@ -1071,11 +1073,15 @@ function S:EvaluatePlayerBuffs()
     end
     self.lastStackCount = stacks
 
-    local warnSecs = (tonumber(db.settings.refreshWarnMins) or 10) * 60
-    local isFullyBuffed = (stacks >= 3) and (rem == 0 or rem >= warnSecs)
+    local warnSecs = (tonumber(db.settings.refreshWarnMins) or 60) * 60
+    -- No refresh needed if:
+    --   (1) 3/3 stacks AND Bonus XP buff is active, OR
+    --   (2) 3/3 stacks AND >= 60 minutes (warnSecs) remaining (or permanent/0 duration).
+    -- If Bonus XP buff is NOT present and 3-stack buff has < 60 minutes left, allow refresh toast!
+    local needsRefreshByDuration = (stacks >= 3) and (not hasBonusXP) and (rem > 0 and rem < warnSecs)
+    local isFullyCovered = (stacks >= 3) and (not needsRefreshByDuration)
 
-    -- Already at 3/3 stacks (and bonus XP buff) with plenty of duration: NEVER show refresh toast!
-    if isFullyBuffed then
+    if isFullyCovered then
         if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "refresh" then
             if not (InCombatLockdown and InCombatLockdown()) then
                 self.toastFrame:Hide()
@@ -1102,11 +1108,6 @@ function S:EvaluatePlayerBuffs()
         return
     else
         self.turnoverNotified = false
-    end
-
-    -- Also suppress refresh toast if player already has 3 stacks + bonus XP buff
-    if stacks >= 3 and hasBonusXP and (rem == 0 or rem >= warnSecs) then
-        return
     end
 
     -- In a group and already in a sleeping bag / campfire: switch toast from "Ask for Snuggies" to Invite / Group mode!
@@ -1139,8 +1140,8 @@ function S:EvaluatePlayerBuffs()
         return
     end
 
-    -- Solo / not yet in a bag group: campfire detected + missing/partial/expiring buff -> humorous refresh toast!
-    local needsRefresh = (stacks < 3) or (rem > 0 and rem < warnSecs)
+    -- Solo / not yet in a bag group: campfire detected + missing/partial (<3) OR (<60m on 3-stack without Bonus XP buff)
+    local needsRefresh = (stacks < 3) or needsRefreshByDuration
     if hasCampfire and needsRefresh and not self:IsHostActive() then
         self._toastKind = "refresh"
         self:ShowRefreshToast(false)
@@ -1415,7 +1416,7 @@ function S:CreateMainFrame()
         { key = "hostEnabled",        label = "Enable Auto-Invite Host Mode (responds when party < 5, out of combat, not in LFG)" },
         { key = "autoArmOnBagCast",   label = "Auto-arm 5-minute Host Mode when you place a Cozy Sleeping Bag" },
         { key = "redirectDerivatives",label = "Playfully whisper campers asking for 'sleeping bag' without saying 'snuggies' (5m CD)" },
-        { key = "refreshToasts",      label = "Show humorous refresh toasts near a campfire when buff < 3 stacks or < 10m" },
+        { key = "refreshToasts",      label = "Show humorous refresh toasts near a campfire (< 3 stacks, or < 60m on 3/3 without Bonus XP)" },
         { key = "hostSayButtonToast", label = "Show 1-click '/s' shout toast for hosts after sending invite/whisper" },
         { key = "turnoverToast",      label = "Show 3/3 stack turnover reminder toast for guests to free up camp spots" },
         { key = "channelSync",        label = "Join optional 'SnuggiesNet' channel for realm-wide leaderboard sync" },
