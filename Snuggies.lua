@@ -1,0 +1,1498 @@
+local addonName, NS = ...
+
+-- ============================================================
+-- Snuggies — WoW: Forever (1.60.1 / Interface 16001)
+-- Standalone CurseForge Addon + Zero-Conflict WOWEngine Module
+-- By IllusoryBias
+-- 100% Blizzard TOS & Hardware-Event Compliant:
+--   * Zero /run or /script macros (native slash commands only)
+--   * Zero runtime HTTP calls in Lua
+--   * Open-world /say triggered strictly via user click or macro
+--   * Automated replies use WHISPER / PARTY + strict anti-spam cooldowns
+-- ============================================================
+
+-- Single-instance guard so running standalone Snuggies + WOWEngine never conflicts
+if _G.SnuggiesLoaded and type(_G.Snuggies) == "table" then
+    if type(NS) == "table" then
+        NS.Snuggies = _G.Snuggies
+        if _G.Snuggies.AttachWOWEngine then
+            pcall(_G.Snuggies.AttachWOWEngine, _G.Snuggies, NS)
+        end
+    end
+    return
+end
+
+_G.SnuggiesLoaded = true
+
+local S = {}
+_G.Snuggies = S
+if type(NS) == "table" then
+    NS.Snuggies = S
+end
+
+S.VERSION = "1.0.0"
+S.PREFIX = "SNUGGIES"
+S.CHANNEL_NAME = "SnuggiesNet"
+S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
+S.REDIRECT_COOLDOWN = 300        -- 5 minutes per player anti-spam cooldown
+S.CLAIM_WINDOW = 10              -- 10s multi-host deduplication window
+S.TOAST_COOLDOWN = 90            -- Minimum seconds between automatic refresh toasts
+S.REFRESH_WARN_SECS = 600        -- Warn when Sleeping Bag buff < 10 minutes remaining
+
+-- Runtime state
+S.bagDownUntil = 0
+S.snoozeUntil = 0
+S.lastToastAt = 0
+S.lastStackCount = 0
+S.turnoverNotified = false
+S.redirectCooldowns = {}
+S.claimedRequests = {}
+S.pendingInvites = {}
+S.recentInvited = {}
+S.activeTab = "Horde"
+S.wowEngineNS = nil
+
+local HUMOROUS_TOASTS = {
+    "Your toes are turning into frostbolts! Refresh your Snuggies buff before the coyotes get you!",
+    "Campfire warm, Snuggies cold -- click below to politely beg for Snuggies!",
+    "Warning: Critically low coziness detected. Ask for a Snuggies invite immediately!",
+    "A nearby campfire crackles... and judges your lack of a 3/3 Sleeping Bag buff.",
+    "Don't grind cold! Grab a Snuggies invite and level in maximum blanket luxury.",
+    "Scientifically proven: Azeroth heroes with fresh Snuggies crit 100% harder (citation needed).",
+    "Your Sleeping Bag XP buff is fading fast -- deploy emergency Snuggies protocol!",
+    "Smells like marshmallows and bonus XP nearby. Time to ask for Snuggies!",
+    "No Sleeping Bag? No problem. One click below and the Snuggies Squad has your back.",
+    "Rumor has it the Supreme Snuggle Lord is nearby. Ask for Snuggies!",
+}
+
+local THEMES = {
+    default = {
+        id = "default",
+        label = "IllusoryBias",
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 14,
+        bgColor = { 0.039, 0.098, 0.184, 0.98 },
+        panelColor = { 0.059, 0.137, 0.259, 0.96 },
+        headerColor = { 0.06, 0.16, 0.34, 0.98 },
+        borderColor = { 0.961, 0.651, 0.137, 0.98 },
+        barTrack = { 0.07, 0.12, 0.22, 0.96 },
+        rowEven = { 0.04, 0.09, 0.19, 0.90 },
+        rowOdd = { 0.06, 0.13, 0.24, 0.90 },
+        titleColor = { 0.961, 0.651, 0.137, 1.0 },
+        accentHex = "|cfff5a623",
+        brandHex = "|cff00aeff",
+    },
+    wow = {
+        id = "wow",
+        label = "Standard WoW",
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        edgeSize = 24,
+        bgColor = { 0.14, 0.11, 0.08, 0.98 },
+        panelColor = { 0.18, 0.14, 0.10, 0.96 },
+        headerColor = { 0.22, 0.17, 0.11, 0.96 },
+        borderColor = { 0.85, 0.72, 0.45, 0.98 },
+        barTrack = { 0.12, 0.10, 0.08, 0.96 },
+        rowEven = { 0.14, 0.11, 0.08, 0.90 },
+        rowOdd = { 0.19, 0.15, 0.11, 0.90 },
+        titleColor = { 1.0, 0.82, 0.0, 1.0 },
+        accentHex = "|cffffd100",
+        brandHex = "|cffffd100",
+    },
+}
+
+-- ============================================================
+-- Helpers & Safe API Wrappers
+-- ============================================================
+
+local function Trim(str)
+    if type(str) ~= "string" then return "" end
+    return (str:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function StripRealm(name)
+    if type(name) ~= "string" then return "" end
+    local short = name:match("^([^%-]+)")
+    return short or name
+end
+
+local function GetPlayerKey()
+    local name = UnitName("player") or "Unknown"
+    local realm = (GetRealmName and GetRealmName()) or "Forever"
+    return name .. "-" .. realm, name, realm
+end
+
+local function GetPlayerFaction()
+    local f = UnitFactionGroup and UnitFactionGroup("player")
+    if f == "Horde" or f == "Alliance" then
+        return f
+    end
+    return "Neutral"
+end
+
+local function GetTodayKey()
+    if type(date) == "function" then
+        return date("%Y-%m-%d")
+    end
+    return "today"
+end
+
+local function GetCurrentHour()
+    if type(date) == "function" then
+        local h = tonumber(date("%H"))
+        if h and h >= 0 and h <= 23 then
+            return h
+        end
+    end
+    return 12
+end
+
+function S:Print(msg)
+    if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+        DEFAULT_CHAT_FRAME:AddMessage("|cff00aeff[Snuggies]|r " .. tostring(msg or ""))
+    end
+end
+
+function S:EnsureDB()
+    -- Use standalone SnuggiesDB when available; otherwise attach cleanly under WOWEngineDB
+    local root
+    if addonName == "Snuggies" or type(_G.SnuggiesDB) == "table" then
+        if type(_G.SnuggiesDB) ~= "table" then
+            _G.SnuggiesDB = {}
+        end
+        root = _G.SnuggiesDB
+    elseif type(_G.WOWEngineDB) == "table" then
+        if type(_G.WOWEngineDB.snuggies) ~= "table" then
+            _G.WOWEngineDB.snuggies = {}
+        end
+        root = _G.WOWEngineDB.snuggies
+    else
+        if type(_G.SnuggiesDB) ~= "table" then
+            _G.SnuggiesDB = {}
+        end
+        root = _G.SnuggiesDB
+    end
+
+    if type(root.settings) ~= "table" then root.settings = {} end
+    local cfg = root.settings
+    if cfg.hostEnabled == nil then cfg.hostEnabled = false end
+    if cfg.autoArmOnBagCast == nil then cfg.autoArmOnBagCast = true end
+    if cfg.redirectDerivatives == nil then cfg.redirectDerivatives = true end
+    if cfg.refreshToasts == nil then cfg.refreshToasts = true end
+    if cfg.hostSayButtonToast == nil then cfg.hostSayButtonToast = true end
+    if cfg.turnoverToast == nil then cfg.turnoverToast = true end
+    if cfg.channelSync == nil then cfg.channelSync = false end
+    if cfg.theme ~= "wow" and cfg.theme ~= "default" then cfg.theme = "default" end
+    if type(cfg.refreshWarnMins) ~= "number" then cfg.refreshWarnMins = 10 end
+
+    if type(root.leaderboard) ~= "table" then root.leaderboard = {} end
+    if type(root.leaderboard.Horde) ~= "table" then root.leaderboard.Horde = {} end
+    if type(root.leaderboard.Alliance) ~= "table" then root.leaderboard.Alliance = {} end
+
+    if type(root.stats) ~= "table" then root.stats = {} end
+    if type(root.stats.daily) ~= "table" then root.stats.daily = {} end
+    if type(root.stats.hourly) ~= "table" then root.stats.hourly = {} end
+    if type(root.stats.totals) ~= "table" then
+        root.stats.totals = {
+            hosted = 0,
+            invitesSent = 0,
+            redirects = 0,
+            buffRefreshes = 0,
+            snuggiesJoined = 0,
+        }
+    end
+
+    if type(root.toastPos) ~= "table" then
+        root.toastPos = { point = "TOP", x = 0, y = -135 }
+    end
+
+    self.db = root
+    return root
+end
+
+function S:GetThemeSpec()
+    local db = self:EnsureDB()
+    local mode = db.settings.theme or "default"
+    if self.wowEngineNS and self.wowEngineNS.Theme and self.wowEngineNS.Theme.GetMode then
+        local ok, m = pcall(self.wowEngineNS.Theme.GetMode, self.wowEngineNS.Theme)
+        if ok and (m == "wow" or m == "default") then
+            mode = m
+        end
+    end
+    return THEMES[mode] or THEMES.default
+end
+
+function S:ApplyBackdrop(frame, kind)
+    if not frame then return end
+    if type(frame.SetBackdrop) ~= "function" and type(Mixin) == "function" and type(BackdropTemplateMixin) == "table" then
+        pcall(Mixin, frame, BackdropTemplateMixin)
+    end
+    if type(frame.SetBackdrop) ~= "function" then return end
+    local spec = self:GetThemeSpec()
+    local bgCol = (kind == "panel") and spec.panelColor or spec.bgColor
+    local edgeSz = (kind == "panel") and 12 or spec.edgeSize
+    local inset = (edgeSz >= 20) and 6 or 4
+    pcall(frame.SetBackdrop, frame, {
+        bgFile = spec.bgFile,
+        edgeFile = spec.edgeFile,
+        tile = true,
+        tileSize = (edgeSz >= 20) and 32 or 16,
+        edgeSize = edgeSz,
+        insets = { left = inset, right = inset, top = inset, bottom = inset },
+    })
+    if frame.SetBackdropColor then
+        pcall(frame.SetBackdropColor, frame, bgCol[1], bgCol[2], bgCol[3], bgCol[4])
+    end
+    if frame.SetBackdropBorderColor then
+        pcall(frame.SetBackdropBorderColor, frame, spec.borderColor[1], spec.borderColor[2], spec.borderColor[3], spec.borderColor[4])
+    end
+end
+
+function S:AttachWOWEngine(weNS)
+    if type(weNS) ~= "table" then return end
+    self.wowEngineNS = weNS
+    if weNS.Theme and type(weNS.Theme.listeners) == "table" then
+        local already = false
+        for _, fn in ipairs(weNS.Theme.listeners) do
+            if fn == self._themeListener then
+                already = true
+                break
+            end
+        end
+        if not already then
+            self._themeListener = function()
+                S:RefreshAllThemes()
+            end
+            table.insert(weNS.Theme.listeners, self._themeListener)
+        end
+    end
+    self:RefreshAllThemes()
+end
+
+function S:RefreshAllThemes()
+    if self.mainFrame then
+        self:ApplyBackdrop(self.mainFrame, "window")
+        local spec = self:GetThemeSpec()
+        if self.mainFrame.headerBg then
+            self.mainFrame.headerBg:SetColorTexture(spec.headerColor[1], spec.headerColor[2], spec.headerColor[3], spec.headerColor[4])
+        end
+        if self.mainFrame.titleText then
+            self.mainFrame.titleText:SetTextColor(spec.titleColor[1], spec.titleColor[2], spec.titleColor[3], 1)
+        end
+        if self.mainFrame.contentBg then
+            self:ApplyBackdrop(self.mainFrame.contentBg, "panel")
+        end
+        if self.mainFrame:IsShown() then
+            self:RefreshMainUI()
+        end
+    end
+    if self.toastFrame then
+        self:ApplyBackdrop(self.toastFrame, "window")
+    end
+end
+
+-- ============================================================
+-- Blizzard State Guards (Combat, LFG, Instance, Party, Auras)
+-- ============================================================
+
+function S:IsInLFGOrQueue()
+    if C_LFGList and C_LFGList.HasActiveEntryInfo then
+        local ok, active = pcall(C_LFGList.HasActiveEntryInfo)
+        if ok and active then return true end
+    end
+    if type(GetLFGMode) == "function" then
+        local cats = { 1, 2, 3, 4 }
+        for _, cat in ipairs(cats) do
+            local ok, mode = pcall(GetLFGMode, cat)
+            if ok and mode and mode ~= "" then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function S:IsAutoPaused()
+    if InCombatLockdown and InCombatLockdown() then
+        return true, "in combat"
+    end
+    if IsInInstance then
+        local ok, inInst = pcall(IsInInstance)
+        if ok and inInst then
+            return true, "in instance"
+        end
+    end
+    if UnitIsAFK then
+        local ok, afk = pcall(UnitIsAFK, "player")
+        if ok and afk then return true, "AFK" end
+    end
+    if UnitIsDND then
+        local ok, dnd = pcall(UnitIsDND, "player")
+        if ok and dnd then return true, "DND" end
+    end
+    if self:IsInLFGOrQueue() then
+        return true, "searching for group (LFG)"
+    end
+    return false, nil
+end
+
+function S:HasOpenPartySlot()
+    if IsInRaid and IsInRaid() then
+        return false
+    end
+    local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    if count == 0 then
+        return true
+    end
+    if count >= 5 then
+        return false
+    end
+    if UnitIsGroupLeader and not UnitIsGroupLeader("player") then
+        return false
+    end
+    return true
+end
+
+function S:HasSleepingBagInBags()
+    local count = 0
+    if C_Item and C_Item.GetItemCount then
+        local ok, c = pcall(C_Item.GetItemCount, "Cozy Sleeping Bag")
+        if ok and type(c) == "number" then count = c end
+    elseif type(GetItemCount) == "function" then
+        local ok, c = pcall(GetItemCount, "Cozy Sleeping Bag")
+        if ok and type(c) == "number" then count = c end
+    end
+    if count > 0 then return true end
+
+    -- Bridge with WOWEngine FU-048 Sleeping Bag ownership tracker if present
+    if self.wowEngineNS and type(self.wowEngineNS.GetSleepingBagDB) == "function" then
+        local ok, sbdb = pcall(self.wowEngineNS.GetSleepingBagDB, self.wowEngineNS)
+        if ok and type(sbdb) == "table" then
+            local _, name = GetPlayerKey()
+            local rec = sbdb[name]
+            if type(rec) == "table" and rec.owned then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function S:IsHostActive()
+    local db = self:EnsureDB()
+    if not db.settings.hostEnabled then
+        return false
+    end
+    local paused = self:IsAutoPaused()
+    if paused then
+        return false
+    end
+    if not self:HasOpenPartySlot() then
+        return false
+    end
+    -- Host must either have bag actively down OR own a Cozy Sleeping Bag in bags
+    if time() <= (self.bagDownUntil or 0) then
+        return true
+    end
+    if self:HasSleepingBagInBags() then
+        return true
+    end
+    return false
+end
+
+function S:ScanUnitBuffs(unit)
+    local hasCampfire = false
+    local bagStacks = 0
+    local bagRemaining = 0
+    local now = (GetTime and GetTime()) or 0
+
+    for i = 1, 40 do
+        local name, applications, expirationTime
+        if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
+            if not ok or not aura then break end
+            name = aura.name
+            applications = aura.applications or 0
+            expirationTime = aura.expirationTime or 0
+        elseif type(UnitBuff) == "function" then
+            local ok, bName, _, bCount, _, _, bExp = pcall(UnitBuff, unit, i)
+            if not ok or not bName then break end
+            name = bName
+            applications = bCount or 0
+            expirationTime = bExp or 0
+        else
+            break
+        end
+
+        if type(name) == "string" then
+            local low = string.lower(name)
+            if low:find("cozy fire", 1, true) or low:find("campfire", 1, true) then
+                hasCampfire = true
+            end
+            if low:find("sleeping bag", 1, true) or low:find("cozy sleeping", 1, true) or low:find("well rested", 1, true) then
+                local st = tonumber(applications) or 1
+                if st < 1 then st = 1 end
+                local rem = (expirationTime and expirationTime > now) and (expirationTime - now) or 0
+                if st >= bagStacks then
+                    bagStacks = st
+                    bagRemaining = rem
+                end
+            end
+        end
+    end
+
+    return hasCampfire, bagStacks, bagRemaining
+end
+
+-- ============================================================
+-- Leaderboard, Ranks, Stats & Peer Addon-Comm Sync
+-- ============================================================
+
+function S:GetRankTitle(score)
+    score = tonumber(score) or 0
+    if score >= 100 then
+        return "Supreme Snuggle Lord"
+    elseif score >= 40 then
+        return "Master of Warmth"
+    elseif score >= 15 then
+        return "Campfire Cuddler"
+    elseif score >= 5 then
+        return "Blanket Squire"
+    end
+    return "Chilly Initiate"
+end
+
+function S:GetOrCreateLeaderEntry(faction, playerKey, displayName, realm)
+    local db = self:EnsureDB()
+    if faction ~= "Horde" and faction ~= "Alliance" then
+        faction = GetPlayerFaction()
+    end
+    if faction ~= "Horde" and faction ~= "Alliance" then
+        faction = "Horde"
+    end
+    local bucket = db.leaderboard[faction]
+    local entry = bucket[playerKey]
+    if type(entry) ~= "table" then
+        entry = {
+            key = playerKey,
+            name = displayName or StripRealm(playerKey),
+            realm = realm or "Forever",
+            faction = faction,
+            hosted = 0,
+            invitesSent = 0,
+            redirects = 0,
+            buffRefreshes = 0,
+            lastSeen = time(),
+        }
+        bucket[playerKey] = entry
+    else
+        entry.lastSeen = time()
+    end
+    return entry
+end
+
+function S:RecordStat(statType, amount)
+    amount = tonumber(amount) or 1
+    local db = self:EnsureDB()
+    local playerKey, displayName, realm = GetPlayerKey()
+    local faction = GetPlayerFaction()
+    local entry = self:GetOrCreateLeaderEntry(faction, playerKey, displayName, realm)
+
+    if statType == "invite" then
+        entry.invitesSent = (entry.invitesSent or 0) + amount
+        entry.hosted = (entry.hosted or 0) + amount
+        db.stats.totals.invitesSent = (db.stats.totals.invitesSent or 0) + amount
+        db.stats.totals.hosted = (db.stats.totals.hosted or 0) + amount
+    elseif statType == "redirect" then
+        entry.redirects = (entry.redirects or 0) + amount
+        db.stats.totals.redirects = (db.stats.totals.redirects or 0) + amount
+    elseif statType == "refresh" then
+        entry.buffRefreshes = (entry.buffRefreshes or 0) + amount
+        db.stats.totals.buffRefreshes = (db.stats.totals.buffRefreshes or 0) + amount
+    elseif statType == "joined" then
+        db.stats.totals.snuggiesJoined = (db.stats.totals.snuggiesJoined or 0) + amount
+    end
+
+    local today = GetTodayKey()
+    db.stats.daily[today] = (db.stats.daily[today] or 0) + amount
+    local hr = tostring(GetCurrentHour())
+    db.stats.hourly[hr] = (db.stats.hourly[hr] or 0) + amount
+
+    self:BroadcastSelfStats()
+    if self.mainFrame and self.mainFrame:IsShown() then
+        self:RefreshMainUI()
+    end
+end
+
+function S:SendAddonMsg(payload, channel, target)
+    if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
+    pcall(C_ChatInfo.SendAddonMessage, self.PREFIX, payload, channel, target)
+end
+
+function S:BroadcastSelfStats(whisperTarget)
+    local db = self:EnsureDB()
+    local playerKey, displayName, realm = GetPlayerKey()
+    local faction = GetPlayerFaction()
+    if faction ~= "Horde" and faction ~= "Alliance" then return end
+    local entry = self:GetOrCreateLeaderEntry(faction, playerKey, displayName, realm)
+    local payload = string.format(
+        "STAT|%s|%s|%s|%d|%d|%d|%d",
+        faction,
+        displayName,
+        realm,
+        tonumber(entry.hosted) or 0,
+        tonumber(entry.invitesSent) or 0,
+        tonumber(entry.redirects) or 0,
+        tonumber(entry.buffRefreshes) or 0
+    )
+    if whisperTarget then
+        self:SendAddonMsg(payload, "WHISPER", whisperTarget)
+        return
+    end
+    if IsInGroup and IsInGroup() then
+        self:SendAddonMsg(payload, (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
+    end
+    if IsInGuild and IsInGuild() then
+        self:SendAddonMsg(payload, "GUILD")
+    end
+    if db.settings.channelSync and type(GetChannelName) == "function" then
+        local ok, chId = pcall(GetChannelName, self.CHANNEL_NAME)
+        if ok and chId and chId > 0 then
+            self:SendAddonMsg(payload, "CHANNEL", chId)
+        end
+    end
+end
+
+function S:BroadcastClaim(targetShort)
+    local db = self:EnsureDB()
+    local payload = "CLAIM|" .. string.lower(targetShort or "")
+    if IsInGroup and IsInGroup() then
+        self:SendAddonMsg(payload, (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
+    end
+    if IsInGuild and IsInGuild() then
+        self:SendAddonMsg(payload, "GUILD")
+    end
+    if db.settings.channelSync and type(GetChannelName) == "function" then
+        local ok, chId = pcall(GetChannelName, self.CHANNEL_NAME)
+        if ok and chId and chId > 0 then
+            self:SendAddonMsg(payload, "CHANNEL", chId)
+        end
+    end
+end
+
+function S:HandleAddonMessage(prefix, message, channel, sender)
+    if prefix ~= self.PREFIX or type(message) ~= "string" then return end
+    local _, myName = GetPlayerKey()
+    if StripRealm(sender or "") == myName then return end
+
+    local kind, a, b, c, d, e, f, g = strsplit("|", message)
+    if kind == "STAT" then
+        local faction = a
+        local dispName = b
+        local realm = c or "Forever"
+        if (faction == "Horde" or faction == "Alliance") and dispName and dispName ~= "" then
+            local key = dispName .. "-" .. realm
+            local entry = self:GetOrCreateLeaderEntry(faction, key, dispName, realm)
+            entry.hosted = math.max(tonumber(entry.hosted) or 0, tonumber(d) or 0)
+            entry.invitesSent = math.max(tonumber(entry.invitesSent) or 0, tonumber(e) or 0)
+            entry.redirects = math.max(tonumber(entry.redirects) or 0, tonumber(f) or 0)
+            entry.buffRefreshes = math.max(tonumber(entry.buffRefreshes) or 0, tonumber(g) or 0)
+            entry.lastSeen = time()
+            if self.mainFrame and self.mainFrame:IsShown() then
+                self:RefreshMainUI()
+            end
+        end
+    elseif kind == "CLAIM" and a and a ~= "" then
+        self.claimedRequests[string.lower(a)] = time() + self.CLAIM_WINDOW
+    elseif kind == "PING" then
+        self:BroadcastSelfStats(sender)
+    end
+end
+
+function S:GetSortedLeaders(scope)
+    local db = self:EnsureDB()
+    local list = {}
+    local function addBucket(bucket, fac)
+        for _, entry in pairs(bucket) do
+            if type(entry) == "table" then
+                local score = (tonumber(entry.hosted) or 0) + (tonumber(entry.invitesSent) or 0)
+                table.insert(list, {
+                    name = entry.name or StripRealm(entry.key or "?"),
+                    realm = entry.realm or "Forever",
+                    faction = fac,
+                    hosted = tonumber(entry.hosted) or 0,
+                    invitesSent = tonumber(entry.invitesSent) or 0,
+                    redirects = tonumber(entry.redirects) or 0,
+                    buffRefreshes = tonumber(entry.buffRefreshes) or 0,
+                    score = score,
+                    lastSeen = tonumber(entry.lastSeen) or 0,
+                })
+            end
+        end
+    end
+
+    if scope == "Horde" then
+        addBucket(db.leaderboard.Horde, "Horde")
+    elseif scope == "Alliance" then
+        addBucket(db.leaderboard.Alliance, "Alliance")
+    else
+        addBucket(db.leaderboard.Horde, "Horde")
+        addBucket(db.leaderboard.Alliance, "Alliance")
+    end
+
+    table.sort(list, function(x, y)
+        if x.score ~= y.score then return x.score > y.score end
+        if x.hosted ~= y.hosted then return x.hosted > y.hosted end
+        return tostring(x.name) < tostring(y.name)
+    end)
+    return list
+end
+
+-- ============================================================
+-- Humorous Toast Frame (Hardware-Click Compliant /s & Actions)
+-- ============================================================
+
+function S:EnsureToastFrame()
+    if self.toastFrame then return self.toastFrame end
+    local db = self:EnsureDB()
+    local f = CreateFrame("Frame", "SnuggiesToastFrame", UIParent, "BackdropTemplate")
+    f:SetSize(380, 108)
+    f:SetPoint(db.toastPos.point or "TOP", UIParent, db.toastPos.point or "TOP", db.toastPos.x or 0, db.toastPos.y or -135)
+    f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfFrame) selfFrame:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfFrame)
+        selfFrame:StopMovingOrSizing()
+        local p, _, _, x, y = selfFrame:GetPoint(1)
+        db.toastPos.point = p or "TOP"
+        db.toastPos.x = math.floor((x or 0) + 0.5)
+        db.toastPos.y = math.floor((y or -135) + 0.5)
+    end)
+
+    self:ApplyBackdrop(f, "window")
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -10)
+    title:SetPoint("TOPRIGHT", f, "TOPRIGHT", -34, -10)
+    title:SetJustifyH("LEFT")
+    title:SetText("|cfff5a623Snuggies Camp Alert|r")
+    f.titleText = title
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+    closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+    local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    body:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -28)
+    body:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -28)
+    body:SetHeight(38)
+    body:SetJustifyH("LEFT")
+    body:SetJustifyV("TOP")
+    body:SetWordWrap(true)
+    f.bodyText = body
+
+    local primaryBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    primaryBtn:SetSize(210, 24)
+    primaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
+    f.primaryBtn = primaryBtn
+
+    local secondaryBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    secondaryBtn:SetSize(124, 24)
+    secondaryBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
+    f.secondaryBtn = secondaryBtn
+
+    f:Hide()
+    self.toastFrame = f
+    return f
+end
+
+function S:ShowToast(titleText, bodyText, primaryLabel, primaryFn, secondaryLabel, secondaryFn)
+    local f = self:EnsureToastFrame()
+    self:ApplyBackdrop(f, "window")
+    f.titleText:SetText(titleText or "|cfff5a623Snuggies Alert|r")
+    f.bodyText:SetText(bodyText or "")
+
+    f.primaryBtn:SetText(primaryLabel or "OK")
+    f.primaryBtn:SetScript("OnClick", function()
+        f:Hide()
+        if type(primaryFn) == "function" then
+            pcall(primaryFn)
+        end
+    end)
+
+    f.secondaryBtn:SetText(secondaryLabel or "Snooze 15m")
+    f.secondaryBtn:SetScript("OnClick", function()
+        f:Hide()
+        if type(secondaryFn) == "function" then
+            pcall(secondaryFn)
+        else
+            S.snoozeUntil = time() + 900
+            S:Print("Snuggies alerts snoozed for 15 minutes.")
+        end
+    end)
+
+    f:Show()
+end
+
+function S:ShowRefreshToast(forceDemo)
+    local db = self:EnsureDB()
+    if not forceDemo then
+        if not db.settings.refreshToasts then return end
+        if time() < (self.snoozeUntil or 0) then return end
+        if (time() - (self.lastToastAt or 0)) < self.TOAST_COOLDOWN then return end
+        if self:IsAutoPaused() then return end
+    end
+    self.lastToastAt = time()
+    local line = HUMOROUS_TOASTS[math.random(1, #HUMOROUS_TOASTS)]
+    self:ShowToast(
+        "|cfff5a623Snuggies Refresh Check!|r",
+        line,
+        "Ask for Snuggies (/s)",
+        function()
+            S:SayLookingForSnuggies()
+        end,
+        "Snooze 15m",
+        function()
+            S.snoozeUntil = time() + 900
+            S:Print("Snuggies refresh toasts snoozed for 15 minutes.")
+        end
+    )
+end
+
+-- Hardware-event triggered /s helper (called ONLY from slash macro or button click)
+function S:SayLookingForSnuggies()
+    if type(SendChatMessage) == "function" then
+        pcall(SendChatMessage, "Looking for a snuggies invite!", "SAY")
+    end
+end
+
+function S:SayJoinMeForSnuggies()
+    if type(SendChatMessage) == "function" then
+        pcall(SendChatMessage, "Join me for some snuggies!!!", "SAY")
+    end
+end
+
+function S:SayAskForSnuggiesHint()
+    if type(SendChatMessage) == "function" then
+        pcall(SendChatMessage, "Ask for snuggies if you want an invite!", "SAY")
+    end
+end
+
+-- ============================================================
+-- Chat Matching, Host Auto-Invite & Multi-Host Deduplication
+-- ============================================================
+
+local function IsSnuggiesRequest(lowMsg)
+    if lowMsg:find("snuggies", 1, true) then return true end
+    if lowMsg:find("snuggie", 1, true) then return true end
+    if lowMsg:find("snuggy", 1, true) then return true end
+    if lowMsg:find("snug inv", 1, true) then return true end
+    if lowMsg:find("inv snug", 1, true) then return true end
+    return false
+end
+
+local function IsSleepingBagDerivative(lowMsg)
+    if IsSnuggiesRequest(lowMsg) then return false end
+    local wantsInvite = lowMsg:find("inv", 1, true) or lowMsg:find("lf ", 1, true) or lowMsg:find("need", 1, true) or lowMsg:find("anyone", 1, true) or lowMsg:find("share", 1, true)
+    if not wantsInvite then return false end
+    if lowMsg:find("sleeping bag", 1, true) then return true end
+    if lowMsg:find("sleep bag", 1, true) then return true end
+    if lowMsg:find("cozy bag", 1, true) then return true end
+    if lowMsg:find("bag inv", 1, true) then return true end
+    if lowMsg:find("camp inv", 1, true) then return true end
+    if lowMsg:find("sleepingbag", 1, true) then return true end
+    return false
+end
+
+function S:InvitePlayerForSnuggies(senderFull, senderShort)
+    if not self:IsHostActive() then return end
+    local claimExp = self.claimedRequests[string.lower(senderShort)] or 0
+    if time() < claimExp then
+        return
+    end
+
+    self.claimedRequests[string.lower(senderShort)] = time() + self.CLAIM_WINDOW
+    self.recentInvited[string.lower(senderShort)] = time()
+    self:BroadcastClaim(senderShort)
+
+    -- 1. Invite to party
+    if C_PartyInfo and C_PartyInfo.InviteUnit then
+        pcall(C_PartyInfo.InviteUnit, senderFull)
+    elseif type(InviteUnit) == "function" then
+        pcall(InviteUnit, senderFull)
+    end
+
+    -- 2. Immediate TOS-compliant Whisper reply (works automatically in open world)
+    if type(SendChatMessage) == "function" then
+        pcall(SendChatMessage, "Join me for some snuggies!!!", "WHISPER", nil, senderFull)
+    end
+
+    self:RecordStat("invite", 1)
+    self:Print("Invited |cff00ff00" .. senderShort .. "|r for Snuggies! (Whispered welcome)")
+
+    -- 3. Optional 1-click /s shout button so host can say it in /s cleanly via hardware click
+    local db = self:EnsureDB()
+    if db.settings.hostSayButtonToast then
+        self:ShowToast(
+            "|cff00ff00Snuggies Invite Sent!|r",
+            "Invited " .. senderShort .. " and whispered welcome. Click below to shout it in /s too!",
+            "Say 'Join me for some snuggies!!!'",
+            function()
+                S:SayJoinMeForSnuggies()
+            end,
+            "Dismiss",
+            function() end
+        )
+    end
+end
+
+function S:HandleChatMessage(event, msg, sender)
+    if type(msg) ~= "string" or type(sender) ~= "string" or sender == "" then return end
+    local _, myName = GetPlayerKey()
+    local senderShort = StripRealm(sender)
+    if senderShort == myName then return end
+    if not self:IsHostActive() then return end
+
+    local low = string.lower(Trim(msg))
+    local lowSender = string.lower(senderShort)
+
+    if IsSnuggiesRequest(low) then
+        -- Avoid re-inviting the same player within 20 seconds
+        if (time() - (self.recentInvited[lowSender] or 0)) < 20 then return end
+        local jitter = 0.25 + (math.random() * 0.85)
+        if C_Timer and C_Timer.After then
+            C_Timer.After(jitter, function()
+                S:InvitePlayerForSnuggies(sender, senderShort)
+            end)
+        else
+            self:InvitePlayerForSnuggies(sender, senderShort)
+        end
+    elseif IsSleepingBagDerivative(low) then
+        local db = self:EnsureDB()
+        if not db.settings.redirectDerivatives then return end
+        local lastRedir = self.redirectCooldowns[lowSender] or 0
+        if (time() - lastRedir) < self.REDIRECT_COOLDOWN then return end
+        local claimExp = self.claimedRequests[lowSender] or 0
+        if time() < claimExp then return end
+
+        self.redirectCooldowns[lowSender] = time()
+        self.claimedRequests[lowSender] = time() + self.CLAIM_WINDOW
+        self:BroadcastClaim(senderShort)
+
+        if type(SendChatMessage) == "function" then
+            pcall(SendChatMessage, "Ask for snuggies if you want an invite! ;)", "WHISPER", nil, sender)
+        end
+        self:RecordStat("redirect", 1)
+        self:Print("Playfully nudged |cffffd100" .. senderShort .. "|r to ask for Snuggies!")
+
+        if db.settings.hostSayButtonToast then
+            self:ShowToast(
+                "|cfff5a623Sleeping Bag Request Spotted|r",
+                senderShort .. " asked for a sleeping bag without saying 'snuggies'! Whisper sent -- click below to reply in /s too.",
+                "Say 'Ask for snuggies...'",
+                function()
+                    S:SayAskForSnuggiesHint()
+                end,
+                "Dismiss",
+                function() end
+            )
+        end
+    end
+end
+
+-- ============================================================
+-- Campfire, Buff Refresh & 3/3 Stack Turnover Monitoring
+-- ============================================================
+
+function S:EvaluatePlayerBuffs()
+    local db = self:EnsureDB()
+    local hasCampfire, stacks, rem = self:ScanUnitBuffs("player")
+
+    -- Track buff refresh gains
+    if stacks > (self.lastStackCount or 0) then
+        self:RecordStat("refresh", 1)
+    end
+    self.lastStackCount = stacks
+
+    -- Guest 3/3 stack turnover helper when in a non-host party
+    if stacks >= 3 then
+        if db.settings.turnoverToast and not self.turnoverNotified and IsInGroup and IsInGroup() and not (UnitIsGroupLeader and UnitIsGroupLeader("player")) and not self:IsAutoPaused() then
+            self.turnoverNotified = true
+            self:ShowToast(
+                "|cff10b9813/3 Snuggies Stacks Reached!|r",
+                "You're maximally cozy (3/3 stacks)! Ready to free up a camp spot for the next adventurer?",
+                "Leave Party",
+                function()
+                    if C_PartyInfo and C_PartyInfo.LeaveParty then
+                        pcall(C_PartyInfo.LeaveParty)
+                    elseif type(LeaveParty) == "function" then
+                        pcall(LeaveParty)
+                    end
+                end,
+                "Stay Cozy",
+                function() end
+            )
+        end
+        return
+    else
+        self.turnoverNotified = false
+    end
+
+    -- Campfire detected + missing/partial/expiring buff -> humorous refresh toast!
+    local warnSecs = (tonumber(db.settings.refreshWarnMins) or 10) * 60
+    local needsRefresh = (stacks < 3) or (rem > 0 and rem < warnSecs)
+    if hasCampfire and needsRefresh and not self:IsHostActive() then
+        self:ShowRefreshToast(false)
+    end
+end
+
+function S:ArmBagDown(mins)
+    mins = tonumber(mins) or 5
+    local db = self:EnsureDB()
+    db.settings.hostEnabled = true
+    self.bagDownUntil = time() + (mins * 60)
+    self:Print("|cff00ff00Snuggies Host Mode ARMED|r for " .. mins .. " minutes! Responding to nearby snuggies requests.")
+    if self.mainFrame and self.mainFrame:IsShown() then
+        self:RefreshMainUI()
+    end
+end
+
+function S:ToggleHostMode(explicitState)
+    local db = self:EnsureDB()
+    if explicitState == true then
+        db.settings.hostEnabled = true
+    elseif explicitState == false then
+        db.settings.hostEnabled = false
+        self.bagDownUntil = 0
+    else
+        db.settings.hostEnabled = not db.settings.hostEnabled
+        if not db.settings.hostEnabled then
+            self.bagDownUntil = 0
+        end
+    end
+
+    local status = db.settings.hostEnabled and "|cff00ff00ON|r" or "|cffff5555OFF|r"
+    self:Print("Snuggies Auto-Invite Host Mode: " .. status)
+    if self.mainFrame and self.mainFrame:IsShown() then
+        self:RefreshMainUI()
+    end
+end
+
+-- ============================================================
+-- Main UI: Horde & Alliance Leaderboard + Pure-Lua Stats Graph
+-- ============================================================
+
+function S:CreateMainFrame()
+    if self.mainFrame then return self.mainFrame end
+    local db = self:EnsureDB()
+
+    local f = CreateFrame("Frame", "SnuggiesMainFrame", UIParent, "BackdropTemplate")
+    f:SetSize(640, 470)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("HIGH")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfFrame) selfFrame:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfFrame) selfFrame:StopMovingOrSizing() end)
+    self:ApplyBackdrop(f, "window")
+
+    -- Header Bar
+    local hbg = f:CreateTexture(nil, "ARTWORK")
+    hbg:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -6)
+    hbg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+    hbg:SetHeight(44)
+    f.headerBg = hbg
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -14)
+    title:SetText("Snuggies — WoW: Forever Campfire & Leaderboard Hub")
+    f.titleText = title
+
+    local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sub:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -34)
+    sub:SetText("100% Free & Blizzard TOS-Compliant | v" .. self.VERSION)
+    f.subText = sub
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+    closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+    -- Status Strip
+    local statusText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    statusText:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -56)
+    statusText:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -56)
+    statusText:SetJustifyH("LEFT")
+    f.statusText = statusText
+
+    -- Quick Action Buttons Row
+    local btnDefs = {
+        { label = "Toggle Host",  w = 104, fn = function() S:ToggleHostMode() end },
+        { label = "Bag Down 5m",  w = 104, fn = function() S:ArmBagDown(5) end },
+        { label = "Ask (/s)",     w = 88,  fn = function() S:SayLookingForSnuggies() end },
+        { label = "Test Toast",   w = 94,  fn = function() S:ShowRefreshToast(true) end },
+        { label = "Sync Peers",   w = 94,  fn = function()
+            S:BroadcastSelfStats()
+            if IsInGroup and IsInGroup() then
+                S:SendAddonMsg("PING", (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
+            end
+            if IsInGuild and IsInGuild() then
+                S:SendAddonMsg("PING", "GUILD")
+            end
+            if db.settings.channelSync and type(GetChannelName) == "function" then
+                local ok, chId = pcall(GetChannelName, S.CHANNEL_NAME)
+                if ok and chId and chId > 0 then
+                    S:SendAddonMsg("PING", "CHANNEL", chId)
+                end
+            end
+            S:Print("Broadcasted Snuggies leaderboard sync to peers.")
+        end },
+        { label = "Theme",        w = 82,  fn = function()
+            if S.wowEngineNS and S.wowEngineNS.Theme and S.wowEngineNS.Theme.Toggle then
+                pcall(S.wowEngineNS.Theme.Toggle, S.wowEngineNS.Theme)
+            else
+                db.settings.theme = (db.settings.theme == "wow") and "default" or "wow"
+                S:RefreshAllThemes()
+            end
+        end },
+    }
+    local bx = 16
+    for _, bd in ipairs(btnDefs) do
+        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        b:SetSize(bd.w, 22)
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", bx, -74)
+        b:SetText(bd.label)
+        b:SetScript("OnClick", bd.fn)
+        bx = bx + bd.w + 6
+    end
+
+    -- Tabs Row
+    local tabNames = {
+        { key = "Horde",    label = "Horde Leaders" },
+        { key = "Alliance", label = "Alliance Leaders" },
+        { key = "Combined", label = "Combined" },
+        { key = "Graph",    label = "Stats Graph" },
+        { key = "Settings", label = "Settings & Macros" },
+    }
+    f.tabButtons = {}
+    local tx = 16
+    for _, td in ipairs(tabNames) do
+        local tb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        tb:SetSize(118, 24)
+        tb:SetPoint("TOPLEFT", f, "TOPLEFT", tx, -104)
+        tb:SetText(td.label)
+        tb:SetScript("OnClick", function()
+            S.activeTab = td.key
+            S:RefreshMainUI()
+        end)
+        f.tabButtons[td.key] = tb
+        tx = tx + 122
+    end
+
+    -- Content Panel
+    local contentBg = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    contentBg:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -134)
+    contentBg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 16)
+    self:ApplyBackdrop(contentBg, "panel")
+    f.contentBg = contentBg
+
+    -- Leaderboard Container (10 rows)
+    local lbPanel = CreateFrame("Frame", nil, contentBg)
+    lbPanel:SetAllPoints(contentBg)
+    f.lbPanel = lbPanel
+
+    local lbHeader = lbPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lbHeader:SetPoint("TOPLEFT", lbPanel, "TOPLEFT", 14, -12)
+    lbHeader:SetText("#    Player                           Faction     Rank                        Hosted   Invites   Nudges")
+    lbPanel.header = lbHeader
+
+    lbPanel.rows = {}
+    for i = 1, 10 do
+        local row = CreateFrame("Frame", nil, lbPanel)
+        row:SetSize(580, 24)
+        row:SetPoint("TOPLEFT", lbPanel, "TOPLEFT", 12, -32 - ((i - 1) * 26))
+        local rbg = row:CreateTexture(nil, "BACKGROUND")
+        rbg:SetAllPoints(row)
+        row.bg = rbg
+
+        local txt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        txt:SetPoint("LEFT", row, "LEFT", 6, 0)
+        txt:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        txt:SetJustifyH("LEFT")
+        row.text = txt
+        lbPanel.rows[i] = row
+    end
+
+    local lbEmpty = lbPanel:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    lbEmpty:SetPoint("CENTER", lbPanel, "CENTER", 0, 0)
+    lbEmpty:SetText("No Snuggies hosts recorded for this tab yet.\nEnable Host Mode or click 'Sync Peers' near fellow Snuggies users!")
+    lbPanel.emptyText = lbEmpty
+
+    -- Stats Graph Container
+    local graphPanel = CreateFrame("Frame", nil, contentBg)
+    graphPanel:SetAllPoints(contentBg)
+    f.graphPanel = graphPanel
+
+    local kpiText = graphPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    kpiText:SetPoint("TOPLEFT", graphPanel, "TOPLEFT", 16, -14)
+    kpiText:SetPoint("TOPRIGHT", graphPanel, "TOPRIGHT", -16, -14)
+    kpiText:SetJustifyH("LEFT")
+    graphPanel.kpiText = kpiText
+
+    -- Faction Tug-of-War Progress Bar
+    local facLabel = graphPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    facLabel:SetPoint("TOPLEFT", graphPanel, "TOPLEFT", 16, -44)
+    facLabel:SetText("Horde vs. Alliance Snuggies Share:")
+    graphPanel.facLabel = facLabel
+
+    local facTrack = graphPanel:CreateTexture(nil, "ARTWORK")
+    facTrack:SetPoint("TOPLEFT", graphPanel, "TOPLEFT", 16, -62)
+    facTrack:SetSize(572, 18)
+    facTrack:SetColorTexture(0.15, 0.35, 0.78, 0.90) -- Alliance blue right side
+    graphPanel.facTrack = facTrack
+
+    local facHordeBar = graphPanel:CreateTexture(nil, "OVERLAY")
+    facHordeBar:SetPoint("TOPLEFT", facTrack, "TOPLEFT", 0, 0)
+    facHordeBar:SetHeight(18)
+    facHordeBar:SetWidth(286)
+    facHordeBar:SetColorTexture(0.82, 0.16, 0.16, 0.95) -- Horde crimson left side
+    graphPanel.facHordeBar = facHordeBar
+
+    local facPctText = graphPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    facPctText:SetPoint("CENTER", facTrack, "CENTER", 0, 0)
+    graphPanel.facPctText = facPctText
+
+    -- 12-Bucket Activity Bar Chart (Hourly / Peak Camp Hours)
+    local chartTitle = graphPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    chartTitle:SetPoint("TOPLEFT", graphPanel, "TOPLEFT", 16, -96)
+    chartTitle:SetText("Snuggies Activity by Time of Day (2-Hour Buckets, Local Time):")
+    graphPanel.chartTitle = chartTitle
+
+    graphPanel.bars = {}
+    local barAreaTop = -118
+    local barMaxH = 145
+    local barW = 36
+    local barGap = 11
+    for bIdx = 1, 12 do
+        local bxPos = 22 + ((bIdx - 1) * (barW + barGap))
+        local track = graphPanel:CreateTexture(nil, "BACKGROUND")
+        track:SetPoint("TOPLEFT", graphPanel, "TOPLEFT", bxPos, barAreaTop)
+        track:SetSize(barW, barMaxH)
+        track:SetColorTexture(0.08, 0.12, 0.20, 0.75)
+
+        local fill = graphPanel:CreateTexture(nil, "ARTWORK")
+        fill:SetPoint("BOTTOMLEFT", track, "BOTTOMLEFT", 2, 2)
+        fill:SetSize(barW - 4, 4)
+        fill:SetColorTexture(0.961, 0.651, 0.137, 0.95)
+
+        local valLbl = graphPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        valLbl:SetPoint("BOTTOM", fill, "TOP", 0, 2)
+        valLbl:SetText("0")
+
+        local hrLbl = graphPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        hrLbl:SetPoint("TOP", track, "BOTTOM", 0, -4)
+        hrLbl:SetText(string.format("%02dh", (bIdx - 1) * 2))
+
+        graphPanel.bars[bIdx] = { track = track, fill = fill, val = valLbl, hr = hrLbl, maxH = barMaxH - 4 }
+    end
+
+    -- Settings & Macros Panel
+    local setPanel = CreateFrame("Frame", nil, contentBg)
+    setPanel:SetAllPoints(contentBg)
+    f.setPanel = setPanel
+
+    local cbDefs = {
+        { key = "hostEnabled",        label = "Enable Auto-Invite Host Mode (responds when party < 5, out of combat, not in LFG)" },
+        { key = "autoArmOnBagCast",   label = "Auto-arm 5-minute Host Mode when you place a Cozy Sleeping Bag" },
+        { key = "redirectDerivatives",label = "Playfully whisper campers asking for 'sleeping bag' without saying 'snuggies' (5m CD)" },
+        { key = "refreshToasts",      label = "Show humorous refresh toasts near a campfire when buff < 3 stacks or < 10m" },
+        { key = "hostSayButtonToast", label = "Show 1-click '/s' shout toast for hosts after sending invite/whisper" },
+        { key = "turnoverToast",      label = "Show 3/3 stack turnover reminder toast for guests to free up camp spots" },
+        { key = "channelSync",        label = "Join optional 'SnuggiesNet' channel for realm-wide leaderboard sync" },
+    }
+    setPanel.checks = {}
+    for idx, cd in ipairs(cbDefs) do
+        local cb = CreateFrame("CheckButton", nil, setPanel, "UICheckButtonTemplate")
+        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -14 - ((idx - 1) * 28))
+        cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        cb.text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+        cb.text:SetText(cd.label)
+        cb:SetScript("OnClick", function(selfBtn)
+            local checked = selfBtn:GetChecked() and true or false
+            db.settings[cd.key] = checked
+            if cd.key == "channelSync" and checked and type(JoinTemporaryChannel) == "function" then
+                pcall(JoinTemporaryChannel, S.CHANNEL_NAME)
+            end
+            S:RefreshMainUI()
+        end)
+        setPanel.checks[cd.key] = cb
+    end
+
+    local macroBox = setPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -220)
+    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -220)
+    macroBox:SetJustifyH("LEFT")
+    macroBox:SetText(
+        "|cfff5a623100% Blizzard TOS-Compliant Native Macros (Zero /run or /script):|r\n" ..
+        "|cff00ff00Toggle Host:|r  /snuggies toggle     |cff00ff00Ask in /s:|r  /snuggies ask\n" ..
+        "|cff00ff00Drop Bag & Host:|r  /use Cozy Sleeping Bag  (line 2: /snuggies down)\n" ..
+        "|cff00ff00Open Hub:|r  /snuggies   or   /snug   (or /he snuggies inside WOWEngine)"
+    )
+
+    f:Hide()
+    self.mainFrame = f
+    self:RefreshAllThemes()
+    return f
+end
+
+function S:RefreshMainUI()
+    local f = self:CreateMainFrame()
+    local db = self:EnsureDB()
+    local spec = self:GetThemeSpec()
+
+    -- Update top status strip
+    local hasFire, stacks, rem = self:ScanUnitBuffs("player")
+    local paused, pauseReason = self:IsAutoPaused()
+    local hostStr
+    if db.settings.hostEnabled then
+        if paused then
+            hostStr = "|cffffaa00PAUSED (" .. tostring(pauseReason) .. ")|r"
+        elseif time() <= (self.bagDownUntil or 0) then
+            hostStr = "|cff00ff00HOSTING (Bag Down " .. math.max(1, math.ceil((self.bagDownUntil - time()) / 60)) .. "m)|r"
+        elseif self:HasSleepingBagInBags() then
+            hostStr = "|cff00ff00READY (Bag Owned)|r"
+        else
+            hostStr = "|cffffaa00ON (Need Sleeping Bag or /snuggies down)|r"
+        end
+    else
+        hostStr = "|cffff5555OFF|r"
+    end
+    local fireStr = hasFire and "|cff00ff00Nearby|r" or "|cffaaaaaaNone|r"
+    local buffStr = (stacks > 0) and string.format("|cff10b981%d/3 (%dm)|r", stacks, math.floor((rem or 0) / 60)) or "|cffff5555None|r"
+    f.statusText:SetText("Host Mode: " .. hostStr .. "   |   Campfire: " .. fireStr .. "   |   Sleeping Bag Buff: " .. buffStr)
+
+    -- Show active tab panel
+    f.lbPanel:Hide()
+    f.graphPanel:Hide()
+    f.setPanel:Hide()
+
+    if self.activeTab == "Horde" or self.activeTab == "Alliance" or self.activeTab == "Combined" then
+        f.lbPanel:Show()
+        local leaders = self:GetSortedLeaders(self.activeTab)
+        local count = #leaders
+        f.lbPanel.emptyText:SetShown(count == 0)
+        for i = 1, 10 do
+            local row = f.lbPanel.rows[i]
+            local item = leaders[i]
+            if item then
+                row:Show()
+                local col = (i % 2 == 0) and spec.rowEven or spec.rowOdd
+                row.bg:SetColorTexture(col[1], col[2], col[3], col[4])
+                local facCol = (item.faction == "Horde") and "|cffff4444Horde|r" or "|cff4499ffAlliance|r"
+                local rankStr = (i == 1 and item.score > 0) and ("|cfff5a623[CROWN] " .. self:GetRankTitle(item.score) .. "|r") or self:GetRankTitle(item.score)
+                row.text:SetText(string.format(
+                    "%s%-2d|r  %-22s  %-17s  %-26s  %4d     %4d     %4d",
+                    (i == 1) and "|cfff5a623" or "|cffffffff",
+                    i,
+                    string.sub(item.name, 1, 22),
+                    facCol,
+                    rankStr,
+                    item.hosted,
+                    item.invitesSent,
+                    item.redirects
+                ))
+            else
+                row:Hide()
+            end
+        end
+    elseif self.activeTab == "Graph" then
+        f.graphPanel:Show()
+        local t = db.stats.totals
+        local hordeList = self:GetSortedLeaders("Horde")
+        local allyList = self:GetSortedLeaders("Alliance")
+        local hordeSum, allySum = 0, 0
+        for _, it in ipairs(hordeList) do hordeSum = hordeSum + it.hosted end
+        for _, it in ipairs(allyList) do allySum = allySum + it.hosted end
+        local totalSum = hordeSum + allySum
+
+        local topHorde = (hordeList[1] and hordeList[1].name) or "None yet"
+        local topAlly = (allyList[1] and allyList[1].name) or "None yet"
+
+        f.graphPanel.kpiText:SetText(string.format(
+            "Hosted: %s%d|r  |  Invites: %s%d|r  |  Redirects: %s%d|r  |  Refreshes: %s%d|r  |  Horde #1: |cffff4444%s|r  |  Alliance #1: |cff4499ff%s|r",
+            spec.accentHex, t.hosted or 0,
+            spec.accentHex, t.invitesSent or 0,
+            spec.accentHex, t.redirects or 0,
+            spec.accentHex, t.buffRefreshes or 0,
+            topHorde, topAlly
+        ))
+
+        local hordeFrac = (totalSum > 0) and (hordeSum / totalSum) or 0.5
+        local barW = math.max(8, math.min(564, math.floor(572 * hordeFrac)))
+        f.graphPanel.facHordeBar:SetWidth(barW)
+        f.graphPanel.facPctText:SetText(string.format("Horde %d (%.0f%%)  vs  Alliance %d (%.0f%%)", hordeSum, hordeFrac * 100, allySum, (1 - hordeFrac) * 100))
+
+        local bucketVals = {}
+        local maxVal = 1
+        for bIdx = 1, 12 do
+            local h1 = tostring((bIdx - 1) * 2)
+            local h2 = tostring(((bIdx - 1) * 2) + 1)
+            local v = (tonumber(db.stats.hourly[h1]) or 0) + (tonumber(db.stats.hourly[h2]) or 0)
+            bucketVals[bIdx] = v
+            if v > maxVal then maxVal = v end
+        end
+        for bIdx = 1, 12 do
+            local bar = f.graphPanel.bars[bIdx]
+            local v = bucketVals[bIdx]
+            local h = (v > 0) and math.max(6, math.floor((v / maxVal) * bar.maxH)) or 3
+            bar.fill:SetHeight(h)
+            bar.val:SetText(tostring(v))
+        end
+    elseif self.activeTab == "Settings" then
+        f.setPanel:Show()
+        for key, cb in pairs(f.setPanel.checks) do
+            cb:SetChecked(db.settings[key] and true or false)
+        end
+    end
+end
+
+function S:ToggleMainUI()
+    local f = self:CreateMainFrame()
+    if f:IsShown() then
+        f:Hide()
+    else
+        self:RefreshMainUI()
+        f:Show()
+    end
+end
+
+-- ============================================================
+-- Slash Commands & Addon Compartment Handler
+-- ============================================================
+
+function S:HandleSlash(msg)
+    local cmd = string.lower(Trim(msg or ""))
+    if cmd == "" or cmd == "ui" or cmd == "show" or cmd == "leaderboard" or cmd == "graph" then
+        if cmd == "graph" then self.activeTab = "Graph" end
+        self:ToggleMainUI()
+    elseif cmd == "toggle" then
+        self:ToggleHostMode()
+    elseif cmd == "on" or cmd == "enable" then
+        self:ToggleHostMode(true)
+    elseif cmd == "off" or cmd == "disable" then
+        self:ToggleHostMode(false)
+    elseif cmd == "ask" or cmd == "lf" then
+        self:SayLookingForSnuggies()
+    elseif cmd == "down" or cmd == "bag" then
+        self:ArmBagDown(5)
+    elseif cmd == "demo" or cmd == "toast" then
+        self:ShowRefreshToast(true)
+    elseif cmd == "theme" then
+        local db = self:EnsureDB()
+        if self.wowEngineNS and self.wowEngineNS.Theme and self.wowEngineNS.Theme.Toggle then
+            pcall(self.wowEngineNS.Theme.Toggle, self.wowEngineNS.Theme)
+        else
+            db.settings.theme = (db.settings.theme == "wow") and "default" or "wow"
+            self:RefreshAllThemes()
+            self:Print("Theme set to: |cfff5a623" .. self:GetThemeSpec().label .. "|r")
+        end
+    elseif cmd == "status" then
+        local db = self:EnsureDB()
+        local hasFire, stacks, rem = self:ScanUnitBuffs("player")
+        local hTop = self:GetSortedLeaders("Horde")[1]
+        local aTop = self:GetSortedLeaders("Alliance")[1]
+        self:Print(string.format(
+            "Host: %s | Campfire: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
+            db.settings.hostEnabled and "ON" or "OFF",
+            hasFire and "Yes" or "No",
+            stacks,
+            math.floor((rem or 0) / 60),
+            (hTop and hTop.name) or "None",
+            (aTop and aTop.name) or "None"
+        ))
+    else
+        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623toggle / on / off|r, |cfff5a623ask|r (/s), |cfff5a623down|r (5m host), |cfff5a623status|r, |cfff5a623theme|r, |cfff5a623demo|r")
+    end
+end
+
+SLASH_SNUGGIES1 = "/snuggies"
+SLASH_SNUGGIES2 = "/snug"
+SlashCmdList["SNUGGIES"] = function(msg)
+    pcall(S.HandleSlash, S, msg)
+end
+
+function Snuggies_OnAddonCompartmentClick()
+    pcall(S.ToggleMainUI, S)
+end
+
+-- ============================================================
+-- Event Wiring
+-- ============================================================
+
+local evFrame = CreateFrame("Frame")
+evFrame:RegisterEvent("PLAYER_LOGIN")
+evFrame:RegisterEvent("CHAT_MSG_SAY")
+evFrame:RegisterEvent("CHAT_MSG_YELL")
+evFrame:RegisterEvent("CHAT_MSG_WHISPER")
+evFrame:RegisterEvent("CHAT_MSG_ADDON")
+evFrame:RegisterEvent("UNIT_AURA")
+evFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+evFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
+
+evFrame:SetScript("OnEvent", function(_, event, ...)
+    if event == "PLAYER_LOGIN" then
+        S:EnsureDB()
+        if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+            pcall(C_ChatInfo.RegisterAddonMessagePrefix, S.PREFIX)
+        end
+        if type(NS) == "table" and NS.Theme then
+            S:AttachWOWEngine(NS)
+        end
+        if S.db.settings.channelSync and type(JoinTemporaryChannel) == "function" then
+            pcall(JoinTemporaryChannel, S.CHANNEL_NAME)
+        end
+        S:EvaluatePlayerBuffs()
+        if C_Timer and C_Timer.After then
+            C_Timer.After(5, function() S:BroadcastSelfStats() end)
+        end
+    elseif event == "CHAT_MSG_SAY" or event == "CHAT_MSG_YELL" or event == "CHAT_MSG_WHISPER" then
+        local msg, sender = ...
+        pcall(S.HandleChatMessage, S, event, msg, sender)
+    elseif event == "CHAT_MSG_ADDON" then
+        local prefix, message, channel, sender = ...
+        pcall(S.HandleAddonMessage, S, prefix, message, channel, sender)
+    elseif event == "UNIT_AURA" then
+        local unit = ...
+        if unit == "player" then
+            pcall(S.EvaluatePlayerBuffs, S)
+        end
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        local unit, _, spellID = ...
+        if unit == "player" then
+            local spellName = ""
+            if C_Spell and C_Spell.GetSpellName and spellID then
+                local ok, n = pcall(C_Spell.GetSpellName, spellID)
+                if ok and type(n) == "string" then spellName = n end
+            elseif type(GetSpellInfo) == "function" and spellID then
+                local ok, n = pcall(GetSpellInfo, spellID)
+                if ok and type(n) == "string" then spellName = n end
+            end
+            local low = string.lower(spellName or "")
+            if low:find("sleeping bag", 1, true) then
+                local db = S:EnsureDB()
+                if db.settings.autoArmOnBagCast then
+                    S:ArmBagDown(5)
+                end
+            end
+        end
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        if C_Timer and C_Timer.After then
+            C_Timer.After(2, function() S:BroadcastSelfStats() end)
+        end
+    end
+end)

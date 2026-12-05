@@ -59,6 +59,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he version|r [on|off] - Show loaded TOC version or toggle login/reload chat status line")
     NS:Print("|cffffd100/he wave|r (or |cffffd100/he questie|r) - Open Questie Checklist & Wave Gate Sync")
     NS:Print("|cffffd100/he sleep|r [on|off|pin|status] - Lv20+ Sleeping Bag Tracker & navigation (auto-hides when owned)")
+    NS:Print("|cffffd100/he snuggies|r [toggle|on|off|ask|down|status|demo] - Open Snuggies Camp Invite & Horde/Alliance Leaderboard Hub")
     NS:Print("|cffffd100/he exclusions|r - Open Per-Character Custom Item Exclusions editor (also in Step 4)")
     NS:Print("|cffffd100/he scrolls|r - Configure Comprehension Scroll routing (chosen Mage or Bank Alt)")
     NS:Print("|cffffd100/he rep|r - Configure Per-Character BoE Reputation Generator item routing")
@@ -210,6 +211,12 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "sleep" or cmd == "sleepingbag" or cmd == "sleepbag" then
             if NS.WaveTracker and NS.WaveTracker.HandleSleepingBagSlash then
                 NS.WaveTracker:HandleSleepingBagSlash(rest)
+            end
+        elseif cmd == "snuggies" or cmd == "snug" then
+            if NS.Snuggies and NS.Snuggies.HandleSlash then
+                NS.Snuggies:HandleSlash(rest)
+            elseif _G.Snuggies and _G.Snuggies.HandleSlash then
+                _G.Snuggies:HandleSlash(rest)
             end
         elseif cmd == "mode" then
             if WOWEngineDB.multiAltMode == "roundrobin" then
@@ -1916,6 +1923,13 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             end },
             { label = "Wave Setup Wizard",      fn = function() if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end end },
             { label = "Sleeping Bag (Lv20+)",   fn = function() if NS.WaveTracker and NS.WaveTracker.HandleSleepingBagSlash then NS.WaveTracker:HandleSleepingBagSlash("") end end },
+            { label = "Snuggies Hub",           fn = function()
+                if NS.Snuggies and NS.Snuggies.ToggleMainUI then
+                    NS.Snuggies:ToggleMainUI()
+                elseif _G.Snuggies and _G.Snuggies.ToggleMainUI then
+                    _G.Snuggies:ToggleMainUI()
+                end
+            end },
             { label = "Stat Caps & Targets",    fn = function() if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end end },
             { label = "Manage Wave Alts",       fn = function() if NS.WaveTracker and NS.WaveTracker.OpenManageAltsPopup then NS.WaveTracker:OpenManageAltsPopup() end end },
             { label = "Stage Mail / Sort Bags", fn = function()

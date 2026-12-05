@@ -2,9 +2,9 @@
 ## Title: |cff00aeffWOWEngine [WoW Forever - IllusoryBias]|r
 ## Notes: Built exclusively for World of Warcraft: Forever (Interface 16001). Unified Horde & Alliance suite (Blizzard TOS-compliant mail & bag upgrade routing, dynamic professions, wave sync, talent & stat guidance). Requires Altoholic, Mastercraft, Questie & Auctionator for optimal functionality. By IllusoryBias.
 ## Author: IllusoryBias
-## Version: 1.60.20
+## Version: 1.60.21-beta.1
 ## SavedVariables: WOWEngineDB
-## OptionalDeps: Questie, Altoholic, DataStore, DataStore_Characters, DataStore_Crafts, Mastercraft, Auctionator
+## OptionalDeps: Questie, Altoholic, DataStore, DataStore_Characters, DataStore_Crafts, Mastercraft, Auctionator, Snuggies
 ## AddonCompartmentFunc: WOWEngine_OnAddonCompartmentClick
 ## X-Curse-Project-ID: 1834847
 ## IconTexture: Interface\AddOns\WOWEngine\Media\IB-CFR-ROUND
@@ -33,4 +33,5 @@ OnboardingUI.lua
 PlanBuilder.lua
 BugReporter.lua
 SettingsPanel.lua
+Snuggies.lua
 UI.lua
