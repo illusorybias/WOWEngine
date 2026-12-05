@@ -700,6 +700,20 @@ function S:EnsureToastFrame()
     primaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
     f.primaryBtn = primaryBtn
 
+    -- SecureActionButtonTemplate for open-world /say (100% Blizzard hardware-event compliant, zero ADDON_ACTION_BLOCKED)
+    local securePrimaryBtn = CreateFrame("Button", "SnuggiesToastSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
+    securePrimaryBtn:SetSize(210, 24)
+    securePrimaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
+    securePrimaryBtn:RegisterForClicks("LeftButtonUp")
+    securePrimaryBtn:SetAttribute("type", "macro")
+    securePrimaryBtn:SetScript("PostClick", function()
+        if not (InCombatLockdown and InCombatLockdown()) then
+            f:Hide()
+        end
+    end)
+    securePrimaryBtn:Hide()
+    f.securePrimaryBtn = securePrimaryBtn
+
     local secondaryBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     secondaryBtn:SetSize(124, 24)
     secondaryBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
@@ -710,23 +724,38 @@ function S:EnsureToastFrame()
     return f
 end
 
-function S:ShowToast(titleText, bodyText, primaryLabel, primaryFn, secondaryLabel, secondaryFn)
+function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondaryLabel, secondaryFn)
+    if InCombatLockdown and InCombatLockdown() then return end
     local f = self:EnsureToastFrame()
     self:ApplyBackdrop(f, "window")
     f.titleText:SetText(titleText or "|cfff5a623Snuggies Alert|r")
     f.bodyText:SetText(bodyText or "")
 
-    f.primaryBtn:SetText(primaryLabel or "OK")
-    f.primaryBtn:SetScript("OnClick", function()
-        f:Hide()
-        if type(primaryFn) == "function" then
-            pcall(primaryFn)
-        end
-    end)
+    if type(primaryAction) == "string" and primaryAction ~= "" then
+        f.primaryBtn:Hide()
+        f.securePrimaryBtn:SetText(primaryLabel or "OK")
+        f.securePrimaryBtn:SetAttribute("type", "macro")
+        f.securePrimaryBtn:SetAttribute("macrotext", primaryAction)
+        f.securePrimaryBtn:Show()
+    else
+        f.securePrimaryBtn:Hide()
+        f.primaryBtn:SetText(primaryLabel or "OK")
+        f.primaryBtn:SetScript("OnClick", function()
+            if not (InCombatLockdown and InCombatLockdown()) then
+                f:Hide()
+            end
+            if type(primaryAction) == "function" then
+                pcall(primaryAction)
+            end
+        end)
+        f.primaryBtn:Show()
+    end
 
     f.secondaryBtn:SetText(secondaryLabel or "Snooze 15m")
     f.secondaryBtn:SetScript("OnClick", function()
-        f:Hide()
+        if not (InCombatLockdown and InCombatLockdown()) then
+            f:Hide()
+        end
         if type(secondaryFn) == "function" then
             pcall(secondaryFn)
         else
@@ -752,9 +781,7 @@ function S:ShowRefreshToast(forceDemo)
         "|cfff5a623Snuggies Refresh Check!|r",
         line,
         "Ask for Snuggies (/s)",
-        function()
-            S:SayLookingForSnuggies()
-        end,
+        "/say Looking for a snuggies invite!",
         "Snooze 15m",
         function()
             S.snoozeUntil = time() + 900
@@ -763,23 +790,20 @@ function S:ShowRefreshToast(forceDemo)
     )
 end
 
--- Hardware-event triggered /s helper (called ONLY from slash macro or button click)
+-- Open-world Blizzard API blocks addon SendChatMessage(..., "SAY") outside instances;
+-- route /snuggies ask safely to the 1-click SecureActionButtonTemplate toast when outdoors.
 function S:SayLookingForSnuggies()
-    if type(SendChatMessage) == "function" then
+    local inInst = false
+    if IsInInstance then
+        local ok, res = pcall(IsInInstance)
+        if ok and res then inInst = true end
+    end
+    if inInst and type(SendChatMessage) == "function" then
         pcall(SendChatMessage, "Looking for a snuggies invite!", "SAY")
+        return
     end
-end
-
-function S:SayJoinMeForSnuggies()
-    if type(SendChatMessage) == "function" then
-        pcall(SendChatMessage, "Join me for some snuggies!!!", "SAY")
-    end
-end
-
-function S:SayAskForSnuggiesHint()
-    if type(SendChatMessage) == "function" then
-        pcall(SendChatMessage, "Ask for snuggies if you want an invite!", "SAY")
-    end
+    self:ShowRefreshToast(true)
+    self:Print("Click |cfff5a623'Ask for Snuggies (/s)'|r on the toast (or use a native macro: |cff00ff00/s Looking for a snuggies invite!|r).")
 end
 
 -- ============================================================
@@ -841,9 +865,7 @@ function S:InvitePlayerForSnuggies(senderFull, senderShort)
             "|cff00ff00Snuggies Invite Sent!|r",
             "Invited " .. senderShort .. " and whispered welcome. Click below to shout it in /s too!",
             "Say 'Join me for some snuggies!!!'",
-            function()
-                S:SayJoinMeForSnuggies()
-            end,
+            "/say Join me for some snuggies!!!",
             "Dismiss",
             function() end
         )
@@ -894,9 +916,7 @@ function S:HandleChatMessage(event, msg, sender)
                 "|cfff5a623Sleeping Bag Request Spotted|r",
                 senderShort .. " asked for a sleeping bag without saying 'snuggies'! Whisper sent -- click below to reply in /s too.",
                 "Say 'Ask for snuggies...'",
-                function()
-                    S:SayAskForSnuggiesHint()
-                end,
+                "/say Ask for snuggies if you want an invite!",
                 "Dismiss",
                 function() end
             )
@@ -1034,7 +1054,7 @@ function S:CreateMainFrame()
     local btnDefs = {
         { label = "Toggle Host",  w = 104, fn = function() S:ToggleHostMode() end },
         { label = "Bag Down 5m",  w = 104, fn = function() S:ArmBagDown(5) end },
-        { label = "Ask (/s)",     w = 88,  fn = function() S:SayLookingForSnuggies() end },
+        { label = "Ask (/s)",     w = 88,  secureMacro = "/say Looking for a snuggies invite!" },
         { label = "Test Toast",   w = 94,  fn = function() S:ShowRefreshToast(true) end },
         { label = "Sync Peers",   w = 94,  fn = function()
             S:BroadcastSelfStats()
@@ -1063,11 +1083,19 @@ function S:CreateMainFrame()
     }
     local bx = 16
     for _, bd in ipairs(btnDefs) do
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local b
+        if bd.secureMacro then
+            b = CreateFrame("Button", "SnuggiesHubAskSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
+            b:RegisterForClicks("LeftButtonUp")
+            b:SetAttribute("type", "macro")
+            b:SetAttribute("macrotext", bd.secureMacro)
+        else
+            b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+            b:SetScript("OnClick", bd.fn)
+        end
         b:SetSize(bd.w, 22)
         b:SetPoint("TOPLEFT", f, "TOPLEFT", bx, -74)
         b:SetText(bd.label)
-        b:SetScript("OnClick", bd.fn)
         bx = bx + bd.w + 6
     end
 
@@ -1239,7 +1267,7 @@ function S:CreateMainFrame()
     macroBox:SetJustifyH("LEFT")
     macroBox:SetText(
         "|cfff5a623100% Blizzard TOS-Compliant Native Macros (Zero /run or /script):|r\n" ..
-        "|cff00ff00Toggle Host:|r  /snuggies toggle     |cff00ff00Ask in /s:|r  /snuggies ask\n" ..
+        "|cff00ff00Toggle Host:|r  /snuggies toggle     |cff00ff00Ask in /s:|r  /s Looking for a snuggies invite!\n" ..
         "|cff00ff00Drop Bag & Host:|r  /use Cozy Sleeping Bag  (line 2: /snuggies down)\n" ..
         "|cff00ff00Open Hub:|r  /snuggies   or   /snug   (or /he snuggies inside WOWEngine)"
     )

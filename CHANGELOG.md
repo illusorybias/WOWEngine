@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.21-beta.2 (Beta Release — Snuggies Toast /s Fix, ERR-034)
+
+- Fixed `ADDON_ACTION_BLOCKED` on the embedded Snuggies toast `"Ask for Snuggies (/s)"`, host `/s` shout buttons, and Main Hub `Ask (/s)` button by upgrading open-world `/say` controls to `SecureActionButtonTemplate` with pure native `/say` `macrotext` and `InCombatLockdown()` guards (byte-identical with standalone `Snuggies v1.0.0-beta.2`).
+
 ## 1.60.21-beta.1 (Beta Release)
 
 - Target: World of Warcraft: Forever (`1.60.1` / `Interface 16001`) exclusively.
