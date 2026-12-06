@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.21-beta.11 (Beta Release — Snuggies v1.0.0-beta.8 Parity: FU-062 Keep Toast Open Across /say Clicks)
+
+- **Snuggies Keep Toast Open & Smart Auto-Dismiss (`FU-062`)**: Synced byte-identical `Snuggies v1.0.0-beta.8` (`Snuggies.lua`) removing the 50ms `PostClick` auto-hide on `SnuggiesToastSecureBtn` so the toast stays open across repeated `/say` clicks with subtle `(Sent #1)` / `(Sent #2)` feedback, plus smart `GROUP_ROSTER_UPDATE` auto-dismiss when covered / in-bag / joined party / party hits 5/5 and live `(N/5)` count on Host Invite toasts.
+
 ## 1.60.21-beta.10 (Beta Release — Sleeping Bag Tracker Lv14+ Activation Threshold)
 
 - **Sleeping Bag Tracker Lv14+ Threshold**: Lowered `WT.SLEEPING_BAG_MIN_LEVEL` from `20` to `14` in `WaveTracker.lua` (matching the verified WoW: Forever 1.60.1 Cozy Sleeping Bag quest chain unlock level) and updated Sleeping Bag Tracker labels across `WaveTracker.lua`, `UI.lua` (`/he sleep [on|off|pin|status|debug]` and minimap menu), and `SettingsPanel.lua` (preserving existing per-character SavedVariables preferences and Wave 1 Lv20 gates).

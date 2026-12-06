@@ -30,7 +30,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.0-beta.7"
+S.VERSION = "1.0.0-beta.8"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -49,6 +49,7 @@ S._lastBagPlacedAt = 0
 S._lastBagCooldownStart = 0
 S._cachedBagSpellID = nil
 S._cachedBagSpellName = nil
+S._wasInGroup = false
 S.redirectCooldowns = {}
 S.claimedRequests = {}
 S.pendingInvites = {}
@@ -872,7 +873,8 @@ function S:EnsureToastFrame()
 
     -- SecureActionButtonTemplate for open-world /say (100% Blizzard hardware-event compliant, zero ADDON_ACTION_BLOCKED)
     -- Register both AnyDown & AnyUp + useOnKeyDown=false and NEVER call SetScript("OnClick", ...) on this button.
-    -- Hide on release via HookScript("PostClick") after a tiny delay so RunMacroText always finishes cleanly.
+    -- FU-062: Keep the toast open after clicking /s so the player can re-click if no one invites right away;
+    -- show non-intrusive "(Sent #N)" feedback on release via HookScript("PostClick") without hiding the frame.
     local securePrimaryBtn = CreateFrame("Button", "SnuggiesToastSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
     securePrimaryBtn:SetSize(210, 24)
     securePrimaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
@@ -881,17 +883,10 @@ function S:EnsureToastFrame()
     securePrimaryBtn:SetAttribute("type", "macro")
     securePrimaryBtn:SetAttribute("type1", "macro")
     securePrimaryBtn:HookScript("PostClick", function(_, _, down)
-        if not down then
-            local function hideLater()
-                if not (InCombatLockdown and InCombatLockdown()) and f and f:IsShown() then
-                    f:Hide()
-                end
-            end
-            if C_Timer and C_Timer.After then
-                C_Timer.After(0.05, hideLater)
-            else
-                hideLater()
-            end
+        if not down and f and f.titleText then
+            f._sayClicks = (f._sayClicks or 0) + 1
+            local baseTitle = f._baseTitle or "|cfff5a623Snuggies Alert|r"
+            f.titleText:SetText(baseTitle .. " |cff10b981(Sent #" .. f._sayClicks .. ")|r")
         end
     end)
     securePrimaryBtn:Hide()
@@ -907,11 +902,23 @@ function S:EnsureToastFrame()
     return f
 end
 
+function S:HideToastIfKind(kind)
+    if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() then
+        if (not kind) or (self._toastKind == kind) then
+            if not (InCombatLockdown and InCombatLockdown()) then
+                self.toastFrame:Hide()
+            end
+        end
+    end
+end
+
 function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondaryLabel, secondaryFn)
     if InCombatLockdown and InCombatLockdown() then return end
     local f = self:EnsureToastFrame()
     self:ApplyBackdrop(f, "window")
-    f.titleText:SetText(titleText or "|cfff5a623Snuggies Alert|r")
+    f._baseTitle = titleText or "|cfff5a623Snuggies Alert|r"
+    f._sayClicks = 0
+    f.titleText:SetText(f._baseTitle)
     f.bodyText:SetText(bodyText or "")
 
     if type(primaryAction) == "string" and primaryAction ~= "" then
@@ -1389,6 +1396,7 @@ function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
     -- 3. Optional 1-click /s shout button so host can say it in /s cleanly via hardware click
     local db = self:EnsureDB()
     if db.settings.hostSayButtonToast then
+        self._toastKind = "host"
         self:ShowToast(
             "|cff00ff00Snuggies Invite Sent!|r",
             "Invited " .. senderShort .. " and whispered welcome. Click below to shout it in /s too!",
@@ -1458,6 +1466,7 @@ function S:HandleChatMessage(event, msg, sender)
             self:Print("Playfully nudged |cffffd100" .. senderShort .. "|r to ask for Snuggies! (" .. tostring(reason) .. ")")
 
             if db.settings.hostSayButtonToast then
+                self._toastKind = "host"
                 self:ShowToast(
                     "|cfff5a623Sleeping Bag Request Spotted|r",
                     senderShort .. " asked for a camp/bag invite without saying 'snuggies'! Whisper sent -- click below to reply in /s too.",
@@ -1527,12 +1536,13 @@ function S:EvaluatePlayerBuffs()
     local needsRefreshByDuration = (stacks >= 3) and (not hasBonusXP) and (rem > 0 and rem < warnSecs)
     local isFullyCovered = (stacks >= 3) and (not needsRefreshByDuration)
 
+    -- Auto-dismiss Host Invite toast if party is now full (5/5) or player is no longer eligible to invite
+    if not self:HasOpenPartySlot() then
+        self:HideToastIfKind("host")
+    end
+
     if isFullyCovered then
-        if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "refresh" then
-            if not (InCombatLockdown and InCombatLockdown()) then
-                self.toastFrame:Hide()
-            end
-        end
+        self:HideToastIfKind("refresh")
         if db.settings.turnoverToast and not self.turnoverNotified and IsInGroup and IsInGroup() and not (UnitIsGroupLeader and UnitIsGroupLeader("player")) and not self:IsAutoPaused() then
             self.turnoverNotified = true
             self._toastKind = "turnover"
@@ -1556,17 +1566,17 @@ function S:EvaluatePlayerBuffs()
         self.turnoverNotified = false
     end
 
+    -- Entering a Cozy Sleeping Bag (solo or in group) means you're already refreshing -> dismiss Ask/Refresh toast
+    if inBag then
+        self:HideToastIfKind("refresh")
+    end
+
     -- In a group and already in a sleeping bag / campfire:
     --   * Group leader with open spots -> Host Invite toast
     --   * Non-leader inside sleeping bag -> stay quiet (already refreshing)
     --   * Non-leader NOT inside sleeping bag with expiring 3/3 stacks -> fall through to refresh toast!
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
     if inParty and (inBag or hasCampfire) then
-        if inBag and self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "refresh" then
-            if not (InCombatLockdown and InCombatLockdown()) then
-                self.toastFrame:Hide()
-            end
-        end
         if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused() then
             self:ShowHostInviteToast(false)
             return
@@ -2136,6 +2146,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         if S.db.settings.channelSync and type(JoinTemporaryChannel) == "function" then
             pcall(JoinTemporaryChannel, S.CHANNEL_NAME)
         end
+        S._wasInGroup = (IsInGroup and IsInGroup()) and true or false
         S:GetSleepingBagItemSpell()
         S:EvaluatePlayerBuffs()
         -- Periodic 15s buff-duration check so 3/3 Well-Rested ticking below 60m (no Bonus XP) triggers reliably even without UNIT_AURA
@@ -2192,6 +2203,28 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "BAG_UPDATE_COOLDOWN" then
         pcall(S.CheckSleepingBagCooldown, S)
     elseif event == "GROUP_ROSTER_UPDATE" then
+        local nowInGroup = (IsInGroup and IsInGroup()) and true or false
+        -- Joining a party cleanly dismisses any open Ask/Refresh toast
+        if nowInGroup and not S._wasInGroup then
+            S:HideToastIfKind("refresh")
+        end
+        S._wasInGroup = nowInGroup
+        -- Party hitting 5/5 (or entering raid / losing leader) cleanly dismisses Host Invite toast
+        if not S:HasOpenPartySlot() then
+            S:HideToastIfKind("host")
+        elseif S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown() and S._toastKind == "host" then
+            local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+            local partySize = (count == 0) and 1 or count
+            S.toastFrame._baseTitle = "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r"
+            local suffix = (S.toastFrame._sayClicks and S.toastFrame._sayClicks > 0)
+                and (" |cff10b981(Sent #" .. S.toastFrame._sayClicks .. ")|r") or ""
+            if S.toastFrame.titleText then
+                S.toastFrame.titleText:SetText(S.toastFrame._baseTitle .. suffix)
+            end
+        end
+        if not (InCombatLockdown and InCombatLockdown()) then
+            pcall(S.EvaluatePlayerBuffs, S)
+        end
         if C_Timer and C_Timer.After then
             C_Timer.After(2, function() S:BroadcastSelfStats() end)
         end
