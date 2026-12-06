@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.60.21-beta.9 (Beta Release — ERR-040 Sleeping Bag Tracker Live Quest-Log & Auto-Advance Fix)
+
+- **Sleeping Bag Tracker Active Quest-Log & Transitive Step Completion (`ERR-040`)**: Added `C.IsQuestActive(questID)` in `Compat.lua` (`C_QuestLog.IsOnQuest`, `GetQuestLogIndexByID`, `GetLogIndexForQuestID`, and quest-log loop fallback) and updated `SyncSleepingBagProgress` in `WaveTracker.lua` so Steps 1–5 immediately mark complete live when accepted in the quest log, turned in, or transitively superseded by a later step (while keeping active-only progress live so abandoning a quest reverts cleanly), and Step 6 (`79976`) completes only on turn-in or Cozy Sleeping Bag (`211527`) ownership with an explicit `[IN LOG]` turn-in cue.
+- **Missing Quest Events, Turn-In Race & Sticky Browse Fixes**: Registered `QUEST_ACCEPTED`, `QUEST_REMOVED`, and `QUEST_WATCH_UPDATE` (checking both `(arg2)` and `(arg1)` plus active scan), added `OnSleepingBagQuestTurnedIn()` to immediately stamp completed steps + run `0.5s`/`1.5s` verification checks without being swallowed by debounced `QUEST_LOG_UPDATE`, and cleared sticky `sleepingBagManualBrowse` whenever `doneCount > prevDone`.
+- **Verified WoW: Forever 1.60.1 Coordinates & `/he sleep debug`**: Updated Barrens (`46.4, 73.9`), Westfall (`37.4, 50.7` + `Nailed Plank`), Stonetalon (`40.8, 52.6` / `39.6, 49.8`), Loch Modan (`Carved Figurine`, `49.4, 12.9`), and Arathi (`Messenger Bag` `22.5, 24.1` -> `Hastily Rolled-Up Satchel` `22.5, 24.2`), and added `/he sleep debug` (pure Lua diagnostic).
+
 ## 1.60.21-beta.8 (Beta Release — FU-058 Completed Quest DEL? Badge & QuestieDB Forever Bridge Fix)
 
 - **Completed Quest Item `DEL?` Badge & QuestieDB Bridge Fix (`FU-058`)**: Fixed `BagRouter.lua` so WoW: Forever 1.60.1 (`Interface 16001`) resolves `QuestieDB` via `QuestieLoader:ImportModule("QuestieDB")` and `LibQuestieDB` / `ItemDB` / `QuestDB` (instead of dead `_G.QuestieDB`), handles table & tuple `GetContainerItemQuestInfo` returns, treats `bindType == 4` (`LE_ITEM_BIND_QUEST`) quest items safely while still blocking unbound tradeable turn-ins (`bindType == 0`, e.g., Small Furry Paw `5134`) and equipable items, filters opposite-faction/class variants via `QuestiePlayer` / 64-bit-safe Skyborne masks, blocks repeatable/daily/weekly/monthly quests, and respects `exclusiveTo` mutual-exclusion pairs.

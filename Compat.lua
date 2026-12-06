@@ -254,6 +254,51 @@ function C.IsQuestFlaggedCompleted(questID)
     return false
 end
 
+function C.IsQuestActive(questID)
+    local qid = tonumber(questID)
+    if not qid or qid <= 0 then return false end
+    if C_QuestLog and type(C_QuestLog.IsOnQuest) == "function" then
+        local ok, onQ = pcall(C_QuestLog.IsOnQuest, qid)
+        if ok and onQ == true then return true end
+    end
+    if type(GetQuestLogIndexByID) == "function" then
+        local ok, idx = pcall(GetQuestLogIndexByID, qid)
+        if ok and tonumber(idx) and tonumber(idx) > 0 then return true end
+    end
+    if C_QuestLog and type(C_QuestLog.GetLogIndexForQuestID) == "function" then
+        local ok, idx = pcall(C_QuestLog.GetLogIndexForQuestID, qid)
+        if ok and tonumber(idx) and tonumber(idx) > 0 then return true end
+    end
+    local numEntries = 0
+    if type(GetNumQuestLogEntries) == "function" then
+        local ok, n = pcall(GetNumQuestLogEntries)
+        if ok and type(n) == "number" then numEntries = n end
+    elseif C_QuestLog and type(C_QuestLog.GetNumQuestLogEntries) == "function" then
+        local ok, n = pcall(C_QuestLog.GetNumQuestLogEntries)
+        if ok and type(n) == "number" then numEntries = n end
+    end
+    for i = 1, numEntries do
+        local isHeader, entryQid = false, nil
+        if type(GetQuestLogTitle) == "function" then
+            local ok, _, _, _, header, _, _, _, foundID = pcall(GetQuestLogTitle, i)
+            if ok then
+                isHeader = header and true or false
+                entryQid = tonumber(foundID)
+            end
+        elseif C_QuestLog and type(C_QuestLog.GetInfo) == "function" then
+            local ok, info = pcall(C_QuestLog.GetInfo, i)
+            if ok and type(info) == "table" then
+                isHeader = info.isHeader and true or false
+                entryQid = tonumber(info.questID)
+            end
+        end
+        if not isHeader and entryQid == qid then
+            return true
+        end
+    end
+    return false
+end
+
 function C.GetItemCountSafe(itemID, includeBank)
     local id = tonumber(itemID)
     if not id or id <= 0 then return 0 end
