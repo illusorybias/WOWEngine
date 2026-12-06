@@ -198,6 +198,20 @@ function OB:HideOtherStep4Popups(keepFrame)
     end
 end
 
+local function SafeClearCursorDeferred()
+    if type(ClearCursor) ~= "function" then return end
+    if type(CursorHasItem) ~= "function" or CursorHasItem() then
+        pcall(ClearCursor)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function()
+            if type(CursorHasItem) == "function" and CursorHasItem() and type(ClearCursor) == "function" then
+                pcall(ClearCursor)
+            end
+        end)
+    end
+end
+
 function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
     local targetFrame = nil
     local mode = nil
@@ -214,7 +228,10 @@ function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
         targetFrame = OB.customFrame
         mode = "custom"
     end
-    if not targetFrame or not targetFrame.editBox then return false end
+    if not targetFrame or not targetFrame.editBox then
+        if clearCursorAfter then SafeClearCursorDeferred() end
+        return false
+    end
 
     local name = nil
     if itemLink then
@@ -225,7 +242,10 @@ function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
         local fetched = C.GetItemInfo(itemID)
         name = C.ExtractItemName(fetched)
     end
-    if not name or name == "" then return false end
+    if not name or name == "" then
+        if clearCursorAfter then SafeClearCursorDeferred() end
+        return false
+    end
 
     targetFrame.editBox:SetText(name)
     targetFrame.editBox:HighlightText(0, 0)
@@ -250,8 +270,8 @@ function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
             targetFrame.statusHint:SetText("|cff00ff00Captured:|r |cffffd100" .. name .. "|r — click |cff00aeff+ Add|r (or press Enter) to save.")
         end
     end
-    if clearCursorAfter and ClearCursor then
-        ClearCursor()
+    if clearCursorAfter then
+        SafeClearCursorDeferred()
     end
     return true
 end
@@ -302,12 +322,13 @@ function OB:InstallItemClickHooks()
     end
 end
 
-function OB:OpenCustomAdditionsPopup()
+function OB:OpenCustomAdditionsPopup(targetCharName)
     OB:InstallItemClickHooks()
 
     if not OB.customFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local cf = CreateFrame("Frame", "WOWEngineCustomAdditionsFrame", UIParent, template)
+        cf:SetScript("OnHide", function() SafeClearCursorDeferred() end)
         cf:SetSize(455, 365)
         cf:SetPoint("CENTER", UIParent, "CENTER", 45, 10)
         cf:SetFrameStrata("DIALOG")
@@ -497,15 +518,36 @@ function OB:OpenCustomAdditionsPopup()
         OB.customFrame = cf
     end
 
-    -- Default selector to a non-self alt so testing from current character works immediately
+    -- P1: Pre-select explicitly requested character, Mailbox selected recipient, or Step 4 selected character!
     local list = NS.Roster:GetSortedVerifiedList()
     if #list > 0 then
-        local curEntry = list[OB.customAltIndex]
-        if (not curEntry) or C.IsCurrentPlayer(curEntry.name) then
+        local wantName = targetCharName
+        if (not wantName or wantName == "") and NS.MailRouter and type(NS.MailRouter.GetActiveSelectedRecipient) == "function" then
+            wantName = NS.MailRouter:GetActiveSelectedRecipient()
+        end
+        if (not wantName or wantName == "") and OB.frame and OB.frame:IsShown() and OB.currentStep == 4 then
+            local s4 = list[OB.step3CharIndex]
+            if s4 and s4.name then wantName = s4.name end
+        end
+        local matchedIdx = nil
+        if wantName and wantName ~= "" then
             for i, info in ipairs(list) do
-                if not C.IsCurrentPlayer(info.name) then
-                    OB.customAltIndex = i
+                if C.IsSameCharacter(info.name, wantName) then
+                    matchedIdx = i
                     break
+                end
+            end
+        end
+        if matchedIdx then
+            OB.customAltIndex = matchedIdx
+        else
+            local curEntry = list[OB.customAltIndex]
+            if (not curEntry) or C.IsCurrentPlayer(curEntry.name) then
+                for i, info in ipairs(list) do
+                    if not C.IsCurrentPlayer(info.name) then
+                        OB.customAltIndex = i
+                        break
+                    end
                 end
             end
         end
@@ -880,7 +922,8 @@ function OB:OpenComprehensionPopup()
     if not OB.compFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local cf = CreateFrame("Frame", "WOWEngineComprehensionFrame", UIParent, template)
-        cf:SetSize(506, 404)
+        cf:SetSize(514, 438)
+        cf:SetScript("OnHide", function() SafeClearCursorDeferred() end)
         cf:SetPoint("CENTER", UIParent, "CENTER", 45, 10)
         cf:SetFrameStrata("DIALOG")
         cf:SetFrameLevel(134)
@@ -956,9 +999,62 @@ function OB:OpenComprehensionPopup()
         mageNextBtn:SetPoint("LEFT", mageBtn, "RIGHT", 3, 0)
         cf.mageNextBtn = mageNextBtn
 
+        -- P1: Scroll Rule by Comprehension Level Row (y = -108)
+        local lvlLbl = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        lvlLbl:SetPoint("TOPLEFT", 14, -108)
+        lvlLbl:SetText("Comp Level:")
+
+        local lvlModeBtn = CreateActionButton(cf, 146, 22, "Level Rule: Off", function()
+            local curMode, curMax, curOver = NS.Roster:GetComprehensionLevelRule()
+            local nextMode = (curMode == "off" and "auto") or (curMode == "auto" and "threshold") or "off"
+            NS.Roster:SetComprehensionLevelRule(nextMode, curMax, curOver)
+            OB:RefreshComprehensionPopup()
+            OB:RefreshCurrentStep()
+        end)
+        lvlModeBtn:SetPoint("LEFT", lvlLbl, "RIGHT", 8, 0)
+        cf.lvlModeBtn = lvlModeBtn
+
+        local lvlDecBtn = CreateActionButton(cf, 22, 22, "-", function()
+            local curMode, curMax, curOver = NS.Roster:GetComprehensionLevelRule()
+            NS.Roster:SetComprehensionLevelRule(curMode, math.max(25, (curMax or 150) - 25), curOver)
+            OB:RefreshComprehensionPopup()
+            OB:RefreshCurrentStep()
+        end)
+        lvlDecBtn:SetPoint("LEFT", lvlModeBtn, "RIGHT", 6, 0)
+        cf.lvlDecBtn = lvlDecBtn
+
+        local lvlValBtn = CreateActionButton(cf, 68, 22, "<= 150", function()
+            local curMode, curMax, curOver = NS.Roster:GetComprehensionLevelRule()
+            local nextVal = ((curMax or 150) >= 300) and 50 or ((curMax or 150) + 25)
+            NS.Roster:SetComprehensionLevelRule("threshold", nextVal, curOver)
+            OB:RefreshComprehensionPopup()
+            OB:RefreshCurrentStep()
+        end)
+        lvlValBtn:SetPoint("LEFT", lvlDecBtn, "RIGHT", 2, 0)
+        cf.lvlValBtn = lvlValBtn
+
+        local lvlIncBtn = CreateActionButton(cf, 22, 22, "+", function()
+            local curMode, curMax, curOver = NS.Roster:GetComprehensionLevelRule()
+            NS.Roster:SetComprehensionLevelRule(curMode, math.min(300, (curMax or 150) + 25), curOver)
+            OB:RefreshComprehensionPopup()
+            OB:RefreshCurrentStep()
+        end)
+        lvlIncBtn:SetPoint("LEFT", lvlValBtn, "RIGHT", 2, 0)
+        cf.lvlIncBtn = lvlIncBtn
+
+        local overflowBtn = CreateActionButton(cf, 126, 22, "High: Bank Alt", function()
+            local curMode, curMax, curOver = NS.Roster:GetComprehensionLevelRule()
+            local nextOver = (curOver == "bankalt") and "keep" or "bankalt"
+            NS.Roster:SetComprehensionLevelRule(curMode, curMax, nextOver)
+            OB:RefreshComprehensionPopup()
+            OB:RefreshCurrentStep()
+        end)
+        overflowBtn:SetPoint("LEFT", lvlIncBtn, "RIGHT", 6, 0)
+        cf.overflowBtn = overflowBtn
+
         -- Per-Scroll Override Row
         local ovLbl = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        ovLbl:SetPoint("TOPLEFT", 14, -108)
+        ovLbl:SetPoint("TOPLEFT", 14, -140)
         ovLbl:SetText("Scroll Rule:")
 
         local editBox = CreateFrame("EditBox", "WOWEngineComprehensionScrollBox", cf, "InputBoxTemplate")
@@ -1019,19 +1115,19 @@ function OB:OpenComprehensionPopup()
         saveRuleBtn:SetPoint("LEFT", ruleModeBtn, "RIGHT", 6, 0)
 
         local statusHint = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        statusHint:SetPoint("TOPLEFT", 14, -136)
-        statusHint:SetWidth(454)
+        statusHint:SetPoint("TOPLEFT", 14, -168)
+        statusHint:SetWidth(476)
         statusHint:SetJustifyH("LEFT")
-        statusHint:SetText("|cffaaaaaaTip: Click, Shift-Click, or drag any scroll from your bags to add a per-scroll rule.|r")
+        statusHint:SetText("|cffaaaaaaTip: Set Comp Level to Auto (Mage >= Req) or Max <= Skill, or click/drag a scroll for a per-scroll rule.|r")
         cf.statusHint = statusHint
 
         local listHeader = cf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        listHeader:SetPoint("TOPLEFT", 14, -162)
-        listHeader:SetText("Per-Scroll Overrides (overrides Default Route):")
+        listHeader:SetPoint("TOPLEFT", 14, -194)
+        listHeader:SetText("Per-Scroll Overrides (overrides Default & Level Rule):")
 
         cf.entryRows = {}
         for i = 1, 7 do
-            local rowY = -184 - (i - 1) * 24
+            local rowY = -216 - (i - 1) * 24
             local rowTxt = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             rowTxt:SetPoint("TOPLEFT", 16, rowY - 3)
             rowTxt:SetWidth(382)
@@ -1121,14 +1217,41 @@ function OB:RefreshComprehensionPopup()
     if #mages > 0 then
         if OB.compMageIndex < 1 or OB.compMageIndex > #mages then OB.compMageIndex = 1 end
         local mName = mages[OB.compMageIndex].name
+        local mComp = (NS.Roster.GetCharacterComprehensionSkill) and NS.Roster:GetCharacterComprehensionSkill(mName) or 0
+        local compTag = (mComp > 0) and (" (" .. tostring(mComp) .. ")") or ""
         local tag = C.IsCurrentPlayer(mName) and " (You)" or ""
-        cf.mageBtn:SetText("|cff69ccf0" .. mName .. "|r" .. tag)
+        cf.mageBtn:SetText("|cff69ccf0" .. mName .. "|r" .. compTag .. tag)
         cf.magePrevBtn:Enable()
         cf.mageNextBtn:Enable()
     else
         cf.mageBtn:SetText("|cff888888No Verified Mage|r")
         cf.magePrevBtn:Disable()
         cf.mageNextBtn:Disable()
+    end
+
+    if cf.lvlModeBtn and NS.Roster and NS.Roster.GetComprehensionLevelRule then
+        local lvlMode, maxSkill, overflowMode = NS.Roster:GetComprehensionLevelRule()
+        if lvlMode == "auto" then
+            cf.lvlModeBtn:SetText("|cff00ff00Level: Auto (Mage>=Req)|r")
+        elseif lvlMode == "threshold" then
+            cf.lvlModeBtn:SetText("|cff69ccf0Level: Max Req <= X|r")
+        else
+            cf.lvlModeBtn:SetText("|cffaaaaaaLevel Rule: Off|r")
+        end
+        if cf.lvlValBtn then
+            cf.lvlValBtn:SetText("<= " .. tostring(maxSkill or 150))
+            if lvlMode == "threshold" then cf.lvlValBtn:Enable() else cf.lvlValBtn:Disable() end
+        end
+        if cf.lvlDecBtn then
+            if lvlMode == "threshold" then cf.lvlDecBtn:Enable() else cf.lvlDecBtn:Disable() end
+        end
+        if cf.lvlIncBtn then
+            if lvlMode == "threshold" then cf.lvlIncBtn:Enable() else cf.lvlIncBtn:Disable() end
+        end
+        if cf.overflowBtn then
+            cf.overflowBtn:SetText((overflowMode == "keep") and "|cffffd100High: Keep Self|r" or "|cfff5a623High: Bank Alt|r")
+            if lvlMode ~= "off" then cf.overflowBtn:Enable() else cf.overflowBtn:Disable() end
+        end
     end
 
     if OB.compRuleMode == "mage" then
@@ -2296,7 +2419,9 @@ function OB:BuildFrame()
     p3TrainBtn:SetPoint("LEFT", p3McBtn, "RIGHT", 6, 0)
 
     local p3CustomBtn = CreateActionButton(p3, 175, 22, "Custom Additions (0)...", function()
-        OB:OpenCustomAdditionsPopup()
+        local list = NS.Roster:GetSortedVerifiedList()
+        local info = list[OB.step3CharIndex]
+        OB:OpenCustomAdditionsPopup(info and info.name or nil)
     end)
     p3CustomBtn:SetPoint("BOTTOMRIGHT", -14, 10)
     p3.customBtn = p3CustomBtn
@@ -3145,13 +3270,21 @@ function OB:Show(stepNum)
         OB.currentStep = stepNum
     end
     NS.Roster:ScanAll(true)
-    -- Default Step 2 & Step 3 character selectors to the currently logged-in character
+    -- Default Step 3/4 character selectors: when opening Step 4 from Mailbox, pre-select the Mailbox recipient!
     local list = NS.Roster:GetSortedVerifiedList()
+    local mailRecip = (OB.currentStep == 4 and NS.MailRouter and type(NS.MailRouter.GetActiveSelectedRecipient) == "function")
+        and NS.MailRouter:GetActiveSelectedRecipient() or nil
+    local matchedMail = false
     for i, info in ipairs(list) do
         if C.IsCurrentPlayer(info.name) then
             OB.step2CharIndex = i
+            if not matchedMail then
+                OB.step3CharIndex = i
+            end
+        end
+        if mailRecip and C.IsSameCharacter(info.name, mailRecip) then
             OB.step3CharIndex = i
-            break
+            matchedMail = true
         end
     end
     OB:RefreshCurrentStep()

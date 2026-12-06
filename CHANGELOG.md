@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.60.22-beta.4 (Beta Release — Live QA Performance, Mailbox, Comprehension, Rep Filter, Tooltips, Sleeping Bag Arrow & Snuggies v1.0.1-beta.2)
+
+- **P0 Lag & GC Performance Optimization Pass (`ERR-042`)**: Eliminated remaining frame-hitch and garbage-collection hotspots across `Core.lua`, `MapPins.lua`, `VendorRecipeAlert.lua`, `BagRouter.lua`, `MailRouter.lua`, and `PerformanceTracker.lua` with throttled `OnUpdate` / debounced bag & mail scans, cached lookups, and zero per-tick table allocations.
+- **Mailbox Stuck/Locked Bag Item Fix (`ERR-043`)**: Hardened `MailRouter.lua` (`SafeReleaseCursor`, `SafeAttachBagSlotToMail`, `UI_ERROR_MESSAGE` cleanup) and `OnboardingUI.lua` (`SafeClearCursorDeferred` & `OnHide` cleanup) so cursor and bag locks are always cleanly released after drag/drop, staging errors, or panel close (strictly zero automated `SendMail()`).
+- **Mailbox Custom Additions Pre-Select (`FU-070`)**: Opening Custom Additions from the Mailbox / Mail Sorter now automatically pre-selects the currently active Mailbox recipient (`MR:GetActiveSelectedRecipient()`, `OB:OpenCustomAdditionsPopup(targetCharName)`).
+- **Comprehension Scroll Level Routing Rule (`FU-071`)**: Added `Comprehension` skill tracking in `Compat.lua`, tooltip required-skill parsing in `MailRouter.lua`, Comprehension-level recipient resolution in `RosterScanner.lua`, and a `Comp Level` configuration row in `OnboardingUI.lua`.
+- **Reputation Matrix Standing Filter (`FU-072`)**: Added `All` / `Available Now` / `Not Yet Avail` standing filter controls (`PM.repStandingFilter`) in `ProfessionMatrices.lua`.
+- **Universal Native Blizzard Tooltips (`FU-073`)**: Added shared `C.ShowBlizzardItemTooltip` helper in `Compat.lua` and wired native Blizzard `GameTooltip` previews across `ProfessionMatrices.lua`, `StatCapsUI.lua`, and `BagRouter.lua`.
+- **Sleeping Bag Tracker TomTom + Zero-CPU Fallback Directional Arrow (`FU-077`)**: Added `TomTom:RemoveWaypoint`/`AddWaypoint` integration (plus `TomTom` in `WOWEngine.toc` `## OptionalDeps:`) and a draggable dual-theme built-in directional arrow (`WOWEngineSleepingBagArrowFrame`, **Arrow** footer toggle, `/he sleep arrow`) with `0.10s` throttle, nil/NaN-safe indoor & cross-zone handling, and zero CPU when hidden or once the character owns Cozy Sleeping Bag (`WaveTracker.lua`).
+- **Embedded `Snuggies v1.0.1-beta.2` Byte-Identical Sync**: Synced latest `Snuggies.lua` (`SHA-256` identical to standalone `Snuggies`) featuring 100 cheeky thank-you lines, Tent XP% smart buff asks, 30 party-leave lines, and the `SnuggiesToastFrame` overlap fix.
+- **Packaging Guardrails**: Updated `.pkgmeta` `ignore:` to exclude `branding/*`, `wowengine_shots/*`, `CURSEFORGE_PAGE_COPY.md`, and `extract_shots.py` from the CurseForge addon ZIP.
+
 ## 1.60.22-beta.3 (Beta Release — Full Performance Pass + Snuggies 100 WoW-Humor Asks & O(1) Dictionary Matcher)
 
 - **Full Performance & GC Optimization Pass (`FU-068` — 12 Core Lua Files + `Snuggies.lua`)**:

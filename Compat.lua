@@ -650,7 +650,7 @@ local KNOWN_PRIMARY_PROFS = {
 }
 
 local KNOWN_SUB_PROFS = {
-    "Cooking", "Fishing", "First Aid",
+    "Cooking", "Fishing", "First Aid", "Comprehension",
 }
 
 local function MatchCanonicalProf(rawName, list)
@@ -3877,4 +3877,64 @@ function C.GetPlayerProfessionCaps()
     _profCapsCache = caps
     _profCapsStamp = now
     return caps
+end
+
+-- Universal native Blizzard GameTooltip helper for ALL WOWEngine matrices, rows, icons & slots.
+-- Safely displays Blizzard's native item tooltip via SetHyperlink / SetItemByID when a verified itemLink or itemID
+-- is available, then invokes optional extraLinesFn(GameTooltip, hasBlizzardItem) to append WOWEngine context lines.
+function C.ShowBlizzardItemTooltip(owner, itemLink, itemID, anchorFrameOrSide, extraLinesFn)
+    if not GameTooltip or not owner then return false end
+    local anchorSide = "ANCHOR_RIGHT"
+    if type(anchorFrameOrSide) == "string" and anchorFrameOrSide ~= "" then
+        anchorSide = anchorFrameOrSide
+    elseif type(anchorFrameOrSide) == "table" and anchorFrameOrSide.GetCenter then
+        local okC, cx = pcall(anchorFrameOrSide.GetCenter, anchorFrameOrSide)
+        local uiW = (UIParent and UIParent.GetWidth and UIParent:GetWidth()) or 1280
+        if okC and type(cx) == "number" and cx > (uiW * 0.55) then
+            anchorSide = "ANCHOR_LEFT"
+        end
+    elseif owner.GetCenter then
+        local okC, cx = pcall(owner.GetCenter, owner)
+        local uiW = (UIParent and UIParent.GetWidth and UIParent:GetWidth()) or 1280
+        if okC and type(cx) == "number" and cx > (uiW * 0.62) then
+            anchorSide = "ANCHOR_LEFT"
+        end
+    end
+
+    GameTooltip:SetOwner(owner, anchorSide)
+    GameTooltip:ClearLines()
+
+    local loadedBlizz = false
+    if type(itemLink) == "string" and string.find(itemLink, "Hitem:", 1, true) then
+        if type(GameTooltip.SetHyperlink) == "function" then
+            local okH = pcall(GameTooltip.SetHyperlink, GameTooltip, itemLink)
+            if okH and GameTooltip.NumLines and (GameTooltip:NumLines() or 0) > 0 then
+                loadedBlizz = true
+            end
+        end
+    end
+    local numID = tonumber(itemID)
+    if not loadedBlizz and numID and numID > 0 then
+        if type(GameTooltip.SetItemByID) == "function" then
+            local okI = pcall(GameTooltip.SetItemByID, GameTooltip, numID)
+            if okI and GameTooltip.NumLines and (GameTooltip:NumLines() or 0) > 0 then
+                loadedBlizz = true
+            end
+        elseif type(GameTooltip.SetHyperlink) == "function" then
+            local okH = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. tostring(numID))
+            if okH and GameTooltip.NumLines and (GameTooltip:NumLines() or 0) > 0 then
+                loadedBlizz = true
+            end
+        end
+    end
+
+    if type(extraLinesFn) == "function" then
+        if loadedBlizz then
+            GameTooltip:AddLine(" ")
+        end
+        pcall(extraLinesFn, GameTooltip, loadedBlizz)
+    end
+
+    GameTooltip:Show()
+    return loadedBlizz
 end

@@ -1996,34 +1996,35 @@ function PM:RefreshTrainerQuestMatrix()
                     row:SetScript("OnEnter", function(self)
                         if not GameTooltip or type(self.recData) ~= "table" then return end
                         local d = self.recData
-                        AnchorTooltipOutside(self, PM.tqFrame)
-                        GameTooltip:ClearLines()
-                        GameTooltip:AddLine("|cff00aeff" .. tostring(d.name) .. "|r" .. ((d.bop == true) and " |cffff4444[BoP]|r" or ""))
-                        if d.bop == true then
-                            GameTooltip:AddLine("|cffff4444WARNING: Binds when picked up — buy on the crafter only!|r", 1, 0.35, 0.35)
-                        end
-                        GameTooltip:AddLine(string.format("Profession: |cffffd100%s|r  |  Req Skill: |cffffffff%d|r",
-                            tostring(d.prof), tonumber(d.reqSkill) or 0), 0.9, 0.95, 1.0)
-                        local mySk = tonumber(self.mySkill) or 0
-                        if mySk > 0 then
-                            local skCol = (mySk >= (tonumber(d.reqSkill) or 0)) and "|cff00ff00" or "|cffff9900"
-                            GameTooltip:AddLine(string.format("Your %s Skill: %s%d|r", tostring(d.prof), skCol, mySk), 0.9, 0.95, 1.0)
-                        else
-                            GameTooltip:AddLine("Profession not learned on current character.", 0.72, 0.78, 0.85)
-                        end
-                        GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine(string.format("Source: |cffffd100%s|r — %s", tostring(d.sourceLabel or ""), tostring(d.npc or "")), 1, 0.92, 0.65)
-                        if d.questName then
-                            GameTooltip:AddLine("Quest: |cff00ff00" .. tostring(d.questName) .. "|r", 0.75, 1, 0.75)
-                        end
-                        local coordStr = (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""
-                        GameTooltip:AddLine("Location: |cff00aeff" .. tostring(d.zone or "Azeroth") .. coordStr .. "|r", 0.8, 0.92, 1.0)
-                        if d.note then
-                            GameTooltip:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85)
-                        end
-                        GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine("Click row to set Trainer Locator pin & zone guidance.", 0.25, 0.95, 0.45)
-                        GameTooltip:Show()
+                        C.ShowBlizzardItemTooltip(self, d.itemLink, d.itemID, PM.tqFrame, function(tt, hasBlizz)
+                            if not hasBlizz then
+                                tt:AddLine("|cff00aeff" .. tostring(d.name) .. "|r" .. ((d.bop == true) and " |cffff4444[BoP]|r" or ""))
+                            end
+                            if d.bop == true then
+                                tt:AddLine("|cffff4444WARNING: Binds when picked up — buy on the crafter only!|r", 1, 0.35, 0.35)
+                            end
+                            tt:AddLine(string.format("Profession: |cffffd100%s|r  |  Req Skill: |cffffffff%d|r",
+                                tostring(d.prof), tonumber(d.reqSkill) or 0), 0.9, 0.95, 1.0)
+                            local mySk = tonumber(self.mySkill) or 0
+                            if mySk > 0 then
+                                local skCol = (mySk >= (tonumber(d.reqSkill) or 0)) and "|cff00ff00" or "|cffff9900"
+                                tt:AddLine(string.format("Your %s Skill: %s%d|r", tostring(d.prof), skCol, mySk), 0.9, 0.95, 1.0)
+                            else
+                                tt:AddLine("Profession not learned on current character.", 0.72, 0.78, 0.85)
+                            end
+                            tt:AddLine(" ")
+                            tt:AddLine(string.format("Source: |cffffd100%s|r — %s", tostring(d.sourceLabel or ""), tostring(d.npc or "")), 1, 0.92, 0.65)
+                            if d.questName then
+                                tt:AddLine("Quest: |cff00ff00" .. tostring(d.questName) .. "|r", 0.75, 1, 0.75)
+                            end
+                            local coordStr = (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""
+                            tt:AddLine("Location: |cff00aeff" .. tostring(d.zone or "Azeroth") .. coordStr .. "|r", 0.8, 0.92, 1.0)
+                            if d.note then
+                                tt:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85)
+                            end
+                            tt:AddLine(" ")
+                            tt:AddLine("Click row to set Trainer Locator pin & zone guidance.", 0.25, 0.95, 0.45)
+                        end)
                     end)
                     row:SetScript("OnLeave", function()
                         if GameTooltip then GameTooltip:Hide() end
@@ -3122,17 +3123,18 @@ function PM:RefreshMasterMatrix()
                     PM._masterDrillOnEnter = function(self)
                         local r = self._rec
                         if not GameTooltip or type(r) ~= "table" then return end
-                        AnchorTooltipOutside(self, PM.masterFrame)
-                        GameTooltip:ClearLines()
-                        GameTooltip:AddLine("|cff00aeff" .. tostring(r.name) .. "|r" .. tostring(self._bopTag or ""))
-                        if r.prof then
-                            GameTooltip:AddLine("Profession: |cffffd100" .. tostring(r.prof) .. "|r  |  Req Skill: " .. tostring(tonumber(r.reqSkill) or 0), 0.9, 0.95, 1.0)
-                        end
-                        GameTooltip:AddLine(string.format("Source: %s — |cffffd100%s|r", tostring(r.sourceLabel or ""), tostring(r.npc or "")), 1, 1, 1)
-                        GameTooltip:AddLine("Location: |cff00aeff" .. tostring(self._locFull or "?") .. "|r", 0.85, 0.92, 1.0)
-                        if r.note then GameTooltip:AddLine("Note: " .. tostring(r.note), 0.85, 0.85, 0.85) end
-                        GameTooltip:AddLine("Click to set map pin & highlight in Trainer Locator.", 0.25, 0.95, 0.45)
-                        GameTooltip:Show()
+                        C.ShowBlizzardItemTooltip(self, r.itemLink, r.itemID, PM.masterFrame, function(tt, hasBlizz)
+                            if not hasBlizz then
+                                tt:AddLine("|cff00aeff" .. tostring(r.name) .. "|r" .. tostring(self._bopTag or ""))
+                            end
+                            if r.prof then
+                                tt:AddLine("Profession: |cffffd100" .. tostring(r.prof) .. "|r  |  Req Skill: " .. tostring(tonumber(r.reqSkill) or 0), 0.9, 0.95, 1.0)
+                            end
+                            tt:AddLine(string.format("Source: %s — |cffffd100%s|r", tostring(r.sourceLabel or ""), tostring(r.npc or "")), 1, 1, 1)
+                            tt:AddLine("Location: |cff00aeff" .. tostring(self._locFull or "?") .. "|r", 0.85, 0.92, 1.0)
+                            if r.note then tt:AddLine("Note: " .. tostring(r.note), 0.85, 0.85, 0.85) end
+                            tt:AddLine("Click to set map pin & highlight in Trainer Locator.", 0.25, 0.95, 0.45)
+                        end)
                     end
                     PM._masterDrillOnLeave = function()
                         if GameTooltip then GameTooltip:Hide() end
@@ -3649,18 +3651,19 @@ function PM:RefreshMasterMatrix()
                         PM._rosterDrillOnEnter = function(self)
                             local r = self._rec
                             if not GameTooltip or type(r) ~= "table" then return end
-                            AnchorTooltipOutside(self, PM.masterFrame)
-                            GameTooltip:ClearLines()
-                            GameTooltip:AddLine("|cff00aeff" .. tostring(r.name) .. "|r" .. tostring(self._bopTag or ""))
-                            GameTooltip:AddLine("Profession: |cffffd100" .. tostring(r.prof or self._profFallback or "?") .. "|r  |  Req Skill: " .. tostring(tonumber(r.reqSkill) or 0), 0.9, 0.95, 1.0)
-                            GameTooltip:AddLine("Source: |cffffffff" .. tostring(r.npc or "?") .. "|r", 1, 1, 1)
-                            GameTooltip:AddLine("Location: |cff00aeff" .. tostring(self._locFull or "?") .. "|r", 0.85, 0.92, 1.0)
-                            if type(self._neededBy) == "table" and #self._neededBy > 0 then
-                                GameTooltip:AddLine("Needed by: |cffffd100" .. table.concat(self._neededBy, ", ") .. "|r", 1, 0.95, 0.78, true)
-                            end
-                            if r.note then GameTooltip:AddLine("Note: " .. tostring(r.note), 0.85, 0.85, 0.85, true) end
-                            GameTooltip:AddLine("Click to pin NPC / farming zone on map.", 0.25, 0.95, 0.45)
-                            GameTooltip:Show()
+                            C.ShowBlizzardItemTooltip(self, r.itemLink, r.itemID, PM.masterFrame, function(tt, hasBlizz)
+                                if not hasBlizz then
+                                    tt:AddLine("|cff00aeff" .. tostring(r.name) .. "|r" .. tostring(self._bopTag or ""))
+                                end
+                                tt:AddLine("Profession: |cffffd100" .. tostring(r.prof or self._profFallback or "?") .. "|r  |  Req Skill: " .. tostring(tonumber(r.reqSkill) or 0), 0.9, 0.95, 1.0)
+                                tt:AddLine("Source: |cffffffff" .. tostring(r.npc or "?") .. "|r", 1, 1, 1)
+                                tt:AddLine("Location: |cff00aeff" .. tostring(self._locFull or "?") .. "|r", 0.85, 0.92, 1.0)
+                                if type(self._neededBy) == "table" and #self._neededBy > 0 then
+                                    tt:AddLine("Needed by: |cffffd100" .. table.concat(self._neededBy, ", ") .. "|r", 1, 0.95, 0.78, true)
+                                end
+                                if r.note then tt:AddLine("Note: " .. tostring(r.note), 0.85, 0.85, 0.85, true) end
+                                tt:AddLine("Click to pin NPC / farming zone on map.", 0.25, 0.95, 0.45)
+                            end)
                         end
                         PM._rosterDrillOnLeave = function()
                             if GameTooltip then GameTooltip:Hide() end
@@ -3859,9 +3862,9 @@ function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
             })
         end
 
-        -- Top Filter Bar (y = -56, zero overlap)
+        -- Top Filter Bar (y = -56, zero overlap, includes Standing Filter toggle)
         local facBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        facBtn:SetSize(214, 22)
+        facBtn:SetSize(166, 22)
         facBtn:SetPoint("TOPLEFT", 14, -56)
         facBtn:SetScript("OnClick", function()
             local cat = PM:BuildReputationRecipeCatalog()
@@ -3886,8 +3889,8 @@ function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
         f.facBtn = facBtn
 
         local profBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        profBtn:SetSize(142, 22)
-        profBtn:SetPoint("LEFT", facBtn, "RIGHT", 6, 0)
+        profBtn:SetSize(116, 22)
+        profBtn:SetPoint("LEFT", facBtn, "RIGHT", 5, 0)
         profBtn:SetScript("OnClick", function()
             local cycle = { "ALL" }
             for _, p in ipairs(TRACKED_PROFS) do table.insert(cycle, p) end
@@ -3904,16 +3907,42 @@ function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
         f.profBtn = profBtn
 
         local unkBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        unkBtn:SetSize(134, 22)
-        unkBtn:SetPoint("LEFT", profBtn, "RIGHT", 6, 0)
+        unkBtn:SetSize(116, 22)
+        unkBtn:SetPoint("LEFT", profBtn, "RIGHT", 5, 0)
         unkBtn:SetScript("OnClick", function()
             PM.repOnlyUnlearned = not PM.repOnlyUnlearned
             PM:RefreshReputationMatrix()
         end)
         f.unkBtn = unkBtn
 
+        -- P1: Standing Filter comparing active character's live standing vs required standing gate (All -> Available Now -> Not Yet Available)
+        PM.repStandingFilter = PM.repStandingFilter or "ALL"
+        local standBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        standBtn:SetSize(156, 22)
+        standBtn:SetPoint("LEFT", unkBtn, "RIGHT", 5, 0)
+        standBtn:SetScript("OnClick", function()
+            local cur = PM.repStandingFilter or "ALL"
+            if cur == "ALL" then
+                PM.repStandingFilter = "AVAILABLE"
+            elseif cur == "AVAILABLE" then
+                PM.repStandingFilter = "LOCKED"
+            else
+                PM.repStandingFilter = "ALL"
+            end
+            PM:RefreshReputationMatrix()
+        end)
+        standBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine("|cfff5a623Reputation Standing Filter|r")
+            GameTooltip:AddLine("Cycle between All items, Available Now (your live standing meets the faction gate), or Not Yet Available / Locked.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        standBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        f.standBtn = standBtn
+
         local masterBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        masterBtn:SetSize(142, 22)
+        masterBtn:SetSize(134, 22)
         masterBtn:SetPoint("TOPRIGHT", -14, -56)
         FitBtnText(masterBtn, "Master Prof Matrix", 4)
         masterBtn:SetScript("OnClick", function()
@@ -4037,6 +4066,16 @@ function PM:RefreshReputationMatrix()
     FitBtnText(f.facBtn, PM.repFactionFilter == "ALL" and "Faction: All Reputations" or ("Fac: " .. PM.repFactionFilter), 4)
     FitBtnText(f.profBtn, PM.repProfFilter == "ALL" and "Prof: All Profs" or ("Prof: " .. PM.repProfFilter), 4)
     FitBtnText(f.unkBtn, PM.repOnlyUnlearned and "|cff00ff00Filter: Unlearned|r" or "Filter: All Recipes", 4)
+    local stFilter = PM.repStandingFilter or "ALL"
+    if f.standBtn then
+        if stFilter == "AVAILABLE" then
+            FitBtnText(f.standBtn, "|cff00ff00Standing: Available Now|r", 4)
+        elseif stFilter == "LOCKED" then
+            FitBtnText(f.standBtn, "|cffff7755Standing: Not Yet Avail|r", 4)
+        else
+            FitBtnText(f.standBtn, "Standing: All", 4)
+        end
+    end
 
     local standingCache = {}
     local function getStanding(facName)
@@ -4050,7 +4089,7 @@ function PM:RefreshReputationMatrix()
     local child = f.scrollChild
     local rowUsed = 0
     local curY = 2
-    local knownCnt, missingCnt = 0, 0
+    local knownCnt, missingCnt, availNowCnt = 0, 0, 0
 
     for _, rec in ipairs(catalog) do
         local facMatch = (PM.repFactionFilter == "ALL") or (rec.repFaction == PM.repFactionFilter)
@@ -4059,7 +4098,17 @@ function PM:RefreshReputationMatrix()
             local state, locLabel = PM:GetRecipeStatusForChar(playerName, rec)
             if state == "known" then knownCnt = knownCnt + 1 else missingCnt = missingCnt + 1 end
 
-            if (not PM.repOnlyUnlearned) or state ~= "known" then
+            local pStandLbl, pStandID = getStanding(rec.repFaction)
+            local reqStandLow = string.lower(tostring(rec.repStanding or ""))
+            local reqRank = STANDING_RANK_BY_NAME[reqStandLow]
+            local isStandingAvail = (reqRank == nil) or (pStandID ~= nil and pStandID >= reqRank)
+            if isStandingAvail then availNowCnt = availNowCnt + 1 end
+
+            local standMatch = (stFilter == "ALL")
+                or (stFilter == "AVAILABLE" and isStandingAvail)
+                or (stFilter == "LOCKED" and not isStandingAvail)
+
+            if standMatch and ((not PM.repOnlyUnlearned) or state ~= "known") then
                 rowUsed = rowUsed + 1
                 local row = f.rows[rowUsed]
                 if not row then
@@ -4115,36 +4164,41 @@ function PM:RefreshReputationMatrix()
                     row:SetScript("OnEnter", function(self)
                         if not GameTooltip or type(self.recData) ~= "table" then return end
                         local d = self.recData
-                        AnchorTooltipOutside(self, PM.repFrame)
-                        GameTooltip:ClearLines()
-                        GameTooltip:AddLine("|cff00aeff" .. tostring(d.name) .. "|r" .. ((d.bop == true) and " |cffff4444[BoP]|r" or ""))
-                        if d.bop == true then
-                            GameTooltip:AddLine("|cffff4444WARNING: Binds when picked up — buy on the crafter only!|r", 1, 0.35, 0.35)
-                        end
-                        GameTooltip:AddLine(string.format("Profession: |cfff5a623%s|r  |  Req Skill: |cffffffff%d|r",
-                            tostring(d.prof), tonumber(d.reqSkill) or 0), 0.9, 0.95, 1.0)
-                        local mySk = tonumber(self.mySkill) or 0
-                        if mySk > 0 then
-                            local skCol = (mySk >= (tonumber(d.reqSkill) or 0)) and "|cff00ff00" or "|cffff9900"
-                            GameTooltip:AddLine(string.format("Your %s Skill: %s%d|r", tostring(d.prof), skCol, mySk), 0.9, 0.95, 1.0)
-                        else
-                            GameTooltip:AddLine("Profession not trained on current character.", 0.72, 0.78, 0.85)
-                        end
-                        GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine(string.format("Faction Gate: |cfff5a623%s|r (%s)", tostring(d.repFaction), tostring(d.repStanding)), 1, 0.92, 0.65)
-                        if self.playerStanding then
-                            GameTooltip:AddLine("Your Standing: |cff00ff00" .. tostring(self.playerStanding) .. "|r", 0.8, 1.0, 0.8)
-                        end
-                        GameTooltip:AddLine("Cost / Currency: |cff66ccff" .. tostring(d.cost or "Gold") .. "|r", 0.85, 0.95, 1.0)
-                        local coordStr = (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""
-                        GameTooltip:AddLine(string.format("Quartermaster: |cffffd100%s|r — |cff00aeff%s%s|r",
-                            tostring(d.npc or "Quartermaster"), tostring(d.zone or "Azeroth"), coordStr), 0.9, 0.95, 1.0)
-                        if d.note then
-                            GameTooltip:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85, true)
-                        end
-                        GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine("Click row to pin quartermaster / hub in Trainer Locator.", 0.25, 0.95, 0.45)
-                        GameTooltip:Show()
+                        C.ShowBlizzardItemTooltip(self, d.itemLink, d.itemID, PM.repFrame, function(tt, hasBlizz)
+                            if not hasBlizz then
+                                tt:AddLine("|cff00aeff" .. tostring(d.name) .. "|r" .. ((d.bop == true) and " |cffff4444[BoP]|r" or ""))
+                            end
+                            if d.bop == true then
+                                tt:AddLine("|cffff4444WARNING: Binds when picked up — buy on the crafter only!|r", 1, 0.35, 0.35)
+                            end
+                            tt:AddLine(string.format("Profession: |cfff5a623%s|r  |  Req Skill: |cffffffff%d|r",
+                                tostring(d.prof), tonumber(d.reqSkill) or 0), 0.9, 0.95, 1.0)
+                            local mySk = tonumber(self.mySkill) or 0
+                            if mySk > 0 then
+                                local skCol = (mySk >= (tonumber(d.reqSkill) or 0)) and "|cff00ff00" or "|cffff9900"
+                                tt:AddLine(string.format("Your %s Skill: %s%d|r", tostring(d.prof), skCol, mySk), 0.9, 0.95, 1.0)
+                            else
+                                tt:AddLine("Profession not trained on current character.", 0.72, 0.78, 0.85)
+                            end
+                            tt:AddLine(" ")
+                            tt:AddLine(string.format("Faction Gate: |cfff5a623%s|r (%s)", tostring(d.repFaction), tostring(d.repStanding)), 1, 0.92, 0.65)
+                            if self.playerStanding then
+                                local stCol = self.isStandingAvail and "|cff00ff00" or "|cffff7755"
+                                local availTag = self.isStandingAvail and " (Available Now)" or " (Not Yet Available)"
+                                tt:AddLine("Your Standing: " .. stCol .. tostring(self.playerStanding) .. availTag .. "|r", 0.8, 1.0, 0.8)
+                            else
+                                tt:AddLine("Your Standing: |cffff7755Not Yet Discovered|r", 1.0, 0.55, 0.45)
+                            end
+                            tt:AddLine("Cost / Currency: |cff66ccff" .. tostring(d.cost or "Gold") .. "|r", 0.85, 0.95, 1.0)
+                            local coordStr = (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""
+                            tt:AddLine(string.format("Quartermaster: |cffffd100%s|r — |cff00aeff%s%s|r",
+                                tostring(d.npc or "Quartermaster"), tostring(d.zone or "Azeroth"), coordStr), 0.9, 0.95, 1.0)
+                            if d.note then
+                                tt:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85, true)
+                            end
+                            tt:AddLine(" ")
+                            tt:AddLine("Click row to pin quartermaster / hub in Trainer Locator.", 0.25, 0.95, 0.45)
+                        end)
                     end)
                     row:SetScript("OnLeave", function()
                         if GameTooltip then GameTooltip:Hide() end
@@ -4158,10 +4212,10 @@ function PM:RefreshReputationMatrix()
                     f.rows[rowUsed] = row
                 end
 
-                local pStandLbl, pStandID = getStanding(rec.repFaction)
                 row.recData = rec
                 row.mySkill = tonumber(playerProfs[rec.prof]) or 0
                 row.playerStanding = pStandLbl
+                row.isStandingAvail = isStandingAvail
 
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
@@ -4216,7 +4270,7 @@ function PM:RefreshReputationMatrix()
 
     f.subtitle:SetText(string.format("%s (%s) — %s | Click any row to pin quartermaster / hub in Trainer Locator.",
         tostring(realm), tostring(faction), tostring(playerName)))
-    f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cfff5a623%d Left|r (%d shown)", knownCnt, missingCnt, rowUsed))
+    f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cfff5a623%d Left|r • |cff66ccff%d Avail Now|r (%d shown)", knownCnt, missingCnt, availNowCnt, rowUsed))
 end
 
 -- ============================================================
@@ -4756,23 +4810,24 @@ function PM:RefreshBookMatrix()
                     row:SetScript("OnEnter", function(self)
                         if not GameTooltip or type(self.recData) ~= "table" then return end
                         local d = self.recData
-                        AnchorTooltipOutside(self, PM.bookFrame)
-                        GameTooltip:ClearLines()
-                        GameTooltip:AddLine("|cffffd100" .. tostring(d.name) .. "|r")
-                        GameTooltip:AddLine("Profession: |cff00aeff" .. tostring(d.prof) .. "|r (Req " .. tostring(d.reqSkill or 0) .. ")", 1, 1, 1)
-                        local oTag = (d.originType == "drop" and "Dungeon / World Drop") or (d.originType == "quest" and "Quest Reward") or "Vendor Purchase"
-                        GameTooltip:AddLine("Source (" .. oTag .. "): |cffffffff" .. tostring(d.npc) .. "|r", 0.9, 0.9, 0.9)
-                        local locStr = tostring(d.zone or "Azeroth")
-                        if d.subzone and d.subzone ~= "" then locStr = locStr .. " — " .. tostring(d.subzone) end
-                        if d.x and d.y then locStr = locStr .. string.format(" (%.1f, %.1f)", d.x, d.y) end
-                        GameTooltip:AddLine("Location: |cff00aeff" .. locStr .. "|r", 0.8, 0.92, 1.0)
-                        GameTooltip:AddLine("Binding: " .. (d.bop and "|cffff4444Bind on Pickup (BoP)|r" or "|cff00ff00Tradeable (BoE / Non-BoP)|r"), 1, 1, 1)
-                        if d.note then
-                            GameTooltip:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85, true)
-                        end
-                        GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine("Click row to set Map Pin & zone guidance.", 0.25, 0.95, 0.45)
-                        GameTooltip:Show()
+                        C.ShowBlizzardItemTooltip(self, d.itemLink, d.itemID, PM.bookFrame, function(tt, hasBlizz)
+                            if not hasBlizz then
+                                tt:AddLine("|cffffd100" .. tostring(d.name) .. "|r")
+                            end
+                            tt:AddLine("Profession: |cff00aeff" .. tostring(d.prof) .. "|r (Req " .. tostring(d.reqSkill or 0) .. ")", 1, 1, 1)
+                            local oTag = (d.originType == "drop" and "Dungeon / World Drop") or (d.originType == "quest" and "Quest Reward") or "Vendor Purchase"
+                            tt:AddLine("Source (" .. oTag .. "): |cffffffff" .. tostring(d.npc) .. "|r", 0.9, 0.9, 0.9)
+                            local locStr = tostring(d.zone or "Azeroth")
+                            if d.subzone and d.subzone ~= "" then locStr = locStr .. " — " .. tostring(d.subzone) end
+                            if d.x and d.y then locStr = locStr .. string.format(" (%.1f, %.1f)", d.x, d.y) end
+                            tt:AddLine("Location: |cff00aeff" .. locStr .. "|r", 0.8, 0.92, 1.0)
+                            tt:AddLine("Binding: " .. (d.bop and "|cffff4444Bind on Pickup (BoP)|r" or "|cff00ff00Tradeable (BoE / Non-BoP)|r"), 1, 1, 1)
+                            if d.note then
+                                tt:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85, true)
+                            end
+                            tt:AddLine(" ")
+                            tt:AddLine("Click row to set Map Pin & zone guidance.", 0.25, 0.95, 0.45)
+                        end)
                     end)
                     row:SetScript("OnLeave", function()
                         if GameTooltip then GameTooltip:Hide() end
@@ -5398,25 +5453,26 @@ function PM:RefreshWorldDropMatrix()
                     row:SetScript("OnEnter", function(self)
                         if not GameTooltip or type(self.recData) ~= "table" then return end
                         local d = self.recData
-                        AnchorTooltipOutside(self, PM.worldDropFrame)
-                        GameTooltip:ClearLines()
-                        GameTooltip:AddLine("|cffffd100" .. tostring(d.name) .. "|r")
-                        local kindStr = d.isBook and "|cff33ddddProfession Book / Tome|r" or "|cffa335eeWorld Drop Recipe|r"
-                        GameTooltip:AddLine("Type: " .. kindStr .. "   Profession: |cff00aeff" .. tostring(d.prof) .. "|r (Req " .. tostring(d.reqSkill or 0) .. ")", 1, 1, 1)
-                        GameTooltip:AddLine("Level Range: |cffffd100" .. tostring(d.levelRange or "Lv 15-60") .. "|r", 1, 1, 1)
-                        GameTooltip:AddLine("Drop Source: |cffffffff" .. tostring(d.npc or "World Drop") .. "|r", 0.9, 0.95, 1.0)
-                        local locStr = tostring(d.zone or "Azeroth")
-                        if d.subzone and d.subzone ~= "" then locStr = locStr .. " — " .. tostring(d.subzone) end
-                        if d.x and d.y then locStr = locStr .. string.format(" (%.1f, %.1f)", d.x, d.y) end
-                        GameTooltip:AddLine("Zone / Coords: |cff00aeff" .. locStr .. "|r", 0.8, 0.92, 1.0)
-                        GameTooltip:AddLine("Binding: " .. (d.bop and "|cffff4444Bind on Pickup (BoP)|r" or "|cff00ff00Tradeable (BoE / AH)|r"), 1, 1, 1)
-                        GameTooltip:AddLine("Character (" .. tostring(self.charName or "?") .. "): " .. tostring(self.statusTip or ""), 1, 1, 1)
-                        if d.note then
-                            GameTooltip:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85, true)
-                        end
-                        GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine("Click row to pin farming zone on map (visual guidance).", 0.25, 0.95, 0.45)
-                        GameTooltip:Show()
+                        C.ShowBlizzardItemTooltip(self, d.itemLink, d.itemID, PM.worldDropFrame, function(tt, hasBlizz)
+                            if not hasBlizz then
+                                tt:AddLine("|cffffd100" .. tostring(d.name) .. "|r")
+                            end
+                            local kindStr = d.isBook and "|cff33ddddProfession Book / Tome|r" or "|cffa335eeWorld Drop Recipe|r"
+                            tt:AddLine("Type: " .. kindStr .. "   Profession: |cff00aeff" .. tostring(d.prof) .. "|r (Req " .. tostring(d.reqSkill or 0) .. ")", 1, 1, 1)
+                            tt:AddLine("Level Range: |cffffd100" .. tostring(d.levelRange or "Lv 15-60") .. "|r", 1, 1, 1)
+                            tt:AddLine("Drop Source: |cffffffff" .. tostring(d.npc or "World Drop") .. "|r", 0.9, 0.95, 1.0)
+                            local locStr = tostring(d.zone or "Azeroth")
+                            if d.subzone and d.subzone ~= "" then locStr = locStr .. " — " .. tostring(d.subzone) end
+                            if d.x and d.y then locStr = locStr .. string.format(" (%.1f, %.1f)", d.x, d.y) end
+                            tt:AddLine("Zone / Coords: |cff00aeff" .. locStr .. "|r", 0.8, 0.92, 1.0)
+                            tt:AddLine("Binding: " .. (d.bop and "|cffff4444Bind on Pickup (BoP)|r" or "|cff00ff00Tradeable (BoE / AH)|r"), 1, 1, 1)
+                            tt:AddLine("Character (" .. tostring(self.charName or "?") .. "): " .. tostring(self.statusTip or ""), 1, 1, 1)
+                            if d.note then
+                                tt:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85, true)
+                            end
+                            tt:AddLine(" ")
+                            tt:AddLine("Click row to pin farming zone on map (visual guidance).", 0.25, 0.95, 0.45)
+                        end)
                     end)
                     row:SetScript("OnLeave", function()
                         if GameTooltip then GameTooltip:Hide() end
@@ -6721,50 +6777,52 @@ function PM:RefreshBoEResaleMatrix()
             row:SetScript("OnEnter", function(self)
                 local d = self._rec
                 if not d then return end
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText("|cffffd100" .. tostring(d.name) .. "|r |cff00ff88[BoE]|r", 1, 1, 1)
-                GameTooltip:AddLine(string.format("Vendor: |cffffffff%s|r — %s%s",
-                    tostring(d.npc), tostring(d.zone),
-                    (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""), 0.85, 0.9, 1, true)
-                GameTooltip:AddLine(string.format("Profession: %s (Req %d)%s",
-                    tostring(d.prof), tonumber(d.reqSkill) or 0, d.limited and " • |cffff9900Limited Stock|r" or ""), 0.8, 0.85, 0.9, true)
-                GameTooltip:AddLine("Vendor Buy: " .. FormatResaleCopper(d.vendorCopper, false) .. (d.isEstCost and " |cff888888(est.)|r" or ""), 1, 1, 1, true)
-                if d.hasFreshScan then
-                    local srcTag = d.ahSource or "Auctionator"
-                    local ageStr = FormatScanAgeCompact(d.scanAgeSec) or "<24h"
-                    GameTooltip:AddLine(string.format("AH Hub: |cff00aeff%s|r (%s)", tostring(d.ahHubLabel or "Active Hub"), tostring(srcTag)), 0.85, 0.95, 1, true)
-                    GameTooltip:AddLine("AH Price: " .. FormatResaleCopper(d.ahPrice, false), 1, 1, 1, true)
-                    GameTooltip:AddLine("Est. Profit (after 5% AH cut): " .. FormatResaleCopper(d.estProfit, true), 1, 1, 1, true)
-                    local lStr = (d.listedCount ~= nil) and (tostring(d.listedCount) .. " listed at this price") or "Listed count unavailable"
-                    GameTooltip:AddLine("Last Listed Count: |cff88ccff" .. lStr .. "|r", 0.85, 0.9, 1, true)
-                    GameTooltip:AddLine("Scan Age: |cff00ff88" .. ageStr .. " (Fresh <24h)|r", 0.7, 1, 0.75, true)
-                elseif d.isStaleScan then
-                    local oldAge = FormatScanAgeCompact(d.scanAgeSec) or ">24h"
-                    GameTooltip:AddLine(string.format("|cffff6655[%s] AH Prices Stale (%s — >24h limit)|r", tostring(d.ahHubLabel or "Selected Hub"), oldAge), 1, 0.4, 0.35, true)
-                    GameTooltip:AddLine("Stale buyout prices and profit calculations are withheld.", 0.85, 0.85, 0.85, true)
-                    GameTooltip:AddLine(BOE_RESALE_STALE_PROMPT, 1, 0.82, 0.3, true)
-                else
-                    GameTooltip:AddLine(string.format("|cffffaa44[%s] No Fresh AH Scan (<24h)|r", tostring(d.ahHubLabel or "Selected Hub")), 1, 0.7, 0.3, true)
-                    GameTooltip:AddLine(BOE_RESALE_STALE_PROMPT, 0.85, 0.85, 0.85, true)
-                end
-                if type(d.hubBreakdown) == "table" then
-                    GameTooltip:AddLine(" ")
-                    GameTooltip:AddLine("|cffffd100Per-Hub Scan Status (<24h):|r", 1, 0.85, 0.2, true)
-                    for _, hk in ipairs((C and C.AH_HUB_KEYS) or { "booty_bay", "merchant", "horde", "alliance" }) do
-                        local hb = d.hubBreakdown[hk]
-                        local hLbl = BOE_RESALE_HUB_LABELS[hk] or hk
-                        if type(hb) == "table" and hb.isFresh and type(hb.price) == "number" then
-                            local hAge = FormatScanAgeCompact(hb.ageSeconds) or "<24h"
-                            GameTooltip:AddLine(string.format("  %s: %s |cff00ff88(%s)|r", hLbl, FormatResaleCopper(hb.price, false), hAge), 0.9, 0.95, 1, true)
-                        elseif type(hb) == "table" and hb.isStale then
-                            GameTooltip:AddLine(string.format("  %s: |cffff7755Stale (>24h) — refresh required|r", hLbl), 0.85, 0.65, 0.65, true)
-                        else
-                            GameTooltip:AddLine(string.format("  %s: |cff888888No <24h scan|r", hLbl), 0.65, 0.65, 0.65, true)
+                C.ShowBlizzardItemTooltip(self, d.itemLink, d.itemID, PM.boeResaleFrame or "ANCHOR_RIGHT", function(tt, hasBlizz)
+                    if not hasBlizz then
+                        tt:SetText("|cffffd100" .. tostring(d.name) .. "|r |cff00ff88[BoE]|r", 1, 1, 1)
+                    end
+                    tt:AddLine(string.format("Vendor: |cffffffff%s|r — %s%s",
+                        tostring(d.npc), tostring(d.zone),
+                        (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""), 0.85, 0.9, 1, true)
+                    tt:AddLine(string.format("Profession: %s (Req %d)%s",
+                        tostring(d.prof), tonumber(d.reqSkill) or 0, d.limited and " • |cffff9900Limited Stock|r" or ""), 0.8, 0.85, 0.9, true)
+                    tt:AddLine("Vendor Buy: " .. FormatResaleCopper(d.vendorCopper, false) .. (d.isEstCost and " |cff888888(est.)|r" or ""), 1, 1, 1, true)
+                    if d.hasFreshScan then
+                        local srcTag = d.ahSource or "Auctionator"
+                        local ageStr = FormatScanAgeCompact(d.scanAgeSec) or "<24h"
+                        tt:AddLine(string.format("AH Hub: |cff00aeff%s|r (%s)", tostring(d.ahHubLabel or "Active Hub"), tostring(srcTag)), 0.85, 0.95, 1, true)
+                        tt:AddLine("AH Price: " .. FormatResaleCopper(d.ahPrice, false), 1, 1, 1, true)
+                        tt:AddLine("Est. Profit (after 5% AH cut): " .. FormatResaleCopper(d.estProfit, true), 1, 1, 1, true)
+                        local lStr = (d.listedCount ~= nil) and (tostring(d.listedCount) .. " listed at this price") or "Listed count unavailable"
+                        tt:AddLine("Last Listed Count: |cff88ccff" .. lStr .. "|r", 0.85, 0.9, 1, true)
+                        tt:AddLine("Scan Age: |cff00ff88" .. ageStr .. " (Fresh <24h)|r", 0.7, 1, 0.75, true)
+                    elseif d.isStaleScan then
+                        local oldAge = FormatScanAgeCompact(d.scanAgeSec) or ">24h"
+                        tt:AddLine(string.format("|cffff6655[%s] AH Prices Stale (%s — >24h limit)|r", tostring(d.ahHubLabel or "Selected Hub"), oldAge), 1, 0.4, 0.35, true)
+                        tt:AddLine("Stale buyout prices and profit calculations are withheld.", 0.85, 0.85, 0.85, true)
+                        tt:AddLine(BOE_RESALE_STALE_PROMPT, 1, 0.82, 0.3, true)
+                    else
+                        tt:AddLine(string.format("|cffffaa44[%s] No Fresh AH Scan (<24h)|r", tostring(d.ahHubLabel or "Selected Hub")), 1, 0.7, 0.3, true)
+                        tt:AddLine(BOE_RESALE_STALE_PROMPT, 0.85, 0.85, 0.85, true)
+                    end
+                    if type(d.hubBreakdown) == "table" then
+                        tt:AddLine(" ")
+                        tt:AddLine("|cffffd100Per-Hub Scan Status (<24h):|r", 1, 0.85, 0.2, true)
+                        for _, hk in ipairs((C and C.AH_HUB_KEYS) or { "booty_bay", "merchant", "horde", "alliance" }) do
+                            local hb = d.hubBreakdown[hk]
+                            local hLbl = BOE_RESALE_HUB_LABELS[hk] or hk
+                            if type(hb) == "table" and hb.isFresh and type(hb.price) == "number" then
+                                local hAge = FormatScanAgeCompact(hb.ageSeconds) or "<24h"
+                                tt:AddLine(string.format("  %s: %s |cff00ff88(%s)|r", hLbl, FormatResaleCopper(hb.price, false), hAge), 0.9, 0.95, 1, true)
+                            elseif type(hb) == "table" and hb.isStale then
+                                tt:AddLine(string.format("  %s: |cffff7755Stale (>24h) — refresh required|r", hLbl), 0.85, 0.65, 0.65, true)
+                            else
+                                tt:AddLine(string.format("  %s: |cff888888No <24h scan|r", hLbl), 0.65, 0.65, 0.65, true)
+                            end
                         end
                     end
-                end
-                GameTooltip:AddLine("Click: 3D Vendor Preview & Pin Location • Shift-Click: Quick Pin", 0.4, 0.95, 1, true)
-                GameTooltip:Show()
+                    tt:AddLine("Click: 3D Vendor Preview & Pin Location • Shift-Click: Quick Pin", 0.4, 0.95, 1, true)
+                end)
             end)
             row:SetScript("OnLeave", function()
                 if GameTooltip then GameTooltip:Hide() end
@@ -7722,31 +7780,33 @@ function PM:RefreshMatsProfitMatrix()
             row:SetScript("OnEnter", function(self)
                 local d = self._item
                 if not d then return end
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText("|cffffd100" .. tostring(d.name) .. "|r |cff88ccff[" .. tostring(d.subType or d.kind) .. "]|r", 1, 1, 1)
-                GameTooltip:AddLine("Profession: |cffffffff" .. tostring(d.prof) .. "|r" .. (d.easyFarm and " • |cff00ff88Easy Farm|r" or ""), 0.85, 0.9, 1, true)
-                if d.farmZone then
-                    GameTooltip:AddLine(string.format("Farm Zone: %s%s", tostring(d.farmZone), (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""), 0.8, 0.9, 1, true)
-                end
-                GameTooltip:AddLine(string.format("Owned Across Roster: |cff00ff88%d|r%s",
-                    tonumber(d.ownedQty) or 0,
-                    (d.kind == "CRAFT" and (d.craftableFromOwned or 0) > 0) and (" (Can Craft: " .. tostring(d.craftableFromOwned) .. ")") or ""), 0.9, 0.95, 1, true)
-                if d.hasFreshScan then
-                    GameTooltip:AddLine(string.format("AH Price (%s): %s", tostring(d.ahHubLabel or "Active AH"), FormatResaleCopper(d.ahPrice, false)), 1, 1, 1, true)
-                    if d.unitProfitCopper ~= nil then
-                        GameTooltip:AddLine("Unit Est. Profit: " .. FormatResaleCopper(d.unitProfitCopper, true), 1, 1, 1, true)
+                C.ShowBlizzardItemTooltip(self, d.itemLink, d.itemID, PM.matsProfitFrame or "ANCHOR_RIGHT", function(tt, hasBlizz)
+                    if not hasBlizz then
+                        tt:SetText("|cffffd100" .. tostring(d.name) .. "|r |cff88ccff[" .. tostring(d.subType or d.kind) .. "]|r", 1, 1, 1)
                     end
-                    if d.ownedProfitCopper ~= nil then
-                        GameTooltip:AddLine("Owned Inventory Profit: " .. FormatResaleCopper(d.ownedProfitCopper, true), 1, 1, 1, true)
+                    tt:AddLine("Profession: |cffffffff" .. tostring(d.prof) .. "|r" .. (d.easyFarm and " • |cff00ff88Easy Farm|r" or ""), 0.85, 0.9, 1, true)
+                    if d.farmZone then
+                        tt:AddLine(string.format("Farm Zone: %s%s", tostring(d.farmZone), (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""), 0.8, 0.9, 1, true)
                     end
-                    GameTooltip:AddLine("Scan Age: |cff00ff88" .. tostring(FormatScanAgeCompact(d.scanAgeSec) or "<24h") .. "|r", 0.7, 1, 0.75, true)
-                else
-                    GameTooltip:AddLine("|cffff9944" .. BOE_RESALE_STALE_PROMPT .. "|r", 1, 0.65, 0.3, true)
-                end
-                if d.farmZone and d.x and d.y then
-                    GameTooltip:AddLine("Click row to place a Map Pin on the farm zone.", 0.4, 0.95, 1, true)
-                end
-                GameTooltip:Show()
+                    tt:AddLine(string.format("Owned Across Roster: |cff00ff88%d|r%s",
+                        tonumber(d.ownedQty) or 0,
+                        (d.kind == "CRAFT" and (d.craftableFromOwned or 0) > 0) and (" (Can Craft: " .. tostring(d.craftableFromOwned) .. ")") or ""), 0.9, 0.95, 1, true)
+                    if d.hasFreshScan then
+                        tt:AddLine(string.format("AH Price (%s): %s", tostring(d.ahHubLabel or "Active AH"), FormatResaleCopper(d.ahPrice, false)), 1, 1, 1, true)
+                        if d.unitProfitCopper ~= nil then
+                            tt:AddLine("Unit Est. Profit: " .. FormatResaleCopper(d.unitProfitCopper, true), 1, 1, 1, true)
+                        end
+                        if d.ownedProfitCopper ~= nil then
+                            tt:AddLine("Owned Inventory Profit: " .. FormatResaleCopper(d.ownedProfitCopper, true), 1, 1, 1, true)
+                        end
+                        tt:AddLine("Scan Age: |cff00ff88" .. tostring(FormatScanAgeCompact(d.scanAgeSec) or "<24h") .. "|r", 0.7, 1, 0.75, true)
+                    else
+                        tt:AddLine("|cffff9944" .. BOE_RESALE_STALE_PROMPT .. "|r", 1, 0.65, 0.3, true)
+                    end
+                    if d.farmZone and d.x and d.y then
+                        tt:AddLine("Click row to place a Map Pin on the farm zone.", 0.4, 0.95, 1, true)
+                    end
+                end)
             end)
             row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 

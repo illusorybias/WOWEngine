@@ -1594,17 +1594,28 @@ function MP:CheckUnitNPC(unit, sourceTag)
 end
 
 function MP:RunMinimapRangeScan(forceAnalyze)
+    if not forceAnalyze and InCombatLockdown and InCombatLockdown() then return 0 end
     local cfg = MP:GetConfig()
     if not cfg.minimapRangeAnalysis and not forceAnalyze then return 0 end
 
     local mapID, _, _, zoneName, pxNorm, pyNorm = MP:GetPlayerMapContext()
     if not mapID or type(pxNorm) ~= "number" or type(pyNorm) ~= "number" then return 0 end
 
+    -- P0 perf: skip full range loop when player hasn't moved materially in the same zone
+    local prevR = MP._lastRangeScanPos
+    if not forceAnalyze and prevR and prevR.mapID == mapID and prevR.zoneName == zoneName
+        and math.abs(pxNorm - prevR.px) < 0.0020 and math.abs(pyNorm - prevR.py) < 0.0020 then
+        return 0
+    end
+    MP._lastRangeScanPos = { mapID = mapID, zoneName = zoneName, px = pxNorm, py = pyNorm }
+
     local rangeYards = tonumber(cfg.minimapRangeYards) or 120
     local inRangeCount = 0
     local newlyEntered = false
 
-    for _, entry in ipairs(MP.entries) do
+    -- Iterate ONLY cached current-zone entries instead of all Azeroth entries every scan
+    local scanList = GetMinimapZoneEntries and GetMinimapZoneEntries(mapID, zoneName) or MP.entries
+    for _, entry in ipairs(scanList) do
         if MP:IsEntryEligibleForFaction(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
             local dist = MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, entry)
             entry.lastDistYards = dist
@@ -2676,21 +2687,23 @@ function MP:Init()
     MP:AttachWorldMapProvider()
     MP:RefreshAllPins()
 
-    -- Lightweight minimap pin position updater (0.15s throttle, zero work if hidden)
+    -- Lightweight minimap pin position updater (accumulates dt BEFORE any DB/API calls; zero work in combat range scans)
     if not MP.minimapUpdateFrame then
         local uf = CreateFrame("Frame")
         local mmElapsed = 0
         local rangeElapsed = 0
         uf:SetScript("OnUpdate", function(_, dt)
+            local step = dt or 0
+            mmElapsed = mmElapsed + step
+            rangeElapsed = rangeElapsed + step
+            if mmElapsed < 0.25 and rangeElapsed < 5.0 then
+                return
+            end
             local cfg = MP:GetConfig()
             local needPins = (cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers)
             local needHide = MP.minimapHasVisiblePins == true
             local needRange = cfg.minimapRangeAnalysis == true
-            if not needPins and not needHide and not needRange then
-                return
-            end
-            mmElapsed = mmElapsed + (dt or 0)
-            if mmElapsed >= 0.20 then
+            if mmElapsed >= 0.25 then
                 mmElapsed = 0
                 if needPins then
                     pcall(MP.RefreshMinimapPins, MP, false)
@@ -2698,10 +2711,9 @@ function MP:Init()
                     pcall(MP.HideMinimapPins, MP)
                 end
             end
-            if needRange then
-                rangeElapsed = rangeElapsed + (dt or 0)
-                if rangeElapsed >= 2.0 then
-                    rangeElapsed = 0
+            if rangeElapsed >= 5.0 then
+                rangeElapsed = 0
+                if needRange and not (InCombatLockdown and InCombatLockdown()) then
                     pcall(MP.RunMinimapRangeScan, MP, false)
                 end
             end
@@ -2740,19 +2752,31 @@ function MP:Init()
         elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
             MP:SchedulePinRefresh(false)
         elseif event == "NAME_PLATE_UNIT_ADDED" then
-            if type(arg1) == "string" and arg1 ~= "" then
+            if type(arg1) == "string" and arg1 ~= ""
+                and not (InCombatLockdown and InCombatLockdown())
+                and not (UnitCanAttack and UnitCanAttack("player", arg1))
+                and not (UnitIsDead and UnitIsDead(arg1)) then
                 MP:CheckUnitNPC(arg1, "nameplate")
             end
         elseif event == "UNIT_NAME_UPDATE" then
-            if type(arg1) == "string" and string.sub(arg1, 1, 9) == "nameplate" then
+            if type(arg1) == "string" and string.sub(arg1, 1, 9) == "nameplate"
+                and not (InCombatLockdown and InCombatLockdown())
+                and not (UnitCanAttack and UnitCanAttack("player", arg1))
+                and not (UnitIsDead and UnitIsDead(arg1)) then
                 MP:CheckUnitNPC(arg1, "nameplate")
             end
         elseif event == "PLAYER_TARGET_CHANGED" then
-            if not (UnitIsPlayer and UnitIsPlayer("target")) then
+            if not (InCombatLockdown and InCombatLockdown())
+                and not (UnitIsPlayer and UnitIsPlayer("target"))
+                and not (UnitCanAttack and UnitCanAttack("player", "target"))
+                and not (UnitIsDead and UnitIsDead("target")) then
                 MP:CheckUnitNPC("target", "target")
             end
         elseif event == "UPDATE_MOUSEOVER_UNIT" then
-            if not (UnitIsPlayer and UnitIsPlayer("mouseover")) then
+            if not (InCombatLockdown and InCombatLockdown())
+                and not (UnitIsPlayer and UnitIsPlayer("mouseover"))
+                and not (UnitCanAttack and UnitCanAttack("player", "mouseover"))
+                and not (UnitIsDead and UnitIsDead("mouseover")) then
                 MP:CheckUnitNPC("mouseover", "mouseover")
             end
         elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
@@ -2761,7 +2785,10 @@ function MP:Init()
             MP:RebuildAndRefreshAll()
         elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED"
             or event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" or event == "PLAYER_LEVEL_UP" then
-            MP:SchedulePinRefresh(true)
+            local cfg = MP:GetConfig()
+            if cfg.showWorldPins or cfg.showMinimapPins or (MP.controlFrame and MP.controlFrame:IsShown()) then
+                MP:SchedulePinRefresh(true)
+            end
         end
     end
 

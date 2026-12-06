@@ -159,8 +159,15 @@ function NS:NormalizeRuleList(val)
 end
 
 local migratedContexts = {}
+local ensuredDBFastKey = nil
 
-function NS:EnsureDB()
+function NS:EnsureDB(forceFull)
+    if not forceFull and ensuredDBFastKey and type(WOWEngineDB) == "table" then
+        local r, f = NS:GetContextKeys()
+        if (r .. "|" .. f) == ensuredDBFastKey then
+            return
+        end
+    end
     WOWEngineDB = WOWEngineDB or {}
     WOWEngineDB.roster = WOWEngineDB.roster or {}
     WOWEngineDB.rulesByRealm = WOWEngineDB.rulesByRealm or {}
@@ -293,6 +300,16 @@ function NS:EnsureDB()
     if compCfg.defaultMode ~= "mage" and compCfg.defaultMode ~= "bankalt" and compCfg.defaultMode ~= "none" then
         compCfg.defaultMode = "bankalt"
     end
+    -- Comprehension level routing fields (persisted across /reload)
+    if compCfg.levelRuleMode ~= "off" and compCfg.levelRuleMode ~= "auto" and compCfg.levelRuleMode ~= "threshold" then
+        compCfg.levelRuleMode = "off"
+    end
+    if type(compCfg.maxCompSkill) ~= "number" or compCfg.maxCompSkill < 1 then
+        compCfg.maxCompSkill = 150
+    end
+    if compCfg.overflowMode ~= "bankalt" and compCfg.overflowMode ~= "keep" then
+        compCfg.overflowMode = "bankalt"
+    end
 
     WOWEngineDB.repRoutingByRealm = WOWEngineDB.repRoutingByRealm or {}
     WOWEngineDB.repRoutingByRealm[realm] = WOWEngineDB.repRoutingByRealm[realm] or {}
@@ -345,6 +362,7 @@ function NS:EnsureDB()
 
     -- Run one-time migration per realm/faction context (never mutates active tables mid-write!)
     local ctxKey = realm .. "|" .. faction
+    ensuredDBFastKey = ctxKey
     if not migratedContexts[ctxKey] then
         migratedContexts[ctxKey] = true
         local scopedRules = WOWEngineDB.rulesByRealm[realm][faction]

@@ -6008,30 +6008,42 @@ end
 
 local vraBagScanPending = false
 local vraBagScanIncludeBank = false
+local vraBagScanDeferredCombat = false
 local function ScheduleDebouncedBagRecipeScan(includeBank)
     if C and type(C.InvalidateLiveBagIndex) == "function" then
         C.InvalidateLiveBagIndex()
     end
     if includeBank then vraBagScanIncludeBank = true end
+    -- P0 perf: defer full bag recipe scans during active combat looting
+    if not includeBank and InCombatLockdown and InCombatLockdown() then
+        vraBagScanDeferredCombat = true
+        return
+    end
     if vraBagScanPending then return end
     vraBagScanPending = true
     local function runScan()
         vraBagScanPending = false
+        if not vraBagScanIncludeBank and InCombatLockdown and InCombatLockdown() then
+            vraBagScanDeferredCombat = true
+            return
+        end
         local doBank = vraBagScanIncludeBank
         vraBagScanIncludeBank = false
+        vraBagScanDeferredCombat = false
         pcall(VRA.ScanOwnedBagAndBankRecipes, VRA, doBank)
         if VRA.matrixFrame and VRA.matrixFrame.IsShown and VRA.matrixFrame:IsShown() then
             pcall(VRA.RefreshRecipeMatrix, VRA)
         end
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.25, runScan)
+        C_Timer.After(0.60, runScan)
     else
         runScan()
     end
 end
 
 local vraEvents = CreateFrame("Frame")
+pcall(vraEvents.RegisterEvent, vraEvents, "PLAYER_REGEN_ENABLED")
 pcall(vraEvents.RegisterEvent, vraEvents, "NAME_PLATE_UNIT_ADDED")
 pcall(vraEvents.RegisterEvent, vraEvents, "UNIT_NAME_UPDATE")
 pcall(vraEvents.RegisterEvent, vraEvents, "ZONE_CHANGED_NEW_AREA")
@@ -6068,20 +6080,37 @@ local function ScheduleMerchantBoPOverlayUpdate()
 end
 
 local function HandleVRAEvent(event, arg1)
-    if event == "NAME_PLATE_UNIT_ADDED" then
-        if type(arg1) == "string" and arg1 ~= "" then
+    if event == "PLAYER_REGEN_ENABLED" then
+        if vraBagScanDeferredCombat then
+            vraBagScanDeferredCombat = false
+            ScheduleDebouncedBagRecipeScan(false)
+        end
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        if type(arg1) == "string" and arg1 ~= ""
+            and not (InCombatLockdown and InCombatLockdown())
+            and not (UnitCanAttack and UnitCanAttack("player", arg1))
+            and not (UnitIsDead and UnitIsDead(arg1)) then
             VRA:HandleNameplateUnitAdded(arg1)
         end
     elseif event == "UNIT_NAME_UPDATE" then
-        if type(arg1) == "string" and string.sub(arg1, 1, 9) == "nameplate" then
+        if type(arg1) == "string" and string.sub(arg1, 1, 9) == "nameplate"
+            and not (InCombatLockdown and InCombatLockdown())
+            and not (UnitCanAttack and UnitCanAttack("player", arg1))
+            and not (UnitIsDead and UnitIsDead(arg1)) then
             VRA:CheckUnitVendor(arg1, "nameplate")
         end
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
-        if not (UnitIsPlayer and UnitIsPlayer("mouseover")) then
+        if not (InCombatLockdown and InCombatLockdown())
+            and not (UnitIsPlayer and UnitIsPlayer("mouseover"))
+            and not (UnitCanAttack and UnitCanAttack("player", "mouseover"))
+            and not (UnitIsDead and UnitIsDead("mouseover")) then
             VRA:CheckUnitVendor("mouseover", "mouseover")
         end
     elseif event == "PLAYER_TARGET_CHANGED" then
-        if not (UnitIsPlayer and UnitIsPlayer("target")) then
+        if not (InCombatLockdown and InCombatLockdown())
+            and not (UnitIsPlayer and UnitIsPlayer("target"))
+            and not (UnitCanAttack and UnitCanAttack("player", "target"))
+            and not (UnitIsDead and UnitIsDead("target")) then
             VRA:CheckUnitVendor("target", "target")
         end
     elseif event == "MERCHANT_SHOW" then

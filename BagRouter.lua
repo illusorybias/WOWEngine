@@ -1220,15 +1220,22 @@ local function CreateBagMiniBar(parent, width, height)
 
     bar:SetScript("OnEnter", function(self)
         if not GameTooltip or type(self.tipLines) ~= "table" then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        for idx, line in ipairs(self.tipLines) do
-            if idx == 1 then
-                GameTooltip:AddLine(line)
-            else
-                GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true)
+        local function addExtra(tt)
+            for idx, line in ipairs(self.tipLines) do
+                if idx == 1 then
+                    tt:AddLine(line)
+                else
+                    tt:AddLine(line, 0.9, 0.9, 0.9, true)
+                end
             end
         end
-        GameTooltip:Show()
+        if C and type(C.ShowBlizzardItemTooltip) == "function" and (self.tipItemLink or self.tipItemID) then
+            C.ShowBlizzardItemTooltip(self, self.tipItemLink, self.tipItemID, "ANCHOR_RIGHT", addExtra)
+        else
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            addExtra(GameTooltip)
+            GameTooltip:Show()
+        end
     end)
     bar:SetScript("OnLeave", function()
         if GameTooltip then GameTooltip:Hide() end
@@ -1320,6 +1327,8 @@ local function FitMiniBarText(bar, text)
 end
 
 local function UpdateBagSlotBar(bar, slotData, slotIdx, charName, isScanned)
+    bar.tipItemID = nil
+    bar.tipItemLink = nil
     local isReagentSlot = (slotIdx == 5)
     local slotLabel = isReagentSlot and "Reagent Bag (Slot 5)" or ("Bag Slot " .. tostring(slotIdx))
     if not isScanned then
@@ -1398,6 +1407,8 @@ local function UpdateBagSlotBar(bar, slotData, slotIdx, charName, isScanned)
     else
         table.insert(lines, "|cff00ff88Binding: Not Soulbound (BoE/Tradeable).|r")
     end
+    bar.tipItemID = (type(slotData) == "table" and tonumber(slotData.itemID)) or nil
+    bar.tipItemLink = (type(slotData) == "table" and type(slotData.itemLink) == "string") and slotData.itemLink or nil
     bar.tipLines = lines
 end
 
@@ -1511,6 +1522,8 @@ local BANK_SPECIAL_SHORT = {
 }
 
 local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
+    bar.tipItemID = nil
+    bar.tipItemLink = nil
     local slotLabel = "Bank Bag Slot " .. tostring(slotIdx)
     if type(bankData) ~= "table" then
         bar.fill:Hide()
@@ -1616,6 +1629,8 @@ local function UpdateBankSlotBar(bar, bankData, slotIdx, charName)
     else
         table.insert(lines, "|cff00ff88Binding: Not Soulbound (BoE/Tradeable)|r")
     end
+    bar.tipItemID = (type(sData) == "table" and tonumber(sData.itemID)) or nil
+    bar.tipItemLink = (type(sData) == "table" and type(sData.itemLink) == "string") and sData.itemLink or nil
     bar.tipLines = lines
 end
 
@@ -2227,20 +2242,22 @@ function BR:RefreshBagSourcesPopup()
             row:SetScript("OnEnter", function(self)
                 local d = self._data
                 if not d then return end
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(string.format("|cffffd100%s|r (%d-slot)", d.name, d.slots), 1, 1, 1)
-                GameTooltip:AddLine("Source: " .. tostring(d.source), 0.9, 0.9, 0.9, true)
-                GameTooltip:AddLine("Cost: " .. tostring(d.cost) .. " • Zone: " .. tostring(d.zone), 0.6, 0.85, 1, true)
-                if d.bop then
-                    GameTooltip:AddLine("Binding: Bind on Pickup (BoP / Soulbound)", 1, 0.45, 0.4, true)
-                else
-                    GameTooltip:AddLine("Binding: Bind on Equip / Tradeable to Alts", 0.3, 1, 0.5, true)
-                end
-                if d.note then
-                    GameTooltip:AddLine(d.note, 0.85, 0.85, 0.75, true)
-                end
-                GameTooltip:AddLine("Click to place a Map Pin for this source.", 0.4, 0.9, 1, true)
-                GameTooltip:Show()
+                C.ShowBlizzardItemTooltip(self, d.itemLink, d.itemID, "ANCHOR_RIGHT", function(tt, hasBlizz)
+                    if not hasBlizz then
+                        tt:SetText(string.format("|cffffd100%s|r (%d-slot)", d.name, d.slots), 1, 1, 1)
+                    end
+                    tt:AddLine("Source: " .. tostring(d.source), 0.9, 0.9, 0.9, true)
+                    tt:AddLine("Cost: " .. tostring(d.cost) .. " • Zone: " .. tostring(d.zone), 0.6, 0.85, 1, true)
+                    if d.bop then
+                        tt:AddLine("Binding: Bind on Pickup (BoP / Soulbound)", 1, 0.45, 0.4, true)
+                    else
+                        tt:AddLine("Binding: Bind on Equip / Tradeable to Alts", 0.3, 1, 0.5, true)
+                    end
+                    if d.note then
+                        tt:AddLine(d.note, 0.85, 0.85, 0.75, true)
+                    end
+                    tt:AddLine("Click to place a Map Pin for this source.", 0.4, 0.9, 1, true)
+                end)
             end)
             row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -3319,15 +3336,25 @@ function BR:RefreshBagBiSOverlays()
 end
 
 local bisOverlayPending = false
+local bisOverlayDeferredCombat = false
 function BR:ScheduleBagBiSOverlayRefresh()
+    if InCombatLockdown and InCombatLockdown() then
+        bisOverlayDeferredCombat = true
+        return
+    end
     if bisOverlayPending then return end
     bisOverlayPending = true
     local function runOverlayRefresh()
         bisOverlayPending = false
+        if InCombatLockdown and InCombatLockdown() then
+            bisOverlayDeferredCombat = true
+            return
+        end
+        bisOverlayDeferredCombat = false
         pcall(BR.RefreshBagBiSOverlays, BR)
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.18, runOverlayRefresh)
+        C_Timer.After(0.25, runOverlayRefresh)
     else
         runOverlayRefresh()
     end
@@ -3441,7 +3468,7 @@ function BR:InstallBagBiSHooks()
         if type(ContainerFrame_Update) == "function" then
             pcall(hooksecurefunc, "ContainerFrame_Update", function(frame)
                 if frame and frame.IsShown and frame:IsShown() then
-                    pcall(RefreshContainerFrameBiS, frame, nil)
+                    BR:ScheduleBagBiSOverlayRefresh()
                 end
             end)
         end
@@ -3473,8 +3500,8 @@ function BR:InstallBagBiSHooks()
                     end)
                 end
                 if type(cf.UpdateItems) == "function" then
-                    pcall(hooksecurefunc, cf, "UpdateItems", function(frame)
-                        pcall(RefreshContainerFrameBiS, frame, nil)
+                    pcall(hooksecurefunc, cf, "UpdateItems", function()
+                        BR:ScheduleBagBiSOverlayRefresh()
                     end)
                 end
             end
@@ -3556,6 +3583,7 @@ pcall(bagEvents.RegisterEvent, bagEvents, "PLAYERBANKBAGSLOTS_CHANGED")
 pcall(bagEvents.RegisterEvent, bagEvents, "PLAYERBANKSLOTS_CHANGED")
 pcall(bagEvents.RegisterEvent, bagEvents, "QUEST_LOG_UPDATE")
 pcall(bagEvents.RegisterEvent, bagEvents, "QUEST_TURNED_IN")
+pcall(bagEvents.RegisterEvent, bagEvents, "PLAYER_REGEN_ENABLED")
 
 local bankBagScanPending = false
 local function ScheduleBankBagRefresh()
@@ -3625,16 +3653,20 @@ bagEvents:SetScript("OnEvent", function(self, event, arg1)
         if HasAnyVisibleContainerOrBankFrame() then
             pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
         end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if bisOverlayDeferredCombat and HasAnyVisibleContainerOrBankFrame() then
+            bisOverlayDeferredCombat = false
+            pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
+        end
     elseif event == "BAG_UPDATE" then
+        -- P0 perf: BAG_UPDATE fires 4-20x per loot/move; only handle bank-bag range here,
+        -- and let BAG_UPDATE_DELAYED drive debounced BiS/DEL? bag overlay refreshes!
         if IsPlayerAtBank() then
             local bagID = tonumber(arg1)
             local baseBankID, firstBankBag, maxBank = C.GetBankBagIDRange()
             if bagID == baseBankID or (bagID and bagID >= firstBankBag and bagID <= (firstBankBag + maxBank)) then
                 ScheduleBankBagRefresh()
             end
-        end
-        if HasAnyVisibleContainerOrBankFrame() then
-            pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
         end
     else
         if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then

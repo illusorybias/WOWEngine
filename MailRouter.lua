@@ -80,6 +80,42 @@ mailFrame:RegisterEvent("MAIL_SHOW")
 mailFrame:RegisterEvent("MAIL_CLOSED")
 mailFrame:RegisterEvent("MAIL_SEND_SUCCESS")
 mailFrame:RegisterEvent("MAIL_FAILED")
+pcall(mailFrame.RegisterEvent, mailFrame, "UI_ERROR_MESSAGE")
+
+-- P1 Bugfix: Bulletproof cursor & bag-slot lock release helper (immediate + next-frame safety clear)
+function MR:SafeReleaseCursor(alsoDeferred)
+    if type(ClearCursor) ~= "function" then return end
+    if type(CursorHasItem) ~= "function" or CursorHasItem() then
+        pcall(ClearCursor)
+    end
+    if alsoDeferred and C_Timer and C_Timer.After then
+        C_Timer.After(0, function()
+            if type(CursorHasItem) == "function" and CursorHasItem() and type(ClearCursor) == "function" then
+                pcall(ClearCursor)
+            end
+        end)
+    end
+end
+
+-- P1: Resolve currently selected recipient alt in Mailbox UI (for Custom Additions pre-selection)
+function MR:GetActiveSelectedRecipient()
+    local raw = nil
+    if MR.isMailboxOpen or SafeIsFrameShown(MailFrame) then
+        if SendMailNameEditBox and type(SendMailNameEditBox.GetText) == "function" then
+            local okT, txt = pcall(SendMailNameEditBox.GetText, SendMailNameEditBox)
+            if okT and type(txt) == "string" and C.Trim(txt) ~= "" then
+                raw = C.Trim(txt)
+            end
+        end
+        if (not raw or raw == "") and type(MR.currentRecipient) == "string" and MR.currentRecipient ~= "" then
+            raw = MR.currentRecipient
+        end
+    end
+    if raw and NS and NS.Roster and type(NS.Roster.FindVerifiedName) == "function" then
+        return NS.Roster:FindVerifiedName(raw) or raw
+    end
+    return raw
+end
 
 local scanTip = nil
 local function GetScanTooltip()
@@ -740,9 +776,9 @@ function MR:InspectComprehensionScroll(bag, slot, itemLink, itemID, itemName)
         isComp = true
     end
 
-    -- 2. Nil-safe tooltip check for any scroll/parchment item mentioning Comprehension / Comprehend Scroll / decipher
-    if (not isComp) and bag ~= nil and slot ~= nil
-        and (string.find(lowName, "scroll", 1, true) or string.find(lowName, "parchment", 1, true) or string.find(lowName, "note", 1, true)) then
+    -- 2. Nil-safe tooltip check: detects Comprehension scrolls AND always extracts required Comprehension level
+    if bag ~= nil and slot ~= nil
+        and (isComp or string.find(lowName, "scroll", 1, true) or string.find(lowName, "parchment", 1, true) or string.find(lowName, "note", 1, true)) then
         local lines = SafeReadBagTooltipLines(bag, slot)
         for _, entry in ipairs(lines) do
             local lt = entry.left and StripColorCodes(entry.left) or nil
@@ -753,8 +789,11 @@ function MR:InspectComprehensionScroll(bag, slot, itemLink, itemID, itemName)
                     or string.find(lLow, "decipher", 1, true) then
                     isComp = true
                     local reqNum = string.match(lLow, "comprehension%s*%((%d+)%)")
-                    if reqNum then reqSkill = tonumber(reqNum) end
-                    break
+                        or string.match(lLow, "comprehension%s+(%d+)")
+                    if reqNum then
+                        reqSkill = tonumber(reqNum)
+                        break
+                    end
                 end
             end
         end
@@ -931,9 +970,7 @@ local function HasAttachmentInSlot(i)
 end
 
 local function ClearAllStagedMail()
-    if CursorHasItem and CursorHasItem() and ClearCursor then
-        ClearCursor()
-    end
+    MR:SafeReleaseCursor(false)
     -- Prefer Blizzard's ClearSendMail() which synchronously unlocks all staged bag slots
     if ClearSendMail then
         pcall(ClearSendMail)
@@ -941,12 +978,37 @@ local function ClearAllStagedMail()
     local maxAttach = ATTACHMENTS_MAX_SEND or 12
     for i = 1, maxAttach do
         if HasAttachmentInSlot(i) then
-            ClickSendMailItemButton(i, true)
+            pcall(ClickSendMailItemButton, i, true)
         end
     end
-    if CursorHasItem and CursorHasItem() and ClearCursor then
-        ClearCursor()
+    MR:SafeReleaseCursor(true)
+end
+
+-- P1 Bugfix: Safely attach a single bag slot to SendMail without ever leaving an item stuck/locked on cursor or in bag
+local function SafeAttachBagSlotToMail(bag, slot, emptySlot)
+    if bag == nil or slot == nil or not emptySlot then return false end
+    MR:SafeReleaseCursor(false)
+    local _, _, isLockedNow = C.GetContainerItemDetails(bag, slot)
+    if isLockedNow then
+        return false
     end
+    local okPick = pcall(C.PickupContainerItem, bag, slot)
+    if not okPick then
+        MR:SafeReleaseCursor(true)
+        return false
+    end
+    if type(CursorHasItem) == "function" and not CursorHasItem() then
+        return false
+    end
+    local okClick = pcall(ClickSendMailItemButton, emptySlot)
+    local attached = okClick and HasAttachmentInSlot(emptySlot)
+    if (not attached) or (type(CursorHasItem) == "function" and CursorHasItem()) then
+        MR:SafeReleaseCursor(true)
+        if not attached then
+            return false
+        end
+    end
+    return true
 end
 
 local function FindFirstEmptyMailSlot(maxAttach)
@@ -1935,6 +1997,7 @@ function MR:ScanCurrentPlayerFishingPoles()
 
     local baggedPoles = {}
     local maxBags = C.GetMaxBagIndex()
+    local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
     for bag = 0, maxBags do
         local numSlots = C.GetContainerNumSlots(bag)
         for slot = 1, numSlots do
@@ -1942,20 +2005,24 @@ function MR:ScanCurrentPlayerFishingPoles()
             if not link then link = C.GetContainerItemLink(bag, slot) end
             if link then
                 itemID = itemID or C.ExtractItemID(link)
-                local pInfo = MR:InspectFishingPoleItem(bag, slot, link, itemID, isBound, nil)
-                if pInfo then
-                    table.insert(baggedPoles, {
-                        itemID = pInfo.itemID,
-                        name = pInfo.name,
-                        bonus = pInfo.bonus,
-                        reqSkill = pInfo.reqSkill,
-                        reqLevel = pInfo.reqLevel,
-                        isBoP = pInfo.isBoP,
-                        isBound = pInfo.isBound,
-                        tradeable = pInfo.tradeable,
-                        bag = bag,
-                        slot = slot,
-                    })
+                -- P0 perf: O(1) weapon-class pre-filter skips 95%+ of non-weapon bag items before full inspection/tooltips
+                local _, _, _, _, _, instClassID = C.GetItemInfoInstant(itemID or link)
+                if tonumber(instClassID) == nil or tonumber(instClassID) == weaponClassID then
+                    local pInfo = MR:InspectFishingPoleItem(bag, slot, link, itemID, isBound, nil)
+                    if pInfo then
+                        table.insert(baggedPoles, {
+                            itemID = pInfo.itemID,
+                            name = pInfo.name,
+                            bonus = pInfo.bonus,
+                            reqSkill = pInfo.reqSkill,
+                            reqLevel = pInfo.reqLevel,
+                            isBoP = pInfo.isBoP,
+                            isBound = pInfo.isBound,
+                            tradeable = pInfo.tradeable,
+                            bag = bag,
+                            slot = slot,
+                        })
+                    end
                 end
             end
         end
@@ -2181,19 +2248,32 @@ end
 
 local fpScanFrame = CreateFrame("Frame")
 local fpScanPending = false
+local fpScanDeferredCombat = false
 pcall(fpScanFrame.RegisterEvent, fpScanFrame, "PLAYER_LOGIN")
 pcall(fpScanFrame.RegisterEvent, fpScanFrame, "PLAYER_ENTERING_WORLD")
 pcall(fpScanFrame.RegisterEvent, fpScanFrame, "PLAYER_EQUIPMENT_CHANGED")
 pcall(fpScanFrame.RegisterEvent, fpScanFrame, "BAG_UPDATE_DELAYED")
-fpScanFrame:SetScript("OnEvent", function()
+pcall(fpScanFrame.RegisterEvent, fpScanFrame, "PLAYER_REGEN_ENABLED")
+fpScanFrame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_ENABLED" then
+        if not fpScanDeferredCombat then return end
+        fpScanDeferredCombat = false
+    elseif event == "BAG_UPDATE_DELAYED" and InCombatLockdown and InCombatLockdown() then
+        fpScanDeferredCombat = true
+        return
+    end
     if fpScanPending then return end
     fpScanPending = true
     local function doScan()
         fpScanPending = false
+        if InCombatLockdown and InCombatLockdown() then
+            fpScanDeferredCombat = true
+            return
+        end
         pcall(MR.ScanCurrentPlayerFishingPoles, MR)
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.3, doScan)
+        C_Timer.After(1.0, doScan)
     else
         doScan()
     end
@@ -3311,7 +3391,7 @@ function MR:BuildShipmentPlan(forcedTarget)
                                 if addonHeld then
                                     stats.skippedMC = stats.skippedMC + 1
                                 else
-                                    local compDest, compSelf, compLabel = NS.Roster:ResolveComprehensionTarget(cleanName, itemID)
+                                    local compDest, compSelf, compLabel = NS.Roster:ResolveComprehensionTarget(cleanName, itemID, compInfo.reqSkill)
                                     routeLabel = compLabel or "Comprehension"
                                     sortPriority = 4
                                     if compSelf then
@@ -3712,11 +3792,7 @@ function MR:StageBoEsOnly()
                     if cat == "DisenchantBoE" or cat == "BankAlt" then
                         local emptySlot = FindFirstEmptyMailSlot(maxAttach)
                         if not emptySlot then break end
-                        C.PickupContainerItem(bag, slot)
-                        ClickSendMailItemButton(emptySlot)
-                        if CursorHasItem and CursorHasItem() then
-                            ClearCursor()
-                        else
+                        if SafeAttachBagSlotToMail(bag, slot, emptySlot) then
                             staged = staged + 1
                         end
                     end
@@ -3748,6 +3824,7 @@ function MR:StageBoEsOnly()
     else
         NS:Print("No tradeable AH / Disenchantable BoEs found in bags 0.." .. tostring(maxBags) .. ".")
     end
+    MR:SafeReleaseCursor(true)
     MR:SuppressMastercraftIfEnabled(true)
 
     return staged
@@ -3890,11 +3967,7 @@ function MR:StageNextBatch(explicitRecipient)
         local emptySlot = FindFirstEmptyMailSlot(maxAttach)
         if not emptySlot then break end
 
-        C.PickupContainerItem(entry.bag, entry.slot)
-        ClickSendMailItemButton(emptySlot)
-        if CursorHasItem and CursorHasItem() then
-            ClearCursor()
-        else
+        if SafeAttachBagSlotToMail(entry.bag, entry.slot, emptySlot) then
             staged = staged + 1
             stagedByCat[entry.cat] = (stagedByCat[entry.cat] or 0) + 1
         end
@@ -3959,6 +4032,7 @@ function MR:StageNextBatch(explicitRecipient)
         NS:Print("|cffff9900Could not attach items to mail slots.|r Make sure items are unlocked and tradeable.")
     end
 
+    MR:SafeReleaseCursor(true)
     MR:SuppressMastercraftIfEnabled(true)
 
     return staged
@@ -3978,6 +4052,7 @@ mailFrame:SetScript("OnEvent", function(self, event)
         MR.currentRecipient = nil
         MR.pendingRRAdvances = {}
         MR:SetMastercraftManualOverride(false)
+        MR:SafeReleaseCursor(true)
     elseif event == "MAIL_SEND_SUCCESS" then
         MR.isSending = false
         if MR.pendingRRAdvances then
@@ -3987,11 +4062,17 @@ mailFrame:SetScript("OnEvent", function(self, event)
             end
             MR.pendingRRAdvances = {}
         end
+        MR:SafeReleaseCursor(true)
         NS:Print("|cff00ff00Batch delivered|r to " .. (MR.currentRecipient or "recipient") .. ". Click Stage Shipment for the next batch.")
         MR.stagedCount = 0
     elseif event == "MAIL_FAILED" then
         MR.isSending = false
+        MR:SafeReleaseCursor(true)
         NS:Print("|cffff4444Mail send failed.|r Open |cffffd100/he setup|r to verify exact recipient spelling.")
+    elseif event == "UI_ERROR_MESSAGE" then
+        if MR.isMailboxOpen or SafeIsFrameShown(MailFrame) then
+            MR:SafeReleaseCursor(true)
+        end
     end
 end)
 

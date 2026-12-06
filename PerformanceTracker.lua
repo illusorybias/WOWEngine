@@ -70,7 +70,7 @@ local pendingLevelUpFromMax = nil
 local recentQuestTurnIns = {}
 
 -- Constants
-local TICK_INTERVAL = 2
+local TICK_INTERVAL = 3
 local DEFAULT_IDLE_THRESHOLD = 120
 local PRUNE_MIN5_SEC = 72 * 3600       -- 72 hours of 5-minute buckets
 local PRUNE_HOURLY_SEC = 14 * 86400    -- 14 days of hourly buckets
@@ -1897,8 +1897,9 @@ local function ApplyHUDBarAnchor(bar, barW, barH, forceReposition)
     bar._appliedLayoutMode = mode
 end
 
--- Reusable HUD pill list to avoid table GC churn on every 2s heartbeat (FU-068)
+-- Reusable HUD pill & signature lists to avoid table GC churn on every heartbeat (FU-068+)
 local hudActivePills = {}
+local hudActiveSigParts = {}
 
 function PT:RefreshAllHUDCounters(forceReposition)
     local db = PT:EnsureDB()
@@ -1932,7 +1933,7 @@ function PT:RefreshAllHUDCounters(forceReposition)
         or (bar._lastMinCounterId ~= minCounterId)
         or (not bar:IsShown())
 
-    local activeSigParts = {}
+    for k = #hudActiveSigParts, 1, -1 do hudActiveSigParts[k] = nil end
     for _, def in ipairs(HUD_COUNTER_DEFS) do
         local cCfg = db.hud.counters[def.id]
         local pill = EnsureHUDMetricPill(def.id, bar)
@@ -1961,7 +1962,7 @@ function PT:RefreshAllHUDCounters(forceReposition)
                 end
                 if not pill:IsShown() then layoutDirty = true end
                 table.insert(hudActivePills, pill)
-                table.insert(activeSigParts, def.id .. ":" .. tostring(pill._calcW))
+                table.insert(hudActiveSigParts, def.id .. ":" .. tostring(pill._calcW))
             else
                 if pill:IsShown() then
                     pill:Hide()
@@ -1971,7 +1972,7 @@ function PT:RefreshAllHUDCounters(forceReposition)
         end
     end
 
-    local activeSig = table.concat(activeSigParts, "|")
+    local activeSig = table.concat(hudActiveSigParts, "|")
     if bar._lastActiveSig ~= activeSig then
         bar._lastActiveSig = activeSig
         layoutDirty = true

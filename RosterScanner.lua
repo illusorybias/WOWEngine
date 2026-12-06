@@ -484,11 +484,65 @@ function R:RemoveComprehensionScrollRule(key)
     return false
 end
 
-function R:ResolveComprehensionTarget(itemName, itemID)
+function R:GetCharacterComprehensionSkill(charName)
+    if not charName then return 0 end
+    local exact = R:FindVerifiedName(charName) or charName
+    local info = NS:GetActiveRoster()[exact]
+    if C.IsCurrentPlayer(exact) and C.GetPlayerSubProfessions then
+        local okS, subs = pcall(C.GetPlayerSubProfessions)
+        if okS and type(subs) == "table" and tonumber(subs["Comprehension"]) then
+            return tonumber(subs["Comprehension"]) or 0
+        end
+    end
+    if type(info) == "table" then
+        if type(info.subProfessions) == "table" then
+            for k, v in pairs(info.subProfessions) do
+                if type(k) == "string" and string.find(string.lower(k), "comprehension", 1, true) then
+                    return tonumber(v) or 0
+                end
+            end
+        end
+        if type(info.professions) == "table" then
+            for k, v in pairs(info.professions) do
+                if type(k) == "string" and string.find(string.lower(k), "comprehension", 1, true) then
+                    return tonumber(v) or 0
+                end
+            end
+        end
+    end
+    return 0
+end
+
+function R:GetComprehensionLevelRule()
+    local cfg = (NS and type(NS.GetComprehensionConfig) == "function") and NS:GetComprehensionConfig() or {}
+    local mode = cfg.levelRuleMode or "off"
+    if mode ~= "off" and mode ~= "auto" and mode ~= "threshold" then mode = "off" end
+    local maxSkill = tonumber(cfg.maxCompSkill) or 150
+    local overflow = (cfg.overflowMode == "keep") and "keep" or "bankalt"
+    return mode, maxSkill, overflow
+end
+
+function R:SetComprehensionLevelRule(mode, maxSkill, overflowMode)
+    local cfg = NS:GetComprehensionConfig()
+    if mode == "off" or mode == "auto" or mode == "threshold" then
+        cfg.levelRuleMode = mode
+    end
+    if tonumber(maxSkill) then
+        local clamped = math.max(25, math.min(300, math.floor(tonumber(maxSkill))))
+        cfg.maxCompSkill = clamped
+    end
+    if overflowMode == "bankalt" or overflowMode == "keep" then
+        cfg.overflowMode = overflowMode
+    end
+    return R:GetComprehensionLevelRule()
+end
+
+function R:ResolveComprehensionTarget(itemName, itemID, reqSkillOpt)
     local cfg = (NS and type(NS.GetComprehensionConfig) == "function") and NS:GetComprehensionConfig() or {}
     local cleanName = (C and C.ExtractItemName and C.ExtractItemName(itemName)) or tostring(itemName or "")
     local lowName = string.lower(cleanName)
     local numID = tonumber(itemID)
+    local reqSkill = tonumber(reqSkillOpt)
 
     local matchedRule = nil
     if type(cfg.perScroll) == "table" then
@@ -519,6 +573,58 @@ function R:ResolveComprehensionTarget(itemName, itemID)
         targetName = matchedRule.target
     else
         mode, targetName = R:GetComprehensionDefaultRoute()
+    end
+
+    -- Comprehension Level / Skill Rule (applies when enabled and scroll specifies a Comprehension level)
+    local lvlMode, maxSkillThresh, overflowMode = R:GetComprehensionLevelRule()
+    if not matchedRule and lvlMode ~= "off" and reqSkill and reqSkill > 0 then
+        local mages = R:GetVerifiedMages()
+        if lvlMode == "auto" then
+            -- Route to the best verified Mage whose Comprehension skill meets reqSkill (preferring defaultMage if eligible)
+            local bestMage = nil
+            local bestSkill = nil
+            for _, mInfo in ipairs(mages) do
+                local mName = mInfo.name
+                local mComp = R:GetCharacterComprehensionSkill(mName)
+                if mComp >= reqSkill then
+                    local isDefault = targetName and C.IsSameCharacter(mName, targetName)
+                    if not bestMage or isDefault or (bestSkill and mComp < bestSkill) then
+                        bestMage = mName
+                        bestSkill = mComp
+                        if isDefault then break end
+                    end
+                end
+            end
+            if bestMage then
+                if C.IsCurrentPlayer(bestMage) then
+                    return nil, true, "Comprehension(Lv" .. tostring(reqSkill) .. ")"
+                end
+                return bestMage, false, "Comprehension(Lv" .. tostring(reqSkill) .. ")"
+            else
+                -- No Mage meets reqSkill yet -> route to BankAlt or Keep per overflowMode
+                if overflowMode == "keep" then
+                    return nil, true, "Comprehension(Hold)"
+                end
+                local eligible, isSelf = R:GetEligibleTargetsForCategory("BankAlt")
+                if isSelf and #eligible == 0 then
+                    return nil, true, "Comprehension(BankAlt)"
+                end
+                if #eligible > 0 then
+                    return eligible[1], false, "Comprehension(BankAlt)"
+                end
+                return nil, true, "Comprehension(Hold)"
+            end
+        elseif lvlMode == "threshold" then
+            -- Scrolls at or below maxSkillThresh route to chosen Mage; higher scrolls overflow to BankAlt / Keep
+            if reqSkill <= maxSkillThresh then
+                mode = "mage"
+            else
+                if overflowMode == "keep" then
+                    return nil, true, "Comprehension(Hold)"
+                end
+                mode = "bankalt"
+            end
+        end
     end
 
     if mode == "none" then

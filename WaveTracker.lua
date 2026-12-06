@@ -3280,6 +3280,9 @@ end
 WT.SLEEPING_BAG_MIN_LEVEL = 14
 WT.SLEEPING_BAG_ITEM_ID = 211527
 WT.sleepingBagFrame = nil
+WT.sleepingBagArrowFrame = nil
+WT.sleepingBagTomTomUID = nil
+WT.sleepingBagArrowTarget = nil
 WT.sleepingBagSessionDismissed = false
 WT.sleepingBagManualBrowse = false
 WT._sleepingBagScanPending = false
@@ -3503,6 +3506,8 @@ function WT:SetSleepingBagDisabled(disabled, charName)
         if WT.sleepingBagFrame and WT.sleepingBagFrame:IsShown() then
             WT.sleepingBagFrame:Hide()
         end
+        if WT.HideSleepingBagNavArrow then WT:HideSleepingBagNavArrow() end
+        if WT.ClearSleepingBagTomTomWaypoint then WT:ClearSleepingBagTomTomWaypoint() end
         NS:Print(string.format("|cffff9900Sleeping Bag Tracker disabled for %s|r (persists across /reload). Re-enable anytime with |cffffd100/he sleep on|r or in Settings.", tostring(key)))
     else
         WT.sleepingBagSessionDismissed = false
@@ -3789,7 +3794,277 @@ function WT:ShouldShowSleepingBagTracker(charName, levelOverride, includeLiveBan
     return true, "eligible", st, nil
 end
 
-function WT:PinSleepingBagStep(stepIdx)
+-- ============================================================
+-- FU-077: SLEEPING BAG TRACKER — TOMTOM + BUILT-IN DIRECTIONAL ARROW
+-- Zero-CPU when hidden or owned (OnUpdate detached on hide), dual-theme aware,
+-- nil/NaN-safe indoors & cross-zone, 100% Blizzard TOS compliant.
+-- ============================================================
+
+function WT:ClearSleepingBagTomTomWaypoint()
+    local TT = _G.TomTom
+    if WT.sleepingBagTomTomUID and TT and type(TT.RemoveWaypoint) == "function" then
+        pcall(TT.RemoveWaypoint, TT, WT.sleepingBagTomTomUID)
+    end
+    WT.sleepingBagTomTomUID = nil
+end
+
+local sbArrowAccum = 0
+local TWO_PI = math.pi * 2
+
+local function NormalizeAngleRad(a)
+    if type(a) ~= "number" or a ~= a then return 0 end
+    a = a % TWO_PI
+    if a > math.pi then a = a - TWO_PI end
+    if a < -math.pi then a = a + TWO_PI end
+    return a
+end
+
+local function UpdateSleepingBagNavArrowNow(af)
+    if not af or not af:IsShown() then return end
+    local tgt = WT.sleepingBagArrowTarget
+    if type(tgt) ~= "table" then
+        af:Hide()
+        return
+    end
+
+    local hdrTxt = string.format("|cfff5a623SB Nav|r |cffaaaaaaStep %d/%d|r", tonumber(tgt.idx) or 1, tonumber(tgt.total) or 6)
+    if af.hdrFS and af._lastHdr ~= hdrTxt then
+        af.hdrFS:SetText(hdrTxt)
+        af._lastHdr = hdrTxt
+    end
+
+    local subShort = tostring(tgt.subzone or tgt.zone or "Target")
+    if #subShort > 22 then subShort = string.sub(subShort, 1, 21) .. "." end
+    local coordTxt = string.format("%s (%.1f, %.1f)", subShort, tonumber(tgt.x) or 0, tonumber(tgt.y) or 0)
+    if af.subFS and af._lastSub ~= coordTxt then
+        af.subFS:SetText(coordTxt)
+        af._lastSub = coordTxt
+    end
+
+    local curMapID = nil
+    if C_Map and type(C_Map.GetBestMapForUnit) == "function" then
+        local okM, mid = pcall(C_Map.GetBestMapForUnit, "player")
+        if okM and tonumber(mid) then curMapID = tonumber(mid) end
+    end
+
+    local sameZone = false
+    if curMapID and tgt.mapID and curMapID == tgt.mapID then
+        sameZone = true
+    elseif tgt.zone and type(GetRealZoneText) == "function" then
+        local okZ, curZone = pcall(GetRealZoneText)
+        if okZ and type(curZone) == "string" and curZone ~= "" then
+            local czLow = string.lower(curZone)
+            local tzLow = string.lower(tostring(tgt.zone))
+            if czLow == tzLow or string.find(czLow, tzLow, 1, true) or string.find(tzLow, czLow, 1, true) then
+                sameZone = true
+            end
+        end
+    end
+
+    local px, py = nil, nil
+    if sameZone and curMapID and C_Map and type(C_Map.GetPlayerMapPosition) == "function" then
+        local okP, pos = pcall(C_Map.GetPlayerMapPosition, curMapID, "player")
+        if okP and type(pos) == "table" and type(pos.GetXY) == "function" then
+            local okXY, rx, ry = pcall(pos.GetXY, pos)
+            if okXY and type(rx) == "number" and type(ry) == "number" and rx == rx and ry == ry and (rx > 0 or ry > 0) then
+                px, py = rx, ry
+            end
+        end
+    end
+
+    local facing = nil
+    if type(GetPlayerFacing) == "function" then
+        local okF, fVal = pcall(GetPlayerFacing)
+        if okF and type(fVal) == "number" and fVal == fVal then
+            facing = fVal
+        end
+    end
+
+    if sameZone and px and py and facing then
+        local tx = (tonumber(tgt.x) or 50) / 100
+        local ty = (tonumber(tgt.y) or 50) / 100
+        local dx = tx - px
+        local dyNorth = py - ty -- Map Y increases South; invert for North-up bearing
+
+        local mapW, mapH = 1800, 1200
+        if C_Map and type(C_Map.GetMapWorldSize) == "function" and curMapID then
+            local okS, w, h = pcall(C_Map.GetMapWorldSize, curMapID)
+            if okS and type(w) == "number" and type(h) == "number" and w > 50 and h > 50 then
+                mapW, mapH = w, h
+            end
+        end
+        local distYds = math.sqrt((dx * mapW) ^ 2 + (dyNorth * mapH) ^ 2)
+        if distYds ~= distYds then distYds = 0 end
+
+        -- WoW GetPlayerFacing(): 0 = North, +pi/2 = West, pi = South, 3*pi/2 = East
+        local targetAngle = math.atan2(-dx, dyNorth)
+        local relAngle = NormalizeAngleRad(targetAngle - facing)
+
+        if af.arrowTex then
+            af.arrowTex:Show()
+            if type(af.arrowTex.SetRotation) == "function" then
+                af.arrowTex:SetRotation(relAngle)
+            end
+            if distYds <= 20 then
+                af.arrowTex:SetVertexColor(0.20, 1.0, 0.45, 1.0)
+            elseif math.abs(relAngle) <= 0.42 then
+                af.arrowTex:SetVertexColor(1.0, 0.82, 0.18, 1.0)
+            else
+                af.arrowTex:SetVertexColor(0.25, 0.82, 1.0, 1.0)
+            end
+        end
+
+        local distTxt
+        if distYds <= 18 then
+            distTxt = "|cff00ff88Arrived! (<20 yds)|r"
+        else
+            distTxt = string.format("|cff00ff88~%d yds|r", math.floor(distYds + 0.5))
+        end
+        if af.distFS and af._lastDist ~= distTxt then
+            af.distFS:SetText(distTxt)
+            af._lastDist = distTxt
+        end
+    else
+        if af.arrowTex then
+            af.arrowTex:Show()
+            if type(af.arrowTex.SetRotation) == "function" then
+                af.arrowTex:SetRotation(0)
+            end
+            af.arrowTex:SetVertexColor(0.65, 0.72, 0.82, 0.60)
+        end
+        local zoneTxt
+        if not sameZone then
+            zoneTxt = "|cffffd100Zone: " .. tostring(tgt.zone or "Travel") .. "|r"
+        else
+            zoneTxt = "|cffaaaaaaIndoors / No Coords|r"
+        end
+        if af.distFS and af._lastDist ~= zoneTxt then
+            af.distFS:SetText(zoneTxt)
+            af._lastDist = zoneTxt
+        end
+    end
+end
+
+local function SleepingBagArrow_OnUpdate(self, dt)
+    sbArrowAccum = sbArrowAccum + (dt or 0)
+    if sbArrowAccum < 0.10 then return end
+    sbArrowAccum = 0
+    UpdateSleepingBagNavArrowNow(self)
+end
+
+function WT:EnsureSleepingBagNavArrow()
+    if WT.sleepingBagArrowFrame then return WT.sleepingBagArrowFrame end
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+    local af = CreateFrame("Frame", "WOWEngineSleepingBagArrowFrame", UIParent, template)
+    af:SetSize(214, 72)
+    af:SetPoint("TOP", UIParent, "TOP", 0, -68)
+    af:SetFrameStrata("MEDIUM")
+    af:SetFrameLevel(44)
+    af:SetClampedToScreen(true)
+    af:SetMovable(true)
+    af:EnableMouse(true)
+    af:RegisterForDrag("LeftButton")
+    af:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    af:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+
+    local closeBtn = CreateFrame("Button", nil, af, "UIPanelCloseButton")
+    closeBtn:SetSize(20, 20)
+    closeBtn:SetPoint("TOPRIGHT", -2, -2)
+    closeBtn:SetScript("OnClick", function() af:Hide() end)
+
+    ApplyBlueGoldBackdrop(af, 0.94, {
+        kind = "hud",
+        closeBtn = closeBtn,
+    })
+
+    local arrowTex = af:CreateTexture(nil, "OVERLAY")
+    arrowTex:SetSize(36, 36)
+    arrowTex:SetPoint("LEFT", af, "LEFT", 12, 0)
+    arrowTex:SetTexture("Interface\\Minimap\\MinimapArrow")
+    af.arrowTex = arrowTex
+
+    local hdrFS = af:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hdrFS:SetPoint("TOPLEFT", arrowTex, "TOPRIGHT", 10, 8)
+    hdrFS:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0)
+    hdrFS:SetJustifyH("LEFT")
+    if hdrFS.SetWordWrap then hdrFS:SetWordWrap(false) end
+    af.hdrFS = hdrFS
+
+    local distFS = af:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    distFS:SetPoint("TOPLEFT", hdrFS, "BOTTOMLEFT", 0, -3)
+    distFS:SetPoint("RIGHT", af, "RIGHT", -8, 0)
+    distFS:SetJustifyH("LEFT")
+    if distFS.SetWordWrap then distFS:SetWordWrap(false) end
+    af.distFS = distFS
+
+    local subFS = af:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subFS:SetPoint("TOPLEFT", distFS, "BOTTOMLEFT", 0, -3)
+    subFS:SetPoint("RIGHT", af, "RIGHT", -8, 0)
+    subFS:SetJustifyH("LEFT")
+    if subFS.SetWordWrap then subFS:SetWordWrap(false) end
+    af.subFS = subFS
+
+    -- Strict ERR-042 zero-CPU guarantee: attach OnUpdate ONLY while shown, detach immediately on hide
+    af:SetScript("OnShow", function(self)
+        sbArrowAccum = 0
+        UpdateSleepingBagNavArrowNow(self)
+        self:SetScript("OnUpdate", SleepingBagArrow_OnUpdate)
+    end)
+    af:SetScript("OnHide", function(self)
+        self:SetScript("OnUpdate", nil)
+    end)
+
+    af:Hide()
+    WT.sleepingBagArrowFrame = af
+    return af
+end
+
+function WT:HideSleepingBagNavArrow()
+    if WT.sleepingBagArrowFrame and WT.sleepingBagArrowFrame:IsShown() then
+        WT.sleepingBagArrowFrame:Hide()
+    end
+end
+
+function WT:ShowSleepingBagNavArrow(step, idx, total, mapID)
+    if type(step) ~= "table" then return false end
+    local af = WT:EnsureSleepingBagNavArrow()
+    WT.sleepingBagArrowTarget = {
+        idx = idx or 1,
+        total = total or 6,
+        zone = step.zone,
+        subzone = step.subzone,
+        title = step.title,
+        x = tonumber(step.x) or 50,
+        y = tonumber(step.y) or 50,
+        mapID = mapID or ResolveTrainerMapID(step.zone),
+    }
+    af._lastHdr = nil
+    af._lastDist = nil
+    af._lastSub = nil
+    if af:IsShown() then
+        UpdateSleepingBagNavArrowNow(af)
+    else
+        af:Show()
+    end
+    return true
+end
+
+function WT:ToggleSleepingBagNavArrow(stepIdx)
+    if WT.sleepingBagArrowFrame and WT.sleepingBagArrowFrame:IsShown() then
+        WT:HideSleepingBagNavArrow()
+        return false
+    end
+    local steps = WT:GetSleepingBagSteps()
+    local st = WT:GetSleepingBagState()
+    local idx = tonumber(stepIdx) or (st and st.stepIndex) or 1
+    if idx < 1 then idx = 1 end
+    if idx > #steps then idx = #steps end
+    local step = steps[idx]
+    if not step then return false end
+    return WT:ShowSleepingBagNavArrow(step, idx, #steps, ResolveTrainerMapID(step.zone))
+end
+
+function WT:PinSleepingBagStep(stepIdx, forceBuiltInArrow)
     local steps = WT:GetSleepingBagSteps()
     local st = WT:GetSleepingBagState()
     local idx = tonumber(stepIdx) or (st and st.stepIndex) or 1
@@ -3799,9 +4074,68 @@ function WT:PinSleepingBagStep(stepIdx)
 
     local step = steps[idx]
     if not step then return false end
+    local mapID = ResolveTrainerMapID(step.zone)
+    local coordX = tonumber(step.x) or 50
+    local coordY = tonumber(step.y) or 50
     local label = string.format("Sleeping Bag (%d/%d): %s — %s", idx, #steps, step.subzone or step.zone, step.title or "")
     local chatPrefix = string.format("|cfff5a623Sleeping Bag (%d/%d)|r — %s", idx, #steps, step.subzone or step.zone)
-    return WT:PlaceMapPin(nil, step.x, step.y, step.zone, label, chatPrefix)
+
+    -- 1. TomTom integration (replaces prior Sleeping Bag waypoint cleanly when TomTom is loaded)
+    local usedTomTom = false
+    local TT = _G.TomTom
+    if TT and type(TT.AddWaypoint) == "function" and mapID then
+        WT:ClearSleepingBagTomTomWaypoint()
+        local okTT, uid = pcall(TT.AddWaypoint, TT, mapID, coordX / 100, coordY / 100, {
+            title = label,
+            persistent = false,
+            minimap = true,
+            world = true,
+        })
+        if okTT and uid then
+            WT.sleepingBagTomTomUID = uid
+            usedTomTom = true
+        end
+    end
+
+    -- 2. Native Blizzard Map Waypoint (when supported)
+    local pinnedNative = false
+    if mapID and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        local canPin = true
+        if C_Map.CanSetUserWaypointOnMap then
+            local okCan, allowed = pcall(C_Map.CanSetUserWaypointOnMap, mapID)
+            if okCan and allowed == false then canPin = false end
+        end
+        if canPin then
+            local okN, didSet = pcall(function()
+                if C_Map.ClearUserWaypoint then C_Map.ClearUserWaypoint() end
+                local pt = UiMapPoint.CreateFromCoordinates(mapID, coordX / 100, coordY / 100)
+                if not pt then return false end
+                C_Map.SetUserWaypoint(pt)
+                if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                    C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+                end
+                return true
+            end)
+            if okN and didSet then pinnedNative = true end
+        end
+    end
+
+    -- 3. Built-in lightweight fallback directional arrow when TomTom is NOT installed (or explicitly toggled)
+    local showedArrow = false
+    if forceBuiltInArrow or (not usedTomTom) then
+        showedArrow = WT:ShowSleepingBagNavArrow(step, idx, #steps, mapID)
+    end
+
+    if usedTomTom then
+        local via = pinnedNative and "TomTom + Map Pin" or "TomTom Waypoint"
+        NS:Print(string.format("|cff00ff00Placed %s:|r %s (%s, %.1f, %.1f)", via, chatPrefix, tostring(step.zone or "?"), coordX, coordY))
+    elseif showedArrow then
+        local via = pinnedNative and "Map Pin + Nav Arrow" or "Built-In Nav Arrow"
+        NS:Print(string.format("|cff00ff00Activated %s:|r %s (%s, %.1f, %.1f)", via, chatPrefix, tostring(step.zone or "?"), coordX, coordY))
+    else
+        NS:Print(string.format("|cffffd100Waypoint Coordinates:|r %s (%s, %.1f, %.1f)", chatPrefix, tostring(step.zone or "?"), coordX, coordY))
+    end
+    return usedTomTom or pinnedNative or showedArrow
 end
 
 function WT:RefreshSleepingBagFrame()
@@ -3838,8 +4172,14 @@ function WT:RefreshSleepingBagFrame()
             tostring(step.title or "Sleeping Bag"), doneTag, tostring(charKey or "Char"), lv, doneCount, #steps))
     end
     if f.locTxt then
-        f.locTxt:SetText(string.format("|cff00aeffLocation:|r |cffffffff%s|r — %s |cff00ff00(%.1f, %.1f)|r",
-            tostring(step.zone or "?"), tostring(step.subzone or ""), tonumber(step.x) or 0, tonumber(step.y) or 0))
+        local locSub = tostring(step.subzone or "")
+        if #locSub > 38 then locSub = string.sub(locSub, 1, 37) .. "." end
+        f.locTxt:SetText(string.format("|cff00aeffLoc:|r |cffffffff%s|r — %s |cff00ff00(%.1f, %.1f)|r",
+            tostring(step.zone or "?"), locSub, tonumber(step.x) or 0, tonumber(step.y) or 0))
+    end
+    -- Keep built-in directional nav arrow synced if currently displayed
+    if WT.sleepingBagArrowFrame and WT.sleepingBagArrowFrame:IsShown() then
+        WT:ShowSleepingBagNavArrow(step, idx, #steps, ResolveTrainerMapID(step.zone))
     end
     if f.tipTxt then
         local statusHint = ""
@@ -4059,7 +4399,7 @@ function WT:EnsureSleepingBagFrame()
 
     local stepLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     stepLbl:SetPoint("LEFT", prevBtn, "RIGHT", 4, 0)
-    stepLbl:SetWidth(60)
+    stepLbl:SetWidth(54)
     stepLbl:SetJustifyH("CENTER")
     f.stepLbl = stepLbl
 
@@ -4077,18 +4417,43 @@ function WT:EnsureSleepingBagFrame()
     f.nextBtn = nextBtn
 
     local pinBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    pinBtn:SetSize(112, 22)
-    pinBtn:SetPoint("LEFT", nextBtn, "RIGHT", 10, 0)
-    pinBtn:SetText("Pin Location")
+    pinBtn:SetSize(96, 22)
+    pinBtn:SetPoint("LEFT", nextBtn, "RIGHT", 6, 0)
+    pinBtn:SetText("Pin / Track")
     pinBtn:SetScript("OnClick", function()
         WT:PinSleepingBagStep()
     end)
+    pinBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("|cfff5a623Pin / Track Active Step (FU-077)|r")
+        GameTooltip:AddLine("Uses TomTom waypoint if installed, or automatically opens WOWEngine's built-in directional arrow.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    pinBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     f.pinBtn = pinBtn
 
+    local arrowBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    arrowBtn:SetSize(56, 22)
+    arrowBtn:SetPoint("LEFT", pinBtn, "RIGHT", 4, 0)
+    arrowBtn:SetText("Arrow")
+    arrowBtn:SetScript("OnClick", function()
+        WT:ToggleSleepingBagNavArrow()
+    end)
+    arrowBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("|cff00aeffBuilt-In Directional Arrow|r")
+        GameTooltip:AddLine("Toggle WOWEngine's lightweight draggable compass arrow pointing to this step (zero CPU when hidden).", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    arrowBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.arrowBtn = arrowBtn
+
     local disableBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    disableBtn:SetSize(150, 22)
+    disableBtn:SetSize(124, 22)
     disableBtn:SetPoint("BOTTOMRIGHT", -12, 12)
-    disableBtn:SetText("Disable (This Char)")
+    disableBtn:SetText("Disable (Char)")
     disableBtn:SetScript("OnClick", function()
         WT:SetSleepingBagDisabled(true)
     end)
@@ -4103,6 +4468,10 @@ function WT:EvaluateSleepingBagTracker(forceShow, levelOverride, includeLiveBank
     local shouldShow, reason, st, ownedSrc = WT:ShouldShowSleepingBagTracker(nil, levelOverride, includeLiveBank, forceAutoAdvance)
     if not shouldShow then
         local wasShown = WT.sleepingBagFrame and WT.sleepingBagFrame:IsShown()
+        WT:HideSleepingBagNavArrow()
+        if reason == "owned" or reason == "disabled" then
+            WT:ClearSleepingBagTomTomWaypoint()
+        end
         if wasShown then
             WT.sleepingBagFrame:Hide()
             if reason == "owned" then
@@ -4160,6 +4529,15 @@ function WT:HandleSleepingBagSlash(rest)
         WT:SetSleepingBagDisabled(true)
     elseif sub == "on" or sub == "enable" then
         WT:SetSleepingBagDisabled(false)
+    elseif sub == "arrow" or sub == "compass" then
+        local shouldShow, reason = WT:ShouldShowSleepingBagTracker()
+        if reason == "owned" then
+            WT:HideSleepingBagNavArrow()
+            NS:Print("|cff00ff00This character already owns a Sleeping Bag|r — directional arrow kept hidden.")
+        else
+            local opened = WT:ToggleSleepingBagNavArrow()
+            NS:Print("Sleeping Bag directional arrow: " .. (opened and "|cff00ff00Shown|r" or "|cffaaaaaaHidden|r"))
+        end
     elseif sub == "pin" or sub == "nav" or sub == "waypoint" then
         local shouldShow, reason = WT:ShouldShowSleepingBagTracker()
         if reason == "owned" then

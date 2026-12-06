@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.1-beta.1"
+S.VERSION = "1.0.1-beta.2"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -79,10 +79,22 @@ S._lastBagCooldownStart = 0
 S._cachedBagSpellID = nil
 S._cachedBagSpellName = nil
 S._wasInGroup = false
+S._inSnuggiesParty = false
+S._lastAskClickedAt = 0
+S._lastSnuggiesWhisperAt = 0
+S._justLeftViaSnuggiesAt = 0
 S._auraEvalPending = false
 S._askShuffleBag = nil
 S._askShuffleIdx = 0
 S._lastAskIdx = 0
+S._thankShuffleBag = nil
+S._thankShuffleIdx = 0
+S._lastThankIdx = 0
+S._leaveShuffleBag = nil
+S._leaveShuffleIdx = 0
+S._lastLeaveIdx = 0
+S._buffScanTip = nil
+S._buffInfoCache = {}
 S.redirectCooldowns = {}
 S.claimedRequests = {}
 S.pendingInvites = {}
@@ -249,6 +261,307 @@ function S:GetAskMacroText()
     return "/say " .. self:GetAskLine()
 end
 
+-- FU-070: 100 distinct cheeky WoW: Forever / campfire / sleeping-bag / Towelie-vibe invite thank-you lines
+-- Kept concise (<= 115 chars) so appending live detected/missing buff status always fits WoW's 255-byte chat limit.
+local CHEEKY_THANK_LINES = {
+    "Thanks for the snuggies! Don't forget to bring a towel... or a sleeping bag!",
+    "Ty for the invite! Sliding into this bedroll faster than a Rogue vanishing from repairs!",
+    "Bless your cozy soul! My toes are finally thawing out from Frostbolt status!",
+    "Thanks for the snuggies! Five-star Azeroth glamping right here!",
+    "Much obliged! Rolling myself into a certified XP burrito as we speak!",
+    "Ty for the cuddle puddle invite! Zero aggro, maximum blanket velocity!",
+    "Thanks! You are officially promoted to Supreme Snuggle Lord in my heart!",
+    "Cheers for the invite! Even Ragnaros can't compete with this campfire hospitality!",
+    "Thank you! I promise not to hog the marshmallows or pull extra boars!",
+    "Tyvm for the snuggies! My rested XP bar just shed a single happy tear!",
+    "Appreciate the invite! Tucking in tighter than a Gnome inside a heavy silk sack!",
+    "Thanks for adopting a chilly adventurer! I brought good vibes and zero repair bills!",
+    "Ty for the cozy invite! This beats sleeping on the cold cobbles of Stormwind!",
+    "Much thanks! Barrens chat never told me campfires could be this luxurious!",
+    "Thanks for the snuggies! Don't forget to bring a sleeping bag... luckily you did!",
+    "Ty! Officially upgrading from Chilly Initiate to Toasty Blanket Burrito!",
+    "Big thanks for the invite! May your loot rolls always beat everyone by 1!",
+    "Thanks for the warm spot! Even the Kobolds wouldn't dare take this candle!",
+    "Ty for letting me crash the slumber party! Dibs on the marshmallow stick!",
+    "Appreciate the snuggies! My Hearthstone is jealous of how comfy this camp is!",
+    "Thanks! You just saved me from freezing solid in Dun Morogh vibes!",
+    "Ty for the invite! Deploying tactical nap mode for maximum bonus XP!",
+    "Cheers! If coziness gave a World Buff, you'd be handing out Rallying Cry of the Bedroll!",
+    "Thanks for the snuggies! Way warmer than a Warlock's grumpy Imp!",
+    "Tyvm! My Mage refused to conjure blankets, so you're the real MVP!",
+    "Thank you kindly! Entering full hibernation protocol at this campfire!",
+    "Thanks for the invite! Mrglgrgl! (That's Murloc for 'you are a legend!')",
+    "Ty! Sliding into the sleeping bag smoother than a Druid shifting into cat form!",
+    "Appreciate the cozy rescue! Stitches can wait while I top off these stacks!",
+    "Thanks for the snuggies! Hogger himself couldn't drag me out of this blanket!",
+    "Ty for the warm welcome! Certified 10/10 campfire concierge service!",
+    "Big thanks! I swear my crit chance goes up 10% when I'm this toasty!",
+    "Thanks for the invite! Skipping the Goldshire Inn rent thanks to you!",
+    "Ty for the bedroll spot! Booty Bay goblins would've charged 50g for this!",
+    "Much obliged! Getting cozier than a Bear tank during a pull timer!",
+    "Thanks for the snuggies! Wanna get high... on bonus rested XP?",
+    "Ty! You just single-handedly carried my leveling morale!",
+    "Appreciate the invite! My cold boots thank you from the bottom of their soles!",
+    "Thanks for the cozy vibes! Even Onyxia's deep breath isn't this warm!",
+    "Tyvm! Snuggling up like a Hunter pet right next to the fire!",
+    "Thank you! Leaving a 5-star review on the Azeroth Campfire Yelp page!",
+    "Thanks for the invite! Finally a group that doesn't ask for my gearscore!",
+    "Ty for the snuggies! Best loot drop I've gotten all day is this warm spot!",
+    "Cheers for the bedroll! Way better than waiting on the Menethil boat in the rain!",
+    "Thanks! My quest log is heavy, my eyelids are heavier, and this bag is heaven!",
+    "Ty for the cozy hookup! No WTB spam, just pure wholesome campfire energy!",
+    "Appreciate the snuggies! May your bags never be full when an epic drops!",
+    "Thanks for the invite! I'm basically a toasted marshmallow in plate armor now!",
+    "Ty! Power Word: Blanket successfully applied to my chilly soul!",
+    "Much thanks! If there's a Snuggies Hall of Fame, your name is carved in gold!",
+    "Thanks for the warm spot! My Warrior rage is officially replaced by pure zen!",
+    "Ty for the cuddle invite! Zero wipes, 100% nap efficiency!",
+    "Big thanks! You're nicer than a Priest handing out free Fortitude buffs at the crossroads!",
+    "Thanks for the snuggies! Even the zeppelin goblins wish they ran a ship this smooth!",
+    "Tyvm! Rolling for Need on maximum coziness right now!",
+    "Thank you! This campfire just cured my post-dungeon repair bill depression!",
+    "Thanks for the invite! Searing Totem wishes it could bring warmth like this!",
+    "Ty for sharing the bedroll! I promise my boots are mostly mud-free!",
+    "Appreciate the cozy spot! Best slumber party this side of the Great Sea!",
+    "Thanks for the snuggies! My Shaman totems couldn't keep me this toasty!",
+    "Ty! Currently achieving peak Azeroth couch-potato enlightenment!",
+    "Cheers for the invite! May your flight paths always feel twice as fast!",
+    "Thanks! Forget Molten Core -- this sleeping bag is the real endgame heat!",
+    "Ty for the warm rescue! Defias Pillagers had nothing on how cold I was!",
+    "Much obliged! Tucking in faster than a Paladin hitting Divine Shield!",
+    "Thanks for the snuggies! Don't mind me, just farming artisanal XP naps!",
+    "Tyvm for the spot! Even Thunder Bluff's breeze can't touch this blanket fort!",
+    "Thank you! My rested bar is purring louder than a Winterspring Frostsaber!",
+    "Thanks for the invite! Who needs a Mage portal when paradise is right here?",
+    "Ty for the cozy hookup! You're the undisputed monarch of Azeroth hospitality!",
+    "Big thanks! Dropping all combat readiness to focus on elite-tier lounging!",
+    "Thanks for the snuggies! My Stealth broke just from how good this fire smells!",
+    "Ty! Officially nominating this campfire for Azeroth's Seventh Wonder!",
+    "Appreciate the bedroll invite! Zero drama, maximum marshmallow synergy!",
+    "Thanks for letting me in! Way comfier than riding a Kodo across Desolace!",
+    "Ty for the warm invite! My Warlock would trade three Soul Shards for this!",
+    "Cheers! You just boosted my leveling speed and my cozy-meter to 11!",
+    "Thanks for the snuggies! I came for the XP buff and stayed for the vibes!",
+    "Tyvm! This sleeping bag hits harder than a Windfury crit!",
+    "Thank you kindly! May every quest drop rate be 100% on your first mob!",
+    "Thanks for the invite! Finally somewhere warm where the Murlocs can't reach me!",
+    "Ty for the cuddle spot! Applying emergency cocoa and maximum relaxation!",
+    "Much thanks! This is peak WoW: Forever social engineering right here!",
+    "Thanks for the snuggies! Even Stranglethorn gankers would respect this nap!",
+    "Ty! My Paladin aura couldn't radiate half the warmth of this camp!",
+    "Appreciate the invite! Turning my grind session into a luxury spa retreat!",
+    "Thanks for the cozy welcome! No DKP required, just pure sleepy bliss!",
+    "Ty for the sleeping bag spot! My toes have officially signed a peace treaty!",
+    "Big thanks! If snuggies were a profession, you'd be 300/300 Grand Master!",
+    "Thanks for the invite! Cozy fire crackling, XP stacking, life is good!",
+    "Tyvm! I brought zero aggro and a PhD in tactical napping!",
+    "Thank you! You're the reason Azeroth campfires beat every tavern inn!",
+    "Thanks for the snuggies! Don't tell my raid leader I'm napping on the clock!",
+    "Ty for the warm spot! Smooth invite, zero lag, elite cuddle logistics!",
+    "Cheers for the bedroll! Even Mankrik would stop searching to admire this camp!",
+    "Thanks! Getting wrapped up tighter than a freshly looted linen bandage!",
+    "Ty for the invite! May your hearthstone always land you right by the mailbox!",
+    "Appreciate the snuggies! Best 3 minutes of standing still in World of Warcraft!",
+    "Thanks for the cozy invite! Towelie approves -- never forget your sleeping bag!",
+    "Ty! Stacking rested vibes and ready to level like a freshly toasted legend!",
+}
+
+local CLASSIC_THANK_LINE = "Thanks for the snuggies invite!"
+
+-- FU-070: 30 distinct cheeky WoW: Forever / campfire / sleeping-bag / Towelie-vibe party-leave lines
+local CHEEKY_LEAVE_LINES = {
+    "3/3 and maximally toasted! Rolling out of the bedroll so the next chilly hero can hop in -- stay cozy!",
+    "Fully snuggled and XP-charged! Leaving the camp spot open -- don't forget to bring a sleeping bag!",
+    "My blanket burrito is officially cooked to perfection! Thanks all, freeing up a spot!",
+    "All buffed up and too cozy to function! Catch you in Azeroth -- stay toasty, Snuggies Squad!",
+    "3/3 cozy achieved! Unrolling myself back into the wild to bully some boars -- thanks for the camp!",
+    "Nap time complete! Passing the marshmallow stick to the next adventurer -- ty all!",
+    "Warmth meters at 100%! Making room in the cuddle puddle -- may your crits be big and your toes warm!",
+    "Topped off and ready to grind! Thanks for the five-star glamping -- see ya out there!",
+    "Leaving my warm dent in the sleeping bag for the next traveler! Thanks for the snuggies!",
+    "Officially over-caffeinated on Well-Rested XP! Freeing up my slot -- stay snug, legends!",
+    "My frostbite is cured and my XP bar is glowing! Thanks for the invite, rolling out!",
+    "Maximum coziness unlocked! Scooting out so someone else can get their snuggies -- cheers!",
+    "Time to trade this luxury bedroll for questionable quest drop rates! Thanks everyone!",
+    "Towelie says stay warm out there! Freeing up the camp spot -- appreciate the snuggies!",
+    "I'm so well-rested I might actually read a quest text! Ty all, hopping out!",
+    "Campfire hospitality rated 11/10! Making room for the next chilly soul -- stay toasty!",
+    "Fully thawed and mildly dangerous again! Thanks for the cozy group, catch ya later!",
+    "Slumber party mission accomplished! Yielding my pillow to the next hero -- thanks!",
+    "Buffs fresh, socks dry, morale sky-high! Heading back to the grind -- stay cozy!",
+    "Thanks for adopting my chilly toes! Freeing up the party slot for the next snuggler!",
+    "XP burrito status: COMPLETE! Thanks for the camp vibes -- may your loot rolls stay blessed!",
+    "Leaving before I fall asleep for real at this campfire! Ty for the snuggies, legends!",
+    "Peak blanket synergy reached! Stepping out to share the warmth -- see you in Azeroth!",
+    "All charged up on campfire magic! Thanks for the invite, making room for the next camper!",
+    "Don't forget to bring a towel... and a sleeping bag! Thanks all, heading back out!",
+    "Too cozy to stay, too buffed to fail! Freeing up my spot -- stay warm, friends!",
+    "From Chilly Initiate to Toasty Champion in 3 minutes flat! Ty for the snuggies, peace out!",
+    "Wrapping up my tactical Azeroth nap! Spot's open for the next adventurer -- cheers!",
+    "My Hearthstone couldn't bring me this much comfort! Thanks for the cozy camp -- later!",
+    "Fully snuggled, zero regrets! Rotating out so the camp keeps humming -- stay toasty!",
+}
+
+local function NextFromShuffleBag(owner, list, bagKey, idxKey, lastKey, fallback)
+    local total = #list
+    if total == 0 then return fallback end
+    local bag = owner[bagKey]
+    local idx = owner[idxKey] or 0
+    if not bag or idx < 1 or idx > total then
+        if not bag then
+            bag = {}
+            for i = 1, total do
+                bag[i] = i
+            end
+            owner[bagKey] = bag
+        end
+        for i = total, 2, -1 do
+            local j = math_random(1, i)
+            bag[i], bag[j] = bag[j], bag[i]
+        end
+        if total > 1 and bag[1] == owner[lastKey] then
+            bag[1], bag[total] = bag[total], bag[1]
+        end
+        idx = 1
+    end
+    local picked = bag[idx]
+    owner[idxKey] = idx + 1
+    owner[lastKey] = picked
+    return list[picked] or fallback
+end
+
+function S:NextCheekyThankLine()
+    return NextFromShuffleBag(self, CHEEKY_THANK_LINES, "_thankShuffleBag", "_thankShuffleIdx", "_lastThankIdx", CLASSIC_THANK_LINE)
+end
+
+function S:GetBaseThankLine()
+    local db = self:EnsureDB()
+    if db.settings.useCheekyThankLines == false then
+        return CLASSIC_THANK_LINE
+    end
+    return self:NextCheekyThankLine()
+end
+
+function S:NextCheekyLeaveLine()
+    return NextFromShuffleBag(self, CHEEKY_LEAVE_LINES, "_leaveShuffleBag", "_leaveShuffleIdx", "_lastLeaveIdx", "Thanks for the snuggies, freeing up a spot -- stay cozy!")
+end
+
+function S:GetLeaveLine()
+    return self:NextCheekyLeaveLine()
+end
+
+function S:GetLeaveMacroText()
+    return "/say " .. self:GetLeaveLine()
+end
+
+function S:BuildSmartBuffSuffix(buffInfo)
+    if type(buffInfo) ~= "table" then
+        local _, _, _, _, _, info = self:ScanUnitBuffs("player")
+        buffInfo = info
+    end
+    if type(buffInfo) ~= "table" then
+        return ""
+    end
+
+    local detected = {}
+    local missing = {}
+
+    if buffInfo.hasCampfire then
+        tinsert(detected, "Campfire")
+    else
+        tinsert(missing, "campfire")
+    end
+
+    if buffInfo.hasSleepingBag then
+        if (buffInfo.bagStacks or 0) > 0 then
+            tinsert(detected, str_format("Sleeping Bag (%d/3)", buffInfo.bagStacks))
+        else
+            tinsert(detected, "Sleeping Bag")
+        end
+    else
+        tinsert(missing, "sleeping bag")
+    end
+
+    if buffInfo.hasTent then
+        if (buffInfo.tentXPPercent or 0) > 0 then
+            tinsert(detected, str_format("Tent (+%d%% XP)", buffInfo.tentXPPercent))
+        else
+            tinsert(detected, "Tent XP")
+        end
+    else
+        tinsert(missing, "tent")
+    end
+
+    local openSlots = tonumber(buffInfo.openSlots) or 0
+    local detStr = (#detected > 0) and table.concat(detected, " + ") or nil
+
+    if #missing == 0 then
+        return "Full cozy combo active (" .. (detStr or "Campfire + Sleeping Bag + Tent") .. ")!"
+    end
+
+    -- Prioritize asking naturally for "a tent" (exact requested prompt: "anyone got a tent?")
+    local askPart
+    if #missing == 1 then
+        askPart = "anyone got a " .. missing[1] .. "?"
+    elseif #missing == 2 then
+        -- Put tent first if tent is missing so "anyone got a tent or ..." reads naturally
+        if missing[2] == "tent" then
+            askPart = "anyone got a tent or " .. missing[1] .. "?"
+        else
+            askPart = "anyone got a " .. missing[1] .. " or " .. missing[2] .. "?"
+        end
+    else
+        askPart = "anyone got a tent, campfire, or sleeping bag?"
+    end
+
+    local slotTag = ""
+    if openSlots > 0 then
+        slotTag = str_format(" (%d open %s!)", openSlots, (openSlots == 1) and "slot" or "slots")
+    end
+
+    if detStr then
+        return "Got " .. detStr .. " -- " .. askPart .. slotTag
+    end
+    -- Capitalize first char when no buffs detected yet
+    return str_sub(askPart, 1, 1):upper() .. str_sub(askPart, 2) .. slotTag
+end
+
+function S:GetThankYouMessage(buffInfo)
+    local db = self:EnsureDB()
+    local base = self:GetBaseThankLine()
+    if db.settings.smartBuffAskOnThanks == false then
+        return base
+    end
+    local suffix = self:BuildSmartBuffSuffix(buffInfo)
+    if suffix == "" then
+        return base
+    end
+    local combined = base .. " " .. suffix
+    if #combined <= 248 then
+        return combined
+    end
+    -- Keep the smart buff ask intact if a long line would approach WoW's 255-byte chat limit
+    local fallback = CLASSIC_THANK_LINE .. " " .. suffix
+    if #fallback <= 248 then
+        return fallback
+    end
+    return str_sub(fallback, 1, 248)
+end
+
+function S:GetThankYouMacroText(buffInfo)
+    return "/say " .. self:GetThankYouMessage(buffInfo)
+end
+
+function S:PerformLeaveParty()
+    self._justLeftViaSnuggiesAt = time()
+    self._inSnuggiesParty = false
+    if C_PartyInfo and C_PartyInfo.LeaveParty then
+        pcall(C_PartyInfo.LeaveParty)
+    elseif type(LeaveParty) == "function" then
+        pcall(LeaveParty)
+    end
+end
+
 local THEMES = {
     default = {
         id = "default",
@@ -364,6 +677,10 @@ function S:EnsureDB()
     if cfg.autoArmOnBagCast == nil then cfg.autoArmOnBagCast = true end
     if cfg.autoInviteAllRequests == nil then cfg.autoInviteAllRequests = true end
     if cfg.useHumorousAskLines == nil then cfg.useHumorousAskLines = true end
+    if cfg.thankYouToast == nil then cfg.thankYouToast = true end
+    if cfg.useCheekyThankLines == nil then cfg.useCheekyThankLines = true end
+    if cfg.smartBuffAskOnThanks == nil then cfg.smartBuffAskOnThanks = true end
+    if cfg.cheekyLeaveMessage == nil then cfg.cheekyLeaveMessage = true end
     if cfg.redirectDerivatives == nil then cfg.redirectDerivatives = true end
     if cfg.refreshToasts == nil then cfg.refreshToasts = true end
     if cfg.hostSayButtonToast == nil then cfg.hostSayButtonToast = true end
@@ -396,7 +713,16 @@ function S:EnsureDB()
     end
 
     if type(root.toastPos) ~= "table" then
-        root.toastPos = { point = "TOP", x = 0, y = -135 }
+        root.toastPos = { point = "TOP", x = 0, y = -245 }
+    elseif not root.toastPosCustom
+        and (root.toastPos.point == "TOP" or root.toastPos.point == nil)
+        and (root.toastPos.x == 0 or root.toastPos.x == nil)
+        and root.toastPos.y == -135
+    then
+        -- Migrate legacy default TOP, 0, -135 (which overlapped WOWEngine Sleeping Bag Tracker) to TOP, 0, -245
+        root.toastPos.point = "TOP"
+        root.toastPos.x = 0
+        root.toastPos.y = -245
     end
 
     self.db = root
@@ -736,8 +1062,74 @@ function S:HasPartyRoom()
     return count < 5
 end
 
+function S:GetAuraTooltipText(unit, index, auraInstanceID)
+    if C_TooltipInfo and C_TooltipInfo.GetUnitBuffByAuraInstanceID and auraInstanceID then
+        local ok, info = pcall(C_TooltipInfo.GetUnitBuffByAuraInstanceID, unit, auraInstanceID)
+        if ok and type(info) == "table" and type(info.lines) == "table" then
+            local parts = {}
+            for li = 1, math_min(4, #info.lines) do
+                local line = info.lines[li]
+                if type(line) == "table" and type(line.leftText) == "string" and line.leftText ~= "" then
+                    tinsert(parts, line.leftText)
+                end
+            end
+            if #parts > 0 then
+                return str_lower(table.concat(parts, " "))
+            end
+        end
+    end
+
+    if type(CreateFrame) ~= "function" or not WorldFrame then
+        return ""
+    end
+    local tip = self._buffScanTip
+    if not tip then
+        local ok, created = pcall(CreateFrame, "GameTooltip", "SnuggiesBuffScanTip", nil, "GameTooltipTemplate")
+        if ok and created then
+            tip = created
+            self._buffScanTip = tip
+        else
+            return ""
+        end
+    end
+    pcall(tip.SetOwner, tip, WorldFrame, "ANCHOR_NONE")
+    pcall(tip.ClearLines, tip)
+    local okSet = pcall(tip.SetUnitBuff, tip, unit, index)
+    if not okSet then return "" end
+    local parts = {}
+    for li = 1, 4 do
+        local fs = _G["SnuggiesBuffScanTipTextLeft" .. li]
+        if fs and fs.GetText then
+            local okTxt, txt = pcall(fs.GetText, fs)
+            if okTxt and type(txt) == "string" and txt ~= "" then
+                tinsert(parts, txt)
+            end
+        end
+    end
+    if #parts > 0 then
+        return str_lower(table.concat(parts, " "))
+    end
+    return ""
+end
+
+local function ExtractPercentFromText(text)
+    if type(text) ~= "string" or text == "" then return 0 end
+    -- Prefer a percentage explicitly tied to XP / experience / rested wording
+    local pct = text:match("(%d+)%%[^%.]-experience")
+        or text:match("experience[^%.]-(%d+)%%")
+        or text:match("(%d+)%%[^%.]-xp")
+        or text:match("xp[^%.]-(%d+)%%")
+        or text:match("(%d+)%%[^%.]-rested")
+        or text:match("rested[^%.]-(%d+)%%")
+        or text:match("(%d+)%%")
+    return tonumber(pct) or 0
+end
+
 function S:ScanUnitBuffs(unit)
     local hasCampfire = false
+    local hasTent = false
+    local tentXPPercent = 0
+    local tentName = nil
     local bagStacks = 0
     local bagRemaining = 0
     local inSleepingBag = false
@@ -745,12 +1137,35 @@ function S:ScanUnitBuffs(unit)
     local now = (GetTime and GetTime()) or 0
     local getAuraByIdx = (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) or nil
     local unitBuffFn = (not getAuraByIdx and type(UnitBuff) == "function") and UnitBuff or nil
+
+    local rawGroupCount = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    local isRaid = (IsInRaid and IsInRaid()) and true or false
+    local partySize = (rawGroupCount == 0) and 1 or rawGroupCount
+    local openSlots = isRaid and 0 or math_max(0, 5 - partySize)
+
+    local info = self._buffInfoCache
+    if type(info) ~= "table" then
+        info = {}
+        self._buffInfoCache = info
+    end
+
     if not getAuraByIdx and not unitBuffFn then
-        return hasCampfire, bagStacks, bagRemaining, inSleepingBag, hasBonusXP
+        info.hasCampfire = false
+        info.hasTent = false
+        info.tentXPPercent = 0
+        info.tentName = nil
+        info.bagStacks = 0
+        info.bagRemaining = 0
+        info.inSleepingBag = false
+        info.hasSleepingBag = false
+        info.hasBonusXP = false
+        info.partySize = partySize
+        info.openSlots = openSlots
+        return false, 0, 0, false, false, info
     end
 
     for i = 1, 40 do
-        local name, applications, expirationTime, spellID
+        local name, applications, expirationTime, spellID, auraInstanceID, auraPoints
         if getAuraByIdx then
             local ok, aura = pcall(getAuraByIdx, unit, i, "HELPFUL")
             if not ok or not aura then break end
@@ -758,6 +1173,8 @@ function S:ScanUnitBuffs(unit)
             applications = aura.applications or 0
             expirationTime = aura.expirationTime or 0
             spellID = aura.spellId
+            auraInstanceID = aura.auraInstanceID
+            auraPoints = aura.points
         else
             local ok, bName, _, bCount, _, _, bExp, _, _, _, bSpellID = pcall(unitBuffFn, unit, i)
             if not ok or not bName then break end
@@ -775,9 +1192,54 @@ function S:ScanUnitBuffs(unit)
             local isBagBuffSpell = spellID and SLEEPING_BAG_BUFF_SPELL_IDS[spellID] or false
             local isBagTrackAura = spellID and SLEEPING_BAG_AURA_SPELL_IDS[spellID] or false
 
-            if str_find(low, "cozy fire", 1, true) or str_find(low, "campfire", 1, true) or str_find(low, "camp fire", 1, true) or str_find(low, "camp tent", 1, true) then
+            if str_find(low, "cozy fire", 1, true) or str_find(low, "campfire", 1, true) or str_find(low, "camp fire", 1, true) then
                 hasCampfire = true
             end
+
+            -- Tent XP% detection via safe name + hidden scan-tooltip text (zero hardcoded unverified spell IDs)
+            local nameLooksTent = str_find(low, "tent", 1, true)
+                or str_find(low, "canopy", 1, true)
+                or str_find(low, "sheltered", 1, true)
+                or str_find(low, "shelter", 1, true)
+            local nameLooksCozyOrXP = nameLooksTent
+                or str_find(low, "camp", 1, true)
+                or str_find(low, "rested", 1, true)
+                or str_find(low, "experience", 1, true)
+                or str_find(low, "xp", 1, true)
+                or str_find(low, "cozy", 1, true)
+
+            if nameLooksTent then
+                hasTent = true
+                tentName = tentName or name
+                local pct = ExtractPercentFromText(low)
+                if pct == 0 then
+                    local tipText = self:GetAuraTooltipText(unit, i, auraInstanceID)
+                    pct = ExtractPercentFromText(tipText)
+                end
+                if pct == 0 and type(auraPoints) == "table" then
+                    for pi = 1, #auraPoints do
+                        local pv = tonumber(auraPoints[pi])
+                        if pv and pv > 0 and pv <= 500 then
+                            pct = math_floor(pv + 0.5)
+                            break
+                        end
+                    end
+                end
+                if pct > tentXPPercent then
+                    tentXPPercent = pct
+                end
+            elseif nameLooksCozyOrXP and (not isBagBuffSpell) and (not isBagTrackAura) then
+                local tipText = self:GetAuraTooltipText(unit, i, auraInstanceID)
+                if tipText ~= "" and str_find(tipText, "tent", 1, true) then
+                    hasTent = true
+                    tentName = tentName or name
+                    local pct = ExtractPercentFromText(tipText)
+                    if pct > tentXPPercent then
+                        tentXPPercent = pct
+                    end
+                end
+            end
+
             if isBagTrackAura or str_find(low, "sleeping bag", 1, true) or str_find(low, "cozy sleeping", 1, true) then
                 inSleepingBag = true
             end
@@ -796,7 +1258,20 @@ function S:ScanUnitBuffs(unit)
         end
     end
 
-    return hasCampfire, bagStacks, bagRemaining, inSleepingBag, hasBonusXP
+    local nearCamp = hasCampfire or hasTent
+    info.hasCampfire = hasCampfire
+    info.hasTent = hasTent
+    info.tentXPPercent = tentXPPercent
+    info.tentName = tentName
+    info.bagStacks = bagStacks
+    info.bagRemaining = bagRemaining
+    info.inSleepingBag = inSleepingBag
+    info.hasSleepingBag = (bagStacks > 0) or inSleepingBag
+    info.hasBonusXP = hasBonusXP
+    info.partySize = partySize
+    info.openSlots = openSlots
+
+    return nearCamp, bagStacks, bagRemaining, inSleepingBag, hasBonusXP, info
 end
 
 -- ============================================================
@@ -1027,13 +1502,36 @@ end
 -- Humorous Toast Frame (Hardware-Click Compliant /s & Actions)
 -- ============================================================
 
+function S:PositionToastFrame(f)
+    if not f or (InCombatLockdown and InCombatLockdown()) then return end
+    local db = self:EnsureDB()
+    f:ClearAllPoints()
+    if not db.toastPosCustom then
+        local sb = _G.WOWEngineSleepingBagFrame
+            or (self.wowEngineNS and self.wowEngineNS.WaveTracker and self.wowEngineNS.WaveTracker.sleepingBagFrame)
+        if sb and sb.IsShown and sb:IsShown() then
+            local sbBottom = sb.GetBottom and sb:GetBottom()
+            if sbBottom and sbBottom < 130 then
+                f:SetPoint("BOTTOM", sb, "TOP", 0, 12)
+            else
+                f:SetPoint("TOP", sb, "BOTTOM", 0, -12)
+            end
+            return
+        end
+        f:SetPoint(db.toastPos.point or "TOP", UIParent, db.toastPos.point or "TOP", db.toastPos.x or 0, db.toastPos.y or -245)
+        return
+    end
+    f:SetPoint(db.toastPos.point or "TOP", UIParent, db.toastPos.point or "TOP", db.toastPos.x or 0, db.toastPos.y or -245)
+end
+
 function S:EnsureToastFrame()
     if self.toastFrame then return self.toastFrame end
     local db = self:EnsureDB()
     local f = CreateFrame("Frame", "SnuggiesToastFrame", UIParent, "BackdropTemplate")
     f:SetSize(380, 108)
-    f:SetPoint(db.toastPos.point or "TOP", UIParent, db.toastPos.point or "TOP", db.toastPos.x or 0, db.toastPos.y or -135)
     f:SetFrameStrata("DIALOG")
+    f:SetFrameLevel(80)
+    if f.SetToplevel then f:SetToplevel(true) end
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -1044,8 +1542,10 @@ function S:EnsureToastFrame()
         local p, _, _, x, y = selfFrame:GetPoint(1)
         db.toastPos.point = p or "TOP"
         db.toastPos.x = math.floor((x or 0) + 0.5)
-        db.toastPos.y = math.floor((y or -135) + 0.5)
+        db.toastPos.y = math.floor((y or -245) + 0.5)
+        db.toastPosCustom = true
     end)
+    self:PositionToastFrame(f)
 
     self:ApplyBackdrop(f, "window")
 
@@ -1090,10 +1590,35 @@ function S:EnsureToastFrame()
             f._sayClicks = (f._sayClicks or 0) + 1
             local baseTitle = f._baseTitle or "|cfff5a623Snuggies Alert|r"
             f.titleText:SetText(baseTitle .. " |cff10b981(Sent #" .. f._sayClicks .. ")|r")
-            if f._rotateAskLine and not (InCombatLockdown and InCombatLockdown()) then
-                local nextMacro = S:GetAskMacroText()
-                btn:SetAttribute("macrotext", nextMacro)
-                btn:SetAttribute("macrotext1", nextMacro)
+            if f._rotateAskLine then
+                S._lastAskClickedAt = time()
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    local nextMacro = S:GetAskMacroText()
+                    btn:SetAttribute("macrotext", nextMacro)
+                    btn:SetAttribute("macrotext1", nextMacro)
+                end
+            elseif f._rotateThankLine then
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    local nextMacro = S:GetThankYouMacroText()
+                    btn:SetAttribute("macrotext", nextMacro)
+                    btn:SetAttribute("macrotext1", nextMacro)
+                end
+            elseif f._leaveAfterSay then
+                S._justLeftViaSnuggiesAt = time()
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    f:Hide()
+                end
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.05, function()
+                        S:PerformLeaveParty()
+                    end)
+                else
+                    S:PerformLeaveParty()
+                end
+            elseif f._hideAfterSay then
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    f:Hide()
+                end
             end
         end
     end)
@@ -1120,13 +1645,27 @@ function S:HideToastIfKind(kind)
     end
 end
 
-function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondaryLabel, secondaryFn, rotateAskLine)
+function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondaryLabel, secondaryFn, toastOpts)
     if InCombatLockdown and InCombatLockdown() then return end
     local f = self:EnsureToastFrame()
     self:ApplyBackdrop(f, "window")
+    f:SetFrameStrata("DIALOG")
+    f:SetFrameLevel(80)
+    self:PositionToastFrame(f)
+    if f.Raise then f:Raise() end
     f._baseTitle = titleText or "|cfff5a623Snuggies Alert|r"
     f._sayClicks = 0
-    f._rotateAskLine = rotateAskLine and true or false
+    if type(toastOpts) == "table" then
+        f._rotateAskLine = toastOpts.rotateAskLine and true or false
+        f._rotateThankLine = toastOpts.rotateThankLine and true or false
+        f._leaveAfterSay = toastOpts.leaveAfterSay and true or false
+        f._hideAfterSay = toastOpts.hideAfterSay and true or false
+    else
+        f._rotateAskLine = toastOpts and true or false
+        f._rotateThankLine = false
+        f._leaveAfterSay = false
+        f._hideAfterSay = false
+    end
     f.titleText:SetText(f._baseTitle)
     f.bodyText:SetText(bodyText or "")
 
@@ -1259,9 +1798,127 @@ function S:OnSleepingBagPlaced()
     end
 end
 
+function S:ShowThankYouToast(forceDemo)
+    if InCombatLockdown and InCombatLockdown() then return end
+    local db = self:EnsureDB()
+    if not forceDemo then
+        if db.settings.thankYouToast == false then return end
+        if self:IsAutoPaused() then return end
+    end
+
+    local _, _, _, _, _, buffInfo = self:ScanUnitBuffs("player")
+    local thankMsg = self:GetThankYouMessage(buffInfo)
+    local smartSummary = self:BuildSmartBuffSuffix(buffInfo)
+    local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+
+    local bodyLine
+    if db.settings.smartBuffAskOnThanks ~= false and smartSummary ~= "" then
+        bodyLine = smartSummary .. " Click below for 1 of 100 cheeky thank-you lines!"
+    else
+        bodyLine = "Welcome to the Snuggies camp! Click below to send a cheeky thank-you in /s."
+    end
+
+    self._toastKind = "thanks"
+    self:ShowToast(
+        "|cff10b981Joined Snuggies Party!|r",
+        bodyLine,
+        "Say Thanks (/s)",
+        "/say " .. thankMsg,
+        inParty and "Thanks in /p" or "Dismiss",
+        function()
+            if inParty and type(SendChatMessage) == "function" then
+                pcall(SendChatMessage, thankMsg, "PARTY")
+            end
+        end,
+        { rotateThankLine = true }
+    )
+end
+
+function S:ShowLeavePartyToast(fromTurnover)
+    if InCombatLockdown and InCombatLockdown() then return end
+    local db = self:EnsureDB()
+    local title = fromTurnover and "|cff10b9813/3 Snuggies Stacks Reached!|r" or "|cfff5a623Leaving Snuggies Party?|r"
+    local body = fromTurnover
+        and "You're maximally cozy (3/3 stacks)! Wave a cheeky goodbye in /s and free up a camp spot?"
+        or "Ready to roll out of the cuddle puddle? Click below to send a cheeky farewell in /s and leave party!"
+
+    self._toastKind = "turnover"
+    if db.settings.cheekyLeaveMessage ~= false then
+        self:ShowToast(
+            title,
+            body,
+            "Wave Bye & Leave (/s)",
+            self:GetLeaveMacroText(),
+            "Stay Cozy",
+            function() end,
+            { leaveAfterSay = true }
+        )
+    else
+        self:ShowToast(
+            title,
+            "You're maximally cozy (3/3 stacks)! Ready to free up a camp spot for the next adventurer?",
+            "Leave Party",
+            function()
+                S:PerformLeaveParty()
+            end,
+            "Stay Cozy",
+            function() end
+        )
+    end
+end
+
+function S:ShowFarewellToast(forceDemo)
+    if InCombatLockdown and InCombatLockdown() then return end
+    local db = self:EnsureDB()
+    if not forceDemo then
+        if db.settings.cheekyLeaveMessage == false then return end
+        if self:IsAutoPaused() then return end
+    end
+    self._toastKind = "farewell"
+    self:ShowToast(
+        "|cfff5a623Snuggies Farewell!|r",
+        "Left the Snuggies camp! Click below to drop a cheeky goodbye in /s (100% hardware-safe, zero taint).",
+        "Say Goodbye (/s)",
+        self:GetLeaveMacroText(),
+        "Dismiss",
+        function() end,
+        { hideAfterSay = true }
+    )
+end
+
+function S:SayThankYouForSnuggies()
+    local inInst = false
+    if IsInInstance then
+        local ok, res = pcall(IsInInstance)
+        if ok and res then inInst = true end
+    end
+    if inInst and type(SendChatMessage) == "function" then
+        pcall(SendChatMessage, self:GetThankYouMessage(), "SAY")
+        return
+    end
+    self:ShowThankYouToast(true)
+    self:Print("Click |cff10b981'Say Thanks (/s)'|r on the toast (100 cheeky lines + live Campfire/Bag/Tent XP% buff ask!).")
+end
+
+function S:LeaveSnuggiesPartyWithFarewell()
+    local db = self:EnsureDB()
+    if IsInGroup and IsInGroup() then
+        if db.settings.cheekyLeaveMessage == false then
+            self:PerformLeaveParty()
+            return
+        end
+        self:ShowLeavePartyToast(false)
+        self:Print("Click |cfff5a623'Wave Bye & Leave (/s)'|r on the toast to send a cheeky farewell and leave cleanly!")
+    else
+        self:ShowFarewellToast(true)
+        self:Print("Previewing cheeky Snuggies farewell toast (click |cfff5a623'Say Goodbye (/s)'|r to test in /s).")
+    end
+end
+
 -- Open-world Blizzard API blocks addon SendChatMessage(..., "SAY") outside instances;
 -- route /snuggies ask safely to the 1-click SecureActionButtonTemplate toast when outdoors.
 function S:SayLookingForSnuggies()
+    self._lastAskClickedAt = time()
     local inInst = false
     if IsInInstance then
         local ok, res = pcall(IsInInstance)
@@ -1664,6 +2321,14 @@ end
 function S:HandleChatMessage(event, msg, sender)
     if type(msg) ~= "string" or type(sender) ~= "string" or sender == "" then return end
 
+    -- Track incoming Snuggies host welcome whispers (even when player isn't hosting) so joining pops the Thank-You toast
+    if event == "CHAT_MSG_WHISPER" then
+        local lowMsg = str_lower(msg)
+        if str_find(lowMsg, "snuggies", 1, true) or str_find(lowMsg, "sleeping bag", 1, true) or str_find(lowMsg, "cuddle", 1, true) then
+            self._lastSnuggiesWhisperAt = time()
+        end
+    end
+
     -- FU-068 O(1) Early-Exit: skip all text processing & allocations if neither Host Mode nor Group Suggest is active
     local hostActive = self:IsHostActive()
     local canSuggest = (not hostActive) and (IsInGroup and IsInGroup()) and self:HasPartyRoom() and not self:IsAutoPaused()
@@ -1789,21 +2454,8 @@ function S:EvaluatePlayerBuffs()
         self:HideToastIfKind("refresh")
         if db.settings.turnoverToast and not self.turnoverNotified and IsInGroup and IsInGroup() and not (UnitIsGroupLeader and UnitIsGroupLeader("player")) and not self:IsAutoPaused() then
             self.turnoverNotified = true
-            self._toastKind = "turnover"
-            self:ShowToast(
-                "|cff10b9813/3 Snuggies Stacks Reached!|r",
-                "You're maximally cozy (3/3 stacks)! Ready to free up a camp spot for the next adventurer?",
-                "Leave Party",
-                function()
-                    if C_PartyInfo and C_PartyInfo.LeaveParty then
-                        pcall(C_PartyInfo.LeaveParty)
-                    elseif type(LeaveParty) == "function" then
-                        pcall(LeaveParty)
-                    end
-                end,
-                "Stay Cozy",
-                function() end
-            )
+            self._inSnuggiesParty = true
+            self:ShowLeavePartyToast(true)
         end
         return
     else
@@ -1821,6 +2473,7 @@ function S:EvaluatePlayerBuffs()
     --   * Non-leader NOT inside sleeping bag with expiring 3/3 stacks -> fall through to refresh toast!
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
     if inParty and (inBag or hasCampfire) then
+        self._inSnuggiesParty = true
         if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused() then
             self:ShowHostInviteToast(false)
             return
@@ -1890,7 +2543,7 @@ function S:CreateMainFrame()
     local db = self:EnsureDB()
 
     local f = CreateFrame("Frame", "SnuggiesMainFrame", UIParent, "BackdropTemplate")
-    f:SetSize(640, 470)
+    f:SetSize(640, 504)
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
@@ -1931,11 +2584,12 @@ function S:CreateMainFrame()
 
     -- Quick Action Buttons Row
     local btnDefs = {
-        { label = "Toggle Host",  w = 104, fn = function() S:ToggleHostMode() end },
-        { label = "Bag Down 5m",  w = 104, fn = function() S:ArmBagDown(5) end },
-        { label = "Ask (/s)",     w = 88,  secureAsk = true },
-        { label = "Test Toast",   w = 94,  fn = function() S:ShowRefreshToast(true) end },
-        { label = "Sync Peers",   w = 94,  fn = function()
+        { label = "Toggle Host",  w = 90, fn = function() S:ToggleHostMode() end },
+        { label = "Bag Down 5m",  w = 90, fn = function() S:ArmBagDown(5) end },
+        { label = "Ask (/s)",     w = 72, secureAsk = true },
+        { label = "Thanks",       w = 74, fn = function() S:ShowThankYouToast(true) end },
+        { label = "Test Toast",   w = 78, fn = function() S:ShowRefreshToast(true) end },
+        { label = "Sync Peers",   w = 78, fn = function()
             S:BroadcastSelfStats()
             if IsInGroup and IsInGroup() then
                 S:SendAddonMsg("PING", (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
@@ -1951,7 +2605,7 @@ function S:CreateMainFrame()
             end
             S:Print("Broadcasted Snuggies leaderboard sync to peers.")
         end },
-        { label = "Theme",        w = 82,  fn = function()
+        { label = "Theme",        w = 68, fn = function()
             if S.wowEngineNS and S.wowEngineNS.Theme and S.wowEngineNS.Theme.Toggle then
                 pcall(S.wowEngineNS.Theme.Toggle, S.wowEngineNS.Theme)
             else
@@ -1974,10 +2628,13 @@ function S:CreateMainFrame()
             b:SetAttribute("macrotext1", initMacro)
             if bd.secureAsk then
                 b:HookScript("PostClick", function(btn, _, down)
-                    if not down and not (InCombatLockdown and InCombatLockdown()) then
-                        local nextMacro = S:GetAskMacroText()
-                        btn:SetAttribute("macrotext", nextMacro)
-                        btn:SetAttribute("macrotext1", nextMacro)
+                    if not down then
+                        S._lastAskClickedAt = time()
+                        if not (InCombatLockdown and InCombatLockdown()) then
+                            local nextMacro = S:GetAskMacroText()
+                            btn:SetAttribute("macrotext", nextMacro)
+                            btn:SetAttribute("macrotext1", nextMacro)
+                        end
                     end
                 end)
                 f.hubAskBtn = b
@@ -2132,6 +2789,9 @@ function S:CreateMainFrame()
         { key = "autoArmOnBagCast",      label = "Auto-arm 5-minute Host Mode when you place a Cozy Sleeping Bag" },
         { key = "autoInviteAllRequests", label = "Auto-invite ALL cuddle, sleeping bag, tent & rested buff requests (uncheck for strict 'snuggies')" },
         { key = "useHumorousAskLines",   label = "Rotate 100 WoW: Forever humorous '/s' ask lines (uncheck for classic 'Snuggies invite please!')" },
+        { key = "thankYouToast",         label = "Show 1-click cheeky Thank-You '/s' toast (100 non-repeating lines) on joining a Snuggies party" },
+        { key = "smartBuffAskOnThanks",  label = "Include detected buffs (Campfire/Bag/Tent XP%) & ask for missing buffs ('anyone got a tent?')" },
+        { key = "cheekyLeaveMessage",    label = "Send cheeky farewell '/s' on Snuggies Leave Party button (or 1-click goodbye after leaving camp)" },
         { key = "redirectDerivatives",   label = "When strict 'snuggies' mode is ON, whisper playful redirect to non-'snuggies' asks (5m CD)" },
         { key = "refreshToasts",         label = "Show humorous refresh toasts (< 3 stacks at camp, or < 60m on 3/3 without Bonus XP)" },
         { key = "hostSayButtonToast",    label = "Show 1-click '/s' shout toast for hosts after sending invite/whisper" },
@@ -2141,7 +2801,8 @@ function S:CreateMainFrame()
     setPanel.checks = {}
     for idx, cd in ipairs(cbDefs) do
         local cb = CreateFrame("CheckButton", nil, setPanel, "UICheckButtonTemplate")
-        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -8 - ((idx - 1) * 22))
+        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -6 - ((idx - 1) * 20))
+        cb:SetSize(22, 22)
         cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         cb.text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
         cb.text:SetText(cd.label)
@@ -2162,13 +2823,13 @@ function S:CreateMainFrame()
     end
 
     local macroBox = setPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -220)
-    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -220)
+    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -254)
+    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -254)
     macroBox:SetJustifyH("LEFT")
     macroBox:SetText(
         "|cfff5a623100% Blizzard TOS-Compliant Native Macros (Zero /run or /script):|r\n" ..
-        "|cff00ff00Toggle Host:|r  /snuggies toggle     |cff00ff00Ask in /s:|r  /s Looking for a snuggies invite!\n" ..
-        "|cff00ff00Drop Bag & Host:|r  /use Cozy Sleeping Bag  (line 2: /snuggies down)\n" ..
+        "|cff00ff00Toggle Host:|r  /snuggies toggle     |cff00ff00Thank / Leave:|r  /snuggies thanks   |   /snuggies leave\n" ..
+        "|cff00ff00Drop Bag & Host:|r  /use Cozy Sleeping Bag  (line 2: /snuggies down)   |   |cff00ff00Buff Check:|r /snuggies buffs\n" ..
         "|cff00ff00Open Hub:|r  /snuggies   or   /snug   (or /he snuggies inside WOWEngine)"
     )
 
@@ -2187,7 +2848,7 @@ function S:RefreshMainUI(force)
     local spec = self:GetThemeSpec()
 
     -- Update top status strip
-    local hasFire, stacks, rem = self:ScanUnitBuffs("player")
+    local _, stacks, rem, _, _, buffInfo = self:ScanUnitBuffs("player")
     local paused, pauseReason = self:IsAutoPaused()
     local hostStr
     if db.settings.hostEnabled then
@@ -2203,9 +2864,17 @@ function S:RefreshMainUI(force)
     else
         hostStr = "|cffff5555OFF|r"
     end
-    local fireStr = hasFire and "|cff00ff00Nearby|r" or "|cffaaaaaaNone|r"
+    local fireStr = (buffInfo and buffInfo.hasCampfire) and "|cff00ff00Yes|r" or "|cffaaaaaaNo|r"
+    local tentStr
+    if buffInfo and buffInfo.hasTent then
+        tentStr = (buffInfo.tentXPPercent and buffInfo.tentXPPercent > 0)
+            and string.format("|cff00ff00+%d%% XP|r", buffInfo.tentXPPercent)
+            or "|cff00ff00Active|r"
+    else
+        tentStr = "|cffaaaaaaNone|r"
+    end
     local buffStr = (stacks > 0) and string.format("|cff10b981%d/3 (%dm)|r", stacks, math.floor((rem or 0) / 60)) or "|cffff5555None|r"
-    f.statusText:SetText("Host Mode: " .. hostStr .. "   |   Campfire: " .. fireStr .. "   |   Sleeping Bag Buff: " .. buffStr)
+    f.statusText:SetText("Host: " .. hostStr .. "  |  Fire: " .. fireStr .. "  |  Tent: " .. tentStr .. "  |  Bag: " .. buffStr)
 
     -- Show active tab panel
     f.lbPanel:Hide()
@@ -2320,6 +2989,29 @@ function S:HandleSlash(msg)
         self:ToggleHostMode(false)
     elseif cmd == "ask" or cmd == "lf" then
         self:SayLookingForSnuggies()
+    elseif cmd == "thanks" or cmd == "thank" or cmd == "ty" or cmd == "demothanks" then
+        self:SayThankYouForSnuggies()
+    elseif cmd == "leave" or cmd == "bye" or cmd == "farewell" or cmd == "demoleave" then
+        self:LeaveSnuggiesPartyWithFarewell()
+    elseif cmd == "buffs" or cmd == "tent" then
+        local _, stacks, rem, inBag, hasBonusXP, buffInfo = self:ScanUnitBuffs("player")
+        local tentLabel = "No"
+        if buffInfo and buffInfo.hasTent then
+            tentLabel = (buffInfo.tentXPPercent and buffInfo.tentXPPercent > 0)
+                and string.format("Yes (+%d%% XP)", buffInfo.tentXPPercent)
+                or "Yes (Active)"
+        end
+        self:Print(string.format(
+            "Cozy Buffs | Campfire: %s | Tent: %s | Sleeping Bag: %d/3 (%dm, InBag=%s) | BonusXP: %s | Open Slots: %d",
+            (buffInfo and buffInfo.hasCampfire) and "Yes" or "No",
+            tentLabel,
+            stacks,
+            math.floor((rem or 0) / 60),
+            inBag and "Yes" or "No",
+            hasBonusXP and "Yes" or "No",
+            (buffInfo and buffInfo.openSlots) or 0
+        ))
+        self:Print("Smart Thank Preview: |cff10b981" .. self:GetThankYouMessage(buffInfo) .. "|r")
     elseif cmd == "down" or cmd == "bag" then
         self:ArmBagDown(5)
     elseif cmd == "demo" or cmd == "toast" then
@@ -2353,14 +3045,21 @@ function S:HandleSlash(msg)
         end
     elseif cmd == "status" then
         local db = self:EnsureDB()
-        local hasFire, stacks, rem, inBag, hasBonusXP = self:ScanUnitBuffs("player")
+        local _, stacks, rem, inBag, hasBonusXP, buffInfo = self:ScanUnitBuffs("player")
         local hTop = self:GetSortedLeaders("Horde")[1]
         local aTop = self:GetSortedLeaders("Alliance")[1]
+        local tentStr = "No"
+        if buffInfo and buffInfo.hasTent then
+            tentStr = (buffInfo.tentXPPercent and buffInfo.tentXPPercent > 0)
+                and string.format("Yes (+%d%% XP)", buffInfo.tentXPPercent)
+                or "Yes"
+        end
         self:Print(string.format(
-            "v%s | Host: %s | Campfire: %s | InBag: %s | BonusXP: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
+            "v%s | Host: %s | Campfire: %s | Tent: %s | InBag: %s | BonusXP: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
             tostring(self.VERSION),
             db.settings.hostEnabled and "ON" or "OFF",
-            hasFire and "Yes" or "No",
+            (buffInfo and buffInfo.hasCampfire) and "Yes" or "No",
+            tentStr,
             inBag and "Yes" or "No",
             hasBonusXP and "Yes" or "No",
             stacks,
@@ -2369,7 +3068,7 @@ function S:HandleSlash(msg)
             (aTop and aTop.name) or "None"
         ))
     else
-        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623toggle / on / off|r, |cfff5a623ask|r (/s), |cfff5a623down|r (5m host), |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
+        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623toggle / on / off|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623buffs|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
     end
 end
 
@@ -2482,9 +3181,50 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         pcall(S.CheckSleepingBagCooldown, S)
     elseif event == "GROUP_ROSTER_UPDATE" then
         local nowInGroup = (IsInGroup and IsInGroup()) and true or false
-        -- Joining a party cleanly dismisses any open Ask/Refresh toast
+        local isRaid = (IsInRaid and IsInRaid()) and true or false
+        -- Joining a party cleanly dismisses any open Ask/Refresh toast & offers cheeky Thank-You + Smart Buff-Ask toast
         if nowInGroup and not S._wasInGroup then
             S:HideToastIfKind("refresh")
+            if not isRaid and not S:IsAutoPaused() then
+                local nearCamp, _, _, inBag = S:ScanUnitBuffs("player")
+                local nowTs = time()
+                local recentAsk = (nowTs - (S._lastAskClickedAt or 0)) <= 180
+                local recentWhisper = (nowTs - (S._lastSnuggiesWhisperAt or 0)) <= 120
+                local isOwnBagHost = (UnitIsGroupLeader and UnitIsGroupLeader("player")) and (nowTs <= (S.bagDownUntil or 0))
+                if (recentAsk or recentWhisper or nearCamp or inBag) and not isOwnBagHost then
+                    S._inSnuggiesParty = true
+                    S:RecordStat("joined", 1)
+                    if S:EnsureDB().settings.thankYouToast ~= false then
+                        if C_Timer and C_Timer.After then
+                            C_Timer.After(0.35, function()
+                                if IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) and not (InCombatLockdown and InCombatLockdown()) then
+                                    pcall(S.ShowThankYouToast, S, false)
+                                end
+                            end)
+                        else
+                            pcall(S.ShowThankYouToast, S, false)
+                        end
+                    end
+                end
+            end
+        elseif S._wasInGroup and not nowInGroup then
+            -- Left party: dismiss party-bound toasts; if leaving a Snuggies camp party via default UI, offer 1-click cheeky Farewell
+            S:HideToastIfKind("thanks")
+            S:HideToastIfKind("turnover")
+            local wasSnuggies = S._inSnuggiesParty
+            S._inSnuggiesParty = false
+            local recentlyUsedSnugLeave = (time() - (S._justLeftViaSnuggiesAt or 0)) <= 10
+            if wasSnuggies and (not recentlyUsedSnugLeave) and S:EnsureDB().settings.cheekyLeaveMessage ~= false and not S:IsAutoPaused() then
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.2, function()
+                        if not (IsInGroup and IsInGroup()) and not (InCombatLockdown and InCombatLockdown()) then
+                            pcall(S.ShowFarewellToast, S, false)
+                        end
+                    end)
+                else
+                    pcall(S.ShowFarewellToast, S, false)
+                end
+            end
         end
         S._wasInGroup = nowInGroup
         -- Party hitting 5/5 (or entering raid / losing leader) cleanly dismisses Host Invite toast

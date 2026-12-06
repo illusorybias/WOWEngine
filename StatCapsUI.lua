@@ -2029,37 +2029,44 @@ function SC:BuildFrame()
         row:SetScript("OnEnter", function(self)
             if not GameTooltip or type(self.bisData) ~= "table" then return end
             local d = self.bisData
-            local cx = (f.GetCenter and f:GetCenter()) or 0
-            local uiW = (UIParent and UIParent.GetWidth and UIParent:GetWidth()) or 1280
-            local anchorSide = (cx > uiW * 0.5) and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
-            GameTooltip:SetOwner(self, anchorSide)
-            GameTooltip:ClearLines()
-            local qHex = QUALITY_HEX[d.q] or "|cff0070dd"
-            GameTooltip:AddLine(qHex .. tostring(d.name) .. "|r |cffaaaaaa(" .. tostring(d.slot or "Gear") .. ")|r")
-            if d.pvpMode then
-                local rkStr = (tonumber(d.pvpRank) or 0) > 0 and ("Rank " .. tostring(d.pvpRank)) or "No Rank Req"
-                GameTooltip:AddLine(string.format("PvP Buy Priority: |cffffd100#%d|r   Req: |cffff6655%s|r", tonumber(d.buyPriority) or 1, rkStr), 1, 1, 1)
-                if (tonumber(d.honorCost) or 0) > 0 or d.marksText then
-                    GameTooltip:AddLine(string.format("Cost: |cffffd100%s|r  |  Marks: |cff66ccff%s|r", FormatHonorCompact(d.honorCost), tostring(d.marksText or "None")), 1, 1, 1)
+            local C = NS and NS.Compat
+            local function addExtra(tt, hasBlizz)
+                if not hasBlizz then
+                    local qHex = QUALITY_HEX[d.q] or "|cff0070dd"
+                    tt:AddLine(qHex .. tostring(d.name) .. "|r |cffaaaaaa(" .. tostring(d.slot or "Gear") .. ")|r")
                 end
-                if d.upgradePath then
-                    GameTooltip:AddLine("Upgrade Path: |cffa335ee" .. tostring(d.upgradePath) .. "|r", 0.9, 0.8, 1.0, true)
+                if d.pvpMode then
+                    local rkStr = (tonumber(d.pvpRank) or 0) > 0 and ("Rank " .. tostring(d.pvpRank)) or "No Rank Req"
+                    tt:AddLine(string.format("PvP Buy Priority: |cffffd100#%d|r   Req: |cffff6655%s|r", tonumber(d.buyPriority) or 1, rkStr), 1, 1, 1)
+                    if (tonumber(d.honorCost) or 0) > 0 or d.marksText then
+                        tt:AddLine(string.format("Cost: |cffffd100%s|r  |  Marks: |cff66ccff%s|r", FormatHonorCompact(d.honorCost), tostring(d.marksText or "None")), 1, 1, 1)
+                    end
+                    if d.upgradePath then
+                        tt:AddLine("Upgrade Path: |cffa335ee" .. tostring(d.upgradePath) .. "|r", 0.9, 0.8, 1.0, true)
+                    end
+                else
+                    local easeTxt = EASE_BADGES[d.ease] or "|cff88ccff[Dungeon]|r"
+                    tt:AddLine("Acquisition Ease: " .. easeTxt .. "   Status: |cffff9900Uncollected|r", 1, 1, 1)
                 end
+                tt:AddLine("Vendor / Source: |cffffd100" .. tostring(d.boss or "Dungeon") .. "|r", 1, 1, 1)
+                tt:AddLine("Zone / Location: |cff00aeff" .. tostring(d.zone or "Azeroth") .. "|r", 0.85, 0.95, 1.0)
+                if d.note then
+                    tt:AddLine("Why BiS: " .. tostring(d.note), 0.75, 1.0, 0.75, true)
+                end
+                if d.uniqueEquippedGroup and SC.UNIQUE_EQUIPPED_GROUPS and SC.UNIQUE_EQUIPPED_GROUPS[d.uniqueEquippedGroup] then
+                    tt:AddLine("|cffff9900" .. tostring(SC.UNIQUE_EQUIPPED_GROUPS[d.uniqueEquippedGroup].label) .. "|r", 1.0, 0.75, 0.35, true)
+                end
+                tt:AddLine("Bracket: |cffffffff" .. tostring(self.bracketLabel or "WoW: Forever") .. "|r (WoW: Forever 1.60.1)", 0.7, 0.7, 0.7)
+                tt:AddLine("|cff00ff88Click to open Full Bracket BiS pop-out.|r", 0.7, 1.0, 0.7)
+            end
+            if C and type(C.ShowBlizzardItemTooltip) == "function" then
+                C.ShowBlizzardItemTooltip(self, d.itemLink, d.itemID, f, addExtra)
             else
-                local easeTxt = EASE_BADGES[d.ease] or "|cff88ccff[Dungeon]|r"
-                GameTooltip:AddLine("Acquisition Ease: " .. easeTxt .. "   Status: |cffff9900Uncollected|r", 1, 1, 1)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:ClearLines()
+                addExtra(GameTooltip, false)
+                GameTooltip:Show()
             end
-            GameTooltip:AddLine("Vendor / Source: |cffffd100" .. tostring(d.boss or "Dungeon") .. "|r", 1, 1, 1)
-            GameTooltip:AddLine("Zone / Location: |cff00aeff" .. tostring(d.zone or "Azeroth") .. "|r", 0.85, 0.95, 1.0)
-            if d.note then
-                GameTooltip:AddLine("Why BiS: " .. tostring(d.note), 0.75, 1.0, 0.75, true)
-            end
-            if d.uniqueEquippedGroup and SC.UNIQUE_EQUIPPED_GROUPS and SC.UNIQUE_EQUIPPED_GROUPS[d.uniqueEquippedGroup] then
-                GameTooltip:AddLine("|cffff9900" .. tostring(SC.UNIQUE_EQUIPPED_GROUPS[d.uniqueEquippedGroup].label) .. "|r", 1.0, 0.75, 0.35, true)
-            end
-            GameTooltip:AddLine("Bracket: |cffffffff" .. tostring(self.bracketLabel or "WoW: Forever") .. "|r (WoW: Forever 1.60.1)", 0.7, 0.7, 0.7)
-            GameTooltip:AddLine("|cff00ff88Click to open Full Bracket BiS pop-out.|r", 0.7, 1.0, 0.7)
-            GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function()
             if GameTooltip then GameTooltip:Hide() end
@@ -2774,38 +2781,45 @@ function SC:RefreshFullBracketBis()
             row:SetScript("OnEnter", function(self)
                 if not GameTooltip or type(self.bisData) ~= "table" then return end
                 local d = self.bisData
-                local cx = (f.GetCenter and f:GetCenter()) or 0
-                local uiW = (UIParent and UIParent.GetWidth and UIParent:GetWidth()) or 1280
-                local anchorSide = (cx > uiW * 0.5) and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
-                GameTooltip:SetOwner(self, anchorSide)
-                GameTooltip:ClearLines()
-                local qHex = QUALITY_HEX[d.q] or "|cff0070dd"
-                GameTooltip:AddLine(qHex .. tostring(d.name) .. "|r |cffaaaaaa(" .. tostring(d.slot or "Gear") .. ")|r")
-                local statusStr = d.collected
-                    and ("|cff00ff00Collected (" .. tostring(d.collectedLoc or "Owned") .. ")|r")
-                    or (d.notYetEquippable and ("|cffffaa44Uncollected (Unlocks at Lv " .. tostring(d.minLevel or "?") .. ")|r") or "|cffff9900Uncollected|r")
-                if d.pvpMode then
-                    local rkStr = (tonumber(d.pvpRank) or 0) > 0 and ("Rank " .. tostring(d.pvpRank)) or "No Rank Req"
-                    GameTooltip:AddLine("Status: " .. statusStr .. "   Buy Order: |cffffd100#" .. tostring(d.buyPriority or "?") .. "|r", 1, 1, 1)
-                    GameTooltip:AddLine(string.format("PvP Req: |cffff6655%s|r  |  Cost: |cffffd100%s|r  |  Marks: |cff66ccff%s|r",
-                        rkStr, FormatHonorCompact(d.honorCost), tostring(d.marksText or "None")), 1, 1, 1)
-                    if d.upgradePath then
-                        GameTooltip:AddLine("Upgrade Path: |cffa335ee" .. tostring(d.upgradePath) .. "|r", 0.9, 0.8, 1.0, true)
+                local C = NS and NS.Compat
+                local function addExtra(tt, hasBlizz)
+                    if not hasBlizz then
+                        local qHex = QUALITY_HEX[d.q] or "|cff0070dd"
+                        tt:AddLine(qHex .. tostring(d.name) .. "|r |cffaaaaaa(" .. tostring(d.slot or "Gear") .. ")|r")
                     end
+                    local statusStr = d.collected
+                        and ("|cff00ff00Collected (" .. tostring(d.collectedLoc or "Owned") .. ")|r")
+                        or (d.notYetEquippable and ("|cffffaa44Uncollected (Unlocks at Lv " .. tostring(d.minLevel or "?") .. ")|r") or "|cffff9900Uncollected|r")
+                    if d.pvpMode then
+                        local rkStr = (tonumber(d.pvpRank) or 0) > 0 and ("Rank " .. tostring(d.pvpRank)) or "No Rank Req"
+                        tt:AddLine("Status: " .. statusStr .. "   Buy Order: |cffffd100#" .. tostring(d.buyPriority or "?") .. "|r", 1, 1, 1)
+                        tt:AddLine(string.format("PvP Req: |cffff6655%s|r  |  Cost: |cffffd100%s|r  |  Marks: |cff66ccff%s|r",
+                            rkStr, FormatHonorCompact(d.honorCost), tostring(d.marksText or "None")), 1, 1, 1)
+                        if d.upgradePath then
+                            tt:AddLine("Upgrade Path: |cffa335ee" .. tostring(d.upgradePath) .. "|r", 0.9, 0.8, 1.0, true)
+                        end
+                    else
+                        local easeTxt = EASE_BADGES[d.ease] or "|cff88ccff[Dungeon]|r"
+                        tt:AddLine("Status: " .. statusStr .. "   Ease: " .. easeTxt, 1, 1, 1)
+                    end
+                    if d.notYetEquippable then
+                        tt:AddLine("Slot Equippability: |cffffaa44Not yet equippable at current level (Req Lv " .. tostring(d.minLevel or "?") .. ")|r", 1, 0.85, 0.45, true)
+                    end
+                    tt:AddLine("Vendor / Source: |cffffd100" .. tostring(d.boss or "Dungeon") .. "|r", 1, 1, 1)
+                    tt:AddLine("Zone / Location: |cff00aeff" .. tostring(d.zone or "Azeroth") .. "|r", 0.85, 0.95, 1.0)
+                    if d.note then
+                        tt:AddLine("Why BiS: " .. tostring(d.note), 0.75, 1.0, 0.75, true)
+                    end
+                    tt:AddLine("Bracket: |cffffffff" .. tostring(self.bracketLabel or "WoW: Forever") .. "|r (WoW: Forever 1.60.1)", 0.7, 0.7, 0.7)
+                end
+                if C and type(C.ShowBlizzardItemTooltip) == "function" then
+                    C.ShowBlizzardItemTooltip(self, d.itemLink, d.itemID, f, addExtra)
                 else
-                    local easeTxt = EASE_BADGES[d.ease] or "|cff88ccff[Dungeon]|r"
-                    GameTooltip:AddLine("Status: " .. statusStr .. "   Ease: " .. easeTxt, 1, 1, 1)
+                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    GameTooltip:ClearLines()
+                    addExtra(GameTooltip, false)
+                    GameTooltip:Show()
                 end
-                if d.notYetEquippable then
-                    GameTooltip:AddLine("Slot Equippability: |cffffaa44Not yet equippable at current level (Req Lv " .. tostring(d.minLevel or "?") .. ")|r", 1, 0.85, 0.45, true)
-                end
-                GameTooltip:AddLine("Vendor / Source: |cffffd100" .. tostring(d.boss or "Dungeon") .. "|r", 1, 1, 1)
-                GameTooltip:AddLine("Zone / Location: |cff00aeff" .. tostring(d.zone or "Azeroth") .. "|r", 0.85, 0.95, 1.0)
-                if d.note then
-                    GameTooltip:AddLine("Why BiS: " .. tostring(d.note), 0.75, 1.0, 0.75, true)
-                end
-                GameTooltip:AddLine("Bracket: |cffffffff" .. tostring(self.bracketLabel or "WoW: Forever") .. "|r (WoW: Forever 1.60.1)", 0.7, 0.7, 0.7)
-                GameTooltip:Show()
             end)
             row:SetScript("OnLeave", function()
                 if GameTooltip then GameTooltip:Hide() end

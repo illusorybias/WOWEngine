@@ -11,5 +11,11 @@ ignore:
   - .gitignore
   - agent
   - agent/*
+  - branding
+  - branding/*
+  - wowengine_shots
+  - wowengine_shots/*
+  - CURSEFORGE_PAGE_COPY.md
+  - extract_shots.py
   - GEMINI.md
   - README.md
