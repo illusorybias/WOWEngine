@@ -1063,11 +1063,10 @@ function BS:ShowGoldLedgerWindow(viewOpt)
         refBtn:SetScript("OnClick", function()
             if NS and NS.UpdateGoldLedger then pcall(NS.UpdateGoldLedger, NS) end
             if NS and NS.Roster and NS.Roster.ScanAltoholic then pcall(NS.Roster.ScanAltoholic, NS.Roster) end
-            if C and type(C.InvalidateAuctionHouseCaches) == "function" then C.InvalidateAuctionHouseCaches() end
+            if C and type(C.InvalidateAuctionHouseCaches) == "function" then C.InvalidateAuctionHouseCaches(true) end
             if C and type(C.CaptureActiveAHHubSnapshot) == "function"
                 and NS and NS.ProfessionMatrices and type(NS.ProfessionMatrices.GetAllTrackedEconomyItems) == "function" then
-                local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
-                pcall(C.CaptureActiveAHHubSnapshot, detHub, NS.ProfessionMatrices:GetAllTrackedEconomyItems())
+                pcall(C.CaptureActiveAHHubSnapshot, nil, NS.ProfessionMatrices:GetAllTrackedEconomyItems())
             end
             BS:RefreshGoldLedgerWindow()
         end)
@@ -1182,6 +1181,9 @@ function BS:ToggleGoldLedgerWindow(viewOpt)
 end
 
 local function RenderMaxProfitMatrixView(f)
+    if C and type(C.InvalidateAuctionHouseCaches) == "function" then
+        C.InvalidateAuctionHouseCaches(true)
+    end
     local activeHub = (BS.ledgerHubFilter and MAX_PROFIT_HUB_LABELS[BS.ledgerHubFilter]) and BS.ledgerHubFilter or "ALL"
     local data = BS:ComputeMaxProfitMatrixByChar(activeHub)
     local chars = data.chars or {}

@@ -369,30 +369,61 @@ function BR:ScanCurrentPlayerBags()
 end
 
 -- Normalize and validate a cached bank snapshot so Vault (48-slot 8x6 on Forever), B1..B8,
--- unlocked counts, and total capacity always reconcile 1:1 (and stale 0/0 snapshots are ignored).
+-- unlocked counts, and total capacity always reconcile 1:1 (and stale 0/0 or legacy shifted snapshots are sanitized).
 local function NormalizeBankData(bankData)
     if type(bankData) ~= "table" then return nil end
 
-    local baseSlots = tonumber(bankData.baseBankSlots) or 0
-    local baseFree = tonumber(bankData.baseBankFree) or 0
-    if baseFree < 0 then baseFree = 0 end
-    if baseSlots > 0 and baseFree > baseSlots then baseFree = baseSlots end
-    local baseUsed = math.max(0, baseSlots - baseFree)
-
-    local _, _, clientMaxBank = C.GetBankBagIDRange()
+    local baseBankID, _, clientMaxBank = C.GetBankBagIDRange()
+    local reagentBagID = (type(C.GetReagentBagContainerID) == "function" and C.GetReagentBagContainerID()) or nil
     local maxSlots = math.max(tonumber(bankData.maxBankSlots) or 8, tonumber(clientMaxBank) or 8)
     if maxSlots < 6 then maxSlots = 6 end
     if maxSlots > 8 then maxSlots = 8 end
 
+    local baseSlots = tonumber(bankData.baseBankSlots) or 0
+    local baseFree = tonumber(bankData.baseBankFree) or 0
     local rawSlots = (type(bankData.slots) == "table") and bankData.slots or {}
     local purchased = tonumber(bankData.purchasedSlots) or 0
     if purchased < 0 then purchased = 0 end
+
+    -- ERR-032: Sanitize legacy (pre-rev 2) shifted SavedVariables snapshots where a 48-slot Vault
+    -- or Slot 5 Reagent Bag leaked into B1, shifting B1..B8 right and double-counting Bank Cap.
+    local schemaRev = tonumber(bankData.bankSchemaRev) or 0
+    if schemaRev < 2 and type(rawSlots[1]) == "table" then
+        local s1 = rawSlots[1]
+        local s1Slots = tonumber(s1.slots) or 0
+        local s1BagID = tonumber(s1.bagID)
+        local isLeakedVault48 = (s1Slots >= 48 and baseSlots < 48)
+        local isLeakedReagent = (reagentBagID ~= nil and s1BagID ~= nil and s1BagID == reagentBagID)
+        if isLeakedVault48 or isLeakedReagent then
+            if isLeakedVault48 then
+                baseSlots = s1Slots
+                local s1Free = tonumber(s1.freeSlots)
+                if s1Free and s1Free >= 0 and s1Free <= baseSlots then
+                    baseFree = s1Free
+                end
+            end
+            local shifted = {}
+            for idx = 1, maxSlots - 1 do
+                shifted[idx] = rawSlots[idx + 1]
+            end
+            rawSlots = shifted
+            if purchased > 0 then
+                purchased = math.max(0, purchased - 1)
+            end
+        end
+    end
+
+    if baseFree < 0 then baseFree = 0 end
+    if baseSlots > 0 and baseFree > baseSlots then baseFree = baseSlots end
+    local baseUsed = math.max(0, baseSlots - baseFree)
 
     for idx = 1, maxSlots do
         local s = rawSlots[idx]
         if type(s) == "table" then
             local sl = tonumber(s.slots) or 0
-            if sl > 0 or s.purchased == true then
+            local bid = tonumber(s.bagID)
+            local invalidBag = (bid ~= nil and (bid == baseBankID or (reagentBagID ~= nil and bid == reagentBagID)))
+            if not invalidBag and (sl > 0 or s.purchased == true) then
                 if idx > purchased then purchased = idx end
             end
         end
@@ -400,6 +431,7 @@ local function NormalizeBankData(bankData)
     if purchased > maxSlots then purchased = maxSlots end
 
     local normSlots = {}
+    local seenBagIDs = {}
     local bagTotal = 0
     local bagFree = 0
     local bagUsed = 0
@@ -408,10 +440,12 @@ local function NormalizeBankData(bankData)
     for idx = 1, maxSlots do
         local s = rawSlots[idx]
         local isPurchased = (idx <= purchased)
+        local bid = (type(s) == "table" and tonumber(s.bagID)) or nil
+        local isDupOrInvalid = (bid ~= nil) and (bid == baseBankID or (reagentBagID ~= nil and bid == reagentBagID) or seenBagIDs[bid] == true)
         if not isPurchased then
             normSlots[idx] = {
                 slotIdx = idx,
-                bagID = (type(s) == "table" and tonumber(s.bagID)) or nil,
+                bagID = (not isDupOrInvalid) and bid or nil,
                 purchased = false,
                 slots = 0,
                 freeSlots = 0,
@@ -423,9 +457,9 @@ local function NormalizeBankData(bankData)
                 isBoP = false,
             }
         else
-            local sl = (type(s) == "table" and tonumber(s.slots)) or 0
+            local sl = (not isDupOrInvalid and type(s) == "table" and tonumber(s.slots)) or 0
             if sl < 0 then sl = 0 end
-            local fr = (type(s) == "table" and tonumber(s.freeSlots)) or 0
+            local fr = (not isDupOrInvalid and type(s) == "table" and tonumber(s.freeSlots)) or 0
             if fr < 0 then fr = 0 end
             if sl > 0 and fr > sl then fr = sl end
             local us = math.max(0, sl - fr)
@@ -434,6 +468,7 @@ local function NormalizeBankData(bankData)
                 bType = "regular"
             end
             if sl > 0 then
+                if bid ~= nil then seenBagIDs[bid] = true end
                 equippedCount = equippedCount + 1
                 bagTotal = bagTotal + sl
                 bagFree = bagFree + fr
@@ -441,7 +476,7 @@ local function NormalizeBankData(bankData)
             end
             normSlots[idx] = {
                 slotIdx = idx,
-                bagID = (type(s) == "table" and tonumber(s.bagID)) or nil,
+                bagID = (not isDupOrInvalid) and bid or nil,
                 purchased = true,
                 slots = sl,
                 freeSlots = fr,
@@ -465,6 +500,7 @@ local function NormalizeBankData(bankData)
     local totUsed = math.max(0, totCap - totFree)
 
     return {
+        bankSchemaRev = math.max(schemaRev, 2),
         purchasedSlots = purchased,
         maxBankSlots = maxSlots,
         isFull = (purchased >= maxSlots) or (bankData.isFull == true),
@@ -536,6 +572,7 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     if not name or name == "" then return nil end
 
     local baseBankID, firstBankBag, defaultMaxBank = C.GetBankBagIDRange()
+    local reagentBagID = (type(C.GetReagentBagContainerID) == "function" and C.GetReagentBagContainerID()) or nil
     local baseSlots = C.GetContainerNumSlots(baseBankID) or 0
     local baseFree = (baseSlots > 0) and (C.GetContainerNumFreeSlots(baseBankID) or 0) or 0
     local baseUsed = math.max(0, baseSlots - baseFree)
@@ -553,9 +590,11 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     local nativePurchased = ProbeNativeBankPurchasedSlots(maxBankSlots)
     local highestEquippedSlot = 0
     local probed = {}
+    local seenBagIDs = {}
+    local seenInvSlots = {}
     local anyBagData = false
 
-    -- Probe all B1..B8 slots in exact 1:1 left-to-right order before locking/finalizing
+    -- Probe all B1..B8 slots in exact 1:1 left-to-right order before locking/finalizing (ERR-032 dedupe & guard)
     for slotIdx = 1, maxBankSlots do
         local bagID, invSlot = nil, nil
         if type(C.GetBankBagSlotInfo) == "function" then
@@ -565,43 +604,55 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
             invSlot = C.ContainerIDToInventoryID(bagID)
         end
 
-        local numSlots = (bagID and (C.GetContainerNumSlots(bagID) or 0)) or 0
-        local freeSlots = (numSlots > 0 and bagID) and (C.GetContainerNumFreeSlots(bagID) or 0) or 0
-        local link = nil
-        if invSlot and type(GetInventoryItemLink) == "function" then
-            local okL, l = pcall(GetInventoryItemLink, "player", invSlot)
-            if okL and type(l) == "string" and l ~= "" then link = l end
-        end
+        local invalidOrDup = (bagID ~= nil and (bagID == baseBankID or bagID <= 4 or (reagentBagID ~= nil and bagID == reagentBagID) or seenBagIDs[bagID]))
+            or (invSlot ~= nil and seenInvSlots[invSlot])
 
+        local numSlots = 0
+        local freeSlots = 0
+        local link = nil
         local bType = "empty"
         local bagName = nil
         local itemID = nil
         local isSB, isBoP = false, false
+        local isValidBagItem = false
 
-        if link then
-            itemID = C.ExtractItemID(link)
-            bagName = C.ExtractItemName(link)
-            local info = BR:InspectBagItem(link, itemID, nil, nil)
-            if info then
-                if info.bagType then bType = info.bagType end
-                if info.name then bagName = info.name end
-                if numSlots <= 0 and tonumber(info.slots) and tonumber(info.slots) > 0 then
-                    numSlots = tonumber(info.slots)
-                end
+        if not invalidOrDup then
+            if bagID ~= nil then seenBagIDs[bagID] = true end
+            if invSlot ~= nil then seenInvSlots[invSlot] = true end
+
+            numSlots = (bagID and (C.GetContainerNumSlots(bagID) or 0)) or 0
+            freeSlots = (numSlots > 0 and bagID) and (C.GetContainerNumFreeSlots(bagID) or 0) or 0
+            if invSlot and type(GetInventoryItemLink) == "function" then
+                local okL, l = pcall(GetInventoryItemLink, "player", invSlot)
+                if okL and type(l) == "string" and l ~= "" then link = l end
             end
-            isSB, isBoP = InspectBagBinding(invSlot, link)
-        end
 
-        if numSlots > 0 or link ~= nil then
-            anyBagData = true
-            highestEquippedSlot = slotIdx
-            if bType == "empty" then bType = "regular" end
+            if link then
+                itemID = C.ExtractItemID(link)
+                bagName = C.ExtractItemName(link)
+                local info = BR:InspectBagItem(link, itemID, nil, nil)
+                if info then
+                    isValidBagItem = true
+                    if info.bagType then bType = info.bagType end
+                    if info.name then bagName = info.name end
+                    if numSlots <= 0 and tonumber(info.slots) and tonumber(info.slots) > 0 then
+                        numSlots = tonumber(info.slots)
+                    end
+                end
+                isSB, isBoP = InspectBagBinding(invSlot, link)
+            end
+
+            if numSlots > 0 or link ~= nil then
+                anyBagData = true
+                highestEquippedSlot = slotIdx
+                if bType == "empty" then bType = "regular" end
+            end
         end
 
         probed[slotIdx] = {
             slotIdx = slotIdx,
-            bagID = bagID,
-            invSlot = invSlot,
+            bagID = (not invalidOrDup) and bagID or nil,
+            invSlot = (not invalidOrDup) and invSlot or nil,
             slots = numSlots,
             freeSlots = freeSlots,
             usedSlots = math.max(0, numSlots - freeSlots),
@@ -610,8 +661,35 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
             itemID = itemID,
             isSoulbound = isSB,
             isBoP = isBoP,
+            isValidBagItem = isValidBagItem,
             hasEquip = (numSlots > 0 or link ~= nil),
         }
+    end
+
+    -- ERR-032 safeguard: WoW: Forever 1.60.1 has NO 48-slot equippable bank bag (48 = default 8x6 Bank Vault).
+    -- If client container indexing ever shifts the 48-slot Vault into B1 while baseBankID reports <48,
+    -- promote the 48-slot Vault into Vault and re-align B1..B8 cleanly without double-counting.
+    if baseSlots < 48 and type(probed[1]) == "table" and (tonumber(probed[1].slots) or 0) >= 48 and (not probed[1].isValidBagItem) then
+        baseSlots = tonumber(probed[1].slots) or 48
+        baseFree = math.min(baseSlots, math.max(0, tonumber(probed[1].freeSlots) or 0))
+        baseUsed = math.max(0, baseSlots - baseFree)
+        local shifted = {}
+        highestEquippedSlot = 0
+        for idx = 1, maxBankSlots do
+            local src = probed[idx + 1]
+            if src then
+                src.slotIdx = idx
+                shifted[idx] = src
+                if src.hasEquip then highestEquippedSlot = idx end
+            else
+                shifted[idx] = {
+                    slotIdx = idx, bagID = nil, invSlot = nil, slots = 0, freeSlots = 0, usedSlots = 0,
+                    bagType = "empty", name = nil, itemID = nil, isSoulbound = false, isBoP = false,
+                    isValidBagItem = false, hasEquip = false,
+                }
+            end
+        end
+        probed = shifted
     end
 
     -- Guard: if Bank is actually closed / not populated yet, never wipe cached SavedVariables
@@ -695,6 +773,7 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     local nextTs = (nowTs > prevTs) and nowTs or (prevTs + 1)
 
     local snap = {
+        bankSchemaRev = 2,
         purchasedSlots = effectivePurchased,
         maxBankSlots = maxBankSlots,
         isFull = (isFull == true) or (effectivePurchased >= maxBankSlots),
@@ -976,6 +1055,41 @@ function BR:PrintBagStatus()
     end
 end
 
+-- Pure-Lua Bank Container Diagnostic (/he bankdebug) for ERR-032 live verification (zero /run or /script)
+function BR:RunBankDebug()
+    local baseBankID, firstBankBag, maxBank = C.GetBankBagIDRange()
+    local reagentBagID = (type(C.GetReagentBagContainerID) == "function" and C.GetReagentBagContainerID()) or nil
+    local purchased, isFull = C.GetNumBankSlots()
+    NS:Print("=== WOWEngine ERR-032 Bank Container Diagnostic ===")
+    NS:Print(string.format("AtBank=%s | baseBankID=%s | reagentBagID=%s | firstBankBag=%s | maxBank=%s | GetNumBankSlots=%d (full=%s)",
+        tostring(IsPlayerAtBank()), tostring(baseBankID), tostring(reagentBagID), tostring(firstBankBag), tostring(maxBank), tonumber(purchased) or 0, tostring(isFull)))
+    NS:Print(string.format("Globals: BANK_CONTAINER=%s | NUM_BAG_SLOTS=%s | NUM_BANKBAGSLOTS=%s | NUM_TOTAL_EQUIPPED_BAG_SLOTS=%s",
+        tostring(BANK_CONTAINER), tostring(NUM_BAG_SLOTS), tostring(NUM_BANKBAGSLOTS), tostring(NUM_TOTAL_EQUIPPED_BAG_SLOTS)))
+    local baseSl = C.GetContainerNumSlots(baseBankID) or 0
+    local baseFr = C.GetContainerNumFreeSlots(baseBankID) or 0
+    NS:Print(string.format("  Vault [%d]: slots=%d free=%d", baseBankID, baseSl, baseFr))
+    for b = 1, 14 do
+        local sl = C.GetContainerNumSlots(b) or 0
+        local fr = (sl > 0) and (C.GetContainerNumFreeSlots(b) or 0) or 0
+        local inv = C.ContainerIDToInventoryID(b)
+        local lnk = (inv and GetInventoryItemLink) and select(2, pcall(GetInventoryItemLink, "player", inv)) or nil
+        if sl > 0 or lnk or b <= 6 then
+            NS:Print(string.format("  BagID %2d: slots=%2d free=%2d inv=%s link=%s",
+                b, sl, fr, tostring(inv or "-"), tostring(lnk or "nil")))
+        end
+    end
+    for idx = 1, 8 do
+        local bid, inv = C.GetBankBagSlotInfo(idx)
+        local btnInv = nil
+        if type(BankSlotsFrame) == "table" and type(BankSlotsFrame["Bag" .. idx]) == "table" and type(BankSlotsFrame["Bag" .. idx].GetInventorySlot) == "function" then
+            local okI, v = pcall(BankSlotsFrame["Bag" .. idx].GetInventorySlot, BankSlotsFrame["Bag" .. idx])
+            if okI then btnInv = v end
+        end
+        NS:Print(string.format("  Slot B%d -> bagID=%s inv=%s (BankSlotsFrame.Bag%d=%s) slots=%d",
+            idx, tostring(bid), tostring(inv), idx, tostring(btnInv), bid and (C.GetContainerNumSlots(bid) or 0) or 0))
+    end
+end
+
 -- ============================================================
 -- BAG UPGRADE PRIORITY MATRIX (PHASE TRACKER BAR-GRAPH STYLE)
 -- ============================================================
@@ -1037,6 +1151,32 @@ local function FitBagBtnText(btn, label)
     if fs.SetMaxLines then fs:SetMaxLines(1) end
 end
 
+-- Single-source-of-truth column geometry for Bag Upgrade Priority Matrix (ERR-032)
+-- Shared verbatim between colHeader and row sub-bars so Vault, B1..B8, Inv / 64, and Bank Cap align 1:1 with zero drift.
+local BAG_MATRIX_FRAME_W = 1012
+local BAG_MATRIX_CHILD_W = 960 -- 1012 - 14 (left) - 38 (right scrollbar gutter)
+local BAG_MATRIX_CHAR_W  = 196
+local BAG_MATRIX_INV_COLS = {
+    { x = 210, w = 112, lbl = "Bag 1" },
+    { x = 326, w = 112, lbl = "Bag 2" },
+    { x = 442, w = 112, lbl = "Bag 3" },
+    { x = 558, w = 112, lbl = "Bag 4" },
+    { x = 674, w = 114, lbl = "Reagent" },
+    { x = 794, w = 158, lbl = "Inv / 64" },
+}
+local BAG_MATRIX_BANK_COLS = {
+    { x = 210, w = 66,  lbl = "Vault" },
+    { x = 280, w = 61,  lbl = "B1" },
+    { x = 344, w = 61,  lbl = "B2" },
+    { x = 408, w = 61,  lbl = "B3" },
+    { x = 472, w = 61,  lbl = "B4" },
+    { x = 536, w = 61,  lbl = "B5" },
+    { x = 600, w = 61,  lbl = "B6" },
+    { x = 664, w = 61,  lbl = "B7" },
+    { x = 728, w = 60,  lbl = "B8" },
+    { x = 794, w = 158, lbl = "Bank Cap" },
+}
+
 local function CreateBagMiniBar(parent, width, height)
     local bar = CreateFrame("Button", nil, parent)
     bar:SetSize(width, height)
@@ -1063,15 +1203,15 @@ local function CreateBagMiniBar(parent, width, height)
     bar.fill = fill
 
     local txt = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    txt:SetPoint("TOPLEFT", bar, "TOPLEFT", 3, -1)
-    txt:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -3, 1)
+    txt:SetPoint("TOPLEFT", bar, "TOPLEFT", 5, -1)
+    txt:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -5, 1)
     txt:SetJustifyH("CENTER")
     if txt.SetJustifyV then txt:SetJustifyV("MIDDLE") end
     if txt.SetWordWrap then txt:SetWordWrap(false) end
     if txt.SetMaxLines then txt:SetMaxLines(1) end
     bar.txt = txt
     bar.fullW = math.max(8, (tonumber(width) or 60) - 2)
-    bar.innerW = math.max(16, (tonumber(width) or 60) - 6)
+    bar.innerW = math.max(16, (tonumber(width) or 60) - 10)
     bar.defaultFontSize = ((tonumber(width) or 60) <= 68) and 9 or 10
 
     bar:SetScript("OnEnter", function(self)
@@ -1093,10 +1233,18 @@ local function CreateBagMiniBar(parent, width, height)
     return bar
 end
 
+local function StripColorCodesForWidth(s)
+    if type(s) ~= "string" then return "" end
+    local out = string.gsub(s, "|c%x%x%x%x%x%x%x%x", "")
+    out = string.gsub(out, "|r", "")
+    return out
+end
+
 local function FitMiniBarText(bar, text)
     if not bar or not bar.txt then return end
     local fs = bar.txt
-    local maxW = bar.innerW or math.max(16, (bar.fullW or 60) - 4)
+    local maxW = bar.innerW or math.max(16, (bar.fullW or 60) - 8)
+    local plainLen = #StripColorCodesForWidth(text or "")
 
     if not bar.baseFont and fs.GetFont then
         local okF, fPath, fSize, fFlags = pcall(fs.GetFont, fs)
@@ -1113,37 +1261,44 @@ local function FitMiniBarText(bar, text)
     end
 
     -- Measure true unconstrained pixel width synchronously before applying LEFT/RIGHT/TOP/BOTTOM insets
-    -- so font down-stepping works reliably even on newly created rows before the next layout frame.
+    -- so font down-stepping works reliably even on newly created rows or scaled UIs (ERR-032).
     fs:ClearAllPoints()
     if fs.SetWidth then fs:SetWidth(0) end
     if fs.SetWordWrap then fs:SetWordWrap(false) end
     if fs.SetMaxLines then fs:SetMaxLines(1) end
     fs:SetText(text or "")
 
-    local function measureNaturalWidth()
+    local function measureNaturalWidth(curFontSize)
+        local measured = 0
         if fs.GetUnboundedStringWidth then
             local okU, uW = pcall(fs.GetUnboundedStringWidth, fs)
-            if okU and type(uW) == "number" and uW > 0 then
-                return uW
+            if okU and type(uW) == "number" and uW > measured then
+                measured = uW
             end
         end
         if fs.GetStringWidth then
             local okW, sW = pcall(fs.GetStringWidth, fs)
-            if okW and type(sW) == "number" and sW > 0 then
-                return sW
+            if okW and type(sW) == "number" and sW > measured then
+                measured = sW
             end
         end
-        return 0
+        -- Fallback glyph-width estimate when frame is hidden / not yet laid out
+        local estW = plainLen * (tonumber(curFontSize) or 10) * 0.58
+        if measured <= 0 then
+            return estW
+        end
+        -- Guard against WoW Classic/Forever slight width under-reporting under UI scale
+        return math.max(measured * 1.05, estW * 0.92)
     end
 
     if bar.baseFont and fs.SetFont then
-        local natW = measureNaturalWidth()
+        local natW = measureNaturalWidth(startSize)
         if natW > maxW then
-            local stepSizes = { 9.5, 9, 8.5, 8, 7.5, 7 }
+            local stepSizes = { 9.5, 9, 8.5, 8, 7.5, 7, 6.5 }
             for _, sz in ipairs(stepSizes) do
                 if sz < startSize then
                     pcall(fs.SetFont, fs, bar.baseFont, sz, bar.baseFontFlags or "")
-                    if measureNaturalWidth() <= maxW then
+                    if measureNaturalWidth(sz) <= maxW then
                         break
                     end
                 end
@@ -1152,8 +1307,8 @@ local function FitMiniBarText(bar, text)
     end
 
     fs:ClearAllPoints()
-    fs:SetPoint("TOPLEFT", bar, "TOPLEFT", 3, -1)
-    fs:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -3, 1)
+    fs:SetPoint("TOPLEFT", bar, "TOPLEFT", 5, -1)
+    fs:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -5, 1)
     fs:SetJustifyH("CENTER")
     if fs.SetJustifyV then fs:SetJustifyV("MIDDLE") end
     if fs.SetWordWrap then fs:SetWordWrap(false) end
@@ -1516,7 +1671,7 @@ function BR:OpenBagPriorityMatrix()
     if not BR.matrixFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineBagPriorityMatrixFrame", UIParent, template)
-        f:SetSize(988, 568)
+        f:SetSize(BAG_MATRIX_FRAME_W, 568)
         f:SetPoint("CENTER", UIParent, "CENTER", 12, 12)
         f:SetFrameStrata("DIALOG")
         f:SetFrameLevel(126)
@@ -1591,50 +1746,38 @@ function BR:OpenBagPriorityMatrix()
         f.chMidLine = chMidLine
 
         local hChar = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        hChar:SetPoint("TOPLEFT", colHeader, "TOPLEFT", 8, -5)
-        hChar:SetWidth(202)
+        hChar:SetPoint("TOPLEFT", colHeader, "TOPLEFT", 8, -4)
+        hChar:SetSize(BAG_MATRIX_CHAR_W, 16)
         hChar:SetJustifyH("LEFT")
+        if hChar.SetWordWrap then hChar:SetWordWrap(false) end
+        if hChar.SetMaxLines then hChar:SetMaxLines(1) end
         hChar:SetText("|cffffd100Priority / Character / Lv|r")
 
         local hBankSub = colHeader:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        hBankSub:SetPoint("BOTTOMLEFT", colHeader, "BOTTOMLEFT", 8, 5)
-        hBankSub:SetWidth(202)
+        hBankSub:SetPoint("BOTTOMLEFT", colHeader, "BOTTOMLEFT", 8, 4)
+        hBankSub:SetSize(BAG_MATRIX_CHAR_W, 16)
         hBankSub:SetJustifyH("LEFT")
+        if hBankSub.SetWordWrap then hBankSub:SetWordWrap(false) end
+        if hBankSub.SetMaxLines then hBankSub:SetMaxLines(1) end
         hBankSub:SetText("|cff88ccffBank Vault & Bank Bag Slots|r")
 
-        local slotCols = {
-            { x = 216, w = 110, lbl = "Bag 1" },
-            { x = 330, w = 110, lbl = "Bag 2" },
-            { x = 444, w = 110, lbl = "Bag 3" },
-            { x = 558, w = 110, lbl = "Bag 4" },
-            { x = 672, w = 111, lbl = "Reagent" },
-            { x = 789, w = 136, lbl = "Inv / 64" },
-        }
-        for _, sc in ipairs(slotCols) do
+        for _, sc in ipairs(BAG_MATRIX_INV_COLS) do
             local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            h:SetPoint("TOPLEFT", colHeader, "TOPLEFT", sc.x, -5)
-            h:SetWidth(sc.w)
+            h:SetPoint("TOPLEFT", colHeader, "TOPLEFT", sc.x, -4)
+            h:SetSize(sc.w, 16)
             h:SetJustifyH("CENTER")
+            if h.SetWordWrap then h:SetWordWrap(false) end
+            if h.SetMaxLines then h:SetMaxLines(1) end
             h:SetText("|cff00aeff" .. sc.lbl .. "|r")
         end
 
-        local bankCols = {
-            { x = 216, w = 62,  lbl = "Vault" },
-            { x = 282, w = 60,  lbl = "B1" },
-            { x = 345, w = 60,  lbl = "B2" },
-            { x = 408, w = 60,  lbl = "B3" },
-            { x = 471, w = 60,  lbl = "B4" },
-            { x = 534, w = 60,  lbl = "B5" },
-            { x = 597, w = 60,  lbl = "B6" },
-            { x = 660, w = 60,  lbl = "B7" },
-            { x = 723, w = 60,  lbl = "B8" },
-            { x = 789, w = 136, lbl = "Bank Cap" },
-        }
-        for _, bc in ipairs(bankCols) do
+        for _, bc in ipairs(BAG_MATRIX_BANK_COLS) do
             local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            h:SetPoint("BOTTOMLEFT", colHeader, "BOTTOMLEFT", bc.x, 5)
-            h:SetWidth(bc.w)
+            h:SetPoint("BOTTOMLEFT", colHeader, "BOTTOMLEFT", bc.x, 4)
+            h:SetSize(bc.w, 16)
             h:SetJustifyH("CENTER")
+            if h.SetWordWrap then h:SetWordWrap(false) end
+            if h.SetMaxLines then h:SetMaxLines(1) end
             h:SetText("|cfff5a623" .. bc.lbl .. "|r")
         end
 
@@ -1645,7 +1788,7 @@ function BR:OpenBagPriorityMatrix()
         f.scroll = scroll
 
         local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(932, 410)
+        child:SetSize(BAG_MATRIX_CHILD_W, 410)
         scroll:SetScrollChild(child)
         f.scrollChild = child
         f.rows = {}
@@ -1777,9 +1920,10 @@ function BR:OpenBagPriorityMatrix()
         BR.matrixFrame = f
     end
 
-    BR:RefreshBagPriorityMatrix()
+    -- Show frame BEFORE Refresh so FontString width measurements in FitMiniBarText run on a visible layout (ERR-032)
     BR.matrixFrame:Show()
     BR.matrixFrame:Raise()
+    BR:RefreshBagPriorityMatrix()
 end
 
 function BR:ToggleBagPriorityMatrix()
@@ -1844,7 +1988,7 @@ function BR:RefreshBagPriorityMatrix()
 
             local nameTxt = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             nameTxt:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -7)
-            nameTxt:SetWidth(202)
+            nameTxt:SetWidth(BAG_MATRIX_CHAR_W)
             nameTxt:SetJustifyH("LEFT")
             if nameTxt.SetWordWrap then nameTxt:SetWordWrap(false) end
             if nameTxt.SetMaxLines then nameTxt:SetMaxLines(1) end
@@ -1852,7 +1996,7 @@ function BR:RefreshBagPriorityMatrix()
 
             local metaTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             metaTxt:SetPoint("TOPLEFT", nameTxt, "BOTTOMLEFT", 0, -4)
-            metaTxt:SetWidth(202)
+            metaTxt:SetWidth(BAG_MATRIX_CHAR_W)
             metaTxt:SetJustifyH("LEFT")
             if metaTxt.SetWordWrap then metaTxt:SetWordWrap(false) end
             if metaTxt.SetMaxLines then metaTxt:SetMaxLines(1) end
@@ -1860,55 +2004,43 @@ function BR:RefreshBagPriorityMatrix()
 
             local bankMetaTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             bankMetaTxt:SetPoint("TOPLEFT", metaTxt, "BOTTOMLEFT", 0, -4)
-            bankMetaTxt:SetWidth(202)
+            bankMetaTxt:SetWidth(BAG_MATRIX_CHAR_W)
             bankMetaTxt:SetJustifyH("LEFT")
             if bankMetaTxt.SetWordWrap then bankMetaTxt:SetWordWrap(false) end
             if bankMetaTxt.SetMaxLines then bankMetaTxt:SetMaxLines(1) end
             row.bankMetaTxt = bankMetaTxt
 
-            -- Line 1 (Inventory Bags 1..4 + Reagent + Inv Total)
+            -- Line 1 (Inventory Bags 1..4 + Reagent + Inv Total — 1:1 with BAG_MATRIX_INV_COLS)
             row.slotBars = {}
-            local invSpec = {
-                { x = 216, w = 110 },
-                { x = 330, w = 110 },
-                { x = 444, w = 110 },
-                { x = 558, w = 110 },
-                { x = 672, w = 111 },
-            }
             for sIdx = 1, 5 do
-                local sb = CreateBagMiniBar(row, invSpec[sIdx].w, 22)
-                sb:SetPoint("TOPLEFT", row, "TOPLEFT", invSpec[sIdx].x, -7)
+                local col = BAG_MATRIX_INV_COLS[sIdx]
+                local sb = CreateBagMiniBar(row, col.w, 22)
+                sb:SetPoint("TOPLEFT", row, "TOPLEFT", col.x, -7)
                 row.slotBars[sIdx] = sb
             end
 
-            local totBar = CreateBagMiniBar(row, 136, 22)
-            totBar:SetPoint("TOPLEFT", row, "TOPLEFT", 789, -7)
+            local invTotCol = BAG_MATRIX_INV_COLS[6]
+            local totBar = CreateBagMiniBar(row, invTotCol.w, 22)
+            totBar:SetPoint("TOPLEFT", row, "TOPLEFT", invTotCol.x, -7)
             row.totBar = totBar
 
-            -- Line 2 (Bank Vault -1 [48-slot Forever 8x6] + Bank Bag Slots B1..B8 + Bank Total Capacity)
-            local bankBaseBar = CreateBagMiniBar(row, 62, 22)
-            bankBaseBar:SetPoint("TOPLEFT", row, "TOPLEFT", 216, -36)
+            -- Line 2 (Bank Vault -1 [48-slot Forever 8x6] + Bank Bag Slots B1..B8 + Bank Total Capacity — 1:1 with BAG_MATRIX_BANK_COLS)
+            local vaultCol = BAG_MATRIX_BANK_COLS[1]
+            local bankBaseBar = CreateBagMiniBar(row, vaultCol.w, 22)
+            bankBaseBar:SetPoint("TOPLEFT", row, "TOPLEFT", vaultCol.x, -36)
             row.bankBaseBar = bankBaseBar
 
             row.bankSlotBars = {}
-            local bxPos = {
-                { x = 282, w = 60 },
-                { x = 345, w = 60 },
-                { x = 408, w = 60 },
-                { x = 471, w = 60 },
-                { x = 534, w = 60 },
-                { x = 597, w = 60 },
-                { x = 660, w = 60 },
-                { x = 723, w = 60 },
-            }
             for bIdx = 1, 8 do
-                local bb = CreateBagMiniBar(row, bxPos[bIdx].w, 22)
-                bb:SetPoint("TOPLEFT", row, "TOPLEFT", bxPos[bIdx].x, -36)
+                local col = BAG_MATRIX_BANK_COLS[bIdx + 1]
+                local bb = CreateBagMiniBar(row, col.w, 22)
+                bb:SetPoint("TOPLEFT", row, "TOPLEFT", col.x, -36)
                 row.bankSlotBars[bIdx] = bb
             end
 
-            local bankTotBar = CreateBagMiniBar(row, 136, 22)
-            bankTotBar:SetPoint("TOPLEFT", row, "TOPLEFT", 789, -36)
+            local bankTotCol = BAG_MATRIX_BANK_COLS[10]
+            local bankTotBar = CreateBagMiniBar(row, bankTotCol.w, 22)
+            bankTotBar:SetPoint("TOPLEFT", row, "TOPLEFT", bankTotCol.x, -36)
             row.bankTotBar = bankTotBar
 
             f.rows[idx] = row

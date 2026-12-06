@@ -9,11 +9,12 @@ NS.Modules = {}
 
 -- Clean 6-row core routing categories (matches the simple v1.3.5 layout)
 NS.CATEGORIES = {
-    { key = "Herb",       label = "Herbs / Alchemy" },
-    { key = "Enchanting", label = "Enchanting Mats" },
-    { key = "Ore",        label = "Ore / Stone / Bars" },
-    { key = "Leather",    label = "Leather / Hides" },
-    { key = "Cloth",      label = "Cloth / Tailoring" },
+    { key = "Herb",          label = "Herbs / Alchemy" },
+    { key = "Enchanting",    label = "Enchanting Mats" },
+    { key = "Ore",           label = "Ore / Stone / Bars" },
+    { key = "Leather",       label = "Leather / Hides" },
+    { key = "Cloth",         label = "Cloth / Tailoring" },
+    { key = "Cooking",       label = "Cooking / Food Mats" },
     { key = "DisenchantBoE", label = "AH / Disenchantable BoEs" },
     { key = "BankAlt",       label = "BoEs / Bank Vault" },
 }
@@ -278,6 +279,20 @@ function NS:EnsureDB()
     WOWEngineDB.repRoutingByRealm[realm] = WOWEngineDB.repRoutingByRealm[realm] or {}
     WOWEngineDB.repRoutingByRealm[realm][faction] = WOWEngineDB.repRoutingByRealm[realm][faction] or {}
 
+    -- FU-059 / FU-060: Per-character cached TradeSkill reagent yellow/orange state & favorited recipes/materials
+    WOWEngineDB.tradeSkillReagentStateByRealm = WOWEngineDB.tradeSkillReagentStateByRealm or {}
+    WOWEngineDB.tradeSkillReagentStateByRealm[realm] = WOWEngineDB.tradeSkillReagentStateByRealm[realm] or {}
+    WOWEngineDB.tradeSkillReagentStateByRealm[realm][faction] = WOWEngineDB.tradeSkillReagentStateByRealm[realm][faction] or {}
+
+    WOWEngineDB.favoriteRecipesByRealm = WOWEngineDB.favoriteRecipesByRealm or {}
+    WOWEngineDB.favoriteRecipesByRealm[realm] = WOWEngineDB.favoriteRecipesByRealm[realm] or {}
+    WOWEngineDB.favoriteRecipesByRealm[realm][faction] = WOWEngineDB.favoriteRecipesByRealm[realm][faction] or {}
+
+    -- FU-061: Account-wide equipped & bagged fishing pole tracker
+    WOWEngineDB.fishingPolesByRealm = WOWEngineDB.fishingPolesByRealm or {}
+    WOWEngineDB.fishingPolesByRealm[realm] = WOWEngineDB.fishingPolesByRealm[realm] or {}
+    WOWEngineDB.fishingPolesByRealm[realm][faction] = WOWEngineDB.fishingPolesByRealm[realm][faction] or {}
+
     WOWEngineDB.manualCatsByRealm[realm] = WOWEngineDB.manualCatsByRealm[realm] or {}
     WOWEngineDB.manualCatsByRealm[realm][faction] = WOWEngineDB.manualCatsByRealm[realm][faction] or {}
 
@@ -388,6 +403,26 @@ function NS:GetRepRoutingDB()
     return WOWEngineDB.repRoutingByRealm[realm][faction]
 end
 
+-- FU-059 / FU-060: Per-character TradeSkill reagent yellow/orange & favorite state
+function NS:GetTradeSkillReagentStateDB()
+    NS:EnsureDB()
+    local realm, faction = NS:GetContextKeys()
+    return WOWEngineDB.tradeSkillReagentStateByRealm[realm][faction]
+end
+
+function NS:GetFavoriteRecipesDB()
+    NS:EnsureDB()
+    local realm, faction = NS:GetContextKeys()
+    return WOWEngineDB.favoriteRecipesByRealm[realm][faction]
+end
+
+-- FU-061: Account-wide Fishing Pole ownership tracker
+function NS:GetFishingPolesDB()
+    NS:EnsureDB()
+    local realm, faction = NS:GetContextKeys()
+    return WOWEngineDB.fishingPolesByRealm[realm][faction]
+end
+
 function NS:GetManualFlags()
     NS:EnsureDB()
     local realm, faction = NS:GetContextKeys()
@@ -440,6 +475,42 @@ local function SafeShowOnboarding(stepNum)
 end
 
 
+-- FU-058: Canonical 4-Addon Companion Synergy Catalog (verified CurseForge slugs, zero runtime HTTP)
+NS.RECOMMENDED_ADDONS = {
+    {
+        key       = "Altoholic",
+        name      = "Altoholic (+ DataStore)",
+        shortName = "Altoholic",
+        curseSlug = "altoholic",
+        curseUrl  = "https://www.curseforge.com/wow/addons/altoholic",
+        impact    = "Offline alt bag/bank/fishing-pole tracking, played-time priority, recipe-known checks, and automatic roster/profession sync are limited to logged-in characters only.",
+    },
+    {
+        key       = "Mastercraft",
+        name      = "Mastercraft (Forever 1-300)",
+        shortName = "Mastercraft",
+        curseSlug = "mastercraft-forever-profession-leveling-guide-1-300",
+        curseUrl  = "https://www.curseforge.com/wow/addons/mastercraft-forever-profession-leveling-guide-1-300",
+        impact    = "Queued reagent mail protection, favorite/profit recipe ranking, and cross-alt yellow/orange recipe difficulty checks fall back to local skill brackets.",
+    },
+    {
+        key       = "Questie",
+        name      = "Questie",
+        shortName = "Questie",
+        curseSlug = "questie",
+        curseUrl  = "https://www.curseforge.com/wow/addons/questie",
+        impact    = "Docked Wave Heading falls back to Blizzard's tracker or standalone HUD, and completed-quest DEL? bag badges have reduced quest-item lookup coverage.",
+    },
+    {
+        key       = "Auctionator",
+        name      = "Auctionator",
+        shortName = "Auctionator",
+        curseSlug = "auctionator",
+        curseUrl  = "https://www.curseforge.com/wow/addons/auctionator",
+        impact    = "Auction hold mail protection, BoE Recipe Resale Matrix, and Reagents/Mats Profit Matrix live AH pricing/profitability checks are disabled.",
+    },
+}
+
 -- Check optimal companion addons (Altoholic, Mastercraft, Questie, Auctionator)
 function NS:GetCompanionAddonStatus()
     local C = NS.Compat
@@ -454,6 +525,38 @@ function NS:GetCompanionAddonStatus()
     if not hasQuestie then table.insert(missing, "Questie") end
     if not hasAuc then table.insert(missing, "Auctionator") end
     return hasAlto, hasMC, hasQuestie, hasAuc, missing
+end
+
+-- Structured per-addon status list for FU-058 warning banners & copyable CurseForge link dialog
+function NS:GetCompanionAddonDetails()
+    local hasAlto, hasMC, hasQuestie, hasAuc = NS:GetCompanionAddonStatus()
+    local stateByKey = {
+        Altoholic   = hasAlto and true or false,
+        Mastercraft = hasMC and true or false,
+        Questie     = hasQuestie and true or false,
+        Auctionator = hasAuc and true or false,
+    }
+    local entries = {}
+    local missingEntries = {}
+    local installedCount = 0
+    for _, meta in ipairs(NS.RECOMMENDED_ADDONS) do
+        local isInstalled = stateByKey[meta.key] == true
+        if isInstalled then installedCount = installedCount + 1 end
+        local row = {
+            key       = meta.key,
+            name      = meta.name,
+            shortName = meta.shortName,
+            installed = isInstalled,
+            curseSlug = meta.curseSlug,
+            curseUrl  = meta.curseUrl,
+            impact    = meta.impact,
+        }
+        table.insert(entries, row)
+        if not isInstalled then
+            table.insert(missingEntries, row)
+        end
+    end
+    return entries, missingEntries, installedCount, #NS.RECOMMENDED_ADDONS
 end
 
 -- Nil-safe reader for live addon version from WOWEngine.toc metadata

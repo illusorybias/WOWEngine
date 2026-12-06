@@ -2372,6 +2372,14 @@ function OB:BuildFrame()
     p4ModeBtn:SetPoint("LEFT", p4SyncBtn, "RIGHT", 10, 0)
     p4.modeBtn = p4ModeBtn
 
+    local p4LinksBtn = CreateActionButton(p4, 215, 22, "Copy CurseForge Links (/he deps)", function()
+        if NS.OpenCompanionDependenciesWindow then
+            NS:OpenCompanionDependenciesWindow()
+        end
+    end)
+    p4LinksBtn:SetPoint("TOPLEFT", p4SyncBtn, "BOTTOMLEFT", 0, -6)
+    p4.linksBtn = p4LinksBtn
+
     -- ==========================================
     -- STEP 2: PLAN BUILDER (SPEC, SOURCE & LEVEL BRACKET)
     -- ==========================================
@@ -2934,6 +2942,12 @@ function OB:RefreshCurrentStep()
                     table.insert(subParts, "|cff888888" .. sName .. " (Not Learned)|r")
                 end
             end
+            if NS.MailRouter and type(NS.MailRouter.GetCharacterFishingPoleSummary) == "function" then
+                local poleSummary = NS.MailRouter:GetCharacterFishingPoleSummary(info.name)
+                if poleSummary then
+                    table.insert(subParts, poleSummary)
+                end
+            end
             p3.subTxt:SetText("Sub-Professions: " .. table.concat(subParts, "  |  "))
             p3.cbBank:Refresh()
             p3.cbDisenchantBoE:Refresh()
@@ -2994,20 +3008,23 @@ function OB:RefreshCurrentStep()
 
     elseif OB.currentStep == 5 then
         local p4 = OB.stepPanels[5]
-        local hasAlto, hasMC, hasQst, hasAuc = NS:GetCompanionAddonStatus()
+        local hasAlto, hasMC, hasQst, hasAuc, missingList = NS:GetCompanionAddonStatus()
         local alto = hasAlto and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
         local mc = hasMC and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
         local qst = hasQst and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
         local auc = hasAuc and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
+        local warnHdr = (#missingList > 0)
+            and ("|cffff9900Warning: Missing " .. tostring(#missingList) .. "/4 companion addons! Click 'Copy CurseForge Links' below.|r\n")
+            or "|cff00ff88All 4/4 recommended companion addons are connected!|r\n"
         p4.statusText:SetText(string.format(
-            "|cffffd100Requires Altoholic (+ DataStore), Mastercraft, Questie & Auctionator:|r\n" ..
+            "%s" ..
             "Altoholic: %s  |  Mastercraft: %s  |  Questie: %s  |  Auctionator: %s\n\n" ..
             "|cffff9900What will not work well without them:|r\n" ..
-            "- |cffffd100Without Altoholic:|r Offline alt bag upgrade routing, played-time priority, offline gold ledger & automatic roster/profession sync require logging into every alt manually.\n" ..
-            "- |cffffd100Without Mastercraft:|r Phase 3 leveling/profitability guidance & queued crafting reagent mail protection are disabled.\n" ..
+            "- |cffffd100Without Altoholic:|r Offline alt bag/fishing-pole routing, played-time priority & automatic roster/profession sync are limited.\n" ..
+            "- |cffffd100Without Mastercraft:|r Queued reagent holds, favorite/profit ranking & cross-alt yellow/orange recipe checks fall back to skill brackets.\n" ..
             "- |cffffd100Without Questie:|r Docked Wave Heading on the Questie Quest List falls back to Blizzard's default tracker or standalone HUD.\n" ..
             "- |cffffd100Without Auctionator:|r Auction hold protection (preventing AH-flagged items from being mailed) & live AH price/profitability checks are disabled.",
-            alto, mc, qst, auc
+            warnHdr, alto, mc, qst, auc
         ))
         p4.cbAlto:Refresh()
         p4.cbMC:Refresh()

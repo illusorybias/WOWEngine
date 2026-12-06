@@ -15,6 +15,7 @@ local PROF_TO_CATEGORIES = {
     ["Leatherworking"] = { "Leather" },
     ["Skinning"] = { "Leather" },
     ["Tailoring"] = { "Cloth" },
+    ["Cooking"] = { "Cooking" },
 }
 
 local function InferCategoriesFromVerifiedName(charName)
@@ -36,6 +37,9 @@ local function InferCategoriesFromVerifiedName(charName)
     end
     if string.find(n, "tail") or string.find(n, "cloth") then
         table.insert(cats, "Cloth")
+    end
+    if string.find(n, "cook") or string.find(n, "chef") then
+        table.insert(cats, "Cooking")
     end
     if string.find(n, "bank") or string.find(n, "vault") or string.find(n, "mule") or string.find(n, "ah") then
         table.insert(cats, "BankAlt")
@@ -856,6 +860,9 @@ function R:ScanCurrentPlayer()
         existing.subProfessions = existing.subProfessions or {}
     end
     roster[name] = existing
+    if NS.MailRouter and type(NS.MailRouter.ScanCurrentPlayerFishingPoles) == "function" then
+        pcall(NS.MailRouter.ScanCurrentPlayerFishingPoles, NS.MailRouter)
+    end
     return existing
 end
 
@@ -1027,6 +1034,16 @@ function R:AutoMapVerifiedRoutes(forceRebuild)
                     for _, catKey in ipairs(cats) do
                         matchedCats[catKey] = true
                     end
+                end
+            end
+        end
+
+        -- FU-060: Auto-map own alts with learned Cooking into the first-class Cooking cascade
+        local isOwnAlt = (info.isOwnAlt == true) or (info.source == "login") or (info.source == "altoholic") or C.IsCurrentPlayer(exactName)
+        if isOwnAlt and type(info.subProfessions) == "table" then
+            for subName, subRank in pairs(info.subProfessions) do
+                if type(subName) == "string" and string.find(string.lower(subName), "cooking", 1, true) and (tonumber(subRank) or 0) > 0 then
+                    matchedCats["Cooking"] = true
                 end
             end
         end

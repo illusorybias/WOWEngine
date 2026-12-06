@@ -312,16 +312,79 @@ function MR:IsHardProtected(itemID, itemLink, bag, slot, isLocked, isBoundFlag)
 end
 
 -- Soft protection (addon holds): bypassed when user explicitly creates a Custom Addition for the item
-function MR:IsAddonHoldProtected(itemID)
+function MR:IsAddonHoldProtected(itemID, itemLink)
     if WOWEngineDB and WOWEngineDB.protectMastercraftQueue and C.IsMastercraftReserved(itemID) then
         return true, "mastercraft"
     end
 
-    if WOWEngineDB and WOWEngineDB.protectAuctionatorPosted and _G.WOWEngine_AuctionatorExclude and _G.WOWEngine_AuctionatorExclude[itemID] then
-        return true, "auctionator"
+    if WOWEngineDB and WOWEngineDB.protectAuctionatorPosted then
+        if C and type(C.IsAuctionatorItemProtected) == "function" and C.IsAuctionatorItemProtected(itemID, itemLink) then
+            return true, "auctionator"
+        elseif _G.WOWEngine_AuctionatorExclude and _G.WOWEngine_AuctionatorExclude[itemID] then
+            return true, "auctionator"
+        end
     end
 
     return false, nil
+end
+
+-- FU-060: Raw Cooking / Food Crafting Material classifier (WoW: Forever 1.60.1)
+-- Strictly excludes Alchemy oils fish (Oily Blackmouth, Firefin Snapper, Stonescale Eel) and cooked consumables.
+local COOKING_EXACT_RAW_MATS = {
+    ["stringy wolf meat"] = true, ["chunk of boar meat"] = true, ["crisp spider meat"] = true,
+    ["small egg"] = true, ["slitherskin mackerel"] = true, ["raw brilliant smallfish"] = true,
+    ["raw longjaw mud snapper"] = true, ["stringy vulture meat"] = true, ["scorpid stinger"] = true,
+    ["kodo meat"] = true, ["coyote meat"] = true, ["boar ribs"] = true, ["meaty bat wing"] = true,
+    ["crawler meat"] = true, ["murloc fin"] = true, ["strider meat"] = true, ["soft frenzy flesh"] = true,
+    ["bear meat"] = true, ["clam meat"] = true, ["lean wolf flank"] = true, ["crab meat"] = true,
+    ["crawler claw"] = true, ["murloc eye"] = true, ["goretusk liver"] = true, ["goretusk snout"] = true,
+    ["condor meat"] = true, ["crocolisk meat"] = true, ["raw rainbow fin albacore"] = true,
+    ["raw bristle whisker catfish"] = true, ["raw loch frenzy"] = true, ["tangy clam meat"] = true,
+    ["gooey spider leg"] = true, ["red wolf meat"] = true, ["tough condor meat"] = true,
+    ["raptor egg"] = true, ["raptor flesh"] = true, ["lean venison"] = true, ["turtle meat"] = true,
+    ["big bear meat"] = true, ["lion meat"] = true, ["stag meat"] = true, ["mystery meat"] = true,
+    ["tiger meat"] = true, ["heavy kodo meat"] = true, ["raw rockscale cod"] = true,
+    ["raw mithril head trout"] = true, ["giant clam meat"] = true, ["tender crocolisk meat"] = true,
+    ["tender wolf meat"] = true, ["white spider meat"] = true, ["raw summer bass"] = true,
+    ["raw redgill"] = true, ["raw spotted yellowtail"] = true, ["raw sunscale salmon"] = true,
+    ["raw nightfin snapper"] = true, ["raw glossy mightfish"] = true, ["zesty clam meat"] = true,
+    ["giant egg"] = true, ["winter squid"] = true, ["raw whitescale salmon"] = true,
+    ["sandworm meat"] = true, ["chimaerok tenderloin"] = true, ["raw sagefish"] = true,
+    ["raw greater sagefish"] = true, ["large raw mightfish"] = true, ["darkclaw lobster"] = true,
+    ["deviate fish"] = true, ["runn tum tuber"] = true, ["buzzard wing"] = true,
+    ["crag boar rib"] = true, ["boar intestines"] = true, ["tender crab meat"] = true,
+    ["tender croc meat"] = true, ["thunder lizard tail"] = true, ["savory deviate delight"] = false,
+    ["mild spices"] = true, ["hot spices"] = true, ["soothing spices"] = true,
+    ["refreshing spring water"] = false, ["ice cold milk"] = false,
+}
+
+local function ClassifyCookingMaterialByName(itemName)
+    if not itemName or C.IsSecret(itemName) then return nil end
+    local n = string.lower(C.Trim(tostring(itemName)))
+    if n == "" then return nil end
+    local exact = COOKING_EXACT_RAW_MATS[n]
+    if exact == true then return "Cooking" end
+    if exact == false then return nil end
+    -- Never hijack Alchemy oil fish or potions/elixirs
+    if string.find(n, "oily blackmouth", 1, true) or string.find(n, "firefin snapper", 1, true)
+        or string.find(n, "stonescale eel", 1, true) or string.find(n, "potion", 1, true)
+        or string.find(n, "elixir", 1, true) or string.find(n, "flask", 1, true) then
+        return nil
+    end
+    if string.sub(n, 1, 4) == "raw " then
+        return "Cooking"
+    end
+    if string.find(n, " meat", 1, true) or string.find(n, " egg", 1, true)
+        or string.find(n, " spices", 1, true) or string.find(n, " tenderloin", 1, true)
+        or string.find(n, " venison", 1, true) or string.find(n, " flank", 1, true)
+        or string.find(n, "goretusk ", 1, true) or string.find(n, "clam meat", 1, true)
+        or string.find(n, "spider leg", 1, true) or string.find(n, "bat wing", 1, true)
+        or string.find(n, "buzzard wing", 1, true) or string.find(n, "raptor flesh", 1, true)
+        or string.find(n, "frenzy flesh", 1, true) or string.find(n, "lizard tail", 1, true)
+        or string.find(n, "boar rib", 1, true) or string.find(n, "boar intestines", 1, true) then
+        return "Cooking"
+    end
+    return nil
 end
 
 local function ClassifyTradeGoodByName(itemName)
@@ -534,6 +597,12 @@ function MR:ResolveCategoryForItem(itemLink, itemID, bagQuality, bag, slot)
         return "Recipe", itemName
     end
 
+    -- FU-061: Check Fishing Poles BEFORE generic Weapon/DisenchantBoE so tradeable Uncommon/Rare
+    -- fishing poles are routed as fishing pole upgrades/extras and NEVER sent to be disenchanted!
+    if MR.IsFishingPoleItem and MR:IsFishingPoleItem(itemLink, itemID, itemName, classID, subClassID, itemSubType) then
+        return "FishingPole", itemName
+    end
+
     -- Check Armor & Weapons BEFORE trade-good name matching so BoE gear like
     -- "Rigid Leather Belt", "Linen Boots", "Jade Sword", or "Scale Bracers" is NEVER
     -- hijacked as Leather/Cloth/Ore.
@@ -569,6 +638,7 @@ function MR:ResolveCategoryForItem(itemLink, itemID, bagQuality, bag, slot)
         if subClassID == 9 or subClassID == 16 then return "Herb", itemName end
         if subClassID == 7 or subClassID == 1 or subClassID == 4 then return "Ore", itemName end
         if subClassID == 6 then return "Leather", itemName end
+        if subClassID == 8 then return "Cooking", itemName end
     end
 
     local knownSubTypes = {
@@ -581,6 +651,8 @@ function MR:ResolveCategoryForItem(itemLink, itemID, bagQuality, bag, slot)
         ["Parts"] = "Ore",
         ["Jewelcrafting"] = "Ore",
         ["Leather"] = "Leather",
+        ["Cooking"] = "Cooking",
+        ["Meat"] = "Cooking",
     }
     if itemSubType and knownSubTypes[itemSubType] then
         return knownSubTypes[itemSubType], itemName
@@ -588,6 +660,13 @@ function MR:ResolveCategoryForItem(itemLink, itemID, bagQuality, bag, slot)
 
     local cat = ClassifyTradeGoodByName(itemName)
     if cat then return cat, itemName end
+
+    -- FU-060: Raw Cooking / food crafting materials (strictly excludes Consumables classID=0 cooked foods/drinks/potions)
+    local consumableClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Consumable) or 0
+    if classID ~= consumableClassID then
+        local cookCat = ClassifyCookingMaterialByName(itemName)
+        if cookCat then return cookCat, itemName end
+    end
 
     return nil, itemName
 end
@@ -946,6 +1025,7 @@ local PROF_TO_MAIL_CAT = {
     Jewelcrafting  = "Ore",
     Mining         = "Ore",
     Enchanting     = "Enchanting",
+    Cooking        = "Cooking",
 }
 
 local CATEGORY_CRAFT_PROFS = {
@@ -954,6 +1034,7 @@ local CATEGORY_CRAFT_PROFS = {
     Ore        = { "Blacksmithing", "Engineering", "Jewelcrafting", "Mining" },
     Leather    = { "Leatherworking" },
     Enchanting = { "Enchanting" },
+    Cooking    = { "Cooking" },
 }
 
 -- WoW: Forever (Lv 1-60 / 1-300) material brackets: { minSkill, maxSkill, profs = { { prof, minSkill, maxSkill, isSub, linenFAPriority } } }
@@ -1034,6 +1115,13 @@ local TIER_ENCH_T4         = MakeSingleProfTier({ "Enchanting" }, 200, 280)
 local TIER_ENCH_T4B        = MakeSingleProfTier({ "Enchanting" }, 225, 290)
 local TIER_ENCH_T5         = MakeSingleProfTier({ "Enchanting" }, 250, 300)
 
+-- FU-060: WoW: Forever 1.60.1 (1-300) Cooking / Food Crafting Material Brackets
+local TIER_COOK_T1         = MakeSingleProfTier({ "Cooking" }, 1,   85)
+local TIER_COOK_T2         = MakeSingleProfTier({ "Cooking" }, 60,  155)
+local TIER_COOK_T3         = MakeSingleProfTier({ "Cooking" }, 130, 225)
+local TIER_COOK_T4         = MakeSingleProfTier({ "Cooking" }, 200, 275)
+local TIER_COOK_T5         = MakeSingleProfTier({ "Cooking" }, 250, 300)
+
 local REAGENT_TIER_BY_ID = {
     -- Raw Cloth & Bolts
     [2589]  = TIER_CLOTH_LINEN,     [2592]  = TIER_CLOTH_WOOL,      [4306]  = TIER_CLOTH_SILK,
@@ -1113,6 +1201,34 @@ local REAGENT_TIER_BY_NAME = {
     ["dream dust"] = TIER_ENCH_T4, ["lesser nether essence"] = TIER_ENCH_T4, ["greater nether essence"] = TIER_ENCH_T4B,
     ["illusion dust"] = TIER_ENCH_T5, ["lesser eternal essence"] = TIER_ENCH_T5, ["greater eternal essence"] = TIER_ENCH_T5,
     ["large brilliant shard"] = TIER_ENCH_T5, ["nexus crystal"] = TIER_ENCH_T5,
+    -- FU-060: Cooking / Food Crafting Materials (WoW: Forever 1.60.1 1-300 brackets)
+    ["stringy wolf meat"] = TIER_COOK_T1, ["chunk of boar meat"] = TIER_COOK_T1, ["crisp spider meat"] = TIER_COOK_T1,
+    ["small egg"] = TIER_COOK_T1, ["slitherskin mackerel"] = TIER_COOK_T1, ["raw brilliant smallfish"] = TIER_COOK_T1,
+    ["raw longjaw mud snapper"] = TIER_COOK_T1, ["stringy vulture meat"] = TIER_COOK_T1, ["scorpid stinger"] = TIER_COOK_T1,
+    ["kodo meat"] = TIER_COOK_T1, ["coyote meat"] = TIER_COOK_T1, ["boar ribs"] = TIER_COOK_T1,
+    ["meaty bat wing"] = TIER_COOK_T1, ["crawler meat"] = TIER_COOK_T1, ["murloc fin"] = TIER_COOK_T1,
+    ["strider meat"] = TIER_COOK_T1, ["soft frenzy flesh"] = TIER_COOK_T1, ["bear meat"] = TIER_COOK_T1,
+    ["clam meat"] = TIER_COOK_T1, ["crag boar rib"] = TIER_COOK_T1, ["boar intestines"] = TIER_COOK_T1,
+    ["mild spices"] = TIER_COOK_T1,
+    ["lean wolf flank"] = TIER_COOK_T2, ["crab meat"] = TIER_COOK_T2, ["crawler claw"] = TIER_COOK_T2,
+    ["murloc eye"] = TIER_COOK_T2, ["goretusk liver"] = TIER_COOK_T2, ["goretusk snout"] = TIER_COOK_T2,
+    ["condor meat"] = TIER_COOK_T2, ["crocolisk meat"] = TIER_COOK_T2, ["raw rainbow fin albacore"] = TIER_COOK_T2,
+    ["raw bristle whisker catfish"] = TIER_COOK_T2, ["raw loch frenzy"] = TIER_COOK_T2, ["tangy clam meat"] = TIER_COOK_T2,
+    ["gooey spider leg"] = TIER_COOK_T2, ["red wolf meat"] = TIER_COOK_T2, ["tough condor meat"] = TIER_COOK_T2,
+    ["raptor egg"] = TIER_COOK_T2, ["raptor flesh"] = TIER_COOK_T2, ["lean venison"] = TIER_COOK_T2,
+    ["turtle meat"] = TIER_COOK_T2, ["big bear meat"] = TIER_COOK_T2, ["lion meat"] = TIER_COOK_T2,
+    ["stag meat"] = TIER_COOK_T2, ["mystery meat"] = TIER_COOK_T2, ["tiger meat"] = TIER_COOK_T2,
+    ["heavy kodo meat"] = TIER_COOK_T2, ["deviate fish"] = TIER_COOK_T2, ["buzzard wing"] = TIER_COOK_T2,
+    ["thunder lizard tail"] = TIER_COOK_T2, ["hot spices"] = TIER_COOK_T2,
+    ["raw rockscale cod"] = TIER_COOK_T3, ["raw mithril head trout"] = TIER_COOK_T3, ["giant clam meat"] = TIER_COOK_T3,
+    ["tender crocolisk meat"] = TIER_COOK_T3, ["white spider meat"] = TIER_COOK_T3, ["raw redgill"] = TIER_COOK_T3,
+    ["raw spotted yellowtail"] = TIER_COOK_T3, ["raw sunscale salmon"] = TIER_COOK_T3, ["zesty clam meat"] = TIER_COOK_T3,
+    ["giant egg"] = TIER_COOK_T3, ["raw sagefish"] = TIER_COOK_T3, ["soothing spices"] = TIER_COOK_T3,
+    ["tender wolf meat"] = TIER_COOK_T4, ["raw summer bass"] = TIER_COOK_T4, ["raw nightfin snapper"] = TIER_COOK_T4,
+    ["raw glossy mightfish"] = TIER_COOK_T4, ["winter squid"] = TIER_COOK_T4, ["raw whitescale salmon"] = TIER_COOK_T4,
+    ["runn tum tuber"] = TIER_COOK_T4, ["raw greater sagefish"] = TIER_COOK_T4,
+    ["sandworm meat"] = TIER_COOK_T5, ["chimaerok tenderloin"] = TIER_COOK_T5, ["large raw mightfish"] = TIER_COOK_T5,
+    ["darkclaw lobster"] = TIER_COOK_T5,
 }
 
 -- Legacy ceiling lookup retained for backward compatibility with IsReagentGreyForTarget
@@ -1272,9 +1388,92 @@ function MR:GetCharacterWavePriority(charName)
     return notActiveWave, assignedWave
 end
 
--- Evaluate a single character's need for a material tier:
--- needTier: 1 = in_bracket (actively gains skill-ups), 2 = upcoming (approaching minSkill),
---           3 = planned_or_unranked (configured or planned, no skill yet), 4 = past_bracket (maxed / grey), 5 = no_use
+-- ============================================================
+-- FU-059 / FU-060: USER FAVORITED RECIPE/MATERIAL TAGS & PROGRESSIVE CASCADE
+-- ============================================================
+function MR:SetFavoriteRecipeMaterial(charName, keyword, itemID, isFav)
+    local target = charName or (C and C.GetPlayerName and C.GetPlayerName()) or nil
+    local cKey = target and C.CanonicalCharKey(target) or nil
+    if not cKey then return false, "no character" end
+    local cleanKw = (C and C.ResolveCleanItemName and C.ResolveCleanItemName(keyword, itemID))
+        or (C and C.ExtractItemName and C.ExtractItemName(keyword))
+        or tostring(keyword or "")
+    cleanKw = (C and C.Trim and C.Trim(cleanKw)) or cleanKw
+    local numID = tonumber(itemID) or (keyword and C.ExtractItemID and C.ExtractItemID(keyword)) or nil
+    if cleanKw == "" and not numID then return false, "empty item" end
+
+    local favDB = NS:GetFavoriteRecipesDB()
+    favDB[cKey] = type(favDB[cKey]) == "table" and favDB[cKey] or {}
+    local list = favDB[cKey]
+    local kwLow = string.lower(cleanKw)
+
+    if isFav == false then
+        local removed = false
+        for i = #list, 1, -1 do
+            local e = list[i]
+            if type(e) == "table" then
+                local eLow = string.lower(tostring(e.keyword or ""))
+                if (numID and e.itemID and tonumber(e.itemID) == numID) or (kwLow ~= "" and eLow == kwLow) then
+                    table.remove(list, i)
+                    removed = true
+                end
+            end
+        end
+        if #list == 0 then favDB[cKey] = nil end
+        return removed, cleanKw
+    else
+        for _, e in ipairs(list) do
+            if type(e) == "table" then
+                local eLow = string.lower(tostring(e.keyword or ""))
+                if (numID and e.itemID and tonumber(e.itemID) == numID) or (kwLow ~= "" and eLow == kwLow) then
+                    if numID and not e.itemID then e.itemID = numID end
+                    return true, e.keyword or cleanKw
+                end
+            end
+        end
+        table.insert(list, { keyword = cleanKw, itemID = numID })
+        return true, cleanKw
+    end
+end
+
+function MR:HandleFavoriteSlash(action, rawArg)
+    local playerName = C.GetPlayerName and C.GetPlayerName() or "Current"
+    local cKey = C.CanonicalCharKey(playerName)
+    local arg = C.Trim(rawArg or "")
+    if action == "list" or arg == "" then
+        local favDB = NS:GetFavoriteRecipesDB()
+        local list = (cKey and type(favDB[cKey]) == "table") and favDB[cKey] or {}
+        NS:Print(string.format("=== Favorited Recipe Materials for %s (%d) ===", tostring(playerName), #list))
+        if #list == 0 then
+            NS:Print("  None tagged yet. Use |cffffd100/he fav <Item Name or Shift-Click Link>|r to keep materials for favorited recipes even when green/grey.")
+            return
+        end
+        for idx, e in ipairs(list) do
+            NS:Print(string.format("  #%d |cffffd100%s|r%s", idx, tostring(e.keyword or "?"), e.itemID and (" (ID " .. tostring(e.itemID) .. ")") or ""))
+        end
+        return
+    end
+    local itemID = C.ExtractItemID(arg)
+    if action == "remove" then
+        local ok, nm = MR:SetFavoriteRecipeMaterial(playerName, arg, itemID, false)
+        if ok then
+            NS:Print("Removed favorite recipe material |cffff9900" .. tostring(nm) .. "|r for " .. tostring(playerName) .. ".")
+        else
+            NS:Print("Favorite material '|cffffd100" .. tostring(nm or arg) .. "|r' was not found for " .. tostring(playerName) .. ".")
+        end
+    else
+        local ok, nm = MR:SetFavoriteRecipeMaterial(playerName, arg, itemID, true)
+        if ok then
+            NS:Print("Tagged |cff00ff00" .. tostring(nm) .. "|r as a |cffffd100Favorite|r recipe material for " .. tostring(playerName) .. " (kept in Mail Sorter cascade).")
+        end
+    end
+end
+
+-- Evaluate a single character's need for a material tier (FU-059 / FU-060):
+-- Honors Favorited Recipes (always needTier=1) and Yellow/Orange recipe availability from live TradeSkill + Mastercraft.
+-- Once an alt has NO yellow or orange recipe remaining (only green/grey) and it is not favorited -> needTier=4 (passed -> cascades!).
+-- needTier: 1 = active (favorite OR yellow/orange recipe OR in_bracket), 2 = upcoming (approaching minSkill),
+--           3 = planned_or_unranked (configured or planned, no skill yet), 4 = past_bracket (no yellow/orange remaining / maxed), 5 = no_use
 function MR:EvaluateCharacterMaterialNeed(charName, itemID, itemName, cat, tierSpec, isConfigured)
     if not charName then return nil end
     local isBolt = MR:IsBoltOfClothItem(itemID, itemName)
@@ -1299,8 +1498,18 @@ function MR:EvaluateCharacterMaterialNeed(charName, itemID, itemName, cat, tierS
                 local minSk = tonumber(pe.minSkill) or 1
                 local maxSk = tonumber(pe.maxSkill) or 300
                 local needTier, subPrio, gap
+                local isFavMat = false
+                local passedNoYO = false
 
-                if pe.linenFAPriority and sk < maxSk then
+                -- FU-059 / FU-060: Check live TradeSkill + Mastercraft + User Favorites state
+                local rState = (C and type(C.GetCharacterReagentRecipeState) == "function")
+                    and C.GetCharacterReagentRecipeState(charName, itemID, itemName, pe.prof) or nil
+                if type(rState) == "table" and rState.isFavorite == true then
+                    isFavMat = true
+                    needTier = 1
+                    subPrio = 0
+                    gap = 0
+                elseif pe.linenFAPriority and sk < maxSk then
                     needTier = 1
                     subPrio = 0
                     gap = 0
@@ -1308,6 +1517,17 @@ function MR:EvaluateCharacterMaterialNeed(charName, itemID, itemName, cat, tierS
                     needTier = 3
                     subPrio = pe.isSub and 3 or 2
                     gap = minSk
+                elseif type(rState) == "table" and rState.hasYellowOrOrange == true then
+                    -- Confirmed yellow or orange recipe remaining for this material!
+                    needTier = 1
+                    subPrio = pe.isSub and 2 or 1
+                    gap = 0
+                elseif type(rState) == "table" and rState.hasYellowOrOrange == false and isLearned and sk >= minSk then
+                    -- FU-059 / FU-060: Alt has passed recipes and has NO yellow or orange recipe remaining (and not favorited) -> cascade!
+                    needTier = 4
+                    subPrio = pe.isSub and 3 or 1
+                    gap = math.max(0, sk - minSk)
+                    passedNoYO = true
                 elseif sk >= minSk and sk < maxSk then
                     needTier = 1
                     subPrio = pe.isSub and 2 or 1
@@ -1327,6 +1547,7 @@ function MR:EvaluateCharacterMaterialNeed(charName, itemID, itemName, cat, tierS
                     needTier = 4
                     subPrio = pe.isSub and 3 or 1
                     gap = sk - maxSk
+                    passedNoYO = true
                 else
                     needTier = 3
                     subPrio = pe.isSub and 3 or 2
@@ -1356,6 +1577,8 @@ function MR:EvaluateCharacterMaterialNeed(charName, itemID, itemName, cat, tierS
                             maxSkill = maxSk,
                             isSub = pe.isSub and true or false,
                             linenFAPriority = pe.linenFAPriority and true or false,
+                            isFavorite = isFavMat,
+                            passedNoYellowOrange = passedNoYO,
                         }
                     end
                 end
@@ -1371,9 +1594,13 @@ function MR:EvaluateCharacterMaterialNeed(charName, itemID, itemName, cat, tierS
 end
 
 -- Resolve next-in-line skill-aware recipients for a profession material across configured rules + verified own roster.
--- Returns: orderedTargets (table), keepForSelf (bool), topNeedTier (number|nil), routeLabelOverride (string|nil)
+-- FU-059 / FU-060 Progressive Cascade:
+--   1. Active alt (favorited recipe OR yellow/orange recipe / in-bracket) -> Upcoming alt -> Planned alt
+--   2. Once all alts in line have passed (no yellow/orange remaining & not favorited) -> designated Bank Alt
+--   3. If no Bank Alt is allocated (or current character IS the Bank Alt) -> keep on current character!
+-- Returns: orderedTargets (table), keepForSelf (bool), topNeedTier (number|nil), routeLabelOverride (string|nil), isBankCascade (bool)
 function MR:ResolveNextInLineMaterialTargets(itemID, itemName, cat)
-    if not cat then return {}, false, nil, nil end
+    if not cat then return {}, false, nil, nil, false end
     local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or {}
     local configured = (NS and NS.Roster and NS.Roster.GetCategoryTargets) and NS.Roster:GetCategoryTargets(cat) or {}
     local tierSpec = MR:GetMaterialTierSpec(itemID, itemName, cat)
@@ -1415,12 +1642,13 @@ function MR:ResolveNextInLineMaterialTargets(itemID, itemName, cat)
         end
     end
 
-    -- Always ensure current logged-in player is evaluated for genuine skill-tier need
+    -- Always ensure current logged-in player is evaluated for genuine skill-tier / favorite need
     local selfName = C.GetPlayerName and C.GetPlayerName() or nil
     if selfName then consider(selfName, nil) end
 
     local selfEval = nil
-    local altEvals = {}
+    local activeAltEvals = {}
+    local passedAltEvals = {}
 
     for _, cand in ipairs(candidateList) do
         local isCfg = (cand.cfgIdx < 999)
@@ -1435,10 +1663,12 @@ function MR:ResolveNextInLineMaterialTargets(itemID, itemName, cat)
             if C.IsCurrentPlayer(cand.name) then
                 selfEval = ev
             else
-                -- Only include non-configured alts if they genuinely have the profession (needTier 1, 2, or 4)
-                -- (Never dump materials onto an unrelated alt that wasn't configured!)
-                if isCfg or ev.needTier == 1 or ev.needTier == 2 then
-                    table.insert(altEvals, ev)
+                -- Only include active-need alts (tier 1 favorited/yellow-orange, tier 2 upcoming, tier 3 configured/planned)
+                -- Alts at tier 4 (passed — no yellow/orange remaining & not favorited) cascade onward to Bank Alt!
+                if ev.needTier <= 2 or (isCfg and ev.needTier == 3) then
+                    table.insert(activeAltEvals, ev)
+                elseif ev.needTier == 4 then
+                    table.insert(passedAltEvals, ev)
                 end
             end
         end
@@ -1450,7 +1680,10 @@ function MR:ResolveNextInLineMaterialTargets(itemID, itemName, cat)
         if a.notActiveWave ~= b.notActiveWave then return a.notActiveWave < b.notActiveWave end
         if a.waveNum ~= b.waveNum then return a.waveNum < b.waveNum end
         if a.needTier == 1 then
-            -- Push the alt furthest along within the active bracket first so they finish and graduate cleanly
+            -- Favorited recipe first, then alt furthest along within the active bracket so they finish and graduate cleanly
+            if (a.isFavorite and 0 or 1) ~= (b.isFavorite and 0 or 1) then
+                return a.isFavorite == true
+            end
             if a.skill ~= b.skill then return a.skill > b.skill end
         elseif a.needTier == 2 then
             -- Route upcoming mats to the alt closest to unlocking this material bracket next
@@ -1461,46 +1694,506 @@ function MR:ResolveNextInLineMaterialTargets(itemID, itemName, cat)
         return string.lower(a.name or "") < string.lower(b.name or "")
     end
 
-    table.sort(altEvals, compareEvals)
+    table.sort(activeAltEvals, compareEvals)
 
-    local bestAltTier = (#altEvals > 0) and altEvals[1].needTier or nil
+    local bestAltTier = (#activeAltEvals > 0) and activeAltEvals[1].needTier or nil
 
     -- Self retention rule:
-    -- Keep on self ONLY if current character actually needs this tier right now (in_bracket),
-    -- OR is upcoming (tier 2) when no other alt is actively in_bracket (tier 1),
+    -- Keep on self if current character has a favorited recipe or active yellow/orange recipe (tier 1),
+    -- OR is upcoming (tier 2) when no other alt is actively tier 1,
     -- OR is configured (tier 3) when no other alt is tier 1/2.
-    -- If current character is past_bracket (tier 4 / maxed) or has no matching profession (selfEval == nil),
-    -- NEVER leave the material stuck on self when an eligible alt in line needs it!
+    -- If current character has passed (tier 4 — no yellow/orange left & not favorited), cascade to next alt -> Bank Alt!
     if keepOwn and selfEval then
-        if selfEval.needTier == 1 then
-            return {}, true, 1, (selfEval.isSub and "FirstAid" or nil)
+        if selfEval.isFavorite or selfEval.needTier == 1 then
+            return {}, true, 1, (selfEval.isSub and "FirstAid" or nil), false
         elseif selfEval.needTier == 2 and (not bestAltTier or bestAltTier >= 2) then
-            return {}, true, 2, nil
+            return {}, true, 2, nil, false
         elseif selfEval.needTier == 3 and (not bestAltTier or bestAltTier >= 3) and selfEval.cfgIdx < 999 then
-            return {}, true, 3, nil
+            return {}, true, 3, nil, false
         end
     end
 
-    if #altEvals == 0 then
-        local selfHasAny = (selfEval ~= nil and selfEval.cfgIdx < 999 and selfEval.needTier <= 3)
-        return {}, selfHasAny, selfEval and selfEval.needTier or nil, nil
+    if #activeAltEvals > 0 then
+        local topTier = activeAltEvals[1].needTier
+        local filteredNames = {}
+        local routeOverride = nil
+        for _, ev in ipairs(activeAltEvals) do
+            if ev.needTier == topTier then
+                table.insert(filteredNames, ev.name)
+                if not routeOverride and not isBolt and ev.isSub and ev.prof == "First Aid" then
+                    routeOverride = "FirstAid"
+                end
+            end
+        end
+        return filteredNames, false, topTier, routeOverride, false
     end
 
-    -- Keep ONLY alts in the top active need tier (skipping already-maxed / past-bracket alts whenever someone needs it!)
-    local topTier = altEvals[1].needTier
-    local filteredNames = {}
-    local routeOverride = nil
-    for _, ev in ipairs(altEvals) do
-        if ev.needTier == topTier then
-            table.insert(filteredNames, ev.name)
-            if not routeOverride and not isBolt and ev.isSub and ev.prof == "First Aid" then
-                routeOverride = "FirstAid"
+    -- FU-059 / FU-060 Progressive Cascade Fallback:
+    -- No alt in line needs this material (all alts passed yellow/orange & not favorited, or no other alt has the profession)
+    -- -> Route to designated Bank Alt; if no Bank Alt is allocated (or current character IS Bank Alt), keep on character!
+    if IsBankAltEnabled() and NS and NS.Roster and type(NS.Roster.GetEligibleTargetsForCategory) == "function" then
+        local bankEligible, isSelfBank = NS.Roster:GetEligibleTargetsForCategory("BankAlt")
+        if isSelfBank and #bankEligible == 0 then
+            return {}, true, 4, nil, false
+        end
+        if type(bankEligible) == "table" and #bankEligible > 0 then
+            return { bankEligible[1] }, false, 4, (tostring(cat) .. "->Bank"), true
+        end
+    end
+
+    -- No Bank Alt allocated -> keep on the current character cleanly
+    return {}, true, 4, nil, false
+end
+
+-- ============================================================
+-- FU-061: ACCOUNT-WIDE FISHING POLE TRACKER & TRADEABLE UPGRADE ROUTER
+-- Tracks equipped & bagged fishing poles in SavedVariables across all characters,
+-- flags characters needing a fishing pole, and routes tradeable (non-BoP) extras/upgrades
+-- while strictly blocking BoP poles and NEVER sending away the sender's own best pole.
+-- ============================================================
+local FOREVER_FISHING_POLES = {
+    ["fishing pole"]                      = { bonus = 0,  reqSkill = 0,   reqLevel = 1,  bop = false },
+    ["blump family fishing pole"]         = { bonus = 3,  reqSkill = 1,   reqLevel = 1,  bop = true  },
+    ["strong fishing pole"]               = { bonus = 5,  reqSkill = 10,  reqLevel = 5,  bop = false },
+    ["darkwood fishing pole"]             = { bonus = 15, reqSkill = 50,  reqLevel = 15, bop = false },
+    ["big iron fishing pole"]             = { bonus = 20, reqSkill = 100, reqLevel = 25, bop = false },
+    ["nat pagle's extreme angler fc-5000"]= { bonus = 20, reqSkill = 100, reqLevel = 1,  bop = true  },
+    ["arcanite fishing pole"]             = { bonus = 35, reqSkill = 300, reqLevel = 1,  bop = true  },
+}
+
+local FISHING_POLE_SUBCLASS = (Enum and Enum.ItemWeaponSubclass and Enum.ItemWeaponSubclass.Fishingpole) or 20
+
+function MR:IsFishingPoleItem(itemLink, itemID, itemName, classIDOpt, subClassIDOpt, itemSubTypeOpt)
+    local classID, subClassID, itemSubType = classIDOpt, subClassIDOpt, itemSubTypeOpt
+    if (classID == nil or subClassID == nil or not itemSubType) and (itemLink or itemID) then
+        local _, _, instSubType, _, _, instClassID, instSubClassID = C.GetItemInfoInstant(itemLink or itemID)
+        classID = classID or instClassID
+        subClassID = subClassID or instSubClassID
+        itemSubType = itemSubType or instSubType
+    end
+    local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
+    if tonumber(classID) == weaponClassID and tonumber(subClassID) == FISHING_POLE_SUBCLASS then
+        return true
+    end
+    if type(itemSubType) == "string" then
+        local sLow = string.lower(C.Trim(itemSubType))
+        if sLow == "fishing poles" or sLow == "fishing pole" then
+            return true
+        end
+    end
+    local nm = itemName or (itemLink and C.ExtractItemName and C.ExtractItemName(itemLink)) or nil
+    if type(nm) == "string" and nm ~= "" then
+        local low = string.lower(C.Trim(nm))
+        if FOREVER_FISHING_POLES[low] then
+            return true
+        end
+        if string.find(low, "fishing pole", 1, true) and not MR:IsRecipeItemName(nm) then
+            return true
+        end
+    end
+    return false
+end
+
+local function SafeReadInvTooltipLines(invSlot)
+    local out = {}
+    if not invSlot then return out end
+    if type(C_TooltipInfo) == "table" and type(C_TooltipInfo.GetInventoryItem) == "function" then
+        local okT, tipData = pcall(C_TooltipInfo.GetInventoryItem, "player", invSlot)
+        if okT and type(tipData) == "table" and type(tipData.lines) == "table" then
+            for i, line in ipairs(tipData.lines) do
+                if type(line) == "table" then
+                    if type(TooltipUtil) == "table" and type(TooltipUtil.SurfaceArgs) == "function" then
+                        pcall(TooltipUtil.SurfaceArgs, line)
+                    end
+                    local lt = (type(line.leftText) == "string" and not C.IsSecret(line.leftText)) and line.leftText or nil
+                    if lt then table.insert(out, { index = i, left = lt }) end
+                end
+            end
+        end
+    end
+    if #out == 0 then
+        local tip = GetScanTooltip()
+        if tip then
+            if tip.SetOwner then pcall(tip.SetOwner, tip, WorldFrame, "ANCHOR_NONE") end
+            tip:ClearLines()
+            local okSet = pcall(tip.SetInventoryItem, tip, "player", invSlot)
+            if okSet then
+                local numLines = (tip.NumLines and tip:NumLines()) or 0
+                for i = 1, numLines do
+                    local left = _G["WOWEngineScanTooltipTextLeft" .. i]
+                    local lt = (left and left.GetText) and left:GetText() or nil
+                    if lt and not C.IsSecret(lt) and lt ~= "" then
+                        table.insert(out, { index = i, left = lt })
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+function MR:InspectFishingPoleItem(bag, slot, itemLink, itemID, isBoundFlag, invSlotOpt)
+    if not itemLink and not itemID then return nil end
+    local itemName, _, quality, _, minLevel, itemType, itemSubType, _, _, _, _, classID, subClassID, bindType = C.GetItemInfo(itemLink or itemID)
+    if classID == nil or subClassID == nil or not itemSubType then
+        local _, instType, instSubType, _, _, instClassID, instSubClassID = C.GetItemInfoInstant(itemLink or itemID)
+        itemType = itemType or instType
+        itemSubType = itemSubType or instSubType
+        classID = classID or instClassID
+        subClassID = subClassID or instSubClassID
+    end
+    itemName = itemName or (itemLink and C.ExtractItemName and C.ExtractItemName(itemLink)) or nil
+    if not MR:IsFishingPoleItem(itemLink, itemID, itemName, classID, subClassID, itemSubType) then
+        return nil
+    end
+
+    local lowName = itemName and string.lower(C.Trim(itemName)) or ""
+    local known = FOREVER_FISHING_POLES[lowName]
+    local bonus = (known and known.bonus) or 0
+    local reqSkill = (known and known.reqSkill) or 0
+    local reqLevel = tonumber(minLevel) or (known and known.reqLevel) or 1
+    local isBoP = (known and known.bop == true) or (tonumber(bindType) == 1)
+    local isBound = (isBoundFlag == true) or isBoP
+
+    local tipLines = nil
+    if invSlotOpt ~= nil then
+        tipLines = SafeReadInvTooltipLines(invSlotOpt)
+    elseif bag ~= nil and slot ~= nil then
+        tipLines = SafeReadBagTooltipLines(bag, slot)
+    end
+    if type(tipLines) == "table" then
+        for _, entry in ipairs(tipLines) do
+            local clean = entry.left and StripColorCodes(entry.left) or ""
+            local low = string.lower(clean)
+            if string.find(low, "binds when picked up", 1, true) then
+                isBoP = true
+                isBound = true
+            elseif string.find(low, "soulbound", 1, true) or string.find(low, "warbound", 1, true) then
+                isBound = true
+            end
+            local bMatch = string.match(low, "increased fishing %+(%d+)") or string.match(low, "fishing %+(%d+)")
+            if bMatch and tonumber(bMatch) then
+                bonus = math.max(bonus, tonumber(bMatch))
+            end
+            local rsMatch = string.match(low, "requires fishing %((%d+)%)")
+            if rsMatch and tonumber(rsMatch) then
+                reqSkill = tonumber(rsMatch)
+            end
+            local rlMatch = string.match(low, "requires level (%d+)")
+            if rlMatch and tonumber(rlMatch) then
+                reqLevel = math.max(reqLevel, tonumber(rlMatch))
             end
         end
     end
 
-    return filteredNames, false, topTier, routeOverride
+    local tradeable = (not isBoP) and (not isBound)
+    return {
+        itemID = tonumber(itemID) or (itemLink and C.ExtractItemID and C.ExtractItemID(itemLink)) or nil,
+        itemLink = itemLink,
+        name = itemName or "Fishing Pole",
+        quality = tonumber(quality) or InferQualityFromLink(itemLink) or 1,
+        bonus = tonumber(bonus) or 0,
+        reqSkill = tonumber(reqSkill) or 0,
+        reqLevel = tonumber(reqLevel) or 1,
+        isBoP = isBoP and true or false,
+        isBound = isBound and true or false,
+        tradeable = tradeable and true or false,
+        bag = bag,
+        slot = slot,
+    }
 end
+
+function MR:ScanCurrentPlayerFishingPoles()
+    if not (NS and type(NS.GetFishingPolesDB) == "function") then return nil end
+    local playerName = C.GetPlayerName and C.GetPlayerName() or nil
+    if not playerName then return nil end
+    local exact = (NS.Roster and NS.Roster.FindVerifiedName) and NS.Roster:FindVerifiedName(playerName) or playerName
+
+    local equippedPole = nil
+    if type(GetInventoryItemLink) == "function" then
+        local okL, eqLink = pcall(GetInventoryItemLink, "player", 16)
+        if okL and type(eqLink) == "string" and eqLink ~= "" then
+            local eqID = C.ExtractItemID(eqLink)
+            local pInfo = MR:InspectFishingPoleItem(nil, nil, eqLink, eqID, true, 16)
+            if pInfo then
+                equippedPole = {
+                    itemID = pInfo.itemID,
+                    name = pInfo.name,
+                    bonus = pInfo.bonus,
+                    reqSkill = pInfo.reqSkill,
+                    reqLevel = pInfo.reqLevel,
+                    isBoP = pInfo.isBoP,
+                    isBound = true,
+                }
+            end
+        end
+    end
+
+    local baggedPoles = {}
+    local maxBags = C.GetMaxBagIndex()
+    for bag = 0, maxBags do
+        local numSlots = C.GetContainerNumSlots(bag)
+        for slot = 1, numSlots do
+            local _, _, _, _, link, itemID, isBound = C.GetContainerItemDetails(bag, slot)
+            if not link then link = C.GetContainerItemLink(bag, slot) end
+            if link then
+                itemID = itemID or C.ExtractItemID(link)
+                local pInfo = MR:InspectFishingPoleItem(bag, slot, link, itemID, isBound, nil)
+                if pInfo then
+                    table.insert(baggedPoles, {
+                        itemID = pInfo.itemID,
+                        name = pInfo.name,
+                        bonus = pInfo.bonus,
+                        reqSkill = pInfo.reqSkill,
+                        reqLevel = pInfo.reqLevel,
+                        isBoP = pInfo.isBoP,
+                        isBound = pInfo.isBound,
+                        tradeable = pInfo.tradeable,
+                        bag = bag,
+                        slot = slot,
+                    })
+                end
+            end
+        end
+    end
+
+    local bestBonus = nil
+    local bestName = nil
+    local bestBagKey = nil
+    if equippedPole then
+        bestBonus = equippedPole.bonus
+        bestName = equippedPole.name
+    end
+    for _, bp in ipairs(baggedPoles) do
+        if bestBonus == nil or bp.bonus > bestBonus or (bp.bonus == bestBonus and not equippedPole and not bestBagKey) then
+            bestBonus = bp.bonus
+            bestName = bp.name
+            bestBagKey = tostring(bp.bag) .. ":" .. tostring(bp.slot)
+        end
+    end
+    -- If equipped pole is already equal or better than every bagged pole, no bagged slot needs to be reserved as "best"
+    if equippedPole and bestBonus ~= nil and equippedPole.bonus >= bestBonus then
+        bestBagKey = nil
+    end
+
+    local fishSkill = select(1, MR:GetCharacterProfessionSkill(exact, "Fishing")) or 0
+    local pLevel = (type(UnitLevel) == "function" and tonumber(UnitLevel("player"))) or 1
+    local hasPole = (equippedPole ~= nil) or (#baggedPoles > 0)
+
+    local rec = {
+        name = exact,
+        equipped = equippedPole,
+        bagged = baggedPoles,
+        bestBonus = bestBonus,
+        bestName = bestName,
+        bestBagKey = bestBagKey,
+        hasPole = hasPole,
+        needsPole = not hasPole,
+        fishingSkill = tonumber(fishSkill) or 0,
+        level = pLevel,
+        updatedAt = time(),
+    }
+    local fpDB = NS:GetFishingPolesDB()
+    fpDB[exact] = rec
+    return rec
+end
+
+function MR:GetSenderProtectedPoleSlot()
+    local rec = MR:ScanCurrentPlayerFishingPoles()
+    if type(rec) ~= "table" then return nil end
+    return rec.bestBagKey
+end
+
+function MR:GetCharacterFishingPoleRecord(charName)
+    if not charName then return nil end
+    local exact = (NS.Roster and NS.Roster.FindVerifiedName) and NS.Roster:FindVerifiedName(charName) or charName
+    local fpDB = (NS and type(NS.GetFishingPolesDB) == "function") and NS:GetFishingPolesDB() or {}
+    if type(fpDB[exact]) == "table" then
+        return fpDB[exact]
+    end
+    local exactLow = string.lower(tostring(exact))
+    for k, v in pairs(fpDB) do
+        if type(k) == "string" and string.lower(k) == exactLow and type(v) == "table" then
+            return v
+        end
+    end
+    return nil
+end
+
+function MR:GetCharacterFishingPoleSummary(charName)
+    local rec = MR:GetCharacterFishingPoleRecord(charName)
+    if type(rec) == "table" then
+        if rec.hasPole then
+            local bStr = (tonumber(rec.bestBonus) and tonumber(rec.bestBonus) > 0) and (" (+" .. tostring(rec.bestBonus) .. ")") or ""
+            return "|cff00ccffPole:|r |cff00ff00" .. tostring(rec.bestName or "Owned") .. bStr .. "|r"
+        else
+            return "|cff00ccffPole:|r |cffff5555Needs Pole|r"
+        end
+    end
+    return "|cff00ccffPole:|r |cffaaaaaaNot Scanned|r"
+end
+
+-- FU-061: Route tradeable (non-BoP) extra or upgrade fishing poles to alts needing a pole or an upgrade.
+-- Strictly blocks BoP/bound poles; caller guards sender's own best pole via GetSenderProtectedPoleSlot().
+function MR:FindBestFishingPoleRecipient(poleInfo, simPoleState)
+    if type(poleInfo) ~= "table" then return nil, nil end
+    if poleInfo.isBoP or poleInfo.isBound or not poleInfo.tradeable then
+        return nil, "bop_blocked"
+    end
+
+    local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or {}
+    local poleBonus = tonumber(poleInfo.bonus) or 0
+    local reqSkill = tonumber(poleInfo.reqSkill) or 0
+    local reqLevel = tonumber(poleInfo.reqLevel) or 1
+
+    local needAnyCands = {}
+    local upgradeCands = {}
+
+    for exactName, info in pairs(roster) do
+        if type(info) == "table" and info.verified and not C.IsCurrentPlayer(exactName)
+            and not (NS.Roster and NS.Roster:IsExcludedFromMail(info)) then
+            local isOwn = (info.isOwnAlt == true) or (info.source == "login") or (info.source == "altoholic")
+            if isOwn then
+                local cKey = C.CanonicalCharKey(exactName)
+                local fpRec = MR:GetCharacterFishingPoleRecord(exactName)
+                local simBonus = (type(simPoleState) == "table" and cKey) and simPoleState[cKey] or nil
+                local hasPole = (simBonus ~= nil) or (type(fpRec) == "table" and fpRec.hasPole == true)
+                local curBest = (simBonus ~= nil) and simBonus or (type(fpRec) == "table" and tonumber(fpRec.bestBonus)) or nil
+
+                local altLevel = tonumber(info.level) or (type(fpRec) == "table" and tonumber(fpRec.level)) or 1
+                local altFish = select(1, MR:GetCharacterProfessionSkill(exactName, "Fishing"))
+                if altFish == nil and type(fpRec) == "table" then altFish = tonumber(fpRec.fishingSkill) end
+                altFish = tonumber(altFish) or 0
+                local canUseNow = (altLevel >= reqLevel) and (altFish >= reqSkill)
+                local notActiveW, waveNum = MR:GetCharacterWavePriority(exactName)
+
+                if not hasPole then
+                    table.insert(needAnyCands, {
+                        name = exactName,
+                        key = cKey,
+                        canUseNow = canUseNow and 0 or 1,
+                        hasFishing = (altFish > 0) and 0 or 1,
+                        notActiveWave = notActiveW,
+                        waveNum = waveNum,
+                        level = altLevel,
+                    })
+                elseif curBest ~= nil and poleBonus > curBest then
+                    table.insert(upgradeCands, {
+                        name = exactName,
+                        key = cKey,
+                        canUseNow = canUseNow and 0 or 1,
+                        delta = poleBonus - curBest,
+                        notActiveWave = notActiveW,
+                        waveNum = waveNum,
+                        level = altLevel,
+                    })
+                end
+            end
+        end
+    end
+
+    table.sort(needAnyCands, function(a, b)
+        if a.canUseNow ~= b.canUseNow then return a.canUseNow < b.canUseNow end
+        if a.hasFishing ~= b.hasFishing then return a.hasFishing < b.hasFishing end
+        if a.notActiveWave ~= b.notActiveWave then return a.notActiveWave < b.notActiveWave end
+        if a.waveNum ~= b.waveNum then return a.waveNum < b.waveNum end
+        if a.level ~= b.level then return a.level > b.level end
+        return string.lower(a.name) < string.lower(b.name)
+    end)
+
+    if #needAnyCands > 0 then
+        local pick = needAnyCands[1]
+        if type(simPoleState) == "table" and pick.key then
+            simPoleState[pick.key] = poleBonus
+        end
+        return pick.name, "FishingPole(Need)"
+    end
+
+    table.sort(upgradeCands, function(a, b)
+        if a.canUseNow ~= b.canUseNow then return a.canUseNow < b.canUseNow end
+        if a.delta ~= b.delta then return a.delta > b.delta end
+        if a.notActiveWave ~= b.notActiveWave then return a.notActiveWave < b.notActiveWave end
+        if a.waveNum ~= b.waveNum then return a.waveNum < b.waveNum end
+        if a.level ~= b.level then return a.level > b.level end
+        return string.lower(a.name) < string.lower(b.name)
+    end)
+
+    if #upgradeCands > 0 then
+        local pick = upgradeCands[1]
+        if type(simPoleState) == "table" and pick.key then
+            simPoleState[pick.key] = poleBonus
+        end
+        return pick.name, "FishingPole(Upgrade)"
+    end
+
+    -- All own alts already have an equal-or-better fishing pole -> BankAlt if allocated, else keep on self
+    if IsBankAltEnabled() and NS and NS.Roster and type(NS.Roster.GetEligibleTargetsForCategory) == "function" then
+        local bankEligible = NS.Roster:GetEligibleTargetsForCategory("BankAlt")
+        if type(bankEligible) == "table" and #bankEligible > 0 then
+            return bankEligible[1], "FishingPole(Extra->Bank)"
+        end
+    end
+    return nil, nil
+end
+
+function MR:PrintFishingPoleStatus()
+    MR:ScanCurrentPlayerFishingPoles()
+    local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or {}
+    local rows = {}
+    for exactName, info in pairs(roster) do
+        if type(info) == "table" and info.verified then
+            local isOwn = (info.isOwnAlt == true) or (info.source == "login") or (info.source == "altoholic") or C.IsCurrentPlayer(exactName)
+            if isOwn then
+                local rec = MR:GetCharacterFishingPoleRecord(exactName)
+                table.insert(rows, { name = exactName, level = tonumber(info.level) or 0, rec = rec })
+            end
+        end
+    end
+    table.sort(rows, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
+    NS:Print(string.format("=== WOWEngine Fishing Pole Tracker (%d own character(s)) ===", #rows))
+    local missingCnt = 0
+    for _, r in ipairs(rows) do
+        local selfTag = C.IsCurrentPlayer(r.name) and " |cff00aeff(You)|r" or ""
+        if type(r.rec) ~= "table" then
+            missingCnt = missingCnt + 1
+            NS:Print(string.format("  |cffffd100%s|r%s [Lv%d]: |cffff9900[NEEDS SCAN / NO POLE RECORDED]|r", r.name, selfTag, r.level))
+        elseif not r.rec.hasPole then
+            missingCnt = missingCnt + 1
+            NS:Print(string.format("  |cffffd100%s|r%s [Lv%d]: |cffff5555[NEEDS FISHING POLE]|r (Fishing %d)", r.name, selfTag, r.level, tonumber(r.rec.fishingSkill) or 0))
+        else
+            local loc = r.rec.equipped and "Equipped" or "In Bag"
+            local bagCnt = type(r.rec.bagged) == "table" and #r.rec.bagged or 0
+            local extraStr = (r.rec.equipped and bagCnt > 0) and (" + " .. tostring(bagCnt) .. " in bag") or ((bagCnt > 1) and (" (" .. tostring(bagCnt) .. " total in bags)") or "")
+            NS:Print(string.format("  |cff00ff00%s|r%s [Lv%d]: %s (+%d) [%s%s] (Fishing %d)",
+                r.name, selfTag, r.level, tostring(r.rec.bestName or "Fishing Pole"), tonumber(r.rec.bestBonus) or 0, loc, extraStr, tonumber(r.rec.fishingSkill) or 0))
+        end
+    end
+    if missingCnt > 0 then
+        NS:Print(string.format("|cffffb300%d character(s) flagged as needing a fishing pole.|r Tradeable extra/upgrade poles auto-stage at the mailbox (BoP & your own best pole are strictly protected).", missingCnt))
+    else
+        NS:Print("|cff00ff88All tracked characters have a fishing pole!|r")
+    end
+end
+
+local fpScanFrame = CreateFrame("Frame")
+local fpScanPending = false
+pcall(fpScanFrame.RegisterEvent, fpScanFrame, "PLAYER_LOGIN")
+pcall(fpScanFrame.RegisterEvent, fpScanFrame, "PLAYER_ENTERING_WORLD")
+pcall(fpScanFrame.RegisterEvent, fpScanFrame, "PLAYER_EQUIPMENT_CHANGED")
+pcall(fpScanFrame.RegisterEvent, fpScanFrame, "BAG_UPDATE_DELAYED")
+fpScanFrame:SetScript("OnEvent", function()
+    if fpScanPending then return end
+    fpScanPending = true
+    local function doScan()
+        fpScanPending = false
+        pcall(MR.ScanCurrentPlayerFishingPoles, MR)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.3, doScan)
+    else
+        doScan()
+    end
+end)
 
 -- ============================================================
 -- RECIPE DETECTION & LEARNABLE / UPCOMING-LEARNABLE SORTER
@@ -2235,14 +2928,27 @@ function MR:GetFirstAidLinenPriorityTargets()
     return eligible, isSelfNeedsFA
 end
 
--- Checks whether a trade-good reagent's recipes have turned grey (no skill-up value) for targetName
+-- Checks whether a trade-good reagent's recipes have turned grey/green (no yellow/orange skill-up value and not favorited) for targetName
 function MR:IsReagentGreyForTarget(itemID, itemName, cat, targetName)
     if not targetName or not cat then return false, nil, nil end
-    if cat == "Bags" or cat == "BankAlt" or cat == "DisenchantBoE" or cat == "Recipe" then return false, nil, nil end
+    if cat == "Bags" or cat == "BankAlt" or cat == "DisenchantBoE" or cat == "Recipe" or cat == "FishingPole" then return false, nil, nil end
+
+    -- FU-059 / FU-060: Favorited recipes or confirmed yellow/orange recipes are NEVER skipped as grey
+    local rState = (C and type(C.GetCharacterReagentRecipeState) == "function")
+        and C.GetCharacterReagentRecipeState(targetName, itemID, itemName, nil) or nil
+    if type(rState) == "table" then
+        if rState.isFavorite == true or rState.hasYellowOrOrange == true then
+            return false, nil, nil
+        end
+    end
 
     -- 1. Check Mastercraft's live recipe difficulty cache if available
     local mcGrey = C.IsMastercraftReagentGrey and C.IsMastercraftReagentGrey(itemID, targetName)
     if mcGrey == false then
+        -- Double-check yellow/orange vs green only (FU-059)
+        if type(rState) == "table" and rState.hasYellowOrOrange == false then
+            return true, cat, nil
+        end
         return false, nil, nil
     end
 
@@ -2468,6 +3174,8 @@ function MR:BuildShipmentPlan(forcedTarget)
     local localOffset = {}
     local simBagState = {}
     local simQueuedRecipes = {}
+    local simPoleState = {}
+    local senderProtectedPoleSlot = MR:GetSenderProtectedPoleSlot()
 
     local byRecipient = {}
     local recipientOrder = {}
@@ -2561,7 +3269,7 @@ function MR:BuildShipmentPlan(forcedTarget)
                         -- User disabled "Include Equippable Disenchantable BoEs in Mailer": keep equippable BoE in bags
                         stats.keptForSelf = stats.keptForSelf + 1
                     elseif forcedTarget then
-                        local addonHeld = MR:IsAddonHoldProtected(itemID)
+                        local addonHeld = MR:IsAddonHoldProtected(itemID, link)
                         if addonHeld then
                             stats.skippedMC = stats.skippedMC + 1
                         else
@@ -2595,7 +3303,7 @@ function MR:BuildShipmentPlan(forcedTarget)
                             -- Priority 1.15: FU-049 Comprehension Scroll Routing (chosen Mage or BankAlt)
                             local compInfo = MR:InspectComprehensionScroll(bag, slot, link, itemID, cleanName)
                             if compInfo then
-                                local addonHeld = MR:IsAddonHoldProtected(itemID)
+                                local addonHeld = MR:IsAddonHoldProtected(itemID, link)
                                 if addonHeld then
                                     stats.skippedMC = stats.skippedMC + 1
                                 else
@@ -2612,7 +3320,7 @@ function MR:BuildShipmentPlan(forcedTarget)
                             -- Priority 1.2: FU-050 Per-Character BoE Reputation Generator Routing
                             local repInfo = MR:InspectBoERepItem(bag, slot, link, itemID, cleanName, cat, playerName)
                             if repInfo then
-                                local addonHeld = MR:IsAddonHoldProtected(itemID)
+                                local addonHeld = MR:IsAddonHoldProtected(itemID, link)
                                 if addonHeld then
                                     stats.skippedMC = stats.skippedMC + 1
                                 else
@@ -2632,8 +3340,8 @@ function MR:BuildShipmentPlan(forcedTarget)
                             local recipeInfo = (cat == "Recipe") and MR:InspectRecipeItem(bag, slot, link, itemID, bagQuality) or nil
                             if recipeInfo then
                                 local auctionHeld = (WOWEngineDB and WOWEngineDB.protectAuctionatorPosted
-                                    and type(_G.WOWEngine_AuctionatorExclude) == "table"
-                                    and itemID and _G.WOWEngine_AuctionatorExclude[itemID]) and true or false
+                                    and C and type(C.IsAuctionatorItemProtected) == "function"
+                                    and C.IsAuctionatorItemProtected(itemID, link)) and true or false
                                 if auctionHeld then
                                     stats.skippedMC = stats.skippedMC + 1
                                 else
@@ -2647,13 +3355,38 @@ function MR:BuildShipmentPlan(forcedTarget)
                                     end
                                 end
                             else
+                            -- Priority 1.35: FU-061 Tradeable Fishing Pole Upgrade/Extra Routing
+                            -- Strictly blocks BoP/bound poles and NEVER routes away the sender's own best pole.
+                            local poleInfo = (cat == "FishingPole") and MR:InspectFishingPoleItem(bag, slot, link, itemID, isBound, nil) or nil
+                            if poleInfo then
+                                local slotKey = tostring(bag) .. ":" .. tostring(slot)
+                                if poleInfo.isBoP or poleInfo.isBound or not poleInfo.tradeable then
+                                    stats.skippedBound = stats.skippedBound + 1
+                                elseif senderProtectedPoleSlot and slotKey == senderProtectedPoleSlot then
+                                    stats.keptForSelf = stats.keptForSelf + 1
+                                else
+                                    local addonHeld = MR:IsAddonHoldProtected(itemID, link)
+                                    if addonHeld then
+                                        stats.skippedMC = stats.skippedMC + 1
+                                    else
+                                        local poleDest, poleLabel = MR:FindBestFishingPoleRecipient(poleInfo, simPoleState)
+                                        if poleDest then
+                                            dest = poleDest
+                                            routeLabel = poleLabel or "FishingPole"
+                                            sortPriority = 4
+                                        else
+                                            stats.keptForSelf = stats.keptForSelf + 1
+                                        end
+                                    end
+                                end
+                            else
                             -- Priority 1.5: Bag / Container Routing (runs BEFORE standard trade-good categories;
                             -- tries smart bag-upgrade recipient first, then Bags / BankAlt fallback for surplus bags)
                             local bagInfo = NS.BagRouter and NS.BagRouter:InspectBagItem(link, itemID, bag, slot) or nil
                             if cat == "Bags" or bagInfo then
                                 routeLabel = "Bags"
                                 sortPriority = 5
-                                local addonHeld = MR:IsAddonHoldProtected(itemID)
+                                local addonHeld = MR:IsAddonHoldProtected(itemID, link)
                                 if addonHeld then
                                     stats.skippedMC = stats.skippedMC + 1
                                 else
@@ -2681,28 +3414,47 @@ function MR:BuildShipmentPlan(forcedTarget)
                                     end
                                 end
                             else
-                            -- Priority 2: Skill-Tier & Next-In-Line Profession Material Routing
-                            -- (Evaluates every verified character's profession skill + wave progression;
-                            --  skips maxed/past-bracket characters when an eligible character in line needs the tier!)
-                            local addonHeld = MR:IsAddonHoldProtected(itemID)
+                            -- Priority 2: Skill-Tier & Progressive Profession Material Cascade (FU-059 & FU-060)
+                            -- (Honors exclusions, additions, favorited recipes, and yellow/orange skill-up status;
+                            --  progressively cascades to next alt in line -> Bank Alt -> keep on character!)
+                            local addonHeld = MR:IsAddonHoldProtected(itemID, link)
                             if addonHeld then
                                 stats.skippedMC = stats.skippedMC + 1
                             elseif cat then
                                 local isProfMatCat = (CATEGORY_CRAFT_PROFS[cat] ~= nil)
-                                local eligible, isSelfAssigned, topNeedTier, smartRouteOverride
+                                local eligible, isSelfAssigned, topNeedTier, smartRouteOverride, isBankCascade
                                 if isProfMatCat then
-                                    eligible, isSelfAssigned, topNeedTier, smartRouteOverride = MR:ResolveNextInLineMaterialTargets(itemID, cleanName, cat)
+                                    eligible, isSelfAssigned, topNeedTier, smartRouteOverride, isBankCascade = MR:ResolveNextInLineMaterialTargets(itemID, cleanName, cat)
                                     sortPriority = (topNeedTier == 1) and 4 or ((topNeedTier == 2) and 5 or 6)
                                 else
                                     eligible, isSelfAssigned = NS.Roster:GetEligibleTargetsForCategory(cat)
                                     sortPriority = 6
                                 end
 
-                                -- Filter out characters whose recipes for this reagent have turned grey
-                                -- (unless approved via Mastercraft Top-3 profit override)
+                                -- Filter out characters whose recipes for this reagent have no yellow/orange left
+                                -- (skipped for BankAlt cascade targets so surplus passed mats reach the Bank Alt cleanly!)
                                 local hadGreySkip = false
-                                if #eligible > 0 and isProfMatCat then
+                                if #eligible > 0 and isProfMatCat and not isBankCascade then
                                     eligible, hadGreySkip = filterGreyTargets(eligible, itemID, cleanName, cat, nil)
+                                    -- If every remaining alt in this tier was filtered as grey/green (non-favorite),
+                                    -- cascade to designated Bank Alt (or keep on character if no Bank Alt is allocated)!
+                                    if #eligible == 0 and hadGreySkip then
+                                        if IsBankAltEnabled() and NS and NS.Roster and type(NS.Roster.GetEligibleTargetsForCategory) == "function" then
+                                            local bankEligible, isSelfBank = NS.Roster:GetEligibleTargetsForCategory("BankAlt")
+                                            if type(bankEligible) == "table" and #bankEligible > 0 then
+                                                eligible = { bankEligible[1] }
+                                                smartRouteOverride = tostring(cat) .. "->Bank"
+                                                isBankCascade = true
+                                                hadGreySkip = false
+                                            elseif isSelfBank then
+                                                isSelfAssigned = true
+                                                hadGreySkip = false
+                                            end
+                                        else
+                                            isSelfAssigned = true
+                                            hadGreySkip = false
+                                        end
+                                    end
                                 end
 
                                 if #eligible == 0 then
@@ -2713,8 +3465,8 @@ function MR:BuildShipmentPlan(forcedTarget)
                                     else
                                         stats.missingCats[cat] = true
                                     end
-                                elseif #eligible == 1 or mode == "priority" or (isProfMatCat and (topNeedTier == 1 or topNeedTier == 2)) then
-                                    -- Next-in-line skill-aware routing picks the highest-priority character needing this tier
+                                elseif #eligible == 1 or mode == "priority" or (isProfMatCat and (topNeedTier == 1 or topNeedTier == 2 or isBankCascade)) then
+                                    -- Next-in-line skill-aware / cascade routing picks the highest-priority character needing this tier
                                     dest = eligible[1]
                                     if smartRouteOverride then
                                         routeLabel = smartRouteOverride
@@ -2730,6 +3482,7 @@ function MR:BuildShipmentPlan(forcedTarget)
                                         routeLabel = smartRouteOverride
                                     end
                                 end
+                            end
                             end
                             end
                             end
@@ -3213,6 +3966,7 @@ mailFrame:SetScript("OnEvent", function(self, event)
         MR.isSending = false
         MR.selectedAltCursor = 1
         MR:SetMastercraftManualOverride(false)
+        pcall(MR.ScanCurrentPlayerFishingPoles, MR)
     elseif event == "MAIL_CLOSED" then
         MR.isMailboxOpen = false
         MR.isSending = false

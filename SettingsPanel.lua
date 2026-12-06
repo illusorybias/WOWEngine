@@ -376,25 +376,38 @@ function SP:Init()
     reqHeader:SetPoint("TOPLEFT", bMultiMode, "BOTTOMLEFT", 0, -14)
     reqHeader:SetText("|cffffd100Required Companion Addons for Optimal Functionality:|r")
 
+    local bCompLinks = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    bCompLinks:SetSize(166, 20)
+    bCompLinks:SetPoint("LEFT", reqHeader, "RIGHT", 12, 0)
+    bCompLinks:SetText("Copy CurseForge Links...")
+    bCompLinks:SetScript("OnClick", function()
+        if NS.OpenCompanionDependenciesWindow then
+            NS:OpenCompanionDependenciesWindow()
+        end
+    end)
+
     local reqBody = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     reqBody:SetPoint("TOPLEFT", reqHeader, "BOTTOMLEFT", 0, -6)
     reqBody:SetWidth(545)
     reqBody:SetJustifyH("LEFT")
 
     local function RefreshReqStatus()
-        local hasAlto, hasMC, hasQst, hasAuc = NS:GetCompanionAddonStatus()
+        local hasAlto, hasMC, hasQst, hasAuc, missingList = NS:GetCompanionAddonStatus()
         local alto = hasAlto and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
         local mc = hasMC and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
         local qst = hasQst and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
         local auc = hasAuc and "|cff00ff00Connected|r" or "|cffff5555Missing|r"
+        local warnLine = (#missingList > 0)
+            and ("|cffff9900Warning:|r Missing " .. tostring(#missingList) .. "/4 recommended addons (" .. table.concat(missingList, ", ") .. ") — click 'Copy CurseForge Links...' or run /he deps.\n")
+            or "|cff00ff88All 4/4 recommended companion addons are connected!|r\n"
         reqBody:SetText(string.format(
-            "WOWEngine requires |cffffd100Altoholic (+ DataStore)|r, |cffffd100Mastercraft|r, |cffffd100Questie|r, and |cffffd100Auctionator|r to work optimally.\n" ..
+            "%s" ..
             "Live Status -> Altoholic: %s  |  Mastercraft: %s  |  Questie: %s  |  Auctionator: %s\n" ..
-            "  * |cffffd100Without Altoholic:|r Offline alt bag upgrade routing, played-time priority & offline roster/gold sync are limited.\n" ..
-            "  * |cffffd100Without Mastercraft:|r Phase 3 leveling/profitability guidance & queued reagent mail protection are disabled.\n" ..
+            "  * |cffffd100Without Altoholic:|r Offline alt bag/bank/fishing-pole routing, played-time priority & offline roster/gold sync are limited.\n" ..
+            "  * |cffffd100Without Mastercraft:|r Queued reagent holds, favorite/profit ranking & cross-alt yellow/orange recipe checks fall back to skill brackets.\n" ..
             "  * |cffffd100Without Questie:|r Docked Wave Heading falls back to Blizzard's default tracker or standalone HUD.\n" ..
             "  * |cffffd100Without Auctionator:|r Auction hold protection (keeping AH-flagged items from being mailed) & live AH price/profit checks are disabled.",
-            alto, mc, qst, auc
+            warnLine, alto, mc, qst, auc
         ))
     end
 

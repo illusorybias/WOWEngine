@@ -123,6 +123,22 @@ function C.GetNumBankSlots()
     return 0, false
 end
 
+local function IsForever16001Client()
+    if type(GetBuildInfo) == "function" then
+        local ok, _, _, _, toc = pcall(GetBuildInfo)
+        if ok and tonumber(toc) and tonumber(toc) >= 16000 and tonumber(toc) < 17000 then
+            return true
+        end
+    end
+    if (tonumber(NUM_BANKBAGSLOTS) or 0) == 8 then
+        return true
+    end
+    if type(CharacterReagentBag0Slot) == "table" then
+        return true
+    end
+    return false
+end
+
 local function GetReagentBagContainerID()
     if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) then
         return tonumber(Enum.BagIndex.ReagentBag)
@@ -130,30 +146,82 @@ local function GetReagentBagContainerID()
     if tonumber(REAGENTBAG_CONTAINER) then
         return tonumber(REAGENTBAG_CONTAINER)
     end
+    if type(CharacterReagentBag0Slot) == "table" then
+        if type(CharacterReagentBag0Slot.GetBagID) == "function" then
+            local ok, bid = pcall(CharacterReagentBag0Slot.GetBagID, CharacterReagentBag0Slot)
+            if ok and tonumber(bid) and tonumber(bid) > 0 then
+                return tonumber(bid)
+            end
+        end
+        return (tonumber(NUM_BAG_SLOTS) or 4) + 1
+    end
     local numBagSlots = tonumber(NUM_BAG_SLOTS) or 4
     local totalEquipped = tonumber(NUM_TOTAL_EQUIPPED_BAG_SLOTS) or 0
     local numReagent = tonumber(NUM_REAGENTBAG_SLOTS) or 0
-    if totalEquipped > numBagSlots or numReagent > 0 then
+    if totalEquipped > numBagSlots or numReagent > 0 or IsForever16001Client() then
         return numBagSlots + 1
     end
     return nil
 end
 
-local function ResolveBankSlotInvID(slotIdx)
-    if C_Container and type(C_Container.BankButtonIDToInvSlotID) == "function" then
-        local ok, id = pcall(C_Container.BankButtonIDToInvSlotID, slotIdx, true)
-        if ok and tonumber(id) then return tonumber(id) end
+C.GetReagentBagContainerID = GetReagentBagContainerID
+
+local function BuildPlayerBagInvSlotSet(reagentBagID)
+    local set = {}
+    for b = 1, 4 do
+        local inv = C.ContainerIDToInventoryID(b)
+        if tonumber(inv) then set[tonumber(inv)] = true end
     end
+    if tonumber(reagentBagID) then
+        local rInv = C.ContainerIDToInventoryID(tonumber(reagentBagID))
+        if tonumber(rInv) then set[tonumber(rInv)] = true end
+    end
+    if type(CharacterReagentBag0Slot) == "table" and type(CharacterReagentBag0Slot.GetID) == "function" then
+        local ok, rid = pcall(CharacterReagentBag0Slot.GetID, CharacterReagentBag0Slot)
+        if ok and tonumber(rid) then set[tonumber(rid)] = true end
+    end
+    return set
+end
+
+local function ResolveVaultItemInvID(slotIdx)
     if type(BankButtonIDToInvSlotID) == "function" then
-        local ok, id = pcall(BankButtonIDToInvSlotID, slotIdx, true)
+        local ok, id = pcall(BankButtonIDToInvSlotID, slotIdx)
         if ok and tonumber(id) then return tonumber(id) end
     end
+    if C_Container and type(C_Container.BankButtonIDToInvSlotID) == "function" then
+        local ok, id = pcall(C_Container.BankButtonIDToInvSlotID, slotIdx)
+        if ok and tonumber(id) then return tonumber(id) end
+    end
+    return nil
+end
+
+local function ResolveBankSlotInvID(slotIdx, playerBagInvSet)
+    local vaultItemInv = ResolveVaultItemInvID(slotIdx)
+    local function isValidBankBagInv(id)
+        local n = tonumber(id)
+        if not n or n <= 0 then return false end
+        if vaultItemInv and n == vaultItemInv then return false end
+        if type(playerBagInvSet) == "table" and playerBagInvSet[n] then return false end
+        return true
+    end
+
+    -- 1. Authoritative Blizzard BankSlotsFrame button (exact 1:1 UI parity when Bank UI exists)
     if type(BankSlotsFrame) == "table" then
         local btn = BankSlotsFrame["Bag" .. tostring(slotIdx)]
         if type(btn) == "table" and type(btn.GetInventorySlot) == "function" then
             local ok, id = pcall(btn.GetInventorySlot, btn)
-            if ok and tonumber(id) then return tonumber(id) end
+            if ok and isValidBankBagInv(id) then return tonumber(id) end
         end
+    end
+    -- 2. Global BankButtonIDToInvSlotID(slotIdx, 1) (standard FrameXML signature)
+    if type(BankButtonIDToInvSlotID) == "function" then
+        local ok, id = pcall(BankButtonIDToInvSlotID, slotIdx, 1)
+        if ok and isValidBankBagInv(id) then return tonumber(id) end
+    end
+    -- 3. C_Container.BankButtonIDToInvSlotID(slotIdx, 1)
+    if C_Container and type(C_Container.BankButtonIDToInvSlotID) == "function" then
+        local ok, id = pcall(C_Container.BankButtonIDToInvSlotID, slotIdx, 1)
+        if ok and isValidBankBagInv(id) then return tonumber(id) end
     end
     return nil
 end
@@ -161,39 +229,51 @@ end
 -- Resolve Classic / WoW: Forever (1.60.1) bank container IDs safely:
 -- Returns baseBankID (-1, 48-slot 8x6 Forever vault), firstBankBagID (6 when ReagentBag occupies 5; 5 otherwise), maxBankBagSlots (8 on WoW: Forever 1.60.1)
 function C.GetBankBagIDRange()
-    local baseBankID = tonumber(BANK_CONTAINER) or -1
+    local baseBankID = (Enum and Enum.BagIndex and tonumber(Enum.BagIndex.Bank)) or tonumber(BANK_CONTAINER) or -1
     local numBagSlots = tonumber(NUM_BAG_SLOTS) or 4
     local reagentBagID = GetReagentBagContainerID()
+    local playerBagInvSet = BuildPlayerBagInvSlotSet(reagentBagID)
     local firstBankBag = nil
 
-    -- 1. Authoritative 1:1 match via BankButtonIDToInvSlotID(1, true) <-> ContainerIDToInventoryID
-    local b1Inv = ResolveBankSlotInvID(1)
-    if b1Inv then
-        for candBagID = 5, 14 do
-            if candBagID ~= reagentBagID then
-                local candInv = C.ContainerIDToInventoryID(candBagID)
-                if candInv and candInv == b1Inv then
-                    firstBankBag = candBagID
-                    break
+    -- 1. Authoritative BankSlotsFrame.Bag1 button bagID (if exposed directly)
+    if type(BankSlotsFrame) == "table" and type(BankSlotsFrame.Bag1) == "table" and type(BankSlotsFrame.Bag1.GetBagID) == "function" then
+        local okB, btnBag = pcall(BankSlotsFrame.Bag1.GetBagID, BankSlotsFrame.Bag1)
+        local nBag = okB and tonumber(btnBag) or nil
+        if nBag and nBag > numBagSlots and nBag ~= baseBankID and nBag ~= reagentBagID then
+            firstBankBag = nBag
+        end
+    end
+
+    -- 2. Authoritative 1:1 match via BankSlotsFrame / BankButtonIDToInvSlotID(1, 1) <-> ContainerIDToInventoryID
+    if not firstBankBag then
+        local b1Inv = ResolveBankSlotInvID(1, playerBagInvSet)
+        if b1Inv then
+            for candBagID = 5, 18 do
+                if candBagID ~= reagentBagID and candBagID ~= baseBankID then
+                    local candInv = C.ContainerIDToInventoryID(candBagID)
+                    if candInv and candInv == b1Inv and not playerBagInvSet[candInv] then
+                        firstBankBag = candBagID
+                        break
+                    end
                 end
             end
         end
     end
 
-    -- 2. Enum.BagIndex.BankBag_1 (guarded against colliding with reagentBagID)
+    -- 3. Enum.BagIndex.BankBag_1 (guarded against colliding with reagentBagID or baseBankID)
     if not firstBankBag and Enum and Enum.BagIndex and tonumber(Enum.BagIndex.BankBag_1) then
         local enumB1 = tonumber(Enum.BagIndex.BankBag_1)
-        if not reagentBagID or enumB1 ~= reagentBagID then
+        if enumB1 ~= baseBankID and (not reagentBagID or enumB1 ~= reagentBagID) then
             firstBankBag = enumB1
         end
     end
 
-    -- 3. Fallback: skip past standard inventory bags + Reagent Bag slot
+    -- 4. Fallback: skip past standard inventory bags + Reagent Bag slot (6 on WoW: Forever 1.60.1)
     if not firstBankBag then
         firstBankBag = numBagSlots + 1
         if reagentBagID and firstBankBag == reagentBagID then
             firstBankBag = firstBankBag + 1
-        elseif (tonumber(NUM_TOTAL_EQUIPPED_BAG_SLOTS) or 0) >= 5 then
+        elseif (tonumber(NUM_TOTAL_EQUIPPED_BAG_SLOTS) or 0) >= 5 or IsForever16001Client() then
             firstBankBag = 6
         end
     end
@@ -210,33 +290,67 @@ function C.GetBankBagIDRange()
 end
 
 -- Resolve exact container bagID and equipment invSlot for Bank Bag Slot `slotIdx` (1..8)
--- Uses BankButtonIDToInvSlotID <-> ContainerIDToInventoryID 1:1 matching first so Slot 5 Reagent Bag
--- never shifts B1..B8 columns on WoW: Forever 1.60.1 (Interface 16001).
+-- Uses BankSlotsFrame / BankButtonIDToInvSlotID(idx, 1) <-> ContainerIDToInventoryID 1:1 matching first
+-- so Slot 5 Reagent Bag and Vault (-1) can NEVER shift B1..B8 columns on WoW: Forever 1.60.1 (Interface 16001).
 function C.GetBankBagSlotInfo(slotIdx)
     local idx = tonumber(slotIdx) or 1
-    local expectedInvSlot = ResolveBankSlotInvID(idx)
+    local baseBankID = (Enum and Enum.BagIndex and tonumber(Enum.BagIndex.Bank)) or tonumber(BANK_CONTAINER) or -1
     local reagentBagID = GetReagentBagContainerID()
+    local playerBagInvSet = BuildPlayerBagInvSlotSet(reagentBagID)
+    local expectedInvSlot = ResolveBankSlotInvID(idx, playerBagInvSet)
 
+    -- 1. Direct BankSlotsFrame.BagN:GetBagID() if available and valid
+    if type(BankSlotsFrame) == "table" then
+        local btn = BankSlotsFrame["Bag" .. tostring(idx)]
+        if type(btn) == "table" and type(btn.GetBagID) == "function" then
+            local okB, btnBag = pcall(btn.GetBagID, btn)
+            local nBag = okB and tonumber(btnBag) or nil
+            if nBag and nBag > 4 and nBag ~= baseBankID and nBag ~= reagentBagID then
+                local bInv = expectedInvSlot or C.ContainerIDToInventoryID(nBag)
+                if not bInv or not playerBagInvSet[bInv] then
+                    return nBag, bInv
+                end
+            end
+        end
+    end
+
+    -- 2. Exact Enum.BagIndex.BankBag_N verified against expectedInvSlot
+    if Enum and Enum.BagIndex then
+        local enumID = tonumber(Enum.BagIndex["BankBag_" .. tostring(idx)])
+        if enumID and enumID ~= baseBankID and enumID ~= reagentBagID then
+            local enumInv = C.ContainerIDToInventoryID(enumID)
+            if (not enumInv or not playerBagInvSet[enumInv]) and ((not expectedInvSlot) or (enumInv == expectedInvSlot)) then
+                return enumID, expectedInvSlot or enumInv
+            end
+        end
+    end
+
+    -- 3. 1:1 scan of container IDs 5..18 matching expectedInvSlot (excluding Reagent Bag & player bags)
     if expectedInvSlot then
         for candBagID = 5, 18 do
-            if candBagID ~= reagentBagID then
+            if candBagID ~= reagentBagID and candBagID ~= baseBankID then
                 local candInv = C.ContainerIDToInventoryID(candBagID)
-                if candInv and candInv == expectedInvSlot then
+                if candInv and candInv == expectedInvSlot and not playerBagInvSet[candInv] then
                     return candBagID, expectedInvSlot
                 end
             end
         end
     end
 
+    -- 4. Enum.BagIndex.BankBag_N fallback (guarded)
     if Enum and Enum.BagIndex then
         local enumID = tonumber(Enum.BagIndex["BankBag_" .. tostring(idx)])
-        if enumID and enumID ~= reagentBagID then
+        if enumID and enumID ~= baseBankID and enumID ~= reagentBagID then
             return enumID, expectedInvSlot or C.ContainerIDToInventoryID(enumID)
         end
     end
 
+    -- 5. Deterministic offset fallback (firstBankBag + idx - 1, never overlapping reagentBagID)
     local _, firstBankBag = C.GetBankBagIDRange()
     local fallbackBagID = firstBankBag + idx - 1
+    if reagentBagID and fallbackBagID == reagentBagID then
+        fallbackBagID = fallbackBagID + 1
+    end
     return fallbackBagID, expectedInvSlot or C.ContainerIDToInventoryID(fallbackBagID)
 end
 
@@ -710,7 +824,36 @@ function C.IsAltoholicAvailable()
 end
 
 function C.IsMastercraftAvailable()
-    return (_G.Mastercraft ~= nil) or (_G.MasterCraft ~= nil) or (_G.MastercraftDB ~= nil) or C.IsAddOnLoaded("Mastercraft")
+    return (_G.Mastercraft ~= nil) or (_G.MasterCraft ~= nil) or (_G.MastercraftForever ~= nil)
+        or (_G.MastercraftDB ~= nil) or (_G.MasterCraftDB ~= nil) or (_G.MastercraftForeverDB ~= nil)
+        or C.IsAddOnLoaded("Mastercraft") or C.IsAddOnLoaded("MastercraftForever")
+end
+
+-- FU-058: Nil-safe read-only Auctionator hold protection check for Mail Sorter
+function C.IsAuctionatorItemProtected(itemID, itemLink)
+    local numID = tonumber(itemID) or (itemLink and C.ExtractItemID and C.ExtractItemID(itemLink)) or nil
+    if not numID then return false end
+    if type(_G.WOWEngine_AuctionatorExclude) == "table" and (_G.WOWEngine_AuctionatorExclude[numID] or _G.WOWEngine_AuctionatorExclude[tostring(numID)]) then
+        return true
+    end
+    -- Optional read-only check of Auctionator's active selling-favourites / posted holds if exposed
+    local Auc = _G.Auctionator
+    if type(Auc) == "table" then
+        if type(Auc.Selling) == "table" and type(Auc.Selling.IsFavourite) == "function" then
+            local okF, isFav = pcall(Auc.Selling.IsFavourite, { itemID = numID, itemLink = itemLink })
+            if okF and isFav == true then
+                return true
+            end
+        end
+    end
+    local cfg = _G.AUCTIONATOR_CONFIG
+    if type(cfg) == "table" and type(cfg.selling_favourites_keys_2) == "table" then
+        local fk = cfg.selling_favourites_keys_2
+        if fk[tostring(numID)] or fk["g:" .. tostring(numID)] or fk[numID] then
+            return true
+        end
+    end
+    return false
 end
 
 C.AH_SCAN_MAX_AGE_SECONDS = 86400 -- 24 hours
@@ -882,17 +1025,23 @@ local function GetAuctionatorRealmScanTimestamp()
             consider(Auc.SavedState.TimeOfLastReplicateScan)
             consider(Auc.SavedState.TimeOfLastGetAllScan)
             consider(Auc.SavedState.TimeOfLastBrowseScan)
+            consider(Auc.SavedState.TimeOfLastScan)
             consider(Auc.SavedState.LastFullScanTime)
         end
         if type(Auc.State) == "table" then
             consider(Auc.State.LastFullScanTime)
             consider(Auc.State.TimeOfLastReplicateScan)
+            consider(Auc.State.TimeOfLastGetAllScan)
+            consider(Auc.State.TimeOfLastBrowseScan)
+            consider(Auc.State.TimeOfLastScan)
         end
     end
     consider(_G.AUCTIONATOR_LAST_SCAN_TIME)
     if type(_G.AUCTIONATOR_SAVEDVARS) == "table" then
         consider(_G.AUCTIONATOR_SAVEDVARS.lastScanTime)
         consider(_G.AUCTIONATOR_SAVEDVARS.TimeOfLastReplicateScan)
+        consider(_G.AUCTIONATOR_SAVEDVARS.TimeOfLastGetAllScan)
+        consider(_G.AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan)
     end
     return bestTs
 end
@@ -989,18 +1138,106 @@ local function MatchBucketKeyToHub(bucketKey, hubKey, isLiveHub)
     return false
 end
 
-local function IsCurrentPlayerHub(hubKey)
-    local curHub = C.DetectCurrentAHHub()
-    return curHub == hubKey
+local function NormalizeRealmToken(s)
+    if type(s) ~= "string" then return "" end
+    return string.lower(string.gsub(s, "[%s%-']", ""))
 end
 
--- ERR-026: Per-bucket normalized key index & max-scan-day cache (cleared on scan complete / Refresh)
+local function IsAuctionFrameCurrentlyOpen()
+    local function shown(f)
+        if type(f) ~= "table" then return false end
+        if type(f.IsForbidden) == "function" then
+            local okF, forb = pcall(f.IsForbidden, f)
+            if okF and forb then return false end
+        end
+        if type(f.IsShown) == "function" then
+            local okS, vis = pcall(f.IsShown, f)
+            return okS and vis == true
+        end
+        return false
+    end
+    return shown(_G.AuctionFrame) or shown(_G.AuctionHouseFrame)
+end
+
+-- Strict per-hub ownership check for global/single-realm Auctionator & Auctioneer live APIs (ERR-023 / ERR-026).
+-- Prevents scanning Booty Bay AH and flying to Orgrimmar from contaminating Horde AH (or vice versa).
+local function IsHubLiveSource(hubKey, nowOpt, rdbOpt)
+    if not hubKey or hubKey == "ALL" then return false end
+    local now = tonumber(nowOpt) or SafeUnixNow()
+    local rdb = (type(rdbOpt) == "table") and rdbOpt or C.EnsureAHHubDB()
+
+    -- 1. If the AH UI is open right now, live APIs belong strictly to the opened hub
+    if IsAuctionFrameCurrentlyOpen() then
+        local openHub = C._lastOpenedAHHub
+        if not openHub then
+            openHub = C.DetectCurrentAHHub()
+            C._lastOpenedAHHub = openHub
+        end
+        return openHub == hubKey
+    end
+
+    -- 2. If we recorded which hub the last live AH scan occurred at (<24h), honor it strictly
+    local lastHub = (type(rdb) == "table") and rdb._lastLiveScanHub or nil
+    local lastTs = (type(rdb) == "table") and tonumber(rdb._lastLiveScanTs) or nil
+    if lastHub and C.AH_HUB_LABELS[lastHub] then
+        if (not lastTs) or (now > 0 and (now - lastTs) < C.AH_SCAN_MAX_AGE_SECONDS) then
+            return lastHub == hubKey
+        end
+    end
+
+    -- 3. Otherwise, ONLY match when standing in an exact recognized AH zone (never a fallback faction guess!)
+    local detHub, isExact = C.DetectCurrentAHHub()
+    if isExact and detHub == hubKey then
+        return true
+    end
+    return false
+end
+
+-- ERR-026: Per-bucket normalized key index, suffixed itemID index & max-scan-day cache (cleared on scan complete / Refresh)
 local _aucBucketMetaCache = {}
 local _aucBucketMetaCacheTime = 0
 
-function C.InvalidateAuctionHouseCaches()
+function C.PruneExpiredAHHubEntries(maxAgeSec)
+    local limit = tonumber(maxAgeSec) or C.AH_SCAN_MAX_AGE_SECONDS
+    local now = SafeUnixNow()
+    if now <= 0 then return 0 end
+    local rdb = C.EnsureAHHubDB()
+    local pruned = 0
+    for _, hk in ipairs(C.AH_HUB_KEYS) do
+        local b = rdb[hk]
+        if type(b) == "table" and type(b.items) == "table" then
+            for ik, rec in pairs(b.items) do
+                local ts = (type(rec) == "table") and tonumber(rec.ts) or nil
+                if (not ts) or (now - ts) >= limit then
+                    b.items[ik] = nil
+                    pruned = pruned + 1
+                end
+            end
+        end
+    end
+    return pruned
+end
+
+function C.InvalidateAuctionHouseCaches(pruneExpired)
     _aucBucketMetaCache = {}
     _aucBucketMetaCacheTime = 0
+    if pruneExpired then
+        pcall(C.PruneExpiredAHHubEntries, C.AH_SCAN_MAX_AGE_SECONDS)
+    end
+end
+
+local function GetRecordMaxDay(rec)
+    if type(rec) ~= "table" then return -1 end
+    local best = -1
+    for _, sub in ipairs({ rec.a, rec.h, rec.l }) do
+        if type(sub) == "table" then
+            for dk in pairs(sub) do
+                local dn = tonumber(dk)
+                if dn and dn > best then best = dn end
+            end
+        end
+    end
+    return best
 end
 
 local function GetAuctionatorBucketMeta(bucket)
@@ -1014,34 +1251,34 @@ local function GetAuctionatorBucketMeta(bucket)
     if cached then return cached end
 
     local lowerIndex = {}
+    local idPrefixIndex = {}
+    local idPrefixDay = {}
     local maxDay = -1
     for k, rec in pairs(bucket) do
-        if type(k) == "string" and type(rec) == "table" then
-            local lk = string.lower(k)
-            if not lowerIndex[lk] then
-                lowerIndex[lk] = rec
-            end
-            if type(rec.a) == "table" then
-                for dk in pairs(rec.a) do
-                    local dn = tonumber(dk)
-                    if dn and dn > maxDay then maxDay = dn end
+        if type(rec) == "table" then
+            local recDay = GetRecordMaxDay(rec)
+            if recDay > maxDay then maxDay = recDay end
+            if type(k) == "string" then
+                local lk = string.lower(k)
+                if not lowerIndex[lk] then
+                    lowerIndex[lk] = rec
                 end
-            end
-            if type(rec.h) == "table" then
-                for dk in pairs(rec.h) do
-                    local dn = tonumber(dk)
-                    if dn and dn > maxDay then maxDay = dn end
-                end
-            end
-            if type(rec.l) == "table" then
-                for dk in pairs(rec.l) do
-                    local dn = tonumber(dk)
-                    if dn and dn > maxDay then maxDay = dn end
+                -- Index suffixed Auctionator Classic/Forever item keys ("4306:0", "g:4306:0", "gr:4306:...", "i:4306:...")
+                local baseNumStr = string.match(lk, "^(%d+):")
+                    or string.match(lk, "^[gi]r?:(%d+):")
+                    or string.match(lk, "^[gi]r?:(%d+)$")
+                local baseNum = baseNumStr and tonumber(baseNumStr) or nil
+                if baseNum and baseNum > 0 then
+                    local prevDay = idPrefixDay[baseNum] or -2
+                    if (not idPrefixIndex[baseNum]) or (recDay > prevDay) then
+                        idPrefixIndex[baseNum] = rec
+                        idPrefixDay[baseNum] = recDay
+                    end
                 end
             end
         end
     end
-    local meta = { lowerIndex = lowerIndex, maxDay = maxDay }
+    local meta = { lowerIndex = lowerIndex, idPrefixIndex = idPrefixIndex, maxDay = maxDay }
     _aucBucketMetaCache[bucket] = meta
     return meta
 end
@@ -1051,7 +1288,12 @@ local function LookupRecordInAuctionatorBucket(bucket, idNum, idKey, itemLink, i
     -- Fast O(1) lookups across numeric/string itemID, Auctionator Classic prefixes, link, and exact name
     local rec = bucket[idKey] or bucket[idNum]
         or bucket["g:" .. idKey] or bucket["gr:" .. idKey] or bucket["i:" .. idKey]
+        or bucket[idKey .. ":0"]
     if type(rec) == "table" then return rec end
+    local meta = GetAuctionatorBucketMeta(bucket)
+    if meta and meta.idPrefixIndex and idNum and meta.idPrefixIndex[idNum] then
+        return meta.idPrefixIndex[idNum]
+    end
     if type(itemLink) == "string" and itemLink ~= "" then
         rec = bucket[itemLink]
         if type(rec) == "table" then return rec end
@@ -1063,7 +1305,6 @@ local function LookupRecordInAuctionatorBucket(bucket, idNum, idKey, itemLink, i
     if type(itemNameLow) == "string" and itemNameLow ~= "" then
         rec = bucket[itemNameLow]
         if type(rec) == "table" then return rec end
-        local meta = GetAuctionatorBucketMeta(bucket)
         if meta and meta.lowerIndex then
             rec = meta.lowerIndex[itemNameLow]
             if type(rec) == "table" then return rec end
@@ -1085,14 +1326,15 @@ function C.GetAuctionHouseScanFreshnessSummary(maxAgeSec, hubKeyOpt)
         local b = rdb[hk]
         local ts = (type(b) == "table" and tonumber(b.lastScanTs)) or nil
         local src = (type(b) == "table" and b.source) or nil
-        -- Only fall back to live Auctionator/Auctioneer global scan timestamp for the hub the player is actually at
-        if (not ts) and IsCurrentPlayerHub(hk) then
+        -- Check live Auctionator/Auctioneer global scan timestamp strictly for the hub owning live scan data;
+        -- also adopt it if it is NEWER than a previously stale persisted bucket.lastScanTs (ERR-026)
+        if IsHubLiveSource(hk, now, rdb) then
             local aucTs = hasAuc and GetAuctionatorRealmScanTimestamp() or nil
             local aeerTs = hasAeer and GetAuctioneerRealmScanTimestamp() or nil
-            if aucTs and ((not aeerTs) or aucTs >= aeerTs) then
+            if aucTs and ((not ts) or aucTs > ts) and ((not aeerTs) or aucTs >= aeerTs) then
                 ts = aucTs
                 src = "Auctionator"
-            elseif aeerTs then
+            elseif aeerTs and ((not ts) or aeerTs > ts) then
                 ts = aeerTs
                 src = "Auctioneer"
             end
@@ -1172,8 +1414,8 @@ function C.GetAuctionHouseScanFreshnessSummary(maxAgeSec, hubKeyOpt)
 end
 
 -- Query Auctionator strictly scoped to a hubKey (or active hub if nil) so hubs never cross-contaminate
--- ERR-026: Normalizes lookups across itemID, full itemLink, g:/i: keys, and exact/lowercase itemName
-local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastScanTs)
+-- ERR-026 / ERR-023: Normalizes lookups across itemID, suffixed keys, itemLink, and itemName; prevents UTC-midnight & old-Replicate false-stale bugs
+local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastScanTs, rdbOpt)
     local price = nil
     local listedCount = nil
     local ageSeconds = nil
@@ -1181,7 +1423,7 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemNa
 
     local Auc = _G.Auctionator
     local idKey = tostring(idNum)
-    local isLiveHub = (not hubKey) or IsCurrentPlayerHub(hubKey)
+    local isLiveHub = (not hubKey) or IsHubLiveSource(hubKey, now, rdbOpt)
 
     -- Resolve itemName and itemLink when available via WoW item cache
     local resolvedName = (type(itemNameOpt) == "string" and itemNameOpt ~= "") and itemNameOpt or nil
@@ -1340,13 +1582,22 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemNa
     end
 
     -- 3. SavedVariables fallback: AUCTIONATOR_PRICE_DATABASE[realmBucket][key] filtered by hubKey
+    -- Also inspect when ageDays > 0 and bestObservedDay < 0 so UTC-midnight day-boundary drift is resolved cleanly (ERR-026)
     local rawDB = _G.AUCTIONATOR_PRICE_DATABASE
-    if type(rawDB) == "table" and ((not price) or (listedCount == nil) or (ageSeconds == nil and ageDays == nil)) then
-        local realmName = SafeLowerString(SafeRealmKey())
+    if type(rawDB) == "table" and ((not price) or (listedCount == nil) or (ageSeconds == nil and ageDays == nil) or (ageDays ~= nil and ageDays > 0 and bestObservedDay < 0)) then
+        local realmRaw = SafeRealmKey()
+        local realmName = SafeLowerString(realmRaw)
+        local realmCompact = NormalizeRealmToken(realmRaw)
+        local normRealmRaw = (type(GetNormalizedRealmName) == "function") and select(2, pcall(GetNormalizedRealmName)) or nil
+        local normRealmCompact = (type(normRealmRaw) == "string") and NormalizeRealmToken(normRealmRaw) or ""
         for k, bucket in pairs(rawDB) do
             if k ~= "__dbversion" and type(bucket) == "table" and type(k) == "string" then
                 local kLow = string.lower(k)
-                local realmOk = (realmName == "") or (string.find(kLow, realmName, 1, true) ~= nil)
+                local kCompact = NormalizeRealmToken(k)
+                local realmOk = (realmName == "")
+                    or (string.find(kLow, realmName, 1, true) ~= nil)
+                    or (realmCompact ~= "" and string.find(kCompact, realmCompact, 1, true) ~= nil)
+                    or (normRealmCompact ~= "" and string.find(kCompact, normRealmCompact, 1, true) ~= nil)
                 local hubOk = (not hubKey) or MatchBucketKeyToHub(k, hubKey, isLiveHub)
                 if realmOk and hubOk then
                     local rec = LookupRecordInAuctionatorBucket(bucket, idNum, idKey, resolvedLink, resolvedName, resolvedNameLow)
@@ -1358,23 +1609,35 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemNa
         end
     end
 
-    -- Derive exact ageSeconds cleanly without false-stale timezone drift
-    local realmScanTs = isLiveHub and GetAuctionatorRealmScanTimestamp() or nil
-    if (not realmScanTs) and isLiveHub and tonumber(hubLastScanTs) and tonumber(hubLastScanTs) > 1000000000 then
-        realmScanTs = tonumber(hubLastScanTs)
+    -- Derive exact ageSeconds cleanly without UTC-midnight false-stale OR old-Replicate clobbering of fresh incremental scans (ERR-026)
+    local aucScanTs = isLiveHub and GetAuctionatorRealmScanTimestamp() or nil
+    local hubTsNum = (isLiveHub and tonumber(hubLastScanTs) and tonumber(hubLastScanTs) > 1000000000) and tonumber(hubLastScanTs) or nil
+    local realmScanTs = aucScanTs
+    if hubTsNum and ((not realmScanTs) or hubTsNum > realmScanTs) then
+        realmScanTs = hubTsNum
     end
     local scanIsRecent = (realmScanTs and now > 0 and (now - realmScanTs) < C.AH_SCAN_MAX_AGE_SECONDS) and true or false
+    local scanDayFromTs = (realmScanTs and realmScanTs > scanDay0) and math.floor((realmScanTs - scanDay0) / 86400) or nil
 
-    -- If item was observed on the database's latest scan day while the realm scan is fresh (<24h), treat as fresh
-    if bestObservedDay >= 0 and bucketMaxDay >= 0 and bestObservedDay == bucketMaxDay and scanIsRecent then
-        ageDays = 0
+    -- If item was observed on/after the scan day of a fresh (<24h) realm scan (including across UTC midnight), treat as fresh
+    if scanIsRecent then
+        if bestObservedDay >= 0 and ((bucketMaxDay >= 0 and bestObservedDay == bucketMaxDay) or (scanDayFromTs ~= nil and bestObservedDay >= scanDayFromTs)) then
+            ageDays = 0
+        elseif ageDays == 1 and curScanDay ~= nil and scanDayFromTs ~= nil and scanDayFromTs == (curScanDay - 1) then
+            -- Fresh <24h scan occurred on previous UTC day before midnight; ageDays == 1 is from that exact <24h scan
+            ageDays = 0
+        end
     end
 
     if ageSeconds == nil then
         if ageDays ~= nil then
             if ageDays == 0 then
-                if realmScanTs and now > 0 then
+                -- CRITICAL (ERR-026): Never let an OLD (>=24h) TimeOfLastReplicateScan clobber a fresh ageDays == 0 incremental/browse scan!
+                if scanIsRecent and realmScanTs and now > 0 then
                     ageSeconds = math.max(0, now - realmScanTs)
+                elseif curScanDay ~= nil and now > scanDay0 then
+                    local sinceDayStart = math.max(0, now - (scanDay0 + curScanDay * 86400))
+                    ageSeconds = math.min(C.AH_SCAN_MAX_AGE_SECONDS - 60, sinceDayStart)
                 else
                     ageSeconds = 0
                 end
@@ -1389,9 +1652,9 @@ local function QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemNa
     return price, listedCount, ageSeconds
 end
 
-local function QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastScanTs)
-    -- Auctioneer API reflects the active hub; never cross-assign to non-active hubs
-    if hubKey and not IsCurrentPlayerHub(hubKey) then
+local function QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastScanTs, rdbOpt)
+    -- Auctioneer API reflects the live scanned hub; never cross-assign to non-owning hubs
+    if hubKey and not IsHubLiveSource(hubKey, now, rdbOpt) then
         return nil, nil, nil
     end
     local AA = _G.AucAdvanced
@@ -1520,13 +1783,13 @@ local function EvaluateSingleHubItemData(idNum, itemLink, limit, now, hubKey, rd
 
     -- 2. Auctionator scoped strictly to hubKey
     if C.IsAuctionatorAvailable() then
-        local ap, al, aa = QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastTs)
+        local ap, al, aa = QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastTs, rdb)
         consider(ap, al, aa, "Auctionator")
     end
 
     -- 3. Auctioneer scoped strictly to hubKey
     if C.IsAuctioneerAvailable() then
-        local ep, el, ea = QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastTs)
+        local ep, el, ea = QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey, itemNameOpt, hubLastTs, rdb)
         consider(ep, el, ea, "Auctioneer")
     end
 
@@ -1624,20 +1887,38 @@ function C.GetAuctionHouseItemData(itemID, itemLink, maxAgeSec, hubKeyOpt, itemN
     }
 end
 
--- Passive read-only capture of visible AH list rows & fresh Auctionator/Auctioneer prices strictly into the active hub bucket (FU-039 / ERR-026)
+-- Passive read-only capture of visible AH list rows & fresh Auctionator/Auctioneer prices strictly into the owning hub bucket (FU-039 / ERR-023 / ERR-026)
 function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItems)
-    C.InvalidateAuctionHouseCaches()
+    C.InvalidateAuctionHouseCaches(true)
     local now = SafeUnixNow()
     if now <= 0 then return 0 end
-    local hubKey = (hubKeyOpt and C.AH_HUB_LABELS[hubKeyOpt] and hubKeyOpt ~= "ALL") and hubKeyOpt or C.DetectCurrentAHHub()
     local rdb = C.EnsureAHHubDB()
+
+    -- Strict per-hub attribution (ERR-023): never pollute a fallback faction bucket when away from an AH
+    local hubKey = nil
+    if hubKeyOpt and C.AH_HUB_LABELS[hubKeyOpt] and hubKeyOpt ~= "ALL" then
+        hubKey = hubKeyOpt
+    elseif IsAuctionFrameCurrentlyOpen() then
+        hubKey = C._lastOpenedAHHub or C.DetectCurrentAHHub()
+    else
+        local detHub, isExact = C.DetectCurrentAHHub()
+        if isExact and detHub then
+            hubKey = detHub
+        elseif type(rdb._lastLiveScanHub) == "string" and C.AH_HUB_LABELS[rdb._lastLiveScanHub] then
+            hubKey = rdb._lastLiveScanHub
+        end
+    end
+    if not hubKey or not C.AH_HUB_LABELS[hubKey] or hubKey == "ALL" then
+        return 0
+    end
+
     local bucket = rdb[hubKey]
     if type(bucket) ~= "table" then return 0 end
 
     local captured = 0
 
     -- 1. Read-only snapshot of currently visible Blizzard AH list page (if AuctionFrame is open)
-    if type(GetNumAuctionItems) == "function" and type(GetAuctionItemInfo) == "function" and type(GetAuctionItemLink) == "function" then
+    if IsAuctionFrameCurrentlyOpen() and type(GetNumAuctionItems) == "function" and type(GetAuctionItemInfo) == "function" and type(GetAuctionItemLink) == "function" then
         local okN, numBatch = pcall(GetNumAuctionItems, "list")
         if okN and type(numBatch) == "number" and numBatch > 0 then
             local pageMin = {}
@@ -1680,16 +1961,20 @@ function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItems)
             if captured > 0 then
                 bucket.lastScanTs = now
                 bucket.source = "AH Scan"
+                rdb._lastLiveScanHub = hubKey
+                rdb._lastLiveScanTs = now
             end
         end
     end
 
-    -- 2. Sync fresh (< 24h) Auctionator/Auctioneer items for the active hub into this hub's isolated bucket
-    -- ERR-026: Fixed multi-return capture so ap/al/aa and ep/el/ea are NEVER truncated to 1 value!
+    -- 2. Sync fresh (< 24h) Auctionator/Auctioneer items strictly for the owning hub into this hub's isolated bucket
+    -- ERR-026 / ERR-023: Preserves true item timestamps (never artificially resets an 18h scan to 0s ago)
     local hasAuc = C.IsAuctionatorAvailable()
     local hasAeer = C.IsAuctioneerAvailable()
-    if (hasAuc or hasAeer) and type(targetItems) == "table" then
+    if (hasAuc or hasAeer) and type(targetItems) == "table" and IsHubLiveSource(hubKey, now, rdb) then
         local synced = 0
+        local maxSyncedTs = 0
+        local chosenLatestSrc = nil
         local hubLastTs = tonumber(bucket.lastScanTs)
         for _, entry in ipairs(targetItems) do
             local idNum = (type(entry) == "table") and tonumber(entry.itemID or entry.matID) or tonumber(entry)
@@ -1698,39 +1983,51 @@ function C.CaptureActiveAHHubSnapshot(hubKeyOpt, targetItems)
             if idNum and idNum > 0 then
                 local ap, al, aa = nil, nil, nil
                 if hasAuc then
-                    ap, al, aa = QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemName, hubLastTs)
+                    ap, al, aa = QueryAuctionatorRecordForHub(idNum, itemLink, now, hubKey, itemName, hubLastTs, rdb)
                 end
                 local ep, el, ea = nil, nil, nil
                 if hasAeer then
-                    ep, el, ea = QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey, itemName, hubLastTs)
+                    ep, el, ea = QueryAuctioneerRecordForHub(idNum, itemLink, now, hubKey, itemName, hubLastTs, rdb)
                 end
                 local chosenP, chosenL, chosenAge, chosenSrc = nil, nil, nil, nil
-                if type(ap) == "number" and ap > 0 and type(aa) == "number" and aa < C.AH_SCAN_MAX_AGE_SECONDS then
+                if type(ap) == "number" and ap > 0 and type(aa) == "number" and aa >= 0 and aa < C.AH_SCAN_MAX_AGE_SECONDS then
                     chosenP, chosenL, chosenAge, chosenSrc = ap, al, aa, "Auctionator"
                 end
-                if type(ep) == "number" and ep > 0 and type(ea) == "number" and ea < C.AH_SCAN_MAX_AGE_SECONDS then
+                if type(ep) == "number" and ep > 0 and type(ea) == "number" and ea >= 0 and ea < C.AH_SCAN_MAX_AGE_SECONDS then
                     if (not chosenP) or (ea < (chosenAge or 999999)) then
                         chosenP, chosenL, chosenAge, chosenSrc = ep, el, ea, "Auctioneer"
                     end
                 end
                 if chosenP then
+                    local recTs = math.min(now, math.max(1, now - (chosenAge or 0)))
                     local savedRec = {
                         price = chosenP,
                         listedCount = chosenL,
-                        ts = math.max(1, now - (chosenAge or 0)),
+                        ts = recTs,
                         source = chosenSrc,
                     }
                     bucket.items[tostring(idNum)] = savedRec
                     if type(itemName) == "string" and itemName ~= "" then
                         bucket.items["name:" .. string.lower(C.Trim(itemName))] = savedRec
                     end
+                    if recTs > maxSyncedTs then
+                        maxSyncedTs = recTs
+                        chosenLatestSrc = chosenSrc
+                    end
                     synced = synced + 1
                 end
             end
         end
         if synced > 0 then
-            bucket.lastScanTs = now
-            bucket.source = hasAuc and "Auctionator" or "Auctioneer"
+            local finalTs = (maxSyncedTs > 0) and maxSyncedTs or now
+            if (not tonumber(bucket.lastScanTs)) or finalTs > tonumber(bucket.lastScanTs) then
+                bucket.lastScanTs = finalTs
+            end
+            bucket.source = chosenLatestSrc or (hasAuc and "Auctionator" or "Auctioneer")
+            if IsAuctionFrameCurrentlyOpen() or (not rdb._lastLiveScanHub) or (rdb._lastLiveScanHub == hubKey) then
+                rdb._lastLiveScanHub = hubKey
+                rdb._lastLiveScanTs = bucket.lastScanTs
+            end
             captured = captured + synced
         end
     end
@@ -1796,29 +2093,66 @@ end
 
 -- Passive read-only AH hub capture listener (never automates any AH action; records visible scans per hub)
 local ahHubEvFrame = CreateFrame("Frame")
+pcall(ahHubEvFrame.RegisterEvent, ahHubEvFrame, "PLAYER_LOGIN")
+pcall(ahHubEvFrame.RegisterEvent, ahHubEvFrame, "ADDON_LOADED")
 pcall(ahHubEvFrame.RegisterEvent, ahHubEvFrame, "AUCTION_HOUSE_SHOW")
 pcall(ahHubEvFrame.RegisterEvent, ahHubEvFrame, "AUCTION_HOUSE_CLOSED")
 pcall(ahHubEvFrame.RegisterEvent, ahHubEvFrame, "AUCTION_ITEM_LIST_UPDATE")
 local lastPassiveAHCapture = 0
 local aucBusRegistered = false
+local aucPostScanPending = false
 
 local function TryHookAuctionatorScanBus()
     if aucBusRegistered then return end
     local Auc = _G.Auctionator
     if type(Auc) == "table" and type(Auc.EventBus) == "table" and type(Auc.EventBus.Register) == "function" then
         local evList = {}
+        local seenEv = {}
+        local function pushEv(ev)
+            if ev ~= nil and not seenEv[ev] then
+                seenEv[ev] = true
+                table.insert(evList, ev)
+            end
+        end
         if type(Auc.FullScan) == "table" and type(Auc.FullScan.Events) == "table" then
-            if Auc.FullScan.Events.ScanComplete then table.insert(evList, Auc.FullScan.Events.ScanComplete) end
+            pushEv(Auc.FullScan.Events.ScanComplete)
+            pushEv(Auc.FullScan.Events.ScanEnd)
         end
         if type(Auc.IncrementalScan) == "table" and type(Auc.IncrementalScan.Events) == "table" then
-            if Auc.IncrementalScan.Events.ScanComplete then table.insert(evList, Auc.IncrementalScan.Events.ScanComplete) end
+            pushEv(Auc.IncrementalScan.Events.ScanComplete)
+            pushEv(Auc.IncrementalScan.Events.PricesProcessed)
+        end
+        if type(Auc.Shopping) == "table" and type(Auc.Shopping.Events) == "table" then
+            pushEv(Auc.Shopping.Events.SearchComplete)
+            pushEv(Auc.Shopping.Events.ListSearchEnded)
+        end
+        if type(Auc.Database) == "table" and type(Auc.Database.Events) == "table" then
+            pushEv(Auc.Database.Events.Update)
         end
         if #evList > 0 then
             local listener = {
                 ReceiveEvent = function()
                     local hubKey = C._lastOpenedAHHub or C.DetectCurrentAHHub()
-                    pcall(C.CaptureActiveAHHubSnapshot, hubKey, CollectTrackedAHItems())
-                    pcall(NotifyEconomyMatricesOfAHUpdate)
+                    local rdb = C.EnsureAHHubDB()
+                    local nowTs = SafeUnixNow()
+                    if hubKey and C.AH_HUB_LABELS[hubKey] and hubKey ~= "ALL" and nowTs > 0 then
+                        rdb._lastLiveScanHub = hubKey
+                        rdb._lastLiveScanTs = nowTs
+                    end
+                    C.InvalidateAuctionHouseCaches(true)
+                    if not aucPostScanPending then
+                        aucPostScanPending = true
+                        local function finishScanSync()
+                            aucPostScanPending = false
+                            pcall(C.CaptureActiveAHHubSnapshot, hubKey, CollectTrackedAHItems())
+                            pcall(NotifyEconomyMatricesOfAHUpdate)
+                        end
+                        if C_Timer and C_Timer.After then
+                            C_Timer.After(0.35, finishScanSync)
+                        else
+                            finishScanSync()
+                        end
+                    end
                 end,
             }
             local okReg = pcall(Auc.EventBus.Register, Auc.EventBus, listener, evList)
@@ -1829,12 +2163,21 @@ local function TryHookAuctionatorScanBus()
     end
 end
 
-ahHubEvFrame:SetScript("OnEvent", function(_, event)
+ahHubEvFrame:SetScript("OnEvent", function(_, event, arg1)
     local now = SafeUnixNow()
+    if event == "PLAYER_LOGIN" or (event == "ADDON_LOADED" and (arg1 == "Auctionator" or arg1 == "WOWEngine")) then
+        TryHookAuctionatorScanBus()
+        return
+    end
     TryHookAuctionatorScanBus()
     if event == "AUCTION_HOUSE_SHOW" then
         local hubKey = C.DetectCurrentAHHub()
         C._lastOpenedAHHub = hubKey
+        local rdb = C.EnsureAHHubDB()
+        if hubKey and C.AH_HUB_LABELS[hubKey] and hubKey ~= "ALL" and now > 0 then
+            rdb._lastLiveScanHub = hubKey
+            rdb._lastLiveScanTs = now
+        end
         pcall(C.CaptureActiveAHHubSnapshot, hubKey, nil)
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         -- Skip mid-full-scan bulk dumps (>500 items on list) to guarantee zero hot-event overhead;
@@ -1858,6 +2201,61 @@ ahHubEvFrame:SetScript("OnEvent", function(_, event)
         pcall(NotifyEconomyMatricesOfAHUpdate)
     end
 end)
+
+-- Pure-Lua AH diagnostic helper (/he ahdebug) for ERR-023 & ERR-026 live verification (zero /run or /script)
+function C.RunAHDebug()
+    C.InvalidateAuctionHouseCaches(true)
+    local now = SafeUnixNow()
+    local rdb, realm = C.EnsureAHHubDB()
+    local detHub, isExact = C.DetectCurrentAHHub()
+    local aucTs = GetAuctionatorRealmScanTimestamp()
+    local aeerTs = GetAuctioneerRealmScanTimestamp()
+    local out = function(msg)
+        if NS and type(NS.Print) == "function" then NS:Print(msg) else DEFAULT_CHAT_FRAME:AddMessage(msg) end
+    end
+    out("=== WOWEngine AH Diagnostic (ERR-023 / ERR-026) ===")
+    out(string.format("Realm: |cffffd100%s|r | DetectHub: |cff00aeff%s|r (exact=%s) | AHOpen: %s | LastLiveHub: |cff00ff88%s|r",
+        tostring(realm), tostring(detHub), tostring(isExact), tostring(IsAuctionFrameCurrentlyOpen()), tostring(rdb._lastLiveScanHub or "nil")))
+    out(string.format("Auctionator: %s (busHooked=%s, scanAge=%s) | Auctioneer: %s (scanAge=%s)",
+        tostring(C.IsAuctionatorAvailable()), tostring(aucBusRegistered),
+        aucTs and (tostring(math.max(0, now - aucTs)) .. "s") or "nil",
+        tostring(C.IsAuctioneerAvailable()),
+        aeerTs and (tostring(math.max(0, now - aeerTs)) .. "s") or "nil"))
+    for _, hk in ipairs(C.AH_HUB_KEYS) do
+        local b = rdb[hk]
+        local cnt = 0
+        if type(b) == "table" and type(b.items) == "table" then
+            for ik in pairs(b.items) do
+                if tonumber(ik) then cnt = cnt + 1 end
+            end
+        end
+        local bAge = (type(b) == "table" and tonumber(b.lastScanTs) and now > 0) and (tostring(math.max(0, now - tonumber(b.lastScanTs))) .. "s") or "none"
+        out(string.format("  Hub %-10s: liveOwner=%s | items=%d | lastScanAge=%s | src=%s",
+            hk, tostring(IsHubLiveSource(hk, now, rdb)), cnt, bAge, tostring(type(b) == "table" and b.source or "-")))
+    end
+    local rawDB = _G.AUCTIONATOR_PRICE_DATABASE
+    if type(rawDB) == "table" then
+        local keys = {}
+        for k, v in pairs(rawDB) do
+            if k ~= "__dbversion" and type(v) == "table" then
+                table.insert(keys, tostring(k))
+            end
+        end
+        out("AUCTIONATOR_PRICE_DATABASE buckets: " .. ((#keys > 0) and table.concat(keys, ", ") or "(none)"))
+    end
+    local samples = {
+        { id = 4306,  name = "Silk Cloth" },
+        { id = 2592,  name = "Wool Cloth" },
+        { id = 16072, name = "Expert Cookbook" },
+        { id = 16084, name = "Expert First Aid - Under Wraps" },
+    }
+    for _, s in ipairs(samples) do
+        local d = C.GetAuctionHouseItemData(s.id, nil, C.AH_SCAN_MAX_AGE_SECONDS, "ALL", s.name)
+        out(string.format("  Sample %s (%d): status=%s | price=%s | age=%ss | hub=%s | src=%s",
+            s.name, s.id, tostring(d.status), tostring(d.price or "nil"),
+            tostring(d.ageSeconds or "nil"), tostring(d.hubKey or "-"), tostring(d.source or "-")))
+    end
+end
 
 -- Read-only local Auctionator/Auctioneer price lookup (backwards-compatible wrapper for FU-019 / FU-022 / FU-039 / ERR-026)
 -- Returns: (priceCopper or nil, listedCount or nil, hasFreshScan boolean, ageSeconds or nil, isStale boolean, source or nil, hubKey or nil)
@@ -2601,22 +2999,74 @@ local function RecipeUsesReagent(recipe, targetItemID)
     return false
 end
 
+local function IsDifficultyYellowOrOrange(rawDiff)
+    if rawDiff == nil then return nil end
+    local d = string.lower(tostring(rawDiff))
+    if d == "optimal" or d == "orange" or d == "medium" or d == "yellow" or d == "3" or d == "4" then
+        return true
+    end
+    if d == "easy" or d == "green" or d == "trivial" or d == "grey" or d == "gray" or d == "0" or d == "1" or d == "2" then
+        return false
+    end
+    return nil
+end
+
+local function LookupMastercraftFavSet(MC, db, charKey)
+    local favs = {}
+    local function ingestFav(tbl)
+        if type(tbl) ~= "table" then return end
+        for k, v in pairs(tbl) do
+            if v == true or type(v) == "number" or type(v) == "string" then
+                if type(k) == "number" then favs[k] = true end
+                if type(k) == "string" then favs[string.lower(C.Trim(k))] = true end
+                if type(v) == "number" then favs[v] = true end
+                if type(v) == "string" then favs[string.lower(C.Trim(v))] = true end
+            end
+        end
+    end
+    if type(MC) == "table" then
+        ingestFav(MC.favorites or MC.favourites or MC.pinnedRecipes or MC.starredRecipes)
+    end
+    if type(db) == "table" then
+        ingestFav(db.favorites or db.favourites or db.pinnedRecipes or db.starredRecipes)
+        if type(db.char) == "table" and charKey then
+            for ck, cdata in pairs(db.char) do
+                if type(ck) == "string" and C.CanonicalCharKey(ck) == charKey and type(cdata) == "table" then
+                    ingestFav(cdata.favorites or cdata.favourites or cdata.pinnedRecipes or cdata.starredRecipes)
+                end
+            end
+        end
+    end
+    return favs
+end
+
 local function CollectMastercraftRecipes(charName)
     local recipes = {}
-    local MC = _G.Mastercraft or _G.MasterCraft
-    local db = _G.MastercraftDB or _G.MasterCraftDB
+    local MC = _G.Mastercraft or _G.MasterCraft or _G.MastercraftForever
+    local db = _G.MastercraftDB or _G.MasterCraftDB or _G.MastercraftForeverDB
     local charKey = charName and C.CanonicalCharKey(charName) or nil
+    local favSet = LookupMastercraftFavSet(MC, db, charKey)
 
     local function ingestRecipeTable(tbl)
         if type(tbl) ~= "table" then return end
         for k, entry in pairs(tbl) do
             if type(entry) == "table" then
                 local profit = tonumber(entry.profit or entry.expectedProfit or entry.netProfit or entry.profitCopper)
-                if profit ~= nil or entry.reagents or entry.materials or entry.difficulty or entry.color then
+                if profit ~= nil or entry.reagents or entry.materials or entry.ingredients or entry.difficulty or entry.color or entry.skillType then
+                    local rName = entry.name or entry.recipeName or tostring(k)
+                    local rNameLow = (type(rName) == "string") and string.lower(C.Trim(rName)) or nil
+                    local rSpellID = tonumber(entry.spellID or entry.recipeID or (type(k) == "number" and k or nil))
+                    local isFav = (entry.favorite == true or entry.isFavorite == true or entry.starred == true or entry.pinned == true)
+                        or (rSpellID and favSet[rSpellID] == true)
+                        or (rNameLow and favSet[rNameLow] == true)
+                        or false
                     table.insert(recipes, {
-                        name = entry.name or entry.recipeName or tostring(k),
+                        name = rName,
+                        spellID = rSpellID,
+                        prof = entry.prof or entry.profession or entry.tradeSkill,
                         profit = profit or 0,
                         difficulty = entry.difficulty or entry.color or entry.skillType,
+                        isFavorite = isFav,
                         reagents = entry.reagents or entry.materials or entry.ingredients,
                     })
                 end
@@ -2657,8 +3107,8 @@ end
 function C.GetMastercraftTopProfitReagentInfo(itemID, charName)
     if not itemID then return false, nil, nil end
     local numID = tonumber(itemID)
-    local MC = _G.Mastercraft or _G.MasterCraft
-    local db = _G.MastercraftDB or _G.MasterCraftDB
+    local MC = _G.Mastercraft or _G.MasterCraft or _G.MastercraftForever
+    local db = _G.MastercraftDB or _G.MasterCraftDB or _G.MastercraftForeverDB
 
     if MC and type(MC.IsTopProfitReagent) == "function" then
         local ok, res, rName, rank = pcall(MC.IsTopProfitReagent, MC, numID, charName, 3)
@@ -2699,6 +3149,57 @@ function C.GetMastercraftTopProfitReagentInfo(itemID, charName)
     return false, nil, nil
 end
 
+-- FU-058 / FU-059 / FU-060: Detailed Mastercraft reagent recipe state
+-- Returns table { hasAny = bool, hasYellowOrOrange = bool|nil, isFavorite = bool, recipeName = str|nil } or nil
+function C.GetMastercraftReagentRecipeState(itemID, charName, profNameOpt)
+    local numID = tonumber(itemID)
+    if not numID then return nil end
+    local recipes = CollectMastercraftRecipes(charName)
+    if #recipes == 0 then return nil end
+
+    local wantProf = profNameOpt and string.lower(C.Trim(tostring(profNameOpt))) or nil
+    local sawAny = false
+    local hasYO = false
+    local sawDiff = false
+    local isFav = false
+    local bestName = nil
+
+    for _, r in ipairs(recipes) do
+        local profMatch = true
+        if wantProf and type(r.prof) == "string" and r.prof ~= "" then
+            local rp = string.lower(C.Trim(r.prof))
+            if rp ~= wantProf and not string.find(rp, wantProf, 1, true) then
+                profMatch = false
+            end
+        end
+        if profMatch and RecipeUsesReagent(r, numID) then
+            sawAny = true
+            bestName = bestName or r.name
+            if r.isFavorite then
+                isFav = true
+                bestName = r.name or bestName
+            end
+            local yo = IsDifficultyYellowOrOrange(r.difficulty)
+            if yo ~= nil then
+                sawDiff = true
+                if yo == true then
+                    hasYO = true
+                    bestName = r.name or bestName
+                end
+            end
+        end
+    end
+
+    if not sawAny then return nil end
+    return {
+        hasAny = true,
+        hasYellowOrOrange = sawDiff and hasYO or nil,
+        isFavorite = isFav,
+        recipeName = bestName,
+        source = "Mastercraft",
+    }
+end
+
 -- Checks Mastercraft cached recipe difficulty for itemID on charName.
 -- Returns: true (all matching recipes are grey/trivial), false (at least one gives skill-ups), or nil (no data)
 function C.IsMastercraftReagentGrey(itemID, charName)
@@ -2722,6 +3223,256 @@ function C.IsMastercraftReagentGrey(itemID, charName)
     end
     return nil
 end
+
+-- FU-059 / FU-060: Read-only TradeSkill reagent yellow/orange & favorite scanner (cached per character + profession)
+local function CanonicalTradeSkillProfName(rawProf)
+    if type(rawProf) ~= "string" or rawProf == "" then return nil end
+    local low = string.lower(C.Trim(rawProf))
+    if string.find(low, "cooking", 1, true) then return "Cooking" end
+    if string.find(low, "tailoring", 1, true) then return "Tailoring" end
+    if string.find(low, "leatherworking", 1, true) then return "Leatherworking" end
+    if string.find(low, "blacksmithing", 1, true) then return "Blacksmithing" end
+    if string.find(low, "engineering", 1, true) then return "Engineering" end
+    if string.find(low, "alchemy", 1, true) then return "Alchemy" end
+    if string.find(low, "enchanting", 1, true) then return "Enchanting" end
+    if string.find(low, "first aid", 1, true) then return "First Aid" end
+    if string.find(low, "mining", 1, true) or string.find(low, "smelting", 1, true) then return "Mining" end
+    return C.Trim(rawProf)
+end
+
+function C.ScanCurrentTradeSkillReagents()
+    if not (NS and type(NS.GetTradeSkillReagentStateDB) == "function") then return false end
+    local playerName = C.GetPlayerName and C.GetPlayerName() or nil
+    local cKey = playerName and C.CanonicalCharKey(playerName) or nil
+    if not cKey then return false end
+
+    local profName = nil
+    local scannedCount = 0
+    local byItemID = {}
+    local byName = {}
+
+    local function recordReagent(itemID, itemName, isYO, isGreen, isFav, recipeName)
+        local numID = tonumber(itemID)
+        local cleanName = (itemName and C.ExtractItemName and C.ExtractItemName(itemName)) or itemName
+        local nLow = (type(cleanName) == "string" and cleanName ~= "") and string.lower(C.Trim(cleanName)) or nil
+        if numID then
+            local rec = byItemID[numID] or { hasYellowOrOrange = false, hasGreen = false, isFavorite = false }
+            if isYO then rec.hasYellowOrOrange = true; rec.recipeName = rec.recipeName or recipeName end
+            if isGreen then rec.hasGreen = true end
+            if isFav then rec.isFavorite = true; rec.favRecipeName = rec.favRecipeName or recipeName end
+            byItemID[numID] = rec
+        end
+        if nLow then
+            local rec = byName[nLow] or { hasYellowOrOrange = false, hasGreen = false, isFavorite = false }
+            if isYO then rec.hasYellowOrOrange = true; rec.recipeName = rec.recipeName or recipeName end
+            if isGreen then rec.hasGreen = true end
+            if isFav then rec.isFavorite = true; rec.favRecipeName = rec.favRecipeName or recipeName end
+            byName[nLow] = rec
+        end
+    end
+
+    if type(GetTradeSkillLine) == "function" and type(GetNumTradeSkills) == "function" and type(GetTradeSkillInfo) == "function" then
+        local okL, lineName = pcall(GetTradeSkillLine)
+        if okL and type(lineName) == "string" and lineName ~= "" and lineName ~= "UNKNOWN" then
+            profName = CanonicalTradeSkillProfName(lineName)
+            local okN, numSkills = pcall(GetNumTradeSkills)
+            numSkills = (okN and tonumber(numSkills)) or 0
+            for i = 1, numSkills do
+                local okI, skillName, skillType = pcall(GetTradeSkillInfo, i)
+                if okI and type(skillName) == "string" and skillName ~= "" and skillType ~= "header" and skillType ~= "subheader" then
+                    scannedCount = scannedCount + 1
+                    local isYO = (skillType == "optimal" or skillType == "medium")
+                    local isGreen = (skillType == "easy")
+                    local isFav = false
+                    if type(GetTradeSkillNumReagents) == "function" then
+                        local okR, numReag = pcall(GetTradeSkillNumReagents, i)
+                        numReag = (okR and tonumber(numReag)) or 0
+                        for rIdx = 1, numReag do
+                            local rLink = (type(GetTradeSkillReagentItemLink) == "function") and select(2, pcall(GetTradeSkillReagentItemLink, i, rIdx)) or nil
+                            local rName = (type(GetTradeSkillReagentInfo) == "function") and select(2, pcall(GetTradeSkillReagentInfo, i, rIdx)) or nil
+                            local rID = rLink and C.ExtractItemID(rLink) or nil
+                            if rID or rName then
+                                recordReagent(rID, rName, isYO, isGreen, isFav, skillName)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if scannedCount == 0 and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function" then
+        local okP, baseInfo = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+        if okP and type(baseInfo) == "table" and type(baseInfo.professionName) == "string" then
+            profName = CanonicalTradeSkillProfName(baseInfo.professionName)
+        end
+        local okIDs, recipeIDs = pcall(C_TradeSkillUI.GetAllRecipeIDs)
+        if okIDs and type(recipeIDs) == "table" then
+            for _, rID in ipairs(recipeIDs) do
+                local okRI, rInfo = pcall(C_TradeSkillUI.GetRecipeInfo, rID)
+                if okRI and type(rInfo) == "table" and rInfo.learned then
+                    scannedCount = scannedCount + 1
+                    local diff = rInfo.difficulty
+                    local isYO = (diff == "optimal" or diff == "medium")
+                    local isGreen = (diff == "easy")
+                    local isFav = (rInfo.favorite == true)
+                    if not isFav and type(C_TradeSkillUI.IsRecipeFavorite) == "function" then
+                        local okF, fav = pcall(C_TradeSkillUI.IsRecipeFavorite, rID)
+                        if okF and fav == true then isFav = true end
+                    end
+                    if type(C_TradeSkillUI.GetRecipeSchematic) == "function" then
+                        local okS, schem = pcall(C_TradeSkillUI.GetRecipeSchematic, rID, false)
+                        if okS and type(schem) == "table" and type(schem.reagentSlotSchematics) == "table" then
+                            for _, slot in ipairs(schem.reagentSlotSchematics) do
+                                if type(slot) == "table" and type(slot.reagents) == "table" then
+                                    for _, rg in ipairs(slot.reagents) do
+                                        if type(rg) == "table" and rg.itemID then
+                                            local rName = C.GetItemInfo(rg.itemID)
+                                            recordReagent(rg.itemID, rName, isYO, isGreen, isFav, rInfo.name)
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if not profName or scannedCount == 0 then
+        return false
+    end
+
+    local db = NS:GetTradeSkillReagentStateDB()
+    db[cKey] = type(db[cKey]) == "table" and db[cKey] or {}
+    db[cKey][profName] = {
+        prof = profName,
+        byItemID = byItemID,
+        byName = byName,
+        scannedCount = scannedCount,
+        updatedAt = time(),
+    }
+    return true
+end
+
+-- Unified per-character yellow/orange & favorite recipe query for a material (FU-059 / FU-060)
+-- Returns: { hasYellowOrOrange = bool|nil, isFavorite = bool, hasCachedProfScan = bool, recipeName = str|nil, source = str|nil }
+function C.GetCharacterReagentRecipeState(charName, itemID, itemName, profNameOpt)
+    local out = {
+        hasYellowOrOrange = nil,
+        isFavorite = false,
+        hasCachedProfScan = false,
+        recipeName = nil,
+        source = nil,
+    }
+    if not charName then return out end
+    local cKey = C.CanonicalCharKey(charName)
+    local numID = tonumber(itemID)
+    local cleanName = (itemName and C.ExtractItemName and C.ExtractItemName(itemName)) or itemName
+    local nLow = (type(cleanName) == "string" and cleanName ~= "") and string.lower(C.Trim(cleanName)) or nil
+
+    -- 1. User's explicit WOWEngine favorited recipes/materials for this character
+    if cKey and NS and type(NS.GetFavoriteRecipesDB) == "function" then
+        local favDB = NS:GetFavoriteRecipesDB()
+        local charFavs = type(favDB) == "table" and favDB[cKey] or nil
+        if type(charFavs) == "table" then
+            for _, entry in ipairs(charFavs) do
+                if type(entry) == "table" then
+                    local matched = (numID and entry.itemID and tonumber(entry.itemID) == numID)
+                        or (nLow and type(entry.keyword) == "string" and entry.keyword ~= "" and string.find(nLow, string.lower(entry.keyword), 1, true))
+                    if matched then
+                        out.isFavorite = true
+                        out.recipeName = entry.keyword or cleanName
+                        out.source = "Favorite"
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2. Cached live TradeSkill scan for this character + profession
+    if cKey and NS and type(NS.GetTradeSkillReagentStateDB) == "function" then
+        local tsDB = NS:GetTradeSkillReagentStateDB()
+        local charTS = type(tsDB) == "table" and tsDB[cKey] or nil
+        if type(charTS) == "table" then
+            local checkProfs = {}
+            if profNameOpt and type(charTS[profNameOpt]) == "table" then
+                table.insert(checkProfs, charTS[profNameOpt])
+            elseif not profNameOpt then
+                for _, pData in pairs(charTS) do
+                    if type(pData) == "table" then table.insert(checkProfs, pData) end
+                end
+            end
+            for _, pData in ipairs(checkProfs) do
+                out.hasCachedProfScan = true
+                local rec = (numID and type(pData.byItemID) == "table" and pData.byItemID[numID])
+                    or (nLow and type(pData.byName) == "table" and pData.byName[nLow])
+                    or nil
+                if type(rec) == "table" then
+                    if rec.isFavorite then
+                        out.isFavorite = true
+                        out.recipeName = out.recipeName or rec.favRecipeName
+                    end
+                    if rec.hasYellowOrOrange then
+                        out.hasYellowOrOrange = true
+                        out.recipeName = out.recipeName or rec.recipeName
+                        out.source = out.source or "TradeSkill"
+                    elseif out.hasYellowOrOrange == nil then
+                        out.hasYellowOrOrange = false
+                        out.source = out.source or "TradeSkill"
+                    end
+                elseif out.hasYellowOrOrange == nil then
+                    -- We have a full scan of this profession for this character and NO recipe uses this reagent (or all passed)
+                    out.hasYellowOrOrange = false
+                    out.source = out.source or "TradeSkill"
+                end
+            end
+        end
+    end
+
+    -- 3. Mastercraft synergy (yellow/orange difficulty & favorites)
+    if numID then
+        local mcState = C.GetMastercraftReagentRecipeState(numID, charName, profNameOpt)
+        if type(mcState) == "table" then
+            if mcState.isFavorite then
+                out.isFavorite = true
+                out.recipeName = out.recipeName or mcState.recipeName
+                out.source = out.source or "Mastercraft"
+            end
+            if mcState.hasYellowOrOrange == true then
+                out.hasYellowOrOrange = true
+                out.recipeName = out.recipeName or mcState.recipeName
+                out.source = "Mastercraft"
+            elseif mcState.hasYellowOrOrange == false and out.hasYellowOrOrange == nil then
+                out.hasYellowOrOrange = false
+                out.source = "Mastercraft"
+            end
+        end
+    end
+
+    return out
+end
+
+local tsReagentScanFrame = CreateFrame("Frame")
+local tsScanPending = false
+pcall(tsReagentScanFrame.RegisterEvent, tsReagentScanFrame, "TRADE_SKILL_SHOW")
+pcall(tsReagentScanFrame.RegisterEvent, tsReagentScanFrame, "TRADE_SKILL_UPDATE")
+pcall(tsReagentScanFrame.RegisterEvent, tsReagentScanFrame, "CRAFT_SHOW")
+tsReagentScanFrame:SetScript("OnEvent", function()
+    if tsScanPending then return end
+    tsScanPending = true
+    local function doScan()
+        tsScanPending = false
+        pcall(C.ScanCurrentTradeSkillReagents)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.25, doScan)
+    else
+        doScan()
+    end
+end)
 
 
 -- Extract clean plain item name from a WoW hyperlink, bracketed text, or plain string

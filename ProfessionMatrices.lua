@@ -5914,37 +5914,52 @@ function PM:BuildBoEResaleCatalog(hubKeyOpt)
 
     -- 1. Verified faction-available & neutral WoW: Forever vendor recipes (pairs() on dictionary!)
     local vra = NS and NS.VendorRecipeAlert
+    local vendors = nil
     if vra and type(vra.GetFactionVendors) == "function" then
-        local okV, vendors = pcall(vra.GetFactionVendors, vra, faction)
-        if okV and type(vendors) == "table" then
-            for vKey, v in pairs(vendors) do
-                if type(v) == "table" then
-                    local vnID = tonumber(v.npcID) or tonumber(vKey)
-                    local vLow = (type(v.name) == "string" and v.name ~= "") and string.lower(v.name) or nil
-                    local liveM = (vnID and liveMerchantByID[vnID]) or (vLow and liveMerchantByName[vLow]) or nil
-                    local recSource = (type(liveM) == "table" and type(liveM.recipes) == "table") and liveM.recipes or v.recipes
-                    if type(recSource) == "table" then
-                        for _, r in pairs(recSource) do
-                            if type(r) == "table" and r.bop ~= true then
-                                local isLim = (r.limited == true) or (type(r.repNote) == "string" and string.find(string.lower(r.repNote), "limited", 1, true) ~= nil)
-                                pushCandidate({
-                                    itemID = r.itemID,
-                                    name = r.name,
-                                    prof = r.prof or v.prof,
-                                    reqSkill = r.reqSkill,
-                                    npc = v.name,
-                                    npcID = vnID,
-                                    zone = v.zone,
-                                    subzone = v.subzone,
-                                    x = v.x,
-                                    y = v.y,
-                                    limited = isLim,
-                                    costCopper = r.costCopper,
-                                    bop = r.bop,
-                                    repNote = r.repNote,
-                                    note = r.note or r.repNote or (isLim and "Limited stock vendor recipe (BoE)" or "Vendor recipe (BoE)"),
-                                })
-                            end
+        local okV, vTbl = pcall(vra.GetFactionVendors, vra, faction)
+        if okV and type(vTbl) == "table" and next(vTbl) ~= nil then
+            vendors = vTbl
+        end
+    end
+    if (not vendors) and vra and type(vra.VENDOR_RECIPES) == "table" then
+        vendors = {}
+        for vKey, v in pairs(vra.VENDOR_RECIPES) do
+            if type(v) == "table" then
+                local vFac = v.faction or "Neutral"
+                if vFac == "Neutral" or vFac == "Both" or (not faction) or vFac == faction then
+                    vendors[vKey] = v
+                end
+            end
+        end
+    end
+    if type(vendors) == "table" then
+        for vKey, v in pairs(vendors) do
+            if type(v) == "table" then
+                local vnID = tonumber(v.npcID) or tonumber(vKey)
+                local vLow = (type(v.name) == "string" and v.name ~= "") and string.lower(v.name) or nil
+                local liveM = (vnID and liveMerchantByID[vnID]) or (vLow and liveMerchantByName[vLow]) or nil
+                local recSource = (type(liveM) == "table" and type(liveM.recipes) == "table") and liveM.recipes or v.recipes
+                if type(recSource) == "table" then
+                    for _, r in pairs(recSource) do
+                        if type(r) == "table" and r.bop ~= true then
+                            local isLim = (r.limited == true) or (type(r.repNote) == "string" and string.find(string.lower(r.repNote), "limited", 1, true) ~= nil)
+                            pushCandidate({
+                                itemID = r.itemID,
+                                name = r.name,
+                                prof = r.prof or v.prof,
+                                reqSkill = r.reqSkill,
+                                npc = v.name,
+                                npcID = vnID,
+                                zone = v.zone,
+                                subzone = v.subzone,
+                                x = v.x,
+                                y = v.y,
+                                limited = isLim,
+                                costCopper = r.costCopper,
+                                bop = r.bop,
+                                repNote = r.repNote,
+                                note = r.note or r.repNote or (isLim and "Limited stock vendor recipe (BoE)" or "Vendor recipe (BoE)"),
+                            })
                         end
                     end
                 end
@@ -6424,7 +6439,7 @@ function PM:RefreshBoEResaleMatrix()
     local f = PM.boeResaleFrame
     if type(f) ~= "table" or not f.scrollChild then return end
     if C and type(C.InvalidateAuctionHouseCaches) == "function" then
-        C.InvalidateAuctionHouseCaches()
+        C.InvalidateAuctionHouseCaches(true)
     end
 
     local realm, faction = NS:GetContextKeys()
@@ -7002,11 +7017,10 @@ function PM:OpenBoEResaleMatrix()
         FitBtnText(rescanBtn, "Refresh Prices", 6)
         rescanBtn:SetScript("OnClick", function()
             if C and type(C.InvalidateAuctionHouseCaches) == "function" then
-                C.InvalidateAuctionHouseCaches()
+                C.InvalidateAuctionHouseCaches(true)
             end
             if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
-                local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
-                pcall(C.CaptureActiveAHHubSnapshot, detHub, PM:GetAllTrackedEconomyItems())
+                pcall(C.CaptureActiveAHHubSnapshot, nil, PM:GetAllTrackedEconomyItems())
             end
             PM:RefreshBoEResaleMatrix()
         end)
@@ -7189,9 +7203,11 @@ function PM:OpenBoEResaleMatrix()
         PM.boeResaleFrame = f
     end
 
+    if C and type(C.InvalidateAuctionHouseCaches) == "function" then
+        C.InvalidateAuctionHouseCaches(true)
+    end
     if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
-        local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
-        pcall(C.CaptureActiveAHHubSnapshot, detHub, PM:GetAllTrackedEconomyItems())
+        pcall(C.CaptureActiveAHHubSnapshot, nil, PM:GetAllTrackedEconomyItems())
     end
     PM.boeResaleFrame:Show()
     PM.boeResaleFrame:Raise()
@@ -7500,7 +7516,7 @@ function PM:RefreshMatsProfitMatrix()
     local f = PM.matsProfitFrame
     if type(f) ~= "table" or not f.scrollChild then return end
     if C and type(C.InvalidateAuctionHouseCaches) == "function" then
-        C.InvalidateAuctionHouseCaches()
+        C.InvalidateAuctionHouseCaches(true)
     end
 
     local realm, faction = NS:GetContextKeys()
@@ -7932,11 +7948,10 @@ function PM:OpenMatsProfitMatrix(profFilterOpt)
         FitBtnText(refBtn, "Refresh", 6)
         refBtn:SetScript("OnClick", function()
             if C and type(C.InvalidateAuctionHouseCaches) == "function" then
-                C.InvalidateAuctionHouseCaches()
+                C.InvalidateAuctionHouseCaches(true)
             end
             if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
-                local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
-                pcall(C.CaptureActiveAHHubSnapshot, detHub, PM:GetAllTrackedEconomyItems())
+                pcall(C.CaptureActiveAHHubSnapshot, nil, PM:GetAllTrackedEconomyItems())
             end
             PM:RefreshMatsProfitMatrix()
         end)
@@ -8114,9 +8129,11 @@ function PM:OpenMatsProfitMatrix(profFilterOpt)
         PM.matsProfitFrame = f
     end
 
+    if C and type(C.InvalidateAuctionHouseCaches) == "function" then
+        C.InvalidateAuctionHouseCaches(true)
+    end
     if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
-        local detHub = (C.DetectCurrentAHHub) and C.DetectCurrentAHHub() or nil
-        pcall(C.CaptureActiveAHHubSnapshot, detHub, PM:GetAllTrackedEconomyItems())
+        pcall(C.CaptureActiveAHHubSnapshot, nil, PM:GetAllTrackedEconomyItems())
     end
     PM.matsProfitFrame:Show()
     PM.matsProfitFrame:Raise()

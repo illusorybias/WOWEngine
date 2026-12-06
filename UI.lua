@@ -61,6 +61,9 @@ local function PrintHelp()
     NS:Print("|cffffd100/he sleep|r [on|off|pin|status|debug] - Lv14+ Sleeping Bag Tracker & navigation (auto-hides when owned)")
     NS:Print("|cffffd100/he snuggies|r [toggle|on|off|ask|down|status|demo] - Open Snuggies Camp Invite & Horde/Alliance Leaderboard Hub")
     NS:Print("|cffffd100/he exclusions|r - Open Per-Character Custom Item Exclusions editor (also in Step 4)")
+    NS:Print("|cffffd100/he fav|r <item> / |cffffd100/he unfav|r <item> / |cffffd100/he favs|r - Tag/list favorited recipe materials kept in Mail Sorter cascade")
+    NS:Print("|cffffd100/he poles|r - Show account-wide Fishing Pole tracker (equipped/bagged, missing alerts & upgrade routing)")
+    NS:Print("|cffffd100/he deps|r - Open 4-Addon Companion Status & copyable CurseForge links (Altoholic, Mastercraft, Questie, Auctionator)")
     NS:Print("|cffffd100/he scrolls|r - Configure Comprehension Scroll routing (chosen Mage or Bank Alt)")
     NS:Print("|cffffd100/he rep|r - Configure Per-Character BoE Reputation Generator item routing")
     NS:Print("|cffffd100/he trainer [prof|all]|r - Show WoW Forever faction profession trainer coordinates")
@@ -595,6 +598,40 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 NS.BagRouter:RunCompletedQuestDelCheck()
             else
                 NS:Print("|cffff5555BagRouter completed-quest diagnostic unavailable.|r")
+            end
+        elseif cmd == "bankdebug" or cmd == "bankdiag" then
+            if NS.BagRouter and type(NS.BagRouter.RunBankDebug) == "function" then
+                NS.BagRouter:RunBankDebug()
+            else
+                NS:Print("|cffff5555BagRouter bank diagnostic unavailable.|r")
+            end
+        elseif cmd == "ahdebug" or cmd == "ahdiag" then
+            if C and type(C.RunAHDebug) == "function" then
+                C.RunAHDebug()
+            else
+                NS:Print("|cffff5555Compat AH diagnostic unavailable.|r")
+            end
+        elseif cmd == "deps" or cmd == "addons" or cmd == "companions" or cmd == "dependencies" then
+            if NS.OpenCompanionDependenciesWindow then
+                NS:OpenCompanionDependenciesWindow()
+            end
+        elseif cmd == "poles" or cmd == "fishingpoles" or cmd == "fishingpole" or cmd == "pole" then
+            if NS.MailRouter and type(NS.MailRouter.PrintFishingPoleStatus) == "function" then
+                NS.MailRouter:PrintFishingPoleStatus()
+            else
+                NS:Print("|cffff5555Fishing pole tracker unavailable.|r")
+            end
+        elseif cmd == "fav" or cmd == "favorite" or cmd == "favmat" then
+            if NS.MailRouter and type(NS.MailRouter.HandleFavoriteSlash) == "function" then
+                NS.MailRouter:HandleFavoriteSlash("add", rest)
+            end
+        elseif cmd == "unfav" or cmd == "unfavorite" or cmd == "delfav" then
+            if NS.MailRouter and type(NS.MailRouter.HandleFavoriteSlash) == "function" then
+                NS.MailRouter:HandleFavoriteSlash("remove", rest)
+            end
+        elseif cmd == "favs" or cmd == "favorites" then
+            if NS.MailRouter and type(NS.MailRouter.HandleFavoriteSlash) == "function" then
+                NS.MailRouter:HandleFavoriteSlash("list", rest)
             end
         elseif cmd == "diag" then
             local ver, build, _, iface = GetBuildInfo()
@@ -1252,6 +1289,39 @@ local function AnchorMailActionBar(bar)
     bar:SetFrameLevel(math.max(baseLevel + 10, 40))
 end
 
+local function RefreshMailCompanionBanner()
+    local bar = _G.WOWEngineMailActionBar
+    local warnBtn = _G.WOWEngineMailCompanionWarnBtn
+    local stageBtn = _G.WOWEngineMailButton
+    if not bar or not warnBtn or not stageBtn then return end
+    local _, missingEntries, installedCnt, totalCnt = NS:GetCompanionAddonDetails()
+    if type(missingEntries) == "table" and #missingEntries > 0 then
+        local names = {}
+        for _, m in ipairs(missingEntries) do
+            table.insert(names, m.shortName or m.key)
+        end
+        warnBtn:SetText(string.format("|cffffb300! Missing (%d/%d): %s — Links|r", #missingEntries, totalCnt or 4, table.concat(names, ", ")))
+        local fs = warnBtn.GetFontString and warnBtn:GetFontString() or nil
+        if fs then
+            fs:ClearAllPoints()
+            fs:SetPoint("LEFT", warnBtn, "LEFT", 6, 0)
+            fs:SetPoint("RIGHT", warnBtn, "RIGHT", -6, 0)
+            fs:SetJustifyH("CENTER")
+            if fs.SetWordWrap then fs:SetWordWrap(false) end
+            if fs.SetMaxLines then fs:SetMaxLines(1) end
+        end
+        warnBtn:Show()
+        bar:SetHeight(78)
+        stageBtn:ClearAllPoints()
+        stageBtn:SetPoint("TOPLEFT", bar, "TOPLEFT", 6, -27)
+    else
+        warnBtn:Hide()
+        bar:SetHeight(56)
+        stageBtn:ClearAllPoints()
+        stageBtn:SetPoint("TOPLEFT", bar, "TOPLEFT", 6, -5)
+    end
+end
+
 local function EnsureBlizzardMailHooks()
     local smf = _G.SendMailFrame
     if not mailBarHooked and smf and type(smf.HookScript) == "function" then
@@ -1260,6 +1330,7 @@ local function EnsureBlizzardMailHooks()
             if _G.WOWEngineMailActionBar then
                 AnchorMailActionBar(_G.WOWEngineMailActionBar)
                 RefreshMcSuppressButtonLabel()
+                RefreshMailCompanionBanner()
                 _G.WOWEngineMailActionBar:Show()
             end
         end)
@@ -1312,6 +1383,39 @@ local function EnsureMailButtons()
     end
 
     AnchorMailActionBar(bar)
+
+    -- FU-058: Non-intrusive Companion Addon Warning Strip (auto-hidden when all 4 companions are installed)
+    local warnBtn = _G.WOWEngineMailCompanionWarnBtn
+    if not warnBtn then
+        warnBtn = CreateFrame("Button", "WOWEngineMailCompanionWarnBtn", bar, "UIPanelButtonTemplate")
+        warnBtn:SetScript("OnClick", function()
+            if NS.OpenCompanionDependenciesWindow then
+                NS:OpenCompanionDependenciesWindow()
+            end
+        end)
+        warnBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("Recommended Companion Addons (FU-058)", 1.0, 0.82, 0.1)
+            local _, missingEntries = NS:GetCompanionAddonDetails()
+            for _, m in ipairs(missingEntries or {}) do
+                GameTooltip:AddLine("|cffff6655Missing:|r " .. tostring(m.name), 1, 1, 1)
+                GameTooltip:AddLine("  " .. tostring(m.impact), 0.85, 0.85, 0.85, true)
+            end
+            GameTooltip:AddLine(" ", 1, 1, 1)
+            GameTooltip:AddLine("|cff00ff88Click to open copyable CurseForge links.|r", 0.6, 1, 0.6)
+            GameTooltip:Show()
+        end)
+        warnBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+    elseif warnBtn:GetParent() ~= bar then
+        warnBtn:SetParent(bar)
+    end
+    warnBtn:SetHeight(18)
+    warnBtn:ClearAllPoints()
+    warnBtn:SetPoint("TOPLEFT", bar, "TOPLEFT", 6, -4)
+    warnBtn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -6, -4)
 
     -- Row 1: Core WOWEngine Mail Controls ("Stage Shipment", "< Next Alt >", "Setup")
     local btn = _G.WOWEngineMailButton
@@ -1457,6 +1561,7 @@ local function EnsureMailButtons()
     mcSuppressBtn:ClearAllPoints()
     mcSuppressBtn:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 5)
     RefreshMcSuppressButtonLabel()
+    RefreshMailCompanionBanner()
 
     EnsureBlizzardMailHooks()
 
@@ -2083,4 +2188,170 @@ function NS:InitMinimapButton()
     else
         mm:Show()
     end
+end
+
+-- ============================================================
+-- FU-058: RECOMMENDED 4-ADDON SYNERGY & CURSEFORGE LINKS POPUP
+-- Dual-theme aware, zero runtime HTTP, 100% Blizzard TOS compliant.
+-- ============================================================
+function NS:OpenCompanionDependenciesWindow()
+    local f = _G.WOWEngineCompanionDepsFrame
+    if not f then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        f = CreateFrame("Frame", "WOWEngineCompanionDepsFrame", UIParent, template)
+        f:SetSize(564, 466)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+        f:SetFrameStrata("DIALOG")
+        f:SetFrameLevel(155)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+
+        if f.SetBackdrop then
+            pcall(function()
+                f:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    tile = true, tileSize = 16, edgeSize = 14,
+                    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+                })
+                f:SetBackdropColor(0.04, 0.09, 0.19, 0.98)
+                f:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+            end)
+        end
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineCompanionDepsFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(44)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -10)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        title:SetText("|cff00aeffWOWEngine|r |cffffd100Recommended Companion Addons|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        f.subText = sub
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, { kind = "window", headerBg = headerBg, headerHeight = 44, closeBtn = closeBtn, titleFS = title })
+        end
+
+        f.cards = {}
+        for i = 1, 4 do
+            local card = CreateFrame("Frame", nil, f, template)
+            card:SetSize(536, 86)
+            card:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -56 - (i - 1) * 92)
+            if card.SetBackdrop then
+                pcall(function()
+                    card:SetBackdrop({
+                        bgFile = "Interface\\Buttons\\WHITE8x8",
+                        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                        tile = true, tileSize = 16, edgeSize = 10,
+                        insets = { left = 2, right = 2, top = 2, bottom = 2 },
+                    })
+                    card:SetBackdropColor(0.06, 0.12, 0.24, 0.88)
+                    card:SetBackdropBorderColor(0.35, 0.55, 0.85, 0.75)
+                end)
+            end
+
+            local nameFS = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            nameFS:SetPoint("TOPLEFT", 10, -8)
+            nameFS:SetJustifyH("LEFT")
+            card.nameFS = nameFS
+
+            local statusFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            statusFS:SetPoint("TOPRIGHT", -10, -9)
+            statusFS:SetJustifyH("RIGHT")
+            card.statusFS = statusFS
+
+            local impactFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            impactFS:SetPoint("TOPLEFT", nameFS, "BOTTOMLEFT", 0, -4)
+            impactFS:SetWidth(514)
+            impactFS:SetJustifyH("LEFT")
+            card.impactFS = impactFS
+
+            local urlLbl = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            urlLbl:SetPoint("BOTTOMLEFT", 10, 9)
+            urlLbl:SetText("|cff88ccffCurseForge (Ctrl+C):|r")
+
+            local eb = CreateFrame("EditBox", nil, card, "InputBoxTemplate")
+            eb:SetSize(386, 20)
+            eb:SetPoint("LEFT", urlLbl, "RIGHT", 8, 0)
+            eb:SetAutoFocus(false)
+            eb:SetFontObject("ChatFontSmall")
+            eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+            eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+            eb:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+            eb:SetScript("OnTextChanged", function(self, userInput)
+                if userInput and self.lockedUrl then
+                    self:SetText(self.lockedUrl)
+                    self:HighlightText()
+                end
+            end)
+            card.urlBox = eb
+
+            f.cards[i] = card
+        end
+
+        local foot = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        foot:SetPoint("BOTTOMLEFT", 16, 16)
+        foot:SetWidth(420)
+        foot:SetJustifyH("LEFT")
+        foot:SetText("|cffaaaaaaClick any URL box and press Ctrl+C to copy. Open CurseForge app or browser to install, then /reload.|r")
+
+        local okBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        okBtn:SetSize(88, 22)
+        okBtn:SetPoint("BOTTOMRIGHT", -14, 12)
+        okBtn:SetText("Close")
+        okBtn:SetScript("OnClick", function() f:Hide() end)
+    end
+
+    local entries, missingEntries, installedCnt, totalCnt = NS:GetCompanionAddonDetails()
+    if #missingEntries == 0 then
+        f.subText:SetText(string.format("|cff00ff88All %d/%d recommended companion addons are installed & active!|r", installedCnt, totalCnt))
+    else
+        f.subText:SetText(string.format("|cffffb300%d/%d connected — %d missing.|r Install missing addons below for full Mail Sorter, AH & Wave accuracy.", installedCnt, totalCnt, #missingEntries))
+    end
+
+    for idx, row in ipairs(entries) do
+        local card = f.cards[idx]
+        if card then
+            card.nameFS:SetText("|cffffd100" .. tostring(row.name) .. "|r")
+            if row.installed then
+                card.statusFS:SetText("|cff00ff00Connected|r")
+                if card.SetBackdropBorderColor then
+                    pcall(card.SetBackdropBorderColor, card, 0.2, 0.75, 0.35, 0.85)
+                end
+            else
+                card.statusFS:SetText("|cffff5555Missing / Disabled|r")
+                if card.SetBackdropBorderColor then
+                    pcall(card.SetBackdropBorderColor, card, 0.95, 0.55, 0.15, 0.95)
+                end
+            end
+            card.impactFS:SetText(tostring(row.impact or ""))
+            card.urlBox.lockedUrl = row.curseUrl
+            card.urlBox:SetText(row.curseUrl or "")
+            card.urlBox:SetCursorPosition(0)
+        end
+    end
+
+    f:Show()
+    f:Raise()
 end
