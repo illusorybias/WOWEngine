@@ -781,13 +781,16 @@ function S:EnsureToastFrame()
     f.primaryBtn = primaryBtn
 
     -- SecureActionButtonTemplate for open-world /say (100% Blizzard hardware-event compliant, zero ADDON_ACTION_BLOCKED)
+    -- Explicitly set useOnKeyDown=false + AnyDown/AnyUp so clicks ALWAYS execute regardless of ActionButtonUseKeyDown CVar.
     local securePrimaryBtn = CreateFrame("Button", "SnuggiesToastSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
     securePrimaryBtn:SetSize(210, 24)
     securePrimaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
-    securePrimaryBtn:RegisterForClicks("LeftButtonUp")
+    securePrimaryBtn:RegisterForClicks("AnyDown", "AnyUp")
+    securePrimaryBtn:SetAttribute("useOnKeyDown", false)
     securePrimaryBtn:SetAttribute("type", "macro")
-    securePrimaryBtn:SetScript("PostClick", function()
-        if not (InCombatLockdown and InCombatLockdown()) then
+    securePrimaryBtn:SetAttribute("type1", "macro")
+    securePrimaryBtn:SetScript("PostClick", function(_, _, down)
+        if not down and not (InCombatLockdown and InCombatLockdown()) then
             f:Hide()
         end
     end)
@@ -814,8 +817,11 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     if type(primaryAction) == "string" and primaryAction ~= "" then
         f.primaryBtn:Hide()
         f.securePrimaryBtn:SetText(primaryLabel or "OK")
+        f.securePrimaryBtn:SetAttribute("useOnKeyDown", false)
         f.securePrimaryBtn:SetAttribute("type", "macro")
+        f.securePrimaryBtn:SetAttribute("type1", "macro")
         f.securePrimaryBtn:SetAttribute("macrotext", primaryAction)
+        f.securePrimaryBtn:SetAttribute("macrotext1", primaryAction)
         f.securePrimaryBtn:Show()
     else
         f.securePrimaryBtn:Hide()
@@ -1264,9 +1270,12 @@ function S:CreateMainFrame()
         local b
         if bd.secureMacro then
             b = CreateFrame("Button", "SnuggiesHubAskSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
-            b:RegisterForClicks("LeftButtonUp")
+            b:RegisterForClicks("AnyDown", "AnyUp")
+            b:SetAttribute("useOnKeyDown", false)
             b:SetAttribute("type", "macro")
+            b:SetAttribute("type1", "macro")
             b:SetAttribute("macrotext", bd.secureMacro)
+            b:SetAttribute("macrotext1", bd.secureMacro)
         else
             b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
             b:SetScript("OnClick", bd.fn)

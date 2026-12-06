@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.21-beta.5 (Beta Release — Snuggies Toast /say KeyDown Fix, ERR-037)
+
+- Fixed silent no-op when clicking the Snuggies toast `/s` button or Main Hub `Ask (/s)` button while Blizzard's `ActionButtonUseKeyDown` CVar is enabled (`ERR-037`): set `RegisterForClicks("AnyDown", "AnyUp")`, explicit `useOnKeyDown = false`, `type1`/`macrotext1` attributes, and release-only `PostClick` hide so `/say` fires reliably on every click without hiding prematurely.
+
 ## 1.60.21-beta.4 (Beta Release — Snuggies 60-Min No-Bonus-XP Refresh Rule)
 
 - **Snuggies Refresh Threshold Refined**: Updated `Snuggies.lua` (`settingsRev = 2`, default `refreshWarnMins = 60`) so the humorous refresh toast stays completely silent when you have 3/3 `Well-Rested` stacks **and** a Bonus XP buff active (or `>= 60m` remaining), and pops cleanly when the Bonus XP buff is **not** present and your 3-stack buff has **under 60 minutes** remaining (or whenever stacks `< 3`).
