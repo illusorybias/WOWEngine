@@ -30,7 +30,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.0"
+S.VERSION = "1.0.0-beta.6"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -45,6 +45,10 @@ S.snoozeUntil = 0
 S.lastToastAt = 0
 S.lastStackCount = 0
 S.turnoverNotified = false
+S._lastBagPlacedAt = 0
+S._lastBagCooldownStart = 0
+S._cachedBagSpellID = nil
+S._cachedBagSpellName = nil
 S.redirectCooldowns = {}
 S.claimedRequests = {}
 S.pendingInvites = {}
@@ -190,7 +194,7 @@ function S:EnsureDB()
         end
         cfg.settingsRev = 2
     end
-    if type(cfg.refreshWarnMins) ~= "number" then cfg.refreshWarnMins = 60 end
+    if type(cfg.refreshWarnMins) ~= "number" or cfg.refreshWarnMins < 1 then cfg.refreshWarnMins = 60 end
 
     if type(root.leaderboard) ~= "table" then root.leaderboard = {} end
     if type(root.leaderboard.Horde) ~= "table" then root.leaderboard.Horde = {} end
@@ -415,11 +419,95 @@ function S:IsHostActive()
     return false
 end
 
-local SLEEPING_BAG_SPELL_IDS = {
-    [439879] = true, -- Cozy Sleeping Bag / Well-Rested (WoW Forever / SoD)
+-- Known WoW: Forever (1.60.1) / Classic Cozy Sleeping Bag (Item 211527) spell IDs
+local SLEEPING_BAG_ITEM_ID = 211527
+
+local SLEEPING_BAG_BUFF_SPELL_IDS = {
+    [429959] = true, -- Well-Rested (+1%..+3% XP stacking buff)
+    [439879] = true, -- Cozy Sleeping Bag / Well-Rested (alt)
     [439880] = true,
     [439881] = true,
 }
+
+local SLEEPING_BAG_AURA_SPELL_IDS = {
+    [429960] = true, -- Well-Rested Tracking Aura (actively inside sleeping bag)
+}
+
+local SLEEPING_BAG_CAST_SPELL_IDS = {
+    [429958] = true, -- Cozy Sleeping Bag cast/family
+    [429961] = true, -- Unroll Bag (Item 211527 Use spell)
+    [439879] = true,
+    [439880] = true,
+    [439881] = true,
+}
+
+function S:GetSleepingBagItemSpell()
+    if self._cachedBagSpellID or self._cachedBagSpellName then
+        return self._cachedBagSpellName, self._cachedBagSpellID
+    end
+    local sName, sID
+    if C_Item and C_Item.GetItemSpell then
+        local ok, n, id = pcall(C_Item.GetItemSpell, SLEEPING_BAG_ITEM_ID)
+        if ok then sName, sID = n, id end
+    elseif type(GetItemSpell) == "function" then
+        local ok, n, id = pcall(GetItemSpell, SLEEPING_BAG_ITEM_ID)
+        if ok then sName, sID = n, id end
+    end
+    if type(sName) == "string" and sName ~= "" then
+        self._cachedBagSpellName = string.lower(sName)
+    end
+    if type(sID) == "number" and sID > 0 then
+        self._cachedBagSpellID = sID
+    end
+    return self._cachedBagSpellName, self._cachedBagSpellID
+end
+
+function S:IsSleepingBagCastSpell(spellID, spellName)
+    if spellID and SLEEPING_BAG_CAST_SPELL_IDS[spellID] then
+        return true
+    end
+    local cachedName, cachedID = self:GetSleepingBagItemSpell()
+    if spellID and cachedID and spellID == cachedID then
+        return true
+    end
+    local low = string.lower(spellName or "")
+    if low ~= "" then
+        if cachedName and cachedName ~= "" and low == cachedName then
+            return true
+        end
+        if low:find("sleeping bag", 1, true)
+            or low:find("unroll bag", 1, true)
+            or low:find("unfurl", 1, true)
+            or low:find("cozy sleeping", 1, true)
+        then
+            return true
+        end
+    end
+    return false
+end
+
+function S:CheckSleepingBagCooldown()
+    local start, duration, enable
+    if C_Container and C_Container.GetItemCooldown then
+        local ok, s, d, e = pcall(C_Container.GetItemCooldown, SLEEPING_BAG_ITEM_ID)
+        if ok then start, duration, enable = s, d, e end
+    elseif type(GetItemCooldown) == "function" then
+        local ok, s, d, e = pcall(GetItemCooldown, SLEEPING_BAG_ITEM_ID)
+        if ok then start, duration, enable = s, d, e end
+    end
+    if not start or start <= 0 or not duration or duration < 10 then
+        return
+    end
+    if enable ~= nil and enable == 0 then
+        return
+    end
+    local now = (GetTime and GetTime()) or 0
+    -- Only trigger when the Cozy Sleeping Bag cooldown JUST started (within last 3 seconds)
+    if math.abs(start - (self._lastBagCooldownStart or 0)) > 1 and (now - start) >= -0.5 and (now - start) <= 3 then
+        self._lastBagCooldownStart = start
+        self:OnSleepingBagPlaced()
+    end
+end
 
 function S:GetPartyLeaderName()
     if not (IsInGroup and IsInGroup()) then return nil end
@@ -479,18 +567,19 @@ function S:ScanUnitBuffs(unit)
         if type(name) == "string" then
             -- Normalize hyphens/underscores to spaces so "Well-Rested" and "Well Rested" both match
             local low = string.lower(name):gsub("[%-_]+", " ")
-            local isBagSpell = spellID and SLEEPING_BAG_SPELL_IDS[spellID] or false
+            local isBagBuffSpell = spellID and SLEEPING_BAG_BUFF_SPELL_IDS[spellID] or false
+            local isBagTrackAura = spellID and SLEEPING_BAG_AURA_SPELL_IDS[spellID] or false
 
-            if low:find("cozy fire", 1, true) or low:find("campfire", 1, true) then
+            if low:find("cozy fire", 1, true) or low:find("campfire", 1, true) or low:find("camp fire", 1, true) or low:find("camp tent", 1, true) then
                 hasCampfire = true
             end
-            if low:find("sleeping bag", 1, true) or low:find("cozy sleeping", 1, true) then
+            if isBagTrackAura or low:find("sleeping bag", 1, true) or low:find("cozy sleeping", 1, true) then
                 inSleepingBag = true
             end
             if low:find("bonus experience", 1, true) or low:find("bonus xp", 1, true) or low:find("student fodder", 1, true) or low:find("discoverer", 1, true) then
                 hasBonusXP = true
             end
-            if isBagSpell or low:find("well rested", 1, true) or low:find("sleeping bag", 1, true) or low:find("cozy sleeping", 1, true) then
+            if (not isBagTrackAura) and (isBagBuffSpell or low:find("well rested", 1, true) or low:find("sleeping bag", 1, true) or low:find("cozy sleeping", 1, true)) then
                 local st = tonumber(applications) or 0
                 if st < 1 then st = 1 end
                 local rem = (expirationTime and expirationTime > now) and (expirationTime - now) or 0
@@ -781,7 +870,8 @@ function S:EnsureToastFrame()
     f.primaryBtn = primaryBtn
 
     -- SecureActionButtonTemplate for open-world /say (100% Blizzard hardware-event compliant, zero ADDON_ACTION_BLOCKED)
-    -- Explicitly set useOnKeyDown=false + AnyDown/AnyUp so clicks ALWAYS execute regardless of ActionButtonUseKeyDown CVar.
+    -- Register both AnyDown & AnyUp + useOnKeyDown=false and NEVER call SetScript("OnClick", ...) on this button.
+    -- Hide on release via HookScript("PostClick") after a tiny delay so RunMacroText always finishes cleanly.
     local securePrimaryBtn = CreateFrame("Button", "SnuggiesToastSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
     securePrimaryBtn:SetSize(210, 24)
     securePrimaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
@@ -789,9 +879,18 @@ function S:EnsureToastFrame()
     securePrimaryBtn:SetAttribute("useOnKeyDown", false)
     securePrimaryBtn:SetAttribute("type", "macro")
     securePrimaryBtn:SetAttribute("type1", "macro")
-    securePrimaryBtn:SetScript("PostClick", function(_, _, down)
-        if not down and not (InCombatLockdown and InCombatLockdown()) then
-            f:Hide()
+    securePrimaryBtn:HookScript("PostClick", function(_, _, down)
+        if not down then
+            local function hideLater()
+                if not (InCombatLockdown and InCombatLockdown()) and f and f:IsShown() then
+                    f:Hide()
+                end
+            end
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.05, hideLater)
+            else
+                hideLater()
+            end
         end
     end)
     securePrimaryBtn:Hide()
@@ -853,7 +952,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     f:Show()
 end
 
-function S:ShowRefreshToast(forceDemo)
+function S:ShowRefreshToast(forceDemo, remainingSecs)
     local db = self:EnsureDB()
     if not forceDemo then
         if not db.settings.refreshToasts then return end
@@ -862,7 +961,12 @@ function S:ShowRefreshToast(forceDemo)
         if self:IsAutoPaused() then return end
     end
     self.lastToastAt = time()
+    self._toastKind = "refresh"
     local line = HUMOROUS_TOASTS[math.random(1, #HUMOROUS_TOASTS)]
+    if type(remainingSecs) == "number" and remainingSecs > 0 then
+        local minsLeft = math.max(1, math.ceil(remainingSecs / 60))
+        line = string.format("Only %dm left on your 3/3 Well-Rested buff (no Bonus XP)! %s", minsLeft, line)
+    end
     self:ShowToast(
         "|cfff5a623Snuggies Refresh Check!|r",
         line,
@@ -874,6 +978,67 @@ function S:ShowRefreshToast(forceDemo)
             S:Print("Snuggies refresh toasts snoozed for 15 minutes.")
         end
     )
+end
+
+function S:ShowHostInviteToast(forceShow)
+    if InCombatLockdown and InCombatLockdown() then return end
+    local db = self:EnsureDB()
+    if not self:HasOpenPartySlot() then return end
+    if not forceShow then
+        if not db.settings.refreshToasts then return end
+        if time() < (self.snoozeUntil or 0) then return end
+        if (time() - (self.lastToastAt or 0)) < self.TOAST_COOLDOWN then return end
+        if self:IsAutoPaused() then return end
+    else
+        -- Even when forced by placing a Cozy Sleeping Bag, respect combat/instance/LFG safety
+        local paused = self:IsAutoPaused()
+        if paused then return end
+    end
+
+    self.lastToastAt = time()
+    self._toastKind = "host"
+    local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    local partySize = (count == 0) and 1 or count
+    local bodyMsg = db.settings.hostEnabled
+        and "Your Cozy Sleeping Bag is down & Host Mode is ON! Shout in /s to invite nearby campers for Snuggies."
+        or "Your Cozy Sleeping Bag is down! Shout in /s to invite nearby campers, or click Host Mode ON."
+
+    self:ShowToast(
+        "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r",
+        bodyMsg,
+        "Invite for Snuggies (/s)",
+        "/say Join me for some snuggies!!!",
+        db.settings.hostEnabled and "Dismiss" or "Host Mode ON",
+        function()
+            if not db.settings.hostEnabled then
+                S:ToggleHostMode(true)
+            end
+        end
+    )
+end
+
+function S:OnSleepingBagPlaced()
+    local now = time()
+    if (now - (self._lastBagPlacedAt or 0)) < 10 then
+        return
+    end
+    self._lastBagPlacedAt = now
+
+    local db = self:EnsureDB()
+    if db.settings.autoArmOnBagCast then
+        self:ArmBagDown(5)
+        return
+    end
+
+    self.bagDownUntil = now + (5 * 60)
+    if self:HasOpenPartySlot() then
+        self:ShowHostInviteToast(true)
+    elseif IsInGroup and IsInGroup() and self:HasPartyRoom() then
+        self:Print("Cozy Sleeping Bag down! You're not party leader, so Snuggies will offer 1-click Suggest Invite for nearby campers.")
+    end
+    if self.mainFrame and self.mainFrame:IsShown() then
+        self:RefreshMainUI()
+    end
 end
 
 -- Open-world Blizzard API blocks addon SendChatMessage(..., "SAY") outside instances;
@@ -1116,40 +1281,36 @@ function S:EvaluatePlayerBuffs()
         self.turnoverNotified = false
     end
 
-    -- In a group and already in a sleeping bag / campfire: switch toast from "Ask for Snuggies" to Invite / Group mode!
+    -- In a group and already in a sleeping bag / campfire:
+    --   * Group leader with open spots -> Host Invite toast
+    --   * Non-leader inside sleeping bag -> stay quiet (already refreshing)
+    --   * Non-leader NOT inside sleeping bag with expiring 3/3 stacks -> fall through to refresh toast!
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
     if inParty and (inBag or hasCampfire) then
-        if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "refresh" then
+        if inBag and self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "refresh" then
             if not (InCombatLockdown and InCombatLockdown()) then
                 self.toastFrame:Hide()
             end
         end
         if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused() then
-            if db.settings.refreshToasts and time() >= (self.snoozeUntil or 0) and (time() - (self.lastToastAt or 0)) >= self.TOAST_COOLDOWN then
-                self.lastToastAt = time()
-                self._toastKind = "invite"
-                local count = (GetNumGroupMembers and GetNumGroupMembers()) or 1
-                self:ShowToast(
-                    "|cff00ff00Snuggies Camp Active (" .. count .. "/5)|r",
-                    "You're in a group & Cozy Sleeping Bag! Call out in /s to invite nearby campers, or turn on Host Auto-Invite.",
-                    "Say 'Join me for some snuggies!!!'",
-                    "/say Join me for some snuggies!!!",
-                    db.settings.hostEnabled and "Dismiss" or "Host Mode ON",
-                    function()
-                        if not db.settings.hostEnabled then
-                            S:ToggleHostMode(true)
-                        end
-                    end
-                )
-            end
+            self:ShowHostInviteToast(false)
+            return
         end
+        if inBag or not needsRefreshByDuration then
+            return
+        end
+    end
+
+    -- Expiring 3/3 Well-Rested buff (< refreshWarnMins, default 60m) with NO Bonus XP buff:
+    -- Warn reliably anywhere out of combat/instances (even if not right next to a Cozy Fire or if Host Mode is ON),
+    -- unless actively sitting inside a sleeping bag or own bag was just dropped.
+    if needsRefreshByDuration and not inBag and time() > (self.bagDownUntil or 0) then
+        self:ShowRefreshToast(false, rem)
         return
     end
 
-    -- Solo / not yet in a bag group: campfire detected + missing/partial (<3) OR (<60m on 3-stack without Bonus XP buff)
-    local needsRefresh = (stacks < 3) or needsRefreshByDuration
-    if hasCampfire and needsRefresh and not self:IsHostActive() then
-        self._toastKind = "refresh"
+    -- Solo / not yet in a bag group: campfire/tent detected + missing or partial (< 3) stacks
+    if hasCampfire and (stacks < 3) and not inBag and not self:IsHostActive() then
         self:ShowRefreshToast(false)
     end
 end
@@ -1160,6 +1321,11 @@ function S:ArmBagDown(mins)
     db.settings.hostEnabled = true
     self.bagDownUntil = time() + (mins * 60)
     self:Print("|cff00ff00Snuggies Host Mode ARMED|r for " .. mins .. " minutes! Responding to nearby snuggies requests.")
+    if self:HasOpenPartySlot() then
+        self:ShowHostInviteToast(true)
+    elseif IsInGroup and IsInGroup() and self:HasPartyRoom() then
+        self:Print("You're in a group as a non-leader — Snuggies will offer 1-click Suggest Invite when nearby players ask for snuggies.")
+    end
     if self.mainFrame and self.mainFrame:IsShown() then
         self:RefreshMainUI()
     end
@@ -1618,13 +1784,16 @@ function S:HandleSlash(msg)
         end
     elseif cmd == "status" then
         local db = self:EnsureDB()
-        local hasFire, stacks, rem = self:ScanUnitBuffs("player")
+        local hasFire, stacks, rem, inBag, hasBonusXP = self:ScanUnitBuffs("player")
         local hTop = self:GetSortedLeaders("Horde")[1]
         local aTop = self:GetSortedLeaders("Alliance")[1]
         self:Print(string.format(
-            "Host: %s | Campfire: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
+            "v%s | Host: %s | Campfire: %s | InBag: %s | BonusXP: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
+            tostring(self.VERSION),
             db.settings.hostEnabled and "ON" or "OFF",
             hasFire and "Yes" or "No",
+            inBag and "Yes" or "No",
+            hasBonusXP and "Yes" or "No",
             stacks,
             math.floor((rem or 0) / 60),
             (hTop and hTop.name) or "None",
@@ -1657,6 +1826,7 @@ evFrame:RegisterEvent("CHAT_MSG_WHISPER")
 evFrame:RegisterEvent("CHAT_MSG_ADDON")
 evFrame:RegisterEvent("UNIT_AURA")
 evFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+evFrame:RegisterEvent("BAG_UPDATE_COOLDOWN")
 evFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
 
 evFrame:SetScript("OnEvent", function(_, event, ...)
@@ -1671,7 +1841,30 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         if S.db.settings.channelSync and type(JoinTemporaryChannel) == "function" then
             pcall(JoinTemporaryChannel, S.CHANNEL_NAME)
         end
+        S:GetSleepingBagItemSpell()
         S:EvaluatePlayerBuffs()
+        -- Periodic 15s buff-duration check so 3/3 Well-Rested ticking below 60m (no Bonus XP) triggers reliably even without UNIT_AURA
+        if C_Timer and C_Timer.NewTicker then
+            if not S._evalTicker then
+                S._evalTicker = C_Timer.NewTicker(15, function()
+                    if not (InCombatLockdown and InCombatLockdown()) then
+                        pcall(S.EvaluatePlayerBuffs, S)
+                    end
+                end)
+            end
+        elseif not S._evalOnUpdateWired then
+            S._evalOnUpdateWired = true
+            local elapsedAcc = 0
+            evFrame:SetScript("OnUpdate", function(_, elapsed)
+                elapsedAcc = elapsedAcc + (elapsed or 0)
+                if elapsedAcc >= 15 then
+                    elapsedAcc = 0
+                    if not (InCombatLockdown and InCombatLockdown()) then
+                        pcall(S.EvaluatePlayerBuffs, S)
+                    end
+                end
+            end)
+        end
         if C_Timer and C_Timer.After then
             C_Timer.After(5, function() S:BroadcastSelfStats() end)
         end
@@ -1697,14 +1890,12 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                 local ok, n = pcall(GetSpellInfo, spellID)
                 if ok and type(n) == "string" then spellName = n end
             end
-            local low = string.lower(spellName or "")
-            if low:find("sleeping bag", 1, true) then
-                local db = S:EnsureDB()
-                if db.settings.autoArmOnBagCast then
-                    S:ArmBagDown(5)
-                end
+            if S:IsSleepingBagCastSpell(spellID, spellName) then
+                pcall(S.OnSleepingBagPlaced, S)
             end
         end
+    elseif event == "BAG_UPDATE_COOLDOWN" then
+        pcall(S.CheckSleepingBagCooldown, S)
     elseif event == "GROUP_ROSTER_UPDATE" then
         if C_Timer and C_Timer.After then
             C_Timer.After(2, function() S:BroadcastSelfStats() end)

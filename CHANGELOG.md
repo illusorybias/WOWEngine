@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.60.21-beta.6 (Beta Release — Snuggies v1.0.0-beta.6 Parity: ERR-034/037, ERR-038, ERR-039)
+
+- **Outdoor `/say` SecureActionButton Click Fix (`ERR-034` / `ERR-037`)**: Upgraded `SnuggiesToastSecureBtn` to `HookScript("PostClick", ...)` with a 50ms deferred hide alongside `useOnKeyDown = false` and `RegisterForClicks("AnyDown", "AnyUp")` so outdoor `/say` fires cleanly on click.
+- **No-Bonus-XP Refresh Timer & Toast Reliability (`ERR-038`)**: Added a 15-second periodic `EvaluatePlayerBuffs()` ticker, separated Forever `Well-Rested` (`429959`) from its tracking aura (`429960`), and removed `hasCampfire` and `Host Mode OFF` gates on `needsRefreshByDuration` so `< 60m` remaining on 3/3 stacks with no Bonus XP buff reliably pops the refresh toast with exact minutes left.
+- **Cozy Sleeping Bag Placement Host Invite Toast (`ERR-039`)**: Added `Unroll Bag` (`429961` / `429958`), dynamic `GetItemSpell(211527)`, and `BAG_UPDATE_COOLDOWN` detection plus `OnSleepingBagPlaced()` / `ShowHostInviteToast()` so placing a Cozy Sleeping Bag immediately opens the Host Invite toast for solo hosts (`1/5`) and non-full party leaders (`< 5/5`), even with a tent or 3/3 buff present.
+
 ## 1.60.21-beta.5 (Beta Release — Snuggies Toast /say KeyDown Fix, ERR-037)
 
 - Fixed silent no-op when clicking the Snuggies toast `/s` button or Main Hub `Ask (/s)` button while Blizzard's `ActionButtonUseKeyDown` CVar is enabled (`ERR-037`): set `RegisterForClicks("AnyDown", "AnyUp")`, explicit `useOnKeyDown = false`, `type1`/`macrotext1` attributes, and release-only `PostClick` hide so `/say` fires reliably on every click without hiding prematurely.
