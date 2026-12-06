@@ -1,6 +1,10 @@
 local addonName, NS = ...
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 NS.ProfessionMatrices = NS.ProfessionMatrices or {}
 local PM = NS.ProfessionMatrices
 

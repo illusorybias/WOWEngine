@@ -24,13 +24,42 @@ end
 
 _G.SnuggiesLoaded = true
 
+-- Localized hot Lua stdlib & WoW API globals (FU-068 performance pass)
+local pairs = pairs
+local ipairs = ipairs
+local type = type
+local tostring = tostring
+local tonumber = tonumber
+local pcall = pcall
+local math_floor = math.floor
+local math_ceil = math.ceil
+local math_max = math.max
+local math_min = math.min
+local math_abs = math.abs
+local math_random = math.random
+local str_lower = string.lower
+local str_find = string.find
+local str_gmatch = string.gmatch
+local str_gsub = string.gsub
+local str_format = string.format
+local str_sub = string.sub
+local tinsert = table.insert
+local tsort = table.sort
+local wipe = wipe or function(t)
+    for k in pairs(t) do t[k] = nil end
+    return t
+end
+local time = time
+local GetTime = GetTime
+local InCombatLockdown = InCombatLockdown
+
 local S = {}
 _G.Snuggies = S
 if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.0"
+S.VERSION = "1.0.1-beta.1"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -50,6 +79,10 @@ S._lastBagCooldownStart = 0
 S._cachedBagSpellID = nil
 S._cachedBagSpellName = nil
 S._wasInGroup = false
+S._auraEvalPending = false
+S._askShuffleBag = nil
+S._askShuffleIdx = 0
+S._lastAskIdx = 0
 S.redirectCooldowns = {}
 S.claimedRequests = {}
 S.pendingInvites = {}
@@ -69,6 +102,152 @@ local HUMOROUS_TOASTS = {
     "No Sleeping Bag? No problem. One click below and the Snuggies Squad has your back.",
     "Rumor has it the Supreme Snuggle Lord is nearby. Ask for Snuggies!",
 }
+
+-- FU-069: 100 unique WoW: Forever (1.60.1 / Azeroth) humorous /say ways to ask for a Snuggies / Sleeping Bag invite
+local HUMOROUS_ASK_LINES = {
+    "Looking for a snuggies invite before my toes turn into rank 1 Frostbolts!",
+    "You no take candle, but can I borrow a cozy sleeping bag invite?",
+    "Mrglgrgl! (Roughly translates to: please invite me for snuggies!)",
+    "Barrens chat told me Mankrik's wife is hiding in a cozy sleeping bag -- invite please?",
+    "Hogger beat me up and stole my blanket -- spare a snuggies invite?",
+    "Defias Pillagers fireballed my eyebrows off, anyone got room for snuggies?",
+    "Stitches is chasing me through Duskwood, let me hide in your sleeping bag!",
+    "My Hearthstone is on cooldown and I need emergency snuggies!",
+    "Will trade Crossroads gossip for a warm sleeping bag invite!",
+    "Even Molten Core isn't as toasty as a good snuggies party -- got a spot?",
+    "More dots? No, more snuggies! Invite me to the cozy campfire please!",
+    "Onyxia wiped my raid and my rested XP bar -- can I get a sleeping bag invite?",
+    "Roll me up like the coziest burrito in Azeroth -- snuggies invite please!",
+    "Is there room in the bedroll for one more chilly adventurer?",
+    "My rested XP bar has severe envy -- anyone sharing a cozy sleeping bag?",
+    "Sailed back from Zephras Isle with wet boots, desperately need snuggies!",
+    "Could a kind hero adopt me into their sleeping bag cuddle puddle?",
+    "Elwynn wolves ate my tent, can I squeeze into your snuggies group?",
+    "Durotar sun went down and now I'm shivering -- sleeping bag invite please!",
+    "Westfall dust got in my eyes, need a nap in someone's cozy sleeping bag!",
+    "Stranglethorn gankers ruined my vibe, prescribe me one snuggies invite!",
+    "Winterspring frostbite is creeping in -- thaw me out with a sleeping bag invite!",
+    "Even the Dwarves of Dun Morogh think I look cold -- spare a cuddle invite?",
+    "Ironforge forge is too loud for napping, got a quiet sleeping bag spot?",
+    "Orgrimmar Auction House stressed me out -- need emergency snuggle time!",
+    "Stormwind guards told me to stop sleeping on the cobbles -- snuggies invite?",
+    "Thunder Bluff breeze is chilly tonight, anyone sharing a warm blanket?",
+    "Undercity slime ruined my pajamas -- looking for a fresh sleeping bag group!",
+    "Darnassus wisps won't stop glowing while I try to nap -- snuggies invite please!",
+    "Goldshire inn has no vacancies, can I crash in your cozy sleeping bag?",
+    "Booty Bay goblins tried to charge 50g for a pillow -- got any snuggies to spare?",
+    "Gadgetzan desert nights are freezing! Can I hop in for a sleeping bag buff?",
+    "Ashenvale owls keep hooting at me -- invite me for a cozy slumber party!",
+    "Climbed all of Stonetalon and forgot my bedroll -- snuggies invite please!",
+    "Jumped off Loch Modan dam and soaked my socks -- need campfire snuggies!",
+    "Still haven't climbed Thoradin's Wall for my own bag -- share a snuggies invite?",
+    "My Mage forgot to conjure blankets -- anyone got a sleeping bag invite?",
+    "Ran out of Conjured Water and coziness -- looking for a snuggies party!",
+    "My Warlock's Imp refuses to be a space heater -- need a cozy sleeping bag!",
+    "Hunter pet hogged the whole campfire -- got room for snuggies?",
+    "Tried bear form for warmth, still want a cozy sleeping bag invite!",
+    "Paladin Bubble won't block this chill -- rescue me with snuggies!",
+    "Rogue stealthing around the campfire hoping for a sneaky cuddle invite!",
+    "Priest casting Power Word: Blanket -- anyone got a sleeping bag spot?",
+    "Shaman dropped Searing Totem but it burned my marshmallows -- snuggies invite?",
+    "Warrior rage is decaying from cold toes -- charge me into a sleeping bag group!",
+    "Looking for a cozy sleeping bag to refresh my Well-Rested stacks please!",
+    "Can I tuck into someone's sleeping bag for that sweet bonus XP buff?",
+    "Begging for snuggies like a level 12 begging a Mage for portals!",
+    "Got marshmallows and zero shame -- invite me for campfire snuggies!",
+    "Ready for a tactical Azeroth nap -- anyone sharing a sleeping bag?",
+    "My quest log is heavy and my eyelids are heavier -- snuggies invite please!",
+    "Don't make me sleep on a cold Kodo -- spare a cozy sleeping bag spot?",
+    "Even a Kobold's candle looks warm right now -- invite me for snuggies!",
+    "Escaped the Murloc tide in Redridge -- need a dry blanket and snuggies!",
+    "Gnomeregan troggs stole my slippers -- can I join your sleeping bag party?",
+    "Darkshore rain soaked my cloak -- defrost me with a snuggies invite!",
+    "Swamp of Sorrows is way too soggy for camping solo -- share a sleeping bag?",
+    "Tanaris sand got in my bedroll -- looking for a clean snuggies invite!",
+    "Felwood vibes are gloomy -- brighten my day with a cozy cuddle invite!",
+    "Un'Goro Devilsaur stomped my tent -- rescue me into your sleeping bag!",
+    "Plaguelands gave me the shivers -- need blessed campfire snuggies!",
+    "Silithus bugs ate my quilt -- anyone got room in a sleeping bag?",
+    "Badlands rocks make terrible pillows -- snuggies invite please!",
+    "Searing Gorge is somehow still less cozy than a sleeping bag -- invite?",
+    "Arathi Highlands wind knocked my campfire out -- spare a snuggies spot?",
+    "Hillsbrad yeti stole my cocoa -- warm me up with a sleeping bag invite!",
+    "Silverpine Worgen are howling, let me hide under your cozy blanket!",
+    "Tirisfal fog is damp and spooky -- invite me for a snuggle buff!",
+    "Mulgore plains are chilly after dusk -- anyone sharing a cozy bedroll?",
+    "Teldrassil branches are pokey -- looking for a soft sleeping bag group!",
+    "Loch Modan troggs laughed at my lack of Well-Rested stacks -- snuggies please!",
+    "Wetlands crocolisks chomped my sleeping bag -- can I share yours?",
+    "Thousand Needles elevator scared me awake -- need calming snuggies!",
+    "Desolace is living up to its name without a sleeping bag -- invite please!",
+    "Feralas rain won't stop -- any hero got room under a cozy canopy or bag?",
+    "Dustwallow Marsh mosquitoes hate campfires -- invite me for snuggies!",
+    "Azshara cliffs are freezing -- throw a chilly hero a sleeping bag invite!",
+    "Hinterlands trolls won't share their fire -- looking for a snuggies party!",
+    "Alterac snow is up to my knees -- emergency cuddle invite needed!",
+    "Blasted Lands scorched my boots -- need a cozy sleeping bag rest!",
+    "Burning Steppes lava is too spicy, I prefer mild campfire snuggies -- invite?",
+    "Deadwind Pass is creepy -- can I join a cozy sleeping bag slumber party?",
+    "Redridge gnolls stole my smores -- spare a snuggies invite?",
+    "Barrens zebras took 40 kills for 4 hooves, I earned a sleeping bag nap -- invite?",
+    "My repair bill made me cry, comfort me with a snuggies invite!",
+    "Lost a loot roll by 1 point -- heal my soul with a cozy cuddle invite!",
+    "Missed the zeppelin by half a second -- anyone got snuggies while I wait?",
+    "Missed the Menethil boat again -- might as well nap in a sleeping bag! Invite?",
+    "Waiting on a flight path with cold feet -- spare a snuggies spot?",
+    "Seeking certified Snuggle Lord for immediate Well-Rested buff refresh!",
+    "Apply directly to campfire: one chilly hero needing a sleeping bag invite!",
+    "Professional blanket burrito seeking cozy sleeping bag group!",
+    "Will bring positive vibes and zero aggro for a snuggies invite!",
+    "Doctor's orders: 3 minutes of cozy sleeping bag rest -- can I join?",
+    "My XP bar is begging for that sweet sleeping bag bonus -- invite please!",
+    "Deploying emergency puppy eyes for a warm cuddle and sleeping bag invite!",
+    "Anyone got a spare pillow and a spot in the snuggies squad?",
+    "Too tired to fight boars without my Well-Rested buff -- sleeping bag invite?",
+    "Don't forget to bring a sleeping bag... I forgot mine! Snuggies invite please!",
+}
+
+local CLASSIC_ASK_LINE = "Snuggies invite please!"
+
+function S:NextHumorousAskLine()
+    local total = #HUMOROUS_ASK_LINES
+    if total == 0 then return CLASSIC_ASK_LINE end
+    if not self._askShuffleBag or self._askShuffleIdx < 1 or self._askShuffleIdx > total then
+        if not self._askShuffleBag then
+            self._askShuffleBag = {}
+            for i = 1, total do
+                self._askShuffleBag[i] = i
+            end
+        end
+        -- Fisher-Yates in-place shuffle (zero extra allocations)
+        local bag = self._askShuffleBag
+        for i = total, 2, -1 do
+            local j = math_random(1, i)
+            bag[i], bag[j] = bag[j], bag[i]
+        end
+        -- Avoid back-to-back repeat across shuffle boundary
+        if total > 1 and bag[1] == self._lastAskIdx then
+            bag[1], bag[total] = bag[total], bag[1]
+        end
+        self._askShuffleIdx = 1
+    end
+    local idx = self._askShuffleBag[self._askShuffleIdx]
+    self._askShuffleIdx = self._askShuffleIdx + 1
+    self._lastAskIdx = idx
+    return HUMOROUS_ASK_LINES[idx] or CLASSIC_ASK_LINE
+end
+
+function S:GetAskLine()
+    local db = self:EnsureDB()
+    if db.settings.useHumorousAskLines == false then
+        return CLASSIC_ASK_LINE
+    end
+    return self:NextHumorousAskLine()
+end
+
+function S:GetAskMacroText()
+    return "/say " .. self:GetAskLine()
+end
 
 local THEMES = {
     default = {
@@ -184,6 +363,7 @@ function S:EnsureDB()
     if cfg.hostEnabled == nil then cfg.hostEnabled = false end
     if cfg.autoArmOnBagCast == nil then cfg.autoArmOnBagCast = true end
     if cfg.autoInviteAllRequests == nil then cfg.autoInviteAllRequests = true end
+    if cfg.useHumorousAskLines == nil then cfg.useHumorousAskLines = true end
     if cfg.redirectDerivatives == nil then cfg.redirectDerivatives = true end
     if cfg.refreshToasts == nil then cfg.refreshToasts = true end
     if cfg.hostSayButtonToast == nil then cfg.hostSayButtonToast = true end
@@ -235,30 +415,48 @@ function S:GetThemeSpec()
     return THEMES[mode] or THEMES.default
 end
 
-function S:ApplyBackdrop(frame, kind)
+local BACKDROP_CACHE = {}
+
+local function GetCachedBackdrop(spec, kind)
+    local key = spec.id .. ":" .. (kind or "window")
+    local bd = BACKDROP_CACHE[key]
+    if not bd then
+        local edgeSz = (kind == "panel") and 12 or spec.edgeSize
+        local inset = (edgeSz >= 20) and 6 or 4
+        bd = {
+            bgFile = spec.bgFile,
+            edgeFile = spec.edgeFile,
+            tile = true,
+            tileSize = (edgeSz >= 20) and 32 or 16,
+            edgeSize = edgeSz,
+            insets = { left = inset, right = inset, top = inset, bottom = inset },
+        }
+        BACKDROP_CACHE[key] = bd
+    end
+    return bd
+end
+
+function S:ApplyBackdrop(frame, kind, force)
     if not frame then return end
+    local spec = self:GetThemeSpec()
+    local kindKey = kind or "window"
+    if (not force) and frame._snuggiesThemeId == spec.id and frame._snuggiesBackdropKind == kindKey then
+        return
+    end
     if type(frame.SetBackdrop) ~= "function" and type(Mixin) == "function" and type(BackdropTemplateMixin) == "table" then
         pcall(Mixin, frame, BackdropTemplateMixin)
     end
     if type(frame.SetBackdrop) ~= "function" then return end
-    local spec = self:GetThemeSpec()
-    local bgCol = (kind == "panel") and spec.panelColor or spec.bgColor
-    local edgeSz = (kind == "panel") and 12 or spec.edgeSize
-    local inset = (edgeSz >= 20) and 6 or 4
-    pcall(frame.SetBackdrop, frame, {
-        bgFile = spec.bgFile,
-        edgeFile = spec.edgeFile,
-        tile = true,
-        tileSize = (edgeSz >= 20) and 32 or 16,
-        edgeSize = edgeSz,
-        insets = { left = inset, right = inset, top = inset, bottom = inset },
-    })
+    local bgCol = (kindKey == "panel") and spec.panelColor or spec.bgColor
+    pcall(frame.SetBackdrop, frame, GetCachedBackdrop(spec, kindKey))
     if frame.SetBackdropColor then
         pcall(frame.SetBackdropColor, frame, bgCol[1], bgCol[2], bgCol[3], bgCol[4])
     end
     if frame.SetBackdropBorderColor then
         pcall(frame.SetBackdropBorderColor, frame, spec.borderColor[1], spec.borderColor[2], spec.borderColor[3], spec.borderColor[4])
     end
+    frame._snuggiesThemeId = spec.id
+    frame._snuggiesBackdropKind = kindKey
 end
 
 function S:AttachWOWEngine(weNS)
@@ -545,43 +743,48 @@ function S:ScanUnitBuffs(unit)
     local inSleepingBag = false
     local hasBonusXP = false
     local now = (GetTime and GetTime()) or 0
+    local getAuraByIdx = (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) or nil
+    local unitBuffFn = (not getAuraByIdx and type(UnitBuff) == "function") and UnitBuff or nil
+    if not getAuraByIdx and not unitBuffFn then
+        return hasCampfire, bagStacks, bagRemaining, inSleepingBag, hasBonusXP
+    end
 
     for i = 1, 40 do
         local name, applications, expirationTime, spellID
-        if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
-            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
+        if getAuraByIdx then
+            local ok, aura = pcall(getAuraByIdx, unit, i, "HELPFUL")
             if not ok or not aura then break end
             name = aura.name
             applications = aura.applications or 0
             expirationTime = aura.expirationTime or 0
             spellID = aura.spellId
-        elseif type(UnitBuff) == "function" then
-            local ok, bName, _, bCount, _, _, bExp, _, _, _, bSpellID = pcall(UnitBuff, unit, i)
+        else
+            local ok, bName, _, bCount, _, _, bExp, _, _, _, bSpellID = pcall(unitBuffFn, unit, i)
             if not ok or not bName then break end
             name = bName
             applications = bCount or 0
             expirationTime = bExp or 0
             spellID = bSpellID
-        else
-            break
         end
 
         if type(name) == "string" then
-            -- Normalize hyphens/underscores to spaces so "Well-Rested" and "Well Rested" both match
-            local low = string.lower(name):gsub("[%-_]+", " ")
+            local low = str_lower(name)
+            if str_find(low, "-", 1, true) or str_find(low, "_", 1, true) then
+                low = str_gsub(low, "[%-_]+", " ")
+            end
             local isBagBuffSpell = spellID and SLEEPING_BAG_BUFF_SPELL_IDS[spellID] or false
             local isBagTrackAura = spellID and SLEEPING_BAG_AURA_SPELL_IDS[spellID] or false
 
-            if low:find("cozy fire", 1, true) or low:find("campfire", 1, true) or low:find("camp fire", 1, true) or low:find("camp tent", 1, true) then
+            if str_find(low, "cozy fire", 1, true) or str_find(low, "campfire", 1, true) or str_find(low, "camp fire", 1, true) or str_find(low, "camp tent", 1, true) then
                 hasCampfire = true
             end
-            if isBagTrackAura or low:find("sleeping bag", 1, true) or low:find("cozy sleeping", 1, true) then
+            if isBagTrackAura or str_find(low, "sleeping bag", 1, true) or str_find(low, "cozy sleeping", 1, true) then
                 inSleepingBag = true
             end
-            if low:find("bonus experience", 1, true) or low:find("bonus xp", 1, true) or low:find("student fodder", 1, true) or low:find("discoverer", 1, true) then
+            if str_find(low, "bonus experience", 1, true) or str_find(low, "bonus xp", 1, true) or str_find(low, "student fodder", 1, true) or str_find(low, "discoverer", 1, true) then
                 hasBonusXP = true
             end
-            if (not isBagTrackAura) and (isBagBuffSpell or low:find("well rested", 1, true) or low:find("sleeping bag", 1, true) or low:find("cozy sleeping", 1, true)) then
+            if (not isBagTrackAura) and (isBagBuffSpell or str_find(low, "well rested", 1, true) or str_find(low, "sleeping bag", 1, true) or str_find(low, "cozy sleeping", 1, true)) then
                 local st = tonumber(applications) or 0
                 if st < 1 then st = 1 end
                 local rem = (expirationTime and expirationTime > now) and (expirationTime - now) or 0
@@ -873,8 +1076,8 @@ function S:EnsureToastFrame()
 
     -- SecureActionButtonTemplate for open-world /say (100% Blizzard hardware-event compliant, zero ADDON_ACTION_BLOCKED)
     -- Register both AnyDown & AnyUp + useOnKeyDown=false and NEVER call SetScript("OnClick", ...) on this button.
-    -- FU-062: Keep the toast open after clicking /s so the player can re-click if no one invites right away;
-    -- show non-intrusive "(Sent #N)" feedback on release via HookScript("PostClick") without hiding the frame.
+    -- FU-062 + FU-069: Keep the toast open after clicking /s with "(Sent #N)" feedback, and rotate to the next
+    -- non-repeating WoW: Forever humorous ask line out of combat so every click stays fresh.
     local securePrimaryBtn = CreateFrame("Button", "SnuggiesToastSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
     securePrimaryBtn:SetSize(210, 24)
     securePrimaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
@@ -882,11 +1085,16 @@ function S:EnsureToastFrame()
     securePrimaryBtn:SetAttribute("useOnKeyDown", false)
     securePrimaryBtn:SetAttribute("type", "macro")
     securePrimaryBtn:SetAttribute("type1", "macro")
-    securePrimaryBtn:HookScript("PostClick", function(_, _, down)
+    securePrimaryBtn:HookScript("PostClick", function(btn, _, down)
         if not down and f and f.titleText then
             f._sayClicks = (f._sayClicks or 0) + 1
             local baseTitle = f._baseTitle or "|cfff5a623Snuggies Alert|r"
             f.titleText:SetText(baseTitle .. " |cff10b981(Sent #" .. f._sayClicks .. ")|r")
+            if f._rotateAskLine and not (InCombatLockdown and InCombatLockdown()) then
+                local nextMacro = S:GetAskMacroText()
+                btn:SetAttribute("macrotext", nextMacro)
+                btn:SetAttribute("macrotext1", nextMacro)
+            end
         end
     end)
     securePrimaryBtn:Hide()
@@ -912,12 +1120,13 @@ function S:HideToastIfKind(kind)
     end
 end
 
-function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondaryLabel, secondaryFn)
+function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondaryLabel, secondaryFn, rotateAskLine)
     if InCombatLockdown and InCombatLockdown() then return end
     local f = self:EnsureToastFrame()
     self:ApplyBackdrop(f, "window")
     f._baseTitle = titleText or "|cfff5a623Snuggies Alert|r"
     f._sayClicks = 0
+    f._rotateAskLine = rotateAskLine and true or false
     f.titleText:SetText(f._baseTitle)
     f.bodyText:SetText(bodyText or "")
 
@@ -970,21 +1179,22 @@ function S:ShowRefreshToast(forceDemo, remainingSecs)
     end
     self.lastToastAt = time()
     self._toastKind = "refresh"
-    local line = HUMOROUS_TOASTS[math.random(1, #HUMOROUS_TOASTS)]
+    local line = HUMOROUS_TOASTS[math_random(1, #HUMOROUS_TOASTS)]
     if type(remainingSecs) == "number" and remainingSecs > 0 then
-        local minsLeft = math.max(1, math.ceil(remainingSecs / 60))
-        line = string.format("Only %dm left on your 3/3 Well-Rested buff (no Bonus XP)! %s", minsLeft, line)
+        local minsLeft = math_max(1, math_ceil(remainingSecs / 60))
+        line = str_format("Only %dm left on your 3/3 Well-Rested buff (no Bonus XP)! %s", minsLeft, line)
     end
     self:ShowToast(
         "|cfff5a623Snuggies Refresh Check!|r",
         line,
         "Ask for Snuggies (/s)",
-        "/say Looking for a snuggies invite!",
+        self:GetAskMacroText(),
         "Snooze 15m",
         function()
             S.snoozeUntil = time() + 900
             S:Print("Snuggies refresh toasts snoozed for 15 minutes.")
-        end
+        end,
+        true
     )
 end
 
@@ -1058,34 +1268,36 @@ function S:SayLookingForSnuggies()
         if ok and res then inInst = true end
     end
     if inInst and type(SendChatMessage) == "function" then
-        pcall(SendChatMessage, "Looking for a snuggies invite!", "SAY")
+        pcall(SendChatMessage, self:GetAskLine(), "SAY")
         return
     end
     self:ShowRefreshToast(true)
-    self:Print("Click |cfff5a623'Ask for Snuggies (/s)'|r on the toast (or use a native macro: |cff00ff00/s Looking for a snuggies invite!|r).")
+    self:Print("Click |cfff5a623'Ask for Snuggies (/s)'|r on the toast (rotates 100 WoW: Forever lines, or use a native macro: |cff00ff00/s Snuggies invite please!|r).")
 end
 
 -- ============================================================
--- Chat Matching (FU-061 Robust Natural-Language Classifier),
--- Host Auto-Invite & Multi-Host Deduplication
+-- Chat Matching (FU-061 + FU-068 + FU-069 O(1) Dictionary &
+-- Thesaurus Token Classifier), Host Auto-Invite & Deduplication
 -- ============================================================
 
-local HOST_EXCLUSION_PHRASES = {
+local function MakeWordSet(list)
+    local t = {}
+    for i = 1, #list do
+        t[list[i]] = true
+    end
+    return t
+end
+
+-- Pre-compiled O(1) False-Positive Exclusion Dictionaries (Host, Trade/LFG, Post-Buff Exits)
+local HOST_EXCLUSION_WORD_SET = MakeWordSet({
+    "hosting",
+})
+
+local HOST_EXCLUSION_BIGRAM_SET = MakeWordSet({
     "join me",
-    "ask for snuggies",
     "bag down",
-    "bag is down",
-    "dropped a bag",
-    "dropped my bag",
     "putting bag",
-    "put bag down",
-    "putting down a bag",
     "dropping bag",
-    "dropping a bag",
-    "drop my bag",
-    "i have a bag",
-    "i have bag",
-    "we have a bag",
     "free snuggies",
     "giving snuggies",
     "whisper for",
@@ -1093,176 +1305,272 @@ local HOST_EXCLUSION_PHRASES = {
     "whisper me",
     "pst me",
     "inviting for",
+})
+
+local HOST_EXCLUSION_TRIGRAM_SET = MakeWordSet({
+    "ask for snuggies",
+    "bag is down",
+    "dropped a bag",
+    "dropped my bag",
+    "put bag down",
+    "putting down bag",
+    "dropping a bag",
+    "drop my bag",
+    "i have bag",
+    "have a bag", -- only excluded when preceded by i/we via 4-gram check below? Kept strictly i/we below!
+})
+HOST_EXCLUSION_TRIGRAM_SET["have a bag"] = nil -- allow seeker asks like "anyone have a bag?"
+
+local HOST_EXCLUSION_PHRASE_FALLBACK = {
+    "i have a bag",
+    "we have a bag",
+    "putting down a bag",
 }
 
-local HOST_EXCLUSION_WORDS = {
-    "hosting",
-}
-
-local TRADE_LFG_EXCLUSION_WORDS = {
+local TRADE_LFG_WORD_SET = MakeWordSet({
     "wtb", "wts", "wtt", "selling", "buying", "lfm",
     "rfc", "wc", "dm", "vc", "sfk", "bfd", "gnomer", "sm",
     "rfk", "rfd", "ulda", "zf", "mara", "brd", "lbrs", "ubrs",
     "strat", "scholo", "mc", "ony", "bwl", "zg", "aq20", "aq40", "naxx",
-}
+})
 
-local TRADE_LFG_EXCLUSION_PHRASES = {
+local TRADE_LFG_BIGRAM_SET = MakeWordSet({
     "lf tank", "lf heal", "lf healer", "lf heals", "lf dps",
     "need tank", "need heal", "need healer", "need dps",
-}
+})
 
-local EXIT_EXCLUSION_WORDS = {
+local EXIT_EXCLUSION_WORD_SET = MakeWordSet({
     "thanks", "thx", "ty", "tyvm", "leaving", "nvm", "full",
-}
+})
 
-local EXIT_EXCLUSION_PHRASES = {
-    "thank you", "already got", "already have", "have 3 3", "got 3 3",
+local EXIT_EXCLUSION_BIGRAM_SET = MakeWordSet({
+    "thank you", "already got", "already have",
     "no thanks", "all set", "good now",
-}
+})
 
--- Tier 1: Direct Snuggies / Cuddle / Cozy-Nap keywords
-local TIER1_STEMS = {
-    "snuggies", "snuggie", "snuggy", "snuggs",
-    "snuggle", "snuggles", "snuggling", "snuggly",
-    "cuddle", "cuddles", "cuddling", "cuddly",
-    "spooning", "naptime", "slumber",
-}
+local EXIT_EXCLUSION_TRIGRAM_SET = MakeWordSet({
+    "have 3 3", "got 3 3",
+})
 
--- Collapsed-repeat stems (catches "cuuuddles", "snugggiesss", "snugggle")
-local TIER1_DEDUP_STEMS = {
-    "snugie", "snugy", "snugl", "cudl",
-}
+-- Pre-compiled O(1) Tier 1 Dictionary & Thesaurus (Direct Snuggies / Cuddle / Sleep Synonyms)
+local TIER1_WORD_SET = MakeWordSet({
+    "snuggies", "snuggie", "snuggy", "snuggs", "snug", "snugs",
+    "snuggle", "snuggles", "snuggling", "snuggled", "snuggly",
+    "cuddle", "cuddles", "cuddling", "cuddled", "cuddly",
+    "hug", "hugs", "hugging",
+    "spoon", "spooning", "spoons",
+    "nuzzle", "nuzzling", "nestle", "nestling",
+    "bedroll", "bedrolls", "blanket", "blankets", "blankie", "blankies",
+    "quilt", "quilts", "pillow", "pillows",
+    "sleepingbag", "slumber", "slumberparty", "sleepover",
+    "naptime", "snooze", "snoozing", "doze", "dozing", "siesta",
+    "zzzz", "zzz",
+    "pajamas", "pjs", "onesie", "cocoon", "burrito",
+    "hibernate", "hibernating", "tuck", "tucked",
+    "smores", "marshmallow", "marshmallows", "cocoa", "coziness",
+})
 
-local TIER1_WORDS = {
-    "snug", "snugs", "spoon", "spoons", "blanket", "blankets",
-}
+local TIER1_BIGRAM_SET = MakeWordSet({
+    "nap time", "slumber party", "cuddle puddle", "snuggle time",
+})
 
-local TIER1_PHRASES = {
-    "nap time",
-}
+-- O(1) Collapsed-repeat Tier 1 stems (catches "cuuuddlesss", "snugggiesss", "snugggle", "zzzzzz")
+local TIER1_DEDUP_WORD_SET = MakeWordSet({
+    "snugies", "snugie", "snugy", "snugs", "snug",
+    "snugle", "snugles", "snugling", "snugled", "snugly",
+    "cudle", "cudles", "cudling", "cudled", "cudly",
+    "spon", "spons", "sponing", "nuzle", "nuzling",
+    "blankie", "blankies", "pilow", "pilows",
+    "snoze", "snozing", "z", "zz", "pajamas", "burito",
+})
 
--- Tier 2: Sleeping Bag / Camp / Tent / Rested XP Buff topics
-local TIER2_PHRASES = {
+local EXACT_SNUGGIES_WORD_SET = MakeWordSet({
+    "snuggies", "snuggie", "snuggy", "snuggs", "snug", "snugs",
+})
+
+local EXACT_SNUGGIES_DEDUP_SET = MakeWordSet({
+    "snugies", "snugie", "snugy", "snugs", "snug",
+})
+
+-- Pre-compiled O(1) Tier 2 Dictionary & Thesaurus (Camp / Bag / Tent / Rested / Warmth Topics)
+local TIER2_WORD_SET = MakeWordSet({
+    "sleepingbag", "cozy", "coziest", "comfy", "toasty", "warm", "warmth", "roasty",
+    "campfire", "campfires", "bonfire", "firepit", "tent", "canopy", "camp", "camping",
+    "bunk", "cot", "hammock", "mattress", "nap", "napping", "sleep", "sleeping", "sleepy",
+    "rest", "rested", "wellrested", "buff", "stack", "stacks", "refresh",
+    "frostbite", "frostbolts", "freezing", "chilly", "shivering", "shivers", "candle",
+})
+
+local TIER2_BIGRAM_SET = MakeWordSet({
     "sleeping bag", "sleep bag", "cozy bag", "cozy fire",
     "bag buff", "bag inv", "bag invite", "bag group", "bag party", "bag refresh",
     "camp buff", "camp inv", "camp invite", "camp fire",
     "tent buff", "tent inv", "tent invite",
-    "xp buff", "exp buff",
+    "xp buff", "exp buff", "bonus xp", "xp bonus", "sleeping bag",
     "well rested", "rested buff", "rested xp", "rested exp",
     "buff inv", "buff invite", "buff group", "buff party", "buff refresh",
     "sleeping buff",
-}
+})
 
-local TIER2_WORDS = {
-    "sleepingbag", "cozy", "campfire", "tent", "rested", "wellrested",
-    "stack", "stacks", "refresh",
-}
+-- Pre-compiled O(1) Request / Join / Invite Intent Dictionary
+local REQUEST_INTENT_WORD_SET = MakeWordSet({
+    "inv", "invite", "invites", "inviting", "join", "group", "grp", "party", "pt",
+    "lf", "lfg", "need", "needs", "needing", "want", "wants",
+    "share", "sharing", "room", "spot", "spots", "slot", "slots", "space",
+    "pls", "plz", "please", "beg", "begging", "spare", "lend", "borrow",
+    "adopt", "rescue", "save", "warm", "thaw", "defrost", "comfort", "heal",
+    "hook", "squeeze", "hop", "pop", "tag", "crash", "hide", "charge", "throw",
+    "anyone", "anybody", "any", "where", "who", "trade", "translate", "translates",
+    "seeking", "apply", "refresh", "mind",
+})
 
-local REQUEST_INTENT_WORDS = {
-    "inv", "invite", "invites", "join", "group", "grp", "party", "pt",
-    "lf", "lfg", "need", "want", "anyone", "anybody", "any",
-    "share", "sharing", "room", "spot", "spots", "slot", "slots",
-    "pls", "plz", "please", "mind", "squeeze", "refresh",
-}
+local REQUEST_INTENT_BIGRAM_SET = MakeWordSet({
+    "can i", "could i", "may i", "got room", "have room", "got a", "have a",
+    "is there", "who has", "looking for", "hop in", "get in", "pop in",
+    "tag along", "buff me", "open spot", "any room", "any spot",
+    "let me", "prescribe me", "warm me", "thaw me",
+})
 
-local REQUEST_INTENT_PHRASES = {
-    "can i", "could i", "may i", "hook me up",
-    "hop in", "get in", "pop in", "tag along",
-    "buff me", "let me in", "got room", "have room", "open spot", "any room", "any spot",
-}
+local REQUEST_INTENT_TRIGRAM_SET = MakeWordSet({
+    "hook me up", "let me in", "let me hide", "can i join", "can i share",
+})
 
-local CASUAL_COMMENT_WORDS = {
+local CASUAL_COMMENT_WORD_SET = MakeWordSet({
     "nice", "cool", "awesome", "neat", "love", "pretty", "sick",
-}
+})
 
-local WHISPER_SHORT_WORDS = {
+local WHISPER_SHORT_WORD_SET = MakeWordSet({
     "inv", "invite", "bag", "buff", "cuddle", "cuddles", "snug", "snuggies",
     "snuggle", "tent", "camp", "rested", "cozy", "xp", "refresh", "join", "spot", "room",
-}
+})
 
-local function NormalizeChatText(msg)
-    local rawLow = string.lower(Trim(msg or ""))
-    local hasQuestion = rawLow:find("?", 1, true) ~= nil
-    local hasThreeOfThree = rawLow:find("3/3", 1, true) ~= nil
-    local norm = rawLow:gsub("[%p]+", " ")
-    norm = Trim(norm:gsub("%s+", " "))
-    local padded = " " .. norm .. " "
-    local dedup = norm:gsub("(%a)%1+", "%1")
-    local wordCount = 0
-    for _ in norm:gmatch("%S+") do
-        wordCount = wordCount + 1
-    end
-    return norm, padded, dedup, wordCount, hasQuestion, hasThreeOfThree
-end
-
-local function HasWord(padded, word)
-    return padded:find(" " .. word .. " ", 1, true) ~= nil
-end
-
-local function HasPhrase(padded, phrase)
-    return padded:find(" " .. phrase .. " ", 1, true) ~= nil
-end
-
-local function HasExactSnuggiesWord(norm, padded, dedup)
-    if norm:find("snuggie", 1, true) or norm:find("snuggy", 1, true) or norm:find("snuggs", 1, true) then
-        return true
-    end
-    if dedup:find("snugie", 1, true) or dedup:find("snugy", 1, true) then
-        return true
-    end
-    if HasWord(padded, "snug") or HasWord(padded, "snugs") then
-        return true
-    end
-    return false
-end
-
+-- Single-pass zero-table-allocation O(1) token classifier
 function S:ClassifySnuggiesChat(msg, event)
-    if type(msg) ~= "string" then
+    if type(msg) ~= "string" or msg == "" then
         return "IGNORE", "none", "empty"
     end
-    local norm, padded, dedup, wordCount, hasQuestion, hasThreeOfThree = NormalizeChatText(msg)
+    local rawLow = str_lower(Trim(msg))
+    if rawLow == "" then
+        return "IGNORE", "none", "empty"
+    end
+    if str_find(rawLow, "3/3", 1, true) then
+        return "IGNORE", "excluded", "exit(3/3)"
+    end
+
+    local hasQuestion = (str_find(rawLow, "?", 1, true) ~= nil)
+    local norm = Trim(str_gsub(str_gsub(rawLow, "[%p]+", " "), "%s+", " "))
     if norm == "" then
         return "IGNORE", "none", "empty"
     end
 
-    -- 1. False-positive exclusions (Host chatter, Trade/Dungeon LFG, Exits/Thanks)
-    if hasThreeOfThree then
-        return "IGNORE", "excluded", "exit(3/3)"
-    end
-    for _, ph in ipairs(HOST_EXCLUSION_PHRASES) do
-        if HasPhrase(padded, ph) then
+    -- Check the 3 rare 4-word host exclusion phrases once
+    local padded = " " .. norm .. " "
+    for i = 1, #HOST_EXCLUSION_PHRASE_FALLBACK do
+        local ph = HOST_EXCLUSION_PHRASE_FALLBACK[i]
+        if str_find(padded, " " .. ph .. " ", 1, true) then
             return "IGNORE", "excluded", "host(" .. ph .. ")"
         end
     end
-    for _, w in ipairs(HOST_EXCLUSION_WORDS) do
-        if HasWord(padded, w) then
-            return "IGNORE", "excluded", "host(" .. w .. ")"
+
+    local wordCount = 0
+    local prevTok = nil
+    local prev2Tok = nil
+    local exactSnuggies = false
+    local tier1Reason = nil
+    local tier2Topic = nil
+    local intentReason = hasQuestion and "?" or nil
+    local hasCasual = false
+    local whisperWord = nil
+
+    for tok in str_gmatch(norm, "%S+") do
+        wordCount = wordCount + 1
+        local bigram = prevTok and (prevTok .. " " .. tok) or nil
+        local trigram = (prev2Tok and bigram) and (prev2Tok .. " " .. bigram) or nil
+
+        -- 1. O(1) False-positive exclusion checks (abort immediately!)
+        if HOST_EXCLUSION_WORD_SET[tok] then
+            return "IGNORE", "excluded", "host(" .. tok .. ")"
         end
-    end
-    for _, ph in ipairs(TRADE_LFG_EXCLUSION_PHRASES) do
-        if HasPhrase(padded, ph) then
-            return "IGNORE", "excluded", "lfg(" .. ph .. ")"
+        if bigram and HOST_EXCLUSION_BIGRAM_SET[bigram] then
+            return "IGNORE", "excluded", "host(" .. bigram .. ")"
         end
-    end
-    for _, w in ipairs(TRADE_LFG_EXCLUSION_WORDS) do
-        if HasWord(padded, w) then
-            return "IGNORE", "excluded", "lfg/trade(" .. w .. ")"
+        if trigram and HOST_EXCLUSION_TRIGRAM_SET[trigram] then
+            return "IGNORE", "excluded", "host(" .. trigram .. ")"
         end
-    end
-    for _, ph in ipairs(EXIT_EXCLUSION_PHRASES) do
-        if HasPhrase(padded, ph) then
-            return "IGNORE", "excluded", "exit(" .. ph .. ")"
+        if TRADE_LFG_WORD_SET[tok] then
+            return "IGNORE", "excluded", "lfg/trade(" .. tok .. ")"
         end
-    end
-    for _, w in ipairs(EXIT_EXCLUSION_WORDS) do
-        if HasWord(padded, w) then
-            return "IGNORE", "excluded", "exit(" .. w .. ")"
+        if bigram and TRADE_LFG_BIGRAM_SET[bigram] then
+            return "IGNORE", "excluded", "lfg(" .. bigram .. ")"
         end
+        if EXIT_EXCLUSION_WORD_SET[tok] then
+            return "IGNORE", "excluded", "exit(" .. tok .. ")"
+        end
+        if bigram and EXIT_EXCLUSION_BIGRAM_SET[bigram] then
+            return "IGNORE", "excluded", "exit(" .. bigram .. ")"
+        end
+        if trigram and EXIT_EXCLUSION_TRIGRAM_SET[trigram] then
+            return "IGNORE", "excluded", "exit(" .. trigram .. ")"
+        end
+
+        -- 2. O(1) Exact snuggies word & Tier 1 dictionary/thesaurus checks
+        if not exactSnuggies then
+            if EXACT_SNUGGIES_WORD_SET[tok] then
+                exactSnuggies = true
+            end
+        end
+        if not tier1Reason then
+            if TIER1_WORD_SET[tok] then
+                tier1Reason = "tier1:" .. tok
+            elseif bigram and TIER1_BIGRAM_SET[bigram] then
+                tier1Reason = "tier1:" .. bigram
+            elseif #tok >= 4 then
+                local dtok = str_gsub(tok, "(%a)%1+", "%1")
+                if EXACT_SNUGGIES_DEDUP_SET[dtok] then
+                    exactSnuggies = true
+                    tier1Reason = "tier1:" .. dtok
+                elseif TIER1_DEDUP_WORD_SET[dtok] then
+                    tier1Reason = "tier1:" .. dtok
+                elseif str_find(dtok, "snugie", 1, true) or str_find(dtok, "snugy", 1, true) then
+                    exactSnuggies = true
+                    tier1Reason = "tier1:" .. dtok
+                elseif str_find(dtok, "snugl", 1, true) or str_find(dtok, "cudl", 1, true) then
+                    tier1Reason = "tier1:" .. dtok
+                end
+            end
+        end
+
+        -- 3. O(1) Tier 2 topic & request-intent dictionary checks
+        if not tier2Topic then
+            if bigram and TIER2_BIGRAM_SET[bigram] then
+                tier2Topic = bigram
+            elseif TIER2_WORD_SET[tok] then
+                tier2Topic = tok
+            end
+        end
+        if not intentReason then
+            if trigram and REQUEST_INTENT_TRIGRAM_SET[trigram] then
+                intentReason = trigram
+            elseif bigram and REQUEST_INTENT_BIGRAM_SET[bigram] then
+                intentReason = bigram
+            elseif REQUEST_INTENT_WORD_SET[tok] then
+                intentReason = tok
+            end
+        end
+
+        if (not hasCasual) and CASUAL_COMMENT_WORD_SET[tok] then
+            hasCasual = true
+        end
+        if (not whisperWord) and WHISPER_SHORT_WORD_SET[tok] then
+            whisperWord = tok
+        end
+
+        prev2Tok = prevTok
+        prevTok = tok
     end
 
     local db = self:EnsureDB()
     local inviteAll = (db.settings.autoInviteAllRequests ~= false)
-    local exactSnuggies = HasExactSnuggiesWord(norm, padded, dedup)
 
     local function resolveAction(tier, reason)
         if inviteAll or exactSnuggies then
@@ -1274,91 +1582,21 @@ function S:ClassifySnuggiesChat(msg, event)
         return "IGNORE", tier, reason .. " (strict-snuggies ignored)"
     end
 
-    -- 2. Tier 1: Direct Snuggies / Cuddle / Cozy-Nap keywords
-    for _, ph in ipairs(TIER1_PHRASES) do
-        if HasPhrase(padded, ph) then
-            return resolveAction("tier1", "tier1:" .. ph)
-        end
+    if tier1Reason then
+        return resolveAction("tier1", tier1Reason)
     end
-    for _, stem in ipairs(TIER1_STEMS) do
-        if norm:find(stem, 1, true) then
-            return resolveAction("tier1", "tier1:" .. stem)
+
+    if tier2Topic then
+        if intentReason then
+            return resolveAction("tier2", "tier2:" .. tier2Topic .. "+" .. intentReason)
         end
-    end
-    for _, w in ipairs(TIER1_WORDS) do
-        if HasWord(padded, w) then
-            return resolveAction("tier1", "tier1:" .. w)
-        end
-    end
-    for _, dstem in ipairs(TIER1_DEDUP_STEMS) do
-        if dedup:find(dstem, 1, true) then
-            return resolveAction("tier1", "tier1:" .. dstem)
+        if wordCount <= 5 and not hasCasual then
+            return resolveAction("tier2", "tier2:" .. tier2Topic .. "+short")
         end
     end
 
-    -- 3. Tier 2: Sleeping Bag / Camp / Tent / Rested XP Buff topics
-    local matchedTopic = nil
-    for _, ph in ipairs(TIER2_PHRASES) do
-        if HasPhrase(padded, ph) then
-            matchedTopic = ph
-            break
-        end
-    end
-    if not matchedTopic then
-        for _, w in ipairs(TIER2_WORDS) do
-            if HasWord(padded, w) then
-                matchedTopic = w
-                break
-            end
-        end
-    end
-
-    if matchedTopic then
-        local matchedIntent = nil
-        if hasQuestion then
-            matchedIntent = "?"
-        end
-        if not matchedIntent then
-            for _, ph in ipairs(REQUEST_INTENT_PHRASES) do
-                if HasPhrase(padded, ph) then
-                    matchedIntent = ph
-                    break
-                end
-            end
-        end
-        if not matchedIntent then
-            for _, w in ipairs(REQUEST_INTENT_WORDS) do
-                if HasWord(padded, w) then
-                    matchedIntent = w
-                    break
-                end
-            end
-        end
-        if matchedIntent then
-            return resolveAction("tier2", "tier2:" .. matchedTopic .. "+" .. matchedIntent)
-        end
-        -- Standalone short request (<= 4 words), skipping casual observations like "nice tent"
-        if wordCount <= 4 then
-            local isCasual = false
-            for _, cw in ipairs(CASUAL_COMMENT_WORDS) do
-                if HasWord(padded, cw) then
-                    isCasual = true
-                    break
-                end
-            end
-            if not isCasual then
-                return resolveAction("tier2", "tier2:" .. matchedTopic .. "+short")
-            end
-        end
-    end
-
-    -- 4. Whisper-only short asks (e.g. "inv", "inv pls", "bag?", "buff?")
-    if event == "CHAT_MSG_WHISPER" and wordCount <= 4 then
-        for _, w in ipairs(WHISPER_SHORT_WORDS) do
-            if HasWord(padded, w) then
-                return resolveAction("whisper", "whisper:" .. w)
-            end
-        end
+    if event == "CHAT_MSG_WHISPER" and wordCount <= 4 and whisperWord then
+        return resolveAction("whisper", "whisper:" .. whisperWord)
     end
 
     return "IGNORE", "none", "no-match"
@@ -1425,17 +1663,23 @@ end
 
 function S:HandleChatMessage(event, msg, sender)
     if type(msg) ~= "string" or type(sender) ~= "string" or sender == "" then return end
+
+    -- FU-068 O(1) Early-Exit: skip all text processing & allocations if neither Host Mode nor Group Suggest is active
+    local hostActive = self:IsHostActive()
+    local canSuggest = (not hostActive) and (IsInGroup and IsInGroup()) and self:HasPartyRoom() and not self:IsAutoPaused()
+    if (not hostActive) and (not canSuggest) then return end
+
     local _, myName = GetPlayerKey()
     local senderShort = StripRealm(sender)
-    if string.lower(senderShort) == string.lower(myName or "") then return end
+    if str_lower(senderShort) == str_lower(myName or "") then return end
     if UnitInParty and UnitInParty(senderShort) then return end
 
-    local lowSender = string.lower(senderShort)
+    local lowSender = str_lower(senderShort)
     local action, tier, reason = self:ClassifySnuggiesChat(msg, event)
     if action == "IGNORE" then return end
 
     -- If Host Mode is ON and active, handle full auto-invite & optional strict redirect
-    if self:IsHostActive() then
+    if hostActive then
         if action == "INVITE" then
             -- Avoid re-inviting the same player within 20 seconds
             if (time() - (self.recentInvited[lowSender] or 0)) < 20 then return end
@@ -1689,7 +1933,7 @@ function S:CreateMainFrame()
     local btnDefs = {
         { label = "Toggle Host",  w = 104, fn = function() S:ToggleHostMode() end },
         { label = "Bag Down 5m",  w = 104, fn = function() S:ArmBagDown(5) end },
-        { label = "Ask (/s)",     w = 88,  secureMacro = "/say Looking for a snuggies invite!" },
+        { label = "Ask (/s)",     w = 88,  secureAsk = true },
         { label = "Test Toast",   w = 94,  fn = function() S:ShowRefreshToast(true) end },
         { label = "Sync Peers",   w = 94,  fn = function()
             S:BroadcastSelfStats()
@@ -1719,14 +1963,25 @@ function S:CreateMainFrame()
     local bx = 16
     for _, bd in ipairs(btnDefs) do
         local b
-        if bd.secureMacro then
+        if bd.secureAsk or bd.secureMacro then
             b = CreateFrame("Button", "SnuggiesHubAskSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
             b:RegisterForClicks("AnyDown", "AnyUp")
             b:SetAttribute("useOnKeyDown", false)
             b:SetAttribute("type", "macro")
             b:SetAttribute("type1", "macro")
-            b:SetAttribute("macrotext", bd.secureMacro)
-            b:SetAttribute("macrotext1", bd.secureMacro)
+            local initMacro = bd.secureAsk and S:GetAskMacroText() or bd.secureMacro
+            b:SetAttribute("macrotext", initMacro)
+            b:SetAttribute("macrotext1", initMacro)
+            if bd.secureAsk then
+                b:HookScript("PostClick", function(btn, _, down)
+                    if not down and not (InCombatLockdown and InCombatLockdown()) then
+                        local nextMacro = S:GetAskMacroText()
+                        btn:SetAttribute("macrotext", nextMacro)
+                        btn:SetAttribute("macrotext1", nextMacro)
+                    end
+                end)
+                f.hubAskBtn = b
+            end
         else
             b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
             b:SetScript("OnClick", bd.fn)
@@ -1876,6 +2131,7 @@ function S:CreateMainFrame()
         { key = "hostEnabled",           label = "Enable Auto-Invite Host Mode (responds when party < 5, out of combat, not in LFG)" },
         { key = "autoArmOnBagCast",      label = "Auto-arm 5-minute Host Mode when you place a Cozy Sleeping Bag" },
         { key = "autoInviteAllRequests", label = "Auto-invite ALL cuddle, sleeping bag, tent & rested buff requests (uncheck for strict 'snuggies')" },
+        { key = "useHumorousAskLines",   label = "Rotate 100 WoW: Forever humorous '/s' ask lines (uncheck for classic 'Snuggies invite please!')" },
         { key = "redirectDerivatives",   label = "When strict 'snuggies' mode is ON, whisper playful redirect to non-'snuggies' asks (5m CD)" },
         { key = "refreshToasts",         label = "Show humorous refresh toasts (< 3 stacks at camp, or < 60m on 3/3 without Bonus XP)" },
         { key = "hostSayButtonToast",    label = "Show 1-click '/s' shout toast for hosts after sending invite/whisper" },
@@ -1885,13 +2141,18 @@ function S:CreateMainFrame()
     setPanel.checks = {}
     for idx, cd in ipairs(cbDefs) do
         local cb = CreateFrame("CheckButton", nil, setPanel, "UICheckButtonTemplate")
-        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -10 - ((idx - 1) * 25))
+        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -8 - ((idx - 1) * 22))
         cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         cb.text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
         cb.text:SetText(cd.label)
         cb:SetScript("OnClick", function(selfBtn)
             local checked = selfBtn:GetChecked() and true or false
             db.settings[cd.key] = checked
+            if cd.key == "useHumorousAskLines" and f.hubAskBtn and not (InCombatLockdown and InCombatLockdown()) then
+                local nextMacro = S:GetAskMacroText()
+                f.hubAskBtn:SetAttribute("macrotext", nextMacro)
+                f.hubAskBtn:SetAttribute("macrotext1", nextMacro)
+            end
             if cd.key == "channelSync" and checked and type(JoinTemporaryChannel) == "function" then
                 pcall(JoinTemporaryChannel, S.CHANNEL_NAME)
             end
@@ -1917,7 +2178,10 @@ function S:CreateMainFrame()
     return f
 end
 
-function S:RefreshMainUI()
+function S:RefreshMainUI(force)
+    if (not force) and (not (self.mainFrame and self.mainFrame:IsShown())) then
+        return
+    end
     local f = self:CreateMainFrame()
     local db = self:EnsureDB()
     local spec = self:GetThemeSpec()
@@ -2033,7 +2297,7 @@ function S:ToggleMainUI()
     if f:IsShown() then
         f:Hide()
     else
-        self:RefreshMainUI()
+        self:RefreshMainUI(true)
         f:Show()
     end
 end
@@ -2183,7 +2447,21 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "UNIT_AURA" then
         local unit = ...
         if unit == "player" then
-            pcall(S.EvaluatePlayerBuffs, S)
+            -- FU-068: Debounce player UNIT_AURA bursts (0.25s) to eliminate redundant buff scans
+            if not S._auraEvalPending then
+                S._auraEvalPending = true
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.25, function()
+                        S._auraEvalPending = false
+                        if not (InCombatLockdown and InCombatLockdown()) then
+                            pcall(S.EvaluatePlayerBuffs, S)
+                        end
+                    end)
+                else
+                    S._auraEvalPending = false
+                    pcall(S.EvaluatePlayerBuffs, S)
+                end
+            end
         end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         local unit, _, spellID = ...

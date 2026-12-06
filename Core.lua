@@ -1,6 +1,10 @@
 local addonName, NS = ...
 _G.WOWEngine = NS
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 NS.FALLBACK_VERSION = "1.60.20"
 NS.PACKAGER_VERSION = "1.60.20"
 NS.Version = NS.FALLBACK_VERSION
@@ -108,10 +112,25 @@ function NS:Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff00aeff[WOWEngine]|r " .. tostring(msg))
 end
 
+local cachedContextRealm = nil
+local cachedContextFaction = nil
+
+function NS:InvalidateContextKeysCache()
+    cachedContextRealm = nil
+    cachedContextFaction = nil
+end
+
 function NS:GetContextKeys()
-    local realm = NS.Compat.SafeStr(GetRealmName()) or "UnknownRealm"
-    local faction = NS.Compat.SafeStr(UnitFactionGroup("player")) or "Neutral"
-    return realm, faction
+    if cachedContextRealm and cachedContextFaction then
+        return cachedContextRealm, cachedContextFaction
+    end
+    local realm = NS.Compat.SafeStr(GetRealmName())
+    local faction = NS.Compat.SafeStr(UnitFactionGroup("player"))
+    if realm and realm ~= "" and faction and faction ~= "" and faction ~= "Neutral" then
+        cachedContextRealm = realm
+        cachedContextFaction = faction
+    end
+    return (realm and realm ~= "") and realm or "UnknownRealm", (faction and faction ~= "") and faction or "Neutral"
 end
 
 function NS:NormalizeRuleList(val)
@@ -649,9 +668,11 @@ local loginStatusPrinted = false
 
 frame:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" and arg1 == addonName then
+        NS:InvalidateContextKeysCache()
         NS:EnsureDB()
         NS.Version = NS:GetLoadedVersion()
     elseif event == "PLAYER_LOGIN" then
+        NS:InvalidateContextKeysCache()
         NS:EnsureDB()
         NS.Version = NS:GetLoadedVersion()
         if not loginStatusPrinted then

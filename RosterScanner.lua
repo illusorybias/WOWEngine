@@ -3,6 +3,10 @@ NS.Roster = {}
 local R = NS.Roster
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 local PROF_TO_CATEGORIES = {
     ["Herbalism"] = { "Herb" },
     ["Alchemy"] = { "Herb" },
@@ -1254,21 +1258,53 @@ scanEvents:RegisterEvent("SKILL_LINES_CHANGED")
 scanEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
 scanEvents:RegisterEvent("TRADE_SKILL_SHOW")
 scanEvents:RegisterEvent("MAIL_SHOW")
-scanEvents:SetScript("OnEvent", function(self, event)
-    if event == "MAIL_SHOW" then
-        R:ScanAll(true)
-    elseif event == "GUILD_ROSTER_UPDATE" or event == "FRIENDLIST_UPDATE" then
+
+-- Debounced coalescing for bursty roster/skill events (FU-068)
+local guildFriendsPending = false
+local playerSkillPending = false
+local function ScheduleGuildFriendsScan()
+    if guildFriendsPending then return end
+    guildFriendsPending = true
+    local function doScan()
+        guildFriendsPending = false
         R:ScanGuildAndFriends()
         R:AutoMapVerifiedRoutes(false)
         if NS.Onboarding and NS.Onboarding.RefreshIfShown then
             NS.Onboarding:RefreshIfShown()
         end
-    elseif event == "SKILL_LINES_CHANGED" or event == "PLAYER_ENTERING_WORLD" or event == "TRADE_SKILL_SHOW" then
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.40, doScan)
+    else
+        doScan()
+    end
+end
+
+local function SchedulePlayerSkillScan()
+    if playerSkillPending then return end
+    playerSkillPending = true
+    local function doScan()
+        playerSkillPending = false
         R:ScanCurrentPlayer()
         R:AutoMapVerifiedRoutes(false)
         if NS.Onboarding and NS.Onboarding.RefreshIfShown then
             NS.Onboarding:RefreshIfShown()
         end
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.25, doScan)
+    else
+        doScan()
+    end
+end
+
+scanEvents:SetScript("OnEvent", function(self, event)
+    if event == "MAIL_SHOW" then
+        R:ScanAll(true)
+    elseif event == "GUILD_ROSTER_UPDATE" or event == "FRIENDLIST_UPDATE" then
+        ScheduleGuildFriendsScan()
+    elseif event == "SKILL_LINES_CHANGED" or event == "PLAYER_ENTERING_WORLD" or event == "TRADE_SKILL_SHOW" then
+        SchedulePlayerSkillScan()
     end
 end)
 

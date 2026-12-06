@@ -1,6 +1,10 @@
 local addonName, NS = ...
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 NS.PerformanceTracker = NS.PerformanceTracker or {}
 local PT = NS.PerformanceTracker
 
@@ -1893,13 +1897,16 @@ local function ApplyHUDBarAnchor(bar, barW, barH, forceReposition)
     bar._appliedLayoutMode = mode
 end
 
+-- Reusable HUD pill list to avoid table GC churn on every 2s heartbeat (FU-068)
+local hudActivePills = {}
+
 function PT:RefreshAllHUDCounters(forceReposition)
     local db = PT:EnsureDB()
     if PT.hudBarFrame and PT.hudBarFrame._isDragging then
         return
     end
     if not db.hud.enabled then
-        if PT.hudBarFrame then PT.hudBarFrame:Hide() end
+        if PT.hudBarFrame and PT.hudBarFrame:IsShown() then PT.hudBarFrame:Hide() end
         return
     end
 
@@ -1907,15 +1914,25 @@ function PT:RefreshAllHUDCounters(forceReposition)
     if not bar then return end
 
     local themeMode = GetActiveThemeMode()
-    ApplyHUDCounterTheme(bar, themeMode)
+    if forceReposition or bar._lastAppliedTheme ~= themeMode then
+        ApplyHUDCounterTheme(bar, themeMode)
+        bar._lastAppliedTheme = themeMode
+    end
 
     local layoutMode = (db.hud.layoutMode == "side") and "side" or "top"
     local collapsed = (db.hud.collapsed == true)
     local minCounterId = (type(db.hud.minimizedCounterId) == "string" and HUD_DEF_BY_ID[db.hud.minimizedCounterId])
         and db.hud.minimizedCounterId or "gold_hr"
 
-    -- Collect enabled metric pills (marking the user-selected minimized counter with a gold star when expanded)
-    local activePills = {}
+    -- Collect enabled metric pills (reusing table + skipping unchanged SetText/Theme/Width work)
+    for k = #hudActivePills, 1, -1 do hudActivePills[k] = nil end
+    local layoutDirty = (forceReposition == true)
+        or (bar._lastLayoutMode ~= layoutMode)
+        or (bar._lastCollapsed ~= collapsed)
+        or (bar._lastMinCounterId ~= minCounterId)
+        or (not bar:IsShown())
+
+    local activeSigParts = {}
     for _, def in ipairs(HUD_COUNTER_DEFS) do
         local cCfg = db.hud.counters[def.id]
         local pill = EnsureHUDMetricPill(def.id, bar)
@@ -1923,36 +1940,62 @@ function PT:RefreshAllHUDCounters(forceReposition)
             if cCfg and cCfg.enabled and not collapsed then
                 local isStarred = (def.id == minCounterId)
                 local line, meta = FormatHUDCounterText(def.id, cCfg.scope, false, isStarred)
-                pill.txt:SetText(line)
-                if meta and meta.accentColor then
-                    pill._lastAccentColor = meta.accentColor
+                local ac = meta and meta.accentColor or nil
+                local acKey = ac and (tostring(ac[1]) .. "," .. tostring(ac[2]) .. "," .. tostring(ac[3])) or ""
+                if forceReposition or pill._lastAppliedTheme ~= themeMode or pill._lastAccentKey ~= acKey then
+                    if ac then pill._lastAccentColor = ac end
+                    ApplyHUDCounterTheme(pill, themeMode, ac)
+                    pill._lastAppliedTheme = themeMode
+                    pill._lastAccentKey = acKey
                 end
-                ApplyHUDCounterTheme(pill, themeMode, meta and meta.accentColor or nil)
-                local strW = MeasureHUDTextWidth(pill.txt, pill, 10, pill, -8)
-                local starPad = isStarred and 6 or 0
-                pill._calcW = math.max(128, math.min(252, math.ceil(strW) + 24 + starPad))
-                table.insert(activePills, pill)
+                if forceReposition or pill._lastLine ~= line or not pill._calcW then
+                    pill.txt:SetText(line)
+                    pill._lastLine = line
+                    local strW = MeasureHUDTextWidth(pill.txt, pill, 10, pill, -8)
+                    local starPad = isStarred and 6 or 0
+                    local newW = math.max(128, math.min(252, math.ceil(strW) + 24 + starPad))
+                    if newW ~= pill._calcW then
+                        pill._calcW = newW
+                        layoutDirty = true
+                    end
+                end
+                if not pill:IsShown() then layoutDirty = true end
+                table.insert(hudActivePills, pill)
+                table.insert(activeSigParts, def.id .. ":" .. tostring(pill._calcW))
             else
-                pill:Hide()
+                if pill:IsShown() then
+                    pill:Hide()
+                    layoutDirty = true
+                end
             end
         end
     end
 
-    -- Single unified control trio on WOWEnginePerfHUDBar (zero duplicate Side | x controls across sub-rows)
-    bar.layoutBtn:SetText((layoutMode == "side") and "Top" or "Side")
-    bar.collapseBtn:SetText(collapsed and "+" or "-")
+    local activeSig = table.concat(activeSigParts, "|")
+    if bar._lastActiveSig ~= activeSig then
+        bar._lastActiveSig = activeSig
+        layoutDirty = true
+    end
 
-    local barW, barH = 186, 26
-    if collapsed or #activePills == 0 then
-        -- ERR-021 / FU-027: Minimized compact bar displays the user-selected counter cleanly without [C] prefix
+    -- Collapsed / minimized bar: update text & only re-layout if width or mode changed
+    if collapsed or #hudActivePills == 0 then
         local minCfg = db.hud.counters[minCounterId]
         local minScope = (minCfg and minCfg.scope) or "char"
         local minLine, minMeta = FormatHUDCounterText(minCounterId, minScope, true, false)
+        local displayMinLine = (minLine ~= "") and minLine or "|cff00aeffWE|r |cfff5a623HUD|r"
         local minAc = (minMeta and minMeta.accentColor) or HUD_ACCENT_COLORS[minCounterId] or { 0.961, 0.651, 0.137, 1.0 }
-        if bar.minAccentBar then
+        local minAcKey = tostring(minAc[1]) .. "," .. tostring(minAc[2]) .. "," .. tostring(minAc[3])
+        if bar.minAccentBar and (layoutDirty or bar._lastMinAcKey ~= minAcKey) then
             SetHUDTextureColor(bar.minAccentBar, minAc[1], minAc[2], minAc[3], minAc[4] or 1.0)
             bar.minAccentBar:Show()
+            bar._lastMinAcKey = minAcKey
         end
+        if not layoutDirty and bar._lastMinLine == displayMinLine then
+            return
+        end
+        bar._lastMinLine = displayMinLine
+        bar.layoutBtn:SetText((layoutMode == "side") and "Top" or "Side")
+        bar.collapseBtn:SetText(collapsed and "+" or "-")
 
         bar.hideBtn:ClearAllPoints()
         bar.hideBtn:SetPoint("RIGHT", bar, "RIGHT", -5, 0)
@@ -1964,18 +2007,36 @@ function PT:RefreshAllHUDCounters(forceReposition)
 
         bar.headerFS:ClearAllPoints()
         bar.headerFS:SetPoint("LEFT", bar, "LEFT", 11, 0)
-        bar.headerFS:SetText(minLine ~= "" and minLine or "|cff00aeffWE|r |cfff5a623HUD|r")
+        bar.headerFS:SetText(displayMinLine)
         local minStrW = MeasureHUDTextWidth(bar.headerFS)
         bar.headerFS:SetPoint("RIGHT", bar.layoutBtn, "LEFT", -6, 0)
         bar.headerFS:Show()
 
-        barW = math.max(176, math.min(286, math.ceil(minStrW) + 18 + 80))
-        barH = 26
-    elseif layoutMode == "side" then
+        local barW = math.max(176, math.min(286, math.ceil(minStrW) + 18 + 80))
+        local barH = 26
+        bar._lastLayoutMode = layoutMode
+        bar._lastCollapsed = collapsed
+        bar._lastMinCounterId = minCounterId
+        bar:SetSize(barW, barH)
+        ApplyHUDBarAnchor(bar, barW, barH, forceReposition)
+        bar:Show()
+        return
+    end
+
+    if not layoutDirty then
+        return
+    end
+
+    -- Single unified control trio on WOWEnginePerfHUDBar (zero duplicate Side | x controls across sub-rows)
+    bar.layoutBtn:SetText((layoutMode == "side") and "Top" or "Side")
+    bar.collapseBtn:SetText(collapsed and "+" or "-")
+
+    local barW, barH = 186, 26
+    if layoutMode == "side" then
         -- Right-screen-side vertical instrument bar (positioned clear of Minimap & Questie tracker)
         if bar.minAccentBar then bar.minAccentBar:Hide() end
         local maxPillW = 178
-        for _, pill in ipairs(activePills) do
+        for _, pill in ipairs(hudActivePills) do
             if pill._calcW and pill._calcW > maxPillW then maxPillW = pill._calcW end
         end
         maxPillW = math.min(252, maxPillW)
@@ -1997,20 +2058,20 @@ function PT:RefreshAllHUDCounters(forceReposition)
         bar.headerFS:Show()
 
         local yOff = -(hdrH + 3)
-        for _, pill in ipairs(activePills) do
+        for _, pill in ipairs(hudActivePills) do
             pill:ClearAllPoints()
             pill:SetSize(maxPillW, 22)
             pill:SetPoint("TOPLEFT", bar, "TOPLEFT", 6, yOff)
             pill:Show()
             yOff = yOff - 25
         end
-        barH = hdrH + 6 + (#activePills * 25)
+        barH = hdrH + 6 + (#hudActivePills * 25)
     else
         -- Default top-right-center horizontal instrument bar
         if bar.minAccentBar then bar.minAccentBar:Hide() end
         bar.headerFS:Hide()
         local xOff = 6
-        for _, pill in ipairs(activePills) do
+        for _, pill in ipairs(hudActivePills) do
             pill:ClearAllPoints()
             pill:SetSize(pill._calcW or 144, 22)
             pill:SetPoint("LEFT", bar, "LEFT", xOff, 0)
@@ -2028,6 +2089,9 @@ function PT:RefreshAllHUDCounters(forceReposition)
         barH = 30
     end
 
+    bar._lastLayoutMode = layoutMode
+    bar._lastCollapsed = collapsed
+    bar._lastMinCounterId = minCounterId
     bar:SetSize(barW, barH)
     ApplyHUDBarAnchor(bar, barW, barH, forceReposition)
     bar:Show()

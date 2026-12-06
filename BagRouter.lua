@@ -3,6 +3,10 @@ NS.BagRouter = {}
 local BR = NS.BagRouter
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 BR.isBankOpen = false
 
 local function SafeIsFrameShown(f)
@@ -2551,9 +2555,21 @@ local function SafeIsQuestCompleted(questID)
     return false
 end
 
--- Resolve live Questie / LibQuestieDB read-only bridges on WoW: Forever 1.60.1
+-- Resolve live Questie / LibQuestieDB read-only bridges on WoW: Forever 1.60.1 (cached across slot loops, FU-068)
 -- Supports QuestieLoader:ImportModule("QuestieDB"), LibQuestieDB / ItemDB / QuestDB, and legacy _G.QuestieDB.
-local function ResolveQuestieBridge()
+local cachedQuestieBridge = nil
+local lastQuestieProbeAt = 0
+
+local function ResolveQuestieBridge(forceProbe)
+    local now = (GetTime and GetTime()) or 0
+    if not forceProbe and cachedQuestieBridge then
+        if cachedQuestieBridge.source ~= "none" or (now - lastQuestieProbeAt) < 5.0 then
+            return cachedQuestieBridge.qdb, cachedQuestieBridge.qplayer, cachedQuestieBridge.itemDB,
+                cachedQuestieBridge.questDB, cachedQuestieBridge.lib, cachedQuestieBridge.source
+        end
+    end
+    lastQuestieProbeAt = now
+
     local qdb = nil
     local qplayer = nil
     local source = "none"
@@ -2596,6 +2612,14 @@ local function ResolveQuestieBridge()
         source = source .. "+LibQuestieDB"
     end
 
+    cachedQuestieBridge = {
+        qdb = qdb,
+        qplayer = qplayer,
+        itemDB = itemDB,
+        questDB = questDB,
+        lib = lib,
+        source = source,
+    }
     return qdb, qplayer, itemDB, questDB, lib, source
 end
 
@@ -2743,9 +2767,10 @@ end
 
 local function RefreshActiveQuestCache(force)
     local now = (GetTime and GetTime()) or 0
-    if not force and (now - (activeQuestCache.builtAt or 0)) < 1.5 then
+    if not force and not activeQuestCache.dirty and (now - (activeQuestCache.builtAt or 0)) < 2.0 then
         return activeQuestCache
     end
+    activeQuestCache.dirty = false
     local ids = {}
     local objTexts = {}
     local numEntries = 0
@@ -2839,23 +2864,71 @@ local function IsItemNameInActiveObjectives(itemName, cache)
     return false
 end
 
+-- Bounded item-metadata cache for O(1) non-quest fast-reject in bag/bank overlay loops (FU-068)
+local questMetaCache = {}
+local questMetaCacheSize = 0
+local QUEST_META_CACHE_MAX = 2000
+local NON_QUEST_SKIP_CLASSES = {
+    [0] = true,  -- Consumable
+    [1] = true,  -- Container / Bag
+    [2] = true,  -- Weapon
+    [4] = true,  -- Armor
+    [6] = true,  -- Projectile
+    [7] = true,  -- Trade Goods
+    [9] = true,  -- Recipe
+    [11] = true, -- Quiver
+    [13] = true, -- Key
+    [16] = true, -- Glyph
+}
+
 function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
     itemID = tonumber(itemID)
     if not itemID or itemID <= 0 then return false, nil, "invalid_item" end
     if NEVER_DELETE_QUEST_ITEM_IDS[itemID] then return false, nil, "protected_list" end
 
     local questClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
-    local _, instType, _, instEquipLoc, _, instClassID = C.GetItemInfoInstant(itemLink or itemID)
-    instClassID = tonumber(instClassID)
-    local isQuestClass = (instClassID == questClassID) or (instType == "Quest")
+    local meta = questMetaCache[itemID]
+    if not meta then
+        local _, instType, _, instEquipLoc, _, instClassID = C.GetItemInfoInstant(itemLink or itemID)
+        instClassID = tonumber(instClassID)
+        local isEquip = (type(instEquipLoc) == "string" and instEquipLoc ~= "" and instEquipLoc ~= "INVTYPE_NON_EQUIP" and instEquipLoc ~= "INVTYPE_NON_EQUIP_IGNORE")
+        meta = {
+            instType = instType,
+            instClassID = instClassID,
+            isEquipable = isEquip,
+            isQuestClass = (instClassID == questClassID) or (instType == "Quest"),
+            bindType = nil,
+            bindResolved = false,
+        }
+        if questMetaCacheSize >= QUEST_META_CACHE_MAX then
+            questMetaCache = {}
+            questMetaCacheSize = 0
+        end
+        questMetaCache[itemID] = meta
+        questMetaCacheSize = questMetaCacheSize + 1
+    end
 
-    -- Never flag equipable gear, bags, or worn quest items (e.g., Seal of Ascension, Drakefire Amulet)
-    if type(instEquipLoc) == "string" and instEquipLoc ~= "" and instEquipLoc ~= "INVTYPE_NON_EQUIP" and instEquipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" then
+    -- Never flag equipable gear, bags, or worn quest items (O(1) fast-reject before container/QuestieDB calls)
+    if meta.isEquipable then
         return false, nil, "equipable"
     end
 
-    local _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = C.GetItemInfo(itemLink or itemID)
-    bindType = tonumber(bindType)
+    local instClassID = meta.instClassID
+    local isQuestClass = meta.isQuestClass
+
+    -- O(1) fast-reject for non-quest standard classes (Consumables, Weapons, Armor, Trade Goods, Recipes, Bags, Keys)
+    if not isQuestClass and instClassID and NON_QUEST_SKIP_CLASSES[instClassID] then
+        return false, nil, "not_quest_item"
+    end
+
+    if not meta.bindResolved then
+        local _, _, _, _, _, _, _, _, _, _, _, _, _, fetchedBind = C.GetItemInfo(itemLink or itemID)
+        if fetchedBind ~= nil then
+            meta.bindType = tonumber(fetchedBind)
+            meta.bindResolved = true
+        end
+    end
+    local bindType = meta.bindType
 
     local isQuestItem, containerQuestID, isActive = false, nil, false
     local isBound = nil
@@ -3204,7 +3277,22 @@ local function RefreshContainerFrameBiS(cf, forcedBagID)
     end
 end
 
+local function HasAnyVisibleContainerOrBankFrame()
+    local combined = _G["ContainerFrameCombinedBags"]
+    if combined and combined.IsShown and combined:IsShown() then return true end
+    if BankFrame and BankFrame.IsShown and BankFrame:IsShown() then return true end
+    if BankPanel and BankPanel.IsShown and BankPanel:IsShown() then return true end
+    for i = 1, 13 do
+        local cf = _G["ContainerFrame" .. i]
+        if cf and cf.IsShown and cf:IsShown() then return true end
+    end
+    return false
+end
+
 function BR:RefreshBagBiSOverlays()
+    if not HasAnyVisibleContainerOrBankFrame() then
+        return
+    end
     for i = 1, 13 do
         local cf = _G["ContainerFrame" .. i]
         if cf and cf.IsShown and cf:IsShown() then
@@ -3489,6 +3577,24 @@ local function ScheduleBankBagRefresh()
     end
 end
 
+local bagScanPending = false
+local function ScheduleCurrentBagScan()
+    if bagScanPending then return end
+    bagScanPending = true
+    local function doBagScan()
+        bagScanPending = false
+        pcall(BR.ScanCurrentPlayerBags, BR)
+        if BR.matrixFrame and BR.matrixFrame.IsShown and BR.matrixFrame:IsShown() then
+            pcall(BR.RefreshBagPriorityMatrix, BR)
+        end
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.25, doBagScan)
+    else
+        doBagScan()
+    end
+end
+
 bagEvents:SetScript("OnEvent", function(self, event, arg1)
     if event == "TIME_PLAYED_MSG" then
         local roster = NS:GetActiveRoster()
@@ -3502,7 +3608,7 @@ bagEvents:SetScript("OnEvent", function(self, event, arg1)
         if BR.matrixFrame and BR.matrixFrame.IsShown and BR.matrixFrame:IsShown() then
             pcall(BR.RefreshBagPriorityMatrix, BR)
         end
-        pcall(function() BR:ScheduleBagBiSOverlayRefresh() end)
+        pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
         -- Follow-up refresh after server finishes populating bank bag containers & purchased slot count
         ScheduleBankBagRefresh()
     elseif event == "BANKFRAME_CLOSED" then
@@ -3511,11 +3617,14 @@ bagEvents:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "PLAYERBANKBAGSLOTS_CHANGED" or event == "PLAYERBANKSLOTS_CHANGED" then
         if IsPlayerAtBank() then
             ScheduleBankBagRefresh()
-            pcall(function() BR:ScheduleBagBiSOverlayRefresh() end)
+            pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
         end
     elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_TURNED_IN" then
-        RefreshActiveQuestCache(true)
-        pcall(function() BR:ScheduleBagBiSOverlayRefresh() end)
+        -- Lazy dirty-flag instead of synchronously rebuilding quest log 15x per burst (FU-068)
+        activeQuestCache.dirty = true
+        if HasAnyVisibleContainerOrBankFrame() then
+            pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
+        end
     elseif event == "BAG_UPDATE" then
         if IsPlayerAtBank() then
             local bagID = tonumber(arg1)
@@ -3524,23 +3633,27 @@ bagEvents:SetScript("OnEvent", function(self, event, arg1)
                 ScheduleBankBagRefresh()
             end
         end
-        pcall(function() BR:ScheduleBagBiSOverlayRefresh() end)
+        if HasAnyVisibleContainerOrBankFrame() then
+            pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
+        end
     else
         if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
             pcall(BR.InstallBagBiSHooks, BR)
+            activeQuestCache.dirty = true
             if C_Timer and C_Timer.After then
                 C_Timer.After(1.5, function()
-                    RefreshActiveQuestCache(true)
-                    pcall(BR.RefreshBagBiSOverlays, BR)
+                    if HasAnyVisibleContainerOrBankFrame() then
+                        pcall(BR.RefreshBagBiSOverlays, BR)
+                    end
                 end)
             end
         end
-        pcall(function() BR:ScanCurrentPlayerBags() end)
+        ScheduleCurrentBagScan()
         if event == "BAG_UPDATE_DELAYED" and IsPlayerAtBank() then
             ScheduleBankBagRefresh()
-        elseif BR.matrixFrame and BR.matrixFrame.IsShown and BR.matrixFrame:IsShown() then
-            pcall(BR.RefreshBagPriorityMatrix, BR)
         end
-        pcall(function() BR:ScheduleBagBiSOverlayRefresh() end)
+        if HasAnyVisibleContainerOrBankFrame() then
+            pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
+        end
     end
 end)

@@ -3,6 +3,10 @@ NS.WaveTracker = {}
 local WT = NS.WaveTracker
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 WT.frame = nil
 WT.gatePrompt = nil
 WT.questieDock = nil
@@ -1664,6 +1668,21 @@ function WT:InitQuestieDock()
     WT.questieDock:Show()
 end
 
+local questieDockRefreshPending = false
+function WT:ScheduleQuestieDockRefresh()
+    if questieDockRefreshPending then return end
+    questieDockRefreshPending = true
+    local function doRefresh()
+        questieDockRefreshPending = false
+        pcall(WT.RefreshQuestieDock, WT)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.25, doRefresh)
+    else
+        doRefresh()
+    end
+end
+
 function WT:RefreshQuestieDock()
     local ws = (NS and type(NS.GetWaveState) == "function") and NS:GetWaveState() or nil
     if type(ws) ~= "table" or not ws.dockQuestieHeader then
@@ -2835,7 +2854,7 @@ levelWatch:SetScript("OnEvent", function(self, event, arg1, arg2)
         end
     elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_WATCH_UPDATE" then
         if event == "QUEST_LOG_UPDATE" then
-            WT:RefreshQuestieDock()
+            WT:ScheduleQuestieDockRefresh()
         end
         if WT and type(WT.ScheduleSleepingBagCheck) == "function" then
             WT:ScheduleSleepingBagCheck(false, false)

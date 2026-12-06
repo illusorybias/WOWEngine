@@ -2,6 +2,10 @@ local addonName, NS = ...
 NS.Compat = {}
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 function C.Trim(s)
     if type(s) ~= "string" then return "" end
     return (string.gsub(s, "^%s*(.-)%s*$", "%1"))
@@ -3475,9 +3479,22 @@ tsReagentScanFrame:SetScript("OnEvent", function()
 end)
 
 
+-- Bounded memoization caches for ExtractItemName & ExtractItemID (FU-068)
+local extractNameCache = {}
+local extractNameCacheSize = 0
+local extractIDCache = {}
+local extractIDCacheSize = 0
+local EXTRACT_CACHE_MAX = 2000
+
 -- Extract clean plain item name from a WoW hyperlink, bracketed text, or plain string
 function C.ExtractItemName(raw)
     if not raw or C.IsSecret(raw) then return nil end
+    if type(raw) == "string" then
+        local hit = extractNameCache[raw]
+        if hit ~= nil then
+            return hit ~= false and hit or nil
+        end
+    end
     local s = tostring(raw)
     -- If it is a WoW hyperlink |c...|Hitem:...|h[Cerulean Dye]|h|r, grab the bracketed name
     local bracketed = string.match(s, "%[(.-)%]")
@@ -3490,12 +3507,34 @@ function C.ExtractItemName(raw)
     s = string.gsub(s, "|H.-|h", "")
     s = string.gsub(s, "|h", "")
     s = C.Trim(s)
-    if s == "" then return nil end
-    return s
+    local res = (s ~= "") and s or nil
+    if type(raw) == "string" then
+        if extractNameCacheSize >= EXTRACT_CACHE_MAX then
+            extractNameCache = {}
+            extractNameCacheSize = 0
+        end
+        extractNameCache[raw] = res or false
+        extractNameCacheSize = extractNameCacheSize + 1
+    end
+    return res
 end
 
 function C.ExtractItemID(link)
     if not link or C.IsSecret(link) then return nil end
+    if type(link) == "string" then
+        local hit = extractIDCache[link]
+        if hit ~= nil then
+            return hit ~= false and hit or nil
+        end
+        local id = tonumber(string.match(link, "item:(%d+)"))
+        if extractIDCacheSize >= EXTRACT_CACHE_MAX then
+            extractIDCache = {}
+            extractIDCacheSize = 0
+        end
+        extractIDCache[link] = id or false
+        extractIDCacheSize = extractIDCacheSize + 1
+        return id
+    end
     return tonumber(string.match(tostring(link), "item:(%d+)"))
 end
 

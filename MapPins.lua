@@ -3,6 +3,10 @@ NS.MapPins = {}
 local MP = NS.MapPins
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 MP.initialized = false
 MP.entries = {}
 MP.entriesByKey = {}
@@ -827,6 +831,9 @@ function MP:BuildEntries()
     MP.entriesByKey = byKey
     MP.entriesByNpcID = byNpcID
     MP.entriesByName = byName
+    MP._entriesRev = (MP._entriesRev or 0) + 1
+    MP._minimapZoneCache = nil
+    MP._lastMinimapState = nil
     return list
 end
 
@@ -2168,14 +2175,32 @@ function MP:HideMinimapPins(kindFilter)
     end
 end
 
-function MP:RefreshMinimapPins()
+local function GetMinimapZoneEntries(mapID, zoneName)
+    local rev = MP._entriesRev or 0
+    local zc = MP._minimapZoneCache
+    if zc and zc.rev == rev and zc.mapID == mapID and zc.zoneName == zoneName then
+        return zc.list
+    end
+    local filtered = {}
+    for _, entry in ipairs(MP.entries) do
+        if EntryMatchesMap(entry, mapID, zoneName, true) then
+            table.insert(filtered, entry)
+        end
+    end
+    MP._minimapZoneCache = { rev = rev, mapID = mapID, zoneName = zoneName, list = filtered }
+    return filtered
+end
+
+function MP:RefreshMinimapPins(force)
     if not Minimap or not (Minimap.IsShown and Minimap:IsShown()) then
         MP:HideMinimapPins()
+        MP._lastMinimapState = nil
         return
     end
     local cfg = MP:GetConfig()
     if not cfg.showMinimapPins or (not cfg.showVendors and not cfg.showTrainers) then
         MP:HideMinimapPins()
+        MP._lastMinimapState = nil
         return
     end
 
@@ -2183,6 +2208,7 @@ function MP:RefreshMinimapPins()
     -- Require valid live mapID and normalized player coords (hides pins cleanly in instances/loading)
     if not mapID or type(pxNorm) ~= "number" or type(pyNorm) ~= "number" then
         MP:HideMinimapPins()
+        MP._lastMinimapState = nil
         return
     end
 
@@ -2199,18 +2225,53 @@ function MP:RefreshMinimapPins()
         local okR, rotVal = pcall(GetCVar, "rotateMinimap")
         if okR and (rotVal == "1" or rotVal == 1 or rotVal == true) then rotate = true end
     end
+    local facingVal = 0
     local sinF, cosF = 0, 1
     if rotate and type(GetPlayerFacing) == "function" then
         local okF, facing = pcall(GetPlayerFacing)
         if okF and type(facing) == "number" then
+            facingVal = facing
             sinF = math.sin(facing)
             cosF = math.cos(facing)
         end
     end
 
+    -- O(1) stationary fast-skip: zero loop, zero SetPoint, zero GC when player & minimap state unchanged (FU-068)
+    local rev = MP._entriesRev or 0
+    local toggleSig = (cfg.showVendors and 1 or 0) + (cfg.showTrainers and 2 or 0) + (cfg.showOppositeFaction and 4 or 0)
+    local prev = MP._lastMinimapState
+    if not force and prev
+        and prev.rev == rev
+        and prev.mapID == mapID
+        and prev.zoneName == zoneName
+        and prev.toggleSig == toggleSig
+        and prev.rotate == rotate
+        and prev.viewRadiusYards == viewRadiusYards
+        and prev.maxRangeYards == maxRangeYards
+        and prev.mmRadiusPx == mmRadiusPx
+        and math.abs(pxNorm - prev.px) < 0.00008
+        and math.abs(pyNorm - prev.py) < 0.00008
+        and (not rotate or math.abs(facingVal - prev.facing) < 0.008) then
+        return
+    end
+    MP._lastMinimapState = {
+        rev = rev,
+        mapID = mapID,
+        zoneName = zoneName,
+        toggleSig = toggleSig,
+        rotate = rotate,
+        viewRadiusYards = viewRadiusYards,
+        maxRangeYards = maxRangeYards,
+        mmRadiusPx = mmRadiusPx,
+        px = pxNorm,
+        py = pyNorm,
+        facing = facingVal,
+    }
+
+    local zoneEntries = GetMinimapZoneEntries(mapID, zoneName)
     local used = 0
-    for _, entry in ipairs(MP.entries) do
-        if MP:IsEntryVisibleByToggles(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
+    for _, entry in ipairs(zoneEntries) do
+        if MP:IsEntryVisibleByToggles(entry) then
             local distYards, dxYards, dyYards = MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, entry)
             if distYards and dxYards and dyYards then
                 entry.lastDistYards = distYards
@@ -2257,10 +2318,39 @@ function MP:RefreshMinimapPins()
 end
 
 function MP:RefreshAllPins()
-    pcall(MP.HideWorldPins, MP)
-    pcall(MP.HideMinimapPins, MP)
-    pcall(MP.RefreshWorldMapPins, MP)
-    pcall(MP.RefreshMinimapPins, MP)
+    MP._lastMinimapState = nil
+    if WorldMapFrame and WorldMapFrame.IsShown and WorldMapFrame:IsShown() then
+        pcall(MP.HideWorldPins, MP)
+        pcall(MP.RefreshWorldMapPins, MP)
+    else
+        pcall(MP.HideWorldPins, MP)
+    end
+    pcall(MP.RefreshMinimapPins, MP, true)
+end
+
+local pinRefreshPending = false
+local pinRefreshInvalidate = false
+function MP:SchedulePinRefresh(invalidateCache)
+    if invalidateCache then
+        pinRefreshInvalidate = true
+    end
+    if pinRefreshPending then return end
+    pinRefreshPending = true
+    local function doPinRefresh()
+        pinRefreshPending = false
+        local doInv = pinRefreshInvalidate
+        pinRefreshInvalidate = false
+        if doInv then
+            MP.analysisCache = {}
+        end
+        pcall(MP.RunMinimapRangeScan, MP, false)
+        pcall(MP.RefreshAllPins, MP)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.35, doPinRefresh)
+    else
+        doPinRefresh()
+    end
 end
 
 function MP:RebuildAndRefreshAll()
@@ -2600,10 +2690,10 @@ function MP:Init()
                 return
             end
             mmElapsed = mmElapsed + (dt or 0)
-            if mmElapsed >= 0.18 then
+            if mmElapsed >= 0.20 then
                 mmElapsed = 0
                 if needPins then
-                    pcall(MP.RefreshMinimapPins, MP)
+                    pcall(MP.RefreshMinimapPins, MP, false)
                 elseif needHide then
                     pcall(MP.HideMinimapPins, MP)
                 end
@@ -2642,37 +2732,41 @@ function MP:Init()
     for _, eName in ipairs(evList) do
         pcall(ev.RegisterEvent, ev, eName)
     end
-    ev:SetScript("OnEvent", function(_, event, arg1)
-        local ok, err = pcall(function()
-            if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-                MP:AttachWorldMapProvider()
-                MP:RebuildAndRefreshAll()
-            elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
-                MP:RunMinimapRangeScan(false)
-                MP:RefreshAllPins()
-            elseif event == "NAME_PLATE_UNIT_ADDED" then
-                if type(arg1) == "string" and arg1 ~= "" then
-                    MP:CheckUnitNPC(arg1, "nameplate")
-                end
-            elseif event == "UNIT_NAME_UPDATE" then
-                if type(arg1) == "string" and string.sub(arg1, 1, 9) == "nameplate" then
-                    MP:CheckUnitNPC(arg1, "nameplate")
-                end
-            elseif event == "PLAYER_TARGET_CHANGED" then
-                MP:CheckUnitNPC("target", "target")
-            elseif event == "UPDATE_MOUSEOVER_UNIT" then
-                MP:CheckUnitNPC("mouseover", "mouseover")
-            elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
-                MP:ScanOpenTrainer()
-            elseif event == "MERCHANT_SHOW" then
-                MP:RebuildAndRefreshAll()
-            elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED"
-                or event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" or event == "PLAYER_LEVEL_UP" then
-                MP.analysisCache = {}
-                MP:RunMinimapRangeScan(false)
-                MP:RefreshAllPins()
+    -- Top-level event dispatcher (eliminates per-event closure allocation, FU-068)
+    local function HandleMapPinsEvent(event, arg1)
+        if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+            MP:AttachWorldMapProvider()
+            MP:RebuildAndRefreshAll()
+        elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
+            MP:SchedulePinRefresh(false)
+        elseif event == "NAME_PLATE_UNIT_ADDED" then
+            if type(arg1) == "string" and arg1 ~= "" then
+                MP:CheckUnitNPC(arg1, "nameplate")
             end
-        end)
+        elseif event == "UNIT_NAME_UPDATE" then
+            if type(arg1) == "string" and string.sub(arg1, 1, 9) == "nameplate" then
+                MP:CheckUnitNPC(arg1, "nameplate")
+            end
+        elseif event == "PLAYER_TARGET_CHANGED" then
+            if not (UnitIsPlayer and UnitIsPlayer("target")) then
+                MP:CheckUnitNPC("target", "target")
+            end
+        elseif event == "UPDATE_MOUSEOVER_UNIT" then
+            if not (UnitIsPlayer and UnitIsPlayer("mouseover")) then
+                MP:CheckUnitNPC("mouseover", "mouseover")
+            end
+        elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
+            MP:ScanOpenTrainer()
+        elseif event == "MERCHANT_SHOW" then
+            MP:RebuildAndRefreshAll()
+        elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED"
+            or event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" or event == "PLAYER_LEVEL_UP" then
+            MP:SchedulePinRefresh(true)
+        end
+    end
+
+    ev:SetScript("OnEvent", function(_, event, arg1)
+        local ok, err = pcall(HandleMapPinsEvent, event, arg1)
         if not ok and NS and NS.RecordError then
             NS:RecordError("MapPins:" .. tostring(event), err)
         end

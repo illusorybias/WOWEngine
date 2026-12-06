@@ -3,6 +3,10 @@ NS.VendorRecipeAlert = {}
 local VRA = NS.VendorRecipeAlert
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 VRA.frame = nil
 VRA.matrixFrame = nil
 VRA.matrixCharPage = 1
@@ -6047,81 +6051,105 @@ pcall(vraEvents.RegisterEvent, vraEvents, "PLAYER_ENTERING_WORLD")
 pcall(vraEvents.RegisterEvent, vraEvents, "BAG_UPDATE_DELAYED")
 pcall(vraEvents.RegisterEvent, vraEvents, "BANKFRAME_OPENED")
 pcall(vraEvents.RegisterEvent, vraEvents, "PLAYERBANKSLOTS_CHANGED")
-vraEvents:SetScript("OnEvent", function(self, event, arg1)
-    local ok, err = pcall(function()
-        if event == "NAME_PLATE_UNIT_ADDED" then
-            if type(arg1) == "string" and arg1 ~= "" then
-                VRA:HandleNameplateUnitAdded(arg1)
-            end
-        elseif event == "UNIT_NAME_UPDATE" then
-            if type(arg1) == "string" and string.sub(arg1, 1, 9) == "nameplate" then
-                VRA:CheckUnitVendor(arg1, "nameplate")
-            end
-        elseif event == "UPDATE_MOUSEOVER_UNIT" then
+-- Debounced MERCHANT_UPDATE & top-level VRA event dispatcher (zero per-event closure allocations, FU-068)
+local merchantOverlayPending = false
+local function ScheduleMerchantBoPOverlayUpdate()
+    if merchantOverlayPending then return end
+    merchantOverlayPending = true
+    local function doUpd()
+        merchantOverlayPending = false
+        pcall(VRA.UpdateMerchantBoPOverlays, VRA)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.08, doUpd)
+    else
+        doUpd()
+    end
+end
+
+local function HandleVRAEvent(event, arg1)
+    if event == "NAME_PLATE_UNIT_ADDED" then
+        if type(arg1) == "string" and arg1 ~= "" then
+            VRA:HandleNameplateUnitAdded(arg1)
+        end
+    elseif event == "UNIT_NAME_UPDATE" then
+        if type(arg1) == "string" and string.sub(arg1, 1, 9) == "nameplate" then
+            VRA:CheckUnitVendor(arg1, "nameplate")
+        end
+    elseif event == "UPDATE_MOUSEOVER_UNIT" then
+        if not (UnitIsPlayer and UnitIsPlayer("mouseover")) then
             VRA:CheckUnitVendor("mouseover", "mouseover")
-        elseif event == "PLAYER_TARGET_CHANGED" then
+        end
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        if not (UnitIsPlayer and UnitIsPlayer("target")) then
             VRA:CheckUnitVendor("target", "target")
-        elseif event == "MERCHANT_SHOW" then
-            VRA.merchantBoPUnlockedSlots = {}
-            VRA:EnsureMerchantFrameBoPHooks()
-            VRA:ScanOwnedBagAndBankRecipes(false)
-            VRA:ScanOpenMerchant()
-            VRA:InvalidateZoneDataCache()
-            VRA:UpdateMerchantBoPOverlays()
-            if C_Timer and C_Timer.After then
-                C_Timer.After(0.1, function() pcall(VRA.UpdateMerchantBoPOverlays, VRA) end)
-            end
-        elseif event == "MERCHANT_UPDATE" then
-            VRA:UpdateMerchantBoPOverlays()
-        elseif event == "MERCHANT_CLOSED" or event == "MAIL_SHOW" then
-            VRA.merchantBoPUnlockedSlots = {}
-            HideAllMerchantBoPOverlays()
-        elseif event == "BAG_UPDATE_DELAYED" then
-            ScheduleDebouncedBagRecipeScan(false)
-        elseif event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
-            ScheduleDebouncedBagRecipeScan(true)
-        elseif event == "CHAT_MSG_SYSTEM" then
-            if type(arg1) == "string" and not C.IsSecret(arg1) then
-                local lowMsg = string.lower(arg1)
-                if string.find(lowMsg, "learned how to create", 1, true)
-                    or string.find(lowMsg, "learned a new", 1, true) then
-                    VRA:InvalidateRecipeStatusCache()
-                    VRA:InvalidateZoneDataCache()
-                    VRA:PruneLearnedFromActiveAlerts()
-                    if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
-                        VRA:RefreshRecipeMatrix()
-                    end
+        end
+    elseif event == "MERCHANT_SHOW" then
+        VRA.merchantBoPUnlockedSlots = {}
+        VRA:EnsureMerchantFrameBoPHooks()
+        VRA:ScanOwnedBagAndBankRecipes(false)
+        VRA:ScanOpenMerchant()
+        VRA:InvalidateZoneDataCache()
+        VRA:UpdateMerchantBoPOverlays()
+        ScheduleMerchantBoPOverlayUpdate()
+    elseif event == "MERCHANT_UPDATE" then
+        ScheduleMerchantBoPOverlayUpdate()
+    elseif event == "MERCHANT_CLOSED" or event == "MAIL_SHOW" then
+        VRA.merchantBoPUnlockedSlots = {}
+        HideAllMerchantBoPOverlays()
+    elseif event == "BAG_UPDATE_DELAYED" then
+        ScheduleDebouncedBagRecipeScan(false)
+    elseif event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
+        ScheduleDebouncedBagRecipeScan(true)
+    elseif event == "CHAT_MSG_SYSTEM" then
+        if type(arg1) == "string" and not C.IsSecret(arg1) then
+            local lowMsg = string.lower(arg1)
+            if string.find(lowMsg, "learned how to create", 1, true)
+                or string.find(lowMsg, "learned a new", 1, true) then
+                VRA:InvalidateRecipeStatusCache()
+                VRA:InvalidateZoneDataCache()
+                VRA:PruneLearnedFromActiveAlerts()
+                if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
+                    VRA:RefreshRecipeMatrix()
                 end
             end
-        elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-            VRA:EnsureMerchantFrameBoPHooks()
-            VRA:ReconcileCatalogSightings()
-            VRA:InvalidateRecipeStatusCache()
-            VRA:InvalidateZoneDataCache()
-            ScheduleDebouncedBagRecipeScan(false)
-            if C_Timer and C_Timer.After then
-                C_Timer.After(1.5, function()
-                    pcall(VRA.ScanActiveNameplates, VRA)
-                    pcall(VRA.CheckZoneMutedUnlearnedPrompt, VRA)
-                end)
-            else
-                VRA:ScanActiveNameplates()
+        end
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+        VRA:EnsureMerchantFrameBoPHooks()
+        VRA:ReconcileCatalogSightings()
+        VRA:InvalidateRecipeStatusCache()
+        VRA:InvalidateZoneDataCache()
+        ScheduleDebouncedBagRecipeScan(false)
+        if C_Timer and C_Timer.After then
+            C_Timer.After(1.5, function()
+                pcall(VRA.ScanActiveNameplates, VRA)
                 pcall(VRA.CheckZoneMutedUnlearnedPrompt, VRA)
-            end
+            end)
         else
-            VRA:InvalidateRecipeStatusCache()
-            VRA:ScanOpenTradeSkill()
-            VRA:InvalidateZoneDataCache()
-            VRA:PruneLearnedFromActiveAlerts()
-            if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
-                VRA:RefreshRecipeMatrix()
-            end
-            if NS.MapPins and type(NS.MapPins.RefreshAllPins) == "function" then
+            VRA:ScanActiveNameplates()
+            pcall(VRA.CheckZoneMutedUnlearnedPrompt, VRA)
+        end
+    else
+        VRA:InvalidateRecipeStatusCache()
+        VRA:ScanOpenTradeSkill()
+        VRA:InvalidateZoneDataCache()
+        VRA:PruneLearnedFromActiveAlerts()
+        if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
+            VRA:RefreshRecipeMatrix()
+        end
+        if NS.MapPins then
+            if type(NS.MapPins.SchedulePinRefresh) == "function" then
+                pcall(NS.MapPins.SchedulePinRefresh, NS.MapPins, true)
+            elseif type(NS.MapPins.RefreshAllPins) == "function" then
                 NS.MapPins.analysisCache = {}
                 pcall(NS.MapPins.RefreshAllPins, NS.MapPins)
             end
         end
-    end)
+    end
+end
+
+vraEvents:SetScript("OnEvent", function(self, event, arg1)
+    local ok, err = pcall(HandleVRAEvent, event, arg1)
     if not ok and NS and NS.RecordError then
         NS:RecordError("VendorRecipeAlert:" .. tostring(event), err)
     end

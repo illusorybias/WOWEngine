@@ -1,6 +1,10 @@
 local addonName, NS = ...
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 local function SafeOpenOnboarding(mode, stepNum)
     if not (NS.Onboarding and NS.Onboarding.Show) then
         NS:Print("|cffff4444Setup Wizard module is not loaded.|r Ensure all files in WOWEngine/ were extracted cleanly.")

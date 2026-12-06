@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.60.22-beta.3 (Beta Release — Full Performance Pass + Snuggies 100 WoW-Humor Asks & O(1) Dictionary Matcher)
+
+- **Full Performance & GC Optimization Pass (`FU-068` — 12 Core Lua Files + `Snuggies.lua`)**:
+  - `MapPins.lua`: Added per-zone cached entry filtering (`GetMinimapZoneEntries`), O(1) stationary fast-skip (`_lastMinimapState`), `0.35s` debounced `SchedulePinRefresh`, hidden-WorldMap skip, and zero-closure event handling.
+  - `BagRouter.lua`: Cached Questie/LibQuestieDB bridge (`cachedQuestieBridge`), added bounded `questMetaCache` + O(1) fast-reject for equipable & non-quest item classes, visible container/bank frame early-exits, lazy `QUEST_LOG_UPDATE` dirty-flagging, and `0.25s` debounced bag scans.
+  - `PerformanceTracker.lua`: Reused HUD pill buffer and cached theme/accent/text/layout signatures to eliminate redundant 2-second HUD re-layouts and theme re-applies.
+  - `VendorRecipeAlert.lua`, `Core.lua`, `Compat.lua`, `WaveTracker.lua`, `RosterScanner.lua`, `MailRouter.lua`, `BankSorter.lua`, `ProfessionMatrices.lua`, `UI.lua`: Eliminated per-event closure allocations, debounced `MERCHANT_UPDATE`/`QUEST_LOG_UPDATE`/`GUILD_ROSTER_UPDATE`/`SKILL_LINES_CHANGED`, cached realm/faction context keys, memoized `ExtractItemName`/`ExtractItemID`, and localized hot Lua stdlib functions across all 13 modules.
+- **Embedded `Snuggies v1.0.1-beta.1` Byte-Identical Sync (`FU-069`)**: Added 100 unique WoW: Forever (`1.60.1`) humorous `/say` ask lines with non-repeating Fisher-Yates shuffle rotation on click (persistent toast + settings toggle) and an O(1) dictionary/thesaurus Host Mode request processor (verified `150/150` test cases).
+
 ## 1.60.22-beta.2 (Beta Release — ERR-041 CurseForge Packager .pkgmeta Unblock)
 
 - **CurseForge Packager `.pkgmeta` Unblock (`ERR-041`)**: Removed the `optional-dependencies:` block from `.pkgmeta` (restoring the verified `v1.60.21` packager config) to eliminate CurseForge Upload API HTTP 400 (`errorCode 1018`) relation slug failures while keeping `## OptionalDeps:` in `WOWEngine.toc` and in-game `/he deps` guidance intact.

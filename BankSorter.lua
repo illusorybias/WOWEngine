@@ -3,6 +3,10 @@ NS.BankSorter = {}
 local BS = NS.BankSorter
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 BS.isBankOpen = false
 BS.ledgerFrame = nil
 BS.ledgerFilterRealm = false
