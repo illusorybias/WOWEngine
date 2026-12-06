@@ -6,7 +6,7 @@ optional-dependencies:
   - altoholic
   - questie
   - auctionator
-  - mastercraft-forever-profession-leveling-guide-1-300
+  - mastercraft-forever
 
 ignore:
   - .github

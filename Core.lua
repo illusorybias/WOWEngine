@@ -489,8 +489,8 @@ NS.RECOMMENDED_ADDONS = {
         key       = "Mastercraft",
         name      = "Mastercraft (Forever 1-300)",
         shortName = "Mastercraft",
-        curseSlug = "mastercraft-forever-profession-leveling-guide-1-300",
-        curseUrl  = "https://www.curseforge.com/wow/addons/mastercraft-forever-profession-leveling-guide-1-300",
+        curseSlug = "mastercraft-forever",
+        curseUrl  = "https://www.curseforge.com/wow/addons/mastercraft-forever",
         impact    = "Queued reagent mail protection, favorite/profit recipe ranking, and cross-alt yellow/orange recipe difficulty checks fall back to local skill brackets.",
     },
     {

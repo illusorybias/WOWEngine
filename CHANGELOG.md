@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.60.22-beta.1 (Beta Release — Phase 1 Bug Fixes, Mail Sorter 4-Addon Synergy & .pkgmeta Fix)
+
+- **CurseForge Packager `.pkgmeta` & `/he deps` Slug Fix (`ERR-041`)**: Fixed invalid Mastercraft optional-dependency slug in `.pkgmeta` and `Core.lua` (`/he deps` copyable URL) (`mastercraft-forever-profession-leveling-guide-1-300` -> `mastercraft-forever`) so `BigWigsMods/packager` publishes cleanly to CurseForge (`1834847`).
+- **Phase 1 Bug Fixes & Mail Sorter 4-Addon Synergy (`af97e94` Sprint)**: Includes the `ERR-032` 48-slot Bank Vault / B1–B8 slot mapping fix & `/he bankdebug`, `ERR-023` / `ERR-026` AH cache invalidation & per-hub scan isolation (`/he ahdebug`), Mail Sorter 4-addon companion synergy (`Altoholic`, `Mastercraft`, `Questie`, `Auctionator`, `/he deps`), progressive profession material cascade & recipe/material favorites (`/he fav`, `/he unfav`, `/he favs`), first-class raw `Cooking` crafting material tiers (1–300), account-wide Fishing Pole tracking & tradeable upgrade/extra routing (`/he poles`), and byte-identical embedded **`Snuggies v1.0.0`**.
+
 ## [1.60.21-beta.12] - 2026-12-06 (Beta Release — Phase 1 Bug Fixes + Mail Sorter Synergy, Progressive Cascade, Cooking & Fishing Poles)
 
 - **Bag Upgrade Priority Matrix & 48-Slot Bank Vault Fix (`ERR-032`)**: Fixed 48-slot Bank Vault vs B1–B8 slot mapping in `BagRouter.lua`, `Compat.lua`, and `BankSorter.lua` with a `bankSchemaRev` legacy shift sanitizer, single-source-of-truth 1:1 header/row alignment, 158px Bank Cap/Inv bars with scale-safe `FitMiniBarText` down-stepping, and `/he bankdebug`.
