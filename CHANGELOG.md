@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.60.21-beta.8 (Beta Release — FU-058 Completed Quest DEL? Badge & QuestieDB Forever Bridge Fix)
+
+- **Completed Quest Item `DEL?` Badge & QuestieDB Bridge Fix (`FU-058`)**: Fixed `BagRouter.lua` so WoW: Forever 1.60.1 (`Interface 16001`) resolves `QuestieDB` via `QuestieLoader:ImportModule("QuestieDB")` and `LibQuestieDB` / `ItemDB` / `QuestDB` (instead of dead `_G.QuestieDB`), handles table & tuple `GetContainerItemQuestInfo` returns, treats `bindType == 4` (`LE_ITEM_BIND_QUEST`) quest items safely while still blocking unbound tradeable turn-ins (`bindType == 0`, e.g., Small Furry Paw `5134`) and equipable items, filters opposite-faction/class variants via `QuestiePlayer` / 64-bit-safe Skyborne masks, blocks repeatable/daily/weekly/monthly quests, and respects `exclusiveTo` mutual-exclusion pairs.
+- **Bag/Bank Overlay & Tooltip Reliability**: Added `EnumerateValidItems()` / `itemButtonPool` support, `ContainerFrame1..13` + `ContainerFrameCombinedBags` + `BankFrame` `OnShow`/`UpdateItems`/`ToggleAllBags` hooks, raised `DEL?` badge frame level (`+12`) and `OVERLAY` sublevel (`7`), and added `GameTooltip:SetBagItem` / `SetInventoryItem` hooks alongside `TooltipDataProcessor`.
+- **In-Game Diagnostic Command**: Added `/he delcheck` (alias `/he questdel`, 100% pure Lua, zero `/run`/`/script`) to inspect all quest-linked bag/bank items, print active Questie bridge & completion state, and force-refresh `DEL?` overlays.
+
 ## 1.60.21-beta.7 (Beta Release — Snuggies v1.0.0-beta.7 Parity: FU-061 Natural-Language Request Classifier)
 
 - **Snuggies Natural-Language Request Classifier (`FU-061`)**: Synced byte-identical `Snuggies v1.0.0-beta.7` (`Snuggies.lua`) adding a robust request classifier for `cuddle`, `snuggle`, `spoon`, `sleeping bag`, and `tent`/`camp`/`xp`/`well-rested` buff asks with dungeon/trade/host false-positive guards, case-insensitive self-check, `autoInviteAllRequests` default auto-invite toggle (with optional strict `"snuggies"`-only redirect mode), and `/snuggies testphrase <msg>` diagnostic command.

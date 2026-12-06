@@ -590,6 +590,12 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             if NS.BugReporter and NS.BugReporter.Show then
                 NS.BugReporter:Show()
             end
+        elseif cmd == "delcheck" or cmd == "questdel" then
+            if NS.BagRouter and type(NS.BagRouter.RunCompletedQuestDelCheck) == "function" then
+                NS.BagRouter:RunCompletedQuestDelCheck()
+            else
+                NS:Print("|cffff5555BagRouter completed-quest diagnostic unavailable.|r")
+            end
         elseif cmd == "diag" then
             local ver, build, _, iface = GetBuildInfo()
             local realm, faction = NS:GetContextKeys()
