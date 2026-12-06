@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.21-beta.10 (Beta Release — Sleeping Bag Tracker Lv14+ Activation Threshold)
+
+- **Sleeping Bag Tracker Lv14+ Threshold**: Lowered `WT.SLEEPING_BAG_MIN_LEVEL` from `20` to `14` in `WaveTracker.lua` (matching the verified WoW: Forever 1.60.1 Cozy Sleeping Bag quest chain unlock level) and updated Sleeping Bag Tracker labels across `WaveTracker.lua`, `UI.lua` (`/he sleep [on|off|pin|status|debug]` and minimap menu), and `SettingsPanel.lua` (preserving existing per-character SavedVariables preferences and Wave 1 Lv20 gates).
+
 ## 1.60.21-beta.9 (Beta Release — ERR-040 Sleeping Bag Tracker Live Quest-Log & Auto-Advance Fix)
 
 - **Sleeping Bag Tracker Active Quest-Log & Transitive Step Completion (`ERR-040`)**: Added `C.IsQuestActive(questID)` in `Compat.lua` (`C_QuestLog.IsOnQuest`, `GetQuestLogIndexByID`, `GetLogIndexForQuestID`, and quest-log loop fallback) and updated `SyncSleepingBagProgress` in `WaveTracker.lua` so Steps 1–5 immediately mark complete live when accepted in the quest log, turned in, or transitively superseded by a later step (while keeping active-only progress live so abandoning a quest reverts cleanly), and Step 6 (`79976`) completes only on turn-in or Cozy Sleeping Bag (`211527`) ownership with an explicit `[IN LOG]` turn-in cue.

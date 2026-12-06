@@ -2740,7 +2740,7 @@ function WT:OnLogin()
         end
     end
 
-    -- FU-048: Evaluate Level 20+ Sleeping Bag Tracker & auto-suppress when owned or disabled
+    -- FU-048: Evaluate Level 14+ Sleeping Bag Tracker & auto-suppress when owned or disabled
     if C_Timer and C_Timer.After then
         C_Timer.After(3.2, function()
             if WT and type(WT.EvaluateSleepingBagTracker) == "function" then
@@ -2778,8 +2778,8 @@ levelWatch:SetScript("OnEvent", function(self, event, arg1, arg2)
             WT:RefreshUI()
         end
         WT:RefreshQuestieDock()
-        -- FU-048: Surface Sleeping Bag Tracker upon reaching Level 20+ if not owned & not disabled
-        if lv >= (WT.SLEEPING_BAG_MIN_LEVEL or 20) and WT and type(WT.EvaluateSleepingBagTracker) == "function" then
+        -- FU-048: Surface Sleeping Bag Tracker upon reaching Level 14+ if not owned & not disabled
+        if lv >= (WT.SLEEPING_BAG_MIN_LEVEL or 14) and WT and type(WT.EvaluateSleepingBagTracker) == "function" then
             pcall(WT.EvaluateSleepingBagTracker, WT, false, lv)
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -3253,12 +3253,12 @@ function WT:ShowWaveProcessPopup()
 end
 
 -- ============================================================
--- FU-048: LEVEL 20+ SLEEPING BAG TRACKER & NAVIGATION (WoW: Forever 1.60.1)
+-- FU-048: LEVEL 14+ SLEEPING BAG TRACKER & NAVIGATION (WoW: Forever 1.60.1)
 -- Detects ownership across bags, bank, cached inventory & SavedVariables.
 -- Auto-suppresses when owned or disabled per character; persists across /reload.
 -- 100% Blizzard TOS compliant: visual guidance & manual Pin Location only.
 -- ============================================================
-WT.SLEEPING_BAG_MIN_LEVEL = 20
+WT.SLEEPING_BAG_MIN_LEVEL = 14
 WT.SLEEPING_BAG_ITEM_ID = 211527
 WT.sleepingBagFrame = nil
 WT.sleepingBagSessionDismissed = false
@@ -3764,7 +3764,7 @@ function WT:ShouldShowSleepingBagTracker(charName, levelOverride, includeLiveBan
     if st and st.disabled == true then
         return false, "disabled", st, nil
     end
-    if lv < (WT.SLEEPING_BAG_MIN_LEVEL or 20) then
+    if lv < (WT.SLEEPING_BAG_MIN_LEVEL or 14) then
         return false, "under_level", st, nil
     end
     return true, "eligible", st, nil
@@ -3928,7 +3928,7 @@ function WT:EnsureSleepingBagFrame()
     title:SetPoint("TOPLEFT", 12, -9)
     title:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
     title:SetJustifyH("LEFT")
-    title:SetText("|cff00aeffWOWEngine|r |cfff5a623Sleeping Bag Tracker (Lv20+)|r")
+    title:SetText("|cff00aeffWOWEngine|r |cfff5a623Sleeping Bag Tracker (Lv14+)|r")
 
     ApplyBlueGoldBackdrop(f, 0.95, {
         kind = "window",
@@ -4096,7 +4096,7 @@ function WT:EvaluateSleepingBagTracker(forceShow, levelOverride, includeLiveBank
                 NS:Print("|cffff9900Sleeping Bag Tracker is disabled for this character.|r Run |cffffd100/he sleep on|r to re-enable.")
             elseif reason == "under_level" then
                 local lv = tonumber(levelOverride) or (type(UnitLevel) == "function" and UnitLevel("player")) or 1
-                NS:Print(string.format("|cffffd100Sleeping Bag Tracker activates at Level %d+|r (currently Lv%d; %d/6 steps auto-detected).", WT.SLEEPING_BAG_MIN_LEVEL or 20, lv, tonumber(st and st.completedCount) or 0))
+                NS:Print(string.format("|cffffd100Sleeping Bag Tracker activates at Level %d+|r (currently Lv%d; %d/6 steps auto-detected).", WT.SLEEPING_BAG_MIN_LEVEL or 14, lv, tonumber(st and st.completedCount) or 0))
             end
         end
         return false, reason

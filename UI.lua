@@ -58,7 +58,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he diag|r - Print live WoW Forever, Altoholic & Mastercraft diagnostic check")
     NS:Print("|cffffd100/he version|r [on|off] - Show loaded TOC version or toggle login/reload chat status line")
     NS:Print("|cffffd100/he wave|r (or |cffffd100/he questie|r) - Open Questie Checklist & Wave Gate Sync")
-    NS:Print("|cffffd100/he sleep|r [on|off|pin|status] - Lv20+ Sleeping Bag Tracker & navigation (auto-hides when owned)")
+    NS:Print("|cffffd100/he sleep|r [on|off|pin|status|debug] - Lv14+ Sleeping Bag Tracker & navigation (auto-hides when owned)")
     NS:Print("|cffffd100/he snuggies|r [toggle|on|off|ask|down|status|demo] - Open Snuggies Camp Invite & Horde/Alliance Leaderboard Hub")
     NS:Print("|cffffd100/he exclusions|r - Open Per-Character Custom Item Exclusions editor (also in Step 4)")
     NS:Print("|cffffd100/he scrolls|r - Configure Comprehension Scroll routing (chosen Mage or Bank Alt)")
@@ -1928,7 +1928,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                 end
             end },
             { label = "Wave Setup Wizard",      fn = function() if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end end },
-            { label = "Sleeping Bag (Lv20+)",   fn = function() if NS.WaveTracker and NS.WaveTracker.HandleSleepingBagSlash then NS.WaveTracker:HandleSleepingBagSlash("") end end },
+            { label = "Sleeping Bag (Lv14+)",   fn = function() if NS.WaveTracker and NS.WaveTracker.HandleSleepingBagSlash then NS.WaveTracker:HandleSleepingBagSlash("") end end },
             { label = "Snuggies Hub",           fn = function()
                 if NS.Snuggies and NS.Snuggies.ToggleMainUI then
                     NS.Snuggies:ToggleMainUI()

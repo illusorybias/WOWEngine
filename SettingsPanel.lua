@@ -201,7 +201,7 @@ function SP:Init()
         "Prints a single-line chat status on login/reload showing the loaded TOC version and Interface (e.g., WOWEngine <TOC Version> loaded (Interface 16001)). Also toggleable via /he version on|off.")
     cbLoginMsg:SetPoint("TOPLEFT", cbPrompt, "BOTTOMLEFT", 0, -2)
 
-    local cbSleepBagOff = CreateOptCheckbox(panel, "Disable Lv20+ Sleeping Bag Tracker on this character",
+    local cbSleepBagOff = CreateOptCheckbox(panel, "Disable Lv14+ Sleeping Bag Tracker on this character",
         function()
             if NS.WaveTracker and type(NS.WaveTracker.IsSleepingBagDisabled) == "function" then
                 return NS.WaveTracker:IsSleepingBagDisabled()
