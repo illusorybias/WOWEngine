@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.21-beta.7 (Beta Release — Snuggies v1.0.0-beta.7 Parity: FU-061 Natural-Language Request Classifier)
+
+- **Snuggies Natural-Language Request Classifier (`FU-061`)**: Synced byte-identical `Snuggies v1.0.0-beta.7` (`Snuggies.lua`) adding a robust request classifier for `cuddle`, `snuggle`, `spoon`, `sleeping bag`, and `tent`/`camp`/`xp`/`well-rested` buff asks with dungeon/trade/host false-positive guards, case-insensitive self-check, `autoInviteAllRequests` default auto-invite toggle (with optional strict `"snuggies"`-only redirect mode), and `/snuggies testphrase <msg>` diagnostic command.
+
 ## 1.60.21-beta.6 (Beta Release — Snuggies v1.0.0-beta.6 Parity: ERR-034/037, ERR-038, ERR-039)
 
 - **Outdoor `/say` SecureActionButton Click Fix (`ERR-034` / `ERR-037`)**: Upgraded `SnuggiesToastSecureBtn` to `HookScript("PostClick", ...)` with a 50ms deferred hide alongside `useOnKeyDown = false` and `RegisterForClicks("AnyDown", "AnyUp")` so outdoor `/say` fires cleanly on click.
