@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.22-beta.2 (Beta Release — ERR-041 CurseForge Packager .pkgmeta Unblock)
+
+- **CurseForge Packager `.pkgmeta` Unblock (`ERR-041`)**: Removed the `optional-dependencies:` block from `.pkgmeta` (restoring the verified `v1.60.21` packager config) to eliminate CurseForge Upload API HTTP 400 (`errorCode 1018`) relation slug failures while keeping `## OptionalDeps:` in `WOWEngine.toc` and in-game `/he deps` guidance intact.
+
 ## 1.60.22-beta.1 (Beta Release — Phase 1 Bug Fixes, Mail Sorter 4-Addon Synergy & .pkgmeta Fix)
 
 - **CurseForge Packager `.pkgmeta` & `/he deps` Slug Fix (`ERR-041`)**: Fixed invalid Mastercraft optional-dependency slug in `.pkgmeta` and `Core.lua` (`/he deps` copyable URL) (`mastercraft-forever-profession-leveling-guide-1-300` -> `mastercraft-forever`) so `BigWigsMods/packager` publishes cleanly to CurseForge (`1834847`).

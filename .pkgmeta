@@ -1,12 +1,9 @@
 package-as: WOWEngine
 enable-toc-creation: no
 
-# Verified CurseForge optional companion addon slugs (FU-058)
-optional-dependencies:
-  - altoholic
-  - questie
-  - auctionator
-  - mastercraft-forever
+# Note: In-game load order uses OptionalDeps in WOWEngine.toc; CurseForge optional
+# project relations are managed via the CurseForge Author UI to avoid Upload API
+# HTTP 400 (errorCode 1018) slug rejections during BigWigsMods/packager runs.
 
 ignore:
   - .github
