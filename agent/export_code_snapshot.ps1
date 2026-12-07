@@ -1,5 +1,5 @@
 $RepoRoot = "C:\Users\gerdt\Github\WOWEngine"
-$DriveDir = "G:\My Drive\IllusoryBias - WOWEngine Archive"
+$DriveDir = "G:\My Drive\IllusoryBias - WOWEngine Archive\04 - Code Snapshots & Chunks"
 $DriveOut = Join-Path $DriveDir "WOWEngine_Live_Codebase.txt"
 
 if (-not (Test-Path $DriveDir)) {

@@ -2281,6 +2281,8 @@ function SC:Refresh()
     if pClassStat == "PALADIN" then
         table.insert(lines, "  |cff88ccffPaladin (16001):|r JoC does NOT proc weapon enchants/on-hit; Libram of Law +4% JoC.")
     end
+    table.insert(lines, "  |cfff5a623Dec 9 Forever Raids:|r Barrow Deeps (10m) | Hyjal Summit (20m) | Onyxia's Lair (40m, Drakefire Amulet)")
+    table.insert(lines, "  |cff9ec5ffArtisan's Tier (1->2):|r Rousing Seed Pod @ Rhylin Stonethorn (Mount Hyjal 70.6, 51.2); Crafted T1 @ Aisarra Nightmeadow (71.0, 51.2)")
 
     SC.frame.body:SetText(table.concat(lines, "\n"))
 
@@ -2365,11 +2367,11 @@ function SC:Refresh()
     if type(bodyH) ~= "number" or bodyH <= 0 then
         bodyH = #lines * 14
     end
-    local boxH = math.max(150, math.min(290, math.ceil(bodyH) + 18))
+    local boxH = math.max(150, math.min(325, math.ceil(bodyH) + 18))
     if SC.frame.bodyBox then
         SC.frame.bodyBox:SetHeight(boxH)
     end
-    local targetHeight = math.max(462, math.min(640, boxH + 286))
+    local targetHeight = math.max(462, math.min(675, boxH + 286))
     SC.frame:SetHeight(targetHeight)
 
     if SC.fullBisFrame and SC.fullBisFrame:IsShown() then

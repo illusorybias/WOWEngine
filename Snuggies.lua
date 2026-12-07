@@ -59,19 +59,22 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.1"
+S.VERSION = "1.0.2-beta.1"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
 S.REDIRECT_COOLDOWN = 300        -- 5 minutes per player anti-spam cooldown
 S.CLAIM_WINDOW = 10              -- 10s multi-host deduplication window
 S.TOAST_COOLDOWN = 90            -- Minimum seconds between automatic refresh toasts
+S.PVP_WARN_COOLDOWN = 180        -- Minimum seconds between duplicate PvP mismatch advisories
 S.REFRESH_WARN_SECS = 3600       -- Warn when 3/3 Sleeping Bag buff < 60 minutes remaining (and no Bonus XP buff)
 
 -- Runtime state
 S.bagDownUntil = 0
 S.snoozeUntil = 0
 S.lastToastAt = 0
+S._lastPvPWarnAt = 0
+S._lastPvPWarnSig = nil
 S.lastStackCount = 0
 S._lastBagExp = 0
 S._stackBaselineInit = false
@@ -467,6 +470,7 @@ function S:EnsureDB()
     if cfg.refreshToasts == nil then cfg.refreshToasts = true end
     if cfg.hostSayButtonToast == nil then cfg.hostSayButtonToast = true end
     if cfg.turnoverToast == nil then cfg.turnoverToast = true end
+    if cfg.pvpMismatchWarning == nil then cfg.pvpMismatchWarning = true end
     if cfg.channelSync == nil then cfg.channelSync = false end
     if cfg.theme ~= "wow" and cfg.theme ~= "default" then cfg.theme = "default" end
     if (cfg.settingsRev or 0) < 2 then
@@ -854,6 +858,88 @@ function S:IsSleepingBagReadyToHost()
     end
     local isReady = (cdRemaining <= 0)
     return isReady, true, cdRemaining
+end
+
+-- FU-084: Advisory-only Camp Party PvP Flag Mismatch & Manual PvP Toggle check (Horde & Alliance parity).
+-- Strictly advisory: NEVER calls SetPVP() automatically!
+function S:GetCampPvPMismatchInfo()
+    local pvpDesired = false
+    if type(GetPVPDesired) == "function" then
+        local ok, val = pcall(GetPVPDesired)
+        if ok and val then pvpDesired = true end
+    end
+    local playerPvP = false
+    if type(UnitIsPVP) == "function" then
+        local ok, val = pcall(UnitIsPVP, "player")
+        if ok and val then playerPvP = true end
+    end
+
+    local mismatched = {}
+    local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+    if inParty and type(UnitIsPVP) == "function" then
+        for i = 1, 4 do
+            local unit = "party" .. i
+            if UnitExists and UnitExists(unit) then
+                local connected = (not UnitIsConnected) or UnitIsConnected(unit)
+                if connected then
+                    local ok, memberPvP = pcall(UnitIsPVP, unit)
+                    local mFlag = (ok and memberPvP) and true or false
+                    if mFlag ~= playerPvP then
+                        local mName = (UnitName and UnitName(unit)) or unit
+                        tinsert(mismatched, StripRealm(mName))
+                    end
+                end
+            end
+        end
+    end
+    if #mismatched > 1 then
+        tsort(mismatched)
+    end
+    local hasIssue = pvpDesired or (#mismatched > 0)
+    return hasIssue, pvpDesired, playerPvP, mismatched
+end
+
+function S:CheckCampPvPMismatch(forcePrint)
+    local db = self:EnsureDB()
+    if (not forcePrint) and db.settings.pvpMismatchWarning == false then
+        return false
+    end
+    if (not forcePrint) and self:IsAutoPaused() then
+        return false
+    end
+
+    local hasIssue, pvpDesired, playerPvP, mismatched = self:GetCampPvPMismatchInfo()
+    if not hasIssue then
+        if forcePrint then
+            self:Print(str_format(
+                "PvP Camp Check: |cff00ff00All Clear|r (Your Flag: %s | Manual Toggle: Disabled | Zero party mismatches).",
+                playerPvP and "PvP" or "Non-PvP"
+            ))
+        end
+        return false
+    end
+
+    local nowTs = time()
+    local sig = (pvpDesired and "1" or "0") .. "|" .. (playerPvP and "1" or "0") .. "|" .. table.concat(mismatched, ",")
+    if (not forcePrint) and self._lastPvPWarnSig == sig and (nowTs - (self._lastPvPWarnAt or 0)) < self.PVP_WARN_COOLDOWN then
+        return true
+    end
+    self._lastPvPWarnSig = sig
+    self._lastPvPWarnAt = nowTs
+
+    if #mismatched > 0 then
+        self:Print(str_format(
+            "|cffff5555PvP flag mismatch|r with %s (You: %s | PvP Toggle: %s)! Set Player vs. Player back to |cff00ff00Disabled|r (the default setting -- even on PvP servers!) via portrait right-click or |cfff5a623/pvp|r so everyone can share the Cozy Sleeping Bag.",
+            table.concat(mismatched, ", "),
+            playerPvP and "Flagged" or "Unflagged",
+            pvpDesired and "Enabled" or "Disabled"
+        ))
+    else
+        self:Print(
+            "|cffffaa00PvP flag mismatch risk!|r Your Player vs. Player toggle is manually |cffff5555Enabled|r -- set Player vs. Player back to |cff00ff00Disabled|r (the default setting -- even on PvP servers!) via portrait right-click or |cfff5a623/pvp|r so everyone can share the Cozy Sleeping Bag."
+        )
+    end
+    return true
 end
 
 function S:GetPartyLeaderName()
@@ -1818,7 +1904,9 @@ function S:ShowRestedStackJokeToast(tier, forceDemo)
     end
 
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
-    local isNonLeaderGuest = inParty and not (UnitIsGroupLeader and UnitIsGroupLeader("player"))
+    -- FU-084: Never prompt a Party Leader OR a non-leader with their own Sleeping Bag down to leave their guests!
+    local isOwnBagActive = time() <= (self.bagDownUntil or 0)
+    local isNonLeaderGuest = inParty and (not (UnitIsGroupLeader and UnitIsGroupLeader("player"))) and (not isOwnBagActive)
     local title
     if tier == 1 then
         title = "|cfff5a623Cozy Stack 1/3 Gained!|r"
@@ -2508,10 +2596,18 @@ function S:EvaluatePlayerBuffs()
 
     if isFullyCovered then
         self:HideRefreshToast()
-        if db.settings.turnoverToast and not self.turnoverNotified and inAnyGroup and not (UnitIsGroupLeader and UnitIsGroupLeader("player")) and not self:IsAutoPaused() then
+        -- FU-084: Skip manual 3/3 Leave Party prompt for Party Leaders AND non-leaders with their own Sleeping Bag down
+        if db.settings.turnoverToast and not self.turnoverNotified and inAnyGroup
+            and not (UnitIsGroupLeader and UnitIsGroupLeader("player"))
+            and time() > (self.bagDownUntil or 0)
+            and not self:IsAutoPaused()
+        then
             self.turnoverNotified = true
             self._inSnuggiesParty = true
             self:ShowLeavePartyToast(true)
+        end
+        if inAnyGroup and (self._inSnuggiesParty or inBag or hasCampfire or time() <= (self.bagDownUntil or 0)) then
+            self:CheckCampPvPMismatch(false)
         end
         return
     else
@@ -2524,9 +2620,12 @@ function S:EvaluatePlayerBuffs()
         self:HideRefreshToast()
         if inBag or hasCampfire then
             self._inSnuggiesParty = true
+            self:CheckCampPvPMismatch(false)
             if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused() then
                 self:ShowHostInviteToast(false)
             end
+        elseif self._inSnuggiesParty or time() <= (self.bagDownUntil or 0) then
+            self:CheckCampPvPMismatch(false)
         end
         return
     end
@@ -2553,6 +2652,7 @@ function S:ArmBagDown(mins)
     db.settings.hostEnabled = true
     self.bagDownUntil = time() + (mins * 60)
     self:Print("|cff00ff00Snuggies Host Mode ARMED|r for " .. mins .. " minutes! Responding to nearby snuggies requests.")
+    self:CheckCampPvPMismatch(false)
     if self:HasOpenPartySlot() then
         self:ShowHostInviteToast(true)
     elseif IsInGroup and IsInGroup() and self:HasPartyRoom() then
@@ -2593,7 +2693,7 @@ function S:CreateMainFrame()
     local db = self:EnsureDB()
 
     local f = CreateFrame("Frame", "SnuggiesMainFrame", UIParent, "BackdropTemplate")
-    f:SetSize(640, 528)
+    f:SetSize(640, 548)
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
@@ -2847,6 +2947,7 @@ function S:CreateMainFrame()
         { key = "refreshToasts",         label = "Show humorous refresh toasts (< 3 stacks at camp, or < 60m on 3/3 without Bonus XP)" },
         { key = "hostSayButtonToast",    label = "Show 1-click '/s' shout toast for hosts after sending invite/whisper" },
         { key = "turnoverToast",         label = "Show 3/3 stack turnover reminder toast for guests to free up camp spots" },
+        { key = "pvpMismatchWarning",    label = "Warn when party PvP flags mismatch or PvP toggle is manually Enabled (advisory only)" },
         { key = "channelSync",           label = "Join optional 'SnuggiesNet' channel for realm-wide leaderboard sync" },
     }
     setPanel.checks = {}
@@ -2874,8 +2975,8 @@ function S:CreateMainFrame()
     end
 
     local macroBox = setPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -274)
-    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -274)
+    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -294)
+    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -294)
     macroBox:SetJustifyH("LEFT")
     macroBox:SetText(
         "|cfff5a623100% Blizzard TOS-Compliant Native Macros (Zero /run or /script):|r\n" ..
@@ -2925,7 +3026,12 @@ function S:RefreshMainUI(force)
         tentStr = "|cffaaaaaaNone|r"
     end
     local buffStr = (stacks > 0) and string.format("|cff10b981%d/3 (%dm)|r", stacks, math.floor((rem or 0) / 60)) or "|cffff5555None|r"
-    f.statusText:SetText("Host: " .. hostStr .. "  |  Fire: " .. fireStr .. "  |  Tent: " .. tentStr .. "  |  Bag: " .. buffStr)
+    local pvpSuffix = ""
+    local pvpHasIssue = self:GetCampPvPMismatchInfo()
+    if pvpHasIssue then
+        pvpSuffix = "  |  |cffff5555PvP: Check (/pvp)|r"
+    end
+    f.statusText:SetText("Host: " .. hostStr .. "  |  Fire: " .. fireStr .. "  |  Tent: " .. tentStr .. "  |  Bag: " .. buffStr .. pvpSuffix)
 
     -- Show active tab panel
     f.lbPanel:Hide()
@@ -3136,6 +3242,8 @@ function S:HandleSlash(msg)
             self:RefreshAllThemes()
             self:Print("Theme set to: |cfff5a623" .. self:GetThemeSpec().label .. "|r")
         end
+    elseif cmd == "pvp" then
+        self:CheckCampPvPMismatch(true)
     elseif cmd == "status" then
         local db = self:EnsureDB()
         local _, stacks, rem, inBag, hasBonusXP, buffInfo = self:ScanUnitBuffs("player")
@@ -3161,7 +3269,7 @@ function S:HandleSlash(msg)
             (aTop and aTop.name) or "None"
         ))
     else
-        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623toggle/on/off|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
+        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623toggle/on/off|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
     end
 end
 
@@ -3191,6 +3299,7 @@ evFrame:RegisterEvent("CHAT_MSG_YELL")
 evFrame:RegisterEvent("CHAT_MSG_WHISPER")
 evFrame:RegisterEvent("CHAT_MSG_ADDON")
 evFrame:RegisterEvent("UNIT_AURA")
+evFrame:RegisterEvent("UNIT_FACTION")
 evFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 evFrame:RegisterEvent("BAG_UPDATE_COOLDOWN")
 evFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
@@ -3258,6 +3367,16 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                     S._auraEvalPending = false
                     pcall(S.EvaluatePlayerBuffs, S)
                 end
+            end
+        end
+    elseif event == "UNIT_FACTION" then
+        local unit = ...
+        if unit == "player" or (type(unit) == "string" and str_sub(unit, 1, 5) == "party") then
+            if (S._inSnuggiesParty or time() <= (S.bagDownUntil or 0)) and not (InCombatLockdown and InCombatLockdown()) then
+                pcall(S.CheckCampPvPMismatch, S, false)
+            end
+            if S.mainFrame and S.mainFrame:IsShown() then
+                pcall(S.RefreshMainUI, S)
             end
         end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then

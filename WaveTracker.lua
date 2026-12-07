@@ -4682,7 +4682,7 @@ WT.profGateCheckQueued = false
 WT.profGatePendingPostCombat = false
 WT.profGateLastLevelUp = nil
 
--- Authentic Classic / WoW: Forever 1.60.1 profession tier unlock thresholds
+-- Verified WoW: Forever (1.60.1 / Interface 16001) profession tier unlock thresholds
 -- Handles standard caps (75/150/225) and +15 racial caps (90/165/240 for Tauren Herb / Gnome Eng).
 local PROF_GATE_RULES = {
     crafting = {

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.60.23-beta.1 (2026-12-07)
+
+- **Pre-Dec-9 WoW: Forever Raid Readiness (`FU-035`)**:
+  - Unified 4 endgame reputation recipe entries (`22773` *Pattern: Sylvan Crown* `28481`, `17049` *Plans: Fiery Chain Girdle* `270`/`20872`, `18252` *Pattern: Core Armor Kit* `300`/`22727`, and `19216` *Pattern: Argent Boots* `255`/`23664`) across `ProfessionMatrices.lua` and `VendorRecipeAlert.lua` to verified WoW: Forever `1.60.1` XML truth (`0` Gate 4 metadata parity errors).
+  - Synced the 6th raid drop (`18292` *Schematic: Core Marksman Rifle*, `spellID 22795`) into `PM.DROP_RECIPES` for full `6/6` parity with `NS.WORLD_DROP_RECIPES`.
+  - Added verified Dec 9 Forever raid launch & Guardians of Hyjal notes (`Barrow Deeps` 10m, `Hyjal Summit` 20m, `Onyxia's Lair` 40m *Drakefire Amulet*, and `Artisan's Tier` 1->2 *Rousing Seed Pod* at Rhylin Stonethorn `70.6, 51.2` / Crafted T1 at Aisarra Nightmeadow `71.0, 51.2`) to `StatCapsUI.lua` (strictly zero unverified IDs).
+  - Fixed the Gate 6 header comment in `WaveTracker.lua` (`0` Gate 6 Classic-bleed errors).
+- **Embedded `Snuggies v1.0.2-beta.1` Byte-Identical Sync (`FU-084`)**:
+  - Added advisory Camp Party PvP Flag Mismatch Warning (default-Disabled guidance + `/snuggies pvp` toggle) and non-leader `bagDownUntil` party-leave guard.
+- **Pipeline & Changelog Hygiene (`FU-010`, `ERR-033`)**:
+  - Updated `agent/export_code_snapshot.ps1` to refresh `WOWEngine_Live_Codebase.txt` cleanly inside the V2 Drive snapshot folder (`04 - Code Snapshots & Chunks`) and resolved remaining `CHANGELOG.md` markdownlint & formatting inconsistencies.
+
 ## 1.60.22 (Full Stable Release — WoW: Forever 1.60.1 Milestone: 4-Addon Synergy, Permanent 48-Slot Bank Vault, P0 Perf & Res Protection, Profession Gates, First Aid Rebuild, Smart Quest Triage & Snuggies v1.0.1)
 
 - **Mail Sorter Upgrades & 4-Addon Companion Synergy**:
@@ -80,9 +92,9 @@
 ## 1.60.22-beta.1 (Beta Release — Phase 1 Bug Fixes, Mail Sorter 4-Addon Synergy & .pkgmeta Fix)
 
 - **CurseForge Packager `.pkgmeta` & `/he deps` Slug Fix (`ERR-041`)**: Fixed invalid Mastercraft optional-dependency slug in `.pkgmeta` and `Core.lua` (`/he deps` copyable URL) (`mastercraft-forever-profession-leveling-guide-1-300` -> `mastercraft-forever`) so `BigWigsMods/packager` publishes cleanly to CurseForge (`1834847`).
-- **Phase 1 Bug Fixes & Mail Sorter 4-Addon Synergy (`af97e94` Sprint)**: Includes the `ERR-032` 48-slot Bank Vault / B1–B8 slot mapping fix & `/he bankdebug`, `ERR-023` / `ERR-026` AH cache invalidation & per-hub scan isolation (`/he ahdebug`), Mail Sorter 4-addon companion synergy (`Altoholic`, `Mastercraft`, `Questie`, `Auctionator`, `/he deps`), progressive profession material cascade & recipe/material favorites (`/he fav`, `/he unfav`, `/he favs`), first-class raw `Cooking` crafting material tiers (1–300), account-wide Fishing Pole tracking & tradeable upgrade/extra routing (`/he poles`), and byte-identical embedded **`Snuggies v1.0.0`**.
+- **Phase 1 Bug Fixes & Mail Sorter 4-Addon Synergy (Phase 1 Sprint)**: Includes the `ERR-032` 48-slot Bank Vault / B1–B8 slot mapping fix & `/he bankdebug`, `ERR-023` / `ERR-026` AH cache invalidation & per-hub scan isolation (`/he ahdebug`), Mail Sorter 4-addon companion synergy (`Altoholic`, `Mastercraft`, `Questie`, `Auctionator`, `/he deps`), progressive profession material cascade & recipe/material favorites (`/he fav`, `/he unfav`, `/he favs`), first-class raw `Cooking` crafting material tiers (1–300), account-wide Fishing Pole tracking & tradeable upgrade/extra routing (`/he poles`), and byte-identical embedded **`Snuggies v1.0.0`**.
 
-## [1.60.21-beta.12] - 2026-12-06 (Beta Release — Phase 1 Bug Fixes + Mail Sorter Synergy, Progressive Cascade, Cooking & Fishing Poles)
+## 1.60.21-beta.12 (Beta Release — Phase 1 Bug Fixes + Mail Sorter Synergy, Progressive Cascade, Cooking & Fishing Poles)
 
 - **Bag Upgrade Priority Matrix & 48-Slot Bank Vault Fix (`ERR-032`)**: Fixed 48-slot Bank Vault vs B1–B8 slot mapping in `BagRouter.lua`, `Compat.lua`, and `BankSorter.lua` with a `bankSchemaRev` legacy shift sanitizer, single-source-of-truth 1:1 header/row alignment, 158px Bank Cap/Inv bars with scale-safe `FitMiniBarText` down-stepping, and `/he bankdebug`.
 - **AH Matrix Cache Invalidation & Per-Hub Isolation (`ERR-026` / `ERR-023`)**: Hardened `Compat.lua` and `ProfessionMatrices.lua` with `C.InvalidateAuctionHouseCaches(true)` + expired pruning, UTC-midnight & old-Replicate `ageDays=0` false-stale fix, suffixed Auctionator key + normalized realm matching, expanded Auctionator EventBus hooks, `VRA.VENDOR_RECIPES` fallback, strict per-hub live-scan attribution (`booty_bay`, `merchant`, `horde`, `alliance`) with `<24h` (`86400s`) freshness guards, and `/he ahdebug`.
