@@ -70,7 +70,8 @@ local function PrintHelp()
     NS:Print("|cffffd100/he deps|r - Open 4-Addon Companion Status & copyable CurseForge links (Altoholic, Mastercraft, Questie, Auctionator)")
     NS:Print("|cffffd100/he scrolls|r - Configure Comprehension Scroll routing (chosen Mage or Bank Alt)")
     NS:Print("|cffffd100/he rep|r - Configure Per-Character BoE Reputation Generator item routing")
-    NS:Print("|cffffd100/he trainer [prof|all]|r - Show WoW Forever faction profession trainer coordinates")
+    NS:Print("|cffffd100/he trainer [prof|all|gates]|r - Show WoW Forever faction profession trainer coordinates")
+    NS:Print("|cffffd100/he profgates|r [test|reset|on|off] - Check/preview ready Profession Gate Trainer Unlock alerts")
     NS:Print("|cffffd100/he dock|r - Toggle or re-snap WOWEngine heading onto Questie quest list")
     NS:Print("|cffffd100/he snooze [mins]|r - Snooze Wave Gate alert on this character")
     NS:Print("|cffffd100/he bugreport|r - Open copy-pasteable Error Report for GitHub Triage Agent")
@@ -440,6 +441,10 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "trainer" or cmd == "trainers" then
             if NS.WaveTracker and NS.WaveTracker.PrintTrainerLookup then
                 NS.WaveTracker:PrintTrainerLookup(rest)
+            end
+        elseif cmd == "profgates" or cmd == "profgate" or cmd == "profalerts" or cmd == "profalert" or cmd == "trainergates" then
+            if NS.WaveTracker and NS.WaveTracker.HandleProfGatesSlash then
+                NS.WaveTracker:HandleProfGatesSlash(rest)
             end
         elseif cmd == "pins" or cmd == "mappins" then
             if not NS.MapPins then

@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.1-beta.2"
+S.VERSION = "1.0.1-beta.3"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -73,6 +73,7 @@ S.bagDownUntil = 0
 S.snoozeUntil = 0
 S.lastToastAt = 0
 S.lastStackCount = 0
+S._stackBaselineInit = false
 S.turnoverNotified = false
 S._lastBagPlacedAt = 0
 S._lastBagCooldownStart = 0
@@ -93,6 +94,15 @@ S._lastThankIdx = 0
 S._leaveShuffleBag = nil
 S._leaveShuffleIdx = 0
 S._lastLeaveIdx = 0
+S._rested1ShuffleBag = nil
+S._rested1ShuffleIdx = 0
+S._lastRested1Idx = 0
+S._rested2ShuffleBag = nil
+S._rested2ShuffleIdx = 0
+S._lastRested2Idx = 0
+S._rested3ShuffleBag = nil
+S._rested3ShuffleIdx = 0
+S._lastRested3Idx = 0
 S._buffScanTip = nil
 S._buffInfoCache = {}
 S.redirectCooldowns = {}
@@ -115,300 +125,34 @@ local HUMOROUS_TOASTS = {
     "Rumor has it the Supreme Snuggle Lord is nearby. Ask for Snuggies!",
 }
 
--- FU-069: 100 unique WoW: Forever (1.60.1 / Azeroth) humorous /say ways to ask for a Snuggies / Sleeping Bag invite
-local HUMOROUS_ASK_LINES = {
-    "Looking for a snuggies invite before my toes turn into rank 1 Frostbolts!",
-    "You no take candle, but can I borrow a cozy sleeping bag invite?",
-    "Mrglgrgl! (Roughly translates to: please invite me for snuggies!)",
-    "Barrens chat told me Mankrik's wife is hiding in a cozy sleeping bag -- invite please?",
-    "Hogger beat me up and stole my blanket -- spare a snuggies invite?",
-    "Defias Pillagers fireballed my eyebrows off, anyone got room for snuggies?",
-    "Stitches is chasing me through Duskwood, let me hide in your sleeping bag!",
-    "My Hearthstone is on cooldown and I need emergency snuggies!",
-    "Will trade Crossroads gossip for a warm sleeping bag invite!",
-    "Even Molten Core isn't as toasty as a good snuggies party -- got a spot?",
-    "More dots? No, more snuggies! Invite me to the cozy campfire please!",
-    "Onyxia wiped my raid and my rested XP bar -- can I get a sleeping bag invite?",
-    "Roll me up like the coziest burrito in Azeroth -- snuggies invite please!",
-    "Is there room in the bedroll for one more chilly adventurer?",
-    "My rested XP bar has severe envy -- anyone sharing a cozy sleeping bag?",
-    "Sailed back from Zephras Isle with wet boots, desperately need snuggies!",
-    "Could a kind hero adopt me into their sleeping bag cuddle puddle?",
-    "Elwynn wolves ate my tent, can I squeeze into your snuggies group?",
-    "Durotar sun went down and now I'm shivering -- sleeping bag invite please!",
-    "Westfall dust got in my eyes, need a nap in someone's cozy sleeping bag!",
-    "Stranglethorn gankers ruined my vibe, prescribe me one snuggies invite!",
-    "Winterspring frostbite is creeping in -- thaw me out with a sleeping bag invite!",
-    "Even the Dwarves of Dun Morogh think I look cold -- spare a cuddle invite?",
-    "Ironforge forge is too loud for napping, got a quiet sleeping bag spot?",
-    "Orgrimmar Auction House stressed me out -- need emergency snuggle time!",
-    "Stormwind guards told me to stop sleeping on the cobbles -- snuggies invite?",
-    "Thunder Bluff breeze is chilly tonight, anyone sharing a warm blanket?",
-    "Undercity slime ruined my pajamas -- looking for a fresh sleeping bag group!",
-    "Darnassus wisps won't stop glowing while I try to nap -- snuggies invite please!",
-    "Goldshire inn has no vacancies, can I crash in your cozy sleeping bag?",
-    "Booty Bay goblins tried to charge 50g for a pillow -- got any snuggies to spare?",
-    "Gadgetzan desert nights are freezing! Can I hop in for a sleeping bag buff?",
-    "Ashenvale owls keep hooting at me -- invite me for a cozy slumber party!",
-    "Climbed all of Stonetalon and forgot my bedroll -- snuggies invite please!",
-    "Jumped off Loch Modan dam and soaked my socks -- need campfire snuggies!",
-    "Still haven't climbed Thoradin's Wall for my own bag -- share a snuggies invite?",
-    "My Mage forgot to conjure blankets -- anyone got a sleeping bag invite?",
-    "Ran out of Conjured Water and coziness -- looking for a snuggies party!",
-    "My Warlock's Imp refuses to be a space heater -- need a cozy sleeping bag!",
-    "Hunter pet hogged the whole campfire -- got room for snuggies?",
-    "Tried bear form for warmth, still want a cozy sleeping bag invite!",
-    "Paladin Bubble won't block this chill -- rescue me with snuggies!",
-    "Rogue stealthing around the campfire hoping for a sneaky cuddle invite!",
-    "Priest casting Power Word: Blanket -- anyone got a sleeping bag spot?",
-    "Shaman dropped Searing Totem but it burned my marshmallows -- snuggies invite?",
-    "Warrior rage is decaying from cold toes -- charge me into a sleeping bag group!",
-    "Looking for a cozy sleeping bag to refresh my Well-Rested stacks please!",
-    "Can I tuck into someone's sleeping bag for that sweet bonus XP buff?",
-    "Begging for snuggies like a level 12 begging a Mage for portals!",
-    "Got marshmallows and zero shame -- invite me for campfire snuggies!",
-    "Ready for a tactical Azeroth nap -- anyone sharing a sleeping bag?",
-    "My quest log is heavy and my eyelids are heavier -- snuggies invite please!",
-    "Don't make me sleep on a cold Kodo -- spare a cozy sleeping bag spot?",
-    "Even a Kobold's candle looks warm right now -- invite me for snuggies!",
-    "Escaped the Murloc tide in Redridge -- need a dry blanket and snuggies!",
-    "Gnomeregan troggs stole my slippers -- can I join your sleeping bag party?",
-    "Darkshore rain soaked my cloak -- defrost me with a snuggies invite!",
-    "Swamp of Sorrows is way too soggy for camping solo -- share a sleeping bag?",
-    "Tanaris sand got in my bedroll -- looking for a clean snuggies invite!",
-    "Felwood vibes are gloomy -- brighten my day with a cozy cuddle invite!",
-    "Un'Goro Devilsaur stomped my tent -- rescue me into your sleeping bag!",
-    "Plaguelands gave me the shivers -- need blessed campfire snuggies!",
-    "Silithus bugs ate my quilt -- anyone got room in a sleeping bag?",
-    "Badlands rocks make terrible pillows -- snuggies invite please!",
-    "Searing Gorge is somehow still less cozy than a sleeping bag -- invite?",
-    "Arathi Highlands wind knocked my campfire out -- spare a snuggies spot?",
-    "Hillsbrad yeti stole my cocoa -- warm me up with a sleeping bag invite!",
-    "Silverpine Worgen are howling, let me hide under your cozy blanket!",
-    "Tirisfal fog is damp and spooky -- invite me for a snuggle buff!",
-    "Mulgore plains are chilly after dusk -- anyone sharing a cozy bedroll?",
-    "Teldrassil branches are pokey -- looking for a soft sleeping bag group!",
-    "Loch Modan troggs laughed at my lack of Well-Rested stacks -- snuggies please!",
-    "Wetlands crocolisks chomped my sleeping bag -- can I share yours?",
-    "Thousand Needles elevator scared me awake -- need calming snuggies!",
-    "Desolace is living up to its name without a sleeping bag -- invite please!",
-    "Feralas rain won't stop -- any hero got room under a cozy canopy or bag?",
-    "Dustwallow Marsh mosquitoes hate campfires -- invite me for snuggies!",
-    "Azshara cliffs are freezing -- throw a chilly hero a sleeping bag invite!",
-    "Hinterlands trolls won't share their fire -- looking for a snuggies party!",
-    "Alterac snow is up to my knees -- emergency cuddle invite needed!",
-    "Blasted Lands scorched my boots -- need a cozy sleeping bag rest!",
-    "Burning Steppes lava is too spicy, I prefer mild campfire snuggies -- invite?",
-    "Deadwind Pass is creepy -- can I join a cozy sleeping bag slumber party?",
-    "Redridge gnolls stole my smores -- spare a snuggies invite?",
-    "Barrens zebras took 40 kills for 4 hooves, I earned a sleeping bag nap -- invite?",
-    "My repair bill made me cry, comfort me with a snuggies invite!",
-    "Lost a loot roll by 1 point -- heal my soul with a cozy cuddle invite!",
-    "Missed the zeppelin by half a second -- anyone got snuggies while I wait?",
-    "Missed the Menethil boat again -- might as well nap in a sleeping bag! Invite?",
-    "Waiting on a flight path with cold feet -- spare a snuggies spot?",
-    "Seeking certified Snuggle Lord for immediate Well-Rested buff refresh!",
-    "Apply directly to campfire: one chilly hero needing a sleeping bag invite!",
-    "Professional blanket burrito seeking cozy sleeping bag group!",
-    "Will bring positive vibes and zero aggro for a snuggies invite!",
-    "Doctor's orders: 3 minutes of cozy sleeping bag rest -- can I join?",
-    "My XP bar is begging for that sweet sleeping bag bonus -- invite please!",
-    "Deploying emergency puppy eyes for a warm cuddle and sleeping bag invite!",
-    "Anyone got a spare pillow and a spot in the snuggies squad?",
-    "Too tired to fight boars without my Well-Rested buff -- sleeping bag invite?",
-    "Don't forget to bring a sleeping bag... I forgot mine! Snuggies invite please!",
-}
-
+-- FU-079: Shared 3,000-line WoW: Forever (1.60.1) Joke Bank loaded from SnuggiesJokes.lua
+-- (6 pools x 500 unique lines: Ask, Thank, Leave, Rested Stack 1/3, Stack 2/3, Final Stack 3/3)
 local CLASSIC_ASK_LINE = "Snuggies invite please!"
-
-function S:NextHumorousAskLine()
-    local total = #HUMOROUS_ASK_LINES
-    if total == 0 then return CLASSIC_ASK_LINE end
-    if not self._askShuffleBag or self._askShuffleIdx < 1 or self._askShuffleIdx > total then
-        if not self._askShuffleBag then
-            self._askShuffleBag = {}
-            for i = 1, total do
-                self._askShuffleBag[i] = i
-            end
-        end
-        -- Fisher-Yates in-place shuffle (zero extra allocations)
-        local bag = self._askShuffleBag
-        for i = total, 2, -1 do
-            local j = math_random(1, i)
-            bag[i], bag[j] = bag[j], bag[i]
-        end
-        -- Avoid back-to-back repeat across shuffle boundary
-        if total > 1 and bag[1] == self._lastAskIdx then
-            bag[1], bag[total] = bag[total], bag[1]
-        end
-        self._askShuffleIdx = 1
-    end
-    local idx = self._askShuffleBag[self._askShuffleIdx]
-    self._askShuffleIdx = self._askShuffleIdx + 1
-    self._lastAskIdx = idx
-    return HUMOROUS_ASK_LINES[idx] or CLASSIC_ASK_LINE
-end
-
-function S:GetAskLine()
-    local db = self:EnsureDB()
-    if db.settings.useHumorousAskLines == false then
-        return CLASSIC_ASK_LINE
-    end
-    return self:NextHumorousAskLine()
-end
-
-function S:GetAskMacroText()
-    return "/say " .. self:GetAskLine()
-end
-
--- FU-070: 100 distinct cheeky WoW: Forever / campfire / sleeping-bag / Towelie-vibe invite thank-you lines
--- Kept concise (<= 115 chars) so appending live detected/missing buff status always fits WoW's 255-byte chat limit.
-local CHEEKY_THANK_LINES = {
-    "Thanks for the snuggies! Don't forget to bring a towel... or a sleeping bag!",
-    "Ty for the invite! Sliding into this bedroll faster than a Rogue vanishing from repairs!",
-    "Bless your cozy soul! My toes are finally thawing out from Frostbolt status!",
-    "Thanks for the snuggies! Five-star Azeroth glamping right here!",
-    "Much obliged! Rolling myself into a certified XP burrito as we speak!",
-    "Ty for the cuddle puddle invite! Zero aggro, maximum blanket velocity!",
-    "Thanks! You are officially promoted to Supreme Snuggle Lord in my heart!",
-    "Cheers for the invite! Even Ragnaros can't compete with this campfire hospitality!",
-    "Thank you! I promise not to hog the marshmallows or pull extra boars!",
-    "Tyvm for the snuggies! My rested XP bar just shed a single happy tear!",
-    "Appreciate the invite! Tucking in tighter than a Gnome inside a heavy silk sack!",
-    "Thanks for adopting a chilly adventurer! I brought good vibes and zero repair bills!",
-    "Ty for the cozy invite! This beats sleeping on the cold cobbles of Stormwind!",
-    "Much thanks! Barrens chat never told me campfires could be this luxurious!",
-    "Thanks for the snuggies! Don't forget to bring a sleeping bag... luckily you did!",
-    "Ty! Officially upgrading from Chilly Initiate to Toasty Blanket Burrito!",
-    "Big thanks for the invite! May your loot rolls always beat everyone by 1!",
-    "Thanks for the warm spot! Even the Kobolds wouldn't dare take this candle!",
-    "Ty for letting me crash the slumber party! Dibs on the marshmallow stick!",
-    "Appreciate the snuggies! My Hearthstone is jealous of how comfy this camp is!",
-    "Thanks! You just saved me from freezing solid in Dun Morogh vibes!",
-    "Ty for the invite! Deploying tactical nap mode for maximum bonus XP!",
-    "Cheers! If coziness gave a World Buff, you'd be handing out Rallying Cry of the Bedroll!",
-    "Thanks for the snuggies! Way warmer than a Warlock's grumpy Imp!",
-    "Tyvm! My Mage refused to conjure blankets, so you're the real MVP!",
-    "Thank you kindly! Entering full hibernation protocol at this campfire!",
-    "Thanks for the invite! Mrglgrgl! (That's Murloc for 'you are a legend!')",
-    "Ty! Sliding into the sleeping bag smoother than a Druid shifting into cat form!",
-    "Appreciate the cozy rescue! Stitches can wait while I top off these stacks!",
-    "Thanks for the snuggies! Hogger himself couldn't drag me out of this blanket!",
-    "Ty for the warm welcome! Certified 10/10 campfire concierge service!",
-    "Big thanks! I swear my crit chance goes up 10% when I'm this toasty!",
-    "Thanks for the invite! Skipping the Goldshire Inn rent thanks to you!",
-    "Ty for the bedroll spot! Booty Bay goblins would've charged 50g for this!",
-    "Much obliged! Getting cozier than a Bear tank during a pull timer!",
-    "Thanks for the snuggies! Wanna get high... on bonus rested XP?",
-    "Ty! You just single-handedly carried my leveling morale!",
-    "Appreciate the invite! My cold boots thank you from the bottom of their soles!",
-    "Thanks for the cozy vibes! Even Onyxia's deep breath isn't this warm!",
-    "Tyvm! Snuggling up like a Hunter pet right next to the fire!",
-    "Thank you! Leaving a 5-star review on the Azeroth Campfire Yelp page!",
-    "Thanks for the invite! Finally a group that doesn't ask for my gearscore!",
-    "Ty for the snuggies! Best loot drop I've gotten all day is this warm spot!",
-    "Cheers for the bedroll! Way better than waiting on the Menethil boat in the rain!",
-    "Thanks! My quest log is heavy, my eyelids are heavier, and this bag is heaven!",
-    "Ty for the cozy hookup! No WTB spam, just pure wholesome campfire energy!",
-    "Appreciate the snuggies! May your bags never be full when an epic drops!",
-    "Thanks for the invite! I'm basically a toasted marshmallow in plate armor now!",
-    "Ty! Power Word: Blanket successfully applied to my chilly soul!",
-    "Much thanks! If there's a Snuggies Hall of Fame, your name is carved in gold!",
-    "Thanks for the warm spot! My Warrior rage is officially replaced by pure zen!",
-    "Ty for the cuddle invite! Zero wipes, 100% nap efficiency!",
-    "Big thanks! You're nicer than a Priest handing out free Fortitude buffs at the crossroads!",
-    "Thanks for the snuggies! Even the zeppelin goblins wish they ran a ship this smooth!",
-    "Tyvm! Rolling for Need on maximum coziness right now!",
-    "Thank you! This campfire just cured my post-dungeon repair bill depression!",
-    "Thanks for the invite! Searing Totem wishes it could bring warmth like this!",
-    "Ty for sharing the bedroll! I promise my boots are mostly mud-free!",
-    "Appreciate the cozy spot! Best slumber party this side of the Great Sea!",
-    "Thanks for the snuggies! My Shaman totems couldn't keep me this toasty!",
-    "Ty! Currently achieving peak Azeroth couch-potato enlightenment!",
-    "Cheers for the invite! May your flight paths always feel twice as fast!",
-    "Thanks! Forget Molten Core -- this sleeping bag is the real endgame heat!",
-    "Ty for the warm rescue! Defias Pillagers had nothing on how cold I was!",
-    "Much obliged! Tucking in faster than a Paladin hitting Divine Shield!",
-    "Thanks for the snuggies! Don't mind me, just farming artisanal XP naps!",
-    "Tyvm for the spot! Even Thunder Bluff's breeze can't touch this blanket fort!",
-    "Thank you! My rested bar is purring louder than a Winterspring Frostsaber!",
-    "Thanks for the invite! Who needs a Mage portal when paradise is right here?",
-    "Ty for the cozy hookup! You're the undisputed monarch of Azeroth hospitality!",
-    "Big thanks! Dropping all combat readiness to focus on elite-tier lounging!",
-    "Thanks for the snuggies! My Stealth broke just from how good this fire smells!",
-    "Ty! Officially nominating this campfire for Azeroth's Seventh Wonder!",
-    "Appreciate the bedroll invite! Zero drama, maximum marshmallow synergy!",
-    "Thanks for letting me in! Way comfier than riding a Kodo across Desolace!",
-    "Ty for the warm invite! My Warlock would trade three Soul Shards for this!",
-    "Cheers! You just boosted my leveling speed and my cozy-meter to 11!",
-    "Thanks for the snuggies! I came for the XP buff and stayed for the vibes!",
-    "Tyvm! This sleeping bag hits harder than a Windfury crit!",
-    "Thank you kindly! May every quest drop rate be 100% on your first mob!",
-    "Thanks for the invite! Finally somewhere warm where the Murlocs can't reach me!",
-    "Ty for the cuddle spot! Applying emergency cocoa and maximum relaxation!",
-    "Much thanks! This is peak WoW: Forever social engineering right here!",
-    "Thanks for the snuggies! Even Stranglethorn gankers would respect this nap!",
-    "Ty! My Paladin aura couldn't radiate half the warmth of this camp!",
-    "Appreciate the invite! Turning my grind session into a luxury spa retreat!",
-    "Thanks for the cozy welcome! No DKP required, just pure sleepy bliss!",
-    "Ty for the sleeping bag spot! My toes have officially signed a peace treaty!",
-    "Big thanks! If snuggies were a profession, you'd be 300/300 Grand Master!",
-    "Thanks for the invite! Cozy fire crackling, XP stacking, life is good!",
-    "Tyvm! I brought zero aggro and a PhD in tactical napping!",
-    "Thank you! You're the reason Azeroth campfires beat every tavern inn!",
-    "Thanks for the snuggies! Don't tell my raid leader I'm napping on the clock!",
-    "Ty for the warm spot! Smooth invite, zero lag, elite cuddle logistics!",
-    "Cheers for the bedroll! Even Mankrik would stop searching to admire this camp!",
-    "Thanks! Getting wrapped up tighter than a freshly looted linen bandage!",
-    "Ty for the invite! May your hearthstone always land you right by the mailbox!",
-    "Appreciate the snuggies! Best 3 minutes of standing still in World of Warcraft!",
-    "Thanks for the cozy invite! Towelie approves -- never forget your sleeping bag!",
-    "Ty! Stacking rested vibes and ready to level like a freshly toasted legend!",
-}
-
 local CLASSIC_THANK_LINE = "Thanks for the snuggies invite!"
+local CLASSIC_LEAVE_LINE = "Thanks for the snuggies, freeing up a spot -- stay cozy!"
 
--- FU-070: 30 distinct cheeky WoW: Forever / campfire / sleeping-bag / Towelie-vibe party-leave lines
-local CHEEKY_LEAVE_LINES = {
-    "3/3 and maximally toasted! Rolling out of the bedroll so the next chilly hero can hop in -- stay cozy!",
-    "Fully snuggled and XP-charged! Leaving the camp spot open -- don't forget to bring a sleeping bag!",
-    "My blanket burrito is officially cooked to perfection! Thanks all, freeing up a spot!",
-    "All buffed up and too cozy to function! Catch you in Azeroth -- stay toasty, Snuggies Squad!",
-    "3/3 cozy achieved! Unrolling myself back into the wild to bully some boars -- thanks for the camp!",
-    "Nap time complete! Passing the marshmallow stick to the next adventurer -- ty all!",
-    "Warmth meters at 100%! Making room in the cuddle puddle -- may your crits be big and your toes warm!",
-    "Topped off and ready to grind! Thanks for the five-star glamping -- see ya out there!",
-    "Leaving my warm dent in the sleeping bag for the next traveler! Thanks for the snuggies!",
-    "Officially over-caffeinated on Well-Rested XP! Freeing up my slot -- stay snug, legends!",
-    "My frostbite is cured and my XP bar is glowing! Thanks for the invite, rolling out!",
-    "Maximum coziness unlocked! Scooting out so someone else can get their snuggies -- cheers!",
-    "Time to trade this luxury bedroll for questionable quest drop rates! Thanks everyone!",
-    "Towelie says stay warm out there! Freeing up the camp spot -- appreciate the snuggies!",
-    "I'm so well-rested I might actually read a quest text! Ty all, hopping out!",
-    "Campfire hospitality rated 11/10! Making room for the next chilly soul -- stay toasty!",
-    "Fully thawed and mildly dangerous again! Thanks for the cozy group, catch ya later!",
-    "Slumber party mission accomplished! Yielding my pillow to the next hero -- thanks!",
-    "Buffs fresh, socks dry, morale sky-high! Heading back to the grind -- stay cozy!",
-    "Thanks for adopting my chilly toes! Freeing up the party slot for the next snuggler!",
-    "XP burrito status: COMPLETE! Thanks for the camp vibes -- may your loot rolls stay blessed!",
-    "Leaving before I fall asleep for real at this campfire! Ty for the snuggies, legends!",
-    "Peak blanket synergy reached! Stepping out to share the warmth -- see you in Azeroth!",
-    "All charged up on campfire magic! Thanks for the invite, making room for the next camper!",
-    "Don't forget to bring a towel... and a sleeping bag! Thanks all, heading back out!",
-    "Too cozy to stay, too buffed to fail! Freeing up my spot -- stay warm, friends!",
-    "From Chilly Initiate to Toasty Champion in 3 minutes flat! Ty for the snuggies, peace out!",
-    "Wrapping up my tactical Azeroth nap! Spot's open for the next adventurer -- cheers!",
-    "My Hearthstone couldn't bring me this much comfort! Thanks for the cozy camp -- later!",
-    "Fully snuggled, zero regrets! Rotating out so the camp keeps humming -- stay toasty!",
-}
+local FALLBACK_ASK_LINES = { CLASSIC_ASK_LINE }
+local FALLBACK_THANK_LINES = { CLASSIC_THANK_LINE }
+local FALLBACK_LEAVE_LINES = { CLASSIC_LEAVE_LINE }
+local FALLBACK_RESTED_1 = { "Stack 1/3! My toes just defrosted from Rank 1 Frostbolt to mildly chilly!" }
+local FALLBACK_RESTED_2 = { "Stack 2/3! Two-thirds wrapped into an artisanal Azeroth XP burrito!" }
+local FALLBACK_RESTED_3 = { "3/3 MAX COZY ACHIEVED! Supreme Blanket Burrito mode unlocked -- Azeroth isn't ready!" }
+
+local function GetJokePool(poolKey, fallback)
+    local bank = _G.SnuggiesJokes
+    if type(bank) == "table" and type(bank[poolKey]) == "table" and #bank[poolKey] > 0 then
+        return bank[poolKey]
+    end
+    return fallback
+end
 
 local function NextFromShuffleBag(owner, list, bagKey, idxKey, lastKey, fallback)
     local total = #list
     if total == 0 then return fallback end
     local bag = owner[bagKey]
     local idx = owner[idxKey] or 0
-    if not bag or idx < 1 or idx > total then
-        if not bag then
+    if not bag or #bag ~= total or idx < 1 or idx > total then
+        if not bag or #bag ~= total then
             bag = {}
             for i = 1, total do
                 bag[i] = i
@@ -430,8 +174,26 @@ local function NextFromShuffleBag(owner, list, bagKey, idxKey, lastKey, fallback
     return list[picked] or fallback
 end
 
+function S:NextHumorousAskLine()
+    local pool = GetJokePool("CHEEKY_ASK_LINES", FALLBACK_ASK_LINES)
+    return NextFromShuffleBag(self, pool, "_askShuffleBag", "_askShuffleIdx", "_lastAskIdx", CLASSIC_ASK_LINE)
+end
+
+function S:GetAskLine()
+    local db = self:EnsureDB()
+    if db.settings.useHumorousAskLines == false then
+        return CLASSIC_ASK_LINE
+    end
+    return self:NextHumorousAskLine()
+end
+
+function S:GetAskMacroText()
+    return "/say " .. self:GetAskLine()
+end
+
 function S:NextCheekyThankLine()
-    return NextFromShuffleBag(self, CHEEKY_THANK_LINES, "_thankShuffleBag", "_thankShuffleIdx", "_lastThankIdx", CLASSIC_THANK_LINE)
+    local pool = GetJokePool("CHEEKY_THANK_LINES", FALLBACK_THANK_LINES)
+    return NextFromShuffleBag(self, pool, "_thankShuffleBag", "_thankShuffleIdx", "_lastThankIdx", CLASSIC_THANK_LINE)
 end
 
 function S:GetBaseThankLine()
@@ -443,7 +205,8 @@ function S:GetBaseThankLine()
 end
 
 function S:NextCheekyLeaveLine()
-    return NextFromShuffleBag(self, CHEEKY_LEAVE_LINES, "_leaveShuffleBag", "_leaveShuffleIdx", "_lastLeaveIdx", "Thanks for the snuggies, freeing up a spot -- stay cozy!")
+    local pool = GetJokePool("CHEEKY_LEAVE_LINES", FALLBACK_LEAVE_LINES)
+    return NextFromShuffleBag(self, pool, "_leaveShuffleBag", "_leaveShuffleIdx", "_lastLeaveIdx", CLASSIC_LEAVE_LINE)
 end
 
 function S:GetLeaveLine()
@@ -452,6 +215,23 @@ end
 
 function S:GetLeaveMacroText()
     return "/say " .. self:GetLeaveLine()
+end
+
+function S:NextRestedStackLine(tier)
+    tier = tonumber(tier) or 1
+    if tier <= 1 then
+        local pool = GetJokePool("RESTED_POINT1_LINES", FALLBACK_RESTED_1)
+        return NextFromShuffleBag(self, pool, "_rested1ShuffleBag", "_rested1ShuffleIdx", "_lastRested1Idx", FALLBACK_RESTED_1[1])
+    elseif tier == 2 then
+        local pool = GetJokePool("RESTED_POINT2_LINES", FALLBACK_RESTED_2)
+        return NextFromShuffleBag(self, pool, "_rested2ShuffleBag", "_rested2ShuffleIdx", "_lastRested2Idx", FALLBACK_RESTED_2[1])
+    end
+    local pool = GetJokePool("RESTED_POINT3_LINES", FALLBACK_RESTED_3)
+    return NextFromShuffleBag(self, pool, "_rested3ShuffleBag", "_rested3ShuffleIdx", "_lastRested3Idx", FALLBACK_RESTED_3[1])
+end
+
+function S:GetRestedStackMacroText(tier)
+    return "/say " .. self:NextRestedStackLine(tier)
 end
 
 function S:BuildSmartBuffSuffix(buffInfo)
@@ -681,6 +461,7 @@ function S:EnsureDB()
     if cfg.useCheekyThankLines == nil then cfg.useCheekyThankLines = true end
     if cfg.smartBuffAskOnThanks == nil then cfg.smartBuffAskOnThanks = true end
     if cfg.cheekyLeaveMessage == nil then cfg.cheekyLeaveMessage = true end
+    if cfg.restedStackJokes == nil then cfg.restedStackJokes = true end
     if cfg.redirectDerivatives == nil then cfg.redirectDerivatives = true end
     if cfg.refreshToasts == nil then cfg.refreshToasts = true end
     if cfg.hostSayButtonToast == nil then cfg.hostSayButtonToast = true end
@@ -1528,7 +1309,7 @@ function S:EnsureToastFrame()
     if self.toastFrame then return self.toastFrame end
     local db = self:EnsureDB()
     local f = CreateFrame("Frame", "SnuggiesToastFrame", UIParent, "BackdropTemplate")
-    f:SetSize(380, 108)
+    f:SetSize(412, 112)
     f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(80)
     if f.SetToplevel then f:SetToplevel(true) end
@@ -1570,16 +1351,16 @@ function S:EnsureToastFrame()
     f.bodyText = body
 
     local primaryBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    primaryBtn:SetSize(210, 24)
+    primaryBtn:SetSize(236, 24)
     primaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
     f.primaryBtn = primaryBtn
 
     -- SecureActionButtonTemplate for open-world /say (100% Blizzard hardware-event compliant, zero ADDON_ACTION_BLOCKED)
     -- Register both AnyDown & AnyUp + useOnKeyDown=false and NEVER call SetScript("OnClick", ...) on this button.
-    -- FU-062 + FU-069: Keep the toast open after clicking /s with "(Sent #N)" feedback, and rotate to the next
-    -- non-repeating WoW: Forever humorous ask line out of combat so every click stays fresh.
+    -- FU-062 + FU-069 + FU-079: Keep the toast open after clicking /s with "(Sent #N)" feedback, and rotate to the next
+    -- non-repeating WoW: Forever humorous line out of combat so every click stays fresh.
     local securePrimaryBtn = CreateFrame("Button", "SnuggiesToastSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
-    securePrimaryBtn:SetSize(210, 24)
+    securePrimaryBtn:SetSize(236, 24)
     securePrimaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
     securePrimaryBtn:RegisterForClicks("AnyDown", "AnyUp")
     securePrimaryBtn:SetAttribute("useOnKeyDown", false)
@@ -1602,6 +1383,16 @@ function S:EnsureToastFrame()
                     local nextMacro = S:GetThankYouMacroText()
                     btn:SetAttribute("macrotext", nextMacro)
                     btn:SetAttribute("macrotext1", nextMacro)
+                end
+            elseif f._rotateRestedTier then
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    local nextLine = S:NextRestedStackLine(f._rotateRestedTier)
+                    local nextMacro = "/say " .. nextLine
+                    btn:SetAttribute("macrotext", nextMacro)
+                    btn:SetAttribute("macrotext1", nextMacro)
+                    if f.bodyText then
+                        f.bodyText:SetText('"' .. nextLine .. '"')
+                    end
                 end
             elseif f._leaveAfterSay then
                 S._justLeftViaSnuggiesAt = time()
@@ -1626,7 +1417,7 @@ function S:EnsureToastFrame()
     f.securePrimaryBtn = securePrimaryBtn
 
     local secondaryBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    secondaryBtn:SetSize(124, 24)
+    secondaryBtn:SetSize(134, 24)
     secondaryBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
     f.secondaryBtn = secondaryBtn
 
@@ -1658,11 +1449,13 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     if type(toastOpts) == "table" then
         f._rotateAskLine = toastOpts.rotateAskLine and true or false
         f._rotateThankLine = toastOpts.rotateThankLine and true or false
+        f._rotateRestedTier = toastOpts.rotateRestedTier or nil
         f._leaveAfterSay = toastOpts.leaveAfterSay and true or false
         f._hideAfterSay = toastOpts.hideAfterSay and true or false
     else
         f._rotateAskLine = toastOpts and true or false
         f._rotateThankLine = false
+        f._rotateRestedTier = nil
         f._leaveAfterSay = false
         f._hideAfterSay = false
     end
@@ -1884,6 +1677,77 @@ function S:ShowFarewellToast(forceDemo)
         function() end,
         { hideAfterSay = true }
     )
+end
+
+-- FU-079: 3-Tier Well-Rested / Cozy Stack Point Sayings (Point 1, Point 2, Final Point 3)
+-- Outdoors: hardware-gated SecureActionButtonTemplate 1-click toast (ZERO ADDON_ACTION_BLOCKED).
+-- Inside instances (non-demo): safe direct SendChatMessage(..., "SAY").
+function S:ShowRestedStackJokeToast(tier, forceDemo)
+    tier = tonumber(tier) or 1
+    if tier < 1 then tier = 1 elseif tier > 3 then tier = 3 end
+    local db = self:EnsureDB()
+    if not forceDemo then
+        if db.settings.restedStackJokes == false then return end
+        if self:IsAutoPaused() then return end
+    end
+    if InCombatLockdown and InCombatLockdown() then return end
+
+    local line = self:NextRestedStackLine(tier)
+    local inInst = false
+    if IsInInstance then
+        local ok, res = pcall(IsInInstance)
+        if ok and res then inInst = true end
+    end
+    if (not forceDemo) and inInst and type(SendChatMessage) == "function" then
+        pcall(SendChatMessage, line, "SAY")
+        return
+    end
+
+    local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+    local isNonLeaderGuest = inParty and not (UnitIsGroupLeader and UnitIsGroupLeader("player"))
+    local title
+    if tier == 1 then
+        title = "|cfff5a623Cozy Stack 1/3 Gained!|r"
+    elseif tier == 2 then
+        title = "|cfff5a623Cozy Stack 2/3 Gained!|r"
+    else
+        title = "|cff10b981FINAL Cozy Stack 3/3!|r"
+    end
+
+    local secLabel = "Dismiss"
+    local secFn = function() end
+    if tier == 3 and isNonLeaderGuest and db.settings.turnoverToast ~= false and (not forceDemo) then
+        secLabel = "Leave Party"
+        secFn = function()
+            S:ShowLeavePartyToast(true)
+        end
+    elseif inParty then
+        secLabel = "Send in /p"
+        secFn = function()
+            if type(SendChatMessage) == "function" then
+                pcall(SendChatMessage, line, "PARTY")
+            end
+        end
+    end
+
+    self._toastKind = "rested" .. tier
+    self:ShowToast(
+        title,
+        '"' .. line .. '"',
+        "Say Cozy Joke (" .. tier .. "/3) (/s)",
+        "/say " .. line,
+        secLabel,
+        secFn,
+        { rotateRestedTier = tier }
+    )
+end
+
+function S:OnRestedStackGained(newStacks)
+    newStacks = tonumber(newStacks) or 0
+    if newStacks < 1 or newStacks > 3 then return end
+    local db = self:EnsureDB()
+    if db.settings.restedStackJokes == false then return end
+    self:ShowRestedStackJokeToast(newStacks, false)
 end
 
 function S:SayThankYouForSnuggies()
@@ -2260,6 +2124,11 @@ function S:ClassifySnuggiesChat(msg, event)
 end
 
 function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
+    -- FU-080 Hard Guard: NEVER call InviteUnit when in a party and NOT the party leader
+    if IsInGroup and IsInGroup() and UnitIsGroupLeader and not UnitIsGroupLeader("player") then
+        self:SuggestInviteToLeader(senderFull, senderShort, false)
+        return
+    end
     if not manualClick and not self:IsHostActive() then return end
     if manualClick then
         if self:IsAutoPaused() or not self:HasOpenPartySlot() then return end
@@ -2303,19 +2172,35 @@ function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
     end
 end
 
-function S:SuggestInviteToLeader(targetFull, targetShort)
-    if not (IsInGroup and IsInGroup()) then return end
-    local payload = "SUGGEST|" .. tostring(targetFull or targetShort or "") .. "|" .. tostring(targetShort or "")
+-- FU-080: Non-Leader Suggest Invite to Group Leader (never calls unauthorized InviteUnit!)
+function S:SuggestInviteToLeader(targetFull, targetShort, whisperOnly)
+    if not (IsInGroup and IsInGroup()) then
+        self:Print("You are not currently in a party -- join a camp party first or invite directly.")
+        return
+    end
+    targetShort = (targetShort and targetShort ~= "") and targetShort or StripRealm(targetFull or "")
+    if targetShort == "" then return end
+
+    local payload = "SUGGEST|" .. tostring(targetFull or targetShort) .. "|" .. tostring(targetShort)
     self:SendAddonMsg(payload, (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
 
     local leaderFull, leaderShort = self:GetPartyLeaderName()
+    local leaderLabel = (leaderShort and leaderShort ~= "") and leaderShort or "Lead"
+    local msg = str_format(
+        "Hey %s, %s is looking for a cozy Snuggies invite -- mind tossing them an invite?",
+        leaderLabel,
+        tostring(targetShort)
+    )
+
     if type(SendChatMessage) == "function" then
-        pcall(SendChatMessage, "Snuggies: Suggesting invite for " .. tostring(targetShort) .. " (asking for snuggies)!", "PARTY")
-        if leaderFull and leaderFull ~= "" then
-            pcall(SendChatMessage, "Snuggies: Please invite " .. tostring(targetShort) .. " for snuggies!", "WHISPER", nil, leaderFull)
+        if whisperOnly and leaderFull and leaderFull ~= "" then
+            pcall(SendChatMessage, msg, "WHISPER", nil, leaderFull)
+            self:Print("Whispered leader |cfff5a623" .. leaderLabel .. "|r asking to invite |cff00ff00" .. tostring(targetShort) .. "|r for Snuggies!")
+            return
         end
+        pcall(SendChatMessage, msg, (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
     end
-    self:Print("Suggested |cff00ff00" .. tostring(targetShort) .. "|r to " .. tostring(leaderShort or "party leader") .. " for Snuggies!")
+    self:Print("Asked leader |cfff5a623" .. leaderLabel .. "|r in /p to invite |cff00ff00" .. tostring(targetShort) .. "|r for Snuggies!")
 end
 
 function S:HandleChatMessage(event, msg, sender)
@@ -2409,15 +2294,19 @@ function S:HandleChatMessage(event, msg, sender)
             )
         else
             local _, leaderShort = self:GetPartyLeaderName()
+            local leaderDisp = (leaderShort and leaderShort ~= "") and leaderShort or "your party leader"
+            self._toastKind = "suggest"
             self:ShowToast(
-                "|cfff5a623Suggest Snuggies Invite|r",
-                senderShort .. " asked for Snuggies/camp buff! Suggest inviting them to " .. tostring(leaderShort or "your party leader") .. "?",
-                "Suggest " .. string.sub(senderShort, 1, 15),
+                "|cfff5a623Ask Leader to Invite|r",
+                senderShort .. " is looking for a cozy Snuggies invite! Ask " .. leaderDisp .. " in /p (or /w) to invite them?",
+                "Ask Leader to Invite " .. string.sub(senderShort, 1, 12),
                 function()
-                    S:SuggestInviteToLeader(sender, senderShort)
+                    S:SuggestInviteToLeader(sender, senderShort, false)
                 end,
-                "Dismiss",
-                function() end
+                "Whisper Leader",
+                function()
+                    S:SuggestInviteToLeader(sender, senderShort, true)
+                end
             )
         end
     end
@@ -2431,11 +2320,19 @@ function S:EvaluatePlayerBuffs()
     local db = self:EnsureDB()
     local hasCampfire, stacks, rem, inBag, hasBonusXP = self:ScanUnitBuffs("player")
 
-    -- Track buff refresh gains
-    if stacks > (self.lastStackCount or 0) then
-        self:RecordStat("refresh", 1)
+    -- FU-079: Track live Well-Rested / Cozy stack point gains (0->1, 1->2, 2->3) without firing falsely on login
+    local prevStacks = self.lastStackCount or 0
+    local gainedStack = false
+    if not self._stackBaselineInit then
+        self._stackBaselineInit = true
+        self.lastStackCount = stacks
+    else
+        if stacks > prevStacks then
+            self:RecordStat("refresh", 1)
+            gainedStack = true
+        end
+        self.lastStackCount = stacks
     end
-    self.lastStackCount = stacks
 
     local warnSecs = (tonumber(db.settings.refreshWarnMins) or 60) * 60
     -- No refresh needed if:
@@ -2448,6 +2345,21 @@ function S:EvaluatePlayerBuffs()
     -- Auto-dismiss Host Invite toast if party is now full (5/5) or player is no longer eligible to invite
     if not self:HasOpenPartySlot() then
         self:HideToastIfKind("host")
+    end
+
+    -- Fire 3-Tier Cozy Stack Point Saying on real stack transitions (Point 1, Point 2, Final Point 3)
+    if gainedStack and stacks >= 1 and stacks <= 3 and db.settings.restedStackJokes ~= false and not self:IsAutoPaused() then
+        if stacks == 3 then
+            self:HideToastIfKind("refresh")
+            self.turnoverNotified = true
+            if IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) then
+                self._inSnuggiesParty = true
+            end
+        end
+        self:OnRestedStackGained(stacks)
+        if stacks == 3 then
+            return
+        end
     end
 
     if isFullyCovered then
@@ -2543,7 +2455,7 @@ function S:CreateMainFrame()
     local db = self:EnsureDB()
 
     local f = CreateFrame("Frame", "SnuggiesMainFrame", UIParent, "BackdropTemplate")
-    f:SetSize(640, 504)
+    f:SetSize(640, 528)
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
@@ -2788,10 +2700,11 @@ function S:CreateMainFrame()
         { key = "hostEnabled",           label = "Enable Auto-Invite Host Mode (responds when party < 5, out of combat, not in LFG)" },
         { key = "autoArmOnBagCast",      label = "Auto-arm 5-minute Host Mode when you place a Cozy Sleeping Bag" },
         { key = "autoInviteAllRequests", label = "Auto-invite ALL cuddle, sleeping bag, tent & rested buff requests (uncheck for strict 'snuggies')" },
-        { key = "useHumorousAskLines",   label = "Rotate 100 WoW: Forever humorous '/s' ask lines (uncheck for classic 'Snuggies invite please!')" },
-        { key = "thankYouToast",         label = "Show 1-click cheeky Thank-You '/s' toast (100 non-repeating lines) on joining a Snuggies party" },
+        { key = "useHumorousAskLines",   label = "Rotate 500 WoW: Forever humorous '/s' ask lines (uncheck for classic 'Snuggies invite please!')" },
+        { key = "thankYouToast",         label = "Show 1-click cheeky Thank-You '/s' toast (500 non-repeating lines) on joining a Snuggies party" },
         { key = "smartBuffAskOnThanks",  label = "Include detected buffs (Campfire/Bag/Tent XP%) & ask for missing buffs ('anyone got a tent?')" },
-        { key = "cheekyLeaveMessage",    label = "Send cheeky farewell '/s' on Snuggies Leave Party button (or 1-click goodbye after leaving camp)" },
+        { key = "restedStackJokes",      label = "Pop 1-click Cozy Stack Joke toast (500 WoW jokes per tier: Stack 1/3, 2/3, Final 3/3)" },
+        { key = "cheekyLeaveMessage",    label = "Send cheeky farewell '/s' (500 lines) on Leave Party button (or 1-click goodbye after leaving)" },
         { key = "redirectDerivatives",   label = "When strict 'snuggies' mode is ON, whisper playful redirect to non-'snuggies' asks (5m CD)" },
         { key = "refreshToasts",         label = "Show humorous refresh toasts (< 3 stacks at camp, or < 60m on 3/3 without Bonus XP)" },
         { key = "hostSayButtonToast",    label = "Show 1-click '/s' shout toast for hosts after sending invite/whisper" },
@@ -2823,14 +2736,14 @@ function S:CreateMainFrame()
     end
 
     local macroBox = setPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -254)
-    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -254)
+    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -274)
+    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -274)
     macroBox:SetJustifyH("LEFT")
     macroBox:SetText(
         "|cfff5a623100% Blizzard TOS-Compliant Native Macros (Zero /run or /script):|r\n" ..
         "|cff00ff00Toggle Host:|r  /snuggies toggle     |cff00ff00Thank / Leave:|r  /snuggies thanks   |   /snuggies leave\n" ..
-        "|cff00ff00Drop Bag & Host:|r  /use Cozy Sleeping Bag  (line 2: /snuggies down)   |   |cff00ff00Buff Check:|r /snuggies buffs\n" ..
-        "|cff00ff00Open Hub:|r  /snuggies   or   /snug   (or /he snuggies inside WOWEngine)"
+        "|cff00ff00Test 3,000 Jokes:|r  /snuggies joke [1|2|3|ask|thanks|leave]   |   |cff00ff00Suggest:|r /snuggies suggest <name>\n" ..
+        "|cff00ff00Drop Bag & Host:|r  /use Cozy Sleeping Bag  (line 2: /snuggies down)   |   |cff00ff00Buffs:|r /snuggies buffs"
     )
 
     f:Hide()
@@ -2993,6 +2906,44 @@ function S:HandleSlash(msg)
         self:SayThankYouForSnuggies()
     elseif cmd == "leave" or cmd == "bye" or cmd == "farewell" or cmd == "demoleave" then
         self:LeaveSnuggiesPartyWithFarewell()
+    elseif cmd == "joke" or cmd:sub(1, 5) == "joke " then
+        local arg = str_lower(Trim(raw:gsub("^%S+%s*", "")))
+        if arg == "1" or arg == "p1" or arg == "point1" then
+            self:ShowRestedStackJokeToast(1, true)
+        elseif arg == "2" or arg == "p2" or arg == "point2" then
+            self:ShowRestedStackJokeToast(2, true)
+        elseif arg == "3" or arg == "p3" or arg == "point3" or arg == "final" then
+            self:ShowRestedStackJokeToast(3, true)
+        elseif arg == "thanks" or arg == "thank" or arg == "ty" then
+            self:ShowThankYouToast(true)
+        elseif arg == "leave" or arg == "bye" then
+            self:ShowFarewellToast(true)
+        elseif arg == "ask" then
+            self:ShowRefreshToast(true)
+        else
+            local bank = _G.SnuggiesJokes or {}
+            local cAsk = (type(bank.CHEEKY_ASK_LINES) == "table") and #bank.CHEEKY_ASK_LINES or 0
+            local cThk = (type(bank.CHEEKY_THANK_LINES) == "table") and #bank.CHEEKY_THANK_LINES or 0
+            local cLve = (type(bank.CHEEKY_LEAVE_LINES) == "table") and #bank.CHEEKY_LEAVE_LINES or 0
+            local cR1 = (type(bank.RESTED_POINT1_LINES) == "table") and #bank.RESTED_POINT1_LINES or 0
+            local cR2 = (type(bank.RESTED_POINT2_LINES) == "table") and #bank.RESTED_POINT2_LINES or 0
+            local cR3 = (type(bank.RESTED_POINT3_LINES) == "table") and #bank.RESTED_POINT3_LINES or 0
+            self:Print(str_format(
+                "Joke Bank Loaded (%d total): Ask=%d | Thanks=%d | Leave=%d | Stack1=%d | Stack2=%d | Stack3=%d. Usage: |cfff5a623/snuggies joke [1|2|3|ask|thanks|leave]|r",
+                cAsk + cThk + cLve + cR1 + cR2 + cR3, cAsk, cThk, cLve, cR1, cR2, cR3
+            ))
+        end
+    elseif cmd == "suggest" or cmd:sub(1, 8) == "suggest " then
+        local targetName = Trim(raw:gsub("^%S+%s*", ""))
+        if targetName == "" then
+            self:Print("Usage: |cfff5a623/snuggies suggest <PlayerName>|r (asks your party leader in /p to invite them for Snuggies!)")
+            return
+        end
+        if IsInGroup and IsInGroup() and UnitIsGroupLeader and UnitIsGroupLeader("player") then
+            self:InvitePlayerForSnuggies(targetName, StripRealm(targetName), true)
+        else
+            self:SuggestInviteToLeader(targetName, StripRealm(targetName), false)
+        end
     elseif cmd == "buffs" or cmd == "tent" then
         local _, stacks, rem, inBag, hasBonusXP, buffInfo = self:ScanUnitBuffs("player")
         local tentLabel = "No"
@@ -3068,7 +3019,7 @@ function S:HandleSlash(msg)
             (aTop and aTop.name) or "None"
         ))
     else
-        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623toggle / on / off|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623buffs|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
+        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623toggle/on/off|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
     end
 end
 

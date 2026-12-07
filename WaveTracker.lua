@@ -1348,6 +1348,13 @@ function WT:PrintTrainerLookup(query, suppressPopup)
     local q = string.lower(C.Trim(query or ""))
     local profCaps = (C and type(C.GetPlayerProfessionCaps) == "function") and C.GetPlayerProfessionCaps() or {}
 
+    if q == "gates" or q == "ready" or q == "unlocks" then
+        if type(WT.HandleProfGatesSlash) == "function" then
+            WT:HandleProfGatesSlash("")
+            return
+        end
+    end
+
     if q == "" then
         local profs = C.GetPlayerProfessions()
         local subs = C.GetPlayerSubProfessions and C.GetPlayerSubProfessions() or {}
@@ -1369,6 +1376,14 @@ function WT:PrintTrainerLookup(query, suppressPopup)
             for sName in pairs(subs) do PrintProfessionTrainerTiers(sName, catalog, true, profCaps) end
         elseif not hadAnyProf then
             NS:Print("  No professions detected yet. Showing all " .. faction .. " trainers in Map Pin Selector (or use /he trainer <profession>).")
+        end
+        if type(WT.GetReadyProfessionGates) == "function" then
+            local readyGates = WT:GetReadyProfessionGates({ includeSnoozed = true, includeDismissed = false })
+            if type(readyGates) == "table" and #readyGates > 0 then
+                local g = readyGates[1]
+                NS:Print(string.format("  |cff00ff88Ready Trainer Unlock:|r |cffffd100%s %d/%d -> %s (%d)|r (%d ready) — type |cffffd100/he profgates|r to view & pin!",
+                    tostring(g.profession), tonumber(g.rank) or 0, tonumber(g.maxRank) or 75, tostring(g.nextTier), tonumber(g.nextCap) or 150, #readyGates))
+            end
         end
         if not suppressPopup then
             WT:OpenTrainerPinPopup("")
@@ -2782,6 +2797,8 @@ pcall(levelWatch.RegisterEvent, levelWatch, "QUEST_WATCH_UPDATE")
 pcall(levelWatch.RegisterEvent, levelWatch, "BAG_UPDATE_DELAYED")
 pcall(levelWatch.RegisterEvent, levelWatch, "BANKFRAME_OPENED")
 pcall(levelWatch.RegisterEvent, levelWatch, "PLAYERBANKSLOTS_CHANGED")
+pcall(levelWatch.RegisterEvent, levelWatch, "SKILL_LINES_CHANGED")
+pcall(levelWatch.RegisterEvent, levelWatch, "PLAYER_REGEN_ENABLED")
 levelWatch:SetScript("OnEvent", function(self, event, arg1, arg2)
     if event == "PLAYER_LEVEL_UP" then
         if NS.Roster and NS.Roster.ScanCurrentPlayer then
@@ -2801,9 +2818,26 @@ levelWatch:SetScript("OnEvent", function(self, event, arg1, arg2)
         if lv >= (WT.SLEEPING_BAG_MIN_LEVEL or 14) and WT and type(WT.EvaluateSleepingBagTracker) == "function" then
             pcall(WT.EvaluateSleepingBagTracker, WT, false, lv)
         end
+        -- FU-078: Re-evaluate Profession Gate Trainer Unlocks on level-up (debounced, combat-safe)
+        if WT and type(WT.ScheduleProfGateCheck) == "function" then
+            WT.profGateLastLevelUp = lv
+            WT:ScheduleProfGateCheck(1.1, true)
+        end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if WT and type(WT.ScheduleSleepingBagCheck) == "function" then
             WT:ScheduleSleepingBagCheck(false, true)
+        end
+        if WT and type(WT.ScheduleProfGateCheck) == "function" then
+            WT:ScheduleProfGateCheck(4.0, false)
+        end
+    elseif event == "SKILL_LINES_CHANGED" then
+        if WT and type(WT.ScheduleProfGateCheck) == "function" then
+            WT:ScheduleProfGateCheck(1.1, false)
+        end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if WT and WT.profGatePendingPostCombat and type(WT.ScheduleProfGateCheck) == "function" then
+            WT.profGatePendingPostCombat = false
+            WT:ScheduleProfGateCheck(1.0, false)
         end
     elseif event == "QUEST_ACCEPTED" then
         local qid2 = tonumber(arg2)
@@ -4585,4 +4619,673 @@ function WT:HandleSleepingBagSlash(rest)
         WT.sleepingBagManualBrowse = false
         WT:EvaluateSleepingBagTracker(true, nil, false, true)
     end
+end
+
+-- =========================================================================
+-- FU-078: PROFESSION GATE TRAINER UNLOCK NOTIFICATIONS (Event-Driven, 0 CPU)
+-- Authentic WoW: Forever (1.60.1 / Interface 16001) Crafting, Gathering & Secondary Gates
+-- =========================================================================
+
+WT.profGateToastFrame = nil
+WT.profGateReadyList = {}
+WT.profGateActiveIndex = 1
+WT.profGateSnoozed = {}
+WT.profGateCheckQueued = false
+WT.profGatePendingPostCombat = false
+WT.profGateLastLevelUp = nil
+
+-- Authentic Classic / WoW: Forever 1.60.1 profession tier unlock thresholds
+-- Handles standard caps (75/150/225) and +15 racial caps (90/165/240 for Tauren Herb / Gnome Eng).
+local PROF_GATE_RULES = {
+    crafting = {
+        { maxCapUpper = 90,  baseCap = 75,  nextTier = "Journeyman", nextCap = 150, minSkill = 50,  reqLevel = 10, method = "Trainer" },
+        { maxCapUpper = 165, baseCap = 150, nextTier = "Expert",     nextCap = 225, minSkill = 125, reqLevel = 20, method = "Trainer" },
+        { maxCapUpper = 240, baseCap = 225, nextTier = "Artisan",    nextCap = 300, minSkill = 200, reqLevel = 35, method = "Trainer" },
+    },
+    gathering = {
+        { maxCapUpper = 90,  baseCap = 75,  nextTier = "Journeyman", nextCap = 150, minSkill = 50,  reqLevel = 1,  method = "Trainer" },
+        { maxCapUpper = 165, baseCap = 150, nextTier = "Expert",     nextCap = 225, minSkill = 125, reqLevel = 10, method = "Trainer" },
+        { maxCapUpper = 240, baseCap = 225, nextTier = "Artisan",    nextCap = 300, minSkill = 200, reqLevel = 25, method = "Trainer" },
+    },
+    secondary = {
+        { maxCapUpper = 90,  baseCap = 75,  nextTier = "Journeyman", nextCap = 150, minSkill = 50,  reqLevel = 1,  method = "Trainer" },
+        { maxCapUpper = 165, baseCap = 150, nextTier = "Expert",     nextCap = 225, minSkill = 125, reqLevel = 1,  method = "Book / Trainer" },
+        { maxCapUpper = 240, baseCap = 225, nextTier = "Artisan",    nextCap = 300, minSkill = 225, reqLevel = 35, method = "Quest" },
+    },
+}
+
+local function GetProfGateCharKey()
+    local realm = "Forever"
+    if NS and type(NS.GetContextKeys) == "function" then
+        realm = NS:GetContextKeys() or realm
+    end
+    local charName = (C and type(C.GetPlayerName) == "function" and C.GetPlayerName())
+        or (type(UnitName) == "function" and UnitName("player"))
+        or "Player"
+    return string.format("%s::%s", tostring(realm), tostring(charName))
+end
+
+local function MakeProfGateTierKey(profName, nextCap)
+    return tostring(profName or "") .. ":" .. tostring(tonumber(nextCap) or 0)
+end
+
+function WT:IsProfGateAlertsEnabled()
+    return not (type(WOWEngineDB) == "table" and WOWEngineDB.profGateEnabled == false)
+end
+
+function WT:SetProfGateAlertsEnabled(enabled)
+    if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+    if type(WOWEngineDB) ~= "table" then WOWEngineDB = {} end
+    WOWEngineDB.profGateEnabled = (enabled ~= false)
+    if not WOWEngineDB.profGateEnabled then
+        if WT.profGateToastFrame and WT.profGateToastFrame:IsShown() then
+            WT.profGateToastFrame:Hide()
+        end
+    else
+        WT:ScheduleProfGateCheck(0.2, false)
+    end
+end
+
+function WT:GetProfGateDismissedMap()
+    if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+    if type(WOWEngineDB) ~= "table" then WOWEngineDB = {} end
+    if type(WOWEngineDB.profGateDismissed) ~= "table" then
+        WOWEngineDB.profGateDismissed = {}
+    end
+    local key = GetProfGateCharKey()
+    if type(WOWEngineDB.profGateDismissed[key]) ~= "table" then
+        WOWEngineDB.profGateDismissed[key] = {}
+    end
+    return WOWEngineDB.profGateDismissed[key], key
+end
+
+local function GetNextProfGateRule(profName, curMaxRank)
+    local mr = tonumber(curMaxRank) or 0
+    if mr < 1 or mr > 240 then return nil end
+    local grp = (profName and PROF_TIER_GROUP[profName]) or "crafting"
+    local rules = PROF_GATE_RULES[grp] or PROF_GATE_RULES.crafting
+    for _, rule in ipairs(rules) do
+        if mr <= rule.maxCapUpper then
+            return rule, grp
+        end
+    end
+    return nil
+end
+
+local function FindVerifiedTrainerForGate(profName, nextTier, faction)
+    local catalog = WT.TRAINER_PINS and (WT.TRAINER_PINS[faction] or WT.TRAINER_PINS.Horde)
+    local list = catalog and catalog[profName]
+    if type(list) ~= "table" or #list == 0 then
+        return nil
+    end
+    local wantTier = string.lower(tostring(nextTier or ""))
+    for _, t in ipairs(list) do
+        if type(t) == "table" and string.lower(tostring(t.tier or "")) == wantTier then
+            return t
+        end
+    end
+    return list[1]
+end
+
+function WT:GetReadyProfessionGates(opts)
+    opts = type(opts) == "table" and opts or {}
+    local includeDismissed = (opts.includeDismissed == true)
+    local includeSnoozed = (opts.includeSnoozed == true)
+
+    local _, faction = "Forever", "Horde"
+    if NS and type(NS.GetContextKeys) == "function" then
+        _, faction = NS:GetContextKeys()
+    end
+    local catalog = WT.TRAINER_PINS and (WT.TRAINER_PINS[faction] or WT.TRAINER_PINS.Horde) or {}
+    local charLevel = tonumber(opts.levelOverride) or GetPlayerLevelSafe()
+    if WT.profGateLastLevelUp and WT.profGateLastLevelUp > charLevel then
+        charLevel = WT.profGateLastLevelUp
+    end
+
+    local profCaps = (C and type(C.GetPlayerProfessionCaps) == "function") and C.GetPlayerProfessionCaps() or {}
+    local dismissedMap = WT:GetProfGateDismissedMap()
+    local ready = {}
+    local upcoming = {}
+
+    for profName, capRec in pairs(profCaps) do
+        if type(capRec) == "table" and type(catalog[profName]) == "table" then
+            local rank = tonumber(capRec.rank) or 0
+            local maxRank = tonumber(capRec.maxRank) or 0
+            local rule = (rank >= 1 and maxRank >= 75 and maxRank <= 240) and GetNextProfGateRule(profName, maxRank) or nil
+            if rule then
+                local tierKey = MakeProfGateTierKey(profName, rule.nextCap)
+                local trainer = FindVerifiedTrainerForGate(profName, rule.nextTier, faction)
+                local mapID = trainer and trainer.zone and ResolveTrainerMapID(trainer.zone) or nil
+                local meetsSkill = (rank >= rule.minSkill)
+                local meetsLevel = (charLevel >= rule.reqLevel)
+
+                if meetsSkill and meetsLevel then
+                    local isDismissed = (dismissedMap[tierKey] == true)
+                    local snoozedAt = WT.profGateSnoozed[tierKey]
+                    -- Auto-unsnooze if player leveled up the skill since snoozing
+                    if snoozedAt ~= nil and rank > snoozedAt then
+                        WT.profGateSnoozed[tierKey] = nil
+                        snoozedAt = nil
+                    end
+                    local isSnoozed = (snoozedAt ~= nil)
+
+                    if (includeDismissed or not isDismissed) and (includeSnoozed or not isSnoozed) then
+                        table.insert(ready, {
+                            profession = profName,
+                            rank = rank,
+                            maxRank = maxRank,
+                            nextTier = rule.nextTier,
+                            nextCap = rule.nextCap,
+                            minSkill = rule.minSkill,
+                            reqLevel = rule.reqLevel,
+                            method = rule.method or "Trainer",
+                            tierKey = tierKey,
+                            faction = faction,
+                            trainer = trainer,
+                            mapID = mapID,
+                            npc = trainer and trainer.npc or (tostring(profName) .. " Trainer"),
+                            zone = trainer and trainer.zone or ((faction == "Alliance") and "Stormwind" or "Orgrimmar"),
+                            subzone = trainer and trainer.subzone or nil,
+                            x = trainer and trainer.x or nil,
+                            y = trainer and trainer.y or nil,
+                            isDismissed = isDismissed,
+                            isSnoozed = isSnoozed,
+                        })
+                    end
+                else
+                    table.insert(upcoming, {
+                        profession = profName,
+                        rank = rank,
+                        maxRank = maxRank,
+                        nextTier = rule.nextTier,
+                        nextCap = rule.nextCap,
+                        minSkill = rule.minSkill,
+                        reqLevel = rule.reqLevel,
+                        method = rule.method or "Trainer",
+                    })
+                end
+            end
+        end
+    end
+
+    table.sort(ready, function(a, b)
+        local pa = (a.maxRank - a.rank)
+        local pb = (b.maxRank - b.rank)
+        if pa ~= pb then return pa < pb end -- Closest to hitting cap first
+        return tostring(a.profession) < tostring(b.profession)
+    end)
+    table.sort(upcoming, function(a, b)
+        return tostring(a.profession) < tostring(b.profession)
+    end)
+
+    return ready, upcoming
+end
+
+local function FramesOverlap(f1, f2)
+    if not (f1 and f2 and f1.IsShown and f2.IsShown and f1:IsShown() and f2:IsShown()) then
+        return false
+    end
+    local ok1, l1, b1, w1, h1 = pcall(f1.GetRect, f1)
+    local ok2, l2, b2, w2, h2 = pcall(f2.GetRect, f2)
+    if not (ok1 and ok2 and l1 and b1 and w1 and h1 and l2 and b2 and w2 and h2) then
+        return false
+    end
+    local r1, t1 = l1 + w1, b1 + h1
+    local r2, t2 = l2 + w2, b2 + h2
+    return (l1 < r2 and r1 > l2 and b1 < t2 and t1 > b2)
+end
+
+local function PositionProfGateToast(f)
+    if not f then return end
+    f:ClearAllPoints()
+    local saved = (type(WOWEngineDB) == "table" and type(WOWEngineDB.profGateToastPos) == "table") and WOWEngineDB.profGateToastPos or nil
+    if saved and saved.point and saved.x and saved.y then
+        f:SetPoint(saved.point, UIParent, saved.relPoint or saved.point, saved.x, saved.y)
+        return
+    end
+    -- Default: clean lower-center toast above action bars (far clear of TOP-anchored SleepingBagFrame & SnuggiesToastFrame)
+    f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 168)
+    -- Extra live collision guard if either frame was dragged to lower-center
+    local sb = _G.WOWEngineSleepingBagFrame
+    local sn = _G.SnuggiesToastFrame
+    if FramesOverlap(f, sb) or FramesOverlap(f, sn) then
+        f:ClearAllPoints()
+        f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 304)
+    end
+end
+
+function WT:RefreshProfGateToast()
+    local f = WT.profGateToastFrame
+    if not f then return end
+    local list = WT.profGateReadyList or {}
+    if #list == 0 then
+        f:Hide()
+        return
+    end
+    if WT.profGateActiveIndex < 1 or WT.profGateActiveIndex > #list then
+        WT.profGateActiveIndex = 1
+    end
+    local item = list[WT.profGateActiveIndex]
+    if not item then
+        f:Hide()
+        return
+    end
+
+    local tierCol = TIER_COLOR[item.nextTier] or "|cffffd100"
+    local methodTag = (item.method and item.method ~= "Trainer") and (" |cff9ec5ff(" .. tostring(item.method) .. ")|r") or ""
+    local demoTag = item.isDemo and " |cff9ec5ff[Preview]|r" or ""
+    f.headline:SetText(string.format("|cff00ff88%s|r |cffffffff%d / %d|r  |cffaaaaaa->|r  %s%s (%d)|r |cff00ff88Unlocked!|r%s%s",
+        tostring(item.profession), tonumber(item.rank) or 0, tonumber(item.maxRank) or 75,
+        tierCol, tostring(item.nextTier), tonumber(item.nextCap) or 150, methodTag, demoTag))
+
+    local locStr = tostring(item.zone or "")
+    if type(item.subzone) == "string" and item.subzone ~= "" then
+        locStr = locStr .. " — " .. item.subzone
+    end
+    local coordStr = (item.x and item.y) and string.format(" (%.1f, %.1f)", tonumber(item.x) or 0, tonumber(item.y) or 0) or ""
+    f.trainerLine:SetText(string.format("|cfff5a623Trainer:|r |cffffffff%s|r  |cffaaaaaa%s%s|r",
+        tostring(item.npc or "Profession Trainer"), locStr, coordStr))
+
+    if #list > 1 then
+        f.prevBtn:Show()
+        f.nextBtn:Show()
+        f.countTxt:SetText(string.format("%d/%d", WT.profGateActiveIndex, #list))
+        f.countTxt:Show()
+    else
+        f.prevBtn:Hide()
+        f.nextBtn:Hide()
+        f.countTxt:Hide()
+    end
+
+    PositionProfGateToast(f)
+end
+
+function WT:EnsureProfGateToastFrame()
+    if WT.profGateToastFrame then return WT.profGateToastFrame end
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+    local f = CreateFrame("Frame", "WOWEngineProfGateToastFrame", UIParent, template)
+    f:SetSize(420, 124)
+    f:SetFrameStrata("HIGH")
+    f:SetFrameLevel(48)
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local pt, _, relPt, x, y = self:GetPoint(1)
+        if pt and x and y then
+            if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+            if type(WOWEngineDB) == "table" then
+                WOWEngineDB.profGateToastPos = { point = pt, relPoint = relPt or pt, x = math.floor(x + 0.5), y = math.floor(y + 0.5) }
+            end
+        end
+    end)
+
+    local headerBg = f:CreateTexture(nil, "ARTWORK")
+    headerBg:SetPoint("TOPLEFT", 4, -4)
+    headerBg:SetPoint("TOPRIGHT", -4, -4)
+    headerBg:SetHeight(24)
+    if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetPoint("TOPRIGHT", -2, -2)
+    closeBtn:SetScript("OnClick", function()
+        -- Closing via X acts as a session snooze for the active item so it doesn't pop back immediately
+        local item = WT.profGateReadyList and WT.profGateReadyList[WT.profGateActiveIndex]
+        if item and not item.isDemo and item.tierKey then
+            WT.profGateSnoozed[item.tierKey] = item.rank
+        end
+        f:Hide()
+    end)
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", 12, -8)
+    title:SetJustifyH("LEFT")
+    title:SetText("|cff00aeffWOWEngine|r |cfff5a623Profession Trainer Unlock|r")
+
+    -- Optional multi-ready pager in header (hidden when only 1 profession is ready)
+    local nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    nextBtn:SetSize(22, 18)
+    nextBtn:SetPoint("RIGHT", closeBtn, "LEFT", -4, 0)
+    nextBtn:SetText(">")
+    nextBtn:SetScript("OnClick", function()
+        local n = #(WT.profGateReadyList or {})
+        if n > 1 then
+            WT.profGateActiveIndex = (WT.profGateActiveIndex % n) + 1
+            WT:RefreshProfGateToast()
+        end
+    end)
+    f.nextBtn = nextBtn
+
+    local countTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    countTxt:SetPoint("RIGHT", nextBtn, "LEFT", -5, 0)
+    countTxt:SetText("1/1")
+    f.countTxt = countTxt
+
+    local prevBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    prevBtn:SetSize(22, 18)
+    prevBtn:SetPoint("RIGHT", countTxt, "LEFT", -5, 0)
+    prevBtn:SetText("<")
+    prevBtn:SetScript("OnClick", function()
+        local n = #(WT.profGateReadyList or {})
+        if n > 1 then
+            WT.profGateActiveIndex = ((WT.profGateActiveIndex - 2) % n) + 1
+            WT:RefreshProfGateToast()
+        end
+    end)
+    f.prevBtn = prevBtn
+
+    ApplyBlueGoldBackdrop(f, 0.96, {
+        kind = "window",
+        headerBg = headerBg,
+        headerHeight = 24,
+        closeBtn = closeBtn,
+        titleFS = title,
+        onThemeChanged = function()
+            if WT.profGateToastFrame and WT.profGateToastFrame:IsShown() then
+                pcall(WT.RefreshProfGateToast, WT)
+            end
+        end,
+    })
+
+    local headline = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    headline:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -36)
+    headline:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -36)
+    headline:SetJustifyH("LEFT")
+    if headline.SetWordWrap then headline:SetWordWrap(false) end
+    f.headline = headline
+
+    local trainerLine = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    trainerLine:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -58)
+    trainerLine:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -58)
+    trainerLine:SetJustifyH("LEFT")
+    if trainerLine.SetWordWrap then trainerLine:SetWordWrap(true) end
+    f.trainerLine = trainerLine
+
+    -- Action buttons: Open Trainers / Pin (156px) | Snooze (94px) | Dismiss (100px) -> 366px inside 420px
+    local openPinBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    openPinBtn:SetSize(156, 24)
+    openPinBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 12)
+    openPinBtn:SetText("Open Trainers / Pin")
+    openPinBtn:SetScript("OnClick", function()
+        local item = WT.profGateReadyList and WT.profGateReadyList[WT.profGateActiveIndex]
+        if not item then return end
+        if item.x and item.y then
+            WT:PlaceTrainerMapPin({
+                profession = item.profession,
+                tier = item.nextTier,
+                npc = item.npc,
+                zone = item.zone,
+                subzone = item.subzone,
+                x = item.x,
+                y = item.y,
+            })
+        end
+        if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() and NS.ProfessionMatrices and type(NS.ProfessionMatrices.ToggleTrainerQuestMatrix) == "function" then
+            pcall(NS.ProfessionMatrices.ToggleTrainerQuestMatrix, NS.ProfessionMatrices, item.profession)
+        elseif type(WT.OpenTrainerPinPopup) == "function" then
+            pcall(WT.OpenTrainerPinPopup, WT, item.profession)
+        end
+    end)
+    openPinBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Open Trainers & Place Waypoint", 0, 0.68, 1)
+        GameTooltip:AddLine("Click: Pins this verified trainer (Map Pin + TomTom) and opens the Trainer Selector.", 0.9, 0.9, 0.9, true)
+        GameTooltip:AddLine("Shift-Click: Pins trainer and opens the Trainer & Quest Recipe Matrix.", 0.96, 0.65, 0.14, true)
+        GameTooltip:Show()
+    end)
+    openPinBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.openPinBtn = openPinBtn
+
+    local snoozeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    snoozeBtn:SetSize(94, 24)
+    snoozeBtn:SetPoint("LEFT", openPinBtn, "RIGHT", 8, 0)
+    snoozeBtn:SetText("Snooze")
+    snoozeBtn:SetScript("OnClick", function()
+        local item = WT.profGateReadyList and WT.profGateReadyList[WT.profGateActiveIndex]
+        if item then
+            if not item.isDemo and item.tierKey then
+                WT.profGateSnoozed[item.tierKey] = item.rank
+                NS:Print(string.format("|cffffd100Snoozed:|r %s %s (%d) trainer alert until next login or skill-up.",
+                    tostring(item.profession), tostring(item.nextTier), tonumber(item.nextCap) or 150))
+            end
+            table.remove(WT.profGateReadyList, WT.profGateActiveIndex)
+            if #WT.profGateReadyList == 0 then
+                f:Hide()
+            else
+                if WT.profGateActiveIndex > #WT.profGateReadyList then
+                    WT.profGateActiveIndex = 1
+                end
+                WT:RefreshProfGateToast()
+            end
+        else
+            f:Hide()
+        end
+    end)
+    snoozeBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Snooze Alert", 1, 0.82, 0)
+        GameTooltip:AddLine("Hides this trainer alert until next login/reload or your next skill-up in this profession.", 0.9, 0.9, 0.9, true)
+        GameTooltip:Show()
+    end)
+    snoozeBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.snoozeBtn = snoozeBtn
+
+    local dismissBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    dismissBtn:SetSize(100, 24)
+    dismissBtn:SetPoint("LEFT", snoozeBtn, "RIGHT", 8, 0)
+    dismissBtn:SetText("Dismiss Tier")
+    dismissBtn:SetScript("OnClick", function()
+        local item = WT.profGateReadyList and WT.profGateReadyList[WT.profGateActiveIndex]
+        if item then
+            if not item.isDemo and item.tierKey then
+                local dismissedMap = WT:GetProfGateDismissedMap()
+                dismissedMap[item.tierKey] = true
+                NS:Print(string.format("|cffff9900Dismissed:|r %s %s (%d) trainer alert for this character. (Restore anytime with |cffffd100/he profgates reset|r)",
+                    tostring(item.profession), tostring(item.nextTier), tonumber(item.nextCap) or 150))
+            end
+            table.remove(WT.profGateReadyList, WT.profGateActiveIndex)
+            if #WT.profGateReadyList == 0 then
+                f:Hide()
+            else
+                if WT.profGateActiveIndex > #WT.profGateReadyList then
+                    WT.profGateActiveIndex = 1
+                end
+                WT:RefreshProfGateToast()
+            end
+        else
+            f:Hide()
+        end
+    end)
+    dismissBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Dismiss This Tier", 1, 0.55, 0.2)
+        GameTooltip:AddLine("Remembers dismissal for this character & tier across reloads so it will not nag again until the next profession tier.", 0.9, 0.9, 0.9, true)
+        GameTooltip:Show()
+    end)
+    dismissBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.dismissBtn = dismissBtn
+
+    PositionProfGateToast(f)
+    f:Hide()
+    WT.profGateToastFrame = f
+    return f
+end
+
+function WT:EvaluateProfGateAlerts(manualOpen, levelOverride)
+    if (not manualOpen) and (not WT:IsProfGateAlertsEnabled()) then
+        if WT.profGateToastFrame and WT.profGateToastFrame:IsShown() then
+            WT.profGateToastFrame:Hide()
+        end
+        return {}
+    end
+    if (not manualOpen) and type(InCombatLockdown) == "function" and InCombatLockdown() then
+        WT.profGatePendingPostCombat = true
+        return {}
+    end
+
+    local ready = WT:GetReadyProfessionGates({
+        includeSnoozed = manualOpen and true or false,
+        includeDismissed = false,
+        levelOverride = levelOverride,
+    })
+
+    WT.profGateReadyList = ready
+    if #ready == 0 then
+        if WT.profGateToastFrame and WT.profGateToastFrame:IsShown() then
+            WT.profGateToastFrame:Hide()
+        end
+        return ready
+    end
+
+    if WT.profGateActiveIndex < 1 or WT.profGateActiveIndex > #ready then
+        WT.profGateActiveIndex = 1
+    end
+    local f = WT:EnsureProfGateToastFrame()
+    WT:RefreshProfGateToast()
+    f:Show()
+    f:Raise()
+    return ready
+end
+
+local function RunDeferredProfGateCheck()
+    WT.profGateCheckQueued = false
+    if type(InCombatLockdown) == "function" and InCombatLockdown() then
+        WT.profGatePendingPostCombat = true
+        return
+    end
+    pcall(WT.EvaluateProfGateAlerts, WT, false, WT.profGateLastLevelUp)
+    WT.profGateLastLevelUp = nil
+end
+
+function WT:ScheduleProfGateCheck(delaySec, clearSnoozeOnLevelUp)
+    if clearSnoozeOnLevelUp then
+        -- Reaching a new character level may unlock new profession tier gates; clear session snooze
+        for k in pairs(WT.profGateSnoozed) do
+            WT.profGateSnoozed[k] = nil
+        end
+    end
+    if not WT:IsProfGateAlertsEnabled() then return end
+    if type(InCombatLockdown) == "function" and InCombatLockdown() then
+        WT.profGatePendingPostCombat = true
+        return
+    end
+    if WT.profGateCheckQueued then return end
+    WT.profGateCheckQueued = true
+    local d = tonumber(delaySec) or 1.1
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(d, RunDeferredProfGateCheck)
+    else
+        RunDeferredProfGateCheck()
+    end
+end
+
+function WT:HandleProfGatesSlash(rest)
+    local sub = string.lower(C.Trim(rest or ""))
+    if sub == "off" or sub == "disable" then
+        WT:SetProfGateAlertsEnabled(false)
+        NS:Print("Profession Gate Trainer Unlock alerts: |cffff9900OFF|r (re-enable anytime with |cffffd100/he profgates on|r).")
+        return
+    elseif sub == "on" or sub == "enable" then
+        WT:SetProfGateAlertsEnabled(true)
+        NS:Print("Profession Gate Trainer Unlock alerts: |cff00ff00ON|r.")
+        return
+    elseif sub == "reset" or sub == "clear" then
+        local dismissedMap, charKey = WT:GetProfGateDismissedMap()
+        for k in pairs(dismissedMap) do dismissedMap[k] = nil end
+        for k in pairs(WT.profGateSnoozed) do WT.profGateSnoozed[k] = nil end
+        if type(WOWEngineDB) == "table" then WOWEngineDB.profGateToastPos = nil end
+        NS:Print(string.format("|cff00ff00Cleared dismissed/snoozed Profession Gate alerts|r for %s.", tostring(charKey)))
+        WT:EvaluateProfGateAlerts(true)
+        return
+    elseif sub == "test" or sub == "demo" or sub == "preview" then
+        local ready = WT:EvaluateProfGateAlerts(true)
+        if #ready > 0 then
+            NS:Print(string.format("Showing live Profession Gate alert (%d ready).", #ready))
+            return
+        end
+        local _, faction = "Forever", "Horde"
+        if NS and type(NS.GetContextKeys) == "function" then _, faction = NS:GetContextKeys() end
+        local demoProf = "Skinning"
+        local demoRank, demoMax, demoNextTier, demoNextCap, demoMethod = 135, 150, "Expert", 225, "Trainer"
+        local profCaps = (C and type(C.GetPlayerProfessionCaps) == "function") and C.GetPlayerProfessionCaps() or {}
+        for pName, capRec in pairs(profCaps) do
+            if type(capRec) == "table" and WT.TRAINER_PINS[faction] and WT.TRAINER_PINS[faction][pName] then
+                local rule = GetNextProfGateRule(pName, capRec.maxRank)
+                if rule then
+                    demoProf = pName
+                    demoRank = tonumber(capRec.rank) or rule.minSkill
+                    demoMax = tonumber(capRec.maxRank) or rule.baseCap
+                    demoNextTier = rule.nextTier
+                    demoNextCap = rule.nextCap
+                    demoMethod = rule.method or "Trainer"
+                    break
+                end
+            end
+        end
+        local tr = FindVerifiedTrainerForGate(demoProf, demoNextTier, faction)
+        WT.profGateReadyList = {
+            {
+                profession = demoProf,
+                rank = demoRank,
+                maxRank = demoMax,
+                nextTier = demoNextTier,
+                nextCap = demoNextCap,
+                method = demoMethod,
+                tierKey = MakeProfGateTierKey(demoProf, demoNextCap),
+                faction = faction,
+                npc = tr and tr.npc or (demoProf .. " Trainer"),
+                zone = tr and tr.zone or ((faction == "Alliance") and "Stormwind" or "Orgrimmar"),
+                subzone = tr and tr.subzone or nil,
+                x = tr and tr.x or nil,
+                y = tr and tr.y or nil,
+                isDemo = true,
+            },
+        }
+        WT.profGateActiveIndex = 1
+        local f = WT:EnsureProfGateToastFrame()
+        WT:RefreshProfGateToast()
+        f:Show()
+        f:Raise()
+        NS:Print(string.format("|cff00aeffProfession Gate Preview Toast opened|r (%s -> %s %d). Drag to reposition or click Open Trainers / Pin to test!",
+            tostring(demoProf), tostring(demoNextTier), tonumber(demoNextCap) or 225))
+        return
+    end
+
+    -- Default /he profgates: inspect all ready + upcoming profession trainer gates on demand
+    local ready, upcoming = WT:GetReadyProfessionGates({ includeSnoozed = true, includeDismissed = true })
+    local activeReady = WT:EvaluateProfGateAlerts(true)
+    NS:Print(string.format("=== Profession Gate Trainer Unlocks (%s Lv%d) ===",
+        tostring((C and C.GetPlayerName and C.GetPlayerName()) or "Player"), GetPlayerLevelSafe()))
+    if #ready > 0 then
+        for _, g in ipairs(ready) do
+            local stateTag = g.isDismissed and " |cffaaaaaa[Dismissed]|r" or (g.isSnoozed and " |cffffd100[Snoozed]|r" or " |cff00ff88[READY]|r")
+            local locStr = tostring(g.zone or "") .. ((g.subzone and g.subzone ~= "") and (" - " .. g.subzone) or "")
+            local coordStr = (g.x and g.y) and string.format(" (%.1f, %.1f)", tonumber(g.x) or 0, tonumber(g.y) or 0) or ""
+            NS:Print(string.format("  |cffffd100%s|r %d/%d -> %s%s (%d)|r%s — %s (%s%s)",
+                tostring(g.profession), tonumber(g.rank) or 0, tonumber(g.maxRank) or 75,
+                TIER_COLOR[g.nextTier] or "|cffffd100", tostring(g.nextTier), tonumber(g.nextCap) or 150,
+                stateTag, tostring(g.npc or "Trainer"), locStr, coordStr))
+        end
+        if #activeReady == 0 then
+            NS:Print("  All ready gates above are currently dismissed. Run |cffffd100/he profgates reset|r to re-enable toast notifications.")
+        end
+    else
+        NS:Print("  No profession trainer tier upgrades are unlocked yet on this character.")
+    end
+    if #upcoming > 0 then
+        NS:Print("  |cff9ec5ffUpcoming Gates:|r")
+        for _, u in ipairs(upcoming) do
+            NS:Print(string.format("    %s %d/%d -> %s (%d) unlocks at Skill %d + Lv %d (%s)",
+                tostring(u.profession), tonumber(u.rank) or 0, tonumber(u.maxRank) or 75,
+                tostring(u.nextTier), tonumber(u.nextCap) or 150,
+                tonumber(u.minSkill) or 50, tonumber(u.reqLevel) or 1, tostring(u.method or "Trainer")))
+        end
+    end
+    NS:Print("  Subcommands: |cffffd100/he profgates test|r | |cffffd100reset|r | |cffffd100on|r | |cffffd100off|r")
 end

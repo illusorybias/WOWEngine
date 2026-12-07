@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.60.22-beta.5 (Beta Release — FU-078 Profession Gate Trainer Unlock Alerts + Snuggies v1.0.1-beta.3: 3,000-Line SnuggiesJokes.lua & Non-Leader Suggest Invite)
+
+- **Event-Driven Profession Gate Trainer Unlock Notifications (`FU-078`)**:
+  - Purely event-driven, zero-`OnUpdate`, combat-safe (`InCombatLockdown()` bailout + `PLAYER_REGEN_ENABLED` flush) detector listening to `SKILL_LINES_CHANGED`, `PLAYER_LEVEL_UP`, and `PLAYER_ENTERING_WORLD` (`WaveTracker.lua`).
+  - Authentic WoW: Forever (`1.60.1`) skill & character-level gates for Primary Crafting, Primary Gathering, and Secondary (`Cooking`, `Fishing`, `First Aid`) tiers — including `+15` racial bonus cap safety — with zero false positives and verified faction trainer lookup (`WT.TRAINER_PINS`).
+  - Draggable dual-theme toast (`WOWEngineProfGateToastFrame`) with collision avoidance against `WOWEngineSleepingBagFrame` and `SnuggiesToastFrame`, multi-ready `< 1/N >` paging, **Open Trainers / Pin** (Map Pin + TomTom + Trainer Selector / Shift-click Recipe Matrix), session **Snooze** (auto-unsnoozes on login/level-up/skill-up), and persistent per-character per-tier **Dismiss Tier**.
+  - Added `/he profgates` (`test|reset|on|off`), `/he trainers gates` shortcut (`UI.lua`), and **"Profession Gate Trainer Alerts"** toggle in Settings (`SettingsPanel.lua`).
+- **Embedded `Snuggies v1.0.1-beta.3` Byte-Identical Sync (`FU-079` & `FU-080`)**:
+  - **`FU-079` (`SnuggiesJokes.lua`):** Added 3,000 unique WoW: Forever jokes & quips (500 per pool + 500 per Cozy Sleeping Bag Stack 1 / 2 / 3 via `/snuggies joke 1|2|3`), loaded right before `Snuggies.lua` in `WOWEngine.toc`.
+  - **`FU-080` (Non-Leader Suggest Invite):** Party members who are not group leader can now suggest inviting nearby camp/sleeping-bag requesters straight to the group leader (plus `/snuggies suggest`).
+
 ## 1.60.22-beta.4 (Beta Release — Live QA Performance, Mailbox, Comprehension, Rep Filter, Tooltips, Sleeping Bag Arrow & Snuggies v1.0.1-beta.2)
 
 - **P0 Lag & GC Performance Optimization Pass (`ERR-042`)**: Eliminated remaining frame-hitch and garbage-collection hotspots across `Core.lua`, `MapPins.lua`, `VendorRecipeAlert.lua`, `BagRouter.lua`, `MailRouter.lua`, and `PerformanceTracker.lua` with throttled `OnUpdate` / debounced bag & mail scans, cached lookups, and zero per-tick table allocations.

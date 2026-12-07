@@ -216,6 +216,24 @@ function SP:Init()
         "Per-character toggle (persists across /reload). The tracker also automatically hides whenever this character already owns a Sleeping Bag.")
     cbSleepBagOff:SetPoint("TOPLEFT", cbLoginMsg, "BOTTOMLEFT", 0, -2)
 
+    local cbProfGates = CreateOptCheckbox(panel, "Profession Gate Trainer Alerts",
+        function()
+            if NS.WaveTracker and type(NS.WaveTracker.IsProfGateAlertsEnabled) == "function" then
+                return NS.WaveTracker:IsProfGateAlertsEnabled()
+            end
+            return not (type(WOWEngineDB) == "table" and WOWEngineDB.profGateEnabled == false)
+        end,
+        function(v)
+            if NS.WaveTracker and type(NS.WaveTracker.SetProfGateAlertsEnabled) == "function" then
+                NS.WaveTracker:SetProfGateAlertsEnabled(v)
+            else
+                NS:EnsureDB()
+                WOWEngineDB.profGateEnabled = v and true or false
+            end
+        end,
+        "Event-driven zero-CPU toast whenever a primary or secondary profession meets both skill and character-level requirements for its next WoW: Forever trainer tier (Journeyman / Expert / Artisan). Also controllable via /he profgates.")
+    cbProfGates:SetPoint("LEFT", cbSleepBagOff, "LEFT", 348, 0)
+
     local cbWorldPins = CreateOptCheckbox(panel, "World Map Vendor & Trainer Pins",
         function() return NS.MapPins and NS.MapPins:GetConfig().showWorldPins end,
         function(v)
@@ -422,6 +440,7 @@ function SP:Init()
         cbPrompt:Refresh()
         cbLoginMsg:Refresh()
         cbSleepBagOff:Refresh()
+        cbProfGates:Refresh()
         cbWorldPins:Refresh()
         cbMiniPins:Refresh()
         cbRangeScan:Refresh()
