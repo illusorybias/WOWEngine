@@ -230,6 +230,10 @@ local function ResolveBankSlotInvID(slotIdx, playerBagInvSet)
     return nil
 end
 
+-- WoW: Forever (1.60.1 / Interface 16001) permanent Bank Vault constant:
+-- Standard base Bank Vault (-1) is ALWAYS 48 slots (8x6) on WoW: Forever (NEVER Classic 24/28/32).
+C.FOREVER_BANK_VAULT_SLOTS = 48
+
 -- Resolve Classic / WoW: Forever (1.60.1) bank container IDs safely:
 -- Returns baseBankID (-1, 48-slot 8x6 Forever vault), firstBankBagID (6 when ReagentBag occupies 5; 5 otherwise), maxBankBagSlots (8 on WoW: Forever 1.60.1)
 function C.GetBankBagIDRange()

@@ -374,6 +374,8 @@ end
 
 -- Normalize and validate a cached bank snapshot so Vault (48-slot 8x6 on Forever), B1..B8,
 -- unlocked counts, and total capacity always reconcile 1:1 (and stale 0/0 or legacy shifted snapshots are sanitized).
+local FOREVER_BANK_VAULT_SLOTS = (C and tonumber(C.FOREVER_BANK_VAULT_SLOTS)) or 48
+
 local function NormalizeBankData(bankData)
     if type(bankData) ~= "table" then return nil end
 
@@ -383,8 +385,10 @@ local function NormalizeBankData(bankData)
     if maxSlots < 6 then maxSlots = 6 end
     if maxSlots > 8 then maxSlots = 8 end
 
-    local baseSlots = tonumber(bankData.baseBankSlots) or 0
+    local rawBaseSlots = tonumber(bankData.baseBankSlots) or 0
+    local baseSlots = rawBaseSlots
     local baseFree = tonumber(bankData.baseBankFree) or 0
+    local rawBaseUsed = tonumber(bankData.baseBankUsed)
     local rawSlots = (type(bankData.slots) == "table") and bankData.slots or {}
     local purchased = tonumber(bankData.purchasedSlots) or 0
     if purchased < 0 then purchased = 0 end
@@ -396,7 +400,7 @@ local function NormalizeBankData(bankData)
         local s1 = rawSlots[1]
         local s1Slots = tonumber(s1.slots) or 0
         local s1BagID = tonumber(s1.bagID)
-        local isLeakedVault48 = (s1Slots >= 48 and baseSlots < 48)
+        local isLeakedVault48 = (s1Slots >= FOREVER_BANK_VAULT_SLOTS and baseSlots < FOREVER_BANK_VAULT_SLOTS)
         local isLeakedReagent = (reagentBagID ~= nil and s1BagID ~= nil and s1BagID == reagentBagID)
         if isLeakedVault48 or isLeakedReagent then
             if isLeakedVault48 then
@@ -404,6 +408,7 @@ local function NormalizeBankData(bankData)
                 local s1Free = tonumber(s1.freeSlots)
                 if s1Free and s1Free >= 0 and s1Free <= baseSlots then
                     baseFree = s1Free
+                    rawBaseUsed = math.max(0, baseSlots - baseFree)
                 end
             end
             local shifted = {}
@@ -415,6 +420,13 @@ local function NormalizeBankData(bankData)
                 purchased = math.max(0, purchased - 1)
             end
         end
+    end
+
+    -- Permanent WoW: Forever (1.60.1) lock: base Bank Vault (-1) is ALWAYS 48 slots (never Classic 24/28/32).
+    if baseSlots > 0 and baseSlots < FOREVER_BANK_VAULT_SLOTS then
+        local prevUsed = (rawBaseUsed and rawBaseUsed >= 0) and rawBaseUsed or math.max(0, baseSlots - math.max(0, baseFree))
+        baseSlots = FOREVER_BANK_VAULT_SLOTS
+        baseFree = math.max(0, baseSlots - math.min(baseSlots, prevUsed))
     end
 
     if baseFree < 0 then baseFree = 0 end
@@ -504,7 +516,7 @@ local function NormalizeBankData(bankData)
     local totUsed = math.max(0, totCap - totFree)
 
     return {
-        bankSchemaRev = math.max(schemaRev, 2),
+        bankSchemaRev = math.max(schemaRev, 3),
         purchasedSlots = purchased,
         maxBankSlots = maxSlots,
         isFull = (purchased >= maxSlots) or (bankData.isFull == true),
@@ -579,6 +591,17 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     local reagentBagID = (type(C.GetReagentBagContainerID) == "function" and C.GetReagentBagContainerID()) or nil
     local baseSlots = C.GetContainerNumSlots(baseBankID) or 0
     local baseFree = (baseSlots > 0) and (C.GetContainerNumFreeSlots(baseBankID) or 0) or 0
+    -- Permanent WoW: Forever (1.60.1) lock: base Bank Vault (-1) is ALWAYS 48 slots (8x6), never Classic 24/28/32.
+    if baseSlots > 0 and baseSlots < FOREVER_BANK_VAULT_SLOTS then
+        local liveUsed = 0
+        for s = 1, FOREVER_BANK_VAULT_SLOTS do
+            if C.GetContainerItemID(baseBankID, s) or C.GetContainerItemLink(baseBankID, s) then
+                liveUsed = liveUsed + 1
+            end
+        end
+        baseSlots = FOREVER_BANK_VAULT_SLOTS
+        baseFree = math.max(0, FOREVER_BANK_VAULT_SLOTS - liveUsed)
+    end
     local baseUsed = math.max(0, baseSlots - baseFree)
 
     local purchasedSlots, isFull = C.GetNumBankSlots()
@@ -777,7 +800,7 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     local nextTs = (nowTs > prevTs) and nowTs or (prevTs + 1)
 
     local snap = {
-        bankSchemaRev = 2,
+        bankSchemaRev = 3,
         purchasedSlots = effectivePurchased,
         maxBankSlots = maxBankSlots,
         isFull = (isFull == true) or (effectivePurchased >= maxBankSlots),
@@ -1488,8 +1511,9 @@ local function UpdateBankBaseBar(bar, bankData, charName)
         }
         return
     end
-    local total = tonumber(bankData.baseBankSlots) or 0
-    local free = tonumber(bankData.baseBankFree) or 0
+    local rawTotal = tonumber(bankData.baseBankSlots) or 0
+    local total = (rawTotal > 0) and math.max(FOREVER_BANK_VAULT_SLOTS, rawTotal) or FOREVER_BANK_VAULT_SLOTS
+    local free = math.min(total, math.max(0, tonumber(bankData.baseBankFree) or 0))
     local used = tonumber(bankData.baseBankUsed) or math.max(0, total - free)
     local usedFrac = (total > 0) and math.max(0.10, math.min(1.0, used / total)) or 0.10
     bar.fill:Show()
@@ -1648,8 +1672,9 @@ local function UpdateBankTotalBar(bar, bankData, charName)
     local purchased = tonumber(bankData.purchasedSlots) or 0
     local maxSlots = tonumber(bankData.maxBankSlots) or 8
     local locked = math.max(0, maxSlots - purchased)
-    local baseSlots = tonumber(bankData.baseBankSlots) or 0
-    local baseFree = tonumber(bankData.baseBankFree) or 0
+    local rawBaseSlots = tonumber(bankData.baseBankSlots) or 0
+    local baseSlots = (rawBaseSlots > 0) and math.max(FOREVER_BANK_VAULT_SLOTS, rawBaseSlots) or FOREVER_BANK_VAULT_SLOTS
+    local baseFree = math.min(baseSlots, math.max(0, tonumber(bankData.baseBankFree) or 0))
     local bagTotal = tonumber(bankData.bagSlotsTotal) or 0
     local bagFree = tonumber(bankData.bagSlotsFree) or 0
     local totCap = tonumber(bankData.totalBankCapacity) or (baseSlots + bagTotal)

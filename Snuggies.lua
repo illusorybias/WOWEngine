@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.1-beta.4"
+S.VERSION = "1.0.1"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -821,6 +821,41 @@ function S:CheckSleepingBagCooldown()
     end
 end
 
+-- FU-083: Check if player owns Cozy Sleeping Bag (Item 211527) in bags and it is off cooldown
+function S:IsSleepingBagReadyToHost()
+    local count = 0
+    if C_Item and C_Item.GetItemCount then
+        local ok, c = pcall(C_Item.GetItemCount, SLEEPING_BAG_ITEM_ID, false)
+        if ok and type(c) == "number" then count = c end
+    elseif type(GetItemCount) == "function" then
+        local ok, c = pcall(GetItemCount, SLEEPING_BAG_ITEM_ID, false)
+        if ok and type(c) == "number" then count = c end
+    end
+    if count <= 0 then
+        return false, false, 0
+    end
+
+    local start, duration, enable
+    if C_Container and C_Container.GetItemCooldown then
+        local ok, s, d, e = pcall(C_Container.GetItemCooldown, SLEEPING_BAG_ITEM_ID)
+        if ok then start, duration, enable = s, d, e end
+    elseif type(GetItemCooldown) == "function" then
+        local ok, s, d, e = pcall(GetItemCooldown, SLEEPING_BAG_ITEM_ID)
+        if ok then start, duration, enable = s, d, e end
+    end
+
+    local now = (GetTime and GetTime()) or 0
+    local cdRemaining = 0
+    if type(start) == "number" and start > 0 and type(duration) == "number" and duration > 1.5 then
+        cdRemaining = math_max(0, (start + duration) - now)
+    end
+    if enable ~= nil and enable == 0 then
+        return false, true, cdRemaining
+    end
+    local isReady = (cdRemaining <= 0)
+    return isReady, true, cdRemaining
+end
+
 function S:GetPartyLeaderName()
     if not (IsInGroup and IsInGroup()) then return nil end
     if UnitIsGroupLeader and UnitIsGroupLeader("player") then
@@ -1409,6 +1444,20 @@ function S:EnsureToastFrame()
                         f.bodyText:SetText('"' .. nextLine .. '"')
                     end
                 end
+            elseif f._hostBagClick then
+                -- FU-083: Secure /use item:211527 fired cleanly; arm 5m Host Mode & surface Host Invite toast
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    f:Hide()
+                end
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.1, function()
+                        if not (InCombatLockdown and InCombatLockdown()) then
+                            pcall(S.ArmBagDown, S, 5)
+                        end
+                    end)
+                else
+                    pcall(S.ArmBagDown, S, 5)
+                end
             elseif f._leaveAfterSay then
                 S._justLeftViaSnuggiesAt = time()
                 if not (InCombatLockdown and InCombatLockdown()) then
@@ -1475,12 +1524,14 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
         f._rotateAskLine = toastOpts.rotateAskLine and true or false
         f._rotateThankLine = toastOpts.rotateThankLine and true or false
         f._rotateRestedTier = toastOpts.rotateRestedTier or nil
+        f._hostBagClick = toastOpts.hostBagClick and true or false
         f._leaveAfterSay = toastOpts.leaveAfterSay and true or false
         f._hideAfterSay = toastOpts.hideAfterSay and true or false
     else
         f._rotateAskLine = toastOpts and true or false
         f._rotateThankLine = false
         f._rotateRestedTier = nil
+        f._hostBagClick = false
         f._leaveAfterSay = false
         f._hideAfterSay = false
     end
@@ -1526,7 +1577,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     f:Show()
 end
 
-function S:ShowRefreshToast(forceDemo, remainingSecs)
+function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
     local db = self:EnsureDB()
     if not forceDemo then
         if not db.settings.refreshToasts then return end
@@ -1545,10 +1596,39 @@ function S:ShowRefreshToast(forceDemo, remainingSecs)
     end
     self.lastToastAt = time()
     self._toastKind = "refresh"
+
+    -- FU-083: Default refresh prompt to "Host a Snuggie!" when Cozy Sleeping Bag (211527) is owned & off cooldown!
+    local isReady, hasBag, cdRemaining = self:IsSleepingBagReadyToHost()
+    local useHostPrompt = (forceMode == "host") or ((forceMode ~= "ask") and isReady)
+
+    if useHostPrompt then
+        local hostLine = "Your Cozy Sleeping Bag is ready -- drop it and host a Snuggie! Auto-arms 5m Host Mode for nearby campers."
+        if type(remainingSecs) == "number" and remainingSecs > 0 then
+            local minsLeft = math_max(1, math_ceil(remainingSecs / 60))
+            hostLine = str_format("Only %dm left on your 3/3 Well-Rested buff (no Bonus XP)! Your Cozy Sleeping Bag is ready -- Host a Snuggie!", minsLeft)
+        end
+        self:ShowToast(
+            "|cff00ff00Host a Snuggie!|r",
+            hostLine,
+            "Host a Snuggie!",
+            "/use item:" .. SLEEPING_BAG_ITEM_ID,
+            "Ask Instead (/s)",
+            function()
+                S:ShowRefreshToast(true, remainingSecs, "ask")
+            end,
+            { hostBagClick = true }
+        )
+        return
+    end
+
     local line = HUMOROUS_TOASTS[math_random(1, #HUMOROUS_TOASTS)]
     if type(remainingSecs) == "number" and remainingSecs > 0 then
         local minsLeft = math_max(1, math_ceil(remainingSecs / 60))
         line = str_format("Only %dm left on your 3/3 Well-Rested buff (no Bonus XP)! %s", minsLeft, line)
+    end
+    if hasBag and cdRemaining > 0 then
+        local cdMins = math_max(1, math_ceil(cdRemaining / 60))
+        line = line .. str_format(" (Bag CD: %dm)", cdMins)
     end
     self:ShowToast(
         "|cfff5a623Snuggies Refresh Check!|r",
@@ -1591,7 +1671,7 @@ function S:ShowHostInviteToast(forceShow)
         "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r",
         bodyMsg,
         "Invite for Snuggies (/s)",
-        "/say Join me for some snuggies!!!",
+        "/say Join me for some snuggies -- whisper for invite!",
         db.settings.hostEnabled and "Dismiss" or "Host Mode ON",
         function()
             if not db.settings.hostEnabled then
@@ -1826,8 +1906,8 @@ function S:SayLookingForSnuggies()
         pcall(SendChatMessage, self:GetAskLine(), "SAY")
         return
     end
-    self:ShowRefreshToast(true)
-    self:Print("Click |cfff5a623'Ask for Snuggies (/s)'|r on the toast (rotates 100 WoW: Forever lines, or use a native macro: |cff00ff00/s Snuggies invite please!|r).")
+    self:ShowRefreshToast(true, nil, "ask")
+    self:Print("Click |cfff5a623'Ask for Snuggies (/s)'|r on the toast (rotates 500 WoW: Forever lines, or use a native macro: |cff00ff00/s Snuggies invite please!|r).")
 end
 
 -- ============================================================
@@ -1995,8 +2075,8 @@ local CASUAL_COMMENT_WORD_SET = MakeWordSet({
 })
 
 local WHISPER_SHORT_WORD_SET = MakeWordSet({
-    "inv", "invite", "bag", "buff", "cuddle", "cuddles", "snug", "snuggies",
-    "snuggle", "tent", "camp", "rested", "cozy", "xp", "refresh", "join", "spot", "room",
+    "inv", "invite", "bag", "buff", "cuddle", "cuddles", "snug", "snuggie", "snuggies", "snuggy",
+    "snuggle", "tent", "camp", "rested", "cozy", "xp", "refresh", "join", "spot", "room", "me",
 })
 
 -- Single-pass zero-table-allocation O(1) token classifier
@@ -2198,8 +2278,8 @@ function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
         self:ShowToast(
             "|cff00ff00Snuggies Invite Sent!|r",
             "Invited " .. senderShort .. " and whispered welcome. Click below to shout it in /s too!",
-            "Say 'Join me for some snuggies!!!'",
-            "/say Join me for some snuggies!!!",
+            "Shout 'Join me for snuggies!' (/s)",
+            "/say Join me for some snuggies -- whisper for invite!",
             "Dismiss",
             function() end
         )
@@ -2462,7 +2542,7 @@ function S:EvaluatePlayerBuffs()
     end
 
     -- Solo / not yet in a bag group: campfire/tent detected + missing or partial (< 3) stacks
-    if hasCampfire and (stacks < 3) and not self:IsHostActive() then
+    if hasCampfire and (stacks < 3) and time() > (self.bagDownUntil or 0) then
         self:ShowRefreshToast(false)
     end
 end
@@ -2977,7 +3057,7 @@ function S:HandleSlash(msg)
         elseif arg == "leave" or arg == "bye" then
             self:ShowFarewellToast(true)
         elseif arg == "ask" then
-            self:ShowRefreshToast(true)
+            self:ShowRefreshToast(true, nil, "ask")
         else
             local bank = _G.SnuggiesJokes or {}
             local cAsk = (type(bank.CHEEKY_ASK_LINES) == "table") and #bank.CHEEKY_ASK_LINES or 0
@@ -3025,6 +3105,10 @@ function S:HandleSlash(msg)
         self:ArmBagDown(5)
     elseif cmd == "demo" or cmd == "toast" then
         self:ShowRefreshToast(true)
+    elseif cmd == "demo host" or cmd == "toast host" then
+        self:ShowRefreshToast(true, nil, "host")
+    elseif cmd == "demo ask" or cmd == "toast ask" then
+        self:ShowRefreshToast(true, nil, "ask")
     elseif cmd:sub(1, 10) == "testphrase" or cmd:sub(1, 5) == "test " or cmd == "test" then
         local sample = Trim(raw:gsub("^%S+%s*", ""))
         if sample == "" then

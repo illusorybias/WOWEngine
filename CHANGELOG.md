@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.60.22 (Full Stable Release — WoW: Forever 1.60.1 Milestone: 4-Addon Synergy, Permanent 48-Slot Bank Vault, P0 Perf & Res Protection, Profession Gates, First Aid Rebuild, Smart Quest Triage & Snuggies v1.0.1)
+
+- **Mail Sorter Upgrades & 4-Addon Companion Synergy**:
+  - **4-Addon Companion Status (`/he deps`):** Full integration & non-intrusive missing-companion guidance (with copyable CurseForge links) for **Altoholic**, **Mastercraft**, **Questie**, and **Auctionator**, plus `TomTom` optional dependency support.
+  - **Progressive Profession Cascade & Favorites (`/he fav`, `/he unfav`, `/he favs`):** Materials cascade smoothly down your alt roster once an alt has no yellow/orange crafts left, while preserving favorited items and raw **Cooking (1–300)** mats.
+  - **Account-Wide Fishing Poles (`/he poles`):** Tracks equipped and bagged fishing poles across alts, flags missing poles, and routes tradeable extra/upgrade poles cleanly (blocking BoP poles and protecting the sender's best pole).
+  - **Mailbox Polish & Comprehension Rules:** Eliminated occasional stuck/locked bag items during mailbox staging, auto-preselected the active Mailbox recipient in Custom Additions, and added per-character **Comprehension Scroll** level routing rules (100% manual staging, zero automated `SendMail()`).
+- **Permanent 48-Slot Bank Vault & Bag Matrix Precision**:
+  - Permanently locked WoW: Forever's **48-slot (8×6) Bank Vault** (`C.FOREVER_BANK_VAULT_SLOTS = 48`, `bankSchemaRev = 3`) across live bank scans, SavedVariables normalization, and matrix bars so legacy Classic 28/32 counts can never leak back in, with 1:1 aligned B1–B8 columns and `/he bankdebug`.
+- **Smart Post-Quest Item Triage (`/he delcheck`)**:
+  - 3-tier bag overlay & dual-theme Decision Summary Popup: crimson **`DEL?`** (soulbound completed-quest junk), gold/amber **`AH/DEL`** (tradeable leftover quest items like *Sunscale Feather* that cannot vendor but sell on AH), and cyan **`INFO`** (useful soulbound consumables/Use: rewards like *Student Fodder* — never flagged crimson `DEL?`).
+- **Complete WoW: Forever `1.60.1` First Aid Rebuild & Profession Matrices**:
+  - Rebuilt First Aid Trainers, Quests, Vendors, Reputation, Drops, and Economy reagents against live WoW: Forever `1.60.1` data (removed phantom Healing Potion vendor manuals, added Forever First Aid spellIDs, quests, rare Hyjal vendor **Pexmit**, 9 Forever drops, Argent Dawn *Formula: Powerful Anti-Venom* at Miranda Breechlock `81.5, 59.2`, and updated First Aid *Major Healing Potion* craft reagents).
+  - Added per-hub isolated AH scans (`<24h` freshness guards, `/he ahdebug`), Reputation Matrix standing filters (`All` / `Available Now` / `Not Yet Avail`), and universal native Blizzard item tooltips across matrices.
+- **Event-Driven Profession Gate Unlock Alerts & Sleeping Bag Navigation**:
+  - **Profession Gate Alerts (`/he profgates`):** Zero-CPU event-driven alerts for authentic WoW: Forever Crafting, Gathering, and Secondary gates — clearly distinguishing **Buy Book from** / **Complete Quest at** / **Visit Trainer** and pinning verified Horde & Alliance Book Vendors and Quest NPCs (**Wulan**, **Shandrina**, **Dirge Quikcleave**, **Balai Lok'Wein**, **Deneb Walker**, **Dr. Gregory Victor**, **Dr. Gustaf VanHowzen**, **Old Man Heming**, **Nat Pagle**).
+  - **Sleeping Bag Tracker (Lv14+):** Added TomTom waypoint integration plus a draggable dual-theme cross-zone rotating fallback directional arrow (`/he sleep arrow`, zero CPU when hidden or once owned) and widened zero-truncation tracker & arrow frames.
+- **P0 Performance Optimization & Resurrection Popup Protection**:
+  - Eliminated frame hitches and garbage-collection spikes across 13 core modules with throttled timers, debounced scans, and cached lookups.
+  - Lowered all 6 auto-banners strictly from `DIALOG` -> `HIGH` strata and added a zero-taint death/res `StaticPopup` yield guardian in `Core.lua` so Blizzard's Release Spirit and Resurrection popups are never covered or blocked.
+- **Embedded `Snuggies v1.0.1` Full Stable (Byte-Identical Parity)**:
+  - Includes `SnuggiesJokes.lua` (3,000 unique WoW: Forever jokes across 500/pool + 500 per Cozy Stack 1/2/3 via `/snuggies joke 1|2|3`), Non-Leader Suggest Invite (`/snuggies suggest`), smart resting/group-join toast auto-hide, strict Final Cozy Stack resting+buff gate, and `HIGH`-strata dead/ghost auto-hide.
+
 ## 1.60.22-beta.7 (Beta Release — P0 Res Popup Protection, Sleeping Bag Arrow, Book/Quest Prof Gates, Smart Quest Triage & Snuggies v1.0.1-beta.4)
 
 - **P0 Resurrection / Release Spirit Popup Protection (`ERR-045`)**: Lowered all 6 auto-banners/toasts (`WOWEnginePointNagBanner`, `WOWEngineLegacyPointToast`, `WOWEngineWaveGatePrompt`, `WOWEngineTrainerRangeAlert`, `WOWEngineMutedReEnablePrompt`, `WOWEngineVendorRecipeAlertFrame`) strictly from `DIALOG` -> `HIGH` strata and added a zero-taint death/res `StaticPopup` yield guardian in `Core.lua` (`PLAYER_DEAD`, `RESURRECT_REQUEST`, `CORPSE_IN_RANGE`, and critical `StaticPopup_Show` hook) so Blizzard's Release Spirit & Resurrection popups can never be covered or blocked.
