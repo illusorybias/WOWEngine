@@ -567,22 +567,22 @@ WT.TRAINER_PINS = {
             { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Daryl Stack",     zone = "Undercity",     subzone = "Magic Quarter", x = 70.4, y = 29.8 },
         },
         Cooking = {
-            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Zamja",          zone = "Orgrimmar",     subzone = "The Drag",      x = 57.4, y = 53.6 },
-            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Aska Mistrunner",zone = "Thunder Bluff", subzone = "Middle Rise",   x = 51.0, y = 52.8 },
-            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Eunice Burch",   zone = "Undercity",     subzone = "Trade Quarter", x = 62.2, y = 44.6 },
-            { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Dirge Quikcleave",zone = "Tanaris",      subzone = "Gadgetzan",     x = 52.6, y = 28.0 },
+            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Zamja",          zone = "Orgrimmar",     subzone = "The Drag",      x = 57.4, y = 53.6, method = "Trainer" },
+            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Aska Mistrunner",zone = "Thunder Bluff", subzone = "Middle Rise",   x = 51.0, y = 52.8, method = "Trainer" },
+            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Wulan",          zone = "Desolace",      subzone = "Shadowprey Village", x = 26.2, y = 69.7, method = "Book Vendor", bookName = "Expert Cookbook" },
+            { tier = "Artisan",    minSkill = 225, maxSkill = 300, npc = "Dirge Quikcleave",zone = "Tanaris",      subzone = "Gadgetzan",     x = 52.6, y = 28.1, method = "Quest NPC", questName = "Clamlette Surprise" },
         },
         Fishing = {
-            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Lumak",          zone = "Orgrimmar",     subzone = "Valley of Honor", x = 69.8, y = 29.6 },
-            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Kah Mistrunner", zone = "Thunder Bluff", subzone = "Lower Rise",      x = 55.8, y = 46.8 },
-            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Old Man Heming", zone = "Stranglethorn", subzone = "Booty Bay",       x = 27.4, y = 77.0 },
-            { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Nat Pagle",      zone = "Dustwallow Marsh", subzone = "Tidefury Cove", x = 58.6, y = 60.2 },
+            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Lumak",          zone = "Orgrimmar",     subzone = "Valley of Honor", x = 69.8, y = 29.6, method = "Trainer" },
+            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Kah Mistrunner", zone = "Thunder Bluff", subzone = "Lower Rise",      x = 55.8, y = 46.8, method = "Trainer" },
+            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Old Man Heming", zone = "Stranglethorn Vale", subzone = "Booty Bay",  x = 27.4, y = 77.0, method = "Book Vendor", bookName = "Expert Fishing - The Bass and You" },
+            { tier = "Artisan",    minSkill = 225, maxSkill = 300, npc = "Nat Pagle",      zone = "Dustwallow Marsh", subzone = "Tidefury Cove", x = 58.6, y = 60.1, method = "Quest NPC", questName = "Nat Pagle, Angler Extreme" },
         },
         ["First Aid"] = {
-            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Arnok",                 zone = "Orgrimmar",        subzone = "Valley of Spirits", x = 34.2, y = 84.4 },
-            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Mary Edras",            zone = "Undercity",        subzone = "Rogues' Quarter",   x = 73.4, y = 55.6 },
-            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Balai Lok'Wein",        zone = "Dustwallow Marsh", subzone = "Brackenwall",       x = 36.4, y = 30.4 },
-            { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Doctor Gregory Victor", zone = "Arathi Highlands", subzone = "Hammerfall",        x = 73.4, y = 36.8 },
+            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Arnok",                 zone = "Orgrimmar",        subzone = "Valley of Spirits", x = 34.2, y = 84.4, method = "Trainer" },
+            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Mary Edras",            zone = "Undercity",        subzone = "Rogues' Quarter",   x = 73.4, y = 55.6, method = "Trainer" },
+            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Balai Lok'Wein",        zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, method = "Book Vendor", bookName = "Expert First Aid - Under Wraps" },
+            { tier = "Artisan",    minSkill = 225, maxSkill = 300, npc = "Doctor Gregory Victor", zone = "Arathi Highlands", subzone = "Hammerfall",        x = 73.4, y = 36.8, method = "Quest NPC", questName = "Triage" },
         },
     },
     Alliance = {
@@ -641,22 +641,22 @@ WT.TRAINER_PINS = {
             { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Timothy Worthington", zone = "Dustwallow Marsh", subzone = "Theramore",  x = 66.2, y = 51.6 },
         },
         Cooking = {
-            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Stephen Ryback",  zone = "Stormwind", subzone = "Old Town",       x = 77.6, y = 53.2 },
-            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Daryl Riknussun", zone = "Ironforge", subzone = "Great Forge",    x = 60.0, y = 36.8 },
-            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Alegorn",         zone = "Darnassus", subzone = "Craftsmen's Terrace", x = 49.2, y = 21.2 },
-            { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Dirge Quikcleave",zone = "Tanaris",   subzone = "Gadgetzan",      x = 52.6, y = 28.0 },
+            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Stephen Ryback",  zone = "Stormwind", subzone = "Old Town",       x = 77.6, y = 53.2, method = "Trainer" },
+            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Daryl Riknussun", zone = "Ironforge", subzone = "Great Forge",    x = 60.0, y = 36.8, method = "Trainer" },
+            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Shandrina",       zone = "Ashenvale", subzone = "Silverwind Refuge", x = 49.5, y = 67.1, method = "Book Vendor", bookName = "Expert Cookbook" },
+            { tier = "Artisan",    minSkill = 225, maxSkill = 300, npc = "Dirge Quikcleave",zone = "Tanaris",   subzone = "Gadgetzan",      x = 52.6, y = 28.1, method = "Quest NPC", questName = "Clamlette Surprise" },
         },
         Fishing = {
-            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Arnold Leland",      zone = "Stormwind",        subzone = "Canals",         x = 45.8, y = 58.4 },
-            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Grimnur Stonebrand", zone = "Ironforge",        subzone = "Forlorn Cavern", x = 48.0, y = 6.4 },
-            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Old Man Heming",     zone = "Stranglethorn",    subzone = "Booty Bay",      x = 27.4, y = 77.0 },
-            { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Nat Pagle",          zone = "Dustwallow Marsh", subzone = "Tidefury Cove",  x = 58.6, y = 60.2 },
+            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Arnold Leland",      zone = "Stormwind",        subzone = "Canals",         x = 45.8, y = 58.4, method = "Trainer" },
+            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Grimnur Stonebrand", zone = "Ironforge",        subzone = "Forlorn Cavern", x = 48.0, y = 6.4, method = "Trainer" },
+            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Old Man Heming",     zone = "Stranglethorn Vale", subzone = "Booty Bay",    x = 27.4, y = 77.0, method = "Book Vendor", bookName = "Expert Fishing - The Bass and You" },
+            { tier = "Artisan",    minSkill = 225, maxSkill = 300, npc = "Nat Pagle",          zone = "Dustwallow Marsh", subzone = "Tidefury Cove",  x = 58.6, y = 60.1, method = "Quest NPC", questName = "Nat Pagle, Angler Extreme" },
         },
         ["First Aid"] = {
-            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Shaina Fuller",          zone = "Stormwind",        subzone = "Cathedral Square", x = 43.2, y = 26.2 },
-            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Nissa Firestone",        zone = "Ironforge",        subzone = "Great Forge",      x = 54.8, y = 58.6 },
-            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Deneb Walker",           zone = "Arathi Highlands", subzone = "Stromgarde",       x = 27.0, y = 58.8 },
-            { tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Doctor Gustaf VanHowzen",zone = "Dustwallow Marsh", subzone = "Theramore",        x = 67.8, y = 49.0 },
+            { tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Shaina Fuller",          zone = "Stormwind",        subzone = "Cathedral Square", x = 43.2, y = 26.2, method = "Trainer" },
+            { tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Nissa Firestone",        zone = "Ironforge",        subzone = "Great Forge",      x = 54.8, y = 58.6, method = "Trainer" },
+            { tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Deneb Walker",           zone = "Arathi Highlands", subzone = "Stromgarde Keep",  x = 27.0, y = 58.8, method = "Book Vendor", bookName = "Expert First Aid - Under Wraps" },
+            { tier = "Artisan",    minSkill = 225, maxSkill = 300, npc = "Doctor Gustaf VanHowzen",zone = "Dustwallow Marsh", subzone = "Theramore Isle",   x = 67.8, y = 49.0, method = "Quest NPC", questName = "Triage" },
         },
     },
 }
@@ -1797,13 +1797,17 @@ function WT:ShowGatePrompt(forceShow)
         if snoozed then return end
     end
 
+    if (not force) and NS and type(NS.ShouldYieldToDeathOrResPopup) == "function" and NS:ShouldYieldToDeathOrResPopup() then
+        return
+    end
+
     if not WT.gatePrompt then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local f = CreateFrame("Frame", "WOWEngineWaveGatePrompt", UIParent, template)
         f:SetSize(430, 215)
         f:SetPoint("TOP", UIParent, "TOP", 0, -110)
-        f:SetFrameStrata("DIALOG")
-        f:SetFrameLevel(150)
+        f:SetFrameStrata("HIGH")
+        f:SetFrameLevel(46)
         f:SetMovable(true)
         f:EnableMouse(true)
         f:RegisterForDrag("LeftButton")
@@ -3867,9 +3871,8 @@ local function UpdateSleepingBagNavArrowNow(af)
         af._lastHdr = hdrTxt
     end
 
-    local subShort = tostring(tgt.subzone or tgt.zone or "Target")
-    if #subShort > 22 then subShort = string.sub(subShort, 1, 21) .. "." end
-    local coordTxt = string.format("%s (%.1f, %.1f)", subShort, tonumber(tgt.x) or 0, tonumber(tgt.y) or 0)
+    local subFull = tostring(tgt.subzone or tgt.zone or "Target")
+    local coordTxt = string.format("%s (%.1f, %.1f)", subFull, tonumber(tgt.x) or 0, tonumber(tgt.y) or 0)
     if af.subFS and af._lastSub ~= coordTxt then
         af.subFS:SetText(coordTxt)
         af._lastSub = coordTxt
@@ -3881,8 +3884,12 @@ local function UpdateSleepingBagNavArrowNow(af)
         if okM and tonumber(mid) then curMapID = tonumber(mid) end
     end
 
+    local tgtMapID = tonumber(tgt.mapID) or (tgt.zone and ResolveTrainerMapID(tgt.zone)) or nil
+    local tx = (tonumber(tgt.x) or 50) / 100
+    local ty = (tonumber(tgt.y) or 50) / 100
+
     local sameZone = false
-    if curMapID and tgt.mapID and curMapID == tgt.mapID then
+    if curMapID and tgtMapID and curMapID == tgtMapID then
         sameZone = true
     elseif tgt.zone and type(GetRealZoneText) == "function" then
         local okZ, curZone = pcall(GetRealZoneText)
@@ -3895,17 +3902,6 @@ local function UpdateSleepingBagNavArrowNow(af)
         end
     end
 
-    local px, py = nil, nil
-    if sameZone and curMapID and C_Map and type(C_Map.GetPlayerMapPosition) == "function" then
-        local okP, pos = pcall(C_Map.GetPlayerMapPosition, curMapID, "player")
-        if okP and type(pos) == "table" and type(pos.GetXY) == "function" then
-            local okXY, rx, ry = pcall(pos.GetXY, pos)
-            if okXY and type(rx) == "number" and type(ry) == "number" and rx == rx and ry == ry and (rx > 0 or ry > 0) then
-                px, py = rx, ry
-            end
-        end
-    end
-
     local facing = nil
     if type(GetPlayerFacing) == "function" then
         local okF, fVal = pcall(GetPlayerFacing)
@@ -3914,26 +3910,71 @@ local function UpdateSleepingBagNavArrowNow(af)
         end
     end
 
-    if sameZone and px and py and facing then
-        local tx = (tonumber(tgt.x) or 50) / 100
-        local ty = (tonumber(tgt.y) or 50) / 100
-        local dx = tx - px
-        local dyNorth = py - ty -- Map Y increases South; invert for North-up bearing
-
-        local mapW, mapH = 1800, 1200
-        if C_Map and type(C_Map.GetMapWorldSize) == "function" and curMapID then
-            local okS, w, h = pcall(C_Map.GetMapWorldSize, curMapID)
-            if okS and type(w) == "number" and type(h) == "number" and w > 50 and h > 50 then
-                mapW, mapH = w, h
+    -- 1. Cross-zone same-continent world coordinate bearing (live rotation even while traveling across zones!)
+    local distYds, targetAngle, hasLiveBearing = nil, nil, false
+    local pWorldX, pWorldY, pInst = nil, nil, nil
+    if C_Map and type(C_Map.GetWorldPosFromMapPos) == "function" and type(CreateVector2D) == "function" and tgtMapID then
+        -- Resolve player world coords from current map position OR UnitPosition("player")
+        if curMapID and type(C_Map.GetPlayerMapPosition) == "function" then
+            local okP, pos = pcall(C_Map.GetPlayerMapPosition, curMapID, "player")
+            if okP and type(pos) == "table" then
+                local okW, instID, wPos = pcall(C_Map.GetWorldPosFromMapPos, curMapID, pos)
+                if okW and tonumber(instID) and type(wPos) == "table" and type(wPos.x) == "number" and type(wPos.y) == "number" then
+                    pInst, pWorldX, pWorldY = tonumber(instID), wPos.x, wPos.y
+                end
             end
         end
-        local distYds = math.sqrt((dx * mapW) ^ 2 + (dyNorth * mapH) ^ 2)
-        if distYds ~= distYds then distYds = 0 end
+        if (not pInst) and type(UnitPosition) == "function" then
+            local okU, uy, ux, _, uInst = pcall(UnitPosition, "player")
+            if okU and type(uy) == "number" and type(ux) == "number" and tonumber(uInst) then
+                pInst, pWorldX, pWorldY = tonumber(uInst), uy, ux
+            end
+        end
+        if pInst and pWorldX and pWorldY then
+            local okTV, tVec = pcall(CreateVector2D, tx, ty)
+            if okTV and tVec then
+                local okTW, tInst, tWorld = pcall(C_Map.GetWorldPosFromMapPos, tgtMapID, tVec)
+                if okTW and tonumber(tInst) and tonumber(tInst) == pInst and type(tWorld) == "table"
+                    and type(tWorld.x) == "number" and type(tWorld.y) == "number" then
+                    -- WoW world coords: x increases North, y increases West (matches GetPlayerFacing CCW from North)
+                    local dNorth = tWorld.x - pWorldX
+                    local dWest = tWorld.y - pWorldY
+                    distYds = math.sqrt(dNorth * dNorth + dWest * dWest)
+                    if distYds == distYds then
+                        targetAngle = math.atan2(dWest, dNorth)
+                        hasLiveBearing = true
+                    end
+                end
+            end
+        end
+    end
 
-        -- WoW GetPlayerFacing(): 0 = North, +pi/2 = West, pi = South, 3*pi/2 = East
-        local targetAngle = math.atan2(-dx, dyNorth)
+    -- 2. Same-zone normalized map-coordinate fallback
+    if (not hasLiveBearing) and sameZone and curMapID and C_Map and type(C_Map.GetPlayerMapPosition) == "function" then
+        local okP, pos = pcall(C_Map.GetPlayerMapPosition, curMapID, "player")
+        if okP and type(pos) == "table" and type(pos.GetXY) == "function" then
+            local okXY, rx, ry = pcall(pos.GetXY, pos)
+            if okXY and type(rx) == "number" and type(ry) == "number" and rx == rx and ry == ry and (rx > 0 or ry > 0) then
+                local dx = tx - rx
+                local dyNorth = ry - ty
+                local mapW, mapH = 1800, 1200
+                if type(C_Map.GetMapWorldSize) == "function" then
+                    local okS, w, h = pcall(C_Map.GetMapWorldSize, curMapID)
+                    if okS and type(w) == "number" and type(h) == "number" and w > 50 and h > 50 then
+                        mapW, mapH = w, h
+                    end
+                end
+                distYds = math.sqrt((dx * mapW) ^ 2 + (dyNorth * mapH) ^ 2)
+                if distYds == distYds then
+                    targetAngle = math.atan2(-dx, dyNorth)
+                    hasLiveBearing = true
+                end
+            end
+        end
+    end
+
+    if hasLiveBearing and distYds and targetAngle and facing then
         local relAngle = NormalizeAngleRad(targetAngle - facing)
-
         if af.arrowTex then
             af.arrowTex:Show()
             if type(af.arrowTex.SetRotation) == "function" then
@@ -3951,8 +3992,10 @@ local function UpdateSleepingBagNavArrowNow(af)
         local distTxt
         if distYds <= 18 then
             distTxt = "|cff00ff88Arrived! (<20 yds)|r"
-        else
+        elseif sameZone then
             distTxt = string.format("|cff00ff88~%d yds|r", math.floor(distYds + 0.5))
+        else
+            distTxt = string.format("|cffffd100~%d yds|r |cffaaaaaa(-> %s)|r", math.floor(distYds + 0.5), tostring(tgt.zone or "Target"))
         end
         if af.distFS and af._lastDist ~= distTxt then
             af.distFS:SetText(distTxt)
@@ -3968,7 +4011,7 @@ local function UpdateSleepingBagNavArrowNow(af)
         end
         local zoneTxt
         if not sameZone then
-            zoneTxt = "|cffffd100Zone: " .. tostring(tgt.zone or "Travel") .. "|r"
+            zoneTxt = "|cffffd100Travel to: " .. tostring(tgt.zone or "Target Zone") .. "|r"
         else
             zoneTxt = "|cffaaaaaaIndoors / No Coords|r"
         end
@@ -3981,7 +4024,7 @@ end
 
 local function SleepingBagArrow_OnUpdate(self, dt)
     sbArrowAccum = sbArrowAccum + (dt or 0)
-    if sbArrowAccum < 0.10 then return end
+    if sbArrowAccum < 0.05 then return end
     sbArrowAccum = 0
     UpdateSleepingBagNavArrowNow(self)
 end
@@ -3990,7 +4033,7 @@ function WT:EnsureSleepingBagNavArrow()
     if WT.sleepingBagArrowFrame then return WT.sleepingBagArrowFrame end
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local af = CreateFrame("Frame", "WOWEngineSleepingBagArrowFrame", UIParent, template)
-    af:SetSize(214, 72)
+    af:SetSize(306, 90)
     af:SetPoint("TOP", UIParent, "TOP", 0, -68)
     af:SetFrameStrata("MEDIUM")
     af:SetFrameLevel(44)
@@ -4012,30 +4055,32 @@ function WT:EnsureSleepingBagNavArrow()
     })
 
     local arrowTex = af:CreateTexture(nil, "OVERLAY")
-    arrowTex:SetSize(36, 36)
+    arrowTex:SetSize(40, 40)
     arrowTex:SetPoint("LEFT", af, "LEFT", 12, 0)
     arrowTex:SetTexture("Interface\\Minimap\\MinimapArrow")
     af.arrowTex = arrowTex
 
     local hdrFS = af:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    hdrFS:SetPoint("TOPLEFT", arrowTex, "TOPRIGHT", 10, 8)
-    hdrFS:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0)
+    hdrFS:SetPoint("TOPLEFT", af, "TOPLEFT", 62, -10)
+    hdrFS:SetPoint("RIGHT", closeBtn, "LEFT", -4, 0)
     hdrFS:SetJustifyH("LEFT")
     if hdrFS.SetWordWrap then hdrFS:SetWordWrap(false) end
     af.hdrFS = hdrFS
 
     local distFS = af:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    distFS:SetPoint("TOPLEFT", hdrFS, "BOTTOMLEFT", 0, -3)
-    distFS:SetPoint("RIGHT", af, "RIGHT", -8, 0)
+    distFS:SetPoint("TOPLEFT", hdrFS, "BOTTOMLEFT", 0, -4)
+    distFS:SetPoint("RIGHT", af, "RIGHT", -10, 0)
     distFS:SetJustifyH("LEFT")
     if distFS.SetWordWrap then distFS:SetWordWrap(false) end
     af.distFS = distFS
 
     local subFS = af:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    subFS:SetPoint("TOPLEFT", distFS, "BOTTOMLEFT", 0, -3)
-    subFS:SetPoint("RIGHT", af, "RIGHT", -8, 0)
+    subFS:SetPoint("TOPLEFT", distFS, "BOTTOMLEFT", 0, -4)
+    subFS:SetPoint("RIGHT", af, "RIGHT", -10, 0)
+    subFS:SetHeight(30)
     subFS:SetJustifyH("LEFT")
-    if subFS.SetWordWrap then subFS:SetWordWrap(false) end
+    subFS:SetJustifyV("TOP")
+    if subFS.SetWordWrap then subFS:SetWordWrap(true) end
     af.subFS = subFS
 
     -- Strict ERR-042 zero-CPU guarantee: attach OnUpdate ONLY while shown, detach immediately on hide
@@ -4076,6 +4121,9 @@ function WT:ShowSleepingBagNavArrow(step, idx, total, mapID)
     af._lastDist = nil
     af._lastSub = nil
     if af:IsShown() then
+        if not af:GetScript("OnUpdate") then
+            af:SetScript("OnUpdate", SleepingBagArrow_OnUpdate)
+        end
         UpdateSleepingBagNavArrowNow(af)
     else
         af:Show()
@@ -4207,7 +4255,6 @@ function WT:RefreshSleepingBagFrame()
     end
     if f.locTxt then
         local locSub = tostring(step.subzone or "")
-        if #locSub > 38 then locSub = string.sub(locSub, 1, 37) .. "." end
         f.locTxt:SetText(string.format("|cff00aeffLoc:|r |cffffffff%s|r — %s |cff00ff00(%.1f, %.1f)|r",
             tostring(step.zone or "?"), locSub, tonumber(step.x) or 0, tonumber(step.y) or 0))
     end
@@ -4293,7 +4340,7 @@ function WT:EnsureSleepingBagFrame()
     if WT.sleepingBagFrame then return WT.sleepingBagFrame end
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineSleepingBagFrame", UIParent, template)
-    f:SetSize(436, 184)
+    f:SetSize(482, 208)
     f:SetPoint("TOP", UIParent, "TOP", 0, -148)
     f:SetFrameStrata("MEDIUM")
     f:SetFrameLevel(40)
@@ -4338,7 +4385,7 @@ function WT:EnsureSleepingBagFrame()
 
     -- Auto-detected 6-step progress pill strip (completed game flags stay green/checked; click to inspect)
     f.stepPills = {}
-    local pillW = 64
+    local pillW = 72
     local pillGap = 5
     for i = 1, 6 do
         local pill = CreateFrame("Button", nil, f)
@@ -4397,25 +4444,26 @@ function WT:EnsureSleepingBagFrame()
     end
 
     local stepHeader = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    stepHeader:SetPoint("TOPLEFT", 12, -60)
-    stepHeader:SetPoint("TOPRIGHT", -12, -60)
+    stepHeader:SetPoint("TOPLEFT", 12, -58)
+    stepHeader:SetPoint("TOPRIGHT", -12, -58)
     stepHeader:SetJustifyH("LEFT")
-    if stepHeader.SetWordWrap then stepHeader:SetWordWrap(false) end
+    if stepHeader.SetWordWrap then stepHeader:SetWordWrap(true) end
     f.stepHeader = stepHeader
 
     local locTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     locTxt:SetPoint("TOPLEFT", stepHeader, "BOTTOMLEFT", 0, -5)
     locTxt:SetPoint("TOPRIGHT", stepHeader, "BOTTOMRIGHT", 0, -5)
     locTxt:SetJustifyH("LEFT")
-    if locTxt.SetWordWrap then locTxt:SetWordWrap(false) end
+    if locTxt.SetWordWrap then locTxt:SetWordWrap(true) end
     f.locTxt = locTxt
 
     local tipTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     tipTxt:SetPoint("TOPLEFT", locTxt, "BOTTOMLEFT", 0, -5)
     tipTxt:SetPoint("TOPRIGHT", locTxt, "BOTTOMRIGHT", 0, -5)
-    tipTxt:SetHeight(36)
+    tipTxt:SetHeight(52)
     tipTxt:SetJustifyH("LEFT")
     tipTxt:SetJustifyV("TOP")
+    if tipTxt.SetWordWrap then tipTxt:SetWordWrap(true) end
     f.tipTxt = tipTxt
 
     -- Bottom Action Bar (412px usable inside 436px frame; zero overlap)
@@ -4649,8 +4697,8 @@ local PROF_GATE_RULES = {
     },
     secondary = {
         { maxCapUpper = 90,  baseCap = 75,  nextTier = "Journeyman", nextCap = 150, minSkill = 50,  reqLevel = 1,  method = "Trainer" },
-        { maxCapUpper = 165, baseCap = 150, nextTier = "Expert",     nextCap = 225, minSkill = 125, reqLevel = 1,  method = "Book / Trainer" },
-        { maxCapUpper = 240, baseCap = 225, nextTier = "Artisan",    nextCap = 300, minSkill = 225, reqLevel = 35, method = "Quest" },
+        { maxCapUpper = 165, baseCap = 150, nextTier = "Expert",     nextCap = 225, minSkill = 125, reqLevel = 1,  method = "Book Vendor" },
+        { maxCapUpper = 240, baseCap = 225, nextTier = "Artisan",    nextCap = 300, minSkill = 225, reqLevel = 35, method = "Quest NPC" },
     },
 }
 
@@ -4770,6 +4818,7 @@ function WT:GetReadyProfessionGates(opts)
                     local isSnoozed = (snoozedAt ~= nil)
 
                     if (includeDismissed or not isDismissed) and (includeSnoozed or not isSnoozed) then
+                        local effectiveMethod = (trainer and trainer.method) or rule.method or "Trainer"
                         table.insert(ready, {
                             profession = profName,
                             rank = rank,
@@ -4778,7 +4827,9 @@ function WT:GetReadyProfessionGates(opts)
                             nextCap = rule.nextCap,
                             minSkill = rule.minSkill,
                             reqLevel = rule.reqLevel,
-                            method = rule.method or "Trainer",
+                            method = effectiveMethod,
+                            bookName = trainer and trainer.bookName or nil,
+                            questName = trainer and trainer.questName or nil,
                             tierKey = tierKey,
                             faction = faction,
                             trainer = trainer,
@@ -4872,8 +4923,21 @@ function WT:RefreshProfGateToast()
     end
 
     local tierCol = TIER_COLOR[item.nextTier] or "|cffffd100"
-    local methodTag = (item.method and item.method ~= "Trainer") and (" |cff9ec5ff(" .. tostring(item.method) .. ")|r") or ""
+    local isBook = (item.method == "Book Vendor")
+    local isQuest = (item.method == "Quest NPC")
+    local methodTag = isBook and " |cff9ec5ff(Book)|r" or (isQuest and " |cff9ec5ff(Quest)|r" or "")
     local demoTag = item.isDemo and " |cff9ec5ff[Preview]|r" or ""
+
+    if f.titleFS then
+        if isBook then
+            f.titleFS:SetText("|cff00aeffWOWEngine|r |cfff5a623Profession Book Unlock|r")
+        elseif isQuest then
+            f.titleFS:SetText("|cff00aeffWOWEngine|r |cfff5a623Profession Quest Unlock|r")
+        else
+            f.titleFS:SetText("|cff00aeffWOWEngine|r |cfff5a623Profession Trainer Unlock|r")
+        end
+    end
+
     f.headline:SetText(string.format("|cff00ff88%s|r |cffffffff%d / %d|r  |cffaaaaaa->|r  %s%s (%d)|r |cff00ff88Unlocked!|r%s%s",
         tostring(item.profession), tonumber(item.rank) or 0, tonumber(item.maxRank) or 75,
         tierCol, tostring(item.nextTier), tonumber(item.nextCap) or 150, methodTag, demoTag))
@@ -4883,8 +4947,21 @@ function WT:RefreshProfGateToast()
         locStr = locStr .. " — " .. item.subzone
     end
     local coordStr = (item.x and item.y) and string.format(" (%.1f, %.1f)", tonumber(item.x) or 0, tonumber(item.y) or 0) or ""
-    f.trainerLine:SetText(string.format("|cfff5a623Trainer:|r |cffffffff%s|r  |cffaaaaaa%s%s|r",
-        tostring(item.npc or "Profession Trainer"), locStr, coordStr))
+    if isBook then
+        local bk = (item.bookName and item.bookName ~= "") and (" — |cff00ff88" .. tostring(item.bookName) .. "|r") or ""
+        f.trainerLine:SetText(string.format("|cfff5a623Buy Book from|r |cffffffff%s|r%s\n|cffaaaaaa%s%s|r",
+            tostring(item.npc or "Book Vendor"), bk, locStr, coordStr))
+        if f.openPinBtn then f.openPinBtn:SetText("Pin Book Vendor") end
+    elseif isQuest then
+        local qn = (item.questName and item.questName ~= "") and (" — |cff00ff88" .. tostring(item.questName) .. "|r") or ""
+        f.trainerLine:SetText(string.format("|cfff5a623Complete Quest at|r |cffffffff%s|r%s\n|cffaaaaaa%s%s|r",
+            tostring(item.npc or "Quest NPC"), qn, locStr, coordStr))
+        if f.openPinBtn then f.openPinBtn:SetText("Pin Quest NPC") end
+    else
+        f.trainerLine:SetText(string.format("|cfff5a623Visit Trainer|r |cffffffff%s|r\n|cffaaaaaa%s%s|r",
+            tostring(item.npc or "Profession Trainer"), locStr, coordStr))
+        if f.openPinBtn then f.openPinBtn:SetText("Open Trainers / Pin") end
+    end
 
     if #list > 1 then
         f.prevBtn:Show()
@@ -4904,7 +4981,7 @@ function WT:EnsureProfGateToastFrame()
     if WT.profGateToastFrame then return WT.profGateToastFrame end
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineProfGateToastFrame", UIParent, template)
-    f:SetSize(420, 124)
+    f:SetSize(456, 136)
     f:SetFrameStrata("HIGH")
     f:SetFrameLevel(48)
     f:SetClampedToScreen(true)
@@ -4944,6 +5021,7 @@ function WT:EnsureProfGateToastFrame()
     title:SetPoint("TOPLEFT", 12, -8)
     title:SetJustifyH("LEFT")
     title:SetText("|cff00aeffWOWEngine|r |cfff5a623Profession Trainer Unlock|r")
+    f.titleFS = title
 
     -- Optional multi-ready pager in header (hidden when only 1 profession is ready)
     local nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -5025,16 +5103,27 @@ function WT:EnsureProfGateToastFrame()
         end
         if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() and NS.ProfessionMatrices and type(NS.ProfessionMatrices.ToggleTrainerQuestMatrix) == "function" then
             pcall(NS.ProfessionMatrices.ToggleTrainerQuestMatrix, NS.ProfessionMatrices, item.profession)
-        elseif type(WT.OpenTrainerPinPopup) == "function" then
+        elseif item.method ~= "Book Vendor" and item.method ~= "Quest NPC" and type(WT.OpenTrainerPinPopup) == "function" then
             pcall(WT.OpenTrainerPinPopup, WT, item.profession)
         end
     end)
     openPinBtn:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
+        local item = WT.profGateReadyList and WT.profGateReadyList[WT.profGateActiveIndex]
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Open Trainers & Place Waypoint", 0, 0.68, 1)
-        GameTooltip:AddLine("Click: Pins this verified trainer (Map Pin + TomTom) and opens the Trainer Selector.", 0.9, 0.9, 0.9, true)
-        GameTooltip:AddLine("Shift-Click: Pins trainer and opens the Trainer & Quest Recipe Matrix.", 0.96, 0.65, 0.14, true)
+        if item and item.method == "Book Vendor" then
+            GameTooltip:SetText("Pin Verified Book Vendor", 0, 0.68, 1)
+            GameTooltip:AddLine("Click: Pins this verified Book Vendor directly (Map Pin + TomTom) so you can buy the skill book.", 0.9, 0.9, 0.9, true)
+            GameTooltip:AddLine("Shift-Click: Pins vendor and opens the Trainer & Quest Recipe Matrix.", 0.96, 0.65, 0.14, true)
+        elseif item and item.method == "Quest NPC" then
+            GameTooltip:SetText("Pin Verified Quest NPC", 0, 0.68, 1)
+            GameTooltip:AddLine("Click: Pins this verified Artisan Quest NPC directly (Map Pin + TomTom).", 0.9, 0.9, 0.9, true)
+            GameTooltip:AddLine("Shift-Click: Pins NPC and opens the Trainer & Quest Recipe Matrix.", 0.96, 0.65, 0.14, true)
+        else
+            GameTooltip:SetText("Open Trainers & Place Waypoint", 0, 0.68, 1)
+            GameTooltip:AddLine("Click: Pins this verified trainer (Map Pin + TomTom) and opens the Trainer Selector.", 0.9, 0.9, 0.9, true)
+            GameTooltip:AddLine("Shift-Click: Pins trainer and opens the Trainer & Quest Recipe Matrix.", 0.96, 0.65, 0.14, true)
+        end
         GameTooltip:Show()
     end)
     openPinBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -5119,6 +5208,12 @@ end
 
 function WT:EvaluateProfGateAlerts(manualOpen, levelOverride)
     if (not manualOpen) and (not WT:IsProfGateAlertsEnabled()) then
+        if WT.profGateToastFrame and WT.profGateToastFrame:IsShown() then
+            WT.profGateToastFrame:Hide()
+        end
+        return {}
+    end
+    if (not manualOpen) and NS and type(NS.ShouldYieldToDeathOrResPopup) == "function" and NS:ShouldYieldToDeathOrResPopup() then
         if WT.profGateToastFrame and WT.profGateToastFrame:IsShown() then
             WT.profGateToastFrame:Hide()
         end

@@ -1302,3 +1302,94 @@ function Mutes:OpenMutedManager()
     Mutes.managerFrame:Show()
     Mutes.managerFrame:Raise()
 end
+
+-- ============================================================
+-- CRITICAL BLIZZARD POPUP PROTECTION (Death / Release Spirit / Resurrection)
+-- Guarantees WOWEngine never hides, covers, or steals clicks from StaticPopup1..4.
+-- ============================================================
+local CRITICAL_BLIZZARD_POPUPS = {
+    DEATH = true,
+    RECOVER_CORPSE = true,
+    RESURRECT = true,
+    RESURRECT_NO_SICKNESS = true,
+    RESURRECT_NO_TIMER = true,
+    AREA_SPIRIT_HEAL = true,
+    CONFIRM_SUMMON = true,
+}
+
+local NON_ESSENTIAL_YIELD_FRAMES = {
+    "WOWEnginePointNagBanner",
+    "WOWEngineLegacyPointToast",
+    "WOWEngineWaveGatePrompt",
+    "WOWEngineTrainerRangeAlert",
+    "WOWEngineMutedReEnablePrompt",
+    "WOWEngineVendorRecipeAlertFrame",
+    "WOWEngineProfGateToastFrame",
+    "WOWEnginePvPBisToastFrame",
+    "WOWEngineSleepingBagArrowFrame",
+    "WOWEngineMinimapMenu",
+    "WOWEngineMuteDurationMenu",
+    "WOWEnginePerfHUDMenu",
+    "WOWEngineLocationDropdownMenu",
+    "WOWEngineTrainerCityDropdown",
+}
+
+function NS:IsBlizzardCriticalPopupVisible()
+    for i = 1, 4 do
+        local sp = _G["StaticPopup" .. i]
+        if sp and type(sp.IsShown) == "function" then
+            local okS, shown = pcall(sp.IsShown, sp)
+            if okS and shown then
+                local which = sp.which
+                if type(which) == "string" and CRITICAL_BLIZZARD_POPUPS[which] then
+                    return true, which
+                end
+            end
+        end
+    end
+    return false, nil
+end
+
+function NS:ShouldYieldToDeathOrResPopup()
+    if type(UnitIsDeadOrGhost) == "function" then
+        local okD, deadOrGhost = pcall(UnitIsDeadOrGhost, "player")
+        if okD and deadOrGhost == true then
+            return true
+        end
+    end
+    if NS:IsBlizzardCriticalPopupVisible() then
+        return true
+    end
+    return false
+end
+
+function NS:YieldNonEssentialAlertsForCriticalPopup()
+    for _, frameName in ipairs(NON_ESSENTIAL_YIELD_FRAMES) do
+        local f = _G[frameName]
+        if f and type(f.IsShown) == "function" and type(f.Hide) == "function" then
+            local okS, shown = pcall(f.IsShown, f)
+            if okS and shown then
+                pcall(f.Hide, f)
+            end
+        end
+    end
+end
+
+local function InitDeathPopupYieldGuard()
+    local deathYieldFrame = CreateFrame("Frame")
+    pcall(deathYieldFrame.RegisterEvent, deathYieldFrame, "PLAYER_DEAD")
+    pcall(deathYieldFrame.RegisterEvent, deathYieldFrame, "RESURRECT_REQUEST")
+    pcall(deathYieldFrame.RegisterEvent, deathYieldFrame, "CORPSE_IN_RANGE")
+    deathYieldFrame:SetScript("OnEvent", function()
+        NS:YieldNonEssentialAlertsForCriticalPopup()
+    end)
+
+    if type(hooksecurefunc) == "function" and type(StaticPopup_Show) == "function" then
+        pcall(hooksecurefunc, "StaticPopup_Show", function(which)
+            if type(which) == "string" and CRITICAL_BLIZZARD_POPUPS[which] then
+                NS:YieldNonEssentialAlertsForCriticalPopup()
+            end
+        end)
+    end
+end
+InitDeathPopupYieldGuard()

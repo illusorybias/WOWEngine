@@ -2483,8 +2483,8 @@ function VRA:EnsureAlertFrame()
     local f = CreateFrame("Frame", "WOWEngineVendorRecipeAlertFrame", UIParent, template)
     f:SetSize(432, 176)
     f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 145)
-    f:SetFrameStrata("DIALOG")
-    f:SetFrameLevel(150)
+    f:SetFrameStrata("HIGH")
+    f:SetFrameLevel(44)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -2697,6 +2697,7 @@ VRA.lastEnteredZoneForMutePrompt = VRA.lastEnteredZoneForMutePrompt or nil
 -- Non-intrusive dual-themed confirmation card when entering a muted zone or interacting with a muted vendor with matching unlearned recipes
 function VRA:ShowMutedReEnablePrompt(info)
     if type(info) ~= "table" then return end
+    if NS and type(NS.ShouldYieldToDeathOrResPopup) == "function" and NS:ShouldYieldToDeathOrResPopup() then return end
     local pKey = tostring(info.promptKey or info.label or "muted")
     if VRA.reEnablePromptedKeys[pKey] then return end
     VRA.reEnablePromptedKeys[pKey] = true
@@ -2707,8 +2708,8 @@ function VRA:ShowMutedReEnablePrompt(info)
         f = CreateFrame("Frame", "WOWEngineMutedReEnablePrompt", UIParent, template)
         f:SetSize(412, 162)
         f:SetPoint("TOP", UIParent, "TOP", 0, -172)
-        f:SetFrameStrata("DIALOG")
-        f:SetFrameLevel(155)
+        f:SetFrameStrata("HIGH")
+        f:SetFrameLevel(44)
         f:SetClampedToScreen(true)
         f:SetMovable(true)
         f:EnableMouse(true)
@@ -2930,6 +2931,11 @@ RenderTopActiveAlert = function(playSound)
     local f = VRA.frame
     if #VRA.activeAlerts == 0 then
         VRA.currentVendor = nil
+        if f and f.Hide then f:Hide() end
+        return
+    end
+
+    if NS and type(NS.ShouldYieldToDeathOrResPopup) == "function" and NS:ShouldYieldToDeathOrResPopup() then
         if f and f.Hide then f:Hide() end
         return
     end

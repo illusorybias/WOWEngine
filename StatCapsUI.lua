@@ -3201,7 +3201,7 @@ local function BuildPvPBisToastFrame()
     f:SetSize(356, 112)
     f:SetPoint("TOP", UIParent, "TOP", 0, -108)
     f:SetFrameStrata("HIGH")
-    f:SetFrameLevel(160)
+    f:SetFrameLevel(43)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -3313,6 +3313,7 @@ end
 
 function SC:ShowPvPBisEligibilityToast(item)
     if type(item) ~= "table" or not item.name then return end
+    if NS and type(NS.ShouldYieldToDeathOrResPopup) == "function" and NS:ShouldYieldToDeathOrResPopup() then return end
     local f = BuildPvPBisToastFrame()
     local dedupKey = tostring(item.itemID or item.name) .. "::" .. tostring(item.slot or "Slot")
     f._toastDedupKey = dedupKey

@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.1-beta.3"
+S.VERSION = "1.0.1-beta.4"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -73,6 +73,7 @@ S.bagDownUntil = 0
 S.snoozeUntil = 0
 S.lastToastAt = 0
 S.lastStackCount = 0
+S._lastBagExp = 0
 S._stackBaselineInit = false
 S.turnoverNotified = false
 S._lastBagPlacedAt = 0
@@ -631,6 +632,10 @@ function S:IsInLFGOrQueue()
 end
 
 function S:IsAutoPaused()
+    if UnitIsDeadOrGhost then
+        local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+        if ok and dead then return true, "dead/ghost" end
+    end
     if InCombatLockdown and InCombatLockdown() then
         return true, "in combat"
     end
@@ -913,6 +918,8 @@ function S:ScanUnitBuffs(unit)
     local tentName = nil
     local bagStacks = 0
     local bagRemaining = 0
+    local bagExpiration = 0
+    local hasBagBuff = false
     local inSleepingBag = false
     local hasBonusXP = false
     local now = (GetTime and GetTime()) or 0
@@ -937,6 +944,8 @@ function S:ScanUnitBuffs(unit)
         info.tentName = nil
         info.bagStacks = 0
         info.bagRemaining = 0
+        info.bagExpiration = 0
+        info.hasBagBuff = false
         info.inSleepingBag = false
         info.hasSleepingBag = false
         info.hasBonusXP = false
@@ -1028,12 +1037,15 @@ function S:ScanUnitBuffs(unit)
                 hasBonusXP = true
             end
             if (not isBagTrackAura) and (isBagBuffSpell or str_find(low, "well rested", 1, true) or str_find(low, "sleeping bag", 1, true) or str_find(low, "cozy sleeping", 1, true)) then
+                hasBagBuff = true
                 local st = tonumber(applications) or 0
                 if st < 1 then st = 1 end
-                local rem = (expirationTime and expirationTime > now) and (expirationTime - now) or 0
+                local exp = tonumber(expirationTime) or 0
+                local rem = (exp > now) and (exp - now) or 0
                 if st > bagStacks or (st == bagStacks and rem > bagRemaining) then
                     bagStacks = st
                     bagRemaining = rem
+                    bagExpiration = exp
                 end
             end
         end
@@ -1046,6 +1058,8 @@ function S:ScanUnitBuffs(unit)
     info.tentName = tentName
     info.bagStacks = bagStacks
     info.bagRemaining = bagRemaining
+    info.bagExpiration = bagExpiration
+    info.hasBagBuff = hasBagBuff
     info.inSleepingBag = inSleepingBag
     info.hasSleepingBag = (bagStacks > 0) or inSleepingBag
     info.hasBonusXP = hasBonusXP
@@ -1310,9 +1324,10 @@ function S:EnsureToastFrame()
     local db = self:EnsureDB()
     local f = CreateFrame("Frame", "SnuggiesToastFrame", UIParent, "BackdropTemplate")
     f:SetSize(412, 112)
-    f:SetFrameStrata("DIALOG")
-    f:SetFrameLevel(80)
-    if f.SetToplevel then f:SetToplevel(true) end
+    -- P0 Res-Popup Safety: keep toast on HIGH level 30 (above MEDIUM trackers like WOWEngineSleepingBagFrame,
+    -- strictly BELOW Blizzard's DIALOG StaticPopup1 Resurrection / Release Spirit dialog!)
+    f:SetFrameStrata("HIGH")
+    f:SetFrameLevel(30)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -1436,14 +1451,24 @@ function S:HideToastIfKind(kind)
     end
 end
 
+function S:HideRefreshToast()
+    self:HideToastIfKind("refresh")
+end
+
 function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondaryLabel, secondaryFn, toastOpts)
     if InCombatLockdown and InCombatLockdown() then return end
+    if UnitIsDeadOrGhost then
+        local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+        if ok and dead then
+            self:HideToastIfKind(nil)
+            return
+        end
+    end
     local f = self:EnsureToastFrame()
     self:ApplyBackdrop(f, "window")
-    f:SetFrameStrata("DIALOG")
-    f:SetFrameLevel(80)
+    f:SetFrameStrata("HIGH")
+    f:SetFrameLevel(30)
     self:PositionToastFrame(f)
-    if f.Raise then f:Raise() end
     f._baseTitle = titleText or "|cfff5a623Snuggies Alert|r"
     f._sayClicks = 0
     if type(toastOpts) == "table" then
@@ -1508,6 +1533,15 @@ function S:ShowRefreshToast(forceDemo, remainingSecs)
         if time() < (self.snoozeUntil or 0) then return end
         if (time() - (self.lastToastAt or 0)) < self.TOAST_COOLDOWN then return end
         if self:IsAutoPaused() then return end
+        -- Bug #1 fix: Never ask for a Snuggies invite while already grouped or actively resting/refreshing!
+        if IsInGroup and IsInGroup() then
+            self:HideRefreshToast()
+            return
+        end
+        if IsResting and IsResting() then
+            self:HideRefreshToast()
+            return
+        end
     end
     self.lastToastAt = time()
     self._toastKind = "refresh"
@@ -2317,24 +2351,47 @@ end
 -- ============================================================
 
 function S:EvaluatePlayerBuffs()
-    local db = self:EnsureDB()
-    local hasCampfire, stacks, rem, inBag, hasBonusXP = self:ScanUnitBuffs("player")
+    -- P0 Res-Popup Safety: auto-hide any Snuggies toast while dead or ghost
+    if UnitIsDeadOrGhost then
+        local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
+        if okDead and isDead then
+            self:HideToastIfKind(nil)
+            return
+        end
+    end
 
-    -- FU-079: Track live Well-Rested / Cozy stack point gains (0->1, 1->2, 2->3) without firing falsely on login
+    local db = self:EnsureDB()
+    local hasCampfire, stacks, rem, inBag, hasBonusXP, buffInfo = self:ScanUnitBuffs("player")
+    local hasBagBuff = (buffInfo and buffInfo.hasBagBuff) and true or false
+    local bagExp = (buffInfo and buffInfo.bagExpiration) or 0
+    local isRestingNow = (IsResting and IsResting()) and true or false
+    local isActivelyRestingAtCamp = inBag or hasCampfire or isRestingNow
+    local inAnyGroup = (IsInGroup and IsInGroup()) and true or false
+    local warnSecs = (tonumber(db.settings.refreshWarnMins) or 60) * 60
+
+    -- Bug #2 fix: Strictly gate Cozy Stack Point celebrations (0->1, 1->2, 2->3) on:
+    --   (1) Verified present Cozy/Sleeping Bag buff on "player" (hasBagBuff and stacks 1..3),
+    --   (2) Active resting / camp condition (inBag, hasCampfire, or IsResting()),
+    --   (3) Strict single-step increment (prevStacks + 1) — never bogus 0->3 after reload/zoning/aura flicker,
+    --   (4) Real refresh duration (fresh >= warnSecs OR expirationTime genuinely jumped forward > 30s — NEVER when timer is low!).
     local prevStacks = self.lastStackCount or 0
+    local prevExp = self._lastBagExp or 0
     local gainedStack = false
     if not self._stackBaselineInit then
         self._stackBaselineInit = true
         self.lastStackCount = stacks
+        self._lastBagExp = bagExp
     else
-        if stacks > prevStacks then
+        local isStrictIncrement = hasBagBuff and (stacks >= 1 and stacks <= 3) and (stacks == (prevStacks + 1))
+        local durationLooksFresh = (rem <= 0) or (rem >= warnSecs) or (bagExp > (prevExp + 30))
+        if isStrictIncrement and isActivelyRestingAtCamp and durationLooksFresh then
             self:RecordStat("refresh", 1)
             gainedStack = true
         end
         self.lastStackCount = stacks
+        self._lastBagExp = bagExp
     end
 
-    local warnSecs = (tonumber(db.settings.refreshWarnMins) or 60) * 60
     -- No refresh needed if:
     --   (1) 3/3 stacks AND Bonus XP buff is active, OR
     --   (2) 3/3 stacks AND >= 60 minutes (warnSecs) remaining (or permanent/0 duration).
@@ -2342,17 +2399,24 @@ function S:EvaluatePlayerBuffs()
     local needsRefreshByDuration = (stacks >= 3) and (not hasBonusXP) and (rem > 0 and rem < warnSecs)
     local isFullyCovered = (stacks >= 3) and (not needsRefreshByDuration)
 
+    -- Bug #1 fix: Always immediately dismiss any Ask/Refresh invite toast once grouped, inside a bag, resting, or gaining stacks!
+    if inAnyGroup or inBag or isRestingNow or gainedStack then
+        self:HideRefreshToast()
+    end
+
     -- Auto-dismiss Host Invite toast if party is now full (5/5) or player is no longer eligible to invite
     if not self:HasOpenPartySlot() then
         self:HideToastIfKind("host")
     end
 
-    -- Fire 3-Tier Cozy Stack Point Saying on real stack transitions (Point 1, Point 2, Final Point 3)
-    if gainedStack and stacks >= 1 and stacks <= 3 and db.settings.restedStackJokes ~= false and not self:IsAutoPaused() then
+    -- Fire 3-Tier Cozy Stack Point Saying ONLY on verified real resting+buff stack transitions (NEVER when timer is low!)
+    if gainedStack and hasBagBuff and isActivelyRestingAtCamp and (not needsRefreshByDuration)
+        and stacks >= 1 and stacks <= 3 and db.settings.restedStackJokes ~= false and not self:IsAutoPaused()
+    then
         if stacks == 3 then
-            self:HideToastIfKind("refresh")
+            self:HideRefreshToast()
             self.turnoverNotified = true
-            if IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) then
+            if inAnyGroup and not (IsInRaid and IsInRaid()) then
                 self._inSnuggiesParty = true
             end
         end
@@ -2363,8 +2427,8 @@ function S:EvaluatePlayerBuffs()
     end
 
     if isFullyCovered then
-        self:HideToastIfKind("refresh")
-        if db.settings.turnoverToast and not self.turnoverNotified and IsInGroup and IsInGroup() and not (UnitIsGroupLeader and UnitIsGroupLeader("player")) and not self:IsAutoPaused() then
+        self:HideRefreshToast()
+        if db.settings.turnoverToast and not self.turnoverNotified and inAnyGroup and not (UnitIsGroupLeader and UnitIsGroupLeader("player")) and not self:IsAutoPaused() then
             self.turnoverNotified = true
             self._inSnuggiesParty = true
             self:ShowLeavePartyToast(true)
@@ -2374,37 +2438,31 @@ function S:EvaluatePlayerBuffs()
         self.turnoverNotified = false
     end
 
-    -- Entering a Cozy Sleeping Bag (solo or in group) means you're already refreshing -> dismiss Ask/Refresh toast
-    if inBag then
-        self:HideToastIfKind("refresh")
+    -- In a group: NEVER pop an "Ask for Snuggies" invite-request toast (player is already invited/grouped!)
+    local inParty = inAnyGroup and not (IsInRaid and IsInRaid())
+    if inParty then
+        self:HideRefreshToast()
+        if inBag or hasCampfire then
+            self._inSnuggiesParty = true
+            if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused() then
+                self:ShowHostInviteToast(false)
+            end
+        end
+        return
     end
-
-    -- In a group and already in a sleeping bag / campfire:
-    --   * Group leader with open spots -> Host Invite toast
-    --   * Non-leader inside sleeping bag -> stay quiet (already refreshing)
-    --   * Non-leader NOT inside sleeping bag with expiring 3/3 stacks -> fall through to refresh toast!
-    local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
-    if inParty and (inBag or hasCampfire) then
-        self._inSnuggiesParty = true
-        if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused() then
-            self:ShowHostInviteToast(false)
-            return
-        end
-        if inBag or not needsRefreshByDuration then
-            return
-        end
+    if inAnyGroup or inBag or isRestingNow then
+        return
     end
 
     -- Expiring 3/3 Well-Rested buff (< refreshWarnMins, default 60m) with NO Bonus XP buff:
-    -- Warn reliably anywhere out of combat/instances (even if not right next to a Cozy Fire or if Host Mode is ON),
-    -- unless actively sitting inside a sleeping bag or own bag was just dropped.
-    if needsRefreshByDuration and not inBag and time() > (self.bagDownUntil or 0) then
+    -- Warn reliably anywhere solo out of combat/instances/resting unless own bag was just dropped.
+    if needsRefreshByDuration and time() > (self.bagDownUntil or 0) then
         self:ShowRefreshToast(false, rem)
         return
     end
 
     -- Solo / not yet in a bag group: campfire/tent detected + missing or partial (< 3) stacks
-    if hasCampfire and (stacks < 3) and not inBag and not self:IsHostActive() then
+    if hasCampfire and (stacks < 3) and not self:IsHostActive() then
         self:ShowRefreshToast(false)
     end
 end
@@ -3039,6 +3097,11 @@ end
 
 local evFrame = CreateFrame("Frame")
 evFrame:RegisterEvent("PLAYER_LOGIN")
+evFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+evFrame:RegisterEvent("PLAYER_DEAD")
+evFrame:RegisterEvent("PLAYER_UNGHOST")
+evFrame:RegisterEvent("PLAYER_ALIVE")
+evFrame:RegisterEvent("PLAYER_UPDATE_RESTING")
 evFrame:RegisterEvent("CHAT_MSG_SAY")
 evFrame:RegisterEvent("CHAT_MSG_YELL")
 evFrame:RegisterEvent("CHAT_MSG_WHISPER")
@@ -3128,14 +3191,37 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                 pcall(S.OnSleepingBagPlaced, S)
             end
         end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- Reset stack baseline on zoning/reload so aura hydration never triggers a false stack-gain joke
+        S._stackBaselineInit = false
+        if UnitIsDeadOrGhost then
+            local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
+            if okDead and isDead then
+                S:HideToastIfKind(nil)
+            end
+        end
+    elseif event == "PLAYER_DEAD" then
+        -- P0 Res-Popup Safety: immediately hide any Snuggies toast on death so StaticPopup1 is never obscured
+        S:HideToastIfKind(nil)
+        S._stackBaselineInit = false
+    elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
+        S._stackBaselineInit = false
+    elseif event == "PLAYER_UPDATE_RESTING" then
+        if IsResting and IsResting() then
+            S:HideRefreshToast()
+        end
     elseif event == "BAG_UPDATE_COOLDOWN" then
         pcall(S.CheckSleepingBagCooldown, S)
     elseif event == "GROUP_ROSTER_UPDATE" then
         local nowInGroup = (IsInGroup and IsInGroup()) and true or false
         local isRaid = (IsInRaid and IsInRaid()) and true or false
-        -- Joining a party cleanly dismisses any open Ask/Refresh toast & offers cheeky Thank-You + Smart Buff-Ask toast
+        -- Bug #1 fix: Always immediately dismiss any open Ask/Refresh invite toast while in a group
+        if nowInGroup then
+            S:HideRefreshToast()
+        end
+        -- Joining a party offers cheeky Thank-You + Smart Buff-Ask toast
         if nowInGroup and not S._wasInGroup then
-            S:HideToastIfKind("refresh")
+            S:HideRefreshToast()
             if not isRaid and not S:IsAutoPaused() then
                 local nearCamp, _, _, inBag = S:ScanUnitBuffs("player")
                 local nowTs = time()

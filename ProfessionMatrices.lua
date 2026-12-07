@@ -683,9 +683,10 @@ local function GetBestTrainerForProfession(profName, tier, faction)
         return { npc = tostring(profName) .. " Trainer", zone = (faction == "Alliance") and "Stormwind City" or "Orgrimmar", x = nil, y = nil }
     end
     local wantTier = string.lower(tostring(tier or ""))
-    -- First Aid Expert tier in WT.TRAINER_PINS points to the Book Vendor (Balai Lok'Wein / Deneb Walker);
-    -- trainer-taught Expert-skill First Aid spells (e.g. Silk Bandage) are taught by capital First Aid Trainers, not book vendors.
-    if profName == "First Aid" and wantTier == "expert" then
+    -- First Aid, Cooking, and Fishing Expert tiers in WT.TRAINER_PINS point to Book Vendors
+    -- (Balai Lok'Wein / Deneb Walker / Wulan / Shandrina / Old Man Heming); trainer-taught Expert-skill
+    -- spells (e.g. Silk Bandage, Spider Sausage) are taught by capital trainers, not book vendors.
+    if (profName == "First Aid" or profName == "Cooking" or profName == "Fishing") and wantTier == "expert" then
         wantTier = "journeyman"
     end
     if wantTier ~= "" then

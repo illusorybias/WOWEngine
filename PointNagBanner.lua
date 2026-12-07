@@ -726,8 +726,8 @@ function PNB:EnsureBanner()
     local f = CreateFrame("Frame", "WOWEnginePointNagBanner", UIParent, template)
     f:SetSize(540, 154)
     f:SetPoint("TOP", UIParent, "TOP", 0, -135)
-    f:SetFrameStrata("DIALOG")
-    f:SetFrameLevel(170)
+    f:SetFrameStrata("HIGH")
+    f:SetFrameLevel(45)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -868,6 +868,9 @@ function PNB:EnsureBanner()
 end
 
 function PNB:ShowBanner(summaryText, roastText, isPreview)
+    if (not isPreview) and NS and type(NS.ShouldYieldToDeathOrResPopup) == "function" and NS:ShouldYieldToDeathOrResPopup() then
+        return
+    end
     local f = PNB:EnsureBanner()
     f.isPreview = isPreview and true or false
     f.pointsTxt:SetText(tostring(summaryText or "Unspent Points"))
@@ -1125,6 +1128,9 @@ function PNB:DismissLegacyToast(isPreview)
 end
 
 function PNB:ShowLegacyToast(unspentCount, sourceLabel, isPreview)
+    if (not isPreview) and NS and type(NS.ShouldYieldToDeathOrResPopup) == "function" and NS:ShouldYieldToDeathOrResPopup() then
+        return false
+    end
     local count = tonumber(unspentCount) or 0
     if count <= 0 and isPreview then
         count = 1
@@ -1148,8 +1154,8 @@ function PNB:ShowLegacyToast(unspentCount, sourceLabel, isPreview)
     end
 
     f:SetAlpha(1)
-    f:SetFrameStrata("DIALOG")
-    f:SetFrameLevel(185)
+    f:SetFrameStrata("HIGH")
+    f:SetFrameLevel(46)
     local curSpec = (NS and NS.Theme and type(NS.Theme.GetCurrent) == "function") and NS.Theme:GetCurrent() or nil
     ApplyLegacyToastTheme(f, curSpec)
     PlayRaidAlertSound()

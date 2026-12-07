@@ -1391,12 +1391,18 @@ local function RenderTopTrainerAlert()
     local entry = top.entry
     local analysis = top.analysis or {}
 
+    if NS and type(NS.ShouldYieldToDeathOrResPopup) == "function" and NS:ShouldYieldToDeathOrResPopup() then
+        if f and f:IsShown() then f:Hide() end
+        return
+    end
+
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineTrainerRangeAlert", UIParent, template)
         f:SetSize(350, 118)
         f:SetPoint("TOP", UIParent, "TOP", 0, -142)
-        f:SetFrameStrata("DIALOG")
+        f:SetFrameStrata("HIGH")
+        f:SetFrameLevel(44)
         f:SetMovable(true)
         f:EnableMouse(true)
         f:RegisterForDrag("LeftButton")

@@ -2543,6 +2543,11 @@ local NEVER_DELETE_QUEST_ITEM_IDS = {
     [6948]  = true, -- Hearthstone
 }
 
+-- Useful soulbound consumable/reward items tied to quests (NEVER flag crimson DEL?; show cyan INFO instead)
+local QUEST_CONSUMABLE_INFO_IDS = {
+    [211528] = "Soulbound Consumable Reward (Cozy Sleeping Bag chain) — Restores HP/Mana & grants Rested XP. Keep to use or destroy manually if unwanted.", -- Student Fodder
+}
+
 -- Quest flag bit constants (cmangos / QuestieDB standard)
 local QFLAG_DAILY   = 4096
 local QFLAG_WEEKLY  = 32768
@@ -2898,10 +2903,37 @@ local NON_QUEST_SKIP_CLASSES = {
     [16] = true, -- Glyph
 }
 
-function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
+local function SafeGetItemSpellName(itemLink, itemID)
+    if type(GetItemSpell) == "function" then
+        local ok, spName, spID = pcall(GetItemSpell, itemLink or itemID)
+        if ok and (type(spName) == "string" and spName ~= "" or tonumber(spID)) then
+            return spName or ("Spell #" .. tostring(spID))
+        end
+    end
+    if C_Item and type(C_Item.GetItemSpell) == "function" then
+        local ok, spName, spID = pcall(C_Item.GetItemSpell, itemLink or itemID)
+        if ok and (type(spName) == "string" and spName ~= "" or tonumber(spID)) then
+            return spName or ("Spell #" .. tostring(spID))
+        end
+    end
+    return nil
+end
+
+-- Smart Post-Quest Item Triage:
+-- Returns (triageMode, doneQID, reason, infoNote) where triageMode is:
+--   "DEL"    -> Soulbound/Quest-bound leftover with no Use: effect (safe to delete manually)
+--   "AH_DEL" -> Non-soulbound / tradeable leftover quest item (e.g. Sunscale Feather — sell on AH or destroy)
+--   "INFO"   -> Useful soulbound consumable/Use: reward (e.g. Student Fodder — keep to use, never crimson DEL?)
+--   nil      -> Not flagged (active quest, incomplete, repeatable, equipable, or normal item)
+function BR:ClassifyCompletedQuestItem(bagID, slotID, itemID, itemLink)
     itemID = tonumber(itemID)
-    if not itemID or itemID <= 0 then return false, nil, "invalid_item" end
-    if NEVER_DELETE_QUEST_ITEM_IDS[itemID] then return false, nil, "protected_list" end
+    if not itemID or itemID <= 0 then return nil, nil, "invalid_item", nil end
+    if NEVER_DELETE_QUEST_ITEM_IDS[itemID] then return nil, nil, "protected_list", nil end
+
+    -- Known useful quest consumable rewards (e.g. Student Fodder 211528) always get cyan INFO, never DEL?
+    if QUEST_CONSUMABLE_INFO_IDS[itemID] then
+        return "INFO", nil, "quest_consumable_reward", QUEST_CONSUMABLE_INFO_IDS[itemID]
+    end
 
     local questClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
     local meta = questMetaCache[itemID]
@@ -2915,6 +2947,8 @@ function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
             isEquipable = isEquip,
             isQuestClass = (instClassID == questClassID) or (instType == "Quest"),
             bindType = nil,
+            sellPrice = nil,
+            useSpell = nil,
             bindResolved = false,
         }
         if questMetaCacheSize >= QUEST_META_CACHE_MAX then
@@ -2927,7 +2961,7 @@ function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
 
     -- Never flag equipable gear, bags, or worn quest items (O(1) fast-reject before container/QuestieDB calls)
     if meta.isEquipable then
-        return false, nil, "equipable"
+        return nil, nil, "equipable", nil
     end
 
     local instClassID = meta.instClassID
@@ -2935,17 +2969,21 @@ function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
 
     -- O(1) fast-reject for non-quest standard classes (Consumables, Weapons, Armor, Trade Goods, Recipes, Bags, Keys)
     if not isQuestClass and instClassID and NON_QUEST_SKIP_CLASSES[instClassID] then
-        return false, nil, "not_quest_item"
+        return nil, nil, "not_quest_item", nil
     end
 
     if not meta.bindResolved then
-        local _, _, _, _, _, _, _, _, _, _, _, _, _, fetchedBind = C.GetItemInfo(itemLink or itemID)
+        local _, _, _, _, _, _, _, _, _, _, fetchedSell, _, _, fetchedBind = C.GetItemInfo(itemLink or itemID)
         if fetchedBind ~= nil then
             meta.bindType = tonumber(fetchedBind)
+            meta.sellPrice = tonumber(fetchedSell) or 0
+            meta.useSpell = SafeGetItemSpellName(itemLink, itemID) or false
             meta.bindResolved = true
         end
     end
     local bindType = meta.bindType
+    local sellPrice = tonumber(meta.sellPrice) or 0
+    local useSpell = (meta.useSpell ~= false) and meta.useSpell or nil
 
     local isQuestItem, containerQuestID, isActive = false, nil, false
     local isBound = nil
@@ -2968,33 +3006,29 @@ function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
     if startQuestID and startQuestID <= 0 then startQuestID = nil end
 
     -- Must be a Quest-class item, flagged by container API, bindType 4 (LE_ITEM_BIND_QUEST),
-    -- OR a non-equipable bound quest-starter item (startQuest > 0 in QuestieDB).
+    -- OR a non-equipable quest-starter item (startQuest > 0 in QuestieDB).
     local isQuestCandidate = isQuestClass or isQuestItem or (containerQuestID and containerQuestID > 0) or (bindType == 4)
     if not isQuestCandidate then
         local nonUsableClass = (instClassID == nil) or (instClassID == 15) or (instClassID == 12) -- Miscellaneous or Quest
         if startQuestID and nonUsableClass then
             isQuestCandidate = true
         else
-            return false, nil, "not_quest_item"
+            return nil, nil, "not_quest_item", nil
         end
     end
 
     if isActive then
-        return false, nil, "container_active"
+        return nil, nil, "container_active", nil
     end
 
-    -- Never flag genuinely unbound tradeable items (e.g. Small Furry Paw 5134: isBound=false, bindType=0).
-    -- Note: In Classic/Forever, untradeable "Quest Item"s have bindType == 4 (LE_ITEM_BIND_QUEST) even if
-    -- GetContainerItemInfo reports isBound == false; bindType == 1 is BoP.
+    -- Determine whether item is soulbound/quest-bound vs tradeable on AH (e.g. Sunscale Feather 5165: bindType=0, isBound=false)
     local isEffectivelyBound = (isBound == true) or (bindType == 4) or (bindType == 1)
-    if isBound == false and not isEffectivelyBound then
-        return false, nil, "unbound_tradeable"
-    end
+    local isTradeable = (not isEffectivelyBound) and (isBound == false or bindType == 0)
 
     local cache = RefreshActiveQuestCache(false)
     local itemName = itemLink and C.ExtractItemName(itemLink) or nil
     if itemName and IsItemNameInActiveObjectives(itemName, cache) then
-        return false, nil, "active_objective_match"
+        return nil, nil, "active_objective_match", nil
     end
 
     -- Collect all authoritative quest IDs linked to this item
@@ -3024,18 +3058,17 @@ function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
     end
 
     if #qids == 0 then
-        return false, nil, hasQuestie and "no_linked_quests" or "no_questie_db"
+        return nil, nil, hasQuestie and "no_linked_quests" or "no_questie_db", nil
     end
 
     -- Safety Pass 1: Block immediately if ANY linked quest is active in the player's quest log
     for _, q in ipairs(qids) do
         if cache.ids[q] then
-            return false, nil, "active_quest:" .. tostring(q)
+            return nil, nil, "active_quest:" .. tostring(q), nil
         end
     end
 
     -- Safety Pass 2: Filter to quests applicable to this character's faction/race/class
-    -- (Prevents Horde/Alliance dual-quest items from failing just because the opposite-faction quest isn't completed)
     local applicableQids = {}
     for _, q in ipairs(qids) do
         if (containerQuestID and q == containerQuestID) or IsQuestApplicableToPlayer(q, qdb, qplayer, questDB, lib) then
@@ -3043,7 +3076,7 @@ function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
         end
     end
     if #applicableQids == 0 then
-        return false, nil, "no_applicable_quests"
+        return nil, nil, "no_applicable_quests", nil
     end
 
     -- Safety Pass 3: Block if ANY applicable quest is repeatable, daily, weekly, or monthly
@@ -3051,7 +3084,7 @@ function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
     local uncompletedQids = {}
     for _, q in ipairs(applicableQids) do
         if hasQuestie and IsQuestRepeatableOrPeriodic(q, qdb, questDB) then
-            return false, nil, "repeatable_quest:" .. tostring(q)
+            return nil, nil, "repeatable_quest:" .. tostring(q), nil
         end
         if SafeIsQuestCompleted(q) then
             table.insert(completedQids, q)
@@ -3061,7 +3094,7 @@ function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
     end
 
     if #completedQids == 0 then
-        return false, nil, "not_completed:" .. tostring(applicableQids[1])
+        return nil, nil, "not_completed:" .. tostring(applicableQids[1]), nil
     end
 
     -- Safety Pass 4: Every remaining uncompleted applicable quest must be mutually exclusive with a completed quest
@@ -3076,14 +3109,190 @@ function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
             end
         end
         if not excluded then
-            return false, nil, "other_quest_incomplete:" .. tostring(uq)
+            return nil, nil, "other_quest_incomplete:" .. tostring(uq), nil
         end
     end
 
-    return true, completedQids[1], "completed_quest:" .. tostring(completedQids[1])
+    -- Triage Outcome:
+    -- 1. Usable / Consumable Use: spell (not a simple quest-starter scroll) -> cyan INFO (never crimson DEL?)
+    if useSpell and (not startQuestID) then
+        local note = string.format("Completed Quest Item with Use effect (%s) — Keep to use or destroy manually if unwanted.", tostring(useSpell))
+        return "INFO", completedQids[1], "usable_quest_item:" .. tostring(completedQids[1]), note
+    end
+
+    -- 2. Non-soulbound / AH-tradeable leftover quest item (e.g. Sunscale Feather 5165) -> gold/amber AH/DEL
+    if isTradeable then
+        local note = (sellPrice <= 0)
+            and "Quest complete — cannot vendor, but tradeable on Auction House or safe to destroy manually."
+            or "Quest complete — tradeable on Auction House, vendorable, or safe to destroy manually."
+        return "AH_DEL", completedQids[1], "tradeable_completed_quest:" .. tostring(completedQids[1]), note
+    end
+
+    -- 3. Pure Soulbound / Quest-bound leftover -> crimson DEL?
+    return "DEL", completedQids[1], "completed_quest:" .. tostring(completedQids[1]), "Quest complete — Soulbound leftover safe to destroy manually."
 end
 
-function BR:RunCompletedQuestDelCheck()
+-- Backwards-compatible helper: returns true ONLY for pure soulbound trash ("DEL")
+function BR:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, itemLink)
+    local mode, doneQID, reason = self:ClassifyCompletedQuestItem(bagID, slotID, itemID, itemLink)
+    return (mode == "DEL"), doneQID, reason
+end
+
+function BR:ShowQuestTriagePopup(entries)
+    entries = type(entries) == "table" and entries or {}
+    if not BR.questTriageFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEngineQuestTriageFrame", UIParent, template)
+        f:SetSize(492, 336)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+        f:SetFrameStrata("HIGH")
+        f:SetFrameLevel(52)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineQuestTriageFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(26)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -2, -2)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 12, -9)
+        title:SetText("|cff00aeffWOWEngine|r |cfff5a623Completed Quest Item Triage (/he delcheck)|r")
+
+        ApplyBagMatrixBackdrop(f)
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", 12, -36)
+        sub:SetPoint("TOPRIGHT", -12, -36)
+        sub:SetJustifyH("LEFT")
+        sub:SetText("|cffff6666DEL?|r = Soulbound junk  •  |cffffc833AH/DEL|r = Tradeable on AH (no vendor)  •  |cff55d6ffINFO|r = Consumable/Use reward")
+        f.sub = sub
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineQuestTriageScroll", f, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", 12, -56)
+        scroll:SetPoint("BOTTOMRIGHT", -32, 42)
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(442, 240)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        local emptyFS = child:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        emptyFS:SetPoint("TOPLEFT", 6, -12)
+        emptyFS:SetWidth(430)
+        emptyFS:SetJustifyH("LEFT")
+        emptyFS:SetText("|cff00ff88No leftover completed-quest items or quest consumables flagged in your bags!|r")
+        f.emptyFS = emptyFS
+
+        local refreshBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        refreshBtn:SetSize(110, 22)
+        refreshBtn:SetPoint("BOTTOMLEFT", 12, 12)
+        refreshBtn:SetText("Re-Scan Bags")
+        refreshBtn:SetScript("OnClick", function()
+            BR:RunCompletedQuestDelCheck(false)
+        end)
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(84, 22)
+        closeFoot:SetPoint("BOTTOMRIGHT", -12, 12)
+        closeFoot:SetText("Close")
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        local footNote = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        footNote:SetPoint("LEFT", refreshBtn, "RIGHT", 8, 0)
+        footNote:SetPoint("RIGHT", closeFoot, "LEFT", -8, 0)
+        footNote:SetJustifyH("CENTER")
+        footNote:SetText("|cffaaaaaaHover any row for Blizzard tooltip • 100% manual action|r")
+
+        BR.questTriageFrame = f
+    end
+
+    local f = BR.questTriageFrame
+    for _, r in ipairs(f.rows) do r:Hide() end
+
+    if #entries == 0 then
+        f.emptyFS:Show()
+        f.scrollChild:SetHeight(60)
+    else
+        f.emptyFS:Hide()
+        local rowH = 42
+        for idx, e in ipairs(entries) do
+            local row = f.rows[idx]
+            if not row then
+                row = CreateFrame("Button", nil, f.scrollChild)
+                row:SetSize(440, rowH - 2)
+                local bg = row:CreateTexture(nil, "BACKGROUND")
+                bg:SetAllPoints(row)
+                row.bg = bg
+
+                local badgeFS = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                badgeFS:SetPoint("TOPLEFT", 6, -5)
+                badgeFS:SetWidth(54)
+                badgeFS:SetJustifyH("LEFT")
+                row.badgeFS = badgeFS
+
+                local nameFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                nameFS:SetPoint("TOPLEFT", 62, -5)
+                nameFS:SetPoint("TOPRIGHT", -6, -5)
+                nameFS:SetJustifyH("LEFT")
+                row.nameFS = nameFS
+
+                local noteFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                noteFS:SetPoint("TOPLEFT", 62, -20)
+                noteFS:SetPoint("TOPRIGHT", -6, -20)
+                noteFS:SetJustifyH("LEFT")
+                row.noteFS = noteFS
+
+                row:SetScript("OnEnter", function(self)
+                    if C and type(C.ShowBlizzardItemTooltip) == "function" then
+                        C.ShowBlizzardItemTooltip(self, self._itemLink or self._itemID, "ANCHOR_RIGHT")
+                    end
+                end)
+                row:SetScript("OnLeave", function()
+                    if GameTooltip then GameTooltip:Hide() end
+                end)
+                f.rows[idx] = row
+            end
+            row:SetPoint("TOPLEFT", f.scrollChild, "TOPLEFT", 0, -((idx - 1) * rowH))
+            row._itemID = e.itemID
+            row._itemLink = e.link
+            if row.bg and row.bg.SetColorTexture then
+                if idx % 2 == 0 then
+                    row.bg:SetColorTexture(0.08, 0.14, 0.25, 0.55)
+                else
+                    row.bg:SetColorTexture(0.05, 0.10, 0.19, 0.55)
+                end
+            end
+            local tagTxt = (e.mode == "DEL" and "|cffff6666[DEL?]|r")
+                or (e.mode == "AH_DEL" and "|cffffc833[AH/DEL]|r")
+                or "|cff55d6ff[INFO]|r"
+            row.badgeFS:SetText(tagTxt)
+            local qPart = e.doneQID and (" |cffaaaaaa(Q#" .. tostring(e.doneQID) .. ")|r") or ""
+            row.nameFS:SetText(tostring(e.link or ("Item #" .. tostring(e.itemID))) .. qPart)
+            row.noteFS:SetText("|cffcccccc" .. tostring(e.infoNote or "") .. "|r")
+            row:Show()
+        end
+        f.scrollChild:SetHeight(math.max(220, #entries * rowH + 8))
+    end
+
+    f:Show()
+    f:Raise()
+end
+
+function BR:RunCompletedQuestDelCheck(chatOnly)
     RefreshActiveQuestCache(true)
     local qdb, qplayer, itemDB, questDB, _, bridgeSource = ResolveQuestieBridge()
     local bagsToScan = { 0, 1, 2, 3, 4 }
@@ -3101,9 +3310,10 @@ function BR:RunCompletedQuestDelCheck()
 
     local questClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
     local inspected = 0
-    local flagged = 0
+    local delCount, ahCount, infoCount = 0, 0, 0
+    local triageEntries = {}
 
-    NS:Print("=== WOWEngine FU-058 Completed Quest DEL? Diagnostic ===")
+    NS:Print("=== WOWEngine Smart Post-Quest Item Triage (/he delcheck) ===")
     NS:Print("Questie Bridge: |cff00aeff" .. tostring(bridgeSource) .. "|r | QPlayer: " .. tostring(qplayer ~= nil) .. " | Bank Open: " .. tostring(BankFrame and BankFrame.IsShown and BankFrame:IsShown() or false))
 
     for _, bagID in ipairs(bagsToScan) do
@@ -3119,10 +3329,11 @@ function BR:RunCompletedQuestDelCheck()
                     local _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = C.GetItemInfo(link)
                     local qStart = (qdb or itemDB) and tonumber(QueryQuestieItemField(itemID, "startQuest", qdb, itemDB)) or nil
                     local qRel = (qdb or itemDB) and QueryQuestieItemField(itemID, "relatedQuests", qdb, itemDB) or nil
+                    local isKnownInfo = (QUEST_CONSUMABLE_INFO_IDS[itemID] ~= nil)
 
-                    if isQClass or isQItem or (cQID and cQID > 0) or tonumber(bindType) == 4 or (qStart and qStart > 0) then
+                    if isKnownInfo or isQClass or isQItem or (cQID and cQID > 0) or tonumber(bindType) == 4 or (qStart and qStart > 0) then
                         inspected = inspected + 1
-                        local safeDel, doneQID, reason = self:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, link)
+                        local mode, doneQID, reason, infoNote = self:ClassifyCompletedQuestItem(bagID, slotID, itemID, link)
                         local isBound = nil
                         if C_Container and type(C_Container.GetContainerItemInfo) == "function" then
                             local okI, info = pcall(C_Container.GetContainerItemInfo, bagID, slotID)
@@ -3135,8 +3346,22 @@ function BR:RunCompletedQuestDelCheck()
                                 table.insert(qList, tostring(rq) .. (SafeIsQuestCompleted(rq) and "(done)" or ""))
                             end
                         end
-                        local statusTxt = safeDel and ("|cffff5555DEL? (Q#" .. tostring(doneQID) .. ")|r") or ("|cffaaaaaaSKIP (" .. tostring(reason) .. ")|r")
-                        if safeDel then flagged = flagged + 1 end
+                        local statusTxt
+                        if mode == "DEL" then
+                            delCount = delCount + 1
+                            statusTxt = "|cffff5555DEL? (Q#" .. tostring(doneQID) .. ")|r"
+                            table.insert(triageEntries, { mode = mode, itemID = itemID, link = link, doneQID = doneQID, infoNote = infoNote })
+                        elseif mode == "AH_DEL" then
+                            ahCount = ahCount + 1
+                            statusTxt = "|cffffc833AH/DEL (Q#" .. tostring(doneQID) .. " — Tradeable)|r"
+                            table.insert(triageEntries, { mode = mode, itemID = itemID, link = link, doneQID = doneQID, infoNote = infoNote })
+                        elseif mode == "INFO" then
+                            infoCount = infoCount + 1
+                            statusTxt = "|cff55d6ffINFO (Consumable / Use Reward)|r"
+                            table.insert(triageEntries, { mode = mode, itemID = itemID, link = link, doneQID = doneQID, infoNote = infoNote })
+                        else
+                            statusTxt = "|cffaaaaaaSKIP (" .. tostring(reason) .. ")|r"
+                        end
                         NS:Print(string.format("  [%d:%d] %s (id:%d) cQID=%s qDB=[%s] bound=%s bind=%s -> %s",
                             bagID, slotID, link, itemID,
                             tostring(cQID or "-"),
@@ -3149,7 +3374,31 @@ function BR:RunCompletedQuestDelCheck()
     end
 
     pcall(self.RefreshBagBiSOverlays, self)
-    NS:Print(string.format("Summary: |cffff5555%d flagged DEL?|r out of %d quest-linked item(s). Overlays refreshed.", flagged, inspected))
+    NS:Print(string.format("Summary: |cffff5555%d DEL?|r | |cffffc833%d AH/DEL|r | |cff55d6ff%d INFO|r (out of %d quest-linked item(s)). Overlays refreshed.",
+        delCount, ahCount, infoCount, inspected))
+    if not chatOnly then
+        pcall(self.ShowQuestTriagePopup, self, triageEntries)
+    end
+end
+
+local function ApplyQuestDelBadgeMode(badge, mode)
+    if not badge then return end
+    if mode == "AH_DEL" then
+        badge:SetSize(36, 12)
+        if badge.border and badge.border.SetColorTexture then badge.border:SetColorTexture(1.0, 0.78, 0.20, 0.98) end
+        if badge.bg and badge.bg.SetColorTexture then badge.bg:SetColorTexture(0.26, 0.17, 0.02, 0.94) end
+        if badge.txt then badge.txt:SetText("|cffffc833AH/DEL|r") end
+    elseif mode == "INFO" then
+        badge:SetSize(28, 12)
+        if badge.border and badge.border.SetColorTexture then badge.border:SetColorTexture(0.32, 0.84, 1.0, 0.96) end
+        if badge.bg and badge.bg.SetColorTexture then badge.bg:SetColorTexture(0.04, 0.16, 0.28, 0.94) end
+        if badge.txt then badge.txt:SetText("|cff55d6ffINFO|r") end
+    else
+        badge:SetSize(28, 12)
+        if badge.border and badge.border.SetColorTexture then badge.border:SetColorTexture(0.95, 0.26, 0.26, 0.95) end
+        if badge.bg and badge.bg.SetColorTexture then badge.bg:SetColorTexture(0.24, 0.04, 0.04, 0.92) end
+        if badge.txt then badge.txt:SetText("|cffff6666DEL?|r") end
+    end
 end
 
 local function GetOrCreateQuestDelBadge(btn)
@@ -3225,12 +3474,13 @@ function BR:UpdateBagButtonBiSOverlay(btn, fallbackBagID)
         btn._wowEngineBiSBadge:Hide()
     end
 
-    -- 2. Completed Quest Item Safe-to-Delete badge (bottom-left)
-    local safeDel = self:IsCompletedQuestItemSafeToDelete(bagID, slotID, itemID, link)
-    if safeDel then
+    -- 2. Smart Post-Quest Item Triage badge (bottom-left: DEL? / AH/DEL / INFO)
+    local triageMode = self:ClassifyCompletedQuestItem(bagID, slotID, itemID, link)
+    if triageMode then
         local delBadge = GetOrCreateQuestDelBadge(btn)
         if delBadge then
             delBadge:SetFrameLevel((btn.GetFrameLevel and btn:GetFrameLevel() or 10) + 12)
+            ApplyQuestDelBadgeMode(delBadge, triageMode)
             delBadge:Show()
         end
     elseif btn._wowEngineQuestDelBadge then
@@ -3420,13 +3670,36 @@ local function AppendBiSTooltipCue(tooltip, forcedItemID, forcedItemName, forced
                 end
             end
         end
-        local safeDel, doneQID = BR:IsCompletedQuestItemSafeToDelete(oBag, oSlot, itemID, itemLink)
-        if safeDel then
+        local triageMode, doneQID, _, infoNote = BR:ClassifyCompletedQuestItem(oBag, oSlot, itemID, itemLink)
+        if triageMode == "DEL" then
             local qSuffix = doneQID and (" (Quest #" .. tostring(doneQID) .. ")") or ""
             tooltip:AddLine(
                 "|cffff5555WOWEngine: Completed Quest Item — Safe to Delete|r |cffaaaaaa" .. qSuffix .. " (Manual deletion only)|r",
                 1.0, 0.35, 0.35, true
             )
+            if type(tooltip.Show) == "function" then
+                pcall(tooltip.Show, tooltip)
+            end
+        elseif triageMode == "AH_DEL" then
+            local qSuffix = doneQID and (" (Quest #" .. tostring(doneQID) .. ")") or ""
+            tooltip:AddLine(
+                "|cffffc833WOWEngine: Completed Quest Item — AH / Safe to Delete|r |cffaaaaaa" .. qSuffix .. "|r",
+                1.0, 0.78, 0.20, true
+            )
+            if infoNote then
+                tooltip:AddLine("|cffdddddd" .. tostring(infoNote) .. "|r", 0.9, 0.9, 0.9, true)
+            end
+            if type(tooltip.Show) == "function" then
+                pcall(tooltip.Show, tooltip)
+            end
+        elseif triageMode == "INFO" then
+            tooltip:AddLine(
+                "|cff55d6ffWOWEngine: Completed Quest Item — Consumable / Use Reward|r",
+                0.35, 0.85, 1.0, true
+            )
+            if infoNote then
+                tooltip:AddLine("|cffdddddd" .. tostring(infoNote) .. "|r", 0.9, 0.9, 0.9, true)
+            end
             if type(tooltip.Show) == "function" then
                 pcall(tooltip.Show, tooltip)
             end
