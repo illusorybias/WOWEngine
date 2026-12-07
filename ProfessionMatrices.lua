@@ -224,9 +224,13 @@ PM.QUEST_RECIPES = {
     { name = "Recipe: Shen'dar Spiced Skewers", prof = "Cooking", reqSkill = 50, faction = "Neutral", npc = "Raan Wildwind", questName = "Camping 101: Cooking", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Shen'dar Village Quest" },
     { name = "Recipe: Riverglades Field Broth", prof = "Cooking", reqSkill = 150, faction = "Neutral", npc = "Riverglades Camp Cook", questName = "Provisions of the Riverglades", zone = "Riverglades", x = 48.2, y = 52.6, note = "WoW Forever Custom Quest" },
 
-    -- First Aid Artisan Triage Quests (Faction Separated)
-    { name = "Artisan First Aid — Heavy Runecloth Bandage (Triage)", prof = "First Aid", reqSkill = 225, faction = "Alliance", spellID = 18630, questID = 6624, npc = "Doctor Gustaf VanHowzen", questName = "Triage (Theramore)", zone = "Dustwallow Marsh", x = 67.8, y = 49.0, note = "Unlocks Artisan First Aid (225-300)" },
-    { name = "Artisan First Aid — Heavy Runecloth Bandage (Triage)", prof = "First Aid", reqSkill = 225, faction = "Horde", spellID = 18630, questID = 6622, npc = "Doctor Gregory Victor", questName = "Triage (Hammerfall)", zone = "Arathi Highlands", x = 73.4, y = 36.8, note = "Unlocks Artisan First Aid (225-300)" },
+    -- First Aid Quests (Faction Separated + Verified WoW: Forever 1.60.1 Quests)
+    { name = "Artisan First Aid (Triage)", prof = "First Aid", reqSkill = 225, unlockCap = 300, faction = "Alliance", spellID = 10846, questID = 6624, npc = "Doctor Gustaf VanHowzen", questName = "Triage (Theramore)", zone = "Dustwallow Marsh", x = 67.8, y = 49.0, note = "Req Lv 35 & 225 First Aid — Unlocks Artisan First Aid (225-300)" },
+    { name = "Artisan First Aid (Triage)", prof = "First Aid", reqSkill = 225, unlockCap = 300, faction = "Horde", spellID = 10846, questID = 6622, npc = "Doctor Gregory Victor", questName = "Triage (Hammerfall)", zone = "Arathi Highlands", x = 73.4, y = 36.8, note = "Req Lv 35 & 225 First Aid — Unlocks Artisan First Aid (225-300)" },
+    { name = "First Aid Kit", prof = "First Aid", reqSkill = 20, faction = "Alliance", spellID = 1307244, questID = 97919, npc = "Raan Wildwind", questName = "Camping 101: First Aid", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Quest (Alliance 97919 / Zephras 97965)" },
+    { name = "First Aid Kit", prof = "First Aid", reqSkill = 20, faction = "Horde", spellID = 1307244, questID = nil, npc = "Raan Wildwind", questName = "Camping 101: First Aid", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Quest (Zephras 97965)" },
+    { name = "Manual: Powerful Poultice", prof = "First Aid", reqSkill = 280, faction = "Neutral", itemID = 255731, spellID = 1259345, questID = nil, npc = "Elder Bramblesnap", questName = "Transmuted Tincture", zone = "Azshara", x = 41.7, y = 19.5, note = "WoW Forever First Aid Quest" },
+    { name = "Manual: Major Healing Potion", prof = "First Aid", reqSkill = 275, faction = "Horde", itemID = 255729, spellID = 1244436, questID = 96622, npc = "Ortak Lomgok", questName = "A Rest Without Pain", zone = "Mount Hyjal", x = 12.9, y = 52.9, note = "WoW Forever Horde Quest (also sold by Neutral rare vendor Pexmit)" },
 
     -- Alchemy Quests & Discoveries
     { name = "Recipe: Elixir of Frost Power", prof = "Alchemy", reqSkill = 190, faction = "Neutral", itemID = 17709, spellID = 21923, npc = "Smokeywood Pastures", questName = "Feast of Winter Veil Quest", zone = "Ironforge", x = 33.4, y = 67.2 },
@@ -306,19 +310,21 @@ PM.TRAINER_RECIPES = {
     { name = "Mithril Frag Bomb", prof = "Engineering", reqSkill = 215, spellID = 12615, tier = "Expert" },
     { name = "Thorium Grenade", prof = "Engineering", reqSkill = 260, spellID = 19799, tier = "Artisan" },
 
-    -- First Aid (includes WoW: Forever Healing Potions Minor through Major)
+    -- First Aid (Verified WoW: Forever 1.60.1 Trainer & Triage Doctor recipes)
     { name = "Linen Bandage", prof = "First Aid", reqSkill = 1, spellID = 3275, tier = "Apprentice" },
-    { name = "Minor Healing Potion", prof = "First Aid", reqSkill = 1, spellID = 2329, tier = "Apprentice" },
+    { name = "Minor Healing Potion", prof = "First Aid", reqSkill = 1, spellID = 1244431, tier = "Apprentice" },
     { name = "Heavy Linen Bandage", prof = "First Aid", reqSkill = 40, spellID = 3276, tier = "Apprentice" },
-    { name = "Lesser Healing Potion", prof = "First Aid", reqSkill = 55, spellID = 2330, tier = "Journeyman" },
+    { name = "Lesser Healing Potion", prof = "First Aid", reqSkill = 55, spellID = 1244432, tier = "Journeyman" },
+    { name = "Anti-Venom", prof = "First Aid", reqSkill = 80, spellID = 7934, tier = "Journeyman" },
     { name = "Wool Bandage", prof = "First Aid", reqSkill = 80, spellID = 3277, tier = "Journeyman" },
-    { name = "Healing Potion", prof = "First Aid", reqSkill = 110, spellID = 3447, tier = "Journeyman" },
+    { name = "Simple Poultice", prof = "First Aid", reqSkill = 90, spellID = 1259342, tier = "Journeyman" },
+    { name = "Healing Potion", prof = "First Aid", reqSkill = 110, spellID = 1244433, tier = "Journeyman" },
     { name = "Heavy Wool Bandage", prof = "First Aid", reqSkill = 115, spellID = 3278, tier = "Journeyman" },
+    { name = "Woolen Tourniquet", prof = "First Aid", reqSkill = 120, spellID = 1259347, tier = "Journeyman" },
     { name = "Silk Bandage", prof = "First Aid", reqSkill = 150, spellID = 7928, tier = "Expert" },
-    { name = "Greater Healing Potion", prof = "First Aid", reqSkill = 155, spellID = 7181, tier = "Expert" },
-    { name = "Superior Healing Potion", prof = "First Aid", reqSkill = 215, spellID = 11467, tier = "Expert" },
+    { name = "Heavy Mageweave Bandage", prof = "First Aid", reqSkill = 240, spellID = 10841, tier = "Artisan" },
     { name = "Runecloth Bandage", prof = "First Aid", reqSkill = 260, spellID = 18629, tier = "Artisan" },
-    { name = "Major Healing Potion", prof = "First Aid", reqSkill = 275, spellID = 17556, tier = "Artisan" },
+    { name = "Heavy Runecloth Bandage", prof = "First Aid", reqSkill = 290, spellID = 18630, tier = "Artisan" },
 
     -- Leatherworking
     { name = "Light Armor Kit", prof = "Leatherworking", reqSkill = 1, spellID = 2152, tier = "Apprentice" },
@@ -404,9 +410,10 @@ PM.REPUTATION_RECIPES = {
     { name = "Formula: Enchant Weapon - Agility", prof = "Enchanting", reqSkill = 290, faction = "Neutral", itemID = 19445, spellID = 23800, repFaction = "Timbermaw Hold", repStanding = "Honored", cost = "3g", npc = "Meilosh", zone = "Felwood", x = 65.7, y = 2.9 },
 
     -- Argent Dawn (Eastern Plaguelands — Light's Hope Chapel)
-    { name = "Recipe: Transmute Air to Fire", prof = "Alchemy", reqSkill = 275, faction = "Neutral", itemID = 13482, spellID = 17559, repFaction = "Argent Dawn", repStanding = "Honored", cost = "2g", npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 75.8, y = 53.8 },
-    { name = "Formula: Enchant Bracer - Mana Regeneration", prof = "Enchanting", reqSkill = 290, faction = "Neutral", itemID = 19446, spellID = 23801, repFaction = "Argent Dawn", repStanding = "Revered", cost = "4g", npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 75.8, y = 53.8 },
-    { name = "Pattern: Argent Boots", prof = "Tailoring", reqSkill = 290, faction = "Neutral", itemID = 19216, spellID = 23663, repFaction = "Argent Dawn", repStanding = "Honored", cost = "3g", npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 75.8, y = 53.8 },
+    { name = "Recipe: Transmute Air to Fire", prof = "Alchemy", reqSkill = 275, faction = "Neutral", itemID = 13482, spellID = 17559, repFaction = "Argent Dawn", repStanding = "Honored", cost = "2g", npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 81.5, y = 59.2 },
+    { name = "Formula: Enchant Bracer - Mana Regeneration", prof = "Enchanting", reqSkill = 290, faction = "Neutral", itemID = 19446, spellID = 23801, repFaction = "Argent Dawn", repStanding = "Revered", cost = "4g", npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 81.5, y = 59.2 },
+    { name = "Pattern: Argent Boots", prof = "Tailoring", reqSkill = 290, faction = "Neutral", itemID = 19216, spellID = 23663, repFaction = "Argent Dawn", repStanding = "Honored", cost = "3g", npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 81.5, y = 59.2 },
+    { name = "Formula: Powerful Anti-Venom", prof = "First Aid", reqSkill = 300, faction = "Neutral", itemID = 19442, spellID = 23787, bop = true, repFaction = "Argent Dawn", repStanding = "Honored", cost = "10g", npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 81.5, y = 59.2 },
 
     -- Cenarion Circle (Silithus — Cenarion Hold)
     { name = "Pattern: Sylvan Mantle", prof = "Tailoring", reqSkill = 300, faction = "Neutral", itemID = 22773, spellID = 28208, repFaction = "Cenarion Circle", repStanding = "Friendly", cost = "4g", npc = "Mishta", zone = "Silithus", x = 49.8, y = 37.0 },
@@ -417,24 +424,16 @@ PM.REPUTATION_RECIPES = {
 -- 5. Shared Profession Book & Manual Recipes (ERR-013 / FU-014 — Verified WoW: Forever 1.60.1 Single Source of Truth)
 -- Consumed by both "WOWEngine Profession Book & Manual Recipes" and "Master Profession Completionism Matrix".
 NS.PROFESSION_BOOK_RECIPES = {
-    -- First Aid Books & Manuals (including WoW: Forever 1.60.1 First Aid Healing Potion Manuals)
-    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npcID = 13476, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, note = "Unlocks Expert First Aid (125-225)" },
-    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, unlockCap = 225, faction = "Alliance", itemID = 16084, spellID = 7924, originType = "vendor", bop = false, npcID = 2805, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Unlocks Expert First Aid (125-225)" },
+    -- First Aid Books & Manuals (Verified WoW: Forever 1.60.1 — vendor books & world drop manual only; trainer-taught Healing Potions live in PM.TRAINER_RECIPES)
+    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16084, spellID = 19903, originType = "vendor", bop = false, npcID = 13476, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, note = "Unlocks Expert First Aid (125-225)" },
+    { name = "Expert First Aid - Under Wraps", prof = "First Aid", reqSkill = 125, unlockCap = 225, faction = "Alliance", itemID = 16084, spellID = 19903, originType = "vendor", bop = false, npcID = 2805, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Unlocks Expert First Aid (125-225)" },
     { name = "Manual: Heavy Silk Bandage", prof = "First Aid", reqSkill = 180, faction = "Horde", itemID = 16112, spellID = 7929, originType = "vendor", bop = false, npcID = 13476, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, note = "Vendor Manual (1g)" },
     { name = "Manual: Heavy Silk Bandage", prof = "First Aid", reqSkill = 180, faction = "Alliance", itemID = 16112, spellID = 7929, originType = "vendor", bop = false, npcID = 2805, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Vendor Manual (1g)" },
     { name = "Manual: Mageweave Bandage", prof = "First Aid", reqSkill = 210, faction = "Horde", itemID = 16113, spellID = 10840, originType = "vendor", bop = false, npcID = 13476, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, note = "Vendor Manual (1g 50s)" },
     { name = "Manual: Mageweave Bandage", prof = "First Aid", reqSkill = 210, faction = "Alliance", itemID = 16113, spellID = 10840, originType = "vendor", bop = false, npcID = 2805, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "Vendor Manual (1g 50s)" },
-    { name = "Manual: Strong Anti-Venom", prof = "First Aid", reqSkill = 300, faction = "Neutral", itemID = 19442, spellID = 23787, originType = "vendor", bop = true, npcID = 10856, npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", x = 75.8, y = 53.8, note = "Argent Dawn (Honored)" },
-    { name = "Manual: Strong Anti-Venom (World Drop)", prof = "First Aid", reqSkill = 130, faction = "Neutral", itemID = 6454, spellID = 7935, originType = "drop", bop = false, npc = "Lvl 25-40 Mobs — Hillsbrad, STV, Arathi / Chests", zone = "Hillsbrad Foothills", x = 50.0, y = 50.0, note = "World Drop First Aid Manual" },
-    { name = "Manual: Minor Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 1, faction = "Horde", spellID = 2329, originType = "vendor", bop = false, npc = "Arnok", zone = "Orgrimmar", subzone = "Valley of Spirits", x = 34.1, y = 84.4, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Minor Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 1, faction = "Alliance", spellID = 2329, originType = "vendor", bop = false, npc = "Shaina Fuller", zone = "Stormwind", subzone = "Cathedral Square", x = 43.0, y = 26.2, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Lesser Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 55, faction = "Horde", spellID = 2330, originType = "vendor", bop = false, npc = "Arnok", zone = "Orgrimmar", subzone = "Valley of Spirits", x = 34.1, y = 84.4, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Lesser Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 55, faction = "Alliance", spellID = 2330, originType = "vendor", bop = false, npc = "Shaina Fuller", zone = "Stormwind", subzone = "Cathedral Square", x = 43.0, y = 26.2, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Greater Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 155, faction = "Horde", spellID = 7181, originType = "vendor", bop = false, npcID = 13476, npc = "Balai Lok'Wein", zone = "Dustwallow Marsh", subzone = "Brackenwall Village", x = 36.4, y = 30.4, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Greater Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 155, faction = "Alliance", spellID = 7181, originType = "vendor", bop = false, npcID = 2805, npc = "Deneb Walker", zone = "Arathi Highlands", subzone = "Stromgarde Keep", x = 27.0, y = 58.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Superior Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 215, faction = "Horde", spellID = 11467, originType = "vendor", bop = false, npc = "Doctor Gregory Victor", zone = "Arathi Highlands", subzone = "Hammerfall", x = 73.4, y = 36.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Superior Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 215, faction = "Alliance", spellID = 11467, originType = "vendor", bop = false, npc = "Doctor Gustaf VanHowzen", zone = "Dustwallow Marsh", subzone = "Theramore Isle", x = 67.8, y = 49.0, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
-    { name = "Manual: Major Healing Potion (WoW: Forever First Aid)", prof = "First Aid", reqSkill = 275, faction = "Neutral", spellID = 17556, originType = "vendor", bop = false, npcID = 11188, npc = "Evie Whirlbrew", zone = "Winterspring", subzone = "Everlook", x = 60.9, y = 37.8, note = "WoW: Forever 1.60.1 First Aid Healing Potion Manual" },
+    { name = "Formula: Powerful Anti-Venom", prof = "First Aid", reqSkill = 300, faction = "Neutral", itemID = 19442, spellID = 23787, originType = "vendor", bop = true, npcID = 11536, npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", x = 81.5, y = 59.2, note = "Argent Dawn (Honored • 10g)" },
+    { name = "Manual: Major Healing Potion", prof = "First Aid", reqSkill = 275, faction = "Neutral", itemID = 255729, spellID = 1244436, originType = "vendor", bop = false, npcID = 266901, npc = "Pexmit", zone = "Mount Hyjal", subzone = "Dae'gun", x = 46.9, y = 80.7, note = "Rare spawn (~40m) • 8g (also Horde quest 96622)" },
+    { name = "Manual: Strong Anti-Venom", prof = "First Aid", reqSkill = 130, faction = "Neutral", itemID = 6454, spellID = 7935, originType = "drop", bop = false, npc = "Lvl 25-40 Mobs — Hillsbrad, STV, Arathi / Chests", zone = "Hillsbrad Foothills", x = 50.0, y = 50.0, note = "World Drop First Aid Manual" },
 
     -- Cooking Books
     { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npcID = 12036, npc = "Wulan", zone = "Desolace", subzone = "Shadowprey Village", x = 26.2, y = 69.8, note = "Unlocks Expert Cooking (125-225)" },
@@ -630,8 +629,17 @@ NS.WORLD_DROP_RECIPES = {
     { name = "Schematic: Core Marksman Rifle", prof = "Engineering", reqSkill = 300, itemID = 18292, spellID = 22795, bop = true, sourceType = "World Drop", dropSourceType = "raid_drop", levelRange = "Lvl 60 Raid", farmingZones = "Onyxia's Lair, Barrow Deeps, Hyjal Summit", npc = "Lvl 60 Raid Bosses — Onyxia / Barrow Deeps / Hyjal", zone = "Dustwallow Marsh", x = 52.6, y = 76.4, note = "Epic Core Marksman Rifle schematic" },
     { name = "Schematic: Force Reactive Disk", prof = "Engineering", reqSkill = 300, itemID = 18291, spellID = 22797, bop = true, sourceType = "World Drop", dropSourceType = "raid_drop", levelRange = "Lvl 60 Raid", farmingZones = "Onyxia's Lair, Barrow Deeps, Hyjal Summit", npc = "Lvl 60 Raid Bosses — Onyxia / Barrow Deeps / Hyjal", zone = "Dustwallow Marsh", x = 52.6, y = 76.4, note = "AoE threat Force Reactive Disk tank shield" },
 
-    -- First Aid (1 verified WoW: Forever 1.60.1 non-vendor drops)
+    -- First Aid (10 verified WoW: Forever 1.60.1 non-vendor drops — strict nil on unverified spellIDs)
     { name = "Manual: Strong Anti-Venom", prof = "First Aid", reqSkill = 130, itemID = 6454, spellID = 7935, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 25-40", farmingZones = "Hillsbrad, STV, Arathi Highlands, Desolace / Chests", npc = "Lvl 25-40 Mobs — Hillsbrad, STV, Arathi / Chests", zone = "Hillsbrad Foothills", x = 50.0, y = 50.0, isBook = true, note = "World Drop First Aid Manual (Strong Anti-Venom)" },
+    { name = "Manual: Clever Poultice", prof = "First Aid", reqSkill = 140, itemID = 255724, spellID = 1259343, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 24-30", farmingZones = "Duskwood (Defias Enchanter)", npc = "Defias Enchanter — Duskwood", zone = "Duskwood", x = 50.0, y = 50.0, isBook = true, note = "WoW: Forever First Aid drop" },
+    { name = "Blueprint: Toxin Study", prof = "First Aid", reqSkill = 140, itemID = 273105, spellID = 1262996, bop = false, sourceType = "World Drop", dropSourceType = "dungeon_drop", levelRange = "Lvl 20-26 Dungeon", farmingZones = "Shadowfang Keep (Commander Springvale)", npc = "Commander Springvale (Shadowfang Keep)", zone = "Silverpine Forest", x = 44.8, y = 67.8, isBook = true, note = "WoW: Forever First Aid dungeon blueprint" },
+    { name = "Manual: Greater Healing Potion", prof = "First Aid", reqSkill = 155, itemID = 255723, spellID = nil, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 32-38", farmingZones = "Arathi Highlands (Syndicate Mercenary)", npc = "Syndicate Mercenary — Arathi Highlands", zone = "Arathi Highlands", x = 50.0, y = 50.0, isBook = true, note = "WoW: Forever First Aid drop" },
+    { name = "Manual: Leather Tourniquet", prof = "First Aid", reqSkill = 200, itemID = 255726, spellID = nil, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 38-44", farmingZones = "Badlands (Shadowforge Tunneler)", npc = "Shadowforge Tunneler — Badlands", zone = "Badlands", x = 50.0, y = 50.0, isBook = true, note = "WoW: Forever First Aid drop" },
+    { name = "Manual: Superior Poultice", prof = "First Aid", reqSkill = 210, itemID = 255727, spellID = 1259344, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 34-40", farmingZones = "Alterac Mountains (Syndicate Sentry)", npc = "Syndicate Sentry — Alterac Mountains", zone = "Alterac Mountains", x = 50.0, y = 50.0, isBook = true, note = "WoW: Forever First Aid drop" },
+    { name = "Manual: Superior Healing Potion", prof = "First Aid", reqSkill = 215, itemID = 255725, spellID = nil, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 42-48", farmingZones = "Feralas (Gordunni Shaman)", npc = "Gordunni Shaman — Feralas", zone = "Feralas", x = 50.0, y = 50.0, isBook = true, note = "WoW: Forever First Aid drop" },
+    { name = "Manual: Potent Anti-Venom", prof = "First Aid", reqSkill = 215, itemID = 255728, spellID = 1259341, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 38-44", farmingZones = "Swamp of Sorrows (Lost One Muckdweller)", npc = "Lost One Muckdweller — Swamp of Sorrows", zone = "Swamp of Sorrows", x = 50.0, y = 50.0, isBook = true, note = "WoW: Forever First Aid drop" },
+    { name = "Manual: Surgical Tourniquet", prof = "First Aid", reqSkill = 265, itemID = 255730, spellID = 1259349, bop = false, sourceType = "World Drop", dropSourceType = "dungeon_drop", levelRange = "Lvl 36-42 Dungeon", farmingZones = "Scarlet Monastery: Armory (Scarlet Trainee)", npc = "Scarlet Trainee (Scarlet Monastery: Armory)", zone = "Tirisfal Glades", x = 85.3, y = 32.2, isBook = true, note = "WoW: Forever First Aid dungeon drop" },
+    { name = "Blueprint: Plague Doctor's Laboratory", prof = "First Aid", reqSkill = 300, itemID = 273118, spellID = nil, bop = false, sourceType = "World Drop", dropSourceType = "dungeon_drop", levelRange = "Lvl 58-60 Dungeon", farmingZones = "Scholomance (Doctor Theolen Krastinov)", npc = "Doctor Theolen Krastinov (Scholomance)", zone = "Western Plaguelands", x = 69.2, y = 73.0, isBook = true, note = "WoW: Forever First Aid dungeon blueprint" },
 
     -- Leatherworking (26 verified WoW: Forever 1.60.1 non-vendor drops)
     { name = "Pattern: Deviate Scale Cloak", prof = "Leatherworking", reqSkill = 65, itemID = 6474, spellID = 7953, bop = false, sourceType = "World Drop", dropSourceType = "dungeon_drop", levelRange = "Lvl 15-24 Dungeon", farmingZones = "Wailing Caverns (Deviate Mobs)", npc = "Deviate Mobs (Wailing Caverns)", zone = "The Barrens", x = 46.5, y = 36.2, note = "Deviate Scale Cloak dungeon drop" },
@@ -675,6 +683,11 @@ local function GetBestTrainerForProfession(profName, tier, faction)
         return { npc = tostring(profName) .. " Trainer", zone = (faction == "Alliance") and "Stormwind City" or "Orgrimmar", x = nil, y = nil }
     end
     local wantTier = string.lower(tostring(tier or ""))
+    -- First Aid Expert tier in WT.TRAINER_PINS points to the Book Vendor (Balai Lok'Wein / Deneb Walker);
+    -- trainer-taught Expert-skill First Aid spells (e.g. Silk Bandage) are taught by capital First Aid Trainers, not book vendors.
+    if profName == "First Aid" and wantTier == "expert" then
+        wantTier = "journeyman"
+    end
     if wantTier ~= "" then
         for _, e in ipairs(entries) do
             if type(e) == "table" and string.find(string.lower(tostring(e.tier or "")), wantTier, 1, true) then
@@ -7376,7 +7389,7 @@ PM.FOREVER_MATS_ECONOMY_CATALOG = {
     { matID = 18641, label = "Dense Dynamite",          econProf = "Engineering",    kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 250, reagents = { { matID = 12365, qty = 2 }, { matID = 14047, qty = 3 } } },
     { matID = 15993, label = "Thorium Grenade",         econProf = "Engineering",    kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 260, reagents = { { matID = 12359, qty = 3 }, { matID = 14047, qty = 3 }, { matID = 12365, qty = 3 } } },
     { matID = 14530, label = "Heavy Runecloth Bandage", econProf = "First Aid",      kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 290, reagents = { { matID = 14047, qty = 2 } } },
-    { matID = 13446, label = "Major Healing Potion",    econProf = "First Aid",      kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 275, reagents = { { matID = 13464, qty = 2 }, { matID = 13465, qty = 1 } } },
+    { matID = 13446, label = "Major Healing Potion",    econProf = "First Aid",      kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 275, reagents = { { matID = 8925, qty = 1 }, { matID = 3713, qty = 3 }, { matID = 13464, qty = 1 } } },
     { matID = 15407, label = "Cured Rugged Hide",       econProf = "Leatherworking", kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 250, reagents = { { matID = 8171, qty = 1 } } },
     { matID = 15063, label = "Devilsaur Gauntlets",     econProf = "Leatherworking", kind = "CRAFT", subType = "Craftable", easyFarm = false, reqSkill = 290, reagents = { { matID = 15417, qty = 8 }, { matID = 8170, qty = 30 } } },
     { matID = 14048, label = "Bolt of Runecloth",       econProf = "Tailoring",      kind = "CRAFT", subType = "Craftable", easyFarm = true,  reqSkill = 250, reagents = { { matID = 14047, qty = 5 } } },

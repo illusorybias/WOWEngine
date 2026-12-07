@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.60.22-beta.6 (Beta Release — Complete WoW: Forever 1.60.1 First Aid Recipe Rebuild)
+
+- **Complete WoW: Forever (`1.60.1`) First Aid Recipe Audit & Rebuild (`ProfessionMatrices.lua`, `VendorRecipeAlert.lua`)**:
+  - **Removed 5 Phantom Vendor Manuals:** Eliminated the fabricated itemless `"Manual: * Healing Potion"` vendor entries (including the 2 bogus Arnok entries spotted in live QA plus Balai Lok'Wein, Dr. Gregory Victor, and Evie Whirlbrew entries) that inflated First Aid Vendors/Books and polluted BoE Resale.
+  - **Verified First Aid Trainers (`PM.TRAINER_RECIPES`):** Updated `Minor` (`1244431`), `Lesser` (`1244432`), and `Healing Potion` (`1244433`) to WoW: Forever First Aid `spellID`s; removed non-trainer `Greater`/`Superior`/`Major Healing Potion`; added `Anti-Venom`, `Simple Poultice`, `Woolen Tourniquet`, `Heavy Mageweave Bandage`, and `Heavy Runecloth Bandage`; prevented Expert trainer recipes from binding to book vendors (`Balai Lok'Wein` / `Deneb Walker`).
+  - **Verified First Aid Quests (`PM.QUEST_RECIPES`):** Fixed `Triage` (`6624` Alliance / `6622` Horde) to unlock Artisan First Aid (`spellID = 10846`, cap `300`) and added `First Aid Kit` (`Camping 101: First Aid`), `Manual: Powerful Poultice` (`Transmuted Tincture`), and `Manual: Major Healing Potion` (Horde quest `96622` `A Rest Without Pain`).
+  - **Verified Vendors, Reputation & Books:** Renamed mislabeled `itemID 19442` to `Formula: Powerful Anti-Venom` (added to Argent Dawn Honored in `PM.REPUTATION_RECIPES`, fixed `npcID = 11536` `Quartermaster Miranda Breechlock`, normalized EPL Light's Hope Chapel coords to `81.5, 59.2`), aligned `Expert First Aid - Under Wraps` (`16084`) `spellID = 19903`, and added Neutral rare vendor **Pexmit** (`npcID = 266901`, Mount Hyjal — Dae'gun `46.9, 80.7`) for `Manual: Major Healing Potion` (`255729`).
+  - **Verified Forever First Aid Drops (`NS.WORLD_DROP_RECIPES`):** Added all 9 verified WoW: Forever First Aid world & dungeon drops (`Clever Poultice`, `Greater/Superior Healing Potion`, `Leather/Surgical Tourniquet`, `Superior Poultice`, `Potent Anti-Venom`, `Blueprint: Toxin Study`, `Blueprint: Plague Doctor's Laboratory`) with strict `nil` on unverified `spellID`s.
+  - **Economy Reagents:** Updated First Aid `Major Healing Potion` craft reagents to Forever's `Crystal Vial` (`8925`) x1 + `Soothing Spices` (`3713`) x3 + `Golden Sansam` (`13464`) x1.
+
 ## 1.60.22-beta.5 (Beta Release — FU-078 Profession Gate Trainer Unlock Alerts + Snuggies v1.0.1-beta.3: 3,000-Line SnuggiesJokes.lua & Non-Leader Suggest Invite)
 
 - **Event-Driven Profession Gate Trainer Unlock Notifications (`FU-078`)**:

@@ -1050,13 +1050,20 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [11536] = {
-            npcID = 11536, name = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", isMajorCity = false, x = 71.6, y = 50.2, prof = "Alchemy / Enchanting / Tailoring / First Aid",
+            npcID = 11536, name = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", isMajorCity = false, x = 81.5, y = 59.2, prof = "Alchemy / Enchanting / Tailoring / First Aid",
             repNote = "Argent Dawn Reputation (Honored–Revered)",
             recipes = {
                 { itemID = 13482, spellID = 17559, reqSkill = 275, prof = "Alchemy", name = "Recipe: Transmute Air to Fire", bop = true, repNote = "Argent Dawn - Honored" },
                 { itemID = 19446, spellID = 23801, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant Bracer - Mana Regeneration", bop = true, repNote = "Argent Dawn - Revered" },
                 { itemID = 19216, spellID = 23664, reqSkill = 255, prof = "Tailoring", name = "Pattern: Argent Boots", bop = true, repNote = "Argent Dawn - Honored" },
                 { itemID = 19442, spellID = 23787, reqSkill = 300, prof = "First Aid", name = "Formula: Powerful Anti-Venom", bop = true, repNote = "Argent Dawn - Honored" },
+            },
+        },
+        [266901] = {
+            npcID = 266901, name = "Pexmit", zone = "Mount Hyjal", subzone = "Dae'gun", isMajorCity = false, x = 46.9, y = 80.7, prof = "First Aid",
+            repNote = "Rare Spawn (~40m) • 8g",
+            recipes = {
+                { itemID = 255729, spellID = 1244436, reqSkill = 275, prof = "First Aid", name = "Manual: Major Healing Potion", bop = false, repNote = "Rare Spawn (~40m) • 8g" },
             },
         },
         [15179] = {
