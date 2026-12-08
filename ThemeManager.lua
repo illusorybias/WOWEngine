@@ -296,17 +296,23 @@ function Theme:ApplyToEntry(entry)
         end
     end
 
-    -- 3. Optional close button inset & layering adjustment so X never clips or bleeds under headers
+    -- 3. Optional close button inset & layering adjustment so X never clips under headers or bleeds across windows (ERR-050)
     if type(opts.closeBtn) == "table" and not SafeIsForbidden(opts.closeBtn) then
         if opts.adjustCloseInset ~= false and type(opts.closeBtn.ClearAllPoints) == "function" then
             local coff = tonumber(style.closeOffset) or 4
             opts.closeBtn:ClearAllPoints()
             opts.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -coff, -coff)
         end
+        if type(opts.closeBtn.SetFrameStrata) == "function" and type(f.GetFrameStrata) == "function" then
+            local okS, fStrata = pcall(f.GetFrameStrata, f)
+            if okS and type(fStrata) == "string" and fStrata ~= "" then
+                pcall(opts.closeBtn.SetFrameStrata, opts.closeBtn, fStrata)
+            end
+        end
         if type(opts.closeBtn.SetFrameLevel) == "function" and type(f.GetFrameLevel) == "function" then
             local okL, fLvl = pcall(f.GetFrameLevel, f)
             if okL and type(fLvl) == "number" then
-                pcall(opts.closeBtn.SetFrameLevel, opts.closeBtn, fLvl + 4)
+                pcall(opts.closeBtn.SetFrameLevel, opts.closeBtn, fLvl + 2)
             end
         end
     end
@@ -376,11 +382,32 @@ function Theme:ApplyToFrame(frame)
     Theme._applyingFrame[frame] = nil
 end
 
+local function ApplyToplevelWindowBehavior(frame, opts)
+    if SafeIsForbidden(frame) then return end
+    opts = type(opts) == "table" and opts or {}
+    if opts.toplevel == false then return end
+    local kind = opts.kind or "window"
+    if kind == "hud" then return end
+    -- Strictly enable SetToplevel(true) on top-level UIParent windows/popups/toasts/menus (never child sub-panels)
+    local parent = (type(frame.GetParent) == "function") and frame:GetParent() or nil
+    if parent == UIParent and type(frame.SetToplevel) == "function" then
+        pcall(frame.SetToplevel, frame, true)
+    end
+end
+
 local function HookFrameThemeOnShow(frame)
     if SafeIsForbidden(frame) or frame._wowEngineThemeOnShowHooked then return end
     if type(frame.HookScript) == "function" then
         frame._wowEngineThemeOnShowHooked = true
         pcall(frame.HookScript, frame, "OnShow", function(self)
+            local entry = Theme.registeredMap[self]
+            local opts = (type(entry) == "table" and type(entry.opts) == "table") and entry.opts or {}
+            if opts.toplevel ~= false and (opts.kind or "window") ~= "hud" then
+                local parent = (type(self.GetParent) == "function") and self:GetParent() or nil
+                if parent == UIParent and type(self.Raise) == "function" then
+                    pcall(self.Raise, self)
+                end
+            end
             Theme:ApplyToFrame(self)
         end)
     end
@@ -402,6 +429,7 @@ function Theme:RegisterFrame(frame, opts)
                 existing.opts[k] = v
             end
         end
+        ApplyToplevelWindowBehavior(frame, existing.opts)
         HookFrameThemeOnShow(frame)
         Theme:ApplyToFrame(frame)
         return frame
@@ -410,6 +438,7 @@ function Theme:RegisterFrame(frame, opts)
     local entry = { frame = frame, opts = opts }
     Theme.registeredMap[frame] = entry
     table.insert(Theme.registered, entry)
+    ApplyToplevelWindowBehavior(frame, opts)
     HookFrameThemeOnShow(frame)
     Theme:ApplyToFrame(frame)
     return frame

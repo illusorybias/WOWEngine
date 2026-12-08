@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.60.23-beta.4 (2026-12-07)
+
+- **Unified Zero-Bleed Window Z-Order Overhaul (`ERR-050`)**:
+  - Enabled native WoW `SetToplevel(true)` across all 54 WOWEngine windows, matrices, config panels, auto-toasts, Sleeping Bag frames, and transient dropdown menus (plus centralized `UIParent`-guarded `SetToplevel(true)` + `OnShow` raise in `ThemeManager.lua`) so clicking or opening any window atomically brings its entire body, header, scrollframe, and `X` close button cleanly to the front with zero back-window `X` bleed-through.
+  - Eliminated all cramped `1`–`2`-level hardcoded `SetFrameLevel(...)` collisions across `18` Lua modules, moved all `38` interactive windows cleanly from `DIALOG` -> `HIGH` (keeping Blizzard's `DIALOG` `StaticPopup1` Resurrection & Release Spirit dialogs 100% unobstructed), synced close-button strata and tightened `ThemeManager.lua` close-button offset (`fLvl + 4` -> `fLvl + 2`), and lowered `BagRouter.lua` `footerBar` offset (`+15` -> `+2`).
+- **`ERR-045` Legacy Point Toast Regression Fix (`PointNagBanner.lua`)**:
+  - Permanently locked `WOWEngineLegacyPointToast` to `HIGH` strata with `SetToplevel(true)` in both frame creation and `OnShow` (removing the lingering `OnShow` reset back to `DIALOG` / `FrameLevel 185`).
+- **Embedded `Snuggies v1.0.2-beta.2` Byte-Identical Sync (`ERR-050`)**:
+  - Includes matching `SetToplevel(true)` and zero-bleed Z-order polish on Snuggies frames.
+
 ## 1.60.23-beta.3 (2026-12-07)
 
 - **Strict Level-First Inventory + Purchased Bank (`B1..B8`) Bag Upgrade Routing & Sender Self-Guard (`BagRouter.lua`, `MailRouter.lua`)**:

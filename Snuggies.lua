@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.2-beta.1"
+S.VERSION = "1.0.2-beta.2"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -1445,10 +1445,11 @@ function S:EnsureToastFrame()
     local db = self:EnsureDB()
     local f = CreateFrame("Frame", "SnuggiesToastFrame", UIParent, "BackdropTemplate")
     f:SetSize(412, 112)
-    -- P0 Res-Popup Safety: keep toast on HIGH level 30 (above MEDIUM trackers like WOWEngineSleepingBagFrame,
-    -- strictly BELOW Blizzard's DIALOG StaticPopup1 Resurrection / Release Spirit dialog!)
+    -- P0 Res-Popup Safety (ERR-045) + Zero-Bleed Z-Order (ERR-050):
+    -- Keep toast strictly in HIGH strata (above MEDIUM trackers, strictly BELOW Blizzard's DIALOG StaticPopup1)
+    -- and let SetToplevel(true) manage non-overlapping frame-level bands across sibling HIGH windows.
     f:SetFrameStrata("HIGH")
-    f:SetFrameLevel(30)
+    if f.SetToplevel then f:SetToplevel(true) end
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -1602,8 +1603,8 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     local f = self:EnsureToastFrame()
     self:ApplyBackdrop(f, "window")
     f:SetFrameStrata("HIGH")
-    f:SetFrameLevel(30)
     self:PositionToastFrame(f)
+    if f.Raise then f:Raise() end
     f._baseTitle = titleText or "|cfff5a623Snuggies Alert|r"
     f._sayClicks = 0
     if type(toastOpts) == "table" then
@@ -2696,6 +2697,7 @@ function S:CreateMainFrame()
     f:SetSize(640, 548)
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
+    if f.SetToplevel then f:SetToplevel(true) end
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -3125,6 +3127,7 @@ function S:ToggleMainUI()
     else
         self:RefreshMainUI(true)
         f:Show()
+        if f.Raise then f:Raise() end
     end
 end
 
