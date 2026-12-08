@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.60.24 (2026-12-09 — WoW: Forever Raid Launch)
+
+- **WoW: Forever Raid Launch Live Data Sync (`FU-035`, Staged for Dec 9 `3:00 PM PST`)**:
+  - Staged for live verified IDs on patch day: 72 Crafted Tier 1 / `Artisan's Tier` recipes on **Aisarra Nightmeadow** (`npcID 264797`, Mount Hyjal `71.0, 51.2`), *Malleable Essence of Nature* & *Rousing Seed Pod* upgrade paths (**Rhylin Stonethorn**, `70.6, 51.2`), and **Barrow Deeps** (10m) / **Hyjal Summit** (20m) / **Onyxia's Lair** (40m) raid recipe & drop syncs.
+  - Staged for online `--refresh-cache` sync across `forever_vendor_audit.py` and `forever_drop_recipe_audit.py` (all 12 gates verified `0` errors).
+- **48-PDF Guide Suite Sync (`FU-018`)**:
+  - Staged for full post-Dec-9 48-PDF Guide Archive rebuild & website portal sync.
+- **Embedded `Snuggies v1.0.3` Parity**:
+  - Staged for byte-identical `Snuggies v1.0.3` patch-day sync upon Dec 9 release promotion.
+
 ## 1.60.23 (2026-12-07)
 
 - **Pre-Dec-9 WoW: Forever Raid Readiness (`FU-035`)**:
