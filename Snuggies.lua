@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.2-beta.2"
+S.VERSION = "1.0.2-beta.3"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -85,6 +85,7 @@ S._cachedBagSpellID = nil
 S._cachedBagSpellName = nil
 S._wasInGroup = false
 S._inSnuggiesParty = false
+S.hostedCurrentGroup = false
 S._lastAskClickedAt = 0
 S._lastSnuggiesWhisperAt = 0
 S._justLeftViaSnuggiesAt = 0
@@ -98,6 +99,9 @@ S._lastThankIdx = 0
 S._leaveShuffleBag = nil
 S._leaveShuffleIdx = 0
 S._lastLeaveIdx = 0
+S._hostLeaveShuffleBag = nil
+S._hostLeaveShuffleIdx = 0
+S._lastHostLeaveIdx = 0
 S._rested1ShuffleBag = nil
 S._rested1ShuffleIdx = 0
 S._lastRested1Idx = 0
@@ -129,15 +133,17 @@ local HUMOROUS_TOASTS = {
     "Rumor has it the Supreme Snuggle Lord is nearby. Ask for Snuggies!",
 }
 
--- FU-079: Shared 3,000-line WoW: Forever (1.60.1) Joke Bank loaded from SnuggiesJokes.lua
--- (6 pools x 500 unique lines: Ask, Thank, Leave, Rested Stack 1/3, Stack 2/3, Final Stack 3/3)
+-- FU-079 / Host Wrap-Up: Shared 3,500-line WoW: Forever (1.60.1) Joke Bank loaded from SnuggiesJokes.lua
+-- (7 pools x 500 unique lines: Ask, Thank, Guest Leave, Host Wrap-Up, Rested Stack 1/3, Stack 2/3, Final Stack 3/3)
 local CLASSIC_ASK_LINE = "Snuggies invite please!"
 local CLASSIC_THANK_LINE = "Thanks for the snuggies invite!"
 local CLASSIC_LEAVE_LINE = "Thanks for the snuggies, freeing up a spot -- stay cozy!"
+local CLASSIC_HOST_LEAVE_LINE = "Camp host is fully toasted! Thanks for snuggling by my sleeping bag -- grab your 3/3 stacks and feel free to head out whenever you're cozy!"
 
 local FALLBACK_ASK_LINES = { CLASSIC_ASK_LINE }
 local FALLBACK_THANK_LINES = { CLASSIC_THANK_LINE }
 local FALLBACK_LEAVE_LINES = { CLASSIC_LEAVE_LINE }
+local FALLBACK_HOST_LEAVE_LINES = { CLASSIC_HOST_LEAVE_LINE }
 local FALLBACK_RESTED_1 = { "Stack 1/3! My toes just defrosted from Rank 1 Frostbolt to mildly chilly!" }
 local FALLBACK_RESTED_2 = { "Stack 2/3! Two-thirds wrapped into an artisanal Azeroth XP burrito!" }
 local FALLBACK_RESTED_3 = { "3/3 MAX COZY ACHIEVED! Supreme Blanket Burrito mode unlocked -- Azeroth isn't ready!" }
@@ -208,17 +214,47 @@ function S:GetBaseThankLine()
     return self:NextCheekyThankLine()
 end
 
+function S:IsCurrentGroupHost()
+    if self.hostedCurrentGroup then
+        return true
+    end
+    if time() <= (self.bagDownUntil or 0) then
+        return true
+    end
+    if IsInGroup and IsInGroup() and UnitIsGroupLeader and UnitIsGroupLeader("player") then
+        return true
+    end
+    return false
+end
+
 function S:NextCheekyLeaveLine()
     local pool = GetJokePool("CHEEKY_LEAVE_LINES", FALLBACK_LEAVE_LINES)
     return NextFromShuffleBag(self, pool, "_leaveShuffleBag", "_leaveShuffleIdx", "_lastLeaveIdx", CLASSIC_LEAVE_LINE)
 end
 
-function S:GetLeaveLine()
+function S:NextHostLeaveLine()
+    local pool = GetJokePool("HOST_LEAVE_LINES", FALLBACK_HOST_LEAVE_LINES)
+    return NextFromShuffleBag(self, pool, "_hostLeaveShuffleBag", "_hostLeaveShuffleIdx", "_lastHostLeaveIdx", CLASSIC_HOST_LEAVE_LINE)
+end
+
+function S:GetHostLeaveLine()
+    return self:NextHostLeaveLine()
+end
+
+function S:GetHostLeaveMacroText()
+    return "/say " .. self:GetHostLeaveLine()
+end
+
+function S:GetLeaveLine(asHost)
+    local useHost = (asHost == true) or ((asHost ~= false) and self:IsCurrentGroupHost())
+    if useHost then
+        return self:NextHostLeaveLine()
+    end
     return self:NextCheekyLeaveLine()
 end
 
-function S:GetLeaveMacroText()
-    return "/say " .. self:GetLeaveLine()
+function S:GetLeaveMacroText(asHost)
+    return "/say " .. self:GetLeaveLine(asHost)
 end
 
 function S:NextRestedStackLine(tier)
@@ -339,6 +375,7 @@ end
 function S:PerformLeaveParty()
     self._justLeftViaSnuggiesAt = time()
     self._inSnuggiesParty = false
+    self.hostedCurrentGroup = false
     if C_PartyInfo and C_PartyInfo.LeaveParty then
         pcall(C_PartyInfo.LeaveParty)
     elseif type(LeaveParty) == "function" then
@@ -1748,6 +1785,7 @@ function S:ShowHostInviteToast(forceShow)
 
     self.lastToastAt = time()
     self._toastKind = "host"
+    self.hostedCurrentGroup = true
     local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
     local partySize = (count == 0) and 1 or count
     local bodyMsg = db.settings.hostEnabled
@@ -1782,6 +1820,7 @@ function S:OnSleepingBagPlaced()
     end
 
     self.bagDownUntil = now + (5 * 60)
+    self.hostedCurrentGroup = true
     if self:HasOpenPartySlot() then
         self:ShowHostInviteToast(true)
     elseif IsInGroup and IsInGroup() and self:HasPartyRoom() then
@@ -1807,7 +1846,7 @@ function S:ShowThankYouToast(forceDemo)
 
     local bodyLine
     if db.settings.smartBuffAskOnThanks ~= false and smartSummary ~= "" then
-        bodyLine = smartSummary .. " Click below for 1 of 100 cheeky thank-you lines!"
+        bodyLine = smartSummary .. " Click below for 1 of 500 cheeky thank-you lines!"
     else
         bodyLine = "Welcome to the Snuggies camp! Click below to send a cheeky thank-you in /s."
     end
@@ -1828,9 +1867,62 @@ function S:ShowThankYouToast(forceDemo)
     )
 end
 
-function S:ShowLeavePartyToast(fromTurnover)
+function S:ShowLeavePartyToast(fromTurnover, forceHost)
     if InCombatLockdown and InCombatLockdown() then return end
     local db = self:EnsureDB()
+    local isHost = (forceHost == true) or ((forceHost ~= false) and self:IsCurrentGroupHost())
+
+    if isHost then
+        local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+        local bagStillActive = time() <= (self.bagDownUntil or 0)
+        local hostLine = self:GetHostLeaveLine()
+        self._toastKind = "turnover"
+        if db.settings.cheekyLeaveMessage ~= false then
+            if bagStillActive then
+                -- Preserve FU-084: do NOT auto-leave while the host's sleeping bag is still actively down!
+                self:ShowToast(
+                    "|cfff5a623Host Camp Wrap-Up!|r",
+                    "Your sleeping bag is still active! Drop a fun host wrap-up joke so guests finish 3/3 stacks & leave when cozy.",
+                    "Host Wrap-Up Joke (/s)",
+                    "/say " .. hostLine,
+                    inParty and "Host Wrap-Up (/p)" or "Dismiss",
+                    function()
+                        if inParty and type(SendChatMessage) == "function" then
+                            pcall(SendChatMessage, hostLine, "PARTY")
+                        end
+                    end,
+                    { hideAfterSay = true }
+                )
+            else
+                self:ShowToast(
+                    "|cfff5a623Wrapping Up Snuggies Camp!|r",
+                    "You hosted this camp! Let guests know you're wrapping up so they can finish 3/3 stacks & head out when cozy.",
+                    "Wrap-Up & Leave (/s)",
+                    "/say " .. hostLine,
+                    inParty and "Host Wrap-Up (/p)" or "Stay Cozy",
+                    function()
+                        if inParty and type(SendChatMessage) == "function" then
+                            pcall(SendChatMessage, hostLine, "PARTY")
+                        end
+                    end,
+                    { leaveAfterSay = true }
+                )
+            end
+        else
+            self:ShowToast(
+                "|cfff5a623Wrapping Up Snuggies Camp!|r",
+                "Ready to wrap up hosting and leave party? Make sure your guests have finished their 3/3 Cozy stacks!",
+                "Leave Party",
+                function()
+                    S:PerformLeaveParty()
+                end,
+                "Stay Cozy",
+                function() end
+            )
+        end
+        return
+    end
+
     local title = fromTurnover and "|cff10b9813/3 Snuggies Stacks Reached!|r" or "|cfff5a623Leaving Snuggies Party?|r"
     local body = fromTurnover
         and "You're maximally cozy (3/3 stacks)! Wave a cheeky goodbye in /s and free up a camp spot?"
@@ -1842,7 +1934,7 @@ function S:ShowLeavePartyToast(fromTurnover)
             title,
             body,
             "Wave Bye & Leave (/s)",
-            self:GetLeaveMacroText(),
+            self:GetLeaveMacroText(false),
             "Stay Cozy",
             function() end,
             { leaveAfterSay = true }
@@ -1861,23 +1953,36 @@ function S:ShowLeavePartyToast(fromTurnover)
     end
 end
 
-function S:ShowFarewellToast(forceDemo)
+function S:ShowFarewellToast(forceDemo, wasHost)
     if InCombatLockdown and InCombatLockdown() then return end
     local db = self:EnsureDB()
     if not forceDemo then
         if db.settings.cheekyLeaveMessage == false then return end
         if self:IsAutoPaused() then return end
     end
+    local isHost = (wasHost == true) or ((wasHost ~= false) and self:IsCurrentGroupHost())
     self._toastKind = "farewell"
-    self:ShowToast(
-        "|cfff5a623Snuggies Farewell!|r",
-        "Left the Snuggies camp! Click below to drop a cheeky goodbye in /s (100% hardware-safe, zero taint).",
-        "Say Goodbye (/s)",
-        self:GetLeaveMacroText(),
-        "Dismiss",
-        function() end,
-        { hideAfterSay = true }
-    )
+    if isHost then
+        self:ShowToast(
+            "|cfff5a623Host Camp Wrap-Up!|r",
+            "Wrapped up hosting your Snuggies camp! Drop a fun host wrap-up joke in /s telling campers to grab their stacks & head out.",
+            "Host Wrap-Up Joke (/s)",
+            self:GetHostLeaveMacroText(),
+            "Dismiss",
+            function() end,
+            { hideAfterSay = true }
+        )
+    else
+        self:ShowToast(
+            "|cfff5a623Snuggies Farewell!|r",
+            "Left the Snuggies camp! Click below to drop a cheeky goodbye in /s (100% hardware-safe, zero taint).",
+            "Say Goodbye (/s)",
+            self:GetLeaveMacroText(false),
+            "Dismiss",
+            function() end,
+            { hideAfterSay = true }
+        )
+    end
 end
 
 -- FU-079: 3-Tier Well-Rested / Cozy Stack Point Sayings (Point 1, Point 2, Final Point 3)
@@ -1905,24 +2010,32 @@ function S:ShowRestedStackJokeToast(tier, forceDemo)
     end
 
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
-    -- FU-084: Never prompt a Party Leader OR a non-leader with their own Sleeping Bag down to leave their guests!
-    local isOwnBagActive = time() <= (self.bagDownUntil or 0)
-    local isNonLeaderGuest = inParty and (not (UnitIsGroupLeader and UnitIsGroupLeader("player"))) and (not isOwnBagActive)
+    -- Host-aware Stack 3/3 handling (preserves FU-084 bagDownUntil protection + never thanks guests for an invite!)
+    local isHost = self:IsCurrentGroupHost()
+    local isNonLeaderGuest = inParty and (not isHost)
     local title
     if tier == 1 then
         title = "|cfff5a623Cozy Stack 1/3 Gained!|r"
     elseif tier == 2 then
         title = "|cfff5a623Cozy Stack 2/3 Gained!|r"
     else
-        title = "|cff10b981FINAL Cozy Stack 3/3!|r"
+        title = isHost and "|cff10b981FINAL Stack 3/3 (Host)!|r" or "|cff10b981FINAL Cozy Stack 3/3!|r"
     end
 
     local secLabel = "Dismiss"
     local secFn = function() end
-    if tier == 3 and isNonLeaderGuest and db.settings.turnoverToast ~= false and (not forceDemo) then
+    if tier == 3 and isHost and inParty and (not forceDemo) then
+        local hostWrapLine = self:GetHostLeaveLine()
+        secLabel = "Host Wrap-Up (/p)"
+        secFn = function()
+            if type(SendChatMessage) == "function" then
+                pcall(SendChatMessage, hostWrapLine, "PARTY")
+            end
+        end
+    elseif tier == 3 and isNonLeaderGuest and db.settings.turnoverToast ~= false and (not forceDemo) then
         secLabel = "Leave Party"
         secFn = function()
-            S:ShowLeavePartyToast(true)
+            S:ShowLeavePartyToast(true, false)
         end
     elseif inParty then
         secLabel = "Send in /p"
@@ -2343,6 +2456,7 @@ function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
 
     self.claimedRequests[string.lower(senderShort)] = time() + self.CLAIM_WINDOW
     self.recentInvited[string.lower(senderShort)] = time()
+    self.hostedCurrentGroup = true
     self:BroadcastClaim(senderShort)
 
     -- 1. Invite to party
@@ -2597,17 +2711,16 @@ function S:EvaluatePlayerBuffs()
 
     if isFullyCovered then
         self:HideRefreshToast()
-        -- FU-084: Skip manual 3/3 Leave Party prompt for Party Leaders AND non-leaders with their own Sleeping Bag down
+        -- FU-084 + Host Guard: Skip manual 3/3 guest Leave Party prompt for ANY Host (leader, bag down, or hostedCurrentGroup)
         if db.settings.turnoverToast and not self.turnoverNotified and inAnyGroup
-            and not (UnitIsGroupLeader and UnitIsGroupLeader("player"))
-            and time() > (self.bagDownUntil or 0)
+            and not self:IsCurrentGroupHost()
             and not self:IsAutoPaused()
         then
             self.turnoverNotified = true
             self._inSnuggiesParty = true
-            self:ShowLeavePartyToast(true)
+            self:ShowLeavePartyToast(true, false)
         end
-        if inAnyGroup and (self._inSnuggiesParty or inBag or hasCampfire or time() <= (self.bagDownUntil or 0)) then
+        if inAnyGroup and (self._inSnuggiesParty or inBag or hasCampfire or self:IsCurrentGroupHost()) then
             self:CheckCampPvPMismatch(false)
         end
         return
@@ -2621,11 +2734,14 @@ function S:EvaluatePlayerBuffs()
         self:HideRefreshToast()
         if inBag or hasCampfire then
             self._inSnuggiesParty = true
+            if UnitIsGroupLeader and UnitIsGroupLeader("player") then
+                self.hostedCurrentGroup = true
+            end
             self:CheckCampPvPMismatch(false)
             if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused() then
                 self:ShowHostInviteToast(false)
             end
-        elseif self._inSnuggiesParty or time() <= (self.bagDownUntil or 0) then
+        elseif self._inSnuggiesParty or self:IsCurrentGroupHost() then
             self:CheckCampPvPMismatch(false)
         end
         return
@@ -2652,6 +2768,7 @@ function S:ArmBagDown(mins)
     local db = self:EnsureDB()
     db.settings.hostEnabled = true
     self.bagDownUntil = time() + (mins * 60)
+    self.hostedCurrentGroup = true
     self:Print("|cff00ff00Snuggies Host Mode ARMED|r for " .. mins .. " minutes! Responding to nearby snuggies requests.")
     self:CheckCampPvPMismatch(false)
     if self:HasOpenPartySlot() then
@@ -3164,7 +3281,9 @@ function S:HandleSlash(msg)
         elseif arg == "thanks" or arg == "thank" or arg == "ty" then
             self:ShowThankYouToast(true)
         elseif arg == "leave" or arg == "bye" then
-            self:ShowFarewellToast(true)
+            self:ShowFarewellToast(true, false)
+        elseif arg == "hostleave" or arg == "host" or arg == "wrapup" then
+            self:ShowFarewellToast(true, true)
         elseif arg == "ask" then
             self:ShowRefreshToast(true, nil, "ask")
         else
@@ -3172,12 +3291,13 @@ function S:HandleSlash(msg)
             local cAsk = (type(bank.CHEEKY_ASK_LINES) == "table") and #bank.CHEEKY_ASK_LINES or 0
             local cThk = (type(bank.CHEEKY_THANK_LINES) == "table") and #bank.CHEEKY_THANK_LINES or 0
             local cLve = (type(bank.CHEEKY_LEAVE_LINES) == "table") and #bank.CHEEKY_LEAVE_LINES or 0
+            local cHostLve = (type(bank.HOST_LEAVE_LINES) == "table") and #bank.HOST_LEAVE_LINES or 0
             local cR1 = (type(bank.RESTED_POINT1_LINES) == "table") and #bank.RESTED_POINT1_LINES or 0
             local cR2 = (type(bank.RESTED_POINT2_LINES) == "table") and #bank.RESTED_POINT2_LINES or 0
             local cR3 = (type(bank.RESTED_POINT3_LINES) == "table") and #bank.RESTED_POINT3_LINES or 0
             self:Print(str_format(
-                "Joke Bank Loaded (%d total): Ask=%d | Thanks=%d | Leave=%d | Stack1=%d | Stack2=%d | Stack3=%d. Usage: |cfff5a623/snuggies joke [1|2|3|ask|thanks|leave]|r",
-                cAsk + cThk + cLve + cR1 + cR2 + cR3, cAsk, cThk, cLve, cR1, cR2, cR3
+                "Joke Bank Loaded (%d total): Ask=%d | Thanks=%d | Leave=%d | HostLeave=%d | Stack1=%d | Stack2=%d | Stack3=%d. Usage: |cfff5a623/snuggies joke [1|2|3|ask|thanks|leave|hostleave]|r",
+                cAsk + cThk + cLve + cHostLve + cR1 + cR2 + cR3, cAsk, cThk, cLve, cHostLve, cR1, cR2, cR3
             ))
         end
     elseif cmd == "suggest" or cmd:sub(1, 8) == "suggest " then
@@ -3425,7 +3545,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         if nowInGroup then
             S:HideRefreshToast()
         end
-        -- Joining a party offers cheeky Thank-You + Smart Buff-Ask toast
+        -- Joining a party offers cheeky Thank-You + Smart Buff-Ask toast (Guests ONLY — never a Host!)
         if nowInGroup and not S._wasInGroup then
             S:HideRefreshToast()
             if not isRaid and not S:IsAutoPaused() then
@@ -3433,14 +3553,17 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                 local nowTs = time()
                 local recentAsk = (nowTs - (S._lastAskClickedAt or 0)) <= 180
                 local recentWhisper = (nowTs - (S._lastSnuggiesWhisperAt or 0)) <= 120
-                local isOwnBagHost = (UnitIsGroupLeader and UnitIsGroupLeader("player")) and (nowTs <= (S.bagDownUntil or 0))
-                if (recentAsk or recentWhisper or nearCamp or inBag) and not isOwnBagHost then
+                local isHost = S:IsCurrentGroupHost()
+                if isHost then
+                    S._inSnuggiesParty = true
+                    S.hostedCurrentGroup = true
+                elseif recentAsk or recentWhisper or nearCamp or inBag then
                     S._inSnuggiesParty = true
                     S:RecordStat("joined", 1)
                     if S:EnsureDB().settings.thankYouToast ~= false then
                         if C_Timer and C_Timer.After then
                             C_Timer.After(0.35, function()
-                                if IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) and not (InCombatLockdown and InCombatLockdown()) then
+                                if IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) and not S:IsCurrentGroupHost() and not (InCombatLockdown and InCombatLockdown()) then
                                     pcall(S.ShowThankYouToast, S, false)
                                 end
                             end)
@@ -3451,21 +3574,23 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                 end
             end
         elseif S._wasInGroup and not nowInGroup then
-            -- Left party: dismiss party-bound toasts; if leaving a Snuggies camp party via default UI, offer 1-click cheeky Farewell
+            -- Left party: dismiss party-bound toasts; capture Host vs Guest BEFORE resetting hostedCurrentGroup!
             S:HideToastIfKind("thanks")
             S:HideToastIfKind("turnover")
             local wasSnuggies = S._inSnuggiesParty
+            local wasHost = S.hostedCurrentGroup or (time() <= (S.bagDownUntil or 0))
             S._inSnuggiesParty = false
+            S.hostedCurrentGroup = false
             local recentlyUsedSnugLeave = (time() - (S._justLeftViaSnuggiesAt or 0)) <= 10
-            if wasSnuggies and (not recentlyUsedSnugLeave) and S:EnsureDB().settings.cheekyLeaveMessage ~= false and not S:IsAutoPaused() then
+            if (wasSnuggies or wasHost) and (not recentlyUsedSnugLeave) and S:EnsureDB().settings.cheekyLeaveMessage ~= false and not S:IsAutoPaused() then
                 if C_Timer and C_Timer.After then
                     C_Timer.After(0.2, function()
                         if not (IsInGroup and IsInGroup()) and not (InCombatLockdown and InCombatLockdown()) then
-                            pcall(S.ShowFarewellToast, S, false)
+                            pcall(S.ShowFarewellToast, S, false, wasHost)
                         end
                     end)
                 else
-                    pcall(S.ShowFarewellToast, S, false)
+                    pcall(S.ShowFarewellToast, S, false, wasHost)
                 end
             end
         end

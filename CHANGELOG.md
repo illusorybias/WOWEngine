@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.60.23-beta.5 (2026-12-07)
+
+- **Embedded `Snuggies v1.0.2-beta.3` Byte-Identical Sync (`Snuggies.lua`, `SnuggiesJokes.lua`)**:
+  - Added persistent host-session tracking (`S.hostedCurrentGroup`) and `500` unique **Host Wrap-Up** farewell jokes (`HOST_LEAVE_LINES`, bringing `SnuggiesJokes.lua` to `3,500` total unique WoW: Forever jokes) so camp hosts always send a proper wrap-up line to guests instead of thanking them for an invite.
+
 ## 1.60.23-beta.4 (2026-12-07)
 
 - **Unified Zero-Bleed Window Z-Order Overhaul (`ERR-050`)**:
