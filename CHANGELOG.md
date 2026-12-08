@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.60.23-beta.2 (2026-12-07)
+
+- **Bag Matrix Green `48s [SB]` Bank Bag Anti-Leak Fix (`BagRouter.lua`, `bankSchemaRev = 4`)**:
+  - **Auto-Heal Every Cached Alt on `/reload` (`NormalizeBankData`):** Bumped `bankSchemaRev = 4` and removed the `schemaRev < 2` and `baseSlots < 48` gates so any leaked `>= 48`-slot Bank Vault entry in `B1` (or any invalid `>= 48`-slot entry across `B1..B8`, since WoW: Forever `1.60.1` has no 48-slot equippable bank bag) is unconditionally stripped/shifted out immediately on `/reload` without requiring a bank visit.
+  - **Live Bank Scan Clamp-Ordering Fix (`ScanCurrentPlayerBankBags`):** Captured `rawBaseSlots` prior to the permanent `48`-slot Vault clamp so the live `B1` Vault-leak safeguard is never bypassed, resolved real bag slot counts via `InspectBagItem` if a container reports `>= 48`, and added a hard `B1..B8` slot sanitization guard.
+
 ## 1.60.23-beta.1 (2026-12-07)
 
 - **Pre-Dec-9 WoW: Forever Raid Readiness (`FU-035`)**:

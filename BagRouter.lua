@@ -393,17 +393,19 @@ local function NormalizeBankData(bankData)
     local purchased = tonumber(bankData.purchasedSlots) or 0
     if purchased < 0 then purchased = 0 end
 
-    -- ERR-032: Sanitize legacy (pre-rev 2) shifted SavedVariables snapshots where a 48-slot Vault
-    -- or Slot 5 Reagent Bag leaked into B1, shifting B1..B8 right and double-counting Bank Cap.
+    -- ERR-032 / v1.60.23-beta.2: Unconditionally sanitize any cached SavedVariables snapshot
+    -- where the 48-slot Bank Vault or Slot 5 Reagent Bag leaked into B1 (regardless of bankSchemaRev or baseSlots),
+    -- shifting B1..B8 left and auto-healing every cached alt immediately on /reload without needing a Bank visit.
+    -- WoW: Forever 1.60.1 has NO equippable 48-slot bank bag (48 = default 8x6 Bank Vault).
     local schemaRev = tonumber(bankData.bankSchemaRev) or 0
-    if schemaRev < 2 and type(rawSlots[1]) == "table" then
+    if type(rawSlots[1]) == "table" then
         local s1 = rawSlots[1]
         local s1Slots = tonumber(s1.slots) or 0
         local s1BagID = tonumber(s1.bagID)
-        local isLeakedVault48 = (s1Slots >= FOREVER_BANK_VAULT_SLOTS and baseSlots < FOREVER_BANK_VAULT_SLOTS)
+        local isLeakedVault48 = (s1Slots >= FOREVER_BANK_VAULT_SLOTS)
         local isLeakedReagent = (reagentBagID ~= nil and s1BagID ~= nil and s1BagID == reagentBagID)
         if isLeakedVault48 or isLeakedReagent then
-            if isLeakedVault48 then
+            if isLeakedVault48 and rawBaseSlots < FOREVER_BANK_VAULT_SLOTS then
                 baseSlots = s1Slots
                 local s1Free = tonumber(s1.freeSlots)
                 if s1Free and s1Free >= 0 and s1Free <= baseSlots then
@@ -438,7 +440,8 @@ local function NormalizeBankData(bankData)
         if type(s) == "table" then
             local sl = tonumber(s.slots) or 0
             local bid = tonumber(s.bagID)
-            local invalidBag = (bid ~= nil and (bid == baseBankID or (reagentBagID ~= nil and bid == reagentBagID)))
+            local invalidBag = (sl >= FOREVER_BANK_VAULT_SLOTS)
+                or (bid ~= nil and (bid == baseBankID or (reagentBagID ~= nil and bid == reagentBagID)))
             if not invalidBag and (sl > 0 or s.purchased == true) then
                 if idx > purchased then purchased = idx end
             end
@@ -457,7 +460,9 @@ local function NormalizeBankData(bankData)
         local s = rawSlots[idx]
         local isPurchased = (idx <= purchased)
         local bid = (type(s) == "table" and tonumber(s.bagID)) or nil
-        local isDupOrInvalid = (bid ~= nil) and (bid == baseBankID or (reagentBagID ~= nil and bid == reagentBagID) or seenBagIDs[bid] == true)
+        local rawSl = (type(s) == "table" and tonumber(s.slots)) or 0
+        local isDupOrInvalid = (rawSl >= FOREVER_BANK_VAULT_SLOTS)
+            or ((bid ~= nil) and (bid == baseBankID or (reagentBagID ~= nil and bid == reagentBagID) or seenBagIDs[bid] == true))
         if not isPurchased then
             normSlots[idx] = {
                 slotIdx = idx,
@@ -516,7 +521,7 @@ local function NormalizeBankData(bankData)
     local totUsed = math.max(0, totCap - totFree)
 
     return {
-        bankSchemaRev = math.max(schemaRev, 3),
+        bankSchemaRev = math.max(schemaRev, 4),
         purchasedSlots = purchased,
         maxBankSlots = maxSlots,
         isFull = (purchased >= maxSlots) or (bankData.isFull == true),
@@ -589,7 +594,8 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
 
     local baseBankID, firstBankBag, defaultMaxBank = C.GetBankBagIDRange()
     local reagentBagID = (type(C.GetReagentBagContainerID) == "function" and C.GetReagentBagContainerID()) or nil
-    local baseSlots = C.GetContainerNumSlots(baseBankID) or 0
+    local rawBaseSlots = C.GetContainerNumSlots(baseBankID) or 0
+    local baseSlots = rawBaseSlots
     local baseFree = (baseSlots > 0) and (C.GetContainerNumFreeSlots(baseBankID) or 0) or 0
     -- Permanent WoW: Forever (1.60.1) lock: base Bank Vault (-1) is ALWAYS 48 slots (8x6), never Classic 24/28/32.
     if baseSlots > 0 and baseSlots < FOREVER_BANK_VAULT_SLOTS then
@@ -662,8 +668,10 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
                     isValidBagItem = true
                     if info.bagType then bType = info.bagType end
                     if info.name then bagName = info.name end
-                    if numSlots <= 0 and tonumber(info.slots) and tonumber(info.slots) > 0 then
-                        numSlots = tonumber(info.slots)
+                    local infoSlots = tonumber(info.slots) or 0
+                    if infoSlots > 0 and (numSlots <= 0 or (numSlots >= FOREVER_BANK_VAULT_SLOTS and infoSlots < FOREVER_BANK_VAULT_SLOTS)) then
+                        numSlots = infoSlots
+                        if freeSlots > numSlots then freeSlots = numSlots end
                     end
                 end
                 isSB, isBoP = InspectBagBinding(invSlot, link)
@@ -693,13 +701,15 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
         }
     end
 
-    -- ERR-032 safeguard: WoW: Forever 1.60.1 has NO 48-slot equippable bank bag (48 = default 8x6 Bank Vault).
-    -- If client container indexing ever shifts the 48-slot Vault into B1 while baseBankID reports <48,
-    -- promote the 48-slot Vault into Vault and re-align B1..B8 cleanly without double-counting.
-    if baseSlots < 48 and type(probed[1]) == "table" and (tonumber(probed[1].slots) or 0) >= 48 and (not probed[1].isValidBagItem) then
-        baseSlots = tonumber(probed[1].slots) or 48
-        baseFree = math.min(baseSlots, math.max(0, tonumber(probed[1].freeSlots) or 0))
-        baseUsed = math.max(0, baseSlots - baseFree)
+    -- ERR-032 / v1.60.23-beta.2 safeguard: WoW: Forever 1.60.1 has NO 48-slot equippable bank bag (48 = default 8x6 Bank Vault).
+    -- Unconditionally strip/shift any leaked 48-slot Vault container out of B1 regardless of clamped baseSlots,
+    -- promoting it into Vault counts only when rawBaseSlots reported <48, and re-aligning B1..B8 cleanly.
+    if type(probed[1]) == "table" and (tonumber(probed[1].slots) or 0) >= FOREVER_BANK_VAULT_SLOTS and (not probed[1].isValidBagItem) then
+        if rawBaseSlots < FOREVER_BANK_VAULT_SLOTS then
+            baseSlots = tonumber(probed[1].slots) or FOREVER_BANK_VAULT_SLOTS
+            baseFree = math.min(baseSlots, math.max(0, tonumber(probed[1].freeSlots) or 0))
+            baseUsed = math.max(0, baseSlots - baseFree)
+        end
         local shifted = {}
         highestEquippedSlot = 0
         for idx = 1, maxBankSlots do
@@ -752,6 +762,10 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
             }
         else
             local sl = p.slots or 0
+            -- Hard guard: WoW: Forever 1.60.1 has no >=48-slot equippable bank bag; never write a leaked Vault slot into B1..B8.
+            if sl >= FOREVER_BANK_VAULT_SLOTS then
+                sl = 0
+            end
             local fr = (sl > 0) and math.min(sl, math.max(0, p.freeSlots or 0)) or 0
             local us = math.max(0, sl - fr)
             if sl > 0 then
@@ -800,7 +814,7 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     local nextTs = (nowTs > prevTs) and nowTs or (prevTs + 1)
 
     local snap = {
-        bankSchemaRev = 3,
+        bankSchemaRev = 4,
         purchasedSlots = effectivePurchased,
         maxBankSlots = maxBankSlots,
         isFull = (isFull == true) or (effectivePurchased >= maxBankSlots),
