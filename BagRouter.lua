@@ -841,14 +841,14 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     return snap
 end
 
--- Check whether a candidate character can equip/upgrade from `bagInfo`.
--- Returns: (canUpgrade, slotGain, targetSlotIndex)
+-- Check whether a candidate character can equip/upgrade from `bagInfo` in Inventory slots (1..4 + Reagent 5).
+-- Returns: (canUpgrade, slotGain, targetSlotIndex, currentSlotSize)
 function BR:EvaluateUpgradeForChar(charInfo, bagInfo, overrideBags)
-    if not charInfo or not bagInfo or not bagInfo.slots then return false, 0, nil end
+    if not charInfo or not bagInfo or not bagInfo.slots then return false, 0, nil, 0 end
     local bags = overrideBags or charInfo.equippedBags
     -- Never assume unscanned characters have 4 empty slots! Require either live login scan or Altoholic/DataStore_Containers data.
     if type(bags) ~= "table" then
-        return false, 0, nil
+        return false, 0, nil, 0
     end
 
     local charClass = string.upper(charInfo.class or "")
@@ -858,7 +858,7 @@ function BR:EvaluateUpgradeForChar(charInfo, bagInfo, overrideBags)
 
     -- 1. Quiver / Ammo Pouch: Hunters ONLY (upgrades smaller quiver or fills an empty slot if no quiver yet)
     if newType == "quiver" then
-        if not isHunter then return false, 0, nil end
+        if not isHunter then return false, 0, nil, 0 end
         local existingQuiverIdx = nil
         local emptyIdx = nil
         for i = 1, 4 do
@@ -872,25 +872,25 @@ function BR:EvaluateUpgradeForChar(charInfo, bagInfo, overrideBags)
         if existingQuiverIdx then
             local cur = bags[existingQuiverIdx].slots or 0
             if newSlots > cur then
-                return true, (newSlots - cur), existingQuiverIdx
+                return true, (newSlots - cur), existingQuiverIdx, cur
             end
-            return false, 0, nil
+            return false, 0, nil, 0
         elseif emptyIdx then
-            return true, newSlots, emptyIdx
+            return true, newSlots, emptyIdx, 0
         end
-        return false, 0, nil
+        return false, 0, nil, 0
     end
 
     -- 2. Soul Bag: Warlocks ONLY
     if newType == "soul" then
-        if charClass ~= "WARLOCK" then return false, 0, nil end
+        if charClass ~= "WARLOCK" then return false, 0, nil, 0 end
     end
 
     -- 3. Specialty Trade Bags (Herb, Enchanting, Mining, etc.): only characters with that matching profession
     if IsSpecialtyTradeBag(newType) then
         local reqProf = SPECIALTY_PROF_MAP[newType]
         local hasProf = charInfo.professions and charInfo.professions[reqProf] ~= nil
-        if not hasProf then return false, 0, nil end
+        if not hasProf then return false, 0, nil, 0 end
     end
 
     -- 4. Reagent Bag:
@@ -899,29 +899,33 @@ function BR:EvaluateUpgradeForChar(charInfo, bagInfo, overrideBags)
     if newType == "reagent" then
         local bestGain = 0
         local bestIdx = nil
+        local bestCur = 0
         -- Check dedicated reagent slot 5 if present
         if bags[5] then
             local cur5 = bags[5].slots or 0
             if newSlots > cur5 then
                 bestGain = newSlots - cur5
                 bestIdx = 5
+                bestCur = cur5
             end
         end
         -- Check specialty trade bags in slots 1..4 (ONLY supersede if strictly more capacity!)
         for i = 1, 4 do
             local s = bags[i] or { slots = 0, bagType = "empty" }
             if IsSpecialtyTradeBag(s.bagType) and newSlots > (s.slots or 0) then
-                local gain = newSlots - (s.slots or 0)
+                local cur = s.slots or 0
+                local gain = newSlots - cur
                 if gain > bestGain then
                     bestGain = gain
                     bestIdx = i
+                    bestCur = cur
                 end
             end
         end
         if bestIdx then
-            return true, bestGain, bestIdx
+            return true, bestGain, bestIdx, bestCur
         end
-        return false, 0, nil
+        return false, 0, nil, 0
     end
 
     -- 5. Regular Bag (or Specialty Trade Bag for matching profession):
@@ -945,6 +949,7 @@ function BR:EvaluateUpgradeForChar(charInfo, bagInfo, overrideBags)
 
     local bestGain = 0
     local bestIdx = nil
+    local bestCur = 0
     for i = 1, 4 do
         local s = bags[i] or { slots = 0, bagType = "empty" }
         local curSlots = s.slots or 0
@@ -961,6 +966,7 @@ function BR:EvaluateUpgradeForChar(charInfo, bagInfo, overrideBags)
                     if gain > bestGain then
                         bestGain = gain
                         bestIdx = i
+                        bestCur = curSlots
                     end
                 end
             end
@@ -968,16 +974,89 @@ function BR:EvaluateUpgradeForChar(charInfo, bagInfo, overrideBags)
     end
 
     if bestIdx then
-        return true, bestGain, bestIdx
+        return true, bestGain, bestIdx, bestCur
     end
-    return false, 0, nil
+    return false, 0, nil, 0
 end
 
--- Pick the highest-priority recipient for a bag upgrade:
---   1. Highest Level
---   2. Most Played Time
---   3. Highest Total Bag Space (completes near-full sets first: 1 empty beats 2 empty; 1x6+3x8 beats 4x6; default-only is lowest)
---   4. Largest Slot Gain (tiebreaker)
+-- Check whether a candidate character can equip/upgrade from `bagInfo` in purchased Bank Bag slots (B1..B8).
+-- Uses bankSchemaRev = 4 normalized cached bank data; NEVER targets locked/unpurchased bank slots.
+-- Quivers, Ammo Pouches, and Soul Bags remain strictly Inventory-only.
+-- Returns: (canUpgrade, slotGain, targetBankSlotIdx, currentSlotSize)
+function BR:EvaluateBankUpgradeForChar(charInfo, bagInfo, overrideBankSlots, charNameOverride)
+    if not charInfo or not bagInfo or not bagInfo.slots then return false, 0, nil, 0 end
+    local newType = bagInfo.bagType or "regular"
+    local newSlots = tonumber(bagInfo.slots) or 0
+    if newSlots <= 0 then return false, 0, nil, 0 end
+
+    -- Keep Quivers / Ammo Pouches / Soul Bags strictly Inventory-only (never route into Bank slots)
+    if newType == "quiver" or newType == "soul" then
+        return false, 0, nil, 0
+    end
+
+    -- Specialty Trade Bags require the matching profession on the recipient
+    local isSpecOrReagent = IsSpecialtyTradeBag(newType) or (newType == "reagent")
+    if IsSpecialtyTradeBag(newType) then
+        local reqProf = SPECIALTY_PROF_MAP[newType]
+        local hasProf = charInfo.professions and charInfo.professions[reqProf] ~= nil
+        if not hasProf then return false, 0, nil, 0 end
+    end
+
+    local bankSlots = overrideBankSlots
+    if type(bankSlots) ~= "table" then
+        local bankData = BR:GetCachedBankData(charNameOverride or charInfo.name, charInfo)
+        if type(bankData) ~= "table" or type(bankData.slots) ~= "table" then
+            return false, 0, nil, 0
+        end
+        bankSlots = bankData.slots
+    end
+
+    local bestGain = 0
+    local bestIdx = nil
+    local bestCur = 0
+    for i = 1, 8 do
+        local s = bankSlots[i]
+        -- Strictly purchased bank slots ONLY (never route into locked/unpurchased slots!)
+        if type(s) == "table" and s.purchased == true then
+            local curSlots = tonumber(s.slots) or 0
+            local curType = s.bagType or ((curSlots > 0) and "regular" or "empty")
+            if curSlots < FOREVER_BANK_VAULT_SLOTS and newSlots > curSlots then
+                local compatible = false
+                if isSpecOrReagent then
+                    -- Specialty/profession/reagent bags only upgrade empty or strictly smaller matching-type bank slots
+                    compatible = (curSlots == 0 or curType == newType)
+                else
+                    -- Standard bags upgrade empty purchased bank slots or strictly smaller standard bank bags
+                    compatible = (curSlots == 0 or curType == "regular")
+                end
+                if compatible then
+                    local gain = newSlots - curSlots
+                    if gain > bestGain then
+                        bestGain = gain
+                        bestIdx = i
+                        bestCur = curSlots
+                    end
+                end
+            end
+        end
+    end
+
+    if bestIdx then
+        return true, bestGain, bestIdx, bestCur
+    end
+    return false, 0, nil, 0
+end
+
+-- Option B Strict Level-First Bag Upgrade Recipient Selector (Inventory 1..4/5 + Purchased Bank B1..B8):
+--   On the SAME character: prefers Inventory upgrade before Purchased Bank upgrade.
+--   Across eligible characters (including logged-in sender for self-upgrade protection):
+--     1. Highest Level (Lv 60 Bank upgrade beats Lv 58 Inventory upgrade so replaced bags trickle down!)
+--     2. Most Played Time
+--     3. Highest Total Inventory Bag Space
+--     4. Inventory upgrade before Bank upgrade (tiebreaker)
+--     5. Largest Slot Gain (tiebreaker)
+--     6. Self before equal-everything alt
+--     7. Alphabetical name
 local function CloneBagsTable(bags)
     local copy = {}
     for k, v in pairs(bags) do
@@ -988,31 +1067,99 @@ local function CloneBagsTable(bags)
     return copy
 end
 
+local function CloneBankSlotsTable(slots)
+    local copy = {}
+    for k, v in pairs(slots) do
+        if type(v) == "table" then
+            copy[k] = {
+                slotIdx = v.slotIdx or k,
+                purchased = (v.purchased == true),
+                slots = tonumber(v.slots) or 0,
+                bagType = v.bagType or "empty",
+            }
+        end
+    end
+    return copy
+end
+
+local function FormatBagUpgradeLabel(targetKind, slotIdx, curSlots, newSlots)
+    local fromStr = (tonumber(curSlots) and tonumber(curSlots) > 0) and (tostring(curSlots) .. "s") or "Empty"
+    if targetKind == "bank" then
+        return string.format("Bank B%d: %s -> %ds", tonumber(slotIdx) or 1, fromStr, tonumber(newSlots) or 0)
+    end
+    local slotName = (slotIdx == 5) and "Reagent" or ("Bag " .. tostring(slotIdx or 1))
+    return string.format("%s: %s -> %ds", slotName, fromStr, tonumber(newSlots) or 0)
+end
+
 function BR:FindBestRecipientForBag(bagInfo, simState)
     if not bagInfo or not bagInfo.isBag then return nil, nil end
 
     local roster = NS:GetActiveRoster()
     local candidates = {}
 
+    local simInv = nil
+    local simBank = nil
+    if type(simState) == "table" then
+        simState._inv = simState._inv or {}
+        simState._bank = simState._bank or {}
+        simInv = simState._inv
+        simBank = simState._bank
+    end
+
     for exactName, info in pairs(roster) do
-        if info and info.verified and not C.IsCurrentPlayer(exactName) and not NS.Roster:IsExcludedFromMail(info) then
-            local isOwn = (info.isOwnAlt == true) or (info.source == "login") or (info.source == "altoholic")
-            if isOwn and type(info.equippedBags) == "table" then
-                local simBags = (simState and simState[exactName]) or info.equippedBags
-                local canUpgrade, gain, slotIdx = BR:EvaluateUpgradeForChar(info, bagInfo, simBags)
+        if type(info) == "table" and info.verified then
+            local isSelf = C.IsCurrentPlayer(exactName)
+            local isOwn = isSelf or (info.isOwnAlt == true) or (info.source == "login") or (info.source == "altoholic")
+            local isExcluded = (not isSelf) and NS.Roster:IsExcludedFromMail(info)
+            if isOwn and not isExcluded then
+                local curInvBags = (simInv and simInv[exactName]) or info.equippedBags
+                local cachedBank = BR:GetCachedBankData(exactName, info)
+                local curBankSlots = (simBank and simBank[exactName]) or (type(cachedBank) == "table" and cachedBank.slots or nil)
+
+                local canUpgrade, gain, slotIdx, curSlots = false, 0, nil, 0
+                local targetKind = nil
+
+                -- On the same character, always prefer Inventory upgrade before Purchased Bank upgrade
+                if type(curInvBags) == "table" then
+                    local invCan, invGain, invSlot, invCur = BR:EvaluateUpgradeForChar(info, bagInfo, curInvBags)
+                    if invCan then
+                        canUpgrade, gain, slotIdx, curSlots = true, invGain, invSlot, invCur
+                        targetKind = "inv"
+                    end
+                end
+                if not canUpgrade and type(curBankSlots) == "table" then
+                    local bankCan, bankGain, bankSlot, bankCur = BR:EvaluateBankUpgradeForChar(info, bagInfo, curBankSlots, exactName)
+                    if bankCan then
+                        canUpgrade, gain, slotIdx, curSlots = true, bankGain, bankSlot, bankCur
+                        targetKind = "bank"
+                    end
+                end
+
                 if canUpgrade then
                     local totSpace = 0
-                    for i = 1, 4 do
-                        local s = simBags[i]
-                        if type(s) == "table" then totSpace = totSpace + (tonumber(s.slots) or 0) end
+                    if type(curInvBags) == "table" then
+                        for i = 1, 4 do
+                            local s = curInvBags[i]
+                            if type(s) == "table" then totSpace = totSpace + (tonumber(s.slots) or 0) end
+                        end
+                    end
+                    local charLevel = tonumber(info.level) or 0
+                    if isSelf and type(UnitLevel) == "function" then
+                        local liveLvl = tonumber(UnitLevel("player")) or 0
+                        if liveLvl > charLevel then charLevel = liveLvl end
                     end
                     table.insert(candidates, {
                         name = exactName,
-                        level = tonumber(info.level) or 0,
+                        isSelf = isSelf,
+                        level = charLevel,
                         played = tonumber(info.playedTime) or 0,
                         totalSpace = totSpace,
+                        isInv = (targetKind == "inv"),
+                        targetKind = targetKind,
                         gain = gain,
                         slotIdx = slotIdx,
+                        curSlots = curSlots,
+                        targetLabel = FormatBagUpgradeLabel(targetKind, slotIdx, curSlots, bagInfo.slots),
                     })
                 end
             end
@@ -1025,17 +1172,37 @@ function BR:FindBestRecipientForBag(bagInfo, simState)
         if a.level ~= b.level then return a.level > b.level end
         if a.played ~= b.played then return a.played > b.played end
         if a.totalSpace ~= b.totalSpace then return a.totalSpace > b.totalSpace end
+        if a.isInv ~= b.isInv then return a.isInv end
         if a.gain ~= b.gain then return a.gain > b.gain end
+        if a.isSelf ~= b.isSelf then return a.isSelf end
         return string.lower(a.name) < string.lower(b.name)
     end)
 
     local winner = candidates[1]
-    -- Record simulated slot fill so multiple bags in the same inventory distribute accurately across alts
+    -- Record simulated Inventory OR Bank slot fill so multiple bags in the same pass distribute accurately
+    -- (including keeping only as many bags as the sender can upgrade before routing remaining bags to alts!)
     if simState and winner and winner.slotIdx then
-        local baseBags = simState[winner.name] or roster[winner.name].equippedBags
-        local updated = CloneBagsTable(baseBags)
-        updated[winner.slotIdx] = { slots = bagInfo.slots, bagType = bagInfo.bagType }
-        simState[winner.name] = updated
+        if winner.targetKind == "inv" then
+            local baseBags = simInv[winner.name] or (roster[winner.name] and roster[winner.name].equippedBags)
+            if type(baseBags) == "table" then
+                local updated = CloneBagsTable(baseBags)
+                updated[winner.slotIdx] = { slots = bagInfo.slots, bagType = bagInfo.bagType }
+                simInv[winner.name] = updated
+            end
+        elseif winner.targetKind == "bank" then
+            local cachedBank = BR:GetCachedBankData(winner.name, roster[winner.name])
+            local baseBank = simBank[winner.name] or (type(cachedBank) == "table" and cachedBank.slots or nil)
+            if type(baseBank) == "table" then
+                local updated = CloneBankSlotsTable(baseBank)
+                updated[winner.slotIdx] = {
+                    slotIdx = winner.slotIdx,
+                    purchased = true,
+                    slots = bagInfo.slots,
+                    bagType = bagInfo.bagType or "regular",
+                }
+                simBank[winner.name] = updated
+            end
+        end
     end
 
     return winner.name, winner

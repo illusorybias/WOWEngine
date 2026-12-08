@@ -3271,6 +3271,7 @@ function MR:BuildShipmentPlan(forcedTarget)
         skippedGrey = 0,
         skippedExcluded = 0,
         keptForSelf = 0,
+        keptSelfBagNotes = {},
         customMatched = 0,
         missingCats = {},
         greyPrompts = {},
@@ -3474,9 +3475,18 @@ function MR:BuildShipmentPlan(forcedTarget)
                                 if addonHeld then
                                     stats.skippedMC = stats.skippedMC + 1
                                 else
-                                    local bagDest = bagInfo and NS.BagRouter:FindBestRecipientForBag(bagInfo, simBagState) or nil
-                                    if bagDest then
+                                    local bagDest, bagMeta = bagInfo and NS.BagRouter:FindBestRecipientForBag(bagInfo, simBagState) or nil
+                                    if bagMeta and bagMeta.isSelf then
+                                        -- Option B self-upgrade guard: logged-in sender outranks eligible alts and needs this Inventory/Bank bag upgrade
+                                        stats.keptForSelf = stats.keptForSelf + 1
+                                        if bagMeta.targetLabel then
+                                            table.insert(stats.keptSelfBagNotes, tostring(cleanName or "Bag") .. " (" .. bagMeta.targetLabel .. ")")
+                                        end
+                                    elseif bagDest then
                                         dest = bagDest
+                                        if bagMeta and bagMeta.targetLabel then
+                                            routeLabel = "Bags (" .. bagMeta.targetLabel .. ")"
+                                        end
                                     else
                                         local bagEligible, bagSelf = NS.Roster:GetEligibleTargetsForCategory("Bags")
                                         if #bagEligible == 0 and not bagSelf and IsBankAltEnabled() then
@@ -3934,7 +3944,10 @@ function MR:StageNextBatch(explicitRecipient)
         elseif #missingList > 0 then
             NS:Print("|cffff9900No recipient alt assigned for:|r " .. table.concat(missingList, ", ") .. ". Open |cffffd100/he setup|r -> Step 4 to assign alts.")
         elseif stats.keptForSelf > 0 then
-            NS:Print(string.format("Nothing to mail out: kept |cff00aeff%d|r item(s) belonging to |cffffd100%s|r (a character cannot mail to themselves).", stats.keptForSelf, playerName))
+            local selfBagDetail = (stats.keptSelfBagNotes and #stats.keptSelfBagNotes > 0)
+                and (" — self bag upgrade(s): " .. table.concat(stats.keptSelfBagNotes, ", "))
+                or ""
+            NS:Print(string.format("Nothing to mail out: kept |cff00aeff%d|r item(s) belonging to |cffffd100%s|r%s.", stats.keptForSelf, playerName, selfBagDetail))
         else
             NS:Print(string.format(
                 "Scanned %d bag items across bags 0..%d (0 staged: %d soulbound/protected, %d held by Mastercraft). Run |cffffd100/he testcustom|r to inspect custom rules.",
@@ -4005,7 +4018,11 @@ function MR:StageNextBatch(explicitRecipient)
 
         local extraNotes = {}
         if stats.keptForSelf > 0 then
-            table.insert(extraNotes, stats.keptForSelf .. " kept for self")
+            local selfNote = stats.keptForSelf .. " kept for self"
+            if stats.keptSelfBagNotes and #stats.keptSelfBagNotes > 0 then
+                selfNote = selfNote .. " (" .. table.concat(stats.keptSelfBagNotes, ", ") .. ")"
+            end
+            table.insert(extraNotes, selfNote)
         end
         if stats.skippedMC > 0 then
             table.insert(extraNotes, stats.skippedMC .. " held for Mastercraft")

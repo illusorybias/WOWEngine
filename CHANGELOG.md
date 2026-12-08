@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.60.23-beta.3 (2026-12-07)
+
+- **Strict Level-First Inventory + Purchased Bank (`B1..B8`) Bag Upgrade Routing & Sender Self-Guard (`BagRouter.lua`, `MailRouter.lua`)**:
+  - **Purchased Bank Bag (`B1..B8`) Evaluation:** Added `BR:EvaluateBankUpgradeForChar` using `bankSchemaRev = 4` sanitized cached bank data (strictly targeting `purchased == true` slots only — never locked slots). Standard bags upgrade empty or smaller standard bank bags; specialty/profession/reagent bags upgrade only empty or smaller matching-type bank slots for eligible characters; Quivers, Ammo Pouches, and Soul Bags remain strictly Inventory-only.
+  - **Strict Level-First Priority (Option B):** `BR:FindBestRecipientForBag` now evaluates BOTH Inventory (`1..4`/`5`) and Purchased Bank (`B1..B8`) across all verified same-faction own characters, sorting strictly by `Level DESC -> Played DESC -> Total Inv Space DESC -> Inventory before Bank -> Slot Gain DESC -> Self -> Name ASC` (and preferring Inventory over Bank on the same character) so higher-level characters upgrade first and replaced bags trickle down cleanly to lower-level alts.
+  - **Sender Self-Upgrade Guard & Clear Slot Labels:** MailRouter Priority 1.5 now protects bags that the currently logged-in character outranks all alts to upgrade (with multi-bag Inventory + Bank `simState` tracking so excess bags still route to alts), and displays explicit upgrade targets (`Bag X: 12s -> 16s` / `Bank BX: Empty -> 16s`) in staging summaries and chat notes.
+
 ## 1.60.23-beta.2 (2026-12-07)
 
 - **Bag Matrix Green `48s [SB]` Bank Bag Anti-Leak Fix (`BagRouter.lua`, `bankSchemaRev = 4`)**:
