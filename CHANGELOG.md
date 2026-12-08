@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.60.23 (2026-12-07)
+
+- **Pre-Dec-9 WoW: Forever Raid Readiness (`FU-035`)**:
+  - Unified 4 endgame reputation recipe entries (`22773` *Pattern: Sylvan Crown* `28481`, `17049` *Plans: Fiery Chain Girdle* `270`/`20872`, `18252` *Pattern: Core Armor Kit* `300`/`22727`, and `19216` *Pattern: Argent Boots* `255`/`23664`) across `ProfessionMatrices.lua` and `VendorRecipeAlert.lua` to verified WoW: Forever `1.60.1` XML truth (`0` Gate 4 metadata parity errors).
+  - Synced the 6th raid drop (`18292` *Schematic: Core Marksman Rifle*, `spellID 22795`) into `PM.DROP_RECIPES` for full `6/6` parity with `NS.WORLD_DROP_RECIPES`.
+  - Added verified Dec 9 Forever raid launch & Guardians of Hyjal notes (`Barrow Deeps` 10m, `Hyjal Summit` 20m, `Onyxia's Lair` 40m *Drakefire Amulet*, and `Artisan's Tier` 1->2 *Rousing Seed Pod* at Rhylin Stonethorn `70.6, 51.2` / Crafted T1 at Aisarra Nightmeadow `71.0, 51.2`) to `StatCapsUI.lua` (strictly zero unverified IDs), and resolved the Gate 6 header comment in `WaveTracker.lua`.
+- **Bag Matrix Green `48s [SB]` Anti-Leak & `bankSchemaRev = 4` Auto-Heal (`BagRouter.lua`)**:
+  - Removed the legacy `schemaRev < 2` and `baseSlots < 48` gates in `NormalizeBankData` (`bankSchemaRev = 4`) so every cached alt with a leaked `>= 48`-slot Bank Vault entry in `B1` auto-heals immediately on `/reload` without needing a bank visit.
+  - Preserved `rawBaseSlots` prior to the permanent `48`-slot Vault clamp in `ScanCurrentPlayerBankBags`, resolved real bag slot counts via `InspectBagItem`, and hard-guarded all `B1..B8` slots against `>= 48`-slot leaks.
+- **Strict Level-First Inventory + Purchased Bank (`B1..B8`) Bag Routing & Sender Self-Guard (`BagRouter.lua`, `MailRouter.lua`)**:
+  - Added `BR:EvaluateBankUpgradeForChar` using `bankSchemaRev = 4` sanitized cached bank data (strictly `purchased == true` slots only; standard bags upgrade empty/smaller standard bank bags; specialty/reagent bags upgrade empty/smaller matching-type bank slots for eligible characters; Quivers & Soul Bags stay Inventory-only).
+  - Upgraded `BR:FindBestRecipientForBag` to Option B strict Level-First across BOTH Inventory (`1..4`/`5`) and Purchased Bank (`B1..B8`) (`Level DESC -> Played DESC -> Total Inv Space DESC -> Inventory before Bank -> Slot Gain DESC -> Self -> Name ASC`, preferring Inventory over Bank on the same character) so higher-level characters upgrade first and replaced bags trickle down to lower-level alts.
+  - Added MailRouter Priority 1.5 sender self-upgrade protection with multi-bag Inventory + Bank `simState` tracking and explicit upgrade target labels (`Bag X: 12s -> 16s` / `Bank BX: Empty -> 16s`).
+- **Unified Zero-Bleed Window Z-Order Overhaul & `ERR-045` Legacy Point Fix (`ERR-050`, `ERR-045`)**:
+  - Enabled native WoW `SetToplevel(true)` across all `61` window/toast/menu sites (`0` remaining `DIALOG` windows across all modules), added centralized `UIParent`-guarded `SetToplevel(true)` + `OnShow` raise + close-button strata sync (`fLvl + 2`) in `ThemeManager.lua`, and lowered `BagRouter.lua` `footerBar` offset (`+15` -> `+2`) so back-window `X` buttons never bleed over front windows and Blizzard's `DIALOG` `StaticPopup1` Resurrection & Release Spirit dialogs stay 100% unobstructed.
+  - Permanently locked `WOWEngineLegacyPointToast` (`PointNagBanner.lua`) to `HIGH` strata with `SetToplevel(true)` in both frame creation and `OnShow`.
+- **Embedded `Snuggies v1.0.2` Full Stable (100% Byte-Identical Parity)**:
+  - Includes `FU-084` advisory Camp Party PvP Flag Mismatch Warning + non-leader `bagDownUntil` party-leave guard, `ERR-050` zero-bleed `SetToplevel(true)` polish, and `ERR-051` persistent host-session tracking (`S.hostedCurrentGroup`) with `500` unique **Host Wrap-Up** farewell jokes (`3,500` total unique WoW: Forever jokes in `SnuggiesJokes.lua`).
+- **Pipeline & Changelog Hygiene (`FU-010`, `ERR-033`)**:
+  - Updated `agent/export_code_snapshot.ps1` to sync `WOWEngine_Live_Codebase.txt` cleanly into the V2 Drive snapshot folder (`04 - Code Snapshots & Chunks`) and cleaned `CHANGELOG.md` formatting (`0` markdownlint errors).
+
 ## 1.60.23-beta.5 (2026-12-07)
 
 - **Embedded `Snuggies v1.0.2-beta.3` Byte-Identical Sync (`Snuggies.lua`, `SnuggiesJokes.lua`)**:
