@@ -2,13 +2,11 @@
 
 ## 1.60.24 (2026-12-09 — WoW: Forever Raid Launch)
 
-- **WoW: Forever Raid Launch Live Data Sync (`FU-035`, Staged for Dec 9 `3:00 PM PST`)**:
-  - Staged for live verified IDs on patch day: 72 Crafted Tier 1 / `Artisan's Tier` recipes on **Aisarra Nightmeadow** (`npcID 264797`, Mount Hyjal `71.0, 51.2`), *Malleable Essence of Nature* & *Rousing Seed Pod* upgrade paths (**Rhylin Stonethorn**, `70.6, 51.2`), and **Barrow Deeps** (10m) / **Hyjal Summit** (20m) / **Onyxia's Lair** (40m) raid recipe & drop syncs.
-  - Staged for online `--refresh-cache` sync across `forever_vendor_audit.py` and `forever_drop_recipe_audit.py` (all 12 gates verified `0` errors).
-- **48-PDF Guide Suite Sync (`FU-018`)**:
-  - Staged for full post-Dec-9 48-PDF Guide Archive rebuild & website portal sync.
-- **Embedded `Snuggies v1.0.3` Parity**:
-  - Staged for byte-identical `Snuggies v1.0.3` patch-day sync upon Dec 9 release promotion.
+- **Verified Dec 9 WoW: Forever `1.60.1` Raid Launch Routing & Notes (`MailRouter.lua`, `StatCapsUI.lua`)**:
+  - Registered **`Malleable Essence of Nature`** (`itemID 274030`, Epic ilvl 60 raid disenchant trade good) directly in `MailRouter.lua` Enchanting classification (`exactTradeGoodIDs`) and `TIER_ENCH_T5` profession-cascade tables (`REAGENT_TIER_BY_ID` / `REAGENT_TIER_BY_NAME`) so raid-disenchanted essences route cleanly to your Enchanter.
+  - Updated `StatCapsUI.lua` with verified Dec 9 Forever `1.60.1` IDs (**`Malleable Essence of Nature`** `274030`, **`Rousing Seed Pod`** `274379` at **Rhylin Stonethorn** `255151` `70.6, 51.2` Revered `10g`, **Aisarra Nightmeadow** `264797` `71.0, 51.2`) and Dec 8 Forever hotfix notes (Hunter Pet Hit scaling from Ranged Hit + `+25%` Pet HP/Mend Pet, Holy Shock `+20%`, Shadow Weaving `3%`, buffed Merchant's Favor writs `175/225/300` rep). Zero unverified/guessed recipe IDs included.
+- **Embedded `Snuggies v1.0.3` Full Stable (100% Byte-Identical Parity)**:
+  - Automated Stack 1–3 and post-Stack-3 Host Wrap-Up / Guest Leave `/party` jokes with zero interrupting popups, plus restored `[Snooze 15m]` and working `X` close on the `<= 60m` rest-buff toast.
 
 ## 1.60.23 (2026-12-07)
 

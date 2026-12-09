@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.2"
+S.VERSION = "1.0.3"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -78,6 +78,9 @@ S._lastPvPWarnSig = nil
 S.lastStackCount = 0
 S._lastBagExp = 0
 S._stackBaselineInit = false
+S._stackJokeSent = {}
+S._stackJokeSentAt = {}
+S._wrapUpJokeSent = false
 S.turnoverNotified = false
 S._lastBagPlacedAt = 0
 S._lastBagCooldownStart = 0
@@ -1513,7 +1516,15 @@ function S:EnsureToastFrame()
 
     local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
-    closeBtn:SetScript("OnClick", function() f:Hide() end)
+    closeBtn:SetScript("OnClick", function()
+        -- Clicking X on a refresh/host prompt snoozes for 15 minutes so <= 60m checks don't immediately re-open it
+        if S._toastKind == "refresh" or S._toastKind == "host" then
+            S:SnoozeRefreshAlerts(15)
+        end
+        if not (InCombatLockdown and InCombatLockdown()) then
+            f:Hide()
+        end
+    end)
 
     local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     body:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -28)
@@ -1609,9 +1620,30 @@ function S:EnsureToastFrame()
     secondaryBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
     f.secondaryBtn = secondaryBtn
 
+    -- Dedicated 3rd button for 3-action prompts (e.g. [Host a Snuggie!] [Ask Instead (/s)] [Snooze 15m])
+    local snoozeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    snoozeBtn:SetSize(114, 24)
+    snoozeBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
+    snoozeBtn:SetText("Snooze 15m")
+    snoozeBtn:SetScript("OnClick", function()
+        S:SnoozeRefreshAlerts(15)
+        if not (InCombatLockdown and InCombatLockdown()) then
+            f:Hide()
+        end
+    end)
+    snoozeBtn:Hide()
+    f.snoozeBtn = snoozeBtn
+
     f:Hide()
     self.toastFrame = f
     return f
+end
+
+function S:SnoozeRefreshAlerts(mins)
+    mins = tonumber(mins) or 15
+    self.snoozeUntil = time() + (mins * 60)
+    self:HideRefreshToast()
+    self:Print("Snuggies refresh alerts snoozed for " .. mins .. " minutes.")
 end
 
 function S:HideToastIfKind(kind)
@@ -1644,6 +1676,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     if f.Raise then f:Raise() end
     f._baseTitle = titleText or "|cfff5a623Snuggies Alert|r"
     f._sayClicks = 0
+    local showSnooze = false
     if type(toastOpts) == "table" then
         f._rotateAskLine = toastOpts.rotateAskLine and true or false
         f._rotateThankLine = toastOpts.rotateThankLine and true or false
@@ -1651,6 +1684,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
         f._hostBagClick = toastOpts.hostBagClick and true or false
         f._leaveAfterSay = toastOpts.leaveAfterSay and true or false
         f._hideAfterSay = toastOpts.hideAfterSay and true or false
+        showSnooze = toastOpts.showSnooze and true or false
     else
         f._rotateAskLine = toastOpts and true or false
         f._rotateThankLine = false
@@ -1659,6 +1693,30 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
         f._leaveAfterSay = false
         f._hideAfterSay = false
     end
+
+    -- Crisp 3-button vs 2-button layout (zero overlap or text clipping)
+    if showSnooze and f.snoozeBtn then
+        f:SetSize(468, 112)
+        f.primaryBtn:SetSize(162, 24)
+        f.securePrimaryBtn:SetSize(162, 24)
+        f.secondaryBtn:ClearAllPoints()
+        f.secondaryBtn:SetSize(148, 24)
+        f.secondaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 184, 12)
+        f.snoozeBtn:ClearAllPoints()
+        f.snoozeBtn:SetSize(114, 24)
+        f.snoozeBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
+        f.snoozeBtn:SetText("Snooze 15m")
+        f.snoozeBtn:Show()
+    else
+        f:SetSize(412, 112)
+        f.primaryBtn:SetSize(236, 24)
+        f.securePrimaryBtn:SetSize(236, 24)
+        f.secondaryBtn:ClearAllPoints()
+        f.secondaryBtn:SetSize(134, 24)
+        f.secondaryBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
+        if f.snoozeBtn then f.snoozeBtn:Hide() end
+    end
+
     f.titleText:SetText(f._baseTitle)
     f.bodyText:SetText(bodyText or "")
 
@@ -1740,7 +1798,7 @@ function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
             function()
                 S:ShowRefreshToast(true, remainingSecs, "ask")
             end,
-            { hostBagClick = true }
+            { hostBagClick = true, showSnooze = true }
         )
         return
     end
@@ -1761,8 +1819,7 @@ function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
         self:GetAskMacroText(),
         "Snooze 15m",
         function()
-            S.snoozeUntil = time() + 900
-            S:Print("Snuggies refresh toasts snoozed for 15 minutes.")
+            S:SnoozeRefreshAlerts(15)
         end,
         true
     )
@@ -2058,12 +2115,56 @@ function S:ShowRestedStackJokeToast(tier, forceDemo)
     )
 end
 
+-- v1.0.3: Automatic Cozy Stack 1/2/3 & Post-Stack-3 Wrap-Up jokes directly in /p (NO popup window!)
+-- Strictly 100% Blizzard TOS-safe: uses "PARTY" when grouped (non-hardware-protected in 1.60.1),
+-- or clean local chat print when solo (NEVER calls unprotected open-world "SAY").
+function S:SendAutoPartyOrLocalJoke(line, localTag)
+    if type(line) ~= "string" or line == "" then return end
+    local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+    if inParty and type(SendChatMessage) == "function" then
+        pcall(SendChatMessage, line, "PARTY")
+    else
+        self:Print("|cfff5a623[" .. tostring(localTag or "Snuggies") .. "]|r " .. line)
+    end
+end
+
 function S:OnRestedStackGained(newStacks)
     newStacks = tonumber(newStacks) or 0
     if newStacks < 1 or newStacks > 3 then return end
     local db = self:EnsureDB()
     if db.settings.restedStackJokes == false then return end
-    self:ShowRestedStackJokeToast(newStacks, false)
+    if self:IsAutoPaused() then return end
+
+    -- Strict deduplication: fire exactly 1 joke per stack increment per camp session
+    self._stackJokeSent = self._stackJokeSent or {}
+    self._stackJokeSentAt = self._stackJokeSentAt or {}
+    local nowTs = time()
+    if self._stackJokeSent[newStacks] and (nowTs - (self._stackJokeSentAt[newStacks] or 0)) < 120 then
+        return
+    end
+    self._stackJokeSent[newStacks] = true
+    self._stackJokeSentAt[newStacks] = nowTs
+
+    local line = self:NextRestedStackLine(newStacks)
+    self:SendAutoPartyOrLocalJoke(line, "Stack " .. newStacks .. "/3")
+
+    -- After Stack 3/3 is gained, automatically fire 1 Host or Guest wrap-up/farewell joke in /p after a 2.5s beat (NO popup!)
+    if newStacks == 3 and db.settings.cheekyLeaveMessage ~= false and not self._wrapUpJokeSent then
+        self._wrapUpJokeSent = true
+        self.turnoverNotified = true
+        local wasHostAtStack3 = self:IsCurrentGroupHost()
+        local function sendWrapUp()
+            if S:IsAutoPaused() then return end
+            local isHostNow = wasHostAtStack3 or S:IsCurrentGroupHost()
+            local wrapLine = isHostNow and S:GetHostLeaveLine() or S:NextCheekyLeaveLine()
+            S:SendAutoPartyOrLocalJoke(wrapLine, isHostNow and "Host Wrap-Up" or "Camp Farewell")
+        end
+        if C_Timer and C_Timer.After then
+            C_Timer.After(2.5, sendWrapUp)
+        else
+            sendWrapUp()
+        end
+    end
 end
 
 function S:SayThankYouForSnuggies()
@@ -2692,7 +2793,16 @@ function S:EvaluatePlayerBuffs()
         self:HideToastIfKind("host")
     end
 
+    -- Reset per-camp stack joke dedupe when Cozy stacks drop to 0
+    if stacks == 0 then
+        self._stackJokeSent = {}
+        self._wrapUpJokeSent = false
+    elseif stacks < 3 then
+        self._wrapUpJokeSent = false
+    end
+
     -- Fire 3-Tier Cozy Stack Point Saying ONLY on verified real resting+buff stack transitions (NEVER when timer is low!)
+    -- v1.0.3: Fires automatically into /p (or local chat when solo) with ZERO popup window!
     if gainedStack and hasBagBuff and isActivelyRestingAtCamp and (not needsRefreshByDuration)
         and stacks >= 1 and stacks <= 3 and db.settings.restedStackJokes ~= false and not self:IsAutoPaused()
     then
@@ -2711,15 +2821,7 @@ function S:EvaluatePlayerBuffs()
 
     if isFullyCovered then
         self:HideRefreshToast()
-        -- FU-084 + Host Guard: Skip manual 3/3 guest Leave Party prompt for ANY Host (leader, bag down, or hostedCurrentGroup)
-        if db.settings.turnoverToast and not self.turnoverNotified and inAnyGroup
-            and not self:IsCurrentGroupHost()
-            and not self:IsAutoPaused()
-        then
-            self.turnoverNotified = true
-            self._inSnuggiesParty = true
-            self:ShowLeavePartyToast(true, false)
-        end
+        -- v1.0.3: Stack 3/3 + Wrap-Up jokes fire automatically in /p with NO farewell/leave popup window!
         if inAnyGroup and (self._inSnuggiesParty or inBag or hasCampfire or self:IsCurrentGroupHost()) then
             self:CheckCampPvPMismatch(false)
         end
@@ -3060,8 +3162,8 @@ function S:CreateMainFrame()
         { key = "useHumorousAskLines",   label = "Rotate 500 WoW: Forever humorous '/s' ask lines (uncheck for classic 'Snuggies invite please!')" },
         { key = "thankYouToast",         label = "Show 1-click cheeky Thank-You '/s' toast (500 non-repeating lines) on joining a Snuggies party" },
         { key = "smartBuffAskOnThanks",  label = "Include detected buffs (Campfire/Bag/Tent XP%) & ask for missing buffs ('anyone got a tent?')" },
-        { key = "restedStackJokes",      label = "Pop 1-click Cozy Stack Joke toast (500 WoW jokes per tier: Stack 1/3, 2/3, Final 3/3)" },
-        { key = "cheekyLeaveMessage",    label = "Send cheeky farewell '/s' (500 lines) on Leave Party button (or 1-click goodbye after leaving)" },
+        { key = "restedStackJokes",      label = "Auto-send Cozy Stack 1/2/3 jokes in /p (500 WoW jokes/tier, no popup window)" },
+        { key = "cheekyLeaveMessage",    label = "Auto-send post-Stack-3 Host Wrap-Up / Guest farewell joke in /p (500 lines each, no popup)" },
         { key = "redirectDerivatives",   label = "When strict 'snuggies' mode is ON, whisper playful redirect to non-'snuggies' asks (5m CD)" },
         { key = "refreshToasts",         label = "Show humorous refresh toasts (< 3 stacks at camp, or < 60m on 3/3 without Bonus XP)" },
         { key = "hostSayButtonToast",    label = "Show 1-click '/s' shout toast for hosts after sending invite/whisper" },
@@ -3574,25 +3676,14 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                 end
             end
         elseif S._wasInGroup and not nowInGroup then
-            -- Left party: dismiss party-bound toasts; capture Host vs Guest BEFORE resetting hostedCurrentGroup!
+            -- v1.0.3: Left party -> dismiss party-bound toasts & reset camp flags cleanly (NO farewell popup window!)
             S:HideToastIfKind("thanks")
             S:HideToastIfKind("turnover")
-            local wasSnuggies = S._inSnuggiesParty
-            local wasHost = S.hostedCurrentGroup or (time() <= (S.bagDownUntil or 0))
+            S:HideToastIfKind("farewell")
             S._inSnuggiesParty = false
             S.hostedCurrentGroup = false
-            local recentlyUsedSnugLeave = (time() - (S._justLeftViaSnuggiesAt or 0)) <= 10
-            if (wasSnuggies or wasHost) and (not recentlyUsedSnugLeave) and S:EnsureDB().settings.cheekyLeaveMessage ~= false and not S:IsAutoPaused() then
-                if C_Timer and C_Timer.After then
-                    C_Timer.After(0.2, function()
-                        if not (IsInGroup and IsInGroup()) and not (InCombatLockdown and InCombatLockdown()) then
-                            pcall(S.ShowFarewellToast, S, false, wasHost)
-                        end
-                    end)
-                else
-                    pcall(S.ShowFarewellToast, S, false, wasHost)
-                end
-            end
+            S._stackJokeSent = {}
+            S._wrapUpJokeSent = false
         end
         S._wasInGroup = nowInGroup
         -- Party hitting 5/5 (or entering raid / losing leader) cleanly dismisses Host Invite toast

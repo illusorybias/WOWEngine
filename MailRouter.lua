@@ -672,6 +672,14 @@ function MR:ResolveCategoryForItem(itemLink, itemID, bagQuality, bag, slot)
         return nil, itemName
     end
 
+    -- Verified WoW: Forever 1.60.1 exact itemID trade-good routing overrides
+    local exactTradeGoodIDs = {
+        [274030] = "Enchanting", -- Malleable Essence of Nature (Dec 9 Forever raid DE trade good)
+    }
+    if itemID and exactTradeGoodIDs[itemID] then
+        return exactTradeGoodIDs[itemID], itemName
+    end
+
     if classID == 7 then -- Tradeskill / Trade Goods
         if subClassID == 5 then return "Cloth", itemName end
         if subClassID == 12 then return "Enchanting", itemName end
@@ -1228,6 +1236,7 @@ local REAGENT_TIER_BY_ID = {
     [11176] = TIER_ENCH_T4,  [11174] = TIER_ENCH_T4,  [11175] = TIER_ENCH_T4B,
     [16204] = TIER_ENCH_T5,  [16202] = TIER_ENCH_T5,  [16203] = TIER_ENCH_T5,
     [14344] = TIER_ENCH_T5,  [20725] = TIER_ENCH_T5,
+    [274030] = TIER_ENCH_T5, -- Malleable Essence of Nature (WoW: Forever 1.60.1 raid DE)
 }
 
 local REAGENT_TIER_BY_NAME = {
@@ -1267,6 +1276,7 @@ local REAGENT_TIER_BY_NAME = {
     ["dream dust"] = TIER_ENCH_T4, ["lesser nether essence"] = TIER_ENCH_T4, ["greater nether essence"] = TIER_ENCH_T4B,
     ["illusion dust"] = TIER_ENCH_T5, ["lesser eternal essence"] = TIER_ENCH_T5, ["greater eternal essence"] = TIER_ENCH_T5,
     ["large brilliant shard"] = TIER_ENCH_T5, ["nexus crystal"] = TIER_ENCH_T5,
+    ["malleable essence of nature"] = TIER_ENCH_T5,
     -- FU-060: Cooking / Food Crafting Materials (WoW: Forever 1.60.1 1-300 brackets)
     ["stringy wolf meat"] = TIER_COOK_T1, ["chunk of boar meat"] = TIER_COOK_T1, ["crisp spider meat"] = TIER_COOK_T1,
     ["small egg"] = TIER_COOK_T1, ["slitherskin mackerel"] = TIER_COOK_T1, ["raw brilliant smallfish"] = TIER_COOK_T1,
