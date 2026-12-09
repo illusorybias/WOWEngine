@@ -142,7 +142,68 @@ function R:RemoveTargetFromCategory(catKey, charName, isManual)
         local manual = NS:GetManualFlags()
         manual[catKey] = true
     end
+    if removed and catKey == "BankAlt" then
+        -- Keep BankAltLockboxes strictly synchronized with active BankAlt assignments (FU-086)
+        R:RemoveTargetFromCategory("BankAltLockboxes", charName, false)
+    end
     return removed
+end
+
+-- ============================================================
+-- FU-086: ROGUE LOCKPICKING & BANK ALT LOCKBOX OVERRIDE HELPERS
+-- ============================================================
+function R:GetCharacterLockpickingSkill(charName)
+    local exact = R:FindVerifiedName(charName) or charName
+    local info = exact and NS:GetActiveRoster()[exact] or nil
+    if exact and C.IsCurrentPlayer(exact) and type(C.GetPlayerLockpickingSkill) == "function" then
+        local liveLP = tonumber(C.GetPlayerLockpickingSkill()) or 0
+        if liveLP > 0 then
+            return liveLP
+        end
+    end
+    if type(info) == "table" then
+        local cached = tonumber(info.lockpickingSkill) or 0
+        if cached > 0 then return cached end
+    end
+    return 0
+end
+
+function R:IsBankAltLockboxesEnabled(charName)
+    local exact = R:FindVerifiedName(charName) or charName
+    if not exact then return false end
+    return R:HasTargetInCategory("BankAlt", exact) and R:HasTargetInCategory("BankAltLockboxes", exact)
+end
+
+function R:SetBankAltLockboxes(charName, enabled)
+    local exact = R:FindVerifiedName(charName)
+    if not exact then return false, "unverified" end
+    if enabled then
+        -- Ensure character is registered as a BankAlt when enabling Bank Alt Lockboxes override
+        if not R:HasTargetInCategory("BankAlt", exact) then
+            R:AddTargetToCategory("BankAlt", exact, true)
+        end
+        return R:AddTargetToCategory("BankAltLockboxes", exact, true)
+    else
+        return R:RemoveTargetFromCategory("BankAltLockboxes", exact, true)
+    end
+end
+
+function R:GetEligibleBankAltLockboxTargets()
+    local rawEligible, isSelfRaw = R:GetEligibleTargetsForCategory("BankAltLockboxes")
+    local eligible = {}
+    local isSelf = false
+    if isSelfRaw then
+        local selfName = C.GetPlayerName()
+        if selfName and R:HasTargetInCategory("BankAlt", selfName) then
+            isSelf = true
+        end
+    end
+    for _, targetName in ipairs(rawEligible or {}) do
+        if R:HasTargetInCategory("BankAlt", targetName) then
+            table.insert(eligible, targetName)
+        end
+    end
+    return eligible, isSelf
 end
 
 function R:ClearCategory(catKey)
@@ -968,6 +1029,17 @@ function R:ScanCurrentPlayer()
         existing.subProfessions = subs
     else
         existing.subProfessions = existing.subProfessions or {}
+    end
+    -- FU-086: Scan and persist Rogue Lockpicking skill rank (0 if non-Rogue or unlearned)
+    local lpSkill = (type(C.GetPlayerLockpickingSkill) == "function") and (tonumber(C.GetPlayerLockpickingSkill()) or 0) or 0
+    if string.upper(tostring(pClass or "")) == "ROGUE" then
+        if lpSkill > 0 then
+            existing.lockpickingSkill = lpSkill
+        elseif existing.lockpickingSkill == nil then
+            existing.lockpickingSkill = 0
+        end
+    else
+        existing.lockpickingSkill = 0
     end
     roster[name] = existing
     if NS.MailRouter and type(NS.MailRouter.ScanCurrentPlayerFishingPoles) == "function" then

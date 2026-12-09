@@ -3800,6 +3800,43 @@ function C.GetPlayerSubProfessions()
     return subs
 end
 
+-- FU-086: Scan current character's Rogue Lockpicking skill rank (WoW: Forever 1.60.1).
+-- Returns integer skill rank (0 if non-Rogue or Lockpicking not learned).
+function C.GetPlayerLockpickingSkill()
+    local classToken = nil
+    if type(UnitClass) == "function" then
+        local okC, _, ct = pcall(UnitClass, "player")
+        if okC and type(ct) == "string" then
+            classToken = string.upper(ct)
+        end
+    end
+    if classToken and classToken ~= "ROGUE" then
+        return 0
+    end
+
+    local best = 0
+    if GetNumSkillLines and GetSkillLineInfo then
+        local okN, num = pcall(GetNumSkillLines)
+        if okN and type(num) == "number" and num > 0 then
+            for i = 1, num do
+                local ok, skillName, isHeader, _, skillRank = pcall(GetSkillLineInfo, i)
+                if ok and not isHeader and type(skillName) == "string" and not C.IsSecret(skillName) then
+                    if string.find(string.lower(skillName), "lockpicking", 1, true) then
+                        local r = tonumber(skillRank) or 0
+                        if r > best then best = r end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Spellbook fallback (Pick Lock spellID 1804) if Skill header is collapsed
+    if best <= 0 and classToken == "ROGUE" and PlayerKnowsAnySpell({ 1804 }) then
+        best = 1
+    end
+    return best
+end
+
 -- Scan current character's profession ranks AND trained skill caps (rank, maxRank) across primary & secondary profs.
 -- Cached (1.0s TTL, invalidated via C.InvalidateRecipeLookupCaches) so matrix refreshes never re-scan skill lines 500x.
 function C.GetPlayerProfessionCaps()

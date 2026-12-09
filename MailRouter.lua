@@ -3025,7 +3025,7 @@ end
 -- Checks whether a trade-good reagent's recipes have turned grey/green (no yellow/orange skill-up value and not favorited) for targetName
 function MR:IsReagentGreyForTarget(itemID, itemName, cat, targetName)
     if not targetName or not cat then return false, nil, nil end
-    if cat == "Bags" or cat == "BankAlt" or cat == "DisenchantBoE" or cat == "Recipe" or cat == "FishingPole" then return false, nil, nil end
+    if cat == "Bags" or cat == "BankAlt" or cat == "BankAltLockboxes" or cat == "Lockboxes" or cat == "DisenchantBoE" or cat == "Recipe" or cat == "FishingPole" then return false, nil, nil end
 
     -- FU-059 / FU-060: Favorited recipes or confirmed yellow/orange recipes are NEVER skipped as grey
     local rState = (C and type(C.GetCharacterReagentRecipeState) == "function")
@@ -3261,6 +3261,169 @@ function MR:ShowGreyOverridePopup(entry)
     f:Raise()
 end
 
+-- ============================================================
+-- FU-086: LOCKED LOCKBOX & JUNKBOX ROUTER (WoW: Forever 1.60.1)
+-- Priority A: BankAlt with Lockboxes override enabled (explicit user opt-in)
+-- Priority B: Highest-level same-faction Rogue with Lockpicking skill (self-keep guarded)
+-- Priority C: Clean fallback (BankAlt if enabled, else keep on self)
+-- ============================================================
+local FOREVER_LOCKBOX_REQ_SKILL = {
+    -- Standard Lockboxes (WoW: Forever 1.60.1)
+    [4632]  = 1,   -- Ornate Bronze Lockbox
+    [4633]  = 25,  -- Heavy Bronze Lockbox
+    [4634]  = 70,  -- Iron Lockbox
+    [4636]  = 125, -- Strong Iron Lockbox
+    [4637]  = 175, -- Steel Lockbox
+    [4638]  = 225, -- Reinforced Steel Lockbox
+    [5758]  = 225, -- Mithril Lockbox
+    [5759]  = 225, -- Thorium Lockbox
+    [5760]  = 225, -- Eternium Lockbox
+    -- Rogue Pickpocket Junkboxes (tradeable)
+    [16882] = 1,   -- Battered Junkbox
+    [16883] = 75,  -- Worn Junkbox
+    [16884] = 175, -- Sturdy Junkbox
+    [16885] = 250, -- Heavy Junkbox
+    -- Locked Chests (tradeable)
+    [6354]  = 1,   -- Small Locked Chest
+    [6355]  = 70,  -- Sturdy Locked Chest
+    [13875] = 175, -- Ironbound Locked Chest
+    [13918] = 250, -- Reinforced Locked Chest
+}
+
+function MR:InspectLockboxItem(bag, slot, itemLink, itemID, itemName, isBound)
+    if isBound then return nil end
+    local idNum = tonumber(itemID)
+    local cleanName = itemName or (itemLink and C.ExtractItemName and C.ExtractItemName(itemLink)) or ""
+    local lowName = string.lower(tostring(cleanName))
+
+    -- Fast pre-filter: only spend tooltip scan on known lockbox/junkbox IDs or container/box/chest names
+    local knownReq = idNum and FOREVER_LOCKBOX_REQ_SKILL[idNum] or nil
+    local nameHint = (string.find(lowName, "lockbox", 1, true) ~= nil)
+        or (string.find(lowName, "junkbox", 1, true) ~= nil)
+        or (string.find(lowName, "locked chest", 1, true) ~= nil)
+        or (string.find(lowName, "strongbox", 1, true) ~= nil)
+    if not knownReq and not nameHint then
+        return nil
+    end
+
+    -- Scan live bag tooltip to strictly distinguish Locked vs already-Unlocked (same itemID!) and catch custom Forever lockboxes
+    local tipLines = SafeReadBagTooltipLines(bag, slot)
+    local tooltipLocked = false
+    local tipReqSkill = nil
+    if #tipLines > 0 then
+        for _, line in ipairs(tipLines) do
+            local parts = { line.left, line.right }
+            for _, raw in ipairs(parts) do
+                if type(raw) == "string" and raw ~= "" then
+                    local clean = string.lower(C.Trim(StripColorCodes(raw)))
+                    if clean == "unlocked" or string.find(clean, "unlocked", 1, true) then
+                        -- Already unlocked lockbox/junkbox: NEVER mail out
+                        return nil
+                    end
+                    if clean == "soulbound" or string.find(clean, "binds when picked up", 1, true) then
+                        return nil
+                    end
+                    if clean == "locked" then
+                        tooltipLocked = true
+                    end
+                    local reqNum = string.match(clean, "requires%s+lockpicking%s*%((%d+)%)")
+                        or string.match(clean, "lockpicking%s*%((%d+)%)")
+                    if reqNum then
+                        tooltipLocked = true
+                        local n = tonumber(reqNum)
+                        if n and n > 0 then tipReqSkill = n end
+                    end
+                end
+            end
+        end
+        if not tooltipLocked then
+            return nil
+        end
+    else
+        -- Tooltip API unavailable: rely strictly on verified IDs or lockbox/junkbox name match
+        if not knownReq and not (string.find(lowName, "lockbox", 1, true) or string.find(lowName, "junkbox", 1, true)) then
+            return nil
+        end
+    end
+
+    return {
+        itemID = idNum,
+        name = cleanName,
+        reqSkill = tipReqSkill or knownReq or 0,
+    }
+end
+
+function MR:FindBestLockboxRecipient(lockboxInfo)
+    if type(lockboxInfo) ~= "table" then
+        return nil, "none", nil, 0
+    end
+
+    -- Priority A: Bank Alt Lockboxes override (explicit user opt-in on a same-faction BankAlt)
+    if NS and NS.Roster and type(NS.Roster.GetEligibleBankAltLockboxTargets) == "function" then
+        local bankTargets, isSelfBank = NS.Roster:GetEligibleBankAltLockboxTargets()
+        if isSelfBank then
+            return nil, "self_bankalt", "Lockboxes (Bank Alt)", 0
+        elseif type(bankTargets) == "table" and #bankTargets > 0 then
+            return bankTargets[1], "bankalt", "Lockboxes (Bank Alt)", 0
+        end
+    end
+
+    -- Priority B (Default): Highest-level verified same-faction Rogue with Lockpicking skill
+    local roster = (NS and type(NS.GetActiveRoster) == "function") and NS:GetActiveRoster() or {}
+    local reqSkill = tonumber(lockboxInfo.reqSkill) or 0
+    local candidates = {}
+    local unscannedRogues = 0
+
+    for exactName, info in pairs(roster) do
+        if type(info) == "table" and info.verified and string.upper(tostring(info.class or "")) == "ROGUE" then
+            local isSelf = C.IsCurrentPlayer(exactName)
+            local isOwn = isSelf or (info.isOwnAlt == true) or (info.source == "login") or (info.source == "altoholic")
+            local isExcluded = (not isSelf) and NS.Roster:IsExcludedFromMail(info)
+            if isOwn and not isExcluded then
+                local lpSkill = (NS.Roster and type(NS.Roster.GetCharacterLockpickingSkill) == "function")
+                    and (tonumber(NS.Roster:GetCharacterLockpickingSkill(exactName)) or 0)
+                    or (tonumber(info.lockpickingSkill) or 0)
+                if lpSkill > 0 then
+                    local lvl = tonumber(info.level) or 0
+                    if isSelf and type(UnitLevel) == "function" then
+                        local liveLvl = tonumber(UnitLevel("player")) or 0
+                        if liveLvl > lvl then lvl = liveLvl end
+                    end
+                    table.insert(candidates, {
+                        name = exactName,
+                        isSelf = isSelf,
+                        level = lvl,
+                        lpSkill = lpSkill,
+                        played = tonumber(info.playedTime) or 0,
+                        meetsReq = (reqSkill <= 0) or (lpSkill >= reqSkill),
+                    })
+                else
+                    unscannedRogues = unscannedRogues + 1
+                end
+            end
+        end
+    end
+
+    if #candidates > 0 then
+        table.sort(candidates, function(a, b)
+            if a.meetsReq ~= b.meetsReq then return a.meetsReq end
+            if a.level ~= b.level then return a.level > b.level end
+            if a.lpSkill ~= b.lpSkill then return a.lpSkill > b.lpSkill end
+            if a.played ~= b.played then return a.played > b.played end
+            if a.isSelf ~= b.isSelf then return a.isSelf end
+            return string.lower(a.name) < string.lower(b.name)
+        end)
+        local winner = candidates[1]
+        if winner.isSelf then
+            return nil, "self_rogue", "Lockboxes (Rogue Lockpicking)", 0
+        end
+        return winner.name, "rogue", "Lockboxes (Rogue Lockpicking)", 0
+    end
+
+    -- Priority C: No Bank Alt override and no Lockpicking Rogue found
+    return nil, "none", nil, unscannedRogues
+end
+
 function MR:BuildShipmentPlan(forcedTarget)
     local maxBags = C.GetMaxBagIndex()
     local mode = (WOWEngineDB and WOWEngineDB.multiAltMode) or "roundrobin"
@@ -3282,6 +3445,7 @@ function MR:BuildShipmentPlan(forcedTarget)
         skippedExcluded = 0,
         keptForSelf = 0,
         keptSelfBagNotes = {},
+        unscannedRogueLockboxes = 0,
         customMatched = 0,
         missingCats = {},
         greyPrompts = {},
@@ -3475,6 +3639,41 @@ function MR:BuildShipmentPlan(forcedTarget)
                                     end
                                 end
                             else
+                            -- Priority 1.4: FU-086 Locked Lockbox & Junkbox Routing
+                            -- Priority A: BankAlt with Lockboxes override | Priority B: Highest-level Lockpicking Rogue | Priority C: Clean fallback
+                            local lockboxInfo = MR:InspectLockboxItem(bag, slot, link, itemID, cleanName, isBound)
+                            if lockboxInfo then
+                                local addonHeld = MR:IsAddonHoldProtected(itemID, link)
+                                if addonHeld then
+                                    stats.skippedMC = stats.skippedMC + 1
+                                else
+                                    local lbDest, lbStatus, lbLabel, unscannedRogues = MR:FindBestLockboxRecipient(lockboxInfo)
+                                    sortPriority = 4
+                                    if lbStatus == "self_bankalt" or lbStatus == "self_rogue" then
+                                        routeLabel = lbLabel or "Lockboxes"
+                                        stats.keptForSelf = stats.keptForSelf + 1
+                                    elseif lbDest then
+                                        dest = lbDest
+                                        routeLabel = lbLabel or "Lockboxes"
+                                    else
+                                        if (tonumber(unscannedRogues) or 0) > 0 then
+                                            stats.unscannedRogueLockboxes = (stats.unscannedRogueLockboxes or 0) + 1
+                                        end
+                                        -- Priority C clean fallback: BankAlt if enabled, else keep on self
+                                        if IsBankAltEnabled() and NS and NS.Roster and type(NS.Roster.GetEligibleTargetsForCategory) == "function" then
+                                            local bankEligible, isSelfBank = NS.Roster:GetEligibleTargetsForCategory("BankAlt")
+                                            if type(bankEligible) == "table" and #bankEligible > 0 then
+                                                dest = bankEligible[1]
+                                                routeLabel = "Lockboxes (Bank Alt)"
+                                            elseif isSelfBank then
+                                                stats.keptForSelf = stats.keptForSelf + 1
+                                            end
+                                        else
+                                            stats.keptForSelf = stats.keptForSelf + 1
+                                        end
+                                    end
+                                end
+                            else
                             -- Priority 1.5: Bag / Container Routing (runs BEFORE standard trade-good categories;
                             -- tries smart bag-upgrade recipient first, then Bags / BankAlt fallback for surplus bags)
                             local bagInfo = NS.BagRouter and NS.BagRouter:InspectBagItem(link, itemID, bag, slot) or nil
@@ -3586,6 +3785,7 @@ function MR:BuildShipmentPlan(forcedTarget)
                                         routeLabel = smartRouteOverride
                                     end
                                 end
+                            end
                             end
                             end
                             end
@@ -4036,6 +4236,9 @@ function MR:StageNextBatch(explicitRecipient)
         end
         if stats.skippedMC > 0 then
             table.insert(extraNotes, stats.skippedMC .. " held for Mastercraft")
+        end
+        if (stats.unscannedRogueLockboxes or 0) > 0 then
+            table.insert(extraNotes, "tip: log into Rogue once to scan Lockpicking skill")
         end
         if #recipientOrder > 1 then
             local others = {}

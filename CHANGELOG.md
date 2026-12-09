@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.60.25-beta.1 (2026-12-09)
+
+- **Smart Locked Lockbox & Junkbox Routing (`FU-086` — `Compat.lua`, `RosterScanner.lua`, `OnboardingUI.lua`, `MailRouter.lua`)**:
+  - **Locked-Only Detection:** Detects all 17 verified WoW: Forever `1.60.1` tradeable Lockboxes, Rogue Pickpocket Junkboxes, and Locked Chests plus live bag-tooltip scanning (`"Locked"` / `"Requires Lockpicking (N)"`) so custom Forever lockboxes are caught automatically while already-`"Unlocked"` or Soulbound boxes are never mailed out.
+  - **Rogue Lockpicking Skill Scanning:** Scans and persists Rogue `lockpickingSkill` via `GetNumSkillLines()` / `GetSkillLineInfo()` (with `Pick Lock` spell `1804` fallback) on login and `SKILL_LINES_CHANGED`, displayed cleanly alongside sub-professions in `/he setup` Step 4.
+  - **Bank Alt `Lockboxes` Override Toggle:** Added a dedicated **`BankAlt: Send Lockboxes here`** checkbox (default `OFF`, auto-synced with BankAlt role assignment) in BOTH `/he setup` Step 3 (BankAlt Setup) and Step 4 (Character Profile).
+  - **Priority A / B / C MailRouter Cascade:** Routes locked boxes to opted-in Bank Alts first (`Lockboxes (Bank Alt)`), otherwise defaults to the **highest-level same-faction Rogue with Lockpicking skill** (preferring Rogues who meet the box's required skill, then `Level DESC -> Lockpicking DESC -> Played DESC -> Name ASC`, with sender self-keep protection and `Lockboxes (Rogue Lockpicking)` labels), falling back gracefully when no Lockpicking Rogue or opted-in Bank Alt exists.
+
 ## 1.60.24 (2026-12-09 — WoW: Forever Raid Launch)
 
 - **Verified Dec 9 WoW: Forever `1.60.1` Raid Launch Routing & Notes (`MailRouter.lua`, `StatCapsUI.lua`)**:

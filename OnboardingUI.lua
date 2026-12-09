@@ -2107,8 +2107,36 @@ function OB:BuildFrame()
     p2BankBtn:SetPoint("LEFT", p2CharNext, "RIGHT", 8, 0)
     p2.bankBtn = p2BankBtn
 
+    -- FU-086: Optional BankAlt Lockboxes toggle (default OFF so highest-level Lockpicking Rogue receives lockboxes)
+    local p2CbLockboxes = CreateCheckbox(p2, "|cfff5a623BankAlt:|r Send Lockboxes here (overrides Rogue Lockpicking)",
+        function()
+            local list = NS.Roster:GetSortedVerifiedList()
+            local picked = list and list[OB.step2CharIndex]
+            return picked and NS.Roster:IsBankAltLockboxesEnabled(picked.name) or false
+        end,
+        function(v)
+            local list = NS.Roster:GetSortedVerifiedList()
+            local picked = list and list[OB.step2CharIndex]
+            if not picked then return end
+            if not NS.Roster:HasTargetInCategory("BankAlt", picked.name) then
+                NS:Print("|cffff9900Assign " .. picked.name .. " as a BankAlt first|r to enable Bank Alt Lockbox routing.")
+                OB:RefreshCurrentStep()
+                return
+            end
+            NS.Roster:SetBankAltLockboxes(picked.name, v)
+            if v then
+                NS:Print("Locked Lockboxes will now route to BankAlt |cff00ff00" .. picked.name .. "|r (overriding Rogue Lockpicking).")
+            else
+                NS:Print("Removed Lockboxes override from |cffff9900" .. picked.name .. "|r (Lockboxes default to highest-level Lockpicking Rogue).")
+            end
+            OB:RefreshCurrentStep()
+        end,
+        "When checked on a BankAlt, locked Lockboxes & Junkboxes route to this BankAlt instead of your highest-level Rogue with Lockpicking skill.")
+    p2CbLockboxes:SetPoint("TOPLEFT", p2CharPrev, "BOTTOMLEFT", 0, -10)
+    p2.cbBankLockboxes = p2CbLockboxes
+
     local p2Info = p2:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    p2Info:SetPoint("TOPLEFT", p2CharPrev, "BOTTOMLEFT", 0, -14)
+    p2Info:SetPoint("TOPLEFT", p2CbLockboxes, "BOTTOMLEFT", 0, -10)
     p2Info:SetWidth(475)
     p2Info:SetJustifyH("LEFT")
     p2Info:SetText("Loading profile...")
@@ -2125,7 +2153,7 @@ function OB:BuildFrame()
         NS:Print("IllusoryBias Derivative Name Preview: |cffffd100" .. suggestion .. "|r")
         p2.preview:SetText("Suggested Derivative Name: |cffffd100" .. suggestion .. "|r")
     end)
-    p2NameBtn:SetPoint("TOPLEFT", p2, "TOPLEFT", 14, -185)
+    p2NameBtn:SetPoint("TOPLEFT", p2, "TOPLEFT", 14, -214)
 
     local p2Preview = p2:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p2Preview:SetPoint("TOPLEFT", p2NameBtn, "BOTTOMLEFT", 0, -8)
@@ -2282,9 +2310,37 @@ function OB:BuildFrame()
             else
                 NS.Roster:RemoveTargetFromCategory("BankAlt", info.name, true)
             end
+            OB:RefreshCurrentStep()
         end)
-    cbBank:SetPoint("TOPLEFT", 14, -166)
+    cbBank:SetPoint("TOPLEFT", 14, -164)
     p3.cbBank = cbBank
+
+    -- FU-086: BankAlt Lockboxes Override Toggle (enabled only when BankAlt is assigned)
+    local cbBankLockboxes = CreateCheckbox(p3, "|cfff5a623BankAlt:|r Send Lockboxes here (overrides Rogue Lockpicking)",
+        function()
+            local list = NS.Roster:GetSortedVerifiedList()
+            local info = list[OB.step3CharIndex]
+            return info and NS.Roster:IsBankAltLockboxesEnabled(info.name) or false
+        end,
+        function(v)
+            local list = NS.Roster:GetSortedVerifiedList()
+            local info = list[OB.step3CharIndex]
+            if not info then return end
+            if not NS.Roster:HasTargetInCategory("BankAlt", info.name) then
+                OB:RefreshCurrentStep()
+                return
+            end
+            NS.Roster:SetBankAltLockboxes(info.name, v)
+            if v then
+                NS:Print("Locked Lockboxes will now route to BankAlt |cff00ff00" .. info.name .. "|r.")
+            else
+                NS:Print("Removed Lockboxes override from |cffff9900" .. info.name .. "|r (defaults to highest-level Lockpicking Rogue).")
+            end
+            OB:RefreshCurrentStep()
+        end,
+        "Default OFF: locked Lockboxes & Junkboxes go to your highest-level Rogue with Lockpicking skill. Check ON to send them to this BankAlt instead.")
+    cbBankLockboxes:SetPoint("TOPLEFT", 32, -184)
+    p3.cbBankLockboxes = cbBankLockboxes
 
     -- Enchanter Option: Send all Auction House / Disenchantable BoEs to this character
     local cbDisenchantBoE = CreateCheckbox(p3, "|cffffd100Enchanter:|r Send all AH / Disenchantable BoEs here",
@@ -2305,7 +2361,7 @@ function OB:BuildFrame()
                 NS:Print("Removed |cffff9900" .. info.name .. "|r from AH / Disenchantable BoE routing.")
             end
         end)
-    cbDisenchantBoE:SetPoint("TOPLEFT", 14, -188)
+    cbDisenchantBoE:SetPoint("TOPLEFT", 14, -206)
     p3.cbDisenchantBoE = cbDisenchantBoE
 
     -- Exclude / Include Character from Wave Leveling Sync (keeps them available for Mail)
@@ -2326,7 +2382,7 @@ function OB:BuildFrame()
                 if NS.WaveTracker.RefreshQuestieDock then NS.WaveTracker:RefreshQuestieDock() end
             end
         end)
-    cbExcludeWave:SetPoint("TOPLEFT", 14, -210)
+    cbExcludeWave:SetPoint("TOPLEFT", 14, -228)
     p3.cbExcludeWave = cbExcludeWave
 
     -- Exclude Character from Mail Routing completely
@@ -2347,12 +2403,12 @@ function OB:BuildFrame()
                 NS:Print("Re-enabled |cff00ff00" .. info.name .. "|r for Mail Routing.")
             end
         end)
-    cbExcludeMail:SetPoint("TOPLEFT", 14, -232)
+    cbExcludeMail:SetPoint("TOPLEFT", 14, -250)
     p3.cbExcludeMail = cbExcludeMail
 
     -- Mastercraft Guidance & Shared Alts Summary Box
     local mcTxt = p3:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    mcTxt:SetPoint("TOPLEFT", 14, -258)
+    mcTxt:SetPoint("TOPLEFT", 14, -274)
     mcTxt:SetWidth(560)
     mcTxt:SetJustifyH("LEFT")
     p3.mcTxt = mcTxt
@@ -2952,6 +3008,7 @@ function OB:RefreshCurrentStep()
     elseif OB.currentStep == 3 then
         local p2 = OB.stepPanels[3]
         local list = NS.Roster:GetSortedVerifiedList()
+        local selIsBank = false
         if #list == 0 then
             if p2.charBtn then p2.charBtn:SetText("|cffff9900No characters — run Step 1 Scan|r") end
             if p2.bankBtn then p2.bankBtn:SetText("Set Current as BankAlt") end
@@ -2964,21 +3021,36 @@ function OB:RefreshCurrentStep()
             if p2.charBtn then
                 p2.charBtn:SetText(string.format("[%d/%d] %s%s", OB.step2CharIndex, #list, picked.name, selfTag))
             end
+            selIsBank = NS.Roster:HasTargetInCategory("BankAlt", picked.name)
             if p2.bankBtn then
-                if NS.Roster:HasTargetInCategory("BankAlt", picked.name) then
+                if selIsBank then
                     p2.bankBtn:SetText("Remove BankAlt Role")
                 else
                     p2.bankBtn:SetText("Set Selected as BankAlt")
                 end
             end
         end
+        if p2.cbBankLockboxes then
+            p2.cbBankLockboxes:Refresh()
+            if selIsBank then
+                p2.cbBankLockboxes:Enable()
+                p2.cbBankLockboxes:SetAlpha(1.0)
+                if p2.cbBankLockboxes.labelText then p2.cbBankLockboxes.labelText:SetAlpha(1.0) end
+            else
+                p2.cbBankLockboxes:Disable()
+                p2.cbBankLockboxes:SetAlpha(0.45)
+                if p2.cbBankLockboxes.labelText then p2.cbBankLockboxes.labelText:SetAlpha(0.55) end
+            end
+        end
         local bankList = NS.Roster:GetCategoryTargets("BankAlt")
         local bankStr = (#bankList > 0) and table.concat(bankList, ", ") or "|cffff9900Not set yet|r"
+        local lbBankList = NS.Roster:GetCategoryTargets("BankAltLockboxes")
+        local lbStr = (#lbBankList > 0) and ("|cff00ff00" .. table.concat(lbBankList, ", ") .. "|r") or "|cffaaaaaaOff (default: Highest-level Lockpicking Rogue)|r"
         local fp = NS:GetFactionProfile()
         local activeMod = fp.suiteName .. " (" .. fp.plan .. ")"
         p2.info:SetText(string.format(
-            "Registered BankAlt(s): |cff00ff00%s|r\nFaction Module: |cff00aeff%s|r\nBrand Handle: |cffffd100%s|r (Integrated across Core + Faction Modules)",
-            bankStr, activeMod, WOWEngineDB.brandHandle or "Illusorybias"
+            "Registered BankAlt(s): |cff00ff00%s|r\nLockboxes BankAlt Override: %s\nFaction Module: |cff00aeff%s|r\nBrand Handle: |cffffd100%s|r (Integrated across Core + Faction Modules)",
+            bankStr, lbStr, activeMod, WOWEngineDB.brandHandle or "Illusorybias"
         ))
 
     elseif OB.currentStep == 4 then
@@ -3067,6 +3139,14 @@ function OB:RefreshCurrentStep()
                     table.insert(subParts, "|cff888888" .. sName .. " (Not Learned)|r")
                 end
             end
+            if string.upper(tostring(info.class or "")) == "ROGUE" and NS.Roster and type(NS.Roster.GetCharacterLockpickingSkill) == "function" then
+                local lp = NS.Roster:GetCharacterLockpickingSkill(info.name)
+                if lp > 0 then
+                    table.insert(subParts, "|cfffff569Lockpicking (" .. tostring(lp) .. ")|r")
+                else
+                    table.insert(subParts, "|cff888888Lockpicking (Log in to scan)|r")
+                end
+            end
             if NS.MailRouter and type(NS.MailRouter.GetCharacterFishingPoleSummary) == "function" then
                 local poleSummary = NS.MailRouter:GetCharacterFishingPoleSummary(info.name)
                 if poleSummary then
@@ -3075,6 +3155,19 @@ function OB:RefreshCurrentStep()
             end
             p3.subTxt:SetText("Sub-Professions: " .. table.concat(subParts, "  |  "))
             p3.cbBank:Refresh()
+            if p3.cbBankLockboxes then
+                local isBankChar = NS.Roster:HasTargetInCategory("BankAlt", info.name)
+                p3.cbBankLockboxes:Refresh()
+                if isBankChar then
+                    p3.cbBankLockboxes:Enable()
+                    p3.cbBankLockboxes:SetAlpha(1.0)
+                    if p3.cbBankLockboxes.labelText then p3.cbBankLockboxes.labelText:SetAlpha(1.0) end
+                else
+                    p3.cbBankLockboxes:Disable()
+                    p3.cbBankLockboxes:SetAlpha(0.45)
+                    if p3.cbBankLockboxes.labelText then p3.cbBankLockboxes.labelText:SetAlpha(0.55) end
+                end
+            end
             p3.cbDisenchantBoE:Refresh()
             p3.cbExcludeWave:Refresh()
             p3.cbExcludeMail:Refresh()
