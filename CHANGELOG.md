@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.60.25-beta.2 (2026-12-09)
+
+- **Embedded `Snuggies v1.0.4-beta.1` Byte-Identical Sync (`FU-087` — `Snuggies.lua`, `SnuggiesJokes.lua`)**:
+  - Added `1,000` unique fun **Host Invite `/s`** campfire shout lines (`HOST_INVITE_LINES`, bringing `SnuggiesJokes.lua` to `4,500` total unique WoW: Forever jokes) with a no-repeat Fisher-Yates shuffle bag and `/snuggies joke hostinvite` preview command.
+
 ## 1.60.25-beta.1 (2026-12-09)
 
 - **Smart Locked Lockbox & Junkbox Routing (`FU-086` — `Compat.lua`, `RosterScanner.lua`, `OnboardingUI.lua`, `MailRouter.lua`)**:

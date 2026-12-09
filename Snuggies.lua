@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.3"
+S.VERSION = "1.0.4-beta.1"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -105,6 +105,9 @@ S._lastLeaveIdx = 0
 S._hostLeaveShuffleBag = nil
 S._hostLeaveShuffleIdx = 0
 S._lastHostLeaveIdx = 0
+S._hostInviteShuffleBag = nil
+S._hostInviteShuffleIdx = 0
+S._lastHostInviteIdx = 0
 S._rested1ShuffleBag = nil
 S._rested1ShuffleIdx = 0
 S._lastRested1Idx = 0
@@ -136,17 +139,19 @@ local HUMOROUS_TOASTS = {
     "Rumor has it the Supreme Snuggle Lord is nearby. Ask for Snuggies!",
 }
 
--- FU-079 / Host Wrap-Up: Shared 3,500-line WoW: Forever (1.60.1) Joke Bank loaded from SnuggiesJokes.lua
--- (7 pools x 500 unique lines: Ask, Thank, Guest Leave, Host Wrap-Up, Rested Stack 1/3, Stack 2/3, Final Stack 3/3)
+-- FU-079 / FU-087: Shared 4,500-line WoW: Forever (1.60.1) Joke Bank loaded from SnuggiesJokes.lua
+-- (8 pools: 500 Ask, 500 Thank, 500 Guest Leave, 500 Host Wrap-Up, 1,000 Host Invite, 500 Stack 1/3, 500 Stack 2/3, 500 Stack 3/3)
 local CLASSIC_ASK_LINE = "Snuggies invite please!"
 local CLASSIC_THANK_LINE = "Thanks for the snuggies invite!"
 local CLASSIC_LEAVE_LINE = "Thanks for the snuggies, freeing up a spot -- stay cozy!"
 local CLASSIC_HOST_LEAVE_LINE = "Camp host is fully toasted! Thanks for snuggling by my sleeping bag -- grab your 3/3 stacks and feel free to head out whenever you're cozy!"
+local CLASSIC_HOST_INVITE_LINE = "Join me for some snuggies -- whisper me for an invite!"
 
 local FALLBACK_ASK_LINES = { CLASSIC_ASK_LINE }
 local FALLBACK_THANK_LINES = { CLASSIC_THANK_LINE }
 local FALLBACK_LEAVE_LINES = { CLASSIC_LEAVE_LINE }
 local FALLBACK_HOST_LEAVE_LINES = { CLASSIC_HOST_LEAVE_LINE }
+local FALLBACK_HOST_INVITE_LINES = { CLASSIC_HOST_INVITE_LINE }
 local FALLBACK_RESTED_1 = { "Stack 1/3! My toes just defrosted from Rank 1 Frostbolt to mildly chilly!" }
 local FALLBACK_RESTED_2 = { "Stack 2/3! Two-thirds wrapped into an artisanal Azeroth XP burrito!" }
 local FALLBACK_RESTED_3 = { "3/3 MAX COZY ACHIEVED! Supreme Blanket Burrito mode unlocked -- Azeroth isn't ready!" }
@@ -246,6 +251,28 @@ end
 
 function S:GetHostLeaveMacroText()
     return "/say " .. self:GetHostLeaveLine()
+end
+
+-- FU-087: 1,000 unique fun Host Invite /say shouts (Fisher-Yates non-repeating shuffle bag)
+function S:NextHostInviteLine()
+    local pool = GetJokePool("HOST_INVITE_LINES", FALLBACK_HOST_INVITE_LINES)
+    return NextFromShuffleBag(self, pool, "_hostInviteShuffleBag", "_hostInviteShuffleIdx", "_lastHostInviteIdx", CLASSIC_HOST_INVITE_LINE)
+end
+
+function S:GetHostInviteLine()
+    return self:NextHostInviteLine()
+end
+
+function S:GetHostInviteMacroText()
+    return "/say " .. self:GetHostInviteLine()
+end
+
+function S:GetHubSayButtonSpec()
+    local db = self:EnsureDB()
+    if db.settings.hostEnabled or self:IsCurrentGroupHost() then
+        return "Host (/s)", self:GetHostInviteMacroText(), true
+    end
+    return "Ask (/s)", self:GetAskMacroText(), false
 end
 
 function S:GetLeaveLine(asHost)
@@ -1569,6 +1596,13 @@ function S:EnsureToastFrame()
                     btn:SetAttribute("macrotext", nextMacro)
                     btn:SetAttribute("macrotext1", nextMacro)
                 end
+            elseif f._rotateHostInvite then
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    local nextLine = S:GetHostInviteLine()
+                    local nextMacro = "/say " .. nextLine
+                    btn:SetAttribute("macrotext", nextMacro)
+                    btn:SetAttribute("macrotext1", nextMacro)
+                end
             elseif f._rotateRestedTier then
                 if not (InCombatLockdown and InCombatLockdown()) then
                     local nextLine = S:NextRestedStackLine(f._rotateRestedTier)
@@ -1680,6 +1714,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     if type(toastOpts) == "table" then
         f._rotateAskLine = toastOpts.rotateAskLine and true or false
         f._rotateThankLine = toastOpts.rotateThankLine and true or false
+        f._rotateHostInvite = toastOpts.rotateHostInvite and true or false
         f._rotateRestedTier = toastOpts.rotateRestedTier or nil
         f._hostBagClick = toastOpts.hostBagClick and true or false
         f._leaveAfterSay = toastOpts.leaveAfterSay and true or false
@@ -1688,6 +1723,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     else
         f._rotateAskLine = toastOpts and true or false
         f._rotateThankLine = false
+        f._rotateHostInvite = false
         f._rotateRestedTier = nil
         f._hostBagClick = false
         f._leaveAfterSay = false
@@ -1853,13 +1889,14 @@ function S:ShowHostInviteToast(forceShow)
         "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r",
         bodyMsg,
         "Invite for Snuggies (/s)",
-        "/say Join me for some snuggies -- whisper for invite!",
+        self:GetHostInviteMacroText(),
         db.settings.hostEnabled and "Dismiss" or "Host Mode ON",
         function()
             if not db.settings.hostEnabled then
                 S:ToggleHostMode(true)
             end
-        end
+        end,
+        { rotateHostInvite = true }
     )
 end
 
@@ -2582,10 +2619,11 @@ function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
         self:ShowToast(
             "|cff00ff00Snuggies Invite Sent!|r",
             "Invited " .. senderShort .. " and whispered welcome. Click below to shout it in /s too!",
-            "Shout 'Join me for snuggies!' (/s)",
-            "/say Join me for some snuggies -- whisper for invite!",
+            "Shout Host Invite (/s)",
+            self:GetHostInviteMacroText(),
             "Dismiss",
-            function() end
+            function() end,
+            { rotateHostInvite = true }
         )
     end
 end
@@ -2994,15 +3032,24 @@ function S:CreateMainFrame()
             b:SetAttribute("useOnKeyDown", false)
             b:SetAttribute("type", "macro")
             b:SetAttribute("type1", "macro")
-            local initMacro = bd.secureAsk and S:GetAskMacroText() or bd.secureMacro
+            local initLbl, initMacro = bd.secureAsk and S:GetHubSayButtonSpec() or bd.label, nil
+            if bd.secureAsk then
+                initLbl, initMacro = S:GetHubSayButtonSpec()
+            else
+                initLbl, initMacro = bd.label, bd.secureMacro
+            end
             b:SetAttribute("macrotext", initMacro)
             b:SetAttribute("macrotext1", initMacro)
             if bd.secureAsk then
                 b:HookScript("PostClick", function(btn, _, down)
                     if not down then
-                        S._lastAskClickedAt = time()
+                        local _, _, isHostBtn = S:GetHubSayButtonSpec()
+                        if not isHostBtn then
+                            S._lastAskClickedAt = time()
+                        end
                         if not (InCombatLockdown and InCombatLockdown()) then
-                            local nextMacro = S:GetAskMacroText()
+                            local nextLbl, nextMacro = S:GetHubSayButtonSpec()
+                            btn:SetText(nextLbl)
                             btn:SetAttribute("macrotext", nextMacro)
                             btn:SetAttribute("macrotext1", nextMacro)
                         end
@@ -3016,7 +3063,12 @@ function S:CreateMainFrame()
         end
         b:SetSize(bd.w, 22)
         b:SetPoint("TOPLEFT", f, "TOPLEFT", bx, -74)
-        b:SetText(bd.label)
+        if not bd.secureAsk then
+            b:SetText(bd.label)
+        else
+            local initLbl = S:GetHubSayButtonSpec()
+            b:SetText(initLbl)
+        end
         bx = bx + bd.w + 6
     end
 
@@ -3254,6 +3306,16 @@ function S:RefreshMainUI(force)
     end
     f.statusText:SetText("Host: " .. hostStr .. "  |  Fire: " .. fireStr .. "  |  Tent: " .. tentStr .. "  |  Bag: " .. buffStr .. pvpSuffix)
 
+    if f.hubAskBtn and not (InCombatLockdown and InCombatLockdown()) then
+        local hubLbl, hubMacro = self:GetHubSayButtonSpec()
+        if f.hubAskBtn._lastHubLbl ~= hubLbl then
+            f.hubAskBtn._lastHubLbl = hubLbl
+            f.hubAskBtn:SetText(hubLbl)
+            f.hubAskBtn:SetAttribute("macrotext", hubMacro)
+            f.hubAskBtn:SetAttribute("macrotext1", hubMacro)
+        end
+    end
+
     -- Show active tab panel
     f.lbPanel:Hide()
     f.graphPanel:Hide()
@@ -3386,6 +3448,19 @@ function S:HandleSlash(msg)
             self:ShowFarewellToast(true, false)
         elseif arg == "hostleave" or arg == "host" or arg == "wrapup" then
             self:ShowFarewellToast(true, true)
+        elseif arg == "hostinvite" or arg == "hostinv" or arg == "invite" then
+            local sampleLine = self:GetHostInviteLine()
+            self._toastKind = "host"
+            self:ShowToast(
+                "|cff00ff00Host Invite Preview (1 of 1,000)|r",
+                '"' .. sampleLine .. '"',
+                "Invite for Snuggies (/s)",
+                "/say " .. sampleLine,
+                "Dismiss",
+                function() end,
+                { rotateHostInvite = true }
+            )
+            self:Print("Host Invite Preview (1 of 1,000): |cff00ff00" .. sampleLine .. "|r")
         elseif arg == "ask" then
             self:ShowRefreshToast(true, nil, "ask")
         else
@@ -3394,12 +3469,13 @@ function S:HandleSlash(msg)
             local cThk = (type(bank.CHEEKY_THANK_LINES) == "table") and #bank.CHEEKY_THANK_LINES or 0
             local cLve = (type(bank.CHEEKY_LEAVE_LINES) == "table") and #bank.CHEEKY_LEAVE_LINES or 0
             local cHostLve = (type(bank.HOST_LEAVE_LINES) == "table") and #bank.HOST_LEAVE_LINES or 0
+            local cHostInv = (type(bank.HOST_INVITE_LINES) == "table") and #bank.HOST_INVITE_LINES or 0
             local cR1 = (type(bank.RESTED_POINT1_LINES) == "table") and #bank.RESTED_POINT1_LINES or 0
             local cR2 = (type(bank.RESTED_POINT2_LINES) == "table") and #bank.RESTED_POINT2_LINES or 0
             local cR3 = (type(bank.RESTED_POINT3_LINES) == "table") and #bank.RESTED_POINT3_LINES or 0
             self:Print(str_format(
-                "Joke Bank Loaded (%d total): Ask=%d | Thanks=%d | Leave=%d | HostLeave=%d | Stack1=%d | Stack2=%d | Stack3=%d. Usage: |cfff5a623/snuggies joke [1|2|3|ask|thanks|leave|hostleave]|r",
-                cAsk + cThk + cLve + cHostLve + cR1 + cR2 + cR3, cAsk, cThk, cLve, cHostLve, cR1, cR2, cR3
+                "Joke Bank Loaded (%d total): Ask=%d | Thanks=%d | Leave=%d | HostLeave=%d | HostInvite=%d | Stack1=%d | Stack2=%d | Stack3=%d. Usage: |cfff5a623/snuggies joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]|r",
+                cAsk + cThk + cLve + cHostLve + cHostInv + cR1 + cR2 + cR3, cAsk, cThk, cLve, cHostLve, cHostInv, cR1, cR2, cR3
             ))
         end
     elseif cmd == "suggest" or cmd:sub(1, 8) == "suggest " then
