@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.60.25-beta.3 (2026-12-09)
+
+- **Reagent, Profession Specialty, Quiver/Ammo & Soul Bag Priority Routing (`FU-088` — `BagRouter.lua`, `MailRouter.lua`)**:
+  - **Empty Reagent Slot `5` Fix & Forever Bag Classifier:** Fixed a bug where alts with an empty/nil Reagent Bag Slot `5` were skipped by Reagent Bag upgrades; upgraded `BR:InspectBagItem` to detect custom WoW: Forever `1.60.1` Reagent Bags and Skinning/Leatherworking bags via tooltip/subtype/name even when `subClassID == 0` (while protecting regular Leather Bags), added `INVTYPE_QUIVER` support in both `BagRouter.lua` and `MailRouter.lua`, and added an explicit `not isBound` guard on Priority 1.5 so Soulbound bags are never staged.
+  - **Multi-Profession Specialty Bag Matching:** Expanded specialty bag eligibility across Inventory (`1..4`) and Purchased Bank (`B1..B8`) to match **Herb Bags** -> Herbalism/Alchemy, **Mining Bags** -> Mining/Blacksmithing/Engineering, **Skinning/LW Bags** -> Skinning/Leatherworking, **Enchanting Bags** -> Enchanting, **Engineering Bags** -> Engineering, **Quivers/Ammo Pouches** -> Hunter Inventory-only, and **Soul Bags** -> Warlock Inventory-only.
+  - **Reagent Bag Size Awareness & `/he bags` Sort Modes:** Factored dedicated Reagent Bag (`Slot 5`) size into MailRouter tie-breaking (prioritizing empty/smaller Reagent slots on equal level, with explicit `Reagent: None -> 16s` / `Herb Bag 2: 10s -> 16s` / `Quiver Bag 4: 10s -> 14s` labels) and added a 4-mode **`Sort`** button in the `/he bags` Bag Upgrade Priority Matrix (**Priority**, **Reagent Size**, **Inv Space**, **Bank Cap**) with Reagent slot upgrade tracking.
+
 ## 1.60.25-beta.2 (2026-12-09)
 
 - **Embedded `Snuggies v1.0.4-beta.1` Byte-Identical Sync (`FU-087` — `Snuggies.lua`, `SnuggiesJokes.lua`)**:

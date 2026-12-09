@@ -29,15 +29,27 @@ local function IsPlayerAtBank()
         or (NS and NS.BankSorter and NS.BankSorter.isBankOpen == true)
 end
 
+-- FU-088: Multi-profession specialty bag eligibility map (WoW: Forever 1.60.1)
 local SPECIALTY_PROF_MAP = {
-    herb        = "Herbalism",
-    enchanting  = "Enchanting",
-    mining      = "Mining",
-    leather     = "Leatherworking",
-    gem         = "Jewelcrafting",
-    engineering = "Engineering",
-    inscription = "Inscription",
+    herb        = { "Herbalism", "Alchemy" },
+    enchanting  = { "Enchanting" },
+    mining      = { "Mining", "Blacksmithing", "Engineering" },
+    leather     = { "Skinning", "Leatherworking" },
+    engineering = { "Engineering" },
 }
+
+local function CharacterMatchesSpecialtyBag(charInfo, bagType)
+    local reqList = SPECIALTY_PROF_MAP[bagType]
+    if type(reqList) ~= "table" then return true end
+    local profs = type(charInfo) == "table" and charInfo.professions or nil
+    if type(profs) ~= "table" then return false end
+    for _, reqProf in ipairs(reqList) do
+        if profs[reqProf] ~= nil then
+            return true
+        end
+    end
+    return false
+end
 
 local bagTip = nil
 local function GetBagTooltip()
@@ -48,31 +60,54 @@ local function GetBagTooltip()
     return bagTip
 end
 
--- Extract numeric slot count (e.g. "10 Slot Bag", "12 Slot Quiver", "16 Slot Reagent Bag") from tooltip
+-- Extract numeric slot count and optional bag-type hint (e.g. "16 Slot Reagent Bag", "12 Slot Quiver", "16 Slot Herb Bag")
+local function DetectBagTypeFromText(txt)
+    if type(txt) ~= "string" or txt == "" then return nil end
+    local low = string.lower(txt)
+    if string.find(low, "reagent", 1, true) then return "reagent" end
+    if string.find(low, "quiver", 1, true) or string.find(low, "ammo", 1, true) or string.find(low, "bandolier", 1, true) then return "quiver" end
+    if string.find(low, "soul", 1, true) then return "soul" end
+    if string.find(low, "herb", 1, true) then return "herb" end
+    if string.find(low, "enchant", 1, true) then return "enchanting" end
+    if string.find(low, "engineer", 1, true) then return "engineering" end
+    if string.find(low, "mining", 1, true) then return "mining" end
+    if string.find(low, "skinning", 1, true) or string.find(low, "leatherworking", 1, true) or string.find(low, "leatherwork", 1, true)
+        or string.find(low, "trapper", 1, true) or string.find(low, "many hides", 1, true) then
+        return "leather"
+    end
+    return nil
+end
+
 local function ParseSlotCountFromTooltip(bag, slot, itemLink)
+    local function scanLines(lines)
+        local foundSlots, foundHint = nil, nil
+        for _, line in ipairs(lines) do
+            local t = (type(line) == "table") and line.leftText or line
+            if type(t) == "string" and not C.IsSecret(t) then
+                local num = string.match(t, "(%d+)%s+[Ss]lot")
+                if num then
+                    foundSlots = tonumber(num)
+                    foundHint = DetectBagTypeFromText(t)
+                    return foundSlots, foundHint
+                end
+            end
+        end
+        return nil, nil
+    end
+
     if bag ~= nil and slot ~= nil and C_TooltipInfo and C_TooltipInfo.GetBagItem then
         local tipData = C_TooltipInfo.GetBagItem(bag, slot)
         if tipData and tipData.lines then
-            for _, line in ipairs(tipData.lines) do
-                local t = line.leftText
-                if t and not C.IsSecret(t) then
-                    local num = string.match(t, "(%d+)%s+[Ss]lot")
-                    if num then return tonumber(num) end
-                end
-            end
+            local s, h = scanLines(tipData.lines)
+            if s then return s, h end
         end
     end
 
     if itemLink and C_TooltipInfo and C_TooltipInfo.GetHyperlink then
         local tipData = C_TooltipInfo.GetHyperlink(itemLink)
         if tipData and tipData.lines then
-            for _, line in ipairs(tipData.lines) do
-                local t = line.leftText
-                if t and not C.IsSecret(t) then
-                    local num = string.match(t, "(%d+)%s+[Ss]lot")
-                    if num then return tonumber(num) end
-                end
-            end
+            local s, h = scanLines(tipData.lines)
+            if s then return s, h end
         end
     end
 
@@ -83,7 +118,7 @@ local function ParseSlotCountFromTooltip(bag, slot, itemLink)
     elseif itemLink then
         tip:SetHyperlink(itemLink)
     else
-        return nil
+        return nil, nil
     end
 
     for i = 2, tip:NumLines() do
@@ -92,11 +127,13 @@ local function ParseSlotCountFromTooltip(bag, slot, itemLink)
             local text = left:GetText()
             if text and not C.IsSecret(text) then
                 local num = string.match(text, "(%d+)%s+[Ss]lot")
-                if num then return tonumber(num) end
+                if num then
+                    return tonumber(num), DetectBagTypeFromText(text)
+                end
             end
         end
     end
-    return nil
+    return nil, nil
 end
 
 -- Classify a bag item into { isBag, bagType, slots, name }
@@ -117,8 +154,13 @@ function BR:InspectBagItem(itemLink, itemID, bag, slot)
     local containerClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Container) or 1
     local quiverClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Quiver) or 11
     local isContainer = (classID == containerClassID) or (itemEquipLoc == "INVTYPE_BAG") or (itemType == "Container") or (itemType == "Bag")
-    local isQuiver = (classID == quiverClassID) or (itemType == "Quiver")
+    local isQuiver = (classID == quiverClassID) or (itemEquipLoc == "INVTYPE_QUIVER") or (itemType == "Quiver")
     if not isContainer and not isQuiver then
+        return nil
+    end
+
+    local slots, tipTypeHint = ParseSlotCountFromTooltip(bag, slot, itemLink)
+    if not slots or slots <= 0 then
         return nil
     end
 
@@ -128,13 +170,12 @@ function BR:InspectBagItem(itemLink, itemID, bag, slot)
 
     -- Check authoritative WoW item class / subclass FIRST so regular bags like
     -- "Blue Leather Bag", "Red Leather Bag", "Brown Leather Bag" (subClassID == 0)
-    -- are never misclassified as Leatherworking specialty bags.
+    -- are never misclassified as Leatherworking specialty bags, while still detecting
+    -- custom WoW: Forever 1.60.1 Reagent & Skinning/LW bags via tooltip/subtype/name.
     if isQuiver then
         bagType = "quiver"
     elseif classID == containerClassID and subClassID ~= nil then
-        if subClassID == 0 then
-            bagType = "regular"
-        elseif subClassID == 1 then
+        if subClassID == 1 then
             bagType = "soul"
         elseif subClassID == 2 then
             bagType = "herb"
@@ -142,47 +183,18 @@ function BR:InspectBagItem(itemLink, itemID, bag, slot)
             bagType = "enchanting"
         elseif subClassID == 4 then
             bagType = "engineering"
-        elseif subClassID == 5 then
-            bagType = "gem"
         elseif subClassID == 6 then
             bagType = "mining"
         elseif subClassID == 7 then
             bagType = "leather"
-        elseif subClassID == 8 then
-            bagType = "inscription"
         elseif subClassID == 11 then
             bagType = "reagent"
         else
-            bagType = "regular"
+            -- Handle Forever 1.60.1 custom Reagent / Skinning / Specialty bags that use subClassID 0 or custom values
+            bagType = tipTypeHint or DetectBagTypeFromText(lowSub) or DetectBagTypeFromText(lowName) or "regular"
         end
     else
-        -- Fallback only when subClassID is unavailable; avoid bare "leather" match
-        if string.find(lowName, "quiver") or string.find(lowName, "ammo") or string.find(lowName, "bandolier") or string.find(lowSub, "quiver") or string.find(lowSub, "ammo") then
-            bagType = "quiver"
-        elseif string.find(lowName, "reagent") or string.find(lowSub, "reagent") then
-            bagType = "reagent"
-        elseif string.find(lowName, "herb") or string.find(lowSub, "herb") then
-            bagType = "herb"
-        elseif string.find(lowName, "enchant") or string.find(lowSub, "enchant") then
-            bagType = "enchanting"
-        elseif string.find(lowName, "engineer") or string.find(lowSub, "engineer") then
-            bagType = "engineering"
-        elseif string.find(lowName, "gem") or string.find(lowSub, "gem") then
-            bagType = "gem"
-        elseif string.find(lowName, "mining") or string.find(lowSub, "mining") then
-            bagType = "mining"
-        elseif string.find(lowSub, "leatherworking") or string.find(lowName, "leatherwork") or string.find(lowName, "trapper") or string.find(lowName, "many hides") then
-            bagType = "leather"
-        elseif string.find(lowName, "inscription") or string.find(lowSub, "inscription") then
-            bagType = "inscription"
-        elseif string.find(lowName, "soul") or string.find(lowSub, "soul") then
-            bagType = "soul"
-        end
-    end
-
-    local slots = ParseSlotCountFromTooltip(bag, slot, itemLink)
-    if not slots or slots <= 0 then
-        return nil
+        bagType = tipTypeHint or DetectBagTypeFromText(lowSub) or DetectBagTypeFromText(lowName) or "regular"
     end
 
     return {
@@ -886,28 +898,26 @@ function BR:EvaluateUpgradeForChar(charInfo, bagInfo, overrideBags)
         if charClass ~= "WARLOCK" then return false, 0, nil, 0 end
     end
 
-    -- 3. Specialty Trade Bags (Herb, Enchanting, Mining, etc.): only characters with that matching profession
+    -- 3. Specialty Trade Bags (Herb, Mining, Skinning/LW, Enchanting, Engineering): multi-profession aware (FU-088)
     if IsSpecialtyTradeBag(newType) then
-        local reqProf = SPECIALTY_PROF_MAP[newType]
-        local hasProf = charInfo.professions and charInfo.professions[reqProf] ~= nil
-        if not hasProf then return false, 0, nil, 0 end
+        if not CharacterMatchesSpecialtyBag(charInfo, newType) then
+            return false, 0, nil, 0
+        end
     end
 
-    -- 4. Reagent Bag:
-    --    - Can upgrade bag 5 (dedicated Reagent Bag slot) if strictly larger
-    --    - Can supersede a specific specialty trade bag ONLY if strictly MORE capacity (e.g. 10-slot Reagent > 8-slot Herb)
+    -- 4. Reagent Bag (FU-088):
+    --    - Every WoW: Forever 1.60.1 character has dedicated Reagent Bag Slot 5 (treat missing/nil bags[5] as 0/None!)
+    --    - Upgrades Slot 5 strictly when newSlots > cur5 (never downgrades!)
+    --    - Also checks specialty trade bags in slots 1..4 if strictly larger
     if newType == "reagent" then
         local bestGain = 0
         local bestIdx = nil
         local bestCur = 0
-        -- Check dedicated reagent slot 5 if present
-        if bags[5] then
-            local cur5 = bags[5].slots or 0
-            if newSlots > cur5 then
-                bestGain = newSlots - cur5
-                bestIdx = 5
-                bestCur = cur5
-            end
+        local cur5 = (type(bags[5]) == "table" and tonumber(bags[5].slots)) or tonumber(charInfo.reagentBagSlots) or 0
+        if newSlots > cur5 then
+            bestGain = newSlots - cur5
+            bestIdx = 5
+            bestCur = cur5
         end
         -- Check specialty trade bags in slots 1..4 (ONLY supersede if strictly more capacity!)
         for i = 1, 4 do
@@ -994,12 +1004,12 @@ function BR:EvaluateBankUpgradeForChar(charInfo, bagInfo, overrideBankSlots, cha
         return false, 0, nil, 0
     end
 
-    -- Specialty Trade Bags require the matching profession on the recipient
+    -- Specialty Trade Bags require a matching profession on the recipient (multi-profession aware, FU-088)
     local isSpecOrReagent = IsSpecialtyTradeBag(newType) or (newType == "reagent")
     if IsSpecialtyTradeBag(newType) then
-        local reqProf = SPECIALTY_PROF_MAP[newType]
-        local hasProf = charInfo.professions and charInfo.professions[reqProf] ~= nil
-        if not hasProf then return false, 0, nil, 0 end
+        if not CharacterMatchesSpecialtyBag(charInfo, newType) then
+            return false, 0, nil, 0
+        end
     end
 
     local bankSlots = overrideBankSlots
@@ -1082,13 +1092,31 @@ local function CloneBankSlotsTable(slots)
     return copy
 end
 
-local function FormatBagUpgradeLabel(targetKind, slotIdx, curSlots, newSlots)
-    local fromStr = (tonumber(curSlots) and tonumber(curSlots) > 0) and (tostring(curSlots) .. "s") or "Empty"
+local BAG_TYPE_LABEL_PREFIX = {
+    quiver      = "Quiver",
+    soul        = "Soul",
+    herb        = "Herb",
+    mining      = "Mining",
+    leather     = "Skin/LW",
+    enchanting  = "Ench",
+    engineering = "Eng",
+    reagent     = "Reagent",
+}
+
+local function FormatBagUpgradeLabel(targetKind, slotIdx, curSlots, newSlots, bagType)
+    local hasCur = tonumber(curSlots) and tonumber(curSlots) > 0
     if targetKind == "bank" then
-        return string.format("Bank B%d: %s -> %ds", tonumber(slotIdx) or 1, fromStr, tonumber(newSlots) or 0)
+        local fromStr = hasCur and (tostring(curSlots) .. "s") or "Empty"
+        local prefix = (bagType and bagType ~= "regular" and BAG_TYPE_LABEL_PREFIX[bagType]) and (BAG_TYPE_LABEL_PREFIX[bagType] .. " ") or ""
+        return string.format("%sBank B%d: %s -> %ds", prefix, tonumber(slotIdx) or 1, fromStr, tonumber(newSlots) or 0)
     end
-    local slotName = (slotIdx == 5) and "Reagent" or ("Bag " .. tostring(slotIdx or 1))
-    return string.format("%s: %s -> %ds", slotName, fromStr, tonumber(newSlots) or 0)
+    if slotIdx == 5 then
+        local fromStr = hasCur and (tostring(curSlots) .. "s") or "None"
+        return string.format("Reagent: %s -> %ds", fromStr, tonumber(newSlots) or 0)
+    end
+    local fromStr = hasCur and (tostring(curSlots) .. "s") or "Empty"
+    local prefix = (bagType and bagType ~= "regular" and BAG_TYPE_LABEL_PREFIX[bagType]) and (BAG_TYPE_LABEL_PREFIX[bagType] .. " ") or ""
+    return string.format("%sBag %d: %s -> %ds", prefix, tonumber(slotIdx) or 1, fromStr, tonumber(newSlots) or 0)
 end
 
 function BR:FindBestRecipientForBag(bagInfo, simState)
@@ -1137,10 +1165,14 @@ function BR:FindBestRecipientForBag(bagInfo, simState)
 
                 if canUpgrade then
                     local totSpace = 0
+                    local reagentSlots = tonumber(info.reagentBagSlots) or 0
                     if type(curInvBags) == "table" then
                         for i = 1, 4 do
                             local s = curInvBags[i]
                             if type(s) == "table" then totSpace = totSpace + (tonumber(s.slots) or 0) end
+                        end
+                        if type(curInvBags[5]) == "table" then
+                            reagentSlots = tonumber(curInvBags[5].slots) or 0
                         end
                     end
                     local charLevel = tonumber(info.level) or 0
@@ -1154,12 +1186,13 @@ function BR:FindBestRecipientForBag(bagInfo, simState)
                         level = charLevel,
                         played = tonumber(info.playedTime) or 0,
                         totalSpace = totSpace,
+                        reagentSlots = reagentSlots,
                         isInv = (targetKind == "inv"),
                         targetKind = targetKind,
                         gain = gain,
                         slotIdx = slotIdx,
                         curSlots = curSlots,
-                        targetLabel = FormatBagUpgradeLabel(targetKind, slotIdx, curSlots, bagInfo.slots),
+                        targetLabel = FormatBagUpgradeLabel(targetKind, slotIdx, curSlots, bagInfo.slots, bagInfo.bagType),
                     })
                 end
             end
@@ -1168,8 +1201,13 @@ function BR:FindBestRecipientForBag(bagInfo, simState)
 
     if #candidates == 0 then return nil, nil end
 
+    local isReagentOrSpec = (bagInfo.bagType == "reagent") or IsSpecialtyTradeBag(bagInfo.bagType)
     table.sort(candidates, function(a, b)
         if a.level ~= b.level then return a.level > b.level end
+        -- FU-088: For Reagent & Profession Specialty bags, factor Reagent Bag size (empty/smaller Reagent slot prioritized on equal level)
+        if isReagentOrSpec and a.reagentSlots ~= b.reagentSlots then
+            return a.reagentSlots < b.reagentSlots
+        end
         if a.played ~= b.played then return a.played > b.played end
         if a.totalSpace ~= b.totalSpace then return a.totalSpace > b.totalSpace end
         if a.isInv ~= b.isInv then return a.isInv end
@@ -1937,16 +1975,55 @@ function BR:OpenBagPriorityMatrix()
         end)
         sourcesBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+        -- FU-088: Matrix Sort Mode Selector (Priority | Reagent Size | Inv Space | Bank Cap)
+        BR.matrixSortMode = BR.matrixSortMode or "priority"
+        local SORT_MODES = {
+            { key = "priority", label = "Sort: Priority" },
+            { key = "reagent",  label = "Sort: Reagent Size" },
+            { key = "inv",      label = "Sort: Inv Space" },
+            { key = "bank",     label = "Sort: Bank Cap" },
+        }
+        local function GetSortBtnLabel(modeKey)
+            for _, m in ipairs(SORT_MODES) do
+                if m.key == modeKey then return m.label end
+            end
+            return "Sort: Priority"
+        end
+        local sortBtn = CreateFrame("Button", "WOWEngineBagSortBtn", f, "UIPanelButtonTemplate")
+        sortBtn:SetSize(134, 22)
+        sortBtn:SetPoint("RIGHT", sourcesBtn, "LEFT", -6, 0)
+        FitBagBtnText(sortBtn, GetSortBtnLabel(BR.matrixSortMode))
+        sortBtn:SetScript("OnClick", function()
+            local nextIdx = 1
+            for i, m in ipairs(SORT_MODES) do
+                if m.key == BR.matrixSortMode then
+                    nextIdx = (i % #SORT_MODES) + 1
+                    break
+                end
+            end
+            BR.matrixSortMode = SORT_MODES[nextIdx].key
+            FitBagBtnText(sortBtn, SORT_MODES[nextIdx].label)
+            BR:RefreshBagPriorityMatrix()
+        end)
+        sortBtn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+            GameTooltip:SetText("|cff00aeffBag Matrix Sort Order|r", 1, 1, 1)
+            GameTooltip:AddLine("Click to cycle: |cffffd100Priority (Level)|r -> |cff00ff88Reagent Size|r (smallest first) -> |cff69ccf0Inv Space|r -> |cfff5a623Bank Cap|r.", 0.9, 0.9, 0.9, true)
+            GameTooltip:Show()
+        end)
+        sortBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.sortBtn = sortBtn
+
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         title:SetPoint("TOPLEFT", 16, -10)
-        title:SetPoint("RIGHT", sourcesBtn, "LEFT", -8, 0)
+        title:SetPoint("RIGHT", sortBtn, "LEFT", -8, 0)
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
         title:SetText("|cff00aeffWOWEngine|r |cffffd100Bag Upgrade Priority Matrix|r")
 
         local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-        subtitle:SetPoint("RIGHT", sourcesBtn, "LEFT", -8, 0)
+        subtitle:SetPoint("RIGHT", sortBtn, "LEFT", -8, 0)
         subtitle:SetJustifyH("LEFT")
         if subtitle.SetWordWrap then subtitle:SetWordWrap(false) end
         f.subtitle = subtitle
@@ -2170,14 +2247,32 @@ function BR:RefreshBagPriorityMatrix()
         end
     end
 
+    local sortMode = BR.matrixSortMode or "priority"
     table.sort(list, function(a, b)
         local la, lb = tonumber(a.level) or 0, tonumber(b.level) or 0
-        if la ~= lb then return la > lb end
         local pa, pb = tonumber(a.playedTime) or 0, tonumber(b.playedTime) or 0
-        if pa ~= pb then return pa > pb end
-        local sa = ComputeStandardInvBagSlots(a)
-        local sb = ComputeStandardInvBagSlots(b)
-        if sa ~= sb then return sa > sb end
+        local sa, ra = ComputeStandardInvBagSlots(a)
+        local sb, rb = ComputeStandardInvBagSlots(b)
+        if sortMode == "reagent" then
+            if ra ~= rb then return ra < rb end
+            if la ~= lb then return la > lb end
+            if sa ~= sb then return sa < sb end
+        elseif sortMode == "inv" then
+            if sa ~= sb then return sa < sb end
+            if ra ~= rb then return ra < rb end
+            if la ~= lb then return la > lb end
+        elseif sortMode == "bank" then
+            local ba = BR:GetCachedBankData(a.name, a)
+            local bb = BR:GetCachedBankData(b.name, b)
+            local bca = (type(ba) == "table" and tonumber(ba.totalBankCapacity)) or 0
+            local bcb = (type(bb) == "table" and tonumber(bb.totalBankCapacity)) or 0
+            if bca ~= bcb then return bca < bcb end
+            if la ~= lb then return la > lb end
+        else
+            if la ~= lb then return la > lb end
+            if pa ~= pb then return pa > pb end
+            if (sa + ra) ~= (sb + rb) then return (sa + ra) > (sb + rb) end
+        end
         return string.lower(a.name or "") < string.lower(b.name or "")
     end)
 
@@ -2192,8 +2287,8 @@ function BR:RefreshBagPriorityMatrix()
         local isScanned = (type(info.equippedBags) == "table")
         if isScanned then
             scannedCount = scannedCount + 1
-            local stdTot = ComputeStandardInvBagSlots(info)
-            if stdTot < 64 then
+            local stdTot, rgtTot = ComputeStandardInvBagSlots(info)
+            if stdTot < 64 or rgtTot < 16 then
                 upgradeNeededCount = upgradeNeededCount + 1
             end
         end

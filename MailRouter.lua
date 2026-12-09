@@ -488,7 +488,7 @@ end
 local function IsBagOrContainerItem(classID, itemEquipLoc, itemType)
     local containerClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Container) or 1
     local quiverClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Quiver) or 11
-    if classID == containerClassID or classID == quiverClassID or itemEquipLoc == "INVTYPE_BAG" then
+    if classID == containerClassID or classID == quiverClassID or itemEquipLoc == "INVTYPE_BAG" or itemEquipLoc == "INVTYPE_QUIVER" then
         return true
     end
     if itemType == "Container" or itemType == "Bag" or itemType == "Quiver" then
@@ -3675,9 +3675,9 @@ function MR:BuildShipmentPlan(forcedTarget)
                                 end
                             else
                             -- Priority 1.5: Bag / Container Routing (runs BEFORE standard trade-good categories;
-                            -- tries smart bag-upgrade recipient first, then Bags / BankAlt fallback for surplus bags)
-                            local bagInfo = NS.BagRouter and NS.BagRouter:InspectBagItem(link, itemID, bag, slot) or nil
-                            if cat == "Bags" or bagInfo then
+                            -- handles non-soulbound Standard, Reagent, Quiver/Ammo, Soul & Profession Specialty bags)
+                            local bagInfo = (not isBound) and NS.BagRouter and NS.BagRouter:InspectBagItem(link, itemID, bag, slot) or nil
+                            if (not isBound) and (cat == "Bags" or bagInfo) then
                                 routeLabel = "Bags"
                                 sortPriority = 5
                                 local addonHeld = MR:IsAddonHoldProtected(itemID, link)
