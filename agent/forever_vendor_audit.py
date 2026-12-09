@@ -609,6 +609,14 @@ class ForeverCacheClient:
         if status == 200:
             m_title = re.search(r"<title>(.*?)</title>", body, re.S)
             title = html.unescape(m_title.group(1)).strip() if m_title else ""
+            low_title = title.lower()
+            low_body_head = body[:4096].lower()
+            # Detect Cloudflare Access / third-party login wall (never misparse sign-in title as an NPC name or pollute cache)
+            if "cloudflare access" in low_title or "cloudflareaccess.com" in low_body_head or low_title.startswith("sign in"):
+                rec["status"] = 403
+                rec["auth_walled"] = True
+                rec["error"] = f"wowdb.dev gated behind auth wall ({title})"
+                return rec
             rec["name"] = re.sub(r"\s*·\s*wowdb\s*$", "", title).strip()
             m_desc = re.search(r'<meta name="description" content="([^"]*)"', body)
             rec["description"] = html.unescape(m_desc.group(1)).strip() if m_desc else ""
@@ -1135,6 +1143,11 @@ def run_audit(
         wh = client.get_wowhead_npc(nid)
         wdb = client.get_wowdb_npc(nid)
 
+        wh_ok = (
+            wh.get("status") == 200
+            and bool(wh.get("name"))
+            and norm_name(str(wh.get("name", ""))) == norm_name(vname)
+        )
         if wh.get("status") != 200 or not wh.get("name"):
             err("gate1_existence", "WH_NPC_404", vname, f"npcID {nid} (`{vname}`) failed Wowhead Forever lookup (HTTP {wh.get('status')})", "VendorRecipeAlert.lua", vline)
         else:
@@ -1142,9 +1155,11 @@ def run_audit(
             if norm_name(wh_name) != norm_name(vname):
                 err("gate1_existence", "NPC_NAME_MISMATCH", vname, f"npcID {nid} is `{wh_name}` on Wowhead Forever, not `{vname}`", "VendorRecipeAlert.lua", vline)
 
-        wdb_ok = (wdb.get("status") == 200 and bool(wdb.get("name")))
+        wdb_auth_walled = bool(wdb.get("auth_walled"))
+        wdb_ok = (not wdb_auth_walled and wdb.get("status") == 200 and bool(wdb.get("name")))
         if not wdb_ok and not live:
-            err("gate1_existence", "WOWDB_NPC_FAIL", vname, f"npcID {nid} (`{vname}`) failed wowdb.dev cross-validation (HTTP {wdb.get('status')}) with no live VendorAuditLog", "VendorRecipeAlert.lua", vline)
+            if not (wdb_auth_walled and wh_ok):
+                err("gate1_existence", "WOWDB_NPC_FAIL", vname, f"npcID {nid} (`{vname}`) failed wowdb.dev cross-validation (HTTP {wdb.get('status')}) with no live VendorAuditLog", "VendorRecipeAlert.lua", vline)
         elif wdb_ok and norm_name(str(wdb.get("name", ""))) != norm_name(vname):
             err("gate1_existence", "WOWDB_NAME_MISMATCH", vname, f"npcID {nid} is `{wdb.get('name')}` on wowdb.dev, not `{vname}`", "VendorRecipeAlert.lua", vline)
 

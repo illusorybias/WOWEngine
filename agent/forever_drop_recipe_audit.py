@@ -565,6 +565,13 @@ class ForeverDropCacheClient:
         status, body = self._http_get(url)
         rec: Dict[str, Any] = {"status": status, "url": url}
         if status == 200:
+            m_title = re.search(r"<title>(.*?)</title>", body, re.S)
+            title = html.unescape(m_title.group(1)).strip() if m_title else ""
+            if "cloudflare access" in title.lower() or "cloudflareaccess.com" in body[:4096].lower() or title.lower().startswith("sign in"):
+                rec["status"] = 403
+                rec["auth_walled"] = True
+                rec["error"] = f"wowdb.dev gated behind auth wall ({title})"
+                return rec
             idx = body.find("Where to get it")
             if idx != -1:
                 sec = body[idx:idx + 6000]

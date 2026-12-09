@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.60.25 (2026-12-09)
+
+- **Smart Locked Lockbox & Junkbox Routing (`FU-086` — `Compat.lua`, `RosterScanner.lua`, `OnboardingUI.lua`, `MailRouter.lua`)**:
+  - Detects all 17 verified WoW: Forever `1.60.1` tradeable Lockboxes, Rogue Pickpocket Junkboxes, and Locked Chests plus live bag-tooltip scanning (`"Locked"` / `"Requires Lockpicking (N)"`) so custom Forever lockboxes work automatically while already-`"Unlocked"` or Soulbound boxes are never mailed out.
+  - Scans and persists Rogue `lockpickingSkill` (`GetNumSkillLines` / `GetSkillLineInfo` with `Pick Lock` `1804` fallback), displayed cleanly in `/he setup` Step 4.
+  - Added an explicit **`BankAlt: Send Lockboxes here`** override toggle (default `OFF`, auto-synced with BankAlt role assignment) in BOTH `/he setup` Step 3 and Step 4.
+  - Priority A / B / C cascade routes locked boxes to opted-in Bank Alts first (`Lockboxes (Bank Alt)`), otherwise defaults to the **highest-level same-faction Rogue with Lockpicking skill** (preferring Rogues meeting the box's required skill, `Level DESC -> Lockpicking DESC -> Played DESC -> Name ASC`, with sender self-keep protection and `Lockboxes (Rogue Lockpicking)` labels).
+- **Reagent, Multi-Profession Specialty, Quiver/Ammo & Soul Bag Priority Routing (`FU-088` — `BagRouter.lua`, `MailRouter.lua`)**:
+  - Fixed empty/nil Reagent Bag Slot `5` skipping alts who don't own a Reagent Bag yet; upgraded `BR:InspectBagItem` to classify custom WoW: Forever `1.60.1` Reagent & Skinning/LW bags via tooltip/subtype/name even when `subClassID == 0` (protecting regular Leather Bags), added `INVTYPE_QUIVER` support in both `BagRouter.lua` and `MailRouter.lua`, and enforced an explicit `not isBound` guard on Priority 1.5.
+  - Expanded multi-profession specialty bag matching across Inventory (`1..4`) and Purchased Bank (`B1..B8`): **Herb** (`Herbalism`/`Alchemy`), **Mining** (`Mining`/`Blacksmithing`/`Engineering`), **Skinning/LW** (`Skinning`/`Leatherworking`), **Enchanting**, **Engineering**, **Quivers/Ammo Pouches** (Hunter Inventory-only), and **Soul Bags** (Warlock Inventory-only).
+  - Factored dedicated Reagent Bag (`Slot 5`) size into MailRouter tie-breaking and upgrade labels (`Reagent: None -> 16s`, `Herb Bag 2: 10s -> 16s`, `Quiver Bag 4: 10s -> 14s`), and added a 4-mode **`Sort`** button in `/he bags` (**Priority**, **Reagent Size**, **Inv Space**, **Bank Cap**) with Reagent slot upgrade tracking.
+- **Embedded `Snuggies v1.0.4` Full Stable (100% Byte-Identical Parity)**:
+  - Includes `FU-087` (`1,000` unique fun **Host Invite `/s`** campfire shouts / `4,500` total unique WoW: Forever jokes with Fisher-Yates shuffle bag and `/snuggies joke hostinvite`).
+- **Build-Time CI Hardening (`agent/forever_vendor_audit.py`, `agent/forever_drop_recipe_audit.py`)**:
+  - Resolved Dec 9 scheduled audit run `48395811002` Gate 1 false failure (`WOWDB_NAME_MISMATCH: Sign in ・ Cloudflare Access` on `Pexmit` `266901`) by cleanly detecting Cloudflare Access login walls on `wowdb.dev` without poisoning the cache and falling back cleanly to authoritative Wowhead Forever `HTTP 200` verification.
+
 ## 1.60.25-beta.3 (2026-12-09)
 
 - **Reagent, Profession Specialty, Quiver/Ammo & Soul Bag Priority Routing (`FU-088` — `BagRouter.lua`, `MailRouter.lua`)**:
