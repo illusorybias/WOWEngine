@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.60.26 (2026-12-09)
+
+- **Embedded `Snuggies v1.0.5` Full Stable (100% Byte-Identical Parity — `ERR-054`)**:
+  - Fixed the Host Invite toast prematurely hiding at `2/5` on the initial `0 -> 2` party-formation tick; the toast now stays open and updates `1/5 -> 2/5 -> 3/5 -> 4/5` live until the camp party hits `5/5` full, is explicitly dismissed via `X` / `[Snooze 15m]`, or yields on death (`ERR-045`).
+
 ## 1.60.25 (2026-12-09)
 
 - **Smart Locked Lockbox & Junkbox Routing (`FU-086` — `Compat.lua`, `RosterScanner.lua`, `OnboardingUI.lua`, `MailRouter.lua`)**:

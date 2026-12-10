@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.4"
+S.VERSION = "1.0.5"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -93,6 +93,8 @@ S._lastAskClickedAt = 0
 S._lastSnuggiesWhisperAt = 0
 S._justLeftViaSnuggiesAt = 0
 S._auraEvalPending = false
+S._hostToastDismissed = false
+S._fullNotifiedThisCamp = false
 S._askShuffleBag = nil
 S._askShuffleIdx = 0
 S._lastAskIdx = 0
@@ -1545,7 +1547,10 @@ function S:EnsureToastFrame()
     closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
     closeBtn:SetScript("OnClick", function()
         -- Clicking X on a refresh/host prompt snoozes for 15 minutes so <= 60m checks don't immediately re-open it
-        if S._toastKind == "refresh" or S._toastKind == "host" then
+        if S._toastKind == "host" then
+            S._hostToastDismissed = true
+            S:SnoozeRefreshAlerts(15)
+        elseif S._toastKind == "refresh" then
             S:SnoozeRefreshAlerts(15)
         end
         if not (InCombatLockdown and InCombatLockdown()) then
@@ -1660,6 +1665,9 @@ function S:EnsureToastFrame()
     snoozeBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
     snoozeBtn:SetText("Snooze 15m")
     snoozeBtn:SetScript("OnClick", function()
+        if S._toastKind == "host" then
+            S._hostToastDismissed = true
+        end
         S:SnoozeRefreshAlerts(15)
         if not (InCombatLockdown and InCombatLockdown()) then
             f:Hide()
@@ -1861,19 +1869,71 @@ function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
     )
 end
 
-function S:ShowHostInviteToast(forceShow)
+function S:DismissHostToast(mins)
+    self._hostToastDismissed = true
+    self:SnoozeRefreshAlerts(mins or 15)
+    self:HideToastIfKind("host")
+end
+
+-- ERR-054: Keep Host Invite toast visible across 1/5 -> 2/5 -> 3/5 -> 4/5 joins with live count updates.
+-- Auto-hide ONLY when party hits 5/5 full (or raid), player dies/ghosts (ERR-045), or user explicitly dismisses it.
+function S:SyncHostInviteToast(customBody)
+    if not (self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "host") then
+        return
+    end
+    if UnitIsDeadOrGhost then
+        local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
+        if okDead and isDead then
+            self:HideToastIfKind(nil)
+            return
+        end
+    end
+    local isRaid = (IsInRaid and IsInRaid()) and true or false
+    local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    local partySize = (count == 0) and 1 or count
+    if isRaid or count >= 5 then
+        self:HideToastIfKind("host")
+        if (not isRaid) and count >= 5 and not self._fullNotifiedThisCamp then
+            self._fullNotifiedThisCamp = true
+            self:Print("|cff00ff00Snuggies camp is full (5/5)!|r")
+        end
+        return
+    end
+    self._fullNotifiedThisCamp = false
+    self.toastFrame._baseTitle = "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r"
+    local suffix = (self.toastFrame._sayClicks and self.toastFrame._sayClicks > 0)
+        and (" |cff10b981(Sent #" .. self.toastFrame._sayClicks .. ")|r") or ""
+    if self.toastFrame.titleText then
+        self.toastFrame.titleText:SetText(self.toastFrame._baseTitle .. suffix)
+    end
+    if type(customBody) == "string" and customBody ~= "" and self.toastFrame.bodyText then
+        self.toastFrame.bodyText:SetText(customBody)
+    end
+end
+
+function S:ShowHostInviteToast(forceShow, customBody)
     if InCombatLockdown and InCombatLockdown() then return end
     local db = self:EnsureDB()
-    if not self:HasOpenPartySlot() then return end
+    if not self:HasPartyRoom() then
+        self:SyncHostInviteToast()
+        return
+    end
     if not forceShow then
+        if self._hostToastDismissed then return end
         if not db.settings.refreshToasts then return end
         if time() < (self.snoozeUntil or 0) then return end
         if (time() - (self.lastToastAt or 0)) < self.TOAST_COOLDOWN then return end
         if self:IsAutoPaused() then return end
+        if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "host" then
+            self:SyncHostInviteToast(customBody)
+            return
+        end
     else
         -- Even when forced by placing a Cozy Sleeping Bag, respect combat/instance/LFG safety
         local paused = self:IsAutoPaused()
         if paused then return end
+        self._hostToastDismissed = false
+        self._fullNotifiedThisCamp = false
     end
 
     self.lastToastAt = time()
@@ -1881,23 +1941,36 @@ function S:ShowHostInviteToast(forceShow)
     self.hostedCurrentGroup = true
     local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
     local partySize = (count == 0) and 1 or count
-    local bodyMsg = db.settings.hostEnabled
+    local bodyMsg = customBody or (db.settings.hostEnabled
         and "Your Cozy Sleeping Bag is down & Host Mode is ON! Shout in /s to invite nearby campers for Snuggies."
-        or "Your Cozy Sleeping Bag is down! Shout in /s to invite nearby campers, or click Host Mode ON."
+        or "Your Cozy Sleeping Bag is down! Shout in /s to invite nearby campers, or click Host Mode ON.")
 
-    self:ShowToast(
-        "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r",
-        bodyMsg,
-        "Invite for Snuggies (/s)",
-        self:GetHostInviteMacroText(),
-        db.settings.hostEnabled and "Dismiss" or "Host Mode ON",
-        function()
-            if not db.settings.hostEnabled then
+    if db.settings.hostEnabled then
+        self:ShowToast(
+            "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r",
+            bodyMsg,
+            "Invite for Snuggies (/s)",
+            self:GetHostInviteMacroText(),
+            "Snooze 15m",
+            function()
+                S:DismissHostToast(15)
+            end,
+            { rotateHostInvite = true }
+        )
+    else
+        self:ShowToast(
+            "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r",
+            bodyMsg,
+            "Invite for Snuggies (/s)",
+            self:GetHostInviteMacroText(),
+            "Host Mode ON",
+            function()
                 S:ToggleHostMode(true)
-            end
-        end,
-        { rotateHostInvite = true }
-    )
+                S:ShowHostInviteToast(true)
+            end,
+            { rotateHostInvite = true, showSnooze = true }
+        )
+    end
 end
 
 function S:OnSleepingBagPlaced()
@@ -1915,10 +1988,13 @@ function S:OnSleepingBagPlaced()
 
     self.bagDownUntil = now + (5 * 60)
     self.hostedCurrentGroup = true
-    if self:HasOpenPartySlot() then
+    self._hostToastDismissed = false
+    self._fullNotifiedThisCamp = false
+    if self:HasPartyRoom() then
         self:ShowHostInviteToast(true)
-    elseif IsInGroup and IsInGroup() and self:HasPartyRoom() then
-        self:Print("Cozy Sleeping Bag down! You're not party leader, so Snuggies will offer 1-click Suggest Invite for nearby campers.")
+        if IsInGroup and IsInGroup() and UnitIsGroupLeader and not UnitIsGroupLeader("player") then
+            self:Print("Cozy Sleeping Bag down! You're not party leader, so Snuggies will offer 1-click Suggest Invite for nearby campers.")
+        end
     end
     if self.mainFrame and self.mainFrame:IsShown() then
         self:RefreshMainUI()
@@ -2613,18 +2689,13 @@ function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
     self:Print("Invited |cff00ff00" .. senderShort .. "|r for Snuggies! (Whispered welcome)")
 
     -- 3. Optional 1-click /s shout button so host can say it in /s cleanly via hardware click
+    -- ERR-054: Never clobber or hide an already-open Host Invite toast; keep live (X/5) count updated until dismissed or 5/5 full!
     local db = self:EnsureDB()
-    if db.settings.hostSayButtonToast then
-        self._toastKind = "host"
-        self:ShowToast(
-            "|cff00ff00Snuggies Invite Sent!|r",
-            "Invited " .. senderShort .. " and whispered welcome. Click below to shout it in /s too!",
-            "Shout Host Invite (/s)",
-            self:GetHostInviteMacroText(),
-            "Dismiss",
-            function() end,
-            { rotateHostInvite = true }
-        )
+    local inviteBody = "Invited " .. senderShort .. " & whispered welcome! Keep clicking below to invite more campers in /s."
+    if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "host" then
+        self:SyncHostInviteToast(inviteBody)
+    elseif db.settings.hostSayButtonToast and self:HasPartyRoom() then
+        self:ShowHostInviteToast(true, inviteBody)
     end
 end
 
@@ -2715,8 +2786,8 @@ function S:HandleChatMessage(event, msg, sender)
             self:RecordStat("redirect", 1)
             self:Print("Playfully nudged |cffffd100" .. senderShort .. "|r to ask for Snuggies! (" .. tostring(reason) .. ")")
 
-            if db.settings.hostSayButtonToast then
-                self._toastKind = "host"
+            if db.settings.hostSayButtonToast and not (self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "host") then
+                self._toastKind = "redirect"
                 self:ShowToast(
                     "|cfff5a623Sleeping Bag Request Spotted|r",
                     senderShort .. " asked for a camp/bag invite without saying 'snuggies'! Whisper sent -- click below to reply in /s too.",
@@ -2826,10 +2897,8 @@ function S:EvaluatePlayerBuffs()
         self:HideRefreshToast()
     end
 
-    -- Auto-dismiss Host Invite toast if party is now full (5/5) or player is no longer eligible to invite
-    if not self:HasOpenPartySlot() then
-        self:HideToastIfKind("host")
-    end
+    -- ERR-054: Keep Host Invite toast visible across 1/5..4/5 joins & sync live count; auto-hide ONLY on 5/5 full (or raid/death)
+    self:SyncHostInviteToast()
 
     -- Reset per-camp stack joke dedupe when Cozy stacks drop to 0
     if stacks == 0 then
@@ -2878,7 +2947,10 @@ function S:EvaluatePlayerBuffs()
                 self.hostedCurrentGroup = true
             end
             self:CheckCampPvPMismatch(false)
-            if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused() then
+            if UnitIsGroupLeader and UnitIsGroupLeader("player") and self:HasPartyRoom() and not self:IsAutoPaused()
+                and not self._hostToastDismissed
+                and not (self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "host")
+            then
                 self:ShowHostInviteToast(false)
             end
         elseif self._inSnuggiesParty or self:IsCurrentGroupHost() then
@@ -2908,13 +2980,17 @@ function S:ArmBagDown(mins)
     local db = self:EnsureDB()
     db.settings.hostEnabled = true
     self.bagDownUntil = time() + (mins * 60)
+    self._lastBagPlacedAt = time()
     self.hostedCurrentGroup = true
+    self._hostToastDismissed = false
+    self._fullNotifiedThisCamp = false
     self:Print("|cff00ff00Snuggies Host Mode ARMED|r for " .. mins .. " minutes! Responding to nearby snuggies requests.")
     self:CheckCampPvPMismatch(false)
-    if self:HasOpenPartySlot() then
+    if self:HasPartyRoom() then
         self:ShowHostInviteToast(true)
-    elseif IsInGroup and IsInGroup() and self:HasPartyRoom() then
-        self:Print("You're in a group as a non-leader — Snuggies will offer 1-click Suggest Invite when nearby players ask for snuggies.")
+        if IsInGroup and IsInGroup() and UnitIsGroupLeader and not UnitIsGroupLeader("player") then
+            self:Print("You're in a group as a non-leader -- Snuggies will offer 1-click Suggest Invite when nearby players ask for snuggies.")
+        end
     end
     if self.mainFrame and self.mainFrame:IsShown() then
         self:RefreshMainUI()
@@ -3762,19 +3838,9 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             S._wrapUpJokeSent = false
         end
         S._wasInGroup = nowInGroup
-        -- Party hitting 5/5 (or entering raid / losing leader) cleanly dismisses Host Invite toast
-        if not S:HasOpenPartySlot() then
-            S:HideToastIfKind("host")
-        elseif S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown() and S._toastKind == "host" then
-            local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
-            local partySize = (count == 0) and 1 or count
-            S.toastFrame._baseTitle = "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r"
-            local suffix = (S.toastFrame._sayClicks and S.toastFrame._sayClicks > 0)
-                and (" |cff10b981(Sent #" .. S.toastFrame._sayClicks .. ")|r") or ""
-            if S.toastFrame.titleText then
-                S.toastFrame.titleText:SetText(S.toastFrame._baseTitle .. suffix)
-            end
-        end
+        -- ERR-054: Keep Host Invite toast open across 1/5 -> 2/5 -> 3/5 -> 4/5 joins with live count updates;
+        -- auto-hide ONLY when party hits 5/5 full (or raid), player dies/ghosts (ERR-045), or user dismisses it!
+        S:SyncHostInviteToast()
         if not (InCombatLockdown and InCombatLockdown()) then
             pcall(S.EvaluatePlayerBuffs, S)
         end
