@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.6"
+S.VERSION = "1.0.7"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -204,6 +204,201 @@ local function NextFromShuffleBag(owner, list, bagKey, idxKey, lastKey, fallback
     return list[picked] or fallback
 end
 
+-- ============================================================
+-- User-Selectable Chat Channel Routing (Party / General / Say)
+-- Strictly Blizzard TOS & WoW: Forever (1.60.1) Hardware-Safe:
+--   * PARTY: non-protected, auto-sends points/camp jokes with zero popups
+--   * GENERAL & SAY: outdoors hardware-protected -> ALWAYS via 1-click SecureActionButtonTemplate
+--   * Horde & Alliance 100% parity (dynamic General channel resolution via GetChannelList)
+-- ============================================================
+
+local function NormalizeChatChannel(val, defaultVal)
+    if type(val) == "string" then
+        local up = string.upper(val:gsub("^%s+", ""):gsub("%s+$", ""))
+        if up == "PARTY" or up == "P" or up == "/P" or up == "GROUP" then
+            return "PARTY"
+        elseif up == "GENERAL" or up == "GEN" or up == "ZONE" or up == "1" or up == "/1" or up == "CHANNEL" then
+            return "GENERAL"
+        elseif up == "SAY" or up == "S" or up == "/S" then
+            return "SAY"
+        end
+    end
+    return defaultVal or "SAY"
+end
+
+function S:GetGeneralChannelInfo()
+    local generalPrefix = str_lower(tostring(_G.GENERAL or "General"))
+    if type(GetChannelList) == "function" then
+        local ok, raw = pcall(function()
+            return { GetChannelList() }
+        end)
+        if ok and type(raw) == "table" and #raw >= 2 then
+            local i = 1
+            local n = #raw
+            while i <= n do
+                local chId = raw[i]
+                local chName = raw[i + 1]
+                local step = 2
+                local isDisabled = false
+                if type(raw[i + 2]) == "boolean" then
+                    isDisabled = raw[i + 2]
+                    step = 3
+                end
+                if type(chId) == "number" and chId > 0 and type(chName) == "string" and chName ~= "" and (not isDisabled) then
+                    local low = str_lower(chName)
+                    if low == generalPrefix
+                        or low == "general"
+                        or str_sub(low, 1, #generalPrefix + 3) == (generalPrefix .. " - ")
+                        or str_sub(low, 1, 10) == "general - "
+                        or str_sub(low, 1, #generalPrefix + 1) == (generalPrefix .. " ")
+                        or str_sub(low, 1, 8) == "general "
+                    then
+                        return chId, chName
+                    end
+                end
+                i = i + step
+            end
+        end
+    end
+
+    if type(GetChannelName) == "function" then
+        local okGen, genId, genName = pcall(GetChannelName, _G.GENERAL or "General")
+        if okGen and type(genId) == "number" and genId > 0 then
+            return genId, (type(genName) == "string" and genName ~= "") and genName or "General"
+        end
+        for idx = 1, 10 do
+            local okIdx, chId, chName = pcall(GetChannelName, idx)
+            if okIdx and type(chId) == "number" and chId > 0 and type(chName) == "string" and chName ~= "" then
+                local low = str_lower(chName)
+                if low == generalPrefix
+                    or low == "general"
+                    or str_sub(low, 1, #generalPrefix + 3) == (generalPrefix .. " - ")
+                    or str_sub(low, 1, 10) == "general - "
+                then
+                    return chId, chName
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
+function S:GetPointsChatChannel()
+    local db = self:EnsureDB()
+    return NormalizeChatChannel(db.settings.pointsChatChannel, "PARTY")
+end
+
+function S:GetShoutChatChannel()
+    local db = self:EnsureDB()
+    return NormalizeChatChannel(db.settings.shoutChatChannel, "SAY")
+end
+
+function S:ResolveHardwareChatTarget(prefChannel, fallbackWhenNoGeneral)
+    local pref = NormalizeChatChannel(prefChannel, "SAY")
+    local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+
+    if pref == "PARTY" then
+        if inParty then
+            return "/p", "/p", "PARTY", "Party (/p)", false, nil
+        end
+        return "/say", "/s", "SAY", "Say (/s - solo fallback)", true, nil
+    end
+
+    if pref == "GENERAL" then
+        local chId, chName = self:GetGeneralChannelInfo()
+        if chId and chId > 0 then
+            local disp = str_format("General (/%d)", chId)
+            if type(chName) == "string" and chName ~= "" then
+                disp = str_format("/%d %s", chId, chName)
+            end
+            return "/" .. chId, "/" .. chId, "GENERAL", disp, false, chId
+        end
+        if fallbackWhenNoGeneral == "PARTY" and inParty then
+            return "/p", "/p", "PARTY", "Party (/p - no General)", true, nil
+        end
+        return "/say", "/s", "SAY", "Say (/s - no General)", true, nil
+    end
+
+    return "/say", "/s", "SAY", "Say (/s)", false, nil
+end
+
+function S:GetChatMacroForChannel(line, prefChannel, fallbackWhenNoGeneral)
+    local slash, shortTag, resolvedMode, displayName, fellBack, chId = self:ResolveHardwareChatTarget(prefChannel, fallbackWhenNoGeneral)
+    return slash .. " " .. tostring(line or ""), shortTag, resolvedMode, displayName, fellBack, chId
+end
+
+function S:RefreshHubSecureButton(force)
+    if not (self.mainFrame and self.mainFrame.hubAskBtn) then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    local hubLbl, hubMacro = self:GetHubSayButtonSpec()
+    if force or self.mainFrame.hubAskBtn._lastHubLbl ~= hubLbl or self.mainFrame.hubAskBtn._lastHubMacro ~= hubMacro then
+        self.mainFrame.hubAskBtn._lastHubLbl = hubLbl
+        self.mainFrame.hubAskBtn._lastHubMacro = hubMacro
+        self.mainFrame.hubAskBtn:SetText(hubLbl)
+        self.mainFrame.hubAskBtn:SetAttribute("macrotext", hubMacro)
+        self.mainFrame.hubAskBtn:SetAttribute("macrotext1", hubMacro)
+    end
+end
+
+function S:SetPointsChatChannel(mode, silent)
+    local db = self:EnsureDB()
+    local norm = NormalizeChatChannel(mode, nil)
+    if not norm then
+        if not silent then
+            self:Print("Invalid channel. Choose |cfff5a623party|r, |cfff5a623general|r, or |cfff5a623say|r.")
+        end
+        return false
+    end
+    db.settings.pointsChatChannel = norm
+    if not silent then
+        if norm == "PARTY" then
+            self:Print("Points & Stack Jokes channel set to: |cff00ff00Party (/p)|r (auto-sends in party with zero popups!).")
+        elseif norm == "GENERAL" then
+            local chId, chName = self:GetGeneralChannelInfo()
+            local genNote = (chId and chId > 0)
+                and str_format("|cff00ff00/%d (%s)|r", chId, tostring(chName or "General"))
+                or "|cffffaa00not currently joined (will fall back to /s)|r"
+            self:Print("Points & Stack Jokes channel set to: |cff00ff00General Zone|r (" .. genNote .. ") -- uses 1-click hardware-safe toasts outdoors per Blizzard TOS.")
+        else
+            self:Print("Points & Stack Jokes channel set to: |cff00ff00Say (/s)|r -- uses 1-click hardware-safe toasts outdoors per Blizzard TOS.")
+        end
+    end
+    if self.mainFrame and self.mainFrame:IsShown() then
+        self:RefreshMainUI()
+    end
+    return true
+end
+
+function S:SetShoutChatChannel(mode, silent)
+    local db = self:EnsureDB()
+    local norm = NormalizeChatChannel(mode, nil)
+    if not norm then
+        if not silent then
+            self:Print("Invalid channel. Choose |cfff5a623say|r, |cfff5a623general|r, or |cfff5a623party|r.")
+        end
+        return false
+    end
+    db.settings.shoutChatChannel = norm
+    self:RefreshHubSecureButton(true)
+    if not silent then
+        if norm == "GENERAL" then
+            local chId, chName = self:GetGeneralChannelInfo()
+            local genNote = (chId and chId > 0)
+                and str_format("|cff00ff00/%d (%s)|r", chId, tostring(chName or "General"))
+                or "|cffffaa00not currently joined (will fall back to /s)|r"
+            self:Print("Ask / Host / Thanks channel set to: |cff00ff00General Zone|r (" .. genNote .. ") -- 1-click hardware-safe buttons.")
+        elseif norm == "PARTY" then
+            self:Print("Ask / Host / Thanks channel set to: |cff00ff00Party (/p)|r (gracefully falls back to /s when solo).")
+        else
+            self:Print("Ask / Host / Thanks channel set to: |cff00ff00Say (/s)|r -- 1-click hardware-safe buttons.")
+        end
+    end
+    if self.mainFrame and self.mainFrame:IsShown() then
+        self:RefreshMainUI()
+    end
+    return true
+end
+
 function S:NextHumorousAskLine()
     local pool = GetJokePool("CHEEKY_ASK_LINES", FALLBACK_ASK_LINES)
     return NextFromShuffleBag(self, pool, "_askShuffleBag", "_askShuffleIdx", "_lastAskIdx", CLASSIC_ASK_LINE)
@@ -218,7 +413,7 @@ function S:GetAskLine()
 end
 
 function S:GetAskMacroText()
-    return "/say " .. self:GetAskLine()
+    return self:GetChatMacroForChannel(self:GetAskLine(), self:GetShoutChatChannel(), "SAY")
 end
 
 function S:NextCheekyThankLine()
@@ -261,11 +456,11 @@ function S:GetHostLeaveLine()
     return self:NextHostLeaveLine()
 end
 
-function S:GetHostLeaveMacroText()
-    return "/say " .. self:GetHostLeaveLine()
+function S:GetHostLeaveMacroText(prefChannel)
+    return self:GetChatMacroForChannel(self:GetHostLeaveLine(), prefChannel or self:GetShoutChatChannel(), "SAY")
 end
 
--- FU-087: 1,000 unique fun Host Invite /say shouts (Fisher-Yates non-repeating shuffle bag)
+-- FU-087: 1,000 unique fun Host Invite shouts (Fisher-Yates non-repeating shuffle bag)
 function S:NextHostInviteLine()
     local pool = GetJokePool("HOST_INVITE_LINES", FALLBACK_HOST_INVITE_LINES)
     return NextFromShuffleBag(self, pool, "_hostInviteShuffleBag", "_hostInviteShuffleIdx", "_lastHostInviteIdx", CLASSIC_HOST_INVITE_LINE)
@@ -276,15 +471,17 @@ function S:GetHostInviteLine()
 end
 
 function S:GetHostInviteMacroText()
-    return "/say " .. self:GetHostInviteLine()
+    return self:GetChatMacroForChannel(self:GetHostInviteLine(), self:GetShoutChatChannel(), "SAY")
 end
 
 function S:GetHubSayButtonSpec()
     local db = self:EnsureDB()
     if db.settings.hostEnabled or self:IsCurrentGroupHost() then
-        return "Host (/s)", self:GetHostInviteMacroText(), true
+        local macroText, shortTag = self:GetHostInviteMacroText()
+        return "Host (" .. shortTag .. ")", macroText, true
     end
-    return "Ask (/s)", self:GetAskMacroText(), false
+    local macroText, shortTag = self:GetAskMacroText()
+    return "Ask (" .. shortTag .. ")", macroText, false
 end
 
 function S:GetLeaveLine(asHost)
@@ -295,8 +492,8 @@ function S:GetLeaveLine(asHost)
     return self:NextCheekyLeaveLine()
 end
 
-function S:GetLeaveMacroText(asHost)
-    return "/say " .. self:GetLeaveLine(asHost)
+function S:GetLeaveMacroText(asHost, prefChannel)
+    return self:GetChatMacroForChannel(self:GetLeaveLine(asHost), prefChannel or self:GetShoutChatChannel(), "SAY")
 end
 
 function S:NextRestedStackLine(tier)
@@ -312,8 +509,8 @@ function S:NextRestedStackLine(tier)
     return NextFromShuffleBag(self, pool, "_rested3ShuffleBag", "_rested3ShuffleIdx", "_lastRested3Idx", FALLBACK_RESTED_3[1])
 end
 
-function S:GetRestedStackMacroText(tier)
-    return "/say " .. self:NextRestedStackLine(tier)
+function S:GetRestedStackMacroText(tier, prefChannel)
+    return self:GetChatMacroForChannel(self:NextRestedStackLine(tier), prefChannel or self:GetPointsChatChannel(), "SAY")
 end
 
 function S:BuildSmartBuffSuffix(buffInfo)
@@ -411,7 +608,7 @@ function S:GetThankYouMessage(buffInfo)
 end
 
 function S:GetThankYouMacroText(buffInfo)
-    return "/say " .. self:GetThankYouMessage(buffInfo)
+    return self:GetChatMacroForChannel(self:GetThankYouMessage(buffInfo), self:GetShoutChatChannel(), "SAY")
 end
 
 function S:PerformLeaveParty()
@@ -554,6 +751,8 @@ function S:EnsureDB()
     if cfg.turnoverToast == nil then cfg.turnoverToast = true end
     if cfg.pvpMismatchWarning == nil then cfg.pvpMismatchWarning = true end
     if cfg.channelSync == nil then cfg.channelSync = false end
+    cfg.pointsChatChannel = NormalizeChatChannel(cfg.pointsChatChannel, "PARTY")
+    cfg.shoutChatChannel = NormalizeChatChannel(cfg.shoutChatChannel, "SAY")
     if cfg.theme ~= "wow" and cfg.theme ~= "default" then cfg.theme = "default" end
     if (cfg.settingsRev or 0) < 2 then
         if cfg.refreshWarnMins == nil or cfg.refreshWarnMins == 10 then
@@ -1652,29 +1851,37 @@ function S:EnsureToastFrame()
             if f._rotateAskLine then
                 S._lastAskClickedAt = time()
                 if not (InCombatLockdown and InCombatLockdown()) then
-                    local nextMacro = S:GetAskMacroText()
+                    local nextMacro, shortTag = S:GetAskMacroText()
                     btn:SetAttribute("macrotext", nextMacro)
                     btn:SetAttribute("macrotext1", nextMacro)
+                    btn:SetText("Ask for Snuggies (" .. shortTag .. ")")
                 end
             elseif f._rotateThankLine then
                 if not (InCombatLockdown and InCombatLockdown()) then
-                    local nextMacro = S:GetThankYouMacroText()
+                    local nextMacro, shortTag, resolvedMode = S:GetThankYouMacroText()
                     btn:SetAttribute("macrotext", nextMacro)
                     btn:SetAttribute("macrotext1", nextMacro)
+                    local lbl = (resolvedMode == "PARTY") and "Thanks in /p" or ((resolvedMode == "GENERAL") and ("Post Thanks (" .. shortTag .. ")") or "Say Thanks (/s)")
+                    btn:SetText(lbl)
                 end
             elseif f._rotateHostInvite then
                 if not (InCombatLockdown and InCombatLockdown()) then
-                    local nextLine = S:GetHostInviteLine()
-                    local nextMacro = "/say " .. nextLine
+                    local nextMacro, shortTag = S:GetHostInviteMacroText()
                     btn:SetAttribute("macrotext", nextMacro)
                     btn:SetAttribute("macrotext1", nextMacro)
+                    btn:SetText("Invite for Snuggies (" .. shortTag .. ")")
                 end
             elseif f._rotateRestedTier then
                 if not (InCombatLockdown and InCombatLockdown()) then
                     local nextLine = S:NextRestedStackLine(f._rotateRestedTier)
-                    local nextMacro = "/say " .. nextLine
+                    local nextMacro, shortTag, resolvedMode = S:GetChatMacroForChannel(nextLine, S:GetPointsChatChannel(), "SAY")
                     btn:SetAttribute("macrotext", nextMacro)
                     btn:SetAttribute("macrotext1", nextMacro)
+                    local tierNum = tonumber(f._rotateRestedTier) or 1
+                    local lbl = (resolvedMode == "GENERAL")
+                        and ("Post Stack " .. tierNum .. "/3 (" .. shortTag .. ")")
+                        or ((resolvedMode == "PARTY") and ("Send Stack " .. tierNum .. "/3 (/p)") or ("Say Stack " .. tierNum .. "/3 (/s)"))
+                    btn:SetText(lbl)
                     if f.bodyText then
                         f.bodyText:SetText('"' .. nextLine .. '"')
                     end
@@ -1888,6 +2095,7 @@ function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
     -- FU-083: Default refresh prompt to "Host a Snuggie!" when Cozy Sleeping Bag (211527) is owned & off cooldown!
     local isReady, hasBag, cdRemaining = self:IsSleepingBagReadyToHost()
     local useHostPrompt = (forceMode == "host") or ((forceMode ~= "ask") and isReady)
+    local askMacro, askShortTag, _, askDispName, askFellBack = self:GetAskMacroText()
 
     if useHostPrompt then
         local hostLine = "Your Cozy Sleeping Bag is ready -- drop it and host a Snuggie! Auto-arms 5m Host Mode for nearby campers."
@@ -1900,7 +2108,7 @@ function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
             hostLine,
             "Host a Snuggie!",
             "/use item:" .. SLEEPING_BAG_ITEM_ID,
-            "Ask Instead (/s)",
+            "Ask Instead (" .. askShortTag .. ")",
             function()
                 S:ShowRefreshToast(true, remainingSecs, "ask")
             end,
@@ -1918,11 +2126,14 @@ function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
         local cdMins = math_max(1, math_ceil(cdRemaining / 60))
         line = line .. str_format(" (Bag CD: %dm)", cdMins)
     end
+    local askTitle = askFellBack
+        and ("|cfff5a623Snuggies Refresh Check!|r |cffffaa00(" .. askDispName .. ")|r")
+        or "|cfff5a623Snuggies Refresh Check!|r"
     self:ShowToast(
-        "|cfff5a623Snuggies Refresh Check!|r",
+        askTitle,
         line,
-        "Ask for Snuggies (/s)",
-        self:GetAskMacroText(),
+        "Ask for Snuggies (" .. askShortTag .. ")",
+        askMacro,
         "Snooze 15m",
         function()
             S:SnoozeRefreshAlerts(15)
@@ -1978,8 +2189,9 @@ function S:ScheduleHostInviteNudges()
             local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
             local partySize = (count == 0) and 1 or count
             if S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown() and S._toastKind == "host" then
+                local nextMacro, shortTag = S:GetHostInviteMacroText()
                 if not (InCombatLockdown and InCombatLockdown()) and S.toastFrame.securePrimaryBtn then
-                    local nextMacro = S:GetHostInviteMacroText()
+                    S.toastFrame.securePrimaryBtn:SetText("Invite for Snuggies (" .. shortTag .. ")")
                     S.toastFrame.securePrimaryBtn:SetAttribute("macrotext", nextMacro)
                     S.toastFrame.securePrimaryBtn:SetAttribute("macrotext1", nextMacro)
                 end
@@ -1997,7 +2209,7 @@ function S:ScheduleHostInviteNudges()
                         end)
                     end
                 end
-                S:ShowRaidWarning(str_format("Snuggies Camp (%d/5) -- click 'Invite for Snuggies (/s)' to shout a fresh invite!", partySize), false)
+                S:ShowRaidWarning(str_format("Snuggies Camp (%d/5) -- click 'Invite for Snuggies (%s)' to shout a fresh invite!", partySize, shortTag), false)
             end
         end
         if C_Timer and C_Timer.NewTimer then
@@ -2076,16 +2288,17 @@ function S:ShowHostInviteToast(forceShow, customBody)
     self.hostedCurrentGroup = true
     local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
     local partySize = (count == 0) and 1 or count
+    local hostMacro, hostShortTag, _, hostDispName = self:GetHostInviteMacroText()
     local bodyMsg = customBody or (db.settings.hostEnabled
-        and "Your Cozy Sleeping Bag is down & Host Mode is ON! Shout in /s to invite nearby campers for Snuggies."
-        or "Your Cozy Sleeping Bag is down! Shout in /s to invite nearby campers, or click Host Mode ON.")
+        and ("Your Cozy Sleeping Bag is down & Host Mode is ON! Click below to invite campers via " .. hostDispName .. ".")
+        or ("Your Cozy Sleeping Bag is down! Click below to invite campers via " .. hostDispName .. ", or toggle Host Mode ON."))
 
     if db.settings.hostEnabled then
         self:ShowToast(
             "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r",
             bodyMsg,
-            "Invite for Snuggies (/s)",
-            self:GetHostInviteMacroText(),
+            "Invite for Snuggies (" .. hostShortTag .. ")",
+            hostMacro,
             "Snooze 15m",
             function()
                 S:DismissHostToast(15)
@@ -2096,8 +2309,8 @@ function S:ShowHostInviteToast(forceShow, customBody)
         self:ShowToast(
             "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r",
             bodyMsg,
-            "Invite for Snuggies (/s)",
-            self:GetHostInviteMacroText(),
+            "Invite for Snuggies (" .. hostShortTag .. ")",
+            hostMacro,
             "Host Mode ON",
             function()
                 S:ToggleHostMode(true)
@@ -2148,6 +2361,7 @@ function S:ShowThankYouToast(forceDemo)
 
     local _, _, _, _, _, buffInfo = self:ScanUnitBuffs("player")
     local thankMsg = self:GetThankYouMessage(buffInfo)
+    local thankMacro, thankShortTag, thankMode, thankDispName = self:GetChatMacroForChannel(thankMsg, self:GetShoutChatChannel(), "SAY")
     local smartSummary = self:BuildSmartBuffSuffix(buffInfo)
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
 
@@ -2155,18 +2369,23 @@ function S:ShowThankYouToast(forceDemo)
     if db.settings.smartBuffAskOnThanks ~= false and smartSummary ~= "" then
         bodyLine = smartSummary .. " Click below for 1 of 500 cheeky thank-you lines!"
     else
-        bodyLine = "Welcome to the Snuggies camp! Click below to send a cheeky thank-you in /s."
+        bodyLine = "Welcome to the Snuggies camp! Click below to send a cheeky thank-you via " .. thankDispName .. "."
     end
+
+    local primaryLbl = (thankMode == "PARTY")
+        and "Thanks in /p"
+        or ((thankMode == "GENERAL") and ("Post Thanks (" .. thankShortTag .. ")") or "Say Thanks (/s)")
+    local offerPartySec = inParty and (thankMode ~= "PARTY")
 
     self._toastKind = "thanks"
     self:ShowToast(
         "|cff10b981Joined Snuggies Party!|r",
         bodyLine,
-        "Say Thanks (/s)",
-        "/say " .. thankMsg,
-        inParty and "Thanks in /p" or "Dismiss",
+        primaryLbl,
+        thankMacro,
+        offerPartySec and "Thanks in /p" or "Dismiss",
         function()
-            if inParty and type(SendChatMessage) == "function" then
+            if offerPartySec and type(SendChatMessage) == "function" then
                 pcall(SendChatMessage, thankMsg, "PARTY")
             end
         end,
@@ -2178,11 +2397,14 @@ function S:ShowLeavePartyToast(fromTurnover, forceHost)
     if InCombatLockdown and InCombatLockdown() then return end
     local db = self:EnsureDB()
     local isHost = (forceHost == true) or ((forceHost ~= false) and self:IsCurrentGroupHost())
+    local prefChannel = fromTurnover and self:GetPointsChatChannel() or self:GetShoutChatChannel()
 
     if isHost then
         local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
         local bagStillActive = time() <= (self.bagDownUntil or 0)
         local hostLine = self:GetHostLeaveLine()
+        local hostMacro, hostShortTag, hostMode = self:GetChatMacroForChannel(hostLine, prefChannel, "SAY")
+        local offerPartySec = inParty and (hostMode ~= "PARTY")
         self._toastKind = "turnover"
         if db.settings.cheekyLeaveMessage ~= false then
             if bagStillActive then
@@ -2190,11 +2412,11 @@ function S:ShowLeavePartyToast(fromTurnover, forceHost)
                 self:ShowToast(
                     "|cfff5a623Host Camp Wrap-Up!|r",
                     "Your sleeping bag is still active! Drop a fun host wrap-up joke so guests finish 3/3 stacks & leave when cozy.",
-                    "Host Wrap-Up Joke (/s)",
-                    "/say " .. hostLine,
-                    inParty and "Host Wrap-Up (/p)" or "Dismiss",
+                    "Host Wrap-Up (" .. hostShortTag .. ")",
+                    hostMacro,
+                    offerPartySec and "Host Wrap-Up (/p)" or "Dismiss",
                     function()
-                        if inParty and type(SendChatMessage) == "function" then
+                        if offerPartySec and type(SendChatMessage) == "function" then
                             pcall(SendChatMessage, hostLine, "PARTY")
                         end
                     end,
@@ -2204,11 +2426,11 @@ function S:ShowLeavePartyToast(fromTurnover, forceHost)
                 self:ShowToast(
                     "|cfff5a623Wrapping Up Snuggies Camp!|r",
                     "You hosted this camp! Let guests know you're wrapping up so they can finish 3/3 stacks & head out when cozy.",
-                    "Wrap-Up & Leave (/s)",
-                    "/say " .. hostLine,
-                    inParty and "Host Wrap-Up (/p)" or "Stay Cozy",
+                    "Wrap-Up & Leave (" .. hostShortTag .. ")",
+                    hostMacro,
+                    offerPartySec and "Host Wrap-Up (/p)" or "Stay Cozy",
                     function()
-                        if inParty and type(SendChatMessage) == "function" then
+                        if offerPartySec and type(SendChatMessage) == "function" then
                             pcall(SendChatMessage, hostLine, "PARTY")
                         end
                     end,
@@ -2230,18 +2452,19 @@ function S:ShowLeavePartyToast(fromTurnover, forceHost)
         return
     end
 
+    local guestMacro, guestShortTag, _, guestDispName = self:GetLeaveMacroText(false, prefChannel)
     local title = fromTurnover and "|cff10b9813/3 Snuggies Stacks Reached!|r" or "|cfff5a623Leaving Snuggies Party?|r"
     local body = fromTurnover
-        and "You're maximally cozy (3/3 stacks)! Wave a cheeky goodbye in /s and free up a camp spot?"
-        or "Ready to roll out of the cuddle puddle? Click below to send a cheeky farewell in /s and leave party!"
+        and ("You're maximally cozy (3/3 stacks)! Wave a cheeky goodbye via " .. guestDispName .. " and free up a camp spot?")
+        or ("Ready to roll out of the cuddle puddle? Click below to send a cheeky farewell via " .. guestDispName .. " and leave party!")
 
     self._toastKind = "turnover"
     if db.settings.cheekyLeaveMessage ~= false then
         self:ShowToast(
             title,
             body,
-            "Wave Bye & Leave (/s)",
-            self:GetLeaveMacroText(false),
+            "Wave Bye & Leave (" .. guestShortTag .. ")",
+            guestMacro,
             "Stay Cozy",
             function() end,
             { leaveAfterSay = true }
@@ -2270,21 +2493,23 @@ function S:ShowFarewellToast(forceDemo, wasHost)
     local isHost = (wasHost == true) or ((wasHost ~= false) and self:IsCurrentGroupHost())
     self._toastKind = "farewell"
     if isHost then
+        local hostMacro, hostShortTag, _, hostDispName = self:GetHostLeaveMacroText(self:GetShoutChatChannel())
         self:ShowToast(
             "|cfff5a623Host Camp Wrap-Up!|r",
-            "Wrapped up hosting your Snuggies camp! Drop a fun host wrap-up joke in /s telling campers to grab their stacks & head out.",
-            "Host Wrap-Up Joke (/s)",
-            self:GetHostLeaveMacroText(),
+            "Wrapped up hosting your Snuggies camp! Drop a fun host wrap-up joke via " .. hostDispName .. " telling campers to grab their stacks & head out.",
+            "Host Wrap-Up (" .. hostShortTag .. ")",
+            hostMacro,
             "Dismiss",
             function() end,
             { hideAfterSay = true }
         )
     else
+        local guestMacro, guestShortTag, _, guestDispName = self:GetLeaveMacroText(false, self:GetShoutChatChannel())
         self:ShowToast(
             "|cfff5a623Snuggies Farewell!|r",
-            "Left the Snuggies camp! Click below to drop a cheeky goodbye in /s (100% hardware-safe, zero taint).",
-            "Say Goodbye (/s)",
-            self:GetLeaveMacroText(false),
+            "Left the Snuggies camp! Click below to drop a cheeky goodbye via " .. guestDispName .. " (100% hardware-safe, zero taint).",
+            "Say Goodbye (" .. guestShortTag .. ")",
+            guestMacro,
             "Dismiss",
             function() end,
             { hideAfterSay = true }
@@ -2292,9 +2517,9 @@ function S:ShowFarewellToast(forceDemo, wasHost)
     end
 end
 
--- FU-079: 3-Tier Well-Rested / Cozy Stack Point Sayings (Point 1, Point 2, Final Point 3)
--- Outdoors: hardware-gated SecureActionButtonTemplate 1-click toast (ZERO ADDON_ACTION_BLOCKED).
--- Inside instances (non-demo): safe direct SendChatMessage(..., "SAY").
+-- FU-079 + User Channel Selector: 3-Tier Well-Rested / Cozy Stack Point Sayings (Point 1, Point 2, Final Point 3)
+-- Outdoors: hardware-gated SecureActionButtonTemplate 1-click toast for General/Say (ZERO ADDON_ACTION_BLOCKED).
+-- Inside instances (non-demo, Say mode): safe direct SendChatMessage(..., "SAY").
 function S:ShowRestedStackJokeToast(tier, forceDemo)
     tier = tonumber(tier) or 1
     if tier < 1 then tier = 1 elseif tier > 3 then tier = 3 end
@@ -2306,16 +2531,18 @@ function S:ShowRestedStackJokeToast(tier, forceDemo)
     if InCombatLockdown and InCombatLockdown() then return end
 
     local line = self:NextRestedStackLine(tier)
+    local pointsMode = self:GetPointsChatChannel()
     local inInst = false
     if IsInInstance then
         local ok, res = pcall(IsInInstance)
         if ok and res then inInst = true end
     end
-    if (not forceDemo) and inInst and type(SendChatMessage) == "function" then
+    if (not forceDemo) and inInst and pointsMode == "SAY" and type(SendChatMessage) == "function" then
         pcall(SendChatMessage, line, "SAY")
         return
     end
 
+    local macroText, shortTag, resolvedMode, _, fellBack = self:GetChatMacroForChannel(line, pointsMode, "SAY")
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
     -- Host-aware Stack 3/3 handling (preserves FU-084 bagDownUntil protection + never thanks guests for an invite!)
     local isHost = self:IsCurrentGroupHost()
@@ -2328,6 +2555,13 @@ function S:ShowRestedStackJokeToast(tier, forceDemo)
     else
         title = isHost and "|cff10b981FINAL Stack 3/3 (Host)!|r" or "|cff10b981FINAL Cozy Stack 3/3!|r"
     end
+    if fellBack then
+        title = title .. " |cffffaa00(Fallback: " .. shortTag .. ")|r"
+    end
+
+    local primaryLbl = (resolvedMode == "GENERAL")
+        and ("Post Stack " .. tier .. "/3 (" .. shortTag .. ")")
+        or ((resolvedMode == "PARTY") and ("Send Stack " .. tier .. "/3 (/p)") or ("Say Stack " .. tier .. "/3 (/s)"))
 
     local secLabel = "Dismiss"
     local secFn = function() end
@@ -2344,7 +2578,7 @@ function S:ShowRestedStackJokeToast(tier, forceDemo)
         secFn = function()
             S:ShowLeavePartyToast(true, false)
         end
-    elseif inParty then
+    elseif inParty and resolvedMode ~= "PARTY" then
         secLabel = "Send in /p"
         secFn = function()
             if type(SendChatMessage) == "function" then
@@ -2357,11 +2591,42 @@ function S:ShowRestedStackJokeToast(tier, forceDemo)
     self:ShowToast(
         title,
         '"' .. line .. '"',
-        "Say Cozy Joke (" .. tier .. "/3) (/s)",
-        "/say " .. line,
+        primaryLbl,
+        macroText,
         secLabel,
         secFn,
         { rotateRestedTier = tier }
+    )
+end
+
+-- Hardware-safe 1-click toast for Refresh Camp 15s / 45s banter when user selects General or Say for Points
+function S:ShowPointsBanterToast(line, titleText, tier)
+    if type(line) ~= "string" or line == "" then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    local pointsMode = self:GetPointsChatChannel()
+    local macroText, shortTag, resolvedMode, _, fellBack = self:GetChatMacroForChannel(line, pointsMode, "SAY")
+    local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+    local fullTitle = titleText or "|cfff5a623Snuggies Cozy Banter!|r"
+    if fellBack then
+        fullTitle = fullTitle .. " |cffffaa00(Fallback: " .. shortTag .. ")|r"
+    end
+    local primaryLbl = (resolvedMode == "GENERAL")
+        and ("Post Banter (" .. shortTag .. ")")
+        or ((resolvedMode == "PARTY") and "Send Banter (/p)" or "Say Banter (/s)")
+    local offerPartySec = inParty and (resolvedMode ~= "PARTY")
+    self._toastKind = "rested" .. tostring(tier or 1)
+    self:ShowToast(
+        fullTitle,
+        '"' .. line .. '"',
+        primaryLbl,
+        macroText,
+        offerPartySec and "Send in /p" or "Dismiss",
+        function()
+            if offerPartySec and type(SendChatMessage) == "function" then
+                pcall(SendChatMessage, line, "PARTY")
+            end
+        end,
+        { hideAfterSay = true }
     )
 end
 
@@ -2422,7 +2687,12 @@ function S:StartRefreshCampCadence(startRem)
                 return
             end
             local line = S:NextRestedStackLine(st.tier)
-            S:SendAutoPartyOrLocalJoke(line, st.tag)
+            if S:GetPointsChatChannel() == "PARTY" then
+                S:SendAutoPartyOrLocalJoke(line, st.tag)
+            else
+                -- Strictly Blizzard TOS / hardware-event compliant: General & Say outdoors MUST fire via 1-click toast
+                S:ShowPointsBanterToast(line, "|cfff5a623Snuggies " .. st.tag .. " Banter!|r", st.tier)
+            end
         end
         if C_Timer and C_Timer.NewTimer then
             tinsert(self._refreshCampTimers, C_Timer.NewTimer(st.delay, fireStep))
@@ -2449,11 +2719,17 @@ function S:OnCampComplete(mode)
     local function runCheckout()
         if S:IsAutoPaused() then return end
         local isHostNow = wasHostAtComplete or S:IsCurrentGroupHost()
+        local pointsMode = S:GetPointsChatChannel()
 
         if isHostNow then
             -- HARD FU-084 GUARD: Hosts NEVER auto-leave their camp party!
             if db.settings.cheekyLeaveMessage ~= false then
-                S:SendAutoPartyOrLocalJoke(S:GetHostLeaveLine(), "Host Wrap-Up")
+                if pointsMode == "PARTY" then
+                    S:SendAutoPartyOrLocalJoke(S:GetHostLeaveLine(), "Host Wrap-Up")
+                else
+                    -- Strictly hardware-safe 1-click General/Say wrap-up toast (never auto-leaves host)
+                    S:ShowLeavePartyToast(true, true)
+                end
             end
             local rwHost = isRefresh
                 and "Buff Refreshed (Host)! Tap Space/W to stand -- keeping camp open for latecomers!"
@@ -2462,12 +2738,27 @@ function S:OnCampComplete(mode)
             return
         end
 
-        -- Guest checkout: send /p farewell joke first, then wait 1.75s before auto-LeaveParty() so party hears it!
+        local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+
+        -- If user chose General or Say for Points messages: use 1-click hardware-safe farewell/leave toast (Blizzard TOS)
+        if pointsMode ~= "PARTY" and db.settings.cheekyLeaveMessage ~= false then
+            if inParty then
+                S:ShowLeavePartyToast(true, false)
+            else
+                S:ShowFarewellToast(false, false)
+            end
+            local rwPrompt = isRefresh
+                and "Buff Refreshed! Click toast to share farewell & leave, then tap Space/W to stand!"
+                or "3/3 Well-Rested! Click toast to share farewell & leave, then tap Space/W to stand!"
+            S:ShowRaidWarning(rwPrompt, true)
+            return
+        end
+
+        -- Guest checkout (Party mode): send /p farewell joke first, then wait 1.75s before auto-LeaveParty() so party hears it!
         if db.settings.cheekyLeaveMessage ~= false then
             S:SendAutoPartyOrLocalJoke(S:NextCheekyLeaveLine(), "Camp Farewell")
         end
 
-        local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
         if inParty and db.settings.autoLeaveWhenRested ~= false then
             local function finishGuestLeave()
                 if S:IsAutoPaused() then return end
@@ -2518,59 +2809,87 @@ function S:OnRestedStackGained(newStacks)
     self._stackJokeSent[newStacks] = true
     self._stackJokeSentAt[newStacks] = nowTs
 
-    local line = self:NextRestedStackLine(newStacks)
-    self:SendAutoPartyOrLocalJoke(line, "Stack " .. newStacks .. "/3")
+    local pointsMode = self:GetPointsChatChannel()
+    if pointsMode == "PARTY" then
+        local line = self:NextRestedStackLine(newStacks)
+        self:SendAutoPartyOrLocalJoke(line, "Stack " .. newStacks .. "/3")
 
-    -- FU-089 Mode A: After Stack 3/3 is gained, run zero-popup checkout (Host wrap-up + stay / Guest farewell + opt-in auto-leave + Raid Warning)
+        -- FU-089 Mode A: After Stack 3/3 is gained, run zero-popup checkout (Host wrap-up + stay / Guest farewell + opt-in auto-leave + Raid Warning)
+        if newStacks == 3 then
+            self:OnCampComplete("full")
+        end
+        return
+    end
+
+    -- General or Say selected for Points: strictly 100% Blizzard TOS hardware-safe 1-click toast (never fires unattended General/Say!)
+    self:ShowRestedStackJokeToast(newStacks, false)
     if newStacks == 3 then
-        self:OnCampComplete("full")
+        self.turnoverNotified = true
+        self:CancelRefreshCampTimers()
+        local modeLabel = (pointsMode == "GENERAL") and "General" or "/s"
+        self:ShowRaidWarning("3/3 Well-Rested! Click the Snuggies toast to post in " .. modeLabel .. ", then tap Space/W to stand!", true)
     end
 end
 
 function S:SayThankYouForSnuggies()
+    local shoutMode = self:GetShoutChatChannel()
+    local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+    if shoutMode == "PARTY" and inParty and type(SendChatMessage) == "function" then
+        pcall(SendChatMessage, self:GetThankYouMessage(), "PARTY")
+        return
+    end
     local inInst = false
     if IsInInstance then
         local ok, res = pcall(IsInInstance)
         if ok and res then inInst = true end
     end
-    if inInst and type(SendChatMessage) == "function" then
+    if inInst and shoutMode == "SAY" and type(SendChatMessage) == "function" then
         pcall(SendChatMessage, self:GetThankYouMessage(), "SAY")
         return
     end
     self:ShowThankYouToast(true)
-    self:Print("Click |cff10b981'Say Thanks (/s)'|r on the toast (100 cheeky lines + live Campfire/Bag/Tent XP% buff ask!).")
+    local _, shortTag = self:ResolveHardwareChatTarget(shoutMode, "SAY")
+    self:Print("Click the toast button to send your cheeky thank-you in |cff10b981" .. shortTag .. "|r (500 lines + live Campfire/Bag/Tent XP% buff ask!).")
 end
 
 function S:LeaveSnuggiesPartyWithFarewell()
     local db = self:EnsureDB()
+    local _, shortTag = self:ResolveHardwareChatTarget(self:GetShoutChatChannel(), "SAY")
     if IsInGroup and IsInGroup() then
         if db.settings.cheekyLeaveMessage == false then
             self:PerformLeaveParty()
             return
         end
         self:ShowLeavePartyToast(false)
-        self:Print("Click |cfff5a623'Wave Bye & Leave (/s)'|r on the toast to send a cheeky farewell and leave cleanly!")
+        self:Print("Click the toast button to send your cheeky farewell in |cfff5a623" .. shortTag .. "|r and leave cleanly!")
     else
         self:ShowFarewellToast(true)
-        self:Print("Previewing cheeky Snuggies farewell toast (click |cfff5a623'Say Goodbye (/s)'|r to test in /s).")
+        self:Print("Previewing cheeky Snuggies farewell toast (click the toast button to test in |cfff5a623" .. shortTag .. "|r).")
     end
 end
 
--- Open-world Blizzard API blocks addon SendChatMessage(..., "SAY") outside instances;
+-- Open-world Blizzard API blocks addon SendChatMessage(..., "SAY"/"CHANNEL") outside instances;
 -- route /snuggies ask safely to the 1-click SecureActionButtonTemplate toast when outdoors.
 function S:SayLookingForSnuggies()
     self._lastAskClickedAt = time()
+    local shoutMode = self:GetShoutChatChannel()
+    local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+    if shoutMode == "PARTY" and inParty and type(SendChatMessage) == "function" then
+        pcall(SendChatMessage, self:GetAskLine(), "PARTY")
+        return
+    end
     local inInst = false
     if IsInInstance then
         local ok, res = pcall(IsInInstance)
         if ok and res then inInst = true end
     end
-    if inInst and type(SendChatMessage) == "function" then
+    if inInst and shoutMode == "SAY" and type(SendChatMessage) == "function" then
         pcall(SendChatMessage, self:GetAskLine(), "SAY")
         return
     end
     self:ShowRefreshToast(true, nil, "ask")
-    self:Print("Click |cfff5a623'Ask for Snuggies (/s)'|r on the toast (rotates 500 WoW: Forever lines, or use a native macro: |cff00ff00/s Snuggies invite please!|r).")
+    local _, shortTag = self:ResolveHardwareChatTarget(shoutMode, "SAY")
+    self:Print("Click |cfff5a623'Ask for Snuggies (" .. shortTag .. ")'|r on the toast (rotates 500 WoW: Forever lines; change channel via |cff00ff00/snuggies channel|r).")
 end
 
 -- ============================================================
@@ -2935,10 +3254,11 @@ function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
     self:RecordStat("invite", 1)
     self:Print("Invited |cff00ff00" .. senderShort .. "|r for Snuggies! (Whispered welcome)")
 
-    -- 3. Optional 1-click /s shout button so host can say it in /s cleanly via hardware click
+    -- 3. Optional 1-click shout button so host can post cleanly via hardware click in their selected channel
     -- ERR-054: Never clobber or hide an already-open Host Invite toast; keep live (X/5) count updated until dismissed or 5/5 full!
     local db = self:EnsureDB()
-    local inviteBody = "Invited " .. senderShort .. " & whispered welcome! Keep clicking below to invite more campers in /s."
+    local _, _, _, hostDispName = self:ResolveHardwareChatTarget(self:GetShoutChatChannel(), "SAY")
+    local inviteBody = "Invited " .. senderShort .. " & whispered welcome! Keep clicking below to invite more campers via " .. hostDispName .. "."
     if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "host" then
         self:SyncHostInviteToast(inviteBody)
     elseif db.settings.hostSayButtonToast and self:HasPartyRoom() then
@@ -3034,12 +3354,13 @@ function S:HandleChatMessage(event, msg, sender)
             self:Print("Playfully nudged |cffffd100" .. senderShort .. "|r to ask for Snuggies! (" .. tostring(reason) .. ")")
 
             if db.settings.hostSayButtonToast and not (self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "host") then
+                local redirMacro, redirShortTag, _, redirDispName = self:GetChatMacroForChannel("Ask for snuggies if you want an invite!", self:GetShoutChatChannel(), "SAY")
                 self._toastKind = "redirect"
                 self:ShowToast(
                     "|cfff5a623Sleeping Bag Request Spotted|r",
-                    senderShort .. " asked for a camp/bag invite without saying 'snuggies'! Whisper sent -- click below to reply in /s too.",
-                    "Say 'Ask for snuggies...'",
-                    "/say Ask for snuggies if you want an invite!",
+                    senderShort .. " asked for a camp/bag invite without saying 'snuggies'! Whisper sent -- click below to reply via " .. redirDispName .. " too.",
+                    "Post Nudge (" .. redirShortTag .. ")",
+                    redirMacro,
                     "Dismiss",
                     function() end
                 )
@@ -3358,7 +3679,7 @@ function S:CreateMainFrame()
     local db = self:EnsureDB()
 
     local f = CreateFrame("Frame", "SnuggiesMainFrame", UIParent, "BackdropTemplate")
-    f:SetSize(640, 548)
+    f:SetSize(640, 592)
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
     if f.SetToplevel then f:SetToplevel(true) end
@@ -3402,7 +3723,7 @@ function S:CreateMainFrame()
     local btnDefs = {
         { label = "Toggle Host",  w = 90, fn = function() S:ToggleHostMode() end },
         { label = "Bag Down 5m",  w = 90, fn = function() S:ArmBagDown(5) end },
-        { label = "Ask (/s)",     w = 72, secureAsk = true },
+        { label = "Ask (/s)",     w = 80, secureAsk = true },
         { label = "Thanks",       w = 74, fn = function() S:ShowThankYouToast(true) end },
         { label = "Test Toast",   w = 78, fn = function() S:ShowRefreshToast(true) end },
         { label = "Sync Peers",   w = 78, fn = function()
@@ -3614,28 +3935,126 @@ function S:CreateMainFrame()
     setPanel:SetAllPoints(contentBg)
     f.setPanel = setPanel
 
+    -- User-Selectable Chat Channel Controls (Party / General Zone / Say)
+    local function AttachChannelTooltip(btn, titleTxt, descTxt)
+        btn:SetScript("OnEnter", function(selfBtn)
+            if GameTooltip and GameTooltip.SetOwner then
+                GameTooltip:SetOwner(selfBtn, "ANCHOR_TOP")
+                GameTooltip:SetText(titleTxt, 1.0, 0.82, 0.0)
+                GameTooltip:AddLine(descTxt, 0.9, 0.9, 0.9, true)
+                GameTooltip:Show()
+            end
+        end)
+        btn:SetScript("OnLeave", function()
+            if GameTooltip and GameTooltip.Hide then
+                GameTooltip:Hide()
+            end
+        end)
+    end
+
+    local ptsLbl = setPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    ptsLbl:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -12)
+    ptsLbl:SetWidth(134)
+    ptsLbl:SetJustifyH("LEFT")
+    ptsLbl:SetText("Points & Stack Jokes:")
+
+    local shoutLbl = setPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    shoutLbl:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -36)
+    shoutLbl:SetWidth(134)
+    shoutLbl:SetJustifyH("LEFT")
+    shoutLbl:SetText("Ask / Host / Thanks:")
+
+    local chanChoices = {
+        {
+            mode = "PARTY",
+            baseLabel = "Party (/p)",
+            x = 150,
+            w = 84,
+            ptsTip = "Auto-sends Cozy Stack 1/2/3, Refresh (15s/45s), and Wrap-Up/Farewell jokes directly to Party chat with zero popups (local chat when solo). 100% Blizzard TOS-safe.",
+            shoutTip = "Routes Ask, Host Invite, Thank-You, and Farewell buttons to Party (/p) when grouped. Gracefully falls back to /say when solo.",
+        },
+        {
+            mode = "GENERAL",
+            baseLabel = "General",
+            x = 238,
+            w = 96,
+            ptsTip = "Routes Cozy Stack 1/2/3, Refresh, and Wrap-Up/Farewell jokes to your zone's General channel (auto-detected via GetChannelList). Outdoors, pops a 1-click hardware-safe button per Blizzard TOS (falls back to /s if not in General).",
+            shoutTip = "Routes Ask, Host Invite, Thank-You, and Farewell 1-click buttons to your zone's General channel (auto-detected via GetChannelList; falls back to /s if not in General).",
+        },
+        {
+            mode = "SAY",
+            baseLabel = "Say (/s)",
+            x = 338,
+            w = 74,
+            ptsTip = "Routes Cozy Stack 1/2/3, Refresh, and Wrap-Up/Farewell jokes to /say. Outdoors, pops a 1-click hardware-safe toast button per Blizzard TOS (zero automated open-world /say).",
+            shoutTip = "Default: Routes Ask, Host Invite, Thank-You, and Farewell 1-click buttons to local /say for nearby campers.",
+        },
+    }
+
+    setPanel.pointsChannelBtns = {}
+    setPanel.shoutChannelBtns = {}
+    for _, cc in ipairs(chanChoices) do
+        local pb = CreateFrame("Button", nil, setPanel, "UIPanelButtonTemplate")
+        pb:SetSize(cc.w, 20)
+        pb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", cc.x, -8)
+        pb:SetText(cc.baseLabel)
+        pb:SetScript("OnClick", function()
+            S:SetPointsChatChannel(cc.mode, false)
+        end)
+        AttachChannelTooltip(pb, "Points Channel: " .. cc.baseLabel, cc.ptsTip)
+        setPanel.pointsChannelBtns[cc.mode] = pb
+
+        local sb = CreateFrame("Button", nil, setPanel, "UIPanelButtonTemplate")
+        sb:SetSize(cc.w, 20)
+        sb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", cc.x, -32)
+        sb:SetText(cc.baseLabel)
+        sb:SetScript("OnClick", function()
+            S:SetShoutChatChannel(cc.mode, false)
+        end)
+        AttachChannelTooltip(sb, "Shouts Channel: " .. cc.baseLabel, cc.shoutTip)
+        setPanel.shoutChannelBtns[cc.mode] = sb
+    end
+
+    local ptsStatus = setPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ptsStatus:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 418, -12)
+    ptsStatus:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -12, -12)
+    ptsStatus:SetJustifyH("LEFT")
+    setPanel.pointsStatusText = ptsStatus
+
+    local shoutStatus = setPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    shoutStatus:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 418, -36)
+    shoutStatus:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -12, -36)
+    shoutStatus:SetJustifyH("LEFT")
+    setPanel.shoutStatusText = shoutStatus
+
+    local tosNote = setPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    tosNote:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -56)
+    tosNote:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -14, -56)
+    tosNote:SetJustifyH("LEFT")
+    tosNote:SetText("Blizzard TOS: Party (/p) points auto-send; General & Say use 1-click hardware-safe buttons outdoors.")
+
     local cbDefs = {
         { key = "hostEnabled",           label = "Enable Auto-Invite Host Mode (responds when party < 5, out of combat, not in LFG)" },
         { key = "autoToggleHostByBag",   label = "Auto-toggle Host vs. Ask Mode from Cozy Sleeping Bag CD (keeps active camps locked ON)" },
         { key = "autoArmOnBagCast",      label = "Auto-arm 5-minute Host Mode when you place a Cozy Sleeping Bag" },
         { key = "autoInviteAllRequests", label = "Auto-invite ALL cuddle, sleeping bag, tent & rested buff requests (uncheck for strict 'snuggies')" },
-        { key = "useHumorousAskLines",   label = "Rotate 500 WoW: Forever humorous '/s' ask lines (uncheck for classic 'Snuggies invite please!')" },
-        { key = "thankYouToast",         label = "Show 1-click cheeky Thank-You '/s' toast (500 non-repeating lines) on joining a Snuggies party" },
+        { key = "useHumorousAskLines",   label = "Rotate 500 WoW: Forever humorous ask lines (uncheck for classic 'Snuggies invite please!')" },
+        { key = "thankYouToast",         label = "Show 1-click cheeky Thank-You toast (500 non-repeating lines) on joining a Snuggies party" },
         { key = "smartBuffAskOnThanks",  label = "Include detected buffs (Campfire/Bag/Tent XP%) & ask for missing buffs ('anyone got a tent?')" },
-        { key = "restedStackJokes",      label = "Auto-send Cozy Stack 1/2/3 & Refresh (15s/45s) jokes in /p (zero popup windows)" },
-        { key = "cheekyLeaveMessage",    label = "Auto-send post-Stack-3 / Refresh Host Wrap-Up or Guest farewell joke in /p (no popup)" },
-        { key = "autoLeaveWhenRested",   label = "Mode A: Auto-leave party for Guests after final /p farewell joke (Hosts NEVER auto-leave!)" },
+        { key = "restedStackJokes",      label = "Cozy Stack 1/2/3 & Refresh (15s/45s) jokes (uses Points Channel: auto /p or 1-click Gen/Say)" },
+        { key = "cheekyLeaveMessage",    label = "Post-Stack-3 / Refresh Host Wrap-Up & Guest farewell jokes (uses Points Channel)" },
+        { key = "autoLeaveWhenRested",   label = "Mode A: Auto-leave party for Guests after final farewell (Hosts NEVER auto-leave!)" },
         { key = "raidWarningAlerts",     label = "Raid Warning alerts for 60m/45m/30m buff warnings, Host invite nudges & stand cues" },
         { key = "redirectDerivatives",   label = "When strict 'snuggies' mode is ON, whisper playful redirect to non-'snuggies' asks (5m CD)" },
         { key = "refreshToasts",         label = "Alert on expiring 3/3 buff (Raid Warning 60m-16m, clickable Host/Ask popup in last 15m)" },
-        { key = "hostSayButtonToast",    label = "Show 1-click '/s' shout toast for hosts after sending invite/whisper" },
+        { key = "hostSayButtonToast",    label = "Show 1-click Host Invite shout toast after sending an invite/whisper" },
         { key = "pvpMismatchWarning",    label = "Warn when party PvP flags mismatch or PvP toggle is manually Enabled (advisory only)" },
         { key = "channelSync",           label = "Join optional 'SnuggiesNet' channel for realm-wide leaderboard sync" },
     }
     setPanel.checks = {}
     for idx, cd in ipairs(cbDefs) do
         local cb = CreateFrame("CheckButton", nil, setPanel, "UICheckButtonTemplate")
-        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -4 - ((idx - 1) * 17))
+        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -72 - ((idx - 1) * 17))
         cb:SetSize(20, 20)
         cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         cb.text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
@@ -3643,10 +4062,8 @@ function S:CreateMainFrame()
         cb:SetScript("OnClick", function(selfBtn)
             local checked = selfBtn:GetChecked() and true or false
             db.settings[cd.key] = checked
-            if cd.key == "useHumorousAskLines" and f.hubAskBtn and not (InCombatLockdown and InCombatLockdown()) then
-                local nextMacro = S:GetAskMacroText()
-                f.hubAskBtn:SetAttribute("macrotext", nextMacro)
-                f.hubAskBtn:SetAttribute("macrotext1", nextMacro)
+            if cd.key == "useHumorousAskLines" then
+                S:RefreshHubSecureButton(true)
             end
             if cd.key == "autoToggleHostByBag" and checked then
                 S:SyncAutoHostMode(true)
@@ -3660,14 +4077,14 @@ function S:CreateMainFrame()
     end
 
     local macroBox = setPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -294)
-    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -294)
+    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -354)
+    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -354)
     macroBox:SetJustifyH("LEFT")
     macroBox:SetText(
         "|cfff5a623100% Blizzard TOS-Compliant Native Macros (Zero /run or /script):|r\n" ..
-        "|cff00ff00Toggle Host:|r  /snuggies toggle     |cff00ff00Thank / Leave:|r  /snuggies thanks   |   /snuggies leave\n" ..
-        "|cff00ff00Test 4,500 Jokes:|r  /snuggies joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]   |   |cff00ff00AutoLeave:|r /snuggies autoleave\n" ..
-        "|cff00ff00Drop Bag & Host:|r  /use Cozy Sleeping Bag  (line 2: /snuggies down)   |   |cff00ff00Buffs:|r /snuggies buffs"
+        "|cff00ff00Chat Channels:|r  /snuggies channel [party|general|say]   |   /snuggies channel [points|shouts] <mode>\n" ..
+        "|cff00ff00Toggle / Thanks / Leave:|r  /snuggies toggle   |   /snuggies thanks   |   /snuggies leave   |   /snuggies autoleave\n" ..
+        "|cff00ff00Test 4,500 Jokes & Bag:|r  /snuggies joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]   |   /snuggies buffs"
     )
 
     f:Hide()
@@ -3718,15 +4135,7 @@ function S:RefreshMainUI(force)
     end
     f.statusText:SetText("Host: " .. hostStr .. "  |  Fire: " .. fireStr .. "  |  Tent: " .. tentStr .. "  |  Bag: " .. buffStr .. pvpSuffix)
 
-    if f.hubAskBtn and not (InCombatLockdown and InCombatLockdown()) then
-        local hubLbl, hubMacro = self:GetHubSayButtonSpec()
-        if f.hubAskBtn._lastHubLbl ~= hubLbl then
-            f.hubAskBtn._lastHubLbl = hubLbl
-            f.hubAskBtn:SetText(hubLbl)
-            f.hubAskBtn:SetAttribute("macrotext", hubMacro)
-            f.hubAskBtn:SetAttribute("macrotext1", hubMacro)
-        end
-    end
+    self:RefreshHubSecureButton(false)
 
     -- Show active tab panel
     f.lbPanel:Hide()
@@ -3810,6 +4219,59 @@ function S:RefreshMainUI(force)
         for key, cb in pairs(f.setPanel.checks) do
             cb:SetChecked(db.settings[key] and true or false)
         end
+
+        local ptsMode = self:GetPointsChatChannel()
+        local shoutMode = self:GetShoutChatChannel()
+        local genId = self:GetGeneralChannelInfo()
+        local genLabel = (genId and genId > 0) and ("General (/" .. genId .. ")") or "General"
+
+        local function StyleChanBtn(btn, isSelected, label)
+            if not btn then return end
+            if isSelected then
+                btn:SetText("|cff00ff00* " .. label .. "|r")
+                if btn.LockHighlight then pcall(btn.LockHighlight, btn) end
+            else
+                btn:SetText(label)
+                if btn.UnlockHighlight then pcall(btn.UnlockHighlight, btn) end
+            end
+        end
+
+        if f.setPanel.pointsChannelBtns then
+            StyleChanBtn(f.setPanel.pointsChannelBtns.PARTY, ptsMode == "PARTY", "Party (/p)")
+            StyleChanBtn(f.setPanel.pointsChannelBtns.GENERAL, ptsMode == "GENERAL", genLabel)
+            StyleChanBtn(f.setPanel.pointsChannelBtns.SAY, ptsMode == "SAY", "Say (/s)")
+        end
+        if f.setPanel.shoutChannelBtns then
+            StyleChanBtn(f.setPanel.shoutChannelBtns.PARTY, shoutMode == "PARTY", "Party (/p)")
+            StyleChanBtn(f.setPanel.shoutChannelBtns.GENERAL, shoutMode == "GENERAL", genLabel)
+            StyleChanBtn(f.setPanel.shoutChannelBtns.SAY, shoutMode == "SAY", "Say (/s)")
+        end
+        if f.setPanel.pointsStatusText then
+            if ptsMode == "PARTY" then
+                f.setPanel.pointsStatusText:SetText("|cff00ff00Auto in /p (no popup)|r")
+            elseif ptsMode == "GENERAL" then
+                if genId and genId > 0 then
+                    f.setPanel.pointsStatusText:SetText("|cff00ff001-click /" .. genId .. " General|r")
+                else
+                    f.setPanel.pointsStatusText:SetText("|cffffaa00No General -> 1-click /s|r")
+                end
+            else
+                f.setPanel.pointsStatusText:SetText("|cff00ff001-click /s toast|r")
+            end
+        end
+        if f.setPanel.shoutStatusText then
+            if shoutMode == "PARTY" then
+                f.setPanel.shoutStatusText:SetText("|cff00ff00Party (/s when solo)|r")
+            elseif shoutMode == "GENERAL" then
+                if genId and genId > 0 then
+                    f.setPanel.shoutStatusText:SetText("|cff00ff001-click /" .. genId .. " General|r")
+                else
+                    f.setPanel.shoutStatusText:SetText("|cffffaa00No General -> 1-click /s|r")
+                end
+            else
+                f.setPanel.shoutStatusText:SetText("|cff00ff001-click /s buttons|r")
+            end
+        end
     end
 end
 
@@ -3862,17 +4324,18 @@ function S:HandleSlash(msg)
             self:ShowFarewellToast(true, true)
         elseif arg == "hostinvite" or arg == "hostinv" or arg == "invite" then
             local sampleLine = self:GetHostInviteLine()
+            local sampleMacro, sampleShortTag = self:GetChatMacroForChannel(sampleLine, self:GetShoutChatChannel(), "SAY")
             self._toastKind = "host"
             self:ShowToast(
                 "|cff00ff00Host Invite Preview (1 of 1,000)|r",
                 '"' .. sampleLine .. '"',
-                "Invite for Snuggies (/s)",
-                "/say " .. sampleLine,
+                "Invite for Snuggies (" .. sampleShortTag .. ")",
+                sampleMacro,
                 "Dismiss",
                 function() end,
                 { rotateHostInvite = true }
             )
-            self:Print("Host Invite Preview (1 of 1,000): |cff00ff00" .. sampleLine .. "|r")
+            self:Print("Host Invite Preview (1 of 1,000, " .. sampleShortTag .. "): |cff00ff00" .. sampleLine .. "|r")
         elseif arg == "ask" then
             self:ShowRefreshToast(true, nil, "ask")
         else
@@ -3968,6 +4431,56 @@ function S:HandleSlash(msg)
         self:Print("Auto Host/Ask Mode from Cozy Sleeping Bag CD: " .. (db.settings.autoToggleHostByBag and "|cff00ff00ON|r" or "|cffff5555OFF|r"))
         if db.settings.autoToggleHostByBag then self:SyncAutoHostMode(true) end
         if self.mainFrame and self.mainFrame:IsShown() then self:RefreshMainUI() end
+    elseif cmd == "channel" or cmd == "chat" or cmd:sub(1, 8) == "channel " or cmd:sub(1, 5) == "chat " then
+        local rest = Trim(raw:gsub("^%S+%s*", ""))
+        if rest == "" then
+            local genId, genName = self:GetGeneralChannelInfo()
+            local genInfo = (genId and genId > 0)
+                and str_format("|cff00ff00/%d (%s)|r", genId, tostring(genName or "General"))
+                or "|cffffaa00Not joined (fallback: /s)|r"
+            self:Print(str_format(
+                "Chat Channels | Points/Stacks: |cff00ff00%s|r | Ask/Host/Thanks: |cff00ff00%s|r | Zone General: %s",
+                self:GetPointsChatChannel(),
+                self:GetShoutChatChannel(),
+                genInfo
+            ))
+            self:Print("Usage: |cfff5a623/snuggies channel [party|general|say]|r (sets both) or |cfff5a623/snuggies channel [points|shouts] [party|general|say]|r")
+            return
+        end
+        local parts = {}
+        for tok in str_gmatch(str_lower(rest), "%S+") do
+            tinsert(parts, tok)
+        end
+        if #parts == 1 then
+            local mode = NormalizeChatChannel(parts[1], nil)
+            if not mode then
+                self:Print("Unknown channel '" .. tostring(parts[1]) .. "'. Choose |cfff5a623party|r, |cfff5a623general|r, or |cfff5a623say|r.")
+                return
+            end
+            self:SetPointsChatChannel(mode, true)
+            self:SetShoutChatChannel(mode, true)
+            if mode == "PARTY" then
+                self:Print("All Snuggies channels set to |cff00ff00Party (/p)|r (points auto-send in /p; solo shouts gracefully fall back to /s).")
+            elseif mode == "GENERAL" then
+                local chId, chName = self:GetGeneralChannelInfo()
+                local genNote = (chId and chId > 0)
+                    and str_format("/%d %s", chId, tostring(chName or "General"))
+                    or "not currently joined -> /s fallback"
+                self:Print("All Snuggies channels set to |cff00ff00General Zone|r (" .. genNote .. ") -- 1-click hardware-safe buttons outdoors per Blizzard TOS.")
+            else
+                self:Print("All Snuggies channels set to |cff00ff00Say (/s)|r -- 1-click hardware-safe buttons outdoors per Blizzard TOS.")
+            end
+        else
+            local scope = parts[1]
+            local mode = parts[2]
+            if scope == "points" or scope == "point" or scope == "stacks" or scope == "stack" or scope == "jokes" or scope == "joke" then
+                self:SetPointsChatChannel(mode, false)
+            elseif scope == "shouts" or scope == "shout" or scope == "ask" or scope == "host" or scope == "public" or scope == "thanks" then
+                self:SetShoutChatChannel(mode, false)
+            else
+                self:Print("Usage: |cfff5a623/snuggies channel [party|general|say]|r or |cfff5a623/snuggies channel [points|shouts] [party|general|say]|r")
+            end
+        end
     elseif cmd == "raidwarn" then
         local db = self:EnsureDB()
         db.settings.raidWarningAlerts = not (db.settings.raidWarningAlerts ~= false)
@@ -3988,10 +4501,12 @@ function S:HandleSlash(msg)
                 or "Yes"
         end
         self:Print(string.format(
-            "v%s | Host: %s (AutoMode: %s) | AutoLeave(Guest): %s | RaidWarn: %s | Campfire: %s | Tent: %s | InBag: %s | BonusXP: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
+            "v%s | Host: %s (AutoMode: %s) | Chat: Points=%s Shouts=%s | AutoLeave(Guest): %s | RaidWarn: %s | Campfire: %s | Tent: %s | InBag: %s | BonusXP: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
             tostring(self.VERSION),
             db.settings.hostEnabled and "ON" or "OFF",
             (db.settings.autoToggleHostByBag ~= false) and "ON" or "OFF",
+            self:GetPointsChatChannel(),
+            self:GetShoutChatChannel(),
             (db.settings.autoLeaveWhenRested ~= false) and "ON" or "OFF",
             (db.settings.raidWarningAlerts ~= false) and "ON" or "OFF",
             (buffInfo and buffInfo.hasCampfire) and "Yes" or "No",
@@ -4004,7 +4519,7 @@ function S:HandleSlash(msg)
             (aTop and aTop.name) or "None"
         ))
     else
-        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623toggle/on/off|r, |cfff5a623autoleave|r, |cfff5a623automode|r, |cfff5a623raidwarn|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
+        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623channel [points|shouts] [party|general|say]|r, |cfff5a623toggle/on/off|r, |cfff5a623autoleave|r, |cfff5a623automode|r, |cfff5a623raidwarn|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
     end
 end
 
@@ -4038,6 +4553,8 @@ evFrame:RegisterEvent("UNIT_FACTION")
 evFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 evFrame:RegisterEvent("BAG_UPDATE_COOLDOWN")
 evFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
+evFrame:RegisterEvent("CHANNEL_UI_UPDATE")
+evFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 
 evFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
@@ -4150,6 +4667,13 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_UPDATE_RESTING" then
         if IsResting and IsResting() then
             S:HideRefreshToast()
+        end
+    elseif event == "CHANNEL_UI_UPDATE" or event == "ZONE_CHANGED_NEW_AREA" then
+        if not (InCombatLockdown and InCombatLockdown()) then
+            pcall(S.RefreshHubSecureButton, S, false)
+            if S.mainFrame and S.mainFrame:IsShown() and S.activeTab == "Settings" then
+                pcall(S.RefreshMainUI, S)
+            end
         end
     elseif event == "BAG_UPDATE_COOLDOWN" then
         pcall(S.CheckSleepingBagCooldown, S)

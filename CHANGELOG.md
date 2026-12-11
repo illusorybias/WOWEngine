@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.60.30 (2026-12-11 — Embedded Snuggies v1.0.7 Selectable Chat Channels Full Stable Sync)
+
+- **Embedded `Snuggies v1.0.7` Full Stable (100% Byte-Identical Parity)**:
+  - **User-Selectable Chat Channels (`Party` / `General` / `Say`):** Independently configure where **Points & Stack Jokes** post (default: `Party` `/p`) and where **Ask / Host / Thanks / Farewell Shouts** post (default: `Say` `/s`), with dynamic `GetChannelList()` General zone channel resolution and graceful `/s` fallback when no General channel is joined.
+  - **Settings UI & Slash Controls:** Added interactive chat-channel selector buttons with tooltips inside the Snuggies Settings panel plus `/snuggies channel` slash commands.
+  - **100% Blizzard TOS (`1.60.1`) Hardware-Event Compliance:** Zero unattended outdoor `General`/`Say` calls — all public chat actions strictly require manual hardware-event interaction.
+- **Version Alignment (`Core.lua`, `WOWEngine.toc`, `README.md`)**:
+  - Updated `NS.FALLBACK_VERSION` / `NS.PACKAGER_VERSION`, `WOWEngine.toc`, and `README.md` cleanly to `1.60.30` (`Snuggies v1.0.7`).
+
 ## 1.60.29 (2026-12-10 — ERR-055 Custom Exclusions & Mailbox-Close Item Lock Fix)
 
 - **Fixed Permanent Bag Item Lock When Adding Exclusions (`ERR-055` — `OnboardingUI.lua`, `MailRouter.lua`, `Compat.lua`)**:

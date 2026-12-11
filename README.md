@@ -8,8 +8,8 @@
 
 Unified Horde & Alliance World of Warcraft addon built **exclusively for World of Warcraft: Forever (`1.60.1` / `Interface 16001`)**, **100% Free Forever (MIT)**, and **100% Blizzard TOS-compliant** (visual guidance and manual clicks only; zero automated `SendMail()`, `BuyMerchantItem()`, or talent-spending calls, zero runtime HTTP, and strictly native slash commands).
 
-- **CurseForge Listing:** [curseforge.com/wow/addons/wowengine](https://www.curseforge.com/wow/addons/wowengine) (`Project ID 1834847`, current Full Stable `v1.60.29`)
-- **Standalone Campfire Companion:** [Snuggies on CurseForge](https://www.curseforge.com/wow/addons/snuggies) (`Project ID 1854001`, `v1.0.6` — zero-conflict `_G.SnuggiesLoaded` bridge)
+- **CurseForge Listing:** [curseforge.com/wow/addons/wowengine](https://www.curseforge.com/wow/addons/wowengine) (`Project ID 1834847`, current Full Stable `v1.60.30`)
+- **Standalone Campfire Companion:** [Snuggies on CurseForge](https://www.curseforge.com/wow/addons/snuggies) (`Project ID 1854001`, `v1.0.7` — zero-conflict `_G.SnuggiesLoaded` bridge)
 - **CurseForge Page Copy & Launch Kit:** [`CURSEFORGE_PAGE_COPY.md`](./CURSEFORGE_PAGE_COPY.md)
 
 ## Key Features
