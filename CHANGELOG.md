@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.60.28 (2026-12-10 — Embedded Snuggies v1.0.6 Mode A Full Stable Sync)
+
+- **Embedded `Snuggies v1.0.6` Full Stable (100% Byte-Identical Parity — `FU-089` Mode A)**:
+  - **Clean Raid Warning Cadence (`60m -> 16m`) & Focused Popup (`<= 15m`):** Uses lightweight center-screen Raid Warnings from `60m` down to `16m` remaining, reserving the clickable Host/Ask campfire prompt strictly for `<= 15m` remaining (with automatic Host/Ask mode detection from Cozy Sleeping Bag `itemID 211527` cooldown and a Host lock guard).
+  - **Timed Host Invite & Automated `/p` Campfire Banter:** Adds a `30s / 90s / 150s` Host invite pulse with Raid Warning nudges plus automated `15s / 45s` Refresh and `60s / 120s / 180s` Full `/p` camp banter lines.
+  - **Mode A Zero-Popup Guest Auto-Leave (Default ON, Hard `FU-084` Host Guard):** Automatically leaves camp party for guests after full rest stacks with zero blocking popups while strictly protecting camp Hosts (`FU-084` guard).
+- **Version Alignment (`Core.lua`, `WOWEngine.toc`, `README.md`)**:
+  - Updated `NS.FALLBACK_VERSION` / `NS.PACKAGER_VERSION`, `WOWEngine.toc`, and `README.md` cleanly to `1.60.28` (`Snuggies v1.0.6`).
+
 ## 1.60.27 (2026-12-10 — WoW: Forever Phase 1 Raid & Crafted Tier 1 Live Recipe Sync)
 
 - **39 Individually Verified WoW: Forever `1.60.1` Raid, Rare Vendor & Crafted Tier 1 Recipes (`FU-035` Phase B — Zero Unverified IDs)**:

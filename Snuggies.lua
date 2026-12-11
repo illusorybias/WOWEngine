@@ -59,7 +59,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.5"
+S.VERSION = "1.0.6"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -67,7 +67,8 @@ S.REDIRECT_COOLDOWN = 300        -- 5 minutes per player anti-spam cooldown
 S.CLAIM_WINDOW = 10              -- 10s multi-host deduplication window
 S.TOAST_COOLDOWN = 90            -- Minimum seconds between automatic refresh toasts
 S.PVP_WARN_COOLDOWN = 180        -- Minimum seconds between duplicate PvP mismatch advisories
-S.REFRESH_WARN_SECS = 3600       -- Warn when 3/3 Sleeping Bag buff < 60 minutes remaining (and no Bonus XP buff)
+S.REFRESH_WARN_SECS = 3600       -- Outer 60m Raid Warning window when 3/3 buff has no Bonus XP
+S.POPUP_WARN_SECS = 900          -- FU-089: Only show clickable Host/Ask popup in last 15 minutes (<= 15m)
 
 -- Runtime state
 S.bagDownUntil = 0
@@ -95,6 +96,15 @@ S._justLeftViaSnuggiesAt = 0
 S._auraEvalPending = false
 S._hostToastDismissed = false
 S._fullNotifiedThisCamp = false
+S._raidWarnMilestones = {}
+S._lastBagHostState = nil
+S._hostNudgeTimers = {}
+S._hostNudgeGen = 0
+S._refreshCampActive = false
+S._refreshCampDone = false
+S._refreshCampStartRem = 0
+S._refreshCampTimers = {}
+S._refreshCampGen = 0
 S._askShuffleBag = nil
 S._askShuffleIdx = 0
 S._lastAskIdx = 0
@@ -527,6 +537,7 @@ function S:EnsureDB()
     if type(root.settings) ~= "table" then root.settings = {} end
     local cfg = root.settings
     if cfg.hostEnabled == nil then cfg.hostEnabled = false end
+    if cfg.autoToggleHostByBag == nil then cfg.autoToggleHostByBag = true end
     if cfg.autoArmOnBagCast == nil then cfg.autoArmOnBagCast = true end
     if cfg.autoInviteAllRequests == nil then cfg.autoInviteAllRequests = true end
     if cfg.useHumorousAskLines == nil then cfg.useHumorousAskLines = true end
@@ -535,6 +546,8 @@ function S:EnsureDB()
     if cfg.smartBuffAskOnThanks == nil then cfg.smartBuffAskOnThanks = true end
     if cfg.cheekyLeaveMessage == nil then cfg.cheekyLeaveMessage = true end
     if cfg.restedStackJokes == nil then cfg.restedStackJokes = true end
+    if cfg.autoLeaveWhenRested == nil then cfg.autoLeaveWhenRested = true end
+    if cfg.raidWarningAlerts == nil then cfg.raidWarningAlerts = true end
     if cfg.redirectDerivatives == nil then cfg.redirectDerivatives = true end
     if cfg.refreshToasts == nil then cfg.refreshToasts = true end
     if cfg.hostSayButtonToast == nil then cfg.hostSayButtonToast = true end
@@ -927,6 +940,53 @@ function S:IsSleepingBagReadyToHost()
     end
     local isReady = (cdRemaining <= 0)
     return isReady, true, cdRemaining
+end
+
+-- FU-089: Native client-side Raid Warning banner + optional chime (100% TOS-safe, works in/out of combat)
+function S:ShowRaidWarning(msg, playSound)
+    if type(msg) ~= "string" or msg == "" then return end
+    local db = self:EnsureDB()
+    if db.settings.raidWarningAlerts == false then return end
+    if type(RaidNotice_AddMessage) == "function" and RaidWarningFrame then
+        local colorInfo = (ChatTypeInfo and ChatTypeInfo["RAID_WARNING"]) or { r = 1.0, g = 0.28, b = 0.0 }
+        pcall(RaidNotice_AddMessage, RaidWarningFrame, msg, colorInfo)
+    end
+    if playSound ~= false and type(PlaySound) == "function" then
+        local soundID = (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959
+        pcall(PlaySound, soundID, "Master")
+    end
+end
+
+-- FU-089: Auto-toggle Host Mode (whisper auto-invite) vs. Ask Mode from Cozy Sleeping Bag (211527) ownership & CD.
+-- Critical Host Lock Guard: NEVER drops Host Mode while own bag is actively down (bagDownUntil) or hosting current group!
+function S:SyncAutoHostMode(forceSync)
+    local db = self:EnsureDB()
+    if db.settings.autoToggleHostByBag == false then return end
+    local isReady, hasBag, cdRem = self:IsSleepingBagReadyToHost()
+    local hostLocked = (time() <= (self.bagDownUntil or 0)) or (self.hostedCurrentGroup == true)
+    local wantHost = isReady or hostLocked
+
+    if (not forceSync) and self._lastBagHostState == wantHost then
+        return
+    end
+    local prevState = self._lastBagHostState
+    self._lastBagHostState = wantHost
+
+    if db.settings.hostEnabled ~= wantHost then
+        db.settings.hostEnabled = wantHost
+        if prevState ~= nil or forceSync then
+            if wantHost then
+                self:Print("Auto-Mode: |cff00ff00HOSTING ON|r (Cozy Sleeping Bag ready -- whisper auto-invite active!)")
+            elseif hasBag and cdRem > 0 then
+                self:Print(str_format("Auto-Mode: |cfff5a623ASK MODE|r (Cozy Sleeping Bag on CD: %dm -- whisper auto-invite paused).", math_max(1, math_ceil(cdRem / 60))))
+            else
+                self:Print("Auto-Mode: |cfff5a623ASK MODE|r (no Cozy Sleeping Bag off cooldown -- whisper auto-invite paused).")
+            end
+        end
+        if self.mainFrame and self.mainFrame:IsShown() then
+            self:RefreshMainUI()
+        end
+    end
 end
 
 -- FU-084: Advisory-only Camp Party PvP Flag Mismatch & Manual PvP Toggle check (Horde & Alliance parity).
@@ -1549,6 +1609,7 @@ function S:EnsureToastFrame()
         -- Clicking X on a refresh/host prompt snoozes for 15 minutes so <= 60m checks don't immediately re-open it
         if S._toastKind == "host" then
             S._hostToastDismissed = true
+            S:CancelHostNudgeTimers()
             S:SnoozeRefreshAlerts(15)
         elseif S._toastKind == "refresh" then
             S:SnoozeRefreshAlerts(15)
@@ -1667,6 +1728,7 @@ function S:EnsureToastFrame()
     snoozeBtn:SetScript("OnClick", function()
         if S._toastKind == "host" then
             S._hostToastDismissed = true
+            S:CancelHostNudgeTimers()
         end
         S:SnoozeRefreshAlerts(15)
         if not (InCombatLockdown and InCombatLockdown()) then
@@ -1871,8 +1933,79 @@ end
 
 function S:DismissHostToast(mins)
     self._hostToastDismissed = true
+    self:CancelHostNudgeTimers()
     self:SnoozeRefreshAlerts(mins or 15)
     self:HideToastIfKind("host")
+end
+
+function S:CancelHostNudgeTimers()
+    self._hostNudgeGen = (self._hostNudgeGen or 0) + 1
+    if type(self._hostNudgeTimers) == "table" then
+        for i = 1, #self._hostNudgeTimers do
+            local t = self._hostNudgeTimers[i]
+            if t and t.Cancel then
+                pcall(t.Cancel, t)
+            end
+        end
+    end
+    self._hostNudgeTimers = {}
+end
+
+-- FU-089: Host Invite Nudge Cadence (30s / 90s / 150s) — zero outdoor timer /say!
+-- Refreshes pre-loaded HOST_INVITE_LINES line, softly pulses the secure /s button, and shows a crisp Raid Warning cue.
+function S:ScheduleHostInviteNudges()
+    self:CancelHostNudgeTimers()
+    local gen = self._hostNudgeGen
+    local offsets = { 30, 90, 150 }
+    for idx = 1, #offsets do
+        local delay = offsets[idx]
+        local function onNudge()
+            if S._hostNudgeGen ~= gen then return end
+            if time() > (S.bagDownUntil or 0) then return end
+            if S._hostToastDismissed then return end
+            if not S:HasPartyRoom() then
+                S:CancelHostNudgeTimers()
+                return
+            end
+            if S:IsAutoPaused() then return end
+            if UnitIsDeadOrGhost then
+                local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
+                if okDead and isDead then
+                    S:CancelHostNudgeTimers()
+                    return
+                end
+            end
+            local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+            local partySize = (count == 0) and 1 or count
+            if S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown() and S._toastKind == "host" then
+                if not (InCombatLockdown and InCombatLockdown()) and S.toastFrame.securePrimaryBtn then
+                    local nextMacro = S:GetHostInviteMacroText()
+                    S.toastFrame.securePrimaryBtn:SetAttribute("macrotext", nextMacro)
+                    S.toastFrame.securePrimaryBtn:SetAttribute("macrotext1", nextMacro)
+                end
+                if S.toastFrame.titleText then
+                    S.toastFrame._baseTitle = "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r"
+                    S.toastFrame.titleText:SetText(S.toastFrame._baseTitle .. " |cffffd100* Ready to Shout!|r")
+                end
+                if S.toastFrame.securePrimaryBtn and S.toastFrame.securePrimaryBtn.LockHighlight then
+                    pcall(S.toastFrame.securePrimaryBtn.LockHighlight, S.toastFrame.securePrimaryBtn)
+                    if C_Timer and C_Timer.After then
+                        C_Timer.After(1.8, function()
+                            if S.toastFrame and S.toastFrame.securePrimaryBtn and S.toastFrame.securePrimaryBtn.UnlockHighlight then
+                                pcall(S.toastFrame.securePrimaryBtn.UnlockHighlight, S.toastFrame.securePrimaryBtn)
+                            end
+                        end)
+                    end
+                end
+                S:ShowRaidWarning(str_format("Snuggies Camp (%d/5) -- click 'Invite for Snuggies (/s)' to shout a fresh invite!", partySize), false)
+            end
+        end
+        if C_Timer and C_Timer.NewTimer then
+            tinsert(self._hostNudgeTimers, C_Timer.NewTimer(delay, onNudge))
+        elseif C_Timer and C_Timer.After then
+            C_Timer.After(delay, onNudge)
+        end
+    end
 end
 
 -- ERR-054: Keep Host Invite toast visible across 1/5 -> 2/5 -> 3/5 -> 4/5 joins with live count updates.
@@ -1884,6 +2017,7 @@ function S:SyncHostInviteToast(customBody)
     if UnitIsDeadOrGhost then
         local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
         if okDead and isDead then
+            self:CancelHostNudgeTimers()
             self:HideToastIfKind(nil)
             return
         end
@@ -1892,6 +2026,7 @@ function S:SyncHostInviteToast(customBody)
     local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
     local partySize = (count == 0) and 1 or count
     if isRaid or count >= 5 then
+        self:CancelHostNudgeTimers()
         self:HideToastIfKind("host")
         if (not isRaid) and count >= 5 and not self._fullNotifiedThisCamp then
             self._fullNotifiedThisCamp = true
@@ -1990,8 +2125,10 @@ function S:OnSleepingBagPlaced()
     self.hostedCurrentGroup = true
     self._hostToastDismissed = false
     self._fullNotifiedThisCamp = false
+    self:SyncAutoHostMode(false)
     if self:HasPartyRoom() then
         self:ShowHostInviteToast(true)
+        self:ScheduleHostInviteNudges()
         if IsInGroup and IsInGroup() and UnitIsGroupLeader and not UnitIsGroupLeader("player") then
             self:Print("Cozy Sleeping Bag down! You're not party leader, so Snuggies will offer 1-click Suggest Invite for nearby campers.")
         end
@@ -2241,6 +2378,129 @@ function S:SendAutoPartyOrLocalJoke(line, localTag)
     end
 end
 
+-- FU-089: Cancel all pending Refresh Camp (0-60s) /p joke timers cleanly if player leaves bag/party early or dies
+function S:CancelRefreshCampTimers()
+    self._refreshCampGen = (self._refreshCampGen or 0) + 1
+    self._refreshCampActive = false
+    if type(self._refreshCampTimers) == "table" then
+        for i = 1, #self._refreshCampTimers do
+            local t = self._refreshCampTimers[i]
+            if t and t.Cancel then
+                pcall(t.Cancel, t)
+            end
+        end
+    end
+    self._refreshCampTimers = {}
+end
+
+-- FU-089: Automated Refresh Camp (0-60s) /party joke cadence at 15s and 45s (zero popups, cancels immediately on early exit)
+function S:StartRefreshCampCadence(startRem)
+    if self._refreshCampActive or self._refreshCampDone then return end
+    if self:IsAutoPaused() then return end
+    self:CancelRefreshCampTimers()
+    self._refreshCampActive = true
+    self._refreshCampStartRem = tonumber(startRem) or 0
+    local gen = self._refreshCampGen
+    local steps = {
+        { delay = 15, tier = 1, tag = "Refresh 15s" },
+        { delay = 45, tier = 2, tag = "Refresh 45s" },
+    }
+    for i = 1, #steps do
+        local st = steps[i]
+        local function fireStep()
+            if S._refreshCampGen ~= gen or (not S._refreshCampActive) then return end
+            if S:IsAutoPaused() then
+                S:CancelRefreshCampTimers()
+                return
+            end
+            local db = S:EnsureDB()
+            if db.settings.restedStackJokes == false then return end
+            local hasCampfire, stacks, _, inBag = S:ScanUnitBuffs("player")
+            local isRestingNow = (IsResting and IsResting()) and true or false
+            if not (inBag or hasCampfire or isRestingNow) or stacks < 3 then
+                S:CancelRefreshCampTimers()
+                return
+            end
+            local line = S:NextRestedStackLine(st.tier)
+            S:SendAutoPartyOrLocalJoke(line, st.tag)
+        end
+        if C_Timer and C_Timer.NewTimer then
+            tinsert(self._refreshCampTimers, C_Timer.NewTimer(st.delay, fireStep))
+        elseif C_Timer and C_Timer.After then
+            C_Timer.After(st.delay, fireStep)
+        end
+    end
+end
+
+-- FU-089 Mode A: Zero-Popup Camp Completion Checkout (Full 3/3 or Refresh 60s)
+-- Guests: auto /p farewell joke -> 1.75s delivery beat -> opt-in C_PartyInfo.LeaveParty() -> Raid Warning stand cue.
+-- Hosts:  auto /p HOST_LEAVE_LINES wrap-up joke -> Raid Warning stand cue -> HARD FU-084 GUARD: NEVER auto-leaves party!
+function S:OnCampComplete(mode)
+    if self._wrapUpJokeSent then return end
+    self._wrapUpJokeSent = true
+    self.turnoverNotified = true
+    self:CancelRefreshCampTimers()
+
+    local db = self:EnsureDB()
+    local isRefresh = (mode == "refresh")
+    local wasHostAtComplete = self:IsCurrentGroupHost()
+    local delayBeforeWrap = isRefresh and 0.15 or 2.0
+
+    local function runCheckout()
+        if S:IsAutoPaused() then return end
+        local isHostNow = wasHostAtComplete or S:IsCurrentGroupHost()
+
+        if isHostNow then
+            -- HARD FU-084 GUARD: Hosts NEVER auto-leave their camp party!
+            if db.settings.cheekyLeaveMessage ~= false then
+                S:SendAutoPartyOrLocalJoke(S:GetHostLeaveLine(), "Host Wrap-Up")
+            end
+            local rwHost = isRefresh
+                and "Buff Refreshed (Host)! Tap Space/W to stand -- keeping camp open for latecomers!"
+                or "3/3 Well-Rested (Host)! Tap Space/W to stand -- keeping camp open for latecomers!"
+            S:ShowRaidWarning(rwHost, true)
+            return
+        end
+
+        -- Guest checkout: send /p farewell joke first, then wait 1.75s before auto-LeaveParty() so party hears it!
+        if db.settings.cheekyLeaveMessage ~= false then
+            S:SendAutoPartyOrLocalJoke(S:NextCheekyLeaveLine(), "Camp Farewell")
+        end
+
+        local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+        if inParty and db.settings.autoLeaveWhenRested ~= false then
+            local function finishGuestLeave()
+                if S:IsAutoPaused() then return end
+                local stillInParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
+                -- Re-check Host guard right before leaving so a promoted leader or new bag owner is NEVER auto-left!
+                if stillInParty and (not S:IsCurrentGroupHost()) then
+                    S:PerformLeaveParty()
+                    local rwLeft = isRefresh
+                        and "Buff Refreshed! Left camp party -- tap Space/W to stand & roll!"
+                        or "3/3 Well-Rested! Left camp party -- tap Space/W to stand & roll!"
+                    S:ShowRaidWarning(rwLeft, true)
+                end
+            end
+            if C_Timer and C_Timer.After then
+                C_Timer.After(1.75, finishGuestLeave)
+            else
+                finishGuestLeave()
+            end
+        else
+            local rwStay = isRefresh
+                and "Buff Refreshed! Tap Space/W to stand & roll!"
+                or "3/3 Well-Rested! Tap Space/W to stand & roll!"
+            S:ShowRaidWarning(rwStay, true)
+        end
+    end
+
+    if C_Timer and C_Timer.After and delayBeforeWrap > 0 then
+        C_Timer.After(delayBeforeWrap, runCheckout)
+    else
+        runCheckout()
+    end
+end
+
 function S:OnRestedStackGained(newStacks)
     newStacks = tonumber(newStacks) or 0
     if newStacks < 1 or newStacks > 3 then return end
@@ -2261,22 +2521,9 @@ function S:OnRestedStackGained(newStacks)
     local line = self:NextRestedStackLine(newStacks)
     self:SendAutoPartyOrLocalJoke(line, "Stack " .. newStacks .. "/3")
 
-    -- After Stack 3/3 is gained, automatically fire 1 Host or Guest wrap-up/farewell joke in /p after a 2.5s beat (NO popup!)
-    if newStacks == 3 and db.settings.cheekyLeaveMessage ~= false and not self._wrapUpJokeSent then
-        self._wrapUpJokeSent = true
-        self.turnoverNotified = true
-        local wasHostAtStack3 = self:IsCurrentGroupHost()
-        local function sendWrapUp()
-            if S:IsAutoPaused() then return end
-            local isHostNow = wasHostAtStack3 or S:IsCurrentGroupHost()
-            local wrapLine = isHostNow and S:GetHostLeaveLine() or S:NextCheekyLeaveLine()
-            S:SendAutoPartyOrLocalJoke(wrapLine, isHostNow and "Host Wrap-Up" or "Camp Farewell")
-        end
-        if C_Timer and C_Timer.After then
-            C_Timer.After(2.5, sendWrapUp)
-        else
-            sendWrapUp()
-        end
+    -- FU-089 Mode A: After Stack 3/3 is gained, run zero-popup checkout (Host wrap-up + stay / Guest farewell + opt-in auto-leave + Raid Warning)
+    if newStacks == 3 then
+        self:OnCampComplete("full")
     end
 end
 
@@ -2848,10 +3095,15 @@ function S:EvaluatePlayerBuffs()
     if UnitIsDeadOrGhost then
         local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
         if okDead and isDead then
+            self:CancelHostNudgeTimers()
+            self:CancelRefreshCampTimers()
             self:HideToastIfKind(nil)
             return
         end
     end
+
+    -- FU-089: Keep Host vs. Ask mode automatically synced with Cozy Sleeping Bag (211527) cooldown & active camp lock
+    self:SyncAutoHostMode(false)
 
     local db = self:EnsureDB()
     local hasCampfire, stacks, rem, inBag, hasBonusXP, buffInfo = self:ScanUnitBuffs("player")
@@ -2861,6 +3113,7 @@ function S:EvaluatePlayerBuffs()
     local isActivelyRestingAtCamp = inBag or hasCampfire or isRestingNow
     local inAnyGroup = (IsInGroup and IsInGroup()) and true or false
     local warnSecs = (tonumber(db.settings.refreshWarnMins) or 60) * 60
+    local popupSecs = self.POPUP_WARN_SECS or 900
 
     -- Bug #2 fix: Strictly gate Cozy Stack Point celebrations (0->1, 1->2, 2->3) on:
     --   (1) Verified present Cozy/Sleeping Bag buff on "player" (hasBagBuff and stacks 1..3),
@@ -2870,6 +3123,7 @@ function S:EvaluatePlayerBuffs()
     local prevStacks = self.lastStackCount or 0
     local prevExp = self._lastBagExp or 0
     local gainedStack = false
+    local refreshedAtMax = false
     if not self._stackBaselineInit then
         self._stackBaselineInit = true
         self.lastStackCount = stacks
@@ -2880,6 +3134,11 @@ function S:EvaluatePlayerBuffs()
         if isStrictIncrement and isActivelyRestingAtCamp and durationLooksFresh then
             self:RecordStat("refresh", 1)
             gainedStack = true
+        elseif hasBagBuff and stacks >= 3 and prevStacks >= 3 and isActivelyRestingAtCamp
+            and (bagExp > (prevExp + 30)) and (rem >= 6960)
+        then
+            -- FU-089: Genuine 3/3 -> 3/3 refresh completion (duration jumped to >= 116m while resting at camp!)
+            refreshedAtMax = true
         end
         self.lastStackCount = stacks
         self._lastBagExp = bagExp
@@ -2888,9 +3147,15 @@ function S:EvaluatePlayerBuffs()
     -- No refresh needed if:
     --   (1) 3/3 stacks AND Bonus XP buff is active, OR
     --   (2) 3/3 stacks AND >= 60 minutes (warnSecs) remaining (or permanent/0 duration).
-    -- If Bonus XP buff is NOT present and 3-stack buff has < 60 minutes left, allow refresh toast!
+    -- If Bonus XP buff is NOT present and 3-stack buff has < 60 minutes left:
+    --   FU-089: 60m -> 16m fires Raid Warning milestones (60m / 45m / 30m); clickable Host/Ask popup ONLY at <= 15m!
     local needsRefreshByDuration = (stacks >= 3) and (not hasBonusXP) and (rem > 0 and rem < warnSecs)
     local isFullyCovered = (stacks >= 3) and (not needsRefreshByDuration)
+
+    -- Reset Raid Warning milestone tracker once buff is covered or stacks reset
+    if isFullyCovered or stacks < 3 then
+        self._raidWarnMilestones = {}
+    end
 
     -- Bug #1 fix: Always immediately dismiss any Ask/Refresh invite toast once grouped, inside a bag, resting, or gaining stacks!
     if inAnyGroup or inBag or isRestingNow or gainedStack then
@@ -2904,8 +3169,39 @@ function S:EvaluatePlayerBuffs()
     if stacks == 0 then
         self._stackJokeSent = {}
         self._wrapUpJokeSent = false
+        self._refreshCampDone = false
+        self:CancelRefreshCampTimers()
     elseif stacks < 3 then
         self._wrapUpJokeSent = false
+        self._refreshCampDone = false
+        self:CancelRefreshCampTimers()
+    end
+
+    -- FU-089: Automated Refresh Camp (0-60s) detection & early-exit cancellation
+    local inCampParty = inAnyGroup and (not (IsInRaid and IsInRaid()))
+    if hasBagBuff and stacks >= 3 and (inBag or (inCampParty and hasCampfire)) and (rem > 0 and rem < 6900) then
+        if not self._refreshCampActive and not self._refreshCampDone then
+            self._wrapUpJokeSent = false
+            self:StartRefreshCampCadence(rem)
+        end
+    elseif self._refreshCampActive and (not inBag) and (not isActivelyRestingAtCamp) then
+        self:CancelRefreshCampTimers()
+    elseif (not inBag) and (not isActivelyRestingAtCamp) and (rem > 0 and rem < 6900) then
+        self._refreshCampDone = false
+    end
+
+    -- FU-089: Handle verified Refresh Camp (0-60s) completion -> Mode A zero-popup checkout!
+    if (refreshedAtMax or (self._refreshCampActive and rem >= 6960 and rem > ((self._refreshCampStartRem or 0) + 60)))
+        and (not self._refreshCampDone) and (not self:IsAutoPaused())
+    then
+        self._refreshCampDone = true
+        self:RecordStat("refresh", 1)
+        self:HideRefreshToast()
+        if inCampParty then
+            self._inSnuggiesParty = true
+        end
+        self:OnCampComplete("refresh")
+        return
     end
 
     -- Fire 3-Tier Cozy Stack Point Saying ONLY on verified real resting+buff stack transitions (NEVER when timer is low!)
@@ -2962,10 +3258,43 @@ function S:EvaluatePlayerBuffs()
         return
     end
 
-    -- Expiring 3/3 Well-Rested buff (< refreshWarnMins, default 60m) with NO Bonus XP buff:
-    -- Warn reliably anywhere solo out of combat/instances/resting unless own bag was just dropped.
+    -- FU-089: Expiring 3/3 Well-Rested buff (< 60m, no Bonus XP):
+    --   60m -> 16m: Native Raid Warning at 60m / 45m / 30m milestones (ZERO popup spam!)
+    --   <= 15m:     Clickable [Host] / [Ask] / [Snooze 15m] toast!
     if needsRefreshByDuration and time() > (self.bagDownUntil or 0) then
-        self:ShowRefreshToast(false, rem)
+        if rem > popupSecs then
+            self:HideRefreshToast()
+            if db.settings.refreshToasts ~= false and (time() >= (self.snoozeUntil or 0)) and (not self:IsAutoPaused()) then
+                local minsLeft = math_max(1, math_ceil(rem / 60))
+                local bucket = nil
+                if minsLeft <= 30 then
+                    bucket = 30
+                elseif minsLeft <= 45 then
+                    bucket = 45
+                elseif minsLeft <= 60 then
+                    bucket = 60
+                end
+                if bucket and not self._raidWarnMilestones[bucket] then
+                    -- Mark this milestone and any higher missed milestones so only the current bucket fires once
+                    if bucket <= 60 then self._raidWarnMilestones[60] = true end
+                    if bucket <= 45 then self._raidWarnMilestones[45] = true end
+                    if bucket <= 30 then self._raidWarnMilestones[30] = true end
+                    local isReady, hasBag, cdRem = self:IsSleepingBagReadyToHost()
+                    local rwMsg
+                    if isReady then
+                        rwMsg = str_format("Snuggies: %dm left on 3/3 Well-Rested -- Cozy Sleeping Bag READY to Host!", minsLeft)
+                    elseif hasBag and cdRem > 0 then
+                        rwMsg = str_format("Snuggies: %dm left on 3/3 Well-Rested -- Ask Mode (Bag CD: %dm)", minsLeft, math_max(1, math_ceil(cdRem / 60)))
+                    else
+                        rwMsg = str_format("Snuggies: %dm left on 3/3 Well-Rested -- Ask Mode (find a Snuggies camp soon!)", minsLeft)
+                    end
+                    self:ShowRaidWarning(rwMsg, true)
+                    self:Print("|cfff5a623" .. rwMsg .. "|r")
+                end
+            end
+        else
+            self:ShowRefreshToast(false, rem)
+        end
         return
     end
 
@@ -2982,12 +3311,14 @@ function S:ArmBagDown(mins)
     self.bagDownUntil = time() + (mins * 60)
     self._lastBagPlacedAt = time()
     self.hostedCurrentGroup = true
+    self._lastBagHostState = true
     self._hostToastDismissed = false
     self._fullNotifiedThisCamp = false
     self:Print("|cff00ff00Snuggies Host Mode ARMED|r for " .. mins .. " minutes! Responding to nearby snuggies requests.")
     self:CheckCampPvPMismatch(false)
     if self:HasPartyRoom() then
         self:ShowHostInviteToast(true)
+        self:ScheduleHostInviteNudges()
         if IsInGroup and IsInGroup() and UnitIsGroupLeader and not UnitIsGroupLeader("player") then
             self:Print("You're in a group as a non-leader -- Snuggies will offer 1-click Suggest Invite when nearby players ask for snuggies.")
         end
@@ -3285,25 +3616,27 @@ function S:CreateMainFrame()
 
     local cbDefs = {
         { key = "hostEnabled",           label = "Enable Auto-Invite Host Mode (responds when party < 5, out of combat, not in LFG)" },
+        { key = "autoToggleHostByBag",   label = "Auto-toggle Host vs. Ask Mode from Cozy Sleeping Bag CD (keeps active camps locked ON)" },
         { key = "autoArmOnBagCast",      label = "Auto-arm 5-minute Host Mode when you place a Cozy Sleeping Bag" },
         { key = "autoInviteAllRequests", label = "Auto-invite ALL cuddle, sleeping bag, tent & rested buff requests (uncheck for strict 'snuggies')" },
         { key = "useHumorousAskLines",   label = "Rotate 500 WoW: Forever humorous '/s' ask lines (uncheck for classic 'Snuggies invite please!')" },
         { key = "thankYouToast",         label = "Show 1-click cheeky Thank-You '/s' toast (500 non-repeating lines) on joining a Snuggies party" },
         { key = "smartBuffAskOnThanks",  label = "Include detected buffs (Campfire/Bag/Tent XP%) & ask for missing buffs ('anyone got a tent?')" },
-        { key = "restedStackJokes",      label = "Auto-send Cozy Stack 1/2/3 jokes in /p (500 WoW jokes/tier, no popup window)" },
-        { key = "cheekyLeaveMessage",    label = "Auto-send post-Stack-3 Host Wrap-Up / Guest farewell joke in /p (500 lines each, no popup)" },
+        { key = "restedStackJokes",      label = "Auto-send Cozy Stack 1/2/3 & Refresh (15s/45s) jokes in /p (zero popup windows)" },
+        { key = "cheekyLeaveMessage",    label = "Auto-send post-Stack-3 / Refresh Host Wrap-Up or Guest farewell joke in /p (no popup)" },
+        { key = "autoLeaveWhenRested",   label = "Mode A: Auto-leave party for Guests after final /p farewell joke (Hosts NEVER auto-leave!)" },
+        { key = "raidWarningAlerts",     label = "Raid Warning alerts for 60m/45m/30m buff warnings, Host invite nudges & stand cues" },
         { key = "redirectDerivatives",   label = "When strict 'snuggies' mode is ON, whisper playful redirect to non-'snuggies' asks (5m CD)" },
-        { key = "refreshToasts",         label = "Show humorous refresh toasts (< 3 stacks at camp, or < 60m on 3/3 without Bonus XP)" },
+        { key = "refreshToasts",         label = "Alert on expiring 3/3 buff (Raid Warning 60m-16m, clickable Host/Ask popup in last 15m)" },
         { key = "hostSayButtonToast",    label = "Show 1-click '/s' shout toast for hosts after sending invite/whisper" },
-        { key = "turnoverToast",         label = "Show 3/3 stack turnover reminder toast for guests to free up camp spots" },
         { key = "pvpMismatchWarning",    label = "Warn when party PvP flags mismatch or PvP toggle is manually Enabled (advisory only)" },
         { key = "channelSync",           label = "Join optional 'SnuggiesNet' channel for realm-wide leaderboard sync" },
     }
     setPanel.checks = {}
     for idx, cd in ipairs(cbDefs) do
         local cb = CreateFrame("CheckButton", nil, setPanel, "UICheckButtonTemplate")
-        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -6 - ((idx - 1) * 20))
-        cb:SetSize(22, 22)
+        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -4 - ((idx - 1) * 17))
+        cb:SetSize(20, 20)
         cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         cb.text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
         cb.text:SetText(cd.label)
@@ -3314,6 +3647,9 @@ function S:CreateMainFrame()
                 local nextMacro = S:GetAskMacroText()
                 f.hubAskBtn:SetAttribute("macrotext", nextMacro)
                 f.hubAskBtn:SetAttribute("macrotext1", nextMacro)
+            end
+            if cd.key == "autoToggleHostByBag" and checked then
+                S:SyncAutoHostMode(true)
             end
             if cd.key == "channelSync" and checked and type(JoinTemporaryChannel) == "function" then
                 pcall(JoinTemporaryChannel, S.CHANNEL_NAME)
@@ -3330,7 +3666,7 @@ function S:CreateMainFrame()
     macroBox:SetText(
         "|cfff5a623100% Blizzard TOS-Compliant Native Macros (Zero /run or /script):|r\n" ..
         "|cff00ff00Toggle Host:|r  /snuggies toggle     |cff00ff00Thank / Leave:|r  /snuggies thanks   |   /snuggies leave\n" ..
-        "|cff00ff00Test 3,000 Jokes:|r  /snuggies joke [1|2|3|ask|thanks|leave]   |   |cff00ff00Suggest:|r /snuggies suggest <name>\n" ..
+        "|cff00ff00Test 4,500 Jokes:|r  /snuggies joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]   |   |cff00ff00AutoLeave:|r /snuggies autoleave\n" ..
         "|cff00ff00Drop Bag & Host:|r  /use Cozy Sleeping Bag  (line 2: /snuggies down)   |   |cff00ff00Buffs:|r /snuggies buffs"
     )
 
@@ -3621,6 +3957,25 @@ function S:HandleSlash(msg)
         end
     elseif cmd == "pvp" then
         self:CheckCampPvPMismatch(true)
+    elseif cmd == "autoleave" then
+        local db = self:EnsureDB()
+        db.settings.autoLeaveWhenRested = not (db.settings.autoLeaveWhenRested ~= false)
+        self:Print("Mode A Guest Auto-Leave when Well-Rested: " .. (db.settings.autoLeaveWhenRested and "|cff00ff00ON|r (Hosts NEVER auto-leave!)" or "|cffff5555OFF|r"))
+        if self.mainFrame and self.mainFrame:IsShown() then self:RefreshMainUI() end
+    elseif cmd == "automode" then
+        local db = self:EnsureDB()
+        db.settings.autoToggleHostByBag = not (db.settings.autoToggleHostByBag ~= false)
+        self:Print("Auto Host/Ask Mode from Cozy Sleeping Bag CD: " .. (db.settings.autoToggleHostByBag and "|cff00ff00ON|r" or "|cffff5555OFF|r"))
+        if db.settings.autoToggleHostByBag then self:SyncAutoHostMode(true) end
+        if self.mainFrame and self.mainFrame:IsShown() then self:RefreshMainUI() end
+    elseif cmd == "raidwarn" then
+        local db = self:EnsureDB()
+        db.settings.raidWarningAlerts = not (db.settings.raidWarningAlerts ~= false)
+        self:Print("Raid Warning Alerts (60m/45m/30m, Host nudges & stand cues): " .. (db.settings.raidWarningAlerts and "|cff00ff00ON|r" or "|cffff5555OFF|r"))
+        if db.settings.raidWarningAlerts then
+            self:ShowRaidWarning("Snuggies Raid Warning Alerts ENABLED!", true)
+        end
+        if self.mainFrame and self.mainFrame:IsShown() then self:RefreshMainUI() end
     elseif cmd == "status" then
         local db = self:EnsureDB()
         local _, stacks, rem, inBag, hasBonusXP, buffInfo = self:ScanUnitBuffs("player")
@@ -3633,9 +3988,12 @@ function S:HandleSlash(msg)
                 or "Yes"
         end
         self:Print(string.format(
-            "v%s | Host: %s | Campfire: %s | Tent: %s | InBag: %s | BonusXP: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
+            "v%s | Host: %s (AutoMode: %s) | AutoLeave(Guest): %s | RaidWarn: %s | Campfire: %s | Tent: %s | InBag: %s | BonusXP: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
             tostring(self.VERSION),
             db.settings.hostEnabled and "ON" or "OFF",
+            (db.settings.autoToggleHostByBag ~= false) and "ON" or "OFF",
+            (db.settings.autoLeaveWhenRested ~= false) and "ON" or "OFF",
+            (db.settings.raidWarningAlerts ~= false) and "ON" or "OFF",
             (buffInfo and buffInfo.hasCampfire) and "Yes" or "No",
             tentStr,
             inBag and "Yes" or "No",
@@ -3646,7 +4004,7 @@ function S:HandleSlash(msg)
             (aTop and aTop.name) or "None"
         ))
     else
-        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623toggle/on/off|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
+        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623toggle/on/off|r, |cfff5a623autoleave|r, |cfff5a623automode|r, |cfff5a623raidwarn|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
     end
 end
 
@@ -3695,6 +4053,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         end
         S._wasInGroup = (IsInGroup and IsInGroup()) and true or false
         S:GetSleepingBagItemSpell()
+        S:SyncAutoHostMode(false)
         S:EvaluatePlayerBuffs()
         -- Periodic 15s buff-duration check so 3/3 Well-Rested ticking below 60m (no Bonus XP) triggers reliably even without UNIT_AURA
         if C_Timer and C_Timer.NewTicker then
@@ -3782,6 +4141,8 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         end
     elseif event == "PLAYER_DEAD" then
         -- P0 Res-Popup Safety: immediately hide any Snuggies toast on death so StaticPopup1 is never obscured
+        S:CancelHostNudgeTimers()
+        S:CancelRefreshCampTimers()
         S:HideToastIfKind(nil)
         S._stackBaselineInit = false
     elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
@@ -3792,6 +4153,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         end
     elseif event == "BAG_UPDATE_COOLDOWN" then
         pcall(S.CheckSleepingBagCooldown, S)
+        pcall(S.SyncAutoHostMode, S, false)
     elseif event == "GROUP_ROSTER_UPDATE" then
         local nowInGroup = (IsInGroup and IsInGroup()) and true or false
         local isRaid = (IsInRaid and IsInRaid()) and true or false
@@ -3828,7 +4190,8 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                 end
             end
         elseif S._wasInGroup and not nowInGroup then
-            -- v1.0.3: Left party -> dismiss party-bound toasts & reset camp flags cleanly (NO farewell popup window!)
+            -- v1.0.3 / FU-089: Left party -> cancel refresh camp timers, dismiss party-bound toasts & reset camp flags cleanly
+            S:CancelRefreshCampTimers()
             S:HideToastIfKind("thanks")
             S:HideToastIfKind("turnover")
             S:HideToastIfKind("farewell")
@@ -3836,6 +4199,8 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             S.hostedCurrentGroup = false
             S._stackJokeSent = {}
             S._wrapUpJokeSent = false
+            S._refreshCampDone = false
+            pcall(S.SyncAutoHostMode, S, false)
         end
         S._wasInGroup = nowInGroup
         -- ERR-054: Keep Host Invite toast open across 1/5 -> 2/5 -> 3/5 -> 4/5 joins with live count updates;
