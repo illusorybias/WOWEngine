@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.60.29 (2026-12-10 — ERR-055 Custom Exclusions & Mailbox-Close Item Lock Fix)
+
+- **Fixed Permanent Bag Item Lock When Adding Exclusions (`ERR-055` — `OnboardingUI.lua`, `MailRouter.lua`, `Compat.lua`)**:
+  - Fixed `CURSOR_CHANGED` / `OnReceiveDrag` / `OnMouseUp` item-capture handlers calling `ClearCursor()` synchronously mid-pickup, which could desync WoW's container lock state (`isLocked = true`) until restarting the client. Cursor release now defers cleanly to the next frame (`C_Timer.After(0)` + `0.05s` guard with re-entrancy protection) across all 4 custom-item popups (`Custom Additions`, `Custom Exclusions`, `Comprehension Scrolls`, `Reputation Routing`) and matrix search boxes.
+  - Added `MR:DetachExcludedItemFromMail(itemID, itemName)` so adding an already-staged item to Custom Exclusions immediately detaches and unlocks it from any open `SendMail` attachment slot (`1..12`), and added missing `OnHide` cursor cleanup to `WOWEngineCustomExclusionsFrame` and `WOWEngineRepConfigFrame`.
+- **Guaranteed Mailbox-Close Lock Release (`ERR-055` — `MailRouter.lua`, `UI.lua`)**:
+  - Added centralized `MR:ReleaseAllMailLocks()` wired to `MAIL_CLOSED`, `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` (`MailInfo`), `MailFrame:OnHide`, `SendMailFrame:OnHide`, and `PLAYER_LOGOUT` to synchronously call `ClearSendMail()`, detach any remaining `ATTACHMENTS_MAX_SEND` slots, cancel pending grey-override prompts, and safely release any stuck cursor item.
+- **Version Alignment (`Core.lua`, `WOWEngine.toc`, `README.md`)**:
+  - Updated `NS.FALLBACK_VERSION` / `NS.PACKAGER_VERSION`, `WOWEngine.toc`, and `README.md` cleanly to `1.60.29` (preserving byte-identical `Snuggies v1.0.6` parity).
+
 ## 1.60.28 (2026-12-10 — Embedded Snuggies v1.0.6 Mode A Full Stable Sync)
 
 - **Embedded `Snuggies v1.0.6` Full Stable (100% Byte-Identical Parity — `FU-089` Mode A)**:

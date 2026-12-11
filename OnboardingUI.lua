@@ -198,17 +198,37 @@ function OB:HideOtherStep4Popups(keepFrame)
     end
 end
 
-local function SafeClearCursorDeferred()
+-- ERR-055: Always defer ClearCursor() to the next frame when invoked from CURSOR_CHANGED /
+-- OnReceiveDrag / OnMouseUp so Blizzard's PickupContainerItem lock state machine settles cleanly
+-- and never leaves bag slots permanently locked (isLocked = true).
+local function SafeClearCursorDeferred(deferOnly)
     if type(ClearCursor) ~= "function" then return end
-    if type(CursorHasItem) ~= "function" or CursorHasItem() then
-        pcall(ClearCursor)
+    if NS and NS.MailRouter then
+        NS.MailRouter._mailSessionTouched = true
+        NS.MailRouter._pendingCursorCleanup = true
     end
+    local function doClearIfHeld()
+        if OB._clearingCursorLock then return end
+        if type(CursorHasItem) == "function" and not CursorHasItem() then
+            if NS and NS.MailRouter then NS.MailRouter._pendingCursorCleanup = false end
+            return
+        end
+        OB._clearingCursorLock = true
+        pcall(ClearCursor)
+        OB._clearingCursorLock = false
+        if NS and NS.MailRouter and (type(CursorHasItem) ~= "function" or not CursorHasItem()) then
+            NS.MailRouter._pendingCursorCleanup = false
+        end
+    end
+
     if C_Timer and C_Timer.After then
-        C_Timer.After(0, function()
-            if type(CursorHasItem) == "function" and CursorHasItem() and type(ClearCursor) == "function" then
-                pcall(ClearCursor)
-            end
-        end)
+        if not deferOnly then
+            doClearIfHeld()
+        end
+        C_Timer.After(0, doClearIfHeld)
+        C_Timer.After(0.05, doClearIfHeld)
+    else
+        doClearIfHeld()
     end
 end
 
@@ -229,7 +249,7 @@ function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
         mode = "custom"
     end
     if not targetFrame or not targetFrame.editBox then
-        if clearCursorAfter then SafeClearCursorDeferred() end
+        if clearCursorAfter then SafeClearCursorDeferred(true) end
         return false
     end
 
@@ -243,7 +263,7 @@ function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
         name = C.ExtractItemName(fetched)
     end
     if not name or name == "" then
-        if clearCursorAfter then SafeClearCursorDeferred() end
+        if clearCursorAfter then SafeClearCursorDeferred(true) end
         return false
     end
 
@@ -271,7 +291,7 @@ function OB:PopulateCustomFromItem(itemLink, itemID, clearCursorAfter)
         end
     end
     if clearCursorAfter then
-        SafeClearCursorDeferred()
+        SafeClearCursorDeferred(true)
     end
     return true
 end
@@ -291,6 +311,7 @@ function OB:InstallItemClickHooks()
     local cursorWatch = CreateFrame("Frame")
     cursorWatch:RegisterEvent("CURSOR_CHANGED")
     cursorWatch:SetScript("OnEvent", function()
+        if OB._clearingCursorLock then return end
         if not IsAnyCustomItemPopupShown() then return end
         if not GetCursorInfo then return end
         local infoType, itemID, itemLink = GetCursorInfo()
@@ -410,7 +431,7 @@ function OB:OpenCustomAdditionsPopup(targetCharName)
             end
         end
         editBox:SetScript("OnReceiveDrag", HandleBoxDrop)
-        editBox:HookScript("OnMouseDown", HandleBoxDrop)
+        editBox:HookScript("OnMouseUp", HandleBoxDrop)
         cf.editBox = editBox
 
         local function DoAddCustomRule()
@@ -432,6 +453,7 @@ function OB:OpenCustomAdditionsPopup(targetCharName)
                 cf.editBox:SetText("")
                 cf.editBox:ClearFocus()
                 OB.pendingCustomItemID = nil
+                SafeClearCursorDeferred(true)
                 if cf.statusHint then
                     if C.IsCurrentPlayer(res) then
                         cf.statusHint:SetText("|cff00aeffSaved for (You):|r '" .. tostring(savedKw) .. "' — other alts will mail this here.")
@@ -621,6 +643,7 @@ function OB:OpenCustomExclusionsPopup(charNameOpt)
     if not OB.exclFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local ef = CreateFrame("Frame", "WOWEngineCustomExclusionsFrame", UIParent, template)
+        ef:SetScript("OnHide", function() SafeClearCursorDeferred(true) end)
         ef:SetSize(465, 375)
         ef:SetPoint("CENTER", UIParent, "CENTER", 45, 10)
         ef:SetFrameStrata("HIGH")
@@ -702,7 +725,7 @@ function OB:OpenCustomExclusionsPopup(charNameOpt)
             end
         end
         editBox:SetScript("OnReceiveDrag", HandleExclDrop)
-        editBox:HookScript("OnMouseDown", HandleExclDrop)
+        editBox:HookScript("OnMouseUp", HandleExclDrop)
         ef.editBox = editBox
 
         local function DoAddExclusion()
@@ -723,11 +746,17 @@ function OB:OpenCustomExclusionsPopup(charNameOpt)
                 NS:Print("|cffff9900Click/drag an item from your bags or type a keyword first|r (e.g. Healing Potion).")
                 return
             end
-            local ok, resChar, savedKw = NS.Roster:AddCustomExclusion(cleanKw, target, OB.pendingExclItemID)
+            local exclItemID = OB.pendingExclItemID
+            local ok, resChar, savedKw = NS.Roster:AddCustomExclusion(cleanKw, target, exclItemID)
             if ok then
                 ef.editBox:SetText("")
                 ef.editBox:ClearFocus()
                 OB.pendingExclItemID = nil
+                SafeClearCursorDeferred(true)
+                if NS and NS.MailRouter and type(NS.MailRouter.DetachExcludedItemFromMail) == "function"
+                    and C and type(C.IsCurrentPlayer) == "function" and C.IsCurrentPlayer(resChar) then
+                    NS.MailRouter:DetachExcludedItemFromMail(exclItemID, savedKw)
+                end
                 if ef.statusHint then
                     ef.statusHint:SetText("|cff00ff00Excluded for " .. tostring(resChar) .. ":|r '" .. tostring(savedKw) .. "' (persisted across /reload)")
                 end
@@ -1074,7 +1103,7 @@ function OB:OpenComprehensionPopup()
             end
         end
         editBox:SetScript("OnReceiveDrag", HandleCompDrop)
-        editBox:HookScript("OnMouseDown", HandleCompDrop)
+        editBox:HookScript("OnMouseUp", HandleCompDrop)
         cf.editBox = editBox
 
         local ruleModeBtn = CreateActionButton(cf, 92, 22, "-> Mage", function()
@@ -1098,6 +1127,7 @@ function OB:OpenComprehensionPopup()
                 cf.editBox:SetText("")
                 cf.editBox:ClearFocus()
                 OB.pendingCompItemID = nil
+                SafeClearCursorDeferred(true)
                 if cf.statusHint then
                     local destTxt = (savedMode == "mage") and ("|cff69ccf0Mage: " .. tostring(savedTarget) .. "|r") or "|cfff5a623Bank Alt|r"
                     cf.statusHint:SetText("|cff00ff00Saved:|r '" .. tostring(savedLabel) .. "' -> " .. destTxt)
@@ -1311,6 +1341,7 @@ function OB:OpenRepConfigPopup(charNameOpt)
     if not OB.repFrame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         local rf = CreateFrame("Frame", "WOWEngineRepConfigFrame", UIParent, template)
+        rf:SetScript("OnHide", function() SafeClearCursorDeferred(true) end)
         rf:SetSize(526, 448)
         rf:SetPoint("CENTER", UIParent, "CENTER", 45, 10)
         rf:SetFrameStrata("HIGH")
@@ -1496,7 +1527,7 @@ function OB:OpenRepConfigPopup(charNameOpt)
             end
         end
         editBox:SetScript("OnReceiveDrag", HandleRepDrop)
-        editBox:HookScript("OnMouseDown", HandleRepDrop)
+        editBox:HookScript("OnMouseUp", HandleRepDrop)
         rf.editBox = editBox
 
         local function DoAddRepItem()
@@ -1512,6 +1543,7 @@ function OB:OpenRepConfigPopup(charNameOpt)
                 rf.editBox:SetText("")
                 rf.editBox:ClearFocus()
                 OB.pendingRepItemID = nil
+                SafeClearCursorDeferred(true)
                 if rf.statusHint then
                     rf.statusHint:SetText("|cff00ff00Added BoE Rep Item for " .. tostring(resChar) .. ":|r '" .. tostring(savedKw) .. "'")
                 end

@@ -1347,6 +1347,9 @@ local function EnsureBlizzardMailHooks()
             if _G.WOWEngineMailActionBar then
                 _G.WOWEngineMailActionBar:Hide()
             end
+            if NS and NS.MailRouter and type(NS.MailRouter.ReleaseAllMailLocks) == "function" then
+                NS.MailRouter:ReleaseAllMailLocks("SendMailFrame:OnHide", { closeMailbox = true, markClosed = false })
+            end
         end)
     end
 end

@@ -3708,7 +3708,15 @@ function C.AttachSearchBoxItemInput(editBox, onApplyFn, tooltipTextOpt)
         local cleanName = C.ResolveCleanItemName(arg2, arg1)
         if not cleanName then return end
         if type(ClearCursor) == "function" then
-            pcall(ClearCursor)
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0, function()
+                    if type(CursorHasItem) ~= "function" or CursorHasItem() then
+                        pcall(ClearCursor)
+                    end
+                end)
+            else
+                pcall(ClearCursor)
+            end
         end
         ApplyItemNameToSearchBox(self, cleanName)
     end

@@ -17,6 +17,10 @@ MR.greyOverrides = {}
 MR.greyPromptFrame = nil
 MR.greyPromptQueue = {}
 MR.mcManualOverride = false
+MR._mailSessionTouched = false
+MR._releasingMailLocks = false
+MR._mailFrameHooksInstalled = false
+MR._pendingCursorCleanup = false
 
 -- Canonical MC Auto-Hide state & persistence helpers (persisted in SavedVariables WOWEngineDB.suppressMastercraftMailPopup)
 function MR:IsMastercraftAutoHideEnabled()
@@ -80,18 +84,51 @@ mailFrame:RegisterEvent("MAIL_SHOW")
 mailFrame:RegisterEvent("MAIL_CLOSED")
 mailFrame:RegisterEvent("MAIL_SEND_SUCCESS")
 mailFrame:RegisterEvent("MAIL_FAILED")
+mailFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+mailFrame:RegisterEvent("PLAYER_LOGOUT")
 pcall(mailFrame.RegisterEvent, mailFrame, "UI_ERROR_MESSAGE")
+pcall(mailFrame.RegisterEvent, mailFrame, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
 
--- P1 Bugfix: Bulletproof cursor & bag-slot lock release helper (immediate + next-frame safety clear)
-function MR:SafeReleaseCursor(alsoDeferred)
+-- P1/ERR-055 Bugfix: Bulletproof cursor & bag-slot lock release helper
+-- When deferredOnly is true (e.g. inside CURSOR_CHANGED), NEVER call ClearCursor()
+-- synchronously mid-event so Blizzard's container lock state machine never desyncs.
+function MR:SafeReleaseCursor(alsoDeferred, deferredOnly)
     if type(ClearCursor) ~= "function" then return end
-    if type(CursorHasItem) ~= "function" or CursorHasItem() then
-        pcall(ClearCursor)
+    local function doClearIfHeld()
+        if type(CursorHasItem) ~= "function" or CursorHasItem() then
+            pcall(ClearCursor)
+        end
+        if type(CursorHasItem) ~= "function" or not CursorHasItem() then
+            MR._pendingCursorCleanup = false
+        end
     end
-    if alsoDeferred and C_Timer and C_Timer.After then
+
+    if deferredOnly and C_Timer and C_Timer.After then
+        MR._pendingCursorCleanup = true
         C_Timer.After(0, function()
-            if type(CursorHasItem) == "function" and CursorHasItem() and type(ClearCursor) == "function" then
-                pcall(ClearCursor)
+            if MR._pendingCursorCleanup then
+                doClearIfHeld()
+            end
+        end)
+        C_Timer.After(0.05, function()
+            if MR._pendingCursorCleanup then
+                doClearIfHeld()
+            end
+        end)
+        return
+    end
+
+    doClearIfHeld()
+    if alsoDeferred and C_Timer and C_Timer.After then
+        MR._pendingCursorCleanup = true
+        C_Timer.After(0, function()
+            if MR._pendingCursorCleanup then
+                doClearIfHeld()
+            end
+        end)
+        C_Timer.After(0.05, function()
+            if MR._pendingCursorCleanup then
+                doClearIfHeld()
             end
         end)
     end
@@ -978,7 +1015,8 @@ local function HasAttachmentInSlot(i)
 end
 
 local function ClearAllStagedMail()
-    MR:SafeReleaseCursor(false)
+    MR._mailSessionTouched = true
+    MR:SafeReleaseCursor(false, false)
     -- Prefer Blizzard's ClearSendMail() which synchronously unlocks all staged bag slots
     if ClearSendMail then
         pcall(ClearSendMail)
@@ -989,13 +1027,165 @@ local function ClearAllStagedMail()
             pcall(ClickSendMailItemButton, i, true)
         end
     end
-    MR:SafeReleaseCursor(true)
+    MR:SafeReleaseCursor(true, false)
+end
+
+-- ERR-055: Detach any already-staged outgoing SendMail slot matching a newly excluded item
+function MR:DetachExcludedItemFromMail(itemID, itemName)
+    if not (MR.isMailboxOpen or SafeIsFrameShown(MailFrame) or SafeIsFrameShown(SendMailFrame)) then
+        MR:SafeReleaseCursor(true, true)
+        return 0
+    end
+
+    local targetID = tonumber(itemID)
+    local targetLow = (type(itemName) == "string" and itemName ~= "") and string.lower(C.Trim(itemName)) or nil
+    local maxAttach = ATTACHMENTS_MAX_SEND or 12
+    local detached = 0
+    local remaining = 0
+    local playerName = C.GetPlayerName and C.GetPlayerName() or nil
+
+    for i = 1, maxAttach do
+        if HasAttachmentInSlot(i) then
+            local attName, attID = nil, nil
+            if type(GetSendMailItem) == "function" then
+                local okG, n, idOrTex = pcall(GetSendMailItem, i)
+                if okG then
+                    attName = (type(n) == "string") and n or nil
+                    if type(idOrTex) == "number" then
+                        attID = idOrTex
+                    end
+                end
+            end
+            if type(GetSendMailItemLink) == "function" then
+                local okL, attLink = pcall(GetSendMailItemLink, i)
+                if okL and attLink then
+                    attID = attID or C.ExtractItemID(attLink)
+                    attName = attName or C.ExtractItemName(attLink)
+                end
+            end
+
+            local matched = false
+            if targetID and attID and tonumber(attID) == targetID then
+                matched = true
+            elseif targetLow and attName and attName ~= "" then
+                local attLow = string.lower(C.Trim(attName))
+                if attLow == targetLow or string.find(attLow, targetLow, 1, true) then
+                    matched = true
+                end
+            end
+            if not matched and NS and NS.Roster and type(NS.Roster.IsItemExcludedForChar) == "function" then
+                if NS.Roster:IsItemExcludedForChar(playerName, attName, attID) then
+                    matched = true
+                end
+            end
+
+            if matched then
+                MR._mailSessionTouched = true
+                pcall(ClickSendMailItemButton, i, true)
+                detached = detached + 1
+            else
+                remaining = remaining + 1
+            end
+        end
+    end
+
+    if detached > 0 then
+        if remaining == 0 then
+            if ClearSendMail then
+                pcall(ClearSendMail)
+            end
+            MR.stagedCount = 0
+            MR.currentRecipient = nil
+            MR.pendingRRAdvances = {}
+        else
+            MR.stagedCount = remaining
+        end
+        if SendMailFrame_CanSend then
+            pcall(SendMailFrame_CanSend)
+        end
+        MR:SafeReleaseCursor(true, false)
+        NS:Print(string.format("|cff00ff00Unlocked & detached %d newly excluded item(s)|r from Send Mail slots.", detached))
+    else
+        MR:SafeReleaseCursor(true, true)
+    end
+    return detached
+end
+
+-- ERR-055: Centralized mailbox-close / cancel lock release (guarantees zero orphaned bag/cursor locks)
+function MR:ReleaseAllMailLocks(reason, opts)
+    if MR._releasingMailLocks then return end
+    MR._releasingMailLocks = true
+    opts = opts or {}
+
+    local hadStaged = (MR.stagedCount or 0) > 0
+    local hadAttachments = false
+    local maxAttach = ATTACHMENTS_MAX_SEND or 12
+    for i = 1, maxAttach do
+        if HasAttachmentInSlot(i) then
+            hadAttachments = true
+            break
+        end
+    end
+    local shouldReleaseCursor = MR._mailSessionTouched or hadStaged or hadAttachments or (opts.forceCursorClear == true)
+
+    if opts.markClosed then
+        MR.isMailboxOpen = false
+    end
+    MR.isSending = false
+    MR.stagedCount = 0
+    MR.currentRecipient = nil
+    MR.pendingRRAdvances = {}
+    MR.greyPromptQueue = {}
+    if MR.greyPromptFrame and SafeIsFrameShown(MR.greyPromptFrame) then
+        pcall(MR.greyPromptFrame.Hide, MR.greyPromptFrame)
+    end
+    MR:SetMastercraftManualOverride(false)
+
+    -- Synchronously detach every staged SendMail attachment so Blizzard unlocks all bag slots cleanly
+    if opts.closeMailbox ~= false and (hadAttachments or hadStaged or MR._mailSessionTouched) then
+        if ClearSendMail then
+            pcall(ClearSendMail)
+        end
+        for i = 1, maxAttach do
+            if HasAttachmentInSlot(i) then
+                pcall(ClickSendMailItemButton, i, true)
+            end
+        end
+    end
+
+    if shouldReleaseCursor or (type(CursorHasItem) == "function" and CursorHasItem() and opts.closeMailbox ~= false) then
+        MR:SafeReleaseCursor(true, false)
+    end
+
+    MR._mailSessionTouched = false
+    MR._releasingMailLocks = false
+end
+
+function MR:EnsureMailFrameCloseHooks()
+    if MR._mailFrameHooksInstalled then return end
+    local hookedAny = false
+    if MailFrame and type(MailFrame.HookScript) == "function" then
+        pcall(MailFrame.HookScript, MailFrame, "OnHide", function()
+            MR:ReleaseAllMailLocks("MailFrame:OnHide", { closeMailbox = true, markClosed = true })
+        end)
+        hookedAny = true
+    end
+    if SendMailFrame and type(SendMailFrame.HookScript) == "function" then
+        pcall(SendMailFrame.HookScript, SendMailFrame, "OnHide", function()
+            MR:ReleaseAllMailLocks("SendMailFrame:OnHide", { closeMailbox = true, markClosed = false })
+        end)
+        hookedAny = true
+    end
+    if hookedAny then
+        MR._mailFrameHooksInstalled = true
+    end
 end
 
 -- P1 Bugfix: Safely attach a single bag slot to SendMail without ever leaving an item stuck/locked on cursor or in bag
 local function SafeAttachBagSlotToMail(bag, slot, emptySlot)
     if bag == nil or slot == nil or not emptySlot then return false end
-    MR:SafeReleaseCursor(false)
+    MR._mailSessionTouched = true
+    MR:SafeReleaseCursor(false, false)
     local _, _, isLockedNow = C.GetContainerItemDetails(bag, slot)
     if isLockedNow then
         return false
@@ -4268,21 +4458,29 @@ function MR:StageNextBatch(explicitRecipient)
     return staged
 end
 
-mailFrame:SetScript("OnEvent", function(self, event)
-    if event == "MAIL_SHOW" then
+mailFrame:SetScript("OnEvent", function(self, event, arg1)
+    if event == "PLAYER_ENTERING_WORLD" then
+        MR:EnsureMailFrameCloseHooks()
+    elseif event == "MAIL_SHOW" then
+        MR:EnsureMailFrameCloseHooks()
         MR.isMailboxOpen = true
         MR.isSending = false
+        MR._mailSessionTouched = false
         MR.selectedAltCursor = 1
         MR:SetMastercraftManualOverride(false)
+        if MR._pendingCursorCleanup then
+            MR:SafeReleaseCursor(false, false)
+        end
         pcall(MR.ScanCurrentPlayerFishingPoles, MR)
     elseif event == "MAIL_CLOSED" then
-        MR.isMailboxOpen = false
-        MR.isSending = false
-        MR.stagedCount = 0
-        MR.currentRecipient = nil
-        MR.pendingRRAdvances = {}
-        MR:SetMastercraftManualOverride(false)
-        MR:SafeReleaseCursor(true)
+        MR:ReleaseAllMailLocks("MAIL_CLOSED", { closeMailbox = true, markClosed = true, forceCursorClear = true })
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        local mailType = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.MailInfo
+        if (mailType and arg1 == mailType) or (MR.isMailboxOpen and not SafeIsFrameShown(MailFrame)) then
+            MR:ReleaseAllMailLocks("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", { closeMailbox = true, markClosed = true, forceCursorClear = true })
+        end
+    elseif event == "PLAYER_LOGOUT" then
+        MR:ReleaseAllMailLocks("PLAYER_LOGOUT", { closeMailbox = true, markClosed = true })
     elseif event == "MAIL_SEND_SUCCESS" then
         MR.isSending = false
         if MR.pendingRRAdvances then
@@ -4292,16 +4490,16 @@ mailFrame:SetScript("OnEvent", function(self, event)
             end
             MR.pendingRRAdvances = {}
         end
-        MR:SafeReleaseCursor(true)
+        MR:SafeReleaseCursor(true, false)
         NS:Print("|cff00ff00Batch delivered|r to " .. (MR.currentRecipient or "recipient") .. ". Click Stage Shipment for the next batch.")
         MR.stagedCount = 0
     elseif event == "MAIL_FAILED" then
         MR.isSending = false
-        MR:SafeReleaseCursor(true)
+        MR:SafeReleaseCursor(true, false)
         NS:Print("|cffff4444Mail send failed.|r Open |cffffd100/he setup|r to verify exact recipient spelling.")
     elseif event == "UI_ERROR_MESSAGE" then
         if MR.isMailboxOpen or SafeIsFrameShown(MailFrame) then
-            MR:SafeReleaseCursor(true)
+            MR:SafeReleaseCursor(true, true)
         end
     end
 end)
