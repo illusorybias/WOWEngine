@@ -2282,8 +2282,9 @@ function SC:Refresh()
         table.insert(lines, "  |cff88ccffPaladin (16001):|r JoC does NOT proc weapon enchants/on-hit; Libram of Law +4% JoC.")
     end
     table.insert(lines, "  |cfff5a623Dec 9 Forever Raids:|r Barrow Deeps (10m) | Hyjal Summit (20m) | Onyxia's Lair (40m, Drakefire Amulet)")
-    table.insert(lines, "  |cff9ec5ffArtisan's Tier (1->2):|r Rousing Seed Pod (274379, Rev 10g) @ Rhylin Stonethorn (255151, Hyjal 70.6, 51.2); Crafted T1 @ Aisarra Nightmeadow (264797, 71.0, 51.2); Raid DE: Malleable Essence of Nature (274030)")
-    table.insert(lines, "  |cff88ffbbDec 8 Forever Hotfixes:|r Hunter Pet Hit scales from Ranged Hit (+25% Pet HP/Mend Pet) | Holy Shock +20% | Shadow Weaving 3% | Merchant's Favor writs 175/225/300 rep")
+    table.insert(lines, "  |cff9ec5ffArtisan's Tier (1->2):|r Rousing Seed Pod (274379, Rev 10g) @ Rhylin Stonethorn (255151, Hyjal 70.6, 51.2); Crafted T1 (24 verified + auto-capture) @ Aisarra Nightmeadow (264797, 71.0, 51.2); Raid DE: Malleable Essence (274030)")
+    table.insert(lines, "  |cff9ec5ffThe Watchers (Barrow Deeps):|r Nelanna Keeneye (Winterspring, Ruins of Kel'Theril 52.8, 40.4) — Signet Rings (up to ilvl 68), Brooch of the Wardens (final-3-boss unlock), Gray Warden Saber (Exalted)")
+    table.insert(lines, "  |cff88ffbbDec 8-9 Hotfixes:|r Pet Hit scales from Ranged Hit (+25% Pet HP/Mend) | Holy Shock +20% | Shadow Weaving 3% | Merchant's Favor (Dokimi [H]/Marcy Baker [A]): You're Hired (+3k rep/+25 Favor), Special Deliveries (+4k/+30), buffed one-time writs")
 
     SC.frame.body:SetText(table.concat(lines, "\n"))
 

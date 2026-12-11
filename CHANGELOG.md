@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.60.27 (2026-12-10 — WoW: Forever Phase 1 Raid & Crafted Tier 1 Live Recipe Sync)
+
+- **39 Individually Verified WoW: Forever `1.60.1` Raid, Rare Vendor & Crafted Tier 1 Recipes (`FU-035` Phase B — Zero Unverified IDs)**:
+  - **Rare Hyjal Vendor Pexmit (`npcID 266901`, Mount Hyjal — Dae'gun `46.9, 80.7`, `VendorRecipeAlert.lua`):** Expanded to all 6 individually verified recipes (`251468` *Plans: Bold Dirk*, `264233` *Schematic: Dimensional Transporter: Mt. Hyjal*, `255729` *Manual: Major Healing Potion*, `252877` *Pattern: Tooled Leather Armor*, `252933` *Pattern: Supple Scorpid Vest*, and `254124` *Pattern: Runecloth Cuffs*).
+  - **Guardians of Hyjal Crafted Tier 1 Vendor Aisarra Nightmeadow (`npcID 264797`, Mount Hyjal — Summit Camp `71.0, 51.2`, `VendorRecipeAlert.lua` & `ProfessionMatrices.lua`):** Added all 24 individually verified Neutral Crafted Tier 1 recipes (4 Blacksmithing Glory/Justice, 11 Leatherworking Grovekeeper/Spiritcaller, and 9 Tailoring Manaflare/Conviction/Demonheart) with strict `nil` on unverified `spellID`s and zero duplicates across matrices.
+  - **9 Verified Phase 1 Raid Drops (`ProfessionMatrices.lua` — `PM.DROP_RECIPES` & `NS.WORLD_DROP_RECIPES`):** Added all 4 BoP Natural Flask recipes (`274277` *Accuracy*, `274278` *Aggression*, `274279` *Precision*, `274280` *Swiftness* with verified Forever `spellID`s `1293559`–`1293562`) plus 5 verified Barrow Deeps / Hyjal Summit crafting drops (`279308` *Plans: Ironwood Blade*, `279311` *Plans: Evergreen Shield*, `279322` *Schematic: Hyper Deluxe Sniper Rifle Mk XVII*, `279301` *Pattern: Elderwild Waistcord*, and `279319` *Pattern: Cloak of Earth and Sky*).
+- **Raid Quartermaster & Dec 8–9 Hotfix Notes (`StatCapsUI.lua`)**:
+  - Added **Nelanna Keeneye** (Winterspring — Ruins of Kel'Theril `52.8, 40.4`, The Watchers — Barrow Deeps progressive Signet Rings up to ilvl 68, *Brooch of the Wardens* final-3-boss unlock, *Gray Warden Saber* Exalted mount), updated **Rhylin Stonethorn** (`255151`) & **Aisarra Nightmeadow** (`264797`) Crafted T1 notes, and added the Dec 8–9 Merchant's Favor hotfix (**Dokimi** [H] / **Marcy Baker** [A] *"You're Hired!"* `+3,000` rep/`+25` Favor, *"Special Deliveries"* retroactive `+4,000` rep/`+30` Favor, and buffed one-time writ completions).
+- **Version Alignment (`Core.lua`, `WOWEngine.toc`, `README.md`)**:
+  - Updated `NS.FALLBACK_VERSION` / `NS.PACKAGER_VERSION`, `WOWEngine.toc`, and `README.md` cleanly to `1.60.27`.
+
 ## 1.60.26 (2026-12-09)
 
 - **Embedded `Snuggies v1.0.5` Full Stable (100% Byte-Identical Parity — `ERR-054`)**:
