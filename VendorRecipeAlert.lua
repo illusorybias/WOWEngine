@@ -23,7 +23,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 23
+VRA.CATALOG_REVISION = 24
 
 -- Quest-only recipes that must NEVER trigger vendor alerts (tracked in ProfessionMatrices.lua PM.QUEST_RECIPES instead)
 VRA.QUEST_ONLY_RECIPES = {
@@ -93,8 +93,8 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 253665, spellID = 1257013, reqSkill = 5, prof = "Tailoring", name = "Pattern: Linen Reagent Bag", bop = false },
                 { itemID = 6270, spellID = 7630, reqSkill = 35, prof = "Tailoring", name = "Pattern: Blue Linen Vest", bop = false },
                 { itemID = 253668, spellID = 1257017, reqSkill = 70, prof = "Tailoring", name = "Pattern: Woolen Reagent Bag", bop = false },
-                { itemID = 6274, spellID = 7639, reqSkill = 75, prof = "Tailoring", name = "Pattern: Blue Overalls", bop = false },
-                { itemID = 5772, spellID = 6688, reqSkill = 90, prof = "Tailoring", name = "Pattern: Red Woolen Bag", bop = false },
+                { itemID = 6274, spellID = 7639, reqSkill = 75, prof = "Tailoring", name = "Pattern: Blue Overalls", bop = false, limitedStock = true },
+                { itemID = 5772, spellID = 6688, reqSkill = 90, prof = "Tailoring", name = "Pattern: Red Woolen Bag", bop = false, limitedStock = true },
                 { itemID = 10314, spellID = 12075, reqSkill = 190, prof = "Tailoring", name = "Pattern: Lavender Mageweave Shirt", bop = false },
                 { itemID = 10317, spellID = 12080, reqSkill = 195, prof = "Tailoring", name = "Pattern: Pink Mageweave Shirt", bop = false },
             },
@@ -150,7 +150,7 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 253665, spellID = 1257013, reqSkill = 5, prof = "Tailoring", name = "Pattern: Linen Reagent Bag", bop = false },
                 { itemID = 5771, spellID = 6686, reqSkill = 50, prof = "Tailoring", name = "Pattern: Red Linen Bag", bop = false },
                 { itemID = 253668, spellID = 1257017, reqSkill = 70, prof = "Tailoring", name = "Pattern: Woolen Reagent Bag", bop = false },
-                { itemID = 5772, spellID = 6688, reqSkill = 90, prof = "Tailoring", name = "Pattern: Red Woolen Bag", bop = false },
+                { itemID = 5772, spellID = 6688, reqSkill = 90, prof = "Tailoring", name = "Pattern: Red Woolen Bag", bop = false, limitedStock = true },
                 { itemID = 10325, spellID = 12091, reqSkill = 140, prof = "Tailoring", name = "Pattern: White Wedding Dress", bop = false },
                 { itemID = 10311, spellID = 12064, reqSkill = 185, prof = "Tailoring", name = "Pattern: Orange Martial Shirt", bop = false },
             },
@@ -197,21 +197,21 @@ VRA.VENDORS_BY_FACTION = {
         [12043] = {
             npcID = 12043, name = "Kulwia", zone = "Stonetalon Mountains", subzone = "Sun Rock Retreat", x = 45.4, y = 59.3, prof = "Enchanting",
             recipes = {
-                { itemID = 11039, spellID = 13419, reqSkill = 110, prof = "Enchanting", name = "Formula: Enchant Cloak - Minor Agility", bop = true },
+                { itemID = 11039, spellID = 13419, reqSkill = 110, prof = "Enchanting", name = "Formula: Enchant Cloak - Minor Agility", bop = true, limitedStock = true },
                 { itemID = 11101, spellID = 13536, reqSkill = 140, prof = "Enchanting", name = "Formula: Enchant Bracer - Lesser Strength", bop = false },
             },
         },
         [2698] = {
             npcID = 2698, name = "George Candarte", zone = "Hillsbrad Foothills", subzone = "Thoradin's Wall", x = 92.0, y = 38.2, prof = "Leatherworking",
             recipes = {
-                { itemID = 7613, spellID = 3772, reqSkill = 130, prof = "Leatherworking", name = "Pattern: Green Leather Armor", bop = true },
+                { itemID = 7613, spellID = 3772, reqSkill = 130, prof = "Leatherworking", name = "Pattern: Green Leather Armor", bop = true, limitedStock = true },
             },
         },
         [1146] = {
             npcID = 1146, name = "Vharr", zone = "Stranglethorn Vale", subzone = "Grom'gol Base Camp", x = 32.6, y = 28.0, prof = "Blacksmithing",
             recipes = {
-                { itemID = 12164, spellID = 3498, reqSkill = 160, prof = "Blacksmithing", name = "Plans: Massive Iron Axe", bop = true },
-                { itemID = 3868, spellID = 3497, reqSkill = 175, prof = "Blacksmithing", name = "Plans: Frost Tiger Blade", bop = false },
+                { itemID = 12164, spellID = 3498, reqSkill = 160, prof = "Blacksmithing", name = "Plans: Massive Iron Axe", bop = true, limitedStock = true },
+                { itemID = 3868, spellID = 3497, reqSkill = 175, prof = "Blacksmithing", name = "Plans: Frost Tiger Blade", bop = false, limitedStock = true },
             },
         },
         -- Non-Capital Horde Towns & Outposts
@@ -238,7 +238,8 @@ VRA.VENDORS_BY_FACTION = {
         [5944] = {
             npcID = 5944, name = "Yonada", zone = "The Barrens", subzone = "Camp Taurajo", isMajorCity = false, x = 45.0, y = 59.2, prof = "Tailoring",
             recipes = {
-                { itemID = 7089, spellID = 8786, reqSkill = 140, prof = "Tailoring", name = "Pattern: Azure Silk Cloak", bop = true },
+                { itemID = 6274, spellID = 7639, reqSkill = 75, prof = "Tailoring", name = "Pattern: Blue Overalls", bop = false, limitedStock = true },
+                { itemID = 5772, spellID = 6688, reqSkill = 90, prof = "Tailoring", name = "Pattern: Red Woolen Bag", bop = false, limitedStock = true },
             },
         },
         [4877] = {
@@ -250,7 +251,7 @@ VRA.VENDORS_BY_FACTION = {
         [4878] = {
             npcID = 4878, name = "Montarr", zone = "Thousand Needles", subzone = "Freewind Post", isMajorCity = false, x = 45.2, y = 50.6, prof = "Alchemy",
             recipes = {
-                { itemID = 6068, spellID = 3449, reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil", bop = true },
+                { itemID = 6068, spellID = 3449, reqSkill = 165, prof = "Alchemy", name = "Recipe: Shadow Oil", bop = true, limitedStock = true },
             },
         },
         [4879] = {
@@ -288,6 +289,12 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 12228, spellID = 15855, reqSkill = 175, prof = "Cooking", name = "Recipe: Roast Raptor", bop = true },
                 { itemID = 11163, spellID = 13646, reqSkill = 170, prof = "Enchanting", name = "Formula: Enchant Bracer - Lesser Deflection", bop = true },
                 { itemID = 5973, spellID = 7149, reqSkill = 145, prof = "Leatherworking", name = "Pattern: Barbaric Leggings", bop = true },
+            },
+        },
+        [6574] = {
+            npcID = 6574, name = "Jun'ha", zone = "Arathi Highlands", subzone = "Hammerfall", isMajorCity = false, x = 72.7, y = 36.5, prof = "Tailoring",
+            recipes = {
+                { itemID = 7089, spellID = 8786, reqSkill = 140, prof = "Tailoring", name = "Pattern: Azure Silk Cloak", bop = true, limitedStock = true },
             },
         },
         -- Tunkk (Hammerfall Limited-Supply BoE vendor; hidden from default alerts unless WOWEngineDB.showLimitedSupplyVendors = true)
@@ -494,7 +501,7 @@ VRA.VENDORS_BY_FACTION = {
         [1347] = {
             npcID = 1347, name = "Alexandra Bolero", zone = "Stormwind", subzone = "Mage Quarter", x = 53.2, y = 81.4, prof = "Tailoring",
             recipes = {
-                { itemID = 6274, spellID = 7639, reqSkill = 75, prof = "Tailoring", name = "Pattern: Blue Overalls", bop = false },
+                { itemID = 6274, spellID = 7639, reqSkill = 75, prof = "Tailoring", name = "Pattern: Blue Overalls", bop = false, limitedStock = true },
                 { itemID = 10325, spellID = 12091, reqSkill = 140, prof = "Tailoring", name = "Pattern: White Wedding Dress", bop = false },
             },
         },
@@ -543,7 +550,7 @@ VRA.VENDORS_BY_FACTION = {
             npcID = 4168, name = "Elynna", zone = "Darnassus", subzone = "Craftsmen's Terrace", x = 64.4, y = 21.6, prof = "Tailoring",
             recipes = {
                 { itemID = 6270, spellID = 7630, reqSkill = 35, prof = "Tailoring", name = "Pattern: Blue Linen Vest", bop = false },
-                { itemID = 6274, spellID = 7639, reqSkill = 75, prof = "Tailoring", name = "Pattern: Blue Overalls", bop = false },
+                { itemID = 6274, spellID = 7639, reqSkill = 75, prof = "Tailoring", name = "Pattern: Blue Overalls", bop = false, limitedStock = true },
                 { itemID = 6275, spellID = 7643, reqSkill = 90, prof = "Tailoring", name = "Pattern: Greater Adept's Robe", bop = false },
             },
         },
@@ -566,7 +573,7 @@ VRA.VENDORS_BY_FACTION = {
         [3954] = {
             npcID = 3954, name = "Dalria", zone = "Ashenvale", subzone = "Astranaar", isMajorCity = false, x = 35.1, y = 52.1, prof = "Enchanting",
             recipes = {
-                { itemID = 11039, spellID = 13419, reqSkill = 110, prof = "Enchanting", name = "Formula: Enchant Cloak - Minor Agility", bop = true },
+                { itemID = 11039, spellID = 13419, reqSkill = 110, prof = "Enchanting", name = "Formula: Enchant Cloak - Minor Agility", bop = true, limitedStock = true },
                 { itemID = 11101, spellID = 13536, reqSkill = 140, prof = "Enchanting", name = "Formula: Enchant Bracer - Lesser Strength", bop = false },
             },
         },
@@ -577,6 +584,12 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 13947, spellID = 18245, reqSkill = 275, prof = "Cooking", name = "Recipe: Lobster Stew", bop = false },
                 { itemID = 13948, spellID = 18246, reqSkill = 275, prof = "Cooking", name = "Recipe: Mightfish Steak", bop = false },
                 { itemID = 13949, spellID = 18247, reqSkill = 275, prof = "Cooking", name = "Recipe: Baked Salmon", bop = false },
+            },
+        },
+        [6576] = {
+            npcID = 6576, name = "Brienna Starglow", zone = "Feralas", subzone = "Thalanaar", isMajorCity = false, x = 89.0, y = 46.0, prof = "Tailoring",
+            recipes = {
+                { itemID = 7089, spellID = 8786, reqSkill = 140, prof = "Tailoring", name = "Pattern: Azure Silk Cloak", bop = true, limitedStock = true },
             },
         },
         [3956] = {
@@ -684,7 +697,7 @@ VRA.VENDORS_BY_FACTION = {
         [1471] = {
             npcID = 1471, name = "Jannos Ironwill", zone = "Arathi Highlands", subzone = "Refuge Pointe", isMajorCity = false, x = 46.0, y = 47.7, prof = "Blacksmithing",
             recipes = {
-                { itemID = 3868, spellID = 3497, reqSkill = 175, prof = "Blacksmithing", name = "Plans: Frost Tiger Blade", bop = false },
+                { itemID = 3868, spellID = 3497, reqSkill = 175, prof = "Blacksmithing", name = "Plans: Frost Tiger Blade", bop = false, limitedStock = true },
             },
         },
         -- Remote, Coastal & Off-Path Alliance Vendors
@@ -3036,6 +3049,7 @@ RenderTopActiveAlert = function(playSound)
     local playerName = C.GetPlayerName() or "Player"
     local playerProfs = GetPlayerAllProfessions()
     local lines = {}
+    local hasAnyLimitedStock = false
     for _, rec in ipairs(unlearnedList) do
         local locLabel = nil
         if C and type(C.GetOwnedItemLocation) == "function" then
@@ -3044,12 +3058,17 @@ RenderTopActiveAlert = function(playSound)
         end
         local note = VRA:FormatRecipeSkillNote(playerName, rec, playerProfs, locLabel)
         local bopBadge = (rec.bop == true) and " |cffff4444[BoP — Buy on Crafter Only!]|r" or ""
+        local limBadge = (rec.limitedStock == true) and " |cffff9933[Limited Stock]|r" or ""
+        if rec.limitedStock == true then hasAnyLimitedStock = true end
         if locLabel then
-            table.insert(lines, string.format("|cff33dddd•|r %s |cff33dddd(%s)|r%s", tostring(rec.name), note, bopBadge))
+            table.insert(lines, string.format("|cff33dddd•|r %s |cff33dddd(%s)|r%s%s", tostring(rec.name), note, bopBadge, limBadge))
         else
             local skillPart = (note ~= "") and (" |cff00aeff[" .. note .. "]|r") or (rec.prof and (" |cff00aeff[" .. rec.prof .. "]|r") or "")
-            table.insert(lines, "|cffffd100•|r " .. tostring(rec.name) .. skillPart .. bopBadge)
+            table.insert(lines, "|cffffd100•|r " .. tostring(rec.name) .. skillPart .. bopBadge .. limBadge)
         end
+    end
+    if hasAnyLimitedStock then
+        table.insert(lines, "|cffff9933Note:|r Limited Stock (may be bought out — check vendor stock on arrival).")
     end
     f.listTxt:SetText(table.concat(lines, "\n"))
     local textH = (f.listTxt.GetStringHeight and f.listTxt:GetStringHeight()) or (#lines * 14)
@@ -3234,7 +3253,8 @@ function VRA:ReconcileCatalogSightings()
         local lowNpcName = (type(sData) == "table" and string.lower(tostring(sData.name or ""))) or ""
         local nId = (type(sData) == "table" and tonumber(sData.npcID)) or tonumber(npcKey)
         local isStaleVendor = (nId == 3413 or nId == 3172 or nId == 3482 or nId == 3495 or nId == 2664 or nId == 2848 or nId == 2626 or nId == 2381 or nId == 3481
-            or nId == 3010 or nId == 12027 or nId == 263664 or nId == 256386 or nId == 256384 or nId == 7089 or nId == 3090 or nId == 3572)
+            or nId == 3010 or nId == 12027 or nId == 263664 or nId == 256386 or nId == 256384 or nId == 7089 or nId == 3090 or nId == 3572 or nId == 5944)
+            or lowNpcName == "yonada"
             or lowNpcName == "sovik"
             or lowNpcName == "christoph jeffcoat"
             or lowNpcName == "grimtak"
@@ -3298,7 +3318,10 @@ function VRA:ReconcileCatalogSightings()
                     local isStaleZarghRec = (type(rec) == "table")
                         and (tonumber(rec.npcID) == 3481 or lowV == "zargh")
                         and (tonumber(rec.itemID) == 3734)
-                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or isStaleGrimtakRec or isStaleTariqaRec or isStaleKilxxRec or isStaleKelseyRec or isStaleMontarrRec or isStaleZarghRec or IsQuestOnlyRecipe(rec) then
+                    local isStaleYonadaRec = (type(rec) == "table")
+                        and (tonumber(rec.npcID) == 5944 or lowV == "yonada")
+                        and (tonumber(rec.itemID) == 7089 or string.find(lowR, "azure silk cloak", 1, true))
+                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or isStaleGrimtakRec or isStaleTariqaRec or isStaleKilxxRec or isStaleKelseyRec or isStaleMontarrRec or isStaleZarghRec or isStaleYonadaRec or IsQuestOnlyRecipe(rec) then
                         charUnk[uKey] = nil
                     end
                 end
@@ -4160,10 +4183,11 @@ local function CreateRecipeMatrixBar(parent, width, height)
                         local repCur = item.repNote or item.currency
                         local repPart = (type(repCur) == "string" and repCur ~= "") and (" |cffff9900[" .. repCur .. "]|r") or ""
                         local bopPart = (item.bop == true) and " |cffff4444[BoP]|r" or ""
+                        local limPart = (item.limitedStock == true) and " |cffff9933[Limited Stock]|r" or ""
                         local bookPart = (item.isBook == true) and " |cff33dddd[Book]|r" or ""
                         local locPart = VRA:FormatLocationLabel(item.subzone, item.zone or d.zoneName, item.x, item.y)
                         local locStr = item.vendorName and (" (" .. tostring(item.vendorName) .. " — " .. locPart .. ")") or (" (" .. locPart .. ")")
-                        GameTooltip:AddLine(string.format("  %s%s%s%s%s%s%s", srcTag, tostring(item.name or "?"), bookPart, bopPart, skillPart, repPart, locStr), 1, 0.95, 0.75)
+                        GameTooltip:AddLine(string.format("  %s%s%s%s%s%s%s%s", srcTag, tostring(item.name or "?"), bookPart, bopPart, limPart, skillPart, repPart, locStr), 1, 0.95, 0.75)
                     end
                 end
                 if #d.unlearnedList > 10 then
@@ -4379,9 +4403,11 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     local effRepNote = rec.repNote or (catMeta and catMeta.repNote) or (catVendor and catVendor.repNote) or vData.repNote or nil
                     local effCurrency = rec.currency or (catVendor and catVendor.currency) or vData.currency or nil
                     local effBoP = (rec.bop == true) or (rec.bop ~= false and catMeta and catMeta.bop == true) or false
+                    local effLimitedStock = (rec.limitedStock == true) or (catMeta and catMeta.limitedStock == true) or false
                     local effIsBook = (rec.isBook == true) or (catMeta and catMeta.isBook == true) or false
                     local effUnlockCap = tonumber(rec.unlockCap) or (catMeta and tonumber(catMeta.unlockCap)) or nil
                     if effBoP then zObj.hasBoP = true end
+                    if effLimitedStock then zObj.hasLimitedStock = true end
                     local dedupKey = (effItemID and (tostring(effItemID) .. "::" .. npcLow)) or (rKey .. "::" .. npcLow)
                     local existing = zObj.recipes[dedupKey] or zObj.recipes[rKey]
                     if not existing then
@@ -4394,6 +4420,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                             prof = effProf,
                             reqSkill = effReqSkill,
                             bop = effBoP,
+                            limitedStock = effLimitedStock,
                             isBook = effIsBook,
                             unlockCap = effUnlockCap,
                             faction = effFaction,
@@ -4412,6 +4439,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     else
                         if isSighted then existing.sighted = true end
                         if effBoP then existing.bop = true end
+                        if effLimitedStock then existing.limitedStock = true end
                         if effIsBook then existing.isBook = true end
                         if effUnlockCap and not existing.unlockCap then existing.unlockCap = effUnlockCap end
                         if effItemID and not existing.itemID then existing.itemID = effItemID end
@@ -5699,6 +5727,18 @@ function VRA:RefreshRecipeMatrix()
                             end
                         end
                     end
+                    if z.hasLimitedStock then
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("|cffff9933[Limited Stock]|r Limited Stock (may be bought out — restocks on timer):", 1.0, 0.72, 0.25)
+                        local shownLim = 0
+                        for _, rk in ipairs(z.recipeOrder or {}) do
+                            local rItem = z.recipes and z.recipes[rk]
+                            if type(rItem) == "table" and rItem.limitedStock == true and shownLim < 6 then
+                                shownLim = shownLim + 1
+                                GameTooltip:AddLine("  |cffff9933[Limited Stock]|r " .. tostring(rItem.name) .. (rItem.prof and (" (" .. tostring(rItem.prof) .. ")") or ""), 1.0, 0.88, 0.65)
+                            end
+                        end
+                    end
                     GameTooltip:AddLine(" ")
                     GameTooltip:AddLine("Click to pin vendor in Trainer Locator (visual guidance).", 0.25, 0.95, 0.45)
                     GameTooltip:Show()
@@ -5749,15 +5789,16 @@ function VRA:RefreshRecipeMatrix()
             local sightBadge = zObj.hasSighted and " |cff00ff00[Sighted]|r" or ""
             local wdBadge = zObj.isWorldDrop and "|cffa335ee[World Drop]|r " or ""
             local bopHubBadge = zObj.hasBoP and " |cffff4444[BoP]|r" or ""
+            local limHubBadge = zObj.hasLimitedStock and " |cffff9933[Limited Stock]|r" or ""
             local bookHubBadge = ((tonumber(zObj.bookCount) or 0) > 0) and string.format(" |cff33dddd[%d Book%s]|r", zObj.bookCount, zObj.bookCount == 1 and "" or "s") or ""
             local locHead = zObj.isWorldDrop and (zObj.zone or "Azeroth") or (zObj.displayLocation or zObj.zone or "Unknown Zone")
             local pv = zObj.primaryVendor
             local coordTag = (pv and pv.x and pv.y) and string.format("(%.1f, %.1f) • ", tonumber(pv.x) or 0, tonumber(pv.y) or 0) or ""
             row.zTxt:SetText(wdBadge .. "|cffffd100" .. tostring(locHead) .. "|r" .. sightBadge)
             if zObj.isWorldDrop then
-                row.vTxt:SetText(string.format("|cffaaaaaa%d drop recipe(s) • %s|r%s%s", #zObj.recipeOrder, tostring(zObj.farmingSummary or zObj.zone or "Farming Zone"), bookHubBadge, bopHubBadge))
+                row.vTxt:SetText(string.format("|cffaaaaaa%d drop recipe(s) • %s|r%s%s%s", #zObj.recipeOrder, tostring(zObj.farmingSummary or zObj.zone or "Farming Zone"), bookHubBadge, bopHubBadge, limHubBadge))
             else
-                row.vTxt:SetText(string.format("|cffaaaaaa%s%d vendor(s) • %d item(s)|r%s%s", coordTag, zObj.vendorCount or 0, #zObj.recipeOrder, bookHubBadge, bopHubBadge))
+                row.vTxt:SetText(string.format("|cffaaaaaa%s%d vendor(s) • %d item(s)|r%s%s%s", coordTag, zObj.vendorCount or 0, #zObj.recipeOrder, bookHubBadge, bopHubBadge, limHubBadge))
             end
 
             for col = 1, 4 do

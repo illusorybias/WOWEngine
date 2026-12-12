@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.61.7 (2026-12-12 — ERR-062 Yonada / Pattern: Azure Silk Cloak Vendor Fix & Limited Stock Popup Badge)
+
+- **Corrected `Pattern: Azure Silk Cloak` & `Yonada` Vendor Catalog (`ERR-062` — `VendorRecipeAlert.lua`)**:
+  - Removed erroneous `Pattern: Azure Silk Cloak` (`itemID 7089`) from **Yonada** (`npcID 5944`, Camp Taurajo, The Barrens `45.0, 59.2`) and replaced it with her verified WoW: Forever (`1.60.1`) Tailoring patterns: **Pattern: Blue Overalls** (`6274`) and **Pattern: Red Woolen Bag** (`5772`).
+  - Added both verified Horde & Alliance vendors for **Pattern: Azure Silk Cloak** (`7089`, Tailoring `140`, BoP, Limited Stock): **Jun'ha** (`npcID 6574`, Arathi Highlands — Hammerfall `72.7, 36.5` [Horde]) and **Brienna Starglow** (`npcID 6576`, Feralas — Thalanaar `89.0, 46.0` [Alliance]).
+  - Bumped `VRA.CATALOG_REVISION` to `24` to auto-purge stale `Yonada` / `7089` sightings on `/reload`.
+- **Per-Recipe `[Limited Stock]` Badge on Small Vendor Alert Popup & Recipe Matrix (`VendorRecipeAlert.lua`)**:
+  - Added per-recipe `limitedStock = true` support across verified limited-stock patterns/plans/formulas (`7089`, `6274`, `5772`, `11039`, `7613`, `12164`, `3868`, `6068`), displaying a crisp amber **`[Limited Stock]`** badge and `"Limited Stock (may be bought out)"` note right on the small Vendor Recipe Alert popup and Recipe Matrix tooltips/rows (distinct from vendor-level `limitedSupply`).
+- **Version & Parity Alignment (`WOWEngine.toc`, `Core.lua`, `README.md`)**:
+  - Bumped to **`1.61.7`** preserving byte-identical 5/5 parity with **`Snuggies v1.0.11`** and **`ForeverWaves v1.0.2`**.
+
 ## 1.61.6 (2026-12-12 — Embedded Snuggies v1.0.11 Parity & FU-095 Mutually-Exclusive Arrow / Main Window UX)
 
 - **Embedded `Snuggies v1.0.11` Full Stable (100% Byte-Identical 3-File Parity — `FU-095`)**:
