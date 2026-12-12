@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.61.1 (2026-12-12 — ERR-060 / FU-091 Cross-Continent Sleeping Bag Transit Arrow & Modular Extraction)
+
+- **Cross-Continent Fastest-Route Transit Router (`ERR-060` / `FU-091` — `SleepingBagTracker.lua`)**:
+  - Fixed the Cozy Sleeping Bag directional arrow freezing straight up whenever the active quest step is on the opposite continent (Kalimdor ↔ Eastern Kingdoms).
+  - Implemented `ResolveCrossContinentLeg()` using verified WoW: Forever (`1.60.1`) faction-legal transit routes: Horde Zeppelins (**Orgrimmar West Platform ↔ Undercity**, **Orgrimmar East Platform ↔ Grom'gol**), Neutral Boat (**Ratchet ↔ Booty Bay**), Alliance Boats (**Menethil Harbor North Pier ↔ Auberdine**, **Menethil Harbor South Pier ↔ Theramore Isle**), plus the **Teldrassil / Darnassus → Rut'theran Village** island connector.
+  - Evaluates exact world-yard travel distance `dist(player -> originDock) + dist(destDock -> finalQuestTarget)` (with per-session coordinate caching) and keeps the built-in directional arrow live and rotating toward the fastest boarding dock/tower with clear instructions (e.g., `Take Boat: Ratchet -> Booty Bay (~410 yds) -> then Westfall` or `Take Zep (West): Orgrimmar -> Undercity -> then Loch Modan`).
+  - Updated **Pin / Track** (`TomTom` + native map waypoint) to pin the active boarding dock/tower when cross-continent and automatically flip both the arrow and active waypoint straight to the final quest objective on `ZONE_CHANGED_NEW_AREA` / `PLAYER_ENTERING_WORLD` arrival, with safe `GetPlayerFacing() == nil` guards inside instances.
+- **Universal `_G.WOWEngineModules` Registry & Standalone-Ready `SleepingBagTracker.lua` (`Core.lua`, `WaveTracker.lua`, `WOWEngine.toc`)**:
+  - Added `_G.WOWEngineModules` and `NS:RegisterSuiteModule()` in `Core.lua` to establish a unified zero-conflict standalone ↔ WOWEngine bridge contract alongside `_G.SnuggiesLoaded`.
+  - Extracted the Lv 14+ Cozy Sleeping Bag Quest Tracker (`1,354` lines) out of `WaveTracker.lua` into modular, standalone-ready **`SleepingBagTracker.lua`** with single-instance ownership detection, full backwards-compatible `/he sleep` & `WaveTracker` wrappers, `HIGH` strata + `SetToplevel(true)` (`0` `DIALOG` frames), and dual IllusoryBias / Standard WoW themes.
+- **Version & Parity Alignment (`WOWEngine.toc`, `Core.lua`, `README.md`)**:
+  - Bumped addon version to **`1.61.1`** (`## Interface: 16001`) while preserving byte-identical embedded **`Snuggies v1.0.7`** parity.
+
 ## 1.61.0 (2026-12-12 — Wave Planner 2.0: Optimizer, Groups x Waves x Phases, Gantt Chart & Auto-HUD)
 
 - **Wave Planner 2.0 Engine & Simplified 3-Step Plan Builder Wizard (`FU-090` — `WavePlannerEngine.lua`, `Core.lua`, `RosterScanner.lua`, `PlanBuilder.lua`)**:

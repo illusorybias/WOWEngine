@@ -5,11 +5,39 @@ _G.WOWEngine = NS
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.61.0"
-NS.PACKAGER_VERSION = "1.61.0"
+NS.FALLBACK_VERSION = "1.61.1"
+NS.PACKAGER_VERSION = "1.61.1"
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
+
+-- Universal zero-conflict standalone <-> WOWEngine module registry (backwards-compatible with _G.SnuggiesLoaded)
+_G.WOWEngineModules = _G.WOWEngineModules or {}
+
+function NS:RegisterSuiteModule(id, descriptor)
+    if type(id) ~= "string" or id == "" then return nil end
+    _G.WOWEngineModules = _G.WOWEngineModules or {}
+    local existing = _G.WOWEngineModules[id]
+    if type(existing) == "table" and existing.standalone and type(existing.attachWOWEngine) == "function" then
+        pcall(existing.attachWOWEngine, NS)
+        NS.Modules[id] = existing.api or existing
+        return existing
+    end
+    local entry = type(descriptor) == "table" and descriptor or { api = descriptor }
+    entry.id = id
+    entry.version = entry.version or NS.Version
+    entry.owner = entry.owner or (entry.standalone and "standalone" or "WOWEngine")
+    _G.WOWEngineModules[id] = entry
+    NS.Modules[id] = entry.api or entry
+    return entry
+end
+
+function NS:GetSuiteModule(id)
+    if type(_G.WOWEngineModules) == "table" and _G.WOWEngineModules[id] then
+        return _G.WOWEngineModules[id]
+    end
+    return NS.Modules and NS.Modules[id] or nil
+end
 
 -- Clean 6-row core routing categories (matches the simple v1.3.5 layout)
 NS.CATEGORIES = {
