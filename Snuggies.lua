@@ -40,6 +40,7 @@ local type = type
 local tostring = tostring
 local tonumber = tonumber
 local pcall = pcall
+local select = select
 local math_floor = math.floor
 local math_ceil = math.ceil
 local math_max = math.max
@@ -47,6 +48,7 @@ local math_min = math.min
 local math_abs = math.abs
 local math_random = math.random
 local str_lower = string.lower
+local str_upper = string.upper
 local str_find = string.find
 local str_gmatch = string.gmatch
 local str_gsub = string.gsub
@@ -54,6 +56,7 @@ local str_format = string.format
 local str_sub = string.sub
 local tinsert = table.insert
 local tsort = table.sort
+local tconcat = table.concat
 local wipe = wipe or function(t)
     for k in pairs(t) do t[k] = nil end
     return t
@@ -68,7 +71,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.8"
+S.VERSION = "1.0.9"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -114,6 +117,10 @@ S._refreshCampDone = false
 S._refreshCampStartRem = 0
 S._refreshCampTimers = {}
 S._refreshCampGen = 0
+S._genChCached = false
+S._genChId = nil
+S._genChName = nil
+S._lastBagCdEvent = 0
 S._askShuffleBag = nil
 S._askShuffleIdx = 0
 S._lastAskIdx = 0
@@ -223,7 +230,7 @@ end
 
 local function NormalizeChatChannel(val, defaultVal)
     if type(val) == "string" then
-        local up = string.upper(val:gsub("^%s+", ""):gsub("%s+$", ""))
+        local up = str_upper(val:gsub("^%s+", ""):gsub("%s+$", ""))
         if up == "PARTY" or up == "P" or up == "/P" or up == "GROUP" then
             return "PARTY"
         elseif up == "GENERAL" or up == "GEN" or up == "ZONE" or up == "1" or up == "/1" or up == "CHANNEL" then
@@ -235,61 +242,82 @@ local function NormalizeChatChannel(val, defaultVal)
     return defaultVal or "SAY"
 end
 
-function S:GetGeneralChannelInfo()
+-- Zero-table varargs scanner for GetChannelList() (eliminates closure + table churn)
+local function FindGeneralInChannelList(generalPrefix, ...)
+    local n = select("#", ...)
+    local i = 1
+    while i <= n do
+        local chId, chName, third = select(i, ...)
+        local step = 2
+        local isDisabled = false
+        if type(third) == "boolean" then
+            isDisabled = third
+            step = 3
+        end
+        if type(chId) == "number" and chId > 0 and type(chName) == "string" and chName ~= "" and (not isDisabled) then
+            local low = str_lower(chName)
+            if low == generalPrefix
+                or low == "general"
+                or str_sub(low, 1, #generalPrefix + 3) == (generalPrefix .. " - ")
+                or str_sub(low, 1, 10) == "general - "
+                or str_sub(low, 1, #generalPrefix + 1) == (generalPrefix .. " ")
+                or str_sub(low, 1, 8) == "general "
+            then
+                return chId, chName
+            end
+        end
+        i = i + step
+    end
+    return nil, nil
+end
+
+function S:InvalidateGeneralChannelCache()
+    self._genChCached = false
+    self._genChId = nil
+    self._genChName = nil
+end
+
+function S:GetGeneralChannelInfo(forceRefresh)
+    if (not forceRefresh) and self._genChCached then
+        return self._genChId, self._genChName
+    end
     local generalPrefix = str_lower(tostring(_G.GENERAL or "General"))
+    local foundId, foundName = nil, nil
     if type(GetChannelList) == "function" then
-        local ok, raw = pcall(function()
-            return { GetChannelList() }
+        local ok, idVal, nameVal = pcall(function()
+            return FindGeneralInChannelList(generalPrefix, GetChannelList())
         end)
-        if ok and type(raw) == "table" and #raw >= 2 then
-            local i = 1
-            local n = #raw
-            while i <= n do
-                local chId = raw[i]
-                local chName = raw[i + 1]
-                local step = 2
-                local isDisabled = false
-                if type(raw[i + 2]) == "boolean" then
-                    isDisabled = raw[i + 2]
-                    step = 3
-                end
-                if type(chId) == "number" and chId > 0 and type(chName) == "string" and chName ~= "" and (not isDisabled) then
+        if ok and type(idVal) == "number" and idVal > 0 then
+            foundId, foundName = idVal, nameVal
+        end
+    end
+
+    if (not foundId) and type(GetChannelName) == "function" then
+        local okGen, genId, genName = pcall(GetChannelName, _G.GENERAL or "General")
+        if okGen and type(genId) == "number" and genId > 0 then
+            foundId = genId
+            foundName = (type(genName) == "string" and genName ~= "") and genName or "General"
+        else
+            for idx = 1, 10 do
+                local okIdx, chId, chName = pcall(GetChannelName, idx)
+                if okIdx and type(chId) == "number" and chId > 0 and type(chName) == "string" and chName ~= "" then
                     local low = str_lower(chName)
                     if low == generalPrefix
                         or low == "general"
                         or str_sub(low, 1, #generalPrefix + 3) == (generalPrefix .. " - ")
                         or str_sub(low, 1, 10) == "general - "
-                        or str_sub(low, 1, #generalPrefix + 1) == (generalPrefix .. " ")
-                        or str_sub(low, 1, 8) == "general "
                     then
-                        return chId, chName
+                        foundId, foundName = chId, chName
+                        break
                     end
                 end
-                i = i + step
             end
         end
     end
-
-    if type(GetChannelName) == "function" then
-        local okGen, genId, genName = pcall(GetChannelName, _G.GENERAL or "General")
-        if okGen and type(genId) == "number" and genId > 0 then
-            return genId, (type(genName) == "string" and genName ~= "") and genName or "General"
-        end
-        for idx = 1, 10 do
-            local okIdx, chId, chName = pcall(GetChannelName, idx)
-            if okIdx and type(chId) == "number" and chId > 0 and type(chName) == "string" and chName ~= "" then
-                local low = str_lower(chName)
-                if low == generalPrefix
-                    or low == "general"
-                    or str_sub(low, 1, #generalPrefix + 3) == (generalPrefix .. " - ")
-                    or str_sub(low, 1, 10) == "general - "
-                then
-                    return chId, chName
-                end
-            end
-        end
-    end
-    return nil, nil
+    self._genChCached = true
+    self._genChId = foundId
+    self._genChName = foundName
+    return foundId, foundName
 end
 
 function S:GetPointsChatChannel()
@@ -561,7 +589,7 @@ function S:BuildSmartBuffSuffix(buffInfo)
     end
 
     local openSlots = tonumber(buffInfo.openSlots) or 0
-    local detStr = (#detected > 0) and table.concat(detected, " + ") or nil
+    local detStr = (#detected > 0) and tconcat(detected, " + ") or nil
 
     if #missing == 0 then
         return "Full cozy combo active (" .. (detStr or "Campfire + Sleeping Bag + Tent") .. ")!"
@@ -876,7 +904,7 @@ function S:AttachWOWEngine(weNS)
             self._themeListener = function()
                 S:RefreshAllThemes()
             end
-            table.insert(weNS.Theme.listeners, self._themeListener)
+            tinsert(weNS.Theme.listeners, self._themeListener)
         end
     end
     self:RefreshAllThemes()
@@ -1121,7 +1149,7 @@ function S:GetSleepingBagItemSpell()
         if ok then sName, sID = n, id end
     end
     if type(sName) == "string" and sName ~= "" then
-        self._cachedBagSpellName = string.lower(sName)
+        self._cachedBagSpellName = str_lower(sName)
     end
     if type(sID) == "number" and sID > 0 then
         self._cachedBagSpellID = sID
@@ -1137,7 +1165,7 @@ function S:IsSleepingBagCastSpell(spellID, spellName)
     if spellID and cachedID and spellID == cachedID then
         return true
     end
-    local low = string.lower(spellName or "")
+    local low = str_lower(spellName or "")
     if low ~= "" then
         if cachedName and cachedName ~= "" and low == cachedName then
             return true
@@ -1170,7 +1198,7 @@ function S:CheckSleepingBagCooldown()
     end
     local now = (GetTime and GetTime()) or 0
     -- Only trigger when the Cozy Sleeping Bag cooldown JUST started (within last 3 seconds)
-    if math.abs(start - (self._lastBagCooldownStart or 0)) > 1 and (now - start) >= -0.5 and (now - start) <= 3 then
+    if math_abs(start - (self._lastBagCooldownStart or 0)) > 1 and (now - start) >= -0.5 and (now - start) <= 3 then
         self._lastBagCooldownStart = start
         self:OnSleepingBagPlaced()
     end
@@ -1318,7 +1346,7 @@ function S:CheckCampPvPMismatch(forcePrint)
     end
 
     local nowTs = time()
-    local sig = (pvpDesired and "1" or "0") .. "|" .. (playerPvP and "1" or "0") .. "|" .. table.concat(mismatched, ",")
+    local sig = (pvpDesired and "1" or "0") .. "|" .. (playerPvP and "1" or "0") .. "|" .. tconcat(mismatched, ",")
     if (not forcePrint) and self._lastPvPWarnSig == sig and (nowTs - (self._lastPvPWarnAt or 0)) < self.PVP_WARN_COOLDOWN then
         return true
     end
@@ -1328,7 +1356,7 @@ function S:CheckCampPvPMismatch(forcePrint)
     if #mismatched > 0 then
         self:Print(str_format(
             "|cffff5555PvP flag mismatch|r with %s (You: %s | PvP Toggle: %s)! Set Player vs. Player back to |cff00ff00Disabled|r (the default setting -- even on PvP servers!) via portrait right-click or |cfff5a623/pvp|r so everyone can share the Cozy Sleeping Bag.",
-            table.concat(mismatched, ", "),
+            tconcat(mismatched, ", "),
             playerPvP and "Flagged" or "Unflagged",
             pvpDesired and "Enabled" or "Disabled"
         ))
@@ -1379,7 +1407,7 @@ function S:GetAuraTooltipText(unit, index, auraInstanceID)
                 end
             end
             if #parts > 0 then
-                return str_lower(table.concat(parts, " "))
+                return str_lower(tconcat(parts, " "))
             end
         end
     end
@@ -1412,7 +1440,7 @@ function S:GetAuraTooltipText(unit, index, auraInstanceID)
         end
     end
     if #parts > 0 then
-        return str_lower(table.concat(parts, " "))
+        return str_lower(tconcat(parts, " "))
     end
     return ""
 end
@@ -1679,7 +1707,7 @@ function S:BroadcastSelfStats(whisperTarget)
     local faction = GetPlayerFaction()
     if faction ~= "Horde" and faction ~= "Alliance" then return end
     local entry = self:GetOrCreateLeaderEntry(faction, playerKey, displayName, realm)
-    local payload = string.format(
+    local payload = str_format(
         "STAT|%s|%s|%s|%d|%d|%d|%d",
         faction,
         displayName,
@@ -1709,7 +1737,7 @@ end
 
 function S:BroadcastClaim(targetShort)
     local db = self:EnsureDB()
-    local payload = "CLAIM|" .. string.lower(targetShort or "")
+    local payload = "CLAIM|" .. str_lower(targetShort or "")
     if IsInGroup and IsInGroup() then
         self:SendAddonMsg(payload, (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
     end
@@ -1737,17 +1765,17 @@ function S:HandleAddonMessage(prefix, message, channel, sender)
         if (faction == "Horde" or faction == "Alliance") and dispName and dispName ~= "" then
             local key = dispName .. "-" .. realm
             local entry = self:GetOrCreateLeaderEntry(faction, key, dispName, realm)
-            entry.hosted = math.max(tonumber(entry.hosted) or 0, tonumber(d) or 0)
-            entry.invitesSent = math.max(tonumber(entry.invitesSent) or 0, tonumber(e) or 0)
-            entry.redirects = math.max(tonumber(entry.redirects) or 0, tonumber(f) or 0)
-            entry.buffRefreshes = math.max(tonumber(entry.buffRefreshes) or 0, tonumber(g) or 0)
+            entry.hosted = math_max(tonumber(entry.hosted) or 0, tonumber(d) or 0)
+            entry.invitesSent = math_max(tonumber(entry.invitesSent) or 0, tonumber(e) or 0)
+            entry.redirects = math_max(tonumber(entry.redirects) or 0, tonumber(f) or 0)
+            entry.buffRefreshes = math_max(tonumber(entry.buffRefreshes) or 0, tonumber(g) or 0)
             entry.lastSeen = time()
             if self.mainFrame and self.mainFrame:IsShown() then
                 self:RefreshMainUI()
             end
         end
     elseif kind == "CLAIM" and a and a ~= "" then
-        self.claimedRequests[string.lower(a)] = time() + self.CLAIM_WINDOW
+        self.claimedRequests[str_lower(a)] = time() + self.CLAIM_WINDOW
     elseif kind == "SUGGEST" and a and a ~= "" then
         local targetFull = a
         local targetShort = (b and b ~= "") and b or StripRealm(targetFull)
@@ -1759,7 +1787,7 @@ function S:HandleAddonMessage(prefix, message, channel, sender)
                 self:ShowToast(
                     "|cff00ff00Snuggies Invite Suggested!|r",
                     suggesterShort .. " suggested inviting " .. targetShort .. " for Snuggies!",
-                    "Invite " .. string.sub(targetShort, 1, 16),
+                    "Invite " .. str_sub(targetShort, 1, 16),
                     function()
                         S:InvitePlayerForSnuggies(targetFull, targetShort, true)
                     end,
@@ -1780,7 +1808,7 @@ function S:GetSortedLeaders(scope)
         for _, entry in pairs(bucket) do
             if type(entry) == "table" then
                 local score = (tonumber(entry.hosted) or 0) + (tonumber(entry.invitesSent) or 0)
-                table.insert(list, {
+                tinsert(list, {
                     name = entry.name or StripRealm(entry.key or "?"),
                     realm = entry.realm or "Forever",
                     faction = fac,
@@ -1804,7 +1832,7 @@ function S:GetSortedLeaders(scope)
         addBucket(db.leaderboard.Alliance, "Alliance")
     end
 
-    table.sort(list, function(x, y)
+    tsort(list, function(x, y)
         if x.score ~= y.score then return x.score > y.score end
         if x.hosted ~= y.hosted then return x.hosted > y.hosted end
         return tostring(x.name) < tostring(y.name)
@@ -1857,8 +1885,8 @@ function S:EnsureToastFrame()
         selfFrame:StopMovingOrSizing()
         local p, _, _, x, y = selfFrame:GetPoint(1)
         db.toastPos.point = p or "TOP"
-        db.toastPos.x = math.floor((x or 0) + 0.5)
-        db.toastPos.y = math.floor((y or -245) + 0.5)
+        db.toastPos.x = math_floor((x or 0) + 0.5)
+        db.toastPos.y = math_floor((y or -245) + 0.5)
         db.toastPosCustom = true
     end)
     self:PositionToastFrame(f)
@@ -3314,13 +3342,13 @@ function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
     if manualClick then
         if self:IsAutoPaused() or not self:HasOpenPartySlot() then return end
     end
-    local claimExp = self.claimedRequests[string.lower(senderShort)] or 0
+    local claimExp = self.claimedRequests[str_lower(senderShort)] or 0
     if not manualClick and time() < claimExp then
         return
     end
 
-    self.claimedRequests[string.lower(senderShort)] = time() + self.CLAIM_WINDOW
-    self.recentInvited[string.lower(senderShort)] = time()
+    self.claimedRequests[str_lower(senderShort)] = time() + self.CLAIM_WINDOW
+    self.recentInvited[str_lower(senderShort)] = time()
     self.hostedCurrentGroup = true
     self:BroadcastClaim(senderShort)
 
@@ -3412,7 +3440,7 @@ function S:HandleChatMessage(event, msg, sender)
         if action == "INVITE" then
             -- Avoid re-inviting the same player within 20 seconds
             if (time() - (self.recentInvited[lowSender] or 0)) < 20 then return end
-            local jitter = 0.25 + (math.random() * 0.85)
+            local jitter = 0.25 + (math_random() * 0.85)
             if C_Timer and C_Timer.After then
                 C_Timer.After(jitter, function()
                     S:InvitePlayerForSnuggies(sender, senderShort)
@@ -3465,7 +3493,7 @@ function S:HandleChatMessage(event, msg, sender)
             self:ShowToast(
                 "|cff00ff00Snuggies Seeker Nearby!|r",
                 senderShort .. " is asking for Snuggies/camp buff! Click below to invite them to your camp.",
-                "Invite " .. string.sub(senderShort, 1, 16),
+                "Invite " .. str_sub(senderShort, 1, 16),
                 function()
                     S:InvitePlayerForSnuggies(sender, senderShort, true)
                 end,
@@ -3479,7 +3507,7 @@ function S:HandleChatMessage(event, msg, sender)
             self:ShowToast(
                 "|cfff5a623Ask Leader to Invite|r",
                 senderShort .. " is looking for a cozy Snuggies invite! Ask " .. leaderDisp .. " in /p (or /w) to invite them?",
-                "Ask Leader to Invite " .. string.sub(senderShort, 1, 12),
+                "Ask Leader to Invite " .. str_sub(senderShort, 1, 12),
                 function()
                     S:SuggestInviteToLeader(sender, senderShort, false)
                 end,
@@ -4031,7 +4059,7 @@ function S:CreateMainFrame()
 
         local hrLbl = graphPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         hrLbl:SetPoint("TOP", track, "BOTTOM", 0, -4)
-        hrLbl:SetText(string.format("%02dh", (bIdx - 1) * 2))
+        hrLbl:SetText(str_format("%02dh", (bIdx - 1) * 2))
 
         graphPanel.bars[bIdx] = { track = track, fill = fill, val = valLbl, hr = hrLbl, maxH = barMaxH - 4 }
     end
@@ -4215,7 +4243,7 @@ function S:RefreshMainUI(force)
         if paused then
             hostStr = "|cffffaa00PAUSED (" .. tostring(pauseReason) .. ")|r"
         elseif time() <= (self.bagDownUntil or 0) then
-            hostStr = "|cff00ff00HOSTING (Bag Down " .. math.max(1, math.ceil((self.bagDownUntil - time()) / 60)) .. "m)|r"
+            hostStr = "|cff00ff00HOSTING (Bag Down " .. math_max(1, math_ceil((self.bagDownUntil - time()) / 60)) .. "m)|r"
         elseif self:HasSleepingBagInBags() then
             hostStr = "|cff00ff00READY (Bag Owned)|r"
         else
@@ -4228,12 +4256,12 @@ function S:RefreshMainUI(force)
     local tentStr
     if buffInfo and buffInfo.hasTent then
         tentStr = (buffInfo.tentXPPercent and buffInfo.tentXPPercent > 0)
-            and string.format("|cff00ff00+%d%% XP|r", buffInfo.tentXPPercent)
+            and str_format("|cff00ff00+%d%% XP|r", buffInfo.tentXPPercent)
             or "|cff00ff00Active|r"
     else
         tentStr = "|cffaaaaaaNone|r"
     end
-    local buffStr = (stacks > 0) and string.format("|cff10b981%d/3 (%dm)|r", stacks, math.floor((rem or 0) / 60)) or "|cffff5555None|r"
+    local buffStr = (stacks > 0) and str_format("|cff10b981%d/3 (%dm)|r", stacks, math_floor((rem or 0) / 60)) or "|cffff5555None|r"
     local pvpSuffix = ""
     local pvpHasIssue = self:GetCampPvPMismatchInfo()
     if pvpHasIssue then
@@ -4269,11 +4297,11 @@ function S:RefreshMainUI(force)
                 row.bg:SetColorTexture(col[1], col[2], col[3], col[4])
                 local facCol = (item.faction == "Horde") and "|cffff4444Horde|r" or "|cff4499ffAlliance|r"
                 local rankStr = (i == 1 and item.score > 0) and ("|cfff5a623[CROWN] " .. self:GetRankTitle(item.score) .. "|r") or self:GetRankTitle(item.score)
-                row.text:SetText(string.format(
+                row.text:SetText(str_format(
                     "%s%-2d|r  %-22s  %-17s  %-26s  %4d     %4d     %4d",
                     (i == 1) and "|cfff5a623" or "|cffffffff",
                     i,
-                    string.sub(item.name, 1, 22),
+                    str_sub(item.name, 1, 22),
                     facCol,
                     rankStr,
                     item.hosted,
@@ -4297,7 +4325,7 @@ function S:RefreshMainUI(force)
         local topHorde = (hordeList[1] and hordeList[1].name) or "None yet"
         local topAlly = (allyList[1] and allyList[1].name) or "None yet"
 
-        f.graphPanel.kpiText:SetText(string.format(
+        f.graphPanel.kpiText:SetText(str_format(
             "Hosted: %s%d|r  |  Invites: %s%d|r  |  Redirects: %s%d|r  |  Refreshes: %s%d|r  |  Horde #1: |cffff4444%s|r  |  Alliance #1: |cff4499ff%s|r",
             spec.accentHex, t.hosted or 0,
             spec.accentHex, t.invitesSent or 0,
@@ -4307,9 +4335,9 @@ function S:RefreshMainUI(force)
         ))
 
         local hordeFrac = (totalSum > 0) and (hordeSum / totalSum) or 0.5
-        local barW = math.max(8, math.min(564, math.floor(572 * hordeFrac)))
+        local barW = math_max(8, math_min(564, math_floor(572 * hordeFrac)))
         f.graphPanel.facHordeBar:SetWidth(barW)
-        f.graphPanel.facPctText:SetText(string.format("Horde %d (%.0f%%)  vs  Alliance %d (%.0f%%)", hordeSum, hordeFrac * 100, allySum, (1 - hordeFrac) * 100))
+        f.graphPanel.facPctText:SetText(str_format("Horde %d (%.0f%%)  vs  Alliance %d (%.0f%%)", hordeSum, hordeFrac * 100, allySum, (1 - hordeFrac) * 100))
 
         local bucketVals = {}
         local maxVal = 1
@@ -4323,7 +4351,7 @@ function S:RefreshMainUI(force)
         for bIdx = 1, 12 do
             local bar = f.graphPanel.bars[bIdx]
             local v = bucketVals[bIdx]
-            local h = (v > 0) and math.max(6, math.floor((v / maxVal) * bar.maxH)) or 3
+            local h = (v > 0) and math_max(6, math_floor((v / maxVal) * bar.maxH)) or 3
             bar.fill:SetHeight(h)
             bar.val:SetText(tostring(v))
         end
@@ -4405,7 +4433,7 @@ end
 
 function S:HandleSlash(msg)
     local raw = Trim(msg or "")
-    local cmd = string.lower(raw)
+    local cmd = str_lower(raw)
     if cmd == "" or cmd == "ui" or cmd == "show" or cmd == "leaderboard" or cmd == "graph" then
         if cmd == "graph" then self.activeTab = "Graph" end
         self:ToggleMainUI()
@@ -4482,15 +4510,15 @@ function S:HandleSlash(msg)
         local tentLabel = "No"
         if buffInfo and buffInfo.hasTent then
             tentLabel = (buffInfo.tentXPPercent and buffInfo.tentXPPercent > 0)
-                and string.format("Yes (+%d%% XP)", buffInfo.tentXPPercent)
+                and str_format("Yes (+%d%% XP)", buffInfo.tentXPPercent)
                 or "Yes (Active)"
         end
-        self:Print(string.format(
+        self:Print(str_format(
             "Cozy Buffs | Campfire: %s | Tent: %s | Sleeping Bag: %d/3 (%dm, InBag=%s) | BonusXP: %s | Open Slots: %d",
             (buffInfo and buffInfo.hasCampfire) and "Yes" or "No",
             tentLabel,
             stacks,
-            math.floor((rem or 0) / 60),
+            math_floor((rem or 0) / 60),
             inBag and "Yes" or "No",
             hasBonusXP and "Yes" or "No",
             (buffInfo and buffInfo.openSlots) or 0
@@ -4513,13 +4541,13 @@ function S:HandleSlash(msg)
         local sayAct, sayTier, sayReason = self:ClassifySnuggiesChat(sample, "CHAT_MSG_SAY")
         local whAct, whTier, whReason = self:ClassifySnuggiesChat(sample, "CHAT_MSG_WHISPER")
         local actCol = (sayAct == "INVITE") and "|cff00ff00" or ((sayAct == "REDIRECT") and "|cffffd100" or "|cffaaaaaa")
-        local out = string.format(
+        local out = str_format(
             "Phrase Test \"%s\" -> /s: %s%s|r (%s / %s)",
             sample, actCol, sayAct, tostring(sayTier), tostring(sayReason)
         )
         if whAct ~= sayAct then
             local whCol = (whAct == "INVITE") and "|cff00ff00" or ((whAct == "REDIRECT") and "|cffffd100" or "|cffaaaaaa")
-            out = out .. string.format(" | /w: %s%s|r (%s / %s)", whCol, whAct, tostring(whTier), tostring(whReason))
+            out = out .. str_format(" | /w: %s%s|r (%s / %s)", whCol, whAct, tostring(whTier), tostring(whReason))
         end
         self:Print(out)
     elseif cmd == "theme" then
@@ -4616,10 +4644,10 @@ function S:HandleSlash(msg)
         local tentStr = "No"
         if buffInfo and buffInfo.hasTent then
             tentStr = (buffInfo.tentXPPercent and buffInfo.tentXPPercent > 0)
-                and string.format("Yes (+%d%% XP)", buffInfo.tentXPPercent)
+                and str_format("Yes (+%d%% XP)", buffInfo.tentXPPercent)
                 or "Yes"
         end
-        self:Print(string.format(
+        self:Print(str_format(
             "v%s | Host: %s (AutoMode: %s) | Chat: Points=%s Shouts=%s | AutoLeave(Guest): %s | RaidWarn: %s | Campfire: %s | Tent: %s | InBag: %s | BonusXP: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
             tostring(self.VERSION),
             db.settings.hostEnabled and "ON" or "OFF",
@@ -4633,7 +4661,7 @@ function S:HandleSlash(msg)
             inBag and "Yes" or "No",
             hasBonusXP and "Yes" or "No",
             stacks,
-            math.floor((rem or 0) / 60),
+            math_floor((rem or 0) / 60),
             (hTop and hTop.name) or "None",
             (aTop and aTop.name) or "None"
         ))
@@ -4667,13 +4695,38 @@ evFrame:RegisterEvent("CHAT_MSG_SAY")
 evFrame:RegisterEvent("CHAT_MSG_YELL")
 evFrame:RegisterEvent("CHAT_MSG_WHISPER")
 evFrame:RegisterEvent("CHAT_MSG_ADDON")
-evFrame:RegisterEvent("UNIT_AURA")
-evFrame:RegisterEvent("UNIT_FACTION")
-evFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+if type(evFrame.RegisterUnitEvent) == "function" then
+    -- P1 C++ Engine-Level Unit Filtering: zero Lua dispatch for non-player auras/casts in 40-man raids & cities!
+    evFrame:RegisterUnitEvent("UNIT_AURA", "player")
+    evFrame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+else
+    evFrame:RegisterEvent("UNIT_AURA")
+    evFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+end
 evFrame:RegisterEvent("BAG_UPDATE_COOLDOWN")
 evFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
 evFrame:RegisterEvent("CHANNEL_UI_UPDATE")
 evFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+
+-- Dedicated C++-filtered UNIT_FACTION listeners (RegisterUnitEvent supports up to 2 unit tokens per frame in WoW 1.60.1)
+local function OnPartyUnitFaction(_, _, unit)
+    if (S._inSnuggiesParty or time() <= (S.bagDownUntil or 0)) and not (InCombatLockdown and InCombatLockdown()) then
+        pcall(S.CheckCampPvPMismatch, S, false)
+    end
+    if S.mainFrame and S.mainFrame:IsShown() then
+        pcall(S.RefreshMainUI, S)
+    end
+end
+if type(evFrame.RegisterUnitEvent) == "function" then
+    local facUnits = { { "player", "party1" }, { "party2", "party3" }, { "party4" } }
+    for fi = 1, #facUnits do
+        local ff = CreateFrame("Frame")
+        ff:RegisterUnitEvent("UNIT_FACTION", facUnits[fi][1], facUnits[fi][2])
+        ff:SetScript("OnEvent", OnPartyUnitFaction)
+    end
+else
+    evFrame:RegisterEvent("UNIT_FACTION")
+end
 
 evFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
@@ -4767,8 +4820,9 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             end
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
-        -- Reset stack baseline on zoning/reload so aura hydration never triggers a false stack-gain joke
+        -- Reset stack baseline & invalidate General channel cache on zoning/reload
         S._stackBaselineInit = false
+        S:InvalidateGeneralChannelCache()
         if UnitIsDeadOrGhost then
             local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
             if okDead and isDead then
@@ -4788,6 +4842,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             S:HideRefreshToast()
         end
     elseif event == "CHANNEL_UI_UPDATE" or event == "ZONE_CHANGED_NEW_AREA" then
+        S:InvalidateGeneralChannelCache()
         if not (InCombatLockdown and InCombatLockdown()) then
             pcall(S.RefreshHubSecureButton, S, false)
             if S.mainFrame and S.mainFrame:IsShown() and S.activeTab == "Settings" then
@@ -4795,6 +4850,11 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             end
         end
     elseif event == "BAG_UPDATE_COOLDOWN" then
+        -- P2 Combat GCD Gate: skip mid-combat GCD bursts & throttle to 0.5s out of combat
+        if InCombatLockdown and InCombatLockdown() then return end
+        local nowCd = (GetTime and GetTime()) or 0
+        if (nowCd - (S._lastBagCdEvent or 0)) < 0.5 then return end
+        S._lastBagCdEvent = nowCd
         pcall(S.CheckSleepingBagCooldown, S)
         pcall(S.SyncAutoHostMode, S, false)
     elseif event == "GROUP_ROSTER_UPDATE" then

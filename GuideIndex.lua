@@ -117,11 +117,11 @@ local CORE_27_SPECS = {
     -- HUNTER
     { class = "HUNTER",  spec = "Beast Mastery", fileSlug = "Hunter_BeastMastery",   pveAlloc = "31/20/0", pvpAlloc = "31/20/0", role = "Ranged DPS", buildId = "bm_lvl",    slot = "H04", updated = "2026-12-02" },
     { class = "HUNTER",  spec = "Marksmanship",  fileSlug = "Hunter_Marksmanship",   pveAlloc = "2/31/18", pvpAlloc = "0/21/30", role = "Ranged DPS", buildId = "mm_pve",    slot = "H05", updated = "2026-12-02" },
-    { class = "HUNTER",  spec = "Survival",      fileSlug = "Hunter_Survival",       pveAlloc = "0/20/31", pvpAlloc = "0/21/30", role = "PvP",        buildId = "hunt_pvp",  slot = "H06", updated = "2026-12-02" },
+    { class = "HUNTER",  spec = "Survival",      fileSlug = "Hunter_Survival",       pveAlloc = "0/20/31", pvpAlloc = "0/21/30", role = "PvP",        buildId = "hunt_pvp",  slot = "H06", updated = "2026-12-12", notes = "Dec 12, 2026: S-Tier Phase 1 Raid DPS; Dec 8-11 hotfixes — Pet Hit scales from Ranged Hit (+25% Pet HP/Mend), Explosive Trap triggers Entrapment." },
     -- ROGUE
     { class = "ROGUE",   spec = "Assassination", fileSlug = "Rogue_Assassination",   pveAlloc = "31/20/0", pvpAlloc = "31/0/20", role = "Melee DPS",  buildId = "combat_lvl",slot = "H07", updated = "2026-12-02" },
     { class = "ROGUE",   spec = "Combat",        fileSlug = "Rogue_Combat",          pveAlloc = "16/35/0", pvpAlloc = "16/35/0", role = "Melee DPS",  buildId = "combat_lvl",slot = "H08", updated = "2026-12-02" },
-    { class = "ROGUE",   spec = "Subtlety",      fileSlug = "Rogue_Subtlety",        pveAlloc = "21/0/30", pvpAlloc = "21/0/30", role = "PvP",        buildId = "rogue_pvp", slot = "H09", updated = "2026-12-02" },
+    { class = "ROGUE",   spec = "Subtlety",      fileSlug = "Rogue_Subtlety",        pveAlloc = "21/0/30", pvpAlloc = "21/0/30", role = "PvP",        buildId = "rogue_pvp", slot = "H09", updated = "2026-12-12", notes = "Dec 12, 2026: S-Tier Phase 1 Raid DPS (Barrow Deeps / Hyjal Summit) + premier PvP utility." },
     -- PRIEST
     { class = "PRIEST",  spec = "Discipline",    fileSlug = "Priest_Discipline",     pveAlloc = "31/20/0", pvpAlloc = "31/0/20", role = "Healer",     buildId = "holy_pve",  slot = "H10", updated = "2026-12-02", notes = "Dec 2, 2026: Magician's Cord (Reals) Waist BiS; Shadow Focus Mana Burn hit; Chastise in Shadowform." },
     { class = "PRIEST",  spec = "Holy",          fileSlug = "Priest_Holy",           pveAlloc = "21/30/0", pvpAlloc = "21/30/0", role = "Healer",     buildId = "holy_pve",  slot = "H11", updated = "2026-12-02", notes = "Dec 2, 2026: Magician's Cord (Reals) option; Shadow Focus Mana Burn hit; Chastise in Shadowform." },
@@ -273,26 +273,26 @@ local NOVEMBER_2026_GUIDES = {
     {
         sourceKey = "WOWFOREVERMETA.IO",
         class = "DRUID",
-        spec = "Balance PvE (Nov 25 Hotfix)",
+        spec = "Balance PvE (Dec 2026)",
         fileSlug = "Druid_Balance_31-0-20_StarlightWrath",
         alloc = "31/0/20",
         role = "Caster DPS",
         buildId = "bal_pve",
         url = "https://wowforevermeta.io/",
-        updated = "2026-11-25",
-        notes = "Updated for Nov 25, 2026 Starlight Wrath hotfix (Balance Row 1 Starlight Wrath 5/5 + Moonkin Form).",
+        updated = "2026-12-12",
+        notes = "Updated Dec 2026 for live Forever 16001 Starlight Wrath / passive Eclipse / Moonkin Form Phase 1 raid meta.",
     },
     {
         sourceKey = "MOBALYTICS.GG",
         class = "DRUID",
-        spec = "Restoration PvE (Nov 25 Hotfix)",
+        spec = "Restoration PvE (Dec 2026)",
         fileSlug = "Druid_Restoration_11-0-40_StarlightWrath",
         alloc = "11/0/40",
         role = "Healer",
         buildId = "druid_resto_pve",
         url = "https://mobalytics.gg/wow",
-        updated = "2026-11-25",
-        notes = "Updated for Nov 25, 2026 Starlight Wrath hotfix (11 Balance Starlight Wrath/Genesis/Moonglow + 40 Restoration).",
+        updated = "2026-12-12",
+        notes = "Updated Dec 2026 for live Forever 16001 (11 Balance Starlight Wrath/Moon and Stars/Moonglow + 40 Restoration).",
     },
 
     -- Late-November 2026 Ms. Herman WoW: Forever Class Leveling & Lv 60 Guides (Nov 23-28, 2026)

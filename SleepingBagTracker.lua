@@ -9,6 +9,9 @@ local addonName, NS = ...
 
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
+local str_format, str_lower, str_find = string.format, string.lower, string.find
+local math_sqrt, math_atan2, math_abs, math_floor, math_max, math_min, math_pi = math.sqrt, math.atan2, math.abs, math.floor, math.max, math.min, math.pi
+local tinsert = table.insert
 
 -- ----------------------------------------------------------------------------
 -- 1. UNIVERSAL ZERO-CONFLICT STANDALONE <-> WOWENGINE BRIDGE GUARD
@@ -29,7 +32,7 @@ if type(existingMod) == "table" and type(existingMod.api) == "table" then
 end
 
 local SB = {}
-SB.VERSION = "1.61.2"
+SB.VERSION = "1.61.3"
 SB.standalone = not isWOWEngineHost
 SB.wowEngineNS = isWOWEngineHost and NS or nil
 
@@ -78,7 +81,7 @@ local function IsCurrentPlayerSafe(name)
     if C and type(C.IsCurrentPlayer) == "function" then return C.IsCurrentPlayer(name) end
     if not name then return true end
     local me = GetPlayerNameSafe()
-    return string.lower(tostring(name)) == string.lower(tostring(me))
+    return str_lower(tostring(name)) == str_lower(tostring(me))
 end
 
 local function SafeIsForbiddenFrame(fr)
@@ -254,10 +257,10 @@ local SB_ZONE_MAP_IDS = {
 
 local function ResolveZoneMapID(zoneName)
     if type(zoneName) ~= "string" or zoneName == "" then return nil end
-    local key = string.lower(TrimStr(zoneName))
+    local key = str_lower(TrimStr(zoneName))
     if SB_ZONE_MAP_IDS[key] then return SB_ZONE_MAP_IDS[key] end
     for k, id in pairs(SB_ZONE_MAP_IDS) do
-        if string.find(key, k, 1, true) or string.find(k, key, 1, true) then
+        if str_find(key, k, 1, true) or str_find(k, key, 1, true) then
             return id
         end
     end
@@ -464,7 +467,7 @@ local function ResolveWorldPos(mapID, pctX, pctY)
     if not (mapID and C_Map and type(C_Map.GetWorldPosFromMapPos) == "function" and type(CreateVector2D) == "function") then
         return nil, nil, nil
     end
-    local key = string.format("%d:%.2f:%.2f", tonumber(mapID) or 0, tonumber(pctX) or 50, tonumber(pctY) or 50)
+    local key = str_format("%d:%.2f:%.2f", tonumber(mapID) or 0, tonumber(pctX) or 50, tonumber(pctY) or 50)
     local cached = worldPosCache[key]
     if cached ~= nil then
         if cached == false then return nil, nil, nil end
@@ -517,8 +520,23 @@ local function GetPlayerLocationSnapshot()
     return curMapID, pInst, pWorldX, pWorldY, inInstance
 end
 
+-- Zero-alloc reusable scratch & cache tables for 20 Hz directional arrow hot path
+local routeScratch = {}
+local transitScratch = {}
+local mapWorldSizeCache = {}
+local transitCacheCurMap = nil
+local transitCachePInst = nil
+local transitCacheTInst = nil
+local transitCacheFac = nil
+local transitCacheStepKey = nil
+local transitCacheLink = nil
+local transitCacheFromInst = nil
+local transitCacheFromWx = nil
+local transitCacheFromWy = nil
+
 -- Computes fastest faction-legal boarding leg when player is on a different continent (or Teldrassil island)
-function SB:ResolveCrossContinentLeg(pInst, pWorldX, pWorldY, tInst, tWorldX, tWorldY, faction, curMapID)
+-- Zero per-tick table/string allocation: reuses transitScratch & caches resolved transit link per (map, continent, faction, step)!
+function SB:ResolveCrossContinentLeg(pInst, pWorldX, pWorldY, tInst, tWorldX, tWorldY, faction, curMapID, stepKey)
     local fac = (faction == "Alliance") and "Alliance" or "Horde"
 
     -- Special case: Alliance on Teldrassil (1438) or Darnassus (1457) heading anywhere off the island
@@ -527,18 +545,18 @@ function SB:ResolveCrossContinentLeg(pInst, pWorldX, pWorldY, tInst, tWorldX, tW
         if fInst and fWx and fWy then
             local dNorth = fWx - (pWorldX or fWx)
             local dWest = fWy - (pWorldY or fWy)
-            local dist = (pWorldX and pWorldY) and math.sqrt(dNorth * dNorth + dWest * dWest) or nil
-            return {
-                id = TELDRASSIL_ISLAND_LEG.id,
-                mode = TELDRASSIL_ISLAND_LEG.mode,
-                from = TELDRASSIL_ISLAND_LEG.from,
-                to = TELDRASSIL_ISLAND_LEG.to,
-                fromInst = fInst,
-                fromWx = fWx,
-                fromWy = fWy,
-                distYds = dist,
-                instruction = "Take Boat: Rut'theran -> Auberdine",
-            }
+            local dist = (pWorldX and pWorldY) and math_sqrt(dNorth * dNorth + dWest * dWest) or nil
+            transitScratch.id = TELDRASSIL_ISLAND_LEG.id
+            transitScratch.mode = TELDRASSIL_ISLAND_LEG.mode
+            transitScratch.from = TELDRASSIL_ISLAND_LEG.from
+            transitScratch.to = TELDRASSIL_ISLAND_LEG.to
+            transitScratch.fromInst = fInst
+            transitScratch.fromWx = fWx
+            transitScratch.fromWy = fWy
+            transitScratch.distYds = dist
+            transitScratch.totalScore = dist
+            transitScratch.instruction = "Take Boat: Rut'theran -> Auberdine"
+            return transitScratch
         end
     end
 
@@ -550,35 +568,77 @@ function SB:ResolveCrossContinentLeg(pInst, pWorldX, pWorldY, tInst, tWorldX, tW
         return nil
     end
 
-    local best = nil
-    local bestScore = nil
+    -- Fast cache hit when zone/continent/faction/step unchanged (updates live distance in place, zero allocation!)
+    if stepKey ~= nil
+        and transitCacheLink ~= nil
+        and transitCacheCurMap == curMapID
+        and transitCachePInst == pInst
+        and transitCacheTInst == tInst
+        and transitCacheFac == fac
+        and transitCacheStepKey == stepKey
+    then
+        local link = transitCacheLink
+        local leg1 = (pWorldX and pWorldY and transitCacheFromWx and transitCacheFromWy)
+            and math_sqrt((transitCacheFromWx - pWorldX) ^ 2 + (transitCacheFromWy - pWorldY) ^ 2) or 0
+        transitScratch.id = link.id
+        transitScratch.mode = link.mode
+        transitScratch.from = link.from
+        transitScratch.to = link.to
+        transitScratch.fromInst = transitCacheFromInst
+        transitScratch.fromWx = transitCacheFromWx
+        transitScratch.fromWy = transitCacheFromWy
+        transitScratch.distYds = leg1
+        return transitScratch
+    end
+
+    local bestLink = nil
+    local bestFromInst, bestFromWx, bestFromWy = nil, nil, nil
+    local bestLeg1, bestScore = nil, nil
     for _, link in ipairs(SB.TRANSIT_LINKS) do
         if (link.faction == "Both" or link.faction == fac) and link.from.inst == pInst and link.to.inst == tInst then
             local fInst, fWx, fWy = ResolveWorldPos(link.from.mapID, link.from.x, link.from.y)
             local dInst, dWx, dWy = ResolveWorldPos(link.to.mapID, link.to.x, link.to.y)
             if fInst == pInst and dInst == tInst and fWx and fWy and dWx and dWy then
-                local leg1 = (pWorldX and pWorldY) and math.sqrt((fWx - pWorldX) ^ 2 + (fWy - pWorldY) ^ 2) or 0
-                local leg2 = (tWorldX and tWorldY) and math.sqrt((tWorldX - dWx) ^ 2 + (tWorldY - dWy) ^ 2) or 0
+                local leg1 = (pWorldX and pWorldY) and math_sqrt((fWx - pWorldX) ^ 2 + (fWy - pWorldY) ^ 2) or 0
+                local leg2 = (tWorldX and tWorldY) and math_sqrt((tWorldX - dWx) ^ 2 + (tWorldY - dWy) ^ 2) or 0
                 local totalScore = leg1 + leg2
                 if (not bestScore) or (totalScore < bestScore) then
                     bestScore = totalScore
-                    best = {
-                        id = link.id,
-                        mode = link.mode,
-                        from = link.from,
-                        to = link.to,
-                        fromInst = fInst,
-                        fromWx = fWx,
-                        fromWy = fWy,
-                        distYds = leg1,
-                        totalScore = totalScore,
-                        instruction = string.format("Take %s: %s -> %s", tostring(link.mode), tostring(link.from.short), tostring(link.to.short)),
-                    }
+                    bestLink = link
+                    bestFromInst, bestFromWx, bestFromWy = fInst, fWx, fWy
+                    bestLeg1 = leg1
                 end
             end
         end
     end
-    return best
+    if not bestLink then
+        return nil
+    end
+    if not bestLink._instruction then
+        bestLink._instruction = str_format("Take %s: %s -> %s", tostring(bestLink.mode), tostring(bestLink.from.short), tostring(bestLink.to.short))
+    end
+    if stepKey ~= nil then
+        transitCacheCurMap = curMapID
+        transitCachePInst = pInst
+        transitCacheTInst = tInst
+        transitCacheFac = fac
+        transitCacheStepKey = stepKey
+        transitCacheLink = bestLink
+        transitCacheFromInst = bestFromInst
+        transitCacheFromWx = bestFromWx
+        transitCacheFromWy = bestFromWy
+    end
+    transitScratch.id = bestLink.id
+    transitScratch.mode = bestLink.mode
+    transitScratch.from = bestLink.from
+    transitScratch.to = bestLink.to
+    transitScratch.fromInst = bestFromInst
+    transitScratch.fromWx = bestFromWx
+    transitScratch.fromWy = bestFromWy
+    transitScratch.distYds = bestLeg1
+    transitScratch.totalScore = bestScore
+    transitScratch.instruction = bestLink._instruction
+    return transitScratch
 end
 
 -- ----------------------------------------------------------------------------
@@ -589,7 +649,7 @@ local function IsSleepingBagName(rawName)
     local C = GetC()
     local clean = (C and C.ExtractItemName and C.ExtractItemName(rawName)) or rawName:match("%[(.-)%]") or rawName
     if type(clean) ~= "string" or clean == "" then return false end
-    return string.find(string.lower(clean), "sleeping bag", 1, true) ~= nil
+    return str_find(str_lower(clean), "sleeping bag", 1, true) ~= nil
 end
 
 local function ExtractItemIDSafe(link)
@@ -665,9 +725,9 @@ function SB:GetSleepingBagState(charName)
     local db = GetSleepingBagRootDB()
     local key = ResolveSleepingBagCharKey(charName) or "Player"
     if type(db[key]) ~= "table" then
-        local keyLow = string.lower(key)
+        local keyLow = str_lower(key)
         for k, v in pairs(db) do
-            if type(k) == "string" and string.lower(k) == keyLow and type(v) == "table" then
+            if type(k) == "string" and str_lower(k) == keyLow and type(v) == "table" then
                 db[key] = v
                 if k ~= key then db[k] = nil end
                 break
@@ -756,10 +816,10 @@ function SB:SetSleepingBagDisabled(disabled, charName)
         SB:HideSleepingBagNavArrow()
         SB:ClearSleepingBagTomTomWaypoint()
         local reEnableCmd = SB.wowEngineNS and "/he sleep on" or "/sleepbag on"
-        SBPrint(string.format("|cffff9900Sleeping Bag Tracker disabled for %s|r (persists across /reload). Re-enable anytime with |cffffd100%s|r or in Settings.", tostring(key), reEnableCmd))
+        SBPrint(str_format("|cffff9900Sleeping Bag Tracker disabled for %s|r (persists across /reload). Re-enable anytime with |cffffd100%s|r or in Settings.", tostring(key), reEnableCmd))
     else
         SB.sleepingBagSessionDismissed = false
-        SBPrint(string.format("|cff00ff00Sleeping Bag Tracker enabled for %s.|r", tostring(key)))
+        SBPrint(str_format("|cff00ff00Sleeping Bag Tracker enabled for %s.|r", tostring(key)))
         SB:EvaluateSleepingBagTracker(false)
     end
     return st.disabled
@@ -855,9 +915,9 @@ function SB:DetectSleepingBagOwnership(charName, includeLiveBank)
         if not found then
             local maxBag = tonumber(NUM_BAG_SLOTS) or (C and C.GetMaxBagIndex and C.GetMaxBagIndex()) or 4
             local bagIDs = {}
-            for b = 0, maxBag do table.insert(bagIDs, b) end
+            for b = 0, maxBag do tinsert(bagIDs, b) end
             if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) > maxBag then
-                table.insert(bagIDs, tonumber(Enum.BagIndex.ReagentBag))
+                tinsert(bagIDs, tonumber(Enum.BagIndex.ReagentBag))
             end
             for _, bagID in ipairs(bagIDs) do
                 if ContainerHasSleepingBag(bagID) then
@@ -879,7 +939,7 @@ function SB:DetectSleepingBagOwnership(charName, includeLiveBank)
             local bankBags = { baseBankID }
             for slotIdx = 1, numBankBags do
                 local bBag = (type(C.GetBankBagSlotInfo) == "function" and C.GetBankBagSlotInfo(slotIdx)) or (firstBankBag + slotIdx - 1)
-                table.insert(bankBags, bBag)
+                tinsert(bankBags, bBag)
             end
             for _, bagID in ipairs(bankBags) do
                 if ContainerHasSleepingBag(bagID) then
@@ -1088,17 +1148,18 @@ function SB:ClearSleepingBagTomTomWaypoint()
 end
 
 local sbArrowAccum = 0
-local TWO_PI = math.pi * 2
+local TWO_PI = math_pi * 2
 
 local function NormalizeAngleRad(a)
     if type(a) ~= "number" or a ~= a then return 0 end
     a = a % TWO_PI
-    if a > math.pi then a = a - TWO_PI end
-    if a < -math.pi then a = a + TWO_PI end
+    if a > math_pi then a = a - TWO_PI end
+    if a < -math_pi then a = a + TWO_PI end
     return a
 end
 
 -- Helper to determine active route leg (direct objective OR cross-continent boarding dock/tower)
+-- Reuses module-level routeScratch for zero per-tick GC allocation in 20 Hz arrow updates.
 function SB:ComputeActiveRouteForStep(step)
     if type(step) ~= "table" then return nil end
     local tgtMapID = tonumber(step.mapID) or ResolveZoneMapID(step.zone)
@@ -1111,21 +1172,21 @@ function SB:ComputeActiveRouteForStep(step)
     local _, faction = GetRealmFaction()
     local transitLeg = nil
     if (not inInstance) and pInst and tInst then
-        transitLeg = SB:ResolveCrossContinentLeg(pInst, pWorldX, pWorldY, tInst, tWorldX, tWorldY, faction, curMapID)
+        local stepKey = step.idx or step.questID or tgtMapID
+        transitLeg = SB:ResolveCrossContinentLeg(pInst, pWorldX, pWorldY, tInst, tWorldX, tWorldY, faction, curMapID, stepKey)
     end
 
-    return {
-        curMapID = curMapID,
-        pInst = pInst,
-        pWorldX = pWorldX,
-        pWorldY = pWorldY,
-        inInstance = inInstance,
-        tgtMapID = tgtMapID,
-        tInst = tInst,
-        tWorldX = tWorldX,
-        tWorldY = tWorldY,
-        transitLeg = transitLeg,
-    }
+    routeScratch.curMapID = curMapID
+    routeScratch.pInst = pInst
+    routeScratch.pWorldX = pWorldX
+    routeScratch.pWorldY = pWorldY
+    routeScratch.inInstance = inInstance
+    routeScratch.tgtMapID = tgtMapID
+    routeScratch.tInst = tInst
+    routeScratch.tWorldX = tWorldX
+    routeScratch.tWorldY = tWorldY
+    routeScratch.transitLeg = transitLeg
+    return routeScratch
 end
 
 local function UpdateSleepingBagNavArrowNow(af)
@@ -1150,39 +1211,44 @@ local function UpdateSleepingBagNavArrowNow(af)
 
     local tx = (tonumber(tgt.x) or 50) / 100
     local ty = (tonumber(tgt.y) or 50) / 100
+    local transitId = transit and transit.id or ""
 
-    local hdrTxt = transit
-        and string.format("|cfff5a623SB Transit|r |cffaaaaaaStep %d/%d|r |cff00aeff(%s)|r", tonumber(tgt.idx) or 1, tonumber(tgt.total) or 6, tostring(transit.mode))
-        or  string.format("|cfff5a623SB Nav|r |cffaaaaaaStep %d/%d|r", tonumber(tgt.idx) or 1, tonumber(tgt.total) or 6)
-    if af.hdrFS and af._lastHdr ~= hdrTxt then
-        af.hdrFS:SetText(hdrTxt)
-        af._lastHdr = hdrTxt
-    end
-
-    local subTxt
-    if transit then
-        subTxt = string.format("|cffffd100%s|r |cffaaaaaa(%.1f, %.1f)|r\n|cff88ccff-> then %s (%.1f, %.1f)|r",
-            tostring(transit.instruction),
-            tonumber(transit.from.x) or 0, tonumber(transit.from.y) or 0,
-            tostring(tgt.zone or "Target"), tonumber(tgt.x) or 0, tonumber(tgt.y) or 0)
-    else
-        local subFull = tostring(tgt.subzone or tgt.zone or "Target")
-        subTxt = string.format("%s (%.1f, %.1f)", subFull, tonumber(tgt.x) or 0, tonumber(tgt.y) or 0)
-    end
-    if af.subFS and af._lastSub ~= subTxt then
-        af.subFS:SetText(subTxt)
-        af._lastSub = subTxt
+    -- Zero-churn header/subtitle: only re-format when step index or transit leg actually changes!
+    if af._lastStepIdx ~= tgt.idx or af._lastTransitId ~= transitId then
+        af._lastStepIdx = tgt.idx
+        af._lastTransitId = transitId
+        if af.hdrFS then
+            local hdrTxt = transit
+                and str_format("|cfff5a623SB Transit|r |cffaaaaaaStep %d/%d|r |cff00aeff(%s)|r", tonumber(tgt.idx) or 1, tonumber(tgt.total) or 6, tostring(transit.mode))
+                or  str_format("|cfff5a623SB Nav|r |cffaaaaaaStep %d/%d|r", tonumber(tgt.idx) or 1, tonumber(tgt.total) or 6)
+            af.hdrFS:SetText(hdrTxt)
+            af._lastHdr = hdrTxt
+        end
+        if af.subFS then
+            local subTxt
+            if transit then
+                subTxt = str_format("|cffffd100%s|r |cffaaaaaa(%.1f, %.1f)|r\n|cff88ccff-> then %s (%.1f, %.1f)|r",
+                    tostring(transit.instruction),
+                    tonumber(transit.from.x) or 0, tonumber(transit.from.y) or 0,
+                    tostring(tgt.zone or "Target"), tonumber(tgt.x) or 0, tonumber(tgt.y) or 0)
+            else
+                local subFull = tostring(tgt.subzone or tgt.zone or "Target")
+                subTxt = str_format("%s (%.1f, %.1f)", subFull, tonumber(tgt.x) or 0, tonumber(tgt.y) or 0)
+            end
+            af.subFS:SetText(subTxt)
+            af._lastSub = subTxt
+        end
     end
 
     local sameZone = false
     if (not transit) and curMapID and tgtMapID and curMapID == tgtMapID then
         sameZone = true
-    elseif (not transit) and tgt.zone and type(GetRealZoneText) == "function" then
+    elseif (not transit) and tgt.zoneLower and type(GetRealZoneText) == "function" then
         local okZ, curZone = pcall(GetRealZoneText)
         if okZ and type(curZone) == "string" and curZone ~= "" then
-            local czLow = string.lower(curZone)
-            local tzLow = string.lower(tostring(tgt.zone))
-            if czLow == tzLow or string.find(czLow, tzLow, 1, true) or string.find(tzLow, czLow, 1, true) then
+            local czLow = str_lower(curZone)
+            local tzLow = tgt.zoneLower
+            if czLow == tzLow or str_find(czLow, tzLow, 1, true) or str_find(tzLow, czLow, 1, true) then
                 sameZone = true
             end
         end
@@ -1208,9 +1274,9 @@ local function UpdateSleepingBagNavArrowNow(af)
         if destInst == pInst and destWx and destWy then
             local dNorth = destWx - pWorldX
             local dWest = destWy - pWorldY
-            distYds = math.sqrt(dNorth * dNorth + dWest * dWest)
+            distYds = math_sqrt(dNorth * dNorth + dWest * dWest)
             if distYds == distYds then
-                targetAngle = math.atan2(dWest, dNorth)
+                targetAngle = math_atan2(dWest, dNorth)
                 hasLiveBearing = true
             end
         end
@@ -1224,16 +1290,23 @@ local function UpdateSleepingBagNavArrowNow(af)
             if okXY and type(rx) == "number" and type(ry) == "number" and rx == rx and ry == ry and (rx > 0 or ry > 0) then
                 local dx = tx - rx
                 local dyNorth = ry - ty
-                local mapW, mapH = 1800, 1200
-                if type(C_Map.GetMapWorldSize) == "function" then
-                    local okS, w, h = pcall(C_Map.GetMapWorldSize, curMapID)
-                    if okS and type(w) == "number" and type(h) == "number" and w > 50 and h > 50 then
-                        mapW, mapH = w, h
+                local cachedSz = mapWorldSizeCache[curMapID]
+                local mapW, mapH
+                if cachedSz then
+                    mapW, mapH = cachedSz[1], cachedSz[2]
+                else
+                    mapW, mapH = 1800, 1200
+                    if type(C_Map.GetMapWorldSize) == "function" then
+                        local okS, w, h = pcall(C_Map.GetMapWorldSize, curMapID)
+                        if okS and type(w) == "number" and type(h) == "number" and w > 50 and h > 50 then
+                            mapW, mapH = w, h
+                        end
                     end
+                    mapWorldSizeCache[curMapID] = { mapW, mapH }
                 end
-                distYds = math.sqrt((dx * mapW) ^ 2 + (dyNorth * mapH) ^ 2)
+                distYds = math_sqrt((dx * mapW) ^ 2 + (dyNorth * mapH) ^ 2)
                 if distYds == distYds then
-                    targetAngle = math.atan2(-dx, dyNorth)
+                    targetAngle = math_atan2(-dx, dyNorth)
                     hasLiveBearing = true
                 end
             end
@@ -1251,28 +1324,41 @@ local function UpdateSleepingBagNavArrowNow(af)
                 af.arrowTex:SetVertexColor(0.20, 1.0, 0.45, 1.0)
             elseif transit then
                 af.arrowTex:SetVertexColor(0.18, 0.85, 1.0, 1.0)
-            elseif math.abs(relAngle) <= 0.42 then
+            elseif math_abs(relAngle) <= 0.42 then
                 af.arrowTex:SetVertexColor(1.0, 0.82, 0.18, 1.0)
             else
                 af.arrowTex:SetVertexColor(0.25, 0.82, 1.0, 1.0)
             end
         end
 
-        local distTxt
+        -- Zero-churn distance text: only re-format when integer yard bucket or mode changes!
+        local roundedYds = math_floor(distYds + 0.5)
+        local distMode
         if transit then
-            if distYds <= 25 then
-                distTxt = "|cff00ff88Board " .. tostring(transit.mode) .. " -> " .. tostring(transit.to.short) .. "!|r"
-            else
-                distTxt = string.format("|cff00aeff~%d yds|r |cffffd100-> %s|r", math.floor(distYds + 0.5), tostring(transit.from.label))
-            end
+            distMode = (distYds <= 25) and 1 or 2
         elseif distYds <= 18 then
-            distTxt = "|cff00ff88Arrived! (<20 yds)|r"
+            distMode = 3
         elseif sameZone then
-            distTxt = string.format("|cff00ff88~%d yds|r", math.floor(distYds + 0.5))
+            distMode = 4
         else
-            distTxt = string.format("|cffffd100~%d yds|r |cffaaaaaa(-> %s)|r", math.floor(distYds + 0.5), tostring(tgt.zone or "Target"))
+            distMode = 5
         end
-        if af.distFS and af._lastDist ~= distTxt then
+        if af.distFS and (af._lastDistMode ~= distMode or af._lastDistYds ~= roundedYds or af._lastDistTransitId ~= transitId) then
+            af._lastDistMode = distMode
+            af._lastDistYds = roundedYds
+            af._lastDistTransitId = transitId
+            local distTxt
+            if distMode == 1 then
+                distTxt = "|cff00ff88Board " .. tostring(transit.mode) .. " -> " .. tostring(transit.to.short) .. "!|r"
+            elseif distMode == 2 then
+                distTxt = str_format("|cff00aeff~%d yds|r |cffffd100-> %s|r", roundedYds, tostring(transit.from.label))
+            elseif distMode == 3 then
+                distTxt = "|cff00ff88Arrived! (<20 yds)|r"
+            elseif distMode == 4 then
+                distTxt = str_format("|cff00ff88~%d yds|r", roundedYds)
+            else
+                distTxt = str_format("|cffffd100~%d yds|r |cffaaaaaa(-> %s)|r", roundedYds, tostring(tgt.zone or "Target"))
+            end
             af.distFS:SetText(distTxt)
             af._lastDist = distTxt
         end
@@ -1284,17 +1370,30 @@ local function UpdateSleepingBagNavArrowNow(af)
             end
             af.arrowTex:SetVertexColor(0.65, 0.72, 0.82, 0.65)
         end
-        local zoneTxt
+        local fbMode
         if inInstance or (not facing) then
-            zoneTxt = "|cffaaaaaaInside Instance — Exit to navigate to " .. tostring(tgt.zone or "Target") .. "|r"
+            fbMode = 11
         elseif transit then
-            zoneTxt = "|cffffd100" .. tostring(transit.instruction) .. "|r"
+            fbMode = 12
         elseif not sameZone then
-            zoneTxt = "|cffffd100Travel to: " .. tostring(tgt.zone or "Target Zone") .. "|r"
+            fbMode = 13
         else
-            zoneTxt = "|cffaaaaaaIndoors / No Coords|r"
+            fbMode = 14
         end
-        if af.distFS and af._lastDist ~= zoneTxt then
+        if af.distFS and (af._lastDistMode ~= fbMode or af._lastDistTransitId ~= transitId) then
+            af._lastDistMode = fbMode
+            af._lastDistYds = -1
+            af._lastDistTransitId = transitId
+            local zoneTxt
+            if fbMode == 11 then
+                zoneTxt = "|cffaaaaaaInside Instance — Exit to navigate to " .. tostring(tgt.zone or "Target") .. "|r"
+            elseif fbMode == 12 then
+                zoneTxt = "|cffffd100" .. tostring(transit.instruction) .. "|r"
+            elseif fbMode == 13 then
+                zoneTxt = "|cffffd100Travel to: " .. tostring(tgt.zone or "Target Zone") .. "|r"
+            else
+                zoneTxt = "|cffaaaaaaIndoors / No Coords|r"
+            end
             af.distFS:SetText(zoneTxt)
             af._lastDist = zoneTxt
         end
@@ -1394,6 +1493,7 @@ function SB:ShowSleepingBagNavArrow(step, idx, total, mapID)
         idx = idx or 1,
         total = total or 6,
         zone = step.zone,
+        zoneLower = step.zone and str_lower(tostring(step.zone)) or nil,
         subzone = step.subzone,
         title = step.title,
         x = tonumber(step.x) or 50,
@@ -1404,6 +1504,11 @@ function SB:ShowSleepingBagNavArrow(step, idx, total, mapID)
     af._lastHdr = nil
     af._lastDist = nil
     af._lastSub = nil
+    af._lastStepIdx = nil
+    af._lastTransitId = nil
+    af._lastDistMode = nil
+    af._lastDistYds = nil
+    af._lastDistTransitId = nil
     if af:IsShown() then
         if not af:GetScript("OnUpdate") then
             af:SetScript("OnUpdate", SleepingBagArrow_OnUpdate)
@@ -1450,15 +1555,15 @@ function SB:PinSleepingBagStep(stepIdx, forceBuiltInArrow, silentAutoFlip)
         pinX = tonumber(transit.from.x) or 50
         pinY = tonumber(transit.from.y) or 50
         pinZone = transit.from.zone
-        label = string.format("Sleeping Bag (%d/%d): %s -> %s", idx, #steps, transit.instruction, tostring(step.zone or ""))
-        chatPrefix = string.format("|cfff5a623Sleeping Bag Transit (%d/%d)|r — %s (then %s)", idx, #steps, transit.instruction, tostring(step.zone or ""))
+        label = str_format("Sleeping Bag (%d/%d): %s -> %s", idx, #steps, transit.instruction, tostring(step.zone or ""))
+        chatPrefix = str_format("|cfff5a623Sleeping Bag Transit (%d/%d)|r — %s (then %s)", idx, #steps, transit.instruction, tostring(step.zone or ""))
     else
         pinMapID = tonumber(step.mapID) or ResolveZoneMapID(step.zone)
         pinX = tonumber(step.x) or 50
         pinY = tonumber(step.y) or 50
         pinZone = step.zone
-        label = string.format("Sleeping Bag (%d/%d): %s — %s", idx, #steps, step.subzone or step.zone, step.title or "")
-        chatPrefix = string.format("|cfff5a623Sleeping Bag (%d/%d)|r — %s", idx, #steps, step.subzone or step.zone)
+        label = str_format("Sleeping Bag (%d/%d): %s — %s", idx, #steps, step.subzone or step.zone, step.title or "")
+        chatPrefix = str_format("|cfff5a623Sleeping Bag (%d/%d)|r — %s", idx, #steps, step.subzone or step.zone)
     end
 
     -- 1. TomTom integration (routes to boarding dock when cross-continent, auto-flips on arrival!)
@@ -1512,16 +1617,16 @@ function SB:PinSleepingBagStep(stepIdx, forceBuiltInArrow, silentAutoFlip)
     end
 
     if silentAutoFlip then
-        SBPrint(string.format("|cff00ff88Arrived on continent!|r Auto-switched Sleeping Bag waypoint to %s (%s, %.1f, %.1f).",
+        SBPrint(str_format("|cff00ff88Arrived on continent!|r Auto-switched Sleeping Bag waypoint to %s (%s, %.1f, %.1f).",
             chatPrefix, tostring(pinZone or "?"), pinX, pinY))
     elseif usedTomTom then
         local via = pinnedNative and "TomTom + Map Pin" or "TomTom Waypoint"
-        SBPrint(string.format("|cff00ff00Placed %s:|r %s (%s, %.1f, %.1f)", via, chatPrefix, tostring(pinZone or "?"), pinX, pinY))
+        SBPrint(str_format("|cff00ff00Placed %s:|r %s (%s, %.1f, %.1f)", via, chatPrefix, tostring(pinZone or "?"), pinX, pinY))
     elseif showedArrow then
         local via = pinnedNative and "Map Pin + Nav Arrow" or "Built-In Nav Arrow"
-        SBPrint(string.format("|cff00ff00Activated %s:|r %s (%s, %.1f, %.1f)", via, chatPrefix, tostring(pinZone or "?"), pinX, pinY))
+        SBPrint(str_format("|cff00ff00Activated %s:|r %s (%s, %.1f, %.1f)", via, chatPrefix, tostring(pinZone or "?"), pinX, pinY))
     else
-        SBPrint(string.format("|cffffd100Waypoint Coordinates:|r %s (%s, %.1f, %.1f)", chatPrefix, tostring(pinZone or "?"), pinX, pinY))
+        SBPrint(str_format("|cffffd100Waypoint Coordinates:|r %s (%s, %.1f, %.1f)", chatPrefix, tostring(pinZone or "?"), pinX, pinY))
     end
     return usedTomTom or pinnedNative or showedArrow
 end
@@ -1531,10 +1636,18 @@ function SB:OnZoneOrContinentChanged()
     local st = SB:GetSleepingBagState()
     if st and (st.owned or st.disabled or st.allStepsDone) then return end
 
+    -- Invalidate transit route cache on zone/continent change
+    transitCacheLink = nil
+    transitCacheCurMap = nil
     if SB.sleepingBagArrowFrame and SB.sleepingBagArrowFrame:IsShown() then
         SB.sleepingBagArrowFrame._lastHdr = nil
         SB.sleepingBagArrowFrame._lastDist = nil
         SB.sleepingBagArrowFrame._lastSub = nil
+        SB.sleepingBagArrowFrame._lastStepIdx = nil
+        SB.sleepingBagArrowFrame._lastTransitId = nil
+        SB.sleepingBagArrowFrame._lastDistMode = nil
+        SB.sleepingBagArrowFrame._lastDistYds = nil
+        SB.sleepingBagArrowFrame._lastDistTransitId = nil
         UpdateSleepingBagNavArrowNow(SB.sleepingBagArrowFrame)
     end
     if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
@@ -1592,7 +1705,7 @@ function SB:RefreshSleepingBagFrame()
         elseif isFinalStep and isCurInLog then
             doneTag = " |cff00aeff[IN LOG]|r"
         end
-        f.stepHeader:SetText(string.format("|cffffd100%s|r%s |cff888888(%s Lv%d • %d/%d)|r",
+        f.stepHeader:SetText(str_format("|cffffd100%s|r%s |cff888888(%s Lv%d • %d/%d)|r",
             tostring(step.title or "Sleeping Bag"), doneTag, tostring(charKey or "Char"), lv, doneCount, #steps))
     end
     if f.locTxt then
@@ -1601,11 +1714,11 @@ function SB:RefreshSleepingBagFrame()
         local locSub = tostring(step.subzone or "")
         if transit then
             local ydsTxt = (transit.distYds and transit.distYds == transit.distYds)
-                and string.format(" (~%d yds)", math.floor(transit.distYds + 0.5)) or ""
-            f.locTxt:SetText(string.format("|cff00aeffRoute:|r |cffffd100%s%s|r  |cffaaaaaa->|r |cffffffff%s|r |cff00ff00(%.1f, %.1f)|r",
+                and str_format(" (~%d yds)", math_floor(transit.distYds + 0.5)) or ""
+            f.locTxt:SetText(str_format("|cff00aeffRoute:|r |cffffd100%s%s|r  |cffaaaaaa->|r |cffffffff%s|r |cff00ff00(%.1f, %.1f)|r",
                 tostring(transit.instruction), ydsTxt, tostring(step.zone or "?"), tonumber(step.x) or 0, tonumber(step.y) or 0))
         else
-            f.locTxt:SetText(string.format("|cff00aeffLoc:|r |cffffffff%s|r — %s |cff00ff00(%.1f, %.1f)|r",
+            f.locTxt:SetText(str_format("|cff00aeffLoc:|r |cffffffff%s|r — %s |cff00ff00(%.1f, %.1f)|r",
                 tostring(step.zone or "?"), locSub, tonumber(step.x) or 0, tonumber(step.y) or 0))
         end
     end
@@ -1624,7 +1737,7 @@ function SB:RefreshSleepingBagFrame()
         f.tipTxt:SetText(statusHint .. "|cffcccccc" .. tostring(step.tip or "") .. "|r")
     end
     if f.stepLbl then
-        f.stepLbl:SetText(string.format("Step %d/%d", idx, #steps))
+        f.stepLbl:SetText(str_format("Step %d/%d", idx, #steps))
     end
     if f.prevBtn then
         if idx > 1 then f.prevBtn:Enable() else f.prevBtn:Disable() end
@@ -1678,11 +1791,11 @@ function SB:RefreshSleepingBagFrame()
             end
             if pill.txt then
                 if sDone then
-                    pill.txt:SetText(string.format("|cff00ff88OK %d|r", i))
+                    pill.txt:SetText(str_format("|cff00ff88OK %d|r", i))
                 elseif isSel then
-                    pill.txt:SetText(string.format("|cfff5a623> %d|r", i))
+                    pill.txt:SetText(str_format("|cfff5a623> %d|r", i))
                 else
-                    pill.txt:SetText(string.format("|cff99aacc%d|r", i))
+                    pill.txt:SetText(str_format("|cff99aacc%d|r", i))
                 end
             end
         end
@@ -1773,7 +1886,7 @@ function SB:EnsureSleepingBagFrame()
             GameTooltip:ClearLines()
             GameTooltip:AddLine(tostring((sObj and sObj.title) or ("Step " .. tostring(i))), 1, 0.85, 0.15)
             if sObj then
-                GameTooltip:AddLine(string.format("%s — %s (%.1f, %.1f)", tostring(sObj.zone or ""), tostring(sObj.subzone or ""), tonumber(sObj.x) or 0, tonumber(sObj.y) or 0), 0.75, 0.90, 1.0, true)
+                GameTooltip:AddLine(str_format("%s — %s (%.1f, %.1f)", tostring(sObj.zone or ""), tostring(sObj.subzone or ""), tonumber(sObj.x) or 0, tonumber(sObj.y) or 0), 0.75, 0.90, 1.0, true)
                 if sObj.questID then
                     GameTooltip:AddLine("Quest ID: " .. tostring(sObj.questID), 0.7, 0.7, 0.7)
                 end
@@ -1828,7 +1941,7 @@ function SB:EnsureSleepingBagFrame()
     prevBtn:SetScript("OnClick", function()
         local st = SB:GetSleepingBagState()
         SB.sleepingBagManualBrowse = true
-        st.stepIndex = math.max(1, (tonumber(st.stepIndex) or 1) - 1)
+        st.stepIndex = math_max(1, (tonumber(st.stepIndex) or 1) - 1)
         SB:RefreshSleepingBagFrame()
     end)
     f.prevBtn = prevBtn
@@ -1847,7 +1960,7 @@ function SB:EnsureSleepingBagFrame()
         local steps = SB:GetSleepingBagSteps()
         local st = SB:GetSleepingBagState()
         SB.sleepingBagManualBrowse = true
-        st.stepIndex = math.min(#steps, (tonumber(st.stepIndex) or 1) + 1)
+        st.stepIndex = math_min(#steps, (tonumber(st.stepIndex) or 1) + 1)
         SB:RefreshSleepingBagFrame()
     end)
     f.nextBtn = nextBtn
@@ -1924,7 +2037,7 @@ function SB:EvaluateSleepingBagTracker(forceShow, levelOverride, includeLiveBank
                 SBPrint("|cffff9900Sleeping Bag Tracker is disabled for this character.|r Run |cffffd100" .. reEnableCmd .. "|r to re-enable.")
             elseif reason == "under_level" then
                 local lv = tonumber(levelOverride) or (type(UnitLevel) == "function" and UnitLevel("player")) or 1
-                SBPrint(string.format("|cffffd100Sleeping Bag Tracker activates at Level %d+|r (currently Lv%d; %d/6 steps auto-detected).", SB.SLEEPING_BAG_MIN_LEVEL or 14, lv, tonumber(st and st.completedCount) or 0))
+                SBPrint(str_format("|cffffd100Sleeping Bag Tracker activates at Level %d+|r (currently Lv%d; %d/6 steps auto-detected).", SB.SLEEPING_BAG_MIN_LEVEL or 14, lv, tonumber(st and st.completedCount) or 0))
             end
         end
         if reason == "owned" and type(_G.Snuggies) == "table" and type(_G.Snuggies.OnSleepingBagQuestOwned) == "function" then
@@ -1967,7 +2080,7 @@ function SB:ScheduleSleepingBagCheck(includeBank, forceAutoAdvance)
 end
 
 function SB:HandleSleepingBagSlash(rest)
-    local sub = string.lower(TrimStr(rest or ""))
+    local sub = str_lower(TrimStr(rest or ""))
     if sub == "off" or sub == "disable" then
         SB:SetSleepingBagDisabled(true)
     elseif sub == "on" or sub == "enable" then
@@ -1992,7 +2105,7 @@ function SB:HandleSleepingBagSlash(rest)
         local owned, ownedSrc, st = SB:SyncSleepingBagProgress(nil, false, false)
         local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
         local dis = st and st.disabled == true
-        SBPrint(string.format("Sleeping Bag Tracker (%s Lv%d): Owned=%s%s | Disabled=%s | Completed=%d/6 | Active Step=%d/6",
+        SBPrint(str_format("Sleeping Bag Tracker (%s Lv%d): Owned=%s%s | Disabled=%s | Completed=%d/6 | Active Step=%d/6",
             tostring(GetPlayerNameSafe()), lv,
             owned and "|cff00ff00YES|r" or "|cffff9900NO|r",
             ownedSrc and (" (" .. tostring(ownedSrc) .. ")") or "",
@@ -2004,8 +2117,8 @@ function SB:HandleSleepingBagSlash(rest)
         local steps = SB:GetSleepingBagSteps()
         local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
         local _, faction = GetRealmFaction()
-        SBPrint(string.format("=== %s Sleeping Bag Debug (%s Lv%d %s) ===", SB.wowEngineNS and "WOWEngine" or "Snuggies", tostring(GetPlayerNameSafe()), lv, tostring(faction)))
-        SBPrint(string.format("Owned=%s%s | stepIndex=%d/6 | completedCount=%d/6 | manualBrowse=%s | disabled=%s",
+        SBPrint(str_format("=== %s Sleeping Bag Debug (%s Lv%d %s) ===", SB.wowEngineNS and "WOWEngine" or "Snuggies", tostring(GetPlayerNameSafe()), lv, tostring(faction)))
+        SBPrint(str_format("Owned=%s%s | stepIndex=%d/6 | completedCount=%d/6 | manualBrowse=%s | disabled=%s",
             tostring(owned), ownedSrc and (" (" .. tostring(ownedSrc) .. ")") or "",
             tonumber(st and st.stepIndex) or 1,
             tonumber(st and st.completedCount) or 0,
@@ -2026,7 +2139,7 @@ function SB:HandleSleepingBagSlash(rest)
             local persisted = (st and type(st.questCompleted) == "table" and st.questCompleted[i] == true) or false
             local comp = (st and type(st.completedSteps) == "table" and st.completedSteps[i] == true) or false
             local tag = comp and "|cff00ff88DONE|r" or (inLog and "|cff00aeffIN_LOG|r" or "|cffffd100TODO|r")
-            SBPrint(string.format("  Step %d [Q#%d]: inLog=%s | flaggedDone=%s | savedDone=%s | completed=%s (%s) — %s",
+            SBPrint(str_format("  Step %d [Q#%d]: inLog=%s | flaggedDone=%s | savedDone=%s | completed=%s (%s) — %s",
                 i, tonumber(step.questID) or 0, tostring(inLog), tostring(flagged), tostring(persisted), tostring(comp), tag, tostring(step.zone or "?")))
         end
     else

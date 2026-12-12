@@ -1,5 +1,7 @@
-# Local agent caches & temporary verification artifacts
+# Local agent caches, generated audit reports & QA screenshots
 agent/.cache/
+agent/reports/
+wowengine_shots/
 agent/__pycache__/
 **/__pycache__/
 *.py[cod]

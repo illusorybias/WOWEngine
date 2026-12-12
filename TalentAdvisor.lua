@@ -3,6 +3,10 @@ NS.TalentAdvisor = {}
 local TA = NS.TalentAdvisor
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068 / OPT-5)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 TA.bar = nil
 TA.glowFrame = nil
 TA.standaloneFrame = nil
@@ -366,7 +370,8 @@ TA.BUILDS = {
             },
         },
         {
-            id = "hunt_pvp", label = "Hunter PvP (0/21/30 MM / Survival)", role = "PvP",
+            id = "hunt_pvp", label = "Hunter Survival / MM (0/21/30 PvP & S-Tier P1 Raid DPS)", role = "PvP",
+            mechanicNote = "Dec 12, 2026 Forever 16001: Survival Hunter S-Tier Phase 1 Raid DPS; Dec 8-11 hotfixes — Pet Hit scales from Ranged Hit (+25% Pet HP/Mend), Explosive Trap triggers Entrapment.",
             weapon = "Slow Bow / Crossbow + Stamina/Agility 2H + Quiver",
             priority = "PvP Hit (5%) > Stamina > Agility > Crit",
             caps = { meleeHit = 5, critTarget = 22 },
@@ -603,7 +608,8 @@ TA.BUILDS = {
             },
         },
         {
-            id = "rogue_pvp", label = "Subtlety / Hemo PvP (21/0/30)", role = "PvP",
+            id = "rogue_pvp", label = "Subtlety / Hemo (21/0/30 PvP & S-Tier P1 Raid DPS)", role = "PvP",
+            mechanicNote = "Dec 12, 2026 Forever 16001: Subtlety Rogue S-Tier Phase 1 Raid DPS (Barrow Deeps / Hyjal Summit) + premier PvP control.",
             weapon = "Slow Main-Hand Sword/Mace + Fast Off-Hand (or Dagger Ambush)",
             priority = "PvP Hit (5%) > Stamina > Agility > Crit > Attack Power",
             caps = { meleeHit = 5, critTarget = 22 },

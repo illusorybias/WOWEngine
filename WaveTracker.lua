@@ -2440,6 +2440,30 @@ function WT:RefreshGroupsDashboard()
                             pt:SetAllPoints(pb)
                             pt:SetJustifyH("CENTER")
                             pb.txt = pt
+                            -- OPT-4: Bind once on pool creation (0 closures per refresh!)
+                            pb:SetScript("OnClick", function(self)
+                                local ctx = self._phaseCtx
+                                if ctx and ctx.cEval and ctx.cEval.isCreated and ctx.ph then
+                                    NS.WavePlanner:ToggleManualPhaseCheck(ctx.cEval.key, ctx.ph.id)
+                                    WT:RefreshGroupsDashboard()
+                                    WT:ScheduleQuestieDockRefresh()
+                                end
+                            end)
+                            pb:SetScript("OnEnter", function(self)
+                                local ctx = self._phaseCtx
+                                if not (GameTooltip and ctx and ctx.cEval and ctx.ph) then return end
+                                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                                GameTooltip:AddLine(string.format("|cff00aeff%s|r — %s: %s", tostring(ctx.cEval.name), ctx.ph.id, ctx.ph.label or ctx.ph.name or ctx.ph.short))
+                                GameTooltip:AddLine(string.format("Progress: |cffffd100%d%%|r (Click to toggle manual override)", tonumber(ctx.pct) or 0), 0.9, 0.9, 0.9)
+                                if ctx.pr and ctx.pr.completed then
+                                    for _, line in ipairs(ctx.pr.completed) do GameTooltip:AddLine("  + " .. tostring(line), 0.3, 1.0, 0.4, true) end
+                                end
+                                if ctx.pr and ctx.pr.missing then
+                                    for _, line in ipairs(ctx.pr.missing) do GameTooltip:AddLine("  - " .. tostring(line), 1.0, 0.65, 0.3, true) end
+                                end
+                                GameTooltip:Show()
+                            end)
+                            pb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
                             row.pills[pIdx] = pb
                         end
                         f.groupCharRows[rowUsed] = row
@@ -2473,27 +2497,11 @@ function WT:RefreshGroupsDashboard()
                                 else pb.bg:SetColorTexture(0.16, 0.22, 0.34, 0.88) end
                             end
                             pb.txt:SetText(string.format("%s %s", ph.id, isDone and "OK" or (pct .. "%")))
-                            pb:SetScript("OnClick", function()
-                                if cEval.isCreated then
-                                    NS.WavePlanner:ToggleManualPhaseCheck(cEval.key, ph.id)
-                                    WT:RefreshGroupsDashboard()
-                                    WT:ScheduleQuestieDockRefresh()
-                                end
-                            end)
-                            pb:SetScript("OnEnter", function(self)
-                                if not GameTooltip then return end
-                                GameTooltip:SetOwner(self, "ANCHOR_TOP")
-                                GameTooltip:AddLine(string.format("|cff00aeff%s|r — %s: %s", tostring(cEval.name), ph.id, ph.label))
-                                GameTooltip:AddLine(string.format("Progress: |cffffd100%d%%|r (Click to toggle manual override)", pct), 0.9, 0.9, 0.9)
-                                if pr and pr.completed then
-                                    for _, line in ipairs(pr.completed) do GameTooltip:AddLine("  + " .. tostring(line), 0.3, 1.0, 0.4, true) end
-                                end
-                                if pr and pr.missing then
-                                    for _, line in ipairs(pr.missing) do GameTooltip:AddLine("  - " .. tostring(line), 1.0, 0.65, 0.3, true) end
-                                end
-                                GameTooltip:Show()
-                            end)
-                            pb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+                            pb._phaseCtx = pb._phaseCtx or {}
+                            pb._phaseCtx.cEval = cEval
+                            pb._phaseCtx.ph = ph
+                            pb._phaseCtx.pr = pr
+                            pb._phaseCtx.pct = pct
                             pb:Show()
                         else
                             pb:Hide()
@@ -3203,7 +3211,9 @@ levelWatch:SetScript("OnEvent", function(self, event, arg1)
             WT:ScheduleProfGateCheck(4.0, false)
         end
     elseif event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_UPDATE" or event == "SPELLS_CHANGED" or event == "PLAYER_UPDATE_RESTING" or event == "UPDATE_EXHAUSTION" then
-        if NS.Roster and type(NS.Roster.ScanCurrentPlayer) == "function" then
+        if NS.Roster and type(NS.Roster.ScheduleScanCurrentPlayer) == "function" then
+            NS.Roster:ScheduleScanCurrentPlayer()
+        elseif NS.Roster and type(NS.Roster.ScanCurrentPlayer) == "function" then
             pcall(NS.Roster.ScanCurrentPlayer, NS.Roster)
         end
         WT:ScheduleQuestieDockRefresh()
@@ -3408,162 +3418,18 @@ function WT:AutoMapWavesByIntent(intentId)
     ws.wizardCompleted = true
 end
 
+-- OPT-7: Delegate legacy OpenWaveWizard() cleanly to Wave Planner 2.0 3-step Plan Builder (/he waveplan)
 function WT:OpenWaveWizard()
-    if not WT.wizardFrame then
-        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-        local wf = CreateFrame("Frame", "WOWEngineWaveWizardFrame", UIParent, template)
-        wf:SetSize(490, 390)
-        wf:SetPoint("CENTER", UIParent, "CENTER", 30, 15)
-        wf:SetFrameStrata("HIGH")
-        wf:SetToplevel(true)
-        wf:SetMovable(true)
-        wf:EnableMouse(true)
-        wf:RegisterForDrag("LeftButton")
-        wf:SetScript("OnDragStart", function(self) self:StartMoving() end)
-        wf:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-        ApplyBlueGoldBackdrop(wf, 0.98)
-
-        if UISpecialFrames then table.insert(UISpecialFrames, "WOWEngineWaveWizardFrame") end
-
-        local title = wf:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOPLEFT", 14, -12)
-        title:SetText("|cff00aeffWOWEngine|r |cffffd100Leveling Intent & Wave Map Wizard|r")
-
-        local closeBtn = CreateFrame("Button", nil, wf, "UIPanelCloseButton")
-        closeBtn:SetPoint("TOPRIGHT", -4, -4)
-        closeBtn:SetScript("OnClick", function() wf:Hide() end)
-
-        local q1 = wf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        q1:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
-        q1:SetText("|cffffd1001. Choose Roster Intent (auto-maps your alts into WoW Forever Legacy Waves):|r")
-
-        wf.intentBtns = {}
-        for i, intent in ipairs(WT.INTENTS) do
-            local b = CreateFrame("Button", nil, wf, "UIPanelButtonTemplate")
-            b:SetSize(222, 22)
-            local col = (i - 1) % 2
-            local row = math.floor((i - 1) / 2)
-            b:SetPoint("TOPLEFT", 14 + col * 234, -58 - row * 26)
-            b:SetText(intent.label)
-            b:SetScript("OnClick", function()
-                WT:AutoMapWavesByIntent(intent.id)
-                WT:RefreshWaveWizard()
-                WT:RefreshUI()
-            end)
-            wf.intentBtns[i] = { btn = b, data = intent }
-        end
-
-        local descTxt = wf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        descTxt:SetPoint("TOPLEFT", 14, -114)
-        descTxt:SetWidth(460)
-        descTxt:SetJustifyH("LEFT")
-        wf.descTxt = descTxt
-
-        local q2 = wf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        q2:SetPoint("TOPLEFT", 14, -144)
-        q2:SetText("|cffffd1002. Wave Map (click W1/W2/W3 to reassign any character):|r")
-
-        wf.altRows = {}
-        for i = 1, 8 do
-            local rowY = -166 - (i - 1) * 22
-            local nameTxt = wf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            nameTxt:SetPoint("TOPLEFT", 16, rowY - 4)
-            nameTxt:SetWidth(315)
-            nameTxt:SetJustifyH("LEFT")
-
-            local function StepRowWave(cKey, delta)
-                if not cKey then return end
-                local ws = NS:GetWaveState()
-                ws.waveAssignments = ws.waveAssignments or {}
-                local cur = tonumber(ws.waveAssignments[cKey]) or 1
-                ws.waveAssignments[cKey] = ((cur - 1 + (delta or 1)) % 3) + 1
-                WT:RefreshWaveWizard()
-                WT:RefreshUI()
-            end
-
-            local wNextBtn = CreateFrame("Button", nil, wf, "UIPanelButtonTemplate")
-            wNextBtn:SetSize(20, 20)
-            wNextBtn:SetPoint("TOPRIGHT", -14, rowY)
-            wNextBtn:SetText(">")
-            wNextBtn:SetScript("OnClick", function(self) StepRowWave(self.cKey, 1) end)
-
-            local wBtn = CreateFrame("Button", nil, wf, "UIPanelButtonTemplate")
-            wBtn:SetSize(64, 20)
-            wBtn:SetPoint("RIGHT", wNextBtn, "LEFT", -2, 0)
-            wBtn:SetScript("OnClick", function(self) StepRowWave(self.cKey, 1) end)
-
-            local wPrevBtn = CreateFrame("Button", nil, wf, "UIPanelButtonTemplate")
-            wPrevBtn:SetSize(20, 20)
-            wPrevBtn:SetPoint("RIGHT", wBtn, "LEFT", -2, 0)
-            wPrevBtn:SetText("<")
-            wPrevBtn:SetScript("OnClick", function(self) StepRowWave(self.cKey, -1) end)
-
-            wf.altRows[i] = { nameTxt = nameTxt, wBtn = wBtn, wPrevBtn = wPrevBtn, wNextBtn = wNextBtn }
-        end
-
-        local bProcess = CreateFrame("Button", nil, wf, "UIPanelButtonTemplate")
-        bProcess:SetSize(165, 24)
-        bProcess:SetPoint("BOTTOMLEFT", 14, 12)
-        bProcess:SetText("Open Wave Process Guide")
-        bProcess:SetScript("OnClick", function() WT:ShowWaveProcessPopup() end)
-
-        local bDone = CreateFrame("Button", nil, wf, "UIPanelButtonTemplate")
-        bDone:SetSize(120, 24)
-        bDone:SetPoint("BOTTOMRIGHT", -14, 12)
-        bDone:SetText("Confirm Wave Map")
-        bDone:SetScript("OnClick", function()
-            local ws = NS:GetWaveState()
-            ws.wizardCompleted = true
-            wf:Hide()
-            WT:RefreshUI()
-            WT:RefreshQuestieDock()
-        end)
-
-        WT.wizardFrame = wf
+    if NS.WavePlanner and type(NS.WavePlanner.OpenPlanWizard) == "function" then
+        NS.WavePlanner:OpenPlanWizard()
+        return
     end
-
-    local ws = NS:GetWaveState()
-    if not ws.wizardCompleted then
-        WT:AutoMapWavesByIntent(ws.intent or "economy")
-    end
-    WT:RefreshWaveWizard()
-    WT.wizardFrame:Show()
-    WT.wizardFrame:Raise()
+    WT:ShowUI("groups")
 end
 
 function WT:RefreshWaveWizard()
-    local wf = WT.wizardFrame
-    if not wf then return end
-    local ws = NS:GetWaveState()
-    local activeIntent = ws.intent or "economy"
-    for _, item in ipairs(wf.intentBtns) do
-        if item.data.id == activeIntent then
-            wf.descTxt:SetText("|cff00ff00Selected Intent:|r " .. item.data.desc)
-        end
-    end
-
-    local list = NS.Roster:GetOwnLevelingRoster()
-    for i = 1, 8 do
-        local row = wf.altRows[i]
-        local info = list[i]
-        if info then
-            local cKey = C.CanonicalCharKey(info.name)
-            local wNum = (ws.waveAssignments and ws.waveAssignments[cKey]) or 1
-            row.nameTxt:SetText(string.format("|cffffd100%s|r (Lv%d %s)", info.name, tonumber(info.level) or 0, info.class or "?"))
-            row.wBtn.cKey = cKey
-            row.wPrevBtn.cKey = cKey
-            row.wNextBtn.cKey = cKey
-            row.wBtn:SetText("Wave " .. tostring(wNum))
-            row.nameTxt:Show()
-            row.wBtn:Show()
-            row.wPrevBtn:Show()
-            row.wNextBtn:Show()
-        else
-            row.nameTxt:Hide()
-            row.wBtn:Hide()
-            row.wPrevBtn:Hide()
-            row.wNextBtn:Hide()
-        end
+    if NS.WavePlanner and type(NS.WavePlanner.RefreshPlanWizard) == "function" then
+        NS.WavePlanner:RefreshPlanWizard()
     end
 end
 

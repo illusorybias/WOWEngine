@@ -3,6 +3,10 @@ NS.Onboarding = {}
 local OB = NS.Onboarding
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068 / OPT-5)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 OB.currentStep = 1
 OB.totalSteps = 6
 OB.frame = nil

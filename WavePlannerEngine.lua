@@ -1312,6 +1312,25 @@ function WP:RefreshPlanWizard()
                 local matchBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
                 matchBtn:SetSize(134, 20)
                 matchBtn:SetPoint("RIGHT", -4, 0)
+                -- OPT-4: Bind once on pool creation (0 closures per wizard refresh!)
+                matchBtn:SetScript("OnClick", function(self)
+                    local s = self._slot
+                    local ol = self._ownList
+                    if not (s and ol and #ol > 0) then return end
+                    local curIdx = 0
+                    for oi, nm in ipairs(ol) do
+                        if nm == s.matchedChar then curIdx = oi; break end
+                    end
+                    local nextIdx = curIdx + 1
+                    if nextIdx > #ol then
+                        s.matchedChar = nil
+                        s.matchedKey = nil
+                    else
+                        s.matchedChar = ol[nextIdx]
+                        s.matchedKey = (C.CanonicalCharKey and C.CanonicalCharKey(ol[nextIdx])) or string.lower(ol[nextIdx])
+                    end
+                    WP:RefreshPlanWizard()
+                end)
                 row.matchBtn = matchBtn
 
                 wf.p2Rows[idx] = row
@@ -1330,22 +1349,8 @@ function WP:RefreshPlanWizard()
 
             local matchLabel = slot.matchedChar and string.sub(slot.matchedChar, 1, 18) or ("+" .. tostring(slot.suggestedName))
             FitWizBtn(row.matchBtn, slot.matchedChar and ("|cff00ff88" .. matchLabel .. "|r") or ("|cffffaa44" .. matchLabel .. "|r"))
-            row.matchBtn:SetScript("OnClick", function()
-                if #ownList == 0 then return end
-                local curIdx = 0
-                for oi, nm in ipairs(ownList) do
-                    if nm == slot.matchedChar then curIdx = oi; break end
-                end
-                local nextIdx = curIdx + 1
-                if nextIdx > #ownList then
-                    slot.matchedChar = nil
-                    slot.matchedKey = nil
-                else
-                    slot.matchedChar = ownList[nextIdx]
-                    slot.matchedKey = (C.CanonicalCharKey and C.CanonicalCharKey(ownList[nextIdx])) or string.lower(ownList[nextIdx])
-                end
-                WP:RefreshPlanWizard()
-            end)
+            row.matchBtn._slot = slot
+            row.matchBtn._ownList = ownList
             row:Show()
             y = y + 26
         end
@@ -1378,6 +1383,12 @@ function WP:RefreshPlanWizard()
                 nextG:SetSize(22, 20)
                 nextG:SetPoint("RIGHT", -4, 0)
                 FitWizBtn(nextG, ">")
+                nextG:SetScript("OnClick", function(self)
+                    local s = self._slot
+                    if not s then return end
+                    s.group = (s.group % (self._maxG or 1)) + 1
+                    WP:RefreshPlanWizard()
+                end)
                 row.nextG = nextG
 
                 local grpLbl = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1390,6 +1401,12 @@ function WP:RefreshPlanWizard()
                 prevG:SetSize(22, 20)
                 prevG:SetPoint("RIGHT", grpLbl, "LEFT", -4, 0)
                 FitWizBtn(prevG, "<")
+                prevG:SetScript("OnClick", function(self)
+                    local s = self._slot
+                    if not s then return end
+                    s.group = ((s.group - 2) % (self._maxG or 1)) + 1
+                    WP:RefreshPlanWizard()
+                end)
                 row.prevG = prevG
 
                 wf.p3Rows[idx] = row
@@ -1407,14 +1424,10 @@ function WP:RefreshPlanWizard()
             local gm = WP.GROUP_ROLES[slot.group] or { short = "G" .. tostring(slot.group) }
             row.grpLbl:SetText("|cff00ff88" .. tostring(gm.short) .. "|r")
 
-            row.prevG:SetScript("OnClick", function()
-                slot.group = ((slot.group - 2) % maxG) + 1
-                WP:RefreshPlanWizard()
-            end)
-            row.nextG:SetScript("OnClick", function()
-                slot.group = (slot.group % maxG) + 1
-                WP:RefreshPlanWizard()
-            end)
+            row.prevG._slot = slot
+            row.prevG._maxG = maxG
+            row.nextG._slot = slot
+            row.nextG._maxG = maxG
             row:Show()
             y = y + 26
         end

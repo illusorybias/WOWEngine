@@ -2343,6 +2343,9 @@ function MP:RefreshAllPins()
         pcall(MP.HideWorldPins, MP)
     end
     pcall(MP.RefreshMinimapPins, MP, true)
+    if type(MP.UpdateMinimapLoopState) == "function" then
+        MP:UpdateMinimapLoopState()
+    end
 end
 
 local pinRefreshPending = false
@@ -2693,12 +2696,12 @@ function MP:Init()
     MP:AttachWorldMapProvider()
     MP:RefreshAllPins()
 
-    -- Lightweight minimap pin position updater (accumulates dt BEFORE any DB/API calls; zero work in combat range scans)
+    -- OPT-1: Zero-CPU dynamic minimap loop (attaches OnUpdate ONLY while pins or range analysis are active!)
     if not MP.minimapUpdateFrame then
         local uf = CreateFrame("Frame")
         local mmElapsed = 0
         local rangeElapsed = 0
-        uf:SetScript("OnUpdate", function(_, dt)
+        local function MinimapLoop_OnUpdate(self, dt)
             local step = dt or 0
             mmElapsed = mmElapsed + step
             rangeElapsed = rangeElapsed + step
@@ -2723,8 +2726,30 @@ function MP:Init()
                     pcall(MP.RunMinimapRangeScan, MP, false)
                 end
             end
-        end)
+            if (not needPins) and (not MP.minimapHasVisiblePins) and (not needRange) then
+                self:SetScript("OnUpdate", nil)
+                MP._minimapLoopActive = false
+            end
+        end
+        function MP:UpdateMinimapLoopState()
+            local cfg = MP:GetConfig()
+            local need = ((cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers))
+                or (MP.minimapHasVisiblePins == true)
+                or (cfg.minimapRangeAnalysis == true)
+            if need then
+                if not MP._minimapLoopActive then
+                    mmElapsed = 0
+                    rangeElapsed = 0
+                    uf:SetScript("OnUpdate", MinimapLoop_OnUpdate)
+                    MP._minimapLoopActive = true
+                end
+            elseif MP._minimapLoopActive then
+                uf:SetScript("OnUpdate", nil)
+                MP._minimapLoopActive = false
+            end
+        end
         MP.minimapUpdateFrame = uf
+        MP:UpdateMinimapLoopState()
     end
 
     -- Event listener for zone changes, nameplate/target/mouseover, merchant/trainer, bags/skills

@@ -3,6 +3,10 @@ NS.PointNagBanner = {}
 local PNB = NS.PointNagBanner
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068 / OPT-5)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 PNB.frame = nil
 PNB.legacyToastFrame = nil
 PNB.ticker = nil
@@ -1580,7 +1584,7 @@ local function StartNagTicker()
         if C_Timer and type(C_Timer.NewTicker) == "function" then
             PNB.ticker = C_Timer.NewTicker(tickSec, function()
                 if InCombatLockdown and InCombatLockdown() then return end
-                pcall(function() PNB:CheckUnspentPoints() end)
+                pcall(PNB.CheckUnspentPoints, PNB)
             end)
         else
             fallbackElapsed = 0
@@ -1589,7 +1593,7 @@ local function StartNagTicker()
                 if fallbackElapsed >= tickSec then
                     fallbackElapsed = 0
                     if not (InCombatLockdown and InCombatLockdown()) then
-                        pcall(function() PNB:CheckUnspentPoints() end)
+                        pcall(PNB.CheckUnspentPoints, PNB)
                     end
                 end
             end)

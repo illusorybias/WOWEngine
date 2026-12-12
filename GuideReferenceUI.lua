@@ -2,6 +2,10 @@ local addonName, NS = ...
 NS.GuideReferenceUI = {}
 local GR = NS.GuideReferenceUI
 
+-- Hot-path Lua stdlib localization (FU-068 / OPT-5)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 GR.frame = nil
 GR.selectedMacroIdx = 1
 

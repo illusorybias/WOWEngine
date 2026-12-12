@@ -1507,10 +1507,15 @@ local function SchedulePlayerSkillScan()
         end
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.25, doScan)
+        C_Timer.After(0.30, doScan)
     else
         doScan()
     end
+end
+
+-- OPT-3: Shared 0.30s debounced player scan entrypoint for WaveTracker / external modules
+function R:ScheduleScanCurrentPlayer()
+    SchedulePlayerSkillScan()
 end
 
 scanEvents:SetScript("OnEvent", function(self, event)

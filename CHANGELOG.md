@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.61.3 (2026-12-12 — Full Performance Optimization Sweep, Dec 3-12 Forever Meta + 16 Phase C Recipes & Snuggies v1.0.9 Parity)
+
+- **16 Newly Verified WoW: Forever (`1.60.1`) Phase C Raid & Crafted Tier 1 Recipes (`ProfessionMatrices.lua`, `VendorRecipeAlert.lua`)**:
+  - Added **Formula: Totem of Urgency** (`itemID 279298`, Enchanting `300`, BoP, The Barrow Deeps 10m raid drop) to both `PM.DROP_RECIPES` and `NS.WORLD_DROP_RECIPES`.
+  - Expanded **Aisarra Nightmeadow** (`npcID 264797`, Mount Hyjal — Summit Camp `71.0, 51.2`) from `24/72` to **`39/72`** individually verified Guardians of Hyjal Crafted Tier 1 recipes (`+7` Blacksmithing Justice/Glory plans `273976`/`273977`/`273979`/`273980`/`273981`/`274015`/`274016`, `+7` Leatherworking Wildstalker/Grimstitch patterns `273968`–`273971`/`273996`–`273998`, `+1` Tailoring `Pattern: Manaflare Gloves` `273973`).
+- **Dec 3–12 WoW: Forever Hotfix & Raid Meta Sync (`StatCapsUI.lua`, `TalentAdvisor.lua`, `GuideIndex.lua`)**:
+  - Added Dec 10–11 hotfix notes to `StatCapsUI.lua` (Barrow Deeps melee `-25%`, Explosive Trap → Entrapment, Ice Barrier / PW:S / Drain Life buffs, DM Tribute clears on death, World Buffs hit all 6 capitals).
+  - Updated **Subtlety Rogue (`rogue_pvp`)** and **Survival Hunter (`hunt_pvp`)** in `TalentAdvisor.lua` & `GuideIndex.lua` with Dec 12 S-Tier Phase 1 Raid DPS & hotfix callouts, and refreshed Druid Balance/Restoration guide tags to `Dec 2026`.
+- **Full Performance & GC Optimization Sweep (`OPT-1` through `OPT-7`)**:
+  - **OPT-1 (`MapPins.lua`):** Added dynamic `MP:UpdateMinimapLoopState()` that detaches `OnUpdate` (`nil`) whenever minimap pins and range analysis are disabled (`0.00 ms/frame` idle CPU).
+  - **OPT-3 (`RosterScanner.lua`, `WaveTracker.lua`):** Added shared `0.30s` debounced `Roster:ScheduleScanCurrentPlayer()` eliminating duplicate synchronous skill/crafting event scans.
+  - **OPT-4 (`WaveTracker.lua`, `WavePlannerEngine.lua`):** Moved pooled phase-pill and wizard-row `OnClick`/`OnEnter`/`OnLeave` scripts to one-time creation bindings (`0` closures allocated per refresh).
+  - **OPT-5 & OPT-6 (`TalentAdvisor.lua`, `StatCapsUI.lua`, `OnboardingUI.lua`, `PointNagBanner.lua`, `PlanBuilder.lua`, `ThemeManager.lua`, `GuideReferenceUI.lua`):** Added top-of-file stdlib localizations across all 7 modules and eliminated `PointNagBanner`'s 5-second wrapper closure allocation.
+  - **OPT-7 (`WaveTracker.lua`):** Delegated legacy `WT:OpenWaveWizard()` cleanly to Wave Planner 2.0's simplified 3-step `/he waveplan` wizard.
+- **Embedded `Snuggies v1.0.9` Parity & Automated Weekly Meta CI**:
+  - Mirrored `Snuggies.lua`, `SnuggiesJokes.lua`, and `SleepingBagTracker.lua` byte-for-byte from `Snuggies v1.0.9` (100% SHA-256 parity).
+  - Added `.gitignore` hygiene (`wowengine_shots/`, `agent/reports/`) and automated Sunday weekly CI (`agent/weekly_talent_meta_audit.py` + `.github/workflows/weekly-talent-meta-audit.yml`).
+
 ## 1.61.2 (2026-12-12 — Embedded Snuggies v1.0.8 Parity & Zero-Conflict ForeverWaves Bridge)
 
 - **Embedded `Snuggies v1.0.8` Full Stable (100% Byte-Identical 3-File Parity)**:

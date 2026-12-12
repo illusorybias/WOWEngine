@@ -1077,25 +1077,40 @@ VRA.VENDORS_BY_FACTION = {
             prof = "Blacksmithing / Leatherworking / Tailoring",
             repNote = "Guardians of Hyjal — Crafted Tier 1 (Seal of Armorcrafting / Malleable Essence 274030)",
             recipes = {
-                -- Blacksmithing (4 of 20 individually verified: Warrior Glory + Paladin Justice)
+                -- Blacksmithing (11 of 20 individually verified: Warrior Glory + Paladin Justice)
+                { itemID = 273976, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Justice Leggings",           bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273977, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Justice Gauntlets",          bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 273978, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Justice Spaulders",          bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273979, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Justice Greaves",            bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273980, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Justice Legplates",          bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273981, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Justice Gloves",             bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 274012, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Legplates of Glory",         bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 274013, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Gauntlets of Glory",         bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 274014, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Shoulders of Glory",         bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
-                -- Leatherworking (11 of 36 individually verified: Druid Grovekeeper + Shaman Spiritcaller)
+                { itemID = 274015, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Greaves of Glory",           bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 274016, spellID = nil, reqSkill = 300, prof = "Blacksmithing",  name = "Plans: Legguards of Glory",         bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                -- Leatherworking (18 of 36 individually verified: Druid Grovekeeper + Hunter Wildstalker + Rogue Grimstitch + Shaman Spiritcaller)
                 { itemID = 273954, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Grovekeeper Shoulderpads", bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 273957, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Grovekeeper Mitts",        bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 273960, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Grovekeeper Legguards",    bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 273962, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Grovekeeper Pauldrons",    bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 273963, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Grovekeeper Boots",        bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 273967, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Grovekeeper Treads",       bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273968, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Wildstalker's Legguards",  bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273969, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Wildstalker's Gauntlets",  bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273970, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Wildstalker's Spaulders",  bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273971, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Wildstalker's Greaves",    bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273996, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Grimstitch Pants",         bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273997, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Grimstitch Gloves",        bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273998, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Grimstitch Spaulders",     bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 274002, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Spiritcaller Spaulders",   bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 274005, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Spiritcaller Gauntlets",   bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 274006, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Spiritcaller Epaulets",    bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 274007, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Spiritcaller Greaves",     bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 276545, spellID = nil, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Spiritcaller Boots",       bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
-                -- Tailoring (9 of 16 individually verified: Mage Manaflare + Priest Conviction + Warlock Demonheart)
+                -- Tailoring (10 of 16 individually verified: Mage Manaflare + Priest Conviction + Warlock Demonheart)
                 { itemID = 273972, spellID = nil, reqSkill = 300, prof = "Tailoring",      name = "Pattern: Manaflare Pants",          bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
+                { itemID = 273973, spellID = nil, reqSkill = 300, prof = "Tailoring",      name = "Pattern: Manaflare Gloves",         bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 273974, spellID = nil, reqSkill = 300, prof = "Tailoring",      name = "Pattern: Manaflare Mantle",         bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 273975, spellID = nil, reqSkill = 300, prof = "Tailoring",      name = "Pattern: Manaflare Boots",          bop = true, repNote = "Guardians of Hyjal — Crafted T1" },
                 { itemID = 273988, spellID = nil, reqSkill = 300, prof = "Tailoring",      name = "Pattern: Pants of Conviction",      bop = true, repNote = "Guardians of Hyjal — Crafted T1" },

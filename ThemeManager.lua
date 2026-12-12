@@ -1,6 +1,10 @@
 local addonName, NS = ...
 local C = NS.Compat
 
+-- Hot-path Lua stdlib localization (FU-068 / OPT-5)
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local string, table, math = string, table, math
+
 -- ============================================================
 -- WOWEngine Dual Visual Theme Manager (FU-001)
 -- Exclusively for World of Warcraft: Forever (1.60.1 / Interface 16001)
