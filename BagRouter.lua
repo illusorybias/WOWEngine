@@ -387,6 +387,20 @@ end
 -- Normalize and validate a cached bank snapshot so Vault (48-slot 8x6 on Forever), B1..B8,
 -- unlocked counts, and total capacity always reconcile 1:1 (and stale 0/0 or legacy shifted snapshots are sanitized).
 local FOREVER_BANK_VAULT_SLOTS = (C and tonumber(C.FOREVER_BANK_VAULT_SLOTS)) or 48
+local FOREVER_BANK_VAULT_ITEM_ID = (C and tonumber(C.FOREVER_BANK_VAULT_ITEM_ID)) or 242709
+
+local function IsForeverVaultTabBag(entry)
+    if type(entry) ~= "table" then return false end
+    local sl = tonumber(entry.slots) or 0
+    if sl >= FOREVER_BANK_VAULT_SLOTS then return true end
+    local iid = tonumber(entry.itemID)
+    if iid and iid == FOREVER_BANK_VAULT_ITEM_ID then return true end
+    local nm = type(entry.name) == "string" and string.lower(entry.name) or ""
+    if nm ~= "" and (string.find(nm, "character bank tab bag", 1, true) or string.find(nm, "(dnt)", 1, true)) then
+        return true
+    end
+    return false
+end
 
 local function NormalizeBankData(bankData)
     if type(bankData) ~= "table" then return nil end
@@ -414,11 +428,11 @@ local function NormalizeBankData(bankData)
         local s1 = rawSlots[1]
         local s1Slots = tonumber(s1.slots) or 0
         local s1BagID = tonumber(s1.bagID)
-        local isLeakedVault48 = (s1Slots >= FOREVER_BANK_VAULT_SLOTS)
+        local isLeakedVault48 = IsForeverVaultTabBag(s1)
         local isLeakedReagent = (reagentBagID ~= nil and s1BagID ~= nil and s1BagID == reagentBagID)
         if isLeakedVault48 or isLeakedReagent then
-            if isLeakedVault48 and rawBaseSlots < FOREVER_BANK_VAULT_SLOTS then
-                baseSlots = s1Slots
+            if isLeakedVault48 and (rawBaseSlots < FOREVER_BANK_VAULT_SLOTS or ((rawBaseUsed or 0) == 0 and (tonumber(s1.usedSlots) or 0) > 0)) then
+                baseSlots = math.max(FOREVER_BANK_VAULT_SLOTS, s1Slots)
                 local s1Free = tonumber(s1.freeSlots)
                 if s1Free and s1Free >= 0 and s1Free <= baseSlots then
                     baseFree = s1Free
@@ -452,7 +466,7 @@ local function NormalizeBankData(bankData)
         if type(s) == "table" then
             local sl = tonumber(s.slots) or 0
             local bid = tonumber(s.bagID)
-            local invalidBag = (sl >= FOREVER_BANK_VAULT_SLOTS)
+            local invalidBag = IsForeverVaultTabBag(s)
                 or (bid ~= nil and (bid == baseBankID or (reagentBagID ~= nil and bid == reagentBagID)))
             if not invalidBag and (sl > 0 or s.purchased == true) then
                 if idx > purchased then purchased = idx end
@@ -472,8 +486,7 @@ local function NormalizeBankData(bankData)
         local s = rawSlots[idx]
         local isPurchased = (idx <= purchased)
         local bid = (type(s) == "table" and tonumber(s.bagID)) or nil
-        local rawSl = (type(s) == "table" and tonumber(s.slots)) or 0
-        local isDupOrInvalid = (rawSl >= FOREVER_BANK_VAULT_SLOTS)
+        local isDupOrInvalid = (type(s) == "table" and IsForeverVaultTabBag(s))
             or ((bid ~= nil) and (bid == baseBankID or (reagentBagID ~= nil and bid == reagentBagID) or seenBagIDs[bid] == true))
         if not isPurchased then
             normSlots[idx] = {
@@ -533,7 +546,7 @@ local function NormalizeBankData(bankData)
     local totUsed = math.max(0, totCap - totFree)
 
     return {
-        bankSchemaRev = math.max(schemaRev, 4),
+        bankSchemaRev = math.max(schemaRev, 5),
         purchasedSlots = purchased,
         maxBankSlots = maxSlots,
         isFull = (purchased >= maxSlots) or (bankData.isFull == true),
@@ -639,8 +652,10 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     local seenInvSlots = {}
     local anyBagData = false
 
-    -- Probe all B1..B8 slots in exact 1:1 left-to-right order before locking/finalizing (ERR-032 dedupe & guard)
-    for slotIdx = 1, maxBankSlots do
+    -- Probe 1..(maxBankSlots + 1) so if slot 1 is WoW: Forever's hidden 48-slot Character Bank Tab Bag (DNT) (item 242709, bagID 6),
+    -- shifting left preserves all 8 real purchasable bank bag slots (B1..B8 -> bagIDs 7..14).
+    local probeCount = maxBankSlots + 1
+    for slotIdx = 1, probeCount do
         local bagID, invSlot = nil, nil
         if type(C.GetBankBagSlotInfo) == "function" then
             bagID, invSlot = C.GetBankBagSlotInfo(slotIdx)
@@ -691,7 +706,9 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
 
             if numSlots > 0 or link ~= nil then
                 anyBagData = true
-                highestEquippedSlot = slotIdx
+                if slotIdx <= maxBankSlots then
+                    highestEquippedSlot = slotIdx
+                end
                 if bType == "empty" then bType = "regular" end
             end
         end
@@ -713,15 +730,13 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
         }
     end
 
-    -- ERR-032 / v1.60.23-beta.2 safeguard: WoW: Forever 1.60.1 has NO 48-slot equippable bank bag (48 = default 8x6 Bank Vault).
-    -- Unconditionally strip/shift any leaked 48-slot Vault container out of B1 regardless of clamped baseSlots,
-    -- promoting it into Vault counts only when rawBaseSlots reported <48, and re-aligning B1..B8 cleanly.
-    if type(probed[1]) == "table" and (tonumber(probed[1].slots) or 0) >= FOREVER_BANK_VAULT_SLOTS and (not probed[1].isValidBagItem) then
-        if rawBaseSlots < FOREVER_BANK_VAULT_SLOTS then
-            baseSlots = tonumber(probed[1].slots) or FOREVER_BANK_VAULT_SLOTS
-            baseFree = math.min(baseSlots, math.max(0, tonumber(probed[1].freeSlots) or 0))
-            baseUsed = math.max(0, baseSlots - baseFree)
-        end
+    -- ERR-032 / ERR-056: On WoW: Forever 1.60.1, the 48-slot Bank Vault is backed by hidden item 242709
+    -- ("Character Bank Tab Bag (DNT)") in bagID 6 (BankBag_1), while real equippable Bank Bags B1..B8 live in bagIDs 7..14.
+    -- Always promote that hidden 48-slot Vault tab's live capacity/free count into Vault and shift B1..B8 left!
+    if type(probed[1]) == "table" and IsForeverVaultTabBag(probed[1]) then
+        baseSlots = math.max(FOREVER_BANK_VAULT_SLOTS, tonumber(probed[1].slots) or FOREVER_BANK_VAULT_SLOTS)
+        baseFree = math.min(baseSlots, math.max(0, tonumber(probed[1].freeSlots) or 0))
+        baseUsed = math.max(0, baseSlots - baseFree)
         local shifted = {}
         highestEquippedSlot = 0
         for idx = 1, maxBankSlots do
@@ -729,7 +744,7 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
             if src then
                 src.slotIdx = idx
                 shifted[idx] = src
-                if src.hasEquip then highestEquippedSlot = idx end
+                if src.hasEquip and not IsForeverVaultTabBag(src) then highestEquippedSlot = idx end
             else
                 shifted[idx] = {
                     slotIdx = idx, bagID = nil, invSlot = nil, slots = 0, freeSlots = 0, usedSlots = 0,
@@ -774,8 +789,8 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
             }
         else
             local sl = p.slots or 0
-            -- Hard guard: WoW: Forever 1.60.1 has no >=48-slot equippable bank bag; never write a leaked Vault slot into B1..B8.
-            if sl >= FOREVER_BANK_VAULT_SLOTS then
+            -- Hard guard: WoW: Forever 1.60.1 has no >=48-slot equippable bank bag; never write hidden Vault tab into B1..B8.
+            if IsForeverVaultTabBag(p) then
                 sl = 0
             end
             local fr = (sl > 0) and math.min(sl, math.max(0, p.freeSlots or 0)) or 0
@@ -826,7 +841,7 @@ function BR:ScanCurrentPlayerBankBags(forceAtBank)
     local nextTs = (nowTs > prevTs) and nowTs or (prevTs + 1)
 
     local snap = {
-        bankSchemaRev = 4,
+        bankSchemaRev = 5,
         purchasedSlots = effectivePurchased,
         maxBankSlots = maxBankSlots,
         isFull = (isFull == true) or (effectivePurchased >= maxBankSlots),
@@ -2128,9 +2143,12 @@ function BR:OpenBagPriorityMatrix()
         scanBtn:SetScript("OnClick", function()
             if NS and NS.Roster and NS.Roster.ScanAll then pcall(NS.Roster.ScanAll, NS.Roster, true) end
             pcall(BR.ScanCurrentPlayerBags, BR)
-            -- Perform a live bank scan when at the Bank so removed/swapped B1-B8 bags clear immediately
+            -- Perform a live bank scan when at the Bank so removed/swapped B1-B8 bags update immediately
             if IsPlayerAtBank() then
-                pcall(BR.ScanCurrentPlayerBankBags, BR, true)
+                local okBank, errBank = pcall(BR.ScanCurrentPlayerBankBags, BR, true)
+                if not okBank and NS and type(NS.Print) == "function" then
+                    NS:Print("|cffff4444Bank scan error:|r " .. tostring(errBank))
+                end
             end
             BR:RefreshBagPriorityMatrix()
         end)

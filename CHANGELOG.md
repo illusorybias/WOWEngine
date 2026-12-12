@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.60.31 (2026-12-11 — ERR-056 Live Bank Bag Scan & Forever Vault Tab Fix)
+
+- **Fixed Stale Bank Bag Matrix & Silent `ScanCurrentPlayerBankBags` Failure (`ERR-056` — `Compat.lua`, `BagRouter.lua`)**:
+  - Added the missing `C.GetContainerItemID(bag, slot)` helper in `Compat.lua` (`BagRouter.lua` had been calling `C.GetContainerItemID` inside `pcall`, causing live bank scans on `BANKFRAME_OPENED`, `PLAYERBANKBAGSLOTS_CHANGED`, and **Scan & Refresh** to fail silently and freeze on stale cached bags).
+  - Fixed WoW: Forever `1.60.1` hidden 48-slot Vault container handling (`itemID 242709`, *"Character Bank Tab Bag (DNT)"* in `bagID 6`): `ScanCurrentPlayerBankBags()` and `NormalizeBankData()` (`bankSchemaRev = 5`) now unconditionally promote `242709` into Vault (`48` slots with live free/used counts) and probe `1..(maxBankSlots + 1)` (`bagID 6..14`) so all 8 real equippable Bank Bags (`B1..B8`) map 1:1 and update immediately on bank swaps or **Scan & Refresh**.
+- **Version Alignment (`Core.lua`, `WOWEngine.toc`, `README.md`)**:
+  - Updated `NS.FALLBACK_VERSION` / `NS.PACKAGER_VERSION`, `WOWEngine.toc`, and `README.md` cleanly to `1.60.31` (preserving byte-identical `Snuggies v1.0.7` parity).
+
 ## 1.60.30 (2026-12-11 — Embedded Snuggies v1.0.7 Selectable Chat Channels Full Stable Sync)
 
 - **Embedded `Snuggies v1.0.7` Full Stable (100% Byte-Identical Parity)**:

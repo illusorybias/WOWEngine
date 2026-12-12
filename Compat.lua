@@ -232,7 +232,9 @@ end
 
 -- WoW: Forever (1.60.1 / Interface 16001) permanent Bank Vault constant:
 -- Standard base Bank Vault (-1) is ALWAYS 48 slots (8x6) on WoW: Forever (NEVER Classic 24/28/32).
+-- On Forever 1.60.1, the 48-slot Bank Vault is backed by hidden item 242709 ("Character Bank Tab Bag (DNT)").
 C.FOREVER_BANK_VAULT_SLOTS = 48
+C.FOREVER_BANK_VAULT_ITEM_ID = 242709
 
 -- Resolve Classic / WoW: Forever (1.60.1) bank container IDs safely:
 -- Returns baseBankID (-1, 48-slot 8x6 Forever vault), firstBankBagID (6 when ReagentBag occupies 5; 5 otherwise), maxBankBagSlots (8 on WoW: Forever 1.60.1)
@@ -440,6 +442,27 @@ function C.GetContainerItemLink(bag, slot)
         return C_Container.GetContainerItemLink(bag, slot)
     elseif GetContainerItemLink then
         return GetContainerItemLink(bag, slot)
+    end
+    return nil
+end
+
+function C.GetContainerItemID(bag, slot)
+    if C_Container and type(C_Container.GetContainerItemID) == "function" then
+        local ok, id = pcall(C_Container.GetContainerItemID, bag, slot)
+        if ok and id then return id end
+    elseif type(GetContainerItemID) == "function" then
+        local ok, id = pcall(GetContainerItemID, bag, slot)
+        if ok and id then return id end
+    end
+    if C_Container and type(C_Container.GetContainerItemInfo) == "function" then
+        local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+        if ok and type(info) == "table" and info.itemID then
+            return info.itemID
+        end
+    end
+    local link = C.GetContainerItemLink(bag, slot)
+    if link and type(C.ExtractItemID) == "function" then
+        return C.ExtractItemID(link)
     end
     return nil
 end
