@@ -5,8 +5,8 @@ _G.WOWEngine = NS
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.60.34"
-NS.PACKAGER_VERSION = "1.60.34"
+NS.FALLBACK_VERSION = "1.61.0"
+NS.PACKAGER_VERSION = "1.61.0"
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
@@ -66,25 +66,27 @@ function NS:GetFactionProfile()
     if faction == "Horde" then
         return {
             faction = "Horde",
-            suiteName = "Horde 4-Wave Suite",
-            plan = "18-Character / 27-Tree / 4-Wave Horde",
+            suiteName = "Horde 5-Wave Suite",
+            plan = "18-Character / 27-Spec / 5-Wave Horde (WoW: Forever 1.60.1)",
             defaultWaves = {
-                { wave = 1, name = "Wave 1 (Starter & Hubs)",   targetLevel = 20 },
-                { wave = 2, name = "Wave 2 (Mount & Mid-Zone)", targetLevel = 40 },
-                { wave = 3, name = "Wave 3 (Pre-Endgame)",      targetLevel = 50 },
-                { wave = 4, name = "Wave 4 (Max Level Cap)",    targetLevel = 60 },
+                { wave = 1, name = "Wave 1 (Starter & Hubs)",   targetLevel = 15 },
+                { wave = 2, name = "Wave 2 (Journeyman & Lv25)",targetLevel = 25 },
+                { wave = 3, name = "Wave 3 (Artisan & Mount)",  targetLevel = 40 },
+                { wave = 4, name = "Wave 4 (Experienced Lv50)", targetLevel = 50 },
+                { wave = 5, name = "Wave 5 (Endgame Cap Lv60)", targetLevel = 60 },
             },
         }
     elseif faction == "Alliance" then
         return {
             faction = "Alliance",
-            suiteName = "Alliance Zero-Duplicate Suite",
-            plan = "26-Race / 13-Class Zero-Duplicate Alliance",
+            suiteName = "Alliance 5-Wave Suite",
+            plan = "18-Character / 27-Spec / 5-Wave Alliance (WoW: Forever 1.60.1)",
             defaultWaves = {
-                { wave = 1, name = "Wave 1 (Starter & Hubs)",   targetLevel = 20 },
-                { wave = 2, name = "Wave 2 (Mount & Mid-Zone)", targetLevel = 40 },
-                { wave = 3, name = "Wave 3 (Pre-Endgame)",      targetLevel = 50 },
-                { wave = 4, name = "Wave 4 (Max Level Cap)",    targetLevel = 60 },
+                { wave = 1, name = "Wave 1 (Starter & Hubs)",   targetLevel = 15 },
+                { wave = 2, name = "Wave 2 (Journeyman & Lv25)",targetLevel = 25 },
+                { wave = 3, name = "Wave 3 (Artisan & Mount)",  targetLevel = 40 },
+                { wave = 4, name = "Wave 4 (Experienced Lv50)", targetLevel = 50 },
+                { wave = 5, name = "Wave 5 (Endgame Cap Lv60)", targetLevel = 60 },
             },
         }
     end
@@ -338,6 +340,11 @@ function NS:EnsureDB(forceFull)
     WOWEngineDB.charPlansByRealm[realm] = WOWEngineDB.charPlansByRealm[realm] or {}
     WOWEngineDB.charPlansByRealm[realm][faction] = WOWEngineDB.charPlansByRealm[realm][faction] or {}
 
+    -- FU-090: Wave Planner 2.0 (schemaRev = 2) Groups x Waves x Phases store (keeps legacy waveByRealm intact)
+    WOWEngineDB.wavePlannerByRealm = WOWEngineDB.wavePlannerByRealm or {}
+    WOWEngineDB.wavePlannerByRealm[realm] = WOWEngineDB.wavePlannerByRealm[realm] or {}
+    WOWEngineDB.wavePlannerByRealm[realm][faction] = WOWEngineDB.wavePlannerByRealm[realm][faction] or {}
+
     WOWEngineDB.waveByRealm[realm] = WOWEngineDB.waveByRealm[realm] or {}
     if not WOWEngineDB.waveByRealm[realm][faction] then
         WOWEngineDB.waveByRealm[realm][faction] = {
@@ -482,6 +489,12 @@ function NS:GetCharPlans()
     NS:EnsureDB()
     local realm, faction = NS:GetContextKeys()
     return WOWEngineDB.charPlansByRealm[realm][faction]
+end
+
+function NS:GetWavePlannerDB()
+    NS:EnsureDB()
+    local realm, faction = NS:GetContextKeys()
+    return WOWEngineDB.wavePlannerByRealm[realm][faction]
 end
 
 function NS:UpdateGoldLedger()

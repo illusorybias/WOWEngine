@@ -1041,9 +1041,46 @@ function R:ScanCurrentPlayer()
     else
         existing.lockpickingSkill = 0
     end
+    -- FU-090: Wave Planner 2.0 live telemetry (race, capital hearth bind, rested XP, Dual Spec, sub-specs, Sleeping Bag)
+    if type(UnitRace) == "function" then
+        local okR, raceLoc = pcall(UnitRace, "player")
+        if okR and type(raceLoc) == "string" and raceLoc ~= "" then
+            existing.race = raceLoc
+        end
+    end
+    if type(GetBindLocation) == "function" then
+        local okB, bindLoc = pcall(GetBindLocation)
+        if okB and type(bindLoc) == "string" and bindLoc ~= "" then
+            existing.bindLocation = bindLoc
+        end
+    end
+    if type(GetXPExhaustion) == "function" and type(UnitXPMax) == "function" then
+        local ex = tonumber(GetXPExhaustion()) or 0
+        local mx = tonumber(UnitXPMax("player")) or 1
+        existing.restedPct = (mx > 0) and math.min(150, math.floor((ex / mx) * 100 + 0.5)) or 0
+    end
+    if type(GetNumSpecGroups) == "function" then
+        local okS, nSpec = pcall(GetNumSpecGroups)
+        if okS and tonumber(nSpec) then
+            existing.numSpecGroups = tonumber(nSpec)
+        end
+    end
+    if NS.WavePlanner and type(NS.WavePlanner.ScanCurrentPlayerSubSpecs) == "function" then
+        local okSub, subMap = pcall(NS.WavePlanner.ScanCurrentPlayerSubSpecs, NS.WavePlanner)
+        if okSub and type(subMap) == "table" and next(subMap) ~= nil then
+            existing.subSpecs = subMap
+        end
+    end
+    if (C and type(C.IsQuestFlaggedCompleted) == "function" and C.IsQuestFlaggedCompleted(79976))
+        or (C and type(C.GetItemCount) == "function" and (tonumber(C.GetItemCount(211527, true)) or 0) > 0) then
+        existing.hasSleepingBag = true
+    end
     roster[name] = existing
     if NS.MailRouter and type(NS.MailRouter.ScanCurrentPlayerFishingPoles) == "function" then
         pcall(NS.MailRouter.ScanCurrentPlayerFishingPoles, NS.MailRouter)
+    end
+    if NS.WavePlanner and type(NS.WavePlanner.SyncCurrentPlayerTelemetry) == "function" then
+        pcall(NS.WavePlanner.SyncCurrentPlayerTelemetry, NS.WavePlanner)
     end
     return existing
 end

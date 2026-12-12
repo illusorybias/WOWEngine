@@ -52,16 +52,16 @@ PB.META_SOURCES = {
 }
 
 PB.META_SOURCE_URLS = {
-    ["ARCHON.GG"]             = "https://www.archon.gg/classic-era",
+    ["ARCHON.GG"]             = "https://www.archon.gg/forever",
     ["MOBALYTICS.GG"]         = "https://mobalytics.gg/wow",
     ["MAXROLL.GG"]            = "https://maxroll.gg/wow",
-    ["WOWHEAD.COM/FOREVER"]   = "https://www.wowhead.com/classic/guides",
+    ["WOWHEAD.COM/FOREVER"]   = "https://www.wowhead.com/forever/guides",
     ["WOWFOREVERMETA.IO"]     = "https://wowforevermeta.io/",
     ["ILLUSORYBIAS PVE RAID"] = nil,
     ["ILLUSORYBIAS PVP"]      = nil,
-    ["Wowhead"]               = "https://www.wowhead.com/classic/guides",
-    ["Icy Veins"]             = "https://www.icy-veins.com/wow-classic/",
-    ["Archon.gg"]             = "https://www.archon.gg/classic-era",
+    ["Wowhead"]               = "https://www.wowhead.com/forever/guides",
+    ["Icy Veins"]             = "https://www.icy-veins.com/wow-forever/",
+    ["Archon.gg"]             = "https://www.archon.gg/forever",
     ["Murlok.io"]             = "https://murlok.io/",
     ["Mobalytics"]            = "https://mobalytics.gg/wow",
     ["Ms. Herman"]            = nil,

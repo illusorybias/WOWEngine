@@ -404,12 +404,10 @@ local ZONE_MAP_IDS = {
     ["Orgrimmar"]            = { classic = 1454, retail = 85 },
     ["Thunder Bluff"]        = { classic = 1456, retail = 88 },
     ["Undercity"]            = { classic = 1458, retail = 90 },
-    ["Silvermoon City"]      = { classic = 1954, retail = 110 },
     ["Stormwind"]            = { classic = 1453, retail = 84 },
     ["Stormwind City"]       = { classic = 1453, retail = 84 },
     ["Ironforge"]            = { classic = 1455, retail = 87 },
     ["Darnassus"]            = { classic = 1457, retail = 89 },
-    ["Exodar"]               = { classic = 1947, retail = 103 },
     ["Swamp of Sorrows"]     = { classic = 1435, retail = 51 },
     ["Arathi Highlands"]     = { classic = 1417, retail = 14 },
     ["Dustwallow Marsh"]     = { classic = 1445, retail = 70 },
@@ -1606,71 +1604,103 @@ function WT:InitQuestieDock()
             if GameTooltip then GameTooltip:Hide() end
         end)
 
-        -- Collapsible Body (shows top 3 active wave milestones + evenly aligned footer buttons)
+        -- Collapsible Body (FU-090 Wave Planner 2.0 Auto-Targeting 3-Line HUD + Quick Footer)
         local body = CreateFrame("Frame", nil, dock)
         body:SetPoint("TOPLEFT", 4, -26)
         body:SetPoint("BOTTOMRIGHT", -4, 4)
         dock.body = body
 
-        dock.miniRows = {}
-        for i = 1, 3 do
-            dockCbCounter = dockCbCounter + 1
-            local cbName = "WOWEngineDockCB" .. dockCbCounter
-            local cb = CreateFrame("CheckButton", cbName, body, "UICheckButtonTemplate")
-            cb:SetSize(18, 18)
-            cb:SetPoint("TOPLEFT", 4, -2 - (i - 1) * 20)
-
-            local builtIn = _G[cbName .. "Text"] or cb.Text
-            if builtIn and builtIn.SetText then builtIn:SetText("") end
-
-            local lbl = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            lbl:SetPoint("LEFT", cb, "RIGHT", 3, 0)
-            lbl:SetPoint("RIGHT", body, "RIGHT", -6, 0)
-            lbl:SetJustifyH("LEFT")
-            if lbl.SetWordWrap then lbl:SetWordWrap(false) end
-            if lbl.SetMaxLines then lbl:SetMaxLines(1) end
-            cb.lbl = lbl
-
-            cb:SetScript("OnClick", function(self)
-                if self.itemId then
-                    local curWs = NS:GetWaveState()
-                    if type(curWs) == "table" then
-                        curWs.completedChecklist = curWs.completedChecklist or {}
-                        local cKey = WT:GetCharKey()
-                        curWs.completedChecklist[cKey] = curWs.completedChecklist[cKey] or {}
-                        curWs.completedChecklist[cKey][self.itemId] = self:GetChecked() and true or false
-                    end
+        -- Line 1: Active target character + [Pin] / [Auto] toggle button
+        local bPin = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
+        bPin:SetSize(46, 18)
+        bPin:SetPoint("TOPRIGHT", body, "TOPRIGHT", -4, -3)
+        FitDockButtonText(bPin, "Auto")
+        bPin:SetScript("OnClick", function()
+            if NS.WavePlanner and type(NS.WavePlanner.GetPlanDB) == "function" then
+                local pdb = NS.WavePlanner:GetPlanDB()
+                if type(pdb) == "table" and type(pdb.planConfig) == "table" then
+                    pdb.planConfig.pinMyGroup = not (pdb.planConfig.pinMyGroup == true)
                     WT:RefreshQuestieDock()
-                    WT:RefreshUI()
+                    if WT.frame and WT.frame:IsShown() then WT:RefreshUI() end
                 end
-            end)
+            end
+        end)
+        bPin:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:AddLine("|cff00aeffHUD Group Targeting|r")
+            GameTooltip:AddLine("|cff00ff88Auto:|r Targets the lowest incomplete Group -> Wave -> Phase.", 0.9, 0.9, 0.9, true)
+            GameTooltip:AddLine("|cffffd100Pin:|r Locks HUD to your currently logged-in character's Group.", 0.9, 0.9, 0.9, true)
+            GameTooltip:Show()
+        end)
+        bPin:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        dock.bPin = bPin
 
-            dock.miniRows[i] = cb
-        end
+        local focusTxt = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        focusTxt:SetPoint("TOPLEFT", body, "TOPLEFT", 6, -5)
+        focusTxt:SetPoint("RIGHT", bPin, "LEFT", -4, 0)
+        focusTxt:SetJustifyH("LEFT")
+        if focusTxt.SetWordWrap then focusTxt:SetWordWrap(false) end
+        if focusTxt.SetMaxLines then focusTxt:SetMaxLines(1) end
+        dock.focusTxt = focusTxt
+
+        -- Line 2: Active phase requirement / delta
+        local deltaTxt = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        deltaTxt:SetPoint("TOPLEFT", focusTxt, "BOTTOMLEFT", 0, -4)
+        deltaTxt:SetPoint("RIGHT", body, "RIGHT", -6, 0)
+        deltaTxt:SetJustifyH("LEFT")
+        if deltaTxt.SetWordWrap then deltaTxt:SetWordWrap(false) end
+        if deltaTxt.SetMaxLines then deltaTxt:SetMaxLines(1) end
+        dock.deltaTxt = deltaTxt
+
+        -- Line 3: Visual Group Roll-Up Bar + Roster Progress
+        local barBg = CreateFrame("Frame", nil, body)
+        barBg:SetHeight(15)
+        barBg:SetPoint("TOPLEFT", deltaTxt, "BOTTOMLEFT", 0, -5)
+        barBg:SetPoint("TOPRIGHT", body, "TOPRIGHT", -6, -42)
+        local bgTex = barBg:CreateTexture(nil, "BACKGROUND")
+        bgTex:SetAllPoints(barBg)
+        if bgTex.SetColorTexture then bgTex:SetColorTexture(0.05, 0.10, 0.20, 0.92) end
+        local fillTex = barBg:CreateTexture(nil, "ARTWORK")
+        fillTex:SetPoint("TOPLEFT", barBg, "TOPLEFT", 1, -1)
+        fillTex:SetPoint("BOTTOMLEFT", barBg, "BOTTOMLEFT", 1, 1)
+        fillTex:SetWidth(2)
+        if fillTex.SetColorTexture then fillTex:SetColorTexture(0.14, 0.62, 0.28, 0.92) end
+        local barTxt = barBg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        barTxt:SetAllPoints(barBg)
+        barTxt:SetJustifyH("CENTER")
+        if barTxt.SetWordWrap then barTxt:SetWordWrap(false) end
+        dock.rollupBar = barBg
+        dock.rollupFill = fillTex
+        dock.rollupTxt = barTxt
 
         local bFull = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
-        bFull:SetSize(82, 20)
-        FitDockButtonText(bFull, "Checklist")
-        bFull:SetScript("OnClick", function() WT:ShowUI() end)
+        bFull:SetSize(74, 20)
+        FitDockButtonText(bFull, "Wave")
+        bFull:SetScript("OnClick", function() WT:ShowUI("groups") end)
         dock.bFull = bFull
 
         local bTrain = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
-        bTrain:SetSize(78, 20)
-        FitDockButtonText(bTrain, "Trainers")
+        bTrain:SetSize(74, 20)
+        FitDockButtonText(bTrain, "Gantt")
         bTrain:SetScript("OnClick", function()
-            local ok, err = pcall(function() WT:PrintTrainerLookup("") end)
-            if not ok then
-                if NS.RecordError then NS:RecordError("WaveTracker:DockTrainers", err) end
-                NS:Print("|cffff4444Trainer lookup error:|r " .. tostring(err))
+            if NS.WaveGantt and type(NS.WaveGantt.Toggle) == "function" then
+                NS.WaveGantt:Toggle()
+            else
+                WT:ShowUI("matrix")
             end
         end)
         dock.bTrain = bTrain
 
         local bSetup = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
         bSetup:SetSize(64, 20)
-        FitDockButtonText(bSetup, "Setup")
+        FitDockButtonText(bSetup, "Plan")
         bSetup:SetScript("OnClick", function()
-            if NS.Onboarding and NS.Onboarding.Show then NS.Onboarding:Show(1) end
+            if NS.WavePlanner and type(NS.WavePlanner.OpenPlanWizard) == "function" then
+                NS.WavePlanner:OpenPlanWizard()
+            elseif NS.Onboarding and NS.Onboarding.Show then
+                NS.Onboarding:Show(1)
+            end
         end)
         dock.bSetup = bSetup
 
@@ -1690,6 +1720,12 @@ function WT:ScheduleQuestieDockRefresh()
     local function doRefresh()
         questieDockRefreshPending = false
         pcall(WT.RefreshQuestieDock, WT)
+        if WT.frame and WT.frame.IsShown and WT.frame:IsShown() then
+            pcall(WT.RefreshUI, WT)
+        end
+        if NS.WaveGantt and NS.WaveGantt.frame and NS.WaveGantt.frame.IsShown and NS.WaveGantt.frame:IsShown() then
+            pcall(NS.WaveGantt.Refresh, NS.WaveGantt)
+        end
     end
     if C_Timer and C_Timer.After then
         C_Timer.After(0.25, doRefresh)
@@ -1708,80 +1744,107 @@ function WT:RefreshQuestieDock()
 
     WT:AttachQuestieDockPosition()
     local dock = WT.questieDock
-    local waveIdx, targetLevel, ready, behind = WT:GetWaveRosterStatus()
-    ready = type(ready) == "table" and ready or {}
-    behind = type(behind) == "table" and behind or {}
-    local pLevel = GetPlayerLevelSafe()
-    local _, phaseShort = WT:GetActivePhaseInfo(waveIdx, targetLevel)
     local collapsed = ws.questieHeaderCollapsed and true or false
 
+    local hud = (NS.WavePlanner and type(NS.WavePlanner.ResolveAutoHudTarget) == "function")
+        and NS.WavePlanner:ResolveAutoHudTarget() or nil
+
+    if hud and hud.group then
+        local g = hud.group
+        local wIdx = hud.wave or 1
+        local wMeta = hud.waveMeta or { gateLv = 15, profGate = 75 }
+        local ph = hud.phase or { id = "P1.1", short = "Lv5", label = "Start" }
+        local gReady = (g.waveReady and g.waveReady[wIdx]) or 0
+        local gTotal = #(g.chars or {})
+        local gPct = (g.wavePct and g.wavePct[wIdx]) or 0
+        local rReady = (hud.snapshot and hud.snapshot.rosterWaveReady and hud.snapshot.rosterWaveReady[wIdx]) or 0
+        local rTotal = (hud.snapshot and hud.snapshot.totalChars) or gTotal
+
+        if dock.hdrTxt then
+            dock.hdrTxt:SetText(string.format("|cff00aeffWOWEngine|r |cffffd100%s|r • |cff4dc3ffW%d %s|r (%d/%d)",
+                tostring(g.short or "G1"), wIdx, tostring(ph.id or "P1.1"), gReady, gTotal))
+        end
+        if dock.toggleTxt then
+            dock.toggleTxt:SetText(collapsed and "|cffffd100[+]|r" or "|cffaaaaaa[-]|r")
+        end
+        UpdateQuestieDockWidth(dock)
+
+        if collapsed then
+            if dock.body then dock.body:Hide() end
+            dock:SetHeight(26)
+            return
+        end
+
+        if dock.body then dock.body:Show() end
+        if dock.bPin then
+            FitDockButtonText(dock.bPin, hud.pinMyGroup and "|cffffd100Pin|r" or "Auto")
+        end
+
+        local fc = hud.focusChar
+        if dock.focusTxt then
+            if fc and fc.isLive then
+                dock.focusTxt:SetText(string.format("|cff00ff88>|r |cffffffff%s|r (You) • Lv%d/%d",
+                    tostring(fc.name or "?"), tonumber(fc.level) or 1, tonumber(wMeta.gateLv) or 15))
+            elseif fc then
+                dock.focusTxt:SetText(string.format("|cffffd100Switch ->|r |cffffffff%s|r (%s W%d %s)",
+                    tostring(fc.name or "?"), tostring(g.short or "G1"), wIdx, tostring(ph.id or "")))
+            else
+                dock.focusTxt:SetText("|cff00ff00All Groups Complete!|r")
+            end
+        end
+
+        if dock.deltaTxt then
+            local pr = fc and ph and fc.phaseResults and fc.phaseResults[ph.id]
+            if pr and type(pr.missing) == "table" and #pr.missing > 0 then
+                dock.deltaTxt:SetText("|cffffaa44Next:|r " .. tostring(pr.missing[1]))
+            elseif pr and pr.done then
+                dock.deltaTxt:SetText("|cff00ff88" .. tostring(ph.id) .. " Complete!|r")
+            else
+                dock.deltaTxt:SetText("|cffaaaaaa" .. tostring(ph.label or "") .. "|r")
+            end
+        end
+
+        if dock.rollupBar and dock.rollupFill and dock.rollupTxt then
+            local barW = math.max(120, (dock:GetWidth() or 264) - 20)
+            local fillW = math.max(2, math.floor((barW - 2) * (math.max(0, math.min(100, gPct)) / 100)))
+            dock.rollupFill:SetWidth(fillW)
+            if dock.rollupFill.SetColorTexture then
+                if gPct >= 100 then
+                    dock.rollupFill:SetColorTexture(0.12, 0.68, 0.24, 0.92)
+                elseif gPct >= 50 then
+                    dock.rollupFill:SetColorTexture(0.82, 0.62, 0.12, 0.90)
+                else
+                    dock.rollupFill:SetColorTexture(0.14, 0.48, 0.80, 0.90)
+                end
+            end
+            dock.rollupTxt:SetText(string.format("%s W%d: %d%%  |  Roster W%d: %d/%d",
+                tostring(g.short or "G1"), wIdx, gPct, wIdx, rReady, rTotal))
+        end
+
+        dock:SetHeight(114)
+        LayoutDockFooterButtons(dock)
+        return
+    end
+
+    -- Fallback if WavePlanner not initialized
+    local waveIdx, targetLevel, ready, behind = WT:GetWaveRosterStatus()
+    local pLevel = GetPlayerLevelSafe()
+    local _, phaseShort = WT:GetActivePhaseInfo(waveIdx, targetLevel)
     if dock.hdrTxt then
-        dock.hdrTxt:SetText(string.format("|cff00aeffWOWEngine|r |cff4dc3ff%s|r |cff888888•|r |cffffd100W%d|r (Lv%d/%d | %d/%d Alts)",
-            tostring(phaseShort or "P1"), waveIdx, pLevel, targetLevel, #ready, #ready + #behind))
+        dock.hdrTxt:SetText(string.format("|cff00aeffWOWEngine|r |cff4dc3ff%s|r • |cffffd100W%d|r (Lv%d/%d | %d/%d)",
+            tostring(phaseShort or "P1"), waveIdx, pLevel, targetLevel, #(ready or {}), #(ready or {}) + #(behind or {})))
     end
     if dock.toggleTxt then
         dock.toggleTxt:SetText(collapsed and "|cffffd100[+]|r" or "|cffaaaaaa[-]|r")
     end
     UpdateQuestieDockWidth(dock)
-
     if collapsed then
         if dock.body then dock.body:Hide() end
         dock:SetHeight(26)
         return
     end
-
     if dock.body then dock.body:Show() end
-    local cKey = WT:GetCharKey()
-    local charChecks = (type(ws.completedChecklist) == "table" and type(ws.completedChecklist[cKey]) == "table")
-        and ws.completedChecklist[cKey] or {}
-
-    -- Show up to 3 relevant milestones (prioritizing unchecked items in current or earlier wave)
-    local checklist = type(WT.CHECKLIST) == "table" and WT.CHECKLIST or {}
-    local displayItems = {}
-    for _, item in ipairs(checklist) do
-        if type(item) == "table" and not charChecks[item.id] and (tonumber(item.wave) or 1) <= waveIdx then
-            table.insert(displayItems, item)
-            if #displayItems >= 3 then break end
-        end
-    end
-    if #displayItems < 3 then
-        for _, item in ipairs(checklist) do
-            if type(item) == "table" and not charChecks[item.id] and (tonumber(item.wave) or 1) > waveIdx then
-                table.insert(displayItems, item)
-                if #displayItems >= 3 then break end
-            end
-        end
-    end
-
-    local shownRows = 0
-    for i = 1, 3 do
-        local cb = dock.miniRows and dock.miniRows[i]
-        local item = displayItems[i]
-        if cb and item then
-            shownRows = shownRows + 1
-            cb.itemId = item.id
-            cb:SetChecked(false)
-            if cb.lbl then
-                cb.lbl:SetText(FormatCompactMilestoneText(item))
-            end
-            cb:Show()
-        elseif cb then
-            cb.itemId = nil
-            cb:Hide()
-        end
-    end
-
-    if shownRows == 0 and dock.miniRows and dock.miniRows[1] then
-        dock.miniRows[1].itemId = nil
-        dock.miniRows[1]:SetChecked(true)
-        if dock.miniRows[1].lbl then
-            dock.miniRows[1].lbl:SetText("|cff00ff00All Wave milestones checked!|r")
-        end
-        dock.miniRows[1]:Show()
-        shownRows = 1
-    end
-
-    dock:SetHeight(60 + (shownRows * 20))
+    dock:SetHeight(114)
     LayoutDockFooterButtons(dock)
 end
 
@@ -2190,25 +2253,236 @@ end
 function WT:SetWaveTrackerTab(tabId)
     local f = WT.frame
     if not f then return end
-    WT.activeTab = (tabId == "matrix") and "matrix" or "checklist"
+    if tabId == "matrix" or tabId == "checklist" or tabId == "groups" then
+        WT.activeTab = tabId
+    else
+        WT.activeTab = "groups"
+    end
 
-    if WT.activeTab == "matrix" then
+    if f.groupsPanel then f.groupsPanel:Hide() end
+    if f.checklistPanel then f.checklistPanel:Hide() end
+    if f.matrixPanel then f.matrixPanel:Hide() end
+
+    if WT.activeTab == "groups" then
+        f:SetSize(760, 585)
+        if f.groupsPanel then f.groupsPanel:Show() end
+        if f.tabGroupsBtn then f.tabGroupsBtn:SetText("|cffffd100Groups & Waves|r") end
+        if f.tabChecklistBtn then f.tabChecklistBtn:SetText("Checklist") end
+        if f.tabMatrixBtn then f.tabMatrixBtn:SetText("Phase Matrix") end
+        WT:RefreshGroupsDashboard()
+    elseif WT.activeTab == "matrix" then
         if NS and type(NS.CloseOtherMatrices) == "function" then
             NS:CloseOtherMatrices("wave")
         end
-        f:SetSize(710, 575)
-        f.checklistPanel:Hide()
+        f:SetSize(760, 585)
         f.matrixPanel:Show()
-        f.tabChecklistBtn:SetText("Questie & Checklist")
-        f.tabMatrixBtn:SetText("|cffffd100Waves & Phases Matrix|r")
+        if f.tabGroupsBtn then f.tabGroupsBtn:SetText("Groups & Waves") end
+        if f.tabChecklistBtn then f.tabChecklistBtn:SetText("Checklist") end
+        if f.tabMatrixBtn then f.tabMatrixBtn:SetText("|cffffd100Phase Matrix|r") end
         WT:RefreshWavePhaseMatrix()
     else
-        f:SetSize(565, 575)
-        f.matrixPanel:Hide()
+        f:SetSize(760, 585)
         f.checklistPanel:Show()
-        f.tabChecklistBtn:SetText("|cffffd100Questie & Checklist|r")
-        f.tabMatrixBtn:SetText("Waves & Phases Matrix")
+        if f.tabGroupsBtn then f.tabGroupsBtn:SetText("Groups & Waves") end
+        if f.tabChecklistBtn then f.tabChecklistBtn:SetText("|cffffd100Checklist|r") end
+        if f.tabMatrixBtn then f.tabMatrixBtn:SetText("Phase Matrix") end
     end
+end
+
+-- FU-090 View A: Upgraded Group x Wave x Phase Dashboard (Groups of 4 + Auto Roll-Ups)
+function WT:RefreshGroupsDashboard()
+    local f = WT.frame
+    if not f or not f.groupsScrollChild or not NS.WavePlanner then return end
+
+    local snap = NS.WavePlanner:ComputePlanSnapshot()
+    local db = snap.db
+    local groups = snap.groups or {}
+    local activeFilter = (db and db.planConfig and tonumber(db.planConfig.activeGroupFilter)) or 0
+    local waveView = tonumber(WT.dashboardWaveView) or 0 -- 0 = Auto (each group's active wave), 1..5 = specific wave
+
+    -- Update Group Filter Pills
+    for idx, pill in ipairs(f.groupPills or {}) do
+        if idx == 1 then
+            local sel = (activeFilter == 0)
+            pill:SetText((sel and "|cff00ff00* |r" or "") .. "All (" .. tostring(#groups) .. ")")
+            pill:Show()
+        else
+            local g = groups[idx - 1]
+            if g then
+                local sel = (activeFilter == g.index)
+                pill:SetText(string.format("%s%s %d%%", sel and "|cff00ff00*|r" or "", tostring(g.short or ("G" .. g.index)), tonumber(g.overallPct) or 0))
+                pill:Show()
+            else
+                pill:Hide()
+            end
+        end
+    end
+
+    -- Update Wave View Pills
+    for idx, wp in ipairs(f.wavePills or {}) do
+        local wVal = idx - 1
+        local sel = (waveView == wVal)
+        local lbl = (wVal == 0) and "Auto" or ("W" .. tostring(wVal))
+        wp:SetText(sel and ("|cffffd100[" .. lbl .. "]|r") or lbl)
+    end
+
+    local child = f.groupsScrollChild
+    f.groupCards = f.groupCards or {}
+    f.groupCharRows = f.groupCharRows or {}
+    local cardUsed, rowUsed = 0, 0
+    local curY = 2
+
+    for _, g in ipairs(groups) do
+        if activeFilter == 0 or activeFilter == g.index then
+            local showWave = (waveView > 0) and waveView or (g.activeWave or 1)
+            local wPct = (g.wavePct and g.wavePct[showWave]) or 0
+            local wReady = (g.waveReady and g.waveReady[showWave]) or 0
+            local gExpanded = not (db and db.dashCollapsed and db.dashCollapsed[g.index] == true)
+
+            cardUsed = cardUsed + 1
+            local hdr = f.groupCards[cardUsed]
+            if not hdr then
+                hdr = CreateFrame("Button", nil, child)
+                hdr:SetHeight(28)
+                local bg = hdr:CreateTexture(nil, "BACKGROUND")
+                bg:SetAllPoints(hdr)
+                hdr.bg = bg
+                local fill = hdr:CreateTexture(nil, "ARTWORK")
+                fill:SetPoint("TOPLEFT", hdr, "TOPLEFT", 1, -1)
+                fill:SetPoint("BOTTOMLEFT", hdr, "BOTTOMLEFT", 1, 1)
+                hdr.fill = fill
+                local txt = hdr:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                txt:SetPoint("LEFT", 10, 0)
+                txt:SetPoint("RIGHT", -96, 0)
+                txt:SetJustifyH("LEFT")
+                hdr.txt = txt
+                local rollTxt = hdr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                rollTxt:SetPoint("RIGHT", -8, 0)
+                rollTxt:SetJustifyH("RIGHT")
+                hdr.rollTxt = rollTxt
+                f.groupCards[cardUsed] = hdr
+            end
+            hdr:ClearAllPoints()
+            hdr:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+            hdr:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+            if hdr.bg.SetColorTexture then hdr.bg:SetColorTexture(0.06, 0.14, 0.28, 0.94) end
+            hdr.fill:SetWidth(math.max(2, math.floor(690 * (wPct / 100))))
+            if hdr.fill.SetColorTexture then
+                if wPct >= 100 then hdr.fill:SetColorTexture(0.10, 0.44, 0.20, 0.55)
+                else hdr.fill:SetColorTexture(0.14, 0.34, 0.62, 0.45) end
+            end
+            hdr.txt:SetText(string.format("%s |cffffd100%s|r |cffaaaaaa(%s)|r",
+                gExpanded and "[-]" or "[+]", tostring(g.name), tostring(g.role or "")))
+            hdr.rollTxt:SetText(string.format("|cff00ff88W%d: %d%% (%d/%d)|r", showWave, wPct, wReady, #(g.chars or {})))
+            hdr:SetScript("OnClick", function()
+                if db then
+                    db.dashCollapsed = db.dashCollapsed or {}
+                    db.dashCollapsed[g.index] = not (db.dashCollapsed[g.index] == true)
+                end
+                WT:RefreshGroupsDashboard()
+            end)
+            hdr:Show()
+            curY = curY + 30
+
+            if gExpanded then
+                local wPhases = NS.WavePlanner.PHASES_BY_WAVE[showWave] or {}
+                for _, cEval in ipairs(g.chars or {}) do
+                    rowUsed = rowUsed + 1
+                    local row = f.groupCharRows[rowUsed]
+                    if not row then
+                        row = CreateFrame("Frame", nil, child)
+                        row:SetHeight(44)
+                        local bg = row:CreateTexture(nil, "BACKGROUND")
+                        bg:SetAllPoints(row)
+                        row.bg = bg
+                        local topTxt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                        topTxt:SetPoint("TOPLEFT", 12, -5)
+                        topTxt:SetWidth(680)
+                        topTxt:SetJustifyH("LEFT")
+                        if topTxt.SetWordWrap then topTxt:SetWordWrap(false) end
+                        row.topTxt = topTxt
+                        row.pills = {}
+                        for pIdx = 1, 6 do
+                            local pb = CreateFrame("Button", nil, row)
+                            pb:SetSize(108, 18)
+                            pb:SetPoint("TOPLEFT", 12 + (pIdx - 1) * 112, -22)
+                            local pbg = pb:CreateTexture(nil, "BACKGROUND")
+                            pbg:SetAllPoints(pb)
+                            pb.bg = pbg
+                            local pt = pb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                            pt:SetAllPoints(pb)
+                            pt:SetJustifyH("CENTER")
+                            pb.txt = pt
+                            row.pills[pIdx] = pb
+                        end
+                        f.groupCharRows[rowUsed] = row
+                    end
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+                    row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                    if row.bg.SetColorTexture then
+                        row.bg:SetColorTexture(0.04, 0.09, 0.19, (rowUsed % 2 == 0) and 0.60 or 0.35)
+                    end
+
+                    local s = cEval.slot
+                    local cHex = GetClassColorHex(s.class)
+                    local liveTag = cEval.isLive and " |cff00aeff(You)|r" or (not cEval.isCreated and " |cffff6655[Uncreated]|r" or "")
+                    local restTag = (cEval.restedPct and cEval.restedPct > 0) and string.format(" |cff69ccf0Rest:%d%%|r", cEval.restedPct) or ""
+                    local subStr = (s.subSpec and s.subSpec ~= "") and (" [" .. s.subSpec .. "]") or ""
+                    row.topTxt:SetText(string.format("|c%s%s|r%s • Lv%d %s • |cffffd100%s|r | |cff00ff88%s + %s%s|r%s",
+                        cHex, tostring(cEval.name), liveTag, tonumber(cEval.level) or 0, tostring(s.race or ""),
+                        tostring(s.specPrimary or ""), tostring(s.p1 or ""), tostring(s.p2 or ""), subStr, restTag))
+
+                    for pIdx = 1, 6 do
+                        local pb = row.pills[pIdx]
+                        local ph = wPhases[pIdx]
+                        if ph then
+                            local pr = cEval.phaseResults[ph.id]
+                            local isDone = pr and pr.done
+                            local pct = pr and pr.pct or 0
+                            if pb.bg.SetColorTexture then
+                                if isDone then pb.bg:SetColorTexture(0.12, 0.58, 0.24, 0.90)
+                                elseif pct >= 40 then pb.bg:SetColorTexture(0.76, 0.54, 0.10, 0.88)
+                                else pb.bg:SetColorTexture(0.16, 0.22, 0.34, 0.88) end
+                            end
+                            pb.txt:SetText(string.format("%s %s", ph.id, isDone and "OK" or (pct .. "%")))
+                            pb:SetScript("OnClick", function()
+                                if cEval.isCreated then
+                                    NS.WavePlanner:ToggleManualPhaseCheck(cEval.key, ph.id)
+                                    WT:RefreshGroupsDashboard()
+                                    WT:ScheduleQuestieDockRefresh()
+                                end
+                            end)
+                            pb:SetScript("OnEnter", function(self)
+                                if not GameTooltip then return end
+                                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                                GameTooltip:AddLine(string.format("|cff00aeff%s|r — %s: %s", tostring(cEval.name), ph.id, ph.label))
+                                GameTooltip:AddLine(string.format("Progress: |cffffd100%d%%|r (Click to toggle manual override)", pct), 0.9, 0.9, 0.9)
+                                if pr and pr.completed then
+                                    for _, line in ipairs(pr.completed) do GameTooltip:AddLine("  + " .. tostring(line), 0.3, 1.0, 0.4, true) end
+                                end
+                                if pr and pr.missing then
+                                    for _, line in ipairs(pr.missing) do GameTooltip:AddLine("  - " .. tostring(line), 1.0, 0.65, 0.3, true) end
+                                end
+                                GameTooltip:Show()
+                            end)
+                            pb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+                            pb:Show()
+                        else
+                            pb:Hide()
+                        end
+                    end
+                    row:Show()
+                    curY = curY + 46
+                end
+            end
+            curY = curY + 4
+        end
+    end
+
+    for i = cardUsed + 1, #f.groupCards do f.groupCards[i]:Hide() end
+    for i = rowUsed + 1, #f.groupCharRows do f.groupCharRows[i]:Hide() end
+    child:SetHeight(math.max(360, curY + 10))
 end
 
 function WT:RefreshWavePhaseMatrix()
@@ -2392,7 +2666,7 @@ function WT:ShowUI(initialTab)
 
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         title:SetPoint("TOPLEFT", 16, -12)
-        title:SetText("|cff00aeffWOWEngine|r |cffffd100Questie Checklist & Wave Gate Sync|r")
+        title:SetText("|cff00aeffWOWEngine|r |cffffd100Wave Planner 2.0 — Groups, Waves & Phases|r")
 
         local subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
@@ -2402,25 +2676,42 @@ function WT:ShowUI(initialTab)
         closeBtn:SetPoint("TOPRIGHT", -4, -4)
         closeBtn:SetScript("OnClick", function() f:Hide() end)
 
-        -- Top Tab Selector Row: [Questie & Checklist] [Waves & Phases Matrix] [Recipe Matrix] [Plan Builder]
-        -- Sized cleanly for both 565px Checklist tab and 710px Matrix tab with zero overlap
+        -- Top Tab Selector Row: [Groups & Waves] [Checklist] [Phase Matrix] [Gantt Chart] [Plan Wizard]
+        local tabGroupsBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        tabGroupsBtn:SetSize(124, 22)
+        tabGroupsBtn:SetPoint("TOPLEFT", 16, -56)
+        tabGroupsBtn:SetText("|cffffd100Groups & Waves|r")
+        tabGroupsBtn:SetScript("OnClick", function() WT:SetWaveTrackerTab("groups") end)
+        f.tabGroupsBtn = tabGroupsBtn
+
         local tabChecklistBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        tabChecklistBtn:SetSize(144, 22)
-        tabChecklistBtn:SetPoint("TOPLEFT", 16, -56)
-        tabChecklistBtn:SetText("|cffffd100Questie & Checklist|r")
+        tabChecklistBtn:SetSize(88, 22)
+        tabChecklistBtn:SetPoint("LEFT", tabGroupsBtn, "RIGHT", 6, 0)
+        tabChecklistBtn:SetText("Checklist")
         tabChecklistBtn:SetScript("OnClick", function() WT:SetWaveTrackerTab("checklist") end)
         f.tabChecklistBtn = tabChecklistBtn
 
         local tabMatrixBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        tabMatrixBtn:SetSize(156, 22)
+        tabMatrixBtn:SetSize(102, 22)
         tabMatrixBtn:SetPoint("LEFT", tabChecklistBtn, "RIGHT", 6, 0)
-        tabMatrixBtn:SetText("Waves & Phases Matrix")
+        tabMatrixBtn:SetText("Phase Matrix")
         tabMatrixBtn:SetScript("OnClick", function() WT:SetWaveTrackerTab("matrix") end)
         f.tabMatrixBtn = tabMatrixBtn
 
+        local ganttTopBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        ganttTopBtn:SetSize(102, 22)
+        ganttTopBtn:SetPoint("LEFT", tabMatrixBtn, "RIGHT", 6, 0)
+        ganttTopBtn:SetText("|cff00ff88Gantt Chart|r")
+        ganttTopBtn:SetScript("OnClick", function()
+            if NS.WaveGantt and type(NS.WaveGantt.Open) == "function" then
+                NS.WaveGantt:Open()
+            end
+        end)
+        f.ganttTopBtn = ganttTopBtn
+
         local matricesTopBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        matricesTopBtn:SetSize(116, 22)
-        matricesTopBtn:SetPoint("LEFT", tabMatrixBtn, "RIGHT", 6, 0)
+        matricesTopBtn:SetSize(96, 22)
+        matricesTopBtn:SetPoint("LEFT", ganttTopBtn, "RIGHT", 6, 0)
         matricesTopBtn:SetText("Matrices Hub")
         matricesTopBtn:SetScript("OnClick", function()
             if NS.ToggleMatricesHub then
@@ -2432,12 +2723,64 @@ function WT:ShowUI(initialTab)
         f.matricesTopBtn = matricesTopBtn
 
         local planTopBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        planTopBtn:SetSize(96, 22)
+        planTopBtn:SetSize(104, 22)
         planTopBtn:SetPoint("TOPRIGHT", -16, -56)
-        planTopBtn:SetText("Plan Builder")
+        planTopBtn:SetText("|cffffd100Plan Wizard|r")
         planTopBtn:SetScript("OnClick", function()
-            if NS.PlanBuilder and NS.PlanBuilder.Show then NS.PlanBuilder:Show() end
+            if NS.WavePlanner and type(NS.WavePlanner.OpenPlanWizard) == "function" then
+                NS.WavePlanner:OpenPlanWizard()
+            elseif NS.PlanBuilder and NS.PlanBuilder.Show then
+                NS.PlanBuilder:Show()
+            end
         end)
+
+        -- ==========================================
+        -- TAB 1 PANEL: WAVE PLANNER 2.0 GROUPS x WAVES x PHASES DASHBOARD
+        -- ==========================================
+        local groupsPanel = CreateFrame("Frame", nil, f)
+        groupsPanel:SetPoint("TOPLEFT", 14, -84)
+        groupsPanel:SetPoint("BOTTOMRIGHT", -14, 46)
+        f.groupsPanel = groupsPanel
+
+        f.groupPills = {}
+        for i = 1, 6 do
+            local gp = CreateFrame("Button", nil, groupsPanel, "UIPanelButtonTemplate")
+            gp:SetSize(i == 1 and 66 or 100, 20)
+            if i == 1 then gp:SetPoint("TOPLEFT", 2, -2)
+            else gp:SetPoint("LEFT", f.groupPills[i - 1], "RIGHT", 4, 0) end
+            gp:SetScript("OnClick", function()
+                if NS.WavePlanner and type(NS.WavePlanner.GetPlanDB) == "function" then
+                    local pdb = NS.WavePlanner:GetPlanDB()
+                    if pdb and pdb.planConfig then
+                        pdb.planConfig.activeGroupFilter = (i == 1) and 0 or (i - 1)
+                    end
+                end
+                WT:RefreshGroupsDashboard()
+            end)
+            f.groupPills[i] = gp
+        end
+
+        f.wavePills = {}
+        for i = 1, 6 do
+            local wp = CreateFrame("Button", nil, groupsPanel, "UIPanelButtonTemplate")
+            wp:SetSize(i == 1 and 56 or 44, 18)
+            if i == 1 then wp:SetPoint("TOPLEFT", 2, -26)
+            else wp:SetPoint("LEFT", f.wavePills[i - 1], "RIGHT", 4, 0) end
+            wp:SetScript("OnClick", function()
+                WT.dashboardWaveView = i - 1
+                WT:RefreshGroupsDashboard()
+            end)
+            f.wavePills[i] = wp
+        end
+
+        local grpScroll = CreateFrame("ScrollFrame", "WOWEngineWaveGroupsScroll", groupsPanel, "UIPanelScrollFrameTemplate")
+        grpScroll:SetPoint("TOPLEFT", 0, -48)
+        grpScroll:SetPoint("BOTTOMRIGHT", -24, 2)
+        local grpChild = CreateFrame("Frame", nil, grpScroll)
+        grpChild:SetSize(696, 380)
+        grpScroll:SetScrollChild(grpChild)
+        f.groupsScroll = grpScroll
+        f.groupsScrollChild = grpChild
 
         -- ==========================================
         -- TAB 1 PANEL: QUESTIE & CHECKLIST (Intact)
@@ -2635,9 +2978,13 @@ function WT:ShowUI(initialTab)
         local bWizard = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         bWizard:SetSize(118, 24)
         bWizard:SetPoint("LEFT", bManage, "RIGHT", 6, 0)
-        bWizard:SetText("Wave Setup Wizard")
+        bWizard:SetText("3-Step Plan Wizard")
         bWizard:SetScript("OnClick", function()
-            WT:OpenWaveWizard()
+            if NS.WavePlanner and type(NS.WavePlanner.OpenPlanWizard) == "function" then
+                NS.WavePlanner:OpenPlanWizard()
+            else
+                WT:OpenWaveWizard()
+            end
         end)
 
         local bProcess = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -2658,7 +3005,7 @@ function WT:ShowUI(initialTab)
     end
 
     WT:RefreshUI()
-    WT:SetWaveTrackerTab(initialTab or WT.activeTab or "checklist")
+    WT:SetWaveTrackerTab(initialTab or WT.activeTab or "groups")
     WT.frame:Show()
     WT.frame:Raise()
 end
@@ -2747,7 +3094,9 @@ function WT:RefreshUI()
     end
 
     WT.frame.rosterTxt:SetText(table.concat(lines, "\n"))
-    if WT.activeTab == "matrix" then
+    if WT.activeTab == "groups" then
+        WT:RefreshGroupsDashboard()
+    elseif WT.activeTab == "matrix" then
         WT:RefreshWavePhaseMatrix()
     end
 end
@@ -2802,6 +3151,10 @@ pcall(levelWatch.RegisterEvent, levelWatch, "BAG_UPDATE_DELAYED")
 pcall(levelWatch.RegisterEvent, levelWatch, "BANKFRAME_OPENED")
 pcall(levelWatch.RegisterEvent, levelWatch, "PLAYERBANKSLOTS_CHANGED")
 pcall(levelWatch.RegisterEvent, levelWatch, "SKILL_LINES_CHANGED")
+pcall(levelWatch.RegisterEvent, levelWatch, "TRADE_SKILL_UPDATE")
+pcall(levelWatch.RegisterEvent, levelWatch, "SPELLS_CHANGED")
+pcall(levelWatch.RegisterEvent, levelWatch, "PLAYER_UPDATE_RESTING")
+pcall(levelWatch.RegisterEvent, levelWatch, "UPDATE_EXHAUSTION")
 pcall(levelWatch.RegisterEvent, levelWatch, "PLAYER_REGEN_ENABLED")
 levelWatch:SetScript("OnEvent", function(self, event, arg1, arg2)
     if event == "PLAYER_LEVEL_UP" then
@@ -2828,14 +3181,22 @@ levelWatch:SetScript("OnEvent", function(self, event, arg1, arg2)
             WT:ScheduleProfGateCheck(1.1, true)
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
+        if NS.WavePlanner and type(NS.WavePlanner.SyncCurrentPlayerTelemetry) == "function" then
+            pcall(NS.WavePlanner.SyncCurrentPlayerTelemetry, NS.WavePlanner)
+        end
+        WT:ScheduleQuestieDockRefresh()
         if WT and type(WT.ScheduleSleepingBagCheck) == "function" then
             WT:ScheduleSleepingBagCheck(false, true)
         end
         if WT and type(WT.ScheduleProfGateCheck) == "function" then
             WT:ScheduleProfGateCheck(4.0, false)
         end
-    elseif event == "SKILL_LINES_CHANGED" then
-        if WT and type(WT.ScheduleProfGateCheck) == "function" then
+    elseif event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_UPDATE" or event == "SPELLS_CHANGED" or event == "PLAYER_UPDATE_RESTING" or event == "UPDATE_EXHAUSTION" then
+        if NS.Roster and type(NS.Roster.ScanCurrentPlayer) == "function" then
+            pcall(NS.Roster.ScanCurrentPlayer, NS.Roster)
+        end
+        WT:ScheduleQuestieDockRefresh()
+        if event == "SKILL_LINES_CHANGED" and WT and type(WT.ScheduleProfGateCheck) == "function" then
             WT:ScheduleProfGateCheck(1.1, false)
         end
     elseif event == "PLAYER_REGEN_ENABLED" then

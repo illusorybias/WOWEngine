@@ -61,7 +61,9 @@ local function PrintHelp()
     NS:Print("|cffffd100/he pins|r [world|minimap|vendors|trainers|range|scan|status] - Open Map Pins window or toggle pin visibility")
     NS:Print("|cffffd100/he diag|r - Print live WoW Forever, Altoholic & Mastercraft diagnostic check")
     NS:Print("|cffffd100/he version|r [on|off] - Show loaded TOC version or toggle login/reload chat status line")
-    NS:Print("|cffffd100/he wave|r (or |cffffd100/he questie|r) - Open Questie Checklist & Wave Gate Sync")
+    NS:Print("|cffffd100/he wave|r (or |cffffd100/he questie|r) - Open Wave Planner 2.0 (Groups x Waves x Phases Dashboard & Checklist)")
+    NS:Print("|cffffd100/he gantt|r - Toggle Wave Project Plan & Gantt Chart (5 Waves x 19 Phases roll-up timeline)")
+    NS:Print("|cffffd100/he waveplan|r - Open Simplified 3-Step Wave Plan Builder Wizard (presets & 4 toggles)")
     NS:Print("|cffffd100/he sleep|r [on|off|pin|status|debug] - Lv14+ Sleeping Bag Tracker & navigation (auto-hides when owned)")
     NS:Print("|cffffd100/he snuggies|r [toggle|on|off|ask|down|status|demo] - Open Snuggies Camp Invite & Horde/Alliance Leaderboard Hub")
     NS:Print("|cffffd100/he exclusions|r - Open Per-Character Custom Item Exclusions editor (also in Step 4)")
@@ -434,9 +436,23 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                     NS:Print("Minimap button shown.")
                 end
             end
-        elseif cmd == "wave" or cmd == "questie" or cmd == "checklist" then
+        elseif cmd == "wave" or cmd == "waves" or cmd == "questie" or cmd == "checklist" then
             if NS.WaveTracker and NS.WaveTracker.ShowUI then
                 NS.WaveTracker:ShowUI()
+            end
+        elseif cmd == "gantt" or cmd == "projectplan" or cmd == "wavegantt" then
+            if NS.WaveGantt and NS.WaveGantt.Toggle then
+                NS.WaveGantt:Toggle()
+            else
+                NS:Print("|cffff9900Wave Gantt Chart module is not loaded.|r")
+            end
+        elseif cmd == "waveplan" or cmd == "planwizard" or cmd == "wavewizard" or cmd == "wizard" then
+            if NS.WavePlanner and NS.WavePlanner.OpenPlanWizard then
+                NS.WavePlanner:OpenPlanWizard()
+            elseif NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then
+                NS.WaveTracker:OpenWaveWizard()
+            else
+                NS:Print("|cffff9900Wave Plan Wizard module is not loaded.|r")
             end
         elseif cmd == "trainer" or cmd == "trainers" then
             if NS.WaveTracker and NS.WaveTracker.PrintTrainerLookup then
@@ -1655,7 +1671,7 @@ function NS:OpenMatricesHub()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
-        f:SetSize(496, 654)
+        f:SetSize(496, 700)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("HIGH")
         f:SetToplevel(true)
@@ -1799,12 +1815,22 @@ function NS:OpenMatricesHub()
                 end,
             },
             {
-                title = "Waves & Phases Progress Matrix",
-                desc  = "P1-P4 leveling, profession, and wave-gate progression across alts.",
-                btn   = "Open Phases",
+                title = "Wave Planner 2.0 (Groups x Waves x Phases)",
+                desc  = "Groups of 4, targeted spec & professions, auto-detected 5-Wave x 19-Phase progress.",
+                btn   = "Open Waves",
                 fn    = function()
                     if NS.WaveTracker and NS.WaveTracker.ShowUI then
-                        NS.WaveTracker:ShowUI("matrix")
+                        NS.WaveTracker:ShowUI("groups")
+                    end
+                end,
+            },
+            {
+                title = "Wave Project Plan & Gantt Chart (/he gantt)",
+                desc  = "Visual 5-Wave x 19-Phase timeline with Group roll-ups, active line & supply-chain flow.",
+                btn   = "Open Gantt",
+                fn    = function()
+                    if NS.WaveGantt and NS.WaveGantt.Open then
+                        NS.WaveGantt:Open()
                     end
                 end,
             },
@@ -1976,7 +2002,9 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             { label = "AddOn Options",          fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
             { label = "Alerts / Mutes",         fn = function() if NS.Mutes and NS.Mutes.OpenMutedManager then NS.Mutes:OpenMutedManager() end end },
             { label = "Switch UI Theme",        fn = function() if NS.Theme and NS.Theme.Toggle then NS.Theme:Toggle(true) end end },
-            { label = "Questie & Wave Sync",    fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end end },
+            { label = "Wave Planner 2.0",       fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI("groups") end end },
+            { label = "Wave Gantt Chart",       fn = function() if NS.WaveGantt and NS.WaveGantt.Toggle then NS.WaveGantt:Toggle() end end },
+            { label = "Wave Plan Wizard",       fn = function() if NS.WavePlanner and NS.WavePlanner.OpenPlanWizard then NS.WavePlanner:OpenPlanWizard() end end },
             { label = "Matrices Hub",           fn = function() if NS.ToggleMatricesHub then NS:ToggleMatricesHub() end end },
             { label = "Master Prof Matrix",     fn = function()
                 if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleMasterMatrix then
@@ -2044,7 +2072,6 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                     NS.BankSorter:ShowGoldLedgerWindow()
                 end
             end },
-            { label = "Wave Setup Wizard",      fn = function() if NS.WaveTracker and NS.WaveTracker.OpenWaveWizard then NS.WaveTracker:OpenWaveWizard() end end },
             { label = "Sleeping Bag (Lv14+)",   fn = function() if NS.WaveTracker and NS.WaveTracker.HandleSleepingBagSlash then NS.WaveTracker:HandleSleepingBagSlash("") end end },
             { label = "Snuggies Hub",           fn = function()
                 if NS.Snuggies and NS.Snuggies.ToggleMainUI then

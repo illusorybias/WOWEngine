@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.61.0 (2026-12-12 — Wave Planner 2.0: Optimizer, Groups x Waves x Phases, Gantt Chart & Auto-HUD)
+
+- **Wave Planner 2.0 Engine & Simplified 3-Step Plan Builder Wizard (`FU-090` — `WavePlannerEngine.lua`, `Core.lua`, `RosterScanner.lua`, `PlanBuilder.lua`)**:
+  - Built a deterministic **WoW: Forever (`1.60.1`) Roster Optimizer** supporting 4 simple toggles (*All 9 Classes*, *All 4 Faction Races*, *Every Spec — No Respec*, *Every Profession & 7 Crafting Sub-Specs*) and 5 built-in presets (*IllusoryBias 18 Full Completionist*, *Fast 4-Char Fuel Core*, *8-Char Profession & Sub-Spec Core*, *9-Char All Classes*, *Custom*) with full **Horde & Alliance 1:1 parity** (`G1 Fuel -> G2 Anvil -> G3 Loom -> G4 Foundry -> G5 Sanctum`).
+  - Added live **Forever Crafting Sub-Spec Scanner** (`IsSpellKnown` for all 7 quest-locked sub-specs: Armorsmith `9788`, Weaponsmith `9787`, Gnomish Eng `20219`, Goblin Eng `20222`, Elemental LW `10658`, Tribal LW `10660`, Dragonscale LW `10656`), plus `race`, `bindLocation`, `restedPct`, `numSpecGroups`, and `hasSleepingBag` telemetry in `RosterScanner.lua`.
+  - Added **Zero-Loss `schemaRev = 2` SavedVariables Migration** (`WOWEngineDB.wavePlannerByRealm[realm][faction]`) merging legacy `charPlansByRealm` + `waveByRealm` + live `roster` and auto-matching all existing alts 1:1 on login/reload without touching legacy tables.
+  - Added simplified 3-step **`/he waveplan` Wizard** (`HIGH` strata, `SetToplevel(true)`, full dual-theme registration).
+  - Cleaned up stale faction/URL metadata in `Core.lua`, `PlanBuilder.lua`, and `WaveTracker.lua` (`ZONE_MAP_IDS`) to strictly WoW: Forever `1.60.1`.
+- **Upgraded Groups x Waves x Phases Dashboard & Auto-Targeting Compact HUD (`WaveTracker.lua`)**:
+  - Upgraded **`/he wave`** (`760 x 585`) with the new default **Groups & Waves** tab featuring Group selector pills (`All`, `G1–G5`), Wave selector pills (`Auto`, `W1–W5`), expandable 4-character Group cards showing live Class color, Race, Target Spec, Target Professions & Sub-Spec, Rested %, clickable auto-detected **5 Waves x 19 Phases** pills (`P1.1–P5.3`) with hover tooltips, and automatic **Group Roll-Up** progress bars (preserving `Checklist` and `Phase Matrix` tabs).
+  - Upgraded the **Questie-Docked Compact HUD (`WOWEngineQuestieHeading`)** to auto-target the lowest incomplete `Group -> Wave -> Phase` (supporting `Leapfrog` horizontal rested rotation or `Vertical` sprint, plus `[Auto]`/`[Pin]` toggle, next-step delta line, Group Roll-Up bar, Roster W# ready count, and `[Wave]` `[Gantt]` `[Plan]` quick buttons).
+  - Wired debounced (`0.25s`) live refresh hooks on `TRADE_SKILL_UPDATE`, `SPELLS_CHANGED`, `PLAYER_UPDATE_RESTING`, and `UPDATE_EXHAUSTION`.
+- **Brand-New In-Game Wave Project Plan & Gantt Chart (`/he gantt` — `WaveGanttUI.lua`, `UI.lua`)**:
+  - Built a native **`920 x 560`** pooled-row **Gantt Chart** (`HIGH` strata, `SetToplevel(true)`, full dual-theme parity) with sticky collapsible Group/Character Y-axis rows, 5-Wave / Active-Wave-Phases X-axis timeline bars (Emerald = Done, Gold = Active Target, Blue = Rested/Partial, Slate = Queued), a vertical gold **Active Milestone Marker Line**, supply-chain flow footer, click-to-jump dashboard links, and rich hover tooltips listing exact completed vs. missing phase steps.
+  - Added `/he gantt` and `/he waveplan` slash commands, Matrices Hub cards, and Minimap menu shortcuts in `UI.lua`.
+- **Version & Parity Alignment (`WOWEngine.toc`, `Core.lua`, `README.md`)**:
+  - Bumped addon version to **`1.61.0`** (`## Interface: 16001`) while preserving byte-identical embedded **`Snuggies v1.0.7`** parity.
+
 ## 1.60.34 (2026-12-12 — ERR-059 Live Bank-Swap Auto-Refresh & `/he bagdebug` Diagnostic)
 
 - **Hardened Live Bank Bag Swap Detection & Refresh Feedback (`ERR-059` — `BagRouter.lua`, `UI.lua`)**:

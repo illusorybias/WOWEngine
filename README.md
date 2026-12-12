@@ -8,7 +8,7 @@
 
 Unified Horde & Alliance World of Warcraft addon built **exclusively for World of Warcraft: Forever (`1.60.1` / `Interface 16001`)**, **100% Free Forever (MIT)**, and **100% Blizzard TOS-compliant** (visual guidance and manual clicks only; zero automated `SendMail()`, `BuyMerchantItem()`, or talent-spending calls, zero runtime HTTP, and strictly native slash commands).
 
-- **CurseForge Listing:** [curseforge.com/wow/addons/wowengine](https://www.curseforge.com/wow/addons/wowengine) (`Project ID 1834847`, current Full Stable `v1.60.34`)
+- **CurseForge Listing:** [curseforge.com/wow/addons/wowengine](https://www.curseforge.com/wow/addons/wowengine) (`Project ID 1834847`, current Full Stable `v1.61.0`)
 - **Standalone Campfire Companion:** [Snuggies on CurseForge](https://www.curseforge.com/wow/addons/snuggies) (`Project ID 1854001`, `v1.0.7` — zero-conflict `_G.SnuggiesLoaded` bridge)
 - **CurseForge Page Copy & Launch Kit:** [`CURSEFORGE_PAGE_COPY.md`](./CURSEFORGE_PAGE_COPY.md)
 
@@ -20,7 +20,7 @@ Unified Horde & Alliance World of Warcraft addon built **exclusively for World o
 - **Bag Upgrade Priority Matrix, Sorter & Completed-Quest `DEL?` Badges (`/he bagmatrix`, `/he delcheck`):** 48-slot Bank Vault & B1–B8 slot mapping (`/he bankdebug`), `/hordeship bags` & `/hordeship bank` sorting, and bottom-left crimson **`DEL?`** badges for verified completed non-repeatable quest items.
 - **BiS Gear, Stat Caps, Talent Advisor, Spec Guides & 60-Second Point Watchdog (`/he plan`, `/he talent`, `/he stats`, `/he fullbis`, `/he guide`, `/he nag`):** Dual-Spec Plan Builder, 9-class Forever `C_Traits` Talent Advisor & live tree audit, Character Frame Stat Caps & Full Bracket BiS (Lv 1–29, 30–44, 45–59, 60), In-Game Spec Reference Sheet, and 60-second Unspent Talent & Legacy Point Watchdog with 100+ WoW-themed roasts.
 - **Live Performance Tracker & FPS-Style HUD (`/he perf`, `/he perf hud`, `/he perfgraph`):** Gold/hr by source (Auction, Loot, Quest, Trade), XP/hr, Quests/hr, and Active vs. AFK tracking with movable HUD counters and pure-Lua running graphs.
-- **Wave Leveling Sync, Lv 14+ Cozy Sleeping Bag Tracker & Built-In `Snuggies v1.0.0` Bridge (`/he wave`, `/he sleep`, `/he snuggies`):** Questie-docked Wave Heading, live Cozy Sleeping Bag quest tracker, and zero-conflict embedded `Snuggies` campfire invite hub & Horde/Alliance leaderboards.
+- **Wave Planner 2.0, Gantt Chart, Auto-HUD, Sleeping Bag Tracker & Built-In `Snuggies v1.0.7` Bridge (`/he wave`, `/he gantt`, `/he waveplan`, `/he sleep`, `/he snuggies`):** Simplified 3-step Wave Plan Wizard (4 toggles + 5 presets reproducing the 18-char / 27-spec / 7-sub-spec Horde & Alliance supply-chain roster), Groups x Waves x Phases Dashboard (`W1–W5`, 19 auto-detected phases), pooled native **Gantt Chart**, auto-targeting Questie-docked HUD (`Leapfrog` / `Vertical` + `[Auto]`/`[Pin]`), Lv 14+ Cozy Sleeping Bag tracker, and zero-conflict embedded `Snuggies` campfire invite hub.
 - **In-Game Bug Reporter (`/he bug`, `/he bugreport`):** Copy-pasteable diagnostics paired with the automated GitHub Actions Error-Triage Agent.
 
 ## Companion Addons (Recommended Optional Dependencies)
