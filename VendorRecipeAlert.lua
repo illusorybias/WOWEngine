@@ -338,7 +338,7 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [3081] = {
-            npcID = 3081, name = "Wunna Darkmane", zone = "Mulgore", subzone = "Bloodhoof Village", isMajorCity = false, x = 46.1, y = 58.2, prof = "Cooking",
+            npcID = 3081, name = "Wunna Darkmane", zone = "Mulgore", subzone = "Bloodhoof Village", isMajorCity = false, x = 45.6, y = 61.7, prof = "Cooking",
             recipes = {
                 { itemID = 5484, spellID = 6414, reqSkill = 35, prof = "Cooking", name = "Recipe: Roasted Kodo Meat", bop = false },
             },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.60.32 (2026-12-11 — ERR-057 Wunna Darkmane Live Coordinate Fix)
+
+- **Corrected Wunna Darkmane Vendor Coordinates (`ERR-057` — `VendorRecipeAlert.lua`)**:
+  - Updated **Wunna Darkmane** (`npcID 3081`, Mulgore — Bloodhoof Village, *Recipe: Roasted Kodo Meat*) from `46.1, 58.2` to verified live WoW: Forever `1.60.1` coordinates **`45.6, 61.7`** across tooltips, map pins, vendor alerts, and TomTom waypoints.
+- **Version Alignment (`Core.lua`, `WOWEngine.toc`, `README.md`)**:
+  - Updated `NS.FALLBACK_VERSION` / `NS.PACKAGER_VERSION`, `WOWEngine.toc`, and `README.md` cleanly to `1.60.32` (preserving byte-identical `Snuggies v1.0.7` parity).
+
 ## 1.60.31 (2026-12-11 — ERR-056 Live Bank Bag Scan & Forever Vault Tab Fix)
 
 - **Fixed Stale Bank Bag Matrix & Silent `ScanCurrentPlayerBankBags` Failure (`ERR-056` — `Compat.lua`, `BagRouter.lua`)**:
