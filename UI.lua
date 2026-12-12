@@ -608,7 +608,7 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             else
                 NS:Print("|cffff5555BagRouter completed-quest diagnostic unavailable.|r")
             end
-        elseif cmd == "bankdebug" or cmd == "bankdiag" then
+        elseif cmd == "bankdebug" or cmd == "bankdiag" or cmd == "bagdebug" or cmd == "bagdiag" then
             if NS.BagRouter and type(NS.BagRouter.RunBankDebug) == "function" then
                 NS.BagRouter:RunBankDebug()
             else

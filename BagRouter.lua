@@ -8,6 +8,8 @@ local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tost
 local string, table, math = string, table, math
 
 BR.isBankOpen = false
+BR._bankInteractionActive = false
+BR._bankFrameHooked = false
 
 local function SafeIsFrameShown(f)
     if type(f) ~= "table" then return false end
@@ -23,10 +25,14 @@ local function SafeIsFrameShown(f)
 end
 
 local function IsPlayerAtBank()
-    return BR.isBankOpen == true
+    if BR.isBankOpen == true
+        or BR._bankInteractionActive == true
         or SafeIsFrameShown(BankFrame)
         or SafeIsFrameShown(BankSlotsFrame)
-        or (NS and NS.BankSorter and NS.BankSorter.isBankOpen == true)
+        or (NS and NS.BankSorter and NS.BankSorter.isBankOpen == true) then
+        return true
+    end
+    return false
 end
 
 -- FU-088: Multi-profession specialty bag eligibility map (WoW: Forever 1.60.1)
@@ -1316,14 +1322,15 @@ function BR:PrintBagStatus()
     end
 end
 
--- Pure-Lua Bank Container Diagnostic (/he bankdebug) for ERR-032 live verification (zero /run or /script)
+-- Pure-Lua Bank Container Diagnostic (/he bankdebug or /he bagdebug) for live verification (zero /run or /script)
 function BR:RunBankDebug()
     local baseBankID, firstBankBag, maxBank = C.GetBankBagIDRange()
     local reagentBagID = (type(C.GetReagentBagContainerID) == "function" and C.GetReagentBagContainerID()) or nil
     local purchased, isFull = C.GetNumBankSlots()
-    NS:Print("=== WOWEngine ERR-032 Bank Container Diagnostic ===")
-    NS:Print(string.format("AtBank=%s | baseBankID=%s | reagentBagID=%s | firstBankBag=%s | maxBank=%s | GetNumBankSlots=%d (full=%s)",
-        tostring(IsPlayerAtBank()), tostring(baseBankID), tostring(reagentBagID), tostring(firstBankBag), tostring(maxBank), tonumber(purchased) or 0, tostring(isFull)))
+    NS:Print("=== WOWEngine Bank Container Diagnostic (/he bagdebug) ===")
+    NS:Print(string.format("AtBank=%s (isBankOpen=%s, BankFrame=%s, BankSlotsFrame=%s) | baseBankID=%s | reagentBagID=%s | firstBankBag=%s | maxBank=%s | GetNumBankSlots=%d (full=%s)",
+        tostring(IsPlayerAtBank()), tostring(BR.isBankOpen), tostring(SafeIsFrameShown(BankFrame)), tostring(SafeIsFrameShown(BankSlotsFrame)),
+        tostring(baseBankID), tostring(reagentBagID), tostring(firstBankBag), tostring(maxBank), tonumber(purchased) or 0, tostring(isFull)))
     NS:Print(string.format("Globals: BANK_CONTAINER=%s | NUM_BAG_SLOTS=%s | NUM_BANKBAGSLOTS=%s | NUM_TOTAL_EQUIPPED_BAG_SLOTS=%s",
         tostring(BANK_CONTAINER), tostring(NUM_BAG_SLOTS), tostring(NUM_BANKBAGSLOTS), tostring(NUM_TOTAL_EQUIPPED_BAG_SLOTS)))
     local baseSl = C.GetContainerNumSlots(baseBankID) or 0
@@ -1346,8 +1353,24 @@ function BR:RunBankDebug()
             local okI, v = pcall(BankSlotsFrame["Bag" .. idx].GetInventorySlot, BankSlotsFrame["Bag" .. idx])
             if okI then btnInv = v end
         end
-        NS:Print(string.format("  Slot B%d -> bagID=%s inv=%s (BankSlotsFrame.Bag%d=%s) slots=%d",
-            idx, tostring(bid), tostring(inv), idx, tostring(btnInv), bid and (C.GetContainerNumSlots(bid) or 0) or 0))
+        local apiInv = (type(BankButtonIDToInvSlotID) == "function") and select(2, pcall(BankButtonIDToInvSlotID, idx, 1)) or nil
+        local apiLink = (apiInv and GetInventoryItemLink) and select(2, pcall(GetInventoryItemLink, "player", apiInv)) or nil
+        NS:Print(string.format("  Slot B%d -> bagID=%s inv=%s (Btn=%s, BankBtnInv=%s) slots=%d link=%s",
+            idx, tostring(bid), tostring(inv), tostring(btnInv), tostring(apiInv), bid and (C.GetContainerNumSlots(bid) or 0) or 0, tostring(apiLink or "nil")))
+    end
+    local pName = C.GetPlayerName and C.GetPlayerName() or nil
+    local cached = pName and BR:GetCachedBankData(pName, nil) or nil
+    if type(cached) == "table" then
+        local parts = {}
+        for i = 1, 8 do
+            local s = cached.slots and cached.slots[i]
+            if s and s.purchased then
+                table.insert(parts, string.format("B%d:%ds(%s)", i, tonumber(s.slots) or 0, tostring(s.name or "Empty")))
+            end
+        end
+        NS:Print(string.format("  Cached [%s]: rev=%s | Vault=%d/%d | %s",
+            tostring(pName), tostring(cached.bankSchemaRev or "?"), tonumber(cached.baseBankFree) or 0, tonumber(cached.baseBankSlots) or 48,
+            (#parts > 0) and table.concat(parts, ", ") or "No purchased B1-B8"))
     end
 end
 
@@ -2144,11 +2167,25 @@ function BR:OpenBagPriorityMatrix()
             if NS and NS.Roster and NS.Roster.ScanAll then pcall(NS.Roster.ScanAll, NS.Roster, true) end
             pcall(BR.ScanCurrentPlayerBags, BR)
             -- Perform a live bank scan when at the Bank so removed/swapped B1-B8 bags update immediately
+            local pName = (C and C.GetPlayerName and C.GetPlayerName()) or "Current Character"
             if IsPlayerAtBank() then
-                local okBank, errBank = pcall(BR.ScanCurrentPlayerBankBags, BR, true)
+                local okBank, snapOrErr = pcall(BR.ScanCurrentPlayerBankBags, BR, true)
                 if not okBank and NS and type(NS.Print) == "function" then
-                    NS:Print("|cffff4444Bank scan error:|r " .. tostring(errBank))
+                    NS:Print("|cffff4444Bank scan error:|r " .. tostring(snapOrErr))
+                elseif okBank and type(snapOrErr) == "table" and NS and type(NS.Print) == "function" then
+                    local parts = {}
+                    for i = 1, 8 do
+                        local s = snapOrErr.slots and snapOrErr.slots[i]
+                        if s and s.purchased then
+                            table.insert(parts, string.format("B%d: %ds%s", i, tonumber(s.slots) or 0, s.name and (" (" .. s.name .. ")") or ""))
+                        end
+                    end
+                    NS:Print(string.format("|cff00ff88Refreshed %s|r — Bank %d/%d slots: %s",
+                        tostring(pName), tonumber(snapOrErr.purchasedSlots) or 0, tonumber(snapOrErr.maxBankSlots) or 8,
+                        (#parts > 0) and table.concat(parts, ", ") or "Vault only"))
                 end
+            elseif NS and type(NS.Print) == "function" then
+                NS:Print(string.format("|cff00aeffRefreshed inventory bags for %s.|r |cffffd100Open your Bank at a Banker|r to live-refresh B1-B8 bank bags.", tostring(pName)))
             end
             BR:RefreshBagPriorityMatrix()
         end)
@@ -4171,11 +4208,32 @@ bagEvents:RegisterEvent("MAIL_SHOW")
 bagEvents:RegisterEvent("TIME_PLAYED_MSG")
 pcall(bagEvents.RegisterEvent, bagEvents, "BANKFRAME_OPENED")
 pcall(bagEvents.RegisterEvent, bagEvents, "BANKFRAME_CLOSED")
+pcall(bagEvents.RegisterEvent, bagEvents, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+pcall(bagEvents.RegisterEvent, bagEvents, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
 pcall(bagEvents.RegisterEvent, bagEvents, "PLAYERBANKBAGSLOTS_CHANGED")
 pcall(bagEvents.RegisterEvent, bagEvents, "PLAYERBANKSLOTS_CHANGED")
+pcall(bagEvents.RegisterEvent, bagEvents, "UNIT_INVENTORY_CHANGED")
+pcall(bagEvents.RegisterEvent, bagEvents, "ITEM_UNLOCKED")
 pcall(bagEvents.RegisterEvent, bagEvents, "QUEST_LOG_UPDATE")
 pcall(bagEvents.RegisterEvent, bagEvents, "QUEST_TURNED_IN")
 pcall(bagEvents.RegisterEvent, bagEvents, "PLAYER_REGEN_ENABLED")
+
+local function EnsureBankFrameShowHook()
+    if BR._bankFrameHooked then return end
+    if BankFrame and type(BankFrame.HookScript) == "function" then
+        BR._bankFrameHooked = true
+        pcall(BankFrame.HookScript, BankFrame, "OnShow", function()
+            BR.isBankOpen = true
+            pcall(BR.ScanCurrentPlayerBankBags, BR, true)
+            if BR.matrixFrame and BR.matrixFrame.IsShown and BR.matrixFrame:IsShown() then
+                pcall(BR.RefreshBagPriorityMatrix, BR)
+            end
+        end)
+        pcall(BankFrame.HookScript, BankFrame, "OnHide", function()
+            BR.isBankOpen = false
+        end)
+    end
+end
 
 local bankBagScanPending = false
 local function ScheduleBankBagRefresh()
@@ -4223,7 +4281,9 @@ bagEvents:SetScript("OnEvent", function(self, event, arg1)
             roster[name].playedTime = tonumber(arg1)
         end
     elseif event == "BANKFRAME_OPENED" then
+        EnsureBankFrameShowHook()
         BR.isBankOpen = true
+        BR._bankInteractionActive = true
         pcall(BR.ScanCurrentPlayerBankBags, BR, true)
         if BR.matrixFrame and BR.matrixFrame.IsShown and BR.matrixFrame:IsShown() then
             pcall(BR.RefreshBagPriorityMatrix, BR)
@@ -4234,10 +4294,37 @@ bagEvents:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "BANKFRAME_CLOSED" then
         -- Never re-scan after BANKFRAME_CLOSED: bank containers return 0 once closed and would wipe cache
         BR.isBankOpen = false
+        BR._bankInteractionActive = false
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
+        local bankerType = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Banker
+        if bankerType and arg1 == bankerType then
+            EnsureBankFrameShowHook()
+            BR.isBankOpen = true
+            BR._bankInteractionActive = true
+            pcall(BR.ScanCurrentPlayerBankBags, BR, true)
+            if BR.matrixFrame and BR.matrixFrame.IsShown and BR.matrixFrame:IsShown() then
+                pcall(BR.RefreshBagPriorityMatrix, BR)
+            end
+            ScheduleBankBagRefresh()
+        end
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        local bankerType = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Banker
+        if bankerType and arg1 == bankerType then
+            BR.isBankOpen = false
+            BR._bankInteractionActive = false
+        end
     elseif event == "PLAYERBANKBAGSLOTS_CHANGED" or event == "PLAYERBANKSLOTS_CHANGED" then
         if IsPlayerAtBank() then
             ScheduleBankBagRefresh()
             pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
+        end
+    elseif event == "UNIT_INVENTORY_CHANGED" then
+        if (arg1 == nil or arg1 == "player") and IsPlayerAtBank() then
+            ScheduleBankBagRefresh()
+        end
+    elseif event == "ITEM_UNLOCKED" then
+        if IsPlayerAtBank() then
+            ScheduleBankBagRefresh()
         end
     elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_TURNED_IN" then
         -- Lazy dirty-flag instead of synchronously rebuilding quest log 15x per burst (FU-068)
@@ -4262,6 +4349,7 @@ bagEvents:SetScript("OnEvent", function(self, event, arg1)
         end
     else
         if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+            EnsureBankFrameShowHook()
             pcall(BR.InstallBagBiSHooks, BR)
             activeQuestCache.dirty = true
             if C_Timer and C_Timer.After then

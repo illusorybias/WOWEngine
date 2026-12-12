@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.60.34 (2026-12-12 — ERR-059 Live Bank-Swap Auto-Refresh & `/he bagdebug` Diagnostic)
+
+- **Hardened Live Bank Bag Swap Detection & Refresh Feedback (`ERR-059` — `BagRouter.lua`, `UI.lua`)**:
+  - Wired `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` / `HIDE` (`Enum.PlayerInteractionType.Banker`), `BankFrame:OnShow` / `OnHide` hooks, `UNIT_INVENTORY_CHANGED` (`"player"`), and `ITEM_UNLOCKED` (debounced while at Bank) so swapping bags directly inside Bank Bag Slots `B1..B8` updates the Bag Upgrade Priority Matrix immediately without reopening the bank.
+  - Updated **Scan & Refresh** in `/he bagmatrix` to print a clear live status summary of refreshed `B1..B8` bank bags when at the Bank — or explicitly remind the player to open their Bank at a Banker when clicked away from the Bank.
+  - Added `/he bagdebug` alias alongside `/he bankdebug` and expanded the diagnostic output to show `BankButtonIDToInvSlotID(1..8, 1)` live item links and the current character's cached `bankSchemaRev` / `B1..B8` snapshot.
+- **Version Alignment (`Core.lua`, `WOWEngine.toc`, `README.md`)**:
+  - Updated `NS.FALLBACK_VERSION` / `NS.PACKAGER_VERSION`, `WOWEngine.toc`, and `README.md` cleanly to `1.60.34` (preserving byte-identical `Snuggies v1.0.7` parity).
+
 ## 1.60.33 (2026-12-11 — ERR-058 Raw Rockscale Cod & TradeSkill Difficulty Mail Routing Fix)
 
 - **Fixed `Raw Rockscale Cod` & All TradeSkill Yellow/Orange Reagent Detection (`ERR-058` — `Compat.lua`, `MailRouter.lua`)**:
