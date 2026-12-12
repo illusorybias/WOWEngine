@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.61.4 (2026-12-12 — ERR-061 Mage Comprehension Detection & P1.4 Clarity Fix)
+
+- **Fixed Mage `Comprehension` Skill Detection Across Collapsed Skill Headers (`ERR-061` — `Compat.lua`, `WavePlannerEngine.lua`)**:
+  - Upgraded `C.GetPlayerSubProfessions()` in `Compat.lua` to include `"Lockpicking"` and `"Poisons"` alongside `"Comprehension"` and added two new fallback layers: **`C_TradeSkillUI.GetAllProfessionTradeSkillLines()`** (reads exact Comprehension skill rank even when the Skills tab header is collapsed!) and a live **`"Comprehend Scroll"` spellbook scan** (plus Rogue `Pick Lock` `1804` fallback).
+  - Updated `WavePlannerEngine.lua` `P1.4` (`secProfs`) to check saved/live Comprehension rank + `"Comprehend Scroll"` spellbook fallback immediately on `/reload`, and clarified wording from `"Learn Mage Comprehension (Lv 6)"` to **`"Train Comprehension (Mage Char Lv 6+)"`** (`P1.4` label: `"Learn All 3 Secondary Profs (FA, Cook, Fish + Mage Comp)"`) so Character Level 6 is never confused with Comprehension skill rank 6.
+- **Version & Parity Alignment (`WOWEngine.toc`, `Core.lua`, `README.md`)**:
+  - Bumped to **`1.61.4`** preserving byte-identical parity with **`ForeverWaves v1.0.2`** and **`Snuggies v1.0.9`**.
+
 ## 1.61.3 (2026-12-12 — Full Performance Optimization Sweep, Dec 3-12 Forever Meta + 16 Phase C Recipes & Snuggies v1.0.9 Parity)
 
 - **16 Newly Verified WoW: Forever (`1.60.1`) Phase C Raid & Crafted Tier 1 Recipes (`ProfessionMatrices.lua`, `VendorRecipeAlert.lua`)**:

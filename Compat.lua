@@ -677,7 +677,7 @@ local KNOWN_PRIMARY_PROFS = {
 }
 
 local KNOWN_SUB_PROFS = {
-    "Cooking", "Fishing", "First Aid", "Comprehension",
+    "Cooking", "Fishing", "First Aid", "Comprehension", "Lockpicking", "Poisons",
 }
 
 local function MatchCanonicalProf(rawName, list)
@@ -3822,7 +3822,37 @@ function C.GetMaxBagIndex()
 end
 
 
--- Scan current character's learned secondary/sub-professions (Cooking, Fishing, First Aid)
+-- Helper: detect Mage "Comprehend Scroll" in spellbook even when Skills header is collapsed (ERR-061)
+local function PlayerKnowsComprehensionSpell()
+    if type(GetSpellInfo) == "function" then
+        local okS, sName = pcall(GetSpellInfo, "Comprehend Scroll")
+        if okS and type(sName) == "string" and sName ~= "" then
+            return true
+        end
+    end
+    if type(GetNumSpellTabs) == "function" and type(GetSpellTabInfo) == "function" and type(GetSpellBookItemName) == "function" then
+        local okT, numTabs = pcall(GetNumSpellTabs)
+        if okT and tonumber(numTabs) then
+            for tab = 1, math.min(2, tonumber(numTabs)) do
+                local okI, _, _, offset, numSlots = pcall(GetSpellTabInfo, tab)
+                if okI and tonumber(offset) and tonumber(numSlots) then
+                    for slot = offset + 1, offset + numSlots do
+                        local okN, spName = pcall(GetSpellBookItemName, slot, BOOKTYPE_SPELL or "spell")
+                        if okN and type(spName) == "string" and not C.IsSecret(spName) then
+                            local low = string.lower(spName)
+                            if string.find(low, "comprehend", 1, true) or string.find(low, "comprehension", 1, true) then
+                                return true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- Scan current character's learned secondary/sub-professions (Cooking, Fishing, First Aid, Comprehension, Lockpicking, Poisons)
 function C.GetPlayerSubProfessions()
     local subs = {}
 
@@ -3853,7 +3883,33 @@ function C.GetPlayerSubProfessions()
                 if ok and not isHeader and skillName and not C.IsSecret(skillName) then
                     local canon = MatchCanonicalProf(skillName, KNOWN_SUB_PROFS)
                     if canon then
-                        subs[canon] = tonumber(skillRank) or subs[canon] or 1
+                        local r = tonumber(skillRank) or 1
+                        if (not subs[canon]) or r > subs[canon] then
+                            subs[canon] = r
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Layer 3 (ERR-061): C_TradeSkillUI catches secondary/class skills (e.g. Mage Comprehension) even if Skills tab headers are collapsed!
+    if C_TradeSkillUI and type(C_TradeSkillUI.GetAllProfessionTradeSkillLines) == "function"
+        and type(C_TradeSkillUI.GetProfessionInfoBySkillLineID) == "function" then
+        local okL, lineIDs = pcall(C_TradeSkillUI.GetAllProfessionTradeSkillLines)
+        if okL and type(lineIDs) == "table" then
+            for _, lineID in ipairs(lineIDs) do
+                local okP, pInfo = pcall(C_TradeSkillUI.GetProfessionInfoBySkillLineID, lineID)
+                if okP and type(pInfo) == "table" then
+                    local rawName = pInfo.professionName or pInfo.parentProfessionName
+                    local canon = MatchCanonicalProf(rawName, KNOWN_SUB_PROFS)
+                    local rank = tonumber(pInfo.skillLevel) or 0
+                    local maxR = tonumber(pInfo.maxSkillLevel) or 0
+                    if canon and (rank > 0 or maxR > 0) then
+                        local r = (rank > 0) and rank or 1
+                        if (not subs[canon]) or r > subs[canon] then
+                            subs[canon] = r
+                        end
                     end
                 end
             end
@@ -3864,6 +3920,14 @@ function C.GetPlayerSubProfessions()
         if not subs[subName] and PlayerKnowsAnySpell(spellList) then
             subs[subName] = 1
         end
+    end
+
+    -- Layer 4 (ERR-061): Spellbook fallback for Mage Comprehension ("Comprehend Scroll") & Rogue Lockpicking (1804)
+    if not subs["Comprehension"] and PlayerKnowsComprehensionSpell() then
+        subs["Comprehension"] = 1
+    end
+    if not subs["Lockpicking"] and PlayerKnowsAnySpell({ 1804 }) then
+        subs["Lockpicking"] = 1
     end
 
     return subs

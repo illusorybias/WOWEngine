@@ -281,7 +281,7 @@ WP.PHASES = {
     { id = "P1.1", wave = 1, order = 1,  short = "Lv5",         reqLv = 5,  profReq = 0,   auto = "level",      label = "Clear Starting Zone & Reach Lv 5" },
     { id = "P1.2", wave = 1, order = 2,  short = "Capital",     reqLv = 5,  profReq = 0,   auto = "capital",    label = "Travel to Capital City & Bind Hearth (Rested XP)" },
     { id = "P1.3", wave = 1, order = 3,  short = "2 Profs",     reqLv = 5,  profReq = 1,   auto = "targetProfs",label = "Learn 2 Targeted Primary Professions (1/75)" },
-    { id = "P1.4", wave = 1, order = 4,  short = "2nd Profs",   reqLv = 5,  profReq = 0,   auto = "secProfs",   label = "Learn All 3 Secondary Profs (FA, Cook, Fish + Lv6 Mage Comp)" },
+    { id = "P1.4", wave = 1, order = 4,  short = "2nd Profs",   reqLv = 5,  profReq = 0,   auto = "secProfs",   label = "Learn All 3 Secondary Profs (FA, Cook, Fish + Mage Comp)" },
     { id = "P1.5", wave = 1, order = 5,  short = "Lv10 Spec",   reqLv = 10, profReq = 0,   auto = "lv10",       label = "Reach Lv 10, Complete Class Quest & Lock Spec" },
     { id = "P1.6", wave = 1, order = 6,  short = "Lv15/75",     reqLv = 15, profReq = 75,  auto = "lvProf",     label = "Raise Primary & Secondary Profs to 75/75 & Reach Lv 15" },
     -- Wave 2 (Lv 15 -> 25, Prof 75 -> 150)
@@ -821,8 +821,28 @@ function WP:EvaluateSlotPhase(slot, phase, charInfo, db)
         if hasFI then hits = hits + 1; table.insert(completed, "Fishing (" .. fiRank .. ")") else table.insert(missing, "Learn Fishing") end
         if slot.class == "MAGE" and lv >= 6 then
             local compRank, hasComp = GetProfSkillCaseInsensitive(subProfs, "Comprehension")
+            if not hasComp then
+                local savedComp = tonumber(charInfo.comprehension or charInfo.comprehensionSkill) or 0
+                if savedComp <= 0 and NS and NS.Roster and type(NS.Roster.GetCharacterComprehensionSkill) == "function" then
+                    local okC, rc = pcall(NS.Roster.GetCharacterComprehensionSkill, NS.Roster, charName)
+                    if okC and tonumber(rc) and tonumber(rc) > 0 then savedComp = tonumber(rc) end
+                end
+                if savedComp > 0 then
+                    compRank, hasComp = savedComp, true
+                elseif isLivePlayer and type(GetSpellInfo) == "function" then
+                    local okSp, spName = pcall(GetSpellInfo, "Comprehend Scroll")
+                    if okSp and type(spName) == "string" and spName ~= "" then
+                        compRank, hasComp = 1, true
+                    end
+                end
+            end
             total = 4
-            if hasComp then hits = hits + 1; table.insert(completed, "Comprehension (" .. compRank .. ")") else table.insert(missing, "Learn Mage Comprehension (Lv 6)") end
+            if hasComp then
+                hits = hits + 1
+                table.insert(completed, (compRank > 1) and ("Comprehension (" .. compRank .. ")") or "Comprehension (Learned)")
+            else
+                table.insert(missing, "Train Comprehension (Mage Char Lv 6+)")
+            end
         end
         return finish(hits >= total, hits / total, string.format("%d/%d 2nd", hits, total))
 
