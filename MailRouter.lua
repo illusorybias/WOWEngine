@@ -409,7 +409,7 @@ end
 -- Strictly excludes Alchemy oils fish (Oily Blackmouth, Firefin Snapper, Stonescale Eel) and cooked consumables.
 local COOKING_EXACT_RAW_MATS = {
     ["stringy wolf meat"] = true, ["chunk of boar meat"] = true, ["crisp spider meat"] = true,
-    ["small egg"] = true, ["slitherskin mackerel"] = true, ["raw brilliant smallfish"] = true,
+    ["small egg"] = true, ["slitherskin mackerel"] = true, ["raw slitherskin mackerel"] = true, ["raw brilliant smallfish"] = true,
     ["raw longjaw mud snapper"] = true, ["stringy vulture meat"] = true, ["scorpid stinger"] = true,
     ["kodo meat"] = true, ["coyote meat"] = true, ["boar ribs"] = true, ["meaty bat wing"] = true,
     ["crawler meat"] = true, ["murloc fin"] = true, ["strider meat"] = true, ["soft frenzy flesh"] = true,
@@ -425,7 +425,7 @@ local COOKING_EXACT_RAW_MATS = {
     ["tender wolf meat"] = true, ["white spider meat"] = true, ["raw summer bass"] = true,
     ["raw redgill"] = true, ["raw spotted yellowtail"] = true, ["raw sunscale salmon"] = true,
     ["raw nightfin snapper"] = true, ["raw glossy mightfish"] = true, ["zesty clam meat"] = true,
-    ["giant egg"] = true, ["winter squid"] = true, ["raw whitescale salmon"] = true,
+    ["giant egg"] = true, ["winter squid"] = true, ["raw winter squid"] = true, ["raw whitescale salmon"] = true,
     ["sandworm meat"] = true, ["chimaerok tenderloin"] = true, ["raw sagefish"] = true,
     ["raw greater sagefish"] = true, ["large raw mightfish"] = true, ["darkclaw lobster"] = true,
     ["deviate fish"] = true, ["runn tum tuber"] = true, ["buzzard wing"] = true,
@@ -710,8 +710,32 @@ function MR:ResolveCategoryForItem(itemLink, itemID, bagQuality, bag, slot)
     end
 
     -- Verified WoW: Forever 1.60.1 exact itemID trade-good routing overrides
+    -- Includes edible raw cooking fish (e.g. Raw Winter Squid 13755, Deviate Fish 6522, Large Raw Mightfish 13893)
+    -- that use classID=0 Consumable on 1.60.1; strictly excludes Alchemy oil fish (6358, 6359, 13422) & cooked foods.
     local exactTradeGoodIDs = {
         [274030] = "Enchanting", -- Malleable Essence of Nature (Dec 9 Forever raid DE trade good)
+        -- Verified WoW: Forever 1.60.1 Raw Cooking Fish (1-300)
+        [6291]   = "Cooking",    -- Raw Brilliant Smallfish (req 1)
+        [6303]   = "Cooking",    -- Raw Slitherskin Mackerel (req 1)
+        [6289]   = "Cooking",    -- Raw Longjaw Mud Snapper (req 50)
+        [6317]   = "Cooking",    -- Raw Loch Frenzy (req 50)
+        [6361]   = "Cooking",    -- Raw Rainbow Fin Albacore (req 50)
+        [21071]  = "Cooking",    -- Raw Sagefish (req 80)
+        [6522]   = "Cooking",    -- Deviate Fish (req 85, classID=0)
+        [6308]   = "Cooking",    -- Raw Bristle Whisker Catfish (req 100)
+        [6362]   = "Cooking",    -- Raw Rockscale Cod (req 175)
+        [8365]   = "Cooking",    -- Raw Mithril Head Trout (req 175)
+        [21153]  = "Cooking",    -- Raw Greater Sagefish (req 175)
+        [4603]   = "Cooking",    -- Raw Spotted Yellowtail (req 225)
+        [13758]  = "Cooking",    -- Raw Redgill (req 225)
+        [13754]  = "Cooking",    -- Raw Glossy Mightfish (req 225)
+        [13756]  = "Cooking",    -- Raw Summer Bass (req 240)
+        [13755]  = "Cooking",    -- Raw Winter Squid (req 240, classID=0)
+        [13759]  = "Cooking",    -- Raw Nightfin Snapper (req 250)
+        [13760]  = "Cooking",    -- Raw Sunscale Salmon (req 250)
+        [13889]  = "Cooking",    -- Raw Whitescale Salmon (req 275)
+        [13888]  = "Cooking",    -- Darkclaw Lobster (req 275)
+        [13893]  = "Cooking",    -- Large Raw Mightfish (req 275, classID=0)
     }
     if itemID and exactTradeGoodIDs[itemID] then
         return exactTradeGoodIDs[itemID], itemName
@@ -1379,12 +1403,13 @@ local TIER_ENCH_T4         = MakeSingleProfTier({ "Enchanting" }, 200, 280)
 local TIER_ENCH_T4B        = MakeSingleProfTier({ "Enchanting" }, 225, 290)
 local TIER_ENCH_T5         = MakeSingleProfTier({ "Enchanting" }, 250, 300)
 
--- FU-060: WoW: Forever 1.60.1 (1-300) Cooking / Food Crafting Material Brackets
+-- FU-060 / ERR-058: WoW: Forever 1.60.1 (1-300) Cooking / Food Crafting Material Brackets
 local TIER_COOK_T1         = MakeSingleProfTier({ "Cooking" }, 1,   85)
-local TIER_COOK_T2         = MakeSingleProfTier({ "Cooking" }, 60,  155)
+local TIER_COOK_T2         = MakeSingleProfTier({ "Cooking" }, 50,  155)
 local TIER_COOK_T3         = MakeSingleProfTier({ "Cooking" }, 130, 225)
-local TIER_COOK_T4         = MakeSingleProfTier({ "Cooking" }, 200, 275)
-local TIER_COOK_T5         = MakeSingleProfTier({ "Cooking" }, 250, 300)
+local TIER_COOK_175        = MakeSingleProfTier({ "Cooking" }, 175, 240)
+local TIER_COOK_T4         = MakeSingleProfTier({ "Cooking" }, 225, 285)
+local TIER_COOK_T5         = MakeSingleProfTier({ "Cooking" }, 275, 300)
 
 local REAGENT_TIER_BY_ID = {
     -- Raw Cloth & Bolts
@@ -1427,6 +1452,14 @@ local REAGENT_TIER_BY_ID = {
     [16204] = TIER_ENCH_T5,  [16202] = TIER_ENCH_T5,  [16203] = TIER_ENCH_T5,
     [14344] = TIER_ENCH_T5,  [20725] = TIER_ENCH_T5,
     [274030] = TIER_ENCH_T5, -- Malleable Essence of Nature (WoW: Forever 1.60.1 raid DE)
+    -- FU-060 / ERR-058: Verified WoW: Forever 1.60.1 Raw Cooking Fish (1-300)
+    [6291]  = TIER_COOK_T1,  [6303]  = TIER_COOK_T1,
+    [6289]  = TIER_COOK_T2,  [6317]  = TIER_COOK_T2,  [6361]  = TIER_COOK_T2,
+    [21071] = TIER_COOK_T2,  [6522]  = TIER_COOK_T2,  [6308]  = TIER_COOK_T2,
+    [6362]  = TIER_COOK_175, [8365]  = TIER_COOK_175, [21153] = TIER_COOK_175,
+    [4603]  = TIER_COOK_T4,  [13758] = TIER_COOK_T4,  [13754] = TIER_COOK_T4,
+    [13756] = TIER_COOK_T4,  [13755] = TIER_COOK_T4,  [13759] = TIER_COOK_T4,  [13760] = TIER_COOK_T4,
+    [13889] = TIER_COOK_T5,  [13888] = TIER_COOK_T5,  [13893] = TIER_COOK_T5,
 }
 
 local REAGENT_TIER_BY_NAME = {
@@ -1467,10 +1500,10 @@ local REAGENT_TIER_BY_NAME = {
     ["illusion dust"] = TIER_ENCH_T5, ["lesser eternal essence"] = TIER_ENCH_T5, ["greater eternal essence"] = TIER_ENCH_T5,
     ["large brilliant shard"] = TIER_ENCH_T5, ["nexus crystal"] = TIER_ENCH_T5,
     ["malleable essence of nature"] = TIER_ENCH_T5,
-    -- FU-060: Cooking / Food Crafting Materials (WoW: Forever 1.60.1 1-300 brackets)
+    -- FU-060 / ERR-058: Cooking / Food Crafting Materials (WoW: Forever 1.60.1 1-300 brackets)
     ["stringy wolf meat"] = TIER_COOK_T1, ["chunk of boar meat"] = TIER_COOK_T1, ["crisp spider meat"] = TIER_COOK_T1,
-    ["small egg"] = TIER_COOK_T1, ["slitherskin mackerel"] = TIER_COOK_T1, ["raw brilliant smallfish"] = TIER_COOK_T1,
-    ["raw longjaw mud snapper"] = TIER_COOK_T1, ["stringy vulture meat"] = TIER_COOK_T1, ["scorpid stinger"] = TIER_COOK_T1,
+    ["small egg"] = TIER_COOK_T1, ["slitherskin mackerel"] = TIER_COOK_T1, ["raw slitherskin mackerel"] = TIER_COOK_T1,
+    ["raw brilliant smallfish"] = TIER_COOK_T1, ["stringy vulture meat"] = TIER_COOK_T1, ["scorpid stinger"] = TIER_COOK_T1,
     ["kodo meat"] = TIER_COOK_T1, ["coyote meat"] = TIER_COOK_T1, ["boar ribs"] = TIER_COOK_T1,
     ["meaty bat wing"] = TIER_COOK_T1, ["crawler meat"] = TIER_COOK_T1, ["murloc fin"] = TIER_COOK_T1,
     ["strider meat"] = TIER_COOK_T1, ["soft frenzy flesh"] = TIER_COOK_T1, ["bear meat"] = TIER_COOK_T1,
@@ -1478,23 +1511,24 @@ local REAGENT_TIER_BY_NAME = {
     ["mild spices"] = TIER_COOK_T1,
     ["lean wolf flank"] = TIER_COOK_T2, ["crab meat"] = TIER_COOK_T2, ["crawler claw"] = TIER_COOK_T2,
     ["murloc eye"] = TIER_COOK_T2, ["goretusk liver"] = TIER_COOK_T2, ["goretusk snout"] = TIER_COOK_T2,
-    ["condor meat"] = TIER_COOK_T2, ["crocolisk meat"] = TIER_COOK_T2, ["raw rainbow fin albacore"] = TIER_COOK_T2,
-    ["raw bristle whisker catfish"] = TIER_COOK_T2, ["raw loch frenzy"] = TIER_COOK_T2, ["tangy clam meat"] = TIER_COOK_T2,
+    ["condor meat"] = TIER_COOK_T2, ["crocolisk meat"] = TIER_COOK_T2, ["raw longjaw mud snapper"] = TIER_COOK_T2,
+    ["raw rainbow fin albacore"] = TIER_COOK_T2, ["raw bristle whisker catfish"] = TIER_COOK_T2,
+    ["raw loch frenzy"] = TIER_COOK_T2, ["raw sagefish"] = TIER_COOK_T2, ["tangy clam meat"] = TIER_COOK_T2,
     ["gooey spider leg"] = TIER_COOK_T2, ["red wolf meat"] = TIER_COOK_T2, ["tough condor meat"] = TIER_COOK_T2,
     ["raptor egg"] = TIER_COOK_T2, ["raptor flesh"] = TIER_COOK_T2, ["lean venison"] = TIER_COOK_T2,
     ["turtle meat"] = TIER_COOK_T2, ["big bear meat"] = TIER_COOK_T2, ["lion meat"] = TIER_COOK_T2,
     ["stag meat"] = TIER_COOK_T2, ["mystery meat"] = TIER_COOK_T2, ["tiger meat"] = TIER_COOK_T2,
     ["heavy kodo meat"] = TIER_COOK_T2, ["deviate fish"] = TIER_COOK_T2, ["buzzard wing"] = TIER_COOK_T2,
     ["thunder lizard tail"] = TIER_COOK_T2, ["hot spices"] = TIER_COOK_T2,
-    ["raw rockscale cod"] = TIER_COOK_T3, ["raw mithril head trout"] = TIER_COOK_T3, ["giant clam meat"] = TIER_COOK_T3,
-    ["tender crocolisk meat"] = TIER_COOK_T3, ["white spider meat"] = TIER_COOK_T3, ["raw redgill"] = TIER_COOK_T3,
-    ["raw spotted yellowtail"] = TIER_COOK_T3, ["raw sunscale salmon"] = TIER_COOK_T3, ["zesty clam meat"] = TIER_COOK_T3,
-    ["giant egg"] = TIER_COOK_T3, ["raw sagefish"] = TIER_COOK_T3, ["soothing spices"] = TIER_COOK_T3,
-    ["tender wolf meat"] = TIER_COOK_T4, ["raw summer bass"] = TIER_COOK_T4, ["raw nightfin snapper"] = TIER_COOK_T4,
-    ["raw glossy mightfish"] = TIER_COOK_T4, ["winter squid"] = TIER_COOK_T4, ["raw whitescale salmon"] = TIER_COOK_T4,
-    ["runn tum tuber"] = TIER_COOK_T4, ["raw greater sagefish"] = TIER_COOK_T4,
-    ["sandworm meat"] = TIER_COOK_T5, ["chimaerok tenderloin"] = TIER_COOK_T5, ["large raw mightfish"] = TIER_COOK_T5,
-    ["darkclaw lobster"] = TIER_COOK_T5,
+    ["giant clam meat"] = TIER_COOK_T3, ["tender crocolisk meat"] = TIER_COOK_T3, ["white spider meat"] = TIER_COOK_T3,
+    ["zesty clam meat"] = TIER_COOK_T3, ["giant egg"] = TIER_COOK_T3, ["soothing spices"] = TIER_COOK_T3,
+    ["raw rockscale cod"] = TIER_COOK_175, ["raw mithril head trout"] = TIER_COOK_175, ["raw greater sagefish"] = TIER_COOK_175,
+    ["tender wolf meat"] = TIER_COOK_T4, ["raw spotted yellowtail"] = TIER_COOK_T4, ["raw redgill"] = TIER_COOK_T4,
+    ["raw glossy mightfish"] = TIER_COOK_T4, ["raw summer bass"] = TIER_COOK_T4, ["winter squid"] = TIER_COOK_T4,
+    ["raw winter squid"] = TIER_COOK_T4, ["raw nightfin snapper"] = TIER_COOK_T4, ["raw sunscale salmon"] = TIER_COOK_T4,
+    ["runn tum tuber"] = TIER_COOK_T4,
+    ["sandworm meat"] = TIER_COOK_T5, ["chimaerok tenderloin"] = TIER_COOK_T5, ["raw whitescale salmon"] = TIER_COOK_T5,
+    ["large raw mightfish"] = TIER_COOK_T5, ["darkclaw lobster"] = TIER_COOK_T5,
 }
 
 -- Legacy ceiling lookup retained for backward compatibility with IsReagentGreyForTarget

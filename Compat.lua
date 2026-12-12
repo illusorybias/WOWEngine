@@ -3030,16 +3030,43 @@ local function RecipeUsesReagent(recipe, targetItemID)
     return false
 end
 
+-- ERR-058: Classify both legacy string difficulty ("optimal"/"medium"/"easy"/"trivial") and
+-- WoW: Forever 1.60.1 / C_TradeSkillUI Enum.TradeskillRelativeDifficulty integers (Optimal=0, Medium=1, Easy=2, Trivial=3).
+-- Returns: (isYellowOrOrange: bool|nil, isGreen: bool)
+local function ClassifyTradeSkillDifficulty(rawDiff, fallbackDiff)
+    local raw = (rawDiff ~= nil) and rawDiff or fallbackDiff
+    if raw == nil then return nil, false end
+    if type(raw) == "number" then
+        local e = Enum and Enum.TradeskillRelativeDifficulty
+        local optVal  = (e and tonumber(e.Optimal)) or 0
+        local medVal  = (e and tonumber(e.Medium))  or 1
+        local easyVal = (e and tonumber(e.Easy))    or 2
+        local trivVal = (e and tonumber(e.Trivial)) or 3
+        if raw == optVal or raw == medVal then return true, false end
+        if raw == easyVal then return false, true end
+        if raw == trivVal then return false, false end
+        return nil, false
+    end
+    local d = string.lower(C.Trim(tostring(raw)))
+    if d == "optimal" or d == "orange" or d == "medium" or d == "yellow" then
+        return true, false
+    end
+    if d == "easy" or d == "green" then
+        return false, true
+    end
+    if d == "trivial" or d == "grey" or d == "gray" then
+        return false, false
+    end
+    local asNum = tonumber(d)
+    if asNum ~= nil then
+        return ClassifyTradeSkillDifficulty(asNum, nil)
+    end
+    return nil, false
+end
+
 local function IsDifficultyYellowOrOrange(rawDiff)
-    if rawDiff == nil then return nil end
-    local d = string.lower(tostring(rawDiff))
-    if d == "optimal" or d == "orange" or d == "medium" or d == "yellow" or d == "3" or d == "4" then
-        return true
-    end
-    if d == "easy" or d == "green" or d == "trivial" or d == "grey" or d == "gray" or d == "0" or d == "1" or d == "2" then
-        return false
-    end
-    return nil
+    local isYO = ClassifyTradeSkillDifficulty(rawDiff, nil)
+    return isYO
 end
 
 local function LookupMastercraftFavSet(MC, db, charKey)
@@ -3279,6 +3306,7 @@ function C.ScanCurrentTradeSkillReagents()
 
     local profName = nil
     local scannedCount = 0
+    local sawDifficultyCount = 0
     local byItemID = {}
     local byName = {}
 
@@ -3312,8 +3340,10 @@ function C.ScanCurrentTradeSkillReagents()
                 local okI, skillName, skillType = pcall(GetTradeSkillInfo, i)
                 if okI and type(skillName) == "string" and skillName ~= "" and skillType ~= "header" and skillType ~= "subheader" then
                     scannedCount = scannedCount + 1
-                    local isYO = (skillType == "optimal" or skillType == "medium")
-                    local isGreen = (skillType == "easy")
+                    local isYO, isGreen = ClassifyTradeSkillDifficulty(skillType, nil)
+                    if isYO ~= nil then
+                        sawDifficultyCount = sawDifficultyCount + 1
+                    end
                     local isFav = false
                     if type(GetTradeSkillNumReagents) == "function" then
                         local okR, numReag = pcall(GetTradeSkillNumReagents, i)
@@ -3343,9 +3373,10 @@ function C.ScanCurrentTradeSkillReagents()
                 local okRI, rInfo = pcall(C_TradeSkillUI.GetRecipeInfo, rID)
                 if okRI and type(rInfo) == "table" and rInfo.learned then
                     scannedCount = scannedCount + 1
-                    local diff = rInfo.difficulty
-                    local isYO = (diff == "optimal" or diff == "medium")
-                    local isGreen = (diff == "easy")
+                    local isYO, isGreen = ClassifyTradeSkillDifficulty(rInfo.relativeDifficulty, rInfo.difficulty)
+                    if isYO ~= nil then
+                        sawDifficultyCount = sawDifficultyCount + 1
+                    end
                     local isFav = (rInfo.favorite == true)
                     if not isFav and type(C_TradeSkillUI.IsRecipeFavorite) == "function" then
                         local okF, fav = pcall(C_TradeSkillUI.IsRecipeFavorite, rID)
@@ -3371,17 +3402,20 @@ function C.ScanCurrentTradeSkillReagents()
         end
     end
 
-    if not profName or scannedCount == 0 then
+    if not profName or scannedCount == 0 or sawDifficultyCount == 0 then
         return false
     end
 
     local db = NS:GetTradeSkillReagentStateDB()
     db[cKey] = type(db[cKey]) == "table" and db[cKey] or {}
     db[cKey][profName] = {
+        schemaRev = 2,
+        hasValidDifficulty = true,
         prof = profName,
         byItemID = byItemID,
         byName = byName,
         scannedCount = scannedCount,
+        sawDifficultyCount = sawDifficultyCount,
         updatedAt = time(),
     }
     return true
@@ -3437,27 +3471,31 @@ function C.GetCharacterReagentRecipeState(charName, itemID, itemName, profNameOp
                 end
             end
             for _, pData in ipairs(checkProfs) do
-                out.hasCachedProfScan = true
-                local rec = (numID and type(pData.byItemID) == "table" and pData.byItemID[numID])
-                    or (nLow and type(pData.byName) == "table" and pData.byName[nLow])
-                    or nil
-                if type(rec) == "table" then
-                    if rec.isFavorite then
-                        out.isFavorite = true
-                        out.recipeName = out.recipeName or rec.favRecipeName
-                    end
-                    if rec.hasYellowOrOrange then
-                        out.hasYellowOrOrange = true
-                        out.recipeName = out.recipeName or rec.recipeName
-                        out.source = out.source or "TradeSkill"
+                -- ERR-058 auto-heal: ignore pre-v1.60.33 schemaRev < 2 caches where C_TradeSkillUI
+                -- integer relativeDifficulty (0/1/2/3) was misread as string -> all-false hasYellowOrOrange.
+                if (tonumber(pData.schemaRev) or 0) >= 2 and pData.hasValidDifficulty ~= false then
+                    out.hasCachedProfScan = true
+                    local rec = (numID and type(pData.byItemID) == "table" and pData.byItemID[numID])
+                        or (nLow and type(pData.byName) == "table" and pData.byName[nLow])
+                        or nil
+                    if type(rec) == "table" then
+                        if rec.isFavorite then
+                            out.isFavorite = true
+                            out.recipeName = out.recipeName or rec.favRecipeName
+                        end
+                        if rec.hasYellowOrOrange then
+                            out.hasYellowOrOrange = true
+                            out.recipeName = out.recipeName or rec.recipeName
+                            out.source = out.source or "TradeSkill"
+                        elseif out.hasYellowOrOrange == nil then
+                            out.hasYellowOrOrange = false
+                            out.source = out.source or "TradeSkill"
+                        end
                     elseif out.hasYellowOrOrange == nil then
+                        -- We have a valid schemaRev=2 scan of this profession and no recipe uses this reagent (or all passed)
                         out.hasYellowOrOrange = false
                         out.source = out.source or "TradeSkill"
                     end
-                elseif out.hasYellowOrOrange == nil then
-                    -- We have a full scan of this profession for this character and NO recipe uses this reagent (or all passed)
-                    out.hasYellowOrOrange = false
-                    out.source = out.source or "TradeSkill"
                 end
             end
         end

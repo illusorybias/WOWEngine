@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.60.33 (2026-12-11 — ERR-058 Raw Rockscale Cod & TradeSkill Difficulty Mail Routing Fix)
+
+- **Fixed `Raw Rockscale Cod` & All TradeSkill Yellow/Orange Reagent Detection (`ERR-058` — `Compat.lua`, `MailRouter.lua`)**:
+  - Fixed `C.ScanCurrentTradeSkillReagents()` and `IsDifficultyYellowOrOrange()` in `Compat.lua` to read WoW: Forever `1.60.1`'s `C_TradeSkillUI` `rInfo.relativeDifficulty` / `Enum.TradeskillRelativeDifficulty` integers (`Optimal = 0`, `Medium = 1`, `Easy = 2`, `Trivial = 3`) in addition to string difficulty values; previously all 552 cached TradeSkill reagents were saved as `hasYellowOrOrange = false`, causing MailRouter to treat `Raw Rockscale Cod` (`6362`) and other active reagents as passed/grey for leveling alts (such as a `Cooking 180` Mage).
+  - Added `schemaRev = 2` auto-heal in `C.GetCharacterReagentRecipeState()` so pre-`v1.60.33` all-false caches are immediately ignored on `/reload` and cleanly rebuilt on next profession open.
+- **Exact WoW: Forever `1.60.1` Raw Cooking Fish (`1–300`) ItemIDs & Skill Brackets (`MailRouter.lua`)**:
+  - Added all 21 verified raw cooking fish `itemID`s directly into `exactTradeGoodIDs` and `REAGENT_TIER_BY_ID` (including `classID = 0` edible raw fish `Raw Winter Squid` `13755`, `Deviate Fish` `6522`, and `Large Raw Mightfish` `13893`, while strictly excluding Alchemy oil fish `6358`/`6359`/`13422` and cooked foods).
+  - Added dedicated `TIER_COOK_175` (`175–240`) for `Raw Rockscale Cod` (`6362`), `Raw Mithril Head Trout` (`8365`), and `Raw Greater Sagefish` (`21153`), and aligned `Raw Sagefish` (`80`), `Raw Spotted Yellowtail`/`Raw Redgill` (`225`), `Raw Sunscale Salmon`/`Raw Nightfin Snapper` (`250`), and `Raw Whitescale Salmon` (`275`) to their exact WoW: Forever `1.60.1` skill tiers.
+- **Version Alignment (`Core.lua`, `WOWEngine.toc`, `README.md`)**:
+  - Updated `NS.FALLBACK_VERSION` / `NS.PACKAGER_VERSION`, `WOWEngine.toc`, and `README.md` cleanly to `1.60.33` (preserving byte-identical `Snuggies v1.0.7` parity).
+
 ## 1.60.32 (2026-12-11 — ERR-057 Wunna Darkmane Live Coordinate Fix)
 
 - **Corrected Wunna Darkmane Vendor Coordinates (`ERR-057` — `VendorRecipeAlert.lua`)**:
