@@ -11,12 +11,21 @@ local addonName, NS = ...
 --   * Automated replies use WHISPER / PARTY + strict anti-spam cooldowns
 -- ============================================================
 
--- Single-instance guard so running standalone Snuggies + WOWEngine never conflicts
-if _G.SnuggiesLoaded and type(_G.Snuggies) == "table" then
-    if type(NS) == "table" then
-        NS.Snuggies = _G.Snuggies
-        if _G.Snuggies.AttachWOWEngine then
-            pcall(_G.Snuggies.AttachWOWEngine, _G.Snuggies, NS)
+-- Universal zero-conflict Standalone <-> WOWEngine single-instance guard
+-- Publishes _G.WOWEngineModules["Snuggies"] alongside backwards-compatible _G.SnuggiesLoaded / _G.Snuggies
+_G.WOWEngineModules = _G.WOWEngineModules or {}
+local isWOWEngineHost = (type(NS) == "table" and (NS.Brand == "IllusoryBias" or type(NS.RegisterSuiteModule) == "function"))
+local existingSnuggiesMod = _G.WOWEngineModules["Snuggies"]
+if (_G.SnuggiesLoaded and type(_G.Snuggies) == "table")
+    or (type(existingSnuggiesMod) == "table" and type(existingSnuggiesMod.api) == "table")
+then
+    local liveAPI = (type(_G.Snuggies) == "table" and _G.Snuggies) or existingSnuggiesMod.api
+    if type(NS) == "table" and type(liveAPI) == "table" then
+        NS.Snuggies = liveAPI
+        if liveAPI.AttachWOWEngine then
+            pcall(liveAPI.AttachWOWEngine, liveAPI, NS)
+        elseif type(existingSnuggiesMod) == "table" and type(existingSnuggiesMod.attachWOWEngine) == "function" then
+            pcall(existingSnuggiesMod.attachWOWEngine, NS)
         end
     end
     return
@@ -59,7 +68,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.7"
+S.VERSION = "1.0.8"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -892,6 +901,67 @@ function S:RefreshAllThemes()
     end
     if self.toastFrame then
         self:ApplyBackdrop(self.toastFrame, "window")
+    end
+    local sbMod = _G.WOWEngineModules and _G.WOWEngineModules["SleepingBagTracker"]
+    if type(sbMod) == "table" and type(sbMod.api) == "table" and type(sbMod.api.RefreshTheme) == "function" then
+        pcall(sbMod.api.RefreshTheme, sbMod.api)
+    end
+end
+
+-- ============================================================
+-- Bundled Sleeping Bag Quest Tracker (ERR-060 Cross-Continent Arrow) Tie-In
+-- ============================================================
+
+function S:GetSleepingBagTrackerAPI()
+    local mod = _G.WOWEngineModules and _G.WOWEngineModules["SleepingBagTracker"]
+    if type(mod) == "table" and type(mod.api) == "table" then
+        return mod.api
+    end
+    if self.wowEngineNS and type(self.wowEngineNS.SleepingBagTracker) == "table" then
+        return self.wowEngineNS.SleepingBagTracker
+    end
+    return nil
+end
+
+function S:ShouldShowSleepingBagQuestCTA()
+    if self:HasSleepingBagInBags() then
+        return false
+    end
+    local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+    if lv < 14 then
+        return false
+    end
+    local sb = self:GetSleepingBagTrackerAPI()
+    if not sb then
+        return false
+    end
+    if type(sb.ShouldShowSleepingBagTracker) == "function" then
+        local ok, _, reason = pcall(sb.ShouldShowSleepingBagTracker, sb)
+        if ok and reason == "owned" then
+            return false
+        end
+    end
+    return true
+end
+
+function S:OpenSleepingBagQuestTracker(subCmd)
+    local sb = self:GetSleepingBagTrackerAPI()
+    if not sb then
+        self:Print("Sleeping Bag Quest Tracker module is not loaded.")
+        return
+    end
+    if type(sb.HandleSleepingBagSlash) == "function" then
+        pcall(sb.HandleSleepingBagSlash, sb, subCmd or "")
+    elseif type(sb.EvaluateSleepingBagTracker) == "function" then
+        pcall(sb.EvaluateSleepingBagTracker, sb, true, nil, false, true)
+    end
+end
+
+-- Auto-handoff from SleepingBagTracker when Cozy Sleeping Bag (211527) is looted/completed!
+function S:OnSleepingBagQuestOwned()
+    self:SyncAutoHostMode(true)
+    if self.mainFrame and self.mainFrame:IsShown() then
+        self:RefreshMainUI()
     end
 end
 
@@ -2129,6 +2199,21 @@ function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
     local askTitle = askFellBack
         and ("|cfff5a623Snuggies Refresh Check!|r |cffffaa00(" .. askDispName .. ")|r")
         or "|cfff5a623Snuggies Refresh Check!|r"
+    if (not hasBag) and self:ShouldShowSleepingBagQuestCTA() then
+        line = line .. " (Need your Cozy Sleeping Bag? Click 'Get Bag Route' for fastest Boat/Zep arrow!)"
+        self:ShowToast(
+            askTitle,
+            line,
+            "Ask for Snuggies (" .. askShortTag .. ")",
+            askMacro,
+            "Get Bag Route",
+            function()
+                S:OpenSleepingBagQuestTracker("")
+            end,
+            { rotateAskLine = true, showSnooze = true }
+        )
+        return
+    end
     self:ShowToast(
         askTitle,
         line,
@@ -3712,6 +3797,27 @@ function S:CreateMainFrame()
     closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
     closeBtn:SetScript("OnClick", function() f:Hide() end)
 
+    -- Seamless Lv14+ Cozy Sleeping Bag Quest Tracker CTA (auto-hides once Item 211527 is looted!)
+    local questTrackerBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    questTrackerBtn:SetSize(212, 24)
+    questTrackerBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+    questTrackerBtn:SetText("Get Sleeping Bag! (Route)")
+    questTrackerBtn:SetScript("OnClick", function()
+        S:OpenSleepingBagQuestTracker("")
+    end)
+    questTrackerBtn:SetScript("OnEnter", function(selfBtn)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_TOP")
+        GameTooltip:AddLine("|cfff5a623Get Your Cozy Sleeping Bag! (Lv14+)|r")
+        GameTooltip:AddLine("Opens the 6-step Cozy Sleeping Bag Quest Tracker with live cross-continent fastest Boat/Zeppelin arrow. Auto-retires and switches to Host Mode once you loot Item 211527!", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    questTrackerBtn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    questTrackerBtn:Hide()
+    f.questTrackerBtn = questTrackerBtn
+
     -- Status Strip
     local statusText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     statusText:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -56)
@@ -4136,6 +4242,13 @@ function S:RefreshMainUI(force)
     f.statusText:SetText("Host: " .. hostStr .. "  |  Fire: " .. fireStr .. "  |  Tent: " .. tentStr .. "  |  Bag: " .. buffStr .. pvpSuffix)
 
     self:RefreshHubSecureButton(false)
+    if f.questTrackerBtn then
+        if self:ShouldShowSleepingBagQuestCTA() then
+            f.questTrackerBtn:Show()
+        else
+            f.questTrackerBtn:Hide()
+        end
+    end
 
     -- Show active tab panel
     f.lbPanel:Hide()
@@ -4481,6 +4594,12 @@ function S:HandleSlash(msg)
                 self:Print("Usage: |cfff5a623/snuggies channel [party|general|say]|r or |cfff5a623/snuggies channel [points|shouts] [party|general|say]|r")
             end
         end
+    elseif cmd == "quest" or cmd:sub(1, 6) == "quest " or cmd == "sleepbag" or cmd:sub(1, 9) == "sleepbag " or cmd == "route" then
+        local subArg = ""
+        if cmd:sub(1, 6) == "quest " or cmd:sub(1, 9) == "sleepbag " then
+            subArg = Trim(raw:gsub("^%S+%s*", ""))
+        end
+        self:OpenSleepingBagQuestTracker(subArg)
     elseif cmd == "raidwarn" then
         local db = self:EnsureDB()
         db.settings.raidWarningAlerts = not (db.settings.raidWarningAlerts ~= false)
@@ -4519,7 +4638,7 @@ function S:HandleSlash(msg)
             (aTop and aTop.name) or "None"
         ))
     else
-        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623channel [points|shouts] [party|general|say]|r, |cfff5a623toggle/on/off|r, |cfff5a623autoleave|r, |cfff5a623automode|r, |cfff5a623raidwarn|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
+        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623quest|r (or |cfff5a623/sleepbag|r), |cfff5a623channel [points|shouts] [party|general|say]|r, |cfff5a623toggle/on/off|r, |cfff5a623autoleave|r, |cfff5a623automode|r, |cfff5a623raidwarn|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
     end
 end
 
@@ -4738,3 +4857,23 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         end
     end
 end)
+
+-- Register Snuggies in universal _G.WOWEngineModules Suite Registry (backwards-compatible with _G.SnuggiesLoaded)
+local snuggiesDescriptor = {
+    id = "Snuggies",
+    title = "Snuggies",
+    version = S.VERSION,
+    standalone = not isWOWEngineHost,
+    owner = isWOWEngineHost and "WOWEngine" or (addonName or "Snuggies"),
+    slash = "/snuggies",
+    api = S,
+    attachWOWEngine = function(weNS)
+        S:AttachWOWEngine(weNS)
+    end,
+}
+
+if isWOWEngineHost and type(NS) == "table" and type(NS.RegisterSuiteModule) == "function" then
+    NS:RegisterSuiteModule("Snuggies", snuggiesDescriptor)
+else
+    _G.WOWEngineModules["Snuggies"] = snuggiesDescriptor
+end

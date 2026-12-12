@@ -29,7 +29,7 @@ if type(existingMod) == "table" and type(existingMod.api) == "table" then
 end
 
 local SB = {}
-SB.VERSION = "1.61.1"
+SB.VERSION = "1.61.2"
 SB.standalone = not isWOWEngineHost
 SB.wowEngineNS = isWOWEngineHost and NS or nil
 
@@ -99,6 +99,26 @@ local function SafeIsFrameShown(fr)
     return false
 end
 
+local function GetSBBrandPrefix()
+    if SB.wowEngineNS then
+        return "|cff00aeffWOWEngine|r"
+    end
+    if type(_G.Snuggies) == "table" or addonName == "Snuggies" then
+        return "|cff00aeffSnuggies|r"
+    end
+    return "|cff00aeffSleepingBag|r"
+end
+
+local function GetSBSnuggiesThemeSpec()
+    if type(_G.Snuggies) == "table" and type(_G.Snuggies.GetThemeSpec) == "function" then
+        local ok, spec = pcall(_G.Snuggies.GetThemeSpec, _G.Snuggies)
+        if ok and type(spec) == "table" then
+            return spec
+        end
+    end
+    return nil
+end
+
 local function ApplySBBackdrop(f, alpha, opts)
     if not f then return end
     local host = SB.wowEngineNS
@@ -109,26 +129,75 @@ local function ApplySBBackdrop(f, alpha, opts)
         host.Theme:RegisterFrame(f, regOpts)
         return
     end
+    if type(f.SetBackdrop) ~= "function" and type(Mixin) == "function" and type(BackdropTemplateMixin) == "table" then
+        pcall(Mixin, f, BackdropTemplateMixin)
+    end
+    local snSpec = GetSBSnuggiesThemeSpec()
     if f.SetBackdrop then
+        local bgFile = (snSpec and snSpec.bgFile) or "Interface\\Buttons\\WHITE8x8"
+        local edgeFile = (snSpec and snSpec.edgeFile) or "Interface\\Tooltips\\UI-Tooltip-Border"
+        local edgeSize = (snSpec and snSpec.edgeSize) or 12
+        local inset = (edgeSize >= 20) and 6 or 2
+        local bgCol = (snSpec and snSpec.bgColor) or { 0.04, 0.09, 0.19, alpha or 0.94 }
+        local bdCol = (snSpec and snSpec.borderColor) or { 0.95, 0.78, 0.18, 0.95 }
         local ok = pcall(function()
             f:SetBackdrop({
-                bgFile = "Interface\\Buttons\\WHITE8x8",
-                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                tile = true, tileSize = 16, edgeSize = 12,
-                insets = { left = 2, right = 2, top = 2, bottom = 2 },
+                bgFile = bgFile,
+                edgeFile = edgeFile,
+                tile = true, tileSize = (edgeSize >= 20) and 32 or 16, edgeSize = edgeSize,
+                insets = { left = inset, right = inset, top = inset, bottom = inset },
             })
-            f:SetBackdropColor(0.04, 0.09, 0.19, alpha or 0.94)
-            f:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.95)
+            f:SetBackdropColor(bgCol[1], bgCol[2], bgCol[3], alpha or bgCol[4] or 0.94)
+            f:SetBackdropBorderColor(bdCol[1], bdCol[2], bdCol[3], bdCol[4] or 0.95)
         end)
-        if ok then return end
+        if ok then
+            if type(opts) == "table" and opts.headerBg and opts.headerBg.SetColorTexture and snSpec and snSpec.headerColor then
+                local hc = snSpec.headerColor
+                opts.headerBg:SetColorTexture(hc[1], hc[2], hc[3], hc[4] or 0.96)
+            end
+            return
+        end
     end
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(f)
+    if not f._sbFallbackBg then
+        local bg = f:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(f)
+        f._sbFallbackBg = bg
+    end
+    local bg = f._sbFallbackBg
     if bg.SetColorTexture then
         bg:SetColorTexture(0.04, 0.09, 0.19, alpha or 0.94)
     else
         bg:SetTexture("Interface\\Buttons\\WHITE8x8")
         bg:SetVertexColor(0.04, 0.09, 0.19, alpha or 0.94)
+    end
+end
+
+function SB:RefreshTheme()
+    if SB.sleepingBagFrame then
+        ApplySBBackdrop(SB.sleepingBagFrame, 0.95, {
+            kind = "window",
+            headerBg = SB.sleepingBagFrame._sbHeaderBg,
+            headerHeight = 26,
+            closeBtn = SB.sleepingBagFrame._sbCloseBtn,
+            titleFS = SB.sleepingBagFrame._sbTitleFS,
+            onThemeChanged = function()
+                if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
+                    pcall(SB.RefreshSleepingBagFrame, SB)
+                end
+            end,
+        })
+        if SB.sleepingBagFrame._sbTitleFS then
+            SB.sleepingBagFrame._sbTitleFS:SetText(GetSBBrandPrefix() .. " |cfff5a623Sleeping Bag Tracker (Lv14+)|r")
+        end
+        if SB.sleepingBagFrame:IsShown() then
+            pcall(SB.RefreshSleepingBagFrame, SB)
+        end
+    end
+    if SB.sleepingBagArrowFrame then
+        ApplySBBackdrop(SB.sleepingBagArrowFrame, 0.94, {
+            kind = "hud",
+            closeBtn = SB.sleepingBagArrowFrame._sbCloseBtn,
+        })
     end
 end
 
@@ -518,9 +587,36 @@ end
 local function IsSleepingBagName(rawName)
     if type(rawName) ~= "string" or rawName == "" then return false end
     local C = GetC()
-    local clean = (C and C.ExtractItemName and C.ExtractItemName(rawName)) or rawName
+    local clean = (C and C.ExtractItemName and C.ExtractItemName(rawName)) or rawName:match("%[(.-)%]") or rawName
     if type(clean) ~= "string" or clean == "" then return false end
     return string.find(string.lower(clean), "sleeping bag", 1, true) ~= nil
+end
+
+local function ExtractItemIDSafe(link)
+    if type(link) ~= "string" then return nil end
+    local C = GetC()
+    if C and type(C.ExtractItemID) == "function" then
+        return C.ExtractItemID(link)
+    end
+    local idStr = link:match("item:(%d+)")
+    return idStr and tonumber(idStr) or nil
+end
+
+local function GetItemNameSafe(itemID)
+    if not itemID then return nil end
+    local C = GetC()
+    if C and type(C.GetItemInfo) == "function" then
+        return C.GetItemInfo(itemID)
+    end
+    if C_Item and type(C_Item.GetItemInfo) == "function" then
+        local ok, nm = pcall(C_Item.GetItemInfo, itemID)
+        if ok then return nm end
+    end
+    if type(GetItemInfo) == "function" then
+        local ok, nm = pcall(GetItemInfo, itemID)
+        if ok then return nm end
+    end
+    return nil
 end
 
 local function ResolveSleepingBagCharKey(charName)
@@ -535,7 +631,10 @@ local function ResolveSleepingBagCharKey(charName)
         if exact and exact ~= "" then return exact end
     end
     local C = GetC()
-    return (C and C.StripLocalRealm and C.StripLocalRealm(raw)) or tostring(raw)
+    if C and type(C.StripLocalRealm) == "function" then
+        return C.StripLocalRealm(raw)
+    end
+    return (tostring(raw):gsub("%-.*$", ""))
 end
 
 function SB:GetSleepingBagSteps()
@@ -547,8 +646,16 @@ local function GetSleepingBagRootDB()
     if SB.wowEngineNS and type(SB.wowEngineNS.GetSleepingBagDB) == "function" then
         return SB.wowEngineNS:GetSleepingBagDB()
     end
-    _G.WOWEngineSleepingBagDB = _G.WOWEngineSleepingBagDB or {}
     local realm, faction = GetRealmFaction()
+    -- Persist cleanly inside SnuggiesDB when running standalone in Snuggies (without WOWEngine)
+    if addonName == "Snuggies" or type(_G.SnuggiesDB) == "table" then
+        _G.SnuggiesDB = _G.SnuggiesDB or {}
+        _G.SnuggiesDB.sleepingBagTracker = _G.SnuggiesDB.sleepingBagTracker or {}
+        _G.SnuggiesDB.sleepingBagTracker[realm] = _G.SnuggiesDB.sleepingBagTracker[realm] or {}
+        _G.SnuggiesDB.sleepingBagTracker[realm][faction] = _G.SnuggiesDB.sleepingBagTracker[realm][faction] or {}
+        return _G.SnuggiesDB.sleepingBagTracker[realm][faction]
+    end
+    _G.WOWEngineSleepingBagDB = _G.WOWEngineSleepingBagDB or {}
     _G.WOWEngineSleepingBagDB[realm] = _G.WOWEngineSleepingBagDB[realm] or {}
     _G.WOWEngineSleepingBagDB[realm][faction] = _G.WOWEngineSleepingBagDB[realm][faction] or {}
     return _G.WOWEngineSleepingBagDB[realm][faction]
@@ -648,7 +755,8 @@ function SB:SetSleepingBagDisabled(disabled, charName)
         end
         SB:HideSleepingBagNavArrow()
         SB:ClearSleepingBagTomTomWaypoint()
-        SBPrint(string.format("|cffff9900Sleeping Bag Tracker disabled for %s|r (persists across /reload). Re-enable anytime with |cffffd100/he sleep on|r or in Settings.", tostring(key)))
+        local reEnableCmd = SB.wowEngineNS and "/he sleep on" or "/sleepbag on"
+        SBPrint(string.format("|cffff9900Sleeping Bag Tracker disabled for %s|r (persists across /reload). Re-enable anytime with |cffffd100%s|r or in Settings.", tostring(key), reEnableCmd))
     else
         SB.sleepingBagSessionDismissed = false
         SBPrint(string.format("|cff00ff00Sleeping Bag Tracker enabled for %s.|r", tostring(key)))
@@ -687,16 +795,22 @@ local function ContainerHasSleepingBag(bagID)
         end
         if (not link) and C and type(C.GetContainerItemLink) == "function" then
             link = C.GetContainerItemLink(bagID, slot)
+        elseif (not link) and C_Container and type(C_Container.GetContainerItemLink) == "function" then
+            local okL, lVal = pcall(C_Container.GetContainerItemLink, bagID, slot)
+            if okL then link = lVal end
+        elseif (not link) and type(GetContainerItemLink) == "function" then
+            local okL, lVal = pcall(GetContainerItemLink, bagID, slot)
+            if okL then link = lVal end
         end
         if link and IsSleepingBagName(link) then
-            return true, itemID or (C and C.ExtractItemID and C.ExtractItemID(link))
+            return true, itemID or ExtractItemIDSafe(link)
         end
-        local idNum = tonumber(itemID) or (link and C and C.ExtractItemID and C.ExtractItemID(link))
+        local idNum = tonumber(itemID) or ExtractItemIDSafe(link)
         if idNum == SB.SLEEPING_BAG_ITEM_ID then
             return true, idNum
         end
-        if idNum and idNum > 0 and C and C.GetItemInfo then
-            local fetchedName = C.GetItemInfo(idNum)
+        if idNum and idNum > 0 then
+            local fetchedName = GetItemNameSafe(idNum)
             if IsSleepingBagName(fetchedName) then
                 return true, idNum
             end
@@ -721,6 +835,11 @@ function SB:DetectSleepingBagOwnership(charName, includeLiveBank)
             if C and type(C.GetItemCountSafe) == "function" then
                 totalOwned = C.GetItemCountSafe(SB.SLEEPING_BAG_ITEM_ID, true)
                 inBags = C.GetItemCountSafe(SB.SLEEPING_BAG_ITEM_ID, false)
+            elseif C_Item and type(C_Item.GetItemCount) == "function" then
+                local okT, tVal = pcall(C_Item.GetItemCount, SB.SLEEPING_BAG_ITEM_ID, true)
+                local okB, bVal = pcall(C_Item.GetItemCount, SB.SLEEPING_BAG_ITEM_ID, false)
+                totalOwned = (okT and tonumber(tVal)) or 0
+                inBags = (okB and tonumber(bVal)) or 0
             elseif type(GetItemCount) == "function" then
                 local okT, tVal = pcall(GetItemCount, SB.SLEEPING_BAG_ITEM_ID, true)
                 local okB, bVal = pcall(GetItemCount, SB.SLEEPING_BAG_ITEM_ID, false)
@@ -1208,6 +1327,7 @@ function SB:EnsureSleepingBagNavArrow()
     closeBtn:SetSize(20, 20)
     closeBtn:SetPoint("TOPRIGHT", -2, -2)
     closeBtn:SetScript("OnClick", function() af:Hide() end)
+    af._sbCloseBtn = closeBtn
 
     ApplySBBackdrop(af, 0.94, {
         kind = "hud",
@@ -1515,7 +1635,9 @@ function SB:RefreshSleepingBagFrame()
 
     if type(f.stepPills) == "table" then
         local host = SB.wowEngineNS
+        local snSpec = (not host) and GetSBSnuggiesThemeSpec() or nil
         local isWoW = (host and host.Theme and type(host.Theme.GetMode) == "function" and host.Theme:GetMode() == "wow")
+            or (snSpec and snSpec.id == "wow")
         for i, pill in ipairs(f.stepPills) do
             local sObj = steps[i]
             local sDone = (type(st.completedSteps) == "table" and st.completedSteps[i] == true)
@@ -1599,7 +1721,10 @@ function SB:EnsureSleepingBagFrame()
     title:SetPoint("TOPLEFT", 12, -9)
     title:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
     title:SetJustifyH("LEFT")
-    title:SetText("|cff00aeffWOWEngine|r |cfff5a623Sleeping Bag Tracker (Lv14+)|r")
+    title:SetText(GetSBBrandPrefix() .. " |cfff5a623Sleeping Bag Tracker (Lv14+)|r")
+    f._sbHeaderBg = headerBg
+    f._sbCloseBtn = closeBtn
+    f._sbTitleFS = title
 
     ApplySBBackdrop(f, 0.95, {
         kind = "window",
@@ -1795,11 +1920,15 @@ function SB:EvaluateSleepingBagTracker(forceShow, levelOverride, includeLiveBank
             if reason == "owned" then
                 SBPrint("|cff00ff00Cozy Sleeping Bag chain complete / owned|r (" .. tostring(ownedSrc or "cached") .. ") — all 6/6 steps checked and tracker suppressed.")
             elseif reason == "disabled" then
-                SBPrint("|cffff9900Sleeping Bag Tracker is disabled for this character.|r Run |cffffd100/he sleep on|r to re-enable.")
+                local reEnableCmd = SB.wowEngineNS and "/he sleep on" or "/sleepbag on"
+                SBPrint("|cffff9900Sleeping Bag Tracker is disabled for this character.|r Run |cffffd100" .. reEnableCmd .. "|r to re-enable.")
             elseif reason == "under_level" then
                 local lv = tonumber(levelOverride) or (type(UnitLevel) == "function" and UnitLevel("player")) or 1
                 SBPrint(string.format("|cffffd100Sleeping Bag Tracker activates at Level %d+|r (currently Lv%d; %d/6 steps auto-detected).", SB.SLEEPING_BAG_MIN_LEVEL or 14, lv, tonumber(st and st.completedCount) or 0))
             end
+        end
+        if reason == "owned" and type(_G.Snuggies) == "table" and type(_G.Snuggies.OnSleepingBagQuestOwned) == "function" then
+            pcall(_G.Snuggies.OnSleepingBagQuestOwned, _G.Snuggies)
         end
         return false, reason
     end
@@ -1875,7 +2004,7 @@ function SB:HandleSleepingBagSlash(rest)
         local steps = SB:GetSleepingBagSteps()
         local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
         local _, faction = GetRealmFaction()
-        SBPrint(string.format("=== WOWEngine Sleeping Bag Debug (%s Lv%d %s) ===", tostring(GetPlayerNameSafe()), lv, tostring(faction)))
+        SBPrint(string.format("=== %s Sleeping Bag Debug (%s Lv%d %s) ===", SB.wowEngineNS and "WOWEngine" or "Snuggies", tostring(GetPlayerNameSafe()), lv, tostring(faction)))
         SBPrint(string.format("Owned=%s%s | stepIndex=%d/6 | completedCount=%d/6 | manualBrowse=%s | disabled=%s",
             tostring(owned), ownedSrc and (" (" .. tostring(ownedSrc) .. ")") or "",
             tonumber(st and st.stepIndex) or 1,
@@ -1996,6 +2125,7 @@ local function AttachWOWEngine(hostNS)
     if type(hostNS) ~= "table" then return end
     SB.wowEngineNS = hostNS
     hostNS.SleepingBagTracker = SB
+    pcall(SB.RefreshTheme, SB)
 
     local WT = hostNS.WaveTracker
     if type(WT) == "table" then
@@ -2039,9 +2169,11 @@ end
 
 local descriptor = {
     id = "SleepingBagTracker",
+    title = "Sleeping Bag Quest Tracker",
     version = SB.VERSION,
     standalone = SB.standalone,
-    owner = SB.standalone and "standalone" or "WOWEngine",
+    owner = SB.standalone and (addonName or "Snuggies") or "WOWEngine",
+    slash = "/sleepbag",
     api = SB,
     attachWOWEngine = AttachWOWEngine,
 }
@@ -2055,7 +2187,10 @@ if isWOWEngineHost then
     AttachWOWEngine(NS)
 else
     _G.WOWEngineModules["SleepingBagTracker"] = descriptor
-    -- Standalone slash command when running outside WOWEngine
+end
+
+-- Always expose /sleepbag & /sleepingbag cleanly (both standalone inside Snuggies and embedded in WOWEngine)
+if not SlashCmdList["SLEEPINGBAGTRACKER"] then
     SLASH_SLEEPINGBAGTRACKER1 = "/sleepbag"
     SLASH_SLEEPINGBAGTRACKER2 = "/sleepingbag"
     SlashCmdList["SLEEPINGBAGTRACKER"] = function(msg)

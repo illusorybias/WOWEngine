@@ -1536,7 +1536,23 @@ function WT:AttachQuestieDockPosition()
     UpdateQuestieDockWidth(dock)
 end
 
+-- Zero-conflict ForeverWaves standalone bridge helper (Profession Gate Notifications stay owned by WOWEngine)
+local function GetStandaloneForeverWaves()
+    if type(_G.WOWEngineModules) ~= "table" then return nil end
+    local fwMod = _G.WOWEngineModules["ForeverWaves"]
+    if type(fwMod) == "table" and fwMod.loaded and fwMod.standalone and type(fwMod.api) == "table" then
+        return fwMod.api
+    end
+    return nil
+end
+
 function WT:InitQuestieDock()
+    local fw = GetStandaloneForeverWaves()
+    if fw and fw.WavePlannerUI and type(fw.WavePlannerUI.InitQuestieDock) == "function" then
+        if WT.questieDock then WT.questieDock:Hide() end
+        pcall(fw.WavePlannerUI.InitQuestieDock, fw.WavePlannerUI)
+        return
+    end
     local ws = NS:GetWaveState()
     if not ws.dockQuestieHeader then
         if WT.questieDock then WT.questieDock:Hide() end
@@ -1715,6 +1731,11 @@ end
 
 local questieDockRefreshPending = false
 function WT:ScheduleQuestieDockRefresh()
+    local fw = GetStandaloneForeverWaves()
+    if fw and fw.WavePlannerUI and type(fw.WavePlannerUI.ScheduleQuestieDockRefresh) == "function" then
+        pcall(fw.WavePlannerUI.ScheduleQuestieDockRefresh, fw.WavePlannerUI)
+        return
+    end
     if questieDockRefreshPending then return end
     questieDockRefreshPending = true
     local function doRefresh()
@@ -1735,6 +1756,12 @@ function WT:ScheduleQuestieDockRefresh()
 end
 
 function WT:RefreshQuestieDock()
+    local fw = GetStandaloneForeverWaves()
+    if fw and fw.WavePlannerUI and type(fw.WavePlannerUI.RefreshQuestieDock) == "function" then
+        if WT.questieDock then WT.questieDock:Hide() end
+        pcall(fw.WavePlannerUI.RefreshQuestieDock, fw.WavePlannerUI)
+        return
+    end
     local ws = (NS and type(NS.GetWaveState) == "function") and NS:GetWaveState() or nil
     if type(ws) ~= "table" or not ws.dockQuestieHeader then
         if WT.questieDock then WT.questieDock:Hide() end
@@ -2638,6 +2665,13 @@ function WT:RefreshWavePhaseMatrix()
 end
 
 function WT:ShowUI(initialTab)
+    local fw = GetStandaloneForeverWaves()
+    if fw and fw.WavePlannerUI and type(fw.WavePlannerUI.ShowUI) == "function" and (initialTab == nil or initialTab == "groups") then
+        if WT.activeGroupFilter then fw.WavePlannerUI.activeGroupFilter = WT.activeGroupFilter end
+        if WT.activeWaveFilter then fw.WavePlannerUI.activeWaveFilter = WT.activeWaveFilter end
+        pcall(fw.WavePlannerUI.ShowUI, fw.WavePlannerUI)
+        return
+    end
     NS.Roster:ScanAll(true)
     if not WT.frame then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil

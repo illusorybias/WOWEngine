@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.61.2 (2026-12-12 — Embedded Snuggies v1.0.8 Parity & Zero-Conflict ForeverWaves Bridge)
+
+- **Embedded `Snuggies v1.0.8` Full Stable (100% Byte-Identical 3-File Parity)**:
+  - Mirrored `Snuggies.lua`, `SnuggiesJokes.lua`, and standalone-hardened `SleepingBagTracker.lua` byte-for-byte from `Snuggies v1.0.8` (including `_G.WOWEngineModules["Snuggies"]` universal module registry + `_G.SnuggiesLoaded` compatibility and `ERR-060` / `FU-091` Cross-Continent Fastest-Route Sleeping Bag Transit Router).
+- **Zero-Conflict Standalone `ForeverWaves` Host Bridge (`WOWEngine.toc`, `WavePlannerEngine.lua`, `WaveGanttUI.lua`, `WaveTracker.lua`)**:
+  - Added `ForeverWaves` to `## OptionalDeps:` in `WOWEngine.toc` alongside `Snuggies`.
+  - Wired single-instance `_G.WOWEngineModules["ForeverWaves"]` guards into `WavePlannerEngine.lua`, `WaveGanttUI.lua`, and `WaveTracker.lua` so `/he wave`, `/he gantt`, `/he waveplan`, the Questie HUD, and Matrices Hub/Minimap buttons seamlessly yield to standalone `ForeverWaves` when installed (zero duplicate frames or HUDs) while keeping `WOWEngine`'s Profession Gate Notifications (`FU-078`) active.
+- **Version Alignment (`WOWEngine.toc`, `Core.lua`, `README.md`)**:
+  - Bumped addon version to **`1.61.2`** (`## Interface: 16001`).
+
 ## 1.61.1 (2026-12-12 — ERR-060 / FU-091 Cross-Continent Sleeping Bag Transit Arrow & Modular Extraction)
 
 - **Cross-Continent Fastest-Route Transit Router (`ERR-060` / `FU-091` — `SleepingBagTracker.lua`)**:

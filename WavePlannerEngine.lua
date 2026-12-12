@@ -1,4 +1,18 @@
 local addonName, NS = ...
+
+-- Zero-conflict ForeverWaves standalone bridge guard
+if addonName == "WOWEngine" and type(_G.WOWEngineModules) == "table" then
+    local fwMod = _G.WOWEngineModules["ForeverWaves"]
+    if type(fwMod) == "table" and fwMod.loaded and type(fwMod.api) == "table" and fwMod.api.WavePlanner then
+        NS.WavePlanner = fwMod.api.WavePlanner
+        NS.ForeverWaves = fwMod.api
+        if type(fwMod.attachWOWEngine) == "function" then
+            pcall(fwMod.attachWOWEngine, NS)
+        end
+        return
+    end
+end
+
 NS.WavePlanner = {}
 local WP = NS.WavePlanner
 local C = NS.Compat
