@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.61.5 (2026-12-12 — Embedded Snuggies v1.0.10 Parity & FU-094 Auto-Advancing Secret-Path Breadcrumbs)
+
+- **Embedded `Snuggies v1.0.10` Full Stable (100% Byte-Identical 3-File Parity — `FU-094`)**:
+  - Mirrored `Snuggies.lua`, `SnuggiesJokes.lua`, and `SleepingBagTracker.lua` byte-for-byte from **`Snuggies v1.0.10`**.
+  - Added **Auto-Advancing Secret-Path Breadcrumbs (`FU-094`)** to `SleepingBagTracker.lua` for tricky Cozy Sleeping Bag steps: **Sun Rock Retreat hidden trail** (`50.9, 52.3 -> 40.8, 52.6`), **Stonewrought Dam top walkway** (`46.1, 13.6 -> 49.4, 12.9`), and **Hillsbrad Broken Cart climb over Thoradin's Wall** (`87.3, 49.6 -> Arathi Highlands 22.5, 24.1`), with seamless live directional arrow & TomTom/native waypoint auto-handoff on approach.
+- **Version & Parity Alignment (`WOWEngine.toc`, `Core.lua`, `README.md`)**:
+  - Bumped to **`1.61.5`** preserving byte-identical 5/5 parity with **`Snuggies v1.0.10`** and **`ForeverWaves v1.0.2`**.
+
 ## 1.61.4 (2026-12-12 — ERR-061 Mage Comprehension Detection & P1.4 Clarity Fix)
 
 - **Fixed Mage `Comprehension` Skill Detection Across Collapsed Skill Headers (`ERR-061` — `Compat.lua`, `WavePlannerEngine.lua`)**:

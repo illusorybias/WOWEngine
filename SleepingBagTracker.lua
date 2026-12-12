@@ -32,7 +32,7 @@ if type(existingMod) == "table" and type(existingMod.api) == "table" then
 end
 
 local SB = {}
-SB.VERSION = "1.61.3"
+SB.VERSION = "1.61.5"
 SB.standalone = not isWOWEngineHost
 SB.wowEngineNS = isWOWEngineHost and NS or nil
 
@@ -221,8 +221,12 @@ SB._sleepingBagPendingAdvance = false
 SB.sleepingBagLiveActive = {}
 SB.sleepingBagLiveFlagged = {}
 SB.activePinWasTransit = false
+SB.activePinWasBreadcrumb = false
 SB.activePinStepIdx = nil
 SB.activePinLinkId = nil
+SB.activePinBcId = nil
+SB.passedBreadcrumbs = {}
+SB._bcPinWatcher = nil
 
 SB.SLEEPING_BAG_QUEST_SET = {
     [79007] = true,
@@ -364,6 +368,9 @@ SB.SLEEPING_BAG_STEPS = {
             subzone = "Burned-Out Remains (South of Camp Taurajo)",
             x = 46.4, y = 73.9,
             tip = "Inspect the Burned-Out Remains (46.4, 73.9) near the Great Lift to accept the starter quest.",
+            waypoints = {
+                { id = "barrens_final", mapID = 1413, zone = "The Barrens", x = 46.4, y = 73.9, radius = 20, tip = "Burned tower south of Camp Taurajo" },
+            },
         },
         {
             questID = 79192,
@@ -372,6 +379,9 @@ SB.SLEEPING_BAG_STEPS = {
             subzone = "Burned-Out Remains & Nailed Plank (Alexston Farmstead)",
             x = 37.4, y = 50.7,
             tip = "Turn in at Burned-Out Remains (37.4, 50.7) at Alexston Farmstead, then inspect Nailed Plank (37.4, 50.8) right beside it.",
+            waypoints = {
+                { id = "westfall_final", mapID = 1436, zone = "Westfall", x = 37.4, y = 50.7, radius = 20, tip = "Wrecked cart at Alexston Farmstead" },
+            },
         },
         {
             questID = 79980,
@@ -379,7 +389,11 @@ SB.SLEEPING_BAG_STEPS = {
             zone = "Stonetalon Mountains", mapID = 1442, inst = 1,
             subzone = "Pocket Litter (Abandoned Camp)",
             x = 40.8, y = 52.6,
-            tip = "Find the Pocket Litter (40.8, 52.6) at the abandoned camp northeast of Sun Rock Retreat.",
+            tip = "Enter the hidden trail NE of Sun Rock (50.9, 52.3), then follow the trail west to Pocket Litter (40.8, 52.6).",
+            waypoints = {
+                { id = "st_bc1", mapID = 1442, zone = "Stonetalon Mountains", x = 50.9, y = 52.3, radius = 30, skipFinalRadius = 35, skipUpperTrail = true, tip = "Enter hidden trail NE of Sun Rock" },
+                { id = "st_final", mapID = 1442, zone = "Stonetalon Mountains", x = 40.8, y = 52.6, radius = 20, tip = "Follow trail west to Pocket Litter" },
+            },
         },
         {
             questID = 79974,
@@ -387,7 +401,10 @@ SB.SLEEPING_BAG_STEPS = {
             zone = "Stonetalon Mountains", mapID = 1442, inst = 1,
             subzone = "Mound of Dirt (Hilltop Jump)",
             x = 39.6, y = 49.8,
-            tip = "Climb the hill above the camp and inspect the Mound of Dirt (39.6, 49.8).",
+            tip = "Climb north behind camp and jump the ledge to inspect the Mound of Dirt (39.6, 49.8).",
+            waypoints = {
+                { id = "st_dirt_final", mapID = 1442, zone = "Stonetalon Mountains", x = 39.6, y = 49.8, radius = 20, tip = "Climb north behind camp; jump ledge" },
+            },
         },
         {
             questID = 79975,
@@ -395,7 +412,11 @@ SB.SLEEPING_BAG_STEPS = {
             zone = "Loch Modan", mapID = 1432, inst = 0,
             subzone = "Carved Figurine (Stonewrought Dam)",
             x = 49.4, y = 12.9,
-            tip = "Inspect the Carved Figurine (49.4, 12.9) atop Stonewrought Dam.",
+            tip = "Ride onto Stonewrought Dam top walkway (46.1, 13.6), head to dam center and drop to the north ledge for Carved Figurine (49.4, 12.9).",
+            waypoints = {
+                { id = "lm_bc1", mapID = 1432, zone = "Loch Modan", x = 46.1, y = 13.6, radius = 35, skipFinalRadius = 25, tip = "Ride onto Stonewrought Dam top walkway" },
+                { id = "lm_final", mapID = 1432, zone = "Loch Modan", x = 49.4, y = 12.9, radius = 20, tip = "Dam center; drop to north ledge" },
+            },
         },
         {
             questID = 79976,
@@ -403,7 +424,11 @@ SB.SLEEPING_BAG_STEPS = {
             zone = "Arathi Highlands", mapID = 1417, inst = 0,
             subzone = "Messenger Bag & Hastily Rolled-Up Satchel",
             x = 22.5, y = 24.1,
-            tip = "Climb Thoradin's Wall via the Hillsbrad cart (87.3, 49.6), accept at Messenger Bag (22.5, 24.1), then turn in at Hastily Rolled-Up Satchel (22.5, 24.2) right below it.",
+            tip = "Approach via Hillsbrad Foothills cart (87.3, 49.6: jump cylinder->cart->ladder), cross Thoradin's Wall top to Messenger Bag (22.5, 24.1), then turn in at Hastily Rolled-Up Satchel (22.5, 24.2) right below it.",
+            waypoints = {
+                { id = "hb_bc1", mapID = 1424, zone = "Hillsbrad Foothills", x = 87.3, y = 49.6, radius = 25, skipFinalRadius = 20, tip = "Hillsbrad cart: jump cylinder->cart->ladder" },
+                { id = "ah_final", mapID = 1417, zone = "Arathi Highlands", x = 22.5, y = 24.1, radius = 15, tip = "Cross wall top to Bag & Satchel" },
+            },
         },
     },
     Alliance = {
@@ -414,6 +439,9 @@ SB.SLEEPING_BAG_STEPS = {
             subzone = "Burned-Out Remains (Alexston Farmstead)",
             x = 37.4, y = 50.7,
             tip = "Inspect the Burned-Out Remains (37.4, 50.7) at Alexston Farmstead to accept the starter quest.",
+            waypoints = {
+                { id = "westfall_final", mapID = 1436, zone = "Westfall", x = 37.4, y = 50.7, radius = 20, tip = "Wrecked cart at Alexston Farmstead" },
+            },
         },
         {
             questID = 79192,
@@ -422,6 +450,9 @@ SB.SLEEPING_BAG_STEPS = {
             subzone = "Burned-Out Remains & Nailed Plank (South of Camp Taurajo)",
             x = 46.4, y = 73.9,
             tip = "Turn in at Burned-Out Remains (46.4, 73.9) south of Camp Taurajo, then inspect Nailed Plank (46.4, 73.8) right beside it.",
+            waypoints = {
+                { id = "barrens_final", mapID = 1413, zone = "The Barrens", x = 46.4, y = 73.9, radius = 20, tip = "Burned tower south of Camp Taurajo" },
+            },
         },
         {
             questID = 79980,
@@ -429,7 +460,11 @@ SB.SLEEPING_BAG_STEPS = {
             zone = "Stonetalon Mountains", mapID = 1442, inst = 1,
             subzone = "Pocket Litter (Abandoned Camp)",
             x = 40.8, y = 52.6,
-            tip = "Find the Pocket Litter (40.8, 52.6) at the abandoned camp in Stonetalon Mountains.",
+            tip = "Enter the hidden trail NE of Sun Rock (50.9, 52.3), then follow the trail west to Pocket Litter (40.8, 52.6).",
+            waypoints = {
+                { id = "st_bc1", mapID = 1442, zone = "Stonetalon Mountains", x = 50.9, y = 52.3, radius = 30, skipFinalRadius = 35, skipUpperTrail = true, tip = "Enter hidden trail NE of Sun Rock" },
+                { id = "st_final", mapID = 1442, zone = "Stonetalon Mountains", x = 40.8, y = 52.6, radius = 20, tip = "Follow trail west to Pocket Litter" },
+            },
         },
         {
             questID = 79974,
@@ -437,7 +472,10 @@ SB.SLEEPING_BAG_STEPS = {
             zone = "Stonetalon Mountains", mapID = 1442, inst = 1,
             subzone = "Mound of Dirt (Hilltop Jump)",
             x = 39.6, y = 49.8,
-            tip = "Climb the hill above the camp and inspect the Mound of Dirt (39.6, 49.8).",
+            tip = "Climb north behind camp and jump the ledge to inspect the Mound of Dirt (39.6, 49.8).",
+            waypoints = {
+                { id = "st_dirt_final", mapID = 1442, zone = "Stonetalon Mountains", x = 39.6, y = 49.8, radius = 20, tip = "Climb north behind camp; jump ledge" },
+            },
         },
         {
             questID = 79975,
@@ -445,7 +483,11 @@ SB.SLEEPING_BAG_STEPS = {
             zone = "Loch Modan", mapID = 1432, inst = 0,
             subzone = "Carved Figurine (Stonewrought Dam)",
             x = 49.4, y = 12.9,
-            tip = "Inspect the Carved Figurine (49.4, 12.9) atop Stonewrought Dam.",
+            tip = "Ride onto Stonewrought Dam top walkway (46.1, 13.6), head to dam center and drop to the north ledge for Carved Figurine (49.4, 12.9).",
+            waypoints = {
+                { id = "lm_bc1", mapID = 1432, zone = "Loch Modan", x = 46.1, y = 13.6, radius = 35, skipFinalRadius = 25, tip = "Ride onto Stonewrought Dam top walkway" },
+                { id = "lm_final", mapID = 1432, zone = "Loch Modan", x = 49.4, y = 12.9, radius = 20, tip = "Dam center; drop to north ledge" },
+            },
         },
         {
             questID = 79976,
@@ -453,7 +495,11 @@ SB.SLEEPING_BAG_STEPS = {
             zone = "Arathi Highlands", mapID = 1417, inst = 0,
             subzone = "Messenger Bag & Hastily Rolled-Up Satchel",
             x = 22.5, y = 24.1,
-            tip = "Climb Thoradin's Wall via the Hillsbrad cart (87.3, 49.6), accept at Messenger Bag (22.5, 24.1), then turn in at Hastily Rolled-Up Satchel (22.5, 24.2) right below it.",
+            tip = "Approach via Hillsbrad Foothills cart (87.3, 49.6: jump cylinder->cart->ladder), cross Thoradin's Wall top to Messenger Bag (22.5, 24.1), then turn in at Hastily Rolled-Up Satchel (22.5, 24.2) right below it.",
+            waypoints = {
+                { id = "hb_bc1", mapID = 1424, zone = "Hillsbrad Foothills", x = 87.3, y = 49.6, radius = 25, skipFinalRadius = 20, tip = "Hillsbrad cart: jump cylinder->cart->ladder" },
+                { id = "ah_final", mapID = 1417, zone = "Arathi Highlands", x = 22.5, y = 24.1, radius = 15, tip = "Cross wall top to Bag & Satchel" },
+            },
         },
     },
 }
@@ -495,12 +541,21 @@ local function GetPlayerLocationSnapshot()
     end
 
     local pInst, pWorldX, pWorldY = nil, nil, nil
-    if curMapID and C_Map and type(C_Map.GetPlayerMapPosition) == "function" and type(C_Map.GetWorldPosFromMapPos) == "function" then
+    local pMapX, pMapY = nil, nil
+    if curMapID and C_Map and type(C_Map.GetPlayerMapPosition) == "function" then
         local okP, pos = pcall(C_Map.GetPlayerMapPosition, curMapID, "player")
         if okP and type(pos) == "table" then
-            local okW, instID, wPos = pcall(C_Map.GetWorldPosFromMapPos, curMapID, pos)
-            if okW and tonumber(instID) and type(wPos) == "table" and type(wPos.x) == "number" and type(wPos.y) == "number" then
-                pInst, pWorldX, pWorldY = tonumber(instID), wPos.x, wPos.y
+            if type(pos.GetXY) == "function" then
+                local okXY, rx, ry = pcall(pos.GetXY, pos)
+                if okXY and type(rx) == "number" and type(ry) == "number" and rx == rx and ry == ry and (rx > 0 or ry > 0) then
+                    pMapX, pMapY = rx * 100, ry * 100
+                end
+            end
+            if type(C_Map.GetWorldPosFromMapPos) == "function" then
+                local okW, instID, wPos = pcall(C_Map.GetWorldPosFromMapPos, curMapID, pos)
+                if okW and tonumber(instID) and type(wPos) == "table" and type(wPos.x) == "number" and type(wPos.y) == "number" then
+                    pInst, pWorldX, pWorldY = tonumber(instID), wPos.x, wPos.y
+                end
             end
         end
     end
@@ -517,7 +572,7 @@ local function GetPlayerLocationSnapshot()
         if okI and isInst then inInstance = true end
     end
 
-    return curMapID, pInst, pWorldX, pWorldY, inInstance
+    return curMapID, pInst, pWorldX, pWorldY, inInstance, pMapX, pMapY
 end
 
 -- Zero-alloc reusable scratch & cache tables for 20 Hz directional arrow hot path
@@ -1137,14 +1192,148 @@ end
 -- ----------------------------------------------------------------------------
 -- 5. TOMTOM + BUILT-IN LIVE DIRECTIONAL ARROW WITH CROSS-CONTINENT TRANSIT
 -- ----------------------------------------------------------------------------
+function SB:StopBreadcrumbPinWatcher()
+    if SB._bcPinWatcher and SB._bcPinWatcher.Cancel then
+        pcall(SB._bcPinWatcher.Cancel, SB._bcPinWatcher)
+    end
+    SB._bcPinWatcher = nil
+end
+
 function SB:ClearSleepingBagTomTomWaypoint()
+    SB:StopBreadcrumbPinWatcher()
     local TT = _G.TomTom
     if SB.sleepingBagTomTomUID and TT and type(TT.RemoveWaypoint) == "function" then
         pcall(TT.RemoveWaypoint, TT, SB.sleepingBagTomTomUID)
     end
     SB.sleepingBagTomTomUID = nil
     SB.activePinWasTransit = false
+    SB.activePinWasBreadcrumb = false
     SB.activePinLinkId = nil
+    SB.activePinBcId = nil
+end
+
+-- FU-094: Zero-alloc ordered breadcrumb solver w/ smart proximity & zone skip-guards
+-- Latches passed breadcrumbs in SB.passedBreadcrumbs[stepKey] (per-session) so arrow & TomTom pins advance cleanly.
+function SB:ResolveActiveBreadcrumb(step, curMapID, pInst, pWorldX, pWorldY, inInstance, pMapX, pMapY)
+    local wps = type(step) == "table" and step.waypoints or nil
+    if type(wps) ~= "table" or #wps == 0 then
+        return nil, 0, 0, false
+    end
+    local total = #wps
+    if total == 1 then
+        return wps[1], 1, 1, false
+    end
+
+    local stepKey = step.questID or step.idx or step.mapID or 0
+    local passedIdx = SB.passedBreadcrumbs[stepKey] or 0
+    if passedIdx >= total then passedIdx = total - 1 end
+    local advancedNow = false
+
+    if (not inInstance) and pInst then
+        local fin = wps[total]
+        local finInst, finWx, finWy = nil, nil, nil
+        while passedIdx < (total - 1) do
+            local bc = wps[passedIdx + 1]
+            local didAdvance = false
+
+            -- 1. Reached BC trigger radius
+            local bInst, bWx, bWy = ResolveWorldPos(bc.mapID, bc.x, bc.y)
+            if bInst == pInst and pWorldX and pWorldY and bWx and bWy then
+                local dNorth = bWx - pWorldX
+                local dWest = bWy - pWorldY
+                local distBC = math_sqrt(dNorth * dNorth + dWest * dWest)
+                if distBC == distBC and distBC <= (bc.radius or 25) then
+                    passedIdx = passedIdx + 1
+                    SB.passedBreadcrumbs[stepKey] = passedIdx
+                    didAdvance = true
+                    advancedNow = true
+                end
+            end
+
+            -- 2. Already right at Final objective (skip-guard)
+            if (not didAdvance) and bc.skipFinalRadius and fin then
+                if finInst == nil then
+                    finInst, finWx, finWy = ResolveWorldPos(fin.mapID, fin.x, fin.y)
+                end
+                if finInst == pInst and pWorldX and pWorldY and finWx and finWy then
+                    local dNorth = finWx - pWorldX
+                    local dWest = finWy - pWorldY
+                    local distFin = math_sqrt(dNorth * dNorth + dWest * dWest)
+                    if distFin == distFin and distFin <= bc.skipFinalRadius then
+                        passedIdx = total - 1
+                        SB.passedBreadcrumbs[stepKey] = passedIdx
+                        didAdvance = true
+                        advancedNow = true
+                    end
+                end
+            end
+
+            -- 3. Stonetalon Step 3 upper-trail skip-guard (already west of x < 48 & y in [48..56] on trail!)
+            if (not didAdvance) and bc.skipUpperTrail and curMapID == 1442 and pMapX and pMapY then
+                if pMapX < 48 and pMapY >= 48 and pMapY <= 56 then
+                    passedIdx = total - 1
+                    SB.passedBreadcrumbs[stepKey] = passedIdx
+                    didAdvance = true
+                    advancedNow = true
+                end
+            end
+
+            if not didAdvance then
+                break
+            end
+        end
+    end
+
+    local activeIdx = math_min(total, passedIdx + 1)
+    return wps[activeIdx], activeIdx, total, advancedNow
+end
+
+local function OnBreadcrumbAdvanced(stepIdx, route)
+    if not route then return end
+    if type(PlaySound) == "function" then
+        local sid = (SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_OPEN) or 844
+        pcall(PlaySound, sid, "Master")
+    end
+    local tipStr = tostring(route.activeTip or route.activeZone or "Objective")
+    SBPrint(str_format("|cff00ff88Path %d/%d unlocked!|r %s |cff00ff00(%s %.1f, %.1f)|r",
+        tonumber(route.bcIdx) or 2, tonumber(route.bcTotal) or 2,
+        tipStr, tostring(route.activeZone or "?"),
+        tonumber(route.activeX) or 0, tonumber(route.activeY) or 0))
+    if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
+        pcall(SB.RefreshSleepingBagFrame, SB)
+    end
+    if SB.activePinWasBreadcrumb and SB.activePinStepIdx and ((not stepIdx) or SB.activePinStepIdx == stepIdx) then
+        pcall(SB.PinSleepingBagStep, SB, SB.activePinStepIdx, false, "breadcrumb")
+    end
+end
+
+function SB:StartBreadcrumbPinWatcher(stepIdx)
+    SB:StopBreadcrumbPinWatcher()
+    if not (C_Timer and C_Timer.NewTicker) then return end
+    SB._bcPinWatcher = C_Timer.NewTicker(0.5, function()
+        if (not SB.activePinWasBreadcrumb) or SB.activePinStepIdx ~= stepIdx then
+            SB:StopBreadcrumbPinWatcher()
+            return
+        end
+        local st = SB:GetSleepingBagState()
+        if st and (st.owned or st.disabled or st.allStepsDone) then
+            SB:StopBreadcrumbPinWatcher()
+            return
+        end
+        local steps = SB:GetSleepingBagSteps()
+        local step = steps[stepIdx]
+        if not step then
+            SB:StopBreadcrumbPinWatcher()
+            return
+        end
+        local route = SB:ComputeActiveRouteForStep(step)
+        if route and route.bcAdvanced then
+            OnBreadcrumbAdvanced(stepIdx, route)
+        elseif route and (not route.transitLeg) and route.bcTotal and route.bcTotal > 1 and route.bcIdx >= route.bcTotal then
+            SB.activePinWasBreadcrumb = false
+            SB:StopBreadcrumbPinWatcher()
+        end
+    end)
 end
 
 local sbArrowAccum = 0
@@ -1158,14 +1347,14 @@ local function NormalizeAngleRad(a)
     return a
 end
 
--- Helper to determine active route leg (direct objective OR cross-continent boarding dock/tower)
+-- Helper to determine active route leg: Cross-Continent Transit FIRST -> Active Breadcrumb NEXT -> Final Objective
 -- Reuses module-level routeScratch for zero per-tick GC allocation in 20 Hz arrow updates.
 function SB:ComputeActiveRouteForStep(step)
     if type(step) ~= "table" then return nil end
     local tgtMapID = tonumber(step.mapID) or ResolveZoneMapID(step.zone)
     local tx = tonumber(step.x) or 50
     local ty = tonumber(step.y) or 50
-    local curMapID, pInst, pWorldX, pWorldY, inInstance = GetPlayerLocationSnapshot()
+    local curMapID, pInst, pWorldX, pWorldY, inInstance, pMapX, pMapY = GetPlayerLocationSnapshot()
     local tInst, tWorldX, tWorldY = ResolveWorldPos(tgtMapID, tx, ty)
     if not tInst and tonumber(step.inst) then tInst = tonumber(step.inst) end
 
@@ -1176,16 +1365,51 @@ function SB:ComputeActiveRouteForStep(step)
         transitLeg = SB:ResolveCrossContinentLeg(pInst, pWorldX, pWorldY, tInst, tWorldX, tWorldY, faction, curMapID, stepKey)
     end
 
+    local activeBC, bcIdx, bcTotal, bcAdvanced = SB:ResolveActiveBreadcrumb(step, curMapID, pInst, pWorldX, pWorldY, inInstance, pMapX, pMapY)
+    local activeMapID = tgtMapID
+    local activeZone = step.zone
+    local activeX = tx
+    local activeY = ty
+    local activeTip = step.subzone or step.zone
+    local activeInst = tInst
+    local activeWx = tWorldX
+    local activeWy = tWorldY
+    local bcId = ""
+
+    if activeBC then
+        bcId = activeBC.id or ""
+        activeTip = activeBC.tip or activeTip
+        if not transitLeg then
+            activeMapID = tonumber(activeBC.mapID) or tgtMapID
+            activeZone = activeBC.zone or step.zone
+            activeX = tonumber(activeBC.x) or tx
+            activeY = tonumber(activeBC.y) or ty
+            local aInst, aWx, aWy = ResolveWorldPos(activeMapID, activeX, activeY)
+            if aInst and aWx and aWy then
+                activeInst, activeWx, activeWy = aInst, aWx, aWy
+            end
+        end
+    end
+
     routeScratch.curMapID = curMapID
     routeScratch.pInst = pInst
     routeScratch.pWorldX = pWorldX
     routeScratch.pWorldY = pWorldY
     routeScratch.inInstance = inInstance
-    routeScratch.tgtMapID = tgtMapID
-    routeScratch.tInst = tInst
-    routeScratch.tWorldX = tWorldX
-    routeScratch.tWorldY = tWorldY
+    routeScratch.tgtMapID = activeMapID
+    routeScratch.tInst = activeInst
+    routeScratch.tWorldX = activeWx
+    routeScratch.tWorldY = activeWy
     routeScratch.transitLeg = transitLeg
+    routeScratch.activeMapID = activeMapID
+    routeScratch.activeZone = activeZone
+    routeScratch.activeX = activeX
+    routeScratch.activeY = activeY
+    routeScratch.activeTip = activeTip
+    routeScratch.bcId = bcId
+    routeScratch.bcIdx = bcIdx or 0
+    routeScratch.bcTotal = bcTotal or 0
+    routeScratch.bcAdvanced = bcAdvanced and true or false
     return routeScratch
 end
 
@@ -1208,19 +1432,36 @@ local function UpdateSleepingBagNavArrowNow(af)
     local tWorldX = route and route.tWorldX or nil
     local tWorldY = route and route.tWorldY or nil
     local transit = route and route.transitLeg or nil
+    local activeZone = (route and route.activeZone) or tgt.zone or "Target"
+    local activeX = (route and route.activeX) or tonumber(tgt.x) or 50
+    local activeY = (route and route.activeY) or tonumber(tgt.y) or 50
+    local activeTip = (route and route.activeTip) or tgt.subzone or activeZone
+    local bcId = (route and route.bcId) or ""
+    local bcIdx = (route and route.bcIdx) or 0
+    local bcTotal = (route and route.bcTotal) or 0
 
-    local tx = (tonumber(tgt.x) or 50) / 100
-    local ty = (tonumber(tgt.y) or 50) / 100
+    if route and route.bcAdvanced then
+        OnBreadcrumbAdvanced(tgt.idx, route)
+    end
+
+    local tx = activeX / 100
+    local ty = activeY / 100
     local transitId = transit and transit.id or ""
 
-    -- Zero-churn header/subtitle: only re-format when step index or transit leg actually changes!
-    if af._lastStepIdx ~= tgt.idx or af._lastTransitId ~= transitId then
+    -- Zero-churn header/subtitle: only re-format when step index, transit leg, or breadcrumb leg actually changes!
+    if af._lastStepIdx ~= tgt.idx or af._lastTransitId ~= transitId or af._lastBcId ~= bcId then
         af._lastStepIdx = tgt.idx
         af._lastTransitId = transitId
+        af._lastBcId = bcId
         if af.hdrFS then
-            local hdrTxt = transit
-                and str_format("|cfff5a623SB Transit|r |cffaaaaaaStep %d/%d|r |cff00aeff(%s)|r", tonumber(tgt.idx) or 1, tonumber(tgt.total) or 6, tostring(transit.mode))
-                or  str_format("|cfff5a623SB Nav|r |cffaaaaaaStep %d/%d|r", tonumber(tgt.idx) or 1, tonumber(tgt.total) or 6)
+            local hdrTxt
+            if transit then
+                hdrTxt = str_format("|cfff5a623SB Transit|r |cffaaaaaaStep %d/%d|r |cff00aeff(%s)|r", tonumber(tgt.idx) or 1, tonumber(tgt.total) or 6, tostring(transit.mode))
+            elseif bcTotal > 1 then
+                hdrTxt = str_format("|cfff5a623SB Path %d/%d|r |cffaaaaaaStep %d/%d|r", bcIdx, bcTotal, tonumber(tgt.idx) or 1, tonumber(tgt.total) or 6)
+            else
+                hdrTxt = str_format("|cfff5a623SB Nav|r |cffaaaaaaStep %d/%d|r", tonumber(tgt.idx) or 1, tonumber(tgt.total) or 6)
+            end
             af.hdrFS:SetText(hdrTxt)
             af._lastHdr = hdrTxt
         end
@@ -1230,10 +1471,13 @@ local function UpdateSleepingBagNavArrowNow(af)
                 subTxt = str_format("|cffffd100%s|r |cffaaaaaa(%.1f, %.1f)|r\n|cff88ccff-> then %s (%.1f, %.1f)|r",
                     tostring(transit.instruction),
                     tonumber(transit.from.x) or 0, tonumber(transit.from.y) or 0,
-                    tostring(tgt.zone or "Target"), tonumber(tgt.x) or 0, tonumber(tgt.y) or 0)
+                    tostring(activeZone), activeX, activeY)
+            elseif bcTotal > 1 then
+                local col = (bcIdx < bcTotal) and "|cffffd100" or "|cff00ff88"
+                subTxt = str_format("%sPath %d/%d:|r %s |cffaaaaaa(%.1f, %.1f)|r",
+                    col, bcIdx, bcTotal, tostring(activeTip), activeX, activeY)
             else
-                local subFull = tostring(tgt.subzone or tgt.zone or "Target")
-                subTxt = str_format("%s (%.1f, %.1f)", subFull, tonumber(tgt.x) or 0, tonumber(tgt.y) or 0)
+                subTxt = str_format("%s (%.1f, %.1f)", tostring(activeTip), activeX, activeY)
             end
             af.subFS:SetText(subTxt)
             af._lastSub = subTxt
@@ -1243,11 +1487,11 @@ local function UpdateSleepingBagNavArrowNow(af)
     local sameZone = false
     if (not transit) and curMapID and tgtMapID and curMapID == tgtMapID then
         sameZone = true
-    elseif (not transit) and tgt.zoneLower and type(GetRealZoneText) == "function" then
+    elseif (not transit) and activeZone and type(GetRealZoneText) == "function" then
         local okZ, curZone = pcall(GetRealZoneText)
         if okZ and type(curZone) == "string" and curZone ~= "" then
             local czLow = str_lower(curZone)
-            local tzLow = tgt.zoneLower
+            local tzLow = (activeZone == tgt.zone and tgt.zoneLower) or str_lower(tostring(activeZone))
             if czLow == tzLow or str_find(czLow, tzLow, 1, true) or str_find(tzLow, czLow, 1, true) then
                 sameZone = true
             end
@@ -1343,10 +1587,11 @@ local function UpdateSleepingBagNavArrowNow(af)
         else
             distMode = 5
         end
-        if af.distFS and (af._lastDistMode ~= distMode or af._lastDistYds ~= roundedYds or af._lastDistTransitId ~= transitId) then
+        if af.distFS and (af._lastDistMode ~= distMode or af._lastDistYds ~= roundedYds or af._lastDistTransitId ~= transitId or af._lastDistBcId ~= bcId) then
             af._lastDistMode = distMode
             af._lastDistYds = roundedYds
             af._lastDistTransitId = transitId
+            af._lastDistBcId = bcId
             local distTxt
             if distMode == 1 then
                 distTxt = "|cff00ff88Board " .. tostring(transit.mode) .. " -> " .. tostring(transit.to.short) .. "!|r"
@@ -1357,7 +1602,7 @@ local function UpdateSleepingBagNavArrowNow(af)
             elseif distMode == 4 then
                 distTxt = str_format("|cff00ff88~%d yds|r", roundedYds)
             else
-                distTxt = str_format("|cffffd100~%d yds|r |cffaaaaaa(-> %s)|r", roundedYds, tostring(tgt.zone or "Target"))
+                distTxt = str_format("|cffffd100~%d yds|r |cffaaaaaa(-> %s)|r", roundedYds, tostring(activeZone))
             end
             af.distFS:SetText(distTxt)
             af._lastDist = distTxt
@@ -1380,17 +1625,18 @@ local function UpdateSleepingBagNavArrowNow(af)
         else
             fbMode = 14
         end
-        if af.distFS and (af._lastDistMode ~= fbMode or af._lastDistTransitId ~= transitId) then
+        if af.distFS and (af._lastDistMode ~= fbMode or af._lastDistTransitId ~= transitId or af._lastDistBcId ~= bcId) then
             af._lastDistMode = fbMode
             af._lastDistYds = -1
             af._lastDistTransitId = transitId
+            af._lastDistBcId = bcId
             local zoneTxt
             if fbMode == 11 then
-                zoneTxt = "|cffaaaaaaInside Instance — Exit to navigate to " .. tostring(tgt.zone or "Target") .. "|r"
+                zoneTxt = "|cffaaaaaaInside Instance — Exit to navigate to " .. tostring(activeZone) .. "|r"
             elseif fbMode == 12 then
                 zoneTxt = "|cffffd100" .. tostring(transit.instruction) .. "|r"
             elseif fbMode == 13 then
-                zoneTxt = "|cffffd100Travel to: " .. tostring(tgt.zone or "Target Zone") .. "|r"
+                zoneTxt = "|cffffd100Travel to: " .. tostring(activeZone) .. "|r"
             else
                 zoneTxt = "|cffaaaaaaIndoors / No Coords|r"
             end
@@ -1492,6 +1738,7 @@ function SB:ShowSleepingBagNavArrow(step, idx, total, mapID)
     SB.sleepingBagArrowTarget = {
         idx = idx or 1,
         total = total or 6,
+        questID = step.questID,
         zone = step.zone,
         zoneLower = step.zone and str_lower(tostring(step.zone)) or nil,
         subzone = step.subzone,
@@ -1500,15 +1747,18 @@ function SB:ShowSleepingBagNavArrow(step, idx, total, mapID)
         y = tonumber(step.y) or 50,
         mapID = mapID or tonumber(step.mapID) or ResolveZoneMapID(step.zone),
         inst = tonumber(step.inst),
+        waypoints = step.waypoints,
     }
     af._lastHdr = nil
     af._lastDist = nil
     af._lastSub = nil
     af._lastStepIdx = nil
     af._lastTransitId = nil
+    af._lastBcId = nil
     af._lastDistMode = nil
     af._lastDistYds = nil
     af._lastDistTransitId = nil
+    af._lastDistBcId = nil
     if af:IsShown() then
         if not af:GetScript("OnUpdate") then
             af:SetScript("OnUpdate", SleepingBagArrow_OnUpdate)
@@ -1548,6 +1798,10 @@ function SB:PinSleepingBagStep(stepIdx, forceBuiltInArrow, silentAutoFlip)
 
     local route = SB:ComputeActiveRouteForStep(step)
     local transit = route and route.transitLeg or nil
+    local bcTotal = (route and route.bcTotal) or 0
+    local bcIdx = (route and route.bcIdx) or 0
+    local isMultiBC = (not transit) and (bcTotal > 1)
+    local hasPendingBC = isMultiBC and (bcIdx < bcTotal)
 
     local pinMapID, pinX, pinY, pinZone, label, chatPrefix
     if transit then
@@ -1555,18 +1809,27 @@ function SB:PinSleepingBagStep(stepIdx, forceBuiltInArrow, silentAutoFlip)
         pinX = tonumber(transit.from.x) or 50
         pinY = tonumber(transit.from.y) or 50
         pinZone = transit.from.zone
-        label = str_format("Sleeping Bag (%d/%d): %s -> %s", idx, #steps, transit.instruction, tostring(step.zone or ""))
-        chatPrefix = str_format("|cfff5a623Sleeping Bag Transit (%d/%d)|r — %s (then %s)", idx, #steps, transit.instruction, tostring(step.zone or ""))
+        label = str_format("Sleeping Bag (%d/%d): %s -> %s", idx, #steps, transit.instruction, tostring(route.activeZone or step.zone or ""))
+        chatPrefix = str_format("|cfff5a623Sleeping Bag Transit (%d/%d)|r — %s (then %s)", idx, #steps, transit.instruction, tostring(route.activeZone or step.zone or ""))
+    elseif isMultiBC then
+        pinMapID = route.activeMapID or tonumber(step.mapID) or ResolveZoneMapID(step.zone)
+        pinX = tonumber(route.activeX) or tonumber(step.x) or 50
+        pinY = tonumber(route.activeY) or tonumber(step.y) or 50
+        pinZone = route.activeZone or step.zone
+        local tipLbl = tostring(route.activeTip or step.subzone or pinZone)
+        label = str_format("Sleeping Bag (%d/%d Path %d/%d): %s", idx, #steps, bcIdx, bcTotal, tipLbl)
+        chatPrefix = str_format("|cfff5a623Sleeping Bag (%d/%d • Path %d/%d)|r — %s", idx, #steps, bcIdx, bcTotal, tipLbl)
     else
-        pinMapID = tonumber(step.mapID) or ResolveZoneMapID(step.zone)
-        pinX = tonumber(step.x) or 50
-        pinY = tonumber(step.y) or 50
-        pinZone = step.zone
-        label = str_format("Sleeping Bag (%d/%d): %s — %s", idx, #steps, step.subzone or step.zone, step.title or "")
-        chatPrefix = str_format("|cfff5a623Sleeping Bag (%d/%d)|r — %s", idx, #steps, step.subzone or step.zone)
+        pinMapID = (route and route.activeMapID) or tonumber(step.mapID) or ResolveZoneMapID(step.zone)
+        pinX = (route and tonumber(route.activeX)) or tonumber(step.x) or 50
+        pinY = (route and tonumber(route.activeY)) or tonumber(step.y) or 50
+        pinZone = (route and route.activeZone) or step.zone
+        local tipLbl = tostring((route and route.activeTip) or step.subzone or step.zone)
+        label = str_format("Sleeping Bag (%d/%d): %s — %s", idx, #steps, tipLbl, step.title or "")
+        chatPrefix = str_format("|cfff5a623Sleeping Bag (%d/%d)|r — %s", idx, #steps, tipLbl)
     end
 
-    -- 1. TomTom integration (routes to boarding dock when cross-continent, auto-flips on arrival!)
+    -- 1. TomTom integration (routes to boarding dock or active secret-path breadcrumb, auto-flips on arrival!)
     local usedTomTom = false
     local TT = _G.TomTom
     if TT and type(TT.AddWaypoint) == "function" and pinMapID then
@@ -1607,8 +1870,15 @@ function SB:PinSleepingBagStep(stepIdx, forceBuiltInArrow, silentAutoFlip)
     end
 
     SB.activePinWasTransit = (transit ~= nil) and (usedTomTom or pinnedNative)
+    SB.activePinWasBreadcrumb = hasPendingBC and (usedTomTom or pinnedNative)
     SB.activePinStepIdx = idx
     SB.activePinLinkId = transit and transit.id or nil
+    SB.activePinBcId = (route and route.bcId) or nil
+    if SB.activePinWasBreadcrumb then
+        SB:StartBreadcrumbPinWatcher(idx)
+    else
+        SB:StopBreadcrumbPinWatcher()
+    end
 
     -- 3. Built-in directional arrow when TomTom is NOT installed (or explicitly requested / already open)
     local showedArrow = false
@@ -1616,7 +1886,10 @@ function SB:PinSleepingBagStep(stepIdx, forceBuiltInArrow, silentAutoFlip)
         showedArrow = SB:ShowSleepingBagNavArrow(step, idx, #steps, tonumber(step.mapID) or ResolveZoneMapID(step.zone))
     end
 
-    if silentAutoFlip then
+    if silentAutoFlip == "breadcrumb" then
+        SBPrint(str_format("|cff00ff88Auto-advanced pin!|r %s (%s, %.1f, %.1f).",
+            chatPrefix, tostring(pinZone or "?"), pinX, pinY))
+    elseif silentAutoFlip then
         SBPrint(str_format("|cff00ff88Arrived on continent!|r Auto-switched Sleeping Bag waypoint to %s (%s, %.1f, %.1f).",
             chatPrefix, tostring(pinZone or "?"), pinX, pinY))
     elseif usedTomTom then
@@ -1645,9 +1918,11 @@ function SB:OnZoneOrContinentChanged()
         SB.sleepingBagArrowFrame._lastSub = nil
         SB.sleepingBagArrowFrame._lastStepIdx = nil
         SB.sleepingBagArrowFrame._lastTransitId = nil
+        SB.sleepingBagArrowFrame._lastBcId = nil
         SB.sleepingBagArrowFrame._lastDistMode = nil
         SB.sleepingBagArrowFrame._lastDistYds = nil
         SB.sleepingBagArrowFrame._lastDistTransitId = nil
+        SB.sleepingBagArrowFrame._lastDistBcId = nil
         UpdateSleepingBagNavArrowNow(SB.sleepingBagArrowFrame)
     end
     if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
@@ -1711,12 +1986,19 @@ function SB:RefreshSleepingBagFrame()
     if f.locTxt then
         local route = SB:ComputeActiveRouteForStep(step)
         local transit = route and route.transitLeg or nil
-        local locSub = tostring(step.subzone or "")
+        local locSub = tostring((route and route.activeTip) or step.subzone or "")
         if transit then
             local ydsTxt = (transit.distYds and transit.distYds == transit.distYds)
                 and str_format(" (~%d yds)", math_floor(transit.distYds + 0.5)) or ""
             f.locTxt:SetText(str_format("|cff00aeffRoute:|r |cffffd100%s%s|r  |cffaaaaaa->|r |cffffffff%s|r |cff00ff00(%.1f, %.1f)|r",
-                tostring(transit.instruction), ydsTxt, tostring(step.zone or "?"), tonumber(step.x) or 0, tonumber(step.y) or 0))
+                tostring(transit.instruction), ydsTxt, tostring((route and route.activeZone) or step.zone or "?"),
+                tonumber((route and route.activeX) or step.x) or 0, tonumber((route and route.activeY) or step.y) or 0))
+        elseif route and route.bcTotal and route.bcTotal > 1 then
+            local pathCol = (route.bcIdx < route.bcTotal) and "|cffffd100" or "|cff00ff88"
+            f.locTxt:SetText(str_format("|cff00aeffPath %d/%d:|r %s%s|r  |cffaaaaaa(|r|cffffffff%s|r |cff00ff00%.1f, %.1f|r|cffaaaaaa)|r",
+                tonumber(route.bcIdx) or 1, tonumber(route.bcTotal) or 2, pathCol, locSub,
+                tostring(route.activeZone or step.zone or "?"),
+                tonumber(route.activeX) or 0, tonumber(route.activeY) or 0))
         else
             f.locTxt:SetText(str_format("|cff00aeffLoc:|r |cffffffff%s|r — %s |cff00ff00(%.1f, %.1f)|r",
                 tostring(step.zone or "?"), locSub, tonumber(step.x) or 0, tonumber(step.y) or 0))
@@ -2128,7 +2410,12 @@ function SB:HandleSleepingBagSlash(rest)
         if activeStep then
             local r = SB:ComputeActiveRouteForStep(activeStep)
             if r and r.transitLeg then
-                SBPrint("Active Transit Route: |cff00aeff" .. tostring(r.transitLeg.instruction) .. "|r -> " .. tostring(activeStep.zone))
+                SBPrint("Active Transit Route: |cff00aeff" .. tostring(r.transitLeg.instruction) .. "|r -> " .. tostring(r.activeZone or activeStep.zone))
+            elseif r and r.bcTotal and r.bcTotal > 1 then
+                SBPrint(str_format("Active Breadcrumb: |cffffd100Path %d/%d|r — %s (%s %.1f, %.1f)",
+                    tonumber(r.bcIdx) or 1, tonumber(r.bcTotal) or 2,
+                    tostring(r.activeTip or ""), tostring(r.activeZone or "?"),
+                    tonumber(r.activeX) or 0, tonumber(r.activeY) or 0))
             else
                 SBPrint("Active Route: Direct on same continent -> " .. tostring(activeStep.zone))
             end
