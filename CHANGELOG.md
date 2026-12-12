@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.61.6 (2026-12-12 — Embedded Snuggies v1.0.11 Parity & FU-095 Mutually-Exclusive Arrow / Main Window UX)
+
+- **Embedded `Snuggies v1.0.11` Full Stable (100% Byte-Identical 3-File Parity — `FU-095`)**:
+  - Mirrored `Snuggies.lua`, `SnuggiesJokes.lua`, and `SleepingBagTracker.lua` byte-for-byte from **`Snuggies v1.0.11`**.
+  - Added **Mutually-Exclusive Arrow ↔ Main Window UX (`FU-095`)** in `SleepingBagTracker.lua` so opening the compact Sleeping Bag Nav Arrow hides the main tracker window cleanly, closing/toggling returns cleanly without screen clutter, and `ERR-045` death hide + bag-owned auto-retire guards remain enforced.
+- **Version & Parity Alignment (`WOWEngine.toc`, `Core.lua`, `README.md`)**:
+  - Bumped to **`1.61.6`** preserving byte-identical 5/5 parity with **`Snuggies v1.0.11`** and **`ForeverWaves v1.0.2`**.
+
 ## 1.61.5 (2026-12-12 — Embedded Snuggies v1.0.10 Parity & FU-094 Auto-Advancing Secret-Path Breadcrumbs)
 
 - **Embedded `Snuggies v1.0.10` Full Stable (100% Byte-Identical 3-File Parity — `FU-094`)**:

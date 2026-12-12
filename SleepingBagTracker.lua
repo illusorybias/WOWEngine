@@ -32,7 +32,7 @@ if type(existingMod) == "table" and type(existingMod.api) == "table" then
 end
 
 local SB = {}
-SB.VERSION = "1.61.5"
+SB.VERSION = "1.61.6"
 SB.standalone = not isWOWEngineHost
 SB.wowEngineNS = isWOWEngineHost and NS or nil
 
@@ -98,6 +98,14 @@ local function SafeIsFrameShown(fr)
     if type(fr.IsShown) == "function" then
         local ok, shown = pcall(fr.IsShown, fr)
         return ok and shown == true
+    end
+    return false
+end
+
+local function IsPlayerDeadOrGhostSafe()
+    if type(UnitIsDeadOrGhost) == "function" then
+        local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+        return ok and dead == true
     end
     return false
 end
@@ -215,6 +223,7 @@ SB.sleepingBagTomTomUID = nil
 SB.sleepingBagArrowTarget = nil
 SB.sleepingBagSessionDismissed = false
 SB.sleepingBagManualBrowse = false
+SB.navArrowEnabled = false
 SB._sleepingBagScanPending = false
 SB._sleepingBagPendingBank = false
 SB._sleepingBagPendingAdvance = false
@@ -865,10 +874,11 @@ function SB:SetSleepingBagDisabled(disabled, charName)
     st.disabled = disabled and true or false
     st.updatedAt = (type(time) == "function" and time()) or 0
     if st.disabled then
+        SB.navArrowEnabled = false
         if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
             SB.sleepingBagFrame:Hide()
         end
-        SB:HideSleepingBagNavArrow()
+        SB:HideSleepingBagNavArrow(false)
         SB:ClearSleepingBagTomTomWaypoint()
         local reEnableCmd = SB.wowEngineNS and "/he sleep on" or "/sleepbag on"
         SBPrint(str_format("|cffff9900Sleeping Bag Tracker disabled for %s|r (persists across /reload). Re-enable anytime with |cffffd100%s|r or in Settings.", tostring(key), reEnableCmd))
@@ -1671,7 +1681,10 @@ function SB:EnsureSleepingBagNavArrow()
     local closeBtn = CreateFrame("Button", nil, af, "UIPanelCloseButton")
     closeBtn:SetSize(20, 20)
     closeBtn:SetPoint("TOPRIGHT", -2, -2)
-    closeBtn:SetScript("OnClick", function() af:Hide() end)
+    -- FU-095: Manually closing the Arrow pops the Main Tracker Window back up (guarded against death/owned/disabled)
+    closeBtn:SetScript("OnClick", function()
+        SB:HideSleepingBagNavArrow(true)
+    end)
     af._sbCloseBtn = closeBtn
 
     ApplySBBackdrop(af, 0.94, {
@@ -1726,15 +1739,38 @@ function SB:EnsureSleepingBagNavArrow()
     return af
 end
 
-function SB:HideSleepingBagNavArrow()
+-- FU-095: Mutually-exclusive Arrow <-> Main Window helper
+-- When reopenMainWindow == true (manual close via X or /sleepbag arrow off), reopens Main Window unless dead/owned/disabled!
+function SB:HideSleepingBagNavArrow(reopenMainWindow)
+    SB.navArrowEnabled = false
     if SB.sleepingBagArrowFrame and SB.sleepingBagArrowFrame:IsShown() then
         SB.sleepingBagArrowFrame:Hide()
+    end
+    if reopenMainWindow == true then
+        if IsPlayerDeadOrGhostSafe() then
+            return
+        end
+        local shouldShow = SB:ShouldShowSleepingBagTracker()
+        if shouldShow then
+            SB.sleepingBagSessionDismissed = false
+            local f = SB:EnsureSleepingBagFrame()
+            SB:RefreshSleepingBagFrame()
+            f:Show()
+            f:Raise()
+        end
     end
 end
 
 function SB:ShowSleepingBagNavArrow(step, idx, total, mapID)
     if type(step) ~= "table" then return false end
+    if IsPlayerDeadOrGhostSafe() then return false end
     local af = SB:EnsureSleepingBagNavArrow()
+    SB.navArrowEnabled = true
+    SB.sleepingBagSessionDismissed = false
+    -- FU-095: Whenever Arrow is shown, auto-hide the Main Tracker Window so both never clutter screen at once!
+    if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
+        SB.sleepingBagFrame:Hide()
+    end
     SB.sleepingBagArrowTarget = {
         idx = idx or 1,
         total = total or 6,
@@ -1766,13 +1802,14 @@ function SB:ShowSleepingBagNavArrow(step, idx, total, mapID)
         UpdateSleepingBagNavArrowNow(af)
     else
         af:Show()
+        af:Raise()
     end
     return true
 end
 
 function SB:ToggleSleepingBagNavArrow(stepIdx)
     if SB.sleepingBagArrowFrame and SB.sleepingBagArrowFrame:IsShown() then
-        SB:HideSleepingBagNavArrow()
+        SB:HideSleepingBagNavArrow(true)
         return false
     end
     local steps = SB:GetSleepingBagSteps()
@@ -2004,9 +2041,6 @@ function SB:RefreshSleepingBagFrame()
                 tostring(step.zone or "?"), locSub, tonumber(step.x) or 0, tonumber(step.y) or 0))
         end
     end
-    if SB.sleepingBagArrowFrame and SB.sleepingBagArrowFrame:IsShown() then
-        SB:ShowSleepingBagNavArrow(step, idx, #steps, tonumber(step.mapID) or ResolveZoneMapID(step.zone))
-    end
     if f.tipTxt then
         local statusHint = ""
         if isCurGameDone then
@@ -2109,6 +2143,7 @@ function SB:EnsureSleepingBagFrame()
     closeBtn:SetPoint("TOPRIGHT", -2, -2)
     closeBtn:SetScript("OnClick", function()
         SB.sleepingBagSessionDismissed = true
+        SB.navArrowEnabled = false
         f:Hide()
     end)
 
@@ -2299,15 +2334,27 @@ function SB:EnsureSleepingBagFrame()
 end
 
 function SB:EvaluateSleepingBagTracker(forceShow, levelOverride, includeLiveBank, forceAutoAdvance)
+    -- ERR-045 Death / Res-Popup Guard: hide both windows while dead/ghost and NEVER pop main window!
+    if IsPlayerDeadOrGhostSafe() then
+        SB:HideSleepingBagNavArrow(false)
+        if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
+            SB.sleepingBagFrame:Hide()
+        end
+        return false, "dead"
+    end
+
     local shouldShow, reason, st, ownedSrc = SB:ShouldShowSleepingBagTracker(nil, levelOverride, includeLiveBank, forceAutoAdvance)
     if not shouldShow then
-        local wasShown = SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown()
-        SB:HideSleepingBagNavArrow()
+        local wasShown = (SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown())
+            or (SB.sleepingBagArrowFrame and SB.sleepingBagArrowFrame:IsShown())
+        SB:HideSleepingBagNavArrow(false)
         if reason == "owned" or reason == "disabled" then
             SB:ClearSleepingBagTomTomWaypoint()
         end
         if wasShown then
-            SB.sleepingBagFrame:Hide()
+            if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
+                SB.sleepingBagFrame:Hide()
+            end
             if reason == "owned" then
                 SBPrint("|cff00ff00Sleeping Bag completed/detected (" .. tostring(ownedSrc or "owned") .. ")!|r Sleeping Bag Tracker automatically hidden for this character.")
             end
@@ -2331,6 +2378,25 @@ function SB:EvaluateSleepingBagTracker(forceShow, levelOverride, includeLiveBank
     if (not forceShow) and SB.sleepingBagSessionDismissed then
         return false, "session_dismissed"
     end
+
+    -- FU-095: If Arrow mode is active during passive refresh (quest accept/turn-in/bag update),
+    -- keep Main Window hidden and seamlessly advance the compact Arrow to the active step!
+    if (not forceShow) and (SB.navArrowEnabled or (SB.sleepingBagArrowFrame and SB.sleepingBagArrowFrame:IsShown())) then
+        local steps = SB:GetSleepingBagSteps()
+        local idx = tonumber(st and st.stepIndex) or 1
+        if idx < 1 then idx = 1 elseif idx > #steps then idx = #steps end
+        local activeStep = steps[idx]
+        if activeStep then
+            SB:ShowSleepingBagNavArrow(activeStep, idx, #steps, tonumber(activeStep.mapID) or ResolveZoneMapID(activeStep.zone))
+        end
+        return true, "arrow_shown"
+    end
+
+    -- FU-095: Explicitly opening Main Window hides Arrow so both are NEVER on screen at once!
+    if SB.sleepingBagArrowFrame and SB.sleepingBagArrowFrame:IsShown() then
+        SB:HideSleepingBagNavArrow(false)
+    end
+    SB.navArrowEnabled = false
 
     local f = SB:EnsureSleepingBagFrame()
     SB:RefreshSleepingBagFrame()
@@ -2370,11 +2436,11 @@ function SB:HandleSleepingBagSlash(rest)
     elseif sub == "arrow" or sub == "compass" then
         local _, reason = SB:ShouldShowSleepingBagTracker()
         if reason == "owned" then
-            SB:HideSleepingBagNavArrow()
+            SB:HideSleepingBagNavArrow(false)
             SBPrint("|cff00ff00This character already owns a Sleeping Bag|r — directional arrow kept hidden.")
         else
             local opened = SB:ToggleSleepingBagNavArrow()
-            SBPrint("Sleeping Bag directional arrow: " .. (opened and "|cff00ff00Shown|r" or "|cffaaaaaaHidden|r"))
+            SBPrint("Sleeping Bag directional arrow: " .. (opened and "|cff00ff00Shown|r (main window hidden)" or "|cffaaaaaaHidden|r (main window restored)"))
         end
     elseif sub == "pin" or sub == "nav" or sub == "waypoint" then
         local _, reason = SB:ShouldShowSleepingBagTracker()
@@ -2441,6 +2507,7 @@ end
 -- ----------------------------------------------------------------------------
 local sbEventFrame = CreateFrame("Frame")
 sbEventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+sbEventFrame:RegisterEvent("PLAYER_DEAD")
 sbEventFrame:RegisterEvent("PLAYER_LEVEL_UP")
 sbEventFrame:RegisterEvent("QUEST_LOG_UPDATE")
 pcall(sbEventFrame.RegisterEvent, sbEventFrame, "ZONE_CHANGED_NEW_AREA")
@@ -2453,7 +2520,13 @@ pcall(sbEventFrame.RegisterEvent, sbEventFrame, "BANKFRAME_OPENED")
 pcall(sbEventFrame.RegisterEvent, sbEventFrame, "PLAYERBANKSLOTS_CHANGED")
 
 sbEventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
-    if event == "PLAYER_ENTERING_WORLD" then
+    if event == "PLAYER_DEAD" then
+        -- ERR-045 Death / Res-Popup Guard: hide both windows immediately & NEVER pop main window on death!
+        SB:HideSleepingBagNavArrow(false)
+        if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
+            SB.sleepingBagFrame:Hide()
+        end
+    elseif event == "PLAYER_ENTERING_WORLD" then
         SB:ScheduleSleepingBagCheck(false, true)
         if C_Timer and C_Timer.After then
             C_Timer.After(1.0, function() pcall(SB.OnZoneOrContinentChanged, SB) end)
