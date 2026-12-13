@@ -2,7 +2,7 @@
 ## Title: |cff00aeffWOWEngine|r — |cfff5a623ForeverWaves Planner|r
 ## Notes: Embedded Multi-Alt Wave Planner 2.0 Optimizer & Native In-Game Gantt Chart module for WOWEngine (WoW: Forever 16001). Auto-yields cleanly if standalone ForeverWaves is installed.
 ## Author: IllusoryBias
-## Version: 1.61.10
+## Version: 1.61.11
 ## Dependencies: WOWEngine
 ## OptionalDeps: ForeverWaves, Altoholic, DataStore, Questie, TomTom
 ## Group: WOWEngine

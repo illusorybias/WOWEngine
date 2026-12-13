@@ -235,11 +235,23 @@ function SP:Init()
         function(v) NS:EnsureDB(); WOWEngineDB.minimapLock = v end)
     cbLock:SetPoint("TOPLEFT", cbMinimap, "BOTTOMLEFT", 0, -2)
 
+    local cbSepMinimap = CreateOptCheckbox(panel, "Allow Separate Standalone Minimap Icons (Snuggies / ForeverWaves)",
+        function() return type(WOWEngineDB) == "table" and WOWEngineDB.allowSeparateStandaloneMinimapIcons == true end,
+        function(v)
+            NS:EnsureDB()
+            WOWEngineDB.allowSeparateStandaloneMinimapIcons = v and true or false
+            if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.RefreshMinimapButtons) == "function" then
+                pcall(_G.IllusoryBiasHub.RefreshMinimapButtons, _G.IllusoryBiasHub)
+            end
+        end,
+        "Defaults to OFF so WOWEngine's round emblem cleanly overrides & absorbs standalone Snuggies / ForeverWaves minimap buttons into one unified Quick Menu. Enable if you prefer separate icons.")
+    cbSepMinimap:SetPoint("TOPLEFT", cbLock, "BOTTOMLEFT", 0, -2)
+
     local cbLoginMsg = CreateOptCheckbox(panel, "Show WOWEngine loaded version line in chat on login / reload",
         function() return not (WOWEngineDB and WOWEngineDB.showLoginVersionMsg == false) end,
         function(v) NS:EnsureDB(); WOWEngineDB.showLoginVersionMsg = v end,
         "Prints a single-line chat status on login/reload showing the loaded TOC version and Interface (16001). Also toggleable via /he version on|off.")
-    cbLoginMsg:SetPoint("TOPLEFT", cbLock, "BOTTOMLEFT", 0, -2)
+    cbLoginMsg:SetPoint("TOPLEFT", cbSepMinimap, "BOTTOMLEFT", 0, -2)
 
     -- Modular Sub-Addon Status Section
     local modHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -302,6 +314,7 @@ function SP:Init()
         end
         cbMinimap:Refresh()
         cbLock:Refresh()
+        cbSepMinimap:Refresh()
         cbLoginMsg:Refresh()
         RefreshModStatus()
         RefreshReqStatus()

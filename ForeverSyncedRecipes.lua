@@ -912,6 +912,7 @@ ns.ForeverSyncedRecipes = {
     [285289] = { id = 285289, name = "Plans: Cracked Blacksmith Hammer", prof = "Blacksmithing", sourceType = "vendor", zone = nil, coords = nil },
     [285290] = { id = 285290, name = "Plans: Mithril Blacksmith Hammer", prof = "Blacksmithing", sourceType = "vendor", zone = nil, coords = nil },
     [285291] = { id = 285291, name = "Plans: Arcanite Blacksmith Hammer", prof = "Blacksmithing", sourceType = "vendor", zone = nil, coords = nil },
+    [288206] = { id = 288206, name = "Recipe: Draught of Water Walking", prof = "Alchemy", sourceType = "world drop", zone = "Mount Hyjal", coords = nil },
     [289560] = { id = 289560, name = "Formula: Enchant Boots - Speed", prof = "Enchanting", sourceType = "vendor", zone = nil, coords = nil },
   },
 }

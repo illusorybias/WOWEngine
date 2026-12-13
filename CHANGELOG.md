@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.61.11 (2026-12-13 — Shared IllusoryBiasHub 3-Tier Minimap Hub, Compact 2-Column Quick Menu, Dynamic Matrices Hub, Master Matrix Learned/Char Filters & Draught of Water Walking)
+
+- **Shared 3-Tier Minimap Governance (`IllusoryBiasHub.lua` rev 1 — `WOWEngine.toc`, `UI.lua`, `SettingsPanel.lua`)**:
+  - Bundled byte-identical, version-elected **`IllusoryBiasHub.lua`** across **WOWEngine v1.61.11**, **ForeverWaves v1.0.4**, and **Snuggies v1.0.13** (deferred strictly to `PLAYER_LOGIN` so alphabetical load order never races):
+    - 1 standalone addon -> own branded round `.tga` minimap icon.
+    - 2+ standalone addons without `WOWEngine` -> auto-combines into ONE shared IllusoryBias Suite minimap button (+ 1-click **"Split into Separate Minimap Icons"** toggle).
+    - `WOWEngine` installed -> **`WOWEngine`'s round emblem (`Media/IB-CFR-ROUND.tga`)** automatically overrides & absorbs all standalone minimap buttons (+ opt-out **"Allow Separate Standalone Minimap Icons"** toggle in **Options -> AddOns -> WOWEngine**).
+- **Compact 2-Column Module-Aware Quick Menu & Dynamic Reflowing `Matrices Hub` (`UI.lua`)**:
+  - Replaced the `208 × 782 px` 31-button skyscraper with a compact **2-column grouped Quick Menu (`404 px` wide, strictly `HIGH` strata)** rebuilt dynamically on `OnShow`, removing all 12 duplicate sub-matrix buttons (1 prominent `Matrices Hub` entry!) and hiding disabled/uninstalled modules automatically.
+  - Upgraded **Matrices Hub** to reflow & auto-size dynamically on `OnShow` from active module availability + `_G.IllusoryBiasHub:RegisterMatrixCard` (including **`Snuggies Camp Leaderboards & Stats`** when Snuggies is enabled and cleanly hiding Wave Planner/Gantt cards when `WOWEngine_Waves` is unchecked).
+- **Master Profession Completionism Matrix — `All | Missing | Learned` + Character Filter (`ProfessionMatrices.lua`)**:
+  - Added dedicated **`All` | `Missing` | `Learned`** status buttons and a **`Char: All Roster / <Character>`** dropdown selector working in BOTH By-Profession and Across-Roster views, showing `[Learned]`, `[Owned]`, and `[Missing]` badges plus per-character `Learned by:` / `Needed by:` attribution in rows and tooltips.
+- **Added Verified WoW: Forever `1.60.1` `Recipe: Draught of Water Walking` (`ProfessionMatrices.lua`, `ForeverSyncedRecipes.lua`)**:
+  - Registered **`Recipe: Draught of Water Walking`** (`itemID = 288206`, `spellID = 11447`, Alchemy `180`, BoE, Rare Fishing catch in Mount Hyjal `56.4, 42.8` / Auction House, Horde & Alliance Neutral).
+- **Embedded `Snuggies v1.0.13` & `ForeverWaves v1.0.4` 6/6 Byte-Identical Parity**:
+  - Mirrored **`Snuggies v1.0.13`** (`Snuggies.lua`, `SnuggiesJokes.lua`, `SleepingBagTracker.lua` with `SB:ToggleUI()`) and **`IllusoryBiasHub.lua`** byte-for-byte across all 3 repos (`6/6 MATCH=True`).
+
 ## 1.61.10 (2026-12-13 — ERR-064 Spice Bread Fix, First-Class Event-Driven Recipe Badges & Permanent Seasonal Guardrails)
 
 - **Removed Non-Forever `Spice Bread` & Fixed `Elixir of Frost Power` (`ERR-064` — `ProfessionMatrices.lua`, `VendorRecipeAlert.lua`, `ForeverSyncedRecipes.lua`)**:

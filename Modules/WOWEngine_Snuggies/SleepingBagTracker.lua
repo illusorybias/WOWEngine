@@ -32,7 +32,7 @@ if type(existingMod) == "table" and type(existingMod.api) == "table" then
 end
 
 local SB = {}
-SB.VERSION = "1.0.12"
+SB.VERSION = "1.0.13"
 SB.standalone = not isWOWEngineHost
 SB.wowEngineNS = isWOWEngineHost and NS or nil
 
@@ -2425,6 +2425,23 @@ function SB:ScheduleSleepingBagCheck(includeBank, forceAutoAdvance)
     else
         runCheck()
     end
+end
+
+function SB:ToggleUI()
+    if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
+        SB.sleepingBagSessionDismissed = true
+        SB.navArrowEnabled = false
+        SB.sleepingBagFrame:Hide()
+        return false
+    end
+    if SB.sleepingBagArrowFrame and SB.sleepingBagArrowFrame:IsShown() then
+        SB:HideSleepingBagNavArrow(true)
+        return true
+    end
+    SB.sleepingBagSessionDismissed = false
+    SB.sleepingBagManualBrowse = false
+    local shown = SB:EvaluateSleepingBagTracker(true, nil, false, true)
+    return shown and true or false
 end
 
 function SB:HandleSleepingBagSlash(rest)

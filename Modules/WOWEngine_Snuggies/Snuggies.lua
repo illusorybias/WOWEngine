@@ -47,6 +47,11 @@ local math_max = math.max
 local math_min = math.min
 local math_abs = math.abs
 local math_random = math.random
+local math_cos = math.cos
+local math_sin = math.sin
+local math_rad = math.rad
+local math_deg = math.deg
+local math_atan2 = math.atan2
 local str_lower = string.lower
 local str_upper = string.upper
 local str_find = string.find
@@ -71,7 +76,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.12"
+S.VERSION = "1.0.13"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -788,6 +793,12 @@ function S:EnsureDB()
     if cfg.turnoverToast == nil then cfg.turnoverToast = true end
     if cfg.pvpMismatchWarning == nil then cfg.pvpMismatchWarning = true end
     if cfg.channelSync == nil then cfg.channelSync = false end
+    if root.separateMinimapIcon == nil then
+        root.separateMinimapIcon = (cfg.separateMinimapIcon == true)
+    end
+    cfg.separateMinimapIcon = (root.separateMinimapIcon == true)
+    if type(root.minimapAngle) ~= "number" then root.minimapAngle = 215 end
+    if root.minimapHide == nil then root.minimapHide = false end
     cfg.pointsChatChannel = NormalizeChatChannel(cfg.pointsChatChannel, "PARTY")
     cfg.shoutChatChannel = NormalizeChatChannel(cfg.shoutChatChannel, "SAY")
     if cfg.theme ~= "wow" and cfg.theme ~= "default" then cfg.theme = "default" end
@@ -831,6 +842,123 @@ function S:EnsureDB()
 
     self.db = root
     return root
+end
+
+function S:GetDB()
+    return self:EnsureDB()
+end
+
+-- ============================================================
+-- Standalone Minimap Button (3-Tier _G.IllusoryBiasHub Governed)
+-- Zero-CPU drag handler (OnUpdate attached ONLY while dragging!)
+-- ============================================================
+
+local function PositionSnuggiesMinimapBtn(btn, deg)
+    if not btn or not Minimap then return end
+    local rad = math_rad(tonumber(deg) or 215)
+    btn:ClearAllPoints()
+    btn:SetPoint("CENTER", Minimap, "CENTER", math_cos(rad) * 80, math_sin(rad) * 80)
+end
+
+local function SnuggiesMinimapBtn_OnDragUpdate(selfBtn)
+    if not selfBtn._dragging or not Minimap then
+        selfBtn:SetScript("OnUpdate", nil)
+        return
+    end
+    local mx, my = Minimap:GetCenter()
+    local cx, cy = GetCursorPosition()
+    local scale = Minimap:GetEffectiveScale()
+    if not mx or not my or not cx or not cy or not scale or scale == 0 then return end
+    local deg = math_deg(math_atan2((cy / scale) - my, (cx / scale) - mx))
+    local db = S:EnsureDB()
+    db.minimapAngle = deg
+    PositionSnuggiesMinimapBtn(selfBtn, deg)
+end
+
+function S:EnsureStandaloneMinimapButton()
+    if self.minimapButton then return self.minimapButton end
+    if not Minimap then return nil end
+    local btn = CreateFrame("Button", "SnuggiesMinimapButton", Minimap)
+    btn:SetSize(32, 32)
+    btn:SetFrameStrata("MEDIUM")
+    btn:SetFrameLevel(8)
+    btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+    local overlay = btn:CreateTexture(nil, "OVERLAY")
+    overlay:SetSize(53, 53)
+    overlay:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    overlay:SetPoint("TOPLEFT")
+
+    local icon = btn:CreateTexture(nil, "BACKGROUND")
+    icon:SetSize(20, 20)
+    icon:SetPoint("CENTER", 0, 1)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetTexture("Interface\\AddOns\\Snuggies\\Media\\Snuggies-Icon")
+    btn.icon = icon
+
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:RegisterForDrag("LeftButton")
+    btn:SetScript("OnDragStart", function(selfBtn)
+        selfBtn._dragging = true
+        selfBtn:SetScript("OnUpdate", SnuggiesMinimapBtn_OnDragUpdate)
+    end)
+    btn:SetScript("OnDragStop", function(selfBtn)
+        selfBtn._dragging = false
+        selfBtn:SetScript("OnUpdate", nil)
+    end)
+    btn:SetScript("OnClick", function(_, mouseBtn)
+        if IsShiftKeyDown and IsShiftKeyDown() then
+            S:ToggleHostMode()
+        elseif mouseBtn == "RightButton" then
+            S:OpenSleepingBagQuestTracker("")
+        else
+            S:ToggleMainUI()
+        end
+    end)
+    btn:SetScript("OnEnter", function(selfBtn)
+        if not GameTooltip then return end
+        local db = S:EnsureDB()
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_LEFT")
+        GameTooltip:AddLine("|cff00aeffSnuggies|r |cfff5a623v" .. tostring(S.VERSION) .. "|r")
+        GameTooltip:AddLine("Host Mode: " .. (db.settings.hostEnabled and "|cff00ff00ON|r" or "|cffff5555OFF|r"), 0.9, 0.9, 0.9)
+        GameTooltip:AddLine("Left-Click: Snuggies Hub  |  Right-Click: Sleeping Bag Tracker", 0.75, 0.95, 0.8)
+        GameTooltip:AddLine("Shift-Click: Toggle Host  |  Drag: Move Icon", 0.75, 0.85, 1.0)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    local db = self:EnsureDB()
+    PositionSnuggiesMinimapBtn(btn, db.minimapAngle or 215)
+    btn:Hide()
+    self.minimapButton = btn
+    return btn
+end
+
+function S:HideStandaloneMinimapButton()
+    if self.minimapButton and self.minimapButton.Hide then
+        self.minimapButton:Hide()
+    end
+end
+
+function S:ShowStandaloneMinimapButton()
+    local db = self:EnsureDB()
+    if db.minimapHide then
+        self:HideStandaloneMinimapButton()
+        return
+    end
+    if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.ShouldAddonShowOwnMinimapButton) == "function" then
+        if not _G.IllusoryBiasHub:ShouldAddonShowOwnMinimapButton("Snuggies") then
+            self:HideStandaloneMinimapButton()
+            return
+        end
+    end
+    local btn = self:EnsureStandaloneMinimapButton()
+    if btn then
+        PositionSnuggiesMinimapBtn(btn, db.minimapAngle or 215)
+        btn:Show()
+    end
 end
 
 function S:GetThemeSpec()
@@ -4183,12 +4311,13 @@ function S:CreateMainFrame()
         { key = "refreshToasts",         label = "Alert on expiring 3/3 buff (Raid Warning 60m-16m, clickable Host/Ask popup in last 15m)" },
         { key = "hostSayButtonToast",    label = "Show 1-click Host Invite shout toast after sending an invite/whisper" },
         { key = "pvpMismatchWarning",    label = "Warn when party PvP flags mismatch or PvP toggle is manually Enabled (advisory only)" },
+        { key = "separateMinimapIcon",   label = "Keep Separate Minimap Icon (opt-out of IllusoryBias Suite / WOWEngine consolidation)" },
         { key = "channelSync",           label = "Join optional 'SnuggiesNet' channel for realm-wide leaderboard sync" },
     }
     setPanel.checks = {}
     for idx, cd in ipairs(cbDefs) do
         local cb = CreateFrame("CheckButton", nil, setPanel, "UICheckButtonTemplate")
-        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -72 - ((idx - 1) * 17))
+        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -70 - ((idx - 1) * 16))
         cb:SetSize(20, 20)
         cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         cb.text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
@@ -4201,6 +4330,14 @@ function S:CreateMainFrame()
             end
             if cd.key == "autoToggleHostByBag" and checked then
                 S:SyncAutoHostMode(true)
+            end
+            if cd.key == "separateMinimapIcon" then
+                db.separateMinimapIcon = checked
+                if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.RefreshMinimapButtons) == "function" then
+                    pcall(_G.IllusoryBiasHub.RefreshMinimapButtons, _G.IllusoryBiasHub)
+                elseif checked then
+                    S:ShowStandaloneMinimapButton()
+                end
             end
             if cd.key == "channelSync" and checked and type(JoinTemporaryChannel) == "function" then
                 pcall(JoinTemporaryChannel, S.CHANNEL_NAME)
@@ -4628,6 +4765,18 @@ function S:HandleSlash(msg)
             subArg = Trim(raw:gsub("^%S+%s*", ""))
         end
         self:OpenSleepingBagQuestTracker(subArg)
+    elseif cmd == "minimap" then
+        local db = self:EnsureDB()
+        local nextVal = not (db.separateMinimapIcon == true)
+        db.separateMinimapIcon = nextVal
+        db.settings.separateMinimapIcon = nextVal
+        if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.RefreshMinimapButtons) == "function" then
+            pcall(_G.IllusoryBiasHub.RefreshMinimapButtons, _G.IllusoryBiasHub)
+        elseif nextVal then
+            self:ShowStandaloneMinimapButton()
+        end
+        self:Print("Keep Separate Snuggies Minimap Icon: " .. (nextVal and "|cff00ff00ON|r" or "|cfff5a623OFF (consolidated)|r"))
+        if self.mainFrame and self.mainFrame:IsShown() then self:RefreshMainUI() end
     elseif cmd == "raidwarn" then
         local db = self:EnsureDB()
         db.settings.raidWarningAlerts = not (db.settings.raidWarningAlerts ~= false)
@@ -4936,4 +5085,61 @@ if isWOWEngineHost and type(NS) == "table" and type(NS.RegisterSuiteModule) == "
     NS:RegisterSuiteModule("Snuggies", snuggiesDescriptor)
 else
     _G.WOWEngineModules["Snuggies"] = snuggiesDescriptor
+end
+
+-- Unified 3-Tier _G.IllusoryBiasHub Minimap & Matrix Registration (hub.rev = 1)
+if type(_G.IllusoryBiasHub) == "table" then
+    if (not isWOWEngineHost) and type(_G.IllusoryBiasHub.RegisterAddon) == "function" then
+        _G.IllusoryBiasHub:RegisterAddon("Snuggies", {
+            title = "Snuggies & Sleeping Bag",
+            icon = "Interface\\AddOns\\Snuggies\\Media\\Snuggies-Icon",
+            order = 20,
+            isLoaded = function() return true end,
+            onOpen = function() S:ToggleMainUI() end,
+            menuActions = {
+                { label = "Snuggies Hub", fn = function() S:ToggleMainUI() end },
+                { label = "Sleeping Bag (Lv14+)", fn = function()
+                    local sb = _G.WOWEngineModules and _G.WOWEngineModules["SleepingBagTracker"] and _G.WOWEngineModules["SleepingBagTracker"].api
+                    if sb and sb.ToggleUI then
+                        sb:ToggleUI()
+                    else
+                        S:OpenSleepingBagQuestTracker("")
+                    end
+                end },
+            },
+            getMinimapDB = function() return S:GetDB() end,
+            showOwnButton = function() S:ShowStandaloneMinimapButton() end,
+            hideOwnButton = function() S:HideStandaloneMinimapButton() end,
+            isSeparateOptOut = function()
+                local db = S:GetDB()
+                return type(db) == "table" and db.separateMinimapIcon == true
+            end,
+            setSeparateOptOut = function(v)
+                local db = S:GetDB()
+                if type(db) == "table" then
+                    db.separateMinimapIcon = v and true or false
+                    if type(db.settings) == "table" then
+                        db.settings.separateMinimapIcon = db.separateMinimapIcon
+                    end
+                end
+                if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.RefreshMinimapButtons) == "function" then
+                    _G.IllusoryBiasHub:RefreshMinimapButtons()
+                end
+                if S.mainFrame and S.mainFrame:IsShown() then
+                    S:RefreshMainUI()
+                end
+            end,
+        })
+    end
+    if type(_G.IllusoryBiasHub.RegisterMatrixCard) == "function" then
+        _G.IllusoryBiasHub:RegisterMatrixCard("snuggies_leaderboard", {
+            moduleId = "snuggies",
+            order = 85,
+            title = "Snuggies Camp Leaderboards & Stats",
+            desc = "Horde & Alliance campfire host leaderboard, buff refreshes & Sleeping Bag tracker.",
+            btn = "Open Snuggies",
+            isAvailable = function() return true end,
+            fn = function() S:ToggleMainUI() end,
+        })
+    end
 end

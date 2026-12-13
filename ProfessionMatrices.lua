@@ -25,6 +25,8 @@ PM.masterViewMode = "prof" -- "prof" (By Profession + Overview/Drilldown) or "ro
 PM.masterSelectedProf = nil
 PM.masterSourceFilter = "ALL" -- "ALL", "vendor", "trainer", "quest", "drop", "book"
 PM.masterLocFilter = "ALL"    -- "ALL", "MAJOR_CITIES", "TOWNS_OUTPOSTS", "SUBZONE:<name>", "ZONE:<name>"
+PM.masterStatusFilter = "missing" -- "missing", "learned", "all"
+PM.masterCharFilter = nil     -- nil (default: active player in prof view / All Roster in roster view), "ALL_ROSTER", or exact charName
 PM.masterShowDrill = false
 PM.masterCharPage = 1
 PM.profWindowButtons = {}
@@ -565,13 +567,14 @@ NS.WORLD_DROP_RECIPES = {
     { name = "Pattern: Bottomless Bag", prof = "Tailoring", reqSkill = 300, itemID = 14510, spellID = 18455, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 58-60", farmingZones = "EPL, Silithus, Winterspring, Raid Trash", npc = "Lvl 58-60 Elites & World Drop — EPL, Silithus", zone = "Silithus", x = 52.0, y = 48.0, note = "Forever 1.60.1: 20-slot Bottomless Bag (Tailoring 300)" },
     { name = "Pattern: Cloak of Earth and Sky", prof = "Tailoring", reqSkill = 300, itemID = 279319, spellID = nil, bop = true, sourceType = "World Drop", dropSourceType = "raid_drop", levelRange = "Lvl 60 Raid", farmingZones = "Barrow Deeps (10m), Hyjal Summit (20m)", npc = "Phase 1 Raid Drops — Barrow Deeps / Hyjal Summit", zone = "Mount Hyjal", x = 71.0, y = 51.2, note = "BoP Raid Drop (ilvl 65 Cloak: +16 Stam, +14 Spi, +15 Nat/Arc/Fire SP; 1x Malleable Essence of Nature [274030])" },
 
-    -- Alchemy (31 verified WoW: Forever 1.60.1 non-vendor drops)
+    -- Alchemy (32 verified WoW: Forever 1.60.1 non-vendor drops)
     { name = "Recipe: Elixir of Minor Agility", prof = "Alchemy", reqSkill = 50, itemID = 2553, spellID = 3230, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 8-18", farmingZones = "Elwynn, Durotar, Barrens, Westfall, Silverpine", npc = "Lvl 8-18 Mobs — Barrens, Westfall, Silverpine", zone = "The Barrens", x = 50.0, y = 44.0, note = "Early agility elixir world drop" },
     { name = "Recipe: Swiftness Potion", prof = "Alchemy", reqSkill = 60, itemID = 2555, spellID = 2335, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 12-25", farmingZones = "Barrens, Westfall, Redridge, Silverpine, Hillsbrad", npc = "Lvl 12-25 Mobs — Barrens, Westfall, Hillsbrad", zone = "The Barrens", x = 50.0, y = 50.0, note = "+50% run speed potion world drop" },
     { name = "Recipe: Elixir of Giant Growth", prof = "Alchemy", reqSkill = 90, itemID = 6663, spellID = 8240, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 15-26", farmingZones = "The Barrens, Silverpine, Stonetalon", npc = "Lvl 15-26 Mobs — The Barrens, Silverpine", zone = "The Barrens", x = 48.0, y = 42.0, note = "+8 Strength & enlarged size elixir" },
     { name = "Recipe: Minor Magic Resistance Potion", prof = "Alchemy", reqSkill = 110, itemID = 3393, spellID = 3172, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 18-30", farmingZones = "Hillsbrad, Ashenvale, Wetlands, Duskwood", npc = "Lvl 18-30 Mobs — Hillsbrad, Ashenvale, Wetlands", zone = "Hillsbrad Foothills", x = 50.0, y = 48.0, note = "Magic resistance potion world drop" },
     { name = "Recipe: Potion of Poison Cleansing", prof = "Alchemy", reqSkill = 120, itemID = 3394, spellID = 3174, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 20-32", farmingZones = "Hillsbrad, Wetlands, Thousand Needles, STV", npc = "Lvl 20-32 Mobs — Hillsbrad, Wetlands, STV", zone = "Wetlands", x = 48.0, y = 50.0, note = "Poison cure potion world drop" },
     { name = "Recipe: Elixir of Lesser Agility", prof = "Alchemy", reqSkill = 140, itemID = 3396, spellID = 2333, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 24-36", farmingZones = "STV, Hillsbrad, Arathi Highlands, Desolace", npc = "Lvl 24-36 Mobs — STV, Arathi Highlands, Desolace", zone = "Arathi Highlands", x = 50.0, y = 50.0, note = "Lesser agility elixir world drop" },
+    { name = "Recipe: Draught of Water Walking", prof = "Alchemy", reqSkill = 180, itemID = 288206, spellID = 11447, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 60 Fishing", farmingZones = "Mount Hyjal (Fishing — Waters / Pools) or Auction House", npc = "Fishing — Mount Hyjal Waters", zone = "Mount Hyjal", x = 56.4, y = 42.8, note = "Forever 1.60.1: Rare Fishing catch in Mount Hyjal (BoE/AH); crafts Draught of Water Walking (30m)" },
     { name = "Recipe: Magic Resistance Potion", prof = "Alchemy", reqSkill = 210, itemID = 9293, spellID = 11453, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 38-48", farmingZones = "Tanaris, Feralas, Hinterlands, Badlands", npc = "Lvl 38-48 Mobs — Tanaris, Feralas, Hinterlands", zone = "Tanaris", x = 50.0, y = 50.0, note = "All-school magic resistance potion" },
     { name = "Recipe: Wildvine Potion", prof = "Alchemy", reqSkill = 225, itemID = 9294, spellID = 11458, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 40-50", farmingZones = "STV, Hinterlands, Feralas (Trolls / World)", npc = "Lvl 40-50 Mobs — Hinterlands, Feralas, STV", zone = "The Hinterlands", x = 54.0, y = 52.0, note = "Health & mana restore potion" },
     { name = "Recipe: Invisibility Potion", prof = "Alchemy", reqSkill = 235, itemID = 9295, spellID = 11464, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 42-52", farmingZones = "Tanaris, Feralas, Azshara, Searing Gorge", npc = "Lvl 42-52 Mobs — Tanaris, Feralas, Azshara", zone = "Tanaris", x = 48.0, y = 46.0, note = "18-sec invisibility potion world drop" },
@@ -2350,6 +2353,8 @@ function PM:OpenMasterMatrix(initialProfOpt)
             PM.masterViewMode = "prof"
             PM.masterSelectedProf = nil
             PM.masterRosterSelectedChar = nil
+            PM.masterCharFilter = nil
+            PM.masterStatusFilter = "missing"
             PM.masterSourceFilter = "ALL"
             PM.masterLocFilter = "ALL"
             PM.masterShowDrill = false
@@ -2466,10 +2471,102 @@ function PM:OpenMasterMatrix(initialProfOpt)
         end)
         f.prevAltBtn = prevAltBtn
 
+        -- Filter Bar Row 2 (y = -82): Status Filter (All | Missing | Learned) + Character Filter Dropdown
+        local stLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        stLbl:SetPoint("TOPLEFT", 16, -86)
+        stLbl:SetText("|cffffd100Show:|r")
+
+        local function makeStatusBtn(key, label, width, anchorTo, offX)
+            local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+            b:SetSize(width, 20)
+            b:SetPoint("LEFT", anchorTo, "RIGHT", offX, 0)
+            FitBtnText(b, label, 4)
+            b:SetScript("OnClick", function()
+                PM.masterStatusFilter = key
+                PM.masterShowDrill = true
+                PM.masterDrillPage = 1
+                PM.masterRosterDrillPage = 1
+                PM._scrollToMasterDrill = true
+                PM:RefreshMasterMatrix()
+            end)
+            return b
+        end
+
+        f.stAllBtn = makeStatusBtn("all", "All", 64, stLbl, 8)
+        f.stMissBtn = makeStatusBtn("missing", "Missing", 82, f.stAllBtn, 4)
+        f.stLearnBtn = makeStatusBtn("learned", "Learned", 86, f.stMissBtn, 4)
+
+        local charFilterBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        charFilterBtn:SetSize(236, 20)
+        charFilterBtn:SetPoint("LEFT", f.stLearnBtn, "RIGHT", 14, 0)
+        charFilterBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        charFilterBtn:SetScript("OnClick", function(self, mouseBtn)
+            local VRA = NS and NS.VendorRecipeAlert
+            local chars = GetRosterCharsList() or {}
+            if mouseBtn == "RightButton" then
+                PM.masterCharFilter = nil
+                PM.masterRosterSelectedChar = nil
+                PM:RefreshMasterMatrix()
+                return
+            end
+            if VRA and type(VRA.ShowLocationDropdown) == "function" then
+                local opts = {
+                    { value = "ALL_ROSTER", label = "All Roster (" .. tostring(#chars) .. " Characters)" },
+                }
+                for _, ch in ipairs(chars) do
+                    if type(ch) == "table" and ch.name then
+                        table.insert(opts, {
+                            value = ch.name,
+                            label = string.format("%s (Lv %d)", tostring(ch.name), tonumber(ch.level) or 1),
+                        })
+                    end
+                end
+                local curVal = PM.masterCharFilter or PM.masterRosterSelectedChar or (PM.masterViewMode == "roster" and "ALL_ROSTER" or ((C and C.GetPlayerName and C.GetPlayerName()) or "ALL_ROSTER"))
+                VRA:ShowLocationDropdown(self, opts, curVal, function(val)
+                    if val == "ALL_ROSTER" then
+                        PM.masterCharFilter = "ALL_ROSTER"
+                        PM.masterRosterSelectedChar = nil
+                    else
+                        PM.masterCharFilter = val
+                        PM.masterRosterSelectedChar = val
+                    end
+                    PM.masterShowDrill = true
+                    PM.masterDrillPage = 1
+                    PM.masterRosterDrillPage = 1
+                    PM._scrollToMasterDrill = true
+                    PM:RefreshMasterMatrix()
+                end)
+            else
+                -- Fallback cycle if dropdown helper unavailable
+                local idx = 0
+                for i, ch in ipairs(chars) do
+                    if ch.name == PM.masterCharFilter then idx = i; break end
+                end
+                local nxt = chars[idx + 1]
+                PM.masterCharFilter = nxt and nxt.name or "ALL_ROSTER"
+                PM.masterRosterSelectedChar = (PM.masterCharFilter ~= "ALL_ROSTER") and PM.masterCharFilter or nil
+                PM.masterShowDrill = true
+                PM:RefreshMasterMatrix()
+            end
+        end)
+        charFilterBtn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            AnchorTooltipOutside(self, PM.masterFrame)
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cff00aeffCharacter Filter (Learned / Missing / All)|r")
+            GameTooltip:AddLine("Left-Click: Pick |cffffd100All Roster|r or any individual character to inspect their Learned or Missing recipes.", 0.9, 0.95, 1.0, true)
+            GameTooltip:AddLine("Right-Click: Reset to default character scope.", 0.75, 0.95, 0.75, true)
+            GameTooltip:Show()
+        end)
+        charFilterBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        f.charFilterBtn = charFilterBtn
+
         -- Column Header A: By Profession (Clickable 4-Source Headers + Total %)
         local colProf = CreateFrame("Frame", nil, f)
-        colProf:SetPoint("TOPLEFT", 14, -84)
-        colProf:SetPoint("TOPRIGHT", -38, -84)
+        colProf:SetPoint("TOPLEFT", 14, -110)
+        colProf:SetPoint("TOPRIGHT", -38, -110)
         colProf:SetHeight(28)
         local cpBg = colProf:CreateTexture(nil, "BACKGROUND")
         cpBg:SetAllPoints(colProf)
@@ -2521,8 +2618,8 @@ function PM:OpenMasterMatrix(initialProfOpt)
 
         -- Column Header B: Across Roster (Two-Line Full-Contrast Character Headers)
         local colRoster = CreateFrame("Frame", nil, f)
-        colRoster:SetPoint("TOPLEFT", 14, -84)
-        colRoster:SetPoint("TOPRIGHT", -38, -84)
+        colRoster:SetPoint("TOPLEFT", 14, -110)
+        colRoster:SetPoint("TOPRIGHT", -38, -110)
         colRoster:SetHeight(48)
         local crBg = colRoster:CreateTexture(nil, "BACKGROUND")
         crBg:SetAllPoints(colRoster)
@@ -2705,9 +2802,42 @@ function PM:RefreshMasterMatrix()
 
     local realm, faction = NS:GetContextKeys()
     local playerName = (C and type(C.GetPlayerName) == "function") and C.GetPlayerName() or "Player"
-    local playerProfs = GetCharacterAllProfessionsSafe(nil, playerName)
+    local rosterCharsAll = GetRosterCharsList() or {}
+    local activeStatus = PM.masterStatusFilter or "missing"
+    if activeStatus ~= "all" and activeStatus ~= "missing" and activeStatus ~= "learned" then
+        activeStatus = "missing"
+        PM.masterStatusFilter = "missing"
+    end
+    local activeCharKey = PM.masterCharFilter
+    local evalCharName = playerName
+    local evalIsAllRoster = false
+    if activeCharKey == "ALL_ROSTER" then
+        evalIsAllRoster = true
+    elseif type(activeCharKey) == "string" and activeCharKey ~= "" then
+        evalCharName = activeCharKey
+    elseif PM.masterViewMode == "roster" then
+        evalIsAllRoster = (PM.masterRosterSelectedChar == nil)
+        evalCharName = PM.masterRosterSelectedChar or playerName
+    end
+    local evalCharInfo = nil
+    for _, ch in ipairs(rosterCharsAll) do
+        if type(ch) == "table" and ch.name == evalCharName then
+            evalCharInfo = ch
+            break
+        end
+    end
+    local playerProfs = GetCharacterAllProfessionsSafe(evalCharInfo, evalCharName)
     local okCat, byProf = pcall(PM.BuildMasterCatalogByProfession, PM, PM.masterLocFilter or "ALL")
     if not okCat or type(byProf) ~= "table" then byProf = {} end
+
+    if f.stAllBtn then FitBtnText(f.stAllBtn, (activeStatus == "all") and "|cff00ff00* All|r" or "All", 4) end
+    if f.stMissBtn then FitBtnText(f.stMissBtn, (activeStatus == "missing") and "|cff00ff00* Missing|r" or "Missing", 4) end
+    if f.stLearnBtn then FitBtnText(f.stLearnBtn, (activeStatus == "learned") and "|cff00ff00* Learned|r" or "Learned", 4) end
+    if f.charFilterBtn then
+        local cLbl = evalIsAllRoster and ("|cff00ff00Char: All Roster (" .. tostring(#rosterCharsAll) .. ")|r")
+            or ("|cff00aeffChar: " .. tostring(evalCharName) .. "|r")
+        FitBtnText(f.charFilterBtn, cLbl, 6)
+    end
 
     local activeSrc = PM.masterSourceFilter or "ALL"
     if activeSrc ~= "ALL" and activeSrc ~= "vendor" and activeSrc ~= "trainer" and activeSrc ~= "quest" and activeSrc ~= "drop" and activeSrc ~= "book" then
@@ -2822,6 +2952,14 @@ function PM:RefreshMasterMatrix()
         }
         local profComputations = {}
         local drillList = {}
+        local rosterCharEntries = {}
+        if evalIsAllRoster then
+            for _, ch in ipairs(rosterCharsAll) do
+                if type(ch) == "table" and ch.name then
+                    table.insert(rosterCharEntries, { info = ch, profs = GetCharacterAllProfessionsSafe(ch, ch.name) })
+                end
+            end
+        end
 
         for _, pName in ipairs(TRACKED_PROFS) do
             local pData = byProf[pName]
@@ -2835,6 +2973,8 @@ function PM:RefreshMasterMatrix()
             }
             local pKnown, pOwned, pTotal = 0, 0, 0
             local pMissAll = {}
+            local pKnownAll = {}
+            local pAllItems = {}
 
             for _, rec in ipairs(recList) do
                 if type(rec) == "table" then
@@ -2843,7 +2983,34 @@ function PM:RefreshMasterMatrix()
                     local ag = aggAll[sKey] or aggAll.vendor
                     st.t = st.t + 1
                     ag.t = ag.t + 1
-                    local state = PM:GetRecipeStatusForChar(playerName, rec)
+                    local state = "missing"
+                    local knownByList = nil
+                    if evalIsAllRoster then
+                        local kb = {}
+                        local hasOwned = false
+                        for _, rce in ipairs(rosterCharEntries) do
+                            if (tonumber(rce.profs[pName]) or 0) >= 1 then
+                                local cSt = PM:GetRecipeStatusForChar(rce.info.name, rec)
+                                if cSt == "known" then
+                                    table.insert(kb, rce.info.name)
+                                elseif cSt == "owned" then
+                                    hasOwned = true
+                                end
+                            end
+                        end
+                        if #kb > 0 then
+                            state = "known"
+                            knownByList = kb
+                        elseif hasOwned then
+                            state = "owned"
+                        end
+                    else
+                        state = PM:GetRecipeStatusForChar(evalCharName, rec)
+                        if state == "known" then
+                            knownByList = { evalCharName }
+                        end
+                    end
+
                     if state == "known" then
                         st.k = st.k + 1
                         ag.k = ag.k + 1
@@ -2856,10 +3023,14 @@ function PM:RefreshMasterMatrix()
                     end
                     if activeSrc == "ALL" or sKey == activeSrc then
                         pTotal = pTotal + 1
+                        local drillWrap = { rec = rec, state = state, knownBy = knownByList }
+                        table.insert(pAllItems, drillWrap)
                         if state == "known" then
                             pKnown = pKnown + 1
+                            table.insert(pKnownAll, drillWrap)
                         elseif state == "owned" then
                             pOwned = pOwned + 1
+                            table.insert(pKnownAll, drillWrap)
                         else
                             table.insert(pMissAll, rec)
                         end
@@ -2879,8 +3050,12 @@ function PM:RefreshMasterMatrix()
             if PM.masterShowDrill then
                 local profMatches = (PM.masterSelectedProf == nil) or (PM.masterSelectedProf == pName)
                 if profMatches then
-                    for _, rec in ipairs(pMissAll) do
-                        table.insert(drillList, rec)
+                    if activeStatus == "learned" then
+                        for _, item in ipairs(pKnownAll) do table.insert(drillList, item) end
+                    elseif activeStatus == "all" then
+                        for _, item in ipairs(pAllItems) do table.insert(drillList, item) end
+                    else
+                        for _, rec in ipairs(pMissAll) do table.insert(drillList, { rec = rec, state = "missing" }) end
                     end
                 end
             end
@@ -3160,9 +3335,11 @@ function PM:RefreshMasterMatrix()
             dHdr:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
             if dHdr.bg and dHdr.bg.SetColorTexture then dHdr.bg:SetColorTexture(0.06, 0.18, 0.36, 0.96) end
             local scopeLabel = PM.masterSelectedProf or "All Professions"
-            local srcName = srcShortLabels[activeSrc] or "All 4 Sources"
-            dHdr.txt:SetText(string.format("|cffffd100%s — %s Missing (%d)|r — |cff00ff00Click row to locate NPC (click header to collapse)|r",
-                scopeLabel, srcName, #drillList))
+            local srcName = srcShortLabels[activeSrc] or "All Sources"
+            local statusLabel = (activeStatus == "learned") and "Learned" or ((activeStatus == "all") and "All Recipes" or "Missing")
+            local charScopeLbl = evalIsAllRoster and "All Roster" or tostring(evalCharName)
+            dHdr.txt:SetText(string.format("|cffffd100%s — %s %s [%s] (%d)|r — |cff00ff00Click row to locate (header collapses)|r",
+                scopeLabel, srcName, statusLabel, charScopeLbl, #drillList))
             dHdr:SetScript("OnClick", function()
                 PM.masterShowDrill = false
                 PM:RefreshMasterMatrix()
@@ -3192,7 +3369,11 @@ function PM:RefreshMasterMatrix()
                 emptyRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
                 emptyRow:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
                 if emptyRow.bg and emptyRow.bg.SetColorTexture then emptyRow.bg:SetColorTexture(0.03, 0.12, 0.08, 0.65) end
-                emptyRow.txt:SetText("|cff00ff00Complete (0 missing recipes for " .. scopeLabel .. " / " .. srcName .. ")!|r")
+                if activeStatus == "learned" then
+                    emptyRow.txt:SetText("|cffaaaaaaNo learned recipes recorded yet for " .. charScopeLbl .. " (" .. scopeLabel .. " / " .. srcName .. "). Open TradeSkill or sync Altoholic/Mastercraft.|r")
+                else
+                    emptyRow.txt:SetText("|cff00ff00Complete (0 " .. string.lower(statusLabel) .. " recipes for " .. charScopeLbl .. " — " .. scopeLabel .. " / " .. srcName .. ")!|r")
+                end
                 emptyRow:SetScript("OnClick", nil)
                 emptyRow:SetScript("OnEnter", nil)
                 emptyRow:SetScript("OnLeave", nil)
@@ -3227,6 +3408,9 @@ function PM:RefreshMasterMatrix()
                                 local evMsg = r.eventNote or ("Only available during " .. tostring(r.event))
                                 tt:AddLine("|cffff77ff[Event: " .. tostring(r.event) .. "]|r " .. tostring(evMsg), 1.0, 0.55, 1.0, true)
                             end
+                            if type(self._knownBy) == "table" and #self._knownBy > 0 then
+                                tt:AddLine("Learned by: |cff00ff00" .. table.concat(self._knownBy, ", ") .. "|r", 0.72, 1.0, 0.72, true)
+                            end
                             if r.note then tt:AddLine("Note: " .. tostring(r.note), 0.85, 0.85, 0.85) end
                             tt:AddLine("Click to set map pin & highlight in Trainer Locator.", 0.25, 0.95, 0.45)
                         end)
@@ -3239,7 +3423,10 @@ function PM:RefreshMasterMatrix()
                 local VRA = NS and NS.VendorRecipeAlert
                 local slotIdx = 0
                 for idx = dStart, dEnd do
-                    local rec = drillList[idx]
+                    local dWrap = drillList[idx]
+                    local rec = (type(dWrap) == "table" and type(dWrap.rec) == "table") and dWrap.rec or dWrap
+                    local rState = (type(dWrap) == "table" and dWrap.state) or "missing"
+                    local rKnownBy = (type(dWrap) == "table" and dWrap.knownBy) or nil
                     slotIdx = slotIdx + 1
                     local dRow = f.drillRows[slotIdx + 1]
                     if not dRow then
@@ -3274,17 +3461,26 @@ function PM:RefreshMasterMatrix()
                         or (rec.sourceType == "quest" and "|cffffd100[Quest]|r")
                         or (rec.sourceType == "book" and "|cff33dddd[Book]|r")
                         or "|cffff77cc[Drop]|r"
+                    local stBadge = (rState == "known" and "|cff00ff00[Learned]|r ")
+                        or (rState == "owned" and "|cff33dddd[Owned]|r ")
+                        or ((activeStatus == "all") and "|cffffd100[Missing]|r " or "")
                     local profPrefix = (PM.masterSelectedProf == nil and rec.prof) and ("|cff88bbff[" .. tostring(rec.prof) .. "]|r ") or ""
                     local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
                     local evTag = (type(rec.event) == "string" and rec.event ~= "") and (" |cffff77ff[Event: " .. rec.event .. "]|r") or ""
+                    local knownSuffix = ""
+                    if evalIsAllRoster and type(rKnownBy) == "table" and #rKnownBy > 0 then
+                        local kShort = (#rKnownBy <= 2) and table.concat(rKnownBy, ", ") or (tostring(rKnownBy[1]) .. " +" .. tostring(#rKnownBy - 1))
+                        knownSuffix = " |cff00ff88[" .. kShort .. "]|r"
+                    end
                     local locFull = (VRA and type(VRA.FormatLocationLabel) == "function")
                         and VRA:FormatLocationLabel(rec.subzone, rec.zone, rec.x, rec.y)
                         or (tostring(rec.zone or "?") .. ((rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""))
                     dRow._rec = rec
                     dRow._bopTag = bopTag
                     dRow._locFull = locFull
-                    dRow.txt:SetText(string.format("%s %s|cffffffff%s|r%s%s |cffaaaaaa(Req %d)|r  —  |cffffd100%s|r (%s)",
-                        srcCol, profPrefix, tostring(rec.name), bopTag, evTag, tonumber(rec.reqSkill) or 0, tostring(rec.npc or "?"), locFull))
+                    dRow._knownBy = rKnownBy
+                    dRow.txt:SetText(string.format("%s%s %s|cffffffff%s|r%s%s |cffaaaaaa(Req %d)|r  —  |cffffd100%s|r (%s)%s",
+                        stBadge, srcCol, profPrefix, tostring(rec.name), bopTag, evTag, tonumber(rec.reqSkill) or 0, tostring(rec.npc or "?"), locFull, knownSuffix))
                     dRow:SetScript("OnClick", PM._masterDrillOnClick)
                     dRow:SetScript("OnEnter", PM._masterDrillOnEnter)
                     dRow:SetScript("OnLeave", PM._masterDrillOnLeave)
@@ -3611,6 +3807,10 @@ function PM:RefreshMasterMatrix()
             local charBreakdowns = {}
             local missingOrder = {}
             local missingByKey = {}
+            local learnedOrder = {}
+            local learnedByKey = {}
+            local allOrder = {}
+            local allByKey = {}
 
             for _, tc in ipairs(targetChars) do
                 local cb = {
@@ -3637,18 +3837,34 @@ function PM:RefreshMasterMatrix()
                                 local bucket = cb[sKey] or cb.vendor
                                 bucket.t = bucket.t + 1
                                 cb.total = cb.total + 1
+                                local mk = tostring(rec.itemID or rec.key or rec.name) .. "::" .. tostring(pName) .. "::" .. tostring(sKey)
+                                local allEnt = allByKey[mk]
+                                if not allEnt then
+                                    allEnt = { rec = rec, prof = pName, knownBy = {}, neededBy = {} }
+                                    allByKey[mk] = allEnt
+                                    table.insert(allOrder, allEnt)
+                                end
                                 local st = PM:GetRecipeStatusForChar(tc.info.name, rec)
                                 if st == "known" then
                                     bucket.k = bucket.k + 1
                                     cb.known = cb.known + 1
+                                    table.insert(allEnt.knownBy, tc.info.name)
+                                    local lEnt = learnedByKey[mk]
+                                    if not lEnt then
+                                        lEnt = { rec = rec, prof = pName, knownBy = {}, neededBy = {} }
+                                        learnedByKey[mk] = lEnt
+                                        table.insert(learnedOrder, lEnt)
+                                    end
+                                    table.insert(lEnt.knownBy, tc.info.name)
                                 elseif st == "owned" then
                                     cb.owned = cb.owned + 1
+                                    table.insert(allEnt.knownBy, tc.info.name .. " (Owned)")
                                 else
                                     cb.missing = cb.missing + 1
-                                    local mk = tostring(rec.itemID or rec.key or rec.name) .. "::" .. tostring(pName) .. "::" .. tostring(sKey)
+                                    table.insert(allEnt.neededBy, tc.info.name)
                                     local entry = missingByKey[mk]
                                     if not entry then
-                                        entry = { rec = rec, prof = pName, neededBy = {} }
+                                        entry = { rec = rec, prof = pName, knownBy = {}, neededBy = {} }
                                         missingByKey[mk] = entry
                                         table.insert(missingOrder, entry)
                                     end
@@ -3663,14 +3879,16 @@ function PM:RefreshMasterMatrix()
                 end
             end
 
+            local displayOrder = (activeStatus == "learned") and learnedOrder or ((activeStatus == "all") and allOrder or missingOrder)
+            local statusWord = (activeStatus == "learned") and "Learned" or ((activeStatus == "all") and "All" or "Missing")
             local scopeProf = PM.masterSelectedProf or "All Professions"
             local scopeChar = PM.masterRosterSelectedChar or ("All Roster (" .. tostring(#charBreakdowns) .. " Alts)")
-            local srcTitle = srcShortLabels[activeSrc] or "All 4 Sources"
+            local srcTitle = srcShortLabels[activeSrc] or "All Sources"
 
             local hdrRow = acquireDrillRow(26)
             if hdrRow.bg and hdrRow.bg.SetColorTexture then hdrRow.bg:SetColorTexture(0.06, 0.18, 0.36, 0.96) end
-            hdrRow.txt:SetText(string.format("|cffffd100Roster Drill: %s — %s (%s)|r |cff00ff00[%d Missing • Click to collapse]|r",
-                scopeProf, scopeChar, srcTitle, #missingOrder))
+            hdrRow.txt:SetText(string.format("|cffffd100Roster Drill: %s — %s (%s)|r |cff00ff00[%d %s • Click to collapse]|r",
+                scopeProf, scopeChar, srcTitle, #displayOrder, statusWord))
             hdrRow:SetScript("OnClick", function()
                 PM.masterShowDrill = false
                 PM:RefreshMasterMatrix()
@@ -3725,16 +3943,16 @@ function PM:RefreshMasterMatrix()
                     curY = curY + 25
                 end
 
-                -- Missing Recipes & Books List (Paginated & Pooled, Click-to-Pin)
-                if #missingOrder == 0 then
+                -- Filtered Recipes & Books List (Learned / Missing / All — Paginated & Pooled, Click-to-Pin)
+                if #displayOrder == 0 then
                     local doneRow = acquireDrillRow(24)
                     if doneRow.bg and doneRow.bg.SetColorTexture then doneRow.bg:SetColorTexture(0.03, 0.14, 0.08, 0.72) end
-                    doneRow.txt:SetText("|cff00ff00Complete! 0 missing recipes/books across " .. scopeChar .. " (" .. scopeProf .. " / " .. srcTitle .. ").|r")
+                    doneRow.txt:SetText("|cff00ff000 " .. string.lower(statusWord) .. " recipes/books across " .. scopeChar .. " (" .. scopeProf .. " / " .. srcTitle .. ").|r")
                     doneRow:Show()
                     curY = curY + 26
                 else
                     local DRILL_PAGE_SIZE = 60
-                    local totalMiss = #missingOrder
+                    local totalMiss = #displayOrder
                     local totalMissPages = math.max(1, math.ceil(totalMiss / DRILL_PAGE_SIZE))
                     PM.masterRosterDrillPage = math.max(1, math.min(totalMissPages, tonumber(PM.masterRosterDrillPage) or 1))
                     local rStart = ((PM.masterRosterDrillPage - 1) * DRILL_PAGE_SIZE) + 1
@@ -3754,6 +3972,9 @@ function PM:RefreshMasterMatrix()
                                 tt:AddLine("Profession: |cffffd100" .. tostring(r.prof or self._profFallback or "?") .. "|r  |  Req Skill: " .. tostring(tonumber(r.reqSkill) or 0), 0.9, 0.95, 1.0)
                                 tt:AddLine("Source: |cffffffff" .. tostring(r.npc or "?") .. "|r", 1, 1, 1)
                                 tt:AddLine("Location: |cff00aeff" .. tostring(self._locFull or "?") .. "|r", 0.85, 0.92, 1.0)
+                                if type(self._knownBy) == "table" and #self._knownBy > 0 then
+                                    tt:AddLine("Learned by: |cff00ff00" .. table.concat(self._knownBy, ", ") .. "|r", 0.72, 1.0, 0.72, true)
+                                end
                                 if type(self._neededBy) == "table" and #self._neededBy > 0 then
                                     tt:AddLine("Needed by: |cffffd100" .. table.concat(self._neededBy, ", ") .. "|r", 1, 0.95, 0.78, true)
                                 end
@@ -3772,7 +3993,7 @@ function PM:RefreshMasterMatrix()
 
                     local VRA = NS and NS.VendorRecipeAlert
                     for mIdx = rStart, rEnd do
-                        local mEntry = missingOrder[mIdx]
+                        local mEntry = displayOrder[mIdx]
                         local rec = mEntry.rec
                         local mRow = acquireDrillRow(26)
                         if mRow.bg and mRow.bg.SetColorTexture then
@@ -3789,15 +4010,31 @@ function PM:RefreshMasterMatrix()
                         local locFull = (VRA and type(VRA.FormatLocationLabel) == "function")
                             and VRA:FormatLocationLabel(rec.subzone, rec.zone, rec.x, rec.y)
                             or (tostring(rec.zone or "?") .. ((rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""))
-                        local needShort = (#mEntry.neededBy <= 2) and table.concat(mEntry.neededBy, ", ")
-                            or (tostring(mEntry.neededBy[1]) .. " +" .. tostring(#mEntry.neededBy - 1))
+                        local kbList = type(mEntry.knownBy) == "table" and mEntry.knownBy or {}
+                        local nbList = type(mEntry.neededBy) == "table" and mEntry.neededBy or {}
+                        local tagStr
+                        local stPrefix = ""
+                        if activeStatus == "learned" or (#kbList > 0 and #nbList == 0) then
+                            stPrefix = "|cff00ff00[Learned]|r "
+                            local kShort = (#kbList <= 2) and table.concat(kbList, ", ") or (tostring(kbList[1]) .. " +" .. tostring(#kbList - 1))
+                            tagStr = "|cff00ff88[Known: " .. kShort .. "]|r"
+                        elseif activeStatus == "all" and #kbList > 0 and #nbList > 0 then
+                            stPrefix = "|cff88ccff[Partial]|r "
+                            local kShort = (#kbList == 1) and tostring(kbList[1]) or (tostring(#kbList) .. " known")
+                            tagStr = "|cff00ff88[" .. kShort .. "]|r |cffffd100[" .. tostring(#nbList) .. " need]|r"
+                        else
+                            if activeStatus == "all" then stPrefix = "|cffffd100[Missing]|r " end
+                            local nShort = (#nbList <= 2) and table.concat(nbList, ", ") or (tostring(nbList[1]) .. " +" .. tostring(#nbList - 1))
+                            tagStr = "|cff88ccff[" .. nShort .. "]|r"
+                        end
                         mRow._rec = rec
                         mRow._bopTag = bopTag
                         mRow._locFull = locFull
                         mRow._profFallback = mEntry.prof
-                        mRow._neededBy = mEntry.neededBy
-                        mRow.txt:SetText(string.format("%s %s|cffffffff%s|r%s%s — |cffffd100%s|r (%s) |cff88ccff[%s]|r",
-                            srcCol, profPrefix, tostring(rec.name), bopTag, evTag, tostring(rec.npc or "?"), locFull, needShort))
+                        mRow._knownBy = kbList
+                        mRow._neededBy = nbList
+                        mRow.txt:SetText(string.format("%s%s %s|cffffffff%s|r%s%s — |cffffd100%s|r (%s) %s",
+                            stPrefix, srcCol, profPrefix, tostring(rec.name), bopTag, evTag, tostring(rec.npc or "?"), locFull, tagStr))
                         mRow:SetScript("OnClick", PM._rosterDrillOnClick)
                         mRow:SetScript("OnEnter", PM._rosterDrillOnEnter)
                         mRow:SetScript("OnLeave", PM._rosterDrillOnLeave)

@@ -1671,7 +1671,7 @@ function NS:OpenMatricesHub()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
-        f:SetSize(496, 700)
+        f:SetSize(496, 620)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("HIGH")
         f:SetToplevel(true)
@@ -1721,188 +1721,7 @@ function NS:OpenMatricesHub()
         sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
         sub:SetJustifyH("LEFT")
         if sub.SetWordWrap then sub:SetWordWrap(false) end
-        sub:SetText("Open any Phase-style bar-graph matrix or account wealth popup (|cffffd100/he matrices|r).")
-
-        local entries = {
-            {
-                title = "Master Profession Completionism Matrix (All 4 Sources)",
-                desc  = "Vendors + Trainers + Quests + Drops completionism by profession & roster.",
-                btn   = "Open Master",
-                fn    = function()
-                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenMasterMatrix then
-                        NS.ProfessionMatrices:OpenMasterMatrix()
-                    end
-                end,
-            },
-            {
-                title = "Vendor Unlearned Recipe Matrix (Zone by Character)",
-                desc  = "Bar-graph progress by zone & character with proximity vendor sightings.",
-                btn   = "Open Vendors",
-                fn    = function()
-                    if NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
-                        NS.VendorRecipeAlert:OpenRecipeMatrix()
-                    end
-                end,
-            },
-            {
-                title = "Trainer & Quest Recipe Matrix",
-                desc  = "Faction-separated trainers, Cooking/First Aid quests & WoW Forever quests.",
-                btn   = "Open Tr/Qst",
-                fn    = function()
-                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenTrainerQuestMatrix then
-                        NS.ProfessionMatrices:OpenTrainerQuestMatrix()
-                    end
-                end,
-            },
-            {
-                title = "Reputation Recipe Matrix (Factions & Merchant's Favor)",
-                desc  = "Durotar Supply/ACA, Guardians of Hyjal, Thorium, Nightclaw & Timbermaw.",
-                btn   = "Open Rep",
-                fn    = function()
-                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenReputationMatrix then
-                        NS.ProfessionMatrices:OpenReputationMatrix()
-                    end
-                end,
-            },
-            {
-                title = "Profession Book & Manual Recipes Matrix",
-                desc  = "Verified WoW: Forever profession books, manuals & tomes by origin & coords.",
-                btn   = "Open Books",
-                fn    = function()
-                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenBookMatrix then
-                        NS.ProfessionMatrices:OpenBookMatrix()
-                    end
-                end,
-            },
-            {
-                title = "World Drop Recipes & Books Matrix",
-                desc  = "World-drop recipes, patterns, formulas, schematics, plans & tomes across all profs.",
-                btn   = "Open Drops",
-                fn    = function()
-                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenWorldDropMatrix then
-                        NS.ProfessionMatrices:OpenWorldDropMatrix()
-                    end
-                end,
-            },
-            {
-                title = "BoE Recipe Resale Matrix (Auctionator / Auctioneer)",
-                desc  = "BoE vendor recipes with 4-hub AH profit, 3D vendor preview & click-to-pin.",
-                btn   = "Open Resale",
-                fn    = function()
-                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenBoEResaleMatrix then
-                        NS.ProfessionMatrices:OpenBoEResaleMatrix()
-                    end
-                end,
-            },
-            {
-                title = "Reagents, Raw Mats & Bank Profit Matrix",
-                desc  = "Per-prof mats/owned/mixed profit, bank AH valuation & top easy-farm alt.",
-                btn   = "Open Mats",
-                fn    = function()
-                    if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenMatsProfitMatrix then
-                        NS.ProfessionMatrices:OpenMatsProfitMatrix()
-                    end
-                end,
-            },
-            {
-                title = "Bag Upgrade Priority Matrix",
-                desc  = "Equipped bag slots & capacity bar graphs ranked by upgrade priority.",
-                btn   = "Open Bags",
-                fn    = function()
-                    if NS.BagRouter and NS.BagRouter.OpenBagPriorityMatrix then
-                        NS.BagRouter:OpenBagPriorityMatrix()
-                    end
-                end,
-            },
-            {
-                title = "Wave Planner 2.0 (Groups x Waves x Phases)",
-                desc  = "Groups of 4, targeted spec & professions, auto-detected 5-Wave x 19-Phase progress.",
-                btn   = "Open Waves",
-                fn    = function()
-                    if NS.WaveTracker and NS.WaveTracker.ShowUI then
-                        NS.WaveTracker:ShowUI("groups")
-                    end
-                end,
-            },
-            {
-                title = "Wave Project Plan & Gantt Chart (/he gantt)",
-                desc  = "Visual 5-Wave x 19-Phase timeline with Group roll-ups, active line & supply-chain flow.",
-                btn   = "Open Gantt",
-                fn    = function()
-                    if NS.WaveGantt and NS.WaveGantt.Open then
-                        NS.WaveGantt:Open()
-                    end
-                end,
-            },
-            {
-                title = "Performance Matrix & Running Graph (XP / Gold / Quests / AFK)",
-                desc  = "Account & per-char XP/hr, 4-source Gold/hr, Quests/hr, Idle % & HUD counters.",
-                btn   = "Open Perf",
-                fn    = function()
-                    if NS.PerformanceTracker and NS.PerformanceTracker.OpenPerformanceMatrix then
-                        NS.PerformanceTracker:OpenPerformanceMatrix()
-                    end
-                end,
-            },
-            {
-                title = "Account Wealth Ledger (Pop-Up Window)",
-                desc  = "Standalone cross-character gold ledger with share bars & filters.",
-                btn   = "Open Ledger",
-                fn    = function()
-                    if NS.BankSorter and NS.BankSorter.ShowGoldLedgerWindow then
-                        NS.BankSorter:ShowGoldLedgerWindow()
-                    end
-                end,
-            },
-        }
-
-        local hubSubPanels = {}
-        for idx, item in ipairs(entries) do
-            local card = CreateFrame("Frame", nil, f, template)
-            card:SetPoint("TOPLEFT", 14, -54 - (idx - 1) * 46)
-            card:SetPoint("TOPRIGHT", -14, -54 - (idx - 1) * 46)
-            card:SetHeight(42)
-            table.insert(hubSubPanels, card)
-            if card.SetBackdrop then
-                pcall(function()
-                    card:SetBackdrop({
-                        bgFile = "Interface\\Buttons\\WHITE8x8",
-                        edgeFile = "Interface\\Buttons\\WHITE8x8",
-                        edgeSize = 1,
-                        insets = { left = 1, right = 1, top = 1, bottom = 1 },
-                    })
-                    card:SetBackdropColor(0.03, 0.08, 0.16, 0.92)
-                    card:SetBackdropBorderColor(0.35, 0.65, 0.95, 0.55)
-                end)
-            end
-
-            local openBtn = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
-            openBtn:SetSize(108, 24)
-            openBtn:SetPoint("RIGHT", card, "RIGHT", -10, 0)
-            FitHubBtnText(openBtn, item.btn)
-            openBtn:SetScript("OnClick", function()
-                f:Hide()
-                local ok, err = pcall(item.fn)
-                if not ok then
-                    if NS.RecordError then NS:RecordError("MatricesHub", err) end
-                    NS:Print("|cffff4444Matrix open error:|r " .. tostring(err))
-                end
-            end)
-
-            local cTitle = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            cTitle:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -7)
-            cTitle:SetPoint("RIGHT", openBtn, "LEFT", -10, 0)
-            cTitle:SetJustifyH("LEFT")
-            if cTitle.SetWordWrap then cTitle:SetWordWrap(false) end
-            cTitle:SetText("|cffffd100" .. item.title .. "|r")
-
-            local cDesc = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            cDesc:SetPoint("TOPLEFT", cTitle, "BOTTOMLEFT", 0, -3)
-            cDesc:SetPoint("RIGHT", openBtn, "LEFT", -10, 0)
-            cDesc:SetJustifyH("LEFT")
-            if cDesc.SetWordWrap then cDesc:SetWordWrap(false) end
-            cDesc:SetText("|cffbbbbbb" .. item.desc .. "|r")
-        end
+        sub:SetText("Dynamically displays matrices for your active modules (|cffffd100/he matrices|r).")
 
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         closeFoot:SetSize(80, 24)
@@ -1925,6 +1744,242 @@ function NS:OpenMatricesHub()
         if footNote.SetWordWrap then footNote:SetWordWrap(false) end
         footNote:SetText("Visual guidance • 100% TOS Compliant")
 
+        f.cardPool = {}
+        f.hubSubPanels = {}
+
+        local function BuildVisibleMatrixCards()
+            local hasWaves = (NS.WavePlanner ~= nil) or (NS.WaveGantt ~= nil)
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverWaves"]) == "table" and _G.WOWEngineModules["ForeverWaves"].loaded == true)
+            local hasSnuggies = (NS.Snuggies ~= nil) or (type(_G.Snuggies) == "table")
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["Snuggies"]) == "table")
+
+            local baseCards = {
+                {
+                    id = "master_prof", moduleId = "recipes", order = 10,
+                    title = "Master Profession Completionism Matrix (All Sources)",
+                    desc  = "Vendors + Trainers + Quests + Drops + Books with Learned/Missing/All & Character filters.",
+                    btn   = "Open Master",
+                    isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenMasterMatrix) == "function" end,
+                    fn    = function() NS.ProfessionMatrices:OpenMasterMatrix() end,
+                },
+                {
+                    id = "vendor_recipes", moduleId = "recipes", order = 15,
+                    title = "Vendor Unlearned Recipe Matrix (Zone by Character)",
+                    desc  = "Bar-graph progress by zone & character with proximity vendor sightings.",
+                    btn   = "Open Vendors",
+                    isAvailable = function() return NS.VendorRecipeAlert and type(NS.VendorRecipeAlert.OpenRecipeMatrix) == "function" end,
+                    fn    = function() NS.VendorRecipeAlert:OpenRecipeMatrix() end,
+                },
+                {
+                    id = "trainer_quest", moduleId = "recipes", order = 20,
+                    title = "Trainer & Quest Recipe Matrix",
+                    desc  = "Faction-separated trainers, Cooking/First Aid quests & WoW Forever quests.",
+                    btn   = "Open Tr/Qst",
+                    isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenTrainerQuestMatrix) == "function" end,
+                    fn    = function() NS.ProfessionMatrices:OpenTrainerQuestMatrix() end,
+                },
+                {
+                    id = "rep_recipes", moduleId = "recipes", order = 25,
+                    title = "Reputation Recipe Matrix (Factions & Merchant's Favor)",
+                    desc  = "Durotar Supply/ACA, Guardians of Hyjal, Thorium, Nightclaw & Timbermaw.",
+                    btn   = "Open Rep",
+                    isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenReputationMatrix) == "function" end,
+                    fn    = function() NS.ProfessionMatrices:OpenReputationMatrix() end,
+                },
+                {
+                    id = "book_recipes", moduleId = "recipes", order = 30,
+                    title = "Profession Book & Manual Recipes Matrix",
+                    desc  = "Verified WoW: Forever profession books, manuals & tomes by origin & coords.",
+                    btn   = "Open Books",
+                    isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenBookMatrix) == "function" end,
+                    fn    = function() NS.ProfessionMatrices:OpenBookMatrix() end,
+                },
+                {
+                    id = "world_drops", moduleId = "recipes", order = 35,
+                    title = "World Drop Recipes & Books Matrix",
+                    desc  = "World/Dungeon/Raid/Fishing recipe drops across all professions.",
+                    btn   = "Open Drops",
+                    isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenWorldDropMatrix) == "function" end,
+                    fn    = function() NS.ProfessionMatrices:OpenWorldDropMatrix() end,
+                },
+                {
+                    id = "boe_resale", moduleId = "recipes", order = 40,
+                    title = "BoE Recipe Resale Matrix (Auctionator / Auctioneer)",
+                    desc  = "BoE vendor recipes with 4-hub AH profit, 3D vendor preview & click-to-pin.",
+                    btn   = "Open Resale",
+                    isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenBoEResaleMatrix) == "function" end,
+                    fn    = function() NS.ProfessionMatrices:OpenBoEResaleMatrix() end,
+                },
+                {
+                    id = "mats_profit", moduleId = "recipes", order = 45,
+                    title = "Reagents, Raw Mats & Bank Profit Matrix",
+                    desc  = "Per-prof mats/owned/mixed profit, bank AH valuation & top easy-farm alt.",
+                    btn   = "Open Mats",
+                    isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenMatsProfitMatrix) == "function" end,
+                    fn    = function() NS.ProfessionMatrices:OpenMatsProfitMatrix() end,
+                },
+                {
+                    id = "bag_priority", moduleId = "logistics", order = 50,
+                    title = "Bag Upgrade Priority Matrix (48-Slot Vault & B1-B8)",
+                    desc  = "Equipped & bank bag slots ranked by strict level-first cascade priority.",
+                    btn   = "Open Bags",
+                    isAvailable = function() return NS.BagRouter and type(NS.BagRouter.OpenBagPriorityMatrix) == "function" end,
+                    fn    = function() NS.BagRouter:OpenBagPriorityMatrix() end,
+                },
+                {
+                    id = "wave_planner", moduleId = "waves", order = 60,
+                    title = "Wave Planner 2.0 (Groups x Waves x Phases)",
+                    desc  = "Groups of 4, targeted spec & professions, auto-detected 5-Wave x 19-Phase progress.",
+                    btn   = "Open Waves",
+                    isAvailable = function() return hasWaves and NS.WaveTracker and type(NS.WaveTracker.ShowUI) == "function" end,
+                    fn    = function() NS.WaveTracker:ShowUI("groups") end,
+                },
+                {
+                    id = "wave_gantt", moduleId = "waves", order = 65,
+                    title = "Wave Project Plan & Gantt Chart (/he gantt)",
+                    desc  = "Visual 5-Wave x 19-Phase timeline with Group roll-ups, active line & supply-chain flow.",
+                    btn   = "Open Gantt",
+                    isAvailable = function() return hasWaves and NS.WaveGantt and type(NS.WaveGantt.Open) == "function" end,
+                    fn    = function() NS.WaveGantt:Open() end,
+                },
+                {
+                    id = "perf_matrix", moduleId = "perf", order = 70,
+                    title = "Performance Matrix & Running Graph (XP / Gold / Quests / AFK)",
+                    desc  = "Account & per-char XP/hr, 4-source Gold/hr, Quests/hr, Idle % & HUD counters.",
+                    btn   = "Open Perf",
+                    isAvailable = function() return NS.PerformanceTracker and type(NS.PerformanceTracker.OpenPerformanceMatrix) == "function" end,
+                    fn    = function() NS.PerformanceTracker:OpenPerformanceMatrix() end,
+                },
+                {
+                    id = "wealth_ledger", moduleId = "logistics", order = 75,
+                    title = "Account Wealth Ledger (Pop-Up Window)",
+                    desc  = "Standalone cross-character gold ledger with share bars & filters.",
+                    btn   = "Open Ledger",
+                    isAvailable = function() return NS.BankSorter and type(NS.BankSorter.ShowGoldLedgerWindow) == "function" end,
+                    fn    = function() NS.BankSorter:ShowGoldLedgerWindow() end,
+                },
+                {
+                    id = "snuggies_leaderboard", moduleId = "snuggies", order = 85,
+                    title = "Snuggies Camp Leaderboards & Stats",
+                    desc  = "Horde & Alliance campfire host leaderboard, buff refreshes & Sleeping Bag tracker.",
+                    btn   = "Open Snuggies",
+                    isAvailable = function() return hasSnuggies end,
+                    fn    = function()
+                        local api = NS.Snuggies or _G.Snuggies
+                        if api and api.ToggleMainUI then api:ToggleMainUI() end
+                    end,
+                },
+            }
+
+            local merged = {}
+            local seen = {}
+            local function pushCard(c)
+                if type(c) ~= "table" or not c.title or type(c.fn) ~= "function" then return end
+                local cid = tostring(c.id or c.title)
+                if seen[cid] then return end
+                local avail = true
+                if type(c.isAvailable) == "function" then
+                    local okA, resA = pcall(c.isAvailable)
+                    avail = (okA and resA == true)
+                end
+                if not avail then return end
+                seen[cid] = true
+                table.insert(merged, c)
+            end
+
+            -- External cards registered via _G.IllusoryBiasHub take precedence if matching ID
+            if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.GetRegisteredMatrixCards) == "function" then
+                local okH, extCards = pcall(_G.IllusoryBiasHub.GetRegisteredMatrixCards, _G.IllusoryBiasHub)
+                if okH and type(extCards) == "table" then
+                    for _, ec in ipairs(extCards) do pushCard(ec) end
+                end
+            end
+            for _, bc in ipairs(baseCards) do pushCard(bc) end
+            table.sort(merged, function(a, b)
+                local oa = tonumber(a.order) or 50
+                local ob = tonumber(b.order) or 50
+                if oa ~= ob then return oa < ob end
+                return tostring(a.title) < tostring(b.title)
+            end)
+            return merged
+        end
+
+        function f:RefreshCards()
+            local cards = BuildVisibleMatrixCards()
+            local cardH = 42
+            local cardStep = 46
+            for i = 1, #f.cardPool do
+                f.cardPool[i]:Hide()
+            end
+            for idx, item in ipairs(cards) do
+                local card = f.cardPool[idx]
+                if not card then
+                    card = CreateFrame("Frame", nil, f, template)
+                    card:SetHeight(cardH)
+                    if card.SetBackdrop then
+                        pcall(function()
+                            card:SetBackdrop({
+                                bgFile = "Interface\\Buttons\\WHITE8x8",
+                                edgeFile = "Interface\\Buttons\\WHITE8x8",
+                                edgeSize = 1,
+                                insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                            })
+                            card:SetBackdropColor(0.03, 0.08, 0.16, 0.92)
+                            card:SetBackdropBorderColor(0.35, 0.65, 0.95, 0.55)
+                        end)
+                    end
+                    local openBtn = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
+                    openBtn:SetSize(108, 24)
+                    openBtn:SetPoint("RIGHT", card, "RIGHT", -10, 0)
+                    card.openBtn = openBtn
+
+                    local cTitle = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                    cTitle:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -7)
+                    cTitle:SetPoint("RIGHT", openBtn, "LEFT", -10, 0)
+                    cTitle:SetJustifyH("LEFT")
+                    if cTitle.SetWordWrap then cTitle:SetWordWrap(false) end
+                    card.cTitle = cTitle
+
+                    local cDesc = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    cDesc:SetPoint("TOPLEFT", cTitle, "BOTTOMLEFT", 0, -3)
+                    cDesc:SetPoint("RIGHT", openBtn, "LEFT", -10, 0)
+                    cDesc:SetJustifyH("LEFT")
+                    if cDesc.SetWordWrap then cDesc:SetWordWrap(false) end
+                    card.cDesc = cDesc
+
+                    f.cardPool[idx] = card
+                    table.insert(f.hubSubPanels, card)
+                end
+                card:ClearAllPoints()
+                card:SetPoint("TOPLEFT", 14, -54 - (idx - 1) * cardStep)
+                card:SetPoint("TOPRIGHT", -14, -54 - (idx - 1) * cardStep)
+                card.cTitle:SetText("|cffffd100" .. tostring(item.title) .. "|r")
+                card.cDesc:SetText("|cffbbbbbb" .. tostring(item.desc or "") .. "|r")
+                FitHubBtnText(card.openBtn, tostring(item.btn or "Open"))
+                card.openBtn:SetScript("OnClick", function()
+                    f:Hide()
+                    local ok, err = pcall(item.fn)
+                    if not ok then
+                        if NS.RecordError then NS:RecordError("MatricesHub", err) end
+                        NS:Print("|cffff4444Matrix open error:|r " .. tostring(err))
+                    end
+                end)
+                card:Show()
+            end
+            local totalH = math.max(180, 56 + (#cards * cardStep) + 46)
+            f:SetHeight(totalH)
+            if NS and NS.Theme and type(NS.Theme.ApplySubPanel) == "function" and type(NS.Theme.GetCurrent) == "function" then
+                local spec = NS.Theme:GetCurrent()
+                for _, sp in ipairs(f.hubSubPanels) do
+                    if sp:IsShown() then pcall(NS.Theme.ApplySubPanel, NS.Theme, sp, spec) end
+                end
+            end
+        end
+
+        f:SetScript("OnShow", function(self)
+            pcall(self.RefreshCards, self)
+        end)
+
         if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
             NS.Theme:RegisterFrame(f, {
                 kind = "window",
@@ -1933,11 +1988,14 @@ function NS:OpenMatricesHub()
                 closeBtn = closeBtn,
                 titleFS = title,
                 bodyFS = sub,
-                subPanels = hubSubPanels,
+                subPanels = f.hubSubPanels,
             })
         end
     end
 
+    if type(f.RefreshCards) == "function" then
+        pcall(f.RefreshCards, f)
+    end
     f:Show()
     f:Raise()
 end
@@ -1951,7 +2009,7 @@ function NS:ToggleMatricesHub()
     end
 end
 
--- Blizzard Blue & Gold Right-Click Quick Actions Menu for Minimap Button
+-- Compact 2-Column Module-Aware Right-Click Quick Menu (rebuilt dynamically on OnShow; strictly HIGH strata)
 local function ToggleMinimapQuickMenu(anchorBtn)
     local menu = _G.WOWEngineMinimapMenu
     if menu and menu:IsShown() then
@@ -1962,8 +2020,8 @@ local function ToggleMinimapQuickMenu(anchorBtn)
     if not menu then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         menu = CreateFrame("Frame", "WOWEngineMinimapMenu", UIParent, template)
-        menu:SetSize(208, 420)
-        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:SetSize(404, 300)
+        menu:SetFrameStrata("HIGH")
         menu:SetToplevel(true)
         menu:SetClampedToScreen(true)
         menu:EnableMouse(true)
@@ -1987,148 +2045,174 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             table.insert(UISpecialFrames, "WOWEngineMinimapMenu")
         end
 
-        local title = menu:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        title:SetPoint("TOPLEFT", 10, -8)
+        local title = menu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 12, -9)
         title:SetText("|cff00aeffWOWEngine|r |cffffd100Quick Menu|r")
 
         local closeBtn = CreateFrame("Button", nil, menu, "UIPanelCloseButton")
-        closeBtn:SetSize(20, 20)
+        closeBtn:SetSize(22, 22)
         closeBtn:SetPoint("TOPRIGHT", -2, -2)
         closeBtn:SetScript("OnClick", function() menu:Hide() end)
 
-        local actions = {
-            { label = "Plan Builder",           fn = function() if NS.PlanBuilder and NS.PlanBuilder.Show then NS.PlanBuilder:Show() end end },
-            { label = "Open Setup Wizard",      fn = function() SafeOpenOnboarding("show", 1) end },
-            { label = "AddOn Options",          fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
-            { label = "Alerts / Mutes",         fn = function() if NS.Mutes and NS.Mutes.OpenMutedManager then NS.Mutes:OpenMutedManager() end end },
-            { label = "Switch UI Theme",        fn = function() if NS.Theme and NS.Theme.Toggle then NS.Theme:Toggle(true) end end },
-            { label = "Wave Planner 2.0",       fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI("groups") end end },
-            { label = "Wave Gantt Chart",       fn = function() if NS.WaveGantt and NS.WaveGantt.Toggle then NS.WaveGantt:Toggle() end end },
-            { label = "Wave Plan Wizard",       fn = function() if NS.WavePlanner and NS.WavePlanner.OpenPlanWizard then NS.WavePlanner:OpenPlanWizard() end end },
-            { label = "Matrices Hub",           fn = function() if NS.ToggleMatricesHub then NS:ToggleMatricesHub() end end },
-            { label = "Master Prof Matrix",     fn = function()
-                if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleMasterMatrix then
-                    NS.ProfessionMatrices:ToggleMasterMatrix()
-                end
-            end },
-            { label = "Vendor Recipe Matrix",   fn = function()
-                if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
-                    NS.VendorRecipeAlert:ToggleRecipeMatrix()
-                elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.OpenRecipeMatrix then
-                    NS.VendorRecipeAlert:OpenRecipeMatrix()
-                end
-            end },
-            { label = "Trainer & Quest Matrix", fn = function()
-                if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleTrainerQuestMatrix then
-                    NS.ProfessionMatrices:ToggleTrainerQuestMatrix()
-                end
-            end },
-            { label = "Reputation Matrix",      fn = function()
-                if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleReputationMatrix then
-                    NS.ProfessionMatrices:ToggleReputationMatrix()
-                end
-            end },
-            { label = "Book Recipes Matrix",    fn = function()
-                if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleBookMatrix then
-                    NS.ProfessionMatrices:ToggleBookMatrix()
-                end
-            end },
-            { label = "World Drops Matrix",     fn = function()
-                if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleWorldDropMatrix then
-                    NS.ProfessionMatrices:ToggleWorldDropMatrix()
-                end
-            end },
-            { label = "Performance Matrix",     fn = function()
-                if NS.PerformanceTracker and NS.PerformanceTracker.TogglePerformanceMatrix then
-                    NS.PerformanceTracker:TogglePerformanceMatrix()
-                end
-            end },
-            { label = "Performance Graph",      fn = function()
-                if NS.PerformanceTracker and NS.PerformanceTracker.ToggleGraphPopup then
-                    NS.PerformanceTracker:ToggleGraphPopup("gold")
-                end
-            end },
-            { label = "HUD Overlay Counters",   fn = function()
-                if NS.PerformanceTracker and NS.PerformanceTracker.OpenHUDManager then
-                    NS.PerformanceTracker:OpenHUDManager()
-                end
-            end },
-            { label = "Map Pins & Range",       fn = function()
-                if NS.MapPins and NS.MapPins.ToggleControlWindow then
-                    NS.MapPins:ToggleControlWindow()
-                end
-            end },
-            { label = "Bag Upgrade Priority",   fn = function()
-                if NS.BagRouter and NS.BagRouter.ToggleBagPriorityMatrix then
-                    NS.BagRouter:ToggleBagPriorityMatrix()
-                elseif NS.BagRouter and NS.BagRouter.OpenBagPriorityMatrix then
-                    NS.BagRouter:OpenBagPriorityMatrix()
-                end
-            end },
-            { label = "Wealth Ledger",          fn = function()
-                if NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
-                    NS.BankSorter:ToggleGoldLedgerWindow()
-                elseif NS.BankSorter and NS.BankSorter.ShowGoldLedgerWindow then
-                    NS.BankSorter:ShowGoldLedgerWindow()
-                end
-            end },
-            { label = "Sleeping Bag (Lv14+)",   fn = function() if NS.WaveTracker and NS.WaveTracker.HandleSleepingBagSlash then NS.WaveTracker:HandleSleepingBagSlash("") end end },
-            { label = "Snuggies Hub",           fn = function()
-                if NS.Snuggies and NS.Snuggies.ToggleMainUI then
-                    NS.Snuggies:ToggleMainUI()
-                elseif _G.Snuggies and _G.Snuggies.ToggleMainUI then
-                    _G.Snuggies:ToggleMainUI()
-                end
-            end },
-            { label = "Stat Caps & Targets",    fn = function() if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end end },
-            { label = "Manage Wave Alts",       fn = function() if NS.WaveTracker and NS.WaveTracker.OpenManageAltsPopup then NS.WaveTracker:OpenManageAltsPopup() end end },
-            { label = "Stage Mail / Sort Bags", fn = function()
-                if (NS.MailRouter and NS.MailRouter.isMailboxOpen) or (MailFrame and MailFrame:IsShown()) then
-                    if NS.MailRouter and NS.MailRouter.StageNextBatch then NS.MailRouter:StageNextBatch(nil) end
-                elseif (NS.BankSorter and NS.BankSorter.isBankOpen) or (BankFrame and BankFrame:IsShown()) then
-                    if NS.BankSorter and NS.BankSorter.RunSort then NS.BankSorter:RunSort("bank") end
-                elseif NS.BankSorter and NS.BankSorter.RunSort then
-                    NS.BankSorter:RunSort("bags")
-                end
-            end },
-            { label = "Stage AH / DE BoEs",     fn = function()
-                if NS.MailRouter and NS.MailRouter.StageBoEsOnly then NS.MailRouter:StageBoEsOnly() end
-            end },
-            { label = "Toggle Questie Heading", fn = function()
-                if SlashCmdList and type(SlashCmdList["WOWENGINEHELP"]) == "function" then
-                    SlashCmdList["WOWENGINEHELP"]("dock")
-                end
-            end },
-            { label = "Copy Bug Report",        fn = function() if NS.BugReporter and NS.BugReporter.Show then NS.BugReporter:Show() end end },
-            { label = "Lock / Unlock Minimap",  fn = function()
-                NS:EnsureDB()
-                WOWEngineDB.minimapLock = not WOWEngineDB.minimapLock
-                NS:Print("Minimap button " .. (WOWEngineDB.minimapLock and "|cffffd100Locked|r." or "|cff00ff00Unlocked|r (drag to move)."))
-            end },
-            { label = "Hide Minimap Button",    fn = function()
-                if SlashCmdList and type(SlashCmdList["WOWENGINEHELP"]) == "function" then
-                    SlashCmdList["WOWENGINEHELP"]("minimap")
-                end
-            end },
-        }
+        menu.hdrPool = {}
+        menu.btnPool = {}
 
-        menu:SetSize(208, 28 + (#actions * 24) + 10)
-        for idx, act in ipairs(actions) do
-            local b = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
-            b:SetSize(188, 22)
-            b:SetPoint("TOPLEFT", 10, -28 - (idx - 1) * 24)
-            FitHubBtnText(b, act.label)
-            b:SetScript("OnClick", function()
-                menu:Hide()
-                local ok, err = pcall(act.fn)
-                if not ok then
-                    if NS.RecordError then NS:RecordError("MinimapMenu", err) end
-                    NS:Print("|cffff4444Quick Menu error:|r " .. tostring(err))
+        function menu:RebuildSections()
+            for _, h in ipairs(self.hdrPool) do h:Hide() end
+            for _, b in ipairs(self.btnPool) do b:Hide() end
+
+            local hasWaves = (NS.WavePlanner ~= nil) or (NS.WaveGantt ~= nil)
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverWaves"]) == "table" and _G.WOWEngineModules["ForeverWaves"].loaded == true)
+            local hasSnuggies = (NS.Snuggies ~= nil) or (type(_G.Snuggies) == "table")
+                or (NS.SleepingBagTracker ~= nil)
+                or (type(_G.WOWEngineModules) == "table" and (type(_G.WOWEngineModules["Snuggies"]) == "table" or type(_G.WOWEngineModules["SleepingBagTracker"]) == "table"))
+
+            local leftSections = {
+                {
+                    header = "Core Suite",
+                    items = {
+                        { label = "Matrices Hub",     fn = function() if NS.ToggleMatricesHub then NS:ToggleMatricesHub() end end },
+                        { label = "Setup Wizard",     fn = function() SafeOpenOnboarding("show", 1) end },
+                        { label = "AddOn Options",    fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
+                        { label = "Switch UI Theme",  fn = function() if NS.Theme and NS.Theme.Toggle then NS.Theme:Toggle(true) end end },
+                        { label = "Copy Bug Report",  fn = function() if NS.BugReporter and NS.BugReporter.Show then NS.BugReporter:Show() end end },
+                    },
+                },
+            }
+            if hasSnuggies then
+                table.insert(leftSections, {
+                    header = "Snuggies & Sleeping Bag",
+                    items = {
+                        { label = "Snuggies Hub", fn = function()
+                            local api = NS.Snuggies or _G.Snuggies
+                            if api and api.ToggleMainUI then api:ToggleMainUI() end
+                        end },
+                        { label = "Sleeping Bag (Lv14+)", fn = function()
+                            if NS.WaveTracker and NS.WaveTracker.HandleSleepingBagSlash then
+                                NS.WaveTracker:HandleSleepingBagSlash("")
+                            elseif NS.SleepingBagTracker and NS.SleepingBagTracker.ToggleUI then
+                                NS.SleepingBagTracker:ToggleUI()
+                            end
+                        end },
+                    },
+                })
+            end
+            table.insert(leftSections, {
+                header = "Minimap Controls",
+                items = {
+                    { label = "Lock / Unlock Minimap", fn = function()
+                        NS:EnsureDB()
+                        WOWEngineDB.minimapLock = not WOWEngineDB.minimapLock
+                        NS:Print("Minimap button " .. (WOWEngineDB.minimapLock and "|cffffd100Locked|r." or "|cff00ff00Unlocked|r (drag to move)."))
+                    end },
+                    { label = "Hide Minimap Button", fn = function()
+                        if SlashCmdList and type(SlashCmdList["WOWENGINEHELP"]) == "function" then
+                            SlashCmdList["WOWENGINEHELP"]("minimap")
+                        end
+                    end },
+                },
+            })
+
+            local rightSections = {}
+            if hasWaves then
+                table.insert(rightSections, {
+                    header = "ForeverWaves Planner",
+                    items = {
+                        { label = "Wave Planner 2.0",       fn = function() if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI("groups") end end },
+                        { label = "Wave Gantt Chart",       fn = function() if NS.WaveGantt and NS.WaveGantt.Toggle then NS.WaveGantt:Toggle() end end },
+                        { label = "Wave Plan Wizard",       fn = function() if NS.WavePlanner and NS.WavePlanner.OpenPlanWizard then NS.WavePlanner:OpenPlanWizard() end end },
+                        { label = "Manage Wave Alts",       fn = function() if NS.WaveTracker and NS.WaveTracker.OpenManageAltsPopup then NS.WaveTracker:OpenManageAltsPopup() end end },
+                        { label = "Toggle Questie Heading", fn = function()
+                            if SlashCmdList and type(SlashCmdList["WOWENGINEHELP"]) == "function" then
+                                SlashCmdList["WOWENGINEHELP"]("dock")
+                            end
+                        end },
+                    },
+                })
+            end
+            table.insert(rightSections, {
+                header = "Recipes & Map Pins",
+                items = {
+                    { label = "Map Pins & Range", fn = function() if NS.MapPins and NS.MapPins.ToggleControlWindow then NS.MapPins:ToggleControlWindow() end end },
+                    { label = "Alerts / Mutes",   fn = function() if NS.Mutes and NS.Mutes.OpenMutedManager then NS.Mutes:OpenMutedManager() end end },
+                },
+            })
+            table.insert(rightSections, {
+                header = "Mail, Bags & Builds",
+                items = {
+                    { label = "Stage Mail / Sort Bags", fn = function()
+                        if (NS.MailRouter and NS.MailRouter.isMailboxOpen) or (MailFrame and MailFrame:IsShown()) then
+                            if NS.MailRouter and NS.MailRouter.StageNextBatch then NS.MailRouter:StageNextBatch(nil) end
+                        elseif (NS.BankSorter and NS.BankSorter.isBankOpen) or (BankFrame and BankFrame:IsShown()) then
+                            if NS.BankSorter and NS.BankSorter.RunSort then NS.BankSorter:RunSort("bank") end
+                        elseif NS.BankSorter and NS.BankSorter.RunSort then
+                            NS.BankSorter:RunSort("bags")
+                        end
+                    end },
+                    { label = "Stage AH / DE BoEs",  fn = function() if NS.MailRouter and NS.MailRouter.StageBoEsOnly then NS.MailRouter:StageBoEsOnly() end end },
+                    { label = "Stat Caps & Targets", fn = function() if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end end },
+                    { label = "Plan Builder",        fn = function() if NS.PlanBuilder and NS.PlanBuilder.Show then NS.PlanBuilder:Show() end end },
+                    { label = "HUD Counters",        fn = function() if NS.PerformanceTracker and NS.PerformanceTracker.OpenHUDManager then NS.PerformanceTracker:OpenHUDManager() end end },
+                },
+            })
+
+            local hUsed, bUsed = 0, 0
+            local function renderColumn(sections, colX)
+                local y = -32
+                for _, sec in ipairs(sections) do
+                    hUsed = hUsed + 1
+                    local hdr = self.hdrPool[hUsed]
+                    if not hdr then
+                        hdr = self:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                        hdr:SetWidth(186)
+                        hdr:SetJustifyH("LEFT")
+                        self.hdrPool[hUsed] = hdr
+                    end
+                    hdr:ClearAllPoints()
+                    hdr:SetPoint("TOPLEFT", self, "TOPLEFT", colX, y)
+                    hdr:SetText("|cffffd100" .. tostring(sec.header) .. "|r")
+                    hdr:Show()
+                    y = y - 16
+                    for _, act in ipairs(sec.items) do
+                        bUsed = bUsed + 1
+                        local b = self.btnPool[bUsed]
+                        if not b then
+                            b = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
+                            b:SetSize(186, 21)
+                            self.btnPool[bUsed] = b
+                        end
+                        b:ClearAllPoints()
+                        b:SetPoint("TOPLEFT", self, "TOPLEFT", colX, y)
+                        FitHubBtnText(b, act.label)
+                        b:SetScript("OnClick", function()
+                            menu:Hide()
+                            local ok, err = pcall(act.fn)
+                            if not ok then
+                                if NS.RecordError then NS:RecordError("MinimapMenu", err) end
+                                NS:Print("|cffff4444Quick Menu error:|r " .. tostring(err))
+                            end
+                        end)
+                        b:Show()
+                        y = y - 23
+                    end
+                    y = y - 6
                 end
-            end)
+                return math.abs(y)
+            end
+
+            local leftH = renderColumn(leftSections, 10)
+            local rightH = renderColumn(rightSections, 208)
+            self:SetSize(404, math.max(leftH, rightH) + 8)
         end
+
+        menu:SetScript("OnShow", function(self)
+            pcall(self.RebuildSections, self)
+        end)
     end
 
+    if type(menu.RebuildSections) == "function" then
+        pcall(menu.RebuildSections, menu)
+    end
     menu:ClearAllPoints()
     if anchorBtn then
         menu:SetPoint("TOPRIGHT", anchorBtn, "BOTTOMLEFT", 0, -2)
@@ -2152,7 +2236,7 @@ function NS:InitMinimapButton()
 
         local bg = mm:CreateTexture(nil, "BACKGROUND")
         bg:SetSize(22, 22)
-        bg:SetTexture(133633)
+        bg:SetTexture("Interface\\AddOns\\WOWEngine\\Media\\IB-CFR-ROUND")
         bg:SetPoint("CENTER", 0, 0)
         if bg.SetMask then
             bg:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask")
@@ -2212,7 +2296,7 @@ function NS:InitMinimapButton()
             GameTooltip:AddLine("|cff00aeffWOWEngine " .. verTag .. "|r (IllusoryBias)")
             GameTooltip:AddLine("|cffffffffLeft-Click:|r Open Setup & Onboarding Wizard", 0.85, 0.85, 0.85)
             GameTooltip:AddLine("|cffffffffShift + Left-Click:|r Open Questie & Wave Sync", 0.85, 0.85, 0.85)
-            GameTooltip:AddLine("|cffffffffRight-Click:|r Open Quick Actions & Toggles Menu", 0.85, 0.85, 0.85)
+            GameTooltip:AddLine("|cffffffffRight-Click:|r Open Module-Aware Quick Menu", 0.85, 0.85, 0.85)
             GameTooltip:AddLine("|cffffffffDrag:|r Reposition around Minimap" .. ((WOWEngineDB and WOWEngineDB.minimapLock) and " (Locked)" or ""), 0.65, 0.65, 0.65)
             GameTooltip:Show()
         end)
@@ -2226,6 +2310,20 @@ function NS:InitMinimapButton()
         mm:Hide()
     else
         mm:Show()
+    end
+
+    -- Register WOWEngine as Tier-3 Suite Host in _G.IllusoryBiasHub (absorbs standalone minimap icons cleanly)
+    if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.RegisterHost) == "function" then
+        _G.IllusoryBiasHub:RegisterHost({
+            id = "WOWEngine",
+            isLoaded = function() return true end,
+            allowSeparateIcons = function()
+                return type(WOWEngineDB) == "table" and WOWEngineDB.allowSeparateStandaloneMinimapIcons == true
+            end,
+            refreshHostButton = function()
+                if mm and mm.UpdatePosition then mm.UpdatePosition() end
+            end,
+        })
     end
 end
 
