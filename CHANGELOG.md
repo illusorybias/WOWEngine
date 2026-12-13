@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.61.8 (2026-12-13 — ERR-063 Zephras Isle & Riverglades Trainer/Vendor Alerts, uiMapID 2521/2548 & Forever Trainer API Fix)
+
+- **Fixed Zephras Isle (`uiMapID 2521`) & Riverglades (`uiMapID 2548`) Proximity Alerts & Map Pins (`ERR-063` — `MapPins.lua`, `WaveTracker.lua`, `VendorRecipeAlert.lua`)**:
+  - Wired verified WoW: Forever (`1.60.1`) custom-zone `uiMapID`s **`2521` (`Zephras Isle` + all 26 verified subzones including `Shen'dar Village` & `Nightclaw Cavern`)** and **`2548` (`Riverglades`)** across `MapPins.lua`, `WaveTracker.lua`, and `VendorRecipeAlert.lua` (replacing `nil` mapIDs that blocked range scans, World/Minimap pins, and waypoints).
+  - Added automatic live custom-zone `uiMapID` learning (`WOWEngineDB.learnedZoneMapIDs`) and `uiMapID` canonicalization on `MERCHANT_SHOW` so future WoW: Forever zones auto-resolve cleanly without subzone fragmentation.
+- **Registered Verified Forever Custom-Zone Neutral Profession Trainers (`WaveTracker.lua`, `MapPins.lua`)**:
+  - Added **`WT.FOREVER_ZONE_TRAINERS`** (separate from capital progression gates) covering all **10 Neutral Shen'dar Village (`Zephras Isle`, `2521`) Apprentice Trainers** (`Nyassa Swiftdraught`, `Aedi Thriceforged`, `Nasalanna Windsinger`, `Indari Sunseam`, `Taleen Shimmerthread`, `Zerril Softbreeze`, `Naleeia Tattermend`, `Fenn Fairweather`, `Messana Crestwind`, `Mendalass Tattermend`) and **4 live-verified Neutral Riverglades (`2548`) Trainers** (`Grungle` `255891`, `Krix` `260558`, `Gorg` `256655`, `Melbin Powderfuse` `260562`).
+  - `MapPins.lua` now also auto-loads live-scanned uncataloged profession trainers from `WOWEngineDB.trainerCatalogByRealm` (strictly filtered to tracked professions, excluding class trainers).
+- **Fixed WoW: Forever `GetTrainerServiceInfo` Swapped Return Order & Added Trainable-Recipe Alerts (`MapPins.lua`)**:
+  - Fixed `MP:ScanOpenTrainer()` and `MP:AnalyzeTrainerEntry()` to handle WoW: Forever `1.60.1`'s `(name, status, iconFileDataID)` return order (normalizing cached SavedVariables rows automatically so `"available"` / `"used"` services are never discarded as icon IDs).
+  - Upgraded `MP:AnalyzeTrainerEntry()` and the `Trainer Nearby` banner/tooltips to check verified `ProfessionMatrices.TRAINER_RECIPES` against the player's current profession skill and trainer cap, alerting whenever unlearned trainable recipes are ready to learn nearby and clearing immediately on `SKILL_LINES_CHANGED` / `NEW_RECIPE_LEARNED`.
+- **Version & Parity Alignment (`WOWEngine.toc`, `Core.lua`, `README.md`)**:
+  - Bumped to **`1.61.8`** preserving byte-identical 5/5 parity with **`Snuggies v1.0.11`** and **`ForeverWaves v1.0.2`**.
+
 ## 1.61.7 (2026-12-12 — ERR-062 Yonada / Pattern: Azure Silk Cloak Vendor Fix & Limited Stock Popup Badge)
 
 - **Corrected `Pattern: Azure Silk Cloak` & `Yonada` Vendor Catalog (`ERR-062` — `VendorRecipeAlert.lua`)**:

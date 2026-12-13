@@ -79,11 +79,11 @@ MP.ZONE_MAP_IDS = {
     ["badlands"]                  = { retail = 15,  classic = 1418, isCity = false },
     ["azshara"]                   = { retail = 76,  classic = 1447, isCity = false },
     ["burning steppes"]           = { retail = 36,  classic = 1428, isCity = false },
-    ["mount hyjal"]               = { retail = 198, classic = 198,  isCity = false },
-    ["zephras isle"]              = { retail = nil, classic = nil,  isCity = false },
-    ["riverglades"]               = { retail = nil, classic = nil,  isCity = false },
-    ["shen'dar village"]          = { retail = nil, classic = nil,  isCity = false },
-    ["shen'dralas"]               = { retail = nil, classic = nil,  isCity = false },
+    ["mount hyjal"]               = { retail = 198,  classic = 198,  isCity = false },
+    ["zephras isle"]              = { retail = 2521, classic = 2521, isCity = false },
+    ["riverglades"]               = { retail = 2548, classic = 2548, isCity = false },
+    ["shen'dar village"]          = { retail = 2521, classic = 2521, isCity = false },
+    ["shen'dralas"]               = { retail = nil,  classic = nil,  isCity = false },
 }
 
 local MINIMAP_RADIUS_OUTDOOR = { [0] = 300, [1] = 240, [2] = 180, [3] = 120, [4] = 80, [5] = 50 }
@@ -293,6 +293,34 @@ local ZONE_NAME_ALIASES = {
     ["the hinterlands"]           = "hinterlands",
     ["northern barrens"]          = "the barrens",
     ["barrens"]                   = "the barrens",
+    -- WoW: Forever 1.60.1 Zephras Isle (uiMapID 2521) verified subzones (ERR-063)
+    ["bandit hideout"]            = "zephras isle",
+    ["east pylon watchtower"]     = "zephras isle",
+    ["fairweather stables"]       = "zephras isle",
+    ["falaath village"]           = "zephras isle",
+    ["gustberry lowlands"]        = "zephras isle",
+    ["nightclaw cavern"]          = "zephras isle",
+    ["overlook standing stones"]  = "zephras isle",
+    ["rise of spirits"]           = "zephras isle",
+    ["rohashi spires"]            = "zephras isle",
+    ["ruins of ban'aethal"]       = "zephras isle",
+    ["sanctum of storms"]         = "zephras isle",
+    ["shadowgale forest"]         = "zephras isle",
+    ["shen'dar highlands"]        = "zephras isle",
+    ["shen'dar village"]          = "zephras isle",
+    ["shriekling den"]            = "zephras isle",
+    ["shrine of akir"]            = "zephras isle",
+    ["skywall"]                   = "zephras isle",
+    ["thendal cave"]              = "zephras isle",
+    ["thendal grove"]             = "zephras isle",
+    ["thendal standing stones"]   = "zephras isle",
+    ["thendal village"]           = "zephras isle",
+    ["valanaar"]                  = "zephras isle",
+    ["valanaar skydocks"]         = "zephras isle",
+    ["west pylon watchtower"]     = "zephras isle",
+    ["windfield orchard"]         = "zephras isle",
+    ["windsong lake"]             = "zephras isle",
+    ["windsong standing stones"]  = "zephras isle",
 }
 
 local function CanonicalZoneName(zoneName)
@@ -362,9 +390,16 @@ function MP:ResolveZoneMapIDs(zoneName, explicitMapID)
         end
     end
     if meta then
-        -- Prioritize WoW: Forever 1.60.1 mapIDs (e.g. Orgrimmar 1454)
+        -- Prioritize WoW: Forever 1.60.1 mapIDs (e.g. Orgrimmar 1454, Zephras Isle 2521, Riverglades 2548)
         addCand(meta.classic)
         addCand(meta.retail)
+    end
+    -- Also include any dynamically learned custom-zone uiMapID captured during live play (ERR-063)
+    if zCanon ~= "" and type(WOWEngineDB) == "table" and type(WOWEngineDB.learnedZoneMapIDs) == "table" then
+        addCand(WOWEngineDB.learnedZoneMapIDs[zCanon])
+    end
+    if zLow ~= "" and resolvedMapIDCache[zLow] then
+        addCand(resolvedMapIDCache[zLow])
     end
 
     if C_Map and type(C_Map.GetMapInfo) == "function" then
@@ -433,6 +468,21 @@ function MP:GetPlayerMapContext()
     if not zoneName and type(GetZoneText) == "function" then
         local okZ, z = pcall(GetZoneText)
         if okZ and type(z) == "string" and z ~= "" then zoneName = z end
+    end
+    -- Auto-learn live custom-zone uiMapIDs into SavedVariables so new Forever zones resolve on future logins (ERR-063)
+    if mapID and type(zoneName) == "string" and zoneName ~= "" then
+        local zCanon = CanonicalZoneName(zoneName)
+        if zCanon ~= "" then
+            resolvedMapIDCache[SafeTrimLower(zoneName)] = mapID
+            if type(WOWEngineDB) == "table" then
+                if type(WOWEngineDB.learnedZoneMapIDs) ~= "table" then
+                    WOWEngineDB.learnedZoneMapIDs = {}
+                end
+                if WOWEngineDB.learnedZoneMapIDs[zCanon] ~= mapID then
+                    WOWEngineDB.learnedZoneMapIDs[zCanon] = mapID
+                end
+            end
+        end
     end
     return mapID, px, py, zoneName, pxNorm, pyNorm
 end
@@ -644,6 +694,7 @@ function MP:BuildEntries()
                     zone = tostring(vData.zone),
                     subzone = vData.subzone and tostring(vData.subzone) or nil,
                     faction = tostring(vData.faction or "Neutral"),
+                    mapID = tonumber(vData.mapID),
                     x = tonumber(vData.x),
                     y = tonumber(vData.y),
                     recipes = recCopy,
@@ -790,14 +841,138 @@ function MP:BuildEntries()
         end
 
         local trainerDB = GetTrainerCatalogDB()
+        local seenTrainerKey = {}
+        local seenTrainerNpcID = {}
+        local seenTrainerNameZone = {}
+
+        -- 3b. Merge WoW: Forever custom-zone Neutral profession trainers (Zephras Isle / Riverglades, ERR-063)
+        if type(WT.FOREVER_ZONE_TRAINERS) == "table" then
+            for _, t in ipairs(WT.FOREVER_ZONE_TRAINERS) do
+                if type(t) == "table" and t.npc and t.zone and tonumber(t.x) and tonumber(t.y) and t.profession then
+                    local gKey = string.format("trainer:%s::%s::%.1f::%.1f",
+                        SafeTrimLower(t.npc), SafeTrimLower(t.zone), tonumber(t.x), tonumber(t.y))
+                    local grp = trainerGroups[gKey]
+                    if not grp then
+                        grp = {
+                            key = gKey,
+                            kind = "trainer",
+                            npcID = tonumber(t.npcID),
+                            name = tostring(t.npc),
+                            zone = tostring(t.zone),
+                            subzone = t.subzone and tostring(t.subzone) or nil,
+                            faction = tostring(t.faction or "Neutral"),
+                            mapID = tonumber(t.mapID),
+                            x = tonumber(t.x),
+                            y = tonumber(t.y),
+                            tiers = {},
+                            professions = {},
+                            catalog = true,
+                            sighted = false,
+                        }
+                        trainerGroups[gKey] = grp
+                        table.insert(trainerOrder, grp)
+                    end
+                    grp.professions[t.profession] = true
+                    table.insert(grp.tiers, {
+                        profession = t.profession,
+                        tier = tostring(t.tier or "Apprentice"),
+                        minSkill = tonumber(t.minSkill) or 0,
+                        maxSkill = tonumber(t.maxSkill) or 75,
+                    })
+                end
+            end
+        end
+
         for _, grp in ipairs(trainerOrder) do
             local saved = trainerDB[grp.key] or trainerDB[SafeTrimLower(grp.name)]
             if type(saved) == "table" then
                 grp.sighted = true
                 grp.lastSeen = tonumber(saved.lastSeen)
                 grp.npcID = grp.npcID or tonumber(saved.npcID)
+                if not grp.mapID and tonumber(saved.mapID) then
+                    grp.mapID = tonumber(saved.mapID)
+                end
             end
+            seenTrainerKey[grp.key] = true
+            if grp.npcID then seenTrainerNpcID[grp.npcID] = true end
+            seenTrainerNameZone[SafeTrimLower(grp.name) .. "::" .. CanonicalZoneName(grp.zone)] = true
             registerEntry(grp)
+        end
+
+        -- 3c. Also register live-scanned uncataloged profession trainers from SavedVariables (ERR-063)
+        -- Strictly filtered to NPCs whose scanned services belong to a tracked profession (excludes class trainers).
+        if type(trainerDB) == "table" then
+            for tKey, sData in pairs(trainerDB) do
+                if type(sData) == "table" and type(sData.name) == "string" and sData.name ~= ""
+                    and type(sData.zone) == "string" and sData.zone ~= ""
+                    and tonumber(sData.x) and tonumber(sData.y)
+                    and type(sData.services) == "table" and #sData.services > 0 then
+                    local nid = tonumber(sData.npcID)
+                    local nzKey = SafeTrimLower(sData.name) .. "::" .. CanonicalZoneName(sData.zone)
+                    if not seenTrainerKey[tKey] and not (nid and seenTrainerNpcID[nid]) and not seenTrainerNameZone[nzKey] then
+                        local profSet = {}
+                        local maxReqByProf = {}
+                        for _, svc in ipairs(sData.services) do
+                            if type(svc) == "table" then
+                                local cProf = CanonicalizeProfName(svc.prof)
+                                if not cProf and type(svc.name) == "string" then
+                                    local lowSvc = SafeTrimLower(svc.name)
+                                    if string.find(lowSvc, "cook", 1, true) then cProf = "Cooking"
+                                    elseif string.find(lowSvc, "fishing", 1, true) then cProf = "Fishing"
+                                    elseif string.find(lowSvc, "first aid", 1, true) then cProf = "First Aid"
+                                    else cProf = CanonicalizeProfName(svc.name) end
+                                end
+                                if cProf and CANON_PROFS_MAP[SafeTrimLower(cProf)] then
+                                    profSet[cProf] = true
+                                    local rsk = tonumber(svc.reqSkill) or 0
+                                    if rsk > (maxReqByProf[cProf] or 0) then
+                                        maxReqByProf[cProf] = rsk
+                                    end
+                                end
+                            end
+                        end
+                        if next(profSet) ~= nil then
+                            local liveKey = (type(tKey) == "string" and string.sub(tKey, 1, 8) == "trainer:")
+                                and tKey
+                                or string.format("trainer:%s::%s::%.1f::%.1f",
+                                    SafeTrimLower(sData.name), SafeTrimLower(sData.zone), tonumber(sData.x), tonumber(sData.y))
+                            if not byKey[liveKey] then
+                                local tiersList = {}
+                                for pName in pairs(profSet) do
+                                    local mx = maxReqByProf[pName] or 75
+                                    local capMax = (mx >= 200) and 300 or ((mx >= 125) and 225 or ((mx >= 50) and 150 or 75))
+                                    local tierName = (capMax >= 300) and "Artisan" or ((capMax >= 225) and "Expert" or ((capMax >= 150) and "Journeyman" or "Apprentice"))
+                                    table.insert(tiersList, {
+                                        profession = pName,
+                                        tier = tierName,
+                                        minSkill = 0,
+                                        maxSkill = capMax,
+                                    })
+                                end
+                                seenTrainerKey[liveKey] = true
+                                if nid then seenTrainerNpcID[nid] = true end
+                                seenTrainerNameZone[nzKey] = true
+                                registerEntry({
+                                    key = liveKey,
+                                    kind = "trainer",
+                                    npcID = nid,
+                                    name = tostring(sData.name),
+                                    zone = tostring(sData.zone),
+                                    faction = "Neutral",
+                                    mapID = tonumber(sData.mapID),
+                                    x = tonumber(sData.x),
+                                    y = tonumber(sData.y),
+                                    tiers = tiersList,
+                                    professions = profSet,
+                                    catalog = false,
+                                    sighted = true,
+                                    lastSeen = tonumber(sData.lastSeen),
+                                })
+                            end
+                        end
+                    end
+                end
+            end
         end
     end
 
@@ -1073,6 +1248,7 @@ function MP:AnalyzeTrainerEntry(entry, opts)
         analyzedAt = SafeTime(),
         source = (type(opts) == "table" and opts.source) or "analysis",
         trainableTiers = {},
+        trainableRecipes = {},
         upcomingTiers = {},
         maxedTiers = {},
         otherTiers = {},
@@ -1171,23 +1347,76 @@ function MP:AnalyzeTrainerEntry(entry, opts)
     end
 
     local VRA = NS and NS.VendorRecipeAlert
+    local VALID_TRAINER_CAT = { available = true, unavailable = true, used = true, header = true }
+    local seenAvailNames = {}
     for _, svc in ipairs(serviceList) do
         if type(svc) == "table" and type(svc.name) == "string" and svc.name ~= "" then
-            local alreadyKnown = (svc.status == "used")
-            if not alreadyKnown and VRA and type(VRA.GetCharRecipeStatus) == "function" then
-                local okK, st = pcall(VRA.GetCharRecipeStatus, VRA, playerName, svc.name, svc.spellID, svc.itemID, svc.prof)
-                if okK and st == "known" then alreadyKnown = true end
+            -- ERR-063: Normalize cached WoW: Forever 1.60.1 rows where GetTrainerServiceInfo returned (name, status, icon)
+            local effStatus = svc.status
+            if not VALID_TRAINER_CAT[effStatus] and VALID_TRAINER_CAT[svc.subText] then
+                effStatus = svc.subText
             end
-            if not alreadyKnown then
-                local locLabel = nil
-                if C and type(C.GetOwnedItemLocation) == "function" then
-                    local okL, _, _, loc = pcall(C.GetOwnedItemLocation, playerName, svc.itemID, svc.name)
-                    if okL and type(loc) == "string" and loc ~= "" then locLabel = loc end
+            if effStatus ~= "header" then
+                local svcProf = CanonicalizeProfName(svc.prof)
+                local svcReq = tonumber(svc.reqSkill)
+                local playerSkillForSvc = svcProf and tonumber(playerProfs[svcProf]) or nil
+                local meetsProfSkill = (not svcProf) or (playerSkillForSvc ~= nil and (not svcReq or playerSkillForSvc >= svcReq))
+                local alreadyKnown = (effStatus == "used")
+                if not alreadyKnown and VRA and type(VRA.GetCharRecipeStatus) == "function" then
+                    local okK, st = pcall(VRA.GetCharRecipeStatus, VRA, playerName, svc.name, svc.spellID, svc.itemID, svcProf or svc.prof)
+                    if okK and st == "known" then alreadyKnown = true end
                 end
-                if locLabel then
-                    table.insert(result.ownedBooks, { name = svc.name, locLabel = locLabel, reqSkill = svc.reqSkill, prof = svc.prof })
-                elseif svc.status == "available" or svc.status == nil then
-                    table.insert(result.availableServices, svc)
+                if not alreadyKnown and meetsProfSkill then
+                    local locLabel = nil
+                    if C and type(C.GetOwnedItemLocation) == "function" then
+                        local okL, _, _, loc = pcall(C.GetOwnedItemLocation, playerName, svc.itemID, svc.name)
+                        if okL and type(loc) == "string" and loc ~= "" then locLabel = loc end
+                    end
+                    if locLabel then
+                        table.insert(result.ownedBooks, { name = svc.name, locLabel = locLabel, reqSkill = svcReq, prof = svcProf or svc.prof })
+                    elseif effStatus == "available" or (effStatus == nil and playerSkillForSvc ~= nil) then
+                        local lowN = SafeTrimLower(svc.name)
+                        if not seenAvailNames[lowN] then
+                            seenAvailNames[lowN] = true
+                            table.insert(result.availableServices, svc)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- ERR-063: Also check verified ProfessionMatrices.TRAINER_RECIPES for trainable recipes at this trainer's skill tier
+    -- so walking past a profession trainer (e.g. Shen'dar Village on Zephras Isle) alerts when you have unlearned recipes ready to train!
+    local PM = NS and NS.ProfessionMatrices
+    if type(PM) == "table" and type(PM.TRAINER_RECIPES) == "table" and VRA and type(VRA.GetCharRecipeStatus) == "function" then
+        local maxSkillByProf = {}
+        if type(entry.tiers) == "table" then
+            for _, t in ipairs(entry.tiers) do
+                if type(t) == "table" and t.profession then
+                    local cProf = CanonicalizeProfName(t.profession) or t.profession
+                    local mx = tonumber(t.maxSkill) or 75
+                    if mx > (maxSkillByProf[cProf] or 0) then
+                        maxSkillByProf[cProf] = mx
+                    end
+                end
+            end
+        end
+        for _, rec in ipairs(PM.TRAINER_RECIPES) do
+            if type(rec) == "table" and type(rec.name) == "string" and rec.prof then
+                local cProf = CanonicalizeProfName(rec.prof) or rec.prof
+                local trainerCap = maxSkillByProf[cProf]
+                local curSk = tonumber(playerProfs[cProf])
+                local reqSk = tonumber(rec.reqSkill) or 1
+                if trainerCap and curSk and curSk >= reqSk and reqSk <= trainerCap then
+                    local lowN = SafeTrimLower(rec.name)
+                    if not seenAvailNames[lowN] then
+                        local okSt, st = pcall(VRA.GetCharRecipeStatus, VRA, playerName, rec)
+                        if okSt and st == "unknown" then
+                            seenAvailNames[lowN] = true
+                            table.insert(result.trainableRecipes, rec)
+                        end
+                    end
                 end
             end
         end
@@ -1196,9 +1425,10 @@ function MP:AnalyzeTrainerEntry(entry, opts)
     if result.overrideIgnored then
         result.status = "catalog"
         result.summary = "Ignored via local override"
-    elseif #result.availableServices > 0 then
+    elseif #result.availableServices > 0 or #result.trainableRecipes > 0 then
+        local totalRecs = #result.availableServices + #result.trainableRecipes
         result.status = "trainable"
-        result.summary = string.format("%d trainable skill%s available", #result.availableServices, (#result.availableServices == 1) and "" or "s")
+        result.summary = string.format("%d trainable recipe/skill%s ready", totalRecs, (totalRecs == 1) and "" or "s")
     elseif #result.trainableTiers > 0 then
         result.status = "trainable"
         result.summary = result.trainableTiers[1].note or "Training available"
@@ -1224,7 +1454,7 @@ function MP:AnalyzeTrainerEntry(entry, opts)
     MP.analysisCache[entry.key] = result
 
     if type(opts) == "table" and opts.triggerAlert and not result.overrideIgnored then
-        local actionable = (#result.availableServices > 0) or (#result.trainableTiers > 0)
+        local actionable = (#result.availableServices > 0) or (#result.trainableRecipes > 0) or (#result.trainableTiers > 0)
         if actionable then
             local cfg = MP:GetConfig()
             local now = SafeTime()
@@ -1282,26 +1512,42 @@ function MP:ScanOpenTrainer()
     end
 
     local mapID, px, py, zoneName = MP:GetPlayerMapContext()
+    local VALID_TRAINER_CAT = { available = true, unavailable = true, used = true, header = true }
     local services = {}
     for i = 1, num do
-        local okI, sName, sSubText, sCategory = pcall(GetTrainerServiceInfo, i)
-        if okI and type(sName) == "string" and sName ~= "" and sCategory ~= "header" then
-            local reqSkill = nil
-            local reqProf = nil
-            if type(GetTrainerServiceSkillReq) == "function" then
-                local okSk, skName, skRank = pcall(GetTrainerServiceSkillReq, i)
-                if okSk and type(skName) == "string" and skName ~= "" then
-                    reqProf = skName
-                    reqSkill = tonumber(skRank)
-                end
+        local okI, sName, arg2, arg3 = pcall(GetTrainerServiceInfo, i)
+        if okI and type(sName) == "string" and sName ~= "" then
+            -- ERR-063: WoW: Forever 1.60.1 (Interface 16001) returns (name, category, iconFileID),
+            -- whereas legacy Classic returns (name, subText, category). Detect status cleanly!
+            local sSubText, sCategory
+            if VALID_TRAINER_CAT[arg2] then
+                sCategory = arg2
+                sSubText = nil
+            elseif VALID_TRAINER_CAT[arg3] then
+                sSubText = type(arg2) == "string" and arg2 or nil
+                sCategory = arg3
+            else
+                sSubText = type(arg2) == "string" and arg2 or nil
+                sCategory = "available"
             end
-            table.insert(services, {
-                name = sName,
-                subText = type(sSubText) == "string" and sSubText or nil,
-                status = tostring(sCategory or "available"),
-                prof = reqProf,
-                reqSkill = reqSkill,
-            })
+            if sCategory ~= "header" then
+                local reqSkill = nil
+                local reqProf = nil
+                if type(GetTrainerServiceSkillReq) == "function" then
+                    local okSk, skName, skRank = pcall(GetTrainerServiceSkillReq, i)
+                    if okSk and type(skName) == "string" and skName ~= "" then
+                        reqProf = skName
+                        reqSkill = tonumber(skRank)
+                    end
+                end
+                table.insert(services, {
+                    name = sName,
+                    subText = sSubText,
+                    status = tostring(sCategory or "available"),
+                    prof = reqProf,
+                    reqSkill = reqSkill,
+                })
+            end
         end
     end
 
@@ -1349,6 +1595,9 @@ function MP:ScanOpenTrainer()
         end
         MP:AnalyzeTrainerEntry(matchedEntry, { source = "trainer_open", triggerAlert = false })
         MP:RefreshAllPins()
+    else
+        -- ERR-063: Rebuild entries when a brand-new custom-zone profession trainer is opened
+        MP:RebuildAndRefreshAll()
     end
 end
 
@@ -1458,9 +1707,19 @@ local function RenderTopTrainerAlert()
     local queueTag = (#MP.activeTrainerAlerts > 1) and string.format(" |cffaaaaaa(1/%d)|r", #MP.activeTrainerAlerts) or ""
     f.title:SetText(string.format("|cff00aeffTrainer Nearby:|r |cffffd100%s|r%s", tostring(entry.name or "Trainer"), queueTag))
     local lines = {}
-    if type(analysis.availableServices) == "table" and #analysis.availableServices > 0 then
-        table.insert(lines, string.format("|cff00ff00%d trainable skill(s) ready|r at %s (%.1f, %.1f)",
-            #analysis.availableServices, tostring(entry.zone or ""), tonumber(entry.x) or 0, tonumber(entry.y) or 0))
+    local availCount = (type(analysis.availableServices) == "table" and #analysis.availableServices or 0)
+        + (type(analysis.trainableRecipes) == "table" and #analysis.trainableRecipes or 0)
+    if availCount > 0 then
+        local sampleNames = {}
+        for _, svc in ipairs(analysis.availableServices or {}) do
+            if #sampleNames < 2 and svc.name then table.insert(sampleNames, tostring(svc.name)) end
+        end
+        for _, rec in ipairs(analysis.trainableRecipes or {}) do
+            if #sampleNames < 2 and rec.name then table.insert(sampleNames, tostring(rec.name)) end
+        end
+        local sampleSuffix = (#sampleNames > 0) and (": " .. table.concat(sampleNames, ", ") .. ((availCount > #sampleNames) and "..." or "")) or ""
+        table.insert(lines, string.format("|cff00ff00%d trainable recipe/skill(s) ready|r at %s (%.1f, %.1f)%s",
+            availCount, tostring(entry.zone or ""), tonumber(entry.x) or 0, tonumber(entry.y) or 0, sampleSuffix))
     end
     if type(analysis.trainableTiers) == "table" then
         for i = 1, math.min(2, #analysis.trainableTiers) do
@@ -1755,6 +2014,17 @@ local function PopulatePinTooltip(pinBtn, entry)
             end
             if #(analysis.availableServices or {}) > 0 then
                 GameTooltip:AddLine(string.format("  |cffffd100Live Trainer Scan:|r %d trainable spell(s) available", #analysis.availableServices), 1, 0.9, 0.4)
+            end
+            if #(analysis.trainableRecipes or {}) > 0 then
+                local shownTR = 0
+                for _, tr in ipairs(analysis.trainableRecipes) do
+                    if shownTR >= 5 then
+                        GameTooltip:AddLine(string.format("  ...and %d more trainable recipes", #analysis.trainableRecipes - shownTR), 0.75, 0.75, 0.75)
+                        break
+                    end
+                    shownTR = shownTR + 1
+                    GameTooltip:AddLine(string.format("  |cffffd100[Trainable]|r %s (Req %s %d)", tostring(tr.name), tostring(tr.prof or ""), tonumber(tr.reqSkill) or 1), 1.0, 0.94, 0.70)
+                end
             end
             if #(analysis.ownedBooks or {}) > 0 then
                 for _, bk in ipairs(analysis.ownedBooks) do
@@ -2362,6 +2632,7 @@ function MP:SchedulePinRefresh(invalidateCache)
         pinRefreshInvalidate = false
         if doInv then
             MP.analysisCache = {}
+            MP._lastRangeScanPos = nil
         end
         pcall(MP.RunMinimapRangeScan, MP, false)
         pcall(MP.RefreshAllPins, MP)
@@ -2814,10 +3085,14 @@ function MP:Init()
             MP:ScanOpenTrainer()
         elseif event == "MERCHANT_SHOW" then
             MP:RebuildAndRefreshAll()
-        elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED"
-            or event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" or event == "PLAYER_LEVEL_UP" then
+        elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" then
             local cfg = MP:GetConfig()
             if cfg.showWorldPins or cfg.showMinimapPins or (MP.controlFrame and MP.controlFrame:IsShown()) then
+                MP:SchedulePinRefresh(true)
+            end
+        elseif event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" or event == "PLAYER_LEVEL_UP" then
+            local cfg = MP:GetConfig()
+            if cfg.showWorldPins or cfg.showMinimapPins or cfg.minimapRangeAnalysis or (MP.controlFrame and MP.controlFrame:IsShown()) then
                 MP:SchedulePinRefresh(true)
             end
         end

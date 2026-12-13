@@ -451,9 +451,9 @@ local ZONE_MAP_IDS = {
     ["Western Plaguelands"]  = { classic = 1422, retail = 22 },
     ["Blasted Lands"]        = { classic = 1419, retail = 17 },
     ["Mount Hyjal"]          = { classic = 198,  retail = 198 },
-    ["Zephras Isle"]         = { classic = nil,  retail = nil },
-    ["Riverglades"]          = { classic = nil,  retail = nil },
-    ["Shen'dar Village"]     = { classic = nil,  retail = nil },
+    ["Zephras Isle"]         = { classic = 2521, retail = 2521 },
+    ["Riverglades"]          = { classic = 2548, retail = 2548 },
+    ["Shen'dar Village"]     = { classic = 2521, retail = 2521 },
 }
 
 local TIER_ORDER = { Apprentice = 1, Journeyman = 2, Expert = 3, Artisan = 4, ["Forever Hub"] = 5 }
@@ -667,6 +667,30 @@ WT.FOREVER_HUB_PINS = {
     { faction = "Neutral",  profession = "Reputation",       tier = "Forever Hub", npc = "Lokhtos Darkbargainer", zone = "Blackrock Depths",   subzone = "The Grim Guzzler (Thorium Brotherhood)", x = 35.0, y = 84.0 },
     { faction = "Horde",    profession = "Merchant's Favor", tier = "Forever Hub", npc = "Apothecary Durelle",    zone = "The Barrens",        subzone = "Durotar Supply and Logistics",           x = 49.8, y = 29.5 },
     { faction = "Alliance", profession = "Merchant's Favor", tier = "Forever Hub", npc = "Nina Surefire",         zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority",             x = 10.8, y = 72.5 },
+}
+
+-- WoW: Forever (1.60.1 / Interface 16001) Custom-Zone Neutral Profession Trainers (ERR-063)
+-- Kept separate from capital progression WT.TRAINER_PINS so city progression-gate waypoints stay untouched
+-- while proximity/minimap/World Map alerts fire cleanly on Zephras Isle (uiMapID 2521) & Riverglades (uiMapID 2548).
+WT.FOREVER_ZONE_TRAINERS = {
+    -- Zephras Isle — Shen'dar Village (uiMapID 2521, Neutral / Both Factions; unverified npcIDs strictly nil)
+    { faction = "Neutral", profession = "Alchemy",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Nyassa Swiftdraught",  npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.7, y = 43.4 },
+    { faction = "Neutral", profession = "Blacksmithing",  tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Aedi Thriceforged",    npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.9, y = 44.4 },
+    { faction = "Neutral", profession = "Enchanting",     tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Nasalanna Windsinger", npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.3, y = 43.2 },
+    { faction = "Neutral", profession = "Leatherworking", tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Indari Sunseam",       npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.7, y = 44.5 },
+    { faction = "Neutral", profession = "Tailoring",      tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Taleen Shimmerthread", npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.9, y = 44.2 },
+    { faction = "Neutral", profession = "Cooking",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Zerril Softbreeze",    npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.9, y = 43.8 },
+    { faction = "Neutral", profession = "First Aid",      tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Naleeia Tattermend",   npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.2, y = 44.0 },
+    { faction = "Neutral", profession = "Fishing",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Fenn Fairweather",     npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.5, y = 44.8 },
+    { faction = "Neutral", profession = "Mining",         tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Messana Crestwind",    npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.8, y = 44.3 },
+    { faction = "Neutral", profession = "Skinning",       tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Mendalass Tattermend", npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.6, y = 44.5 },
+    -- Riverglades (uiMapID 2548, Neutral / Both Factions; npcIDs & coords verified from live Forever client captures)
+    { faction = "Neutral", profession = "Mining",         tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Grungle",              npcID = 255891, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 77.7, y = 51.9 },
+    { faction = "Neutral", profession = "Fishing",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Krix",                 npcID = 260558, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 79.3, y = 54.7 },
+    { faction = "Neutral", profession = "Fishing",        tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Krix",                 npcID = 260558, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 79.3, y = 54.7 },
+    { faction = "Neutral", profession = "Cooking",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Gorg",                 npcID = 256655, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 58.6, y = 44.7 },
+    { faction = "Neutral", profession = "Cooking",        tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Gorg",                 npcID = 256655, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 58.6, y = 44.7 },
+    { faction = "Neutral", profession = "Engineering",    tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Melbin Powderfuse",    npcID = 260562, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 77.8, y = 50.9 },
 }
 
 local function ResolveTrainerMapID(zoneName)
@@ -886,6 +910,55 @@ function WT:BuildTrainerPinList(query)
                     tierMatches = tierMatches,
                     skillRank = skillRank,
                 })
+            end
+        end
+    end
+
+    -- Include WoW: Forever custom-zone trainers when viewing "all", matching query, or standing in that zone (ERR-063)
+    if type(WT.FOREVER_ZONE_TRAINERS) == "table" then
+        for _, zt in ipairs(WT.FOREVER_ZONE_TRAINERS) do
+            if type(zt) == "table" and (zt.faction == "Neutral" or zt.faction == faction) then
+                local mapID = tonumber(zt.mapID) or ResolveTrainerMapID(zt.zone)
+                local sameZone = (pMapID ~= nil and mapID ~= nil and pMapID == mapID)
+                local hay = string.lower(table.concat({
+                    tostring(zt.profession or ""),
+                    tostring(zt.npc or ""),
+                    tostring(zt.zone or ""),
+                    tostring(zt.subzone or ""),
+                }, " "))
+                local profMatched = wantedProfs[zt.profession] == true
+                local includeZT = (q == "all")
+                    or (q ~= "" and string.find(hay, q, 1, true) ~= nil)
+                    or (sameZone and profMatched)
+                if includeZT then
+                    local skillRank = allKnown[zt.profession] or 0
+                    local dist = nil
+                    if sameZone and px and py and zt.x and zt.y then
+                        local dx = zt.x - px
+                        local dy = zt.y - py
+                        dist = math.sqrt(dx * dx + dy * dy)
+                    end
+                    local meta = GetTierMetaForProf(zt.profession, zt.tier)
+                    local minSk = (meta and meta.minSkill) or zt.minSkill or 0
+                    local maxSk = (meta and meta.maxSkill) or zt.maxSkill or 300
+                    local tierMatches = (skillRank >= (minSk == 1 and 0 or minSk) and skillRank < maxSk)
+                    table.insert(results, {
+                        profession = zt.profession,
+                        tier = zt.tier,
+                        minSkill = minSk,
+                        maxSkill = maxSk,
+                        npc = zt.npc,
+                        zone = zt.zone,
+                        subzone = zt.subzone,
+                        x = zt.x,
+                        y = zt.y,
+                        mapID = mapID,
+                        sameZone = sameZone,
+                        dist = dist,
+                        tierMatches = tierMatches,
+                        skillRank = skillRank,
+                    })
+                end
             end
         end
     end

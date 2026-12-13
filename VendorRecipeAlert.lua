@@ -933,9 +933,12 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 13521, spellID = 17637, reqSkill = 300, prof = "Alchemy", name = "Recipe: Flask of Supreme Power", bop = false, currency = "50 Tarnished Undermine Real" },
             },
         },
-        -- WoW: Forever 1.60.1 Custom Zone Recipe Vendor — Nightclaw Druids (Zephras Isle; Riverglades NPCs Friz Frazzlespark 255897 at 77.0, 52.8 & Dorb 263230 held pending live recipe stock confirmation)
+        -- WoW: Forever 1.60.1 Custom Zone Recipe Vendor — Nightclaw Druids (Zephras Isle uiMapID 2521;
+        -- Zephras supply NPCs Antelariaa Cloudgaze 252390 at 63.0, 77.8, Belandiel Farflight 254360 at 44.8, 45.0,
+        -- Veena Vericloud 254358 at 44.7, 45.4, Iallion Featherfall at 59.0, 75.6 & Riverglades NPCs Friz Frazzlespark
+        -- 255897 at 77.0, 52.8 & Dorb 263230 held pending live MERCHANT_SHOW recipe stock confirmation — auto-captured on visit)
         [254151] = {
-            npcID = 254151, name = "Vayn Moongaze", zone = "Zephras Isle", subzone = "Nightclaw Cavern", isMajorCity = false, x = 63.8, y = 36.0,
+            npcID = 254151, name = "Vayn Moongaze", zone = "Zephras Isle", subzone = "Nightclaw Cavern", mapID = 2521, isMajorCity = false, x = 63.8, y = 36.0,
             locationNote = "Inside Nightclaw Cavern (Shadowgale Forest)", repNote = "Nightclaw Druids Reputation Hub (Nightclaw Cavern, Zephras Isle)", isFavorHub = true,
             recipes = {
                 { itemID = 276961, spellID = 1301454, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Belt", bop = true },
@@ -3849,6 +3852,12 @@ function VRA:ScanOpenMerchant()
         if type(rz) == "string" and rz ~= "" then
             liveZone = rz
         end
+    end
+    -- ERR-063: Canonicalize WoW: Forever custom-zone uiMapIDs so subzone strings never fragment sightings
+    if liveMapID == 2521 then
+        liveZone = "Zephras Isle"
+    elseif liveMapID == 2548 then
+        liveZone = "Riverglades"
     end
     local catMatch = (npcID and VRA.VENDOR_RECIPES[npcID]) or nil
     local vendorName = (UnitName and UnitExists and UnitExists(unit) and C.SafeStr(UnitName(unit)))
