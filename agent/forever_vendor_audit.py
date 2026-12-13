@@ -1046,13 +1046,34 @@ def run_audit(
         })
 
     # ------------------------------------------------------------
-    # GATE 6: Zero Classic Bleed & Zero Placeholders (file-wide)
+    # GATE 6: Zero Classic Bleed, Seasonal Event Tags & Zero Placeholders (file-wide)
     # ------------------------------------------------------------
+    SEASONAL_EVENT_ITEM_IDS: Dict[int, str] = {
+        # Feast of Winter Veil (Mid-Dec - Jan 2)
+        17200: "Feast of Winter Veil",
+        17201: "Feast of Winter Veil",
+        17706: "Feast of Winter Veil",
+        17707: "Feast of Winter Veil",
+        17709: "Feast of Winter Veil",
+        17710: "Feast of Winter Veil",
+        17720: "Feast of Winter Veil",
+        17722: "Feast of Winter Veil",
+        17724: "Feast of Winter Veil",
+        17725: "Feast of Winter Veil",
+        # Lunar Festival (Jan - Feb)
+        **{iid: "Lunar Festival" for iid in range(21722, 21744)},
+        # Pilgrim's Bounty (Nov)
+        **{iid: "Pilgrim's Bounty" for iid in list(range(44858, 44863)) + list(range(46803, 46810))},
+        # Midsummer Fire Festival (Jun - Jul)
+        23326: "Midsummer Fire Festival",
+        34410: "Midsummer Fire Festival",
+    }
     scan_files = [
         "VendorRecipeAlert.lua",
         "FavorCatalogData.lua",
         "MapPins.lua",
         "WaveTracker.lua",
+        "ForeverSyncedRecipes.lua",
     ]
     bleed_patterns = [
         ("CLASSIC_BLEED_PROF", re.compile(r"\b(jewelcrafting|inscription)\b", re.I), "Non-Forever profession reference"),
@@ -1070,6 +1091,17 @@ def run_audit(
                     err("gate6_bleed_placeholders", code, f"{fname}:{lineno}", f"{desc}: `{line.strip()[:120]}`", fname, lineno)
             if fname == "VendorRecipeAlert.lua" and re.search(r"\bx\s*=\s*50\.0\s*,\s*y\s*=\s*50\.0\b", line):
                 err("gate6_bleed_placeholders", "PLACEHOLDER_COORDS", f"{fname}:{lineno}", f"Placeholder 50.0, 50.0 coordinates: `{line.strip()[:120]}`", fname, lineno)
+            if fname in ("VendorRecipeAlert.lua", "ForeverSyncedRecipes.lua") and not line.lstrip().startswith("--"):
+                # Permanent TBC/WotLK/Retail spellID bleed guard (1.x < 30000; Forever custom >= 1000000)
+                for m_sp in re.finditer(r"\bspellID\s*=\s*(\d+)", line):
+                    sid = int(m_sp.group(1))
+                    if 30000 <= sid <= 999999:
+                        err("gate6_bleed_placeholders", "TBC_WOTLK_SPELL_BLEED", f"{fname}:{lineno}", f"Non-Forever expansion spellID={sid} in `{line.strip()[:120]}`", fname, lineno)
+                # Permanent seasonal/holiday recipe tagging guard (must carry event = "<Event Name>")
+                for m_id in re.finditer(r"\b(?:itemID|id)\s*=\s*(\d+)", line):
+                    iid = int(m_id.group(1))
+                    if iid in SEASONAL_EVENT_ITEM_IDS and not re.search(r'\bevent\s*=\s*"[^"]+"', line):
+                        err("gate6_bleed_placeholders", "UNTAGGED_EVENT_RECIPE", f"{fname}:{lineno}", f"Seasonal recipe itemID={iid} ({SEASONAL_EVENT_ITEM_IDS[iid]}) missing required `event = \"...\"` tag", fname, lineno)
 
     # Check WaveTracker.FOREVER_HUB_PINS doesn't leak purged non-vendor NPCs (Raan Wildwind / Nina Lightbrew)
     wt_path = repo_root / "WaveTracker.lua"

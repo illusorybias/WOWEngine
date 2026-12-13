@@ -1029,6 +1029,10 @@ local function IsLimitedSupplyAllowed()
     return (type(WOWEngineDB) == "table" and WOWEngineDB.showLimitedSupplyVendors == true)
 end
 
+local function IsEventRecipesAllowed()
+    return (type(WOWEngineDB) == "table" and WOWEngineDB.showEventRecipes == true)
+end
+
 -- Visual pin visibility check: ONLY controlled by user toggles (NEVER hides unvisited/unsighted entries!)
 function MP:IsEntryVisibleByToggles(entry)
     if not MP:IsEntryEligibleForFaction(entry) then return false end
@@ -1109,6 +1113,9 @@ function MP:AnalyzeVendorEntry(entry, opts)
             spellID = tonumber(rawRec.spellID),
             prof = effectiveProf,
             reqSkill = effectiveReqSkill,
+            event = rawRec.event,
+            eventNote = rawRec.eventNote,
+            limitedStock = rawRec.limitedStock == true or nil,
         }
 
         local hasProf = (not rec.prof) or (playerProfs[rec.prof] ~= nil)
@@ -1221,11 +1228,17 @@ function MP:AnalyzeVendorEntry(entry, opts)
             if cfg.minimapAlerts and not muted and (now - lastAlert) >= MP.RANGE_ALERT_COOLDOWN then
                 MP.rangeAlertCooldowns[entry.key] = now
                 if VRA and type(VRA.ShowAlert) == "function" then
+                    local allowEvents = IsEventRecipesAllowed()
                     local missingRecs = {}
                     for _, item in ipairs(result.missingToBuy) do
-                        table.insert(missingRecs, item.rec)
+                        local evBlocked = (type(item.rec) == "table" and type(item.rec.event) == "string" and item.rec.event ~= "" and not allowEvents)
+                        if not evBlocked then
+                            table.insert(missingRecs, item.rec)
+                        end
                     end
-                    pcall(VRA.ShowAlert, VRA, vendorInfo, missingRecs, opts.unit)
+                    if #missingRecs > 0 then
+                        pcall(VRA.ShowAlert, VRA, vendorInfo, missingRecs, opts.unit)
+                    end
                 end
             end
         end
@@ -1402,13 +1415,15 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                 end
             end
         end
+        local allowEvents = IsEventRecipesAllowed()
         for _, rec in ipairs(PM.TRAINER_RECIPES) do
             if type(rec) == "table" and type(rec.name) == "string" and rec.prof then
+                local evBlocked = (type(rec.event) == "string" and rec.event ~= "" and not allowEvents)
                 local cProf = CanonicalizeProfName(rec.prof) or rec.prof
                 local trainerCap = maxSkillByProf[cProf]
                 local curSk = tonumber(playerProfs[cProf])
                 local reqSk = tonumber(rec.reqSkill) or 1
-                if trainerCap and curSk and curSk >= reqSk and reqSk <= trainerCap then
+                if not evBlocked and trainerCap and curSk and curSk >= reqSk and reqSk <= trainerCap then
                     local lowN = SafeTrimLower(rec.name)
                     if not seenAvailNames[lowN] then
                         local okSt, st = pcall(VRA.GetCharRecipeStatus, VRA, playerName, rec)
@@ -1995,8 +2010,10 @@ local function PopulatePinTooltip(pinBtn, entry)
                 else
                     tag = item.hasProf and "|cffaaaaaa[Unscanned]|r" or "|cff777777[Other Prof]|r"
                 end
+                local evTag = (type(item.rec) == "table" and type(item.rec.event) == "string" and item.rec.event ~= "")
+                    and (" |cffff77ff[Event: " .. item.rec.event .. "]|r") or ""
                 local notePart = (type(item.skillNote) == "string" and item.skillNote ~= "") and (" — " .. item.skillNote) or ""
-                GameTooltip:AddLine(string.format("  %s %s%s", tag, tostring(item.rec.name or ""), notePart), cr, cg, cb)
+                GameTooltip:AddLine(string.format("  %s %s%s%s", tag, tostring(item.rec.name or ""), evTag, notePart), cr, cg, cb)
             end
         else
             GameTooltip:AddLine("Training Analysis: " .. tostring(analysis.summary or ""), 0.4, 0.82, 1.0)

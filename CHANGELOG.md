@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.61.10 (2026-12-13 — ERR-064 Spice Bread Fix, First-Class Event-Driven Recipe Badges & Permanent Seasonal Guardrails)
+
+- **Removed Non-Forever `Spice Bread` & Fixed `Elixir of Frost Power` (`ERR-064` — `ProfessionMatrices.lua`, `VendorRecipeAlert.lua`, `ForeverSyncedRecipes.lua`)**:
+  - Removed TBC-era `Spice Bread` (`spellID 37836`, not in WoW: Forever `1.60.1`) from `PM.TRAINER_RECIPES` and replaced it with verified Apprentice Cooking `1` recipe **`Charred Wolf Meat`** (`spellID 2538`).
+  - Removed erroneous **`Recipe: Elixir of Frost Power`** (`itemID 17709`) from `Super-Seller 680` (`npcID 12246`, Desolace) in `VendorRecipeAlert.lua` (bumping `VRA.CATALOG_REVISION = 25` to auto-purge stale sightings), updated `ForeverSyncedRecipes.lua` `[17709]` to `sourceType = "event"`, and updated `ProfessionMatrices.lua` with Horde (`Orgrimmar 52.6, 77.2`) + Alliance (`Ironforge 33.4, 67.2`) Smokywood Pastures parity tagged `event = "Feast of Winter Veil"`.
+  - Tagged **`Recipe: Dirge's Kickin' Chimaerok Chops`** (`21025`) with `event = "AQ Scepter Chain (Brood of Nozdormu)"` phase-gated world-event badge.
+- **First-Class Event-Driven Recipe Badges & Default-OFF Opt-In Alert Toggle (`VendorRecipeAlert.lua`, `ProfessionMatrices.lua`, `MapPins.lua`, `SettingsPanel.lua`)**:
+  - Added crisp **`[Event: <Event Name>]`** badges and **`Only available during <Event Name>`** tooltip/footer lines across Vendor Recipe Alerts, Map Pin tooltips, Trainer/Quest Matrix, and Master Matrix drill-downs.
+  - Added **`"Include Holiday / Event-Only Recipes in Alerts"`** (`WOWEngineDB.showEventRecipes`, default **`false`**) inside **Options -> AddOns -> WOWEngine -> Recipes, Vendors & Map Pins** so seasonal/holiday-only recipes never spam proximity alerts out-of-season while remaining clearly badged in Matrices Hub.
+- **Permanent Seasonal/Event & Expansion-Bleed Auditor Guardrails (`agent/forever_vendor_audit.py`, `agent/forever_drop_recipe_audit.py`)**:
+  - Added permanent Gate 6 validation enforcing `event = "..."` on all known holiday/seasonal recipe IDs (Feast of Winter Veil, Lunar Festival, Pilgrim's Bounty, Midsummer Fire Festival) and hard-banning TBC/WotLK/Retail `spellID`s (`30000..999999`) across vendor, quest, trainer, and drop tables.
+- **Version & Parity Alignment (`WOWEngine.toc`, `Modules/*/WOWEngine_*.toc`, `Core.lua`, `README.md`)**:
+  - Bumped to **`1.61.10`** preserving byte-identical 5/5 parity with **`Snuggies v1.0.12`** and **`ForeverWaves v1.0.3`**.
+
 ## 1.61.9 (2026-12-13 — Modular AddOn List Tree, Expandable + Settings Subcategories, Custom TGA Icons & Snuggies v1.0.12 / ForeverWaves v1.0.3 Parity)
 
 - **Modular AddOn List Child Sub-Addons (`Modules/WOWEngine_Snuggies/`, `Modules/WOWEngine_Waves/`, `.pkgmeta`, `Core.lua`)**:

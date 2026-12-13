@@ -23,7 +23,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 24
+VRA.CATALOG_REVISION = 25
 
 -- Quest-only recipes that must NEVER trigger vendor alerts (tracked in ProfessionMatrices.lua PM.QUEST_RECIPES instead)
 VRA.QUEST_ONLY_RECIPES = {
@@ -1040,9 +1040,9 @@ VRA.VENDORS_BY_FACTION = {
             },
         },
         [12246] = {
-            npcID = 12246, name = "Super-Seller 680", zone = "Desolace", subzone = "Gizelton Caravan", isMajorCity = false, x = 40.6, y = 79.3, prof = "Alchemy & Leatherworking",
+            npcID = 12246, name = "Super-Seller 680", zone = "Desolace", subzone = "Gizelton Caravan", isMajorCity = false, x = 40.6, y = 79.3, prof = "Leatherworking",
             recipes = {
-                { itemID = 17709, spellID = 21923, reqSkill = 190, prof = "Alchemy", name = "Recipe: Elixir of Frost Power", bop = false, repNote = "Caravan Vendor" },
+                -- ERR-064: Recipe: Elixir of Frost Power (17709) is Feast of Winter Veil event-only (not sold by Super-Seller 680)
                 { itemID = 18239, spellID = 22711, reqSkill = 175, prof = "Leatherworking", name = "Pattern: Shadowskin Gloves", bop = false, repNote = "Caravan Vendor" },
             },
         },
@@ -3053,6 +3053,8 @@ RenderTopActiveAlert = function(playSound)
     local playerProfs = GetPlayerAllProfessions()
     local lines = {}
     local hasAnyLimitedStock = false
+    local seenEventNotes = {}
+    local eventFooterLines = {}
     for _, rec in ipairs(unlearnedList) do
         local locLabel = nil
         if C and type(C.GetOwnedItemLocation) == "function" then
@@ -3062,16 +3064,25 @@ RenderTopActiveAlert = function(playSound)
         local note = VRA:FormatRecipeSkillNote(playerName, rec, playerProfs, locLabel)
         local bopBadge = (rec.bop == true) and " |cffff4444[BoP — Buy on Crafter Only!]|r" or ""
         local limBadge = (rec.limitedStock == true) and " |cffff9933[Limited Stock]|r" or ""
+        local evBadge = (type(rec.event) == "string" and rec.event ~= "") and (" |cffff77ff[Event: " .. rec.event .. "]|r") or ""
         if rec.limitedStock == true then hasAnyLimitedStock = true end
+        if type(rec.event) == "string" and rec.event ~= "" and not seenEventNotes[rec.event] then
+            seenEventNotes[rec.event] = true
+            local evMsg = rec.eventNote or ("Only available during " .. rec.event)
+            table.insert(eventFooterLines, "|cffff77ffEvent-Only:|r " .. tostring(evMsg))
+        end
         if locLabel then
-            table.insert(lines, string.format("|cff33dddd•|r %s |cff33dddd(%s)|r%s%s", tostring(rec.name), note, bopBadge, limBadge))
+            table.insert(lines, string.format("|cff33dddd•|r %s |cff33dddd(%s)|r%s%s%s", tostring(rec.name), note, bopBadge, limBadge, evBadge))
         else
             local skillPart = (note ~= "") and (" |cff00aeff[" .. note .. "]|r") or (rec.prof and (" |cff00aeff[" .. rec.prof .. "]|r") or "")
-            table.insert(lines, "|cffffd100•|r " .. tostring(rec.name) .. skillPart .. bopBadge .. limBadge)
+            table.insert(lines, "|cffffd100•|r " .. tostring(rec.name) .. skillPart .. bopBadge .. limBadge .. evBadge)
         end
     end
     if hasAnyLimitedStock then
         table.insert(lines, "|cffff9933Note:|r Limited Stock (may be bought out — check vendor stock on arrival).")
+    end
+    for _, evLine in ipairs(eventFooterLines) do
+        table.insert(lines, evLine)
     end
     f.listTxt:SetText(table.concat(lines, "\n"))
     local textH = (f.listTxt.GetStringHeight and f.listTxt:GetStringHeight()) or (#lines * 14)
@@ -3199,21 +3210,27 @@ local function IsLimitedSupplyVendorsAllowed()
     return (type(WOWEngineDB) == "table" and WOWEngineDB.showLimitedSupplyVendors == true)
 end
 
+local function IsEventRecipesAllowed()
+    return (type(WOWEngineDB) == "table" and WOWEngineDB.showEventRecipes == true)
+end
+
 function VRA:ShowAlert(vendorData, unlearnedList, unit)
     if not vendorData or not unlearnedList or #unlearnedList == 0 then return end
     if WOWEngineDB and WOWEngineDB.vendorRecipeAlertEnabled == false then return end
     if vendorData.limitedSupply == true and not IsLimitedSupplyVendorsAllowed() then return end
     if IsVendorAlertMuted(vendorData) then return end
 
-    -- ERR-022: Exclude quest-only recipes, unlearned professions, AND any recipe already known on the active character
+    -- ERR-022 / ERR-064: Exclude quest-only recipes, unlearned professions, known recipes, and out-of-season event-only recipes unless opted in
     local playerName = C.GetPlayerName and C.GetPlayerName() or "Player"
     local playerProfs = GetPlayerAllProfessions()
+    local allowEvents = IsEventRecipesAllowed()
     local filteredList = {}
     for _, rec in ipairs(unlearnedList) do
         if type(rec) == "table" and not IsQuestOnlyRecipe(rec) then
+            local eventBlocked = (type(rec.event) == "string" and rec.event ~= "" and not allowEvents)
             local canonProf = NormalizeProfName(rec.prof)
             local hasProf = (canonProf ~= nil) and ((tonumber(playerProfs[canonProf]) or 0) >= 1)
-            if hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
+            if not eventBlocked and hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
                 table.insert(filteredList, rec)
             end
         end
@@ -3256,8 +3273,9 @@ function VRA:ReconcileCatalogSightings()
         local lowNpcName = (type(sData) == "table" and string.lower(tostring(sData.name or ""))) or ""
         local nId = (type(sData) == "table" and tonumber(sData.npcID)) or tonumber(npcKey)
         local isStaleVendor = (nId == 3413 or nId == 3172 or nId == 3482 or nId == 3495 or nId == 2664 or nId == 2848 or nId == 2626 or nId == 2381 or nId == 3481
-            or nId == 3010 or nId == 12027 or nId == 263664 or nId == 256386 or nId == 256384 or nId == 7089 or nId == 3090 or nId == 3572 or nId == 5944)
+            or nId == 3010 or nId == 12027 or nId == 263664 or nId == 256386 or nId == 256384 or nId == 7089 or nId == 3090 or nId == 3572 or nId == 5944 or nId == 12246)
             or lowNpcName == "yonada"
+            or lowNpcName == "super-seller 680"
             or lowNpcName == "sovik"
             or lowNpcName == "christoph jeffcoat"
             or lowNpcName == "grimtak"
@@ -3324,7 +3342,10 @@ function VRA:ReconcileCatalogSightings()
                     local isStaleYonadaRec = (type(rec) == "table")
                         and (tonumber(rec.npcID) == 5944 or lowV == "yonada")
                         and (tonumber(rec.itemID) == 7089 or string.find(lowR, "azure silk cloak", 1, true))
-                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or isStaleGrimtakRec or isStaleTariqaRec or isStaleKilxxRec or isStaleKelseyRec or isStaleMontarrRec or isStaleZarghRec or isStaleYonadaRec or IsQuestOnlyRecipe(rec) then
+                    local isStaleFrostPowerRec = (type(rec) == "table")
+                        and (tonumber(rec.npcID) == 12246 or lowV == "super-seller 680")
+                        and (tonumber(rec.itemID) == 17709 or string.find(lowR, "elixir of frost power", 1, true))
+                    if type(rec) ~= "table" or rec.verifiedMerchant ~= true or isStaleSovikRec or isStaleChristophRec or isStaleGrimtakRec or isStaleTariqaRec or isStaleKilxxRec or isStaleKelseyRec or isStaleMontarrRec or isStaleZarghRec or isStaleYonadaRec or isStaleFrostPowerRec or IsQuestOnlyRecipe(rec) then
                         charUnk[uKey] = nil
                     end
                 end
@@ -4193,10 +4214,11 @@ local function CreateRecipeMatrixBar(parent, width, height)
                         local repPart = (type(repCur) == "string" and repCur ~= "") and (" |cffff9900[" .. repCur .. "]|r") or ""
                         local bopPart = (item.bop == true) and " |cffff4444[BoP]|r" or ""
                         local limPart = (item.limitedStock == true) and " |cffff9933[Limited Stock]|r" or ""
+                        local evPart = (type(item.event) == "string" and item.event ~= "") and (" |cffff77ff[Event: " .. item.event .. "]|r") or ""
                         local bookPart = (item.isBook == true) and " |cff33dddd[Book]|r" or ""
                         local locPart = VRA:FormatLocationLabel(item.subzone, item.zone or d.zoneName, item.x, item.y)
                         local locStr = item.vendorName and (" (" .. tostring(item.vendorName) .. " — " .. locPart .. ")") or (" (" .. locPart .. ")")
-                        GameTooltip:AddLine(string.format("  %s%s%s%s%s%s%s%s", srcTag, tostring(item.name or "?"), bookPart, bopPart, limPart, skillPart, repPart, locStr), 1, 0.95, 0.75)
+                        GameTooltip:AddLine(string.format("  %s%s%s%s%s%s%s%s%s", srcTag, tostring(item.name or "?"), bookPart, bopPart, limPart, evPart, skillPart, repPart, locStr), 1, 0.95, 0.75)
                     end
                 end
                 if #d.unlearnedList > 10 then
@@ -4413,10 +4435,13 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     local effCurrency = rec.currency or (catVendor and catVendor.currency) or vData.currency or nil
                     local effBoP = (rec.bop == true) or (rec.bop ~= false and catMeta and catMeta.bop == true) or false
                     local effLimitedStock = (rec.limitedStock == true) or (catMeta and catMeta.limitedStock == true) or false
+                    local effEvent = rec.event or (catMeta and catMeta.event) or nil
+                    local effEventNote = rec.eventNote or (catMeta and catMeta.eventNote) or nil
                     local effIsBook = (rec.isBook == true) or (catMeta and catMeta.isBook == true) or false
                     local effUnlockCap = tonumber(rec.unlockCap) or (catMeta and tonumber(catMeta.unlockCap)) or nil
                     if effBoP then zObj.hasBoP = true end
                     if effLimitedStock then zObj.hasLimitedStock = true end
+                    if effEvent then zObj.hasEventOnly = true end
                     local dedupKey = (effItemID and (tostring(effItemID) .. "::" .. npcLow)) or (rKey .. "::" .. npcLow)
                     local existing = zObj.recipes[dedupKey] or zObj.recipes[rKey]
                     if not existing then
@@ -4430,6 +4455,8 @@ function VRA:BuildZoneRecipeData(onlySighted)
                             reqSkill = effReqSkill,
                             bop = effBoP,
                             limitedStock = effLimitedStock,
+                            event = effEvent,
+                            eventNote = effEventNote,
                             isBook = effIsBook,
                             unlockCap = effUnlockCap,
                             faction = effFaction,
@@ -4449,6 +4476,8 @@ function VRA:BuildZoneRecipeData(onlySighted)
                         if isSighted then existing.sighted = true end
                         if effBoP then existing.bop = true end
                         if effLimitedStock then existing.limitedStock = true end
+                        if effEvent and not existing.event then existing.event = effEvent end
+                        if effEventNote and not existing.eventNote then existing.eventNote = effEventNote end
                         if effIsBook then existing.isBook = true end
                         if effUnlockCap and not existing.unlockCap then existing.unlockCap = effUnlockCap end
                         if effItemID and not existing.itemID then existing.itemID = effItemID end
@@ -5745,6 +5774,18 @@ function VRA:RefreshRecipeMatrix()
                             if type(rItem) == "table" and rItem.limitedStock == true and shownLim < 6 then
                                 shownLim = shownLim + 1
                                 GameTooltip:AddLine("  |cffff9933[Limited Stock]|r " .. tostring(rItem.name) .. (rItem.prof and (" (" .. tostring(rItem.prof) .. ")") or ""), 1.0, 0.88, 0.65)
+                            end
+                        end
+                    end
+                    if z.hasEventOnly then
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("|cffff77ff[Event-Only]|r Holiday / Seasonal Event Recipes (only available during active event):", 1.0, 0.55, 1.0)
+                        local shownEv = 0
+                        for _, rk in ipairs(z.recipeOrder or {}) do
+                            local rItem = z.recipes and z.recipes[rk]
+                            if type(rItem) == "table" and type(rItem.event) == "string" and rItem.event ~= "" and shownEv < 6 then
+                                shownEv = shownEv + 1
+                                GameTooltip:AddLine("  |cffff77ff[Event: " .. tostring(rItem.event) .. "]|r " .. tostring(rItem.name), 1.0, 0.80, 1.0)
                             end
                         end
                     end

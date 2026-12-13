@@ -746,12 +746,30 @@ def run_audit(repo_root: Path, offline: bool = False, refresh: bool = False, del
         line_no = rec.get("_line", 0)
         raw_line = str(rec.get("_raw") or "")
 
-        # Gate 6: Zero Classic/Retail bleed & placeholders
+        # Gate 6: Zero Classic/Retail bleed, TBC/WotLK spellID bleed, seasonal event tags & placeholders
+        SEASONAL_EVENT_ITEM_IDS = {
+            17200: "Feast of Winter Veil", 17201: "Feast of Winter Veil",
+            17706: "Feast of Winter Veil", 17707: "Feast of Winter Veil",
+            17709: "Feast of Winter Veil", 17710: "Feast of Winter Veil",
+            17720: "Feast of Winter Veil", 17722: "Feast of Winter Veil",
+            17724: "Feast of Winter Veil", 17725: "Feast of Winter Veil",
+            **{x: "Lunar Festival" for x in range(21722, 21744)},
+            **{x: "Pilgrim's Bounty" for x in list(range(44858, 44863)) + list(range(46803, 46810))},
+            23326: "Midsummer Fire Festival", 34410: "Midsummer Fire Festival",
+        }
         for pat in FORBIDDEN_BLEED_PATTERNS:
             if pat.search(raw_line):
                 gate_errors["gate6_zero_bleed"].append(
                     f"{table_name}:{line_no} ({nm}) matched forbidden bleed/placeholder pattern: {pat.pattern}"
                 )
+        if spid is not None and 30000 <= int(spid) <= 999999:
+            gate_errors["gate6_zero_bleed"].append(
+                f"{table_name}:{line_no} ({nm}) non-Forever expansion spellID={spid} (expected <30000 or >=1000000)"
+            )
+        if iid is not None and int(iid) in SEASONAL_EVENT_ITEM_IDS and not re.search(r'\bevent\s*=\s*"[^"]+"', raw_line):
+            gate_errors["gate6_zero_bleed"].append(
+                f"{table_name}:{line_no} ({nm}) seasonal itemID={iid} ({SEASONAL_EVENT_ITEM_IDS[int(iid)]}) missing required `event = \"...\"` tag"
+            )
 
         if prof not in TRACKED_PROFS:
             gate_errors["gate2_skill_metadata"].append(

@@ -546,11 +546,26 @@ function SP:Init()
         "Defaults to OFF so camped limited-supply BoE vendors do not clutter default locator alerts unless opted in.")
     cbLimitedVendors:SetPoint("TOPLEFT", cbRangeScan, "BOTTOMLEFT", 0, -4)
 
+    local cbEventRecipes = CreateOptCheckbox(pRec, "Include Holiday / Event-Only Recipes in Alerts",
+        function() return type(WOWEngineDB) == "table" and WOWEngineDB.showEventRecipes == true end,
+        function(v)
+            NS:EnsureDB()
+            WOWEngineDB.showEventRecipes = v and true or false
+            if NS.MapPins and type(NS.MapPins.RefreshAllPins) == "function" then
+                NS.MapPins:RefreshAllPins()
+            end
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.matrixFrame and NS.VendorRecipeAlert.matrixFrame:IsShown() then
+                pcall(function() NS.VendorRecipeAlert:RefreshRecipeMatrix() end)
+            end
+        end,
+        "Defaults to OFF so seasonal/holiday-only recipes (e.g., Feast of Winter Veil, Lunar Festival) do not nag you out-of-season. They remain clearly badged [Event: ...] in Matrices Hub.")
+    cbEventRecipes:SetPoint("TOPLEFT", cbLimitedVendors, "BOTTOMLEFT", 0, -4)
+
     local bRecMatrices = CreateActionButton(pRec, 126, 24, "Matrices Hub", function()
         if NS.ToggleMatricesHub then NS:ToggleMatricesHub()
         elseif NS.OpenMatricesHub then NS:OpenMatricesHub() end
     end)
-    bRecMatrices:SetPoint("TOPLEFT", cbLimitedVendors, "BOTTOMLEFT", 0, -14)
+    bRecMatrices:SetPoint("TOPLEFT", cbEventRecipes, "BOTTOMLEFT", 0, -14)
 
     local bRecPins = CreateActionButton(pRec, 140, 24, "Map Pins & Range", function()
         if NS.MapPins and NS.MapPins.ToggleControlWindow then
@@ -572,6 +587,7 @@ function SP:Init()
         cbMiniPins:Refresh()
         cbRangeScan:Refresh()
         cbLimitedVendors:Refresh()
+        cbEventRecipes:Refresh()
     end)
     RegisterSubcategoryPanel("recipes", "Recipes, Vendors & Map Pins", pRec)
 

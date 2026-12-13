@@ -217,7 +217,7 @@ PM.QUEST_RECIPES = {
     -- Neutral & Artisan Cooking Quests + WoW Forever Custom Quests
     { name = "Recipe: Clamlette Surprise (Artisan Cooking)", prof = "Cooking", reqSkill = 225, faction = "Neutral", itemID = 16971, spellID = 15859, questID = 6610, npc = "Dirge Quikcleave", questName = "Clamlette Surprise", zone = "Tanaris", x = 52.6, y = 28.0, note = "Unlocks Artisan Cooking (225-300)" },
     { name = "Recipe: Goldthorn Tea", prof = "Cooking", reqSkill = 175, faction = "Neutral", spellID = 13028, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0, note = "Razorfen Downs (inside dungeon)" },
-    { name = "Recipe: Dirge's Kickin' Chimaerok Chops", prof = "Cooking", reqSkill = 300, faction = "Neutral", itemID = 21025, spellID = 25659, questID = 8586, npc = "Dirge Quikcleave", questName = "Dirge's Kickin' Chimaerok Chops", zone = "Tanaris", x = 52.6, y = 28.0 },
+    { name = "Recipe: Dirge's Kickin' Chimaerok Chops", prof = "Cooking", reqSkill = 300, faction = "Neutral", itemID = 21025, spellID = 25659, questID = 8586, npc = "Dirge Quikcleave", questName = "Dirge's Kickin' Chimaerok Chops", zone = "Tanaris", x = 52.6, y = 28.0, event = "AQ Scepter Chain (Brood of Nozdormu)", eventNote = "Only available during Ahn'Qiraj Scepter World Event / Phase-Gated Chain" },
     { name = "Recipe: Skywall Souffle", prof = "Cooking", reqSkill = 150, faction = "Neutral", npc = "Quest Giver (Restocking The Larders)", questName = "Restocking The Larders", zone = "Zephras Isle", x = 50.4, y = 51.2, reagents = { { name = "Mild Spices" }, { name = "Small Egg", qty = 1 } }, note = "WoW Forever Custom Cooking Quest (Reagents: Mild Spices, 1x Small Egg)" },
     { name = "Recipe: Pincer Bites", prof = "Cooking", reqSkill = 75, faction = "Neutral", npc = "Quest Giver (Crab Season)", questName = "Crab Season", zone = "Westfall", x = 36.2, y = 55.4, reagents = { { name = "Mild Spices" } }, note = "WoW Forever Custom Cooking Quest (Reagents: Mild Spices)" },
     { name = "Recipe: Camping 101 Trail Rations", prof = "Cooking", reqSkill = 1, faction = "Neutral", npc = "Raan Wildwind", questName = "The Great Outdoors / Camping 101", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Shen'dar Village Quest" },
@@ -233,7 +233,8 @@ PM.QUEST_RECIPES = {
     { name = "Manual: Major Healing Potion", prof = "First Aid", reqSkill = 275, faction = "Horde", itemID = 255729, spellID = 1244436, questID = 96622, npc = "Ortak Lomgok", questName = "A Rest Without Pain", zone = "Mount Hyjal", x = 12.9, y = 52.9, note = "WoW Forever Horde Quest (also sold by Neutral rare vendor Pexmit)" },
 
     -- Alchemy Quests & Discoveries
-    { name = "Recipe: Elixir of Frost Power", prof = "Alchemy", reqSkill = 190, faction = "Neutral", itemID = 17709, spellID = 21923, npc = "Smokeywood Pastures", questName = "Feast of Winter Veil Quest", zone = "Ironforge", x = 33.4, y = 67.2 },
+    { name = "Recipe: Elixir of Frost Power", prof = "Alchemy", reqSkill = 190, faction = "Alliance", itemID = 17709, spellID = 21923, npc = "Smokywood Pastures", questName = "You're a Mean One... (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.2, event = "Feast of Winter Veil", eventNote = "Only available during Feast of Winter Veil (Mid-Dec – Jan 2)" },
+    { name = "Recipe: Elixir of Frost Power", prof = "Alchemy", reqSkill = 190, faction = "Horde", itemID = 17709, spellID = 21923, npc = "Smokywood Pastures", questName = "You're a Mean One... (Feast of Winter Veil)", zone = "Orgrimmar", x = 52.6, y = 77.2, event = "Feast of Winter Veil", eventNote = "Only available during Feast of Winter Veil (Mid-Dec – Jan 2)" },
     { name = "Recipe: Restorative Potion", prof = "Alchemy", reqSkill = 195, faction = "Neutral", itemID = 9030, spellID = 11452, questID = 2203, npc = "Jarkal Mossmeld / Ghak Healtouch", questName = "Badlands Reagent Run II", zone = "Badlands", x = 2.6, y = 46.1 },
     { name = "Recipe: Mighty Troll's Blood Potion", prof = "Alchemy", reqSkill = 180, faction = "Neutral", itemID = 3831, spellID = 3451, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0 },
 
@@ -285,10 +286,10 @@ PM.TRAINER_RECIPES = {
     { name = "Dense Sharpening Stone", prof = "Blacksmithing", reqSkill = 250, spellID = 16641, tier = "Artisan" },
     { name = "Thorium Bracers", prof = "Blacksmithing", reqSkill = 255, spellID = 16643, tier = "Artisan" },
 
-    -- Cooking
+    -- Cooking (Verified WoW: Forever 1.60.1 Trainer Recipes — ERR-064 removed TBC Spice Bread 37836)
+    { name = "Charred Wolf Meat", prof = "Cooking", reqSkill = 1, spellID = 2538, tier = "Apprentice" },
     { name = "Herb Baked Egg", prof = "Cooking", reqSkill = 1, spellID = 8604, tier = "Apprentice" },
     { name = "Roasted Boar Meat", prof = "Cooking", reqSkill = 1, spellID = 2540, tier = "Apprentice" },
-    { name = "Spice Bread", prof = "Cooking", reqSkill = 1, spellID = 37836, tier = "Apprentice" },
     { name = "Coyote Steak", prof = "Cooking", reqSkill = 50, spellID = 2541, tier = "Journeyman" },
     { name = "Goblin Deviled Clams", prof = "Cooking", reqSkill = 125, spellID = 6501, tier = "Journeyman" },
     { name = "Spider Sausage", prof = "Cooking", reqSkill = 200, spellID = 21175, tier = "Expert" },
@@ -927,6 +928,8 @@ function PM:BuildTrainerQuestCatalog()
                             zone = tostring(q.zone or "Azeroth"),
                             x = tonumber(q.x),
                             y = tonumber(q.y),
+                            event = q.event,
+                            eventNote = q.eventNote,
                             note = q.note,
                         })
                     end
@@ -958,6 +961,8 @@ function PM:BuildTrainerQuestCatalog()
                         subzone = (type(tPin) == "table") and tPin.subzone or nil,
                         x = (type(tPin) == "table") and tonumber(tPin.x) or nil,
                         y = (type(tPin) == "table") and tonumber(tPin.y) or nil,
+                        event = tr.event,
+                        eventNote = tr.eventNote,
                         note = tr.tier and (tr.tier .. " Trainer") or nil,
                     })
                 end
@@ -1122,6 +1127,8 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
                                 subzone = rv.subzone,
                                 x = tonumber(rv.x),
                                 y = tonumber(rv.y),
+                                event = r.event,
+                                eventNote = r.eventNote,
                                 note = r.repNote,
                             })
                         end
@@ -1165,6 +1172,8 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
                     subzone = d.subzone,
                     x = tonumber(d.x),
                     y = tonumber(d.y),
+                    event = d.event,
+                    eventNote = d.eventNote,
                     note = d.note or zoneSummary,
                 })
             end
@@ -2096,6 +2105,10 @@ function PM:RefreshTrainerQuestMatrix()
                             end
                             local coordStr = (d.x and d.y) and string.format(" (%.1f, %.1f)", d.x, d.y) or ""
                             tt:AddLine("Location: |cff00aeff" .. tostring(d.zone or "Azeroth") .. coordStr .. "|r", 0.8, 0.92, 1.0)
+                            if d.event then
+                                local evMsg = d.eventNote or ("Only available during " .. tostring(d.event))
+                                tt:AddLine("|cffff77ff[Event: " .. tostring(d.event) .. "]|r " .. tostring(evMsg), 1.0, 0.55, 1.0, true)
+                            end
                             if d.note then
                                 tt:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85)
                             end
@@ -2126,7 +2139,8 @@ function PM:RefreshTrainerQuestMatrix()
 
                 local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
                 local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
-                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. reqTag)
+                local evTag = (type(rec.event) == "string" and rec.event ~= "") and (" |cffff77ff[Event: " .. rec.event .. "]|r") or ""
+                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. evTag .. reqTag)
                 row.rProf:SetText("|cff00aeff" .. tostring(rec.prof) .. "|r")
                 local srcBadge = (rec.sourceType == "quest") and "|cffffd100[Q]|r " or "|cff66ccff[T]|r "
                 row.rSrc:SetText(srcBadge .. tostring(rec.npc or ""))
@@ -3209,6 +3223,10 @@ function PM:RefreshMasterMatrix()
                             end
                             tt:AddLine(string.format("Source: %s — |cffffd100%s|r", tostring(r.sourceLabel or ""), tostring(r.npc or "")), 1, 1, 1)
                             tt:AddLine("Location: |cff00aeff" .. tostring(self._locFull or "?") .. "|r", 0.85, 0.92, 1.0)
+                            if r.event then
+                                local evMsg = r.eventNote or ("Only available during " .. tostring(r.event))
+                                tt:AddLine("|cffff77ff[Event: " .. tostring(r.event) .. "]|r " .. tostring(evMsg), 1.0, 0.55, 1.0, true)
+                            end
                             if r.note then tt:AddLine("Note: " .. tostring(r.note), 0.85, 0.85, 0.85) end
                             tt:AddLine("Click to set map pin & highlight in Trainer Locator.", 0.25, 0.95, 0.45)
                         end)
@@ -3258,14 +3276,15 @@ function PM:RefreshMasterMatrix()
                         or "|cffff77cc[Drop]|r"
                     local profPrefix = (PM.masterSelectedProf == nil and rec.prof) and ("|cff88bbff[" .. tostring(rec.prof) .. "]|r ") or ""
                     local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
+                    local evTag = (type(rec.event) == "string" and rec.event ~= "") and (" |cffff77ff[Event: " .. rec.event .. "]|r") or ""
                     local locFull = (VRA and type(VRA.FormatLocationLabel) == "function")
                         and VRA:FormatLocationLabel(rec.subzone, rec.zone, rec.x, rec.y)
                         or (tostring(rec.zone or "?") .. ((rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""))
                     dRow._rec = rec
                     dRow._bopTag = bopTag
                     dRow._locFull = locFull
-                    dRow.txt:SetText(string.format("%s %s|cffffffff%s|r%s |cffaaaaaa(Req %d)|r  —  |cffffd100%s|r (%s)",
-                        srcCol, profPrefix, tostring(rec.name), bopTag, tonumber(rec.reqSkill) or 0, tostring(rec.npc or "?"), locFull))
+                    dRow.txt:SetText(string.format("%s %s|cffffffff%s|r%s%s |cffaaaaaa(Req %d)|r  —  |cffffd100%s|r (%s)",
+                        srcCol, profPrefix, tostring(rec.name), bopTag, evTag, tonumber(rec.reqSkill) or 0, tostring(rec.npc or "?"), locFull))
                     dRow:SetScript("OnClick", PM._masterDrillOnClick)
                     dRow:SetScript("OnEnter", PM._masterDrillOnEnter)
                     dRow:SetScript("OnLeave", PM._masterDrillOnLeave)
@@ -3738,6 +3757,10 @@ function PM:RefreshMasterMatrix()
                                 if type(self._neededBy) == "table" and #self._neededBy > 0 then
                                     tt:AddLine("Needed by: |cffffd100" .. table.concat(self._neededBy, ", ") .. "|r", 1, 0.95, 0.78, true)
                                 end
+                                if r.event then
+                                    local evMsg = r.eventNote or ("Only available during " .. tostring(r.event))
+                                    tt:AddLine("|cffff77ff[Event: " .. tostring(r.event) .. "]|r " .. tostring(evMsg), 1.0, 0.55, 1.0, true)
+                                end
                                 if r.note then tt:AddLine("Note: " .. tostring(r.note), 0.85, 0.85, 0.85, true) end
                                 tt:AddLine("Click to pin NPC / farming zone on map.", 0.25, 0.95, 0.45)
                             end)
@@ -3762,6 +3785,7 @@ function PM:RefreshMasterMatrix()
                             or "|cffff77cc[Drop]|r"
                         local profPrefix = (PM.masterSelectedProf == nil and rec.prof) and ("|cff88bbff[" .. tostring(rec.prof) .. "]|r ") or ""
                         local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
+                        local evTag = (type(rec.event) == "string" and rec.event ~= "") and (" |cffff77ff[Event: " .. rec.event .. "]|r") or ""
                         local locFull = (VRA and type(VRA.FormatLocationLabel) == "function")
                             and VRA:FormatLocationLabel(rec.subzone, rec.zone, rec.x, rec.y)
                             or (tostring(rec.zone or "?") .. ((rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""))
@@ -3772,8 +3796,8 @@ function PM:RefreshMasterMatrix()
                         mRow._locFull = locFull
                         mRow._profFallback = mEntry.prof
                         mRow._neededBy = mEntry.neededBy
-                        mRow.txt:SetText(string.format("%s %s|cffffffff%s|r%s — |cffffd100%s|r (%s) |cff88ccff[%s]|r",
-                            srcCol, profPrefix, tostring(rec.name), bopTag, tostring(rec.npc or "?"), locFull, needShort))
+                        mRow.txt:SetText(string.format("%s %s|cffffffff%s|r%s%s — |cffffd100%s|r (%s) |cff88ccff[%s]|r",
+                            srcCol, profPrefix, tostring(rec.name), bopTag, evTag, tostring(rec.npc or "?"), locFull, needShort))
                         mRow:SetScript("OnClick", PM._rosterDrillOnClick)
                         mRow:SetScript("OnEnter", PM._rosterDrillOnEnter)
                         mRow:SetScript("OnLeave", PM._rosterDrillOnLeave)
@@ -4303,7 +4327,8 @@ function PM:RefreshReputationMatrix()
 
                 local reqTag = (tonumber(rec.reqSkill) or 0) > 0 and string.format(" |cffaaaaaa(%d)|r", rec.reqSkill) or ""
                 local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
-                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. reqTag)
+                local evTag = (type(rec.event) == "string" and rec.event ~= "") and (" |cffff77ff[Event: " .. rec.event .. "]|r") or ""
+                row.rName:SetText("|cffffffff" .. tostring(rec.name) .. "|r" .. bopTag .. evTag .. reqTag)
                 row.rProf:SetText("|cff00aeff" .. tostring(rec.prof) .. "|r")
 
                 local reqStandLow = string.lower(tostring(rec.repStanding or ""))

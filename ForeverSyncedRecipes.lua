@@ -503,7 +503,7 @@ ns.ForeverSyncedRecipes = {
     [17052] = { id = 17052, name = "Plans: Dark Iron Leggings", prof = "Blacksmithing", sourceType = "vendor", zone = nil, coords = nil },
     [17059] = { id = 17059, name = "Plans: Dark Iron Reaver", prof = "Blacksmithing", sourceType = "vendor", zone = nil, coords = nil },
     [17062] = { id = 17062, name = "Recipe: Mithril Head Trout", prof = "Cooking", sourceType = "vendor", zone = nil, coords = nil },
-    [17709] = { id = 17709, name = "Recipe: Elixir of Frost Power", prof = "Alchemy", sourceType = "vendor", zone = nil, coords = nil },
+    [17709] = { id = 17709, name = "Recipe: Elixir of Frost Power", prof = "Alchemy", sourceType = "event", event = "Feast of Winter Veil", eventNote = "Only available during Feast of Winter Veil (Mid-Dec – Jan 2)", zone = nil, coords = nil },
     [18046] = { id = 18046, name = "Recipe: Tender Wolf Steak", prof = "Cooking", sourceType = "vendor", zone = nil, coords = nil },
     [18239] = { id = 18239, name = "Pattern: Shadowskin Gloves", prof = "Leatherworking", sourceType = "vendor", zone = nil, coords = nil },
     [18252] = { id = 18252, name = "Pattern: Core Armor Kit", prof = "Leatherworking", sourceType = "vendor", zone = nil, coords = nil },
