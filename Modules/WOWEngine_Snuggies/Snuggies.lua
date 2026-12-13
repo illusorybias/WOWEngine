@@ -76,7 +76,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.13"
+S.VERSION = "1.0.14"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -126,6 +126,10 @@ S._genChCached = false
 S._genChId = nil
 S._genChName = nil
 S._lastBagCdEvent = 0
+S._hostDiamondApplied = false
+S._wasInSleepingBag = false
+S._diamondClearedOnBagExit = false
+S._manualHostDiamondArmed = false
 S._askShuffleBag = nil
 S._askShuffleIdx = 0
 S._lastAskIdx = 0
@@ -792,6 +796,10 @@ function S:EnsureDB()
     if cfg.hostSayButtonToast == nil then cfg.hostSayButtonToast = true end
     if cfg.turnoverToast == nil then cfg.turnoverToast = true end
     if cfg.pvpMismatchWarning == nil then cfg.pvpMismatchWarning = true end
+    if cfg.hostDiamondMarker == nil then
+        cfg.hostDiamondMarker = (root.hostDiamondMarker ~= false)
+    end
+    root.hostDiamondMarker = (cfg.hostDiamondMarker ~= false)
     if cfg.channelSync == nil then cfg.channelSync = false end
     if root.separateMinimapIcon == nil then
         root.separateMinimapIcon = (cfg.separateMinimapIcon == true)
@@ -2579,7 +2587,9 @@ function S:OnSleepingBagPlaced()
     self.hostedCurrentGroup = true
     self._hostToastDismissed = false
     self._fullNotifiedThisCamp = false
+    self._diamondClearedOnBagExit = false
     self:SyncAutoHostMode(false)
+    self:ApplyHostDiamondMarker()
     if self:HasPartyRoom() then
         self:ShowHostInviteToast(true)
         self:ScheduleHostInviteNudges()
@@ -3649,6 +3659,137 @@ function S:HandleChatMessage(event, msg, sender)
 end
 
 -- ============================================================
+-- Host Purple Diamond ({rt3} = Raid Target 3) Auto-Marker
+-- Native unprotected SetRaidTarget API; strictly clears ONLY if index == 3
+-- so raid-leader markers are never wiped!
+-- ============================================================
+
+local function CanSetPlayerRaidTarget()
+    if type(SetRaidTarget) ~= "function" then
+        return false
+    end
+    if IsInGroup and IsInGroup() then
+        local isLead = (UnitIsGroupLeader and UnitIsGroupLeader("player")) and true or false
+        local isAssist = (UnitIsGroupAssistant and UnitIsGroupAssistant("player")) and true or false
+        if not (isLead or isAssist) then
+            return false
+        end
+    end
+    return true
+end
+
+function S:ApplyHostDiamondMarker()
+    local db = self:EnsureDB()
+    if db.hostDiamondMarker == false or db.settings.hostDiamondMarker == false then
+        return false
+    end
+    if IsInRaid and IsInRaid() then
+        return false
+    end
+    if UnitIsDeadOrGhost then
+        local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
+        if okDead and isDead then
+            return false
+        end
+    end
+    if not CanSetPlayerRaidTarget() then
+        return false
+    end
+    local curIdx = nil
+    if type(GetRaidTargetIndex) == "function" then
+        local okIdx, idx = pcall(GetRaidTargetIndex, "player")
+        if okIdx then curIdx = idx end
+    end
+    if curIdx == 3 then
+        self._hostDiamondApplied = true
+        return true
+    end
+    local okSet = pcall(SetRaidTarget, "player", 3)
+    if okSet then
+        self._hostDiamondApplied = true
+        return true
+    end
+    return false
+end
+
+function S:ClearHostDiamondMarker(force)
+    if (not force) and (not self._hostDiamondApplied) then
+        return false
+    end
+    self._hostDiamondApplied = false
+    if not CanSetPlayerRaidTarget() then
+        return false
+    end
+    local curIdx = nil
+    if type(GetRaidTargetIndex) == "function" then
+        local okIdx, idx = pcall(GetRaidTargetIndex, "player")
+        if okIdx then curIdx = idx end
+    end
+    -- Only remove Purple Diamond (3) so we NEVER wipe a raid leader's custom marker!
+    if curIdx == 3 then
+        pcall(SetRaidTarget, "player", 0)
+        return true
+    end
+    return false
+end
+
+function S:SyncHostDiamondMarker(inBag, forceClear)
+    local db = self:EnsureDB()
+    local enabled = (db.hostDiamondMarker ~= false) and (db.settings.hostDiamondMarker ~= false)
+    local nowTs = time()
+    local isHosting = (db.settings.hostEnabled == true)
+        or (nowTs <= (self.bagDownUntil or 0))
+        or (self.hostedCurrentGroup == true)
+    local inBagNow = (inBag == true)
+    local wasInBag = (self._wasInSleepingBag == true)
+
+    if forceClear or (not enabled) or (not isHosting) or (IsInRaid and IsInRaid()) then
+        self._wasInSleepingBag = inBagNow
+        self._manualHostDiamondArmed = false
+        self:ClearHostDiamondMarker(forceClear)
+        return
+    end
+
+    if UnitIsDeadOrGhost then
+        local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
+        if okDead and isDead then
+            self._wasInSleepingBag = false
+            self._manualHostDiamondArmed = false
+            self:ClearHostDiamondMarker(false)
+            return
+        end
+    end
+
+    -- Transition: Left Cozy Sleeping Bag (inBag: true -> false) -> clear Purple Diamond immediately!
+    if wasInBag and (not inBagNow) then
+        self._wasInSleepingBag = false
+        self._diamondClearedOnBagExit = true
+        self._manualHostDiamondArmed = false
+        self:ClearHostDiamondMarker(false)
+        return
+    end
+
+    -- Transition: Entered / re-entered Cozy Sleeping Bag (inBag == true) while hosting -> apply Purple Diamond!
+    if inBagNow then
+        self._wasInSleepingBag = true
+        self._diamondClearedOnBagExit = false
+        self:ApplyHostDiamondMarker()
+        return
+    end
+
+    self._wasInSleepingBag = false
+    -- Outside bag while hosting: keep diamond on ONLY if bag was actively placed (bagDownUntil) or manually armed,
+    -- and player has NOT yet stepped out of their sleeping bag!
+    local bagActive = (nowTs <= (self.bagDownUntil or 0))
+    if (bagActive or self._manualHostDiamondArmed) and (not self._diamondClearedOnBagExit) then
+        self:ApplyHostDiamondMarker()
+    elseif self._hostDiamondApplied then
+        -- Bag-down window expired while outside sleeping bag -> clear cleanly!
+        self:ClearHostDiamondMarker(false)
+    end
+end
+
+-- ============================================================
 -- Campfire, Buff Refresh & 3/3 Stack Turnover Monitoring
 -- ============================================================
 
@@ -3659,6 +3800,7 @@ function S:EvaluatePlayerBuffs()
         if okDead and isDead then
             self:CancelHostNudgeTimers()
             self:CancelRefreshCampTimers()
+            self:ClearHostDiamondMarker(false)
             self:HideToastIfKind(nil)
             return
         end
@@ -3669,6 +3811,7 @@ function S:EvaluatePlayerBuffs()
 
     local db = self:EnsureDB()
     local hasCampfire, stacks, rem, inBag, hasBonusXP, buffInfo = self:ScanUnitBuffs("player")
+    self:SyncHostDiamondMarker(inBag, false)
     local hasBagBuff = (buffInfo and buffInfo.hasBagBuff) and true or false
     local bagExp = (buffInfo and buffInfo.bagExpiration) or 0
     local isRestingNow = (IsResting and IsResting()) and true or false
@@ -3876,6 +4019,8 @@ function S:ArmBagDown(mins)
     self._lastBagHostState = true
     self._hostToastDismissed = false
     self._fullNotifiedThisCamp = false
+    self._diamondClearedOnBagExit = false
+    self:ApplyHostDiamondMarker()
     self:Print("|cff00ff00Snuggies Host Mode ARMED|r for " .. mins .. " minutes! Responding to nearby snuggies requests.")
     self:CheckCampPvPMismatch(false)
     if self:HasPartyRoom() then
@@ -3905,6 +4050,14 @@ function S:ToggleHostMode(explicitState)
     end
 
     local status = db.settings.hostEnabled and "|cff00ff00ON|r" or "|cffff5555OFF|r"
+    if db.settings.hostEnabled then
+        self._diamondClearedOnBagExit = false
+        self._manualHostDiamondArmed = true
+        self:ApplyHostDiamondMarker()
+    else
+        self._manualHostDiamondArmed = false
+        self:ClearHostDiamondMarker(false)
+    end
     self:Print("Snuggies Auto-Invite Host Mode: " .. status)
     if self.mainFrame and self.mainFrame:IsShown() then
         self:RefreshMainUI()
@@ -3920,7 +4073,7 @@ function S:CreateMainFrame()
     local db = self:EnsureDB()
 
     local f = CreateFrame("Frame", "SnuggiesMainFrame", UIParent, "BackdropTemplate")
-    f:SetSize(640, 592)
+    f:SetSize(640, 608)
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
     if f.SetToplevel then f:SetToplevel(true) end
@@ -4311,13 +4464,14 @@ function S:CreateMainFrame()
         { key = "refreshToasts",         label = "Alert on expiring 3/3 buff (Raid Warning 60m-16m, clickable Host/Ask popup in last 15m)" },
         { key = "hostSayButtonToast",    label = "Show 1-click Host Invite shout toast after sending an invite/whisper" },
         { key = "pvpMismatchWarning",    label = "Warn when party PvP flags mismatch or PvP toggle is manually Enabled (advisory only)" },
+        { key = "hostDiamondMarker",     label = "Mark Host with Purple Diamond ({rt3}) while hosting; auto-clear on leaving sleeping bag" },
         { key = "separateMinimapIcon",   label = "Keep Separate Minimap Icon (opt-out of IllusoryBias Suite / WOWEngine consolidation)" },
         { key = "channelSync",           label = "Join optional 'SnuggiesNet' channel for realm-wide leaderboard sync" },
     }
     setPanel.checks = {}
     for idx, cd in ipairs(cbDefs) do
         local cb = CreateFrame("CheckButton", nil, setPanel, "UICheckButtonTemplate")
-        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -70 - ((idx - 1) * 16))
+        cb:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 14, -68 - ((idx - 1) * 16))
         cb:SetSize(20, 20)
         cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         cb.text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
@@ -4330,6 +4484,18 @@ function S:CreateMainFrame()
             end
             if cd.key == "autoToggleHostByBag" and checked then
                 S:SyncAutoHostMode(true)
+            end
+            if cd.key == "hostDiamondMarker" then
+                db.hostDiamondMarker = checked
+                if checked then
+                    local _, _, _, inBagNow = S:ScanUnitBuffs("player")
+                    if inBagNow or time() <= (S.bagDownUntil or 0) or S._manualHostDiamondArmed then
+                        S._diamondClearedOnBagExit = false
+                        S:ApplyHostDiamondMarker()
+                    end
+                else
+                    S:ClearHostDiamondMarker(false)
+                end
             end
             if cd.key == "separateMinimapIcon" then
                 db.separateMinimapIcon = checked
@@ -4348,8 +4514,8 @@ function S:CreateMainFrame()
     end
 
     local macroBox = setPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -354)
-    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -354)
+    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -364)
+    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -364)
     macroBox:SetJustifyH("LEFT")
     macroBox:SetText(
         "|cfff5a623100% Blizzard TOS-Compliant Native Macros (Zero /run or /script):|r\n" ..
@@ -4835,6 +5001,7 @@ end
 
 local evFrame = CreateFrame("Frame")
 evFrame:RegisterEvent("PLAYER_LOGIN")
+evFrame:RegisterEvent("PLAYER_LOGOUT")
 evFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 evFrame:RegisterEvent("PLAYER_DEAD")
 evFrame:RegisterEvent("PLAYER_UNGHOST")
@@ -4968,10 +5135,13 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                 pcall(S.OnSleepingBagPlaced, S)
             end
         end
+    elseif event == "PLAYER_LOGOUT" then
+        S:ClearHostDiamondMarker(false)
     elseif event == "PLAYER_ENTERING_WORLD" then
         -- Reset stack baseline & invalidate General channel cache on zoning/reload
         S._stackBaselineInit = false
         S:InvalidateGeneralChannelCache()
+        S:ClearHostDiamondMarker(false)
         if UnitIsDeadOrGhost then
             local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
             if okDead and isDead then
@@ -4982,6 +5152,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         -- P0 Res-Popup Safety: immediately hide any Snuggies toast on death so StaticPopup1 is never obscured
         S:CancelHostNudgeTimers()
         S:CancelRefreshCampTimers()
+        S:ClearHostDiamondMarker(false)
         S:HideToastIfKind(nil)
         S._stackBaselineInit = false
     elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
@@ -5052,9 +5223,16 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             S._stackJokeSent = {}
             S._wrapUpJokeSent = false
             S._refreshCampDone = false
+            local _, _, _, stillInBag = S:ScanUnitBuffs("player")
+            if not stillInBag then
+                S:ClearHostDiamondMarker(false)
+            end
             pcall(S.SyncAutoHostMode, S, false)
         end
         S._wasInGroup = nowInGroup
+        -- Re-check Host Purple Diamond marker on party formation / leader transition (Classic/Forever SetRaidTarget timing!)
+        local _, _, _, inBagRoster = S:ScanUnitBuffs("player")
+        S:SyncHostDiamondMarker(inBagRoster, false)
         -- ERR-054: Keep Host Invite toast open across 1/5 -> 2/5 -> 3/5 -> 4/5 joins with live count updates;
         -- auto-hide ONLY when party hits 5/5 full (or raid), player dies/ghosts (ERR-045), or user dismisses it!
         S:SyncHostInviteToast()

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.61.12 (2026-12-13 — Embedded Snuggies v1.0.14 Host Purple Diamond Auto-Marker)
+
+- **Embedded `Snuggies v1.0.14` Host Purple Diamond `{rt3}` Auto-Marker (`Modules/WOWEngine_Snuggies/Snuggies.lua`)**:
+  - Mirrored **`Snuggies v1.0.14`** byte-for-byte (`7/7` cross-repo SHA-256 parity across `WOWEngine`, `Snuggies v1.0.14`, and `ForeverWaves v1.0.4`).
+  - Automatically places the **Purple Diamond (`{rt3}`)** raid target marker on the host's head while hosting a Cozy Sleeping Bag camp so arriving players can spot the host instantly.
+  - Automatically clears the Purple Diamond marker upon leaving the sleeping bag, ending host mode, or leaving the group, paired with a **"Mark Host with Purple Diamond"** setting toggle.
+
 ## 1.61.11 (2026-12-13 — Shared IllusoryBiasHub 3-Tier Minimap Hub, Compact 2-Column Quick Menu, Dynamic Matrices Hub, Master Matrix Learned/Char Filters & Draught of Water Walking)
 
 - **Shared 3-Tier Minimap Governance (`IllusoryBiasHub.lua` rev 1 — `WOWEngine.toc`, `UI.lua`, `SettingsPanel.lua`)**:
