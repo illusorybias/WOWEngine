@@ -71,7 +71,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.11"
+S.VERSION = "1.0.12"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag

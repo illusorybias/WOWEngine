@@ -153,7 +153,9 @@ def audit_guide_index(repo_root: pathlib.Path, valid_build_ids: set[str]) -> tup
 
 def audit_wave_planner(repo_root: pathlib.Path) -> tuple[list[str], dict]:
     errors: list[str] = []
-    wp_path = repo_root / "WavePlannerEngine.lua"
+    wp_path = repo_root / "Modules" / "WOWEngine_Waves" / "WavePlannerEngine.lua"
+    if not wp_path.exists():
+        wp_path = repo_root / "WavePlannerEngine.lua"
     txt = wp_path.read_text(encoding="utf-8")
 
     slots = re.findall(r'slot\s*=\s*(\d+),\s*defaultGroup\s*=\s*(\d+),\s*class\s*=\s*"([A-Z]+)"', txt)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.61.9 (2026-12-13 — Modular AddOn List Tree, Expandable + Settings Subcategories, Custom TGA Icons & Snuggies v1.0.12 / ForeverWaves v1.0.3 Parity)
+
+- **Modular AddOn List Child Sub-Addons (`Modules/WOWEngine_Snuggies/`, `Modules/WOWEngine_Waves/`, `.pkgmeta`, `Core.lua`)**:
+  - Split embedded **Snuggies & Sleeping Bag** (`WOWEngine_Snuggies`) and **ForeverWaves Planner** (`WOWEngine_Waves`) into independent, prefixed child sub-addons packaged cleanly via BigWigsMods `.pkgmeta` `move-folders:` — allowing players to toggle each module independently in the WoW: Forever (`16001`) AddOn List with **zero CurseForge folder collision** against standalone `Snuggies` (`1854001`) or `ForeverWaves` (`1870035`).
+  - Added thin `Bridge.lua` metatable bridges into `_G.WOWEngineNS` so all 5 shared Lua files stay **100% SHA-256 byte-identical** across `WOWEngine v1.61.9`, `Snuggies v1.0.12`, and `ForeverWaves v1.0.3`, auto-yielding seamlessly whenever standalone versions are installed and handling unchecked/disabled modules with zero Lua errors.
+  - Added native `## Group: WOWEngine` and `## Category: Professions` / `Quests` directives across all `.toc` files.
+- **Fixed Missing AddOn List Icons (`Media/IB-CFR-ROUND.tga`, `Modules/*/Media/*.tga`)**:
+  - Generated crisp uncompressed 32-bit RGBA `.tga` round emblems for **`WOWEngine`** (`128x128` `Media/IB-CFR-ROUND.tga`), **`WOWEngine_Snuggies`** (`Media/Snuggies-Icon.tga`), and **`WOWEngine_Waves`** (`Media/ForeverWaves-Icon.tga`) so all AddOn List rows display clean icons instead of blank squares.
+- **Native `+` Expandable Subcategories in Options -> AddOns (`SettingsPanel.lua`)**:
+  - Upgraded `SettingsPanel.lua` with 6 native `Settings.RegisterCanvasLayoutSubcategory` (`+` expandable) module panels (with Classic `InterfaceOptions_AddCategory` fallback): **`Snuggies & Sleeping Bag`** (with live Standalone/Embedded/Disabled status), **`ForeverWaves Planner`** (with live Standalone/Embedded/Disabled status), **`Recipes, Vendors & Map Pins`**, **`Mail, Bag & Bank Logistics`**, **`Talents, Stat Caps & Guides`**, and **`Performance & Bug Reporter`**.
+- **Embedded `Snuggies v1.0.12` & `ForeverWaves v1.0.3` Parity & CI Updates (`agent/lua_validator.py`, `agent/bnet_api_verify.py`, `agent/weekly_talent_meta_audit.py`)**:
+  - Mirrored **`Snuggies v1.0.12`** (3/3 Lua files) and **`ForeverWaves v1.0.3`** (2/2 Lua files) byte-for-byte (`5/5 MATCH=True`) and updated all CI validators to cover root + `Modules/WOWEngine_*/*.lua`.
+
 ## 1.61.8 (2026-12-13 — ERR-063 Zephras Isle & Riverglades Trainer/Vendor Alerts, uiMapID 2521/2548 & Forever Trainer API Fix)
 
 - **Fixed Zephras Isle (`uiMapID 2521`) & Riverglades (`uiMapID 2548`) Proximity Alerts & Map Pins (`ERR-063` — `MapPins.lua`, `WaveTracker.lua`, `VendorRecipeAlert.lua`)**:

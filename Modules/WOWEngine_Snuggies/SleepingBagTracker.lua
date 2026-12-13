@@ -32,7 +32,7 @@ if type(existingMod) == "table" and type(existingMod.api) == "table" then
 end
 
 local SB = {}
-SB.VERSION = "1.61.6"
+SB.VERSION = "1.0.12"
 SB.standalone = not isWOWEngineHost
 SB.wowEngineNS = isWOWEngineHost and NS or nil
 

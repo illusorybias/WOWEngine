@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ADDON_DIRS = ["WOWEngine", "HordeEngine", "AllianceEngine"]
+ADDON_DIRS = ["WOWEngine", "HordeEngine", "AllianceEngine", "Modules"]
 
 # Strictly forbidden patterns under Blizzard Terms of Service & IllusoryBias rules
 FORBIDDEN_TOS_PATTERNS = [

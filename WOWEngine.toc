@@ -2,10 +2,12 @@
 ## Title: |cff00aeffWOWEngine [WoW Forever - IllusoryBias]|r
 ## Notes: Built exclusively for World of Warcraft: Forever (Interface 16001). Unified Horde & Alliance suite (Blizzard TOS-compliant mail & bag upgrade routing, dynamic professions, wave sync, talent & stat guidance). Requires Altoholic, Mastercraft, Questie & Auctionator for optimal functionality. By IllusoryBias.
 ## Author: IllusoryBias
-## Version: 1.61.8
+## Version: 1.61.9
 ## SavedVariables: WOWEngineDB
 ## OptionalDeps: Altoholic, DataStore, DataStore_Characters, DataStore_Crafts, Mastercraft, MastercraftForever, Questie, Auctionator, TomTom, Snuggies, ForeverWaves
 ## AddonCompartmentFunc: WOWEngine_OnAddonCompartmentClick
+## Group: WOWEngine
+## Category: Professions
 ## X-Curse-Project-ID: 1834847
 ## IconTexture: Interface\AddOns\WOWEngine\Media\IB-CFR-ROUND
 
@@ -16,10 +18,7 @@ RosterScanner.lua
 BagRouter.lua
 MailRouter.lua
 BankSorter.lua
-WavePlannerEngine.lua
 WaveTracker.lua
-SleepingBagTracker.lua
-WaveGanttUI.lua
 FavorCatalogData.lua
 VendorRecipeAlert.lua
 ForeverSyncedRecipes.lua
@@ -36,6 +35,4 @@ OnboardingUI.lua
 PlanBuilder.lua
 BugReporter.lua
 SettingsPanel.lua
-SnuggiesJokes.lua
-Snuggies.lua
 UI.lua

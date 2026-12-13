@@ -1,15 +1,17 @@
 local addonName, NS = ...
 _G.WOWEngine = NS
+_G.WOWEngineNS = NS
 
 -- Hot-path Lua stdlib localization (FU-068)
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.61.8"
-NS.PACKAGER_VERSION = "1.61.8"
+NS.FALLBACK_VERSION = "1.61.9"
+NS.PACKAGER_VERSION = "1.61.9"
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
+NS.subAddonLoaded = NS.subAddonLoaded or {}
 
 -- Universal zero-conflict standalone <-> WOWEngine module registry (backwards-compatible with _G.SnuggiesLoaded)
 _G.WOWEngineModules = _G.WOWEngineModules or {}

@@ -2,6 +2,9 @@ local addonName, NS = ...
 NS.SettingsPanel = {}
 local SP = NS.SettingsPanel
 
+local pairs, ipairs, type, tostring, pcall = pairs, ipairs, type, tostring, pcall
+local table, string = table, string
+
 local spCbCounter = 0
 
 local function CreateOptCheckbox(parent, label, getVal, setVal, tooltipText)
@@ -35,28 +38,101 @@ local function CreateOptCheckbox(parent, label, getVal, setVal, tooltipText)
         end)
     end)
     cb.Refresh = function(self)
-        self:SetChecked(getVal() and true or false)
+        local ok, v = pcall(getVal)
+        self:SetChecked((ok and v) and true or false)
     end
     return cb
 end
 
-function SP:Open()
+local function CreateSubHeader(parent, titleText, subText)
+    local t = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    t:SetPoint("TOPLEFT", 16, -14)
+    t:SetText(titleText)
+
+    local s = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    s:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4)
+    s:SetWidth(580)
+    s:SetJustifyH("LEFT")
+    s:SetText(subText or "")
+    return t, s
+end
+
+local function CreateActionButton(parent, width, height, label, onClick)
+    local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    btn:SetSize(width, height or 24)
+    btn:SetText(label)
+    btn:SetScript("OnClick", function()
+        pcall(onClick)
+    end)
+    return btn
+end
+
+local function GetSnuggiesModuleMode()
+    local mods = _G.WOWEngineModules
+    local sm = type(mods) == "table" and mods["Snuggies"] or nil
+    if type(sm) == "table" and sm.standalone then
+        return "standalone", "|cff00ff88Standalone Addon (Snuggies)|r — Embedded WOWEngine_Snuggies auto-yielded cleanly."
+    end
+    if (NS.subAddonLoaded and NS.subAddonLoaded["WOWEngine_Snuggies"]) or NS.Snuggies or _G.Snuggies then
+        return "embedded", "|cff00aeffEmbedded Sub-Addon (WOWEngine_Snuggies)|r — Active inside WOWEngine."
+    end
+    return "disabled", "|cffff9900Disabled|r — Enable |cffffd100WOWEngine_Snuggies|r or install standalone |cffffd100Snuggies|r in the AddOn List."
+end
+
+local function GetWavesModuleMode()
+    local mods = _G.WOWEngineModules
+    local fm = type(mods) == "table" and mods["ForeverWaves"] or nil
+    if type(fm) == "table" and fm.loaded and fm.standalone ~= false then
+        return "standalone", "|cff00ff88Standalone Addon (ForeverWaves)|r — Embedded WOWEngine_Waves auto-yielded cleanly."
+    end
+    if (NS.subAddonLoaded and NS.subAddonLoaded["WOWEngine_Waves"]) or NS.WavePlanner then
+        return "embedded", "|cff00aeffEmbedded Sub-Addon (WOWEngine_Waves)|r — Active inside WOWEngine."
+    end
+    return "disabled", "|cffff9900Disabled|r — Enable |cffffd100WOWEngine_Waves|r or install standalone |cffffd100ForeverWaves|r in the AddOn List."
+end
+
+local function RegisterSubcategoryPanel(subKey, subTitle, subPanel)
+    SP.subPanels = SP.subPanels or {}
+    SP.subCategories = SP.subCategories or {}
+    SP.subPanels[subKey] = subPanel
+    subPanel.name = subTitle
+    subPanel.parent = SP.panel and SP.panel.name or "WOWEngine"
+
+    if Settings and Settings.RegisterCanvasLayoutSubcategory and SP.category then
+        local ok, subCat = pcall(Settings.RegisterCanvasLayoutSubcategory, SP.category, subPanel, subTitle, subTitle)
+        if ok and subCat then
+            SP.subCategories[subKey] = subCat
+            return subCat
+        end
+    elseif InterfaceOptions_AddCategory then
+        pcall(InterfaceOptions_AddCategory, subPanel)
+    end
+    return nil
+end
+
+function SP:Open(subKey)
     if not SP.panel then
         SP:Init()
     end
     if Settings and Settings.OpenToCategory then
-        local catID = SP.categoryID
-        if not catID and SP.category and SP.category.GetID then
-            catID = SP.category:GetID()
+        local targetCat = (subKey and SP.subCategories and SP.subCategories[subKey]) or SP.category
+        local catID = nil
+        if targetCat and targetCat.GetID then
+            catID = targetCat:GetID()
+        elseif targetCat and targetCat.ID then
+            catID = targetCat.ID
+        elseif not subKey then
+            catID = SP.categoryID
         end
         if catID then
             local ok = pcall(Settings.OpenToCategory, catID)
             if ok then return end
         end
     end
-    if InterfaceOptionsFrame_OpenToCategory and SP.panel then
-        pcall(InterfaceOptionsFrame_OpenToCategory, SP.panel)
-        pcall(InterfaceOptionsFrame_OpenToCategory, SP.panel)
+    local targetPanel = (subKey and SP.subPanels and SP.subPanels[subKey]) or SP.panel
+    if InterfaceOptionsFrame_OpenToCategory and targetPanel then
+        pcall(InterfaceOptionsFrame_OpenToCategory, targetPanel)
+        pcall(InterfaceOptionsFrame_OpenToCategory, targetPanel)
         return
     end
     if NS.Onboarding and NS.Onboarding.Show then
@@ -67,89 +143,79 @@ end
 function SP:Init()
     if SP.panel then return end
 
+    -- ============================================================
+    -- TOP-LEVEL PANEL: WOWEngine (Overview, Quick Launch, Theme & General)
+    -- ============================================================
     local panel = CreateFrame("Frame", "WOWEngineOptionsPanel", UIParent)
     panel.name = "WOWEngine"
 
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -14)
     local initVerTag = (NS and type(NS.FormatVersionTag) == "function") and NS:FormatVersionTag() or tostring(NS.Version or "dev")
-    title:SetText("|cff00aeffWOWEngine|r |cffffd100" .. initVerTag .. " — Quick Config (IllusoryBias)|r")
+    title:SetText("|cff00aeffWOWEngine|r |cffffd100" .. initVerTag .. " — Overview & Quick Config (IllusoryBias)|r")
 
     local sub = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-    sub:SetText("Built exclusively for World of Warcraft: Forever — Blizzard TOS mail & bag routing, dynamic professions, wave sync, and bug reporter.")
+    sub:SetWidth(585)
+    sub:SetJustifyH("LEFT")
+    sub:SetText("Built exclusively for World of Warcraft: Forever (Interface 16001). Expand |cffffd100+ WOWEngine|r on the left to configure individual modules.")
 
-    -- Row 1: Quick Launch Buttons (evenly sized to fit cleanly without overlap)
-    local bSetup = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bSetup:SetSize(94, 24)
-    bSetup:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -12)
-    bSetup:SetText("Setup Wizard")
-    bSetup:SetScript("OnClick", function()
+    -- Row 1: Quick Launch Buttons
+    local bSetup = CreateActionButton(panel, 94, 24, "Setup Wizard", function()
         if NS.Onboarding and NS.Onboarding.Show then NS.Onboarding:Show(1) end
     end)
+    bSetup:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -12)
 
-    local bWave = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bWave:SetSize(102, 24)
-    bWave:SetPoint("LEFT", bSetup, "RIGHT", 5, 0)
-    bWave:SetText("Questie & Wave")
-    bWave:SetScript("OnClick", function()
-        if NS.WaveTracker and NS.WaveTracker.ShowUI then NS.WaveTracker:ShowUI() end
+    local bMatrices = CreateActionButton(panel, 96, 24, "Matrices Hub", function()
+        if NS.ToggleMatricesHub then NS:ToggleMatricesHub()
+        elseif NS.OpenMatricesHub then NS:OpenMatricesHub() end
     end)
+    bMatrices:SetPoint("LEFT", bSetup, "RIGHT", 6, 0)
 
-    local bMatrices = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bMatrices:SetSize(96, 24)
-    bMatrices:SetPoint("LEFT", bWave, "RIGHT", 5, 0)
-    bMatrices:SetText("Matrices Hub")
-    bMatrices:SetScript("OnClick", function()
-        if NS.ToggleMatricesHub then
-            NS:ToggleMatricesHub()
-        elseif NS.OpenMatricesHub then
-            NS:OpenMatricesHub()
+    local bWave = CreateActionButton(panel, 98, 24, "Wave Planner", function()
+        if NS.WaveTracker and NS.WaveTracker.ShowUI then
+            NS.WaveTracker:ShowUI()
+        elseif NS.Print then
+            NS:Print("|cffff9900Wave Planner module is currently disabled in the AddOn List.|r")
         end
     end)
+    bWave:SetPoint("LEFT", bMatrices, "RIGHT", 6, 0)
 
-    local bPerf = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bPerf:SetSize(96, 24)
-    bPerf:SetPoint("LEFT", bMatrices, "RIGHT", 5, 0)
-    bPerf:SetText("Performance")
-    bPerf:SetScript("OnClick", function()
-        if NS.PerformanceTracker and NS.PerformanceTracker.TogglePerformanceMatrix then
-            NS.PerformanceTracker:TogglePerformanceMatrix()
+    local bSnug = CreateActionButton(panel, 96, 24, "Snuggies Hub", function()
+        local api = NS.Snuggies or _G.Snuggies
+        if api and api.ToggleMainUI then
+            api:ToggleMainUI()
+        elseif NS.Print then
+            NS:Print("|cffff9900Snuggies module is currently disabled in the AddOn List.|r")
         end
     end)
+    bSnug:SetPoint("LEFT", bWave, "RIGHT", 6, 0)
 
-    local bLedger = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bLedger:SetSize(96, 24)
-    bLedger:SetPoint("LEFT", bPerf, "RIGHT", 5, 0)
-    bLedger:SetText("Wealth Ledger")
-    bLedger:SetScript("OnClick", function()
+    local bLedger = CreateActionButton(panel, 96, 24, "Wealth Ledger", function()
         if NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
             NS.BankSorter:ToggleGoldLedgerWindow()
         elseif NS.BankSorter and NS.BankSorter.PrintGoldLedger then
             NS.BankSorter:PrintGoldLedger()
         end
     end)
+    bLedger:SetPoint("LEFT", bSnug, "RIGHT", 6, 0)
 
-    local bBug = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bBug:SetSize(82, 24)
-    bBug:SetPoint("LEFT", bLedger, "RIGHT", 5, 0)
-    bBug:SetText("Bug Report")
-    bBug:SetScript("OnClick", function()
+    local bBug = CreateActionButton(panel, 82, 24, "Bug Report", function()
         if NS.BugReporter and NS.BugReporter.Show then NS.BugReporter:Show() end
     end)
+    bBug:SetPoint("LEFT", bLedger, "RIGHT", 6, 0)
 
-    -- Section 1: UI, Minimap & Wave Toggles
+    -- General & Theme Section
     local uiHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    uiHeader:SetPoint("TOPLEFT", bSetup, "BOTTOMLEFT", 0, -14)
-    uiHeader:SetText("|cffffd100Interface, Visual Theme, Minimap & Wave Sync:|r")
+    uiHeader:SetPoint("TOPLEFT", bSetup, "BOTTOMLEFT", 0, -16)
+    uiHeader:SetText("|cffffd100General Interface, Visual Theme & Minimap:|r")
 
     local themeLbl = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     themeLbl:SetPoint("TOPLEFT", uiHeader, "BOTTOMLEFT", 4, -10)
     themeLbl:SetText("Visual Theme (switches all frames live, no /reload):")
 
-    local themeToggleBtn = nil
     if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
-        themeToggleBtn = NS.Theme:CreateThemeToggleButton(panel, { height = 22, minWidth = 140 })
+        local themeToggleBtn = NS.Theme:CreateThemeToggleButton(panel, { height = 22, minWidth = 148 })
         if themeToggleBtn then
             themeToggleBtn:SetPoint("LEFT", themeLbl, "RIGHT", 10, 0)
         end
@@ -169,244 +235,44 @@ function SP:Init()
         function(v) NS:EnsureDB(); WOWEngineDB.minimapLock = v end)
     cbLock:SetPoint("TOPLEFT", cbMinimap, "BOTTOMLEFT", 0, -2)
 
-    local cbDock = CreateOptCheckbox(panel, "Dock WOWEngine Wave Heading onto Questie Quest List",
-        function()
-            local ws = NS:GetWaveState()
-            return ws and ws.dockQuestieHeader
-        end,
-        function(v)
-            local ws = NS:GetWaveState()
-            ws.dockQuestieHeader = v
-            if NS.WaveTracker then
-                if v then NS.WaveTracker:InitQuestieDock()
-                elseif NS.WaveTracker.questieDock then NS.WaveTracker.questieDock:Hide() end
-            end
-        end)
-    cbDock:SetPoint("TOPLEFT", cbLock, "BOTTOMLEFT", 0, -2)
-
-    local cbPrompt = CreateOptCheckbox(panel, "Auto-prompt Wave Gate alert on level-up / login when cap is reached",
-        function()
-            local ws = NS:GetWaveState()
-            return ws and ws.autoPromptEnabled
-        end,
-        function(v)
-            local ws = NS:GetWaveState()
-            ws.autoPromptEnabled = v
-        end)
-    cbPrompt:SetPoint("TOPLEFT", cbDock, "BOTTOMLEFT", 0, -2)
-
     local cbLoginMsg = CreateOptCheckbox(panel, "Show WOWEngine loaded version line in chat on login / reload",
         function() return not (WOWEngineDB and WOWEngineDB.showLoginVersionMsg == false) end,
         function(v) NS:EnsureDB(); WOWEngineDB.showLoginVersionMsg = v end,
-        "Prints a single-line chat status on login/reload showing the loaded TOC version and Interface (e.g., WOWEngine <TOC Version> loaded (Interface 16001)). Also toggleable via /he version on|off.")
-    cbLoginMsg:SetPoint("TOPLEFT", cbPrompt, "BOTTOMLEFT", 0, -2)
+        "Prints a single-line chat status on login/reload showing the loaded TOC version and Interface (16001). Also toggleable via /he version on|off.")
+    cbLoginMsg:SetPoint("TOPLEFT", cbLock, "BOTTOMLEFT", 0, -2)
 
-    local cbSleepBagOff = CreateOptCheckbox(panel, "Disable Lv14+ Sleeping Bag Tracker on this character",
-        function()
-            if NS.WaveTracker and type(NS.WaveTracker.IsSleepingBagDisabled) == "function" then
-                return NS.WaveTracker:IsSleepingBagDisabled()
-            end
-            return false
-        end,
-        function(v)
-            if NS.WaveTracker and type(NS.WaveTracker.SetSleepingBagDisabled) == "function" then
-                NS.WaveTracker:SetSleepingBagDisabled(v)
-            end
-        end,
-        "Per-character toggle (persists across /reload). The tracker also automatically hides whenever this character already owns a Sleeping Bag.")
-    cbSleepBagOff:SetPoint("TOPLEFT", cbLoginMsg, "BOTTOMLEFT", 0, -2)
+    -- Modular Sub-Addon Status Section
+    local modHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    modHeader:SetPoint("TOPLEFT", cbLoginMsg, "BOTTOMLEFT", 0, -14)
+    modHeader:SetText("|cffffd100Modular Suite Status (Standalone vs. Embedded Sub-Addons):|r")
 
-    local cbProfGates = CreateOptCheckbox(panel, "Profession Gate Trainer Alerts",
-        function()
-            if NS.WaveTracker and type(NS.WaveTracker.IsProfGateAlertsEnabled) == "function" then
-                return NS.WaveTracker:IsProfGateAlertsEnabled()
-            end
-            return not (type(WOWEngineDB) == "table" and WOWEngineDB.profGateEnabled == false)
-        end,
-        function(v)
-            if NS.WaveTracker and type(NS.WaveTracker.SetProfGateAlertsEnabled) == "function" then
-                NS.WaveTracker:SetProfGateAlertsEnabled(v)
-            else
-                NS:EnsureDB()
-                WOWEngineDB.profGateEnabled = v and true or false
-            end
-        end,
-        "Event-driven zero-CPU toast whenever a primary or secondary profession meets both skill and character-level requirements for its next WoW: Forever trainer tier (Journeyman / Expert / Artisan). Also controllable via /he profgates.")
-    cbProfGates:SetPoint("LEFT", cbSleepBagOff, "LEFT", 348, 0)
+    local modBody = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    modBody:SetPoint("TOPLEFT", modHeader, "BOTTOMLEFT", 4, -6)
+    modBody:SetWidth(575)
+    modBody:SetJustifyH("LEFT")
 
-    local cbWorldPins = CreateOptCheckbox(panel, "World Map Vendor & Trainer Pins",
-        function() return NS.MapPins and NS.MapPins:GetConfig().showWorldPins end,
-        function(v)
-            if NS.MapPins then
-                if type(NS.MapPins.SetWorldPinsEnabled) == "function" then
-                    NS.MapPins:SetWorldPinsEnabled(v, true)
-                else
-                    NS.MapPins:GetConfig().showWorldPins = v
-                    NS.MapPins:RefreshAllPins()
-                end
-            end
-        end,
-        "Displays Recipe Vendors and Profession Trainers on the World Map (defaults to OFF until enabled here or via /he pins).")
-    cbWorldPins:SetPoint("TOPLEFT", cbSleepBagOff, "BOTTOMLEFT", 0, -2)
-
-    local cbMiniPins = CreateOptCheckbox(panel, "Minimap Vendor & Trainer Pins",
-        function() return NS.MapPins and NS.MapPins:GetConfig().showMinimapPins end,
-        function(v)
-            if NS.MapPins then
-                if type(NS.MapPins.SetMinimapPinsEnabled) == "function" then
-                    NS.MapPins:SetMinimapPinsEnabled(v, true)
-                else
-                    NS.MapPins:GetConfig().showMinimapPins = v
-                    NS.MapPins:RefreshAllPins()
-                end
-            end
-        end,
-        "Displays Recipe Vendor and Profession Trainer pins on the Minimap (defaults to OFF until enabled; supports static & rotating minimaps).")
-    cbMiniPins:SetPoint("LEFT", cbWorldPins, "LEFT", 268, 0)
-
-    local cbRangeScan = CreateOptCheckbox(panel, "Auto-analyze recipes & skills on minimap range",
-        function() return NS.MapPins and NS.MapPins:GetConfig().minimapRangeAnalysis end,
-        function(v)
-            if NS.MapPins then
-                NS.MapPins:GetConfig().minimapRangeAnalysis = v
-                if v then NS.MapPins:RunMinimapRangeScan(false) end
-            end
-        end,
-        "Automatically analyzes vendors and trainers when you enter minimap range against known recipes, bag/bank ownership, required skill level, and local SavedVariables overrides.")
-    cbRangeScan:SetPoint("TOPLEFT", cbWorldPins, "BOTTOMLEFT", 0, -2)
-
-    local cbLimitedVendors = CreateOptCheckbox(panel, "Include Limited-Supply / Camped BoE Vendors in alerts & pins",
-        function() return type(WOWEngineDB) == "table" and WOWEngineDB.showLimitedSupplyVendors == true end,
-        function(v)
-            NS:EnsureDB()
-            WOWEngineDB.showLimitedSupplyVendors = v and true or false
-            if NS.MapPins and type(NS.MapPins.RefreshAllPins) == "function" then
-                NS.MapPins:RefreshAllPins()
-            end
-            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.matrixFrame and NS.VendorRecipeAlert.matrixFrame:IsShown() then
-                pcall(function() NS.VendorRecipeAlert:RefreshRecipeMatrix() end)
-            end
-        end,
-        "Defaults to OFF so camped limited-supply BoE vendors (e.g., Tunkk in Hammerfall) do not clutter default locator alerts unless you explicitly opt in.")
-    cbLimitedVendors:SetPoint("TOPLEFT", cbRangeScan, "BOTTOMLEFT", 0, -2)
-
-    local bPinsHub = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bPinsHub:SetSize(134, 20)
-    bPinsHub:SetPoint("LEFT", cbRangeScan, "LEFT", 358, 0)
-    bPinsHub:SetText("Map Pins & Range")
-    bPinsHub:SetScript("OnClick", function()
-        if NS.MapPins and NS.MapPins.ToggleControlWindow then
-            NS.MapPins:ToggleControlWindow()
-        end
-    end)
-
-    -- Section 2: Mail Routing & Companion Safeguards
-    local mailHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    mailHeader:SetPoint("TOPLEFT", cbLimitedVendors, "BOTTOMLEFT", 0, -10)
-    mailHeader:SetText("|cffffd100Mail Routing & Safeguards:|r")
-
-    local cbAlto = CreateOptCheckbox(panel, "Sync alts, professions, equipped bags & gold from Altoholic / DataStore",
-        function() return WOWEngineDB and WOWEngineDB.syncAltoholic end,
-        function(v)
-            NS:EnsureDB()
-            WOWEngineDB.syncAltoholic = v
-            if v and NS.Roster and NS.Roster.ScanAll then NS.Roster:ScanAll(true) end
-        end)
-    cbAlto:SetPoint("TOPLEFT", mailHeader, "BOTTOMLEFT", 0, -6)
-
-    local cbKeepOwn = CreateOptCheckbox(panel, "Keep mats on this character if it is assigned to that profession/category",
-        function() return WOWEngineDB and WOWEngineDB.keepOwnCategoryMats end,
-        function(v) NS:EnsureDB(); WOWEngineDB.keepOwnCategoryMats = v end)
-    cbKeepOwn:SetPoint("TOPLEFT", cbAlto, "BOTTOMLEFT", 0, -2)
-
-    local cbMC = CreateOptCheckbox(panel, "Protect reagents queued in Mastercraft from being mailed",
-        function() return WOWEngineDB and WOWEngineDB.protectMastercraftQueue end,
-        function(v) NS:EnsureDB(); WOWEngineDB.protectMastercraftQueue = v end)
-    cbMC:SetPoint("TOPLEFT", cbKeepOwn, "BOTTOMLEFT", 0, -2)
-
-    local cbAuc = CreateOptCheckbox(panel, "Protect items flagged by Auctionator holds",
-        function() return WOWEngineDB and WOWEngineDB.protectAuctionatorPosted end,
-        function(v) NS:EnsureDB(); WOWEngineDB.protectAuctionatorPosted = v end)
-    cbAuc:SetPoint("TOPLEFT", cbMC, "BOTTOMLEFT", 0, -2)
-
-    local cbMailEqBoE = CreateOptCheckbox(panel, "Include Equippable Disenchantable BoEs in Mailer",
-        function() return not (WOWEngineDB and WOWEngineDB.mailEquippableDisenchantableBoEs == false) end,
-        function(v) NS:EnsureDB(); WOWEngineDB.mailEquippableDisenchantableBoEs = v end,
-        "When enabled, all disenchantable BoE gear (Uncommon, Rare, and Epic armor/weapons) is routed to your Enchanter/Bank Alt even if your current character can equip it. When disabled, BoEs equippable by the current character are skipped.")
-    cbMailEqBoE:SetPoint("TOPLEFT", cbAuc, "BOTTOMLEFT", 0, -2)
-
-    local cbSuppressMC = CreateOptCheckbox(panel, "Suppress Mastercraft 'Send materials to an alt' auto-popup at mailbox",
-        function() return not (WOWEngineDB and WOWEngineDB.suppressMastercraftMailPopup == false) end,
-        function(v)
-            if NS and type(NS.ApplyMastercraftSuppression) == "function" then
-                NS:ApplyMastercraftSuppression(v)
-            else
-                WOWEngineDB.suppressMastercraftMailPopup = v
-            end
-        end,
-        "When enabled, Mastercraft's 'Send materials to an alt' window is auto-hidden on mailbox open so WOWEngine's mail controls stay unobstructed. You can still open Mastercraft's window anytime using the 'Mastercraft Mail' button or /he mcmail.")
-    cbSuppressMC:SetPoint("TOPLEFT", cbMailEqBoE, "BOTTOMLEFT", 0, -2)
-
-    -- Quick Mode Toggle Buttons
-    local bMultiMode = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bMultiMode:SetSize(215, 22)
-    bMultiMode:SetPoint("TOPLEFT", cbSuppressMC, "BOTTOMLEFT", 0, -8)
-
-    local bMcMode = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bMcMode:SetSize(195, 22)
-    bMcMode:SetPoint("LEFT", bMultiMode, "RIGHT", 8, 0)
-
-    local bMutedMgr = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bMutedMgr:SetSize(148, 22)
-    bMutedMgr:SetPoint("LEFT", bMcMode, "RIGHT", 8, 0)
-    bMutedMgr:SetText("Muted Vendors & Zones")
-    bMutedMgr:SetScript("OnClick", function()
-        if NS.Mutes and type(NS.Mutes.OpenMutedManager) == "function" then
-            NS.Mutes:OpenMutedManager()
-        end
-    end)
-
-    local function RefreshModeButtons()
-        if WOWEngineDB and WOWEngineDB.multiAltMode == "priority" then
-            bMultiMode:SetText("Multi-Alt: Priority (Alt #1)")
-        else
-            bMultiMode:SetText("Multi-Alt: Round-Robin (Split)")
-        end
-        if WOWEngineDB and WOWEngineDB.mastercraftPriority == "profit" then
-            bMcMode:SetText("Mastercraft: Profitability (AH)")
-        else
-            bMcMode:SetText("Mastercraft: Leveling Use")
-        end
+    local function RefreshModStatus()
+        local _, snugTxt = GetSnuggiesModuleMode()
+        local _, waveTxt = GetWavesModuleMode()
+        modBody:SetText(string.format(
+            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s",
+            snugTxt, waveTxt
+        ))
     end
 
-    bMultiMode:SetScript("OnClick", function()
-        WOWEngineDB.multiAltMode = (WOWEngineDB.multiAltMode == "roundrobin") and "priority" or "roundrobin"
-        RefreshModeButtons()
-    end)
-
-    bMcMode:SetScript("OnClick", function()
-        WOWEngineDB.mastercraftPriority = (WOWEngineDB.mastercraftPriority == "leveling") and "profit" or "leveling"
-        RefreshModeButtons()
-    end)
-
-    -- Section 3: Companion Addon Requirements & Live Status
+    -- Companion Addon Requirements & Live Status
     local reqHeader = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    reqHeader:SetPoint("TOPLEFT", bMultiMode, "BOTTOMLEFT", 0, -14)
+    reqHeader:SetPoint("TOPLEFT", modBody, "BOTTOMLEFT", -4, -16)
     reqHeader:SetText("|cffffd100Required Companion Addons for Optimal Functionality:|r")
 
-    local bCompLinks = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    bCompLinks:SetSize(166, 20)
-    bCompLinks:SetPoint("LEFT", reqHeader, "RIGHT", 12, 0)
-    bCompLinks:SetText("Copy CurseForge Links...")
-    bCompLinks:SetScript("OnClick", function()
-        if NS.OpenCompanionDependenciesWindow then
-            NS:OpenCompanionDependenciesWindow()
-        end
+    local bCompLinks = CreateActionButton(panel, 166, 20, "Copy CurseForge Links...", function()
+        if NS.OpenCompanionDependenciesWindow then NS:OpenCompanionDependenciesWindow() end
     end)
+    bCompLinks:SetPoint("LEFT", reqHeader, "RIGHT", 12, 0)
 
     local reqBody = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     reqBody:SetPoint("TOPLEFT", reqHeader, "BOTTOMLEFT", 0, -6)
-    reqBody:SetWidth(545)
+    reqBody:SetWidth(575)
     reqBody:SetJustifyH("LEFT")
 
     local function RefreshReqStatus()
@@ -432,30 +298,16 @@ function SP:Init()
     panel:SetScript("OnShow", function()
         if title and title.SetText then
             local liveTag = (NS and type(NS.FormatVersionTag) == "function") and NS:FormatVersionTag() or tostring(NS.Version or "dev")
-            title:SetText("|cff00aeffWOWEngine|r |cffffd100" .. liveTag .. " — Quick Config (IllusoryBias)|r")
+            title:SetText("|cff00aeffWOWEngine|r |cffffd100" .. liveTag .. " — Overview & Quick Config (IllusoryBias)|r")
         end
         cbMinimap:Refresh()
         cbLock:Refresh()
-        cbDock:Refresh()
-        cbPrompt:Refresh()
         cbLoginMsg:Refresh()
-        cbSleepBagOff:Refresh()
-        cbProfGates:Refresh()
-        cbWorldPins:Refresh()
-        cbMiniPins:Refresh()
-        cbRangeScan:Refresh()
-        cbLimitedVendors:Refresh()
-        cbAlto:Refresh()
-        cbKeepOwn:Refresh()
-        cbMC:Refresh()
-        cbAuc:Refresh()
-        cbMailEqBoE:Refresh()
-        cbSuppressMC:Refresh()
-        RefreshModeButtons()
+        RefreshModStatus()
         RefreshReqStatus()
     end)
 
-    -- Register with modern Settings API (NEVER overwrite category.ID; keep Blizzard's numeric ID for OpenToCategory!)
+    -- Register top-level category FIRST so SP.category is populated for all + subcategories
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
         local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, panel, panel.name, panel.name)
         if ok and category then
@@ -470,8 +322,470 @@ function SP:Init()
     elseif InterfaceOptions_AddCategory then
         pcall(InterfaceOptions_AddCategory, panel)
     end
-
     SP.panel = panel
+
+    -- ============================================================
+    -- SUBCATEGORY 1: Snuggies & Sleeping Bag
+    -- ============================================================
+    local pSnug = CreateFrame("Frame", "WOWEngineOptSubSnuggies", UIParent)
+    local _, sSnug = CreateSubHeader(pSnug,
+        "|cff00aeffWOWEngine|r — |cfff5a623Snuggies & Sleeping Bag|r",
+        "Cozy Sleeping Bag camp party invites, refresh toasts, H/A leaderboard, and Lv14+ Sleeping Bag Quest Tracker with cross-continent transit arrow.")
+
+    local snugStatusLbl = pSnug:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    snugStatusLbl:SetPoint("TOPLEFT", sSnug, "BOTTOMLEFT", 0, -12)
+    snugStatusLbl:SetWidth(575)
+    snugStatusLbl:SetJustifyH("LEFT")
+
+    local cbSleepBagOff = CreateOptCheckbox(pSnug, "Disable Lv14+ Sleeping Bag Tracker on this character",
+        function()
+            if NS.WaveTracker and type(NS.WaveTracker.IsSleepingBagDisabled) == "function" then
+                return NS.WaveTracker:IsSleepingBagDisabled()
+            end
+            return false
+        end,
+        function(v)
+            if NS.WaveTracker and type(NS.WaveTracker.SetSleepingBagDisabled) == "function" then
+                NS.WaveTracker:SetSleepingBagDisabled(v)
+            end
+        end,
+        "Per-character toggle (persists across /reload). The tracker also automatically hides whenever this character already owns a Sleeping Bag.")
+    cbSleepBagOff:SetPoint("TOPLEFT", snugStatusLbl, "BOTTOMLEFT", 0, -12)
+
+    local bOpenSnug = CreateActionButton(pSnug, 148, 24, "Open Snuggies Hub", function()
+        local api = NS.Snuggies or _G.Snuggies
+        if api and api.ToggleMainUI then
+            api:ToggleMainUI()
+        elseif NS.Print then
+            NS:Print("|cffff9900Snuggies module is disabled. Enable WOWEngine_Snuggies or standalone Snuggies in the AddOn List.|r")
+        end
+    end)
+    bOpenSnug:SetPoint("TOPLEFT", cbSleepBagOff, "BOTTOMLEFT", 0, -14)
+
+    local bOpenBag = CreateActionButton(pSnug, 178, 24, "Sleeping Bag Quest Tracker", function()
+        if NS.WaveTracker and NS.WaveTracker.ToggleSleepingBagTracker then
+            NS.WaveTracker:ToggleSleepingBagTracker()
+        elseif NS.SleepingBagTracker and NS.SleepingBagTracker.ToggleUI then
+            NS.SleepingBagTracker:ToggleUI()
+        elseif NS.Print then
+            NS:Print("|cffff9900Sleeping Bag Tracker is disabled. Enable WOWEngine_Snuggies or standalone Snuggies in the AddOn List.|r")
+        end
+    end)
+    bOpenBag:SetPoint("LEFT", bOpenSnug, "RIGHT", 8, 0)
+
+    local bBagArrow = CreateActionButton(pSnug, 152, 24, "Toggle Nav Arrow", function()
+        local sb = NS.SleepingBagTracker or (_G.WOWEngineModules and _G.WOWEngineModules["SleepingBagTracker"] and _G.WOWEngineModules["SleepingBagTracker"].api)
+        if sb and sb.ToggleArrow then
+            sb:ToggleArrow()
+        elseif NS.WaveTracker and NS.WaveTracker.PinSleepingBagStep then
+            NS.WaveTracker:PinSleepingBagStep()
+        elseif NS.Print then
+            NS:Print("|cffff9900Sleeping Bag Tracker is disabled. Enable WOWEngine_Snuggies or standalone Snuggies in the AddOn List.|r")
+        end
+    end)
+    bBagArrow:SetPoint("LEFT", bOpenBag, "RIGHT", 8, 0)
+
+    pSnug:SetScript("OnShow", function()
+        local _, txt = GetSnuggiesModuleMode()
+        snugStatusLbl:SetText("|cffffd100Module Mode:|r " .. txt)
+        cbSleepBagOff:Refresh()
+    end)
+    RegisterSubcategoryPanel("snuggies", "Snuggies & Sleeping Bag", pSnug)
+
+    -- ============================================================
+    -- SUBCATEGORY 2: ForeverWaves Planner
+    -- ============================================================
+    local pWaves = CreateFrame("Frame", "WOWEngineOptSubWaves", UIParent)
+    local _, sWaves = CreateSubHeader(pWaves,
+        "|cff00aeffWOWEngine|r — |cfff5a623ForeverWaves Planner|r",
+        "Multi-Alt Wave Planner 2.0 deterministic roster optimizer (5 Waves x 19 Phases), native in-game Gantt Chart, and Questie docked HUD.")
+
+    local wavesStatusLbl = pWaves:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    wavesStatusLbl:SetPoint("TOPLEFT", sWaves, "BOTTOMLEFT", 0, -12)
+    wavesStatusLbl:SetWidth(575)
+    wavesStatusLbl:SetJustifyH("LEFT")
+
+    local cbDock = CreateOptCheckbox(pWaves, "Dock WOWEngine Wave Heading onto Questie Quest List",
+        function()
+            local ws = NS:GetWaveState()
+            return ws and ws.dockQuestieHeader
+        end,
+        function(v)
+            local ws = NS:GetWaveState()
+            ws.dockQuestieHeader = v
+            if NS.WaveTracker then
+                if v then NS.WaveTracker:InitQuestieDock()
+                elseif NS.WaveTracker.questieDock then NS.WaveTracker.questieDock:Hide() end
+            end
+        end)
+    cbDock:SetPoint("TOPLEFT", wavesStatusLbl, "BOTTOMLEFT", 0, -12)
+
+    local cbPrompt = CreateOptCheckbox(pWaves, "Auto-prompt Wave Gate alert on level-up / login when cap is reached",
+        function()
+            local ws = NS:GetWaveState()
+            return ws and ws.autoPromptEnabled
+        end,
+        function(v)
+            local ws = NS:GetWaveState()
+            ws.autoPromptEnabled = v
+        end)
+    cbPrompt:SetPoint("TOPLEFT", cbDock, "BOTTOMLEFT", 0, -4)
+
+    local bOpenWaveDash = CreateActionButton(pWaves, 140, 24, "Wave Dashboard", function()
+        if NS.WaveTracker and NS.WaveTracker.ShowUI then
+            NS.WaveTracker:ShowUI()
+        end
+    end)
+    bOpenWaveDash:SetPoint("TOPLEFT", cbPrompt, "BOTTOMLEFT", 0, -14)
+
+    local bOpenWizard = CreateActionButton(pWaves, 152, 24, "Plan Builder Wizard", function()
+        if NS.WavePlanner and NS.WavePlanner.OpenPlanWizard then
+            NS.WavePlanner:OpenPlanWizard()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverWaves module is disabled. Enable WOWEngine_Waves or standalone ForeverWaves in the AddOn List.|r")
+        end
+    end)
+    bOpenWizard:SetPoint("LEFT", bOpenWaveDash, "RIGHT", 8, 0)
+
+    local bOpenGantt = CreateActionButton(pWaves, 146, 24, "In-Game Gantt Chart", function()
+        if NS.WaveGantt and NS.WaveGantt.Toggle then
+            NS.WaveGantt:Toggle()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverWaves module is disabled. Enable WOWEngine_Waves or standalone ForeverWaves in the AddOn List.|r")
+        end
+    end)
+    bOpenGantt:SetPoint("LEFT", bOpenWizard, "RIGHT", 8, 0)
+
+    pWaves:SetScript("OnShow", function()
+        local _, txt = GetWavesModuleMode()
+        wavesStatusLbl:SetText("|cffffd100Module Mode:|r " .. txt)
+        cbDock:Refresh()
+        cbPrompt:Refresh()
+    end)
+    RegisterSubcategoryPanel("waves", "ForeverWaves Planner", pWaves)
+
+    -- ============================================================
+    -- SUBCATEGORY 3: Recipes, Vendors & Map Pins
+    -- ============================================================
+    local pRec = CreateFrame("Frame", "WOWEngineOptSubRecipes", UIParent)
+    local _, sRec = CreateSubHeader(pRec,
+        "|cff00aeffWOWEngine|r — |cfff5a623Recipes, Vendors & Map Pins|r",
+        "Verified WoW: Forever (1.60.1) recipe vendor & profession trainer proximity alerts, World/Minimap pins, and completionism matrices.")
+
+    local cbProfGates = CreateOptCheckbox(pRec, "Profession Gate Trainer Alerts (Journeyman / Expert / Artisan)",
+        function()
+            if NS.WaveTracker and type(NS.WaveTracker.IsProfGateAlertsEnabled) == "function" then
+                return NS.WaveTracker:IsProfGateAlertsEnabled()
+            end
+            return not (type(WOWEngineDB) == "table" and WOWEngineDB.profGateEnabled == false)
+        end,
+        function(v)
+            if NS.WaveTracker and type(NS.WaveTracker.SetProfGateAlertsEnabled) == "function" then
+                NS.WaveTracker:SetProfGateAlertsEnabled(v)
+            else
+                NS:EnsureDB()
+                WOWEngineDB.profGateEnabled = v and true or false
+            end
+        end,
+        "Event-driven zero-CPU toast whenever a primary or secondary profession meets both skill and character-level requirements for its next WoW: Forever trainer tier. Also controllable via /he profgates.")
+    cbProfGates:SetPoint("TOPLEFT", sRec, "BOTTOMLEFT", 0, -12)
+
+    local cbWorldPins = CreateOptCheckbox(pRec, "Show World Map Vendor & Trainer Pins",
+        function() return NS.MapPins and NS.MapPins:GetConfig().showWorldPins end,
+        function(v)
+            if NS.MapPins then
+                if type(NS.MapPins.SetWorldPinsEnabled) == "function" then
+                    NS.MapPins:SetWorldPinsEnabled(v, true)
+                else
+                    NS.MapPins:GetConfig().showWorldPins = v
+                    NS.MapPins:RefreshAllPins()
+                end
+            end
+        end,
+        "Displays Recipe Vendors and Profession Trainers on the World Map (defaults to OFF until enabled here or via /he pins).")
+    cbWorldPins:SetPoint("TOPLEFT", cbProfGates, "BOTTOMLEFT", 0, -4)
+
+    local cbMiniPins = CreateOptCheckbox(pRec, "Show Minimap Vendor & Trainer Pins",
+        function() return NS.MapPins and NS.MapPins:GetConfig().showMinimapPins end,
+        function(v)
+            if NS.MapPins then
+                if type(NS.MapPins.SetMinimapPinsEnabled) == "function" then
+                    NS.MapPins:SetMinimapPinsEnabled(v, true)
+                else
+                    NS.MapPins:GetConfig().showMinimapPins = v
+                    NS.MapPins:RefreshAllPins()
+                end
+            end
+        end,
+        "Displays Recipe Vendor and Profession Trainer pins on the Minimap (supports static & rotating minimaps).")
+    cbMiniPins:SetPoint("TOPLEFT", cbWorldPins, "BOTTOMLEFT", 0, -4)
+
+    local cbRangeScan = CreateOptCheckbox(pRec, "Auto-analyze recipes & skills on minimap range",
+        function() return NS.MapPins and NS.MapPins:GetConfig().minimapRangeAnalysis end,
+        function(v)
+            if NS.MapPins then
+                NS.MapPins:GetConfig().minimapRangeAnalysis = v
+                if v then NS.MapPins:RunMinimapRangeScan(false) end
+            end
+        end,
+        "Automatically analyzes vendors and trainers when you enter minimap range (including Zephras Isle 2521 & Riverglades 2548).")
+    cbRangeScan:SetPoint("TOPLEFT", cbMiniPins, "BOTTOMLEFT", 0, -4)
+
+    local cbLimitedVendors = CreateOptCheckbox(pRec, "Include Limited-Supply / Camped BoE Vendors in alerts & pins",
+        function() return type(WOWEngineDB) == "table" and WOWEngineDB.showLimitedSupplyVendors == true end,
+        function(v)
+            NS:EnsureDB()
+            WOWEngineDB.showLimitedSupplyVendors = v and true or false
+            if NS.MapPins and type(NS.MapPins.RefreshAllPins) == "function" then
+                NS.MapPins:RefreshAllPins()
+            end
+            if NS.VendorRecipeAlert and NS.VendorRecipeAlert.matrixFrame and NS.VendorRecipeAlert.matrixFrame:IsShown() then
+                pcall(function() NS.VendorRecipeAlert:RefreshRecipeMatrix() end)
+            end
+        end,
+        "Defaults to OFF so camped limited-supply BoE vendors do not clutter default locator alerts unless opted in.")
+    cbLimitedVendors:SetPoint("TOPLEFT", cbRangeScan, "BOTTOMLEFT", 0, -4)
+
+    local bRecMatrices = CreateActionButton(pRec, 126, 24, "Matrices Hub", function()
+        if NS.ToggleMatricesHub then NS:ToggleMatricesHub()
+        elseif NS.OpenMatricesHub then NS:OpenMatricesHub() end
+    end)
+    bRecMatrices:SetPoint("TOPLEFT", cbLimitedVendors, "BOTTOMLEFT", 0, -14)
+
+    local bRecPins = CreateActionButton(pRec, 140, 24, "Map Pins & Range", function()
+        if NS.MapPins and NS.MapPins.ToggleControlWindow then
+            NS.MapPins:ToggleControlWindow()
+        end
+    end)
+    bRecPins:SetPoint("LEFT", bRecMatrices, "RIGHT", 8, 0)
+
+    local bRecMuted = CreateActionButton(pRec, 160, 24, "Muted Vendors & Zones", function()
+        if NS.Mutes and type(NS.Mutes.OpenMutedManager) == "function" then
+            NS.Mutes:OpenMutedManager()
+        end
+    end)
+    bRecMuted:SetPoint("LEFT", bRecPins, "RIGHT", 8, 0)
+
+    pRec:SetScript("OnShow", function()
+        cbProfGates:Refresh()
+        cbWorldPins:Refresh()
+        cbMiniPins:Refresh()
+        cbRangeScan:Refresh()
+        cbLimitedVendors:Refresh()
+    end)
+    RegisterSubcategoryPanel("recipes", "Recipes, Vendors & Map Pins", pRec)
+
+    -- ============================================================
+    -- SUBCATEGORY 4: Mail, Bag & Bank Logistics
+    -- ============================================================
+    local pMail = CreateFrame("Frame", "WOWEngineOptSubMail", UIParent)
+    local _, sMail = CreateSubHeader(pMail,
+        "|cff00aeffWOWEngine|r — |cfff5a623Mail, Bag & Bank Logistics|r",
+        "Blizzard TOS-compliant cross-alt material routing, 48-slot Bank Vault & B1-B8 Bag Upgrade Matrix, Lockbox Rogue routing & companion safeguards.")
+
+    local cbAlto = CreateOptCheckbox(pMail, "Sync alts, professions, equipped bags & gold from Altoholic / DataStore",
+        function() return WOWEngineDB and WOWEngineDB.syncAltoholic end,
+        function(v)
+            NS:EnsureDB()
+            WOWEngineDB.syncAltoholic = v
+            if v and NS.Roster and NS.Roster.ScanAll then NS.Roster:ScanAll(true) end
+        end)
+    cbAlto:SetPoint("TOPLEFT", sMail, "BOTTOMLEFT", 0, -12)
+
+    local cbKeepOwn = CreateOptCheckbox(pMail, "Keep mats on this character if it is assigned to that profession/category",
+        function() return WOWEngineDB and WOWEngineDB.keepOwnCategoryMats end,
+        function(v) NS:EnsureDB(); WOWEngineDB.keepOwnCategoryMats = v end)
+    cbKeepOwn:SetPoint("TOPLEFT", cbAlto, "BOTTOMLEFT", 0, -4)
+
+    local cbMC = CreateOptCheckbox(pMail, "Protect reagents queued in Mastercraft from being mailed",
+        function() return WOWEngineDB and WOWEngineDB.protectMastercraftQueue end,
+        function(v) NS:EnsureDB(); WOWEngineDB.protectMastercraftQueue = v end)
+    cbMC:SetPoint("TOPLEFT", cbKeepOwn, "BOTTOMLEFT", 0, -4)
+
+    local cbAuc = CreateOptCheckbox(pMail, "Protect items flagged by Auctionator holds",
+        function() return WOWEngineDB and WOWEngineDB.protectAuctionatorPosted end,
+        function(v) NS:EnsureDB(); WOWEngineDB.protectAuctionatorPosted = v end)
+    cbAuc:SetPoint("TOPLEFT", cbMC, "BOTTOMLEFT", 0, -4)
+
+    local cbMailEqBoE = CreateOptCheckbox(pMail, "Include Equippable Disenchantable BoEs in Mailer",
+        function() return not (WOWEngineDB and WOWEngineDB.mailEquippableDisenchantableBoEs == false) end,
+        function(v) NS:EnsureDB(); WOWEngineDB.mailEquippableDisenchantableBoEs = v end,
+        "When enabled, all disenchantable BoE gear (Uncommon, Rare, and Epic armor/weapons) is routed to your Enchanter/Bank Alt even if your current character can equip it.")
+    cbMailEqBoE:SetPoint("TOPLEFT", cbAuc, "BOTTOMLEFT", 0, -4)
+
+    local cbSuppressMC = CreateOptCheckbox(pMail, "Suppress Mastercraft 'Send materials to an alt' auto-popup at mailbox",
+        function() return not (WOWEngineDB and WOWEngineDB.suppressMastercraftMailPopup == false) end,
+        function(v)
+            if NS and type(NS.ApplyMastercraftSuppression) == "function" then
+                NS:ApplyMastercraftSuppression(v)
+            else
+                WOWEngineDB.suppressMastercraftMailPopup = v
+            end
+        end,
+        "Auto-hides Mastercraft's 'Send materials to an alt' window on mailbox open so WOWEngine's mail controls stay unobstructed. Still openable via /he mcmail.")
+    cbSuppressMC:SetPoint("TOPLEFT", cbMailEqBoE, "BOTTOMLEFT", 0, -4)
+
+    local bMultiMode = CreateFrame("Button", nil, pMail, "UIPanelButtonTemplate")
+    bMultiMode:SetSize(215, 22)
+    bMultiMode:SetPoint("TOPLEFT", cbSuppressMC, "BOTTOMLEFT", 0, -12)
+
+    local bMcMode = CreateFrame("Button", nil, pMail, "UIPanelButtonTemplate")
+    bMcMode:SetSize(205, 22)
+    bMcMode:SetPoint("LEFT", bMultiMode, "RIGHT", 8, 0)
+
+    local function RefreshModeButtons()
+        if WOWEngineDB and WOWEngineDB.multiAltMode == "priority" then
+            bMultiMode:SetText("Multi-Alt: Priority (Alt #1)")
+        else
+            bMultiMode:SetText("Multi-Alt: Round-Robin (Split)")
+        end
+        if WOWEngineDB and WOWEngineDB.mastercraftPriority == "profit" then
+            bMcMode:SetText("Mastercraft: Profitability (AH)")
+        else
+            bMcMode:SetText("Mastercraft: Leveling Use")
+        end
+    end
+
+    bMultiMode:SetScript("OnClick", function()
+        NS:EnsureDB()
+        WOWEngineDB.multiAltMode = (WOWEngineDB.multiAltMode == "roundrobin") and "priority" or "roundrobin"
+        RefreshModeButtons()
+    end)
+
+    bMcMode:SetScript("OnClick", function()
+        NS:EnsureDB()
+        WOWEngineDB.mastercraftPriority = (WOWEngineDB.mastercraftPriority == "leveling") and "profit" or "leveling"
+        RefreshModeButtons()
+    end)
+
+    local bMailBagMatrix = CreateActionButton(pMail, 150, 24, "Bag Upgrade Matrix", function()
+        if NS.BagRouter and NS.BagRouter.ToggleBagMatrix then
+            NS.BagRouter:ToggleBagMatrix()
+        end
+    end)
+    bMailBagMatrix:SetPoint("TOPLEFT", bMultiMode, "BOTTOMLEFT", 0, -12)
+
+    local bMailLedger = CreateActionButton(pMail, 130, 24, "Wealth Ledger", function()
+        if NS.BankSorter and NS.BankSorter.ToggleGoldLedgerWindow then
+            NS.BankSorter:ToggleGoldLedgerWindow()
+        end
+    end)
+    bMailLedger:SetPoint("LEFT", bMailBagMatrix, "RIGHT", 8, 0)
+
+    local bMailSetup = CreateActionButton(pMail, 148, 24, "Routing Setup Wizard", function()
+        if NS.Onboarding and NS.Onboarding.Show then NS.Onboarding:Show(1) end
+    end)
+    bMailSetup:SetPoint("LEFT", bMailLedger, "RIGHT", 8, 0)
+
+    pMail:SetScript("OnShow", function()
+        cbAlto:Refresh()
+        cbKeepOwn:Refresh()
+        cbMC:Refresh()
+        cbAuc:Refresh()
+        cbMailEqBoE:Refresh()
+        cbSuppressMC:Refresh()
+        RefreshModeButtons()
+    end)
+    RegisterSubcategoryPanel("mail", "Mail, Bag & Bank Logistics", pMail)
+
+    -- ============================================================
+    -- SUBCATEGORY 5: Talents, Stat Caps & Guides
+    -- ============================================================
+    local pTal = CreateFrame("Frame", "WOWEngineOptSubTalents", UIParent)
+    local _, sTal = CreateSubHeader(pTal,
+        "|cff00aeffWOWEngine|r — |cfff5a623Talents, Stat Caps & Guides|r",
+        "WoW: Forever (1.60.1) 51-point Phase 1 Raid & Leveling Talent Advisor, PvE/PvP Stat Caps & BiS Reference, and Unspent Point Nag Banner.")
+
+    local cbPointNag = CreateOptCheckbox(pTal, "Show Unspent Talent & Legacy Point Nag Banner",
+        function()
+            local pn = type(WOWEngineDB) == "table" and WOWEngineDB.pointNag or nil
+            return not (type(pn) == "table" and pn.bannerPermOff == true)
+        end,
+        function(v)
+            NS:EnsureDB()
+            WOWEngineDB.pointNag = WOWEngineDB.pointNag or {}
+            WOWEngineDB.pointNag.bannerPermOff = not v
+            if v then WOWEngineDB.pointNag.bannerMutedUntil = 0 end
+            if NS.PointNag and type(NS.PointNag.CheckNow) == "function" then
+                pcall(NS.PointNag.CheckNow, NS.PointNag)
+            end
+        end,
+        "Non-blocking HIGH-strata reminder when you have unspent Talent or Legacy points (auto-yields on death/res popups).")
+    cbPointNag:SetPoint("TOPLEFT", sTal, "BOTTOMLEFT", 0, -12)
+
+    local bOpenTalent = CreateActionButton(pTal, 142, 24, "Talent Advisor", function()
+        if NS.TalentAdvisor and NS.TalentAdvisor.ToggleUI then
+            NS.TalentAdvisor:ToggleUI()
+        elseif NS.TalentAdvisor and NS.TalentAdvisor.ShowUI then
+            NS.TalentAdvisor:ShowUI()
+        end
+    end)
+    bOpenTalent:SetPoint("TOPLEFT", cbPointNag, "BOTTOMLEFT", 0, -14)
+
+    local bOpenCaps = CreateActionButton(pTal, 142, 24, "Stat Caps & BiS", function()
+        if NS.StatCapsUI and NS.StatCapsUI.Toggle then
+            NS.StatCapsUI:Toggle()
+        elseif NS.StatCapsUI and NS.StatCapsUI.Show then
+            NS.StatCapsUI:Show()
+        end
+    end)
+    bOpenCaps:SetPoint("LEFT", bOpenTalent, "RIGHT", 8, 0)
+
+    local bOpenGuides = CreateActionButton(pTal, 142, 24, "Leveling Guides", function()
+        if NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
+            NS.GuideReferenceUI:Toggle()
+        elseif NS.GuideReferenceUI and NS.GuideReferenceUI.Show then
+            NS.GuideReferenceUI:Show()
+        end
+    end)
+    bOpenGuides:SetPoint("LEFT", bOpenCaps, "RIGHT", 8, 0)
+
+    pTal:SetScript("OnShow", function()
+        cbPointNag:Refresh()
+    end)
+    RegisterSubcategoryPanel("talents", "Talents, Stat Caps & Guides", pTal)
+
+    -- ============================================================
+    -- SUBCATEGORY 6: Performance & Bug Reporter
+    -- ============================================================
+    local pPerf = CreateFrame("Frame", "WOWEngineOptSubPerf", UIParent)
+    local _, sPerf = CreateSubHeader(pPerf,
+        "|cff00aeffWOWEngine|r — |cfff5a623Performance & Bug Reporter|r",
+        "Live XP/hr & Gold/hr session analytics, compact Performance HUD Bar, and one-click GitHub-ready Bug & Diagnostics Reporter.")
+
+    local bOpenPerf = CreateActionButton(pPerf, 152, 24, "Performance Matrix", function()
+        if NS.PerformanceTracker and NS.PerformanceTracker.TogglePerformanceMatrix then
+            NS.PerformanceTracker:TogglePerformanceMatrix()
+        end
+    end)
+    bOpenPerf:SetPoint("TOPLEFT", sPerf, "BOTTOMLEFT", 0, -14)
+
+    local bOpenHUD = CreateActionButton(pPerf, 136, 24, "HUD Manager", function()
+        if NS.PerformanceTracker and NS.PerformanceTracker.ToggleHUDManager then
+            NS.PerformanceTracker:ToggleHUDManager()
+        end
+    end)
+    bOpenHUD:SetPoint("LEFT", bOpenPerf, "RIGHT", 8, 0)
+
+    local bOpenBug = CreateActionButton(pPerf, 136, 24, "Bug Reporter", function()
+        if NS.BugReporter and NS.BugReporter.Show then
+            NS.BugReporter:Show()
+        end
+    end)
+    bOpenBug:SetPoint("LEFT", bOpenHUD, "RIGHT", 8, 0)
+
+    local perfInfo = pPerf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    perfInfo:SetPoint("TOPLEFT", bOpenPerf, "BOTTOMLEFT", 0, -16)
+    perfInfo:SetWidth(575)
+    perfInfo:SetJustifyH("LEFT")
+    perfInfo:SetText(
+        "|cffffd100Useful Slash Commands:|r\n" ..
+        "  • |cff00ff88/he|r — Open WOWEngine Quick Command Hub & Settings\n" ..
+        "  • |cff00ff88/he perf|r — Toggle Performance Matrix   |   |cff00ff88/he bug|r — Open Bug Reporter\n" ..
+        "  • |cff00ff88/he pins|r — Map Pins & Range Analyzer   |   |cff00ff88/he gantt|r — Wave Gantt Chart\n" ..
+        "  • |cff00ff88/he snuggies|r — Snuggies Hub   |   |cff00ff88/he bag|r — Sleeping Bag Quest Tracker"
+    )
+    RegisterSubcategoryPanel("perf", "Performance & Bug Reporter", pPerf)
 end
 
 local spInit = CreateFrame("Frame")

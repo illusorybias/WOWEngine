@@ -257,7 +257,11 @@ def verify_zero_runtime_http_and_secrets(repo_root: Path) -> List[str]:
     secret_assign_re = re.compile(
         r"""\bBLIZZARD_CLIENT_SECRET\s*=\s*["'][A-Za-z0-9_\-]{12,}["']"""
     )
-    for lua_file in sorted(repo_root.glob("*.lua")):
+    lua_candidates = list(sorted(repo_root.glob("*.lua")))
+    modules_dir = repo_root / "Modules"
+    if modules_dir.exists():
+        lua_candidates.extend(sorted(modules_dir.rglob("*.lua")))
+    for lua_file in lua_candidates:
         txt = lua_file.read_text(encoding="utf-8", errors="replace")
         for pat in http_patterns:
             if pat.search(txt):
