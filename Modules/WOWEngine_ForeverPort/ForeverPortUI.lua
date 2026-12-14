@@ -25,6 +25,7 @@ local math_floor, math_max, math_min, math_rad, math_cos, math_sin, math_deg, ma
 local tbl_insert, tbl_sort = table.insert, table.sort
 
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverPort") .. "\\Media\\ForeverPort-Icon"
+local STAR_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:11:11|t"
 local ROW_COUNT = 10
 
 local CLASS_COLORS = {
@@ -202,7 +203,7 @@ function FP:EnsureArrivalToast()
 
     local rateLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     rateLbl:SetPoint("BOTTOMLEFT", 14, 34)
-    rateLbl:SetText("|cfff5a623Rate this ride (1-5★):|r")
+    rateLbl:SetText("|cfff5a623Rate this ride (1-5 Stars):|r")
     f.rateLbl = rateLbl
 
     f.starBtns = {}
@@ -210,7 +211,7 @@ function FP:EnsureArrivalToast()
         local sb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         sb:SetSize(64, 22)
         sb:SetPoint("BOTTOMLEFT", 14 + (i - 1) * 70, 10)
-        sb:SetText(tostring(i) .. " ★")
+        sb:SetText(tostring(i) .. " " .. STAR_ICON)
         sb._stars = i
         sb:SetScript("OnClick", function(self)
             if f._hop and f._hop.nonce then
@@ -251,11 +252,11 @@ function FP:ShowArrivalToast(hop)
     UpdateSecureTargetButton(f.targetBtn, peer)
 
     if hop.tradeVerified then
-        f.badge:SetText("|cff4cff885 ★ Trade Verified ✓|r  (" .. self:FormatCopper(hop.tradeGoldCopper or 0) .. ")")
+        f.badge:SetText("|cff4cff885|r" .. STAR_ICON .. " |cff4cff88Trade Verified (OK)|r  (" .. self:FormatCopper(hop.tradeGoldCopper or 0) .. ")")
     elseif (hop.feeCopper or 0) > 0 then
         f.badge:SetText("Listed: " .. self:FormatFeeLabel(hop.feeMode, hop.feeCopper) .. "  |cff9bb3cc(Auto-verifies on trade)|r")
     else
-        f.badge:SetText("|cff4cff88Free ForeverPort Ride|r — leave a star rating below!")
+        f.badge:SetText("|cff4cff88Free ForeverPort Ride|r -- leave a star rating below!")
     end
 
     for i = 1, 5 do
@@ -266,9 +267,9 @@ function FP:ShowArrivalToast(hop)
             sb:Enable()
         end
         if i == 5 and hop.tradeVerified then
-            sb:SetText("|cff4cff885 ★ ✓|r")
+            sb:SetText("|cff4cff885|r" .. STAR_ICON .. " |cff4cff88OK|r")
         else
-            sb:SetText(tostring(i) .. " ★")
+            sb:SetText(tostring(i) .. " " .. STAR_ICON)
         end
     end
 
@@ -456,7 +457,7 @@ function FP:RefreshMainUI()
             "Active Hop: |cfff5a623%s|r -> |cff00aeff%s|r (%s)",
             tostring(self.activeHop.hostName or ""),
             tostring(self.activeHop.innName or ""),
-            self.activeHop.hostAccepted and "|cff4cff88Accepted — Cast Scroll!|r" or "|cffffd100Waiting for invite...|r"
+            self.activeHop.hostAccepted and "|cff4cff88Accepted -- Cast Scroll!|r" or "|cffffd100Waiting for invite...|r"
         ))
     else
         f.hopFooter:SetText("Select any Inn host above, click |cfff5a623Request|r, then click |cff4cff88Cast Scroll|r (Item 213548).")
@@ -515,14 +516,14 @@ function FP:RefreshHostSettingsPanel()
     c.cbSeparateIcon:SetChecked(s.separateMinimapIcon == true)
 
     local minStar = tonumber(s.minTravelerRating) or 0
-    c.minStarBtn:SetText(minStar > 0 and str_format("Min Traveler Rating: %.1f★+", minStar) or "Min Traveler Rating: Any")
+    c.minStarBtn:SetText(minStar > 0 and str_format("Min Traveler Rating: %.1f+ Stars", minStar) or "Min Traveler Rating: Any")
     c.themeBtn:SetText(self:GetActiveTheme() == "navy" and "Theme: IllusoryBias Navy & Gold" or "Theme: Standard WoW")
 
     local ignCount = 0
     for _ in pairs(self:GetDB().privateIgnore) do
         ignCount = ignCount + 1
     end
-    c.ignoreStatus:SetText(str_format("Local Private Ignore List: |cfff5a623%d|r player(s)  |cff8aa2bc(Strictly local — NEVER broadcast)|r", ignCount))
+    c.ignoreStatus:SetText(str_format("Local Private Ignore List: |cfff5a623%d|r player(s)  |cff8aa2bc(Strictly local -- NEVER broadcast)|r", ignCount))
 end
 
 local function CreateCheckbox(parent, x, y, label, onClick)
@@ -642,7 +643,7 @@ function FP:EnsureMainFrame()
         { id = "PORTAL", label = "Portals", w = 54 },
         { id = "FREE",   label = "Free",    w = 40 },
         { id = "FRIEND", label = "Friend",  w = 48 },
-        { id = "STAR4",  label = "4★+",     w = 38 },
+        { id = "STAR4",  label = "4+ Stars", w = 54 },
     }
     local fx = 212
     for _, flt in ipairs(filters) do
@@ -944,37 +945,45 @@ function FP:EnsureMainFrame()
     rateStatus:SetPoint("TOPLEFT", 14, -96)
     c.rateStatus = rateStatus
 
-    -- Checkboxes (2 tidy columns)
+    -- Checkboxes (2 clean non-overlapping columns, >= 60px clearance!)
     c.cbAutoAccept = CreateCheckbox(hostPanel, 10, -118, "Auto-Accept Verified Inn Requests (Official Inn ONLY, 15s nonce)", function(v)
         FP:GetSettings().autoAcceptInInn = v
         if FP.hostingActive then FP:SendHostBeacon() end
-    end)
-    c.cbPortalAutoAccept = CreateCheckbox(hostPanel, 355, -190, "Auto-Accept Portal Buyer Invites", function(v)
-        FP:GetSettings().portalAutoAccept = v
-        if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
     end)
     c.cbAutoHost = CreateCheckbox(hostPanel, 10, -142, "Auto-Enable Hosting When Entering an Official Inn", function(v)
         FP:GetSettings().autoHostInInn = v
         if v then FP:UpdateCurrentInn(false) end
     end)
-    c.cbAllowNew = CreateCheckbox(hostPanel, 10, -166, "Allow New Riders (0★) When Min-Star Filter Is Active", function(v)
+    c.cbAllowNew = CreateCheckbox(hostPanel, 10, -166, "Allow New Riders (0 Stars) When Min-Star Filter Is Active", function(v)
         FP:GetSettings().allowNewRiders = v
     end)
-    c.cbLSSN = CreateCheckbox(hostPanel, 10, -190, "Read-Only LibSharedScrollsNetwork-3.0 Passive Interop (Day-1 Hosts)", function(v)
+    c.cbLSSN = CreateCheckbox(hostPanel, 10, -190, "LibSharedScrollsNetwork-3.0 Interop", function(v)
         FP:GetSettings().libSharedInterop = v
     end)
-    c.cbAutoThank = CreateCheckbox(hostPanel, 10, -214, "Auto-Thank & Leave Party on Free Completed Rides", function(v)
+    c.cbLSSN:SetScript("OnEnter", function(selfCb)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Read-Only LibSharedScrollsNetwork-3.0 Passive Interop")
+        GameTooltip:AddLine("Passively displays existing Day-1 server hosts without transmitting on external prefixes.", 0.85, 0.92, 1.0, true)
+        GameTooltip:Show()
+    end)
+    c.cbLSSN:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    c.cbPortalAutoAccept = CreateCheckbox(hostPanel, 360, -190, "Auto-Accept Portal Buyer Invites", function(v)
+        FP:GetSettings().portalAutoAccept = v
+        if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
+    end)
+    c.cbAutoThank = CreateCheckbox(hostPanel, 10, -214, "Auto-Thank & Leave on Free Rides", function(v)
         FP:GetSettings().autoThankLeave = v
     end)
-    c.cbLFGTab = CreateCheckbox(hostPanel, 10, -238, "Show Group Finder Side Tab & Native Embed", function(v)
-        FP:GetSettings().showGroupFinderTab = v
-        FP:RefreshGroupFinderTab()
-    end)
-    c.cbShowBeacon = CreateCheckbox(hostPanel, 355, -214, "Show On-Screen Host Beacon Pill", function(v)
+    c.cbShowBeacon = CreateCheckbox(hostPanel, 360, -214, "Show On-Screen Host Beacon Pill", function(v)
         FP:GetSettings().showHostBeacon = v
         FP:RefreshHostBeaconPill()
     end)
-    c.cbSeparateIcon = CreateCheckbox(hostPanel, 355, -238, "Keep Separate Minimap Icon", function(v)
+    c.cbLFGTab = CreateCheckbox(hostPanel, 10, -238, "Group Finder Side Tab & Embed", function(v)
+        FP:GetSettings().showGroupFinderTab = v
+        FP:RefreshGroupFinderTab()
+    end)
+    c.cbSeparateIcon = CreateCheckbox(hostPanel, 360, -238, "Keep Separate Minimap Icon", function(v)
         local db = FP:GetDB()
         db.settings.separateMinimapIcon = v
         db.separateMinimapIcon = v
@@ -1206,19 +1215,19 @@ function FP:RefreshHostBeaconPill()
     self:ApplyThemeBackdrop(f, "window")
     if modeTag == "BOTH" then
         f.dot:SetColorTexture(0.00, 0.82, 1.00, 1.0)
-        f.line1:SetText(str_format("|cff4cff88INN + PORTALS|r • |cff00aeff%s|r • |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
-        f.line2:SetText(str_format("Hops: %d • Runes: %d • %s", hopsHosted, self:GetRuneOfPortalsCount(), tostring(rTxt)))
+        f.line1:SetText(str_format("|cff4cff88INN + PORTALS|r | |cff00aeff%s|r | |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
+        f.line2:SetText(str_format("Hops: %d | Runes: %d | %s", hopsHosted, self:GetRuneOfPortalsCount(), tostring(rTxt)))
     elseif modeTag == "PORTAL" then
         f.dot:SetColorTexture(0.75, 0.52, 0.99, 1.0)
-        f.line1:SetText(str_format("|cffc084fcPORTAL SELLER|r • |cff00aeff%s|r • |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
-        f.line2:SetText(str_format("%s • Sold: %d • %s", tostring(roleLabel), hopsHosted, tostring(rTxt)))
+        f.line1:SetText(str_format("|cffc084fcPORTAL SELLER|r | |cff00aeff%s|r | |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
+        f.line2:SetText(str_format("%s | Sold: %d | %s", tostring(roleLabel), hopsHosted, tostring(rTxt)))
     elseif modeTag == "INN" then
         f.dot:SetColorTexture(0.12, 0.95, 0.55, 1.0)
-        f.line1:SetText(str_format("|cff4cff88HOSTING|r • |cff00aeff%s|r • |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
-        f.line2:SetText(str_format("%s • Hops: %d • %s", tostring(roleLabel), hopsHosted, tostring(rTxt)))
+        f.line1:SetText(str_format("|cff4cff88HOSTING|r | |cff00aeff%s|r | |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
+        f.line2:SetText(str_format("%s | Hops: %d | %s", tostring(roleLabel), hopsHosted, tostring(rTxt)))
     else
         f.dot:SetColorTexture(0.96, 0.65, 0.14, 1.0)
-        f.line1:SetText(str_format("|cfff5a623PAUSED (Outside Inn)|r • %s", tostring(roleLabel)))
+        f.line1:SetText(str_format("|cfff5a623PAUSED (Outside Inn)|r | %s", tostring(roleLabel)))
         f.line2:SetText("|cff9bb3ccStep into an Official Inn to resume|r")
     end
     f:Show()
@@ -1232,68 +1241,89 @@ end
 
 local LFG_EMBED_ROWS = 7
 
-local function FindLowestRightSideTab(parent, ownTab)
-    if not parent then return nil end
-    local candidates = {
-        _G.LFGParentFrameTab2,
-        _G.LFGParentFrameTab1,
-        parent.Tab2,
-        parent.Tab1,
-        parent.BrowseTab,
-        parent.CreateTab,
-        _G.LFGBrowseFrameTab,
-        _G.LFGListingFrameTab,
-    }
-    local lowest = nil
-    local lowestBottom = nil
-    local pRight = parent.GetRight and parent:GetRight() or nil
+local function RegisterAndLayoutLFGSideTab(id, order, parent, tab)
+    _G.IllusoryBiasLFGSideTabs = _G.IllusoryBiasLFGSideTabs or {}
+    _G.IllusoryBiasLFGSideTabs[id] = { id = id, order = order, parent = parent, tab = tab }
 
-    local function consider(c)
-        if type(c) ~= "table" or c == ownTab then return end
-        if not (c.IsShown and c:IsShown()) then return end
-        local b = c.GetBottom and c:GetBottom() or nil
-        local l = c.GetLeft and c:GetLeft() or nil
-        if not b then return end
-        -- Must be on or near the right edge of parent (exclude bottom horizontal tabs!)
-        if pRight and l and l < (pRight - 40) then
-            return
-        end
-        if lowestBottom == nil or b < lowestBottom then
-            lowestBottom = b
-            lowest = c
-        end
-    end
+    _G.IllusoryBiasLayoutLFGSideTabs = function(lfgParent)
+        local p = lfgParent or _G.LFGParentFrame
+        if not p or (InCombatLockdown and InCombatLockdown()) then return end
+        local reg = _G.IllusoryBiasLFGSideTabs
+        if type(reg) ~= "table" then return end
 
-    for i = 1, #candidates do
-        consider(candidates[i])
-    end
-
-    if parent.GetChildren then
-        local kids = { parent:GetChildren() }
-        for i = 1, #kids do
-            local k = kids[i]
-            if k ~= ownTab and k.IsShown and k:IsShown() then
-                local w = k.GetWidth and k:GetWidth() or 999
-                local h = k.GetHeight and k:GetHeight() or 999
-                if w >= 24 and w <= 58 and h >= 24 and h <= 64 then
-                    consider(k)
+        local ownSet = {}
+        local ordered = {}
+        for _, rec in pairs(reg) do
+            if type(rec) == "table" and rec.tab then
+                ownSet[rec.tab] = true
+                if rec.tab.IsShown and rec.tab:IsShown() then
+                    tbl_insert(ordered, rec)
                 end
             end
         end
+        tbl_sort(ordered, function(a, b)
+            if (a.order or 50) ~= (b.order or 50) then
+                return (a.order or 50) < (b.order or 50)
+            end
+            return tostring(a.id or "") < tostring(b.id or "")
+        end)
+
+        -- Find Blizzard's bottom-most native right-edge LFG side tab (strictly ignoring our own registered tabs!)
+        local lowest = nil
+        local lowestBottom = nil
+        local pRight = p.GetRight and p:GetRight() or nil
+        local function consider(c)
+            if type(c) ~= "table" or ownSet[c] then return end
+            if not (c.IsShown and c:IsShown()) then return end
+            local b = c.GetBottom and c:GetBottom() or nil
+            local l = c.GetLeft and c:GetLeft() or nil
+            if not b then return end
+            if pRight and l and l < (pRight - 40) then return end
+            if lowestBottom == nil or b < lowestBottom then
+                lowestBottom = b
+                lowest = c
+            end
+        end
+
+        local nativeCandidates = {
+            _G.LFGParentFrameTab1, _G.LFGParentFrameTab2, _G.LFGParentFrameTab3,
+            p.Tab1, p.Tab2, p.Tab3, p.BrowseTab, p.CreateTab,
+            _G.LFGBrowseFrameTab, _G.LFGListingFrameTab,
+        }
+        for i = 1, #nativeCandidates do consider(nativeCandidates[i]) end
+        if p.GetChildren then
+            local kids = { p:GetChildren() }
+            for i = 1, #kids do
+                local k = kids[i]
+                if not ownSet[k] and k.IsShown and k:IsShown() then
+                    local w = k.GetWidth and k:GetWidth() or 999
+                    local h = k.GetHeight and k:GetHeight() or 999
+                    if w >= 24 and w <= 62 and h >= 24 and h <= 64 then
+                        consider(k)
+                    end
+                end
+            end
+        end
+
+        local prevAnchor = lowest
+        for i = 1, #ordered do
+            local t = ordered[i].tab
+            t:ClearAllPoints()
+            if prevAnchor then
+                t:SetPoint("TOPLEFT", prevAnchor, "BOTTOMLEFT", 0, -6)
+            else
+                t:SetPoint("TOPLEFT", p, "TOPRIGHT", -2, -162 - ((i - 1) * 42))
+            end
+            prevAnchor = t
+        end
     end
-    return lowest
+
+    _G.IllusoryBiasLayoutLFGSideTabs(parent)
 end
 
 local function PositionLFGSideTab(parent, tab)
     if not parent or not tab then return end
-    if InCombatLockdown and InCombatLockdown() then return end
-    local lowest = FindLowestRightSideTab(parent, tab)
-    tab:ClearAllPoints()
-    if lowest then
-        tab:SetPoint("TOPLEFT", lowest, "BOTTOMLEFT", 0, -10)
-    else
-        tab:SetPoint("TOPLEFT", parent, "TOPRIGHT", -2, -162)
-    end
+    RegisterAndLayoutLFGSideTab("ForeverPort", 1, parent, tab)
 end
 
 local function FindLFGInsetAnchor(parent)
@@ -1575,7 +1605,7 @@ function FP:RefreshLFGEmbedPanel()
             local isPortal = (h.listingType == "PORTAL" or h.role == "PORTAL")
             local rTxt = self:FormatRating(h.starSum, h.starCount)
             local destClr = isPortal and "|cffc084fc" or "|cff00aeff"
-            row.line1:SetText(str_format("%s%s|r • %s • %s", destClr, tostring(h.innName or h.innID or "Inn"), self:FormatFeeLabel(h.feeMode, h.feeCopper), rTxt))
+            row.line1:SetText(str_format("%s%s|r | %s | %s", destClr, tostring(h.innName or h.innID or "Inn"), self:FormatFeeLabel(h.feeMode, h.feeCopper), rTxt))
             local roleTag = isPortal and "|cffc084fc[Portal]|r" or ((h.role == "ARCANE") and "|cff3fc7eb[Arcane]|r" or "|cfff5a623[Friend]|r")
             local autoTag = h.autoAccept and " |cff4cff88[Auto]|r" or ""
             row.line2:SetText(ColorByClass(h.name, h.classFile) .. " " .. roleTag .. autoTag)
@@ -1736,13 +1766,13 @@ function FP:RefreshGroupFinderTab()
         _G.ForeverPortLFGSideTab = tab
     end
 
-    PositionLFGSideTab(parent, self.lfgSideTab)
     if showTab then
         self.lfgSideTab:Show()
     else
         self.lfgSideTab:Hide()
         self:HideLFGEmbedPanel()
     end
+    PositionLFGSideTab(parent, self.lfgSideTab)
 end
 
 -- ============================================================================
@@ -1987,7 +2017,7 @@ if type(_G.IllusoryBiasHub) == "table" then
             moduleId = "foreverport",
             order = 88,
             title = "ForeverPort Inn Network & Top-100 Stats",
-            desc = "Arcane Host & Friend of Mage ~60-Inn Scroll network, two-way 1-5★ ratings & visual graphs.",
+            desc = "Arcane Host & Friend of Mage ~60-Inn Scroll network, two-way 1-5 Star ratings & visual graphs.",
             btn = "Open ForeverPort",
             isAvailable = function() return true end,
             fn = function() FP:ToggleMainUI("network") end,

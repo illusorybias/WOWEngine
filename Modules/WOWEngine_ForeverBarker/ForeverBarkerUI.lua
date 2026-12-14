@@ -19,6 +19,7 @@ local math_floor, math_max, math_min, math_rad, math_cos, math_sin, math_deg, ma
 local tbl_insert, tbl_sort = table.insert, table.sort
 
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverBarker") .. "\\Media\\ForeverBarker-Icon"
+local STAR_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:11:11|t"
 local ROW_COUNT = 9
 local BOOK_ROWS = 10
 local LFG_ROWS = 6
@@ -139,14 +140,14 @@ function FB:EnsureRatingToast()
 
     local rateLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     rateLbl:SetPoint("BOTTOMLEFT", 14, 34)
-    rateLbl:SetText("|cfff5a623Rate this craft experience (1-5★):|r")
+    rateLbl:SetText("|cfff5a623Rate this craft experience (1-5 Stars):|r")
 
     f.starBtns = {}
     for i = 1, 5 do
         local sb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         sb:SetSize(64, 22)
         sb:SetPoint("BOTTOMLEFT", 14 + (i - 1) * 70, 10)
-        sb:SetText(tostring(i) .. " ★")
+        sb:SetText(tostring(i) .. " " .. STAR_ICON)
         sb._stars = i
         sb:SetScript("OnClick", function(selfBtn)
             if f._ord and f._ord.nonce and FB:SubmitRating(f._ord.nonce, selfBtn._stars) then
@@ -170,14 +171,14 @@ function FB:ShowRatingToast(ord)
     local peer = ord.isCrafterSide and ord.customerName or ord.crafterName
     f.sub:SetText(str_format("%s: |cfff5a623%s|r  |  Craft: |cff00aeff%s|r", ord.isCrafterSide and "Customer" or "Crafter", tostring(peer), tostring(ord.recipeName or "Craft")))
     if ord.tradeVerified then
-        f.badge:SetText("|cff4cff885 ★ Trade Verified ✓|r  (" .. self:FormatCopper(ord.tradeGoldCopper or 0) .. ")")
+        f.badge:SetText("|cff4cff885|r" .. STAR_ICON .. " |cff4cff88Trade Verified (OK)|r  (" .. self:FormatCopper(ord.tradeGoldCopper or 0) .. ")")
     else
         f.badge:SetText("Rate your " .. (ord.isCrafterSide and "customer" or "crafter") .. " below!")
     end
     for i = 1, 5 do
         local sb = f.starBtns[i]
         sb:SetEnabled(not ord.ratedByMe)
-        sb:SetText((i == 5 and ord.tradeVerified) and "|cff4cff885 ★ ✓|r" or (tostring(i) .. " ★"))
+        sb:SetText((i == 5 and ord.tradeVerified) and ("|cff4cff885|r" .. STAR_ICON .. " |cff4cff88OK|r") or (tostring(i) .. " " .. STAR_ICON))
     end
     f:Show()
     if f.Raise then f:Raise() end
@@ -263,8 +264,8 @@ function FB:RefreshBarkerBeaconPill()
     local p = self:GetDB().personal
     local rTxt = self:FormatRating(p.starSumCrafter, p.starCountCrafter)
     f.dot:SetColorTexture(0.12, 0.95, 0.55, 1.0)
-    f.line1:SetText(str_format("|cff4cff88BARKING|r • |cff00aeff%s|r • |cfff5a623%s|r", tostring(city), tostring(feePlain)))
-    f.line2:SetText(str_format("%d Recipes • Crafts: %d • %s", bookCount, math_floor(tonumber(p.craftsCompleted) or 0), tostring(rTxt)))
+    f.line1:SetText(str_format("|cff4cff88BARKING|r | |cff00aeff%s|r | |cfff5a623%s|r", tostring(city), tostring(feePlain)))
+    f.line2:SetText(str_format("%d Recipes | Crafts: %d | %s", bookCount, math_floor(tonumber(p.craftsCompleted) or 0), tostring(rTxt)))
     f:Show()
 end
 
@@ -579,7 +580,7 @@ function FB:RefreshSellerPanel()
     c.cbBeacon:SetChecked(s.showBarkerBeacon ~= false)
     c.cbSeparate:SetChecked(s.separateMinimapIcon == true)
     local ms = tonumber(s.minBuyerRating) or 0
-    c.minStarBtn:SetText(ms > 0 and str_format("Min Buyer Rating: %.1f★+", ms) or "Min Buyer Rating: Any")
+    c.minStarBtn:SetText(ms > 0 and str_format("Min Buyer Rating: %.1f+ Stars", ms) or "Min Buyer Rating: Any")
     c.themeBtn:SetText(self:GetActiveTheme() == "navy" and "Theme: IllusoryBias Navy & Gold" or "Theme: Standard WoW")
 end
 
@@ -691,7 +692,7 @@ function FB:EnsureMainFrame()
         { id = "ENGINEERING",    lbl = "Eng",   w = 36 },
         { id = "COOKING",        lbl = "Cook",  w = 40 },
         { id = "FREE",           lbl = "Tips",  w = 38 },
-        { id = "STAR4",          lbl = "4★+",   w = 36 },
+        { id = "STAR4",          lbl = "4+",    w = 36 },
     }
     local px = 196
     for _, pl in ipairs(pills) do
@@ -903,7 +904,7 @@ function FB:EnsureMainFrame()
         FB:GetSettings().autoAcceptInCity = v
         if FB.barkingActive then FB:SendBarkerBeacon() end
     end)
-    c.cbAllowNew = CreateCheckbox(sellerPanel, 10, -148, "Allow New Buyers (0★) When Min-Star Filter Is Active", function(v)
+    c.cbAllowNew = CreateCheckbox(sellerPanel, 10, -148, "Allow New Buyers (0 Stars) When Min-Star Filter Is Active", function(v)
         FB:GetSettings().allowNewBuyers = v
     end)
     c.cbLFGTab = CreateCheckbox(sellerPanel, 10, -174, "Show Stacked Group Finder Side Tab & Native Embed", function(v)
@@ -960,23 +961,91 @@ end
 
 -- ============================================================================
 -- Zero-Overlap Stacked LFG Side Tab (BELOW ForeverPort!) + Direct Native Embed
+-- Shared _G.IllusoryBiasLFGSideTabs ordered layout (immune to load order!)
 -- ============================================================================
 
+local function RegisterAndLayoutLFGSideTab(id, order, parent, tab)
+    _G.IllusoryBiasLFGSideTabs = _G.IllusoryBiasLFGSideTabs or {}
+    _G.IllusoryBiasLFGSideTabs[id] = { id = id, order = order, parent = parent, tab = tab }
+
+    _G.IllusoryBiasLayoutLFGSideTabs = function(lfgParent)
+        local p = lfgParent or _G.LFGParentFrame
+        if not p or (InCombatLockdown and InCombatLockdown()) then return end
+        local reg = _G.IllusoryBiasLFGSideTabs
+        if type(reg) ~= "table" then return end
+
+        local ownSet = {}
+        local ordered = {}
+        for _, rec in pairs(reg) do
+            if type(rec) == "table" and rec.tab then
+                ownSet[rec.tab] = true
+                if rec.tab.IsShown and rec.tab:IsShown() then
+                    tbl_insert(ordered, rec)
+                end
+            end
+        end
+        tbl_sort(ordered, function(a, b)
+            if (a.order or 50) ~= (b.order or 50) then
+                return (a.order or 50) < (b.order or 50)
+            end
+            return tostring(a.id or "") < tostring(b.id or "")
+        end)
+
+        local lowest = nil
+        local lowestBottom = nil
+        local pRight = p.GetRight and p:GetRight() or nil
+        local function consider(c)
+            if type(c) ~= "table" or ownSet[c] then return end
+            if not (c.IsShown and c:IsShown()) then return end
+            local b = c.GetBottom and c:GetBottom() or nil
+            local l = c.GetLeft and c:GetLeft() or nil
+            if not b then return end
+            if pRight and l and l < (pRight - 40) then return end
+            if lowestBottom == nil or b < lowestBottom then
+                lowestBottom = b
+                lowest = c
+            end
+        end
+
+        local nativeCandidates = {
+            _G.LFGParentFrameTab1, _G.LFGParentFrameTab2, _G.LFGParentFrameTab3,
+            p.Tab1, p.Tab2, p.Tab3, p.BrowseTab, p.CreateTab,
+            _G.LFGBrowseFrameTab, _G.LFGListingFrameTab,
+        }
+        for i = 1, #nativeCandidates do consider(nativeCandidates[i]) end
+        if p.GetChildren then
+            local kids = { p:GetChildren() }
+            for i = 1, #kids do
+                local k = kids[i]
+                if not ownSet[k] and k.IsShown and k:IsShown() then
+                    local w = k.GetWidth and k:GetWidth() or 999
+                    local h = k.GetHeight and k:GetHeight() or 999
+                    if w >= 24 and w <= 62 and h >= 24 and h <= 64 then
+                        consider(k)
+                    end
+                end
+            end
+        end
+
+        local prevAnchor = lowest
+        for i = 1, #ordered do
+            local t = ordered[i].tab
+            t:ClearAllPoints()
+            if prevAnchor then
+                t:SetPoint("TOPLEFT", prevAnchor, "BOTTOMLEFT", 0, -6)
+            else
+                t:SetPoint("TOPLEFT", p, "TOPRIGHT", -2, -162 - ((i - 1) * 42))
+            end
+            prevAnchor = t
+        end
+    end
+
+    _G.IllusoryBiasLayoutLFGSideTabs(parent)
+end
+
 local function PositionBarkerLFGSideTab(parent, tab)
-    if not parent or not tab or (InCombatLockdown and InCombatLockdown()) then return end
-    tab:ClearAllPoints()
-    -- Stack strictly BELOW ForeverPort's LFG side tab when present!
-    local fpTab = _G.ForeverPortLFGSideTab
-    if type(fpTab) == "table" and fpTab.IsShown and fpTab:IsShown() then
-        tab:SetPoint("TOPLEFT", fpTab, "BOTTOMLEFT", 0, -8)
-        return
-    end
-    local fallback = _G.LFGParentFrameTab2 or parent.Tab2 or parent.BrowseTab
-    if type(fallback) == "table" and fallback.IsShown and fallback:IsShown() then
-        tab:SetPoint("TOPLEFT", fallback, "BOTTOMLEFT", 0, -10)
-        return
-    end
-    tab:SetPoint("TOPLEFT", parent, "TOPRIGHT", -2, -206)
+    if not parent or not tab then return end
+    RegisterAndLayoutLFGSideTab("ForeverBarker", 2, parent, tab)
 end
 
 function FB:HideLFGEmbedPanel()
@@ -1093,9 +1162,9 @@ function FB:RefreshLFGEmbedPanel()
         if s then
             row._seller = s
             local rTxt = self:FormatRating(s.starSum, s.starCount)
-            row.line1:SetText(ColorName(s.name, s.classFile) .. " • |cff00aeff" .. tostring(s.city) .. "|r • " .. rTxt)
+            row.line1:SetText(ColorName(s.name, s.classFile) .. " | |cff00aeff" .. tostring(s.city) .. "|r | " .. rTxt)
             local profTxt = self.Data and self.Data:FormatProfMask(s.profMask) or "Crafter"
-            row.line2:SetText(profTxt .. " • " .. self:FormatFeeLabel(s.feeMode, s.feeCopper))
+            row.line2:SetText(profTxt .. " | " .. self:FormatFeeLabel(s.feeMode, s.feeCopper))
             row.invBtn:SetEnabled(not s.isSelf)
             row:Show()
         else
@@ -1187,8 +1256,8 @@ function FB:RefreshGroupFinderTab()
         _G.ForeverBarkerLFGSideTab = tab
     end
 
-    PositionBarkerLFGSideTab(parent, self.lfgSideTab)
     if showTab then self.lfgSideTab:Show() else self.lfgSideTab:Hide(); self:HideLFGEmbedPanel() end
+    PositionBarkerLFGSideTab(parent, self.lfgSideTab)
 end
 
 -- ============================================================================
@@ -1363,7 +1432,7 @@ if type(_G.IllusoryBiasHub) == "table" then
             moduleId = "foreverbarker",
             order = 89,
             title = "ForeverBarker Crafter Market & Top-100 Stats",
-            desc = "Live Enchanters, Master Crafters, verified Forever cooldowns, Pin Crafter & 1-5★ ratings.",
+            desc = "Live Enchanters, Master Crafters, verified Forever cooldowns, Pin Crafter & 1-5 Star ratings.",
             btn = "Open ForeverBarker",
             isAvailable = function() return true end,
             fn = function() FB:ToggleMainUI("market") end,

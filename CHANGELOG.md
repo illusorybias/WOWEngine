@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.61.15.01 (2026-12-14 — Hotfix: ERR-067 ForeverPort v1.0.1.01 & ForeverBarker UI Polish, Font Glyphs, Self-Dedupe & Stacked LFG Tab)
+
+- **Hotfix `ERR-067` — Mirrored `ForeverPort v1.0.1.01` & `ForeverBarker v1.0.0` (`Modules/WOWEngine_ForeverPort/`, `Modules/WOWEngine_ForeverBarker/`)**:
+  - Replaced missing Unicode `★` glyphs (which rendered as tofu boxes in WoW's default font) with clean native WoW texture/ASCII star formatting across both ForeverPort and ForeverBarker UIs & Top-100 stats panels (`0` non-ASCII tofu code lines).
+  - Fixed Row 4 checkbox overlap inside the Host & Settings panel.
+  - Fixed self-duplicate character listings (`Name-Realm` vs `Name` key normalization) so the player never appears twice in their own live directory.
+  - Fixed alphabetical load-order race so `ForeverBarker`'s Group Finder side-tab ALWAYS stacks cleanly below `ForeverPort`'s side-tab regardless of addon load order.
+  - Verified **19/19 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.15.01`**, **`ForeverPort v1.0.1.01`**, **`ForeverBarker v1.0.0`**, **`Snuggies v1.0.15.01`**, and **`ForeverWaves v1.0.4`**.
+
 ## 1.61.15 (2026-12-14 — Classic Mage Portal Sellers in ForeverPort v1.0.1, New WOWEngine_ForeverBarker Crafter Market Sub-Addon & 5-Folder ZIP)
 
 - **New 5th Prefixed Child Sub-Addon `WOWEngine_ForeverBarker` (`Modules/WOWEngine_ForeverBarker/`, `.pkgmeta`, `WOWEngine.toc`)**:

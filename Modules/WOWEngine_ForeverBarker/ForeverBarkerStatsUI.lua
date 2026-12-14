@@ -268,7 +268,7 @@ function FB:EnsureStatsFrame()
         { id = "overview",  lbl = "Overview",      w = 88 },
         { id = "crafters",  lbl = "Top Crafters",  w = 102 },
         { id = "customers", lbl = "Top Customers", w = 108 },
-        { id = "rated",     lbl = "Top Rated ★",   w = 96 },
+        { id = "rated",     lbl = "Top Rated",     w = 96 },
         { id = "gold",      lbl = "Gold Leaders",  w = 100 },
         { id = "graphs",    lbl = "Bar Graphs",    w = 96 },
     }
@@ -360,7 +360,7 @@ function FB:EnsureStatsFrame()
         b:Hide(); f.graphBars[i] = b
     end
     f.graphEmpty = gGroup:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.graphEmpty:SetPoint("CENTER", 0, 0); f.graphEmpty:SetText("No graph data recorded yet — complete crafts via ForeverBarker to light up the charts!")
+    f.graphEmpty:SetPoint("CENTER", 0, 0); f.graphEmpty:SetText("No graph data recorded yet -- complete crafts via ForeverBarker to light up the charts!")
 
     f:Hide()
     self.statsFrame = f

@@ -448,7 +448,7 @@ function FP:EnsureStatsFrame()
         { id = "overview",  label = "Overview",     w = 88 },
         { id = "hosts",     label = "Top Hosts",    w = 96 },
         { id = "travelers", label = "Top Travelers",w = 108 },
-        { id = "rated",     label = "Top Rated ★",  w = 100 },
+        { id = "rated",     label = "Top Rated",    w = 100 },
         { id = "gold",      label = "Gold Leaders", w = 104 },
         { id = "graphs",    label = "Bar Graphs",   w = 96 },
     }
@@ -682,7 +682,7 @@ function FP:EnsureStatsFrame()
 
     f.graphEmpty = gGroup:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.graphEmpty:SetPoint("CENTER", 0, 0)
-    f.graphEmpty:SetText("No graph data recorded yet — complete or host ForeverPort rides to light up the charts!")
+    f.graphEmpty:SetText("No graph data recorded yet -- complete or host ForeverPort rides to light up the charts!")
 
     f:Hide()
     self.statsFrame = f

@@ -99,14 +99,20 @@ end
 
 function FB:NormalizeName(name)
     if type(name) ~= "string" or name == "" then return "" end
-    local short = str_match(name, "^([^%-]+)") or name
-    short = str_gsub(short, "^%s+", "")
-    short = str_gsub(short, "%s+$", "")
+    local trimmed = str_gsub(name, "^%s+", "")
+    trimmed = str_gsub(trimmed, "%s+$", "")
+    -- ERR-067: Strip realm suffix separated by '-' OR whitespace (e.g. "Illusorybias-Lockherbmine" / "Illusorybias Lockherbmine")
+    local short = str_match(trimmed, "^([^%-%s]+)") or trimmed
     return short
 end
 
 function FB:NormalizeKey(name)
     return str_lower(self:NormalizeName(name))
+end
+
+function FB:IsSelfName(name)
+    local k = self:NormalizeKey(name)
+    return k ~= "" and k == str_lower(self:GetPlayerName())
 end
 
 function FB:GetPlayerName()
@@ -174,13 +180,15 @@ function FB:FormatFeePlain(feeMode, feeCopper)
     return "Flat Fee " .. self:FormatCopperPlain(c)
 end
 
+local STAR_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:11:11|t"
+
 function FB:FormatRating(starSum, starCount)
     local s = tonumber(starSum) or 0
     local k = tonumber(starCount) or 0
     if k <= 0 then return "|cff9bb3ccNew|r", 0 end
     local avg = s / k
     local clr = (avg < 3.5) and "|cffff6b6b" or ((avg < 4.3) and "|cffffd100" or "|cff4cff88")
-    return str_format("%s%.1f★|r |cff8aa2bc(%d)|r", clr, avg, k), avg
+    return str_format("%s%.1f|r%s |cff8aa2bc(%d)|r", clr, avg, STAR_ICON, k), avg
 end
 
 function FB:Print(msg)
@@ -779,7 +787,7 @@ function FB:StartBarking(quiet)
         local _, _, _, city = self:GetPlayerLocation()
         local s = self:GetSettings()
         self:Print(str_format(
-            "Now |cff4cff88OPEN FOR BUSINESS|r in |cff00aeff%s|r (%s • %d recipes • %s)!",
+            "Now |cff4cff88OPEN FOR BUSINESS|r in |cff00aeff%s|r (%s | %d recipes | %s)!",
             tostring(city),
             Data and Data:FormatProfMaskPlain(profMask) or "Crafter",
             bookCount,
@@ -1032,7 +1040,7 @@ function FB:SubmitRating(nonce, stars)
         self:SendWire(str_format("R|%s|%s|%d", tostring(nonce), targetRole, st), "WHISPER", peer)
     end
     self:RecordRatingStats(targetRole, peer, targetClass, st)
-    self:Print(str_format("Rated |cfff5a623%s|r |cffffd100%d ★|r on ForeverBarker!", tostring(peer), st))
+    self:Print(str_format("Rated |cfff5a623%s|r |cffffd100%d|r%s on ForeverBarker!", tostring(peer), st, STAR_ICON))
     self:NotifyUI("RATING_SUBMITTED", ord)
     return true
 end
@@ -1102,7 +1110,7 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
     local op = parts[1]
 
     if op == "B" then
-        if senderShort == self:GetPlayerName() then return end
+        if self:IsSelfName(senderShort) then return end
         if self:IsPrivatelyIgnored(senderShort) then return end
         local subLabel = parts[5] or "City"
         local cityOnly = str_match(subLabel, "^([^%-]+)") or subLabel
@@ -1212,7 +1220,7 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
         if str_lower(senderShort) ~= str_lower(tostring(expectedPeer or "")) then return end
         ord.ratedByPeer = true
         self:RecordRatingStats(ord.isCrafterSide and "C" or "B", self:GetPlayerName(), self:GetPlayerClassFile(), stars)
-        self:Print(str_format("|cfff5a623%s|r rated you |cffffd100%d ★|r on ForeverBarker!", senderShort, stars))
+        self:Print(str_format("|cfff5a623%s|r rated you |cffffd100%d|r%s on ForeverBarker!", senderShort, stars, STAR_ICON))
         self:NotifyUI("RATING_RECEIVED", ord)
     end
 end
