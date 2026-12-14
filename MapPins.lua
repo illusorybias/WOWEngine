@@ -700,6 +700,8 @@ function MP:BuildEntries()
                     y = tonumber(vData.y),
                     recipes = recCopy,
                     currency = vData.currency and tostring(vData.currency) or nil,
+                    repFaction = vData.repFaction and tostring(vData.repFaction) or nil,
+                    repFactionID = tonumber(vData.repFactionID) or nil,
                     repNote = vData.repNote and tostring(vData.repNote) or nil,
                     note = vData.note and tostring(vData.note) or nil,
                     locationNote = (type(vData.locationNote) == "string" and vData.locationNote ~= "") and vData.locationNote or nil,
@@ -2111,8 +2113,15 @@ local function PopulatePinTooltip(pinBtn, entry)
                 end
                 local evTag = (type(item.rec) == "table" and type(item.rec.event) == "string" and item.rec.event ~= "")
                     and (" |cffff77ff[Event: " .. item.rec.event .. "]|r") or ""
+                local repTag = ""
+                if NS and NS.VendorRecipeAlert and type(NS.VendorRecipeAlert.FormatRecipeReputationBadge) == "function" then
+                    local okR, rBadge = pcall(NS.VendorRecipeAlert.FormatRecipeReputationBadge, NS.VendorRecipeAlert, item.rec, entry)
+                    if okR and type(rBadge) == "string" and rBadge ~= "" then
+                        repTag = " " .. rBadge
+                    end
+                end
                 local notePart = (type(item.skillNote) == "string" and item.skillNote ~= "") and (" — " .. item.skillNote) or ""
-                GameTooltip:AddLine(string.format("  %s %s%s%s", tag, tostring(item.rec.name or ""), evTag, notePart), cr, cg, cb)
+                GameTooltip:AddLine(string.format("  %s %s%s%s%s", tag, tostring(item.rec.name or ""), evTag, notePart, repTag), cr, cg, cb)
             end
         else
             GameTooltip:AddLine("Training Analysis: " .. tostring(analysis.summary or ""), 0.4, 0.82, 1.0)

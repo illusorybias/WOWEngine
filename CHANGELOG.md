@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.61.15.03 (2026-12-14 — Hotfix: ERR-069 Color-Coded Reputation Badges with Native Check/X Icons & Verified 1.60.1 Standings)
+
+- **Hotfix `ERR-069` — Color-Coded Reputation Standing Badges Across Vendor Alerts, Recipe Matrix & Map Pins (`VendorRecipeAlert.lua`, `MapPins.lua`)**:
+  - Added live player reputation evaluation (`VRA:GetPlayerFactionStanding`, `VRA:ResolveRecipeReputationRequirement`, `VRA:FormatRecipeReputationBadge`) using safe WoW: Forever `16001` `C_Reputation` / Classic `GetFactionInfo` APIs with automatic `UPDATE_FACTION` refresh and lightweight per-character caching for alt lookups in the Vendor Recipe Matrix.
+  - Rendered clear color-coded reputation badges using native Blizzard ReadyCheck icons (zero Unicode tofu boxes!): **Green + Checkmark** (`|TInterface\RaidFrame\ReadyCheck-Ready:13:13|t`) when standing is met, **Red + X** (`|TInterface\RaidFrame\ReadyCheck-NotReady:13:13|t`) when not met — now displayed on the **3D Unlearned Recipes Alert Popup** (e.g., `Aza'bek` -> `Recipe: Wicked Smoothie` -> `Requires Durotar Supply and Logistics - Honored`), **Vendor Recipe Matrix tooltips**, and **World Map / Minimap vendor pin tooltips**.
+  - Strictly skips non-reputation descriptive notes (`Limited Supply`, `Caravan Vendor`, `Rare Spawn`, `Instance Vendor`) so only real reputation gates display check/X badges; upgraded live `InspectMerchantSlotTooltip` to capture BOTH faction name and standing directly from `"Requires <Faction> - <Standing>"` lines on visit.
+- **Verified WoW: Forever `1.60.1.71139` Reputation Standings Audit (`VendorRecipeAlert.lua`)**:
+  - Propagated structured `repFaction` across all 14 Merchant's Favor Hub vendors (7 Horde `Durotar Supply and Logistics` + 7 Alliance `Azeroth Commerce Authority`, covering all `312/312` Favor recipes).
+  - Wired all **48 verified `Vayn Moongaze` (`254151`, `Nightclaw Druids`, `factionID = 2758`)** standings (`32` `Friendly` + `16` `Honored`) and corrected **5 verified standing discrepancies** (`Lokhtos Darkbargainer` `17049` Honored, `17052` Revered, `17059` Honored; `Miranda Breechlock` `19446` Honored; `Mishta` `22773` Honored) while keeping unverified `Aisarra Nightmeadow` standings strictly `nil` for dynamic tooltip capture.
+
 ## 1.61.15.02 (2026-12-14 — Hotfix: ERR-068 Snuggies v1.0.15.02 Host Purple Diamond /tm Syntax & Secure Host Buttons)
 
 - **Hotfix `ERR-068` — Mirrored `Snuggies v1.0.15.02` (`Modules/WOWEngine_Snuggies/Snuggies.lua`)**:

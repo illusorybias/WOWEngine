@@ -68,6 +68,7 @@ local function BuildFactionFavorRecipes(profKey, factionRepName)
         local copy = {}
         for k, v in pairs(r) do copy[k] = v end
         if copy.standing then
+            copy.repFaction = tostring(factionRepName)
             copy.repNote = tostring(factionRepName) .. " - " .. tostring(copy.standing)
         elseif copy.currency then
             copy.repNote = tostring(factionRepName)
@@ -939,79 +940,79 @@ VRA.VENDORS_BY_FACTION = {
         -- 255897 at 77.0, 52.8 & Dorb 263230 held pending live MERCHANT_SHOW recipe stock confirmation — auto-captured on visit)
         [254151] = {
             npcID = 254151, name = "Vayn Moongaze", zone = "Zephras Isle", subzone = "Nightclaw Cavern", mapID = 2521, isMajorCity = false, x = 63.8, y = 36.0,
-            locationNote = "Inside Nightclaw Cavern (Shadowgale Forest)", repNote = "Nightclaw Druids Reputation Hub (Nightclaw Cavern, Zephras Isle)", isFavorHub = true,
+            locationNote = "Inside Nightclaw Cavern (Shadowgale Forest)", repFaction = "Nightclaw Druids", repFactionID = 2758, repNote = "Nightclaw Druids Reputation Hub (Nightclaw Cavern, Zephras Isle)", isFavorHub = true,
             recipes = {
-                { itemID = 276961, spellID = 1301454, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Belt", bop = true },
-                { itemID = 276963, spellID = 1301456, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Boots", bop = true },
-                { itemID = 276959, spellID = 1301452, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Bracers", bop = true },
-                { itemID = 276960, spellID = 1301453, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Gloves", bop = true },
-                { itemID = 276958, spellID = 1301451, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Harness", bop = true },
-                { itemID = 276962, spellID = 1301455, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Trousers", bop = true },
-                { itemID = 276973, spellID = 1301466, reqSkill = 50, prof = "Tailoring", name = "Pattern: Azure Stormsewn Cord", bop = true },
-                { itemID = 276971, spellID = 1301464, reqSkill = 50, prof = "Tailoring", name = "Pattern: Azure Stormsewn Cuffs", bop = true },
-                { itemID = 276972, spellID = 1301465, reqSkill = 55, prof = "Tailoring", name = "Pattern: Azure Stormsewn Handwraps", bop = true },
-                { itemID = 276974, spellID = 1301468, reqSkill = 60, prof = "Tailoring", name = "Pattern: Azure Stormsewn Leggings", bop = true },
-                { itemID = 276975, spellID = 1301469, reqSkill = 55, prof = "Tailoring", name = "Pattern: Azure Stormsewn Shoes", bop = true },
-                { itemID = 276970, spellID = 1301463, reqSkill = 60, prof = "Tailoring", name = "Pattern: Azure Stormsewn Vest", bop = true },
-                { itemID = 276965, spellID = 1301458, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Azure Windraveled Armguards", bop = true },
-                { itemID = 276969, spellID = 1301462, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Azure Windraveled Footwraps", bop = true },
-                { itemID = 276964, spellID = 1301457, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Azure Windraveled Jerkin", bop = true },
-                { itemID = 276966, spellID = 1301459, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Azure Windraveled Mitts", bop = true },
-                { itemID = 276968, spellID = 1301461, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Azure Windraveled Pants", bop = true },
-                { itemID = 276967, spellID = 1301460, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Azure Windraveled Strap", bop = true },
-                { itemID = 276937, spellID = 1301430, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Belt", bop = true },
-                { itemID = 276939, spellID = 1301432, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Boots", bop = true },
-                { itemID = 276935, spellID = 1301428, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Bracers", bop = true },
-                { itemID = 276936, spellID = 1301429, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Gloves", bop = true },
-                { itemID = 276934, spellID = 1301427, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Harness", bop = true },
-                { itemID = 276938, spellID = 1301431, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Trousers", bop = true },
-                { itemID = 276949, spellID = 1301442, reqSkill = 50, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Cord", bop = true },
-                { itemID = 276947, spellID = 1301440, reqSkill = 50, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Cuffs", bop = true },
-                { itemID = 276948, spellID = 1301441, reqSkill = 55, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Handwraps", bop = true },
-                { itemID = 276950, spellID = 1301443, reqSkill = 60, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Leggings", bop = true },
-                { itemID = 276951, spellID = 1301444, reqSkill = 55, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Shoes", bop = true },
-                { itemID = 276946, spellID = 1301439, reqSkill = 60, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Vest", bop = true },
-                { itemID = 276941, spellID = 1301434, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Armguards", bop = true },
-                { itemID = 276945, spellID = 1301438, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Footwraps", bop = true },
-                { itemID = 276940, spellID = 1301433, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Jerkin", bop = true },
-                { itemID = 276942, spellID = 1301435, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Mitts", bop = true },
-                { itemID = 276944, spellID = 1301437, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Pants", bop = true },
-                { itemID = 276943, spellID = 1301436, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Strap", bop = true },
-                { itemID = 276955, spellID = 1301448, reqSkill = 50, prof = "Blacksmithing", name = "Plans: Azure Skyforged Chain", bop = true },
-                { itemID = 276952, spellID = 1301445, reqSkill = 60, prof = "Blacksmithing", name = "Plans: Azure Skyforged Chainmail", bop = true },
-                { itemID = 276954, spellID = 1301447, reqSkill = 55, prof = "Blacksmithing", name = "Plans: Azure Skyforged Gauntlets", bop = true },
-                { itemID = 276957, spellID = 1301450, reqSkill = 55, prof = "Blacksmithing", name = "Plans: Azure Skyforged Greaves", bop = true },
-                { itemID = 276956, spellID = 1301449, reqSkill = 60, prof = "Blacksmithing", name = "Plans: Azure Skyforged Legguards", bop = true },
-                { itemID = 276953, spellID = 1301446, reqSkill = 50, prof = "Blacksmithing", name = "Plans: Azure Skyforged Wristguards", bop = true },
-                { itemID = 276931, spellID = 1301424, reqSkill = 50, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Chain", bop = true },
-                { itemID = 276928, spellID = 1301421, reqSkill = 60, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Chainmail", bop = true },
-                { itemID = 276930, spellID = 1301423, reqSkill = 55, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Gauntlets", bop = true },
-                { itemID = 276933, spellID = 1301426, reqSkill = 55, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Greaves", bop = true },
-                { itemID = 276932, spellID = 1301425, reqSkill = 60, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Legguards", bop = true },
-                { itemID = 276929, spellID = 1301422, reqSkill = 50, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Wristguards", bop = true },
+                { itemID = 276961, spellID = 1301454, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Belt", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276963, spellID = 1301456, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Boots", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276959, spellID = 1301452, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Bracers", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276960, spellID = 1301453, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Gloves", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276958, spellID = 1301451, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Harness", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276962, spellID = 1301455, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Azure Gustwoven Trousers", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276973, spellID = 1301466, reqSkill = 50, prof = "Tailoring", name = "Pattern: Azure Stormsewn Cord", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276971, spellID = 1301464, reqSkill = 50, prof = "Tailoring", name = "Pattern: Azure Stormsewn Cuffs", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276972, spellID = 1301465, reqSkill = 55, prof = "Tailoring", name = "Pattern: Azure Stormsewn Handwraps", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276974, spellID = 1301468, reqSkill = 60, prof = "Tailoring", name = "Pattern: Azure Stormsewn Leggings", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276975, spellID = 1301469, reqSkill = 55, prof = "Tailoring", name = "Pattern: Azure Stormsewn Shoes", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276970, spellID = 1301463, reqSkill = 60, prof = "Tailoring", name = "Pattern: Azure Stormsewn Vest", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276965, spellID = 1301458, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Azure Windraveled Armguards", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276969, spellID = 1301462, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Azure Windraveled Footwraps", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276964, spellID = 1301457, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Azure Windraveled Jerkin", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276966, spellID = 1301459, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Azure Windraveled Mitts", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276968, spellID = 1301461, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Azure Windraveled Pants", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276967, spellID = 1301460, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Azure Windraveled Strap", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276937, spellID = 1301430, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Belt", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276939, spellID = 1301432, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Boots", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276935, spellID = 1301428, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Bracers", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276936, spellID = 1301429, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Gloves", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276934, spellID = 1301427, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Harness", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276938, spellID = 1301431, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Cloudy Gustwoven Trousers", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276949, spellID = 1301442, reqSkill = 50, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Cord", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276947, spellID = 1301440, reqSkill = 50, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Cuffs", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276948, spellID = 1301441, reqSkill = 55, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Handwraps", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276950, spellID = 1301443, reqSkill = 60, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Leggings", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276951, spellID = 1301444, reqSkill = 55, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Shoes", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276946, spellID = 1301439, reqSkill = 60, prof = "Tailoring", name = "Pattern: Cloudy Stormsewn Vest", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276941, spellID = 1301434, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Armguards", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276945, spellID = 1301438, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Footwraps", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276940, spellID = 1301433, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Jerkin", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276942, spellID = 1301435, reqSkill = 55, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Mitts", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276944, spellID = 1301437, reqSkill = 60, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Pants", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276943, spellID = 1301436, reqSkill = 50, prof = "Leatherworking", name = "Pattern: Cloudy Windraveled Strap", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276955, spellID = 1301448, reqSkill = 50, prof = "Blacksmithing", name = "Plans: Azure Skyforged Chain", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276952, spellID = 1301445, reqSkill = 60, prof = "Blacksmithing", name = "Plans: Azure Skyforged Chainmail", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276954, spellID = 1301447, reqSkill = 55, prof = "Blacksmithing", name = "Plans: Azure Skyforged Gauntlets", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276957, spellID = 1301450, reqSkill = 55, prof = "Blacksmithing", name = "Plans: Azure Skyforged Greaves", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276956, spellID = 1301449, reqSkill = 60, prof = "Blacksmithing", name = "Plans: Azure Skyforged Legguards", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276953, spellID = 1301446, reqSkill = 50, prof = "Blacksmithing", name = "Plans: Azure Skyforged Wristguards", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276931, spellID = 1301424, reqSkill = 50, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Chain", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276928, spellID = 1301421, reqSkill = 60, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Chainmail", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276930, spellID = 1301423, reqSkill = 55, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Gauntlets", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276933, spellID = 1301426, reqSkill = 55, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Greaves", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
+                { itemID = 276932, spellID = 1301425, reqSkill = 60, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Legguards", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Honored", repNote = "Nightclaw Druids - Honored" },
+                { itemID = 276929, spellID = 1301422, reqSkill = 50, prof = "Blacksmithing", name = "Plans: Cloudy Skyforged Wristguards", bop = true, repFaction = "Nightclaw Druids", repFactionID = 2758, standing = "Friendly", repNote = "Nightclaw Druids - Friendly" },
             },
         },
         -- Reputation & Endgame Recipe Vendors
         [11557] = {
             npcID = 11557, name = "Meilosh", zone = "Felwood", subzone = "Timbermaw Hold", isMajorCity = false, x = 65.7, y = 2.9,
-            repNote = "Timbermaw Hold Reputation (Friendly–Revered)",
+            repFaction = "Timbermaw Hold", repFactionID = 576, repNote = "Timbermaw Hold Reputation (Friendly–Revered)",
             recipes = {
-                { itemID = 22392, spellID = 27837, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant 2H Weapon - Agility", bop = true, currency = "2g", repNote = "Timbermaw Hold - Friendly" },
-                { itemID = 15742, spellID = 19068, reqSkill = 250, prof = "Leatherworking", name = "Pattern: Warbear Harness", bop = false, currency = "2g", repNote = "Timbermaw Hold - Friendly" },
-                { itemID = 13484, spellID = 17561, reqSkill = 275, prof = "Alchemy", name = "Recipe: Transmute Earth to Water", bop = true, currency = "2g", repNote = "Timbermaw Hold - Friendly" },
-                { itemID = 19445, spellID = 23800, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant Weapon - Agility", bop = true, currency = "3g", repNote = "Timbermaw Hold - Honored" },
+                { itemID = 22392, spellID = 27837, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant 2H Weapon - Agility", bop = true, currency = "2g", repFaction = "Timbermaw Hold", repFactionID = 576, standing = "Friendly", repNote = "Timbermaw Hold - Friendly" },
+                { itemID = 15742, spellID = 19068, reqSkill = 250, prof = "Leatherworking", name = "Pattern: Warbear Harness", bop = false, currency = "2g", repFaction = "Timbermaw Hold", repFactionID = 576, standing = "Friendly", repNote = "Timbermaw Hold - Friendly" },
+                { itemID = 13484, spellID = 17561, reqSkill = 275, prof = "Alchemy", name = "Recipe: Transmute Earth to Water", bop = true, currency = "2g", repFaction = "Timbermaw Hold", repFactionID = 576, standing = "Friendly", repNote = "Timbermaw Hold - Friendly" },
+                { itemID = 19445, spellID = 23800, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant Weapon - Agility", bop = true, currency = "3g", repFaction = "Timbermaw Hold", repFactionID = 576, standing = "Honored", repNote = "Timbermaw Hold - Honored" },
             },
         },
         [12944] = {
             npcID = 12944, name = "Lokhtos Darkbargainer", zone = "Blackrock Depths", subzone = "The Grim Guzzler", isMajorCity = false, x = 35.0, y = 84.0,
-            locationNote = "Inside The Grim Guzzler tavern (Blackrock Depths)", repNote = "Thorium Brotherhood Reputation (Friendly–Exalted, inside BRD)",
+            locationNote = "Inside The Grim Guzzler tavern (Blackrock Depths)", repFaction = "Thorium Brotherhood", repFactionID = 59, repNote = "Thorium Brotherhood Reputation (Friendly–Revered, inside BRD)",
             recipes = {
-                { itemID = 17049, spellID = 20872, reqSkill = 270, prof = "Blacksmithing", name = "Plans: Fiery Chain Girdle", bop = true, currency = "5g", repNote = "Thorium Brotherhood - Friendly" },
-                { itemID = 18252, spellID = 22727, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Core Armor Kit", bop = true, currency = "4g", repNote = "Thorium Brotherhood - Friendly" },
-                { itemID = 17052, spellID = 20876, reqSkill = 300, prof = "Blacksmithing", name = "Plans: Dark Iron Leggings", bop = true, currency = "7g", repNote = "Thorium Brotherhood - Honored" },
-                { itemID = 19448, spellID = 23803, reqSkill = 300, prof = "Enchanting", name = "Formula: Enchant Weapon - Mighty Spirit", bop = true, currency = "8g", repNote = "Thorium Brotherhood - Honored" },
-                { itemID = 19449, spellID = 23804, reqSkill = 300, prof = "Enchanting", name = "Formula: Enchant Weapon - Mighty Intellect", bop = true, currency = "10g", repNote = "Thorium Brotherhood - Revered" },
-                { itemID = 17059, spellID = 20890, reqSkill = 300, prof = "Blacksmithing", name = "Plans: Dark Iron Reaver", bop = true, currency = "15g", repNote = "Thorium Brotherhood - Exalted" },
+                { itemID = 17049, spellID = 20872, reqSkill = 270, prof = "Blacksmithing", name = "Plans: Fiery Chain Girdle", bop = true, currency = "5g", repFaction = "Thorium Brotherhood", repFactionID = 59, standing = "Honored", repNote = "Thorium Brotherhood - Honored" },
+                { itemID = 18252, spellID = 22727, reqSkill = 300, prof = "Leatherworking", name = "Pattern: Core Armor Kit", bop = true, currency = "4g", repFaction = "Thorium Brotherhood", repFactionID = 59, standing = "Friendly", repNote = "Thorium Brotherhood - Friendly" },
+                { itemID = 17052, spellID = 20876, reqSkill = 300, prof = "Blacksmithing", name = "Plans: Dark Iron Leggings", bop = true, currency = "7g", repFaction = "Thorium Brotherhood", repFactionID = 59, standing = "Revered", repNote = "Thorium Brotherhood - Revered" },
+                { itemID = 19448, spellID = 23803, reqSkill = 300, prof = "Enchanting", name = "Formula: Enchant Weapon - Mighty Spirit", bop = true, currency = "8g", repFaction = "Thorium Brotherhood", repFactionID = 59, standing = "Honored", repNote = "Thorium Brotherhood - Honored" },
+                { itemID = 19449, spellID = 23804, reqSkill = 300, prof = "Enchanting", name = "Formula: Enchant Weapon - Mighty Intellect", bop = true, currency = "10g", repFaction = "Thorium Brotherhood", repFactionID = 59, standing = "Revered", repNote = "Thorium Brotherhood - Revered" },
+                { itemID = 17059, spellID = 20890, reqSkill = 300, prof = "Blacksmithing", name = "Plans: Dark Iron Reaver", bop = true, currency = "15g", repFaction = "Thorium Brotherhood", repFactionID = 59, standing = "Honored", repNote = "Thorium Brotherhood - Honored" },
             },
         },
         -- Remote, Coastal, Wandering & Instance Neutral Vendors across Azeroth
@@ -1067,12 +1068,12 @@ VRA.VENDORS_BY_FACTION = {
         },
         [11536] = {
             npcID = 11536, name = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", subzone = "Light's Hope Chapel", isMajorCity = false, x = 81.5, y = 59.2, prof = "Alchemy / Enchanting / Tailoring / First Aid",
-            repNote = "Argent Dawn Reputation (Honored–Revered)",
+            repFaction = "Argent Dawn", repFactionID = 529, repNote = "Argent Dawn Reputation (Honored)",
             recipes = {
-                { itemID = 13482, spellID = 17559, reqSkill = 275, prof = "Alchemy", name = "Recipe: Transmute Air to Fire", bop = true, repNote = "Argent Dawn - Honored" },
-                { itemID = 19446, spellID = 23801, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant Bracer - Mana Regeneration", bop = true, repNote = "Argent Dawn - Revered" },
-                { itemID = 19216, spellID = 23664, reqSkill = 255, prof = "Tailoring", name = "Pattern: Argent Boots", bop = true, repNote = "Argent Dawn - Honored" },
-                { itemID = 19442, spellID = 23787, reqSkill = 300, prof = "First Aid", name = "Formula: Powerful Anti-Venom", bop = true, repNote = "Argent Dawn - Honored" },
+                { itemID = 13482, spellID = 17559, reqSkill = 275, prof = "Alchemy", name = "Recipe: Transmute Air to Fire", bop = true, repFaction = "Argent Dawn", repFactionID = 529, standing = "Honored", repNote = "Argent Dawn - Honored" },
+                { itemID = 19446, spellID = 23801, reqSkill = 290, prof = "Enchanting", name = "Formula: Enchant Bracer - Mana Regeneration", bop = true, repFaction = "Argent Dawn", repFactionID = 529, standing = "Honored", repNote = "Argent Dawn - Honored" },
+                { itemID = 19216, spellID = 23664, reqSkill = 255, prof = "Tailoring", name = "Pattern: Argent Boots", bop = true, repFaction = "Argent Dawn", repFactionID = 529, standing = "Honored", repNote = "Argent Dawn - Honored" },
+                { itemID = 19442, spellID = 23787, reqSkill = 300, prof = "First Aid", name = "Formula: Powerful Anti-Venom", bop = true, repFaction = "Argent Dawn", repFactionID = 529, standing = "Honored", repNote = "Argent Dawn - Honored" },
             },
         },
         [266901] = {
@@ -1139,9 +1140,9 @@ VRA.VENDORS_BY_FACTION = {
         },
         [15179] = {
             npcID = 15179, name = "Mishta", zone = "Silithus", subzone = "Cenarion Hold", isMajorCity = false, x = 49.8, y = 37.0, prof = "Tailoring",
-            repNote = "Cenarion Circle Reputation",
+            repFaction = "Cenarion Circle", repFactionID = 609, repNote = "Cenarion Circle Reputation",
             recipes = {
-                { itemID = 22773, spellID = 28481, reqSkill = 300, prof = "Tailoring", name = "Pattern: Sylvan Crown", bop = true, repNote = "Cenarion Circle - Friendly" },
+                { itemID = 22773, spellID = 28481, reqSkill = 300, prof = "Tailoring", name = "Pattern: Sylvan Crown", bop = true, repFaction = "Cenarion Circle", repFactionID = 609, standing = "Honored", repNote = "Cenarion Circle - Honored" },
             },
         },
         [14371] = {
@@ -1160,9 +1161,9 @@ VRA.VENDORS_BY_FACTION = {
         },
         [14624] = {
             npcID = 14624, name = "Master Smith Burninate", zone = "Searing Gorge", subzone = "Thorium Point", isMajorCity = false, x = 38.8, y = 28.5, prof = "Blacksmithing",
-            repNote = "Thorium Brotherhood — Thorium Point",
+            repFaction = "Thorium Brotherhood", repFactionID = 59, repNote = "Thorium Brotherhood — Thorium Point",
             recipes = {
-                { itemID = 17051, spellID = 20874, reqSkill = 270, prof = "Blacksmithing", name = "Plans: Dark Iron Bracers", bop = true, repNote = "Thorium Brotherhood - Friendly" },
+                { itemID = 17051, spellID = 20874, reqSkill = 270, prof = "Blacksmithing", name = "Plans: Dark Iron Bracers", bop = true, repFaction = "Thorium Brotherhood", repFactionID = 59, standing = "Friendly", repNote = "Thorium Brotherhood - Friendly" },
             },
         },
     },
@@ -1348,6 +1349,9 @@ for facKey, facTbl in pairs(VRA.VENDORS_BY_FACTION) do
                                 local ex = seenRec[dk]
                                 if rec.bop == true then ex.bop = true end
                                 if rec.spellID and not ex.spellID then ex.spellID = rec.spellID end
+                                if rec.repFaction and not ex.repFaction then ex.repFaction = rec.repFaction end
+                                if rec.repFactionID and not ex.repFactionID then ex.repFactionID = rec.repFactionID end
+                                if rec.standing and not ex.standing then ex.standing = rec.standing end
                                 if rec.repNote and not ex.repNote then ex.repNote = rec.repNote end
                                 if rec.currency and not ex.currency then ex.currency = rec.currency end
                             end
@@ -1730,6 +1734,305 @@ function VRA:FormatRecipeSkillNote(charName, rec, charProfs, locLabel)
         return string.format("Requires %s %d", profLabel, reqSkill)
     end
     return prof and ("Requires " .. prof) or ""
+end
+
+-- ERR-069: WoW Lua 1-indexed standingID labels & ranks (1=Hated..8=Exalted; 4=Neutral..8=Exalted)
+VRA.REP_STANDING_LABELS = {
+    [1] = "Hated",
+    [2] = "Hostile",
+    [3] = "Unfriendly",
+    [4] = "Neutral",
+    [5] = "Friendly",
+    [6] = "Honored",
+    [7] = "Revered",
+    [8] = "Exalted",
+}
+VRA.REP_STANDING_RANK = {
+    hated      = 1,
+    hostile    = 2,
+    unfriendly = 3,
+    neutral    = 4,
+    friendly   = 5,
+    honored    = 6,
+    revered    = 7,
+    exalted    = 8,
+}
+VRA.REP_STANDING_CANON = {
+    hated      = "Hated",
+    hostile    = "Hostile",
+    unfriendly = "Unfriendly",
+    neutral    = "Neutral",
+    friendly   = "Friendly",
+    honored    = "Honored",
+    revered    = "Revered",
+    exalted    = "Exalted",
+}
+
+local REP_ICON_READY     = "|TInterface\\RaidFrame\\ReadyCheck-Ready:13:13|t"
+local REP_ICON_NOT_READY = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:13:13|t"
+
+VRA._playerRepCache = nil
+VRA._pmRepIndexBuilt = false
+VRA._pmRepByItemID = {}
+VRA._pmRepBySpellID = {}
+VRA._pmRepByKey = {}
+
+function VRA:InvalidateReputationCache()
+    VRA._playerRepCache = nil
+end
+
+local function NormalizeFactionKey(name)
+    if type(name) ~= "string" then return nil end
+    local s = string.lower(string.gsub(name, "^%s*(.-)%s*$", "%1"))
+    if s == "" then return nil end
+    return s
+end
+
+-- Parse strictly "<Faction> - <Standing>" where <Standing> is a valid WoW standing word.
+-- Ignores descriptive non-rep notes ("Limited Supply", "Caravan Vendor", "Rare Spawn (~40m)", "Instance Vendor — ...").
+local function ParseStrictRepNote(repNote)
+    if type(repNote) ~= "string" or repNote == "" then return nil, nil end
+    local fac, st = string.match(repNote, "^%s*(.-)%s*%-%s*([%a]+)%s*$")
+    if not fac or fac == "" or not st then return nil, nil end
+    local stLow = string.lower(st)
+    local canon = VRA.REP_STANDING_CANON[stLow]
+    if not canon then return nil, nil end
+    return fac, canon
+end
+
+local function EnsurePMRepIndex()
+    if VRA._pmRepIndexBuilt then return end
+    local pm = NS and NS.ProfessionMatrices
+    if type(pm) ~= "table" or type(pm.REPUTATION_RECIPES) ~= "table" then return end
+    VRA._pmRepIndexBuilt = true
+    for _, entry in ipairs(pm.REPUTATION_RECIPES) do
+        if type(entry) == "table" then
+            local fac, st = entry.repFaction, entry.standing
+            if (not fac or not st) and type(entry.source) == "string" then
+                fac, st = ParseStrictRepNote(entry.source)
+            end
+            if not fac and type(entry.faction) == "string" and entry.faction ~= "Neutral" and entry.faction ~= "Horde" and entry.faction ~= "Alliance" then
+                fac = entry.faction
+            end
+            if fac and st then
+                local stCanon = VRA.REP_STANDING_CANON[string.lower(tostring(st))]
+                if stCanon then
+                    local recInfo = { repFaction = fac, repFactionID = tonumber(entry.repFactionID or entry.factionID), standing = stCanon }
+                    local iid = tonumber(entry.itemID)
+                    local sid = tonumber(entry.spellID)
+                    if iid and not VRA._pmRepByItemID[iid] then VRA._pmRepByItemID[iid] = recInfo end
+                    if sid and not VRA._pmRepBySpellID[sid] then VRA._pmRepBySpellID[sid] = recInfo end
+                    local fk, sk = NormalizeRecipeKey(entry.name)
+                    if fk and not VRA._pmRepByKey[fk] then VRA._pmRepByKey[fk] = recInfo end
+                    if sk and sk ~= "" and not VRA._pmRepByKey[sk] then VRA._pmRepByKey[sk] = recInfo end
+                end
+            end
+        end
+    end
+end
+
+-- Scan active player's live reputation standings safely on WoW: Forever 16001 (C_Reputation + GetFactionInfo).
+-- Caches in memory until UPDATE_FACTION & persists a lightweight snapshot per character for Matrix alt lookups.
+function VRA:ScanActivePlayerReputations(force)
+    if (not force) and type(VRA._playerRepCache) == "table" then
+        return VRA._playerRepCache
+    end
+    local byName = {}
+    local byID = {}
+
+    if C_Reputation and type(C_Reputation.GetNumFactions) == "function" and type(C_Reputation.GetFactionDataByIndex) == "function" then
+        local okN, num = pcall(C_Reputation.GetNumFactions)
+        num = (okN and type(num) == "number") and num or 0
+        for i = 1, num do
+            local okD, data = pcall(C_Reputation.GetFactionDataByIndex, i)
+            if okD and type(data) == "table" then
+                local rName = data.name
+                local stID = tonumber(data.reaction or data.standingID)
+                local fid = tonumber(data.factionID)
+                if type(rName) == "string" and not (C and C.IsSecret and C.IsSecret(rName)) and stID then
+                    local nk = NormalizeFactionKey(rName)
+                    if nk then byName[nk] = stID end
+                end
+                if fid and stID then
+                    byID[fid] = stID
+                end
+            end
+        end
+    elseif type(GetNumFactions) == "function" and type(GetFactionInfo) == "function" then
+        local okN, num = pcall(GetNumFactions)
+        num = (okN and type(num) == "number") and num or 0
+        for i = 1, num do
+            local okF, rName, _, standingID, _, _, _, _, _, isHeader, _, _, _, _, fid = pcall(GetFactionInfo, i)
+            if okF and not isHeader and type(rName) == "string" and not (C and C.IsSecret and C.IsSecret(rName)) then
+                local stID = tonumber(standingID)
+                if stID then
+                    local nk = NormalizeFactionKey(rName)
+                    if nk then byName[nk] = stID end
+                    local nfid = tonumber(fid)
+                    if nfid then byID[nfid] = stID end
+                end
+            end
+        end
+    end
+
+    local snap = { byName = byName, byID = byID }
+    VRA._playerRepCache = snap
+
+    -- Persist compact snapshot per character for cross-character Matrix tooltip badges
+    if type(WOWEngineDB) == "table" then
+        local playerName = C and type(C.GetPlayerName) == "function" and C.GetPlayerName() or nil
+        if type(playerName) == "string" and playerName ~= "" then
+            WOWEngineDB.reputationsByChar = type(WOWEngineDB.reputationsByChar) == "table" and WOWEngineDB.reputationsByChar or {}
+            local persisted = {}
+            for k, v in pairs(byName) do persisted[k] = v end
+            for fid, v in pairs(byID) do persisted["id:" .. tostring(fid)] = v end
+            WOWEngineDB.reputationsByChar[playerName] = persisted
+        end
+    end
+    return snap
+end
+
+-- Returns: standingRank (1..8 or nil), standingLabel ("Friendly" or nil), isEvaluated (true for active player or cached alt)
+function VRA:GetPlayerFactionStanding(factionName, factionID, targetCharName)
+    local playerName = C and type(C.GetPlayerName) == "function" and C.GetPlayerName() or nil
+    local isActivePlayer = (not targetCharName) or (playerName and string.lower(tostring(targetCharName)) == string.lower(tostring(playerName)))
+    local nk = NormalizeFactionKey(factionName)
+    local nfid = tonumber(factionID)
+
+    if isActivePlayer then
+        local snap = VRA:ScanActivePlayerReputations(false)
+        local stID = nil
+        if nfid and snap.byID[nfid] then
+            stID = snap.byID[nfid]
+        elseif nfid and C_Reputation and type(C_Reputation.GetFactionDataByID) == "function" then
+            local okD, data = pcall(C_Reputation.GetFactionDataByID, nfid)
+            if okD and type(data) == "table" then
+                stID = tonumber(data.reaction or data.standingID)
+                if stID then snap.byID[nfid] = stID end
+            end
+        end
+        if not stID and nk and snap.byName[nk] then
+            stID = snap.byName[nk]
+        end
+        if stID and VRA.REP_STANDING_LABELS[stID] then
+            return stID, VRA.REP_STANDING_LABELS[stID], true
+        end
+        return nil, nil, true
+    end
+
+    -- Alt lookup from lightweight SavedVariables cache
+    if type(WOWEngineDB) == "table" and type(WOWEngineDB.reputationsByChar) == "table" then
+        local altRep = WOWEngineDB.reputationsByChar[targetCharName]
+        if type(altRep) == "table" then
+            local stID = (nfid and tonumber(altRep["id:" .. tostring(nfid)])) or (nk and tonumber(altRep[nk])) or nil
+            if stID and VRA.REP_STANDING_LABELS[stID] then
+                return stID, VRA.REP_STANDING_LABELS[stID], true
+            end
+            return nil, nil, true
+        end
+    end
+    return nil, nil, false
+end
+
+-- Resolve structured reputation requirement (repFaction, reqStanding, reqRank, repFactionID) for any vendor recipe.
+-- Strictly returns nil for non-rep recipes (e.g. Limited Supply, Caravan Vendor, Rare Spawn, Instance Vendor).
+function VRA:ResolveRecipeReputationRequirement(rec, vendorData)
+    if type(rec) ~= "table" then return nil, nil, nil, nil end
+
+    local fac = (type(rec.repFaction) == "string" and rec.repFaction ~= "") and rec.repFaction or nil
+    local fid = tonumber(rec.repFactionID) or (type(vendorData) == "table" and tonumber(vendorData.repFactionID)) or nil
+    local stRaw = (type(rec.standing) == "string" and rec.standing ~= "") and rec.standing or nil
+
+    if not fac and type(vendorData) == "table" and type(vendorData.repFaction) == "string" and vendorData.repFaction ~= "" then
+        fac = vendorData.repFaction
+    end
+
+    if (not fac or not stRaw) and type(rec.repNote) == "string" and rec.repNote ~= "" then
+        local pFac, pSt = ParseStrictRepNote(rec.repNote)
+        if pFac and pSt then
+            if not fac then fac = pFac end
+            if not stRaw then stRaw = pSt end
+        end
+    end
+
+    -- Fallback 1: Static VRA recipe catalog index (covers live merchant scan objects missing static rep fields)
+    if not fac or not stRaw then
+        local iid = tonumber(rec.itemID)
+        local fk, sk = NormalizeRecipeKey(rec.name)
+        local meta = (iid and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[iid])
+            or (fk and VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[fk])
+            or (sk and sk ~= "" and VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[sk])
+            or nil
+        if type(meta) == "table" then
+            if not fac and type(meta.repFaction) == "string" and meta.repFaction ~= "" then fac = meta.repFaction end
+            if not fid and tonumber(meta.repFactionID) then fid = tonumber(meta.repFactionID) end
+            if not stRaw and type(meta.standing) == "string" and meta.standing ~= "" then stRaw = meta.standing end
+            if (not fac or not stRaw) and type(meta.repNote) == "string" and meta.repNote ~= "" then
+                local pFac, pSt = ParseStrictRepNote(meta.repNote)
+                if pFac and pSt then
+                    if not fac then fac = pFac end
+                    if not stRaw then stRaw = pSt end
+                end
+            end
+        end
+    end
+
+    -- Fallback 2: Cross-reference ProfessionMatrices.REPUTATION_RECIPES by itemID / spellID / name
+    if not fac or not stRaw then
+        EnsurePMRepIndex()
+        local iid = tonumber(rec.itemID)
+        local sid = tonumber(rec.spellID)
+        local fk, sk = NormalizeRecipeKey(rec.name)
+        local pmMeta = (iid and VRA._pmRepByItemID[iid])
+            or (sid and VRA._pmRepBySpellID[sid])
+            or (fk and VRA._pmRepByKey[fk])
+            or (sk and sk ~= "" and VRA._pmRepByKey[sk])
+            or nil
+        if type(pmMeta) == "table" then
+            if not fac then fac = pmMeta.repFaction end
+            if not fid then fid = pmMeta.repFactionID end
+            if not stRaw then stRaw = pmMeta.standing end
+        end
+    end
+
+    if not fac or not stRaw then return nil, nil, nil, nil end
+    local stLow = string.lower(tostring(stRaw))
+    local reqRank = VRA.REP_STANDING_RANK[stLow]
+    local reqCanon = VRA.REP_STANDING_CANON[stLow]
+    if not reqRank or not reqCanon then return nil, nil, nil, nil end
+    return fac, reqCanon, reqRank, fid
+end
+
+-- ERR-069: Render color-coded Reputation Badge with native Blizzard ReadyCheck check/X textures (zero Unicode tofu boxes!).
+-- Green + Checkmark when standing is met; Red + X when not met.
+function VRA:FormatRecipeReputationBadge(rec, vendorData, targetCharName)
+    local reqFaction, reqStanding, reqRank, reqFactionID = VRA:ResolveRecipeReputationRequirement(rec, vendorData)
+    if not reqFaction or not reqStanding or not reqRank then
+        return ""
+    end
+
+    local curRank, curLabel, isEvaluated = VRA:GetPlayerFactionStanding(reqFaction, reqFactionID, targetCharName)
+    if not isEvaluated then
+        return string.format("|cffff9900[Requires %s - %s]|r", tostring(reqFaction), tostring(reqStanding))
+    end
+
+    -- Neutral (rank 4) is met by default unless player is explicitly Hated/Hostile/Unfriendly (ranks 1..3)
+    local isMet = false
+    if curRank then
+        isMet = (curRank >= reqRank)
+    elseif reqRank <= 4 then
+        isMet = true
+        curLabel = "Neutral"
+    end
+
+    if isMet then
+        return string.format("|cff33ff66[%s Requires %s - %s (have %s)]|r",
+            REP_ICON_READY, tostring(reqFaction), tostring(reqStanding), tostring(curLabel or reqStanding))
+    else
+        local haveStr = curLabel or "Not Met"
+        return string.format("|cffff4444[%s Requires %s - %s (have %s)]|r",
+            REP_ICON_NOT_READY, tostring(reqFaction), tostring(reqStanding), tostring(haveStr))
+    end
 end
 
 local liveRecipeItemTip = nil
@@ -2227,6 +2530,11 @@ local function RecordVendorSighting(vendorInfo, recipesList, sourceTag)
                         prof = rec.prof or (type(existing) == "table" and existing.prof) or nil,
                         reqSkill = tonumber(rec.reqSkill) or (type(existing) == "table" and tonumber(existing.reqSkill)) or nil,
                         bop = (rec.bop == true) or (type(existing) == "table" and existing.bop == true) or nil,
+                        repFaction = rec.repFaction or (type(existing) == "table" and existing.repFaction) or nil,
+                        repFactionID = tonumber(rec.repFactionID) or (type(existing) == "table" and tonumber(existing.repFactionID)) or nil,
+                        standing = rec.standing or (type(existing) == "table" and existing.standing) or nil,
+                        repNote = rec.repNote or (type(existing) == "table" and existing.repNote) or nil,
+                        currency = rec.currency or (type(existing) == "table" and existing.currency) or nil,
                     }
                 end
             end
@@ -2424,17 +2732,19 @@ local function GetVendorScanTooltip()
     return scanTip
 end
 
--- Inspect merchant slot tooltip for "Already known", "Requires <Profession> (<Skill>)", BoP, and standing gate (stopping before "Use:")
+-- Inspect merchant slot tooltip for "Already known", "Requires <Profession> (<Skill>)", BoP, and reputation gate (stopping before "Use:")
 local function InspectMerchantSlotTooltip(slotIdx)
     local alreadyKnown = false
     local reqProf = nil
     local reqSkill = nil
     local isBoP = false
     local standing = nil
+    local repFaction = nil
     local sawUseLine = false
     local knownConst = ITEM_SPELL_KNOWN and string.lower(ITEM_SPELL_KNOWN) or "already known"
     local bopConst = ITEM_BIND_ON_PICKUP and string.lower(ITEM_BIND_ON_PICKUP) or "binds when picked up"
     local standingWords = {
+        neutral  = "Neutral",
         friendly = "Friendly",
         honored  = "Honored",
         revered  = "Revered",
@@ -2443,7 +2753,8 @@ local function InspectMerchantSlotTooltip(slotIdx)
 
     local function checkLine(rawText)
         if not rawText or C.IsSecret(rawText) then return end
-        local low = string.lower(tostring(rawText))
+        local rawStr = tostring(rawText)
+        local low = string.lower(rawStr)
         if string.match(low, "^%s*use:") then
             sawUseLine = true
         end
@@ -2466,10 +2777,20 @@ local function InspectMerchantSlotTooltip(slotIdx)
             end
         end
         if not standing and not sawUseLine and string.find(low, "requires ", 1, true) then
-            for swLow, swCanon in pairs(standingWords) do
-                if string.find(low, "- " .. swLow, 1, true) or string.find(low, " " .. swLow .. "%s*$") then
-                    standing = swCanon
-                    break
+            local capFac, capSt = string.match(rawStr, "[Rr]equires%s+(.-)%s*%-%s*([%a]+)%s*$")
+            if capFac and capFac ~= "" and capSt then
+                local stCanon = standingWords[string.lower(capSt)]
+                if stCanon then
+                    repFaction = capFac
+                    standing = stCanon
+                end
+            end
+            if not standing then
+                for swLow, swCanon in pairs(standingWords) do
+                    if string.find(low, "- " .. swLow, 1, true) or string.find(low, " " .. swLow .. "%s*$") then
+                        standing = swCanon
+                        break
+                    end
                 end
             end
         end
@@ -2482,7 +2803,7 @@ local function InspectMerchantSlotTooltip(slotIdx)
                 checkLine(line.leftText)
                 checkLine(line.rightText)
             end
-            return alreadyKnown, reqProf, reqSkill, isBoP, standing
+            return alreadyKnown, reqProf, reqSkill, isBoP, standing, repFaction
         end
     end
 
@@ -2497,7 +2818,7 @@ local function InspectMerchantSlotTooltip(slotIdx)
             if right then checkLine(right:GetText()) end
         end
     end
-    return alreadyKnown, reqProf, reqSkill, isBoP, standing
+    return alreadyKnown, reqProf, reqSkill, isBoP, standing, repFaction
 end
 
 -- Read non-gold alternate currency cost (e.g. "45 Merchant's Favor") for a merchant slot (100% read-only, nil-safe)
@@ -2562,7 +2883,7 @@ function VRA:EnsureAlertFrame()
     if VRA.frame then return VRA.frame end
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineVendorRecipeAlertFrame", UIParent, template)
-    f:SetSize(432, 176)
+    f:SetSize(468, 192)
     f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 145)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -2663,12 +2984,12 @@ function VRA:EnsureAlertFrame()
     scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 38)
 
     local listChild = CreateFrame("Frame", nil, scroll)
-    listChild:SetSize(256, 120)
+    listChild:SetSize(296, 134)
     scroll:SetScrollChild(listChild)
 
     local listTxt = listChild:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     listTxt:SetPoint("TOPLEFT", 2, -2)
-    listTxt:SetWidth(250)
+    listTxt:SetWidth(290)
     listTxt:SetJustifyH("LEFT")
     f.listChild = listChild
     f.listTxt = listTxt
@@ -3072,6 +3393,7 @@ RenderTopActiveAlert = function(playSound)
             locLabel = loc
         end
         local note = VRA:FormatRecipeSkillNote(playerName, rec, playerProfs, locLabel)
+        local repBadge = VRA:FormatRecipeReputationBadge(rec, vendorData, playerName)
         local bopBadge = (rec.bop == true) and " |cffff4444[BoP — Buy on Crafter Only!]|r" or ""
         local limBadge = (rec.limitedStock == true) and " |cffff9933[Limited Stock]|r" or ""
         local evBadge = (type(rec.event) == "string" and rec.event ~= "") and (" |cffff77ff[Event: " .. rec.event .. "]|r") or ""
@@ -3086,6 +3408,9 @@ RenderTopActiveAlert = function(playSound)
         else
             local skillPart = (note ~= "") and (" |cff00aeff[" .. note .. "]|r") or (rec.prof and (" |cff00aeff[" .. rec.prof .. "]|r") or "")
             table.insert(lines, "|cffffd100•|r " .. tostring(rec.name) .. skillPart .. bopBadge .. limBadge .. evBadge)
+        end
+        if repBadge ~= "" then
+            table.insert(lines, "   " .. repBadge)
         end
     end
     if hasAnyLimitedStock then
@@ -3820,7 +4145,7 @@ function VRA:ScanOpenMerchant()
             end
 
             if isRecipe then
-                local alreadyKnown, reqProf, reqSkill, tipBoP, tipStanding = InspectMerchantSlotTooltip(i)
+                local alreadyKnown, reqProf, reqSkill, tipBoP, tipStanding, tipRepFaction = InspectMerchantSlotTooltip(i)
                 local liveCurrency = InspectMerchantSlotCurrency(i)
                 local itemID = link and C.ExtractItemID(link) or nil
                 local rk = NormalizeRecipeKey(itemName)
@@ -3842,6 +4167,10 @@ function VRA:ScanOpenMerchant()
                 local isBoP = (tipBoP == true) or (catMeta and catMeta.bop == true) or false
                 local effCurrency = liveCurrency or (catMeta and catMeta.currency) or nil
                 local effStanding = tipStanding or (catMeta and catMeta.standing) or nil
+                local effRepFaction = tipRepFaction or (catMeta and catMeta.repFaction) or nil
+                local effRepFactionID = (catMeta and tonumber(catMeta.repFactionID)) or nil
+                local effRepNote = (effRepFaction and effStanding) and (tostring(effRepFaction) .. " - " .. tostring(effStanding))
+                    or (catMeta and catMeta.repNote) or nil
 
                 local recObj = {
                     name = itemName,
@@ -3852,6 +4181,9 @@ function VRA:ScanOpenMerchant()
                     bop = isBoP,
                     currency = effCurrency,
                     standing = effStanding,
+                    repFaction = effRepFaction,
+                    repFactionID = effRepFactionID,
+                    repNote = effRepNote,
                 }
                 table.insert(allVendorRecipes, recObj)
                 if alreadyKnown or IsConfirmedKnownOnActiveChar(playerName, recObj) then
@@ -4220,8 +4552,17 @@ local function CreateRecipeMatrixBar(parent, width, height)
                         local srcTag = item.sighted and "|cff00ff00[Sighted]|r " or "|cffaaaaaa[Catalog]|r "
                         local skillNote = VRA:FormatRecipeSkillNote(d.charName, item, d.charProfs, nil)
                         local skillPart = (skillNote ~= "") and (" |cff00aeff[" .. skillNote .. "]|r") or ""
-                        local repCur = item.repNote or item.currency
-                        local repPart = (type(repCur) == "string" and repCur ~= "") and (" |cffff9900[" .. repCur .. "]|r") or ""
+                        local repBadge = VRA:FormatRecipeReputationBadge(item, nil, d.charName)
+                        local repPart = ""
+                        if repBadge ~= "" then
+                            repPart = " " .. repBadge
+                            if type(item.currency) == "string" and item.currency ~= "" then
+                                repPart = repPart .. " |cffffd100[" .. item.currency .. "]|r"
+                            end
+                        else
+                            local repCur = item.repNote or item.currency
+                            repPart = (type(repCur) == "string" and repCur ~= "") and (" |cffff9900[" .. repCur .. "]|r") or ""
+                        end
                         local bopPart = (item.bop == true) and " |cffff4444[BoP]|r" or ""
                         local limPart = (item.limitedStock == true) and " |cffff9933[Limited Stock]|r" or ""
                         local evPart = (type(item.event) == "string" and item.event ~= "") and (" |cffff77ff[Event: " .. item.event .. "]|r") or ""
@@ -4441,6 +4782,9 @@ function VRA:BuildZoneRecipeData(onlySighted)
                     local effSpellID = tonumber(rec.spellID) or (catMeta and tonumber(catMeta.spellID)) or nil
                     local effProf = NormalizeProfName(rec.prof or (catMeta and catMeta.prof)) or nil
                     local effReqSkill = tonumber(rec.reqSkill) or (catMeta and tonumber(catMeta.reqSkill)) or nil
+                    local effRepFaction = rec.repFaction or (catMeta and catMeta.repFaction) or (catVendor and catVendor.repFaction) or vData.repFaction or nil
+                    local effRepFactionID = tonumber(rec.repFactionID) or (catMeta and tonumber(catMeta.repFactionID)) or (catVendor and tonumber(catVendor.repFactionID)) or tonumber(vData.repFactionID) or nil
+                    local effStanding = rec.standing or (catMeta and catMeta.standing) or nil
                     local effRepNote = rec.repNote or (catMeta and catMeta.repNote) or (catVendor and catVendor.repNote) or vData.repNote or nil
                     local effCurrency = rec.currency or (catVendor and catVendor.currency) or vData.currency or nil
                     local effBoP = (rec.bop == true) or (rec.bop ~= false and catMeta and catMeta.bop == true) or false
@@ -4472,6 +4816,9 @@ function VRA:BuildZoneRecipeData(onlySighted)
                             faction = effFaction,
                             zone = zObj.zone,
                             subzone = effSubzone or zObj.subzone,
+                            repFaction = effRepFaction,
+                            repFactionID = effRepFactionID,
+                            standing = effStanding,
                             repNote = effRepNote,
                             currency = effCurrency,
                             vendorName = vName,
@@ -4494,6 +4841,9 @@ function VRA:BuildZoneRecipeData(onlySighted)
                         if effSpellID and not existing.spellID then existing.spellID = effSpellID end
                         if effProf and not existing.prof then existing.prof = effProf end
                         if effReqSkill and not existing.reqSkill then existing.reqSkill = effReqSkill end
+                        if effRepFaction and not existing.repFaction then existing.repFaction = effRepFaction end
+                        if effRepFactionID and not existing.repFactionID then existing.repFactionID = effRepFactionID end
+                        if effStanding and not existing.standing then existing.standing = effStanding end
                         if effRepNote and not existing.repNote then existing.repNote = effRepNote end
                         if effCurrency and not existing.currency then existing.currency = effCurrency end
                         if effSubzone and not existing.subzone then existing.subzone = effSubzone end
@@ -6238,6 +6588,7 @@ pcall(vraEvents.RegisterEvent, vraEvents, "NEW_RECIPE_LEARNED")
 pcall(vraEvents.RegisterEvent, vraEvents, "LEARNED_SPELL_IN_TAB")
 pcall(vraEvents.RegisterEvent, vraEvents, "CHAT_MSG_SYSTEM")
 pcall(vraEvents.RegisterEvent, vraEvents, "PLAYER_ENTERING_WORLD")
+pcall(vraEvents.RegisterEvent, vraEvents, "UPDATE_FACTION")
 pcall(vraEvents.RegisterEvent, vraEvents, "BAG_UPDATE_DELAYED")
 pcall(vraEvents.RegisterEvent, vraEvents, "BANKFRAME_OPENED")
 pcall(vraEvents.RegisterEvent, vraEvents, "PLAYERBANKSLOTS_CHANGED")
@@ -6321,7 +6672,18 @@ local function HandleVRAEvent(event, arg1)
                 end
             end
         end
+    elseif event == "UPDATE_FACTION" then
+        VRA:InvalidateReputationCache()
+        VRA:ScanActivePlayerReputations(true)
+        if VRA.frame and VRA.frame:IsShown() and type(VRA.activeAlerts) == "table" and #VRA.activeAlerts > 0 then
+            RenderTopActiveAlert(false)
+        end
+        if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
+            VRA:RefreshRecipeMatrix()
+        end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+        VRA:InvalidateReputationCache()
+        VRA:ScanActivePlayerReputations(true)
         VRA:EnsureMerchantFrameBoPHooks()
         VRA:ReconcileCatalogSightings()
         VRA:InvalidateRecipeStatusCache()
