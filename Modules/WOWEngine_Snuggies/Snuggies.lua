@@ -76,7 +76,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.15"
+S.VERSION = "1.0.15.01"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -517,7 +517,10 @@ function S:GetHostInviteLine()
 end
 
 function S:GetHostInviteMacroText()
-    return self:GetChatMacroForChannel(self:GetHostInviteLine(), self:GetShoutChatChannel(), "SAY")
+    local macroText, shortTag, resolvedMode, displayName, fellBack, chId =
+        self:GetChatMacroForChannel(self:GetHostInviteLine(), self:GetShoutChatChannel(), "SAY")
+    macroText = self:WithHostDiamondMacro(macroText)
+    return macroText, shortTag, resolvedMode, displayName, fellBack, chId
 end
 
 function S:GetHubSayButtonSpec()
@@ -2121,33 +2124,45 @@ function S:EnsureToastFrame()
                     end
                 end
             elseif f._hostBagClick then
-                -- FU-083: Secure /use item:211527 fired cleanly; arm 5m Host Mode & surface Host Invite toast
-                if not (InCombatLockdown and InCombatLockdown()) then
-                    f:Hide()
-                end
+                -- FU-083 / ERR-065: Defer parent Hide() & ArmBagDown out of synchronous SecureActionButton PostClick
                 if C_Timer and C_Timer.After then
                     C_Timer.After(0.1, function()
                         if not (InCombatLockdown and InCombatLockdown()) then
+                            if f and f.IsShown and f:IsShown() and S._toastKind == "refresh" then
+                                f:Hide()
+                            end
                             pcall(S.ArmBagDown, S, 5)
                         end
                     end)
                 else
+                    if not (InCombatLockdown and InCombatLockdown()) then
+                        f:Hide()
+                    end
                     pcall(S.ArmBagDown, S, 5)
                 end
             elseif f._leaveAfterSay then
                 S._justLeftViaSnuggiesAt = time()
-                if not (InCombatLockdown and InCombatLockdown()) then
-                    f:Hide()
-                end
                 if C_Timer and C_Timer.After then
                     C_Timer.After(0.05, function()
+                        if f and f.IsShown and f:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
+                            f:Hide()
+                        end
                         S:PerformLeaveParty()
                     end)
                 else
+                    if not (InCombatLockdown and InCombatLockdown()) then
+                        f:Hide()
+                    end
                     S:PerformLeaveParty()
                 end
             elseif f._hideAfterSay then
-                if not (InCombatLockdown and InCombatLockdown()) then
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.05, function()
+                        if f and f.IsShown and f:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
+                            f:Hide()
+                        end
+                    end)
+                elseif not (InCombatLockdown and InCombatLockdown()) then
                     f:Hide()
                 end
             end
@@ -2341,7 +2356,7 @@ function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
             "|cff00ff00Host a Snuggie!|r",
             hostLine,
             "Host a Snuggie!",
-            "/use item:" .. SLEEPING_BAG_ITEM_ID,
+            self:WithHostDiamondMacro("/use item:" .. SLEEPING_BAG_ITEM_ID),
             "Ask Instead (" .. askShortTag .. ")",
             function()
                 S:ShowRefreshToast(true, remainingSecs, "ask")
@@ -3659,31 +3674,41 @@ function S:HandleChatMessage(event, msg, sender)
 end
 
 -- ============================================================
--- Host Purple Diamond ({rt3} = Raid Target 3) Auto-Marker
--- Native unprotected SetRaidTarget API; strictly clears ONLY if index == 3
--- so raid-leader markers are never wiped!
+-- Host Purple Diamond ({rt3} = Raid Target 3) Hardware-Secure Macro Helper
+-- ERR-065: On WoW: Forever (1.60.1 / Interface 16001), calling Lua SetRaidTarget()
+-- from addon timers/events/solo triggers Blizzard's ADDON_ACTION_BLOCKED popup!
+-- Strictly uses native Blizzard /tm [@player] 3 & /tm [@player] 0 inside
+-- SecureActionButtonTemplate macrotext ONLY (ZERO direct SetRaidTarget calls!).
 -- ============================================================
 
-local function CanSetPlayerRaidTarget()
-    if type(SetRaidTarget) ~= "function" then
-        return false
+local function GetPlayerRaidMarkSafe()
+    if type(GetRaidTargetIndex) ~= "function" then
+        return nil
     end
-    if IsInGroup and IsInGroup() then
-        local isLead = (UnitIsGroupLeader and UnitIsGroupLeader("player")) and true or false
-        local isAssist = (UnitIsGroupAssistant and UnitIsGroupAssistant("player")) and true or false
-        if not (isLead or isAssist) then
-            return false
-        end
+    local okIdx, idx = pcall(GetRaidTargetIndex, "player")
+    if okIdx then
+        return idx
     end
-    return true
+    return nil
 end
 
-function S:ApplyHostDiamondMarker()
+function S:CanUseHostDiamondMacro()
     local db = self:EnsureDB()
     if db.hostDiamondMarker == false or db.settings.hostDiamondMarker == false then
         return false
     end
+    if InCombatLockdown and InCombatLockdown() then
+        return false
+    end
+    if not (IsInGroup and IsInGroup()) then
+        return false
+    end
     if IsInRaid and IsInRaid() then
+        return false
+    end
+    local isLead = (UnitIsGroupLeader and UnitIsGroupLeader("player")) and true or false
+    local isAssist = (UnitIsGroupAssistant and UnitIsGroupAssistant("player")) and true or false
+    if not (isLead or isAssist) then
         return false
     end
     if UnitIsDeadOrGhost then
@@ -3692,43 +3717,78 @@ function S:ApplyHostDiamondMarker()
             return false
         end
     end
-    if not CanSetPlayerRaidTarget() then
-        return false
-    end
-    local curIdx = nil
-    if type(GetRaidTargetIndex) == "function" then
-        local okIdx, idx = pcall(GetRaidTargetIndex, "player")
-        if okIdx then curIdx = idx end
-    end
-    if curIdx == 3 then
-        self._hostDiamondApplied = true
-        return true
-    end
-    local okSet = pcall(SetRaidTarget, "player", 3)
-    if okSet then
-        self._hostDiamondApplied = true
-        return true
-    end
-    return false
+    return GetPlayerRaidMarkSafe() ~= 3
 end
 
-function S:ClearHostDiamondMarker(force)
-    if (not force) and (not self._hostDiamondApplied) then
+function S:WithHostDiamondMacro(baseMacro)
+    local m = tostring(baseMacro or "")
+    if m == "" or not self:CanUseHostDiamondMacro() then
+        return m
+    end
+    local prefixed = "/tm [@player] 3\n" .. m
+    if #prefixed <= 255 then
+        return prefixed
+    end
+    return m
+end
+
+function S:ShowClearDiamondToast()
+    if InCombatLockdown and InCombatLockdown() then return false end
+    if not (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then return false end
+    if GetPlayerRaidMarkSafe() ~= 3 then return false end
+    if UnitIsDeadOrGhost then
+        local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
+        if okDead and isDead then return false end
+    end
+    self._toastKind = "cleardiamond"
+    self:ShowToast(
+        "|cffc084fcClear Host Purple Diamond|r",
+        "You stepped out of your Cozy Sleeping Bag. Click below to clear your Purple Diamond marker safely.",
+        "Clear Diamond (/tm 0)",
+        "/tm [@player] 0",
+        "Keep Marker",
+        function()
+            S._hostDiamondApplied = false
+        end,
+        { hideAfterSay = true }
+    )
+    return true
+end
+
+function S:ApplyHostDiamondMarker()
+    -- ERR-065: Zero direct Lua SetRaidTarget() calls! Refresh secure Host button macrotext so
+    -- Blizzard's native /tm [@player] 3 applies Purple Diamond safely on hardware click when grouped.
+    local db = self:EnsureDB()
+    if db.hostDiamondMarker == false or db.settings.hostDiamondMarker == false then
+        return false
+    end
+    if GetPlayerRaidMarkSafe() == 3 then
+        self._hostDiamondApplied = true
+    end
+    if not (InCombatLockdown and InCombatLockdown()) then
+        self:RefreshHubSecureButton(false)
+        if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown()
+            and self._toastKind == "host" and self.toastFrame.securePrimaryBtn
+        then
+            local nextMacro, shortTag = self:GetHostInviteMacroText()
+            self.toastFrame.securePrimaryBtn:SetText("Invite for Snuggies (" .. shortTag .. ")")
+            self.toastFrame.securePrimaryBtn:SetAttribute("macrotext", nextMacro)
+            self.toastFrame.securePrimaryBtn:SetAttribute("macrotext1", nextMacro)
+        end
+    end
+    return true
+end
+
+function S:ClearHostDiamondMarker(force, offerToast)
+    local hadMark = (GetPlayerRaidMarkSafe() == 3)
+    if (not force) and (not self._hostDiamondApplied) and (not hadMark) then
         return false
     end
     self._hostDiamondApplied = false
-    if not CanSetPlayerRaidTarget() then
-        return false
-    end
-    local curIdx = nil
-    if type(GetRaidTargetIndex) == "function" then
-        local okIdx, idx = pcall(GetRaidTargetIndex, "player")
-        if okIdx then curIdx = idx end
-    end
-    -- Only remove Purple Diamond (3) so we NEVER wipe a raid leader's custom marker!
-    if curIdx == 3 then
-        pcall(SetRaidTarget, "player", 0)
-        return true
+    -- ERR-065: Never call direct Lua SetRaidTarget("player", 0) (blocked on WoW 16001)!
+    -- Only offer 1-click native /tm [@player] 0 toast when explicitly requested on bag exit while grouped & marked 3.
+    if offerToast and hadMark then
+        return self:ShowClearDiamondToast()
     end
     return false
 end
@@ -3743,10 +3803,14 @@ function S:SyncHostDiamondMarker(inBag, forceClear)
     local inBagNow = (inBag == true)
     local wasInBag = (self._wasInSleepingBag == true)
 
+    if GetPlayerRaidMarkSafe() == 3 and isHosting then
+        self._hostDiamondApplied = true
+    end
+
     if forceClear or (not enabled) or (not isHosting) or (IsInRaid and IsInRaid()) then
         self._wasInSleepingBag = inBagNow
         self._manualHostDiamondArmed = false
-        self:ClearHostDiamondMarker(forceClear)
+        self:ClearHostDiamondMarker(forceClear, false)
         return
     end
 
@@ -3755,21 +3819,21 @@ function S:SyncHostDiamondMarker(inBag, forceClear)
         if okDead and isDead then
             self._wasInSleepingBag = false
             self._manualHostDiamondArmed = false
-            self:ClearHostDiamondMarker(false)
+            self:ClearHostDiamondMarker(false, false)
             return
         end
     end
 
-    -- Transition: Left Cozy Sleeping Bag (inBag: true -> false) -> clear Purple Diamond immediately!
+    -- Transition: Left Cozy Sleeping Bag (inBag: true -> false) -> offer 1-click secure /tm [@player] 0 clear if marked!
     if wasInBag and (not inBagNow) then
         self._wasInSleepingBag = false
         self._diamondClearedOnBagExit = true
         self._manualHostDiamondArmed = false
-        self:ClearHostDiamondMarker(false)
+        self:ClearHostDiamondMarker(false, true)
         return
     end
 
-    -- Transition: Entered / re-entered Cozy Sleeping Bag (inBag == true) while hosting -> apply Purple Diamond!
+    -- Transition: Entered / re-entered Cozy Sleeping Bag (inBag == true) while hosting -> arm secure /tm macro!
     if inBagNow then
         self._wasInSleepingBag = true
         self._diamondClearedOnBagExit = false
@@ -3778,14 +3842,11 @@ function S:SyncHostDiamondMarker(inBag, forceClear)
     end
 
     self._wasInSleepingBag = false
-    -- Outside bag while hosting: keep diamond on ONLY if bag was actively placed (bagDownUntil) or manually armed,
-    -- and player has NOT yet stepped out of their sleeping bag!
     local bagActive = (nowTs <= (self.bagDownUntil or 0))
     if (bagActive or self._manualHostDiamondArmed) and (not self._diamondClearedOnBagExit) then
         self:ApplyHostDiamondMarker()
     elseif self._hostDiamondApplied then
-        -- Bag-down window expired while outside sleeping bag -> clear cleanly!
-        self:ClearHostDiamondMarker(false)
+        self:ClearHostDiamondMarker(false, false)
     end
 end
 

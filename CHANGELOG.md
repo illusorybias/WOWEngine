@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.61.14.01 (2026-12-14 — Hotfix: ERR-065 Eliminated WOWEngine_Snuggies ADDON_ACTION_BLOCKED on Host Placement)
+
+- **P0 Hotfix `ERR-065` — Mirrored `Snuggies v1.0.15.01` (`Modules/WOWEngine_Snuggies/Snuggies.lua`)**:
+  - Eliminated ALL direct addon Lua `SetRaidTarget()` calls (`0` hits) that triggered Blizzard's `ADDON_ACTION_BLOCKED` popup on WoW: Forever (`Interface 16001` / 12.0 engine) when placing a Cozy Sleeping Bag as Host.
+  - Migrated Host Purple Diamond (`{rt3}`) to native hardware-secure `/tm [@player] 3` macrotext inside `SecureActionButtonTemplate` (gated on party leader/assist, out of combat, and not already marked) plus a 1-click hardware-secure `Clear Diamond (/tm 0)` cue on bag exit and deferred parent toast `Hide()` out of synchronous `PostClick` callbacks.
+  - Verified **13/13 cross-repo SHA-256 parity (`MATCH=True`)** with **`Snuggies v1.0.15.01`**, **`ForeverWaves v1.0.4`**, and **`ForeverPort v1.0.0`**.
+
 ## 1.61.14 (2026-12-13 — Embedded WOWEngine_ForeverPort Inn Network Sub-Addon, 7th + Settings Subcategory & 4-Repo SHA-256 Parity)
 
 - **New Prefixed Child Sub-Addon `WOWEngine_ForeverPort` (`Modules/WOWEngine_ForeverPort/`, `.pkgmeta`, `WOWEngine.toc`)**:
