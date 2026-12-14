@@ -91,6 +91,18 @@ local function GetWavesModuleMode()
     return "disabled", "|cffff9900Disabled|r — Enable |cffffd100WOWEngine_Waves|r or install standalone |cffffd100ForeverWaves|r in the AddOn List."
 end
 
+local function GetForeverPortModuleMode()
+    local mods = _G.WOWEngineModules
+    local fp = type(mods) == "table" and mods["ForeverPort"] or nil
+    if type(fp) == "table" and fp.standalone then
+        return "standalone", "|cff00ff88Standalone Addon (ForeverPort)|r — Embedded WOWEngine_ForeverPort auto-yielded cleanly."
+    end
+    if (NS.subAddonLoaded and NS.subAddonLoaded["WOWEngine_ForeverPort"]) or NS.ForeverPort or _G.ForeverPort then
+        return "embedded", "|cff00aeffEmbedded Sub-Addon (WOWEngine_ForeverPort)|r — Active inside WOWEngine."
+    end
+    return "disabled", "|cffff9900Disabled|r — Enable |cffffd100WOWEngine_ForeverPort|r or install standalone |cffffd100ForeverPort|r in the AddOn List."
+end
+
 local function RegisterSubcategoryPanel(subKey, subTitle, subPanel)
     SP.subPanels = SP.subPanels or {}
     SP.subCategories = SP.subCategories or {}
@@ -235,7 +247,7 @@ function SP:Init()
         function(v) NS:EnsureDB(); WOWEngineDB.minimapLock = v end)
     cbLock:SetPoint("TOPLEFT", cbMinimap, "BOTTOMLEFT", 0, -2)
 
-    local cbSepMinimap = CreateOptCheckbox(panel, "Allow Separate Standalone Minimap Icons (Snuggies / ForeverWaves)",
+    local cbSepMinimap = CreateOptCheckbox(panel, "Allow Separate Standalone Minimap Icons (Snuggies / ForeverWaves / ForeverPort)",
         function() return type(WOWEngineDB) == "table" and WOWEngineDB.allowSeparateStandaloneMinimapIcons == true end,
         function(v)
             NS:EnsureDB()
@@ -244,7 +256,7 @@ function SP:Init()
                 pcall(_G.IllusoryBiasHub.RefreshMinimapButtons, _G.IllusoryBiasHub)
             end
         end,
-        "Defaults to OFF so WOWEngine's round emblem cleanly overrides & absorbs standalone Snuggies / ForeverWaves minimap buttons into one unified Quick Menu. Enable if you prefer separate icons.")
+        "Defaults to OFF so WOWEngine's round emblem cleanly overrides & absorbs standalone Snuggies / ForeverWaves / ForeverPort minimap buttons into one unified Quick Menu. Enable if you prefer separate icons.")
     cbSepMinimap:SetPoint("TOPLEFT", cbLock, "BOTTOMLEFT", 0, -2)
 
     local cbLoginMsg = CreateOptCheckbox(panel, "Show WOWEngine loaded version line in chat on login / reload",
@@ -266,9 +278,10 @@ function SP:Init()
     local function RefreshModStatus()
         local _, snugTxt = GetSnuggiesModuleMode()
         local _, waveTxt = GetWavesModuleMode()
+        local _, portTxt = GetForeverPortModuleMode()
         modBody:SetText(string.format(
-            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s",
-            snugTxt, waveTxt
+            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s\n  • |cffffd100ForeverPort Inn Network:|r %s",
+            snugTxt, waveTxt, portTxt
         ))
     end
 
@@ -815,6 +828,75 @@ function SP:Init()
         "  • |cff00ff88/he snuggies|r — Snuggies Hub   |   |cff00ff88/he bag|r — Sleeping Bag Quest Tracker"
     )
     RegisterSubcategoryPanel("perf", "Performance & Bug Reporter", pPerf)
+
+    -- ============================================================
+    -- SUBCATEGORY 7: ForeverPort Inn Network
+    -- ============================================================
+    local pPort = CreateFrame("Frame", "WOWEngineOptSubForeverPort", UIParent)
+    local _, sPort = CreateSubHeader(pPort,
+        "|cff00aeffWOWEngine|r — |cfff5a623ForeverPort Inn Network|r",
+        "Inn-to-Inn Scroll of Liminal Passage teleport network, Group Finder Mage Network side-tab, 5-star ratings & Peer-Synced Top-100 Leaderboards.")
+
+    local portStatusLbl = pPort:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    portStatusLbl:SetPoint("TOPLEFT", sPort, "BOTTOMLEFT", 0, -12)
+    portStatusLbl:SetWidth(575)
+    portStatusLbl:SetJustifyH("LEFT")
+
+    local bOpenPortNet = CreateActionButton(pPort, 152, 24, "Open Mage Network", function()
+        local api = NS.ForeverPort or _G.ForeverPort
+        if api and api.ToggleMainUI then
+            api:ToggleMainUI()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverPort module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bOpenPortNet:SetPoint("TOPLEFT", portStatusLbl, "BOTTOMLEFT", 0, -14)
+
+    local bOpenPortStats = CreateActionButton(pPort, 140, 24, "Top-100 Stats", function()
+        local api = NS.ForeverPort or _G.ForeverPort
+        if api and api.ToggleStatsUI then
+            api:ToggleStatsUI()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverPort module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bOpenPortStats:SetPoint("LEFT", bOpenPortNet, "RIGHT", 8, 0)
+
+    local bTogglePortHost = CreateActionButton(pPort, 146, 24, "Toggle Inn Host", function()
+        local api = NS.ForeverPort or _G.ForeverPort
+        if api and api.ToggleHosting then
+            api:ToggleHosting()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverPort module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bTogglePortHost:SetPoint("LEFT", bOpenPortStats, "RIGHT", 8, 0)
+
+    local portInfo = pPort:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    portInfo:SetPoint("TOPLEFT", bOpenPortNet, "BOTTOMLEFT", 0, -16)
+    portInfo:SetWidth(575)
+    portInfo:SetJustifyH("LEFT")
+    portInfo:SetText(
+        "|cffffd100ForeverPort Quick Commands & TOS Guarantees:|r\n" ..
+        "  • |cff00ff88/fp|r or |cff00ff88/he port|r — Toggle Mage Inn Network   |   |cff00ff88/fp stats|r — Top-100 Leaderboards\n" ..
+        "  • |cff00ff88/fp host|r — Toggle Inn/City Host Beacon (auto-disables when leaving rested Inn/City or entering combat/raid/LFG)\n" ..
+        "  • |cffffd100100% Blizzard TOS Compliant:|r Hidden faction addon channel, verified nonce handshake & 1-click hardware Scroll cast."
+    )
+
+    pPort:SetScript("OnShow", function()
+        local mode, modeTxt = GetForeverPortModuleMode()
+        local api = NS.ForeverPort or _G.ForeverPort
+        local hostLine = ""
+        if api and type(api.IsHostingActive) == "function" then
+            hostLine = api:IsHostingActive() and "\n|cffffd100Host Beacon:|r |cff00ff88ACTIVE|r" or "\n|cffffd100Host Beacon:|r |cffaaaaaaOFF (Idle)|r"
+        end
+        portStatusLbl:SetText("|cffffd100Active Mode:|r " .. modeTxt .. hostLine)
+        local enabled = (mode ~= "disabled")
+        bOpenPortNet:SetEnabled(enabled)
+        bOpenPortStats:SetEnabled(enabled)
+        bTogglePortHost:SetEnabled(enabled)
+    end)
+    RegisterSubcategoryPanel("foreverport", "ForeverPort Inn Network", pPort)
 end
 
 local spInit = CreateFrame("Frame")

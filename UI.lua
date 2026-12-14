@@ -367,6 +367,19 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             else
                 NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
             end
+        elseif cmd == "port" or cmd == "foreverport" or cmd == "fp" then
+            local fpApi = NS.ForeverPort or _G.ForeverPort
+            if fpApi and type(fpApi.ToggleMainUI) == "function" then
+                if rest == "stats" or rest == "top" or rest == "leaderboard" then
+                    if type(fpApi.ToggleStatsUI) == "function" then fpApi:ToggleStatsUI() end
+                elseif rest == "host" then
+                    if type(fpApi.ToggleHosting) == "function" then fpApi:ToggleHosting() end
+                else
+                    fpApi:ToggleMainUI()
+                end
+            else
+                NS:Print("|cffff9900ForeverPort Inn Network module is currently disabled in the AddOn List.|r")
+            end
         elseif cmd == "camp" or cmd == "camps" or cmd == "campfeatures" then
             if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenMasterMatrix then
                 NS.ProfessionMatrices:OpenMasterMatrix("camp")
@@ -1758,6 +1771,8 @@ function NS:OpenMatricesHub()
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverWaves"]) == "table" and _G.WOWEngineModules["ForeverWaves"].loaded == true)
             local hasSnuggies = (NS.Snuggies ~= nil) or (type(_G.Snuggies) == "table")
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["Snuggies"]) == "table")
+            local hasForeverPort = (NS.ForeverPort ~= nil) or (type(_G.ForeverPort) == "table")
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverPort"]) == "table")
 
             local baseCards = {
                 {
@@ -1880,6 +1895,17 @@ function NS:OpenMatricesHub()
                     isAvailable = function() return hasSnuggies end,
                     fn    = function()
                         local api = NS.Snuggies or _G.Snuggies
+                        if api and api.ToggleMainUI then api:ToggleMainUI() end
+                    end,
+                },
+                {
+                    id = "foreverport_network", moduleId = "foreverport", order = 88,
+                    title = "ForeverPort Inn Network & Top-100 Stats",
+                    desc  = "Live Inn/City Scroll of Liminal Passage hosts, 5-star ratings & Top-100 leaderboards.",
+                    btn   = "Open Network",
+                    isAvailable = function() return hasForeverPort end,
+                    fn    = function()
+                        local api = NS.ForeverPort or _G.ForeverPort
                         if api and api.ToggleMainUI then api:ToggleMainUI() end
                     end,
                 },
@@ -2080,6 +2106,8 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             local hasSnuggies = (NS.Snuggies ~= nil) or (type(_G.Snuggies) == "table")
                 or (NS.SleepingBagTracker ~= nil)
                 or (type(_G.WOWEngineModules) == "table" and (type(_G.WOWEngineModules["Snuggies"]) == "table" or type(_G.WOWEngineModules["SleepingBagTracker"]) == "table"))
+            local hasForeverPort = (NS.ForeverPort ~= nil) or (type(_G.ForeverPort) == "table")
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverPort"]) == "table")
 
             local leftSections = {
                 {
@@ -2107,6 +2135,25 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                             elseif NS.SleepingBagTracker and NS.SleepingBagTracker.ToggleUI then
                                 NS.SleepingBagTracker:ToggleUI()
                             end
+                        end },
+                    },
+                })
+            end
+            if hasForeverPort then
+                table.insert(leftSections, {
+                    header = "ForeverPort Inn Network",
+                    items = {
+                        { label = "Mage Inn Network", fn = function()
+                            local api = NS.ForeverPort or _G.ForeverPort
+                            if api and api.ToggleMainUI then api:ToggleMainUI() end
+                        end },
+                        { label = "ForeverPort Top-100 Stats", fn = function()
+                            local api = NS.ForeverPort or _G.ForeverPort
+                            if api and api.ToggleStatsUI then api:ToggleStatsUI() end
+                        end },
+                        { label = "Toggle Inn Host Mode", fn = function()
+                            local api = NS.ForeverPort or _G.ForeverPort
+                            if api and api.ToggleHosting then api:ToggleHosting() end
                         end },
                     },
                 })

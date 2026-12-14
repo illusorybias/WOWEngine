@@ -4,6 +4,7 @@ enable-toc-creation: no
 move-folders:
   WOWEngine/Modules/WOWEngine_Snuggies: WOWEngine_Snuggies
   WOWEngine/Modules/WOWEngine_Waves: WOWEngine_Waves
+  WOWEngine/Modules/WOWEngine_ForeverPort: WOWEngine_ForeverPort
 
 # Note: In-game load order uses OptionalDeps in WOWEngine.toc; CurseForge optional
 # project relations are managed via the CurseForge Author UI to avoid Upload API

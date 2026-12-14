@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.61.14 (2026-12-13 — Embedded WOWEngine_ForeverPort Inn Network Sub-Addon, 7th + Settings Subcategory & 4-Repo SHA-256 Parity)
+
+- **New Prefixed Child Sub-Addon `WOWEngine_ForeverPort` (`Modules/WOWEngine_ForeverPort/`, `.pkgmeta`, `WOWEngine.toc`)**:
+  - Packaged cleanly via BigWigsMods `.pkgmeta` `move-folders:` into **4 zero-collision top-level folders** (`WOWEngine`, `WOWEngine_Snuggies`, `WOWEngine_Waves`, `WOWEngine_ForeverPort`) with `## Group: WOWEngine`, `## Category: Map & Minimap`, custom `128×128` 32-bit RGBA `Media/ForeverPort-Icon.tga`, thin metatable `Bridge.lua`, and automatic zero-conflict yielding whenever standalone **`ForeverPort`** is installed.
+  - Mirrored **`ForeverPort v1.0.0`** byte-for-byte (`ForeverPortInns.lua`, `ForeverPortCore.lua`, `ForeverPortUI.lua`, `ForeverPortStatsUI.lua`, `Media/ForeverPort-Icon.tga`, and `IllusoryBiasHub.lua` — 100% SHA-256 identical across all 4 repos!): live Inn/City `Scroll of Liminal Passage` (`213548`) Mage Network, Group Finder side-tab, hidden faction addon channel, verified nonce handshake, 1-click hardware `SecureActionButtonTemplate` scroll cast, 5-star ratings, and Peer-Synced Top-100 Leaderboards.
+- **7th Native `+` Expandable Settings Subcategory & Module-Aware Quick Menu / Matrices Hub (`SettingsPanel.lua`, `UI.lua`)**:
+  - Added **`ForeverPort Inn Network`** under **Options -> AddOns -> `+ WOWEngine`** showing live Standalone vs. Embedded (`WOWEngine_ForeverPort`) vs. Disabled status, live Host Beacon indicator, and quick launch buttons (**Open Mage Network**, **Top-100 Stats**, **Toggle Inn Host**).
+  - Wired dynamic `ForeverPort Inn Network` section into the 2-column Quick Menu (`Mage Inn Network`, `ForeverPort Top-100 Stats`, `Toggle Inn Host Mode`), `ForeverPort Inn Network & Top-100 Stats` card into **Matrices Hub**, and **`/he port`** (`/he port stats`, `/he port host`) slash commands — all auto-hiding cleanly if `WOWEngine_ForeverPort` is unchecked in the AddOn List.
+
 ## 1.61.13 (2026-12-13 — P0 Mob/Container Loot-Lag Scrub, 41 Verified Forever Camp Features & Snuggies v1.0.15 Parity)
 
 - **P0 Performance Scrub — Eliminated Mob & Container Loot Lag Spikes (`Core.lua`, `VendorRecipeAlert.lua`, `MapPins.lua`, `PerformanceTracker.lua`, `BankSorter.lua`, `BagRouter.lua`, `MailRouter.lua`, `SleepingBagTracker.lua`)**:
