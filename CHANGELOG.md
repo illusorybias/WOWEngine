@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.61.19.02 (2026-12-14 — Hotfix: ERR-077 Mirrored ForeverPort v1.0.4.01 Host Beacon Pill Single-Line Lock & Auto-Fit Width)
+
+- **Hotfix `ERR-077` — Mirrored `ForeverPort v1.0.4.01` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`):**
+  - Locked `ForeverPortHostBeaconPill` `line1` & `line2` to strict single-line rendering (`SetWordWrap(false)`, `SetMaxLines(1)`), expanded pill height to `42px`, added dynamic auto-fit width (`264px`–`360px`) + `PAUSED_FLYING` / `PAUSED_DEAD` states so long Inn names and transit messages never wrap onto a 3rd line or clip the bottom border.
+  - Verified **21/21 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.19.02`**, **`ForeverPort v1.0.4.01`**, **`Snuggies v1.0.15.03`**, **`ForeverBarker v1.1.0.02`**, and **`ForeverWaves v1.0.4`**.
+
 ## 1.61.19.01 (2026-12-14 — Hotfix: ERR-076 Barbecued Buzzard Wing Trainer-Specific on Slagg, Alliance Narj Deepslice Parity & Soothing Turtle Bisque SpellID Fix)
 
 - **Hotfix `ERR-076` — Trainer-Specific Cooking Recipe Support & `Barbecued Buzzard Wing` (`ProfessionMatrices.lua`, `WaveTracker.lua`, `MapPins.lua`, `VendorRecipeAlert.lua`):**

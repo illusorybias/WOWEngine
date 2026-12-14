@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.4"
+FP.VERSION = "1.0.4.01"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -1421,6 +1421,10 @@ function FP:GetHostBeaconState()
     end
     if (blocked and blockReason == "FLIGHT_PATH") or self.pauseReason == "FLIGHT_PATH" then
         return true, "PAUSED_FLIGHT", "", roleLabel, "", hopsHosted, rTxt
+    elseif (blocked and blockReason == "FLYING") or self.pauseReason == "FLYING" then
+        return true, "PAUSED_FLYING", "", roleLabel, "", hopsHosted, rTxt
+    elseif (blocked and blockReason == "DEAD") or self.pauseReason == "DEAD" then
+        return true, "PAUSED_DEAD", "", roleLabel, "", hopsHosted, rTxt
     end
     return true, "PAUSED", "", roleLabel, "", hopsHosted, rTxt
 end

@@ -20,8 +20,8 @@ FP._uiLoaded = true
 
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local str_lower, str_find, str_format, str_gsub = string.lower, string.find, string.format, string.gsub
-local math_floor, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
-    math.floor, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
+local math_floor, math_ceil, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
+    math.floor, math.ceil, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
 local tbl_insert, tbl_sort, tbl_concat = table.insert, table.sort, table.concat
 
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverPort") .. "\\Media\\ForeverPort-Icon"
@@ -1874,11 +1874,35 @@ end
 -- Draggable On-Screen Live Host Status Beacon Pill (HIGH Strata, 0.00 ms Idle)
 -- ============================================================================
 
+local function LockSingleLine(fs)
+    if not fs then return end
+    if fs.SetWordWrap then pcall(fs.SetWordWrap, fs, false) end
+    if fs.SetMaxLines then pcall(fs.SetMaxLines, fs, 1) end
+    if fs.SetNonSpaceWrap then pcall(fs.SetNonSpaceWrap, fs, false) end
+end
+
+local function GetBeaconLineWidth(fs)
+    if not fs then return 0 end
+    if fs.GetUnboundedStringWidth then
+        local ok, w = pcall(fs.GetUnboundedStringWidth, fs)
+        if ok and type(w) == "number" and w > 0 then
+            return w
+        end
+    end
+    if fs.GetStringWidth then
+        local ok, w = pcall(fs.GetStringWidth, fs)
+        if ok and type(w) == "number" and w > 0 then
+            return w
+        end
+    end
+    return 0
+end
+
 function FP:EnsureHostBeaconPill()
     if self.hostBeacon then return self.hostBeacon end
 
     local f = CreateThemedFrame("Button", "ForeverPortHostBeaconPill", UIParent)
-    f:SetSize(256, 40)
+    f:SetSize(264, 42)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
@@ -1945,10 +1969,16 @@ function FP:EnsureHostBeaconPill()
             GameTooltip:AddLine("Role: " .. tostring(roleLabel) .. "  |  Auto-Accept: " .. (FP:GetSettings().autoAcceptInInn and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"), 0.85, 0.92, 1.0)
         elseif modeTag == "PAUSED_FLIGHT" then
             GameTooltip:AddLine("Status: |cfff5a623PAUSED (On Flight Path)|r", 0.98, 0.78, 0.35)
-            GameTooltip:AddLine("Auto-resumes once you land inside an Official Inn.", 0.85, 0.92, 1.0, true)
+            GameTooltip:AddLine("Auto-resumes when landed in an Inn.", 0.85, 0.92, 1.0, true)
+        elseif modeTag == "PAUSED_FLYING" then
+            GameTooltip:AddLine("Status: |cfff5a623PAUSED (In Flight)|r", 0.98, 0.78, 0.35)
+            GameTooltip:AddLine("Auto-resumes when landed in an Inn.", 0.85, 0.92, 1.0, true)
+        elseif modeTag == "PAUSED_DEAD" then
+            GameTooltip:AddLine("Status: |cfff5a623PAUSED (Dead / Ghost)|r", 0.98, 0.78, 0.35)
+            GameTooltip:AddLine("Auto-resumes when alive in an Inn.", 0.85, 0.92, 1.0, true)
         else
             GameTooltip:AddLine("Status: |cfff5a623PAUSED (Outside Official Inn)|r", 0.95, 0.85, 0.5)
-            GameTooltip:AddLine("Step into any official Inn or Capital to auto-resume hosting.", 0.85, 0.92, 1.0, true)
+            GameTooltip:AddLine("Step into an Official Inn to resume hosting.", 0.85, 0.92, 1.0, true)
         end
         GameTooltip:AddLine("Left-Click: Open ForeverPort  |  Right-Click: Stop Hosting/Portals  |  Drag: Move", 0.7, 0.95, 0.75)
         GameTooltip:Show()
@@ -1965,15 +1995,17 @@ function FP:EnsureHostBeaconPill()
     f.dot = dotBg
 
     local line1 = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    line1:SetPoint("TOPLEFT", dotBg, "TOPRIGHT", 8, 5)
-    line1:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+    line1:SetPoint("TOPLEFT", dotBg, "TOPRIGHT", 8, 6)
+    line1:SetPoint("RIGHT", f, "RIGHT", -10, 0)
     line1:SetJustifyH("LEFT")
+    LockSingleLine(line1)
     f.line1 = line1
 
     local line2 = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     line2:SetPoint("TOPLEFT", line1, "BOTTOMLEFT", 0, -2)
-    line2:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+    line2:SetPoint("RIGHT", f, "RIGHT", -10, 0)
     line2:SetJustifyH("LEFT")
+    LockSingleLine(line2)
     f.line2 = line2
 
     f:Hide()
@@ -2021,12 +2053,24 @@ function FP:RefreshHostBeaconPill()
     elseif modeTag == "PAUSED_FLIGHT" then
         f.dot:SetColorTexture(0.96, 0.58, 0.12, 1.0)
         f.line1:SetText("|cfff5a623PAUSED (On Flight Path)|r")
-        f.line2:SetText("|cff9bb3ccAuto-resumes once grounded in an Official Inn|r")
+        f.line2:SetText("|cff9bb3ccAuto-resumes when landed in an Inn|r")
+    elseif modeTag == "PAUSED_FLYING" then
+        f.dot:SetColorTexture(0.96, 0.58, 0.12, 1.0)
+        f.line1:SetText("|cfff5a623PAUSED (In Flight)|r")
+        f.line2:SetText("|cff9bb3ccAuto-resumes when landed in an Inn|r")
+    elseif modeTag == "PAUSED_DEAD" then
+        f.dot:SetColorTexture(0.92, 0.35, 0.35, 1.0)
+        f.line1:SetText("|cfff5a623PAUSED (Dead / Ghost)|r")
+        f.line2:SetText("|cff9bb3ccAuto-resumes when alive in an Inn|r")
     else
         f.dot:SetColorTexture(0.96, 0.65, 0.14, 1.0)
         f.line1:SetText(str_format("|cfff5a623PAUSED (Outside Inn)|r | %s", tostring(roleLabel)))
         f.line2:SetText("|cff9bb3ccStep into an Official Inn to resume|r")
     end
+    local w1 = GetBeaconLineWidth(f.line1)
+    local w2 = GetBeaconLineWidth(f.line2)
+    local targetW = math_max(264, math_min(360, math_ceil(math_max(w1, w2)) + 48))
+    f:SetWidth(targetW)
     f:Show()
 end
 
