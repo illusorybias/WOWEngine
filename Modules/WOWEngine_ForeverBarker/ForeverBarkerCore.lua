@@ -38,7 +38,7 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.1.0.02"
+FB.VERSION = "1.1.0.03"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
@@ -47,6 +47,7 @@ FB.MAX_TOP_RECIPES = 60
 FB.SELLER_STALE_SECS = 150
 FB.HEARTBEAT_SECS = 50
 FB.NONCE_WINDOW_SECS = 15
+FB.RECENT_INTERACTION_SECS = 300 -- 5-minute post-order trade verification window
 FB.MAX_WIRE_BYTES = 254
 
 local Data = (type(NS) == "table" and NS.ForeverBarkerData) or _G.ForeverBarkerData
@@ -64,7 +65,22 @@ FB.pendingHandshakes = {}  -- [normalizedBuyer] = { nonce, recipeName, classFile
 FB.activeOrder = nil
 FB.completedOrders = {}
 FB.completedNonceOrder = {}
-FB.tradeState = { active = false, partner = nil, playerCopper = 0, targetCopper = 0 }
+FB.recentInteractions = {} -- bounded <= 30 entries within 300s
+FB.tradeState = {
+    seq = 0,
+    active = false,
+    closed = false,
+    bothAccepted = false,
+    committed = false,
+    partner = "",
+    partnerBase = "",
+    partnerKey = "",
+    playerCopper = 0,
+    targetCopper = 0,
+    lockedPlayerCopper = 0,
+    lockedTargetCopper = 0,
+    openedAt = 0,
+}
 FB.uiListeners = {}
 FB._notifyDepth = 0
 FB._lastScanAt = 0
@@ -355,6 +371,8 @@ function FB:GetDB()
     local p = EnsureTable(root, "personal")
     p.craftsCompleted = tonumber(p.craftsCompleted) or 0
     p.ordersPlaced = tonumber(p.ordersPlaced) or 0
+    p.paidOrders = tonumber(p.paidOrders) or 0
+    p.paidCrafts = tonumber(p.paidCrafts) or 0
     p.boxesPicked = tonumber(p.boxesPicked) or 0
     p.lockpickGoldCopper = tonumber(p.lockpickGoldCopper) or 0
     p.goldEarnedCopper = tonumber(p.goldEarnedCopper) or 0
@@ -420,14 +438,20 @@ function FB:RecordCompletedCraftStats(isCrafterSide, crafterName, crafterClass, 
 
     if isCrafterSide then
         p.craftsCompleted = (p.craftsCompleted or 0) + 1
-        p.goldEarnedCopper = (p.goldEarnedCopper or 0) + g
+        if g > 0 then
+            p.goldEarnedCopper = (p.goldEarnedCopper or 0) + g
+            p.paidCrafts = (p.paidCrafts or 0) + 1
+        end
         if profKey == "LOCKPICKING" then
             p.boxesPicked = (p.boxesPicked or 0) + 1
             p.lockpickGoldCopper = (p.lockpickGoldCopper or 0) + g
         end
     else
         p.ordersPlaced = (p.ordersPlaced or 0) + 1
-        p.goldSpentCopper = (p.goldSpentCopper or 0) + g
+        if g > 0 then
+            p.goldSpentCopper = (p.goldSpentCopper or 0) + g
+            p.paidOrders = (p.paidOrders or 0) + 1
+        end
     end
 
     if type(profKey) == "string" and profKey ~= "" then
@@ -1285,14 +1309,56 @@ function FB:RequestCraft(seller, recipeName, profKey)
         pcall(InviteUnit, crafterWire)
     end
     self:Print(str_format("Requested |cff00aeff[%s]|r from |cfff5a623%s|r (%s)!", recLabel, displayLabel, self:FormatFeeLabel(seller.feeMode, seller.feeCopper)))
+    self:RecordRecentInteraction(crafterWire, self.activeOrder.city, self.activeOrder.profKey, false, self.activeOrder, self.activeOrder.crafterClass)
     self:NotifyUI("ORDER_UPDATED", self.activeOrder)
     return true
+end
+
+function FB:RecordRecentInteraction(wireName, cityName, profKey, isCrafterSide, ord, classFile)
+    local baseN, _, _, canonK, wireN = self:ParseNameParts(wireName)
+    if canonK == "" then return end
+    local now = GetTime()
+    local list = self.recentInteractions
+    for i = #list, 1, -1 do
+        local rec = list[i]
+        if (now - (rec.ts or 0)) > self.RECENT_INTERACTION_SECS then
+            tbl_remove(list, i)
+        elseif rec.canonicalKey == canonK and rec.isCrafterSide == (isCrafterSide == true) then
+            rec.wireName = wireN
+            rec.baseName = baseN
+            rec.city = cityName or rec.city
+            rec.profKey = profKey or rec.profKey
+            if ord then rec.order = ord end
+            if classFile and classFile ~= "" then rec.classFile = classFile end
+            rec.ts = now
+            return rec
+        end
+    end
+    local entry = {
+        wireName = wireN,
+        baseName = baseN,
+        canonicalKey = canonK,
+        city = cityName or "",
+        profKey = profKey or "ENCHANTING",
+        isCrafterSide = (isCrafterSide == true),
+        order = ord,
+        classFile = classFile or "MAGE",
+        ts = now,
+        paidRecorded = false,
+        recordedCopper = 0,
+    }
+    tbl_insert(list, entry)
+    while #list > 30 do
+        tbl_remove(list, 1)
+    end
+    return entry
 end
 
 function FB:CompleteActiveOrder(goldOverride, tradeVerifiedOverride)
     local ord = self.activeOrder
     if not ord or ord.completed then return end
     ord.completed = true
+    ord.completedAt = GetTime()
     if goldOverride ~= nil then
         ord.tradeGoldCopper = math_max(ord.tradeGoldCopper or 0, math_floor(tonumber(goldOverride) or 0))
     end
@@ -1300,6 +1366,11 @@ function FB:CompleteActiveOrder(goldOverride, tradeVerifiedOverride)
         ord.tradeVerified = tradeVerifiedOverride == true
     end
     StoreCompletedOrder(ord.nonce, ord)
+    local peer = ord.isCrafterSide and ord.customerName or ord.crafterName
+    local peerClass = ord.isCrafterSide and ord.customerClass or ord.crafterClass
+    self:RecordRecentInteraction(peer, ord.city, ord.profKey, ord.isCrafterSide == true, ord, peerClass)
+    local unrecordedGold = math_max(0, (ord.tradeGoldCopper or 0) - (ord.tradeRecordedCopper or 0))
+    ord.tradeRecordedCopper = math_max(ord.tradeRecordedCopper or 0, ord.tradeGoldCopper or 0)
     self:RecordCompletedCraftStats(
         ord.isCrafterSide == true,
         ord.crafterName,
@@ -1309,9 +1380,8 @@ function FB:CompleteActiveOrder(goldOverride, tradeVerifiedOverride)
         ord.profKey,
         ord.city,
         ord.recipeName,
-        ord.tradeGoldCopper or 0
+        unrecordedGold
     )
-    local peer = ord.isCrafterSide and ord.customerName or ord.crafterName
     if peer and peer ~= "" then
         self:SendWire(str_format("C|%s|%d|%s", tostring(ord.nonce), math_floor(tonumber(ord.tradeGoldCopper) or 0), ord.tradeVerified and "1" or "0"), "WHISPER", peer)
     end
@@ -1384,6 +1454,7 @@ function FB:HandlePartyInviteRequest(inviterRaw)
     if AcceptGroup then pcall(AcceptGroup) end
     if StaticPopup_Hide then pcall(StaticPopup_Hide, "PARTY_INVITE") end
     self:SendWire("A|" .. tostring(hs.nonce), "WHISPER", inviter)
+    self:RecordRecentInteraction(inviter, city, self.activeOrder.profKey, true, self.activeOrder, self.activeOrder.customerClass)
     self:Print(str_format("Auto-accepted verified ForeverBarker buyer |cfff5a623%s|r for |cff00aeff[%s]|r!", inviter, tostring(self.activeOrder.recipeName)))
     self:NotifyUI("ORDER_UPDATED", self.activeOrder)
 end
@@ -1524,6 +1595,8 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
             profKey = parts[8] or "ENCHANTING",
             ts = GetTime(),
         }
+        local _, _, _, city = self:GetPlayerLocation()
+        self:RecordRecentInteraction(senderShort, city, parts[8] or "ENCHANTING", true, nil, parts[4] or "WARRIOR")
     elseif op == "A" then
         if channel ~= "WHISPER" then return end
         if self.activeOrder and self.activeOrder.nonce == parts[2] then
@@ -1537,6 +1610,42 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
         local tv = (parts[4] == "1")
         if self.activeOrder and self.activeOrder.nonce == nonce and not self.activeOrder.completed then
             self:CompleteActiveOrder(g, tv)
+        elseif self.completedOrders[nonce] then
+            local o = self.completedOrders[nonce]
+            if g > (o.tradeGoldCopper or 0) then o.tradeGoldCopper = g end
+            if tv then o.tradeVerified = true end
+            self:NotifyUI("ORDER_UPDATED", o)
+        elseif nonce ~= "" then
+            -- ERR-081: Manual-accept crafter side recovery so post-craft trades match cleanly!
+            local key = str_lower(senderShort)
+            local hs = self.pendingHandshakes[key]
+            local isRecentHs = hs and (GetTime() - (hs.ts or 0) <= self.RECENT_INTERACTION_SECS)
+            if isRecentHs or self.barkingActive then
+                local s = self:GetSettings()
+                local _, _, _, city = self:GetPlayerLocation()
+                self.pendingHandshakes[key] = nil
+                self.activeOrder = {
+                    nonce = nonce,
+                    isCrafterSide = true,
+                    crafterName = self:GetPlayerName(),
+                    crafterClass = self:GetPlayerClassFile(),
+                    customerName = senderShort,
+                    customerClass = (hs and hs.classFile) or "WARRIOR",
+                    profKey = (hs and hs.profKey) or "ENCHANTING",
+                    city = city or "City",
+                    recipeName = (hs and hs.recipeName) or "Craft Service",
+                    feeMode = s.feeMode or "TIPS",
+                    feeCopper = math_floor(tonumber(s.feeCopper) or 0),
+                    startedAt = GetTime(),
+                    tradeGoldCopper = 0,
+                    tradeRecordedCopper = 0,
+                    tradeVerified = false,
+                    completed = false,
+                    ratedByMe = false,
+                    ratedByPeer = false,
+                }
+                self:CompleteActiveOrder(g, tv)
+            end
         end
     elseif op == "R" then
         if channel ~= "WHISPER" then return end
@@ -1556,8 +1665,345 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
 end
 
 -- ============================================================================
--- Passive Trade Verification & Event Wiring (0.00 ms Idle CPU)
+-- Passive Trade Verification (ERR-081 Wipe-Proof Snapshot + 300s Window)
 -- ============================================================================
+
+local function ResolveTradePartnerName()
+    local raw = nil
+    if UnitFullName then
+        local ok, n = pcall(UnitFullName, "NPC")
+        if ok and type(n) == "string" and n ~= "" then raw = n end
+    end
+    if (not raw or raw == "") and UnitName then
+        local ok, n = pcall(UnitName, "NPC")
+        if ok and type(n) == "string" and n ~= "" then raw = n end
+    end
+    if (not raw or raw == "") and _G.TradeFrameRecipientNameText and _G.TradeFrameRecipientNameText.GetText then
+        local ok, n = pcall(_G.TradeFrameRecipientNameText.GetText, _G.TradeFrameRecipientNameText)
+        if ok and type(n) == "string" and n ~= "" then raw = n end
+    end
+    if (not raw or raw == "") and UnitFullName then
+        local ok, n = pcall(UnitFullName, "target")
+        if ok and type(n) == "string" and n ~= "" then raw = n end
+    end
+    if (not raw or raw == "") and UnitName then
+        local ok, n = pcall(UnitName, "target")
+        if ok and type(n) == "string" and n ~= "" then raw = n end
+    end
+    local baseN, _, _, canonK, wireN = FB:ParseNameParts(raw or "")
+    return wireN, baseN, canonK
+end
+
+local function ResetTradeState()
+    local ts = FB.tradeState
+    ts.active = false
+    ts.closed = false
+    ts.bothAccepted = false
+    ts.committed = false
+    ts.partner = ""
+    ts.partnerBase = ""
+    ts.partnerKey = ""
+    ts.playerCopper = 0
+    ts.targetCopper = 0
+    ts.lockedPlayerCopper = 0
+    ts.lockedTargetCopper = 0
+    ts.openedAt = 0
+end
+
+local function OnTradeShow()
+    local wireN, baseN, canonK = ResolveTradePartnerName()
+    local ts = FB.tradeState
+    ts.seq = (ts.seq or 0) + 1
+    ts.active = true
+    ts.closed = false
+    ts.bothAccepted = false
+    ts.committed = false
+    ts.partner = wireN
+    ts.partnerBase = baseN
+    ts.partnerKey = canonK
+    ts.playerCopper = 0
+    ts.targetCopper = 0
+    ts.lockedPlayerCopper = 0
+    ts.lockedTargetCopper = 0
+    ts.openedAt = GetTime()
+end
+
+local function SnapshotTradeMoney(allowZero)
+    local ts = FB.tradeState
+    if not ts.active or ts.closed or ts.committed then return end
+    if ts.partner == "" then
+        local wireN, baseN, canonK = ResolveTradePartnerName()
+        if wireN ~= "" then
+            ts.partner = wireN
+            ts.partnerBase = baseN
+            ts.partnerKey = canonK
+        end
+    end
+    if GetPlayerTradeMoney then
+        local ok, m = pcall(GetPlayerTradeMoney)
+        local val = ok and math_floor(tonumber(m) or 0) or nil
+        if val ~= nil and (allowZero or val > 0) then
+            ts.playerCopper = math_max(0, val)
+        end
+    end
+    if GetTargetTradeMoney then
+        local ok, m = pcall(GetTargetTradeMoney)
+        local val = ok and math_floor(tonumber(m) or 0) or nil
+        if val ~= nil and (allowZero or val > 0) then
+            ts.targetCopper = math_max(0, val)
+        end
+    end
+end
+
+local function OnTradeAcceptUpdate(pArg, tArg)
+    local ts = FB.tradeState
+    if not ts.active or ts.closed or ts.committed then return end
+    local pAcc = (pArg == 1 or pArg == true)
+    local tAcc = (tArg == 1 or tArg == true)
+    if pAcc and tAcc then
+        SnapshotTradeMoney(false)
+        ts.bothAccepted = true
+        ts.lockedPlayerCopper = ts.playerCopper
+        ts.lockedTargetCopper = ts.targetCopper
+    elseif (not pAcc) and (not tAcc) and ts.bothAccepted then
+        return
+    else
+        ts.bothAccepted = false
+        SnapshotTradeMoney(true)
+    end
+end
+
+local function NamesMatchPartner(candidateRaw, partnerKey, partnerBaseLow)
+    if type(candidateRaw) ~= "string" or candidateRaw == "" then return false, false end
+    local baseN, _, _, canonK = FB:ParseNameParts(candidateRaw)
+    if partnerKey ~= "" and canonK == partnerKey then
+        return true, true
+    end
+    if partnerBaseLow ~= "" and str_lower(baseN) == partnerBaseLow then
+        return true, false
+    end
+    return false, false
+end
+
+function FB:MatchTradePartner(partnerWire, partnerBase, partnerKey)
+    local now = GetTime()
+    local pKey = (partnerKey and partnerKey ~= "") and str_lower(partnerKey) or str_lower(tostring(partnerWire or ""))
+    local pBaseLow = str_lower(tostring(partnerBase or ""))
+
+    local ao = self.activeOrder
+    if ao then
+        local peer = ao.isCrafterSide and ao.customerName or ao.crafterName
+        local ok = (pKey == "") or select(1, NamesMatchPartner(peer, pKey, pBaseLow))
+        if ok then
+            return ao, nil, nil
+        end
+    end
+
+    local baseOrdFallback = nil
+    for i = #self.completedNonceOrder, 1, -1 do
+        local o = self.completedOrders[self.completedNonceOrder[i]]
+        if o and (now - (o.completedAt or o.startedAt or 0)) <= self.RECENT_INTERACTION_SECS then
+            local peer = o.isCrafterSide and o.customerName or o.crafterName
+            local matched, isExact = NamesMatchPartner(peer, pKey, pBaseLow)
+            if matched then
+                if isExact then return o, nil, nil end
+                if not baseOrdFallback then baseOrdFallback = o end
+            end
+        end
+    end
+    if baseOrdFallback then return baseOrdFallback, nil, nil end
+
+    local baseRecentFallback = nil
+    for i = #self.recentInteractions, 1, -1 do
+        local rec = self.recentInteractions[i]
+        if rec and (now - (rec.ts or 0)) <= self.RECENT_INTERACTION_SECS then
+            local matched, isExact = NamesMatchPartner(rec.wireName, pKey, pBaseLow)
+            if matched then
+                if isExact then return rec.order, rec, nil end
+                if not baseRecentFallback then baseRecentFallback = rec end
+            end
+        end
+    end
+    if baseRecentFallback then return baseRecentFallback.order, baseRecentFallback, nil end
+
+    local baseSellerFallback = nil
+    local baseSellerMatches = 0
+    for _, s in pairs(self.liveSellers) do
+        if type(s) == "table" and not s.isSelf then
+            local matched, isExact = NamesMatchPartner(s.wireName or s.name, pKey, pBaseLow)
+            if matched then
+                if isExact then return nil, nil, s end
+                baseSellerMatches = baseSellerMatches + 1
+                baseSellerFallback = s
+            end
+        end
+    end
+    if baseSellerMatches == 1 and baseSellerFallback then
+        return nil, nil, baseSellerFallback
+    end
+
+    return nil, nil, nil
+end
+
+local function OnTradeCompleted()
+    local ts = FB.tradeState
+    if ts.committed then return end
+    local pCopper = (ts.lockedPlayerCopper and ts.lockedPlayerCopper > 0) and ts.lockedPlayerCopper or (ts.playerCopper or 0)
+    local tCopper = (ts.lockedTargetCopper and ts.lockedTargetCopper > 0) and ts.lockedTargetCopper or (ts.targetCopper or 0)
+    if pCopper <= 0 and tCopper <= 0 then
+        ResetTradeState()
+        return
+    end
+
+    local partnerWire = ts.partner or ""
+    local partnerBase = ts.partnerBase or ""
+    local partnerKey = ts.partnerKey or ""
+    local ord, recent, liveSeller = FB:MatchTradePartner(partnerWire, partnerBase, partnerKey)
+    if not ord and not recent and not liveSeller then
+        ResetTradeState()
+        return
+    end
+
+    ts.committed = true
+
+    if ord and not ord.completed then
+        local traded = ord.isCrafterSide and tCopper or pCopper
+        if traded <= 0 then traded = math_max(pCopper, tCopper) end
+        local verified = ((ord.feeCopper or 0) <= 0) or (traded >= (ord.feeCopper or 0))
+        FB:CompleteActiveOrder(traded, verified)
+        if ord.isCrafterSide then
+            FB:Print(str_format("Verified tip/fee of %s received from |cfff5a623%s|r!", FB:FormatCopper(traded), tostring(ord.customerName or partnerWire)))
+        else
+            FB:Print(str_format("Verified payment of %s to |cfff5a623%s|r!", FB:FormatCopper(traded), tostring(ord.crafterName or partnerWire)))
+        end
+        ResetTradeState()
+        return
+    end
+
+    local db = FB:GetDB()
+    local p = db.personal
+    local lb = db.leaderboards
+    local myWire = FB:GetPlayerName()
+    local myClass = FB:GetPlayerClassFile()
+    local resolvedPartner = partnerWire
+    if resolvedPartner == "" then
+        if ord then
+            resolvedPartner = ord.isCrafterSide and ord.customerName or ord.crafterName
+        elseif recent then
+            resolvedPartner = recent.wireName
+        elseif liveSeller then
+            resolvedPartner = liveSeller.wireName or liveSeller.name or ""
+        end
+    end
+    resolvedPartner = FB:NormalizeName(resolvedPartner)
+    local partnerClass = (ord and (ord.isCrafterSide and ord.customerClass or ord.crafterClass))
+        or (recent and recent.classFile)
+        or (liveSeller and liveSeller.classFile)
+        or "MAGE"
+
+    if pCopper > 0 then
+        local prevRec = (ord and (ord.tradeRecordedCopper or 0)) or (recent and (recent.recordedCopper or 0)) or 0
+        local delta = (ord and prevRec > 0) and math_max(0, pCopper - prevRec) or pCopper
+        if delta > 0 then
+            p.goldSpentCopper = (p.goldSpentCopper or 0) + delta
+            p.paidOrders = (p.paidOrders or 0) + 1
+            if myWire ~= "" then
+                local prevS = lb.topSpenders[myWire]
+                FB:UpsertCappedMap(lb.topSpenders, myWire, {
+                    g = ((prevS and tonumber(prevS.g)) or 0) + delta,
+                    n = ((prevS and tonumber(prevS.n)) or 0) + 1,
+                    c = myClass,
+                }, ScoreGold, FB.MAX_LEADERBOARD)
+            end
+            if resolvedPartner ~= "" then
+                local prevE = lb.topEarners[resolvedPartner]
+                FB:UpsertCappedMap(lb.topEarners, resolvedPartner, {
+                    g = ((prevE and tonumber(prevE.g)) or 0) + delta,
+                    n = ((prevE and tonumber(prevE.n)) or 0) + 1,
+                    c = partnerClass,
+                }, ScoreGold, FB.MAX_LEADERBOARD)
+            end
+        end
+        if ord then
+            ord.tradeGoldCopper = math_max(ord.tradeGoldCopper or 0, pCopper)
+            ord.tradeRecordedCopper = math_max(ord.tradeRecordedCopper or 0, pCopper)
+            ord.tradeVerified = ((ord.feeCopper or 0) <= 0 or pCopper >= (ord.feeCopper or 0))
+        end
+        if recent then
+            recent.paidRecorded = true
+            recent.recordedCopper = (recent.recordedCopper or 0) + delta
+        end
+        FB:Print(str_format("Verified payment of %s to |cfff5a623%s|r!", FB:FormatCopper(pCopper), tostring(resolvedPartner ~= "" and resolvedPartner or "Crafter")))
+        FB:NotifyUI("STATS_UPDATED")
+        if ord then FB:NotifyUI("ORDER_COMPLETED", ord) end
+    end
+
+    if tCopper > 0 then
+        local prevRec = (ord and (ord.tradeRecordedCopper or 0)) or (recent and (recent.recordedCopper or 0)) or 0
+        local delta = (ord and prevRec > 0) and math_max(0, tCopper - prevRec) or tCopper
+        if delta > 0 then
+            p.goldEarnedCopper = (p.goldEarnedCopper or 0) + delta
+            p.paidCrafts = (p.paidCrafts or 0) + 1
+            if myWire ~= "" then
+                local prevE = lb.topEarners[myWire]
+                FB:UpsertCappedMap(lb.topEarners, myWire, {
+                    g = ((prevE and tonumber(prevE.g)) or 0) + delta,
+                    n = ((prevE and tonumber(prevE.n)) or 0) + 1,
+                    c = myClass,
+                }, ScoreGold, FB.MAX_LEADERBOARD)
+            end
+            if resolvedPartner ~= "" then
+                local prevS = lb.topSpenders[resolvedPartner]
+                FB:UpsertCappedMap(lb.topSpenders, resolvedPartner, {
+                    g = ((prevS and tonumber(prevS.g)) or 0) + delta,
+                    n = ((prevS and tonumber(prevS.n)) or 0) + 1,
+                    c = partnerClass,
+                }, ScoreGold, FB.MAX_LEADERBOARD)
+            end
+        end
+        if ord then
+            ord.tradeGoldCopper = math_max(ord.tradeGoldCopper or 0, tCopper)
+            ord.tradeRecordedCopper = math_max(ord.tradeRecordedCopper or 0, tCopper)
+            ord.tradeVerified = ((ord.feeCopper or 0) <= 0 or tCopper >= (ord.feeCopper or 0))
+        end
+        if recent then
+            recent.paidRecorded = true
+            recent.recordedCopper = (recent.recordedCopper or 0) + delta
+        end
+        FB:Print(str_format("Verified tip/fee of %s received from |cfff5a623%s|r!", FB:FormatCopper(tCopper), tostring(resolvedPartner ~= "" and resolvedPartner or "Customer")))
+        FB:NotifyUI("STATS_UPDATED")
+        if ord then FB:NotifyUI("ORDER_COMPLETED", ord) end
+    end
+
+    ResetTradeState()
+end
+
+local function OnTradeClosed()
+    local ts = FB.tradeState
+    ts.closed = true
+    local closedSeq = ts.seq or 0
+    if ts.bothAccepted and not ts.committed then
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.35, function()
+                if (FB.tradeState.seq or 0) ~= closedSeq then return end
+                if FB.tradeState.bothAccepted and not FB.tradeState.committed then
+                    OnTradeCompleted()
+                else
+                    ResetTradeState()
+                end
+            end)
+        else
+            OnTradeCompleted()
+        end
+    elseif C_Timer and C_Timer.After then
+        C_Timer.After(0.6, function()
+            if (FB.tradeState.seq or 0) ~= closedSeq then return end
+            if FB.tradeState.closed and not FB.tradeState.committed then
+                ResetTradeState()
+            end
+        end)
+    end
+end
 
 function FB:AttachWOWEngine(weNS)
     if type(weNS) ~= "table" then return end
@@ -1576,6 +2022,8 @@ evtFrame:RegisterEvent("CHAT_MSG_ADDON")
 evtFrame:RegisterEvent("PARTY_INVITE_REQUEST")
 evtFrame:RegisterEvent("TRADE_SHOW")
 evtFrame:RegisterEvent("TRADE_MONEY_CHANGED")
+evtFrame:RegisterEvent("TRADE_PLAYER_ITEM_CHANGED")
+evtFrame:RegisterEvent("TRADE_TARGET_ITEM_CHANGED")
 evtFrame:RegisterEvent("TRADE_ACCEPT_UPDATE")
 evtFrame:RegisterEvent("TRADE_CLOSED")
 evtFrame:RegisterEvent("UI_INFO_MESSAGE")
@@ -1619,37 +2067,25 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
             FB:StopBarking(false)
         end
     elseif event == "TRADE_SHOW" then
-        local target = (UnitName and UnitName("npc")) or (UnitName and UnitName("target")) or ""
-        FB.tradeState.active = true
-        FB.tradeState.partner = FB:NormalizeName(target)
-        FB.tradeState.playerCopper = 0
-        FB.tradeState.targetCopper = 0
-    elseif event == "TRADE_MONEY_CHANGED" or event == "TRADE_ACCEPT_UPDATE" then
-        if FB.tradeState.active then
-            if GetPlayerTradeMoney then
-                local ok, m = pcall(GetPlayerTradeMoney)
-                if ok and tonumber(m) then FB.tradeState.playerCopper = tonumber(m) end
-            end
-            if GetTargetTradeMoney then
-                local ok, m = pcall(GetTargetTradeMoney)
-                if ok and tonumber(m) then FB.tradeState.targetCopper = tonumber(m) end
-            end
+        OnTradeShow()
+    elseif event == "TRADE_MONEY_CHANGED" or event == "TRADE_PLAYER_ITEM_CHANGED" or event == "TRADE_TARGET_ITEM_CHANGED" then
+        if not FB.tradeState.bothAccepted then
+            SnapshotTradeMoney(true)
         end
+    elseif event == "TRADE_ACCEPT_UPDATE" then
+        OnTradeAcceptUpdate(arg1, arg2)
     elseif event == "TRADE_CLOSED" then
-        if C_Timer and C_Timer.After then
-            C_Timer.After(0.6, function() FB.tradeState.active = false end)
-        end
+        OnTradeClosed()
     elseif event == "UI_INFO_MESSAGE" then
-        local msg = tostring(arg2 or arg1 or "")
+        local m1 = tostring(arg1 or "")
+        local m2 = tostring(arg2 or "")
         local completeTxt = tostring(ERR_TRADE_COMPLETE or "Trade complete.")
-        if (msg == completeTxt or str_find(str_lower(msg), "trade complete", 1, true)) and FB.activeOrder and not FB.activeOrder.completed then
-            local ord = FB.activeOrder
-            local peer = ord.isCrafterSide and ord.customerName or ord.crafterName
-            if FB.tradeState.partner == "" or str_lower(tostring(FB.tradeState.partner or "")) == str_lower(tostring(peer or "")) then
-                local traded = ord.isCrafterSide and (FB.tradeState.targetCopper or 0) or (FB.tradeState.playerCopper or 0)
-                local verified = ((ord.feeCopper or 0) <= 0) or (traded >= (ord.feeCopper or 0))
-                FB:CompleteActiveOrder(traded, verified)
-            end
+        if (m2 == completeTxt) or (m1 == completeTxt)
+            or (m2 == "Trade complete.") or (m1 == "Trade complete.")
+            or str_find(str_lower(m2), "trade complete", 1, true)
+            or str_find(str_lower(m1), "trade complete", 1, true)
+        then
+            OnTradeCompleted()
         end
     elseif event == "PLAYER_DEAD" then
         FB:NotifyUI("PLAYER_DEAD")

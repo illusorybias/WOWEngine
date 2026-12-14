@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.61.19.06 (2026-12-14 — P0 Hotfix: ERR-081 Mirrored ForeverPort v1.0.4.02 & ForeverBarker v1.1.0.03 Passive Trade Gold Verification)
+
+- **P0 Hotfix `ERR-081` — Mirrored `ForeverPort v1.0.4.02` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`) & `ForeverBarker v1.1.0.03` (`Modules/WOWEngine_ForeverBarker/ForeverBarkerCore.lua`):**
+  - Eliminated the `TRADE_CLOSED` zero-wipe race by locking `playerCopper` / `targetCopper` snapshots on `TRADE_ACCEPT_UPDATE(1, 1)` (supporting `1`/`true`) and immediately flagging `tradeState.closed = true` on `TRADE_CLOSED` so post-close zero resets never wipe captured copper before `UI_INFO_MESSAGE("Trade complete.")` fires.
+  - Registered `TRADE_PLAYER_ITEM_CHANGED` & `TRADE_TARGET_ITEM_CHANGED`, resolved full space-separated partner names via `UnitFullName("NPC")` / `UnitName("NPC")` / `TradeFrameRecipientNameText` / `target`, checked both `arg2` & `arg1` on `UI_INFO_MESSAGE`, and added a guarded `0.35s` `TRADE_CLOSED` fallback commit preventing double-counting.
+  - Added a **300-second `recentInteractions` post-arrival / post-order matching window** + manual-accept host/crafter recovery + live directory matching so BOTH buyer/traveler (`goldSpentCopper` + `topSpenders`) and host/crafter (`goldEarnedCopper` + `topEarners`) stats record verified gold trades immediately, and tightened `ForeverPort`'s `autoThankLeave` strictly to `FREE` / `AFK-FREE` rides so `TIP`/`FIXED` trades never auto-leave prematurely.
+  - Verified **21/21 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.19.06`**, **`ForeverPort v1.0.4.02`**, **`ForeverBarker v1.1.0.03`**, **`Snuggies v1.0.15.03`**, and **`ForeverWaves v1.0.4`**.
+
 ## 1.61.19.05 (2026-12-14 — Hotfix: ERR-080 Fix Horde Aza'bek Showing Alliance Reputation Faction & VendorRecipeAlert Button Overlap)
 
 - **Hotfix `ERR-080` — Strict Faction-Scoped Reputation Resolution on Merchant's Favor & Mirror Vendors (`VendorRecipeAlert.lua`):**

@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.4.01"
+FP.VERSION = "1.0.4.02"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -48,6 +48,7 @@ FP.AFK_NOTICE_TEXT = "Notice: While AFK & Hosting in an Official Inn, all ports 
 FP.HOST_STALE_SECS = 150
 FP.HEARTBEAT_SECS = 50
 FP.NONCE_WINDOW_SECS = 15
+FP.RECENT_INTERACTION_SECS = 300 -- 5-minute post-arrival trade verification window
 FP.HOST_PROMPT_SNOOZE_SECS = 900 -- 15m per-inn prompt debounce
 FP.MAX_WIRE_BYTES = 254
 
@@ -113,12 +114,22 @@ FP.activeHop = nil
 -- Completed hops eligible for mutual 1-5★ rating (strictly in-memory, capped to last 24 nonces)
 FP.completedHops = {}
 FP.completedNonceOrder = {}
--- Trade passive monitor state
+-- Recent port/portal interactions within 300s (bounded <= 30 entries) for post-arrival trade matching
+FP.recentInteractions = {}
+-- Trade passive monitor state (wipe-proof snapshot across TRADE_CLOSED -> UI_INFO_MESSAGE!)
 FP.tradeState = {
     active = false,
-    partner = nil,
+    closed = false,
+    bothAccepted = false,
+    committed = false,
+    partner = "",
+    partnerBase = "",
+    partnerKey = "",
     playerCopper = 0,
     targetCopper = 0,
+    lockedPlayerCopper = 0,
+    lockedTargetCopper = 0,
+    openedAt = 0,
 }
 -- Decoupled UI listener callbacks
 FP.uiListeners = {}
@@ -487,6 +498,8 @@ function FP:GetDB()
     personal.portsHosted = tonumber(personal.portsHosted) or 0
     personal.portalsSold = tonumber(personal.portalsSold) or 0
     personal.portsTaken = tonumber(personal.portsTaken) or 0
+    personal.paidRides = tonumber(personal.paidRides) or 0
+    personal.paidHostedRides = tonumber(personal.paidHostedRides) or 0
     personal.goldEarnedCopper = tonumber(personal.goldEarnedCopper) or 0
     personal.goldSpentCopper = tonumber(personal.goldSpentCopper) or 0
     personal.starSumHost = tonumber(personal.starSumHost) or 0
@@ -599,10 +612,16 @@ function FP:RecordCompletedHopStats(isHostSide, hostName, hostRole, hostClass, t
         if isPortalSale then
             personal.portalsSold = (personal.portalsSold or 0) + 1
         end
-        personal.goldEarnedCopper = (personal.goldEarnedCopper or 0) + g
+        if g > 0 then
+            personal.goldEarnedCopper = (personal.goldEarnedCopper or 0) + g
+            personal.paidHostedRides = (personal.paidHostedRides or 0) + 1
+        end
     else
         personal.portsTaken = (personal.portsTaken or 0) + 1
-        personal.goldSpentCopper = (personal.goldSpentCopper or 0) + g
+        if g > 0 then
+            personal.goldSpentCopper = (personal.goldSpentCopper or 0) + g
+            personal.paidRides = (personal.paidRides or 0) + 1
+        end
     end
 
     -- Aggregates (fixed small maps)
@@ -1821,6 +1840,7 @@ function FP:RequestPortal(sellerEntry, cityName)
         "Requested |cffc084fcPortal: %s|r from |cfff5a623%s|r (%s)!",
         destCity, displayLabel, self:FormatFeeLabel(sellerEntry.feeMode, sellerEntry.feeCopper)
     ))
+    self:RecordRecentInteraction(sellerWire, self.activeHop.innID, self.activeHop.innName, "PORTAL", false, self.activeHop, sellerEntry.classFile or "MAGE")
     self:NotifyUI("HOP_UPDATED", self.activeHop)
     return true
 end
@@ -1929,6 +1949,49 @@ local function StoreCompletedHop(nonce, hop)
     FP.completedHops[nonce] = hop
 end
 
+function FP:RecordRecentInteraction(wireName, innID, innName, role, isHostSide, hop, classFile)
+    local baseN, _, _, canonK, wireN = self:ParseNameParts(wireName)
+    if canonK == "" then return end
+    local now = GetTime()
+    local list = self.recentInteractions
+    -- Prune stale > 300s entries and refresh existing match cleanly
+    for i = #list, 1, -1 do
+        local rec = list[i]
+        if (now - (rec.ts or 0)) > self.RECENT_INTERACTION_SECS then
+            tbl_remove(list, i)
+        elseif rec.canonicalKey == canonK and rec.isHostSide == (isHostSide == true) then
+            rec.wireName = wireN
+            rec.baseName = baseN
+            rec.innID = innID or rec.innID
+            rec.innName = innName or rec.innName
+            rec.role = role or rec.role
+            if hop then rec.hop = hop end
+            if classFile and classFile ~= "" then rec.classFile = classFile end
+            rec.ts = now
+            return rec
+        end
+    end
+    local entry = {
+        wireName = wireN,
+        baseName = baseN,
+        canonicalKey = canonK,
+        innID = innID or "",
+        innName = innName or "",
+        role = role or "FRIEND",
+        isHostSide = (isHostSide == true),
+        hop = hop,
+        classFile = classFile or "MAGE",
+        ts = now,
+        paidRecorded = false,
+        recordedCopper = 0,
+    }
+    tbl_insert(list, entry)
+    while #list > 30 do
+        tbl_remove(list, 1)
+    end
+    return entry
+end
+
 function FP:RequestPort(hostEntry)
     if type(hostEntry) ~= "table" then return false end
     -- ERR-073: Routing ALWAYS uses exact full space-preserving wireName (NEVER truncated baseName!)
@@ -2005,6 +2068,7 @@ function FP:RequestPort(hostEntry)
         "Port requested from |cfff5a623%s|r -> |cff00aeff%s|r (%s). Once grouped, click |cff4cff88Cast Scroll|r!",
         displayLabel, innLabel, self:FormatFeeLabel(hostEntry.feeMode, hostEntry.feeCopper, isAfkFree)
     ))
+    self:RecordRecentInteraction(hostWire, self.activeHop.innID, innLabel, self.activeHop.hostRole, false, self.activeHop, self.activeHop.hostClass)
     self:NotifyUI("HOP_UPDATED", self.activeHop)
     return true
 end
@@ -2014,6 +2078,7 @@ function FP:CompleteActiveHop(goldOverride, tradeVerifiedOverride)
     if not hop or hop.completed then return end
     hop.completed = true
     hop.arrived = true
+    hop.completedAt = GetTime()
     if goldOverride ~= nil then
         hop.tradeGoldCopper = math_max(hop.tradeGoldCopper or 0, math_floor(tonumber(goldOverride) or 0))
     end
@@ -2023,7 +2088,14 @@ function FP:CompleteActiveHop(goldOverride, tradeVerifiedOverride)
 
     StoreCompletedHop(hop.nonce, hop)
 
-    -- Update bounded local aggregates & Top-100
+    local peerName = hop.isHostSide and hop.travelerName or hop.hostName
+    local peerClass = hop.isHostSide and hop.travelerClass or hop.hostClass
+    self:RecordRecentInteraction(peerName, hop.innID, hop.innName, hop.hostRole, hop.isHostSide == true, hop, peerClass)
+
+    local unrecordedGold = math_max(0, (hop.tradeGoldCopper or 0) - (hop.tradeRecordedCopper or 0))
+    hop.tradeRecordedCopper = math_max(hop.tradeRecordedCopper or 0, hop.tradeGoldCopper or 0)
+
+    -- Update bounded local aggregates & Top-100 (zero double-counting if trade already settled!)
     self:RecordCompletedHopStats(
         hop.isHostSide == true,
         hop.hostName,
@@ -2033,7 +2105,7 @@ function FP:CompleteActiveHop(goldOverride, tradeVerifiedOverride)
         hop.travelerClass,
         hop.travelerRace,
         hop.innID,
-        hop.tradeGoldCopper or 0,
+        unrecordedGold,
         hop.isPortalSale == true,
         hop.portalCity
     )
@@ -2066,8 +2138,9 @@ function FP:CompleteActiveHop(goldOverride, tradeVerifiedOverride)
 
     self:NotifyUI("HOP_ARRIVED", hop)
 
-    -- If traveler on a FREE or AFK-FREE hop with autoThankLeave enabled, cleanly auto-thank-and-leave
-    if (not hop.isHostSide) and (hop.wasAfkFree or hop.feeMode == "FREE" or (hop.feeCopper or 0) <= 0) and self:GetSettings().autoThankLeave then
+    -- Strictly auto-thank-and-leave ONLY on FREE / AFK-FREE hops (NEVER on TIP or FIXED paid rides!)
+    local isStrictlyFree = hop.wasAfkFree or (hop.feeMode == "FREE" and (hop.feeCopper or 0) <= 0)
+    if (not hop.isHostSide) and isStrictlyFree and self:GetSettings().autoThankLeave then
         self:ThankAndLeaveHop(hop)
     end
 end
@@ -2247,6 +2320,7 @@ function FP:HandlePartyInviteRequest(inviterRaw)
     if isAfkFree and SendChatMessage then
         pcall(SendChatMessage, str_format("[ForeverPort] Host is currently AFK in %s -- this port is FREE! Safe travels!", tostring(destLabel)), "WHISPER", nil, inviter)
     end
+    self:RecordRecentInteraction(inviter, destID, destLabel, self.activeHop.hostRole, true, self.activeHop, self.activeHop.travelerClass)
     self:Print(str_format("Auto-accepted verified ForeverPort %s |cfff5a623%s|r -> |cff00aeff%s|r%s!", isPortalReq and "portal buyer" or "traveler", inviter, destLabel, isAfkFree and " |cff4cff88(AFK-FREE)|r" or ""))
     self:NotifyUI("HOP_UPDATED", self.activeHop)
 end
@@ -2462,6 +2536,7 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
             portsTaken = tonumber(parts[8]) or 0,
             ts = GetTime(),
         }
+        self:RecordRecentInteraction(senderShort, "portal_" .. str_lower(tostring(parts[3] or "capital")), "Portal: " .. tostring(parts[3] or "Capital"), "PORTAL", true, nil, parts[4] or "WARRIOR")
     elseif op == "O" then
         -- Host Offline delta
         local key = str_lower(senderShort)
@@ -2485,6 +2560,8 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
             portsTaken = tonumber(parts[8]) or 0,
             ts = GetTime(),
         }
+        local innLbl = (Inns and Inns:FormatInnLabel(parts[3] or "")) or (self.currentInn and self.currentInn.name) or "Official Inn"
+        self:RecordRecentInteraction(senderShort, parts[3] or "", innLbl, self:GetSettings().role or "FRIEND", true, nil, parts[4] or "WARRIOR")
     elseif op == "A" then
         -- Host Auto-Accepted Ack
         if channel ~= "WHISPER" then return end
@@ -2515,6 +2592,7 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
         -- Hop Completed confirmation from peer -> unlocks host-side stats & mutual rating toast!
         if channel ~= "WHISPER" then return end
         local nonce = parts[2] or ""
+        local innIDPart = parts[3] or ""
         local goldCopper = math_max(0, math_floor(tonumber(parts[4]) or 0))
         local tradeVerified = (parts[5] == "1")
         if self.activeHop and self.activeHop.nonce == nonce and not self.activeHop.completed then
@@ -2528,6 +2606,50 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
                 h.tradeVerified = true
             end
             self:NotifyUI("HOP_UPDATED", h)
+        elseif nonce ~= "" then
+            -- ERR-081: Host accepted invite manually (autoAccept OFF) -> reconstruct host-side hop cleanly!
+            local key = str_lower(senderShort)
+            local hs = self.pendingHandshakes[key]
+            local isRecentHs = hs and (GetTime() - (hs.ts or 0) <= self.RECENT_INTERACTION_SECS)
+            if isRecentHs or self.hostingActive or self.portalSellerActive then
+                local s = self:GetSettings()
+                local isPortal = isRecentHs and (hs.isPortal == true) or (str_sub(innIDPart, 1, 7) == "portal_")
+                local destID = (innIDPart ~= "" and innIDPart) or (self.currentInn and self.currentInn.id) or ""
+                local destLabel = (isPortal and ("Portal: " .. tostring((hs and hs.portalCity) or "Capital")))
+                    or (Inns and destID ~= "" and Inns:FormatInnLabel(destID))
+                    or (self.currentInn and self.currentInn.name)
+                    or "Official Inn"
+                local isAfkFree = (not isPortal) and self:IsAfkHostingFree()
+                local normalMode = isPortal and (s.portalFeeMode or "TIP") or (s.feeMode or "FREE")
+                local normalCopper = math_floor(tonumber(isPortal and s.portalFeeCopper or s.feeCopper) or 0)
+                self.pendingHandshakes[key] = nil
+                self.activeHop = {
+                    nonce = nonce,
+                    isHostSide = true,
+                    isPortalSale = isPortal,
+                    portalCity = hs and hs.portalCity or nil,
+                    hostName = self:GetPlayerName(),
+                    hostRole = isPortal and "PORTAL" or (s.role or "FRIEND"),
+                    hostClass = self:GetPlayerClassFile(),
+                    travelerName = senderShort,
+                    travelerClass = (hs and hs.classFile) or "WARRIOR",
+                    travelerRace = (hs and hs.raceName) or "Unknown",
+                    innID = destID,
+                    innName = destLabel,
+                    feeMode = isAfkFree and "FREE" or normalMode,
+                    feeCopper = isAfkFree and 0 or normalCopper,
+                    wasAfkFree = isAfkFree,
+                    waivedCopper = isAfkFree and self:GetGoodwillEstimateCopper(normalMode, normalCopper) or 0,
+                    startedAt = GetTime(),
+                    arrived = true,
+                    tradeGoldCopper = 0,
+                    tradeRecordedCopper = 0,
+                    tradeVerified = false,
+                    ratedByMe = false,
+                    ratedByPeer = false,
+                }
+                self:CompleteActiveHop(goldCopper, tradeVerified)
+            end
         end
     elseif op == "R" then
         -- Two-Way Uber 1-5★ Rating bound strictly to verified completed mutual <nonce>!
@@ -2553,87 +2675,351 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
 end
 
 -- ============================================================================
--- Passive Trade Gold Verification (Zero Trade Automation — 100% Read-Only)
+-- Passive Trade Gold Verification (Zero Trade Automation -- 100% Read-Only)
+-- ERR-081: Wipe-proof snapshot across TRADE_SHOW -> TRADE_ACCEPT_UPDATE ->
+--          TRADE_CLOSED -> UI_INFO_MESSAGE(errType, msg) + 300s recent match!
 -- ============================================================================
 
-local function OnTradeShow()
-    local target = (UnitName and UnitName("npc")) or (UnitName and UnitName("target")) or ""
-    FP.tradeState.active = true
-    FP.tradeState.partner = FP:NormalizeName(target)
-    FP.tradeState.playerCopper = 0
-    FP.tradeState.targetCopper = 0
+local function ResolveTradePartnerName()
+    local raw = nil
+    if UnitFullName then
+        local ok, n = pcall(UnitFullName, "NPC")
+        if ok and type(n) == "string" and n ~= "" then raw = n end
+    end
+    if (not raw or raw == "") and UnitName then
+        local ok, n = pcall(UnitName, "NPC")
+        if ok and type(n) == "string" and n ~= "" then raw = n end
+    end
+    if (not raw or raw == "") and _G.TradeFrameRecipientNameText and _G.TradeFrameRecipientNameText.GetText then
+        local ok, n = pcall(_G.TradeFrameRecipientNameText.GetText, _G.TradeFrameRecipientNameText)
+        if ok and type(n) == "string" and n ~= "" then raw = n end
+    end
+    if (not raw or raw == "") and UnitFullName then
+        local ok, n = pcall(UnitFullName, "target")
+        if ok and type(n) == "string" and n ~= "" then raw = n end
+    end
+    if (not raw or raw == "") and UnitName then
+        local ok, n = pcall(UnitName, "target")
+        if ok and type(n) == "string" and n ~= "" then raw = n end
+    end
+    local baseN, _, _, canonK, wireN = FP:ParseNameParts(raw or "")
+    return wireN, baseN, canonK
 end
 
-local function OnTradeMoneyChanged()
-    if not FP.tradeState.active then return end
+local function ResetTradeState()
+    local ts = FP.tradeState
+    ts.active = false
+    ts.closed = false
+    ts.bothAccepted = false
+    ts.committed = false
+    ts.partner = ""
+    ts.partnerBase = ""
+    ts.partnerKey = ""
+    ts.playerCopper = 0
+    ts.targetCopper = 0
+    ts.lockedPlayerCopper = 0
+    ts.lockedTargetCopper = 0
+    ts.openedAt = 0
+end
+
+local function OnTradeShow()
+    local wireN, baseN, canonK = ResolveTradePartnerName()
+    local ts = FP.tradeState
+    ts.seq = (ts.seq or 0) + 1
+    ts.active = true
+    ts.closed = false
+    ts.bothAccepted = false
+    ts.committed = false
+    ts.partner = wireN
+    ts.partnerBase = baseN
+    ts.partnerKey = canonK
+    ts.playerCopper = 0
+    ts.targetCopper = 0
+    ts.lockedPlayerCopper = 0
+    ts.lockedTargetCopper = 0
+    ts.openedAt = GetTime()
+end
+
+local function SnapshotTradeMoney(allowZero)
+    local ts = FP.tradeState
+    -- CRITICAL (ERR-081): Never let post-TRADE_CLOSED or post-bothAccepted zero resets wipe captured copper!
+    if not ts.active or ts.closed or ts.committed then return end
+    if ts.partner == "" then
+        local wireN, baseN, canonK = ResolveTradePartnerName()
+        if wireN ~= "" then
+            ts.partner = wireN
+            ts.partnerBase = baseN
+            ts.partnerKey = canonK
+        end
+    end
     if GetPlayerTradeMoney then
         local ok, m = pcall(GetPlayerTradeMoney)
-        if ok and tonumber(m) then FP.tradeState.playerCopper = tonumber(m) end
+        local val = ok and math_floor(tonumber(m) or 0) or nil
+        if val ~= nil and (allowZero or val > 0) then
+            ts.playerCopper = math_max(0, val)
+        end
     end
     if GetTargetTradeMoney then
         local ok, m = pcall(GetTargetTradeMoney)
-        if ok and tonumber(m) then FP.tradeState.targetCopper = tonumber(m) end
+        local val = ok and math_floor(tonumber(m) or 0) or nil
+        if val ~= nil and (allowZero or val > 0) then
+            ts.targetCopper = math_max(0, val)
+        end
     end
 end
 
-local function OnTradeCompleted()
-    if not FP.tradeState.active and FP.tradeState.playerCopper == 0 and FP.tradeState.targetCopper == 0 then
+local function OnTradeAcceptUpdate(pArg, tArg)
+    local ts = FP.tradeState
+    if not ts.active or ts.closed or ts.committed then return end
+    local pAcc = (pArg == 1 or pArg == true)
+    local tAcc = (tArg == 1 or tArg == true)
+    if pAcc and tAcc then
+        SnapshotTradeMoney(false)
+        ts.bothAccepted = true
+        ts.lockedPlayerCopper = ts.playerCopper
+        ts.lockedTargetCopper = ts.targetCopper
+    elseif (not pAcc) and (not tAcc) and ts.bothAccepted then
+        -- WoW fires (0, 0) right as the trade closes on completion -- keep locked values intact!
         return
+    else
+        ts.bothAccepted = false
+        SnapshotTradeMoney(true)
     end
-    local hop = FP.activeHop
-    if not hop then
-        local lastNonce = FP.completedNonceOrder[#FP.completedNonceOrder]
-        if lastNonce then
-            hop = FP.completedHops[lastNonce]
+end
+
+local function NamesMatchPartner(candidateRaw, partnerKey, partnerBaseLow)
+    if type(candidateRaw) ~= "string" or candidateRaw == "" then return false, false end
+    local baseN, _, _, canonK = FP:ParseNameParts(candidateRaw)
+    if partnerKey ~= "" and canonK == partnerKey then
+        return true, true
+    end
+    if partnerBaseLow ~= "" and str_lower(baseN) == partnerBaseLow then
+        return true, false
+    end
+    return false, false
+end
+
+function FP:MatchTradePartner(partnerWire, partnerBase, partnerKey)
+    local now = GetTime()
+    local pKey = (partnerKey and partnerKey ~= "") and str_lower(partnerKey) or str_lower(tostring(partnerWire or ""))
+    local pBaseLow = str_lower(tostring(partnerBase or ""))
+
+    -- 1. Active Hop
+    local ah = self.activeHop
+    if ah then
+        local peer = ah.isHostSide and ah.travelerName or ah.hostName
+        local ok = (pKey == "") or select(1, NamesMatchPartner(peer, pKey, pBaseLow))
+        if ok then
+            return ah, nil, nil
         end
     end
-    if hop then
-        local peer = hop.isHostSide and hop.travelerName or hop.hostName
-        local partner = FP.tradeState.partner or ""
-        if partner == "" or str_lower(partner) == str_lower(tostring(peer or "")) then
-            local traded = hop.isHostSide and (FP.tradeState.targetCopper or 0) or (FP.tradeState.playerCopper or 0)
-            if traded > 0 then
-                local prevGold = hop.tradeGoldCopper or 0
-                hop.tradeGoldCopper = math_max(prevGold, traded)
-                local listed = tonumber(hop.feeCopper) or 0
-                hop.tradeVerified = (listed <= 0 or traded >= listed)
-                local delta = traded - prevGold
-                if hop.completed and delta > 0 then
-                    -- Apply verified post-arrival trade gold delta cleanly into bounded stats
-                    local db = FP:GetDB()
-                    if hop.isHostSide then
-                        db.personal.goldEarnedCopper = (db.personal.goldEarnedCopper or 0) + delta
-                        local prevE = db.leaderboards.topEarners[hop.hostName]
-                        FP:UpsertCappedMap(db.leaderboards.topEarners, hop.hostName, {
-                            g = ((prevE and tonumber(prevE.g)) or 0) + delta,
-                            n = (prevE and tonumber(prevE.n)) or 1,
-                            c = hop.hostClass or "MAGE",
-                        }, ScoreByGold, FP.MAX_LEADERBOARD)
-                    else
-                        db.personal.goldSpentCopper = (db.personal.goldSpentCopper or 0) + delta
-                        local prevS = db.leaderboards.topSpenders[hop.travelerName]
-                        FP:UpsertCappedMap(db.leaderboards.topSpenders, hop.travelerName, {
-                            g = ((prevS and tonumber(prevS.g)) or 0) + delta,
-                            n = (prevS and tonumber(prevS.n)) or 1,
-                            c = hop.travelerClass or "WARRIOR",
-                        }, ScoreByGold, FP.MAX_LEADERBOARD)
-                    end
-                    FP:NotifyUI("STATS_UPDATED")
-                end
-                FP:Print(str_format(
-                    "Trade verified: %s %s %s!",
-                    FP:FormatCopper(traded),
-                    hop.isHostSide and "received from" or "paid to",
-                    tostring(peer or "partner")
-                ))
-                FP:NotifyUI("TRADE_VERIFIED", hop)
+
+    -- 2. Recent Completed Hops within 300s (newest first, exact wireName before baseName)
+    local baseHopFallback = nil
+    for i = #self.completedNonceOrder, 1, -1 do
+        local h = self.completedHops[self.completedNonceOrder[i]]
+        if h and (now - (h.completedAt or h.startedAt or 0)) <= self.RECENT_INTERACTION_SECS then
+            local peer = h.isHostSide and h.travelerName or h.hostName
+            local matched, isExact = NamesMatchPartner(peer, pKey, pBaseLow)
+            if matched then
+                if isExact then return h, nil, nil end
+                if not baseHopFallback then baseHopFallback = h end
             end
         end
     end
-    FP.tradeState.active = false
-    FP.tradeState.partner = nil
-    FP.tradeState.playerCopper = 0
-    FP.tradeState.targetCopper = 0
+    if baseHopFallback then return baseHopFallback, nil, nil end
+
+    -- 3. Recent Interactions within 300s (covers manual-accept, post-leave party, or pre-completion trades!)
+    local baseRecentFallback = nil
+    for i = #self.recentInteractions, 1, -1 do
+        local rec = self.recentInteractions[i]
+        if rec and (now - (rec.ts or 0)) <= self.RECENT_INTERACTION_SECS then
+            local matched, isExact = NamesMatchPartner(rec.wireName, pKey, pBaseLow)
+            if matched then
+                if isExact then return rec.hop, rec, nil end
+                if not baseRecentFallback then baseRecentFallback = rec end
+            end
+        end
+    end
+    if baseRecentFallback then return baseRecentFallback.hop, baseRecentFallback, nil end
+
+    -- 4. Live Directory Fallback (direct trade with a currently listed Host / Portal Seller!)
+    local baseHostFallback = nil
+    local baseHostMatches = 0
+    for _, h in pairs(self.liveHosts) do
+        if type(h) == "table" and not h.isSelf then
+            local matched, isExact = NamesMatchPartner(h.wireName or h.name, pKey, pBaseLow)
+            if matched then
+                if isExact then return nil, nil, h end
+                baseHostMatches = baseHostMatches + 1
+                baseHostFallback = h
+            end
+        end
+    end
+    if baseHostMatches == 1 and baseHostFallback then
+        return nil, nil, baseHostFallback
+    end
+
+    return nil, nil, nil
+end
+
+local function OnTradeCompleted()
+    local ts = FP.tradeState
+    if ts.committed then return end
+    local pCopper = (ts.lockedPlayerCopper and ts.lockedPlayerCopper > 0) and ts.lockedPlayerCopper or (ts.playerCopper or 0)
+    local tCopper = (ts.lockedTargetCopper and ts.lockedTargetCopper > 0) and ts.lockedTargetCopper or (ts.targetCopper or 0)
+    if pCopper <= 0 and tCopper <= 0 then
+        ResetTradeState()
+        return
+    end
+
+    local partnerWire = ts.partner or ""
+    local partnerBase = ts.partnerBase or ""
+    local partnerKey = ts.partnerKey or ""
+    local hop, recent, liveHost = FP:MatchTradePartner(partnerWire, partnerBase, partnerKey)
+    if not hop and not recent and not liveHost then
+        ResetTradeState()
+        return
+    end
+
+    ts.committed = true
+
+    local db = FP:GetDB()
+    local personal = db.personal
+    local lb = db.leaderboards
+    local myWire = FP:GetPlayerName()
+    local myClass = FP:GetPlayerClassFile()
+
+    local resolvedPartner = partnerWire
+    if resolvedPartner == "" then
+        if hop then
+            resolvedPartner = hop.isHostSide and hop.travelerName or hop.hostName
+        elseif recent then
+            resolvedPartner = recent.wireName
+        elseif liveHost then
+            resolvedPartner = liveHost.wireName or liveHost.name or ""
+        end
+    end
+    resolvedPartner = FP:NormalizeName(resolvedPartner)
+    local partnerClass = (hop and (hop.isHostSide and hop.travelerClass or hop.hostClass))
+        or (recent and recent.classFile)
+        or (liveHost and liveHost.classFile)
+        or "MAGE"
+
+    if pCopper > 0 then
+        -- YOU paid pCopper to partner (Traveler -> Host)
+        local prevRecorded = (hop and (hop.tradeRecordedCopper or 0)) or (recent and (recent.recordedCopper or 0)) or 0
+        local delta = (hop and prevRecorded > 0) and math_max(0, pCopper - prevRecorded) or pCopper
+        if delta > 0 then
+            personal.goldSpentCopper = (personal.goldSpentCopper or 0) + delta
+            personal.paidRides = (personal.paidRides or 0) + 1
+            if myWire ~= "" then
+                local prevS = lb.topSpenders[myWire]
+                FP:UpsertCappedMap(lb.topSpenders, myWire, {
+                    g = ((prevS and tonumber(prevS.g)) or 0) + delta,
+                    n = ((prevS and tonumber(prevS.n)) or 0) + 1,
+                    c = myClass,
+                }, ScoreByGold, FP.MAX_LEADERBOARD)
+            end
+            if resolvedPartner ~= "" then
+                local prevE = lb.topEarners[resolvedPartner]
+                FP:UpsertCappedMap(lb.topEarners, resolvedPartner, {
+                    g = ((prevE and tonumber(prevE.g)) or 0) + delta,
+                    n = ((prevE and tonumber(prevE.n)) or 0) + 1,
+                    c = partnerClass,
+                }, ScoreByGold, FP.MAX_LEADERBOARD)
+            end
+        end
+        if hop then
+            hop.tradeGoldCopper = math_max(hop.tradeGoldCopper or 0, pCopper)
+            hop.tradeRecordedCopper = math_max(hop.tradeRecordedCopper or 0, pCopper)
+            local listed = tonumber(hop.feeCopper) or 0
+            hop.tradeVerified = (listed <= 0 or pCopper >= listed)
+        end
+        if recent then
+            recent.paidRecorded = true
+            recent.recordedCopper = (recent.recordedCopper or 0) + delta
+        end
+        FP:Print(str_format(
+            "Verified payment of %s to |cfff5a623%s|r!",
+            FP:FormatCopper(pCopper),
+            tostring(resolvedPartner ~= "" and resolvedPartner or "Host")
+        ))
+        FP:NotifyUI("STATS_UPDATED")
+        if hop then FP:NotifyUI("TRADE_VERIFIED", hop) end
+    end
+
+    if tCopper > 0 then
+        -- YOU received tCopper from partner (Host <- Traveler)
+        local prevRecorded = (hop and (hop.tradeRecordedCopper or 0)) or (recent and (recent.recordedCopper or 0)) or 0
+        local delta = (hop and prevRecorded > 0) and math_max(0, tCopper - prevRecorded) or tCopper
+        if delta > 0 then
+            personal.goldEarnedCopper = (personal.goldEarnedCopper or 0) + delta
+            personal.paidHostedRides = (personal.paidHostedRides or 0) + 1
+            if myWire ~= "" then
+                local prevE = lb.topEarners[myWire]
+                FP:UpsertCappedMap(lb.topEarners, myWire, {
+                    g = ((prevE and tonumber(prevE.g)) or 0) + delta,
+                    n = ((prevE and tonumber(prevE.n)) or 0) + 1,
+                    c = myClass,
+                }, ScoreByGold, FP.MAX_LEADERBOARD)
+            end
+            if resolvedPartner ~= "" then
+                local prevS = lb.topSpenders[resolvedPartner]
+                FP:UpsertCappedMap(lb.topSpenders, resolvedPartner, {
+                    g = ((prevS and tonumber(prevS.g)) or 0) + delta,
+                    n = ((prevS and tonumber(prevS.n)) or 0) + 1,
+                    c = partnerClass,
+                }, ScoreByGold, FP.MAX_LEADERBOARD)
+            end
+        end
+        if hop then
+            hop.tradeGoldCopper = math_max(hop.tradeGoldCopper or 0, tCopper)
+            hop.tradeRecordedCopper = math_max(hop.tradeRecordedCopper or 0, tCopper)
+            local listed = tonumber(hop.feeCopper) or 0
+            hop.tradeVerified = (listed <= 0 or tCopper >= listed)
+        end
+        if recent then
+            recent.paidRecorded = true
+            recent.recordedCopper = (recent.recordedCopper or 0) + delta
+        end
+        FP:Print(str_format(
+            "Verified tip/fee of %s received from |cfff5a623%s|r!",
+            FP:FormatCopper(tCopper),
+            tostring(resolvedPartner ~= "" and resolvedPartner or "Traveler")
+        ))
+        FP:NotifyUI("STATS_UPDATED")
+        if hop then FP:NotifyUI("TRADE_VERIFIED", hop) end
+    end
+
+    ResetTradeState()
+end
+
+local function OnTradeClosed()
+    local ts = FP.tradeState
+    ts.closed = true
+    local closedSeq = ts.seq or 0
+    if ts.bothAccepted and not ts.committed then
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.35, function()
+                if (FP.tradeState.seq or 0) ~= closedSeq then return end
+                if FP.tradeState.bothAccepted and not FP.tradeState.committed then
+                    OnTradeCompleted()
+                else
+                    ResetTradeState()
+                end
+            end)
+        else
+            OnTradeCompleted()
+        end
+    elseif C_Timer and C_Timer.After then
+        C_Timer.After(0.6, function()
+            if (FP.tradeState.seq or 0) ~= closedSeq then return end
+            if FP.tradeState.closed and not FP.tradeState.committed then
+                ResetTradeState()
+            end
+        end)
+    end
 end
 
 -- ============================================================================
@@ -2667,6 +3053,8 @@ evtFrame:RegisterEvent("BAG_UPDATE_DELAYED")
 evtFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 evtFrame:RegisterEvent("TRADE_SHOW")
 evtFrame:RegisterEvent("TRADE_MONEY_CHANGED")
+evtFrame:RegisterEvent("TRADE_PLAYER_ITEM_CHANGED")
+evtFrame:RegisterEvent("TRADE_TARGET_ITEM_CHANGED")
 evtFrame:RegisterEvent("TRADE_ACCEPT_UPDATE")
 evtFrame:RegisterEvent("TRADE_CLOSED")
 evtFrame:RegisterEvent("UI_INFO_MESSAGE")
@@ -2778,19 +3166,23 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         FP:NotifyUI("COMBAT_ENDED")
     elseif event == "TRADE_SHOW" then
         OnTradeShow()
-    elseif event == "TRADE_MONEY_CHANGED" or event == "TRADE_ACCEPT_UPDATE" then
-        OnTradeMoneyChanged()
-    elseif event == "TRADE_CLOSED" then
-        -- Keep last trade values briefly so UI_INFO_MESSAGE "Trade complete." can read them
-        if C_Timer and C_Timer.After then
-            C_Timer.After(0.6, function()
-                FP.tradeState.active = false
-            end)
+    elseif event == "TRADE_MONEY_CHANGED" or event == "TRADE_PLAYER_ITEM_CHANGED" or event == "TRADE_TARGET_ITEM_CHANGED" then
+        if not FP.tradeState.bothAccepted then
+            SnapshotTradeMoney(true)
         end
+    elseif event == "TRADE_ACCEPT_UPDATE" then
+        OnTradeAcceptUpdate(arg1, arg2)
+    elseif event == "TRADE_CLOSED" then
+        OnTradeClosed()
     elseif event == "UI_INFO_MESSAGE" then
-        local msg = tostring(arg2 or arg1 or "")
+        local m1 = tostring(arg1 or "")
+        local m2 = tostring(arg2 or "")
         local completeTxt = tostring(ERR_TRADE_COMPLETE or "Trade complete.")
-        if msg == completeTxt or str_find(str_lower(msg), "trade complete", 1, true) then
+        if (m2 == completeTxt) or (m1 == completeTxt)
+            or (m2 == "Trade complete.") or (m1 == "Trade complete.")
+            or str_find(str_lower(m2), "trade complete", 1, true)
+            or str_find(str_lower(m1), "trade complete", 1, true)
+        then
             OnTradeCompleted()
         end
     elseif event == "PLAYER_DEAD" then
