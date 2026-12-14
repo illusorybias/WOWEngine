@@ -126,6 +126,10 @@ function NS:CloseOtherMatrices(keepId)
         safeHide(PM.worldDropFrame)
         safeHide(_G.WOWEngineWorldDropMatrixFrame)
     end
+    if keep ~= "camp" and keep ~= "camps" and keep ~= "campfeatures" then
+        safeHide(PM.campFrame)
+        safeHide(_G.WOWEngineCampMatrixFrame)
+    end
     if keep ~= "boeresale" and keep ~= "resale" then
         safeHide(PM.boeResaleFrame)
         safeHide(_G.WOWEngineBoEResaleMatrixFrame)
@@ -2390,12 +2394,9 @@ function PM:OpenMasterMatrix(initialProfOpt)
     end
     local lowOpt = (type(initialProfOpt) == "string") and string.lower(initialProfOpt) or ""
     if lowOpt == "camp" or lowOpt == "camps" or lowOpt == "campfeatures" then
-        PM.masterViewMode = "prof"
-        PM.masterSelectedProf = nil
-        PM.masterSourceFilter = "camp"
-        PM.masterShowDrill = true
-        PM.masterDrillPage = 1
-        PM._scrollToMasterDrill = true
+        if type(PM.OpenCampMatrix) == "function" then
+            return PM:OpenCampMatrix()
+        end
     else
         local normP = NormalizeProf(initialProfOpt)
         if normP then
@@ -9018,6 +9019,9 @@ function PM:Init()
                 if PM.worldDropFrame and PM.worldDropFrame.IsShown and PM.worldDropFrame:IsShown() then
                     PM:RefreshWorldDropMatrix()
                 end
+                if PM.campFrame and PM.campFrame.IsShown and PM.campFrame:IsShown() then
+                    PM:RefreshCampMatrix()
+                end
             end)
         end
         if C_Timer and C_Timer.After then
@@ -9054,4 +9058,699 @@ function PM:Init()
     end)
 
     PM:AttachProfessionWindowButtons()
+end
+
+-- ============================================================
+-- 8. DEDICATED CAMP FEATURES & BLUEPRINTS MATRIX (41 FOREVER 1.60.1) — ERR-078
+-- Dedicated standalone window (never shares Master Profession Completionist Matrix!)
+-- ============================================================
+PM.campTierFilter   = PM.campTierFilter   or "ALL"      -- "ALL" | "T1" | "T2" | "T3"
+PM.campStatusFilter = PM.campStatusFilter or "ALL"      -- "ALL" | "MISSING" | "LEARNED"
+PM.campCharIdx      = PM.campCharIdx      or 0          -- 0 = All Roster, 1..N = specific character
+PM.campProfFilter   = PM.campProfFilter   or "ALL"      -- "ALL" | "LEARNED" | specific profession
+PM.campSearch       = PM.campSearch       or ""
+
+local CAMP_TIERS = { "ALL", "T1", "T2", "T3" }
+local CAMP_STATUSES = { "ALL", "MISSING", "LEARNED" }
+local CAMP_PROFS = {
+    "ALL", "LEARNED",
+    "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering",
+    "First Aid", "Fishing", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring",
+}
+
+local function PinCampFeatureLocation(cr)
+    if type(cr) ~= "table" then return end
+    local xNum, yNum = tonumber(cr.x), tonumber(cr.y)
+    if not xNum or not yNum then
+        if NS and NS.Print then
+            NS:Print(string.format("|cffffd100%s|r — %s (%s). Exact coordinates not yet captured in-game.",
+                tostring(cr.name or "Camp Feature"), tostring(cr.npc or cr.dungeon or "Trainer"), tostring(cr.zone or "Azeroth")))
+        end
+        return
+    end
+    if NS and NS.WaveTracker and type(NS.WaveTracker.LocateAndPinTarget) == "function" then
+        NS.WaveTracker:LocateAndPinTarget({
+            npc = cr.npc or cr.dungeon or cr.name,
+            zone = cr.zone,
+            subzone = cr.dungeon or cr.subzone,
+            x = xNum,
+            y = yNum,
+            mapID = cr.mapID,
+            sourceType = (cr.unlockSource == "trainer") and "Trainer" or "Dungeon Drop",
+            recipeName = cr.name,
+        })
+    elseif NS and NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" then
+        NS.WaveTracker:PlaceMapPin(cr.mapID, xNum, yNum, cr.zone,
+            tostring(cr.name or "Camp Blueprint"),
+            "|cffffd100" .. tostring(cr.npc or cr.name or "Camp Blueprint") .. "|r")
+    end
+end
+
+function PM:OpenCampMatrix(initialOpt)
+    NS:CloseOtherMatrices("camp")
+    if type(initialOpt) == "string" and initialOpt ~= "" then
+        local low = string.lower(string.gsub(initialOpt, "^%s*(.-)%s*$", "%1"))
+        if low == "t1" or low == "1" or low == "trainer" then
+            PM.campTierFilter = "T1"
+        elseif low == "t2" or low == "2" or low == "dungeon" then
+            PM.campTierFilter = "T2"
+        elseif low == "t3" or low == "3" or low == "endgame" then
+            PM.campTierFilter = "T3"
+        elseif low == "missing" then
+            PM.campStatusFilter = "MISSING"
+        elseif low == "learned" then
+            PM.campStatusFilter = "LEARNED"
+        elseif low == "all" then
+            PM.campTierFilter = "ALL"
+            PM.campStatusFilter = "ALL"
+            PM.campProfFilter = "ALL"
+        else
+            local norm = NormalizeProf(initialOpt)
+            if norm then PM.campProfFilter = norm end
+        end
+    end
+    if NS.Roster and NS.Roster.ScanAll then
+        pcall(NS.Roster.ScanAll, NS.Roster, true)
+    end
+    if NS.VendorRecipeAlert and NS.VendorRecipeAlert.ScanOpenTradeSkill then
+        pcall(NS.VendorRecipeAlert.ScanOpenTradeSkill, NS.VendorRecipeAlert)
+    end
+
+    if not PM.campFrame then
+        local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+        local f = CreateFrame("Frame", "WOWEngineCampMatrixFrame", UIParent, template)
+        f:SetSize(864, 558)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+        f:SetFrameStrata("HIGH")
+        f:SetToplevel(true)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        ApplyBlueGoldBackdrop(f)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WOWEngineCampMatrixFrame")
+        end
+
+        local headerBg = f:CreateTexture(nil, "ARTWORK")
+        headerBg:SetPoint("TOPLEFT", 4, -4)
+        headerBg:SetPoint("TOPRIGHT", -4, -4)
+        headerBg:SetHeight(46)
+        if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+        local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -9)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        title:SetJustifyH("LEFT")
+        if title.SetWordWrap then title:SetWordWrap(false) end
+        StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623-- Camp Features & Blueprints Matrix (41 Forever 1.60.1)|r")
+
+        local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        sub:SetJustifyH("LEFT")
+        if sub.SetWordWrap then sub:SetWordWrap(false) end
+        f.subtitle = sub
+
+        -- Filter Row 1 (y = -56): Tier | Status | Character | Profession | Master Matrix Jump
+        local tierBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        tierBtn:SetSize(136, 22)
+        tierBtn:SetPoint("TOPLEFT", 14, -56)
+        tierBtn:SetScript("OnClick", function()
+            local nxtIdx = 1
+            for i, t in ipairs(CAMP_TIERS) do
+                if t == PM.campTierFilter then
+                    nxtIdx = (i % #CAMP_TIERS) + 1
+                    break
+                end
+            end
+            PM.campTierFilter = CAMP_TIERS[nxtIdx] or "ALL"
+            PM:RefreshCampMatrix()
+        end)
+        f.tierBtn = tierBtn
+
+        local statusBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        statusBtn:SetSize(126, 22)
+        statusBtn:SetPoint("LEFT", tierBtn, "RIGHT", 6, 0)
+        statusBtn:SetScript("OnClick", function()
+            local nxtIdx = 1
+            for i, s in ipairs(CAMP_STATUSES) do
+                if s == PM.campStatusFilter then
+                    nxtIdx = (i % #CAMP_STATUSES) + 1
+                    break
+                end
+            end
+            PM.campStatusFilter = CAMP_STATUSES[nxtIdx] or "ALL"
+            PM:RefreshCampMatrix()
+        end)
+        f.statusBtn = statusBtn
+
+        local charBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        charBtn:SetSize(166, 22)
+        charBtn:SetPoint("LEFT", statusBtn, "RIGHT", 6, 0)
+        charBtn:SetScript("OnClick", function()
+            local chars = GetRosterCharsList()
+            local cur = tonumber(PM.campCharIdx) or 0
+            if #chars == 0 then
+                PM.campCharIdx = 0
+            elseif cur >= #chars then
+                PM.campCharIdx = 0
+            else
+                PM.campCharIdx = cur + 1
+            end
+            PM:RefreshCampMatrix()
+        end)
+        f.charBtn = charBtn
+
+        local profBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        profBtn:SetSize(148, 22)
+        profBtn:SetPoint("LEFT", charBtn, "RIGHT", 6, 0)
+        profBtn:SetScript("OnClick", function()
+            local nxtIdx = 1
+            for i, p in ipairs(CAMP_PROFS) do
+                if p == PM.campProfFilter then
+                    nxtIdx = (i % #CAMP_PROFS) + 1
+                    break
+                end
+            end
+            PM.campProfFilter = CAMP_PROFS[nxtIdx] or "ALL"
+            PM:RefreshCampMatrix()
+        end)
+        f.profBtn = profBtn
+
+        local masterJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        masterJump:SetSize(116, 22)
+        masterJump:SetPoint("TOPRIGHT", -14, -56)
+        FitBtnText(masterJump, "Master Matrix", 6)
+        masterJump:SetScript("OnClick", function() PM:OpenMasterMatrix() end)
+
+        -- Filter Row 2 (y = -84): Search Box + Clear + Pin Guidance Hint
+        local searchLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        searchLbl:SetPoint("TOPLEFT", 16, -88)
+        searchLbl:SetText("|cffffd100Search:|r")
+
+        local searchBox = CreateFrame("EditBox", "WOWEngineCampSearchBox", f, "InputBoxTemplate")
+        searchBox:SetSize(270, 20)
+        searchBox:SetPoint("LEFT", searchLbl, "RIGHT", 10, 0)
+        searchBox:SetAutoFocus(false)
+        searchBox:SetScript("OnTextChanged", function(self)
+            PM.campSearch = tostring(self:GetText() or "")
+            PM:RefreshCampMatrix()
+        end)
+        searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        f.searchBox = searchBox
+
+        local clearBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        clearBtn:SetSize(60, 20)
+        clearBtn:SetPoint("LEFT", searchBox, "RIGHT", 6, 0)
+        FitBtnText(clearBtn, "Clear", 4)
+        clearBtn:SetScript("OnClick", function()
+            PM.campSearch = ""
+            if f.searchBox then f.searchBox:SetText("") end
+            PM:RefreshCampMatrix()
+        end)
+
+        local hintTxt = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        hintTxt:SetPoint("LEFT", clearBtn, "RIGHT", 10, 0)
+        hintTxt:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+        hintTxt:SetJustifyH("RIGHT")
+        if hintTxt.SetWordWrap then hintTxt:SetWordWrap(false) end
+        hintTxt:SetText("Hover for full roster status | Click Pin or row for Map / TomTom")
+        f.hintTxt = hintTxt
+
+        -- Column Header (y = -112)
+        local colHeader = CreateFrame("Frame", nil, f)
+        colHeader:SetPoint("TOPLEFT", 14, -112)
+        colHeader:SetPoint("TOPRIGHT", -14, -112)
+        colHeader:SetHeight(24)
+        local chBg = colHeader:CreateTexture(nil, "BACKGROUND")
+        chBg:SetAllPoints(colHeader)
+        f.chBg = chBg
+        ApplyStripColor(chBg, GetMatrixThemeSpec())
+
+        local cols = {
+            { x = 8,   w = 222, lbl = "Camp Feature / Blueprint (Req)", j = "LEFT" },
+            { x = 234, w = 88,  lbl = "Profession",                     j = "LEFT" },
+            { x = 326, w = 216, lbl = "Source / Boss / Dungeon",        j = "LEFT" },
+            { x = 546, w = 132, lbl = "Zone & Coords",                  j = "LEFT" },
+            { x = 682, w = 64,  lbl = "Status",                         j = "RIGHT" },
+            { x = 750, w = 48,  lbl = "Pin",                            j = "CENTER" },
+        }
+        for _, col in ipairs(cols) do
+            local h = colHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            h:SetPoint("LEFT", colHeader, "LEFT", col.x, 0)
+            h:SetWidth(col.w)
+            h:SetJustifyH(col.j)
+            h:SetText("|cffffd100" .. col.lbl .. "|r")
+        end
+
+        -- Framed Scroll Container
+        local listBox = CreateFrame("Frame", nil, f, template)
+        listBox:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -4)
+        listBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 50)
+        if listBox.SetClipsChildren then pcall(listBox.SetClipsChildren, listBox, true) end
+        if listBox.SetBackdrop then
+            pcall(function()
+                listBox:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                listBox:SetBackdropColor(0.02, 0.06, 0.14, 0.92)
+                listBox:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.45)
+            end)
+        end
+        f.listBox = listBox
+
+        local scroll = CreateFrame("ScrollFrame", "WOWEngineCampMatrixScroll", listBox, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", listBox, "TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -28, 10)
+        scroll:EnableMouseWheel(true)
+        if scroll.SetClipsChildren then pcall(scroll.SetClipsChildren, scroll, true) end
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local cur = self:GetVerticalScroll() or 0
+            local maxR = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+            self:SetVerticalScroll(math.max(0, math.min(maxR, cur - (delta * 87))))
+        end)
+        f.scroll = scroll
+
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(800, 340)
+        scroll:SetScrollChild(child)
+        f.scrollChild = child
+        f.rows = {}
+
+        -- Footer
+        local dropsJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        dropsJump:SetSize(108, 24)
+        dropsJump:SetPoint("BOTTOMLEFT", 14, 12)
+        FitBtnText(dropsJump, "World Drops", 4)
+        dropsJump:SetScript("OnClick", function() PM:OpenWorldDropMatrix() end)
+
+        local tqJump = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        tqJump:SetSize(116, 24)
+        tqJump:SetPoint("LEFT", dropsJump, "RIGHT", 6, 0)
+        FitBtnText(tqJump, "Trainer & Quest", 4)
+        tqJump:SetScript("OnClick", function() PM:OpenTrainerQuestMatrix() end)
+
+        local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        closeFoot:SetSize(78, 24)
+        closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
+        FitBtnText(closeFoot, "Close", 6)
+        closeFoot:SetScript("OnClick", function() f:Hide() end)
+
+        local themeBtn = nil
+        if NS and NS.Theme and type(NS.Theme.CreateThemeToggleButton) == "function" then
+            themeBtn = NS.Theme:CreateThemeToggleButton(f, { height = 24, minWidth = 116 })
+            if themeBtn then
+                themeBtn:SetPoint("RIGHT", closeFoot, "LEFT", -6, 0)
+            end
+        end
+
+        local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        footTxt:SetPoint("LEFT", tqJump, "RIGHT", 8, 0)
+        footTxt:SetPoint("RIGHT", themeBtn or closeFoot, "LEFT", -8, 0)
+        footTxt:SetJustifyH("CENTER")
+        if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
+        f.footTxt = footTxt
+
+        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 46,
+                closeBtn = closeBtn,
+                titleFS = title,
+                bodyFS = sub,
+                subPanels = { listBox },
+                onThemeChanged = function(frame, _, spec)
+                    ApplyStripColor(frame.chBg, spec)
+                    if frame:IsShown() then PM:RefreshCampMatrix() end
+                end,
+            })
+        end
+
+        f:HookScript("OnShow", function()
+            if NS and NS.Theme and type(NS.Theme.ApplyToFrame) == "function" then
+                pcall(NS.Theme.ApplyToFrame, NS.Theme, f)
+            end
+        end)
+
+        PM.campFrame = f
+    end
+
+    PM.campFrame:Show()
+    PM.campFrame:Raise()
+    PM:RefreshCampMatrix()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function()
+            if PM.campFrame and PM.campFrame:IsShown() and PM.campFrame.scroll and PM.campFrame.scroll.UpdateScrollChildRect then
+                pcall(PM.campFrame.scroll.UpdateScrollChildRect, PM.campFrame.scroll)
+            end
+        end)
+    end
+end
+
+function PM:ToggleCampMatrix(initialOpt)
+    if PM.campFrame and PM.campFrame.IsShown and PM.campFrame:IsShown() then
+        PM.campFrame:Hide()
+    else
+        PM:OpenCampMatrix(initialOpt)
+    end
+end
+
+function PM:RefreshCampMatrix()
+    local f = PM.campFrame
+    if type(f) ~= "table" or not f.scrollChild then return end
+
+    local _, faction = NS:GetContextKeys()
+    local chars = GetRosterCharsList()
+    if #chars == 0 then
+        chars = { { name = (C and C.GetPlayerName and C.GetPlayerName()) or "Player" } }
+    end
+
+    local charIdx = tonumber(PM.campCharIdx) or 0
+    if charIdx < 0 or charIdx > #chars then
+        charIdx = 0
+        PM.campCharIdx = 0
+    end
+    local isAllRoster = (charIdx == 0)
+    local selChar = (not isAllRoster) and chars[charIdx] or nil
+    local selCharName = (selChar and selChar.name) or "All Roster"
+
+    local profsByChar = {}
+    for _, ch in ipairs(chars) do
+        if type(ch) == "table" and ch.name then
+            profsByChar[ch.name] = GetCharacterAllProfessionsSafe(ch, ch.name)
+        end
+    end
+    local selProfs = (not isAllRoster) and (profsByChar[selCharName] or {}) or nil
+
+    local tierLabels = {
+        ALL = "Tier: All (41)",
+        T1  = "Tier: T1 Trainer",
+        T2  = "Tier: T2 Dungeon",
+        T3  = "Tier: T3 Endgame",
+    }
+    local statusLabels = {
+        ALL     = "Status: All",
+        MISSING = "|cffffd100Status: Missing|r",
+        LEARNED = "|cff00ff00Status: Learned|r",
+    }
+    FitBtnText(f.tierBtn, tierLabels[PM.campTierFilter or "ALL"] or "Tier: All (41)", 6)
+    FitBtnText(f.statusBtn, statusLabels[PM.campStatusFilter or "ALL"] or "Status: All", 6)
+    FitBtnText(f.charBtn, isAllRoster and "Char: All Roster" or ("Char: " .. tostring(selCharName)), 6)
+    local profLabel = (PM.campProfFilter == "LEARNED") and "Prof: Learned Only" or ("Prof: " .. tostring(PM.campProfFilter or "ALL"))
+    FitBtnText(f.profBtn, profLabel, 6)
+
+    local needle = string.lower(tostring(PM.campSearch or ""))
+    needle = string.gsub(needle, "^%s*(.-)%s*$", "%1")
+
+    local child = f.scrollChild
+    local curY = 2
+    local rowUsed = 0
+    local totalApplicable, totalLearned, totalMissing = 0, 0, 0
+    local t1Cnt, t2Cnt, t3Cnt = 0, 0, 0
+
+    for _, cr in ipairs(PM.CAMP_RECIPES or {}) do
+        if type(cr) == "table" and cr.name then
+            local crFac = cr.faction or "Neutral"
+            local facOk = (crFac == "Neutral" or crFac == faction)
+            if facOk then
+                local tNum = tonumber(cr.tier) or 1
+                if tNum == 1 then t1Cnt = t1Cnt + 1
+                elseif tNum == 2 then t2Cnt = t2Cnt + 1
+                else t3Cnt = t3Cnt + 1 end
+
+                local tierTag = (tNum == 1 and "T1") or (tNum == 2 and "T2") or "T3"
+                local passTier = (PM.campTierFilter == "ALL") or (PM.campTierFilter == tierTag)
+
+                -- Compute per-character learned/missing status across roster or selected character
+                local cProf = NormalizeProf(cr.prof) or tostring(cr.prof or "Cooking")
+                local rosterDetail = {}
+                local knownChars, eligChars, ownedChars = 0, 0, 0
+                local singleHasProf, singleState, singleLoc = false, "notlearned", nil
+
+                if isAllRoster then
+                    for _, ch in ipairs(chars) do
+                        local cn = ch.name
+                        local cp = profsByChar[cn]
+                        if cp and ((tonumber(cp[cProf]) or 0) >= 1) then
+                            eligChars = eligChars + 1
+                            local st, loc = PM:GetRecipeStatusForChar(cn, cr)
+                            if st == "known" then
+                                knownChars = knownChars + 1
+                            elseif loc then
+                                ownedChars = ownedChars + 1
+                            end
+                            table.insert(rosterDetail, { name = cn, state = st, loc = loc, skill = tonumber(cp[cProf]) or 0 })
+                        end
+                    end
+                else
+                    singleHasProf = (selProfs ~= nil) and ((tonumber(selProfs[cProf]) or 0) >= 1)
+                    if singleHasProf then
+                        eligChars = 1
+                        singleState, singleLoc = PM:GetRecipeStatusForChar(selCharName, cr)
+                        if singleState == "known" then knownChars = 1
+                        elseif singleLoc then ownedChars = 1 end
+                        table.insert(rosterDetail, { name = selCharName, state = singleState, loc = singleLoc, skill = tonumber(selProfs[cProf]) or 0 })
+                    end
+                end
+
+                local isLearnedRow = (eligChars > 0) and (knownChars > 0)
+                local isMissingRow = (eligChars > 0) and (knownChars < eligChars)
+                if eligChars > 0 then
+                    totalApplicable = totalApplicable + 1
+                    if isLearnedRow then totalLearned = totalLearned + 1 end
+                    if isMissingRow then totalMissing = totalMissing + 1 end
+                end
+
+                local passProf = (PM.campProfFilter == "ALL")
+                    or (PM.campProfFilter == "LEARNED" and (eligChars > 0))
+                    or (cProf == PM.campProfFilter)
+
+                local passStatus = true
+                if PM.campStatusFilter == "MISSING" then
+                    passStatus = isMissingRow
+                elseif PM.campStatusFilter == "LEARNED" then
+                    passStatus = isLearnedRow
+                end
+
+                local passSearch = true
+                if needle ~= "" then
+                    local hay = string.lower(table.concat({
+                        tostring(cr.name or ""),
+                        tostring(cProf),
+                        tostring(cr.npc or ""),
+                        tostring(cr.dungeon or ""),
+                        tostring(cr.zone or ""),
+                        tostring(cr.note or ""),
+                        tierTag,
+                    }, " "))
+                    passSearch = (string.find(hay, needle, 1, true) ~= nil)
+                end
+
+                if passTier and passProf and passStatus and passSearch then
+                    rowUsed = rowUsed + 1
+                    local row = f.rows[rowUsed]
+                    if not row then
+                        row = CreateFrame("Button", nil, child)
+                        row:SetSize(800, 28)
+                        local bg = row:CreateTexture(nil, "BACKGROUND")
+                        bg:SetAllPoints(row)
+                        row.bg = bg
+                        local sep = row:CreateTexture(nil, "BORDER")
+                        sep:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+                        sep:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+                        sep:SetHeight(1)
+                        if sep.SetColorTexture then sep:SetColorTexture(0.28, 0.44, 0.72, 0.22) end
+                        row.sep = sep
+                        local hl = row:CreateTexture(nil, "HIGHLIGHT")
+                        hl:SetAllPoints(row)
+                        if hl.SetColorTexture then hl:SetColorTexture(0.18, 0.45, 0.85, 0.25) end
+
+                        local rName = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                        rName:SetPoint("LEFT", row, "LEFT", 6, 0)
+                        rName:SetSize(222, 22)
+                        rName:SetJustifyH("LEFT")
+                        rName:SetJustifyV("MIDDLE")
+                        if rName.SetWordWrap then rName:SetWordWrap(false) end
+                        SafeSetMaxLines(rName, 1)
+                        row.rName = rName
+
+                        local rProf = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                        rProf:SetPoint("LEFT", row, "LEFT", 232, 0)
+                        rProf:SetSize(88, 22)
+                        rProf:SetJustifyH("LEFT")
+                        rProf:SetJustifyV("MIDDLE")
+                        if rProf.SetWordWrap then rProf:SetWordWrap(false) end
+                        SafeSetMaxLines(rProf, 1)
+                        row.rProf = rProf
+
+                        local rSrc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                        rSrc:SetPoint("LEFT", row, "LEFT", 324, 0)
+                        rSrc:SetSize(216, 22)
+                        rSrc:SetJustifyH("LEFT")
+                        rSrc:SetJustifyV("MIDDLE")
+                        if rSrc.SetWordWrap then rSrc:SetWordWrap(false) end
+                        SafeSetMaxLines(rSrc, 1)
+                        row.rSrc = rSrc
+
+                        local rZone = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                        rZone:SetPoint("LEFT", row, "LEFT", 544, 0)
+                        rZone:SetSize(132, 22)
+                        rZone:SetJustifyH("LEFT")
+                        rZone:SetJustifyV("MIDDLE")
+                        if rZone.SetWordWrap then rZone:SetWordWrap(false) end
+                        SafeSetMaxLines(rZone, 1)
+                        row.rZone = rZone
+
+                        local rStat = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                        rStat:SetPoint("LEFT", row, "LEFT", 680, 0)
+                        rStat:SetSize(64, 22)
+                        rStat:SetJustifyH("RIGHT")
+                        rStat:SetJustifyV("MIDDLE")
+                        if rStat.SetWordWrap then rStat:SetWordWrap(false) end
+                        SafeSetMaxLines(rStat, 1)
+                        row.rStat = rStat
+
+                        local pinBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+                        pinBtn:SetSize(44, 20)
+                        pinBtn:SetPoint("LEFT", row, "LEFT", 750, 0)
+                        FitBtnText(pinBtn, "Pin", 4)
+                        pinBtn:SetScript("OnClick", function(self)
+                            PinCampFeatureLocation(self._campRec)
+                        end)
+                        row.pinBtn = pinBtn
+
+                        row:SetScript("OnClick", function(self)
+                            PinCampFeatureLocation(self._campRec)
+                        end)
+                        row:SetScript("OnEnter", function(self)
+                            local item = self._campRec
+                            if not GameTooltip or type(item) ~= "table" then return end
+                            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                            GameTooltip:ClearLines()
+                            local tierTitle = (item.tier == 1 and "Tier 1 Trainer / Starter")
+                                or (item.tier == 2 and "Tier 2 Dungeon Blueprint (BoE)")
+                                or "Tier 3 Endgame Workstation Blueprint (BoE)"
+                            GameTooltip:AddLine("|cffffd100" .. tostring(item.name or "Camp Feature") .. "|r")
+                            GameTooltip:AddLine(string.format("%s  |  Requires %s (%d)", tierTitle, tostring(item.prof or "?"), tonumber(item.reqSkill) or 1), 0.35, 0.85, 1.0)
+                            GameTooltip:AddLine("Source: |cffffffff" .. tostring(item.npc or "Trainer") .. "|r", 0.9, 0.9, 0.9, true)
+                            if item.dungeon then
+                                GameTooltip:AddLine("Dungeon: |cffa335ee" .. tostring(item.dungeon) .. "|r", 0.88, 0.78, 1.0)
+                            end
+                            if tonumber(item.x) and tonumber(item.y) then
+                                GameTooltip:AddLine(string.format("Location: |cff00ff00%s (%.1f, %.1f)|r", tostring(item.zone or "Azeroth"), tonumber(item.x), tonumber(item.y)), 0.85, 0.95, 0.85)
+                            else
+                                GameTooltip:AddLine("Location: |cffaaaaaa" .. tostring(item.zone or "Major Cities") .. " (no fixed pin coords)|r", 0.8, 0.8, 0.8)
+                            end
+                            if type(item.note) == "string" and item.note ~= "" then
+                                GameTooltip:AddLine("Effect / Note: " .. item.note, 0.95, 0.90, 0.70, true)
+                            end
+                            local details = self._rosterDetail or {}
+                            if #details > 0 then
+                                GameTooltip:AddLine(" ")
+                                GameTooltip:AddLine("Character Status (" .. tostring(item.prof or "") .. "):", 1.0, 0.82, 0.1)
+                                for _, rd in ipairs(details) do
+                                    local tag
+                                    if rd.state == "known" then
+                                        tag = "|cff00ff00[Learned]|r"
+                                    elseif rd.loc then
+                                        tag = "|cff33dddd[Owned: " .. tostring(rd.loc) .. "]|r"
+                                    else
+                                        tag = "|cffffd100[Missing]|r"
+                                    end
+                                    GameTooltip:AddLine(string.format("  %s %s (Skill %d)", tag, tostring(rd.name), tonumber(rd.skill) or 0), 0.92, 0.92, 0.92)
+                                end
+                            else
+                                GameTooltip:AddLine(" ")
+                                GameTooltip:AddLine("No character in scope currently has " .. tostring(item.prof or "this profession") .. ".", 0.7, 0.7, 0.7)
+                            end
+                            if tonumber(item.x) and tonumber(item.y) then
+                                GameTooltip:AddLine(" ")
+                                GameTooltip:AddLine("Click row or [Pin] for Map Pin / TomTom waypoint.", 0.25, 0.95, 0.45)
+                            end
+                            GameTooltip:Show()
+                        end)
+                        row:SetScript("OnLeave", function()
+                            if GameTooltip then GameTooltip:Hide() end
+                        end)
+                        f.rows[rowUsed] = row
+                    end
+
+                    row._campRec = cr
+                    row._rosterDetail = rosterDetail
+                    row.pinBtn._campRec = cr
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
+                    row:Show()
+                    curY = curY + 29
+
+                    local stripe = (rowUsed % 2 == 0) and 0.10 or 0.05
+                    if row.bg.SetColorTexture then row.bg:SetColorTexture(0.06, 0.14, 0.28, stripe + 0.45) end
+
+                    local tierColor = (tNum == 1 and "|cff66ccff[T1]|r") or (tNum == 2 and "|cff44dd88[T2]|r") or "|cffa335ee[T3]|r"
+                    row.rName:SetText(string.format("%s %s |cffaaaaaa(%d)|r", tierColor, tostring(cr.name), tonumber(cr.reqSkill) or 1))
+                    row.rProf:SetText("|cffffffff" .. tostring(cProf) .. "|r")
+                    row.rSrc:SetText("|cffddddff" .. tostring(cr.npc or cr.dungeon or "Trainer") .. "|r")
+
+                    local hasCoords = (tonumber(cr.x) ~= nil and tonumber(cr.y) ~= nil)
+                    if hasCoords then
+                        row.rZone:SetText(string.format("|cff88ee99%s (%.1f, %.1f)|r", tostring(cr.zone or ""), tonumber(cr.x), tonumber(cr.y)))
+                        row.pinBtn:Show()
+                    else
+                        row.rZone:SetText("|cffaaaaaa" .. tostring(cr.zone or "Major Cities") .. "|r")
+                        row.pinBtn:Hide()
+                    end
+
+                    if isAllRoster then
+                        if eligChars == 0 then
+                            row.rStat:SetText("|cff777777No Prof|r")
+                        elseif knownChars == eligChars then
+                            row.rStat:SetText(string.format("|cff00ff00%d/%d|r", knownChars, eligChars))
+                        elseif ownedChars > 0 then
+                            row.rStat:SetText(string.format("|cff33dddd%d/%d+|r", knownChars, eligChars))
+                        else
+                            row.rStat:SetText(string.format("|cffffd100%d/%d|r", knownChars, eligChars))
+                        end
+                    else
+                        if not singleHasProf then
+                            row.rStat:SetText("|cff777777No Prof|r")
+                        elseif singleState == "known" then
+                            row.rStat:SetText("|cff00ff00Learned|r")
+                        elseif singleLoc then
+                            row.rStat:SetText("|cff33ddddOwned|r")
+                        else
+                            row.rStat:SetText("|cffffd100Missing|r")
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    for i = rowUsed + 1, #f.rows do
+        if f.rows[i] then f.rows[i]:Hide() end
+    end
+
+    child:SetHeight(math.max(340, curY + 8))
+    if f.scroll and f.scroll.UpdateScrollChildRect then
+        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    end
+
+    f.subtitle:SetText(string.format(
+        "Scope: |cffffd100%s|r  |  T1 Trainer: %d  |  T2 Dungeon: %d  |  T3 Endgame: %d  |  |cff00ff00%d Learned|r / %d Applicable",
+        tostring(selCharName), t1Cnt, t2Cnt, t3Cnt, totalLearned, totalApplicable))
+    f.footTxt:SetText(string.format("Showing %d blueprint(s)  |  |cff00ff00%d Learned|r  |  |cffffd100%d Missing|r",
+        rowUsed, totalLearned, totalMissing))
 end

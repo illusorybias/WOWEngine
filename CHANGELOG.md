@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.61.19.03 (2026-12-14 — Hotfix: ERR-078 Dedicated Camp Features & Blueprints Matrix Window)
+
+- **Hotfix `ERR-078` — Dedicated Camp Features & Blueprints Matrix (`ProfessionMatrices.lua`, `UI.lua`):**
+  - Built a dedicated, unmistakable **`WOWEngineCampMatrixFrame`** (`WOWEngine -- Camp Features & Blueprints Matrix (41 Forever 1.60.1)`) so clicking **`Open Camp`** in Matrices Hub or running **`/he camp`** opens directly into the dedicated Camp Features & Blueprints Matrix instead of the Master Profession Completionist Matrix (also redirected legacy `OpenMasterMatrix("camp")` calls to `OpenCampMatrix()` cleanly!).
+  - Displays all **41 verified WoW: Forever `1.60.1` Camp Features & Dungeon Blueprints** (`PM.CAMP_RECIPES`) with **Tier** (`All | T1 Trainer | T2 Dungeon | T3 Endgame`), **Status** (`All | Missing | Learned`), **Character** (`All Roster` + per-character cycle), **Profession** (`All (12) | Learned Profs` + individual professions), and live **Search** filters, per-character hover breakdown, verified zone/coords with 1-click **Pin** (Map Pin + TomTom), mutual-exclusion registration in `NS:CloseOtherMatrices`, and dual-theme support.
+
 ## 1.61.19.02 (2026-12-14 — Hotfix: ERR-077 Mirrored ForeverPort v1.0.4.01 Host Beacon Pill Single-Line Lock & Auto-Fit Width)
 
 - **Hotfix `ERR-077` — Mirrored `ForeverPort v1.0.4.01` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`):**

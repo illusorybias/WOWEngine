@@ -50,6 +50,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he mastermatrix|r [prof] - Open Master Profession Completionism Matrix (Vendors + Trainers + Quests + Drops)")
     NS:Print("|cffffd100/he books|r [prof] - Open Profession Book & Manual Recipes Matrix")
     NS:Print("|cffffd100/he drops|r [prof] - Open World Drop Recipes & Books Matrix (all professions, search & learned filter)")
+    NS:Print("|cffffd100/he camp|r [t1|t2|t3|missing|learned|prof] - Open Camp Features & Blueprints Matrix (41 Forever 1.60.1)")
     NS:Print("|cffffd100/he resale|r - Open Auctionator-Backed BoE Recipe Resale Matrix (est. profit, listed count & click-to-pin)")
     NS:Print("|cffffd100/he matsprofit|r - Open Per-Profession Reagents & Raw Mats Profit Matrix, Bank Valuation & Top Easy-Farm Roster")
     NS:Print("|cffffd100/he perf|r [hud|hudconfig|graph|deep|lock|xp|gold|quests|time] - Open Performance Matrix, Running Graph, or FPS-style HUD Counters")
@@ -394,8 +395,10 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 NS:Print("|cffff9900ForeverPort Inn Network module is currently disabled in the AddOn List.|r")
             end
         elseif cmd == "camp" or cmd == "camps" or cmd == "campfeatures" then
-            if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenMasterMatrix then
-                NS.ProfessionMatrices:OpenMasterMatrix("camp")
+            if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleCampMatrix then
+                NS.ProfessionMatrices:ToggleCampMatrix(rest ~= "" and rest or nil)
+            elseif NS.ProfessionMatrices and NS.ProfessionMatrices.OpenCampMatrix then
+                NS.ProfessionMatrices:OpenCampMatrix(rest ~= "" and rest or nil)
             else
                 NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
             end
@@ -1841,10 +1844,10 @@ function NS:OpenMatricesHub()
                 {
                     id = "camp_features", moduleId = "recipes", order = 37,
                     title = "WoW: Forever Camp Features & Blueprints (41)",
-                    desc  = "All 12 professions' Tier 1-3 camp stations, dungeon blueprints & Learned/Char filters.",
+                    desc  = "Dedicated T1-T3 camp stations & dungeon blueprints matrix with Tier/Status/Char filters & 1-click Pin.",
                     btn   = "Open Camp",
-                    isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenMasterMatrix) == "function" end,
-                    fn    = function() NS.ProfessionMatrices:OpenMasterMatrix("camp") end,
+                    isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenCampMatrix) == "function" end,
+                    fn    = function() NS.ProfessionMatrices:OpenCampMatrix() end,
                 },
                 {
                     id = "boe_resale", moduleId = "recipes", order = 40,
