@@ -1255,6 +1255,50 @@ end
 -- Evaluates known state, bag/bank ownership, required skill level,
 -- and local SavedVariables overrides.
 -- ============================================================
+-- ERR-083: Recipes auto-granted automatically when learning Apprentice (verified WoW: Forever 1.60.1.71139 Mastercraft t="start").
+-- Never flag these as trainable at a trainer (prevents false Cooking skill-1 popup before Spiced Wolf Meat at skill 10!).
+local AUTO_GRANTED_STARTER_RECIPES = {
+    ["rough sharpening stone"]        = true,
+    ["charred wolf meat"]             = true,
+    ["herb baked egg"]                = true,
+    ["roasted boar meat"]             = true,
+    ["basic campfire"]                = true,
+    ["runed copper rod"]              = true,
+    ["enchant bracer - minor health"] = true,
+    ["rough blasting powder"]         = true,
+    ["linen bandage"]                 = true,
+    ["light armor kit"]               = true,
+    ["bolt of linen cloth"]           = true,
+}
+local AUTO_GRANTED_STARTER_SPELLS = {
+    [2660]    = true, -- Rough Sharpening Stone (Blacksmithing)
+    [2538]    = true, -- Charred Wolf Meat (Cooking)
+    [8604]    = true, -- Herb Baked Egg (Cooking)
+    [2540]    = true, -- Roasted Boar Meat (Cooking)
+    [818]     = true, -- Basic Campfire (Cooking)
+    [1229737] = true, -- Basic Campfire (WoW: Forever Cooking)
+    [7421]    = true, -- Runed Copper Rod (Enchanting)
+    [7418]    = true, -- Enchant Bracer - Minor Health (Enchanting)
+    [3918]    = true, -- Rough Blasting Powder (Engineering)
+    [3275]    = true, -- Linen Bandage (First Aid)
+    [2152]    = true, -- Light Armor Kit (Leatherworking)
+    [2963]    = true, -- Bolt of Linen Cloth (Tailoring)
+}
+
+local function IsAutoGrantedStarterRecipe(rec)
+    if type(rec) ~= "table" then return false end
+    if rec.autoLearned == true then return true end
+    local sid = tonumber(rec.spellID)
+    if sid and AUTO_GRANTED_STARTER_SPELLS[sid] then return true end
+    local lowN = SafeTrimLower(rec.name)
+    if lowN ~= "" then
+        if AUTO_GRANTED_STARTER_RECIPES[lowN] then return true end
+        local stripped = string.gsub(lowN, "^[a-z]+:%s*", "")
+        if stripped ~= "" and AUTO_GRANTED_STARTER_RECIPES[stripped] then return true end
+    end
+    return false
+end
+
 -- ERR-082: Verified WoW: Forever 1.60.1.71139 tier character-level requirements across all 12 professions
 local function GetRequiredLevelForTier(profName, tierName)
     local isGather = (profName == "Herbalism" or profName == "Mining" or profName == "Skinning")
@@ -1695,7 +1739,7 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                 elseif entry.trainerExclusiveOnly == true then
                     exclusiveMatch = false
                 end
-                if not evBlocked and exclusiveMatch and trainerCap and curSk and curSk >= reqSk and reqSk <= trainerCap then
+                if not evBlocked and exclusiveMatch and (not IsAutoGrantedStarterRecipe(rec)) and trainerCap and curSk and curSk >= reqSk and reqSk <= trainerCap then
                     local lowN = SafeTrimLower(rec.name)
                     local strippedN = string.gsub(lowN, "^[a-z]+:%s*", "")
                     local liveAuthoritative = resolvedLiveNames[lowN] or (strippedN ~= "" and resolvedLiveNames[strippedN])
@@ -1938,7 +1982,14 @@ function MP:ScanOpenTrainer()
     local liveAvailCount = 0
     for _, cs in ipairs(charServices) do
         if type(cs) == "table" and cs.status == "available" then
-            liveAvailCount = liveAvailCount + 1
+            local csProf = CanonicalizeProfName(cs.prof) or InferProfessionFromServiceName(cs.name)
+            local csReq = tonumber(cs.reqSkill)
+            local csCur = csProf and tonumber(playerProfs[csProf]) or nil
+            local skillOk = (not csReq) or (csCur ~= nil and csCur >= csReq)
+            local appOk = (not IsApprenticeProfServiceName(cs.name)) or (csCur == nil)
+            if skillOk and appOk then
+                liveAvailCount = liveAvailCount + 1
+            end
         end
     end
     local sigParts = {}
@@ -3734,7 +3785,13 @@ function MP:Init()
                 MP:SchedulePinRefresh(true)
             end
         elseif event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" or event == "LEARNED_SPELL_IN_TAB" or event == "PLAYER_LEVEL_UP" then
-            MP:ReevaluateActiveTrainerAlerts()
+            -- ERR-083: If the Blizzard Trainer window is open when learning a profession/recipe, refresh live trainer services FIRST
+            -- so SKILL_LINES_CHANGED + TRAINER_UPDATE never race with stale pre-training scans!
+            if TrainerFrame and TrainerFrame.IsShown and TrainerFrame:IsShown() then
+                MP:ScanOpenTrainer()
+            else
+                MP:ReevaluateActiveTrainerAlerts()
+            end
             local cfg = MP:GetConfig()
             if cfg.showWorldPins or cfg.showMinimapPins or cfg.minimapRangeAnalysis or (MP.controlFrame and MP.controlFrame:IsShown()) then
                 MP:SchedulePinRefresh(true)

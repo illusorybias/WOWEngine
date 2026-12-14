@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.61.19.08 (2026-12-14 — Hotfix: ERR-083 Fix Premature Cooking Skill-1 Trainer Alert & Auto-Granted Starter Recipe Guard)
+
+- **Hotfix `ERR-083` — Eliminated Premature Skill-1 `Trainer Nearby` False Positives (`MapPins.lua`):**
+  - Added verified WoW: Forever `1.60.1.71139` `AUTO_GRANTED_STARTER_RECIPES` / `AUTO_GRANTED_STARTER_SPELLS` guards (`Charred Wolf Meat`, `Herb Baked Egg`, `Roasted Boar Meat`, `Basic Campfire`, `Rough Sharpening Stone`, `Runed Copper Rod`, `Enchant Bracer - Minor Health`, `Rough Blasting Powder`, `Linen Bandage`, `Light Armor Kit`, `Bolt of Linen Cloth`) so auto-granted Apprentice starter recipes can NEVER falsely fire a `Trainer Nearby` alert at skill `1` before the first real trainable recipe (e.g. `Spiced Wolf Meat` at Cooking `10`).
+  - Hardened `ScanOpenTrainer()` `liveAvailCount` to strictly require `playerSkill >= reqSkill` and non-learned Apprentice unlocks, and refreshed `ScanOpenTrainer()` immediately on `SKILL_LINES_CHANGED` / `NEW_RECIPE_LEARNED` / `LEARNED_SPELL_IN_TAB` while `TrainerFrame` is open so learning `Apprentice Cooking` never races with stale pre-training scans.
+
 ## 1.61.19.07 (2026-12-14 — Hotfix: ERR-082 Fishing Tier Level Gate, Shen'dar Village Trainers & Map Pinning, and Trainer Nearby Auto-Close)
 
 - **Hotfix `ERR-082` — Accurate WoW: Forever `1.60.1.71139` Profession Tier Character-Level Gates (`WaveTracker.lua`, `MapPins.lua`):**
