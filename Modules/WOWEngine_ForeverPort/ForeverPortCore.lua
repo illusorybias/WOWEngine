@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.3"
+FP.VERSION = "1.0.4"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -461,6 +461,7 @@ function FP:GetDB()
     if settings.showSecondName == nil then settings.showSecondName = false end
     if settings.afkFreePorts == nil then settings.afkFreePorts = true end
     if settings.promptHostOnInnEnter == nil then settings.promptHostOnInnEnter = true end
+    if settings.walkthroughSeen == nil then settings.walkthroughSeen = false end
     if settings.sortKey ~= "INN" and settings.sortKey ~= "HOST" and settings.sortKey ~= "ROLE" and settings.sortKey ~= "FEE" and settings.sortKey ~= "RATING" then
         settings.sortKey = "FEE"
     end

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.61.19 (2026-12-14 — Full Feature Release: ForeverPort v1.0.4 Interactive 4-Step First-Time Host & Portal Seller Walkthrough)
+
+- **Upgraded Embedded `WOWEngine_ForeverPort` to `ForeverPort v1.0.4` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`):**
+  - Added interactive **4-Step First-Time Host & Portal Seller Walkthrough** (`ForeverPortWalkthroughFrame`, `HIGH` strata, `SetToplevel(true)`, auto-opens once on first `ForeverPort` or `LFG` embed open outside combat/death): **Step 1** Welcome & Interactive Role Quick-Pick (`Friend of Mage` / `Arcane Host`), **Step 2** How to Host an Official Inn with live current-Inn readiness, **Step 3** How to Sell Mage City Portals with live detected Capital Portals & `Rune of Portals` (`17032`) bag count, and **Step 4** Safety, AFK Goodwill Stats & 1-click `Open Host & Settings` / context-aware `Start Hosting Now` / `Finish`.
+  - Added **`? Guide`** primary tab button, **`How to Host / Sell Guide`** button in `Host & Settings`, **`/fp guide`** / **`/fp walkthrough`** commands, and `ForeverPort Host Guide` in `IllusoryBiasHub` quick menu (`overlaps=0, overflows=0` across `119` audited widgets in all 7 panels).
+  - Verified **21/21 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.19`**, **`ForeverPort v1.0.4`**, **`Snuggies v1.0.15.03`**, **`ForeverBarker v1.1.0.02`**, and **`ForeverWaves v1.0.4`**.
+
 ## 1.61.18 (2026-12-14 — Full Feature Release: ForeverPort v1.0.3 Toggleable Inn / Capital Host Prompt Toast)
 
 - **Upgraded Embedded `WOWEngine_ForeverPort` to `ForeverPort v1.0.3` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`):**

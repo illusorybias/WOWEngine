@@ -22,7 +22,7 @@ local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tost
 local str_lower, str_find, str_format, str_gsub = string.lower, string.find, string.format, string.gsub
 local math_floor, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
     math.floor, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
-local tbl_insert, tbl_sort = table.insert, table.sort
+local tbl_insert, tbl_sort, tbl_concat = table.insert, table.sort, table.concat
 
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverPort") .. "\\Media\\ForeverPort-Icon"
 local STAR_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:11:11|t"
@@ -914,6 +914,24 @@ function FP:EnsureMainFrame()
         end
     end)
 
+    local tabGuide = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    tabGuide:SetSize(96, 24)
+    tabGuide:SetPoint("LEFT", tabStats, "RIGHT", 12, 0)
+    tabGuide:SetText("|cfff5a623? Guide|r")
+    tabGuide:SetScript("OnClick", function()
+        FP:ShowWalkthrough(1, true)
+    end)
+    tabGuide:SetScript("OnEnter", function(selfBtn)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine("|cff00aeffForeverPort|r |cfff5a623First-Time Host & Portal Guide|r")
+        GameTooltip:AddLine("Open the 4-step walkthrough on hosting Official Inns & selling Mage portals (/fp guide).", 0.85, 0.92, 1.0, true)
+        GameTooltip:Show()
+    end)
+    tabGuide:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
     -- Default Visible AFK-Free Hosting Notice Banner (visible on both Network & Host tabs!)
     local afkBanner = CreateFrame("Frame", nil, f)
     afkBanner:SetPoint("TOPLEFT", 14, -88)
@@ -1381,6 +1399,9 @@ function FP:EnsureMainFrame()
         s.theme = (s.theme == "wow") and "navy" or "wow"
         FP:RefreshMainUI()
         if FP.RefreshStatsUI then FP:RefreshStatsUI() end
+        if FP.walkthroughFrame and FP.walkthroughFrame:IsShown() then
+            FP:RefreshWalkthroughStep()
+        end
     end)
     c.themeBtn = themeBtn
 
@@ -1411,6 +1432,14 @@ function FP:EnsureMainFrame()
         ignBox:SetText("")
         ignBox:ClearFocus()
         FP:RefreshHostSettingsPanel()
+    end)
+
+    local guideBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
+    guideBtn:SetSize(194, 22)
+    guideBtn:SetPoint("TOPLEFT", 442, -368)
+    guideBtn:SetText("|cfff5a623How to Host / Sell Guide|r")
+    guideBtn:SetScript("OnClick", function()
+        FP:ShowWalkthrough(1, true)
     end)
 
     local ignoreStatus = hostPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1453,6 +1482,392 @@ function FP:ToggleMainUI(tab)
     f:Show()
     if f.Raise then f:Raise() end
     self:RefreshMainUI()
+    self:MaybeShowFirstTimeWalkthrough()
+end
+
+-- ============================================================================
+-- 4-Step First-Time Host & Portal Seller Walkthrough Wizard (HIGH Strata)
+-- ============================================================================
+
+local WALKTHROUGH_TITLES = {
+    "Welcome & Pick Your Role",
+    "How to Host an Official Inn",
+    "How to Sell Mage City Portals",
+    "Safety, AFK Stats & Ready to Roll",
+}
+
+local function CloseWalkthroughFrame(f, markSeenIfChecked)
+    if not f then return end
+    if markSeenIfChecked and f.cbDontShow and f.cbDontShow:GetChecked() == true then
+        FP:GetSettings().walkthroughSeen = true
+    end
+    f:Hide()
+end
+
+function FP:EnsureWalkthroughFrame()
+    if self.walkthroughFrame then
+        return self.walkthroughFrame
+    end
+
+    local f = CreateThemedFrame("Frame", "ForeverPortWalkthroughFrame", UIParent)
+    f:SetSize(540, 386)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 24)
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfFrame) selfFrame:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfFrame) selfFrame:StopMovingOrSizing() end)
+    if UISpecialFrames then
+        tbl_insert(UISpecialFrames, "ForeverPortWalkthroughFrame")
+    end
+
+    -- Header Icon, Title, Step Badge & Close Button
+    local icon = f:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(26, 26)
+    icon:SetPoint("TOPLEFT", 14, -12)
+    icon:SetTexture(ICON_PATH)
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 48, -12)
+    title:SetWidth(430)
+    title:SetJustifyH("LEFT")
+    title:SetText("|cff00aeffForeverPort|r |cfff5a623First-Time Host & Portal Guide|r")
+    f.title = title
+
+    local stepBadge = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    stepBadge:SetPoint("TOPLEFT", 48, -32)
+    stepBadge:SetWidth(430)
+    stepBadge:SetJustifyH("LEFT")
+    f.stepBadge = stepBadge
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(26, 26)
+    closeBtn:SetPoint("TOPRIGHT", -4, -4)
+    closeBtn:SetScript("OnClick", function()
+        CloseWalkthroughFrame(f, true)
+    end)
+
+    -- 4-Segment Progress Indicator Bar (4 x 122px, 8px gaps across 14..526)
+    f.stepPips = {}
+    for i = 1, 4 do
+        local pip = f:CreateTexture(nil, "ARTWORK")
+        pip:SetSize(122, 6)
+        pip:SetPoint("TOPLEFT", 14 + (i - 1) * 130, -52)
+        pip:SetColorTexture(0.18, 0.32, 0.48, 0.70)
+        f.stepPips[i] = pip
+    end
+
+    -- Inner Content Panel (512 x 242 at y = -66..-308)
+    local contentPanel = CreateThemedFrame("Frame", nil, f)
+    contentPanel:SetPoint("TOPLEFT", 14, -66)
+    contentPanel:SetPoint("BOTTOMRIGHT", -14, 78)
+    f.contentPanel = contentPanel
+
+    local stepHeading = contentPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    stepHeading:SetPoint("TOPLEFT", 14, -12)
+    stepHeading:SetWidth(484)
+    stepHeading:SetJustifyH("LEFT")
+    f.stepHeading = stepHeading
+
+    local stepBody = contentPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    stepBody:SetPoint("TOPLEFT", 14, -40)
+    stepBody:SetWidth(484)
+    stepBody:SetHeight(138)
+    stepBody:SetJustifyH("LEFT")
+    stepBody:SetJustifyV("TOP")
+    f.stepBody = stepBody
+
+    -- Step 1 Interactive Controls: Quick Role Pick + Live Active Role Feedback
+    local roleFriendBtn = CreateFrame("Button", nil, contentPanel, "UIPanelButtonTemplate")
+    roleFriendBtn:SetSize(184, 24)
+    roleFriendBtn:SetPoint("TOPLEFT", 14, -188)
+    roleFriendBtn:SetText("Set: Friend of Mage (Any)")
+    roleFriendBtn:SetScript("OnClick", function()
+        FP:GetSettings().role = "FRIEND"
+        if FP.hostingActive then FP:SendHostBeacon() end
+        FP:RefreshWalkthroughStep()
+        FP:RefreshMainUI()
+    end)
+    f.roleFriendBtn = roleFriendBtn
+
+    local roleArcaneBtn = CreateFrame("Button", nil, contentPanel, "UIPanelButtonTemplate")
+    roleArcaneBtn:SetSize(172, 24)
+    roleArcaneBtn:SetPoint("TOPLEFT", 210, -188)
+    roleArcaneBtn:SetText("Set: Arcane Host (Mage)")
+    roleArcaneBtn:SetScript("OnClick", function()
+        FP:GetSettings().role = "ARCANE"
+        if FP.hostingActive then FP:SendHostBeacon() end
+        FP:RefreshWalkthroughStep()
+        FP:RefreshMainUI()
+    end)
+    f.roleArcaneBtn = roleArcaneBtn
+
+    local step1Status = contentPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    step1Status:SetPoint("TOPLEFT", 14, -220)
+    step1Status:SetWidth(484)
+    step1Status:SetJustifyH("LEFT")
+    f.step1Status = step1Status
+
+    -- Step 2 & Step 3 Live Context Status Line
+    local stepInfoStatus = contentPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    stepInfoStatus:SetPoint("TOPLEFT", 14, -192)
+    stepInfoStatus:SetWidth(484)
+    stepInfoStatus:SetHeight(38)
+    stepInfoStatus:SetJustifyH("LEFT")
+    stepInfoStatus:SetJustifyV("TOP")
+    f.stepInfoStatus = stepInfoStatus
+
+    -- Step 4 Action Buttons (Open Host & Settings | Start Hosting Now | Finish)
+    local openHostTabBtn = CreateFrame("Button", nil, contentPanel, "UIPanelButtonTemplate")
+    openHostTabBtn:SetSize(164, 24)
+    openHostTabBtn:SetPoint("TOPLEFT", 14, -196)
+    openHostTabBtn:SetText("Open Host & Settings")
+    openHostTabBtn:SetScript("OnClick", function()
+        CloseWalkthroughFrame(f, true)
+        FP:ToggleMainUI("host")
+    end)
+    f.openHostTabBtn = openHostTabBtn
+
+    local startHostNowBtn = CreateFrame("Button", nil, contentPanel, "UIPanelButtonTemplate")
+    startHostNowBtn:SetSize(164, 24)
+    startHostNowBtn:SetPoint("TOPLEFT", 190, -196)
+    startHostNowBtn:SetText("|cff4cff88Start Hosting Now|r")
+    pcall(function() startHostNowBtn:SetMotionScriptsWhileDisabled(true) end)
+    startHostNowBtn:SetScript("OnClick", function()
+        if FP.currentInn and not FP:IsBlockedInTransit() and not FP.hostingActive then
+            FP:StartHosting(false)
+            CloseWalkthroughFrame(f, true)
+            FP:RefreshMainUI()
+            FP:RefreshHostBeaconPill()
+        end
+    end)
+    startHostNowBtn:SetScript("OnEnter", function(selfBtn)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_TOP")
+        if FP.hostingActive then
+            GameTooltip:AddLine("Already Hosting!")
+            GameTooltip:AddLine("Your ForeverPort Inn host beacon is already active.", 0.7, 0.95, 0.75, true)
+        elseif FP:IsBlockedInTransit() then
+            GameTooltip:AddLine("Unavailable While in Transit")
+            GameTooltip:AddLine("Land inside an Official Inn or Capital City to start hosting.", 0.98, 0.78, 0.35, true)
+        elseif not FP.currentInn then
+            GameTooltip:AddLine("Step inside an Official Inn to host")
+            GameTooltip:AddLine("Walk into any Official Inn or Capital City while grounded & resting, then click Start Hosting Now.", 0.85, 0.92, 1.0, true)
+        else
+            GameTooltip:AddLine("Start Hosting Now")
+            GameTooltip:AddLine("Immediately begin hosting at " .. tostring(FP.currentInn.name or "this Official Inn") .. ".", 0.7, 0.95, 0.75, true)
+        end
+        GameTooltip:Show()
+    end)
+    startHostNowBtn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    f.startHostNowBtn = startHostNowBtn
+
+    local step4FinishBtn = CreateFrame("Button", nil, contentPanel, "UIPanelButtonTemplate")
+    step4FinishBtn:SetSize(128, 24)
+    step4FinishBtn:SetPoint("TOPLEFT", 366, -196)
+    step4FinishBtn:SetText("Finish")
+    step4FinishBtn:SetScript("OnClick", function()
+        CloseWalkthroughFrame(f, true)
+    end)
+    f.step4FinishBtn = step4FinishBtn
+
+    -- Footer Row A: Don't show automatically again + Step Counter
+    local cbDontShow = CreateCheckbox(f, 12, -316, "Don't show automatically again", function(v)
+        FP:GetSettings().walkthroughSeen = (v == true)
+    end)
+    cbDontShow:SetChecked(true)
+    f.cbDontShow = cbDontShow
+
+    local stepCounterRight = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    stepCounterRight:SetPoint("TOPRIGHT", -16, -321)
+    stepCounterRight:SetWidth(104)
+    stepCounterRight:SetJustifyH("RIGHT")
+    f.stepCounterRight = stepCounterRight
+
+    -- Footer Row B: Skip | Back | Next / Finish
+    local skipBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    skipBtn:SetSize(84, 24)
+    skipBtn:SetPoint("TOPLEFT", 14, -348)
+    skipBtn:SetText("Skip")
+    skipBtn:SetScript("OnClick", function()
+        CloseWalkthroughFrame(f, true)
+    end)
+    f.skipBtn = skipBtn
+
+    local backBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    backBtn:SetSize(96, 24)
+    backBtn:SetPoint("TOPLEFT", 322, -348)
+    backBtn:SetText("< Back")
+    backBtn:SetScript("OnClick", function()
+        local cur = tonumber(f._step) or 1
+        if cur > 1 then
+            f._step = cur - 1
+            FP:RefreshWalkthroughStep()
+        end
+    end)
+    f.backBtn = backBtn
+
+    local nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    nextBtn:SetSize(100, 24)
+    nextBtn:SetPoint("TOPLEFT", 428, -348)
+    nextBtn:SetText("Next >")
+    nextBtn:SetScript("OnClick", function()
+        local cur = tonumber(f._step) or 1
+        if cur < 4 then
+            f._step = cur + 1
+            FP:RefreshWalkthroughStep()
+        else
+            CloseWalkthroughFrame(f, true)
+        end
+    end)
+    f.nextBtn = nextBtn
+
+    f._step = 1
+    f:Hide()
+    self.walkthroughFrame = f
+    return f
+end
+
+function FP:RefreshWalkthroughStep()
+    local f = self.walkthroughFrame
+    if not f then return end
+
+    self:ApplyThemeBackdrop(f, "window")
+    self:ApplyThemeBackdrop(f.contentPanel, "panel")
+
+    local step = math_max(1, math_min(4, tonumber(f._step) or 1))
+    f._step = step
+    local s = self:GetSettings()
+
+    f.stepBadge:SetText(str_format("Step %d of 4 -- %s", step, tostring(WALKTHROUGH_TITLES[step] or "")))
+    f.stepCounterRight:SetText(str_format("|cfff5a623Step %d of 4|r", step))
+
+    for i = 1, 4 do
+        if i <= step then
+            f.stepPips[i]:SetColorTexture(0.96, 0.65, 0.14, 0.95)
+        else
+            f.stepPips[i]:SetColorTexture(0.18, 0.32, 0.48, 0.55)
+        end
+    end
+
+    -- Hide all step-specific controls first
+    f.roleFriendBtn:Hide()
+    f.roleArcaneBtn:Hide()
+    f.step1Status:Hide()
+    f.stepInfoStatus:Hide()
+    f.openHostTabBtn:Hide()
+    f.startHostNowBtn:Hide()
+    f.step4FinishBtn:Hide()
+
+    if step == 1 then
+        f.stepHeading:SetText("|cfff5a6231. Welcome & Pick Your Role|r")
+        f.stepBody:SetText(
+            "ForeverPort connects WoW: Forever travelers, Inn hosts, and Mage portal sellers:\n\n"
+            .. "|cff00aeff- Traveler:|r Browse ~60 Official Inns or City Portals, click Request, then Cast Scroll.\n"
+            .. "|cff4cff88- Inn Host (Any Class):|r Anyone can host as Friend of Mage, or Mages as Arcane Host.\n"
+            .. "|cffc084fc- Mage Portal Seller:|r Sell all 6 Classic Capital Portals with live Rune tracking.\n\n"
+            .. "Pick your default Inn Hosting role below (changeable anytime in Host & Settings):"
+        )
+        local roleTxt = (s.role == "ARCANE") and "|cff3fc7ebArcane Host (Mage)|r" or "|cfff5a623Friend of Mage (Any Class)|r"
+        f.step1Status:SetText("Active Role: " .. roleTxt .. "  |cff8aa2bc(Saved automatically)|r")
+        f.roleFriendBtn:Show()
+        f.roleArcaneBtn:Show()
+        f.step1Status:Show()
+    elseif step == 2 then
+        f.stepHeading:SetText("|cff4cff882. How to Host an Official Inn (3 Easy Steps)|r")
+        f.stepBody:SetText(
+            "|cfff5a6231. Enter an Official Inn or Capital:|r Stand grounded & resting inside any official Inn (hosting auto-pauses cleanly on flight paths!).\n\n"
+            .. "|cfff5a6232. Choose Your Rate:|r Pick Free, Suggested Tip, or Listed Fee in Host & Settings. Note: while |cff4cff88AFK & Hosting|r, all ports are automatically FREE and tracked in AFK Goodwill Stats!\n\n"
+            .. "|cfff5a6233. Click Start Inn Hosting:|r Or click Host Now on the Inn entry prompt. Your draggable Host Beacon Pill appears and 6-gate Auto-Accept handles verified requests automatically."
+        )
+        local locTxt
+        if self:IsBlockedInTransit() then
+            locTxt = "|cfff5a623On Flight Path / Transit -- land inside an Official Inn to host.|r"
+        elseif self.currentInn then
+            local innLbl = (self.Inns and self.Inns:FormatInnLabel(self.currentInn)) or self.currentInn.name or "Official Inn"
+            locTxt = "|cff4cff88Ready to host at " .. tostring(innLbl) .. "|r"
+        else
+            locTxt = "|cfff5a623Outside an Official Inn -- step into any Inn or Capital City.|r"
+        end
+        f.stepInfoStatus:SetText("Current Location: " .. locTxt .. "\nAFK-Free Hosting: " .. ((s.afkFreePorts ~= false) and "|cff4cff88ON (Default)|r" or "|cff9bb3ccOFF|r"))
+        f.stepInfoStatus:Show()
+    elseif step == 3 then
+        f.stepHeading:SetText("|cffc084fc3. How to Sell Mage City Portals (3 Easy Steps)|r")
+        f.stepBody:SetText(
+            "|cfff5a6231. Carry Rune of Portals:|r Keep Rune of Portals (Item 17032) in your bags -- ForeverPort auto-detects your known Capital Portals and live Rune stock.\n\n"
+            .. "|cfff5a6232. Set Rate & Auto-Accept:|r Pick your rate in Host & Settings and optionally enable Auto-Accept Portal Buyer Invites.\n\n"
+            .. "|cfff5a6233. Click Sell City Portals:|r Buyers find you under the Portals filter in ForeverPort & Blizzard's Looking For Group side tab, whisper/invite you, trade gold (passively verified), and leave a 1-5 Star rating!"
+        )
+        if self:IsPlayerMage() then
+            local mask, cities = self:GetKnownPortalMask()
+            local runeCt = self:GetRuneOfPortalsCount()
+            local cityStr = (mask > 0 and #cities > 0) and tbl_concat(cities, ", ") or "None learned yet (Lv40+)"
+            f.stepInfoStatus:SetText(str_format("Detected Mage Portals: |cffc084fc%s|r\nRune of Portals (Item 17032): |cfff5a623%d|r in bags", cityStr, runeCt))
+        else
+            f.stepInfoStatus:SetText("Class Note: |cff00aeffPortal Selling is Mage-only|r -- your class can still host all ~60 Official Inns as |cfff5a623Friend of Mage|r!")
+        end
+        f.stepInfoStatus:Show()
+    else
+        f.stepHeading:SetText("|cff00aeff4. Safety, AFK Stats & Ready to Roll!|r")
+        f.stepBody:SetText(
+            "|cfff5a623Safety Controls:|r 6-Gate Auto-Accept (official Inn, 15s nonce, combat/dead/flight checks), Min Traveler Rating filter, and strictly Local Private Ignore.\n\n"
+            .. "|cfff5a623AFK Goodwill Ranks & Top-100 Graphs:|r Unlock 7 AFK Goodwill Ranks and inspect live 24h charts via |cfff5a623/fp stats|r or |cfff5a623/fp afkstats|r.\n\n"
+            .. "|cfff5a623Core Slash Commands:|r |cff00aeff/fp|r  |  |cff00aeff/fp host|r  |  |cff00aeff/fp prompt|r  |  |cff00aeff/fp beacon|r  |  |cff00aeff/fp guide|r"
+        )
+        local canHostNow = (self.currentInn ~= nil) and (not self:IsBlockedInTransit()) and (not self.hostingActive)
+        if self.hostingActive then
+            f.startHostNowBtn:SetText("|cff4cff88Already Hosting|r")
+            f.startHostNowBtn:Disable()
+        elseif canHostNow then
+            f.startHostNowBtn:SetText("|cff4cff88Start Hosting Now|r")
+            f.startHostNowBtn:Enable()
+        else
+            f.startHostNowBtn:SetText("Start Hosting Now")
+            f.startHostNowBtn:Disable()
+        end
+        f.openHostTabBtn:Show()
+        f.startHostNowBtn:Show()
+        f.step4FinishBtn:Show()
+    end
+
+    if step <= 1 then
+        f.backBtn:Disable()
+    else
+        f.backBtn:Enable()
+    end
+    f.nextBtn:SetText((step < 4) and "Next >" or "Finish")
+end
+
+function FP:ShowWalkthrough(stepNum, isManual)
+    if (not isManual) and InCombatLockdown and InCombatLockdown() then
+        return
+    end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
+        return
+    end
+    self:UpdateCurrentInn(true)
+    self:RefreshScrollInfo()
+    local f = self:EnsureWalkthroughFrame()
+    f._step = math_max(1, math_min(4, tonumber(stepNum) or 1))
+    -- Default checked so dismissing once prevents automatic re-popping!
+    f.cbDontShow:SetChecked(true)
+    self:RefreshWalkthroughStep()
+    f:Show()
+    if f.Raise then f:Raise() end
+end
+
+function FP:MaybeShowFirstTimeWalkthrough()
+    if self._walkthroughAutoShownThisSession then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
+    if self:GetSettings().walkthroughSeen == true then return end
+    self._walkthroughAutoShownThisSession = true
+    self:ShowWalkthrough(1, false)
 end
 
 -- ============================================================================
@@ -2177,6 +2592,7 @@ function FP:ToggleLFGEmbeddedView()
     if p.Raise then p:Raise() end
     SetNativeLFGTabVisualState(self.lfgSideTab, true)
     self:RefreshLFGEmbedPanel()
+    self:MaybeShowFirstTimeWalkthrough()
 end
 
 local function HookNativeLFGTabsToHideEmbed(parent, ownTab)
@@ -2399,6 +2815,9 @@ FP:RegisterUIListener("ForeverPortMainUI", function(kind, payload)
             FP.afkSummaryToast:Hide()
         end
         FP:HideHostPromptToast()
+        if FP.walkthroughFrame and FP.walkthroughFrame:IsShown() then
+            FP.walkthroughFrame:Hide()
+        end
         if FP.hostBeacon and FP.hostBeacon:IsShown() then
             FP.hostBeacon:Hide()
         end
@@ -2412,6 +2831,9 @@ FP:RegisterUIListener("ForeverPortMainUI", function(kind, payload)
         FP:RefreshMainUI()
         FP:RefreshLFGEmbedPanel()
         FP:RefreshHostBeaconPill()
+        if FP.walkthroughFrame and FP.walkthroughFrame:IsShown() then
+            FP:RefreshWalkthroughStep()
+        end
     end
 end)
 
@@ -2453,6 +2875,8 @@ SlashCmdList["FOREVERPORT"] = function(msg)
         FP:RefreshMainUI()
         FP:RefreshHostBeaconPill()
         FP:Print("AFK While Hosting = Free Ports: " .. (s.afkFreePorts and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
+    elseif cmd == "guide" or cmd == "walkthrough" or cmd == "help" then
+        FP:ShowWalkthrough(1, true)
     elseif cmd == "prompt" then
         local s = FP:GetSettings()
         s.promptHostOnInnEnter = not (s.promptHostOnInnEnter ~= false)
@@ -2504,8 +2928,11 @@ SlashCmdList["FOREVERPORT"] = function(msg)
         FP:RefreshLFGEmbedPanel()
         FP:RefreshHostBeaconPill()
         if FP.RefreshStatsUI then FP:RefreshStatsUI() end
+        if FP.walkthroughFrame and FP.walkthroughFrame:IsShown() then
+            FP:RefreshWalkthroughStep()
+        end
     else
-        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp stats|r, |cfff5a623/fp afkstats|r, |cfff5a623/fp host|r, |cfff5a623/fp prompt|r (Inn Entry Prompt), |cfff5a623/fp afkfree|r, |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp fullname|r, |cfff5a623/fp theme|r.")
+        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp guide|r (4-Step Walkthrough), |cfff5a623/fp stats|r, |cfff5a623/fp afkstats|r, |cfff5a623/fp host|r, |cfff5a623/fp prompt|r (Inn Entry Prompt), |cfff5a623/fp afkfree|r, |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp fullname|r, |cfff5a623/fp theme|r.")
     end
 end
 
@@ -2523,6 +2950,7 @@ if type(_G.IllusoryBiasHub) == "table" then
             onOpen = function() FP:ToggleMainUI("network") end,
             menuActions = {
                 { label = "ForeverPort Network", fn = function() FP:ToggleMainUI("network") end },
+                { label = "ForeverPort Host Guide", fn = function() FP:ShowWalkthrough(1, true) end },
                 { label = "ForeverPort Top-100 Stats", fn = function()
                     if FP.ToggleStatsUI then FP:ToggleStatsUI() else FP:ToggleMainUI() end
                 end },
