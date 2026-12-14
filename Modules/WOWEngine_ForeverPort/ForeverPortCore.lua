@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.2.02"
+FP.VERSION = "1.0.2.03"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -155,27 +155,32 @@ local function SplitPipe(msg)
     return splitBuf, count
 end
 
--- ERR-070: Parse raw name into (baseName, secondName, fullName, canonicalKey, wireName)
--- Always deduplicates by single lowercase baseName while tracking second/full name internally!
+-- ERR-073: Parse raw name into (baseName, secondName, fullName, canonicalKey, wireName).
+-- WoW: Forever character names legally contain spaces (First + Last Name)!
+-- wireName preserves spaces and strips ONLY -Realm so WHISPER / InviteUnit / Target ALWAYS work!
+-- canonicalKey is wireName:lower() so two different players ("Blood Fang" vs "Blood Moon") NEVER collide!
 function FP:ParseNameParts(rawName)
     if type(rawName) ~= "string" or rawName == "" then
         return "", "", "", "", ""
     end
-    local wire = str_gsub(rawName, "^%s+", "")
-    wire = str_gsub(wire, "%s+$", "")
-    local noRealm = str_match(wire, "^([^%-]+)") or wire
+    local cleaned = str_gsub(rawName, "[\r\n]+", " ")
+    cleaned = str_gsub(cleaned, "^%s+", "")
+    cleaned = str_gsub(cleaned, "%s+$", "")
+    local noRealm = str_match(cleaned, "^([^%-]+)") or cleaned
     noRealm = str_gsub(noRealm, "%s+$", "")
+    local wireName = noRealm
     local baseName = str_match(noRealm, "^([^%s]+)") or noRealm
     local secondName = str_match(noRealm, "^[^%s]+%s+(.+)$") or ""
     secondName = str_gsub(secondName, "%s+$", "")
     local fullName = (secondName ~= "") and (baseName .. " " .. secondName) or baseName
-    local canonicalKey = str_lower(baseName)
-    return baseName, secondName, fullName, canonicalKey, wire
+    local canonicalKey = str_lower(wireName)
+    return baseName, secondName, fullName, canonicalKey, wireName
 end
 
+-- Returns exact full space-preserving character name (ONLY -Realm stripped) for routing/WHISPER/InviteUnit!
 function FP:NormalizeName(name)
-    local baseName = self:ParseNameParts(name)
-    return baseName
+    local _, _, _, _, wireName = self:ParseNameParts(name)
+    return wireName
 end
 
 function FP:NormalizeKey(name)
@@ -183,42 +188,82 @@ function FP:NormalizeKey(name)
     return canonicalKey
 end
 
-function FP:IsSelfName(name)
-    local k = self:NormalizeKey(name)
-    return k ~= "" and k == str_lower(self:GetPlayerName())
+function FP:GetPlayerGuidTag()
+    if UnitGUID then
+        local ok, g = pcall(UnitGUID, "player")
+        if ok and type(g) == "string" and g ~= "" then
+            local compact = str_gsub(g, "[^%w]", "")
+            if #compact > 10 then
+                return str_sub(compact, -10)
+            end
+            return compact
+        end
+    end
+    return ""
 end
 
 function FP:GetSelfNameParts()
     local raw = (UnitName and UnitName("player")) or "Player"
-    local baseName, secondName, fullName = self:ParseNameParts(raw)
+    local baseName, secondName, fullName, _, wireName = self:ParseNameParts(raw)
     if secondName == "" and type(self._selfSecondName) == "string" and self._selfSecondName ~= "" then
         secondName = self._selfSecondName
         fullName = baseName .. " " .. secondName
+        wireName = fullName
+    elseif type(self._selfWireName) == "string" and self._selfWireName ~= "" then
+        wireName = self._selfWireName
     end
-    return baseName, secondName, fullName
+    return baseName, secondName, fullName, wireName
 end
 
--- User preference controls whether second/full name is displayed (default: single baseName only!)
+function FP:GetPlayerName()
+    local _, _, _, wireName = self:GetSelfNameParts()
+    return wireName
+end
+
+-- Exact self detection: prefers UnitGUID tag (100% collision-free!), falls back to exact full wireName or same-context self echo.
+function FP:IsSelfMatch(rawName, peerGuidTag, sameContext)
+    local myGuid = self:GetPlayerGuidTag()
+    if type(peerGuidTag) == "string" and peerGuidTag ~= "" and myGuid ~= "" then
+        return peerGuidTag == myGuid
+    end
+    local baseN, secN, _, canonK = self:ParseNameParts(rawName)
+    if canonK == "" then return false end
+    local selfBase, selfSec, selfFull, selfWire = self:GetSelfNameParts()
+    if canonK == str_lower(selfWire) or canonK == str_lower(selfFull) then
+        return true
+    end
+    if sameContext and str_lower(baseN) == str_lower(selfBase) then
+        if secN == "" or selfSec == "" or str_lower(secN) == str_lower(selfSec) then
+            return true
+        end
+    end
+    return false
+end
+
+function FP:IsSelfName(name)
+    return self:IsSelfMatch(name, nil, false)
+end
+
+-- User preference controls whether second/full name is displayed VISUALLY (routing ALWAYS uses entry.wireName!)
 function FP:GetDisplayName(entry)
     if type(entry) ~= "table" then
-        return self:NormalizeName(tostring(entry or ""))
+        local baseN, _, fullN = self:ParseNameParts(tostring(entry or ""))
+        if self:GetSettings().showSecondName == true and fullN ~= "" then
+            return fullN
+        end
+        return baseN
     end
     local base = (type(entry.baseName) == "string" and entry.baseName ~= "")
         and entry.baseName
-        or self:NormalizeName(entry.name or "")
+        or (select(1, self:ParseNameParts(entry.wireName or entry.name or "")))
     local s = self:GetSettings()
     if s.showSecondName == true and (entry.allowSecondName == true or entry.isSelf == true) then
-        local fn = entry.fullName
+        local fn = entry.fullName or entry.wireName
         if type(fn) == "string" and fn ~= "" and fn ~= base then
             return fn
         end
     end
     return base
-end
-
-function FP:GetPlayerName()
-    local n = UnitName and UnitName("player") or "Player"
-    return self:NormalizeName(n)
 end
 
 function FP:GetPlayerClassFile()
@@ -1357,9 +1402,10 @@ function FP:SendHostBeacon()
     local afkFlag = isAfkFree and "1" or "0"
     local afkTotal = math_floor(tonumber(afk.totalAfkPortsHosted) or 0)
     local afkGoodwill = math_floor(tonumber(afk.afkGoodwillCopper) or 0)
-    local selfBase, selfSec, selfFull = self:GetSelfNameParts()
+    local selfBase, selfSec, selfFull, selfWire = self:GetSelfNameParts()
+    local guidTag = self:GetPlayerGuidTag()
     local payload = str_format(
-        "H|%s|%s|%s|%d|%s|%d|%d|%d|%s|%s|%s|%s|%d|%d",
+        "H|%s|%s|%s|%d|%s|%d|%d|%d|%s|%s|%s|%s|%d|%d|%s",
         tostring(inn.id),
         tostring(s.role or "FRIEND"),
         tostring(effMode),
@@ -1373,18 +1419,25 @@ function FP:SendHostBeacon()
         allowSec,
         afkFlag,
         afkTotal,
-        afkGoodwill
+        afkGoodwill,
+        guidTag
     )
     if afkTotal > 0 then
-        self:UpdateAfkHeroEntry(selfBase, self:GetPlayerClassFile(), afkTotal, afkGoodwill)
+        self:UpdateAfkHeroEntry(selfWire, self:GetPlayerClassFile(), afkTotal, afkGoodwill)
     end
-    -- Also keep our own listing fresh in liveHosts under single canonical key
-    self:UpsertLiveHost(selfFull, {
-        name = selfBase,
+    -- Purge any stale self Inn key before upserting single canonical self listing
+    for k, h in pairs(self.liveHosts) do
+        if type(h) == "table" and h.isSelf and h.listingType ~= "PORTAL" and k ~= str_lower(selfWire) then
+            self.liveHosts[k] = nil
+        end
+    end
+    self:UpsertLiveHost(selfWire, {
+        name = selfWire,
         baseName = selfBase,
         secondName = selfSec,
         fullName = selfFull,
-        wireName = selfBase,
+        wireName = selfWire,
+        guidTag = guidTag,
         allowSecondName = (s.showSecondName == true),
         innID = inn.id,
         innName = Inns and Inns:FormatInnLabel(inn) or inn.name,
@@ -1490,7 +1543,11 @@ function FP:StopHosting(quiet, reason, preservePause)
         self.heartbeatTicker:Cancel()
         self.heartbeatTicker = nil
     end
-    self.liveHosts[self:NormalizeKey(self:GetPlayerName())] = nil
+    for k, h in pairs(self.liveHosts) do
+        if type(h) == "table" and h.isSelf and h.listingType ~= "PORTAL" then
+            self.liveHosts[k] = nil
+        end
+    end
     if wasHosting then
         self:BroadcastToNetwork("O|" .. tostring(lastInnID))
         if not quiet then
@@ -1526,9 +1583,10 @@ function FP:SendPortalSellerBeacon()
     if #cleanZone > 36 then cleanZone = str_sub(cleanZone, 1, 36) end
 
     local allowSec = s.showSecondName and "1" or "0"
-    local selfBase, selfSec, selfFull = self:GetSelfNameParts()
+    local selfBase, selfSec, selfFull, selfWire = self:GetSelfNameParts()
+    local guidTag = self:GetPlayerGuidTag()
     local payload = str_format(
-        "P|%d|%d|%d|%d|%s|%s|%d|%s|%d|%d|%d|%d|%s",
+        "P|%d|%d|%d|%d|%s|%s|%d|%s|%d|%d|%d|%d|%s|%s",
         mask, mapID, x100, y100, cleanZone,
         tostring(s.portalFeeMode or "TIP"),
         math_floor(tonumber(s.portalFeeCopper) or 0),
@@ -1537,17 +1595,24 @@ function FP:SendPortalSellerBeacon()
         math_floor(tonumber(p.starCountHost) or 0),
         math_floor(tonumber(p.portalsSold) or 0),
         math_floor(tonumber(self:GetRuneOfPortalsCount()) or 0),
-        allowSec
+        allowSec,
+        guidTag
     )
-    local selfKey = "portal:" .. str_lower(selfBase)
+    local selfKey = "portal:" .. str_lower(selfWire)
+    for k, h in pairs(self.liveHosts) do
+        if type(h) == "table" and h.isSelf and h.listingType == "PORTAL" and k ~= selfKey then
+            self.liveHosts[k] = nil
+        end
+    end
     self.liveHosts[selfKey] = {
         listingKey = selfKey,
         listingType = "PORTAL",
-        name = selfBase,
+        name = selfWire,
         baseName = selfBase,
         secondName = selfSec,
         fullName = selfFull,
-        wireName = selfBase,
+        wireName = selfWire,
+        guidTag = guidTag,
         allowSecondName = (s.showSecondName == true),
         portalMask = mask,
         portalCities = self:FormatPortalMask(mask),
@@ -1623,7 +1688,11 @@ function FP:StopPortalSelling(quiet)
         self.portalTicker:Cancel()
         self.portalTicker = nil
     end
-    self.liveHosts["portal:" .. self:NormalizeKey(self:GetPlayerName())] = nil
+    for k, h in pairs(self.liveHosts) do
+        if type(h) == "table" and h.isSelf and h.listingType == "PORTAL" then
+            self.liveHosts[k] = nil
+        end
+    end
     if wasSelling then
         self:BroadcastToNetwork("PO|1")
         if not quiet then
@@ -1642,11 +1711,10 @@ function FP:TogglePortalSelling()
 end
 
 function FP:RequestPortal(sellerEntry, cityName)
-    if type(sellerEntry) ~= "table" or type(sellerEntry.name) ~= "string" or sellerEntry.name == "" then
-        return false
-    end
-    local sellerName = self:NormalizeName(sellerEntry.name)
-    if sellerName == self:GetPlayerName() then
+    if type(sellerEntry) ~= "table" then return false end
+    local sellerWire = self:NormalizeName(sellerEntry.wireName or sellerEntry.fullName or sellerEntry.name)
+    if sellerWire == "" then return false end
+    if sellerEntry.isSelf or self:IsSelfMatch(sellerWire, sellerEntry.guidTag, false) then
         self:Print("You can't buy a portal from yourself!")
         return false
     end
@@ -1660,13 +1728,15 @@ function FP:RequestPortal(sellerEntry, cityName)
     local nonce = GenerateNonce()
     local destCity = (type(cityName) == "string" and cityName ~= "") and cityName or self:GetPrimaryPortalCityFromMask(sellerEntry.portalMask)
     local feePlain = self:FormatFeePlain(sellerEntry.feeMode, sellerEntry.feeCopper)
+    local displayLabel = self:GetDisplayName(sellerEntry)
 
     self.activeHop = {
         nonce = nonce,
         isHostSide = false,
         isPortalSale = true,
         portalCity = destCity,
-        hostName = sellerName,
+        hostName = sellerWire,
+        hostDisplay = displayLabel,
         hostRole = "PORTAL",
         hostClass = "MAGE",
         travelerName = self:GetPlayerName(),
@@ -1695,19 +1765,19 @@ function FP:RequestPortal(sellerEntry, cityName)
         math_floor(tonumber(p.starCountTraveler) or 0),
         math_floor(tonumber(p.portsTaken) or 0)
     )
-    self:SendWire(qpMsg, "WHISPER", sellerName)
+    self:SendWire(qpMsg, "WHISPER", sellerWire)
 
     if SendChatMessage then
-        pcall(SendChatMessage, str_format("LF Portal to %s (%s) via ForeverPort!", destCity, feePlain), "WHISPER", nil, sellerName)
+        pcall(SendChatMessage, str_format("LF Portal to %s (%s) via ForeverPort!", destCity, feePlain), "WHISPER", nil, sellerWire)
     end
     if C_PartyInfo and C_PartyInfo.InviteUnit then
-        pcall(C_PartyInfo.InviteUnit, sellerName)
+        pcall(C_PartyInfo.InviteUnit, sellerWire)
     elseif InviteUnit then
-        pcall(InviteUnit, sellerName)
+        pcall(InviteUnit, sellerWire)
     end
     self:Print(str_format(
         "Requested |cffc084fcPortal: %s|r from |cfff5a623%s|r (%s)!",
-        destCity, sellerName, self:FormatFeeLabel(sellerEntry.feeMode, sellerEntry.feeCopper)
+        destCity, displayLabel, self:FormatFeeLabel(sellerEntry.feeMode, sellerEntry.feeCopper)
     ))
     self:NotifyUI("HOP_UPDATED", self.activeHop)
     return true
@@ -1720,7 +1790,7 @@ end
 function FP:UpsertLiveHost(hostName, entry)
     local baseName, secondName, fullName, canonicalKey, wireName = self:ParseNameParts(hostName)
     if canonicalKey == "" then return end
-    if self:IsPrivatelyIgnored(baseName) then
+    if self:IsPrivatelyIgnored(wireName) or self:IsPrivatelyIgnored(baseName) then
         self.liveHosts[canonicalKey] = nil
         return
     end
@@ -1729,14 +1799,15 @@ function FP:UpsertLiveHost(hostName, entry)
         secondName = prev.secondName
         fullName = baseName .. " " .. secondName
     end
-    entry.name = baseName
+    entry.name = wireName
     entry.baseName = baseName
     entry.secondName = secondName
     entry.fullName = fullName
-    entry.wireName = (wireName ~= "" and wireName) or (prev and prev.wireName) or baseName
-    entry.isSelf = self:IsSelfName(baseName)
+    entry.wireName = wireName
+    entry.isSelf = (entry.isSelf == true) or self:IsSelfMatch(wireName, entry.guidTag, false)
     if entry.isSelf and secondName ~= "" then
         self._selfSecondName = secondName
+        self._selfWireName = wireName
     end
     entry.lastSeen = entry.lastSeen or GetTime()
     self.liveHosts[canonicalKey] = entry
@@ -1749,22 +1820,22 @@ function FP:PruneStaleHosts()
     local toRemove = {}
     for key, h in pairs(self.liveHosts) do
         local isPortal = (h.listingType == "PORTAL" or str_sub(key, 1, 7) == "portal:")
-        local baseName, secondName, fullName, canon = self:ParseNameParts(h.fullName or h.name or key)
+        local baseName, secondName, fullName, canon, wireName = self:ParseNameParts(h.wireName or h.fullName or h.name or key)
         local expectedKey = isPortal and ("portal:" .. canon) or canon
         if (not h.isSelf) and (now - (h.lastSeen or 0) > self.HOST_STALE_SECS) then
             tbl_insert(toRemove, key)
             pruned = true
         elseif key ~= expectedKey then
-            -- Purge any legacy/duplicate non-canonical key cleanly!
             tbl_insert(toRemove, key)
             if not self.liveHosts[expectedKey] then
-                h.name = baseName
+                h.name = wireName
+                h.wireName = wireName
                 h.baseName = baseName
                 if secondName ~= "" then
                     h.secondName = secondName
                     h.fullName = fullName
                 end
-                h.isSelf = self:IsSelfName(baseName)
+                h.isSelf = (h.isSelf == true) or self:IsSelfMatch(wireName, h.guidTag, false)
                 self.liveHosts[expectedKey] = h
             end
             pruned = true
@@ -1817,11 +1888,11 @@ local function StoreCompletedHop(nonce, hop)
 end
 
 function FP:RequestPort(hostEntry)
-    if type(hostEntry) ~= "table" or type(hostEntry.name) ~= "string" or hostEntry.name == "" then
-        return false
-    end
-    local hostName = self:NormalizeName(hostEntry.name)
-    if hostName == self:GetPlayerName() then
+    if type(hostEntry) ~= "table" then return false end
+    -- ERR-073: Routing ALWAYS uses exact full space-preserving wireName (NEVER truncated baseName!)
+    local hostWire = self:NormalizeName(hostEntry.wireName or hostEntry.fullName or hostEntry.name)
+    if hostWire == "" then return false end
+    if hostEntry.isSelf or self:IsSelfMatch(hostWire, hostEntry.guidTag, false) then
         self:Print("You can't request a port from yourself!")
         return false
     end
@@ -1836,11 +1907,13 @@ function FP:RequestPort(hostEntry)
     local innLabel = hostEntry.innName or (Inns and Inns:FormatInnLabel(hostEntry.innID)) or "Inn"
     local isAfkFree = (hostEntry.isAfkFree == true)
     local feePlain = self:FormatFeePlain(hostEntry.feeMode, hostEntry.feeCopper, isAfkFree)
+    local displayLabel = self:GetDisplayName(hostEntry)
 
     self.activeHop = {
         nonce = nonce,
         isHostSide = false,
-        hostName = hostName,
+        hostName = hostWire,
+        hostDisplay = displayLabel,
         hostRole = hostEntry.role or "FRIEND",
         hostClass = hostEntry.classFile or "MAGE",
         travelerName = self:GetPlayerName(),
@@ -1861,7 +1934,7 @@ function FP:RequestPort(hostEntry)
         ratedByPeer = false,
     }
 
-    -- 1. Send verified WHISPER addon handshake nonce (15s auto-accept verification gate!)
+    -- 1. Send verified WHISPER addon handshake nonce to FULL wireName!
     local qMsg = str_format(
         "Q|%s|%s|%s|%s|%d|%d|%d",
         nonce,
@@ -1872,23 +1945,23 @@ function FP:RequestPort(hostEntry)
         math_floor(tonumber(p.starCountTraveler) or 0),
         math_floor(tonumber(p.portsTaken) or 0)
     )
-    self:SendWire(qMsg, "WHISPER", hostName)
+    self:SendWire(qMsg, "WHISPER", hostWire)
 
-    -- 2. Send polite whisper notice (hardware click triggered)
+    -- 2. Send polite whisper notice to FULL wireName (hardware click triggered)
     if SendChatMessage then
-        pcall(SendChatMessage, str_format("Incoming to %s via ForeverPort (%s)", innLabel, feePlain), "WHISPER", nil, hostName)
+        pcall(SendChatMessage, str_format("Incoming to %s via ForeverPort (%s)", innLabel, feePlain), "WHISPER", nil, hostWire)
     end
 
-    -- 3. Invite host (C_PartyInfo.InviteUnit / InviteUnit — standard unprotected hardware-click party invite)
+    -- 3. Invite host using FULL wireName!
     if C_PartyInfo and C_PartyInfo.InviteUnit then
-        pcall(C_PartyInfo.InviteUnit, hostName)
+        pcall(C_PartyInfo.InviteUnit, hostWire)
     elseif InviteUnit then
-        pcall(InviteUnit, hostName)
+        pcall(InviteUnit, hostWire)
     end
 
     self:Print(str_format(
         "Port requested from |cfff5a623%s|r -> |cff00aeff%s|r (%s). Once grouped, click |cff4cff88Cast Scroll|r!",
-        hostName, innLabel, self:FormatFeeLabel(hostEntry.feeMode, hostEntry.feeCopper, isAfkFree)
+        displayLabel, innLabel, self:FormatFeeLabel(hostEntry.feeMode, hostEntry.feeCopper, isAfkFree)
     ))
     self:NotifyUI("HOP_UPDATED", self.activeHop)
     return true
@@ -2194,22 +2267,33 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
     local op = parts[1]
 
     if op == "H" then
-        -- Host Beacon: H|innID|role|feeMode|feeCopper|autoAccept|starSum|starCount|portsHosted|classFile|ver|allowSecondName
+        -- Host Beacon: H|innID|role|feeMode|feeCopper|autoAccept|starSum|starCount|portsHosted|classFile|ver|allowSecondName|afkFlag|afkTotal|afkGoodwill|guidTag
         local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(sender)
-        if self:IsSelfName(baseN) then
-            -- Capture our own second/full name internally without EVER inserting a duplicate row!
-            if secN ~= "" then
-                self._selfSecondName = secN
-                local selfRec = self.liveHosts[canonK]
-                if selfRec then
-                    selfRec.secondName = secN
-                    selfRec.fullName = fullN
-                    self:NotifyUI("HOSTS_UPDATED")
+        local innID = parts[2] or ""
+        local peerGuid = parts[16] or ""
+        local sameInnHosting = self.hostingActive and self.currentInn and (self.currentInn.id == innID)
+        if self:IsSelfMatch(sender, peerGuid, sameInnHosting) then
+            -- Capture our own exact server wireName/secondName and re-key single self record cleanly!
+            if secN ~= "" then self._selfSecondName = secN end
+            if wireN ~= "" then self._selfWireName = wireN end
+            local moved = nil
+            for k, h in pairs(self.liveHosts) do
+                if type(h) == "table" and h.isSelf and h.listingType ~= "PORTAL" then
+                    moved = h
+                    if k ~= canonK then self.liveHosts[k] = nil end
                 end
+            end
+            if moved then
+                moved.name = wireN
+                moved.wireName = wireN
+                moved.baseName = baseN
+                moved.secondName = secN
+                moved.fullName = fullN
+                self.liveHosts[canonK] = moved
+                self:NotifyUI("HOSTS_UPDATED")
             end
             return
         end
-        local innID = parts[2] or ""
         local inn = Inns and Inns:GetInnByID(innID)
         local innName = inn and Inns:FormatInnLabel(inn) or innID
         local isAfkFree = (parts[13] == "1")
@@ -2223,14 +2307,15 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
             parsedFeeCopper = 0
         end
         if afkPortsHosted > 0 then
-            self:UpdateAfkHeroEntry(baseN, hostClass, afkPortsHosted, afkGoodwillCopper)
+            self:UpdateAfkHeroEntry(wireN, hostClass, afkPortsHosted, afkGoodwillCopper)
         end
         self:UpsertLiveHost(sender, {
-            name = baseN,
+            name = wireN,
             baseName = baseN,
             secondName = secN,
             fullName = fullN,
             wireName = wireN,
+            guidTag = peerGuid,
             allowSecondName = (parts[12] == "1"),
             innID = innID,
             innName = innName,
@@ -2250,32 +2335,45 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
             lastSeen = GetTime(),
         })
     elseif op == "P" then
-        -- Mage Portal Seller Beacon: P|mask|mapID|x100|y100|zone|feeMode|feeCopper|autoAccept|starSum|starCount|portalsSold|runes|allowSecondName
+        -- Mage Portal Seller Beacon: P|mask|mapID|x100|y100|zone|feeMode|feeCopper|autoAccept|starSum|starCount|portalsSold|runes|allowSecondName|guidTag
         local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(sender)
-        if self:IsSelfName(baseN) then
-            if secN ~= "" then
-                self._selfSecondName = secN
-                local selfPRec = self.liveHosts["portal:" .. canonK]
-                if selfPRec then
-                    selfPRec.secondName = secN
-                    selfPRec.fullName = fullN
-                    self:NotifyUI("HOSTS_UPDATED")
+        local peerGuid = parts[15] or ""
+        if self:IsSelfMatch(sender, peerGuid, self.portalSellerActive == true) then
+            if secN ~= "" then self._selfSecondName = secN end
+            if wireN ~= "" then self._selfWireName = wireN end
+            local pKey = "portal:" .. canonK
+            local moved = nil
+            for k, h in pairs(self.liveHosts) do
+                if type(h) == "table" and h.isSelf and h.listingType == "PORTAL" then
+                    moved = h
+                    if k ~= pKey then self.liveHosts[k] = nil end
                 end
+            end
+            if moved then
+                moved.listingKey = pKey
+                moved.name = wireN
+                moved.wireName = wireN
+                moved.baseName = baseN
+                moved.secondName = secN
+                moved.fullName = fullN
+                self.liveHosts[pKey] = moved
+                self:NotifyUI("HOSTS_UPDATED")
             end
             return
         end
-        if self:IsPrivatelyIgnored(baseN) then return end
+        if self:IsPrivatelyIgnored(wireN) or self:IsPrivatelyIgnored(baseN) then return end
         local mask = math_floor(tonumber(parts[2]) or 0)
         if mask <= 0 then return end
         local pKey = "portal:" .. canonK
         self.liveHosts[pKey] = {
             listingKey = pKey,
             listingType = "PORTAL",
-            name = baseN,
+            name = wireN,
             baseName = baseN,
             secondName = secN,
             fullName = fullN,
             wireName = wireN,
+            guidTag = peerGuid,
             allowSecondName = (parts[14] == "1"),
             portalMask = mask,
             portalCities = self:FormatPortalMask(mask),

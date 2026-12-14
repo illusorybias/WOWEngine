@@ -38,7 +38,7 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.1.0.01"
+FB.VERSION = "1.1.0.02"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
@@ -97,31 +97,30 @@ local function SplitPipe(msg)
     return splitBuf, count
 end
 
+-- ERR-073: Parse raw name into (baseName, secondName, fullName, canonicalKey, wireName).
+-- Preserves space-separated WoW: Forever surnames (strips ONLY -Realm) so WHISPER/InviteUnit ALWAYS succeed!
 function FB:ParseNameParts(rawName)
     if type(rawName) ~= "string" or rawName == "" then
         return "", "", "", "", ""
     end
-    local trimmed = str_gsub(rawName, "^%s+", "")
-    trimmed = str_gsub(trimmed, "%s+$", "")
-    local base, second
-    if str_find(trimmed, "-", 1, true) then
-        base, second = str_match(trimmed, "^([^%-]+)%-(.+)$")
-    elseif str_find(trimmed, "%s") then
-        base, second = str_match(trimmed, "^([^%s]+)%s+(.+)$")
-    else
-        base, second = trimmed, ""
-    end
-    base = str_gsub(tostring(base or trimmed), "%s+$", "")
-    second = str_gsub(tostring(second or ""), "^%s+", "")
-    second = str_gsub(second, "%s+$", "")
-    local full = (second ~= "") and (base .. " " .. second) or base
-    local wire = (second ~= "") and (base .. "-" .. second) or base
-    return base, second, full, str_lower(base), wire
+    local cleaned = str_gsub(rawName, "[\r\n]+", " ")
+    cleaned = str_gsub(cleaned, "^%s+", "")
+    cleaned = str_gsub(cleaned, "%s+$", "")
+    local noRealm = str_match(cleaned, "^([^%-]+)") or cleaned
+    noRealm = str_gsub(noRealm, "%s+$", "")
+    local wireName = noRealm
+    local baseName = str_match(noRealm, "^([^%s]+)") or noRealm
+    local secondName = str_match(noRealm, "^[^%s]+%s+(.+)$") or ""
+    secondName = str_gsub(secondName, "%s+$", "")
+    local fullName = (secondName ~= "") and (baseName .. " " .. secondName) or baseName
+    local canonicalKey = str_lower(wireName)
+    return baseName, secondName, fullName, canonicalKey, wireName
 end
 
+-- Returns exact full space-preserving character name (ONLY -Realm stripped) for routing/WHISPER/InviteUnit!
 function FB:NormalizeName(name)
-    local base = self:ParseNameParts(name)
-    return base
+    local _, _, _, _, wireName = self:ParseNameParts(name)
+    return wireName
 end
 
 function FB:NormalizeKey(name)
@@ -129,40 +128,77 @@ function FB:NormalizeKey(name)
     return canonKey
 end
 
-function FB:IsSelfName(name)
-    local k = self:NormalizeKey(name)
-    return k ~= "" and k == str_lower(self:GetPlayerName())
-end
-
-function FB:GetPlayerName()
-    return self:NormalizeName((UnitName and UnitName("player")) or "Crafter")
+function FB:GetPlayerGuidTag()
+    if UnitGUID then
+        local ok, g = pcall(UnitGUID, "player")
+        if ok and type(g) == "string" and g ~= "" then
+            local compact = str_gsub(g, "[^%w]", "")
+            if #compact > 10 then
+                return str_sub(compact, -10)
+            end
+            return compact
+        end
+    end
+    return ""
 end
 
 function FB:GetSelfNameParts()
-    local base = self:GetPlayerName()
-    local sec = ""
-    if type(self._selfSecondName) == "string" and self._selfSecondName ~= "" then
+    local raw = (UnitName and UnitName("player")) or "Crafter"
+    local base, sec, full, _, wire = self:ParseNameParts(raw)
+    if sec == "" and type(self._selfSecondName) == "string" and self._selfSecondName ~= "" then
         sec = self._selfSecondName
-    elseif UnitFullName then
-        local ok, n, r = pcall(UnitFullName, "player")
-        if ok and type(r) == "string" and r ~= "" then
-            sec = r
-            if type(n) == "string" and n ~= "" then base = n end
-        end
+        full = base .. " " .. sec
+        wire = full
+    elseif type(self._selfWireName) == "string" and self._selfWireName ~= "" then
+        wire = self._selfWireName
     end
-    local full = (sec ~= "") and (base .. " " .. sec) or base
-    return base, sec, full
+    return base, sec, full, wire
 end
 
+function FB:GetPlayerName()
+    local _, _, _, wire = self:GetSelfNameParts()
+    return wire
+end
+
+function FB:IsSelfMatch(rawName, peerGuidTag, sameContext)
+    local myGuid = self:GetPlayerGuidTag()
+    if type(peerGuidTag) == "string" and peerGuidTag ~= "" and myGuid ~= "" then
+        return peerGuidTag == myGuid
+    end
+    local baseN, secN, _, canonK = self:ParseNameParts(rawName)
+    if canonK == "" then return false end
+    local selfBase, selfSec, selfFull, selfWire = self:GetSelfNameParts()
+    if canonK == str_lower(selfWire) or canonK == str_lower(selfFull) then
+        return true
+    end
+    if sameContext and str_lower(baseN) == str_lower(selfBase) then
+        if secN == "" or selfSec == "" or str_lower(secN) == str_lower(selfSec) then
+            return true
+        end
+    end
+    return false
+end
+
+function FB:IsSelfName(name)
+    return self:IsSelfMatch(name, nil, false)
+end
+
+-- Visual display ONLY (routing ALWAYS uses seller.wireName!)
 function FB:GetDisplayName(entry)
     if type(entry) ~= "table" then
-        return self:NormalizeName(tostring(entry or ""))
+        local baseN, _, fullN = self:ParseNameParts(tostring(entry or ""))
+        if self:GetSettings().showSecondName == true and fullN ~= "" then
+            return fullN
+        end
+        return baseN
     end
-    local base = entry.baseName or entry.name or ""
-    if self:GetSettings().showSecondName == true then
-        local sec = entry.secondName or ""
-        if sec ~= "" and (entry.isSelf or entry.allowSecondName) then
-            return base .. " " .. sec
+    local base = (type(entry.baseName) == "string" and entry.baseName ~= "")
+        and entry.baseName
+        or (select(1, self:ParseNameParts(entry.wireName or entry.name or "")))
+    if self:GetSettings().showSecondName == true and (entry.isSelf == true or entry.allowSecondName == true) then
+        local fn = entry.fullName or entry.wireName
+        if type(fn) == "string" and fn ~= "" and fn ~= base then
+            return fn
         end
     end
     return base
@@ -939,11 +975,12 @@ function FB:SendBarkerBeacon()
     local allowSec = s.showSecondName and "1" or "0"
     local lpDoors = (lpSkill > 0 and s.lockpickDoors == true) and "1" or "0"
     local boxesPicked = math_floor(tonumber(p.boxesPicked) or 0)
-    local selfBase, selfSec, selfFull = self:GetSelfNameParts()
+    local selfBase, selfSec, selfFull, selfWire = self:GetSelfNameParts()
+    local guidTag = self:GetPlayerGuidTag()
 
-    -- Compact <= 254B Presence Beacon (backwards-compatible fields 16..19: allowSec, lpSkill, lpDoors, boxesPicked)
+    -- Compact <= 254B Presence Beacon (fields 16..20: allowSec, lpSkill, lpDoors, boxesPicked, guidTag)
     local payload = str_format(
-        "B|%d|%d|%d|%s|%d|%d|%s|%d|%s|%s|%d|%d|%d|%s|%s|%d|%s|%d",
+        "B|%d|%d|%d|%s|%d|%d|%s|%d|%s|%s|%d|%d|%d|%s|%s|%d|%s|%d|%s",
         mapID, x100, y100, cleanSub, profMask, cdMask,
         tostring(s.feeMode or "TIPS"),
         math_floor(tonumber(s.feeCopper) or 0),
@@ -956,16 +993,25 @@ function FB:SendBarkerBeacon()
         allowSec,
         lpSkill,
         lpDoors,
-        boxesPicked
+        boxesPicked,
+        guidTag
     )
     if boxesPicked > 0 then
-        self:UpdateLockpickerEntry(selfBase, self:GetPlayerClassFile(), boxesPicked, lpSkill)
+        self:UpdateLockpickerEntry(selfWire, self:GetPlayerClassFile(), boxesPicked, lpSkill)
     end
-    self.liveSellers[str_lower(selfBase)] = {
-        name = selfBase,
+    local selfKey = str_lower(selfWire)
+    for k, rec in pairs(self.liveSellers) do
+        if type(rec) == "table" and rec.isSelf and k ~= selfKey then
+            self.liveSellers[k] = nil
+        end
+    end
+    self.liveSellers[selfKey] = {
+        name = selfWire,
         baseName = selfBase,
         secondName = selfSec,
         fullName = selfFull,
+        wireName = selfWire,
+        guidTag = guidTag,
         allowSecondName = (s.showSecondName == true),
         mapID = mapID,
         x100 = x100,
@@ -1041,7 +1087,11 @@ function FB:StopBarking(quiet)
         self.heartbeatTicker:Cancel()
         self.heartbeatTicker = nil
     end
-    self.liveSellers[self:NormalizeKey(self:GetPlayerName())] = nil
+    for k, rec in pairs(self.liveSellers) do
+        if type(rec) == "table" and rec.isSelf then
+            self.liveSellers[k] = nil
+        end
+    end
     if was then
         self:BroadcastToNetwork("BO|1")
         if not quiet then
@@ -1174,9 +1224,11 @@ local function StoreCompletedOrder(nonce, order)
 end
 
 function FB:RequestCraft(seller, recipeName, profKey)
-    if type(seller) ~= "table" or type(seller.name) ~= "string" or seller.name == "" then return false end
-    local crafter = self:NormalizeName(seller.name)
-    if crafter == self:GetPlayerName() then
+    if type(seller) ~= "table" then return false end
+    -- ERR-073: Routing ALWAYS uses exact full space-preserving wireName (NEVER truncated baseName!)
+    local crafterWire = self:NormalizeName(seller.wireName or seller.fullName or seller.name)
+    if crafterWire == "" then return false end
+    if seller.isSelf or self:IsSelfMatch(crafterWire, seller.guidTag, false) then
         self:Print("That's your own listing!")
         return false
     end
@@ -1190,11 +1242,13 @@ function FB:RequestCraft(seller, recipeName, profKey)
     local nonce = GenerateNonce()
     local recLabel = (type(recipeName) == "string" and recipeName ~= "") and recipeName or "Craft Service"
     local feePlain = self:FormatFeePlain(seller.feeMode, seller.feeCopper)
+    local displayLabel = self:GetDisplayName(seller)
 
     self.activeOrder = {
         nonce = nonce,
         isCrafterSide = false,
-        crafterName = crafter,
+        crafterName = crafterWire,
+        crafterDisplay = displayLabel,
         crafterClass = seller.classFile or "MAGE",
         customerName = self:GetPlayerName(),
         customerClass = self:GetPlayerClassFile(),
@@ -1221,16 +1275,16 @@ function FB:RequestCraft(seller, recipeName, profKey)
         math_floor(tonumber(p.starCountCustomer) or 0),
         tostring(profKey or "ENCHANTING")
     )
-    self:SendWire(qMsg, "WHISPER", crafter)
+    self:SendWire(qMsg, "WHISPER", crafterWire)
     if SendChatMessage then
-        pcall(SendChatMessage, str_format("Hi! Looking for [%s] (%s) via ForeverBarker!", recLabel, feePlain), "WHISPER", nil, crafter)
+        pcall(SendChatMessage, str_format("Hi! Looking for [%s] (%s) via ForeverBarker!", recLabel, feePlain), "WHISPER", nil, crafterWire)
     end
     if C_PartyInfo and C_PartyInfo.InviteUnit then
-        pcall(C_PartyInfo.InviteUnit, crafter)
+        pcall(C_PartyInfo.InviteUnit, crafterWire)
     elseif InviteUnit then
-        pcall(InviteUnit, crafter)
+        pcall(InviteUnit, crafterWire)
     end
-    self:Print(str_format("Requested |cff00aeff[%s]|r from |cfff5a623%s|r (%s)!", recLabel, crafter, self:FormatFeeLabel(seller.feeMode, seller.feeCopper)))
+    self:Print(str_format("Requested |cff00aeff[%s]|r from |cfff5a623%s|r (%s)!", recLabel, displayLabel, self:FormatFeeLabel(seller.feeMode, seller.feeCopper)))
     self:NotifyUI("ORDER_UPDATED", self.activeOrder)
     return true
 end
@@ -1347,20 +1401,30 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
     local op = parts[1]
 
     if op == "B" then
-        local baseN, secN, fullN, canonK = self:ParseNameParts(sender)
-        if self:IsSelfName(baseN) then
-            if secN ~= "" then
-                self._selfSecondName = secN
-                local selfRec = self.liveSellers[canonK]
-                if selfRec then
-                    selfRec.secondName = secN
-                    selfRec.fullName = fullN
-                    self:NotifyUI("SELLERS_UPDATED")
+        local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(sender)
+        local peerGuid = parts[20] or ""
+        if self:IsSelfMatch(sender, peerGuid, self.barkingActive == true) then
+            if secN ~= "" then self._selfSecondName = secN end
+            if wireN ~= "" then self._selfWireName = wireN end
+            local moved = nil
+            for k, rec in pairs(self.liveSellers) do
+                if type(rec) == "table" and rec.isSelf then
+                    moved = rec
+                    if k ~= canonK then self.liveSellers[k] = nil end
                 end
+            end
+            if moved then
+                moved.name = wireN
+                moved.wireName = wireN
+                moved.baseName = baseN
+                moved.secondName = secN
+                moved.fullName = fullN
+                self.liveSellers[canonK] = moved
+                self:NotifyUI("SELLERS_UPDATED")
             end
             return
         end
-        if self:IsPrivatelyIgnored(baseN) then return end
+        if self:IsPrivatelyIgnored(wireN) or self:IsPrivatelyIgnored(baseN) then return end
         local subLabel = parts[5] or "City"
         local cityOnly = str_match(subLabel, "^([^%-]+)") or subLabel
         cityOnly = str_gsub(cityOnly, "%s+$", "")
@@ -1369,13 +1433,15 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
         local lpDoors = (parts[18] == "1")
         local boxesPicked = math_max(0, math_floor(tonumber(parts[19]) or 0))
         if boxesPicked > 0 then
-            self:UpdateLockpickerEntry(baseN, classFile, boxesPicked, lpSkill)
+            self:UpdateLockpickerEntry(wireN, classFile, boxesPicked, lpSkill)
         end
         self.liveSellers[canonK] = {
-            name = baseN,
+            name = wireN,
             baseName = baseN,
             secondName = secN,
             fullName = fullN,
+            wireName = wireN,
+            guidTag = peerGuid,
             allowSecondName = (parts[16] == "1"),
             mapID = math_floor(tonumber(parts[2]) or 0),
             x100 = math_floor(tonumber(parts[3]) or 0),

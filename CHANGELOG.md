@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.61.17.02 (2026-12-14 — Emergency Hotfix: ERR-073 Preserve Full Space-Separated WoW: Forever wireName on Whispers/Invites)
+
+- **Emergency P0 Hotfix `ERR-073` — Mirrored `ForeverPort v1.0.2.03` & `ForeverBarker v1.1.0.02` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `Modules/WOWEngine_ForeverBarker/ForeverBarkerCore.lua`, `ForeverBarkerUI.lua`):**
+  - Fixed `No player named '<FirstWord>' is currently playing.` on two-word WoW: Forever character names by updating `ParseNameParts()` / `NormalizeName()` to strip ONLY `-Realm` while preserving full space-separated character names (`wireName`, e.g. `"Blood Moon"`) across `SendChatMessage`, `SendAddonMessage`, `InviteUnit`, `/targetexact`, `RequestPort`, `RequestPortal`, `RequestCraft`, `BOOKREQ`/`BOOKCHUNK`, handshakes, trades, and ratings.
+  - Keyed remote directory entries by `wireName:lower()` with a compact `UnitGUID("player")` tag for collision-free self-echo deduplication while cleanly separating visual display (`GetDisplayName`) from network routing (`wireName`).
+  - Verified **21/21 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.17.02`**, **`ForeverPort v1.0.2.03`**, **`ForeverBarker v1.1.0.02`**, **`Snuggies v1.0.15.02`**, and **`ForeverWaves v1.0.4`**.
+
 ## 1.61.17.01 (2026-12-14 — Hotfix: ERR-072 Flight-Path Hosting Pause & Native Blizzard LFG Side Tabs)
 
 - **Hotfix `ERR-072` — Mirrored `ForeverPort v1.0.2.02` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`):**

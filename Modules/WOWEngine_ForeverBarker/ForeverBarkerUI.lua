@@ -344,7 +344,7 @@ function FB:EnsureBookDrawer()
         req:SetText("Request")
         req:SetScript("OnClick", function()
             if r._recipe and FB.uiState.bookTarget then
-                local seller = FB.liveSellers[str_lower(FB.uiState.bookTarget)]
+                local seller = FB.liveSellers[FB:NormalizeKey(FB.uiState.bookTarget)]
                 if seller then
                     FB:RequestCraft(seller, r._recipe.name, r._recipe.profKey)
                 end
@@ -397,11 +397,14 @@ function FB:RefreshBookDrawer()
     if not f or not f:IsShown() or not self.uiState.bookTarget then return end
     self:ApplyThemeBackdrop(f, "window")
     local target = self.uiState.bookTarget
-    f.title:SetText("|cff00aeff" .. tostring(target) .. "|r |cfff5a623Craft Book|r")
-    local book = self.remoteBooks[str_lower(target)]
+    local key = self:NormalizeKey(target)
+    local sellerRec = self.liveSellers[key]
+    local dispName = sellerRec and self:GetDisplayName(sellerRec) or self:GetDisplayName(target)
+    f.title:SetText("|cff00aeff" .. tostring(dispName) .. "|r |cfff5a623Craft Book|r")
+    local book = self.remoteBooks[key]
     if not book or book.loading then
         for i = 1, BOOK_ROWS do f.rows[i]:Hide() end
-        f.status:SetText("Querying " .. tostring(target) .. "'s profession book...")
+        f.status:SetText("Querying " .. tostring(dispName) .. "'s profession book...")
         f.status:Show()
         return
     end
@@ -1079,7 +1082,7 @@ function FB:EnsureMainFrame()
         bookBtn:SetPoint("RIGHT", invBtn, "LEFT", -3, 0)
         bookBtn:SetText("Book")
         bookBtn:SetScript("OnClick", function()
-            if row._seller then FB:OpenBookDrawer(row._seller.name) end
+            if row._seller then FB:OpenBookDrawer(row._seller.wireName or row._seller.fullName or row._seller.name) end
         end)
 
         local pinBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
@@ -1647,7 +1650,7 @@ function FB:EnsureLFGEmbedPanel()
 
         local bk = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
         bk:SetSize(42, 20); bk:SetPoint("RIGHT", inv, "LEFT", -3, 0); bk:SetText("Book")
-        bk:SetScript("OnClick", function() if r._seller then FB:OpenBookDrawer(r._seller.name) end end)
+        bk:SetScript("OnClick", function() if r._seller then FB:OpenBookDrawer(r._seller.wireName or r._seller.fullName or r._seller.name) end end)
 
         r:Hide()
         p.rows[i] = r
