@@ -578,6 +578,91 @@ local function CanonicalizeProfName(rawProf)
     return rawProf
 end
 
+local PRIMARY_PROFS_SET = {
+    ["Alchemy"]        = true,
+    ["Blacksmithing"]  = true,
+    ["Enchanting"]     = true,
+    ["Engineering"]    = true,
+    ["Herbalism"]      = true,
+    ["Leatherworking"] = true,
+    ["Mining"]         = true,
+    ["Skinning"]       = true,
+    ["Tailoring"]      = true,
+}
+
+local SECONDARY_PROFS_SET = {
+    ["Cooking"]   = true,
+    ["Fishing"]   = true,
+    ["First Aid"] = true,
+}
+
+-- ERR-074: Infer canonical profession name from trainer service titles (e.g. "Apprentice Blacksmith" -> "Blacksmithing",
+-- "Apprentice Alchemist" -> "Alchemy", "Apprentice Miner" -> "Mining") when GetTrainerServiceSkillReq returns nil.
+local SERVICE_PROF_PATTERNS = {
+    { pat = "blacksmith",  prof = "Blacksmithing" },
+    { pat = "alchem",      prof = "Alchemy" },
+    { pat = "enchant",     prof = "Enchanting" },
+    { pat = "engineer",    prof = "Engineering" },
+    { pat = "herbal",      prof = "Herbalism" },
+    { pat = "leatherwork", prof = "Leatherworking" },
+    { pat = "mining",      prof = "Mining" },
+    { pat = "miner",       prof = "Mining" },
+    { pat = "skinning",    prof = "Skinning" },
+    { pat = "skinner",     prof = "Skinning" },
+    { pat = "tailor",      prof = "Tailoring" },
+    { pat = "first aid",   prof = "First Aid" },
+    { pat = "cooking",     prof = "Cooking" },
+    { pat = "cook",        prof = "Cooking" },
+    { pat = "fishing",     prof = "Fishing" },
+    { pat = "fisherman",   prof = "Fishing" },
+}
+
+local function InferProfessionFromServiceName(rawName)
+    if type(rawName) ~= "string" or rawName == "" then return nil end
+    local low = SafeTrimLower(rawName)
+    if low == "" then return nil end
+    for _, rule in ipairs(SERVICE_PROF_PATTERNS) do
+        if string.find(low, rule.pat, 1, true) then
+            return rule.prof
+        end
+    end
+    return nil
+end
+
+local function IsApprenticeProfServiceName(rawName)
+    if type(rawName) ~= "string" or rawName == "" then return false end
+    local low = SafeTrimLower(rawName)
+    if string.match(low, "^apprentice%s+") then return true end
+    return CANON_PROFS_MAP[low] ~= nil
+end
+
+local function InferSingleTrainerProfession(entry)
+    if type(entry) ~= "table" then return nil end
+    local found = nil
+    if type(entry.tiers) == "table" then
+        for _, t in ipairs(entry.tiers) do
+            if type(t) == "table" and t.profession then
+                local cp = CanonicalizeProfName(t.profession)
+                if cp then
+                    if not found then
+                        found = cp
+                    elseif found ~= cp then
+                        return nil
+                    end
+                end
+            end
+        end
+    end
+    if found then return found end
+    if type(entry.prof) == "string" and entry.prof ~= "" and not string.find(entry.prof, "/", 1, true) and not string.find(entry.prof, ",", 1, true) then
+        local cp = CanonicalizeProfName(entry.prof)
+        if cp and (PRIMARY_PROFS_SET[cp] or SECONDARY_PROFS_SET[cp]) then
+            return cp
+        end
+    end
+    return nil
+end
+
 local function GetPlayerAllProfessionsSafe()
     local all = {}
     if C and type(C.GetPlayerProfessions) == "function" then
@@ -598,17 +683,90 @@ local function GetPlayerAllProfessionsSafe()
             end
         end
     end
+    -- Direct WoW: Forever 16001 skill-line & GetProfessions fallback so primary/secondary profs are never missed
+    if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
+        local okG, p1, p2, p3, p4, p5 = pcall(GetProfessions)
+        if okG then
+            local slots = { p1, p2, p3, p4, p5 }
+            for i = 1, 5 do
+                local idx = slots[i]
+                if idx then
+                    local okI, pName, _, pRank = pcall(GetProfessionInfo, idx)
+                    if okI and type(pName) == "string" and (not C or not C.IsSecret or not C.IsSecret(pName)) then
+                        local ck = CanonicalizeProfName(pName)
+                        if ck and (PRIMARY_PROFS_SET[ck] or SECONDARY_PROFS_SET[ck]) then
+                            all[ck] = math.max(tonumber(all[ck]) or 0, tonumber(pRank) or 1)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if type(GetNumSkillLines) == "function" and type(GetSkillLineInfo) == "function" then
+        local okN, num = pcall(GetNumSkillLines)
+        if okN and type(num) == "number" and num > 0 then
+            for i = 1, num do
+                local okS, sName, isHeader, _, sRank = pcall(GetSkillLineInfo, i)
+                if okS and not isHeader and type(sName) == "string" and (not C or not C.IsSecret or not C.IsSecret(sName)) then
+                    local ck = CanonicalizeProfName(sName)
+                    if ck and (PRIMARY_PROFS_SET[ck] or SECONDARY_PROFS_SET[ck]) then
+                        all[ck] = math.max(tonumber(all[ck]) or 0, tonumber(sRank) or 1)
+                    end
+                end
+            end
+        end
+    end
     return all
 end
 
-local function GetPlayerPrimaryCountSafe()
-    local cnt = 0
+-- ERR-074: Count ONLY the 9 Primary Professions (never Cooking, First Aid, or Fishing) using all available 16001 APIs.
+local function GetPlayerPrimaryCountSafe(playerProfsOpt)
+    local seen = {}
+    if type(playerProfsOpt) == "table" then
+        for k in pairs(playerProfsOpt) do
+            local ck = CanonicalizeProfName(k)
+            if ck and PRIMARY_PROFS_SET[ck] then seen[ck] = true end
+        end
+    end
     if C and type(C.GetPlayerProfessions) == "function" then
         local ok, prim = pcall(C.GetPlayerProfessions)
         if ok and type(prim) == "table" then
-            for _ in pairs(prim) do cnt = cnt + 1 end
+            for k in pairs(prim) do
+                local ck = CanonicalizeProfName(k)
+                if ck and PRIMARY_PROFS_SET[ck] then seen[ck] = true end
+            end
         end
     end
+    if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
+        local okG, p1, p2 = pcall(GetProfessions)
+        if okG then
+            local slots = { [1] = p1, [2] = p2 }
+            for i = 1, 2 do
+                local idx = slots[i]
+                if idx then
+                    local okI, pName = pcall(GetProfessionInfo, idx)
+                    if okI and type(pName) == "string" and (not C or not C.IsSecret or not C.IsSecret(pName)) then
+                        local ck = CanonicalizeProfName(pName)
+                        if ck and PRIMARY_PROFS_SET[ck] then seen[ck] = true end
+                    end
+                end
+            end
+        end
+    end
+    if type(GetNumSkillLines) == "function" and type(GetSkillLineInfo) == "function" then
+        local okN, num = pcall(GetNumSkillLines)
+        if okN and type(num) == "number" and num > 0 then
+            for i = 1, num do
+                local okS, sName, isHeader = pcall(GetSkillLineInfo, i)
+                if okS and not isHeader and type(sName) == "string" and (not C or not C.IsSecret or not C.IsSecret(sName)) then
+                    local ck = CanonicalizeProfName(sName)
+                    if ck and PRIMARY_PROFS_SET[ck] then seen[ck] = true end
+                end
+            end
+        end
+    end
+    local cnt = 0
+    for _ in pairs(seen) do cnt = cnt + 1 end
     return cnt
 end
 
@@ -1293,7 +1451,7 @@ end
 function MP:AnalyzeTrainerEntry(entry, opts)
     if type(entry) ~= "table" then return nil end
     local playerProfs = GetPlayerAllProfessionsSafe()
-    local primaryCount = GetPlayerPrimaryCountSafe()
+    local primaryCount = GetPlayerPrimaryCountSafe(playerProfs)
     local playerLevel = GetPlayerLevelSafe()
     local playerName = (C and type(C.GetPlayerName) == "function" and C.GetPlayerName()) or "Player"
     local ov = MP:GetEntryOverride(entry)
@@ -1404,6 +1562,7 @@ function MP:AnalyzeTrainerEntry(entry, opts)
 
     local VRA = NS and NS.VendorRecipeAlert
     local VALID_TRAINER_CAT = { available = true, unavailable = true, used = true, header = true }
+    local singleTrainerProf = InferSingleTrainerProfession(entry)
     local seenAvailNames = {}
     for _, svc in ipairs(serviceList) do
         if type(svc) == "table" and type(svc.name) == "string" and svc.name ~= "" then
@@ -1413,10 +1572,31 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                 effStatus = svc.subText
             end
             if effStatus ~= "header" then
-                local svcProf = CanonicalizeProfName(svc.prof)
+                local svcProf = CanonicalizeProfName(svc.prof) or InferProfessionFromServiceName(svc.name) or singleTrainerProf
                 local svcReq = tonumber(svc.reqSkill)
                 local playerSkillForSvc = svcProf and tonumber(playerProfs[svcProf]) or nil
-                local meetsProfSkill = (not svcProf) or (playerSkillForSvc ~= nil and (not svcReq or playerSkillForSvc >= svcReq))
+                local isApprenticeUnlock = IsApprenticeProfServiceName(svc.name)
+                local meetsProfSkill = false
+                if not svcProf then
+                    -- Class / Weapon / Riding trainer service (non-profession)
+                    meetsProfSkill = true
+                elseif PRIMARY_PROFS_SET[svcProf] then
+                    -- ERR-074: Strict 2-Primary-Profession Cap Guard — NEVER alert unlearned primary professions (or Apprentice unlocks) at >= 2/2 primary slots!
+                    if playerSkillForSvc ~= nil then
+                        meetsProfSkill = (not isApprenticeUnlock) and (not svcReq or playerSkillForSvc >= svcReq)
+                    else
+                        meetsProfSkill = (primaryCount < 2) and isApprenticeUnlock
+                    end
+                elseif SECONDARY_PROFS_SET[svcProf] then
+                    -- Secondary professions (Cooking, First Aid, Fishing) do NOT count toward the 2-primary cap
+                    if playerSkillForSvc ~= nil then
+                        meetsProfSkill = (not isApprenticeUnlock) and (not svcReq or playerSkillForSvc >= svcReq)
+                    else
+                        meetsProfSkill = isApprenticeUnlock
+                    end
+                else
+                    meetsProfSkill = (playerSkillForSvc ~= nil and (not svcReq or playerSkillForSvc >= svcReq))
+                end
                 local alreadyKnown = (effStatus == "used")
                 if not alreadyKnown and VRA and type(VRA.GetCharRecipeStatus) == "function" then
                     local okK, st = pcall(VRA.GetCharRecipeStatus, VRA, playerName, svc.name, svc.spellID, svc.itemID, svcProf or svc.prof)
@@ -1626,13 +1806,15 @@ function MP:ScanOpenTrainer()
     end
 
     local mapID, px, py, zoneName = MP:GetPlayerMapContext()
+    local playerProfs = GetPlayerAllProfessionsSafe()
+    local primaryCount = GetPlayerPrimaryCountSafe(playerProfs)
     local VALID_TRAINER_CAT = { available = true, unavailable = true, used = true, header = true }
     local services = {}
+    local charServices = {}
     for i = 1, num do
         local okI, sName, arg2, arg3 = pcall(GetTrainerServiceInfo, i)
         if okI and type(sName) == "string" and sName ~= "" then
-            -- ERR-063: WoW: Forever 1.60.1 (Interface 16001) returns (name, category, iconFileID),
-            -- whereas legacy Classic returns (name, subText, category). Detect status cleanly!
+            -- ERR-063: WoW: Forever 1.60.1 (Interface 16001) returns (name, category, iconFileID). Detect status cleanly!
             local sSubText, sCategory
             if VALID_TRAINER_CAT[arg2] then
                 sCategory = arg2
@@ -1654,13 +1836,26 @@ function MP:ScanOpenTrainer()
                         reqSkill = tonumber(skRank)
                     end
                 end
-                table.insert(services, {
+                local effProf = CanonicalizeProfName(reqProf) or InferProfessionFromServiceName(sName)
+                local catRow = {
                     name = sName,
                     subText = sSubText,
                     status = tostring(sCategory or "available"),
-                    prof = reqProf,
+                    prof = effProf or reqProf,
                     reqSkill = reqSkill,
-                })
+                }
+                table.insert(services, catRow)
+
+                -- ERR-074: Filter out unlearnable primary-profession Apprentice/skills for this character when 2/2 primary slots are already full
+                local charBlocked = false
+                if effProf and PRIMARY_PROFS_SET[effProf] and playerProfs[effProf] == nil then
+                    if primaryCount >= 2 or not IsApprenticeProfServiceName(sName) then
+                        charBlocked = true
+                    end
+                end
+                if not charBlocked then
+                    table.insert(charServices, catRow)
+                end
             end
         end
     end
@@ -1697,7 +1892,7 @@ function MP:ScanOpenTrainer()
     local charScan = GetCharTrainerScanDB()
     charScan[storeKey] = {
         scannedAt = SafeTime(),
-        services = services,
+        services = charServices,
     }
 
     if matchedEntry then

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.61.17.03 (2026-12-14 — Hotfix: ERR-074 Enforce 2-Primary-Profession Cap Guard on Trainer Nearby Alerts)
+
+- **Hotfix `ERR-074` — Strict 2-Primary-Profession Cap Guard on `Trainer Nearby` & `TRAINER_SHOW` Scans (`MapPins.lua`):**
+  - Fixed false-positive `Trainer Nearby` alerts suggesting unlearnable `Apprentice <PrimaryProfession>` training (e.g., `Apprentice Blacksmith` at Gur'dok in Riverglades) when a character already has `2/2` Primary Professions learned.
+  - Hardened `GetPlayerPrimaryCountSafe()` and `GetPlayerAllProfessionsSafe()` across `C.GetPlayerProfessions()`, `GetProfessions()`, and `GetSkillLineInfo()` strictly counting only the 9 Primary Professions (`Alchemy`, `Blacksmithing`, `Enchanting`, `Engineering`, `Herbalism`, `Leatherworking`, `Mining`, `Skinning`, `Tailoring` — never counting Secondary Professions `Cooking`, `First Aid`, or `Fishing` toward the 2-primary cap).
+  - Added `InferProfessionFromServiceName()` and `IsApprenticeProfServiceName()` across BOTH `MP:ScanOpenTrainer()` and `MP:AnalyzeTrainerEntry()` so Apprentice unlocks & skills for unlearned Primary Professions are suppressed whenever `primaryCount >= 2` (both on live visits and existing cached trainer scans), while continuing to alert cleanly for known-profession tiers/recipes, Secondary Professions, and Class/Weapon/Riding trainers.
+
 ## 1.61.17.02 (2026-12-14 — Emergency Hotfix: ERR-073 Preserve Full Space-Separated WoW: Forever wireName on Whispers/Invites)
 
 - **Emergency P0 Hotfix `ERR-073` — Mirrored `ForeverPort v1.0.2.03` & `ForeverBarker v1.1.0.02` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `Modules/WOWEngine_ForeverBarker/ForeverBarkerCore.lua`, `ForeverBarkerUI.lua`):**
