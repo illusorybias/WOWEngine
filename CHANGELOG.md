@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.61.15.04 (2026-12-14 — Hotfix: ERR-070 Mirrored ForeverPort v1.0.1.02 Sortable Headers & Single/Full Name Dedupe)
+
+- **Hotfix `ERR-070` — Mirrored `ForeverPort v1.0.1.02` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`)**:
+  - Added clickable **ASC/DESC sortable column headers** in both the Full ForeverPort Directory window and the Group Finder LFG Embed panel.
+  - Fixed canonical single-name vs. two-word/full-name character deduplication (`ERR-070`) and added the **`Show Full / 2nd Name`** display preference (`/fp fullname`).
+  - Verified **21/21 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.15.04`**, **`ForeverPort v1.0.1.02`**, **`Snuggies v1.0.15.02`**, **`ForeverWaves v1.0.4`**, and **`ForeverBarker v1.0.0`**.
+
 ## 1.61.15.03 (2026-12-14 — Hotfix: ERR-069 Color-Coded Reputation Badges with Native Check/X Icons & Verified 1.60.1 Standings)
 
 - **Hotfix `ERR-069` — Color-Coded Reputation Standing Badges Across Vendor Alerts, Recipe Matrix & Map Pins (`VendorRecipeAlert.lua`, `MapPins.lua`)**:

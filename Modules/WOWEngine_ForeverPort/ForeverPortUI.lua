@@ -281,27 +281,92 @@ end
 -- Lazy-Init Main Window (Live Mage Network Browser + Host & Settings)
 -- ============================================================================
 
-local function SortHostsList(list, sortMode)
+local function RoleSortRank(role)
+    if role == "ARCANE" then return 1 end
+    if role == "FRIEND" then return 2 end
+    if role == "PORTAL" then return 3 end
+    return 4
+end
+
+local function SortHostsList(list, sortKey, sortAsc)
+    local key = sortKey or "FEE"
+    local asc = (sortAsc ~= false)
     tbl_sort(list, function(a, b)
-        if sortMode == "RATING" then
+        local cmp = 0
+        if key == "INN" then
+            local ia = str_lower(tostring(a.innName or a.innID or ""))
+            local ib = str_lower(tostring(b.innName or b.innID or ""))
+            if ia ~= ib then cmp = (ia < ib) and -1 or 1 end
+        elseif key == "HOST" then
+            local ha = str_lower(FP:GetDisplayName(a))
+            local hb = str_lower(FP:GetDisplayName(b))
+            if ha ~= hb then cmp = (ha < hb) and -1 or 1 end
+        elseif key == "ROLE" then
+            local ra, rb = RoleSortRank(a.role), RoleSortRank(b.role)
+            if ra ~= rb then cmp = (ra < rb) and -1 or 1 end
+        elseif key == "RATING" then
             local ra = (a.starCount and a.starCount > 0) and (a.starSum / a.starCount) or 0
             local rb = (b.starCount and b.starCount > 0) and (b.starSum / b.starCount) or 0
-            if ra ~= rb then return ra > rb end
-            return (a.portsHosted or 0) > (b.portsHosted or 0)
-        elseif sortMode == "ROLE" then
-            if a.role ~= b.role then return a.role == "ARCANE" end
-            return (a.feeCopper or 0) < (b.feeCopper or 0)
+            if ra ~= rb then
+                cmp = (ra < rb) and -1 or 1
+            elseif (a.starCount or 0) ~= (b.starCount or 0) then
+                cmp = ((a.starCount or 0) < (b.starCount or 0)) and -1 or 1
+            end
         else
-            -- Default: FEE ascending, then rating descending
             local fa = (a.feeMode == "FREE") and 0 or (a.feeCopper or 0)
             local fb = (b.feeMode == "FREE") and 0 or (b.feeCopper or 0)
-            if fa ~= fb then return fa < fb end
-            local ra = (a.starCount and a.starCount > 0) and (a.starSum / a.starCount) or 0
-            local rb = (b.starCount and b.starCount > 0) and (b.starSum / b.starCount) or 0
-            if ra ~= rb then return ra > rb end
-            return tostring(a.innName or "") < tostring(b.innName or "")
+            if fa ~= fb then cmp = (fa < fb) and -1 or 1 end
         end
+
+        if cmp ~= 0 then
+            return asc and (cmp < 0) or (cmp > 0)
+        end
+        local da = str_lower(tostring(a.innName or ""))
+        local db = str_lower(tostring(b.innName or ""))
+        if da ~= db then return da < db end
+        return str_lower(FP:GetDisplayName(a)) < str_lower(FP:GetDisplayName(b))
     end)
+end
+
+function FP:ToggleSortColumn(colKey)
+    local s = self:GetSettings()
+    if s.sortKey == colKey then
+        s.sortAsc = not (s.sortAsc ~= false)
+    else
+        s.sortKey = colKey
+        -- Intuitive defaults: Rating DESC, text/price columns ASC
+        s.sortAsc = (colKey ~= "RATING")
+    end
+    self.uiState.scrollOffset = 0
+    self:RefreshSortHeaderLabels()
+    self:RefreshNetworkRows()
+    self:RefreshLFGEmbedPanel()
+end
+
+function FP:RefreshSortHeaderLabels()
+    local s = self:GetSettings()
+    local curKey = s.sortKey or "FEE"
+    local arrow = (s.sortAsc ~= false) and " [^]" or " [v]"
+
+    if self.mainFrame and self.mainFrame.sortHeaders then
+        for _, h in ipairs(self.mainFrame.sortHeaders) do
+            if h.key == curKey then
+                h.fs:SetText("|cff00aeff" .. h.label .. arrow .. "|r")
+            else
+                h.fs:SetText("|cfff5a623" .. h.label .. "|r")
+            end
+        end
+    end
+
+    if self.lfgEmbedPanel and self.lfgEmbedPanel.sortBtns then
+        for _, sb in ipairs(self.lfgEmbedPanel.sortBtns) do
+            if sb.key == curKey then
+                sb.btn:SetText("|cff00aeff" .. sb.label .. ((s.sortAsc ~= false) and "^" or "v") .. "|r")
+            else
+                sb.btn:SetText(sb.label)
+            end
+        end
+    end
 end
 
 function FP:RefreshNetworkRows()
@@ -345,7 +410,9 @@ function FP:RefreshNetworkRows()
         end
     end
 
-    SortHostsList(filteredHostsScratch, self.uiState.sortMode)
+    local sCfg = self:GetSettings()
+    SortHostsList(filteredHostsScratch, sCfg.sortKey, sCfg.sortAsc)
+    self:RefreshSortHeaderLabels()
 
     local total = #filteredHostsScratch
     local maxOff = math_max(0, total - ROW_COUNT)
@@ -370,7 +437,7 @@ function FP:RefreshNetworkRows()
             end
             local autoTag = h.autoAccept and " |cff4cff88[Auto]|r" or ""
             local srcTag = (h.source == "LSSN") and " |cff8aa2bc[LSSN]|r" or ""
-            row.hostText:SetText(ColorByClass(h.name, h.classFile) .. autoTag .. srcTag)
+            row.hostText:SetText(ColorByClass(self:GetDisplayName(h), h.classFile) .. autoTag .. srcTag)
             if isPortal then
                 row.roleText:SetText("|cffc084fcPortal Seller|r")
             elseif h.role == "ARCANE" then
@@ -514,6 +581,9 @@ function FP:RefreshHostSettingsPanel()
     c.cbLFGTab:SetChecked(s.showGroupFinderTab == true)
     c.cbShowBeacon:SetChecked(s.showHostBeacon ~= false)
     c.cbSeparateIcon:SetChecked(s.separateMinimapIcon == true)
+    if c.cbShowSecondName then
+        c.cbShowSecondName:SetChecked(s.showSecondName == true)
+    end
 
     local minStar = tonumber(s.minTravelerRating) or 0
     c.minStarBtn:SetText(minStar > 0 and str_format("Min Traveler Rating: %.1f+ Stars", minStar) or "Min Traveler Rating: Any")
@@ -659,37 +729,35 @@ function FP:EnsureMainFrame()
         fx = fx + flt.w + 3
     end
 
-    local sortBtn = CreateFrame("Button", nil, netPanel, "UIPanelButtonTemplate")
-    sortBtn:SetSize(112, 20)
-    sortBtn:SetPoint("TOPRIGHT", -10, -8)
-    sortBtn:SetText("Sort: Fee")
-    sortBtn:SetScript("OnClick", function(self)
-        if FP.uiState.sortMode == "FEE" then
-            FP.uiState.sortMode = "RATING"
-            self:SetText("Sort: Rating")
-        elseif FP.uiState.sortMode == "RATING" then
-            FP.uiState.sortMode = "ROLE"
-            self:SetText("Sort: Role")
-        else
-            FP.uiState.sortMode = "FEE"
-            self:SetText("Sort: Fee")
-        end
-        FP:RefreshNetworkRows()
-    end)
-
-    -- Column Headers
-    local hdrY = -34
-    local function addHdr(x, text)
-        local h = netPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        h:SetPoint("TOPLEFT", x, hdrY)
-        h:SetText("|cfff5a623" .. text .. "|r")
+    -- Clickable Sortable Column Headers (ASC <-> DESC with crisp ASCII [^]/[v])
+    local hdrY = -32
+    f.sortHeaders = {}
+    local hdrDefs = {
+        { key = "INN",    x = 10,  w = 170, label = "Destination Inn" },
+        { key = "HOST",   x = 185, w = 126, label = "Host" },
+        { key = "ROLE",   x = 316, w = 94,  label = "Role" },
+        { key = "FEE",    x = 414, w = 78,  label = "Listed Rate" },
+        { key = "RATING", x = 496, w = 74,  label = "Rating" },
+    }
+    for _, hd in ipairs(hdrDefs) do
+        local hb = CreateFrame("Button", nil, netPanel)
+        hb:SetSize(hd.w, 18)
+        hb:SetPoint("TOPLEFT", hd.x, hdrY)
+        local hl = hb:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(hb)
+        hl:SetColorTexture(1, 1, 1, 0.12)
+        local fs = hb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        fs:SetPoint("LEFT", 0, 0)
+        fs:SetJustifyH("LEFT")
+        fs:SetText("|cfff5a623" .. hd.label .. "|r")
+        hb:SetScript("OnClick", function()
+            FP:ToggleSortColumn(hd.key)
+        end)
+        tbl_insert(f.sortHeaders, { key = hd.key, label = hd.label, btn = hb, fs = fs })
     end
-    addHdr(10,  "Destination Inn")
-    addHdr(185, "Host")
-    addHdr(316, "Role")
-    addHdr(414, "Listed Rate")
-    addHdr(496, "Rating")
-    addHdr(576, "Action")
+    local actHdr = netPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    actHdr:SetPoint("TOPLEFT", 576, hdrY - 2)
+    actHdr:SetText("|cfff5a623Action|r")
 
     -- Pooled 10 Browser Rows (Zero per-refresh allocations!)
     f.netRows = {}
@@ -991,11 +1059,26 @@ function FP:EnsureMainFrame()
             _G.IllusoryBiasHub:RefreshMinimapButtons()
         end
     end)
+    c.cbShowSecondName = CreateCheckbox(hostPanel, 10, -262, "Show Full / 2nd Name (when allowed)", function(v)
+        FP:GetSettings().showSecondName = v
+        if FP.hostingActive then FP:SendHostBeacon() end
+        if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
+        FP:RefreshMainUI()
+        FP:RefreshLFGEmbedPanel()
+    end)
+    c.cbShowSecondName:SetScript("OnEnter", function(selfCb)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Show Full / 2nd Name Preference")
+        GameTooltip:AddLine("Default OFF: displays single character names only. When ON, shows full/second names for yourself and hosts who opt in.", 0.85, 0.92, 1.0, true)
+        GameTooltip:Show()
+    end)
+    c.cbShowSecondName:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
     -- Min-Star Cycler & Dual Theme Toggle
     local minStarBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
     minStarBtn:SetSize(210, 24)
-    minStarBtn:SetPoint("TOPLEFT", 12, -268)
+    minStarBtn:SetPoint("TOPLEFT", 12, -288)
     minStarBtn:SetScript("OnClick", function()
         local s = FP:GetSettings()
         local cur = tonumber(s.minTravelerRating) or 0
@@ -1239,7 +1322,7 @@ end
 -- docks a compact native ForeverPort view inside LFG's Inset body cleanly!
 -- ============================================================================
 
-local LFG_EMBED_ROWS = 7
+local LFG_EMBED_ROWS = 6
 
 local function RegisterAndLayoutLFGSideTab(id, order, parent, tab)
     _G.IllusoryBiasLFGSideTabs = _G.IllusoryBiasLFGSideTabs or {}
@@ -1453,12 +1536,34 @@ function FP:EnsureLFGEmbedPanel()
         qx = qx + qf.w + 2
     end
 
-    -- 7 Compact 2-Line Host Cards (Zero Clipping Inside 336px LFG Inset!)
+    -- Compact Clickable Sort Bar inside LFG Embed (synced with Full Window sortKey/sortAsc!)
+    p.sortBtns = {}
+    local lfgSorts = {
+        { key = "INN",    label = "Inn",  w = 52 },
+        { key = "HOST",   label = "Host", w = 54 },
+        { key = "ROLE",   label = "Role", w = 54 },
+        { key = "FEE",    label = "Fee",  w = 50 },
+        { key = "RATING", label = "Rate", w = 58 },
+    }
+    local sx = 8
+    for _, sd in ipairs(lfgSorts) do
+        local sb = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+        sb:SetSize(sd.w, 16)
+        sb:SetPoint("TOPLEFT", sx, -93)
+        sb:SetText(sd.label)
+        sb:SetScript("OnClick", function()
+            FP:ToggleSortColumn(sd.key)
+        end)
+        tbl_insert(p.sortBtns, { key = sd.key, label = sd.label, btn = sb })
+        sx = sx + sd.w + 3
+    end
+
+    -- 6 Compact 2-Line Host Cards (Zero Clipping Inside 336px LFG Inset!)
     p.rows = {}
     for i = 1, LFG_EMBED_ROWS do
         local r = CreateFrame("Frame", nil, p)
-        r:SetPoint("TOPLEFT", 8, -96 - (i - 1) * 34)
-        r:SetPoint("TOPRIGHT", -8, -96 - (i - 1) * 34)
+        r:SetPoint("TOPLEFT", 8, -114 - (i - 1) * 34)
+        r:SetPoint("TOPRIGHT", -8, -114 - (i - 1) * 34)
         r:SetHeight(31)
 
         local bg = r:CreateTexture(nil, "BACKGROUND")
@@ -1589,7 +1694,9 @@ function FP:RefreshLFGEmbedPanel()
         end
         if pass then tbl_insert(filteredHostsScratch, h) end
     end
-    SortHostsList(filteredHostsScratch, self.uiState.sortMode)
+    local sCfg = self:GetSettings()
+    SortHostsList(filteredHostsScratch, sCfg.sortKey, sCfg.sortAsc)
+    self:RefreshSortHeaderLabels()
 
     local total = #filteredHostsScratch
     local maxOff = math_max(0, total - LFG_EMBED_ROWS)
@@ -1608,7 +1715,7 @@ function FP:RefreshLFGEmbedPanel()
             row.line1:SetText(str_format("%s%s|r | %s | %s", destClr, tostring(h.innName or h.innID or "Inn"), self:FormatFeeLabel(h.feeMode, h.feeCopper), rTxt))
             local roleTag = isPortal and "|cffc084fc[Portal]|r" or ((h.role == "ARCANE") and "|cff3fc7eb[Arcane]|r" or "|cfff5a623[Friend]|r")
             local autoTag = h.autoAccept and " |cff4cff88[Auto]|r" or ""
-            row.line2:SetText(ColorByClass(h.name, h.classFile) .. " " .. roleTag .. autoTag)
+            row.line2:SetText(ColorByClass(self:GetDisplayName(h), h.classFile) .. " " .. roleTag .. autoTag)
             if h.isSelf then
                 row.reqBtn:SetText("You")
                 row.reqBtn:Disable()
@@ -1958,6 +2065,14 @@ SlashCmdList["FOREVERPORT"] = function(msg)
         FP:RefreshHostBeaconPill()
         FP:RefreshMainUI()
         FP:Print("On-Screen Host Beacon Pill: " .. (s.showHostBeacon and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
+    elseif cmd == "fullname" or cmd == "2ndname" then
+        local s = FP:GetSettings()
+        s.showSecondName = not (s.showSecondName == true)
+        if FP.hostingActive then FP:SendHostBeacon() end
+        if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
+        FP:RefreshMainUI()
+        FP:RefreshLFGEmbedPanel()
+        FP:Print("Show Full / 2nd Name: " .. (s.showSecondName and "|cff4cff88ON|r" or "|cff9bb3ccOFF (Single Name Only)|r"))
     elseif cmd == "theme" then
         local s = FP:GetSettings()
         s.theme = (s.theme == "wow") and "navy" or "wow"

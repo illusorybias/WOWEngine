@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.1.01"
+FP.VERSION = "1.0.1.02"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -138,22 +138,65 @@ local function SplitPipe(msg)
     return splitBuf, count
 end
 
+-- ERR-070: Parse raw name into (baseName, secondName, fullName, canonicalKey, wireName)
+-- Always deduplicates by single lowercase baseName while tracking second/full name internally!
+function FP:ParseNameParts(rawName)
+    if type(rawName) ~= "string" or rawName == "" then
+        return "", "", "", "", ""
+    end
+    local wire = str_gsub(rawName, "^%s+", "")
+    wire = str_gsub(wire, "%s+$", "")
+    local noRealm = str_match(wire, "^([^%-]+)") or wire
+    noRealm = str_gsub(noRealm, "%s+$", "")
+    local baseName = str_match(noRealm, "^([^%s]+)") or noRealm
+    local secondName = str_match(noRealm, "^[^%s]+%s+(.+)$") or ""
+    secondName = str_gsub(secondName, "%s+$", "")
+    local fullName = (secondName ~= "") and (baseName .. " " .. secondName) or baseName
+    local canonicalKey = str_lower(baseName)
+    return baseName, secondName, fullName, canonicalKey, wire
+end
+
 function FP:NormalizeName(name)
-    if type(name) ~= "string" or name == "" then return "" end
-    local trimmed = str_gsub(name, "^%s+", "")
-    trimmed = str_gsub(trimmed, "%s+$", "")
-    -- ERR-067: Strip realm suffix separated by '-' OR space (e.g. "Illusorybias-Lockherbmine" / "Illusorybias Lockherbmine")
-    local short = str_match(trimmed, "^([^%-%s]+)") or trimmed
-    return short
+    local baseName = self:ParseNameParts(name)
+    return baseName
 end
 
 function FP:NormalizeKey(name)
-    return str_lower(self:NormalizeName(name))
+    local _, _, _, canonicalKey = self:ParseNameParts(name)
+    return canonicalKey
 end
 
 function FP:IsSelfName(name)
     local k = self:NormalizeKey(name)
     return k ~= "" and k == str_lower(self:GetPlayerName())
+end
+
+function FP:GetSelfNameParts()
+    local raw = (UnitName and UnitName("player")) or "Player"
+    local baseName, secondName, fullName = self:ParseNameParts(raw)
+    if secondName == "" and type(self._selfSecondName) == "string" and self._selfSecondName ~= "" then
+        secondName = self._selfSecondName
+        fullName = baseName .. " " .. secondName
+    end
+    return baseName, secondName, fullName
+end
+
+-- User preference controls whether second/full name is displayed (default: single baseName only!)
+function FP:GetDisplayName(entry)
+    if type(entry) ~= "table" then
+        return self:NormalizeName(tostring(entry or ""))
+    end
+    local base = (type(entry.baseName) == "string" and entry.baseName ~= "")
+        and entry.baseName
+        or self:NormalizeName(entry.name or "")
+    local s = self:GetSettings()
+    if s.showSecondName == true and (entry.allowSecondName == true or entry.isSelf == true) then
+        local fn = entry.fullName
+        if type(fn) == "string" and fn ~= "" and fn ~= base then
+            return fn
+        end
+    end
+    return base
 end
 
 function FP:GetPlayerName()
@@ -344,6 +387,11 @@ function FP:GetDB()
     if settings.autoThankLeave == nil then settings.autoThankLeave = true end
     if settings.showGroupFinderTab == nil then settings.showGroupFinderTab = true end
     if settings.showHostBeacon == nil then settings.showHostBeacon = true end
+    if settings.showSecondName == nil then settings.showSecondName = false end
+    if settings.sortKey ~= "INN" and settings.sortKey ~= "HOST" and settings.sortKey ~= "ROLE" and settings.sortKey ~= "FEE" and settings.sortKey ~= "RATING" then
+        settings.sortKey = "FEE"
+    end
+    if settings.sortAsc == nil then settings.sortAsc = true end
     if type(settings.beaconPos) ~= "table" then
         settings.beaconPos = { point = "TOP", x = 0, y = -96 }
     else
@@ -902,8 +950,10 @@ function FP:SendHostBeacon()
     local p = db.personal
     local inn = self.currentInn
     local autoAcc = s.autoAcceptInInn and "1" or "0"
+    local allowSec = s.showSecondName and "1" or "0"
+    local selfBase, selfSec, selfFull = self:GetSelfNameParts()
     local payload = str_format(
-        "H|%s|%s|%s|%d|%s|%d|%d|%d|%s|%s",
+        "H|%s|%s|%s|%d|%s|%d|%d|%d|%s|%s|%s",
         tostring(inn.id),
         tostring(s.role or "FRIEND"),
         tostring(s.feeMode or "FREE"),
@@ -913,11 +963,17 @@ function FP:SendHostBeacon()
         math_floor(tonumber(p.starCountHost) or 0),
         math_floor(tonumber(p.portsHosted) or 0),
         self:GetPlayerClassFile(),
-        self.VERSION
+        self.VERSION,
+        allowSec
     )
-    -- Also keep our own listing fresh in liveHosts so user sees their live card
-    self:UpsertLiveHost(self:GetPlayerName(), {
-        name = self:GetPlayerName(),
+    -- Also keep our own listing fresh in liveHosts under single canonical key
+    self:UpsertLiveHost(selfFull, {
+        name = selfBase,
+        baseName = selfBase,
+        secondName = selfSec,
+        fullName = selfFull,
+        wireName = selfBase,
+        allowSecondName = (s.showSecondName == true),
         innID = inn.id,
         innName = Inns and Inns:FormatInnLabel(inn) or inn.name,
         role = s.role or "FRIEND",
@@ -1032,8 +1088,10 @@ function FP:SendPortalSellerBeacon()
     local cleanZone = str_gsub(tostring(zoneLabel or "Azeroth"), "|", "-")
     if #cleanZone > 36 then cleanZone = str_sub(cleanZone, 1, 36) end
 
+    local allowSec = s.showSecondName and "1" or "0"
+    local selfBase, selfSec, selfFull = self:GetSelfNameParts()
     local payload = str_format(
-        "P|%d|%d|%d|%d|%s|%s|%d|%s|%d|%d|%d|%d",
+        "P|%d|%d|%d|%d|%s|%s|%d|%s|%d|%d|%d|%d|%s",
         mask, mapID, x100, y100, cleanZone,
         tostring(s.portalFeeMode or "TIP"),
         math_floor(tonumber(s.portalFeeCopper) or 0),
@@ -1041,13 +1099,19 @@ function FP:SendPortalSellerBeacon()
         math_floor(tonumber(p.starSumHost) or 0),
         math_floor(tonumber(p.starCountHost) or 0),
         math_floor(tonumber(p.portalsSold) or 0),
-        math_floor(tonumber(self:GetRuneOfPortalsCount()) or 0)
+        math_floor(tonumber(self:GetRuneOfPortalsCount()) or 0),
+        allowSec
     )
-    local selfKey = "portal:" .. self:NormalizeKey(self:GetPlayerName())
+    local selfKey = "portal:" .. str_lower(selfBase)
     self.liveHosts[selfKey] = {
         listingKey = selfKey,
         listingType = "PORTAL",
-        name = self:GetPlayerName(),
+        name = selfBase,
+        baseName = selfBase,
+        secondName = selfSec,
+        fullName = selfFull,
+        wireName = selfBase,
+        allowSecondName = (s.showSecondName == true),
         portalMask = mask,
         portalCities = self:FormatPortalMask(mask),
         innID = "portal_" .. tostring(mapID),
@@ -1217,25 +1281,60 @@ end
 -- ============================================================================
 
 function FP:UpsertLiveHost(hostName, entry)
-    local key = self:NormalizeKey(hostName)
-    if key == "" then return end
-    if self:IsPrivatelyIgnored(hostName) then
-        self.liveHosts[key] = nil
+    local baseName, secondName, fullName, canonicalKey, wireName = self:ParseNameParts(hostName)
+    if canonicalKey == "" then return end
+    if self:IsPrivatelyIgnored(baseName) then
+        self.liveHosts[canonicalKey] = nil
         return
     end
+    local prev = self.liveHosts[canonicalKey]
+    if secondName == "" and prev and type(prev.secondName) == "string" and prev.secondName ~= "" then
+        secondName = prev.secondName
+        fullName = baseName .. " " .. secondName
+    end
+    entry.name = baseName
+    entry.baseName = baseName
+    entry.secondName = secondName
+    entry.fullName = fullName
+    entry.wireName = (wireName ~= "" and wireName) or (prev and prev.wireName) or baseName
+    entry.isSelf = self:IsSelfName(baseName)
+    if entry.isSelf and secondName ~= "" then
+        self._selfSecondName = secondName
+    end
     entry.lastSeen = entry.lastSeen or GetTime()
-    self.liveHosts[key] = entry
+    self.liveHosts[canonicalKey] = entry
     self:NotifyUI("HOSTS_UPDATED")
 end
 
 function FP:PruneStaleHosts()
     local now = GetTime()
     local pruned = false
+    local toRemove = {}
     for key, h in pairs(self.liveHosts) do
+        local isPortal = (h.listingType == "PORTAL" or str_sub(key, 1, 7) == "portal:")
+        local baseName, secondName, fullName, canon = self:ParseNameParts(h.fullName or h.name or key)
+        local expectedKey = isPortal and ("portal:" .. canon) or canon
         if (not h.isSelf) and (now - (h.lastSeen or 0) > self.HOST_STALE_SECS) then
-            self.liveHosts[key] = nil
+            tbl_insert(toRemove, key)
+            pruned = true
+        elseif key ~= expectedKey then
+            -- Purge any legacy/duplicate non-canonical key cleanly!
+            tbl_insert(toRemove, key)
+            if not self.liveHosts[expectedKey] then
+                h.name = baseName
+                h.baseName = baseName
+                if secondName ~= "" then
+                    h.secondName = secondName
+                    h.fullName = fullName
+                end
+                h.isSelf = self:IsSelfName(baseName)
+                self.liveHosts[expectedKey] = h
+            end
             pruned = true
         end
+    end
+    for i = 1, #toRemove do
+        self.liveHosts[toRemove[i]] = nil
     end
     if pruned then
         self:NotifyUI("HOSTS_UPDATED")
@@ -1633,13 +1732,31 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
     local op = parts[1]
 
     if op == "H" then
-        -- Host Beacon: H|innID|role|feeMode|feeCopper|autoAccept|starSum|starCount|portsHosted|classFile|ver
-        if self:IsSelfName(senderShort) then return end
+        -- Host Beacon: H|innID|role|feeMode|feeCopper|autoAccept|starSum|starCount|portsHosted|classFile|ver|allowSecondName
+        local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(sender)
+        if self:IsSelfName(baseN) then
+            -- Capture our own second/full name internally without EVER inserting a duplicate row!
+            if secN ~= "" then
+                self._selfSecondName = secN
+                local selfRec = self.liveHosts[canonK]
+                if selfRec then
+                    selfRec.secondName = secN
+                    selfRec.fullName = fullN
+                    self:NotifyUI("HOSTS_UPDATED")
+                end
+            end
+            return
+        end
         local innID = parts[2] or ""
         local inn = Inns and Inns:GetInnByID(innID)
         local innName = inn and Inns:FormatInnLabel(inn) or innID
-        self:UpsertLiveHost(senderShort, {
-            name = senderShort,
+        self:UpsertLiveHost(sender, {
+            name = baseN,
+            baseName = baseN,
+            secondName = secN,
+            fullName = fullN,
+            wireName = wireN,
+            allowSecondName = (parts[12] == "1"),
             innID = innID,
             innName = innName,
             role = (parts[3] == "ARCANE" or parts[3] == "FRIEND") and parts[3] or "FRIEND",
@@ -1655,16 +1772,33 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
             lastSeen = GetTime(),
         })
     elseif op == "P" then
-        -- Mage Portal Seller Beacon: P|mask|mapID|x100|y100|zone|feeMode|feeCopper|autoAccept|starSum|starCount|portalsSold|runes
-        if self:IsSelfName(senderShort) then return end
-        if self:IsPrivatelyIgnored(senderShort) then return end
+        -- Mage Portal Seller Beacon: P|mask|mapID|x100|y100|zone|feeMode|feeCopper|autoAccept|starSum|starCount|portalsSold|runes|allowSecondName
+        local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(sender)
+        if self:IsSelfName(baseN) then
+            if secN ~= "" then
+                self._selfSecondName = secN
+                local selfPRec = self.liveHosts["portal:" .. canonK]
+                if selfPRec then
+                    selfPRec.secondName = secN
+                    selfPRec.fullName = fullN
+                    self:NotifyUI("HOSTS_UPDATED")
+                end
+            end
+            return
+        end
+        if self:IsPrivatelyIgnored(baseN) then return end
         local mask = math_floor(tonumber(parts[2]) or 0)
         if mask <= 0 then return end
-        local pKey = "portal:" .. str_lower(senderShort)
+        local pKey = "portal:" .. canonK
         self.liveHosts[pKey] = {
             listingKey = pKey,
             listingType = "PORTAL",
-            name = senderShort,
+            name = baseN,
+            baseName = baseN,
+            secondName = secN,
+            fullName = fullN,
+            wireName = wireN,
+            allowSecondName = (parts[14] == "1"),
             portalMask = mask,
             portalCities = self:FormatPortalMask(mask),
             innID = "portal_" .. tostring(parts[3] or "0"),
