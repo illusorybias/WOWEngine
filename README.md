@@ -8,7 +8,7 @@
 
 Unified Horde & Alliance World of Warcraft addon built **exclusively for World of Warcraft: Forever (`1.60.1` / `Interface 16001`)**, **100% Free Forever (MIT)**, and **100% Blizzard TOS-compliant** (visual guidance and manual clicks only; zero automated `SendMail()`, `BuyMerchantItem()`, or talent-spending calls, zero runtime HTTP, and strictly native slash commands).
 
-- **CurseForge Listing:** [curseforge.com/wow/addons/wowengine](https://www.curseforge.com/wow/addons/wowengine) (`Project ID 1834847`, current Full Stable `v1.61.19.06`)
+- **CurseForge Listing:** [curseforge.com/wow/addons/wowengine](https://www.curseforge.com/wow/addons/wowengine) (`Project ID 1834847`, current Full Stable `v1.61.19.07`)
 - **Standalone Campfire Companion:** [Snuggies on CurseForge](https://www.curseforge.com/wow/addons/snuggies) (`Project ID 1854001`, `v1.0.15.03` — zero-conflict `_G.WOWEngineModules["Snuggies"]` + `_G.SnuggiesLoaded` bridge, hardware-secure Host Purple Diamond `{rt3}` `/tm` macrotext, zero-lag `O(1)` loot fast-path & bundled `SleepingBagTracker.lua` w/ Secret-Path Breadcrumbs)
 - **Standalone Wave Planner Companion:** [ForeverWaves on CurseForge](https://www.curseforge.com/wow/addons/foreverwaves) (`Project ID 1870035`, `v1.0.4` — zero-conflict `_G.WOWEngineModules["ForeverWaves"]` bridge & shared `IllusoryBiasHub`)
 - **Standalone Inn & Portal Network Companion:** [ForeverPort on CurseForge](https://www.curseforge.com/wow/addons/foreverport) (`Project ID 1874018`, `v1.0.4.02` — embedded as `WOWEngine_ForeverPort` child sub-addon with Classic Mage **Portal Sellers**, `Scroll of Liminal Passage` `213548` Inn-to-Inn network, zero-overlap Group Finder tab + LFG embed, Host Beacon Pill & Top-100 Leaderboards)

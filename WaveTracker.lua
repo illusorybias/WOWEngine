@@ -468,8 +468,8 @@ local PROF_TIER_GROUP = {
     Herbalism = "gathering",
     Mining    = "gathering",
     Skinning  = "gathering",
+    Fishing   = "fishing",
     Cooking   = "secondary",
-    Fishing   = "secondary",
     ["First Aid"] = "secondary",
 }
 
@@ -486,10 +486,16 @@ local TIER_META_BY_GROUP = {
         Expert     = { minSkill = 125, maxSkill = 225, reqLevel = 10, rangeText = "Skill 125-225 | Req Lv 10" },
         Artisan    = { minSkill = 200, maxSkill = 300, reqLevel = 25, rangeText = "Skill 200-300 | Req Lv 25" },
     },
+    fishing = {
+        Apprentice = { minSkill = 1,   maxSkill = 75,  reqLevel = 5,  rangeText = "Skill 1-75 | Req Lv 5" },
+        Journeyman = { minSkill = 50,  maxSkill = 150, reqLevel = 10, rangeText = "Skill 50-150 | Req Lv 10" },
+        Expert     = { minSkill = 125, maxSkill = 225, reqLevel = 20, rangeText = "Skill 125-225 | Book / Req Lv 20" },
+        Artisan    = { minSkill = 225, maxSkill = 300, reqLevel = 35, rangeText = "Skill 225-300 | Quest / Req Lv 35" },
+    },
     secondary = {
         Apprentice = { minSkill = 1,   maxSkill = 75,  reqLevel = 1,  rangeText = "Skill 1-75 | Req Lv 1" },
         Journeyman = { minSkill = 50,  maxSkill = 150, reqLevel = 1,  rangeText = "Skill 50-150 | Req Lv 1" },
-        Expert     = { minSkill = 125, maxSkill = 225, reqLevel = 20, rangeText = "Skill 125-225 | Book / Req Lv 20" },
+        Expert     = { minSkill = 125, maxSkill = 225, reqLevel = 1,  rangeText = "Skill 125-225 | Book / Req Lv 1" },
         Artisan    = { minSkill = 225, maxSkill = 300, reqLevel = 35, rangeText = "Skill 225-300 | Quest / Req Lv 35" },
     },
 }
@@ -669,27 +675,44 @@ WT.FOREVER_HUB_PINS = {
     { faction = "Alliance", profession = "Merchant's Favor", tier = "Forever Hub", npc = "Nina Surefire",         zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority",             x = 10.8, y = 72.5 },
 }
 
--- WoW: Forever (1.60.1 / Interface 16001) Custom-Zone Neutral Profession Trainers (ERR-063)
--- Kept separate from capital progression WT.TRAINER_PINS so city progression-gate waypoints stay untouched
--- while proximity/minimap/World Map alerts fire cleanly on Zephras Isle (uiMapID 2521) & Riverglades (uiMapID 2548).
+-- WoW: Forever (1.60.1 / Interface 16001) Custom-Zone Neutral & Zone-Specific Profession Trainers (ERR-063 / ERR-082)
+-- All npcIDs, coordinates, and tiers verified from live WoW: Forever 1.60.1.71139 client captures.
 WT.FOREVER_ZONE_TRAINERS = {
-    -- Zephras Isle — Shen'dar Village (uiMapID 2521, Neutral / Both Factions; unverified npcIDs strictly nil)
-    { faction = "Neutral", profession = "Alchemy",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Nyassa Swiftdraught",  npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.7, y = 43.4 },
-    { faction = "Neutral", profession = "Blacksmithing",  tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Aedi Thriceforged",    npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.9, y = 44.4 },
-    { faction = "Neutral", profession = "Enchanting",     tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Nasalanna Windsinger", npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.3, y = 43.2 },
-    { faction = "Neutral", profession = "Leatherworking", tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Indari Sunseam",       npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.7, y = 44.5 },
-    { faction = "Neutral", profession = "Tailoring",      tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Taleen Shimmerthread", npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.9, y = 44.2 },
-    { faction = "Neutral", profession = "Cooking",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Zerril Softbreeze",    npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.9, y = 43.8 },
-    { faction = "Neutral", profession = "First Aid",      tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Naleeia Tattermend",   npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.2, y = 44.0 },
-    { faction = "Neutral", profession = "Fishing",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Fenn Fairweather",     npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.5, y = 44.8 },
-    { faction = "Neutral", profession = "Mining",         tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Messana Crestwind",    npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.8, y = 44.3 },
-    { faction = "Neutral", profession = "Skinning",       tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Mendalass Tattermend", npcID = nil,    zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.6, y = 44.5 },
-    -- Riverglades (uiMapID 2548, Neutral / Both Factions; npcIDs & coords verified from live Forever client captures)
-    { faction = "Neutral", profession = "Mining",         tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Grungle",              npcID = 255891, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 77.7, y = 51.9 },
+    -- Zephras Isle — Shen'dar Village (uiMapID 2521, Neutral / Both Factions)
+    { faction = "Neutral", profession = "Alchemy",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Nyassa Swiftdraught",  npcID = 257019, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.7, y = 43.5 },
+    { faction = "Neutral", profession = "Blacksmithing",  tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Aedi Thriceforged",    npcID = 251913, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.9, y = 44.3 },
+    { faction = "Neutral", profession = "Enchanting",     tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Nasalanna Windsinger", npcID = 257020, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.2, y = 43.3 },
+    { faction = "Neutral", profession = "Engineering",    tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Strange Hermit",       npcID = 251684, zone = "Zephras Isle", subzone = "Zephras Isle",     mapID = 2521, x = 54.0, y = 39.0 },
+    { faction = "Neutral", profession = "Herbalism",      tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Halassa Fernbreeze",   npcID = 257021, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.0, y = 43.5 },
+    { faction = "Neutral", profession = "Herbalism",      tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Halassa Fernbreeze",   npcID = 257021, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.0, y = 43.5 },
+    { faction = "Neutral", profession = "Herbalism",      tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Halassa Fernbreeze",   npcID = 257021, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.0, y = 43.5 },
+    { faction = "Neutral", profession = "Herbalism",      tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Halassa Fernbreeze",   npcID = 257021, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.0, y = 43.5 },
+    { faction = "Neutral", profession = "Leatherworking", tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Indari Sunseam",       npcID = 251993, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.7, y = 44.5 },
+    { faction = "Neutral", profession = "Tailoring",      tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Taleen Shimmerthread", npcID = 251991, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.8, y = 44.3 },
+    { faction = "Neutral", profession = "Tailoring",      tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Taleen Shimmerthread", npcID = 251991, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.8, y = 44.3 },
+    { faction = "Neutral", profession = "Cooking",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Zerril Softbreeze",    npcID = 251905, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.9, y = 43.9 },
+    { faction = "Neutral", profession = "Cooking",        tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Zerril Softbreeze",    npcID = 251905, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.9, y = 43.9 },
+    { faction = "Neutral", profession = "First Aid",      tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Naleeia Tattermend",   npcID = 257018, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.1, y = 46.3 },
+    { faction = "Neutral", profession = "First Aid",      tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Naleeia Tattermend",   npcID = 257018, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.1, y = 46.3 },
+    { faction = "Neutral", profession = "Fishing",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Fenn Fairweather",     npcID = 251992, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 45.0, y = 48.4 },
+    { faction = "Neutral", profession = "Fishing",        tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Fenn Fairweather",     npcID = 251992, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 45.0, y = 48.4 },
+    { faction = "Neutral", profession = "Mining",         tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Messana Crestwind",    npcID = 257022, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.8, y = 44.5 },
+    { faction = "Neutral", profession = "Mining",         tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Messana Crestwind",    npcID = 257022, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.8, y = 44.5 },
+    { faction = "Neutral", profession = "Mining",         tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Messana Crestwind",    npcID = 257022, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.8, y = 44.5 },
+    { faction = "Neutral", profession = "Mining",         tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Messana Crestwind",    npcID = 257022, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 44.8, y = 44.5 },
+    { faction = "Neutral", profession = "Skinning",       tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Mendalass Tattermend", npcID = 257024, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.3, y = 43.4 },
+    { faction = "Neutral", profession = "Skinning",       tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Mendalass Tattermend", npcID = 257024, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.3, y = 43.4 },
+    { faction = "Neutral", profession = "Skinning",       tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Mendalass Tattermend", npcID = 257024, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.3, y = 43.4 },
+    { faction = "Neutral", profession = "Skinning",       tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Mendalass Tattermend", npcID = 257024, zone = "Zephras Isle", subzone = "Shen'dar Village", mapID = 2521, x = 43.3, y = 43.4 },
+    -- Riverglades (uiMapID 2548; npcIDs, factions & coords verified from live Forever 1.60.1.71139 client captures)
+    { faction = "Neutral", profession = "Mining",         tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Grungle",              npcID = 255891, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 77.8, y = 52.0 },
+    { faction = "Neutral", profession = "Mining",         tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Grungle",              npcID = 255891, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 77.8, y = 52.0 },
+    { faction = "Neutral", profession = "Mining",         tier = "Expert",     minSkill = 125, maxSkill = 225, npc = "Grungle",              npcID = 255891, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 77.8, y = 52.0 },
+    { faction = "Neutral", profession = "Mining",         tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Grungle",              npcID = 255891, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 77.8, y = 52.0 },
     { faction = "Neutral", profession = "Fishing",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Krix",                 npcID = 260558, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 79.3, y = 54.7 },
     { faction = "Neutral", profession = "Fishing",        tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Krix",                 npcID = 260558, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 79.3, y = 54.7 },
-    { faction = "Neutral", profession = "Cooking",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Gorg",                 npcID = 256655, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 58.6, y = 44.7 },
-    { faction = "Neutral", profession = "Cooking",        tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Gorg",                 npcID = 256655, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 58.6, y = 44.7 },
+    { faction = "Horde",   profession = "Cooking",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Gorg",                 npcID = 256655, zone = "Riverglades",  subzone = "Rog'mar",          mapID = 2548, x = 58.7, y = 44.7 },
+    { faction = "Horde",   profession = "Cooking",        tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Gorg",                 npcID = 256655, zone = "Riverglades",  subzone = "Rog'mar",          mapID = 2548, x = 58.7, y = 44.7 },
     { faction = "Neutral", profession = "Engineering",    tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Melbin Powderfuse",    npcID = 260562, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 77.8, y = 50.9 },
     -- Arathi Highlands — Hammerfall (ERR-076: Slagg is a Horde trainer-specific Cooking recipe NPC teaching Barbecued Buzzard Wing 4094 only)
     { faction = "Horde",   profession = "Cooking",        tier = "Expert",     minSkill = 175, maxSkill = 225, npc = "Slagg",                npcID = 2818,   zone = "Arathi Highlands", subzone = "Hammerfall", mapID = 1417, x = 74.0, y = 33.8, trainerExclusiveOnly = true },
@@ -767,6 +790,8 @@ local function GetPlayerMapPositionSafe()
 end
 
 -- Reusable 100% nil-safe map waypoint helper (shared by Trainer Pin Selector & Vendor Recipe Alert)
+-- ERR-082: Always draws a dedicated WOWEngine WorldMap + Minimap active waypoint pin even on custom Forever zones (2521/2548)
+-- or when WorldMap/Minimap pin toggles are OFF, verifies C_Map.HasUserWaypoint, and flags cross-zone pins cleanly!
 function WT:PlaceMapPin(mapID, x, y, zoneName, label, chatPrefix)
     if not mapID and zoneName then
         mapID = ResolveTrainerMapID(zoneName)
@@ -776,6 +801,7 @@ function WT:PlaceMapPin(mapID, x, y, zoneName, label, chatPrefix)
     local pinTitle = label or zoneName or "WOWEngine Pin"
     local pinnedNative = false
     local pinnedTomTom = false
+    local pinnedOverlay = false
 
     -- 1. Native Blizzard Map Waypoint (C_Map.SetUserWaypoint + C_SuperTrack.SetSuperTrackedUserWaypoint)
     if mapID and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
@@ -792,6 +818,10 @@ function WT:PlaceMapPin(mapID, x, y, zoneName, label, chatPrefix)
                 local pt = UiMapPoint.CreateFromCoordinates(mapID, coordX / 100, coordY / 100)
                 if not pt then return false end
                 C_Map.SetUserWaypoint(pt)
+                if C_Map.HasUserWaypoint then
+                    local okH, hasW = pcall(C_Map.HasUserWaypoint)
+                    if okH and hasW == false then return false end
+                end
                 if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
                     C_SuperTrack.SetSuperTrackedUserWaypoint(true)
                 end
@@ -801,7 +831,7 @@ function WT:PlaceMapPin(mapID, x, y, zoneName, label, chatPrefix)
         end
     end
 
-    -- 2. TomTom fallback (when native waypoint isn't available or TomTom is installed)
+    -- 2. TomTom fallback / dual-pin (when native waypoint isn't available or TomTom is installed)
     if (not pinnedNative) or (_G.TomTom ~= nil) then
         local TT = _G.TomTom
         if TT and type(TT.AddWaypoint) == "function" and mapID then
@@ -825,21 +855,45 @@ function WT:PlaceMapPin(mapID, x, y, zoneName, label, chatPrefix)
         end
     end
 
-    if pinnedNative or pinnedTomTom then
-        local via = pinnedNative and (pinnedTomTom and "Map Pin + TomTom" or "Map Pin") or "TomTom"
-        NS:Print(string.format("|cff00ff00Placed %s:|r %s (%s, %.1f, %.1f)",
-            via, chatPrefix or pinTitle, zoneName or "Current Zone", coordX, coordY))
+    -- 3. Dedicated WOWEngine WorldMap + Minimap Active Waypoint Pin (works on ALL custom Forever maps 2521/2548!)
+    if mapID and NS and NS.MapPins and type(NS.MapPins.SetActiveWaypointPin) == "function" then
+        local okO, didO = pcall(NS.MapPins.SetActiveWaypointPin, NS.MapPins, mapID, coordX, coordY, zoneName, pinTitle)
+        if okO and didO then pinnedOverlay = true end
+    end
+
+    -- If WorldMapFrame is currently open on another map, focus it straight onto the pinned zone so the pin is visible immediately
+    if mapID and WorldMapFrame and WorldMapFrame.IsShown and WorldMapFrame:IsShown() and type(WorldMapFrame.SetMapID) == "function" then
+        local okCur, curMap = pcall(WorldMapFrame.GetMapID, WorldMapFrame)
+        if okCur and curMap ~= mapID then
+            pcall(WorldMapFrame.SetMapID, WorldMapFrame, mapID)
+        end
+    end
+
+    local pMapID = GetPlayerMapPositionSafe()
+    local crossZoneNote = ""
+    if pMapID and mapID and pMapID ~= mapID then
+        crossZoneNote = string.format(" |cffffd100[Different Zone — Open World Map to %s to view pin]|r", tostring(zoneName or "Target Zone"))
+    end
+
+    if pinnedNative or pinnedTomTom or pinnedOverlay then
+        local viaParts = {}
+        if pinnedNative then table.insert(viaParts, "Map Pin") end
+        if pinnedTomTom then table.insert(viaParts, "TomTom") end
+        if (not pinnedNative) and pinnedOverlay then table.insert(viaParts, "WOWEngine Map Pin") end
+        local via = table.concat(viaParts, " + ")
+        NS:Print(string.format("|cff00ff00Placed %s:|r %s (%s, %.1f, %.1f)%s",
+            via, chatPrefix or pinTitle, zoneName or "Current Zone", coordX, coordY, crossZoneNote))
         return true
     end
 
-    NS:Print(string.format("|cffffd100Waypoint Coordinates:|r %s (%s, %.1f, %.1f) (Native waypoints & TomTom unavailable on this client)",
-        chatPrefix or pinTitle, zoneName or "Current Zone", coordX, coordY))
+    NS:Print(string.format("|cffffd100Waypoint Coordinates:|r %s (%s, %.1f, %.1f)%s",
+        chatPrefix or pinTitle, zoneName or "Current Zone", coordX, coordY, crossZoneNote))
     return false
 end
 
 function WT:PlaceTrainerMapPin(entry)
     if not entry then return false end
-    local mapID = ResolveTrainerMapID(entry.zone)
+    local mapID = tonumber(entry.mapID) or ResolveTrainerMapID(entry.zone)
     local tierDisplay = FormatTierWithRange(entry.tier, entry.profession)
     local label = string.format("%s — %s %s (%s)", entry.npc or "Trainer", tierDisplay, entry.profession or "", entry.subzone or entry.zone or "")
     local chatPrefix = string.format("%s%s|r |cffffd100%s|r — %s",
@@ -877,6 +931,7 @@ function WT:BuildTrainerPinList(query)
     end
 
     local pMapID, px, py = GetPlayerMapPositionSafe()
+    local playerLv = GetPlayerLevelSafe()
     local results = {}
 
     for pName in pairs(wantedProfs) do
@@ -895,12 +950,14 @@ function WT:BuildTrainerPinList(query)
                 local meta = GetTierMetaForProf(pName, t.tier)
                 local minSk = (meta and meta.minSkill) or t.minSkill or 0
                 local maxSk = (meta and meta.maxSkill) or t.maxSkill or 300
-                local tierMatches = (skillRank >= (minSk == 1 and 0 or minSk) and skillRank < maxSk)
+                local reqLv = (meta and meta.reqLevel) or 1
+                local tierMatches = (skillRank >= (minSk == 1 and 0 or minSk) and skillRank < maxSk and playerLv >= reqLv)
                 table.insert(results, {
                     profession = pName,
                     tier = t.tier,
                     minSkill = minSk,
                     maxSkill = maxSk,
+                    reqLevel = reqLv,
                     npc = t.npc,
                     zone = t.zone,
                     subzone = t.subzone,
@@ -916,7 +973,7 @@ function WT:BuildTrainerPinList(query)
         end
     end
 
-    -- Include WoW: Forever custom-zone trainers when viewing "all", matching query, or standing in that zone (ERR-063)
+    -- Include WoW: Forever custom-zone trainers when viewing "all", matching query, or standing in that zone (ERR-063 / ERR-082)
     if type(WT.FOREVER_ZONE_TRAINERS) == "table" then
         for _, zt in ipairs(WT.FOREVER_ZONE_TRAINERS) do
             if type(zt) == "table" and (zt.faction == "Neutral" or zt.faction == faction) then
@@ -943,12 +1000,14 @@ function WT:BuildTrainerPinList(query)
                     local meta = GetTierMetaForProf(zt.profession, zt.tier)
                     local minSk = (meta and meta.minSkill) or zt.minSkill or 0
                     local maxSk = (meta and meta.maxSkill) or zt.maxSkill or 300
-                    local tierMatches = (skillRank >= (minSk == 1 and 0 or minSk) and skillRank < maxSk)
+                    local reqLv = (meta and meta.reqLevel) or 1
+                    local tierMatches = (skillRank >= (minSk == 1 and 0 or minSk) and skillRank < maxSk and playerLv >= reqLv)
                     table.insert(results, {
                         profession = zt.profession,
                         tier = zt.tier,
                         minSkill = minSk,
                         maxSkill = maxSk,
+                        reqLevel = reqLv,
                         npc = zt.npc,
                         zone = zt.zone,
                         subzone = zt.subzone,
@@ -3585,7 +3644,7 @@ WT.profGateCheckQueued = false
 WT.profGatePendingPostCombat = false
 WT.profGateLastLevelUp = nil
 
--- Verified WoW: Forever (1.60.1 / Interface 16001) profession tier unlock thresholds
+-- Verified WoW: Forever (1.60.1.71139 / Interface 16001) profession tier unlock thresholds (ERR-082)
 -- Handles standard caps (75/150/225) and +15 racial caps (90/165/240 for Tauren Herb / Gnome Eng).
 local PROF_GATE_RULES = {
     crafting = {
@@ -3597,6 +3656,11 @@ local PROF_GATE_RULES = {
         { maxCapUpper = 90,  baseCap = 75,  nextTier = "Journeyman", nextCap = 150, minSkill = 50,  reqLevel = 1,  method = "Trainer" },
         { maxCapUpper = 165, baseCap = 150, nextTier = "Expert",     nextCap = 225, minSkill = 125, reqLevel = 10, method = "Trainer" },
         { maxCapUpper = 240, baseCap = 225, nextTier = "Artisan",    nextCap = 300, minSkill = 200, reqLevel = 25, method = "Trainer" },
+    },
+    fishing = {
+        { maxCapUpper = 90,  baseCap = 75,  nextTier = "Journeyman", nextCap = 150, minSkill = 50,  reqLevel = 10, method = "Trainer" },
+        { maxCapUpper = 165, baseCap = 150, nextTier = "Expert",     nextCap = 225, minSkill = 125, reqLevel = 20, method = "Book Vendor" },
+        { maxCapUpper = 240, baseCap = 225, nextTier = "Artisan",    nextCap = 300, minSkill = 225, reqLevel = 35, method = "Quest NPC" },
     },
     secondary = {
         { maxCapUpper = 90,  baseCap = 75,  nextTier = "Journeyman", nextCap = 150, minSkill = 50,  reqLevel = 1,  method = "Trainer" },
@@ -3663,13 +3727,31 @@ local function GetNextProfGateRule(profName, curMaxRank)
     return nil
 end
 
+-- ERR-082: Prefer a verified trainer in the player's CURRENT zone (e.g. Fenn Fairweather on Zephras Isle 2521)
+-- before falling back to distant capital / other-zone trainers.
 local function FindVerifiedTrainerForGate(profName, nextTier, faction)
+    local wantTier = string.lower(tostring(nextTier or ""))
+    local pMapID = GetPlayerMapPositionSafe()
+    if pMapID and type(WT.FOREVER_ZONE_TRAINERS) == "table" then
+        for _, zt in ipairs(WT.FOREVER_ZONE_TRAINERS) do
+            if type(zt) == "table"
+                and zt.trainerExclusiveOnly ~= true
+                and zt.profession == profName
+                and string.lower(tostring(zt.tier or "")) == wantTier
+                and (zt.faction == "Neutral" or zt.faction == faction) then
+                local zMapID = tonumber(zt.mapID) or ResolveTrainerMapID(zt.zone)
+                if zMapID and zMapID == pMapID then
+                    return zt
+                end
+            end
+        end
+    end
+
     local catalog = WT.TRAINER_PINS and (WT.TRAINER_PINS[faction] or WT.TRAINER_PINS.Horde)
     local list = catalog and catalog[profName]
     if type(list) ~= "table" or #list == 0 then
         return nil
     end
-    local wantTier = string.lower(tostring(nextTier or ""))
     for _, t in ipairs(list) do
         if type(t) == "table" and string.lower(tostring(t.tier or "")) == wantTier then
             return t
@@ -4000,6 +4082,7 @@ function WT:EnsureProfGateToastFrame()
                 npc = item.npc,
                 zone = item.zone,
                 subzone = item.subzone,
+                mapID = item.mapID,
                 x = item.x,
                 y = item.y,
             })

@@ -1255,13 +1255,22 @@ end
 -- Evaluates known state, bag/bank ownership, required skill level,
 -- and local SavedVariables overrides.
 -- ============================================================
+-- ERR-082: Verified WoW: Forever 1.60.1.71139 tier character-level requirements across all 12 professions
 local function GetRequiredLevelForTier(profName, tierName)
     local isGather = (profName == "Herbalism" or profName == "Mining" or profName == "Skinning")
-    local isSecond = (profName == "Cooking" or profName == "Fishing" or profName == "First Aid")
+    local isFishing = (profName == "Fishing")
+    local isSecond = (profName == "Cooking" or profName == "First Aid")
     if tierName == "Apprentice" then return (isGather or isSecond) and 1 or 5 end
     if tierName == "Journeyman" then return (isGather or isSecond) and 1 or 10 end
-    if tierName == "Expert" then return isGather and 10 or 20 end
-    if tierName == "Artisan" then return isGather and 25 or 35 end
+    if tierName == "Expert" then
+        if isSecond then return 1 end
+        if isGather then return 10 end
+        return 20 -- Crafting + Fishing (Book requires Lv 20 & Skill 125)
+    end
+    if tierName == "Artisan" then
+        if isGather then return 25 end
+        return 35 -- Crafting + Fishing + Cooking + First Aid
+    end
     return 1
 end
 
@@ -1570,6 +1579,7 @@ function MP:AnalyzeTrainerEntry(entry, opts)
     local VALID_TRAINER_CAT = { available = true, unavailable = true, used = true, header = true }
     local singleTrainerProf = InferSingleTrainerProfession(entry)
     local seenAvailNames = {}
+    local resolvedLiveNames = {}
     for _, svc in ipairs(serviceList) do
         if type(svc) == "table" and type(svc.name) == "string" and svc.name ~= "" then
             -- ERR-063: Normalize cached WoW: Forever 1.60.1 rows where GetTrainerServiceInfo returned (name, status, icon)
@@ -1578,6 +1588,14 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                 effStatus = svc.subText
             end
             if effStatus ~= "header" then
+                local lowSvcName = SafeTrimLower(svc.name)
+                -- ERR-082: Record every live-scanned service (available, used, or unavailable) so static PM.TRAINER_RECIPES
+                -- NEVER re-injects a recipe the player just trained ("used") or cannot yet train ("unavailable")!
+                if lowSvcName ~= "" and (effStatus == "used" or effStatus == "unavailable" or effStatus == "available") then
+                    resolvedLiveNames[lowSvcName] = true
+                    local strippedSvc = string.gsub(lowSvcName, "^[a-z]+:%s*", "")
+                    if strippedSvc ~= "" then resolvedLiveNames[strippedSvc] = true end
+                end
                 local svcProf = CanonicalizeProfName(svc.prof) or InferProfessionFromServiceName(svc.name) or singleTrainerProf
                 local svcReq = tonumber(svc.reqSkill)
                 local playerSkillForSvc = svcProf and tonumber(playerProfs[svcProf]) or nil
@@ -1617,9 +1635,8 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                     if locLabel then
                         table.insert(result.ownedBooks, { name = svc.name, locLabel = locLabel, reqSkill = svcReq, prof = svcProf or svc.prof })
                     elseif effStatus == "available" or (effStatus == nil and playerSkillForSvc ~= nil) then
-                        local lowN = SafeTrimLower(svc.name)
-                        if not seenAvailNames[lowN] then
-                            seenAvailNames[lowN] = true
+                        if not seenAvailNames[lowSvcName] then
+                            seenAvailNames[lowSvcName] = true
                             table.insert(result.availableServices, svc)
                         end
                     end
@@ -1628,10 +1645,22 @@ function MP:AnalyzeTrainerEntry(entry, opts)
         end
     end
 
-    -- ERR-063: Also check verified ProfessionMatrices.TRAINER_RECIPES for trainable recipes at this trainer's skill tier
-    -- so walking past a profession trainer (e.g. Shen'dar Village on Zephras Isle) alerts when you have unlearned recipes ready to train!
+    -- ERR-063 / ERR-082: Also check verified ProfessionMatrices.TRAINER_RECIPES for trainable recipes at this trainer's skill tier
+    -- (skip when a live Blizzard Trainer scan at this exact player skill signature confirmed 0 available services!).
+    local liveTrainerVerifiedZero = false
+    if type(charNpcScan) == "table" and charNpcScan.liveAvailableCount == 0 and type(charNpcScan.skillSig) == "string" then
+        local sigParts = {}
+        for pK, pV in pairs(playerProfs) do
+            table.insert(sigParts, tostring(pK) .. "=" .. tostring(tonumber(pV) or 0))
+        end
+        table.sort(sigParts)
+        local curSig = tostring(playerLevel) .. "|" .. table.concat(sigParts, ",")
+        if charNpcScan.skillSig == curSig then
+            liveTrainerVerifiedZero = true
+        end
+    end
     local PM = NS and NS.ProfessionMatrices
-    if type(PM) == "table" and type(PM.TRAINER_RECIPES) == "table" and VRA and type(VRA.GetCharRecipeStatus) == "function" then
+    if (not liveTrainerVerifiedZero) and type(PM) == "table" and type(PM.TRAINER_RECIPES) == "table" and VRA and type(VRA.GetCharRecipeStatus) == "function" then
         local maxSkillByProf = {}
         if type(entry.tiers) == "table" then
             for _, t in ipairs(entry.tiers) do
@@ -1668,7 +1697,9 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                 end
                 if not evBlocked and exclusiveMatch and trainerCap and curSk and curSk >= reqSk and reqSk <= trainerCap then
                     local lowN = SafeTrimLower(rec.name)
-                    if not seenAvailNames[lowN] then
+                    local strippedN = string.gsub(lowN, "^[a-z]+:%s*", "")
+                    local liveAuthoritative = resolvedLiveNames[lowN] or (strippedN ~= "" and resolvedLiveNames[strippedN])
+                    if not seenAvailNames[lowN] and not liveAuthoritative then
                         local okSt, st = pcall(VRA.GetCharRecipeStatus, VRA, playerName, rec)
                         if okSt and st == "unknown" then
                             seenAvailNames[lowN] = true
@@ -1711,8 +1742,14 @@ function MP:AnalyzeTrainerEntry(entry, opts)
 
     MP.analysisCache[entry.key] = result
 
+    local actionable = (not result.overrideIgnored) and ((#result.availableServices > 0) or (#result.trainableRecipes > 0) or (#result.trainableTiers > 0))
+    -- ERR-082: ALWAYS sync/auto-close any currently visible/queued Trainer Nearby alert for this trainer
+    -- (even when opts.triggerAlert == false during TRAINER_SHOW / TRAINER_UPDATE / SKILL_LINES_CHANGED)!
+    if type(MP.SyncVisibleTrainerAlert) == "function" then
+        MP:SyncVisibleTrainerAlert(entry, result, actionable)
+    end
+
     if type(opts) == "table" and opts.triggerAlert and not result.overrideIgnored then
-        local actionable = (#result.availableServices > 0) or (#result.trainableRecipes > 0) or (#result.trainableTiers > 0)
         if actionable then
             local cfg = MP:GetConfig()
             local now = SafeTime()
@@ -1723,9 +1760,6 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                 MP.rangeAlertCooldowns[entry.key] = now
                 MP:ShowTrainerRangeAlert(entry, result)
             end
-        elseif MP.trainerAlertFrame and MP.trainerAlertFrame.IsShown and MP.trainerAlertFrame:IsShown()
-            and MP.trainerAlertFrame.activeEntryKey == entry.key then
-            MP:DismissCurrentTrainerAlert()
         end
     end
 
@@ -1804,9 +1838,13 @@ end
 function MP:ScanOpenTrainer()
     if type(GetNumTrainerServices) ~= "function" or type(GetTrainerServiceInfo) ~= "function" then return end
     local okNum, num = pcall(GetNumTrainerServices)
-    if not okNum or type(num) ~= "number" or num <= 0 then return end
+    if not okNum or type(num) ~= "number" or num < 0 then return end
 
-    local unit = (UnitExists and UnitExists("npc")) and "npc" or "target"
+    local hasNpc = (UnitExists and UnitExists("npc")) and true or false
+    -- ERR-082: When "Available Only" filter hides all learned recipes, num drops to 0 while npc is still open — do NOT early-return!
+    if num == 0 and not hasNpc then return end
+
+    local unit = hasNpc and "npc" or "target"
     local npcName = nil
     if UnitName and UnitExists then
         local okE, ex = pcall(UnitExists, unit)
@@ -1897,22 +1935,40 @@ function MP:ScanOpenTrainer()
         end
     end
 
+    local liveAvailCount = 0
+    for _, cs in ipairs(charServices) do
+        if type(cs) == "table" and cs.status == "available" then
+            liveAvailCount = liveAvailCount + 1
+        end
+    end
+    local sigParts = {}
+    for pK, pV in pairs(playerProfs) do
+        table.insert(sigParts, tostring(pK) .. "=" .. tostring(tonumber(pV) or 0))
+    end
+    table.sort(sigParts)
+    local playerLvNow = (type(UnitLevel) == "function" and tonumber(UnitLevel("player"))) or 1
+    local curSkillSig = tostring(playerLvNow) .. "|" .. table.concat(sigParts, ",")
+
     local storeKey = (matchedEntry and matchedEntry.key) or SafeTrimLower(npcName or "trainer")
     local trainerDB = GetTrainerCatalogDB()
-    trainerDB[storeKey] = {
-        npcID = npcID,
-        name = npcName or (matchedEntry and matchedEntry.name) or "Trainer",
-        zone = zoneName or (matchedEntry and matchedEntry.zone) or "Unknown Zone",
-        mapID = mapID,
-        x = px or (matchedEntry and matchedEntry.x),
-        y = py or (matchedEntry and matchedEntry.y),
-        lastSeen = SafeTime(),
-        services = services,
-    }
+    if #services > 0 or not trainerDB[storeKey] then
+        trainerDB[storeKey] = {
+            npcID = npcID,
+            name = npcName or (matchedEntry and matchedEntry.name) or "Trainer",
+            zone = zoneName or (matchedEntry and matchedEntry.zone) or "Unknown Zone",
+            mapID = mapID,
+            x = px or (matchedEntry and matchedEntry.x),
+            y = py or (matchedEntry and matchedEntry.y),
+            lastSeen = SafeTime(),
+            services = services,
+        }
+    end
     local charScan = GetCharTrainerScanDB()
     charScan[storeKey] = {
         scannedAt = SafeTime(),
         services = charServices,
+        liveAvailableCount = liveAvailCount,
+        skillSig = curSkillSig,
     }
 
     if matchedEntry then
@@ -1927,6 +1983,10 @@ function MP:ScanOpenTrainer()
     else
         -- ERR-063: Rebuild entries when a brand-new custom-zone profession trainer is opened
         MP:RebuildAndRefreshAll()
+    end
+    -- ERR-082: Also re-evaluate any active Trainer Nearby alert queue so learning the last recipe auto-closes immediately
+    if type(MP.ReevaluateActiveTrainerAlerts) == "function" then
+        MP:ReevaluateActiveTrainerAlerts()
     end
 end
 
@@ -2133,6 +2193,48 @@ function MP:ShowTrainerRangeAlert(entry, analysis)
     end
 
     RenderTopTrainerAlert()
+end
+
+-- ERR-082: Live-update or immediately auto-close any visible/queued Trainer Nearby alert when remaining trainable count changes
+function MP:SyncVisibleTrainerAlert(entry, analysis, actionable)
+    if type(entry) ~= "table" or type(MP.activeTrainerAlerts) ~= "table" or #MP.activeTrainerAlerts == 0 then
+        return
+    end
+    local changed = false
+    local entryNameLow = SafeTrimLower(entry.name)
+    for i = #MP.activeTrainerAlerts, 1, -1 do
+        local item = MP.activeTrainerAlerts[i]
+        if type(item) == "table" and type(item.entry) == "table" then
+            local keyMatch = (item.key == entry.key) or (item.entry.key == entry.key)
+            local nameMatch = (entryNameLow ~= "" and SafeTrimLower(item.entry.name) == entryNameLow)
+            if keyMatch or nameMatch then
+                if actionable then
+                    item.entry = entry
+                    item.analysis = analysis
+                else
+                    table.remove(MP.activeTrainerAlerts, i)
+                end
+                changed = true
+            end
+        end
+    end
+    if changed then
+        RenderTopTrainerAlert()
+    end
+end
+
+function MP:ReevaluateActiveTrainerAlerts()
+    if type(MP.activeTrainerAlerts) ~= "table" or #MP.activeTrainerAlerts == 0 then return end
+    local snapshot = {}
+    for _, item in ipairs(MP.activeTrainerAlerts) do
+        if type(item) == "table" and type(item.entry) == "table" then
+            table.insert(snapshot, item.entry)
+        end
+    end
+    for _, entry in ipairs(snapshot) do
+        local latest = (entry.key and MP.entriesByKey[entry.key]) or entry
+        MP:AnalyzeTrainerEntry(latest, { source = "alert_reeval", triggerAlert = false })
+    end
 end
 
 -- ============================================================
@@ -2529,16 +2631,135 @@ local function GetViewedWorldMapIDAndZone()
     return mapID, zoneName
 end
 
+-- ERR-082: Dedicated WOWEngine Active Waypoint Pin (renders on WorldMap + Minimap even on custom Forever maps 2521/2548
+-- or when standard World/Minimap pin toggles are OFF!)
+MP.activeWaypoint = nil
+MP.worldWaypointPin = nil
+MP.minimapWaypointPin = nil
+
+local function CreateActiveWaypointButton(parent, size)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(size, size)
+    btn:RegisterForClicks("RightButtonUp")
+    local ring = btn:CreateTexture(nil, "BACKGROUND")
+    ring:SetAllPoints(btn)
+    ring:SetTexture("Interface\\Minimap\\Ping\\ping4")
+    ring:SetVertexColor(1.0, 0.82, 0.12, 0.95)
+    btn.ring = ring
+
+    local icon = btn:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", 2, -2)
+    icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    icon:SetTexture("Interface\\Buttons\\UI-Quickslot-Depress")
+    icon:SetVertexColor(0.0, 0.78, 1.0, 0.95)
+    btn.icon = icon
+
+    local dot = btn:CreateTexture(nil, "OVERLAY")
+    dot:SetSize(math.max(6, math.floor(size * 0.48)), math.max(6, math.floor(size * 0.48)))
+    dot:SetPoint("CENTER", 0, 0)
+    dot:SetTexture("Interface\\RAIDFRAME\\ReadyCheck-Ready")
+    dot:SetVertexColor(1.0, 0.90, 0.20, 1.0)
+    btn.dot = dot
+
+    btn:SetScript("OnEnter", function(self)
+        if not GameTooltip or type(MP.activeWaypoint) ~= "table" then return end
+        local wp = MP.activeWaypoint
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("|cff00aeffWOWEngine|r |cffffd100Pinned Waypoint|r")
+        GameTooltip:AddLine(tostring(wp.label or "Waypoint"), 1, 1, 1, true)
+        GameTooltip:AddLine(string.format("%s (%.1f, %.1f)", tostring(wp.zone or "Zone"), tonumber(wp.x) or 0, tonumber(wp.y) or 0), 0.75, 0.9, 1.0)
+        GameTooltip:AddLine("Right-Click to clear pin.", 0.65, 0.65, 0.65)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    btn:SetScript("OnClick", function(_, mouseBtn)
+        if mouseBtn == "RightButton" then
+            MP:ClearActiveWaypointPin()
+        end
+    end)
+    btn:Hide()
+    return btn
+end
+
+function MP:ClearActiveWaypointPin()
+    MP.activeWaypoint = nil
+    if MP.worldWaypointPin then MP.worldWaypointPin:Hide() end
+    if MP.minimapWaypointPin then MP.minimapWaypointPin:Hide() end
+    if type(MP.UpdateMinimapLoopState) == "function" then
+        MP:UpdateMinimapLoopState()
+    end
+end
+
+function MP:SetActiveWaypointPin(mapID, xPct, yPct, zoneName, label)
+    local nx, ny = MP:NormalizeCoordPair(xPct, yPct)
+    if not mapID or not nx or not ny then return false end
+    MP.activeWaypoint = {
+        mapID = tonumber(mapID),
+        x = nx * 100,
+        y = ny * 100,
+        nx = nx,
+        ny = ny,
+        zone = zoneName or "Zone",
+        label = label or "WOWEngine Waypoint",
+    }
+    MP:RefreshAllPins()
+    return true
+end
+
+function MP:RefreshWorldWaypointPin()
+    if MP.worldWaypointPin then MP.worldWaypointPin:Hide() end
+    local wp = MP.activeWaypoint
+    if type(wp) ~= "table" or not WorldMapFrame or not (WorldMapFrame.IsShown and WorldMapFrame:IsShown()) then return end
+    local canvas = GetWorldMapCanvas()
+    if not canvas then return end
+    local cw = (type(canvas.GetWidth) == "function" and canvas:GetWidth()) or 0
+    local ch = (type(canvas.GetHeight) == "function" and canvas:GetHeight()) or 0
+    if cw <= 10 or ch <= 10 then return end
+    local mapID, zoneName = GetViewedWorldMapIDAndZone()
+    local sameMap = (mapID and wp.mapID and mapID == wp.mapID)
+        or (zoneName and wp.zone and CanonicalZoneName(zoneName) ~= "" and CanonicalZoneName(zoneName) == CanonicalZoneName(wp.zone))
+    if not sameMap then return end
+
+    local canvasScale = 1
+    if type(WorldMapFrame.GetCanvasScale) == "function" then
+        local okS, sc = pcall(WorldMapFrame.GetCanvasScale, WorldMapFrame)
+        if okS and type(sc) == "number" and sc > 0.1 then canvasScale = sc end
+    end
+    local pinSize = math.max(18, math.min(28, math.floor((22 / canvasScale) + 0.5)))
+    local btn = MP.worldWaypointPin
+    if not btn then
+        btn = CreateActiveWaypointButton(canvas, pinSize)
+        MP.worldWaypointPin = btn
+    elseif btn:GetParent() ~= canvas then
+        btn:SetParent(canvas)
+    end
+    local canvasStrata = (type(canvas.GetFrameStrata) == "function" and canvas:GetFrameStrata()) or "MEDIUM"
+    local canvasLevel = ((type(canvas.GetFrameLevel) == "function" and canvas:GetFrameLevel()) or 10) + 80
+    btn:SetScale(1)
+    btn:SetSize(pinSize, pinSize)
+    btn:SetFrameStrata(canvasStrata)
+    btn:SetFrameLevel(canvasLevel)
+    btn:ClearAllPoints()
+    btn:SetPoint("CENTER", canvas, "TOPLEFT", wp.nx * cw, -(wp.ny * ch))
+    btn:Show()
+end
+
 function MP:HideWorldPins(kindFilter)
     for _, btn in ipairs(MP.worldPinPool) do
         if not kindFilter or (type(btn.entry) == "table" and btn.entry.kind == kindFilter) then
             HidePinButton(btn)
         end
     end
+    if not kindFilter and MP.worldWaypointPin then
+        MP.worldWaypointPin:Hide()
+    end
 end
 
 function MP:RefreshWorldMapPins()
     MP:HideWorldPins()
+    pcall(MP.RefreshWorldWaypointPin, MP)
     local cfg = MP:GetConfig()
     if not cfg.showWorldPins or (not cfg.showVendors and not cfg.showTrainers and not cfg.showCampFeatures) then return end
     if not WorldMapFrame or not (WorldMapFrame.IsShown and WorldMapFrame:IsShown()) then return end
@@ -2818,15 +3039,58 @@ local function GetMinimapZoneEntries(mapID, zoneName)
     return filtered
 end
 
+function MP:RefreshMinimapWaypointPin(mapID, zoneName, pxNorm, pyNorm, mmRadiusPx, viewRadiusYards, rotate, sinF, cosF)
+    if MP.minimapWaypointPin then MP.minimapWaypointPin:Hide() end
+    local wp = MP.activeWaypoint
+    if type(wp) ~= "table" or not Minimap or not (Minimap.IsShown and Minimap:IsShown()) then return end
+    if not mapID or type(pxNorm) ~= "number" or type(pyNorm) ~= "number" then return end
+    local sameMap = (wp.mapID and mapID == wp.mapID)
+        or (zoneName and wp.zone and CanonicalZoneName(zoneName) ~= "" and CanonicalZoneName(zoneName) == CanonicalZoneName(wp.zone))
+    if not sameMap then return end
+
+    local distYards, dxYards, dyYards = MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, wp)
+    if not distYards or not dxYards or not dyYards then return end
+    local rx, ry = dxYards, dyYards
+    if rotate then
+        rx = (dxYards * cosF) + (dyYards * sinF)
+        ry = -(dxYards * sinF) + (dyYards * cosF)
+    end
+    local scalePxPerYd = mmRadiusPx / viewRadiusYards
+    local offX = rx * scalePxPerYd
+    local offY = ry * scalePxPerYd
+    local distPx = math.sqrt((offX * offX) + (offY * offY))
+    local maxPx = mmRadiusPx - 2
+    if distPx > maxPx and distPx > 0.01 then
+        -- Clamp active waypoint cleanly onto the minimap rim so the player always sees its direction!
+        local factor = maxPx / distPx
+        offX = offX * factor
+        offY = offY * factor
+    end
+    local btn = MP.minimapWaypointPin
+    if not btn then
+        btn = CreateActiveWaypointButton(Minimap, 16)
+        btn:SetFrameStrata("MEDIUM")
+        btn:SetFrameLevel(22)
+        MP.minimapWaypointPin = btn
+    end
+    btn:ClearAllPoints()
+    btn:SetPoint("CENTER", Minimap, "CENTER", offX, offY)
+    btn:Show()
+end
+
 function MP:RefreshMinimapPins(force)
     if not Minimap or not (Minimap.IsShown and Minimap:IsShown()) then
         MP:HideMinimapPins()
+        if MP.minimapWaypointPin then MP.minimapWaypointPin:Hide() end
         MP._lastMinimapState = nil
         return
     end
     local cfg = MP:GetConfig()
-    if not cfg.showMinimapPins or (not cfg.showVendors and not cfg.showTrainers and not cfg.showCampFeatures) then
+    local showRegular = (cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers or cfg.showCampFeatures)
+    local hasActiveWp = (type(MP.activeWaypoint) == "table")
+    if (not showRegular) and (not hasActiveWp) then
         MP:HideMinimapPins()
+        if MP.minimapWaypointPin then MP.minimapWaypointPin:Hide() end
         MP._lastMinimapState = nil
         return
     end
@@ -2835,6 +3099,7 @@ function MP:RefreshMinimapPins(force)
     -- Require valid live mapID and normalized player coords (hides pins cleanly in instances/loading)
     if not mapID or type(pxNorm) ~= "number" or type(pyNorm) ~= "number" then
         MP:HideMinimapPins()
+        if MP.minimapWaypointPin then MP.minimapWaypointPin:Hide() end
         MP._lastMinimapState = nil
         return
     end
@@ -2861,6 +3126,17 @@ function MP:RefreshMinimapPins(force)
             sinF = math.sin(facing)
             cosF = math.cos(facing)
         end
+    end
+
+    if hasActiveWp then
+        pcall(MP.RefreshMinimapWaypointPin, MP, mapID, zoneName, pxNorm, pyNorm, mmRadiusPx, viewRadiusYards, rotate, sinF, cosF)
+    elseif MP.minimapWaypointPin then
+        MP.minimapWaypointPin:Hide()
+    end
+
+    if not showRegular then
+        MP:HideMinimapPins()
+        return
     end
 
     -- O(1) stationary fast-skip: zero loop, zero SetPoint, zero GC when player & minimap state unchanged (FU-068)
@@ -3336,7 +3612,8 @@ function MP:Init()
                 return
             end
             local cfg = MP:GetConfig()
-            local needPins = (cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers or cfg.showCampFeatures)
+            local needPins = ((cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers or cfg.showCampFeatures))
+                or (type(MP.activeWaypoint) == "table")
             local needHide = MP.minimapHasVisiblePins == true
             local needRange = cfg.minimapRangeAnalysis == true
             if mmElapsed >= 0.25 then
@@ -3361,6 +3638,7 @@ function MP:Init()
         function MP:UpdateMinimapLoopState()
             local cfg = MP:GetConfig()
             local need = ((cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers or cfg.showCampFeatures))
+                or (type(MP.activeWaypoint) == "table")
                 or (MP.minimapHasVisiblePins == true)
                 or (cfg.minimapRangeAnalysis == true)
             if need then
@@ -3393,10 +3671,12 @@ function MP:Init()
         "MERCHANT_SHOW",
         "TRAINER_SHOW",
         "TRAINER_UPDATE",
+        "TRAINER_CLOSED",
         "PLAYER_REGEN_ENABLED",
         "BANKFRAME_OPENED",
         "SKILL_LINES_CHANGED",
         "NEW_RECIPE_LEARNED",
+        "LEARNED_SPELL_IN_TAB",
         "PLAYER_LEVEL_UP",
     }
     for _, eName in ipairs(evList) do
@@ -3439,6 +3719,8 @@ function MP:Init()
             end
         elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
             MP:ScanOpenTrainer()
+        elseif event == "TRAINER_CLOSED" then
+            MP:ReevaluateActiveTrainerAlerts()
         elseif event == "MERCHANT_SHOW" then
             MP:RebuildAndRefreshAll()
         elseif event == "PLAYER_REGEN_ENABLED" then
@@ -3451,7 +3733,8 @@ function MP:Init()
             if cfg.showWorldPins or cfg.showMinimapPins or (MP.controlFrame and MP.controlFrame:IsShown()) then
                 MP:SchedulePinRefresh(true)
             end
-        elseif event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" or event == "PLAYER_LEVEL_UP" then
+        elseif event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" or event == "LEARNED_SPELL_IN_TAB" or event == "PLAYER_LEVEL_UP" then
+            MP:ReevaluateActiveTrainerAlerts()
             local cfg = MP:GetConfig()
             if cfg.showWorldPins or cfg.showMinimapPins or cfg.minimapRangeAnalysis or (MP.controlFrame and MP.controlFrame:IsShown()) then
                 MP:SchedulePinRefresh(true)

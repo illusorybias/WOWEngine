@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.61.19.07 (2026-12-14 — Hotfix: ERR-082 Fishing Tier Level Gate, Shen'dar Village Trainers & Map Pinning, and Trainer Nearby Auto-Close)
+
+- **Hotfix `ERR-082` — Accurate WoW: Forever `1.60.1.71139` Profession Tier Character-Level Gates (`WaveTracker.lua`, `MapPins.lua`):**
+  - Split **`Fishing`** out of `"secondary"` into its own verified tier-gate group (`Apprentice Lv 5`, **`Journeyman Lv 10`**, `Expert Lv 20`, `Artisan Lv 35`) while keeping `Cooking` & `First Aid` at `1 / 1 / 1 / 35`, `Gathering` at `1 / 1 / 10 / 25`, and `Crafting` at `5 / 10 / 20 / 35` across `TIER_META_BY_GROUP`, `PROF_GATE_RULES`, `BuildTrainerPinList`, and `MapPins:GetRequiredLevelForTier` — `Journeyman Fishing` unlocks will NEVER fire prematurely before Level 10!
+- **Hotfix `ERR-082` — Complete Verified Shen'dar Village (`Zephras Isle 2521`) & Riverglades (`2548`) Trainers + Dedicated WOWEngine Map & Minimap Waypoint Pin (`WaveTracker.lua`, `MapPins.lua`):**
+  - Upgraded all 12 verified `Zephras Isle` (`2521`) trainers with exact `npcID`s, coordinates, and full tiers — including **`Fenn Fairweather` (`251992`, `45.0, 48.4`, Apprentice + Journeyman Fishing)**, `Zerril Softbreeze` (`251905`, App+Jrn Cooking), `Naleeia Tattermend` (`257018`, App+Jrn First Aid), `Taleen Shimmerthread` (`251991`, App+Jrn Tailoring), new **`Halassa Fernbreeze`** (`257021`, App+Jrn+Exp+Art Herbalism), `Messana Crestwind` (`257022`, Mining 1-300), `Mendalass Tattermend` (`257024`, Skinning 1-300), and fixed `Gorg` (`256655`, Riverglades `58.7, 44.7`) to `Horde`.
+  - Updated `FindVerifiedTrainerForGate` to prefer a verified trainer in the player's **current zone** first (e.g. `Fenn Fairweather` right in Shen'dar Village instead of `Krix` in Riverglades).
+  - Added dedicated **`MP:SetActiveWaypointPin`** rendering a high-visibility WorldMap + Minimap waypoint pin (with rim clamping & right-click clear) EVEN on custom Forever maps (`2521`/`2548`) or when regular pin toggles are OFF, verified `C_Map.HasUserWaypoint()`, auto-focused open `WorldMapFrame` onto the pinned map, and added clear `[Different Zone — Open World Map to <Zone>]` guidance for cross-zone pins.
+- **Hotfix `ERR-082` — `Trainer Nearby` Live Shrink & Instant Auto-Close After Training Last Recipe (`MapPins.lua`):**
+  - Added `MP:SyncVisibleTrainerAlert` & `MP:ReevaluateActiveTrainerAlerts`, registered `TRAINER_CLOSED` & `LEARNED_SPELL_IN_TAB`, handled `GetNumTrainerServices() == 0` when Blizzard's `"Available Only"` filter hides learned recipes, and prevented static `PM.TRAINER_RECIPES` from re-injecting recipes already marked `"used"`/`"unavailable"` at an open trainer — so `Trainer Nearby` shrinks live as you train and auto-closes the instant `0` trainable recipes remain!
+
 ## 1.61.19.06 (2026-12-14 — P0 Hotfix: ERR-081 Mirrored ForeverPort v1.0.4.02 & ForeverBarker v1.1.0.03 Passive Trade Gold Verification)
 
 - **P0 Hotfix `ERR-081` — Mirrored `ForeverPort v1.0.4.02` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`) & `ForeverBarker v1.1.0.03` (`Modules/WOWEngine_ForeverBarker/ForeverBarkerCore.lua`):**
