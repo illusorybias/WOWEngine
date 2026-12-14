@@ -695,6 +695,12 @@ VRA.VENDORS_BY_FACTION = {
                 { itemID = 5489, spellID = 6419, reqSkill = 110, prof = "Cooking", name = "Recipe: Lean Venison", bop = true },
             },
         },
+        [2814] = {
+            npcID = 2814, name = "Narj Deepslice", zone = "Arathi Highlands", subzone = "Refuge Pointe", isMajorCity = false, x = 45.6, y = 47.4, prof = "Cooking",
+            recipes = {
+                { itemID = 4609, spellID = 4094, reqSkill = 175, prof = "Cooking", name = "Recipe: Barbecued Buzzard Wing", bop = true },
+            },
+        },
         [1471] = {
             npcID = 1471, name = "Jannos Ironwill", zone = "Arathi Highlands", subzone = "Refuge Pointe", isMajorCity = false, x = 46.0, y = 47.7, prof = "Blacksmithing",
             recipes = {

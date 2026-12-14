@@ -691,6 +691,8 @@ WT.FOREVER_ZONE_TRAINERS = {
     { faction = "Neutral", profession = "Cooking",        tier = "Apprentice", minSkill = 0,   maxSkill = 75,  npc = "Gorg",                 npcID = 256655, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 58.6, y = 44.7 },
     { faction = "Neutral", profession = "Cooking",        tier = "Journeyman", minSkill = 50,  maxSkill = 150, npc = "Gorg",                 npcID = 256655, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 58.6, y = 44.7 },
     { faction = "Neutral", profession = "Engineering",    tier = "Artisan",    minSkill = 200, maxSkill = 300, npc = "Melbin Powderfuse",    npcID = 260562, zone = "Riverglades",  subzone = "Riverglades",      mapID = 2548, x = 77.8, y = 50.9 },
+    -- Arathi Highlands — Hammerfall (ERR-076: Slagg is a Horde trainer-specific Cooking recipe NPC teaching Barbecued Buzzard Wing 4094 only)
+    { faction = "Horde",   profession = "Cooking",        tier = "Expert",     minSkill = 175, maxSkill = 225, npc = "Slagg",                npcID = 2818,   zone = "Arathi Highlands", subzone = "Hammerfall", mapID = 1417, x = 74.0, y = 33.8, trainerExclusiveOnly = true },
 }
 
 local function ResolveTrainerMapID(zoneName)

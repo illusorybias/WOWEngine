@@ -212,12 +212,12 @@ PM.QUEST_RECIPES = {
     { name = "Recipe: Seasoned Wolf Kabob", prof = "Cooking", reqSkill = 100, faction = "Alliance", itemID = 2701, spellID = 2549, questID = 90, npc = "Chef Grual", questName = "Seasoned Wolf Kabob", zone = "Duskwood", x = 73.9, y = 43.5 },
     { name = "Recipe: Gooey Spider Cake", prof = "Cooking", reqSkill = 110, faction = "Alliance", itemID = 3683, spellID = 3399, questID = 93, npc = "Chef Grual", questName = "Dusky Crab Cakes", zone = "Duskwood", x = 73.9, y = 43.5 },
     { name = "Recipe: Dry Pork Ribs", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 2698, spellID = 2546, questID = 127, npc = "Dockmaster Baren", questName = "Selling Fish", zone = "Redridge Mountains", x = 27.7, y = 47.3 },
-    { name = "Recipe: Soothing Turtle Bisque", prof = "Cooking", reqSkill = 175, faction = "Alliance", itemID = 3737, spellID = 4094, questID = 555, npc = "Chef Jessen", questName = "Soothing Turtle Bisque", zone = "Hillsbrad Foothills", x = 51.8, y = 58.7 },
+    { name = "Recipe: Soothing Turtle Bisque", prof = "Cooking", reqSkill = 175, faction = "Alliance", itemID = 3737, spellID = 3400, questID = 555, npc = "Chef Jessen", questName = "Soothing Turtle Bisque", zone = "Hillsbrad Foothills", x = 51.8, y = 58.7 },
 
     -- Horde Cooking Quests
     { name = "Recipe: Crispy Lizard Tail", prof = "Cooking", reqSkill = 100, faction = "Horde", itemID = 5488, spellID = 6416, questID = 862, npc = "Grub", questName = "Dig Rat Stew / Barrens Cooking", zone = "The Barrens", x = 55.3, y = 31.8 },
     { name = "Recipe: Dig Rat Stew", prof = "Cooking", reqSkill = 90, faction = "Horde", itemID = 5478, spellID = 6417, questID = 862, npc = "Grub", questName = "Dig Rat Stew", zone = "The Barrens", x = 55.3, y = 31.8 },
-    { name = "Recipe: Soothing Turtle Bisque", prof = "Cooking", reqSkill = 175, faction = "Horde", itemID = 3737, spellID = 4094, questID = 7321, npc = "Christoph Jeffcoat", questName = "Soothing Turtle Bisque", zone = "Hillsbrad Foothills", x = 62.4, y = 19.1 },
+    { name = "Recipe: Soothing Turtle Bisque", prof = "Cooking", reqSkill = 175, faction = "Horde", itemID = 3737, spellID = 3400, questID = 7321, npc = "Christoph Jeffcoat", questName = "Soothing Turtle Bisque", zone = "Hillsbrad Foothills", x = 62.4, y = 19.1 },
     { name = "Recipe: Smoked Desert Dumplings", prof = "Cooking", reqSkill = 285, faction = "Neutral", itemID = 20452, spellID = 24801, questID = 8313, npc = "Calandrath", questName = "Sharing the Knowledge", zone = "Silithus", x = 51.8, y = 39.1 },
 
     -- Neutral & Artisan Cooking Quests + WoW Forever Custom Quests
@@ -298,6 +298,7 @@ PM.TRAINER_RECIPES = {
     { name = "Roasted Boar Meat", prof = "Cooking", reqSkill = 1, spellID = 2540, tier = "Apprentice" },
     { name = "Coyote Steak", prof = "Cooking", reqSkill = 50, spellID = 2541, tier = "Journeyman" },
     { name = "Goblin Deviled Clams", prof = "Cooking", reqSkill = 125, spellID = 6501, tier = "Journeyman" },
+    { name = "Barbecued Buzzard Wing", prof = "Cooking", reqSkill = 175, spellID = 4094, itemID = 4609, tier = "Expert", exclusiveTrainer = true, faction = "Horde", npc = "Slagg", npcID = 2818, zone = "Arathi Highlands", subzone = "Hammerfall", mapID = 1417, x = 74.0, y = 33.8, note = "Horde trainer-specific Cooking recipe (also quest reward from Rigglefuzz in Badlands 42.4, 52.9)" },
     { name = "Spider Sausage", prof = "Cooking", reqSkill = 200, spellID = 21175, tier = "Expert" },
 
     -- Enchanting
@@ -998,33 +999,41 @@ function PM:BuildTrainerQuestCatalog()
         end
     end
 
-    -- B. Trainer recipes bound to active faction trainers
+    -- B. Trainer recipes bound to active faction trainers (with trainer-specific NPC overrides, ERR-076)
     if type(PM.TRAINER_RECIPES) == "table" then
         for _, tr in ipairs(PM.TRAINER_RECIPES) do
             if type(tr) == "table" and tr.name then
-                local prof = NormalizeProf(tr.prof) or tostring(tr.prof or "Other")
-                local tPin = GetBestTrainerForProfession(prof, tr.tier, faction)
-                local key = "trainer:" .. (NormalizeRecipeKey(tr.name) or tostring(tr.name)) .. ":" .. prof
-                if not seen[key] then
-                    seen[key] = true
-                    table.insert(list, {
-                        key = NormalizeRecipeKey(tr.name) or tostring(tr.name),
-                        name = tostring(tr.name),
-                        prof = prof,
-                        reqSkill = tonumber(tr.reqSkill) or 0,
-                        spellID = tonumber(tr.spellID),
-                        tier = tr.tier,
-                        sourceType = "trainer",
-                        sourceLabel = "Trainer",
-                        npc = tostring((type(tPin) == "table" and tPin.npc) or (prof .. " Trainer")),
-                        zone = tostring((type(tPin) == "table" and tPin.zone) or "Capital City"),
-                        subzone = (type(tPin) == "table") and tPin.subzone or nil,
-                        x = (type(tPin) == "table") and tonumber(tPin.x) or nil,
-                        y = (type(tPin) == "table") and tonumber(tPin.y) or nil,
-                        event = tr.event,
-                        eventNote = tr.eventNote,
-                        note = tr.tier and (tr.tier .. " Trainer") or nil,
-                    })
+                local trFac = tr.faction or "Neutral"
+                if trFac == "Neutral" or trFac == faction then
+                    local prof = NormalizeProf(tr.prof) or tostring(tr.prof or "Other")
+                    local isExclusive = (tr.exclusiveTrainer == true) or (type(tr.npc) == "string" and tr.npc ~= "")
+                    local tPin = (not isExclusive) and GetBestTrainerForProfession(prof, tr.tier, faction) or nil
+                    local key = "trainer:" .. (NormalizeRecipeKey(tr.name) or tostring(tr.name)) .. ":" .. prof
+                    if not seen[key] then
+                        seen[key] = true
+                        table.insert(list, {
+                            key = NormalizeRecipeKey(tr.name) or tostring(tr.name),
+                            name = tostring(tr.name),
+                            prof = prof,
+                            reqSkill = tonumber(tr.reqSkill) or 0,
+                            itemID = tonumber(tr.itemID),
+                            spellID = tonumber(tr.spellID),
+                            tier = tr.tier,
+                            exclusiveTrainer = tr.exclusiveTrainer == true,
+                            sourceType = "trainer",
+                            sourceLabel = isExclusive and "Trainer (Specific)" or "Trainer",
+                            npc = tostring((isExclusive and tr.npc) or (type(tPin) == "table" and tPin.npc) or (prof .. " Trainer")),
+                            npcID = tonumber(tr.npcID) or (type(tPin) == "table" and tonumber(tPin.npcID)) or nil,
+                            zone = tostring((isExclusive and tr.zone) or (type(tPin) == "table" and tPin.zone) or "Capital City"),
+                            subzone = (isExclusive and tr.subzone) or ((type(tPin) == "table") and tPin.subzone) or nil,
+                            mapID = tonumber(tr.mapID) or (type(tPin) == "table" and tonumber(tPin.mapID)) or nil,
+                            x = (isExclusive and tonumber(tr.x)) or ((type(tPin) == "table") and tonumber(tPin.x)) or nil,
+                            y = (isExclusive and tonumber(tr.y)) or ((type(tPin) == "table") and tonumber(tPin.y)) or nil,
+                            event = tr.event,
+                            eventNote = tr.eventNote,
+                            note = tr.note or (tr.tier and (tr.tier .. (isExclusive and " Trainer-Specific" or " Trainer"))) or nil,
+                        })
+                    end
                 end
             end
         end

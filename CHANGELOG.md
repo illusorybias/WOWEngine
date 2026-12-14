@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.61.19.01 (2026-12-14 — Hotfix: ERR-076 Barbecued Buzzard Wing Trainer-Specific on Slagg, Alliance Narj Deepslice Parity & Soothing Turtle Bisque SpellID Fix)
+
+- **Hotfix `ERR-076` — Trainer-Specific Cooking Recipe Support & `Barbecued Buzzard Wing` (`ProfessionMatrices.lua`, `WaveTracker.lua`, `MapPins.lua`, `VendorRecipeAlert.lua`):**
+  - Added **`Barbecued Buzzard Wing`** (`spellID = 4094`, `itemID = 4609`, Cooking `175`, Expert) as a first-class **Horde trainer-specific Cooking recipe** bound strictly to **Slagg (`npcID = 2818`, Hammerfall, Arathi Highlands `74.0, 33.8`)** across `PM.TRAINER_RECIPES`, **Trainer & Quest Matrix** (`Trainer (Specific)`), **Master Profession Completionist Matrix**, `WT.FOREVER_ZONE_TRAINERS`, and `MapPins` (strictly scoped so `Barbecued Buzzard Wing` pins/alerts ONLY at Slagg and Slagg never alerts generic Cooking tiers or recipes).
+  - Added **100% Alliance Arathi Highlands parity** in `VendorRecipeAlert.lua`: **`Narj Deepslice` (`npcID = 2814`, Refuge Pointe `45.6, 47.4`)** selling `Recipe: Barbecued Buzzard Wing` (`itemID = 4609`, `spellID = 4094`, Cooking `175`, BoP).
+  - Fixed critical **`spellID` collision** on **`Recipe: Soothing Turtle Bisque`** (`itemID = 3737`, Alliance & Horde entries in `ProfessionMatrices.lua`): corrected `spellID = 4094` -> **`3400`** so `Soothing Turtle Bisque` and `Barbecued Buzzard Wing` (`4094`) never falsely mark each other as learned.
+
 ## 1.61.19 (2026-12-14 — Full Feature Release: ForeverPort v1.0.4 Interactive 4-Step First-Time Host & Portal Seller Walkthrough)
 
 - **Upgraded Embedded `WOWEngine_ForeverPort` to `ForeverPort v1.0.4` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`):**

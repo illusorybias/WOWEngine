@@ -1006,40 +1006,46 @@ function MP:BuildEntries()
         local seenTrainerNpcID = {}
         local seenTrainerNameZone = {}
 
-        -- 3b. Merge WoW: Forever custom-zone Neutral profession trainers (Zephras Isle / Riverglades, ERR-063)
+        -- 3b. Merge WoW: Forever custom-zone & trainer-specific profession trainers (Zephras Isle / Riverglades / Hammerfall Slagg, ERR-063 / ERR-076)
         if type(WT.FOREVER_ZONE_TRAINERS) == "table" then
             for _, t in ipairs(WT.FOREVER_ZONE_TRAINERS) do
                 if type(t) == "table" and t.npc and t.zone and tonumber(t.x) and tonumber(t.y) and t.profession then
-                    local gKey = string.format("trainer:%s::%s::%.1f::%.1f",
-                        SafeTrimLower(t.npc), SafeTrimLower(t.zone), tonumber(t.x), tonumber(t.y))
-                    local grp = trainerGroups[gKey]
-                    if not grp then
-                        grp = {
-                            key = gKey,
-                            kind = "trainer",
-                            npcID = tonumber(t.npcID),
-                            name = tostring(t.npc),
-                            zone = tostring(t.zone),
-                            subzone = t.subzone and tostring(t.subzone) or nil,
-                            faction = tostring(t.faction or "Neutral"),
-                            mapID = tonumber(t.mapID),
-                            x = tonumber(t.x),
-                            y = tonumber(t.y),
-                            tiers = {},
-                            professions = {},
-                            catalog = true,
-                            sighted = false,
-                        }
-                        trainerGroups[gKey] = grp
-                        table.insert(trainerOrder, grp)
+                    local tFac = tostring(t.faction or "Neutral")
+                    if tFac == "Neutral" or tFac == playerFaction then
+                        local gKey = string.format("trainer:%s::%s::%.1f::%.1f",
+                            SafeTrimLower(t.npc), SafeTrimLower(t.zone), tonumber(t.x), tonumber(t.y))
+                        local grp = trainerGroups[gKey]
+                        if not grp then
+                            grp = {
+                                key = gKey,
+                                kind = "trainer",
+                                npcID = tonumber(t.npcID),
+                                name = tostring(t.npc),
+                                zone = tostring(t.zone),
+                                subzone = t.subzone and tostring(t.subzone) or nil,
+                                faction = tFac,
+                                mapID = tonumber(t.mapID),
+                                x = tonumber(t.x),
+                                y = tonumber(t.y),
+                                tiers = {},
+                                professions = {},
+                                trainerExclusiveOnly = (t.trainerExclusiveOnly == true),
+                                catalog = true,
+                                sighted = false,
+                            }
+                            trainerGroups[gKey] = grp
+                            table.insert(trainerOrder, grp)
+                        elseif t.trainerExclusiveOnly == true then
+                            grp.trainerExclusiveOnly = true
+                        end
+                        grp.professions[t.profession] = true
+                        table.insert(grp.tiers, {
+                            profession = t.profession,
+                            tier = tostring(t.tier or "Apprentice"),
+                            minSkill = tonumber(t.minSkill) or 0,
+                            maxSkill = tonumber(t.maxSkill) or 75,
+                        })
                     end
-                    grp.professions[t.profession] = true
-                    table.insert(grp.tiers, {
-                        profession = t.profession,
-                        tier = tostring(t.tier or "Apprentice"),
-                        minSkill = tonumber(t.minSkill) or 0,
-                        maxSkill = tonumber(t.maxSkill) or 75,
-                    })
                 end
             end
         end
@@ -1487,7 +1493,7 @@ function MP:AnalyzeTrainerEntry(entry, opts)
 
     local isSecondary = { Cooking = true, Fishing = true, ["First Aid"] = true }
     local seenTierKey = {}
-    if type(entry.tiers) == "table" then
+    if type(entry.tiers) == "table" and entry.trainerExclusiveOnly ~= true then
         for _, t in ipairs(entry.tiers) do
             if type(t) == "table" and t.profession then
                 local tk = tostring(t.profession) .. ":" .. tostring(t.tier)
@@ -1639,6 +1645,9 @@ function MP:AnalyzeTrainerEntry(entry, opts)
             end
         end
         local allowEvents = IsEventRecipesAllowed()
+        local entryNpcID = tonumber(entry.npcID)
+        local entryNameLow = SafeTrimLower(entry.name)
+        local entryFac = tostring(entry.faction or "Neutral")
         for _, rec in ipairs(PM.TRAINER_RECIPES) do
             if type(rec) == "table" and type(rec.name) == "string" and rec.prof then
                 local evBlocked = (type(rec.event) == "string" and rec.event ~= "" and not allowEvents)
@@ -1646,7 +1655,18 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                 local trainerCap = maxSkillByProf[cProf]
                 local curSk = tonumber(playerProfs[cProf])
                 local reqSk = tonumber(rec.reqSkill) or 1
-                if not evBlocked and trainerCap and curSk and curSk >= reqSk and reqSk <= trainerCap then
+                -- ERR-076: Restrict exclusive trainer-specific recipes (e.g. Barbecued Buzzard Wing on Slagg 2818) strictly to their exact NPC,
+                -- and ensure exclusive-only trainers never alert generic trainer recipes.
+                local exclusiveMatch = true
+                if rec.exclusiveTrainer == true then
+                    local idOk = (tonumber(rec.npcID) ~= nil and entryNpcID ~= nil and tonumber(rec.npcID) == entryNpcID)
+                    local nameOk = (type(rec.npc) == "string" and rec.npc ~= "" and SafeTrimLower(rec.npc) == entryNameLow)
+                    local facOk = (not rec.faction or rec.faction == "Neutral" or entryFac == "Neutral" or rec.faction == entryFac)
+                    exclusiveMatch = (idOk or nameOk) and facOk
+                elseif entry.trainerExclusiveOnly == true then
+                    exclusiveMatch = false
+                end
+                if not evBlocked and exclusiveMatch and trainerCap and curSk and curSk >= reqSk and reqSk <= trainerCap then
                     local lowN = SafeTrimLower(rec.name)
                     if not seenAvailNames[lowN] then
                         local okSt, st = pcall(VRA.GetCharRecipeStatus, VRA, playerName, rec)
