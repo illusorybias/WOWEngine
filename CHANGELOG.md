@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.61.15.02 (2026-12-14 — Hotfix: ERR-068 Snuggies v1.0.15.02 Host Purple Diamond /tm Syntax & Secure Host Buttons)
+
+- **Hotfix `ERR-068` — Mirrored `Snuggies v1.0.15.02` (`Modules/WOWEngine_Snuggies/Snuggies.lua`)**:
+  - Fixed Host Purple Diamond (`{rt3}`) `/tm` macro syntax (eliminated unsupported `/tm [@player]` conditional syntax; `0` direct `SetRaidTarget()` calls so `ERR-065` stays 100% clean) and hardened Secure Host action buttons so hosts cleanly mark and clear their overhead Purple Diamond without Blizzard UI errors.
+  - Verified **19/19 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.15.02`**, **`Snuggies v1.0.15.02`**, **`ForeverWaves v1.0.4`**, **`ForeverPort v1.0.1.01`**, and **`ForeverBarker v1.0.0`** (`CF 1874152`).
+
 ## 1.61.15.01 (2026-12-14 — Hotfix: ERR-067 ForeverPort v1.0.1.01 & ForeverBarker UI Polish, Font Glyphs, Self-Dedupe & Stacked LFG Tab)
 
 - **Hotfix `ERR-067` — Mirrored `ForeverPort v1.0.1.01` & `ForeverBarker v1.0.0` (`Modules/WOWEngine_ForeverPort/`, `Modules/WOWEngine_ForeverBarker/`)**:

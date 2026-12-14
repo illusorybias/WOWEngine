@@ -76,7 +76,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.15.01"
+S.VERSION = "1.0.15.02"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -2080,6 +2080,26 @@ function S:EnsureToastFrame()
     securePrimaryBtn:SetAttribute("useOnKeyDown", false)
     securePrimaryBtn:SetAttribute("type", "macro")
     securePrimaryBtn:SetAttribute("type1", "macro")
+    securePrimaryBtn:HookScript("PreClick", function(btn, _, down)
+        if down then return end
+        if InCombatLockdown and InCombatLockdown() then return end
+        if f._hostBagClick then
+            local m = S:WithHostDiamondMacro("/use item:" .. SLEEPING_BAG_ITEM_ID)
+            btn:SetAttribute("macrotext", m)
+            btn:SetAttribute("macrotext1", m)
+        elseif f._rotateHostInvite then
+            local rawM = btn._rawHostMacro
+            if type(rawM) == "string" and rawM ~= "" then
+                local m = S:WithHostDiamondMacro(rawM)
+                btn:SetAttribute("macrotext", m)
+                btn:SetAttribute("macrotext1", m)
+            end
+        elseif f._clearDiamondClick then
+            local m = S:GetClearDiamondMacro()
+            btn:SetAttribute("macrotext", m)
+            btn:SetAttribute("macrotext1", m)
+        end
+    end)
     securePrimaryBtn:HookScript("PostClick", function(btn, _, down)
         if not down and f and f.titleText then
             f._sayClicks = (f._sayClicks or 0) + 1
@@ -2103,7 +2123,9 @@ function S:EnsureToastFrame()
                 end
             elseif f._rotateHostInvite then
                 if not (InCombatLockdown and InCombatLockdown()) then
-                    local nextMacro, shortTag = S:GetHostInviteMacroText()
+                    local rawMacro, shortTag = S:GetChatMacroForChannel(S:GetHostInviteLine(), S:GetShoutChatChannel(), "SAY")
+                    btn._rawHostMacro = rawMacro
+                    local nextMacro = S:WithHostDiamondMacro(rawMacro)
                     btn:SetAttribute("macrotext", nextMacro)
                     btn:SetAttribute("macrotext1", nextMacro)
                     btn:SetText("Invite for Snuggies (" .. shortTag .. ")")
@@ -2243,6 +2265,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
         f._rotateHostInvite = toastOpts.rotateHostInvite and true or false
         f._rotateRestedTier = toastOpts.rotateRestedTier or nil
         f._hostBagClick = toastOpts.hostBagClick and true or false
+        f._clearDiamondClick = toastOpts.clearDiamondClick and true or false
         f._leaveAfterSay = toastOpts.leaveAfterSay and true or false
         f._hideAfterSay = toastOpts.hideAfterSay and true or false
         showSnooze = toastOpts.showSnooze and true or false
@@ -2252,6 +2275,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
         f._rotateHostInvite = false
         f._rotateRestedTier = nil
         f._hostBagClick = false
+        f._clearDiamondClick = false
         f._leaveAfterSay = false
         f._hideAfterSay = false
     end
@@ -2288,6 +2312,14 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
         f.securePrimaryBtn:SetAttribute("useOnKeyDown", false)
         f.securePrimaryBtn:SetAttribute("type", "macro")
         f.securePrimaryBtn:SetAttribute("type1", "macro")
+        if f._rotateHostInvite then
+            local rawHost = str_gsub(primaryAction, "^/target player\n/tm 3\n/targetlasttarget\n", "")
+            rawHost = str_gsub(rawHost, "^/target player\n/tm 3\n/cleartarget\n", "")
+            rawHost = str_gsub(rawHost, "^/tm 3\n", "")
+            f.securePrimaryBtn._rawHostMacro = rawHost
+        else
+            f.securePrimaryBtn._rawHostMacro = nil
+        end
         f.securePrimaryBtn:SetAttribute("macrotext", primaryAction)
         f.securePrimaryBtn:SetAttribute("macrotext1", primaryAction)
         f.securePrimaryBtn:Show()
@@ -3675,10 +3707,14 @@ end
 
 -- ============================================================
 -- Host Purple Diamond ({rt3} = Raid Target 3) Hardware-Secure Macro Helper
--- ERR-065: On WoW: Forever (1.60.1 / Interface 16001), calling Lua SetRaidTarget()
--- from addon timers/events/solo triggers Blizzard's ADDON_ACTION_BLOCKED popup!
--- Strictly uses native Blizzard /tm [@player] 3 & /tm [@player] 0 inside
--- SecureActionButtonTemplate macrotext ONLY (ZERO direct SetRaidTarget calls!).
+-- ERR-065 + ERR-068:
+--   * ZERO direct Lua SetRaidTarget() calls (blocked on WoW: Forever 16001)!
+--   * Blizzard's /tm command parses tonumber(msg) directly (does NOT accept [@player]),
+--     so we build 100% native macrotext:
+--       /target player -> /tm 3 -> /targetlasttarget (or /cleartarget if no target)
+--   * Works BOTH solo (not IsInGroup()) AND in a 5-man party as leader/assistant.
+--   * PreClick checks GetRaidTargetIndex("player") out of combat so /tm 3 NEVER
+--     toggles an existing Purple Diamond OFF, and /tm 0 ONLY runs when marked 3!
 -- ============================================================
 
 local function GetPlayerRaidMarkSafe()
@@ -3692,24 +3728,19 @@ local function GetPlayerRaidMarkSafe()
     return nil
 end
 
-function S:CanUseHostDiamondMacro()
-    local db = self:EnsureDB()
-    if db.hostDiamondMarker == false or db.settings.hostDiamondMarker == false then
-        return false
-    end
+local function CanPlayerManageDiamondMark()
     if InCombatLockdown and InCombatLockdown() then
-        return false
-    end
-    if not (IsInGroup and IsInGroup()) then
         return false
     end
     if IsInRaid and IsInRaid() then
         return false
     end
-    local isLead = (UnitIsGroupLeader and UnitIsGroupLeader("player")) and true or false
-    local isAssist = (UnitIsGroupAssistant and UnitIsGroupAssistant("player")) and true or false
-    if not (isLead or isAssist) then
-        return false
+    if IsInGroup and IsInGroup() then
+        local isLead = (UnitIsGroupLeader and UnitIsGroupLeader("player")) and true or false
+        local isAssist = (UnitIsGroupAssistant and UnitIsGroupAssistant("player")) and true or false
+        if not (isLead or isAssist) then
+            return false
+        end
     end
     if UnitIsDeadOrGhost then
         local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
@@ -3717,7 +3748,44 @@ function S:CanUseHostDiamondMacro()
             return false
         end
     end
+    return true
+end
+
+function S:BuildPlayerDiamondMacro(iconIdx)
+    local idx = math_floor(tonumber(iconIdx) or 0)
+    local hasTarget = (UnitExists and UnitExists("target")) and true or false
+    local targetIsSelf = hasTarget and (UnitIsUnit and UnitIsUnit("target", "player")) and true or false
+    if targetIsSelf then
+        return "/tm " .. tostring(idx)
+    elseif hasTarget then
+        return "/target player\n/tm " .. tostring(idx) .. "\n/targetlasttarget"
+    end
+    return "/target player\n/tm " .. tostring(idx) .. "\n/cleartarget"
+end
+
+function S:CanUseHostDiamondMacro()
+    local db = self:EnsureDB()
+    if db.hostDiamondMarker == false or db.settings.hostDiamondMarker == false then
+        return false
+    end
+    if not CanPlayerManageDiamondMark() then
+        return false
+    end
     return GetPlayerRaidMarkSafe() ~= 3
+end
+
+function S:CanClearHostDiamondMacro()
+    if not CanPlayerManageDiamondMark() then
+        return false
+    end
+    return GetPlayerRaidMarkSafe() == 3
+end
+
+function S:GetClearDiamondMacro()
+    if not self:CanClearHostDiamondMacro() then
+        return ""
+    end
+    return self:BuildPlayerDiamondMacro(0)
 end
 
 function S:WithHostDiamondMacro(baseMacro)
@@ -3725,7 +3793,7 @@ function S:WithHostDiamondMacro(baseMacro)
     if m == "" or not self:CanUseHostDiamondMacro() then
         return m
     end
-    local prefixed = "/tm [@player] 3\n" .. m
+    local prefixed = self:BuildPlayerDiamondMacro(3) .. "\n" .. m
     if #prefixed <= 255 then
         return prefixed
     end
@@ -3733,31 +3801,25 @@ function S:WithHostDiamondMacro(baseMacro)
 end
 
 function S:ShowClearDiamondToast()
-    if InCombatLockdown and InCombatLockdown() then return false end
-    if not (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then return false end
-    if GetPlayerRaidMarkSafe() ~= 3 then return false end
-    if UnitIsDeadOrGhost then
-        local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
-        if okDead and isDead then return false end
-    end
+    if not self:CanClearHostDiamondMacro() then return false end
     self._toastKind = "cleardiamond"
     self:ShowToast(
         "|cffc084fcClear Host Purple Diamond|r",
         "You stepped out of your Cozy Sleeping Bag. Click below to clear your Purple Diamond marker safely.",
         "Clear Diamond (/tm 0)",
-        "/tm [@player] 0",
+        self:GetClearDiamondMacro(),
         "Keep Marker",
         function()
             S._hostDiamondApplied = false
         end,
-        { hideAfterSay = true }
+        { hideAfterSay = true, clearDiamondClick = true }
     )
     return true
 end
 
 function S:ApplyHostDiamondMarker()
-    -- ERR-065: Zero direct Lua SetRaidTarget() calls! Refresh secure Host button macrotext so
-    -- Blizzard's native /tm [@player] 3 applies Purple Diamond safely on hardware click when grouped.
+    -- ERR-065 + ERR-068: Zero direct Lua SetRaidTarget() calls! Refresh secure Host buttons so
+    -- Blizzard's native /target player + /tm 3 applies Purple Diamond safely on hardware click.
     local db = self:EnsureDB()
     if db.hostDiamondMarker == false or db.settings.hostDiamondMarker == false then
         return false
@@ -3770,10 +3832,17 @@ function S:ApplyHostDiamondMarker()
         if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown()
             and self._toastKind == "host" and self.toastFrame.securePrimaryBtn
         then
-            local nextMacro, shortTag = self:GetHostInviteMacroText()
-            self.toastFrame.securePrimaryBtn:SetText("Invite for Snuggies (" .. shortTag .. ")")
-            self.toastFrame.securePrimaryBtn:SetAttribute("macrotext", nextMacro)
-            self.toastFrame.securePrimaryBtn:SetAttribute("macrotext1", nextMacro)
+            local rawM = self.toastFrame.securePrimaryBtn._rawHostMacro
+            if type(rawM) == "string" and rawM ~= "" then
+                local nextMacro = self:WithHostDiamondMacro(rawM)
+                self.toastFrame.securePrimaryBtn:SetAttribute("macrotext", nextMacro)
+                self.toastFrame.securePrimaryBtn:SetAttribute("macrotext1", nextMacro)
+            else
+                local nextMacro, shortTag = self:GetHostInviteMacroText()
+                self.toastFrame.securePrimaryBtn:SetText("Invite for Snuggies (" .. shortTag .. ")")
+                self.toastFrame.securePrimaryBtn:SetAttribute("macrotext", nextMacro)
+                self.toastFrame.securePrimaryBtn:SetAttribute("macrotext1", nextMacro)
+            end
         end
     end
     return true
@@ -3785,8 +3854,8 @@ function S:ClearHostDiamondMarker(force, offerToast)
         return false
     end
     self._hostDiamondApplied = false
-    -- ERR-065: Never call direct Lua SetRaidTarget("player", 0) (blocked on WoW 16001)!
-    -- Only offer 1-click native /tm [@player] 0 toast when explicitly requested on bag exit while grouped & marked 3.
+    -- ERR-065 + ERR-068: Never call direct Lua SetRaidTarget("player", 0);
+    -- offer 1-click native /target player + /tm 0 toast on bag exit when marked 3.
     if offerToast and hadMark then
         return self:ShowClearDiamondToast()
     end
@@ -4197,8 +4266,8 @@ function S:CreateMainFrame()
 
     -- Quick Action Buttons Row
     local btnDefs = {
-        { label = "Toggle Host",  w = 90, fn = function() S:ToggleHostMode() end },
-        { label = "Bag Down 5m",  w = 90, fn = function() S:ArmBagDown(5) end },
+        { label = "Toggle Host",  w = 90, secureHostToggle = true },
+        { label = "Bag Down 5m",  w = 90, secureBagDown = true },
         { label = "Ask (/s)",     w = 80, secureAsk = true },
         { label = "Thanks",       w = 74, fn = function() S:ShowThankYouToast(true) end },
         { label = "Test Toast",   w = 78, fn = function() S:ShowRefreshToast(true) end },
@@ -4230,7 +4299,55 @@ function S:CreateMainFrame()
     local bx = 16
     for _, bd in ipairs(btnDefs) do
         local b
-        if bd.secureAsk or bd.secureMacro then
+        if bd.secureHostToggle then
+            -- ERR-068: Hardware-secure Toggle Host button applies /target player + /tm 3 on ON, /tm 0 on OFF!
+            b = CreateFrame("Button", "SnuggiesHubHostToggleSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
+            b:RegisterForClicks("AnyDown", "AnyUp")
+            b:SetAttribute("useOnKeyDown", false)
+            b:SetAttribute("type", "macro")
+            b:SetAttribute("type1", "macro")
+            b:SetAttribute("macrotext", "")
+            b:SetAttribute("macrotext1", "")
+            b:HookScript("PreClick", function(btn, _, down)
+                if down or (InCombatLockdown and InCombatLockdown()) then return end
+                local curOn = (S:EnsureDB().settings.hostEnabled == true)
+                local m = ""
+                if curOn then
+                    m = S:GetClearDiamondMacro()
+                elseif S:CanUseHostDiamondMacro() then
+                    m = S:BuildPlayerDiamondMacro(3)
+                end
+                btn:SetAttribute("macrotext", m)
+                btn:SetAttribute("macrotext1", m)
+            end)
+            b:HookScript("PostClick", function(_, _, down)
+                if not down then
+                    pcall(S.ToggleHostMode, S)
+                end
+            end)
+            f.hubHostToggleBtn = b
+        elseif bd.secureBagDown then
+            -- ERR-068: Hardware-secure Bag Down 5m button applies /target player + /tm 3 cleanly!
+            b = CreateFrame("Button", "SnuggiesHubBagDownSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
+            b:RegisterForClicks("AnyDown", "AnyUp")
+            b:SetAttribute("useOnKeyDown", false)
+            b:SetAttribute("type", "macro")
+            b:SetAttribute("type1", "macro")
+            b:SetAttribute("macrotext", "")
+            b:SetAttribute("macrotext1", "")
+            b:HookScript("PreClick", function(btn, _, down)
+                if down or (InCombatLockdown and InCombatLockdown()) then return end
+                local m = S:CanUseHostDiamondMacro() and S:BuildPlayerDiamondMacro(3) or ""
+                btn:SetAttribute("macrotext", m)
+                btn:SetAttribute("macrotext1", m)
+            end)
+            b:HookScript("PostClick", function(_, _, down)
+                if not down then
+                    pcall(S.ArmBagDown, S, 5)
+                end
+            end)
+            f.hubBagDownBtn = b
+        elseif bd.secureAsk or bd.secureMacro then
             b = CreateFrame("Button", "SnuggiesHubAskSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
             b:RegisterForClicks("AnyDown", "AnyUp")
             b:SetAttribute("useOnKeyDown", false)
@@ -4245,6 +4362,13 @@ function S:CreateMainFrame()
             b:SetAttribute("macrotext", initMacro)
             b:SetAttribute("macrotext1", initMacro)
             if bd.secureAsk then
+                b:HookScript("PreClick", function(btn, _, down)
+                    if down or (InCombatLockdown and InCombatLockdown()) then return end
+                    local curLbl, curMacro = S:GetHubSayButtonSpec()
+                    btn:SetText(curLbl)
+                    btn:SetAttribute("macrotext", curMacro)
+                    btn:SetAttribute("macrotext1", curMacro)
+                end)
                 b:HookScript("PostClick", function(btn, _, down)
                     if not down then
                         local _, _, isHostBtn = S:GetHubSayButtonSpec()
@@ -5084,6 +5208,8 @@ evFrame:RegisterEvent("BAG_UPDATE_COOLDOWN")
 evFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
 evFrame:RegisterEvent("CHANNEL_UI_UPDATE")
 evFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+evFrame:RegisterEvent("RAID_TARGET_UPDATE")
+evFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
 
 -- Dedicated C++-filtered UNIT_FACTION listeners (RegisterUnitEvent supports up to 2 unit tokens per frame in WoW 1.60.1)
 local function OnPartyUnitFaction(_, _, unit)
@@ -5221,6 +5347,12 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_UPDATE_RESTING" then
         if IsResting and IsResting() then
             S:HideRefreshToast()
+        end
+    elseif event == "RAID_TARGET_UPDATE" or event == "PLAYER_TARGET_CHANGED" then
+        if not (InCombatLockdown and InCombatLockdown()) then
+            if (S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown()) or (S.mainFrame and S.mainFrame:IsShown()) then
+                pcall(S.ApplyHostDiamondMarker, S)
+            end
         end
     elseif event == "CHANNEL_UI_UPDATE" or event == "ZONE_CHANGED_NEW_AREA" then
         S:InvalidateGeneralChannelCache()
