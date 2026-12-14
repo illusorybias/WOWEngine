@@ -371,7 +371,119 @@ function FP:ShowAfkSummaryToast(summary)
 end
 
 -- ============================================================================
--- Lazy-Init Main Window (Live Mage Network Browser + Host & Settings)
+-- Toggleable Inn / Capital Host Prompt Toast (HIGH Strata, Zero Spam)
+-- ============================================================================
+
+function FP:EnsureHostPromptToast()
+    if self.hostPromptToast then
+        return self.hostPromptToast
+    end
+
+    local f = CreateThemedFrame("Frame", "ForeverPortHostPromptToast", UIParent)
+    f:SetSize(416, 116)
+    f:SetPoint("TOP", UIParent, "TOP", 0, -165)
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfFrame) selfFrame:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfFrame) selfFrame:StopMovingOrSizing() end)
+
+    local icon = f:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(24, 24)
+    icon:SetPoint("TOPLEFT", 12, -10)
+    icon:SetTexture(ICON_PATH)
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+    title:SetWidth(338)
+    title:SetJustifyH("LEFT")
+    f.title = title
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(24, 24)
+    closeBtn:SetPoint("TOPRIGHT", -2, -2)
+    closeBtn:SetScript("OnClick", function()
+        FP:SnoozeInnHostPrompt(f._innID)
+        f:Hide()
+    end)
+
+    local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    body:SetPoint("TOPLEFT", 14, -40)
+    body:SetWidth(388)
+    body:SetHeight(30)
+    body:SetJustifyH("LEFT")
+    body:SetJustifyV("TOP")
+    f.body = body
+
+    -- 3 Crisp Buttons (14 + 122 + 12 + 122 + 12 + 120 = 402 <= 416, 0 overlaps!)
+    local hostBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    hostBtn:SetSize(122, 24)
+    hostBtn:SetPoint("TOPLEFT", 14, -80)
+    hostBtn:SetText("|cff4cff88Host Now|r")
+    hostBtn:SetScript("OnClick", function()
+        f:Hide()
+        FP:StartHosting(false)
+        FP:RefreshMainUI()
+        FP:RefreshHostBeaconPill()
+    end)
+
+    local notNowBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    notNowBtn:SetSize(122, 24)
+    notNowBtn:SetPoint("TOPLEFT", 148, -80)
+    notNowBtn:SetText("Not Now")
+    notNowBtn:SetScript("OnClick", function()
+        FP:SnoozeInnHostPrompt(f._innID)
+        f:Hide()
+    end)
+
+    local turnOffBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    turnOffBtn:SetSize(120, 24)
+    turnOffBtn:SetPoint("TOPLEFT", 282, -80)
+    turnOffBtn:SetText("|cffff9966Turn Off|r")
+    turnOffBtn:SetScript("OnClick", function()
+        FP:GetSettings().promptHostOnInnEnter = false
+        f:Hide()
+        FP:RefreshHostSettingsPanel()
+        FP:Print("Inn entry host prompt turned |cffff6b6bOFF|r (re-enable via Host & Settings or /fp prompt).")
+    end)
+
+    f:Hide()
+    self.hostPromptToast = f
+    return f
+end
+
+function FP:HideHostPromptToast()
+    if self.hostPromptToast and self.hostPromptToast:IsShown() then
+        self.hostPromptToast:Hide()
+    end
+end
+
+function FP:ShowHostPromptToast(inn)
+    if type(inn) ~= "table" then return end
+    if self.hostingActive or self:IsBlockedInTransit() then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    local s = self:GetSettings()
+    if s.promptHostOnInnEnter == false then return end
+
+    local f = self:EnsureHostPromptToast()
+    self:ApplyThemeBackdrop(f, "window")
+    local innLabel = (self.Inns and self.Inns:FormatInnLabel(inn)) or inn.name or "Official Inn"
+    local ratePlain = self:FormatFeePlain(s.feeMode, s.feeCopper)
+    local afkNote = (s.afkFreePorts ~= false) and " | AFK = Free" or ""
+    f._innID = inn.id
+    f.title:SetText("|cff00aeffForeverPort|r -- |cfff5a623Host at " .. tostring(inn.name or innLabel) .. "?|r")
+    f.body:SetText(str_format(
+        "You entered |cff00aeff%s|r. Want to open Inn hosting? (Rate: %s%s)",
+        tostring(innLabel),
+        tostring(ratePlain),
+        afkNote
+    ))
+    f:Show()
+    if f.Raise then f:Raise() end
+end
 -- ============================================================================
 
 local function RoleSortRank(role)
@@ -702,6 +814,9 @@ function FP:RefreshHostSettingsPanel()
     if c.cbAfkFreePorts then
         c.cbAfkFreePorts:SetChecked(s.afkFreePorts ~= false)
     end
+    if c.cbPromptOnInn then
+        c.cbPromptOnInn:SetChecked(s.promptHostOnInnEnter ~= false)
+    end
 
     local minStar = tonumber(s.minTravelerRating) or 0
     c.minStarBtn:SetText(minStar > 0 and str_format("Min Traveler Rating: %.1f+ Stars", minStar) or "Min Traveler Rating: Any")
@@ -733,7 +848,7 @@ function FP:EnsureMainFrame()
     end
 
     local f = CreateThemedFrame("Frame", "ForeverPortMainFrame", UIParent)
-    f:SetSize(672, 548)
+    f:SetSize(672, 574)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -1223,11 +1338,25 @@ function FP:EnsureMainFrame()
         GameTooltip:Show()
     end)
     c.cbAfkFreePorts:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    c.cbPromptOnInn = CreateCheckbox(hostPanel, 10, -302, "Prompt to Host on Inn / Capital Entry", function(v)
+        FP:GetSettings().promptHostOnInnEnter = v
+        if not v then
+            FP:HideHostPromptToast()
+        end
+    end)
+    c.cbPromptOnInn:SetScript("OnEnter", function(selfCb)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Inn / Capital Entry Host Prompt (Default ON)")
+        GameTooltip:AddLine("Prompts you to start Inn hosting whenever you enter an Official Inn or Capital City while not hosting (never triggers on flight paths; 15m per-inn debounce).", 0.85, 0.92, 1.0, true)
+        GameTooltip:Show()
+    end)
+    c.cbPromptOnInn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
     -- Min-Star Cycler & Dual Theme Toggle (strict >= 8px gap below checkboxes)
     local minStarBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
     minStarBtn:SetSize(210, 24)
-    minStarBtn:SetPoint("TOPLEFT", 12, -308)
+    minStarBtn:SetPoint("TOPLEFT", 12, -334)
     minStarBtn:SetScript("OnClick", function()
         local s = FP:GetSettings()
         local cur = tonumber(s.minTravelerRating) or 0
@@ -1258,7 +1387,7 @@ function FP:EnsureMainFrame()
     -- Local Private Ignore Manager (strict TOPLEFT anchoring >= 10px below Min-Star/Theme!)
     local ignBox = CreateFrame("EditBox", nil, hostPanel, "InputBoxTemplate")
     ignBox:SetSize(160, 20)
-    ignBox:SetPoint("TOPLEFT", 16, -342)
+    ignBox:SetPoint("TOPLEFT", 16, -368)
     ignBox:SetAutoFocus(false)
     ignBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
@@ -1285,7 +1414,7 @@ function FP:EnsureMainFrame()
     end)
 
     local ignoreStatus = hostPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    ignoreStatus:SetPoint("TOPLEFT", 14, -372)
+    ignoreStatus:SetPoint("TOPLEFT", 14, -398)
     c.ignoreStatus = ignoreStatus
 
     -- ========================================================================
@@ -2258,6 +2387,10 @@ FP:RegisterUIListener("ForeverPortMainUI", function(kind, payload)
         FP:RefreshMainUI()
         FP:RefreshLFGEmbedPanel()
         FP:RefreshHostBeaconPill()
+    elseif kind == "PROMPT_HOST_INN" then
+        FP:ShowHostPromptToast(payload)
+    elseif kind == "HIDE_HOST_PROMPT" then
+        FP:HideHostPromptToast()
     elseif kind == "PLAYER_DEAD" then
         if FP.arrivalToast and FP.arrivalToast:IsShown() then
             FP.arrivalToast:Hide()
@@ -2265,6 +2398,7 @@ FP:RegisterUIListener("ForeverPortMainUI", function(kind, payload)
         if FP.afkSummaryToast and FP.afkSummaryToast:IsShown() then
             FP.afkSummaryToast:Hide()
         end
+        FP:HideHostPromptToast()
         if FP.hostBeacon and FP.hostBeacon:IsShown() then
             FP.hostBeacon:Hide()
         end
@@ -2319,6 +2453,14 @@ SlashCmdList["FOREVERPORT"] = function(msg)
         FP:RefreshMainUI()
         FP:RefreshHostBeaconPill()
         FP:Print("AFK While Hosting = Free Ports: " .. (s.afkFreePorts and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
+    elseif cmd == "prompt" then
+        local s = FP:GetSettings()
+        s.promptHostOnInnEnter = not (s.promptHostOnInnEnter ~= false)
+        if not s.promptHostOnInnEnter then
+            FP:HideHostPromptToast()
+        end
+        FP:RefreshMainUI()
+        FP:Print("Prompt to Host on Inn / Capital Entry: " .. (s.promptHostOnInnEnter and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     elseif cmd == "host" then
         FP:ToggleHosting()
     elseif cmd == "portal" or cmd == "portals" then
@@ -2363,7 +2505,7 @@ SlashCmdList["FOREVERPORT"] = function(msg)
         FP:RefreshHostBeaconPill()
         if FP.RefreshStatsUI then FP:RefreshStatsUI() end
     else
-        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp stats|r, |cfff5a623/fp afkstats|r (AFK Heroes & Graphs), |cfff5a623/fp host|r, |cfff5a623/fp afkfree|r, |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp fullname|r, |cfff5a623/fp theme|r.")
+        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp stats|r, |cfff5a623/fp afkstats|r, |cfff5a623/fp host|r, |cfff5a623/fp prompt|r (Inn Entry Prompt), |cfff5a623/fp afkfree|r, |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp fullname|r, |cfff5a623/fp theme|r.")
     end
 end
 

@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.2.03"
+FP.VERSION = "1.0.3"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -48,6 +48,7 @@ FP.AFK_NOTICE_TEXT = "Notice: While AFK & Hosting in an Official Inn, all ports 
 FP.HOST_STALE_SECS = 150
 FP.HEARTBEAT_SECS = 50
 FP.NONCE_WINDOW_SECS = 15
+FP.HOST_PROMPT_SNOOZE_SECS = 900 -- 15m per-inn prompt debounce
 FP.MAX_WIRE_BYTES = 254
 
 -- Unlockable AFK Goodwill Ranks (ordered descending by threshold)
@@ -91,6 +92,8 @@ FP.portalSellerActive = false
 FP.afkSession = nil
 FP.currentInn = nil
 FP.currentInnReason = nil
+FP.lastPromptedInnID = nil
+FP.lastPromptedAt = 0
 FP.channelName = nil
 FP.channelID = 0
 FP.heartbeatTicker = nil
@@ -457,6 +460,7 @@ function FP:GetDB()
     if settings.showHostBeacon == nil then settings.showHostBeacon = true end
     if settings.showSecondName == nil then settings.showSecondName = false end
     if settings.afkFreePorts == nil then settings.afkFreePorts = true end
+    if settings.promptHostOnInnEnter == nil then settings.promptHostOnInnEnter = true end
     if settings.sortKey ~= "INN" and settings.sortKey ~= "HOST" and settings.sortKey ~= "ROLE" and settings.sortKey ~= "FEE" and settings.sortKey ~= "RATING" then
         settings.sortKey = "FEE"
     end
@@ -983,6 +987,15 @@ function FP:IsBlockedInTransit()
     return false, nil
 end
 
+function FP:SnoozeInnHostPrompt(innID)
+    if type(innID) == "string" and innID ~= "" then
+        self.lastPromptedInnID = innID
+    elseif self.currentInn and self.currentInn.id then
+        self.lastPromptedInnID = self.currentInn.id
+    end
+    self.lastPromptedAt = GetTime()
+end
+
 function FP:UpdateCurrentInn(quiet, skipAutoHost)
     -- Hard re-entrancy guard (ERR-066): prevents UpdateCurrentInn <-> StartHosting mutual recursion!
     if self._updatingInn then
@@ -990,7 +1003,7 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
     end
     self._updatingInn = true
 
-    -- ERR-072: Strict transit guard (flight paths, flying, dead/ghost) -- NEVER host mid-air!
+    -- ERR-072: Strict transit guard (flight paths, flying, dead/ghost) -- NEVER host or prompt mid-air!
     local blocked, blockReason = self:IsBlockedInTransit()
     if blocked then
         self.currentInn = nil
@@ -1006,6 +1019,7 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
             self.pauseReason = blockReason
         end
         self._updatingInn = false
+        self:NotifyUI("HIDE_HOST_PROMPT")
         self:NotifyUI("INN_UPDATED", nil)
         return nil, blockReason
     end
@@ -1023,6 +1037,8 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
     if (not inn) and self.pauseReason == "FLIGHT_PATH" then
         self.pauseReason = "OUTSIDE_INN"
     end
+
+    local shouldPromptInn = nil
 
     -- CRITICAL: Auto-turn OFF hosting immediately upon leaving an official Inn/Capital!
     if self.hostingActive and not inn then
@@ -1049,9 +1065,28 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
         self.hostingPaused = false
         self.pauseReason = nil
         self:StartHosting(not wasFlightPaused)
+    elseif (not skipAutoHost) and (not self.hostingActive) and (not self._startingHost) and inn
+        and (IsResting and IsResting())
+        and (self:GetSettings().promptHostOnInnEnter ~= false)
+        and (not (InCombatLockdown and InCombatLockdown()))
+    then
+        -- Zero-spam Inn/Capital Host Prompt: fire on entering a new Inn/Capital, or after 15m debounce for the same Inn
+        local nowT = GetTime()
+        local isDifferentInn = (nextID ~= self.lastPromptedInnID)
+        local snoozeExpired = ((nowT - (self.lastPromptedAt or 0)) >= self.HOST_PROMPT_SNOOZE_SECS)
+        if isDifferentInn or (prevID ~= nextID and snoozeExpired) then
+            self.lastPromptedInnID = nextID
+            self.lastPromptedAt = nowT
+            shouldPromptInn = inn
+        end
     end
 
     self._updatingInn = false
+    if not inn or self.hostingActive then
+        self:NotifyUI("HIDE_HOST_PROMPT")
+    elseif shouldPromptInn then
+        self:NotifyUI("PROMPT_HOST_INN", shouldPromptInn)
+    end
     self:NotifyUI("INN_UPDATED", inn)
     return inn, reason
 end
@@ -1524,6 +1559,7 @@ function FP:StartHosting(quiet)
             s.autoAcceptInInn and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"
         ))
     end
+    self:NotifyUI("HIDE_HOST_PROMPT")
     self:NotifyUI("HOST_STATE_UPDATED", true)
     return true
 end
@@ -1677,6 +1713,7 @@ function FP:StartPortalSelling(quiet)
             self:GetRuneOfPortalsCount()
         ))
     end
+    self:NotifyUI("HIDE_HOST_PROMPT")
     self:NotifyUI("HOST_STATE_UPDATED", true)
     return true
 end

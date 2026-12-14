@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.61.18 (2026-12-14 — Full Feature Release: ForeverPort v1.0.3 Toggleable Inn / Capital Host Prompt Toast)
+
+- **Upgraded Embedded `WOWEngine_ForeverPort` to `ForeverPort v1.0.3` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`):**
+  - Added toggleable **Inn / Capital Host Prompt Toast** (`settings.promptHostOnInnEnter = true`, checkbox in `Host & Settings`, `/fp prompt`): entering an Official Inn or Capital City while grounded, resting, out of combat, and not hosting shows a themed `ForeverPortHostPromptToast` (`HIGH` strata, `SetToplevel(true)`) with **`Host Now`**, **`Not Now`** (15m per-inn debounce), and **`Turn Off`** — strictly respecting `IsBlockedInTransit()` and auto-hiding when leaving, starting hosting, boarding a flight path, or dying.
+  - Expanded `ForeverPortMainFrame` (`548px` -> `574px`, `overlaps=0, overflows=0` across `100` audited widgets) and verified **21/21 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.18`**, **`ForeverPort v1.0.3`**, **`Snuggies v1.0.15.03`**, **`ForeverBarker v1.1.0.02`**, and **`ForeverWaves v1.0.4`**.
+
 ## 1.61.17.04 (2026-12-14 — Hotfix: ERR-075 Mirrored Snuggies v1.0.15.03 Host Purple Diamond Drop-Off)
 
 - **Hotfix `ERR-075` — Mirrored `Snuggies v1.0.15.03` (`Modules/WOWEngine_Snuggies/Snuggies.lua`):**
