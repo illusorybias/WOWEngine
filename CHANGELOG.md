@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.61.19.09 (2026-12-14 — P0 Hotfix: ERR-084 Fix Live-Scanned Trainer minSkill=0 Causing Journeyman Fishing Alert at Skill 1/75)
+
+- **P0 Hotfix `ERR-084` — Canonical Tier `minSkill` & `reqLevel` Enforcement Across All Trainers (`MapPins.lua`):**
+  - Fixed live-scanned uncataloged profession trainers (such as **`Uthan Stillwater`** in Mulgore) stamping `minSkill = 0` onto inferred `Journeyman` / `Expert` / `Artisan` tier entries in `MapPins:BuildEntries()`, which caused `Trainer Nearby` to falsely alert `Fishing Journeyman -- Trainable now! (Skill 1/75 -> cap 150)`.
+  - Added canonical `GetRequiredSkillForTier(profName, tierName)` (`Journeyman = 50`, `Expert = 125`, `Artisan = 200` / `225` for secondary quests) enforced unconditionally inside both `BuildEntries()` and `AnalyzeTrainerEntry()`, suppressed Book/Quest secondary `Expert`/`Artisan` tiers on regular trainers, honored `liveTrainerVerifiedZero` for tier alerts, and replaced Unicode em-dashes with clean ASCII `--` in trainer tier notes.
+
 ## 1.61.19.08 (2026-12-14 — Hotfix: ERR-083 Fix Premature Cooking Skill-1 Trainer Alert & Auto-Granted Starter Recipe Guard)
 
 - **Hotfix `ERR-083` — Eliminated Premature Skill-1 `Trainer Nearby` False Positives (`MapPins.lua`):**

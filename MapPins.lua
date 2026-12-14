@@ -1109,10 +1109,12 @@ function MP:BuildEntries()
                                     local mx = maxReqByProf[pName] or 75
                                     local capMax = (mx >= 200) and 300 or ((mx >= 125) and 225 or ((mx >= 50) and 150 or 75))
                                     local tierName = (capMax >= 300) and "Artisan" or ((capMax >= 225) and "Expert" or ((capMax >= 150) and "Journeyman" or "Apprentice"))
+                                    local reqMinSk = (tierName == "Artisan") and ((pName == "Cooking" or pName == "Fishing" or pName == "First Aid") and 225 or 200)
+                                        or ((tierName == "Expert") and 125 or ((tierName == "Journeyman") and 50 or 0))
                                     table.insert(tiersList, {
                                         profession = pName,
                                         tier = tierName,
-                                        minSkill = 0,
+                                        minSkill = reqMinSk,
                                         maxSkill = capMax,
                                     })
                                 end
@@ -1297,6 +1299,19 @@ local function IsAutoGrantedStarterRecipe(rec)
         if stripped ~= "" and AUTO_GRANTED_STARTER_RECIPES[stripped] then return true end
     end
     return false
+end
+
+-- ERR-084: Canonical WoW: Forever 1.60.1.71139 minimum profession skill requirement per tier
+local function GetRequiredSkillForTier(profName, tierName)
+    if tierName == "Journeyman" then return 50 end
+    if tierName == "Expert" then return 125 end
+    if tierName == "Artisan" then
+        if profName == "Cooking" or profName == "Fishing" or profName == "First Aid" then
+            return 225
+        end
+        return 200
+    end
+    return 0
 end
 
 -- ERR-082: Verified WoW: Forever 1.60.1.71139 tier character-level requirements across all 12 professions
@@ -1545,6 +1560,23 @@ function MP:AnalyzeTrainerEntry(entry, opts)
     end
 
     local isSecondary = { Cooking = true, Fishing = true, ["First Aid"] = true }
+    -- Pre-read live trainer scan so we can also respect liveTrainerVerifiedZero for tiers
+    local trainerDBPre = GetTrainerCatalogDB()
+    local charScanPre = GetCharTrainerScanDB(playerName)
+    local charNpcScanPre = charScanPre and (charScanPre[entry.key] or charScanPre[SafeTrimLower(entry.name)]) or nil
+    local liveTrainerVerifiedZeroPre = false
+    if type(charNpcScanPre) == "table" and charNpcScanPre.liveAvailableCount == 0 and type(charNpcScanPre.skillSig) == "string" then
+        local sigPartsPre = {}
+        for pK, pV in pairs(playerProfs) do
+            table.insert(sigPartsPre, tostring(pK) .. "=" .. tostring(tonumber(pV) or 0))
+        end
+        table.sort(sigPartsPre)
+        local curSigPre = tostring(playerLevel) .. "|" .. table.concat(sigPartsPre, ",")
+        if charNpcScanPre.skillSig == curSigPre then
+            liveTrainerVerifiedZeroPre = true
+        end
+    end
+
     local seenTierKey = {}
     if type(entry.tiers) == "table" and entry.trainerExclusiveOnly ~= true then
         for _, t in ipairs(entry.tiers) do
@@ -1556,9 +1588,11 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                     local capRec = playerCaps[cProf]
                     local curSkill = (type(capRec) == "table" and tonumber(capRec.rank)) or tonumber(playerProfs[cProf])
                     local curMaxRank = (type(capRec) == "table" and tonumber(capRec.maxRank)) or 0
-                    local minSk = tonumber(t.minSkill) or 0
+                    -- ERR-084: Always enforce canonical Forever 1.60.1.71139 tier minSkill (50/125/200/225) & reqLevel!
+                    local minSk = math.max(tonumber(t.minSkill) or 0, GetRequiredSkillForTier(cProf, t.tier))
                     local maxSk = tonumber(t.maxSkill) or 300
                     local reqLv = GetRequiredLevelForTier(cProf, t.tier)
+                    local isBookOrQuestTier = isSecondary[cProf] and (t.tier == "Expert" or t.tier == "Artisan")
                     local info = {
                         profession = cProf,
                         tier = t.tier,
@@ -1573,25 +1607,25 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                         -- Suppress already-trained tiers once the player's trained skill cap (maxRank) or skill meets maxSk!
                         if curSkill >= maxSk or curMaxRank >= maxSk then
                             info.state = "maxed"
-                            info.note = string.format("%s %s — Already Trained (%d/%d)", cProf, t.tier, curSkill, math.max(curMaxRank, maxSk))
+                            info.note = string.format("%s %s -- Already Trained (%d/%d)", cProf, t.tier, curSkill, math.max(curMaxRank, maxSk))
                             table.insert(result.maxedTiers, info)
-                        elseif curSkill >= minSk and playerLevel >= reqLv and curMaxRank < maxSk then
+                        elseif (not isBookOrQuestTier) and (not liveTrainerVerifiedZeroPre) and curSkill >= minSk and playerLevel >= reqLv and curMaxRank < maxSk then
                             info.state = "trainable"
-                            info.note = string.format("%s %s — Trainable now! (Skill %d/%d -> cap %d)", cProf, t.tier, curSkill, curMaxRank > 0 and curMaxRank or minSk, maxSk)
+                            info.note = string.format("%s %s -- Trainable now! (Skill %d/%d -> cap %d)", cProf, t.tier, curSkill, curMaxRank > 0 and curMaxRank or minSk, maxSk)
                             table.insert(result.trainableTiers, info)
                         else
                             info.state = "upcoming"
                             if curSkill < minSk then
-                                info.note = string.format("%s %s — Upcoming (need Skill %d, have %d)", cProf, t.tier, minSk, curSkill)
+                                info.note = string.format("%s %s -- Upcoming (need Skill %d, have %d)", cProf, t.tier, minSk, curSkill)
                             else
-                                info.note = string.format("%s %s — Upcoming (need Lv %d, have Lv %d)", cProf, t.tier, reqLv, playerLevel)
+                                info.note = string.format("%s %s -- Upcoming (need Lv %d, have Lv %d)", cProf, t.tier, reqLv, playerLevel)
                             end
                             table.insert(result.upcomingTiers, info)
                         end
                     else
-                        if t.tier == "Apprentice" and playerLevel >= reqLv and (isSecondary[cProf] or primaryCount < 2) then
+                        if t.tier == "Apprentice" and (not liveTrainerVerifiedZeroPre) and playerLevel >= reqLv and (isSecondary[cProf] or primaryCount < 2) then
                             info.state = "learnable_new"
-                            info.note = string.format("%s Apprentice — Can learn new profession (Lv %d+)", cProf, reqLv)
+                            info.note = string.format("%s Apprentice -- Can learn new profession (Lv %d+)", cProf, reqLv)
                             table.insert(result.trainableTiers, info)
                         else
                             info.state = "other"
