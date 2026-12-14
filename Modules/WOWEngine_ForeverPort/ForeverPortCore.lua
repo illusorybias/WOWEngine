@@ -11,7 +11,7 @@ local addonName, NS = ...
 -- ============================================================================
 
 local pairs, ipairs, type, tostring, tonumber, pcall, select = pairs, ipairs, type, tostring, tonumber, pcall, select
-local time, GetTime = time, GetTime
+local time, GetTime, date = time, GetTime, date
 local str_lower, str_upper, str_find, str_sub, str_gsub, str_match, str_format, str_byte =
     string.lower, string.upper, string.find, string.sub, string.gsub, string.match, string.format, string.byte
 local math_floor, math_max, math_min, math_random = math.floor, math.max, math.min, math.random
@@ -35,17 +35,31 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.1.02"
+FP.VERSION = "1.0.2"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
 FP.SCROLL_ITEM_ID = 213548 -- Verified WoW: Forever 1.60.1 Scroll of Liminal Passage
 FP.RUNE_OF_PORTALS_ID = 17032 -- Verified WoW: Forever 1.60.1 Rune of Portals
 FP.MAX_LEADERBOARD = 100
+FP.MAX_AFK_RECENT = 25
+FP.AFK_GOODWILL_BENCHMARK = 2000 -- 20s goodwill benchmark when host has no listed fee
+FP.AFK_NOTICE_TEXT = "Notice: While AFK & Hosting in an Official Inn, all ports are automatically FREE and tracked in AFK Stats!"
 FP.HOST_STALE_SECS = 150
 FP.HEARTBEAT_SECS = 50
 FP.NONCE_WINDOW_SECS = 15
 FP.MAX_WIRE_BYTES = 254
+
+-- Unlockable AFK Goodwill Ranks (ordered descending by threshold)
+FP.AFK_RANKS = {
+    { min = 250, title = "Immortal Portal Deity" },
+    { min = 100, title = "Eternal Leyline Saint" },
+    { min = 50,  title = "AFK Archmage" },
+    { min = 25,  title = "Arcane Nightwatch" },
+    { min = 10,  title = "Innkeeper's Ghost" },
+    { min = 1,   title = "Sleepy Gatekeeper" },
+    { min = 0,   title = "Novice Doorman" },
+}
 
 -- Verified WoW: Forever (1.60.1 / Interface 16001) Mage Group Portal Spells (strictly 6 — zero expansion bleed!)
 FP.MAGE_PORTALS = {
@@ -72,6 +86,7 @@ FP.Inns = Inns
 FP.wowEngineNS = isWOWEngineHost and NS or nil
 FP.hostingActive = false
 FP.portalSellerActive = false
+FP.afkSession = nil
 FP.currentInn = nil
 FP.currentInnReason = nil
 FP.channelName = nil
@@ -271,7 +286,10 @@ function FP:FormatCopperPlain(copper)
     return str_format("%dc", c)
 end
 
-function FP:FormatFeeLabel(feeMode, feeCopper)
+function FP:FormatFeeLabel(feeMode, feeCopper, isAfkFree)
+    if isAfkFree then
+        return "|cff4cff88FREE (AFK)|r"
+    end
     local m = str_upper(tostring(feeMode or "FREE"))
     local c = math_max(0, math_floor(tonumber(feeCopper) or 0))
     if m == "FREE" or c <= 0 then
@@ -282,7 +300,10 @@ function FP:FormatFeeLabel(feeMode, feeCopper)
     return "|cfff5a623Fee|r " .. self:FormatCopper(c)
 end
 
-function FP:FormatFeePlain(feeMode, feeCopper)
+function FP:FormatFeePlain(feeMode, feeCopper, isAfkFree)
+    if isAfkFree then
+        return "FREE (AFK)"
+    end
     local m = str_upper(tostring(feeMode or "FREE"))
     local c = math_max(0, math_floor(tonumber(feeCopper) or 0))
     if m == "FREE" or c <= 0 then
@@ -388,6 +409,7 @@ function FP:GetDB()
     if settings.showGroupFinderTab == nil then settings.showGroupFinderTab = true end
     if settings.showHostBeacon == nil then settings.showHostBeacon = true end
     if settings.showSecondName == nil then settings.showSecondName = false end
+    if settings.afkFreePorts == nil then settings.afkFreePorts = true end
     if settings.sortKey ~= "INN" and settings.sortKey ~= "HOST" and settings.sortKey ~= "ROLE" and settings.sortKey ~= "FEE" and settings.sortKey ~= "RATING" then
         settings.sortKey = "FEE"
     end
@@ -434,6 +456,28 @@ function FP:GetDB()
     EnsureTable(lb, "topSpenders")
     EnsureTable(lb, "topRatedHosts")
     EnsureTable(lb, "topRatedTravelers")
+    EnsureTable(lb, "topAfkHeroes")
+
+    local stats = EnsureTable(root, "stats")
+    local afk = EnsureTable(stats, "afk")
+    afk.totalAfkPortsHosted = tonumber(afk.totalAfkPortsHosted) or 0
+    afk.totalAfkMinutesHosted = tonumber(afk.totalAfkMinutesHosted) or 0
+    afk.afkPortsPerHour = tonumber(afk.afkPortsPerHour) or 0
+    afk.afkGoodwillCopper = tonumber(afk.afkGoodwillCopper) or 0
+    afk.bestAfkSessionPorts = tonumber(afk.bestAfkSessionPorts) or 0
+    afk.bestAfkSessionInn = type(afk.bestAfkSessionInn) == "string" and afk.bestAfkSessionInn or ""
+    afk.bestAfkSessionMins = tonumber(afk.bestAfkSessionMins) or 0
+    afk.bestAfkSessionDate = type(afk.bestAfkSessionDate) == "string" and afk.bestAfkSessionDate or ""
+    afk.longestAfkSessionMins = tonumber(afk.longestAfkSessionMins) or 0
+    afk.totalAfkSessions = tonumber(afk.totalAfkSessions) or 0
+    afk.activeAfkSessions = tonumber(afk.activeAfkSessions) or 0
+    afk.afkRiderPortsTaken = tonumber(afk.afkRiderPortsTaken) or 0
+    afk.afkRiderSavedCopper = tonumber(afk.afkRiderSavedCopper) or 0
+    EnsureTable(afk, "afkByInn")
+    EnsureTable(afk, "afkByHour")
+    EnsureTable(afk, "afkByClass")
+    EnsureTable(afk, "afkByRace")
+    EnsureTable(afk, "recentAfkRiders")
 
     return root
 end
@@ -898,6 +942,10 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
         end
     elseif self.hostingActive and inn and prevID ~= nextID then
         -- Moved between official inns while hosting: push instant delta!
+        if self.afkSession then
+            self.afkSession.innID = inn.id
+            self.afkSession.innName = Inns and Inns:FormatInnLabel(inn) or inn.name
+        end
         self:SendHostBeacon()
     elseif (not skipAutoHost) and (not self.hostingActive) and (not self._startingHost) and inn and self:GetSettings().autoHostInInn then
         self:StartHosting(true)
@@ -906,6 +954,291 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
     self._updatingInn = false
     self:NotifyUI("INN_UPDATED", inn)
     return inn, reason
+end
+
+-- ============================================================================
+-- AFK-Free Hosting Engine & Bounded AFK Telemetry (<= 55 KB Hard Cap)
+-- ============================================================================
+
+local function ScoreAfkHero(rec)
+    if type(rec) ~= "table" then return 0 end
+    local n = tonumber(rec.n) or 0
+    local g = tonumber(rec.g) or 0
+    return (n * 1000000) + math_min(g, 999999)
+end
+
+local function SafeDateStr(fmt)
+    if type(date) == "function" then
+        local ok, s = pcall(date, fmt)
+        if ok and type(s) == "string" then
+            return s
+        end
+    end
+    return ""
+end
+
+local function GetCurrentHourKey()
+    local hStr = SafeDateStr("%H")
+    local hr = tonumber(hStr)
+    if hr and hr >= 0 and hr <= 23 then
+        return tostring(math_floor(hr))
+    end
+    return tostring(math_floor(((time() or 0) % 86400) / 3600))
+end
+
+function FP:GetAfkRank(ports)
+    local n = math_max(0, math_floor(tonumber(ports) or 0))
+    local ranks = self.AFK_RANKS
+    local nextMin = nil
+    for i = 1, #ranks do
+        if n >= ranks[i].min then
+            return ranks[i].title, nextMin
+        end
+        nextMin = ranks[i].min
+    end
+    return "Novice Doorman", 1
+end
+
+function FP:IsPlayerAFK()
+    if not UnitIsAFK then return false end
+    local ok, isAfk = pcall(UnitIsAFK, "player")
+    return ok == true and isAfk == true
+end
+
+function FP:IsAfkHostingFree()
+    if not self:IsHostingActive() then return false end
+    local s = self:GetSettings()
+    if s.afkFreePorts == false then return false end
+    return self:IsPlayerAFK()
+end
+
+function FP:GetEffectiveHostFee()
+    local s = self:GetSettings()
+    if self:IsAfkHostingFree() then
+        return "FREE", 0, true
+    end
+    return (s.feeMode or "FREE"), math_floor(tonumber(s.feeCopper) or 0), false
+end
+
+function FP:GetGoodwillEstimateCopper(normalMode, normalCopper)
+    local m = str_upper(tostring(normalMode or "FREE"))
+    local c = math_max(0, math_floor(tonumber(normalCopper) or 0))
+    if m ~= "FREE" and c > 0 then
+        return c
+    end
+    return self.AFK_GOODWILL_BENCHMARK
+end
+
+function FP:UpdateAfkHeroEntry(hostName, classFile, afkPorts, goodwillCopper)
+    local clean = self:NormalizeName(hostName)
+    local n = math_max(0, math_floor(tonumber(afkPorts) or 0))
+    if clean == "" or n <= 0 then return end
+    local g = math_max(0, math_floor(tonumber(goodwillCopper) or 0))
+    local lb = self:GetDB().leaderboards
+    local cur = lb.topAfkHeroes[clean]
+    if type(cur) == "table" then
+        if n < (tonumber(cur.n) or 0) then n = tonumber(cur.n) or 0 end
+        if g < (tonumber(cur.g) or 0) then g = tonumber(cur.g) or 0 end
+    end
+    self:UpsertCappedMap(lb.topAfkHeroes, clean, {
+        n = n,
+        g = g,
+        c = (type(classFile) == "string" and classFile ~= "") and classFile or (cur and cur.c) or "MAGE",
+    }, ScoreAfkHero, self.MAX_LEADERBOARD)
+end
+
+function FP:StartAfkSession(silent)
+    if self.afkSession then return self.afkSession end
+    if not self:IsHostingActive() then return nil end
+    local db = self:GetDB()
+    local s = db.settings
+    local afk = db.stats.afk
+    local inn = self.currentInn
+    local innLabel = (inn and Inns and Inns:FormatInnLabel(inn)) or (inn and inn.name) or "Official Inn"
+
+    afk.totalAfkSessions = (tonumber(afk.totalAfkSessions) or 0) + 1
+    self.afkSession = {
+        startedAt = time() or 0,
+        innID = inn and inn.id or "",
+        innName = innLabel,
+        ports = 0,
+        uniqueCount = 0,
+        riders = {},
+        savedFeeMode = s.feeMode or "FREE",
+        savedFeeCopper = math_floor(tonumber(s.feeCopper) or 0),
+        goodwillCopper = 0,
+    }
+    self:SendHostBeacon()
+    if not silent then
+        self:Print("|cff00aeffAFK Hosting Active:|r All ports in |cff00aeff" .. tostring(innLabel) .. "|r are automatically |cff4cff88FREE|r while you are AFK (your normal rate is safely preserved).")
+    end
+    self:NotifyUI("AFK_STATE_UPDATED", self.afkSession)
+    return self.afkSession
+end
+
+function FP:FinalizeAfkSession(showWelcomeBack)
+    local sess = self.afkSession
+    if not sess then return nil end
+    self.afkSession = nil
+
+    local db = self:GetDB()
+    local afk = db.stats.afk
+    local now = time() or sess.startedAt
+    local elapsedSecs = math_max(0, now - (sess.startedAt or now))
+    local elapsedMins = 0
+    if sess.ports > 0 or elapsedSecs >= 60 then
+        elapsedMins = math_max(1, math_floor((elapsedSecs + 30) / 60))
+    end
+
+    if elapsedMins > 0 then
+        afk.totalAfkMinutesHosted = (tonumber(afk.totalAfkMinutesHosted) or 0) + elapsedMins
+        if elapsedMins > (tonumber(afk.longestAfkSessionMins) or 0) then
+            afk.longestAfkSessionMins = elapsedMins
+        end
+    end
+
+    local totalMins = tonumber(afk.totalAfkMinutesHosted) or 0
+    local totalPorts = tonumber(afk.totalAfkPortsHosted) or 0
+    if totalMins > 0 and totalPorts > 0 then
+        afk.afkPortsPerHour = math_floor((totalPorts / (totalMins / 60)) * 10 + 0.5) / 10
+    end
+
+    local summary = nil
+    if sess.ports >= 1 then
+        afk.activeAfkSessions = (tonumber(afk.activeAfkSessions) or 0) + 1
+        local todayStr = SafeDateStr("%Y-%m-%d")
+        if sess.ports > (tonumber(afk.bestAfkSessionPorts) or 0) then
+            afk.bestAfkSessionPorts = sess.ports
+            afk.bestAfkSessionInn = tostring(sess.innName or "")
+            afk.bestAfkSessionMins = elapsedMins
+            afk.bestAfkSessionDate = todayStr
+        end
+        local rankTitle = self:GetAfkRank(totalPorts)
+        summary = {
+            ports = sess.ports,
+            mins = elapsedMins,
+            inn = tostring(sess.innName or "Official Inn"),
+            goodwill = math_floor(tonumber(sess.goodwillCopper) or 0),
+            uniqueRiders = math_floor(tonumber(sess.uniqueCount) or 0),
+            rank = rankTitle,
+            totalAfkPorts = totalPorts,
+            date = todayStr,
+        }
+        afk.lastAfkSession = {
+            ports = summary.ports,
+            mins = summary.mins,
+            inn = summary.inn,
+            goodwill = summary.goodwill,
+            uniqueRiders = summary.uniqueRiders,
+            date = summary.date,
+        }
+    end
+
+    if self:IsHostingActive() then
+        self:SendHostBeacon()
+    end
+
+    if showWelcomeBack and summary then
+        self:Print(str_format(
+            "|cff4cff88Welcome back!|r Served |cff00aeff%d FREE port(s)|r while AFK (%dm) in |cff00aeff%s|r | ~%s goodwill gifted | AFK Rank: |cfff5a623%s|r",
+            summary.ports,
+            summary.mins,
+            summary.inn,
+            self:FormatCopper(summary.goodwill),
+            summary.rank
+        ))
+        self:NotifyUI("AFK_SESSION_SUMMARY", summary)
+    end
+    self:NotifyUI("AFK_STATE_UPDATED", nil)
+    self:NotifyUI("STATS_UPDATED")
+    return summary
+end
+
+function FP:SyncAfkHostingState(silent)
+    if self:IsAfkHostingFree() then
+        if not self.afkSession then
+            self:StartAfkSession(silent)
+        end
+    else
+        if self.afkSession then
+            self:FinalizeAfkSession(not silent)
+        end
+    end
+end
+
+function FP:RecordAfkHostPort(travelerName, travelerClass, travelerRace, innID, innName, waivedCopper)
+    local db = self:GetDB()
+    local afk = db.stats.afk
+    local s = db.settings
+    local tName = self:NormalizeName(travelerName)
+    local tClass = (type(travelerClass) == "string" and travelerClass ~= "") and travelerClass or "WARRIOR"
+    local tRace = (type(travelerRace) == "string" and travelerRace ~= "") and travelerRace or "Unknown"
+    local iKey = (type(innID) == "string" and innID ~= "") and innID or tostring(innName or "inn")
+    local waived = math_max(0, math_floor(tonumber(waivedCopper) or 0))
+    if waived <= 0 then
+        local mode = self.afkSession and self.afkSession.savedFeeMode or s.feeMode
+        local cop = self.afkSession and self.afkSession.savedFeeCopper or s.feeCopper
+        waived = self:GetGoodwillEstimateCopper(mode, cop)
+    end
+
+    afk.totalAfkPortsHosted = (tonumber(afk.totalAfkPortsHosted) or 0) + 1
+    afk.afkGoodwillCopper = (tonumber(afk.afkGoodwillCopper) or 0) + waived
+
+    -- Bounded Inn, Hour (0..23), Class, Race breakdowns
+    local curInnCnt = (tonumber(afk.afkByInn[iKey]) or 0) + 1
+    self:UpsertCappedMap(afk.afkByInn, iKey, curInnCnt, ScoreInteger, self.MAX_LEADERBOARD)
+
+    local hrKey = GetCurrentHourKey()
+    afk.afkByHour[hrKey] = (tonumber(afk.afkByHour[hrKey]) or 0) + 1
+    afk.afkByClass[tClass] = (tonumber(afk.afkByClass[tClass]) or 0) + 1
+    afk.afkByRace[tRace] = (tonumber(afk.afkByRace[tRace]) or 0) + 1
+
+    -- 25-entry ring buffer of recent AFK riders (strictly bounded memory)
+    local recent = afk.recentAfkRiders
+    tbl_insert(recent, 1, {
+        n = tName,
+        c = tClass,
+        r = tRace,
+        i = tostring(innName or iKey),
+        t = time() or 0,
+    })
+    while #recent > self.MAX_AFK_RECENT do
+        tbl_remove(recent)
+    end
+
+    -- Update active AFK session live counters
+    if self.afkSession then
+        self.afkSession.ports = (self.afkSession.ports or 0) + 1
+        self.afkSession.goodwillCopper = (self.afkSession.goodwillCopper or 0) + waived
+        local rKey = str_lower(tName)
+        if rKey ~= "" and not self.afkSession.riders[rKey] then
+            self.afkSession.riders[rKey] = true
+            self.afkSession.uniqueCount = (self.afkSession.uniqueCount or 0) + 1
+        end
+    end
+
+    -- Refresh live Ports/Hr rate
+    local liveMins = (tonumber(afk.totalAfkMinutesHosted) or 0)
+    if self.afkSession then
+        liveMins = liveMins + math_max(1, math_floor(((time() or 0) - (self.afkSession.startedAt or 0) + 30) / 60))
+    end
+    if liveMins > 0 then
+        afk.afkPortsPerHour = math_floor((afk.totalAfkPortsHosted / (liveMins / 60)) * 10 + 0.5) / 10
+    end
+
+    -- Sync self into Top-100 AFK Heroes
+    self:UpdateAfkHeroEntry(self:GetPlayerName(), self:GetPlayerClassFile(), afk.totalAfkPortsHosted, afk.afkGoodwillCopper)
+    self:NotifyUI("STATS_UPDATED")
+    self:NotifyUI("AFK_STATE_UPDATED", self.afkSession)
+end
+
+function FP:RecordAfkRiderPort(hostName, innName, savedCopper)
+    local db = self:GetDB()
+    local afk = db.stats.afk
+    local saved = math_max(0, math_floor(tonumber(savedCopper) or self.AFK_GOODWILL_BENCHMARK))
+    afk.afkRiderPortsTaken = (tonumber(afk.afkRiderPortsTaken) or 0) + 1
+    afk.afkRiderSavedCopper = (tonumber(afk.afkRiderSavedCopper) or 0) + saved
+    self:NotifyUI("STATS_UPDATED")
 end
 
 function FP:IsHostingActive()
@@ -928,8 +1261,13 @@ function FP:GetHostBeaconState()
     local roleLabel = (s.role == "ARCANE") and "Arcane Host" or "Friend of Mage"
     local hopsHosted = math_floor(tonumber(p.portsHosted) or 0)
     local rTxt = self:FormatRating(p.starSumHost, p.starCountHost)
+    local isAfkFree = isInnLive and self:IsAfkHostingFree()
+    local afkSessionHops = self.afkSession and math_floor(tonumber(self.afkSession.ports) or 0) or 0
 
     if isInnLive and isPortalLive then
+        if isAfkFree then
+            return true, "AFK_BOTH", (self.currentInn and self.currentInn.name) or "Inn", "Inn (AFK) + Portals", "FREE (AFK)", afkSessionHops, rTxt
+        end
         local feePlain = (s.feeMode == "FREE" or (s.feeCopper or 0) <= 0) and "FREE" or self:FormatCopperPlain(s.feeCopper or 0)
         return true, "BOTH", (self.currentInn and self.currentInn.name) or "Inn", "Inn + Portals", feePlain, hopsHosted, rTxt
     elseif isPortalLive then
@@ -937,6 +1275,9 @@ function FP:GetHostBeaconState()
         local pFee = (s.portalFeeMode == "FREE" or (s.portalFeeCopper or 0) <= 0) and "FREE" or self:FormatCopperPlain(s.portalFeeCopper or 0)
         return true, "PORTAL", zone, str_format("Portals (%d Runes)", self:GetRuneOfPortalsCount()), pFee, math_floor(tonumber(p.portalsSold) or 0), rTxt
     elseif isInnLive then
+        if isAfkFree then
+            return true, "AFK", (self.currentInn and self.currentInn.name) or "", roleLabel, "FREE (AFK)", afkSessionHops, rTxt
+        end
         local feePlain = (s.feeMode == "FREE" or (s.feeCopper or 0) <= 0) and "FREE" or self:FormatCopperPlain(s.feeCopper or 0)
         return true, "INN", (self.currentInn and self.currentInn.name) or "", roleLabel, feePlain, hopsHosted, rTxt
     end
@@ -948,24 +1289,35 @@ function FP:SendHostBeacon()
     local db = self:GetDB()
     local s = db.settings
     local p = db.personal
+    local afk = db.stats.afk
     local inn = self.currentInn
     local autoAcc = s.autoAcceptInInn and "1" or "0"
     local allowSec = s.showSecondName and "1" or "0"
+    local effMode, effCopper, isAfkFree = self:GetEffectiveHostFee()
+    local afkFlag = isAfkFree and "1" or "0"
+    local afkTotal = math_floor(tonumber(afk.totalAfkPortsHosted) or 0)
+    local afkGoodwill = math_floor(tonumber(afk.afkGoodwillCopper) or 0)
     local selfBase, selfSec, selfFull = self:GetSelfNameParts()
     local payload = str_format(
-        "H|%s|%s|%s|%d|%s|%d|%d|%d|%s|%s|%s",
+        "H|%s|%s|%s|%d|%s|%d|%d|%d|%s|%s|%s|%s|%d|%d",
         tostring(inn.id),
         tostring(s.role or "FRIEND"),
-        tostring(s.feeMode or "FREE"),
-        math_floor(tonumber(s.feeCopper) or 0),
+        tostring(effMode),
+        effCopper,
         autoAcc,
         math_floor(tonumber(p.starSumHost) or 0),
         math_floor(tonumber(p.starCountHost) or 0),
         math_floor(tonumber(p.portsHosted) or 0),
         self:GetPlayerClassFile(),
         self.VERSION,
-        allowSec
+        allowSec,
+        afkFlag,
+        afkTotal,
+        afkGoodwill
     )
+    if afkTotal > 0 then
+        self:UpdateAfkHeroEntry(selfBase, self:GetPlayerClassFile(), afkTotal, afkGoodwill)
+    end
     -- Also keep our own listing fresh in liveHosts under single canonical key
     self:UpsertLiveHost(selfFull, {
         name = selfBase,
@@ -977,8 +1329,11 @@ function FP:SendHostBeacon()
         innID = inn.id,
         innName = Inns and Inns:FormatInnLabel(inn) or inn.name,
         role = s.role or "FRIEND",
-        feeMode = s.feeMode or "FREE",
-        feeCopper = math_floor(tonumber(s.feeCopper) or 0),
+        feeMode = effMode,
+        feeCopper = effCopper,
+        isAfkFree = isAfkFree,
+        afkPortsHosted = afkTotal,
+        afkGoodwillCopper = afkGoodwill,
         autoAccept = s.autoAcceptInInn == true,
         starSum = math_floor(tonumber(p.starSumHost) or 0),
         starCount = math_floor(tonumber(p.starCountHost) or 0),
@@ -1013,6 +1368,7 @@ function FP:StartHosting(quiet)
     self.hostingActive = true
     self._startingHost = false
     self:EnsureHiddenChannel()
+    self:SyncAfkHostingState(true)
     self:SendHostBeacon()
 
     if self.heartbeatTicker and self.heartbeatTicker.Cancel then
@@ -1049,6 +1405,9 @@ function FP:StopHosting(quiet, reason)
     local wasHosting = self.hostingActive
     local lastInnID = self.currentInn and self.currentInn.id or ""
     self.hostingActive = false
+    if self.afkSession then
+        self:FinalizeAfkSession(not quiet)
+    end
     if self.heartbeatTicker and self.heartbeatTicker.Cancel then
         self.heartbeatTicker:Cancel()
         self.heartbeatTicker = nil
@@ -1397,7 +1756,8 @@ function FP:RequestPort(hostEntry)
     local p = db.personal
     local nonce = GenerateNonce()
     local innLabel = hostEntry.innName or (Inns and Inns:FormatInnLabel(hostEntry.innID)) or "Inn"
-    local feePlain = self:FormatFeePlain(hostEntry.feeMode, hostEntry.feeCopper)
+    local isAfkFree = (hostEntry.isAfkFree == true)
+    local feePlain = self:FormatFeePlain(hostEntry.feeMode, hostEntry.feeCopper, isAfkFree)
 
     self.activeHop = {
         nonce = nonce,
@@ -1410,8 +1770,10 @@ function FP:RequestPort(hostEntry)
         travelerRace = self:GetPlayerRaceName(),
         innID = hostEntry.innID or "",
         innName = innLabel,
-        feeMode = hostEntry.feeMode or "FREE",
-        feeCopper = math_floor(tonumber(hostEntry.feeCopper) or 0),
+        feeMode = isAfkFree and "FREE" or (hostEntry.feeMode or "FREE"),
+        feeCopper = isAfkFree and 0 or math_floor(tonumber(hostEntry.feeCopper) or 0),
+        wasAfkFree = isAfkFree,
+        waivedCopper = isAfkFree and self.AFK_GOODWILL_BENCHMARK or 0,
         startedAt = GetTime(),
         scrollCastAt = 0,
         arrived = false,
@@ -1448,7 +1810,7 @@ function FP:RequestPort(hostEntry)
 
     self:Print(str_format(
         "Port requested from |cfff5a623%s|r -> |cff00aeff%s|r (%s). Once grouped, click |cff4cff88Cast Scroll|r!",
-        hostName, innLabel, self:FormatFeeLabel(hostEntry.feeMode, hostEntry.feeCopper)
+        hostName, innLabel, self:FormatFeeLabel(hostEntry.feeMode, hostEntry.feeCopper, isAfkFree)
     ))
     self:NotifyUI("HOP_UPDATED", self.activeHop)
     return true
@@ -1483,6 +1845,15 @@ function FP:CompleteActiveHop(goldOverride, tradeVerifiedOverride)
         hop.portalCity
     )
 
+    -- Record AFK Hosting / AFK Rider telemetry when served under AFK-Free Hosting!
+    if hop.wasAfkFree then
+        if hop.isHostSide then
+            self:RecordAfkHostPort(hop.travelerName, hop.travelerClass, hop.travelerRace, hop.innID, hop.innName, hop.waivedCopper)
+        else
+            self:RecordAfkRiderPort(hop.hostName, hop.innName, hop.waivedCopper)
+        end
+    end
+
     -- Notify peer so mutual nonce is unlocked for Two-Way 1-5★ Rating!
     local peer = hop.isHostSide and hop.travelerName or hop.hostName
     if peer and peer ~= "" then
@@ -1502,8 +1873,8 @@ function FP:CompleteActiveHop(goldOverride, tradeVerifiedOverride)
 
     self:NotifyUI("HOP_ARRIVED", hop)
 
-    -- If traveler on a FREE hop with autoThankLeave enabled, cleanly offer or auto-thank-and-leave
-    if (not hop.isHostSide) and (hop.feeMode == "FREE" or (hop.feeCopper or 0) <= 0) and self:GetSettings().autoThankLeave then
+    -- If traveler on a FREE or AFK-FREE hop with autoThankLeave enabled, cleanly auto-thank-and-leave
+    if (not hop.isHostSide) and (hop.wasAfkFree or hop.feeMode == "FREE" or (hop.feeCopper or 0) <= 0) and self:GetSettings().autoThankLeave then
         self:ThankAndLeaveHop(hop)
     end
 end
@@ -1633,8 +2004,15 @@ function FP:HandlePartyInviteRequest(inviterRaw)
 
     -- Gate 6: All checks passed -> unprotected AcceptGroup() + hide popup!
     self.pendingHandshakes[key] = nil
-    local feeM = isPortalReq and (s.portalFeeMode or "TIP") or (s.feeMode or "FREE")
-    local feeC = math_floor(tonumber(isPortalReq and s.portalFeeCopper or s.feeCopper) or 0)
+    local isAfkFree = (not isPortalReq) and self:IsAfkHostingFree()
+    if isAfkFree and not self.afkSession then
+        self:StartAfkSession(true)
+    end
+    local normalMode = isPortalReq and (s.portalFeeMode or "TIP") or (s.feeMode or "FREE")
+    local normalCopper = math_floor(tonumber(isPortalReq and s.portalFeeCopper or s.feeCopper) or 0)
+    local feeM = isAfkFree and "FREE" or normalMode
+    local feeC = isAfkFree and 0 or normalCopper
+    local waivedCopper = isAfkFree and self:GetGoodwillEstimateCopper(normalMode, normalCopper) or 0
     local destLabel = isPortalReq and ("Portal: " .. tostring(hs.portalCity or "Capital")) or (Inns and Inns:FormatInnLabel(inn) or inn.name)
     local destID = isPortalReq and ("portal_" .. str_lower(tostring(hs.portalCity or "capital"))) or inn.id
 
@@ -1653,6 +2031,8 @@ function FP:HandlePartyInviteRequest(inviterRaw)
         innName = destLabel,
         feeMode = feeM,
         feeCopper = feeC,
+        wasAfkFree = isAfkFree,
+        waivedCopper = waivedCopper,
         startedAt = GetTime(),
         arrived = false,
         tradeGoldCopper = 0,
@@ -1668,9 +2048,12 @@ function FP:HandlePartyInviteRequest(inviterRaw)
         pcall(StaticPopup_Hide, "PARTY_INVITE")
     end
 
-    local aMsg = str_format("A|%s|%s|%s|%d", tostring(hs.nonce), tostring(destID), tostring(feeM), feeC)
+    local aMsg = str_format("A|%s|%s|%s|%d|%s", tostring(hs.nonce), tostring(destID), tostring(feeM), feeC, isAfkFree and "1" or "0")
     self:SendWire(aMsg, "WHISPER", inviter)
-    self:Print(str_format("Auto-accepted verified ForeverPort %s |cfff5a623%s|r -> |cff00aeff%s|r!", isPortalReq and "portal buyer" or "traveler", inviter, destLabel))
+    if isAfkFree and SendChatMessage then
+        pcall(SendChatMessage, str_format("[ForeverPort] Host is currently AFK in %s -- this port is FREE! Safe travels!", tostring(destLabel)), "WHISPER", nil, inviter)
+    end
+    self:Print(str_format("Auto-accepted verified ForeverPort %s |cfff5a623%s|r -> |cff00aeff%s|r%s!", isPortalReq and "portal buyer" or "traveler", inviter, destLabel, isAfkFree and " |cff4cff88(AFK-FREE)|r" or ""))
     self:NotifyUI("HOP_UPDATED", self.activeHop)
 end
 
@@ -1750,6 +2133,19 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
         local innID = parts[2] or ""
         local inn = Inns and Inns:GetInnByID(innID)
         local innName = inn and Inns:FormatInnLabel(inn) or innID
+        local isAfkFree = (parts[13] == "1")
+        local afkPortsHosted = math_max(0, math_floor(tonumber(parts[14]) or 0))
+        local afkGoodwillCopper = math_max(0, math_floor(tonumber(parts[15]) or 0))
+        local hostClass = (type(parts[10]) == "string" and parts[10] ~= "") and parts[10] or "MAGE"
+        local parsedFeeMode = (parts[4] == "FREE" or parts[4] == "TIP" or parts[4] == "FIXED") and parts[4] or "FREE"
+        local parsedFeeCopper = math_max(0, math_floor(tonumber(parts[5]) or 0))
+        if isAfkFree then
+            parsedFeeMode = "FREE"
+            parsedFeeCopper = 0
+        end
+        if afkPortsHosted > 0 then
+            self:UpdateAfkHeroEntry(baseN, hostClass, afkPortsHosted, afkGoodwillCopper)
+        end
         self:UpsertLiveHost(sender, {
             name = baseN,
             baseName = baseN,
@@ -1760,13 +2156,16 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
             innID = innID,
             innName = innName,
             role = (parts[3] == "ARCANE" or parts[3] == "FRIEND") and parts[3] or "FRIEND",
-            feeMode = (parts[4] == "FREE" or parts[4] == "TIP" or parts[4] == "FIXED") and parts[4] or "FREE",
-            feeCopper = math_max(0, math_floor(tonumber(parts[5]) or 0)),
+            feeMode = parsedFeeMode,
+            feeCopper = parsedFeeCopper,
+            isAfkFree = isAfkFree,
+            afkPortsHosted = afkPortsHosted,
+            afkGoodwillCopper = afkGoodwillCopper,
             autoAccept = (parts[6] == "1"),
             starSum = math_max(0, math_floor(tonumber(parts[7]) or 0)),
             starCount = math_max(0, math_floor(tonumber(parts[8]) or 0)),
             portsHosted = math_max(0, math_floor(tonumber(parts[9]) or 0)),
-            classFile = (type(parts[10]) == "string" and parts[10] ~= "") and parts[10] or "MAGE",
+            classFile = hostClass,
             source = "FP",
             isSelf = false,
             lastSeen = GetTime(),
@@ -1873,7 +2272,15 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
         local nonce = parts[2] or ""
         if self.activeHop and self.activeHop.nonce == nonce then
             self.activeHop.hostAccepted = true
-            self:Print(str_format("|cff4cff88%s accepted!|r Click |cff00aeffCast Scroll|r to jump to %s.", senderShort, tostring(self.activeHop.innName or "the Inn")))
+            if parts[6] == "1" then
+                self.activeHop.wasAfkFree = true
+                self.activeHop.feeMode = "FREE"
+                self.activeHop.feeCopper = 0
+                if (self.activeHop.waivedCopper or 0) <= 0 then
+                    self.activeHop.waivedCopper = self.AFK_GOODWILL_BENCHMARK
+                end
+            end
+            self:Print(str_format("|cff4cff88%s accepted%s!|r Click |cff00aeffCast Scroll|r to jump to %s.", senderShort, self.activeHop.wasAfkFree and " (AFK - FREE)" or "", tostring(self.activeHop.innName or "the Inn")))
             self:NotifyUI("HOP_UPDATED", self.activeHop)
         end
     elseif op == "D" then
@@ -2050,14 +2457,20 @@ local unitEvtFrame = CreateFrame("Frame")
 if unitEvtFrame.RegisterUnitEvent then
     unitEvtFrame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
     unitEvtFrame:RegisterUnitEvent("UNIT_AURA", "player")
+    unitEvtFrame:RegisterUnitEvent("PLAYER_FLAGS_CHANGED", "player")
 else
     unitEvtFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
     unitEvtFrame:RegisterEvent("UNIT_AURA")
+    unitEvtFrame:RegisterEvent("PLAYER_FLAGS_CHANGED")
 end
 
 unitEvtFrame:SetScript("OnEvent", function(_, event, unit, _, spellID)
     if unit ~= "player" then return end
-    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+    if event == "PLAYER_FLAGS_CHANGED" then
+        if FP.hostingActive or FP.afkSession then
+            FP:SyncAfkHostingState(false)
+        end
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         local hop = FP.activeHop
         if not hop or hop.isHostSide or hop.completed then return end
         local spellName = nil

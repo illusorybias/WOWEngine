@@ -19,6 +19,8 @@ ignore:
   - agent/*
   - branding
   - branding/*
+  - docs
+  - docs/*
   - wowengine_shots
   - wowengine_shots/*
   - CURSEFORGE_PAGE_COPY.md

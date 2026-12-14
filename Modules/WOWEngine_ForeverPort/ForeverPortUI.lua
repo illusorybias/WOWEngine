@@ -253,6 +253,8 @@ function FP:ShowArrivalToast(hop)
 
     if hop.tradeVerified then
         f.badge:SetText("|cff4cff885|r" .. STAR_ICON .. " |cff4cff88Trade Verified (OK)|r  (" .. self:FormatCopper(hop.tradeGoldCopper or 0) .. ")")
+    elseif hop.wasAfkFree then
+        f.badge:SetText("|cff4cff88FREE (AFK Host)|r -- Host is AFK; safe travels & rate below!")
     elseif (hop.feeCopper or 0) > 0 then
         f.badge:SetText("Listed: " .. self:FormatFeeLabel(hop.feeMode, hop.feeCopper) .. "  |cff9bb3cc(Auto-verifies on trade)|r")
     else
@@ -273,6 +275,97 @@ function FP:ShowArrivalToast(hop)
         end
     end
 
+    f:Show()
+    if f.Raise then f:Raise() end
+end
+
+-- ============================================================================
+-- Dismissible Welcome Back AFK Hosting Summary Toast (HIGH Strata, Zero Taint)
+-- ============================================================================
+
+function FP:EnsureAfkSummaryToast()
+    if self.afkSummaryToast then
+        return self.afkSummaryToast
+    end
+
+    local f = CreateThemedFrame("Frame", "ForeverPortAfkSummaryToast", UIParent)
+    f:SetSize(404, 122)
+    f:SetPoint("TOP", UIParent, "TOP", 0, -180)
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfFrame) selfFrame:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfFrame) selfFrame:StopMovingOrSizing() end)
+
+    local icon = f:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(24, 24)
+    icon:SetPoint("TOPLEFT", 12, -10)
+    icon:SetTexture(ICON_PATH)
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+    title:SetText("|cff4cff88Welcome Back!|r |cff00aeffAFK Hosting Summary|r")
+    f.title = title
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(24, 24)
+    closeBtn:SetPoint("TOPRIGHT", -2, -2)
+    closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+    local line1 = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    line1:SetPoint("TOPLEFT", 14, -40)
+    line1:SetPoint("TOPRIGHT", -14, -40)
+    line1:SetJustifyH("LEFT")
+    f.line1 = line1
+
+    local line2 = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    line2:SetPoint("TOPLEFT", 14, -60)
+    line2:SetPoint("TOPRIGHT", -14, -60)
+    line2:SetJustifyH("LEFT")
+    f.line2 = line2
+
+    local viewBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    viewBtn:SetSize(140, 24)
+    viewBtn:SetPoint("BOTTOMLEFT", 14, 12)
+    viewBtn:SetText("View AFK Stats")
+    viewBtn:SetScript("OnClick", function()
+        f:Hide()
+        if FP.ToggleStatsUI then
+            FP:ToggleStatsUI("afk")
+        end
+    end)
+
+    local dismissBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    dismissBtn:SetSize(100, 24)
+    dismissBtn:SetPoint("LEFT", viewBtn, "RIGHT", 8, 0)
+    dismissBtn:SetText("Dismiss")
+    dismissBtn:SetScript("OnClick", function() f:Hide() end)
+
+    f:Hide()
+    self.afkSummaryToast = f
+    return f
+end
+
+function FP:ShowAfkSummaryToast(summary)
+    if type(summary) ~= "table" then return end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
+
+    local f = self:EnsureAfkSummaryToast()
+    self:ApplyThemeBackdrop(f, "window")
+    f.line1:SetText(str_format(
+        "Served |cff4cff88%d FREE port(s)|r while AFK (%dm) in |cff00aeff%s|r",
+        math_floor(tonumber(summary.ports) or 0),
+        math_floor(tonumber(summary.mins) or 0),
+        tostring(summary.inn or "Official Inn")
+    ))
+    f.line2:SetText(str_format(
+        "Goodwill Gifted: ~%s  |  AFK Rank: |cfff5a623%s|r",
+        self:FormatCopper(summary.goodwill or 0),
+        tostring(summary.rank or "Sleepy Gatekeeper")
+    ))
     f:Show()
     if f.Raise then f:Raise() end
 end
@@ -313,8 +406,8 @@ local function SortHostsList(list, sortKey, sortAsc)
                 cmp = ((a.starCount or 0) < (b.starCount or 0)) and -1 or 1
             end
         else
-            local fa = (a.feeMode == "FREE") and 0 or (a.feeCopper or 0)
-            local fb = (b.feeMode == "FREE") and 0 or (b.feeCopper or 0)
+            local fa = (a.isAfkFree or a.feeMode == "FREE") and 0 or (a.feeCopper or 0)
+            local fb = (b.isAfkFree or b.feeMode == "FREE") and 0 or (b.feeCopper or 0)
             if fa ~= fb then cmp = (fa < fb) and -1 or 1 end
         end
 
@@ -390,7 +483,7 @@ function FP:RefreshNetworkRows()
         elseif fm == "PORTAL" then
             pass = isPortal
         elseif fm == "FREE" then
-            pass = (h.feeMode == "FREE" or (h.feeCopper or 0) <= 0)
+            pass = (h.isAfkFree == true or h.feeMode == "FREE" or (h.feeCopper or 0) <= 0)
         elseif fm == "FRIEND" then
             pass = (h.role == "FRIEND")
         elseif fm == "STAR4" then
@@ -435,9 +528,10 @@ function FP:RefreshNetworkRows()
             else
                 row.innText:SetText("|cff00aeff" .. tostring(h.innName or h.innID or "Inn") .. "|r")
             end
+            local afkTag = h.isAfkFree and " |cff4cff88[AFK-FREE]|r" or ""
             local autoTag = h.autoAccept and " |cff4cff88[Auto]|r" or ""
             local srcTag = (h.source == "LSSN") and " |cff8aa2bc[LSSN]|r" or ""
-            row.hostText:SetText(ColorByClass(self:GetDisplayName(h), h.classFile) .. autoTag .. srcTag)
+            row.hostText:SetText(ColorByClass(self:GetDisplayName(h), h.classFile) .. afkTag .. autoTag .. srcTag)
             if isPortal then
                 row.roleText:SetText("|cffc084fcPortal Seller|r")
             elseif h.role == "ARCANE" then
@@ -445,7 +539,7 @@ function FP:RefreshNetworkRows()
             else
                 row.roleText:SetText("|cfff5a623Friend of Mage|r")
             end
-            row.feeText:SetText(self:FormatFeeLabel(h.feeMode, h.feeCopper))
+            row.feeText:SetText(self:FormatFeeLabel(h.feeMode, h.feeCopper, h.isAfkFree))
             local rTxt = self:FormatRating(h.starSum, h.starCount)
             row.rateText:SetText(rTxt)
             if isPortal and row.pinBtn then
@@ -499,11 +593,29 @@ function FP:RefreshMainUI()
     local inn = self.currentInn
     if inn then
         local innLabel = (self.Inns and self.Inns:FormatInnLabel(inn)) or inn.name
-        f.innStatus:SetText("|cff4cff88Official Inn:|r |cff00aeff" .. innLabel .. "|r" .. (self.hostingActive and " |cfff5a623[HOSTING]|r" or ""))
+        local hostBadge = ""
+        if self:IsAfkHostingFree() then
+            hostBadge = " |cff4cff88[HOSTING AFK - FREE]|r"
+        elseif self.hostingActive then
+            hostBadge = " |cfff5a623[HOSTING]|r"
+        end
+        f.innStatus:SetText("|cff4cff88Official Inn:|r |cff00aeff" .. innLabel .. "|r" .. hostBadge)
     elseif self.currentInnReason == "CAMP_REST" then
         f.innStatus:SetText("|cffff6b6bOpen-World Camp Rest|r (Step into an Official Inn to Host)")
     else
         f.innStatus:SetText("|cff9bb3ccNot in an Official Inn|r (Traveler Mode)")
+    end
+
+    if f.afkNoticeText then
+        local s = self:GetSettings()
+        if self:IsAfkHostingFree() then
+            local liveHops = self.afkSession and math_floor(tonumber(self.afkSession.ports) or 0) or 0
+            f.afkNoticeText:SetText(str_format("|cff4cff88AFK-FREE HOSTING ACTIVE:|r All ports are currently FREE & tracked! (Session AFK Hops: |cff00aeff%d|r)", liveHops))
+        elseif s.afkFreePorts ~= false then
+            f.afkNoticeText:SetText("|cff00aeff" .. tostring(self.AFK_NOTICE_TEXT) .. "|r")
+        else
+            f.afkNoticeText:SetText("|cff8aa2bcAFK-Free Hosting is currently disabled in Host & Settings (default ON).|r")
+        end
     end
 
     local sc = self:GetScrollCount()
@@ -566,7 +678,8 @@ function FP:RefreshHostSettingsPanel()
     end
 
     c.roleStatus:SetText("Active Role: " .. (s.role == "ARCANE" and "|cff3fc7ebArcane Host (Mage)|r" or "|cfff5a623Friend of Mage (Any Class)|r"))
-    c.rateStatus:SetText("Current Listed Rate: " .. self:FormatFeeLabel(s.feeMode, s.feeCopper) .. "  |cff8aa2bc(In-game gold/silver only)|r")
+    local afkRateNote = self:IsAfkHostingFree() and "  |cff4cff88(Overridden to FREE while AFK)|r" or "  |cff8aa2bc(In-game gold/silver only)|r"
+    c.rateStatus:SetText("Current Listed Rate: " .. self:FormatFeeLabel(s.feeMode, s.feeCopper) .. afkRateNote)
 
     local g = math_floor((s.feeCopper or 0) / 10000)
     local sv = math_floor(((s.feeCopper or 0) % 10000) / 100)
@@ -583,6 +696,9 @@ function FP:RefreshHostSettingsPanel()
     c.cbSeparateIcon:SetChecked(s.separateMinimapIcon == true)
     if c.cbShowSecondName then
         c.cbShowSecondName:SetChecked(s.showSecondName == true)
+    end
+    if c.cbAfkFreePorts then
+        c.cbAfkFreePorts:SetChecked(s.afkFreePorts ~= false)
     end
 
     local minStar = tonumber(s.minTravelerRating) or 0
@@ -615,7 +731,7 @@ function FP:EnsureMainFrame()
     end
 
     local f = CreateThemedFrame("Frame", "ForeverPortMainFrame", UIParent)
-    f:SetSize(672, 480)
+    f:SetSize(672, 498)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -681,11 +797,26 @@ function FP:EnsureMainFrame()
         end
     end)
 
+    -- Default Visible AFK-Free Hosting Notice Banner (visible on both Network & Host tabs!)
+    local afkBanner = CreateFrame("Frame", nil, f)
+    afkBanner:SetPoint("TOPLEFT", 14, -88)
+    afkBanner:SetPoint("TOPRIGHT", -14, -88)
+    afkBanner:SetHeight(16)
+    local afkBg = afkBanner:CreateTexture(nil, "BACKGROUND")
+    afkBg:SetAllPoints(afkBanner)
+    afkBg:SetColorTexture(0.00, 0.45, 0.72, 0.18)
+    local afkNoticeText = afkBanner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    afkNoticeText:SetPoint("LEFT", 6, 0)
+    afkNoticeText:SetPoint("RIGHT", -6, 0)
+    afkNoticeText:SetJustifyH("LEFT")
+    afkNoticeText:SetText("|cff00aeff" .. tostring(self.AFK_NOTICE_TEXT) .. "|r")
+    f.afkNoticeText = afkNoticeText
+
     -- ========================================================================
     -- PANEL 1: Live Mage Network Browser
     -- ========================================================================
     local netPanel = CreateThemedFrame("Frame", nil, f)
-    netPanel:SetPoint("TOPLEFT", 12, -90)
+    netPanel:SetPoint("TOPLEFT", 12, -108)
     netPanel:SetPoint("BOTTOMRIGHT", -12, 48)
     f.netPanel = netPanel
 
@@ -872,7 +1003,7 @@ function FP:EnsureMainFrame()
     -- PANEL 2: Host Controls & Settings
     -- ========================================================================
     local hostPanel = CreateThemedFrame("Frame", nil, f)
-    hostPanel:SetPoint("TOPLEFT", 12, -90)
+    hostPanel:SetPoint("TOPLEFT", 12, -108)
     hostPanel:SetPoint("BOTTOMRIGHT", -12, 48)
     hostPanel:Hide()
     f.hostPanel = hostPanel
@@ -1074,6 +1205,22 @@ function FP:EnsureMainFrame()
         GameTooltip:Show()
     end)
     c.cbShowSecondName:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    c.cbAfkFreePorts = CreateCheckbox(hostPanel, 360, -262, "AFK While Hosting = Free Ports", function(v)
+        FP:GetSettings().afkFreePorts = v
+        FP:SyncAfkHostingState(false)
+        if FP.hostingActive then FP:SendHostBeacon() end
+        FP:RefreshMainUI()
+        FP:RefreshHostBeaconPill()
+    end)
+    c.cbAfkFreePorts:SetScript("OnEnter", function(selfCb)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("AFK-Free Hosting & Telemetry (Default ON)")
+        GameTooltip:AddLine(tostring(FP.AFK_NOTICE_TEXT), 0.85, 0.92, 1.0, true)
+        GameTooltip:AddLine("Your normal fee/tip is restored automatically when you return from AFK.", 0.7, 0.95, 0.75, true)
+        GameTooltip:Show()
+    end)
+    c.cbAfkFreePorts:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
     -- Min-Star Cycler & Dual Theme Toggle
     local minStarBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
@@ -1236,7 +1383,13 @@ function FP:EnsureHostBeaconPill()
         local _, modeTag, innName, roleLabel, feePlain = FP:GetHostBeaconState()
         GameTooltip:SetOwner(selfFrame, "ANCHOR_BOTTOM")
         GameTooltip:AddLine("|cff00aeffForeverPort|r |cfff5a623Host & Portal Beacon|r")
-        if modeTag == "BOTH" then
+        if modeTag == "AFK_BOTH" then
+            GameTooltip:AddLine("Status: |cff4cff88HOSTING (AFK - FREE)|r + |cffc084fcPORTALS|r at |cff00aeff" .. tostring(innName) .. "|r", 0.9, 0.95, 1.0)
+            GameTooltip:AddLine(tostring(FP.AFK_NOTICE_TEXT), 0.7, 0.95, 0.75, true)
+        elseif modeTag == "AFK" then
+            GameTooltip:AddLine("Status: |cff4cff88HOSTING (AFK - FREE)|r at |cff00aeff" .. tostring(innName) .. "|r", 0.9, 0.95, 1.0)
+            GameTooltip:AddLine(tostring(FP.AFK_NOTICE_TEXT), 0.7, 0.95, 0.75, true)
+        elseif modeTag == "BOTH" then
             GameTooltip:AddLine("Status: |cff4cff88INN + PORTAL SELLER|r at |cff00aeff" .. tostring(innName) .. "|r (" .. tostring(feePlain) .. ")", 0.9, 0.95, 1.0)
         elseif modeTag == "PORTAL" then
             GameTooltip:AddLine("Status: |cffc084fcPORTAL SELLER|r in |cff00aeff" .. tostring(innName) .. "|r (" .. tostring(feePlain) .. ")", 0.9, 0.95, 1.0)
@@ -1296,7 +1449,15 @@ function FP:RefreshHostBeaconPill()
 
     local f = self:EnsureHostBeaconPill()
     self:ApplyThemeBackdrop(f, "window")
-    if modeTag == "BOTH" then
+    if modeTag == "AFK_BOTH" then
+        f.dot:SetColorTexture(0.18, 0.96, 0.86, 1.0)
+        f.line1:SetText(str_format("|cff4cff88HOSTING (AFK - FREE)|r | |cff00aeff%s|r", tostring(innName)))
+        f.line2:SetText(str_format("AFK Hops: %d | Runes: %d | %s", hopsHosted, self:GetRuneOfPortalsCount(), tostring(rTxt)))
+    elseif modeTag == "AFK" then
+        f.dot:SetColorTexture(0.18, 0.96, 0.86, 1.0)
+        f.line1:SetText(str_format("|cff4cff88HOSTING (AFK - FREE)|r | |cff00aeff%s|r", tostring(innName)))
+        f.line2:SetText(str_format("AFK Hops: %d | %s | %s", hopsHosted, tostring(roleLabel), tostring(rTxt)))
+    elseif modeTag == "BOTH" then
         f.dot:SetColorTexture(0.00, 0.82, 1.00, 1.0)
         f.line1:SetText(str_format("|cff4cff88INN + PORTALS|r | |cff00aeff%s|r | |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
         f.line2:SetText(str_format("Hops: %d | Runes: %d | %s", hopsHosted, self:GetRuneOfPortalsCount(), tostring(rTxt)))
@@ -1681,7 +1842,7 @@ function FP:RefreshLFGEmbedPanel()
         elseif fm == "PORTAL" then
             pass = isPortal
         elseif fm == "FREE" then
-            pass = (h.feeMode == "FREE" or (h.feeCopper or 0) <= 0)
+            pass = (h.isAfkFree == true or h.feeMode == "FREE" or (h.feeCopper or 0) <= 0)
         elseif fm == "FRIEND" then
             pass = (h.role == "FRIEND")
         elseif fm == "STAR4" then
@@ -1712,10 +1873,11 @@ function FP:RefreshLFGEmbedPanel()
             local isPortal = (h.listingType == "PORTAL" or h.role == "PORTAL")
             local rTxt = self:FormatRating(h.starSum, h.starCount)
             local destClr = isPortal and "|cffc084fc" or "|cff00aeff"
-            row.line1:SetText(str_format("%s%s|r | %s | %s", destClr, tostring(h.innName or h.innID or "Inn"), self:FormatFeeLabel(h.feeMode, h.feeCopper), rTxt))
+            row.line1:SetText(str_format("%s%s|r | %s | %s", destClr, tostring(h.innName or h.innID or "Inn"), self:FormatFeeLabel(h.feeMode, h.feeCopper, h.isAfkFree), rTxt))
             local roleTag = isPortal and "|cffc084fc[Portal]|r" or ((h.role == "ARCANE") and "|cff3fc7eb[Arcane]|r" or "|cfff5a623[Friend]|r")
+            local afkTag = h.isAfkFree and " |cff4cff88[AFK-FREE]|r" or ""
             local autoTag = h.autoAccept and " |cff4cff88[Auto]|r" or ""
-            row.line2:SetText(ColorByClass(self:GetDisplayName(h), h.classFile) .. " " .. roleTag .. autoTag)
+            row.line2:SetText(ColorByClass(self:GetDisplayName(h), h.classFile) .. " " .. roleTag .. afkTag .. autoTag)
             if h.isSelf then
                 row.reqBtn:SetText("You")
                 row.reqBtn:Disable()
@@ -1843,6 +2005,7 @@ function FP:RefreshGroupFinderTab()
             GameTooltip:SetOwner(selfTab, "ANCHOR_RIGHT")
             GameTooltip:AddLine("|cff00aeffForeverPort|r |cfff5a623Arcane Inn Network|r")
             GameTooltip:AddLine("Click to open ForeverPort directly inside Looking For Group!", 0.85, 0.92, 1.0, true)
+            GameTooltip:AddLine(tostring(FP.AFK_NOTICE_TEXT), 0.7, 0.95, 0.75, true)
             GameTooltip:Show()
         end)
         tab:SetScript("OnLeave", function()
@@ -1990,9 +2153,17 @@ FP:RegisterUIListener("ForeverPortMainUI", function(kind, payload)
         FP:RefreshMainUI()
         FP:RefreshLFGEmbedPanel()
         FP:RefreshHostBeaconPill()
+    elseif kind == "AFK_SESSION_SUMMARY" then
+        FP:ShowAfkSummaryToast(payload)
+        FP:RefreshMainUI()
+        FP:RefreshLFGEmbedPanel()
+        FP:RefreshHostBeaconPill()
     elseif kind == "PLAYER_DEAD" then
         if FP.arrivalToast and FP.arrivalToast:IsShown() then
             FP.arrivalToast:Hide()
+        end
+        if FP.afkSummaryToast and FP.afkSummaryToast:IsShown() then
+            FP.afkSummaryToast:Hide()
         end
         if FP.hostBeacon and FP.hostBeacon:IsShown() then
             FP.hostBeacon:Hide()
@@ -2038,6 +2209,16 @@ SlashCmdList["FOREVERPORT"] = function(msg)
         FP:ToggleMainUI("network")
     elseif cmd == "stats" or cmd == "top" or cmd == "graphs" then
         if FP.ToggleStatsUI then FP:ToggleStatsUI() else FP:ToggleMainUI() end
+    elseif cmd == "afkstats" or cmd == "afk" then
+        if FP.ToggleStatsUI then FP:ToggleStatsUI("afk") else FP:ToggleMainUI() end
+    elseif cmd == "afkfree" then
+        local s = FP:GetSettings()
+        s.afkFreePorts = not (s.afkFreePorts ~= false)
+        FP:SyncAfkHostingState(false)
+        if FP.hostingActive then FP:SendHostBeacon() end
+        FP:RefreshMainUI()
+        FP:RefreshHostBeaconPill()
+        FP:Print("AFK While Hosting = Free Ports: " .. (s.afkFreePorts and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     elseif cmd == "host" then
         FP:ToggleHosting()
     elseif cmd == "portal" or cmd == "portals" then
@@ -2082,7 +2263,7 @@ SlashCmdList["FOREVERPORT"] = function(msg)
         FP:RefreshHostBeaconPill()
         if FP.RefreshStatsUI then FP:RefreshStatsUI() end
     else
-        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp stats|r (Top-100 & Graphs), |cfff5a623/fp host|r (Toggle Hosting), |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp separate|r, |cfff5a623/fp theme|r.")
+        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp stats|r, |cfff5a623/fp afkstats|r (AFK Heroes & Graphs), |cfff5a623/fp host|r, |cfff5a623/fp afkfree|r, |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp fullname|r, |cfff5a623/fp theme|r.")
     end
 end
 

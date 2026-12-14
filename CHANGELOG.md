@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.61.16 (2026-12-14 — Full Feature Release: ForeverPort v1.0.2 AFK-Free Hosting, Live AFK Tracking & Wild Goodwill Stats)
+
+- **Upgraded Embedded `WOWEngine_ForeverPort` to `ForeverPort v1.0.2` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`, `ForeverPortStatsUI.lua`)**:
+  - **AFK-Free Hosting & Live AFK Tracking:** Automatically tracks live host AFK state so players looking for a Scroll of Liminal Passage or City Portal can instantly see active, responsive hosts and filter out AFK hosts across both the Full ForeverPort Directory and the Group Finder LFG Embed panel.
+  - **Wild Goodwill Stats & Top-100 Leaderboards:** Expanded `ForeverPortStatsUI.lua` with goodwill/free-port community metrics alongside live peer-synced Top-100 Portal & Inn Host leaderboards.
+  - Verified **21/21 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.16`**, **`ForeverPort v1.0.2`**, **`Snuggies v1.0.15.02`**, **`ForeverWaves v1.0.4`**, and **`ForeverBarker v1.0.0`**.
+- **Packaging Hygiene (`.pkgmeta`)**:
+  - Added `docs` / `docs/*` to `.pkgmeta` `ignore:` so non-addon planning documentation never enters CurseForge release ZIPs.
+
 ## 1.61.15.04 (2026-12-14 — Hotfix: ERR-070 Mirrored ForeverPort v1.0.1.02 Sortable Headers & Single/Full Name Dedupe)
 
 - **Hotfix `ERR-070` — Mirrored `ForeverPort v1.0.1.02` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`)**:
