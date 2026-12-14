@@ -23,7 +23,7 @@ PM.bookOriginFilter = "ALL" -- "ALL", "vendor", "drop", "quest"
 PM.bookOnlyUnlearned = true
 PM.masterViewMode = "prof" -- "prof" (By Profession + Overview/Drilldown) or "roster" (Across Roster)
 PM.masterSelectedProf = nil
-PM.masterSourceFilter = "ALL" -- "ALL", "vendor", "trainer", "quest", "drop", "book"
+PM.masterSourceFilter = "ALL" -- "ALL", "vendor", "trainer", "quest", "drop", "book", "camp"
 PM.masterLocFilter = "ALL"    -- "ALL", "MAJOR_CITIES", "TOWNS_OUTPOSTS", "SUBZONE:<name>", "ZONE:<name>"
 PM.masterStatusFilter = "missing" -- "missing", "learned", "all"
 PM.masterCharFilter = nil     -- nil (default: active player in prof view / All Roster in roster view), "ALL_ROSTER", or exact charName
@@ -40,7 +40,11 @@ local TRACKED_PROFS = {
     "Enchanting",
     "Engineering",
     "First Aid",
+    "Fishing",
+    "Herbalism",
     "Leatherworking",
+    "Mining",
+    "Skinning",
     "Tailoring",
 }
 
@@ -705,7 +709,7 @@ NS.WORLD_DROP_RECIPES = {
     { name = "Manual: Superior Healing Potion", prof = "First Aid", reqSkill = 215, itemID = 255725, spellID = nil, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 42-48", farmingZones = "Feralas (Gordunni Shaman)", npc = "Gordunni Shaman — Feralas", zone = "Feralas", x = 50.0, y = 50.0, isBook = true, note = "WoW: Forever First Aid drop" },
     { name = "Manual: Potent Anti-Venom", prof = "First Aid", reqSkill = 215, itemID = 255728, spellID = 1259341, bop = false, sourceType = "World Drop", dropSourceType = "world_drop", levelRange = "Lvl 38-44", farmingZones = "Swamp of Sorrows (Lost One Muckdweller)", npc = "Lost One Muckdweller — Swamp of Sorrows", zone = "Swamp of Sorrows", x = 50.0, y = 50.0, isBook = true, note = "WoW: Forever First Aid drop" },
     { name = "Manual: Surgical Tourniquet", prof = "First Aid", reqSkill = 265, itemID = 255730, spellID = 1259349, bop = false, sourceType = "World Drop", dropSourceType = "dungeon_drop", levelRange = "Lvl 36-42 Dungeon", farmingZones = "Scarlet Monastery: Armory (Scarlet Trainee)", npc = "Scarlet Trainee (Scarlet Monastery: Armory)", zone = "Tirisfal Glades", x = 85.3, y = 32.2, isBook = true, note = "WoW: Forever First Aid dungeon drop" },
-    { name = "Blueprint: Plague Doctor's Laboratory", prof = "First Aid", reqSkill = 300, itemID = 273118, spellID = nil, bop = false, sourceType = "World Drop", dropSourceType = "dungeon_drop", levelRange = "Lvl 58-60 Dungeon", farmingZones = "Scholomance (Doctor Theolen Krastinov)", npc = "Doctor Theolen Krastinov (Scholomance)", zone = "Western Plaguelands", x = 69.2, y = 73.0, isBook = true, note = "WoW: Forever First Aid dungeon blueprint" },
+    { name = "Blueprint: Plague Doctor's Laboratory", prof = "First Aid", reqSkill = 300, itemID = 273118, spellID = 1263001, bop = false, sourceType = "World Drop", dropSourceType = "dungeon_drop", levelRange = "Lvl 58-60 Dungeon", farmingZones = "Scholomance (Doctor Theolen Krastinov)", npc = "Doctor Theolen Krastinov (Scholomance)", zone = "Western Plaguelands", x = 69.2, y = 73.0, isBook = true, note = "WoW: Forever First Aid dungeon blueprint" },
 
     -- Leatherworking (26 verified WoW: Forever 1.60.1 non-vendor drops)
     { name = "Pattern: Deviate Scale Cloak", prof = "Leatherworking", reqSkill = 65, itemID = 6474, spellID = 7953, bop = false, sourceType = "World Drop", dropSourceType = "dungeon_drop", levelRange = "Lvl 15-24 Dungeon", farmingZones = "Wailing Caverns (Deviate Mobs)", npc = "Deviate Mobs (Wailing Caverns)", zone = "The Barrens", x = 46.5, y = 36.2, note = "Deviate Scale Cloak dungeon drop" },
@@ -737,6 +741,59 @@ NS.WORLD_DROP_RECIPES = {
     { name = "Pattern: Elderwild Waistcord", prof = "Leatherworking", reqSkill = 300, itemID = 279301, spellID = nil, bop = true, sourceType = "World Drop", dropSourceType = "raid_drop", levelRange = "Lvl 60 Raid", farmingZones = "Barrow Deeps (10m), Hyjal Summit (20m)", npc = "Phase 1 Raid Drops — Barrow Deeps / Hyjal Summit", zone = "Mount Hyjal", x = 71.0, y = 51.2, note = "WoW: Forever Phase 1 Raid Leatherworking Pattern" },
 }
 PM.WORLD_DROP_RECIPES = NS.WORLD_DROP_RECIPES
+
+-- ============================================================
+-- WOW: FOREVER 1.60.1 CAMP FEATURES & DUNGEON BLUEPRINTS (41 Verified Entries)
+-- 100% H/A/N Parity | Strict nil coords for custom Forever dungeons until live /way sighted
+-- ============================================================
+PM.CAMP_RECIPES = {
+    -- A. Tier 1 Trainer / Starter Camp Features (13 entries across all 12 professions + 2 passive camp actions)
+    { name = "Basic Campfire", prof = "Cooking", tier = 1, reqSkill = 1, spellID = 1229737, outputItemID = 279981, unlockSource = "trainer", faction = "Neutral", npc = "Cooking Trainer / The Great Outdoors", zone = "Major Cities", x = nil, y = nil, note = "Starter Campfire (3 camp feature slots)" },
+    { name = "Mana Well", prof = "Alchemy", tier = 1, reqSkill = 20, spellID = 1230564, outputItemID = 279956, unlockSource = "trainer", faction = "Neutral", npc = "Alchemy Trainer", zone = "Major Cities", x = nil, y = nil, note = "T1 Camp Feature — Mana regen camp buff" },
+    { name = "Sharpening Wheel", prof = "Blacksmithing", tier = 1, reqSkill = 20, spellID = 1230171, outputItemID = 279944, unlockSource = "trainer", faction = "Neutral", npc = "Blacksmithing Trainer", zone = "Major Cities", x = nil, y = nil, note = "T1 Camp Feature — Melee AP camp buff" },
+    { name = "Enchanted Lute", prof = "Enchanting", tier = 1, reqSkill = 20, spellID = 1230643, outputItemID = 279976, unlockSource = "trainer", faction = "Neutral", npc = "Enchanting Trainer", zone = "Major Cities", x = nil, y = nil, note = "T1 Camp Feature — Camp utility/buff" },
+    { name = "Reagent Bot", prof = "Engineering", tier = 1, reqSkill = 20, spellID = 1230656, outputItemID = 279950, unlockSource = "trainer", faction = "Neutral", npc = "Engineering Trainer", zone = "Major Cities", x = nil, y = nil, note = "T1 Camp Feature — Field reagent vendor" },
+    { name = "First Aid Kit", prof = "First Aid", tier = 1, reqSkill = 20, spellID = 1230117, outputItemID = 279968, unlockSource = "trainer", faction = "Neutral", npc = "First Aid Trainer", zone = "Major Cities", x = nil, y = nil, note = "T1 Camp Feature — Stamina camp buff (conflicts w/ Fortitude)" },
+    { name = "Fish Bowl", prof = "Fishing", tier = 1, reqSkill = 20, spellID = 1229745, outputItemID = 279967, unlockSource = "trainer", faction = "Neutral", npc = "Fishing Trainer", zone = "Major Cities", x = nil, y = nil, note = "T1 Camp Feature — +8% all stats (conflicts w/ BoK)" },
+    { name = "Incense Candle", prof = "Herbalism", tier = 1, reqSkill = 20, spellID = 1229705, outputItemID = 279962, unlockSource = "trainer", faction = "Neutral", npc = "Herbalism Trainer", zone = "Major Cities", x = nil, y = nil, note = "T1 Camp Feature — Intellect buff (conflicts w/ AI)" },
+    { name = "Gardening", prof = "Herbalism", tier = 1, reqSkill = 20, spellID = 1278062, outputItemID = nil, unlockSource = "trainer", faction = "Neutral", npc = "Herbalism Trainer", zone = "Major Cities", x = nil, y = nil, note = "Camp Passive Action — Herbalism camp gardening" },
+    { name = "Camp Tent", prof = "Leatherworking", tier = 1, reqSkill = 20, spellID = 1229432, outputItemID = 279978, unlockSource = "trainer", faction = "Neutral", npc = "Leatherworking Trainer", zone = "Major Cities", x = nil, y = nil, note = "T1 Camp Feature — Open-world Rested XP" },
+    { name = "Lodestone", prof = "Mining", tier = 1, reqSkill = 20, spellID = 1230161, outputItemID = 279960, unlockSource = "trainer", faction = "Neutral", npc = "Mining Trainer", zone = "Major Cities", x = nil, y = nil, note = "T1 Camp Feature — Camp stat/utility" },
+    { name = "Camp Chair", prof = "Skinning", tier = 1, reqSkill = 20, spellID = 1229517, outputItemID = 279979, unlockSource = "trainer", faction = "Neutral", npc = "Skinning Trainer", zone = "Major Cities", x = nil, y = nil, note = "T1 Camp Feature — Crit camp buff (conflicts w/ Moonkin Aura)" },
+    { name = "Tanning", prof = "Skinning", tier = 1, reqSkill = 20, spellID = 1278068, outputItemID = nil, unlockSource = "trainer", faction = "Neutral", npc = "Skinning Trainer", zone = "Major Cities", x = nil, y = nil, note = "Camp Passive Action — Skinning camp tanning" },
+    { name = "Faction Banner (Alliance)", prof = "Tailoring", tier = 1, reqSkill = 20, spellID = 1229504, outputItemID = 279972, unlockSource = "trainer", faction = "Alliance", npc = "Tailoring Trainer", zone = "Stormwind City", x = nil, y = nil, note = "T1 Camp Feature — Alliance Spirit buff" },
+    { name = "Faction Banner (Horde)", prof = "Tailoring", tier = 1, reqSkill = 20, spellID = 1263425, outputItemID = 279973, unlockSource = "trainer", faction = "Horde", npc = "Tailoring Trainer", zone = "Orgrimmar", x = nil, y = nil, note = "T1 Camp Feature — Horde Spirit buff" },
+
+    -- B. Tier 2 & Campfire Upgrade Dungeon Blueprints (14 entries, Skill 90-200, BoE / AH-Tradeable)
+    { name = "Blueprint: Journeyman Campfire", prof = "Cooking", tier = 2, reqSkill = 90, itemID = 273087, spellID = 1283400, outputItemID = 279961, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Early Dungeons (Deadmines / Wailing Caverns)", dungeon = "The Deadmines / Wailing Caverns", zone = "Westfall", x = 42.6, y = 71.8, note = "T2 Campfire Upgrade — 5 camp feature slots (BoE)" },
+    { name = "Blueprint: Cookie's Feast", prof = "Cooking", tier = 2, reqSkill = 140, itemID = 273102, spellID = 1262978, outputItemID = 279957, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Cookie (The Deadmines)", dungeon = "The Deadmines", zone = "Westfall", x = 42.6, y = 71.8, note = "T2 Camp Feature — The Deadmines (BoE)" },
+    { name = "Blueprint: Anvil", prof = "Blacksmithing", tier = 2, reqSkill = 140, itemID = 273086, spellID = 1263041, outputItemID = 279988, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Gilnid (The Deadmines)", dungeon = "The Deadmines", zone = "Westfall", x = 42.6, y = 71.8, note = "T2 Camp Feature — Portable Anvil (The Deadmines, BoE)" },
+    { name = "Blueprint: Repair Bot", prof = "Engineering", tier = 2, reqSkill = 140, itemID = 273092, spellID = 1263034, outputItemID = 279949, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Sneed (The Deadmines)", dungeon = "The Deadmines", zone = "Westfall", x = 42.6, y = 71.8, note = "T2 Camp Feature — Field Repair Bot (The Deadmines, BoE)" },
+    { name = "Blueprint: Tanning Rack", prof = "Leatherworking", tier = 2, reqSkill = 125, itemID = 273096, spellID = 1263031, outputItemID = 279941, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Razorclaw the Butcher (Shadowfang Keep)", dungeon = "Shadowfang Keep", zone = "Silverpine Forest", x = 44.8, y = 67.8, note = "T2 Camp Feature — Shadowfang Keep (BoE)" },
+    { name = "Blueprint: Toxin Study", prof = "First Aid", tier = 2, reqSkill = 140, itemID = 273105, spellID = 1262996, outputItemID = 279940, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Commander Springvale (Shadowfang Keep)", dungeon = "Shadowfang Keep", zone = "Silverpine Forest", x = 44.8, y = 67.8, note = "T2 Camp Feature — Shadowfang Keep (BoE)" },
+    { name = "Blueprint: Field Guide", prof = "Skinning", tier = 2, reqSkill = 140, itemID = 273098, spellID = 1262985, outputItemID = 279969, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Lady Anacondra (Wailing Caverns)", dungeon = "Wailing Caverns", zone = "The Barrens", x = 46.5, y = 36.2, note = "T2 Camp Feature — Wailing Caverns (BoE)" },
+    { name = "Blueprint: Fishing Rack", prof = "Fishing", tier = 2, reqSkill = 140, itemID = 273141, spellID = 1262990, outputItemID = 279965, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Gelihast (Blackfathom Deeps)", dungeon = "Blackfathom Deeps", zone = "Ashenvale", x = 14.5, y = 14.2, note = "T2 Camp Feature — Blackfathom Deeps (BoE)" },
+    { name = "Blueprint: Fermenter", prof = "Alchemy", tier = 2, reqSkill = 140, itemID = 273085, spellID = 1263005, outputItemID = 279970, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Rath'mael (Ruins of Lordaeron)", dungeon = "Ruins of Lordaeron", zone = "Tirisfal Glades", x = nil, y = nil, note = "T2 Camp Feature — Ruins of Lordaeron (Forever Dungeon, BoE)" },
+    { name = "Blueprint: Arcane Salvager", prof = "Enchanting", tier = 2, reqSkill = 140, itemID = 273103, spellID = 1263056, outputItemID = 279985, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Charlga Razorflank (RFK) / Rath'mael (Ruins of Lordaeron)", dungeon = "Razorfen Kraul", zone = "The Barrens", x = 42.0, y = 90.0, note = "T2 Camp Feature — RFK & Ruins of Lordaeron (BoE)" },
+    { name = "Blueprint: Rock Garden", prof = "Mining", tier = 2, reqSkill = 140, itemID = 273097, spellID = 1262975, outputItemID = 279948, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Relic Guardian (Excavation Site: Wetlands)", dungeon = "Excavation Site: Wetlands", zone = "Wetlands", x = nil, y = nil, note = "T2 Camp Feature — Excavation Site: Wetlands (Forever Dungeon, BoE)" },
+    { name = "Blueprint: Greenhouse", prof = "Herbalism", tier = 2, reqSkill = 140, itemID = 273106, spellID = 1262980, outputItemID = 279964, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Shadetooth (Excavation Site: Wetlands)", dungeon = "Excavation Site: Wetlands", zone = "Wetlands", x = nil, y = nil, note = "T2 Camp Feature — Excavation Site: Wetlands (Forever Dungeon, BoE)" },
+    { name = "Blueprint: Spinning Wheel", prof = "Tailoring", tier = 2, reqSkill = 140, itemID = 273099, spellID = 1263032, outputItemID = 279943, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Unstable Sentinel (City of Dalaran)", dungeon = "City of Dalaran", zone = "Alterac Mountains", x = nil, y = nil, note = "T2 Camp Feature — City of Dalaran (Forever Dungeon, BoE)" },
+    { name = "Blueprint: Expert Campfire", prof = "Cooking", tier = 2, reqSkill = 200, itemID = 273101, spellID = 1291341, outputItemID = 279974, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Lvl 50-60 Dungeon Bosses", dungeon = "Endgame Dungeons (Lvl 50-60)", zone = "Burning Steppes", x = 29.4, y = 38.2, note = "T2/T3 Campfire Upgrade — 10 camp feature slots (BoE)" },
+
+    -- C. Tier 3 Endgame Workstation Dungeon Blueprints (12 entries, Skill 300, BoE / AH-Tradeable)
+    { name = "Blueprint: Alchemy Laboratory", prof = "Alchemy", tier = 3, reqSkill = 300, itemID = 273112, spellID = 1263078, outputItemID = 279990, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Ras Frostwhisper (Scholomance)", dungeon = "Scholomance", zone = "Western Plaguelands", x = 69.2, y = 73.0, note = "T3 Endgame Workstation — Scholomance (BoE)" },
+    { name = "Blueprint: Master Forge", prof = "Blacksmithing", tier = 3, reqSkill = 300, itemID = 273113, spellID = 1263073, outputItemID = 279955, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Golem Lord Argelmach (Blackrock Depths)", dungeon = "Blackrock Depths", zone = "Burning Steppes", x = 29.4, y = 38.2, note = "T3 Endgame Workstation — Blackrock Depths (BoE)" },
+    { name = "Blueprint: Iron Oven", prof = "Cooking", tier = 3, reqSkill = 300, itemID = 273115, spellID = 1263067, outputItemID = 279982, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Quartermaster Zigris (LBRS)", dungeon = "Lower Blackrock Spire", zone = "Burning Steppes", x = 29.4, y = 38.2, note = "T3 Endgame Workstation — LBRS (BoE)" },
+    { name = "Blueprint: Arcane Forge", prof = "Enchanting", tier = 3, reqSkill = 300, itemID = 273116, spellID = 1263082, outputItemID = 279987, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Nanaya (The Shaper's Terrace)", dungeon = "The Shaper's Terrace", zone = "Un'Goro Crater", x = nil, y = nil, note = "T3 Endgame Workstation — The Shaper's Terrace (Forever Dungeon, BoE)" },
+    { name = "Blueprint: Anarchist's Workbench", prof = "Engineering", tier = 3, reqSkill = 300, itemID = 273117, spellID = 1263083, outputItemID = 279989, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Ezra Grimm (Stratholme Living)", dungeon = "Stratholme (Living)", zone = "Eastern Plaguelands", x = 31.2, y = 13.0, note = "T3 Endgame Workstation — Stratholme Living (BoE)" },
+    { name = "Blueprint: Plague Doctor's Laboratory", prof = "First Aid", tier = 3, reqSkill = 300, itemID = 273118, spellID = 1263001, outputItemID = 279951, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Doctor Theolen Krastinov (Scholomance)", dungeon = "Scholomance", zone = "Western Plaguelands", x = 69.2, y = 73.0, note = "T3 Endgame Workstation — Scholomance (BoE)" },
+    { name = "Blueprint: Fishing Hut", prof = "Fishing", tier = 3, reqSkill = 300, itemID = 273119, spellID = 1262998, outputItemID = 279966, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Jammal'an the Prophet (Sunken Temple)", dungeon = "Sunken Temple", zone = "Swamp of Sorrows", x = 69.0, y = 54.0, note = "T3 Endgame Workstation — Sunken Temple (BoE)" },
+    { name = "Blueprint: Seed Hybridizer", prof = "Herbalism", tier = 3, reqSkill = 300, itemID = 273120, spellID = 1263070, outputItemID = 279947, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Tendris Warpwood (Dire Maul West)", dungeon = "Dire Maul West", zone = "Feralas", x = 59.0, y = 44.0, note = "T3 Endgame Workstation — Dire Maul West (BoE)" },
+    { name = "Blueprint: Sewing Machine", prof = "Leatherworking", tier = 3, reqSkill = 300, itemID = 273121, spellID = 1263079, outputItemID = 279945, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Vectus (Scholomance)", dungeon = "Scholomance", zone = "Western Plaguelands", x = 69.2, y = 73.0, note = "T3 Endgame Workstation — Scholomance (BoE)" },
+    { name = "Blueprint: Molten Foundry", prof = "Mining", tier = 3, reqSkill = 300, itemID = 273122, spellID = 1263071, outputItemID = 279952, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Ambassador Flamelash (Blackrock Depths)", dungeon = "Blackrock Depths", zone = "Burning Steppes", x = 29.4, y = 38.2, note = "T3 Endgame Workstation — Blackrock Depths (BoE)" },
+    { name = "Blueprint: Trapper's Workbench", prof = "Skinning", tier = 3, reqSkill = 300, itemID = 273109, spellID = 1262982, outputItemID = 279938, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "The Beast (UBRS)", dungeon = "Upper Blackrock Spire", zone = "Burning Steppes", x = 29.4, y = 38.2, note = "T3 Endgame Workstation — UBRS (BoE)" },
+    { name = "Blueprint: Loom", prof = "Tailoring", tier = 3, reqSkill = 300, itemID = 273124, spellID = 1263080, outputItemID = 279959, bop = false, unlockSource = "dungeon_drop", faction = "Neutral", npc = "Baroness Anastari (Stratholme Undead)", dungeon = "Stratholme (Undead)", zone = "Eastern Plaguelands", x = 48.0, y = 22.0, note = "T3 Endgame Workstation — Stratholme Undead (BoE)" },
+}
 
 -- ============================================================
 -- HELPERS: TRAINER BINDING, RECIPE STATUS & 4-SOURCE AGGREGATION
@@ -1032,6 +1089,48 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
 
     local byProf = {}
     local seenByProf = {}
+    -- 7. Merge Verified WoW: Forever 1.60.1 Camp Features & Dungeon Blueprints (41 entries across all 12 professions)
+    if type(PM.CAMP_RECIPES) == "table" then
+        for _, cr in ipairs(PM.CAMP_RECIPES) do
+            if type(cr) == "table" and cr.name then
+                local crFac = cr.faction or "Neutral"
+                if crFac == "Neutral" or crFac == fac then
+                    local npcName = cr.npc
+                    local zName = cr.zone
+                    local cx, cy = tonumber(cr.x), tonumber(cr.y)
+                    if cr.unlockSource == "trainer" then
+                        local bestTr = GetBestTrainerForProfession(cr.prof, "Apprentice", fac)
+                        if type(bestTr) == "table" then
+                            npcName = bestTr.npc or npcName
+                            zName = bestTr.zone or zName
+                            cx = tonumber(bestTr.x) or cx
+                            cy = tonumber(bestTr.y) or cy
+                        end
+                    end
+                    addRec({
+                        key = "camp:" .. tostring(cr.spellID or cr.itemID or NormalizeRecipeKey(cr.name)),
+                        name = tostring(cr.name),
+                        prof = cr.prof,
+                        reqSkill = tonumber(cr.reqSkill) or 1,
+                        itemID = tonumber(cr.itemID),
+                        spellID = tonumber(cr.spellID),
+                        outputItemID = tonumber(cr.outputItemID),
+                        bop = (cr.bop == true),
+                        sourceType = "camp",
+                        campTier = tonumber(cr.tier) or 1,
+                        unlockSource = cr.unlockSource,
+                        sourceLabel = (cr.unlockSource == "trainer") and "Camp (Trainer)" or "Camp Blueprint",
+                        npc = tostring(npcName or "Camp Unlock"),
+                        zone = tostring(zName or "Azeroth"),
+                        x = cx,
+                        y = cy,
+                        note = cr.note or "WoW: Forever Camp Feature",
+                    })
+                end
+            end
+        end
+    end
+
     for _, p in ipairs(TRACKED_PROFS) do
         byProf[p] = { prof = p, recipes = {}, counts = { vendor = 0, trainer = 0, quest = 0, drop = 0, book = 0 } }
         seenByProf[p] = {}
@@ -1234,6 +1333,48 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
                         x = tonumber(bk.x),
                         y = tonumber(bk.y),
                         note = bk.note or "Profession Book",
+                    })
+                end
+            end
+        end
+    end
+
+    -- 7. Merge Verified WoW: Forever 1.60.1 Camp Features & Dungeon Blueprints (41 entries across all 12 professions)
+    if type(PM.CAMP_RECIPES) == "table" then
+        for _, cr in ipairs(PM.CAMP_RECIPES) do
+            if type(cr) == "table" and cr.name then
+                local crFac = cr.faction or "Neutral"
+                if crFac == "Neutral" or crFac == fac then
+                    local npcName = cr.npc
+                    local zName = cr.zone
+                    local cx, cy = tonumber(cr.x), tonumber(cr.y)
+                    if cr.unlockSource == "trainer" then
+                        local bestTr = GetBestTrainerForProfession(cr.prof, "Apprentice", fac)
+                        if type(bestTr) == "table" then
+                            npcName = bestTr.npc or npcName
+                            zName = bestTr.zone or zName
+                            cx = tonumber(bestTr.x) or cx
+                            cy = tonumber(bestTr.y) or cy
+                        end
+                    end
+                    addRec({
+                        key = "camp:" .. tostring(cr.spellID or cr.itemID or NormalizeRecipeKey(cr.name)),
+                        name = tostring(cr.name),
+                        prof = cr.prof,
+                        reqSkill = tonumber(cr.reqSkill) or 1,
+                        itemID = tonumber(cr.itemID),
+                        spellID = tonumber(cr.spellID),
+                        outputItemID = tonumber(cr.outputItemID),
+                        bop = (cr.bop == true),
+                        sourceType = "camp",
+                        campTier = tonumber(cr.tier) or 1,
+                        unlockSource = cr.unlockSource,
+                        sourceLabel = (cr.unlockSource == "trainer") and "Camp (Trainer)" or "Camp Blueprint",
+                        npc = tostring(npcName or "Camp Unlock"),
+                        zone = tostring(zName or "Azeroth"),
+                        x = cx,
+                        y = cy,
+                        note = cr.note or "WoW: Forever Camp Feature",
                     })
                 end
             end
@@ -1868,7 +2009,49 @@ function PM:OpenTrainerQuestMatrix(initialProf)
         profBtn:SetPoint("TOPLEFT", 14, -56)
         profBtn:SetScript("OnClick", function()
             local cycle = { "ALL" }
-            for _, p in ipairs(TRACKED_PROFS) do table.insert(cycle, p) end
+            -- 7. Merge Verified WoW: Forever 1.60.1 Camp Features & Dungeon Blueprints (41 entries across all 12 professions)
+    if type(PM.CAMP_RECIPES) == "table" then
+        for _, cr in ipairs(PM.CAMP_RECIPES) do
+            if type(cr) == "table" and cr.name then
+                local crFac = cr.faction or "Neutral"
+                if crFac == "Neutral" or crFac == fac then
+                    local npcName = cr.npc
+                    local zName = cr.zone
+                    local cx, cy = tonumber(cr.x), tonumber(cr.y)
+                    if cr.unlockSource == "trainer" then
+                        local bestTr = GetBestTrainerForProfession(cr.prof, "Apprentice", fac)
+                        if type(bestTr) == "table" then
+                            npcName = bestTr.npc or npcName
+                            zName = bestTr.zone or zName
+                            cx = tonumber(bestTr.x) or cx
+                            cy = tonumber(bestTr.y) or cy
+                        end
+                    end
+                    addRec({
+                        key = "camp:" .. tostring(cr.spellID or cr.itemID or NormalizeRecipeKey(cr.name)),
+                        name = tostring(cr.name),
+                        prof = cr.prof,
+                        reqSkill = tonumber(cr.reqSkill) or 1,
+                        itemID = tonumber(cr.itemID),
+                        spellID = tonumber(cr.spellID),
+                        outputItemID = tonumber(cr.outputItemID),
+                        bop = (cr.bop == true),
+                        sourceType = "camp",
+                        campTier = tonumber(cr.tier) or 1,
+                        unlockSource = cr.unlockSource,
+                        sourceLabel = (cr.unlockSource == "trainer") and "Camp (Trainer)" or "Camp Blueprint",
+                        npc = tostring(npcName or "Camp Unlock"),
+                        zone = tostring(zName or "Azeroth"),
+                        x = cx,
+                        y = cy,
+                        note = cr.note or "WoW: Forever Camp Feature",
+                    })
+                end
+            end
+        end
+    end
+
+    for _, p in ipairs(TRACKED_PROFS) do table.insert(cycle, p) end
             local nextIdx = 1
             for idx, v in ipairs(cycle) do
                 if v == PM.tqProfFilter then
@@ -2196,12 +2379,22 @@ function PM:OpenMasterMatrix(initialProfOpt)
     if NS and type(NS.CloseOtherMatrices) == "function" then
         NS:CloseOtherMatrices("master")
     end
-    local normP = NormalizeProf(initialProfOpt)
-    if normP then
+    local lowOpt = (type(initialProfOpt) == "string") and string.lower(initialProfOpt) or ""
+    if lowOpt == "camp" or lowOpt == "camps" or lowOpt == "campfeatures" then
         PM.masterViewMode = "prof"
-        PM.masterSelectedProf = normP
-        PM.masterSourceFilter = "ALL"
+        PM.masterSelectedProf = nil
+        PM.masterSourceFilter = "camp"
         PM.masterShowDrill = true
+        PM.masterDrillPage = 1
+        PM._scrollToMasterDrill = true
+    else
+        local normP = NormalizeProf(initialProfOpt)
+        if normP then
+            PM.masterViewMode = "prof"
+            PM.masterSelectedProf = normP
+            PM.masterSourceFilter = "ALL"
+            PM.masterShowDrill = true
+        end
     end
     if NS.Roster and NS.Roster.ScanAll then
         pcall(NS.Roster.ScanAll, NS.Roster, true)
@@ -2295,7 +2488,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
         srcFilterBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         srcFilterBtn:SetScript("OnClick", function(_, mouseBtn)
             if mouseBtn == "RightButton" then
-                local order = { "ALL", "vendor", "trainer", "quest", "drop", "book" }
+                local order = { "ALL", "vendor", "trainer", "quest", "drop", "book", "camp" }
                 local nxt = "ALL"
                 for i, v in ipairs(order) do
                     if v == PM.masterSourceFilter then
@@ -2575,13 +2768,14 @@ function PM:OpenMasterMatrix(initialProfOpt)
         f.colProf = colProf
 
         local pCols = {
-            { x = 8,   w = 166, lbl = "Profession (Click to Drill)", filter = nil },
-            { x = 180, w = 84,  lbl = "Vendors",  filter = "vendor" },
-            { x = 270, w = 84,  lbl = "Trainers", filter = "trainer" },
-            { x = 360, w = 84,  lbl = "Quests",   filter = "quest" },
-            { x = 450, w = 84,  lbl = "Drops",    filter = "drop" },
-            { x = 540, w = 84,  lbl = "Books",    filter = "book" },
-            { x = 630, w = 104, lbl = "Total %",  filter = "ALL" },
+            { x = 8,   w = 158, lbl = "Profession (Click to Drill)", filter = nil },
+            { x = 172, w = 72,  lbl = "Vendors",  filter = "vendor" },
+            { x = 248, w = 72,  lbl = "Trainers", filter = "trainer" },
+            { x = 324, w = 72,  lbl = "Quests",   filter = "quest" },
+            { x = 400, w = 72,  lbl = "Drops",    filter = "drop" },
+            { x = 476, w = 72,  lbl = "Books",    filter = "book" },
+            { x = 552, w = 72,  lbl = "Camp",     filter = "camp" },
+            { x = 628, w = 106, lbl = "Total %",  filter = "ALL" },
         }
         f.colProfBtns = {}
         for _, pc in ipairs(pCols) do
@@ -2840,7 +3034,7 @@ function PM:RefreshMasterMatrix()
     end
 
     local activeSrc = PM.masterSourceFilter or "ALL"
-    if activeSrc ~= "ALL" and activeSrc ~= "vendor" and activeSrc ~= "trainer" and activeSrc ~= "quest" and activeSrc ~= "drop" and activeSrc ~= "book" then
+    if activeSrc ~= "ALL" and activeSrc ~= "vendor" and activeSrc ~= "trainer" and activeSrc ~= "quest" and activeSrc ~= "drop" and activeSrc ~= "book" and activeSrc ~= "camp" then
         activeSrc = "ALL"
         PM.masterSourceFilter = "ALL"
     end
@@ -2850,7 +3044,7 @@ function PM:RefreshMasterMatrix()
     local isOverview = (not isRoster) and (PM.masterSelectedProf == nil) and (activeSrc == "ALL") and (activeLoc == "ALL") and (not PM.masterShowDrill)
 
     FitBtnText(f.viewBtn, isRoster and "|cff00ff00View: Across Roster|r" or "|cff00aeffView: By Profession|r", 6)
-    local srcShortLabels = { ALL = "All Sources", vendor = "Vendors", trainer = "Trainers", quest = "Quests", drop = "Drops", book = "Books" }
+    local srcShortLabels = { ALL = "All Sources", vendor = "Vendors", trainer = "Trainers", quest = "Quests", drop = "Drops", book = "Books", camp = "Camp Features" }
     if activeSrc == "ALL" then
         if PM.masterShowDrill then
             FitBtnText(f.srcFilterBtn, "|cff00ff00All 4 Sources [Drill]|r", 6)
@@ -2949,6 +3143,7 @@ function PM:RefreshMasterMatrix()
             quest   = { k = 0, o = 0, t = 0, miss = {} },
             drop    = { k = 0, o = 0, t = 0, miss = {} },
             book    = { k = 0, o = 0, t = 0, miss = {} },
+            camp    = { k = 0, o = 0, t = 0, miss = {} },
         }
         local profComputations = {}
         local drillList = {}
@@ -2970,6 +3165,7 @@ function PM:RefreshMasterMatrix()
                 quest   = { k = 0, o = 0, t = 0, miss = {} },
                 drop    = { k = 0, o = 0, t = 0, miss = {} },
                 book    = { k = 0, o = 0, t = 0, miss = {} },
+                camp    = { k = 0, o = 0, t = 0, miss = {} },
             }
             local pKnown, pOwned, pTotal = 0, 0, 0
             local pMissAll = {}
@@ -3103,19 +3299,21 @@ function PM:RefreshMasterMatrix()
             sr.sSub = sSub
 
             sr.bars = {
-                vendor  = CreateMiniProgressBar(sr, 82, 20, PM.masterFrame),
-                trainer = CreateMiniProgressBar(sr, 82, 20, PM.masterFrame),
-                quest   = CreateMiniProgressBar(sr, 82, 20, PM.masterFrame),
-                drop    = CreateMiniProgressBar(sr, 82, 20, PM.masterFrame),
-                book    = CreateMiniProgressBar(sr, 82, 20, PM.masterFrame),
-                total   = CreateMiniProgressBar(sr, 102, 20, PM.masterFrame),
+                vendor  = CreateMiniProgressBar(sr, 70, 20, PM.masterFrame),
+                trainer = CreateMiniProgressBar(sr, 70, 20, PM.masterFrame),
+                quest   = CreateMiniProgressBar(sr, 70, 20, PM.masterFrame),
+                drop    = CreateMiniProgressBar(sr, 70, 20, PM.masterFrame),
+                book    = CreateMiniProgressBar(sr, 70, 20, PM.masterFrame),
+                camp    = CreateMiniProgressBar(sr, 70, 20, PM.masterFrame),
+                total   = CreateMiniProgressBar(sr, 104, 20, PM.masterFrame),
             }
-            sr.bars.vendor:SetPoint("LEFT", sr, "LEFT", 180, 0)
-            sr.bars.trainer:SetPoint("LEFT", sr, "LEFT", 270, 0)
-            sr.bars.quest:SetPoint("LEFT", sr, "LEFT", 360, 0)
-            sr.bars.drop:SetPoint("LEFT", sr, "LEFT", 450, 0)
-            sr.bars.book:SetPoint("LEFT", sr, "LEFT", 540, 0)
-            sr.bars.total:SetPoint("LEFT", sr, "LEFT", 630, 0)
+            sr.bars.vendor:SetPoint("LEFT", sr, "LEFT", 172, 0)
+            sr.bars.trainer:SetPoint("LEFT", sr, "LEFT", 248, 0)
+            sr.bars.quest:SetPoint("LEFT", sr, "LEFT", 324, 0)
+            sr.bars.drop:SetPoint("LEFT", sr, "LEFT", 400, 0)
+            sr.bars.book:SetPoint("LEFT", sr, "LEFT", 476, 0)
+            sr.bars.camp:SetPoint("LEFT", sr, "LEFT", 552, 0)
+            sr.bars.total:SetPoint("LEFT", sr, "LEFT", 628, 0)
 
             f.summaryRow = sr
         end
@@ -3158,13 +3356,14 @@ function PM:RefreshMasterMatrix()
         bindSummaryBar(sr.bars.quest,   "quest",   "Quest Recipes",              aggAll.quest)
         bindSummaryBar(sr.bars.drop,    "drop",    "World/Dungeon Drops",        aggAll.drop)
         bindSummaryBar(sr.bars.book,    "book",    "Profession Books & Manuals", aggAll.book)
+        bindSummaryBar(sr.bars.camp,    "camp",    "Forever Camp Features",      aggAll.camp)
 
         SetBarVisual(sr.bars.total, grandKnown, grandTotal, grandOwned, string.format("|cffffffff%d%% (%d/%d)|r", grandPct, grandKnown, grandTotal))
         sr.bars.total.onTip = function()
             GameTooltip:AddLine("|cff00aeffAll Professions Overview|r — |cffffd100" .. (srcShortLabels[activeSrc] or "All Sources") .. "|r")
             GameTooltip:AddLine(string.format("Learned: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", grandKnown, grandTotal, grandPct, grandRemaining), 1, 1, 1)
-            GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d", aggAll.vendor.k, aggAll.vendor.t, aggAll.trainer.k, aggAll.trainer.t), 0.85, 0.92, 1.0)
-            GameTooltip:AddLine(string.format("  Quests: %d/%d  |  Drops: %d/%d  |  Books: %d/%d", aggAll.quest.k, aggAll.quest.t, aggAll.drop.k, aggAll.drop.t, aggAll.book.k, aggAll.book.t), 0.85, 0.92, 1.0)
+            GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d  |  Quests: %d/%d", aggAll.vendor.k, aggAll.vendor.t, aggAll.trainer.k, aggAll.trainer.t, aggAll.quest.k, aggAll.quest.t), 0.85, 0.92, 1.0)
+            GameTooltip:AddLine(string.format("  Drops: %d/%d  |  Books: %d/%d  |  Camp Features: %d/%d", aggAll.drop.k, aggAll.drop.t, aggAll.book.k, aggAll.book.t, aggAll.camp.k, aggAll.camp.t), 0.85, 0.92, 1.0)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine("Click to aggregate All Sources and drill missing recipes.", 0.25, 0.95, 0.45)
         end
@@ -3209,19 +3408,21 @@ function PM:RefreshMasterMatrix()
                 row.pSub = pSub
 
                 row.bars = {
-                    vendor  = CreateMiniProgressBar(row, 82, 20, PM.masterFrame),
-                    trainer = CreateMiniProgressBar(row, 82, 20, PM.masterFrame),
-                    quest   = CreateMiniProgressBar(row, 82, 20, PM.masterFrame),
-                    drop    = CreateMiniProgressBar(row, 82, 20, PM.masterFrame),
-                    book    = CreateMiniProgressBar(row, 82, 20, PM.masterFrame),
-                    total   = CreateMiniProgressBar(row, 102, 20, PM.masterFrame),
+                    vendor  = CreateMiniProgressBar(row, 70, 20, PM.masterFrame),
+                    trainer = CreateMiniProgressBar(row, 70, 20, PM.masterFrame),
+                    quest   = CreateMiniProgressBar(row, 70, 20, PM.masterFrame),
+                    drop    = CreateMiniProgressBar(row, 70, 20, PM.masterFrame),
+                    book    = CreateMiniProgressBar(row, 70, 20, PM.masterFrame),
+                    camp    = CreateMiniProgressBar(row, 70, 20, PM.masterFrame),
+                    total   = CreateMiniProgressBar(row, 104, 20, PM.masterFrame),
                 }
-                row.bars.vendor:SetPoint("LEFT", row, "LEFT", 180, 0)
-                row.bars.trainer:SetPoint("LEFT", row, "LEFT", 270, 0)
-                row.bars.quest:SetPoint("LEFT", row, "LEFT", 360, 0)
-                row.bars.drop:SetPoint("LEFT", row, "LEFT", 450, 0)
-                row.bars.book:SetPoint("LEFT", row, "LEFT", 540, 0)
-                row.bars.total:SetPoint("LEFT", row, "LEFT", 630, 0)
+                row.bars.vendor:SetPoint("LEFT", row, "LEFT", 172, 0)
+                row.bars.trainer:SetPoint("LEFT", row, "LEFT", 248, 0)
+                row.bars.quest:SetPoint("LEFT", row, "LEFT", 324, 0)
+                row.bars.drop:SetPoint("LEFT", row, "LEFT", 400, 0)
+                row.bars.book:SetPoint("LEFT", row, "LEFT", 476, 0)
+                row.bars.camp:SetPoint("LEFT", row, "LEFT", 552, 0)
+                row.bars.total:SetPoint("LEFT", row, "LEFT", 628, 0)
 
                 f.profRows[rowIdx] = row
             end
@@ -3288,14 +3489,15 @@ function PM:RefreshMasterMatrix()
             bindSourceBar(row.bars.quest,   "quest",   "Quest Recipes",              stats.quest)
             bindSourceBar(row.bars.drop,    "drop",    "World/Dungeon Drops",        stats.drop)
             bindSourceBar(row.bars.book,    "book",    "Profession Books & Manuals", stats.book)
+            bindSourceBar(row.bars.camp,    "camp",    "Forever Camp Features",      stats.camp)
 
             local totPct = (pTotal > 0) and math.floor((((pKnown + pOwned) / pTotal) * 100) + 0.5) or 0
             SetBarVisual(row.bars.total, pKnown, pTotal, pOwned, string.format("|cffffffff%d%% (%d/%d)|r", totPct, pKnown, pTotal))
             row.bars.total.onTip = function()
-                GameTooltip:AddLine(string.format("|cff00aeff%s|r — %s", pName, (activeSrc == "ALL" and "Master Completion (All 5 Sources)" or (srcShortLabels[activeSrc] or activeSrc))))
+                GameTooltip:AddLine(string.format("|cff00aeff%s|r — %s", pName, (activeSrc == "ALL" and "Master Completion (All 6 Sources)" or (srcShortLabels[activeSrc] or activeSrc))))
                 GameTooltip:AddLine(string.format("Total: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", pKnown, pTotal, totPct, #pMissAll), 1, 1, 1)
-                GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d", stats.vendor.k, stats.vendor.t, stats.trainer.k, stats.trainer.t), 0.85, 0.92, 1.0)
-                GameTooltip:AddLine(string.format("  Quests: %d/%d  |  Drops: %d/%d  |  Books: %d/%d", stats.quest.k, stats.quest.t, stats.drop.k, stats.drop.t, stats.book.k, stats.book.t), 0.85, 0.92, 1.0)
+                GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d  |  Quests: %d/%d", stats.vendor.k, stats.vendor.t, stats.trainer.k, stats.trainer.t, stats.quest.k, stats.quest.t), 0.85, 0.92, 1.0)
+                GameTooltip:AddLine(string.format("  Drops: %d/%d  |  Books: %d/%d  |  Camp Features: %d/%d", stats.drop.k, stats.drop.t, stats.book.k, stats.book.t, stats.camp.k, stats.camp.t), 0.85, 0.92, 1.0)
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("Click to expand all 5 sources for " .. pName .. ".", 0.25, 0.95, 0.45)
             end
@@ -4231,7 +4433,49 @@ function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
         profBtn:SetPoint("LEFT", facBtn, "RIGHT", 5, 0)
         profBtn:SetScript("OnClick", function()
             local cycle = { "ALL" }
-            for _, p in ipairs(TRACKED_PROFS) do table.insert(cycle, p) end
+            -- 7. Merge Verified WoW: Forever 1.60.1 Camp Features & Dungeon Blueprints (41 entries across all 12 professions)
+    if type(PM.CAMP_RECIPES) == "table" then
+        for _, cr in ipairs(PM.CAMP_RECIPES) do
+            if type(cr) == "table" and cr.name then
+                local crFac = cr.faction or "Neutral"
+                if crFac == "Neutral" or crFac == fac then
+                    local npcName = cr.npc
+                    local zName = cr.zone
+                    local cx, cy = tonumber(cr.x), tonumber(cr.y)
+                    if cr.unlockSource == "trainer" then
+                        local bestTr = GetBestTrainerForProfession(cr.prof, "Apprentice", fac)
+                        if type(bestTr) == "table" then
+                            npcName = bestTr.npc or npcName
+                            zName = bestTr.zone or zName
+                            cx = tonumber(bestTr.x) or cx
+                            cy = tonumber(bestTr.y) or cy
+                        end
+                    end
+                    addRec({
+                        key = "camp:" .. tostring(cr.spellID or cr.itemID or NormalizeRecipeKey(cr.name)),
+                        name = tostring(cr.name),
+                        prof = cr.prof,
+                        reqSkill = tonumber(cr.reqSkill) or 1,
+                        itemID = tonumber(cr.itemID),
+                        spellID = tonumber(cr.spellID),
+                        outputItemID = tonumber(cr.outputItemID),
+                        bop = (cr.bop == true),
+                        sourceType = "camp",
+                        campTier = tonumber(cr.tier) or 1,
+                        unlockSource = cr.unlockSource,
+                        sourceLabel = (cr.unlockSource == "trainer") and "Camp (Trainer)" or "Camp Blueprint",
+                        npc = tostring(npcName or "Camp Unlock"),
+                        zone = tostring(zName or "Azeroth"),
+                        x = cx,
+                        y = cy,
+                        note = cr.note or "WoW: Forever Camp Feature",
+                    })
+                end
+            end
+        end
+    end
+
+    for _, p in ipairs(TRACKED_PROFS) do table.insert(cycle, p) end
             local nextIdx = 1
             for i, v in ipairs(cycle) do
                 if v == PM.repProfFilter then

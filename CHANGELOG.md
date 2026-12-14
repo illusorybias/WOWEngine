@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.61.13 (2026-12-13 — P0 Mob/Container Loot-Lag Scrub, 41 Verified Forever Camp Features & Snuggies v1.0.15 Parity)
+
+- **P0 Performance Scrub — Eliminated Mob & Container Loot Lag Spikes (`Core.lua`, `VendorRecipeAlert.lua`, `MapPins.lua`, `PerformanceTracker.lua`, `BankSorter.lua`, `BagRouter.lua`, `MailRouter.lua`, `SleepingBagTracker.lua`)**:
+  - **`VendorRecipeAlert.lua`:** Stopped the `1,142+` `C_Item.GetItemCount` bank-count loop from firing on every ordinary mob/container loot (`BAG_UPDATE_DELAYED`) — now runs ONLY on bank open or initial login seed, bumped bag recipe scan trailing debounce (`0.60s` -> `1.25s`), and added a lightweight owned-recipe fingerprint so `MapPins` is refreshed ONLY when owned recipes actually change.
+  - **`MapPins.lua`:** Removed unconditional `MP.analysisCache = {}` + full 136-vendor World/Minimap pin rebuild on every `BAG_UPDATE_DELAYED` loot event, added `InCombatLockdown()` deferral (`PLAYER_REGEN_ENABLED` flush), and bumped trailing debounce (`0.35s` -> `0.60s`).
+  - **`Core.lua`:** Decoupled `PLAYER_MONEY` from `PLAYER_ENTERING_WORLD` so looting copper no longer synchronously runs `Mutes:PruneExpired()` or `WaveTracker:OnLogin()`, coalescing gold-ledger sync on a `0.50s` trailing timer.
+  - **`PerformanceTracker.lua`:** Added per-session item metadata cache + `60s`-TTL Auctionator price cache on `CHAT_MSG_LOOT` and coalesced HUD/Matrix repaints (`0.50s` trailing timer) so auto-looting 6 items from a mob or chest repaints at most ONCE.
+  - **`BankSorter.lua`, `BagRouter.lua` & `MailRouter.lua`:** Added `InCombatLockdown()` deferral (`PLAYER_REGEN_ENABLED` flush) to background bag snapshots & bag scans, increased non-bank trailing debounces (`BankSorter` `1.50s`, `BagRouter` `1.00s` / BiS overlay `0.50s`, `MailRouter` fishing poles `2.00s`), and preserved synchronous flushes at bank close/logout.
+  - **Embedded `Snuggies v1.0.15` (`SleepingBagTracker.lua`):** Mirrored Towelie's `O(1)` `GetItemCount(211527)` loot fast-path + combat deferral + owned/disabled early-exit (`7/7` cross-repo SHA-256 parity `MATCH=True`).
+- **41 Verified WoW: Forever `1.60.1` Camp Features & Dungeon Blueprints (`ProfessionMatrices.lua`, `MapPins.lua`, `UI.lua`)**:
+  - Added **`PM.CAMP_RECIPES`** covering all **12 professions** (including Fishing, Herbalism, Mining & Skinning): 13 Tier 1 Trainer/Starter Camp Features (with H/A `Faction Banner` parity) + 2 passive camp actions + 14 Tier 2 & Campfire Upgrade Dungeon Blueprints + 12 Tier 3 Endgame Workstation Dungeon Blueprints (also filled `Blueprint: Plague Doctor's Laboratory` `273118` verified `spellID = 1263001`, keeping custom Forever dungeon entrances `nil` until sighted).
+  - Added a dedicated **`Camp`** column & filter inside **Master Profession Completionism Matrix** (reusing **`All | Missing | Learned`** + **`Char: All Roster / <Character>`** filters), a **`WoW: Forever Camp Features & Blueprints (41)`** card in **Matrices Hub**, `/he camp` slash command, and a toggleable **`Show Camp Features & Unlocks`** campfire pin category in **`MapPins.lua`** with 1-click TomTom waypoints.
+
 ## 1.61.12 (2026-12-13 — Embedded Snuggies v1.0.14 Host Purple Diamond Auto-Marker)
 
 - **Embedded `Snuggies v1.0.14` Host Purple Diamond `{rt3}` Auto-Marker (`Modules/WOWEngine_Snuggies/Snuggies.lua`)**:

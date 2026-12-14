@@ -367,6 +367,12 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             else
                 NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
             end
+        elseif cmd == "camp" or cmd == "camps" or cmd == "campfeatures" then
+            if NS.ProfessionMatrices and NS.ProfessionMatrices.OpenMasterMatrix then
+                NS.ProfessionMatrices:OpenMasterMatrix("camp")
+            else
+                NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
+            end
         elseif cmd == "mastermatrix" or cmd == "profmatrix" or cmd == "completionmatrix" or cmd == "masterprof" then
             if NS.ProfessionMatrices and NS.ProfessionMatrices.ToggleMasterMatrix then
                 NS.ProfessionMatrices:ToggleMasterMatrix(rest ~= "" and rest or nil)
@@ -1801,6 +1807,14 @@ function NS:OpenMatricesHub()
                     btn   = "Open Drops",
                     isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenWorldDropMatrix) == "function" end,
                     fn    = function() NS.ProfessionMatrices:OpenWorldDropMatrix() end,
+                },
+                {
+                    id = "camp_features", moduleId = "recipes", order = 37,
+                    title = "WoW: Forever Camp Features & Blueprints (41)",
+                    desc  = "All 12 professions' Tier 1-3 camp stations, dungeon blueprints & Learned/Char filters.",
+                    btn   = "Open Camp",
+                    isAvailable = function() return NS.ProfessionMatrices and type(NS.ProfessionMatrices.OpenMasterMatrix) == "function" end,
+                    fn    = function() NS.ProfessionMatrices:OpenMasterMatrix("camp") end,
                 },
                 {
                     id = "boe_resale", moduleId = "recipes", order = 40,

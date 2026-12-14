@@ -1655,8 +1655,10 @@ function VRA:ScanOwnedBagAndBankRecipes(includeBankSlots)
         end
     end
 
-    -- 3. Also refresh bank counts for all catalog recipe itemIDs via GetItemCount(itemID, true)
-    if type(VRA.RECIPE_META_BY_ITEM_ID) == "table" then
+    -- 3. Refresh bank counts for catalog recipe itemIDs ONLY when bank is open or once on initial login seed
+    -- (P0 loot-perf: avoids 1,100+ GetItemCount API calls on every ordinary mob/container loot!)
+    if (includeBankSlots or not VRA._bankRecipeCountsSeeded) and type(VRA.RECIPE_META_BY_ITEM_ID) == "table" then
+        VRA._bankRecipeCountsSeeded = true
         for iid, rec in pairs(VRA.RECIPE_META_BY_ITEM_ID) do
             local bagCnt, totCnt = nil, nil
             if C_Item and type(C_Item.GetItemCount) == "function" then
@@ -1684,12 +1686,20 @@ function VRA:ScanOwnedBagAndBankRecipes(includeBankSlots)
         end
     end
 
-    -- Prune empty entries
+    -- Prune empty entries & build lightweight fingerprint so MapPins only refreshes when owned recipes actually change
+    local sigParts = {}
     for k, v in pairs(ownedTbl) do
         if type(v) ~= "table" or ((tonumber(v.bags) or 0) <= 0 and (tonumber(v.bank) or 0) <= 0) then
             ownedTbl[k] = nil
+        elseif string.sub(tostring(k), 1, 5) == "item:" then
+            sigParts[#sigParts + 1] = tostring(k) .. "=" .. tostring(tonumber(v.bags) or 0) .. ":" .. tostring(tonumber(v.bank) or 0)
         end
     end
+    table.sort(sigParts)
+    local newSig = table.concat(sigParts, ";")
+    local changed = (VRA._lastOwnedRecipeSig ~= newSig)
+    VRA._lastOwnedRecipeSig = newSig
+    return changed
 end
 
 -- Build clear required-skill & bag/bank ownership annotation string (nil-safe)
@@ -6189,13 +6199,22 @@ local function ScheduleDebouncedBagRecipeScan(includeBank)
         local doBank = vraBagScanIncludeBank
         vraBagScanIncludeBank = false
         vraBagScanDeferredCombat = false
-        pcall(VRA.ScanOwnedBagAndBankRecipes, VRA, doBank)
-        if VRA.matrixFrame and VRA.matrixFrame.IsShown and VRA.matrixFrame:IsShown() then
-            pcall(VRA.RefreshRecipeMatrix, VRA)
+        local ok, changed = pcall(VRA.ScanOwnedBagAndBankRecipes, VRA, doBank)
+        if ok and changed then
+            if VRA.matrixFrame and VRA.matrixFrame.IsShown and VRA.matrixFrame:IsShown() then
+                pcall(VRA.RefreshRecipeMatrix, VRA)
+            end
+            -- Only rebuild MapPins when the player's owned recipe items actually changed (eliminates loot-lag!)
+            if NS and NS.MapPins and type(NS.MapPins.SchedulePinRefresh) == "function" then
+                local cfg = type(NS.MapPins.GetConfig) == "function" and NS.MapPins:GetConfig() or nil
+                if cfg and (cfg.showWorldPins or cfg.showMinimapPins or (NS.MapPins.controlFrame and NS.MapPins.controlFrame:IsShown())) then
+                    pcall(NS.MapPins.SchedulePinRefresh, NS.MapPins, true)
+                end
+            end
         end
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.60, runScan)
+        C_Timer.After(1.25, runScan)
     else
         runScan()
     end

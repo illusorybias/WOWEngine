@@ -17,24 +17,38 @@ local bankFrame = CreateFrame("Frame")
 bankFrame:RegisterEvent("BANKFRAME_OPENED")
 bankFrame:RegisterEvent("BANKFRAME_CLOSED")
 bankFrame:RegisterEvent("PLAYER_LOGIN")
+bankFrame:RegisterEvent("PLAYER_LOGOUT")
+bankFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 pcall(bankFrame.RegisterEvent, bankFrame, "BAG_UPDATE_DELAYED")
 pcall(bankFrame.RegisterEvent, bankFrame, "PLAYERBANKSLOTS_CHANGED")
 
 local invScanPending = false
+local invScanDeferredCombat = false
 local function ScheduleInventorySnapshot(includeBank)
     if includeBank then
         BS._pendingIncludeBank = true
     end
+    -- P0 loot-perf: never run full 5-bag SavedVariables dump during combat looting
+    if not includeBank and InCombatLockdown and InCombatLockdown() then
+        invScanDeferredCombat = true
+        return
+    end
     if invScanPending then return end
     invScanPending = true
+    local delay = (includeBank or BS._pendingIncludeBank or BS.isBankOpen) and 0.25 or 1.50
     local function doScan()
         invScanPending = false
         local doBank = BS._pendingIncludeBank or BS.isBankOpen
+        if not doBank and InCombatLockdown and InCombatLockdown() then
+            invScanDeferredCombat = true
+            return
+        end
         BS._pendingIncludeBank = false
+        invScanDeferredCombat = false
         pcall(BS.ScanCurrentPlayerInventory, BS, doBank)
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.25, doScan)
+        C_Timer.After(delay, doScan)
     else
         doScan()
     end
@@ -47,6 +61,13 @@ bankFrame:SetScript("OnEvent", function(self, event)
     elseif event == "BANKFRAME_CLOSED" then
         pcall(BS.ScanCurrentPlayerInventory, BS, true)
         BS.isBankOpen = false
+    elseif event == "PLAYER_LOGOUT" then
+        pcall(BS.ScanCurrentPlayerInventory, BS, BS.isBankOpen)
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if invScanDeferredCombat then
+            invScanDeferredCombat = false
+            ScheduleInventorySnapshot(false)
+        end
     elseif event == "PLAYERBANKSLOTS_CHANGED" then
         if BS.isBankOpen then
             ScheduleInventorySnapshot(true)

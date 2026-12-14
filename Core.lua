@@ -6,8 +6,8 @@ _G.WOWEngineNS = NS
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.61.12"
-NS.PACKAGER_VERSION = "1.61.12"
+NS.FALLBACK_VERSION = "1.61.13"
+NS.PACKAGER_VERSION = "1.61.13"
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
@@ -790,13 +790,28 @@ frame:SetScript("OnEvent", function(self, event, arg1)
                 SafeShowOnboarding(1)
             end
         end
-    elseif event == "PLAYER_MONEY" or event == "PLAYER_ENTERING_WORLD" then
+    elseif event == "PLAYER_ENTERING_WORLD" then
         NS:UpdateGoldLedger()
         if NS.Mutes and type(NS.Mutes.PruneExpired) == "function" then
             pcall(NS.Mutes.PruneExpired, NS.Mutes)
         end
         if NS.WaveTracker and NS.WaveTracker.OnLogin then
             pcall(function() NS.WaveTracker:OnLogin() end)
+        end
+    elseif event == "PLAYER_MONEY" then
+        -- P0 loot-perf: never run Mutes:PruneExpired() or WaveTracker:OnLogin() on every looted copper;
+        -- coalesce gold-ledger updates on a 0.50s trailing timer.
+        if not NS._goldLedgerPending then
+            NS._goldLedgerPending = true
+            local function doGoldSync()
+                NS._goldLedgerPending = false
+                pcall(NS.UpdateGoldLedger, NS)
+            end
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.50, doGoldSync)
+            else
+                doGoldSync()
+            end
         end
     end
 end)

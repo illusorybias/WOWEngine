@@ -50,7 +50,10 @@ CANONICAL_PROFESSIONS: Set[str] = {
     "Engineering",
     "First Aid",
     "Fishing",
+    "Herbalism",
     "Leatherworking",
+    "Mining",
+    "Skinning",
     "Tailoring",
 }
 

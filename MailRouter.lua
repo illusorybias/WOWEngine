@@ -2507,7 +2507,7 @@ fpScanFrame:SetScript("OnEvent", function(_, event)
         pcall(MR.ScanCurrentPlayerFishingPoles, MR)
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(1.0, doScan)
+        C_Timer.After(2.0, doScan)
     else
         doScan()
     end

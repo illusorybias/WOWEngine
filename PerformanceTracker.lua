@@ -3586,9 +3586,36 @@ end
 
 -- ============================================================
 -- FU-019: GATHERED REAGENT / MATERIAL VALUE TRACKER (Persisted across /reload)
+-- P0 loot-perf: session metadata + 60s AH price cache & 0.50s coalesced HUD/Matrix refresh
 -- ============================================================
+local gatheredItemMetaCache = {}
+local gatheredAucPriceCache = {}
+local perfLootUIRefreshPending = false
+
+local function SchedulePerfLootUIRefresh()
+    if perfLootUIRefreshPending then return end
+    perfLootUIRefreshPending = true
+    local function doRefresh()
+        perfLootUIRefreshPending = false
+        pcall(PT.RefreshAllHUDCounters, PT, false)
+        if PT.matrixFrame and PT.matrixFrame.IsShown and PT.matrixFrame:IsShown() then
+            pcall(PT.RefreshPerformanceMatrix, PT)
+        end
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.50, doRefresh)
+    else
+        doRefresh()
+    end
+end
+
 local function IsGatheredMaterialItem(itemLink, itemID)
     if not itemLink and not itemID then return false, nil, 0 end
+    local numID = tonumber(itemID)
+    if numID and gatheredItemMetaCache[numID] then
+        local cached = gatheredItemMetaCache[numID]
+        return cached.isMat, cached.name, cached.sellPrice
+    end
     local itemName, _, _, _, _, itemType, itemSubType, _, _, _, sellPrice, classID = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
     if C and type(C.GetItemInfo) == "function" then
         itemName, _, _, _, _, itemType, itemSubType, _, _, _, sellPrice, classID = C.GetItemInfo(itemLink or itemID)
@@ -3616,7 +3643,11 @@ local function IsGatheredMaterialItem(itemLink, itemID)
             isMat = true
         end
     end
-    return isMat, itemName, tonumber(sellPrice) or 0
+    local cleanSell = tonumber(sellPrice) or 0
+    if numID and classID ~= nil then
+        gatheredItemMetaCache[numID] = { isMat = isMat, name = itemName, sellPrice = cleanSell }
+    end
+    return isMat, itemName, cleanSell
 end
 
 local function HandleGatheredLootMessage(msg)
@@ -3641,15 +3672,23 @@ local function HandleGatheredLootMessage(msg)
 
     local unitCopper = 0
     local priceSource = "vendor"
-    if C and type(C.GetAuctionatorItemPrice) == "function" then
-        local aucP, _, hasScan = C.GetAuctionatorItemPrice(itemID, itemLink)
-        if hasScan and type(aucP) == "number" and aucP > 0 then
-            unitCopper = aucP
-            priceSource = "auctionator"
+    local nowMono = SafeGetTime()
+    local cachedPrice = gatheredAucPriceCache[itemID]
+    if cachedPrice and (nowMono - cachedPrice.at) < 60 then
+        unitCopper = cachedPrice.copper
+        priceSource = cachedPrice.source
+    else
+        if C and type(C.GetAuctionatorItemPrice) == "function" then
+            local aucP, _, hasScan = C.GetAuctionatorItemPrice(itemID, itemLink)
+            if hasScan and type(aucP) == "number" and aucP > 0 then
+                unitCopper = aucP
+                priceSource = "auctionator"
+            end
         end
-    end
-    if unitCopper <= 0 then
-        unitCopper = sellPrice or 0
+        if unitCopper <= 0 then
+            unitCopper = sellPrice or 0
+        end
+        gatheredAucPriceCache[itemID] = { copper = unitCopper, source = priceSource, at = nowMono }
     end
     local deltaCopper = math.floor((unitCopper * qty) + 0.5)
 
@@ -3681,10 +3720,7 @@ local function HandleGatheredLootMessage(msg)
     rec.source = priceSource
     rec.updatedAt = SafeNow()
 
-    PT:RefreshAllHUDCounters(false)
-    if PT.matrixFrame and PT.matrixFrame.IsShown and PT.matrixFrame:IsShown() then
-        PT:RefreshPerformanceMatrix()
-    end
+    SchedulePerfLootUIRefresh()
 end
 
 function PT:GetGatheredMatsSummary(scope)

@@ -32,7 +32,7 @@ if type(existingMod) == "table" and type(existingMod.api) == "table" then
 end
 
 local SB = {}
-SB.VERSION = "1.0.13"
+SB.VERSION = "1.0.15"
 SB.standalone = not isWOWEngineHost
 SB.wowEngineNS = isWOWEngineHost and NS or nil
 
@@ -227,6 +227,8 @@ SB.navArrowEnabled = false
 SB._sleepingBagScanPending = false
 SB._sleepingBagPendingBank = false
 SB._sleepingBagPendingAdvance = false
+SB._sleepingBagDeferredAfterCombat = false
+SB._sleepingBagInitialBagScanDone = false
 SB.sleepingBagLiveActive = {}
 SB.sleepingBagLiveFlagged = {}
 SB.activePinWasTransit = false
@@ -944,6 +946,22 @@ local function ContainerHasSleepingBag(bagID)
     return false, nil
 end
 
+local function GetSleepingBagItemCountFast()
+    local C = GetC()
+    if C and type(C.GetItemCountSafe) == "function" then
+        return C.GetItemCountSafe(SB.SLEEPING_BAG_ITEM_ID, true), C.GetItemCountSafe(SB.SLEEPING_BAG_ITEM_ID, false)
+    elseif C_Item and type(C_Item.GetItemCount) == "function" then
+        local okT, tVal = pcall(C_Item.GetItemCount, SB.SLEEPING_BAG_ITEM_ID, true)
+        local okB, bVal = pcall(C_Item.GetItemCount, SB.SLEEPING_BAG_ITEM_ID, false)
+        return (okT and tonumber(tVal)) or 0, (okB and tonumber(bVal)) or 0
+    elseif type(GetItemCount) == "function" then
+        local okT, tVal = pcall(GetItemCount, SB.SLEEPING_BAG_ITEM_ID, true)
+        local okB, bVal = pcall(GetItemCount, SB.SLEEPING_BAG_ITEM_ID, false)
+        return (okT and tonumber(tVal)) or 0, (okB and tonumber(bVal)) or 0
+    end
+    return 0, 0
+end
+
 function SB:DetectSleepingBagOwnership(charName, includeLiveBank)
     local C = GetC()
     local st, key = SB:GetSleepingBagState(charName)
@@ -952,48 +970,36 @@ function SB:DetectSleepingBagOwnership(charName, includeLiveBank)
     local source = nil
     local liveBankScanned = false
 
-    -- 1. Live item count & bag scan (active character)
+    -- 1. Fast O(1) item count check (active character) — zero bag-slot churn on normal loot/quest updates!
     if isCurrent then
         if SB.SLEEPING_BAG_ITEM_ID then
-            local totalOwned = 0
-            local inBags = 0
-            if C and type(C.GetItemCountSafe) == "function" then
-                totalOwned = C.GetItemCountSafe(SB.SLEEPING_BAG_ITEM_ID, true)
-                inBags = C.GetItemCountSafe(SB.SLEEPING_BAG_ITEM_ID, false)
-            elseif C_Item and type(C_Item.GetItemCount) == "function" then
-                local okT, tVal = pcall(C_Item.GetItemCount, SB.SLEEPING_BAG_ITEM_ID, true)
-                local okB, bVal = pcall(C_Item.GetItemCount, SB.SLEEPING_BAG_ITEM_ID, false)
-                totalOwned = (okT and tonumber(tVal)) or 0
-                inBags = (okB and tonumber(bVal)) or 0
-            elseif type(GetItemCount) == "function" then
-                local okT, tVal = pcall(GetItemCount, SB.SLEEPING_BAG_ITEM_ID, true)
-                local okB, bVal = pcall(GetItemCount, SB.SLEEPING_BAG_ITEM_ID, false)
-                totalOwned = (okT and tonumber(tVal)) or 0
-                inBags = (okB and tonumber(bVal)) or 0
-            end
+            local totalOwned, inBags = GetSleepingBagItemCountFast()
             if totalOwned > 0 then
                 found = true
                 source = (inBags > 0) and "bags" or "bank"
             end
         end
 
-        if not found then
+        -- Full slot-by-slot bag scan ONLY once on initial login/reload OR explicit bank check (never on loot bursts!)
+        if (not found) and (includeLiveBank or (not SB._sleepingBagInitialBagScanDone)) then
+            SB._sleepingBagInitialBagScanDone = true
             local maxBag = tonumber(NUM_BAG_SLOTS) or (C and C.GetMaxBagIndex and C.GetMaxBagIndex()) or 4
-            local bagIDs = {}
-            for b = 0, maxBag do tinsert(bagIDs, b) end
-            if Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) > maxBag then
-                tinsert(bagIDs, tonumber(Enum.BagIndex.ReagentBag))
-            end
-            for _, bagID in ipairs(bagIDs) do
+            for bagID = 0, maxBag do
                 if ContainerHasSleepingBag(bagID) then
                     found = true
                     source = "bags"
                     break
                 end
             end
+            if (not found) and Enum and Enum.BagIndex and tonumber(Enum.BagIndex.ReagentBag) and tonumber(Enum.BagIndex.ReagentBag) > maxBag then
+                if ContainerHasSleepingBag(tonumber(Enum.BagIndex.ReagentBag)) then
+                    found = true
+                    source = "bags"
+                end
+            end
         end
 
-        -- 2. Live bank scan when BankFrame is open
+        -- 2. Live bank scan ONLY when BankFrame is open
         local host = SB.wowEngineNS
         local bankOpen = includeLiveBank
             or SafeIsFrameShown(BankFrame)
@@ -1001,23 +1007,24 @@ function SB:DetectSleepingBagOwnership(charName, includeLiveBank)
         if not found and bankOpen and C and type(C.GetBankBagIDRange) == "function" then
             liveBankScanned = true
             local baseBankID, firstBankBag, numBankBags = C.GetBankBagIDRange()
-            local bankBags = { baseBankID }
-            for slotIdx = 1, numBankBags do
-                local bBag = (type(C.GetBankBagSlotInfo) == "function" and C.GetBankBagSlotInfo(slotIdx)) or (firstBankBag + slotIdx - 1)
-                tinsert(bankBags, bBag)
-            end
-            for _, bagID in ipairs(bankBags) do
-                if ContainerHasSleepingBag(bagID) then
-                    found = true
-                    source = "bank"
-                    break
+            if ContainerHasSleepingBag(baseBankID) then
+                found = true
+                source = "bank"
+            else
+                for slotIdx = 1, numBankBags do
+                    local bBag = (type(C.GetBankBagSlotInfo) == "function" and C.GetBankBagSlotInfo(slotIdx)) or (firstBankBag + slotIdx - 1)
+                    if ContainerHasSleepingBag(bBag) then
+                        found = true
+                        source = "bank"
+                        break
+                    end
                 end
             end
         end
     end
 
-    -- 3. Optional WOWEngine BankSorter cached inventory snapshot
-    if not found and WOWEngineDB and type(WOWEngineDB.itemInventory) == "table" then
+    -- 3. Optional WOWEngine BankSorter cached inventory snapshot (only on non-current alt OR explicit bank/initial scan)
+    if not found and ((not isCurrent) or includeLiveBank) and WOWEngineDB and type(WOWEngineDB.itemInventory) == "table" then
         local realm, faction = GetRealmFaction()
         local invRealm = WOWEngineDB.itemInventory[realm]
         local invFaction = type(invRealm) == "table" and invRealm[faction] or nil
@@ -2410,10 +2417,19 @@ end
 function SB:ScheduleSleepingBagCheck(includeBank, forceAutoAdvance)
     if includeBank then SB._sleepingBagPendingBank = true end
     if forceAutoAdvance then SB._sleepingBagPendingAdvance = true end
+    -- Zero-lag combat deferral: never scan bags/quests during combat; flush once on PLAYER_REGEN_ENABLED!
+    if type(InCombatLockdown) == "function" and InCombatLockdown() then
+        SB._sleepingBagDeferredAfterCombat = true
+        return
+    end
     if SB._sleepingBagScanPending then return end
     SB._sleepingBagScanPending = true
     local function runCheck()
         SB._sleepingBagScanPending = false
+        if type(InCombatLockdown) == "function" and InCombatLockdown() then
+            SB._sleepingBagDeferredAfterCombat = true
+            return
+        end
         local doBank = SB._sleepingBagPendingBank
         local doAdv = SB._sleepingBagPendingAdvance
         SB._sleepingBagPendingBank = false
@@ -2421,7 +2437,7 @@ function SB:ScheduleSleepingBagCheck(includeBank, forceAutoAdvance)
         pcall(SB.EvaluateSleepingBagTracker, SB, false, nil, doBank, doAdv)
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.35, runCheck)
+        C_Timer.After(0.5, runCheck)
     else
         runCheck()
     end
@@ -2525,6 +2541,7 @@ end
 local sbEventFrame = CreateFrame("Frame")
 sbEventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 sbEventFrame:RegisterEvent("PLAYER_DEAD")
+sbEventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 sbEventFrame:RegisterEvent("PLAYER_LEVEL_UP")
 sbEventFrame:RegisterEvent("QUEST_LOG_UPDATE")
 pcall(sbEventFrame.RegisterEvent, sbEventFrame, "ZONE_CHANGED_NEW_AREA")
@@ -2543,7 +2560,13 @@ sbEventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
         if SB.sleepingBagFrame and SB.sleepingBagFrame:IsShown() then
             SB.sleepingBagFrame:Hide()
         end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if SB._sleepingBagDeferredAfterCombat then
+            SB._sleepingBagDeferredAfterCombat = false
+            SB:ScheduleSleepingBagCheck(SB._sleepingBagPendingBank, SB._sleepingBagPendingAdvance)
+        end
     elseif event == "PLAYER_ENTERING_WORLD" then
+        SB._sleepingBagInitialBagScanDone = false
         SB:ScheduleSleepingBagCheck(false, true)
         if C_Timer and C_Timer.After then
             C_Timer.After(1.0, function() pcall(SB.OnZoneOrContinentChanged, SB) end)
@@ -2602,9 +2625,31 @@ sbEventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
             SB:ScheduleSleepingBagCheck(false, false)
         end
     elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_WATCH_UPDATE" then
+        -- Zero-lag fast exit: skip quest log bursts completely when already owned, disabled, or under Lv14!
+        local st = SB:GetSleepingBagState()
+        if st and (st.owned == true or st.allStepsDone == true or st.disabled == true) then
+            return
+        end
+        local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+        if lv < (SB.SLEEPING_BAG_MIN_LEVEL or 14) then
+            return
+        end
         SB:ScheduleSleepingBagCheck(false, false)
-    elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
-        SB:ScheduleSleepingBagCheck(event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED", false)
+    elseif event == "BAG_UPDATE_DELAYED" then
+        -- Zero-lag loot fast path: skip in combat, skip if already owned/disabled, and check O(1) Item 211527 count ONLY!
+        if type(InCombatLockdown) == "function" and InCombatLockdown() then
+            return
+        end
+        local st = SB:GetSleepingBagState()
+        if st and (st.owned == true or st.allStepsDone == true or st.disabled == true) then
+            return
+        end
+        local totalOwned = GetSleepingBagItemCountFast()
+        if totalOwned > 0 then
+            SB:ScheduleSleepingBagCheck(false, false)
+        end
+    elseif event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
+        SB:ScheduleSleepingBagCheck(true, false)
     end
 end)
 

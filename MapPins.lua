@@ -166,6 +166,7 @@ function MP:GetConfig()
     if cfg.showMinimapPins == nil then cfg.showMinimapPins = false end
     if cfg.showVendors == nil then cfg.showVendors = true end
     if cfg.showTrainers == nil then cfg.showTrainers = true end
+    if cfg.showCampFeatures == nil then cfg.showCampFeatures = true end
     if cfg.showOppositeFaction == nil then cfg.showOppositeFaction = false end
     if cfg.minimapRangeAnalysis == nil then cfg.minimapRangeAnalysis = true end
     if cfg.minimapAlerts == nil then cfg.minimapAlerts = true end
@@ -976,6 +977,45 @@ function MP:BuildEntries()
         end
     end
 
+    -- 3c. Verified WoW: Forever 1.60.1 Camp Feature Dungeon Blueprint & Unlock Pins (toggleable; skips nil custom dungeon coords)
+    local PM = NS and NS.ProfessionMatrices
+    if type(PM) == "table" and type(PM.CAMP_RECIPES) == "table" then
+        local campGroups = {}
+        local campOrder = {}
+        for _, cr in ipairs(PM.CAMP_RECIPES) do
+            if type(cr) == "table" and cr.zone and tonumber(cr.x) and tonumber(cr.y) then
+                local locName = tostring(cr.dungeon or cr.npc or "Camp Unlock")
+                local cKey = string.format("camp:%s::%s::%.1f::%.1f",
+                    SafeTrimLower(locName), SafeTrimLower(cr.zone), tonumber(cr.x), tonumber(cr.y))
+                local grp = campGroups[cKey]
+                if not grp then
+                    grp = {
+                        key = cKey,
+                        kind = "camp",
+                        name = locName,
+                        zone = tostring(cr.zone),
+                        subzone = cr.dungeon and tostring(cr.dungeon) or nil,
+                        faction = tostring(cr.faction or "Neutral"),
+                        x = tonumber(cr.x),
+                        y = tonumber(cr.y),
+                        recipes = {},
+                        professions = {},
+                        catalog = true,
+                        sighted = false,
+                        note = "WoW: Forever Camp Feature Blueprints (Click to set waypoint)",
+                    }
+                    campGroups[cKey] = grp
+                    table.insert(campOrder, grp)
+                end
+                if cr.prof then grp.professions[cr.prof] = true end
+                table.insert(grp.recipes, cr)
+            end
+        end
+        for _, grp in ipairs(campOrder) do
+            registerEntry(grp)
+        end
+    end
+
     -- 4. Optional user-added custom pin overrides in SavedVariables (WOWEngineDB.mapPins.overrides)
     if type(cfg.overrides) == "table" then
         for ovKey, ov in pairs(cfg.overrides) do
@@ -1040,6 +1080,7 @@ function MP:IsEntryVisibleByToggles(entry)
     if entry.kind == "vendor" and not cfg.showVendors then return false end
     if entry.kind == "vendor" and entry.limitedSupply == true and not IsLimitedSupplyAllowed() then return false end
     if entry.kind == "trainer" and not cfg.showTrainers then return false end
+    if entry.kind == "camp" and not cfg.showCampFeatures then return false end
     return true
 end
 
@@ -1489,10 +1530,66 @@ function MP:AnalyzeTrainerEntry(entry, opts)
     return result
 end
 
+function MP:AnalyzeCampEntry(entry, opts)
+    if type(entry) ~= "table" then return nil end
+    local PM = NS and NS.ProfessionMatrices
+    local playerName = (C and type(C.GetPlayerName) == "function" and C.GetPlayerName()) or "Player"
+    local playerProfs = GetPlayerAllProfessionsSafe()
+    local result = {
+        kind = "camp",
+        allItems = {},
+        knownCount = 0,
+        ownedCount = 0,
+        missingForProf = 0,
+        status = "catalog",
+        summary = "Camp Feature Blueprints",
+    }
+    for _, rec in ipairs(entry.recipes or {}) do
+        if type(rec) == "table" then
+            local hasProf = (rec.prof and (tonumber(playerProfs[rec.prof]) or 0) >= 1) and true or false
+            local st = "unknown"
+            local ownedLoc = nil
+            if PM and type(PM.GetRecipeStatusForChar) == "function" then
+                local okS, rSt, loc = pcall(PM.GetRecipeStatusForChar, PM, playerName, rec)
+                if okS and type(rSt) == "string" then
+                    st = rSt
+                    ownedLoc = loc
+                end
+            end
+            if st == "known" then
+                result.knownCount = result.knownCount + 1
+            elseif st == "owned" then
+                result.ownedCount = result.ownedCount + 1
+            elseif hasProf then
+                result.missingForProf = result.missingForProf + 1
+            end
+            table.insert(result.allItems, { rec = rec, status = st, ownedLoc = ownedLoc, hasProf = hasProf })
+        end
+    end
+    local tot = #result.allItems
+    if result.missingForProf > 0 then
+        result.status = "actionable"
+        result.summary = string.format("%d Camp Blueprint(s) missing for your professions (%d/%d learned)", result.missingForProf, result.knownCount, tot)
+    elseif result.ownedCount > 0 then
+        result.status = "owned"
+        result.summary = string.format("%d Camp Blueprint(s) owned in Bag/Bank (%d/%d learned)", result.ownedCount, result.knownCount, tot)
+    elseif tot > 0 and result.knownCount >= tot then
+        result.status = "known"
+        result.summary = string.format("All %d Camp Blueprint(s) learned!", tot)
+    else
+        result.status = "catalog"
+        result.summary = string.format("%d Forever Camp Blueprint drop(s)", tot)
+    end
+    MP.analysisCache[entry.key] = result
+    return result
+end
+
 function MP:AnalyzeEntry(entry, opts)
     if type(entry) ~= "table" then return nil end
     if entry.kind == "vendor" then
         return MP:AnalyzeVendorEntry(entry, opts)
+    elseif entry.kind == "camp" then
+        return MP:AnalyzeCampEntry(entry, opts)
     else
         return MP:AnalyzeTrainerEntry(entry, opts)
     end
@@ -1933,7 +2030,8 @@ end
 -- ============================================================
 local function GetPinVisualStyle(entry, analysis)
     local isVendor = (entry.kind == "vendor")
-    local icon = isVendor and 134939 or 133741 -- Scroll (Vendor) / Book (Trainer)
+    local isCamp = (entry.kind == "camp")
+    local icon = isCamp and 135805 or (isVendor and 134939 or 133741) -- Campfire (Camp) / Scroll (Vendor) / Book (Trainer)
     local st = (type(analysis) == "table" and analysis.status) or "catalog"
     local r, g, b = 0.25, 0.72, 1.0 -- Blizzard blue (catalog / always-on)
     if st == "actionable" or st == "trainable" then
@@ -1950,9 +2048,10 @@ local function PopulatePinTooltip(pinBtn, entry)
     if not GameTooltip or type(entry) ~= "table" then return end
     local analysis = MP:AnalyzeEntry(entry, { source = "tooltip", triggerAlert = false })
     GameTooltip:SetOwner(pinBtn, "ANCHOR_RIGHT")
-    local kindTag = (entry.kind == "vendor")
-        and (entry.isFavorHub and "|cffff9900[Merchant's Favor Hub]|r" or "|cffffd100[Recipe Vendor]|r")
-        or "|cff00aeff[Profession Trainer]|r"
+    local kindTag = (entry.kind == "camp") and "|cffff8822[Camp Features & Blueprints]|r"
+        or ((entry.kind == "vendor")
+            and (entry.isFavorHub and "|cffff9900[Merchant's Favor Hub]|r" or "|cffffd100[Recipe Vendor]|r")
+            or "|cff00aeff[Profession Trainer]|r")
     GameTooltip:AddLine(string.format("%s %s", tostring(entry.name or "NPC"), kindTag), 1, 1, 1)
 
     local sub = entry.subzone and (entry.zone .. " — " .. entry.subzone) or tostring(entry.zone or "")
@@ -1984,8 +2083,8 @@ local function PopulatePinTooltip(pinBtn, entry)
 
     if type(analysis) == "table" then
         GameTooltip:AddLine(" ")
-        if entry.kind == "vendor" then
-            GameTooltip:AddLine("Recipe Analysis: " .. tostring(analysis.summary or ""), 1.0, 0.84, 0.2)
+        if entry.kind == "vendor" or entry.kind == "camp" then
+            GameTooltip:AddLine((entry.kind == "camp" and "Camp Blueprints: " or "Recipe Analysis: ") .. tostring(analysis.summary or ""), 1.0, 0.84, 0.2)
             local shown = 0
             for _, item in ipairs(analysis.allItems or {}) do
                 if shown >= 10 then
@@ -2217,7 +2316,7 @@ end
 function MP:RefreshWorldMapPins()
     MP:HideWorldPins()
     local cfg = MP:GetConfig()
-    if not cfg.showWorldPins or (not cfg.showVendors and not cfg.showTrainers) then return end
+    if not cfg.showWorldPins or (not cfg.showVendors and not cfg.showTrainers and not cfg.showCampFeatures) then return end
     if not WorldMapFrame or not (WorldMapFrame.IsShown and WorldMapFrame:IsShown()) then return end
 
     local canvas = GetWorldMapCanvas()
@@ -2502,7 +2601,7 @@ function MP:RefreshMinimapPins(force)
         return
     end
     local cfg = MP:GetConfig()
-    if not cfg.showMinimapPins or (not cfg.showVendors and not cfg.showTrainers) then
+    if not cfg.showMinimapPins or (not cfg.showVendors and not cfg.showTrainers and not cfg.showCampFeatures) then
         MP:HideMinimapPins()
         MP._lastMinimapState = nil
         return
@@ -2542,7 +2641,7 @@ function MP:RefreshMinimapPins(force)
 
     -- O(1) stationary fast-skip: zero loop, zero SetPoint, zero GC when player & minimap state unchanged (FU-068)
     local rev = MP._entriesRev or 0
-    local toggleSig = (cfg.showVendors and 1 or 0) + (cfg.showTrainers and 2 or 0) + (cfg.showOppositeFaction and 4 or 0)
+    local toggleSig = (cfg.showVendors and 1 or 0) + (cfg.showTrainers and 2 or 0) + (cfg.showOppositeFaction and 4 or 0) + (cfg.showCampFeatures and 8 or 0)
     local prev = MP._lastMinimapState
     if not force and prev
         and prev.rev == rev
@@ -2637,14 +2736,24 @@ end
 
 local pinRefreshPending = false
 local pinRefreshInvalidate = false
+local pinRefreshDeferredCombat = false
 function MP:SchedulePinRefresh(invalidateCache)
     if invalidateCache then
         pinRefreshInvalidate = true
+    end
+    if InCombatLockdown and InCombatLockdown() then
+        pinRefreshDeferredCombat = true
+        return
     end
     if pinRefreshPending then return end
     pinRefreshPending = true
     local function doPinRefresh()
         pinRefreshPending = false
+        if InCombatLockdown and InCombatLockdown() then
+            pinRefreshDeferredCombat = true
+            return
+        end
+        pinRefreshDeferredCombat = false
         local doInv = pinRefreshInvalidate
         pinRefreshInvalidate = false
         if doInv then
@@ -2655,7 +2764,7 @@ function MP:SchedulePinRefresh(invalidateCache)
         pcall(MP.RefreshAllPins, MP)
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.35, doPinRefresh)
+        C_Timer.After(0.60, doPinRefresh)
     else
         doPinRefresh()
     end
@@ -2779,7 +2888,7 @@ function MP:ToggleControlWindow()
     if not f then
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
         f = CreateFrame("Frame", "WOWEngineMapPinsFrame", UIParent, template)
-        f:SetSize(500, 408)
+        f:SetSize(500, 434)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("HIGH")
         f:SetToplevel(true)
@@ -2863,15 +2972,21 @@ function MP:ToggleControlWindow()
         cbLim:SetPoint("TOPLEFT", 252, -128)
         table.insert(cbs, cbLim)
 
+        local cbCamp = CreatePinCheckbox(f, "Show Camp Features & Unlocks",
+            function() return MP:GetConfig().showCampFeatures end,
+            function(v) MP:GetConfig().showCampFeatures = v end)
+        cbCamp:SetPoint("TOPLEFT", 14, -152)
+        table.insert(cbs, cbCamp)
+
         f.checkboxes = cbs
 
         local listHdr = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        listHdr:SetPoint("TOPLEFT", 14, -158)
-        listHdr:SetText("|cffffd100Current Zone Vendors & Trainers (Closest First):|r")
+        listHdr:SetPoint("TOPLEFT", 14, -182)
+        listHdr:SetText("|cffffd100Current Zone Vendors, Trainers & Camp Unlocks (Closest First):|r")
 
         local emptyTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        emptyTxt:SetPoint("TOPLEFT", 14, -184)
-        emptyTxt:SetText("|cffaaaaaaNo catalog vendors or trainers in this zone (open World Map to inspect all zones).|r")
+        emptyTxt:SetPoint("TOPLEFT", 14, -208)
+        emptyTxt:SetText("|cffaaaaaaNo catalog vendors, trainers, or camp unlocks in this zone (open World Map to inspect all zones).|r")
         emptyTxt:Hide()
         f.emptyTxt = emptyTxt
 
@@ -2879,7 +2994,7 @@ function MP:ToggleControlWindow()
         for i = 1, 7 do
             local row = CreateFrame("Frame", nil, f)
             row:SetSize(472, 26)
-            row:SetPoint("TOPLEFT", 14, -180 - (i - 1) * 27)
+            row:SetPoint("TOPLEFT", 14, -204 - (i - 1) * 27)
             local rbg = row:CreateTexture(nil, "BACKGROUND")
             rbg:SetAllPoints(row)
             if rbg.SetColorTexture then
@@ -2997,7 +3112,7 @@ function MP:Init()
                 return
             end
             local cfg = MP:GetConfig()
-            local needPins = (cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers)
+            local needPins = (cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers or cfg.showCampFeatures)
             local needHide = MP.minimapHasVisiblePins == true
             local needRange = cfg.minimapRangeAnalysis == true
             if mmElapsed >= 0.25 then
@@ -3021,7 +3136,7 @@ function MP:Init()
         end
         function MP:UpdateMinimapLoopState()
             local cfg = MP:GetConfig()
-            local need = ((cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers))
+            local need = ((cfg.showMinimapPins == true) and (cfg.showVendors or cfg.showTrainers or cfg.showCampFeatures))
                 or (MP.minimapHasVisiblePins == true)
                 or (cfg.minimapRangeAnalysis == true)
             if need then
@@ -3054,7 +3169,7 @@ function MP:Init()
         "MERCHANT_SHOW",
         "TRAINER_SHOW",
         "TRAINER_UPDATE",
-        "BAG_UPDATE_DELAYED",
+        "PLAYER_REGEN_ENABLED",
         "BANKFRAME_OPENED",
         "SKILL_LINES_CHANGED",
         "NEW_RECIPE_LEARNED",
@@ -3102,7 +3217,12 @@ function MP:Init()
             MP:ScanOpenTrainer()
         elseif event == "MERCHANT_SHOW" then
             MP:RebuildAndRefreshAll()
-        elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" then
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            if pinRefreshDeferredCombat then
+                pinRefreshDeferredCombat = false
+                MP:SchedulePinRefresh(pinRefreshInvalidate)
+            end
+        elseif event == "BANKFRAME_OPENED" then
             local cfg = MP:GetConfig()
             if cfg.showWorldPins or cfg.showMinimapPins or (MP.controlFrame and MP.controlFrame:IsShown()) then
                 MP:SchedulePinRefresh(true)

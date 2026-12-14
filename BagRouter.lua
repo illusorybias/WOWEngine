@@ -3960,7 +3960,7 @@ function BR:ScheduleBagBiSOverlayRefresh()
         pcall(BR.RefreshBagBiSOverlays, BR)
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.25, runOverlayRefresh)
+        C_Timer.After(0.50, runOverlayRefresh)
     else
         runOverlayRefresh()
     end
@@ -4256,18 +4256,28 @@ local function ScheduleBankBagRefresh()
 end
 
 local bagScanPending = false
+local bagScanDeferredCombat = false
 local function ScheduleCurrentBagScan()
+    if InCombatLockdown and InCombatLockdown() then
+        bagScanDeferredCombat = true
+        return
+    end
     if bagScanPending then return end
     bagScanPending = true
     local function doBagScan()
         bagScanPending = false
+        if InCombatLockdown and InCombatLockdown() then
+            bagScanDeferredCombat = true
+            return
+        end
+        bagScanDeferredCombat = false
         pcall(BR.ScanCurrentPlayerBags, BR)
         if BR.matrixFrame and BR.matrixFrame.IsShown and BR.matrixFrame:IsShown() then
             pcall(BR.RefreshBagPriorityMatrix, BR)
         end
     end
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.25, doBagScan)
+        C_Timer.After(1.00, doBagScan)
     else
         doBagScan()
     end
@@ -4333,6 +4343,10 @@ bagEvents:SetScript("OnEvent", function(self, event, arg1)
             pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
+        if bagScanDeferredCombat then
+            bagScanDeferredCombat = false
+            ScheduleCurrentBagScan()
+        end
         if bisOverlayDeferredCombat and HasAnyVisibleContainerOrBankFrame() then
             bisOverlayDeferredCombat = false
             pcall(BR.ScheduleBagBiSOverlayRefresh, BR)
