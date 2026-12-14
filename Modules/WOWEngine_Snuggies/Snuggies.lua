@@ -76,7 +76,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.15.02"
+S.VERSION = "1.0.15.03"
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -128,8 +128,12 @@ S._genChName = nil
 S._lastBagCdEvent = 0
 S._hostDiamondApplied = false
 S._wasInSleepingBag = false
+S._wasHostingDiamond = false
 S._diamondClearedOnBagExit = false
 S._manualHostDiamondArmed = false
+S._pendingClearDiamond = false
+S._pendingClearReason = nil
+S._bagExpiryTimer = nil
 S._askShuffleBag = nil
 S._askShuffleIdx = 0
 S._lastAskIdx = 0
@@ -2098,6 +2102,13 @@ function S:EnsureToastFrame()
             local m = S:GetClearDiamondMacro()
             btn:SetAttribute("macrotext", m)
             btn:SetAttribute("macrotext1", m)
+        elseif f._clearDiamondPrefix then
+            local rawM = btn._rawClearMacro
+            if type(rawM) == "string" and rawM ~= "" then
+                local m = S:WithClearDiamondMacro(rawM)
+                btn:SetAttribute("macrotext", m)
+                btn:SetAttribute("macrotext1", m)
+            end
         end
     end)
     securePrimaryBtn:HookScript("PostClick", function(btn, _, down)
@@ -2266,6 +2277,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
         f._rotateRestedTier = toastOpts.rotateRestedTier or nil
         f._hostBagClick = toastOpts.hostBagClick and true or false
         f._clearDiamondClick = toastOpts.clearDiamondClick and true or false
+        f._clearDiamondPrefix = toastOpts.clearDiamondPrefix and true or false
         f._leaveAfterSay = toastOpts.leaveAfterSay and true or false
         f._hideAfterSay = toastOpts.hideAfterSay and true or false
         showSnooze = toastOpts.showSnooze and true or false
@@ -2276,6 +2288,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
         f._rotateRestedTier = nil
         f._hostBagClick = false
         f._clearDiamondClick = false
+        f._clearDiamondPrefix = false
         f._leaveAfterSay = false
         f._hideAfterSay = false
     end
@@ -2317,8 +2330,16 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
             rawHost = str_gsub(rawHost, "^/target player\n/tm 3\n/cleartarget\n", "")
             rawHost = str_gsub(rawHost, "^/tm 3\n", "")
             f.securePrimaryBtn._rawHostMacro = rawHost
+            f.securePrimaryBtn._rawClearMacro = nil
+        elseif f._clearDiamondPrefix then
+            local rawClr = str_gsub(primaryAction, "^/target player\n/tm 0\n/targetlasttarget\n", "")
+            rawClr = str_gsub(rawClr, "^/target player\n/tm 0\n/cleartarget\n", "")
+            rawClr = str_gsub(rawClr, "^/tm 0\n", "")
+            f.securePrimaryBtn._rawClearMacro = rawClr
+            f.securePrimaryBtn._rawHostMacro = nil
         else
             f.securePrimaryBtn._rawHostMacro = nil
+            f.securePrimaryBtn._rawClearMacro = nil
         end
         f.securePrimaryBtn:SetAttribute("macrotext", primaryAction)
         f.securePrimaryBtn:SetAttribute("macrotext1", primaryAction)
@@ -2702,6 +2723,7 @@ function S:ShowLeavePartyToast(fromTurnover, forceHost)
         local bagStillActive = time() <= (self.bagDownUntil or 0)
         local hostLine = self:GetHostLeaveLine()
         local hostMacro, hostShortTag, hostMode = self:GetChatMacroForChannel(hostLine, prefChannel, "SAY")
+        hostMacro = self:WithClearDiamondMacro(hostMacro)
         local offerPartySec = inParty and (hostMode ~= "PARTY")
         self._toastKind = "turnover"
         if db.settings.cheekyLeaveMessage ~= false then
@@ -2718,7 +2740,7 @@ function S:ShowLeavePartyToast(fromTurnover, forceHost)
                             pcall(SendChatMessage, hostLine, "PARTY")
                         end
                     end,
-                    { hideAfterSay = true }
+                    { hideAfterSay = true, clearDiamondPrefix = true }
                 )
             else
                 self:ShowToast(
@@ -2732,7 +2754,7 @@ function S:ShowLeavePartyToast(fromTurnover, forceHost)
                             pcall(SendChatMessage, hostLine, "PARTY")
                         end
                     end,
-                    { leaveAfterSay = true }
+                    { leaveAfterSay = true, clearDiamondPrefix = true }
                 )
             end
         else
@@ -2792,6 +2814,7 @@ function S:ShowFarewellToast(forceDemo, wasHost)
     self._toastKind = "farewell"
     if isHost then
         local hostMacro, hostShortTag, _, hostDispName = self:GetHostLeaveMacroText(self:GetShoutChatChannel())
+        hostMacro = self:WithClearDiamondMacro(hostMacro)
         self:ShowToast(
             "|cfff5a623Host Camp Wrap-Up!|r",
             "Wrapped up hosting your Snuggies camp! Drop a fun host wrap-up joke via " .. hostDispName .. " telling campers to grab their stacks & head out.",
@@ -2799,7 +2822,7 @@ function S:ShowFarewellToast(forceDemo, wasHost)
             hostMacro,
             "Dismiss",
             function() end,
-            { hideAfterSay = true }
+            { hideAfterSay = true, clearDiamondPrefix = true }
         )
     else
         local guestMacro, guestShortTag, _, guestDispName = self:GetLeaveMacroText(false, self:GetShoutChatChannel())
@@ -3800,21 +3823,93 @@ function S:WithHostDiamondMacro(baseMacro)
     return m
 end
 
-function S:ShowClearDiamondToast()
+function S:WithClearDiamondMacro(baseMacro)
+    local m = tostring(baseMacro or "")
+    if m == "" or not self:CanClearHostDiamondMacro() then
+        return m
+    end
+    local prefixed = self:BuildPlayerDiamondMacro(0) .. "\n" .. m
+    if #prefixed <= 255 then
+        return prefixed
+    end
+    return m
+end
+
+function S:ShowClearDiamondToast(reasonText)
+    if GetPlayerRaidMarkSafe() ~= 3 then
+        self._pendingClearDiamond = false
+        return false
+    end
+    if InCombatLockdown and InCombatLockdown() then
+        self._pendingClearDiamond = true
+        self._pendingClearReason = reasonText
+        return false
+    end
     if not self:CanClearHostDiamondMacro() then return false end
+    self._pendingClearDiamond = false
+    self._pendingClearReason = nil
     self._toastKind = "cleardiamond"
+    local body = (type(reasonText) == "string" and reasonText ~= "")
+        and (reasonText .. " Click below to drop your Purple Diamond marker safely.")
+        or "Done hosting Snuggies! Click below to drop your Purple Diamond marker safely."
     self:ShowToast(
-        "|cffc084fcClear Host Purple Diamond|r",
-        "You stepped out of your Cozy Sleeping Bag. Click below to clear your Purple Diamond marker safely.",
-        "Clear Diamond (/tm 0)",
+        "|cffc084fcDone Hosting -- Clear Purple Diamond|r",
+        body,
+        "Clear Purple Diamond (/tm 0)",
         self:GetClearDiamondMacro(),
         "Keep Marker",
         function()
             S._hostDiamondApplied = false
+            S._pendingClearDiamond = false
         end,
         { hideAfterSay = true, clearDiamondClick = true }
     )
     return true
+end
+
+function S:OfferClearDiamondIfMarked(reasonText, delaySecs)
+    local d = tonumber(delaySecs) or 0
+    if d > 0 and C_Timer and C_Timer.After then
+        C_Timer.After(d, function()
+            if GetPlayerRaidMarkSafe() == 3 then
+                S:ShowClearDiamondToast(reasonText)
+            end
+        end)
+        return true
+    end
+    if GetPlayerRaidMarkSafe() == 3 then
+        return self:ShowClearDiamondToast(reasonText)
+    end
+    return false
+end
+
+function S:CancelBagExpiryTimer()
+    if self._bagExpiryTimer and self._bagExpiryTimer.Cancel then
+        pcall(self._bagExpiryTimer.Cancel, self._bagExpiryTimer)
+    end
+    self._bagExpiryTimer = nil
+end
+
+function S:ScheduleBagExpiryCheck(mins)
+    self:CancelBagExpiryTimer()
+    local secs = (tonumber(mins) or 5) * 60 + 1
+    local function onExpire()
+        S._bagExpiryTimer = nil
+        if time() <= (S.bagDownUntil or 0) then return end
+        S:SyncAutoHostMode(false)
+        local _, _, _, inBagNow = S:ScanUnitBuffs("player")
+        if not inBagNow then
+            S:SyncHostDiamondMarker(false, false)
+            if GetPlayerRaidMarkSafe() == 3 then
+                S:OfferClearDiamondIfMarked("Your 5-minute Snuggies camp session finished.")
+            end
+        end
+    end
+    if C_Timer and C_Timer.NewTimer then
+        self._bagExpiryTimer = C_Timer.NewTimer(secs, onExpire)
+    elseif C_Timer and C_Timer.After then
+        C_Timer.After(secs, onExpire)
+    end
 end
 
 function S:ApplyHostDiamondMarker()
@@ -3848,16 +3943,16 @@ function S:ApplyHostDiamondMarker()
     return true
 end
 
-function S:ClearHostDiamondMarker(force, offerToast)
+function S:ClearHostDiamondMarker(force, offerToast, reasonText)
     local hadMark = (GetPlayerRaidMarkSafe() == 3)
     if (not force) and (not self._hostDiamondApplied) and (not hadMark) then
         return false
     end
     self._hostDiamondApplied = false
-    -- ERR-065 + ERR-068: Never call direct Lua SetRaidTarget("player", 0);
-    -- offer 1-click native /target player + /tm 0 toast on bag exit when marked 3.
+    -- ERR-065 + ERR-068 + ERR-075: Never call direct Lua SetRaidTarget("player", 0);
+    -- offer 1-click native /target player + /tm 0 toast whenever done hosting while marked 3!
     if offerToast and hadMark then
-        return self:ShowClearDiamondToast()
+        return self:ShowClearDiamondToast(reasonText)
     end
     return false
 end
@@ -3871,34 +3966,42 @@ function S:SyncHostDiamondMarker(inBag, forceClear)
         or (self.hostedCurrentGroup == true)
     local inBagNow = (inBag == true)
     local wasInBag = (self._wasInSleepingBag == true)
+    local wasHosting = (self._wasHostingDiamond == true)
+    local marked3 = (GetPlayerRaidMarkSafe() == 3)
 
-    if GetPlayerRaidMarkSafe() == 3 and isHosting then
+    if marked3 and isHosting then
         self._hostDiamondApplied = true
-    end
-
-    if forceClear or (not enabled) or (not isHosting) or (IsInRaid and IsInRaid()) then
-        self._wasInSleepingBag = inBagNow
-        self._manualHostDiamondArmed = false
-        self:ClearHostDiamondMarker(forceClear, false)
-        return
     end
 
     if UnitIsDeadOrGhost then
         local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
         if okDead and isDead then
             self._wasInSleepingBag = false
+            self._wasHostingDiamond = false
             self._manualHostDiamondArmed = false
             self:ClearHostDiamondMarker(false, false)
             return
         end
     end
 
-    -- Transition: Left Cozy Sleeping Bag (inBag: true -> false) -> offer 1-click secure /tm [@player] 0 clear if marked!
+    -- ERR-075: Done hosting (hosting transitioned true -> false, or disabled, or forceClear) while still wearing Purple Diamond -> offer 1-click clear!
+    if forceClear or (not enabled) or (not isHosting) or (IsInRaid and IsInRaid()) then
+        self._wasInSleepingBag = inBagNow
+        self._wasHostingDiamond = false
+        self._manualHostDiamondArmed = false
+        local shouldOffer = marked3 and (not (IsInRaid and IsInRaid())) and (wasHosting or wasInBag or self._hostDiamondApplied or forceClear)
+        self:ClearHostDiamondMarker(forceClear, shouldOffer, "Done hosting Snuggies!")
+        return
+    end
+
+    self._wasHostingDiamond = true
+
+    -- Transition: Left Cozy Sleeping Bag (inBag: true -> false) -> offer 1-click secure /tm 0 clear if marked!
     if wasInBag and (not inBagNow) then
         self._wasInSleepingBag = false
         self._diamondClearedOnBagExit = true
         self._manualHostDiamondArmed = false
-        self:ClearHostDiamondMarker(false, true)
+        self:ClearHostDiamondMarker(false, true, "You stepped out of your Cozy Sleeping Bag.")
         return
     end
 
@@ -3914,8 +4017,11 @@ function S:SyncHostDiamondMarker(inBag, forceClear)
     local bagActive = (nowTs <= (self.bagDownUntil or 0))
     if (bagActive or self._manualHostDiamondArmed) and (not self._diamondClearedOnBagExit) then
         self:ApplyHostDiamondMarker()
-    elseif self._hostDiamondApplied then
-        self:ClearHostDiamondMarker(false, false)
+    elseif self._hostDiamondApplied or marked3 then
+        -- Bag timer expired while still marked 3 & outside sleeping bag -> offer 1-click clear!
+        if (not bagActive) and (not self._manualHostDiamondArmed) then
+            self:ClearHostDiamondMarker(false, true, "Your Snuggies hosting session ended.")
+        end
     end
 end
 
@@ -4150,6 +4256,8 @@ function S:ArmBagDown(mins)
     self._hostToastDismissed = false
     self._fullNotifiedThisCamp = false
     self._diamondClearedOnBagExit = false
+    self._wasHostingDiamond = true
+    self:ScheduleBagExpiryCheck(mins)
     self:ApplyHostDiamondMarker()
     self:Print("|cff00ff00Snuggies Host Mode ARMED|r for " .. mins .. " minutes! Responding to nearby snuggies requests.")
     self:CheckCampPvPMismatch(false)
@@ -4172,10 +4280,12 @@ function S:ToggleHostMode(explicitState)
     elseif explicitState == false then
         db.settings.hostEnabled = false
         self.bagDownUntil = 0
+        self.hostedCurrentGroup = false
     else
         db.settings.hostEnabled = not db.settings.hostEnabled
         if not db.settings.hostEnabled then
             self.bagDownUntil = 0
+            self.hostedCurrentGroup = false
         end
     end
 
@@ -4183,10 +4293,18 @@ function S:ToggleHostMode(explicitState)
     if db.settings.hostEnabled then
         self._diamondClearedOnBagExit = false
         self._manualHostDiamondArmed = true
+        self._wasHostingDiamond = true
         self:ApplyHostDiamondMarker()
     else
         self._manualHostDiamondArmed = false
-        self:ClearHostDiamondMarker(false)
+        self._wasHostingDiamond = false
+        self:CancelBagExpiryTimer()
+        self:CancelHostNudgeTimers()
+        self:HideToastIfKind("host")
+        self._hostDiamondApplied = false
+        -- ERR-075: Defer 0.35s so if clicked via secure Hub button (which already ran /tm 0), no redundant toast pops;
+        -- if toggled OFF via /snug host or Quick Menu while still marked 3, immediately pop 1-click Clear Diamond toast!
+        self:OfferClearDiamondIfMarked("Snuggies Host Mode turned OFF.", 0.35)
     end
     self:Print("Snuggies Auto-Invite Host Mode: " .. status)
     if self.mainFrame and self.mainFrame:IsShown() then
@@ -4224,7 +4342,7 @@ function S:CreateMainFrame()
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -14)
-    title:SetText("Snuggies — WoW: Forever Campfire & Leaderboard Hub")
+    title:SetText("Snuggies -- WoW: Forever Campfire & Leaderboard Hub")
     f.titleText = title
 
     local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4310,7 +4428,7 @@ function S:CreateMainFrame()
             b:SetAttribute("macrotext1", "")
             b:HookScript("PreClick", function(btn, _, down)
                 if down or (InCombatLockdown and InCombatLockdown()) then return end
-                local curOn = (S:EnsureDB().settings.hostEnabled == true)
+                local curOn = (S:EnsureDB().settings.hostEnabled == true) or (time() <= (S.bagDownUntil or 0))
                 local m = ""
                 if curOn then
                     m = S:GetClearDiamondMacro()
@@ -5210,6 +5328,7 @@ evFrame:RegisterEvent("CHANNEL_UI_UPDATE")
 evFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 evFrame:RegisterEvent("RAID_TARGET_UPDATE")
 evFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
+evFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 
 -- Dedicated C++-filtered UNIT_FACTION listeners (RegisterUnitEvent supports up to 2 unit tokens per frame in WoW 1.60.1)
 local function OnPartyUnitFaction(_, _, unit)
@@ -5349,9 +5468,21 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             S:HideRefreshToast()
         end
     elseif event == "RAID_TARGET_UPDATE" or event == "PLAYER_TARGET_CHANGED" then
+        if event == "RAID_TARGET_UPDATE" and GetPlayerRaidMarkSafe() ~= 3 then
+            S._hostDiamondApplied = false
+            S._pendingClearDiamond = false
+            S:HideToastIfKind("cleardiamond")
+        end
         if not (InCombatLockdown and InCombatLockdown()) then
             if (S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown()) or (S.mainFrame and S.mainFrame:IsShown()) then
                 pcall(S.ApplyHostDiamondMarker, S)
+            end
+        end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if S._pendingClearDiamond then
+            S._pendingClearDiamond = false
+            if GetPlayerRaidMarkSafe() == 3 then
+                S:ShowClearDiamondToast(S._pendingClearReason)
             end
         end
     elseif event == "CHANNEL_UI_UPDATE" or event == "ZONE_CHANGED_NEW_AREA" then
@@ -5411,6 +5542,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             S:HideToastIfKind("thanks")
             S:HideToastIfKind("turnover")
             S:HideToastIfKind("farewell")
+            local wasHostGroup = (S.hostedCurrentGroup == true)
             S._inSnuggiesParty = false
             S.hostedCurrentGroup = false
             S._stackJokeSent = {}
@@ -5418,7 +5550,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             S._refreshCampDone = false
             local _, _, _, stillInBag = S:ScanUnitBuffs("player")
             if not stillInBag then
-                S:ClearHostDiamondMarker(false)
+                S:ClearHostDiamondMarker(false, wasHostGroup or (GetPlayerRaidMarkSafe() == 3), "Your Snuggies camp party finished.")
             end
             pcall(S.SyncAutoHostMode, S, false)
         end

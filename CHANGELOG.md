@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.61.17.04 (2026-12-14 — Hotfix: ERR-075 Mirrored Snuggies v1.0.15.03 Host Purple Diamond Drop-Off)
+
+- **Hotfix `ERR-075` — Mirrored `Snuggies v1.0.15.03` (`Modules/WOWEngine_Snuggies/Snuggies.lua`):**
+  - Fixed Host Purple Diamond (`{rt3}`) staying stuck after hosting finishes across `SyncHostDiamondMarker()`, `ToggleHostMode()`, party disband, and 5-minute `ArmBagDown` expiry; added `WithClearDiamondMacro()` on Host Wrap-Up / Farewell secure buttons plus live `GetRaidTargetIndex("player") == 3` detection, combat-safe `PLAYER_REGEN_ENABLED` deferral, and automatic dismissal on `RAID_TARGET_UPDATE` (`0` direct `SetRaidTarget()` calls, 100% Blizzard TOS & `ERR-065` safe).
+  - Verified **21/21 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.17.04`**, **`Snuggies v1.0.15.03`**, **`ForeverPort v1.0.2.03`**, **`ForeverBarker v1.1.0.02`**, and **`ForeverWaves v1.0.4`**.
+
 ## 1.61.17.03 (2026-12-14 — Hotfix: ERR-074 Enforce 2-Primary-Profession Cap Guard on Trainer Nearby Alerts)
 
 - **Hotfix `ERR-074` — Strict 2-Primary-Profession Cap Guard on `Trainer Nearby` & `TRAINER_SHOW` Scans (`MapPins.lua`):**
