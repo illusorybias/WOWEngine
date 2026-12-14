@@ -318,7 +318,12 @@ function FP:RefreshNetworkRows()
     for i = 1, #rawHostsScratch do
         local h = rawHostsScratch[i]
         local pass = true
-        if fm == "FREE" then
+        local isPortal = (h.listingType == "PORTAL" or h.role == "PORTAL")
+        if fm == "INN" then
+            pass = not isPortal
+        elseif fm == "PORTAL" then
+            pass = isPortal
+        elseif fm == "FREE" then
             pass = (h.feeMode == "FREE" or (h.feeCopper or 0) <= 0)
         elseif fm == "FRIEND" then
             pass = (h.role == "FRIEND")
@@ -328,7 +333,7 @@ function FP:RefreshNetworkRows()
         end
 
         if pass and q ~= "" then
-            local blob = str_lower(tostring(h.innName or "") .. " " .. tostring(h.name or "") .. " " .. tostring(h.innID or ""))
+            local blob = str_lower(tostring(h.innName or "") .. " " .. tostring(h.zoneLabel or "") .. " " .. tostring(h.name or "") .. " " .. tostring(h.innID or ""))
             if not str_find(blob, q, 1, true) then
                 pass = false
             end
@@ -356,11 +361,18 @@ function FP:RefreshNetworkRows()
         local h = filteredHostsScratch[off + i]
         if h then
             row._host = h
-            row.innText:SetText("|cff00aeff" .. tostring(h.innName or h.innID or "Inn") .. "|r")
+            local isPortal = (h.listingType == "PORTAL" or h.role == "PORTAL")
+            if isPortal then
+                row.innText:SetText("|cffc084fc" .. tostring(h.portalCities or h.innName or "Portals") .. "|r")
+            else
+                row.innText:SetText("|cff00aeff" .. tostring(h.innName or h.innID or "Inn") .. "|r")
+            end
             local autoTag = h.autoAccept and " |cff4cff88[Auto]|r" or ""
             local srcTag = (h.source == "LSSN") and " |cff8aa2bc[LSSN]|r" or ""
             row.hostText:SetText(ColorByClass(h.name, h.classFile) .. autoTag .. srcTag)
-            if h.role == "ARCANE" then
+            if isPortal then
+                row.roleText:SetText("|cffc084fcPortal Seller|r")
+            elseif h.role == "ARCANE" then
                 row.roleText:SetText("|cff3fc7ebArcane Host|r")
             else
                 row.roleText:SetText("|cfff5a623Friend of Mage|r")
@@ -368,11 +380,16 @@ function FP:RefreshNetworkRows()
             row.feeText:SetText(self:FormatFeeLabel(h.feeMode, h.feeCopper))
             local rTxt = self:FormatRating(h.starSum, h.starCount)
             row.rateText:SetText(rTxt)
+            if isPortal and row.pinBtn then
+                row.pinBtn:Show()
+            elseif row.pinBtn then
+                row.pinBtn:Hide()
+            end
             if h.isSelf then
-                row.reqBtn:SetText("Hosting")
+                row.reqBtn:SetText(isPortal and "Selling" or "Hosting")
                 row.reqBtn:Disable()
             else
-                row.reqBtn:SetText("Request")
+                row.reqBtn:SetText(isPortal and "Portal" or "Request")
                 row.reqBtn:Enable()
             end
             row:Show()
@@ -422,10 +439,12 @@ function FP:RefreshMainUI()
     end
 
     local sc = self:GetScrollCount()
-    if sc > 0 then
-        f.scrollBadge:SetText(str_format("|cff4cff88Scrolls: %d|r", sc))
+    local scColor = sc > 0 and "|cff4cff88" or "|cffff6b6b"
+    if self:IsPlayerMage() then
+        local rc = self:GetRuneOfPortalsCount()
+        f.scrollBadge:SetText(str_format("%sScrolls: %d|r  |  |cffc084fcRunes: %d|r", scColor, sc, rc))
     else
-        f.scrollBadge:SetText("|cffff6b6bScrolls: 0|r")
+        f.scrollBadge:SetText(str_format("%sScrolls: %d|r", scColor, sc))
     end
     if f.castScrollBtn then
         f.castScrollBtn:SetText(str_format("Cast Scroll (%d)", sc))
@@ -462,9 +481,20 @@ function FP:RefreshHostSettingsPanel()
     local s = self:GetSettings()
 
     if self.hostingActive then
-        c.hostToggleBtn:SetText("|cffff6b6bStop Hosting|r")
+        c.hostToggleBtn:SetText("|cffff6b6bStop Inn Hosting|r")
     else
-        c.hostToggleBtn:SetText("|cff4cff88Start Hosting in Current Inn|r")
+        c.hostToggleBtn:SetText("|cff4cff88Start Inn Hosting|r")
+    end
+
+    if c.portalToggleBtn then
+        if self.portalSellerActive then
+            c.portalToggleBtn:SetText("|cffff6b6bStop Selling Portals|r")
+        else
+            c.portalToggleBtn:SetText("|cffc084fcSell City Portals|r")
+        end
+    end
+    if c.cbPortalAutoAccept then
+        c.cbPortalAutoAccept:SetChecked(s.portalAutoAccept == true)
     end
 
     c.roleStatus:SetText("Active Role: " .. (s.role == "ARCANE" and "|cff3fc7ebArcane Host (Mage)|r" or "|cfff5a623Friend of Mage (Any Class)|r"))
@@ -607,12 +637,14 @@ function FP:EnsureMainFrame()
     searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
     local filters = {
-        { id = "ALL",    label = "All",        w = 42 },
-        { id = "FREE",   label = "Free",       w = 48 },
-        { id = "FRIEND", label = "Friend",     w = 58 },
-        { id = "STAR4",  label = "4.0★+",      w = 54 },
+        { id = "ALL",    label = "All",     w = 34 },
+        { id = "INN",    label = "Inns",    w = 40 },
+        { id = "PORTAL", label = "Portals", w = 54 },
+        { id = "FREE",   label = "Free",    w = 40 },
+        { id = "FRIEND", label = "Friend",  w = 48 },
+        { id = "STAR4",  label = "4★+",     w = 38 },
     }
-    local fx = 216
+    local fx = 212
     for _, flt in ipairs(filters) do
         local b = CreateFrame("Button", nil, netPanel, "UIPanelButtonTemplate")
         b:SetSize(flt.w, 20)
@@ -623,7 +655,7 @@ function FP:EnsureMainFrame()
             FP.uiState.scrollOffset = 0
             FP:RefreshNetworkRows()
         end)
-        fx = fx + flt.w + 4
+        fx = fx + flt.w + 3
     end
 
     local sortBtn = CreateFrame("Button", nil, netPanel, "UIPanelButtonTemplate")
@@ -700,15 +732,31 @@ function FP:EnsureMainFrame()
         row.rateText = rateText
 
         local reqBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        reqBtn:SetSize(64, 20)
+        reqBtn:SetSize(56, 20)
         reqBtn:SetPoint("RIGHT", -2, 0)
         reqBtn:SetText("Request")
         reqBtn:SetScript("OnClick", function()
             if row._host then
-                FP:RequestPort(row._host)
+                if row._host.listingType == "PORTAL" or row._host.role == "PORTAL" then
+                    FP:RequestPortal(row._host)
+                else
+                    FP:RequestPort(row._host)
+                end
             end
         end)
         row.reqBtn = reqBtn
+
+        local pinBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        pinBtn:SetSize(36, 20)
+        pinBtn:SetPoint("RIGHT", reqBtn, "LEFT", -3, 0)
+        pinBtn:SetText("Pin")
+        pinBtn:SetScript("OnClick", function()
+            if row._host then
+                FP:PinLocation(row._host.mapID, row._host.x100, row._host.y100, row._host.name .. " (" .. tostring(row._host.zoneLabel or "Portal Seller") .. ")")
+            end
+        end)
+        pinBtn:Hide()
+        row.pinBtn = pinBtn
 
         row:Hide()
         f.netRows[i] = row
@@ -764,7 +812,7 @@ function FP:EnsureMainFrame()
     f.hostControls = c
 
     local hostToggleBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    hostToggleBtn:SetSize(230, 26)
+    hostToggleBtn:SetSize(160, 26)
     hostToggleBtn:SetPoint("TOPLEFT", 12, -12)
     hostToggleBtn:SetScript("OnClick", function()
         FP:ToggleHosting()
@@ -772,9 +820,19 @@ function FP:EnsureMainFrame()
     end)
     c.hostToggleBtn = hostToggleBtn
 
+    local portalToggleBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
+    portalToggleBtn:SetSize(154, 26)
+    portalToggleBtn:SetPoint("LEFT", hostToggleBtn, "RIGHT", 6, 0)
+    portalToggleBtn:SetText("|cffc084fcSell City Portals|r")
+    portalToggleBtn:SetScript("OnClick", function()
+        FP:TogglePortalSelling()
+        FP:RefreshMainUI()
+    end)
+    c.portalToggleBtn = portalToggleBtn
+
     local roleArcane = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    roleArcane:SetSize(130, 24)
-    roleArcane:SetPoint("LEFT", hostToggleBtn, "RIGHT", 14, 0)
+    roleArcane:SetSize(134, 24)
+    roleArcane:SetPoint("LEFT", portalToggleBtn, "RIGHT", 8, 0)
     roleArcane:SetText("Arcane Host (Mage)")
     roleArcane:SetScript("OnClick", function()
         FP:GetSettings().role = "ARCANE"
@@ -783,8 +841,8 @@ function FP:EnsureMainFrame()
     end)
 
     local roleFriend = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    roleFriend:SetSize(150, 24)
-    roleFriend:SetPoint("LEFT", roleArcane, "RIGHT", 8, 0)
+    roleFriend:SetSize(148, 24)
+    roleFriend:SetPoint("LEFT", roleArcane, "RIGHT", 6, 0)
     roleFriend:SetText("Friend of Mage (Any)")
     roleFriend:SetScript("OnClick", function()
         FP:GetSettings().role = "FRIEND"
@@ -874,6 +932,11 @@ function FP:EnsureMainFrame()
         goldEdit:ClearFocus()
         silverEdit:ClearFocus()
         if FP.hostingActive then FP:SendHostBeacon() end
+        if FP.portalSellerActive then
+            s.portalFeeMode = s.feeMode
+            s.portalFeeCopper = s.feeCopper
+            FP:SendPortalSellerBeacon()
+        end
         FP:RefreshMainUI()
     end)
 
@@ -882,9 +945,13 @@ function FP:EnsureMainFrame()
     c.rateStatus = rateStatus
 
     -- Checkboxes (2 tidy columns)
-    c.cbAutoAccept = CreateCheckbox(hostPanel, 10, -118, "Auto-Accept Verified Requests in Official Inn ONLY (15s nonce)", function(v)
+    c.cbAutoAccept = CreateCheckbox(hostPanel, 10, -118, "Auto-Accept Verified Inn Requests (Official Inn ONLY, 15s nonce)", function(v)
         FP:GetSettings().autoAcceptInInn = v
         if FP.hostingActive then FP:SendHostBeacon() end
+    end)
+    c.cbPortalAutoAccept = CreateCheckbox(hostPanel, 355, -190, "Auto-Accept Portal Buyer Invites", function(v)
+        FP:GetSettings().portalAutoAccept = v
+        if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
     end)
     c.cbAutoHost = CreateCheckbox(hostPanel, 10, -142, "Auto-Enable Hosting When Entering an Official Inn", function(v)
         FP:GetSettings().autoHostInInn = v
@@ -1058,30 +1125,38 @@ function FP:EnsureHostBeaconPill()
         if button == "RightButton" then
             if FP.hostingActive then
                 FP:StopHosting(false)
-            else
+            end
+            if FP.portalSellerActive then
+                FP:StopPortalSelling(false)
+            end
+            if not FP.hostingActive and not FP.portalSellerActive then
                 FP:GetSettings().autoHostInInn = false
-                FP:Print("Auto-Host in Official Inn turned |cffff6b6bOFF|r.")
                 FP:RefreshMainUI()
                 FP:RefreshHostBeaconPill()
             end
         else
-            FP:ToggleMainUI(FP.hostingActive and "network" or "host")
+            FP:ToggleMainUI((FP.hostingActive or FP.portalSellerActive) and "network" or "host")
         end
     end)
 
     f:SetScript("OnEnter", function(selfFrame)
         if not GameTooltip then return end
-        local _, isLive, innName, roleLabel, feePlain = FP:GetHostBeaconState()
+        local _, modeTag, innName, roleLabel, feePlain = FP:GetHostBeaconState()
         GameTooltip:SetOwner(selfFrame, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("|cff00aeffForeverPort|r |cfff5a623Host Beacon|r")
-        if isLive then
+        GameTooltip:AddLine("|cff00aeffForeverPort|r |cfff5a623Host & Portal Beacon|r")
+        if modeTag == "BOTH" then
+            GameTooltip:AddLine("Status: |cff4cff88INN + PORTAL SELLER|r at |cff00aeff" .. tostring(innName) .. "|r (" .. tostring(feePlain) .. ")", 0.9, 0.95, 1.0)
+        elseif modeTag == "PORTAL" then
+            GameTooltip:AddLine("Status: |cffc084fcPORTAL SELLER|r in |cff00aeff" .. tostring(innName) .. "|r (" .. tostring(feePlain) .. ")", 0.9, 0.95, 1.0)
+            GameTooltip:AddLine(tostring(roleLabel) .. "  |  Auto-Accept: " .. (FP:GetSettings().portalAutoAccept and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"), 0.85, 0.92, 1.0)
+        elseif modeTag == "INN" then
             GameTooltip:AddLine("Status: |cff4cff88LIVE HOSTING|r at |cff00aeff" .. tostring(innName) .. "|r (" .. tostring(feePlain) .. ")", 0.9, 0.95, 1.0)
             GameTooltip:AddLine("Role: " .. tostring(roleLabel) .. "  |  Auto-Accept: " .. (FP:GetSettings().autoAcceptInInn and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"), 0.85, 0.92, 1.0)
         else
             GameTooltip:AddLine("Status: |cfff5a623PAUSED (Outside Official Inn)|r", 0.95, 0.85, 0.5)
             GameTooltip:AddLine("Step into any official Inn or Capital to auto-resume hosting.", 0.85, 0.92, 1.0, true)
         end
-        GameTooltip:AddLine("Left-Click: Open ForeverPort  |  Right-Click: Stop Hosting  |  Drag: Move", 0.7, 0.95, 0.75)
+        GameTooltip:AddLine("Left-Click: Open ForeverPort  |  Right-Click: Stop Hosting/Portals  |  Drag: Move", 0.7, 0.95, 0.75)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function()
@@ -1119,7 +1194,7 @@ function FP:RefreshHostBeaconPill()
         end
         return
     end
-    local shouldShow, isLive, innName, roleLabel, feePlain, hopsHosted, rTxt = self:GetHostBeaconState()
+    local shouldShow, modeTag, innName, roleLabel, feePlain, hopsHosted, rTxt = self:GetHostBeaconState()
     if not shouldShow then
         if self.hostBeacon and self.hostBeacon:IsShown() then
             self.hostBeacon:Hide()
@@ -1129,7 +1204,15 @@ function FP:RefreshHostBeaconPill()
 
     local f = self:EnsureHostBeaconPill()
     self:ApplyThemeBackdrop(f, "window")
-    if isLive then
+    if modeTag == "BOTH" then
+        f.dot:SetColorTexture(0.00, 0.82, 1.00, 1.0)
+        f.line1:SetText(str_format("|cff4cff88INN + PORTALS|r • |cff00aeff%s|r • |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
+        f.line2:SetText(str_format("Hops: %d • Runes: %d • %s", hopsHosted, self:GetRuneOfPortalsCount(), tostring(rTxt)))
+    elseif modeTag == "PORTAL" then
+        f.dot:SetColorTexture(0.75, 0.52, 0.99, 1.0)
+        f.line1:SetText(str_format("|cffc084fcPORTAL SELLER|r • |cff00aeff%s|r • |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
+        f.line2:SetText(str_format("%s • Sold: %d • %s", tostring(roleLabel), hopsHosted, tostring(rTxt)))
+    elseif modeTag == "INN" then
         f.dot:SetColorTexture(0.12, 0.95, 0.55, 1.0)
         f.line1:SetText(str_format("|cff4cff88HOSTING|r • |cff00aeff%s|r • |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
         f.line2:SetText(str_format("%s • Hops: %d • %s", tostring(roleLabel), hopsHosted, tostring(rTxt)))
@@ -1320,12 +1403,13 @@ function FP:EnsureLFGEmbedPanel()
     p.searchBox = sBox
 
     local quickFilters = {
-        { id = "ALL",    lbl = "All",    w = 34 },
-        { id = "FREE",   lbl = "Free",   w = 40 },
-        { id = "FRIEND", lbl = "Friend", w = 48 },
-        { id = "STAR4",  lbl = "4★+",    w = 36 },
+        { id = "ALL",    lbl = "All",     w = 28 },
+        { id = "INN",    lbl = "Inn",     w = 30 },
+        { id = "PORTAL", lbl = "Portals", w = 48 },
+        { id = "FREE",   lbl = "Free",    w = 34 },
+        { id = "FRIEND", lbl = "Frnd",    w = 36 },
     }
-    local qx = 136
+    local qx = 132
     for _, qf in ipairs(quickFilters) do
         local qb = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
         qb:SetSize(qf.w, 18)
@@ -1336,7 +1420,7 @@ function FP:EnsureLFGEmbedPanel()
             FP.uiState.scrollOffset = 0
             FP:RefreshLFGEmbedPanel()
         end)
-        qx = qx + qf.w + 3
+        qx = qx + qf.w + 2
     end
 
     -- 7 Compact 2-Line Host Cards (Zero Clipping Inside 336px LFG Inset!)
@@ -1362,12 +1446,16 @@ function FP:EnsureLFGEmbedPanel()
         r.line2:SetJustifyH("LEFT")
 
         local reqBtn = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
-        reqBtn:SetSize(52, 22)
+        reqBtn:SetSize(48, 22)
         reqBtn:SetPoint("RIGHT", -3, 0)
         reqBtn:SetText("Port")
         reqBtn:SetScript("OnClick", function()
             if r._host then
-                FP:RequestPort(r._host)
+                if r._host.listingType == "PORTAL" or r._host.role == "PORTAL" then
+                    FP:RequestPortal(r._host)
+                else
+                    FP:RequestPort(r._host)
+                end
             end
         end)
         r.reqBtn = reqBtn
@@ -1419,6 +1507,7 @@ function FP:EnsureLFGEmbedPanel()
 
     p:Hide()
     self.lfgEmbedPanel = p
+    _G.ForeverPortLFGEmbedPanel = p
     return p
 end
 
@@ -1451,7 +1540,12 @@ function FP:RefreshLFGEmbedPanel()
     for i = 1, #rawHostsScratch do
         local h = rawHostsScratch[i]
         local pass = true
-        if fm == "FREE" then
+        local isPortal = (h.listingType == "PORTAL" or h.role == "PORTAL")
+        if fm == "INN" then
+            pass = not isPortal
+        elseif fm == "PORTAL" then
+            pass = isPortal
+        elseif fm == "FREE" then
             pass = (h.feeMode == "FREE" or (h.feeCopper or 0) <= 0)
         elseif fm == "FRIEND" then
             pass = (h.role == "FRIEND")
@@ -1460,7 +1554,7 @@ function FP:RefreshLFGEmbedPanel()
             pass = (avg >= 4.0)
         end
         if pass and q ~= "" then
-            local blob = str_lower(tostring(h.innName or "") .. " " .. tostring(h.name or "") .. " " .. tostring(h.innID or ""))
+            local blob = str_lower(tostring(h.innName or "") .. " " .. tostring(h.zoneLabel or "") .. " " .. tostring(h.name or "") .. " " .. tostring(h.innID or ""))
             if not str_find(blob, q, 1, true) then pass = false end
         end
         if pass then tbl_insert(filteredHostsScratch, h) end
@@ -1478,16 +1572,18 @@ function FP:RefreshLFGEmbedPanel()
         local h = filteredHostsScratch[off + i]
         if h then
             row._host = h
+            local isPortal = (h.listingType == "PORTAL" or h.role == "PORTAL")
             local rTxt = self:FormatRating(h.starSum, h.starCount)
-            row.line1:SetText(str_format("|cff00aeff%s|r • %s • %s", tostring(h.innName or h.innID or "Inn"), self:FormatFeeLabel(h.feeMode, h.feeCopper), rTxt))
-            local roleTag = (h.role == "ARCANE") and "|cff3fc7eb[Arcane]|r" or "|cfff5a623[Friend]|r"
+            local destClr = isPortal and "|cffc084fc" or "|cff00aeff"
+            row.line1:SetText(str_format("%s%s|r • %s • %s", destClr, tostring(h.innName or h.innID or "Inn"), self:FormatFeeLabel(h.feeMode, h.feeCopper), rTxt))
+            local roleTag = isPortal and "|cffc084fc[Portal]|r" or ((h.role == "ARCANE") and "|cff3fc7eb[Arcane]|r" or "|cfff5a623[Friend]|r")
             local autoTag = h.autoAccept and " |cff4cff88[Auto]|r" or ""
             row.line2:SetText(ColorByClass(h.name, h.classFile) .. " " .. roleTag .. autoTag)
             if h.isSelf then
                 row.reqBtn:SetText("You")
                 row.reqBtn:Disable()
             else
-                row.reqBtn:SetText("Port")
+                row.reqBtn:SetText(isPortal and "Buy" or "Port")
                 row.reqBtn:Enable()
             end
             row:Show()
@@ -1525,6 +1621,10 @@ function FP:ToggleLFGEmbeddedView()
     if p:IsShown() then
         self:HideLFGEmbedPanel()
         return
+    end
+    -- Cleanly yield any open ForeverBarker LFG embedded panel so zero overlap happens!
+    if type(_G.ForeverBarker) == "table" and type(_G.ForeverBarker.HideLFGEmbedPanel) == "function" then
+        pcall(_G.ForeverBarker.HideLFGEmbedPanel, _G.ForeverBarker)
     end
     self:UpdateCurrentInn(true)
     self:RefreshScrollInfo()
@@ -1633,6 +1733,7 @@ function FP:RefreshGroupFinderTab()
         end
         HookNativeLFGTabsToHideEmbed(parent, tab)
         self.lfgSideTab = tab
+        _G.ForeverPortLFGSideTab = tab
     end
 
     PositionLFGSideTab(parent, self.lfgSideTab)
@@ -1802,6 +1903,8 @@ SlashCmdList["FOREVERPORT"] = function(msg)
         if FP.ToggleStatsUI then FP:ToggleStatsUI() else FP:ToggleMainUI() end
     elseif cmd == "host" then
         FP:ToggleHosting()
+    elseif cmd == "portal" or cmd == "portals" then
+        FP:TogglePortalSelling()
     elseif cmd == "free" then
         local s = FP:GetSettings()
         s.feeMode = "FREE"

@@ -35,16 +35,27 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.0.01"
+FP.VERSION = "1.0.1"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
 FP.SCROLL_ITEM_ID = 213548 -- Verified WoW: Forever 1.60.1 Scroll of Liminal Passage
+FP.RUNE_OF_PORTALS_ID = 17032 -- Verified WoW: Forever 1.60.1 Rune of Portals
 FP.MAX_LEADERBOARD = 100
 FP.HOST_STALE_SECS = 150
 FP.HEARTBEAT_SECS = 50
 FP.NONCE_WINDOW_SECS = 15
 FP.MAX_WIRE_BYTES = 254
+
+-- Verified WoW: Forever (1.60.1 / Interface 16001) Mage Group Portal Spells (strictly 6 — zero expansion bleed!)
+FP.MAGE_PORTALS = {
+    { bit = 1,  spellID = 10059, city = "Stormwind",     faction = "A", level = 40 },
+    { bit = 2,  spellID = 11416, city = "Ironforge",     faction = "A", level = 40 },
+    { bit = 4,  spellID = 11419, city = "Darnassus",     faction = "A", level = 50 },
+    { bit = 8,  spellID = 11417, city = "Orgrimmar",     faction = "H", level = 40 },
+    { bit = 16, spellID = 11418, city = "Undercity",     faction = "H", level = 40 },
+    { bit = 32, spellID = 11420, city = "Thunder Bluff", faction = "H", level = 50 },
+}
 
 -- Optional read-only passive listener prefixes for LibSharedScrollsNetwork-3.0 interop
 local LSSN_PREFIXES = {
@@ -60,12 +71,15 @@ FP.Inns = Inns
 -- Runtime state (strictly in-memory; never bloated into SavedVariables)
 FP.wowEngineNS = isWOWEngineHost and NS or nil
 FP.hostingActive = false
+FP.portalSellerActive = false
 FP.currentInn = nil
 FP.currentInnReason = nil
 FP.channelName = nil
 FP.channelID = 0
 FP.heartbeatTicker = nil
+FP.portalTicker = nil
 FP.scrollCount = 0
+FP.runeCount = 0
 FP.scrollSpellName = nil
 FP.bagCheckPending = false
 FP.lastBagCheckAt = 0
@@ -309,6 +323,13 @@ function FP:GetDB()
     end
     if settings.autoAcceptInInn == nil then settings.autoAcceptInInn = false end
     if settings.autoHostInInn == nil then settings.autoHostInInn = false end
+    if settings.portalFeeMode ~= "FREE" and settings.portalFeeMode ~= "TIP" and settings.portalFeeMode ~= "FIXED" then
+        settings.portalFeeMode = settings.feeMode or "TIP"
+    end
+    if type(settings.portalFeeCopper) ~= "number" or settings.portalFeeCopper < 0 then
+        settings.portalFeeCopper = 10000
+    end
+    if settings.portalAutoAccept == nil then settings.portalAutoAccept = false end
     if type(settings.minTravelerRating) ~= "number" then settings.minTravelerRating = 0 end
     if settings.allowNewRiders == nil then settings.allowNewRiders = true end
     if settings.libSharedInterop == nil then settings.libSharedInterop = true end
@@ -334,6 +355,7 @@ function FP:GetDB()
 
     local personal = EnsureTable(root, "personal")
     personal.portsHosted = tonumber(personal.portsHosted) or 0
+    personal.portalsSold = tonumber(personal.portalsSold) or 0
     personal.portsTaken = tonumber(personal.portsTaken) or 0
     personal.goldEarnedCopper = tonumber(personal.goldEarnedCopper) or 0
     personal.goldSpentCopper = tonumber(personal.goldSpentCopper) or 0
@@ -346,9 +368,11 @@ function FP:GetDB()
     EnsureTable(agg, "byClass")
     EnsureTable(agg, "byRace")
     EnsureTable(agg, "byDest")
+    EnsureTable(agg, "byPortalCity")
 
     local lb = EnsureTable(root, "leaderboards")
     EnsureTable(lb, "topHosts")
+    EnsureTable(lb, "topPortalSellers")
     EnsureTable(lb, "topTravelers")
     EnsureTable(lb, "topEarners")
     EnsureTable(lb, "topSpenders")
@@ -411,7 +435,7 @@ local function ScoreInteger(v)
 end
 
 -- Record compact aggregate + Top-100 stats (ZERO unbounded log arrays)
-function FP:RecordCompletedHopStats(isHostSide, hostName, hostRole, hostClass, travelerName, travelerClass, travelerRace, innID, goldCopper)
+function FP:RecordCompletedHopStats(isHostSide, hostName, hostRole, hostClass, travelerName, travelerClass, travelerRace, innID, goldCopper, isPortalSale, portalCity)
     local db = self:GetDB()
     local personal = db.personal
     local agg = db.aggregates
@@ -420,6 +444,9 @@ function FP:RecordCompletedHopStats(isHostSide, hostName, hostRole, hostClass, t
 
     if isHostSide then
         personal.portsHosted = (personal.portsHosted or 0) + 1
+        if isPortalSale then
+            personal.portalsSold = (personal.portalsSold or 0) + 1
+        end
         personal.goldEarnedCopper = (personal.goldEarnedCopper or 0) + g
     else
         personal.portsTaken = (personal.portsTaken or 0) + 1
@@ -433,23 +460,38 @@ function FP:RecordCompletedHopStats(isHostSide, hostName, hostRole, hostClass, t
     local rKey = (type(travelerRace) == "string" and travelerRace ~= "") and travelerRace or self:GetPlayerRaceName()
     agg.byRace[rKey] = (tonumber(agg.byRace[rKey]) or 0) + 1
 
-    if type(innID) == "string" and innID ~= "" then
+    if isPortalSale and type(portalCity) == "string" and portalCity ~= "" then
+        local nextCity = (tonumber(agg.byPortalCity[portalCity]) or 0) + 1
+        self:UpsertCappedMap(agg.byPortalCity, portalCity, nextCity, ScoreInteger, self.MAX_LEADERBOARD)
+    elseif type(innID) == "string" and innID ~= "" then
         local nextDest = (tonumber(agg.byDest[innID]) or 0) + 1
         self:UpsertCappedMap(agg.byDest, innID, nextDest, ScoreInteger, self.MAX_LEADERBOARD)
     end
 
-    -- Top 100 Hosts
+    -- Top 100 Hosts (+ Top 100 Portal Sellers)
     local hName = self:NormalizeName(hostName)
     if hName ~= "" then
         local prev = lb.topHosts[hName]
         local rec = {
             n = ((prev and tonumber(prev.n)) or 0) + 1,
-            r = (hostRole == "ARCANE" or hostRole == "FRIEND") and hostRole or ((prev and prev.r) or "FRIEND"),
+            r = (hostRole == "ARCANE" or hostRole == "FRIEND" or hostRole == "PORTAL") and hostRole or ((prev and prev.r) or "FRIEND"),
             c = (type(hostClass) == "string" and hostClass ~= "") and hostClass or ((prev and prev.c) or "MAGE"),
             s = (prev and tonumber(prev.s)) or 0,
             k = (prev and tonumber(prev.k)) or 0,
         }
         self:UpsertCappedMap(lb.topHosts, hName, rec, ScoreByCount, self.MAX_LEADERBOARD)
+
+        if isPortalSale then
+            local prevP = lb.topPortalSellers[hName]
+            local recP = {
+                n = ((prevP and tonumber(prevP.n)) or 0) + 1,
+                r = "PORTAL",
+                c = "MAGE",
+                s = (prevP and tonumber(prevP.s)) or rec.s,
+                k = (prevP and tonumber(prevP.k)) or rec.k,
+            }
+            self:UpsertCappedMap(lb.topPortalSellers, hName, recP, ScoreByCount, self.MAX_LEADERBOARD)
+        end
 
         if g > 0 then
             local prevE = lb.topEarners[hName]
@@ -580,6 +622,15 @@ function FP:RefreshScrollInfo()
     end
     self.scrollCount = cnt
 
+    local runes = 0
+    if GetItemCount then
+        local okR, rn = pcall(GetItemCount, self.RUNE_OF_PORTALS_ID, false)
+        if okR and tonumber(rn) then
+            runes = tonumber(rn)
+        end
+    end
+    self.runeCount = runes
+
     if not self.scrollSpellName and GetItemSpell then
         local ok, spellName = pcall(GetItemSpell, self.SCROLL_ITEM_ID)
         if ok and type(spellName) == "string" and spellName ~= "" then
@@ -592,6 +643,116 @@ end
 
 function FP:GetScrollCount()
     return self.scrollCount or 0
+end
+
+function FP:GetRuneOfPortalsCount()
+    return self.runeCount or 0
+end
+
+-- Auto-detect known WoW: Forever (1.60.1) Mage Portals via IsSpellKnown
+function FP:GetKnownPortalsMask()
+    if not self:IsPlayerMage() then return 0, 0 end
+    local mask = 0
+    local count = 0
+    local fCode = self:GetPlayerFactionCode()
+    for i = 1, #self.MAGE_PORTALS do
+        local p = self.MAGE_PORTALS[i]
+        if p.faction == fCode and IsSpellKnown then
+            local ok, known = pcall(IsSpellKnown, p.spellID)
+            if ok and known then
+                mask = mask + p.bit
+                count = count + 1
+            end
+        end
+    end
+    return mask, count
+end
+
+function FP:FormatPortalMask(mask)
+    local m = math_floor(tonumber(mask) or 0)
+    if m <= 0 then return "Capital Portals" end
+    local out = {}
+    for i = 1, #self.MAGE_PORTALS do
+        local p = self.MAGE_PORTALS[i]
+        if math_floor(m / p.bit) % 2 == 1 then
+            tbl_insert(out, p.city)
+        end
+    end
+    if #out == 0 then return "Capital Portals" end
+    return tbl_concat(out, ", ")
+end
+
+function FP:GetPrimaryPortalCityFromMask(mask)
+    local m = math_floor(tonumber(mask) or 0)
+    for i = 1, #self.MAGE_PORTALS do
+        local p = self.MAGE_PORTALS[i]
+        if math_floor(m / p.bit) % 2 == 1 then
+            return p.city
+        end
+    end
+    return self:GetPlayerFactionCode() == "H" and "Orgrimmar" or "Stormwind"
+end
+
+function FP:GetPlayerMapPosition()
+    local mapID = 0
+    local x100, y100 = 0, 0
+    if C_Map and C_Map.GetBestMapForUnit then
+        local okM, m = pcall(C_Map.GetBestMapForUnit, "player")
+        if okM and tonumber(m) then
+            mapID = tonumber(m)
+            if mapID > 0 and C_Map.GetPlayerMapPosition then
+                local okP, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
+                if okP and pos and pos.GetXY then
+                    local x, y = pos:GetXY()
+                    if x and y then
+                        x100 = math_floor(x * 1000 + 0.5)
+                        y100 = math_floor(y * 1000 + 0.5)
+                    end
+                end
+            end
+        end
+    end
+    local zone = (GetRealZoneText and GetRealZoneText()) or (GetZoneText and GetZoneText()) or "Azeroth"
+    local sub = (GetSubZoneText and GetSubZoneText()) or ""
+    local label = (sub ~= "" and sub ~= zone) and (zone .. " - " .. sub) or zone
+    return mapID, x100, y100, label, zone
+end
+
+-- Native WoW User Waypoint + TomTom /way pin helper (100% Blizzard TOS-Safe)
+function FP:PinLocation(mapID, x100, y100, title)
+    local mID = tonumber(mapID) or 0
+    local x = (tonumber(x100) or 0) / 1000
+    local y = (tonumber(y100) or 0) / 1000
+    if mID <= 0 or (x <= 0 and y <= 0) then
+        self:Print("No map coordinates broadcast by this seller yet.")
+        return false
+    end
+    local pinned = false
+    if _G.TomTom and type(_G.TomTom.AddWaypoint) == "function" then
+        local ok = pcall(_G.TomTom.AddWaypoint, _G.TomTom, mID, x, y, {
+            title = tostring(title or "ForeverPort Mage"),
+            persistent = false,
+            minimap = true,
+            world = true,
+        })
+        if ok then pinned = true end
+    end
+    if C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        local ok, pt = pcall(UiMapPoint.CreateFromCoordinates, mID, x, y)
+        if ok and pt then
+            pcall(C_Map.SetUserWaypoint, pt)
+            if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+            end
+            pinned = true
+        end
+    end
+    if pinned then
+        self:Print(str_format("Pinned |cff00aeff%s|r at (%.1f, %.1f)!", tostring(title or "Seller"), x * 100, y * 100))
+    else
+        self:Print(str_format("Seller location: |cff00aeff%s|r (%.1f, %.1f).", tostring(title or "Seller"), x * 100, y * 100))
+    end
+    return pinned
 end
 
 -- ============================================================================
@@ -700,19 +861,30 @@ function FP:GetHostBeaconState()
     local s = db.settings
     local p = db.personal
     if s.showHostBeacon == false then
-        return false, false, "", "", "", 0, ""
+        return false, "OFF", "", "", "", 0, ""
     end
-    local isLive = self:IsHostingActive()
-    local isArmedPaused = (not isLive) and (s.autoHostInInn == true)
-    if not isLive and not isArmedPaused then
-        return false, false, "", "", "", 0, ""
+    local isInnLive = self:IsHostingActive()
+    local isPortalLive = self.portalSellerActive == true
+    local isArmedPaused = (not isInnLive) and (not isPortalLive) and (s.autoHostInInn == true)
+    if (not isInnLive) and (not isPortalLive) and (not isArmedPaused) then
+        return false, "OFF", "", "", "", 0, ""
     end
     local roleLabel = (s.role == "ARCANE") and "Arcane Host" or "Friend of Mage"
-    local feePlain = (s.feeMode == "FREE" or (s.feeCopper or 0) <= 0) and "FREE" or self:FormatCopperPlain(s.feeCopper or 0)
-    local innName = (self.currentInn and self.currentInn.name) or ""
     local hopsHosted = math_floor(tonumber(p.portsHosted) or 0)
     local rTxt = self:FormatRating(p.starSumHost, p.starCountHost)
-    return true, isLive, innName, roleLabel, feePlain, hopsHosted, rTxt
+
+    if isInnLive and isPortalLive then
+        local feePlain = (s.feeMode == "FREE" or (s.feeCopper or 0) <= 0) and "FREE" or self:FormatCopperPlain(s.feeCopper or 0)
+        return true, "BOTH", (self.currentInn and self.currentInn.name) or "Inn", "Inn + Portals", feePlain, hopsHosted, rTxt
+    elseif isPortalLive then
+        local _, _, _, _, zone = self:GetPlayerMapPosition()
+        local pFee = (s.portalFeeMode == "FREE" or (s.portalFeeCopper or 0) <= 0) and "FREE" or self:FormatCopperPlain(s.portalFeeCopper or 0)
+        return true, "PORTAL", zone, str_format("Portals (%d Runes)", self:GetRuneOfPortalsCount()), pFee, math_floor(tonumber(p.portalsSold) or 0), rTxt
+    elseif isInnLive then
+        local feePlain = (s.feeMode == "FREE" or (s.feeCopper or 0) <= 0) and "FREE" or self:FormatCopperPlain(s.feeCopper or 0)
+        return true, "INN", (self.currentInn and self.currentInn.name) or "", roleLabel, feePlain, hopsHosted, rTxt
+    end
+    return true, "PAUSED", "", roleLabel, "", hopsHosted, rTxt
 end
 
 function FP:SendHostBeacon()
@@ -833,6 +1005,203 @@ function FP:ToggleHosting()
         return self:StopHosting(false)
     end
     return self:StartHosting(false)
+end
+
+-- ============================================================================
+-- Mage Portal Sellers Mode (Verified Forever 1.60.1 Portals & Rune 17032)
+-- ============================================================================
+
+function FP:SendPortalSellerBeacon()
+    if not self.portalSellerActive then return false end
+    if InCombatLockdown and InCombatLockdown() then return false end
+    local mask = self:GetKnownPortalsMask()
+    if mask <= 0 then return false end
+
+    local db = self:GetDB()
+    local s = db.settings
+    local p = db.personal
+    local mapID, x100, y100, zoneLabel = self:GetPlayerMapPosition()
+    local cleanZone = str_gsub(tostring(zoneLabel or "Azeroth"), "|", "-")
+    if #cleanZone > 36 then cleanZone = str_sub(cleanZone, 1, 36) end
+
+    local payload = str_format(
+        "P|%d|%d|%d|%d|%s|%s|%d|%s|%d|%d|%d|%d",
+        mask, mapID, x100, y100, cleanZone,
+        tostring(s.portalFeeMode or "TIP"),
+        math_floor(tonumber(s.portalFeeCopper) or 0),
+        s.portalAutoAccept and "1" or "0",
+        math_floor(tonumber(p.starSumHost) or 0),
+        math_floor(tonumber(p.starCountHost) or 0),
+        math_floor(tonumber(p.portalsSold) or 0),
+        math_floor(tonumber(self:GetRuneOfPortalsCount()) or 0)
+    )
+    local selfKey = "portal:" .. self:NormalizeKey(self:GetPlayerName())
+    self.liveHosts[selfKey] = {
+        listingKey = selfKey,
+        listingType = "PORTAL",
+        name = self:GetPlayerName(),
+        portalMask = mask,
+        portalCities = self:FormatPortalMask(mask),
+        innID = "portal_" .. tostring(mapID),
+        innName = self:FormatPortalMask(mask),
+        zoneLabel = cleanZone,
+        mapID = mapID,
+        x100 = x100,
+        y100 = y100,
+        role = "PORTAL",
+        feeMode = s.portalFeeMode or "TIP",
+        feeCopper = math_floor(tonumber(s.portalFeeCopper) or 0),
+        autoAccept = s.portalAutoAccept == true,
+        starSum = math_floor(tonumber(p.starSumHost) or 0),
+        starCount = math_floor(tonumber(p.starCountHost) or 0),
+        portsHosted = math_floor(tonumber(p.portalsSold) or 0),
+        runeCount = self:GetRuneOfPortalsCount(),
+        classFile = "MAGE",
+        source = "FP",
+        isSelf = true,
+        lastSeen = GetTime(),
+    }
+    self:NotifyUI("HOSTS_UPDATED")
+    return self:BroadcastToNetwork(payload)
+end
+
+function FP:StartPortalSelling(quiet)
+    if not self:IsPlayerMage() then
+        if not quiet then
+            self:Print("|cffff6b6bPortal Selling is for Mages!|r Any class can still host Inns as |cfff5a623Friend of Mage|r.")
+        end
+        return false
+    end
+    local mask = self:GetKnownPortalsMask()
+    if mask <= 0 then
+        if not quiet then
+            self:Print("|cffff6b6bNo capital Portal spells learned yet|r (Lv 40+ Mage Portal spells required).")
+        end
+        return false
+    end
+    self.portalSellerActive = true
+    self:EnsureHiddenChannel()
+    self:RefreshScrollInfo()
+    self:SendPortalSellerBeacon()
+    if self.portalTicker and self.portalTicker.Cancel then
+        self.portalTicker:Cancel()
+        self.portalTicker = nil
+    end
+    if C_Timer and C_Timer.NewTicker then
+        self.portalTicker = C_Timer.NewTicker(self.HEARTBEAT_SECS, function()
+            if FP.portalSellerActive then
+                FP:SendPortalSellerBeacon()
+            end
+        end)
+    end
+    if not quiet then
+        local s = self:GetSettings()
+        self:Print(str_format(
+            "Now |cffc084fcSelling City Portals|r (%s) — %s | Runes: %d.",
+            self:FormatPortalMask(mask),
+            self:FormatFeeLabel(s.portalFeeMode, s.portalFeeCopper),
+            self:GetRuneOfPortalsCount()
+        ))
+    end
+    self:NotifyUI("HOST_STATE_UPDATED", true)
+    return true
+end
+
+function FP:StopPortalSelling(quiet)
+    local wasSelling = self.portalSellerActive
+    self.portalSellerActive = false
+    if self.portalTicker and self.portalTicker.Cancel then
+        self.portalTicker:Cancel()
+        self.portalTicker = nil
+    end
+    self.liveHosts["portal:" .. self:NormalizeKey(self:GetPlayerName())] = nil
+    if wasSelling then
+        self:BroadcastToNetwork("PO|1")
+        if not quiet then
+            self:Print("Mage |cffc084fcCity Portal Selling|r turned |cffff6b6bOFF|r.")
+        end
+    end
+    self:NotifyUI("HOST_STATE_UPDATED", false)
+    return true
+end
+
+function FP:TogglePortalSelling()
+    if self.portalSellerActive then
+        return self:StopPortalSelling(false)
+    end
+    return self:StartPortalSelling(false)
+end
+
+function FP:RequestPortal(sellerEntry, cityName)
+    if type(sellerEntry) ~= "table" or type(sellerEntry.name) ~= "string" or sellerEntry.name == "" then
+        return false
+    end
+    local sellerName = self:NormalizeName(sellerEntry.name)
+    if sellerName == self:GetPlayerName() then
+        self:Print("You can't buy a portal from yourself!")
+        return false
+    end
+    if InCombatLockdown and InCombatLockdown() then
+        self:Print("|cffff6b6bLeave combat|r before requesting a Mage Portal.")
+        return false
+    end
+
+    local db = self:GetDB()
+    local p = db.personal
+    local nonce = GenerateNonce()
+    local destCity = (type(cityName) == "string" and cityName ~= "") and cityName or self:GetPrimaryPortalCityFromMask(sellerEntry.portalMask)
+    local feePlain = self:FormatFeePlain(sellerEntry.feeMode, sellerEntry.feeCopper)
+
+    self.activeHop = {
+        nonce = nonce,
+        isHostSide = false,
+        isPortalSale = true,
+        portalCity = destCity,
+        hostName = sellerName,
+        hostRole = "PORTAL",
+        hostClass = "MAGE",
+        travelerName = self:GetPlayerName(),
+        travelerClass = self:GetPlayerClassFile(),
+        travelerRace = self:GetPlayerRaceName(),
+        innID = "portal_" .. str_lower(destCity),
+        innName = "Portal: " .. destCity,
+        feeMode = sellerEntry.feeMode or "TIP",
+        feeCopper = math_floor(tonumber(sellerEntry.feeCopper) or 0),
+        startedAt = GetTime(),
+        scrollCastAt = 0,
+        arrived = false,
+        tradeGoldCopper = 0,
+        tradeVerified = false,
+        ratedByMe = false,
+        ratedByPeer = false,
+    }
+
+    local qpMsg = str_format(
+        "QP|%s|%s|%s|%s|%d|%d|%d",
+        nonce,
+        destCity,
+        self:GetPlayerClassFile(),
+        self:GetPlayerRaceName(),
+        math_floor(tonumber(p.starSumTraveler) or 0),
+        math_floor(tonumber(p.starCountTraveler) or 0),
+        math_floor(tonumber(p.portsTaken) or 0)
+    )
+    self:SendWire(qpMsg, "WHISPER", sellerName)
+
+    if SendChatMessage then
+        pcall(SendChatMessage, str_format("LF Portal to %s (%s) via ForeverPort!", destCity, feePlain), "WHISPER", nil, sellerName)
+    end
+    if C_PartyInfo and C_PartyInfo.InviteUnit then
+        pcall(C_PartyInfo.InviteUnit, sellerName)
+    elseif InviteUnit then
+        pcall(InviteUnit, sellerName)
+    end
+    self:Print(str_format(
+        "Requested |cffc084fcPortal: %s|r from |cfff5a623%s|r (%s)!",
+        destCity, sellerName, self:FormatFeeLabel(sellerEntry.feeMode, sellerEntry.feeCopper)
+    ))
+    self:NotifyUI("HOP_UPDATED", self.activeHop)
+    return true
 end
 
 -- ============================================================================
@@ -1002,7 +1371,9 @@ function FP:CompleteActiveHop(goldOverride, tradeVerifiedOverride)
         hop.travelerClass,
         hop.travelerRace,
         hop.innID,
-        hop.tradeGoldCopper or 0
+        hop.tradeGoldCopper or 0,
+        hop.isPortalSale == true,
+        hop.portalCity
     )
 
     -- Notify peer so mutual nonce is unlocked for Two-Way 1-5★ Rating!
@@ -1109,29 +1480,31 @@ end
 
 function FP:HandlePartyInviteRequest(inviterRaw)
     local s = self:GetSettings()
-    if not s.autoAcceptInInn then return end
-    if not self:IsHostingActive() then return end
+    local inviter = self:NormalizeName(inviterRaw)
+    local key = str_lower(inviter)
+    if self:IsPrivatelyIgnored(inviter) then return end
 
-    -- Gate 1: Verified official Inn/Capital ONLY (never open-world camp/bag!)
-    local inn = self:UpdateCurrentInn(true)
-    if not inn then return end
+    -- Gate 4 (Early Check): Verified WHISPER addon nonce handshake within last 15s!
+    local hs = self.pendingHandshakes[key]
+    if not hs or (GetTime() - (hs.ts or 0) > self.NONCE_WINDOW_SECS) then
+        return
+    end
+
+    local isPortalReq = (hs.isPortal == true)
+    local inn = nil
+    if isPortalReq then
+        if not (s.portalAutoAccept and self.portalSellerActive) then return end
+    else
+        if not (s.autoAcceptInInn and self:IsHostingActive()) then return end
+        inn = self:UpdateCurrentInn(true, true)
+        if not inn then return end
+    end
 
     -- Gate 2: Not in combat, not in instance, not already grouped/raided, not in LFG
     if InCombatLockdown and InCombatLockdown() then return end
     if IsInInstance and IsInInstance() then return end
     if (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then return end
     if IsQueuedOrInLFG() then return end
-
-    -- Gate 3: Strictly local Private Ignore check
-    local inviter = self:NormalizeName(inviterRaw)
-    local key = str_lower(inviter)
-    if self:IsPrivatelyIgnored(inviter) then return end
-
-    -- Gate 4: Verified WHISPER addon nonce handshake within last 15s!
-    local hs = self.pendingHandshakes[key]
-    if not hs or (GetTime() - (hs.ts or 0) > self.NONCE_WINDOW_SECS) then
-        return
-    end
 
     -- Gate 5: Uber Minimum-Star Filter
     local minStar = tonumber(s.minTravelerRating) or 0
@@ -1153,19 +1526,26 @@ function FP:HandlePartyInviteRequest(inviterRaw)
 
     -- Gate 6: All checks passed -> unprotected AcceptGroup() + hide popup!
     self.pendingHandshakes[key] = nil
+    local feeM = isPortalReq and (s.portalFeeMode or "TIP") or (s.feeMode or "FREE")
+    local feeC = math_floor(tonumber(isPortalReq and s.portalFeeCopper or s.feeCopper) or 0)
+    local destLabel = isPortalReq and ("Portal: " .. tostring(hs.portalCity or "Capital")) or (Inns and Inns:FormatInnLabel(inn) or inn.name)
+    local destID = isPortalReq and ("portal_" .. str_lower(tostring(hs.portalCity or "capital"))) or inn.id
+
     self.activeHop = {
         nonce = hs.nonce,
         isHostSide = true,
+        isPortalSale = isPortalReq,
+        portalCity = hs.portalCity,
         hostName = self:GetPlayerName(),
-        hostRole = s.role or "FRIEND",
+        hostRole = isPortalReq and "PORTAL" or (s.role or "FRIEND"),
         hostClass = self:GetPlayerClassFile(),
         travelerName = inviter,
         travelerClass = hs.classFile or "WARRIOR",
         travelerRace = hs.raceName or "Unknown",
-        innID = inn.id,
-        innName = Inns and Inns:FormatInnLabel(inn) or inn.name,
-        feeMode = s.feeMode or "FREE",
-        feeCopper = math_floor(tonumber(s.feeCopper) or 0),
+        innID = destID,
+        innName = destLabel,
+        feeMode = feeM,
+        feeCopper = feeC,
         startedAt = GetTime(),
         arrived = false,
         tradeGoldCopper = 0,
@@ -1181,15 +1561,9 @@ function FP:HandlePartyInviteRequest(inviterRaw)
         pcall(StaticPopup_Hide, "PARTY_INVITE")
     end
 
-    local aMsg = str_format(
-        "A|%s|%s|%s|%d",
-        tostring(hs.nonce),
-        tostring(inn.id),
-        tostring(s.feeMode or "FREE"),
-        math_floor(tonumber(s.feeCopper) or 0)
-    )
+    local aMsg = str_format("A|%s|%s|%s|%d", tostring(hs.nonce), tostring(destID), tostring(feeM), feeC)
     self:SendWire(aMsg, "WHISPER", inviter)
-    self:Print(str_format("Auto-accepted verified ForeverPort traveler |cfff5a623%s|r into |cff00aeff%s|r!", inviter, self.activeHop.innName))
+    self:Print(str_format("Auto-accepted verified ForeverPort %s |cfff5a623%s|r -> |cff00aeff%s|r!", isPortalReq and "portal buyer" or "traveler", inviter, destLabel))
     self:NotifyUI("HOP_UPDATED", self.activeHop)
 end
 
@@ -1272,6 +1646,62 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
             isSelf = false,
             lastSeen = GetTime(),
         })
+    elseif op == "P" then
+        -- Mage Portal Seller Beacon: P|mask|mapID|x100|y100|zone|feeMode|feeCopper|autoAccept|starSum|starCount|portalsSold|runes
+        if senderShort == self:GetPlayerName() then return end
+        if self:IsPrivatelyIgnored(senderShort) then return end
+        local mask = math_floor(tonumber(parts[2]) or 0)
+        if mask <= 0 then return end
+        local pKey = "portal:" .. str_lower(senderShort)
+        self.liveHosts[pKey] = {
+            listingKey = pKey,
+            listingType = "PORTAL",
+            name = senderShort,
+            portalMask = mask,
+            portalCities = self:FormatPortalMask(mask),
+            innID = "portal_" .. tostring(parts[3] or "0"),
+            innName = self:FormatPortalMask(mask),
+            zoneLabel = parts[6] or "Azeroth",
+            mapID = math_floor(tonumber(parts[3]) or 0),
+            x100 = math_floor(tonumber(parts[4]) or 0),
+            y100 = math_floor(tonumber(parts[5]) or 0),
+            role = "PORTAL",
+            feeMode = (parts[7] == "FREE" or parts[7] == "TIP" or parts[7] == "FIXED") and parts[7] or "TIP",
+            feeCopper = math_max(0, math_floor(tonumber(parts[8]) or 0)),
+            autoAccept = (parts[9] == "1"),
+            starSum = math_max(0, math_floor(tonumber(parts[10]) or 0)),
+            starCount = math_max(0, math_floor(tonumber(parts[11]) or 0)),
+            portsHosted = math_max(0, math_floor(tonumber(parts[12]) or 0)),
+            runeCount = math_max(0, math_floor(tonumber(parts[13]) or 0)),
+            classFile = "MAGE",
+            source = "FP",
+            isSelf = false,
+            lastSeen = GetTime(),
+        }
+        self:NotifyUI("HOSTS_UPDATED")
+    elseif op == "PO" then
+        local pKey = "portal:" .. str_lower(senderShort)
+        if self.liveHosts[pKey] then
+            self.liveHosts[pKey] = nil
+            self:NotifyUI("HOSTS_UPDATED")
+        end
+    elseif op == "QP" then
+        -- Request City Portal Handshake (must arrive via WHISPER!)
+        if channel ~= "WHISPER" then return end
+        if self:IsPrivatelyIgnored(senderShort) then return end
+        local nonce = parts[2] or ""
+        if nonce == "" then return end
+        self.pendingHandshakes[str_lower(senderShort)] = {
+            nonce = nonce,
+            isPortal = true,
+            portalCity = parts[3] or "Capital",
+            classFile = parts[4] or "WARRIOR",
+            raceName = parts[5] or "Unknown",
+            starSum = tonumber(parts[6]) or 0,
+            starCount = tonumber(parts[7]) or 0,
+            portsTaken = tonumber(parts[8]) or 0,
+            ts = GetTime(),
+        }
     elseif op == "O" then
         -- Host Offline delta
         local key = str_lower(senderShort)
@@ -1590,6 +2020,9 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     elseif event == "PLAYER_LOGOUT" then
         if FP.hostingActive then
             FP:StopHosting(true)
+        end
+        if FP.portalSellerActive then
+            FP:StopPortalSelling(true)
         end
     end
 end)

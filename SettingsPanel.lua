@@ -103,6 +103,18 @@ local function GetForeverPortModuleMode()
     return "disabled", "|cffff9900Disabled|r — Enable |cffffd100WOWEngine_ForeverPort|r or install standalone |cffffd100ForeverPort|r in the AddOn List."
 end
 
+local function GetForeverBarkerModuleMode()
+    local mods = _G.WOWEngineModules
+    local fb = type(mods) == "table" and mods["ForeverBarker"] or nil
+    if type(fb) == "table" and fb.standalone then
+        return "standalone", "|cff00ff88Standalone Addon (ForeverBarker)|r — Embedded WOWEngine_ForeverBarker auto-yielded cleanly."
+    end
+    if (NS.subAddonLoaded and NS.subAddonLoaded["WOWEngine_ForeverBarker"]) or NS.ForeverBarker or _G.ForeverBarker then
+        return "embedded", "|cff00aeffEmbedded Sub-Addon (WOWEngine_ForeverBarker)|r — Active inside WOWEngine."
+    end
+    return "disabled", "|cffff9900Disabled|r — Enable |cffffd100WOWEngine_ForeverBarker|r or install standalone |cffffd100ForeverBarker|r in the AddOn List."
+end
+
 local function RegisterSubcategoryPanel(subKey, subTitle, subPanel)
     SP.subPanels = SP.subPanels or {}
     SP.subCategories = SP.subCategories or {}
@@ -247,7 +259,7 @@ function SP:Init()
         function(v) NS:EnsureDB(); WOWEngineDB.minimapLock = v end)
     cbLock:SetPoint("TOPLEFT", cbMinimap, "BOTTOMLEFT", 0, -2)
 
-    local cbSepMinimap = CreateOptCheckbox(panel, "Allow Separate Standalone Minimap Icons (Snuggies / ForeverWaves / ForeverPort)",
+    local cbSepMinimap = CreateOptCheckbox(panel, "Allow Separate Standalone Minimap Icons (Snuggies / Waves / Port / Barker)",
         function() return type(WOWEngineDB) == "table" and WOWEngineDB.allowSeparateStandaloneMinimapIcons == true end,
         function(v)
             NS:EnsureDB()
@@ -256,7 +268,7 @@ function SP:Init()
                 pcall(_G.IllusoryBiasHub.RefreshMinimapButtons, _G.IllusoryBiasHub)
             end
         end,
-        "Defaults to OFF so WOWEngine's round emblem cleanly overrides & absorbs standalone Snuggies / ForeverWaves / ForeverPort minimap buttons into one unified Quick Menu. Enable if you prefer separate icons.")
+        "Defaults to OFF so WOWEngine's round emblem cleanly overrides & absorbs standalone Snuggies / ForeverWaves / ForeverPort / ForeverBarker minimap buttons into one unified Quick Menu. Enable if you prefer separate icons.")
     cbSepMinimap:SetPoint("TOPLEFT", cbLock, "BOTTOMLEFT", 0, -2)
 
     local cbLoginMsg = CreateOptCheckbox(panel, "Show WOWEngine loaded version line in chat on login / reload",
@@ -279,9 +291,10 @@ function SP:Init()
         local _, snugTxt = GetSnuggiesModuleMode()
         local _, waveTxt = GetWavesModuleMode()
         local _, portTxt = GetForeverPortModuleMode()
+        local _, barkTxt = GetForeverBarkerModuleMode()
         modBody:SetText(string.format(
-            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s\n  • |cffffd100ForeverPort Inn Network:|r %s",
-            snugTxt, waveTxt, portTxt
+            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s\n  • |cffffd100ForeverPort Inn Network:|r %s\n  • |cffffd100ForeverBarker Market:|r %s",
+            snugTxt, waveTxt, portTxt, barkTxt
         ))
     end
 
@@ -897,6 +910,75 @@ function SP:Init()
         bTogglePortHost:SetEnabled(enabled)
     end)
     RegisterSubcategoryPanel("foreverport", "ForeverPort Inn Network", pPort)
+
+    -- ============================================================
+    -- SUBCATEGORY 8: ForeverBarker Crafter Market
+    -- ============================================================
+    local pBark = CreateFrame("Frame", "WOWEngineOptSubForeverBarker", UIParent)
+    local _, sBark = CreateSubHeader(pBark,
+        "|cff00aeffWOWEngine|r — |cfff5a623ForeverBarker Crafter Market|r",
+        "Live Crafter & Profession Services Market, searchable recipe books, stacked Group Finder tab, Barker Beacon Pill & Top-100 Crafter Leaderboards.")
+
+    local barkStatusLbl = pBark:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    barkStatusLbl:SetPoint("TOPLEFT", sBark, "BOTTOMLEFT", 0, -12)
+    barkStatusLbl:SetWidth(575)
+    barkStatusLbl:SetJustifyH("LEFT")
+
+    local bOpenBarkMarket = CreateActionButton(pBark, 152, 24, "Open Crafter Market", function()
+        local api = NS.ForeverBarker or _G.ForeverBarker
+        if api and api.ToggleMainUI then
+            api:ToggleMainUI()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverBarker module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bOpenBarkMarket:SetPoint("TOPLEFT", barkStatusLbl, "BOTTOMLEFT", 0, -14)
+
+    local bOpenBarkStats = CreateActionButton(pBark, 140, 24, "Top-100 Crafters", function()
+        local api = NS.ForeverBarker or _G.ForeverBarker
+        if api and api.ToggleStatsUI then
+            api:ToggleStatsUI()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverBarker module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bOpenBarkStats:SetPoint("LEFT", bOpenBarkMarket, "RIGHT", 8, 0)
+
+    local bToggleBark = CreateActionButton(pBark, 146, 24, "Toggle Barker Mode", function()
+        local api = NS.ForeverBarker or _G.ForeverBarker
+        if api and api.ToggleBarking then
+            api:ToggleBarking()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverBarker module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bToggleBark:SetPoint("LEFT", bOpenBarkStats, "RIGHT", 8, 0)
+
+    local barkInfo = pBark:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    barkInfo:SetPoint("TOPLEFT", bOpenBarkMarket, "BOTTOMLEFT", 0, -16)
+    barkInfo:SetWidth(575)
+    barkInfo:SetJustifyH("LEFT")
+    barkInfo:SetText(
+        "|cffffd100ForeverBarker Quick Commands & TOS Guarantees:|r\n" ..
+        "  • |cff00ff88/fb|r or |cff00ff88/he barker|r — Toggle Crafter Market   |   |cff00ff88/fb stats|r — Top-100 Crafter Leaderboards\n" ..
+        "  • |cff00ff88/fb bark|r — Toggle Live Barker Beacon   |   |cff00ff88/fb beacon|r — Toggle On-Screen Barker Beacon Pill\n" ..
+        "  • |cffffd100100% Blizzard TOS Compliant:|r Hidden faction addon channel, zero Trade-chat spam, strictly in-game gold/silver & 1-click user actions."
+    )
+
+    pBark:SetScript("OnShow", function()
+        local mode, modeTxt = GetForeverBarkerModuleMode()
+        local api = NS.ForeverBarker or _G.ForeverBarker
+        local barkLine = ""
+        if type(api) == "table" then
+            barkLine = (api.barkingActive == true) and "\n|cffffd100Barker Beacon:|r |cff00ff88ACTIVE (Live in Market)|r" or "\n|cffffd100Barker Beacon:|r |cffaaaaaaOFF (Idle)|r"
+        end
+        barkStatusLbl:SetText("|cffffd100Active Mode:|r " .. modeTxt .. barkLine)
+        local enabled = (mode ~= "disabled")
+        bOpenBarkMarket:SetEnabled(enabled)
+        bOpenBarkStats:SetEnabled(enabled)
+        bToggleBark:SetEnabled(enabled)
+    end)
+    RegisterSubcategoryPanel("foreverbarker", "ForeverBarker Crafter Market", pBark)
 end
 
 local spInit = CreateFrame("Frame")

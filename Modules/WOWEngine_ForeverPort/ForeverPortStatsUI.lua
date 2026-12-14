@@ -92,9 +92,10 @@ end
 -- Stats UI state
 FP.statsState = {
     tab = "overview",     -- "overview" | "hosts" | "travelers" | "rated" | "gold" | "graphs"
+    hostsSub = "inns",    -- "inns" | "portals"
     ratedSub = "hosts",   -- "hosts" | "travelers"
     goldSub = "earners",  -- "earners" | "spenders"
-    graphSub = "class",   -- "class" | "race" | "dest"
+    graphSub = "class",   -- "class" | "race" | "dest" | "portalCity"
     scrollOffset = 0,
 }
 
@@ -102,18 +103,19 @@ FP.statsState = {
 -- Zero-Alloc Populate & Render Functions
 -- ============================================================================
 
-local function PopulateLeaderboard(tab, ratedSub, goldSub)
+local function PopulateLeaderboard(tab, ratedSub, goldSub, hostsSub)
     ResetScratch()
     local lb = FP:GetDB().leaderboards
 
     if tab == "hosts" then
-        for name, rec in pairs(lb.topHosts) do
+        local src = (hostsSub == "portals") and lb.topPortalSellers or lb.topHosts
+        for name, rec in pairs(src) do
             if type(rec) == "table" then
                 scratchCount = scratchCount + 1
                 local e = AcquireEntry(scratchCount)
                 e.name = name
                 e.score = tonumber(rec.n) or 0
-                e.role = rec.r or "FRIEND"
+                e.role = rec.r or ((hostsSub == "portals") and "PORTAL" or "FRIEND")
                 e.classFile = rec.c or "MAGE"
                 e.starSum = tonumber(rec.s) or 0
                 e.starCount = tonumber(rec.k) or 0
@@ -184,6 +186,8 @@ local function PopulateGraphData(graphSub)
         src = agg.byRace
     elseif graphSub == "dest" then
         src = agg.byDest
+    elseif graphSub == "portalCity" then
+        src = agg.byPortalCity
     else
         src = agg.byClass
     end
@@ -230,6 +234,7 @@ function FP:RefreshStatsUI()
     f.subToggle1:Hide()
     f.subToggle2:Hide()
     f.subToggle3:Hide()
+    if f.subToggle4 then f.subToggle4:Hide() end
 
     if st.tab == "overview" then
         f.overviewGroup:Show()
@@ -265,10 +270,14 @@ function FP:RefreshStatsUI()
         f.graphGroup:Show()
         f.subToggle1:SetText("By Class")
         f.subToggle2:SetText("By Race")
-        f.subToggle3:SetText("Top Destinations")
+        f.subToggle3:SetText("Top Inns")
         f.subToggle1:Show()
         f.subToggle2:Show()
         f.subToggle3:Show()
+        if f.subToggle4 then
+            f.subToggle4:SetText("Portal Cities")
+            f.subToggle4:Show()
+        end
 
         local totalVal = PopulateGraphData(st.graphSub)
         local maxVal = (scratchCount > 0 and sortedScratch[1].score) or 1
@@ -307,7 +316,12 @@ function FP:RefreshStatsUI()
 
     -- Top-100 Pooled 20-Row Leaderboard Tables
     f.tableGroup:Show()
-    if st.tab == "rated" then
+    if st.tab == "hosts" then
+        f.subToggle1:SetText("Inn Hosts")
+        f.subToggle2:SetText("Top Portal Sellers")
+        f.subToggle1:Show()
+        f.subToggle2:Show()
+    elseif st.tab == "rated" then
         f.subToggle1:SetText("Top Rated Hosts")
         f.subToggle2:SetText("Top Rated Travelers")
         f.subToggle1:Show()
@@ -319,7 +333,7 @@ function FP:RefreshStatsUI()
         f.subToggle2:Show()
     end
 
-    PopulateLeaderboard(st.tab, st.ratedSub, st.goldSub)
+    PopulateLeaderboard(st.tab, st.ratedSub, st.goldSub, st.hostsSub)
 
     local maxOff = math_max(0, scratchCount - POOL_ROWS)
     if st.scrollOffset > maxOff then st.scrollOffset = maxOff end
@@ -362,7 +376,13 @@ function FP:RefreshStatsUI()
             else
                 local roleSuffix = ""
                 if st.tab == "hosts" then
-                    roleSuffix = (e.role == "ARCANE") and " |cff3fc7eb[Mage]|r" or " |cfff5a623[Friend]|r"
+                    if e.role == "PORTAL" then
+                        roleSuffix = " |cffc084fc[Portal]|r"
+                    elseif e.role == "ARCANE" then
+                        roleSuffix = " |cff3fc7eb[Mage]|r"
+                    else
+                        roleSuffix = " |cfff5a623[Friend]|r"
+                    end
                 end
                 row.col3:SetText(tostring(e.score) .. roleSuffix)
                 local rTxt = self:FormatRating(e.starSum, e.starCount)
@@ -448,11 +468,12 @@ function FP:EnsureStatsFrame()
 
     -- Sub-toggles row
     local sub1 = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    sub1:SetSize(134, 20)
+    sub1:SetSize(128, 20)
     sub1:SetPoint("TOPLEFT", 14, -70)
     sub1:SetScript("OnClick", function()
         local st = FP.statsState
-        if st.tab == "rated" then st.ratedSub = "hosts"
+        if st.tab == "hosts" then st.hostsSub = "inns"
+        elseif st.tab == "rated" then st.ratedSub = "hosts"
         elseif st.tab == "gold" then st.goldSub = "earners"
         elseif st.tab == "graphs" then st.graphSub = "class" end
         st.scrollOffset = 0
@@ -462,10 +483,11 @@ function FP:EnsureStatsFrame()
 
     local sub2 = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     sub2:SetSize(134, 20)
-    sub2:SetPoint("LEFT", sub1, "RIGHT", 8, 0)
+    sub2:SetPoint("LEFT", sub1, "RIGHT", 6, 0)
     sub2:SetScript("OnClick", function()
         local st = FP.statsState
-        if st.tab == "rated" then st.ratedSub = "travelers"
+        if st.tab == "hosts" then st.hostsSub = "portals"
+        elseif st.tab == "rated" then st.ratedSub = "travelers"
         elseif st.tab == "gold" then st.goldSub = "spenders"
         elseif st.tab == "graphs" then st.graphSub = "race" end
         st.scrollOffset = 0
@@ -474,13 +496,22 @@ function FP:EnsureStatsFrame()
     f.subToggle2 = sub2
 
     local sub3 = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    sub3:SetSize(134, 20)
-    sub3:SetPoint("LEFT", sub2, "RIGHT", 8, 0)
+    sub3:SetSize(120, 20)
+    sub3:SetPoint("LEFT", sub2, "RIGHT", 6, 0)
     sub3:SetScript("OnClick", function()
         FP.statsState.graphSub = "dest"
         FP:RefreshStatsUI()
     end)
     f.subToggle3 = sub3
+
+    local sub4 = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    sub4:SetSize(120, 20)
+    sub4:SetPoint("LEFT", sub3, "RIGHT", 6, 0)
+    sub4:SetScript("OnClick", function()
+        FP.statsState.graphSub = "portalCity"
+        FP:RefreshStatsUI()
+    end)
+    f.subToggle4 = sub4
 
     -- Main Content Container
     local content = CreateThemedFrame("Frame", nil, f)

@@ -367,6 +367,19 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             else
                 NS:Print("|cffff9900ProfessionMatrices module is not loaded.|r")
             end
+        elseif cmd == "barker" or cmd == "foreverbarker" or cmd == "fb" or cmd == "crafters" then
+            local fbApi = NS.ForeverBarker or _G.ForeverBarker
+            if fbApi and type(fbApi.ToggleMainUI) == "function" then
+                if rest == "stats" or rest == "top" or rest == "leaderboard" then
+                    if type(fbApi.ToggleStatsUI) == "function" then fbApi:ToggleStatsUI() end
+                elseif rest == "bark" or rest == "host" or rest == "toggle" then
+                    if type(fbApi.ToggleBarking) == "function" then fbApi:ToggleBarking() end
+                else
+                    fbApi:ToggleMainUI()
+                end
+            else
+                NS:Print("|cffff9900ForeverBarker Crafter Market module is currently disabled in the AddOn List.|r")
+            end
         elseif cmd == "port" or cmd == "foreverport" or cmd == "fp" then
             local fpApi = NS.ForeverPort or _G.ForeverPort
             if fpApi and type(fpApi.ToggleMainUI) == "function" then
@@ -1773,6 +1786,8 @@ function NS:OpenMatricesHub()
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["Snuggies"]) == "table")
             local hasForeverPort = (NS.ForeverPort ~= nil) or (type(_G.ForeverPort) == "table")
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverPort"]) == "table")
+            local hasForeverBarker = (NS.ForeverBarker ~= nil) or (type(_G.ForeverBarker) == "table")
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverBarker"]) == "table")
 
             local baseCards = {
                 {
@@ -1900,12 +1915,23 @@ function NS:OpenMatricesHub()
                 },
                 {
                     id = "foreverport_network", moduleId = "foreverport", order = 88,
-                    title = "ForeverPort Inn Network & Top-100 Stats",
-                    desc  = "Live Inn/City Scroll of Liminal Passage hosts, 5-star ratings & Top-100 leaderboards.",
+                    title = "ForeverPort Inn Network & Portal Sellers",
+                    desc  = "Live Inn/City Scroll & Portal Sellers, 5-star ratings & Top-100 leaderboards.",
                     btn   = "Open Network",
                     isAvailable = function() return hasForeverPort end,
                     fn    = function()
                         local api = NS.ForeverPort or _G.ForeverPort
+                        if api and api.ToggleMainUI then api:ToggleMainUI() end
+                    end,
+                },
+                {
+                    id = "foreverbarker_market", moduleId = "foreverbarker", order = 89,
+                    title = "ForeverBarker Crafter & Services Market",
+                    desc  = "Live profession crafters, recipe books, 5-star ratings & Top-100 leaderboards.",
+                    btn   = "Open Market",
+                    isAvailable = function() return hasForeverBarker end,
+                    fn    = function()
+                        local api = NS.ForeverBarker or _G.ForeverBarker
                         if api and api.ToggleMainUI then api:ToggleMainUI() end
                     end,
                 },
@@ -2108,6 +2134,8 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                 or (type(_G.WOWEngineModules) == "table" and (type(_G.WOWEngineModules["Snuggies"]) == "table" or type(_G.WOWEngineModules["SleepingBagTracker"]) == "table"))
             local hasForeverPort = (NS.ForeverPort ~= nil) or (type(_G.ForeverPort) == "table")
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverPort"]) == "table")
+            local hasForeverBarker = (NS.ForeverBarker ~= nil) or (type(_G.ForeverBarker) == "table")
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverBarker"]) == "table")
 
             local leftSections = {
                 {
@@ -2143,7 +2171,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                 table.insert(leftSections, {
                     header = "ForeverPort Inn Network",
                     items = {
-                        { label = "Mage Inn Network", fn = function()
+                        { label = "Mage Inn & Portal Network", fn = function()
                             local api = NS.ForeverPort or _G.ForeverPort
                             if api and api.ToggleMainUI then api:ToggleMainUI() end
                         end },
@@ -2154,6 +2182,25 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                         { label = "Toggle Inn Host Mode", fn = function()
                             local api = NS.ForeverPort or _G.ForeverPort
                             if api and api.ToggleHosting then api:ToggleHosting() end
+                        end },
+                    },
+                })
+            end
+            if hasForeverBarker then
+                table.insert(leftSections, {
+                    header = "ForeverBarker Market",
+                    items = {
+                        { label = "Crafter & Services Market", fn = function()
+                            local api = NS.ForeverBarker or _G.ForeverBarker
+                            if api and api.ToggleMainUI then api:ToggleMainUI() end
+                        end },
+                        { label = "ForeverBarker Top-100", fn = function()
+                            local api = NS.ForeverBarker or _G.ForeverBarker
+                            if api and api.ToggleStatsUI then api:ToggleStatsUI() end
+                        end },
+                        { label = "Toggle Barker Mode", fn = function()
+                            local api = NS.ForeverBarker or _G.ForeverBarker
+                            if api and api.ToggleBarking then api:ToggleBarking() end
                         end },
                     },
                 })

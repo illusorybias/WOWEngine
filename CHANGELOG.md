@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.61.15 (2026-12-14 — Classic Mage Portal Sellers in ForeverPort v1.0.1, New WOWEngine_ForeverBarker Crafter Market Sub-Addon & 5-Folder ZIP)
+
+- **New 5th Prefixed Child Sub-Addon `WOWEngine_ForeverBarker` (`Modules/WOWEngine_ForeverBarker/`, `.pkgmeta`, `WOWEngine.toc`)**:
+  - Packaged cleanly via BigWigsMods `.pkgmeta` `move-folders:` into **5 zero-collision top-level folders** (`WOWEngine`, `WOWEngine_ForeverBarker`, `WOWEngine_ForeverPort`, `WOWEngine_Snuggies`, `WOWEngine_Waves`) with `## Group: WOWEngine`, `## Category: Professions`, custom `128×128` 32-bit RGBA `Media/ForeverBarker-Icon.tga`, thin metatable `Bridge.lua`, and automatic zero-conflict yielding whenever standalone **`ForeverBarker`** is installed.
+  - Mirrored **`ForeverBarker v1.0.0`** byte-for-byte (`ForeverBarkerData.lua`, `ForeverBarkerCore.lua`, `ForeverBarkerUI.lua`, `ForeverBarkerStatsUI.lua`, `Media/ForeverBarker-Icon.tga`): live Crafter & Profession Services directory, searchable recipe books, stacked Group Finder side-tab strictly below ForeverPort with mutual-yield LFG embed, draggable Barker Beacon Pill, 5-star ratings, and Top-100 Crafter Leaderboards.
+- **Upgraded Embedded `WOWEngine_ForeverPort` to `ForeverPort v1.0.1` (`Modules/WOWEngine_ForeverPort/`)**:
+  - Mirrored **`ForeverPort v1.0.1`** (`ForeverPortCore.lua`, `ForeverPortUI.lua`, `ForeverPortStatsUI.lua`) adding **Classic Mage Portal Sellers** (faction-specific City Portals, hardware-secure cast buttons, portal-specific rates & Top-100 Portal Seller stats).
+- **8th Native `+` Expandable Settings Subcategory, Module-Aware Quick Menu & Dynamic Matrices Hub (`SettingsPanel.lua`, `UI.lua`)**:
+  - Added **`ForeverBarker Crafter Market`** under **Options -> AddOns -> `+ WOWEngine`** showing live Standalone vs. Embedded vs. Disabled status + live Barker Beacon status + quick launch buttons (**Open Crafter Market**, **Top-100 Crafters**, **Toggle Barker Mode**).
+  - Wired dynamic **`ForeverBarker Market`** section into the 2-column Quick Menu, **`ForeverBarker Crafter & Services Market`** card (`order = 89`) into **Matrices Hub**, and **`/he barker`** (`/he barker stats`, `/he barker bark`) slash commands — verified **19/19 5-repo SHA-256 parity (`MATCH=True`)**!
+
 ## 1.61.14.02 (2026-12-14 — Hotfix: ERR-066 Quick Menu Recursion Fix, Zero-Overlap LFG Embed & On-Screen Host Beacon Pill)
 
 - **P0 Hotfix `ERR-066` — Mirrored `ForeverPort v1.0.0.01` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`)**:

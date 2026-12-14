@@ -2,7 +2,7 @@
 ## Title: |cff00aeffWOWEngine|r — |cfff5a623Snuggies & Sleeping Bag|r
 ## Notes: Embedded Snuggies campfire/sleeping-bag companion & Lv14+ Sleeping Bag Quest Tracker module for WOWEngine (WoW: Forever 16001). Auto-yields cleanly if standalone Snuggies is installed.
 ## Author: IllusoryBias
-## Version: 1.61.14.02
+## Version: 1.61.15
 ## Dependencies: WOWEngine
 ## OptionalDeps: Snuggies, TomTom
 ## Group: WOWEngine
