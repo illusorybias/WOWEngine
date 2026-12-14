@@ -67,8 +67,8 @@ local function BuildFactionFavorRecipes(profKey, factionRepName)
     for _, r in ipairs(src) do
         local copy = {}
         for k, v in pairs(r) do copy[k] = v end
+        copy.repFaction = tostring(factionRepName)
         if copy.standing then
-            copy.repFaction = tostring(factionRepName)
             copy.repNote = tostring(factionRepName) .. " - " .. tostring(copy.standing)
         elseif copy.currency then
             copy.repNote = tostring(factionRepName)
@@ -456,37 +456,37 @@ VRA.VENDORS_BY_FACTION = {
         -- WoW: Forever Horde Merchant's Favor Camp (The Barrens, West of Crossroads — Durotar Supply and Logistics)
         [ResolveFavorNpcKey("apothecary_durelle", 248196, "favor:horde:apothecary_durelle")] = {
             npcID = ResolveFavorNpcID("apothecary_durelle", 248196), name = "Apothecary Durelle", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.8, y = 29.5, prof = "Alchemy",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Alchemy Recipes (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Durotar Supply and Logistics", repNote = "Durotar Supply and Logistics — Alchemy Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Alchemy", "Durotar Supply and Logistics"),
         },
         [ResolveFavorNpcKey("gormak", 248197, "favor:horde:gormak")] = {
             npcID = ResolveFavorNpcID("gormak", 248197), name = "Gor'mak", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.8, y = 29.6, prof = "Blacksmithing",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Blacksmithing Plans (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Durotar Supply and Logistics", repNote = "Durotar Supply and Logistics — Blacksmithing Plans (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Blacksmithing", "Durotar Supply and Logistics"),
         },
         [ResolveFavorNpcKey("beneris", 248199, "favor:horde:beneris")] = {
             npcID = ResolveFavorNpcID("beneris", 248199), name = "Beneris", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.6, y = 29.8, prof = "Enchanting",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Enchanting Formulas (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Durotar Supply and Logistics", repNote = "Durotar Supply and Logistics — Enchanting Formulas (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Enchanting", "Durotar Supply and Logistics"),
         },
         [ResolveFavorNpcKey("fizzlefuse", 248200, "favor:horde:fizzlefuse")] = {
             npcID = ResolveFavorNpcID("fizzlefuse", 248200), name = "Fizzlefuse", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.8, y = 29.6, prof = "Engineering",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Engineering Schematics (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Durotar Supply and Logistics", repNote = "Durotar Supply and Logistics — Engineering Schematics (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Engineering", "Durotar Supply and Logistics"),
         },
         [ResolveFavorNpcKey("pawani", 248201, "favor:horde:pawani")] = {
             npcID = ResolveFavorNpcID("pawani", 248201), name = "Pawani", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.6, y = 29.6, prof = "Leatherworking",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Leatherworking Patterns (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Durotar Supply and Logistics", repNote = "Durotar Supply and Logistics — Leatherworking Patterns (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Leatherworking", "Durotar Supply and Logistics"),
         },
         [ResolveFavorNpcKey("jimbek", 248202, "favor:horde:jimbek")] = {
             npcID = ResolveFavorNpcID("jimbek", 248202), name = "Jim'bek", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.6, y = 29.5, prof = "Tailoring",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Tailoring Patterns (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Durotar Supply and Logistics", repNote = "Durotar Supply and Logistics — Tailoring Patterns (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Tailoring", "Durotar Supply and Logistics"),
         },
         [ResolveFavorNpcKey("azabek", 248198, "favor:horde:azabek")] = {
             npcID = ResolveFavorNpcID("azabek", 248198), name = "Aza'bek", zone = "The Barrens", subzone = "Durotar Supply and Logistics", x = 49.6, y = 29.4, prof = "Cooking",
-            currency = "Merchant's Favor", repNote = "Durotar Supply and Logistics — Cooking Recipes (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Durotar Supply and Logistics", repNote = "Durotar Supply and Logistics — Cooking Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Cooking", "Durotar Supply and Logistics"),
         },
     },
@@ -766,37 +766,37 @@ VRA.VENDORS_BY_FACTION = {
         -- WoW: Forever Alliance Merchant's Favor Camp (Redridge Mountains, Three Corners — Azeroth Commerce Authority)
         [ResolveFavorNpcKey("nina_surefire", 256729, "favor:alliance:nina_surefire")] = {
             npcID = ResolveFavorNpcID("nina_surefire", 256729), name = "Nina Surefire", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.8, y = 72.5, prof = "Alchemy",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Alchemy Recipes (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Azeroth Commerce Authority", repNote = "Azeroth Commerce Authority — Alchemy Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Alchemy", "Azeroth Commerce Authority"),
         },
         [ResolveFavorNpcKey("stondry_darkhammer", 256730, "favor:alliance:stondry_darkhammer")] = {
             npcID = ResolveFavorNpcID("stondry_darkhammer", 256730), name = "Stondry Darkhammer", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.4, y = 74.5, prof = "Blacksmithing",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Blacksmithing Plans (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Azeroth Commerce Authority", repNote = "Azeroth Commerce Authority — Blacksmithing Plans (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Blacksmithing", "Azeroth Commerce Authority"),
         },
         [ResolveFavorNpcKey("alynsia", 256732, "favor:alliance:alynsia")] = {
             npcID = ResolveFavorNpcID("alynsia", 256732), name = "Alynsia", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 11.2, y = 71.5, prof = "Enchanting",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Enchanting Formulas (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Azeroth Commerce Authority", repNote = "Azeroth Commerce Authority — Enchanting Formulas (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Enchanting", "Azeroth Commerce Authority"),
         },
         [ResolveFavorNpcKey("fritz_fizzle", 256733, "favor:alliance:fritz_fizzle")] = {
             npcID = ResolveFavorNpcID("fritz_fizzle", 256733), name = "Fritz Fizzle", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.4, y = 74.4, prof = "Engineering",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Engineering Schematics (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Azeroth Commerce Authority", repNote = "Azeroth Commerce Authority — Engineering Schematics (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Engineering", "Azeroth Commerce Authority"),
         },
         [ResolveFavorNpcKey("daniel_stitchsong", 256734, "favor:alliance:daniel_stitchsong")] = {
             npcID = ResolveFavorNpcID("daniel_stitchsong", 256734), name = "Daniel Stitchsong", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.0, y = 72.5, prof = "Leatherworking",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Leatherworking Patterns (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Azeroth Commerce Authority", repNote = "Azeroth Commerce Authority — Leatherworking Patterns (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Leatherworking", "Azeroth Commerce Authority"),
         },
         [ResolveFavorNpcKey("mivin_shadowweave", 256735, "favor:alliance:mivin_shadowweave")] = {
             npcID = ResolveFavorNpcID("mivin_shadowweave", 256735), name = "Mivin Shadowweave", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.0, y = 72.6, prof = "Tailoring",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Tailoring Patterns (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Azeroth Commerce Authority", repNote = "Azeroth Commerce Authority — Tailoring Patterns (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Tailoring", "Azeroth Commerce Authority"),
         },
         [ResolveFavorNpcKey("kalsey_sanden", 256731, "favor:alliance:kalsey_sanden")] = {
             npcID = ResolveFavorNpcID("kalsey_sanden", 256731), name = "Kalsey Sanden", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.8, y = 72.5, prof = "Cooking",
-            currency = "Merchant's Favor", repNote = "Azeroth Commerce Authority — Cooking Recipes (Merchant's Favor)", isFavorHub = true,
+            currency = "Merchant's Favor", repFaction = "Azeroth Commerce Authority", repNote = "Azeroth Commerce Authority — Cooking Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Cooking", "Azeroth Commerce Authority"),
         },
     },
@@ -1940,17 +1940,86 @@ function VRA:GetPlayerFactionStanding(factionName, factionID, targetCharName)
     return nil, nil, false
 end
 
+-- ERR-080: Resolve active player/vendor faction side ("Horde" / "Alliance") & enforce strict faction-mirror parity
+-- so Horde Merchant's Favor vendors (e.g. Aza'bek) NEVER inherit Alliance's "Azeroth Commerce Authority" (and vice versa).
+local HORDE_MIRROR_FACTIONS = {
+    ["azeroth commerce authority"] = "Durotar Supply and Logistics",
+    ["the league of arathor"]      = "The Defilers",
+    ["stormpike guard"]            = "Frostwolf Clan",
+    ["silverwing sentinels"]       = "Warsong Outriders",
+}
+local ALLIANCE_MIRROR_FACTIONS = {
+    ["durotar supply and logistics"] = "Azeroth Commerce Authority",
+    ["the defilers"]                 = "The League of Arathor",
+    ["frostwolf clan"]               = "Stormpike Guard",
+    ["warsong outriders"]            = "Silverwing Sentinels",
+}
+
+local function ResolveEffectivePlayerSide(vendorData)
+    if type(vendorData) == "table" then
+        if vendorData.faction == "Horde" or vendorData.faction == "Alliance" then
+            return vendorData.faction
+        end
+        if type(vendorData.subzone) == "string" then
+            local lowSub = string.lower(vendorData.subzone)
+            if lowSub == "durotar supply and logistics" then return "Horde" end
+            if lowSub == "azeroth commerce authority" then return "Alliance" end
+        end
+    end
+    if NS and type(NS.GetContextKeys) == "function" then
+        local _, pFac = NS:GetContextKeys()
+        if pFac == "Horde" or pFac == "Alliance" then return pFac end
+    end
+    if type(UnitFactionGroup) == "function" then
+        local okF, pFac = pcall(UnitFactionGroup, "player")
+        if okF and (pFac == "Horde" or pFac == "Alliance") then return pFac end
+    end
+    return nil
+end
+
+local function NormalizeFactionRepForSide(facName, side)
+    if type(facName) ~= "string" or facName == "" then return facName end
+    local low = NormalizeFactionKey(facName)
+    if not low then return facName end
+    if side == "Horde" and HORDE_MIRROR_FACTIONS[low] then
+        return HORDE_MIRROR_FACTIONS[low]
+    elseif side == "Alliance" and ALLIANCE_MIRROR_FACTIONS[low] then
+        return ALLIANCE_MIRROR_FACTIONS[low]
+    end
+    return facName
+end
+
 -- Resolve structured reputation requirement (repFaction, reqStanding, reqRank, repFactionID) for any vendor recipe.
 -- Strictly returns nil for non-rep recipes (e.g. Limited Supply, Caravan Vendor, Rare Spawn, Instance Vendor).
 function VRA:ResolveRecipeReputationRequirement(rec, vendorData)
     if type(rec) ~= "table" then return nil, nil, nil, nil end
 
+    local side = ResolveEffectivePlayerSide(vendorData)
+    local vendorRepFac = (type(vendorData) == "table" and type(vendorData.repFaction) == "string" and vendorData.repFaction ~= "")
+        and vendorData.repFaction or nil
+    if not vendorRepFac and type(vendorData) == "table" and vendorData.isFavorHub == true then
+        if side == "Horde" then
+            vendorRepFac = "Durotar Supply and Logistics"
+        elseif side == "Alliance" then
+            vendorRepFac = "Azeroth Commerce Authority"
+        end
+    end
+
     local fac = (type(rec.repFaction) == "string" and rec.repFaction ~= "") and rec.repFaction or nil
     local fid = tonumber(rec.repFactionID) or (type(vendorData) == "table" and tonumber(vendorData.repFactionID)) or nil
     local stRaw = (type(rec.standing) == "string" and rec.standing ~= "") and rec.standing or nil
 
-    if not fac and type(vendorData) == "table" and type(vendorData.repFaction) == "string" and vendorData.repFaction ~= "" then
-        fac = vendorData.repFaction
+    -- Vendor-level explicit reputation faction (e.g. Horde/Alliance Favor Hubs) ALWAYS takes precedence over cross-faction fallbacks
+    if vendorRepFac then
+        if not fac then
+            fac = vendorRepFac
+        else
+            local normFac = NormalizeFactionRepForSide(fac, side)
+            if normFac ~= fac then
+                fac = vendorRepFac
+                fid = nil
+            end
+        end
     end
 
     if (not fac or not stRaw) and type(rec.repNote) == "string" and rec.repNote ~= "" then
@@ -1961,11 +2030,16 @@ function VRA:ResolveRecipeReputationRequirement(rec, vendorData)
         end
     end
 
-    -- Fallback 1: Static VRA recipe catalog index (covers live merchant scan objects missing static rep fields)
+    -- Fallback 1: Faction-scoped static VRA recipe catalog index (prefers active/vendor faction BEFORE Neutral/global)
     if not fac or not stRaw then
         local iid = tonumber(rec.itemID)
         local fk, sk = NormalizeRecipeKey(rec.name)
-        local meta = (iid and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[iid])
+        local facIdIdx = side and VRA.RECIPE_META_BY_FACTION_ITEM_ID and VRA.RECIPE_META_BY_FACTION_ITEM_ID[side] or nil
+        local facKeyIdx = side and VRA.RECIPE_META_BY_FACTION_KEY and VRA.RECIPE_META_BY_FACTION_KEY[side] or nil
+        local meta = (iid and facIdIdx and facIdIdx[iid])
+            or (fk and facKeyIdx and facKeyIdx[fk])
+            or (sk and sk ~= "" and facKeyIdx and facKeyIdx[sk])
+            or (iid and VRA.RECIPE_META_BY_ITEM_ID and VRA.RECIPE_META_BY_ITEM_ID[iid])
             or (fk and VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[fk])
             or (sk and sk ~= "" and VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[sk])
             or nil
@@ -2002,6 +2076,13 @@ function VRA:ResolveRecipeReputationRequirement(rec, vendorData)
     end
 
     if not fac or not stRaw then return nil, nil, nil, nil end
+    -- Final faction-safety guarantee: never leak opposite-faction mirror names onto Horde/Alliance alerts
+    local finalFac = NormalizeFactionRepForSide(fac, side)
+    if finalFac ~= fac then
+        fac = finalFac
+        fid = nil
+    end
+
     local stLow = string.lower(tostring(stRaw))
     local reqRank = VRA.REP_STANDING_RANK[stLow]
     local reqCanon = VRA.REP_STANDING_CANON[stLow]
@@ -2009,7 +2090,7 @@ function VRA:ResolveRecipeReputationRequirement(rec, vendorData)
     return fac, reqCanon, reqRank, fid
 end
 
--- ERR-069: Render color-coded Reputation Badge with native Blizzard ReadyCheck check/X textures (zero Unicode tofu boxes!).
+-- ERR-069 / ERR-080: Render crisp color-coded Reputation Badge with native Blizzard ReadyCheck check/X textures (zero Unicode tofu boxes!).
 -- Green + Checkmark when standing is met; Red + X when not met.
 function VRA:FormatRecipeReputationBadge(rec, vendorData, targetCharName)
     local reqFaction, reqStanding, reqRank, reqFactionID = VRA:ResolveRecipeReputationRequirement(rec, vendorData)
@@ -2019,7 +2100,7 @@ function VRA:FormatRecipeReputationBadge(rec, vendorData, targetCharName)
 
     local curRank, curLabel, isEvaluated = VRA:GetPlayerFactionStanding(reqFaction, reqFactionID, targetCharName)
     if not isEvaluated then
-        return string.format("|cffff9900[Requires %s - %s]|r", tostring(reqFaction), tostring(reqStanding))
+        return string.format("|cffff9900[%s - %s]|r", tostring(reqFaction), tostring(reqStanding))
     end
 
     -- Neutral (rank 4) is met by default unless player is explicitly Hated/Hostile/Unfriendly (ranks 1..3)
@@ -2032,11 +2113,11 @@ function VRA:FormatRecipeReputationBadge(rec, vendorData, targetCharName)
     end
 
     if isMet then
-        return string.format("|cff33ff66[%s Requires %s - %s (have %s)]|r",
+        return string.format("|cff33ff66[%s %s - %s (have %s)]|r",
             REP_ICON_READY, tostring(reqFaction), tostring(reqStanding), tostring(curLabel or reqStanding))
     else
         local haveStr = curLabel or "Not Met"
-        return string.format("|cffff4444[%s Requires %s - %s (have %s)]|r",
+        return string.format("|cffff4444[%s %s - %s (have %s)]|r",
             REP_ICON_NOT_READY, tostring(reqFaction), tostring(reqStanding), tostring(haveStr))
     end
 end
@@ -2578,12 +2659,17 @@ function VRA:RecordPassiveRangeVendor(vendorInfo, recipesList, sourceTag)
     end
 end
 
--- Build lowercase vendor-name & catalog recipe-ID lookup indexes (strictly preserving bop = true flags across shared itemIDs)
+-- Build lowercase vendor-name & faction-scoped catalog recipe-ID lookup indexes (strictly preserving bop = true flags across shared itemIDs)
 VRA.VENDOR_BY_NAME = {}
 VRA.RECIPE_META_BY_ITEM_ID = {}
 VRA.RECIPE_META_BY_KEY = {}
+VRA.RECIPE_META_BY_FACTION_ITEM_ID = { Horde = {}, Alliance = {}, Neutral = {} }
+VRA.RECIPE_META_BY_FACTION_KEY = { Horde = {}, Alliance = {}, Neutral = {} }
 for npcID, vData in pairs(VRA.VENDOR_RECIPES) do
     if type(vData) == "table" then
+        local vFacBucket = (vData.faction == "Horde" or vData.faction == "Alliance") and vData.faction or "Neutral"
+        local facIdIdx = VRA.RECIPE_META_BY_FACTION_ITEM_ID[vFacBucket]
+        local facKeyIdx = VRA.RECIPE_META_BY_FACTION_KEY[vFacBucket]
         if type(vData.name) == "string" and vData.name ~= "" then
             local lowVName = string.lower(vData.name)
             local entryRef = { npcID = tonumber(vData.npcID) or tonumber(npcID), data = vData }
@@ -2597,6 +2683,10 @@ for npcID, vData in pairs(VRA.VENDOR_RECIPES) do
                 if type(rec) == "table" then
                     local numID = tonumber(rec.itemID)
                     if numID then
+                        local prevFacId = facIdIdx[numID]
+                        if not prevFacId or (rec.bop == true and prevFacId.bop ~= true) then
+                            facIdIdx[numID] = rec
+                        end
                         local prevIdMeta = VRA.RECIPE_META_BY_ITEM_ID[numID]
                         if not prevIdMeta or (rec.bop == true and prevIdMeta.bop ~= true) then
                             VRA.RECIPE_META_BY_ITEM_ID[numID] = rec
@@ -2604,12 +2694,20 @@ for npcID, vData in pairs(VRA.VENDOR_RECIPES) do
                     end
                     local fullKey, strippedKey = NormalizeRecipeKey(rec.name)
                     if fullKey then
+                        local prevFacKey = facKeyIdx[fullKey]
+                        if not prevFacKey or (rec.bop == true and prevFacKey.bop ~= true) then
+                            facKeyIdx[fullKey] = rec
+                        end
                         local prevKeyMeta = VRA.RECIPE_META_BY_KEY[fullKey]
                         if not prevKeyMeta or (rec.bop == true and prevKeyMeta.bop ~= true) then
                             VRA.RECIPE_META_BY_KEY[fullKey] = rec
                         end
                     end
                     if strippedKey and strippedKey ~= "" and strippedKey ~= fullKey then
+                        local prevFacStrip = facKeyIdx[strippedKey]
+                        if not prevFacStrip or (rec.bop == true and prevFacStrip.bop ~= true) then
+                            facKeyIdx[strippedKey] = rec
+                        end
                         local prevStripMeta = VRA.RECIPE_META_BY_KEY[strippedKey]
                         if not prevStripMeta or (rec.bop == true and prevStripMeta.bop ~= true) then
                             VRA.RECIPE_META_BY_KEY[strippedKey] = rec
@@ -2889,7 +2987,7 @@ function VRA:EnsureAlertFrame()
     if VRA.frame then return VRA.frame end
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineVendorRecipeAlertFrame", UIParent, template)
-    f:SetSize(468, 192)
+    f:SetSize(512, 222)
     f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 145)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -2944,10 +3042,18 @@ function VRA:EnsureAlertFrame()
         VRA:DismissCurrentAlert()
     end)
 
-    -- Left Column: 3D PlayerModel Portrait Container
+    -- Left Column: 3D PlayerModel Portrait Container (x=10..106, y_from_top=42..210)
     local modelBox = CreateFrame("Frame", nil, f, template)
-    modelBox:SetSize(96, 124)
+    modelBox:SetSize(96, 168)
     modelBox:SetPoint("TOPLEFT", 10, -42)
+
+    -- Right Column Top: Strictly Clipped Scroll Container (x=116..502, y_from_bottom=44..180 -> 10px clear above buttons!)
+    local listBox = CreateFrame("Frame", nil, f, template)
+    listBox:SetPoint("TOPLEFT", f, "TOPLEFT", 116, -42)
+    listBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 44)
+    if listBox.SetClipsChildren then pcall(listBox.SetClipsChildren, listBox, true) end
+    f.listBox = listBox
+
     if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
         NS.Theme:RegisterFrame(f, {
             kind = "window",
@@ -2956,19 +3062,23 @@ function VRA:EnsureAlertFrame()
             closeBtn = closeBtn,
             titleFS = title,
             bodyFS = sub,
-            subPanels = { modelBox },
+            subPanels = { modelBox, listBox },
         })
     elseif modelBox.SetBackdrop then
-        pcall(function()
-            modelBox:SetBackdrop({
-                bgFile = "Interface\\Buttons\\WHITE8x8",
-                edgeFile = "Interface\\Buttons\\WHITE8x8",
-                edgeSize = 1,
-                insets = { left = 1, right = 1, top = 1, bottom = 1 },
-            })
-            modelBox:SetBackdropColor(0.02, 0.05, 0.12, 0.92)
-            modelBox:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.85)
-        end)
+        local function applySubBox(box)
+            pcall(function()
+                box:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                box:SetBackdropColor(0.02, 0.05, 0.12, 0.92)
+                box:SetBackdropBorderColor(0.95, 0.78, 0.18, 0.85)
+            end)
+        end
+        applySubBox(modelBox)
+        applySubBox(listBox)
     end
 
     local fallbackIcon = modelBox:CreateTexture(nil, "ARTWORK")
@@ -2984,27 +3094,29 @@ function VRA:EnsureAlertFrame()
         f.model = model
     end
 
-    -- Right Column: Scrollable Unlearned Recipes List
-    local scroll = CreateFrame("ScrollFrame", "WOWEngineVendorAlertScroll", f, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", modelBox, "TOPRIGHT", 10, -2)
-    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 38)
+    -- Right Column: Strictly Clipped Scrollable Unlearned Recipes List (zero bleed over bottom buttons!)
+    local scroll = CreateFrame("ScrollFrame", "WOWEngineVendorAlertScroll", listBox, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", listBox, "TOPLEFT", 4, -4)
+    scroll:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -24, 4)
+    if scroll.SetClipsChildren then pcall(scroll.SetClipsChildren, scroll, true) end
 
     local listChild = CreateFrame("Frame", nil, scroll)
-    listChild:SetSize(296, 134)
+    listChild:SetSize(350, 128)
     scroll:SetScrollChild(listChild)
 
     local listTxt = listChild:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     listTxt:SetPoint("TOPLEFT", 2, -2)
-    listTxt:SetWidth(290)
+    listTxt:SetWidth(346)
     listTxt:SetJustifyH("LEFT")
+    if listTxt.SetWordWrap then listTxt:SetWordWrap(true) end
     f.listChild = listChild
     f.listTxt = listTxt
     f.scroll = scroll
 
-    -- Bottom Action Buttons: "Pin Vendor" + "Recipe Matrix" + "Mute NPC" (non-overlapping inside 432px width)
+    -- Bottom Action Buttons: "Pin Vendor" + "Recipe Matrix" + "Mute..." (y_from_bottom=12..34, 10px strictly below listBox)
     local pinBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    pinBtn:SetSize(98, 22)
-    pinBtn:SetPoint("BOTTOMLEFT", modelBox, "BOTTOMRIGHT", 10, 0)
+    pinBtn:SetSize(112, 22)
+    pinBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 116, 12)
     pinBtn:SetText("Pin Vendor")
     pinBtn:SetScript("OnClick", function()
         local v = VRA.currentVendor
@@ -3020,8 +3132,8 @@ function VRA:EnsureAlertFrame()
     f.pinBtn = pinBtn
 
     local matrixBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    matrixBtn:SetSize(106, 22)
-    matrixBtn:SetPoint("LEFT", pinBtn, "RIGHT", 6, 0)
+    matrixBtn:SetSize(118, 22)
+    matrixBtn:SetPoint("LEFT", pinBtn, "RIGHT", 8, 0)
     matrixBtn:SetText("Recipe Matrix")
     matrixBtn:SetScript("OnClick", function()
         if VRA.OpenRecipeMatrix then
@@ -3031,8 +3143,8 @@ function VRA:EnsureAlertFrame()
     f.matrixBtn = matrixBtn
 
     local muteBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    muteBtn:SetSize(84, 22)
-    muteBtn:SetPoint("LEFT", matrixBtn, "RIGHT", 6, 0)
+    muteBtn:SetSize(96, 22)
+    muteBtn:SetPoint("LEFT", matrixBtn, "RIGHT", 8, 0)
     muteBtn:SetText("Mute...")
     muteBtn:SetScript("OnClick", function(self)
         local cur = VRA.currentVendor
@@ -3427,9 +3539,10 @@ RenderTopActiveAlert = function(playSound)
     end
     f.listTxt:SetText(table.concat(lines, "\n"))
     local textH = (f.listTxt.GetStringHeight and f.listTxt:GetStringHeight()) or (#lines * 14)
-    f.listChild:SetHeight(math.max(96, math.ceil(textH) + 10))
-    if f.scroll and f.scroll.UpdateScrollChildRect then
-        pcall(f.scroll.UpdateScrollChildRect, f.scroll)
+    f.listChild:SetHeight(math.max(120, math.ceil(textH) + 12))
+    if f.scroll then
+        if f.scroll.SetVerticalScroll then pcall(f.scroll.SetVerticalScroll, f.scroll, 0) end
+        if f.scroll.UpdateScrollChildRect then pcall(f.scroll.UpdateScrollChildRect, f.scroll) end
     end
 
     if playSound then

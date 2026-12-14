@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.61.19.05 (2026-12-14 — Hotfix: ERR-080 Fix Horde Aza'bek Showing Alliance Reputation Faction & VendorRecipeAlert Button Overlap)
+
+- **Hotfix `ERR-080` — Strict Faction-Scoped Reputation Resolution on Merchant's Favor & Mirror Vendors (`VendorRecipeAlert.lua`):**
+  - Stamped explicit `repFaction = "Durotar Supply and Logistics"` on all 7 Horde Merchant's Favor vendors (including `Aza'bek` `248198`, The Barrens `49.6, 29.4`) and `repFaction = "Azeroth Commerce Authority"` on all 7 Alliance Merchant's Favor vendors, and always stamped `copy.repFaction` in `BuildFactionFavorRecipes`.
+  - Built faction-scoped static metadata lookup tables (`VRA.RECIPE_META_BY_FACTION_ITEM_ID`, `VRA.RECIPE_META_BY_FACTION_KEY`) plus `ResolveEffectivePlayerSide` and `NormalizeFactionRepForSide` inside `VRA:ResolveRecipeReputationRequirement` so Horde vendors/characters can NEVER inherit Alliance's `Azeroth Commerce Authority` (nor Alliance inherit `Durotar Supply and Logistics`) even when live `MERCHANT_SHOW` sightings fall back to shared catalog IDs.
+- **Hotfix `ERR-080` — Zero-Overlap Clipped `WOWEngineVendorRecipeAlertFrame` Layout (`VendorRecipeAlert.lua`):**
+  - Expanded the Unlearned Recipes alert popup to **`512x222`**, wrapped the scrollable recipe list inside a dual-themed, strictly clipped `listBox` + `scroll` container (`SetClipsChildren(true)`) terminating `10px` strictly above the bottom button bar (`Pin Vendor`, `Recipe Matrix`, `Mute...`), reset vertical scroll to top when switching alerts, and shortened reputation badges (`[<icon> <Faction> - <Standing> (have <Current>)]`, native Blizzard ReadyCheck check/X textures, zero tofu boxes) — verified `overlaps=0, overflows=0`.
+
 ## 1.61.19.04 (2026-12-14 — P0 Hotfix: ERR-079 Fix Master Profession Completionism Matrix 0/0 Rollup Crash & UnknownRealm Header)
 
 - **P0 Hotfix `ERR-079` — Fixed `BuildMasterCatalogByProfession` Nil-Call Crash & Matrix Filter Crashes (`ProfessionMatrices.lua`):**
