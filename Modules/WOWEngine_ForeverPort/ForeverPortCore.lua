@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.2"
+FP.VERSION = "1.0.2.01"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"

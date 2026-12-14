@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.61.17 (2026-12-14 — Full Feature Release: ForeverBarker v1.1.0 Lockpicking & Multi-Facet Filters + ForeverPort v1.0.2.01 ERR-071 Layout Fix)
+
+- **Upgraded Embedded `WOWEngine_ForeverBarker` to `ForeverBarker v1.1.0` (`Modules/WOWEngine_ForeverBarker/`):**
+  - **First-Class Lockpicking (`1-300` Live Skill + Lockbox Tiers + Dungeon Doors):** Passively reads Rogue Lockpicking skill, broadcasts `lpSkill`, `lockpickDoors`, and `boxesPicked`, adds `Lockpicking` service pill + Lockbox Skill Tier Sub-Filter (`Any | 70+ | 125+ | 175+ | 225+ | 250+ | 300`), and adds **1-Click `Match My Bags`** (`/fb bags`, zero loot lag!) to scan locked lockboxes/chests and pre-fill whisper requests with exact box name & skill requirement.
+  - **Stackable Multi-Facet Buyer Filters & Analytics:** 10 Service Categories (`All | Enchants | Lockpicking | Cooldowns | Alchemy | Smithing | Tailoring | LW | Eng | Cooking`), composable toggles (`My City Only`, `Free/Tips`, `4+ Stars`, `Auto-Accept`), clickable ASC/DESC sortable headers (`[^]`/`[v]`), canonical single-name dedupe + `Show Full / 2nd Name` (`/fb fullname`), Local Private Ignore manager, and **`Top Lockpickers`** Top-100 analytics tab.
+- **Upgraded Embedded `WOWEngine_ForeverPort` to `ForeverPort v1.0.2.01` (`ERR-071`, `Modules/WOWEngine_ForeverPort/`):**
+  - Fixed `ERR-071` widget overlap in `Host & Settings` (expanded `ForeverPortMainFrame` `498px` -> `548px` with clean `TOPLEFT` anchoring for Local Private Ignore controls).
+  - Verified mathematically via 2D bounding-box audit across all ForeverPort & ForeverBarker panels (`0` overlapping widgets / `0` overflows) and **21/21 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.17`**, **`ForeverBarker v1.1.0`**, **`ForeverPort v1.0.2.01`**, **`Snuggies v1.0.15.02`**, and **`ForeverWaves v1.0.4`**.
+
 ## 1.61.16 (2026-12-14 — Full Feature Release: ForeverPort v1.0.2 AFK-Free Hosting, Live AFK Tracking & Wild Goodwill Stats)
 
 - **Upgraded Embedded `WOWEngine_ForeverPort` to `ForeverPort v1.0.2` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`, `ForeverPortStatsUI.lua`)**:

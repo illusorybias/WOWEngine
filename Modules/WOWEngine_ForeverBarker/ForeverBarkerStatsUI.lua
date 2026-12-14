@@ -59,7 +59,7 @@ local function CreateThemedFrame(frameType, name, parent)
 end
 
 FB.statsState = {
-    tab = "overview",    -- "overview" | "crafters" | "customers" | "rated" | "gold" | "graphs"
+    tab = "overview",    -- "overview" | "crafters" | "lockpickers" | "customers" | "rated" | "gold" | "graphs"
     goldSub = "earners", -- "earners" | "spenders"
     graphSub = "prof",   -- "prof" | "city" | "recipe"
     scrollOffset = 0,
@@ -75,6 +75,20 @@ local function PopulateTable(tab, goldSub)
                 local e = AcquireEntry(scratchCount)
                 e.name = name; e.score = tonumber(r.n) or 0; e.classFile = r.c or "MAGE"
                 e.starSum = tonumber(r.s) or 0; e.starCount = tonumber(r.k) or 0; e.gold = 0
+                sortedScratch[scratchCount] = e
+            end
+        end
+    elseif tab == "lockpickers" then
+        for name, r in pairs(lb.topLockpickers) do
+            if type(r) == "table" and (tonumber(r.n) or 0) > 0 then
+                scratchCount = scratchCount + 1
+                local e = AcquireEntry(scratchCount)
+                e.name = name
+                e.score = tonumber(r.n) or 0
+                e.lpSkill = tonumber(r.lp) or 0
+                e.gold = tonumber(r.g) or 0
+                e.classFile = r.c or "ROGUE"
+                e.starSum = 0; e.starCount = 0
                 sortedScratch[scratchCount] = e
             end
         end
@@ -127,8 +141,10 @@ local function PopulateGraphs(graphSub)
             if graphSub == "prof" and FB.Data and FB.Data.GetProfessionByKey then
                 local pd = FB.Data:GetProfessionByKey(k)
                 e.name = pd and pd.name or tostring(k)
+                e.rawKey = k
             else
                 e.name = tostring(k)
+                e.rawKey = k
             end
             e.score = num
             sortedScratch[scratchCount] = e
@@ -160,8 +176,14 @@ function FB:RefreshStatsUI()
         f.ovCards[4].val:SetText(self:FormatCopper(p.goldSpentCopper or 0))
         f.ovCards[5].val:SetText(crRate)
         f.ovCards[6].val:SetText(cuRate)
-        local _, bookCnt = self:GetMyProfMaskAndBookCount()
-        f.ovSummary:SetText(str_format("Scanned Recipes: |cfff5a623%d|r   |   Storage Engine: |cff4cff88Bounded Top-100 (~45 KB hard cap, zero raw logs)|r", bookCnt))
+        local _, bookCnt, lpSkill = self:GetMyProfMaskAndBookCount()
+        f.ovSummary:SetText(str_format(
+            "Lockpicking: |cfffff468%d boxes picked|r | Tips: %s | Skill: |cfffff468%d/300|r\nScanned Recipes: |cfff5a623%d|r  |  Storage Engine: |cff4cff88Bounded Top-100 (<= 55 KB hard cap, zero raw logs)|r",
+            math_floor(tonumber(p.boxesPicked) or 0),
+            self:FormatCopper(p.lockpickGoldCopper or 0),
+            math_floor(tonumber(lpSkill) or 0),
+            bookCnt
+        ))
         return
     end
 
@@ -179,7 +201,11 @@ function FB:RefreshStatsUI()
                 bar.label:SetText(str_format("%d. %s", i, tostring(e.name)))
                 bar.fill:SetWidth(math_max(6, math_floor((e.score / maxVal) * BAR_MAX_W)))
                 if st.graphSub == "prof" then
-                    bar.fill:SetColorTexture(0.75, 0.52, 0.99, 0.90)
+                    if e.rawKey == "LOCKPICKING" then
+                        bar.fill:SetColorTexture(1.00, 0.96, 0.41, 0.92)
+                    else
+                        bar.fill:SetColorTexture(0.75, 0.52, 0.99, 0.90)
+                    end
                 elseif st.graphSub == "city" then
                     bar.fill:SetColorTexture(0.00, 0.68, 1.00, 0.90)
                 else
@@ -207,8 +233,16 @@ function FB:RefreshStatsUI()
     if st.scrollOffset < 0 then st.scrollOffset = 0 end
     local off = st.scrollOffset
 
-    f.col3Hdr:SetText(st.tab == "gold" and "|cfff5a623Orders|r" or "|cfff5a623Crafts|r")
-    f.col4Hdr:SetText(st.tab == "gold" and "|cfff5a623Verified Gold|r" or "|cfff5a623Rating|r")
+    if st.tab == "gold" then
+        f.col3Hdr:SetText("|cfff5a623Orders|r")
+        f.col4Hdr:SetText("|cfff5a623Verified Gold|r")
+    elseif st.tab == "lockpickers" then
+        f.col3Hdr:SetText("|cfff5a623Boxes Picked & Skill|r")
+        f.col4Hdr:SetText("|cfff5a623Lockpick Tips|r")
+    else
+        f.col3Hdr:SetText("|cfff5a623Crafts|r")
+        f.col4Hdr:SetText("|cfff5a623Rating|r")
+    end
 
     for i = 1, POOL_ROWS do
         local row = f.tblRows[i]
@@ -219,6 +253,10 @@ function FB:RefreshStatsUI()
             row.name:SetText("|cff" .. (CLASS_HEX[e.classFile] or "ffffff") .. tostring(e.name) .. "|r")
             if st.tab == "gold" then
                 row.col3:SetText(tostring(e.rides or 0) .. " crafts")
+                row.col4:SetText(self:FormatCopper(e.gold or 0))
+            elseif st.tab == "lockpickers" then
+                local skTxt = (e.lpSkill and e.lpSkill > 0) and str_format(" |cff8aa2bc(Lock %d)|r", e.lpSkill) or ""
+                row.col3:SetText("|cfffff468" .. tostring(e.score) .. " boxes|r" .. skTxt)
                 row.col4:SetText(self:FormatCopper(e.gold or 0))
             elseif st.tab == "rated" then
                 row.col3:SetText(tostring(e.starCount or 0) .. " reviews")
@@ -265,19 +303,20 @@ function FB:EnsureStatsFrame()
     closeBtn:SetScript("OnClick", function() f:Hide() end)
 
     local tabs = {
-        { id = "overview",  lbl = "Overview",      w = 88 },
-        { id = "crafters",  lbl = "Top Crafters",  w = 102 },
-        { id = "customers", lbl = "Top Customers", w = 108 },
-        { id = "rated",     lbl = "Top Rated",     w = 96 },
-        { id = "gold",      lbl = "Gold Leaders",  w = 100 },
-        { id = "graphs",    lbl = "Bar Graphs",    w = 96 },
+        { id = "overview",    lbl = "Overview",    w = 76 },
+        { id = "crafters",    lbl = "Crafters",    w = 78 },
+        { id = "lockpickers", lbl = "Lockpickers", w = 96 },
+        { id = "customers",   lbl = "Customers",   w = 88 },
+        { id = "rated",       lbl = "Top Rated",   w = 84 },
+        { id = "gold",        lbl = "Gold",        w = 72 },
+        { id = "graphs",      lbl = "Bar Graphs",  w = 90 },
     }
     local tx = 14
     for _, t in ipairs(tabs) do
         local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         b:SetSize(t.w, 22); b:SetPoint("TOPLEFT", tx, -42); b:SetText(t.lbl)
         b:SetScript("OnClick", function() FB.statsState.tab = t.id; FB.statsState.scrollOffset = 0; FB:RefreshStatsUI() end)
-        tx = tx + t.w + 6
+        tx = tx + t.w + 4
     end
 
     f.sub1 = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")

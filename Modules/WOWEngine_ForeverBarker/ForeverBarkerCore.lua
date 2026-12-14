@@ -38,7 +38,7 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.0.0"
+FB.VERSION = "1.1.0"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
@@ -97,17 +97,36 @@ local function SplitPipe(msg)
     return splitBuf, count
 end
 
-function FB:NormalizeName(name)
-    if type(name) ~= "string" or name == "" then return "" end
-    local trimmed = str_gsub(name, "^%s+", "")
+function FB:ParseNameParts(rawName)
+    if type(rawName) ~= "string" or rawName == "" then
+        return "", "", "", "", ""
+    end
+    local trimmed = str_gsub(rawName, "^%s+", "")
     trimmed = str_gsub(trimmed, "%s+$", "")
-    -- ERR-067: Strip realm suffix separated by '-' OR whitespace (e.g. "Illusorybias-Lockherbmine" / "Illusorybias Lockherbmine")
-    local short = str_match(trimmed, "^([^%-%s]+)") or trimmed
-    return short
+    local base, second
+    if str_find(trimmed, "-", 1, true) then
+        base, second = str_match(trimmed, "^([^%-]+)%-(.+)$")
+    elseif str_find(trimmed, "%s") then
+        base, second = str_match(trimmed, "^([^%s]+)%s+(.+)$")
+    else
+        base, second = trimmed, ""
+    end
+    base = str_gsub(tostring(base or trimmed), "%s+$", "")
+    second = str_gsub(tostring(second or ""), "^%s+", "")
+    second = str_gsub(second, "%s+$", "")
+    local full = (second ~= "") and (base .. " " .. second) or base
+    local wire = (second ~= "") and (base .. "-" .. second) or base
+    return base, second, full, str_lower(base), wire
+end
+
+function FB:NormalizeName(name)
+    local base = self:ParseNameParts(name)
+    return base
 end
 
 function FB:NormalizeKey(name)
-    return str_lower(self:NormalizeName(name))
+    local _, _, _, canonKey = self:ParseNameParts(name)
+    return canonKey
 end
 
 function FB:IsSelfName(name)
@@ -117,6 +136,36 @@ end
 
 function FB:GetPlayerName()
     return self:NormalizeName((UnitName and UnitName("player")) or "Crafter")
+end
+
+function FB:GetSelfNameParts()
+    local base = self:GetPlayerName()
+    local sec = ""
+    if type(self._selfSecondName) == "string" and self._selfSecondName ~= "" then
+        sec = self._selfSecondName
+    elseif UnitFullName then
+        local ok, n, r = pcall(UnitFullName, "player")
+        if ok and type(r) == "string" and r ~= "" then
+            sec = r
+            if type(n) == "string" and n ~= "" then base = n end
+        end
+    end
+    local full = (sec ~= "") and (base .. " " .. sec) or base
+    return base, sec, full
+end
+
+function FB:GetDisplayName(entry)
+    if type(entry) ~= "table" then
+        return self:NormalizeName(tostring(entry or ""))
+    end
+    local base = entry.baseName or entry.name or ""
+    if self:GetSettings().showSecondName == true then
+        local sec = entry.secondName or ""
+        if sec ~= "" and (entry.isSelf or entry.allowSecondName) then
+            return base .. " " .. sec
+        end
+    end
+    return base
 end
 
 function FB:GetPlayerClassFile()
@@ -246,6 +295,12 @@ function FB:GetDB()
     if s.allowNewBuyers == nil then s.allowNewBuyers = true end
     if s.showGroupFinderTab == nil then s.showGroupFinderTab = true end
     if s.showBarkerBeacon == nil then s.showBarkerBeacon = true end
+    if s.showSecondName == nil then s.showSecondName = false end
+    if s.lockpickDoors == nil then s.lockpickDoors = false end
+    if s.sortKey ~= "CRAFTER" and s.sortKey ~= "PROF" and s.sortKey ~= "CITY" and s.sortKey ~= "FEE" and s.sortKey ~= "RATING" then
+        s.sortKey = "RATING"
+    end
+    if s.sortAsc == nil then s.sortAsc = false end
     if type(s.beaconPos) ~= "table" then
         s.beaconPos = { point = "TOP", x = 0, y = -142 }
     else
@@ -264,6 +319,8 @@ function FB:GetDB()
     local p = EnsureTable(root, "personal")
     p.craftsCompleted = tonumber(p.craftsCompleted) or 0
     p.ordersPlaced = tonumber(p.ordersPlaced) or 0
+    p.boxesPicked = tonumber(p.boxesPicked) or 0
+    p.lockpickGoldCopper = tonumber(p.lockpickGoldCopper) or 0
     p.goldEarnedCopper = tonumber(p.goldEarnedCopper) or 0
     p.goldSpentCopper = tonumber(p.goldSpentCopper) or 0
     p.starSumCrafter = tonumber(p.starSumCrafter) or 0
@@ -282,6 +339,7 @@ function FB:GetDB()
     EnsureTable(lb, "topRatedCrafters")
     EnsureTable(lb, "topEarners")
     EnsureTable(lb, "topSpenders")
+    EnsureTable(lb, "topLockpickers")
 
     return root
 end
@@ -327,6 +385,10 @@ function FB:RecordCompletedCraftStats(isCrafterSide, crafterName, crafterClass, 
     if isCrafterSide then
         p.craftsCompleted = (p.craftsCompleted or 0) + 1
         p.goldEarnedCopper = (p.goldEarnedCopper or 0) + g
+        if profKey == "LOCKPICKING" then
+            p.boxesPicked = (p.boxesPicked or 0) + 1
+            p.lockpickGoldCopper = (p.lockpickGoldCopper or 0) + g
+        end
     else
         p.ordersPlaced = (p.ordersPlaced or 0) + 1
         p.goldSpentCopper = (p.goldSpentCopper or 0) + g
@@ -358,6 +420,15 @@ function FB:RecordCompletedCraftStats(isCrafterSide, crafterName, crafterClass, 
                 n = ((prevE and tonumber(prevE.n)) or 0) + 1,
                 c = crafterClass or "MAGE",
             }, ScoreGold, self.MAX_LEADERBOARD)
+        end
+        if profKey == "LOCKPICKING" then
+            local prevLP = lb.topLockpickers[cName]
+            self:UpsertCappedMap(lb.topLockpickers, cName, {
+                n = ((prevLP and tonumber(prevLP.n)) or 0) + 1,
+                g = ((prevLP and tonumber(prevLP.g)) or 0) + g,
+                lp = (prevLP and tonumber(prevLP.lp)) or self:GetLockpickingSkill(),
+                c = crafterClass or (prevLP and prevLP.c) or "ROGUE",
+            }, ScoreCount, self.MAX_LEADERBOARD)
         end
     end
 
@@ -523,6 +594,156 @@ function FB:ScanCraftBook()
     return #list
 end
 
+-- ============================================================================
+-- Live Lockpicking Skill (1-300) & On-Demand Bag Lockbox Scanner (Zero Lag!)
+-- ============================================================================
+
+function FB:GetLockpickingSkill()
+    if GetNumSkillLines and GetSkillLineInfo then
+        local okN, num = pcall(GetNumSkillLines)
+        if okN and tonumber(num) and tonumber(num) > 0 then
+            for i = 1, tonumber(num) do
+                local ok, name, isHeader, _, rank = pcall(GetSkillLineInfo, i)
+                if ok and (not isHeader) and type(name) == "string" then
+                    if str_find(str_lower(name), "lockpicking", 1, true) then
+                        local r = math_max(0, math_min(300, math_floor(tonumber(rank) or 0)))
+                        if r > 0 then return r end
+                    end
+                end
+            end
+        end
+    end
+    if IsSpellKnown then
+        local ok, hasLock = pcall(IsSpellKnown, 1804)
+        if ok and hasLock then return 1 end
+    end
+    return 0
+end
+
+local lockScanTip = nil
+local function GetLockScanTooltip()
+    if not lockScanTip then
+        lockScanTip = CreateFrame("GameTooltip", "ForeverBarkerLockScanTip", nil, "GameTooltipTemplate")
+        lockScanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    end
+    return lockScanTip
+end
+
+local function InspectBagSlotLock(bag, slot)
+    local tip = GetLockScanTooltip()
+    tip:ClearLines()
+    if tip.SetBagItem then
+        local ok = pcall(tip.SetBagItem, tip, bag, slot)
+        if not ok then return false, 0 end
+    else
+        return false, 0
+    end
+    local isLocked = false
+    local reqSkill = 0
+    local numLines = tip:NumLines() or 0
+    for i = 2, math_min(numLines, 12) do
+        local fs = _G["ForeverBarkerLockScanTipTextLeft" .. tostring(i)]
+        local txt = fs and fs:GetText()
+        if type(txt) == "string" and txt ~= "" then
+            local low = str_lower(txt)
+            if low == "locked" or str_find(low, "locked", 1, true) then
+                isLocked = true
+            end
+            local req = str_match(low, "lockpicking%s*%((%d+)%)") or str_match(low, "requires lockpicking%s*(%d+)")
+            if req and tonumber(req) then
+                isLocked = true
+                reqSkill = math_max(reqSkill, math_floor(tonumber(req) or 0))
+            end
+        end
+    end
+    return isLocked, reqSkill
+end
+
+-- Runs strictly on explicit user click ("Match My Bags") -- ZERO BAG_UPDATE loot lag!
+function FB:ScanBagsForLockboxes()
+    local res = { count = 0, maxSkill = 0, topBox = nil, items = {} }
+    local seen = {}
+    for bag = 0, 4 do
+        local numSlots = 0
+        if C_Container and C_Container.GetContainerNumSlots then
+            local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
+            if ok and tonumber(n) then numSlots = tonumber(n) end
+        elseif GetContainerNumSlots then
+            local ok, n = pcall(GetContainerNumSlots, bag)
+            if ok and tonumber(n) then numSlots = tonumber(n) end
+        end
+        for slot = 1, numSlots do
+            local link, itemName, qty = nil, nil, 1
+            if C_Container and C_Container.GetContainerItemInfo then
+                local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+                if ok and type(info) == "table" then
+                    link = info.hyperlink
+                    qty = tonumber(info.stackCount) or 1
+                end
+            elseif GetContainerItemLink then
+                local ok, l = pcall(GetContainerItemLink, bag, slot)
+                if ok then link = l end
+                if GetContainerItemInfo then
+                    local ok2, _, cnt = pcall(GetContainerItemInfo, bag, slot)
+                    if ok2 and tonumber(cnt) then qty = tonumber(cnt) end
+                end
+            end
+            if type(link) == "string" and link ~= "" then
+                itemName = str_match(link, "%[(.-)%]") or ""
+                if itemName ~= "" then
+                    local knownSkill, canonicalName = Data and Data:MatchLockboxByName(itemName)
+                    local low = str_lower(itemName)
+                    local looksLockable = (knownSkill ~= nil)
+                        or str_find(low, "lockbox", 1, true)
+                        or str_find(low, "locked chest", 1, true)
+                        or str_find(low, "junkbox", 1, true)
+                    if looksLockable then
+                        local isLocked, tipSkill = InspectBagSlotLock(bag, slot)
+                        if isLocked or knownSkill ~= nil then
+                            -- Skip already-unlocked boxes if tooltip doesn't say Locked (only count locked boxes!)
+                            if isLocked then
+                                local req = math_max(tonumber(knownSkill) or 0, tonumber(tipSkill) or 0)
+                                local label = canonicalName or itemName
+                                res.count = res.count + qty
+                                if req >= res.maxSkill then
+                                    res.maxSkill = req
+                                    res.topBox = label
+                                end
+                                local k = str_lower(label)
+                                if seen[k] then
+                                    seen[k].qty = seen[k].qty + qty
+                                else
+                                    local rec = { name = label, skill = req, qty = qty }
+                                    seen[k] = rec
+                                    tbl_insert(res.items, rec)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return res
+end
+
+function FB:UpdateLockpickerEntry(name, classFile, boxesPicked, lpSkill)
+    local clean = self:NormalizeName(name)
+    local n = math_max(0, math_floor(tonumber(boxesPicked) or 0))
+    if clean == "" or n <= 0 then return end
+    local lb = self:GetDB().leaderboards
+    local cur = lb.topLockpickers[clean]
+    if type(cur) == "table" and (tonumber(cur.n) or 0) > n then
+        n = tonumber(cur.n) or 0
+    end
+    self:UpsertCappedMap(lb.topLockpickers, clean, {
+        n = n,
+        g = (cur and tonumber(cur.g)) or 0,
+        lp = math_max(tonumber(lpSkill) or 0, (cur and tonumber(cur.lp)) or 0),
+        c = (type(classFile) == "string" and classFile ~= "") and classFile or (cur and cur.c) or "ROGUE",
+    }, ScoreCount, self.MAX_LEADERBOARD)
+end
+
 function FB:GetMyProfMaskAndBookCount()
     local books = self:GetDB().myBooks
     local mask = 0
@@ -537,14 +758,12 @@ function FB:GetMyProfMaskAndBookCount()
             end
         end
     end
-    -- Detect Rogue Lockpicking automatically via IsSpellKnown(1804)
-    if IsSpellKnown then
-        local ok, hasLock = pcall(IsSpellKnown, 1804)
-        if ok and hasLock and (math_floor(mask / 128) % 2 == 0) then
-            mask = mask + 128
-        end
+    -- Detect Rogue Lockpicking automatically via live 1-300 skill or IsSpellKnown(1804)
+    local lpSkill = self:GetLockpickingSkill()
+    if lpSkill > 0 and (math_floor(mask / 128) % 2 == 0) then
+        mask = mask + 128
     end
-    return mask, total
+    return mask, total, lpSkill
 end
 
 -- Live verified WoW: Forever 1.60.1 Cooldown Readiness Bitmask (GetSpellCooldown + GetItemCooldown)
@@ -712,15 +931,19 @@ function FB:SendBarkerBeacon()
     if InCombatLockdown and InCombatLockdown() then return false end
     local db = self:GetDB()
     local s, p = db.settings, db.personal
-    local profMask, bookCount = self:GetMyProfMaskAndBookCount()
+    local profMask, bookCount, lpSkill = self:GetMyProfMaskAndBookCount()
     local cdMask = self:GetReadyCooldownsMask()
     local mapID, x100, y100, city, subLabel = self:GetPlayerLocation()
     local cleanSub = str_gsub(tostring(subLabel or city), "|", "-")
     if #cleanSub > 34 then cleanSub = str_sub(cleanSub, 1, 34) end
+    local allowSec = s.showSecondName and "1" or "0"
+    local lpDoors = (lpSkill > 0 and s.lockpickDoors == true) and "1" or "0"
+    local boxesPicked = math_floor(tonumber(p.boxesPicked) or 0)
+    local selfBase, selfSec, selfFull = self:GetSelfNameParts()
 
-    -- Compact <= 254B Presence Beacon
+    -- Compact <= 254B Presence Beacon (backwards-compatible fields 16..19: allowSec, lpSkill, lpDoors, boxesPicked)
     local payload = str_format(
-        "B|%d|%d|%d|%s|%d|%d|%s|%d|%s|%s|%d|%d|%d|%s",
+        "B|%d|%d|%d|%s|%d|%d|%s|%d|%s|%s|%d|%d|%d|%s|%s|%d|%s|%d",
         mapID, x100, y100, cleanSub, profMask, cdMask,
         tostring(s.feeMode or "TIPS"),
         math_floor(tonumber(s.feeCopper) or 0),
@@ -729,11 +952,21 @@ function FB:SendBarkerBeacon()
         math_floor(tonumber(p.starSumCrafter) or 0),
         math_floor(tonumber(p.starCountCrafter) or 0),
         bookCount,
-        self:GetPlayerClassFile()
+        self:GetPlayerClassFile(),
+        allowSec,
+        lpSkill,
+        lpDoors,
+        boxesPicked
     )
-    local me = self:GetPlayerName()
-    self.liveSellers[str_lower(me)] = {
-        name = me,
+    if boxesPicked > 0 then
+        self:UpdateLockpickerEntry(selfBase, self:GetPlayerClassFile(), boxesPicked, lpSkill)
+    end
+    self.liveSellers[str_lower(selfBase)] = {
+        name = selfBase,
+        baseName = selfBase,
+        secondName = selfSec,
+        fullName = selfFull,
+        allowSecondName = (s.showSecondName == true),
         mapID = mapID,
         x100 = x100,
         y100 = y100,
@@ -741,6 +974,9 @@ function FB:SendBarkerBeacon()
         subLabel = cleanSub,
         profMask = profMask,
         cdMask = cdMask,
+        lockpickSkill = lpSkill,
+        lockpickDoors = (lpDoors == "1"),
+        boxesPicked = boxesPicked,
         feeMode = s.feeMode or "TIPS",
         feeCopper = math_floor(tonumber(s.feeCopper) or 0),
         matsMode = s.matsMode or "YOUR_MATS",
@@ -976,13 +1212,14 @@ function FB:RequestCraft(seller, recipeName, profKey)
     }
 
     local qMsg = str_format(
-        "Q|%s|%s|%s|%s|%d|%d",
+        "Q|%s|%s|%s|%s|%d|%d|%s",
         nonce,
         str_gsub(recLabel, "|", ""),
         self:GetPlayerClassFile(),
         self:GetPlayerRaceName(),
         math_floor(tonumber(p.starSumCustomer) or 0),
-        math_floor(tonumber(p.starCountCustomer) or 0)
+        math_floor(tonumber(p.starCountCustomer) or 0),
+        tostring(profKey or "ENCHANTING")
     )
     self:SendWire(qMsg, "WHISPER", crafter)
     if SendChatMessage then
@@ -1078,7 +1315,7 @@ function FB:HandlePartyInviteRequest(inviterRaw)
         crafterClass = self:GetPlayerClassFile(),
         customerName = inviter,
         customerClass = hs.classFile or "WARRIOR",
-        profKey = "ENCHANTING",
+        profKey = (type(hs.profKey) == "string" and hs.profKey ~= "") and hs.profKey or "ENCHANTING",
         city = city,
         recipeName = hs.recipeName or "Craft Service",
         feeMode = s.feeMode or "TIPS",
@@ -1110,13 +1347,36 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
     local op = parts[1]
 
     if op == "B" then
-        if self:IsSelfName(senderShort) then return end
-        if self:IsPrivatelyIgnored(senderShort) then return end
+        local baseN, secN, fullN, canonK = self:ParseNameParts(sender)
+        if self:IsSelfName(baseN) then
+            if secN ~= "" then
+                self._selfSecondName = secN
+                local selfRec = self.liveSellers[canonK]
+                if selfRec then
+                    selfRec.secondName = secN
+                    selfRec.fullName = fullN
+                    self:NotifyUI("SELLERS_UPDATED")
+                end
+            end
+            return
+        end
+        if self:IsPrivatelyIgnored(baseN) then return end
         local subLabel = parts[5] or "City"
         local cityOnly = str_match(subLabel, "^([^%-]+)") or subLabel
         cityOnly = str_gsub(cityOnly, "%s+$", "")
-        self.liveSellers[str_lower(senderShort)] = {
-            name = senderShort,
+        local classFile = (type(parts[15]) == "string" and parts[15] ~= "") and parts[15] or "MAGE"
+        local lpSkill = math_max(0, math_min(300, math_floor(tonumber(parts[17]) or 0)))
+        local lpDoors = (parts[18] == "1")
+        local boxesPicked = math_max(0, math_floor(tonumber(parts[19]) or 0))
+        if boxesPicked > 0 then
+            self:UpdateLockpickerEntry(baseN, classFile, boxesPicked, lpSkill)
+        end
+        self.liveSellers[canonK] = {
+            name = baseN,
+            baseName = baseN,
+            secondName = secN,
+            fullName = fullN,
+            allowSecondName = (parts[16] == "1"),
             mapID = math_floor(tonumber(parts[2]) or 0),
             x100 = math_floor(tonumber(parts[3]) or 0),
             y100 = math_floor(tonumber(parts[4]) or 0),
@@ -1124,6 +1384,9 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
             subLabel = subLabel,
             profMask = math_floor(tonumber(parts[6]) or 0),
             cdMask = math_floor(tonumber(parts[7]) or 0),
+            lockpickSkill = lpSkill,
+            lockpickDoors = lpDoors,
+            boxesPicked = boxesPicked,
             feeMode = (parts[8] == "FLAT") and "FLAT" or "TIPS",
             feeCopper = math_max(0, math_floor(tonumber(parts[9]) or 0)),
             matsMode = (parts[10] == "MY_MATS") and "MY_MATS" or "YOUR_MATS",
@@ -1131,7 +1394,7 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
             starSum = math_max(0, math_floor(tonumber(parts[12]) or 0)),
             starCount = math_max(0, math_floor(tonumber(parts[13]) or 0)),
             bookCount = math_max(0, math_floor(tonumber(parts[14]) or 0)),
-            classFile = (type(parts[15]) == "string" and parts[15] ~= "") and parts[15] or "MAGE",
+            classFile = classFile,
             isSelf = false,
             lastSeen = GetTime(),
         }
@@ -1192,6 +1455,7 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
             raceName = parts[5] or "Unknown",
             starSum = tonumber(parts[6]) or 0,
             starCount = tonumber(parts[7]) or 0,
+            profKey = parts[8] or "ENCHANTING",
             ts = GetTime(),
         }
     elseif op == "A" then

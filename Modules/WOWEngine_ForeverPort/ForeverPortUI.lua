@@ -731,8 +731,8 @@ function FP:EnsureMainFrame()
     end
 
     local f = CreateThemedFrame("Frame", "ForeverPortMainFrame", UIParent)
-    f:SetSize(672, 498)
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    f:SetSize(672, 548)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
@@ -846,7 +846,7 @@ function FP:EnsureMainFrame()
         { id = "FRIEND", label = "Friend",  w = 48 },
         { id = "STAR4",  label = "4+ Stars", w = 54 },
     }
-    local fx = 212
+    local fx = 220
     for _, flt in ipairs(filters) do
         local b = CreateFrame("Button", nil, netPanel, "UIPanelButtonTemplate")
         b:SetSize(flt.w, 20)
@@ -894,8 +894,8 @@ function FP:EnsureMainFrame()
     f.netRows = {}
     for i = 1, ROW_COUNT do
         local row = CreateFrame("Frame", nil, netPanel)
-        row:SetSize(628, 24)
-        row:SetPoint("TOPLEFT", 10, -52 - (i - 1) * 25)
+        row:SetSize(628, 26)
+        row:SetPoint("TOPLEFT", 10, -54 - (i - 1) * 29)
 
         local bg = row:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(row)
@@ -1012,7 +1012,7 @@ function FP:EnsureMainFrame()
     f.hostControls = c
 
     local hostToggleBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    hostToggleBtn:SetSize(160, 26)
+    hostToggleBtn:SetSize(156, 26)
     hostToggleBtn:SetPoint("TOPLEFT", 12, -12)
     hostToggleBtn:SetScript("OnClick", function()
         FP:ToggleHosting()
@@ -1021,8 +1021,8 @@ function FP:EnsureMainFrame()
     c.hostToggleBtn = hostToggleBtn
 
     local portalToggleBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    portalToggleBtn:SetSize(154, 26)
-    portalToggleBtn:SetPoint("LEFT", hostToggleBtn, "RIGHT", 6, 0)
+    portalToggleBtn:SetSize(150, 26)
+    portalToggleBtn:SetPoint("LEFT", hostToggleBtn, "RIGHT", 10, 0)
     portalToggleBtn:SetText("|cffc084fcSell City Portals|r")
     portalToggleBtn:SetScript("OnClick", function()
         FP:TogglePortalSelling()
@@ -1031,8 +1031,8 @@ function FP:EnsureMainFrame()
     c.portalToggleBtn = portalToggleBtn
 
     local roleArcane = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    roleArcane:SetSize(134, 24)
-    roleArcane:SetPoint("LEFT", portalToggleBtn, "RIGHT", 8, 0)
+    roleArcane:SetSize(132, 24)
+    roleArcane:SetPoint("LEFT", portalToggleBtn, "RIGHT", 10, 0)
     roleArcane:SetText("Arcane Host (Mage)")
     roleArcane:SetScript("OnClick", function()
         FP:GetSettings().role = "ARCANE"
@@ -1041,8 +1041,8 @@ function FP:EnsureMainFrame()
     end)
 
     local roleFriend = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    roleFriend:SetSize(148, 24)
-    roleFriend:SetPoint("LEFT", roleArcane, "RIGHT", 6, 0)
+    roleFriend:SetSize(146, 24)
+    roleFriend:SetPoint("LEFT", roleArcane, "RIGHT", 10, 0)
     roleFriend:SetText("Friend of Mage (Any)")
     roleFriend:SetScript("OnClick", function()
         FP:GetSettings().role = "FRIEND"
@@ -1057,7 +1057,7 @@ function FP:EnsureMainFrame()
     -- Rate Mode Picker (Strictly In-Game Gold / Silver Only)
     local rateFree = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
     rateFree:SetSize(64, 22)
-    rateFree:SetPoint("TOPLEFT", 12, -66)
+    rateFree:SetPoint("TOPLEFT", 12, -68)
     rateFree:SetText("Free")
     rateFree:SetScript("OnClick", function()
         local s = FP:GetSettings()
@@ -1069,7 +1069,7 @@ function FP:EnsureMainFrame()
 
     local rateTip = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
     rateTip:SetSize(102, 22)
-    rateTip:SetPoint("LEFT", rateFree, "RIGHT", 6, 0)
+    rateTip:SetPoint("LEFT", rateFree, "RIGHT", 10, 0)
     rateTip:SetText("Suggested Tip")
     rateTip:SetScript("OnClick", function()
         local s = FP:GetSettings()
@@ -1081,7 +1081,7 @@ function FP:EnsureMainFrame()
 
     local rateFixed = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
     rateFixed:SetSize(84, 22)
-    rateFixed:SetPoint("LEFT", rateTip, "RIGHT", 6, 0)
+    rateFixed:SetPoint("LEFT", rateTip, "RIGHT", 10, 0)
     rateFixed:SetText("Listed Fee")
     rateFixed:SetScript("OnClick", function()
         local s = FP:GetSettings()
@@ -1100,24 +1100,24 @@ function FP:EnsureMainFrame()
     c.goldEdit = goldEdit
 
     local gLbl = hostPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    gLbl:SetPoint("LEFT", goldEdit, "RIGHT", 3, 0)
+    gLbl:SetPoint("LEFT", goldEdit, "RIGHT", 4, 0)
     gLbl:SetText("|cffffd100g|r")
 
     local silverEdit = CreateFrame("EditBox", nil, hostPanel, "InputBoxTemplate")
     silverEdit:SetSize(34, 20)
-    silverEdit:SetPoint("LEFT", gLbl, "RIGHT", 10, 0)
+    silverEdit:SetPoint("LEFT", gLbl, "RIGHT", 12, 0)
     silverEdit:SetNumeric(true)
     silverEdit:SetMaxLetters(2)
     silverEdit:SetAutoFocus(false)
     c.silverEdit = silverEdit
 
     local sLbl = hostPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sLbl:SetPoint("LEFT", silverEdit, "RIGHT", 3, 0)
+    sLbl:SetPoint("LEFT", silverEdit, "RIGHT", 4, 0)
     sLbl:SetText("|cffc7c7cfs|r")
 
     local applyRateBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
     applyRateBtn:SetSize(82, 22)
-    applyRateBtn:SetPoint("LEFT", sLbl, "RIGHT", 10, 0)
+    applyRateBtn:SetPoint("LEFT", sLbl, "RIGHT", 12, 0)
     applyRateBtn:SetText("Apply Rate")
     applyRateBtn:SetScript("OnClick", function()
         local s = FP:GetSettings()
@@ -1141,22 +1141,22 @@ function FP:EnsureMainFrame()
     end)
 
     local rateStatus = hostPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    rateStatus:SetPoint("TOPLEFT", 14, -96)
+    rateStatus:SetPoint("TOPLEFT", 14, -98)
     c.rateStatus = rateStatus
 
-    -- Checkboxes (2 clean non-overlapping columns, >= 60px clearance!)
-    c.cbAutoAccept = CreateCheckbox(hostPanel, 10, -118, "Auto-Accept Verified Inn Requests (Official Inn ONLY, 15s nonce)", function(v)
+    -- Checkboxes (2 clean non-overlapping columns, >= 60px clearance, strict 26px pitch!)
+    c.cbAutoAccept = CreateCheckbox(hostPanel, 10, -120, "Auto-Accept Verified Inn Requests (Official Inn ONLY, 15s nonce)", function(v)
         FP:GetSettings().autoAcceptInInn = v
         if FP.hostingActive then FP:SendHostBeacon() end
     end)
-    c.cbAutoHost = CreateCheckbox(hostPanel, 10, -142, "Auto-Enable Hosting When Entering an Official Inn", function(v)
+    c.cbAutoHost = CreateCheckbox(hostPanel, 10, -146, "Auto-Enable Hosting When Entering an Official Inn", function(v)
         FP:GetSettings().autoHostInInn = v
         if v then FP:UpdateCurrentInn(false) end
     end)
-    c.cbAllowNew = CreateCheckbox(hostPanel, 10, -166, "Allow New Riders (0 Stars) When Min-Star Filter Is Active", function(v)
+    c.cbAllowNew = CreateCheckbox(hostPanel, 10, -172, "Allow New Riders (0 Stars) When Min-Star Filter Is Active", function(v)
         FP:GetSettings().allowNewRiders = v
     end)
-    c.cbLSSN = CreateCheckbox(hostPanel, 10, -190, "LibSharedScrollsNetwork-3.0 Interop", function(v)
+    c.cbLSSN = CreateCheckbox(hostPanel, 10, -198, "LibSharedScrollsNetwork-3.0 Interop", function(v)
         FP:GetSettings().libSharedInterop = v
     end)
     c.cbLSSN:SetScript("OnEnter", function(selfCb)
@@ -1167,22 +1167,22 @@ function FP:EnsureMainFrame()
         GameTooltip:Show()
     end)
     c.cbLSSN:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    c.cbPortalAutoAccept = CreateCheckbox(hostPanel, 360, -190, "Auto-Accept Portal Buyer Invites", function(v)
+    c.cbPortalAutoAccept = CreateCheckbox(hostPanel, 360, -198, "Auto-Accept Portal Buyer Invites", function(v)
         FP:GetSettings().portalAutoAccept = v
         if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
     end)
-    c.cbAutoThank = CreateCheckbox(hostPanel, 10, -214, "Auto-Thank & Leave on Free Rides", function(v)
+    c.cbAutoThank = CreateCheckbox(hostPanel, 10, -224, "Auto-Thank & Leave on Free Rides", function(v)
         FP:GetSettings().autoThankLeave = v
     end)
-    c.cbShowBeacon = CreateCheckbox(hostPanel, 360, -214, "Show On-Screen Host Beacon Pill", function(v)
+    c.cbShowBeacon = CreateCheckbox(hostPanel, 360, -224, "Show On-Screen Host Beacon Pill", function(v)
         FP:GetSettings().showHostBeacon = v
         FP:RefreshHostBeaconPill()
     end)
-    c.cbLFGTab = CreateCheckbox(hostPanel, 10, -238, "Group Finder Side Tab & Embed", function(v)
+    c.cbLFGTab = CreateCheckbox(hostPanel, 10, -250, "Group Finder Side Tab & Embed", function(v)
         FP:GetSettings().showGroupFinderTab = v
         FP:RefreshGroupFinderTab()
     end)
-    c.cbSeparateIcon = CreateCheckbox(hostPanel, 360, -238, "Keep Separate Minimap Icon", function(v)
+    c.cbSeparateIcon = CreateCheckbox(hostPanel, 360, -250, "Keep Separate Minimap Icon", function(v)
         local db = FP:GetDB()
         db.settings.separateMinimapIcon = v
         db.separateMinimapIcon = v
@@ -1190,7 +1190,7 @@ function FP:EnsureMainFrame()
             _G.IllusoryBiasHub:RefreshMinimapButtons()
         end
     end)
-    c.cbShowSecondName = CreateCheckbox(hostPanel, 10, -262, "Show Full / 2nd Name (when allowed)", function(v)
+    c.cbShowSecondName = CreateCheckbox(hostPanel, 10, -276, "Show Full / 2nd Name (when allowed)", function(v)
         FP:GetSettings().showSecondName = v
         if FP.hostingActive then FP:SendHostBeacon() end
         if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
@@ -1205,7 +1205,7 @@ function FP:EnsureMainFrame()
         GameTooltip:Show()
     end)
     c.cbShowSecondName:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    c.cbAfkFreePorts = CreateCheckbox(hostPanel, 360, -262, "AFK While Hosting = Free Ports", function(v)
+    c.cbAfkFreePorts = CreateCheckbox(hostPanel, 360, -276, "AFK While Hosting = Free Ports", function(v)
         FP:GetSettings().afkFreePorts = v
         FP:SyncAfkHostingState(false)
         if FP.hostingActive then FP:SendHostBeacon() end
@@ -1222,10 +1222,10 @@ function FP:EnsureMainFrame()
     end)
     c.cbAfkFreePorts:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
-    -- Min-Star Cycler & Dual Theme Toggle
+    -- Min-Star Cycler & Dual Theme Toggle (strict >= 8px gap below checkboxes)
     local minStarBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
     minStarBtn:SetSize(210, 24)
-    minStarBtn:SetPoint("TOPLEFT", 12, -288)
+    minStarBtn:SetPoint("TOPLEFT", 12, -308)
     minStarBtn:SetScript("OnClick", function()
         local s = FP:GetSettings()
         local cur = tonumber(s.minTravelerRating) or 0
@@ -1253,16 +1253,16 @@ function FP:EnsureMainFrame()
     end)
     c.themeBtn = themeBtn
 
-    -- Local Private Ignore Manager
+    -- Local Private Ignore Manager (strict TOPLEFT anchoring >= 10px below Min-Star/Theme!)
     local ignBox = CreateFrame("EditBox", nil, hostPanel, "InputBoxTemplate")
     ignBox:SetSize(160, 20)
-    ignBox:SetPoint("BOTTOMLEFT", 16, 28)
+    ignBox:SetPoint("TOPLEFT", 16, -342)
     ignBox:SetAutoFocus(false)
     ignBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
     local addIgnBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
     addIgnBtn:SetSize(92, 22)
-    addIgnBtn:SetPoint("LEFT", ignBox, "RIGHT", 8, 0)
+    addIgnBtn:SetPoint("LEFT", ignBox, "RIGHT", 10, 0)
     addIgnBtn:SetText("Add Ignore")
     addIgnBtn:SetScript("OnClick", function()
         FP:AddPrivateIgnore(ignBox:GetText())
@@ -1273,7 +1273,7 @@ function FP:EnsureMainFrame()
 
     local remIgnBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
     remIgnBtn:SetSize(92, 22)
-    remIgnBtn:SetPoint("LEFT", addIgnBtn, "RIGHT", 6, 0)
+    remIgnBtn:SetPoint("LEFT", addIgnBtn, "RIGHT", 10, 0)
     remIgnBtn:SetText("Remove")
     remIgnBtn:SetScript("OnClick", function()
         FP:RemovePrivateIgnore(ignBox:GetText())
@@ -1283,7 +1283,7 @@ function FP:EnsureMainFrame()
     end)
 
     local ignoreStatus = hostPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    ignoreStatus:SetPoint("BOTTOMLEFT", 14, 8)
+    ignoreStatus:SetPoint("TOPLEFT", 14, -372)
     c.ignoreStatus = ignoreStatus
 
     -- ========================================================================

@@ -20,7 +20,7 @@ local math_floor = math.floor
 local tbl_insert, tbl_concat = table.insert, table.concat
 
 local Data = {}
-Data.VERSION = "1.0.0"
+Data.VERSION = "1.1.0"
 
 -- 8 Core Craft & Service Professions (bitmask-encoded for compact <= 254B P2P beacons)
 Data.PROFESSIONS = {
@@ -64,6 +64,53 @@ Data.COOLDOWNS = {
     { bit = 16384,key = "mith_ts",  name = "Transmute: Mithril to Truesilver", prof = "ALCHEMY", kind = "spell", id = 11480,   cdSecs = 3600,  primary = false },
     { bit = 32768,key = "ony_scale",name = "Refined Scale of Onyxia",   prof = "ALCHEMY",        kind = "spell", id = 22430,   cdSecs = 7200,  primary = false },
 }
+
+-- Verified WoW: Forever (1.60.1 / Interface 16001) Lockbox & Locked Chest Skill Tiers
+Data.LOCK_TIERS = { 0, 70, 125, 175, 225, 250, 300 }
+Data.DUNGEON_DOORS_SUMMARY = "SM 175 / BRD 280 / Scholo 280 / Strat 300 / DM 300"
+
+Data.LOCKBOXES = {
+    { match = "ornate bronze lockbox",    name = "Ornate Bronze Lockbox",    skill = 1 },
+    { match = "heavy bronze lockbox",     name = "Heavy Bronze Lockbox",     skill = 70 },
+    { match = "strong iron lockbox",      name = "Strong Iron Lockbox",      skill = 125 },
+    { match = "iron lockbox",             name = "Iron Lockbox",             skill = 125 },
+    { match = "reinforced steel lockbox", name = "Reinforced Steel Lockbox", skill = 175 },
+    { match = "steel lockbox",            name = "Steel Lockbox",            skill = 175 },
+    { match = "mithril lockbox",          name = "Mithril Lockbox",          skill = 175 },
+    { match = "sturdy locked chest",      name = "Sturdy Locked Chest",      skill = 175 },
+    { match = "ironbound locked chest",   name = "Ironbound Locked Chest",   skill = 175 },
+    { match = "thorium lockbox",          name = "Thorium Lockbox",          skill = 225 },
+    { match = "eternium lockbox",         name = "Eternium Lockbox",         skill = 225 },
+    { match = "reinforced locked chest",  name = "Reinforced Locked Chest",  skill = 250 },
+    { match = "battered junkbox",         name = "Battered Junkbox",         skill = 1 },
+    { match = "worn junkbox",             name = "Worn Junkbox",             skill = 75 },
+    { match = "sturdy junkbox",           name = "Sturdy Junkbox",           skill = 175 },
+    { match = "heavy junkbox",            name = "Heavy Junkbox",            skill = 250 },
+}
+
+function Data:MatchLockboxByName(itemName)
+    if type(itemName) ~= "string" or itemName == "" then return nil, nil end
+    local low = str_lower(itemName)
+    for i = 1, #Data.LOCKBOXES do
+        local lb = Data.LOCKBOXES[i]
+        if str_find(low, lb.match, 1, true) then
+            return lb.skill, lb.name
+        end
+    end
+    return nil, nil
+end
+
+function Data:GetTierForSkill(skill)
+    local req = math_floor(tonumber(skill) or 0)
+    if req <= 0 then return 0 end
+    local tiers = Data.LOCK_TIERS
+    for i = #tiers, 1, -1 do
+        if req >= tiers[i] then
+            return tiers[i]
+        end
+    end
+    return 0
+end
 
 -- Major City & Hub Normalization (Horde, Alliance, Neutral + Forever Exclusive Hubs)
 local CITY_HUBS = {
