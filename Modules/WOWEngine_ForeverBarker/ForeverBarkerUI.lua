@@ -1314,79 +1314,185 @@ end
 -- Shared _G.IllusoryBiasLFGSideTabs ordered layout (immune to load order!)
 -- ============================================================================
 
-local function RegisterAndLayoutLFGSideTab(id, order, parent, tab)
+local function SetNativeLFGTabVisualState(tab, active)
+    if not tab then return end
+    if tab.SetBackdropBorderColor then
+        if active then
+            tab:SetBackdropBorderColor(1.00, 0.84, 0.08, 1.00)
+        else
+            tab:SetBackdropBorderColor(0.64, 0.58, 0.46, 1.00)
+        end
+    end
+    if tab.activeBorder then
+        if active then tab.activeBorder:Show() else tab.activeBorder:Hide() end
+    end
+    if tab.activeGlow then
+        if active then tab.activeGlow:Show() else tab.activeGlow:Hide() end
+    end
+end
+
+local function ApplyNativeLFGTabArt(tab, iconPath)
+    tab:SetSize(46, 48)
+    tab:SetFrameStrata("HIGH")
+    tab:SetToplevel(true)
+    if tab.SetBackdrop then
+        pcall(tab.SetBackdrop, tab, {
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile = true, tileSize = 16, edgeSize = 14,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 },
+        })
+        pcall(tab.SetBackdropColor, tab, 0.07, 0.08, 0.10, 0.96)
+        pcall(tab.SetBackdropBorderColor, tab, 0.64, 0.58, 0.46, 1.00)
+    end
+
+    local icon = tab:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(34, 34)
+    icon:SetPoint("CENTER", 0, 0)
+    icon:SetTexture(iconPath)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    tab.iconTex = icon
+
+    local hl = tab:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", 4, -4)
+    hl:SetPoint("BOTTOMRIGHT", -4, 4)
+    hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    hl:SetBlendMode("ADD")
+
+    -- Crisp golden-yellow selected tab border matching Blizzard's selected LFG side tab!
+    local activeBorder = CreateFrame("Frame", nil, tab, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    activeBorder:SetPoint("TOPLEFT", 1, -1)
+    activeBorder:SetPoint("BOTTOMRIGHT", -1, 1)
+    if activeBorder.SetBackdrop then
+        pcall(activeBorder.SetBackdrop, activeBorder, {
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 14,
+        })
+        pcall(activeBorder.SetBackdropBorderColor, activeBorder, 1.00, 0.86, 0.12, 1.00)
+    end
+    activeBorder:Hide()
+    tab.activeBorder = activeBorder
+
+    local glow = tab:CreateTexture(nil, "OVERLAY")
+    glow:SetPoint("TOPLEFT", 3, -3)
+    glow:SetPoint("BOTTOMRIGHT", -3, 3)
+    glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    glow:SetTexCoord(0.18, 0.82, 0.18, 0.82)
+    glow:SetVertexColor(1.00, 0.84, 0.12, 0.92)
+    glow:SetBlendMode("ADD")
+    glow:Hide()
+    tab.activeGlow = glow
+end
+
+local function RegisterAndLayoutLFGSideTab(id, order, parent, tab, hideFn)
     _G.IllusoryBiasLFGSideTabs = _G.IllusoryBiasLFGSideTabs or {}
-    _G.IllusoryBiasLFGSideTabs[id] = { id = id, order = order, parent = parent, tab = tab }
+    _G.IllusoryBiasLFGSideTabs[id] = { id = id, order = order, parent = parent, tab = tab, hideFn = hideFn }
 
-    _G.IllusoryBiasLayoutLFGSideTabs = function(lfgParent)
-        local p = lfgParent or _G.LFGParentFrame
-        if not p or (InCombatLockdown and InCombatLockdown()) then return end
-        local reg = _G.IllusoryBiasLFGSideTabs
-        if type(reg) ~= "table" then return end
+    -- Rev 2: Dynamically clones Blizzard's exact native right-edge LFG side tab size, gap & seamless click switching!
+    if (_G.IllusoryBiasLFGSideTabsRev or 0) <= 2 then
+        _G.IllusoryBiasLFGSideTabsRev = 2
+        _G.IllusoryBiasLayoutLFGSideTabs = function(lfgParent)
+            local p = lfgParent or _G.LFGParentFrame
+            if not p or (InCombatLockdown and InCombatLockdown()) then return end
+            local reg = _G.IllusoryBiasLFGSideTabs
+            if type(reg) ~= "table" then return end
 
-        local ownSet = {}
-        local ordered = {}
-        for _, rec in pairs(reg) do
-            if type(rec) == "table" and rec.tab then
-                ownSet[rec.tab] = true
-                if rec.tab.IsShown and rec.tab:IsShown() then
-                    tbl_insert(ordered, rec)
-                end
-            end
-        end
-        tbl_sort(ordered, function(a, b)
-            if (a.order or 50) ~= (b.order or 50) then
-                return (a.order or 50) < (b.order or 50)
-            end
-            return tostring(a.id or "") < tostring(b.id or "")
-        end)
-
-        local lowest = nil
-        local lowestBottom = nil
-        local pRight = p.GetRight and p:GetRight() or nil
-        local function consider(c)
-            if type(c) ~= "table" or ownSet[c] then return end
-            if not (c.IsShown and c:IsShown()) then return end
-            local b = c.GetBottom and c:GetBottom() or nil
-            local l = c.GetLeft and c:GetLeft() or nil
-            if not b then return end
-            if pRight and l and l < (pRight - 40) then return end
-            if lowestBottom == nil or b < lowestBottom then
-                lowestBottom = b
-                lowest = c
-            end
-        end
-
-        local nativeCandidates = {
-            _G.LFGParentFrameTab1, _G.LFGParentFrameTab2, _G.LFGParentFrameTab3,
-            p.Tab1, p.Tab2, p.Tab3, p.BrowseTab, p.CreateTab,
-            _G.LFGBrowseFrameTab, _G.LFGListingFrameTab,
-        }
-        for i = 1, #nativeCandidates do consider(nativeCandidates[i]) end
-        if p.GetChildren then
-            local kids = { p:GetChildren() }
-            for i = 1, #kids do
-                local k = kids[i]
-                if not ownSet[k] and k.IsShown and k:IsShown() then
-                    local w = k.GetWidth and k:GetWidth() or 999
-                    local h = k.GetHeight and k:GetHeight() or 999
-                    if w >= 24 and w <= 62 and h >= 24 and h <= 64 then
-                        consider(k)
+            local ownSet = {}
+            local ordered = {}
+            for _, rec in pairs(reg) do
+                if type(rec) == "table" and rec.tab then
+                    ownSet[rec.tab] = true
+                    if rec.tab.IsShown and rec.tab:IsShown() then
+                        tbl_insert(ordered, rec)
                     end
                 end
             end
-        end
+            tbl_sort(ordered, function(a, b)
+                if (a.order or 50) ~= (b.order or 50) then
+                    return (a.order or 50) < (b.order or 50)
+                end
+                return tostring(a.id or "") < tostring(b.id or "")
+            end)
 
-        local prevAnchor = lowest
-        for i = 1, #ordered do
-            local t = ordered[i].tab
-            t:ClearAllPoints()
-            if prevAnchor then
-                t:SetPoint("TOPLEFT", prevAnchor, "BOTTOMLEFT", 0, -6)
-            else
-                t:SetPoint("TOPLEFT", p, "TOPRIGHT", -2, -162 - ((i - 1) * 42))
+            local seenNative = {}
+            local nativeList = {}
+            local pRight = p.GetRight and p:GetRight() or nil
+            local function consider(c)
+                if type(c) ~= "table" or ownSet[c] or seenNative[c] then return end
+                if not (c.IsShown and c:IsShown()) then return end
+                local b = c.GetBottom and c:GetBottom() or nil
+                local top = c.GetTop and c:GetTop() or nil
+                local l = c.GetLeft and c:GetLeft() or nil
+                local w = c.GetWidth and c:GetWidth() or 0
+                local h = c.GetHeight and c:GetHeight() or 0
+                if not b or not top then return end
+                if w < 26 or w > 72 or h < 26 or h > 72 then return end
+                if pRight and l and l < (pRight - 44) then return end
+                seenNative[c] = true
+                tbl_insert(nativeList, { frame = c, top = top, bottom = b, w = w, h = h })
             end
-            prevAnchor = t
+
+            local nativeCandidates = {
+                _G.LFGParentFrameTab1, _G.LFGParentFrameTab2, _G.LFGParentFrameTab3, _G.LFGParentFrameTab4,
+                p.Tab1, p.Tab2, p.Tab3, p.Tab4, p.BrowseTab, p.CreateTab,
+                _G.LFGBrowseFrameTab, _G.LFGListingFrameTab,
+            }
+            for i = 1, #nativeCandidates do consider(nativeCandidates[i]) end
+            if p.GetChildren then
+                local kids = { p:GetChildren() }
+                for i = 1, #kids do consider(kids[i]) end
+            end
+
+            tbl_sort(nativeList, function(a, b) return a.top > b.top end)
+
+            for i = 1, #nativeList do
+                local nf = nativeList[i].frame
+                if nf and (not nf._ibLfgClickHooked) and nf.HookScript then
+                    nf._ibLfgClickHooked = true
+                    pcall(nf.HookScript, nf, "OnClick", function()
+                        local all = _G.IllusoryBiasLFGSideTabs
+                        if type(all) ~= "table" then return end
+                        for _, rec in pairs(all) do
+                            if type(rec) == "table" and type(rec.hideFn) == "function" then
+                                pcall(rec.hideFn)
+                            end
+                        end
+                    end)
+                end
+            end
+
+            local lowest = nil
+            local tabW, tabH, gap = 46, 48, 5
+            if #nativeList > 0 then
+                local last = nativeList[#nativeList]
+                lowest = last.frame
+                tabW = math_max(38, math_min(58, math_floor((last.w or 46) + 0.5)))
+                tabH = math_max(38, math_min(58, math_floor((last.h or 48) + 0.5)))
+                if #nativeList >= 2 then
+                    local prev = nativeList[#nativeList - 1]
+                    local measuredGap = math_floor((prev.bottom - last.top) + 0.5)
+                    if measuredGap >= 1 and measuredGap <= 12 then
+                        gap = measuredGap
+                    end
+                end
+            end
+
+            local iconSz = math_max(26, math_floor(math_min(tabW, tabH) * 0.72))
+            local prevAnchor = lowest
+            for i = 1, #ordered do
+                local t = ordered[i].tab
+                t:SetSize(tabW, tabH)
+                if t.iconTex then
+                    t.iconTex:SetSize(iconSz, iconSz)
+                end
+                t:ClearAllPoints()
+                if prevAnchor then
+                    t:SetPoint("TOPLEFT", prevAnchor, "BOTTOMLEFT", 0, -gap)
+                else
+                    t:SetPoint("TOPLEFT", p, "TOPRIGHT", -2, -210 - ((i - 1) * (tabH + gap)))
+                end
+                prevAnchor = t
+            end
         end
     end
 
@@ -1395,12 +1501,14 @@ end
 
 local function PositionBarkerLFGSideTab(parent, tab)
     if not parent or not tab then return end
-    RegisterAndLayoutLFGSideTab("ForeverBarker", 2, parent, tab)
+    RegisterAndLayoutLFGSideTab("ForeverBarker", 2, parent, tab, function()
+        FB:HideLFGEmbedPanel()
+    end)
 end
 
 function FB:HideLFGEmbedPanel()
     if self.lfgEmbedPanel and self.lfgEmbedPanel:IsShown() then self.lfgEmbedPanel:Hide() end
-    if self.lfgSideTab and self.lfgSideTab.activeGlow then self.lfgSideTab.activeGlow:Hide() end
+    SetNativeLFGTabVisualState(self.lfgSideTab, false)
 end
 
 function FB:EnsureLFGEmbedPanel()
@@ -1605,7 +1713,7 @@ function FB:ToggleLFGEmbeddedView()
     end
     p:Show()
     if p.Raise then p:Raise() end
-    if self.lfgSideTab and self.lfgSideTab.activeGlow then self.lfgSideTab.activeGlow:Show() end
+    SetNativeLFGTabVisualState(self.lfgSideTab, true)
     self:RefreshLFGEmbedPanel()
 end
 
@@ -1617,18 +1725,7 @@ function FB:RefreshGroupFinderTab()
     local showTab = self:GetSettings().showGroupFinderTab == true
     if not self.lfgSideTab then
         local tab = CreateThemedFrame("Button", "ForeverBarkerGroupFinderTab", parent)
-        tab:SetSize(36, 36)
-        tab:SetFrameStrata("HIGH")
-        tab:SetToplevel(true)
-        self:ApplyThemeBackdrop(tab, "panel")
-
-        local tex = tab:CreateTexture(nil, "ARTWORK")
-        tex:SetSize(24, 24); tex:SetPoint("CENTER", 0, 0); tex:SetTexture(ICON_PATH)
-
-        local glow = tab:CreateTexture(nil, "OVERLAY")
-        glow:SetAllPoints(tab); glow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
-        glow:SetBlendMode("ADD"); glow:Hide()
-        tab.activeGlow = glow
+        ApplyNativeLFGTabArt(tab, ICON_PATH)
 
         tab:SetScript("OnClick", function() FB:ToggleLFGEmbeddedView() end)
         tab:SetScript("OnEnter", function(selfTab)

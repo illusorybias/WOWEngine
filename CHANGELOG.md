@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.61.17.01 (2026-12-14 — Hotfix: ERR-072 Flight-Path Hosting Pause & Native Blizzard LFG Side Tabs)
+
+- **Hotfix `ERR-072` — Mirrored `ForeverPort v1.0.2.02` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`):**
+  - Added strict `IsBlockedInTransit()` guard (`UnitOnTaxi`, `IsFlying`, `UnitIsDeadOrGhost`) wired to `PLAYER_CONTROL_LOST` / `PLAYER_CONTROL_GAINED` so boarding a flight path immediately pauses Hosting (`PAUSED (On Flight Path)`, offline beacon, Auto-Accept disabled) and flying over an Official Inn can NEVER trigger Hosting until grounded and resting inside an Inn.
+- **Native Blizzard LFG Side Tab Parity (`rev = 2`) — Mirrored `ForeverPort v1.0.2.02` & `ForeverBarker v1.1.0.01` (`Modules/WOWEngine_ForeverPort/`, `Modules/WOWEngine_ForeverBarker/`):**
+  - Upgraded shared `_G.IllusoryBiasLFGSideTabs` (`rev = 2`) to clone Blizzard's exact native right-edge LFG side-tab dimensions, dark beveled frame art, scaled `0.72x` cropped icons, `ButtonHilight-Square` hover highlights, bright golden-yellow active glow, and zero-taint `HookScript("OnClick")` seamless switching across all native LFG tabs (`overlaps = 0`).
+  - Verified **21/21 5-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.17.01`**, **`ForeverPort v1.0.2.02`**, **`ForeverBarker v1.1.0.01`**, **`Snuggies v1.0.15.02`**, and **`ForeverWaves v1.0.4`**.
+
 ## 1.61.17 (2026-12-14 — Full Feature Release: ForeverBarker v1.1.0 Lockpicking & Multi-Facet Filters + ForeverPort v1.0.2.01 ERR-071 Layout Fix)
 
 - **Upgraded Embedded `WOWEngine_ForeverBarker` to `ForeverBarker v1.1.0` (`Modules/WOWEngine_ForeverBarker/`):**

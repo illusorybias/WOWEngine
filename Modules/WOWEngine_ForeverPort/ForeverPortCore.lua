@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.2.01"
+FP.VERSION = "1.0.2.02"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -85,6 +85,8 @@ FP.Inns = Inns
 -- Runtime state (strictly in-memory; never bloated into SavedVariables)
 FP.wowEngineNS = isWOWEngineHost and NS or nil
 FP.hostingActive = false
+FP.hostingPaused = false
+FP.pauseReason = nil
 FP.portalSellerActive = false
 FP.afkSession = nil
 FP.currentInn = nil
@@ -911,8 +913,30 @@ function FP:BroadcastToNetwork(payload)
 end
 
 -- ============================================================================
--- Official Inn State & Host Lifecycle (Auto-OFF Instant on Leaving Inn!)
+-- Official Inn State & Host Lifecycle (Auto-OFF on Leaving Inn / Flight Path!)
 -- ============================================================================
+
+function FP:IsBlockedInTransit()
+    if UnitOnTaxi then
+        local ok, onTaxi = pcall(UnitOnTaxi, "player")
+        if ok and onTaxi then
+            return true, "FLIGHT_PATH"
+        end
+    end
+    if IsFlying then
+        local ok, flying = pcall(IsFlying)
+        if ok and flying then
+            return true, "FLIGHT_PATH"
+        end
+    end
+    if UnitIsDeadOrGhost then
+        local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+        if ok and dead then
+            return true, "DEAD"
+        end
+    end
+    return false, nil
+end
 
 function FP:UpdateCurrentInn(quiet, skipAutoHost)
     -- Hard re-entrancy guard (ERR-066): prevents UpdateCurrentInn <-> StartHosting mutual recursion!
@@ -920,6 +944,26 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
         return self.currentInn, self.currentInnReason
     end
     self._updatingInn = true
+
+    -- ERR-072: Strict transit guard (flight paths, flying, dead/ghost) -- NEVER host mid-air!
+    local blocked, blockReason = self:IsBlockedInTransit()
+    if blocked then
+        self.currentInn = nil
+        self.currentInnReason = blockReason
+        if self.hostingActive then
+            self.hostingPaused = true
+            self.pauseReason = blockReason
+            self:StopHosting(true, blockReason, true)
+            if not quiet and blockReason == "FLIGHT_PATH" then
+                self:Print("ForeverPort Hosting |cfff5a623PAUSED (On Flight Path)|r -- will auto-resume once you land inside an Official Inn.")
+            end
+        elseif self.hostingPaused or self:GetSettings().autoHostInInn then
+            self.pauseReason = blockReason
+        end
+        self._updatingInn = false
+        self:NotifyUI("INN_UPDATED", nil)
+        return nil, blockReason
+    end
 
     local inn, reason = nil, "NO_DB"
     if Inns and Inns.DetectCurrentOfficialInn then
@@ -929,6 +973,11 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
     local nextID = inn and inn.id or nil
     self.currentInn = inn
     self.currentInnReason = reason
+
+    -- Clear flight-path pause reason once grounded outside an inn
+    if (not inn) and self.pauseReason == "FLIGHT_PATH" then
+        self.pauseReason = "OUTSIDE_INN"
+    end
 
     -- CRITICAL: Auto-turn OFF hosting immediately upon leaving an official Inn/Capital!
     if self.hostingActive and not inn then
@@ -947,8 +996,14 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
             self.afkSession.innName = Inns and Inns:FormatInnLabel(inn) or inn.name
         end
         self:SendHostBeacon()
-    elseif (not skipAutoHost) and (not self.hostingActive) and (not self._startingHost) and inn and self:GetSettings().autoHostInInn then
-        self:StartHosting(true)
+    elseif (not skipAutoHost) and (not self.hostingActive) and (not self._startingHost) and inn
+        and (IsResting and IsResting())
+        and (self:GetSettings().autoHostInInn or self.hostingPaused)
+    then
+        local wasFlightPaused = (self.hostingPaused and self.pauseReason == "FLIGHT_PATH")
+        self.hostingPaused = false
+        self.pauseReason = nil
+        self:StartHosting(not wasFlightPaused)
     end
 
     self._updatingInn = false
@@ -1242,6 +1297,7 @@ function FP:RecordAfkRiderPort(hostName, innName, savedCopper)
 end
 
 function FP:IsHostingActive()
+    if self:IsBlockedInTransit() then return false end
     return self.hostingActive == true and self.currentInn ~= nil
 end
 
@@ -1252,9 +1308,10 @@ function FP:GetHostBeaconState()
     if s.showHostBeacon == false then
         return false, "OFF", "", "", "", 0, ""
     end
+    local blocked, blockReason = self:IsBlockedInTransit()
     local isInnLive = self:IsHostingActive()
     local isPortalLive = self.portalSellerActive == true
-    local isArmedPaused = (not isInnLive) and (not isPortalLive) and (s.autoHostInInn == true)
+    local isArmedPaused = (not isInnLive) and (not isPortalLive) and (s.autoHostInInn == true or self.hostingPaused == true)
     if (not isInnLive) and (not isPortalLive) and (not isArmedPaused) then
         return false, "OFF", "", "", "", 0, ""
     end
@@ -1280,6 +1337,9 @@ function FP:GetHostBeaconState()
         end
         local feePlain = (s.feeMode == "FREE" or (s.feeCopper or 0) <= 0) and "FREE" or self:FormatCopperPlain(s.feeCopper or 0)
         return true, "INN", (self.currentInn and self.currentInn.name) or "", roleLabel, feePlain, hopsHosted, rTxt
+    end
+    if (blocked and blockReason == "FLIGHT_PATH") or self.pauseReason == "FLIGHT_PATH" then
+        return true, "PAUSED_FLIGHT", "", roleLabel, "", hopsHosted, rTxt
     end
     return true, "PAUSED", "", roleLabel, "", hopsHosted, rTxt
 end
@@ -1348,6 +1408,18 @@ end
 
 function FP:StartHosting(quiet)
     if self._startingHost then return false end
+    local blocked, blockReason = self:IsBlockedInTransit()
+    if blocked then
+        if not quiet then
+            if blockReason == "FLIGHT_PATH" then
+                self:Print("|cffff6b6bCannot host while on a flight path.|r Land inside an official Inn first!")
+            else
+                self:Print("|cffff6b6bCannot host right now.|r")
+            end
+        end
+        self:NotifyUI("HOST_STATE_UPDATED", false)
+        return false
+    end
     self._startingHost = true
     local inn, reason = self:UpdateCurrentInn(true, true)
     if not inn then
@@ -1366,6 +1438,8 @@ function FP:StartHosting(quiet)
     end
 
     self.hostingActive = true
+    self.hostingPaused = false
+    self.pauseReason = nil
     self._startingHost = false
     self:EnsureHiddenChannel()
     self:SyncAfkHostingState(true)
@@ -1401,10 +1475,14 @@ function FP:StartHosting(quiet)
     return true
 end
 
-function FP:StopHosting(quiet, reason)
+function FP:StopHosting(quiet, reason, preservePause)
     local wasHosting = self.hostingActive
     local lastInnID = self.currentInn and self.currentInn.id or ""
     self.hostingActive = false
+    if not preservePause then
+        self.hostingPaused = false
+        self.pauseReason = nil
+    end
     if self.afkSession then
         self:FinalizeAfkSession(not quiet)
     end
@@ -1978,7 +2056,8 @@ function FP:HandlePartyInviteRequest(inviterRaw)
         if not inn then return end
     end
 
-    -- Gate 2: Not in combat, not in instance, not already grouped/raided, not in LFG
+    -- Gate 2: Not in transit/flight, not in combat, not in instance, not already grouped/raided, not in LFG
+    if self:IsBlockedInTransit() then return end
     if InCombatLockdown and InCombatLockdown() then return end
     if IsInInstance and IsInInstance() then return end
     if (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then return end
@@ -2437,6 +2516,8 @@ local evtFrame = CreateFrame("Frame")
 evtFrame:RegisterEvent("PLAYER_LOGIN")
 evtFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 evtFrame:RegisterEvent("PLAYER_UPDATE_RESTING")
+evtFrame:RegisterEvent("PLAYER_CONTROL_LOST")
+evtFrame:RegisterEvent("PLAYER_CONTROL_GAINED")
 evtFrame:RegisterEvent("ZONE_CHANGED")
 evtFrame:RegisterEvent("ZONE_CHANGED_INDOORS")
 evtFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
@@ -2527,6 +2608,8 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         FP:RefreshScrollInfo()
         FP:UpdateCurrentInn(true)
         CheckTravelerArrival()
+    elseif event == "PLAYER_CONTROL_LOST" or event == "PLAYER_CONTROL_GAINED" then
+        FP:UpdateCurrentInn(false)
     elseif event == "PLAYER_UPDATE_RESTING" or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
         FP:UpdateCurrentInn(false)
         CheckTravelerArrival()
