@@ -1102,50 +1102,9 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
 
     local byProf = {}
     local seenByProf = {}
-    -- 7. Merge Verified WoW: Forever 1.60.1 Camp Features & Dungeon Blueprints (41 entries across all 12 professions)
-    if type(PM.CAMP_RECIPES) == "table" then
-        for _, cr in ipairs(PM.CAMP_RECIPES) do
-            if type(cr) == "table" and cr.name then
-                local crFac = cr.faction or "Neutral"
-                if crFac == "Neutral" or crFac == fac then
-                    local npcName = cr.npc
-                    local zName = cr.zone
-                    local cx, cy = tonumber(cr.x), tonumber(cr.y)
-                    if cr.unlockSource == "trainer" then
-                        local bestTr = GetBestTrainerForProfession(cr.prof, "Apprentice", fac)
-                        if type(bestTr) == "table" then
-                            npcName = bestTr.npc or npcName
-                            zName = bestTr.zone or zName
-                            cx = tonumber(bestTr.x) or cx
-                            cy = tonumber(bestTr.y) or cy
-                        end
-                    end
-                    addRec({
-                        key = "camp:" .. tostring(cr.spellID or cr.itemID or NormalizeRecipeKey(cr.name)),
-                        name = tostring(cr.name),
-                        prof = cr.prof,
-                        reqSkill = tonumber(cr.reqSkill) or 1,
-                        itemID = tonumber(cr.itemID),
-                        spellID = tonumber(cr.spellID),
-                        outputItemID = tonumber(cr.outputItemID),
-                        bop = (cr.bop == true),
-                        sourceType = "camp",
-                        campTier = tonumber(cr.tier) or 1,
-                        unlockSource = cr.unlockSource,
-                        sourceLabel = (cr.unlockSource == "trainer") and "Camp (Trainer)" or "Camp Blueprint",
-                        npc = tostring(npcName or "Camp Unlock"),
-                        zone = tostring(zName or "Azeroth"),
-                        x = cx,
-                        y = cy,
-                        note = cr.note or "WoW: Forever Camp Feature",
-                    })
-                end
-            end
-        end
-    end
 
     for _, p in ipairs(TRACKED_PROFS) do
-        byProf[p] = { prof = p, recipes = {}, counts = { vendor = 0, trainer = 0, quest = 0, drop = 0, book = 0 } }
+        byProf[p] = { prof = p, recipes = {}, counts = { vendor = 0, trainer = 0, quest = 0, drop = 0, book = 0, camp = 0 } }
         seenByProf[p] = {}
     end
 
@@ -1357,12 +1316,12 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
         for _, cr in ipairs(PM.CAMP_RECIPES) do
             if type(cr) == "table" and cr.name then
                 local crFac = cr.faction or "Neutral"
-                if crFac == "Neutral" or crFac == fac then
+                if crFac == "Neutral" or crFac == playerFaction then
                     local npcName = cr.npc
                     local zName = cr.zone
                     local cx, cy = tonumber(cr.x), tonumber(cr.y)
                     if cr.unlockSource == "trainer" then
-                        local bestTr = GetBestTrainerForProfession(cr.prof, "Apprentice", fac)
+                        local bestTr = GetBestTrainerForProfession(cr.prof, "Apprentice", playerFaction)
                         if type(bestTr) == "table" then
                             npcName = bestTr.npc or npcName
                             zName = bestTr.zone or zName
@@ -2022,49 +1981,7 @@ function PM:OpenTrainerQuestMatrix(initialProf)
         profBtn:SetPoint("TOPLEFT", 14, -56)
         profBtn:SetScript("OnClick", function()
             local cycle = { "ALL" }
-            -- 7. Merge Verified WoW: Forever 1.60.1 Camp Features & Dungeon Blueprints (41 entries across all 12 professions)
-    if type(PM.CAMP_RECIPES) == "table" then
-        for _, cr in ipairs(PM.CAMP_RECIPES) do
-            if type(cr) == "table" and cr.name then
-                local crFac = cr.faction or "Neutral"
-                if crFac == "Neutral" or crFac == fac then
-                    local npcName = cr.npc
-                    local zName = cr.zone
-                    local cx, cy = tonumber(cr.x), tonumber(cr.y)
-                    if cr.unlockSource == "trainer" then
-                        local bestTr = GetBestTrainerForProfession(cr.prof, "Apprentice", fac)
-                        if type(bestTr) == "table" then
-                            npcName = bestTr.npc or npcName
-                            zName = bestTr.zone or zName
-                            cx = tonumber(bestTr.x) or cx
-                            cy = tonumber(bestTr.y) or cy
-                        end
-                    end
-                    addRec({
-                        key = "camp:" .. tostring(cr.spellID or cr.itemID or NormalizeRecipeKey(cr.name)),
-                        name = tostring(cr.name),
-                        prof = cr.prof,
-                        reqSkill = tonumber(cr.reqSkill) or 1,
-                        itemID = tonumber(cr.itemID),
-                        spellID = tonumber(cr.spellID),
-                        outputItemID = tonumber(cr.outputItemID),
-                        bop = (cr.bop == true),
-                        sourceType = "camp",
-                        campTier = tonumber(cr.tier) or 1,
-                        unlockSource = cr.unlockSource,
-                        sourceLabel = (cr.unlockSource == "trainer") and "Camp (Trainer)" or "Camp Blueprint",
-                        npc = tostring(npcName or "Camp Unlock"),
-                        zone = tostring(zName or "Azeroth"),
-                        x = cx,
-                        y = cy,
-                        note = cr.note or "WoW: Forever Camp Feature",
-                    })
-                end
-            end
-        end
-    end
-
-    for _, p in ipairs(TRACKED_PROFS) do table.insert(cycle, p) end
+            for _, p in ipairs(TRACKED_PROFS) do table.insert(cycle, p) end
             local nextIdx = 1
             for idx, v in ipairs(cycle) do
                 if v == PM.tqProfFilter then
@@ -2380,7 +2297,7 @@ function PM:RefreshTrainerQuestMatrix()
     end
 
     f.subtitle:SetText(string.format("%s (%s) — %s | Click any Trainer or Quest recipe to pin NPC in Trainer Locator.",
-        tostring(realm), tostring(faction), tostring(playerName)))
+        NS:GetDisplayRealmName(realm), tostring(faction), tostring(playerName)))
     f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cffffd100%d Remaining|r • Showing %d row(s)", knownCnt, missingCnt, rowUsed))
 end
 
@@ -3757,7 +3674,7 @@ function PM:RefreshMasterMatrix()
         end
 
         f.subtitle:SetText(string.format("%s (%s) — %s | Mode: %s (%s).",
-            tostring(realm), tostring(faction), tostring(playerName),
+            NS:GetDisplayRealmName(realm), tostring(faction), tostring(playerName),
             (PM.masterSelectedProf or "All Profs Overview"), (srcShortLabels[activeSrc] or "All 4 Sources")))
         f.footTxt:SetText(string.format("|cff00ff00%d / %d Known (%d%%)|r • |cffffd100%d Remaining|r (%s)",
             grandKnown, grandTotal, grandPct, grandRemaining, srcShortLabels[activeSrc] or "All 4 Sources"))
@@ -3878,9 +3795,9 @@ function PM:RefreshMasterMatrix()
             end
             local selMark = isSelRow and "|cff00ff00> |r" or ""
             row.lbl:SetText(selMark .. "|cffffd100" .. pName .. "|r")
-            local cnts = (type(pData) == "table" and type(pData.counts) == "table") and pData.counts or { vendor = 0, trainer = 0, quest = 0, drop = 0, book = 0 }
-            row.subL:SetText(string.format("|cffaaaaaa%d tracked (V:%d T:%d Q:%d D:%d B:%d)|r",
-                #filteredRecs, cnts.vendor or 0, cnts.trainer or 0, cnts.quest or 0, cnts.drop or 0, cnts.book or 0))
+            local cnts = (type(pData) == "table" and type(pData.counts) == "table") and pData.counts or { vendor = 0, trainer = 0, quest = 0, drop = 0, book = 0, camp = 0 }
+            row.subL:SetText(string.format("|cffaaaaaa%d tracked (V:%d T:%d Q:%d D:%d B:%d C:%d)|r",
+                #filteredRecs, cnts.vendor or 0, cnts.trainer or 0, cnts.quest or 0, cnts.drop or 0, cnts.book or 0, cnts.camp or 0))
             row:SetScript("OnClick", function()
                 if PM.masterSelectedProf == pName and PM.masterRosterSelectedChar == nil and PM.masterShowDrill then
                     PM.masterSelectedProf = nil
@@ -3916,6 +3833,7 @@ function PM:RefreshMasterMatrix()
                             quest   = { k = 0, t = 0 },
                             drop    = { k = 0, t = 0 },
                             book    = { k = 0, t = 0 },
+                            camp    = { k = 0, t = 0 },
                         }
                         for _, rec in ipairs(filteredRecs) do
                             local sKey = rec.sourceType or "vendor"
@@ -3931,15 +3849,24 @@ function PM:RefreshMasterMatrix()
                                 firstMiss = rec
                             end
                         end
+                        local miss = math.max(0, tot - kn - own)
                         local pct = (tot > 0) and math.floor((((kn + own) / tot) * 100) + 0.5) or 0
-                        SetBarVisual(row.bars[col], kn, tot, own, string.format("|cffffffff%d%% (%d/%d)|r", pct, kn, tot))
+                        local barLbl
+                        if activeStatus == "missing" then
+                            barLbl = string.format("|cffffd100%d miss (%d%%)|r", miss, pct)
+                        elseif activeStatus == "learned" then
+                            barLbl = string.format("|cff00ff00%d learned (%d%%)|r", kn, pct)
+                        else
+                            barLbl = string.format("|cffffffff%d%% (%d/%d)|r", pct, kn, tot)
+                        end
+                        SetBarVisual(row.bars[col], kn, tot, own, barLbl)
                         row.bars[col].onTip = function()
                             GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r (Skill %d)", pc.info.name, pName, tonumber(pc.profs[pName]) or 1))
-                            GameTooltip:AddLine(string.format("%s Mastery: |cff00ff00%d / %d|r (%d%%)", (srcShortLabels[activeSrc] or "All Sources"), kn, tot, pct), 1, 1, 1)
-                            GameTooltip:AddLine(string.format("  V: %d/%d  |  T: %d/%d  |  Q: %d/%d  |  D: %d/%d  |  B: %d/%d",
+                            GameTooltip:AddLine(string.format("%s Mastery: |cff00ff00%d / %d|r (%d%%) | Missing: |cffffd100%d|r", (srcShortLabels[activeSrc] or "All Sources"), kn, tot, pct, miss), 1, 1, 1)
+                            GameTooltip:AddLine(string.format("  V: %d/%d  |  T: %d/%d  |  Q: %d/%d  |  D: %d/%d  |  B: %d/%d  |  C: %d/%d",
                                 sCounts.vendor.k, sCounts.vendor.t, sCounts.trainer.k, sCounts.trainer.t,
                                 sCounts.quest.k, sCounts.quest.t, sCounts.drop.k, sCounts.drop.t,
-                                sCounts.book.k, sCounts.book.t), 0.85, 0.92, 1.0)
+                                sCounts.book.k, sCounts.book.t, sCounts.camp.k, sCounts.camp.t), 0.85, 0.92, 1.0)
                             if firstMiss then
                                 GameTooltip:AddLine("Next Missing: |cffffd100" .. tostring(firstMiss.name) .. "|r (" .. tostring(firstMiss.npc or "?") .. ")", 1, 0.92, 0.7)
                             else
@@ -4035,6 +3962,7 @@ function PM:RefreshMasterMatrix()
                     quest   = { k = 0, t = 0 },
                     drop    = { k = 0, t = 0 },
                     book    = { k = 0, t = 0 },
+                    camp    = { k = 0, t = 0 },
                     known = 0, owned = 0, total = 0, missing = 0,
                 }
                 for _, pName in ipairs(targetProfs) do
@@ -4292,8 +4220,8 @@ function PM:RefreshMasterMatrix()
                             PM._scrollToMasterDrill = true
                             PM:RefreshMasterMatrix()
                         end)
-                        pg.infoFS:SetText(string.format("|cffffd100Showing %d–%d of %d missing roster items (Page %d / %d)|r",
-                            rStart, rEnd, totalMiss, PM.masterRosterDrillPage, totalMissPages))
+                        pg.infoFS:SetText(string.format("|cffffd100Showing %d–%d of %d %s roster items (Page %d / %d)|r",
+                            rStart, rEnd, totalMiss, string.lower(statusWord), PM.masterRosterDrillPage, totalMissPages))
                         if PM.masterRosterDrillPage > 1 then pg.prevB:Enable() else pg.prevB:Disable() end
                         if PM.masterRosterDrillPage < totalMissPages then pg.nextB:Enable() else pg.nextB:Disable() end
                         pg:Show()
@@ -4304,7 +4232,7 @@ function PM:RefreshMasterMatrix()
         end
 
         f.subtitle:SetText(string.format("%s (%s) — Roster Completionism (%s, Page %d/%d)%s.",
-            tostring(realm), tostring(faction), (srcShortLabels[activeSrc] or "All 4 Sources"), PM.masterCharPage, totalPages,
+            NS:GetDisplayRealmName(realm), tostring(faction), (srcShortLabels[activeSrc] or "All 4 Sources"), PM.masterCharPage, totalPages,
             PM.masterShowDrill and " [Drill Open]" or ""))
         f.footTxt:SetText(string.format("|cff00aeff%d Alts|r • Click any row, bar, or alt header to drill & pin", #chars))
     end
@@ -4443,49 +4371,7 @@ function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
         profBtn:SetPoint("LEFT", facBtn, "RIGHT", 5, 0)
         profBtn:SetScript("OnClick", function()
             local cycle = { "ALL" }
-            -- 7. Merge Verified WoW: Forever 1.60.1 Camp Features & Dungeon Blueprints (41 entries across all 12 professions)
-    if type(PM.CAMP_RECIPES) == "table" then
-        for _, cr in ipairs(PM.CAMP_RECIPES) do
-            if type(cr) == "table" and cr.name then
-                local crFac = cr.faction or "Neutral"
-                if crFac == "Neutral" or crFac == fac then
-                    local npcName = cr.npc
-                    local zName = cr.zone
-                    local cx, cy = tonumber(cr.x), tonumber(cr.y)
-                    if cr.unlockSource == "trainer" then
-                        local bestTr = GetBestTrainerForProfession(cr.prof, "Apprentice", fac)
-                        if type(bestTr) == "table" then
-                            npcName = bestTr.npc or npcName
-                            zName = bestTr.zone or zName
-                            cx = tonumber(bestTr.x) or cx
-                            cy = tonumber(bestTr.y) or cy
-                        end
-                    end
-                    addRec({
-                        key = "camp:" .. tostring(cr.spellID or cr.itemID or NormalizeRecipeKey(cr.name)),
-                        name = tostring(cr.name),
-                        prof = cr.prof,
-                        reqSkill = tonumber(cr.reqSkill) or 1,
-                        itemID = tonumber(cr.itemID),
-                        spellID = tonumber(cr.spellID),
-                        outputItemID = tonumber(cr.outputItemID),
-                        bop = (cr.bop == true),
-                        sourceType = "camp",
-                        campTier = tonumber(cr.tier) or 1,
-                        unlockSource = cr.unlockSource,
-                        sourceLabel = (cr.unlockSource == "trainer") and "Camp (Trainer)" or "Camp Blueprint",
-                        npc = tostring(npcName or "Camp Unlock"),
-                        zone = tostring(zName or "Azeroth"),
-                        x = cx,
-                        y = cy,
-                        note = cr.note or "WoW: Forever Camp Feature",
-                    })
-                end
-            end
-        end
-    end
-
-    for _, p in ipairs(TRACKED_PROFS) do table.insert(cycle, p) end
+            for _, p in ipairs(TRACKED_PROFS) do table.insert(cycle, p) end
             local nextIdx = 1
             for i, v in ipairs(cycle) do
                 if v == PM.repProfFilter then
@@ -4862,7 +4748,7 @@ function PM:RefreshReputationMatrix()
     end
 
     f.subtitle:SetText(string.format("%s (%s) — %s | Click any row to pin quartermaster / hub in Trainer Locator.",
-        tostring(realm), tostring(faction), tostring(playerName)))
+        NS:GetDisplayRealmName(realm), tostring(faction), tostring(playerName)))
     f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cfff5a623%d Left|r • |cff66ccff%d Avail Now|r (%d shown)", knownCnt, missingCnt, availNowCnt, rowUsed))
 end
 
@@ -5491,7 +5377,7 @@ function PM:RefreshBookMatrix()
     end
 
     f.subtitle:SetText(string.format("%s (%s) — %s | Verified WoW: Forever (1.60.1) Profession Books & Manuals.",
-        tostring(realm), tostring(faction), tostring(playerName)))
+        NS:GetDisplayRealmName(realm), tostring(faction), tostring(playerName)))
     f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cffffd100%d Missing|r • Showing %d", knownCnt, missingCnt, rowUsed))
 end
 
@@ -6141,7 +6027,7 @@ function PM:RefreshWorldDropMatrix()
     end
 
     f.subtitle:SetText(string.format("%s (%s) — %s | Verified WoW: Forever (1.60.1) World Drop Recipes, Patterns, Formulas, Schematics, Plans & Tomes.",
-        tostring(realm), tostring(faction), tostring(charName)))
+        NS:GetDisplayRealmName(realm), tostring(faction), tostring(charName)))
     f.footTxt:SetText(string.format("|cff00ff00%d Known|r • |cffffd100%d Missing|r • Showing %d", knownCnt, missingCnt, rowUsed))
 end
 
@@ -7498,7 +7384,7 @@ function PM:RefreshBoEResaleMatrix()
     else
         aucStatus = string.format("|cffffaa44[%s]|r %s", tostring(activeHubLabel), BOE_RESALE_STALE_PROMPT)
     end
-    f.subtitle:SetText(string.format("%s (%s) — %s • Click row to pin.", tostring(realm), tostring(faction), aucStatus))
+    f.subtitle:SetText(string.format("%s (%s) — %s • Click row to pin.", NS:GetDisplayRealmName(realm), tostring(faction), aucStatus))
     f.footTxt:SetText(string.format("|cff00aeff%s|r • %d BoE • |cff00ff88%d Fresh|r • |cffff7755%d Stale|r • |cff00ff88%d Profitable|r",
         tostring(activeHubLabel), #allRows, freshCount, staleCount, profitableCount))
 end
@@ -8456,7 +8342,7 @@ function PM:RefreshMatsProfitMatrix()
     if f.scroll and f.scroll.UpdateScrollChildRect then pcall(f.scroll.UpdateScrollChildRect, f.scroll) end
 
     f.subtitle:SetText(string.format("%s (%s) — %s • %s • %d/%d items fresh (<24h).",
-        tostring(realm), tostring(faction), tostring(MATS_PROFIT_MODE_LABELS[mode] or mode), tostring(activeHubLabel), freshCount, #evaluated))
+        NS:GetDisplayRealmName(realm), tostring(faction), tostring(MATS_PROFIT_MODE_LABELS[mode] or mode), tostring(activeHubLabel), freshCount, #evaluated))
     f.footTxt:SetText(string.format("Showing |cff00aeff%d|r items • Owned tracked across |cff00ff88%d|r char(s)", used, inv.charCount or 0))
 end
 

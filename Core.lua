@@ -6,8 +6,8 @@ _G.WOWEngineNS = NS
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.61.19.03"
-NS.PACKAGER_VERSION = "1.61.19.03"
+NS.FALLBACK_VERSION = "1.61.19.04"
+NS.PACKAGER_VERSION = "1.61.19.04"
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
@@ -156,13 +156,34 @@ function NS:GetContextKeys()
     if cachedContextRealm and cachedContextFaction then
         return cachedContextRealm, cachedContextFaction
     end
-    local realm = NS.Compat.SafeStr(GetRealmName())
+    local realm = NS.Compat.SafeStr(GetRealmName and GetRealmName() or nil)
+    if (not realm or realm == "") and type(GetNormalizedRealmName) == "function" then
+        local okN, nr = pcall(GetNormalizedRealmName)
+        if okN then realm = NS.Compat.SafeStr(nr) end
+    end
+    if (not realm or realm == "") and type(GetCVar) == "function" then
+        local okC, cr = pcall(GetCVar, "realmName")
+        if okC then realm = NS.Compat.SafeStr(cr) end
+    end
     local faction = NS.Compat.SafeStr(UnitFactionGroup("player"))
     if realm and realm ~= "" and faction and faction ~= "" and faction ~= "Neutral" then
         cachedContextRealm = realm
         cachedContextFaction = faction
     end
     return (realm and realm ~= "") and realm or "UnknownRealm", (faction and faction ~= "") and faction or "Neutral"
+end
+
+-- ERR-079: Clean display realm name for UI headers (WoW: Forever 1.60.1 returns empty GetRealmName() on single megarealm)
+function NS:GetDisplayRealmName(realmOpt)
+    local r = realmOpt
+    if r == nil then
+        r = select(1, NS:GetContextKeys())
+    end
+    r = tostring(r or "")
+    if r == "" or r == "UnknownRealm" then
+        return "WoW: Forever"
+    end
+    return r
 end
 
 function NS:NormalizeRuleList(val)

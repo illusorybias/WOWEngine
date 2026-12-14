@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.61.19.04 (2026-12-14 — P0 Hotfix: ERR-079 Fix Master Profession Completionism Matrix 0/0 Rollup Crash & UnknownRealm Header)
+
+- **P0 Hotfix `ERR-079` — Fixed `BuildMasterCatalogByProfession` Nil-Call Crash & Matrix Filter Crashes (`ProfessionMatrices.lua`):**
+  - Removed 3 corrupted duplicate `PM.CAMP_RECIPES` blocks that had been inserted above `local function addRec` inside `BuildMasterCatalogByProfession` (causing `attempt to call global 'addRec' (a nil value)` swallowed by `pcall`, which returned an empty `{}` catalog and made every profession row display `0 tracked (V:0 T:0 Q:0 D:0 B:0)` / `0% (0/0)`!) and inside the Trainer & Quest Matrix and Reputation Matrix `Profession` filter `OnClick` handlers.
+  - Fixed undefined `fac` -> `playerFaction` in the real `#7` Camp merge block and added first-class `C:%d` (Camp) source counts across `byProf[p].counts`, `Across Roster` overview rows, tooltips, and per-character drill breakdowns.
+  - Made `Across Roster` progress bar labels reflect the active filter cleanly (`Show: All` -> `%d%% (%d/%d)`, `Show: Missing` -> `%d miss (%d%%)`, `Show: Learned` -> `%d learned (%d%%)`) while ALWAYS preserving real source-filtered catalog denominators.
+- **Fixed `UnknownRealm` Display Across All 8 Matrix Subtitles (`Core.lua`, `ProfessionMatrices.lua`):**
+  - Enhanced `NS:GetContextKeys()` with `GetNormalizedRealmName()` / `GetCVar("realmName")` fallbacks (preserving SavedVariables key compatibility) and added `NS:GetDisplayRealmName(realm)` mapping empty/`UnknownRealm` megarealm strings cleanly to **`WoW: Forever`** across all 8 Profession Matrices subtitles.
+
 ## 1.61.19.03 (2026-12-14 — Hotfix: ERR-078 Dedicated Camp Features & Blueprints Matrix Window)
 
 - **Hotfix `ERR-078` — Dedicated Camp Features & Blueprints Matrix (`ProfessionMatrices.lua`, `UI.lua`):**
