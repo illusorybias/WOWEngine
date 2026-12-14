@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.61.14.02 (2026-12-14 — Hotfix: ERR-066 Quick Menu Recursion Fix, Zero-Overlap LFG Embed & On-Screen Host Beacon Pill)
+
+- **P0 Hotfix `ERR-066` — Mirrored `ForeverPort v1.0.0.01` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua`)**:
+  - Eliminated `[WOWEngine] Quick Menu error: error in error handling` C-stack overflow caused by mutual recursion between `FP:UpdateCurrentInn()` and `FP:StartHosting()` when `autoHostInInn` was enabled inside an official Inn (added `_updatingInn`, `_startingHost`, `skipAutoHost`, and `_notifyDepth` re-entrancy guards).
+  - Upgraded the Group Finder integration with dynamic zero-overlap side-tab placement strictly below Blizzard's bottom-most native LFG tab (`y = -162` fallback) AND direct zero-taint in-frame `ForeverPortLFGEmbedPanel` anchored cleanly inside `LFGListingFrame.Inset` / `LFGBrowseFrame.Inset`.
+  - Added the draggable On-Screen Live Host Status Beacon Pill (`ForeverPortHostBeaconPill`, `HIGH` strata, persisted `beaconPos`, Green/Cyan active vs Amber paused indicator, Left-Click Network / Right-Click Stop Hosting, Settings checkbox + `/fp beacon`).
+  - Verified **13/13 cross-repo SHA-256 parity (`MATCH=True`)** across **`WOWEngine v1.61.14.02`**, **`ForeverPort v1.0.0.01`** (`CF 1874018`), **`Snuggies v1.0.15.01`**, and **`ForeverWaves v1.0.4`**.
+
 ## 1.61.14.01 (2026-12-14 — Hotfix: ERR-065 Eliminated WOWEngine_Snuggies ADDON_ACTION_BLOCKED on Host Placement)
 
 - **P0 Hotfix `ERR-065` — Mirrored `Snuggies v1.0.15.01` (`Modules/WOWEngine_Snuggies/Snuggies.lua`)**:

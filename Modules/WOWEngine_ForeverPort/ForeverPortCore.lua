@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.0"
+FP.VERSION = "1.0.0.01"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -259,9 +259,16 @@ function FP:RegisterUIListener(id, fn)
 end
 
 function FP:NotifyUI(eventKind, payload)
+    -- Hard re-entrancy guard (ERR-066): prevents nested UI callbacks from ever recursing
+    local depth = (self._notifyDepth or 0) + 1
+    if depth > 4 then
+        return
+    end
+    self._notifyDepth = depth
     for _, fn in pairs(self.uiListeners) do
         pcall(fn, eventKind, payload)
     end
+    self._notifyDepth = depth - 1
 end
 
 -- ============================================================================
@@ -307,6 +314,14 @@ function FP:GetDB()
     if settings.libSharedInterop == nil then settings.libSharedInterop = true end
     if settings.autoThankLeave == nil then settings.autoThankLeave = true end
     if settings.showGroupFinderTab == nil then settings.showGroupFinderTab = true end
+    if settings.showHostBeacon == nil then settings.showHostBeacon = true end
+    if type(settings.beaconPos) ~= "table" then
+        settings.beaconPos = { point = "TOP", x = 0, y = -96 }
+    else
+        if type(settings.beaconPos.point) ~= "string" then settings.beaconPos.point = "TOP" end
+        if type(settings.beaconPos.x) ~= "number" then settings.beaconPos.x = 0 end
+        if type(settings.beaconPos.y) ~= "number" then settings.beaconPos.y = -96 end
+    end
     if settings.soundAlerts == nil then settings.soundAlerts = true end
     if settings.separateMinimapIcon == nil then settings.separateMinimapIcon = false end
     if type(settings.minimapAngle) ~= "number" then settings.minimapAngle = 185 end
@@ -638,7 +653,13 @@ end
 -- Official Inn State & Host Lifecycle (Auto-OFF Instant on Leaving Inn!)
 -- ============================================================================
 
-function FP:UpdateCurrentInn(quiet)
+function FP:UpdateCurrentInn(quiet, skipAutoHost)
+    -- Hard re-entrancy guard (ERR-066): prevents UpdateCurrentInn <-> StartHosting mutual recursion!
+    if self._updatingInn then
+        return self.currentInn, self.currentInnReason
+    end
+    self._updatingInn = true
+
     local inn, reason = nil, "NO_DB"
     if Inns and Inns.DetectCurrentOfficialInn then
         inn, reason = Inns:DetectCurrentOfficialInn()
@@ -661,16 +682,37 @@ function FP:UpdateCurrentInn(quiet)
     elseif self.hostingActive and inn and prevID ~= nextID then
         -- Moved between official inns while hosting: push instant delta!
         self:SendHostBeacon()
-    elseif (not self.hostingActive) and inn and self:GetSettings().autoHostInInn then
+    elseif (not skipAutoHost) and (not self.hostingActive) and (not self._startingHost) and inn and self:GetSettings().autoHostInInn then
         self:StartHosting(true)
     end
 
+    self._updatingInn = false
     self:NotifyUI("INN_UPDATED", inn)
     return inn, reason
 end
 
 function FP:IsHostingActive()
     return self.hostingActive == true and self.currentInn ~= nil
+end
+
+function FP:GetHostBeaconState()
+    local db = self:GetDB()
+    local s = db.settings
+    local p = db.personal
+    if s.showHostBeacon == false then
+        return false, false, "", "", "", 0, ""
+    end
+    local isLive = self:IsHostingActive()
+    local isArmedPaused = (not isLive) and (s.autoHostInInn == true)
+    if not isLive and not isArmedPaused then
+        return false, false, "", "", "", 0, ""
+    end
+    local roleLabel = (s.role == "ARCANE") and "Arcane Host" or "Friend of Mage"
+    local feePlain = (s.feeMode == "FREE" or (s.feeCopper or 0) <= 0) and "FREE" or self:FormatCopperPlain(s.feeCopper or 0)
+    local innName = (self.currentInn and self.currentInn.name) or ""
+    local hopsHosted = math_floor(tonumber(p.portsHosted) or 0)
+    local rTxt = self:FormatRating(p.starSumHost, p.starCountHost)
+    return true, isLive, innName, roleLabel, feePlain, hopsHosted, rTxt
 end
 
 function FP:SendHostBeacon()
@@ -714,8 +756,11 @@ function FP:SendHostBeacon()
 end
 
 function FP:StartHosting(quiet)
-    local inn, reason = self:UpdateCurrentInn(true)
+    if self._startingHost then return false end
+    self._startingHost = true
+    local inn, reason = self:UpdateCurrentInn(true, true)
     if not inn then
+        self._startingHost = false
         if not quiet then
             if reason == "CAMP_REST" then
                 self:Print("|cffff6b6bCannot host at an open-world Campfire / Cozy Sleeping Bag.|r Step inside an official Inn or Capital City first!")
@@ -730,6 +775,7 @@ function FP:StartHosting(quiet)
     end
 
     self.hostingActive = true
+    self._startingHost = false
     self:EnsureHiddenChannel()
     self:SendHostBeacon()
 

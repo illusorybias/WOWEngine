@@ -481,6 +481,7 @@ function FP:RefreshHostSettingsPanel()
     c.cbLSSN:SetChecked(s.libSharedInterop == true)
     c.cbAutoThank:SetChecked(s.autoThankLeave == true)
     c.cbLFGTab:SetChecked(s.showGroupFinderTab == true)
+    c.cbShowBeacon:SetChecked(s.showHostBeacon ~= false)
     c.cbSeparateIcon:SetChecked(s.separateMinimapIcon == true)
 
     local minStar = tonumber(s.minTravelerRating) or 0
@@ -596,7 +597,10 @@ function FP:EnsureMainFrame()
     searchBox:SetPoint("LEFT", searchLbl, "RIGHT", 8, 0)
     searchBox:SetAutoFocus(false)
     searchBox:SetScript("OnTextChanged", function(self)
-        FP.uiState.searchText = self:GetText() or ""
+        if not FP.mainFrame or not FP.mainFrame:IsShown() then return end
+        local txt = self:GetText() or ""
+        if txt == FP.uiState.searchText then return end
+        FP.uiState.searchText = txt
         FP.uiState.scrollOffset = 0
         FP:RefreshNetworkRows()
     end)
@@ -895,11 +899,15 @@ function FP:EnsureMainFrame()
     c.cbAutoThank = CreateCheckbox(hostPanel, 10, -214, "Auto-Thank & Leave Party on Free Completed Rides", function(v)
         FP:GetSettings().autoThankLeave = v
     end)
-    c.cbLFGTab = CreateCheckbox(hostPanel, 10, -238, "Show Group Finder Side Tab (Blizzard_GroupFinder_VanillaStyle)", function(v)
+    c.cbLFGTab = CreateCheckbox(hostPanel, 10, -238, "Show Group Finder Side Tab & Native Embed", function(v)
         FP:GetSettings().showGroupFinderTab = v
         FP:RefreshGroupFinderTab()
     end)
-    c.cbSeparateIcon = CreateCheckbox(hostPanel, 390, -238, "Keep Separate Minimap Icon", function(v)
+    c.cbShowBeacon = CreateCheckbox(hostPanel, 355, -214, "Show On-Screen Host Beacon Pill", function(v)
+        FP:GetSettings().showHostBeacon = v
+        FP:RefreshHostBeaconPill()
+    end)
+    c.cbSeparateIcon = CreateCheckbox(hostPanel, 355, -238, "Keep Separate Minimap Icon", function(v)
         local db = FP:GetDB()
         db.settings.separateMinimapIcon = v
         db.separateMinimapIcon = v
@@ -1011,8 +1019,559 @@ function FP:ToggleMainUI(tab)
 end
 
 -- ============================================================================
--- Zero-Taint Group Finder Side Tab (Blizzard_GroupFinder_VanillaStyle)
+-- Draggable On-Screen Live Host Status Beacon Pill (HIGH Strata, 0.00 ms Idle)
 -- ============================================================================
+
+function FP:EnsureHostBeaconPill()
+    if self.hostBeacon then return self.hostBeacon end
+
+    local f = CreateThemedFrame("Button", "ForeverPortHostBeaconPill", UIParent)
+    f:SetSize(256, 40)
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    f:RegisterForDrag("LeftButton")
+    self:ApplyThemeBackdrop(f, "window")
+
+    local bp = self:GetSettings().beaconPos
+    f:ClearAllPoints()
+    f:SetPoint(bp.point or "TOP", UIParent, bp.point or "TOP", bp.x or 0, bp.y or -96)
+
+    f:SetScript("OnDragStart", function(selfFrame)
+        selfFrame._dragging = true
+        selfFrame:StartMoving()
+    end)
+    f:SetScript("OnDragStop", function(selfFrame)
+        selfFrame:StopMovingOrSizing()
+        selfFrame._dragging = false
+        local pt, _, _, x, y = selfFrame:GetPoint(1)
+        local s = FP:GetSettings()
+        s.beaconPos.point = pt or "TOP"
+        s.beaconPos.x = math_floor((x or 0) + 0.5)
+        s.beaconPos.y = math_floor((y or -96) + 0.5)
+    end)
+
+    f:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            if FP.hostingActive then
+                FP:StopHosting(false)
+            else
+                FP:GetSettings().autoHostInInn = false
+                FP:Print("Auto-Host in Official Inn turned |cffff6b6bOFF|r.")
+                FP:RefreshMainUI()
+                FP:RefreshHostBeaconPill()
+            end
+        else
+            FP:ToggleMainUI(FP.hostingActive and "network" or "host")
+        end
+    end)
+
+    f:SetScript("OnEnter", function(selfFrame)
+        if not GameTooltip then return end
+        local _, isLive, innName, roleLabel, feePlain = FP:GetHostBeaconState()
+        GameTooltip:SetOwner(selfFrame, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine("|cff00aeffForeverPort|r |cfff5a623Host Beacon|r")
+        if isLive then
+            GameTooltip:AddLine("Status: |cff4cff88LIVE HOSTING|r at |cff00aeff" .. tostring(innName) .. "|r (" .. tostring(feePlain) .. ")", 0.9, 0.95, 1.0)
+            GameTooltip:AddLine("Role: " .. tostring(roleLabel) .. "  |  Auto-Accept: " .. (FP:GetSettings().autoAcceptInInn and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"), 0.85, 0.92, 1.0)
+        else
+            GameTooltip:AddLine("Status: |cfff5a623PAUSED (Outside Official Inn)|r", 0.95, 0.85, 0.5)
+            GameTooltip:AddLine("Step into any official Inn or Capital to auto-resume hosting.", 0.85, 0.92, 1.0, true)
+        end
+        GameTooltip:AddLine("Left-Click: Open ForeverPort  |  Right-Click: Stop Hosting  |  Drag: Move", 0.7, 0.95, 0.75)
+        GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    -- Status dot indicator
+    local dotBg = f:CreateTexture(nil, "ARTWORK")
+    dotBg:SetSize(12, 12)
+    dotBg:SetPoint("LEFT", f, "LEFT", 10, 0)
+    dotBg:SetColorTexture(0.12, 0.95, 0.55, 1.0)
+    f.dot = dotBg
+
+    local line1 = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    line1:SetPoint("TOPLEFT", dotBg, "TOPRIGHT", 8, 5)
+    line1:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+    line1:SetJustifyH("LEFT")
+    f.line1 = line1
+
+    local line2 = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    line2:SetPoint("TOPLEFT", line1, "BOTTOMLEFT", 0, -2)
+    line2:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+    line2:SetJustifyH("LEFT")
+    f.line2 = line2
+
+    f:Hide()
+    self.hostBeacon = f
+    return f
+end
+
+function FP:RefreshHostBeaconPill()
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
+        if self.hostBeacon and self.hostBeacon:IsShown() then
+            self.hostBeacon:Hide()
+        end
+        return
+    end
+    local shouldShow, isLive, innName, roleLabel, feePlain, hopsHosted, rTxt = self:GetHostBeaconState()
+    if not shouldShow then
+        if self.hostBeacon and self.hostBeacon:IsShown() then
+            self.hostBeacon:Hide()
+        end
+        return
+    end
+
+    local f = self:EnsureHostBeaconPill()
+    self:ApplyThemeBackdrop(f, "window")
+    if isLive then
+        f.dot:SetColorTexture(0.12, 0.95, 0.55, 1.0)
+        f.line1:SetText(str_format("|cff4cff88HOSTING|r • |cff00aeff%s|r • |cfff5a623%s|r", tostring(innName), tostring(feePlain)))
+        f.line2:SetText(str_format("%s • Hops: %d • %s", tostring(roleLabel), hopsHosted, tostring(rTxt)))
+    else
+        f.dot:SetColorTexture(0.96, 0.65, 0.14, 1.0)
+        f.line1:SetText(str_format("|cfff5a623PAUSED (Outside Inn)|r • %s", tostring(roleLabel)))
+        f.line2:SetText("|cff9bb3ccStep into an Official Inn to resume|r")
+    end
+    f:Show()
+end
+
+-- ============================================================================
+-- Zero-Taint Group Finder Side Tab + Direct In-Frame Native Embed Panel
+-- Anchors strictly BELOW Blizzard's bottom-most LFG right-edge side tab and
+-- docks a compact native ForeverPort view inside LFG's Inset body cleanly!
+-- ============================================================================
+
+local LFG_EMBED_ROWS = 7
+
+local function FindLowestRightSideTab(parent, ownTab)
+    if not parent then return nil end
+    local candidates = {
+        _G.LFGParentFrameTab2,
+        _G.LFGParentFrameTab1,
+        parent.Tab2,
+        parent.Tab1,
+        parent.BrowseTab,
+        parent.CreateTab,
+        _G.LFGBrowseFrameTab,
+        _G.LFGListingFrameTab,
+    }
+    local lowest = nil
+    local lowestBottom = nil
+    local pRight = parent.GetRight and parent:GetRight() or nil
+
+    local function consider(c)
+        if type(c) ~= "table" or c == ownTab then return end
+        if not (c.IsShown and c:IsShown()) then return end
+        local b = c.GetBottom and c:GetBottom() or nil
+        local l = c.GetLeft and c:GetLeft() or nil
+        if not b then return end
+        -- Must be on or near the right edge of parent (exclude bottom horizontal tabs!)
+        if pRight and l and l < (pRight - 40) then
+            return
+        end
+        if lowestBottom == nil or b < lowestBottom then
+            lowestBottom = b
+            lowest = c
+        end
+    end
+
+    for i = 1, #candidates do
+        consider(candidates[i])
+    end
+
+    if parent.GetChildren then
+        local kids = { parent:GetChildren() }
+        for i = 1, #kids do
+            local k = kids[i]
+            if k ~= ownTab and k.IsShown and k:IsShown() then
+                local w = k.GetWidth and k:GetWidth() or 999
+                local h = k.GetHeight and k:GetHeight() or 999
+                if w >= 24 and w <= 58 and h >= 24 and h <= 64 then
+                    consider(k)
+                end
+            end
+        end
+    end
+    return lowest
+end
+
+local function PositionLFGSideTab(parent, tab)
+    if not parent or not tab then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    local lowest = FindLowestRightSideTab(parent, tab)
+    tab:ClearAllPoints()
+    if lowest then
+        tab:SetPoint("TOPLEFT", lowest, "BOTTOMLEFT", 0, -10)
+    else
+        tab:SetPoint("TOPLEFT", parent, "TOPRIGHT", -2, -162)
+    end
+end
+
+local function FindLFGInsetAnchor(parent)
+    if _G.LFGListingFrame and _G.LFGListingFrame.Inset then
+        return _G.LFGListingFrame.Inset, true
+    end
+    if _G.LFGBrowseFrame and _G.LFGBrowseFrame.Inset then
+        return _G.LFGBrowseFrame.Inset, true
+    end
+    if parent and parent.Inset then
+        return parent.Inset, true
+    end
+    return parent, false
+end
+
+function FP:HideLFGEmbedPanel()
+    if self.lfgEmbedPanel and self.lfgEmbedPanel:IsShown() then
+        self.lfgEmbedPanel:Hide()
+    end
+    if self.lfgSideTab and self.lfgSideTab.activeGlow then
+        self.lfgSideTab.activeGlow:Hide()
+    end
+end
+
+function FP:EnsureLFGEmbedPanel()
+    if self.lfgEmbedPanel then return self.lfgEmbedPanel end
+    local parent = _G.LFGParentFrame
+    if not parent then return nil end
+
+    local anchor, isInset = FindLFGInsetAnchor(parent)
+    local p = CreateThemedFrame("Frame", "ForeverPortLFGEmbedPanel", parent)
+    p:SetFrameStrata("HIGH")
+    p:SetFrameLevel((anchor and anchor.GetFrameLevel and anchor:GetFrameLevel() or 10) + 40)
+    p:EnableMouse(true)
+    p:ClearAllPoints()
+    if isInset and anchor then
+        p:SetPoint("TOPLEFT", anchor, "TOPLEFT", 2, -6)
+        p:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -1, 3)
+    else
+        p:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -64)
+        p:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -10, 32)
+    end
+    self:ApplyThemeBackdrop(p, "window")
+
+    -- Compact Header Row
+    local icon = p:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(20, 20)
+    icon:SetPoint("TOPLEFT", 8, -8)
+    icon:SetTexture(ICON_PATH)
+
+    local hdr = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hdr:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    hdr:SetText("|cff00aeffForeverPort|r |cfff5a623Inn Network|r")
+
+    local closeBtn = CreateFrame("Button", nil, p, "UIPanelCloseButton")
+    closeBtn:SetSize(22, 22)
+    closeBtn:SetPoint("TOPRIGHT", -2, -2)
+    closeBtn:SetScript("OnClick", function() FP:HideLFGEmbedPanel() end)
+
+    local statusLine = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    statusLine:SetPoint("TOPLEFT", 8, -30)
+    statusLine:SetPoint("TOPRIGHT", -8, -30)
+    statusLine:SetJustifyH("LEFT")
+    p.statusLine = statusLine
+
+    -- Quick Action Strip
+    local btnHost = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    btnHost:SetSize(102, 20)
+    btnHost:SetPoint("TOPLEFT", 8, -46)
+    btnHost:SetScript("OnClick", function()
+        FP:ToggleHosting()
+        FP:RefreshLFGEmbedPanel()
+    end)
+    p.btnHost = btnHost
+
+    local btnStats = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    btnStats:SetSize(84, 20)
+    btnStats:SetPoint("LEFT", btnHost, "RIGHT", 4, 0)
+    btnStats:SetText("Top-100")
+    btnStats:SetScript("OnClick", function()
+        if FP.ToggleStatsUI then FP:ToggleStatsUI() end
+    end)
+
+    local btnFull = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    btnFull:SetSize(88, 20)
+    btnFull:SetPoint("LEFT", btnStats, "RIGHT", 4, 0)
+    btnFull:SetText("Full Window")
+    btnFull:SetScript("OnClick", function()
+        FP:HideLFGEmbedPanel()
+        FP:ToggleMainUI("network")
+    end)
+
+    -- Compact Search + Filter Row
+    local sBox = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
+    sBox:SetSize(118, 18)
+    sBox:SetPoint("TOPLEFT", 12, -72)
+    sBox:SetAutoFocus(false)
+    sBox:SetScript("OnTextChanged", function(selfBox)
+        if not p:IsShown() then return end
+        local txt = selfBox:GetText() or ""
+        if txt == FP.uiState.searchText then return end
+        FP.uiState.searchText = txt
+        FP.uiState.scrollOffset = 0
+        FP:RefreshLFGEmbedPanel()
+    end)
+    sBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus() end)
+    p.searchBox = sBox
+
+    local quickFilters = {
+        { id = "ALL",    lbl = "All",    w = 34 },
+        { id = "FREE",   lbl = "Free",   w = 40 },
+        { id = "FRIEND", lbl = "Friend", w = 48 },
+        { id = "STAR4",  lbl = "4★+",    w = 36 },
+    }
+    local qx = 136
+    for _, qf in ipairs(quickFilters) do
+        local qb = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+        qb:SetSize(qf.w, 18)
+        qb:SetPoint("TOPLEFT", qx, -71)
+        qb:SetText(qf.lbl)
+        qb:SetScript("OnClick", function()
+            FP.uiState.filterMode = qf.id
+            FP.uiState.scrollOffset = 0
+            FP:RefreshLFGEmbedPanel()
+        end)
+        qx = qx + qf.w + 3
+    end
+
+    -- 7 Compact 2-Line Host Cards (Zero Clipping Inside 336px LFG Inset!)
+    p.rows = {}
+    for i = 1, LFG_EMBED_ROWS do
+        local r = CreateFrame("Frame", nil, p)
+        r:SetPoint("TOPLEFT", 8, -96 - (i - 1) * 34)
+        r:SetPoint("TOPRIGHT", -8, -96 - (i - 1) * 34)
+        r:SetHeight(31)
+
+        local bg = r:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(r)
+        bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.06 or 0.025)
+
+        r.line1 = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.line1:SetPoint("TOPLEFT", 4, -2)
+        r.line1:SetPoint("RIGHT", -60, 0)
+        r.line1:SetJustifyH("LEFT")
+
+        r.line2 = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        r.line2:SetPoint("BOTTOMLEFT", 4, 2)
+        r.line2:SetPoint("RIGHT", -60, 0)
+        r.line2:SetJustifyH("LEFT")
+
+        local reqBtn = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+        reqBtn:SetSize(52, 22)
+        reqBtn:SetPoint("RIGHT", -3, 0)
+        reqBtn:SetText("Port")
+        reqBtn:SetScript("OnClick", function()
+            if r._host then
+                FP:RequestPort(r._host)
+            end
+        end)
+        r.reqBtn = reqBtn
+
+        r:Hide()
+        p.rows[i] = r
+    end
+
+    local emptyLbl = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    emptyLbl:SetPoint("CENTER", p, "CENTER", 0, -10)
+    emptyLbl:SetWidth(280)
+    emptyLbl:SetJustifyH("CENTER")
+    p.emptyLbl = emptyLbl
+
+    p:EnableMouseWheel(true)
+    p:SetScript("OnMouseWheel", function(_, delta)
+        FP.uiState.scrollOffset = FP.uiState.scrollOffset - delta
+        FP:RefreshLFGEmbedPanel()
+    end)
+
+    -- Bottom Action Bar: 1-Click Hardware Cast Scroll + Pager
+    local castBtn = CreateFrame("Button", "ForeverPortLFGCastScrollBtn", p, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    castBtn:SetSize(134, 22)
+    castBtn:SetPoint("BOTTOMLEFT", 8, 8)
+    castBtn:SetAttribute("type", "macro")
+    castBtn:SetAttribute("macrotext", "/use item:213548")
+    castBtn:SetText("Cast Scroll (0)")
+    p.castBtn = castBtn
+
+    local nextBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    nextBtn:SetSize(44, 20)
+    nextBtn:SetPoint("BOTTOMRIGHT", -8, 9)
+    nextBtn:SetText(">")
+    nextBtn:SetScript("OnClick", function()
+        FP.uiState.scrollOffset = FP.uiState.scrollOffset + LFG_EMBED_ROWS
+        FP:RefreshLFGEmbedPanel()
+    end)
+    p.nextBtn = nextBtn
+
+    local prevBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    prevBtn:SetSize(44, 20)
+    prevBtn:SetPoint("RIGHT", nextBtn, "LEFT", -4, 0)
+    prevBtn:SetText("<")
+    prevBtn:SetScript("OnClick", function()
+        FP.uiState.scrollOffset = FP.uiState.scrollOffset - LFG_EMBED_ROWS
+        FP:RefreshLFGEmbedPanel()
+    end)
+    p.prevBtn = prevBtn
+
+    p:Hide()
+    self.lfgEmbedPanel = p
+    return p
+end
+
+function FP:RefreshLFGEmbedPanel()
+    local p = self.lfgEmbedPanel
+    if not p or not p:IsShown() then return end
+
+    self:ApplyThemeBackdrop(p, "window")
+    local sc = self:GetScrollCount()
+    if p.castBtn then
+        p.castBtn:SetText(str_format("Cast Scroll (%d)", sc))
+    end
+    if self.hostingActive then
+        p.btnHost:SetText("|cffff6b6bStop Hosting|r")
+    else
+        p.btnHost:SetText("|cff4cff88Host Inn|r")
+    end
+
+    local innTxt = self.currentInn
+        and ("|cff4cff88Inn:|r |cff00aeff" .. tostring(self.currentInn.name) .. "|r")
+        or "|cff9bb3ccOutside Official Inn|r"
+    p.statusLine:SetText(str_format("%s  |  Scrolls: %s%d|r", innTxt, sc > 0 and "|cff4cff88" or "|cffff6b6b", sc))
+
+    self:GetLiveHostsSnapshot(rawHostsScratch)
+    for i = #filteredHostsScratch, 1, -1 do
+        filteredHostsScratch[i] = nil
+    end
+    local q = str_lower(str_gsub(tostring(self.uiState.searchText or ""), "^%s+", ""))
+    local fm = self.uiState.filterMode
+    for i = 1, #rawHostsScratch do
+        local h = rawHostsScratch[i]
+        local pass = true
+        if fm == "FREE" then
+            pass = (h.feeMode == "FREE" or (h.feeCopper or 0) <= 0)
+        elseif fm == "FRIEND" then
+            pass = (h.role == "FRIEND")
+        elseif fm == "STAR4" then
+            local avg = (h.starCount and h.starCount > 0) and (h.starSum / h.starCount) or 0
+            pass = (avg >= 4.0)
+        end
+        if pass and q ~= "" then
+            local blob = str_lower(tostring(h.innName or "") .. " " .. tostring(h.name or "") .. " " .. tostring(h.innID or ""))
+            if not str_find(blob, q, 1, true) then pass = false end
+        end
+        if pass then tbl_insert(filteredHostsScratch, h) end
+    end
+    SortHostsList(filteredHostsScratch, self.uiState.sortMode)
+
+    local total = #filteredHostsScratch
+    local maxOff = math_max(0, total - LFG_EMBED_ROWS)
+    if self.uiState.scrollOffset > maxOff then self.uiState.scrollOffset = maxOff end
+    if self.uiState.scrollOffset < 0 then self.uiState.scrollOffset = 0 end
+    local off = self.uiState.scrollOffset
+
+    for i = 1, LFG_EMBED_ROWS do
+        local row = p.rows[i]
+        local h = filteredHostsScratch[off + i]
+        if h then
+            row._host = h
+            local rTxt = self:FormatRating(h.starSum, h.starCount)
+            row.line1:SetText(str_format("|cff00aeff%s|r • %s • %s", tostring(h.innName or h.innID or "Inn"), self:FormatFeeLabel(h.feeMode, h.feeCopper), rTxt))
+            local roleTag = (h.role == "ARCANE") and "|cff3fc7eb[Arcane]|r" or "|cfff5a623[Friend]|r"
+            local autoTag = h.autoAccept and " |cff4cff88[Auto]|r" or ""
+            row.line2:SetText(ColorByClass(h.name, h.classFile) .. " " .. roleTag .. autoTag)
+            if h.isSelf then
+                row.reqBtn:SetText("You")
+                row.reqBtn:Disable()
+            else
+                row.reqBtn:SetText("Port")
+                row.reqBtn:Enable()
+            end
+            row:Show()
+        else
+            row._host = nil
+            row:Hide()
+        end
+    end
+
+    if total == 0 then
+        p.emptyLbl:SetText("No live ForeverPort hosts online yet.\nStep into an official Inn & click |cff4cff88Host Inn|r to broadcast on " .. tostring(self:GetFactionChannelName()) .. "!")
+        p.emptyLbl:Show()
+    else
+        p.emptyLbl:Hide()
+    end
+    p.prevBtn:SetEnabled(off > 0)
+    p.nextBtn:SetEnabled(off < maxOff)
+end
+
+function FP:ToggleLFGEmbeddedView()
+    if InCombatLockdown and InCombatLockdown() then
+        self:ToggleMainUI("network")
+        return
+    end
+    local parent = _G.LFGParentFrame
+    if not parent or not parent:IsShown() then
+        self:ToggleMainUI("network")
+        return
+    end
+    local p = self:EnsureLFGEmbedPanel()
+    if not p then
+        self:ToggleMainUI("network")
+        return
+    end
+    if p:IsShown() then
+        self:HideLFGEmbedPanel()
+        return
+    end
+    self:UpdateCurrentInn(true)
+    self:RefreshScrollInfo()
+    p:Show()
+    if p.Raise then p:Raise() end
+    if self.lfgSideTab and self.lfgSideTab.activeGlow then
+        self.lfgSideTab.activeGlow:Show()
+    end
+    self:RefreshLFGEmbedPanel()
+end
+
+local function HookNativeLFGTabsToHideEmbed(parent, ownTab)
+    if not parent or parent._fpTabsHooked then return end
+    parent._fpTabsHooked = true
+    if parent.HookScript then
+        parent:HookScript("OnHide", function()
+            FP:HideLFGEmbedPanel()
+        end)
+    end
+    local nativeFrames = {
+        _G.LFGParentFrameTab1,
+        _G.LFGParentFrameTab2,
+        parent.Tab1,
+        parent.Tab2,
+        parent.BrowseTab,
+        parent.CreateTab,
+        _G.LFGBrowseFrameTab,
+        _G.LFGListingFrameTab,
+    }
+    for i = 1, #nativeFrames do
+        local nf = nativeFrames[i]
+        if type(nf) == "table" and nf ~= ownTab and nf.HookScript then
+            pcall(nf.HookScript, nf, "OnClick", function()
+                FP:HideLFGEmbedPanel()
+            end)
+        end
+    end
+    local panels = { _G.LFGBrowseFrame, _G.LFGListingFrame }
+    for i = 1, #panels do
+        local pnl = panels[i]
+        if type(pnl) == "table" and pnl.HookScript then
+            pcall(pnl.HookScript, pnl, "OnShow", function()
+                FP:HideLFGEmbedPanel()
+            end)
+        end
+    end
+end
 
 function FP:RefreshGroupFinderTab()
     if InCombatLockdown and InCombatLockdown() then return end
@@ -1022,25 +1581,31 @@ function FP:RefreshGroupFinderTab()
     local showTab = self:GetSettings().showGroupFinderTab == true
     if not self.lfgSideTab then
         local tab = CreateThemedFrame("Button", "ForeverPortGroupFinderTab", parent)
-        tab:SetSize(38, 38)
-        tab:SetPoint("TOPLEFT", parent, "TOPRIGHT", -2, -118)
+        tab:SetSize(36, 36)
         tab:SetFrameStrata("HIGH")
         tab:SetToplevel(true)
         self:ApplyThemeBackdrop(tab, "panel")
 
         local tex = tab:CreateTexture(nil, "ARTWORK")
-        tex:SetSize(26, 26)
+        tex:SetSize(24, 24)
         tex:SetPoint("CENTER", 0, 0)
         tex:SetTexture(ICON_PATH)
 
+        local glow = tab:CreateTexture(nil, "OVERLAY")
+        glow:SetAllPoints(tab)
+        glow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+        glow:SetBlendMode("ADD")
+        glow:Hide()
+        tab.activeGlow = glow
+
         tab:SetScript("OnClick", function()
-            FP:ToggleMainUI("network")
+            FP:ToggleLFGEmbeddedView()
         end)
-        tab:SetScript("OnEnter", function(self)
+        tab:SetScript("OnEnter", function(selfTab)
             if not GameTooltip then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetOwner(selfTab, "ANCHOR_RIGHT")
             GameTooltip:AddLine("|cff00aeffForeverPort|r |cfff5a623Arcane Inn Network|r")
-            GameTooltip:AddLine("Click to browse live Inn hosts, Friend of Mage rides & Top-100 stats.", 0.85, 0.92, 1.0, true)
+            GameTooltip:AddLine("Click to open ForeverPort directly inside Looking For Group!", 0.85, 0.92, 1.0, true)
             GameTooltip:Show()
         end)
         tab:SetScript("OnLeave", function()
@@ -1051,20 +1616,31 @@ function FP:RefreshGroupFinderTab()
             parent:HookScript("OnShow", function()
                 if not (InCombatLockdown and InCombatLockdown()) then
                     if FP:GetSettings().showGroupFinderTab then
+                        PositionLFGSideTab(parent, tab)
                         tab:Show()
+                        if C_Timer and C_Timer.After then
+                            C_Timer.After(0, function()
+                                if parent:IsShown() and FP:GetSettings().showGroupFinderTab then
+                                    PositionLFGSideTab(parent, tab)
+                                end
+                            end)
+                        end
                     else
                         tab:Hide()
                     end
                 end
             end)
         end
+        HookNativeLFGTabsToHideEmbed(parent, tab)
         self.lfgSideTab = tab
     end
 
+    PositionLFGSideTab(parent, self.lfgSideTab)
     if showTab then
         self.lfgSideTab:Show()
     else
         self.lfgSideTab:Hide()
+        self:HideLFGEmbedPanel()
     end
 end
 
@@ -1174,17 +1750,25 @@ FP:RegisterUIListener("ForeverPortMainUI", function(kind, payload)
     if kind == "HOP_ARRIVED" or kind == "TRADE_VERIFIED" then
         FP:ShowArrivalToast(payload)
         FP:RefreshMainUI()
+        FP:RefreshLFGEmbedPanel()
+        FP:RefreshHostBeaconPill()
     elseif kind == "PLAYER_DEAD" then
         if FP.arrivalToast and FP.arrivalToast:IsShown() then
             FP.arrivalToast:Hide()
+        end
+        if FP.hostBeacon and FP.hostBeacon:IsShown() then
+            FP.hostBeacon:Hide()
         end
     elseif kind == "COMBAT_ENDED" then
         if FP.arrivalToast and FP.arrivalToast.targetBtn and FP.arrivalToast.targetBtn._pendingHost then
             UpdateSecureTargetButton(FP.arrivalToast.targetBtn, FP.arrivalToast.targetBtn._pendingHost)
         end
         FP:RefreshGroupFinderTab()
+        FP:RefreshHostBeaconPill()
     else
         FP:RefreshMainUI()
+        FP:RefreshLFGEmbedPanel()
+        FP:RefreshHostBeaconPill()
     end
 end)
 
@@ -1194,6 +1778,7 @@ lfgWatch:RegisterEvent("PLAYER_LOGIN")
 lfgWatch:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_LOGIN" or arg1 == "Blizzard_GroupFinder_VanillaStyle" then
         FP:RefreshGroupFinderTab()
+        FP:RefreshHostBeaconPill()
     end
 end)
 
@@ -1234,14 +1819,22 @@ SlashCmdList["FOREVERPORT"] = function(msg)
         end
         FP:Print("Keep Separate Minimap Icon: " .. (nextVal and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
         FP:RefreshMainUI()
+    elseif cmd == "beacon" then
+        local s = FP:GetSettings()
+        s.showHostBeacon = (s.showHostBeacon == false)
+        FP:RefreshHostBeaconPill()
+        FP:RefreshMainUI()
+        FP:Print("On-Screen Host Beacon Pill: " .. (s.showHostBeacon and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     elseif cmd == "theme" then
         local s = FP:GetSettings()
         s.theme = (s.theme == "wow") and "navy" or "wow"
         FP:Print("Theme switched to: " .. (s.theme == "navy" and "|cff00aeffIllusoryBias Navy & Gold|r" or "|cfff5a623Standard WoW|r"))
         FP:RefreshMainUI()
+        FP:RefreshLFGEmbedPanel()
+        FP:RefreshHostBeaconPill()
         if FP.RefreshStatsUI then FP:RefreshStatsUI() end
     else
-        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp stats|r (Top-100 & Graphs), |cfff5a623/fp host|r (Toggle Hosting), |cfff5a623/fp free|r, |cfff5a623/fp separate|r, |cfff5a623/fp theme|r.")
+        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp stats|r (Top-100 & Graphs), |cfff5a623/fp host|r (Toggle Hosting), |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp separate|r, |cfff5a623/fp theme|r.")
     end
 end
 
