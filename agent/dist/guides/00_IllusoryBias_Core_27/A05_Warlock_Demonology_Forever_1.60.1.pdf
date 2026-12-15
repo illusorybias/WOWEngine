@@ -22,7 +22,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
 endobj
 8 0 obj
-<< /Length 8339 >>
+<< /Length 8298 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -34,8 +34,8 @@ q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 1.10 w 20.00 622.00 572.00 84.00 re 
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 690.35 Tm (PICKED ROSTER SPEC PROFILE & EXECUTIVE SUMMARY \(LIVE 1.60.1\)) Tj ET Q
 q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 675.95 Tm (Resilient Demonology PvE/Solo build \(9/31/11\) maximizing pet scaling, Master Summoner, Soul Link) Tj ET Q
 q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 664.95 Tm (survivability, and Demonic Pact group Spell Power.) Tj ET Q
-q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 641.37 Tm (Hotfix / Audit Note: Dec 15: Demonology / SL Nightfall PvP 21/30/0 \(Siphon Life + Soul Link +) Tj ET Q
-q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 631.37 Tm (Nightfall\); +25% Pet HP & Health Funnel + Drain Life buffs; Magician's Cord \(Reals\) Pre-R...) Tj ET Q
+q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 641.37 Tm (Hotfix / Audit Note: Dec 15: 30/21/0 SM + Soul Link + Pandemic 3/3 + CoEx + Fel Domination) Tj ET Q
+q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 631.37 Tm (\(11,691 EHP 1v1/WPvP King\); +25% Pet HP & Health Funnel.) Tj ET Q
 q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 470.00 572.00 142.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 597.35 Tm (51/51 TALENT PROGRESSION ROADMAP \(9/31/11 -- INTERFACE 16001\)) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 593.00 m 582.00 593.00 l S Q
@@ -59,7 +59,7 @@ q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 541.88 Tm (-> Soul Link, Demo
 q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 531.69 Tm (\(9 pts\) and Destruction \(11 pts\).) Tj ET Q
 q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.00 w 28.00 478.00 556.00 32.00 re B Q
 q BT /F2 7.7 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 497.45 Tm (CAPSTONE & 7-TIER GATE AUDIT \(9/31/11 = 51/51\): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.) Tj ET Q
-q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 485.62 Tm (PvE Allocation: 9/31/11   |   PvP Variant: 21/30/0   |   Verify live in-game via /he talent audit) Tj ET Q
+q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 485.62 Tm (PvE Allocation: 9/31/11   |   PvP Variant: 30/21/0   |   Verify live in-game via /he talent audit) Tj ET Q
 q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 338.00 572.00 124.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 446.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 441.00 m 582.00 441.00 l S Q
@@ -238,10 +238,10 @@ xref
 0000000516 00000 n 
 0000000618 00000 n 
 0000000713 00000 n 
-0000009103 00000 n 
-0000020752 00000 n 
+0000009062 00000 n 
+0000020711 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 10 0 R >>
 startxref
-20968
+20927
 %%EOF

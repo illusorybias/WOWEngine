@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.61.20 (2026-12-15 — Full Feature Release: Recalculated Warlock PvP Meta 31/9/11 Molten Skin & 30/21/0 SM/Soul Link, 17-Slot PvP BiS & ERR-087)
+
+- **Recalculated WoW: Forever `1.60.1` Warlock PvP Builds (`TalentAdvisor.lua`, `GuideIndex.lua`, `GuideReferenceData.lua`):**
+  - **`Affliction PvP -- 31/9/11 Molten Skin + Wrack + Shadowburn` (`aff_pvp`, `H18`):** Replaced `Improved Shadow Bolt 5/5` in Destruction with **`Destructive Reach 2/2 + Bane 3/5 -> Molten Skin 5/5 (+25% Stamina) -> Shadowburn 1/1`** (`51/51`, 7-tier gates verified; `19.17 EHP/Stam` under Forever `15 HP/Stam >20` scaling).
+  - **`Warlock PvP -- SL / Nightfall 30/21/0 (SM + Soul Link + Pandemic + CoEx)` (`lock_pvp`, `A05`/`A11`):** Upgraded from `21/30/0` to **`30/21/0`** (`Affliction 30` through `Shadow Mastery 5/5` + `Demonology 21` through `Soul Link 1/1`, `Fel Domination 1/1`, `Master Summoner 2/2`, `21.56 EHP/Stam`, `11,691 EHP` with `Demon Armor` + `Soul Link`), keeping `Destruction PvP (0/20/31)` (`destro_pvp`, `A06`) intact.
+- **Hotfix `ERR-087` — Forever `1.60.1` Suppression `+1%` Hit/Rank & `View Full Tree` Header-vs-Grid Sync (`TalentAdvisor.lua`, `GuideReferenceData.lua`):**
+  - Fixed `SPEC_HIT_TALENTS.WARLOCK` `Suppression` from `perRank = 2` to verified Forever `1.60.1` **`perRank = 1`** (`+1%` Affliction Spell Hit per rank; `3/5` = exact `3%` PvP Hit cap, `5/5` = `5%` Affliction Hit).
+  - Fixed `OpenFullTreePreview` / `RefreshFullTreePreview` / `fullTreeBtn:OnClick` to pass active `(build, grp)` explicitly and compute `summary.allocation` + `summary.sourceTag` strictly from the exact `build.order` plotted in the 7x4 grid so the header and tree grid can never drift out of sync.
+- **Recalculated 17-Slot Warlock Lv 60 PvP BiS & Forever Reference Guides (`StatCapsUI.lua`, `agent/build_forever_guides.py`, `agent/dist`):**
+  - Added full verified 17-slot `WARLOCK` Lv 60 PvP BiS overrides in `BuildPvPBracketSlotMap` (zero invented itemIDs) highlighting `Minor Speed` boots, `Nemesis Skullcap` (`16929`), `Dark Advisor's Pendant` (`18691`), `Sapphiron Drape` (`17078`), `Don Rodrigo's Band` (`21563`), `Tidal Charm` (`1404`) / `Eye of the Beast` (`13968`), `Tome of Shadow Force` (`19309`), and updated `CLASS_FOREVER_TIPS.WARLOCK`.
+  - Rebuilt and visually verified all `48/48` 2-page PDF guides (`H18`, `A05`, `A11` updated) and the `WOWEngine_IllusoryBias_Forever_1.60.1_Guides.zip` archive with `0` audit errors.
+
 ## 1.61.19.11 (2026-12-15 — P0 Hotfix: ERR-086 Clean Stat Caps Layout + Clipped Scroll & Verified Warlock PvP Specs 31/9/11, 21/30/0, 0/20/31)
 
 - **P0 Hotfix `ERR-086` — Crisp, Zero-Overlap `WOWEngine Stat Caps` UI (`StatCapsUI.lua`):**

@@ -91,7 +91,7 @@ GD.SPECS = {
     aff_lvl = {
         summary = "Zero-downtime Drain-Tank & DoT Warlock (40/11/0) built around Improved Corruption, Improved Drains, Pandemic DoT crits, Siphon Life, and Wrack.",
         tierNotes = "Spend 12 pts in Affliction Row 1 (Imp. Corruption 5, Suppression 5, Imp. Life Tap 2) -> Row 2 (Imp. Drains 3, Grim Reach 2, Soul Harvest 2) -> Row 3 (Imp. Bane of Agony 2, Fel Concentration 3, Amplify Curse, Pandemic 3) -> Nightfall -> Siphon Life -> Shadow Mastery -> Wrack. Finish with Demonology Row 1-2 (Demonic Embrace 5, Imp. Voidwalker 3, Fel Vitality 3).",
-        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 10% Affliction hit, leaving 6% from gear; 3% for PvP). Dec 8-11: Drain Life lower ranks buffed (R1-4 +20%, R5 +9%); +25% Pet HP & Health Funnel. Shadow Spell Power > Stamina (15 HP/Stam >20) > Intellect > Spirit.",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 5% Affliction hit at 1%/rank, leaving 11% from gear; 3% for PvP). Dec 8-11: Drain Life lower ranks buffed (R1-4 +20%, R5 +9%); +25% Pet HP & Health Funnel. Shadow Spell Power > Stamina (15 HP/Stam >20) > Intellect > Spirit.",
         gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals, Pix Xizzix). High-DPS Wand + 2H Staff or 1H + Shadow Off-Hand. Don Rodrigo's Band usable by all classes (Unique-Equipped with Don Julio's Band).",
         macros = {
             {
@@ -111,7 +111,7 @@ GD.SPECS = {
     aff_44_7_lvl = {
         summary = "Deep Affliction solo leveling Warlock (44/7/0 — Dec 2026) maximizing DoT sustain, curse utility, Pandemic crits, Siphon Life, and Wrack with a lean 7-pt Demonology durability dip.",
         tierNotes = "Spend 44 pts in Affliction (Imp. Corruption 5, Suppression 5, Imp. Life Tap 2 -> Imp. Drains 3, Grim Reach 2, Soul Harvest 2 -> Imp. Bane of Agony 2, Fel Concentration 3, Amplify Curse, Pandemic 3 -> Nightfall 2 + Curse utility -> Siphon Life, Soul Siphon 3 -> Shadow Mastery 5 -> Wrack), then finish Demonology Row 1-2 (Demonic Embrace 5, Fel Vitality 2).",
-        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 10% Affliction hit, leaving 6% from gear; 3% for PvP). Dec 8-11: Drain Life lower ranks buffed (R1-4 +20%, R5 +9%); +25% Pet HP & Health Funnel. Shadow Spell Power > Stamina (15 HP/Stam >20) > Intellect > Spirit.",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 5% Affliction hit at 1%/rank, leaving 11% from gear; 3% for PvP). Dec 8-11: Drain Life lower ranks buffed (R1-4 +20%, R5 +9%); +25% Pet HP & Health Funnel. Shadow Spell Power > Stamina (15 HP/Stam >20) > Intellect > Spirit.",
         gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals). High-DPS Wand + 2H Staff or 1H + Shadow Off-Hand; Don Rodrigo's Band (all classes, Unique-Equipped with Don Julio's Band).",
         macros = {
             {
@@ -149,10 +149,10 @@ GD.SPECS = {
         },
     },
     aff_pvp = {
-        summary = "Affliction Wrack + Shadowburn PvP spec (31/9/11) pairing full Shadow Mastery + Pandemic DoT pressure and Curse of Exhaustion kiting with instant Shadowburn executes.",
-        tierNotes = "Spend 31 pts in Affliction (Imp. Life Tap 2, Suppression 3, Imp. Corruption 5 -> Grim Reach 2 -> Fel Concentration 3, Amplify Curse, Pandemic 3 -> Nightfall 2, Curse of Exhaustion -> Siphon Life, Soul Siphon 2 -> Shadow Mastery 5 -> Wrack), 9 pts in Demonology (Demonic Embrace 5, Demonic Aegis 2, Fel Vitality 2), and 11 pts in Destruction (Imp. Shadow Bolt 5, Bane 5, Shadowburn 1).",
-        statNotes = "PvP Spell Hit Cap: 3% (Suppression 3/5 grants +6% Affliction hit; grab 3% on gear for Shadowburn/Fear). Stamina (15 HP/Stam >20) > Shadow Spell Power > Intellect > Spell Crit (Pandemic DoT crits).",
-        gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals). High-Stamina PvP cloth + Don Rodrigo's Band (Unique-Equipped with Don Julio's Band) + Insignia trinket.",
+        summary = "Affliction Molten Skin + Wrack + Shadowburn PvP Champion (31/9/11) pairing -10% undispellable all-damage reduction (10,392 EHP) with Shadow Mastery + Pandemic 2.0x DoTs, Curse of Exhaustion kiting, and instant Shadowburn executes.",
+        tierNotes = "Spend 31 pts in Affliction (Imp. Life Tap 2, Suppression 3, Imp. Corruption 5 -> Grim Reach 2 -> Fel Concentration 3, Amplify Curse, Pandemic 3 -> Nightfall 2, Curse of Exhaustion -> Siphon Life, Soul Siphon 2 -> Shadow Mastery 5 -> Wrack), 9 pts in Demonology (Demonic Embrace 5, Demonic Aegis 2, Fel Vitality 2), and 11 pts in Destruction (Destructive Reach 2, Bane 3 -> Molten Skin 5 [-10% all dmg] -> Shadowburn 1).",
+        statNotes = "PvP Spell Hit Cap: 3% (Suppression 3/5 = exact 3% Affliction hit at 1%/rank; grab 3% on gear for Shadowburn/Fear). Stamina (15 HP/Stam >20 = 19.17 EHP w/ Molten Skin!) > Spell Crit (Pandemic 3/3 2.0x DoT crits = ~12.5 SP per 1% Crit) > Shadow Spell Power > Armor > Intellect.",
+        gearNotes = "Warlord/Marshal R12-13 PvP / Nemesis Skullcap (16929) / Demonheart Crafted T1 (@ Aisarra), Sapphiron Drape (17078), Magician's Cord (Reals) / Defiler's-Highlander's Girdle, Don Rodrigo's Band (AV Exalted), Tome of Shadow Force (AV), Insignia + Eye of the Beast / Tidal Charm, Minor Speed boots.",
         macros = {
             {
                 title = "Amplify + Curse of Exhaustion",
@@ -169,10 +169,10 @@ GD.SPECS = {
         },
     },
     lock_pvp = {
-        summary = "Soul Link / Nightfall + Siphon Life PvP juggernaut (21/30/0) combining instant Shadow Bolt procs and Siphon Life self-healing with massive Soul Link damage reduction and Improved Felhunter utility.",
-        tierNotes = "Take Affliction to Siphon Life (Row 5, 21 pts: Imp. Corruption 5, Suppression 3, Imp. Life Tap 2, Grim Reach 2, Imp. Drains 3, Fel Concentration 3, Nightfall 2, Siphon Life 1) and Demonology to 30 pts (Demonic Embrace 5, Unholy Power 5, Fel Vitality 3, Demonic Aegis 2, Master Summoner 2, Fel Domination, Demonic Brand 2, Soul Link, Imp. Felhunter 3, Demonic Knowledge 3, Master Demonologist 3).",
-        statNotes = "PvP Spell Hit Cap: 3% (Suppression 3/5 grants +6% Affliction hit; grab 3% on gear for Shadow Bolt/Fear). Dec 8-11: +25% Pet HP & Health Funnel; Drain Life lower ranks buffed (R1-4 +20%, R5 +9%). Stamina (15 HP/Stam >20) > Spell Power > Intellect > Spell Crit.",
-        gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals). High-Stamina PvP cloth + Don Rodrigo's Band (Unique-Equipped with Don Julio's Band) + Insignia trinket.",
+        summary = "Shadow Mastery + Soul Link + Pandemic + CoEx PvP 1v1 & World PvP King (30/21/0) uniting full 30-pt Affliction DoT scaling with Soul Link (11,691 EHP) and instant Fel Domination pet resummons.",
+        tierNotes = "Take Affliction to Shadow Mastery (Row 6, 30 pts: Imp. Life Tap 2, Suppression 3, Imp. Corruption 5 -> Grim Reach 2 -> Fel Concentration 3, Amplify Curse, Pandemic 3 -> Nightfall 2, Curse of Exhaustion -> Siphon Life, Soul Siphon 2 -> Shadow Mastery 5) and Demonology to Soul Link (21 pts: Demonic Embrace 5, Unholy Power 5 -> Demonic Aegis 2, Fel Vitality 3 -> Demonic Sacrifice, Master Summoner 2 -> Fel Domination, Demonic Brand 1 -> Soul Link 1).",
+        statNotes = "PvP Spell Hit Cap: 3% (Suppression 3/5 = exact 3% Affliction hit at 1%/rank; grab 3% on gear for Fear/Shadow Bolt). Stamina (15 HP/Stam >20 = 21.56 EHP w/ Soul Link!) > Spell Crit (Pandemic 2.0x DoT crits = ~12.5 SP) > Shadow Spell Power > Armor > Intellect.",
+        gearNotes = "Warlord/Marshal R12-13 PvP / Nemesis Skullcap (16929) / Demonheart Crafted T1, Sapphiron Drape (17078), Magician's Cord (Reals), Don Rodrigo's Band (AV Exalted), Tome of Shadow Force (AV), Insignia + Eye of the Beast / Tidal Charm, Minor Speed boots.",
         macros = {
             {
                 title = "Spell Lock Focus / Target",

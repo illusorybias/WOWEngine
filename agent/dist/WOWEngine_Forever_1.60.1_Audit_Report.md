@@ -2,7 +2,7 @@
 
 - **Roster Source**: `illusorybias` Personal Roster (`00_IllusoryBias_Core_27/`, `01_IllusoryBias_PvP/`, `02_IllusoryBias_PvE_Raid/`, `03_Professions_and_Vendors/`)
 - **Target Client**: World of Warcraft: Forever (`1.60.1` / Interface `16001`) — live Dec 1–14, 2026 `wowhead.com/forever/database` data only
-- **Generated (UTC)**: `2026-12-15T04:00:45Z`
+- **Generated (UTC)**: `2026-12-15T04:40:58Z`
 - **Guides Built & Verified**: **48 / 48** (`len(reader.pages) == 2`, portrait `612 x 792 pt`, zero page-3 overflow)
 - **51-Point 7-Tier Talent Math Audit (`0/5/10/15/20/25/30`)**: **34 / 34** `TalentAdvisor.lua` builds & **47 / 47** roster allocations passed
 - **Macros Audited**: **141** native Blizzard slash-command macros (`0` `/run`, `0` `/script`, `0` dynamic execution)
@@ -20,7 +20,7 @@
 - **Druid (Balance/Feral/Resto)**: Rebuilt 51-pt 7-tier Balance tree with Starlight Wrath (-0.5s Starfire), Moon and Stars (Starfire pushback), 2-pt Improved Starfire (8/15% stun), passive Eclipse Wrath crit (+7/13/20%), Dreamstate, and Moonkin Form (+10% Arcane/Nature). Zero Bear Form Plated Armorfish scaling notes.
 - **Paladin (Ret/Prot/Holy/PvP)**: Judgement of Command no longer triggers weapon enchants or chance-on-hit effects; added Libram of Law (+4% JoC) and 1-hour Oath of Light.
 - **Mage (Arcane/Fire/Frost/PvP)**: Frost AoE updated (Fingers of Frost rolls once per Blizzard wave); clean single-school scaling with zero Frostfire double-dip or double-Pyroblast notes.
-- **Priest & Warlock**: Added Magician's Cord (Tarnished Undermine Reals) to Pre-Raid Waist BiS; added Priest Shadow Focus Mana Burn hit & Chastise-in-Shadowform notes.
+- **Priest & Warlock (v1.61.20 Recalculation)**: Upgraded Affliction PvP (`aff_pvp`, `H18`) to `31/9/11` Molten Skin (`-10%` all dmg, `10,392` EHP) + Wrack + Shadowburn; upgraded SL/Nightfall PvP (`lock_pvp`, `A11`/`A05`) to `30/21/0` Shadow Mastery + Soul Link + Pandemic + CoEx (`11,691` EHP 1v1 King); fixed `Suppression` = `1%` Hit/rank; recalculated 17-slot PvP BiS (`CASTER_SHADOW_PVP`, `Magician's Cord`, `Don Rodrigo's Band`, `Tome of Shadow Force`, `Insignia`, `Warlord/Marshal`, `Minor Speed`).
 - **Shaman (Ele/Enh/Resto)**: Renamed to Totem of the Maelstrom; noted Flurry no longer consumes stacks on Windfury Totem swings and Maelstrom Weapon grants +1/3/5/7/9% Spell Hit.
 - **Professions & Vendor Sheet (`P01`)**: Pincer Bites & Skywall Souffle (Mild Spices, 1 Small Egg), SAF-T Tabs & SAF-T Copper Bomb (Linen Cloth), Naal Mistrunner (`51.0, 52.5`), Shankys (`70.0, 29.8`), and Tunkk (`74.9, 34.6`, `limitedSupply = true`).
 
@@ -60,7 +60,7 @@
 | `A08` | Druid — Feral | `0/39/12` | Feral DPS / Tank | `FERAL` | 2 (Portrait) | 3 | `00_IllusoryBias_Core_27/A08_Druid_Feral_Forever_1.60.1.pdf` |
 | `A09` | Druid — Restoration | `11/0/40` | Healer | `HEALER` | 2 (Portrait) | 3 | `00_IllusoryBias_Core_27/A09_Druid_Restoration_Forever_1.60.1.pdf` |
 | `A10` | Paladin — Reckoning Ret PvP | `0/25/26` | PvP | `MELEE_2H` | 2 (Portrait) | 3 | `01_IllusoryBias_PvP/A10_Paladin_ReckoningRet_PvP_Forever_1.60.1.pdf` |
-| `A11` | Warlock — SL Nightfall PvP | `21/30/0` | PvP | `CASTER_SHADOW` | 2 (Portrait) | 3 | `01_IllusoryBias_PvP/A11_Warlock_SLNightfall_PvP_Forever_1.60.1.pdf` |
+| `A11` | Warlock — SL Nightfall PvP | `30/21/0` | PvP | `CASTER_SHADOW_PVP` | 2 (Portrait) | 3 | `01_IllusoryBias_PvP/A11_Warlock_SLNightfall_PvP_Forever_1.60.1.pdf` |
 | `A12` | Druid — Hybrid Flag Carrier | `0/22/29` | PvP | `FERAL` | 2 (Portrait) | 3 | `01_IllusoryBias_PvP/A12_Druid_FlagCarrier_PvP_Forever_1.60.1.pdf` |
 | `A13` | Hunter — MM Survival Scatter | `0/21/30` | PvP | `RANGED_HUNTER` | 2 (Portrait) | 3 | `01_IllusoryBias_PvP/A13_Hunter_MMSurvival_PvP_Forever_1.60.1.pdf` |
 | `A14` | Mage — Frost Shatter PvP | `11/0/40` | PvP | `CASTER_ELE_ARC` | 2 (Portrait) | 3 | `01_IllusoryBias_PvP/A14_Mage_FrostShatter_PvP_Forever_1.60.1.pdf` |

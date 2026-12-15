@@ -22,7 +22,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
 endobj
 8 0 obj
-<< /Length 8336 >>
+<< /Length 8319 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -34,8 +34,8 @@ q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 1.10 w 20.00 622.00 572.00 84.00 re 
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 690.35 Tm (PICKED ROSTER SPEC PROFILE & EXECUTIVE SUMMARY \(LIVE 1.60.1\)) Tj ET Q
 q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 675.95 Tm (Zero-downtime Drain-Tank & DoT Warlock \(40/11/0\) built around Improved Corruption, Improved) Tj ET Q
 q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 664.95 Tm (Drains, Pandemic DoT crits, Siphon Life, and Wrack.) Tj ET Q
-q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 641.37 Tm (Hotfix / Audit Note: Dec 15: Affliction PvP 31/9/11 \(Wrack + Shadowburn + Suppression 3/5\);) Tj ET Q
-q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 631.37 Tm (Drain Life lower-rank buffs \(R1-4 +20%, R5 +9%\); +25% Pet HP & Health Funnel; Magician's C...) Tj ET Q
+q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 641.37 Tm (Hotfix / Audit Note: Dec 15: 31/9/11 Molten Skin \(-10% all dmg\) + Wrack + Shadowburn PvP) Tj ET Q
+q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 631.37 Tm (Champion \(10,392 EHP\); Suppression 3/5 = 3% Hit; Pandemic 2.0x DoTs.) Tj ET Q
 q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 470.00 572.00 142.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 597.35 Tm (51/51 TALENT PROGRESSION ROADMAP \(40/11/0 -- INTERFACE 16001\)) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 593.00 m 582.00 593.00 l S Q
@@ -64,9 +64,9 @@ q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 338.00 572.00 124.00 re
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 446.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 441.00 m 582.00 441.00 l S Q
 q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 429.20 Tm (Stat Caps & Weights:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 417.20 Tm (Spell Hit Cap: 16% vs Lv63 Raid bosses \(Suppression 5/5 grants 10% Affliction hit, leaving 6%) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 406.70 Tm (from gear; 3% for PvP\). Dec 8-11: Drain Life lower ranks buffed \(R1-4 +20%, R5 +9%\); +25% Pet HP) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 396.20 Tm (& Health Funnel. Shadow Spell Power > Stamina \(15 HP/Stam >20\) > Intellect > Spirit.) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 417.20 Tm (Spell Hit Cap: 16% vs Lv63 Raid bosses \(Suppression 5/5 grants 5% Affliction hit at 1%/rank,) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 406.70 Tm (leaving 11% from gear; 3% for PvP\). Dec 8-11: Drain Life lower ranks buffed \(R1-4 +20%, R5 +9%\);) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 396.20 Tm (+25% Pet HP & Health Funnel. Shadow Spell Power > Stamina \(15 HP/Stam >20\) > Intellect > Spirit.) Tj ET Q
 q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 381.20 Tm (Weapon & Armor Priority:) Tj ET Q
 q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 369.20 Tm (Pre-Raid Waist BiS: Magician's Cord \(Tarnished Undermine Reals, Pix Xizzix\). High-DPS Wand + 2H) Tj ET Q
 q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 358.70 Tm (Staff or 1H + Shadow Off-Hand. Don Rodrigo's Band usable by all classes \(Unique-Equipped with) Tj ET Q
@@ -237,10 +237,10 @@ xref
 0000000516 00000 n 
 0000000618 00000 n 
 0000000713 00000 n 
-0000009100 00000 n 
-0000020749 00000 n 
+0000009083 00000 n 
+0000020732 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 10 0 R >>
 startxref
-20965
+20948
 %%EOF

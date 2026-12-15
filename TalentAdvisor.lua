@@ -204,9 +204,9 @@ TA.BUILDS = {
         {
             id = "aff_pvp", label = "Affliction PvP (31/9/11)", role = "PvP",
             sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
-            weapon = "2H Staff or 1H + Shadow Off-Hand (High Stamina + Spell Power)",
-            priority = "Stamina (15 HP/Stam >20) > Spell Hit (3% PvP — covered by Suppression 3/5!) > Shadow Spell Power > Intellect > Spell Crit (Pandemic)",
-            caps = { spellHit = 3, critTarget = 12 },
+            weapon = "2H Staff or 1H + Tome of Shadow Force (High Stamina + Spell Power + Crit)",
+            priority = "Spell Hit (3% PvP -- Suppression 3/5 covers Affliction!) > Stamina (15 HP/Stam >20; 19.17 EHP w/ Molten Skin!) > Spell Crit (Pandemic 2.0x DoTs = ~12.5 SP) > Shadow Spell Power > Intellect",
+            caps = { spellHit = 3, critTarget = 14 },
             order = {
                 -- Tab 1 Affliction (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts)
@@ -229,43 +229,45 @@ TA.BUILDS = {
                 -- Row 2 (4 pts -> 9 total)
                 { 2, "Demonic Aegis", 2 }, { 2, "Fel Vitality", 2 },
                 -- Tab 3 Destruction (11 pts)
-                -- Row 1 (10 pts)
-                { 3, "Improved Shadow Bolt", 5 }, { 3, "Bane", 5 },
+                -- Row 1 (5 pts)
+                { 3, "Destructive Reach", 2 }, { 3, "Bane", 3 },
+                -- Row 2 (5 pts -> 10 total)
+                { 3, "Molten Skin", 5 },
                 -- Row 3 (1 pt -> 11 total)
                 { 3, "Shadowburn", 1 },
             },
         },
         {
-            id = "lock_pvp", label = "Warlock PvP -- SL / Nightfall (21/30/0)", role = "PvP",
+            id = "lock_pvp", label = "Warlock PvP -- SM / Soul Link (30/21/0)", role = "PvP",
             sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
-            weapon = "2H Staff or 1H + Off-Hand (High Stamina + Spell Power)",
-            priority = "Spell Hit (3% PvP — covered by Suppression 3/5!) > Stamina (15 HP/Stam >20) > Spell Power > Intellect",
-            caps = { spellHit = 3, critTarget = 12 },
+            weapon = "2H Staff or 1H + Tome of Shadow Force (High Stamina + Spell Power + Crit)",
+            priority = "Spell Hit (3% PvP -- Suppression 3/5 covers Affliction!) > Stamina (15 HP/Stam >20; 21.56 EHP w/ Soul Link!) > Spell Crit (Pandemic 2.0x DoTs) > Shadow Spell Power > Intellect",
+            caps = { spellHit = 3, critTarget = 14 },
             order = {
-                -- Tab 1 Affliction (21 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Tab 1 Affliction (30 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts)
-                { 1, "Improved Corruption", 5 }, { 1, "Suppression", 3 }, { 1, "Improved Life Tap", 2 },
-                -- Row 2 (5 pts -> 15 total)
-                { 1, "Grim Reach", 2 }, { 1, "Improved Drains", 3 },
-                -- Row 3 (3 pts -> 18 total)
-                { 1, "Fel Concentration", 3 },
-                -- Row 4 (2 pts -> 20 total)
-                { 1, "Nightfall", 2 },
-                -- Row 5 (1 pt -> 21 total)
-                { 1, "Siphon Life", 1 },
-                -- Tab 2 Demonology (30 pts)
+                { 1, "Improved Life Tap", 2 }, { 1, "Suppression", 3 }, { 1, "Improved Corruption", 5 },
+                -- Row 2 (2 pts -> 12 total)
+                { 1, "Grim Reach", 2 },
+                -- Row 3 (7 pts -> 19 total)
+                { 1, "Fel Concentration", 3 }, { 1, "Amplify Curse", 1 }, { 1, "Pandemic", 3 },
+                -- Row 4 (3 pts -> 22 total)
+                { 1, "Nightfall", 2 }, { 1, "Curse of Exhaustion", 1 },
+                -- Row 5 (3 pts -> 25 total)
+                { 1, "Siphon Life", 1 }, { 1, "Soul Siphon", 2 },
+                -- Row 6 (5 pts -> 30 total)
+                { 1, "Shadow Mastery", 5 },
+                -- Tab 2 Demonology (21 pts)
                 -- Row 1 (10 pts)
                 { 2, "Demonic Embrace", 5 }, { 2, "Unholy Power", 5 },
                 -- Row 2 (5 pts -> 15 total)
-                { 2, "Fel Vitality", 3 }, { 2, "Demonic Aegis", 2 },
-                -- Row 3 (2 pts -> 17 total)
-                { 2, "Master Summoner", 2 },
-                -- Row 4 (3 pts -> 20 total)
-                { 2, "Fel Domination", 1 }, { 2, "Demonic Brand", 2 },
-                -- Row 5 (7 pts -> 27 total)
-                { 2, "Soul Link", 1 }, { 2, "Improved Felhunter", 3 }, { 2, "Demonic Knowledge", 3 },
-                -- Row 6 (3 pts -> 30 total)
-                { 2, "Master Demonologist", 3 },
+                { 2, "Demonic Aegis", 2 }, { 2, "Fel Vitality", 3 },
+                -- Row 3 (3 pts -> 18 total)
+                { 2, "Demonic Sacrifice", 1 }, { 2, "Master Summoner", 2 },
+                -- Row 4 (2 pts -> 20 total)
+                { 2, "Fel Domination", 1 }, { 2, "Demonic Brand", 1 },
+                -- Row 5 (1 pt -> 21 total)
+                { 2, "Soul Link", 1 },
             },
         },
         {
@@ -3238,7 +3240,8 @@ local SPEC_HIT_TALENTS = {
         { name = "arcane focus", perRank = 2, maxRank = 5, kind = "spell", conditional = true, label = "Arcane Focus" },
     },
     WARLOCK = {
-        { name = "suppression", perRank = 2, maxRank = 5, kind = "spell", conditional = true, label = "Suppression" },
+        -- ERR-087: WoW: Forever 1.60.1 Suppression grants +1% Spell Hit & -4% Threat per rank (3/5 = 3% PvP Hit cap!)
+        { name = "suppression", perRank = 1, maxRank = 5, kind = "spell", conditional = true, label = "Suppression" },
     },
     DRUID = {
         { name = "balance of power", perRank = 2, maxRank = 2, kind = "spell", conditional = false, label = "Balance of Power" },
@@ -3628,18 +3631,39 @@ function TA:RefreshFullTreePreview(buildOverride, groupOverride)
     local f = TA.fullTreeFrame
     if not f then return end
 
-    local grp = tonumber(groupOverride) or TA.fullTreeGroup or TA:GetActiveSpecGroup()
+    -- ERR-087: Always sync to active spec group when opened fresh, and keep header/badge/summary locked 1:1 to exact plotted build!
+    local grp = tonumber(groupOverride) or TA:GetActiveSpecGroup() or TA.fullTreeGroup or 1
     TA.fullTreeGroup = grp
-    local build = buildOverride or TA:GetSelectedBuild(grp)
+    local build = (type(buildOverride) == "table" and buildOverride) or TA:GetSelectedBuild(grp)
     if not build then return end
+    TA.fullTreeBuild = build
 
     local _, classToken = UnitClass("player")
     local grpLabel = (grp == 2) and "Secondary Spec (Group 2)" or "Primary Spec (Group 1)"
     local summary = TA:GetActiveGuideSummary(build, grp)
+    -- Guarantee header allocation & source strictly match the exact build plotted in the 7x4 grid
+    if type(summary) == "table" and type(build.order) == "table" and #build.order > 0 then
+        local t1, t2, t3 = 0, 0, 0
+        for _, st in ipairs(build.order) do
+            local tb = tonumber(st[1]) or 1
+            local rk = tonumber(st[3]) or 1
+            if tb == 1 then t1 = t1 + rk elseif tb == 2 then t2 = t2 + rk elseif tb == 3 then t3 = t3 + rk end
+        end
+        if (t1 + t2 + t3) > 0 then
+            summary.allocation = string.format("%d/%d/%d (%d/51)", t1, t2, t3, t1 + t2 + t3)
+        end
+        if type(build.sourceTag) == "string" and build.sourceTag ~= "" then
+            summary.sourceTag = build.sourceTag
+            summary.sourceLabel = build.sourceTag
+        elseif type(build.sourceName) == "string" and build.sourceName ~= "" then
+            summary.sourceTag = build.sourceName
+            summary.sourceLabel = build.sourceName
+        end
+    end
     local rotTag = (summary and summary.rotationIndex and summary.rotationTotal)
         and string.format("Spec %d/%d • %s", summary.rotationIndex, summary.rotationTotal, tostring(summary.sourceTag or "WOWENGINE"))
         or "Spec Pre-Load"
-    f.title:SetText(string.format("|cff00aeffWOWEngine Full Talent Tree|r — |cffffd100%s|r", tostring(build.label or "Spec")))
+    f.title:SetText(string.format("|cff00aeffWOWEngine Full Talent Tree|r -- |cffffd100%s|r", tostring(build.label or "Spec")))
     f.sub:SetText(string.format("%s  |  |cff00ff00%s|r  |  7x4 Live Tree Map (Hover for Blizzard tooltip & Lv milestone)", grpLabel, rotTag))
     if f.sourceBadge and NS.PlanBuilder and NS.PlanBuilder.GetSourceInfo then
         f.sourceBadge:SetSource(NS.PlanBuilder:GetSourceInfo(grp, build))
@@ -4332,7 +4356,11 @@ function TA:EnsureTalentBar()
         fullTreeBtn:SetPoint("RIGHT", capsBtn, "LEFT", -6, 0)
         fullTreeBtn:SetText("View Full Tree")
         fullTreeBtn:SetScript("OnClick", function()
-            pcall(function() TA:OpenFullTreePreview() end)
+            pcall(function()
+                local activeGrp = TA:GetActiveSpecGroup()
+                local activeBuild = TA:GetSelectedBuild(activeGrp)
+                TA:OpenFullTreePreview(activeBuild, activeGrp)
+            end)
         end)
         bar.fullTreeBtn = fullTreeBtn
 

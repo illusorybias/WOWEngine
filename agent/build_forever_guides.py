@@ -577,6 +577,8 @@ def pick_archetype(cls: str, spec: str, role: str) -> str:
         return "MELEE_DW"
     if cls in ("WARRIOR", "PALADIN", "SHAMAN") and ("arms" in blob or "ret" in blob or "enh" in blob):
         return "MELEE_2H"
+    if cls == "WARLOCK" and "pvp" in blob:
+        return "CASTER_SHADOW_PVP"
     if cls in ("WARLOCK", "PRIEST"):
         return "CASTER_SHADOW"
     return "CASTER_ELE_ARC"
@@ -626,6 +628,14 @@ TEN_LEVEL_BIS = {
         ("Lv 40", "SM / Uldaman / Mail Swap", "Herod's Shoulder + Scarlet Leggings + High-DPS Bow", "Confirmed 1.60.1 Dungeon"),
         ("Lv 50", "AV Lv51 Win / Maraudon / LW", "Bloodseeker (AV Quest) + Devilsaur 2pc + Blackhand's", "Confirmed 1.60.1 Quest/Craft"),
         ("Lv 60 Pre", "UBRS / LBRS / Dire Maul", "Blackcrow / Carapace Spine Crossbow + Truestrike + Tarnished Ring", "Confirmed 1.60.1 Pre-Raid"),
+    ],
+    "CASTER_SHADOW_PVP": [
+        ("Lv 10", "Starter Zone / Enchanting Wand", "Lesser Magic Wand (Ench BiS!) + High-Stamina Cloth", "Confirmed 1.60.1 Crafted"),
+        ("Lv 20", "WC / Deadmines / SFK / BFD", "Emberstone Staff (DM) / Rod of the Sleepwalker (BFD)", "Confirmed 1.60.1 Dungeon"),
+        ("Lv 30", "SM Library / GY / Tailoring", "Hypnotic Blade + Orb of Lorica + High-Stam Shadow Cloth", "Confirmed 1.60.1 Dungeon"),
+        ("Lv 40", "SM Cathedral / RFD / Tailoring", "Illusionary Rod (SM) + Shadoweave + Minor Speed Boots", "Confirmed 1.60.1 Craft/Dungeon"),
+        ("Lv 50", "BRD / Maraudon / AV / WSG", "Felcloth Hood/Gloves + Witchblade + Rod of the Ogre Magi", "Confirmed 1.60.1 Craft/Dungeon"),
+        ("Lv 60 PvP", "R10 Honor / Reals / AV-AB-WSG", "Magician's Cord (Reals) + Don Rodrigo's + Tome of Shadow Force + Insignia", "Confirmed 1.60.1 PvP Pre-Raid"),
     ],
     "CASTER_SHADOW": [
         ("Lv 10", "Starter Zone / Enchanting Wand", "Lesser Magic Wand (Ench BiS!) + Intellect/Stamina Cloth", "Confirmed 1.60.1 Crafted"),
@@ -683,6 +693,12 @@ RAID_TIER_BY_ARCHETYPE = {
         ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl); Survival S-Tier DPS; Pet Hit = Ranged Hit; Watchers Signets", "LIVE (VERIFY IDs)"),
         ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797) + Natural Flasks (274277-80)", "LIVE (VERIFY IDs)"),
         ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
+    ],
+    "CASTER_SHADOW_PVP": [
+        ("PvP Endgame", "Rank 12-14 / AB & WSG Exalted", "Warlord's/Field Marshal's Dreadweave (Stam/SP), Defiler's/Highlander's Girdle, R14 Spellblade/Staff, Minor Speed", "CONFIRMED 1.60.1"),
+        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Nemesis Skullcap (16929, 26 Stam/32 SP), Sapphiron Drape (17078), Ring of Binding (18813)", "CONFIRMED 1.60.1"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m) & Hyjal (20m)", "Crafted T1 Demonheart @ Aisarra (264797, Hit/Stam); Soulrip Staff & Dec 14 Raid Necks/Rings (nil IDs)", "LIVE (VERIFY IDs)"),
+        ("PvP Weights (1.60.1)", "First-Principles Calc", "Hit to 3% (18 SP; Suppression 3/5=3%) > Stam (1.45-1.65 SP; 15 HP/Stam) > Crit (12.5 SP w/ Pandemic 2x) > SP", "VERIFIED 1.60.1"),
     ],
     "CASTER_SHADOW": [
         ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Nemesis / Halo of Transcendence (Tier 2 Helm), Sapphiron Drape, Ring of Binding", "CONFIRMED 1.60.1"),
@@ -1279,7 +1295,7 @@ def main():
         "- **Druid (Balance/Feral/Resto)**: Rebuilt 51-pt 7-tier Balance tree with Starlight Wrath (-0.5s Starfire), Moon and Stars (Starfire pushback), 2-pt Improved Starfire (8/15% stun), passive Eclipse Wrath crit (+7/13/20%), Dreamstate, and Moonkin Form (+10% Arcane/Nature). Zero Bear Form Plated Armorfish scaling notes.",
         "- **Paladin (Ret/Prot/Holy/PvP)**: Judgement of Command no longer triggers weapon enchants or chance-on-hit effects; added Libram of Law (+4% JoC) and 1-hour Oath of Light.",
         "- **Mage (Arcane/Fire/Frost/PvP)**: Frost AoE updated (Fingers of Frost rolls once per Blizzard wave); clean single-school scaling with zero Frostfire double-dip or double-Pyroblast notes.",
-        "- **Priest & Warlock**: Added Magician's Cord (Tarnished Undermine Reals) to Pre-Raid Waist BiS; added Priest Shadow Focus Mana Burn hit & Chastise-in-Shadowform notes.",
+        "- **Priest & Warlock (v1.61.20 Recalculation)**: Upgraded Affliction PvP (`aff_pvp`, `H18`) to `31/9/11` Molten Skin (`-10%` all dmg, `10,392` EHP) + Wrack + Shadowburn; upgraded SL/Nightfall PvP (`lock_pvp`, `A11`/`A05`) to `30/21/0` Shadow Mastery + Soul Link + Pandemic + CoEx (`11,691` EHP 1v1 King); fixed `Suppression` = `1%` Hit/rank; recalculated 17-slot PvP BiS (`CASTER_SHADOW_PVP`, `Magician's Cord`, `Don Rodrigo's Band`, `Tome of Shadow Force`, `Insignia`, `Warlord/Marshal`, `Minor Speed`).",
         "- **Shaman (Ele/Enh/Resto)**: Renamed to Totem of the Maelstrom; noted Flurry no longer consumes stacks on Windfury Totem swings and Maelstrom Weapon grants +1/3/5/7/9% Spell Hit.",
         "- **Professions & Vendor Sheet (`P01`)**: Pincer Bites & Skywall Souffle (Mild Spices, 1 Small Egg), SAF-T Tabs & SAF-T Copper Bomb (Linen Cloth), Naal Mistrunner (`51.0, 52.5`), Shankys (`70.0, 29.8`), and Tunkk (`74.9, 34.6`, `limitedSupply = true`).",
         "",
