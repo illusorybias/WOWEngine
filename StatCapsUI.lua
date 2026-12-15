@@ -1731,7 +1731,7 @@ function SC:BuildFrame()
     if SC.frame then return SC.frame end
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineStatCapsFrame", UIParent, template)
-    f:SetSize(486, 526)
+    f:SetSize(486, 540)
     f:SetPoint("CENTER", UIParent, "CENTER", 250, 16)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -1861,11 +1861,12 @@ function SC:BuildFrame()
     f.guideTxt = guideTxt
     f.guideStrip = guideStrip
 
-    -- Framed Body Container for Stat Caps (dynamically sized above BiS Highlights panel)
+    -- ERR-086: Strictly Clipped Scrollable Body Container for Stat Caps (ends 10px cleanly above bisBox!)
     local bodyBox = CreateFrame("Frame", nil, f, template)
     bodyBox:SetPoint("TOPLEFT", guideStrip, "BOTTOMLEFT", 0, -6)
     bodyBox:SetPoint("TOPRIGHT", guideStrip, "BOTTOMRIGHT", 0, -6)
-    bodyBox:SetHeight(210)
+    bodyBox:SetHeight(238)
+    if bodyBox.SetClipsChildren then pcall(bodyBox.SetClipsChildren, bodyBox, true) end
     if bodyBox.SetBackdrop then
         pcall(function()
             bodyBox:SetBackdrop({
@@ -1880,19 +1881,30 @@ function SC:BuildFrame()
     end
     f.bodyBox = bodyBox
 
-    local body = bodyBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    body:SetPoint("TOPLEFT", bodyBox, "TOPLEFT", 10, -8)
-    body:SetPoint("TOPRIGHT", bodyBox, "TOPRIGHT", -10, -8)
+    local bodyScroll = CreateFrame("ScrollFrame", "WOWEngineStatCapsBodyScroll", bodyBox, "UIPanelScrollFrameTemplate")
+    bodyScroll:SetPoint("TOPLEFT", bodyBox, "TOPLEFT", 6, -6)
+    bodyScroll:SetPoint("BOTTOMRIGHT", bodyBox, "BOTTOMRIGHT", -26, 6)
+    if bodyScroll.SetClipsChildren then pcall(bodyScroll.SetClipsChildren, bodyScroll, true) end
+    f.bodyScroll = bodyScroll
+
+    local bodyChild = CreateFrame("Frame", nil, bodyScroll)
+    bodyChild:SetSize(420, 224)
+    bodyScroll:SetScrollChild(bodyChild)
+    f.bodyChild = bodyChild
+
+    local body = bodyChild:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    body:SetPoint("TOPLEFT", bodyChild, "TOPLEFT", 4, -2)
+    body:SetWidth(412)
     body:SetJustifyH("LEFT")
     body:SetJustifyV("TOP")
     if body.SetWordWrap then body:SetWordWrap(true) end
     if body.SetSpacing then body:SetSpacing(2) end
     f.body = body
 
-    -- FU-017: Bracket-Appropriate Spec BiS Panel (WoW: Forever 1.60.1 Data Only)
+    -- FU-017: Bracket-Appropriate Spec BiS Panel (WoW: Forever 1.60.1 Data Only; 10px strict gap below bodyBox)
     local bisBox = CreateFrame("Frame", nil, f, template)
-    bisBox:SetPoint("TOPLEFT", bodyBox, "BOTTOMLEFT", 0, -6)
-    bisBox:SetPoint("TOPRIGHT", bodyBox, "BOTTOMRIGHT", 0, -6)
+    bisBox:SetPoint("TOPLEFT", bodyBox, "BOTTOMLEFT", 0, -10)
+    bisBox:SetPoint("TOPRIGHT", bodyBox, "BOTTOMRIGHT", 0, -10)
     bisBox:SetHeight(134)
     if bisBox.SetBackdrop then
         pcall(function()
@@ -2282,16 +2294,27 @@ function SC:Refresh()
         local okCS, _, ctS = pcall(UnitClass, "player")
         if okCS and type(ctS) == "string" then pClassStat = ctS end
     end
-    if pClassStat == "PALADIN" then
-        table.insert(lines, "  |cff88ccffPaladin (16001):|r JoC does NOT proc weapon enchants/on-hit; Libram of Law +4% JoC.")
+    -- ERR-086: Keep Stat Caps crisp & class-focused (max 1 compact class tip; zero global patch-notes dump!)
+    local CLASS_FOREVER_TIPS = {
+        PALADIN = "|cff88ccffPaladin Tip:|r JoC does not proc weapon enchants; Libram of Law grants +4% JoC.",
+        WARLOCK = "|cff88ccffWarlock Tip:|r Drain Life scales w/ Spell Power; cap Spell Hit for Fear & DoTs.",
+        HUNTER  = "|cff88ccffHunter Tip:|r Pet Hit scales directly from Ranged Hit (+25% Pet HP/Mend).",
+        PRIEST  = "|cff88ccffPriest Tip:|r Shadow Weaving stacks 3%/hit; Power Word: Shield scales cleanly.",
+        MAGE    = "|cff88ccffMage Tip:|r Ice Barrier scales cleanly; Frost/Fire hit talents cut gear hit needed.",
+    }
+    if pClassStat and CLASS_FOREVER_TIPS[pClassStat] then
+        table.insert(lines, "  " .. CLASS_FOREVER_TIPS[pClassStat])
     end
-    table.insert(lines, "  |cfff5a623Dec 9 Forever Raids:|r Barrow Deeps (10m) | Hyjal Summit (20m) | Onyxia's Lair (40m, Drakefire Amulet)")
-    table.insert(lines, "  |cff9ec5ffArtisan's Tier (1->2):|r Rousing Seed Pod (274379, Rev 10g) @ Rhylin Stonethorn (255151, Hyjal 70.6, 51.2); Crafted T1 (39 verified + auto-capture) @ Aisarra Nightmeadow (264797, 71.0, 51.2); Raid DE: Malleable Essence (274030)")
-    table.insert(lines, "  |cff9ec5ffThe Watchers (Barrow Deeps):|r Nelanna Keeneye (Winterspring, Ruins of Kel'Theril 52.8, 40.4) — Signet Rings (up to ilvl 68), Brooch of the Wardens (final-3-boss unlock), Gray Warden Saber (Exalted)")
-    table.insert(lines, "  |cff88ffbbDec 8-9 Hotfixes:|r Pet Hit scales from Ranged Hit (+25% Pet HP/Mend) | Holy Shock +20% | Shadow Weaving 3% | Merchant's Favor (Dokimi [H]/Marcy Baker [A]): You're Hired (+3k rep/+25 Favor), Special Deliveries (+4k/+30), buffed one-time writs")
-    table.insert(lines, "  |cff88ffbbDec 10-11 Hotfixes:|r Barrow Deeps melee -25% | Explosive Trap->Entrapment | Ice Barrier/PW:S/Drain Life buffs | DM Tribute clears on death | World Buffs hit all 6 capitals.")
 
     SC.frame.body:SetText(table.concat(lines, "\n"))
+    if SC.frame.bodyChild and SC.frame.body then
+        local textH = (SC.frame.body.GetStringHeight and SC.frame.body:GetStringHeight()) or (#lines * 14)
+        SC.frame.bodyChild:SetHeight(math.max(216, math.ceil(textH) + 12))
+    end
+    if SC.frame.bodyScroll then
+        if SC.frame.bodyScroll.SetVerticalScroll then pcall(SC.frame.bodyScroll.SetVerticalScroll, SC.frame.bodyScroll, 0) end
+        if SC.frame.bodyScroll.UpdateScrollChildRect then pcall(SC.frame.bodyScroll.UpdateScrollChildRect, SC.frame.bodyScroll) end
+    end
 
     -- Populate FU-017 Top-3 Easiest UNCOLLECTED Spec BiS Rows (WoW: Forever 1.60.1)
     local pClass = nil

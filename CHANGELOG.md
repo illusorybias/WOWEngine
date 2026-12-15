@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.61.19.11 (2026-12-15 — P0 Hotfix: ERR-086 Clean Stat Caps Layout + Clipped Scroll & Verified Warlock PvP Specs 31/9/11, 21/30/0, 0/20/31)
+
+- **P0 Hotfix `ERR-086` — Crisp, Zero-Overlap `WOWEngine Stat Caps` UI (`StatCapsUI.lua`):**
+  - Removed the 6-paragraph global patch-notes dump that overflowed directly on top of the `Top 3 BiS` header, `Mode: PvP` / `Full BiS` / `Auto` buttons, and Row #1; kept the Stat Caps body focused strictly on the active character's class/spec (`Plan Focus`, `Weapon`, `Priority`, `Hit/Expertise/Defense Caps`, `Unified Crit & Power`, and at most 1 single-line class tip).
+  - Wrapped the Stat Caps body inside a strictly clipped `UIPanelScrollFrameTemplate` (`SetClipsChildren(true)` on both `bodyBox` & `bodyScroll`) inside `486x540` geometry terminating `10px` strictly above `bisBox` (`STATCAPS_BBOX: widgets=22, overflows=0, overlaps=0, gap_body_to_bis=10px`).
+- **Hotfix `ERR-086` — Verified WoW: Forever `1.60.1` Warlock PvP Specs (`TalentAdvisor.lua`, `GuideIndex.lua`, `GuideReferenceData.lua`):**
+  - Added dedicated **`Affliction PvP (31/9/11)`** (`aff_pvp`, Wrack + Shadowburn + `Suppression 3/5 (+6%)`), updated **`Warlock PvP -- SL / Nightfall (21/30/0)`** (`lock_pvp`, moving 1 pt from `Master Demonologist 4/5 -> 3/5` into `Siphon Life 1/1`), and added dedicated **`Destruction Warlock (0/20/31)`** (`destro_pvp`, Ruin + Shadowburn + Conflagrate + Bane of Havoc + Incinerate + Demonic Sacrifice).
+  - Wired `pvpBuildId` cleanly inside `GuideIndex.lua` so `H18` Affliction PvP (`31/9/11`), `A05`/`A11` Demonology/SL Nightfall PvP (`21/30/0`), and `A06` Destruction (`0/20/31`) never collide on duplicate `20/31/0` builds, updated `Curse of Agony` -> **`Bane of Agony`** across Warlock reference macros, and verified all **34/34** `51/51` builds pass `weekly_talent_meta_audit.py --strict` with `0` errors.
+
 ## 1.61.19.10 (2026-12-14 — P0 Hotfix: ERR-085 Restore Vendor Recipe Alerts on Low-Level & Unscanned Characters Regardless of Level, Skill, or Rep)
 
 - **P0 Hotfix `ERR-085` — Active-Character Vendor Recipe Alerts Never Suppressed by `"unscanned"`, Level, Skill, or Rep (`VendorRecipeAlert.lua`, `MapPins.lua`):**

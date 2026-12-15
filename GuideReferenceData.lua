@@ -91,7 +91,7 @@ GD.SPECS = {
     aff_lvl = {
         summary = "Zero-downtime Drain-Tank & DoT Warlock (40/11/0) built around Improved Corruption, Improved Drains, Pandemic DoT crits, Siphon Life, and Wrack.",
         tierNotes = "Spend 12 pts in Affliction Row 1 (Imp. Corruption 5, Suppression 5, Imp. Life Tap 2) -> Row 2 (Imp. Drains 3, Grim Reach 2, Soul Harvest 2) -> Row 3 (Imp. Bane of Agony 2, Fel Concentration 3, Amplify Curse, Pandemic 3) -> Nightfall -> Siphon Life -> Shadow Mastery -> Wrack. Finish with Demonology Row 1-2 (Demonic Embrace 5, Imp. Voidwalker 3, Fel Vitality 3).",
-        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 10% Affliction hit, leaving 6% from gear; 3% for PvP). Shadow Spell Power > Stamina (15 HP/Stam above 20) > Intellect > Spirit.",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 10% Affliction hit, leaving 6% from gear; 3% for PvP). Dec 8-11: Drain Life lower ranks buffed (R1-4 +20%, R5 +9%); +25% Pet HP & Health Funnel. Shadow Spell Power > Stamina (15 HP/Stam >20) > Intellect > Spirit.",
         gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals, Pix Xizzix). High-DPS Wand + 2H Staff or 1H + Shadow Off-Hand. Don Rodrigo's Band usable by all classes (Unique-Equipped with Don Julio's Band).",
         macros = {
             {
@@ -99,8 +99,8 @@ GD.SPECS = {
                 body = "#showtooltip Corruption\n/cast Corruption\n/petattack",
             },
             {
-                title = "Mouseover Curse of Agony",
-                body = "#showtooltip Curse of Agony\n/cast [@mouseover,harm,nodead][] Curse of Agony",
+                title = "Mouseover Bane of Agony",
+                body = "#showtooltip Bane of Agony\n/cast [@mouseover,harm,nodead][] Bane of Agony",
             },
             {
                 title = "Stopcast Fear",
@@ -111,7 +111,7 @@ GD.SPECS = {
     aff_44_7_lvl = {
         summary = "Deep Affliction solo leveling Warlock (44/7/0 — Dec 2026) maximizing DoT sustain, curse utility, Pandemic crits, Siphon Life, and Wrack with a lean 7-pt Demonology durability dip.",
         tierNotes = "Spend 44 pts in Affliction (Imp. Corruption 5, Suppression 5, Imp. Life Tap 2 -> Imp. Drains 3, Grim Reach 2, Soul Harvest 2 -> Imp. Bane of Agony 2, Fel Concentration 3, Amplify Curse, Pandemic 3 -> Nightfall 2 + Curse utility -> Siphon Life, Soul Siphon 3 -> Shadow Mastery 5 -> Wrack), then finish Demonology Row 1-2 (Demonic Embrace 5, Fel Vitality 2).",
-        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 10% Affliction hit, leaving 6% from gear; 3% for PvP). Shadow Spell Power > Stamina (15 HP/Stam above 20) > Intellect > Spirit.",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Suppression 5/5 grants 10% Affliction hit, leaving 6% from gear; 3% for PvP). Dec 8-11: Drain Life lower ranks buffed (R1-4 +20%, R5 +9%); +25% Pet HP & Health Funnel. Shadow Spell Power > Stamina (15 HP/Stam >20) > Intellect > Spirit.",
         gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals). High-DPS Wand + 2H Staff or 1H + Shadow Off-Hand; Don Rodrigo's Band (all classes, Unique-Equipped with Don Julio's Band).",
         macros = {
             {
@@ -119,8 +119,8 @@ GD.SPECS = {
                 body = "#showtooltip Corruption\n/cast Corruption\n/petattack",
             },
             {
-                title = "Mouseover Curse of Agony",
-                body = "#showtooltip Curse of Agony\n/cast [@mouseover,harm,nodead][] Curse of Agony",
+                title = "Mouseover Bane of Agony",
+                body = "#showtooltip Bane of Agony\n/cast [@mouseover,harm,nodead][] Bane of Agony",
             },
             {
                 title = "Stopcast Fear",
@@ -131,7 +131,7 @@ GD.SPECS = {
     demo_pve = {
         summary = "Resilient Demonology PvE/Solo build (9/31/11) maximizing pet scaling, Master Summoner, Soul Link survivability, and Demonic Pact group Spell Power.",
         tierNotes = "Fill Demonology Rows 1-7 in strict 5-pt tiers (Demonic Embrace 5, Unholy Power 5 -> Fel Vitality 3, Imp. Voidwalker 3 -> Master Summoner 2, Demonic Sacrifice -> Fel Domination, Demonic Brand 3 -> Soul Link, Demonic Knowledge 3 -> Master Demonologist 3 -> Demonic Pact), then add Affliction (9 pts) and Destruction (11 pts).",
-        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (3% PvP). Spell Power > Stamina (15 HP/Stam >20 scales Demonic Knowledge & pet HP) > Intellect > Spell Crit.",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (3% PvP). Dec 8-11: +25% Pet HP & Health Funnel; Drain Life lower ranks buffed (R1-4 +20%, R5 +9%). Spell Power > Stamina (15 HP/Stam >20 scales Demonic Knowledge & pet HP) > Intellect > Spell Crit.",
         gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals). 2H Staff or 1H + Off-Hand with heavy Stamina/Spell Power. Don Rodrigo's Band usable by all classes (Unique-Equipped with Don Julio's Band).",
         macros = {
             {
@@ -148,10 +148,30 @@ GD.SPECS = {
             },
         },
     },
+    aff_pvp = {
+        summary = "Affliction Wrack + Shadowburn PvP spec (31/9/11) pairing full Shadow Mastery + Pandemic DoT pressure and Curse of Exhaustion kiting with instant Shadowburn executes.",
+        tierNotes = "Spend 31 pts in Affliction (Imp. Life Tap 2, Suppression 3, Imp. Corruption 5 -> Grim Reach 2 -> Fel Concentration 3, Amplify Curse, Pandemic 3 -> Nightfall 2, Curse of Exhaustion -> Siphon Life, Soul Siphon 2 -> Shadow Mastery 5 -> Wrack), 9 pts in Demonology (Demonic Embrace 5, Demonic Aegis 2, Fel Vitality 2), and 11 pts in Destruction (Imp. Shadow Bolt 5, Bane 5, Shadowburn 1).",
+        statNotes = "PvP Spell Hit Cap: 3% (Suppression 3/5 grants +6% Affliction hit; grab 3% on gear for Shadowburn/Fear). Stamina (15 HP/Stam >20) > Shadow Spell Power > Intellect > Spell Crit (Pandemic DoT crits).",
+        gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals). High-Stamina PvP cloth + Don Rodrigo's Band (Unique-Equipped with Don Julio's Band) + Insignia trinket.",
+        macros = {
+            {
+                title = "Amplify + Curse of Exhaustion",
+                body = "#showtooltip Curse of Exhaustion\n/cast Amplify Curse\n/cast Curse of Exhaustion",
+            },
+            {
+                title = "3-DoT PvP Opener (Bane of Agony)",
+                body = "#showtooltip Bane of Agony\n/castsequence reset=combat/target/10 Bane of Agony, Corruption, Siphon Life",
+            },
+            {
+                title = "Stopcast Shadowburn Execute",
+                body = "#showtooltip Shadowburn\n/stopcasting\n/cast Shadowburn",
+            },
+        },
+    },
     lock_pvp = {
-        summary = "Soul Link / Nightfall PvP juggernaut (20/31/0) combining instant Shadow Bolt procs with massive Soul Link damage reduction and Improved Felhunter utility.",
-        tierNotes = "Take Affliction to Nightfall (Row 4, 20 pts: Imp. Corruption 5, Suppression 3, Imp. Life Tap 2, Grim Reach 2, Imp. Drains 3, Fel Concentration 3, Nightfall 2) and Demonology to 31 pts (Demonic Embrace 5, Unholy Power 5, Fel Vitality 3, Demonic Aegis 2, Master Summoner 2, Fel Domination, Demonic Brand 2, Soul Link, Imp. Felhunter 3, Demonic Knowledge 3, Master Demonologist 4).",
-        statNotes = "PvP Spell Hit Cap: 3% (covered by Suppression for Affliction; grab 3% on gear for Destruction/Fear). Stamina (15 HP/Stam >20) > Spell Power > Intellect > Spell Crit.",
+        summary = "Soul Link / Nightfall + Siphon Life PvP juggernaut (21/30/0) combining instant Shadow Bolt procs and Siphon Life self-healing with massive Soul Link damage reduction and Improved Felhunter utility.",
+        tierNotes = "Take Affliction to Siphon Life (Row 5, 21 pts: Imp. Corruption 5, Suppression 3, Imp. Life Tap 2, Grim Reach 2, Imp. Drains 3, Fel Concentration 3, Nightfall 2, Siphon Life 1) and Demonology to 30 pts (Demonic Embrace 5, Unholy Power 5, Fel Vitality 3, Demonic Aegis 2, Master Summoner 2, Fel Domination, Demonic Brand 2, Soul Link, Imp. Felhunter 3, Demonic Knowledge 3, Master Demonologist 3).",
+        statNotes = "PvP Spell Hit Cap: 3% (Suppression 3/5 grants +6% Affliction hit; grab 3% on gear for Shadow Bolt/Fear). Dec 8-11: +25% Pet HP & Health Funnel; Drain Life lower ranks buffed (R1-4 +20%, R5 +9%). Stamina (15 HP/Stam >20) > Spell Power > Intellect > Spell Crit.",
         gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals). High-Stamina PvP cloth + Don Rodrigo's Band (Unique-Equipped with Don Julio's Band) + Insignia trinket.",
         macros = {
             {
@@ -165,6 +185,26 @@ GD.SPECS = {
             {
                 title = "Death Coil Stopcast",
                 body = "#showtooltip Death Coil\n/stopcasting\n/cast Death Coil",
+            },
+        },
+    },
+    destro_pvp = {
+        summary = "Destruction Burst Warlock (0/20/31) unleashing Ruin, Shadowburn, Conflagrate, Bane of Havoc, Shadow and Flame, and Incinerate backed by Demonic Sacrifice / Fel Domination.",
+        tierNotes = "Spend 31 pts in Destruction (Destructive Reach 2, Imp. Shadow Bolt 5, Bane 5 -> Cataclysm 3 -> Ruin 5, Shadowburn -> Intensity 2, Conflagrate -> Bane of Havoc -> Shadow and Flame 5 -> Incinerate) and 20 pts in Demonology (Demonic Embrace 5, Unholy Power 5 -> Demonic Aegis 2, Fel Vitality 3 -> Demonic Sacrifice, Master Summoner 2 -> Fel Domination, Demonic Brand 1).",
+        statNotes = "Spell Hit Cap: 3% PvP / 5% Dungeon / 16% Raid Boss. Spell Power > Spell Crit (Ruin + Shadow and Flame) > Stamina (15 HP/Stam >20) > Intellect.",
+        gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals). High Spell Crit + Fire/Shadow Spell Power pieces + Don Rodrigo's Band (Unique-Equipped with Don Julio's Band).",
+        macros = {
+            {
+                title = "Stopcast Conflagrate Burst",
+                body = "#showtooltip Conflagrate\n/stopcasting\n/cast Conflagrate",
+            },
+            {
+                title = "Stopcast Shadowburn Finisher",
+                body = "#showtooltip Shadowburn\n/stopcasting\n/cast Shadowburn",
+            },
+            {
+                title = "Mouseover Bane of Havoc",
+                body = "#showtooltip Bane of Havoc\n/cast [@mouseover,harm,nodead][] Bane of Havoc",
             },
         },
     },
@@ -255,7 +295,7 @@ GD.SPECS = {
     bm_lvl = {
         summary = "Premier solo & dungeon leveling build (31/20/0) turning your pet into an unstoppable tank/DPS engine with Bestial Wrath, Frenzy, and Trueshot Aura.",
         tierNotes = "Spend 10 legal points in BM Rows 1-2 (Endurance Training 5, Focused Fire 2, Imp. Aspect of the Monkey 3) before Row 3 (Pathfinding 2, Bestial Swiftness, Unleashed Fury 5) -> Ferocity 5 -> Intimidation -> Bestial Discipline 2 -> Frenzy 4 -> Bestial Wrath. Then fill MM Row 1 Lethal Attacks 5 before Row 2 Efficiency 5 & Careful Aim 5 -> Trueshot Aura -> Mortal Shots 4.",
-        statNotes = "Ranged Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Agility > Attack Power > Ranged Crit > Intellect (mana pool for sustained solo farming).",
+        statNotes = "Ranged Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Dec 8-11: Pet Hit scales from Ranged Hit (+25% Pet HP & Mend Pet); Explosive Trap triggers Entrapment. Agility > Attack Power > Ranged Crit > Intellect.",
         gearNotes = "Slow Bow/Gun/Crossbow (2.8+ speed) + Quiver/Ammo Pouch for 15% ranged haste + 2H Agility/AP stat stick (Polearm/Staff/2H Sword). Tame a Cat (fast attack speed for Frenzy) or Boar/Owl for solo leveling.",
         macros = {
             {
@@ -275,7 +315,7 @@ GD.SPECS = {
     mm_pve = {
         summary = "Endgame Raid Marksmanship DPS (2/31/18) delivering Trueshot Aura party AP, Mortal Shots crit scaling, Sniper Shot burst, and Surefooted hit/root defense.",
         tierNotes = "Start MM with Row 1 Lethal Attacks 5 before Row 2 Efficiency 5 & Careful Aim 5 -> Trueshot Aura -> Mortal Shots 5 -> Barrage 3 -> Scatter Shot -> Ranged Weapon Spec 5 -> Sniper Shot (31 pts). Then Survival Row 1 Improved Tracking 5 -> Entrapment 5 -> Survivalist 5 -> Surefooted 3 (18 pts) + 2 pts in BM Endurance Training.",
-        statNotes = "Ranged Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss (Surefooted 3/3 supplies 3% hit, leaving 6% needed from gear for Lv 63 bosses!). Agility > Ranged Crit > Attack Power > Intellect.",
+        statNotes = "Ranged Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss (Surefooted 3/3 supplies 3% hit, leaving 6% from gear). Dec 8-11: Pet Hit scales from Ranged Hit (+25% Pet HP/Mend); Explosive Trap triggers Entrapment. Agility > Ranged Crit > AP > Intellect.",
         gearNotes = "Slow high top-end Bow or Crossbow (3.0+ speed) + top-tier arrows/bullets + 15% speed Quiver + Agility/Crit 2H weapon (or dual 1H Agility weapons with +15 Agi enchants).",
         macros = {
             {
@@ -293,9 +333,9 @@ GD.SPECS = {
         },
     },
     hunt_pvp = {
-        summary = "Kiting & Burst Hunter PvP build (0/21/22+) pairing Scatter Shot + Freezing Trap combos with Entrapment, Improved Wing Clip, Surefooted, and Deterrence.",
-        tierNotes = "MM 21 pts: Row 1 Lethal Attacks 5 -> Efficiency 5 -> Careful Aim 5 -> Mortal Shots 5 -> Scatter Shot. Survival 22 pts: Row 1 Deflection 5 -> Entrapment 5 -> Imp. Wing Clip 3 -> Survivalist 5 -> Surefooted 3 -> Deterrence.",
-        statNotes = "PvP Hit Cap: 5% (2% from gear with Surefooted 3/3). Stamina > Agility > Crit > Attack Power. Keep Engineering grenades & Frost Trap ready for deadzone control.",
+        summary = "S-Tier Phase 1 Raid DPS & Kiting/Burst PvP Survival/MM Hunter (0/21/30 PvP / 0/20/31 Raid — Dec 13, 2026) pairing Scatter Shot + Freezing Trap combos with Entrapment (now triggered by Explosive Trap), Surefooted, and Deterrence.",
+        tierNotes = "MM 21 pts: Row 1 Lethal Attacks 5 -> Efficiency 5 -> Careful Aim 5 -> Mortal Shots 5 -> Scatter Shot. Survival 22+ pts: Row 1 Deflection 5 -> Entrapment 5 (Dec 10-11: Explosive Trap triggers Entrapment!) -> Imp. Wing Clip 3 -> Survivalist 5 -> Surefooted 3 -> Deterrence.",
+        statNotes = "Hit Cap: 5% PvP / 9% Raid Boss (Surefooted 3/3 grants 3%). Dec 8-11: Pet Hit scales from Ranged Hit (+25% Pet HP & Mend Pet); Explosive Trap triggers Entrapment. Stamina/Agility > Crit > Attack Power.",
         gearNotes = "Slow high-burst Bow/Crossbow + high Stamina/Agility 2H stat stick + Quiver. Prioritize Mail with heavy Stamina & Agility.",
         macros = {
             {
@@ -317,7 +357,7 @@ GD.SPECS = {
     frost_lvl = {
         summary = "Safest solo & AoE farming Mage spec (0/0/51 — Dec 2, 2026) featuring Improved Blizzard slows (Fingers of Frost rolls once per Blizzard wave), Shatter + Ice Lance combos, Cold Snap resets, and Ice Barrier.",
         tierNotes = "Row 1: Imp. Frostbolt 5, Precision 3 -> Row 2: Ice Shards 5, Imp. Frost Nova 2, Permafrost 3 -> Row 3: Imp. Blizzard 3, Frost Channeling 3, Ice Lance -> Row 4: Ice Block, Shatter 3, Arctic Reach 2 -> Row 5: Cold Snap, Imp. Cone of Cold 3, Fingers of Frost 2 (rolls once per Blizzard wave) -> Row 6: Winter's Chill 5 -> Row 7: Ice Barrier -> finish Frostbite 3 & Frost Warding 2.",
-        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Precision 3/3 supplies 3%; solo AoE needs ~4-6%). Frost Spell Power > Intellect > Spell Crit > Stamina (15 HP/Stam >20). Dec 2026 AoE Rule: Fingers of Frost rolls once per Blizzard wave.",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Precision 3/3 supplies 3%; solo AoE needs ~4-6%). Dec 11: Ice Barrier lower ranks buffed (R1-2 +20%, R3 +10%); Fingers of Frost rolls once per Blizzard wave. Frost SP > Int > Crit > Stam (15 HP/Stam >20).",
         gearNotes = "2H Staff or 1H Sword/Dagger + Off-Hand + high-DPS Wand. Don Rodrigo's Band usable by all classes (Unique-Equipped with Don Julio's Band). Prioritize Int/Stam for AoE grinding or +Frost Spell Damage for single-target.",
         macros = {
             {
@@ -337,7 +377,7 @@ GD.SPECS = {
     frost_32_16_3 = {
         summary = "Hybrid Arcane / Fire / Frost leveling Mage (16/3/32 — Dec 2, 2026) combining Ice Barrier, Shatter, and Winter's Chill control with Arcane Concentration Clearcasting and Incineration crit.",
         tierNotes = "Frost 32 pts: Imp. Frostbolt 5, Precision 3 -> Ice Shards 5, Imp. Frost Nova 2 -> Imp. Blizzard 3 (Fingers of Frost rolls once per Blizzard wave), Frost Channeling 1, Ice Lance -> Ice Block, Shatter 3, Arctic Reach 1 -> Cold Snap -> Winter's Chill 5 -> Ice Barrier. Arcane 16 pts: Imp. Channeling 5 -> Arcane Subtlety 2, Arcane Concentration 5, Missile Barrage 2 -> Arcane Impact 2. Fire 3 pts: Incineration 3.",
-        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Precision 3/3 supplies 3%; Lv62 Dungeons need 2% from gear). Frost Spell Power > Intellect > Spell Crit > Stamina (15 HP/Stam >20).",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Precision 3/3 supplies 3%; Lv62 Dungeons need 2% from gear). Dec 11: Ice Barrier lower ranks buffed (R1-2 +20%, R3 +10%). Frost Spell Power > Intellect > Spell Crit > Stamina (15 HP/Stam >20).",
         gearNotes = "2H Intellect/Spell Power Staff or 1H + Off-Hand + high-DPS Wand. Don Rodrigo's Band usable by all classes (Unique-Equipped with Don Julio's Band).",
         macros = {
             {
@@ -377,7 +417,7 @@ GD.SPECS = {
     mage_pvp = {
         summary = "Control & Shatter-burst PvP Frost Mage (Dec 2, 2026) featuring Frostbite procs, Fingers of Frost (rolls once per Blizzard wave) + Ice Lance shatters, Ice Block, Cold Snap, and Ice Barrier.",
         tierNotes = "Frost 40 pts: Row 1 Imp. Frostbolt 5, Precision 3 -> Row 2 Ice Shards 5, Frostbite 3, Imp. Frost Nova 2 -> Row 3 Ice Lance, Frost Channeling 3 -> Row 4 Ice Block, Shatter 3, Arctic Reach 2 -> Row 5 Cold Snap, Fingers of Frost 2 (once per Blizzard wave), Imp. Cone of Cold 3 -> Row 6 Winter's Chill 5 -> Row 7 Ice Barrier.",
-        statNotes = "PvP Spell Hit Cap: 3% (fully covered by Precision 3/3!). Stamina (15 HP/Stam >20) > Intellect > Spell Power > Spell Crit.",
+        statNotes = "PvP Spell Hit Cap: 3% (fully covered by Precision 3/3!). Dec 11: Ice Barrier lower ranks buffed (R1-2 +20%, R3 +10%); Frigid Power is Magic-dispellable. Stamina (15 HP/Stam >20) > Intellect > Spell Power > Spell Crit.",
         gearNotes = "High-Stamina PvP Cloth + 1H/Off-Hand or Stamina Staff + Don Rodrigo's Band (Unique-Equipped with Don Julio's Band) + PvP Trinket. Keep Rank 1 Frostbolt bound for fast chill/slow applications.",
         macros = {
             {
@@ -399,7 +439,7 @@ GD.SPECS = {
     shadow_lvl = {
         summary = "Zero-downtime Spirit Tap & Mind Flay Shadow build (13/0/38 — Dec 2, 2026) with Shadow Focus applying hit to Mana Burn, Chastise castable in Shadowform, Vampiric Embrace sustain, and Wand efficiency.",
         tierNotes = "Take Shadow Row 1 Spirit Tap 5 & Shadow Focus 5 (also grants hit to Mana Burn!) -> Imp. SW:P 2, Imp. Mind Blast 5, Shadow Reach 2 -> Mind Flay, Imp. Mind Flay 2 -> Vampiric Embrace, Shadow Weaving 3 -> Devouring Contagion 2 -> Darkness 5 -> Shadowform (Chastise remains castable in Shadowform!) -> Dark Inspiration 4. Finish Discipline Row 1-3 (Wand Spec 2, Twin Disciplines 5, Silent Resolve 3, Meditation 3).",
-        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Shadow Focus 5/5 grants 10% Shadow & Mana Burn hit, leaving 6% from gear; 0% extra needed for PvP). Dec 2026: Chastise can be cast in Shadowform. Shadow Power > Spirit > Intellect > Stamina (15 HP/Stam >20).",
+        statNotes = "Spell Hit Cap: 16% vs Lv63 Raid bosses (Shadow Focus 5/5 grants 10% Shadow & Mana Burn hit, leaving 6% from gear; 0% extra needed for PvP). Dec 8-11: PW:S lower ranks buffed (R1-6 +30%, R7 +20%, R8 +15%, R9 +7%); Shadow Weaving 3%; Chastise castable in Shadowform. Shadow Power > Spirit > Int > Stam (15 HP/Stam >20).",
         gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals, Pix Xizzix). Upgrade Wands every 5-8 levels + 2H Spirit/Shadow Staff; Don Rodrigo's Band usable by all classes (Unique-Equipped with Don Julio's Band).",
         macros = {
             {
@@ -419,7 +459,7 @@ GD.SPECS = {
     holy_pve = {
         summary = "Raid-ready Holy / Discipline Healer (21/30/0 — Dec 2, 2026) uniting Discipline Penance, Inner Focus, and Meditation with Holy Divine Fury, Inspiration, and Spiritual Healing.",
         tierNotes = "Discipline 21 pts: Twin Disciplines 5 -> Silent Resolve 3, Mental Strength 5 -> Inner Focus, Meditation 3, Mental Agility 3 -> Penance (Row 5). Holy 30 pts: Imp. Renew 3, Holy Spec 5 -> Divine Fury 5 -> Inspiration 3 -> Imp. Healing 3, Holy Reach 2 -> Spiritual Guidance 5, Spirit of Redemption -> Spiritual Healing 3.",
-        statNotes = "Bonus Healing > Spirit (scales Meditation MP5 & Spiritual Guidance) > MP5 > Intellect > Stamina (15 HP/Stam >20). Note: Shadow Focus applies hit to Mana Burn; Chastise is castable in Shadowform.",
+        statNotes = "Bonus Healing > Spirit (scales Meditation MP5 & Spiritual Guidance) > MP5 > Intellect > Stamina (15 HP/Stam >20). Dec 11: PW:S lower-rank absorb buffed (R1-6 +30%, R7 +20%, R8 +15%, R9 +7%); Shadow Focus applies hit to Mana Burn; Chastise castable in Shadowform.",
         gearNotes = "Pre-Raid Waist Option: Magician's Cord (Tarnished Undermine Reals) for Spell Power/Mana utility + 1H Healing Mace/Dagger & Spirit Off-Hand. Don Rodrigo's Band usable by all classes (Unique-Equipped with Don Julio's Band).",
         macros = {
             {
@@ -439,7 +479,7 @@ GD.SPECS = {
     priest_pvp = {
         summary = "Disruptive Shadow / Silence PvP Priest (15/0/36 — Dec 2, 2026) combining Shadow Focus Mana Burn hit, Chastise castable in Shadowform, Blackout stuns, Silence lockouts, and Martyrdom.",
         tierNotes = "Shadow 36 pts: Blackout 5, Shadow Focus 5 (now applies hit to Mana Burn!) -> Imp. SW:P 2, Imp. Mind Blast 5, Shadow Reach 2 -> Mind Flay, Imp. Psychic Scream 2 -> Vampiric Embrace, Shadow Weaving 3 -> Silence, Devouring Contagion 2 -> Darkness 5, Early Demise -> Shadowform (Chastise castable without dropping Shadowform!). Discipline 15 pts: Twin Disciplines 5 -> Martyrdom 2, Mental Strength 3 -> Imp. PW:S 3, Inner Focus, Meditation 1.",
-        statNotes = "PvP Spell Hit Cap: 3% (fully covered by Shadow Focus for Shadow spells AND Mana Burn!). Dec 2026: Chastise is castable in Shadowform. Stamina (15 HP/Stam >20) > Shadow Spell Power > Intellect > Spirit.",
+        statNotes = "PvP Spell Hit Cap: 3% (fully covered by Shadow Focus for Shadow spells AND Mana Burn!). Dec 11: PW:S lower-rank absorb buffed (R1-6 +30%, R7 +20%, R8 +15%, R9 +7%); Chastise castable in Shadowform. Stamina (15 HP/Stam >20) > Shadow SP > Int > Spirit.",
         gearNotes = "Pre-Raid Waist BiS: Magician's Cord (Tarnished Undermine Reals). High-Stamina Shadow cloth + Don Rodrigo's Band (Unique-Equipped with Don Julio's Band) + PvP Insignia.",
         macros = {
             {
@@ -479,9 +519,9 @@ GD.SPECS = {
         },
     },
     rogue_pvp = {
-        summary = "High-control Subtlety / Hemorrhage PvP Rogue (21/0/30) featuring Master of Deception, Premeditation, Preparation cooldown resets, Hemorrhage, and Cold Blood.",
-        tierNotes = "Subtlety 25 pts: Row 1 Master of Deception 3, Opportunity 3, Setup 2 -> Row 2 Camouflage 3, Dirty Deeds 2 -> Row 3 Initiative 3, Serrated Blades 3, Premeditation -> Row 4 Elusiveness 2, Ghostly Strike -> Row 5 Preparation, Hemorrhage. Assassination 16 pts: Malice 5 -> Ruthlessness 3, Imp. Slice and Dice 3 -> Vigor 2, Lethality 2 -> Cold Blood.",
-        statNotes = "PvP Hit Cap: 5% melee hit (prevents Blind/Kidney Shot/Gouge misses). Stamina > Agility > Crit > Attack Power.",
+        summary = "S-Tier Phase 1 Raid DPS & High-Control PvP Subtlety / Hemorrhage Rogue (21/0/30 — Dec 13, 2026) featuring Master of Deception, Premeditation, Preparation cooldown resets, Rupture/Garrote bleed scaling, Hemorrhage, and Cold Blood.",
+        tierNotes = "Subtlety 30 pts: Row 1 Master of Deception 3, Opportunity 3, Setup 2 -> Row 2 Camouflage 3, Dirty Deeds 2 -> Row 3 Initiative 3, Serrated Blades 3, Premeditation -> Row 4 Elusiveness 2, Ghostly Strike -> Row 5 Preparation, Hemorrhage -> Row 6 Deadliness 5. Assassination 21 pts: Malice 5 -> Ruthlessness 3, Murder 2 -> Imp. Slice and Dice 3, Relentless Strikes, Lethality 5 -> Vigor -> Cold Blood.",
+        statNotes = "Hit Cap: 5% PvP / 9% Raid Boss (6.5% Expertise for Barrow Deeps / Hyjal Summit). Stamina/Agility > Crit > Attack Power.",
         gearNotes = "Slow high top-end Main-Hand Sword or Mace (maximizes Hemorrhage/Ghostly Strike damage) + Fast Off-Hand with Crippling/Wound Poison. Carry Blinding Powder & Flash Powder.",
         macros = {
             {
@@ -503,7 +543,7 @@ GD.SPECS = {
     enh_lvl = {
         summary = "Fast-paced Enhancement Melee/Maelstrom build (0/39/12 — Dec 2, 2026) blending Flurry (no longer consumes stacks on Windfury Totem swings), Stormstrike, Totem of the Maelstrom, Spirit Weapons, and Rage of the Farseer.",
         tierNotes = "Enhancement 39 pts: Row 1 Thundering Strikes 5, Ancestral Knowledge 5 -> Row 2 Mental Dexterity 3, Imp. Lightning Shield 3 -> Row 3 Elemental Weapons 3, Shamanistic Focus -> Row 4 Flurry 5 (Windfury Totem swings no longer consume Flurry stacks!), Stormstrike, Imp. Ghost Wolf 2 -> Row 5 Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Row 6 Maelstrom Weapon 5 -> Row 7 Rage of the Farseer. Restoration 12 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 3 -> Water Shield.",
-        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Dec 2026: Flurry no longer consumes stacks on Windfury Totem extra swings! Strength > Agility > Crit > Intellect (Mental Dexterity AP).",
+        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Dec 2026: Flurry no longer consumes stacks on Windfury Totem extra swings; Maelstrom Weapon grants +1/3/5/7/9% Spell Hit! Strength > Agility > Crit > Intellect (Mental Dexterity AP).",
         gearNotes = "Slow 2H Axe/Mace early or slow MH Dual-Wield after Spirit Weapons + Totem of the Maelstrom relic. Don Julio's + Don Rodrigo's are Unique-Equipped together.",
         macros = {
             {
@@ -523,7 +563,7 @@ GD.SPECS = {
     enh_4_36_11 = {
         summary = "Dec 2026 Enhancement leveling build (4/36/11) pushing deep into Rage of the Farseer & Maelstrom Weapon 5/5 with Flurry no longer consumed by Windfury Totem swings, Totem of the Maelstrom, and Water Shield.",
         tierNotes = "Enhancement 36 pts: Thundering Strikes 5, Ancestral Knowledge 5 -> Mental Dexterity 3, Imp. Lightning Shield 2 -> Elemental Weapons 3, Shamanistic Focus -> Flurry 5 (Windfury Totem swings do not consume stacks), Stormstrike -> Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Maelstrom Weapon 5 -> Rage of the Farseer. Restoration 11 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 2 -> Water Shield. Elemental 4 pts: Concussion 4.",
-        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Flurry no longer consumes stacks on Windfury Totem swings. Strength > Agility > Crit > Intellect.",
+        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Flurry no longer consumes stacks on Windfury Totem swings; Maelstrom Weapon grants +1/3/5/7/9% Spell Hit. Strength > Agility > Crit > Intellect.",
         gearNotes = "Slow 2H Axe/Mace early or slow MH Dual-Wield after Spirit Weapons + Totem of the Maelstrom relic. Maintain Water Shield and Windfury/Flametongue imbues.",
         macros = {
             {
@@ -543,7 +583,7 @@ GD.SPECS = {
     enh_7_33_11 = {
         summary = "Dec 2026 Enhancement / Elemental hybrid build (7/33/11) pairing Stormstrike, Flurry (Windfury Totem swings no longer consume stacks), Totem of the Maelstrom, and Maelstrom Weapon with Concussion 5/5 + Water Shield.",
         tierNotes = "Enhancement 33 pts: Thundering Strikes 5, Ancestral Knowledge 5 -> Mental Dexterity 3, Imp. Lightning Shield 2 -> Elemental Weapons 3, Shamanistic Focus -> Flurry 5 (no stack loss on Windfury Totem swings), Stormstrike -> Spirit Weapons, Mental Quickness 2, Imp. Stormstrike 2 -> Maelstrom Weapon 3. Restoration 11 pts: Tidal Focus 5 -> Mindfulness 3, Natural Grace 2 -> Water Shield. Elemental 7 pts: Concussion 5, Convection 2.",
-        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Flurry no longer consumes stacks on Windfury Totem swings. Strength > Agility > Crit > Intellect.",
+        statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Flurry no longer consumes stacks on Windfury Totem swings; Maelstrom Weapon grants +1/3/5/7/9% Spell Hit. Strength > Agility > Crit > Intellect.",
         gearNotes = "Slow 2H weapon or matched slow Dual-Wield weapons + Totem of the Maelstrom relic. Keep Water Shield up for continuous zero-downtime pulls.",
         macros = {
             {
@@ -626,7 +666,7 @@ GD.SPECS = {
         summary = "Relentless Dual-Wield Fury Raid DPS (17/34/0) scaling exponentially with Flurry haste, Death Wish burn windows, Bloodthirst, and Arms Impale.",
         tierNotes = "Fury 34 pts: Row 1 Cruelty 5, Booming Voice 5 -> Row 2 Unbridled Wrath 5 -> Row 3 Furious Precision 3, Enrage 2 -> Row 4 Dual Wield Spec 5, Imp. Execute 2 -> Row 5 Death Wish -> Row 6 Flurry 3, Imp. Whirlwind 2 -> Row 7 Bloodthirst. Arms 17 pts: Imp. Heroic Strike 3, Imp. Rend 3 -> Imp. Tactical Mastery 3, Imp. Charge 2 -> Anger Management, Deep Wounds 3 -> Impale 2.",
         statNotes = "Melee Hit Cap: 5% PvP / 6% Dungeon / 9% Raid Boss. Expertise Soft Cap: 6.5%. Hit (to cap) > Expertise > Crit (fuels Flurry & Impale) > Strength / Attack Power.",
-        gearNotes = "Slow high-damage Main-Hand (2.5-2.8 speed) + Fast Off-Hand (1.4-2.0 speed) Swords/Axes/Daggers matching racial Weapon Skill if applicable. Dual Crusader enchants for raid.",
+        gearNotes = "Slow high-damage Main-Hand (2.5-2.8 speed) + Fast Off-Hand (1.4-2.0 speed) Swords/Axes/Daggers (zero racial weapon skills in Forever 1.60.1). Dual Crusader enchants for raid.",
         macros = {
             {
                 title = "Bloodthirst + Start Attack",
@@ -775,10 +815,10 @@ GD.ROTATIONS = {
         },
     },
     WARLOCK_AFF = {
-        priority = "1. Send Pet -> apply Curse of Agony (or Elements/Shadow in raids) -> Corruption -> Siphon Life -> Immolate.\n2. Filler: Drain Life (drain-tanking) or Shadow Bolt (on Nightfall procs / raid DPS); Life Tap whenever mana dips.\n3. Finish low-HP mobs with Drain Soul (for Soul Shards) or Wand.",
+        priority = "1. Send Pet -> apply Bane of Agony (or Elements/Shadow in raids) -> Corruption -> Siphon Life -> Immolate.\n2. Filler: Drain Life (drain-tanking) or Shadow Bolt (on Nightfall procs / raid DPS); Life Tap whenever mana dips.\n3. Finish low-HP mobs with Drain Soul (for Soul Shards) or Wand.",
         macro = {
             title = "Affliction DoT Opener (Native Slash)",
-            body = "#showtooltip Corruption\n/petattack\n/castsequence reset=combat/target/12 Curse of Agony, Corruption, Siphon Life, Drain Life",
+            body = "#showtooltip Corruption\n/petattack\n/castsequence reset=combat/target/12 Bane of Agony, Corruption, Siphon Life, Drain Life",
         },
     },
     WARLOCK_DESTRO = {
@@ -848,7 +888,7 @@ function GD:GetSpecRotation(classToken, build)
         if string.find(blob, "fire", 1, true) then return GD.ROTATIONS.MAGE_FIRE end
         return GD.ROTATIONS.MAGE_FROST
     elseif cls == "WARLOCK" then
-        if string.find(blob, "destro", 1, true) or string.find(blob, "ruin", 1, true) then return GD.ROTATIONS.WARLOCK_DESTRO end
+        if string.find(blob, "destro", 1, true) or string.find(blob, "destruc", 1, true) or string.find(blob, "ruin", 1, true) then return GD.ROTATIONS.WARLOCK_DESTRO end
         return GD.ROTATIONS.WARLOCK_AFF
     elseif cls == "DRUID" then
         if string.find(blob, "resto", 1, true) or string.find(blob, "heal", 1, true) then return GD.ROTATIONS.DRUID_RESTO end

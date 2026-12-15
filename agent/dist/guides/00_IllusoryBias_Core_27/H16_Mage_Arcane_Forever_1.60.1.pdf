@@ -22,19 +22,20 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
 endobj
 8 0 obj
-<< /Length 8163 >>
+<< /Length 8273 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
 q 0.059 0.137 0.259 rg 0.961 0.651 0.137 RG 1.00 w 20.00 716.00 572.00 56.00 re B Q
 q BT /F2 8.5 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 756.77 Tm (WOWENGINE // ILLUSORYBIAS PERSONAL ROSTER  [H16]) Tj ET Q
 q BT /F2 15.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 738.25 Tm (Mage -- Arcane  \(31/20/0\)) Tj ET Q
-q BT /F1 7.8 Tf 0.720 0.800 0.900 rg 1 0 0 1 30.00 724.37 Tm (WoW: Forever 1.60.1 \(Interface 16001\)  |  Role: Caster DPS  |  Source: ILLUSORYBIAS PERSONAL ROSTER \(CORE\)  |  Updated: 2026-12-02) Tj ET Q
+q BT /F1 7.8 Tf 0.720 0.800 0.900 rg 1 0 0 1 30.00 724.37 Tm (WoW: Forever 1.60.1 \(Interface 16001\)  |  Role: Caster DPS  |  Source: ILLUSORYBIAS PERSONAL ROSTER \(CORE\)  |  Updated: 2026-12-13) Tj ET Q
 q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 1.10 w 20.00 622.00 572.00 84.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 690.35 Tm (PICKED ROSTER SPEC PROFILE & EXECUTIVE SUMMARY \(LIVE 1.60.1\)) Tj ET Q
 q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 675.95 Tm (High-burst Arcane / Fire Raid DPS \(31/20/0 -- Dec 2, 2026\) leveraging Missile Barrage, Arcane) Tj ET Q
 q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 664.95 Tm (Blast, Presence of Mind, Arcane Power, and clean single-school Ignite scaling.) Tj ET Q
-q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 641.37 Tm (Hotfix / Audit Note: Dec 2, 2026: Clean single-school Arcane/Fire scaling.) Tj ET Q
+q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 641.37 Tm (Hotfix / Audit Note: Dec 11 hotfix: Lower-rank Mana Shield/Ward scaling; clean single-school) Tj ET Q
+q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 631.37 Tm (Arcane/Fire scaling.) Tj ET Q
 q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 470.00 572.00 142.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 597.35 Tm (51/51 TALENT PROGRESSION ROADMAP \(31/20/0 -- INTERFACE 16001\)) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 593.00 m 582.00 593.00 l S Q
@@ -102,7 +103,7 @@ q BT /F2 7.2 Tf 0.961 0.651 0.137 rg 1 0 0 1 516.00 24.88 Tm (Page 1 of 2 \(Port
 endstream
 endobj
 9 0 obj
-<< /Length 11128 >>
+<< /Length 11392 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -174,47 +175,50 @@ q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 407.71 Tm (Netherwind / Ten 
 q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 398.31 Tm (Sapphiron Drape) Tj ET Q
 q BT /F2 7.3 Tf 0.063 0.725 0.506 rg 1 0 0 1 490.00 403.80 Tm (CONFIRMED 1.60.1) Tj ET Q
 q 0.059 0.137 0.259 rg 0.961 0.651 0.137 RG 0.70 w 26.00 342.00 560.00 38.00 re B Q
-q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 365.62 Tm (Live 1.60.1 Raid) Tj ET Q
-q BT /F2 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 122.00 365.37 Tm (Barrow Deeps) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 367.71 Tm ([UNCONFIRMED 1.60.1 DROP TABLE] Spell Power/Crit) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 358.31 Tm (caster upgrades -- verify on) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 348.91 Tm (wowhead.com/forever/database) Tj ET Q
-q BT /F2 7.3 Tf 0.961 0.651 0.137 rg 1 0 0 1 490.00 363.80 Tm (UNCONFIRMED) Tj ET Q
+q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 365.62 Tm (Phase 1 Raid) Tj ET Q
+q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 356.12 Tm (\(Dec 14 Loot\)) Tj ET Q
+q BT /F2 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 122.00 365.37 Tm (Barrow Deeps \(10m\)) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 367.71 Tm (Dec 14 loot rework \(+latter-boss iLvl\); Formula:) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 358.31 Tm (Totem of Urgency \(279298\) + Watchers Signets) Tj ET Q
+q BT /F2 7.3 Tf 0.961 0.651 0.137 rg 1 0 0 1 490.00 363.80 Tm (LIVE \(VERIFY) Tj ET Q
+q BT /F2 7.3 Tf 0.961 0.651 0.137 rg 1 0 0 1 490.00 354.60 Tm (IDs\)) Tj ET Q
 q 0.059 0.137 0.259 rg 0.961 0.651 0.137 RG 0.70 w 26.00 302.00 560.00 38.00 re B Q
-q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 325.62 Tm (Live 1.60.1 Raid) Tj ET Q
-q BT /F2 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 122.00 325.37 Tm (Hyjal Summit) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 327.71 Tm ([UNCONFIRMED 1.60.1 DROP TABLE] Endgame caster) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 318.31 Tm (staff/trinket -- verify on) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 308.91 Tm (wowhead.com/forever/database) Tj ET Q
-q BT /F2 7.3 Tf 0.961 0.651 0.137 rg 1 0 0 1 490.00 323.80 Tm (UNCONFIRMED) Tj ET Q
+q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 325.62 Tm (Phase 1 Raid) Tj ET Q
+q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 316.12 Tm (\(Dec 14 Loot\)) Tj ET Q
+q BT /F2 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 122.00 325.37 Tm (Hyjal Summit \(20m\)) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 327.71 Tm (Dec 14 loot rework \(+latter-boss iLvl\); Crafted T1 @) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 318.31 Tm (Aisarra \(264797\); Astral Veil & King's Covenant \(nil) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 308.91 Tm (IDs\)) Tj ET Q
+q BT /F2 7.3 Tf 0.961 0.651 0.137 rg 1 0 0 1 490.00 323.80 Tm (LIVE \(VERIFY) Tj ET Q
+q BT /F2 7.3 Tf 0.961 0.651 0.137 rg 1 0 0 1 490.00 314.60 Tm (IDs\)) Tj ET Q
 q 0.039 0.098 0.184 rg 0.160 0.310 0.520 RG 0.70 w 26.00 262.00 560.00 38.00 re B Q
 q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 285.62 Tm (Future Raid) Tj ET Q
 q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 276.12 Tm (Tiers) Tj ET Q
 q BT /F2 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 122.00 285.37 Tm (Post-1.60.1) Tj ET Q
 q BT /F2 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 122.00 275.57 Tm (Releases) Tj ET Q
 q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 287.71 Tm ([UPCOMING / UNRELEASED IN 1.60.1] Zero Classic) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 278.31 Tm (Era/TBC/Retail assumptions imported) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 278.31 Tm (Era/TBC/WotLK/Retail assumptions imported) Tj ET Q
 q BT /F2 7.3 Tf 0.720 0.800 0.900 rg 1 0 0 1 490.00 283.80 Tm (UPCOMING) Tj ET Q
 q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 1.00 w 20.00 158.00 572.00 88.00 re B Q
-q BT /F2 8.6 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 231.69 Tm (GLOBAL STAT FOOTER \(DEC 1-2, 2026 LIVE 1.60.1\) & ADDON INTEGRATION) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 218.71 Tm (* DEC 1-2, 2026 LIVE 1.60.1 SCALING: 15 HP/Stamina above 20 Stamina  |  +25%) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 208.51 Tm (consumable/bandage/drink restore  |  +10% Lv50+ dungeon dmg) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 198.31 Tm (* PRE-RAID BiS RINGS: Don Julio's Band + Don Rodrigo's Band are Unique-Equipped together  |  Don) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 188.11 Tm (Rodrigo's Band usable by all classes) Tj ET Q
+q BT /F2 8.6 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 231.69 Tm (GLOBAL STAT FOOTER \(DEC 1-14, 2026 LIVE 1.60.1\) & ADDON INTEGRATION) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 218.71 Tm (* DEC 1-14, 2026 LIVE 1.60.1: 15 HP/Stam \(>20\) | +25% consumables | Raid Flasks 20/6 herbs + 1h) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 208.51 Tm (elixirs | World Buffs all 6 capitals) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 198.31 Tm (* P1 RAIDS \(DEC 14 LOOT HOTFIX\): Barrow Deeps \(10m\) & Hyjal Summit \(20m\) 1st-half utility + 2nd-half) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 188.11 Tm (iLvl bump; Don Julio+Rodrigo Unique-Eq) Tj ET Q
 q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 177.91 Tm (* Addon: /he guide | /he stats | /he fullbis | /he setup \(Step 4 Mail, Comprehension Scrolls, BoE) Tj ET Q
 q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 167.71 Tm (Rep\) | /he ledger profit) Tj ET Q
 q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.20 w 20.00 54.00 572.00 96.00 re B Q
 q BT /F2 8.8 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 135.52 Tm (CAPSTONE AUDIT DECLARATION -- WOW: FOREVER \(1.60.1 / INTERFACE 16001\)) Tj ET Q
 q 0.471 0.208 0.059 RG 0.70 w 30.00 131.00 m 582.00 131.00 l S Q
-q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 119.54 Tm (* Scope: Strictly World of Warcraft: Forever \(Dec 1-2, 2026 live 1.60.1 / Interface 16001\). Zero) Tj ET Q
-q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 108.94 Tm (Classic Era bleed or unconfirmed PTR proposals.) Tj ET Q
-q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 98.34 Tm (* Accuracy: Unconfirmed Barrow Deeps / Hyjal Summit boss drops and future raid tiers are) Tj ET Q
-q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 87.74 Tm (explicitly flagged rather than inventing item IDs or stats.) Tj ET Q
+q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 119.54 Tm (* Scope: Strictly World of Warcraft: Forever \(Dec 1-14, 2026 live 1.60.1 / Interface 16001\). Zero) Tj ET Q
+q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 108.94 Tm (Classic Era bleed or unconfirmed future previews.) Tj ET Q
+q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 98.34 Tm (* Accuracy: Unconfirmed Barrow Deeps / Hyjal Summit boss itemIDs remain nil/flagged rather than) Tj ET Q
+q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 87.74 Tm (inventing IDs or stats.) Tj ET Q
 q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 77.14 Tm (* Blizzard TOS: 100% free visual guidance & manual actions only. Native Blizzard slash macros only) Tj ET Q
 q BT /F1 7.6 Tf 0.471 0.208 0.059 rg 1 0 0 1 30.00 66.54 Tm (-- zero /run, zero /script, zero runtime HTTP.) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 20.00 46.00 m 592.00 46.00 l S Q
-q BT /F2 6.7 Tf 0.220 0.780 0.980 rg 1 0 0 1 26.00 36.30 Tm (15 HP/Stam \(>20\) | +25% Consumable/Bandage/Drink Restore | +10% Lv50+ Dungeon Dmg | Don Julio's+Rodrigo's Unique-Eq Together) Tj ET Q
-q BT /F1 7.1 Tf 0.720 0.800 0.900 rg 1 0 0 1 26.00 23.96 Tm (IllusoryBias Personal Roster [H16]  |  Mage_Arcane.pdf  |  Verified via wowhead.com/forever/database \(Dec 2, 2026\)) Tj ET Q
+q BT /F2 6.7 Tf 0.220 0.780 0.980 rg 1 0 0 1 26.00 36.30 Tm (15 HP/Stam \(>20\) | Flasks 20/6 Herbs + 1h Elixirs | World Buffs All 6 Capitals | Don Julio's+Rodrigo's Unique-Eq Together) Tj ET Q
+q BT /F1 7.1 Tf 0.720 0.800 0.900 rg 1 0 0 1 26.00 23.96 Tm (IllusoryBias Personal Roster [H16]  |  Mage_Arcane.pdf  |  Verified via wowhead.com/forever/database \(Dec 14, 2026\)) Tj ET Q
 q BT /F2 7.2 Tf 0.961 0.651 0.137 rg 1 0 0 1 516.00 23.88 Tm (Page 2 of 2 \(Portrait\)) Tj ET Q
 endstream
 endobj
@@ -232,10 +236,10 @@ xref
 0000000516 00000 n 
 0000000618 00000 n 
 0000000713 00000 n 
-0000008927 00000 n 
-0000020107 00000 n 
+0000009037 00000 n 
+0000020481 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 10 0 R >>
 startxref
-20316
+20690
 %%EOF

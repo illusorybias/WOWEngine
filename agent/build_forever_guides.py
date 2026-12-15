@@ -128,8 +128,8 @@ FORBIDDEN_TOS_TOKENS = [
     "/run ", "/script ", "runscript(", "loadstring(", "sendmail(",
 ]
 
-GLOBAL_STAT_FOOTER_LINE1 = "DEC 1-2, 2026 LIVE 1.60.1 SCALING: 15 HP/Stamina above 20 Stamina  |  +25% consumable/bandage/drink restore  |  +10% Lv50+ dungeon dmg"
-GLOBAL_STAT_FOOTER_LINE2 = "PRE-RAID BiS RINGS: Don Julio's Band + Don Rodrigo's Band are Unique-Equipped together  |  Don Rodrigo's Band usable by all classes"
+GLOBAL_STAT_FOOTER_LINE1 = "DEC 1-14, 2026 LIVE 1.60.1: 15 HP/Stam (>20) | +25% consumables | Raid Flasks 20/6 herbs + 1h elixirs | World Buffs all 6 capitals"
+GLOBAL_STAT_FOOTER_LINE2 = "P1 RAIDS (DEC 14 LOOT HOTFIX): Barrow Deeps (10m) & Hyjal Summit (20m) 1st-half utility + 2nd-half iLvl bump; Don Julio+Rodrigo Unique-Eq"
 
 # ==============================================================================
 # PURE-PYTHON VECTOR PDF 1.4 ENGINE (STRICTLY 2 PORTRAIT PAGES, SEARCHABLE TEXT)
@@ -553,7 +553,7 @@ def pick_rotation_key(cls: str, spec: str, role: str) -> str:
     if cls == "MAGE":
         return "MAGE_FIRE" if "fire" in blob else "MAGE_FROST"
     if cls == "WARLOCK":
-        return "WARLOCK_DESTRO" if "destro" in blob else "WARLOCK_AFF"
+        return "WARLOCK_DESTRO" if ("destro" in blob or "destruc" in blob or "ruin" in blob) else "WARLOCK_AFF"
     if cls == "DRUID":
         if "resto" in blob or "heal" in blob: return "DRUID_RESTO"
         if "bal" in blob: return "DRUID_BALANCE"
@@ -656,60 +656,64 @@ TEN_LEVEL_BIS = {
 RAID_TIER_BY_ARCHETYPE = {
     "TANK_PLATE": [
         ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Tier 2 Class Helm (Helm of Wrath/Judgement), Ring of Binding, Quel'Serrar", "CONFIRMED 1.60.1"),
-        ("Live 1.60.1 Raid", "Barrow Deeps", "[UNCONFIRMED 1.60.1 DROP TABLE] Tank shield/plate upgrades -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Live 1.60.1 Raid", "Hyjal Summit", "[UNCONFIRMED 1.60.1 DROP TABLE] Endgame tank capstone weapons/armor -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/Retail assumptions imported", "UPCOMING"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl / ilvl 75 chases); Watchers Signets & Saber; boss IDs pending live verify", "LIVE (VERIFY IDs)"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797) + Seed Pod (274379); boss IDs pending verify", "LIVE (VERIFY IDs)"),
+        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "MELEE_2H": [
         ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Onyxia Tooth Pendant (Head Quest), Tier 2 Class Helm, Deathbringer (1H)", "CONFIRMED 1.60.1"),
-        ("Live 1.60.1 Raid", "Barrow Deeps", "[UNCONFIRMED 1.60.1 DROP TABLE] 2H melee weapon/armor upgrades -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Live 1.60.1 Raid", "Hyjal Summit", "[UNCONFIRMED 1.60.1 DROP TABLE] Capstone melee trinket/2H drops -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/Retail assumptions imported", "UPCOMING"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl / ilvl 75 chases); Watchers Signets + Flasks (274277-80); boss IDs pending", "LIVE (VERIFY IDs)"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); 4pc T1 mix (keep Lionheart); Crafted T1 @ Aisarra (264797)", "LIVE (VERIFY IDs)"),
+        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "MELEE_DW": [
         ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Vis'kag the Bloodletter, Deathbringer, Onyxia Tooth Pendant, Tier 2 Helm", "CONFIRMED 1.60.1"),
-        ("Live 1.60.1 Raid", "Barrow Deeps", "[UNCONFIRMED 1.60.1 DROP TABLE] Dual-wield weapon/leather upgrades -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Live 1.60.1 Raid", "Hyjal Summit", "[UNCONFIRMED 1.60.1 DROP TABLE] Endgame melee DW capstone drops -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/Retail assumptions imported", "UPCOMING"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl / ilvl 75 chases); Sub/Assa Rogue S-Tier; Watchers Signets", "LIVE (VERIFY IDs)"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797) + 4pc T1 mix-and-match", "LIVE (VERIFY IDs)"),
+        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "FERAL": [
         ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Onyxia Tooth Pendant (Head Quest), Ring of Binding (Bear), Tier 2 Helm (Off-Spec)", "CONFIRMED 1.60.1"),
-        ("Live 1.60.1 Raid", "Barrow Deeps", "[UNCONFIRMED 1.60.1 DROP TABLE] Feral AP weapon/leather drops -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Live 1.60.1 Raid", "Hyjal Summit", "[UNCONFIRMED 1.60.1 DROP TABLE] Endgame Feral idol/ring/leather -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/Retail assumptions imported", "UPCOMING"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl / ilvl 75 chases); Watchers Signets + Flasks (274277-80)", "LIVE (VERIFY IDs)"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 LW @ Aisarra (264797) + Seed Pod (274379)", "LIVE (VERIFY IDs)"),
+        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "RANGED_HUNTER": [
         ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Dragonstalker's Helm (Tier 2), Onyxia Tooth Pendant, Mature Black Dragon Sinew", "CONFIRMED 1.60.1"),
-        ("Live 1.60.1 Raid", "Barrow Deeps", "[UNCONFIRMED 1.60.1 DROP TABLE] Ranged bow/gun & mail upgrades -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Live 1.60.1 Raid", "Hyjal Summit", "[UNCONFIRMED 1.60.1 DROP TABLE] Endgame Hunter ranged capstone -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/Retail assumptions imported", "UPCOMING"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl); Survival S-Tier DPS; Pet Hit = Ranged Hit; Watchers Signets", "LIVE (VERIFY IDs)"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797) + Natural Flasks (274277-80)", "LIVE (VERIFY IDs)"),
+        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "CASTER_SHADOW": [
         ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Nemesis / Halo of Transcendence (Tier 2 Helm), Sapphiron Drape, Ring of Binding", "CONFIRMED 1.60.1"),
-        ("Live 1.60.1 Raid", "Barrow Deeps", "[UNCONFIRMED 1.60.1 DROP TABLE] Shadow Spell Power weapon/cloth -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Live 1.60.1 Raid", "Hyjal Summit", "[UNCONFIRMED 1.60.1 DROP TABLE] Endgame caster capstone drops -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/Retail assumptions imported", "UPCOMING"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl); Formula: Totem of Urgency (279298) + Watchers Signets", "LIVE (VERIFY IDs)"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797); Astral Veil & King's Covenant (nil IDs)", "LIVE (VERIFY IDs)"),
+        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "CASTER_ELE_ARC": [
         ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Netherwind / Ten Storms / Stormrage Tier 2 Helm, Sapphiron Drape", "CONFIRMED 1.60.1"),
-        ("Live 1.60.1 Raid", "Barrow Deeps", "[UNCONFIRMED 1.60.1 DROP TABLE] Spell Power/Crit caster upgrades -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Live 1.60.1 Raid", "Hyjal Summit", "[UNCONFIRMED 1.60.1 DROP TABLE] Endgame caster staff/trinket -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/Retail assumptions imported", "UPCOMING"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl); Formula: Totem of Urgency (279298) + Watchers Signets", "LIVE (VERIFY IDs)"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797); Astral Veil & King's Covenant (nil IDs)", "LIVE (VERIFY IDs)"),
+        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "HEALER": [
         ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Tier 2 Class Healing Helm, Shard of the Scale, Sapphiron Drape", "CONFIRMED 1.60.1"),
-        ("Live 1.60.1 Raid", "Barrow Deeps", "[UNCONFIRMED 1.60.1 DROP TABLE] Bonus Healing/MP5 raid upgrades -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Live 1.60.1 Raid", "Hyjal Summit", "[UNCONFIRMED 1.60.1 DROP TABLE] Endgame healer weapon/trinket -- verify on wowhead.com/forever/database", "UNCONFIRMED"),
-        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/Retail assumptions imported", "UPCOMING"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl); Watchers Signets + Totem of Urgency (279298); boss IDs pending", "LIVE (VERIFY IDs)"),
+        ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797); King's Covenant (nil ID)", "LIVE (VERIFY IDs)"),
+        ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
 }
 
 
 def audit_guide_text(blob: str, label: str):
     low = blob.lower()
+    low_label = label.lower()
     issues = []
     for bad in FORBIDDEN_EXPANSION_TERMS:
         if bad in low:
+            # Allow the verified WoW: Forever 1.60.1 Warlock Destruction Row 2 talent "Cataclysm"
+            if bad == "cataclysm" and "warlock" in low_label and "cataclysm expansion" not in low:
+                continue
             issues.append(f"Non-Forever term '{bad}' in {label}")
     for bad in FORBIDDEN_OUTDATED_NOTES:
         if bad in low:
@@ -871,7 +875,7 @@ def render_guide_pdf(entry: dict, spec_data: dict, rot_data: dict, archetype: st
     for idx, (tier_lbl, raid_name, drops, flag) in enumerate(raid_rows):
         if flag == "CONFIRMED 1.60.1":
             row_bg, bdr, fcol = C_PICK_BG, C_PICK_BDR, C_PICK_BDR
-        elif flag == "UNCONFIRMED":
+        elif flag in ("UNCONFIRMED", "LIVE (VERIFY IDs)"):
             row_bg, bdr, fcol = C_ROW_A, C_GOLD, C_GOLD
         else:
             row_bg, bdr, fcol = C_NAVY, C_BORDER_DIM, C_MUTED
@@ -885,7 +889,7 @@ def render_guide_pdf(entry: dict, spec_data: dict, rot_data: dict, archetype: st
     # Section 3: Global Stat Scaling & Pre-Raid Ring Footer Card (#064E3B / #10B981)
     y = 546
     p2.rect(20, y, PAGE_W - 40, 88, fill=C_PICK_BG, stroke=C_PICK_BDR, lw=1.0)
-    p2.text(30, y + 7, "GLOBAL STAT FOOTER (DEC 1-2, 2026 LIVE 1.60.1) & ADDON INTEGRATION", size=8.6, color=C_GOLD, bold=True)
+    p2.text(30, y + 7, "GLOBAL STAT FOOTER (DEC 1-14, 2026 LIVE 1.60.1) & ADDON INTEGRATION", size=8.6, color=C_GOLD, bold=True)
     p2.wrapped_text(
         30, y + 21,
         "* " + GLOBAL_STAT_FOOTER_LINE1 + "\n"
@@ -901,16 +905,16 @@ def render_guide_pdf(entry: dict, spec_data: dict, rot_data: dict, archetype: st
     p2.line(30, y + 19, PAGE_W - 30, y + 19, stroke=C_CAP_FG, lw=0.7)
     p2.wrapped_text(
         30, y + 24,
-        "* Scope: Strictly World of Warcraft: Forever (Dec 1-2, 2026 live 1.60.1 / Interface 16001). Zero Classic Era bleed or unconfirmed PTR proposals.\n"
-        "* Accuracy: Unconfirmed Barrow Deeps / Hyjal Summit boss drops and future raid tiers are explicitly flagged rather than inventing item IDs or stats.\n"
+        "* Scope: Strictly World of Warcraft: Forever (Dec 1-14, 2026 live 1.60.1 / Interface 16001). Zero Classic Era bleed or unconfirmed future previews.\n"
+        "* Accuracy: Unconfirmed Barrow Deeps / Hyjal Summit boss itemIDs remain nil/flagged rather than inventing IDs or stats.\n"
         "* Blizzard TOS: 100% free visual guidance & manual actions only. Native Blizzard slash macros only -- zero /run, zero /script, zero runtime HTTP.",
         max_chars=98, size=7.6, leading=10.6, color=C_CAP_FG, max_lines=6
     )
 
     # Page 2 Footer (compact 2-line global scaling strip + page marker, strictly inside 792pt height)
     p2.line(20, PAGE_H - 46, PAGE_W - 20, PAGE_H - 46, stroke=C_GOLD, lw=0.6)
-    p2.text(26, PAGE_H - 42, "15 HP/Stam (>20) | +25% Consumable/Bandage/Drink Restore | +10% Lv50+ Dungeon Dmg | Don Julio's+Rodrigo's Unique-Eq Together", size=6.7, color=C_CYAN, bold=True)
-    p2.text(26, PAGE_H - 30, f"IllusoryBias Personal Roster [{slot}]  |  {entry['fileSlug']}.pdf  |  Verified via wowhead.com/forever/database (Dec 2, 2026)", size=7.1, color=C_MUTED)
+    p2.text(26, PAGE_H - 42, "15 HP/Stam (>20) | Flasks 20/6 Herbs + 1h Elixirs | World Buffs All 6 Capitals | Don Julio's+Rodrigo's Unique-Eq Together", size=6.7, color=C_CYAN, bold=True)
+    p2.text(26, PAGE_H - 30, f"IllusoryBias Personal Roster [{slot}]  |  {entry['fileSlug']}.pdf  |  Verified via wowhead.com/forever/database (Dec 14, 2026)", size=7.1, color=C_MUTED)
     p2.text(PAGE_W - 96, PAGE_H - 30, "Page 2 of 2 (Portrait)", size=7.2, color=C_GOLD, bold=True)
 
     full_audit_blob = " ".join([
@@ -935,19 +939,19 @@ def render_professions_vendor_sheet_pdf():
 
     p1.rect(20, 20, PAGE_W - 40, 56, fill=C_ROW_A, stroke=C_GOLD, lw=1.0)
     p1.text(30, 28, "WOWENGINE // ILLUSORYBIAS FOREVER 1.60.1 REFERENCE SHEET  [P01]", size=8.5, color=C_CYAN, bold=True)
-    p1.text(30, 41, "Professions, Reagents & Verified Vendors (Dec 1-2, 2026)", size=14.2, color=C_GOLD, bold=True)
+    p1.text(30, 41, "Professions, Reagents & Verified Vendors (Dec 1-14, 2026)", size=14.2, color=C_GOLD, bold=True)
     p1.text(30, 61, "WoW: Forever 1.60.1 (Interface 16001)  |  Live Reagent & Coordinate Audit  |  Zero Classic Era Bleed", size=7.8, color=C_MUTED)
 
-    # Section 1: Dec 1-2, 2026 Live Profession & Reagent Updates
+    # Section 1: Dec 1-14, 2026 Live Profession & Reagent Updates
     y = 86
     p1.rect(20, y, PAGE_W - 40, 178, fill=C_PICK_BG, stroke=C_PICK_BDR, lw=1.1)
-    p1.text(30, y + 8, "DEC 1-2, 2026 LIVE PROFESSION & REAGENT UPDATES (FOREVER 1.60.1)", size=9.0, color=C_GOLD, bold=True)
+    p1.text(30, y + 8, "DEC 1-14, 2026 LIVE PROFESSION, FLASK & REAGENT UPDATES (FOREVER 1.60.1)", size=9.0, color=C_GOLD, bold=True)
     p1.line(30, y + 20, PAGE_W - 30, y + 20, stroke=C_GOLD, lw=0.6)
     reagent_rows = [
-        ("Cooking", "Pincer Bites (Lv75 Quest)", "Updated Reagents: Mild Spices, 1 Small Egg (Crab Season, Westfall 36.2, 55.4)", "LIVE 1.60.1"),
-        ("Cooking", "Skywall Souffle (Lv150 Quest)", "Updated Reagents: Mild Spices, 1 Small Egg (Restocking The Larders, Zephras Isle)", "LIVE 1.60.1"),
-        ("Engineering", "Schematic: SAF-T Tabs (264201)", "Updated Reagent: Linen Cloth (Merchant's Favor Neutral -- 30 Favor)", "LIVE 1.60.1"),
-        ("Engineering", "Schematic: SAF-T Copper Bomb (264203)", "Updated Reagent: Linen Cloth (Merchant's Favor Neutral -- 30 Favor)", "LIVE 1.60.1"),
+        ("Alchemy (Dec 11)", "Raid Flasks & Stat Elixirs", "Flasks cut 30/10 -> 20 primary / 6 secondary herbs + 1 Black Lotus (2h); Stat Elixirs 1h; Draught of Water Walking (288206, Hyjal Fish)", "LIVE 1.60.1"),
+        ("Merchant's Favor", "One-Time Craftsman's Writs", "Dokimi [H] / Marcy Baker [A]: You're Hired (+3k rep/+25 Favor), Special Deliveries (+4k/+30) & buffed one-time writs", "LIVE 1.60.1"),
+        ("Cooking & Events", "Pincer Bites / Skywall / Winter Veil", "Pincer Bites & Skywall Souffle: Mild Spices + 1 Small Egg; Elixir of Frost Power (17709) tagged [Event: Feast of Winter Veil] (opt-in)", "LIVE 1.60.1"),
+        ("Engineering", "SAF-T Tabs (264201) & Bomb (264203)", "Updated Reagent: Linen Cloth (Merchant's Favor Neutral -- 30 Favor); Zephras (2521) & Riverglades (2548) trainers mapped", "LIVE 1.60.1"),
     ]
     ry = y + 26
     for idx, (prof, item_nm, detail, tag) in enumerate(reagent_rows):
@@ -968,13 +972,13 @@ def render_professions_vendor_sheet_pdf():
     p1.text(330, y + 27, "VERIFIED RECIPES / STOCK FLAG", size=7.4, color=C_GOLD, bold=True)
 
     vendor_rows = [
-        ("Naal Mistrunner (3027)", "Thunder Bluff -- High Rise (51.0, 52.5)", "Cooking: Longjaw Mud Snapper, Smoked Sagefish, Bristle Whisker Catfish, Sagefish Delight"),
-        ("Shankys (3333)", "Orgrimmar -- Valley of Honor (70.0, 29.8)", "Cooking: Rainbow Fin Albacore, Mithril Head Trout, Rockscale Cod"),
-        ("Tunkk (2819) [limitedSupply]", "Arathi Highlands -- Hammerfall (74.9, 34.6)", "Pattern: Raptor Hide Harness (13287, BoE). Inside house w/ hole in roof; opt-in toggle only!"),
-        ("Pix Xizzix (227853)", "Stranglethorn Vale -- Booty Bay (28.4, 75.8)", "Tarnished Undermine Reals: Magician's Cord (Priest/Warlock Waist BiS), 5x Endgame Flask Recipes"),
-        ("Vayn Moongaze (254151)", "Zephras Isle -- Nightclaw Cavern (63.8, 36.0)", "Nightclaw Druids Quartermaster: 48 live 1.60.1 armor/craft recipes (inside cavern)"),
-        ("Constance Brisboise (3522)", "Tirisfal Glades -- Cold Hearth Manor (52.6, 55.6)", "Tailoring: Pattern: Blue Linen Vest (reqSkill 35, inside Cold Hearth Manor)"),
-        ("Andrew Hilbert (3556)", "Silverpine Forest -- The Sepulcher (43.2, 40.6)", "Red Linen Bag (reqSkill 50), Blue Linen Robe, Murloc Scale Belt/Breastplate, Smoked Bear Meat"),
+        ("Aisarra Nightmeadow (264797)", "Mount Hyjal -- Summit Camp (71.0, 51.2)", "Guardians of Hyjal Crafted T1: 39/72 verified + auto-capture; Rhylin Stonethorn (255151, 70.6, 51.2) Seed Pod (274379)"),
+        ("Nelanna Keeneye (Watchers)", "Winterspring -- Kel'Theril (52.8, 40.4)", "Barrow Deeps Rep: Signet Rings (ilvl 68), Brooch of the Wardens, Gray Warden Saber (Exalted)"),
+        ("Jun'ha (6574) / Brienna (6576)", "Hammerfall 72.7,36.5 [H] / Thalanaar 89.0,46.0 [A]", "Pattern: Azure Silk Cloak (7089, BoP, Limited Stock); Yonada (5944) sells Blue Overalls (6274) & Red Woolen Bag (5772)"),
+        ("Pix Xizzix (227853)", "Stranglethorn Vale -- Booty Bay (28.4, 75.8)", "Tarnished Undermine Reals: Magician's Cord (Mage/Priest/Warlock Waist BiS), 5x Endgame Flask Recipes (Dec 11: 20/6 herbs)"),
+        ("Vayn Moongaze (254151)", "Zephras Isle (2521) -- Nightclaw Cavern (63.8, 36.0)", "Nightclaw Druids Quartermaster: 48 live 1.60.1 armor/craft recipes (inside cavern); Shen'dar Village 10 trainers mapped"),
+        ("Tunkk (2819) [limitedSupply]", "Arathi Highlands -- Hammerfall (74.9, 34.6)", "Pattern: Raptor Hide Harness (13287, BoE). Inside house w/ hole in roof; opt-in limited-supply toggle only"),
+        ("Naal (3027) / Shankys (3333)", "Thunder Bluff 51.0,52.5 / Orgrimmar 70.0,29.8", "Verified Cooking fish recipes; Riverglades (2548) trainers Grungle/Krix/Gorg/Melbin mapped"),
     ]
     ry = y + 44
     for idx, (vnm, loc, stock) in enumerate(vendor_rows):
@@ -988,19 +992,19 @@ def render_professions_vendor_sheet_pdf():
     # Section 3: Global Stat & Consumable Scaling Banner (#102A4A)
     y = 574
     p1.rect(20, y, PAGE_W - 40, 162, fill=C_ROW_B, stroke=C_GOLD, lw=0.9)
-    p1.text(30, y + 8, "GLOBAL DEC 1-2, 2026 COMBAT, CONSUMABLE & PRE-RAID RING RULES", size=8.8, color=C_GOLD, bold=True)
+    p1.text(30, y + 8, "GLOBAL DEC 1-14, 2026 COMBAT, CONSUMABLE & PHASE 1 RAID RULES", size=8.8, color=C_GOLD, bold=True)
     p1.line(30, y + 21, PAGE_W - 30, y + 21, stroke=C_GOLD, lw=0.6)
     p1.wrapped_text(
         30, y + 27,
-        "* Stamina Scaling: 15 HP per Stamina above 20 Stamina across all classes & forms (Bear Tank EHP scales cleanly via Stamina + Bonus Armor).\n"
-        "* Consumable & Dungeon Tuning: +25% consumable, bandage, and drink restore across Azeroth; +10% Lv50+ dungeon damage.\n"
-        "* Pre-Raid BiS Rings: Don Julio's Band + Don Rodrigo's Band are now Unique-Equipped together; Don Rodrigo's Band is usable by ALL classes.\n"
-        "* Class Highlights: Druid Balance 7-tier rebuild (Starlight Wrath, Moon and Stars, 2-pt Imp. Starfire, passive Eclipse, Dreamstate, Moonkin +10% Arcane/Nature); Paladin JoC no longer procs weapon enchants/on-hit (+ Libram of Law +4% JoC, 1-hr Oath of Light); Mage Fingers of Frost once per Blizzard wave; Priest Shadow Focus Mana Burn hit + Chastise in Shadowform; Shaman Totem of the Maelstrom + Flurry unaffected by Windfury Totem swings.",
+        "* Stamina & Consumables: 15 HP/Stamina (>20); +25% bandage/food/potion/drink restore; Raid Flasks 20/6 herbs + 1 Black Lotus; Stat Elixirs 1h.\n"
+        "* World Buffs & Raids (Dec 9-14): World Buffs hit all 6 capitals (off in starter zones); Barrow Deeps melee -25%; Dec 14 P1 raid loot stat rework + latter-boss iLvl bump (rare iLvl 75 chases).\n"
+        "* Pre-Raid Rings: Don Julio's + Don Rodrigo's are Unique-Equipped together; Don Rodrigo's usable by ALL classes.\n"
+        "* Class Hotfixes (Dec 2-14): Druid Balance rebuild; Hunter Pet Hit = Ranged Hit (+25% Pet HP/Mend) & Explosive Trap->Entrapment; Mage Ice Barrier R1-3 & FoF/Blizzard; Priest PW:S R1-9 & Shadow Weaving 3%; Warlock Drain Life R1-5; Paladin JoC no weapon procs; Shaman Totem of the Maelstrom, Flurry/WF fix & Maelstrom Weapon +1/3/5/7/9% Spell Hit.",
         max_chars=96, size=7.5, leading=10.3, color=C_WHITE, max_lines=12
     )
 
     p1.line(20, PAGE_H - 36, PAGE_W - 20, PAGE_H - 36, stroke=C_GOLD, lw=0.6)
-    p1.text(26, PAGE_H - 31, "WOWEngine Professions & Vendor Sheet [P01]  |  WoW: Forever 1.60.1 (Dec 1-2, 2026)  |  100% Free & TOS Compliant", size=7.2, color=C_MUTED)
+    p1.text(26, PAGE_H - 31, "WOWEngine Professions & Vendor Sheet [P01]  |  WoW: Forever 1.60.1 (Dec 1-14, 2026)  |  100% Free & TOS Compliant", size=7.2, color=C_MUTED)
     p1.text(PAGE_W - 96, PAGE_H - 31, "Page 1 of 2 (Portrait)", size=7.2, color=C_GOLD, bold=True)
 
     # ======================== PAGE 2 (PORTRAIT) ========================
@@ -1076,15 +1080,15 @@ def render_professions_vendor_sheet_pdf():
     p2.line(30, y + 19, PAGE_W - 30, y + 19, stroke=C_CAP_FG, lw=0.7)
     p2.wrapped_text(
         30, y + 24,
-        "* Scope: Strictly World of Warcraft: Forever (Dec 1-2, 2026 live 1.60.1 / Interface 16001). Zero Classic Era bleed or unconfirmed PTR proposals.\n"
-        "* Cross-Validation: Verified against wowhead.com/forever/database, wowdb.dev (build 1.60.1.70959), and forever.warcraftdb.com.\n"
+        "* Scope: Strictly World of Warcraft: Forever (Dec 1-14, 2026 live 1.60.1 / Interface 16001). Zero Classic Era bleed or unconfirmed future previews.\n"
+        "* Cross-Validation: Verified against wowhead.com/forever/database, wowdb.dev (build 1.60.1.71139), and forever.warcraftdb.com.\n"
         "* Blizzard TOS: 100% free visual guidance & manual actions only. Zero /run, zero /script, zero automated BuyMerchantItem/SendMail, zero Lua HTTP.",
         max_chars=98, size=7.6, leading=10.6, color=C_CAP_FG, max_lines=6
     )
 
     p2.line(20, PAGE_H - 46, PAGE_W - 20, PAGE_H - 46, stroke=C_GOLD, lw=0.6)
-    p2.text(26, PAGE_H - 42, "15 HP/Stam (>20) | +25% Consumable/Bandage/Drink Restore | +10% Lv50+ Dungeon Dmg | Don Julio's+Rodrigo's Unique-Eq Together", size=6.7, color=C_CYAN, bold=True)
-    p2.text(26, PAGE_H - 30, "WOWEngine Reference [P01]  |  P01_Professions_and_Vendors_Forever_1.60.1.pdf  |  Verified Dec 2, 2026", size=7.1, color=C_MUTED)
+    p2.text(26, PAGE_H - 42, "15 HP/Stam (>20) | Flasks 20/6 Herbs + 1h Elixirs | World Buffs All 6 Capitals | Don Julio's+Rodrigo's Unique-Eq Together", size=6.7, color=C_CYAN, bold=True)
+    p2.text(26, PAGE_H - 30, "WOWEngine Reference [P01]  |  P01_Professions_and_Vendors_Forever_1.60.1.pdf  |  Verified Dec 14, 2026", size=7.1, color=C_MUTED)
     p2.text(PAGE_W - 96, PAGE_H - 30, "Page 2 of 2 (Portrait)", size=7.2, color=C_GOLD, bold=True)
 
     issues = []
@@ -1204,7 +1208,7 @@ def main():
         "folder": "03_Professions_and_Vendors",
         "source": "ILLUSORYBIAS REFERENCE SHEET",
         "class": "PROFESSIONS",
-        "spec": "Professions & Vendors (Dec 1-2, 2026)",
+        "spec": "Professions & Vendors (Dec 1-14, 2026)",
         "alloc": "N/A",
         "alloc51Verified": True,
         "role": "Reference",
@@ -1256,7 +1260,7 @@ def main():
         "# WOWEngine — World of Warcraft: Forever (1.60.1 / Interface 16001) Guide & Audit Report",
         "",
         f"- **Roster Source**: `illusorybias` Personal Roster (`00_IllusoryBias_Core_27/`, `01_IllusoryBias_PvP/`, `02_IllusoryBias_PvE_Raid/`, `03_Professions_and_Vendors/`)",
-        f"- **Target Client**: World of Warcraft: Forever (`1.60.1` / Interface `16001`) — live Dec 1–2, 2026 `wowhead.com/forever/database` data only",
+        f"- **Target Client**: World of Warcraft: Forever (`1.60.1` / Interface `16001`) — live Dec 1–14, 2026 `wowhead.com/forever/database` data only",
         f"- **Generated (UTC)**: `{generated_at}`",
         f"- **Guides Built & Verified**: **{len(manifest_entries)} / {len(manifest_entries)}** (`len(reader.pages) == 2`, portrait `612 x 792 pt`, zero page-3 overflow)",
         f"- **51-Point 7-Tier Talent Math Audit (`0/5/10/15/20/25/30`)**: **{sum(1 for r in talent_audit_rows if r['tierGatesValid'])} / {len(talent_audit_rows)}** `TalentAdvisor.lua` builds & **47 / 47** roster allocations passed",
@@ -1268,13 +1272,15 @@ def main():
         "- Picked Spec/Integration Cards: `#064E3B` fill / `#10B981` border",
         "- Capstone & Audit Callouts: `#FEF3C7` fill / `#78350F` text & border",
         "",
-        "## Dec 1–2, 2026 Live 1.60.1 Global & Priority Changelog",
-        "- **Global Stat Footer (All 48 PDFs)**: 15 HP/Stamina above 20 Stamina (+25% consumable/bandage/drink restore; +10% Lv50+ dungeon damage); Don Julio's Band + Don Rodrigo's Band Unique-Equipped together (Don Rodrigo's usable by all classes).",
+        "## Dec 1–14, 2026 Live 1.60.1 Global & Priority Changelog",
+        "- **Global Stat Footer (All 48 PDFs)**: 15 HP/Stamina above 20 Stamina (+25% consumable/bandage/drink restore); Dec 14 Phase 1 raid loot rework (Barrow Deeps & Hyjal Summit first-half utility rework + latter-boss modest iLvl bump, rare iLvl 75 chase drops); Don Julio's Band + Don Rodrigo's Band Unique-Equipped together (Don Rodrigo's usable by all classes).",
+        "- **Warrior (Fury `H02`)**: Removed Classic Era racial weapon-skill bleed (`zero racial weapon skills in Forever 1.60.1`).",
+        "- **Paladin (Holy Arena PvP `A19`)**: Fixed `GuideIndex.lua` `buildId` (`pal_pvp` -> `pal_holy_pve`) so `A19` renders the `31/20/0` Holy Shock tree instead of `0/25/26` Ret.",
         "- **Druid (Balance/Feral/Resto)**: Rebuilt 51-pt 7-tier Balance tree with Starlight Wrath (-0.5s Starfire), Moon and Stars (Starfire pushback), 2-pt Improved Starfire (8/15% stun), passive Eclipse Wrath crit (+7/13/20%), Dreamstate, and Moonkin Form (+10% Arcane/Nature). Zero Bear Form Plated Armorfish scaling notes.",
         "- **Paladin (Ret/Prot/Holy/PvP)**: Judgement of Command no longer triggers weapon enchants or chance-on-hit effects; added Libram of Law (+4% JoC) and 1-hour Oath of Light.",
         "- **Mage (Arcane/Fire/Frost/PvP)**: Frost AoE updated (Fingers of Frost rolls once per Blizzard wave); clean single-school scaling with zero Frostfire double-dip or double-Pyroblast notes.",
         "- **Priest & Warlock**: Added Magician's Cord (Tarnished Undermine Reals) to Pre-Raid Waist BiS; added Priest Shadow Focus Mana Burn hit & Chastise-in-Shadowform notes.",
-        "- **Shaman (Ele/Enh/Resto)**: Renamed to Totem of the Maelstrom; noted Flurry no longer consumes stacks on Windfury Totem swings.",
+        "- **Shaman (Ele/Enh/Resto)**: Renamed to Totem of the Maelstrom; noted Flurry no longer consumes stacks on Windfury Totem swings and Maelstrom Weapon grants +1/3/5/7/9% Spell Hit.",
         "- **Professions & Vendor Sheet (`P01`)**: Pincer Bites & Skywall Souffle (Mild Spices, 1 Small Egg), SAF-T Tabs & SAF-T Copper Bomb (Linen Cloth), Naal Mistrunner (`51.0, 52.5`), Shankys (`70.0, 29.8`), and Tunkk (`74.9, 34.6`, `limitedSupply = true`).",
         "",
         "## Raid Tier & Unconfirmed Drop Transparency",

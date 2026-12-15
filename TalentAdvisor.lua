@@ -202,19 +202,58 @@ TA.BUILDS = {
             },
         },
         {
-            id = "lock_pvp", label = "Warlock PvP (SL / Nightfall)", role = "PvP",
-            weapon = "2H Staff or 1H + Off-Hand (High Stamina + Spell Power)",
-            priority = "Spell Hit (3% PvP) > Stamina > Spell Power > Intellect",
+            id = "aff_pvp", label = "Affliction PvP (31/9/11)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            weapon = "2H Staff or 1H + Shadow Off-Hand (High Stamina + Spell Power)",
+            priority = "Stamina (15 HP/Stam >20) > Spell Hit (3% PvP — covered by Suppression 3/5!) > Shadow Spell Power > Intellect > Spell Crit (Pandemic)",
             caps = { spellHit = 3, critTarget = 12 },
             order = {
-                -- Tab 1 Affliction (20 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Tab 1 Affliction (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Row 1 (10 pts)
+                { 1, "Improved Life Tap", 2 }, { 1, "Suppression", 3 }, { 1, "Improved Corruption", 5 },
+                -- Row 2 (2 pts -> 12 total)
+                { 1, "Grim Reach", 2 },
+                -- Row 3 (7 pts -> 19 total)
+                { 1, "Fel Concentration", 3 }, { 1, "Amplify Curse", 1 }, { 1, "Pandemic", 3 },
+                -- Row 4 (3 pts -> 22 total)
+                { 1, "Nightfall", 2 }, { 1, "Curse of Exhaustion", 1 },
+                -- Row 5 (3 pts -> 25 total)
+                { 1, "Siphon Life", 1 }, { 1, "Soul Siphon", 2 },
+                -- Row 6 (5 pts -> 30 total)
+                { 1, "Shadow Mastery", 5 },
+                -- Row 7 (1 pt -> 31 total)
+                { 1, "Wrack", 1 },
+                -- Tab 2 Demonology (9 pts)
+                -- Row 1 (5 pts)
+                { 2, "Demonic Embrace", 5 },
+                -- Row 2 (4 pts -> 9 total)
+                { 2, "Demonic Aegis", 2 }, { 2, "Fel Vitality", 2 },
+                -- Tab 3 Destruction (11 pts)
+                -- Row 1 (10 pts)
+                { 3, "Improved Shadow Bolt", 5 }, { 3, "Bane", 5 },
+                -- Row 3 (1 pt -> 11 total)
+                { 3, "Shadowburn", 1 },
+            },
+        },
+        {
+            id = "lock_pvp", label = "Warlock PvP -- SL / Nightfall (21/30/0)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            weapon = "2H Staff or 1H + Off-Hand (High Stamina + Spell Power)",
+            priority = "Spell Hit (3% PvP — covered by Suppression 3/5!) > Stamina (15 HP/Stam >20) > Spell Power > Intellect",
+            caps = { spellHit = 3, critTarget = 12 },
+            order = {
+                -- Tab 1 Affliction (21 pts): WoW Forever 16001 legal tier progression (5 pts/row)
                 -- Row 1 (10 pts)
                 { 1, "Improved Corruption", 5 }, { 1, "Suppression", 3 }, { 1, "Improved Life Tap", 2 },
                 -- Row 2 (5 pts -> 15 total)
                 { 1, "Grim Reach", 2 }, { 1, "Improved Drains", 3 },
-                -- Row 3 (3 pts -> 18 total) & Row 4 (2 pts -> 20 total)
-                { 1, "Fel Concentration", 3 }, { 1, "Nightfall", 2 },
-                -- Tab 2 Demonology (31 pts): Row 1 -> Row 6
+                -- Row 3 (3 pts -> 18 total)
+                { 1, "Fel Concentration", 3 },
+                -- Row 4 (2 pts -> 20 total)
+                { 1, "Nightfall", 2 },
+                -- Row 5 (1 pt -> 21 total)
+                { 1, "Siphon Life", 1 },
+                -- Tab 2 Demonology (30 pts)
                 -- Row 1 (10 pts)
                 { 2, "Demonic Embrace", 5 }, { 2, "Unholy Power", 5 },
                 -- Row 2 (5 pts -> 15 total)
@@ -225,8 +264,41 @@ TA.BUILDS = {
                 { 2, "Fel Domination", 1 }, { 2, "Demonic Brand", 2 },
                 -- Row 5 (7 pts -> 27 total)
                 { 2, "Soul Link", 1 }, { 2, "Improved Felhunter", 3 }, { 2, "Demonic Knowledge", 3 },
-                -- Row 6 (4 pts -> 31 total)
-                { 2, "Master Demonologist", 4 },
+                -- Row 6 (3 pts -> 30 total)
+                { 2, "Master Demonologist", 3 },
+            },
+        },
+        {
+            id = "destro_pvp", label = "Destruction Warlock (0/20/31)", role = "Caster DPS",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            weapon = "2H Staff or 1H + Off-Hand (Spell Crit + Fire/Shadow Spell Power + Stamina)",
+            priority = "Spell Hit Cap (16% Raid / 3% PvP) > Spell Power > Spell Crit (Ruin / Shadow and Flame) > Stamina > Intellect",
+            caps = { spellHit = 3, critTarget = 18 },
+            order = {
+                -- Tab 3 Destruction (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Row 1 (12 pts)
+                { 3, "Destructive Reach", 2 }, { 3, "Improved Shadow Bolt", 5 }, { 3, "Bane", 5 },
+                -- Row 2 (3 pts -> 15 total)
+                { 3, "Cataclysm", 3 },
+                -- Row 3 (6 pts -> 21 total)
+                { 3, "Ruin", 5 }, { 3, "Shadowburn", 1 },
+                -- Row 4 (3 pts -> 24 total)
+                { 3, "Intensity", 2 }, { 3, "Conflagrate", 1 },
+                -- Row 5 (1 pt -> 25 total)
+                { 3, "Bane of Havoc", 1 },
+                -- Row 6 (5 pts -> 30 total)
+                { 3, "Shadow and Flame", 5 },
+                -- Row 7 (1 pt -> 31 total)
+                { 3, "Incinerate", 1 },
+                -- Tab 2 Demonology (20 pts)
+                -- Row 1 (10 pts)
+                { 2, "Demonic Embrace", 5 }, { 2, "Unholy Power", 5 },
+                -- Row 2 (5 pts -> 15 total)
+                { 2, "Demonic Aegis", 2 }, { 2, "Fel Vitality", 3 },
+                -- Row 3 (3 pts -> 18 total)
+                { 2, "Demonic Sacrifice", 1 }, { 2, "Master Summoner", 2 },
+                -- Row 4 (2 pts -> 20 total)
+                { 2, "Fel Domination", 1 }, { 2, "Demonic Brand", 1 },
             },
         },
     },
@@ -643,7 +715,7 @@ TA.BUILDS = {
         {
             id = "enh_lvl", label = "Enhancement Leveling / Raid (0/39/12)", role = "Melee DPS",
             sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-26",
-            mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
+            mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon (+1/3/5/7/9% Spell Hit) scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
             weapon = "Slow Main-Hand 2H or Slow Matched Dual-Wield (Maximizes Maelstrom + Windfury)",
             priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
             caps = { meleeHit = 9, spellHit = 0, critTarget = 20 },
@@ -669,7 +741,7 @@ TA.BUILDS = {
         {
             id = "enh_4_36_11", label = "Enhancement Leveling (4/36/11)", role = "Melee DPS",
             sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-11-26",
-            mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
+            mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon (+1/3/5/7/9% Spell Hit) scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
             weapon = "Slow 2H Axe/Mace or Slow Main-Hand Dual-Wield (Maelstrom + Windfury scaling)",
             priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
             caps = { meleeHit = 9, spellHit = 0, critTarget = 20 },
@@ -697,7 +769,7 @@ TA.BUILDS = {
         {
             id = "enh_7_33_11", label = "Enhancement Leveling (7/33/11)", role = "Melee DPS",
             sourceName = "MOBALYTICS.GG", sourceUrl = "https://mobalytics.gg/wow", updated = "2026-11-26",
-            mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
+            mechanicNote = "WoW Forever (16001): Normalized Maelstrom Weapon (+1/3/5/7/9% Spell Hit) scales with main-hand weapon speed and Windfury procs — favor slow MH weapons.",
             weapon = "Slow 2H Axe/Mace or Slow Main-Hand Dual-Wield (Maelstrom + Windfury scaling)",
             priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Strength > Agility > Crit > Intellect",
             caps = { meleeHit = 9, spellHit = 0, critTarget = 20 },
@@ -3156,10 +3228,12 @@ local SPEC_HIT_TALENTS = {
         { name = "shadow focus", perRank = 2, maxRank = 5, kind = "spell", conditional = true, label = "Shadow Focus" },
     },
     SHAMAN = {
+        { name = "maelstrom weapon", rankValues = { 1, 3, 5, 7, 9 }, maxRank = 5, kind = "spell", conditional = false, label = "Maelstrom Weapon" },
         { name = "nature's guidance", perRank = 1, maxRank = 3, kind = "both", conditional = false, label = "Nature's Guidance" },
         { name = "elemental precision", perRank = 2, maxRank = 3, kind = "spell", conditional = true, label = "Elemental Precision" },
     },
     MAGE = {
+        { name = "precision", perRank = 1, maxRank = 3, kind = "spell", conditional = false, label = "Precision" },
         { name = "elemental precision", perRank = 2, maxRank = 3, kind = "spell", conditional = true, label = "Elemental Precision" },
         { name = "arcane focus", perRank = 2, maxRank = 5, kind = "spell", conditional = true, label = "Arcane Focus" },
     },
@@ -3312,7 +3386,7 @@ function TA:GetLiveTalentHitBonus(buildOverride)
         local rk = result.fromLive and (liveRanks[def.name] or 0) or (plannedRanks[def.name] or 0)
         if rk > 0 then
             rk = math.min(rk, def.maxRank)
-            local bonus = rk * def.perRank
+            local bonus = (type(def.rankValues) == "table" and def.rankValues[rk]) or (rk * (def.perRank or 0))
             if def.kind == "melee" or def.kind == "both" then
                 result.meleeTotal = result.meleeTotal + bonus
                 if def.conditional then
