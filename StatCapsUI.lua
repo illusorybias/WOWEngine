@@ -342,13 +342,13 @@ local SPEC_BIS_CATALOG = {
             { itemID = 18407, icon = 132940, q = 3, ease = 2, slot = "Hands",   name = "Felcloth Gloves",          boss = "Tailoring (Crafted)", zone = "Tailoring 285", note = "+33 Shadow Spell Damage" },
             { itemID = 12930, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Briarwood Reed",           boss = "Jed Runewatcher", zone = "Upper Blackrock Spire", note = "+29 Spell Power pre-raid BiS" },
             { itemID = 11782, icon = 135033, q = 3, ease = 3, slot = "Shoulders",name = "Boreal Mantle / Kentic Amice", boss = "Blackrock Depths", zone = "Blackrock Depths", note = "High Spell Power shoulders" },
-            { itemID = 18720, icon = 133131, q = 3, ease = 4, slot = "Helm",    name = "Crimson Felt Hat",         boss = "Magistrate Barthilas", zone = "Stratholme (Undead)", note = "+30 Spell Power pre-raid helm" },
+            { itemID = 18727, icon = 133131, q = 3, ease = 4, slot = "Helm",    name = "Crimson Felt Hat",         boss = "Magistrate Barthilas", zone = "Stratholme (Undead)", note = "+30 Spell Power pre-raid helm" },
         },
         ["60"] = {
             { itemID = 13968, icon = 133784, q = 3, ease = 1, slot = "Trinket", name = "Eye of the Beast",         boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Spell Crit trinket" },
             { itemID = 14153, icon = 132624, q = 4, ease = 2, slot = "Chest",   name = "Robe of the Void",         boss = "Tailoring (Crafted)", zone = "Scholomance Pattern", note = "+46 Shadow Damage BiS chest" },
             { itemID = 12930, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Briarwood Reed",           boss = "Jed Runewatcher", zone = "Upper Blackrock Spire", note = "+29 Spell Power trinket" },
-            { itemID = 16929, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Nemesis Skullcap / Halo",  boss = "Onyxia", zone = "Onyxia's Lair", note = "Tier 2 Onyxia Raid caster helm" },
+            { itemID = 18727, icon = 133131, q = 3, ease = 4, slot = "Helm",    name = "Crimson Felt Hat / Crafted T1", boss = "Barthilas / Aisarra", zone = "Stratholme / Mount Hyjal", note = "+30 SP pre-raid helm (upgrade to R13 PvP / Crafted T1)" },
             { itemID = 17078, icon = 133768, q = 4, ease = 5, slot = "Cloak",   name = "Sapphiron Drape",          boss = "Onyxia", zone = "Onyxia's Lair", note = "+14 Spell Power + Int Onyxia cloak" },
             { itemID = 13964, icon = 135328, q = 3, ease = 3, slot = "1H Sword",name = "Witchblade",               boss = "Darkmaster Gandling", zone = "Scholomance", note = "+14 SP + 1% Spell Crit (upgrade in Barrow Deeps / Hyjal)" },
         },
@@ -375,14 +375,14 @@ local SPEC_BIS_CATALOG = {
             { itemID = 14152, icon = 132624, q = 4, ease = 2, slot = "Chest",   name = "Robe of the Archmage",     boss = "Tailoring (LBRS Pattern)", zone = "Lower Blackrock Spire", note = "+40 SP + 1% Crit + Mana restore" },
             { itemID = 12930, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Briarwood Reed",           boss = "Jed Runewatcher", zone = "Upper Blackrock Spire", note = "+29 Spell Power trinket" },
             { itemID = 11782, icon = 135033, q = 3, ease = 3, slot = "Shoulders",name = "Boreal Mantle",           boss = "Warder Stilgiss", zone = "Blackrock Depths", note = "+29 Frost/Spell Power shoulders" },
-            { itemID = 18720, icon = 133131, q = 3, ease = 4, slot = "Helm",    name = "Crimson Felt Hat",         boss = "Magistrate Barthilas", zone = "Stratholme (Undead)", note = "+30 Spell Power pre-raid helm" },
+            { itemID = 18727, icon = 133131, q = 3, ease = 4, slot = "Helm",    name = "Crimson Felt Hat",         boss = "Magistrate Barthilas", zone = "Stratholme (Undead)", note = "+30 Spell Power pre-raid helm" },
             { itemID = 13170, icon = 132624, q = 3, ease = 4, slot = "Legs",    name = "Skyshroud Leggings",       boss = "Highlord Omokk", zone = "Lower Blackrock Spire", note = "+34 Spell Power BiS pre-raid legs" },
         },
         ["60"] = {
             { itemID = 13968, icon = 133784, q = 3, ease = 1, slot = "Trinket", name = "Eye of the Beast",         boss = "General Drakkisath (Quest)", zone = "Upper Blackrock Spire", note = "2% Spell Crit trinket" },
             { itemID = 14152, icon = 132624, q = 4, ease = 2, slot = "Chest",   name = "Robe of the Archmage",     boss = "Tailoring (Crafted)", zone = "LBRS Pattern", note = "+40 SP + 1% Crit chest" },
             { itemID = 12930, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Briarwood Reed",           boss = "Jed Runewatcher", zone = "Upper Blackrock Spire", note = "+29 Spell Power trinket" },
-            { itemID = 16914, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Netherwind Crown",         boss = "Onyxia", zone = "Onyxia's Lair", note = "Tier 2 Spell Power + Crit Onyxia helm" },
+            { itemID = 18727, icon = 133131, q = 3, ease = 4, slot = "Helm",    name = "Crimson Felt Hat / Crafted T1", boss = "Barthilas / Aisarra", zone = "Stratholme / Mount Hyjal", note = "+30 SP pre-raid helm (upgrade to R13 PvP / Crafted T1)" },
             { itemID = 17078, icon = 133768, q = 4, ease = 5, slot = "Cloak",   name = "Sapphiron Drape",          boss = "Onyxia", zone = "Onyxia's Lair", note = "+14 Spell Power + Int Onyxia cloak" },
             { itemID = 13964, icon = 135328, q = 3, ease = 3, slot = "1H Sword",name = "Witchblade",               boss = "Darkmaster Gandling", zone = "Scholomance", note = "+14 SP + 1% Spell Crit (upgrade in Barrow Deeps / Hyjal)" },
         },
@@ -417,7 +417,7 @@ local SPEC_BIS_CATALOG = {
             { itemID = 14154, icon = 132624, q = 4, ease = 2, slot = "Chest",   name = "Truefaith Vestments",      boss = "Tailoring (Crafted)", zone = "Stratholme Pattern", note = "+73 Healing + MP5 chest" },
             { itemID = 18510, icon = 133768, q = 4, ease = 2, slot = "Cloak",   name = "Hide of the Wild",         boss = "Leatherworking (Crafted)", zone = "Dire Maul North", note = "+42 Healing BiS cloak" },
             { itemID = 12930, icon = 133784, q = 3, ease = 3, slot = "Trinket", name = "Briarwood Reed",           boss = "Jed Runewatcher", zone = "Upper Blackrock Spire", note = "+29 Healing trinket" },
-            { itemID = 16921, icon = 133131, q = 4, ease = 5, slot = "Helm",    name = "Halo of Transcendence / Stormrage", boss = "Onyxia", zone = "Onyxia's Lair", note = "Tier 2 Onyxia Raid healer helm" },
+            { itemID = 18727, icon = 133131, q = 3, ease = 4, slot = "Helm",    name = "Crimson Felt Hat / Crafted T1", boss = "Barthilas / Aisarra", zone = "Stratholme / Mount Hyjal", note = "Pre-raid / Crafted T1 Healer helm (upgrade in Hyjal / Barrow Deeps)" },
             { itemID = 17064, icon = 133784, q = 4, ease = 5, slot = "Trinket", name = "Shard of the Scale",       boss = "Onyxia", zone = "Onyxia's Lair", note = "+16 MP5 Onyxia Raid BiS healer trinket" },
         },
     },
@@ -820,7 +820,7 @@ local ROLE_17SLOT_CATALOG = {
             Ranged    = { itemID = 11263, icon = 135468, q = 3, ease = 2, minLevel = 38, name = "Nether Force Wand / RFD Wand",  boss = "Scarlet Monastery / RFD",    zone = "Razorfen Downs",       note = "Mid-bracket caster wand" },
         },
         ["45-59"] = {
-            Head      = { itemID = 18720, icon = 133131, q = 3, ease = 4, minLevel = 54, name = "Crimson Felt Hat",              boss = "Magistrate Barthilas",       zone = "Stratholme (Undead)",  note = "+30 Spell Power pre-raid helm" },
+            Head      = { itemID = 18727, icon = 133131, q = 3, ease = 4, minLevel = 54, name = "Crimson Felt Hat",              boss = "Magistrate Barthilas",       zone = "Stratholme (Undead)",  note = "+30 Spell Power pre-raid helm" },
             Neck      = { itemID = 12103, icon = 133294, q = 3, ease = 3, minLevel = 55, name = "Star of Mystaria",              boss = "Balnazzar",                  zone = "Stratholme (Live)",    note = "1% Spell Hit + Int neck" },
             Shoulders = { itemID = 11782, icon = 135033, q = 3, ease = 3, minLevel = 52, name = "Boreal Mantle",                 boss = "Warder Stilgiss",            zone = "Blackrock Depths",     note = "+29 Spell Power shoulders" },
             Back      = { itemID = 13386, icon = 133768, q = 3, ease = 3, minLevel = 56, name = "Archivist Cape / Hide of Wild", boss = "Archivist Galford / LW",     zone = "Stratholme / DMN",     note = "High Spell/Healing Power cloak" },
@@ -839,14 +839,14 @@ local ROLE_17SLOT_CATALOG = {
             Ranged    = { itemID = 13938, icon = 135468, q = 3, ease = 3, minLevel = 57, name = "Bonecreeper Stylus",            boss = "Darkmaster Gandling",        zone = "Scholomance",          note = "+11 Spell Power pre-raid wand" },
         },
         ["60"] = {
-            Head      = { itemID = 16914, icon = 133131, q = 4, ease = 5, minLevel = 60, name = "Netherwind / Halo of Transcendence", boss = "Onyxia",                zone = "Onyxia's Lair",        note = "Tier 2 Raid BiS caster/healer helm" },
+            Head      = { itemID = 18727, icon = 133131, q = 3, ease = 4, minLevel = 54, name = "Crimson Felt Hat / Crafted T1",      boss = "Barthilas / Aisarra",   zone = "Stratholme / Mount Hyjal", note = "+30 SP pre-raid helm (upgrade to R13 PvP / Crafted T1)" },
             Neck      = { itemID = 12103, icon = 133294, q = 3, ease = 3, minLevel = 55, name = "Star of Mystaria / Animated Chain",  boss = "Stratholme Bosses",     zone = "Stratholme",           note = "1% Spell Hit / +33 Healing neck" },
             Shoulders = { itemID = 11782, icon = 135033, q = 3, ease = 3, minLevel = 52, name = "Boreal Mantle / Living Shoulders",   boss = "Warder Stilgiss / LW",  zone = "Blackrock Depths",     note = "+29 SP / +33 Healing (upgrade in Barrow Deeps / Hyjal)" },
             Back      = { itemID = 17078, icon = 133768, q = 4, ease = 5, minLevel = 60, name = "Sapphiron Drape / Hide of Wild",boss = "Onyxia / Leatherworking",    zone = "Onyxia's Lair / DMN",  note = "Raid BiS Spell/Healing cloak" },
             Chest     = { itemID = 14152, icon = 132624, q = 4, ease = 2, minLevel = 57, name = "Robe of the Archmage / Truefaith",boss = "Tailoring (Crafted)",      zone = "Capital Tailoring",    note = "Endgame crafted BiS chest" },
             Wrist     = { itemID = 18497, icon = 132606, q = 3, ease = 3, minLevel = 57, name = "Sublime Wristguards / Flameweave",boss = "Guard Mol'dar / BRD",      zone = "Dire Maul North",      note = "+12 SP + Int caster bracers" },
             Hands     = { itemID = 18407, icon = 132940, q = 3, ease = 2, minLevel = 54, name = "Felcloth Gloves / Hands of Power",boss = "Tailoring / LBRS",         zone = "Winterspring / LBRS",  note = "+26-33 Spell Power gloves" },
-            Waist     = { itemID = 11662, icon = 132500, q = 3, ease = 3, minLevel = 53, classes = { MAGE = true, PRIEST = true, WARLOCK = true }, name = "Magician's Cord / Ban'thok Sash", boss = "Pix Xizzix (Reals) / BRD Arena", zone = "Booty Bay / Blackrock Depths", note = "Pre-Raid Waist BiS: Magician's Cord (Undermine Reals — Mage, Priest & Warlock) or Ban'thok Sash" },
+            Waist     = { itemID = 272393, icon = 132500, q = 3, ease = 3, minLevel = 58, classes = { MAGE = true, PRIEST = true, WARLOCK = true }, name = "Magician's Cord / Ban'thok Sash", boss = "Pix Xizzix (Reals) / BRD Arena", zone = "Booty Bay / Blackrock Depths", note = "Pre-Raid Waist BiS: Magician's Cord (272393, Undermine Reals) or Ban'thok Sash (11662)" },
             Legs      = { itemID = 13170, icon = 134588, q = 3, ease = 4, minLevel = 55, name = "Skyshroud Leggings",            boss = "Highlord Omokk",             zone = "Lower Blackrock Spire",note = "+34 Spell Power legs (upgrade in Barrow Deeps / Hyjal)" },
             Feet      = { itemID = 11822, icon = 132540, q = 3, ease = 3, minLevel = 54, name = "Omnicast Boots",                boss = "Golem Lord Argelmach",       zone = "Blackrock Depths",     note = "+22 Spell Power (upgrade in Barrow Deeps / Hyjal)" },
             ["Ring 1"]= { itemID = 16058, icon = 133345, q = 3, ease = 1, minLevel = 52, name = "Songstone / Fordring's Seal",   boss = "BRD / In Dreams Quest",      zone = "BRD / EPL",            note = "+18 SP / +37 Healing quest ring" },
@@ -886,27 +886,55 @@ local PVP_ROLE_LABELS = {
     CASTER_HEALER = { armor = "Caster",  setRare = "Lieutenant Commander's / Champion's Regalia",  mh = "High Warlord's / Grand Marshal's Spellblade", oh = "High Warlord's / Grand Marshal's Tome",       rng = "High Warlord's / Grand Marshal's Wand",     ring1 = "Don Rodrigo's Band", ring1ID = 21563, wrist = "Dryad's Wrist Bindings",  wristID = 19595, waist = "Highlander's / Defiler's Cloth Girdle", waistID = 20047 },
 }
 
+-- Verified 1.60.1 Class + Faction PvP Insignia IDs (Horde / Alliance)
+local CLASS_PVP_INSIGNIA = {
+    WARRIOR = { H = 18834, A = 18854 },
+    PALADIN = { H = 18864, A = 18864 },
+    HUNTER  = { H = 18846, A = 18856 },
+    ROGUE   = { H = 18849, A = 18857 },
+    PRIEST  = { H = 18851, A = 18862 },
+    SHAMAN  = { H = 18845, A = 18845 },
+    MAGE    = { H = 18850, A = 18859 },
+    WARLOCK = { H = 18852, A = 18858 },
+    DRUID   = { H = 18853, A = 18863 },
+}
+
+local function GetClassFactionInsigniaID(clsTag)
+    local isAlly = false
+    if UnitFactionGroup then
+        local okF, fac = pcall(UnitFactionGroup, "player")
+        if okF and fac == "Alliance" then isAlly = true end
+    end
+    local pair = CLASS_PVP_INSIGNIA[clsTag]
+    if pair then
+        return isAlly and pair.A or pair.H, isAlly and "A" or "H"
+    end
+    return isAlly and 18854 or 18834, isAlly and "A" or "H"
+end
+
 local _pvpBracketMapCache = {}
 
 local function BuildPvPBracketSlotMap(roleFam, brKey, pClassOpt)
     local clsTag = (type(pClassOpt) == "string" and pClassOpt ~= "") and string.upper(pClassOpt) or "ANY"
-    local cacheKey = tostring(roleFam) .. "::" .. tostring(brKey) .. "::" .. clsTag
+    local insigID, facKey = GetClassFactionInsigniaID(clsTag)
+    local cacheKey = tostring(roleFam) .. "::" .. tostring(brKey) .. "::" .. clsTag .. "::" .. facKey
     if _pvpBracketMapCache[cacheKey] then
         return _pvpBracketMapCache[cacheKey]
     end
     local rl = PVP_ROLE_LABELS[roleFam] or PVP_ROLE_LABELS.MELEE_PHYS
     local baseRoleTbl = ROLE_17SLOT_CATALOG[roleFam] or ROLE_17SLOT_CATALOG.MELEE_PHYS
     local baseMap = (type(baseRoleTbl) == "table" and baseRoleTbl[brKey]) or (type(baseRoleTbl) == "table" and baseRoleTbl["60"]) or {}
+    local isCasterOrHealer = (roleFam == "CASTER_HEALER")
     local out = {}
 
     if brKey == "60" then
         out["Trinket 1"] = {
-            itemID = 18845, icon = 133784, q = 3, ease = 1, minLevel = 18, pvpMode = true,
+            itemID = insigID, icon = 133784, q = 3, ease = 1, minLevel = 18, pvpMode = true,
             pvpRank = 2, honorCost = 2500, marksText = "None",
-            upgradePath = "Rank 2 Rare CC-Break Trinket (Mandatory PvP #1 Buy)",
+            upgradePath = "Rank 2 Rare Class-Specific CC-Break Trinket (Mandatory PvP #1 Buy)",
             vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
-            name = "Insignia of the Horde / Alliance", boss = "Rank 2 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
-            note = "Instant CC break — #1 mandatory PvP purchase for every spec",
+            name = (facKey == "A") and "Insignia of the Alliance" or "Insignia of the Horde", boss = "Rank 2 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            note = "Instant CC break -- #1 mandatory PvP purchase for every class",
         }
         out["Hands"] = {
             itemID = 16484, icon = 132940, q = 3, ease = 2, minLevel = 60, pvpMode = true,
@@ -956,21 +984,35 @@ local function BuildPvPBracketSlotMap(roleFam, brKey, pClassOpt)
             name = "Lt. Commander's / Champion's Shoulders (" .. rl.armor .. ")", boss = "Rank 10 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
             note = "Completes 6pc PvP bonus; upgradeable via Rank 13 Emboldened Seal",
         }
-        out["Neck"] = {
-            itemID = 19534, icon = 133294, q = 3, ease = 2, minLevel = 58, pvpMode = true,
-            pvpRank = 3, honorCost = 3500, marksText = "10 WSG Marks",
-            upgradePath = "WSG Honored/Exalted Honor & Mark Reward",
-            vendorName = "WSG Outfitter (Kelm Hargunth / Illiyana)", vendorZone = "Ashenvale / Northern Barrens",
-            name = "Scout's / Sentinel's Medallion (Lv 58)", boss = "Warsong Gulch Quartermaster", zone = "Ashenvale / Barrens BG Hub",
-            note = "High Stamina + burst stat PvP neck",
+        out["Neck"] = isCasterOrHealer and {
+            itemID = 18691, icon = 133294, q = 3, ease = 3, minLevel = 58, pvpMode = true,
+            pvpRank = 0, honorCost = 0, marksText = "Scholomance / Stratholme",
+            upgradePath = "Dark Advisor's Pendant (18691) / Star of Mystaria (12103) -> Phase 1 Raid",
+            vendorName = "Darkmaster Gandling / Balnazzar", vendorZone = "Scholomance / Stratholme",
+            name = "Dark Advisor's Pendant / Star of Mystaria", boss = "Scholomance / Stratholme", zone = "Scholomance / Stratholme",
+            note = "High Stamina + Spell Power / Spell Hit PvP caster neck (never melee Scout's Medallion!)",
+        } or {
+            itemID = 18404, icon = 133294, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+            pvpRank = 0, honorCost = 0, marksText = "Onyxia Head Quest (or WSG Medallion)",
+            upgradePath = "Scout's/Sentinel's Medallion (19534) -> Onyxia Tooth Pendant (18404)",
+            vendorName = "Onyxia Quest / WSG Outfitter", vendorZone = "Onyxia's Lair / Capital",
+            name = "Onyxia Tooth Pendant / WSG Medallion", boss = "Onyxia Quest / WSG", zone = "Onyxia's Lair / WSG Hub",
+            note = "+1% Hit + +1% Crit + Stamina physical PvP BiS neck",
         }
-        out["Back"] = {
+        out["Back"] = isCasterOrHealer and {
+            itemID = 17078, icon = 133768, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+            pvpRank = 0, honorCost = 0, marksText = "Onyxia / Dire Maul LW",
+            upgradePath = "Archivist Cape (13386) / Hide of the Wild (18510) -> Sapphiron Drape (17078)",
+            vendorName = "Onyxia / Leatherworking", vendorZone = "Onyxia's Lair / Dire Maul North",
+            name = "Sapphiron Drape / Hide of the Wild", boss = "Onyxia / Leatherworking", zone = "Onyxia's Lair / DMN",
+            note = "Premier Spell Power / Healing + Stamina PvP cloak (never melee Cloak of Honor Guard!)",
+        } or {
             itemID = 20073, icon = 133768, q = 3, ease = 2, minLevel = 58, pvpMode = true,
             pvpRank = 3, honorCost = 3500, marksText = "10 AB / Darkspear Islands Marks",
             upgradePath = "Rank 3 / AB Honored Honor & Mark Reward",
             vendorName = "AB / PvP Quartermaster", vendorZone = "Arathi Highlands / Capital PvP Hall",
-            name = "Battle Healer's / Sergeant's Cloak", boss = "Arathi Basin / Rank 3 Vendor", zone = "Arathi Highlands / Capital",
-            note = "High Stamina + survivability PvP cloak",
+            name = "Cloak of the Honor Guard / Sergeant's Cloak", boss = "Arathi Basin / Rank 3 Vendor", zone = "Arathi Highlands / Capital",
+            note = "High Stamina + physical survivability PvP cloak",
         }
         out["Waist"] = {
             itemID = rl.waistID, icon = 132500, q = 3, ease = 3, minLevel = 58, pvpMode = true,
@@ -1000,21 +1042,35 @@ local function BuildPvPBracketSlotMap(roleFam, brKey, pClassOpt)
                 and "Usable by ALL classes; Unique-Equipped with Don Julio's Band (Dec 2, 2026)"
                 or "Top Stamina + Crit/Hit Epic PvP ring (Unique-Equipped with Don Rodrigo's Band)",
         }
-        out["Ring 2"] = {
+        out["Ring 2"] = isCasterOrHealer and {
+            itemID = (facKey == "A") and 19522 or 19518, icon = 133345, q = 3, ease = 3, minLevel = 58, pvpMode = true,
+            pvpRank = 0, honorCost = 4000, marksText = "15 WSG Marks",
+            upgradePath = "Warsong Gulch Revered Caster Ring",
+            vendorName = "WSG Outfitter (Kelm Hargunth / Illiyana)", vendorZone = "Ashenvale / Northern Barrens",
+            name = (facKey == "A") and "Lorekeeper's Ring (Lv 58)" or "Advisor's Ring (Lv 58)", boss = "Warsong Gulch Quartermaster", zone = "Ashenvale / Barrens BG Hub",
+            note = "Spell Power + Stamina + MP5 secondary PvP caster ring",
+        } or {
             itemID = 19514, icon = 133345, q = 3, ease = 3, minLevel = 58, pvpMode = true,
             pvpRank = 0, honorCost = 4000, marksText = "15 WSG Marks",
             upgradePath = "Warsong Gulch Revered Honor & Mark Reward",
             vendorName = "WSG Outfitter (Kelm Hargunth / Illiyana)", vendorZone = "Ashenvale / Northern Barrens",
             name = "Legionnaire's / Protector's Band (Lv 58)", boss = "Warsong Gulch Quartermaster", zone = "Ashenvale / Barrens BG Hub",
-            note = "Stamina + Hit/AP/SP secondary PvP ring",
+            note = "Stamina + Hit/AP secondary physical PvP ring",
         }
-        out["Trinket 2"] = {
-            itemID = 17909, icon = 133784, q = 4, ease = 3, minLevel = 55, pvpMode = true,
-            pvpRank = 0, honorCost = 3000, marksText = "10 AV Marks",
-            upgradePath = "Alterac Valley Exalted Insignia / Utility Trinket",
-            vendorName = "AV Quartermaster", vendorZone = "Alterac Valley Entrance",
-            name = "Frostwolf / Stormpike Insignia (Rank 6)", boss = "Alterac Valley Exalted", zone = "Alterac Valley",
-            note = "Survivability + Dodge/Health Regen + BG recall utility",
+        out["Trinket 2"] = isCasterOrHealer and {
+            itemID = (facKey == "A") and 20071 or 20072, icon = 133784, q = 3, ease = 3, minLevel = 58, pvpMode = true,
+            pvpRank = 0, honorCost = 3500, marksText = "15 AB Marks (or Tidal Charm 1404)",
+            upgradePath = "Defiler's/Arathor Talisman (20072/20071) / Tidal Charm (1404) / Eye of the Beast (13968)",
+            vendorName = "AB Quartermaster / Prince Nazjak", vendorZone = "Arathi Highlands",
+            name = (facKey == "A") and "Talisman of Arathor / Tidal Charm" or "Defiler's Talisman / Tidal Charm", boss = "AB Exalted / Rare", zone = "Arathi Highlands",
+            note = "On-use shield absorb or Tidal Charm (1404) 3s stun for PvP burst/survival",
+        } or {
+            itemID = 11815, icon = 133784, q = 3, ease = 3, minLevel = 55, pvpMode = true,
+            pvpRank = 0, honorCost = 0, marksText = "BRD / Rare / Sunken Temple",
+            upgradePath = "Hand of Justice (11815) / Tidal Charm (1404) / Diamond Flask (20130)",
+            vendorName = "Emperor Dagran Thaurissan / Prince Nazjak", vendorZone = "Blackrock Depths / Arathi Highlands",
+            name = "Hand of Justice / Tidal Charm", boss = "BRD / Prince Nazjak", zone = "Blackrock Depths / Arathi",
+            note = "Extra-attack burst proc (HoJ) or Tidal Charm (1404) 3s PvP stun",
         }
         out["Main Hand"] = {
             itemID = 18876, icon = 135328, q = 4, ease = 5, minLevel = 60, pvpMode = true,
@@ -1040,39 +1096,23 @@ local function BuildPvPBracketSlotMap(roleFam, brKey, pClassOpt)
             name = rl.rng, boss = "Rank 14 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
             note = "Rank 14 Stamina + burst ranged/wand slot",
         }
-        -- v1.61.20: Verified WoW: Forever 1.60.1 Recalculated 17-Slot Warlock PvP BiS (15 HP/Stam >20 + Pandemic 2.0x Crit)
+        -- v1.61.21: Verified 9-Class WoW: Forever 1.60.1 Recalculated 17-Slot PvP BiS (Zero Unusable Items, Zero 404 Helms)
         if clsTag == "WARLOCK" then
             out["Head"] = {
-                itemID = 16929, icon = 133131, q = 4, ease = 4, minLevel = 60, pvpMode = true,
-                pvpRank = 10, honorCost = 7000, marksText = "20 WSG / DSI Marks (or Onyxia T2)",
-                upgradePath = "Champion's/Lt. Commander's Dreadweave -> Warlord's/Field Marshal's or Nemesis Skullcap (16929)",
-                vendorName = "Capital PvP Quartermaster / Onyxia", vendorZone = "Orgrimmar / Stormwind / Onyxia's Lair",
-                name = "Warlord's/Field Marshal's Dreadweave or Nemesis Skullcap", boss = "Rank 13 PvP / Onyxia", zone = "Capital PvP Hall / Onyxia's Lair",
+                itemID = 16503, icon = 133131, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+                pvpRank = 10, honorCost = 7000, marksText = "20 WSG / DSI Marks (or Crafted T1)",
+                upgradePath = "Champion's/Lt. Commander's Dreadweave -> Warlord's/Field Marshal's or Demonheart Cowl (Aisarra)",
+                vendorName = "Capital PvP Quartermaster / Aisarra Nightmeadow", vendorZone = "Capital PvP Hall / Mount Hyjal",
+                name = "Warlord's/Field Marshal's Dreadweave Helm", boss = "Rank 10-13 PvP / Crafted T1", zone = "Capital PvP Hall / Mount Hyjal",
                 note = "Massive Stamina (15 HP/Stam) + Spell Crit (Pandemic 2.0x DoTs) + Spell Power",
-            }
-            out["Neck"] = {
-                itemID = 18691, icon = 133294, q = 3, ease = 3, minLevel = 58, pvpMode = true,
-                pvpRank = 0, honorCost = 3500, marksText = "10 WSG Marks (or Scholomance)",
-                upgradePath = "Dark Advisor's Pendant (18691) / Scout's-Sentinel's Medallion -> Phase 1 Raid",
-                vendorName = "Darkmaster Gandling / WSG Outfitter", vendorZone = "Scholomance / Ashenvale / Barrens",
-                name = "Dark Advisor's Pendant / WSG Medallion", boss = "Scholomance / WSG Quartermaster", zone = "Scholomance / WSG Hub",
-                note = "High Stamina + Spell Power / Shadow PvP neck",
             }
             out["Shoulders"] = {
                 itemID = 16507, icon = 135033, q = 4, ease = 4, minLevel = 60, pvpMode = true,
                 pvpRank = 10, honorCost = 6500, marksText = "15 AB / DSI Marks (or Crafted T1)",
                 upgradePath = "Champion's/Lt. Commander's -> Warlord's/Marshal's Dreadweave or Demonheart Spaulders (Aisarra)",
                 vendorName = "Capital PvP Quartermaster / Aisarra Nightmeadow", vendorZone = "Capital PvP Hall / Mount Hyjal",
-                name = "Warlord's/Marshal's Dreadweave or Demonheart Spaulders", boss = "Rank 13 PvP / Crafted T1", zone = "Capital PvP Hall / Mount Hyjal",
+                name = "Warlord's/Marshal's Dreadweave or Demonheart Spaulders", boss = "Rank 10-13 PvP / Crafted T1", zone = "Capital PvP Hall / Mount Hyjal",
                 note = "High Stamina + Shadow Power + 6pc PvP bonus (or Crafted T1 Demonheart)",
-            }
-            out["Back"] = {
-                itemID = 17078, icon = 133768, q = 4, ease = 4, minLevel = 60, pvpMode = true,
-                pvpRank = 3, honorCost = 3500, marksText = "10 AB / DSI Marks (or Onyxia)",
-                upgradePath = "Sergeant's/Battle Cloak -> Sapphiron Drape (17078, Onyxia)",
-                vendorName = "Onyxia / AB Quartermaster", vendorZone = "Onyxia's Lair / Arathi Highlands",
-                name = "Sapphiron Drape / Sergeant's Cloak", boss = "Onyxia / PvP Vendor", zone = "Onyxia's Lair / Capital",
-                note = "Premier Spell Power + Stamina + Intellect PvP cloak",
             }
             out["Chest"] = {
                 itemID = 16491, icon = 132624, q = 4, ease = 3, minLevel = 60, pvpMode = true,
@@ -1091,11 +1131,11 @@ local function BuildPvPBracketSlotMap(roleFam, brKey, pClassOpt)
                 note = "High Stamina + Spell Crit + Immolate/DoT PvP bonus",
             }
             out["Waist"] = {
-                itemID = 20047, icon = 132500, q = 3, ease = 2, minLevel = 58, pvpMode = true,
-                pvpRank = 0, honorCost = 4500, marksText = "15 AB Marks (or Undermine Reals)",
-                upgradePath = "Magician's Cord (Pix Xizzix Reals) / Defiler's-Highlander's Cloth Girdle (20047)",
+                itemID = 272393, icon = 132500, q = 3, ease = 2, minLevel = 58, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "Undermine Reals (or 15 AB Marks)",
+                upgradePath = "Magician's Cord (272393, Pix Xizzix) / Defiler's-Highlander's Cloth Girdle (20163/20047)",
                 vendorName = "Pix Xizzix / AB Quartermaster", vendorZone = "Booty Bay / Arathi Highlands",
-                name = "Magician's Cord (Reals) / Defiler's Cloth Girdle", boss = "Pix Xizzix / AB Quartermaster", zone = "Booty Bay / Arathi Highlands",
+                name = "Magician's Cord (Reals) / AB Cloth Girdle", boss = "Pix Xizzix / AB Quartermaster", zone = "Booty Bay / Arathi Highlands",
                 note = "Top Spell Crit (Pandemic 2.0x) + Stamina PvP waist",
             }
             out["Legs"] = {
@@ -1116,24 +1156,24 @@ local function BuildPvPBracketSlotMap(roleFam, brKey, pClassOpt)
             }
             out["Trinket 2"] = {
                 itemID = 13968, icon = 133784, q = 3, ease = 2, minLevel = 55, pvpMode = true,
-                pvpRank = 0, honorCost = 0, marksText = "UBRS Quest / Rare / World",
-                upgradePath = "Eye of the Beast (13968, +2% Crit = ~25 SP w/ Pandemic) / Tidal Charm (1404) / Briarwood Reed (12930)",
+                pvpRank = 0, honorCost = 0, marksText = "UBRS Quest / Rare / AB",
+                upgradePath = "Eye of the Beast (13968) / Tidal Charm (1404) / Defiler's-Arathor Talisman",
                 vendorName = "General Drakkisath Quest / Prince Nazjak", vendorZone = "UBRS / Arathi Highlands",
-                name = "Eye of the Beast / Tidal Charm / Briarwood Reed", boss = "UBRS Quest / Prince Nazjak", zone = "Upper Blackrock Spire / Arathi",
+                name = "Eye of the Beast / Tidal Charm / AB Talisman", boss = "UBRS Quest / Prince Nazjak", zone = "Upper Blackrock Spire / Arathi",
                 note = "+2% Spell Crit scales Pandemic 2.0x DoTs; swap Tidal Charm (1404) in 1v1/WPvP",
             }
             out["Main Hand"] = {
-                itemID = 13964, icon = 135328, q = 4, ease = 3, minLevel = 56, pvpMode = true,
-                pvpRank = 14, honorCost = 12000, marksText = "R14 / Scholomance / DMN / Hyjal",
-                upgradePath = "Witchblade (13964) / Rod of the Ogre Magi (18534) -> HWL/GM Spellblade (18874) or Soulrip Staff (Hyjal)",
-                vendorName = "Rank 14 Quartermaster / Gandling / Hyjal", vendorZone = "Capital PvP Hall / Scholomance / Mount Hyjal",
-                name = "HWL/GM Spellblade, Soulrip Staff, or Witchblade / Ogre Magi", boss = "Rank 14 / Hyjal / Scholo / DMN", zone = "Capital / Mount Hyjal / Scholomance",
-                note = "Pair 1H Spellblade/Witchblade w/ Tome of Shadow Force, or 2H Rod of Ogre Magi / Soulrip Staff",
+                itemID = (facKey == "A") and 23451 or 23466, icon = 135328, q = 4, ease = 5, minLevel = 60, pvpMode = true,
+                pvpRank = 14, honorCost = 12000, marksText = "R14 / AB Exalted / Scholomance",
+                upgradePath = "Witchblade (13964) / Mindfang-Sageclaw (20214/20070) -> HWL Spellblade (23466) / GM Mageblade (23451)",
+                vendorName = "Rank 14 Quartermaster / AB Exalted", vendorZone = "Capital PvP Hall / Arathi Highlands",
+                name = (facKey == "A") and "Grand Marshal's Mageblade / Sageclaw" or "High Warlord's Spellblade / Mindfang", boss = "Rank 14 / AB Exalted", zone = "Capital / Arathi Highlands",
+                note = "Pair 1H Spellblade w/ Tome of Shadow Force (19309), or 2H Staff",
             }
             out["Off Hand"] = {
                 itemID = 19309, icon = 134955, q = 4, ease = 3, minLevel = 60, pvpMode = true,
                 pvpRank = 0, honorCost = 4500, marksText = "15 AV Marks (Exalted)",
-                upgradePath = "Tome of Shadow Force (19309, AV Exalted — +34 Shadow Power + Stamina)",
+                upgradePath = "Tome of Shadow Force (19309, AV Exalted -- +34 Shadow Power + Stamina)",
                 vendorName = "AV Quartermaster (Jekyll / Gaelden)", vendorZone = "Alterac Valley Entrance",
                 name = "Tome of Shadow Force", boss = "Alterac Valley Exalted", zone = "Alterac Valley",
                 note = "BiS Shadow PvP off-hand (+34 Shadow Power) for 1H + Off-Hand Warlock PvP",
@@ -1145,6 +1185,277 @@ local function BuildPvPBracketSlotMap(roleFam, brKey, pClassOpt)
                 vendorName = "Skul / Darkmaster Gandling", vendorZone = "Stratholme / Scholomance",
                 name = "Skul's Ghastly Touch / Bonecreeper Stylus", boss = "Skul / Gandling", zone = "Stratholme / Scholomance",
                 note = "+14 Shadow Power PvP wand (Skul's Ghastly Touch) or +11 SP + Int (Bonecreeper Stylus)",
+            }
+        elseif clsTag == "MAGE" then
+            out["Waist"] = {
+                itemID = 272393, icon = 132500, q = 3, ease = 2, minLevel = 58, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "Undermine Reals (or 15 AB Marks)",
+                upgradePath = "Magician's Cord (272393, Pix Xizzix) / AB Cloth Girdle (20163/20047)",
+                vendorName = "Pix Xizzix / AB Quartermaster", vendorZone = "Booty Bay / Arathi Highlands",
+                name = "Magician's Cord (Reals) / AB Cloth Girdle", boss = "Pix Xizzix / AB Quartermaster", zone = "Booty Bay / Arathi Highlands",
+                note = "Top Spell Crit + Stamina PvP waist (Precision 2/3 already caps 3% PvP Hit!)",
+            }
+            out["Feet"].note = "High Stamina + 2pc PvP bonus; ALWAYS enchant Minor Speed for Blink/Nova kiting"
+            out["Main Hand"] = {
+                itemID = (facKey == "A") and 23451 or 23466, icon = 135328, q = 4, ease = 5, minLevel = 60, pvpMode = true,
+                pvpRank = 14, honorCost = 12000, marksText = "R14 / AB Exalted",
+                upgradePath = "Mindfang/Sageclaw (20214/20070) -> HWL Spellblade (23466) / GM Mageblade (23451)",
+                vendorName = "Rank 14 / AB Quartermaster", vendorZone = "Capital PvP Hall / Arathi Highlands",
+                name = (facKey == "A") and "Grand Marshal's Mageblade / Sageclaw" or "High Warlord's Spellblade / Mindfang", boss = "Rank 14 / AB Exalted", zone = "Capital / Arathi Highlands",
+                note = "Premier Mage PvP 1H Spellblade paired with AV Exalted Tome",
+            }
+            out["Off Hand"] = {
+                itemID = 19310, icon = 134955, q = 4, ease = 3, minLevel = 60, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "15 AV Marks (Exalted)",
+                upgradePath = "Tome of the Ice Lord (19310, Frost) / Tome of Fiery Arcana (19311, Fire)",
+                vendorName = "AV Quartermaster", vendorZone = "Alterac Valley Entrance",
+                name = "Tome of the Ice Lord / Fiery Arcana", boss = "Alterac Valley Exalted", zone = "Alterac Valley",
+                note = "BiS +34 Frost or +40 Fire PvP off-hand for 17/0/34 Frost & 15/34/2 Fire",
+            }
+            out["Ranged"] = {
+                itemID = 13938, icon = 135468, q = 3, ease = 3, minLevel = 57, pvpMode = true,
+                pvpRank = 0, honorCost = 0, marksText = "Scholomance",
+                upgradePath = "Bonecreeper Stylus (13938, +11 SP + Int)",
+                vendorName = "Darkmaster Gandling", vendorZone = "Scholomance",
+                name = "Bonecreeper Stylus", boss = "Darkmaster Gandling", zone = "Scholomance",
+                note = "+11 Spell Power + Intellect pre-raid/PvP Mage wand",
+            }
+        elseif clsTag == "PRIEST" then
+            out["Hands"].note = "General's/Marshal's Satin Gloves grant 50% Mind Blast pushback resist + Stamina!"
+            out["Waist"] = {
+                itemID = 272393, icon = 132500, q = 3, ease = 2, minLevel = 58, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "Undermine Reals (or 15 AB Marks)",
+                upgradePath = "Magician's Cord (272393, Pix Xizzix) / AB Cloth Girdle (20163/20047)",
+                vendorName = "Pix Xizzix / AB Quartermaster", vendorZone = "Booty Bay / Arathi Highlands",
+                name = "Magician's Cord (Reals) / AB Cloth Girdle", boss = "Pix Xizzix / AB Quartermaster", zone = "Booty Bay / Arathi Highlands",
+                note = "Pre-Raid & PvP BiS Cloth Waist for Shadow and Discipline Priests",
+            }
+            out["Feet"].note = "High Stamina + 2pc PvP bonus; ALWAYS enchant Minor Speed"
+            out["Main Hand"] = {
+                itemID = (facKey == "A") and 23451 or 23466, icon = 135328, q = 4, ease = 5, minLevel = 60, pvpMode = true,
+                pvpRank = 14, honorCost = 12000, marksText = "R14 / AB Exalted",
+                upgradePath = "Mindfang/Sageclaw (20214/20070) -> HWL Spellblade (23466) / GM Mageblade (23451)",
+                vendorName = "Rank 14 / AB Quartermaster", vendorZone = "Capital PvP Hall / Arathi Highlands",
+                name = (facKey == "A") and "Grand Marshal's Mageblade / Sageclaw" or "High Warlord's Spellblade / Mindfang", boss = "Rank 14 / AB Exalted", zone = "Capital / Arathi Highlands",
+                note = "Pair with Tome of Shadow Force (19309, Shadow) or Lei of the Lifegiver (19312, Disc/Holy)",
+            }
+            out["Off Hand"] = {
+                itemID = 19309, icon = 134955, q = 4, ease = 3, minLevel = 60, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "15 AV Marks (Exalted)",
+                upgradePath = "Tome of Shadow Force (19309, Shadow) / Lei of the Lifegiver (19312, Disc/Holy)",
+                vendorName = "AV Quartermaster", vendorZone = "Alterac Valley Entrance",
+                name = "Tome of Shadow Force / Lei of the Lifegiver", boss = "Alterac Valley Exalted", zone = "Alterac Valley",
+                note = "AV Exalted PvP BiS off-hand for Shadow (19309) or Discipline/Holy (19312)",
+            }
+            out["Ranged"] = {
+                itemID = 13396, icon = 135468, q = 3, ease = 3, minLevel = 54, pvpMode = true,
+                pvpRank = 0, honorCost = 0, marksText = "Stratholme / Scholomance",
+                upgradePath = "Skul's Ghastly Touch (13396, Shadow) / Bonecreeper Stylus (13938, Disc/Holy)",
+                vendorName = "Skul / Darkmaster Gandling", vendorZone = "Stratholme / Scholomance",
+                name = "Skul's Ghastly Touch / Bonecreeper Stylus", boss = "Skul / Gandling", zone = "Stratholme / Scholomance",
+                note = "Top Shadow/Caster PvP wand (+14 Shadow SP or +11 SP + Int)",
+            }
+        elseif clsTag == "SHAMAN" then
+            out["Wrist"] = {
+                itemID = 19582, icon = 132606, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+                pvpRank = 0, honorCost = 5000, marksText = "15 WSG Marks",
+                upgradePath = "Windtalker's Wristguards (19582, WSG Exalted)",
+                vendorName = "WSG Outfitter", vendorZone = "Northern Barrens",
+                name = "Windtalker's Wristguards", boss = "Warsong Gulch Exalted", zone = "Northern Barrens",
+                note = "BiS Epic Mail Spell/Hybrid PvP bracers",
+            }
+            out["Waist"] = {
+                itemID = 20043, icon = 132500, q = 3, ease = 3, minLevel = 58, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "15 AB Marks",
+                upgradePath = "Defiler's Mail/Chain Girdle (20043)",
+                vendorName = "AB Quartermaster", vendorZone = "Arathi Highlands",
+                name = "Defiler's Mail / Chain Girdle", boss = "Arathi Basin Quartermaster", zone = "Arathi Highlands",
+                note = "High Stamina + Crit Mail PvP belt",
+            }
+            out["Feet"].note = "High Stamina + 2pc PvP bonus; ALWAYS enchant Minor Speed"
+            out["Main Hand"] = isCasterOrHealer and {
+                itemID = 23466, icon = 135328, q = 4, ease = 5, minLevel = 60, pvpMode = true,
+                pvpRank = 14, honorCost = 12000, marksText = "R14 / AB Exalted",
+                upgradePath = "Mindfang (20214) -> High Warlord's Spellblade (23466) / R14 Mace",
+                vendorName = "Rank 14 / AB Quartermaster", vendorZone = "Orgrimmar PvP Hall / Arathi",
+                name = "High Warlord's Spellblade / Mindfang", boss = "Rank 14 / AB Exalted", zone = "Orgrimmar / Arathi",
+                note = "Pair with The Immovable Object (19321) or R14 Shield (Shamans cannot use Swords!)",
+            } or {
+                itemID = 19323, icon = 135328, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+                pvpRank = 0, honorCost = 5000, marksText = "AV Exalted (or R14 2H Axe/Mace)",
+                upgradePath = "The Unstoppable Force (19323, AV Exalted) -> High Warlord's 2H Mace / Axe",
+                vendorName = "AV / Rank 14 Quartermaster", vendorZone = "Alterac Valley / Orgrimmar",
+                name = "The Unstoppable Force / HWL 2H Mace", boss = "AV Exalted / Rank 14", zone = "Alterac Valley / Orgrimmar",
+                note = "Slow 2H Mace/Axe maximizes Windfury & Maelstrom procs (Shamans cannot use Swords!)",
+            }
+            out["Off Hand"] = {
+                itemID = 19321, icon = 134955, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "15 AV Marks (Exalted)",
+                upgradePath = "The Immovable Object (19321, AV Exalted) -> High Warlord's Shield Wall",
+                vendorName = "AV / Rank 14 Quartermaster", vendorZone = "Alterac Valley / Orgrimmar",
+                name = "The Immovable Object / R14 Shield", boss = "AV Exalted / Rank 14", zone = "Alterac Valley / Orgrimmar",
+                note = "Massive Armor + Stamina PvP Shield for Ele/Resto & Enh defensive swaps",
+            }
+            out["Ranged"] = {
+                itemID = 279249, icon = 135498, q = 3, ease = 2, minLevel = 58, pvpMode = true,
+                pvpRank = 0, honorCost = 0, marksText = "WoW: Forever Relic Slot",
+                upgradePath = "Totem of Urgency (279249) / Totem of the Maelstrom (Shamans use Totems -- NO Wands/Bows!)",
+                vendorName = "WoW: Forever Relic Vendor / Drop", vendorZone = "Azeroth",
+                name = "Totem of Urgency / Totem of the Maelstrom", boss = "Forever Relic Slot", zone = "WoW: Forever 1.60.1",
+                note = "Shaman Relic Slot -- Totem of Urgency (279249) or Totem of the Maelstrom (zero Wands/Bows!)",
+            }
+        elseif clsTag == "DRUID" then
+            out["Wrist"] = {
+                itemID = 19587, icon = 132606, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+                pvpRank = 0, honorCost = 5000, marksText = "15 WSG Marks",
+                upgradePath = "Forest Stalker's Bracers (19587, WSG Exalted)",
+                vendorName = "WSG Outfitter", vendorZone = "Ashenvale / Northern Barrens",
+                name = "Forest Stalker's Bracers", boss = "Warsong Gulch Exalted", zone = "WSG Hub",
+                note = "BiS Leather Stamina + Agility/Attack PvP bracers",
+            }
+            out["Waist"] = {
+                itemID = 20045, icon = 132500, q = 3, ease = 3, minLevel = 58, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "15 AB Marks",
+                upgradePath = "Highlander's / Defiler's Leather Girdle (20045)",
+                vendorName = "AB Quartermaster", vendorZone = "Arathi Highlands",
+                name = "Highlander's / Defiler's Leather Girdle", boss = "Arathi Basin Quartermaster", zone = "Arathi Highlands",
+                note = "High Stamina + Agility/Crit Leather PvP belt",
+            }
+            out["Feet"].note = "High Stamina + 2pc PvP bonus; ALWAYS enchant Minor Speed for Flag Carrying"
+            out["Ring 2"] = {
+                itemID = 18813, icon = 133345, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+                pvpRank = 0, honorCost = 0, marksText = "Onyxia / Quest (FC Armor)",
+                upgradePath = "Ring of Binding (18813, Onyxia) + Ring of Protection (15855) for Flag Carrier Armor!",
+                vendorName = "Onyxia / EPL Quest", vendorZone = "Onyxia's Lair / EPL",
+                name = "Ring of Binding / Ring of Protection", boss = "Onyxia / Quest", zone = "Onyxia's Lair / EPL",
+                note = "Flag Carrier Bonus Armor rings (or WSG ring for Balance/Feral offense)",
+            }
+            out["Trinket 2"] = {
+                itemID = 11811, icon = 133784, q = 3, ease = 2, minLevel = 50, pvpMode = true,
+                pvpRank = 0, honorCost = 0, marksText = "Enchanting 265 / Rare",
+                upgradePath = "Smoking Heart of the Mountain (11811, +150 Armor) / Tidal Charm (1404)",
+                vendorName = "Enchanting (BoP) / Prince Nazjak", vendorZone = "Enchanting / Arathi Highlands",
+                name = "Smoking Heart of the Mountain / Tidal Charm", boss = "Enchanting / Rare", zone = "Blackrock Depths / Arathi",
+                note = "+150 Bonus Armor scales Bear Form 4.6x for Flag Carrying; swap Tidal Charm for 1v1",
+            }
+            out["Main Hand"] = {
+                itemID = 943, icon = 135145, q = 4, ease = 3, minLevel = 43, pvpMode = true,
+                pvpRank = 0, honorCost = 0, marksText = "World BoE / Rank 14 Mace-Staff",
+                upgradePath = "Warden Staff (943, +260 Armor FC BiS!) -> Rank 14 2H Mace / Staff (Druids cannot use Swords!)",
+                vendorName = "Auction House / Rank 14 Quartermaster", vendorZone = "World / Capital PvP Hall",
+                name = "Warden Staff / Rank 14 Mace or Staff", boss = "World BoE / Rank 14", zone = "World / Capital",
+                note = "Warden Staff (+260 Armor + Defense) is immortal WSG Flag Carrier BiS (zero Swords!)",
+            }
+            out["Off Hand"] = {
+                itemID = 4984, icon = 134955, q = 3, ease = 1, minLevel = 40, pvpMode = true,
+                pvpRank = 0, honorCost = 0, marksText = "Badlands Quest (Swap)",
+                upgradePath = "Skull of Impending Doom (4984, +60% sprint & CC break!) / Lei of the Lifegiver (19312)",
+                vendorName = "Forbidden Knowledge Quest", vendorZone = "Badlands (Uldaman)",
+                name = "Skull of Impending Doom / Lei of the Lifegiver", boss = "Badlands Quest / AV Exalted", zone = "Badlands / Alterac Valley",
+                note = "Mandatory WSG Flag Carrier sprint & polymorph-break swap off-hand",
+            }
+            out["Ranged"] = {
+                itemID = 23198, icon = 135498, q = 3, ease = 2, minLevel = 55, pvpMode = true,
+                pvpRank = 0, honorCost = 0, marksText = "Stratholme (Relic Slot)",
+                upgradePath = "Idol of Brutality (23198, Stratholme -- Druids use Idols, NO Wands/Bows!)",
+                vendorName = "Magistrate Barthilas", vendorZone = "Stratholme",
+                name = "Idol of Brutality (Druid Idol)", boss = "Magistrate Barthilas", zone = "Stratholme",
+                note = "Druid Relic Slot -- Idol of Brutality (23198) cuts Maul/Swipe rage cost (zero Wands/Bows!)",
+            }
+        elseif clsTag == "ROGUE" then
+            out["Wrist"] = {
+                itemID = 19587, icon = 132606, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+                pvpRank = 0, honorCost = 5000, marksText = "15 WSG Marks",
+                upgradePath = "Forest Stalker's Bracers (19587, WSG Exalted)",
+                vendorName = "WSG Outfitter", vendorZone = "Ashenvale / Northern Barrens",
+                name = "Forest Stalker's Bracers", boss = "Warsong Gulch Exalted", zone = "WSG Hub",
+                note = "BiS Epic Leather Agility + Stamina PvP bracers",
+            }
+            out["Waist"] = {
+                itemID = 20045, icon = 132500, q = 3, ease = 3, minLevel = 58, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "15 AB Marks",
+                upgradePath = "Highlander's / Defiler's Leather Girdle (20045)",
+                vendorName = "AB Quartermaster", vendorZone = "Arathi Highlands",
+                name = "Highlander's / Defiler's Leather Girdle", boss = "Arathi Basin Quartermaster", zone = "Arathi Highlands",
+                note = "High Stamina + Crit Leather PvP belt (pair with Grimstitch 3pc for -3s Kidney Shot!)",
+            }
+            out["Feet"].note = "High Stamina + 2pc PvP bonus; ALWAYS enchant Minor Speed"
+            out["Main Hand"] = {
+                itemID = 17075, icon = 135328, q = 4, ease = 5, minLevel = 60, pvpMode = true,
+                pvpRank = 14, honorCost = 12000, marksText = "Onyxia / Rank 14",
+                upgradePath = "Vis'kag the Bloodletter (17075, Onyxia) -> Rank 14 Sword / Dagger",
+                vendorName = "Onyxia / Rank 14 Quartermaster", vendorZone = "Onyxia's Lair / Capital PvP Hall",
+                name = "Vis'kag the Bloodletter / R14 Sword-Dagger", boss = "Onyxia / Rank 14", zone = "Onyxia's Lair / Capital",
+                note = "Slow MH Sword (21/0/30 Hemo) or high top-end Dagger (31/0/20 Mutilate)",
+            }
+        elseif clsTag == "HUNTER" then
+            out["Feet"].note = "High Stamina + 2pc PvP bonus; enchant Minor Speed for Aspect of the Hawk kiting"
+            out["Ranged"] = {
+                itemID = 19107, icon = 135498, q = 4, ease = 2, minLevel = 51, pvpMode = true,
+                pvpRank = 14, honorCost = 7500, marksText = "AV Win Quest -> Rank 14 Crossbow",
+                upgradePath = "Bloodseeker (19107, AV Win Quest) -> Rank 14 Crossbow / Longbow",
+                vendorName = "AV Quest / Rank 14 Quartermaster", vendorZone = "Alterac Valley / Capital PvP Hall",
+                name = "Bloodseeker -> Rank 14 Crossbow", boss = "AV Quest / Rank 14", zone = "Alterac Valley / Capital",
+                note = "Slow 3.30 speed Aimed/Multi-Shot burst crossbow (Pet Hit scales from Ranged Hit!)",
+            }
+        elseif clsTag == "WARRIOR" then
+            out["Feet"].note = "High Stamina + 2pc PvP bonus; ALWAYS enchant Minor Speed for uptime"
+            out["Main Hand"] = {
+                itemID = 19323, icon = 135328, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+                pvpRank = 14, honorCost = 12000, marksText = "AV Exalted -> Rank 14 2H",
+                upgradePath = "The Unstoppable Force (19323, AV Exalted) -> Rank 14 2H Claymore / Battle Axe",
+                vendorName = "AV / Rank 14 Quartermaster", vendorZone = "Alterac Valley / Capital PvP Hall",
+                name = "The Unstoppable Force -> R14 2H Weapon", boss = "AV Exalted / Rank 14", zone = "Alterac Valley / Capital",
+                note = "Slow high top-end 2H maximizes Mortal Strike & Overpower burst (5% PvP Hit from gear!)",
+            }
+            out["Trinket 2"] = {
+                itemID = 20130, icon = 133784, q = 3, ease = 2, minLevel = 50, pvpMode = true,
+                pvpRank = 0, honorCost = 0, marksText = "Sunken Temple Quest / BRD / Rare",
+                upgradePath = "Diamond Flask (20130) / Hand of Justice (11815) / Tidal Charm (1404)",
+                vendorName = "Warrior Class Quest / BRD / Prince Nazjak", vendorZone = "Sunken Temple / BRD / Arathi",
+                name = "Diamond Flask / HoJ / Tidal Charm", boss = "Class Quest / BRD / Rare", zone = "Sunken Temple / Arathi",
+                note = "+75 Strength + heal-over-time burst window (Diamond Flask) or Tidal Charm stun",
+            }
+        elseif clsTag == "PALADIN" then
+            out["Waist"] = {
+                itemID = 20041, icon = 132500, q = 3, ease = 3, minLevel = 58, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "15 AB Marks",
+                upgradePath = "Highlander's Plate / Lamellar Girdle (20041 / 20042)",
+                vendorName = "AB Quartermaster", vendorZone = "Arathi Highlands",
+                name = "Highlander's Plate / Lamellar Girdle", boss = "Arathi Basin Quartermaster", zone = "Arathi Highlands",
+                note = "High Stamina + Crit/SP Plate PvP belt",
+            }
+            out["Feet"].note = "High Stamina + 2pc PvP bonus; enchant +7 Stam on Ret/Shockadin (Pursuit of Justice) or Minor Speed on Holy"
+            out["Main Hand"] = isCasterOrHealer and {
+                itemID = 23451, icon = 135328, q = 4, ease = 5, minLevel = 60, pvpMode = true,
+                pvpRank = 14, honorCost = 12000, marksText = "R14 / AB Exalted",
+                upgradePath = "Sageclaw (20070) -> Grand Marshal's Mageblade (23451) / Warhammer",
+                vendorName = "Rank 14 / AB Quartermaster", vendorZone = "Stormwind PvP Hall / Arathi",
+                name = "Grand Marshal's Mageblade / Sageclaw", boss = "Rank 14 / AB Exalted", zone = "Stormwind / Arathi",
+                note = "BiS Shockadin (21/0/30) & Holy Arena (31/14/6) Spellblade + Shield",
+            } or {
+                itemID = 19323, icon = 135328, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+                pvpRank = 14, honorCost = 12000, marksText = "AV Exalted -> Rank 14 2H",
+                upgradePath = "The Unstoppable Force (19323) -> Grand Marshal's Claymore (or Spellblade + Shield for Shockadin)",
+                vendorName = "AV / Rank 14 Quartermaster", vendorZone = "Alterac Valley / Stormwind",
+                name = "The Unstoppable Force / GM Claymore", boss = "AV Exalted / Rank 14", zone = "Alterac Valley / Stormwind",
+                note = "Slow 2H burst weapon (swap Spellblade + Shield for 21/0/30 Shockadin)",
+            }
+            out["Off Hand"] = {
+                itemID = 19321, icon = 134955, q = 4, ease = 4, minLevel = 60, pvpMode = true,
+                pvpRank = 0, honorCost = 4500, marksText = "15 AV Marks (Exalted)",
+                upgradePath = "The Immovable Object (19321, AV Exalted) -> Grand Marshal's Aegis",
+                vendorName = "AV / Rank 14 Quartermaster", vendorZone = "Alterac Valley / Stormwind",
+                name = "The Immovable Object / GM Aegis", boss = "AV Exalted / Rank 14", zone = "Alterac Valley / Stormwind",
+                note = "Massive Armor + Stamina PvP Shield for Shockadin & Holy Arena Paladins",
+            }
+            out["Ranged"] = {
+                itemID = nil, icon = 133738, q = 3, ease = 2, minLevel = 58, pvpMode = true,
+                pvpRank = 0, honorCost = 0, marksText = "WoW: Forever Relic Slot",
+                upgradePath = "Libram of Law (+4% Judgement of Command damage -- Paladins use Librams, NO Bows/Crossbows!)",
+                vendorName = "WoW: Forever Relic Slot", vendorZone = "Azeroth",
+                name = "Libram of Law (+4% JoC Relic)", boss = "Forever Relic Slot", zone = "WoW: Forever 1.60.1",
+                note = "Paladin Relic Slot -- Libram of Law (+4% JoC damage; zero Bows/Crossbows!)",
             }
         end
     else
@@ -1165,11 +1476,11 @@ local function BuildPvPBracketSlotMap(roleFam, brKey, pClassOpt)
         end
         local bMin = (brKey == "1-29" and 18) or (brKey == "30-44" and 38) or 48
         out["Trinket 1"] = {
-            itemID = 18845, icon = 133784, q = 3, ease = 1, minLevel = 18, pvpMode = true,
+            itemID = insigID, icon = 133784, q = 3, ease = 1, minLevel = 18, pvpMode = true,
             pvpRank = 2, honorCost = 2500, marksText = "None",
-            upgradePath = "Rank 2 Rare CC-Break Trinket (#1 PvP Buy)",
+            upgradePath = "Rank 2 Rare Class-Specific CC-Break Trinket (#1 PvP Buy)",
             vendorName = "Capital PvP Quartermaster", vendorZone = "Orgrimmar / Stormwind PvP Hall",
-            name = "Insignia of the Horde / Alliance", boss = "Rank 2 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
+            name = (facKey == "A") and "Insignia of the Alliance" or "Insignia of the Horde", boss = "Rank 2 PvP Quartermaster", zone = "Orgrimmar / Stormwind PvP Hall",
             note = "CC-break trinket usable from Lv 18 through Lv 60",
         }
         out["Neck"] = {
@@ -2289,10 +2600,16 @@ function SC:Refresh()
 
     local caps = build.caps or {}
     local planLabel = (NS.PlanBuilder and NS.PlanBuilder.GetPlanDisplayLabel) and NS.PlanBuilder:GetPlanDisplayLabel() or "PvE"
+    local pClassTop = nil
+    if UnitClass then
+        local okCT, _, ctTop = pcall(UnitClass, "player")
+        if okCT and type(ctTop) == "string" then pClassTop = ctTop end
+    end
     local roleStr = tostring(build.role or "DPS")
     local roleLow = string.lower(roleStr)
     local isTank = (caps.defense and caps.defense > 0) or (string.find(roleLow, "tank", 1, true) ~= nil)
-    local isRanged = (string.find(roleLow, "ranged", 1, true) ~= nil)
+    -- ERR-089: PvP Hunters (role = "PvP") must always read Ranged Hit & Ranged Crit!
+    local isRanged = (pClassTop == "HUNTER") or (string.find(roleLow, "ranged", 1, true) ~= nil)
     local isMelee = isTank or (string.find(roleLow, "melee", 1, true) ~= nil) or (string.find(roleLow, "feral", 1, true) ~= nil)
     local isCaster = (caps.spellHit and caps.spellHit > 0) or (string.find(roleLow, "caster", 1, true) ~= nil)
     local isHealer = (string.find(roleLow, "healer", 1, true) ~= nil)
@@ -2402,13 +2719,17 @@ function SC:Refresh()
         local okCS, _, ctS = pcall(UnitClass, "player")
         if okCS and type(ctS) == "string" then pClassStat = ctS end
     end
-    -- ERR-086: Keep Stat Caps crisp & class-focused (max 1 compact class tip; zero global patch-notes dump!)
+    -- ERR-086 / ERR-089: Keep Stat Caps crisp & class-focused (max 1 compact verified 1.60.1 tip per class!)
     local CLASS_FOREVER_TIPS = {
-        PALADIN = "|cff88ccffPaladin Tip:|r JoC does not proc weapon enchants; Libram of Law grants +4% JoC.",
-        WARLOCK = "|cff88ccffWarlock Tip:|r Suppression = 1% Hit/rank (3/5 = 3% PvP); Pandemic 2.0x DoTs & 15 HP/Stam >20.",
-        HUNTER  = "|cff88ccffHunter Tip:|r Pet Hit scales directly from Ranged Hit (+25% Pet HP/Mend).",
-        PRIEST  = "|cff88ccffPriest Tip:|r Shadow Weaving stacks 3%/hit; Power Word: Shield scales cleanly.",
-        MAGE    = "|cff88ccffMage Tip:|r Ice Barrier scales cleanly; Frost/Fire hit talents cut gear hit needed.",
+        WARRIOR = "|cff88ccffWarrior Tip:|r Furious Precision is Off-Hand Hit only; gear full yellow Hit (5% PvP / 8% Raid).",
+        PALADIN = "|cff88ccffPaladin Tip:|r Holy Shock +20% (21/0/30 Shockadin); JoC skips weapon procs; Libram of Law +4% JoC.",
+        HUNTER  = "|cff88ccffHunter Tip:|r Pet Hit scales from Ranged Hit; Surefooted 3/3 = +3% Hit; Explosive Trap procs Entrapment.",
+        ROGUE   = "|cff88ccffRogue Tip:|r Precision 3/3 = +3% Hit; Grimstitch 3pc cuts Kidney Shot CD by 3s; 6.5% Expertise Raid cap.",
+        PRIEST  = "|cff88ccffPriest Tip:|r Shadow Focus = 1% Hit/rk (3/5 = 3% PvP); Holy Precision = 6%/rk; Chastise works in Shadowform.",
+        SHAMAN  = "|cff88ccffShaman Tip:|r Ele/Resto have 0% Hit talents (gear full Hit); Enh Maelstrom = +1-9% Spell Hit; use Totems.",
+        MAGE    = "|cff88ccffMage Tip:|r Frost Precision = +2% ALL Spell Hit/rk (2/3 = 4% PvP, 3/3 = 6% Raid); zero hit bleed talents.",
+        WARLOCK = "|cff88ccffWarlock Tip:|r Suppression = 1% ALL Spell Hit/rk (3/5 = 3% PvP, 5/5 = 5% Raid); Pandemic 2.0x DoTs.",
+        DRUID   = "|cff88ccffDruid Tip:|r Zero Druid hit talents in 1.60.1 (gear full Hit); Naturalist 5/5 = +10% Cat/Bear dmg; use Idols.",
     }
     if pClassStat and CLASS_FOREVER_TIPS[pClassStat] then
         table.insert(lines, "  " .. CLASS_FOREVER_TIPS[pClassStat])

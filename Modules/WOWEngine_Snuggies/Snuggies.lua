@@ -76,7 +76,53 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.15.03"
+S.VERSION = "1.0.15.04"
+
+-- WoW 12.0 (Interface 16001) Secret Value Guard (ERR-088):
+-- Prevents "attempt to compare a secret number value" on unit/aura/raid-target APIs!
+local function IsSecretValueSafe(val)
+    if val == nil then return false end
+    if type(issecretvalue) == "function" then
+        local okS, isSec = pcall(issecretvalue, val)
+        if okS and isSec then
+            return true
+        end
+    end
+    return false
+end
+
+local function SafeUnwrapNumber(val, fallback)
+    if val == nil or IsSecretValueSafe(val) then
+        return fallback, true
+    end
+    local ok, num = pcall(function()
+        local n = tonumber(val)
+        if n and n == n then
+            return n
+        end
+        return nil
+    end)
+    if not ok or num == nil then
+        return fallback, true
+    end
+    return num, false
+end
+
+local function SafeUnwrapString(val, fallback)
+    if val == nil or IsSecretValueSafe(val) then
+        return fallback, true
+    end
+    local ok, str = pcall(function()
+        if type(val) == "string" then
+            return val
+        end
+        return nil
+    end)
+    if not ok or str == nil then
+        return fallback, true
+    end
+    return str, false
+end
 S.PREFIX = "SNUGGIES"
 S.CHANNEL_NAME = "SnuggiesNet"
 S.BAG_DOWN_DURATION = 300        -- 5 minutes after placing Sleeping Bag
@@ -1649,19 +1695,19 @@ function S:ScanUnitBuffs(unit)
         if getAuraByIdx then
             local ok, aura = pcall(getAuraByIdx, unit, i, "HELPFUL")
             if not ok or not aura then break end
-            name = aura.name
-            applications = aura.applications or 0
-            expirationTime = aura.expirationTime or 0
-            spellID = aura.spellId
-            auraInstanceID = aura.auraInstanceID
+            name = SafeUnwrapString(aura.name, nil)
+            applications = SafeUnwrapNumber(aura.applications, 0)
+            expirationTime = SafeUnwrapNumber(aura.expirationTime, 0)
+            spellID = SafeUnwrapNumber(aura.spellId, nil)
+            auraInstanceID = SafeUnwrapNumber(aura.auraInstanceID, nil)
             auraPoints = aura.points
         else
             local ok, bName, _, bCount, _, _, bExp, _, _, _, bSpellID = pcall(unitBuffFn, unit, i)
             if not ok or not bName then break end
-            name = bName
-            applications = bCount or 0
-            expirationTime = bExp or 0
-            spellID = bSpellID
+            name = SafeUnwrapString(bName, nil)
+            applications = SafeUnwrapNumber(bCount, 0)
+            expirationTime = SafeUnwrapNumber(bExp, 0)
+            spellID = SafeUnwrapNumber(bSpellID, nil)
         end
 
         if type(name) == "string" then
@@ -3740,15 +3786,50 @@ end
 --     toggles an existing Purple Diamond OFF, and /tm 0 ONLY runs when marked 3!
 -- ============================================================
 
-local function GetPlayerRaidMarkSafe()
+local function SafeGetRaidTargetIndex(unit)
     if type(GetRaidTargetIndex) ~= "function" then
+        return nil, false
+    end
+    local okIdx, raw = pcall(GetRaidTargetIndex, unit or "player")
+    if not okIdx then
+        return nil, true
+    end
+    if raw == nil then
+        return nil, false
+    end
+    if IsSecretValueSafe(raw) then
+        return nil, true
+    end
+    -- Double-shield: compare/convert strictly inside pcall so even if issecretvalue
+    -- is absent or Blizzard marks the value secret, it can MATHEMATICALLY NEVER throw!
+    local okNum, num = pcall(function()
+        if raw == 0 then return 0 end
+        for i = 1, 8 do
+            if raw == i then return i end
+        end
+        local n = tonumber(raw)
+        if n and n == n then
+            return math_floor(n)
+        end
         return nil
+    end)
+    if not okNum then
+        return nil, true
     end
-    local okIdx, idx = pcall(GetRaidTargetIndex, "player")
-    if okIdx then
-        return idx
+    return num, false
+end
+
+local function GetPlayerRaidMarkSafe()
+    local num, isSecret = SafeGetRaidTargetIndex("player")
+    return num, isSecret
+end
+
+local function IsPlayerMarkedDiamond()
+    local mark, isSecret = GetPlayerRaidMarkSafe()
+    if isSecret then
+        return (S._hostDiamondApplied == true), true
     end
-    return nil
+    return (mark == 3), false
 end
 
 local function CanPlayerManageDiamondMark()
@@ -3794,14 +3875,16 @@ function S:CanUseHostDiamondMacro()
     if not CanPlayerManageDiamondMark() then
         return false
     end
-    return GetPlayerRaidMarkSafe() ~= 3
+    local marked3 = IsPlayerMarkedDiamond()
+    return not marked3
 end
 
 function S:CanClearHostDiamondMacro()
     if not CanPlayerManageDiamondMark() then
         return false
     end
-    return GetPlayerRaidMarkSafe() == 3
+    local marked3 = IsPlayerMarkedDiamond()
+    return marked3 == true
 end
 
 function S:GetClearDiamondMacro()
@@ -3836,7 +3919,7 @@ function S:WithClearDiamondMacro(baseMacro)
 end
 
 function S:ShowClearDiamondToast(reasonText)
-    if GetPlayerRaidMarkSafe() ~= 3 then
+    if not IsPlayerMarkedDiamond() then
         self._pendingClearDiamond = false
         return false
     end
@@ -3871,13 +3954,13 @@ function S:OfferClearDiamondIfMarked(reasonText, delaySecs)
     local d = tonumber(delaySecs) or 0
     if d > 0 and C_Timer and C_Timer.After then
         C_Timer.After(d, function()
-            if GetPlayerRaidMarkSafe() == 3 then
+            if IsPlayerMarkedDiamond() then
                 S:ShowClearDiamondToast(reasonText)
             end
         end)
         return true
     end
-    if GetPlayerRaidMarkSafe() == 3 then
+    if IsPlayerMarkedDiamond() then
         return self:ShowClearDiamondToast(reasonText)
     end
     return false
@@ -3900,7 +3983,7 @@ function S:ScheduleBagExpiryCheck(mins)
         local _, _, _, inBagNow = S:ScanUnitBuffs("player")
         if not inBagNow then
             S:SyncHostDiamondMarker(false, false)
-            if GetPlayerRaidMarkSafe() == 3 then
+            if IsPlayerMarkedDiamond() then
                 S:OfferClearDiamondIfMarked("Your 5-minute Snuggies camp session finished.")
             end
         end
@@ -3919,7 +4002,8 @@ function S:ApplyHostDiamondMarker()
     if db.hostDiamondMarker == false or db.settings.hostDiamondMarker == false then
         return false
     end
-    if GetPlayerRaidMarkSafe() == 3 then
+    local markNow, isSecret = GetPlayerRaidMarkSafe()
+    if (not isSecret) and markNow == 3 then
         self._hostDiamondApplied = true
     end
     if not (InCombatLockdown and InCombatLockdown()) then
@@ -3944,16 +4028,16 @@ function S:ApplyHostDiamondMarker()
 end
 
 function S:ClearHostDiamondMarker(force, offerToast, reasonText)
-    local hadMark = (GetPlayerRaidMarkSafe() == 3)
+    local hadMark = IsPlayerMarkedDiamond()
     if (not force) and (not self._hostDiamondApplied) and (not hadMark) then
         return false
     end
-    self._hostDiamondApplied = false
-    -- ERR-065 + ERR-068 + ERR-075: Never call direct Lua SetRaidTarget("player", 0);
+    -- ERR-065 + ERR-068 + ERR-075 + ERR-088: Never call direct Lua SetRaidTarget("player", 0);
     -- offer 1-click native /target player + /tm 0 toast whenever done hosting while marked 3!
     if offerToast and hadMark then
         return self:ShowClearDiamondToast(reasonText)
     end
+    self._hostDiamondApplied = false
     return false
 end
 
@@ -3967,7 +4051,7 @@ function S:SyncHostDiamondMarker(inBag, forceClear)
     local inBagNow = (inBag == true)
     local wasInBag = (self._wasInSleepingBag == true)
     local wasHosting = (self._wasHostingDiamond == true)
-    local marked3 = (GetPlayerRaidMarkSafe() == 3)
+    local marked3 = IsPlayerMarkedDiamond()
 
     if marked3 and isHosting then
         self._hostDiamondApplied = true
@@ -4301,8 +4385,11 @@ function S:ToggleHostMode(explicitState)
         self:CancelBagExpiryTimer()
         self:CancelHostNudgeTimers()
         self:HideToastIfKind("host")
-        self._hostDiamondApplied = false
-        -- ERR-075: Defer 0.35s so if clicked via secure Hub button (which already ran /tm 0), no redundant toast pops;
+        if self._clearedDiamondBySecureClick then
+            self._clearedDiamondBySecureClick = false
+            self._hostDiamondApplied = false
+        end
+        -- ERR-075 + ERR-088: Defer 0.35s so if clicked via secure Hub button (which already ran /tm 0), no redundant toast pops;
         -- if toggled OFF via /snug host or Quick Menu while still marked 3, immediately pop 1-click Clear Diamond toast!
         self:OfferClearDiamondIfMarked("Snuggies Host Mode turned OFF.", 0.35)
     end
@@ -4430,16 +4517,28 @@ function S:CreateMainFrame()
                 if down or (InCombatLockdown and InCombatLockdown()) then return end
                 local curOn = (S:EnsureDB().settings.hostEnabled == true) or (time() <= (S.bagDownUntil or 0))
                 local m = ""
+                btn._ranClearDiamond = false
+                btn._ranSetDiamond = false
                 if curOn then
                     m = S:GetClearDiamondMacro()
+                    if m ~= "" then btn._ranClearDiamond = true end
                 elseif S:CanUseHostDiamondMacro() then
                     m = S:BuildPlayerDiamondMacro(3)
+                    if m ~= "" then btn._ranSetDiamond = true end
                 end
                 btn:SetAttribute("macrotext", m)
                 btn:SetAttribute("macrotext1", m)
             end)
-            b:HookScript("PostClick", function(_, _, down)
+            b:HookScript("PostClick", function(btn, _, down)
                 if not down then
+                    if btn._ranClearDiamond then
+                        btn._ranClearDiamond = false
+                        S._hostDiamondApplied = false
+                        S._clearedDiamondBySecureClick = true
+                    elseif btn._ranSetDiamond then
+                        btn._ranSetDiamond = false
+                        S._hostDiamondApplied = true
+                    end
                     pcall(S.ToggleHostMode, S)
                 end
             end)
@@ -4456,11 +4555,16 @@ function S:CreateMainFrame()
             b:HookScript("PreClick", function(btn, _, down)
                 if down or (InCombatLockdown and InCombatLockdown()) then return end
                 local m = S:CanUseHostDiamondMacro() and S:BuildPlayerDiamondMacro(3) or ""
+                btn._ranSetDiamond = (m ~= "")
                 btn:SetAttribute("macrotext", m)
                 btn:SetAttribute("macrotext1", m)
             end)
-            b:HookScript("PostClick", function(_, _, down)
+            b:HookScript("PostClick", function(btn, _, down)
                 if not down then
+                    if btn._ranSetDiamond then
+                        btn._ranSetDiamond = false
+                        S._hostDiamondApplied = true
+                    end
                     pcall(S.ArmBagDown, S, 5)
                 end
             end)
@@ -5468,10 +5572,13 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             S:HideRefreshToast()
         end
     elseif event == "RAID_TARGET_UPDATE" or event == "PLAYER_TARGET_CHANGED" then
-        if event == "RAID_TARGET_UPDATE" and GetPlayerRaidMarkSafe() ~= 3 then
-            S._hostDiamondApplied = false
-            S._pendingClearDiamond = false
-            S:HideToastIfKind("cleardiamond")
+        if event == "RAID_TARGET_UPDATE" then
+            local markNow, isSecret = GetPlayerRaidMarkSafe()
+            if (not isSecret) and markNow ~= 3 then
+                S._hostDiamondApplied = false
+                S._pendingClearDiamond = false
+                S:HideToastIfKind("cleardiamond")
+            end
         end
         if not (InCombatLockdown and InCombatLockdown()) then
             if (S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown()) or (S.mainFrame and S.mainFrame:IsShown()) then
@@ -5481,7 +5588,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if S._pendingClearDiamond then
             S._pendingClearDiamond = false
-            if GetPlayerRaidMarkSafe() == 3 then
+            if IsPlayerMarkedDiamond() then
                 S:ShowClearDiamondToast(S._pendingClearReason)
             end
         end
@@ -5550,7 +5657,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             S._refreshCampDone = false
             local _, _, _, stillInBag = S:ScanUnitBuffs("player")
             if not stillInBag then
-                S:ClearHostDiamondMarker(false, wasHostGroup or (GetPlayerRaidMarkSafe() == 3), "Your Snuggies camp party finished.")
+                S:ClearHostDiamondMarker(false, wasHostGroup or IsPlayerMarkedDiamond(), "Your Snuggies camp party finished.")
             end
             pcall(S.SyncAutoHostMode, S, false)
         end

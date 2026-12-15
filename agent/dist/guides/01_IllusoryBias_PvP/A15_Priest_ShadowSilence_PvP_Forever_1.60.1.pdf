@@ -22,22 +22,22 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
 endobj
 8 0 obj
-<< /Length 8252 >>
+<< /Length 8305 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
 q 0.059 0.137 0.259 rg 0.961 0.651 0.137 RG 1.00 w 20.00 716.00 572.00 56.00 re B Q
 q BT /F2 8.5 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 756.77 Tm (WOWENGINE // ILLUSORYBIAS PERSONAL ROSTER  [A15]) Tj ET Q
-q BT /F2 15.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 738.25 Tm (Priest -- Shadow Silence PvP  \(15/0/36\)) Tj ET Q
-q BT /F1 7.8 Tf 0.720 0.800 0.900 rg 1 0 0 1 30.00 724.37 Tm (WoW: Forever 1.60.1 \(Interface 16001\)  |  Role: PvP  |  Source: ILLUSORYBIAS PVP  |  Updated: 2026-12-13) Tj ET Q
+q BT /F2 15.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 738.25 Tm (Priest -- Shadow Silence PvP  \(16/0/35\)) Tj ET Q
+q BT /F1 7.8 Tf 0.720 0.800 0.900 rg 1 0 0 1 30.00 724.37 Tm (WoW: Forever 1.60.1 \(Interface 16001\)  |  Role: PvP  |  Source: ILLUSORYBIAS PVP  |  Updated: 2026-12-15) Tj ET Q
 q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 1.10 w 20.00 622.00 572.00 84.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 690.35 Tm (PICKED ROSTER SPEC PROFILE & EXECUTIVE SUMMARY \(LIVE 1.60.1\)) Tj ET Q
-q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 675.95 Tm (Disruptive Shadow / Silence PvP Priest \(15/0/36 -- Dec 2, 2026\) combining Shadow Focus Mana Burn) Tj ET Q
-q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 664.95 Tm (hit, Chastise castable in Shadowform, Blackout stuns, Silence lockouts, and Martyrdom.) Tj ET Q
-q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 641.37 Tm (Hotfix / Audit Note: Dec 11 hotfix: PW:S lower-rank absorb buffs \(R1-9\); Magician's Cord) Tj ET Q
-q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 631.37 Tm (\(Reals\); Shadow Focus Mana Burn hit; Chastise castable in Shadowform.) Tj ET Q
+q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 675.95 Tm (Recalculated Shadow / Soul Warding PvP Champion \(16/0/35\) pairing Soul Warding + Silent Resolve) Tj ET Q
+q BT /F1 8.3 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 664.95 Tm (3/3 + Imp. Mind Flay 2/2 + Shadow Focus 3/5 \(3% PvP Hit\) + Silence & Shadowform!) Tj ET Q
+q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 641.37 Tm (Hotfix / Audit Note: Dec 15: Recalculated 16/0/35 Shadow PvP \(Soul Warding + Silent Resolve 3/3) Tj ET Q
+q BT /F1 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 631.37 Tm (+ Imp. Mind Flay 2/2 + Shadow Focus 3/5 = 3% Hit + Silence\).) Tj ET Q
 q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 470.00 572.00 142.00 re B Q
-q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 597.35 Tm (51/51 TALENT PROGRESSION ROADMAP \(15/0/36 -- INTERFACE 16001\)) Tj ET Q
+q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 597.35 Tm (51/51 TALENT PROGRESSION ROADMAP \(16/0/35 -- INTERFACE 16001\)) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 593.00 m 582.00 593.00 l S Q
 q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 28.00 574.00 76.00 15.00 re B Q
 q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 33.00 579.13 Tm (R1 \(Gate 0\)) Tj ET Q
@@ -53,55 +53,56 @@ q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.60 w 428.00 574.00 76.00 15.00 re 
 q BT /F2 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 433.00 579.13 Tm (R6 \(Gate 25\)) Tj ET Q
 q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 0.60 w 508.00 574.00 76.00 15.00 re B Q
 q BT /F2 6.9 Tf 0.471 0.208 0.059 rg 1 0 0 1 513.00 579.13 Tm (R7 \(Gate 30\)) Tj ET Q
-q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 562.28 Tm (Shadow 36 pts: Blackout 5, Shadow Focus 5 \(now applies hit to Mana Burn!\) -> Imp. SW:P 2, Imp.) Tj ET Q
-q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 552.08 Tm (Mind Blast 5, Shadow Reach 2 -> Mind Flay, Imp. Psychic Scream 2 -> Vampiric Embrace, Shadow) Tj ET Q
-q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 541.88 Tm (Weaving 3 -> Silence, Devouring Contagion 2 -> Darkness 5, Early Demise -> Shadowform \(Chastise) Tj ET Q
-q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 531.69 Tm (castable without dropping Shadowform!\). Discipline 15 pts: Twin Disciplines 5 -> Martyrdom 2,) Tj ET Q
-q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 521.49 Tm (Mental Strength 3 -> Imp. PW:S 3, Inner Focus, Meditation 1.) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 562.28 Tm (Shadow 35 pts: Blackout 5, Shadow Focus 3 \(3% Shadow & Mana Burn PvP Hit!\) -> Imp. SW:P 2, Imp.) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 552.08 Tm (Mind Blast 5, Shadow Reach 2 -> Imp. Psychic Scream 2, Mind Flay, Imp. Mind Flay 2 -> Vampiric) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 541.88 Tm (Embrace, Shadow Weaving 3 -> Silence, Devouring Contagion 2 -> Darkness 5 -> Shadowform) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 531.69 Tm (\(Chastise usable in Shadowform!\). Discipline 16 pts: Twin Disciplines 5 -> Silent Resolve 3,) Tj ET Q
+q BT /F1 7.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 521.49 Tm (Martyrdom 2 -> Imp. PW:S 3, Inner Focus, Meditation 1 -> Soul Warding 1.) Tj ET Q
 q 0.996 0.953 0.780 rg 0.471 0.208 0.059 RG 1.00 w 28.00 478.00 556.00 32.00 re B Q
-q BT /F2 7.7 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 497.45 Tm (CAPSTONE & 7-TIER GATE AUDIT \(15/0/36 = 51/51\): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.) Tj ET Q
-q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 485.62 Tm (PvE Allocation: 15/0/36   |   PvP Variant: 15/0/36   |   Verify live in-game via /he talent audit) Tj ET Q
+q BT /F2 7.7 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 497.45 Tm (CAPSTONE & 7-TIER GATE AUDIT \(16/0/35 = 51/51\): Gates 0/5/10/15/20/25/30 VERIFIED for 1.60.1.) Tj ET Q
+q BT /F1 7.5 Tf 0.471 0.208 0.059 rg 1 0 0 1 36.00 485.62 Tm (PvE Allocation: 16/0/35   |   PvP Variant: 16/0/35   |   Verify live in-game via /he talent audit) Tj ET Q
 q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 338.00 572.00 124.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 446.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 441.00 m 582.00 441.00 l S Q
 q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 429.20 Tm (Stat Caps & Weights:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 417.20 Tm (PvP Spell Hit Cap: 3% \(fully covered by Shadow Focus for Shadow spells AND Mana Burn!\). Dec 11:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 406.70 Tm (PW:S lower-rank absorb buffed \(R1-6 +30%, R7 +20%, R8 +15%, R9 +7%\); Chastise castable in) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 396.20 Tm (Shadowform. Stamina \(15 HP/Stam >20\) > Shadow SP > Int > Spirit.) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 417.20 Tm (PvP Spell Hit Cap: 3% \(exact match with Shadow Focus 3/5 at 1%/rank!\). Stamina \(15 HP/Stam >20\)) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 406.70 Tm (> Shadow SP > Int > Spirit. Satin Gloves grant 50% Mind Blast pushback resist.) Tj ET Q
 q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 381.20 Tm (Weapon & Armor Priority:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 369.20 Tm (Pre-Raid Waist BiS: Magician's Cord \(Tarnished Undermine Reals\). High-Stamina Shadow cloth + Don) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 358.70 Tm (Rodrigo's Band \(Unique-Equipped with Don Julio's Band\) + PvP Insignia.) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 369.20 Tm (Rank 12-13 Satin + Dryad's Wrist Bindings \(19595\) + Magician's Cord \(272393\) + Sapphiron Drape) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 358.70 Tm (\(17078\) + Tome of Shadow Force \(19309\) + Don Rodrigo's Band \(21563\) + Priest Insignia) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 348.20 Tm (\(18851/18862\) + Minor Speed boots.) Tj ET Q
 q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 232.00 572.00 98.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 314.35 Tm (COMBAT ROTATION & ABILITY PRIORITY) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 309.00 m 582.00 309.00 l S Q
 q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 296.20 Tm (1. Maintain Shadowform & Inner Fire; open with Vampiric Embrace -> Shadow Word: Pain -> Mind) Tj ET Q
 q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 285.20 Tm (Blast.) Tj ET Q
 q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 274.20 Tm (2. Channel Mind Flay between Mind Blast cooldowns without clipping ticks.) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 263.20 Tm (3. Refresh Shadow Word: Pain immediately on expiry and Wand/Dispersion when conserving mana.) Tj ET Q
-q 0.063 0.165 0.290 rg 0.961 0.651 0.137 RG 0.90 w 20.00 44.00 572.00 178.00 re B Q
-q BT /F2 8.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 206.52 Tm (NATIVE BLIZZARD SLASH MACROS \(100% TOS COMPLIANT -- ZERO /run OR /script\)) Tj ET Q
-q 0.961 0.651 0.137 RG 0.60 w 30.00 201.00 m 582.00 201.00 l S Q
-q 0.059 0.137 0.259 rg 0.063 0.725 0.506 RG 0.70 w 28.00 150.00 556.00 45.00 re B Q
-q BT /F2 8.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 183.20 Tm (Macro 1: Shadow Priest Opener \(Native Slash\)) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 171.71 Tm (#showtooltip Shadow Word: Pain) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 162.91 Tm (/castsequence reset=combat/target/10 Shadow Word: Pain, Mind Blast, Mind Flay, Mind Flay) Tj ET Q
-q 0.039 0.098 0.184 rg 0.160 0.310 0.520 RG 0.70 w 28.00 101.00 556.00 45.00 re B Q
-q BT /F2 8.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 134.20 Tm (Macro 2: Stopcast Focus / Target Silence) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 122.71 Tm (#showtooltip Silence) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 113.91 Tm (/stopcasting) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 105.11 Tm (/cast [@focus,exists,harm,nodead][] Silence) Tj ET Q
-q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.70 w 28.00 52.00 556.00 45.00 re B Q
-q BT /F2 8.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 85.20 Tm (Macro 3: Stopcast Psychic Scream) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 73.71 Tm (#showtooltip Psychic Scream) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 64.91 Tm (/stopcasting) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 56.11 Tm (/cast Psychic Scream) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 263.20 Tm (3. Refresh Shadow Word: Pain immediately on expiry and use Wand / Inner Focus when conserving) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 252.20 Tm (mana.) Tj ET Q
+q 0.063 0.165 0.290 rg 0.961 0.651 0.137 RG 0.90 w 20.00 42.00 572.00 182.00 re B Q
+q BT /F2 8.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 209.52 Tm (NATIVE BLIZZARD SLASH MACROS \(100% TOS COMPLIANT -- ZERO /run OR /script\)) Tj ET Q
+q 0.961 0.651 0.137 RG 0.60 w 30.00 205.00 m 582.00 205.00 l S Q
+q 0.059 0.137 0.259 rg 0.063 0.725 0.506 RG 0.70 w 28.00 152.00 556.00 48.00 re B Q
+q BT /F2 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 189.37 Tm (Macro 1: Shadow Priest Opener \(Native Slash\)) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 179.13 Tm (#showtooltip Shadow Word: Pain) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 171.34 Tm (/castsequence reset=combat/target/10 Shadow Word: Pain, Mind Blast, Mind Flay, Mind Flay) Tj ET Q
+q 0.039 0.098 0.184 rg 0.160 0.310 0.520 RG 0.70 w 28.00 101.00 556.00 48.00 re B Q
+q BT /F2 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 138.37 Tm (Macro 2: Stopcast Focus / Target Silence) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 128.13 Tm (#showtooltip Silence) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 120.34 Tm (/stopcasting) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 112.54 Tm (/cast [@focus,exists,harm,nodead][] Silence) Tj ET Q
+q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.70 w 28.00 50.00 556.00 48.00 re B Q
+q BT /F2 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 87.37 Tm (Macro 3: Stopcast Psychic Scream) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 77.14 Tm (#showtooltip Psychic Scream) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 69.34 Tm (/stopcasting) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 61.54 Tm (/cast Psychic Scream) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 20.00 36.00 m 592.00 36.00 l S Q
 q BT /F1 7.2 Tf 0.720 0.800 0.900 rg 1 0 0 1 26.00 24.88 Tm (WOWEngine Guide Pack  |  WoW: Forever 1.60.1 \(Interface 16001\)  |  100% Free & Blizzard TOS Compliant) Tj ET Q
 q BT /F2 7.2 Tf 0.961 0.651 0.137 rg 1 0 0 1 516.00 24.88 Tm (Page 1 of 2 \(Portrait\)) Tj ET Q
 endstream
 endobj
 9 0 obj
-<< /Length 11610 >>
+<< /Length 11632 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -171,8 +172,8 @@ q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.70 w 26.00 382.00 560.00 38.00 re 
 q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 405.62 Tm (Tier 1 \(Live) Tj ET Q
 q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 396.12 Tm (1.60.1\)) Tj ET Q
 q BT /F2 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 122.00 405.37 Tm (Onyxia's Lair) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 407.71 Tm (Nemesis / Halo of Transcendence \(Tier 2 Helm\),) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 398.31 Tm (Sapphiron Drape, Ring of Binding) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 407.71 Tm (Sapphiron Drape \(17078\), Ring of Binding \(18813\),) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 398.31 Tm (Shard of the Scale \(17064\); R12-13 / Crafted T1) Tj ET Q
 q BT /F2 7.3 Tf 0.063 0.725 0.506 rg 1 0 0 1 490.00 403.80 Tm (CONFIRMED 1.60.1) Tj ET Q
 q 0.059 0.137 0.259 rg 0.961 0.651 0.137 RG 0.70 w 26.00 342.00 560.00 38.00 re B Q
 q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 365.62 Tm (Phase 1 Raid) Tj ET Q
@@ -236,10 +237,10 @@ xref
 0000000516 00000 n 
 0000000618 00000 n 
 0000000713 00000 n 
-0000009016 00000 n 
-0000020678 00000 n 
+0000009069 00000 n 
+0000020753 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 10 0 R >>
 startxref
-20901
+20976
 %%EOF

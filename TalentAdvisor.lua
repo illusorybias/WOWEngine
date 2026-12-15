@@ -73,27 +73,70 @@ TA.BUILDS = {
         },
         {
             id = "pal_holy_pve", label = "Holy Raid Healer (31/20/0)", role = "Healer",
-            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-28",
-            mechanicNote = "WoW Forever (16001): Holy Raid Healer (Illumination crit mana return); Judgement rolls on Ranged Hit.",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Holy Raid Healer (Reverence 2 -> Illumination 5 + Holy Shock + Light's Vigil); Judgement rolls on Ranged Hit.",
             weapon = "1H Healing Mace / Sword + Healing Shield (Intellect / Crit / +Healing)",
             priority = "Bonus Healing > Spell Crit (Illumination Mana Return) > Intellect > MP5 > Stamina",
             caps = { spellHit = 0, critTarget = 18 },
             order = {
-                -- Tab 1 Holy (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Tab 1 Holy (31 pts): WoW Forever 16001 legal tier & prereq progression
                 -- Row 1 (10 pts)
-                { 1, "Divine Strength", 5 }, { 1, "Spiritual Focus", 5 },
+                { 1, "Spiritual Focus", 5 }, { 1, "Divine Strength", 5 },
                 -- Row 2 (5 pts -> 15 total)
-                { 1, "Improved Seals", 2 }, { 1, "Healing Light", 3 },
+                { 1, "Healing Light", 3 }, { 1, "Reverence", 2 },
                 -- Row 3 (6 pts -> 21 total)
-                { 1, "Illumination", 5 }, { 1, "Divine Favor", 1 },
-                -- Row 4 (4 pts -> 25 total)
-                { 1, "Improved Blessing of Wisdom", 2 }, { 1, "Sanctified Light", 2 },
-                -- Row 5 (5 pts -> 30 total) & Row 7 (1 pt -> 31 total)
-                { 1, "Holy Power", 5 }, { 1, "Holy Shock", 1 },
-                -- Tab 2 Protection (20 pts): Row 1 -> Row 4
-                { 2, "Redoubt", 5 }, { 2, "Divine Intellect", 5 },
+                { 1, "Divine Favor", 1 }, { 1, "Illumination", 5 },
+                -- Row 4 (3 pts -> 24 total)
+                { 1, "Infusion of Light", 2 }, { 1, "Oath of Light", 1 },
+                -- Row 5 (1 pt -> 25 total), Row 6 (5 pts -> 30 total), Row 7 (1 pt -> 31 total)
+                { 1, "Holy Shock", 1 }, { 1, "Holy Power", 5 }, { 1, "Light's Vigil", 1 },
+                -- Tab 2 Protection (20 pts): Row 1 -> Row 3
+                { 2, "Divine Intellect", 5 }, { 2, "Redoubt", 5 },
                 { 2, "Precision", 3 }, { 2, "Guardian's Favor", 2 },
                 { 2, "Toughness", 5 },
+            },
+        },
+        {
+            id = "pal_holy_pvp", label = "Holy Shock Arena PvP (31/14/6)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Holy Shock (+20% buff) Arena Healer pairing Light's Vigil + Divine Favor with Guardian's Favor 2/2 & Improved Hammer of Justice 3/3.",
+            weapon = "1H Healing/Spell Mace + Shield (High Stamina / Intellect / +Healing)",
+            priority = "Stamina (15 HP/Stam >20) > Bonus Healing > Spell Crit (Illumination) > Intellect > Armor",
+            caps = { spellHit = 3, critTarget = 18 },
+            order = {
+                -- Tab 1 Holy (31 pts)
+                { 1, "Spiritual Focus", 5 }, { 1, "Divine Strength", 5 },
+                { 1, "Healing Light", 3 }, { 1, "Reverence", 2 },
+                { 1, "Divine Favor", 1 }, { 1, "Illumination", 5 },
+                { 1, "Infusion of Light", 2 }, { 1, "Oath of Light", 1 },
+                { 1, "Holy Shock", 1 }, { 1, "Holy Power", 5 }, { 1, "Light's Vigil", 1 },
+                -- Tab 2 Protection (14 pts)
+                { 2, "Divine Intellect", 5 }, { 2, "Redoubt", 4 },
+                { 2, "Guardian's Favor", 2 }, { 2, "Improved Hammer of Justice", 3 },
+                -- Tab 3 Retribution (6 pts)
+                { 3, "Benediction", 5 }, { 3, "Deflection", 1 },
+            },
+        },
+        {
+            id = "pal_shock_pvp", label = "Shockadin Burst PvP (21/0/30)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): #1 Offensive Paladin PvP Champion -- pairs Holy Shock (+20% buff) + Divine Favor guaranteed crit with Repentance, Seal of Command & Vengeance 3/3.",
+            weapon = "Spellblade / 1H Mace + Shield (or Slow 2H swap; Spell Power + Stamina + Crit)",
+            priority = "PvP Hit (5% Melee / 3% Spell) > Stamina (15 HP/Stam >20) > Spell Power > Crit > Intellect",
+            caps = { meleeHit = 5, spellHit = 3, critTarget = 20 },
+            order = {
+                -- Tab 1 Holy (21 pts)
+                { 1, "Spiritual Focus", 5 }, { 1, "Divine Strength", 5 },
+                { 1, "Healing Light", 3 }, { 1, "Reverence", 2 },
+                { 1, "Divine Favor", 1 }, { 1, "Illumination", 4 },
+                { 1, "Holy Shock", 1 },
+                -- Tab 3 Retribution (30 pts)
+                { 3, "Deflection", 5 }, { 3, "Benediction", 5 },
+                { 3, "Improved Judgement", 2 }, { 3, "Conviction", 3 },
+                { 3, "Seal of Command", 1 }, { 3, "Pursuit of Justice", 2 }, { 3, "Vindication", 2 },
+                { 3, "Eye for an Eye", 2 }, { 3, "Two-Handed Weapon Specialization", 3 },
+                { 3, "Repentance", 1 }, { 3, "Vengeance", 3 },
+                { 3, "Champion of the Light", 1 },
             },
         },
         {
@@ -152,10 +195,31 @@ TA.BUILDS = {
             },
         },
         {
-            id = "aff_44_7_lvl", label = "Affliction Deep Leveling (44/7/0)", role = "Caster DPS",
-            sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-11",
+            id = "aff_raid", label = "Affliction DS + Wrack Raid (36/15/0)", role = "Caster DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Premier Affliction Raid DPS pairing Demonic Sacrifice (+15% Shadow) with Wrack, Pandemic 3/3 (2.0x DoTs), and Suppression 5/5 (+5% ALL Spell Hit).",
             weapon = "2H Staff or 1H Dagger/Sword + Shadow Off-Hand (+ Wand)",
-            priority = "Spell Hit Cap (16% Raid / 6% Gear w/ Suppression 5/5) > Shadow Spell Power > Stamina > Intellect",
+            priority = "Spell Hit Cap (16% Raid -- 11% Gear w/ Suppression 5/5) > Shadow Spell Power > Spell Crit (Pandemic 2.0x) > Intellect",
+            caps = { spellHit = 16, critTarget = 16 },
+            order = {
+                -- Tab 1 Affliction (36 pts)
+                { 1, "Improved Life Tap", 2 }, { 1, "Suppression", 5 }, { 1, "Improved Corruption", 5 },
+                { 1, "Grim Reach", 2 }, { 1, "Improved Drains", 1 },
+                { 1, "Improved Bane of Agony", 2 }, { 1, "Amplify Curse", 1 }, { 1, "Pandemic", 3 },
+                { 1, "Malevolence", 3 }, { 1, "Nightfall", 2 },
+                { 1, "Siphon Life", 1 }, { 1, "Soul Siphon", 3 },
+                { 1, "Shadow Mastery", 5 }, { 1, "Wrack", 1 },
+                -- Tab 2 Demonology (15 pts)
+                { 2, "Demonic Embrace", 5 }, { 2, "Unholy Power", 5 },
+                { 2, "Demonic Aegis", 2 }, { 2, "Fel Vitality", 2 },
+                { 2, "Demonic Sacrifice", 1 },
+            },
+        },
+        {
+            id = "aff_44_7_lvl", label = "Affliction Deep Leveling (44/7/0)", role = "Caster DPS",
+            sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-12-15",
+            weapon = "2H Staff or 1H Dagger/Sword + Shadow Off-Hand (+ Wand)",
+            priority = "Spell Hit Cap (16% Raid / 11% Gear w/ Suppression 5/5) > Shadow Spell Power > Stamina > Intellect",
             caps = { spellHit = 16, critTarget = 12 },
             order = {
                 -- Tab 1 Affliction (44 pts): WoW Forever 16001 legal tier progression (5 pts/row)
@@ -167,7 +231,7 @@ TA.BUILDS = {
                 { 1, "Improved Bane of Agony", 2 }, { 1, "Fel Concentration", 3 },
                 { 1, "Amplify Curse", 1 }, { 1, "Pandemic", 3 },
                 -- Row 4 (6 pts -> 34 total)
-                { 1, "Nightfall", 2 }, { 1, "Improved Curse of Weakness", 2 }, { 1, "Curse of Exhaustion", 1 }, { 1, "Improved Curse of Exhaustion", 1 },
+                { 1, "Nightfall", 2 }, { 1, "Malevolence", 3 }, { 1, "Curse of Exhaustion", 1 },
                 -- Row 5 (4 pts -> 38 total)
                 { 1, "Siphon Life", 1 }, { 1, "Soul Siphon", 3 },
                 -- Row 6 (5 pts -> 43 total) & Row 7 (1 pt -> 44 total)
@@ -177,28 +241,25 @@ TA.BUILDS = {
             },
         },
         {
-            id = "demo_pve", label = "Demonology PvE / Solo (9/31/11)", role = "Caster DPS",
-            weapon = "2H Staff or 1H + Off-Hand (Stamina / Spell Power)",
-            priority = "Spell Hit Cap (16%) > Spell Power > Stamina > Intellect > Crit",
-            caps = { spellHit = 16, critTarget = 14 },
+            id = "demo_pve", label = "Demonology Pact + Ruin Raid (5/31/15)", role = "Caster DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Upgraded Raid Demonology pairing Suppression 5/5 (+5% ALL Spell Hit) + Demonic Pact raid SP buff + Ruin 5/5 (+100% crit dmg).",
+            weapon = "2H Staff or 1H + Off-Hand (Spell Power / Crit / Stamina)",
+            priority = "Spell Hit Cap (16% Raid -- 11% Gear w/ Suppression 5/5) > Spell Power > Spell Crit (Ruin) > Stamina > Intellect",
+            caps = { spellHit = 16, critTarget = 16 },
             order = {
-                -- Tab 2 Demonology (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (10 pts)
+                -- Tab 1 Affliction (5 pts)
+                { 1, "Suppression", 5 },
+                -- Tab 2 Demonology (31 pts)
                 { 2, "Demonic Embrace", 5 }, { 2, "Unholy Power", 5 },
-                -- Row 2 (6 pts -> 16 total)
-                { 2, "Fel Vitality", 3 }, { 2, "Improved Voidwalker", 3 },
-                -- Row 3 (3 pts -> 19 total)
-                { 2, "Master Summoner", 2 }, { 2, "Demonic Sacrifice", 1 },
-                -- Row 4 (4 pts -> 23 total)
+                { 2, "Fel Vitality", 3 }, { 2, "Improved Voidwalker", 2 },
+                { 2, "Demonic Sacrifice", 1 }, { 2, "Master Summoner", 2 },
                 { 2, "Fel Domination", 1 }, { 2, "Demonic Brand", 3 },
-                -- Row 5 (4 pts -> 27 total)
                 { 2, "Soul Link", 1 }, { 2, "Demonic Knowledge", 3 },
-                -- Row 6 (3 pts -> 30 total) & Row 7 (1 pt -> 31 total)
-                { 2, "Master Demonologist", 3 }, { 2, "Demonic Pact", 1 },
-                -- Tab 1 Affliction (9 pts): Row 1 -> Row 2
-                { 1, "Improved Corruption", 5 }, { 1, "Improved Life Tap", 2 }, { 1, "Grim Reach", 2 },
-                -- Tab 3 Destruction (11 pts): Row 1 -> Row 2
-                { 3, "Improved Shadow Bolt", 5 }, { 3, "Bane", 5 }, { 3, "Cataclysm", 1 },
+                { 2, "Master Demonologist", 4 }, { 2, "Demonic Pact", 1 },
+                -- Tab 3 Destruction (15 pts)
+                { 3, "Improved Shadow Bolt", 5 }, { 3, "Bane", 5 },
+                { 3, "Ruin", 5 },
             },
         },
         {
@@ -271,45 +332,59 @@ TA.BUILDS = {
             },
         },
         {
-            id = "destro_pvp", label = "Destruction Warlock (0/20/31)", role = "Caster DPS",
+            id = "destro_pve", label = "Destruction DS + Incinerate Raid (5/15/31)", role = "Caster DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Flagship Destruction Raid DPS pairing Suppression 5/5 (+5% ALL Spell Hit) + Demonic Sacrifice (+15% Shadow/Fire) + Ruin + Shadow and Flame + Incinerate.",
+            weapon = "2H Staff or 1H + Off-Hand (Spell Power + Spell Crit + Hit)",
+            priority = "Spell Hit Cap (16% Raid -- 11% Gear w/ Suppression 5/5) > Spell Power > Spell Crit (Ruin / Shadow and Flame) > Intellect",
+            caps = { spellHit = 16, critTarget = 20 },
+            order = {
+                -- Tab 1 Affliction (5 pts)
+                { 1, "Suppression", 5 },
+                -- Tab 2 Demonology (15 pts)
+                { 2, "Demonic Embrace", 5 }, { 2, "Unholy Power", 5 },
+                { 2, "Demonic Aegis", 2 }, { 2, "Fel Vitality", 2 },
+                { 2, "Demonic Sacrifice", 1 },
+                -- Tab 3 Destruction (31 pts)
+                { 3, "Destructive Reach", 2 }, { 3, "Improved Shadow Bolt", 5 }, { 3, "Bane", 5 },
+                { 3, "Cataclysm", 3 },
+                { 3, "Ruin", 5 }, { 3, "Shadowburn", 1 },
+                { 3, "Intensity", 2 }, { 3, "Conflagrate", 1 },
+                { 3, "Bane of Havoc", 1 },
+                { 3, "Shadow and Flame", 5 },
+                { 3, "Incinerate", 1 },
+            },
+        },
+        {
+            id = "destro_pvp", label = "Destruction Molten Skin PvP (3/12/36)", role = "PvP",
             sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
-            weapon = "2H Staff or 1H + Off-Hand (Spell Crit + Fire/Shadow Spell Power + Stamina)",
-            priority = "Spell Hit Cap (16% Raid / 3% PvP) > Spell Power > Spell Crit (Ruin / Shadow and Flame) > Stamina > Intellect",
+            mechanicNote = "WoW Forever (16001): Recalculated Destruction PvP Champion -- Suppression 3/5 (3% ALL PvP Hit) + Molten Skin 5/5 (+1,157 EHP!) + Conflagrate + Shadowburn + Incinerate.",
+            weapon = "2H Staff or 1H + Off-Hand (High Stamina + Spell Crit + Fire/Shadow Spell Power)",
+            priority = "Spell Hit (3% PvP -- covered by Suppression 3/5!) > Stamina (15 HP/Stam >20) > Spell Crit (Ruin / Shadow and Flame) > Spell Power > Intellect",
             caps = { spellHit = 3, critTarget = 18 },
             order = {
-                -- Tab 3 Destruction (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (12 pts)
-                { 3, "Destructive Reach", 2 }, { 3, "Improved Shadow Bolt", 5 }, { 3, "Bane", 5 },
-                -- Row 2 (3 pts -> 15 total)
-                { 3, "Cataclysm", 3 },
-                -- Row 3 (6 pts -> 21 total)
-                { 3, "Ruin", 5 }, { 3, "Shadowburn", 1 },
-                -- Row 4 (3 pts -> 24 total)
-                { 3, "Intensity", 2 }, { 3, "Conflagrate", 1 },
-                -- Row 5 (1 pt -> 25 total)
-                { 3, "Bane of Havoc", 1 },
-                -- Row 6 (5 pts -> 30 total)
-                { 3, "Shadow and Flame", 5 },
-                -- Row 7 (1 pt -> 31 total)
-                { 3, "Incinerate", 1 },
-                -- Tab 2 Demonology (20 pts)
-                -- Row 1 (10 pts)
+                -- Tab 1 Affliction (3 pts)
+                { 1, "Suppression", 3 },
+                -- Tab 2 Demonology (12 pts)
                 { 2, "Demonic Embrace", 5 }, { 2, "Unholy Power", 5 },
-                -- Row 2 (5 pts -> 15 total)
-                { 2, "Demonic Aegis", 2 }, { 2, "Fel Vitality", 3 },
-                -- Row 3 (3 pts -> 18 total)
-                { 2, "Demonic Sacrifice", 1 }, { 2, "Master Summoner", 2 },
-                -- Row 4 (2 pts -> 20 total)
-                { 2, "Fel Domination", 1 }, { 2, "Demonic Brand", 1 },
+                { 2, "Demonic Aegis", 2 },
+                -- Tab 3 Destruction (36 pts)
+                { 3, "Destructive Reach", 2 }, { 3, "Improved Shadow Bolt", 5 }, { 3, "Bane", 5 },
+                { 3, "Molten Skin", 5 }, { 3, "Cataclysm", 1 },
+                { 3, "Ruin", 5 }, { 3, "Shadowburn", 1 },
+                { 3, "Intensity", 2 }, { 3, "Conflagrate", 1 },
+                { 3, "Bane of Havoc", 1 }, { 3, "Fire and Brimstone", 2 },
+                { 3, "Shadow and Flame", 5 },
+                { 3, "Incinerate", 1 },
             },
         },
     },
     DRUID = {
         {
             id = "feral_lvl", label = "Feral Druid Leveling / Tank (0/39/12)", role = "Feral DPS / Tank",
-            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-11-26",
-            mechanicNote = "Nov 2026 WoW Forever (16001) hotfix: Rend and Tear triggers on Pounce bleed in Cat Form.",
-            weapon = "2H Staff / Polearm / 2H Mace (High Feral AP / Agility / Stamina — NO Shield)",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Swapped Nature's Focus 5 -> Naturalist 5/5 (+10% physical damage = +11.7% Cat DPS & Bear TPS!); Rend and Tear triggers on Pounce bleed in Cat Form.",
+            weapon = "2H Staff / Polearm / 2H Mace (High Feral AP / Agility / Stamina -- NO Shield, Idol of Brutality)",
             priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > 440 Defense (Bear) > Agility > Strength > Stamina",
             caps = { meleeHit = 9, defense = 440, critTarget = 25 },
             order = {
@@ -326,24 +401,44 @@ TA.BUILDS = {
                 { 2, "Leader of the Pack", 1 }, { 2, "Natural Instinct", 2 },
                 -- Row 6 (6 pts -> 38 total) & Row 7 (1 pt -> 39 total)
                 { 2, "Rend and Tear", 5 }, { 2, "Natural Reaction", 1 }, { 2, "Primal Bite", 1 },
-                -- Tab 3 Restoration (12 pts): Row 1 -> Row 2
+                -- Tab 3 Restoration (12 pts): Row 1 -> Row 2 (Naturalist 5/5 = +10% physical dmg!)
+                { 3, "Heart of the Wild", 5 },
+                { 3, "Naturalist", 5 }, { 3, "Natural Shapeshifter", 2 },
+            },
+        },
+        {
+            id = "feral_pvp", label = "Feral / NS Bruiser PvP (0/30/21)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Feral/NS Bruiser pairing Leader of the Pack + Predatory Strikes + Feral Charge with Naturalist 5/5 (+10% dmg) and legal Nature's Swiftness!",
+            weapon = "2H Mace / Staff (Warden Staff / Feral AP + Stamina + Idol of Brutality)",
+            priority = "PvP Melee Hit (5%) > Stamina (15 HP/Stam >20) > Agility > Strength > Armor > Intellect",
+            caps = { meleeHit = 5, spellHit = 3, critTarget = 22 },
+            order = {
+                -- Tab 2 Feral (30 pts)
+                { 2, "Ferocity", 5 }, { 2, "Furor", 5 },
+                { 2, "Feral Swiftness", 2 }, { 2, "Brutal Impact", 2 }, { 2, "Thick Hide", 3 },
+                { 2, "Feral Charge", 1 }, { 2, "Sharpened Claws", 2 }, { 2, "Savage Fury", 2 },
+                { 2, "Predatory Strikes", 3 }, { 2, "Blood Frenzy", 2 },
+                { 2, "Leader of the Pack", 1 }, { 2, "Natural Instinct", 2 },
+                -- Tab 3 Restoration (21 pts): legal Naturalist 5/5 -> Nature's Swiftness 1/1
                 { 3, "Heart of the Wild", 5 }, { 3, "Nature's Focus", 5 },
-                { 3, "Natural Shapeshifter", 2 },
+                { 3, "Naturalist", 5 }, { 3, "Reflection", 3 }, { 3, "Natural Shapeshifter", 2 },
+                { 3, "Nature's Swiftness", 1 },
             },
         },
         {
             id = "bal_pve", label = "Balance PvE (31/0/20)", role = "Caster DPS",
-            sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-12-02",
-            mechanicNote = "Dec 2, 2026 Balance Rebuild (16001): Starlight Wrath (-0.5s Wrath/Starfire), Moon and Stars (50/100% Starfire pushback), 2-pt Improved Starfire (8/15% stun), passive Eclipse (+7/13/20% Wrath crit), Dreamstate (20-100% ally Innervate), Moonkin Form (+10% Arcane & Nature dmg).",
-            weapon = "2H Staff or 1H Mace/Dagger + Off-Hand (Spell Power)",
-            priority = "Spell Hit Cap (16%) > Spell Crit > Spell Power > Intellect (Dec 2, 2026 Balance Rebuild)",
+            sourceName = "WOWFOREVERMETA.IO", sourceUrl = "https://wowforevermeta.io/", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Balance 7-tier tree -- Starlight Wrath 5/5, Genesis 3/5, Moon and Stars 2/2 (Row 2), Imp. Starfire 2/2, passive Eclipse 3/3, Dreamstate 2/5, Moonkin Form (+10% Arcane & Nature); zero hit talents (full 16% Raid Hit from gear).",
+            weapon = "2H Staff or 1H Mace/Dagger + Off-Hand (Spell Power + Hit + Idol)",
+            priority = "Spell Hit Cap (16% Raid -- zero Balance hit talents!) > Spell Crit > Spell Power > Intellect",
             caps = { spellHit = 16, critTarget = 20 },
             order = {
-                -- Tab 1 Balance (31 pts): WoW Forever 16001 (Dec 1-2, 2026 Balance 7-tier rebuild)
-                -- Row 1 (10 pts)
-                { 1, "Starlight Wrath", 5 }, { 1, "Moon and Stars", 5 },
-                -- Row 2 (5 pts -> 15 total)
-                { 1, "Moonglow", 3 }, { 1, "Nature's Majesty", 2 },
+                -- Tab 1 Balance (31 pts): WoW Forever 16001 legal tier & prereq progression
+                -- Row 1 (8 pts)
+                { 1, "Starlight Wrath", 5 }, { 1, "Genesis", 3 },
+                -- Row 2 (7 pts -> 15 total)
+                { 1, "Moonglow", 3 }, { 1, "Moon and Stars", 2 }, { 1, "Nature's Majesty", 2 },
                 -- Row 3 (1 pt -> 16 total)
                 { 1, "Nature's Splendor", 1 },
                 -- Row 4 (8 pts -> 24 total)
@@ -359,147 +454,193 @@ TA.BUILDS = {
             },
         },
         {
-            id = "druid_resto_pve", label = "Restoration PvE (11/0/40)", role = "Healer",
-            sourceName = "MOBALYTICS.GG", sourceUrl = "https://mobalytics.gg/wow", updated = "2026-12-02",
-            weapon = "2H Healing Staff or 1H Mace + Spirit Off-Hand",
-            priority = "Bonus Healing > Spirit / MP5 > Intellect > Stamina (Dec 2, 2026 Starlight Wrath / Moon and Stars Dip)",
-            caps = { spellHit = 0, critTarget = 12 },
+            id = "bal_pvp", label = "Balance / NS Burst PvP (30/0/21)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Balance/NS PvP hybrid pairing Eclipse 3/3 + Vengeance 5/5 + Insect Swarm + Nature's Reach 2/2 with Naturalist 5/5 & instant Nature's Swiftness.",
+            weapon = "2H Staff or 1H Spell Mace + Off-Hand (High Stamina / Spell Crit / Spell Power + Idol)",
+            priority = "PvP Spell Hit (3% -- zero Druid hit talents!) > Stamina (15 HP/Stam >20) > Spell Crit > Spell Power > Intellect",
+            caps = { spellHit = 3, critTarget = 18 },
             order = {
-                -- Tab 3 Restoration (40 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (10 pts)
+                -- Tab 1 Balance (30 pts)
+                { 1, "Starlight Wrath", 5 }, { 1, "Genesis", 2 },
+                { 1, "Moonglow", 3 }, { 1, "Moon and Stars", 2 }, { 1, "Nature's Majesty", 2 }, { 1, "Nature's Reach", 2 },
+                { 1, "Nature's Splendor", 1 },
+                { 1, "Vengeance", 5 }, { 1, "Improved Starfire", 2 }, { 1, "Insect Swarm", 1 },
+                { 1, "Nature's Grace", 1 }, { 1, "Eclipse", 3 },
+                { 1, "Dreamstate", 1 },
+                -- Tab 3 Restoration (21 pts): legal Naturalist 5/5 -> Nature's Swiftness 1/1
                 { 3, "Heart of the Wild", 5 }, { 3, "Nature's Focus", 5 },
-                -- Row 2 (11 pts -> 21 total)
-                { 3, "Reflection", 3 }, { 3, "Natural Shapeshifter", 3 }, { 3, "Naturalist", 5 },
-                -- Row 3 (9 pts -> 30 total)
-                { 3, "Gift of Nature", 5 }, { 3, "Subtlety", 4 },
-                -- Row 4 (9 pts -> 39 total) & Row 5 (1 pt -> 40 total)
-                { 3, "Improved Rejuvenation", 3 }, { 3, "Swiftmend", 1 }, { 3, "Tranquil Spirit", 5 },
+                { 3, "Naturalist", 5 }, { 3, "Reflection", 3 }, { 3, "Natural Shapeshifter", 2 },
                 { 3, "Nature's Swiftness", 1 },
-                -- Tab 1 Balance (11 pts): Dec 2, 2026 Balance Row 1-2 dip
-                { 1, "Starlight Wrath", 5 }, { 1, "Moon and Stars", 5 }, { 1, "Moonglow", 1 },
             },
         },
         {
-            id = "druid_pvp", label = "Druid PvP (Hybrid Flag Carrier 0/22/29)", role = "PvP",
-            weapon = "2H Staff (Stamina / Intellect / Healing)",
-            priority = "Stamina > Intellect > Healing/Spell Power > Armor",
+            id = "druid_resto_pve", label = "Restoration PvE (11/0/40)", role = "Healer",
+            sourceName = "MOBALYTICS.GG", sourceUrl = "https://mobalytics.gg/wow", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Deep Restoration Raid Healer with Bloom 1/1, Swiftmend 1/1, Nature's Swiftness 1/1, Living Spirit 3/3, and Wild Growth 1/1 capstone + 11-pt Balance dip (Starlight Wrath 5, Genesis 1, Moon and Stars 2, Moonglow 3).",
+            weapon = "2H Healing Staff or 1H Mace + Spirit Off-Hand (+ Idol)",
+            priority = "Bonus Healing > Spirit / MP5 > Intellect > Stamina",
+            caps = { spellHit = 0, critTarget = 12 },
+            order = {
+                -- Tab 3 Restoration (40 pts): WoW Forever 16001 legal tier & prereq progression
+                -- Row 1 (10 pts)
+                { 3, "Heart of the Wild", 5 }, { 3, "Nature's Focus", 5 },
+                -- Row 2 (10 pts -> 20 total)
+                { 3, "Reflection", 3 }, { 3, "Naturalist", 5 }, { 3, "Natural Shapeshifter", 2 },
+                -- Row 3 (9 pts -> 29 total)
+                { 3, "Gift of Nature", 5 }, { 3, "Bloom", 1 }, { 3, "Subtlety", 3 },
+                -- Row 4 (6 pts -> 35 total)
+                { 3, "Improved Rejuvenation", 3 }, { 3, "Swiftmend", 1 }, { 3, "Tranquil Spirit", 2 },
+                -- Row 5 (4 pts -> 39 total) & Row 7 (1 pt -> 40 total)
+                { 3, "Nature's Swiftness", 1 }, { 3, "Living Spirit", 3 },
+                { 3, "Wild Growth", 1 },
+                -- Tab 1 Balance (11 pts): legal Row 1-2 dip (Moon and Stars max 2!)
+                { 1, "Starlight Wrath", 5 }, { 1, "Genesis", 1 },
+                { 1, "Moon and Stars", 2 }, { 1, "Moonglow", 3 },
+            },
+        },
+        {
+            id = "druid_pvp", label = "Druid PvP (Hybrid Flag Carrier 0/20/31)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Legal Hybrid Flag Carrier pairing Feral Charge + Feral Swiftness + Thick Hide with Naturalist 5/5 -> Nature's Swiftness, Bloom 1/1, Swiftmend 1/1 & Wild Growth 1/1!",
+            weapon = "Warden Staff (943) / 1H + Skull of Impending Doom (4984) + Idol of Brutality (23198)",
+            priority = "Stamina (15 HP/Stam >20) > Bonus Armor > Intellect > Healing Power > 3% PvP Spell Hit",
             caps = { meleeHit = 5, spellHit = 3, critTarget = 15 },
             order = {
-                -- Tab 2 Feral (22 pts): WoW Forever 16001 legal tier progression (5 pts/row)
+                -- Tab 2 Feral (20 pts): WoW Forever 16001 legal tier progression
                 -- Row 1 (10 pts)
                 { 2, "Ferocity", 5 }, { 2, "Furor", 5 },
                 -- Row 2 (7 pts -> 17 total)
                 { 2, "Feral Swiftness", 2 }, { 2, "Brutal Impact", 2 }, { 2, "Thick Hide", 3 },
-                -- Row 3 (5 pts -> 22 total)
-                { 2, "Feral Charge", 1 }, { 2, "Sharpened Claws", 2 }, { 2, "Savage Fury", 2 },
-                -- Tab 3 Restoration (29 pts): Row 1 -> Row 5
+                -- Row 3 (3 pts -> 20 total)
+                { 2, "Feral Charge", 1 }, { 2, "Savage Fury", 2 },
+                -- Tab 3 Restoration (31 pts): legal Naturalist 5/5 -> NS + Living Spirit 3/3 -> Wild Growth 1/1
                 -- Row 1 (10 pts)
                 { 3, "Heart of the Wild", 5 }, { 3, "Nature's Focus", 5 },
-                -- Row 2 (6 pts -> 16 total)
-                { 3, "Reflection", 3 }, { 3, "Natural Shapeshifter", 3 },
-                -- Row 3 (5 pts -> 21 total)
-                { 3, "Gift of Nature", 5 },
-                -- Row 4 (7 pts -> 28 total) & Row 5 (1 pt -> 29 total)
-                { 3, "Improved Rejuvenation", 3 }, { 3, "Swiftmend", 1 }, { 3, "Tranquil Spirit", 3 },
-                { 3, "Nature's Swiftness", 1 },
+                -- Row 2 (10 pts -> 20 total)
+                { 3, "Naturalist", 5 }, { 3, "Reflection", 3 }, { 3, "Natural Shapeshifter", 2 },
+                -- Row 3 (3 pts -> 23 total)
+                { 3, "Gift of Nature", 2 }, { 3, "Bloom", 1 },
+                -- Row 4 (3 pts -> 26 total)
+                { 3, "Improved Rejuvenation", 2 }, { 3, "Swiftmend", 1 },
+                -- Row 5 (4 pts -> 30 total) & Row 7 (1 pt -> 31 total)
+                { 3, "Nature's Swiftness", 1 }, { 3, "Living Spirit", 3 },
+                { 3, "Wild Growth", 1 },
             },
         },
     },
     HUNTER = {
         {
             id = "bm_lvl", label = "Beast Mastery Leveling (31/20/0)", role = "Ranged DPS",
-            sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-11",
+            sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Deadly Aspects 5/5 + Bestial Wrath; Pet Hit scales directly from Ranged Hit (+25% Pet HP & Mend Pet).",
             weapon = "Slow Bow / Gun / Crossbow + 2H Stat Stick (Agility/AP) + Quiver",
             priority = "Ranged Hit Cap (9% Raid / 6% Dung / 5% PvP) > Agility > Attack Power > Crit > Intellect",
             caps = { meleeHit = 9, critTarget = 22 },
             order = {
-                -- Tab 1 Beast Mastery (31 pts): 10 legal points in Rows 1-2 before Row 3 (WoW Forever 16001)
-                -- Row 1 (5 pts) & Row 2 (5 pts -> 10 total)
-                { 1, "Endurance Training", 5 }, { 1, "Focused Fire", 2 }, { 1, "Improved Aspect of the Monkey", 3 },
+                -- Tab 1 Beast Mastery (31 pts): Deadly Aspects 5/5 + Endurance Training 5/5
+                -- Row 1 (10 pts)
+                { 1, "Deadly Aspects", 5 }, { 1, "Endurance Training", 5 },
                 -- Row 3+ (unlocked at 10+ pts in BM)
                 { 1, "Pathfinding", 2 }, { 1, "Bestial Swiftness", 1 }, { 1, "Unleashed Fury", 5 },
-                { 1, "Ferocity", 5 }, { 1, "Intimidation", 1 },
-                { 1, "Bestial Discipline", 2 }, { 1, "Frenzy", 4 }, { 1, "Bestial Wrath", 1 },
+                { 1, "Ferocity", 5 },
+                { 1, "Intimidation", 1 }, { 1, "Bestial Discipline", 2 },
+                { 1, "Frenzy", 4 }, { 1, "Bestial Wrath", 1 },
                 -- Tab 2 Marksmanship (20 pts): Row 1 Lethal Attacks (5/5) before Row 2 Efficiency & Careful Aim
                 { 2, "Lethal Attacks", 5 }, { 2, "Efficiency", 5 }, { 2, "Careful Aim", 5 },
                 { 2, "Trueshot Aura", 1 }, { 2, "Mortal Shots", 4 },
             },
         },
         {
-            id = "mm_pve", label = "Marksmanship Raid (2/31/18)", role = "Ranged DPS",
+            id = "mm_pve", label = "Marksmanship Raid (5/31/15)", role = "Ranged DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Upgraded MM Raid pairing Deadly Aspects 5/5 + Sniper Shot + Surefooted 3/3 (+3% unified & Pet Hit) + Entrapment 3/5.",
             weapon = "Slow High-Damage Bow / Crossbow + Agility Stat Stick + Quiver",
-            priority = "Ranged Hit Cap (9% Raid / 6% Dung / 5% PvP) > Agility > Crit > Attack Power",
+            priority = "Ranged Hit Cap (9% Raid -- 6% Gear w/ Surefooted 3/3) > Agility > Crit > Attack Power",
             caps = { meleeHit = 9, critTarget = 25 },
             order = {
-                -- Tab 2 Marksmanship (31 pts): Row 1 Lethal Attacks (5/5) before Row 2 Efficiency & Careful Aim
+                -- Tab 1 Beast Mastery (5 pts)
+                { 1, "Deadly Aspects", 5 },
+                -- Tab 2 Marksmanship (31 pts)
                 { 2, "Lethal Attacks", 5 }, { 2, "Efficiency", 5 }, { 2, "Careful Aim", 5 },
                 { 2, "Trueshot Aura", 1 }, { 2, "Mortal Shots", 5 },
                 { 2, "Barrage", 3 }, { 2, "Scatter Shot", 1 },
                 { 2, "Ranged Weapon Specialization", 5 }, { 2, "Sniper Shot", 1 },
-                -- Tab 3 Survival (18 pts): Row 1 Improved Tracking (5/5) before Row 2+
-                { 3, "Improved Tracking", 5 }, { 3, "Entrapment", 5 },
-                { 3, "Survivalist", 5 }, { 3, "Surefooted", 3 },
-                -- Tab 1 Beast Mastery (2 pts)
-                { 1, "Endurance Training", 2 },
+                -- Tab 3 Survival (15 pts)
+                { 3, "Improved Tracking", 5 }, { 3, "Entrapment", 3 },
+                { 3, "Survivalist", 4 }, { 3, "Surefooted", 3 },
             },
         },
         {
-            id = "hunt_pvp", label = "Hunter Survival / MM (0/21/30 PvP & S-Tier P1 Raid DPS)", role = "PvP",
-            mechanicNote = "Dec 12, 2026 Forever 16001: Survival Hunter S-Tier Phase 1 Raid DPS; Dec 8-11 hotfixes — Pet Hit scales from Ranged Hit (+25% Pet HP/Mend), Explosive Trap triggers Entrapment.",
-            weapon = "Slow Bow / Crossbow + Stamina/Agility 2H + Quiver",
-            priority = "PvP Hit (5%) > Stamina > Agility > Crit",
-            caps = { meleeHit = 5, critTarget = 22 },
+            id = "surv_pve", label = "Survival Pet-Weave Raid (0/20/31)", role = "Ranged DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): #1 Phase 1 Raid DPS Hunter (1,028.3 sim DPS) pairing Lacerating Strikes + Expose Prey + Predator's Edge 5/5 + Surefooted 3/3 (+3% Hit) + Mortal Shots 5/5; Pet Hit scales from Ranged Hit.",
+            weapon = "Slow Bow / Crossbow + High-Agility 2H Polearm/Staff + Quiver",
+            priority = "Ranged Hit Cap (9% Raid -- 6% Gear w/ Surefooted 3/3) > Agility (scales Lightning Reflexes!) > Crit > Attack Power",
+            caps = { meleeHit = 9, critTarget = 25 },
             order = {
-                -- Tab 2 Marksmanship (21 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (5 pts)
-                { 2, "Lethal Attacks", 5 },
-                -- Row 2 (10 pts -> 15 total)
+                -- Tab 2 Marksmanship (20 pts)
+                { 2, "Lethal Attacks", 5 }, { 2, "Efficiency", 5 }, { 2, "Careful Aim", 5 },
+                { 2, "Mortal Shots", 5 },
+                -- Tab 3 Survival (31 pts): legal Expose Prey 2/2 -> Lacerating Strikes 1/1
+                { 3, "Improved Tracking", 5 },
+                { 3, "Savage Strikes", 2 }, { 3, "Survivalist", 5 },
+                { 3, "Surefooted", 3 },
+                { 3, "Predator's Edge", 5 },
+                { 3, "Expose Prey", 2 }, { 3, "Resourcefulness", 2 }, { 3, "Strider Kick", 1 },
+                { 3, "Lightning Reflexes", 5 }, { 3, "Lacerating Strikes", 1 },
+            },
+        },
+        {
+            id = "hunt_pvp", label = "Hunter MM / Surv Heavy Burst PvP (0/27/24)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Recalculated PvP Champion (95.01 vs 87.30) -- Hawk Eye 3/3 + Barrage 3/3 + Scatter Shot + Surefooted 3/3 (+3% Ranged/Pet Hit) + Strider Kick + Deterrence/Counterattack; Explosive Trap triggers Entrapment.",
+            weapon = "Slow Bow / Crossbow (Bloodseeker 19107 / R14) + Stamina/Agility 2H + Quiver",
+            priority = "PvP Ranged Hit (5% -- only 2% Gear needed w/ Surefooted 3/3!) > Stamina (15 HP/Stam >20) > Agility > Ranged Crit",
+            caps = { meleeHit = 5, critTarget = 24 },
+            order = {
+                -- Tab 2 Marksmanship (27 pts)
+                { 2, "Hawk Eye", 3 }, { 2, "Lethal Attacks", 5 },
                 { 2, "Efficiency", 5 }, { 2, "Careful Aim", 5 },
-                -- Row 3 (5 pts -> 20 total) & Row 5 (1 pt -> 21 total)
-                { 2, "Mortal Shots", 5 }, { 2, "Scatter Shot", 1 },
-                -- Tab 3 Survival (30 pts): Row 1 -> Row 6 (5 pts/row gates)
-                -- Row 1 (5 pts)
+                { 2, "Trueshot Aura", 1 }, { 2, "Mortal Shots", 4 },
+                { 2, "Barrage", 3 }, { 2, "Scatter Shot", 1 },
+                -- Tab 3 Survival (24 pts): legal 1.60.1 tree (zero removed Killer Instinct!)
                 { 3, "Deflection", 5 },
-                -- Row 2 (8 pts -> 13 total)
-                { 3, "Entrapment", 5 }, { 3, "Improved Wing Clip", 3 },
-                -- Row 3 (6 pts -> 19 total)
-                { 3, "Survivalist", 5 }, { 3, "Deterrence", 1 },
-                -- Row 4 (6 pts -> 25 total)
-                { 3, "Surefooted", 3 }, { 3, "Killer Instinct", 3 },
-                -- Row 5 (1 pt -> 26 total) & Row 6 (4 pts -> 30 total)
-                { 3, "Counterattack", 1 }, { 3, "Lightning Reflexes", 4 },
+                { 3, "Entrapment", 3 }, { 3, "Improved Wing Clip", 3 }, { 3, "Survivalist", 4 },
+                { 3, "Surefooted", 3 }, { 3, "Deterrence", 1 }, { 3, "Clever Traps", 2 },
+                { 3, "Counterattack", 1 }, { 3, "Survival Tactics", 1 },
+                { 3, "Strider Kick", 1 },
             },
         },
     },
     MAGE = {
         {
-            id = "frost_lvl", label = "Frost Leveling / AoE (0/0/51)", role = "Caster DPS",
+            id = "frost_lvl", label = "Frost Raid / Leveling (12/5/34)", role = "Caster DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Legal Frost Raid/Leveling replacing impossible 0/0/51 -- Precision 3/3 (+6% ALL Spell Hit), Arcane Concentration 5/5, Incineration 5/5, Fingers of Frost 2/2, Winter's Chill 5/5 & Ice Barrier.",
             weapon = "2H Staff or 1H Sword/Dagger + Off-Hand (+ Wand)",
-            priority = "Spell Hit Cap (16% Raid / 6% Solo) > Frost Spell Power > Intellect > Crit",
+            priority = "Spell Hit Cap (16% Raid -- 10% Gear w/ Precision 3/3!) > Frost Spell Power > Spell Crit > Intellect",
             caps = { spellHit = 16, critTarget = 18 },
             order = {
-                -- Tab 3 Frost (51 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (8 pts)
+                -- Tab 3 Frost (34 pts): WoW Forever 16001 legal 7-tier progression
                 { 3, "Improved Frostbolt", 5 }, { 3, "Precision", 3 },
-                -- Row 2 (10 pts -> 18 total)
-                { 3, "Ice Shards", 5 }, { 3, "Improved Frost Nova", 2 }, { 3, "Permafrost", 3 },
-                -- Row 3 (10 pts -> 28 total)
-                { 3, "Piercing Ice", 3 }, { 3, "Improved Blizzard", 3 }, { 3, "Frost Channeling", 3 }, { 3, "Ice Lance", 1 },
-                -- Row 4 (6 pts -> 34 total)
-                { 3, "Ice Block", 1 }, { 3, "Shatter", 3 }, { 3, "Arctic Reach", 2 },
-                -- Row 5 (6 pts -> 40 total)
-                { 3, "Cold Snap", 1 }, { 3, "Improved Cone of Cold", 3 }, { 3, "Fingers of Frost", 2 },
-                -- Row 6 (5 pts -> 45 total) & Row 7 (1 pt -> 46 total)
+                { 3, "Ice Shards", 5 }, { 3, "Improved Frost Nova", 2 },
+                { 3, "Frost Channeling", 3 }, { 3, "Ice Lance", 1 }, { 3, "Improved Blizzard", 1 },
+                { 3, "Ice Block", 1 }, { 3, "Shatter", 3 }, { 3, "Arctic Reach", 1 },
+                { 3, "Cold Snap", 1 }, { 3, "Fingers of Frost", 2 },
                 { 3, "Winter's Chill", 5 }, { 3, "Ice Barrier", 1 },
-                -- Remaining Frost Row 1-2 utility picks (5 pts -> 51 total)
-                { 3, "Frostbite", 3 }, { 3, "Frost Warding", 2 },
+                -- Tab 1 Arcane (12 pts)
+                { 1, "Improved Channeling", 5 },
+                { 1, "Arcane Subtlety", 2 }, { 1, "Arcane Concentration", 5 },
+                -- Tab 2 Fire (5 pts)
+                { 2, "Incineration", 5 },
             },
         },
         {
             id = "frost_32_16_3", label = "Frost Leveling Hybrid (16/3/32)", role = "Caster DPS",
-            sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-11-27",
+            sourceName = "MAXROLL.GG", sourceUrl = "https://maxroll.gg/wow", updated = "2026-12-15",
             weapon = "2H Staff or 1H Sword/Dagger + Off-Hand (+ High-DPS Wand)",
-            priority = "Spell Hit Cap (16% Raid / 3% Precision) > Frost Spell Power > Intellect > Spell Crit",
+            priority = "Spell Hit Cap (16% Raid -- 10% Gear w/ Precision 3/3!) > Frost Spell Power > Intellect > Spell Crit",
             caps = { spellHit = 16, critTarget = 18 },
             order = {
                 -- Tab 3 Frost (32 pts): WoW Forever 16001 legal tier progression (5 pts/row)
@@ -524,192 +665,314 @@ TA.BUILDS = {
             },
         },
         {
-            id = "arc_pve", label = "Arcane / Fire Raid (31/20/0)", role = "Caster DPS",
+            id = "arc_pve", label = "Arcane / Fire Raid (31/17/3)", role = "Caster DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Upgraded Arcane Raid adding Frost Precision 3/3 (+6% ALL Spell Hit = +37.7 DPS!) alongside Arcane Power, Arcane Wrath & Ignite 5/5.",
             weapon = "2H Staff or 1H + Off-Hand (Spell Power / Crit)",
-            priority = "Spell Hit Cap (16%) > Spell Power > Spell Crit > Intellect",
+            priority = "Spell Hit Cap (16% Raid -- 10% Gear w/ Precision 3/3!) > Spell Power > Spell Crit > Intellect",
             caps = { spellHit = 16, critTarget = 22 },
             order = {
-                -- Tab 1 Arcane (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (5 pts -> unlocks Row 2)
+                -- Tab 1 Arcane (31 pts)
                 { 1, "Improved Channeling", 5 },
-                -- Row 2 (9 pts -> 14 total)
                 { 1, "Arcane Subtlety", 2 }, { 1, "Arcane Concentration", 5 }, { 1, "Missile Barrage", 2 },
-                -- Row 3 (4 pts -> 18 total)
                 { 1, "Arcane Impact", 3 }, { 1, "Arcane Blast", 1 },
-                -- Row 4 (4 pts -> 22 total)
                 { 1, "Arcane Meditation", 3 }, { 1, "Arcane Wrath", 1 },
-                -- Row 5 (5 pts -> 27 total)
                 { 1, "Presence of Mind", 1 }, { 1, "Arcane Mind", 4 },
-                -- Row 6 (3 pts -> 30 total) & Row 7 (1 pt -> 31 total)
                 { 1, "Arcane Instability", 3 }, { 1, "Arcane Power", 1 },
-                -- Tab 2 Fire (20 pts): Row 1 -> Row 2 -> Row 3
+                -- Tab 2 Fire (17 pts)
                 { 2, "Incineration", 5 }, { 2, "Accelerant", 5 },
                 { 2, "Ignite", 5 }, { 2, "Flame Throwing", 2 },
-                { 2, "Pyroblast", 1 }, { 2, "Improved Fire Blast", 2 },
+                -- Tab 3 Frost (3 pts): +6% ALL Spell Hit!
+                { 3, "Precision", 3 },
             },
         },
         {
-            id = "mage_pvp", label = "Mage PvP (11/0/40 Frost / Shatter)", role = "PvP",
-            weapon = "2H Staff or 1H + Off-Hand (Stamina / Intellect / Spell Power)",
-            priority = "Spell Hit (3% PvP) > Stamina > Intellect > Spell Power > Crit",
+            id = "arc_pvp", label = "Arcane / Frost Burst PvP (31/0/20)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): #1 BG Burst Mage (104.54 score) pairing Arcane Power + PoM + Improved Counterspell 2/2 (4s Silence) with Shatter 3/3, Ice Block & Precision 2/3 (4% ALL Hit)!",
+            weapon = "1H Spellblade + Tome of the Ice Lord (19310) / 2H Staff (Stamina + Spell Power + Crit)",
+            priority = "PvP Spell Hit (3% -- covered by Precision 2/3 = 4%!) > Stamina (15 HP/Stam >20) > Spell Power > Spell Crit > Intellect",
+            caps = { spellHit = 3, critTarget = 20 },
+            order = {
+                -- Tab 1 Arcane (31 pts)
+                { 1, "Improved Channeling", 5 },
+                { 1, "Arcane Subtlety", 2 }, { 1, "Arcane Concentration", 5 }, { 1, "Missile Barrage", 2 },
+                { 1, "Arcane Impact", 3 }, { 1, "Arcane Blast", 1 },
+                { 1, "Improved Counterspell", 2 }, { 1, "Arcane Wrath", 1 }, { 1, "Arcane Meditation", 1 },
+                { 1, "Presence of Mind", 1 }, { 1, "Arcane Mind", 4 },
+                { 1, "Arcane Instability", 3 }, { 1, "Arcane Power", 1 },
+                -- Tab 3 Frost (20 pts)
+                { 3, "Improved Frostbolt", 5 }, { 3, "Precision", 2 },
+                { 3, "Ice Shards", 5 }, { 3, "Improved Frost Nova", 2 }, { 3, "Frostbite", 1 },
+                { 3, "Ice Lance", 1 },
+                { 3, "Ice Block", 1 }, { 3, "Shatter", 3 },
+            },
+        },
+        {
+            id = "fire_pve", label = "Fire Raid DPS (15/33/3)", role = "Caster DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): #1 Mage Raid DPS (786.3 sim DPS) pairing Combustion + Heating Up + Ignite 5/5 + Improved Scorch 3/3 with Frost Precision 3/3 (+6% ALL Spell Hit) & Clearcasting!",
+            weapon = "2H Staff or 1H Spellblade + Off-Hand (+ Wand)",
+            priority = "Spell Hit Cap (16% Raid -- 10% Gear w/ Precision 3/3!) > Spell Crit (Ignite/Heating Up) > Fire Spell Power > Intellect",
+            caps = { spellHit = 16, critTarget = 24 },
+            order = {
+                -- Tab 2 Fire (33 pts)
+                { 2, "Incineration", 5 }, { 2, "Accelerant", 5 },
+                { 2, "Ignite", 5 }, { 2, "Flame Throwing", 2 },
+                { 2, "Pyroblast", 1 }, { 2, "Improved Fire Blast", 2 },
+                { 2, "Improved Scorch", 3 }, { 2, "Heating Up", 1 }, { 2, "Master of Elements", 2 },
+                { 2, "Critical Mass", 3 },
+                { 2, "Fire Power", 3 }, { 2, "Combustion", 1 },
+                -- Tab 1 Arcane (15 pts)
+                { 1, "Improved Channeling", 5 },
+                { 1, "Arcane Subtlety", 2 }, { 1, "Arcane Concentration", 5 }, { 1, "Missile Barrage", 2 },
+                { 1, "Arcane Impact", 1 },
+                -- Tab 3 Frost (3 pts): +6% ALL Spell Hit!
+                { 3, "Precision", 3 },
+            },
+        },
+        {
+            id = "fire_pvp", label = "Fire Burst PvP (15/34/2)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Fire PvP Burst pairing Impact 3/3 Stun + Blast Wave + Heating Up + Combustion with Precision 2/3 (4% ALL PvP Hit) & Clearcasting.",
+            weapon = "1H Spellblade + Tome of Fiery Arcana (19311) / Staff (Stamina + Spell Crit + Fire SP)",
+            priority = "PvP Spell Hit (3% -- covered by Precision 2/3 = 4%!) > Stamina (15 HP/Stam >20) > Spell Crit > Fire Spell Power",
+            caps = { spellHit = 3, critTarget = 22 },
+            order = {
+                -- Tab 2 Fire (34 pts)
+                { 2, "Incineration", 5 }, { 2, "Accelerant", 5 },
+                { 2, "Ignite", 5 }, { 2, "Flame Throwing", 2 }, { 2, "Impact", 3 },
+                { 2, "Pyroblast", 1 }, { 2, "Improved Fire Blast", 2 },
+                { 2, "Heating Up", 1 }, { 2, "Improved Scorch", 2 },
+                { 2, "Critical Mass", 3 }, { 2, "Blast Wave", 1 },
+                { 2, "Fire Power", 3 }, { 2, "Combustion", 1 },
+                -- Tab 1 Arcane (15 pts)
+                { 1, "Improved Channeling", 5 }, { 1, "Arcane Resilience", 3 },
+                { 1, "Arcane Subtlety", 2 }, { 1, "Arcane Concentration", 5 },
+                -- Tab 3 Frost (2 pts): +4% ALL Spell Hit!
+                { 3, "Precision", 2 },
+            },
+        },
+        {
+            id = "mage_pvp", label = "Mage PvP (17/0/34 Deep Frost + Imp CS)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): #1 Deep Frost PvP Champion (103.89 vs 101.81) -- adds Improved Counterspell 2/2 (4s Silence) + Precision 2/3 (4% ALL PvP Hit) alongside Ice Block, Cold Snap, Shatter & Ice Barrier!",
+            weapon = "1H Spellblade + Tome of the Ice Lord (19310) / Staff (Stamina / Intellect / Spell Power)",
+            priority = "PvP Spell Hit (3% -- covered by Precision 2/3 = 4%!) > Stamina (15 HP/Stam >20) > Spell Power > Spell Crit > Intellect",
             caps = { spellHit = 3, critTarget = 18 },
             order = {
-                -- Tab 3 Frost (40 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (8 pts)
-                { 3, "Improved Frostbolt", 5 }, { 3, "Precision", 3 },
-                -- Row 2 (10 pts -> 18 total)
+                -- Tab 3 Frost (34 pts)
+                { 3, "Improved Frostbolt", 5 }, { 3, "Precision", 2 },
                 { 3, "Ice Shards", 5 }, { 3, "Frostbite", 3 }, { 3, "Improved Frost Nova", 2 },
-                -- Row 3 (4 pts -> 22 total)
-                { 3, "Ice Lance", 1 }, { 3, "Frost Channeling", 3 },
-                -- Row 4 (6 pts -> 28 total)
+                { 3, "Ice Lance", 1 }, { 3, "Frost Channeling", 2 },
                 { 3, "Ice Block", 1 }, { 3, "Shatter", 3 }, { 3, "Arctic Reach", 2 },
-                -- Row 5 (6 pts -> 34 total)
-                { 3, "Cold Snap", 1 }, { 3, "Fingers of Frost", 2 }, { 3, "Improved Cone of Cold", 3 },
-                -- Row 6 (5 pts -> 39 total) & Row 7 (1 pt -> 40 total)
-                { 3, "Winter's Chill", 5 }, { 3, "Ice Barrier", 1 },
-                -- Tab 1 Arcane (11 pts): Row 1 -> Row 2
-                { 1, "Improved Channeling", 5 },
-                { 1, "Arcane Subtlety", 2 }, { 1, "Arcane Concentration", 4 },
+                { 3, "Cold Snap", 1 }, { 3, "Fingers of Frost", 2 }, { 3, "Improved Cone of Cold", 2 },
+                { 3, "Winter's Chill", 2 }, { 3, "Ice Barrier", 1 },
+                -- Tab 1 Arcane (17 pts): unlocks Row 4 Improved Counterspell 2/2 (4s Silence!)
+                { 1, "Improved Channeling", 5 }, { 1, "Arcane Resilience", 3 },
+                { 1, "Arcane Subtlety", 2 }, { 1, "Arcane Concentration", 5 },
+                { 1, "Improved Counterspell", 2 },
             },
         },
     },
     PRIEST = {
         {
-            id = "shadow_lvl", label = "Shadow Leveling (13/0/38)", role = "Caster DPS",
+            id = "shadow_lvl", label = "Shadow Raid / Leveling (14/0/37)", role = "Caster DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Shadow Focus 5/5 (+5% Shadow Hit at 1%/rank) + Silent Resolve 3/3 + Meditation 3/3 + Shadow Weaving 3/3 + Darkness 5/5 + Shadowform.",
             weapon = "High-DPS Wand + 2H Staff (Spirit / Shadow Power)",
-            priority = "Spell Hit Cap (16% Raid / 10% Shadow Focus) > Shadow Power > Spirit > Intellect",
+            priority = "Spell Hit Cap (16% Raid -- 11% Gear w/ Shadow Focus 5/5!) > Shadow Power > Spirit > Intellect",
             caps = { spellHit = 16, critTarget = 12 },
             order = {
-                -- Tab 3 Shadow (38 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (10 pts)
+                -- Tab 3 Shadow (37 pts)
                 { 3, "Spirit Tap", 5 }, { 3, "Shadow Focus", 5 },
-                -- Row 2 (9 pts -> 19 total)
                 { 3, "Improved Shadow Word: Pain", 2 }, { 3, "Improved Mind Blast", 5 }, { 3, "Shadow Reach", 2 },
-                -- Row 3 (3 pts -> 22 total)
                 { 3, "Mind Flay", 1 }, { 3, "Improved Mind Flay", 2 },
-                -- Row 4 (4 pts -> 26 total)
-                { 3, "Vampiric Embrace", 1 }, { 3, "Shadow Weaving", 3 },
-                -- Row 5 (2 pts -> 28 total)
+                { 3, "Vampiric Embrace", 1 }, { 3, "Shadow Weaving", 3 }, { 3, "Dark Inspiration", 3 },
                 { 3, "Devouring Contagion", 2 },
-                -- Row 6 (5 pts -> 33 total) & Row 7 (1 pt -> 34 total)
                 { 3, "Darkness", 5 }, { 3, "Shadowform", 1 },
-                -- Remaining Shadow points (4 pts -> 38 total)
-                { 3, "Dark Inspiration", 4 },
-                -- Tab 1 Discipline (13 pts): Row 1 -> Row 2 -> Row 3
+                -- Tab 1 Discipline (14 pts)
                 { 1, "Wand Specialization", 2 }, { 1, "Twin Disciplines", 5 },
-                { 1, "Silent Resolve", 3 }, { 1, "Meditation", 3 },
+                { 1, "Silent Resolve", 3 }, { 1, "Mental Strength", 1 },
+                { 1, "Meditation", 3 },
             },
         },
         {
-            id = "holy_pve", label = "Holy / Disc Raid Healer (21/30/0)", role = "Healer",
+            id = "disc_pve", label = "Discipline Raid -- PI + Penance (31/20/0)", role = "Healer",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Flagship Discipline Raid Healer with Power Infusion, Penance, Divine Aegis 3/3, Renewed Hope 5/5 & Soul Warding (enhanced lower-rank PW:S scaling).",
             weapon = "1H Mace/Dagger + Off-Hand or 2H Staff (+Healing / MP5)",
             priority = "Bonus Healing > MP5 / Spirit > Intellect > Stamina",
-            caps = { spellHit = 0, critTarget = 10 },
+            caps = { spellHit = 0, critTarget = 14 },
             order = {
-                -- Tab 1 Discipline (21 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (5 pts)
+                -- Tab 1 Discipline (31 pts): legal Soul Warding -> Renewed Hope & Penance -> Power Infusion
                 { 1, "Twin Disciplines", 5 },
-                -- Row 2 (8 pts -> 13 total)
                 { 1, "Silent Resolve", 3 }, { 1, "Mental Strength", 5 },
-                -- Row 3 (7 pts -> 20 total) & Row 5 (1 pt -> 21 total)
-                { 1, "Inner Focus", 1 }, { 1, "Meditation", 3 }, { 1, "Mental Agility", 3 },
-                { 1, "Penance", 1 },
-                -- Tab 2 Holy (30 pts): Row 1 -> Row 6
-                -- Row 1 (8 pts)
+                { 1, "Improved Power Word: Shield", 3 }, { 1, "Inner Focus", 1 }, { 1, "Meditation", 3 },
+                { 1, "Soul Warding", 1 },
+                { 1, "Penance", 1 }, { 1, "Renewed Hope", 5 },
+                { 1, "Divine Aegis", 3 }, { 1, "Power Infusion", 1 },
+                -- Tab 2 Holy (20 pts)
                 { 2, "Improved Renew", 3 }, { 2, "Holy Specialization", 5 },
-                -- Row 2 (5 pts -> 13 total) & Row 3 (3 pts -> 16 total)
-                { 2, "Divine Fury", 5 }, { 2, "Inspiration", 3 },
-                -- Row 4 (5 pts -> 21 total)
-                { 2, "Improved Healing", 3 }, { 2, "Holy Reach", 2 },
-                -- Row 5 (6 pts -> 27 total) & Row 6 (3 pts -> 30 total)
-                { 2, "Spiritual Guidance", 5 }, { 2, "Spirit of Redemption", 1 },
-                { 2, "Spiritual Healing", 3 },
+                { 2, "Divine Fury", 5 },
+                { 2, "Inspiration", 3 },
+                { 2, "Improved Healing", 3 }, { 2, "Holy Binding", 1 },
             },
         },
         {
-            id = "priest_pvp", label = "Priest PvP (Shadow / Silence)", role = "PvP",
-            weapon = "2H Staff or 1H + Off-Hand (Stamina / Shadow Power)",
-            priority = "Spell Hit (3% PvP) > Stamina > Shadow Power > Intellect",
+            id = "disc_pvp", label = "Discipline / Holy Arena PvP (26/25/0)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Premier Healing PvP Priest pairing Soul Warding + Penance + Improved Mana Burn 2/2 + Martyrdom 2/2 with Spell Warding 5/5, Blessed Recovery 3/3 & Spirit of Redemption.",
+            weapon = "1H Spellblade/Mace + Lei of the Lifegiver (19312) / Staff (High Stamina + Healing)",
+            priority = "Stamina (15 HP/Stam >20) > Bonus Healing > Intellect > MP5 > 3% PvP Spell Hit",
             caps = { spellHit = 3, critTarget = 12 },
             order = {
-                -- Tab 3 Shadow (36 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (10 pts)
-                { 3, "Blackout", 5 }, { 3, "Shadow Focus", 5 },
-                -- Row 2 (9 pts -> 19 total)
-                { 3, "Improved Shadow Word: Pain", 2 }, { 3, "Improved Mind Blast", 5 }, { 3, "Shadow Reach", 2 },
-                -- Row 3 (3 pts -> 22 total)
-                { 3, "Mind Flay", 1 }, { 3, "Improved Psychic Scream", 2 },
-                -- Row 4 (4 pts -> 26 total)
-                { 3, "Vampiric Embrace", 1 }, { 3, "Shadow Weaving", 3 },
-                -- Row 5 (3 pts -> 29 total)
-                { 3, "Silence", 1 }, { 3, "Devouring Contagion", 2 },
-                -- Row 6 (6 pts -> 35 total) & Row 7 (1 pt -> 36 total)
-                { 3, "Darkness", 5 }, { 3, "Early Demise", 1 }, { 3, "Shadowform", 1 },
-                -- Tab 1 Discipline (15 pts): Row 1 -> Row 2 -> Row 3
+                -- Tab 1 Discipline (26 pts)
                 { 1, "Twin Disciplines", 5 },
-                { 1, "Martyrdom", 2 }, { 1, "Mental Strength", 3 },
+                { 1, "Silent Resolve", 3 }, { 1, "Martyrdom", 2 }, { 1, "Mental Strength", 2 },
+                { 1, "Improved Power Word: Shield", 3 }, { 1, "Inner Focus", 1 }, { 1, "Meditation", 3 },
+                { 1, "Soul Warding", 1 }, { 1, "Improved Mana Burn", 2 },
+                { 1, "Penance", 1 }, { 1, "Renewed Hope", 2 },
+                { 1, "Divine Aegis", 1 },
+                -- Tab 2 Holy (25 pts)
+                { 2, "Improved Renew", 3 }, { 2, "Holy Specialization", 5 },
+                { 2, "Spell Warding", 5 }, { 2, "Divine Fury", 2 },
+                { 2, "Holy Nova", 1 }, { 2, "Blessed Recovery", 3 }, { 2, "Inspiration", 3 },
+                { 2, "Holy Reach", 2 },
+                { 2, "Spirit of Redemption", 1 },
+            },
+        },
+        {
+            id = "holy_pve", label = "Holy Raid -- Prayer of Mending (20/31/0)", role = "Healer",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Deep Holy Raid Healer featuring Prayer of Mending + Spirit of Redemption + Spiritual Healing 3/3 + Soul Warding (zero cooldown PW:S).",
+            weapon = "1H Mace/Dagger + Off-Hand or 2H Staff (+Healing / MP5)",
+            priority = "Bonus Healing > MP5 / Spirit > Intellect > Stamina",
+            caps = { spellHit = 0, critTarget = 12 },
+            order = {
+                -- Tab 2 Holy (31 pts): legal Spirit of Redemption -> Prayer of Mending
+                { 2, "Improved Renew", 3 }, { 2, "Holy Specialization", 5 },
+                { 2, "Divine Fury", 5 },
+                { 2, "Inspiration", 3 }, { 2, "Blessed Recovery", 2 },
+                { 2, "Improved Healing", 3 }, { 2, "Holy Reach", 2 },
+                { 2, "Spirit of Redemption", 1 }, { 2, "Spiritual Guidance", 3 },
+                { 2, "Spiritual Healing", 3 }, { 2, "Prayer of Mending", 1 },
+                -- Tab 1 Discipline (20 pts): unlocks Soul Warding!
+                { 1, "Twin Disciplines", 5 },
+                { 1, "Silent Resolve", 3 }, { 1, "Mental Strength", 2 },
+                { 1, "Improved Power Word: Shield", 3 }, { 1, "Inner Focus", 1 }, { 1, "Meditation", 3 }, { 1, "Mental Agility", 2 },
+                { 1, "Soul Warding", 1 },
+            },
+        },
+        {
+            id = "priest_pvp", label = "Priest PvP (16/0/35 Shadow / Soul Warding)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Recalculated Shadow PvP Champion (97.65 vs 90.24) -- Soul Warding + Silent Resolve 3/3 + Imp. Mind Flay 2/2 + Shadow Focus 3/5 (3% PvP Hit) + Silence + Shadowform; Chastise usable in Shadowform!",
+            weapon = "1H Spellblade + Tome of Shadow Force (19309) / Staff (High Stamina + Shadow Power)",
+            priority = "PvP Spell Hit (3% -- covered by Shadow Focus 3/5!) > Stamina (15 HP/Stam >20) > Shadow Power > Intellect",
+            caps = { spellHit = 3, critTarget = 12 },
+            order = {
+                -- Tab 3 Shadow (35 pts)
+                { 3, "Blackout", 5 }, { 3, "Shadow Focus", 3 },
+                { 3, "Improved Shadow Word: Pain", 2 }, { 3, "Improved Mind Blast", 5 }, { 3, "Shadow Reach", 2 },
+                { 3, "Improved Psychic Scream", 2 }, { 3, "Mind Flay", 1 }, { 3, "Improved Mind Flay", 2 },
+                { 3, "Vampiric Embrace", 1 }, { 3, "Shadow Weaving", 3 },
+                { 3, "Silence", 1 }, { 3, "Devouring Contagion", 2 },
+                { 3, "Darkness", 5 }, { 3, "Shadowform", 1 },
+                -- Tab 1 Discipline (16 pts): unlocks Soul Warding!
+                { 1, "Twin Disciplines", 5 },
+                { 1, "Silent Resolve", 3 }, { 1, "Martyrdom", 2 },
                 { 1, "Improved Power Word: Shield", 3 }, { 1, "Inner Focus", 1 }, { 1, "Meditation", 1 },
+                { 1, "Soul Warding", 1 },
             },
         },
     },
     ROGUE = {
         {
+            id = "assa_pve", label = "Assassination Mutilate Raid (31/20/0)", role = "Melee DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): S-Tier Phase 1 Raid Assassination pairing Mutilate + Seal Fate 3/3 + Venom + Vile Poisons 5/5 with Combat Precision 3/3 (+3% Hit) & Weapon Expertise 2/2.",
+            weapon = "Dual Daggers (Fast/Slow Deadly + Instant Poison; Agility / AP / Hit)",
+            priority = "Melee Hit Cap (9% Raid -- 6% Gear w/ Precision 3/3!) > 6.5% Expertise > Agility > Crit > Attack Power",
+            caps = { meleeHit = 9, critTarget = 26 },
+            order = {
+                -- Tab 1 Assassination (31 pts): legal Malice -> Lethality 2/2 & Venom -> Mutilate
+                { 1, "Improved Gouge", 2 }, { 1, "Malice", 5 },
+                { 1, "Ruthlessness", 3 }, { 1, "Improved Slice and Dice", 3 },
+                { 1, "Lethality", 2 }, { 1, "Blood Splatter", 1 },
+                { 1, "Vile Poisons", 5 }, { 1, "Cold Blood", 1 }, { 1, "Improved Poisons", 3 },
+                { 1, "Relentless Strikes", 1 }, { 1, "Venom", 1 },
+                { 1, "Seal Fate", 3 }, { 1, "Mutilate", 1 },
+                -- Tab 2 Combat (20 pts): Precision 3/3 -> Weapon Expertise 2/2
+                { 2, "Coup de Grace", 3 }, { 2, "Efficient Strikes", 2 },
+                { 2, "Puncturing Wounds", 3 }, { 2, "Precision", 3 }, { 2, "Deflection", 1 },
+                { 2, "Endurance", 2 }, { 2, "Composure", 1 },
+                { 2, "Weapon Expertise", 2 }, { 2, "Aggression", 3 },
+            },
+        },
+        {
+            id = "assa_pvp", label = "Assassination Mutilate PvP (31/0/20)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): BG Burst Assassination pairing Mutilate + Cold Blood + Vigor 2/2 + Imp. Kidney Shot 2/2 with Dirty Deeds 2/2, Dirty Tricks 2/2 & Premeditation.",
+            weapon = "Dual High-Top-End Daggers (Stamina + Agility + Crit; Grimstitch 3pc = -3s Kidney Shot!)",
+            priority = "PvP Melee Hit (5%) > Stamina (15 HP/Stam >20) > Agility > Crit > Attack Power",
+            caps = { meleeHit = 5, critTarget = 25 },
+            order = {
+                -- Tab 1 Assassination (31 pts)
+                { 1, "Improved Gouge", 3 }, { 1, "Malice", 5 },
+                { 1, "Ruthlessness", 3 }, { 1, "Improved Slice and Dice", 2 },
+                { 1, "Vigor", 2 }, { 1, "Lethality", 2 },
+                { 1, "Cold Blood", 1 }, { 1, "Improved Poisons", 4 }, { 1, "Vile Poisons", 2 },
+                { 1, "Venom", 1 }, { 1, "Improved Kidney Shot", 2 },
+                { 1, "Seal Fate", 3 }, { 1, "Mutilate", 1 },
+                -- Tab 3 Subtlety (20 pts)
+                { 3, "Master of Deception", 3 }, { 3, "Opportunity", 5 },
+                { 3, "Dirty Deeds", 2 }, { 3, "Camouflage", 3 }, { 3, "Dirty Tricks", 2 },
+                { 3, "Initiative", 3 }, { 3, "Premeditation", 1 },
+                { 3, "Elusiveness", 1 },
+            },
+        },
+        {
             id = "combat_lvl", label = "Combat Swords Leveling (16/35/0)", role = "Melee DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Legal 16/35/0 Combat Swords (Precision 3/3 + Weapon Expertise 2/2 + Blade Flurry + Adrenaline Rush + Lethality 2/2).",
             weapon = "Slow Main-Hand Sword + Fast Off-Hand Sword/Dagger",
-            priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Agility > Crit > Attack Power",
+            priority = "Melee Hit Cap (9% Raid -- 6% Gear w/ Precision 3/3!) > 6.5% Expertise > Agility > Crit > Attack Power",
             caps = { meleeHit = 9, critTarget = 24 },
             order = {
                 -- Tab 2 Combat (35 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (5 pts -> unlocks Row 2)
                 { 2, "Efficient Strikes", 2 }, { 2, "Coup de Grace", 3 },
-                -- Row 2 (6 pts -> 11 total, unlocks Row 3)
                 { 2, "Deflection", 3 }, { 2, "Precision", 3 },
-                -- Row 3 (4 pts -> 15 total, unlocks Row 4)
                 { 2, "Riposte", 1 }, { 2, "Endurance", 2 }, { 2, "Composure", 1 },
-                -- Row 4 (6 pts -> 21 total, unlocks Row 5)
                 { 2, "Weapon Expertise", 2 }, { 2, "Aggression", 3 }, { 2, "Flawless Execution", 1 },
-                -- Row 5 (8 pts -> 29 total, unlocks Row 6)
                 { 2, "Dual Wield Specialization", 2 }, { 2, "Blade Flurry", 1 }, { 2, "Hack and Slash", 5 },
-                -- Row 6 (5 pts -> 34 total, unlocks Row 7) & Row 7 (1 pt -> 35 total)
                 { 2, "Flash of Steel", 5 }, { 2, "Adrenaline Rush", 1 },
-                -- Tab 1 Assassination (16 pts): Row 1 -> Row 2 -> Row 3 (5 pts/row gates)
-                -- Row 1 (5 pts)
-                { 1, "Malice", 5 },
-                -- Row 2 (5 pts -> 10 total)
-                { 1, "Ruthlessness", 3 }, { 1, "Murder", 2 },
-                -- Row 3 (6 pts -> 16 total)
-                { 1, "Improved Slice and Dice", 3 }, { 1, "Relentless Strikes", 1 }, { 1, "Lethality", 2 },
+                -- Tab 1 Assassination (16 pts): legal 1.60.1 tree (Malice 5 -> Lethality 2!)
+                { 1, "Improved Gouge", 3 }, { 1, "Malice", 5 },
+                { 1, "Ruthlessness", 3 }, { 1, "Improved Slice and Dice", 3 },
+                { 1, "Lethality", 2 },
             },
         },
         {
             id = "rogue_pvp", label = "Subtlety / Hemo (21/0/30 PvP & S-Tier P1 Raid DPS)", role = "PvP",
-            mechanicNote = "Dec 12, 2026 Forever 16001: Subtlety Rogue S-Tier Phase 1 Raid DPS (Barrow Deeps / Hyjal Summit) + premier PvP control.",
-            weapon = "Slow Main-Hand Sword/Mace + Fast Off-Hand (or Dagger Ambush)",
-            priority = "PvP Hit (5%) > Stamina > Agility > Crit > Attack Power",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): S-Tier Phase 1 Raid & Premier PvP Hemorrhage / Preparation / Boot Knife 5/5 + Cold Blood / Vigor 2/2 / Lethality 2/2.",
+            weapon = "Slow Main-Hand Sword/Mace (Vis'kag / R14) + Fast Off-Hand (Grimstitch 3pc = -3s KS!)",
+            priority = "PvP Hit (5%) > Stamina (15 HP/Stam >20) > Agility > Crit > Attack Power",
             caps = { meleeHit = 5, critTarget = 22 },
             order = {
-                -- Tab 3 Subtlety (30 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (8 pts -> unlocks Row 2)
+                -- Tab 3 Subtlety (30 pts): legal 1.60.1 tree (Boot Knife 5/5 in Row 6!)
                 { 3, "Master of Deception", 3 }, { 3, "Opportunity", 3 }, { 3, "Setup", 2 },
-                -- Row 2 (5 pts -> 13 total, unlocks Row 3)
                 { 3, "Camouflage", 3 }, { 3, "Dirty Deeds", 2 },
-                -- Row 3 (7 pts -> 20 total, unlocks Row 4 & Row 5)
                 { 3, "Initiative", 3 }, { 3, "Serrated Blades", 3 }, { 3, "Premeditation", 1 },
-                -- Row 4 (3 pts -> 23 total)
                 { 3, "Elusiveness", 2 }, { 3, "Ghostly Strike", 1 },
-                -- Row 5 (2 pts -> 25 total)
                 { 3, "Preparation", 1 }, { 3, "Hemorrhage", 1 },
-                -- Row 6 (5 pts -> 30 total)
-                { 3, "Deadliness", 5 },
-                -- Tab 1 Assassination (21 pts): Row 1 -> Row 5 (5 pts/row gates)
-                -- Row 1 (5 pts)
-                { 1, "Malice", 5 },
-                -- Row 2 (5 pts -> 10 total)
-                { 1, "Ruthlessness", 3 }, { 1, "Murder", 2 },
-                -- Row 3 (9 pts -> 19 total)
-                { 1, "Improved Slice and Dice", 3 }, { 1, "Relentless Strikes", 1 }, { 1, "Lethality", 5 },
-                -- Row 4 (1 pt -> 20 total) & Row 5 (1 pt -> 21 total)
-                { 1, "Vigor", 1 }, { 1, "Cold Blood", 1 },
+                { 3, "Boot Knife", 5 },
+                -- Tab 1 Assassination (21 pts): legal 1.60.1 tree (Lethality 2/2 + Cold Blood!)
+                { 1, "Improved Gouge", 3 }, { 1, "Malice", 5 },
+                { 1, "Ruthlessness", 3 }, { 1, "Improved Slice and Dice", 3 },
+                { 1, "Vigor", 2 }, { 1, "Blood Splatter", 1 }, { 1, "Lethality", 2 },
+                { 1, "Cold Blood", 1 }, { 1, "Improved Poisons", 1 },
             },
         },
     },
@@ -797,48 +1060,63 @@ TA.BUILDS = {
             },
         },
         {
-            id = "ele_pve", label = "Elemental PvE / PvP (31/0/20)", role = "Caster DPS",
-            weapon = "1H Spell Mace/Dagger + Shield (Spell Power / Crit)",
-            priority = "Spell Hit Cap (16% Raid / 3% PvP) > Spell Crit > Spell Power > Intellect",
-            caps = { spellHit = 16, critTarget = 20 },
+            id = "ele_pve", label = "Elemental Raid DPS (31/0/20)", role = "Caster DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Fixed Tidal Mastery 5/5 (+5% Lightning Crit = +22.9 FREE Raid DPS!) + Lightning Mastery capstone; Elemental has zero hit talents (full 16% Raid Hit from gear).",
+            weapon = "1H Spell Mace/Dagger + Shield (The Immovable Object / R14) + Totem of Urgency (279249)",
+            priority = "Spell Hit Cap (16% Raid -- zero Ele hit talents!) > Spell Crit > Spell Power > Intellect",
+            caps = { spellHit = 16, critTarget = 22 },
             order = {
-                -- Tab 1 Elemental (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (10 pts)
+                -- Tab 1 Elemental (31 pts)
                 { 1, "Concussion", 5 }, { 1, "Convection", 5 },
-                -- Row 2 (6 pts -> 16 total)
                 { 1, "Elemental Alacrity", 3 }, { 1, "Call of Flame", 3 },
-                -- Row 3 (1 pt -> 17 total)
                 { 1, "Elemental Focus", 1 },
-                -- Row 4 (4 pts -> 21 total)
                 { 1, "Trial by Fire", 2 }, { 1, "Eye of the Storm", 2 },
-                -- Row 5 (4 pts -> 25 total)
                 { 1, "Call of Thunder", 1 }, { 1, "Lightning Overload", 3 },
-                -- Row 6 (5 pts -> 30 total) & Row 7 (1 pt -> 31 total)
                 { 1, "Elemental Fury", 5 }, { 1, "Lightning Mastery", 1 },
-                -- Tab 3 Restoration (20 pts): Row 1 -> Row 2 -> Row 3 -> Row 4
+                -- Tab 3 Restoration (20 pts): full Tidal Mastery 5/5!
                 { 3, "Tidal Focus", 5 }, { 3, "Improved Healing Wave", 5 },
-                { 3, "Totemic Focus", 5 }, { 3, "Water Shield", 1 }, { 3, "Healing Focus", 3 },
-                { 3, "Tidal Mastery", 1 },
+                { 3, "Totemic Focus", 4 }, { 3, "Water Shield", 1 },
+                { 3, "Tidal Mastery", 5 },
+            },
+        },
+        {
+            id = "ele_pvp", label = "Elemental / NS Burst PvP (30/0/21)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): #1 Elemental PvP Champion (+31.1% score over ele_pve!) -- TRUE Nature's Swiftness instant Chain Lightning + Earthbound root + Tidal Mastery 5/5 + Elemental Fury 5/5!",
+            weapon = "1H Spellblade/Mace + The Immovable Object (19321) / R14 Shield + Totem of Urgency (279249)",
+            priority = "PvP Spell Hit (3% -- zero Ele hit talents!) > Stamina (15 HP/Stam >20) > Spell Crit > Spell Power > Armor",
+            caps = { spellHit = 3, critTarget = 22 },
+            order = {
+                -- Tab 1 Elemental (30 pts): Earthbound + Lightning Overload 3/3 + Elemental Fury 5/5
+                { 1, "Concussion", 5 }, { 1, "Convection", 5 },
+                { 1, "Elemental Alacrity", 3 }, { 1, "Call of Flame", 2 },
+                { 1, "Elemental Focus", 1 }, { 1, "Elemental Warding", 2 },
+                { 1, "Earthbound", 1 }, { 1, "Eye of the Storm", 2 },
+                { 1, "Elemental Reach", 1 }, { 1, "Lightning Overload", 3 },
+                { 1, "Elemental Fury", 5 },
+                -- Tab 3 Restoration (21 pts): full Tidal Mastery 5/5 + Nature's Swiftness 1/1!
+                { 3, "Tidal Focus", 5 }, { 3, "Improved Healing Wave", 5 },
+                { 3, "Natural Grace", 2 }, { 3, "Totemic Focus", 2 },
+                { 3, "Water Shield", 1 },
+                { 3, "Tidal Mastery", 5 },
+                { 3, "Nature's Swiftness", 1 },
             },
         },
         {
             id = "resto_pve", label = "Restoration Raid Healer (0/5/46)", role = "Healer",
-            weapon = "1H Healing Mace + Shield (+Healing / MP5)",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Legal 0/5/46 Chain Heal / Riptide Raid Healer (Healing Way 3/3 prerequisite satisfied for Riptide!).",
+            weapon = "1H Healing Mace + Shield (+Healing / MP5 + Totem)",
             priority = "Bonus Healing > MP5 > Intellect > Spell Crit",
             caps = { spellHit = 0, critTarget = 12 },
             order = {
-                -- Tab 3 Restoration (46 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (10 pts)
+                -- Tab 3 Restoration (46 pts): Healing Way 3/3 unlocks Riptide!
                 { 3, "Improved Healing Wave", 5 }, { 3, "Tidal Focus", 5 },
-                -- Row 2 (10 pts -> 20 total)
-                { 3, "Totemic Focus", 4 }, { 3, "Mindfulness", 3 }, { 3, "Natural Grace", 3 },
-                -- Row 3 (7 pts -> 27 total)
+                { 3, "Totemic Focus", 2 }, { 3, "Mindfulness", 3 }, { 3, "Natural Grace", 3 },
                 { 3, "Ancestral Healing", 3 }, { 3, "Healing Focus", 3 }, { 3, "Water Shield", 1 },
-                -- Row 4 (11 pts -> 38 total)
                 { 3, "Tidal Mastery", 5 }, { 3, "Restorative Totems", 5 }, { 3, "Mana Tide Totem", 1 },
-                -- Row 5 (2 pts -> 40 total)
-                { 3, "Healing Way", 1 }, { 3, "Nature's Swiftness", 1 },
-                -- Row 6 (5 pts -> 45 total) & Row 7 (1 pt -> 46 total)
+                { 3, "Healing Way", 3 }, { 3, "Nature's Swiftness", 1 },
                 { 3, "Purification", 5 }, { 3, "Riptide", 1 },
                 -- Tab 2 Enhancement (5 pts): Row 1
                 { 2, "Ancestral Knowledge", 5 },
@@ -847,28 +1125,45 @@ TA.BUILDS = {
     },
     WARRIOR = {
         {
-            id = "arms_lvl", label = "Arms Leveling / PvP (31/20/0)", role = "Melee DPS",
+            id = "arms_lvl", label = "Arms Leveling / PvE (31/20/0)", role = "Melee DPS",
+            sourceName = "ILLUSORYBIAS PVE RAID", updated = "2026-12-15",
             weapon = "Slow 2H Axe / Sword / Polearm (Highest Top-End Damage)",
             priority = "Melee Hit Cap (9% Raid / 6% Dung / 5% PvP) > 6.5% Expertise > Strength > Crit > Stamina",
             caps = { meleeHit = 9, critTarget = 22 },
             order = {
                 -- Tab 1 Arms (31 pts): WoW Forever 16001 legal tier progression (5 pts/row)
-                -- Row 1 (8 pts)
                 { 1, "Deflection", 5 }, { 1, "Improved Rend", 3 },
-                -- Row 2 (5 pts -> 13 total)
                 { 1, "Improved Tactical Mastery", 3 }, { 1, "Improved Overpower", 2 },
-                -- Row 3 (4 pts -> 17 total)
                 { 1, "Anger Management", 1 }, { 1, "Deep Wounds", 3 },
-                -- Row 4 (5 pts -> 22 total)
                 { 1, "Impale", 2 }, { 1, "Two-Handed Weapon Specialization", 3 },
-                -- Row 5 (6 pts -> 28 total)
                 { 1, "Sweeping Strikes", 1 }, { 1, "Weaponmaster", 5 },
-                -- Row 6 (2 pts -> 30 total) & Row 7 (1 pt -> 31 total)
                 { 1, "Improved Hamstring", 2 }, { 1, "Mortal Strike", 1 },
-                -- Tab 2 Fury (20 pts): Row 1 -> Row 2 -> Row 3
+                -- Tab 2 Fury (20 pts)
                 { 2, "Cruelty", 5 }, { 2, "Booming Voice", 5 },
                 { 2, "Unbridled Wrath", 5 },
                 { 2, "Piercing Howl", 1 }, { 2, "Enrage", 4 },
+            },
+        },
+        {
+            id = "arms_pvp", label = "Arms Mortal Strike PvP (31/20/0)", role = "PvP",
+            sourceName = "ILLUSORYBIAS PVP", updated = "2026-12-15",
+            mechanicNote = "WoW Forever (16001): Dedicated Arms PvP Champion -- Improved Charge 2/2 + Improved Hamstring 3/3 + Mortal Strike + Piercing Howl + Improved Execute 2/2 (Note: Furious Precision is Off-Hand Hit only; full 5% PvP Hit from gear).",
+            weapon = "Slow 2H Axe / Sword / Mace (The Unstoppable Force 19323 -> R14 2H; Minor Speed boots)",
+            priority = "PvP Melee Hit (5% from gear!) > Stamina (15 HP/Stam >20) > Strength > Crit > Armor",
+            caps = { meleeHit = 5, critTarget = 24 },
+            order = {
+                -- Tab 1 Arms (31 pts): max PvP control (Improved Charge 2/2 + Improved Hamstring 3/3 + Mortal Strike)
+                { 1, "Deflection", 5 }, { 1, "Improved Rend", 3 },
+                { 1, "Improved Tactical Mastery", 3 }, { 1, "Improved Charge", 2 }, { 1, "Improved Overpower", 2 },
+                { 1, "Anger Management", 1 }, { 1, "Deep Wounds", 3 },
+                { 1, "Two-Handed Weapon Specialization", 3 }, { 1, "Impale", 2 },
+                { 1, "Sweeping Strikes", 1 }, { 1, "Weaponmaster", 2 },
+                { 1, "Improved Hamstring", 3 }, { 1, "Mortal Strike", 1 },
+                -- Tab 2 Fury (20 pts): Cruelty 5 + Piercing Howl + Enrage 2 + Improved Execute 2
+                { 2, "Cruelty", 5 }, { 2, "Booming Voice", 5 },
+                { 2, "Unbridled Wrath", 5 },
+                { 2, "Piercing Howl", 1 }, { 2, "Enrage", 2 },
+                { 2, "Improved Execute", 2 },
             },
         },
         {
@@ -3212,10 +3507,11 @@ function TA:GetActiveGuideSummary(buildOverride, groupOverride)
     }
 end
 
--- WoW: Forever (Patch 1.60.1.71139) spec hit-talent table for remaining gear Hit % calculations
+-- WoW: Forever (Patch 1.60.1.71139) spec hit-talent table for remaining gear Hit % calculations (ERR-089 9-Class Audit)
 local SPEC_HIT_TALENTS = {
     WARRIOR = {
-        { name = "furious precision", perRank = 1, maxRank = 3, kind = "melee", conditional = false, label = "Furious Precision" },
+        -- Furious Precision applies to Off-Hand Hit ONLY (does not reduce yellow 2H/MH hit cap!)
+        { name = "furious precision", perRank = 1, maxRank = 3, kind = "melee", conditional = true, label = "Furious Precision (OH)" },
     },
     PALADIN = {
         { name = "precision", perRank = 1, maxRank = 3, kind = "both", conditional = false, label = "Precision" },
@@ -3227,24 +3523,23 @@ local SPEC_HIT_TALENTS = {
         { name = "precision", perRank = 1, maxRank = 3, kind = "melee", conditional = false, label = "Precision" },
     },
     PRIEST = {
-        { name = "shadow focus", perRank = 2, maxRank = 5, kind = "spell", conditional = true, label = "Shadow Focus" },
+        { name = "shadow focus", perRank = 1, maxRank = 5, kind = "spell", conditional = true, label = "Shadow Focus" },
+        { name = "holy precision", perRank = 6, maxRank = 3, kind = "spell", conditional = true, label = "Holy Precision" },
     },
     SHAMAN = {
+        -- Nature's Guidance & Elemental Precision do NOT exist in Forever 1.60.1; only Enh Maelstrom Weapon grants Spell Hit
         { name = "maelstrom weapon", rankValues = { 1, 3, 5, 7, 9 }, maxRank = 5, kind = "spell", conditional = false, label = "Maelstrom Weapon" },
-        { name = "nature's guidance", perRank = 1, maxRank = 3, kind = "both", conditional = false, label = "Nature's Guidance" },
-        { name = "elemental precision", perRank = 2, maxRank = 3, kind = "spell", conditional = true, label = "Elemental Precision" },
     },
     MAGE = {
-        { name = "precision", perRank = 1, maxRank = 3, kind = "spell", conditional = false, label = "Precision" },
-        { name = "elemental precision", perRank = 2, maxRank = 3, kind = "spell", conditional = true, label = "Elemental Precision" },
-        { name = "arcane focus", perRank = 2, maxRank = 5, kind = "spell", conditional = true, label = "Arcane Focus" },
+        -- Precision grants +2%/rank (+6% ALL spells) in Forever 1.60.1; Elemental Precision & Arcane Focus were removed
+        { name = "precision", perRank = 2, maxRank = 3, kind = "spell", conditional = false, label = "Precision" },
     },
     WARLOCK = {
-        -- ERR-087: WoW: Forever 1.60.1 Suppression grants +1% Spell Hit & -4% Threat per rank (3/5 = 3% PvP Hit cap!)
-        { name = "suppression", perRank = 1, maxRank = 5, kind = "spell", conditional = true, label = "Suppression" },
+        -- Forever 1.60.1 Suppression grants +1% Spell Hit & -4% Threat per rank across ALL Warlock spells!
+        { name = "suppression", perRank = 1, maxRank = 5, kind = "spell", conditional = false, label = "Suppression" },
     },
     DRUID = {
-        { name = "balance of power", perRank = 2, maxRank = 2, kind = "spell", conditional = false, label = "Balance of Power" },
+        -- Zero Druid spell/melee hit talents exist in Forever 1.60.1 (Balance of Power does not exist!)
     },
 }
 
@@ -3263,9 +3558,9 @@ TA.FOREVER_TALENT_DATA = {
         ["Moon and Stars"] = {
             name = "Moon and Stars",
             replaces = "Improved Moonfire",
-            tab = 1, tier = 1, maxRank = 5,
+            tab = 1, tier = 2, maxRank = 2,
             starfirePushbackResistPct = { 50, 100 },
-            tooltip = "Enhances Moonfire and grants Starfire 50%/100% chance to resist spell casting pushback.",
+            tooltip = "Enhances Moonfire and grants Starfire 50%/100% chance to resist spell casting pushback (Row 2, maxRank 2 in Forever 1.60.1).",
         },
         ["Improved Starfire"] = {
             name = "Improved Starfire",

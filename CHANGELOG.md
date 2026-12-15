@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.61.21 (2026-12-15 — Full Feature Release: 9-Class 1.60.1 Master Talent & PvP BiS Mega-Upgrade + Snuggies v1.0.15.04 ERR-088)
+
+- **P0 Hotfix `ERR-088` — Mirrored `Snuggies v1.0.15.04` (`Modules/WOWEngine_Snuggies/Snuggies.lua`):**
+  - Eliminated `attempt to compare a secret number value` crash on `GetRaidTargetIndex` and `ScanUnitBuffs` with safe secret-value guards; verified `21/21` 5-repo byte-identical SHA-256 parity (`Snuggies.lua` `DFA9DEE7...`).
+- **9-Class `1.60.1.71139` `SPEC_HIT_TALENTS` & Hunter PvP Ranged Hit Overhaul (`ERR-089` — `TalentAdvisor.lua`, `StatCapsUI.lua`):**
+  - Fixed all 6 inaccurate hit-talent classes: Warrior `Furious Precision` marked `conditional = true` (Off-Hand Hit only); Priest `Shadow Focus` fixed to `1%/rank` (`5%` max) + added `Holy Precision` (`6%/rank`); Mage `Precision` fixed to `2%/rank` (`6%` ALL spells) & purged dead `Elemental Precision` / `Arcane Focus`; Shaman purged removed `Nature's Guidance` & `Elemental Precision` (only `Maelstrom Weapon` remains); Druid purged nonexistent `Balance of Power`; Warlock `Suppression` marked `conditional = false` (applies to ALL spells).
+  - Fixed `StatCapsUI.lua` `isRanged` so PvP Hunters (`role = "PvP"`) always read Ranged Hit & Ranged Crit instead of Melee Hit/Crit.
+- **50/50 Live `1.60.1.71139` Legal Talent Builds & `GuideIndex.lua` / `GuideReferenceData.lua` Sync (`ERR-089`):**
+  - Audited and validated all **50 builds** across all 9 classes against live `1.60.1.71139` tree data with **0 hard errors** (exact talent names, max ranks, 5-pt tier gates, and prerequisites):
+    - **Warrior:** Added dedicated `arms_pvp` (`31/20/0` Imp. Charge 2/2 + Imp. Hamstring 3/3 + Piercing Howl + Imp. Execute 2/2); wired `H01`/`A18` & retitled `A20` to `Protection Raid Tank`.
+    - **Paladin:** Fixed `pal_holy_pve` (`Reverence 2 -> Illumination 5` + `Light's Vigil`), added `pal_shock_pvp` (`21/0/30` Shockadin w/ `Holy Shock +20%` + `Repentance`) & `pal_holy_pvp` (`31/14/6` w/ `Imp. HoJ 3/3` + `Guardian's Favor 2/2`); wired `A01`/`A02`/`A03`/`A10`/`A19`.
+    - **Rogue:** Added `assa_pve` (`31/20/0` Mutilate + `Precision 3/3`) & `assa_pvp` (`31/0/20` Mutilate + `Cold Blood` + `Dirty Deeds`), fixed `combat_lvl` & `rogue_pvp` (`Boot Knife 5/5`, `Lethality 2/2`, zero deleted `Murder`/`Deadliness`); wired `H07`.
+    - **Mage:** Replaced impossible `0/0/51` `frost_lvl` with legal `12/5/34` Frost Raid, upgraded `mage_pvp` (`17/0/34` w/ `Imp. Counterspell 2/2` 4s Silence + `Precision 2/3`) & `arc_pve` (`31/17/3`), added `arc_pvp` (`31/0/20`), `fire_pve` (`15/33/3`), `fire_pvp` (`15/34/2`); wired `H16`/`A04`/`H17`/`A14`/`A24`.
+    - **Priest:** Upgraded `priest_pvp` (`16/0/35` Soul Warding + `Imp. Mind Flay 2/2` + `Shadow Focus 3/5`), `shadow_lvl` (`14/0/37`), `holy_pve` (`20/31/0` `Prayer of Mending` + `Soul Warding`), added `disc_pve` (`31/20/0`) & `disc_pvp` (`26/25/0`); wired `H10`/`H11`/`H12`/`A15`/`A25`.
+    - **Warlock:** Fixed `aff_44_7_lvl` (`Malevolence 3`), added `aff_raid` (`36/15/0` DS+Wrack) & `destro_pve` (`5/15/31`), upgraded `demo_pve` (`5/31/15` Pact+Ruin) & `destro_pvp` (`3/12/36` Molten Skin); wired `H18`/`A05`/`A06`/`H20`.
+    - **Hunter:** Fixed `hunt_pvp` (`0/27/24` MM/Surv Heavy Burst, removed `Killer Instinct`) & `mm_pve` (`5/31/15` `Deadly Aspects 5/5`), added `surv_pve` (`0/20/31` Pet-Weave S-Tier Raid); wired `H05`/`H06`/`A13`/`A23`.
+    - **Shaman:** Added true `ele_pvp` (`30/0/21` Ele/NS Burst w/ `Earthbound` + `Tidal Mastery 5/5`), fixed `ele_pve` (`Tidal Mastery 5/5`) & `resto_pve` (`Healing Way 3/3 -> Riptide`), replaced `Elemental Mastery` with `Lightning Mastery`; wired `H13`/`A17`.
+    - **Druid:** Fixed `druid_pvp` (`0/20/31` Legal Hybrid FC w/ `Naturalist 5/5 -> NS`, `Bloom 1`, `Wild Growth 1`), `feral_lvl` (`Naturalist 5/5` = `+10%` physical dmg), `druid_resto_pve` (`Bloom` + `Wild Growth` + `Moon and Stars 2`), `bal_pve` (`Moon and Stars` Row 2 max 2), added `feral_pvp` (`0/30/21`) & `bal_pvp` (`30/0/21`); wired `A07`/`A08`/`A09`/`A12`.
+  - Purged all non-Forever bleed spells (`Molten Armor`, `Fel Armor`, `Soulshatter`, `Cyclone`, `Aspect of the Viper`, `Dispersion`, `Elemental Mastery`) from `GuideReferenceData.lua`.
+- **All 9 Classes' Recalculated 17-Slot PvP BiS & `48/48` PDF Rebuild (`StatCapsUI.lua`, `agent/build_forever_guides.py`, `agent/dist`):**
+  - Replaced hardcoded Shaman Insignia with live class + faction-specific PvP Insignias (`18834..18864`), removed Wands from Shamans/Druids (using `Totem of Urgency` `279249` / `Idol of Brutality` `23198` / Paladin `Libram of Law`), removed melee Neck (`19534`) & Cloak (`20073`) from Casters/Healers, fixed `Crimson Felt Hat` (`18720 -> 18727`) & `Magician's Cord` (`11662 -> 272393`), purged all 404 Onyxia T2 Helms (`16914`/`16921`/`16929`), and added complete 9-class single-line tips in `CLASS_FOREVER_TIPS`.
+  - Rebuilt and visually verified all `48/48` 2-page PDF guides and `WOWEngine_IllusoryBias_Forever_1.60.1_Guides.zip` with `0` audit errors.
+
 ## 1.61.20 (2026-12-15 — Full Feature Release: Recalculated Warlock PvP Meta 31/9/11 Molten Skin & 30/21/0 SM/Soul Link, 17-Slot PvP BiS & ERR-087)
 
 - **Recalculated WoW: Forever `1.60.1` Warlock PvP Builds (`TalentAdvisor.lua`, `GuideIndex.lua`, `GuideReferenceData.lua`):**

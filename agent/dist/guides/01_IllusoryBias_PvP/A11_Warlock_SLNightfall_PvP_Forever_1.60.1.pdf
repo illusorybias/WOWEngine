@@ -22,7 +22,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
 endobj
 8 0 obj
-<< /Length 8513 >>
+<< /Length 8486 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -66,13 +66,13 @@ q 0.063 0.165 0.290 rg 0.160 0.310 0.520 RG 0.90 w 20.00 338.00 572.00 124.00 re
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 446.35 Tm (WOW: FOREVER 1.60.1 COMBAT STAT CAPS & GEAR PRIORITIES) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 441.00 m 582.00 441.00 l S Q
 q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 429.20 Tm (Stat Caps & Weights:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 417.20 Tm (PvP Spell Hit Cap: 3% \(Suppression 3/5 = exact 3% Affliction hit at 1%/rank; grab 3% on gear for) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 406.70 Tm (Fear/Shadow Bolt\). Stamina \(15 HP/Stam >20 = 21.56 EHP w/ Soul Link!\) > Spell Crit \(Pandemic) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 396.20 Tm (2.0x DoT crits = ~12.5 SP\) > Shadow Spell Power > Armor > Intellect.) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 417.20 Tm (PvP Spell Hit Cap: 3% \(fully covered across ALL spells by Suppression 3/5 at 1%/rank!\). Stamina) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 406.70 Tm (\(15 HP/Stam >20 = 21.56 EHP w/ Soul Link!\) > Spell Crit \(Pandemic 2.0x DoT crits = ~12.5 SP\) >) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 396.20 Tm (Shadow Spell Power > Armor > Intellect.) Tj ET Q
 q BT /F2 8.0 Tf 0.220 0.780 0.980 rg 1 0 0 1 30.00 381.20 Tm (Weapon & Armor Priority:) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 369.20 Tm (Warlord/Marshal R12-13 PvP / Nemesis Skullcap \(16929\) / Demonheart Crafted T1, Sapphiron Drape) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 358.70 Tm (\(17078\), Magician's Cord \(Reals\), Don Rodrigo's Band \(AV Exalted\), Tome of Shadow Force \(AV\),) Tj ET Q
-q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 348.20 Tm (Insignia + Eye of the Beast / Tidal Charm, Minor Speed boots.) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 369.20 Tm (Warlord/Marshal R12-13 Dreadweave / Demonheart Crafted T1, Sapphiron Drape \(17078\), Magician's) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 358.70 Tm (Cord \(272393\), Don Rodrigo's Band \(21563\), Tome of Shadow Force \(19309\), Warlock Insignia) Tj ET Q
+q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 348.20 Tm (\(18852/18858\) + Eye of the Beast / Tidal Charm, Minor Speed boots.) Tj ET Q
 q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.90 w 20.00 232.00 572.00 98.00 re B Q
 q BT /F2 9.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 314.35 Tm (COMBAT ROTATION & ABILITY PRIORITY) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 30.00 309.00 m 582.00 309.00 l S Q
@@ -81,29 +81,29 @@ q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 285.20 Tm (Immolate.) Tj ET Q
 q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 274.20 Tm (2. Filler: Drain Life \(drain-tanking\) or Shadow Bolt \(on Nightfall procs / raid DPS\); Life Tap) Tj ET Q
 q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 263.20 Tm (whenever mana dips.) Tj ET Q
 q BT /F1 8.0 Tf 0.950 0.970 1.000 rg 1 0 0 1 30.00 252.20 Tm (3. Finish low-HP mobs with Drain Soul \(for Soul Shards\) or Wand.) Tj ET Q
-q 0.063 0.165 0.290 rg 0.961 0.651 0.137 RG 0.90 w 20.00 44.00 572.00 178.00 re B Q
-q BT /F2 8.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 206.52 Tm (NATIVE BLIZZARD SLASH MACROS \(100% TOS COMPLIANT -- ZERO /run OR /script\)) Tj ET Q
-q 0.961 0.651 0.137 RG 0.60 w 30.00 201.00 m 582.00 201.00 l S Q
-q 0.059 0.137 0.259 rg 0.063 0.725 0.506 RG 0.70 w 28.00 150.00 556.00 45.00 re B Q
-q BT /F2 8.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 183.20 Tm (Macro 1: Affliction DoT Opener \(Native Slash\)) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 171.71 Tm (#showtooltip Corruption) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 162.91 Tm (/petattack) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 154.11 Tm (/castsequence reset=combat/target/12 Bane of Agony, Corruption, Siphon Life, Drain Life) Tj ET Q
-q 0.039 0.098 0.184 rg 0.160 0.310 0.520 RG 0.70 w 28.00 101.00 556.00 45.00 re B Q
-q BT /F2 8.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 134.20 Tm (Macro 2: Spell Lock Focus / Target) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 122.71 Tm (#showtooltip Spell Lock) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 113.91 Tm (/cast [@focus,exists,harm,nodead][] Spell Lock) Tj ET Q
-q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.70 w 28.00 52.00 556.00 45.00 re B Q
-q BT /F2 8.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 85.20 Tm (Macro 3: Self Devour Magic Dispel) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 73.71 Tm (#showtooltip Devour Magic) Tj ET Q
-q BT /F3 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 64.91 Tm (/cast [@player] Devour Magic) Tj ET Q
+q 0.063 0.165 0.290 rg 0.961 0.651 0.137 RG 0.90 w 20.00 42.00 572.00 182.00 re B Q
+q BT /F2 8.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 30.00 209.52 Tm (NATIVE BLIZZARD SLASH MACROS \(100% TOS COMPLIANT -- ZERO /run OR /script\)) Tj ET Q
+q 0.961 0.651 0.137 RG 0.60 w 30.00 205.00 m 582.00 205.00 l S Q
+q 0.059 0.137 0.259 rg 0.063 0.725 0.506 RG 0.70 w 28.00 152.00 556.00 48.00 re B Q
+q BT /F2 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 189.37 Tm (Macro 1: Affliction DoT Opener \(Native Slash\)) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 179.13 Tm (#showtooltip Corruption) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 171.34 Tm (/petattack) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 163.54 Tm (/castsequence reset=combat/target/12 Bane of Agony, Corruption, Siphon Life, Drain Life) Tj ET Q
+q 0.039 0.098 0.184 rg 0.160 0.310 0.520 RG 0.70 w 28.00 101.00 556.00 48.00 re B Q
+q BT /F2 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 138.37 Tm (Macro 2: Spell Lock Focus / Target) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 128.13 Tm (#showtooltip Spell Lock) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 120.34 Tm (/cast [@focus,exists,harm,nodead][] Spell Lock) Tj ET Q
+q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.70 w 28.00 50.00 556.00 48.00 re B Q
+q BT /F2 7.8 Tf 0.961 0.651 0.137 rg 1 0 0 1 36.00 87.37 Tm (Macro 3: Self Devour Magic Dispel) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 77.14 Tm (#showtooltip Devour Magic) Tj ET Q
+q BT /F3 6.9 Tf 0.950 0.970 1.000 rg 1 0 0 1 36.00 69.34 Tm (/cast [@player] Devour Magic) Tj ET Q
 q 0.961 0.651 0.137 RG 0.60 w 20.00 36.00 m 592.00 36.00 l S Q
 q BT /F1 7.2 Tf 0.720 0.800 0.900 rg 1 0 0 1 26.00 24.88 Tm (WOWEngine Guide Pack  |  WoW: Forever 1.60.1 \(Interface 16001\)  |  100% Free & Blizzard TOS Compliant) Tj ET Q
 q BT /F2 7.2 Tf 0.961 0.651 0.137 rg 1 0 0 1 516.00 24.88 Tm (Page 1 of 2 \(Portrait\)) Tj ET Q
 endstream
 endobj
 9 0 obj
-<< /Length 11760 >>
+<< /Length 11779 >>
 stream
 q 0.039 0.098 0.184 rg 0.00 0.00 612.00 792.00 re f Q
 q 0.961 0.651 0.137 RG 1.20 w 14.00 14.00 584.00 764.00 re S Q
@@ -158,8 +158,8 @@ q 0.059 0.137 0.259 rg 0.160 0.310 0.520 RG 0.40 w 26.00 483.00 560.00 31.00 re 
 q BT /F2 8.0 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 497.20 Tm (Lv 60 PvP) Tj ET Q
 q BT /F1 7.5 Tf 0.220 0.780 0.980 rg 1 0 0 1 84.00 501.62 Tm (R10 Honor / Reals /) Tj ET Q
 q BT /F1 7.5 Tf 0.220 0.780 0.980 rg 1 0 0 1 84.00 492.12 Tm (AV-AB-WSG) Tj ET Q
-q BT /F1 7.5 Tf 0.950 0.970 1.000 rg 1 0 0 1 244.00 501.62 Tm (Magician's Cord \(Reals\) + Don Rodrigo's +) Tj ET Q
-q BT /F1 7.5 Tf 0.950 0.970 1.000 rg 1 0 0 1 244.00 492.12 Tm (Tome of Shadow Force + Insignia) Tj ET Q
+q BT /F1 7.5 Tf 0.950 0.970 1.000 rg 1 0 0 1 244.00 501.62 Tm (Magician's Cord \(272393\) + Don Rodrigo's) Tj ET Q
+q BT /F1 7.5 Tf 0.950 0.970 1.000 rg 1 0 0 1 244.00 492.12 Tm (\(21563\) + Tome of Shadow Force + Insignia) Tj ET Q
 q BT /F1 7.2 Tf 0.063 0.725 0.506 rg 1 0 0 1 470.00 501.88 Tm (Confirmed 1.60.1 PvP) Tj ET Q
 q BT /F1 7.2 Tf 0.063 0.725 0.506 rg 1 0 0 1 470.00 492.68 Tm (Pre-Raid) Tj ET Q
 q 0.063 0.165 0.290 rg 0.961 0.651 0.137 RG 0.90 w 20.00 254.00 572.00 210.00 re B Q
@@ -181,8 +181,8 @@ q 0.024 0.306 0.231 rg 0.063 0.725 0.506 RG 0.70 w 26.00 342.00 560.00 38.00 re 
 q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 365.62 Tm (Tier 1 \(Live) Tj ET Q
 q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 356.12 Tm (1.60.1\)) Tj ET Q
 q BT /F2 7.8 Tf 0.950 0.970 1.000 rg 1 0 0 1 122.00 365.37 Tm (Onyxia's Lair) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 367.71 Tm (Nemesis Skullcap \(16929, 26 Stam/32 SP\), Sapphiron) Tj ET Q
-q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 358.31 Tm (Drape \(17078\), Ring of Binding \(18813\)) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 367.71 Tm (Sapphiron Drape \(17078\), Ring of Binding \(18813\),) Tj ET Q
+q BT /F1 7.4 Tf 0.950 0.970 1.000 rg 1 0 0 1 220.00 358.31 Tm (Onyxia Hide Backpack \(R12-13 / Crafted T1 Helm\)) Tj ET Q
 q BT /F2 7.3 Tf 0.063 0.725 0.506 rg 1 0 0 1 490.00 363.80 Tm (CONFIRMED 1.60.1) Tj ET Q
 q 0.059 0.137 0.259 rg 0.961 0.651 0.137 RG 0.70 w 26.00 302.00 560.00 38.00 re B Q
 q BT /F2 7.5 Tf 0.961 0.651 0.137 rg 1 0 0 1 32.00 325.62 Tm (Phase 1 Raid) Tj ET Q
@@ -239,10 +239,10 @@ xref
 0000000516 00000 n 
 0000000618 00000 n 
 0000000713 00000 n 
-0000009277 00000 n 
-0000021089 00000 n 
+0000009250 00000 n 
+0000021081 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 10 0 R >>
 startxref
-21311
+21303
 %%EOF

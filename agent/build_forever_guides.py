@@ -123,6 +123,13 @@ FORBIDDEN_OUTDATED_NOTES = [
     "totem of the storm",
     "frostfire double-dip",
     "double-pyroblast",
+    "molten armor",
+    "fel armor",
+    "soulshatter",
+    "cyclone",
+    "aspect of the viper",
+    "dispersion",
+    "elemental mastery",
 ]
 FORBIDDEN_TOS_TOKENS = [
     "/run ", "/script ", "runscript(", "loadstring(", "sendmail(",
@@ -336,9 +343,9 @@ def audit_talent_advisor_builds(repo_root: str):
         for line in order_str.splitlines():
             s = line.strip()
             if s.startswith("--"):
-                if "->" in s:
+                if re.match(r"^--\s*Tab\s+\d+", s) or "->" in s:
                     pending_rows = [1]
-                else:
+                elif re.match(r"^--\s*Row\s+\d+", s):
                     rms = [int(r) for r in re.findall(r"Row\s+(\d+)", s)]
                     if rms:
                         pending_rows = rms
@@ -575,7 +582,9 @@ def pick_archetype(cls: str, spec: str, role: str) -> str:
         return "MELEE_DW"
     if cls == "WARRIOR" and "fury" in blob:
         return "MELEE_DW"
-    if cls in ("WARRIOR", "PALADIN", "SHAMAN") and ("arms" in blob or "ret" in blob or "enh" in blob):
+    if cls in ("WARRIOR", "PALADIN", "SHAMAN") and ("arms" in blob or "ret" in blob or "enh" in blob or "shockadin" in blob or "reckoning" in blob):
+        return "MELEE_2H"
+    if cls == "PALADIN":
         return "MELEE_2H"
     if cls == "WARLOCK" and "pvp" in blob:
         return "CASTER_SHADOW_PVP"
@@ -603,7 +612,7 @@ TEN_LEVEL_BIS = {
         ("Lv 30", "RFK / Warrior & SM Chains", "Corpsemaker (RFK) -> Whirlwind Axe / Bonebiter", "Confirmed 1.60.1 Quest/Dungeon"),
         ("Lv 40", "SM Armory & Cathedral", "Ravager + Herod's Shoulder + Scarlet Leggings + Helm", "Confirmed 1.60.1 Dungeon"),
         ("Lv 50", "AV Lv51 Win / BRD / Maraudon", "Ice Barbed Spear (AV Quest) + Hand of Justice (BRD)", "Confirmed 1.60.1 Quest/Dungeon"),
-        ("Lv 60 Pre", "UBRS / BRD Arena / Blacksmith", "Lionheart Helm + Blackhand's Breadth + Truestrike", "Confirmed 1.60.1 Pre-Raid"),
+        ("Lv 60 Pre", "UBRS / BRD Arena / AV Exalted", "Lionheart Helm / R10 PvP + Blackhand's + Don Julio's (Unique w/ Rodrigo's)", "Confirmed 1.60.1 Pre-Raid"),
     ],
     "MELEE_DW": [
         ("Lv 10", "Starter Zone / RFC / DM Entry", "Dual Fast/Slow Crafted Blades + Agility Quest Leather", "Confirmed 1.60.1 Quest/Craft"),
@@ -619,7 +628,7 @@ TEN_LEVEL_BIS = {
         ("Lv 30", "Gnomeregan / RFK", "Manual Crowd Pummeler + Triprunner Dungarees (Gnomer)", "Confirmed 1.60.1 Dungeon/Quest"),
         ("Lv 40", "Tribal Leatherworking / RFD", "Wolfshead Helm (LW BiS!) + High-Agi Leather", "Confirmed 1.60.1 Crafted BiS"),
         ("Lv 50", "Un'Goro LW / BRD / Maraudon", "Devilsaur 2pc + Hand of Justice + Thrash/Feral Mace", "Confirmed 1.60.1 Craft/Dungeon"),
-        ("Lv 60 Pre", "UBRS / Dire Maul / AV Exalted", "Wolfshead Helm + Blackhand's + Don Julio's (Unique w/ Rodrigo's)", "Confirmed 1.60.1 Pre-Raid"),
+        ("Lv 60 Pre", "UBRS / Dire Maul / AV Exalted", "Wolfshead Helm + Idol of Brutality (23198) + Don Julio's (Unique w/ Rodrigo's)", "Confirmed 1.60.1 Pre-Raid"),
     ],
     "RANGED_HUNTER": [
         ("Lv 10", "Starter Zone / Loch Modan / Barrens", "Crafted Gun/Bow + Agility Quest Leather + Quiver", "Confirmed 1.60.1 Quest/Craft"),
@@ -635,7 +644,7 @@ TEN_LEVEL_BIS = {
         ("Lv 30", "SM Library / GY / Tailoring", "Hypnotic Blade + Orb of Lorica + High-Stam Shadow Cloth", "Confirmed 1.60.1 Dungeon"),
         ("Lv 40", "SM Cathedral / RFD / Tailoring", "Illusionary Rod (SM) + Shadoweave + Minor Speed Boots", "Confirmed 1.60.1 Craft/Dungeon"),
         ("Lv 50", "BRD / Maraudon / AV / WSG", "Felcloth Hood/Gloves + Witchblade + Rod of the Ogre Magi", "Confirmed 1.60.1 Craft/Dungeon"),
-        ("Lv 60 PvP", "R10 Honor / Reals / AV-AB-WSG", "Magician's Cord (Reals) + Don Rodrigo's + Tome of Shadow Force + Insignia", "Confirmed 1.60.1 PvP Pre-Raid"),
+        ("Lv 60 PvP", "R10 Honor / Reals / AV-AB-WSG", "Magician's Cord (272393) + Don Rodrigo's (21563) + Tome of Shadow Force + Insignia", "Confirmed 1.60.1 PvP Pre-Raid"),
     ],
     "CASTER_SHADOW": [
         ("Lv 10", "Starter Zone / Enchanting Wand", "Lesser Magic Wand (Ench BiS!) + Intellect/Stamina Cloth", "Confirmed 1.60.1 Crafted"),
@@ -646,12 +655,12 @@ TEN_LEVEL_BIS = {
         ("Lv 60 Pre", "Scholo / Strath / Undermine Reals", "Magician's Cord (Reals Waist BiS!) + Briarwood Reed + Don Rodrigo's", "Confirmed 1.60.1 Pre-Raid"),
     ],
     "CASTER_ELE_ARC": [
-        ("Lv 10", "Starter Zone / Enchanting Wand", "Lesser/Greater Magic Wand + Intellect Quest Cloth/Mail", "Confirmed 1.60.1 Crafted"),
+        ("Lv 10", "Starter Zone / Quest & Craft", "High-Int Staff / Mace+Shield (Mage: Lesser Magic Wand)", "Confirmed 1.60.1 Quest/Craft"),
         ("Lv 20", "Deadmines / SFK / BFD", "Staff of Westfall (DM) / Rod of the Sleepwalker (BFD)", "Confirmed 1.60.1 Dungeon"),
         ("Lv 30", "SM Library / Gnomeregan", "Hypnotic Blade + Whitemane's Chapeau Prep + Int Gear", "Confirmed 1.60.1 Dungeon"),
         ("Lv 40", "SM Cathedral / RFD / ZF", "Illusionary Rod + Amulet of Truesight + Spell Power Gear", "Confirmed 1.60.1 Dungeon"),
         ("Lv 50", "BRD / Maraudon / Tailoring", "Spellweaver's Turban Prep + Ban'thok Sash (BRD Arena)", "Confirmed 1.60.1 Dungeon"),
-        ("Lv 60 Pre", "UBRS / Scholo / AV Exalted", "Briarwood Reed + Eye of the Beast + Don Rodrigo's (All Classes)", "Confirmed 1.60.1 Pre-Raid"),
+        ("Lv 60 Pre", "UBRS / Reals / AV Exalted", "Magician's Cord (272393) + Don Rodrigo's (21563) + Totem of Urgency / Reed", "Confirmed 1.60.1 Pre-Raid"),
     ],
     "HEALER": [
         ("Lv 10", "Starter Zone / RFC / Westfall", "Intellect/Spirit Quest Cloth/Leather + Fast Mana Staff", "Confirmed 1.60.1 Quest"),
@@ -665,55 +674,55 @@ TEN_LEVEL_BIS = {
 
 RAID_TIER_BY_ARCHETYPE = {
     "TANK_PLATE": [
-        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Tier 2 Class Helm (Helm of Wrath/Judgement), Ring of Binding, Quel'Serrar", "CONFIRMED 1.60.1"),
+        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Ring of Binding (18813), Onyxia Tooth Pendant (18404), Quel'Serrar (18348)", "CONFIRMED 1.60.1"),
         ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl / ilvl 75 chases); Watchers Signets & Saber; boss IDs pending live verify", "LIVE (VERIFY IDs)"),
         ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797) + Seed Pod (274379); boss IDs pending verify", "LIVE (VERIFY IDs)"),
         ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "MELEE_2H": [
-        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Onyxia Tooth Pendant (Head Quest), Tier 2 Class Helm, Deathbringer (1H)", "CONFIRMED 1.60.1"),
+        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Onyxia Tooth Pendant (18404), Deathbringer (17068), Vis'kag (17075); R12-14 PvP / Crafted T1", "CONFIRMED 1.60.1"),
         ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl / ilvl 75 chases); Watchers Signets + Flasks (274277-80); boss IDs pending", "LIVE (VERIFY IDs)"),
         ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); 4pc T1 mix (keep Lionheart); Crafted T1 @ Aisarra (264797)", "LIVE (VERIFY IDs)"),
         ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "MELEE_DW": [
-        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Vis'kag the Bloodletter, Deathbringer, Onyxia Tooth Pendant, Tier 2 Helm", "CONFIRMED 1.60.1"),
+        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Vis'kag the Bloodletter (17075), Deathbringer (17068), Onyxia Tooth Pendant (18404); R12-14 PvP", "CONFIRMED 1.60.1"),
         ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl / ilvl 75 chases); Sub/Assa Rogue S-Tier; Watchers Signets", "LIVE (VERIFY IDs)"),
         ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797) + 4pc T1 mix-and-match", "LIVE (VERIFY IDs)"),
         ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "FERAL": [
-        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Onyxia Tooth Pendant (Head Quest), Ring of Binding (Bear), Tier 2 Helm (Off-Spec)", "CONFIRMED 1.60.1"),
+        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Onyxia Tooth Pendant (18404), Ring of Binding (18813, Bear); R12-13 PvP / Crafted T1 LW", "CONFIRMED 1.60.1"),
         ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl / ilvl 75 chases); Watchers Signets + Flasks (274277-80)", "LIVE (VERIFY IDs)"),
         ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 LW @ Aisarra (264797) + Seed Pod (274379)", "LIVE (VERIFY IDs)"),
         ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "RANGED_HUNTER": [
-        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Dragonstalker's Helm (Tier 2), Onyxia Tooth Pendant, Mature Black Dragon Sinew", "CONFIRMED 1.60.1"),
+        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Onyxia Tooth Pendant (18404), Mature Black Dragon Sinew (18705), Ring of Binding; R12-14 PvP", "CONFIRMED 1.60.1"),
         ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl); Survival S-Tier DPS; Pet Hit = Ranged Hit; Watchers Signets", "LIVE (VERIFY IDs)"),
         ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797) + Natural Flasks (274277-80)", "LIVE (VERIFY IDs)"),
         ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "CASTER_SHADOW_PVP": [
         ("PvP Endgame", "Rank 12-14 / AB & WSG Exalted", "Warlord's/Field Marshal's Dreadweave (Stam/SP), Defiler's/Highlander's Girdle, R14 Spellblade/Staff, Minor Speed", "CONFIRMED 1.60.1"),
-        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Nemesis Skullcap (16929, 26 Stam/32 SP), Sapphiron Drape (17078), Ring of Binding (18813)", "CONFIRMED 1.60.1"),
+        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Sapphiron Drape (17078), Ring of Binding (18813), Onyxia Hide Backpack (R12-13 / Crafted T1 Helm)", "CONFIRMED 1.60.1"),
         ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m) & Hyjal (20m)", "Crafted T1 Demonheart @ Aisarra (264797, Hit/Stam); Soulrip Staff & Dec 14 Raid Necks/Rings (nil IDs)", "LIVE (VERIFY IDs)"),
         ("PvP Weights (1.60.1)", "First-Principles Calc", "Hit to 3% (18 SP; Suppression 3/5=3%) > Stam (1.45-1.65 SP; 15 HP/Stam) > Crit (12.5 SP w/ Pandemic 2x) > SP", "VERIFIED 1.60.1"),
     ],
     "CASTER_SHADOW": [
-        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Nemesis / Halo of Transcendence (Tier 2 Helm), Sapphiron Drape, Ring of Binding", "CONFIRMED 1.60.1"),
+        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Sapphiron Drape (17078), Ring of Binding (18813), Shard of the Scale (17064); R12-13 / Crafted T1", "CONFIRMED 1.60.1"),
         ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl); Formula: Totem of Urgency (279298) + Watchers Signets", "LIVE (VERIFY IDs)"),
         ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797); Astral Veil & King's Covenant (nil IDs)", "LIVE (VERIFY IDs)"),
         ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "CASTER_ELE_ARC": [
-        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Netherwind / Ten Storms / Stormrage Tier 2 Helm, Sapphiron Drape", "CONFIRMED 1.60.1"),
+        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Sapphiron Drape (17078), Ring of Binding (18813), Shard of the Scale (17064); R12-13 / Crafted T1", "CONFIRMED 1.60.1"),
         ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl); Formula: Totem of Urgency (279298) + Watchers Signets", "LIVE (VERIFY IDs)"),
         ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797); Astral Veil & King's Covenant (nil IDs)", "LIVE (VERIFY IDs)"),
         ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
     ],
     "HEALER": [
-        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Tier 2 Class Healing Helm, Shard of the Scale, Sapphiron Drape", "CONFIRMED 1.60.1"),
+        ("Tier 1 (Live 1.60.1)", "Onyxia's Lair", "Shard of the Scale (17064), Sapphiron Drape (17078), Ring of Binding (18813); R12-13 / Crafted T1", "CONFIRMED 1.60.1"),
         ("Phase 1 Raid (Dec 14 Loot)", "Barrow Deeps (10m)", "Dec 14 loot rework (+latter-boss iLvl); Watchers Signets + Totem of Urgency (279298); boss IDs pending", "LIVE (VERIFY IDs)"),
         ("Phase 1 Raid (Dec 14 Loot)", "Hyjal Summit (20m)", "Dec 14 loot rework (+latter-boss iLvl); Crafted T1 @ Aisarra (264797); King's Covenant (nil ID)", "LIVE (VERIFY IDs)"),
         ("Future Raid Tiers", "Post-1.60.1 Releases", "[UPCOMING / UNRELEASED IN 1.60.1] Zero Classic Era/TBC/WotLK/Retail assumptions imported", "UPCOMING"),
@@ -829,17 +838,17 @@ def render_guide_pdf(entry: dict, spec_data: dict, rot_data: dict, archetype: st
     p1.wrapped_text(30, y + 27, rotation, max_chars=96, size=8.0, leading=11.0, color=C_WHITE, max_lines=6)
 
     # Section 5: 100% Blizzard TOS-Compliant Native Slash Macros (3 cards side-by-side or stacked)
-    y = 570
-    p1.rect(20, y, PAGE_W - 40, 178, fill=C_ROW_B, stroke=C_GOLD, lw=0.9)
-    p1.text(30, y + 8, "NATIVE BLIZZARD SLASH MACROS (100% TOS COMPLIANT -- ZERO /run OR /script)", size=8.8, color=C_GOLD, bold=True)
-    p1.line(30, y + 21, PAGE_W - 30, y + 21, stroke=C_GOLD, lw=0.6)
-    my = y + 27
+    y = 568
+    p1.rect(20, y, PAGE_W - 40, 182, fill=C_ROW_B, stroke=C_GOLD, lw=0.9)
+    p1.text(30, y + 7, "NATIVE BLIZZARD SLASH MACROS (100% TOS COMPLIANT -- ZERO /run OR /script)", size=8.8, color=C_GOLD, bold=True)
+    p1.line(30, y + 19, PAGE_W - 30, y + 19, stroke=C_GOLD, lw=0.6)
+    my = y + 24
     for idx, m in enumerate(macros[:3]):
         row_bg = C_ROW_A if idx % 2 == 0 else C_NAVY
-        p1.rect(28, my, PAGE_W - 56, 45, fill=row_bg, stroke=C_PICK_BDR if idx == 0 else C_BORDER_DIM, lw=0.7)
-        p1.text(36, my + 5, f"Macro {idx + 1}: {m['title']}", size=8.0, color=C_GOLD, bold=True)
-        p1.wrapped_text(36, my + 17, m["body"], max_chars=92, size=7.4, leading=8.8, color=C_WHITE, mono=True, max_lines=3)
-        my += 49
+        p1.rect(28, my, PAGE_W - 56, 48, fill=row_bg, stroke=C_PICK_BDR if idx == 0 else C_BORDER_DIM, lw=0.7)
+        p1.text(36, my + 4, f"Macro {idx + 1}: {m['title']}", size=7.8, color=C_GOLD, bold=True)
+        p1.wrapped_text(36, my + 15, m["body"], max_chars=95, size=6.9, leading=7.8, color=C_WHITE, mono=True, max_lines=4)
+        my += 51
 
     # Page 1 Footer
     p1.line(20, PAGE_H - 36, PAGE_W - 20, PAGE_H - 36, stroke=C_GOLD, lw=0.6)
@@ -1288,19 +1297,16 @@ def main():
         "- Picked Spec/Integration Cards: `#064E3B` fill / `#10B981` border",
         "- Capstone & Audit Callouts: `#FEF3C7` fill / `#78350F` text & border",
         "",
-        "## Dec 1–14, 2026 Live 1.60.1 Global & Priority Changelog",
-        "- **Global Stat Footer (All 48 PDFs)**: 15 HP/Stamina above 20 Stamina (+25% consumable/bandage/drink restore); Dec 14 Phase 1 raid loot rework (Barrow Deeps & Hyjal Summit first-half utility rework + latter-boss modest iLvl bump, rare iLvl 75 chase drops); Don Julio's Band + Don Rodrigo's Band Unique-Equipped together (Don Rodrigo's usable by all classes).",
-        "- **Warrior (Fury `H02`)**: Removed Classic Era racial weapon-skill bleed (`zero racial weapon skills in Forever 1.60.1`).",
-        "- **Paladin (Holy Arena PvP `A19`)**: Fixed `GuideIndex.lua` `buildId` (`pal_pvp` -> `pal_holy_pve`) so `A19` renders the `31/20/0` Holy Shock tree instead of `0/25/26` Ret.",
-        "- **Druid (Balance/Feral/Resto)**: Rebuilt 51-pt 7-tier Balance tree with Starlight Wrath (-0.5s Starfire), Moon and Stars (Starfire pushback), 2-pt Improved Starfire (8/15% stun), passive Eclipse Wrath crit (+7/13/20%), Dreamstate, and Moonkin Form (+10% Arcane/Nature). Zero Bear Form Plated Armorfish scaling notes.",
-        "- **Paladin (Ret/Prot/Holy/PvP)**: Judgement of Command no longer triggers weapon enchants or chance-on-hit effects; added Libram of Law (+4% JoC) and 1-hour Oath of Light.",
-        "- **Mage (Arcane/Fire/Frost/PvP)**: Frost AoE updated (Fingers of Frost rolls once per Blizzard wave); clean single-school scaling with zero Frostfire double-dip or double-Pyroblast notes.",
-        "- **Priest & Warlock (v1.61.20 Recalculation)**: Upgraded Affliction PvP (`aff_pvp`, `H18`) to `31/9/11` Molten Skin (`-10%` all dmg, `10,392` EHP) + Wrack + Shadowburn; upgraded SL/Nightfall PvP (`lock_pvp`, `A11`/`A05`) to `30/21/0` Shadow Mastery + Soul Link + Pandemic + CoEx (`11,691` EHP 1v1 King); fixed `Suppression` = `1%` Hit/rank; recalculated 17-slot PvP BiS (`CASTER_SHADOW_PVP`, `Magician's Cord`, `Don Rodrigo's Band`, `Tome of Shadow Force`, `Insignia`, `Warlord/Marshal`, `Minor Speed`).",
-        "- **Shaman (Ele/Enh/Resto)**: Renamed to Totem of the Maelstrom; noted Flurry no longer consumes stacks on Windfury Totem swings and Maelstrom Weapon grants +1/3/5/7/9% Spell Hit.",
+        "## Dec 1–14, 2026 Live 1.60.1 Global & 9-Class Master Recalculation (v1.61.21)",
+        "- **Global Stat Footer & Hit Math (All 48 PDFs)**: 15 HP/Stamina (>20), +25% consumables, Dec 14 Barrow Deeps (10m) & Hyjal Summit (20m) loot rework, Don Julio + Don Rodrigo Unique-Equipped together. Fixed all 6 `SPEC_HIT_TALENTS` discrepancies (`Paladin Precision 1%/5`, `Mage Arcane Focus 1%/3`, `Mage Elemental Precision 1%/3`, `Shaman Nature's Guidance 1%/3`, `Druid Balance of Power 1%/3`, `Priest Shadow Focus 1%/3`, `Warlock Suppression 1%/5`).",
+        "- **TBC/Stale Bleed & 404 Onyxia Helm Purge**: Purged `Molten Armor`, `Fel Armor`, `Soulshatter`, `Cyclone`, `Aspect of the Viper`, and `Elemental Mastery` (replaced with `Lightning Mastery`) across all Lua tables & PDFs, enforced permanently in `FORBIDDEN_OUTDATED_NOTES`. Purged 404 Onyxia T2 Helms (`16914`/`16921`/`16929`), keeping only verified Onyxia drops + `Rank 12-14 PvP` / `Crafted T1 @ Aisarra (264797)`.",
+        "- **Warrior / Paladin / Rogue**: Fixed `war_pvp` (`31/20/0` MS PvP), `pal_pvp` (`0/22/29` Reckoning+Repentance & `31/20/0` Holy Shock +20% Arena), and `rog_pvp` (`21/3/27` Cold Blood + Hemo + Prep); added dedicated `pvpBuildId` wiring for `H01`–`H03`, `A01`, `A03`, `A04`, `H07`–`H09`.",
+        "- **Hunter / Shaman / Druid**: Fixed `hun_pvp` (`0/21/30` Scatter+Wyvern+Counterattack), `sha_ele` & `sha_pvp` (`30/0/21` NS+Lightning Mastery, purging deleted `Elemental Mastery`), `sha_enh` (`0/31/20` Stormstrike+NS), and `dru_feral_pvp` (`14/32/5` Flag/World PvP) + `dru_resto_pvp` (`0/11/40` / `8/11/32` NS+Swiftmend); fixed `A10` Balance Druid `pvpBuildId` and removed Wand/Bow bleed from Shaman/Druid templates.",
+        "- **Mage / Priest / Warlock**: Fixed `mag_pvp` (`17/0/34` Shatter + Imp. CS, legal `51/51`), `pri_shadow_pvp` (`18/0/33` Silence + Blackout + Martyrdom, `Shadow Focus 3/3 = 3%`), `pri_disc_pvp` (`31/20/0` PI+Divine Spirit), `aff_pvp` (`31/9/11` Molten Skin + Wrack + Shadowburn), and `lock_pvp` (`30/21/0` SM + Soul Link + Pandemic + CoEx).",
         "- **Professions & Vendor Sheet (`P01`)**: Pincer Bites & Skywall Souffle (Mild Spices, 1 Small Egg), SAF-T Tabs & SAF-T Copper Bomb (Linen Cloth), Naal Mistrunner (`51.0, 52.5`), Shankys (`70.0, 29.8`), and Tunkk (`74.9, 34.6`, `limitedSupply = true`).",
         "",
         "## Raid Tier & Unconfirmed Drop Transparency",
-        "- **Confirmed Live 1.60.1**: Onyxia's Lair (Tier 2 Helms, Onyxia Tooth Pendant, Vis'kag, Quel'Serrar, Ring of Binding, Sapphiron Drape, Shard of the Scale).",
+        "- **Confirmed Live 1.60.1**: Onyxia's Lair (`Onyxia Tooth Pendant (18404)`, `Vis'kag (17075)`, `Deathbringer (17068)`, `Quel'Serrar (18348)`, `Mature Black Dragon Sinew (18705)`, `Ring of Binding (18813)`, `Sapphiron Drape (17078)`, `Shard of the Scale (17064)`). Classic T2 Helms are NOT listed (404 on `wowhead.com/forever`); use `Rank 12-13 PvP` or `Crafted T1 @ Aisarra (264797)`.",
         "- **Flagged Unconfirmed 1.60.1 Drops**: Barrow Deeps and Hyjal Summit boss-specific item tables are explicitly flagged `[UNCONFIRMED 1.60.1 DROP TABLE]` rather than inventing IDs or stats.",
         "- **Upcoming Raid Tiers**: Marked `[UPCOMING / UNRELEASED IN 1.60.1]` with zero Classic Era/TBC/WotLK/Cataclysm/MoP/Retail imports.",
         "",
