@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.61.19.10 (2026-12-14 — P0 Hotfix: ERR-085 Restore Vendor Recipe Alerts on Low-Level & Unscanned Characters Regardless of Level, Skill, or Rep)
+
+- **P0 Hotfix `ERR-085` — Active-Character Vendor Recipe Alerts Never Suppressed by `"unscanned"`, Level, Skill, or Rep (`VendorRecipeAlert.lua`, `MapPins.lua`):**
+  - Fixed BOTH `VRA:CheckUnitVendor` and `MapPins:AnalyzeVendorEntry` silently dropping unlearned vendor recipes when `VRA:GetCharRecipeStatus` returned `"unscanned"` on brand-new / low-level characters who had learned a profession at skill `1` but had not yet opened their TradeSkill window (affecting 12/18 characters in roster!).
+  - Verified live via `VRA:IsConfirmedKnownOnActiveChar` (spell API + live item tooltip + cap unlock books) and guaranteed ALL unlearned matching-profession vendor recipes fire immediately **regardless of character level, current profession skill, or reputation standing** (trainers stay strictly gated by level & skill; vendors always alert so players can buy scrolls early!).
+  - Added direct `GetSkillLineInfo` fallback in `VRA` `GetPlayerAllProfessions()`, reset vendor proximity/cooldown caches immediately when learning a brand-new profession on `SKILL_LINES_CHANGED`, and propagated `subzone` / `isFavorHub` / `repFaction` metadata cleanly into `vendorInfo` across all alert triggers.
+
 ## 1.61.19.09 (2026-12-14 — P0 Hotfix: ERR-084 Fix Live-Scanned Trainer minSkill=0 Causing Journeyman Fishing Alert at Skill 1/75)
 
 - **P0 Hotfix `ERR-084` — Canonical Tier `minSkill` & `reqLevel` Enforcement Across All Trainers (`MapPins.lua`):**

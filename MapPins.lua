@@ -1404,6 +1404,16 @@ function MP:AnalyzeVendorEntry(entry, opts)
             local okS, st = pcall(VRA.GetCharRecipeStatus, VRA, playerName, rec)
             if okS and type(st) == "string" then status = st end
         end
+        -- ERR-085: For the active player, NEVER silently drop unscanned matching-profession vendor recipes!
+        -- Verify live via IsConfirmedKnownOnActiveChar (spell + live tooltip + cap books) and alert regardless of level/skill/rep!
+        if hasProf and status == "unscanned" and VRA and type(VRA.IsConfirmedKnownOnActiveChar) == "function" then
+            local okK, isKnownNow = pcall(VRA.IsConfirmedKnownOnActiveChar, VRA, playerName, rec)
+            if okK and isKnownNow == true then
+                status = "known"
+            else
+                status = "unknown"
+            end
+        end
 
         local locLabel = nil
         if status ~= "known" and status ~= "ignored" and C and type(C.GetOwnedItemLocation) == "function" then
@@ -1483,6 +1493,12 @@ function MP:AnalyzeVendorEntry(entry, opts)
             npcID = entry.npcID,
             name = entry.name,
             zone = entry.zone,
+            subzone = entry.subzone,
+            isFavorHub = entry.isFavorHub == true or nil,
+            repFaction = entry.repFaction,
+            repFactionID = entry.repFactionID,
+            repNote = entry.repNote,
+            currency = entry.currency,
             faction = entry.faction,
             mapID = entry.mapID,
             x = entry.x,

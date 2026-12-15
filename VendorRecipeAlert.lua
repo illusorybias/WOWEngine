@@ -1519,6 +1519,22 @@ local function GetPlayerAllProfessions()
     local subs = (C and C.GetPlayerSubProfessions) and C.GetPlayerSubProfessions() or {}
     MergeNormalizedProfMap(all, prim, true)
     MergeNormalizedProfMap(all, subs, true)
+    -- ERR-085: Direct WoW: Forever 16001 skill-line fallback so newly learned skill-1 professions are detected immediately
+    if type(GetNumSkillLines) == "function" and type(GetSkillLineInfo) == "function" then
+        local okN, num = pcall(GetNumSkillLines)
+        if okN and type(num) == "number" and num > 0 then
+            for i = 1, num do
+                local okS, sName, isHeader, _, sRank = pcall(GetSkillLineInfo, i)
+                if okS and not isHeader and type(sName) == "string" and (not C or not C.IsSecret or not C.IsSecret(sName)) then
+                    local ck = NormalizeProfName(sName)
+                    local rn = tonumber(sRank)
+                    if ck and rn and rn >= 1 and (not all[ck] or rn > all[ck]) then
+                        all[ck] = rn
+                    end
+                end
+            end
+        end
+    end
     return all
 end
 
@@ -3628,6 +3644,10 @@ local function IsConfirmedKnownOnActiveChar(playerName, rec)
     return false
 end
 
+function VRA:IsConfirmedKnownOnActiveChar(playerName, rec)
+    return IsConfirmedKnownOnActiveChar(playerName, rec)
+end
+
 function VRA:PruneLearnedFromActiveAlerts()
     if type(VRA.activeAlerts) ~= "table" or #VRA.activeAlerts == 0 then return end
     local playerName = C.GetPlayerName and C.GetPlayerName() or "Player"
@@ -3944,6 +3964,11 @@ function VRA:CheckUnitVendor(unit, sourceTag)
         subzone = catalogEntry.subzone,
         locationNote = catalogEntry.locationNote,
         limitedSupply = catalogEntry.limitedSupply == true or nil,
+        isFavorHub = catalogEntry.isFavorHub == true or nil,
+        repFaction = catalogEntry.repFaction,
+        repFactionID = catalogEntry.repFactionID,
+        repNote = catalogEntry.repNote,
+        currency = catalogEntry.currency,
         faction = catalogEntry.faction or playerFaction or "Neutral",
         mapID = liveMapID,
         x = liveX or catalogEntry.x,
@@ -3953,6 +3978,8 @@ function VRA:CheckUnitVendor(unit, sourceTag)
     -- Always persist passive proximity/nameplate sighting & tag verified unlearned recipes for the active character
     RecordVendorSighting(vendorInfo, recipesList, sourceTag or "nameplate")
 
+    -- ERR-085: Vendor recipe alerts trigger for ALL unlearned matching-profession recipes REGARDLESS of character level,
+    -- current profession skill, reputation standing, or whether TradeSkill has been opened yet ("unscanned" -> actionable)!
     local playerName = C.GetPlayerName() or "Player"
     local playerProfs = GetPlayerAllProfessions()
     local missingToBuy = {}
@@ -3961,7 +3988,7 @@ function VRA:CheckUnitVendor(unit, sourceTag)
         local hasProf = (canonProf ~= nil) and ((tonumber(playerProfs[canonProf]) or 0) >= 1)
         if hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
             local status = VRA:GetCharRecipeStatus(playerName, rec)
-            if status == "unknown" then
+            if status ~= "known" then
                 local locLabel = nil
                 if C and type(C.GetOwnedItemLocation) == "function" then
                     local _, _, loc = C.GetOwnedItemLocation(playerName, rec.itemID, rec.name)
@@ -4363,6 +4390,11 @@ function VRA:ScanOpenMerchant()
         name = vendorName,
         zone = liveZone,
         subzone = effSubzone,
+        isFavorHub = (catMatch and catMatch.isFavorHub == true) or nil,
+        repFaction = catMatch and catMatch.repFaction or nil,
+        repFactionID = catMatch and catMatch.repFactionID or nil,
+        repNote = catMatch and catMatch.repNote or nil,
+        currency = catMatch and catMatch.currency or nil,
         faction = (catMatch and catMatch.faction) or playerFaction or "Neutral",
         mapID = liveMapID,
         x = liveX,
@@ -6822,6 +6854,31 @@ local function HandleVRAEvent(event, arg1)
         VRA:ScanOpenTradeSkill()
         VRA:InvalidateZoneDataCache()
         VRA:PruneLearnedFromActiveAlerts()
+        -- ERR-085: When a player learns a brand-new profession, reset per-NPC vendor cooldowns & scan nearby nameplates
+        -- so recipe vendors right next to the player alert immediately regardless of level/skill!
+        if event == "SKILL_LINES_CHANGED" then
+            local curProfs = GetPlayerAllProfessions()
+            local learnedNewProf = false
+            if type(VRA._knownProfSet) == "table" then
+                for pName in pairs(curProfs) do
+                    if not VRA._knownProfSet[pName] then
+                        learnedNewProf = true
+                        break
+                    end
+                end
+            end
+            VRA._knownProfSet = {}
+            for pName in pairs(curProfs) do VRA._knownProfSet[pName] = true end
+            if learnedNewProf then
+                VRA.npcCooldowns = {}
+                pcall(VRA.ScanActiveNameplates, VRA)
+                if NS.MapPins then
+                    NS.MapPins.inRangeNow = {}
+                    NS.MapPins.rangeAlertCooldowns = {}
+                    NS.MapPins._lastRangeScanPos = nil
+                end
+            end
+        end
         if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
             VRA:RefreshRecipeMatrix()
         end
