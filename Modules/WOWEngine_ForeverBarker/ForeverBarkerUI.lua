@@ -877,6 +877,12 @@ function FB:EnsureMainFrame()
     tabStats:SetText("Top-100 & Graphs")
     tabStats:SetScript("OnClick", function() if FB.ToggleStatsUI then FB:ToggleStatsUI() end end)
 
+    local tabGuide = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    tabGuide:SetSize(108, 24)
+    tabGuide:SetPoint("TOPRIGHT", -14, -58)
+    tabGuide:SetText("|cfff5a623? Guide|r")
+    tabGuide:SetScript("OnClick", function() FB:ShowGuide(1) end)
+
     -- PANEL 1: Live Marketplace (680 x 460, zero bounding-box collisions!)
     local mktPanel = CreateThemedFrame("Frame", nil, f)
     mktPanel:SetPoint("TOPLEFT", 12, -88)
@@ -1266,6 +1272,7 @@ function FB:EnsureMainFrame()
         FB:RefreshLFGEmbedPanel()
         FB:RefreshBarkerBeaconPill()
         if FB.RefreshStatsUI then FB:RefreshStatsUI() end
+        if FB.guideFrame and FB.guideFrame:IsShown() then FB:RefreshGuideStep() end
     end)
 
     -- Local Private Ignore Manager (strict TOPLEFT layout, >= 10px clearance!)
@@ -1310,6 +1317,226 @@ function FB:ToggleMainUI(tab)
     f:Show()
     if f.Raise then f:Raise() end
     self:RefreshMainUI()
+    self:MaybeShowFirstOpenGuide()
+end
+
+-- ============================================================================
+-- FU-107: Simple 4-Step Interactive ForeverBarker Walkthrough (HIGH Strata)
+-- ============================================================================
+
+local FB_GUIDE_STEPS = {
+    {
+        title = "Live City Crafter & Lockpicking Directory",
+        heading = "|cfff5a6231. Find Crafters, Enchanters & Lockpickers Live|r",
+        body = "ForeverBarker connects city crafters, enchanters, cooldown holders, and Rogue lockpickers with zero Trade chat spam:\n\n"
+            .. "|cff00aeff- Live Directory:|r Browse online sellers across 10 service categories including Enchants, Lockpicking (1-300), and verified Forever cooldowns.\n"
+            .. "|cff4cff88- Native LFG Side Tab:|r Access ForeverBarker directly inside Blizzard's Looking For Group frame stacked cleanly below ForeverPort!",
+    },
+    {
+        title = "Searching, Match My Bags & Stackable Filters",
+        heading = "|cff4cff882. Match My Bags & 4 Stackable Buyer Filters|r",
+        body = "Find the exact crafter or Rogue you need in seconds:\n\n"
+            .. "|cfff5a623- 1-Click Match My Bags (/fb bags):|r Scans your bags strictly on click (0ms loot lag!) for locked boxes, selects Lockpicking + exact skill tier, and pre-fills your request whisper!\n"
+            .. "|cff00aeff- 4 Stackable Toggles:|r Combine My City Only, Free/Tips, 4+ Stars, and Auto-Accept with any category, plus clickable Book & Pin Crafter waypoints!",
+    },
+    {
+        title = "Advertising Your Shop & 6-Gate Auto-Accept",
+        heading = "|cff00aeff3. Open Your Shop in 2 Clicks (Zero Spam)|r",
+        body = "Want to earn tips crafting, enchanting, selling CDs, or picking boxes?\n\n"
+            .. "|cfff5a6231. Scan Your Books:|r Simply open your Profession or Enchanting window once -- ForeverBarker passively caches your recipes & live cooldowns.\n"
+            .. "|cfff5a6232. Click Open for Business (/fb bark):|r Set Tips or Flat Fee, Your Mats / My Mats, optional Rogue Dungeon Doors, and safe 6-Gate City Auto-Accept!",
+    },
+    {
+        title = "Verified Trade Gold, Ratings & Quick Commands",
+        heading = "|cfff5a6234. Verified Trades, 1-5 Star Ratings & Commands|r",
+        body = "Completed crafts passively verify traded gold within a 5-minute window and unlock mutual two-way |cfff5a6231-5 Star|r ratings + bounded Top-100 leaderboards & graphs.\n\n"
+            .. "|cfff5a623Core Slash Commands:|r\n"
+            .. "|cff00aeff/fb|r (Market)  |  |cff00aeff/fb bags|r (Match Lockboxes)  |  |cff00aeff/fb lock|r (Lockpicking)\n"
+            .. "|cff00aeff/fb bark|r (Open/Close Shop)  |  |cff00aeff/fb stats|r  |  |cff00aeff/fb guide|r",
+    },
+}
+
+local function CloseBarkerGuide(f, saveCheck)
+    if not f then return end
+    if saveCheck and f.cbDontShow and f.cbDontShow:GetChecked() == true then
+        FB:GetSettings().guideSeen = true
+    end
+    f:Hide()
+end
+
+function FB:EnsureGuideFrame()
+    if self.guideFrame then return self.guideFrame end
+    local f = CreateThemedFrame("Frame", "ForeverBarkerGuideFrame", UIParent)
+    f:SetSize(520, 368)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 22)
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfF) selfF:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfF) selfF:StopMovingOrSizing() end)
+    if UISpecialFrames then tbl_insert(UISpecialFrames, "ForeverBarkerGuideFrame") end
+
+    local icon = f:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(26, 26)
+    icon:SetPoint("TOPLEFT", 14, -12)
+    icon:SetTexture(ICON_PATH)
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 48, -12)
+    title:SetWidth(420)
+    title:SetJustifyH("LEFT")
+    title:SetText("|cff00aeffForeverBarker|r |cfff5a623Quick-Start Guide|r")
+
+    local stepSub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    stepSub:SetPoint("TOPLEFT", 48, -32)
+    stepSub:SetWidth(420)
+    stepSub:SetJustifyH("LEFT")
+    f.stepSub = stepSub
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(26, 26)
+    closeBtn:SetPoint("TOPRIGHT", -4, -4)
+    closeBtn:SetScript("OnClick", function() CloseBarkerGuide(f, true) end)
+
+    f.pips = {}
+    for i = 1, 4 do
+        local pip = f:CreateTexture(nil, "ARTWORK")
+        pip:SetSize(116, 6)
+        pip:SetPoint("TOPLEFT", 14 + (i - 1) * 126, -54)
+        pip:SetColorTexture(0.18, 0.32, 0.48, 0.65)
+        f.pips[i] = pip
+    end
+
+    local panel = CreateThemedFrame("Frame", nil, f)
+    panel:SetPoint("TOPLEFT", 14, -68)
+    panel:SetPoint("BOTTOMRIGHT", -14, 80)
+    f.panel = panel
+
+    local heading = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    heading:SetPoint("TOPLEFT", 14, -12)
+    heading:SetWidth(464)
+    heading:SetJustifyH("LEFT")
+    f.heading = heading
+
+    local body = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    body:SetPoint("TOPLEFT", 14, -40)
+    body:SetWidth(464)
+    body:SetHeight(136)
+    body:SetJustifyH("LEFT")
+    body:SetJustifyV("TOP")
+    f.body = body
+
+    local btnSeller = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    btnSeller:SetSize(164, 24)
+    btnSeller:SetPoint("TOPLEFT", 14, -184)
+    btnSeller:SetText("|cff4cff88Open Barker Settings|r")
+    btnSeller:SetScript("OnClick", function()
+        CloseBarkerGuide(f, true)
+        FB:ToggleMainUI("seller")
+    end)
+    f.btnSeller = btnSeller
+
+    local btnBags = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    btnBags:SetSize(148, 24)
+    btnBags:SetPoint("TOPLEFT", 188, -184)
+    btnBags:SetText("|cff00aeffMatch My Bags|r")
+    btnBags:SetScript("OnClick", function()
+        CloseBarkerGuide(f, true)
+        FB:ToggleMainUI("market")
+        FB:MatchMyBagsLockboxes(false)
+    end)
+    f.btnBags = btnBags
+
+    local cb = CreateCheckbox(f, 12, -296, "Don't show automatically again", function(v)
+        FB:GetSettings().guideSeen = (v == true)
+    end)
+    f.cbDontShow = cb
+
+    local counter = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    counter:SetPoint("TOPRIGHT", -16, -301)
+    counter:SetWidth(96)
+    counter:SetJustifyH("RIGHT")
+    f.counter = counter
+
+    local skipBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    skipBtn:SetSize(80, 24)
+    skipBtn:SetPoint("TOPLEFT", 14, -330)
+    skipBtn:SetText("Skip")
+    skipBtn:SetScript("OnClick", function() CloseBarkerGuide(f, true) end)
+
+    local backBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    backBtn:SetSize(92, 24)
+    backBtn:SetPoint("TOPLEFT", 308, -330)
+    backBtn:SetText("< Back")
+    backBtn:SetScript("OnClick", function()
+        local cur = tonumber(f._step) or 1
+        if cur > 1 then f._step = cur - 1; FB:RefreshGuideStep() end
+    end)
+    f.backBtn = backBtn
+
+    local nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    nextBtn:SetSize(96, 24)
+    nextBtn:SetPoint("TOPLEFT", 410, -330)
+    nextBtn:SetText("Next >")
+    nextBtn:SetScript("OnClick", function()
+        local cur = tonumber(f._step) or 1
+        if cur < #FB_GUIDE_STEPS then f._step = cur + 1; FB:RefreshGuideStep() else CloseBarkerGuide(f, true) end
+    end)
+    f.nextBtn = nextBtn
+
+    f._step = 1
+    f:Hide()
+    self.guideFrame = f
+    return f
+end
+
+function FB:RefreshGuideStep()
+    local f = self.guideFrame
+    if not f then return end
+    self:ApplyThemeBackdrop(f, "window")
+    self:ApplyThemeBackdrop(f.panel, "panel")
+    local step = math_max(1, math_min(#FB_GUIDE_STEPS, tonumber(f._step) or 1))
+    f._step = step
+    local info = FB_GUIDE_STEPS[step]
+    f.stepSub:SetText(str_format("Step %d of %d -- %s", step, #FB_GUIDE_STEPS, tostring(info.title)))
+    f.counter:SetText(str_format("|cfff5a623Step %d of %d|r", step, #FB_GUIDE_STEPS))
+    f.heading:SetText(info.heading)
+    f.body:SetText(info.body)
+    for i = 1, #FB_GUIDE_STEPS do
+        if i <= step then
+            f.pips[i]:SetColorTexture(0.96, 0.65, 0.14, 0.95)
+        else
+            f.pips[i]:SetColorTexture(0.18, 0.32, 0.48, 0.55)
+        end
+    end
+    f.btnSeller:SetShown(step == #FB_GUIDE_STEPS)
+    f.btnBags:SetShown(step == #FB_GUIDE_STEPS)
+    f.backBtn:SetEnabled(step > 1)
+    f.nextBtn:SetText((step < #FB_GUIDE_STEPS) and "Next >" or "Finish")
+end
+
+function FB:ShowGuide(stepNum, isManual)
+    if (isManual == false) and InCombatLockdown and InCombatLockdown() then return end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
+    local f = self:EnsureGuideFrame()
+    f._step = math_max(1, math_min(#FB_GUIDE_STEPS, tonumber(stepNum) or 1))
+    f.cbDontShow:SetChecked(true)
+    self:RefreshGuideStep()
+    f:Show()
+    if f.Raise then f:Raise() end
+end
+
+function FB:MaybeShowFirstOpenGuide()
+    if self.IS_WOWENGINE_HOST or self.wowEngineNS then return end
+    if self._guideAutoShownThisSession then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
+    if self:GetSettings().guideSeen == true then return end
+    self._guideAutoShownThisSession = true
+    self:ShowGuide(1, false)
 end
 
 -- ============================================================================
@@ -1855,6 +2082,7 @@ FB:RegisterUIListener("ForeverBarkerMainUI", function(kind, payload)
     elseif kind == "PLAYER_DEAD" then
         if FB.ratingToast and FB.ratingToast:IsShown() then FB.ratingToast:Hide() end
         if FB.barkerBeacon and FB.barkerBeacon:IsShown() then FB.barkerBeacon:Hide() end
+        if FB.guideFrame and FB.guideFrame:IsShown() then FB.guideFrame:Hide() end
     else
         FB:RefreshMainUI(); FB:RefreshLFGEmbedPanel(); FB:RefreshBarkerBeaconPill()
     end
@@ -1882,6 +2110,8 @@ SlashCmdList["FOREVERBARKER"] = function(msg)
     cmd = str_gsub(cmd, "%s+$", "")
     if cmd == "" then
         FB:ToggleMainUI("market")
+    elseif cmd == "guide" or cmd == "tutorial" or cmd == "walkthrough" or cmd == "help" then
+        FB:ShowGuide(1, true)
     elseif cmd == "stats" or cmd == "top" or cmd == "graphs" then
         if FB.ToggleStatsUI then FB:ToggleStatsUI() else FB:ToggleMainUI() end
     elseif cmd == "bark" or cmd == "open" or cmd == "shop" then
@@ -1916,8 +2146,9 @@ SlashCmdList["FOREVERBARKER"] = function(msg)
         s.theme = (s.theme == "wow") and "navy" or "wow"
         FB:RefreshMainUI(); FB:RefreshLFGEmbedPanel(); FB:RefreshBarkerBeaconPill()
         if FB.RefreshStatsUI then FB:RefreshStatsUI() end
+        if FB.guideFrame and FB.guideFrame:IsShown() then FB:RefreshGuideStep() end
     else
-        FB:Print("Commands: |cfff5a623/fb|r (Market), |cfff5a623/fb lock|r (Lockpicking), |cfff5a623/fb bags|r (Match My Bags), |cfff5a623/fb bark|r (Open/Close Shop), |cfff5a623/fb stats|r, |cfff5a623/fb fullname|r, |cfff5a623/fb beacon|r, |cfff5a623/fb theme|r.")
+        FB:Print("Commands: |cfff5a623/fb|r (Market), |cfff5a623/fb guide|r (4-Step Walkthrough), |cfff5a623/fb lock|r (Lockpicking), |cfff5a623/fb bags|r (Match My Bags), |cfff5a623/fb bark|r (Open/Close Shop), |cfff5a623/fb stats|r, |cfff5a623/fb fullname|r, |cfff5a623/fb beacon|r, |cfff5a623/fb theme|r.")
     end
 end
 
@@ -1931,6 +2162,7 @@ if type(_G.IllusoryBiasHub) == "table" then
             onOpen = function() FB:ToggleMainUI("market") end,
             menuActions = {
                 { label = "ForeverBarker Market", fn = function() FB:ToggleMainUI("market") end },
+                { label = "ForeverBarker Guide", fn = function() FB:ShowGuide(1, true) end },
                 { label = "ForeverBarker Top-100 Stats", fn = function() if FB.ToggleStatsUI then FB:ToggleStatsUI() else FB:ToggleMainUI() end end },
                 { label = "Toggle Open for Business", fn = function() FB:ToggleBarking() end },
             },

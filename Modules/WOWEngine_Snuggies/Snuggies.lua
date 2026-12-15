@@ -76,7 +76,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.0.15.04"
+S.VERSION = "1.1.0"
 
 -- WoW 12.0 (Interface 16001) Secret Value Guard (ERR-088):
 -- Prevents "attempt to compare a secret number value" on unit/aura/raid-target APIs!
@@ -857,6 +857,8 @@ function S:EnsureDB()
     if root.separateMinimapIcon == nil then
         root.separateMinimapIcon = (cfg.separateMinimapIcon == true)
     end
+    if root.guideSeen == nil then root.guideSeen = false end
+    if root.hideAutoGuide == nil then root.hideAutoGuide = false end
     cfg.separateMinimapIcon = (root.separateMinimapIcon == true)
     if type(root.minimapAngle) ~= "number" then root.minimapAngle = 215 end
     if root.minimapHide == nil then root.minimapHide = false end
@@ -1118,6 +1120,19 @@ function S:RefreshAllThemes()
     end
     if self.toastFrame then
         self:ApplyBackdrop(self.toastFrame, "window")
+    end
+    if self.guideFrame then
+        self:ApplyBackdrop(self.guideFrame, "window")
+        local gSpec = self:GetThemeSpec()
+        if self.guideFrame.headerBg then
+            self.guideFrame.headerBg:SetColorTexture(gSpec.headerColor[1], gSpec.headerColor[2], gSpec.headerColor[3], gSpec.headerColor[4])
+        end
+        if self.guideFrame.contentPanel then
+            self:ApplyBackdrop(self.guideFrame.contentPanel, "panel")
+        end
+        if self.guideFrame:IsShown() then
+            self:RefreshGuideStep()
+        end
     end
     local sbMod = _G.WOWEngineModules and _G.WOWEngineModules["SleepingBagTracker"]
     if type(sbMod) == "table" and type(sbMod.api) == "table" and type(sbMod.api.RefreshTheme) == "function" then
@@ -4429,7 +4444,9 @@ function S:CreateMainFrame()
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -14)
-    title:SetText("Snuggies -- WoW: Forever Campfire & Leaderboard Hub")
+    title:SetWidth(312)
+    title:SetJustifyH("LEFT")
+    title:SetText("Snuggies -- Campfire & Cozy Hub")
     f.titleText = title
 
     local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -4441,11 +4458,31 @@ function S:CreateMainFrame()
     closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
     closeBtn:SetScript("OnClick", function() f:Hide() end)
 
+    -- 4-Step Interactive Tutorial Guide button (FU-107, zero overlap with closeBtn or questTrackerBtn!)
+    local guideBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    guideBtn:SetSize(74, 24)
+    guideBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+    guideBtn:SetText("|cfff5a623? Guide|r")
+    guideBtn:SetScript("OnClick", function()
+        S:ShowGuide(1)
+    end)
+    guideBtn:SetScript("OnEnter", function(selfBtn)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_TOP")
+        GameTooltip:AddLine("|cff00aeffSnuggies|r |cfff5a6234-Step Quick Start Guide|r")
+        GameTooltip:AddLine("Open the simple interactive tutorial covering Hosting, Purple Diamond markers, Auto-Invites & Tent calls (/snuggies guide).", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    guideBtn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    f.guideBtn = guideBtn
+
     -- Seamless Lv14+ Cozy Sleeping Bag Quest Tracker CTA (auto-hides once Item 211527 is looted!)
     local questTrackerBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    questTrackerBtn:SetSize(212, 24)
-    questTrackerBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
-    questTrackerBtn:SetText("Get Sleeping Bag! (Route)")
+    questTrackerBtn:SetSize(172, 24)
+    questTrackerBtn:SetPoint("RIGHT", guideBtn, "LEFT", -6, 0)
+    questTrackerBtn:SetText("Get Sleeping Bag!")
     questTrackerBtn:SetScript("OnClick", function()
         S:OpenSleepingBagQuestTracker("")
     end)
@@ -5134,7 +5171,307 @@ function S:ToggleMainUI()
         self:RefreshMainUI(true)
         f:Show()
         if f.Raise then f:Raise() end
+        self:MaybeShowFirstOpenGuide()
     end
+end
+
+-- ============================================================
+-- Simple 4-Step Interactive Walkthrough Tutorial (FU-107)
+-- 500x365 | Dual-Theme (Standard WoW + Modern Dark) | Zero Overlap
+-- ============================================================
+
+local GUIDE_STEP_TITLES = {
+    "Welcome to Snuggies",
+    "Hosting a Cozy Spot",
+    "Joining, Auto-Invites & Tent Calls",
+    "Quick Commands & Tips",
+}
+
+local function CloseGuideFrame(f, markSeen)
+    if not f then return end
+    local db = S:EnsureDB()
+    if markSeen then
+        db.guideSeen = true
+    end
+    if f.cbHideAuto then
+        db.hideAutoGuide = (f.cbHideAuto:GetChecked() == true)
+    end
+    f:Hide()
+end
+
+function S:CreateGuideFrame()
+    if self.guideFrame then return self.guideFrame end
+
+    local f = CreateFrame("Frame", "SnuggiesGuideFrame", UIParent, "BackdropTemplate")
+    f:SetSize(500, 365)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    f:SetFrameStrata("HIGH")
+    if f.SetToplevel then f:SetToplevel(true) end
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfFrame) selfFrame:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfFrame) selfFrame:StopMovingOrSizing() end)
+    if UISpecialFrames then
+        tinsert(UISpecialFrames, "SnuggiesGuideFrame")
+    end
+    self:ApplyBackdrop(f, "window")
+
+    -- Header Bar (6..50, h = 44)
+    local hbg = f:CreateTexture(nil, "ARTWORK")
+    hbg:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -6)
+    hbg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+    hbg:SetHeight(44)
+    local spec = self:GetThemeSpec()
+    hbg:SetColorTexture(spec.headerColor[1], spec.headerColor[2], spec.headerColor[3], spec.headerColor[4])
+    f.headerBg = hbg
+
+    local icon = f:CreateTexture(nil, "OVERLAY")
+    icon:SetSize(26, 26)
+    icon:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -14)
+    icon:SetTexture("Interface\\AddOns\\" .. (addonName or "Snuggies") .. "\\Media\\Snuggies-Icon")
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", 48, -12)
+    title:SetWidth(404)
+    title:SetJustifyH("LEFT")
+    title:SetText("|cff00aeffSnuggies|r |cfff5a623Quick Start Guide|r")
+    f.titleText = title
+
+    local stepSub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    stepSub:SetPoint("TOPLEFT", f, "TOPLEFT", 48, -32)
+    stepSub:SetWidth(404)
+    stepSub:SetJustifyH("LEFT")
+    f.stepSub = stepSub
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(26, 26)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+    closeBtn:SetScript("OnClick", function()
+        CloseGuideFrame(f, true)
+    end)
+
+    -- 4-Segment Progress Bar (4 x 112px, 8px gaps across 14..486)
+    f.stepPips = {}
+    for i = 1, 4 do
+        local pip = f:CreateTexture(nil, "ARTWORK")
+        pip:SetSize(112, 6)
+        pip:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + (i - 1) * 120, -58)
+        pip:SetColorTexture(0.18, 0.32, 0.48, 0.65)
+        f.stepPips[i] = pip
+    end
+
+    -- Inner Content Panel (472 x 215, y = -72..-287)
+    local contentPanel = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    contentPanel:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -72)
+    contentPanel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 78)
+    self:ApplyBackdrop(contentPanel, "panel")
+    f.contentPanel = contentPanel
+
+    local stepHeading = contentPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    stepHeading:SetPoint("TOPLEFT", contentPanel, "TOPLEFT", 14, -12)
+    stepHeading:SetWidth(444)
+    stepHeading:SetJustifyH("LEFT")
+    f.stepHeading = stepHeading
+
+    local stepBody = contentPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    stepBody:SetPoint("TOPLEFT", contentPanel, "TOPLEFT", 14, -40)
+    stepBody:SetWidth(444)
+    stepBody:SetHeight(132)
+    stepBody:SetJustifyH("LEFT")
+    stepBody:SetJustifyV("TOP")
+    f.stepBody = stepBody
+
+    local stepTip = contentPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    stepTip:SetPoint("TOPLEFT", contentPanel, "TOPLEFT", 14, -180)
+    stepTip:SetWidth(444)
+    stepTip:SetHeight(24)
+    stepTip:SetJustifyH("LEFT")
+    stepTip:SetJustifyV("TOP")
+    f.stepTip = stepTip
+
+    -- Footer Row A: Don't show automatically + Step X of 4
+    local cbHideAuto = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    cbHideAuto:SetSize(24, 24)
+    cbHideAuto:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -295)
+    local cbLbl = cbHideAuto:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cbLbl:SetPoint("LEFT", cbHideAuto, "RIGHT", 4, 0)
+    cbLbl:SetText("Don't show automatically")
+    cbHideAuto:SetScript("OnClick", function(selfCb)
+        local db = S:EnsureDB()
+        db.hideAutoGuide = (selfCb:GetChecked() == true)
+        if db.hideAutoGuide then db.guideSeen = true end
+    end)
+    f.cbHideAuto = cbHideAuto
+
+    local stepCounter = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    stepCounter:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -300)
+    stepCounter:SetWidth(100)
+    stepCounter:SetJustifyH("RIGHT")
+    f.stepCounter = stepCounter
+
+    -- Footer Row B: Switch Theme | < Back | Next > / Done
+    local themeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    themeBtn:SetSize(118, 24)
+    themeBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -327)
+    themeBtn:SetText("Switch Theme")
+    themeBtn:SetScript("OnClick", function()
+        local db = S:EnsureDB()
+        if S.wowEngineNS and S.wowEngineNS.Theme and S.wowEngineNS.Theme.Toggle then
+            pcall(S.wowEngineNS.Theme.Toggle, S.wowEngineNS.Theme)
+        else
+            db.settings.theme = (db.settings.theme == "wow") and "default" or "wow"
+            S:RefreshAllThemes()
+        end
+    end)
+    f.themeBtn = themeBtn
+
+    local backBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    backBtn:SetSize(92, 24)
+    backBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 286, -327)
+    backBtn:SetText("< Back")
+    backBtn:SetScript("OnClick", function()
+        local cur = tonumber(f._step) or 1
+        if cur > 1 then
+            f._step = cur - 1
+            S:RefreshGuideStep()
+        end
+    end)
+    f.backBtn = backBtn
+
+    local nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    nextBtn:SetSize(98, 24)
+    nextBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 388, -327)
+    nextBtn:SetText("Next >")
+    nextBtn:SetScript("OnClick", function()
+        local cur = tonumber(f._step) or 1
+        if cur < 4 then
+            f._step = cur + 1
+            S:RefreshGuideStep()
+        else
+            CloseGuideFrame(f, true)
+        end
+    end)
+    f.nextBtn = nextBtn
+
+    f._step = 1
+    f:Hide()
+    self.guideFrame = f
+    return f
+end
+
+function S:RefreshGuideStep()
+    local f = self.guideFrame
+    if not f then return end
+
+    self:ApplyBackdrop(f, "window")
+    self:ApplyBackdrop(f.contentPanel, "panel")
+    local spec = self:GetThemeSpec()
+    if f.headerBg then
+        f.headerBg:SetColorTexture(spec.headerColor[1], spec.headerColor[2], spec.headerColor[3], spec.headerColor[4])
+    end
+
+    local step = math_max(1, math_min(4, tonumber(f._step) or 1))
+    f._step = step
+    local db = self:EnsureDB()
+
+    f.stepSub:SetText(str_format("Step %d of 4 -- %s", step, tostring(GUIDE_STEP_TITLES[step] or "")))
+    f.stepCounter:SetText(str_format("|cfff5a623Step %d of 4|r", step))
+
+    for i = 1, 4 do
+        if i <= step then
+            f.stepPips[i]:SetColorTexture(0.96, 0.65, 0.14, 0.95)
+        else
+            f.stepPips[i]:SetColorTexture(0.18, 0.32, 0.48, 0.55)
+        end
+    end
+
+    if step == 1 then
+        f.stepHeading:SetText("|cfff5a6231. Welcome to Snuggies|r")
+        f.stepBody:SetText(
+            "Snuggies automatically tracks your Cozy Sleeping Bag + Campfire/Tent Well-Rested XP buff stacks (0 to 3), refresh timers, and nearby Horde & Alliance peers.\n\n"
+            .. "- Raid Warnings alert you cleanly at 60m, 45m, and 30m (zero popup spam!).\n"
+            .. "- In the final 15 minutes, a 1-click toast lets you Host or Ask for a fresh Snuggie.\n"
+            .. "- Don't own Cozy Sleeping Bag (Item 211527) yet? Click Get Sleeping Bag! in the Hub for the 6-step route arrow!"
+        )
+        local _, stacks, rem, _, _, bInfo = self:ScanUnitBuffs("player")
+        local remMins = math_floor((rem or 0) / 60)
+        f.stepTip:SetText(str_format("Live Status: Buff |cff00aeff%d/3|r (%dm) | Campfire: %s | Tent: %s",
+            stacks or 0, remMins, (bInfo and bInfo.hasCampfire) and "|cff00ff00Yes|r" or "No", (bInfo and bInfo.hasTent) and "|cff00ff00Yes|r" or "No"))
+    elseif step == 2 then
+        f.stepHeading:SetText("|cff4cff882. Hosting a Cozy Spot|r")
+        f.stepBody:SetText(
+            "Own a Cozy Sleeping Bag? Click Toggle Host (or Host a Snuggie!) to drop your bag, place the Purple Diamond ({rt3}) marker over your head, and shout your spot.\n\n"
+            .. "- Auto-Invite welcomes nearby players who whisper or ask for Snuggies.\n"
+            .. "- Your Host Invite toast stays open from 1/5 to 4/5 with live party count updates.\n"
+            .. "- When you finish hosting or step out of your bag, Snuggies clears {rt3} cleanly via hardware-safe /tm 0."
+        )
+        local ready, hasBag = self:IsSleepingBagReadyToHost()
+        local bagState = ready and "|cff00ff00Sleeping Bag Ready!|r" or (hasBag and "|cfff5a623Bag Owned (On Cooldown)|r" or "|cff9bb3ccBag Not Owned Yet|r")
+        f.stepTip:SetText("Host Status: " .. (db.settings.hostEnabled and "|cff00ff00ON|r" or "OFF") .. "  |  " .. bagState)
+    elseif step == 3 then
+        f.stepHeading:SetText("|cff00aeff3. Joining, Auto-Invites & Tent Calls|r")
+        f.stepBody:SetText(
+            "Need a quick buff refresh? Join listed hosts with 1 click and enjoy 4,500 unique WoW: Forever jokes along the way:\n\n"
+            .. "- Send 1-click Blizzard TOS-safe thank-you /say lines that list active buffs and ask for missing Tents.\n"
+            .. "- Stack 1/3, 2/3, and 3/3 jokes auto-post in /party with zero popups.\n"
+            .. "- Once fully rested, Guests wave bye cleanly in /p and auto-leave party!"
+        )
+        f.stepTip:SetText(str_format("Active Channels: Points=|cfff5a623%s|r  |  Shouts=|cfff5a623%s|r  |  Auto-Leave(Guest): %s",
+            self:GetPointsChatChannel(), self:GetShoutChatChannel(), (db.settings.autoLeaveWhenRested ~= false) and "|cff00ff00ON|r" or "OFF"))
+    else
+        f.stepHeading:SetText("|cfff5a6234. Quick Commands & Tips|r")
+        f.stepBody:SetText(
+            "Essential slash commands (also works with /snug):\n\n"
+            .. "|cff00aeff/snuggies|r  -- Open the Leaderboard, Stats Graph & Settings Hub\n"
+            .. "|cff00aeff/snuggies host|r  -- Toggle Host Mode ON/OFF\n"
+            .. "|cff00aeff/snuggies guide|r  -- Re-open this 4-step walkthrough anytime\n"
+            .. "|cff00aeff/snuggies demo|r  -- Preview a live refresh toast\n\n"
+            .. "Use Switch Theme below anytime to flip between Standard WoW and Modern Dark!"
+        )
+        f.stepTip:SetText("Current Theme: |cfff5a623" .. tostring(spec.label or "Modern Dark") .. "|r  |  100% Free & Blizzard TOS-Safe")
+    end
+
+    if step <= 1 then
+        f.backBtn:Disable()
+    else
+        f.backBtn:Enable()
+    end
+    f.nextBtn:SetText((step < 4) and "Next >" or "Done")
+end
+
+function S:ShowGuide(step)
+    if UnitIsDeadOrGhost then
+        local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
+        if okDead and isDead then return end
+    end
+    local db = self:EnsureDB()
+    local f = self:CreateGuideFrame()
+    f._step = math_max(1, math_min(4, tonumber(step) or 1))
+    f.cbHideAuto:SetChecked(db.hideAutoGuide == true)
+    self:RefreshGuideStep()
+    f:Show()
+    if f.Raise then f:Raise() end
+end
+
+function S:ShowTutorial(step)
+    self:ShowGuide(step)
+end
+
+function S:MaybeShowFirstOpenGuide()
+    if self._guideAutoShownThisSession then return end
+    -- Smart First-Open Guard: only auto-open once on first explicit Hub open when standalone (zero login spam, zero WOWEngine multi-popup!)
+    if isWOWEngineHost or self.wowEngineNS then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    if UnitIsDeadOrGhost then
+        local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
+        if okDead and isDead then return end
+    end
+    local db = self:EnsureDB()
+    if db.guideSeen == true or db.hideAutoGuide == true then return end
+    self._guideAutoShownThisSession = true
+    self:ShowGuide(1)
 end
 
 -- ============================================================
@@ -5147,7 +5484,10 @@ function S:HandleSlash(msg)
     if cmd == "" or cmd == "ui" or cmd == "show" or cmd == "leaderboard" or cmd == "graph" then
         if cmd == "graph" then self.activeTab = "Graph" end
         self:ToggleMainUI()
-    elseif cmd == "toggle" then
+    elseif cmd == "guide" or cmd == "tutorial" or cmd:sub(1, 6) == "guide " or cmd:sub(1, 9) == "tutorial " then
+        local stepNum = tonumber(Trim(raw:gsub("^%S+%s*", ""))) or 1
+        self:ShowGuide(stepNum)
+    elseif cmd == "toggle" or cmd == "host" then
         self:ToggleHostMode()
     elseif cmd == "on" or cmd == "enable" then
         self:ToggleHostMode(true)
@@ -5388,7 +5728,7 @@ function S:HandleSlash(msg)
             (aTop and aTop.name) or "None"
         ))
     else
-        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623quest|r (or |cfff5a623/sleepbag|r), |cfff5a623channel [points|shouts] [party|general|say]|r, |cfff5a623toggle/on/off|r, |cfff5a623autoleave|r, |cfff5a623automode|r, |cfff5a623raidwarn|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
+        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623guide|r (4-Step Tutorial), |cfff5a623host|r (Toggle Host), |cfff5a623quest|r (or |cfff5a623/sleepbag|r), |cfff5a623channel [points|shouts] [party|general|say]|r, |cfff5a623toggle/on/off|r, |cfff5a623autoleave|r, |cfff5a623automode|r, |cfff5a623raidwarn|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
     end
 end
 
@@ -5564,6 +5904,9 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         S:CancelRefreshCampTimers()
         S:ClearHostDiamondMarker(false)
         S:HideToastIfKind(nil)
+        if S.guideFrame and S.guideFrame:IsShown() then
+            S.guideFrame:Hide()
+        end
         S._stackBaselineInit = false
     elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
         S._stackBaselineInit = false
@@ -5708,6 +6051,7 @@ if type(_G.IllusoryBiasHub) == "table" then
             onOpen = function() S:ToggleMainUI() end,
             menuActions = {
                 { label = "Snuggies Hub", fn = function() S:ToggleMainUI() end },
+                { label = "Snuggies Quick Guide", fn = function() S:ShowGuide(1) end },
                 { label = "Sleeping Bag (Lv14+)", fn = function()
                     local sb = _G.WOWEngineModules and _G.WOWEngineModules["SleepingBagTracker"] and _G.WOWEngineModules["SleepingBagTracker"].api
                     if sb and sb.ToggleUI then

@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.4.03"
+FP.VERSION = "1.1.0"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -43,6 +43,14 @@ FP.SCROLL_ITEM_ID = 213548 -- Verified WoW: Forever 1.60.1 Scroll of Liminal Pas
 FP.RUNE_OF_PORTALS_ID = 17032 -- Verified WoW: Forever 1.60.1 Rune of Portals
 FP.MAX_LEADERBOARD = 100
 FP.MAX_AFK_RECENT = 25
+FP.MAX_ONCALL_DB = 250 -- Bounded opt-in On-Call Inn Runners cap (LRU + 7-day pruning)
+FP.ONCALL_STALE_SECS = 7 * 86400
+FP.ONCALL_ONLINE_SECS = 420
+FP.ONCALL_HEARTBEAT_SECS = 180
+FP.ONCALL_WHISPER_COOLDOWN = 60
+FP.ONCALL_SYNC_THROTTLE = 25
+FP.ONCALL_WHISPER_PREFIX = "[ForeverPort] On-Call Inn Request:"
+FP.ONCALL_COVERAGE_ORDER = { "ALL", "KALIMDOR", "EK", "CAPITALS", "CUSTOM" }
 FP.AFK_GOODWILL_BENCHMARK = 2000 -- 20s goodwill benchmark when host has no listed fee
 FP.AFK_NOTICE_TEXT = "Notice: While AFK & Hosting in an Official Inn, all ports are automatically FREE and tracked in AFK Stats!"
 FP.HOST_STALE_SECS = 150
@@ -99,6 +107,11 @@ FP.channelName = nil
 FP.channelID = 0
 FP.heartbeatTicker = nil
 FP.portalTicker = nil
+FP.onCallTicker = nil
+FP.onCallWhisperCooldowns = {}
+FP._lastOnCallSyncReqAt = 0
+FP._lastOnCallBroadcastAt = 0
+FP._lastOnCallSig = ""
 FP.scrollCount = 0
 FP.runeCount = 0
 FP.scrollSpellName = nil
@@ -477,6 +490,20 @@ function FP:GetDB()
         settings.sortKey = "FEE"
     end
     if settings.sortAsc == nil then settings.sortAsc = true end
+    -- FU-106: Opt-In On-Call Inn Runners profile & sort settings (STRICTLY OFF by default!)
+    if settings.onCallOptIn == nil then settings.onCallOptIn = false end
+    if settings.onCallCoverage ~= "ALL" and settings.onCallCoverage ~= "KALIMDOR" and settings.onCallCoverage ~= "EK" and settings.onCallCoverage ~= "CAPITALS" and settings.onCallCoverage ~= "CUSTOM" then
+        settings.onCallCoverage = "ALL"
+    end
+    if type(settings.onCallCustomInns) ~= "string" then settings.onCallCustomInns = "" end
+    if type(settings.onCallNote) ~= "string" then settings.onCallNote = "" end
+    if type(settings.onCallFeeCopper) ~= "number" or settings.onCallFeeCopper < 0 then
+        settings.onCallFeeCopper = 0
+    end
+    if settings.onCallSortKey ~= "RUNNER" and settings.onCallSortKey ~= "STATUS" and settings.onCallSortKey ~= "INNS" and settings.onCallSortKey ~= "FEE" and settings.onCallSortKey ~= "RATING" then
+        settings.onCallSortKey = "STATUS"
+    end
+    if settings.onCallSortAsc == nil then settings.onCallSortAsc = true end
     if type(settings.beaconPos) ~= "table" then
         settings.beaconPos = { point = "TOP", x = 0, y = -96 }
     else
@@ -493,6 +520,7 @@ function FP:GetDB()
     root.minimapAngle = settings.minimapAngle
 
     EnsureTable(root, "privateIgnore")
+    EnsureTable(root, "onCallDB")
 
     local personal = EnsureTable(root, "personal")
     personal.portsHosted = tonumber(personal.portsHosted) or 0
@@ -2780,7 +2808,543 @@ function FP:HandleAddonMessage(prefix, message, channel, sender)
         self:RecordRatingStats(targetRole, self:GetPlayerName(), self:GetPlayerClassFile(), hop.hostRole, stars)
         self:Print(str_format("|cfff5a623%s|r rated you |cffffd100%d|r%s on ForeverPort!", senderShort, stars, STAR_ICON))
         self:NotifyUI("RATING_RECEIVED", hop)
+    elseif op == "OC" then
+        -- FU-106: On-Call Inn Runner Beacon
+        -- OC|status|classFile|zone|hearth|coverage|customInns|note|feeCopper|starSum|starCount|runs|allowSec|guidTag
+        local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(sender)
+        local peerGuid = parts[14] or ""
+        if self:IsSelfMatch(sender, peerGuid, false) then
+            if secN ~= "" then self._selfSecondName = secN end
+            if wireN ~= "" then self._selfWireName = wireN end
+            self:BuildSelfOnCallRecord()
+            return
+        end
+        if self:IsPrivatelyIgnored(wireN) or self:IsPrivatelyIgnored(baseN) then return end
+        local stCode = (parts[2] == "BUSY") and "BUSY" or "AVAILABLE"
+        local covCode = parts[6] or "ALL"
+        if covCode ~= "ALL" and covCode ~= "KALIMDOR" and covCode ~= "EK" and covCode ~= "CAPITALS" and covCode ~= "CUSTOM" then
+            covCode = "ALL"
+        end
+        self:UpsertOnCallEntry(sender, {
+            name = wireN,
+            baseName = baseN,
+            secondName = secN,
+            fullName = fullN,
+            wireName = wireN,
+            guidTag = peerGuid,
+            allowSecondName = (parts[13] == "1"),
+            classFile = (type(parts[3]) == "string" and parts[3] ~= "") and parts[3] or "MAGE",
+            status = stCode,
+            zone = parts[4] or "Azeroth",
+            hearth = parts[5] or "",
+            coverage = covCode,
+            customInns = parts[7] or "",
+            note = parts[8] or "",
+            feeCopper = math_max(0, math_floor(tonumber(parts[9]) or 0)),
+            starSum = math_max(0, math_floor(tonumber(parts[10]) or 0)),
+            starCount = math_max(0, math_floor(tonumber(parts[11]) or 0)),
+            runs = math_max(0, math_floor(tonumber(parts[12]) or 0)),
+            faction = self:GetPlayerFactionCode(),
+            isSelf = false,
+        })
+    elseif op == "OCO" then
+        -- FU-106: Runner explicitly opted out -- remove immediately from On-Call DB!
+        self:RemoveOnCallEntry(sender)
+    elseif op == "OCR" then
+        -- FU-106: On-Call sync request -- opted-in runners reply with staggered jitter
+        if self:GetSettings().onCallOptIn == true then
+            local delay = 0.5 + (math_random() * 2.8)
+            if C_Timer and C_Timer.After then
+                C_Timer.After(delay, function()
+                    if FP:GetSettings().onCallOptIn == true then
+                        FP:BroadcastOnCallState(false)
+                    end
+                end)
+            else
+                self:BroadcastOnCallState(false)
+            end
+        end
     end
+end
+
+-- ============================================================================
+-- FU-106: Searchable Opt-In "On-Call Inn Runners" Database & Whisper Dispatch
+-- Strictly Opt-In (OFF by default) | Bounded <= 250 entries | 60s Anti-Spam
+-- ============================================================================
+
+local function SanitizePipeField(txt, maxLen)
+    local s = tostring(txt or "")
+    s = str_gsub(s, "|", "-")
+    s = str_gsub(s, "[\r\n]+", " ")
+    s = str_gsub(s, "^%s+", "")
+    s = str_gsub(s, "%s+$", "")
+    if maxLen and #s > maxLen then
+        s = str_sub(s, 1, maxLen)
+    end
+    return s
+end
+
+function FP:GetHearthBindLocation()
+    if type(GetBindLocation) == "function" then
+        local ok, loc = pcall(GetBindLocation)
+        if ok and (not IsSecretVal(loc)) and type(loc) == "string" and loc ~= "" then
+            return SanitizePipeField(loc, 28)
+        end
+    end
+    return "Unknown"
+end
+
+function FP:FormatOnCallCoverage(covKey, customInns)
+    if covKey == "KALIMDOR" then return "Kalimdor" end
+    if covKey == "EK" then return "Eastern Kingdoms" end
+    if covKey == "CAPITALS" then return "Capital Cities" end
+    if covKey == "CUSTOM" then
+        local c = SanitizePipeField(customInns or "", 44)
+        return (c ~= "") and c or "Custom Inns"
+    end
+    return "All Inns"
+end
+
+function FP:GetOnCallLiveStatus()
+    local s = self:GetSettings()
+    if s.onCallOptIn ~= true then
+        return "OPTED_OUT"
+    end
+    if SafeBoolCall(InCombatLockdown) then return "BUSY" end
+    if SafeBoolCall(UnitIsDeadOrGhost, "player") then return "BUSY" end
+    if SafeBoolCall(UnitIsAFK, "player") then return "BUSY" end
+    if type(IsInInstance) == "function" then
+        local ok, inInst, instType = pcall(IsInInstance)
+        if ok and (not IsSecretVal(inInst)) and inInst and instType ~= "none" then
+            return "BUSY"
+        end
+    end
+    return "AVAILABLE"
+end
+
+function FP:PruneOnCallDB()
+    local db = self:GetDB()
+    local tbl = db.onCallDB
+    if type(tbl) ~= "table" then return end
+    local nowWall = time()
+    local staleCutoff = nowWall - self.ONCALL_STALE_SECS
+    local fCode = self:GetPlayerFactionCode()
+    local keys = {}
+
+    for k, rec in pairs(tbl) do
+        if type(rec) ~= "table"
+            or (rec.faction and rec.faction ~= fCode)
+            or (not rec.isSelf and ((tonumber(rec.lastSeenWall) or 0) < staleCutoff))
+        then
+            tbl[k] = nil
+        else
+            tbl_insert(keys, k)
+        end
+    end
+
+    if #keys > self.MAX_ONCALL_DB then
+        tbl_sort(keys, function(a, b)
+            local ra, rb = tbl[a], tbl[b]
+            if ra.isSelf ~= rb.isSelf then return ra.isSelf == true end
+            return (tonumber(ra.lastSeenWall) or 0) > (tonumber(rb.lastSeenWall) or 0)
+        end)
+        for i = self.MAX_ONCALL_DB + 1, #keys do
+            tbl[keys[i]] = nil
+        end
+    end
+end
+
+function FP:UpsertOnCallEntry(sender, data)
+    if type(data) ~= "table" then return end
+    local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(sender or data.wireName or data.name or "")
+    if canonK == "" then return end
+    local db = self:GetDB()
+    local now = GetTime()
+    local nowWall = time()
+
+    db.onCallDB[canonK] = {
+        key = canonK,
+        name = wireN,
+        baseName = baseN,
+        secondName = secN,
+        fullName = fullN,
+        wireName = wireN,
+        guidTag = data.guidTag or "",
+        allowSecondName = data.allowSecondName == true,
+        classFile = data.classFile or "MAGE",
+        status = (data.status == "BUSY") and "BUSY" or "AVAILABLE",
+        zone = SanitizePipeField(data.zone or "Azeroth", 28),
+        hearth = SanitizePipeField(data.hearth or "", 28),
+        coverage = data.coverage or "ALL",
+        customInns = SanitizePipeField(data.customInns or "", 48),
+        note = SanitizePipeField(data.note or "", 40),
+        feeCopper = math_max(0, math_floor(tonumber(data.feeCopper) or 0)),
+        starSum = math_max(0, math_floor(tonumber(data.starSum) or 0)),
+        starCount = math_max(0, math_floor(tonumber(data.starCount) or 0)),
+        runs = math_max(0, math_floor(tonumber(data.runs) or 0)),
+        faction = data.faction or self:GetPlayerFactionCode(),
+        isSelf = data.isSelf == true,
+        lastSeen = now,
+        lastSeenWall = nowWall,
+    }
+    self:PruneOnCallDB()
+    self:NotifyUI("ONCALL_UPDATED")
+end
+
+function FP:RemoveOnCallEntry(sender)
+    local _, _, _, canonK = self:ParseNameParts(sender or "")
+    if canonK == "" then return end
+    local db = self:GetDB()
+    if db.onCallDB[canonK] then
+        db.onCallDB[canonK] = nil
+        self:NotifyUI("ONCALL_UPDATED")
+    end
+end
+
+function FP:BuildSelfOnCallRecord()
+    local db = self:GetDB()
+    local s = db.settings
+    local selfBase, selfSec, selfFull, selfWire = self:GetSelfNameParts()
+    local canonK = str_lower(selfBase)
+    if s.onCallOptIn ~= true then
+        for k, rec in pairs(db.onCallDB) do
+            if type(rec) == "table" and (rec.isSelf or k == canonK) then
+                db.onCallDB[k] = nil
+            end
+        end
+        return nil
+    end
+    local p = db.personal
+    local _, _, _, zoneLabel = self:GetPlayerMapPosition()
+    local rec = {
+        key = canonK,
+        name = selfWire,
+        baseName = selfBase,
+        secondName = selfSec,
+        fullName = selfFull,
+        wireName = selfWire,
+        guidTag = self:GetPlayerGuidTag(),
+        allowSecondName = (s.showSecondName == true),
+        classFile = self:GetPlayerClassFile(),
+        status = self:GetOnCallLiveStatus(),
+        zone = SanitizePipeField(zoneLabel or "Azeroth", 28),
+        hearth = self:GetHearthBindLocation(),
+        coverage = s.onCallCoverage or "ALL",
+        customInns = SanitizePipeField(s.onCallCustomInns or "", 48),
+        note = SanitizePipeField(s.onCallNote or "", 40),
+        feeCopper = math_max(0, math_floor(tonumber(s.onCallFeeCopper) or 0)),
+        starSum = math_floor(tonumber(p.starSumHost) or 0),
+        starCount = math_floor(tonumber(p.starCountHost) or 0),
+        runs = math_floor(tonumber(p.portsHosted) or 0),
+        faction = self:GetPlayerFactionCode(),
+        isSelf = true,
+        lastSeen = GetTime(),
+        lastSeenWall = time(),
+    }
+    -- Deduplicate any stale self key
+    for k, existing in pairs(db.onCallDB) do
+        if type(existing) == "table" and existing.isSelf and k ~= canonK then
+            db.onCallDB[k] = nil
+        end
+    end
+    db.onCallDB[canonK] = rec
+    return rec
+end
+
+function FP:BroadcastOnCallState(force)
+    local s = self:GetSettings()
+    if s.onCallOptIn ~= true then return false end
+    if InCombatLockdown and InCombatLockdown() then return false end
+    local now = GetTime()
+    if (not force) and ((now - (self._lastOnCallBroadcastAt or 0)) < 8) then
+        return false
+    end
+
+    local rec = self:BuildSelfOnCallRecord()
+    if not rec then return false end
+
+    local allowSec = rec.allowSecondName and "1" or "0"
+    local payload = str_format(
+        "OC|%s|%s|%s|%s|%s|%s|%s|%d|%d|%d|%d|%s|%s",
+        rec.status,
+        rec.classFile,
+        SanitizePipeField(rec.zone, 24),
+        SanitizePipeField(rec.hearth, 24),
+        rec.coverage,
+        SanitizePipeField(rec.customInns, 40),
+        SanitizePipeField(rec.note, 36),
+        rec.feeCopper,
+        rec.starSum,
+        rec.starCount,
+        rec.runs,
+        allowSec,
+        rec.guidTag or ""
+    )
+    if #payload > self.MAX_WIRE_BYTES then
+        payload = str_sub(payload, 1, self.MAX_WIRE_BYTES)
+    end
+    self._lastOnCallBroadcastAt = now
+    self._lastOnCallSig = rec.status .. "|" .. rec.zone .. "|" .. rec.hearth .. "|" .. rec.coverage .. "|" .. rec.customInns .. "|" .. rec.note .. "|" .. tostring(rec.feeCopper)
+    self:BroadcastToNetwork(payload)
+    self:NotifyUI("ONCALL_UPDATED")
+    return true
+end
+
+function FP:SyncOnCallTicker()
+    local s = self:GetSettings()
+    if s.onCallOptIn == true then
+        if not self.onCallTicker and C_Timer and C_Timer.NewTicker then
+            self.onCallTicker = C_Timer.NewTicker(self.ONCALL_HEARTBEAT_SECS, function()
+                if FP:GetSettings().onCallOptIn == true then
+                    FP:BroadcastOnCallState(false)
+                else
+                    FP:SyncOnCallTicker()
+                end
+            end)
+        end
+    else
+        if self.onCallTicker and self.onCallTicker.Cancel then
+            self.onCallTicker:Cancel()
+            self.onCallTicker = nil
+        end
+    end
+end
+
+function FP:SetOnCallOptIn(enabled, quiet)
+    local s = self:GetSettings()
+    local nextVal = (enabled == true)
+    local prevVal = (s.onCallOptIn == true)
+    s.onCallOptIn = nextVal
+    self:SyncOnCallTicker()
+
+    if nextVal then
+        self:EnsureHiddenChannel()
+        self:BuildSelfOnCallRecord()
+        self:BroadcastOnCallState(true)
+        if not quiet then
+            self:Print("On-Call Inn Runner status: |cff4cff88OPTED IN|r (Hearth: |cff00aeff" .. self:GetHearthBindLocation() .. "|r, Coverage: |cfff5a623" .. self:FormatOnCallCoverage(s.onCallCoverage, s.onCallCustomInns) .. "|r).")
+        end
+    else
+        self:BuildSelfOnCallRecord()
+        if prevVal then
+            self:BroadcastToNetwork("OCO|1")
+        end
+        if not quiet then
+            self:Print("On-Call Inn Runner status: |cffff6b6bOPTED OUT|r (Removed from peers' On-Call directory immediately).")
+        end
+    end
+    self:NotifyUI("ONCALL_UPDATED")
+    return nextVal
+end
+
+function FP:RequestOnCallSync(force)
+    local now = GetTime()
+    if (not force) and ((now - (self._lastOnCallSyncReqAt or 0)) < self.ONCALL_SYNC_THROTTLE) then
+        return false
+    end
+    self._lastOnCallSyncReqAt = now
+    self:EnsureHiddenChannel()
+    self:BroadcastToNetwork("OCR|1")
+    return true
+end
+
+function FP:GetOnCallSnapshot(outList)
+    local list = outList or {}
+    for i = #list, 1, -1 do list[i] = nil end
+    self:PruneOnCallDB()
+    local db = self:GetDB()
+    if db.settings.onCallOptIn == true then
+        self:BuildSelfOnCallRecord()
+    end
+    local now = GetTime()
+    local nowWall = time()
+    for _, rec in pairs(db.onCallDB) do
+        if type(rec) == "table" and not self:IsPrivatelyIgnored(rec.wireName or rec.name) then
+            local ageSess = (rec.lastSeen and rec.lastSeen > 0) and (now - rec.lastSeen) or 99999
+            local isOnline = (rec.isSelf and db.settings.onCallOptIn == true) or (ageSess <= self.ONCALL_ONLINE_SECS)
+            rec.isOnline = isOnline
+            rec.seenAgoSecs = math_max(0, nowWall - (tonumber(rec.lastSeenWall) or nowWall))
+            tbl_insert(list, rec)
+        end
+    end
+    return list
+end
+
+function FP:FormatOnCallSeenAgo(secs)
+    local s = math_max(0, math_floor(tonumber(secs) or 0))
+    if s < 60 then return "<1m ago" end
+    if s < 3600 then return str_format("%dm ago", math_floor(s / 60)) end
+    if s < 86400 then return str_format("%dh ago", math_floor(s / 3600)) end
+    return str_format("%dd ago", math_floor(s / 86400))
+end
+
+function FP:ResolveInnFromText(innText)
+    if not Inns or type(innText) ~= "string" or innText == "" then return nil end
+    local q = str_lower(SanitizePipeField(innText, 80))
+    if q == "" then return nil end
+    local byID = Inns:GetInnByID(innText)
+    if byID then return byID end
+    local all = Inns:GetAllInns()
+    local fCode = self:GetPlayerFactionCode()
+    -- Pass 1: exact name or "Name (Zone)" match
+    for i = 1, #all do
+        local inn = all[i]
+        if Inns:IsInnValidForFaction(inn, fCode) then
+            local nLow = str_lower(inn.name or "")
+            local fullLow = str_lower(Inns:FormatInnLabel(inn) or "")
+            if q == nLow or q == fullLow or str_find(q, nLow, 1, true) then
+                return inn
+            end
+        end
+    end
+    -- Pass 2: alias or zone substring match
+    for i = 1, #all do
+        local inn = all[i]
+        if Inns:IsInnValidForFaction(inn, fCode) then
+            if inn.searchBlob and str_find(inn.searchBlob, q, 1, true) then
+                return inn
+            end
+            local zLow = str_lower(inn.zone or "")
+            if zLow ~= "" and str_find(q, zLow, 1, true) then
+                return inn
+            end
+        end
+    end
+    return nil
+end
+
+function FP:PinLocation(innOrText)
+    local inn = (type(innOrText) == "table") and innOrText or self:ResolveInnFromText(tostring(innOrText or ""))
+    if not inn then
+        self:Print("Location note: head to |cff00aeff" .. tostring(innOrText or "requested Inn") .. "|r to host your Conscription Scroll port.")
+        return false
+    end
+    local label = Inns and Inns:FormatInnLabel(inn) or (inn.name or "Inn")
+    local mapID = tonumber(inn.mapID) or 0
+    local pinned = false
+    if mapID > 0 and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        local ok, pt = pcall(UiMapPoint.CreateFromCoordinates, mapID, 0.50, 0.50)
+        if ok and pt then
+            local okSet = pcall(C_Map.SetUserWaypoint, pt)
+            if okSet then
+                pinned = true
+                if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                    pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+                end
+            end
+        end
+    end
+    if (not pinned) and type(_G.TomTom) == "table" and type(_G.TomTom.AddWaypoint) == "function" and mapID > 0 then
+        local okT = pcall(_G.TomTom.AddWaypoint, _G.TomTom, mapID, 0.50, 0.50, { title = "ForeverPort: " .. label })
+        if okT then pinned = true end
+    end
+    if pinned then
+        self:Print("Pinned |cff00aeff" .. label .. "|r (" .. tostring(inn.continent or "Azeroth") .. ") on your world map!")
+    else
+        self:Print("Destination: |cff00aeff" .. label .. "|r -- |cfff5a623" .. tostring(inn.continent or "Azeroth") .. "|r (Open your map to route there).")
+    end
+    return true
+end
+
+function FP:GetOnCallWhisperCooldownRemaining(entry)
+    if type(entry) ~= "table" then return 0 end
+    local key = str_lower(tostring(entry.key or entry.baseName or entry.name or ""))
+    if key == "" then return 0 end
+    local last = self.onCallWhisperCooldowns[key]
+    if not last then return 0 end
+    local rem = math_floor((last + self.ONCALL_WHISPER_COOLDOWN) - GetTime() + 0.5)
+    return rem > 0 and rem or 0
+end
+
+-- Strictly hardware-click triggered! Never called from timers or background events.
+function FP:SendOnCallWhisper(entry, targetInnObjOrText, offeredCopper)
+    if type(entry) ~= "table" then return false end
+    local wireTarget = self:NormalizeName(entry.wireName or entry.fullName or entry.name)
+    if wireTarget == "" then return false end
+    if entry.isSelf or self:IsSelfMatch(wireTarget, entry.guidTag, false) then
+        self:Print("You can't send an On-Call request to yourself!")
+        return false
+    end
+    if self:IsPrivatelyIgnored(wireTarget) or self:IsPrivatelyIgnored(entry.baseName) then
+        self:Print("|cffff6b6b" .. tostring(self:GetDisplayName(entry)) .. "|r is on your local Private Ignore list.")
+        return false
+    end
+    local cdRem = self:GetOnCallWhisperCooldownRemaining(entry)
+    if cdRem > 0 then
+        self:Print(str_format("Anti-spam cooldown: wait |cfff5a623%ds|r before messaging %s again.", cdRem, self:GetDisplayName(entry)))
+        return false
+    end
+    local innLabel
+    if type(targetInnObjOrText) == "table" then
+        innLabel = (Inns and Inns:FormatInnLabel(targetInnObjOrText)) or (tostring(targetInnObjOrText.name or "Inn") .. " (" .. tostring(targetInnObjOrText.zone or "") .. ")")
+    else
+        local cleanT = SanitizePipeField(tostring(targetInnObjOrText or ""), 56)
+        innLabel = (cleanT ~= "") and cleanT or "an Official Inn"
+    end
+    local copper = tonumber(offeredCopper)
+    if copper == nil then copper = tonumber(entry.feeCopper) or 0 end
+    local feeStr = (copper > 0) and self:FormatFeePlain("FIXED", copper) or "Free / Tips"
+    local msg = str_format(
+        "%s Could you head to %s for a Conscription Scroll port? Offered: %s.",
+        self.ONCALL_WHISPER_PREFIX,
+        innLabel,
+        feeStr
+    )
+    if SendChatMessage then
+        pcall(SendChatMessage, msg, "WHISPER", nil, wireTarget)
+    end
+    local cdKey = str_lower(tostring(entry.key or entry.baseName or wireTarget))
+    self.onCallWhisperCooldowns[cdKey] = GetTime()
+    self:Print(str_format("Sent On-Call request to |cff00aeff%s|r for |cfff5a623%s|r (%s).", self:GetDisplayName(entry), innLabel, feeStr))
+    self:NotifyUI("ONCALL_UPDATED")
+    return true
+end
+
+function FP:HandleIncomingChatWhisper(rawMsg, rawSender)
+    if self:GetSettings().onCallOptIn ~= true then return end
+    if IsSecretVal(rawMsg) or IsSecretVal(rawSender) then return end
+    if type(rawMsg) ~= "string" or type(rawSender) ~= "string" then return end
+    if not str_find(rawMsg, self.ONCALL_WHISPER_PREFIX, 1, true) then return end
+
+    local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(rawSender)
+    if wireN == "" or self:IsSelfMatch(wireN, nil, false) then return end
+    if self:IsPrivatelyIgnored(wireN) or self:IsPrivatelyIgnored(baseN) then return end
+
+    local targetInnText = str_match(rawMsg, "head to (.-) for a Conscription Scroll port") or "Official Inn"
+    local offeredText = str_match(rawMsg, "Offered:%s*(.-)%.?$") or "Free / Tips"
+    local innObj = self:ResolveInnFromText(targetInnText)
+    local req = {
+        senderWire = wireN,
+        senderBase = baseN,
+        senderDisplay = self:GetDisplayName({ name = wireN, baseName = baseN, secondName = secN, fullName = fullN, allowSecondName = false }),
+        targetInnText = SanitizePipeField(targetInnText, 64),
+        offeredText = SanitizePipeField(offeredText, 32),
+        innObj = innObj,
+        receivedAt = GetTime(),
+    }
+    self.lastOnCallRequest = req
+    if self:GetSettings().soundAlerts ~= false and PlaySound then
+        pcall(PlaySound, 8959)
+    end
+    self:NotifyUI("ONCALL_REQUEST_RECEIVED", req)
+end
+
+-- Strictly hardware-click triggered from ForeverPortOnCallToast!
+function FP:ReplyOnCallRequest(req, replyType)
+    if type(req) ~= "table" or not req.senderWire or req.senderWire == "" then return false end
+    local target = req.targetInnText or "the Inn"
+    if replyType == "OMW" then
+        if SendChatMessage then
+            pcall(SendChatMessage, str_format("[ForeverPort] On my way to %s now! I'll start hosting as soon as I arrive.", target), "WHISPER", nil, req.senderWire)
+        end
+        self:Print(str_format("Replied |cff4cff88On My Way!|r to |cfff5a623%s|r for |cff00aeff%s|r.", tostring(req.senderDisplay or req.senderWire), target))
+    elseif replyType == "DECLINE" then
+        if SendChatMessage then
+            pcall(SendChatMessage, str_format("[ForeverPort] Sorry, I'm tied up right now and can't head to %s.", target), "WHISPER", nil, req.senderWire)
+        end
+        self:Print(str_format("Politely declined On-Call request from |cfff5a623%s|r.", tostring(req.senderDisplay or req.senderWire)))
+    end
+    return true
 end
 
 -- ============================================================================
@@ -3157,8 +3721,10 @@ evtFrame:RegisterEvent("ZONE_CHANGED")
 evtFrame:RegisterEvent("ZONE_CHANGED_INDOORS")
 evtFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 evtFrame:RegisterEvent("CHAT_MSG_ADDON")
+evtFrame:RegisterEvent("CHAT_MSG_WHISPER")
 evtFrame:RegisterEvent("PARTY_INVITE_REQUEST")
 evtFrame:RegisterEvent("BAG_UPDATE_DELAYED")
+evtFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 evtFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 evtFrame:RegisterEvent("TRADE_SHOW")
 evtFrame:RegisterEvent("TRADE_MONEY_CHANGED")
@@ -3236,9 +3802,15 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         end
         FP:RefreshScrollInfo()
         FP:UpdateCurrentInn(true)
+        FP:PruneOnCallDB()
+        FP:SyncOnCallTicker()
         if C_Timer and C_Timer.After then
             C_Timer.After(3.0, function()
                 FP:EnsureHiddenChannel()
+                FP:RequestOnCallSync(true)
+                if FP:GetSettings().onCallOptIn == true then
+                    FP:BroadcastOnCallState(true)
+                end
             end)
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -3266,6 +3838,8 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         CheckTravelerArrival()
     elseif event == "CHAT_MSG_ADDON" then
         FP:HandleAddonMessage(arg1, arg2, arg3, arg4)
+    elseif event == "CHAT_MSG_WHISPER" then
+        FP:HandleIncomingChatWhisper(arg1, arg2)
     elseif event == "PARTY_INVITE_REQUEST" then
         FP:HandlePartyInviteRequest(arg1)
     elseif event == "BAG_UPDATE_DELAYED" then
@@ -3280,11 +3854,18 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         end
         FP.lastBagCheckAt = now
         FP:RefreshScrollInfo()
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        if FP:GetSettings().onCallOptIn == true then
+            FP:BuildSelfOnCallRecord()
+        end
     elseif event == "PLAYER_REGEN_ENABLED" then
         if FP.bagCheckPending then
             FP.bagCheckPending = false
             FP.lastBagCheckAt = GetTime()
             FP:RefreshScrollInfo()
+        end
+        if FP:GetSettings().onCallOptIn == true then
+            FP:BuildSelfOnCallRecord()
         end
         FP:NotifyUI("COMBAT_ENDED")
     elseif event == "TRADE_SHOW" then
@@ -3311,6 +3892,10 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     elseif event == "PLAYER_DEAD" then
         FP:NotifyUI("PLAYER_DEAD")
     elseif event == "PLAYER_LOGOUT" then
+        if FP.onCallTicker and FP.onCallTicker.Cancel then
+            FP.onCallTicker:Cancel()
+            FP.onCallTicker = nil
+        end
         if FP.hostingActive then
             FP:StopHosting(true)
         end

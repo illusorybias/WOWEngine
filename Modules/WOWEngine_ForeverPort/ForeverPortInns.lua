@@ -19,7 +19,7 @@ local str_lower, str_find, str_gsub, str_match, str_format, str_sub = string.low
 local tbl_insert = table.insert
 
 local Inns = {}
-Inns.VERSION = "1.0.4.03"
+Inns.VERSION = "1.1.0"
 
 -- Interface 16001 (12.0 engine) secret-value safe wrappers
 local function IsSecretVal(v)
@@ -205,6 +205,18 @@ end
 
 function Inns:GetAllInns()
     return ALL_LIST
+end
+
+function Inns:GetFactionInns(factionCode)
+    local fCode = factionCode or self:GetPlayerFactionCode()
+    local res = {}
+    for i = 1, #ALL_LIST do
+        local inn = ALL_LIST[i]
+        if self:IsInnValidForFaction(inn, fCode) then
+            tbl_insert(res, inn)
+        end
+    end
+    return res
 end
 
 function Inns:GetStaticCount()

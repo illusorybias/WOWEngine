@@ -425,6 +425,14 @@ function WG:EnsureFrame()
         end
     end)
 
+    local guideBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    guideBtn:SetSize(80, 22)
+    guideBtn:SetPoint("RIGHT", wizBtn, "LEFT", -6, 0)
+    FitGanttBtn(guideBtn, "|cfff5a623? Guide|r")
+    guideBtn:SetScript("OnClick", function()
+        WG:ShowGuide(1, true)
+    end)
+
     -- Column Header Bar (y = -88, height 34)
     local colBar = CreateFrame("Frame", nil, f, template)
     colBar:SetPoint("TOPLEFT", 14, HEADER_Y)
@@ -836,6 +844,303 @@ function WG:Toggle()
         f:Hide()
     else
         WG:Open()
+    end
+end
+
+-- ============================================================================
+-- FU-107: Simple 4-Step Interactive ForeverWaves Walkthrough (HIGH Strata)
+-- ============================================================================
+
+local GUIDE_STEPS = {
+    {
+        title = "Pick Your Roster Goal (3-Step Plan Wizard)",
+        heading = "|cfff5a6231. Pick Your Roster Goal in 10 Seconds|r",
+        body = "ForeverWaves plans your multi-alt WoW: Forever roster automatically:\n\n"
+            .. "|cff00aeff- 5 Built-In Presets:|r Start with IllusoryBias 18 Full Completionist, Fast 4-Char Fuel Core, 8-Char Profession Core, 9-Char All Classes, or Custom.\n"
+            .. "|cff4cff88- 4 Simple Toggles:|r Check All 9 Classes, All 4 Faction Races, Every Spec (No Respec), or Every Profession & all 7 Crafting Sub-Specs.\n\n"
+            .. "Open the wizard anytime with |cfff5a623/waveplan|r or the |cff00aeffPlan Wizard|r button.",
+    },
+    {
+        title = "Groups x Waves x Phases Dashboard",
+        heading = "|cff4cff882. Groups of 4 Across 5 Waves & 19 Phases|r",
+        body = "Your alts are organized into supply-chain Groups of 4 (G1 Fuel -> G5 Sanctum):\n\n"
+            .. "|cff00aeff- Auto-Detected Progress:|r Character levels, rested XP, professions, sub-specs, and Mage Comprehension update live as you play.\n"
+            .. "|cfff5a623- Click Any Phase Pill:|r Toggle manual overrides on any milestone, or click a Group header to fold/expand cleanly.\n\n"
+            .. "Toggle the Dashboard anytime with |cfff5a623/waves|r or |cfff5a623/fw|r.",
+    },
+    {
+        title = "Native In-Game Gantt Chart & Leapfrog Mode",
+        heading = "|cff00aeff3. Visual Gantt Timeline & Rested Rotation|r",
+        body = "Open |cfff5a623/gantt|r to view your whole roster timeline at a glance:\n\n"
+            .. "|cff4cff88- Color-Coded Bars:|r Emerald = Done, Gold = Current Active Target, Blue = Rested Ready / In Progress, Slate = Queued.\n"
+            .. "|cfff5a623- Leapfrog vs Vertical:|r Switch between horizontal rested-XP rotation across groups or vertical sprint pushing in 1 click.\n\n"
+            .. "Hover any bar for missing requirements or click a bar to jump straight to that Group!",
+    },
+    {
+        title = "Auto-Targeting HUD & Quick Commands",
+        heading = "|cfff5a6234. Auto-Targeting HUD & Ready to Level!|r",
+        body = "Your compact Questie-docked HUD always highlights the lowest incomplete |cff00aeffGroup -> Wave -> Phase|r (click |cff4cff88Auto|r / |cfff5a623Pin|r to lock your current alt's group).\n\n"
+            .. "|cfff5a623Core Slash Commands:|r\n"
+            .. "|cff00aeff/waves|r or |cff00aeff/fw|r (Dashboard)  |  |cff00aeff/gantt|r (Gantt Chart)\n"
+            .. "|cff00aeff/waveplan|r (Plan Wizard)  |  |cff00aeff/fw hud|r  |  |cff00aeff/fw theme|r  |  |cff00aeff/fw guide|r",
+    },
+}
+
+local function GetGuideSeenDB()
+    if NS.WavePlanner and type(NS.WavePlanner.GetPlanDB) == "function" then
+        return NS.WavePlanner:GetPlanDB()
+    end
+    if type(NS.EnsureDB) == "function" then
+        return NS:EnsureDB()
+    end
+    return nil
+end
+
+local function CloseWavesGuide(f, saveCheck)
+    if not f then return end
+    if saveCheck and f.cbDontShow and f.cbDontShow:GetChecked() == true then
+        local db = GetGuideSeenDB()
+        if type(db) == "table" then db.waveGuideSeen = true end
+    end
+    f:Hide()
+end
+
+function WG:EnsureGuideFrame()
+    if WG.guideFrame then return WG.guideFrame end
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+    local f = CreateFrame("Frame", "ForeverWavesGuideFrame", UIParent, template)
+    f:SetSize(520, 368)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 22)
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfF) selfF:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfF) selfF:StopMovingOrSizing() end)
+
+    if f.SetBackdrop then
+        pcall(function()
+            f:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            f:SetBackdropColor(0.04, 0.09, 0.19, 0.98)
+            f:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+        end)
+    end
+
+    if UISpecialFrames then
+        local exists = false
+        for _, n in ipairs(UISpecialFrames) do
+            if n == "ForeverWavesGuideFrame" then exists = true; break end
+        end
+        if not exists then table.insert(UISpecialFrames, "ForeverWavesGuideFrame") end
+    end
+
+    local headerBg = f:CreateTexture(nil, "ARTWORK")
+    headerBg:SetPoint("TOPLEFT", 4, -4)
+    headerBg:SetPoint("TOPRIGHT", -4, -4)
+    headerBg:SetHeight(44)
+    if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 14, -10)
+    title:SetWidth(452)
+    title:SetJustifyH("LEFT")
+    title:SetText("|cfff5a623ForeverWaves|r |cff88ccffQuick-Start Guide|r")
+
+    local stepSub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    stepSub:SetPoint("TOPLEFT", 14, -30)
+    stepSub:SetWidth(452)
+    stepSub:SetJustifyH("LEFT")
+    f.stepSub = stepSub
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(26, 26)
+    closeBtn:SetPoint("TOPRIGHT", -4, -4)
+    closeBtn:SetScript("OnClick", function() CloseWavesGuide(f, true) end)
+
+    -- 4 Progress Pips across 14..506 (4 x 116px, 10px gaps)
+    f.pips = {}
+    for i = 1, 4 do
+        local pip = f:CreateTexture(nil, "ARTWORK")
+        pip:SetSize(116, 6)
+        pip:SetPoint("TOPLEFT", 14 + (i - 1) * 126, -54)
+        if pip.SetColorTexture then pip:SetColorTexture(0.18, 0.32, 0.48, 0.65) end
+        f.pips[i] = pip
+    end
+
+    -- Content Panel (492 x 220 at y = -68..-288)
+    local panel = CreateFrame("Frame", nil, f, template)
+    panel:SetPoint("TOPLEFT", 14, -68)
+    panel:SetPoint("BOTTOMRIGHT", -14, 80)
+    if panel.SetBackdrop then
+        pcall(function()
+            panel:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 10,
+                insets = { left = 2, right = 2, top = 2, bottom = 2 },
+            })
+            panel:SetBackdropColor(0.06, 0.14, 0.26, 0.88)
+            panel:SetBackdropBorderColor(0.18, 0.44, 0.68, 0.90)
+        end)
+    end
+    f.panel = panel
+
+    local heading = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    heading:SetPoint("TOPLEFT", 14, -12)
+    heading:SetWidth(464)
+    heading:SetJustifyH("LEFT")
+    f.heading = heading
+
+    local body = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    body:SetPoint("TOPLEFT", 14, -40)
+    body:SetWidth(464)
+    body:SetHeight(136)
+    body:SetJustifyH("LEFT")
+    body:SetJustifyV("TOP")
+    f.body = body
+
+    -- Step 4 Quick Action Buttons (y = -184, h = 24 inside 220px panel!)
+    local btnWiz = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    btnWiz:SetSize(156, 24)
+    btnWiz:SetPoint("TOPLEFT", 14, -184)
+    FitGanttBtn(btnWiz, "|cff4cff88Open Plan Wizard|r")
+    btnWiz:SetScript("OnClick", function()
+        CloseWavesGuide(f, true)
+        if NS.WavePlanner and NS.WavePlanner.OpenPlanWizard then
+            NS.WavePlanner:OpenPlanWizard()
+        end
+    end)
+    f.btnWiz = btnWiz
+
+    local btnGantt = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    btnGantt:SetSize(156, 24)
+    btnGantt:SetPoint("TOPLEFT", 180, -184)
+    FitGanttBtn(btnGantt, "|cff00aeffOpen Gantt Chart|r")
+    btnGantt:SetScript("OnClick", function()
+        CloseWavesGuide(f, true)
+        WG:Open()
+    end)
+    f.btnGantt = btnGantt
+
+    -- Footer Row A: Don't show automatically + Step Counter
+    local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    cb:SetSize(24, 24)
+    cb:SetPoint("TOPLEFT", 12, -296)
+    local cbTxt = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cbTxt:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+    cbTxt:SetText("Don't show automatically again")
+    cb:SetScript("OnClick", function(selfCb)
+        local db = GetGuideSeenDB()
+        if type(db) == "table" then db.waveGuideSeen = (selfCb:GetChecked() == true) end
+    end)
+    f.cbDontShow = cb
+
+    local counter = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    counter:SetPoint("TOPRIGHT", -16, -301)
+    counter:SetWidth(96)
+    counter:SetJustifyH("RIGHT")
+    f.counter = counter
+
+    -- Footer Row B: Skip | < Back | Next > / Finish
+    local skipBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    skipBtn:SetSize(80, 24)
+    skipBtn:SetPoint("TOPLEFT", 14, -330)
+    FitGanttBtn(skipBtn, "Skip")
+    skipBtn:SetScript("OnClick", function() CloseWavesGuide(f, true) end)
+
+    local backBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    backBtn:SetSize(92, 24)
+    backBtn:SetPoint("TOPLEFT", 308, -330)
+    FitGanttBtn(backBtn, "< Back")
+    backBtn:SetScript("OnClick", function()
+        local cur = tonumber(f._step) or 1
+        if cur > 1 then
+            f._step = cur - 1
+            WG:RefreshGuideStep()
+        end
+    end)
+    f.backBtn = backBtn
+
+    local nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    nextBtn:SetSize(96, 24)
+    nextBtn:SetPoint("TOPLEFT", 410, -330)
+    FitGanttBtn(nextBtn, "Next >")
+    nextBtn:SetScript("OnClick", function()
+        local cur = tonumber(f._step) or 1
+        if cur < #GUIDE_STEPS then
+            f._step = cur + 1
+            WG:RefreshGuideStep()
+        else
+            CloseWavesGuide(f, true)
+        end
+    end)
+    f.nextBtn = nextBtn
+
+    if NS.Theme and NS.Theme.RegisterFrame then
+        NS.Theme:RegisterFrame(f, { kind = "window", closeBtn = closeBtn, titleFS = title, headerBg = headerBg })
+    end
+
+    f._step = 1
+    f:Hide()
+    WG.guideFrame = f
+    return f
+end
+
+function WG:RefreshGuideStep()
+    local f = WG.guideFrame
+    if not f then return end
+    local step = math.max(1, math.min(#GUIDE_STEPS, tonumber(f._step) or 1))
+    f._step = step
+    local info = GUIDE_STEPS[step]
+    f.stepSub:SetText(string.format("Step %d of %d -- %s", step, #GUIDE_STEPS, tostring(info.title)))
+    f.counter:SetText(string.format("|cfff5a623Step %d of %d|r", step, #GUIDE_STEPS))
+    f.heading:SetText(info.heading)
+    f.body:SetText(info.body)
+    for i = 1, #GUIDE_STEPS do
+        if f.pips[i] and f.pips[i].SetColorTexture then
+            if i <= step then
+                f.pips[i]:SetColorTexture(0.96, 0.65, 0.14, 0.95)
+            else
+                f.pips[i]:SetColorTexture(0.18, 0.32, 0.48, 0.55)
+            end
+        end
+    end
+    f.btnWiz:SetShown(step == #GUIDE_STEPS)
+    f.btnGantt:SetShown(step == #GUIDE_STEPS)
+    f.backBtn:SetEnabled(step > 1)
+    FitGanttBtn(f.nextBtn, (step < #GUIDE_STEPS) and "Next >" or "Finish")
+end
+
+function WG:ShowGuide(stepNum, isManual)
+    if (not isManual) and InCombatLockdown and InCombatLockdown() then return end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
+    local f = WG:EnsureGuideFrame()
+    f._step = math.max(1, math.min(#GUIDE_STEPS, tonumber(stepNum) or 1))
+    f.cbDontShow:SetChecked(true)
+    WG:RefreshGuideStep()
+    f:Show()
+    if f.Raise then pcall(function() f:Raise() end) end
+end
+
+function WG:MaybeShowFirstOpenGuide()
+    if NS.attachedToWOWEngine or addonName == "WOWEngine" or addonName == "WOWEngine_Waves" then return end
+    if WG._guideAutoShownThisSession then return end
+    local db = GetGuideSeenDB()
+    if type(db) == "table" and db.waveGuideSeen == true then return end
+    WG._guideAutoShownThisSession = true
+    WG:ShowGuide(1, false)
+end
+
+if type(NS) == "table" and not NS.ShowGuide then
+    function NS:ShowGuide(stepNum)
+        WG:ShowGuide(stepNum or 1, true)
     end
 end
 

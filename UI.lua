@@ -253,7 +253,20 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             elseif NS.StatCapsUI and NS.StatCapsUI.Toggle then
                 NS.StatCapsUI:Toggle()
             end
-        elseif cmd == "guide" or cmd == "ref" or cmd == "reference" then
+        elseif cmd == "tutorial" or cmd == "walkthrough" then
+            if NS.ShowGuide then NS:ShowGuide(1) end
+        elseif cmd == "guide" then
+            local sub = string.lower(C.Trim(rest or ""))
+            if sub == "ref" or sub == "reference" or sub == "spec" or sub == "class" then
+                if NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
+                    pcall(function() NS.GuideReferenceUI:Toggle() end)
+                end
+            elseif NS.ShowGuide then
+                NS:ShowGuide(1)
+            elseif NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
+                pcall(function() NS.GuideReferenceUI:Toggle() end)
+            end
+        elseif cmd == "ref" or cmd == "reference" then
             if NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
                 pcall(function() NS.GuideReferenceUI:Toggle() end)
             else
@@ -1772,12 +1785,20 @@ function NS:OpenMatricesHub()
             end
         end
 
+        local hubGuideBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        hubGuideBtn:SetSize(76, 24)
+        hubGuideBtn:SetPoint("RIGHT", hubThemeBtn or closeFoot, "LEFT", -6, 0)
+        FitHubBtnText(hubGuideBtn, "|cfff5a623? Guide|r")
+        hubGuideBtn:SetScript("OnClick", function()
+            if NS.ShowGuide then NS:ShowGuide(1) end
+        end)
+
         local footNote = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         footNote:SetPoint("BOTTOMLEFT", 16, 17)
-        footNote:SetPoint("RIGHT", hubThemeBtn or closeFoot, "LEFT", -8, 0)
+        footNote:SetPoint("RIGHT", hubGuideBtn, "LEFT", -8, 0)
         footNote:SetJustifyH("LEFT")
         if footNote.SetWordWrap then footNote:SetWordWrap(false) end
-        footNote:SetText("Visual guidance • 100% TOS Compliant")
+        footNote:SetText("Visual guidance -- 100% TOS Safe")
 
         f.cardPool = {}
         f.hubSubPanels = {}
@@ -2067,6 +2088,9 @@ function NS:OpenMatricesHub()
     end
     f:Show()
     f:Raise()
+    if NS.MaybeShowFirstOpenGuide then
+        NS:MaybeShowFirstOpenGuide()
+    end
 end
 
 function NS:ToggleMatricesHub()
@@ -2145,6 +2169,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                     header = "Core Suite",
                     items = {
                         { label = "Matrices Hub",     fn = function() if NS.ToggleMatricesHub then NS:ToggleMatricesHub() end end },
+                        { label = "Tutorial Hub (? Guide)", fn = function() if NS.ShowGuide then NS:ShowGuide(1) end end },
                         { label = "Setup Wizard",     fn = function() SafeOpenOnboarding("show", 1) end },
                         { label = "AddOn Options",    fn = function() if NS.SettingsPanel and NS.SettingsPanel.Open then NS.SettingsPanel:Open() end end },
                         { label = "Switch UI Theme",  fn = function() if NS.Theme and NS.Theme.Toggle then NS.Theme:Toggle(true) end end },
@@ -2176,7 +2201,14 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                     items = {
                         { label = "Mage Inn & Portal Network", fn = function()
                             local api = NS.ForeverPort or _G.ForeverPort
-                            if api and api.ToggleMainUI then api:ToggleMainUI() end
+                            if api and api.ToggleMainUI then api:ToggleMainUI("network") end
+                        end },
+                        { label = "On-Call Inn Runners", fn = function()
+                            local api = NS.ForeverPort or _G.ForeverPort
+                            if api then
+                                if api.RequestOnCallSync then api:RequestOnCallSync(false) end
+                                if api.ToggleMainUI then api:ToggleMainUI("oncall") end
+                            end
                         end },
                         { label = "ForeverPort Top-100 Stats", fn = function()
                             local api = NS.ForeverPort or _G.ForeverPort
@@ -2602,4 +2634,322 @@ function NS:OpenCompanionDependenciesWindow()
 
     f:Show()
     f:Raise()
+end
+
+-- ============================================================================
+-- FU-107: Unified 5-Step WOWEngine Core Tutorial Hub (HIGH Strata, Dual Theme)
+-- Step 5 includes 1-click launchers into Snuggies, ForeverWaves, ForeverPort &
+-- ForeverBarker standalone/embedded guides!
+-- ============================================================================
+
+local CORE_GUIDE_STEPS = {
+    {
+        title = "Welcome, Quick Menu & Dual Themes",
+        heading = "|cff00aeff1. Welcome to WOWEngine (WoW: Forever 1.60.1)|r",
+        body = "WOWEngine is your all-in-one modular WoW: Forever companion suite:\n\n"
+            .. "|cfff5a623- Minimap Quick Menu:|r Right-click the round WOWEngine minimap emblem anytime to jump cleanly to Matrices Hub, Mail, Wave Planner, Snuggies, ForeverPort & ForeverBarker.\n"
+            .. "|cff4cff88- Dual Live Themes:|r Switch instantly between IllusoryBias Navy & Gold and Standard WoW (/he theme) with zero /reload required.\n\n"
+            .. "Re-open this Tutorial Hub anytime with |cfff5a623/he guide|r, |cfff5a623/we guide|r, or |cfff5a623/he tutorial|r!",
+    },
+    {
+        title = "Smart Auto-Mail & 48-Slot Bank / Bag Matrix",
+        heading = "|cff4cff882. Smart Auto-Mail & Bag Upgrade Priority Matrix|r",
+        body = "Keep all 18 alts supplied with zero spreadsheets:\n\n"
+            .. "|cff00aeff- 1-Click Mailbox Staging:|r Open any mailbox to stage mats, Cooking/Fishing/First Aid items, Lockboxes (highest Lockpick Rogue or Bank Alt), and BoE Bag upgrades automatically.\n"
+            .. "|cfff5a623- 48-Slot Bank Vault & Bags Matrix:|r Tracks inventory + purchased Bank slots (B1-B8) and routes standard, reagent, profession, and quiver upgrades to the highest-level alt who needs them!",
+    },
+    {
+        title = "Live Recipe Alerts, Completionist Matrix & Camps",
+        heading = "|cfff5a6233. Live Vendor/Trainer Alerts, Master Matrix & Camps|r",
+        body = "Never walk past an unlearned WoW: Forever recipe again:\n\n"
+            .. "|cff4cff88- Proximity Vendor & Trainer Alerts:|r Pops live notifications when near an unlearned recipe vendor (with red/green rep & skill checks!) or trainable skill, plus event/holiday tags.\n"
+            .. "|cff00aeff- Master Completionist & Camp Blueprints:|r Open Matrices Hub (/he matrices) to audit all 12 professions across your roster or browse all 41 verified Forever Camp Features (/he camp)!",
+    },
+    {
+        title = "Live 1.60.1 Stat Caps, PvE/PvP BiS & Talent Trees",
+        heading = "|cff00aeff4. Live 1.60.1 Stat Caps, PvE/PvP BiS & Talents|r",
+        body = "Built exclusively for WoW: Forever 1.60.1 (all 9 classes, 50 builds verified):\n\n"
+            .. "|cfff5a623- Stat Caps & Full Bracket BiS (/he stats):|r Live hit/crit/spell-pen cap readouts, PvE & PvP BiS tables, and bracket progression.\n"
+            .. "|cff4cff88- 7x4 Talent Advisor & Spec Reference (/he ref):|r Highlights your exact next talent point with full 1.60.1 tree rules and class reference sheets.",
+    },
+    {
+        title = "Bundled Module Tutorials (1-Click Launchers!)",
+        heading = "|cfff5a6235. Launch Any Module Tutorial in 1 Click|r",
+        body = "WOWEngine bundles 4 modular companion addons (each also available standalone on CurseForge with zero conflicts). Click any button below to open its interactive walkthrough:",
+    },
+}
+
+local function CloseCoreGuide(f, saveCheck)
+    if not f then return end
+    if saveCheck and f.cbDontShow and f.cbDontShow:GetChecked() == true then
+        NS:EnsureDB()
+        WOWEngineDB.coreGuideSeen = true
+    end
+    f:Hide()
+end
+
+local function OpenModuleGuide(modKey, globalKey, nsKey, fallbackSlash)
+    local api = (type(_G[globalKey]) == "table" and _G[globalKey])
+        or (NS and type(NS[nsKey]) == "table" and NS[nsKey])
+        or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules[modKey]) == "table" and _G.WOWEngineModules[modKey].api)
+    if type(api) == "table" and type(api.ShowGuide) == "function" then
+        pcall(api.ShowGuide, api, 1, true)
+        return true
+    end
+    if modKey == "ForeverWaves" and NS.WaveGantt and type(NS.WaveGantt.ShowGuide) == "function" then
+        pcall(NS.WaveGantt.ShowGuide, NS.WaveGantt, 1, true)
+        return true
+    end
+    NS:Print("|cffff9900" .. tostring(modKey) .. " module is currently disabled.|r Enable it in AddOns or run |cffffd100" .. tostring(fallbackSlash) .. "|r.")
+    return false
+end
+
+function NS:EnsureCoreGuideFrame()
+    if NS.coreGuideFrame then return NS.coreGuideFrame end
+    local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+    local f = CreateFrame("Frame", "WOWEngineGuideFrame", UIParent, template)
+    f:SetSize(560, 398)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfF) selfF:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfF) selfF:StopMovingOrSizing() end)
+
+    if f.SetBackdrop then
+        pcall(function()
+            f:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            f:SetBackdropColor(0.04, 0.09, 0.19, 0.98)
+            f:SetBackdropBorderColor(0.95, 0.78, 0.18, 1.0)
+        end)
+    end
+    if UISpecialFrames then
+        table.insert(UISpecialFrames, "WOWEngineGuideFrame")
+    end
+
+    local headerBg = f:CreateTexture(nil, "ARTWORK")
+    headerBg:SetPoint("TOPLEFT", 4, -4)
+    headerBg:SetPoint("TOPRIGHT", -4, -4)
+    headerBg:SetHeight(46)
+    if headerBg.SetColorTexture then headerBg:SetColorTexture(0.06, 0.16, 0.34, 0.96) end
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -10)
+    title:SetWidth(490)
+    title:SetJustifyH("LEFT")
+    title:SetText("|cff00aeffWOWEngine|r |cfff5a623Core Tutorial Hub|r |cff8aa2bc(v" .. tostring(NS.Version or "1.62.0") .. ")|r")
+
+    local stepSub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    stepSub:SetPoint("TOPLEFT", 16, -31)
+    stepSub:SetWidth(490)
+    stepSub:SetJustifyH("LEFT")
+    f.stepSub = stepSub
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(26, 26)
+    closeBtn:SetPoint("TOPRIGHT", -4, -4)
+    closeBtn:SetScript("OnClick", function() CloseCoreGuide(f, true) end)
+
+    -- 5 Progress Pips across 14..546 (5 x 100px, 8px gaps)
+    f.pips = {}
+    for i = 1, 5 do
+        local pip = f:CreateTexture(nil, "ARTWORK")
+        pip:SetSize(100, 6)
+        pip:SetPoint("TOPLEFT", 14 + (i - 1) * 108, -56)
+        if pip.SetColorTexture then pip:SetColorTexture(0.18, 0.32, 0.48, 0.65) end
+        f.pips[i] = pip
+    end
+
+    -- Content Panel (532 x 244 at y = -70..-314)
+    local panel = CreateFrame("Frame", nil, f, template)
+    panel:SetPoint("TOPLEFT", 14, -70)
+    panel:SetPoint("BOTTOMRIGHT", -14, 84)
+    if panel.SetBackdrop then
+        pcall(function()
+            panel:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 10,
+                insets = { left = 2, right = 2, top = 2, bottom = 2 },
+            })
+            panel:SetBackdropColor(0.06, 0.14, 0.26, 0.88)
+            panel:SetBackdropBorderColor(0.18, 0.44, 0.68, 0.90)
+        end)
+    end
+    f.panel = panel
+
+    local heading = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    heading:SetPoint("TOPLEFT", 14, -12)
+    heading:SetWidth(504)
+    heading:SetJustifyH("LEFT")
+    f.heading = heading
+
+    local body = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    body:SetPoint("TOPLEFT", 14, -40)
+    body:SetWidth(504)
+    body:SetHeight(152)
+    body:SetJustifyH("LEFT")
+    body:SetJustifyV("TOP")
+    f.body = body
+
+    -- Step 4 Spec Guide Launcher (y = -202, h = 26)
+    local btnSpecRef = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    btnSpecRef:SetSize(200, 26)
+    btnSpecRef:SetPoint("TOPLEFT", 14, -202)
+    btnSpecRef:SetText("|cff00aeffOpen Class Spec Reference|r")
+    btnSpecRef:SetScript("OnClick", function()
+        CloseCoreGuide(f, true)
+        if NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
+            pcall(function() NS.GuideReferenceUI:Toggle() end)
+        end
+    end)
+    f.btnSpecRef = btnSpecRef
+
+    local btnStatCaps = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    btnStatCaps:SetSize(180, 26)
+    btnStatCaps:SetPoint("TOPLEFT", 224, -202)
+    btnStatCaps:SetText("|cfff5a623Open Stat Caps & BiS|r")
+    btnStatCaps:SetScript("OnClick", function()
+        CloseCoreGuide(f, true)
+        if NS.StatCapsUI and NS.StatCapsUI.Toggle then
+            pcall(function() NS.StatCapsUI:Toggle() end)
+        end
+    end)
+    f.btnStatCaps = btnStatCaps
+
+    -- Step 5: 4 Bundled Module 1-Click Tutorial Launchers (2x2 clean grid, y = -116 & -152)
+    local modLaunchDefs = {
+        { x = 14,  y = -116, label = "|cfff5a623Snuggies Guide|r (Camp & Bag)",    fn = function() OpenModuleGuide("Snuggies", "Snuggies", "Snuggies", "/snuggies guide") end },
+        { x = 270, y = -116, label = "|cff00aeffForeverWaves Guide|r (Gantt)",     fn = function() OpenModuleGuide("ForeverWaves", "ForeverWaves", "WaveGantt", "/fw guide") end },
+        { x = 14,  y = -152, label = "|cff4cff88ForeverPort Guide|r (Inns/OnCall)",fn = function() OpenModuleGuide("ForeverPort", "ForeverPort", "ForeverPort", "/fp guide") end },
+        { x = 270, y = -152, label = "|cffc084fcForeverBarker Guide|r (Crafters)", fn = function() OpenModuleGuide("ForeverBarker", "ForeverBarker", "ForeverBarker", "/fb guide") end },
+    }
+    f.modBtns = {}
+    for i, md in ipairs(modLaunchDefs) do
+        local mb = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+        mb:SetSize(246, 28)
+        mb:SetPoint("TOPLEFT", md.x, md.y)
+        mb:SetText(md.label)
+        mb:SetScript("OnClick", md.fn)
+        f.modBtns[i] = mb
+    end
+
+    local modHint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    modHint:SetPoint("TOPLEFT", 14, -196)
+    modHint:SetWidth(504)
+    modHint:SetJustifyH("LEFT")
+    modHint:SetText("Tip: You can also launch each module's guide anytime via /snuggies guide, /fw guide, /fp guide, or /fb guide!")
+    f.modHint = modHint
+
+    -- Footer Row A: Don't show automatically + Step Counter
+    local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    cb:SetSize(24, 24)
+    cb:SetPoint("TOPLEFT", 12, -322)
+    local cbTxt = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cbTxt:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+    cbTxt:SetText("Don't show automatically again")
+    cb:SetScript("OnClick", function(selfCb)
+        NS:EnsureDB()
+        WOWEngineDB.coreGuideSeen = (selfCb:GetChecked() == true)
+    end)
+    f.cbDontShow = cb
+
+    local counter = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    counter:SetPoint("TOPRIGHT", -16, -327)
+    counter:SetWidth(96)
+    counter:SetJustifyH("RIGHT")
+    f.counter = counter
+
+    -- Footer Row B: Skip | < Back | Next > / Finish
+    local skipBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    skipBtn:SetSize(84, 24)
+    skipBtn:SetPoint("TOPLEFT", 14, -356)
+    skipBtn:SetText("Skip")
+    skipBtn:SetScript("OnClick", function() CloseCoreGuide(f, true) end)
+
+    local backBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    backBtn:SetSize(96, 24)
+    backBtn:SetPoint("TOPLEFT", 342, -356)
+    backBtn:SetText("< Back")
+    backBtn:SetScript("OnClick", function()
+        local cur = tonumber(f._step) or 1
+        if cur > 1 then f._step = cur - 1; NS:RefreshCoreGuideStep() end
+    end)
+    f.backBtn = backBtn
+
+    local nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    nextBtn:SetSize(100, 24)
+    nextBtn:SetPoint("TOPLEFT", 446, -356)
+    nextBtn:SetText("Next >")
+    nextBtn:SetScript("OnClick", function()
+        local cur = tonumber(f._step) or 1
+        if cur < #CORE_GUIDE_STEPS then f._step = cur + 1; NS:RefreshCoreGuideStep() else CloseCoreGuide(f, true) end
+    end)
+    f.nextBtn = nextBtn
+
+    if NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
+        NS.Theme:RegisterFrame(f, { kind = "window", closeBtn = closeBtn, titleFS = title, headerBg = headerBg })
+    end
+
+    f._step = 1
+    f:Hide()
+    NS.coreGuideFrame = f
+    return f
+end
+
+function NS:RefreshCoreGuideStep()
+    local f = NS.coreGuideFrame
+    if not f then return end
+    local step = math.max(1, math.min(#CORE_GUIDE_STEPS, tonumber(f._step) or 1))
+    f._step = step
+    local info = CORE_GUIDE_STEPS[step]
+    f.stepSub:SetText(string.format("Step %d of %d -- %s", step, #CORE_GUIDE_STEPS, tostring(info.title)))
+    f.counter:SetText(string.format("|cfff5a623Step %d of %d|r", step, #CORE_GUIDE_STEPS))
+    f.heading:SetText(info.heading)
+    f.body:SetText(info.body)
+    for i = 1, #CORE_GUIDE_STEPS do
+        if f.pips[i] and f.pips[i].SetColorTexture then
+            if i <= step then
+                f.pips[i]:SetColorTexture(0.96, 0.65, 0.14, 0.95)
+            else
+                f.pips[i]:SetColorTexture(0.18, 0.32, 0.48, 0.55)
+            end
+        end
+    end
+    f.btnSpecRef:SetShown(step == 4)
+    f.btnStatCaps:SetShown(step == 4)
+    for i = 1, #f.modBtns do
+        f.modBtns[i]:SetShown(step == 5)
+    end
+    f.modHint:SetShown(step == 5)
+    f.backBtn:SetEnabled(step > 1)
+    f.nextBtn:SetText((step < #CORE_GUIDE_STEPS) and "Next >" or "Finish")
+end
+
+function NS:ShowGuide(stepNum, isManual)
+    if (isManual == false) and InCombatLockdown and InCombatLockdown() then return end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
+    local f = NS:EnsureCoreGuideFrame()
+    f._step = math.max(1, math.min(#CORE_GUIDE_STEPS, tonumber(stepNum) or 1))
+    f.cbDontShow:SetChecked(true)
+    NS:RefreshCoreGuideStep()
+    f:Show()
+    if f.Raise then pcall(function() f:Raise() end) end
+end
+NS.ShowTutorial = NS.ShowGuide
+
+function NS:MaybeShowFirstOpenGuide()
+    if NS._coreGuideAutoShownThisSession then return end
+    NS:EnsureDB()
+    if WOWEngineDB.coreGuideSeen == true then return end
+    NS._coreGuideAutoShownThisSession = true
+    NS:ShowGuide(1, false)
 end

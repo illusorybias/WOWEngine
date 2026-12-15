@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.62.0 (2026-12-15 — Full Feature Release: ForeverPort On-Call Inn Runners DB & Unified Suite-Wide Interactive Tutorials — FU-106 & FU-107)
+
+- **Unified 5-Step Core Tutorial Hub (`WOWEngineGuideFrame` — `UI.lua` — `FU-107`):**
+  - Added a clean, draggable, dual-theme 5-step walkthrough (`HIGH` strata, `SetToplevel(true)`, `0` overlaps) accessible via **`? Guide`** in `WOWEngineMatricesHubFrame`, **`Tutorial Hub (? Guide)`** in the Quick Menu, and **`/he guide`** / **`/we guide`** / **`/he tutorial`** (with Spec Reference Sheets still 1-click away on Step 4 and directly via `/he ref` or `/he guide spec`!).
+  - **Step 5 — Bundled Module Tutorials (1-Click Launchers):** Direct 1-click buttons launching `Snuggies:ShowGuide()`, `ForeverWaves:ShowGuide()`, `ForeverPort:ShowGuide()`, and `ForeverBarker:ShowGuide()` — with smart zero-spam auto-open guards so bundled sub-modules never spam login popups!
+- **Mirrored `ForeverPort v1.1.0` Searchable Opt-In On-Call Inn Runners DB & 5-Step Guide (`Modules/WOWEngine_ForeverPort/` — `FU-106`):**
+  - Added strict opt-in (default `OFF`, capped `250` entries w/ LRU & 7-day pruning) **On-Call Inn Runners** directory (`On-Call Runners` tab, LFG embed quick button, Quick Menu shortcut, `/fp oncall`), instant search & 3 quick filters (`Online`, `Free/Tip`, `4+ Stars`), faction-filtered **Target Inn Picker**, `60s` anti-spam hardware-click **`Message`** whispers, draggable **`ForeverPortOnCallToast`** (`On My Way!` | `Pin Inn` | `Decline`), and upgraded 5-step guide (`FP:ShowGuide`).
+- **Mirrored All 4 Suite Module Tutorials (`21/21` 5-Repo SHA-256 Parity = `MATCH=True` — `FU-107`):**
+  - **`Snuggies v1.1.0`** (`Modules/WOWEngine_Snuggies/Snuggies.lua` `9CE777DA...`): Simple 4-step Cozy Sleeping Bag & Campfire tutorial (`Snuggies:ShowGuide`, `/snuggies guide`).
+  - **`ForeverWaves v1.1.0`** (`Modules/WOWEngine_Waves/WaveGanttUI.lua`): Simple 4-step Wave Planner & Gantt Chart tutorial (`ForeverWaves:ShowGuide`, `? Guide`, `/fw guide`).
+  - **`ForeverBarker v1.2.0`** (`Modules/WOWEngine_ForeverBarker/`): Simple 4-step Crafter Market & `/fb bags` Match My Bags tutorial (`ForeverBarker:ShowGuide`, `? Guide`, `/fb guide`).
+
 ## 1.61.21.01 (2026-12-15 — Hotfix: Mirrored ForeverPort v1.0.4.03 Thunder Bluff & Capital Flight-Path Auto-Resume — ERR-090)
 
 - **Hotfix `ERR-090` — Mirrored `ForeverPort v1.0.4.03` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `Modules/WOWEngine_ForeverPort/ForeverPortInns.lua`):**

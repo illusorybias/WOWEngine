@@ -38,7 +38,7 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.1.0.03"
+FB.VERSION = "1.2.0"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
@@ -349,6 +349,7 @@ function FB:GetDB()
     if s.showBarkerBeacon == nil then s.showBarkerBeacon = true end
     if s.showSecondName == nil then s.showSecondName = false end
     if s.lockpickDoors == nil then s.lockpickDoors = false end
+    if s.guideSeen == nil then s.guideSeen = false end
     if s.sortKey ~= "CRAFTER" and s.sortKey ~= "PROF" and s.sortKey ~= "CITY" and s.sortKey ~= "FEE" and s.sortKey ~= "RATING" then
         s.sortKey = "RATING"
     end

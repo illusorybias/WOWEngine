@@ -27,6 +27,7 @@ local tbl_insert, tbl_sort, tbl_concat = table.insert, table.sort, table.concat
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverPort") .. "\\Media\\ForeverPort-Icon"
 local STAR_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:11:11|t"
 local ROW_COUNT = 10
+local ONCALL_ROW_COUNT = 9
 
 local CLASS_COLORS = {
     MAGE    = "3fc7eb",
@@ -43,14 +44,23 @@ local CLASS_COLORS = {
 -- Reusable scratch lists (zero table churn on browser refresh)
 local rawHostsScratch = {}
 local filteredHostsScratch = {}
+local rawOnCallScratch = {}
+local filteredOnCallScratch = {}
 
 -- UI State
 FP.uiState = {
-    activeTab = "network", -- "network" | "host"
+    activeTab = "network", -- "network" | "oncall" | "host"
     filterMode = "ALL",    -- "ALL" | "FREE" | "FRIEND" | "STAR4"
     sortMode = "FEE",      -- "FEE" | "RATING" | "ROLE"
     searchText = "",
     scrollOffset = 0,
+    -- FU-106: On-Call Inn Runners directory state
+    onCallSearch = "",
+    onCallOnlineOnly = false,
+    onCallFreeOnly = false,
+    onCallStar4Only = false,
+    onCallScroll = 0,
+    onCallTargetInn = nil, -- Selected Inn table from ForeverPortInns
 }
 
 -- ============================================================================
@@ -693,12 +703,433 @@ function FP:RefreshNetworkRows()
     f.nextBtn:SetEnabled(off < maxOff)
 end
 
+-- ============================================================================
+-- FU-106: On-Call Inn Runners Sorting, Filtering, Target Picker & Toast
+-- ============================================================================
+
+local function OnCallStatusRank(r)
+    if r.isOnline then
+        if r.status == "AVAILABLE" then return 1 end
+        return 2
+    end
+    return 3
+end
+
+local function SortOnCallList(list, sortKey, sortAsc)
+    local key = sortKey or "STATUS"
+    local asc = (sortAsc ~= false)
+    tbl_sort(list, function(a, b)
+        local va, vb
+        if key == "RUNNER" then
+            va = str_lower(tostring(FP:GetDisplayName(a) or ""))
+            vb = str_lower(tostring(FP:GetDisplayName(b) or ""))
+        elseif key == "INNS" then
+            va = str_lower(tostring(a.hearth or "") .. " " .. tostring(FP:FormatOnCallCoverage(a.coverage, a.customInns)))
+            vb = str_lower(tostring(b.hearth or "") .. " " .. tostring(FP:FormatOnCallCoverage(b.coverage, b.customInns)))
+        elseif key == "FEE" then
+            va = tonumber(a.feeCopper) or 0
+            vb = tonumber(b.feeCopper) or 0
+        elseif key == "RATING" then
+            va = (a.starCount and a.starCount > 0) and (a.starSum / a.starCount) or 0
+            vb = (b.starCount and b.starCount > 0) and (b.starSum / b.starCount) or 0
+        else
+            va = OnCallStatusRank(a)
+            vb = OnCallStatusRank(b)
+            if va == vb then
+                local sa = tonumber(a.seenAgoSecs) or 0
+                local sb = tonumber(b.seenAgoSecs) or 0
+                if sa ~= sb then
+                    if asc then return sa < sb else return sa > sb end
+                end
+            end
+        end
+        if va ~= vb then
+            if asc then return va < vb else return va > vb end
+        end
+        return str_lower(tostring(a.name or "")) < str_lower(tostring(b.name or ""))
+    end)
+end
+
+function FP:RefreshOnCallSortHeaders()
+    local f = self.mainFrame
+    if not f or not f.onCallSortHeaders then return end
+    local s = self:GetSettings()
+    local activeKey = s.onCallSortKey or "STATUS"
+    local arrow = (s.onCallSortAsc ~= false) and " |cff4cff88[^]|r" or " |cff4cff88[v]|r"
+    for i = 1, #f.onCallSortHeaders do
+        local h = f.onCallSortHeaders[i]
+        if h.key == activeKey then
+            h.fs:SetText("|cff00aeff" .. h.label .. "|r" .. arrow)
+        else
+            h.fs:SetText("|cfff5a623" .. h.label .. "|r")
+        end
+    end
+end
+
+function FP:ToggleOnCallSortColumn(colKey)
+    local s = self:GetSettings()
+    if s.onCallSortKey == colKey then
+        s.onCallSortAsc = not (s.onCallSortAsc ~= false)
+    else
+        s.onCallSortKey = colKey
+        s.onCallSortAsc = (colKey ~= "RATING")
+    end
+    self.uiState.onCallScroll = 0
+    self:RefreshOnCallPanel()
+end
+
+function FP:EnsureInnPickerMenu()
+    if self.innPickerMenu then return self.innPickerMenu end
+    local m = CreateThemedFrame("Frame", "ForeverPortInnPickerMenu", UIParent)
+    m:SetSize(256, 260)
+    m:SetFrameStrata("HIGH")
+    m:SetToplevel(true)
+    m:SetClampedToScreen(true)
+    m:EnableMouse(true)
+    if UISpecialFrames then
+        tbl_insert(UISpecialFrames, "ForeverPortInnPickerMenu")
+    end
+
+    local hdr = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hdr:SetPoint("TOPLEFT", 10, -8)
+    hdr:SetText("|cff00aeffPick Target Inn|r |cff8aa2bc(Scroll)|r")
+
+    local closeBtn = CreateFrame("Button", nil, m, "UIPanelCloseButton")
+    closeBtn:SetSize(22, 22)
+    closeBtn:SetPoint("TOPRIGHT", -2, -2)
+    closeBtn:SetScript("OnClick", function() m:Hide() end)
+
+    local sBox = CreateFrame("EditBox", nil, m, "InputBoxTemplate")
+    sBox:SetSize(230, 18)
+    sBox:SetPoint("TOPLEFT", 14, -26)
+    sBox:SetAutoFocus(false)
+    sBox:SetScript("OnTextChanged", function(selfBox)
+        m._filter = str_lower(selfBox:GetText() or "")
+        m._offset = 0
+        FP:RefreshInnPickerMenu()
+    end)
+    sBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus(); m:Hide() end)
+    m.searchBox = sBox
+
+    m.rows = {}
+    for i = 1, 9 do
+        local b = CreateFrame("Button", nil, m)
+        b:SetSize(236, 20)
+        b:SetPoint("TOPLEFT", 10, -50 - (i - 1) * 21)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(b)
+        hl:SetColorTexture(0.0, 0.68, 1.0, 0.22)
+        local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        fs:SetPoint("LEFT", 4, 0)
+        fs:SetPoint("RIGHT", -4, 0)
+        fs:SetJustifyH("LEFT")
+        b.fs = fs
+        b:SetScript("OnClick", function()
+            FP.uiState.onCallTargetInn = b._inn
+            m:Hide()
+            FP:RefreshOnCallPanel()
+        end)
+        m.rows[i] = b
+    end
+
+    m:EnableMouseWheel(true)
+    m:SetScript("OnMouseWheel", function(_, delta)
+        m._offset = math_max(0, (m._offset or 0) - delta * 2)
+        FP:RefreshInnPickerMenu()
+    end)
+
+    m._filter = ""
+    m._offset = 0
+    m:Hide()
+    self.innPickerMenu = m
+    return m
+end
+
+function FP:RefreshInnPickerMenu()
+    local m = self.innPickerMenu
+    if not m or not m:IsShown() then return end
+    self:ApplyThemeBackdrop(m, "window")
+    local inns = (self.Inns and self.Inns.GetFactionInns) and self.Inns:GetFactionInns() or {}
+    local filtered = {}
+    local q = m._filter or ""
+    for i = 1, #inns do
+        local inn = inns[i]
+        local lbl = (self.Inns and self.Inns:FormatInnLabel(inn)) or (inn.name or "")
+        if q == "" or str_find(str_lower(lbl .. " " .. tostring(inn.continent or "")), q, 1, true) then
+            tbl_insert(filtered, inn)
+        end
+    end
+    local maxOff = math_max(0, #filtered - 9)
+    m._offset = math_max(0, math_min(maxOff, m._offset or 0))
+    for i = 1, 9 do
+        local b = m.rows[i]
+        local inn = filtered[m._offset + i]
+        if inn then
+            b._inn = inn
+            local lbl = (self.Inns and self.Inns:FormatInnLabel(inn)) or inn.name
+            b.fs:SetText((inn.isCapital and "|cfff5a623" or "|cffd8e6f5") .. tostring(lbl) .. "|r")
+            b:Show()
+        else
+            b._inn = nil
+            b:Hide()
+        end
+    end
+end
+
+function FP:ToggleInnPickerMenu(anchorBtn)
+    local m = self:EnsureInnPickerMenu()
+    if m:IsShown() then
+        m:Hide()
+        return
+    end
+    m:ClearAllPoints()
+    if anchorBtn then
+        m:SetPoint("TOPRIGHT", anchorBtn, "BOTTOMRIGHT", 0, -2)
+    else
+        m:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    m._filter = ""
+    m._offset = 0
+    m.searchBox:SetText("")
+    m:Show()
+    if m.Raise then m:Raise() end
+    self:RefreshInnPickerMenu()
+end
+
+function FP:RefreshOnCallPanel()
+    local f = self.mainFrame
+    if not f or not f.onCallPanel or not f.onCallControls then return end
+    local oc = f.onCallControls
+    local s = self:GetSettings()
+
+    oc.cbOptIn:SetChecked(s.onCallOptIn == true)
+    oc.covBtn:SetText("Area: " .. self:FormatOnCallCoverage(s.onCallCoverage, ""))
+    if not oc.customEdit:HasFocus() then oc.customEdit:SetText(tostring(s.onCallCustomInns or "")) end
+    if not oc.noteEdit:HasFocus() then oc.noteEdit:SetText(tostring(s.onCallNote or "")) end
+    local g = math_floor((s.onCallFeeCopper or 0) / 10000)
+    local sv = math_floor(((s.onCallFeeCopper or 0) % 10000) / 100)
+    if not oc.feeGoldEdit:HasFocus() then oc.feeGoldEdit:SetText(tostring(g)) end
+    if not oc.feeSilvEdit:HasFocus() then oc.feeSilvEdit:SetText(tostring(sv)) end
+    oc.hearthLbl:SetText("Hearth: |cff00aeff" .. self:GetHearthBindLocation() .. "|r")
+
+    oc.fltOnline:SetText(self.uiState.onCallOnlineOnly and "|cff4cff88Online *|r" or "Online")
+    oc.fltFree:SetText(self.uiState.onCallFreeOnly and "|cff4cff88Free/Tip *|r" or "Free/Tip")
+    oc.fltStar4:SetText(self.uiState.onCallStar4Only and "|cff4cff884+ *|r" or "4+ Stars")
+
+    local tInn = self.uiState.onCallTargetInn
+    if not tInn and self.Inns and self.Inns.GetFactionInns then
+        local fInns = self.Inns:GetFactionInns()
+        if fInns and fInns[1] then
+            tInn = fInns[1]
+            self.uiState.onCallTargetInn = tInn
+        end
+    end
+    local tLbl = tInn and ((self.Inns and self.Inns:FormatInnLabel(tInn)) or tInn.name) or "Pick Target Inn..."
+    if #tLbl > 26 then tLbl = string.sub(tLbl, 1, 24) .. ".." end
+    oc.targetInnBtn:SetText("Target: |cff00aeff" .. tLbl .. "|r")
+
+    self:GetOnCallSnapshot(rawOnCallScratch)
+    for i = #filteredOnCallScratch, 1, -1 do filteredOnCallScratch[i] = nil end
+    local q = str_lower(str_gsub(tostring(self.uiState.onCallSearch or ""), "^%s+", ""))
+    q = str_gsub(q, "%s+$", "")
+
+    for i = 1, #rawOnCallScratch do
+        local r = rawOnCallScratch[i]
+        local pass = true
+        if self.uiState.onCallOnlineOnly and not r.isOnline then
+            pass = false
+        end
+        if pass and self.uiState.onCallFreeOnly and (tonumber(r.feeCopper) or 0) > 0 then
+            pass = false
+        end
+        if pass and self.uiState.onCallStar4Only then
+            local avg = (r.starCount and r.starCount > 0) and (r.starSum / r.starCount) or 0
+            if avg < 4.0 then pass = false end
+        end
+        if pass and q ~= "" then
+            local covStr = self:FormatOnCallCoverage(r.coverage, r.customInns)
+            local blob = str_lower(
+                tostring(r.name or "") .. " " .. tostring(r.zone or "") .. " "
+                .. tostring(r.hearth or "") .. " " .. tostring(covStr or "") .. " "
+                .. tostring(r.customInns or "") .. " " .. tostring(r.note or "")
+            )
+            if not str_find(blob, q, 1, true) then
+                pass = false
+            end
+        end
+        if pass then
+            tbl_insert(filteredOnCallScratch, r)
+        end
+    end
+
+    SortOnCallList(filteredOnCallScratch, s.onCallSortKey, s.onCallSortAsc)
+    self:RefreshOnCallSortHeaders()
+
+    local total = #filteredOnCallScratch
+    local maxOff = math_max(0, total - ONCALL_ROW_COUNT)
+    if self.uiState.onCallScroll > maxOff then self.uiState.onCallScroll = maxOff end
+    if self.uiState.onCallScroll < 0 then self.uiState.onCallScroll = 0 end
+    local off = self.uiState.onCallScroll
+
+    for i = 1, ONCALL_ROW_COUNT do
+        local row = f.onCallRows[i]
+        local r = filteredOnCallScratch[off + i]
+        if r then
+            row._runner = r
+            local dispName = self:GetDisplayName(r)
+            row.nameText:SetText(ColorByClass(dispName, r.classFile))
+            if r.isOnline then
+                if r.status == "BUSY" then
+                    row.statusText:SetText("|cfff5a623BUSY|r " .. tostring(r.zone or ""))
+                else
+                    row.statusText:SetText("|cff4cff88ONLINE|r " .. tostring(r.zone or ""))
+                end
+            else
+                row.statusText:SetText("|cff8aa2bc" .. self:FormatOnCallSeenAgo(r.seenAgoSecs) .. "|r " .. tostring(r.zone or ""))
+            end
+            local covLbl = self:FormatOnCallCoverage(r.coverage, r.customInns)
+            local hearthPart = (r.hearth and r.hearth ~= "" and r.hearth ~= "Unknown") and ("HS:" .. r.hearth .. " | ") or ""
+            row.innsText:SetText("|cffd8e6f5" .. hearthPart .. covLbl .. "|r")
+            local feeCopper = tonumber(r.feeCopper) or 0
+            row.feeText:SetText((feeCopper > 0) and self:FormatFeeLabel("FIXED", feeCopper) or "|cff4cff88Free/Tip|r")
+            row.rateText:SetText(self:FormatRating(r.starSum, r.starCount))
+
+            if r.isSelf then
+                row.msgBtn:SetText("You")
+                row.msgBtn:Disable()
+            else
+                local cd = self:GetOnCallWhisperCooldownRemaining(r)
+                if cd > 0 then
+                    row.msgBtn:SetText(str_format("%ds", cd))
+                    row.msgBtn:Disable()
+                else
+                    row.msgBtn:SetText("Message")
+                    row.msgBtn:Enable()
+                end
+            end
+            row:Show()
+        else
+            row._runner = nil
+            row:Hide()
+        end
+    end
+
+    if total == 0 then
+        oc.emptyLbl:SetText("No opted-in On-Call Inn Runners match yet.\nCheck |cff4cff88Opt-In On-Call|r above to list yourself or click |cff00aeffRefresh Roster|r!")
+        oc.emptyLbl:Show()
+    else
+        oc.emptyLbl:Hide()
+    end
+
+    oc.scrollLabel:SetText(str_format("Showing %d-%d of %d opted-in runner(s) (Cap 250)", total > 0 and (off + 1) or 0, math_min(total, off + ONCALL_ROW_COUNT), total))
+    oc.prevBtn:SetEnabled(off > 0)
+    oc.nextBtn:SetEnabled(off < maxOff)
+end
+
+function FP:EnsureOnCallRequestToast()
+    if self.onCallToast then return self.onCallToast end
+    local t = CreateThemedFrame("Frame", "ForeverPortOnCallToast", UIParent)
+    t:SetSize(356, 118)
+    t:SetPoint("TOP", UIParent, "TOP", 0, -148)
+    t:SetFrameStrata("HIGH")
+    t:SetToplevel(true)
+    t:SetClampedToScreen(true)
+    t:EnableMouse(true)
+    t:SetMovable(true)
+    t:RegisterForDrag("LeftButton")
+    t:SetScript("OnDragStart", function(selfF) selfF:StartMoving() end)
+    t:SetScript("OnDragStop", function(selfF) selfF:StopMovingOrSizing() end)
+
+    local icon = t:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(22, 22)
+    icon:SetPoint("TOPLEFT", 10, -10)
+    icon:SetTexture(ICON_PATH)
+
+    local hdr = t:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hdr:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    hdr:SetWidth(280)
+    hdr:SetJustifyH("LEFT")
+    hdr:SetText("|cff00aeffForeverPort|r |cfff5a623On-Call Inn Request!|r")
+
+    local closeBtn = CreateFrame("Button", nil, t, "UIPanelCloseButton")
+    closeBtn:SetSize(22, 22)
+    closeBtn:SetPoint("TOPRIGHT", -2, -2)
+    closeBtn:SetScript("OnClick", function() t:Hide() end)
+
+    local body = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    body:SetPoint("TOPLEFT", 12, -36)
+    body:SetWidth(332)
+    body:SetHeight(44)
+    body:SetJustifyH("LEFT")
+    body:SetJustifyV("TOP")
+    t.body = body
+
+    local btnOmw = CreateFrame("Button", nil, t, "UIPanelButtonTemplate")
+    btnOmw:SetSize(108, 22)
+    btnOmw:SetPoint("BOTTOMLEFT", 10, 10)
+    btnOmw:SetText("|cff4cff88On My Way!|r")
+    btnOmw:SetScript("OnClick", function()
+        if t._req then
+            FP:ReplyOnCallRequest(t._req, "OMW")
+        end
+        t:Hide()
+    end)
+
+    local btnPin = CreateFrame("Button", nil, t, "UIPanelButtonTemplate")
+    btnPin:SetSize(108, 22)
+    btnPin:SetPoint("BOTTOMLEFT", 124, 10)
+    btnPin:SetText("|cff00aeffPin Inn|r")
+    btnPin:SetScript("OnClick", function()
+        if t._req then
+            FP:PinLocation(t._req.innObj or t._req.targetInnText)
+        end
+    end)
+
+    local btnDec = CreateFrame("Button", nil, t, "UIPanelButtonTemplate")
+    btnDec:SetSize(108, 22)
+    btnDec:SetPoint("BOTTOMLEFT", 238, 10)
+    btnDec:SetText("Decline")
+    btnDec:SetScript("OnClick", function()
+        if t._req then
+            FP:ReplyOnCallRequest(t._req, "DECLINE")
+        end
+        t:Hide()
+    end)
+
+    t:Hide()
+    self.onCallToast = t
+    return t
+end
+
+function FP:ShowOnCallRequestToast(req)
+    if type(req) ~= "table" then return end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
+    local t = self:EnsureOnCallRequestToast()
+    self:ApplyThemeBackdrop(t, "window")
+    t._req = req
+    t.body:SetText(str_format(
+        "|cfff5a623%s|r asks if you can head to |cff00aeff%s|r for a Conscription Scroll port.\nOffered: |cff4cff88%s|r",
+        tostring(req.senderDisplay or req.senderWire or "Traveler"),
+        tostring(req.targetInnText or "Official Inn"),
+        tostring(req.offeredText or "Free / Tips")
+    ))
+    t:Show()
+    if t.Raise then t:Raise() end
+end
+
+function FP:HideOnCallRequestToast()
+    if self.onCallToast and self.onCallToast:IsShown() then
+        self.onCallToast:Hide()
+    end
+end
+
 function FP:RefreshMainUI()
     local f = self.mainFrame
     if not f or not f:IsShown() then return end
 
     self:ApplyThemeBackdrop(f, "window")
     self:ApplyThemeBackdrop(f.netPanel, "panel")
+    if f.onCallPanel then self:ApplyThemeBackdrop(f.onCallPanel, "panel") end
     self:ApplyThemeBackdrop(f.hostPanel, "panel")
 
     -- Header Inn & Scroll count badges
@@ -759,10 +1190,17 @@ function FP:RefreshMainUI()
     -- Tab visibility
     if self.uiState.activeTab == "host" then
         f.netPanel:Hide()
+        if f.onCallPanel then f.onCallPanel:Hide() end
         f.hostPanel:Show()
         self:RefreshHostSettingsPanel()
+    elseif self.uiState.activeTab == "oncall" and f.onCallPanel then
+        f.netPanel:Hide()
+        f.hostPanel:Hide()
+        f.onCallPanel:Show()
+        self:RefreshOnCallPanel()
     else
         f.hostPanel:Hide()
+        if f.onCallPanel then f.onCallPanel:Hide() end
         f.netPanel:Show()
         self:RefreshNetworkRows()
     end
@@ -816,6 +1254,9 @@ function FP:RefreshHostSettingsPanel()
     end
     if c.cbPromptOnInn then
         c.cbPromptOnInn:SetChecked(s.promptHostOnInnEnter ~= false)
+    end
+    if c.cbOnCallOptIn then
+        c.cbOnCallOptIn:SetChecked(s.onCallOptIn == true)
     end
 
     local minStar = tonumber(s.minTravelerRating) or 0
@@ -885,19 +1326,29 @@ function FP:EnsureMainFrame()
     scrollBadge:SetPoint("TOPRIGHT", -36, -40)
     f.scrollBadge = scrollBadge
 
-    -- Primary Tab Bar
+    -- Primary Tab Bar (5 crisp non-overlapping tabs across 14..658 = 644px)
     local tabNet = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabNet:SetSize(148, 24)
+    tabNet:SetSize(134, 24)
     tabNet:SetPoint("TOPLEFT", 14, -60)
-    tabNet:SetText("Live Mage Network")
+    tabNet:SetText("Live Network")
     tabNet:SetScript("OnClick", function()
         FP.uiState.activeTab = "network"
         FP:RefreshMainUI()
     end)
 
+    local tabOnCall = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    tabOnCall:SetSize(122, 24)
+    tabOnCall:SetPoint("LEFT", tabNet, "RIGHT", 6, 0)
+    tabOnCall:SetText("|cff4cff88On-Call Runners|r")
+    tabOnCall:SetScript("OnClick", function()
+        FP.uiState.activeTab = "oncall"
+        FP:RequestOnCallSync(false)
+        FP:RefreshMainUI()
+    end)
+
     local tabHost = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabHost:SetSize(148, 24)
-    tabHost:SetPoint("LEFT", tabNet, "RIGHT", 8, 0)
+    tabHost:SetSize(124, 24)
+    tabHost:SetPoint("LEFT", tabOnCall, "RIGHT", 6, 0)
     tabHost:SetText("Host & Settings")
     tabHost:SetScript("OnClick", function()
         FP.uiState.activeTab = "host"
@@ -905,8 +1356,8 @@ function FP:EnsureMainFrame()
     end)
 
     local tabStats = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabStats:SetSize(148, 24)
-    tabStats:SetPoint("LEFT", tabHost, "RIGHT", 8, 0)
+    tabStats:SetSize(134, 24)
+    tabStats:SetPoint("LEFT", tabHost, "RIGHT", 6, 0)
     tabStats:SetText("Top-100 & Graphs")
     tabStats:SetScript("OnClick", function()
         if FP.ToggleStatsUI then
@@ -915,8 +1366,8 @@ function FP:EnsureMainFrame()
     end)
 
     local tabGuide = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabGuide:SetSize(96, 24)
-    tabGuide:SetPoint("LEFT", tabStats, "RIGHT", 12, 0)
+    tabGuide:SetSize(104, 24)
+    tabGuide:SetPoint("LEFT", tabStats, "RIGHT", 8, 0)
     tabGuide:SetText("|cfff5a623? Guide|r")
     tabGuide:SetScript("OnClick", function()
         FP:ShowWalkthrough(1, true)
@@ -924,8 +1375,8 @@ function FP:EnsureMainFrame()
     tabGuide:SetScript("OnEnter", function(selfBtn)
         if not GameTooltip then return end
         GameTooltip:SetOwner(selfBtn, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("|cff00aeffForeverPort|r |cfff5a623First-Time Host & Portal Guide|r")
-        GameTooltip:AddLine("Open the 4-step walkthrough on hosting Official Inns & selling Mage portals (/fp guide).", 0.85, 0.92, 1.0, true)
+        GameTooltip:AddLine("|cff00aeffForeverPort|r |cfff5a6235-Step Host, Portal & On-Call Guide|r")
+        GameTooltip:AddLine("Open the interactive walkthrough on hosting Official Inns, selling Portals & On-Call Inn Runners (/fp guide).", 0.85, 0.92, 1.0, true)
         GameTooltip:Show()
     end)
     tabGuide:SetScript("OnLeave", function()
@@ -1371,6 +1822,355 @@ function FP:EnsureMainFrame()
     end)
     c.cbPromptOnInn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
+    c.cbOnCallOptIn = CreateCheckbox(hostPanel, 360, -302, "Opt-In: On-Call Inn Runner", function(v)
+        FP:SetOnCallOptIn(v, false)
+        FP:RefreshMainUI()
+    end)
+    c.cbOnCallOptIn:SetScript("OnEnter", function(selfCb)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Opt-In: On-Call Inn Runner (Default OFF)")
+        GameTooltip:AddLine("List yourself in ForeverPort's searchable On-Call Runners tab so travelers can politely whisper you to travel to an Inn for a Conscription Scroll port.", 0.85, 0.92, 1.0, true)
+        GameTooltip:Show()
+    end)
+    c.cbOnCallOptIn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    -- ========================================================================
+    -- PANEL 3: FU-106 Searchable Opt-In "On-Call Inn Runners" Database
+    -- ========================================================================
+    local onCallPanel = CreateThemedFrame("Frame", nil, f)
+    onCallPanel:SetPoint("TOPLEFT", 12, -108)
+    onCallPanel:SetPoint("BOTTOMRIGHT", -12, 48)
+    onCallPanel:Hide()
+    f.onCallPanel = onCallPanel
+
+    local oc = {}
+    f.onCallControls = oc
+
+    -- Row 1 (y=-8): Opt-In Toggle | Coverage Cycler | Fee g/s | Save | Refresh
+    oc.cbOptIn = CreateCheckbox(onCallPanel, 8, -7, "Opt-In On-Call", function(v)
+        FP:SetOnCallOptIn(v, false)
+        FP:RefreshOnCallPanel()
+    end)
+
+    local covBtn = CreateFrame("Button", nil, onCallPanel, "UIPanelButtonTemplate")
+    covBtn:SetSize(142, 22)
+    covBtn:SetPoint("TOPLEFT", 150, -8)
+    covBtn:SetText("Area: All Inns")
+    covBtn:SetScript("OnClick", function()
+        local s = FP:GetSettings()
+        local order = FP.ONCALL_COVERAGE_ORDER
+        local nextIdx = 1
+        for i = 1, #order do
+            if order[i] == s.onCallCoverage then
+                nextIdx = (i % #order) + 1
+                break
+            end
+        end
+        s.onCallCoverage = order[nextIdx]
+        if s.onCallOptIn then FP:BroadcastOnCallState(true) end
+        FP:RefreshOnCallPanel()
+    end)
+    oc.covBtn = covBtn
+
+    local feeLbl = onCallPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    feeLbl:SetPoint("TOPLEFT", 298, -12)
+    feeLbl:SetText("Fee:")
+
+    local feeGoldEdit = CreateFrame("EditBox", nil, onCallPanel, "InputBoxTemplate")
+    feeGoldEdit:SetSize(30, 18)
+    feeGoldEdit:SetPoint("TOPLEFT", 328, -9)
+    feeGoldEdit:SetNumeric(true)
+    feeGoldEdit:SetMaxLetters(3)
+    feeGoldEdit:SetAutoFocus(false)
+    feeGoldEdit:SetScript("OnEscapePressed", function(selfB) selfB:ClearFocus() end)
+    oc.feeGoldEdit = feeGoldEdit
+
+    local ocGLbl = onCallPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ocGLbl:SetPoint("LEFT", feeGoldEdit, "RIGHT", 3, 0)
+    ocGLbl:SetText("|cffffd100g|r")
+
+    local feeSilvEdit = CreateFrame("EditBox", nil, onCallPanel, "InputBoxTemplate")
+    feeSilvEdit:SetSize(26, 18)
+    feeSilvEdit:SetPoint("LEFT", ocGLbl, "RIGHT", 8, 0)
+    feeSilvEdit:SetNumeric(true)
+    feeSilvEdit:SetMaxLetters(2)
+    feeSilvEdit:SetAutoFocus(false)
+    feeSilvEdit:SetScript("OnEscapePressed", function(selfB) selfB:ClearFocus() end)
+    oc.feeSilvEdit = feeSilvEdit
+
+    local ocSLbl = onCallPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ocSLbl:SetPoint("LEFT", feeSilvEdit, "RIGHT", 3, 0)
+    ocSLbl:SetText("|cffc7c7cfs|r")
+
+    local saveProfBtn = CreateFrame("Button", nil, onCallPanel, "UIPanelButtonTemplate")
+    saveProfBtn:SetSize(96, 22)
+    saveProfBtn:SetPoint("TOPLEFT", 428, -8)
+    saveProfBtn:SetText("Save Profile")
+    saveProfBtn:SetScript("OnClick", function()
+        local s = FP:GetSettings()
+        local g = math_max(0, math_floor(tonumber(feeGoldEdit:GetText()) or 0))
+        local sv = math_min(99, math_max(0, math_floor(tonumber(feeSilvEdit:GetText()) or 0)))
+        s.onCallFeeCopper = g * 10000 + sv * 100
+        s.onCallCustomInns = oc.customEdit:GetText() or ""
+        s.onCallNote = oc.noteEdit:GetText() or ""
+        feeGoldEdit:ClearFocus()
+        feeSilvEdit:ClearFocus()
+        oc.customEdit:ClearFocus()
+        oc.noteEdit:ClearFocus()
+        if s.onCallOptIn then
+            FP:BroadcastOnCallState(true)
+            FP:Print("On-Call Runner profile saved & synced to faction channel.")
+        else
+            FP:Print("On-Call Runner profile saved locally (check |cff4cff88Opt-In On-Call|r to publish).")
+        end
+        FP:RefreshOnCallPanel()
+    end)
+
+    local syncBtn = CreateFrame("Button", nil, onCallPanel, "UIPanelButtonTemplate")
+    syncBtn:SetSize(108, 22)
+    syncBtn:SetPoint("TOPLEFT", 530, -8)
+    syncBtn:SetText("Refresh Roster")
+    syncBtn:SetScript("OnClick", function()
+        FP:RequestOnCallSync(true)
+        FP:RefreshOnCallPanel()
+    end)
+
+    -- Row 2 (y=-35): Custom Inns | Short Note | Auto Hearthstone Readout
+    local customLbl = onCallPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    customLbl:SetPoint("TOPLEFT", 10, -39)
+    customLbl:SetText("Inns:")
+
+    local customEdit = CreateFrame("EditBox", nil, onCallPanel, "InputBoxTemplate")
+    customEdit:SetSize(164, 18)
+    customEdit:SetPoint("TOPLEFT", 46, -36)
+    customEdit:SetMaxLetters(48)
+    customEdit:SetAutoFocus(false)
+    customEdit:SetScript("OnEscapePressed", function(selfB) selfB:ClearFocus() end)
+    oc.customEdit = customEdit
+
+    local noteLbl = onCallPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    noteLbl:SetPoint("TOPLEFT", 218, -39)
+    noteLbl:SetText("Note:")
+
+    local noteEdit = CreateFrame("EditBox", nil, onCallPanel, "InputBoxTemplate")
+    noteEdit:SetSize(172, 18)
+    noteEdit:SetPoint("TOPLEFT", 254, -36)
+    noteEdit:SetMaxLetters(40)
+    noteEdit:SetAutoFocus(false)
+    noteEdit:SetScript("OnEscapePressed", function(selfB) selfB:ClearFocus() end)
+    oc.noteEdit = noteEdit
+
+    local hearthLbl = onCallPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hearthLbl:SetPoint("TOPLEFT", 434, -39)
+    hearthLbl:SetWidth(204)
+    hearthLbl:SetJustifyH("LEFT")
+    if hearthLbl.SetWordWrap then pcall(hearthLbl.SetWordWrap, hearthLbl, false) end
+    oc.hearthLbl = hearthLbl
+
+    -- Row 3 (y=-62): Instant Search | 3 Quick Filters | Target Inn Picker Dropdown
+    local ocSearchLbl = onCallPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    ocSearchLbl:SetPoint("TOPLEFT", 10, -66)
+    ocSearchLbl:SetText("Search:")
+
+    local ocSearchBox = CreateFrame("EditBox", nil, onCallPanel, "InputBoxTemplate")
+    ocSearchBox:SetSize(124, 18)
+    ocSearchBox:SetPoint("TOPLEFT", 58, -63)
+    ocSearchBox:SetAutoFocus(false)
+    ocSearchBox:SetScript("OnTextChanged", function(selfB)
+        if not FP.mainFrame or not FP.mainFrame:IsShown() then return end
+        local txt = selfB:GetText() or ""
+        if txt == FP.uiState.onCallSearch then return end
+        FP.uiState.onCallSearch = txt
+        FP.uiState.onCallScroll = 0
+        FP:RefreshOnCallPanel()
+    end)
+    ocSearchBox:SetScript("OnEscapePressed", function(selfB) selfB:ClearFocus() end)
+
+    local fltOnline = CreateFrame("Button", nil, onCallPanel, "UIPanelButtonTemplate")
+    fltOnline:SetSize(68, 20)
+    fltOnline:SetPoint("TOPLEFT", 188, -62)
+    fltOnline:SetText("Online")
+    fltOnline:SetScript("OnClick", function()
+        FP.uiState.onCallOnlineOnly = not FP.uiState.onCallOnlineOnly
+        FP.uiState.onCallScroll = 0
+        FP:RefreshOnCallPanel()
+    end)
+    oc.fltOnline = fltOnline
+
+    local fltFree = CreateFrame("Button", nil, onCallPanel, "UIPanelButtonTemplate")
+    fltFree:SetSize(68, 20)
+    fltFree:SetPoint("TOPLEFT", 260, -62)
+    fltFree:SetText("Free/Tip")
+    fltFree:SetScript("OnClick", function()
+        FP.uiState.onCallFreeOnly = not FP.uiState.onCallFreeOnly
+        FP.uiState.onCallScroll = 0
+        FP:RefreshOnCallPanel()
+    end)
+    oc.fltFree = fltFree
+
+    local fltStar4 = CreateFrame("Button", nil, onCallPanel, "UIPanelButtonTemplate")
+    fltStar4:SetSize(62, 20)
+    fltStar4:SetPoint("TOPLEFT", 332, -62)
+    fltStar4:SetText("4+ Stars")
+    fltStar4:SetScript("OnClick", function()
+        FP.uiState.onCallStar4Only = not FP.uiState.onCallStar4Only
+        FP.uiState.onCallScroll = 0
+        FP:RefreshOnCallPanel()
+    end)
+    oc.fltStar4 = fltStar4
+
+    local targetInnBtn = CreateFrame("Button", nil, onCallPanel, "UIPanelButtonTemplate")
+    targetInnBtn:SetSize(238, 20)
+    targetInnBtn:SetPoint("TOPLEFT", 400, -62)
+    targetInnBtn:SetText("Target: Pick Inn...")
+    targetInnBtn:SetScript("OnClick", function(selfBtn)
+        FP:ToggleInnPickerMenu(selfBtn)
+    end)
+    oc.targetInnBtn = targetInnBtn
+
+    -- Row 4 (y=-88): Clickable Sortable Column Headers
+    f.onCallSortHeaders = {}
+    local ocHdrDefs = {
+        { key = "RUNNER", x = 10,  w = 114, label = "Runner" },
+        { key = "STATUS", x = 128, w = 128, label = "Status / Zone" },
+        { key = "INNS",   x = 260, w = 160, label = "Hearth & Inns" },
+        { key = "FEE",    x = 424, w = 72,  label = "Fee" },
+        { key = "RATING", x = 500, w = 68,  label = "Rating" },
+    }
+    for _, hd in ipairs(ocHdrDefs) do
+        local hb = CreateFrame("Button", nil, onCallPanel)
+        hb:SetSize(hd.w, 18)
+        hb:SetPoint("TOPLEFT", hd.x, -88)
+        local hl = hb:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(hb)
+        hl:SetColorTexture(1, 1, 1, 0.12)
+        local fs = hb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        fs:SetPoint("LEFT", 0, 0)
+        fs:SetJustifyH("LEFT")
+        fs:SetText("|cfff5a623" .. hd.label .. "|r")
+        hb:SetScript("OnClick", function()
+            FP:ToggleOnCallSortColumn(hd.key)
+        end)
+        tbl_insert(f.onCallSortHeaders, { key = hd.key, label = hd.label, btn = hb, fs = fs })
+    end
+    local ocActHdr = onCallPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    ocActHdr:SetPoint("TOPLEFT", 574, -90)
+    ocActHdr:SetText("|cfff5a623Action|r")
+
+    -- Pooled 9 On-Call Runner Rows (y = -110..-368, zero overlap with pager at BOTTOM 8..30)
+    f.onCallRows = {}
+    for i = 1, ONCALL_ROW_COUNT do
+        local row = CreateFrame("Frame", nil, onCallPanel)
+        row:SetSize(628, 26)
+        row:SetPoint("TOPLEFT", 10, -110 - (i - 1) * 29)
+        row:EnableMouse(true)
+
+        local bg = row:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(row)
+        bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.05 or 0.02)
+
+        local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        nameText:SetPoint("LEFT", 2, 0)
+        nameText:SetWidth(114)
+        nameText:SetJustifyH("LEFT")
+        if nameText.SetWordWrap then pcall(nameText.SetWordWrap, nameText, false) end
+        row.nameText = nameText
+
+        local statusText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        statusText:SetPoint("LEFT", 118, 0)
+        statusText:SetWidth(128)
+        statusText:SetJustifyH("LEFT")
+        if statusText.SetWordWrap then pcall(statusText.SetWordWrap, statusText, false) end
+        row.statusText = statusText
+
+        local innsText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        innsText:SetPoint("LEFT", 250, 0)
+        innsText:SetWidth(160)
+        innsText:SetJustifyH("LEFT")
+        if innsText.SetWordWrap then pcall(innsText.SetWordWrap, innsText, false) end
+        row.innsText = innsText
+
+        local feeText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        feeText:SetPoint("LEFT", 414, 0)
+        feeText:SetWidth(72)
+        feeText:SetJustifyH("LEFT")
+        row.feeText = feeText
+
+        local rateText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        rateText:SetPoint("LEFT", 490, 0)
+        rateText:SetWidth(68)
+        rateText:SetJustifyH("LEFT")
+        row.rateText = rateText
+
+        local msgBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        msgBtn:SetSize(64, 20)
+        msgBtn:SetPoint("RIGHT", -2, 0)
+        msgBtn:SetText("Message")
+        msgBtn:SetScript("OnClick", function()
+            if row._runner then
+                FP:SendOnCallWhisper(row._runner, FP.uiState.onCallTargetInn, row._runner.feeCopper)
+            end
+        end)
+        row.msgBtn = msgBtn
+
+        row:SetScript("OnEnter", function(selfRow)
+            if not GameTooltip or not selfRow._runner then return end
+            local r = selfRow._runner
+            GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(ColorByClass(FP:GetDisplayName(r), r.classFile))
+            GameTooltip:AddLine("Status: " .. (r.isOnline and (r.status == "BUSY" and "Busy" or "Online & Available") or ("Seen " .. FP:FormatOnCallSeenAgo(r.seenAgoSecs))), 0.85, 0.92, 1.0)
+            GameTooltip:AddLine("Current Zone: " .. tostring(r.zone or "Azeroth"), 0.85, 0.92, 1.0)
+            GameTooltip:AddLine("Hearthstone: " .. tostring(r.hearth or "Unknown"), 0.55, 0.85, 1.0)
+            GameTooltip:AddLine("Coverage: " .. FP:FormatOnCallCoverage(r.coverage, r.customInns), 0.96, 0.78, 0.35, true)
+            if r.note and r.note ~= "" then
+                GameTooltip:AddLine("Note: " .. tostring(r.note), 0.70, 0.95, 0.75, true)
+            end
+            GameTooltip:AddLine(str_format("Completed Ports: %d  |  Rating: %s", tonumber(r.runs) or 0, FP:FormatRating(r.starSum, r.starCount)), 0.85, 0.92, 1.0)
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+        row:Hide()
+        f.onCallRows[i] = row
+    end
+
+    local ocEmptyLbl = onCallPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    ocEmptyLbl:SetPoint("CENTER", onCallPanel, "CENTER", 0, -40)
+    ocEmptyLbl:SetWidth(520)
+    ocEmptyLbl:SetJustifyH("CENTER")
+    oc.emptyLbl = ocEmptyLbl
+
+    local ocScrollLabel = onCallPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    ocScrollLabel:SetPoint("BOTTOMLEFT", 12, 12)
+    oc.scrollLabel = ocScrollLabel
+
+    local ocNextBtn = CreateFrame("Button", nil, onCallPanel, "UIPanelButtonTemplate")
+    ocNextBtn:SetSize(64, 20)
+    ocNextBtn:SetPoint("BOTTOMRIGHT", -10, 8)
+    ocNextBtn:SetText("Next >")
+    ocNextBtn:SetScript("OnClick", function()
+        FP.uiState.onCallScroll = FP.uiState.onCallScroll + ONCALL_ROW_COUNT
+        FP:RefreshOnCallPanel()
+    end)
+    oc.nextBtn = ocNextBtn
+
+    local ocPrevBtn = CreateFrame("Button", nil, onCallPanel, "UIPanelButtonTemplate")
+    ocPrevBtn:SetSize(64, 20)
+    ocPrevBtn:SetPoint("RIGHT", ocNextBtn, "LEFT", -6, 0)
+    ocPrevBtn:SetText("< Prev")
+    ocPrevBtn:SetScript("OnClick", function()
+        FP.uiState.onCallScroll = FP.uiState.onCallScroll - ONCALL_ROW_COUNT
+        FP:RefreshOnCallPanel()
+    end)
+    oc.prevBtn = ocPrevBtn
+
+    onCallPanel:EnableMouseWheel(true)
+    onCallPanel:SetScript("OnMouseWheel", function(_, delta)
+        FP.uiState.onCallScroll = FP.uiState.onCallScroll - delta
+        FP:RefreshOnCallPanel()
+    end)
+
     -- Min-Star Cycler & Dual Theme Toggle (strict >= 8px gap below checkboxes)
     local minStarBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
     minStarBtn:SetSize(210, 24)
@@ -1486,13 +2286,15 @@ function FP:ToggleMainUI(tab)
 end
 
 -- ============================================================================
--- 4-Step First-Time Host & Portal Seller Walkthrough Wizard (HIGH Strata)
+-- 5-Step Interactive Host, Portal & On-Call Guide Wizard (HIGH Strata)
 -- ============================================================================
 
+local WALKTHROUGH_TOTAL_STEPS = 5
 local WALKTHROUGH_TITLES = {
     "Welcome & Pick Your Role",
     "How to Host an Official Inn",
     "How to Sell Mage City Portals",
+    "On-Call Inn Runners (Opt-In DB)",
     "Safety, AFK Stats & Ready to Roll",
 }
 
@@ -1550,12 +2352,12 @@ function FP:EnsureWalkthroughFrame()
         CloseWalkthroughFrame(f, true)
     end)
 
-    -- 4-Segment Progress Indicator Bar (4 x 122px, 8px gaps across 14..526)
+    -- 5-Segment Progress Indicator Bar (5 x 96px, 8px gaps across 14..526)
     f.stepPips = {}
-    for i = 1, 4 do
+    for i = 1, WALKTHROUGH_TOTAL_STEPS do
         local pip = f:CreateTexture(nil, "ARTWORK")
-        pip:SetSize(122, 6)
-        pip:SetPoint("TOPLEFT", 14 + (i - 1) * 130, -52)
+        pip:SetSize(96, 6)
+        pip:SetPoint("TOPLEFT", 14 + (i - 1) * 104, -52)
         pip:SetColorTexture(0.18, 0.32, 0.48, 0.70)
         f.stepPips[i] = pip
     end
@@ -1620,7 +2422,29 @@ function FP:EnsureWalkthroughFrame()
     stepInfoStatus:SetJustifyV("TOP")
     f.stepInfoStatus = stepInfoStatus
 
-    -- Step 4 Action Buttons (Open Host & Settings | Start Hosting Now | Finish)
+    -- Step 4 Interactive Controls: Open On-Call Tab + Quick Opt-In Toggle
+    local openOnCallBtn = CreateFrame("Button", nil, contentPanel, "UIPanelButtonTemplate")
+    openOnCallBtn:SetSize(184, 24)
+    openOnCallBtn:SetPoint("TOPLEFT", 14, -196)
+    openOnCallBtn:SetText("|cff4cff88Open On-Call Runners|r")
+    openOnCallBtn:SetScript("OnClick", function()
+        CloseWalkthroughFrame(f, true)
+        FP:ToggleMainUI("oncall")
+    end)
+    f.openOnCallBtn = openOnCallBtn
+
+    local toggleOnCallBtn = CreateFrame("Button", nil, contentPanel, "UIPanelButtonTemplate")
+    toggleOnCallBtn:SetSize(210, 24)
+    toggleOnCallBtn:SetPoint("TOPLEFT", 210, -196)
+    toggleOnCallBtn:SetText("Opt-In: On-Call Runner")
+    toggleOnCallBtn:SetScript("OnClick", function()
+        FP:SetOnCallOptIn(not (FP:GetSettings().onCallOptIn == true), false)
+        FP:RefreshWalkthroughStep()
+        FP:RefreshMainUI()
+    end)
+    f.toggleOnCallBtn = toggleOnCallBtn
+
+    -- Step 5 Action Buttons (Open Host & Settings | Start Hosting Now | Finish)
     local openHostTabBtn = CreateFrame("Button", nil, contentPanel, "UIPanelButtonTemplate")
     openHostTabBtn:SetSize(164, 24)
     openHostTabBtn:SetPoint("TOPLEFT", 14, -196)
@@ -1718,7 +2542,7 @@ function FP:EnsureWalkthroughFrame()
     nextBtn:SetText("Next >")
     nextBtn:SetScript("OnClick", function()
         local cur = tonumber(f._step) or 1
-        if cur < 4 then
+        if cur < WALKTHROUGH_TOTAL_STEPS then
             f._step = cur + 1
             FP:RefreshWalkthroughStep()
         else
@@ -1740,14 +2564,14 @@ function FP:RefreshWalkthroughStep()
     self:ApplyThemeBackdrop(f, "window")
     self:ApplyThemeBackdrop(f.contentPanel, "panel")
 
-    local step = math_max(1, math_min(4, tonumber(f._step) or 1))
+    local step = math_max(1, math_min(WALKTHROUGH_TOTAL_STEPS, tonumber(f._step) or 1))
     f._step = step
     local s = self:GetSettings()
 
-    f.stepBadge:SetText(str_format("Step %d of 4 -- %s", step, tostring(WALKTHROUGH_TITLES[step] or "")))
-    f.stepCounterRight:SetText(str_format("|cfff5a623Step %d of 4|r", step))
+    f.stepBadge:SetText(str_format("Step %d of %d -- %s", step, WALKTHROUGH_TOTAL_STEPS, tostring(WALKTHROUGH_TITLES[step] or "")))
+    f.stepCounterRight:SetText(str_format("|cfff5a623Step %d of %d|r", step, WALKTHROUGH_TOTAL_STEPS))
 
-    for i = 1, 4 do
+    for i = 1, WALKTHROUGH_TOTAL_STEPS do
         if i <= step then
             f.stepPips[i]:SetColorTexture(0.96, 0.65, 0.14, 0.95)
         else
@@ -1760,6 +2584,8 @@ function FP:RefreshWalkthroughStep()
     f.roleArcaneBtn:Hide()
     f.step1Status:Hide()
     f.stepInfoStatus:Hide()
+    if f.openOnCallBtn then f.openOnCallBtn:Hide() end
+    if f.toggleOnCallBtn then f.toggleOnCallBtn:Hide() end
     f.openHostTabBtn:Hide()
     f.startHostNowBtn:Hide()
     f.step4FinishBtn:Hide()
@@ -1812,12 +2638,23 @@ function FP:RefreshWalkthroughStep()
             f.stepInfoStatus:SetText("Class Note: |cff00aeffPortal Selling is Mage-only|r -- your class can still host all ~60 Official Inns as |cfff5a623Friend of Mage|r!")
         end
         f.stepInfoStatus:Show()
+    elseif step == 4 then
+        f.stepHeading:SetText("|cff4cff884. On-Call Inn Runners (Opt-In Searchable DB)|r")
+        f.stepBody:SetText(
+            "|cfff5a623Need a specific Inn with no live host yet?|r Open the |cff4cff88On-Call Runners|r tab (|cff00aeff/fp oncall|r), search by Inn, zone, or Hearthstone, pick your Target Inn, and click |cfff5a623Message|r to send a polite 1-click whisper (60s anti-spam cooldown).\n\n"
+            .. "|cfff5a623Want to earn tips or help travelers?|r Check |cff4cff88Opt-In On-Call|r (strictly OFF by default!). Your Hearthstone auto-detects, and incoming requests pop a crisp toast with |cff4cff88On My Way!|r, |cff00aeffPin Inn|r, and |cff9bb3ccDecline|r buttons."
+        )
+        if f.toggleOnCallBtn then
+            f.toggleOnCallBtn:SetText((s.onCallOptIn == true) and "|cff4cff88On-Call: OPTED IN (Click to Off)|r" or "Opt-In as On-Call Runner")
+            f.toggleOnCallBtn:Show()
+        end
+        if f.openOnCallBtn then f.openOnCallBtn:Show() end
     else
-        f.stepHeading:SetText("|cff00aeff4. Safety, AFK Stats & Ready to Roll!|r")
+        f.stepHeading:SetText("|cff00aeff5. Safety, AFK Stats & Ready to Roll!|r")
         f.stepBody:SetText(
             "|cfff5a623Safety Controls:|r 6-Gate Auto-Accept (official Inn, 15s nonce, combat/dead/flight checks), Min Traveler Rating filter, and strictly Local Private Ignore.\n\n"
             .. "|cfff5a623AFK Goodwill Ranks & Top-100 Graphs:|r Unlock 7 AFK Goodwill Ranks and inspect live 24h charts via |cfff5a623/fp stats|r or |cfff5a623/fp afkstats|r.\n\n"
-            .. "|cfff5a623Core Slash Commands:|r |cff00aeff/fp|r  |  |cff00aeff/fp host|r  |  |cff00aeff/fp prompt|r  |  |cff00aeff/fp beacon|r  |  |cff00aeff/fp guide|r"
+            .. "|cfff5a623Core Slash Commands:|r |cff00aeff/fp|r  |  |cff00aeff/fp oncall|r  |  |cff00aeff/fp host|r  |  |cff00aeff/fp prompt|r  |  |cff00aeff/fp guide|r"
         )
         local canHostNow = (self.currentInn ~= nil) and (not self:IsBlockedInTransit()) and (not self.hostingActive)
         if self.hostingActive then
@@ -1840,7 +2677,7 @@ function FP:RefreshWalkthroughStep()
     else
         f.backBtn:Enable()
     end
-    f.nextBtn:SetText((step < 4) and "Next >" or "Finish")
+    f.nextBtn:SetText((step < WALKTHROUGH_TOTAL_STEPS) and "Next >" or "Finish")
 end
 
 function FP:ShowWalkthrough(stepNum, isManual)
@@ -1853,7 +2690,7 @@ function FP:ShowWalkthrough(stepNum, isManual)
     self:UpdateCurrentInn(true)
     self:RefreshScrollInfo()
     local f = self:EnsureWalkthroughFrame()
-    f._step = math_max(1, math_min(4, tonumber(stepNum) or 1))
+    f._step = math_max(1, math_min(WALKTHROUGH_TOTAL_STEPS, tonumber(stepNum) or 1))
     -- Default checked so dismissing once prevents automatic re-popping!
     f.cbDontShow:SetChecked(true)
     self:RefreshWalkthroughStep()
@@ -1861,7 +2698,13 @@ function FP:ShowWalkthrough(stepNum, isManual)
     if f.Raise then f:Raise() end
 end
 
+-- Unified suite tutorial entry point (callable from WOWEngine Core Tutorial Hub!)
+function FP:ShowGuide(stepNum)
+    self:ShowWalkthrough(stepNum or 1, true)
+end
+
 function FP:MaybeShowFirstTimeWalkthrough()
+    if self.IS_WOWENGINE_HOST or self.wowEngineNS then return end
     if self._walkthroughAutoShownThisSession then return end
     if InCombatLockdown and InCombatLockdown() then return end
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
@@ -2340,7 +3183,7 @@ function FP:EnsureLFGEmbedPanel()
 
     -- Quick Action Strip
     local btnHost = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-    btnHost:SetSize(102, 20)
+    btnHost:SetSize(82, 20)
     btnHost:SetPoint("TOPLEFT", 8, -46)
     btnHost:SetScript("OnClick", function()
         FP:ToggleHosting()
@@ -2348,18 +3191,28 @@ function FP:EnsureLFGEmbedPanel()
     end)
     p.btnHost = btnHost
 
+    local btnOnCall = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    btnOnCall:SetSize(68, 20)
+    btnOnCall:SetPoint("LEFT", btnHost, "RIGHT", 4, 0)
+    btnOnCall:SetText("|cff4cff88On-Call|r")
+    btnOnCall:SetScript("OnClick", function()
+        FP:HideLFGEmbedPanel()
+        FP:RequestOnCallSync(false)
+        FP:ToggleMainUI("oncall")
+    end)
+
     local btnStats = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-    btnStats:SetSize(84, 20)
-    btnStats:SetPoint("LEFT", btnHost, "RIGHT", 4, 0)
+    btnStats:SetSize(68, 20)
+    btnStats:SetPoint("LEFT", btnOnCall, "RIGHT", 4, 0)
     btnStats:SetText("Top-100")
     btnStats:SetScript("OnClick", function()
         if FP.ToggleStatsUI then FP:ToggleStatsUI() end
     end)
 
     local btnFull = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-    btnFull:SetSize(88, 20)
+    btnFull:SetSize(82, 20)
     btnFull:SetPoint("LEFT", btnStats, "RIGHT", 4, 0)
-    btnFull:SetText("Full Window")
+    btnFull:SetText("Full View")
     btnFull:SetScript("OnClick", function()
         FP:HideLFGEmbedPanel()
         FP:ToggleMainUI("network")
@@ -2851,6 +3704,12 @@ FP:RegisterUIListener("ForeverPortMainUI", function(kind, payload)
         FP:ShowHostPromptToast(payload)
     elseif kind == "HIDE_HOST_PROMPT" then
         FP:HideHostPromptToast()
+    elseif kind == "ONCALL_REQUEST_RECEIVED" then
+        FP:ShowOnCallRequestToast(payload)
+    elseif kind == "ONCALL_UPDATED" then
+        if FP.mainFrame and FP.mainFrame:IsShown() and FP.uiState.activeTab == "oncall" then
+            FP:RefreshOnCallPanel()
+        end
     elseif kind == "PLAYER_DEAD" then
         if FP.arrivalToast and FP.arrivalToast:IsShown() then
             FP.arrivalToast:Hide()
@@ -2859,6 +3718,7 @@ FP:RegisterUIListener("ForeverPortMainUI", function(kind, payload)
             FP.afkSummaryToast:Hide()
         end
         FP:HideHostPromptToast()
+        FP:HideOnCallRequestToast()
         if FP.walkthroughFrame and FP.walkthroughFrame:IsShown() then
             FP.walkthroughFrame:Hide()
         end
@@ -2907,6 +3767,9 @@ SlashCmdList["FOREVERPORT"] = function(msg)
     cmd = str_gsub(cmd, "%s+$", "")
     if cmd == "" then
         FP:ToggleMainUI("network")
+    elseif cmd == "oncall" or cmd == "runners" then
+        FP:RequestOnCallSync(false)
+        FP:ToggleMainUI("oncall")
     elseif cmd == "stats" or cmd == "top" or cmd == "graphs" then
         if FP.ToggleStatsUI then FP:ToggleStatsUI() else FP:ToggleMainUI() end
     elseif cmd == "afkstats" or cmd == "afk" then
@@ -2976,7 +3839,7 @@ SlashCmdList["FOREVERPORT"] = function(msg)
             FP:RefreshWalkthroughStep()
         end
     else
-        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp guide|r (4-Step Walkthrough), |cfff5a623/fp stats|r, |cfff5a623/fp afkstats|r, |cfff5a623/fp host|r, |cfff5a623/fp prompt|r (Inn Entry Prompt), |cfff5a623/fp afkfree|r, |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp fullname|r, |cfff5a623/fp theme|r.")
+        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp oncall|r (On-Call Runners), |cfff5a623/fp guide|r (5-Step Walkthrough), |cfff5a623/fp stats|r, |cfff5a623/fp afkstats|r, |cfff5a623/fp host|r, |cfff5a623/fp prompt|r, |cfff5a623/fp afkfree|r, |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp fullname|r, |cfff5a623/fp theme|r.")
     end
 end
 
@@ -2994,7 +3857,8 @@ if type(_G.IllusoryBiasHub) == "table" then
             onOpen = function() FP:ToggleMainUI("network") end,
             menuActions = {
                 { label = "ForeverPort Network", fn = function() FP:ToggleMainUI("network") end },
-                { label = "ForeverPort Host Guide", fn = function() FP:ShowWalkthrough(1, true) end },
+                { label = "ForeverPort On-Call Runners", fn = function() FP:RequestOnCallSync(false); FP:ToggleMainUI("oncall") end },
+                { label = "ForeverPort Guide (5 Steps)", fn = function() FP:ShowWalkthrough(1, true) end },
                 { label = "ForeverPort Top-100 Stats", fn = function()
                     if FP.ToggleStatsUI then FP:ToggleStatsUI() else FP:ToggleMainUI() end
                 end },
