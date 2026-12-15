@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.0.4.02"
+FP.VERSION = "1.0.4.03"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -985,26 +985,85 @@ end
 -- Official Inn State & Host Lifecycle (Auto-OFF on Leaving Inn / Flight Path!)
 -- ============================================================================
 
+local function IsSecretVal(v)
+    return type(issecretvalue) == "function" and issecretvalue(v) == true
+end
+
+local function SafeBoolCall(fn, ...)
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn, ...)
+    if (not ok) or IsSecretVal(v) then return false end
+    return v and true or false
+end
+
+function FP:IsPlayerResting()
+    return SafeBoolCall(IsResting)
+end
+
 function FP:IsBlockedInTransit()
-    if UnitOnTaxi then
-        local ok, onTaxi = pcall(UnitOnTaxi, "player")
-        if ok and onTaxi then
-            return true, "FLIGHT_PATH"
-        end
+    if SafeBoolCall(UnitOnTaxi, "player") then
+        return true, "FLIGHT_PATH"
     end
-    if IsFlying then
-        local ok, flying = pcall(IsFlying)
-        if ok and flying then
-            return true, "FLIGHT_PATH"
-        end
+    if SafeBoolCall(IsFlying) then
+        return true, "FLIGHT_PATH"
     end
-    if UnitIsDeadOrGhost then
-        local ok, dead = pcall(UnitIsDeadOrGhost, "player")
-        if ok and dead then
-            return true, "DEAD"
-        end
+    if SafeBoolCall(UnitIsDeadOrGhost, "player") then
+        return true, "DEAD"
     end
     return false, nil
+end
+
+function FP:CancelPauseWatchTicker()
+    if self.pauseWatchTicker and self.pauseWatchTicker.Cancel then
+        self.pauseWatchTicker:Cancel()
+    end
+    self.pauseWatchTicker = nil
+end
+
+function FP:SyncPauseWatchTicker()
+    -- Lightweight 1.5s watchdog ONLY while paused on flight/dead/outside-inn (0 CPU when not paused!)
+    local needWatch = (not self.hostingActive)
+        and (self.hostingPaused == true
+            or self.pauseReason == "FLIGHT_PATH"
+            or self.pauseReason == "DEAD"
+            or self.pauseReason == "FLYING"
+            or (self:GetSettings().autoHostInInn == true and self:IsBlockedInTransit()))
+    if not needWatch then
+        self:CancelPauseWatchTicker()
+        return
+    end
+    if self.pauseWatchTicker then return end
+    if C_Timer and C_Timer.NewTicker then
+        self.pauseWatchTicker = C_Timer.NewTicker(1.5, function()
+            if FP.hostingActive then
+                FP:CancelPauseWatchTicker()
+                return
+            end
+            FP:UpdateCurrentInn(false)
+            FP:SyncPauseWatchTicker()
+        end)
+    end
+end
+
+function FP:ScheduleFlightLandingCheck()
+    -- Bounded post-landing settle checks for 16001 (12.0 engine) UnitOnTaxi / IsResting lag
+    if not (C_Timer and C_Timer.After) then return end
+    self._flightCheckGen = (self._flightCheckGen or 0) + 1
+    local gen = self._flightCheckGen
+    local delays = { 0.25, 0.75, 1.5, 3.0 }
+    for i = 1, #delays do
+        C_Timer.After(delays[i], function()
+            if FP._flightCheckGen ~= gen then return end
+            if FP.hostingActive then
+                FP:CancelPauseWatchTicker()
+                return
+            end
+            if FP.hostingPaused or FP.pauseReason == "FLIGHT_PATH" or FP:GetSettings().autoHostInInn then
+                FP:UpdateCurrentInn(false)
+                FP:SyncPauseWatchTicker()
+            end
+        end)
+    end
 end
 
 function FP:SnoozeInnHostPrompt(innID)
@@ -1023,7 +1082,7 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
     end
     self._updatingInn = true
 
-    -- ERR-072: Strict transit guard (flight paths, flying, dead/ghost) -- NEVER host or prompt mid-air!
+    -- ERR-072 / Flight-Path Pause Guard: strictly pause mid-air & promote recent outdoor-inn walk-outs (<= 90s)
     local blocked, blockReason = self:IsBlockedInTransit()
     if blocked then
         self.currentInn = nil
@@ -1031,14 +1090,34 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
         if self.hostingActive then
             self.hostingPaused = true
             self.pauseReason = blockReason
+            self._wasFlightPaused = (blockReason == "FLIGHT_PATH")
+            self._flightLandedAt = nil
+            self._lastInnAutoStopAt = nil
             self:StopHosting(true, blockReason, true)
             if not quiet and blockReason == "FLIGHT_PATH" then
                 self:Print("ForeverPort Hosting |cfff5a623PAUSED (On Flight Path)|r -- will auto-resume once you land inside an Official Inn.")
             end
+        elseif blockReason == "FLIGHT_PATH" and (not self.hostingPaused) and self._lastInnAutoStopAt
+            and ((GetTime() - self._lastInnAutoStopAt) <= 90)
+        then
+            -- Walked straight from an outdoor Inn doorway to the Flight Master within 90s -> preserve flight resume!
+            self.hostingPaused = true
+            self.pauseReason = "FLIGHT_PATH"
+            self._wasFlightPaused = true
+            self._flightLandedAt = nil
+            self._lastInnAutoStopAt = nil
+            if not quiet then
+                self:Print("ForeverPort Hosting |cfff5a623PAUSED (On Flight Path)|r -- will auto-resume once you land inside an Official Inn.")
+            end
         elseif self.hostingPaused or self:GetSettings().autoHostInInn then
             self.pauseReason = blockReason
+            if blockReason == "FLIGHT_PATH" then
+                self._wasFlightPaused = true
+                self._flightLandedAt = nil
+            end
         end
         self._updatingInn = false
+        self:SyncPauseWatchTicker()
         self:NotifyUI("HIDE_HOST_PROMPT")
         self:NotifyUI("INN_UPDATED", nil)
         return nil, blockReason
@@ -1053,15 +1132,25 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
     self.currentInn = inn
     self.currentInnReason = reason
 
-    -- Clear flight-path pause reason once grounded outside an inn
+    -- Preserve FLIGHT_PATH reason for a 3.5s touchdown settle grace while IsResting() flips true on capital flight pads
     if (not inn) and self.pauseReason == "FLIGHT_PATH" then
-        self.pauseReason = "OUTSIDE_INN"
+        local nowT = GetTime()
+        if not self._flightLandedAt then
+            self._flightLandedAt = nowT
+        end
+        if (nowT - self._flightLandedAt) >= 3.5 then
+            self.pauseReason = "OUTSIDE_INN"
+        end
+    elseif inn then
+        self._flightLandedAt = nil
     end
 
     local shouldPromptInn = nil
+    local resting = self:IsPlayerResting()
 
     -- CRITICAL: Auto-turn OFF hosting immediately upon leaving an official Inn/Capital!
     if self.hostingActive and not inn then
+        self._lastInnAutoStopAt = GetTime()
         self:StopHosting(true, reason)
         if not quiet then
             if reason == "CAMP_REST" then
@@ -1078,15 +1167,23 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
         end
         self:SendHostBeacon()
     elseif (not skipAutoHost) and (not self.hostingActive) and (not self._startingHost) and inn
-        and (IsResting and IsResting())
+        and resting
         and (self:GetSettings().autoHostInInn or self.hostingPaused)
     then
-        local wasFlightPaused = (self.hostingPaused and self.pauseReason == "FLIGHT_PATH")
+        local wasFlightPaused = (self.hostingPaused and (self.pauseReason == "FLIGHT_PATH" or self._wasFlightPaused))
         self.hostingPaused = false
         self.pauseReason = nil
+        self._wasFlightPaused = nil
+        self._flightLandedAt = nil
+        self._lastInnAutoStopAt = nil
+        self:CancelPauseWatchTicker()
+        -- Release _updatingInn before StartHosting so StartHosting refreshes cleanly without re-entrancy block
+        self._updatingInn = false
         self:StartHosting(not wasFlightPaused)
+        self:NotifyUI("INN_UPDATED", inn)
+        return inn, reason
     elseif (not skipAutoHost) and (not self.hostingActive) and (not self._startingHost) and inn
-        and (IsResting and IsResting())
+        and resting
         and (self:GetSettings().promptHostOnInnEnter ~= false)
         and (not (InCombatLockdown and InCombatLockdown()))
     then
@@ -1102,6 +1199,7 @@ function FP:UpdateCurrentInn(quiet, skipAutoHost)
     end
 
     self._updatingInn = false
+    self:SyncPauseWatchTicker()
     if not inn or self.hostingActive then
         self:NotifyUI("HIDE_HOST_PROMPT")
     elseif shouldPromptInn then
@@ -1552,6 +1650,10 @@ function FP:StartHosting(quiet)
     self.hostingActive = true
     self.hostingPaused = false
     self.pauseReason = nil
+    self._wasFlightPaused = nil
+    self._flightLandedAt = nil
+    self._lastInnAutoStopAt = nil
+    self:CancelPauseWatchTicker()
     self._startingHost = false
     self:EnsureHiddenChannel()
     self:SyncAfkHostingState(true)
@@ -1595,6 +1697,13 @@ function FP:StopHosting(quiet, reason, preservePause)
     if not preservePause then
         self.hostingPaused = false
         self.pauseReason = nil
+        self._wasFlightPaused = nil
+        self._flightLandedAt = nil
+        if not reason then
+            -- Explicit manual StopHosting clears outdoor-inn walk-out flight promotion!
+            self._lastInnAutoStopAt = nil
+        end
+        self:CancelPauseWatchTicker()
     end
     if self.afkSession then
         self:FinalizeAfkSession(not quiet)
@@ -3135,11 +3244,25 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     elseif event == "PLAYER_ENTERING_WORLD" then
         FP:RefreshScrollInfo()
         FP:UpdateCurrentInn(true)
+        if FP.hostingPaused or FP.pauseReason == "FLIGHT_PATH" or FP:GetSettings().autoHostInInn then
+            FP:ScheduleFlightLandingCheck()
+            FP:SyncPauseWatchTicker()
+        end
         CheckTravelerArrival()
-    elseif event == "PLAYER_CONTROL_LOST" or event == "PLAYER_CONTROL_GAINED" then
+    elseif event == "PLAYER_CONTROL_LOST" then
         FP:UpdateCurrentInn(false)
+        FP:SyncPauseWatchTicker()
+    elseif event == "PLAYER_CONTROL_GAINED" then
+        FP:UpdateCurrentInn(false)
+        FP:ScheduleFlightLandingCheck()
+        FP:SyncPauseWatchTicker()
+        CheckTravelerArrival()
     elseif event == "PLAYER_UPDATE_RESTING" or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
         FP:UpdateCurrentInn(false)
+        if FP.hostingPaused or FP.pauseReason == "FLIGHT_PATH" then
+            FP:ScheduleFlightLandingCheck()
+        end
+        FP:SyncPauseWatchTicker()
         CheckTravelerArrival()
     elseif event == "CHAT_MSG_ADDON" then
         FP:HandleAddonMessage(arg1, arg2, arg3, arg4)

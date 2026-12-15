@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.61.21.01 (2026-12-15 — Hotfix: Mirrored ForeverPort v1.0.4.03 Thunder Bluff & Capital Flight-Path Auto-Resume — ERR-090)
+
+- **Hotfix `ERR-090` — Mirrored `ForeverPort v1.0.4.03` (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `Modules/WOWEngine_ForeverPort/ForeverPortInns.lua`):**
+  - Eliminated the `16001` (`12.0` engine) `PLAYER_CONTROL_GAINED` vs `UnitOnTaxi("player")` / `IsResting()` settle race that left hosting stuck in `PAUSED (On Flight Path)` after landing at Thunder Bluff (or any capital/inn flight pad) via bounded post-landing `C_Timer.After` settle checks (`0.25s`, `0.75s`, `1.5s`, `3.0s`) and a lightweight `1.5s` `pauseWatchTicker` active only while paused (`0.00 ms` idle CPU when active or stopped).
+  - Added a `3.5s` touchdown settle grace (preventing `OUTSIDE_INN` pill flicker), `90s` outdoor-inn walk-out -> flight-path resume promotion (cleared on explicit manual Stop Hosting), complete Thunder Bluff (`Central Rise`, `Wind Rider Roost`, `High Rise`, `Middle Rise`) & 6-capital flight-pad subzone aliases, `mapID`-first `Pass 2` capital matching (`1456` TB), empty `GetRealZoneText()` -> `GetZoneText()` fallback, and `16001` `issecretvalue` + `pcall` shields.
+  - Verified `21/21` 5-repo byte-identical SHA-256 parity (`ForeverPortCore.lua` `FC6DEA7D...`, `ForeverPortInns.lua` `DF5A1621...`) and `0` errors across all strict validators.
+
 ## 1.61.21 (2026-12-15 — Full Feature Release: 9-Class 1.60.1 Master Talent & PvP BiS Mega-Upgrade + Snuggies v1.0.15.04 ERR-088)
 
 - **P0 Hotfix `ERR-088` — Mirrored `Snuggies v1.0.15.04` (`Modules/WOWEngine_Snuggies/Snuggies.lua`):**

@@ -19,18 +19,44 @@ local str_lower, str_find, str_gsub, str_match, str_format, str_sub = string.low
 local tbl_insert = table.insert
 
 local Inns = {}
-Inns.VERSION = "1.0.0"
+Inns.VERSION = "1.0.4.03"
+
+-- Interface 16001 (12.0 engine) secret-value safe wrappers
+local function IsSecretVal(v)
+    return type(issecretvalue) == "function" and issecretvalue(v) == true
+end
+
+local function SafeBoolCall(fn, ...)
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn, ...)
+    if (not ok) or IsSecretVal(v) then return false end
+    return v and true or false
+end
+
+local function SafeStrCall(fn, ...)
+    if type(fn) ~= "function" then return "" end
+    local ok, v = pcall(fn, ...)
+    if (not ok) or IsSecretVal(v) or type(v) ~= "string" then return "" end
+    return v
+end
+
+local function SafeNumCall(fn, ...)
+    if type(fn) ~= "function" then return 0 end
+    local ok, v = pcall(fn, ...)
+    if (not ok) or IsSecretVal(v) then return 0 end
+    return tonumber(v) or 0
+end
 
 -- Official verified WoW: Forever (1.60.1) Capitals & Inns
 -- faction: "A" (Alliance), "H" (Horde), "N" (Neutral / Both)
 local STATIC_INNS = {
-    -- Major Capitals (6)
-    { id = "sw_city",       name = "Stormwind City",      zone = "Stormwind City",        continent = "Eastern Kingdoms", faction = "A", mapID = 1453, isCapital = true,  aliases = "trade district,pig and whistle,gilded rose,stormwind" },
-    { id = "if_city",       name = "Ironforge",           zone = "Ironforge",             continent = "Eastern Kingdoms", faction = "A", mapID = 1455, isCapital = true,  aliases = "stonefire tavern,commons,ironforge" },
-    { id = "darn_city",     name = "Darnassus",           zone = "Darnassus",             continent = "Kalimdor",         faction = "A", mapID = 1457, isCapital = true,  aliases = "craftsmen's terrace,darnassus" },
-    { id = "org_city",      name = "Orgrimmar",           zone = "Orgrimmar",             continent = "Kalimdor",         faction = "H", mapID = 1454, isCapital = true,  aliases = "valley of strength,orgrimmar" },
-    { id = "tb_city",       name = "Thunder Bluff",       zone = "Thunder Bluff",         continent = "Kalimdor",         faction = "H", mapID = 1456, isCapital = true,  aliases = "lower rise,thunder bluff" },
-    { id = "uc_city",       name = "Undercity",           zone = "Undercity",             continent = "Eastern Kingdoms", faction = "H", mapID = 1458, isCapital = true,  aliases = "trade quarter,undercity" },
+    -- Major Capitals (6) -- includes all flight pad & district subzones
+    { id = "sw_city",       name = "Stormwind City",      zone = "Stormwind City",        continent = "Eastern Kingdoms", faction = "A", mapID = 1453, isCapital = true,  aliases = "trade district,pig and whistle,gilded rose,mage quarter,cathedral square,dwarven district,old town,the park,stormwind" },
+    { id = "if_city",       name = "Ironforge",           zone = "Ironforge",             continent = "Eastern Kingdoms", faction = "A", mapID = 1455, isCapital = true,  aliases = "stonefire tavern,commons,the commons,the great forge,mystic ward,hall of explorers,military ward,tinker town,ironforge" },
+    { id = "darn_city",     name = "Darnassus",           zone = "Darnassus",             continent = "Kalimdor",         faction = "A", mapID = 1457, isCapital = true,  aliases = "craftsmen's terrace,warrior's terrace,tradesmen's terrace,temple of the moon,cenarion enclave,darnassus" },
+    { id = "org_city",      name = "Orgrimmar",           zone = "Orgrimmar",             continent = "Kalimdor",         faction = "H", mapID = 1454, isCapital = true,  aliases = "valley of strength,valley of honor,valley of spirits,valley of wisdom,the drag,cleft of shadow,skyway,orgrimmar" },
+    { id = "tb_city",       name = "Thunder Bluff",       zone = "Thunder Bluff",         continent = "Kalimdor",         faction = "H", mapID = 1456, isCapital = true,  aliases = "lower rise,middle rise,high rise,central rise,wind rider roost,elder rise,hunter rise,spirit rise,thunder bluff" },
+    { id = "uc_city",       name = "Undercity",           zone = "Undercity",             continent = "Eastern Kingdoms", faction = "H", mapID = 1458, isCapital = true,  aliases = "trade quarter,war quarter,magic quarter,rogues' quarter,apothecarium,royal quarter,sewers,undercity" },
 
     -- WoW: Forever Exclusive Zones (5)
     { id = "z_shendar",     name = "Shen'dar Village",    zone = "Zephras Isle",          continent = "Zephras Isle",     faction = "N", mapID = 2521, isCapital = false, aliases = "shendar,shen'dar,zephras" },
@@ -252,12 +278,12 @@ function Inns:MatchInnByLocation(zoneText, subZoneText, mapID, factionCode)
         end
     end
 
-    -- Pass 2: Major capital exact zone match
-    if zLow ~= "" then
+    -- Pass 2: Major capital exact zone or mapID match (matches TB 1456 / capitals even if zone text lags!)
+    if zLow ~= "" or mID > 0 then
         for i = 1, #ALL_LIST do
             local inn = ALL_LIST[i]
             if inn.isCapital and self:IsInnValidForFaction(inn, fCode) then
-                if zLow == str_lower(inn.zone) or (mID > 0 and inn.mapID == mID) then
+                if (zLow ~= "" and zLow == str_lower(inn.zone)) or (mID > 0 and inn.mapID == mID) then
                     return inn
                 end
             end
@@ -301,26 +327,23 @@ end
 -- Detects whether the player is currently inside an OFFICIAL Inn or Major Capital.
 -- Strictly returns (innEntry, nil) when valid, or (nil, reasonCode) when not eligible.
 function Inns:DetectCurrentOfficialInn()
-    if IsInInstance then
-        local inInst = IsInInstance()
-        if inInst then
-            return nil, "INSTANCE"
-        end
+    if SafeBoolCall(IsInInstance) then
+        return nil, "INSTANCE"
     end
 
-    local resting = IsResting and IsResting() or false
+    local resting = SafeBoolCall(IsResting)
     if not resting then
         return nil, "NOT_RESTING"
     end
 
-    local zone = (GetRealZoneText and GetRealZoneText()) or (GetZoneText and GetZoneText()) or ""
-    local subZone = (GetSubZoneText and GetSubZoneText()) or ""
+    local zone = SafeStrCall(GetRealZoneText)
+    if zone == "" then
+        zone = SafeStrCall(GetZoneText)
+    end
+    local subZone = SafeStrCall(GetSubZoneText)
     local mapID = 0
     if C_Map and C_Map.GetBestMapForUnit then
-        local ok, m = pcall(C_Map.GetBestMapForUnit, "player")
-        if ok and tonumber(m) then
-            mapID = tonumber(m)
-        end
+        mapID = SafeNumCall(C_Map.GetBestMapForUnit, "player")
     end
 
     local fCode = self:GetPlayerFactionCode()
