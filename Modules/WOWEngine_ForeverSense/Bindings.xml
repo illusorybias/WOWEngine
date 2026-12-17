@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="CLICK ForeverSenseSwapBtn:LeftButton" header="FOREVERSENSE">
+        -- Bound directly to SecureActionButtonTemplate (zero taint, zero /run or /script)
+    </Binding>
+</Bindings>

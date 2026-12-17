@@ -6,6 +6,7 @@ move-folders:
   WOWEngine/Modules/WOWEngine_Waves: WOWEngine_Waves
   WOWEngine/Modules/WOWEngine_ForeverPort: WOWEngine_ForeverPort
   WOWEngine/Modules/WOWEngine_ForeverBarker: WOWEngine_ForeverBarker
+  WOWEngine/Modules/WOWEngine_ForeverSense: WOWEngine_ForeverSense
 
 # Note: In-game load order uses OptionalDeps in WOWEngine.toc; CurseForge optional
 # project relations are managed via the CurseForge Author UI to avoid Upload API

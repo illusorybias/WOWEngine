@@ -255,6 +255,13 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             end
         elseif cmd == "tutorial" or cmd == "walkthrough" then
             if NS.ShowGuide then NS:ShowGuide(1) end
+        elseif cmd == "sense" or cmd == "track" or cmd == "foreversense" then
+            local api = NS.ForeverSense or _G.ForeverSense
+            if api and api.ToggleSettingsFrame then
+                api:ToggleSettingsFrame()
+            else
+                NS:Print("|cffff9900ForeverSense module is currently disabled in the AddOn List.|r")
+            end
         elseif cmd == "guide" then
             local sub = string.lower(C.Trim(rest or ""))
             if sub == "ref" or sub == "reference" or sub == "spec" or sub == "class" then
@@ -1812,6 +1819,9 @@ function NS:OpenMatricesHub()
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverPort"]) == "table")
             local hasForeverBarker = (NS.ForeverBarker ~= nil) or (type(_G.ForeverBarker) == "table")
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverBarker"]) == "table")
+            local fsApi = NS.ForeverSense or _G.ForeverSense
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverSense"]) == "table" and _G.WOWEngineModules["ForeverSense"].api)
+            local showForeverSense = (type(fsApi) == "table" and type(fsApi.IsDualGatherer) == "function" and fsApi:IsDualGatherer() == true)
 
             local baseCards = {
                 {
@@ -2163,6 +2173,9 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverPort"]) == "table")
             local hasForeverBarker = (NS.ForeverBarker ~= nil) or (type(_G.ForeverBarker) == "table")
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverBarker"]) == "table")
+            local fsApi = NS.ForeverSense or _G.ForeverSense
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverSense"]) == "table" and _G.WOWEngineModules["ForeverSense"].api)
+            local showForeverSense = (type(fsApi) == "table" and type(fsApi.IsDualGatherer) == "function" and fsApi:IsDualGatherer() == true)
 
             local leftSections = {
                 {
@@ -2236,6 +2249,19 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                         { label = "Toggle Barker Mode", fn = function()
                             local api = NS.ForeverBarker or _G.ForeverBarker
                             if api and api.ToggleBarking then api:ToggleBarking() end
+                        end },
+                    },
+                })
+            end
+            if showForeverSense then
+                table.insert(leftSections, {
+                    header = "ForeverSense (Mining/Herb)",
+                    items = {
+                        { label = "ForeverSense Settings", fn = function()
+                            if fsApi and fsApi.ToggleSettingsFrame then fsApi:ToggleSettingsFrame() end
+                        end },
+                        { label = "Pause / Resume Auto-Cycle", fn = function()
+                            if fsApi and fsApi.TogglePause then fsApi:TogglePause(false) end
                         end },
                     },
                 })
@@ -2675,7 +2701,7 @@ local CORE_GUIDE_STEPS = {
     {
         title = "Bundled Module Tutorials (1-Click Launchers!)",
         heading = "|cfff5a6235. Launch Any Module Tutorial in 1 Click|r",
-        body = "WOWEngine bundles 4 modular companion addons (each also available standalone on CurseForge with zero conflicts). Click any button below to open its interactive walkthrough:",
+        body = "WOWEngine bundles 5 modular companion addons (each also available standalone on CurseForge with zero conflicts). Click any button below to open its interactive walkthrough:",
     },
 }
 
@@ -2825,17 +2851,18 @@ function NS:EnsureCoreGuideFrame()
     end)
     f.btnStatCaps = btnStatCaps
 
-    -- Step 5: 4 Bundled Module 1-Click Tutorial Launchers (2x2 clean grid, y = -116 & -152)
+    -- Step 5: 5 Bundled Module 1-Click Tutorial Launchers (clean 2+2+1 grid, y = -104, -138, -172)
     local modLaunchDefs = {
-        { x = 14,  y = -116, label = "|cfff5a623Snuggies Guide|r (Camp & Bag)",    fn = function() OpenModuleGuide("Snuggies", "Snuggies", "Snuggies", "/snuggies guide") end },
-        { x = 270, y = -116, label = "|cff00aeffForeverWaves Guide|r (Gantt)",     fn = function() OpenModuleGuide("ForeverWaves", "ForeverWaves", "WaveGantt", "/fw guide") end },
-        { x = 14,  y = -152, label = "|cff4cff88ForeverPort Guide|r (Inns/OnCall)",fn = function() OpenModuleGuide("ForeverPort", "ForeverPort", "ForeverPort", "/fp guide") end },
-        { x = 270, y = -152, label = "|cffc084fcForeverBarker Guide|r (Crafters)", fn = function() OpenModuleGuide("ForeverBarker", "ForeverBarker", "ForeverBarker", "/fb guide") end },
+        { x = 14,  y = -104, label = "|cfff5a623Snuggies Guide|r (Camp & Bag)",    fn = function() OpenModuleGuide("Snuggies", "Snuggies", "Snuggies", "/snuggies guide") end },
+        { x = 270, y = -104, label = "|cff00aeffForeverWaves Guide|r (Gantt)",     fn = function() OpenModuleGuide("ForeverWaves", "ForeverWaves", "WaveGantt", "/fw guide") end },
+        { x = 14,  y = -138, label = "|cff4cff88ForeverPort Guide|r (Inns/OnCall)",fn = function() OpenModuleGuide("ForeverPort", "ForeverPort", "ForeverPort", "/fp guide") end },
+        { x = 270, y = -138, label = "|cffc084fcForeverBarker Guide|r (Crafters)", fn = function() OpenModuleGuide("ForeverBarker", "ForeverBarker", "ForeverBarker", "/fb guide") end },
+        { x = 142, y = -172, label = "|cff4cff88ForeverSense Guide|r (Mine/Herb)", fn = function() OpenModuleGuide("ForeverSense", "ForeverSense", "ForeverSense", "/fs guide") end },
     }
     f.modBtns = {}
     for i, md in ipairs(modLaunchDefs) do
         local mb = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-        mb:SetSize(246, 28)
+        mb:SetSize(246, 26)
         mb:SetPoint("TOPLEFT", md.x, md.y)
         mb:SetText(md.label)
         mb:SetScript("OnClick", md.fn)
@@ -2843,10 +2870,10 @@ function NS:EnsureCoreGuideFrame()
     end
 
     local modHint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    modHint:SetPoint("TOPLEFT", 14, -196)
+    modHint:SetPoint("TOPLEFT", 14, -208)
     modHint:SetWidth(504)
     modHint:SetJustifyH("LEFT")
-    modHint:SetText("Tip: You can also launch each module's guide anytime via /snuggies guide, /fw guide, /fp guide, or /fb guide!")
+    modHint:SetText("Tip: Also open guides anytime via /snuggies guide, /fw guide, /fp guide, /fb guide, or /fs guide!")
     f.modHint = modHint
 
     -- Footer Row A: Don't show automatically + Step Counter

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.63.0 (2026-12-17 — Full Feature Release: Bundled WOWEngine_ForeverSense Dual Mining/Herbalism Swapper — FU-108)
+
+- **New Bundled Child Sub-Addon `WOWEngine_ForeverSense` (`Modules/WOWEngine_ForeverSense/` — `FU-108`):**
+  - **Automatic Dual-Gatherer Detection (`0.00 ms` Dormant Otherwise):** Uses 3-layer `16001`-safe detection (`GetSkillLineInfo`, `C_TradeSkillUI`, and `Find Minerals` `2580` / `Find Herbs` `2383` spell & minimap probes) so **ForeverSense** activates automatically **ONLY** on characters who have **BOTH Mining AND Herbalism** — staying completely dormant (`0` timers, hidden pill, zero Quick Menu clutter) on all other characters and waking live if you learn the second profession!
+  - **Dual-Path Blizzard TOS-Compliant Swapper:** Path A (`C_Minimap.SetTracking` Smart Auto-Cycle every `2–10s`, default `3s`, wrapped with `16001` `issecretvalue` + `pcall` guards and **9 automatic safety pause gates**: Combat, Gathering/Casting, Looting, Flight Paths, Dead/Ghost, AFK, Instances, Rested Cities/Inns, and automatic yield to any other active `type == "spell"` tracker) + Path B (zero-taint `SecureActionButtonTemplate` draggable `HIGH`-strata Tracking Pill & native `Bindings.xml` keybind using pure `/cast`, zero `/run` or `/script`!).
+  - **Full Suite Integration:** Added 6th top-level packaged folder `WOWEngine_ForeverSense` in `.pkgmeta`, 9th `+` subcategory under `Options -> AddOns -> WOWEngine -> ForeverSense Tracking Swapper`, dynamic dual-gatherer Quick Menu controls & `/he sense` shortcut, **Step 5** 5th 1-click tutorial launcher (`ForeverSense:ShowGuide(step)`), custom `128x128` round TGA emblem (`Media/ForeverSense-Icon.tga`), and **6-repo byte-identical SHA-256 parity (`MATCH=True`)** with standalone **`ForeverSense v1.0.0`**!
+
 ## 1.62.0 (2026-12-15 — Full Feature Release: ForeverPort On-Call Inn Runners DB & Unified Suite-Wide Interactive Tutorials — FU-106 & FU-107)
 
 - **Unified 5-Step Core Tutorial Hub (`WOWEngineGuideFrame` — `UI.lua` — `FU-107`):**

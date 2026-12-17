@@ -115,6 +115,18 @@ local function GetForeverBarkerModuleMode()
     return "disabled", "|cffff9900Disabled|r — Enable |cffffd100WOWEngine_ForeverBarker|r or install standalone |cffffd100ForeverBarker|r in the AddOn List."
 end
 
+local function GetForeverSenseModuleMode()
+    local mods = _G.WOWEngineModules
+    local fs = type(mods) == "table" and mods["ForeverSense"] or nil
+    if type(fs) == "table" and fs.standalone then
+        return "standalone", "|cff00ff88Standalone Addon (ForeverSense)|r -- Embedded WOWEngine_ForeverSense auto-yielded cleanly."
+    end
+    if (NS.subAddonLoaded and NS.subAddonLoaded["WOWEngine_ForeverSense"]) or NS.ForeverSense or _G.ForeverSense then
+        return "embedded", "|cff00aeffEmbedded Sub-Addon (WOWEngine_ForeverSense)|r -- Active inside WOWEngine."
+    end
+    return "disabled", "|cffff9900Disabled|r -- Enable |cffffd100WOWEngine_ForeverSense|r or install standalone |cffffd100ForeverSense|r in the AddOn List."
+end
+
 local function RegisterSubcategoryPanel(subKey, subTitle, subPanel)
     SP.subPanels = SP.subPanels or {}
     SP.subCategories = SP.subCategories or {}
@@ -292,9 +304,10 @@ function SP:Init()
         local _, waveTxt = GetWavesModuleMode()
         local _, portTxt = GetForeverPortModuleMode()
         local _, barkTxt = GetForeverBarkerModuleMode()
+        local _, senseTxt = GetForeverSenseModuleMode()
         modBody:SetText(string.format(
-            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s\n  • |cffffd100ForeverPort Inn Network:|r %s\n  • |cffffd100ForeverBarker Market:|r %s",
-            snugTxt, waveTxt, portTxt, barkTxt
+            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s\n  • |cffffd100ForeverPort Inn Network:|r %s\n  • |cffffd100ForeverBarker Market:|r %s\n  • |cffffd100ForeverSense Swapper:|r %s",
+            snugTxt, waveTxt, portTxt, barkTxt, senseTxt
         ))
     end
 
@@ -979,6 +992,79 @@ function SP:Init()
         bToggleBark:SetEnabled(enabled)
     end)
     RegisterSubcategoryPanel("foreverbarker", "ForeverBarker Crafter Market", pBark)
+
+    -- ============================================================
+    -- SUBCATEGORY 9: ForeverSense Tracking Swapper (Mining + Herbalism)
+    -- ============================================================
+    local pSense = CreateFrame("Frame", "WOWEngineOptSubForeverSense", UIParent)
+    local _, sSense = CreateSubHeader(pSense,
+        "|cff00aeffWOWEngine|r -- |cfff5a623ForeverSense Tracking Swapper|r",
+        "Automatic dual Mining (Find Minerals 2580) & Herbalism (Find Herbs 2383) swapper. Activates ONLY on dual-gatherer characters (0.00 ms dormant otherwise).")
+
+    local senseStatusLbl = pSense:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    senseStatusLbl:SetPoint("TOPLEFT", sSense, "BOTTOMLEFT", 0, -12)
+    senseStatusLbl:SetWidth(575)
+    senseStatusLbl:SetJustifyH("LEFT")
+
+    local bOpenSense = CreateActionButton(pSense, 160, 24, "Open ForeverSense (/fs)", function()
+        local api = NS.ForeverSense or _G.ForeverSense
+        if api and api.ToggleSettingsFrame then
+            api:ToggleSettingsFrame()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverSense module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bOpenSense:SetPoint("TOPLEFT", senseStatusLbl, "BOTTOMLEFT", 0, -14)
+
+    local bToggleSense = CreateActionButton(pSense, 146, 24, "Toggle Auto-Cycle", function()
+        local api = NS.ForeverSense or _G.ForeverSense
+        if api and api.TogglePause then
+            api:TogglePause(false)
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverSense module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bToggleSense:SetPoint("LEFT", bOpenSense, "RIGHT", 8, 0)
+
+    local bSenseGuide = CreateActionButton(pSense, 130, 24, "|cfff5a6234-Step Guide|r", function()
+        local api = NS.ForeverSense or _G.ForeverSense
+        if api and api.ShowGuide then
+            api:ShowGuide(1, true)
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverSense module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bSenseGuide:SetPoint("LEFT", bToggleSense, "RIGHT", 8, 0)
+
+    local senseInfo = pSense:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    senseInfo:SetPoint("TOPLEFT", bOpenSense, "BOTTOMLEFT", 0, -16)
+    senseInfo:SetWidth(575)
+    senseInfo:SetJustifyH("LEFT")
+    senseInfo:SetText(
+        "|cffffd100ForeverSense Quick Commands & TOS Guarantees:|r\n" ..
+        "  - |cff00ff88/fs|r or |cff00ff88/he sense|r -- Open Settings & Status   |   |cff00ff88/fs toggle|r -- Pause/Resume Auto-Cycle\n" ..
+        "  - |cff00ff88/fs interval <2-10>|r -- Set Swap Timer   |   |cff00ff88/fs guide|r -- Open 4-Step Quick-Start Guide\n" ..
+        "  - |cffffd100100% Blizzard TOS Compliant:|r Out-of-combat C_Minimap.SetTracking (9 safety gates) + zero-taint SecureActionButton pill & Keybind."
+    )
+
+    pSense:SetScript("OnShow", function()
+        local mode, modeTxt = GetForeverSenseModuleMode()
+        local api = NS.ForeverSense or _G.ForeverSense
+        local detLine = ""
+        if type(api) == "table" and type(api.IsDualGatherer) == "function" then
+            if api:IsDualGatherer() then
+                detLine = "\n|cffffd100Character Detection:|r |cff00ff88Dual Mining + Herbalism ACTIVE|r (" .. tostring(api:FormatPauseLabel(api.pauseReason)) .. ")"
+            else
+                detLine = "\n|cffffd100Character Detection:|r |cffaaaaaaDormant (0.00 ms -- requires BOTH Mining & Herbalism)|r"
+            end
+        end
+        senseStatusLbl:SetText("|cffffd100Active Mode:|r " .. modeTxt .. detLine)
+        local enabled = (mode ~= "disabled")
+        bOpenSense:SetEnabled(enabled)
+        bToggleSense:SetEnabled(enabled)
+        bSenseGuide:SetEnabled(enabled)
+    end)
+    RegisterSubcategoryPanel("foreversense", "ForeverSense Tracking Swapper", pSense)
 end
 
 local spInit = CreateFrame("Frame")
