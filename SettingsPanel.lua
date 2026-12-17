@@ -127,6 +127,18 @@ local function GetForeverSenseModuleMode()
     return "disabled", "|cffff9900Disabled|r -- Enable |cffffd100WOWEngine_ForeverSense|r or install standalone |cffffd100ForeverSense|r in the AddOn List."
 end
 
+local function GetForeverCrestModuleMode()
+    local mods = _G.WOWEngineModules
+    local fc = type(mods) == "table" and mods["ForeverCrest"] or nil
+    if type(fc) == "table" and fc.standalone then
+        return "standalone", "|cff00ff88Standalone Addon (ForeverCrest)|r -- Embedded WOWEngine_ForeverCrest auto-yielded cleanly."
+    end
+    if (NS.subAddonLoaded and NS.subAddonLoaded["WOWEngine_ForeverCrest"]) or NS.ForeverCrest or _G.ForeverCrest then
+        return "embedded", "|cff00aeffEmbedded Sub-Addon (WOWEngine_ForeverCrest)|r -- Active inside WOWEngine."
+    end
+    return "disabled", "|cffff9900Disabled|r -- Enable |cffffd100WOWEngine_ForeverCrest|r or install standalone |cffffd100ForeverCrest|r in the AddOn List."
+end
+
 local function RegisterSubcategoryPanel(subKey, subTitle, subPanel)
     SP.subPanels = SP.subPanels or {}
     SP.subCategories = SP.subCategories or {}
@@ -305,9 +317,10 @@ function SP:Init()
         local _, portTxt = GetForeverPortModuleMode()
         local _, barkTxt = GetForeverBarkerModuleMode()
         local _, senseTxt = GetForeverSenseModuleMode()
+        local _, crestTxt = GetForeverCrestModuleMode()
         modBody:SetText(string.format(
-            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s\n  • |cffffd100ForeverPort Inn Network:|r %s\n  • |cffffd100ForeverBarker Market:|r %s\n  • |cffffd100ForeverSense Swapper:|r %s",
-            snugTxt, waveTxt, portTxt, barkTxt, senseTxt
+            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s\n  • |cffffd100ForeverPort Inn Network:|r %s\n  • |cffffd100ForeverBarker Market:|r %s\n  • |cffffd100ForeverSense Swapper:|r %s\n  • |cffffd100ForeverCrest Detector:|r %s",
+            snugTxt, waveTxt, portTxt, barkTxt, senseTxt, crestTxt
         ))
     end
 
@@ -1065,6 +1078,77 @@ function SP:Init()
         bSenseGuide:SetEnabled(enabled)
     end)
     RegisterSubcategoryPanel("foreversense", "ForeverSense Tracking Swapper", pSense)
+
+    -- ============================================================
+    -- SUBCATEGORY 10: ForeverCrest Detector (Ruins of Lordaeron)
+    -- ============================================================
+    local pCrest = CreateFrame("Frame", "WOWEngineOptSubForeverCrest", UIParent)
+    local _, sCrest = CreateSubHeader(pCrest,
+        "|cff00aeffWOWEngine|r -- |cfff5a623ForeverCrest Detector|r",
+        "5-layer Crest of Lordaeron hidden shield detector, loud alert sound, pulsing Minimap marker & party-synced 5-spot HUD inside Ruins of Lordaeron (instance 2999).")
+
+    local crestStatusLbl = pCrest:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    crestStatusLbl:SetPoint("TOPLEFT", sCrest, "BOTTOMLEFT", 0, -12)
+    crestStatusLbl:SetWidth(575)
+    crestStatusLbl:SetJustifyH("LEFT")
+
+    local bOpenCrest = CreateActionButton(pCrest, 156, 24, "Open ForeverCrest (/fc)", function()
+        local api = NS.ForeverCrest or _G.ForeverCrest
+        if api and api.ToggleSettingsFrame then
+            api:ToggleSettingsFrame()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverCrest module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bOpenCrest:SetPoint("TOPLEFT", crestStatusLbl, "BOTTOMLEFT", 0, -14)
+
+    local bTestCrest = CreateActionButton(pCrest, 146, 24, "|cff4cff88Test Alert (/fc test)|r", function()
+        local api = NS.ForeverCrest or _G.ForeverCrest
+        if api and api.TriggerTestPreview then
+            api:TriggerTestPreview()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverCrest module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bTestCrest:SetPoint("LEFT", bOpenCrest, "RIGHT", 8, 0)
+
+    local bCrestGuide = CreateActionButton(pCrest, 130, 24, "|cfff5a6234-Step Guide|r", function()
+        local api = NS.ForeverCrest or _G.ForeverCrest
+        if api and api.ShowGuide then
+            api:ShowGuide(1, true)
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverCrest module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bCrestGuide:SetPoint("LEFT", bTestCrest, "RIGHT", 8, 0)
+
+    local crestInfo = pCrest:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    crestInfo:SetPoint("TOPLEFT", bOpenCrest, "BOTTOMLEFT", 0, -16)
+    crestInfo:SetWidth(575)
+    crestInfo:SetJustifyH("LEFT")
+    crestInfo:SetText(
+        "|cffffd100ForeverCrest Quick Commands & TOS Guarantees:|r\n" ..
+        "  - |cff00ff88/fc|r or |cff00ff88/he crest|r -- Open Settings   |   |cff00ff88/fc toggle|r -- 5-Spot HUD   |   |cff00ff88/fc test|r -- Preview Alert\n" ..
+        "  - |cff00ff88/fc helper|r -- Stay active for party after completing Q95189/Q95204   |   |cff00ff88/fc guide|r -- 4-Step Guide\n" ..
+        "  - |cffffd100100% Blizzard TOS Compliant:|r Soft-Interact, Mouseover, Party Loot Watch & Party Relay; strictly 0.00 ms dormant outside Ruins of Lordaeron."
+    )
+
+    pCrest:SetScript("OnShow", function()
+        local mode, modeTxt = GetForeverCrestModuleMode()
+        local api = NS.ForeverCrest or _G.ForeverCrest
+        local detLine = ""
+        if type(api) == "table" and type(api.IsQuestCompleted) == "function" then
+            local qTxt = api:IsQuestCompleted() and "|cff00ff88Completed|r" or "|cff00aeffNot Completed|r"
+            local runTxt = api.activeInDungeon and "|cff00ff88ACTIVE in Ruins of Lordaeron (2999)|r" or "|cffaaaaaaDormant (0.00 ms outside instance 2999)|r"
+            detLine = "\n|cffffd100Dungeon State:|r " .. runTxt .. "  |  |cffffd100Quest:|r " .. qTxt
+        end
+        crestStatusLbl:SetText("|cffffd100Active Mode:|r " .. modeTxt .. detLine)
+        local enabled = (mode ~= "disabled")
+        bOpenCrest:SetEnabled(enabled)
+        bTestCrest:SetEnabled(enabled)
+        bCrestGuide:SetEnabled(enabled)
+    end)
+    RegisterSubcategoryPanel("forevercrest", "ForeverCrest Detector", pCrest)
 end
 
 local spInit = CreateFrame("Frame")

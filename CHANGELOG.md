@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.64.0 (2026-12-17 — Full Feature Release: Bundled WOWEngine_ForeverCrest Crest of Lordaeron Detector — FU-109)
+
+- **New Bundled Child Sub-Addon `WOWEngine_ForeverCrest` (`Modules/WOWEngine_ForeverCrest/` — `FU-109`):**
+  - **5-Layer `100%` Blizzard TOS-Safe Detector Inside `Ruins of Lordaeron` (`instanceID = 2999`, `0.00 ms` Dormant Everywhere Else):** Detects the hidden **Crest of Lordaeron** (Alliance `itemID 268579` / `questID 95189`, Horde `itemID 275521` / `questID 95204`, icon `4504543`) via (1) `PLAYER_SOFT_INTERACT_CHANGED` auto-detect without mouseover + live `GameObject` ID capture, (2) long-range `TooltipDataProcessor`/`GameTooltip` mouseover sweep, (3) `CHAT_MSG_LOOT` party loot watcher, (4) `FCREST` instant party addon relay syncing spotted subzones & 5-spot checkmarks, and (5) passive `VIGNETTE`/`AREA_POI` fallback listeners.
+  - **Audio Alert, Pulsing Minimap Shield Pin, 5-Spot HUD & `/fc test` Preview:** Fires configurable Master-channel alert sound (`SOUNDKIT.RAID_WARNING` `8959`), pulsing Shield (`4504543`) Minimap marker, draggable `HIGH`-strata Alert Banner with hardware-click **`Ping Minimap`** & **`Announce /p`** buttons, collapsible 5-Spot Ruins of Lordaeron Checklist HUD (*Entrance Tower, The Abandoned Tower, Spider Courtyard / King's Alley, The Baron's Crypt, Bjork's Room*) + Party Helper Mode (`/fc helper`), and `/fc test` full preview anywhere in Azeroth.
+  - **Full 7-Addon Suite Integration:** Added 7th top-level packaged folder `WOWEngine_ForeverCrest` in `.pkgmeta`, 10th `+` subcategory under `Options -> AddOns -> WOWEngine -> ForeverCrest Detector`, `/he crest` & `/he shield` slash shortcuts + Quick Menu controls, **Step 5** clean `2×3` 6-button Tutorial Hub launcher grid (`ForeverCrest:ShowGuide(step)`), custom `128×128` round TGA emblem (`Media/ForeverCrest-Icon.tga`), and **7-repo byte-identical SHA-256 parity (`MATCH=True`)** with standalone **`ForeverCrest v1.0.0`**!
+
 ## 1.63.0 (2026-12-17 — Full Feature Release: Bundled WOWEngine_ForeverSense Dual Mining/Herbalism Swapper — FU-108)
 
 - **New Bundled Child Sub-Addon `WOWEngine_ForeverSense` (`Modules/WOWEngine_ForeverSense/` — `FU-108`):**

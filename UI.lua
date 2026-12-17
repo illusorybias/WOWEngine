@@ -262,6 +262,13 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             else
                 NS:Print("|cffff9900ForeverSense module is currently disabled in the AddOn List.|r")
             end
+        elseif cmd == "crest" or cmd == "shield" or cmd == "forevercrest" then
+            local api = NS.ForeverCrest or _G.ForeverCrest
+            if api and api.ToggleSettingsFrame then
+                api:ToggleSettingsFrame()
+            else
+                NS:Print("|cffff9900ForeverCrest module is currently disabled in the AddOn List.|r")
+            end
         elseif cmd == "guide" then
             local sub = string.lower(C.Trim(rest or ""))
             if sub == "ref" or sub == "reference" or sub == "spec" or sub == "class" then
@@ -1822,6 +1829,9 @@ function NS:OpenMatricesHub()
             local fsApi = NS.ForeverSense or _G.ForeverSense
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverSense"]) == "table" and _G.WOWEngineModules["ForeverSense"].api)
             local showForeverSense = (type(fsApi) == "table" and type(fsApi.IsDualGatherer) == "function" and fsApi:IsDualGatherer() == true)
+            local fcApi = NS.ForeverCrest or _G.ForeverCrest
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverCrest"]) == "table" and _G.WOWEngineModules["ForeverCrest"].api)
+            local hasForeverCrest = (type(fcApi) == "table")
 
             local baseCards = {
                 {
@@ -2176,6 +2186,9 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             local fsApi = NS.ForeverSense or _G.ForeverSense
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverSense"]) == "table" and _G.WOWEngineModules["ForeverSense"].api)
             local showForeverSense = (type(fsApi) == "table" and type(fsApi.IsDualGatherer) == "function" and fsApi:IsDualGatherer() == true)
+            local fcApi = NS.ForeverCrest or _G.ForeverCrest
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverCrest"]) == "table" and _G.WOWEngineModules["ForeverCrest"].api)
+            local hasForeverCrest = (type(fcApi) == "table")
 
             local leftSections = {
                 {
@@ -2262,6 +2275,19 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                         end },
                         { label = "Pause / Resume Auto-Cycle", fn = function()
                             if fsApi and fsApi.TogglePause then fsApi:TogglePause(false) end
+                        end },
+                    },
+                })
+            end
+            if hasForeverCrest then
+                table.insert(leftSections, {
+                    header = "ForeverCrest (Lordaeron)",
+                    items = {
+                        { label = "Crest Settings / 5-Spot HUD", fn = function()
+                            if fcApi and fcApi.ToggleSettingsFrame then fcApi:ToggleSettingsFrame() end
+                        end },
+                        { label = "Test Crest Alert (/fc test)", fn = function()
+                            if fcApi and fcApi.TriggerTestPreview then fcApi:TriggerTestPreview() end
                         end },
                     },
                 })
@@ -2701,7 +2727,7 @@ local CORE_GUIDE_STEPS = {
     {
         title = "Bundled Module Tutorials (1-Click Launchers!)",
         heading = "|cfff5a6235. Launch Any Module Tutorial in 1 Click|r",
-        body = "WOWEngine bundles 5 modular companion addons (each also available standalone on CurseForge with zero conflicts). Click any button below to open its interactive walkthrough:",
+        body = "WOWEngine bundles 6 modular companion addons (each also available standalone on CurseForge with zero conflicts). Click any button below to open its interactive walkthrough:",
     },
 }
 
@@ -2851,13 +2877,14 @@ function NS:EnsureCoreGuideFrame()
     end)
     f.btnStatCaps = btnStatCaps
 
-    -- Step 5: 5 Bundled Module 1-Click Tutorial Launchers (clean 2+2+1 grid, y = -104, -138, -172)
+    -- Step 5: 6 Bundled Module 1-Click Tutorial Launchers (clean 2x3 grid, y = -104, -138, -172)
     local modLaunchDefs = {
         { x = 14,  y = -104, label = "|cfff5a623Snuggies Guide|r (Camp & Bag)",    fn = function() OpenModuleGuide("Snuggies", "Snuggies", "Snuggies", "/snuggies guide") end },
         { x = 270, y = -104, label = "|cff00aeffForeverWaves Guide|r (Gantt)",     fn = function() OpenModuleGuide("ForeverWaves", "ForeverWaves", "WaveGantt", "/fw guide") end },
         { x = 14,  y = -138, label = "|cff4cff88ForeverPort Guide|r (Inns/OnCall)",fn = function() OpenModuleGuide("ForeverPort", "ForeverPort", "ForeverPort", "/fp guide") end },
         { x = 270, y = -138, label = "|cffc084fcForeverBarker Guide|r (Crafters)", fn = function() OpenModuleGuide("ForeverBarker", "ForeverBarker", "ForeverBarker", "/fb guide") end },
-        { x = 142, y = -172, label = "|cff4cff88ForeverSense Guide|r (Mine/Herb)", fn = function() OpenModuleGuide("ForeverSense", "ForeverSense", "ForeverSense", "/fs guide") end },
+        { x = 14,  y = -172, label = "|cff4cff88ForeverSense Guide|r (Mine/Herb)", fn = function() OpenModuleGuide("ForeverSense", "ForeverSense", "ForeverSense", "/fs guide") end },
+        { x = 270, y = -172, label = "|cfff5a623ForeverCrest Guide|r (Lordaeron)", fn = function() OpenModuleGuide("ForeverCrest", "ForeverCrest", "ForeverCrest", "/fc guide") end },
     }
     f.modBtns = {}
     for i, md in ipairs(modLaunchDefs) do
@@ -2873,7 +2900,7 @@ function NS:EnsureCoreGuideFrame()
     modHint:SetPoint("TOPLEFT", 14, -208)
     modHint:SetWidth(504)
     modHint:SetJustifyH("LEFT")
-    modHint:SetText("Tip: Also open guides anytime via /snuggies guide, /fw guide, /fp guide, /fb guide, or /fs guide!")
+    modHint:SetText("Tip: Also open guides anytime via /snuggies, /fw, /fp, /fb, /fs, or /fc guide!")
     f.modHint = modHint
 
     -- Footer Row A: Don't show automatically + Step Counter
