@@ -1828,7 +1828,7 @@ function NS:OpenMatricesHub()
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverBarker"]) == "table")
             local fsApi = NS.ForeverSense or _G.ForeverSense
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverSense"]) == "table" and _G.WOWEngineModules["ForeverSense"].api)
-            local showForeverSense = (type(fsApi) == "table" and type(fsApi.IsDualGatherer) == "function" and fsApi:IsDualGatherer() == true)
+            local showForeverSense = (type(fsApi) == "table" and ((type(fsApi.IsEligible) == "function" and fsApi:IsEligible() == true) or (type(fsApi.IsDualGatherer) == "function" and fsApi:IsDualGatherer() == true)))
             local fcApi = NS.ForeverCrest or _G.ForeverCrest
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverCrest"]) == "table" and _G.WOWEngineModules["ForeverCrest"].api)
             local hasForeverCrest = (type(fcApi) == "table")
@@ -2185,7 +2185,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverBarker"]) == "table")
             local fsApi = NS.ForeverSense or _G.ForeverSense
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverSense"]) == "table" and _G.WOWEngineModules["ForeverSense"].api)
-            local showForeverSense = (type(fsApi) == "table" and type(fsApi.IsDualGatherer) == "function" and fsApi:IsDualGatherer() == true)
+            local showForeverSense = (type(fsApi) == "table" and ((type(fsApi.IsEligible) == "function" and fsApi:IsEligible() == true) or (type(fsApi.IsDualGatherer) == "function" and fsApi:IsDualGatherer() == true)))
             local fcApi = NS.ForeverCrest or _G.ForeverCrest
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverCrest"]) == "table" and _G.WOWEngineModules["ForeverCrest"].api)
             local hasForeverCrest = (type(fcApi) == "table")
@@ -2268,7 +2268,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             end
             if showForeverSense then
                 table.insert(leftSections, {
-                    header = "ForeverSense (Mining/Herb)",
+                    header = "ForeverSense (Trackers)",
                     items = {
                         { label = "ForeverSense Settings", fn = function()
                             if fsApi and fsApi.ToggleSettingsFrame then fsApi:ToggleSettingsFrame() end
@@ -2883,7 +2883,7 @@ function NS:EnsureCoreGuideFrame()
         { x = 270, y = -104, label = "|cff00aeffForeverWaves Guide|r (Gantt)",     fn = function() OpenModuleGuide("ForeverWaves", "ForeverWaves", "WaveGantt", "/fw guide") end },
         { x = 14,  y = -138, label = "|cff4cff88ForeverPort Guide|r (Inns/OnCall)",fn = function() OpenModuleGuide("ForeverPort", "ForeverPort", "ForeverPort", "/fp guide") end },
         { x = 270, y = -138, label = "|cffc084fcForeverBarker Guide|r (Crafters)", fn = function() OpenModuleGuide("ForeverBarker", "ForeverBarker", "ForeverBarker", "/fb guide") end },
-        { x = 14,  y = -172, label = "|cff4cff88ForeverSense Guide|r (Mine/Herb)", fn = function() OpenModuleGuide("ForeverSense", "ForeverSense", "ForeverSense", "/fs guide") end },
+        { x = 14,  y = -172, label = "|cff4cff88ForeverSense Guide|r (Trackers)",  fn = function() OpenModuleGuide("ForeverSense", "ForeverSense", "ForeverSense", "/fs guide") end },
         { x = 270, y = -172, label = "|cfff5a623ForeverCrest Guide|r (Lordaeron)", fn = function() OpenModuleGuide("ForeverCrest", "ForeverCrest", "ForeverCrest", "/fc guide") end },
     }
     f.modBtns = {}

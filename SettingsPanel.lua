@@ -1012,7 +1012,7 @@ function SP:Init()
     local pSense = CreateFrame("Frame", "WOWEngineOptSubForeverSense", UIParent)
     local _, sSense = CreateSubHeader(pSense,
         "|cff00aeffWOWEngine|r -- |cfff5a623ForeverSense Tracking Swapper|r",
-        "Automatic dual Mining (Find Minerals 2580) & Herbalism (Find Herbs 2383) swapper. Activates ONLY on dual-gatherer characters (0.00 ms dormant otherwise).")
+        "Universal exclusive spell-tracker cycler (Mining, Herbalism, Hunter, Undead, Paladin, Warlock, Dwarf & Druid Cat) with compact quick-toggle icon strip below pill. Activates ONLY with 2+ trackers (0.00 ms dormant otherwise).")
 
     local senseStatusLbl = pSense:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     senseStatusLbl:SetPoint("TOPLEFT", sSense, "BOTTOMLEFT", 0, -12)
@@ -1064,11 +1064,13 @@ function SP:Init()
         local mode, modeTxt = GetForeverSenseModuleMode()
         local api = NS.ForeverSense or _G.ForeverSense
         local detLine = ""
-        if type(api) == "table" and type(api.IsDualGatherer) == "function" then
-            if api:IsDualGatherer() then
-                detLine = "\n|cffffd100Character Detection:|r |cff00ff88Dual Mining + Herbalism ACTIVE|r (" .. tostring(api:FormatPauseLabel(api.pauseReason)) .. ")"
+        if type(api) == "table" and type(api.IsEligible) == "function" then
+            local availCt = type(api.availableTrackers) == "table" and #api.availableTrackers or 0
+            local enCt = type(api.GetEnabledTrackers) == "function" and #(api:GetEnabledTrackers()) or 0
+            if api:IsEligible() then
+                detLine = string.format("\n|cffffd100Character Detection:|r |cff00ff88ACTIVE|r (%d discovered, %d in cycle -- %s)", availCt, enCt, tostring(api:FormatPauseLabel(api.pauseReason)))
             else
-                detLine = "\n|cffffd100Character Detection:|r |cffaaaaaaDormant (0.00 ms -- requires BOTH Mining & Herbalism)|r"
+                detLine = string.format("\n|cffffd100Character Detection:|r |cffaaaaaaDormant (0.00 ms -- %d exclusive tracker(s) known; needs 2+)|r", availCt)
             end
         end
         senseStatusLbl:SetText("|cffffd100Active Mode:|r " .. modeTxt .. detLine)

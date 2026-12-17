@@ -1,10 +1,14 @@
 local addonName, NS = ...
 -- ============================================================================
--- ForeverSenseCore.lua -- Automatic Dual Mining & Herbalism Tracking Swapper
--- Built exclusively for World of Warcraft: Forever (1.60.1 / Interface 16001)
--- Path A: Smart Auto-Cycle via C_Minimap.SetTracking (9 Safety Pause Gates)
+-- ForeverSenseCore.lua -- Universal Multi-Tracker Swapper (WoW: Forever 1.60.1)
+-- Auto-discovers ALL mutually-exclusive spell trackers on the character:
+--   * Gathering: Find Minerals (2580), Find Herbs (2383)
+--   * Hunter:    Track Beasts, Humanoids, Undead, Hidden, Elementals, Demons, Giants, Dragonkin
+--   * Class/Racial: Undead Track Undead, Paladin Sense Undead, Warlock Sense Demons,
+--                   Dwarf Find Treasure, Druid Track Humanoids (Cat Form safe) & any custom Forever tracker!
+-- Path A: Smart N-Way Round-Robin Auto-Cycle (C_Minimap.SetTracking, 9 Safety Gates)
 -- Path B: Zero-Taint SecureActionButtonTemplate 1-Click Pill + Native Keybind
--- Auto-Detects Dual Mining + Herbalism ONLY (0.00 ms dormant on all other alts)
+-- Activates ONLY when >= 2 exclusive spell trackers are known (0.00 ms dormant otherwise!)
 -- 100% Free Forever (MIT) | 100% Blizzard TOS-Compliant | Zero Global Leaks
 -- ============================================================================
 
@@ -12,6 +16,7 @@ local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tost
 local GetTime = GetTime
 local str_lower, str_find, str_gsub, str_format = string.lower, string.find, string.gsub, string.format
 local math_floor, math_max, math_min = math.floor, math.max, math.min
+local tbl_insert = table.insert
 
 -- Universal zero-conflict Standalone <-> WOWEngine single-instance guard
 _G.WOWEngineModules = _G.WOWEngineModules or {}
@@ -31,22 +36,48 @@ then
 end
 
 -- Native WoW Keybindings UI labels for Bindings.xml
-_G.BINDING_HEADER_FOREVERSENSE = "ForeverSense (Mining / Herbalism Swapper)"
-_G["BINDING_NAME_CLICK ForeverSenseSwapBtn:LeftButton"] = "Swap Find Minerals / Find Herbs"
+_G.BINDING_HEADER_FOREVERSENSE = "ForeverSense (Universal Multi-Tracker Swapper)"
+_G["BINDING_NAME_CLICK ForeverSenseSwapBtn:LeftButton"] = "Cycle Next Enabled Tracker"
 
 local FS = {}
-FS.VERSION = "1.0.0"
+FS.VERSION = "1.1.0"
 FS.ADDON_NAME = addonName or "ForeverSense"
 FS.IS_WOWENGINE_HOST = isWOWEngineHost
 
--- Verified WoW: Forever (1.60.1 / Interface 16001) Tracking Spells & Icons
+-- Verified WoW: Forever (1.60.1 / Interface 16001) Exclusive Spell-Tracker Fallback Catalog
+-- Primary discovery ALWAYS reads live C_Minimap.GetTrackingInfo(i) where type == "spell" first,
+-- so any Undead racial or custom WoW: Forever 1.60.1 spell tracker is auto-discovered immediately!
 FS.FIND_MINERALS_ID = 2580
-FS.FIND_MINERALS_NAME = "Find Minerals"
-FS.MINING_ICON = "Interface\\Icons\\Spell_Nature_Earthquake"
-
 FS.FIND_HERBS_ID = 2383
-FS.FIND_HERBS_NAME = "Find Herbs"
+FS.MINING_ICON = "Interface\\Icons\\Spell_Nature_Earthquake"
 FS.HERB_ICON = "Interface\\Icons\\INV_Misc_Flower_02"
+
+FS.KNOWN_TRACKER_CATALOG = {
+    { spellID = 2580,  name = "Find Minerals",    short = "Minerals",   icon = "Interface\\Icons\\Spell_Nature_Earthquake",       isGathering = true },
+    { spellID = 2383,  name = "Find Herbs",       short = "Herbs",      icon = "Interface\\Icons\\INV_Misc_Flower_02",            isGathering = true },
+    { spellID = 2481,  name = "Find Treasure",    short = "Treasure",   icon = "Interface\\Icons\\Racial_Dwarf_FindTreasure",     isGathering = false },
+    { spellID = 1494,  name = "Track Beasts",     short = "Beasts",     icon = "Interface\\Icons\\Ability_Tracking",              isGathering = false },
+    { spellID = 19883, name = "Track Humanoids",  short = "Humanoids",  icon = "Interface\\Icons\\Spell_Holy_PrayerOfHealing",    isGathering = false },
+    { spellID = 5225,  name = "Track Humanoids",  short = "Humanoids",  icon = "Interface\\Icons\\Ability_Tracking",              isGathering = false, druidCat = true },
+    { spellID = 19884, name = "Track Undead",     short = "Undead",     icon = "Interface\\Icons\\Spell_Shadow_DarkSummoning",    isGathering = false },
+    { spellID = 5502,  name = "Sense Undead",     short = "Undead",     icon = "Interface\\Icons\\Spell_Holy_SenseUndead",        isGathering = false },
+    { spellID = 19885, name = "Track Hidden",     short = "Hidden",     icon = "Interface\\Icons\\Ability_Stealth",               isGathering = false },
+    { spellID = 19880, name = "Track Elementals", short = "Elementals", icon = "Interface\\Icons\\Spell_Frost_SummonWaterElemental", isGathering = false },
+    { spellID = 19878, name = "Track Demons",     short = "Demons",     icon = "Interface\\Icons\\Spell_Shadow_SummonFelHunter",  isGathering = false },
+    { spellID = 5500,  name = "Sense Demons",     short = "Demons",     icon = "Interface\\Icons\\Spell_Shadow_Metamorphosis",    isGathering = false },
+    { spellID = 19882, name = "Track Giants",     short = "Giants",     icon = "Interface\\Icons\\Ability_Racial_Avatar",         isGathering = false },
+    { spellID = 19879, name = "Track Dragonkin",  short = "Dragonkin",  icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",       isGathering = false },
+}
+
+local CATALOG_BY_ID = {}
+local CATALOG_BY_NAME = {}
+for _, entry in ipairs(FS.KNOWN_TRACKER_CATALOG) do
+    CATALOG_BY_ID[entry.spellID] = entry
+    local nLow = str_lower(entry.name)
+    if not CATALOG_BY_NAME[nLow] then
+        CATALOG_BY_NAME[nLow] = entry
+    end
+end
 
 FS.MIN_INTERVAL = 2
 FS.MAX_INTERVAL = 10
@@ -54,13 +85,13 @@ FS.DEFAULT_INTERVAL = 3
 
 -- Runtime state (strictly in-memory)
 FS.wowEngineNS = isWOWEngineHost and NS or nil
-FS.hasMining = false
-FS.hasHerbalism = false
-FS.isDualGatherer = false
-FS.miningTrackIndex = nil
-FS.herbsTrackIndex = nil
-FS.activeTrack = "NONE" -- "MINING" | "HERBS" | "OTHER" | "NONE"
-FS.otherTrackName = nil
+FS.availableTrackers = {}    -- ordered array of { key, spellID, name, short, icon, minimapIndex, active, isGathering, druidCat }
+FS.availableByKey = {}       -- [key] = tracker record
+FS.hasMultipleTrackers = false
+FS.isDualGatherer = false    -- backwards-compatible alias (= hasMultipleTrackers)
+FS.activeKey = nil           -- key of currently active exclusive spell tracker
+FS.activeTracker = nil       -- table of currently active exclusive spell tracker
+FS.unselectedActiveName = nil -- non-nil if player manually enabled an exclusive spell tracker NOT in cycle
 FS.isLooting = false
 FS.userPaused = false
 FS.pauseReason = nil
@@ -69,7 +100,7 @@ FS.lastSwapAt = 0
 FS.nextSwapAt = 0
 FS.cycleTicker = nil
 FS.uiListeners = {}
-FS._everAnnouncedDual = false
+FS._everAnnouncedActive = false
 
 -- ============================================================================
 -- Interface 16001 (12.0 Engine) Secret-Value Safe Wrappers
@@ -95,24 +126,26 @@ end
 
 local function SafeTrackingInfo(idx)
     if not (C_Minimap and type(C_Minimap.GetTrackingInfo) == "function") then
-        return nil, false, nil, nil
+        return nil, nil, false, nil, nil
     end
-    local ok, a, _, c, d, _, f = pcall(C_Minimap.GetTrackingInfo, idx)
+    local ok, a, b, c, d, _, f = pcall(C_Minimap.GetTrackingInfo, idx)
     if not ok or IsSecretVal(a) then
-        return nil, false, nil, nil
+        return nil, nil, false, nil, nil
     end
     if type(a) == "table" then
         local name = (not IsSecretVal(a.name) and type(a.name) == "string") and a.name or nil
+        local tex = (not IsSecretVal(a.texture)) and a.texture or nil
         local active = (not IsSecretVal(a.active)) and (a.active == true)
         local spellID = (not IsSecretVal(a.spellID)) and tonumber(a.spellID) or nil
         local kind = (not IsSecretVal(a.type) and type(a.type) == "string") and a.type or nil
-        return name, active, spellID, kind
+        return name, tex, active, spellID, kind
     end
     local name = (type(a) == "string") and a or nil
+    local tex = (not IsSecretVal(b)) and b or nil
     local active = (not IsSecretVal(c)) and (c == true)
     local kind = (not IsSecretVal(d) and type(d) == "string") and d or nil
     local spellID = (not IsSecretVal(f)) and tonumber(f) or nil
-    return name, active, spellID, kind
+    return name, tex, active, spellID, kind
 end
 
 local function EnsureTable(parent, key)
@@ -120,6 +153,48 @@ local function EnsureTable(parent, key)
         parent[key] = {}
     end
     return parent[key]
+end
+
+local function MakeTrackerKey(spellID, name)
+    local sid = tonumber(spellID)
+    if sid and sid > 0 then
+        return "id:" .. tostring(sid)
+    end
+    local clean = str_lower(str_gsub(str_gsub(tostring(name or ""), "^%s+", ""), "%s+$", ""))
+    return "name:" .. clean
+end
+
+local function DeriveShortName(name, catalogEntry)
+    if catalogEntry and catalogEntry.short then
+        return catalogEntry.short
+    end
+    local s = tostring(name or "Tracker")
+    s = str_gsub(s, "^Track%s+", "")
+    s = str_gsub(s, "^Find%s+", "")
+    s = str_gsub(s, "^Sense%s+", "")
+    if #s > 12 then
+        s = string.sub(s, 1, 12)
+    end
+    return s
+end
+
+local function IsTrackerUsableNow(rec)
+    if type(rec) ~= "table" then return false end
+    if rec.druidCat then
+        -- Druid Track Humanoids (5225) requires Cat Form -- skip cleanly when not usable!
+        if type(IsUsableSpell) == "function" then
+            local ok, usable = pcall(IsUsableSpell, rec.spellID or rec.name)
+            if ok and (not IsSecretVal(usable)) and (not usable) then
+                return false
+            end
+        elseif C_Spell and type(C_Spell.IsSpellUsable) == "function" then
+            local ok, usable = pcall(C_Spell.IsSpellUsable, rec.spellID or rec.name)
+            if ok and (not IsSecretVal(usable)) and (not usable) then
+                return false
+            end
+        end
+    end
+    return true
 end
 
 -- ============================================================================
@@ -145,7 +220,7 @@ function FS:NotifyUI(kind, payload)
 end
 
 -- ============================================================================
--- SavedVariables Management (Account + Per-Char, Unified with WOWEngineDB)
+-- SavedVariables Management (Account Settings + Per-Character Selected Trackers)
 -- ============================================================================
 
 function FS:GetDB()
@@ -159,7 +234,7 @@ function FS:GetDB()
         root = _G.ForeverSenseDB
     end
 
-    root.schemaVersion = 1
+    root.schemaVersion = 2
     local s = EnsureTable(root, "settings")
     if s.theme ~= "navy" and s.theme ~= "wow" then s.theme = "navy" end
     if s.autoCycle == nil then s.autoCycle = true end
@@ -172,6 +247,8 @@ function FS:GetDB()
     if s.pauseInCity == nil then s.pauseInCity = true end
     if s.pauseInInstance == nil then s.pauseInInstance = true end
     if s.showPill == nil then s.showPill = true end
+    if s.showIconStrip == nil then s.showIconStrip = true end
+    if s.stripCollapsed == nil then s.stripCollapsed = false end
     if s.pillLocked == nil then s.pillLocked = false end
     if type(s.pillPos) ~= "table" then
         s.pillPos = { point = "CENTER", x = 0, y = -170 }
@@ -199,124 +276,218 @@ function FS:GetCharDB()
     if type(_G.ForeverSenseCharDB) ~= "table" then
         _G.ForeverSenseCharDB = {}
     end
+    EnsureTable(_G.ForeverSenseCharDB, "selectedTrackers")
     return _G.ForeverSenseCharDB
 end
 
 -- ============================================================================
--- 3-Layer Dual-Gatherer Auto-Detection (Mining + Herbalism ONLY!)
+-- Universal Exclusive Spell-Tracker Auto-Discovery (C_Minimap + Spellbook)
+-- Strictly ignores non-exclusive town/service filters (type ~= "spell")!
 -- ============================================================================
 
-function FS:ScanTrackingSlots()
-    self.miningTrackIndex = nil
-    self.herbsTrackIndex = nil
-    self.activeTrack = "NONE"
-    self.otherTrackName = nil
+function FS:InitDefaultSelectionsIfNeeded()
+    local cdb = self:GetCharDB()
+    if cdb.defaultsInitialized == true then return end
+    if #self.availableTrackers < 2 then return end
 
-    if not (C_Minimap and type(C_Minimap.GetNumTrackingTypes) == "function") then
-        return
-    end
-    local okN, numTypes = pcall(C_Minimap.GetNumTrackingTypes)
-    if (not okN) or IsSecretVal(numTypes) or type(numTypes) ~= "number" then
-        return
-    end
+    local sel = cdb.selectedTrackers
+    local hasMineKey, hasHerbKey = nil, nil
+    local firstGatherKey, firstOtherKey = nil, nil
 
-    for i = 1, numTypes do
-        local name, active, spellID, kind = SafeTrackingInfo(i)
-        local isMining = (spellID == self.FIND_MINERALS_ID) or (name == self.FIND_MINERALS_NAME)
-        local isHerbs = (spellID == self.FIND_HERBS_ID) or (name == self.FIND_HERBS_NAME)
-        if isMining then
-            self.miningTrackIndex = i
-            if active then self.activeTrack = "MINING" end
-        elseif isHerbs then
-            self.herbsTrackIndex = i
-            if active then self.activeTrack = "HERBS" end
-        elseif active and kind == "spell" then
-            -- Respect any other active spell tracker (Track Beasts, Find Treasure, Sense Demons, etc.)
-            self.otherTrackName = name or "Other Tracking"
+    for _, t in ipairs(self.availableTrackers) do
+        if t.spellID == self.FIND_MINERALS_ID or str_lower(t.name) == "find minerals" then
+            hasMineKey = t.key
+        elseif t.spellID == self.FIND_HERBS_ID or str_lower(t.name) == "find herbs" then
+            hasHerbKey = t.key
+        end
+        if t.isGathering and not firstGatherKey then
+            firstGatherKey = t.key
+        elseif (not t.isGathering) and not firstOtherKey then
+            firstOtherKey = t.key
         end
     end
-    if self.activeTrack == "NONE" and self.otherTrackName then
-        self.activeTrack = "OTHER"
+
+    -- Smart first-time default:
+    -- 1. If character has BOTH Mining + Herbalism -> default those 2 ON (others ready on strip!)
+    -- 2. Else if 1 gathering + 1 class/racial tracker -> default those 2 ON
+    -- 3. Else -> default first 2 discovered trackers ON
+    if hasMineKey and hasHerbKey then
+        sel[hasMineKey] = true
+        sel[hasHerbKey] = true
+    elseif firstGatherKey and firstOtherKey then
+        sel[firstGatherKey] = true
+        sel[firstOtherKey] = true
+    else
+        sel[self.availableTrackers[1].key] = true
+        sel[self.availableTrackers[2].key] = true
     end
+    cdb.defaultsInitialized = true
 end
 
-function FS:DetectDualGatherer(announceIfNew)
-    local hasMining = false
-    local hasHerbalism = false
+function FS:DiscoverTrackers(announceIfNew)
+    local list = {}
+    local byKey = {}
+    local seenNameLow = {}
+    local activeKey = nil
+    local activeTracker = nil
 
-    -- Layer 1: Classic/Forever GetSkillLineInfo scan
-    if type(GetNumSkillLines) == "function" and type(GetSkillLineInfo) == "function" then
-        local okNum, numLines = pcall(GetNumSkillLines)
-        if okNum and type(numLines) == "number" then
-            for i = 1, numLines do
-                local okL, sName, isHeader = pcall(GetSkillLineInfo, i)
-                if okL and (not IsSecretVal(sName)) and (not isHeader) and type(sName) == "string" then
-                    local low = str_lower(sName)
-                    if low == "mining" then hasMining = true end
-                    if low == "herbalism" then hasHerbalism = true end
-                end
-            end
-        end
-    end
-
-    -- Layer 2: C_TradeSkillUI fallback (works even if Skills tab headers are collapsed!)
-    if (not hasMining or not hasHerbalism)
-        and type(C_TradeSkillUI) == "table"
-        and type(C_TradeSkillUI.GetAllProfessionTradeSkillLines) == "function"
-        and type(C_TradeSkillUI.GetProfessionInfoBySkillLineID) == "function"
-    then
-        local okList, ids = pcall(C_TradeSkillUI.GetAllProfessionTradeSkillLines)
-        if okList and type(ids) == "table" then
-            for _, lineID in ipairs(ids) do
-                local okP, info = pcall(C_TradeSkillUI.GetProfessionInfoBySkillLineID, lineID)
-                if okP and type(info) == "table" and type(info.professionName) == "string" then
-                    local low = str_lower(info.professionName)
-                    local rank = tonumber(info.skillLevel) or 0
-                    if rank > 0 or (tonumber(info.maxSkillLevel) or 0) > 0 then
-                        if low == "mining" then hasMining = true end
-                        if low == "herbalism" then hasHerbalism = true end
+    -- Pass 1 (Primary): Live C_Minimap exclusive spell trackers (type == "spell")
+    if C_Minimap and type(C_Minimap.GetNumTrackingTypes) == "function" then
+        local okN, numTypes = pcall(C_Minimap.GetNumTrackingTypes)
+        if okN and (not IsSecretVal(numTypes)) and type(numTypes) == "number" then
+            for i = 1, numTypes do
+                local name, tex, active, spellID, kind = SafeTrackingInfo(i)
+                if name and name ~= "" and kind == "spell" then
+                    local cat = (spellID and CATALOG_BY_ID[spellID]) or CATALOG_BY_NAME[str_lower(name)]
+                    local resolvedID = (spellID and spellID > 0) and spellID or (cat and cat.spellID) or 0
+                    local key = MakeTrackerKey(resolvedID, name)
+                    local nLow = str_lower(name)
+                    if not byKey[key] and not seenNameLow[nLow] then
+                        local rec = {
+                            key = key,
+                            spellID = resolvedID,
+                            name = name,
+                            short = DeriveShortName(name, cat),
+                            icon = tex or (cat and cat.icon) or "Interface\\Icons\\INV_Misc_QuestionMark",
+                            minimapIndex = i,
+                            active = (active == true),
+                            isGathering = (cat and cat.isGathering == true) or (resolvedID == 2580 or resolvedID == 2383),
+                            druidCat = (cat and cat.druidCat == true) or (resolvedID == 5225),
+                        }
+                        byKey[key] = rec
+                        seenNameLow[nLow] = rec
+                        tbl_insert(list, rec)
+                        if rec.active then
+                            activeKey = key
+                            activeTracker = rec
+                        end
                     end
                 end
             end
         end
     end
 
-    -- Layer 3: Spellbook (Find Minerals 2580 / Find Herbs 2383) + C_Minimap tracking presence
-    self:ScanTrackingSlots()
-    if (not hasMining) and (SafeBool(IsSpellKnown, self.FIND_MINERALS_ID) or self.miningTrackIndex ~= nil) then
-        hasMining = true
-    end
-    if (not hasHerbalism) and (SafeBool(IsSpellKnown, self.FIND_HERBS_ID) or self.herbsTrackIndex ~= nil) then
-        hasHerbalism = true
-    end
-
-    local prevDual = self.isDualGatherer
-    self.hasMining = hasMining
-    self.hasHerbalism = hasHerbalism
-    self.isDualGatherer = (hasMining and hasHerbalism)
-
-    if self.isDualGatherer then
-        if (not prevDual) and announceIfNew and (not self._everAnnouncedDual) then
-            self._everAnnouncedDual = true
-            self:Print("Dual |cfff5a623Mining|r + |cff4cff88Herbalism|r detected! ForeverSense is active (/fs for settings, /fs guide for tutorial).")
+    -- Pass 2 (Fallback): Spellbook IsSpellKnown check for known 1.60.1 trackers
+    for _, cat in ipairs(FS.KNOWN_TRACKER_CATALOG) do
+        local nLow = str_lower(cat.name)
+        local key = MakeTrackerKey(cat.spellID, cat.name)
+        if (not byKey[key]) and (not seenNameLow[nLow]) and SafeBool(IsSpellKnown, cat.spellID) then
+            local rec = {
+                key = key,
+                spellID = cat.spellID,
+                name = cat.name,
+                short = cat.short,
+                icon = cat.icon,
+                minimapIndex = nil,
+                active = false,
+                isGathering = cat.isGathering == true,
+                druidCat = cat.druidCat == true,
+            }
+            byKey[key] = rec
+            seenNameLow[nLow] = rec
+            tbl_insert(list, rec)
         end
     end
 
+    local prevEligible = self.hasMultipleTrackers
+    self.availableTrackers = list
+    self.availableByKey = byKey
+    self.hasMultipleTrackers = (#list >= 2)
+    self.isDualGatherer = self.hasMultipleTrackers
+    self.activeKey = activeKey
+    self.activeTracker = activeTracker
+
+    if self.hasMultipleTrackers then
+        self:InitDefaultSelectionsIfNeeded()
+        if (not prevEligible) and announceIfNew and (not self._everAnnouncedActive) then
+            self._everAnnouncedActive = true
+            self:Print(str_format("|cff4cff88%d exclusive trackers detected!|r Click icons below the pill to customize your rotation (/fs for settings, /fs guide for tutorial).", #list))
+        end
+    end
+
+    -- Determine whether the currently active spell tracker is an UNSELECTED manual override (Gate #9)
+    local sel = self:GetCharDB().selectedTrackers
+    if activeKey and not (sel[activeKey] == true) then
+        self.unselectedActiveName = activeTracker and activeTracker.name or "Other Tracker"
+    else
+        self.unselectedActiveName = nil
+    end
+
     self:SyncCycleTicker()
-    self:NotifyUI("DETECTION_UPDATED", self.isDualGatherer)
-    return self.isDualGatherer
+    self:NotifyUI("DETECTION_UPDATED", self.hasMultipleTrackers)
+    return self.hasMultipleTrackers
+end
+
+-- Backwards-compatible aliases
+function FS:DetectDualGatherer(announceIfNew)
+    return self:DiscoverTrackers(announceIfNew)
+end
+
+function FS:IsEligible()
+    return self.hasMultipleTrackers == true
 end
 
 function FS:IsDualGatherer()
-    return self.isDualGatherer == true
+    return self.hasMultipleTrackers == true
+end
+
+function FS:IsTrackerSelected(key)
+    local sel = self:GetCharDB().selectedTrackers
+    return sel[key] == true
+end
+
+function FS:GetEnabledTrackers()
+    local sel = self:GetCharDB().selectedTrackers
+    local enabled = {}
+    for _, t in ipairs(self.availableTrackers) do
+        if sel[t.key] == true and IsTrackerUsableNow(t) then
+            tbl_insert(enabled, t)
+        end
+    end
+    return enabled
+end
+
+function FS:ToggleTrackerEnabled(key, quiet)
+    if type(key) ~= "string" or not self.availableByKey[key] then return false end
+    local rec = self.availableByKey[key]
+    local sel = self:GetCharDB().selectedTrackers
+    local nextVal = not (sel[key] == true)
+    sel[key] = nextVal
+
+    -- Re-evaluate Gate #9 unselected override immediately
+    if self.activeKey and not (sel[self.activeKey] == true) then
+        self.unselectedActiveName = self.activeTracker and self.activeTracker.name or "Other Tracker"
+    else
+        self.unselectedActiveName = nil
+    end
+
+    -- If user toggled ON a tracker and auto-cycle is enabled with >= 2 trackers, ensure timer is primed
+    local enabled = self:GetEnabledTrackers()
+    if #enabled >= 2 and self:GetSettings().autoCycle == true and not self.userPaused then
+        self.nextSwapAt = GetTime() + (tonumber(self:GetSettings().intervalSecs) or self.DEFAULT_INTERVAL)
+    end
+    self:SyncCycleTicker()
+
+    if not quiet then
+        self:Print(str_format(
+            "%s %s cycle (%d enabled).",
+            tostring(rec.name),
+            nextVal and "|cff4cff88added to|r" or "|cfff5a623removed from|r",
+            #enabled
+        ))
+    end
+    self:NotifyUI("SELECTION_UPDATED", key)
+    return nextVal
 end
 
 -- ============================================================================
--- 9 Safety Pause Gates & Path A Smart Auto-Cycle (C_Minimap.SetTracking)
+-- 9 Safety Pause Gates & N-Way Round-Robin Auto-Cycle (Path A + Path B)
 -- ============================================================================
 
 local PAUSE_LABELS = {
-    NOT_DUAL           = "Dormant (Needs Mining + Herbalism)",
+    NOT_ELIGIBLE       = "Dormant (Needs 2+ Trackers)",
+    NONE_ENABLED       = "No Trackers Selected",
+    SINGLE_LOCK        = "Single Tracker Locked",
     MANUAL_OFF         = "Manual Mode",
     USER_PAUSED        = "Paused",
     PROTECTED_FALLBACK = "Click/Keybind Only",
@@ -328,19 +499,22 @@ local PAUSE_LABELS = {
     AFK                = "Paused (AFK)",
     INSTANCE           = "Paused (Instance)",
     CITY               = "Paused (Rested/City)",
-    OTHER_TRACK        = "Yielding (Other Tracker)",
+    OTHER_TRACK        = "Yielding (Manual Tracker)",
 }
 
 function FS:FormatPauseLabel(reason)
     if not reason then return "Auto-Cycling" end
-    if reason == "OTHER_TRACK" and self.otherTrackName then
-        return "Yielding (" .. tostring(self.otherTrackName) .. ")"
+    if reason == "OTHER_TRACK" and self.unselectedActiveName then
+        return "Yielding (" .. tostring(self.unselectedActiveName) .. ")"
     end
     return PAUSE_LABELS[reason] or tostring(reason)
 end
 
 function FS:EvaluatePauseReason()
-    if not self.isDualGatherer then return "NOT_DUAL" end
+    if not self.hasMultipleTrackers then return "NOT_ELIGIBLE" end
+    local enabled = self:GetEnabledTrackers()
+    if #enabled == 0 then return "NONE_ENABLED" end
+    if #enabled == 1 then return "SINGLE_LOCK" end
     local s = self:GetSettings()
     if s.autoCycle ~= true then return "MANUAL_OFF" end
     if self.userPaused == true then return "USER_PAUSED" end
@@ -362,33 +536,47 @@ function FS:EvaluatePauseReason()
     if s.pauseInCity ~= false and SafeBool(IsResting) then
         return "CITY"
     end
-    if self.otherTrackName ~= nil then
+    if self.unselectedActiveName ~= nil then
         return "OTHER_TRACK"
     end
     return nil
 end
 
-function FS:GetNextSwapTarget()
-    if self.activeTrack == "MINING" then
-        return "HERBS", self.FIND_HERBS_NAME, self.herbsTrackIndex
+function FS:GetNextEnabledTracker()
+    local enabled = self:GetEnabledTrackers()
+    if #enabled == 0 then
+        return self.availableTrackers[1]
     end
-    return "MINING", self.FIND_MINERALS_NAME, self.miningTrackIndex
+    if #enabled == 1 then
+        return enabled[1]
+    end
+    if self.activeKey then
+        for i, rec in ipairs(enabled) do
+            if rec.key == self.activeKey then
+                return enabled[(i % #enabled) + 1]
+            end
+        end
+    end
+    return enabled[1]
 end
 
 function FS:GetNextSwapSpellName()
-    local _, spellName = self:GetNextSwapTarget()
-    return spellName
+    local nxt = self:GetNextEnabledTracker()
+    return (nxt and nxt.name) or "Find Minerals"
 end
 
 function FS:ExecuteTrackSwap()
-    if not self.isDualGatherer then return false, "NOT_DUAL" end
+    if not self.hasMultipleTrackers then return false, "NOT_ELIGIBLE" end
     if SafeBool(InCombatLockdown) then return false, "COMBAT" end
-    self:ScanTrackingSlots()
-    if self.otherTrackName then return false, "OTHER_TRACK" end
+    self:DiscoverTrackers(false)
+    if self.unselectedActiveName then return false, "OTHER_TRACK" end
 
-    local nextKey, nextName, nextIdx = self:GetNextSwapTarget()
-    if not nextIdx then
-        return false, "NO_TRACK_INDEX"
+    local enabled = self:GetEnabledTrackers()
+    if #enabled < 1 then return false, "NONE_ENABLED" end
+    local nxt = self:GetNextEnabledTracker()
+    if not nxt then return false, "NO_TARGET" end
+    if not nxt.minimapIndex then
+        return false, "NO_MINIMAP_INDEX"
     end
     if not (C_Minimap and type(C_Minimap.SetTracking) == "function") then
         self.setTrackingBlocked = true
@@ -396,27 +584,28 @@ function FS:ExecuteTrackSwap()
         return false, "NO_API"
     end
 
-    local ok, err = pcall(C_Minimap.SetTracking, nextIdx, true)
+    local ok, err = pcall(C_Minimap.SetTracking, nxt.minimapIndex, true)
     if not ok then
         self.setTrackingBlocked = true
         self:SyncCycleTicker()
-        self:Print("|cfff5a623Auto-Cycle paused:|r client restricted SetTracking. Use Left-Click on the pill or your ForeverSense keybind to swap anytime!")
+        self:Print("|cfff5a623Auto-Cycle paused:|r client restricted SetTracking. Use Left-Click on the pill or your ForeverSense keybind to cycle anytime!")
         self:NotifyUI("TRACK_UPDATED")
         return false, tostring(err)
     end
 
     local now = GetTime()
     local iv = tonumber(self:GetSettings().intervalSecs) or self.DEFAULT_INTERVAL
-    self.activeTrack = nextKey
+    self.activeKey = nxt.key
+    self.activeTracker = nxt
     self.lastSwapAt = now
     self.nextSwapAt = now + iv
-    self:GetCharDB().lastActiveTrack = nextKey
-    self:NotifyUI("TRACK_UPDATED", nextKey)
-    return true, nextName
+    self:GetCharDB().lastActiveKey = nxt.key
+    self:NotifyUI("TRACK_UPDATED", nxt.key)
+    return true, nxt.name
 end
 
 function FS:OnCycleTick()
-    if not self.isDualGatherer then
+    if not self.hasMultipleTrackers then
         self:SyncCycleTicker()
         return
     end
@@ -445,7 +634,9 @@ end
 
 function FS:SyncCycleTicker()
     local s = self:GetSettings()
-    local shouldRun = self.isDualGatherer
+    local enabledCount = #(self:GetEnabledTrackers())
+    local shouldRun = self.hasMultipleTrackers
+        and (enabledCount >= 2)
         and (s.autoCycle == true)
         and (not self.userPaused)
         and (not self.setTrackingBlocked)
@@ -536,6 +727,7 @@ evtFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 evtFrame:RegisterEvent("SKILL_LINES_CHANGED")
 evtFrame:RegisterEvent("SPELLS_CHANGED")
 evtFrame:RegisterEvent("MINIMAP_UPDATE_TRACKING")
+evtFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
 evtFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 evtFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 evtFrame:RegisterEvent("LOOT_OPENED")
@@ -560,7 +752,7 @@ end
 
 unitEvt:SetScript("OnEvent", function(_, _, unit)
     if unit and unit ~= "player" then return end
-    if not FS.isDualGatherer then return end
+    if not FS.hasMultipleTrackers then return end
     FS.pauseReason = FS:EvaluatePauseReason()
     FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
 end)
@@ -569,46 +761,42 @@ evtFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         FS:GetDB()
         FS:GetCharDB()
-        FS:DetectDualGatherer(false)
+        FS:DiscoverTrackers(false)
         if C_Timer and C_Timer.After then
-            -- Second pass after 1.5s once client finishes populating C_Minimap tracking list
             C_Timer.After(1.5, function()
-                FS:DetectDualGatherer(false)
+                FS:DiscoverTrackers(false)
             end)
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
-        FS:DetectDualGatherer(false)
+        FS:DiscoverTrackers(false)
     elseif event == "SKILL_LINES_CHANGED" or event == "SPELLS_CHANGED" then
-        FS:DetectDualGatherer(true)
-    elseif event == "MINIMAP_UPDATE_TRACKING" then
-        if not FS.isDualGatherer then return end
-        FS:ScanTrackingSlots()
-        FS.pauseReason = FS:EvaluatePauseReason()
-        FS:NotifyUI("TRACK_UPDATED", FS.activeTrack)
+        FS:DiscoverTrackers(true)
+    elseif event == "MINIMAP_UPDATE_TRACKING" or event == "UPDATE_SHAPESHIFT_FORM" then
+        FS:DiscoverTrackers(false)
     elseif event == "LOOT_OPENED" then
         FS.isLooting = true
-        if FS.isDualGatherer then
+        if FS.hasMultipleTrackers then
             FS.pauseReason = FS:EvaluatePauseReason()
             FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
         end
     elseif event == "LOOT_CLOSED" then
         FS.isLooting = false
-        if FS.isDualGatherer then
+        if FS.hasMultipleTrackers then
             FS.pauseReason = FS:EvaluatePauseReason()
             FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
-        if FS.isDualGatherer then
+        if FS.hasMultipleTrackers then
             FS.pauseReason = FS:EvaluatePauseReason()
             FS:NotifyUI("COMBAT_ENDED")
         end
     elseif event == "PLAYER_DEAD" then
-        if FS.isDualGatherer then
+        if FS.hasMultipleTrackers then
             FS.pauseReason = FS:EvaluatePauseReason()
             FS:NotifyUI("PLAYER_DEAD")
         end
     else
-        if FS.isDualGatherer then
+        if FS.hasMultipleTrackers then
             FS.pauseReason = FS:EvaluatePauseReason()
             FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
         end

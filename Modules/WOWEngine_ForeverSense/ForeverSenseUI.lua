@@ -1,13 +1,13 @@
 local addonName, NS = ...
 -- ============================================================================
--- ForeverSenseUI.lua -- Dual-Theme Tracking Pill, Settings & 4-Step Tutorial
--- Built exclusively for World of Warcraft: Forever (1.60.1 / Interface 16001)
+-- ForeverSenseUI.lua -- Universal Multi-Tracker Pill, Quick-Toggle Icon Strip,
+-- Dynamic Per-Character Settings & 4-Step Guide (WoW: Forever 1.60.1 / 16001)
 -- Features:
---   * Draggable HIGH-Strata Tracking Pill (SecureActionButton 1-Click + Keybind)
---   * 0.00 ms Hidden/Dormant on non-Mining+Herbalism characters
+--   * Draggable HIGH-Strata Tracking Pill (SecureActionButton N-Way + Keybind)
+--   * Docked Quick-Toggle Icon Strip Below Pill (shows ONLY character's trackers!)
+--   * 0.00 ms Hidden/Dormant on characters with < 2 exclusive spell trackers
 --   * Live Dual Theme (IllusoryBias Navy & Gold vs Standard WoW)
 --   * Simple 4-Step Interactive Walkthrough (ForeverSenseGuideFrame + /fs guide)
---   * 3-Tier _G.IllusoryBiasHub Minimap & Dynamic Matrices Hub Integration
 -- ============================================================================
 
 local FS = (type(NS) == "table" and NS.ForeverSense) or _G.ForeverSense
@@ -19,11 +19,16 @@ FS._uiLoaded = true
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local GetTime = GetTime
 local str_lower, str_find, str_format, str_gsub, str_match = string.lower, string.find, string.format, string.gsub, string.match
-local math_floor, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
-    math.floor, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
+local math_floor, math_ceil, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
+    math.floor, math.ceil, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
 local tbl_insert = table.insert
 
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverSense") .. "\\Media\\ForeverSense-Icon"
+local STRIP_MAX_POOL = 16
+local STRIP_PER_ROW = 6
+local STRIP_ICON_SZ = 22
+local STRIP_GAP = 3
+local STRIP_PAD = 5
 
 -- ============================================================================
 -- Dual Theme Helper (IllusoryBias Navy #0A192F & Gold #F5A623 vs Standard WoW)
@@ -91,6 +96,7 @@ local function CreateCheckbox(parent, x, y, label, onClick)
     local txt = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     txt:SetPoint("LEFT", cb, "RIGHT", 4, 0)
     txt:SetText(label)
+    cb.labelFS = txt
     cb:SetScript("OnClick", function(selfCb)
         onClick(selfCb:GetChecked() == true)
     end)
@@ -104,8 +110,8 @@ local function LockSingleLine(fs)
 end
 
 -- ============================================================================
--- Path B: Zero-Taint Draggable Tracking Pill (SecureActionButtonTemplate)
--- Strictly hidden (0.00 ms) whenever character is NOT Dual Mining + Herbalism!
+-- Path B: Zero-Taint Draggable Tracking Pill + Docked Quick-Toggle Icon Strip
+-- Strictly hidden (0.00 ms) whenever character has < 2 exclusive trackers!
 -- ============================================================================
 
 function FS:UpdateSecureSwapButton()
@@ -121,10 +127,137 @@ function FS:UpdateSecureSwapButton()
     pcall(btn.SetAttribute, btn, "macrotext1", "/cast " .. tostring(nextSpell))
 end
 
+function FS:EnsureIconStrip(pill)
+    if self.iconStrip then return self.iconStrip end
+    local strip = CreateThemedFrame("Frame", "ForeverSenseIconStrip", pill)
+    strip:SetPoint("TOP", pill, "BOTTOM", 0, -3)
+    strip:SetSize(157, 32)
+    strip:SetFrameStrata("HIGH")
+    strip:EnableMouse(true)
+
+    strip.btns = {}
+    for i = 1, STRIP_MAX_POOL do
+        local b = CreateFrame("Button", nil, strip)
+        b:SetSize(STRIP_ICON_SZ, STRIP_ICON_SZ)
+
+        local border = b:CreateTexture(nil, "BACKGROUND")
+        border:SetPoint("TOPLEFT", -1, 1)
+        border:SetPoint("BOTTOMRIGHT", 1, -1)
+        border:SetColorTexture(0.96, 0.65, 0.14, 1.0)
+        b.border = border
+
+        local icon = b:CreateTexture(nil, "ARTWORK")
+        icon:SetPoint("TOPLEFT", 1, -1)
+        icon:SetPoint("BOTTOMRIGHT", -1, 1)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.icon = icon
+
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(b)
+        hl:SetColorTexture(1, 1, 1, 0.20)
+
+        b:SetScript("OnClick", function(selfB)
+            if selfB._trackerKey then
+                FS:ToggleTrackerEnabled(selfB._trackerKey, false)
+            end
+        end)
+        b:SetScript("OnEnter", function(selfB)
+            if not GameTooltip or not selfB._trackerRec then return end
+            local rec = selfB._trackerRec
+            local isSel = FS:IsTrackerSelected(rec.key)
+            local isAct = (FS.activeKey == rec.key)
+            local enabledCount = #(FS:GetEnabledTrackers())
+            GameTooltip:SetOwner(selfB, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine("|cff00aeff" .. tostring(rec.name) .. "|r")
+            if isAct and isSel then
+                GameTooltip:AddLine("|cff4cff88IN CYCLE -- Currently Active|r", 0.3, 1.0, 0.5)
+                GameTooltip:AddLine("Click to remove from rotation", 0.96, 0.78, 0.35)
+            elseif isSel then
+                GameTooltip:AddLine("|cfff5a623IN CYCLE|r -- Click to remove", 0.96, 0.78, 0.35)
+            else
+                GameTooltip:AddLine("|cff9bb3ccOFF (Excluded)|r -- Click to add to cycle", 0.85, 0.92, 1.0)
+            end
+            GameTooltip:AddLine(str_format("Active Rotation: %d tracker(s) enabled", enabledCount), 0.75, 0.85, 0.95)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+        b:Hide()
+        strip.btns[i] = b
+    end
+
+    strip:Hide()
+    self.iconStrip = strip
+    return strip
+end
+
+function FS:RefreshIconStrip()
+    local pill = self.pillFrame
+    if not pill then return end
+    local strip = self:EnsureIconStrip(pill)
+    local s = self:GetSettings()
+    local avail = self.availableTrackers or {}
+    local showStrip = self:IsEligible() and pill:IsShown() and (s.showIconStrip ~= false) and (s.stripCollapsed ~= true) and (#avail >= 2)
+
+    if not showStrip then
+        strip:Hide()
+        return
+    end
+
+    self:ApplyThemeBackdrop(strip, "panel")
+    local count = math_min(#avail, STRIP_MAX_POOL)
+    local cols = math_min(count, STRIP_PER_ROW)
+    local rows = math_ceil(count / STRIP_PER_ROW)
+    local stripW = (cols * STRIP_ICON_SZ) + ((cols - 1) * STRIP_GAP) + (STRIP_PAD * 2)
+    local stripH = (rows * STRIP_ICON_SZ) + ((rows - 1) * STRIP_GAP) + (STRIP_PAD * 2)
+    strip:SetSize(stripW, stripH)
+
+    for i = 1, STRIP_MAX_POOL do
+        local b = strip.btns[i]
+        local rec = (i <= count) and avail[i] or nil
+        if rec then
+            b._trackerKey = rec.key
+            b._trackerRec = rec
+            local rIdx = math_floor((i - 1) / STRIP_PER_ROW)
+            local cIdx = (i - 1) % STRIP_PER_ROW
+            local x = STRIP_PAD + cIdx * (STRIP_ICON_SZ + STRIP_GAP)
+            local y = -STRIP_PAD - rIdx * (STRIP_ICON_SZ + STRIP_GAP)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", strip, "TOPLEFT", x, y)
+            b.icon:SetTexture(rec.icon)
+
+            local isSel = self:IsTrackerSelected(rec.key)
+            local isAct = (self.activeKey == rec.key)
+            if isAct and isSel then
+                -- Currently active in cycle: full brightness + bright Cyan highlight border
+                b.icon:SetAlpha(1.0)
+                if b.icon.SetDesaturated then pcall(b.icon.SetDesaturated, b.icon, false) end
+                b.border:SetColorTexture(0.00, 0.85, 1.00, 1.00)
+            elseif isSel then
+                -- Enabled in cycle: full brightness + crisp Gold border
+                b.icon:SetAlpha(1.0)
+                if b.icon.SetDesaturated then pcall(b.icon.SetDesaturated, b.icon, false) end
+                b.border:SetColorTexture(0.96, 0.65, 0.14, 1.00)
+            else
+                -- Excluded (OFF): dimmed & desaturated + subtle muted border
+                b.icon:SetAlpha(0.38)
+                if b.icon.SetDesaturated then pcall(b.icon.SetDesaturated, b.icon, true) end
+                b.border:SetColorTexture(0.22, 0.28, 0.36, 0.70)
+            end
+            b:Show()
+        else
+            b._trackerKey = nil
+            b._trackerRec = nil
+            b:Hide()
+        end
+    end
+    strip:Show()
+end
+
 function FS:EnsureTrackingPill()
     if self.pillFrame then return self.pillFrame end
     local f = CreateThemedFrame("Frame", "ForeverSensePillFrame", UIParent)
-    f:SetSize(212, 44)
+    f:SetSize(232, 44)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
@@ -168,12 +301,11 @@ function FS:EnsureTrackingPill()
         elseif mouseBtn == "MiddleButton" then
             FS:ToggleSettingsFrame()
         else
-            -- Left-Click executed /cast Find Herbs or Find Minerals cleanly via SecureActionButton!
             local iv = tonumber(FS:GetSettings().intervalSecs) or FS.DEFAULT_INTERVAL
             FS.nextSwapAt = GetTime() + iv
             if C_Timer and C_Timer.After then
                 C_Timer.After(0.15, function()
-                    FS:ScanTrackingSlots()
+                    FS:DiscoverTrackers(false)
                     FS:UpdateSecureSwapButton()
                     FS:RefreshPill()
                 end)
@@ -220,21 +352,46 @@ function FS:EnsureTrackingPill()
 
     swapBtn:SetScript("OnEnter", function(selfB)
         if not GameTooltip then return end
+        local enabled = FS:GetEnabledTrackers()
         GameTooltip:SetOwner(selfB, "ANCHOR_TOP")
         GameTooltip:AddLine("|cff00aeffForeverSense|r |cfff5a623v" .. FS.VERSION .. "|r")
-        GameTooltip:AddLine("Active: " .. (FS.activeTrack == "MINING" and "|cfff5a623Find Minerals|r" or (FS.activeTrack == "HERBS" and "|cff4cff88Find Herbs|r" or "|cff9bb3ccNone / Other|r")), 1, 1, 1)
-        GameTooltip:AddLine("Status: " .. FS:FormatPauseLabel(FS.pauseReason), 0.85, 0.92, 1.0)
-        GameTooltip:AddLine("Left-Click: Swap Tracking Now (/cast " .. FS:GetNextSwapSpellName() .. ")", 0.4, 1.0, 0.6)
+        GameTooltip:AddLine("Active: " .. (FS.activeTracker and ("|cff4cff88" .. tostring(FS.activeTracker.name) .. "|r") or "|cff9bb3ccNone|r"), 1, 1, 1)
+        GameTooltip:AddLine(str_format("Rotation: %d/%d trackers enabled (%s)", #enabled, #(FS.availableTrackers or {}), FS:FormatPauseLabel(FS.pauseReason)), 0.85, 0.92, 1.0)
+        GameTooltip:AddLine("Left-Click: Cycle Next (/cast " .. FS:GetNextSwapSpellName() .. ")", 0.4, 1.0, 0.6)
         GameTooltip:AddLine("Right-Click: Pause / Resume Auto-Cycle", 0.96, 0.78, 0.35)
-        GameTooltip:AddLine("Drag: Move Pill  |  Gear: Settings", 0.75, 0.82, 0.92)
+        GameTooltip:AddLine("Drag: Move Pill  |  v/^: Toggle Icons  |  ?: Settings", 0.75, 0.82, 0.92)
         GameTooltip:Show()
     end)
     swapBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
-    -- Compact Gear / Settings Button (22x22 at RIGHT -4, 0)
+    -- Tiny Chevron Button to Collapse / Expand Quick Icon Strip Below Pill (20x22 at x=186)
+    local stripBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    stripBtn:SetSize(20, 22)
+    stripBtn:SetPoint("TOPLEFT", 186, -11)
+    stripBtn:SetText("v")
+    stripBtn:SetScript("OnClick", function()
+        local s = FS:GetSettings()
+        if s.showIconStrip == false then
+            s.showIconStrip = true
+            s.stripCollapsed = false
+        else
+            s.stripCollapsed = not (s.stripCollapsed == true)
+        end
+        FS:RefreshPill()
+    end)
+    stripBtn:SetScript("OnEnter", function(selfB)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfB, "ANCHOR_TOP")
+        GameTooltip:AddLine("Show / Hide Quick Tracker Icon Strip", 0.85, 0.92, 1.0)
+        GameTooltip:Show()
+    end)
+    stripBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.stripBtn = stripBtn
+
+    -- Compact Settings / Guide Button (20x22 at x=208)
     local gearBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    gearBtn:SetSize(22, 22)
-    gearBtn:SetPoint("RIGHT", -4, 0)
+    gearBtn:SetSize(20, 22)
+    gearBtn:SetPoint("TOPLEFT", 208, -11)
     gearBtn:SetText("?")
     gearBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     gearBtn:SetScript("OnClick", function(_, mouseBtn)
@@ -255,6 +412,7 @@ function FS:EnsureTrackingPill()
 
     self.swapBtn = swapBtn
     self.pillFrame = f
+    self:EnsureIconStrip(f)
     self:UpdateSecureSwapButton()
     f:Hide()
     return f
@@ -262,13 +420,14 @@ end
 
 function FS:RefreshPill()
     local s = self:GetSettings()
-    local shouldShow = self:IsDualGatherer() and (s.showPill ~= false)
+    local shouldShow = self:IsEligible() and (s.showPill ~= false)
     if not shouldShow then
         if self.pillFrame and self.pillFrame:IsShown() then
             if not (InCombatLockdown and InCombatLockdown()) then
                 self.pillFrame:Hide()
             end
         end
+        if self.iconStrip then self.iconStrip:Hide() end
         return
     end
 
@@ -280,18 +439,19 @@ function FS:RefreshPill()
         f:Show()
     end
 
-    if self.activeTrack == "HERBS" then
-        f.icon:SetTexture(self.HERB_ICON)
-        f.line1:SetText("|cff4cff88Find Herbs|r")
-    elseif self.activeTrack == "MINING" then
-        f.icon:SetTexture(self.MINING_ICON)
-        f.line1:SetText("|cfff5a623Find Minerals|r")
-    elseif self.activeTrack == "OTHER" then
-        f.icon:SetTexture(ICON_PATH)
-        f.line1:SetText("|cff9bb3cc" .. tostring(self.otherTrackName or "Other Tracker") .. "|r")
+    local act = self.activeTracker
+    if act then
+        f.icon:SetTexture(act.icon)
+        local colorHex = (act.spellID == self.FIND_HERBS_ID) and "|cff4cff88" or ((act.spellID == self.FIND_MINERALS_ID) and "|cfff5a623" or "|cff00aeff")
+        f.line1:SetText(colorHex .. tostring(act.name) .. "|r")
     else
         f.icon:SetTexture(ICON_PATH)
-        f.line1:SetText("|cff00aeffTracking Off|r")
+        f.line1:SetText("|cff9bb3ccTracking Off|r")
+    end
+
+    if f.stripBtn then
+        local expanded = (s.showIconStrip ~= false) and (s.stripCollapsed ~= true)
+        f.stripBtn:SetText(expanded and "^" or "v")
     end
 
     local reason = self.pauseReason
@@ -299,10 +459,11 @@ function FS:RefreshPill()
         local iv = math_max(1, tonumber(s.intervalSecs) or self.DEFAULT_INTERVAL)
         local rem = math_max(0, (self.nextSwapAt or 0) - GetTime())
         local frac = math_max(0.02, math_min(1.0, 1.0 - (rem / iv)))
-        local nextShort = (self.activeTrack == "MINING") and "Herbs" or "Minerals"
+        local nxt = self:GetNextEnabledTracker()
+        local nextShort = (nxt and nxt.short) or "Next"
         f.line2:SetText(str_format("|cff4cff88Auto %.0fs|r -> %s", math_max(1, math_floor(rem + 0.9)), nextShort))
         f.barFill:SetWidth(math_max(2, math_floor(140 * frac)))
-        if self.activeTrack == "HERBS" then
+        if act and act.spellID == self.FIND_HERBS_ID then
             f.barFill:SetColorTexture(0.20, 0.85, 0.45, 0.95)
         else
             f.barFill:SetColorTexture(0.96, 0.65, 0.14, 0.95)
@@ -314,6 +475,8 @@ function FS:RefreshPill()
         f.barBg:Hide()
         f.barFill:Hide()
     end
+
+    self:RefreshIconStrip()
 end
 
 function FS:ResetPillPosition()
@@ -327,14 +490,17 @@ function FS:ResetPillPosition()
 end
 
 -- ============================================================================
--- ForeverSense Settings Window (440 x 358, HIGH Strata, Dual Theme, 0 Overlaps)
+-- ForeverSense Settings Window (460 x 464, HIGH Strata, Dual Theme, 0 Overlaps)
+-- Dynamically mirrors THIS character's discovered exclusive spell trackers!
 -- ============================================================================
+
+local MAX_SETTINGS_TRACKER_CBS = 10
 
 function FS:EnsureSettingsFrame()
     if self.settingsFrame then return self.settingsFrame end
     local f = CreateThemedFrame("Frame", "ForeverSenseSettingsFrame", UIParent)
-    f:SetSize(440, 358)
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    f:SetSize(460, 464)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 16)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
@@ -367,12 +533,13 @@ function FS:EnsureSettingsFrame()
 
     local statusLbl = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     statusLbl:SetPoint("TOPLEFT", 14, -42)
-    statusLbl:SetWidth(412)
+    statusLbl:SetWidth(432)
     statusLbl:SetHeight(28)
     statusLbl:SetJustifyH("LEFT")
     statusLbl:SetJustifyV("TOP")
     f.statusLbl = statusLbl
 
+    -- Inner Panel (432 x 346 at y = -74..-420)
     local panel = CreateThemedFrame("Frame", nil, f)
     panel:SetPoint("TOPLEFT", 14, -74)
     panel:SetPoint("BOTTOMRIGHT", -14, 44)
@@ -381,12 +548,40 @@ function FS:EnsureSettingsFrame()
     local c = {}
     f.ctrl = c
 
-    c.cbAutoCycle = CreateCheckbox(panel, 10, -10, "Enable Smart Auto-Cycle (9 Safety Pause Gates)", function(v)
+    -- Section A: Dynamic Per-Character Tracker Selection (2 columns x 5 rows, y = -8..-134)
+    local trkHdr = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    trkHdr:SetPoint("TOPLEFT", 12, -8)
+    trkHdr:SetText("|cfff5a623This Character's Trackers (Checked = Included in Cycle):|r")
+
+    c.trackerCBs = {}
+    for i = 1, MAX_SETTINGS_TRACKER_CBS do
+        local col = (i - 1) % 2
+        local row = math_floor((i - 1) / 2)
+        local x = (col == 0) and 10 or 220
+        local y = -24 - row * 22
+        local cb = CreateCheckbox(panel, x, y, "", function()
+            if cb._trackerKey then
+                FS:ToggleTrackerEnabled(cb._trackerKey, false)
+            end
+        end)
+        cb:SetSize(20, 20)
+        cb:Hide()
+        c.trackerCBs[i] = cb
+    end
+
+    c.noTrackersLbl = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    c.noTrackersLbl:SetPoint("TOPLEFT", 14, -34)
+    c.noTrackersLbl:SetWidth(404)
+    c.noTrackersLbl:SetJustifyH("LEFT")
+    c.noTrackersLbl:Hide()
+
+    -- Section B: Auto-Cycle & Safety Settings (y = -140..-306)
+    c.cbAutoCycle = CreateCheckbox(panel, 10, -140, "Enable Smart Auto-Cycle (9 Safety Pause Gates)", function(v)
         FS:SetAutoCycle(v, false)
     end)
 
     local ivLbl = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    ivLbl:SetPoint("TOPLEFT", 14, -44)
+    ivLbl:SetPoint("TOPLEFT", 14, -172)
     ivLbl:SetText("Swap Interval:")
 
     local ivPresets = { 2, 3, 5, 7, 10 }
@@ -394,37 +589,41 @@ function FS:EnsureSettingsFrame()
     for i, sec in ipairs(ivPresets) do
         local b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
         b:SetSize(44, 22)
-        b:SetPoint("TOPLEFT", 112 + (i - 1) * 50, -39)
+        b:SetPoint("TOPLEFT", 112 + (i - 1) * 50, -168)
         b:SetText(tostring(sec) .. "s")
         b._sec = sec
-        b:SetScript("OnClick", function()
-            FS:SetInterval(sec, false)
-        end)
+        b:SetScript("OnClick", function() FS:SetInterval(sec, false) end)
         c.ivBtns[i] = b
     end
 
-    c.cbPauseCity = CreateCheckbox(panel, 10, -68, "Pause Auto-Cycle in Major Cities / Inns (Rested)", function(v)
+    c.cbShowStrip = CreateCheckbox(panel, 10, -196, "Show Quick Icon Toggle Strip Below Pill", function(v)
+        FS:GetSettings().showIconStrip = v
+        if v then FS:GetSettings().stripCollapsed = false end
+        FS:RefreshPill()
+    end)
+
+    c.cbPauseCity = CreateCheckbox(panel, 10, -220, "Pause Auto-Cycle in Major Cities / Inns (Rested)", function(v)
         FS:GetSettings().pauseInCity = v
         FS:SyncCycleTicker()
         FS:RefreshAllUI()
     end)
 
-    c.cbPauseInst = CreateCheckbox(panel, 10, -94, "Pause Auto-Cycle Inside Dungeons / Raids / BGs", function(v)
+    c.cbPauseInst = CreateCheckbox(panel, 10, -244, "Pause Auto-Cycle Inside Dungeons / Raids / BGs", function(v)
         FS:GetSettings().pauseInInstance = v
         FS:SyncCycleTicker()
         FS:RefreshAllUI()
     end)
 
-    c.cbShowPill = CreateCheckbox(panel, 10, -120, "Show Draggable On-Screen Tracking Pill", function(v)
+    c.cbShowPill = CreateCheckbox(panel, 10, -268, "Show Draggable Pill", function(v)
         FS:GetSettings().showPill = v
         FS:RefreshPill()
     end)
 
-    c.cbLockPill = CreateCheckbox(panel, 10, -146, "Lock Tracking Pill Position", function(v)
+    c.cbLockPill = CreateCheckbox(panel, 220, -268, "Lock Pill Position", function(v)
         FS:GetSettings().pillLocked = v
     end)
 
-    c.cbSeparate = CreateCheckbox(panel, 10, -172, "Keep Separate Standalone Minimap Icon", function(v)
+    c.cbSeparate = CreateCheckbox(panel, 10, -292, "Keep Separate Standalone Minimap Icon", function(v)
         local db = FS:GetDB()
         db.settings.separateMinimapIcon = v
         db.separateMinimapIcon = v
@@ -434,13 +633,13 @@ function FS:EnsureSettingsFrame()
     end)
 
     c.btnPause = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    c.btnPause:SetSize(124, 24)
-    c.btnPause:SetPoint("TOPLEFT", 12, -206)
+    c.btnPause:SetSize(130, 24)
+    c.btnPause:SetPoint("TOPLEFT", 12, -318)
     c.btnPause:SetScript("OnClick", function() FS:TogglePause(false) end)
 
     c.btnTheme = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    c.btnTheme:SetSize(148, 24)
-    c.btnTheme:SetPoint("TOPLEFT", 144, -206)
+    c.btnTheme:SetSize(152, 24)
+    c.btnTheme:SetPoint("TOPLEFT", 150, -318)
     c.btnTheme:SetScript("OnClick", function()
         local s = FS:GetSettings()
         s.theme = (s.theme == "wow") and "navy" or "wow"
@@ -448,14 +647,14 @@ function FS:EnsureSettingsFrame()
     end)
 
     local btnReset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    btnReset:SetSize(102, 24)
-    btnReset:SetPoint("TOPLEFT", 300, -206)
+    btnReset:SetSize(110, 24)
+    btnReset:SetPoint("TOPLEFT", 310, -318)
     btnReset:SetText("Reset Pill")
     btnReset:SetScript("OnClick", function() FS:ResetPillPosition() end)
 
     local keyHint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     keyHint:SetPoint("BOTTOMLEFT", 14, 16)
-    keyHint:SetWidth(330)
+    keyHint:SetWidth(350)
     keyHint:SetJustifyH("LEFT")
     keyHint:SetText("Keybind: ESC -> Options -> Keybindings -> ForeverSense")
 
@@ -477,24 +676,46 @@ function FS:RefreshSettingsFrame()
     self:ApplyThemeBackdrop(f.panel, "panel")
     local s = self:GetSettings()
     local c = f.ctrl
+    local avail = self.availableTrackers or {}
+    local enabled = self:GetEnabledTrackers()
 
-    if self:IsDualGatherer() then
-        local actTxt = (self.activeTrack == "MINING" and "|cfff5a623Find Minerals|r")
-            or (self.activeTrack == "HERBS" and "|cff4cff88Find Herbs|r")
-            or "|cff9bb3ccNone|r"
+    if self:IsEligible() then
+        local actTxt = self.activeTracker and ("|cff4cff88" .. tostring(self.activeTracker.name) .. "|r") or "|cff9bb3ccNone|r"
         f.statusLbl:SetText(str_format(
-            "|cff4cff88Dual Gatherer Active:|r Mining + Herbalism detected! Active: %s\nStatus: |cff00aeff%s|r",
-            actTxt, self:FormatPauseLabel(self.pauseReason)
+            "|cff4cff88Active:|r %d exclusive trackers discovered (%d in cycle)  |  Now: %s\nStatus: |cff00aeff%s|r",
+            #avail, #enabled, actTxt, self:FormatPauseLabel(self.pauseReason)
         ))
     else
         f.statusLbl:SetText(str_format(
-            "|cfff5a623Dormant (0.00 ms CPU):|r Requires BOTH Mining (%s) and Herbalism (%s).\nForeverSense wakes automatically the moment you learn both!",
-            self.hasMining and "|cff4cff88Yes|r" or "|cffff6b6bNo|r",
-            self.hasHerbalism and "|cff4cff88Yes|r" or "|cffff6b6bNo|r"
+            "|cfff5a623Dormant (0.00 ms CPU):|r Discovered %d exclusive spell tracker(s) (needs 2+).\nForeverSense wakes automatically as soon as this character learns a 2nd tracker!",
+            #avail
         ))
     end
 
+    if #avail == 0 then
+        c.noTrackersLbl:SetText("No exclusive tracking spells known on this character yet.")
+        c.noTrackersLbl:Show()
+    else
+        c.noTrackersLbl:Hide()
+    end
+
+    for i = 1, MAX_SETTINGS_TRACKER_CBS do
+        local cb = c.trackerCBs[i]
+        local rec = avail[i]
+        if rec then
+            cb._trackerKey = rec.key
+            cb:SetChecked(self:IsTrackerSelected(rec.key))
+            local tag = (self.activeKey == rec.key) and " |cff4cff88*|r" or ""
+            cb.labelFS:SetText(tostring(rec.name) .. tag)
+            cb:Show()
+        else
+            cb._trackerKey = nil
+            cb:Hide()
+        end
+    end
+
     c.cbAutoCycle:SetChecked(s.autoCycle == true)
+    c.cbShowStrip:SetChecked(s.showIconStrip ~= false)
     c.cbPauseCity:SetChecked(s.pauseInCity ~= false)
     c.cbPauseInst:SetChecked(s.pauseInInstance ~= false)
     c.cbShowPill:SetChecked(s.showPill ~= false)
@@ -517,7 +738,7 @@ function FS:RefreshSettingsFrame()
 end
 
 function FS:ToggleSettingsFrame()
-    self:DetectDualGatherer(false)
+    self:DiscoverTrackers(false)
     local f = self:EnsureSettingsFrame()
     if f:IsShown() then
         f:Hide()
@@ -530,37 +751,37 @@ function FS:ToggleSettingsFrame()
 end
 
 -- ============================================================================
--- FU-108: Simple 4-Step Interactive Walkthrough (ForeverSenseGuideFrame)
+-- FU-110: Simple 4-Step Interactive Walkthrough (ForeverSenseGuideFrame)
 -- ============================================================================
 
 local FS_GUIDE_STEPS = {
     {
-        title = "Automatic Dual-Gatherer Detection",
-        heading = "|cff4cff881. Automatic Mining + Herbalism Detection|r",
-        body = "ForeverSense is built specifically for WoW: Forever dual-gatherers:\n\n"
-            .. "|cff00aeff- Zero Clutter on Other Alts:|r Activates automatically ONLY on characters who have BOTH Mining and Herbalism.\n"
-            .. "|cfff5a623- 0.00 ms Idle When Dormant:|r Stays completely hidden and runs zero timers on characters without both professions -- and wakes automatically if you ever learn the second!",
+        title = "Universal Multi-Tracker Auto-Discovery",
+        heading = "|cff4cff881. Auto-Discovers ALL Exclusive Spell Trackers|r",
+        body = "ForeverSense automatically detects EVERY mutually-exclusive tracking spell on each character:\n\n"
+            .. "|cff00aeff- Gathering + Class + Racial:|r Find Minerals, Find Herbs, Hunter Track Beasts/Humanoids/Undead/Hidden/Elementals/Demons/Giants/Dragonkin, Undead Track Undead, Paladin Sense Undead, Warlock Sense Demons, Dwarf Find Treasure & Druid Cat Track Humanoids!\n"
+            .. "|cfff5a623- 0.00 ms Dormant Otherwise:|r Stays completely hidden on alts with 0-1 trackers and wakes automatically when you learn a 2nd!",
     },
     {
-        title = "Smart Auto-Cycle & 9 Safety Pause Gates",
-        heading = "|cfff5a6232. Smart Auto-Cycle (2-10s) With 9 Safety Gates|r",
-        body = "Out of combat, Smart Auto-Cycle smoothly alternates Find Minerals (2580) and Find Herbs (2383) every 2-10 seconds (default 3s) and pauses automatically during:\n\n"
-            .. "|cff4cff88- Combat, Gathering/Casting, Looting, Flight Paths, Dead, AFK, Dungeons/Raids, and Rested Cities/Inns!|r\n"
-            .. "|cff00aeff- Respects Other Trackers:|r If you turn on Track Beasts, Find Treasure, or Sense Demons, ForeverSense automatically yields until you turn it off.",
+        title = "Quick-Toggle Icon Strip Below the Pill",
+        heading = "|cfff5a6232. Customize Your Combo With 1 Click Below the Pill|r",
+        body = "The sleek icon strip docked below the pill shows ONLY the trackers known by this character (saved per alt!):\n\n"
+            .. "|cff4cff88- Cyan Border:|r Currently Active in cycle  |  |cfff5a623Gold Border:|r Enabled in cycle  |  |cff9bb3ccDimmed:|r Excluded.\n"
+            .. "|cff00aeff- Any Combo Works:|r Click icons to build Beasts + Humanoids + Herbs, Minerals + Herbs + Beasts, or Track Undead + Herbs -- click v/^ anytime to tuck the strip!",
     },
     {
-        title = "Zero-Taint 1-Click Pill & Native Keybind",
-        heading = "|cff00aeff3. Instant 1-Click Pill & Native WoW Keybind|r",
-        body = "Prefer instant manual control or want to swap mid-route?\n\n"
-            .. "|cff4cff88- Draggable Tracking Pill:|r Left-Click swaps immediately via a zero-taint SecureActionButton (/cast). Right-Click pauses or resumes Auto-Cycle. Click '?' for Settings.\n"
-            .. "|cfff5a623- Native Keybinding:|r Open ESC -> Options -> Keybindings -> ForeverSense and bind 'Swap Find Minerals / Find Herbs' to any key or side mouse button!",
+        title = "9 Safety Pause Gates & Zero-Taint Keybind",
+        heading = "|cff00aeff3. Smart Auto-Cycle, 9 Safety Gates & Keybind|r",
+        body = "Auto-Cycle rotates round-robin every 2-10s (default 3s) and pauses automatically in Combat, Gathering/Casting, Looting, Flight Paths, Dead, AFK, Instances & Rested Cities.\n\n"
+            .. "|cff4cff88- Smart Yield:|r Manually turning on any excluded spell tracker pauses Auto-Cycle cleanly until you turn it off.\n"
+            .. "|cfff5a623- 1-Click & Keybind:|r Left-Click pill (or bind ForeverSense in Keybindings) to cycle via zero-taint /cast; Right-Click pauses/resumes!",
     },
     {
         title = "Slash Commands, Dual Themes & Ready to Farm!",
         heading = "|cfff5a6234. Slash Commands & Dual Visual Themes|r",
-        body = "Switch live between IllusoryBias Navy & Gold and Standard WoW themes anytime (auto-synced when bundled with WOWEngine).\n\n"
+        body = "Switch live between IllusoryBias Navy & Gold and Standard WoW themes anytime (auto-synced with WOWEngine).\n\n"
             .. "|cfff5a623Core Slash Commands:|r\n"
-            .. "|cff00aeff/fs|r (Settings & Status)  |  |cff00aeff/fs toggle|r (Pause/Resume)\n"
+            .. "|cff00aeff/fs|r (Settings)  |  |cff00aeff/fs toggle|r (Pause/Resume)  |  |cff00aeff/fs strip|r (Icon Strip)\n"
             .. "|cff00aeff/fs interval 4|r (Set 2-10s)  |  |cff00aeff/fs reset|r (Reset Pill)  |  |cff00aeff/fs guide|r",
     },
 }
@@ -809,7 +1030,7 @@ function FS:EnsureStandaloneMinimapButton()
     btn:SetScript("OnEnter", function(selfB)
         if not GameTooltip then return end
         GameTooltip:SetOwner(selfB, "ANCHOR_LEFT")
-        GameTooltip:AddLine("|cff00aeffForeverSense|r |cfff5a623Mining / Herbalism Swapper|r")
+        GameTooltip:AddLine("|cff00aeffForeverSense|r |cfff5a623Multi-Tracker Swapper|r")
         GameTooltip:AddLine("Left-Click: Settings  |  Right-Click: Pause / Resume Auto-Cycle", 0.85, 0.92, 1.0)
         GameTooltip:Show()
     end)
@@ -842,12 +1063,12 @@ if (not FS.IS_WOWENGINE_HOST) and Settings and Settings.RegisterCanvasLayoutCate
     local optPanel = CreateFrame("Frame", "ForeverSenseBlizzOptPanel", UIParent)
     local h = optPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     h:SetPoint("TOPLEFT", 16, -16)
-    h:SetText("|cff00aeffForeverSense|r |cfff5a623v" .. FS.VERSION .. " -- Mining / Herbalism Swapper|r")
+    h:SetText("|cff00aeffForeverSense|r |cfff5a623v" .. FS.VERSION .. " -- Universal Multi-Tracker Swapper|r")
     local d = optPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     d:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
     d:SetWidth(540)
     d:SetJustifyH("LEFT")
-    d:SetText("Activates automatically ONLY on characters with BOTH Mining and Herbalism (0.00 ms dormant otherwise).")
+    d:SetText("Auto-discovers ALL exclusive spell trackers (Mining, Herbalism, Hunter, Undead, Paladin, Warlock, Dwarf, Druid). Activates with 2+ trackers (0.00 ms dormant otherwise).")
     local b1 = CreateFrame("Button", nil, optPanel, "UIPanelButtonTemplate")
     b1:SetSize(160, 24)
     b1:SetPoint("TOPLEFT", d, "BOTTOMLEFT", 0, -14)
@@ -903,16 +1124,22 @@ SlashCmdList["FOREVERSENSE"] = function(msg)
         FS:ShowGuide(1, true)
     elseif cmd == "toggle" or cmd == "pause" or cmd == "resume" then
         FS:TogglePause(false)
+    elseif cmd == "strip" or cmd == "icons" then
+        local s = FS:GetSettings()
+        s.showIconStrip = not (s.showIconStrip ~= false)
+        if s.showIconStrip then s.stripCollapsed = false end
+        FS:RefreshAllUI()
+        FS:Print("Quick Icon Toggle Strip: " .. (s.showIconStrip and "|cff4cff88SHOWN|r" or "|cff9bb3ccHIDDEN|r"))
     elseif cmd == "swap" then
-        if not FS:IsDualGatherer() then
-            FS:Print("Dormant: requires BOTH Mining and Herbalism on this character.")
+        if not FS:IsEligible() then
+            FS:Print("Dormant: requires 2+ exclusive tracking spells on this character.")
             return
         end
         local ok, info = FS:ExecuteTrackSwap()
         if ok then
-            FS:Print("Swapped tracking to |cff4cff88" .. tostring(info) .. "|r.")
+            FS:Print("Cycled tracking to |cff4cff88" .. tostring(info) .. "|r.")
         else
-            FS:Print("Cannot swap via slash right now (" .. tostring(info) .. ") -- click the ForeverSense Pill or use your Keybind!")
+            FS:Print("Cannot cycle via slash right now (" .. tostring(info) .. ") -- click the ForeverSense Pill or use your Keybind!")
         end
     elseif cmd == "interval" or cmd == "timer" or cmd == "sec" then
         local n = tonumber(rest)
@@ -943,7 +1170,7 @@ SlashCmdList["FOREVERSENSE"] = function(msg)
         end
         FS:Print("Keep Separate Minimap Icon: " .. (nv and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     else
-        FS:Print("Commands: |cfff5a623/fs|r (Settings), |cfff5a623/fs toggle|r (Pause/Resume), |cfff5a623/fs swap|r, |cfff5a623/fs interval <2-10>|r, |cfff5a623/fs pill|r, |cfff5a623/fs reset|r, |cfff5a623/fs guide|r, |cfff5a623/fs theme|r.")
+        FS:Print("Commands: |cfff5a623/fs|r (Settings), |cfff5a623/fs toggle|r (Pause/Resume), |cfff5a623/fs strip|r (Icon Strip), |cfff5a623/fs swap|r, |cfff5a623/fs interval <2-10>|r, |cfff5a623/fs pill|r, |cfff5a623/fs reset|r, |cfff5a623/fs guide|r, |cfff5a623/fs theme|r.")
     end
 end
 
@@ -981,10 +1208,10 @@ if type(_G.IllusoryBiasHub) == "table" then
         _G.IllusoryBiasHub:RegisterMatrixCard("foreversense", {
             moduleId = "foreversense",
             order = 90,
-            title = "ForeverSense (Mining / Herbalism Swapper)",
-            desc = "Auto-detected dual-gatherer tracker swapping Find Minerals & Find Herbs with 9 safety gates & 1-click pill.",
+            title = "ForeverSense (Multi-Tracker Swapper)",
+            desc = "Universal exclusive spell-tracker cycler with per-character quick icon strip below pill & 9 safety pause gates.",
             btn = "Open ForeverSense",
-            isAvailable = function() return FS:IsDualGatherer() end,
+            isAvailable = function() return FS:IsEligible() end,
             fn = function() FS:ToggleSettingsFrame() end,
         })
     end

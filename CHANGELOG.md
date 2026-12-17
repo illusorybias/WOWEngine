@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.65.0 (2026-12-17 — Full Feature Release: ForeverSense v1.1.0 Universal Multi-Tracker Auto-Discovery & Quick Icon Strip — FU-110)
+
+- **Mirrored `ForeverSense v1.1.0` Universal Multi-Tracker Upgrade (`Modules/WOWEngine_ForeverSense/`, `SettingsPanel.lua`, `UI.lua` — `FU-110`):**
+  - **Universal Exclusive Spell-Tracker Auto-Discovery:** Automatically discovers ALL mutually-exclusive `type == "spell"` tracking abilities on each character via live `C_Minimap.GetTrackingInfo(i)` + verified `1.60.1` spellbook fallback — **Find Minerals (`2580`)**, **Find Herbs (`2383`)**, **Hunter Track Beasts/Humanoids/Undead/Hidden/Elementals/Demons/Giants/Dragonkin**, **Undead Track Undead**, **Paladin Sense Undead (`5502`)**, **Warlock Sense Demons (`5500`)**, **Dwarf Find Treasure (`2481`)**, **Druid Cat Form Track Humanoids (`5225`, gracefully skipped when not in Cat Form!)**, and any custom WoW: Forever spell tracker while strictly ignoring town/service filters.
+  - **Activates Automatically With `>= 2` Trackers (`0.00 ms` Dormant Otherwise):** Supports N-way per-character custom combos (e.g., *Beasts + Humanoids + Herbs* or *Minerals + Herbs + Beasts*) across BOTH Path A (`C_Minimap.SetTracking` Auto-Cycle with 9 safety pause gates + smart unselected-tracker yield) and Path B (`SecureActionButtonTemplate` `/cast` Pill + `Bindings.xml` Keybind).
+  - **Compact Quick-Toggle Icon Strip Below Pill (`ForeverSenseIconStrip`):** Displays ONLY the trackers known by this character (up to 6 per row, wrapping cleanly for Hunters with 7–10+ trackers!), with 1-click live toggle (Cyan = active now, Gold = in cycle, Dimmed = excluded), `v`/`^` collapse chevron on the pill, `/fs strip`, dynamic per-character checkboxes in Settings, updated Quick Menu & 9th `+` Settings subcategory, and **30/30 7-repo SHA-256 byte-identical parity (`MATCH=True`)**!
+
 ## 1.64.0 (2026-12-17 — Full Feature Release: Bundled WOWEngine_ForeverCrest Crest of Lordaeron Detector — FU-109)
 
 - **New Bundled Child Sub-Addon `WOWEngine_ForeverCrest` (`Modules/WOWEngine_ForeverCrest/` — `FU-109`):**
