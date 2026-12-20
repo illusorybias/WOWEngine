@@ -22,7 +22,7 @@ local math_floor, math_max = math.floor, math.max
 local tbl_insert, tbl_concat, tbl_sort = table.insert, table.concat, table.sort
 
 local Data = {}
-Data.VERSION = "1.4.0.01"
+Data.VERSION = "1.5.0"
 
 -- 8 Core Craft & Service Professions (bitmask-encoded for compact <= 254B P2P beacons)
 Data.PROFESSIONS = {
@@ -117,11 +117,15 @@ end
 -- Major City & Hub Normalization (Horde, Alliance, Neutral + Forever Exclusive Hubs)
 local CITY_HUBS = {
     ["stormwind city"]   = "Stormwind City",
+    ["stormwind"]        = "Stormwind City",
     ["ironforge"]        = "Ironforge",
     ["darnassus"]        = "Darnassus",
     ["orgrimmar"]        = "Orgrimmar",
     ["thunder bluff"]    = "Thunder Bluff",
     ["undercity"]        = "Undercity",
+    ["silvermoon city"]  = "Silvermoon City",
+    ["the exodar"]       = "The Exodar",
+    ["exodar"]           = "The Exodar",
     ["booty bay"]        = "Booty Bay",
     ["gadgetzan"]        = "Gadgetzan",
     ["everlook"]         = "Everlook",

@@ -38,7 +38,7 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.4.0.01"
+FB.VERSION = "1.5.0"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
@@ -59,6 +59,9 @@ FB.Data = Data
 -- Runtime in-memory state (zero bloat into SavedVariables!)
 FB.wowEngineNS = isWOWEngineHost and NS or nil
 FB.barkingActive = false
+FB._pausedUnlisted = false
+FB._manualClosedCity = nil
+FB._taxiWatchTicker = nil
 FB.channelName = nil
 FB.channelID = 0
 FB.heartbeatTicker = nil
@@ -379,6 +382,7 @@ function FB:GetDB()
     if s.lockpickDoors == nil then s.lockpickDoors = false end
     if s.guideSeen == nil then s.guideSeen = false end
     if s.monitorChatLeads == nil then s.monitorChatLeads = true end
+    if s.autoBarkInCity == nil then s.autoBarkInCity = true end
     if s.compareTooltips == nil then s.compareTooltips = true end
     if s.bookMyLevelOnly == nil then s.bookMyLevelOnly = true end
     if s.bookSortKey ~= "FIT" and s.bookSortKey ~= "NAME" and s.bookSortKey ~= "PROF" and s.bookSortKey ~= "LVL" then
@@ -908,7 +912,11 @@ function FB:ScanTradeSkillBook()
     myBooks[profKey] = list
     myBooks._migrated = true
     self:NotifyUI("BOOKS_UPDATED", profKey)
-    if self.barkingActive then self:SendBarkerBeacon() end
+    if self.barkingActive then
+        self:SendBarkerBeacon()
+    else
+        self:EvaluateZoneAndPauseState("BOOK_SCANNED")
+    end
     return #list, profName or profKey
 end
 
@@ -954,7 +962,11 @@ function FB:ScanCraftBook()
     myBooks[profKey] = list
     myBooks._migrated = true
     self:NotifyUI("BOOKS_UPDATED", profKey)
-    if self.barkingActive then self:SendBarkerBeacon() end
+    if self.barkingActive then
+        self:SendBarkerBeacon()
+    else
+        self:EvaluateZoneAndPauseState("BOOK_SCANNED")
+    end
     return #list, profName or profKey
 end
 
@@ -1205,6 +1217,62 @@ function FB:IsInCityOrRested()
     return Data and Data:IsMajorCityOrHub(zone, sub) or false
 end
 
+function FB:IsInMajorCity()
+    local zone = (GetRealZoneText and GetRealZoneText()) or (GetZoneText and GetZoneText()) or ""
+    local sub = (GetSubZoneText and GetSubZoneText()) or ""
+    local ok = (Data and Data:IsMajorCityOrHub(zone, sub)) or false
+    if ok then
+        local norm = (Data and Data:NormalizeCityName(zone, sub)) or zone
+        return true, norm
+    end
+    return false, nil
+end
+
+function FB:HasAnyMarketableService()
+    local _, bookCount, lpSkill = self:GetMyProfMaskAndBookCount()
+    return (tonumber(bookCount) or 0) > 0 or (tonumber(lpSkill) or 0) > 0
+end
+
+function FB:GetBarkingBlockReason()
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
+        return true, "PAUSED_DEAD"
+    end
+    if IsInInstance and IsInInstance() then
+        return true, "PAUSED_INSTANCE"
+    end
+    if UnitOnTaxi and UnitOnTaxi("player") then
+        return true, "PAUSED_FLIGHT"
+    end
+    if InCombatLockdown and InCombatLockdown() then
+        return true, "PAUSED_COMBAT"
+    end
+    return false, nil
+end
+
+function FB:IsBarkingLive()
+    if not self.barkingActive then return false end
+    local blocked = self:GetBarkingBlockReason()
+    return not blocked
+end
+
+function FB:GetBarkerBeaconState()
+    local s = self:GetSettings()
+    if s.showBarkerBeacon == false then return "OFF" end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return "OFF" end
+    if self.barkingActive then
+        local blocked, reason = self:GetBarkingBlockReason()
+        if blocked then
+            if reason == "PAUSED_DEAD" then return "OFF" end
+            return reason
+        end
+        return "LIVE"
+    end
+    if self:HasAnyMarketableService() then
+        return "STANDBY"
+    end
+    return "OFF"
+end
+
 -- Native WoW User Waypoint + TomTom /way Pin Crafter
 function FB:PinCrafter(seller)
     if type(seller) ~= "table" then return false end
@@ -1294,8 +1362,8 @@ end
 -- ============================================================================
 
 function FB:SendBarkerBeacon()
-    if not self.barkingActive then return false end
-    if InCombatLockdown and InCombatLockdown() then return false end
+    if not self:IsBarkingLive() then return false end
+    self._pausedUnlisted = false
     local db = self:GetDB()
     local s, p = db.settings, db.personal
     local profMask, bookCount, lpSkill = self:GetMyProfMaskAndBookCount()
@@ -1369,54 +1437,86 @@ function FB:SendBarkerBeacon()
     return self:BroadcastToNetwork(payload)
 end
 
-function FB:StartBarking(quiet)
-    if InCombatLockdown and InCombatLockdown() then
-        if not quiet then self:Print("|cffff6b6bLeave combat|r before opening for business.") end
-        return false
-    end
-    if IsInInstance and IsInInstance() then
-        if not quiet then self:Print("|cffff6b6bCannot bark inside an instance.|r") end
-        return false
-    end
+local PAUSE_REASON_LABELS = {
+    PAUSED_COMBAT   = "combat ends",
+    PAUSED_FLIGHT   = "flight lands",
+    PAUSED_INSTANCE = "leaving instance",
+    PAUSED_DEAD     = "reviving",
+}
+
+function FB:StartBarking(quiet, isAutoCity)
+    self._manualClosedCity = nil
+    self._pausedUnlisted = false
     self.barkingActive = true
     self:EnsureHiddenChannel()
-    self:SendBarkerBeacon()
     if self.heartbeatTicker and self.heartbeatTicker.Cancel then
         self.heartbeatTicker:Cancel()
         self.heartbeatTicker = nil
     end
     if C_Timer and C_Timer.NewTicker then
         self.heartbeatTicker = C_Timer.NewTicker(self.HEARTBEAT_SECS, function()
-            if FB.barkingActive then
-                if (IsInInstance and IsInInstance()) or (InCombatLockdown and InCombatLockdown()) then
-                    return
-                end
+            if FB:IsBarkingLive() then
                 FB:SendBarkerBeacon()
             end
         end)
+    end
+    local blocked, reason = self:GetBarkingBlockReason()
+    if not blocked then
+        self:SendBarkerBeacon()
+    else
+        self:EvaluateZoneAndPauseState("START_ARMED")
     end
     if not quiet then
         local profMask, bookCount = self:GetMyProfMaskAndBookCount()
         local _, _, _, city = self:GetPlayerLocation()
         local s = self:GetSettings()
-        self:Print(str_format(
-            "Now |cff4cff88OPEN FOR BUSINESS|r in |cff00aeff%s|r (%s | %d recipes | %s)!",
-            tostring(city),
-            Data and Data:FormatProfMaskPlain(profMask) or "Crafter",
-            bookCount,
-            self:FormatFeeLabel(s.feeMode, s.feeCopper)
-        ))
+        if blocked then
+            self:Print(str_format(
+                "|cfff5a623Barker ARMED|r in |cff00aeff%s|r (auto-resumes when %s).",
+                tostring(city),
+                PAUSE_REASON_LABELS[reason] or "ready"
+            ))
+        elseif isAutoCity then
+            self:Print(str_format(
+                "|cff4cff88Auto-opened for business|r in |cff00aeff%s|r (%s | %d recipes | %s)!",
+                tostring(city),
+                Data and Data:FormatProfMaskPlain(profMask) or "Crafter",
+                bookCount,
+                self:FormatFeeLabel(s.feeMode, s.feeCopper)
+            ))
+        else
+            self:Print(str_format(
+                "Now |cff4cff88OPEN FOR BUSINESS|r in |cff00aeff%s|r (%s | %d recipes | %s)!",
+                tostring(city),
+                Data and Data:FormatProfMaskPlain(profMask) or "Crafter",
+                bookCount,
+                self:FormatFeeLabel(s.feeMode, s.feeCopper)
+            ))
+        end
     end
     self:NotifyUI("BARKER_STATE_UPDATED", true)
     return true
 end
 
-function FB:StopBarking(quiet)
+function FB:StopBarking(quiet, isManual)
     local was = self.barkingActive
     self.barkingActive = false
+    self._pausedUnlisted = false
+    if isManual then
+        local inCity, cityName = self:IsInMajorCity()
+        if inCity and cityName then
+            self._manualClosedCity = str_lower(cityName)
+        else
+            self._manualClosedCity = nil
+        end
+    end
     if self.heartbeatTicker and self.heartbeatTicker.Cancel then
         self.heartbeatTicker:Cancel()
         self.heartbeatTicker = nil
+    end
+    if self._taxiWatchTicker and self._taxiWatchTicker.Cancel then
+        self._taxiWatchTicker:Cancel()
+        self._taxiWatchTicker = nil
     end
     for k, rec in pairs(self.liveSellers) do
         if type(rec) == "table" and rec.isSelf then
@@ -1434,8 +1534,63 @@ function FB:StopBarking(quiet)
 end
 
 function FB:ToggleBarking()
-    if self.barkingActive then return self:StopBarking(false) end
-    return self:StartBarking(false)
+    if self.barkingActive then return self:StopBarking(false, true) end
+    return self:StartBarking(false, false)
+end
+
+function FB:EvaluateZoneAndPauseState(eventName)
+    local inCity, cityName = self:IsInMajorCity()
+    if self._manualClosedCity then
+        if (not inCity) or str_lower(tostring(cityName or "")) ~= self._manualClosedCity then
+            self._manualClosedCity = nil
+        end
+    end
+
+    if not self.barkingActive then
+        local s = self:GetSettings()
+        if s.autoBarkInCity ~= false and inCity and self:HasAnyMarketableService()
+            and (not self._manualClosedCity) and (not self:GetBarkingBlockReason())
+        then
+            self:StartBarking(false, true)
+            return true
+        end
+        self:NotifyUI("BARKER_STATE_UPDATED", false)
+        return false
+    end
+
+    local blocked, reason = self:GetBarkingBlockReason()
+    if blocked then
+        if (reason == "PAUSED_INSTANCE" or reason == "PAUSED_FLIGHT") and not self._pausedUnlisted then
+            self._pausedUnlisted = true
+            for k, rec in pairs(self.liveSellers) do
+                if type(rec) == "table" and rec.isSelf then
+                    self.liveSellers[k] = nil
+                end
+            end
+            self:BroadcastToNetwork("BO|1")
+            self:NotifyUI("SELLERS_UPDATED")
+        end
+        if reason == "PAUSED_FLIGHT" and (not self._taxiWatchTicker) and C_Timer and C_Timer.NewTicker then
+            self._taxiWatchTicker = C_Timer.NewTicker(1.5, function()
+                if not (UnitOnTaxi and UnitOnTaxi("player")) then
+                    if FB._taxiWatchTicker and FB._taxiWatchTicker.Cancel then
+                        FB._taxiWatchTicker:Cancel()
+                    end
+                    FB._taxiWatchTicker = nil
+                    FB:EvaluateZoneAndPauseState("TAXI_LANDED")
+                end
+            end)
+        end
+    else
+        if self._taxiWatchTicker and self._taxiWatchTicker.Cancel then
+            self._taxiWatchTicker:Cancel()
+            self._taxiWatchTicker = nil
+        end
+        self:SendBarkerBeacon()
+    end
+
+    self:NotifyUI("BARKER_STATE_UPDATED", true)
+    return true
 end
 
 function FB:GetLiveSellersSnapshot(outList)
@@ -2933,12 +3088,9 @@ local function GenerateNonce()
 end
 
 local function CanMonitorChatLeadsNow()
-    if not FB.barkingActive then return false end
+    if not FB:IsBarkingLive() then return false end
     local s = FB:GetSettings()
     if s.monitorChatLeads == false then return false end
-    if not FB:IsInCityOrRested() then return false end
-    if InCombatLockdown and InCombatLockdown() then return false end
-    if IsInInstance and IsInInstance() then return false end
     if IsInRaid and IsInRaid() then return false end
     if IsInGroup and IsInGroup() then
         if UnitIsGroupLeader and not UnitIsGroupLeader("player") then return false end
@@ -3247,10 +3399,7 @@ end
 
 function FB:HandlePartyInviteRequest(inviterRaw)
     local s = self:GetSettings()
-    if not (s.autoAcceptInCity and self.barkingActive) then return end
-    if not self:IsInCityOrRested() then return end
-    if InCombatLockdown and InCombatLockdown() then return end
-    if IsInInstance and IsInInstance() then return end
+    if not (s.autoAcceptInCity and self:IsBarkingLive()) then return end
     if (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then return end
 
     local inviter = self:NormalizeName(inviterRaw)
@@ -3954,6 +4103,9 @@ end
 SafeRegisterEvent(evtFrame, "PLAYER_LOGIN")
 SafeRegisterEvent(evtFrame, "PLAYER_ENTERING_WORLD")
 SafeRegisterEvent(evtFrame, "ZONE_CHANGED_NEW_AREA")
+SafeRegisterEvent(evtFrame, "ZONE_CHANGED")
+SafeRegisterEvent(evtFrame, "ZONE_CHANGED_INDOORS")
+SafeRegisterEvent(evtFrame, "PLAYER_UPDATE_RESTING")
 SafeRegisterEvent(evtFrame, "TRADE_SKILL_SHOW")
 SafeRegisterEvent(evtFrame, "TRADE_SKILL_DATA_SOURCE_CHANGED")
 SafeRegisterEvent(evtFrame, "TRADE_SKILL_LIST_UPDATE")
@@ -3970,7 +4122,12 @@ SafeRegisterEvent(evtFrame, "TRADE_ACCEPT_UPDATE")
 SafeRegisterEvent(evtFrame, "TRADE_CLOSED")
 SafeRegisterEvent(evtFrame, "UI_INFO_MESSAGE")
 SafeRegisterEvent(evtFrame, "PLAYER_REGEN_DISABLED")
+SafeRegisterEvent(evtFrame, "PLAYER_REGEN_ENABLED")
 SafeRegisterEvent(evtFrame, "PLAYER_DEAD")
+SafeRegisterEvent(evtFrame, "PLAYER_ALIVE")
+SafeRegisterEvent(evtFrame, "PLAYER_UNGHOST")
+SafeRegisterEvent(evtFrame, "PLAYER_CONTROL_LOST")
+SafeRegisterEvent(evtFrame, "PLAYER_CONTROL_GAINED")
 SafeRegisterEvent(evtFrame, "PLAYER_LOGOUT")
 SafeRegisterEvent(evtFrame, "GET_ITEM_INFO_RECEIVED")
 
@@ -3981,7 +4138,10 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, a
             pcall(C_ChatInfo.RegisterAddonMessagePrefix, FB.PREFIX)
         end
         if C_Timer and C_Timer.After then
+            C_Timer.After(2.0, function() FB:EvaluateZoneAndPauseState("LOGIN_SETTLE") end)
             C_Timer.After(4.0, function() FB:EnsureHiddenChannel() end)
+        else
+            FB:EvaluateZoneAndPauseState("PLAYER_LOGIN")
         end
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" or event == "NEW_RECIPE_LEARNED" then
         local now = GetTime()
@@ -4013,15 +4173,16 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, a
         FB:HandleChannelLead(arg1, arg2, arg4, arg9)
     elseif event == "PARTY_INVITE_REQUEST" then
         FB:HandlePartyInviteRequest(arg1)
-    elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-        if FB.barkingActive and IsInInstance and IsInInstance() then
-            FB:StopBarking(false)
-        elseif FB.barkingActive then
-            FB:SendBarkerBeacon()
-        end
-    elseif event == "PLAYER_REGEN_DISABLED" then
-        if FB.barkingActive and not FB:IsInCityOrRested() then
-            FB:StopBarking(false)
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA"
+        or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS"
+        or event == "PLAYER_UPDATE_RESTING"
+        or event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED"
+        or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST"
+        or event == "PLAYER_CONTROL_LOST" or event == "PLAYER_CONTROL_GAINED"
+    then
+        FB:EvaluateZoneAndPauseState(event)
+        if event == "PLAYER_CONTROL_GAINED" and C_Timer and C_Timer.After then
+            C_Timer.After(0.6, function() FB:EvaluateZoneAndPauseState("CONTROL_GAINED_SETTLE") end)
         end
     elseif event == "TRADE_SHOW" then
         OnTradeShow()
@@ -4045,6 +4206,7 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, a
             OnTradeCompleted()
         end
     elseif event == "PLAYER_DEAD" then
+        FB:EvaluateZoneAndPauseState("PLAYER_DEAD")
         FB:NotifyUI("PLAYER_DEAD")
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if FB.bookDrawer and FB.bookDrawer.IsShown and FB.bookDrawer:IsShown() then
@@ -4062,7 +4224,7 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, a
             end
         end
     elseif event == "PLAYER_LOGOUT" then
-        if FB.barkingActive then FB:StopBarking(true) end
+        if FB.barkingActive then FB:StopBarking(true, false) end
     end
 end)
 

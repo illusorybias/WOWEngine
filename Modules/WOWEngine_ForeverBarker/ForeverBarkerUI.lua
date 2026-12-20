@@ -14,8 +14,8 @@ FB._uiLoaded = true
 
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local str_lower, str_find, str_format, str_gsub = string.lower, string.find, string.format, string.gsub
-local math_floor, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
-    math.floor, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
+local math_floor, math_ceil, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
+    math.floor, math.ceil, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
 local tbl_insert, tbl_sort, tbl_concat = table.insert, table.sort, table.concat
 
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverBarker") .. "\\Media\\ForeverBarker-Icon"
@@ -197,13 +197,41 @@ function FB:ShowRatingToast(ord)
 end
 
 -- ============================================================================
--- Draggable On-Screen Live Barker Status Pill (HIGH Strata, 0.00 ms Idle)
+-- Draggable On-Screen Live Barker Status Pill (ForeverPort-Style, HIGH Strata)
 -- ============================================================================
+
+local function LockSingleLine(fs)
+    if not fs then return end
+    if fs.SetWordWrap then pcall(fs.SetWordWrap, fs, false) end
+    if fs.SetNonSpaceWrap then pcall(fs.SetNonSpaceWrap, fs, false) end
+    if fs.SetMaxLines then pcall(fs.SetMaxLines, fs, 1) end
+end
+
+local function GetBeaconLineWidth(fs)
+    if not fs then return 0 end
+    if fs.GetUnboundedStringWidth then
+        local ok, w = pcall(fs.GetUnboundedStringWidth, fs)
+        if ok and tonumber(w) and tonumber(w) > 0 then return tonumber(w) end
+    end
+    if fs.GetStringWidth then
+        local ok, w = pcall(fs.GetStringWidth, fs)
+        if ok and tonumber(w) and tonumber(w) > 0 then return tonumber(w) end
+    end
+    return 0
+end
+
+local BEACON_STATE_TITLES = {
+    LIVE            = "|cff4cff88OPEN FOR BUSINESS (LIVE)|r",
+    PAUSED_COMBAT   = "|cfff5a623PAUSED -- In Combat (Auto-Resumes)|r",
+    PAUSED_FLIGHT   = "|cfff5a623PAUSED -- On Flight Path (Auto-Resumes)|r",
+    PAUSED_INSTANCE = "|cfff5a623PAUSED -- Inside Instance (Auto-Resumes)|r",
+    STANDBY         = "|cff9bb3ccSTANDBY -- Ready to Bark in Any Zone|r",
+}
 
 function FB:EnsureBarkerBeaconPill()
     if self.barkerBeacon then return self.barkerBeacon end
     local f = CreateThemedFrame("Button", "ForeverBarkerBeaconPill", UIParent)
-    f:SetSize(256, 40)
+    f:SetSize(276, 42)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
@@ -227,17 +255,27 @@ function FB:EnsureBarkerBeaconPill()
         s.beaconPos.y = math_floor((y or -142) + 0.5)
     end)
     f:SetScript("OnClick", function(_, btn)
-        if btn == "RightButton" then
-            FB:StopBarking(false)
+        if btn == "RightButton" or (IsShiftKeyDown and IsShiftKeyDown()) then
+            FB:ToggleBarking()
         else
-            FB:ToggleMainUI("market")
+            FB:ToggleMainUI(FB.barkingActive and "market" or "seller")
         end
     end)
     f:SetScript("OnEnter", function(selfFrame)
         if not GameTooltip then return end
+        local st = FB:GetBarkerBeaconState()
+        local _, _, _, city = FB:GetPlayerLocation()
+        local s = FB:GetSettings()
+        local _, bookCount, lpSkill = FB:GetMyProfMaskAndBookCount()
         GameTooltip:SetOwner(selfFrame, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("|cff00aeffForeverBarker|r |cfff5a623Open for Business|r")
-        GameTooltip:AddLine("Left-Click: Open Marketplace  |  Right-Click: Close Shop  |  Drag: Move", 0.7, 0.95, 0.75)
+        GameTooltip:AddLine("|cff00aeffForeverBarker|r  " .. (BEACON_STATE_TITLES[st] or "|cff9bb3ccStatus|r"))
+        GameTooltip:AddLine(str_format("Location: |cff00aeff%s|r  |  Catalog: |cfff5a623%d recipes|r%s",
+            tostring(city), bookCount, (lpSkill > 0) and str_format(" + Lock %d/300", lpSkill) or ""), 0.85, 0.92, 1.0)
+        GameTooltip:AddLine(str_format("Auto-Turn On in Cities: %s  |  Buyer Chat Monitor: %s",
+            (s.autoBarkInCity ~= false) and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r",
+            (s.monitorChatLeads ~= false) and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"), 0.85, 0.92, 1.0)
+        GameTooltip:AddLine("Right-Click (or Shift+Click): Toggle Barking in ANY Zone", 0.7, 0.95, 0.75)
+        GameTooltip:AddLine("Left-Click: Open Market / Settings  |  Drag: Move Pill", 0.75, 0.85, 0.95)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -249,13 +287,15 @@ function FB:EnsureBarkerBeaconPill()
 
     f.line1 = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.line1:SetPoint("TOPLEFT", f.dot, "TOPRIGHT", 8, 5)
-    f.line1:SetPoint("RIGHT", -8, 0)
+    f.line1:SetPoint("RIGHT", -10, 0)
     f.line1:SetJustifyH("LEFT")
+    LockSingleLine(f.line1)
 
     f.line2 = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.line2:SetPoint("TOPLEFT", f.line1, "BOTTOMLEFT", 0, -2)
-    f.line2:SetPoint("RIGHT", -8, 0)
+    f.line2:SetPoint("RIGHT", -10, 0)
     f.line2:SetJustifyH("LEFT")
+    LockSingleLine(f.line2)
 
     f:Hide()
     self.barkerBeacon = f
@@ -263,21 +303,50 @@ function FB:EnsureBarkerBeaconPill()
 end
 
 function FB:RefreshBarkerBeaconPill()
-    if (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) or (not self.barkingActive) or (self:GetSettings().showBarkerBeacon == false) then
+    local state = self:GetBarkerBeaconState()
+    if state == "OFF" then
         if self.barkerBeacon and self.barkerBeacon:IsShown() then self.barkerBeacon:Hide() end
         return
     end
     local f = self:EnsureBarkerBeaconPill()
     self:ApplyThemeBackdrop(f, "window")
-    local _, bookCount = self:GetMyProfMaskAndBookCount()
+    local _, bookCount, lpSkill = self:GetMyProfMaskAndBookCount()
     local _, _, _, city = self:GetPlayerLocation()
     local s = self:GetSettings()
-    local feePlain = (s.feeMode == "TIPS" or (s.feeCopper or 0) <= 0) and "Tips" or self:FormatCopperPlain(s.feeCopper or 0)
     local p = self:GetDB().personal
-    local rTxt = self:FormatRating(p.starSumCrafter, p.starCountCrafter)
-    f.dot:SetColorTexture(0.12, 0.95, 0.55, 1.0)
-    f.line1:SetText(str_format("|cff4cff88BARKING|r | |cff00aeff%s|r | |cfff5a623%s|r", tostring(city), tostring(feePlain)))
-    f.line2:SetText(str_format("%d Recipes | Crafts: %d | %s", bookCount, math_floor(tonumber(p.craftsCompleted) or 0), tostring(rTxt)))
+
+    if state == "LIVE" then
+        local feePlain = (s.feeMode == "TIPS" or (s.feeCopper or 0) <= 0) and "Tips" or self:FormatCopperPlain(s.feeCopper or 0)
+        local rTxt = self:FormatRating(p.starSumCrafter, p.starCountCrafter)
+        f.dot:SetColorTexture(0.12, 0.95, 0.55, 1.0)
+        f.line1:SetText(str_format("|cff4cff88BARKING|r | |cff00aeff%s|r | |cfff5a623%s|r", tostring(city), tostring(feePlain)))
+        if bookCount == 0 and lpSkill > 0 then
+            f.line2:SetText(str_format("Lock %d/300 | Crafts: %d | %s", lpSkill, math_floor(tonumber(p.craftsCompleted) or 0), tostring(rTxt)))
+        else
+            f.line2:SetText(str_format("%d Recipes | Crafts: %d | %s", bookCount, math_floor(tonumber(p.craftsCompleted) or 0), tostring(rTxt)))
+        end
+    elseif state == "PAUSED_COMBAT" then
+        f.dot:SetColorTexture(0.96, 0.65, 0.14, 1.0)
+        f.line1:SetText(str_format("|cfff5a623PAUSED (In Combat)|r | |cff00aeff%s|r", tostring(city)))
+        f.line2:SetText("|cff9bb3ccAuto-resumes when combat ends|r")
+    elseif state == "PAUSED_FLIGHT" then
+        f.dot:SetColorTexture(0.96, 0.58, 0.12, 1.0)
+        f.line1:SetText("|cfff5a623PAUSED (On Flight Path)|r")
+        f.line2:SetText("|cff9bb3ccAuto-resumes when landed|r")
+    elseif state == "PAUSED_INSTANCE" then
+        f.dot:SetColorTexture(0.96, 0.58, 0.12, 1.0)
+        f.line1:SetText("|cfff5a623PAUSED (In Instance)|r")
+        f.line2:SetText("|cff9bb3ccAuto-resumes when outside instance|r")
+    else -- STANDBY
+        local autoTag = (s.autoBarkInCity ~= false) and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"
+        f.dot:SetColorTexture(0.45, 0.58, 0.72, 1.0)
+        f.line1:SetText(str_format("|cff9bb3ccBARKER STANDBY|r | |cff00aeff%s|r", tostring(city)))
+        f.line2:SetText("Right-Click: Bark Here | Auto-City: " .. autoTag)
+    end
+
+    local needW = math_max(GetBeaconLineWidth(f.line1), GetBeaconLineWidth(f.line2)) + 48
+    local pillW = math_max(264, math_min(368, math_ceil(needW)))
+    f:SetSize(pillW, 42)
     f:Show()
 end
 
@@ -1558,6 +1627,7 @@ function FB:RefreshSellerPanel()
     if c.cbShowSecondName then c.cbShowSecondName:SetChecked(s.showSecondName == true) end
     if c.cbLockpickDoors then c.cbLockpickDoors:SetChecked(s.lockpickDoors == true) end
     if c.cbMonitorChatLeads then c.cbMonitorChatLeads:SetChecked(s.monitorChatLeads ~= false) end
+    if c.cbAutoBarkCity then c.cbAutoBarkCity:SetChecked(s.autoBarkInCity ~= false) end
     local ms = tonumber(s.minBuyerRating) or 0
     c.minStarBtn:SetText(ms > 0 and str_format("Min Buyer Rating: %.1f+ Stars", ms) or "Min Buyer Rating: Any")
     c.themeBtn:SetText(self:GetActiveTheme() == "navy" and "Theme: IllusoryBias Navy & Gold" or "Theme: Standard WoW")
@@ -1577,9 +1647,22 @@ function FB:RefreshMainUI()
 
     local _, bookCount = self:GetMyProfMaskAndBookCount()
     local _, _, _, city = self:GetPlayerLocation()
+    local shopLabel = "|cff9bb3ccClosed|r"
+    if self.barkingActive then
+        local blocked, reason = self:GetBarkingBlockReason()
+        if blocked then
+            local pTag = (reason == "PAUSED_COMBAT" and "Combat")
+                or (reason == "PAUSED_FLIGHT" and "Flight")
+                or (reason == "PAUSED_INSTANCE" and "Instance")
+                or "Paused"
+            shopLabel = "|cfff5a623PAUSED (" .. pTag .. ")|r"
+        else
+            shopLabel = "|cff4cff88OPEN FOR BUSINESS|r"
+        end
+    end
     f.statusBar:SetText(str_format(
         "Location: |cff00aeff%s|r  |  Your Scanned Recipes: |cfff5a623%d|r  |  Shop: %s",
-        tostring(city), bookCount, self.barkingActive and "|cff4cff88OPEN FOR BUSINESS|r" or "|cff9bb3ccClosed|r"
+        tostring(city), bookCount, shopLabel
     ))
     if self.uiState.activeTab == "seller" then
         f.mktPanel:Hide()
@@ -2003,7 +2086,7 @@ function FB:EnsureMainFrame()
     c.rateStatus = sellerPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     c.rateStatus:SetPoint("TOPLEFT", 14, -98)
 
-    c.cbAutoAccept = CreateCheckbox(sellerPanel, 10, -122, "Auto-Accept Verified Buyer Invites in City/Inn ONLY (15s nonce)", function(v)
+    c.cbAutoAccept = CreateCheckbox(sellerPanel, 10, -122, "Auto-Accept Verified Buyer Invites While Barking (15s nonce, any zone)", function(v)
         FB:GetSettings().autoAcceptInCity = v
         if FB.barkingActive then FB:SendBarkerBeacon() end
     end)
@@ -2040,10 +2123,19 @@ function FB:EnsureMainFrame()
         FB:GetSettings().monitorChatLeads = v
         FB:RefreshSellerPanel()
     end)
+    c.cbAutoBarkCity = CreateCheckbox(sellerPanel, 10, -278, "Auto-Turn On When Entering Cities & Hubs (Stays On in Any Zone)", function(v)
+        FB:GetSettings().autoBarkInCity = v
+        if v and FB:IsInMajorCity() then
+            FB._manualClosedCity = nil
+            FB:EvaluateZoneAndPauseState("SETTING_ENABLED")
+        end
+        FB:RefreshSellerPanel()
+        FB:RefreshBarkerBeaconPill()
+    end)
 
     c.minStarBtn = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
     c.minStarBtn:SetSize(210, 24)
-    c.minStarBtn:SetPoint("TOPLEFT", 12, -286)
+    c.minStarBtn:SetPoint("TOPLEFT", 12, -312)
     c.minStarBtn:SetScript("OnClick", function()
         local s = FB:GetSettings()
         local cur = tonumber(s.minBuyerRating) or 0
@@ -2067,7 +2159,7 @@ function FB:EnsureMainFrame()
     -- Local Private Ignore Manager (strict TOPLEFT layout, >= 10px clearance!)
     local ignBox = CreateFrame("EditBox", nil, sellerPanel, "InputBoxTemplate")
     ignBox:SetSize(160, 20)
-    ignBox:SetPoint("TOPLEFT", 16, -322)
+    ignBox:SetPoint("TOPLEFT", 16, -348)
     ignBox:SetAutoFocus(false)
     ignBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus() end)
 
@@ -2092,7 +2184,7 @@ function FB:EnsureMainFrame()
     end)
 
     c.ignoreStatus = sellerPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    c.ignoreStatus:SetPoint("TOPLEFT", 14, -352)
+    c.ignoreStatus:SetPoint("TOPLEFT", 14, -378)
 
     f:Hide()
     self.mainFrame = f
@@ -2129,19 +2221,19 @@ local FB_GUIDE_STEPS = {
             .. "|cff00aeff- 1-Click Match My Bags (/fb bags):|r Scans bags strictly on click (0ms loot lag!) to match qualified Rogues for locked boxes.",
     },
     {
-        title = "Hosting Your Shop & Buyer-Only Chat Monitor",
-        heading = "|cff00aeff3. Open Your Shop & Auto-Invite Buyers (Zero Seller Spam)|r",
-        body = "Earn tips crafting, enchanting, selling ready CDs, or picking boxes in 2 clicks:\n\n"
-            .. "|cfff5a6231. Scan & Open (/fb bark):|r Open your Profession window once to cache recipes & live cooldowns, then set Tips/Flat Fee & Your/My Mats.\n"
-            .. "|cff4cff882. Buyer-Only Trade/General Monitor (/fb chatleads):|r While hosting in a city, watches Trade/General for buyers asking for crafts you can make (hard-ignoring WTS/LFW/seller ads!) and auto-invites + whispers them your class, city, recipe link & rate.",
+        title = "Any-Zone Barking, Auto-City Pill & Buyer Chat Monitor",
+        heading = "|cff00aeff3. Bark in Any Zone + Auto-City Status Pill|r",
+        body = "Earn tips crafting, enchanting, selling ready CDs, or picking boxes anywhere in Azeroth:\n\n"
+            .. "|cfff5a6231. Smart Status Pill (/fb bark):|r Automatically turns ON when entering cities/hubs (/fb autobark), stays ON across any open-world zone, and pauses/auto-resumes cleanly through combat, flight paths & instances! Right-Click the pill anytime to toggle.\n"
+            .. "|cff4cff882. Buyer-Only Trade/General Monitor (/fb chatleads):|r While live, watches Trade/General for buyers asking for crafts you can make (hard-ignoring WTS/LFW/seller ads!) and auto-invites + whispers them your class, location, recipe link & rate.",
     },
     {
         title = "Verified Trade Gold, Ratings & Quick Commands",
         heading = "|cfff5a6234. Verified Trades, 1-5 Star Ratings & Commands|r",
         body = "Completed crafts passively verify traded gold within a 5-minute window and unlock mutual two-way |cfff5a6231-5 Star|r ratings + bounded Top-100 leaderboards & graphs.\n\n"
             .. "|cfff5a623Core Slash Commands:|r\n"
-            .. "|cff00aeff/fb|r (Market)  |  |cff00aeff/fb bags|r (Match Lockboxes)  |  |cff00aeff/fb chatleads|r (Chat Monitor)\n"
-            .. "|cff00aeff/fb bark|r (Open/Close Shop)  |  |cff00aeff/fb stats|r  |  |cff00aeff/fb guide|r",
+            .. "|cff00aeff/fb|r (Market)  |  |cff00aeff/fb bark|r (Toggle Shop)  |  |cff00aeff/fb autobark|r (Auto-City)\n"
+            .. "|cff00aeff/fb bags|r (Lockboxes)  |  |cff00aeff/fb chatleads|r  |  |cff00aeff/fb stats|r  |  |cff00aeff/fb guide|r",
     },
 }
 
@@ -2938,6 +3030,15 @@ SlashCmdList["FOREVERBARKER"] = function(msg)
         s.monitorChatLeads = (s.monitorChatLeads == false)
         FB:RefreshMainUI()
         FB:Print("While-Hosting Buyer-Only Trade/General Chat Monitor: " .. (s.monitorChatLeads and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
+    elseif cmd == "autobark" or cmd == "autocity" then
+        local s = FB:GetSettings()
+        s.autoBarkInCity = (s.autoBarkInCity == false)
+        if s.autoBarkInCity and FB:IsInMajorCity() then
+            FB._manualClosedCity = nil
+            FB:EvaluateZoneAndPauseState("SLASH_AUTOBARK")
+        end
+        FB:RefreshMainUI(); FB:RefreshBarkerBeaconPill()
+        FB:Print("Auto-Turn On When Entering Cities & Hubs: " .. (s.autoBarkInCity and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     elseif cmd == "theme" then
         local s = FB:GetSettings()
         s.theme = (s.theme == "wow") and "navy" or "wow"
@@ -2945,7 +3046,7 @@ SlashCmdList["FOREVERBARKER"] = function(msg)
         if FB.RefreshStatsUI then FB:RefreshStatsUI() end
         if FB.guideFrame and FB.guideFrame:IsShown() then FB:RefreshGuideStep() end
     else
-        FB:Print("Commands: |cfff5a623/fb|r (Market), |cfff5a623/fb guide|r (4-Step Walkthrough), |cfff5a623/fb lock|r (Lockpicking), |cfff5a623/fb bags|r (Match My Bags), |cfff5a623/fb bark|r (Open/Close Shop), |cfff5a623/fb chatleads|r (Chat Monitor), |cfff5a623/fb stats|r, |cfff5a623/fb fullname|r, |cfff5a623/fb beacon|r, |cfff5a623/fb theme|r.")
+        FB:Print("Commands: |cfff5a623/fb|r (Market), |cfff5a623/fb guide|r (4-Step Walkthrough), |cfff5a623/fb lock|r (Lockpicking), |cfff5a623/fb bags|r (Match My Bags), |cfff5a623/fb bark|r (Open/Close Shop), |cfff5a623/fb autobark|r (Auto-City), |cfff5a623/fb chatleads|r (Chat Monitor), |cfff5a623/fb stats|r, |cfff5a623/fb fullname|r, |cfff5a623/fb beacon|r, |cfff5a623/fb theme|r.")
     end
 end
 

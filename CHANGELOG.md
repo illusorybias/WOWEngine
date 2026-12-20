@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.69.0 (2026-12-20 — Full Feature Release: Mirrored ForeverBarker v1.5.0 Any-Zone Barking, Auto-City Turn-On, Auto-Pause/Resume & Status Pill — FU-115, ERR-099)
+
+- **Mirrored `ForeverBarker v1.5.0` Byte-Identically (`Modules/WOWEngine_ForeverBarker/ForeverBarkerData.lua`, `ForeverBarkerCore.lua`, `ForeverBarkerUI.lua` — `30/30` 7-Repo SHA-256 Parity = `MATCH=True`, `FU-115`, `ERR-099`):**
+  - **Fixed `ERR-099` (Barking Permanently Shutting Off Outside Cities on Combat or Instance Entry):** Replaced permanent `StopBarking()` calls with unified `FB:EvaluateZoneAndPauseState`, `FB:GetBarkingBlockReason`, and `FB:IsBarkingLive`. Barking now stays armed across any zone, pauses cleanly through Combat, Flight Paths (`PLAYER_CONTROL_LOST`/`UnitOnTaxi` + `1.5s` landing ticker & `PLAYER_CONTROL_GAINED` settle), and Instances (unlisting via `BO|1` on flight/instance), and auto-resumes with updated location the instant you exit combat, land, or step outside the instance. Removed city/rested-only gating on buyer chat leads and verified-buyer auto-accept while keeping all safety gates intact.
+  - **Auto-Turn On in Cities & Hubs (`autoBarkInCity`, default ON, `/fb autobark`):** Automatically opens barking on entering any major city or WoW: Forever hub when recipes or Lockpicking are available, respecting manual close until leaving that city.
+  - **ForeverPort-Style On-Screen Status Pill (`ForeverBarkerBeaconPill`):** `42px` tall, `264–368px` auto-fit width, single-line locked across all 5 states (**`LIVE`** green, **`PAUSED_COMBAT`** / **`PAUSED_FLIGHT`** / **`PAUSED_INSTANCE`** amber, **`STANDBY`** slate). Right-Click (or Shift+Click) toggles barking ON/OFF in ANY zone; Left-Click opens Market/Settings; Drag saves position.
+
 ## 1.68.0.01 (2026-12-20 — Hotfix: Mirrored ForeverBarker v1.4.0.01 Gear Upgrades Red/Above-Level Fix — ERR-098)
 
 - **Fixed `ERR-098` — Mirrored `ForeverBarker v1.4.0.01` Byte-Identically (`Modules/WOWEngine_ForeverBarker/ForeverBarkerData.lua`, `ForeverBarkerCore.lua`, `ForeverBarkerUI.lua` — `30/30` 7-Repo SHA-256 Parity = `MATCH=True`):**
