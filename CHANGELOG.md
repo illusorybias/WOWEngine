@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.68.0 (2026-12-20 — Full Feature Release: Mirrored ForeverBarker v1.4.0 Scanned Professions Overview, Drill-Down Craft Book & Starvation-Free Book Sync — FU-114, ERR-097)
+
+- **Mirrored `ForeverBarker v1.4.0` Byte-Identically (`Modules/WOWEngine_ForeverBarker/ForeverBarkerData.lua`, `ForeverBarkerCore.lua`, `ForeverBarkerUI.lua` — `30/30` 7-Repo SHA-256 Parity = `MATCH=True`, `FU-114`, `ERR-097`):**
+  - **Scanned Professions Overview -> Per-Profession Drill-Down:** **`View My Scanned Book`** (and Live Market `All`/`Cooldowns`/`Lockpicking` opens) now lands in a clean **Scanned Professions Overview** showing one card per scanned profession (icon, recipe count, ready CDs, sample recipes, **`Open Book >`**) plus learned-but-unscanned host reminders and Quick View buttons (**`All Combined`**, **`Gear Upgrades`**, **`BiS Enchants`**, **`BiS Food`**).
+  - **Context-Aware Drill-Down, Dynamic Strip & Cross-Profession Search:** Buyers filtered to a profession in Live Market (e.g. `Enchants`) land directly in that profession's drill-down with a **`< Professions`** back button and a dynamic strip showing ONLY scanned professions with counts; Search always spans ALL scanned books and clears cleanly back to Overview; own-book rows feature a 1-click **`Link`** button.
+  - **Fixed `ERR-097` (Starvation-Free Remote Book Sync):** Added backwards-compatible `BOOKPROFS` summary, `BOOKREQ|<query>|<profKey?>` single-profession fetch (up to `150` recipes), cross-profession search (up to `100`), and round-robin initial sync (up to `120` recipes across all scanned professions so no profession ever starves another!).
+
 ## 1.67.0 (2026-12-20 — Full Feature Release: Auto-Clear Recipe & Trainer Map Pins on Completion + MP:SetPin Bridge — FU-113, ERR-096)
 
 - **Smart Map Pin Auto-Clear When 0 Recipes Remain to Buy or Learn (`FU-113` — `WaveTracker.lua`, `VendorRecipeAlert.lua`, `MapPins.lua`, `ProfessionMatrices.lua`):**

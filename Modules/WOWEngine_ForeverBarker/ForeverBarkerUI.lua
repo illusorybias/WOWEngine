@@ -16,7 +16,7 @@ local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tost
 local str_lower, str_find, str_format, str_gsub = string.lower, string.find, string.format, string.gsub
 local math_floor, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
     math.floor, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
-local tbl_insert, tbl_sort = table.insert, table.sort
+local tbl_insert, tbl_sort, tbl_concat = table.insert, table.sort, table.concat
 
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverBarker") .. "\\Media\\ForeverBarker-Icon"
 local STAR_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:11:11|t"
@@ -47,8 +47,10 @@ FB.uiState = {
     scrollOffset = 0,
     bookTarget = nil,
     bookSearch = "",
-    bookProfFilter = "ALL",   -- "ALL" | "ENCHANTING" | "ALCHEMY" | "BLACKSMITHING" | "TAILORING" | "LEATHERWORKING" | "ENGINEERING" | "COOKING"
-    bookSmartFilter = "ALL",  -- "ALL" | "UPGRADES" | "BIS_ENCHANTS" | "BIS_FOOD"
+    bookViewMode = "OVERVIEW",   -- "OVERVIEW" | "DRILLDOWN"
+    bookOpenedMode = "OVERVIEW", -- "OVERVIEW" | "DRILLDOWN"
+    bookProfFilter = "ALL",      -- "ALL" | "ENCHANTING" | "ALCHEMY" | "BLACKSMITHING" | "TAILORING" | "LEATHERWORKING" | "ENGINEERING" | "COOKING"
+    bookSmartFilter = "ALL",     -- "ALL" | "UPGRADES" | "BIS_ENCHANTS" | "BIS_FOOD"
     bookOffset = 0,
 }
 
@@ -375,6 +377,54 @@ function FB:ToggleBookSortColumn(colKey)
     self:RefreshBookDrawer()
 end
 
+local CRAFTING_PROFS_SET = {
+    ENCHANTING = true, ALCHEMY = true, BLACKSMITHING = true, TAILORING = true,
+    LEATHERWORKING = true, ENGINEERING = true, COOKING = true,
+}
+
+local function InsertOrPrintRecipeLink(rec)
+    local linkTxt = FB:ResolveRecipeLink(rec)
+    if type(ChatEdit_GetActiveWindow) == "function" then
+        local ok, editBox = pcall(ChatEdit_GetActiveWindow)
+        if ok and editBox and editBox.Insert then
+            pcall(editBox.Insert, editBox, linkTxt)
+            return
+        end
+    end
+    if type(ChatEdit_InsertLink) == "function" then
+        local ok, inserted = pcall(ChatEdit_InsertLink, linkTxt)
+        if ok and inserted then return end
+    end
+    FB:Print("Recipe Link: " .. tostring(linkTxt))
+end
+
+function FB:EnterBookDrilldown(profKey, smartFilter)
+    local pk = (type(profKey) == "string" and profKey ~= "") and profKey or "ALL"
+    self.uiState.bookViewMode = "DRILLDOWN"
+    self.uiState.bookProfFilter = pk
+    if smartFilter ~= nil then
+        self.uiState.bookSmartFilter = smartFilter
+    end
+    self.uiState.bookOffset = 0
+
+    -- On-demand remote single-profession fetch if not yet fully downloaded (ERR-097)
+    if self.uiState.bookTarget and pk ~= "ALL" then
+        local key = self:NormalizeKey(self.uiState.bookTarget)
+        local book = self.remoteBooks[key]
+        if book and (not book.isSelf) and not (book.fetchedProfs and book.fetchedProfs[pk]) then
+            local totalExpected = (book.profCounts and tonumber(book.profCounts[pk])) or 0
+            local curHave = 0
+            for i = 1, #(book.recipes or {}) do
+                if book.recipes[i].profKey == pk then curHave = curHave + 1 end
+            end
+            if totalExpected == 0 or curHave < totalExpected then
+                self:RequestSellerBook(self.uiState.bookTarget, "", pk)
+            end
+        end
+    end
+    self:RefreshBookDrawer()
+end
+
 function FB:EnsureBookDrawer()
     if self.bookDrawer then return self.bookDrawer end
     local f = CreateThemedFrame("Frame", "ForeverBarkerBookDrawer", UIParent)
@@ -399,11 +449,35 @@ function FB:EnsureBookDrawer()
 
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", 12, -12)
+    f.title:SetWidth(360)
+    f.title:SetJustifyH("LEFT")
 
-    -- Row 1: Search + [x] My Level + [x] Compare Gear + Spec Tag
+    f.specLbl = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.specLbl:SetPoint("TOPRIGHT", -34, -15)
+    f.specLbl:SetWidth(140)
+    f.specLbl:SetJustifyH("RIGHT")
+
+    -- Row 1 (y=-36): Mode / Back button + Search (spans ALL professions) + My Level + Compare Gear
+    local modeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    modeBtn:SetSize(98, 20)
+    modeBtn:SetPoint("TOPLEFT", 12, -36)
+    modeBtn:SetText("Professions")
+    modeBtn:SetScript("OnClick", function()
+        if FB.uiState.bookViewMode == "DRILLDOWN" or (FB.uiState.bookSearch or "") ~= "" then
+            FB.uiState.bookViewMode = "OVERVIEW"
+            FB.uiState.bookProfFilter = "ALL"
+            FB.uiState.bookSmartFilter = "ALL"
+            FB.uiState.bookSearch = ""
+            FB.uiState.bookOffset = 0
+            if f.searchBox then f.searchBox:SetText("") end
+            FB:RefreshBookDrawer()
+        end
+    end)
+    f.modeBtn = modeBtn
+
     local sBox = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    sBox:SetSize(180, 20)
-    sBox:SetPoint("TOPLEFT", 16, -36)
+    sBox:SetSize(176, 20)
+    sBox:SetPoint("TOPLEFT", 118, -36)
     sBox:SetAutoFocus(false)
     sBox:SetScript("OnTextChanged", function(selfBox)
         if not f:IsShown() then return end
@@ -411,6 +485,10 @@ function FB:EnsureBookDrawer()
         if txt == FB.uiState.bookSearch then return end
         FB.uiState.bookSearch = txt
         FB.uiState.bookOffset = 0
+        -- Clearing search returns to OVERVIEW when opened in OVERVIEW with no explicit prof/smart filter chosen
+        if txt == "" and FB.uiState.bookOpenedMode == "OVERVIEW" and FB.uiState.bookProfFilter == "ALL" and FB.uiState.bookSmartFilter == "ALL" then
+            FB.uiState.bookViewMode = "OVERVIEW"
+        end
         FB:RefreshBookDrawer()
     end)
     sBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus() end)
@@ -418,7 +496,7 @@ function FB:EnsureBookDrawer()
 
     local cbMyLvl = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
     cbMyLvl:SetSize(24, 24)
-    cbMyLvl:SetPoint("TOPLEFT", 206, -34)
+    cbMyLvl:SetPoint("TOPLEFT", 304, -34)
     local cbMyLvlTxt = cbMyLvl:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cbMyLvlTxt:SetPoint("LEFT", cbMyLvl, "RIGHT", 2, 0)
     cbMyLvlTxt:SetText("My Level")
@@ -431,7 +509,7 @@ function FB:EnsureBookDrawer()
 
     local cbCmp = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
     cbCmp:SetSize(24, 24)
-    cbCmp:SetPoint("TOPLEFT", 300, -34)
+    cbCmp:SetPoint("TOPLEFT", 400, -34)
     local cbCmpTxt = cbCmp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cbCmpTxt:SetPoint("LEFT", cbCmp, "RIGHT", 2, 0)
     cbCmpTxt:SetText("Compare Gear")
@@ -440,43 +518,116 @@ function FB:EnsureBookDrawer()
     end)
     f.cbCompare = cbCmp
 
-    f.specLbl = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    f.specLbl:SetPoint("TOPRIGHT", -14, -40)
-    f.specLbl:SetWidth(124)
-    f.specLbl:SetJustifyH("RIGHT")
+    -- ========================================================================
+    -- LEVEL 1: SCANNED PROFESSIONS OVERVIEW CONTAINER (Cards + Quick Views)
+    -- ========================================================================
+    local ov = CreateFrame("Frame", nil, f)
+    ov:SetAllPoints(f)
+    f.overviewContainer = ov
 
-    -- Row 2: Profession Icon Filter Pills
-    local profPills = {
-        { id = "ALL",            lbl = "All",  w = 36 },
-        { id = "ENCHANTING",     lbl = "Ench", w = 62 },
-        { id = "ALCHEMY",        lbl = "Alch", w = 60 },
-        { id = "BLACKSMITHING",  lbl = "BS",   w = 50 },
-        { id = "TAILORING",      lbl = "Tail", w = 56 },
-        { id = "LEATHERWORKING", lbl = "LW",   w = 52 },
-        { id = "ENGINEERING",    lbl = "Eng",  w = 54 },
-        { id = "COOKING",        lbl = "Cook", w = 62 },
-    }
-    f.bookProfBtns = {}
-    local bpx = 12
-    for _, pl in ipairs(profPills) do
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        b:SetSize(pl.w, 20)
-        b:SetPoint("TOPLEFT", bpx, -62)
-        local icStr = ""
-        if pl.id ~= "ALL" and FB.Data and FB.Data.GetProfessionIcon then
-            icStr = "|T" .. FB.Data:GetProfessionIcon(pl.id) .. ":12:12:0:0:64:64:4:60:4:60|t "
-        end
-        b:SetText(icStr .. pl.lbl)
-        b:SetScript("OnClick", function()
-            FB.uiState.bookProfFilter = pl.id
-            FB.uiState.bookOffset = 0
-            FB:RefreshBookDrawer()
+    f.ovSub = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.ovSub:SetPoint("TOPLEFT", 14, -66)
+    f.ovSub:SetWidth(532)
+    f.ovSub:SetJustifyH("LEFT")
+
+    f.ovCards = {}
+    for i = 1, 6 do
+        local card = CreateThemedFrame("Button", nil, ov)
+        card:SetSize(532, 50)
+        card:SetPoint("TOPLEFT", 14, -88 - (i - 1) * 55)
+        self:ApplyThemeBackdrop(card, "panel")
+        local hl = card:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(card)
+        hl:SetColorTexture(0, 0.68, 1.0, 0.12)
+
+        card.icon = card:CreateTexture(nil, "ARTWORK")
+        card.icon:SetSize(32, 32)
+        card.icon:SetPoint("LEFT", 8, 0)
+        card.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+        card.title = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        card.title:SetPoint("TOPLEFT", 48, -6)
+        card.title:SetWidth(374)
+        card.title:SetJustifyH("LEFT")
+        if card.title.SetWordWrap then card.title:SetWordWrap(false) end
+
+        card.sub = card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        card.sub:SetPoint("TOPLEFT", 48, -26)
+        card.sub:SetWidth(374)
+        card.sub:SetJustifyH("LEFT")
+        if card.sub.SetWordWrap then card.sub:SetWordWrap(false) end
+
+        local openBtn = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
+        openBtn:SetSize(96, 22)
+        openBtn:SetPoint("RIGHT", -8, 0)
+        openBtn:SetText("Open Book >")
+        openBtn:SetScript("OnClick", function()
+            if card._isUnscanned then
+                local cnt, pName = FB:ScanTradeSkillBook()
+                if (tonumber(cnt) or 0) <= 0 then cnt, pName = FB:ScanCraftBook() end
+                if (tonumber(cnt) or 0) > 0 then
+                    FB:Print(str_format("Scanned |cff4cff88%d|r %s recipe(s)!", tonumber(cnt), tostring(pName or "profession")))
+                    FB:RequestSellerBook(FB:GetPlayerName(), "", nil)
+                else
+                    FB:Print("|cfff5a623Open your " .. tostring(card._profName or "Profession") .. " window once to scan its recipes!|r")
+                end
+            elseif card._profKey then
+                FB:EnterBookDrilldown(card._profKey, "ALL")
+            end
         end)
-        tbl_insert(f.bookProfBtns, { id = pl.id, lbl = pl.lbl, ic = icStr, btn = b })
-        bpx = bpx + pl.w + 4
+        card.openBtn = openBtn
+        card:SetScript("OnClick", function() openBtn:Click() end)
+        card:Hide()
+        f.ovCards[i] = card
     end
 
-    -- Row 3: Smart Upgrade & BiS Filter Pills
+    f.ovBtnAll = CreateFrame("Button", nil, ov, "UIPanelButtonTemplate")
+    f.ovBtnAll:SetSize(136, 22)
+    f.ovBtnAll:SetPoint("TOPLEFT", 14, -452)
+    f.ovBtnAll:SetText("All Combined (0)")
+    f.ovBtnAll:SetScript("OnClick", function() FB:EnterBookDrilldown("ALL", "ALL") end)
+
+    f.ovBtnUpg = CreateFrame("Button", nil, ov, "UIPanelButtonTemplate")
+    f.ovBtnUpg:SetSize(114, 22)
+    f.ovBtnUpg:SetPoint("TOPLEFT", 158, -452)
+    f.ovBtnUpg:SetText("Gear Upgrades")
+    f.ovBtnUpg:SetScript("OnClick", function() FB:EnterBookDrilldown("ALL", "UPGRADES") end)
+
+    f.ovBtnEnch = CreateFrame("Button", nil, ov, "UIPanelButtonTemplate")
+    f.ovBtnEnch:SetSize(110, 22)
+    f.ovBtnEnch:SetPoint("TOPLEFT", 280, -452)
+    f.ovBtnEnch:SetText("BiS Enchants")
+    f.ovBtnEnch:SetScript("OnClick", function() FB:EnterBookDrilldown("ENCHANTING", "BIS_ENCHANTS") end)
+
+    f.ovBtnFood = CreateFrame("Button", nil, ov, "UIPanelButtonTemplate")
+    f.ovBtnFood:SetSize(98, 22)
+    f.ovBtnFood:SetPoint("TOPLEFT", 398, -452)
+    f.ovBtnFood:SetText("BiS Food")
+    f.ovBtnFood:SetScript("OnClick", function() FB:EnterBookDrilldown("COOKING", "BIS_FOOD") end)
+
+    -- ========================================================================
+    -- LEVEL 2: DRILL-DOWN RECIPE TABLE CONTAINER (Dynamic Strip + 11 Rows)
+    -- ========================================================================
+    local dr = CreateFrame("Frame", nil, f)
+    dr:SetAllPoints(f)
+    f.drillContainer = dr
+
+    -- Row 2 (y=-62): Dynamic Profession Pill Pool (shows ONLY scanned professions + All!)
+    f.dynProfBtns = {}
+    for i = 1, 9 do
+        local b = CreateFrame("Button", nil, dr, "UIPanelButtonTemplate")
+        b:SetSize(64, 20)
+        b:SetPoint("TOPLEFT", 12 + (i - 1) * 66, -62)
+        b:SetScript("OnClick", function(selfBtn)
+            if selfBtn._profKey then
+                FB:EnterBookDrilldown(selfBtn._profKey, nil)
+            end
+        end)
+        b:Hide()
+        f.dynProfBtns[i] = b
+    end
+
+    -- Row 3 (y=-86): Smart Upgrade & BiS Filter Pills (auto-switch profession filter cleanly!)
     local smartPills = {
         { id = "ALL",          lbl = "All Items",     w = 74 },
         { id = "UPGRADES",     lbl = "Gear Upgrades", w = 108 },
@@ -486,12 +637,21 @@ function FB:EnsureBookDrawer()
     f.bookSmartBtns = {}
     local bsx = 12
     for _, sp in ipairs(smartPills) do
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local b = CreateFrame("Button", nil, dr, "UIPanelButtonTemplate")
         b:SetSize(sp.w, 20)
         b:SetPoint("TOPLEFT", bsx, -86)
         b:SetText(sp.lbl)
         b:SetScript("OnClick", function()
             FB.uiState.bookSmartFilter = sp.id
+            if sp.id == "BIS_ENCHANTS" then
+                FB:EnterBookDrilldown("ENCHANTING", "BIS_ENCHANTS")
+                return
+            elseif sp.id == "BIS_FOOD" then
+                FB:EnterBookDrilldown("COOKING", "BIS_FOOD")
+                return
+            elseif sp.id == "UPGRADES" and (FB.uiState.bookProfFilter == "ENCHANTING" or FB.uiState.bookProfFilter == "COOKING") then
+                FB.uiState.bookProfFilter = "ALL"
+            end
             FB.uiState.bookOffset = 0
             FB:RefreshBookDrawer()
         end)
@@ -499,12 +659,12 @@ function FB:EnsureBookDrawer()
         bsx = bsx + sp.w + 6
     end
 
-    f.bookCountLbl = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.bookCountLbl = dr:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.bookCountLbl:SetPoint("TOPRIGHT", -14, -90)
     f.bookCountLbl:SetWidth(140)
     f.bookCountLbl:SetJustifyH("RIGHT")
 
-    -- Row 4: Clickable Sortable Column Headers (Recipe/Item | Prof/Slot | Lvl | Fit/BiS)
+    -- Row 4 (y=-112): Clickable Sortable Column Headers
     f.bookSortHeaders = {}
     local bHdrs = {
         { key = "NAME", x = 14,  w = 244, label = "Recipe / Item" },
@@ -513,7 +673,7 @@ function FB:EnsureBookDrawer()
         { key = "FIT",  x = 394, w = 88,  label = "Fit / BiS" },
     }
     for _, hd in ipairs(bHdrs) do
-        local hb = CreateFrame("Button", nil, f)
+        local hb = CreateFrame("Button", nil, dr)
         hb:SetSize(hd.w, 18)
         hb:SetPoint("TOPLEFT", hd.x, -112)
         local hl = hb:CreateTexture(nil, "HIGHLIGHT")
@@ -526,14 +686,14 @@ function FB:EnsureBookDrawer()
         hb:SetScript("OnClick", function() FB:ToggleBookSortColumn(hd.key) end)
         tbl_insert(f.bookSortHeaders, { key = hd.key, label = hd.label, btn = hb, fs = fs })
     end
-    local bActHdr = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    local bActHdr = dr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     bActHdr:SetPoint("TOPLEFT", 492, -114)
     bActHdr:SetText("|cfff5a623Action|r")
 
     -- 11 Pooled Rows (y = -134..-462, clean clearance above pager at BOTTOMRIGHT y=10)
     f.rows = {}
     for i = 1, BOOK_ROWS do
-        local r = CreateFrame("Frame", nil, f)
+        local r = CreateFrame("Frame", nil, dr)
         r:SetSize(532, 28)
         r:SetPoint("TOPLEFT", 14, -134 - (i - 1) * 30)
         r:EnableMouse(true)
@@ -626,7 +786,10 @@ function FB:EnsureBookDrawer()
         req:SetPoint("RIGHT", -2, 0)
         req:SetText("Request")
         req:SetScript("OnClick", function()
-            if r._recipe and FB.uiState.bookTarget then
+            if not r._recipe then return end
+            if r._isOwnBook then
+                InsertOrPrintRecipeLink(r._recipe)
+            elseif FB.uiState.bookTarget then
                 local seller = FB.liveSellers[FB:NormalizeKey(FB.uiState.bookTarget)]
                 if seller then
                     FB:RequestCraft(seller, r._recipe.name, r._recipe.profKey)
@@ -638,12 +801,7 @@ function FB:EnsureBookDrawer()
         f.rows[i] = r
     end
 
-    f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.status:SetPoint("CENTER", 0, -24)
-    f.status:SetWidth(460)
-    f.status:SetJustifyH("CENTER")
-
-    f.nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.nextBtn = CreateFrame("Button", nil, dr, "UIPanelButtonTemplate")
     f.nextBtn:SetSize(58, 20)
     f.nextBtn:SetPoint("BOTTOMRIGHT", -12, 10)
     f.nextBtn:SetText("Next >")
@@ -652,7 +810,7 @@ function FB:EnsureBookDrawer()
         FB:RefreshBookDrawer()
     end)
 
-    f.prevBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.prevBtn = CreateFrame("Button", nil, dr, "UIPanelButtonTemplate")
     f.prevBtn:SetSize(58, 20)
     f.prevBtn:SetPoint("RIGHT", f.nextBtn, "LEFT", -6, 0)
     f.prevBtn:SetText("< Prev")
@@ -661,10 +819,17 @@ function FB:EnsureBookDrawer()
         FB:RefreshBookDrawer()
     end)
 
+    f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.status:SetPoint("CENTER", 0, -14)
+    f.status:SetWidth(460)
+    f.status:SetJustifyH("CENTER")
+
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel", function(_, d)
-        FB.uiState.bookOffset = math_max(0, FB.uiState.bookOffset - d)
-        FB:RefreshBookDrawer()
+        if FB.uiState.bookViewMode == "DRILLDOWN" or (FB.uiState.bookSearch or "") ~= "" then
+            FB.uiState.bookOffset = math_max(0, FB.uiState.bookOffset - d)
+            FB:RefreshBookDrawer()
+        end
     end)
 
     f:Hide()
@@ -672,17 +837,35 @@ function FB:EnsureBookDrawer()
     return f
 end
 
-function FB:OpenBookDrawer(sellerName)
+function FB:OpenBookDrawer(sellerName, initialProfKey)
     local f = self:EnsureBookDrawer()
     self.uiState.bookTarget = sellerName
     self.uiState.bookSearch = ""
-    self.uiState.bookProfFilter = "ALL"
     self.uiState.bookSmartFilter = "ALL"
     self.uiState.bookOffset = 0
     if f.searchBox then f.searchBox:SetText("") end
+
+    local isSelf = (self:NormalizeKey(sellerName) == str_lower(self:GetPlayerName() or ""))
+    local wantProf = nil
+    if type(initialProfKey) == "string" and CRAFTING_PROFS_SET[initialProfKey] then
+        wantProf = initialProfKey
+    elseif (not isSelf) and initialProfKey ~= "OVERVIEW" and CRAFTING_PROFS_SET[self.uiState.profFilter] then
+        wantProf = self.uiState.profFilter
+    end
+
+    if wantProf then
+        self.uiState.bookViewMode = "DRILLDOWN"
+        self.uiState.bookOpenedMode = "DRILLDOWN"
+        self.uiState.bookProfFilter = wantProf
+    else
+        self.uiState.bookViewMode = "OVERVIEW"
+        self.uiState.bookOpenedMode = "OVERVIEW"
+        self.uiState.bookProfFilter = "ALL"
+    end
+
     f:Show()
     if f.Raise then f:Raise() end
-    self:RequestSellerBook(sellerName, "")
+    self:RequestSellerBook(sellerName, "", wantProf)
     self:RefreshBookDrawer()
 end
 
@@ -693,9 +876,9 @@ function FB:RefreshBookDrawer()
     local s = self:GetSettings()
     local target = self.uiState.bookTarget
     local key = self:NormalizeKey(target)
+    local isOwnBook = (key == str_lower(self:GetPlayerName() or ""))
     local sellerRec = self.liveSellers[key]
     local dispName = sellerRec and self:GetDisplayName(sellerRec) or self:GetDisplayName(target)
-    f.title:SetText("|cff00aeff" .. tostring(dispName) .. "|r |cfff5a623Craft Book|r")
 
     local specCtx = self.Data and self.Data:GetPlayerSpecContext() or { classFile = "WARRIOR", level = 60, archetype = "melee_str" }
     if f.cbMyLevel then f.cbMyLevel:SetChecked(s.bookMyLevelOnly ~= false) end
@@ -704,15 +887,196 @@ function FB:RefreshBookDrawer()
         f.specLbl:SetText(str_format("Lv %d %s", specCtx.level or 60, tostring(specCtx.archetype or "")))
     end
 
-    if f.bookProfBtns then
-        for _, pb in ipairs(f.bookProfBtns) do
-            local active = (self.uiState.bookProfFilter == pb.id)
-            pb.btn:SetText(pb.ic .. (active and ("|cff00aeff" .. pb.lbl .. "|r") or pb.lbl))
+    local book = self.remoteBooks[key]
+    if not book or book.loading then
+        f.title:SetText("|cff00aeff" .. tostring(dispName) .. "|r |cfff5a623Craft Book|r")
+        f.overviewContainer:Hide()
+        f.drillContainer:Hide()
+        f.status:SetText("Querying " .. tostring(dispName) .. "'s profession book...")
+        f.status:Show()
+        return
+    end
+
+    -- Build canonical scanned professions summary from book.profCounts + recipes
+    local profList = {}
+    local profCounts = type(book.profCounts) == "table" and book.profCounts or {}
+    local sampleByProf = {}
+    local totalAllRecipes = 0
+    for i = 1, #(book.recipes or {}) do
+        local rec = book.recipes[i]
+        local pk = rec.profKey
+        if pk then
+            sampleByProf[pk] = sampleByProf[pk] or {}
+            if #sampleByProf[pk] < 3 then
+                tbl_insert(sampleByProf[pk], tostring(rec.name or ""))
+            end
         end
     end
+    if self.Data and self.Data.PROFESSIONS then
+        for i = 1, #self.Data.PROFESSIONS do
+            local p = self.Data.PROFESSIONS[i]
+            if p.key ~= "LOCKPICKING" then
+                local cnt = tonumber(profCounts[p.key])
+                if cnt == nil then
+                    cnt = 0
+                    for r = 1, #(book.recipes or {}) do
+                        if book.recipes[r].profKey == p.key then cnt = cnt + 1 end
+                    end
+                end
+                if cnt > 0 then
+                    totalAllRecipes = totalAllRecipes + cnt
+                    tbl_insert(profList, { prof = p, count = cnt, unscanned = false })
+                end
+            end
+        end
+    end
+
+    local q = str_lower(str_gsub(tostring(self.uiState.bookSearch or ""), "^%s+", ""))
+    local isSearching = (q ~= "")
+    local showOverview = (self.uiState.bookViewMode == "OVERVIEW") and (not isSearching)
+
+    if f.modeBtn then
+        if showOverview then
+            f.modeBtn:SetText(str_format("Professions (%d)", #profList))
+            f.modeBtn:SetEnabled(false)
+        else
+            f.modeBtn:SetText("< Professions")
+            f.modeBtn:SetEnabled(true)
+        end
+    end
+
+    -- ========================================================================
+    -- RENDER LEVEL 1: SCANNED PROFESSIONS OVERVIEW
+    -- ========================================================================
+    if showOverview then
+        f.title:SetText("|cff00aeff" .. tostring(dispName) .. "|r |cfff5a623Scanned Professions|r")
+        f.drillContainer:Hide()
+        f.overviewContainer:Show()
+
+        local cardsData = {}
+        for i = 1, #profList do tbl_insert(cardsData, profList[i]) end
+        if isOwnBook and type(book.unscannedProfs) == "table" then
+            for i = 1, #book.unscannedProfs do
+                local pObj = self.Data and self.Data:GetProfessionByKey(book.unscannedProfs[i])
+                if pObj then
+                    tbl_insert(cardsData, { prof = pObj, count = 0, unscanned = true })
+                end
+            end
+        end
+
+        local cdMask = isOwnBook and self:GetReadyCooldownsMask() or (sellerRec and tonumber(sellerRec.cdMask) or 0)
+        for i = 1, 6 do
+            local card = f.ovCards[i]
+            local cdItem = cardsData[i]
+            if cdItem then
+                local p = cdItem.prof
+                self:ApplyThemeBackdrop(card, "panel")
+                card._profKey = p.key
+                card._profName = p.name
+                card._isUnscanned = (cdItem.unscanned == true)
+                card.icon:SetTexture(p.icon or "Interface\\Icons\\INV_Misc_Note_01")
+                if cdItem.unscanned then
+                    card.title:SetText("|cff" .. p.hex .. p.name .. "|r  |cffff9900(0 Scanned)|r")
+                    card.sub:SetText("|cffffd100Open the " .. p.name .. " window once to scan its recipes!|r")
+                    card.openBtn:SetText("Scan Now")
+                else
+                    local cdTags = {}
+                    if cdMask > 0 and self.Data and self.Data.COOLDOWNS then
+                        for cIdx = 1, #self.Data.COOLDOWNS do
+                            local cdObj = self.Data.COOLDOWNS[cIdx]
+                            if cdObj.prof == p.key and (math_floor(cdMask / cdObj.bit) % 2 == 1) then
+                                tbl_insert(cdTags, str_gsub(cdObj.name, "^Transmute: ", "") .. " CD")
+                            end
+                        end
+                    end
+                    local cdSuffix = (#cdTags > 0) and ("  |cff4cff88[" .. tbl_concat(cdTags, ", ") .. "]|r") or ""
+                    card.title:SetText(str_format("|cff%s%s|r  |cfff5a623(%d Scanned Recipes)|r%s", p.hex, p.name, cdItem.count, cdSuffix))
+                    local samples = sampleByProf[p.key]
+                    if type(samples) == "table" and #samples > 0 then
+                        card.sub:SetText("Sample: " .. tbl_concat(samples, ", "))
+                    else
+                        card.sub:SetText("Click Open Book > to browse all " .. tostring(cdItem.count) .. " " .. p.name .. " recipes.")
+                    end
+                    card.openBtn:SetText("Open Book >")
+                end
+                card:Show()
+            else
+                card._profKey = nil
+                card:Hide()
+            end
+        end
+
+        f.ovBtnAll:SetText(str_format("All Combined (%d)", totalAllRecipes))
+        f.ovBtnAll:SetEnabled(totalAllRecipes > 0)
+        f.ovBtnUpg:SetEnabled(totalAllRecipes > 0)
+        f.ovBtnEnch:SetEnabled((tonumber(profCounts["ENCHANTING"]) or 0) > 0)
+        f.ovBtnFood:SetEnabled((tonumber(profCounts["COOKING"]) or 0) > 0)
+
+        if #cardsData == 0 then
+            f.ovSub:SetText("")
+            if isOwnBook then
+                f.status:SetText("No recipes scanned on THIS character yet.\nOpen your Enchanting / Tailoring / Craft window (or click Scan Open Book) to scan!")
+            else
+                f.status:SetText("No recipes scanned on " .. tostring(dispName) .. " yet.")
+            end
+            f.status:Show()
+        else
+            f.ovSub:SetText("|cff8aa2bcClick a profession below to drill down, or type in Search above to search ALL scanned books:|r")
+            f.status:Hide()
+        end
+        return
+    end
+
+    -- ========================================================================
+    -- RENDER LEVEL 2: DRILL-DOWN RECIPE TABLE (OR CROSS-PROFESSION SEARCH)
+    -- ========================================================================
+    f.overviewContainer:Hide()
+    f.drillContainer:Show()
+
+    local pf = self.uiState.bookProfFilter or "ALL"
+    local sf = self.uiState.bookSmartFilter or "ALL"
+    if isSearching then
+        f.title:SetText("|cff00aeff" .. tostring(dispName) .. "|r |cfff5a623Search All Books|r")
+    elseif pf ~= "ALL" and self.Data and self.Data:GetProfessionByKey(pf) then
+        local pObj = self.Data:GetProfessionByKey(pf)
+        f.title:SetText("|cff00aeff" .. tostring(dispName) .. "|r - |cff" .. pObj.hex .. pObj.name .. "|r")
+    else
+        f.title:SetText("|cff00aeff" .. tostring(dispName) .. "|r |cfff5a623All Scanned Books|r")
+    end
+
+    -- Dynamic Profession Strip: ONLY scanned professions + "All (N)"!
+    local stripDefs = {}
+    tbl_insert(stripDefs, { id = "ALL", lbl = str_format("All (%d)", totalAllRecipes), ic = "", w = 64 })
+    for i = 1, #profList do
+        local p = profList[i].prof
+        local cnt = profList[i].count
+        local icStr = p.icon and ("|T" .. p.icon .. ":12:12:0:0:64:64:4:60:4:60|t ") or ""
+        local lbl = str_format("%s (%d)", p.short, cnt)
+        local w = math_max(64, math_min(94, 34 + #lbl * 6))
+        tbl_insert(stripDefs, { id = p.key, lbl = lbl, ic = icStr, w = w })
+    end
+    local dx = 12
+    for i = 1, #f.dynProfBtns do
+        local btn = f.dynProfBtns[i]
+        local def = stripDefs[i]
+        if def and (dx + def.w) <= 548 then
+            btn._profKey = def.id
+            btn:SetSize(def.w, 20)
+            btn:ClearAllPoints()
+            btn:SetPoint("TOPLEFT", dx, -62)
+            local active = (not isSearching) and (pf == def.id)
+            btn:SetText(def.ic .. (active and ("|cff00aeff" .. def.lbl .. "|r") or def.lbl))
+            btn:Show()
+            dx = dx + def.w + 4
+        else
+            btn._profKey = nil
+            btn:Hide()
+        end
+    end
+
     if f.bookSmartBtns then
         for _, sb in ipairs(f.bookSmartBtns) do
-            local active = (self.uiState.bookSmartFilter == sb.id)
+            local active = (sf == sb.id)
             sb.btn:SetText(active and ("|cff4cff88" .. sb.lbl .. "|r") or sb.lbl)
         end
     end
@@ -728,26 +1092,16 @@ function FB:RefreshBookDrawer()
         end
     end
 
-    local book = self.remoteBooks[key]
-    if not book or book.loading then
-        for i = 1, BOOK_ROWS do f.rows[i]:Hide() end
-        if f.bookCountLbl then f.bookCountLbl:SetText("Loading...") end
-        f.status:SetText("Querying " .. tostring(dispName) .. "'s profession book...")
-        f.status:Show()
-        return
-    end
-
-    local q = str_lower(str_gsub(tostring(self.uiState.bookSearch or ""), "^%s+", ""))
-    local pf = self.uiState.bookProfFilter or "ALL"
-    local sf = self.uiState.bookSmartFilter or "ALL"
     local myLvlOnly = (s.bookMyLevelOnly ~= false)
-
     local entries = {}
-    for i = 1, #book.recipes do
+    for i = 1, #(book.recipes or {}) do
         local rec = book.recipes[i]
         local pass = true
-        if pf ~= "ALL" and rec.profKey ~= pf then pass = false end
-        if pass and q ~= "" and not str_find(str_lower(tostring(rec.name or "")), q, 1, true) then
+        -- Search ALWAYS spans ALL scanned professions!
+        if (not isSearching) and pf ~= "ALL" and rec.profKey ~= pf then
+            pass = false
+        end
+        if pass and isSearching and not str_find(str_lower(tostring(rec.name or "")), q, 1, true) then
             pass = false
         end
         if pass then
@@ -809,6 +1163,7 @@ function FB:RefreshBookDrawer()
             local rec, fit = item.rec, item.fit
             row._recipe = rec
             row._fit = fit
+            row._isOwnBook = isOwnBook
             row.icon:SetTexture(self:ResolveRecipeIcon(rec))
             row.name:SetText("|cff00aeff" .. tostring(rec.name) .. "|r")
             row.mats:SetText((rec.mats and rec.mats ~= "") and ("Mats: " .. tostring(rec.mats)) or "Inspect in trade/whisper")
@@ -817,10 +1172,12 @@ function FB:RefreshBookDrawer()
             row.profSlot:SetText("|cff" .. pHex .. tostring(fit.slotLabel or (pObj and pObj.short) or "") .. "|r")
             row.lvl:SetText((fit.reqLevel and fit.reqLevel > 0) and tostring(fit.reqLevel) or "--")
             row.fit:SetText(fit.badge or "")
+            row.reqBtn:SetText(isOwnBook and "Link" or "Request")
             row:Show()
         else
             row._recipe = nil
             row._fit = nil
+            row._isOwnBook = false
             row:Hide()
         end
     end
@@ -829,10 +1186,10 @@ function FB:RefreshBookDrawer()
         f.bookCountLbl:SetText(str_format("Showing %d-%d of %d", total > 0 and (off + 1) or 0, math_min(total, off + BOOK_ROWS), total))
     end
     if total == 0 then
-        if #book.recipes == 0 and key == str_lower(self:GetPlayerName() or "") then
+        if #(book.recipes or {}) == 0 and isOwnBook then
             f.status:SetText("No recipes scanned on THIS character yet.\nOpen your Enchanting / Tailoring / Craft window (or click Scan Open Book) to scan!")
-        elseif #book.recipes > 0 then
-            f.status:SetText("No recipes matched the active filter.\nTry switching filter pills or unchecking My Level.")
+        elseif #(book.recipes or {}) > 0 then
+            f.status:SetText("No recipes matched the active filter.\nTry clicking < Professions, clearing Search, or unchecking My Level.")
         else
             f.status:SetText("No recipes matched (crafter should open their Profession/Enchanting window once to scan!).")
         end
@@ -1544,7 +1901,7 @@ function FB:EnsureMainFrame()
     myBookBtn:SetSize(168, 24)
     myBookBtn:SetPoint("LEFT", c.barkBtn, "RIGHT", 10, 0)
     myBookBtn:SetText("View My Scanned Book")
-    myBookBtn:SetScript("OnClick", function() FB:OpenBookDrawer(FB:GetPlayerName()) end)
+    myBookBtn:SetScript("OnClick", function() FB:OpenBookDrawer(FB:GetPlayerName(), "OVERVIEW") end)
 
     local scanNowBtn = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
     scanNowBtn:SetSize(124, 24)
@@ -1558,7 +1915,7 @@ function FB:EnsureMainFrame()
         if (tonumber(cnt) or 0) > 0 then
             FB:Print(str_format("Scanned |cff4cff88%d|r %s recipe(s) for this character!", tonumber(cnt), tostring(pName or "profession")))
             if FB.bookDrawer and FB.bookDrawer:IsShown() then
-                FB:OpenBookDrawer(FB:GetPlayerName())
+                FB:OpenBookDrawer(FB:GetPlayerName(), "OVERVIEW")
             end
         else
             FB:Print("|cfff5a623Open your Enchanting / Tailoring / Profession window first, then click Scan Open Book!|r")

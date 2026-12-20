@@ -38,7 +38,7 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.3.0"
+FB.VERSION = "1.4.0"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
@@ -1450,67 +1450,234 @@ function FB:GetLiveSellersSnapshot(outList)
 end
 
 -- ============================================================================
--- On-Demand Book Query (BOOKREQ / BOOKCHUNK — Zero Channel Spam!)
+-- On-Demand Book Query (BOOKREQ / BOOKPROFS / BOOKCHUNK / BOOKMETA — ERR-097)
 -- ============================================================================
 
-function FB:RequestSellerBook(sellerName, searchQuery)
-    local target = self:NormalizeName(sellerName)
-    if target == "" then return false end
-    local key = str_lower(target)
-    if key == str_lower(self:GetPlayerName()) then
-        -- Local instant book copy (strictly per-GUID active character!)
-        local flat = {}
-        for profKey, items in pairs(self:GetMyBooks(false)) do
-            if type(items) == "table" then
-                for i = 1, #items do
-                    local rec = {
-                        profKey = profKey,
-                        name = items[i].n,
-                        mats = items[i].m or "",
-                        id = items[i].id,
-                        sp = items[i].sp,
-                        lnk = items[i].lnk,
-                    }
-                    self:EnrichRecipeRecord(rec)
-                    tbl_insert(flat, rec)
-                end
+local function BuildProfCountsFromRecipes(recipes, fallbackProfMask, fallbackLockSkill)
+    local counts = {}
+    if type(recipes) == "table" then
+        for i = 1, #recipes do
+            local pk = recipes[i] and recipes[i].profKey
+            if type(pk) == "string" and pk ~= "" then
+                counts[pk] = (counts[pk] or 0) + 1
             end
         end
-        self.remoteBooks[key] = { loading = false, recipes = flat, updatedAt = GetTime() }
-        self:NotifyUI("BOOK_RECEIVED", target)
-        return true
     end
-
-    self.remoteBooks[key] = { loading = true, recipes = {}, updatedAt = GetTime() }
-    local cleanQ = str_gsub(tostring(searchQuery or ""), "|", "")
-    if #cleanQ > 40 then cleanQ = str_sub(cleanQ, 1, 40) end
-    self:SendWire("BOOKREQ|" .. cleanQ, "WHISPER", target)
-    self:NotifyUI("BOOK_LOADING", target)
-    return true
+    local mask = math_floor(tonumber(fallbackProfMask) or 0)
+    if mask > 0 and Data and Data.PROFESSIONS then
+        for i = 1, #Data.PROFESSIONS do
+            local p = Data.PROFESSIONS[i]
+            if p.key ~= "LOCKPICKING" and (math_floor(mask / p.bit) % 2 == 1) and not counts[p.key] then
+                counts[p.key] = 0
+            end
+        end
+    end
+    local lp = math_floor(tonumber(fallbackLockSkill) or 0)
+    if lp > 0 and not counts["LOCKPICKING"] then
+        counts["LOCKPICKING"] = lp
+    end
+    return counts
 end
 
-local function SendBookChunksToBuyer(buyerName, query)
-    local qLow = str_lower(tostring(query or ""))
-    local books = FB:GetMyBooks(false)
-    local matches = {}
-    local metaEntries = {}
-    for profKey, items in pairs(books) do
+-- ERR-097: Deterministic, starvation-free recipe selector (canonical Data.PROFESSIONS order)
+-- Mode 2A (reqProf given): up to 150 recipes from that profession ONLY
+-- Mode 2B (query given, no reqProf): up to 100 matches across ALL professions in canonical order
+-- Mode 2C (initial open, neither): round-robin across all scanned professions up to 120 total!
+function FB:SelectBookRecipesForTransfer(books, query, reqProf)
+    local qLow = str_lower(str_gsub(tostring(query or ""), "^%s+", ""))
+    qLow = str_gsub(qLow, "%s+$", "")
+    local wantProf = (type(reqProf) == "string" and reqProf ~= "" and reqProf ~= "ALL") and str_upper(reqProf) or nil
+
+    local profOrder = {}
+    local seen = {}
+    if Data and Data.PROFESSIONS then
+        for i = 1, #Data.PROFESSIONS do
+            local pk = Data.PROFESSIONS[i].key
+            if pk ~= "LOCKPICKING" and type(books[pk]) == "table" and #books[pk] > 0 then
+                tbl_insert(profOrder, pk)
+                seen[pk] = true
+            end
+        end
+    end
+    for pk, items in pairs(books) do
+        if pk ~= "_migrated" and pk ~= "LOCKPICKING" and (not seen[pk]) and type(items) == "table" and #items > 0 then
+            tbl_insert(profOrder, pk)
+        end
+    end
+
+    local selected = {}
+    if wantProf then
+        local items = books[wantProf]
         if type(items) == "table" then
             for i = 1, #items do
                 local it = items[i]
                 if qLow == "" or str_find(str_lower(tostring(it.n or "")), qLow, 1, true) then
-                    local idx = #matches + 1
-                    tbl_insert(matches, profKey .. "~" .. tostring(it.n or "") .. "~" .. tostring(it.m or ""))
-                    local oid = tonumber(it.id) or 0
-                    local sid = tonumber(it.sp) or 0
-                    if oid > 0 or sid > 0 then
-                        tbl_insert(metaEntries, str_format("%d:%d:%d", idx, oid, sid))
-                    end
-                    if #matches >= 60 then break end
+                    tbl_insert(selected, { profKey = wantProf, item = it })
+                    if #selected >= 150 then break end
                 end
             end
         end
-        if #matches >= 60 then break end
+    elseif qLow ~= "" then
+        for pIdx = 1, #profOrder do
+            local pk = profOrder[pIdx]
+            local items = books[pk]
+            for i = 1, #items do
+                local it = items[i]
+                if str_find(str_lower(tostring(it.n or "")), qLow, 1, true) then
+                    tbl_insert(selected, { profKey = pk, item = it })
+                    if #selected >= 100 then break end
+                end
+            end
+            if #selected >= 100 then break end
+        end
+    else
+        -- Mode 2C: Round-robin across all scanned professions up to 120 total (zero starvation!)
+        local cursors = {}
+        local active = #profOrder
+        for pIdx = 1, #profOrder do cursors[pIdx] = 1 end
+        while active > 0 and #selected < 120 do
+            active = 0
+            for pIdx = 1, #profOrder do
+                if #selected >= 120 then break end
+                local pk = profOrder[pIdx]
+                local items = books[pk]
+                local cur = cursors[pIdx]
+                if cur <= #items then
+                    tbl_insert(selected, { profKey = pk, item = items[cur] })
+                    cursors[pIdx] = cur + 1
+                    if cursors[pIdx] <= #items then active = active + 1 end
+                end
+            end
+        end
+    end
+    return selected
+end
+
+function FB:RequestSellerBook(sellerName, searchQuery, profKey)
+    local target = self:NormalizeName(sellerName)
+    if target == "" then return false end
+    local key = str_lower(target)
+    local reqProf = (type(profKey) == "string" and profKey ~= "" and profKey ~= "ALL") and str_upper(profKey) or nil
+
+    if key == str_lower(self:GetPlayerName()) then
+        -- Local instant book copy (strictly per-GUID active character + canonical profession order!)
+        local books = self:GetMyBooks(false)
+        local flat = {}
+        local profCounts = {}
+        local unscannedProfs = {}
+        local learned = self:GetPlayerLearnedProfSet()
+        local lpSkill = self:GetLockpickingSkill()
+
+        if Data and Data.PROFESSIONS then
+            for pIdx = 1, #Data.PROFESSIONS do
+                local p = Data.PROFESSIONS[pIdx]
+                if p.key == "LOCKPICKING" then
+                    if lpSkill > 0 then
+                        profCounts["LOCKPICKING"] = lpSkill
+                    end
+                else
+                    local items = books[p.key]
+                    if type(items) == "table" and #items > 0 then
+                        profCounts[p.key] = #items
+                        for i = 1, #items do
+                            local rec = {
+                                profKey = p.key,
+                                name = items[i].n,
+                                mats = items[i].m or "",
+                                id = items[i].id,
+                                sp = items[i].sp,
+                                lnk = items[i].lnk,
+                            }
+                            self:EnrichRecipeRecord(rec)
+                            tbl_insert(flat, rec)
+                        end
+                    elseif learned[p.key] then
+                        tbl_insert(unscannedProfs, p.key)
+                    end
+                end
+            end
+        end
+
+        self.remoteBooks[key] = {
+            loading = false,
+            loadingProf = nil,
+            isSelf = true,
+            recipes = flat,
+            profCounts = profCounts,
+            unscannedProfs = unscannedProfs,
+            lockpickSkill = lpSkill,
+            fetchedProfs = { ALL = true },
+            metaBaseIdx = 0,
+            updatedAt = GetTime(),
+        }
+        self:NotifyUI("BOOK_RECEIVED", target)
+        return true
+    end
+
+    local existing = self.remoteBooks[key]
+    if reqProf and type(existing) == "table" then
+        existing.loading = true
+        existing.loadingProf = reqProf
+        existing.updatedAt = GetTime()
+    else
+        self.remoteBooks[key] = {
+            loading = true,
+            loadingProf = reqProf,
+            isSelf = false,
+            recipes = {},
+            profCounts = (type(existing) == "table" and type(existing.profCounts) == "table") and existing.profCounts or {},
+            unscannedProfs = {},
+            fetchedProfs = {},
+            metaBaseIdx = 0,
+            updatedAt = GetTime(),
+        }
+    end
+    local cleanQ = str_gsub(tostring(searchQuery or ""), "|", "")
+    if #cleanQ > 40 then cleanQ = str_sub(cleanQ, 1, 40) end
+    local wire = reqProf and ("BOOKREQ|" .. cleanQ .. "|" .. reqProf) or ("BOOKREQ|" .. cleanQ)
+    self:SendWire(wire, "WHISPER", target)
+    self:NotifyUI("BOOK_LOADING", target)
+    return true
+end
+
+local function SendBookChunksToBuyer(buyerName, query, reqProf)
+    local books = FB:GetMyBooks(false)
+    local lpSkill = FB:GetLockpickingSkill()
+
+    -- Step 1 (ERR-097): Always send canonical BOOKPROFS summary first (<= 140B; ignored safely by old peers!)
+    local profParts = {}
+    if Data and Data.PROFESSIONS then
+        for i = 1, #Data.PROFESSIONS do
+            local p = Data.PROFESSIONS[i]
+            if p.key == "LOCKPICKING" then
+                if lpSkill > 0 then
+                    tbl_insert(profParts, "LOCKPICKING:" .. tostring(lpSkill))
+                end
+            else
+                local items = books[p.key]
+                if type(items) == "table" and #items > 0 then
+                    tbl_insert(profParts, p.key .. ":" .. tostring(#items))
+                end
+            end
+        end
+    end
+    if #profParts > 0 then
+        FB:SendWire("BOOKPROFS|" .. tbl_concat(profParts, ";"), "WHISPER", buyerName)
+    end
+
+    -- Step 2: Starvation-free selection (reqProf up to 150 | query up to 100 | initial round-robin up to 120)
+    local selected = FB:SelectBookRecipesForTransfer(books, query, reqProf)
+    local matches = {}
+    local metaEntries = {}
+    for idx = 1, #selected do
+        local entry = selected[idx]
+        local it = entry.item
+        tbl_insert(matches, entry.profKey .. "~" .. tostring(it.n or "") .. "~" .. tostring(it.m or ""))
+        local oid = tonumber(it.id) or 0
+        local sid = tonumber(it.sp) or 0
+        if oid > 0 or sid > 0 then
+            tbl_insert(metaEntries, str_format("%d:%d:%d", idx, oid, sid))
+        end
     end
 
     if #matches == 0 then
@@ -1518,7 +1685,7 @@ local function SendBookChunksToBuyer(buyerName, query)
         return
     end
 
-    -- Keep BOOKCHUNK strictly unchanged (`profKey~name~mats`) for 100% backwards compatibility with v1.2.0.x!
+    -- Keep BOOKCHUNK strictly unchanged (`profKey~name~mats`) for 100% backwards compatibility with v1.2.0.x/v1.3.0!
     local chunks = {}
     local cur = ""
     for i = 1, #matches do
@@ -2892,7 +3059,35 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
     elseif op == "BOOKREQ" then
         if channel ~= "WHISPER" then return end
         if self:IsPrivatelyIgnored(senderShort) then return end
-        SendBookChunksToBuyer(senderShort, parts[2] or "")
+        SendBookChunksToBuyer(senderShort, parts[2] or "", parts[3] or "")
+    elseif op == "BOOKPROFS" then
+        if channel ~= "WHISPER" then return end
+        local key = str_lower(senderShort)
+        local book = self.remoteBooks[key]
+        if type(book) ~= "table" then
+            book = { loading = true, recipes = {}, profCounts = {}, unscannedProfs = {}, fetchedProfs = {}, metaBaseIdx = 0, updatedAt = GetTime() }
+            self.remoteBooks[key] = book
+        end
+        local counts = {}
+        local body = parts[2] or ""
+        if body ~= "" then
+            local pos = 1
+            local blen = #body
+            while pos <= blen do
+                local sep = str_find(body, ";", pos, true)
+                local tok = sep and str_sub(body, pos, sep - 1) or str_sub(body, pos, blen)
+                local pk, cntStr = str_match(tok, "^([%u_]+):(%d+)$")
+                if pk and tonumber(cntStr) then
+                    counts[pk] = tonumber(cntStr)
+                    if pk == "LOCKPICKING" then book.lockpickSkill = tonumber(cntStr) end
+                end
+                if not sep then break end
+                pos = sep + 1
+            end
+        end
+        book.profCounts = counts
+        book.hasWireProfCounts = true
+        self:NotifyUI("BOOK_RECEIVED", senderShort)
     elseif op == "BOOKCHUNK" then
         if channel ~= "WHISPER" then return end
         local idx = tonumber(parts[2]) or 1
@@ -2900,9 +3095,28 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
         local body = parts[4] or ""
         local key = str_lower(senderShort)
         local book = self.remoteBooks[key]
-        if not book or idx == 1 then
-            book = { loading = (idx < total), recipes = {}, updatedAt = GetTime() }
+        if not book then
+            book = { loading = (idx < total), recipes = {}, profCounts = {}, unscannedProfs = {}, fetchedProfs = {}, metaBaseIdx = 0, updatedAt = GetTime() }
             self.remoteBooks[key] = book
+        end
+        if idx == 1 then
+            if type(book.loadingProf) == "string" and book.loadingProf ~= "" then
+                -- Single-profession drill-down refresh: drop ONLY that profession's stale entries and append!
+                local kept = {}
+                for r = 1, #book.recipes do
+                    if book.recipes[r].profKey ~= book.loadingProf then
+                        tbl_insert(kept, book.recipes[r])
+                    end
+                end
+                book.recipes = kept
+                book.metaBaseIdx = #kept
+                book.loading = (idx < total)
+            else
+                book.recipes = {}
+                book.metaBaseIdx = 0
+                book.loading = (idx < total)
+            end
+            book.updatedAt = GetTime()
         end
         if body ~= "" then
             local pos = 1
@@ -2927,6 +3141,19 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
         end
         if idx >= total then
             book.loading = false
+            book.fetchedProfs = book.fetchedProfs or {}
+            if type(book.loadingProf) == "string" and book.loadingProf ~= "" then
+                book.fetchedProfs[book.loadingProf] = true
+                book.loadingProf = nil
+            end
+            if not book.hasWireProfCounts then
+                local sellerRec = self.liveSellers[key]
+                book.profCounts = BuildProfCountsFromRecipes(
+                    book.recipes,
+                    sellerRec and sellerRec.profMask or 0,
+                    sellerRec and sellerRec.lockpickSkill or 0
+                )
+            end
             self:NotifyUI("BOOK_RECEIVED", senderShort)
         end
     elseif op == "BOOKMETA" then
@@ -2935,6 +3162,7 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
         local book = self.remoteBooks[key]
         local body = parts[3] or ""
         if book and type(book.recipes) == "table" and body ~= "" then
+            local baseOff = tonumber(book.metaBaseIdx) or 0
             local pos = 1
             local blen = #body
             while pos <= blen do
@@ -2942,12 +3170,13 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
                 local tok = sep and str_sub(body, pos, sep - 1) or str_sub(body, pos, blen)
                 local idxStr, idStr, spStr = str_match(tok, "^(%d+):(%d+):(%d+)$")
                 local rIdx = tonumber(idxStr)
-                if rIdx and book.recipes[rIdx] then
+                local targetRec = rIdx and book.recipes[baseOff + rIdx] or nil
+                if targetRec then
                     local oid = tonumber(idStr) or 0
                     local sid = tonumber(spStr) or 0
-                    if oid > 0 then book.recipes[rIdx].id = oid end
-                    if sid > 0 then book.recipes[rIdx].sp = sid end
-                    self:EnrichRecipeRecord(book.recipes[rIdx])
+                    if oid > 0 then targetRec.id = oid end
+                    if sid > 0 then targetRec.sp = sid end
+                    self:EnrichRecipeRecord(targetRec)
                 end
                 if not sep then break end
                 pos = sep + 1

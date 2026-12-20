@@ -22,7 +22,7 @@ local math_floor, math_max = math.floor, math.max
 local tbl_insert, tbl_concat, tbl_sort = table.insert, table.concat, table.sort
 
 local Data = {}
-Data.VERSION = "1.3.0"
+Data.VERSION = "1.4.0"
 
 -- 8 Core Craft & Service Professions (bitmask-encoded for compact <= 254B P2P beacons)
 Data.PROFESSIONS = {
