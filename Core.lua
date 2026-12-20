@@ -6,8 +6,8 @@ _G.WOWEngineNS = NS
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.65.0.01"
-NS.PACKAGER_VERSION = "1.65.0.01"
+NS.FALLBACK_VERSION = "1.65.0.02"
+NS.PACKAGER_VERSION = "1.65.0.02"
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
@@ -39,6 +39,57 @@ function NS:GetSuiteModule(id)
         return _G.WOWEngineModules[id]
     end
     return NS.Modules and NS.Modules[id] or nil
+end
+
+-- ERR-092: Live seasonal/holiday auto-detection so active WoW: Forever events
+-- (e.g. Feast of Winter Veil Dec 15 - Jan 2, Lunar Festival Jan 18 - Feb 20)
+-- automatically surface vendor alerts, map pins & matrix badges during the live holiday
+-- while staying quiet out-of-season unless WOWEngineDB.showEventRecipes is opted in.
+local function GetCurrentMonthDay()
+    if type(C_DateAndTime) == "table" and type(C_DateAndTime.GetCurrentCalendarTime) == "function" then
+        local ok, ct = pcall(C_DateAndTime.GetCurrentCalendarTime)
+        if ok and type(ct) == "table" and tonumber(ct.month) and tonumber(ct.monthDay) then
+            return tonumber(ct.month), tonumber(ct.monthDay)
+        end
+    end
+    if type(date) == "function" then
+        local ok, dt = pcall(date, "*t")
+        if ok and type(dt) == "table" and tonumber(dt.month) and tonumber(dt.day) then
+            return tonumber(dt.month), tonumber(dt.day)
+        end
+    end
+    return nil, nil
+end
+
+function NS:IsSeasonalEventActive(eventName)
+    if type(eventName) ~= "string" or eventName == "" then return false end
+    local m, d = GetCurrentMonthDay()
+    if not m or not d then return false end
+    local low = string.lower(eventName)
+    if string.find(low, "winter veil", 1, true) then
+        return (m == 12 and d >= 15) or (m == 1 and d <= 2)
+    elseif string.find(low, "lunar festival", 1, true) then
+        return (m == 1 and d >= 18) or (m == 2 and d <= 20)
+    elseif string.find(low, "love is in the air", 1, true) then
+        return (m == 2 and d >= 7 and d <= 24)
+    elseif string.find(low, "noblegarden", 1, true) then
+        return (m == 4)
+    elseif string.find(low, "midsummer", 1, true) then
+        return (m == 6 and d >= 20) or (m == 7 and d <= 6)
+    elseif string.find(low, "hallow", 1, true) then
+        return (m == 10 and d >= 18) or (m == 11 and d <= 2)
+    elseif string.find(low, "pilgrim", 1, true) then
+        return (m == 11 and d >= 20 and d <= 30)
+    end
+    return false
+end
+
+function NS:IsSeasonalEventAllowed(eventName)
+    if type(eventName) ~= "string" or eventName == "" then return true end
+    if type(WOWEngineDB) == "table" and WOWEngineDB.showEventRecipes == true then
+        return true
+    end
+    return self:IsSeasonalEventActive(eventName)
 end
 
 -- Clean 6-row core routing categories (matches the simple v1.3.5 layout)

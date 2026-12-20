@@ -611,7 +611,7 @@ function SP:Init()
         "Defaults to OFF so camped limited-supply BoE vendors do not clutter default locator alerts unless opted in.")
     cbLimitedVendors:SetPoint("TOPLEFT", cbRangeScan, "BOTTOMLEFT", 0, -4)
 
-    local cbEventRecipes = CreateOptCheckbox(pRec, "Include Holiday / Event-Only Recipes in Alerts",
+    local cbEventRecipes = CreateOptCheckbox(pRec, "Include Out-of-Season Holiday / Event Recipes in Alerts",
         function() return type(WOWEngineDB) == "table" and WOWEngineDB.showEventRecipes == true end,
         function(v)
             NS:EnsureDB()
@@ -623,7 +623,7 @@ function SP:Init()
                 pcall(function() NS.VendorRecipeAlert:RefreshRecipeMatrix() end)
             end
         end,
-        "Defaults to OFF so seasonal/holiday-only recipes (e.g., Feast of Winter Veil, Lunar Festival) do not nag you out-of-season. They remain clearly badged [Event: ...] in Matrices Hub.")
+        "Active live holidays (e.g., Feast of Winter Veil Dec 15-Jan 2, Lunar Festival Jan 18-Feb 20) AUTOMATICALLY show alerts & map pins in-season! Check this to also show out-of-season holiday recipes year-round.")
     cbEventRecipes:SetPoint("TOPLEFT", cbLimitedVendors, "BOTTOMLEFT", 0, -4)
 
     local bRecMatrices = CreateActionButton(pRec, 126, 24, "Matrices Hub", function()

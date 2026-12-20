@@ -23,7 +23,7 @@ VRA.currentVendor = nil
 -- Separated cleanly into Horde, Alliance, and Neutral buckets across all professions, capitals, non-capital towns & outposts,
 -- reputation hubs, and WoW: Forever Merchant's Favor camps (Durotar Supply and Logistics / Azeroth Commerce Authority).
 -- Triggers passively on NAME_PLATE_UNIT_ADDED (no mouseover required), minimap range, target, mouseover, and MERCHANT_SHOW.
-VRA.CATALOG_REVISION = 25
+VRA.CATALOG_REVISION = 26
 
 -- Quest-only recipes that must NEVER trigger vendor alerts (tracked in ProfessionMatrices.lua PM.QUEST_RECIPES instead)
 VRA.QUEST_ONLY_RECIPES = {
@@ -489,6 +489,34 @@ VRA.VENDORS_BY_FACTION = {
             currency = "Merchant's Favor", repFaction = "Durotar Supply and Logistics", repNote = "Durotar Supply and Logistics — Cooking Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Cooking", "Durotar Supply and Logistics"),
         },
+        -- Feast of Winter Veil — Smokywood Pastures (Horde: Dec 15 - Jan 2; 1.60.1.71139 verified)
+        [13420] = {
+            npcID = 13420, name = "Penney Copperpinch", zone = "Orgrimmar", subzone = "Valley of Strength", isMajorCity = true, mapID = 1454, x = 53.1, y = 66.0, prof = "Multi", event = "Feast of Winter Veil",
+            recipes = {
+                { itemID = 17200, spellID = 21143, reqSkill = 1,   prof = "Cooking",        name = "Recipe: Gingerbread Cookie",    bop = false, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 17201, spellID = 21144, reqSkill = 35,  prof = "Cooking",        name = "Recipe: Egg Nog",               bop = false, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 34261, spellID = 44950, reqSkill = 250, prof = "Tailoring",      name = "Pattern: Green Winter Clothes", bop = true,  event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 34262, spellID = 44953, reqSkill = 285, prof = "Leatherworking", name = "Pattern: Winter Boots",         bop = true,  event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+            },
+        },
+        [13429] = {
+            npcID = 13429, name = "Nardstrum Copperpinch", zone = "Undercity", subzone = "Trade Quarter", isMajorCity = true, mapID = 1458, x = 68.1, y = 38.9, prof = "Multi", event = "Feast of Winter Veil",
+            recipes = {
+                { itemID = 17200, spellID = 21143, reqSkill = 1,   prof = "Cooking",        name = "Recipe: Gingerbread Cookie",    bop = false, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 17201, spellID = 21144, reqSkill = 35,  prof = "Cooking",        name = "Recipe: Egg Nog",               bop = false, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 34261, spellID = 44950, reqSkill = 250, prof = "Tailoring",      name = "Pattern: Green Winter Clothes", bop = true,  event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 34262, spellID = 44953, reqSkill = 285, prof = "Leatherworking", name = "Pattern: Winter Boots",         bop = true,  event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+            },
+        },
+        [13432] = {
+            npcID = 13432, name = "Seersa Copperpinch", zone = "Thunder Bluff", subzone = "Lower Rise", isMajorCity = true, mapID = 1456, x = 43.9, y = 59.1, prof = "Multi", event = "Feast of Winter Veil",
+            recipes = {
+                { itemID = 17200, spellID = 21143, reqSkill = 1,   prof = "Cooking",        name = "Recipe: Gingerbread Cookie",    bop = false, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 17201, spellID = 21144, reqSkill = 35,  prof = "Cooking",        name = "Recipe: Egg Nog",               bop = false, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 34261, spellID = 44950, reqSkill = 250, prof = "Tailoring",      name = "Pattern: Green Winter Clothes", bop = true,  event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 34262, spellID = 44953, reqSkill = 285, prof = "Leatherworking", name = "Pattern: Winter Boots",         bop = true,  event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+            },
+        },
     },
 
     Alliance = {
@@ -798,6 +826,25 @@ VRA.VENDORS_BY_FACTION = {
             npcID = ResolveFavorNpcID("kalsey_sanden", 256731), name = "Kalsey Sanden", zone = "Redridge Mountains", subzone = "Azeroth Commerce Authority", x = 10.8, y = 72.5, prof = "Cooking",
             currency = "Merchant's Favor", repFaction = "Azeroth Commerce Authority", repNote = "Azeroth Commerce Authority — Cooking Recipes (Merchant's Favor)", isFavorHub = true,
             recipes = BuildFactionFavorRecipes("Cooking", "Azeroth Commerce Authority"),
+        },
+        -- Feast of Winter Veil — Smokywood Pastures (Alliance: Dec 15 - Jan 2; 1.60.1.71139 verified)
+        [13433] = {
+            npcID = 13433, name = "Wulmort Jinglepocket", zone = "Ironforge", subzone = "The Commons", isMajorCity = true, mapID = 1455, x = 33.4, y = 67.3, prof = "Multi", event = "Feast of Winter Veil",
+            recipes = {
+                { itemID = 17200, spellID = 21143, reqSkill = 1,   prof = "Cooking",        name = "Recipe: Gingerbread Cookie",  bop = false, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 17201, spellID = 21144, reqSkill = 35,  prof = "Cooking",        name = "Recipe: Egg Nog",             bop = false, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 34319, spellID = 44958, reqSkill = 250, prof = "Tailoring",      name = "Pattern: Red Winter Clothes", bop = true,  event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 34262, spellID = 44953, reqSkill = 285, prof = "Leatherworking", name = "Pattern: Winter Boots",       bop = true,  event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+            },
+        },
+        [13435] = {
+            npcID = 13435, name = "Khole Jinglepocket", zone = "Stormwind", subzone = "Trade District", isMajorCity = true, mapID = 1453, x = 62.2, y = 70.3, prof = "Multi", event = "Feast of Winter Veil",
+            recipes = {
+                { itemID = 17200, spellID = 21143, reqSkill = 1,   prof = "Cooking",        name = "Recipe: Gingerbread Cookie",  bop = false, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 17201, spellID = 21144, reqSkill = 35,  prof = "Cooking",        name = "Recipe: Egg Nog",             bop = false, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 34319, spellID = 44958, reqSkill = 250, prof = "Tailoring",      name = "Pattern: Red Winter Clothes", bop = true,  event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+                { itemID = 34262, spellID = 44953, reqSkill = 285, prof = "Leatherworking", name = "Pattern: Winter Boots",       bop = true,  event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2)" },
+            },
         },
     },
 
@@ -3530,7 +3577,9 @@ RenderTopActiveAlert = function(playSound)
         local repBadge = VRA:FormatRecipeReputationBadge(rec, vendorData, playerName)
         local bopBadge = (rec.bop == true) and " |cffff4444[BoP — Buy on Crafter Only!]|r" or ""
         local limBadge = (rec.limitedStock == true) and " |cffff9933[Limited Stock]|r" or ""
-        local evBadge = (type(rec.event) == "string" and rec.event ~= "") and (" |cffff77ff[Event: " .. rec.event .. "]|r") or ""
+        local evLive = (type(rec.event) == "string" and rec.event ~= "" and NS.IsSeasonalEventActive and NS:IsSeasonalEventActive(rec.event))
+        local evBadge = (type(rec.event) == "string" and rec.event ~= "")
+            and (evLive and (" |cff00ff88[LIVE Event: " .. rec.event .. "]|r") or (" |cffff77ff[Event: " .. rec.event .. "]|r")) or ""
         if rec.limitedStock == true then hasAnyLimitedStock = true end
         if type(rec.event) == "string" and rec.event ~= "" and not seenEventNotes[rec.event] then
             seenEventNotes[rec.event] = true
@@ -3684,7 +3733,10 @@ local function IsLimitedSupplyVendorsAllowed()
     return (type(WOWEngineDB) == "table" and WOWEngineDB.showLimitedSupplyVendors == true)
 end
 
-local function IsEventRecipesAllowed()
+local function IsEventRecipesAllowed(eventName)
+    if NS and type(NS.IsSeasonalEventAllowed) == "function" then
+        return NS:IsSeasonalEventAllowed(eventName)
+    end
     return (type(WOWEngineDB) == "table" and WOWEngineDB.showEventRecipes == true)
 end
 
@@ -3694,14 +3746,14 @@ function VRA:ShowAlert(vendorData, unlearnedList, unit)
     if vendorData.limitedSupply == true and not IsLimitedSupplyVendorsAllowed() then return end
     if IsVendorAlertMuted(vendorData) then return end
 
-    -- ERR-022 / ERR-064: Exclude quest-only recipes, unlearned professions, known recipes, and out-of-season event-only recipes unless opted in
+    -- ERR-022 / ERR-064 / ERR-092: Exclude quest-only recipes, unlearned professions, known recipes, and out-of-season event-only recipes (live holidays auto-enabled!)
     local playerName = C.GetPlayerName and C.GetPlayerName() or "Player"
     local playerProfs = GetPlayerAllProfessions()
-    local allowEvents = IsEventRecipesAllowed()
     local filteredList = {}
     for _, rec in ipairs(unlearnedList) do
         if type(rec) == "table" and not IsQuestOnlyRecipe(rec) then
-            local eventBlocked = (type(rec.event) == "string" and rec.event ~= "" and not allowEvents)
+            local effEv = rec.event or vendorData.event
+            local eventBlocked = (type(effEv) == "string" and effEv ~= "" and not IsEventRecipesAllowed(effEv))
             local canonProf = NormalizeProfName(rec.prof)
             local hasProf = (canonProf ~= nil) and ((tonumber(playerProfs[canonProf]) or 0) >= 1)
             if not eventBlocked and hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
@@ -4330,6 +4382,8 @@ function VRA:ScanOpenMerchant()
                     repFaction = effRepFaction,
                     repFactionID = effRepFactionID,
                     repNote = effRepNote,
+                    event = catMeta and catMeta.event or nil,
+                    eventNote = catMeta and catMeta.eventNote or nil,
                 }
                 table.insert(allVendorRecipes, recObj)
                 if alreadyKnown or IsConfirmedKnownOnActiveChar(playerName, recObj) then

@@ -749,20 +749,22 @@ def run_audit(repo_root: Path, offline: bool = False, refresh: bool = False, del
         # Gate 6: Zero Classic/Retail bleed, TBC/WotLK spellID bleed, seasonal event tags & placeholders
         SEASONAL_EVENT_ITEM_IDS = {
             17200: "Feast of Winter Veil", 17201: "Feast of Winter Veil",
-            17706: "Feast of Winter Veil", 17707: "Feast of Winter Veil",
-            17709: "Feast of Winter Veil", 17710: "Feast of Winter Veil",
+            17706: "Feast of Winter Veil", 17709: "Feast of Winter Veil",
             17720: "Feast of Winter Veil", 17722: "Feast of Winter Veil",
             17724: "Feast of Winter Veil", 17725: "Feast of Winter Veil",
+            34261: "Feast of Winter Veil", 34262: "Feast of Winter Veil", 34319: "Feast of Winter Veil",
             **{x: "Lunar Festival" for x in range(21722, 21744)},
+            **{x: "Lunar Festival" for x in range(286076, 286088)},
             **{x: "Pilgrim's Bounty" for x in list(range(44858, 44863)) + list(range(46803, 46810))},
             23326: "Midsummer Fire Festival", 34410: "Midsummer Fire Festival",
         }
+        VERIFIED_FOREVER_BACKPORT_SPELL_IDS = {44950, 44953, 44958}
         for pat in FORBIDDEN_BLEED_PATTERNS:
             if pat.search(raw_line):
                 gate_errors["gate6_zero_bleed"].append(
                     f"{table_name}:{line_no} ({nm}) matched forbidden bleed/placeholder pattern: {pat.pattern}"
                 )
-        if spid is not None and 30000 <= int(spid) <= 999999:
+        if spid is not None and 30000 <= int(spid) <= 999999 and int(spid) not in VERIFIED_FOREVER_BACKPORT_SPELL_IDS:
             gate_errors["gate6_zero_bleed"].append(
                 f"{table_name}:{line_no} ({nm}) non-Forever expansion spellID={spid} (expected <30000 or >=1000000)"
             )

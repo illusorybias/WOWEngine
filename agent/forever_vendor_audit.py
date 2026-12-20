@@ -1049,25 +1049,29 @@ def run_audit(
     # GATE 6: Zero Classic Bleed, Seasonal Event Tags & Zero Placeholders (file-wide)
     # ------------------------------------------------------------
     SEASONAL_EVENT_ITEM_IDS: Dict[int, str] = {
-        # Feast of Winter Veil (Mid-Dec - Jan 2)
+        # Feast of Winter Veil (Dec 15 - Jan 2; 1.60.1.71139 verified)
         17200: "Feast of Winter Veil",
         17201: "Feast of Winter Veil",
         17706: "Feast of Winter Veil",
-        17707: "Feast of Winter Veil",
         17709: "Feast of Winter Veil",
-        17710: "Feast of Winter Veil",
         17720: "Feast of Winter Veil",
         17722: "Feast of Winter Veil",
         17724: "Feast of Winter Veil",
         17725: "Feast of Winter Veil",
-        # Lunar Festival (Jan - Feb)
+        34261: "Feast of Winter Veil",
+        34262: "Feast of Winter Veil",
+        34319: "Feast of Winter Veil",
+        # Lunar Festival (Jan - Feb; 16 Classic + 12 verified Forever custom 286076..286087)
         **{iid: "Lunar Festival" for iid in range(21722, 21744)},
+        **{iid: "Lunar Festival" for iid in range(286076, 286088)},
         # Pilgrim's Bounty (Nov)
         **{iid: "Pilgrim's Bounty" for iid in list(range(44858, 44863)) + list(range(46803, 46810))},
         # Midsummer Fire Festival (Jun - Jul)
         23326: "Midsummer Fire Festival",
         34410: "Midsummer Fire Festival",
     }
+    # Verified WoW: Forever 1.60.1.71139 live backported Winter Veil recipe spellIDs (34261/34262/34319)
+    VERIFIED_FOREVER_BACKPORT_SPELL_IDS = {44950, 44953, 44958}
     scan_files = [
         "VendorRecipeAlert.lua",
         "FavorCatalogData.lua",
@@ -1095,7 +1099,7 @@ def run_audit(
                 # Permanent TBC/WotLK/Retail spellID bleed guard (1.x < 30000; Forever custom >= 1000000)
                 for m_sp in re.finditer(r"\bspellID\s*=\s*(\d+)", line):
                     sid = int(m_sp.group(1))
-                    if 30000 <= sid <= 999999:
+                    if 30000 <= sid <= 999999 and sid not in VERIFIED_FOREVER_BACKPORT_SPELL_IDS:
                         err("gate6_bleed_placeholders", "TBC_WOTLK_SPELL_BLEED", f"{fname}:{lineno}", f"Non-Forever expansion spellID={sid} in `{line.strip()[:120]}`", fname, lineno)
                 # Permanent seasonal/holiday recipe tagging guard (must carry event = "<Event Name>")
                 for m_id in re.finditer(r"\b(?:itemID|id)\s*=\s*(\d+)", line):

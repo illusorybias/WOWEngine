@@ -864,6 +864,7 @@ function MP:BuildEntries()
                     note = vData.note and tostring(vData.note) or nil,
                     locationNote = (type(vData.locationNote) == "string" and vData.locationNote ~= "") and vData.locationNote or nil,
                     limitedSupply = (vData.limitedSupply == true) or false,
+                    event = (type(vData.event) == "string" and vData.event ~= "") and vData.event or nil,
                     prof = vData.prof and tostring(vData.prof) or nil,
                     isFavorHub = (vData.isFavorHub == true) or false,
                     catalog = true,
@@ -1237,7 +1238,10 @@ local function IsLimitedSupplyAllowed()
     return (type(WOWEngineDB) == "table" and WOWEngineDB.showLimitedSupplyVendors == true)
 end
 
-local function IsEventRecipesAllowed()
+local function IsEventRecipesAllowed(eventName)
+    if NS and type(NS.IsSeasonalEventAllowed) == "function" then
+        return NS:IsSeasonalEventAllowed(eventName)
+    end
     return (type(WOWEngineDB) == "table" and WOWEngineDB.showEventRecipes == true)
 end
 
@@ -1247,6 +1251,7 @@ function MP:IsEntryVisibleByToggles(entry)
     local cfg = MP:GetConfig()
     if entry.kind == "vendor" and not cfg.showVendors then return false end
     if entry.kind == "vendor" and entry.limitedSupply == true and not IsLimitedSupplyAllowed() then return false end
+    if entry.kind == "vendor" and type(entry.event) == "string" and entry.event ~= "" and not IsEventRecipesAllowed(entry.event) then return false end
     if entry.kind == "trainer" and not cfg.showTrainers then return false end
     if entry.kind == "camp" and not cfg.showCampFeatures then return false end
     return true
@@ -1519,10 +1524,10 @@ function MP:AnalyzeVendorEntry(entry, opts)
             if cfg.minimapAlerts and not muted and (now - lastAlert) >= MP.RANGE_ALERT_COOLDOWN then
                 MP.rangeAlertCooldowns[entry.key] = now
                 if VRA and type(VRA.ShowAlert) == "function" then
-                    local allowEvents = IsEventRecipesAllowed()
                     local missingRecs = {}
                     for _, item in ipairs(result.missingToBuy) do
-                        local evBlocked = (type(item.rec) == "table" and type(item.rec.event) == "string" and item.rec.event ~= "" and not allowEvents)
+                        local effEv = (type(item.rec) == "table" and item.rec.event) or entry.event
+                        local evBlocked = (type(effEv) == "string" and effEv ~= "" and not IsEventRecipesAllowed(effEv))
                         if not evBlocked then
                             table.insert(missingRecs, item.rec)
                         end
@@ -1767,13 +1772,12 @@ function MP:AnalyzeTrainerEntry(entry, opts)
                 end
             end
         end
-        local allowEvents = IsEventRecipesAllowed()
         local entryNpcID = tonumber(entry.npcID)
         local entryNameLow = SafeTrimLower(entry.name)
         local entryFac = tostring(entry.faction or "Neutral")
         for _, rec in ipairs(PM.TRAINER_RECIPES) do
             if type(rec) == "table" and type(rec.name) == "string" and rec.prof then
-                local evBlocked = (type(rec.event) == "string" and rec.event ~= "" and not allowEvents)
+                local evBlocked = (type(rec.event) == "string" and rec.event ~= "" and not IsEventRecipesAllowed(rec.event))
                 local cProf = CanonicalizeProfName(rec.prof) or rec.prof
                 local trainerCap = maxSkillByProf[cProf]
                 local curSk = tonumber(playerProfs[cProf])
