@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.68.0.01 (2026-12-20 — Hotfix: Mirrored ForeverBarker v1.4.0.01 Gear Upgrades Red/Above-Level Fix — ERR-098)
+
+- **Fixed `ERR-098` — Mirrored `ForeverBarker v1.4.0.01` Byte-Identically (`Modules/WOWEngine_ForeverBarker/ForeverBarkerData.lua`, `ForeverBarkerCore.lua`, `ForeverBarkerUI.lua` — `30/30` 7-Repo SHA-256 Parity = `MATCH=True`):**
+  - Fixed hidden tooltip `ClearLines()` owner wipe across `ScanItemTooltipInfo`, `ScanEquippedEnchantLines`, and `InspectBagSlotLock`, added native `C_TooltipInfo` + Left/Right `TextLeft`/`TextRight` red-text & profession/specialization requirement scanning (`FB:GetPlayerProfessionRanks`), restricted `EvaluateGearUpgrade` strictly to numeric crafted output itemIDs, added `C_Item.RequestLoadItemDataByID` + debounced `GET_ITEM_INFO_RECEIVED` Book Drawer refresh so uncached items never leak as `reqLevel = 0`, and enforced that **`Gear Upgrades`** NEVER displays red/unusable or above-level items regardless of the `My Level` checkbox.
+
 ## 1.68.0 (2026-12-20 — Full Feature Release: Mirrored ForeverBarker v1.4.0 Scanned Professions Overview, Drill-Down Craft Book & Starvation-Free Book Sync — FU-114, ERR-097)
 
 - **Mirrored `ForeverBarker v1.4.0` Byte-Identically (`Modules/WOWEngine_ForeverBarker/ForeverBarkerData.lua`, `ForeverBarkerCore.lua`, `ForeverBarkerUI.lua` — `30/30` 7-Repo SHA-256 Parity = `MATCH=True`, `FU-114`, `ERR-097`):**

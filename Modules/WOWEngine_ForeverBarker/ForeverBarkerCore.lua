@@ -38,7 +38,7 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.4.0"
+FB.VERSION = "1.4.0.01"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
@@ -996,6 +996,9 @@ end
 local function InspectBagSlotLock(bag, slot)
     local tip = GetLockScanTooltip()
     tip:ClearLines()
+    if tip.SetOwner and WorldFrame then
+        pcall(tip.SetOwner, tip, WorldFrame, "ANCHOR_NONE")
+    end
     if tip.SetBagItem then
         local ok = pcall(tip.SetBagItem, tip, bag, slot)
         if not ok then return false, 0 end
@@ -1854,53 +1857,280 @@ function FB:ExtractItemStats(itemLinkOrID)
     return out
 end
 
-function FB:ScanItemTooltipInfo(itemLinkOrID)
-    local info = { reqLevel = 0, hasRedRestriction = false, enchantLines = {} }
-    if not itemLinkOrID or type(CreateFrame) ~= "function" then return info end
-    local tip = GetItemScanTooltip()
-    if not tip then return info end
-    tip:ClearLines()
-    local ok = false
-    if type(itemLinkOrID) == "number" and tip.SetItemByID then
-        ok = pcall(tip.SetItemByID, tip, itemLinkOrID)
-    elseif type(itemLinkOrID) == "string" and tip.SetHyperlink then
-        ok = pcall(tip.SetHyperlink, tip, itemLinkOrID)
+-- ERR-098: Live viewer profession skill ranks & crafting specializations (for red-requirement checks)
+local CRAFT_SPEC_SPELLS = {
+    ["gnomish engineering"]        = 20219,
+    ["goblin engineering"]         = 20222,
+    ["armorsmith"]                 = 9788,
+    ["armorsmithing"]              = 9788,
+    ["weaponsmith"]                = 9787,
+    ["weaponsmithing"]             = 9787,
+    ["master axesmith"]            = 17041,
+    ["master hammersmith"]         = 17040,
+    ["master swordsmith"]          = 17039,
+    ["dragonscale leatherworking"] = 10656,
+    ["elemental leatherworking"]   = 10658,
+    ["tribal leatherworking"]      = 10660,
+}
+
+function FB:GetPlayerProfessionRanks()
+    local ranksByKey = {}
+    local rawRanksByLow = {}
+    if GetNumSkillLines and GetSkillLineInfo then
+        local okN, num = pcall(GetNumSkillLines)
+        num = (okN and tonumber(num)) or 0
+        for i = 1, num do
+            local okI, name, isHeader, _, rank = pcall(GetSkillLineInfo, i)
+            if okI and (not isHeader) and type(name) == "string" and name ~= "" then
+                local rVal = math_max(0, math_floor(tonumber(rank) or 0))
+                local low = str_lower(name)
+                if rVal > (rawRanksByLow[low] or 0) then rawRanksByLow[low] = rVal end
+                local pk = Data and Data:ResolveProfessionKey(name)
+                if pk and rVal > (ranksByKey[pk] or 0) then ranksByKey[pk] = rVal end
+            end
+        end
     end
-    if not ok then return info end
-    local num = tip:NumLines() or 0
-    for i = 2, math_min(num, 18) do
-        local fs = _G["ForeverBarkerItemScanTipTextLeft" .. tostring(i)]
-        if fs and fs.GetText then
-            local txt = fs:GetText()
-            if type(txt) == "string" and txt ~= "" then
-                local low = str_lower(txt)
-                local rl = str_match(low, "requires level%s+(%d+)")
-                if rl and tonumber(rl) then
-                    info.reqLevel = tonumber(rl)
-                end
-                if fs.GetTextColor then
-                    local okC, r, g, b = pcall(fs.GetTextColor, fs)
-                    if okC and r and g and b then
-                        if r > 0.90 and g < 0.25 and b < 0.25 then
-                            if not str_find(low, "requires level", 1, true) then
-                                info.hasRedRestriction = true
-                            end
-                        elseif g > 0.85 and r < 0.20 and b < 0.20 then
-                            if (not str_find(low, "^equip:", 1))
-                                and (not str_find(low, "^use:", 1))
-                                and (not str_find(low, "^chance on hit:", 1))
-                                and (not str_find(low, "^set:", 1))
-                                and (not str_find(low, "^%(", 1))
-                                and (not str_find(low, "^classes:", 1))
-                            then
-                                tbl_insert(info.enchantLines, low)
-                            end
-                        end
+    if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
+        local okP, p1, p2, p3, p4, p5 = pcall(GetProfessions)
+        if okP then
+            local indices = { p1, p2, p3, p4, p5 }
+            for i = 1, #indices do
+                local idx = indices[i]
+                if idx then
+                    local okI, name, _, rank = pcall(GetProfessionInfo, idx)
+                    if okI and type(name) == "string" and name ~= "" then
+                        local rVal = math_max(0, math_floor(tonumber(rank) or 0))
+                        local low = str_lower(name)
+                        if rVal > (rawRanksByLow[low] or 0) then rawRanksByLow[low] = rVal end
+                        local pk = Data and Data:ResolveProfessionKey(name)
+                        if pk and rVal > (ranksByKey[pk] or 0) then ranksByKey[pk] = rVal end
                     end
                 end
             end
         end
     end
+    if type(IsSpellKnown) == "function" then
+        for specLow, spID in pairs(CRAFT_SPEC_SPELLS) do
+            local okK, known = pcall(IsSpellKnown, spID)
+            if okK and known then
+                rawRanksByLow[specLow] = math_max(rawRanksByLow[specLow] or 0, 1)
+            end
+        end
+    end
+    return ranksByKey, rawRanksByLow
+end
+
+local function IsRedColor(r, g, b)
+    if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return false end
+    return (r > 0.82 and g < 0.30 and b < 0.30)
+end
+
+local function HasInlineRedHex(txt)
+    if type(txt) ~= "string" then return false end
+    local low = str_lower(txt)
+    return (str_find(low, "|cffff2020", 1, true) ~= nil)
+        or (str_find(low, "|cffff0000", 1, true) ~= nil)
+        or (str_find(low, "|cffff1919", 1, true) ~= nil)
+        or (str_find(low, "|cffff3333", 1, true) ~= nil)
+end
+
+local function ExtractColorRGB(colorObj)
+    if type(colorObj) ~= "table" then return nil, nil, nil end
+    if type(colorObj.GetRGB) == "function" then
+        local ok, r, g, b = pcall(colorObj.GetRGB, colorObj)
+        if ok then return r, g, b end
+    end
+    return tonumber(colorObj.r), tonumber(colorObj.g), tonumber(colorObj.b)
+end
+
+local function StripInlineColors(txt)
+    if type(txt) ~= "string" then return "" end
+    local s = str_gsub(txt, "|c%x%x%x%x%x%x%x%x", "")
+    return str_gsub(s, "|r", "")
+end
+
+-- ERR-098: Dual-path (C_TooltipInfo + SetOwner-after-ClearLines GameTooltip) Left+Right scanner
+function FB:ScanItemTooltipInfo(itemID, linkOpt, viewerRanksOverride)
+    local info = {
+        loaded = false,
+        lineCount = 0,
+        reqLevel = 0,
+        hasRedLevel = false,
+        hasRedRestriction = false,
+        hasAnyRedText = false,
+        redReason = nil,
+        enchantLines = {},
+    }
+    local numID = tonumber(itemID)
+    if (not numID) and type(itemID) == "string" then
+        numID = ExtractIDFromLink(itemID, "item")
+    end
+    if (not numID) and type(linkOpt) == "string" then
+        numID = ExtractIDFromLink(linkOpt, "item")
+    end
+    if not numID or numID <= 0 then return info end
+
+    local ranksByKey, rawRanksByLow = nil, nil
+    local function EnsureRanks()
+        if not rawRanksByLow then
+            if type(viewerRanksOverride) == "table" then
+                ranksByKey = viewerRanksOverride.ranksByKey or {}
+                rawRanksByLow = viewerRanksOverride.rawRanksByLow or viewerRanksOverride
+            else
+                ranksByKey, rawRanksByLow = self:GetPlayerProfessionRanks()
+            end
+        end
+    end
+
+    local function ProcessTextCell(rawTxt, r, g, b, lineIdx)
+        if type(rawTxt) ~= "string" or rawTxt == "" then return end
+        local inlineRed = HasInlineRedHex(rawTxt)
+        local cleanTxt = StripInlineColors(rawTxt)
+        if cleanTxt == "" then return end
+        local low = str_lower(cleanTxt)
+        local isRed = IsRedColor(r, g, b) or inlineRed
+
+        local rl = str_match(low, "requires level%s+(%d+)")
+        if rl and tonumber(rl) then
+            local rlNum = tonumber(rl)
+            if rlNum > info.reqLevel then info.reqLevel = rlNum end
+            if isRed then
+                info.hasRedLevel = true
+                info.hasAnyRedText = true
+                if not info.redReason then info.redReason = cleanTxt end
+            end
+            return
+        end
+
+        local reqProfName, reqProfRank = str_match(low, "^requires%s+([%a%s%-]+)%s*%((%d+)%)")
+        if reqProfName and tonumber(reqProfRank) then
+            local pLow = str_gsub(reqProfName, "%s+$", "")
+            local needRank = tonumber(reqProfRank)
+            EnsureRanks()
+            local haveRank = tonumber(rawRanksByLow[pLow]) or 0
+            if haveRank == 0 and Data and Data.ResolveProfessionKey then
+                local pk = Data:ResolveProfessionKey(pLow)
+                if pk then haveRank = tonumber(ranksByKey[pk]) or 0 end
+            end
+            if haveRank < needRank then
+                info.hasRedRestriction = true
+                info.hasAnyRedText = true
+                if not info.redReason then info.redReason = cleanTxt end
+            end
+        else
+            local reqSpec = str_match(low, "^requires%s+([%a%s%-]+)$")
+            if reqSpec then
+                local sLow = str_gsub(reqSpec, "%s+$", "")
+                if CRAFT_SPEC_SPELLS[sLow] then
+                    EnsureRanks()
+                    if (tonumber(rawRanksByLow[sLow]) or 0) <= 0 then
+                        info.hasRedRestriction = true
+                        info.hasAnyRedText = true
+                        if not info.redReason then info.redReason = cleanTxt end
+                    end
+                end
+            end
+        end
+
+        if lineIdx >= 2 and isRed then
+            info.hasAnyRedText = true
+            info.hasRedRestriction = true
+            if not info.redReason then info.redReason = cleanTxt end
+        elseif lineIdx >= 2 and type(g) == "number" and type(r) == "number" and type(b) == "number" and g > 0.85 and r < 0.20 and b < 0.20 then
+            if (not str_find(low, "^equip:", 1))
+                and (not str_find(low, "^use:", 1))
+                and (not str_find(low, "^chance on hit:", 1))
+                and (not str_find(low, "^set:", 1))
+                and (not str_find(low, "^%(", 1))
+                and (not str_find(low, "^classes:", 1))
+            then
+                tbl_insert(info.enchantLines, low)
+            end
+        end
+    end
+
+    -- Path 1: Native Interface 16001 C_TooltipInfo API (leftText/leftColor AND rightText/rightColor)
+    if type(C_TooltipInfo) == "table" then
+        local td = nil
+        if type(C_TooltipInfo.GetItemByID) == "function" then
+            local ok, res = pcall(C_TooltipInfo.GetItemByID, numID)
+            if ok and type(res) == "table" and type(res.lines) == "table" and #res.lines > 0 then
+                td = res
+            end
+        end
+        if (not td) and type(linkOpt) == "string" and str_find(linkOpt, "|Hitem:", 1, true) and type(C_TooltipInfo.GetHyperlink) == "function" then
+            local ok, res = pcall(C_TooltipInfo.GetHyperlink, linkOpt)
+            if ok and type(res) == "table" and type(res.lines) == "table" and #res.lines > 0 then
+                td = res
+            end
+        end
+        if td and type(td.lines) == "table" and #td.lines > 0 then
+            info.lineCount = #td.lines
+            for i = 1, math_min(#td.lines, 24) do
+                local ln = td.lines[i]
+                if type(ln) == "table" then
+                    if type(ln.leftText) == "string" and ln.leftText ~= "" then
+                        local r, g, b = ExtractColorRGB(ln.leftColor)
+                        ProcessTextCell(ln.leftText, r, g, b, i)
+                    end
+                    if type(ln.rightText) == "string" and ln.rightText ~= "" then
+                        local r, g, b = ExtractColorRGB(ln.rightColor)
+                        ProcessTextCell(ln.rightText, r, g, b, i)
+                    end
+                end
+            end
+            info.loaded = (info.lineCount >= 2)
+            return info
+        end
+    end
+
+    -- Path 2: Hidden GameTooltip with SetOwner ALWAYS re-issued right AFTER ClearLines() (fixes 0-line wipe!)
+    if type(CreateFrame) ~= "function" then return info end
+    local tip = GetItemScanTooltip()
+    if not tip then return info end
+    tip:ClearLines()
+    if tip.SetOwner and WorldFrame then
+        pcall(tip.SetOwner, tip, WorldFrame, "ANCHOR_NONE")
+    end
+    local ok = false
+    if tip.SetItemByID then
+        ok = pcall(tip.SetItemByID, tip, numID)
+    end
+    if (not ok or (tip:NumLines() or 0) == 0) and tip.SetHyperlink then
+        local hLink = (type(linkOpt) == "string" and str_find(linkOpt, "|Hitem:", 1, true)) and linkOpt or ("item:" .. tostring(numID))
+        ok = pcall(tip.SetHyperlink, tip, hLink)
+    end
+    if not ok then return info end
+
+    local num = tip:NumLines() or 0
+    info.lineCount = num
+    for i = 1, math_min(num, 24) do
+        local fsL = _G["ForeverBarkerItemScanTipTextLeft" .. tostring(i)]
+        if fsL and fsL.GetText then
+            local txt = fsL:GetText()
+            if type(txt) == "string" and txt ~= "" then
+                local r, g, b = nil, nil, nil
+                if fsL.GetTextColor then
+                    local okC, cr, cg, cb = pcall(fsL.GetTextColor, fsL)
+                    if okC then r, g, b = cr, cg, cb end
+                end
+                ProcessTextCell(txt, r, g, b, i)
+            end
+        end
+        local fsR = _G["ForeverBarkerItemScanTipTextRight" .. tostring(i)]
+        if fsR and fsR.GetText then
+            local txtR = fsR:GetText()
+            if type(txtR) == "string" and txtR ~= "" then
+                local r, g, b = nil, nil, nil
+                if fsR.GetTextColor then
+                    local okC, cr, cg, cb = pcall(fsR.GetTextColor, fsR)
+                    if okC then r, g, b = cr, cg, cb end
+                end
+                ProcessTextCell(txtR, r, g, b, i)
+            end
+        end
+    end
+    info.loaded = (info.lineCount >= 2)
     return info
 end
 
@@ -1910,6 +2140,9 @@ function FB:ScanEquippedEnchantLines(slotID)
     local tip = GetItemScanTooltip()
     if not tip or not tip.SetInventoryItem then return out end
     tip:ClearLines()
+    if tip.SetOwner and WorldFrame then
+        pcall(tip.SetOwner, tip, WorldFrame, "ANCHOR_NONE")
+    end
     local ok = pcall(tip.SetInventoryItem, tip, "player", slotID)
     if not ok then return out end
     local num = tip:NumLines() or 0
@@ -1967,19 +2200,44 @@ local function DoesEnchantLineMatchCatalog(lineLow, ench)
     return false
 end
 
+-- ERR-098: Strict output-itemID, uncached-safe, red-line-safe & usable-level-gated Gear Upgrade evaluator
 function FB:EvaluateGearUpgrade(rec, specCtx, equippedStatsOverride)
-    local out = { isGear = false, canEquip = false, isUpgrade = false, pctGain = 0, slotLabel = "", reqLevel = 0, score = 0, sortTier = 0, badge = "", verdict = nil }
+    local out = {
+        isGear = false,
+        canEquip = false,
+        usableNow = false,
+        pendingLoad = false,
+        isUpgrade = false,
+        pctGain = 0,
+        slotLabel = "",
+        reqLevel = 0,
+        score = 0,
+        sortTier = 0,
+        badge = "",
+        verdict = nil,
+    }
     if type(rec) ~= "table" or not Data then return out end
-    local itemRef = rec.lnk or rec.id
-    if not itemRef or rec.profKey == "ENCHANTING" or rec.profKey == "COOKING" then return out end
+    if rec.profKey == "ENCHANTING" or rec.profKey == "COOKING" then return out end
+
+    -- Evaluate strictly by numeric output itemID (NEVER |Henchant:, |Hspell:, |Htrade: links!)
+    local numID = tonumber(rec.id)
+    local validItemLink = nil
+    if type(rec.lnk) == "string" and str_find(rec.lnk, "|Hitem:", 1, true) then
+        validItemLink = rec.lnk
+        if not numID then numID = ExtractIDFromLink(rec.lnk, "item") end
+    end
+    local isTestMock = (type(equippedStatsOverride) == "table" or type(rec._statsOverride) == "table")
+    if (not numID or numID <= 0) and not isTestMock then
+        return out
+    end
 
     local itemType, itemSubType, equipLoc = rec.itemType, rec.itemSubType, rec.equipLoc
-    if not equipLoc then
+    if (not equipLoc) and numID then
         if C_Item and type(C_Item.GetItemInfoInstant) == "function" then
-            local ok, _, it, ist, el = pcall(C_Item.GetItemInfoInstant, itemRef)
+            local ok, _, it, ist, el = pcall(C_Item.GetItemInfoInstant, numID)
             if ok then itemType, itemSubType, equipLoc = it, ist, el end
         elseif type(GetItemInfoInstant) == "function" then
-            local ok, _, it, ist, el = pcall(GetItemInfoInstant, itemRef)
+            local ok, _, it, ist, el = pcall(GetItemInfoInstant, numID)
             if ok then itemType, itemSubType, equipLoc = it, ist, el end
         end
     end
@@ -1990,30 +2248,97 @@ function FB:EvaluateGearUpgrade(rec, specCtx, equippedStatsOverride)
     out.slotLabel = slotInfo.label
 
     local ctx = specCtx or Data:GetPlayerSpecContext()
-    local canEquip, reason = Data:CanPlayerEquipItem(itemRef, ctx.classFile, ctx.level, itemType, itemSubType, equipLoc)
     local reqLevel = tonumber(rec.reqLevel) or 0
-    if reqLevel <= 0 and type(GetItemInfo) == "function" then
-        local ok, _, _, _, _, minLvl = pcall(GetItemInfo, itemRef)
-        if ok and tonumber(minLvl) then reqLevel = tonumber(minLvl) end
-    end
-    local tipInfo = (type(equippedStatsOverride) ~= "table") and self:ScanItemTooltipInfo(itemRef) or nil
-    if tipInfo then
-        if reqLevel <= 0 and tipInfo.reqLevel > 0 then reqLevel = tipInfo.reqLevel end
-        if tipInfo.hasRedRestriction then
-            canEquip = false
-            reason = "Restricted for your character"
+
+    -- Uncached item check: NEVER default uncached items to reqLevel = 0!
+    local itemCached = isTestMock
+    if (not isTestMock) and numID then
+        local iName, minLvl = nil, nil
+        if C_Item and type(C_Item.GetItemInfo) == "function" then
+            local ok, n, _, _, _, ml = pcall(C_Item.GetItemInfo, numID)
+            if ok then iName, minLvl = n, ml end
+        elseif type(GetItemInfo) == "function" then
+            local ok, n, _, _, _, ml = pcall(GetItemInfo, numID)
+            if ok then iName, minLvl = n, ml end
+        end
+        if type(iName) == "string" and iName ~= "" then
+            itemCached = true
+            if tonumber(minLvl) and tonumber(minLvl) > reqLevel then
+                reqLevel = tonumber(minLvl)
+            end
         end
     end
+
+    if not itemCached then
+        if numID and C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
+            pcall(C_Item.RequestLoadItemDataByID, numID)
+        end
+        out.pendingLoad = true
+        out.badge = "|cff8aa2bcLoading...|r"
+        out.verdict = "Loading item details from server..."
+        return out
+    end
+
+    local canEquip, reason = Data:CanPlayerEquipItem(numID or validItemLink, ctx.classFile, ctx.level, itemType, itemSubType, equipLoc)
+    local tipInfo = (not isTestMock) and self:ScanItemTooltipInfo(numID, validItemLink) or rec._tipOverride
+    if (not isTestMock) and (not tipInfo or not tipInfo.loaded) then
+        if numID and C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
+            pcall(C_Item.RequestLoadItemDataByID, numID)
+        end
+        out.pendingLoad = true
+        out.reqLevel = reqLevel
+        out.badge = "|cff8aa2bcLoading...|r"
+        out.verdict = "Loading tooltip requirements..."
+        return out
+    end
+
+    local hasRedLevel = false
+    local hasRedRestriction = false
+    local hasAnyRedText = false
+    local redReason = nil
+    if type(tipInfo) == "table" then
+        if tonumber(tipInfo.reqLevel) and tonumber(tipInfo.reqLevel) > reqLevel then
+            reqLevel = tonumber(tipInfo.reqLevel)
+        end
+        hasRedLevel = (tipInfo.hasRedLevel == true)
+        hasRedRestriction = (tipInfo.hasRedRestriction == true)
+        hasAnyRedText = (tipInfo.hasAnyRedText == true)
+        redReason = tipInfo.redReason
+    end
+
     out.reqLevel = reqLevel
-    out.canEquip = canEquip == true
+    if hasRedRestriction then
+        canEquip = false
+        reason = redReason or "Restricted for your character"
+    end
+    out.canEquip = (canEquip == true)
 
     if not out.canEquip then
-        out.badge = "|cff7a8ba0Unusable|r"
+        out.usableNow = false
+        out.isUpgrade = false
+        out.sortTier = 0
+        out.badge = "|cffff6b6bUnusable|r"
         out.verdict = reason or "Cannot equip"
         return out
     end
 
-    local candStats = rec._statsOverride or self:ExtractItemStats(itemRef)
+    local usableAtLevel = (reqLevel <= (ctx.level or 60)) and (not hasRedLevel)
+    if (not usableAtLevel) or hasAnyRedText then
+        out.usableNow = false
+        out.isUpgrade = false
+        out.sortTier = 0
+        if not usableAtLevel and reqLevel > 0 then
+            out.badge = "|cffff6b6bLv " .. tostring(reqLevel) .. "|r"
+            out.verdict = str_format("Requires Level %d (you are Lv %d)", reqLevel, ctx.level or 60)
+        else
+            out.badge = "|cffff6b6bUnusable|r"
+            out.verdict = redReason or "Cannot use on this character"
+        end
+        return out
+    end
+
+    out.usableNow = true
+    local candStats = rec._statsOverride or self:ExtractItemStats(validItemLink or numID)
     local candScore = Data:ScoreStatsForSpec(candStats, ctx)
     out.score = candScore
     if candScore <= 0 then return out end
@@ -2060,7 +2385,7 @@ function FB:EvaluateGearUpgrade(rec, specCtx, equippedStatsOverride)
         if pct >= 1 then
             out.isUpgrade = true
             out.pctGain = pct
-            out.sortTier = (reqLevel <= ctx.level) and 5 or 3
+            out.sortTier = 5
             out.badge = str_format("|cff4cff88+%d%% Upg|r", pct)
             out.verdict = str_format("Upgrade (+%d%% for %s %s)", pct, tostring(ctx.archetype), slotInfo.label)
         end
@@ -2176,7 +2501,7 @@ function FB:EvaluateRecipeFit(rec, specCtx)
     end
     local gf = self:EvaluateGearUpgrade(rec, ctx)
     if gf.isGear then
-        return { kind = "GEAR", slotLabel = gf.slotLabel, reqLevel = gf.reqLevel, usableNow = (gf.reqLevel <= ctx.level), score = gf.pctGain > 0 and (1000 + gf.pctGain) or gf.score, sortTier = gf.sortTier, badge = gf.badge, verdict = gf.verdict, detail = gf }
+        return { kind = "GEAR", slotLabel = gf.slotLabel, reqLevel = gf.reqLevel, usableNow = (gf.usableNow == true), score = gf.pctGain > 0 and (1000 + gf.pctGain) or gf.score, sortTier = gf.sortTier, badge = gf.badge, verdict = gf.verdict, detail = gf }
     end
     local pObj = Data and Data:GetProfessionByKey(rec.profKey)
     return { kind = "CRAFT", slotLabel = (pObj and pObj.short) or tostring(rec.profKey or "Craft"), reqLevel = 0, usableNow = true, score = 0, sortTier = 0, badge = "", verdict = nil, detail = nil }
@@ -3647,6 +3972,7 @@ SafeRegisterEvent(evtFrame, "UI_INFO_MESSAGE")
 SafeRegisterEvent(evtFrame, "PLAYER_REGEN_DISABLED")
 SafeRegisterEvent(evtFrame, "PLAYER_DEAD")
 SafeRegisterEvent(evtFrame, "PLAYER_LOGOUT")
+SafeRegisterEvent(evtFrame, "GET_ITEM_INFO_RECEIVED")
 
 evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
     if event == "PLAYER_LOGIN" then
@@ -3720,6 +4046,21 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, a
         end
     elseif event == "PLAYER_DEAD" then
         FB:NotifyUI("PLAYER_DEAD")
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        if FB.bookDrawer and FB.bookDrawer.IsShown and FB.bookDrawer:IsShown() then
+            if not FB._itemInfoRefreshPending then
+                FB._itemInfoRefreshPending = true
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.15, function()
+                        FB._itemInfoRefreshPending = false
+                        FB:NotifyUI("ITEM_INFO_UPDATED")
+                    end)
+                else
+                    FB._itemInfoRefreshPending = false
+                    FB:NotifyUI("ITEM_INFO_UPDATED")
+                end
+            end
+        end
     elseif event == "PLAYER_LOGOUT" then
         if FB.barkingActive then FB:StopBarking(true) end
     end

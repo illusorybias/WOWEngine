@@ -1107,7 +1107,8 @@ function FB:RefreshBookDrawer()
         if pass then
             local fit = self:EvaluateRecipeFit(rec, specCtx)
             if sf == "UPGRADES" then
-                pass = (fit.kind == "GEAR" and fit.detail and fit.detail.isUpgrade == true)
+                -- ERR-098: Gear Upgrades MUST NEVER show red/unusable, pending, or above-level items (even if My Level is unchecked!)
+                pass = (fit.kind == "GEAR" and fit.usableNow == true and fit.detail and fit.detail.isUpgrade == true and fit.detail.canEquip == true)
             elseif sf == "BIS_ENCHANTS" then
                 pass = (fit.kind == "ENCHANT" and fit.sortTier > 0)
             elseif sf == "BIS_FOOD" then
@@ -1170,7 +1171,15 @@ function FB:RefreshBookDrawer()
             local pObj = self.Data and self.Data:GetProfessionByKey(rec.profKey)
             local pHex = (pObj and pObj.hex) or "cccccc"
             row.profSlot:SetText("|cff" .. pHex .. tostring(fit.slotLabel or (pObj and pObj.short) or "") .. "|r")
-            row.lvl:SetText((fit.reqLevel and fit.reqLevel > 0) and tostring(fit.reqLevel) or "--")
+            if fit.reqLevel and fit.reqLevel > 0 then
+                if fit.reqLevel > (specCtx.level or 60) then
+                    row.lvl:SetText("|cffff6b6b" .. tostring(fit.reqLevel) .. "|r")
+                else
+                    row.lvl:SetText(tostring(fit.reqLevel))
+                end
+            else
+                row.lvl:SetText("--")
+            end
             row.fit:SetText(fit.badge or "")
             row.reqBtn:SetText(isOwnBook and "Link" or "Request")
             row:Show()
@@ -2857,7 +2866,7 @@ FB:RegisterUIListener("ForeverBarkerMainUI", function(kind, payload)
     if kind == "ORDER_COMPLETED" then
         FB:ShowRatingToast(payload)
         FB:RefreshMainUI(); FB:RefreshLFGEmbedPanel(); FB:RefreshBarkerBeaconPill()
-    elseif kind == "BOOK_RECEIVED" or kind == "BOOK_LOADING" then
+    elseif kind == "BOOK_RECEIVED" or kind == "BOOK_LOADING" or kind == "ITEM_INFO_UPDATED" then
         FB:RefreshBookDrawer()
     elseif kind == "CHAT_LEAD_FALLBACK" then
         FB:ShowLeadFallbackToast(payload)
