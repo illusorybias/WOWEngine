@@ -25,6 +25,8 @@ ignore:
   - docs/*
   - wowengine_shots
   - wowengine_shots/*
+  - promo
+  - promo/*
   - CURSEFORGE_PAGE_COPY.md
   - extract_shots.py
   - GEMINI.md

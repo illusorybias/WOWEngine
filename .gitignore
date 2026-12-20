@@ -2,6 +2,8 @@
 agent/.cache/
 agent/reports/
 wowengine_shots/
+promo/
+*.mp4
 agent/__pycache__/
 **/__pycache__/
 *.py[cod]

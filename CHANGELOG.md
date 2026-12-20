@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.66.0 (2026-12-20 — Full Feature Release: ForeverBarker v1.3.0 Smart Craft Book, BiS Enchants/Food, Buyer-Only Chat Monitor & ProfessionMatrices ERR-095 Sync — FU-112, ERR-095)
+
+- **Mirrored `ForeverBarker v1.3.0` Byte-Identically (`Modules/WOWEngine_ForeverBarker/ForeverBarkerData.lua`, `ForeverBarkerCore.lua`, `ForeverBarkerUI.lua` — `30/30` 7-Repo SHA-256 Parity = `MATCH=True`, `FU-112`):**
+  - **Profession Icons & Alphabetical Sorting:** Added all 8 verified profession icons inline in the Live Market & Craft Book filter strip, fixed Live Market **`Professions & Lock/CDs`** column sorting to sort alphabetically by primary profession (`Data:GetPrimaryProfSortKey`), and upgraded **`ForeverBarkerBookDrawer`** (`560×500`, `11` rows, `0` overlaps) with `24×24` per-row icons, profession icon filter pills, and sortable columns (`Recipe / Item`, `Prof / Slot`, `Lvl`, `Fit / BiS`). Kept `BOOKCHUNK` (`profKey~name~mats`) 100% backwards-compatible via optional companion `BOOKMETA` packets.
+  - **Native Tooltips, Gear Compare & `Gear Upgrades` Filter:** Hovering any Craft Book recipe displays native Blizzard tooltips (`SetHyperlink` / `SetItemByID` / `SetSpellByID`) + ForeverBarker crafter rate/mats/verdict footer and side-by-side **`Compare Gear`** (`GameTooltip_ShowCompareItem`), backed by class/level equip proficiency (`Lv 40` Mail/Plate unlock + red-text guard) and dual-slot/2H upgrade comparison (`+X% Upg`).
+  - **Verified `1.60.1.71139` `BiS Enchants` (`102` Enchants Across All 10 Slots) & `BiS Food` (`118` Foods/Smoothies/Teas):** Full Forever `1.60.1` enchant catalog including Neck (slot 2) & Off-Hand (slot 17) enchants with equipped-gear enchant comparison (`BiS <Slot>`, `[OK] BiS On`, `Alt <Slot>`), plus `BiS Food` & **`My Level`** (`reqLevel <= UnitLevel`) filtering across all 118 buff foods, 6 Smoothies, 6 Teas, and Lv 55 raid feasts.
+  - **While-Hosting Buyer-Only Trade/General Chat Monitor (`/fb chatleads`):** Strict 3-stage classifier (Stage A hard-rejects all WTS/LFW/seller/CD-ready/recipe-scroll/bare-price-list spam first; Stage B requires explicit buyer crafting/enchant/xmute/lockpick intent; Stage C verifies host recipe/lockbox skill & ready CD) with multi-host claim dedupe (`CL|<buyerKey>`), automatic party invite, crisp `<= 254B` whisper (`ForeverBarker has found a <Class> in <Location> that can do <link>! Cost: ...`), 1-click fallback toast if blocked, and passive trade gold verification + ratings.
+- **Fixed `ERR-095` (`ProfessionMatrices.lua` Live `1.60.1.71139` DBC Verification):**
+  - Updated spell `13858` from `Enchant Chest - Greater Health` to WoW: Forever `1.60.1`'s verified **`Enchant Chest - Superior Stamina`** (`+8 Stamina`).
+  - Corrected `Recipe: Skywall Souffle` (`reqSkill = 25`, `spellID = 1270633`) and `Recipe: Pincer Bites` (`reqSkill = 35`, `spellID = 1270635`), and removed the unverified `Recipe: Riverglades Field Broth` placeholder.
+
 ## 1.65.0.04 (2026-12-20 — Hotfix: Mirrored ForeverBarker v1.2.0.02 Per-GUID Book Isolation, 16001 Async Scan & Craft Book UI Polish — ERR-094)
 
 - **Fixed `ERR-094` — Mirrored `ForeverBarker v1.2.0.02` Byte-Identically (`Modules/WOWEngine_ForeverBarker/ForeverBarkerCore.lua`, `ForeverBarkerUI.lua` — `30/30` 7-Repo SHA-256 Parity = `MATCH=True`):**

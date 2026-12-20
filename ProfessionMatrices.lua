@@ -228,11 +228,10 @@ PM.QUEST_RECIPES = {
     { name = "Recipe: Clamlette Surprise (Artisan Cooking)", prof = "Cooking", reqSkill = 225, faction = "Neutral", itemID = 16971, spellID = 15859, questID = 6610, npc = "Dirge Quikcleave", questName = "Clamlette Surprise", zone = "Tanaris", x = 52.6, y = 28.0, note = "Unlocks Artisan Cooking (225-300)" },
     { name = "Recipe: Goldthorn Tea", prof = "Cooking", reqSkill = 175, faction = "Neutral", spellID = 13028, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0, note = "Razorfen Downs (inside dungeon)" },
     { name = "Recipe: Dirge's Kickin' Chimaerok Chops", prof = "Cooking", reqSkill = 300, faction = "Neutral", itemID = 21025, spellID = 25659, questID = 8586, npc = "Dirge Quikcleave", questName = "Dirge's Kickin' Chimaerok Chops", zone = "Tanaris", x = 52.6, y = 28.0, event = "AQ Scepter Chain (Brood of Nozdormu)", eventNote = "Only available during Ahn'Qiraj Scepter World Event / Phase-Gated Chain" },
-    { name = "Recipe: Skywall Souffle", prof = "Cooking", reqSkill = 150, faction = "Neutral", npc = "Quest Giver (Restocking The Larders)", questName = "Restocking The Larders", zone = "Zephras Isle", x = 50.4, y = 51.2, reagents = { { name = "Mild Spices" }, { name = "Small Egg", qty = 1 } }, note = "WoW Forever Custom Cooking Quest (Reagents: Mild Spices, 1x Small Egg)" },
-    { name = "Recipe: Pincer Bites", prof = "Cooking", reqSkill = 75, faction = "Neutral", npc = "Quest Giver (Crab Season)", questName = "Crab Season", zone = "Westfall", x = 36.2, y = 55.4, reagents = { { name = "Mild Spices" } }, note = "WoW Forever Custom Cooking Quest (Reagents: Mild Spices)" },
+    { name = "Recipe: Skywall Souffle", prof = "Cooking", reqSkill = 25, spellID = 1270633, faction = "Neutral", npc = "Quest Giver (Restocking The Larders)", questName = "Restocking The Larders", zone = "Zephras Isle", x = 50.4, y = 51.2, reagents = { { name = "Mild Spices" }, { name = "Small Egg", qty = 1 } }, note = "WoW Forever Custom Cooking Quest (Reagents: Mild Spices, 1x Small Egg)" },
+    { name = "Recipe: Pincer Bites", prof = "Cooking", reqSkill = 35, spellID = 1270635, faction = "Neutral", npc = "Quest Giver (Crab Season)", questName = "Crab Season", zone = "Westfall", x = 36.2, y = 55.4, reagents = { { name = "Mild Spices" } }, note = "WoW Forever Custom Cooking Quest (Reagents: Mild Spices)" },
     { name = "Recipe: Camping 101 Trail Rations", prof = "Cooking", reqSkill = 1, faction = "Neutral", npc = "Raan Wildwind", questName = "The Great Outdoors / Camping 101", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Shen'dar Village Quest" },
     { name = "Recipe: Shen'dar Spiced Skewers", prof = "Cooking", reqSkill = 50, faction = "Neutral", npc = "Raan Wildwind", questName = "Camping 101: Cooking", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Shen'dar Village Quest" },
-    { name = "Recipe: Riverglades Field Broth", prof = "Cooking", reqSkill = 150, faction = "Neutral", npc = "Riverglades Camp Cook", questName = "Provisions of the Riverglades", zone = "Riverglades", x = 48.2, y = 52.6, note = "WoW Forever Custom Quest" },
 
     -- First Aid Quests (Faction Separated + Verified WoW: Forever 1.60.1 Quests)
     { name = "Artisan First Aid (Triage)", prof = "First Aid", reqSkill = 225, unlockCap = 300, faction = "Alliance", spellID = 10846, questID = 6624, npc = "Doctor Gustaf VanHowzen", questName = "Triage (Theramore)", zone = "Dustwallow Marsh", x = 67.8, y = 49.0, note = "Req Lv 35 & 225 First Aid — Unlocks Artisan First Aid (225-300)" },
@@ -354,7 +353,7 @@ PM.TRAINER_RECIPES = {
     { name = "Runed Silver Rod", prof = "Enchanting", reqSkill = 100, spellID = 7795, tier = "Journeyman" },
     { name = "Runed Golden Rod", prof = "Enchanting", reqSkill = 150, spellID = 13628, tier = "Expert" },
     { name = "Runed Truesilver Rod", prof = "Enchanting", reqSkill = 200, spellID = 13702, tier = "Expert" },
-    { name = "Enchant Chest - Greater Health", prof = "Enchanting", reqSkill = 220, spellID = 13858, tier = "Expert" },
+    { name = "Enchant Chest - Superior Stamina", prof = "Enchanting", reqSkill = 220, spellID = 13858, tier = "Expert" },
     { name = "Enchant Bracer - Superior Stamina", prof = "Enchanting", reqSkill = 265, spellID = 20011, tier = "Artisan" },
 
     -- Engineering

@@ -21,7 +21,7 @@ local tbl_insert, tbl_sort = table.insert, table.sort
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverBarker") .. "\\Media\\ForeverBarker-Icon"
 local STAR_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:11:11|t"
 local ROW_COUNT = 9
-local BOOK_ROWS = 10
+local BOOK_ROWS = 11
 local LFG_ROWS = 5
 
 local CLASS_COLORS = {
@@ -47,6 +47,8 @@ FB.uiState = {
     scrollOffset = 0,
     bookTarget = nil,
     bookSearch = "",
+    bookProfFilter = "ALL",   -- "ALL" | "ENCHANTING" | "ALCHEMY" | "BLACKSMITHING" | "TAILORING" | "LEATHERWORKING" | "ENGINEERING" | "COOKING"
+    bookSmartFilter = "ALL",  -- "ALL" | "UPGRADES" | "BIS_ENCHANTS" | "BIS_FOOD"
     bookOffset = 0,
 }
 
@@ -278,14 +280,14 @@ function FB:RefreshBarkerBeaconPill()
 end
 
 -- ============================================================================
--- On-Demand Full Crafter Book Drawer (Zero Broadcast Spam!)
+-- 1-Click Fallback Toast for Trade/General Chat Leads (if auto-call blocked)
 -- ============================================================================
 
-function FB:EnsureBookDrawer()
-    if self.bookDrawer then return self.bookDrawer end
-    local f = CreateThemedFrame("Frame", "ForeverBarkerBookDrawer", UIParent)
-    f:SetSize(446, 412)
-    f:SetPoint("CENTER", UIParent, "CENTER", 220, 10)
+function FB:EnsureLeadFallbackToast()
+    if self.leadToast then return self.leadToast end
+    local f = CreateThemedFrame("Frame", "ForeverBarkerLeadToast", UIParent)
+    f:SetSize(380, 112)
+    f:SetPoint("TOP", UIParent, "TOP", 0, -210)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
@@ -294,6 +296,99 @@ function FB:EnsureBookDrawer()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(selfFrame) selfFrame:StartMoving() end)
     f:SetScript("OnDragStop", function(selfFrame) selfFrame:StopMovingOrSizing() end)
+    self:ApplyThemeBackdrop(f, "window")
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(22, 22)
+    closeBtn:SetPoint("TOPRIGHT", -2, -2)
+    closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    f.title:SetPoint("TOPLEFT", 14, -12)
+    f.title:SetText("|cff00aeffForeverBarker|r |cff4cff88Buyer Lead Ready!|r")
+
+    f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.sub:SetPoint("TOPLEFT", 14, -36)
+    f.sub:SetWidth(352)
+    f.sub:SetJustifyH("LEFT")
+
+    local goBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    goBtn:SetSize(188, 24)
+    goBtn:SetPoint("BOTTOMLEFT", 14, 12)
+    goBtn:SetText("|cff4cff88Invite & Whisper Buyer|r")
+    goBtn:SetScript("OnClick", function()
+        local p = f._lead
+        if p and p.buyer then
+            if C_PartyInfo and C_PartyInfo.InviteUnit then
+                pcall(C_PartyInfo.InviteUnit, p.buyer)
+            elseif InviteUnit then
+                pcall(InviteUnit, p.buyer)
+            end
+            if SendChatMessage and p.whisper then
+                pcall(SendChatMessage, p.whisper, "WHISPER", nil, p.buyer)
+            end
+        end
+        f:Hide()
+    end)
+
+    local skipBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    skipBtn:SetSize(88, 24)
+    skipBtn:SetPoint("LEFT", goBtn, "RIGHT", 10, 0)
+    skipBtn:SetText("Dismiss")
+    skipBtn:SetScript("OnClick", function() f:Hide() end)
+
+    f:Hide()
+    self.leadToast = f
+    return f
+end
+
+function FB:ShowLeadFallbackToast(payload)
+    if type(payload) ~= "table" then return end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
+    local f = self:EnsureLeadFallbackToast()
+    f._lead = payload
+    self:ApplyThemeBackdrop(f, "window")
+    f.sub:SetText(str_format("Buyer: |cfff5a623%s|r  |  Needs: |cff00aeff[%s]|r\nClick below to invite & send ForeverBarker whisper.", tostring(payload.buyer or "Buyer"), tostring(payload.recipeName or "Craft")))
+    f:Show()
+    if f.Raise then f:Raise() end
+end
+
+-- ============================================================================
+-- On-Demand Full Crafter Book Drawer (Icons, Native Tooltips, Compare & BiS)
+-- ============================================================================
+
+local function HideBookTooltips()
+    if GameTooltip then pcall(GameTooltip.Hide, GameTooltip) end
+    if ShoppingTooltip1 then pcall(ShoppingTooltip1.Hide, ShoppingTooltip1) end
+    if ShoppingTooltip2 then pcall(ShoppingTooltip2.Hide, ShoppingTooltip2) end
+end
+
+function FB:ToggleBookSortColumn(colKey)
+    local s = self:GetSettings()
+    if s.bookSortKey == colKey then
+        s.bookSortAsc = not (s.bookSortAsc == true)
+    else
+        s.bookSortKey = colKey
+        s.bookSortAsc = (colKey == "NAME" or colKey == "PROF")
+    end
+    self.uiState.bookOffset = 0
+    self:RefreshBookDrawer()
+end
+
+function FB:EnsureBookDrawer()
+    if self.bookDrawer then return self.bookDrawer end
+    local f = CreateThemedFrame("Frame", "ForeverBarkerBookDrawer", UIParent)
+    f:SetSize(560, 500)
+    f:SetPoint("CENTER", UIParent, "CENTER", 200, 10)
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfFrame) selfFrame:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfFrame) selfFrame:StopMovingOrSizing() end)
+    f:SetScript("OnHide", HideBookTooltips)
     if UISpecialFrames then tbl_insert(UISpecialFrames, "ForeverBarkerBookDrawer") end
     self:ApplyThemeBackdrop(f, "window")
 
@@ -305,9 +400,10 @@ function FB:EnsureBookDrawer()
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", 12, -12)
 
+    -- Row 1: Search + [x] My Level + [x] Compare Gear + Spec Tag
     local sBox = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    sBox:SetSize(220, 20)
-    sBox:SetPoint("TOPLEFT", 16, -38)
+    sBox:SetSize(180, 20)
+    sBox:SetPoint("TOPLEFT", 16, -36)
     sBox:SetAutoFocus(false)
     sBox:SetScript("OnTextChanged", function(selfBox)
         if not f:IsShown() then return end
@@ -318,49 +414,216 @@ function FB:EnsureBookDrawer()
         FB:RefreshBookDrawer()
     end)
     sBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus() end)
+    f.searchBox = sBox
 
+    local cbMyLvl = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    cbMyLvl:SetSize(24, 24)
+    cbMyLvl:SetPoint("TOPLEFT", 206, -34)
+    local cbMyLvlTxt = cbMyLvl:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cbMyLvlTxt:SetPoint("LEFT", cbMyLvl, "RIGHT", 2, 0)
+    cbMyLvlTxt:SetText("My Level")
+    cbMyLvl:SetScript("OnClick", function(selfCb)
+        FB:GetSettings().bookMyLevelOnly = (selfCb:GetChecked() == true)
+        FB.uiState.bookOffset = 0
+        FB:RefreshBookDrawer()
+    end)
+    f.cbMyLevel = cbMyLvl
+
+    local cbCmp = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    cbCmp:SetSize(24, 24)
+    cbCmp:SetPoint("TOPLEFT", 300, -34)
+    local cbCmpTxt = cbCmp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cbCmpTxt:SetPoint("LEFT", cbCmp, "RIGHT", 2, 0)
+    cbCmpTxt:SetText("Compare Gear")
+    cbCmp:SetScript("OnClick", function(selfCb)
+        FB:GetSettings().compareTooltips = (selfCb:GetChecked() == true)
+    end)
+    f.cbCompare = cbCmp
+
+    f.specLbl = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.specLbl:SetPoint("TOPRIGHT", -14, -40)
+    f.specLbl:SetWidth(124)
+    f.specLbl:SetJustifyH("RIGHT")
+
+    -- Row 2: Profession Icon Filter Pills
+    local profPills = {
+        { id = "ALL",            lbl = "All",  w = 36 },
+        { id = "ENCHANTING",     lbl = "Ench", w = 62 },
+        { id = "ALCHEMY",        lbl = "Alch", w = 60 },
+        { id = "BLACKSMITHING",  lbl = "BS",   w = 50 },
+        { id = "TAILORING",      lbl = "Tail", w = 56 },
+        { id = "LEATHERWORKING", lbl = "LW",   w = 52 },
+        { id = "ENGINEERING",    lbl = "Eng",  w = 54 },
+        { id = "COOKING",        lbl = "Cook", w = 62 },
+    }
+    f.bookProfBtns = {}
+    local bpx = 12
+    for _, pl in ipairs(profPills) do
+        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        b:SetSize(pl.w, 20)
+        b:SetPoint("TOPLEFT", bpx, -62)
+        local icStr = ""
+        if pl.id ~= "ALL" and FB.Data and FB.Data.GetProfessionIcon then
+            icStr = "|T" .. FB.Data:GetProfessionIcon(pl.id) .. ":12:12:0:0:64:64:4:60:4:60|t "
+        end
+        b:SetText(icStr .. pl.lbl)
+        b:SetScript("OnClick", function()
+            FB.uiState.bookProfFilter = pl.id
+            FB.uiState.bookOffset = 0
+            FB:RefreshBookDrawer()
+        end)
+        tbl_insert(f.bookProfBtns, { id = pl.id, lbl = pl.lbl, ic = icStr, btn = b })
+        bpx = bpx + pl.w + 4
+    end
+
+    -- Row 3: Smart Upgrade & BiS Filter Pills
+    local smartPills = {
+        { id = "ALL",          lbl = "All Items",     w = 74 },
+        { id = "UPGRADES",     lbl = "Gear Upgrades", w = 108 },
+        { id = "BIS_ENCHANTS", lbl = "BiS Enchants",  w = 100 },
+        { id = "BIS_FOOD",     lbl = "BiS Food",      w = 82 },
+    }
+    f.bookSmartBtns = {}
+    local bsx = 12
+    for _, sp in ipairs(smartPills) do
+        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        b:SetSize(sp.w, 20)
+        b:SetPoint("TOPLEFT", bsx, -86)
+        b:SetText(sp.lbl)
+        b:SetScript("OnClick", function()
+            FB.uiState.bookSmartFilter = sp.id
+            FB.uiState.bookOffset = 0
+            FB:RefreshBookDrawer()
+        end)
+        tbl_insert(f.bookSmartBtns, { id = sp.id, lbl = sp.lbl, btn = b })
+        bsx = bsx + sp.w + 6
+    end
+
+    f.bookCountLbl = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.bookCountLbl:SetPoint("TOPRIGHT", -14, -90)
+    f.bookCountLbl:SetWidth(140)
+    f.bookCountLbl:SetJustifyH("RIGHT")
+
+    -- Row 4: Clickable Sortable Column Headers (Recipe/Item | Prof/Slot | Lvl | Fit/BiS)
+    f.bookSortHeaders = {}
+    local bHdrs = {
+        { key = "NAME", x = 14,  w = 244, label = "Recipe / Item" },
+        { key = "PROF", x = 262, w = 88,  label = "Prof / Slot" },
+        { key = "LVL",  x = 354, w = 36,  label = "Lvl" },
+        { key = "FIT",  x = 394, w = 88,  label = "Fit / BiS" },
+    }
+    for _, hd in ipairs(bHdrs) do
+        local hb = CreateFrame("Button", nil, f)
+        hb:SetSize(hd.w, 18)
+        hb:SetPoint("TOPLEFT", hd.x, -112)
+        local hl = hb:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(hb)
+        hl:SetColorTexture(1, 1, 1, 0.12)
+        local fs = hb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        fs:SetPoint("LEFT", 0, 0)
+        fs:SetJustifyH("LEFT")
+        fs:SetText("|cfff5a623" .. hd.label .. "|r")
+        hb:SetScript("OnClick", function() FB:ToggleBookSortColumn(hd.key) end)
+        tbl_insert(f.bookSortHeaders, { key = hd.key, label = hd.label, btn = hb, fs = fs })
+    end
+    local bActHdr = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    bActHdr:SetPoint("TOPLEFT", 492, -114)
+    bActHdr:SetText("|cfff5a623Action|r")
+
+    -- 11 Pooled Rows (y = -134..-462, clean clearance above pager at BOTTOMRIGHT y=10)
     f.rows = {}
     for i = 1, BOOK_ROWS do
         local r = CreateFrame("Frame", nil, f)
-        r:SetSize(418, 28)
-        r:SetPoint("TOPLEFT", 14, -68 - (i - 1) * 30)
+        r:SetSize(532, 28)
+        r:SetPoint("TOPLEFT", 14, -134 - (i - 1) * 30)
         r:EnableMouse(true)
         local bg = r:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(r)
         bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.05 or 0.02)
 
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(24, 24)
+        r.icon:SetPoint("LEFT", 2, 0)
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
         r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        r.name:SetPoint("TOPLEFT", 4, -2)
-        r.name:SetWidth(338)
+        r.name:SetPoint("TOPLEFT", 30, -2)
+        r.name:SetWidth(216)
         r.name:SetJustifyH("LEFT")
         if r.name.SetWordWrap then r.name:SetWordWrap(false) end
         if r.name.SetMaxLines then r.name:SetMaxLines(1) end
 
         r.mats = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         r.mats:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
-        r.mats:SetWidth(338)
+        r.mats:SetWidth(216)
         r.mats:SetJustifyH("LEFT")
         if r.mats.SetWordWrap then r.mats:SetWordWrap(false) end
         if r.mats.SetMaxLines then r.mats:SetMaxLines(1) end
 
+        r.profSlot = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.profSlot:SetPoint("LEFT", 250, 0)
+        r.profSlot:SetWidth(88)
+        r.profSlot:SetJustifyH("LEFT")
+        if r.profSlot.SetWordWrap then r.profSlot:SetWordWrap(false) end
+
+        r.lvl = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.lvl:SetPoint("LEFT", 342, 0)
+        r.lvl:SetWidth(36)
+        r.lvl:SetJustifyH("LEFT")
+
+        r.fit = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.fit:SetPoint("LEFT", 382, 0)
+        r.fit:SetWidth(86)
+        r.fit:SetJustifyH("LEFT")
+        if r.fit.SetWordWrap then r.fit:SetWordWrap(false) end
+
         r:SetScript("OnEnter", function(selfRow)
-            if not (selfRow._recipe and GameTooltip) then return end
+            local rec = selfRow._recipe
+            if not (rec and GameTooltip) then return end
             GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(tostring(selfRow._recipe.name or "Recipe"), 0, 0.68, 1)
-            if selfRow._recipe.profKey then
-                GameTooltip:AddLine("Profession: " .. tostring(selfRow._recipe.profKey), 0.96, 0.65, 0.14)
+            local showedNative = false
+            if type(rec.lnk) == "string" and str_find(rec.lnk, "|H", 1, true) and GameTooltip.SetHyperlink then
+                showedNative = pcall(GameTooltip.SetHyperlink, GameTooltip, rec.lnk)
+            elseif tonumber(rec.id) and tonumber(rec.id) > 0 and GameTooltip.SetItemByID then
+                showedNative = pcall(GameTooltip.SetItemByID, GameTooltip, tonumber(rec.id))
+            elseif tonumber(rec.sp) and tonumber(rec.sp) > 0 and GameTooltip.SetSpellByID then
+                showedNative = pcall(GameTooltip.SetSpellByID, GameTooltip, tonumber(rec.sp))
             end
-            local mTxt = (selfRow._recipe.mats and selfRow._recipe.mats ~= "") and selfRow._recipe.mats or "Inspect in trade/whisper"
+            if not showedNative then
+                GameTooltip:AddLine(tostring(rec.name or "Recipe"), 0, 0.68, 1)
+            end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("|cff00aeffForeverBarker Crafter Info|r")
+            if rec.profKey then
+                local pObj = FB.Data and FB.Data:GetProfessionByKey(rec.profKey)
+                GameTooltip:AddLine("Profession: " .. tostring(pObj and pObj.name or rec.profKey), 0.96, 0.65, 0.14)
+            end
+            local mTxt = (rec.mats and rec.mats ~= "") and rec.mats or "Inspect in trade/whisper"
             GameTooltip:AddLine("Mats: " .. tostring(mTxt), 0.85, 0.90, 0.96, true)
+            if FB.uiState.bookTarget then
+                local seller = FB.liveSellers[FB:NormalizeKey(FB.uiState.bookTarget)]
+                if seller then
+                    local feeStr = FB:FormatFeePlain(seller.feeMode, seller.feeCopper)
+                    local matsStr = (seller.matsMode == "MY_MATS") and "Host's Mats" or "Your Mats"
+                    GameTooltip:AddLine("Crafter Rate: " .. feeStr .. " (" .. matsStr .. ")", 0.30, 1.0, 0.55)
+                end
+            end
+            if selfRow._fit and selfRow._fit.verdict then
+                GameTooltip:AddLine("Fit: " .. tostring(selfRow._fit.verdict), 1.0, 0.85, 0.25, true)
+            end
             GameTooltip:Show()
+            if selfRow._fit and selfRow._fit.kind == "GEAR" then
+                local wantCmp = (FB:GetSettings().compareTooltips ~= false) or (IsShiftKeyDown and IsShiftKeyDown())
+                if wantCmp and type(GameTooltip_ShowCompareItem) == "function" then
+                    pcall(GameTooltip_ShowCompareItem, GameTooltip)
+                end
+            end
         end)
-        r:SetScript("OnLeave", function()
-            if GameTooltip then GameTooltip:Hide() end
-        end)
+        r:SetScript("OnLeave", HideBookTooltips)
 
         local req = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
-        req:SetSize(64, 20)
-        req:SetPoint("RIGHT", -4, 0)
+        req:SetSize(58, 20)
+        req:SetPoint("RIGHT", -2, 0)
         req:SetText("Request")
         req:SetScript("OnClick", function()
             if r._recipe and FB.uiState.bookTarget then
@@ -376,12 +639,12 @@ function FB:EnsureBookDrawer()
     end
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.status:SetPoint("CENTER", 0, 0)
-    f.status:SetWidth(390)
+    f.status:SetPoint("CENTER", 0, -24)
+    f.status:SetWidth(460)
     f.status:SetJustifyH("CENTER")
 
     f.nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.nextBtn:SetSize(56, 20)
+    f.nextBtn:SetSize(58, 20)
     f.nextBtn:SetPoint("BOTTOMRIGHT", -12, 10)
     f.nextBtn:SetText("Next >")
     f.nextBtn:SetScript("OnClick", function()
@@ -390,11 +653,17 @@ function FB:EnsureBookDrawer()
     end)
 
     f.prevBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.prevBtn:SetSize(56, 20)
+    f.prevBtn:SetSize(58, 20)
     f.prevBtn:SetPoint("RIGHT", f.nextBtn, "LEFT", -6, 0)
     f.prevBtn:SetText("< Prev")
     f.prevBtn:SetScript("OnClick", function()
         FB.uiState.bookOffset = math_max(0, FB.uiState.bookOffset - BOOK_ROWS)
+        FB:RefreshBookDrawer()
+    end)
+
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(_, d)
+        FB.uiState.bookOffset = math_max(0, FB.uiState.bookOffset - d)
         FB:RefreshBookDrawer()
     end)
 
@@ -407,7 +676,10 @@ function FB:OpenBookDrawer(sellerName)
     local f = self:EnsureBookDrawer()
     self.uiState.bookTarget = sellerName
     self.uiState.bookSearch = ""
+    self.uiState.bookProfFilter = "ALL"
+    self.uiState.bookSmartFilter = "ALL"
     self.uiState.bookOffset = 0
+    if f.searchBox then f.searchBox:SetText("") end
     f:Show()
     if f.Raise then f:Raise() end
     self:RequestSellerBook(sellerName, "")
@@ -418,49 +690,149 @@ function FB:RefreshBookDrawer()
     local f = self.bookDrawer
     if not f or not f:IsShown() or not self.uiState.bookTarget then return end
     self:ApplyThemeBackdrop(f, "window")
+    local s = self:GetSettings()
     local target = self.uiState.bookTarget
     local key = self:NormalizeKey(target)
     local sellerRec = self.liveSellers[key]
     local dispName = sellerRec and self:GetDisplayName(sellerRec) or self:GetDisplayName(target)
     f.title:SetText("|cff00aeff" .. tostring(dispName) .. "|r |cfff5a623Craft Book|r")
+
+    local specCtx = self.Data and self.Data:GetPlayerSpecContext() or { classFile = "WARRIOR", level = 60, archetype = "melee_str" }
+    if f.cbMyLevel then f.cbMyLevel:SetChecked(s.bookMyLevelOnly ~= false) end
+    if f.cbCompare then f.cbCompare:SetChecked(s.compareTooltips ~= false) end
+    if f.specLbl then
+        f.specLbl:SetText(str_format("Lv %d %s", specCtx.level or 60, tostring(specCtx.archetype or "")))
+    end
+
+    if f.bookProfBtns then
+        for _, pb in ipairs(f.bookProfBtns) do
+            local active = (self.uiState.bookProfFilter == pb.id)
+            pb.btn:SetText(pb.ic .. (active and ("|cff00aeff" .. pb.lbl .. "|r") or pb.lbl))
+        end
+    end
+    if f.bookSmartBtns then
+        for _, sb in ipairs(f.bookSmartBtns) do
+            local active = (self.uiState.bookSmartFilter == sb.id)
+            sb.btn:SetText(active and ("|cff4cff88" .. sb.lbl .. "|r") or sb.lbl)
+        end
+    end
+    if f.bookSortHeaders then
+        local bKey = s.bookSortKey or "FIT"
+        local arrow = (s.bookSortAsc == true) and " [^]" or " [v]"
+        for _, h in ipairs(f.bookSortHeaders) do
+            if h.key == bKey then
+                h.fs:SetText("|cff00aeff" .. h.label .. arrow .. "|r")
+            else
+                h.fs:SetText("|cfff5a623" .. h.label .. "|r")
+            end
+        end
+    end
+
     local book = self.remoteBooks[key]
     if not book or book.loading then
         for i = 1, BOOK_ROWS do f.rows[i]:Hide() end
+        if f.bookCountLbl then f.bookCountLbl:SetText("Loading...") end
         f.status:SetText("Querying " .. tostring(dispName) .. "'s profession book...")
         f.status:Show()
         return
     end
 
     local q = str_lower(str_gsub(tostring(self.uiState.bookSearch or ""), "^%s+", ""))
-    local matches = {}
+    local pf = self.uiState.bookProfFilter or "ALL"
+    local sf = self.uiState.bookSmartFilter or "ALL"
+    local myLvlOnly = (s.bookMyLevelOnly ~= false)
+
+    local entries = {}
     for i = 1, #book.recipes do
         local rec = book.recipes[i]
-        if q == "" or str_find(str_lower(tostring(rec.name or "")), q, 1, true) then
-            tbl_insert(matches, rec)
+        local pass = true
+        if pf ~= "ALL" and rec.profKey ~= pf then pass = false end
+        if pass and q ~= "" and not str_find(str_lower(tostring(rec.name or "")), q, 1, true) then
+            pass = false
+        end
+        if pass then
+            local fit = self:EvaluateRecipeFit(rec, specCtx)
+            if sf == "UPGRADES" then
+                pass = (fit.kind == "GEAR" and fit.detail and fit.detail.isUpgrade == true)
+            elseif sf == "BIS_ENCHANTS" then
+                pass = (fit.kind == "ENCHANT" and fit.sortTier > 0)
+            elseif sf == "BIS_FOOD" then
+                pass = (fit.kind == "FOOD")
+            end
+            if pass and myLvlOnly and (fit.reqLevel or 0) > (specCtx.level or 60) then
+                pass = false
+            end
+            if pass then
+                tbl_insert(entries, { rec = rec, fit = fit })
+            end
         end
     end
 
-    local total = #matches
+    local sortKey = s.bookSortKey or "FIT"
+    local asc = (s.bookSortAsc == true)
+    tbl_sort(entries, function(a, b)
+        local cmp = 0
+        if sortKey == "NAME" then
+            local na, nb = str_lower(tostring(a.rec.name or "")), str_lower(tostring(b.rec.name or ""))
+            if na ~= nb then cmp = (na < nb) and -1 or 1 end
+        elseif sortKey == "PROF" then
+            local pa = str_lower(tostring(a.rec.profKey or "") .. "|" .. tostring(a.fit.slotLabel or ""))
+            local pb = str_lower(tostring(b.rec.profKey or "") .. "|" .. tostring(b.fit.slotLabel or ""))
+            if pa ~= pb then cmp = (pa < pb) and -1 or 1 end
+        elseif sortKey == "LVL" then
+            local la, lb = tonumber(a.fit.reqLevel) or 0, tonumber(b.fit.reqLevel) or 0
+            if la ~= lb then cmp = (la < lb) and -1 or 1 end
+        else
+            local ta, tb = tonumber(a.fit.sortTier) or 0, tonumber(b.fit.sortTier) or 0
+            if ta ~= tb then
+                cmp = (ta < tb) and -1 or 1
+            else
+                local sa, sb = tonumber(a.fit.score) or 0, tonumber(b.fit.score) or 0
+                if sa ~= sb then cmp = (sa < sb) and -1 or 1 end
+            end
+        end
+        if cmp ~= 0 then
+            return asc and (cmp < 0) or (cmp > 0)
+        end
+        return str_lower(tostring(a.rec.name or "")) < str_lower(tostring(b.rec.name or ""))
+    end)
+
+    local total = #entries
     local maxOff = math_max(0, total - BOOK_ROWS)
     if self.uiState.bookOffset > maxOff then self.uiState.bookOffset = maxOff end
     local off = self.uiState.bookOffset
 
     for i = 1, BOOK_ROWS do
         local row = f.rows[i]
-        local rec = matches[off + i]
-        if rec then
+        local item = entries[off + i]
+        if item then
+            local rec, fit = item.rec, item.fit
             row._recipe = rec
+            row._fit = fit
+            row.icon:SetTexture(self:ResolveRecipeIcon(rec))
             row.name:SetText("|cff00aeff" .. tostring(rec.name) .. "|r")
             row.mats:SetText((rec.mats and rec.mats ~= "") and ("Mats: " .. tostring(rec.mats)) or "Inspect in trade/whisper")
+            local pObj = self.Data and self.Data:GetProfessionByKey(rec.profKey)
+            local pHex = (pObj and pObj.hex) or "cccccc"
+            row.profSlot:SetText("|cff" .. pHex .. tostring(fit.slotLabel or (pObj and pObj.short) or "") .. "|r")
+            row.lvl:SetText((fit.reqLevel and fit.reqLevel > 0) and tostring(fit.reqLevel) or "--")
+            row.fit:SetText(fit.badge or "")
             row:Show()
         else
             row._recipe = nil
+            row._fit = nil
             row:Hide()
         end
     end
+
+    if f.bookCountLbl then
+        f.bookCountLbl:SetText(str_format("Showing %d-%d of %d", total > 0 and (off + 1) or 0, math_min(total, off + BOOK_ROWS), total))
+    end
     if total == 0 then
-        if key == str_lower(self:GetPlayerName() or "") then
+        if #book.recipes == 0 and key == str_lower(self:GetPlayerName() or "") then
             f.status:SetText("No recipes scanned on THIS character yet.\nOpen your Enchanting / Tailoring / Craft window (or click Scan Open Book) to scan!")
+        elseif #book.recipes > 0 then
+            f.status:SetText("No recipes matched the active filter.\nTry switching filter pills or unchecking My Level.")
         else
             f.status:SetText("No recipes matched (crafter should open their Profession/Enchanting window once to scan!).")
         end
@@ -501,8 +873,8 @@ local function SortSellersList(list, sortKey, sortAsc)
             local na, nb = str_lower(FB:GetDisplayName(a)), str_lower(FB:GetDisplayName(b))
             if na ~= nb then cmp = (na < nb) and -1 or 1 end
         elseif key == "PROF" then
-            local pa = (tonumber(a.lockpickSkill) or 0) > 0 and (1000 + (a.lockpickSkill or 0)) or (a.bookCount or 0)
-            local pb = (tonumber(b.lockpickSkill) or 0) > 0 and (1000 + (b.lockpickSkill or 0)) or (b.bookCount or 0)
+            local pa = (FB.Data and FB.Data.GetPrimaryProfSortKey) and FB.Data:GetPrimaryProfSortKey(a.profMask, a.lockpickSkill) or "zzz"
+            local pb = (FB.Data and FB.Data.GetPrimaryProfSortKey) and FB.Data:GetPrimaryProfSortKey(b.profMask, b.lockpickSkill) or "zzz"
             if pa ~= pb then cmp = (pa < pb) and -1 or 1 end
         elseif key == "CITY" then
             local ca, cb = str_lower(tostring(a.city or "")), str_lower(tostring(b.city or ""))
@@ -533,7 +905,7 @@ function FB:ToggleSortColumn(colKey)
         s.sortAsc = not (s.sortAsc == true)
     else
         s.sortKey = colKey
-        s.sortAsc = (colKey ~= "RATING" and colKey ~= "PROF")
+        s.sortAsc = (colKey ~= "RATING")
     end
     self.uiState.scrollOffset = 0
     self:RefreshSortHeaderLabels()
@@ -819,6 +1191,7 @@ function FB:RefreshSellerPanel()
     c.cbSeparate:SetChecked(s.separateMinimapIcon == true)
     if c.cbShowSecondName then c.cbShowSecondName:SetChecked(s.showSecondName == true) end
     if c.cbLockpickDoors then c.cbLockpickDoors:SetChecked(s.lockpickDoors == true) end
+    if c.cbMonitorChatLeads then c.cbMonitorChatLeads:SetChecked(s.monitorChatLeads ~= false) end
     local ms = tonumber(s.minBuyerRating) or 0
     c.minStarBtn:SetText(ms > 0 and str_format("Min Buyer Rating: %.1f+ Stars", ms) or "Min Buyer Rating: Any")
     c.themeBtn:SetText(self:GetActiveTheme() == "navy" and "Theme: IllusoryBias Navy & Gold" or "Theme: Standard WoW")
@@ -1297,10 +1670,14 @@ function FB:EnsureMainFrame()
         if FB.barkingActive then FB:SendBarkerBeacon() end
         FB:RefreshMainUI()
     end)
+    c.cbMonitorChatLeads = CreateCheckbox(sellerPanel, 10, -252, "Monitor Trade/General While Hosting & Auto-Invite Buyers (Ignores Sellers)", function(v)
+        FB:GetSettings().monitorChatLeads = v
+        FB:RefreshSellerPanel()
+    end)
 
     c.minStarBtn = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
     c.minStarBtn:SetSize(210, 24)
-    c.minStarBtn:SetPoint("TOPLEFT", 12, -260)
+    c.minStarBtn:SetPoint("TOPLEFT", 12, -286)
     c.minStarBtn:SetScript("OnClick", function()
         local s = FB:GetSettings()
         local cur = tonumber(s.minBuyerRating) or 0
@@ -1324,7 +1701,7 @@ function FB:EnsureMainFrame()
     -- Local Private Ignore Manager (strict TOPLEFT layout, >= 10px clearance!)
     local ignBox = CreateFrame("EditBox", nil, sellerPanel, "InputBoxTemplate")
     ignBox:SetSize(160, 20)
-    ignBox:SetPoint("TOPLEFT", 16, -295)
+    ignBox:SetPoint("TOPLEFT", 16, -322)
     ignBox:SetAutoFocus(false)
     ignBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus() end)
 
@@ -1349,7 +1726,7 @@ function FB:EnsureMainFrame()
     end)
 
     c.ignoreStatus = sellerPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    c.ignoreStatus:SetPoint("TOPLEFT", 14, -324)
+    c.ignoreStatus:SetPoint("TOPLEFT", 14, -352)
 
     f:Hide()
     self.mainFrame = f
@@ -1379,25 +1756,25 @@ local FB_GUIDE_STEPS = {
             .. "|cff4cff88- Native LFG Side Tab:|r Access ForeverBarker directly inside Blizzard's Looking For Group frame stacked cleanly below ForeverPort!",
     },
     {
-        title = "Searching, Match My Bags & Stackable Filters",
-        heading = "|cff4cff882. Match My Bags & 4 Stackable Buyer Filters|r",
-        body = "Find the exact crafter or Rogue you need in seconds:\n\n"
-            .. "|cfff5a623- 1-Click Match My Bags (/fb bags):|r Scans your bags strictly on click (0ms loot lag!) for locked boxes, selects Lockpicking + exact skill tier, and pre-fills your request whisper!\n"
-            .. "|cff00aeff- 4 Stackable Toggles:|r Combine My City Only, Free/Tips, 4+ Stars, and Auto-Accept with any category, plus clickable Book & Pin Crafter waypoints!",
+        title = "Smart Craft Book: Tooltips, Upgrades & BiS Filters",
+        heading = "|cff4cff882. Native Tooltips, Gear Compare, BiS Enchants & Food|r",
+        body = "Click |cfff5a623Book|r on any crafter to inspect recipes with icons, native game tooltips & gear comparison:\n\n"
+            .. "|cfff5a623- Smart Filters:|r Filter by |cff4cff88Gear Upgrades|r (class-proficiency & slot checked), |cffffd100BiS Enchants|r (all 10 Forever slots), or |cff00aeffBiS Food|r with level-appropriate My Level filtering.\n"
+            .. "|cff00aeff- 1-Click Match My Bags (/fb bags):|r Scans bags strictly on click (0ms loot lag!) to match qualified Rogues for locked boxes.",
     },
     {
-        title = "Advertising Your Shop & 6-Gate Auto-Accept",
-        heading = "|cff00aeff3. Open Your Shop in 2 Clicks (Zero Spam)|r",
-        body = "Want to earn tips crafting, enchanting, selling CDs, or picking boxes?\n\n"
-            .. "|cfff5a6231. Scan Your Books:|r Simply open your Profession or Enchanting window once -- ForeverBarker passively caches your recipes & live cooldowns.\n"
-            .. "|cfff5a6232. Click Open for Business (/fb bark):|r Set Tips or Flat Fee, Your Mats / My Mats, optional Rogue Dungeon Doors, and safe 6-Gate City Auto-Accept!",
+        title = "Hosting Your Shop & Buyer-Only Chat Monitor",
+        heading = "|cff00aeff3. Open Your Shop & Auto-Invite Buyers (Zero Seller Spam)|r",
+        body = "Earn tips crafting, enchanting, selling ready CDs, or picking boxes in 2 clicks:\n\n"
+            .. "|cfff5a6231. Scan & Open (/fb bark):|r Open your Profession window once to cache recipes & live cooldowns, then set Tips/Flat Fee & Your/My Mats.\n"
+            .. "|cff4cff882. Buyer-Only Trade/General Monitor (/fb chatleads):|r While hosting in a city, watches Trade/General for buyers asking for crafts you can make (hard-ignoring WTS/LFW/seller ads!) and auto-invites + whispers them your class, city, recipe link & rate.",
     },
     {
         title = "Verified Trade Gold, Ratings & Quick Commands",
         heading = "|cfff5a6234. Verified Trades, 1-5 Star Ratings & Commands|r",
         body = "Completed crafts passively verify traded gold within a 5-minute window and unlock mutual two-way |cfff5a6231-5 Star|r ratings + bounded Top-100 leaderboards & graphs.\n\n"
             .. "|cfff5a623Core Slash Commands:|r\n"
-            .. "|cff00aeff/fb|r (Market)  |  |cff00aeff/fb bags|r (Match Lockboxes)  |  |cff00aeff/fb lock|r (Lockpicking)\n"
+            .. "|cff00aeff/fb|r (Market)  |  |cff00aeff/fb bags|r (Match Lockboxes)  |  |cff00aeff/fb chatleads|r (Chat Monitor)\n"
             .. "|cff00aeff/fb bark|r (Open/Close Shop)  |  |cff00aeff/fb stats|r  |  |cff00aeff/fb guide|r",
     },
 }
@@ -2125,8 +2502,11 @@ FB:RegisterUIListener("ForeverBarkerMainUI", function(kind, payload)
         FB:RefreshMainUI(); FB:RefreshLFGEmbedPanel(); FB:RefreshBarkerBeaconPill()
     elseif kind == "BOOK_RECEIVED" or kind == "BOOK_LOADING" then
         FB:RefreshBookDrawer()
+    elseif kind == "CHAT_LEAD_FALLBACK" then
+        FB:ShowLeadFallbackToast(payload)
     elseif kind == "PLAYER_DEAD" then
         if FB.ratingToast and FB.ratingToast:IsShown() then FB.ratingToast:Hide() end
+        if FB.leadToast and FB.leadToast:IsShown() then FB.leadToast:Hide() end
         if FB.barkerBeacon and FB.barkerBeacon:IsShown() then FB.barkerBeacon:Hide() end
         if FB.guideFrame and FB.guideFrame:IsShown() then FB.guideFrame:Hide() end
     else
@@ -2187,6 +2567,11 @@ SlashCmdList["FOREVERBARKER"] = function(msg)
             _G.IllusoryBiasHub:RefreshMinimapButtons()
         end
         FB:Print("Keep Separate Minimap Icon: " .. (nv and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
+    elseif cmd == "chatleads" or cmd == "leads" or cmd == "monitor" then
+        local s = FB:GetSettings()
+        s.monitorChatLeads = (s.monitorChatLeads == false)
+        FB:RefreshMainUI()
+        FB:Print("While-Hosting Buyer-Only Trade/General Chat Monitor: " .. (s.monitorChatLeads and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     elseif cmd == "theme" then
         local s = FB:GetSettings()
         s.theme = (s.theme == "wow") and "navy" or "wow"
@@ -2194,7 +2579,7 @@ SlashCmdList["FOREVERBARKER"] = function(msg)
         if FB.RefreshStatsUI then FB:RefreshStatsUI() end
         if FB.guideFrame and FB.guideFrame:IsShown() then FB:RefreshGuideStep() end
     else
-        FB:Print("Commands: |cfff5a623/fb|r (Market), |cfff5a623/fb guide|r (4-Step Walkthrough), |cfff5a623/fb lock|r (Lockpicking), |cfff5a623/fb bags|r (Match My Bags), |cfff5a623/fb bark|r (Open/Close Shop), |cfff5a623/fb stats|r, |cfff5a623/fb fullname|r, |cfff5a623/fb beacon|r, |cfff5a623/fb theme|r.")
+        FB:Print("Commands: |cfff5a623/fb|r (Market), |cfff5a623/fb guide|r (4-Step Walkthrough), |cfff5a623/fb lock|r (Lockpicking), |cfff5a623/fb bags|r (Match My Bags), |cfff5a623/fb bark|r (Open/Close Shop), |cfff5a623/fb chatleads|r (Chat Monitor), |cfff5a623/fb stats|r, |cfff5a623/fb fullname|r, |cfff5a623/fb beacon|r, |cfff5a623/fb theme|r.")
     end
 end
 

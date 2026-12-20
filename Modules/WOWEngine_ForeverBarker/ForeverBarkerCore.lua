@@ -38,7 +38,7 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.2.0.02"
+FB.VERSION = "1.3.0"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
@@ -49,6 +49,9 @@ FB.HEARTBEAT_SECS = 50
 FB.NONCE_WINDOW_SECS = 15
 FB.RECENT_INTERACTION_SECS = 300 -- 5-minute post-order trade verification window
 FB.MAX_WIRE_BYTES = 254
+FB.LEAD_BUYER_CD_SECS = 180
+FB.LEAD_GLOBAL_CD_SECS = 6
+FB.LEAD_CLAIM_SECS = 18
 
 local Data = (type(NS) == "table" and NS.ForeverBarkerData) or _G.ForeverBarkerData
 FB.Data = Data
@@ -84,6 +87,31 @@ FB.tradeState = {
 FB.uiListeners = {}
 FB._notifyDepth = 0
 FB._lastScanAt = 0
+FB.leadBuyerCooldowns = {}
+FB.leadClaims = {}
+FB.leadLastTriggerAt = 0
+
+-- Interface 16001 (12.0 engine) Secret-Value Guards (never throw on tainted/secret chat args)
+local function IsSecretValueSafe(val)
+    if val == nil then return false end
+    if type(issecretvalue) == "function" then
+        local ok, res = pcall(issecretvalue, val)
+        if ok and res then return true end
+    end
+    return false
+end
+
+local function SafeUnwrapString(val)
+    if val == nil or IsSecretValueSafe(val) then return nil end
+    if type(val) == "string" then return val end
+    return nil
+end
+
+local function SafeUnwrapNumber(val)
+    if val == nil or IsSecretValueSafe(val) then return nil end
+    if type(val) == "number" then return val end
+    return nil
+end
 
 local splitBuf = {}
 
@@ -350,6 +378,13 @@ function FB:GetDB()
     if s.showSecondName == nil then s.showSecondName = false end
     if s.lockpickDoors == nil then s.lockpickDoors = false end
     if s.guideSeen == nil then s.guideSeen = false end
+    if s.monitorChatLeads == nil then s.monitorChatLeads = true end
+    if s.compareTooltips == nil then s.compareTooltips = true end
+    if s.bookMyLevelOnly == nil then s.bookMyLevelOnly = true end
+    if s.bookSortKey ~= "FIT" and s.bookSortKey ~= "NAME" and s.bookSortKey ~= "PROF" and s.bookSortKey ~= "LVL" then
+        s.bookSortKey = "FIT"
+    end
+    if s.bookSortAsc == nil then s.bookSortAsc = false end
     if s.sortKey ~= "CRAFTER" and s.sortKey ~= "PROF" and s.sortKey ~= "CITY" and s.sortKey ~= "FEE" and s.sortKey ~= "RATING" then
         s.sortKey = "RATING"
     end
@@ -675,7 +710,59 @@ function FB:GetMyBooks(forWrite)
 end
 
 -- Interface 16001 (12.0 engine) + Classic Auto Profession & Enchant Book Scanner
+-- Captures optional crafted output itemID (NEVER scroll IDs!), spellID/recipeID & hyperlink.
 -- Zero loot lag: triggers strictly on explicit profession window open / update!
+local function ExtractIDFromLink(link, kind)
+    if type(link) ~= "string" or link == "" then return nil end
+    local id = str_match(link, "|H" .. kind .. ":(%d+)")
+    return id and tonumber(id) or nil
+end
+
+local function CompactLink(link)
+    if type(link) == "string" and str_find(link, "|H", 1, true) and #link <= 160 then
+        return link
+    end
+    return nil
+end
+
+function FB:EnrichRecipeRecord(rec)
+    if type(rec) ~= "table" then return rec end
+    local nm = rec.name or rec.n or ""
+    local sp = tonumber(rec.sp) or nil
+    local id = tonumber(rec.id) or nil
+    if Data then
+        if (not sp) or rec.profKey == "ENCHANTING" then
+            local e = Data:LookupEnchant(nm, sp)
+            if e and e.spellID then
+                sp = sp or e.spellID
+            end
+        end
+        if (not id) or (not sp) then
+            local fd = Data:LookupFood(nm, sp, id)
+            if fd then
+                sp = sp or fd.spellID
+                id = id or fd.outputItemID
+            end
+        end
+        if not sp then
+            local cd = Data:LookupCooldown(nm, sp)
+            if cd then
+                if cd.kind == "spell" then sp = sp or cd.id end
+                if cd.outputID then id = id or cd.outputID end
+            end
+        end
+    end
+    if (not id) and nm ~= "" and rec.profKey ~= "ENCHANTING" and C_Item and type(C_Item.GetItemInfoInstant) == "function" then
+        local ok, itemID = pcall(C_Item.GetItemInfoInstant, nm)
+        if ok and tonumber(itemID) and tonumber(itemID) > 0 then
+            id = tonumber(itemID)
+        end
+    end
+    rec.id = id
+    rec.sp = sp
+    return rec
+end
+
 function FB:ScanTradeSkillBook()
     local profName, profKey
     local list = {}
@@ -707,8 +794,25 @@ function FB:ScanTradeSkillBook()
                             mats = tbl_concat(parts, ", ")
                         end
                     end
+                    local outID, spID, lnk = nil, nil, nil
+                    if type(GetTradeSkillItemLink) == "function" then
+                        local okIL, iLink = pcall(GetTradeSkillItemLink, i)
+                        if okIL and type(iLink) == "string" and iLink ~= "" then
+                            outID = ExtractIDFromLink(iLink, "item")
+                            if outID then lnk = CompactLink(iLink) end
+                        end
+                    end
+                    if type(GetTradeSkillRecipeLink) == "function" then
+                        local okRL, rLink = pcall(GetTradeSkillRecipeLink, i)
+                        if okRL and type(rLink) == "string" and rLink ~= "" then
+                            spID = ExtractIDFromLink(rLink, "enchant") or ExtractIDFromLink(rLink, "spell")
+                            if not lnk then lnk = CompactLink(rLink) end
+                        end
+                    end
                     if #list < 180 then
-                        tbl_insert(list, { n = str_gsub(name, "[|;]+", " "), m = str_gsub(mats, "[|;]+", " ") })
+                        local rec = { n = str_gsub(name, "[|;]+", " "), m = str_gsub(mats, "[|;]+", " "), id = outID, sp = spID, lnk = lnk }
+                        self:EnrichRecipeRecord(rec)
+                        tbl_insert(list, rec)
                     end
                 end
             end
@@ -742,34 +846,57 @@ function FB:ScanTradeSkillBook()
                     local okRI, rInfo = pcall(C_TradeSkillUI.GetRecipeInfo, rID)
                     if okRI and type(rInfo) == "table" and rInfo.learned and type(rInfo.name) == "string" and rInfo.name ~= "" then
                         local mats = ""
+                        local outID = nil
                         if type(C_TradeSkillUI.GetRecipeSchematic) == "function" then
                             local okS, schem = pcall(C_TradeSkillUI.GetRecipeSchematic, rID, false)
-                            if okS and type(schem) == "table" and type(schem.reagentSlotSchematics) == "table" then
-                                local parts = {}
-                                for _, slot in ipairs(schem.reagentSlotSchematics) do
-                                    if #parts >= 4 then break end
-                                    if type(slot) == "table" and type(slot.reagents) == "table" and slot.reagents[1] then
-                                        local rg = slot.reagents[1]
-                                        local rName = nil
-                                        if rg.itemID then
-                                            if C_Item and type(C_Item.GetItemNameByID) == "function" then
-                                                local okN2, nm = pcall(C_Item.GetItemNameByID, rg.itemID)
-                                                if okN2 and type(nm) == "string" and nm ~= "" then rName = nm end
+                            if okS and type(schem) == "table" then
+                                if tonumber(schem.outputItemID) and tonumber(schem.outputItemID) > 0 then
+                                    outID = tonumber(schem.outputItemID)
+                                end
+                                if type(schem.reagentSlotSchematics) == "table" then
+                                    local parts = {}
+                                    for _, slot in ipairs(schem.reagentSlotSchematics) do
+                                        if #parts >= 4 then break end
+                                        if type(slot) == "table" and type(slot.reagents) == "table" and slot.reagents[1] then
+                                            local rg = slot.reagents[1]
+                                            local rName = nil
+                                            if rg.itemID then
+                                                if C_Item and type(C_Item.GetItemNameByID) == "function" then
+                                                    local okN2, nm = pcall(C_Item.GetItemNameByID, rg.itemID)
+                                                    if okN2 and type(nm) == "string" and nm ~= "" then rName = nm end
+                                                end
+                                                if not rName and type(GetItemInfo) == "function" then
+                                                    local okN3, nm = pcall(GetItemInfo, rg.itemID)
+                                                    if okN3 and type(nm) == "string" and nm ~= "" then rName = nm end
+                                                end
                                             end
-                                            if not rName and type(GetItemInfo) == "function" then
-                                                local okN3, nm = pcall(GetItemInfo, rg.itemID)
-                                                if okN3 and type(nm) == "string" and nm ~= "" then rName = nm end
+                                            if rName then
+                                                tbl_insert(parts, tostring(slot.quantityRequired or 1) .. "x " .. rName)
                                             end
-                                        end
-                                        if rName then
-                                            tbl_insert(parts, tostring(slot.quantityRequired or 1) .. "x " .. rName)
                                         end
                                     end
+                                    mats = tbl_concat(parts, ", ")
                                 end
-                                mats = tbl_concat(parts, ", ")
                             end
                         end
-                        tbl_insert(list, { n = str_gsub(rInfo.name, "[|;]+", " "), m = str_gsub(mats, "[|;]+", " ") })
+                        local lnk = nil
+                        if outID and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
+                            local okIL, iLink = pcall(C_TradeSkillUI.GetRecipeItemLink, rID)
+                            if okIL then lnk = CompactLink(iLink) end
+                        end
+                        if not lnk and type(C_TradeSkillUI.GetRecipeLink) == "function" then
+                            local okRL, rLink = pcall(C_TradeSkillUI.GetRecipeLink, rID)
+                            if okRL then lnk = CompactLink(rLink) end
+                        end
+                        local rec = {
+                            n = str_gsub(rInfo.name, "[|;]+", " "),
+                            m = str_gsub(mats, "[|;]+", " "),
+                            id = outID,
+                            sp = tonumber(rID),
+                            lnk = lnk,
+                        }
+                        self:EnrichRecipeRecord(rec)
+                        tbl_insert(list, rec)
                     end
                 end
             end
@@ -808,8 +935,18 @@ function FB:ScanCraftBook()
                     mats = tbl_concat(parts, ", ")
                 end
             end
+            local spID, lnk = nil, nil
+            if type(GetCraftRecipeLink) == "function" then
+                local okRL, rLink = pcall(GetCraftRecipeLink, i)
+                if okRL and type(rLink) == "string" and rLink ~= "" then
+                    spID = ExtractIDFromLink(rLink, "enchant") or ExtractIDFromLink(rLink, "spell")
+                    lnk = CompactLink(rLink)
+                end
+            end
             if #list < 180 then
-                tbl_insert(list, { n = str_gsub(name, "[|;]+", " "), m = str_gsub(mats, "[|;]+", " ") })
+                local rec = { n = str_gsub(name, "[|;]+", " "), m = str_gsub(mats, "[|;]+", " "), sp = spID, lnk = lnk }
+                self:EnrichRecipeRecord(rec)
+                tbl_insert(list, rec)
             end
         end
     end
@@ -1326,7 +1463,16 @@ function FB:RequestSellerBook(sellerName, searchQuery)
         for profKey, items in pairs(self:GetMyBooks(false)) do
             if type(items) == "table" then
                 for i = 1, #items do
-                    tbl_insert(flat, { profKey = profKey, name = items[i].n, mats = items[i].m or "" })
+                    local rec = {
+                        profKey = profKey,
+                        name = items[i].n,
+                        mats = items[i].m or "",
+                        id = items[i].id,
+                        sp = items[i].sp,
+                        lnk = items[i].lnk,
+                    }
+                    self:EnrichRecipeRecord(rec)
+                    tbl_insert(flat, rec)
                 end
             end
         end
@@ -1347,12 +1493,19 @@ local function SendBookChunksToBuyer(buyerName, query)
     local qLow = str_lower(tostring(query or ""))
     local books = FB:GetMyBooks(false)
     local matches = {}
+    local metaEntries = {}
     for profKey, items in pairs(books) do
         if type(items) == "table" then
             for i = 1, #items do
                 local it = items[i]
                 if qLow == "" or str_find(str_lower(tostring(it.n or "")), qLow, 1, true) then
+                    local idx = #matches + 1
                     tbl_insert(matches, profKey .. "~" .. tostring(it.n or "") .. "~" .. tostring(it.m or ""))
+                    local oid = tonumber(it.id) or 0
+                    local sid = tonumber(it.sp) or 0
+                    if oid > 0 or sid > 0 then
+                        tbl_insert(metaEntries, str_format("%d:%d:%d", idx, oid, sid))
+                    end
                     if #matches >= 60 then break end
                 end
             end
@@ -1365,7 +1518,7 @@ local function SendBookChunksToBuyer(buyerName, query)
         return
     end
 
-    -- Pack <= 215 bytes per WHISPER addon chunk
+    -- Keep BOOKCHUNK strictly unchanged (`profKey~name~mats`) for 100% backwards compatibility with v1.2.0.x!
     local chunks = {}
     local cur = ""
     for i = 1, #matches do
@@ -1392,15 +1545,1042 @@ local function SendBookChunksToBuyer(buyerName, query)
             end)
         end
     end
+
+    -- Optional companion BOOKMETA|chunkIdx|i:id:sp;... (<= 220B; old v1.2.0.x peers safely ignore unknown op!)
+    if #metaEntries > 0 then
+        local mChunks = {}
+        local mCur = ""
+        for i = 1, #metaEntries do
+            local me = metaEntries[i]
+            local sep = (mCur ~= "") and ";" or ""
+            if (#mCur + #sep + #me) > 195 then
+                tbl_insert(mChunks, mCur)
+                mCur = me
+            else
+                mCur = mCur .. sep .. me
+            end
+        end
+        if mCur ~= "" then tbl_insert(mChunks, mCur) end
+        for mIdx = 1, #mChunks do
+            local mPayload = str_format("BOOKMETA|%d|%s", mIdx, mChunks[mIdx])
+            local delay = (total + mIdx - 1) * 0.12
+            if C_Timer and C_Timer.After then
+                C_Timer.After(delay, function()
+                    FB:SendWire(mPayload, "WHISPER", buyerName)
+                end)
+            else
+                FB:SendWire(mPayload, "WHISPER", buyerName)
+            end
+        end
+    end
+end
+
+-- ============================================================================
+-- Feature B/C/D: Recipe Icons, Safe Links, Gear Upgrades, BiS Enchants & Food
+-- ============================================================================
+
+local itemScanTip = nil
+local function GetItemScanTooltip()
+    if not itemScanTip then
+        itemScanTip = CreateFrame("GameTooltip", "ForeverBarkerItemScanTip", nil, "GameTooltipTemplate")
+        itemScanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    end
+    return itemScanTip
+end
+
+function FB:ResolveRecipeIcon(rec)
+    if type(rec) ~= "table" then
+        return "Interface\\Icons\\INV_Misc_Note_01"
+    end
+    if tonumber(rec.id) and tonumber(rec.id) > 0 then
+        if C_Item and type(C_Item.GetItemIconByID) == "function" then
+            local ok, tex = pcall(C_Item.GetItemIconByID, tonumber(rec.id))
+            if ok and tex then return tex end
+        elseif type(GetItemIcon) == "function" then
+            local ok, tex = pcall(GetItemIcon, tonumber(rec.id))
+            if ok and tex then return tex end
+        end
+    end
+    if tonumber(rec.sp) and tonumber(rec.sp) > 0 then
+        if C_Spell and type(C_Spell.GetSpellTexture) == "function" then
+            local ok, tex = pcall(C_Spell.GetSpellTexture, tonumber(rec.sp))
+            if ok and tex then return tex end
+        elseif type(GetSpellTexture) == "function" then
+            local ok, tex = pcall(GetSpellTexture, tonumber(rec.sp))
+            if ok and tex then return tex end
+        end
+    end
+    return Data and Data:GetProfessionIcon(rec.profKey) or "Interface\\Icons\\INV_Misc_Note_01"
+end
+
+-- Returns a live Blizzard-validated hyperlink when available (NEVER hand-forges |Hitem for SendChatMessage!)
+function FB:ResolveRecipeLink(rec)
+    if type(rec) ~= "table" then return "[Craft]" end
+    if type(rec.lnk) == "string" and str_find(rec.lnk, "|H", 1, true) then
+        return rec.lnk
+    end
+    if tonumber(rec.id) and tonumber(rec.id) > 0 then
+        if C_Item and type(C_Item.GetItemInfo) == "function" then
+            local ok, _, link = pcall(C_Item.GetItemInfo, tonumber(rec.id))
+            if ok and type(link) == "string" and str_find(link, "|H", 1, true) then return link end
+        elseif type(GetItemInfo) == "function" then
+            local ok, _, link = pcall(GetItemInfo, tonumber(rec.id))
+            if ok and type(link) == "string" and str_find(link, "|H", 1, true) then return link end
+        end
+    end
+    if tonumber(rec.sp) and tonumber(rec.sp) > 0 then
+        if C_Spell and type(C_Spell.GetSpellLink) == "function" then
+            local ok, link = pcall(C_Spell.GetSpellLink, tonumber(rec.sp))
+            if ok and type(link) == "string" and str_find(link, "|H", 1, true) then return link end
+        elseif type(GetSpellLink) == "function" then
+            local ok, link = pcall(GetSpellLink, tonumber(rec.sp))
+            if ok and type(link) == "string" and str_find(link, "|H", 1, true) then return link end
+        end
+    end
+    return "[" .. tostring(rec.name or rec.n or "Craft") .. "]"
+end
+
+local STAT_API_MAP = {
+    ITEM_MOD_STRENGTH_SHORT = "str",
+    ITEM_MOD_AGILITY_SHORT = "agi",
+    ITEM_MOD_STAMINA_SHORT = "sta",
+    ITEM_MOD_INTELLECT_SHORT = "int",
+    ITEM_MOD_SPIRIT_SHORT = "spi",
+    ITEM_MOD_ATTACK_POWER_SHORT = "ap",
+    ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "rap",
+    ITEM_MOD_SPELL_POWER_SHORT = "sp",
+    ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "sp",
+    ITEM_MOD_SPELL_HEALING_DONE_SHORT = "heal",
+    ITEM_MOD_CRIT_RATING_SHORT = "crit",
+    ITEM_MOD_CRIT_SPELL_RATING_SHORT = "crit",
+    ITEM_MOD_HIT_RATING_SHORT = "hit",
+    ITEM_MOD_HIT_SPELL_RATING_SHORT = "hit",
+    ITEM_MOD_HASTE_RATING_SHORT = "haste",
+    ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = "def",
+    ITEM_MOD_DODGE_RATING_SHORT = "dodge",
+    ITEM_MOD_PARRY_RATING_SHORT = "parry",
+    ITEM_MOD_BLOCK_RATING_SHORT = "block",
+    ITEM_MOD_POWER_REGEN0_SHORT = "mp5",
+    ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "wepdmg",
+    RESISTANCE0_NAME = "armor",
+}
+
+function FB:ExtractItemStats(itemLinkOrID)
+    local out = {}
+    if not itemLinkOrID then return out end
+    local raw = nil
+    if C_Item and type(C_Item.GetItemStats) == "function" then
+        local ok, st = pcall(C_Item.GetItemStats, itemLinkOrID)
+        if ok and type(st) == "table" then raw = st end
+    elseif type(GetItemStats) == "function" then
+        local ok, st = pcall(GetItemStats, itemLinkOrID)
+        if ok and type(st) == "table" then raw = st end
+    end
+    if type(raw) == "table" then
+        for k, v in pairs(raw) do
+            local mapped = STAT_API_MAP[k]
+            if mapped and tonumber(v) then
+                out[mapped] = (out[mapped] or 0) + tonumber(v)
+            end
+        end
+    end
+    return out
+end
+
+function FB:ScanItemTooltipInfo(itemLinkOrID)
+    local info = { reqLevel = 0, hasRedRestriction = false, enchantLines = {} }
+    if not itemLinkOrID or type(CreateFrame) ~= "function" then return info end
+    local tip = GetItemScanTooltip()
+    if not tip then return info end
+    tip:ClearLines()
+    local ok = false
+    if type(itemLinkOrID) == "number" and tip.SetItemByID then
+        ok = pcall(tip.SetItemByID, tip, itemLinkOrID)
+    elseif type(itemLinkOrID) == "string" and tip.SetHyperlink then
+        ok = pcall(tip.SetHyperlink, tip, itemLinkOrID)
+    end
+    if not ok then return info end
+    local num = tip:NumLines() or 0
+    for i = 2, math_min(num, 18) do
+        local fs = _G["ForeverBarkerItemScanTipTextLeft" .. tostring(i)]
+        if fs and fs.GetText then
+            local txt = fs:GetText()
+            if type(txt) == "string" and txt ~= "" then
+                local low = str_lower(txt)
+                local rl = str_match(low, "requires level%s+(%d+)")
+                if rl and tonumber(rl) then
+                    info.reqLevel = tonumber(rl)
+                end
+                if fs.GetTextColor then
+                    local okC, r, g, b = pcall(fs.GetTextColor, fs)
+                    if okC and r and g and b then
+                        if r > 0.90 and g < 0.25 and b < 0.25 then
+                            if not str_find(low, "requires level", 1, true) then
+                                info.hasRedRestriction = true
+                            end
+                        elseif g > 0.85 and r < 0.20 and b < 0.20 then
+                            if (not str_find(low, "^equip:", 1))
+                                and (not str_find(low, "^use:", 1))
+                                and (not str_find(low, "^chance on hit:", 1))
+                                and (not str_find(low, "^set:", 1))
+                                and (not str_find(low, "^%(", 1))
+                                and (not str_find(low, "^classes:", 1))
+                            then
+                                tbl_insert(info.enchantLines, low)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return info
+end
+
+function FB:ScanEquippedEnchantLines(slotID)
+    local out = {}
+    if not slotID or type(CreateFrame) ~= "function" then return out end
+    local tip = GetItemScanTooltip()
+    if not tip or not tip.SetInventoryItem then return out end
+    tip:ClearLines()
+    local ok = pcall(tip.SetInventoryItem, tip, "player", slotID)
+    if not ok then return out end
+    local num = tip:NumLines() or 0
+    for i = 2, math_min(num, 18) do
+        local fs = _G["ForeverBarkerItemScanTipTextLeft" .. tostring(i)]
+        if fs and fs.GetText and fs.GetTextColor then
+            local txt = fs:GetText()
+            local okC, r, g, b = pcall(fs.GetTextColor, fs)
+            if okC and type(txt) == "string" and txt ~= "" and g and r and b and g > 0.85 and r < 0.20 and b < 0.20 then
+                local low = str_lower(txt)
+                if (not str_find(low, "^equip:", 1))
+                    and (not str_find(low, "^use:", 1))
+                    and (not str_find(low, "^chance on hit:", 1))
+                    and (not str_find(low, "^set:", 1))
+                    and (not str_find(low, "^%(", 1))
+                then
+                    tbl_insert(out, low)
+                end
+            end
+        end
+    end
+    return out
+end
+
+local function DoesEnchantLineMatchCatalog(lineLow, ench)
+    if type(lineLow) ~= "string" or lineLow == "" or type(ench) ~= "table" then return false end
+    local suffix = str_match(str_lower(ench.name or ""), "%-%s*(.+)$") or str_lower(ench.name or "")
+    if suffix ~= "" and str_find(lineLow, suffix, 1, true) then
+        return true
+    end
+    local st = ench.stats
+    if type(st) == "table" then
+        if st.str and str_find(lineLow, "+" .. tostring(st.str) .. " strength", 1, true) then return true end
+        if st.agi and str_find(lineLow, "+" .. tostring(st.agi) .. " agility", 1, true) then return true end
+        if st.sta and str_find(lineLow, "+" .. tostring(st.sta) .. " stamina", 1, true) then return true end
+        if st.int and str_find(lineLow, "+" .. tostring(st.int) .. " intellect", 1, true) then return true end
+        if st.spi and str_find(lineLow, "+" .. tostring(st.spi) .. " spirit", 1, true) then return true end
+        if st.sp and (str_find(lineLow, "+" .. tostring(st.sp) .. " spell", 1, true) or str_find(lineLow, "spell damage +" .. tostring(st.sp), 1, true)) then return true end
+        if st.heal and (str_find(lineLow, "+" .. tostring(st.heal) .. " healing", 1, true) or str_find(lineLow, "healing spells +" .. tostring(st.heal), 1, true)) then return true end
+        if st.def and str_find(lineLow, "+" .. tostring(st.def) .. " defense", 1, true) then return true end
+        if st.speed and str_find(lineLow, "speed", 1, true) then
+            if st.speed >= 8 and not str_find(lineLow, "minor", 1, true) then return true end
+            if st.speed < 8 and str_find(lineLow, "minor", 1, true) then return true end
+        end
+        if st.str and st.agi and st.sta and st.int and st.spi and str_find(lineLow, "+" .. tostring(st.str) .. " all stats", 1, true) then return true end
+        if st.threat and str_find(lineLow, "threat", 1, true) then return true end
+        if st.dodge and str_find(lineLow, "dodge", 1, true) then return true end
+        if st.fire and str_find(lineLow, "+" .. tostring(st.fire) .. " fire", 1, true) then return true end
+        if st.frost and str_find(lineLow, "+" .. tostring(st.frost) .. " frost", 1, true) then return true end
+        if st.shadow and str_find(lineLow, "+" .. tostring(st.shadow) .. " shadow", 1, true) then return true end
+        if st.arcane and str_find(lineLow, "+" .. tostring(st.arcane) .. " arcane", 1, true) then return true end
+        if st.nature and str_find(lineLow, "+" .. tostring(st.nature) .. " nature", 1, true) then return true end
+        if st.holy and str_find(lineLow, "+" .. tostring(st.holy) .. " holy", 1, true) then return true end
+    end
+    return false
+end
+
+function FB:EvaluateGearUpgrade(rec, specCtx, equippedStatsOverride)
+    local out = { isGear = false, canEquip = false, isUpgrade = false, pctGain = 0, slotLabel = "", reqLevel = 0, score = 0, sortTier = 0, badge = "", verdict = nil }
+    if type(rec) ~= "table" or not Data then return out end
+    local itemRef = rec.lnk or rec.id
+    if not itemRef or rec.profKey == "ENCHANTING" or rec.profKey == "COOKING" then return out end
+
+    local itemType, itemSubType, equipLoc = rec.itemType, rec.itemSubType, rec.equipLoc
+    if not equipLoc then
+        if C_Item and type(C_Item.GetItemInfoInstant) == "function" then
+            local ok, _, it, ist, el = pcall(C_Item.GetItemInfoInstant, itemRef)
+            if ok then itemType, itemSubType, equipLoc = it, ist, el end
+        elseif type(GetItemInfoInstant) == "function" then
+            local ok, _, it, ist, el = pcall(GetItemInfoInstant, itemRef)
+            if ok then itemType, itemSubType, equipLoc = it, ist, el end
+        end
+    end
+
+    local slotInfo = Data:GetEquipSlotInfo(equipLoc)
+    if not slotInfo then return out end
+    out.isGear = true
+    out.slotLabel = slotInfo.label
+
+    local ctx = specCtx or Data:GetPlayerSpecContext()
+    local canEquip, reason = Data:CanPlayerEquipItem(itemRef, ctx.classFile, ctx.level, itemType, itemSubType, equipLoc)
+    local reqLevel = tonumber(rec.reqLevel) or 0
+    if reqLevel <= 0 and type(GetItemInfo) == "function" then
+        local ok, _, _, _, _, minLvl = pcall(GetItemInfo, itemRef)
+        if ok and tonumber(minLvl) then reqLevel = tonumber(minLvl) end
+    end
+    local tipInfo = (type(equippedStatsOverride) ~= "table") and self:ScanItemTooltipInfo(itemRef) or nil
+    if tipInfo then
+        if reqLevel <= 0 and tipInfo.reqLevel > 0 then reqLevel = tipInfo.reqLevel end
+        if tipInfo.hasRedRestriction then
+            canEquip = false
+            reason = "Restricted for your character"
+        end
+    end
+    out.reqLevel = reqLevel
+    out.canEquip = canEquip == true
+
+    if not out.canEquip then
+        out.badge = "|cff7a8ba0Unusable|r"
+        out.verdict = reason or "Cannot equip"
+        return out
+    end
+
+    local candStats = rec._statsOverride or self:ExtractItemStats(itemRef)
+    local candScore = Data:ScoreStatsForSpec(candStats, ctx)
+    out.score = candScore
+    if candScore <= 0 then return out end
+
+    local function GetEquippedSlotScore(slotID)
+        if type(equippedStatsOverride) == "table" then
+            local st = equippedStatsOverride[slotID]
+            return st and Data:ScoreStatsForSpec(st, ctx) or 0
+        end
+        if type(GetInventoryItemLink) ~= "function" then return 0 end
+        local ok, eqLink = pcall(GetInventoryItemLink, "player", slotID)
+        if not ok or type(eqLink) ~= "string" or eqLink == "" then return 0 end
+        return Data:ScoreStatsForSpec(self:ExtractItemStats(eqLink), ctx)
+    end
+
+    local eqScore = 0
+    if slotInfo.is2H then
+        eqScore = GetEquippedSlotScore(16) + GetEquippedSlotScore(17)
+    elseif slotInfo.isOffHand then
+        local mh2H = false
+        if type(equippedStatsOverride) == "table" then
+            mh2H = (equippedStatsOverride._mhIs2H == true)
+        elseif type(GetInventoryItemLink) == "function" then
+            local ok, mhLink = pcall(GetInventoryItemLink, "player", 16)
+            if ok and type(mhLink) == "string" and mhLink ~= "" then
+                local getInst = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+                if getInst then
+                    local okI, _, _, _, el = pcall(getInst, mhLink)
+                    if okI and el == "INVTYPE_2HWEAPON" then mh2H = true end
+                end
+            end
+        end
+        eqScore = mh2H and (GetEquippedSlotScore(16) * 0.45) or GetEquippedSlotScore(17)
+    elseif #slotInfo.slots == 2 then
+        local s1 = GetEquippedSlotScore(slotInfo.slots[1])
+        local s2 = GetEquippedSlotScore(slotInfo.slots[2])
+        eqScore = math_min(s1, s2)
+    else
+        eqScore = GetEquippedSlotScore(slotInfo.slots[1])
+    end
+
+    if candScore > eqScore then
+        local pct = (eqScore <= 0) and 100 or math_floor(((candScore - eqScore) / eqScore) * 100 + 0.5)
+        if pct >= 1 then
+            out.isUpgrade = true
+            out.pctGain = pct
+            out.sortTier = (reqLevel <= ctx.level) and 5 or 3
+            out.badge = str_format("|cff4cff88+%d%% Upg|r", pct)
+            out.verdict = str_format("Upgrade (+%d%% for %s %s)", pct, tostring(ctx.archetype), slotInfo.label)
+        end
+    else
+        out.verdict = "Sidegrade / lower than equipped " .. slotInfo.label
+    end
+    return out
+end
+
+function FB:EvaluateEnchantFit(rec, specCtx, equippedEnchantOverride)
+    local out = { isEnchant = false, isBiS = false, alreadyOn = false, bisRank = nil, slot = "", slotLabel = "", score = 0, sortTier = 0, badge = "", verdict = nil }
+    if type(rec) ~= "table" or not Data then return out end
+    local ench = Data:LookupEnchant(rec.name or rec.n, rec.sp)
+    if not ench then return out end
+    out.isEnchant = true
+    out.slot = ench.slot
+    local slotInfo = Data:GetEnchantSlotInfo(ench.slot)
+    out.slotLabel = slotInfo.label
+
+    local ctx = specCtx or Data:GetPlayerSpecContext()
+    local score, bisRank = Data:ScoreEnchantForSpec(ench, ctx)
+    out.score = score
+    out.bisRank = bisRank
+    out.isBiS = (bisRank == 1)
+
+    local alreadyOn = false
+    for i = 1, #slotInfo.slots do
+        local sid = slotInfo.slots[i]
+        local lines = (type(equippedEnchantOverride) == "table") and equippedEnchantOverride[sid] or self:ScanEquippedEnchantLines(sid)
+        if type(lines) == "table" then
+            for j = 1, #lines do
+                if DoesEnchantLineMatchCatalog(lines[j], ench) then
+                    alreadyOn = true
+                    break
+                end
+            end
+        end
+        if alreadyOn then break end
+    end
+    out.alreadyOn = alreadyOn
+
+    if bisRank == 1 and alreadyOn then
+        out.sortTier = 3
+        out.badge = "|cff4cff88[OK] BiS On|r"
+        out.verdict = "BiS " .. slotInfo.label .. " enchant (already on your equipped gear!)"
+    elseif bisRank == 1 then
+        out.sortTier = 5
+        out.badge = STAR_ICON .. " |cffffd100BiS " .. slotInfo.label .. "|r"
+        out.verdict = "BiS " .. slotInfo.label .. " enchant for your spec (missing/upgradeable!)"
+    elseif bisRank == 2 then
+        out.sortTier = 2
+        out.badge = "|cff00aeffAlt " .. slotInfo.label .. "|r"
+        out.verdict = "Strong alternative " .. slotInfo.label .. " enchant for your spec"
+    elseif bisRank == 3 then
+        out.sortTier = 1
+        out.badge = "|cff9bb3ccOpt " .. slotInfo.label .. "|r"
+        out.verdict = "Viable " .. slotInfo.label .. " enchant"
+    end
+    return out
+end
+
+function FB:EvaluateFoodFit(rec, specCtx)
+    local out = { isFood = false, reqLevel = 0, usableNow = true, isBiS = false, isDrink = false, score = 0, sortTier = 0, badge = "", verdict = nil }
+    if type(rec) ~= "table" or not Data then return out end
+    local fd = Data:LookupFood(rec.name or rec.n, rec.sp, rec.id)
+    local ctx = specCtx or Data:GetPlayerSpecContext()
+    if not fd then
+        if rec.profKey == "COOKING" and rec.id then
+            local tipInfo = self:ScanItemTooltipInfo(rec.lnk or rec.id)
+            out.isFood = true
+            out.reqLevel = tipInfo.reqLevel or 0
+            out.usableNow = (out.reqLevel <= ctx.level)
+            if not out.usableNow then
+                out.badge = "|cffff6b6bLv " .. tostring(out.reqLevel) .. "|r"
+            end
+        end
+        return out
+    end
+
+    out.isFood = true
+    out.reqLevel = tonumber(fd.reqLevel) or 0
+    out.isDrink = (fd.isDrink == true)
+    out.usableNow = (out.reqLevel <= ctx.level)
+    out.score = Data:ScoreFoodForSpec(fd, ctx)
+    local topScore = Data:GetTopBiSFoodScoreForLevel(ctx, ctx.level)
+    out.isBiS = out.usableNow and (not fd.utility) and topScore > 0 and (out.score >= topScore * 0.92)
+
+    if out.isBiS then
+        out.sortTier = 5
+        out.badge = STAR_ICON .. " |cff4cff88BiS Food|r"
+        out.verdict = str_format("BiS Lv %d %s for your spec!", out.reqLevel, out.isDrink and "Drink/Tea" or "Food")
+    elseif out.usableNow and out.score > 1 then
+        out.sortTier = 2
+        out.badge = "|cff00aeffGood|r"
+        out.verdict = str_format("Usable Lv %d %s", out.reqLevel, out.isDrink and "Drink/Tea" or "Food")
+    elseif not out.usableNow then
+        out.sortTier = 0
+        out.badge = "|cffff6b6bLv " .. tostring(out.reqLevel) .. "|r"
+        out.verdict = str_format("Requires Level %d (you are Lv %d)", out.reqLevel, ctx.level)
+    end
+    return out
+end
+
+function FB:EvaluateRecipeFit(rec, specCtx)
+    local ctx = specCtx or (Data and Data:GetPlayerSpecContext()) or { classFile = "WARRIOR", level = 60, archetype = "melee_str", weights = {} }
+    local ef = self:EvaluateEnchantFit(rec, ctx)
+    if ef.isEnchant then
+        return { kind = "ENCHANT", slotLabel = ef.slotLabel, reqLevel = 0, usableNow = true, score = ef.score, sortTier = ef.sortTier, badge = ef.badge, verdict = ef.verdict, detail = ef }
+    end
+    local ff = self:EvaluateFoodFit(rec, ctx)
+    if ff.isFood then
+        return { kind = "FOOD", slotLabel = ff.isDrink and "Drink" or "Food", reqLevel = ff.reqLevel, usableNow = ff.usableNow, score = ff.score, sortTier = ff.sortTier, badge = ff.badge, verdict = ff.verdict, detail = ff }
+    end
+    local gf = self:EvaluateGearUpgrade(rec, ctx)
+    if gf.isGear then
+        return { kind = "GEAR", slotLabel = gf.slotLabel, reqLevel = gf.reqLevel, usableNow = (gf.reqLevel <= ctx.level), score = gf.pctGain > 0 and (1000 + gf.pctGain) or gf.score, sortTier = gf.sortTier, badge = gf.badge, verdict = gf.verdict, detail = gf }
+    end
+    local pObj = Data and Data:GetProfessionByKey(rec.profKey)
+    return { kind = "CRAFT", slotLabel = (pObj and pObj.short) or tostring(rec.profKey or "Craft"), reqLevel = 0, usableNow = true, score = 0, sortTier = 0, badge = "", verdict = nil, detail = nil }
+end
+
+-- ============================================================================
+-- Feature E: While-Hosting Trade/General Chat Monitor (STRICT BUYER-ONLY!)
+-- ============================================================================
+
+local function EscapeLuaPattern(s)
+    return str_gsub(tostring(s or ""), "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1")
+end
+
+local function ContainsWordPhrase(haystack, phrase)
+    if type(haystack) ~= "string" or type(phrase) ~= "string" or phrase == "" then return false end
+    local pat = "%f[%w]" .. EscapeLuaPattern(phrase) .. "%f[%W]"
+    return str_find(haystack, pat) ~= nil
+end
+
+local function ExtractChatHyperlinks(rawText)
+    local links = {}
+    if type(rawText) ~= "string" or rawText == "" then return links end
+    local pos = 1
+    local len = #rawText
+    while pos <= len do
+        local hStart = str_find(rawText, "|H", pos, true)
+        if not hStart then break end
+        local hEnd = str_find(rawText, "|h", hStart + 2, true)
+        if not hEnd then break end
+        local labelEnd = str_find(rawText, "|h", hEnd + 2, true)
+        if not labelEnd then break end
+        local payload = str_sub(rawText, hStart + 2, hEnd - 1)
+        local label = str_sub(rawText, hEnd + 2, labelEnd - 1)
+        local cleanLabel = str_match(label, "^%[(.-)%]$") or label
+        local kind, idStr = str_match(payload, "^(%a+):(%d+)")
+        if kind and idStr then
+            tbl_insert(links, {
+                kind = str_lower(kind),
+                id = tonumber(idStr),
+                name = cleanLabel,
+                raw = str_sub(rawText, hStart, labelEnd + 1),
+            })
+        end
+        pos = labelEnd + 2
+    end
+    return links
+end
+
+local function StripChatFormatting(rawText)
+    if type(rawText) ~= "string" then return "", "" end
+    local s = str_gsub(rawText, "|c%x%x%x%x%x%x%x%x", "")
+    s = str_gsub(s, "|r", "")
+    s = str_gsub(s, "|H[^|]+|h", "")
+    s = str_gsub(s, "|h", "")
+    local withBrackets = str_gsub(s, "%s+", " ")
+    local plain = str_gsub(withBrackets, "[%[%]]", " ")
+    plain = str_gsub(plain, "%s+", " ")
+    plain = str_gsub(plain, "^%s+", "")
+    plain = str_gsub(plain, "%s+$", "")
+    return plain, withBrackets
+end
+
+local ENCHANT_SLOT_CUES = {
+    WEAPON = { "weapon", "wep", "mh", "oh", "sword", "dagger", "axe", "mace", "1h" },
+    ["2HWEAPON"] = { "2h", "staff", "two hand", "two-hand" },
+    NECK = { "neck", "necklace" },
+    CHEST = { "chest", "robe", "tunic", "breastplate" },
+    CLOAK = { "cloak", "back", "cape" },
+    BRACER = { "bracer", "wrist", "bracers", "wrists" },
+    GLOVES = { "gloves", "glove", "hands", "gauntlets" },
+    BOOTS = { "boots", "boot", "feet", "greaves" },
+    SHIELD = { "shield" },
+    OFFHAND = { "off hand", "offhand", "oh" },
+}
+
+local function MessageHasSlotCue(low, slotKey)
+    local cues = ENCHANT_SLOT_CUES[slotKey]
+    if not cues then return true end
+    for i = 1, #cues do
+        if ContainsWordPhrase(low, cues[i]) then return true end
+    end
+    return false
+end
+
+local function HasExplicitBuyerPrefix(low)
+    if str_find(low, "who can%s+") or str_find(low, "can anyone%s+") or str_find(low, "can somebody%s+")
+        or str_find(low, "anyone able to%s+") or str_find(low, "anybody able to%s+")
+        or str_find(low, "anyone%s+can%s+") or str_find(low, "any%s+%a+%s+able to%s+")
+        or str_find(low, "any%s+%a+%s+can%s+")
+        or str_find(low, "need someone to%s+") or str_find(low, "lf someone to%s+")
+        or str_find(low, "looking for someone to%s+") or str_find(low, "someone to%s+")
+        or str_find(low, "someone who can%s+")
+    then
+        return true
+    end
+    return false
+end
+
+-- Pure deterministic 3-stage Buyer-Only Classifier (Stage A Hard Reject -> Stage B Buyer Intent -> Stage C Host Match)
+function FB:ClassifyChatLead(rawText, hostBooks, lpSkill, readyCdMask)
+    if type(rawText) ~= "string" or rawText == "" then
+        return false, "empty"
+    end
+    local links = ExtractChatHyperlinks(rawText)
+    local plain, withBrackets = StripChatFormatting(rawText)
+    local low = str_lower(plain)
+    local bracketLow = str_lower(withBrackets)
+    if low == "" then return false, "empty" end
+
+    -- ========================================================================
+    -- STAGE A: HARD SELLER / AD / NON-BUYER REJECT (ALWAYS RUNS FIRST!)
+    -- ========================================================================
+    local hardSubstrings = {
+        "foreverbarker", "open for business", "has found a ", "snuggies", "foreverport",
+        "for sale", "looking for work", "your mats", "ur mats", "with your mats", "w/ your mats", "w/ur mats",
+        "host's mats", "hosts mats", "tips welcome", "tip welcome", "tips appreciated", "tip appreciated",
+        "tips only", "flat fee", "pst for", "pst me", "pst w/", "whisper me", "msg me", "pm me", "dm me",
+        "all enchants", "all formulas", "all recipes", "all patterns", "free w/", "free with",
+        "free enchanting", "free crafting", "free lockpicking",
+        "cd ready", "cd up", "cd available", "xmute ready", "transmute ready",
+        "arcanite ready", "legionite ready", "mooncloth ready", "salt ready", "shaker ready",
+        "recruiting", "shop open", "now open", "in stock", "i can craft", "i can make", "i can do",
+        "i can enchant", "i can pick", "i can open", "i can xmute", "i can transmute",
+        "i have all", "offering ",
+    }
+    for i = 1, #hardSubstrings do
+        if str_find(low, hardSubstrings[i], 1, true) then
+            return false, "stage_a:" .. hardSubstrings[i]
+        end
+    end
+
+    local hardWords = { "wts", "selling", "lfw", "lfm", "lf1m", "lf2m", "lf3m", "lf4m", "guild", "pst" }
+    for i = 1, #hardWords do
+        if ContainsWordPhrase(low, hardWords[i]) then
+            return false, "stage_a:" .. hardWords[i]
+        end
+    end
+
+    -- Reject sentence-leading or profession-leading seller boasts ("can make ...", "300 tailor can make ...")
+    -- while preserving buyer questions ("who can make", "can anyone make", "LF 300 tailor to make")
+    if str_find(low, "^can%s+craft%f[%W]") or str_find(low, "^can%s+make%f[%W]") or str_find(low, "^can%s+do%f[%W]")
+        or str_find(low, "^can%s+enchant%f[%W]") or str_find(low, "^can%s+pick%f[%W]") or str_find(low, "^can%s+open%f[%W]")
+        or str_find(low, "^can%s+xmute%f[%W]") or str_find(low, "^can%s+transmute%f[%W]")
+    then
+        return false, "stage_a:leading_can_craft"
+    end
+
+    local isAskingCrafter = (str_find(low, "%f[%a]lf%f[%A]") ~= nil)
+        or (str_find(low, "%f[%a]need%f[%A]") ~= nil)
+        or (str_find(low, "looking for", 1, true) ~= nil)
+        or HasExplicitBuyerPrefix(low)
+
+    if (not isAskingCrafter) and str_find(low, "%d%d%d%s+[%a]+") then
+        if str_find(low, "300%s+ench") or str_find(low, "300%s+tail") or str_find(low, "300%s+bs%f[%W]")
+            or str_find(low, "300%s+blacksmith") or str_find(low, "300%s+alch") or str_find(low, "300%s+lw%f[%W]")
+            or str_find(low, "300%s+leather") or str_find(low, "300%s+eng") or str_find(low, "300%s+cook")
+            or str_find(low, "300%s+lock") or str_find(low, "300%s+rogue")
+        then
+            return false, "stage_a:300_prof_ad"
+        end
+    end
+
+    -- Reject seller "can make/craft/enchant/pick/open" when NOT preceded by buyer pronouns (who/anyone/someone/anybody)
+    if (not HasExplicitBuyerPrefix(low)) and (not isAskingCrafter) then
+        if str_find(low, "can%s+craft%f[%W]") or str_find(low, "can%s+make%f[%W]")
+            or str_find(low, "can%s+do%f[%W]") or str_find(low, "can%s+enchant%f[%W]")
+            or str_find(low, "can%s+pick%f[%W]") or str_find(low, "can%s+open%f[%W]")
+        then
+            return false, "stage_a:seller_can_craft"
+        end
+    end
+
+    -- Reject recipe-scroll buying/selling lines (e.g. "WTB Formula: Enchant Weapon - Crusader 200g")
+    if str_find(low, "formula:", 1, true) or str_find(low, "pattern:", 1, true)
+        or str_find(low, "plans:", 1, true) or str_find(low, "schematic:", 1, true)
+        or str_find(low, "recipe:", 1, true)
+    then
+        if not (str_find(low, "to make", 1, true) or str_find(low, "to craft", 1, true)
+            or str_find(low, "to enchant", 1, true) or HasExplicitBuyerPrefix(low))
+        then
+            return false, "stage_a:recipe_scroll_trade"
+        end
+    end
+
+    -- Reject bare "[Item] 18g" / "[Item] 5g" seller price lists without explicit buyer intent
+    if str_find(bracketLow, "%]%s*%d+%s*[gs]%f[%W]") or str_find(bracketLow, "%]%s*%-%s*%d+%s*[gs]%f[%W]") then
+        if not (str_find(low, "will tip", 1, true) or str_find(low, "tipping", 1, true)
+            or str_find(low, "have mats", 1, true) or str_find(low, "my mats", 1, true)
+            or HasExplicitBuyerPrefix(low))
+        then
+            return false, "stage_a:bare_price_list"
+        end
+    end
+
+    -- ========================================================================
+    -- STAGE B: MUST-MATCH STRICT BUYER INTENT
+    -- ========================================================================
+    local buyerIntent = false
+    if HasExplicitBuyerPrefix(low) then
+        buyerIntent = true
+    end
+
+    local crafterRoles = {
+        "enchanter", "tailor", "blacksmith", "alchemist", "leatherworker", "engineer",
+        "cook", "chef", "lockpicker", "rogue", "crafter", "bs", "lw", "alch", "ench", "eng",
+    }
+    if not buyerIntent then
+        local hasAskVerb = ContainsWordPhrase(low, "lf") or ContainsWordPhrase(low, "need")
+            or str_find(low, "looking for", 1, true) ~= nil
+            or str_find(low, "any ", 1, true) ~= nil
+            or str_find(low, "is there ", 1, true) ~= nil
+        if hasAskVerb then
+            for i = 1, #crafterRoles do
+                if ContainsWordPhrase(low, crafterRoles[i]) then
+                    buyerIntent = true
+                    break
+                end
+            end
+        end
+    end
+
+    if not buyerIntent then
+        local hasBuyerLead = ContainsWordPhrase(low, "lf") or ContainsWordPhrase(low, "need")
+            or str_find(low, "looking for", 1, true) ~= nil
+            or ContainsWordPhrase(low, "wtb")
+        if hasBuyerLead then
+            local hasServiceCue = ContainsWordPhrase(low, "craft") or ContainsWordPhrase(low, "crafted")
+                or ContainsWordPhrase(low, "enchant") or ContainsWordPhrase(low, "enchanted")
+                or ContainsWordPhrase(low, "transmute") or ContainsWordPhrase(low, "xmute")
+                or ContainsWordPhrase(low, "lockpick") or ContainsWordPhrase(low, "unlock")
+                or ContainsWordPhrase(low, "open") or ContainsWordPhrase(low, "pick")
+            local hasMatsOrTip = str_find(low, "have mats", 1, true) ~= nil
+                or str_find(low, "got mats", 1, true) ~= nil
+                or str_find(low, "my mats", 1, true) ~= nil
+                or str_find(low, "w/ mats", 1, true) ~= nil
+                or str_find(low, "with mats", 1, true) ~= nil
+                or str_find(low, "will tip", 1, true) ~= nil
+                or ContainsWordPhrase(low, "tipping")
+                or ContainsWordPhrase(low, "tip")
+            -- Bare "WTB [BoE Item]" with neither service cue nor mats/tip cue is REJECTED!
+            if ContainsWordPhrase(low, "wtb") then
+                if hasServiceCue or hasMatsOrTip then
+                    buyerIntent = true
+                end
+            else
+                if hasServiceCue or hasMatsOrTip then
+                    buyerIntent = true
+                end
+            end
+        end
+    end
+
+    if not buyerIntent then
+        return false, "stage_b:no_buyer_intent"
+    end
+
+    -- ========================================================================
+    -- STAGE C: MUST MATCH A RECIPE / ENCHANT / TRANSMUTE / LOCKBOX HOST HAS
+    -- ========================================================================
+    local books = hostBooks
+    if type(books) ~= "table" then books = self:GetMyBooks(false) end
+    local myLP = math_floor(tonumber(lpSkill) or 0)
+    local cdMask = math_floor(tonumber(readyCdMask) or 0)
+
+    local candidates = {}
+    for profKey, items in pairs(books) do
+        if profKey ~= "_migrated" and type(items) == "table" then
+            for i = 1, #items do
+                local it = items[i]
+                local rName = it.n or it.name or ""
+                local norm = Data and Data:NormalizeRecipeKey(rName) or str_lower(rName)
+                if norm ~= "" then
+                    tbl_insert(candidates, {
+                        profKey = profKey,
+                        name = rName,
+                        norm = norm,
+                        id = tonumber(it.id),
+                        sp = tonumber(it.sp),
+                        lnk = it.lnk,
+                        isLockbox = false,
+                    })
+                end
+            end
+        end
+    end
+
+    -- Check lockbox capability (reject if buyer asks for a lockbox above host's lockpick skill!)
+    local requestedBoxSkill, requestedBoxName = Data and Data:MatchLockboxByName(low)
+    if requestedBoxSkill then
+        if myLP >= requestedBoxSkill then
+            return true, {
+                profKey = "LOCKPICKING",
+                name = requestedBoxName,
+                lnk = (links[1] and links[1].raw) or nil,
+                isLockbox = true,
+            }
+        else
+            return false, "stage_c:lockpick_skill_too_low"
+        end
+    end
+
+    local matched = nil
+
+    -- 1. Hyperlink match first (exact ID / spellID / normalized link label)
+    for lIdx = 1, #links do
+        local lk = links[lIdx]
+        local lkNorm = Data and Data:NormalizeRecipeKey(lk.name) or str_lower(lk.name or "")
+        for cIdx = 1, #candidates do
+            local c = candidates[cIdx]
+            if (lk.kind == "item" and c.id and lk.id == c.id)
+                or ((lk.kind == "enchant" or lk.kind == "spell") and c.sp and lk.id == c.sp)
+                or (lkNorm ~= "" and c.norm == lkNorm)
+            then
+                matched = c
+                break
+            end
+        end
+        if matched then break end
+    end
+
+    -- 2. Longest word-boundary recipe name match
+    if not matched then
+        tbl_sort(candidates, function(a, b) return #a.norm > #b.norm end)
+        for i = 1, #candidates do
+            local c = candidates[i]
+            if #c.norm >= 4 and ContainsWordPhrase(low, c.norm) then
+                matched = c
+                break
+            end
+        end
+    end
+
+    -- 3. Verified short aliases ONLY for recipes the host actually owns
+    if not matched then
+        local normLow = Data and Data:NormalizeRecipeKey(low) or low
+        for i = 1, #candidates do
+            local c = candidates[i]
+            if c.profKey == "ENCHANTING" then
+                local noPrefix = str_gsub(c.norm, "^enchant%s+", "")
+                if #noPrefix >= 6 and ContainsWordPhrase(normLow, noPrefix) then
+                    matched = c
+                    break
+                end
+                local suffix = str_match(c.norm, "%-%s*(.+)$")
+                if suffix and #suffix >= 6 and ContainsWordPhrase(normLow, suffix) then
+                    local enchObj = Data and Data:LookupEnchant(c.name, c.sp)
+                    if (not enchObj) or MessageHasSlotCue(normLow, enchObj.slot) or suffix == "crusader" or suffix == "spellblasting" or suffix == "lifestealing" or suffix == "fiery weapon" then
+                        matched = c
+                        break
+                    end
+                end
+            else
+                local cdObj = Data and Data:LookupCooldown(c.name, c.sp)
+                if cdObj then
+                    if cdObj.key == "arcanite" and str_find(normLow, "arcanite", 1, true)
+                        and (str_find(normLow, "transmute", 1, true) or str_find(normLow, "xmute", 1, true) or ContainsWordPhrase(normLow, "alchemist") or ContainsWordPhrase(normLow, "alch"))
+                    then
+                        matched = c
+                        break
+                    elseif cdObj.key == "legionite" and str_find(normLow, "legionite", 1, true)
+                        and (str_find(normLow, "transmute", 1, true) or str_find(normLow, "xmute", 1, true) or ContainsWordPhrase(normLow, "alchemist") or ContainsWordPhrase(normLow, "alch"))
+                    then
+                        matched = c
+                        break
+                    elseif cdObj.key == "mooncloth" and ContainsWordPhrase(normLow, "mooncloth")
+                        and (ContainsWordPhrase(normLow, "cd") or ContainsWordPhrase(normLow, "cooldown") or ContainsWordPhrase(normLow, "tailor") or ContainsWordPhrase(normLow, "craft") or ContainsWordPhrase(normLow, "make"))
+                    then
+                        matched = c
+                        break
+                    elseif cdObj.key == "salt" and (str_find(normLow, "salt shaker", 1, true) or str_find(normLow, "deeprock salt", 1, true)) then
+                        matched = c
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    if not matched then
+        return false, "stage_c:no_host_recipe_match"
+    end
+
+    -- 4. Cooldown readiness gate (if matched recipe is a cooldown, it MUST be ready!)
+    local cd = Data and Data:LookupCooldown(matched.name, matched.sp)
+    if cd then
+        local ready = (math_floor(cdMask / cd.bit) % 2 == 1)
+        if not ready then
+            return false, "stage_c:cd_not_ready"
+        end
+    end
+
+    return true, matched
+end
+
+local CLASS_DISPLAY_NAMES = {
+    MAGE = "Mage", WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter",
+    ROGUE = "Rogue", PRIEST = "Priest", SHAMAN = "Shaman", WARLOCK = "Warlock", DRUID = "Druid",
+}
+
+function FB:BuildChatLeadWhisper(matchedRec, classFile, locationName, feeMode, feeCopper, matsMode)
+    local cls = CLASS_DISPLAY_NAMES[classFile or self:GetPlayerClassFile()] or "Crafter"
+    local loc = tostring(locationName or "City")
+    local linkTxt = self:ResolveRecipeLink(matchedRec)
+    local costTxt = (str_upper(tostring(feeMode or "TIPS")) == "FLAT" and (tonumber(feeCopper) or 0) > 0)
+        and self:FormatCopperPlain(feeCopper)
+        or "Free / Tips Welcome"
+    local matsTxt = (str_upper(tostring(matsMode or "YOUR_MATS")) == "MY_MATS")
+        and "with the host's mats"
+        or "with your mats"
+    local msg = str_format(
+        "ForeverBarker has found a %s in %s that can do %s! Cost: %s (%s).",
+        cls, loc, linkTxt, costTxt, matsTxt
+    )
+    if #msg > self.MAX_WIRE_BYTES then
+        local plainLink = "[" .. tostring(matchedRec.name or "Craft") .. "]"
+        msg = str_format(
+            "ForeverBarker has found a %s in %s that can do %s! Cost: %s (%s).",
+            cls, loc, plainLink, costTxt, matsTxt
+        )
+        if #msg > self.MAX_WIRE_BYTES then
+            msg = str_sub(msg, 1, self.MAX_WIRE_BYTES)
+        end
+    end
+    return msg
+end
+
+local function GenerateNonce()
+    return str_format("%x%x", time() % 1000000, math_random(1000, 9999))
+end
+
+local function CanMonitorChatLeadsNow()
+    if not FB.barkingActive then return false end
+    local s = FB:GetSettings()
+    if s.monitorChatLeads == false then return false end
+    if not FB:IsInCityOrRested() then return false end
+    if InCombatLockdown and InCombatLockdown() then return false end
+    if IsInInstance and IsInInstance() then return false end
+    if IsInRaid and IsInRaid() then return false end
+    if IsInGroup and IsInGroup() then
+        if UnitIsGroupLeader and not UnitIsGroupLeader("player") then return false end
+        local n = (GetNumGroupMembers and GetNumGroupMembers()) or 1
+        if n >= 5 then return false end
+    end
+    return true
+end
+
+function FB:HandleChannelLead(rawText, rawSender, rawChannelName, rawChannelBaseName)
+    if not CanMonitorChatLeadsNow() then return false end
+    local text = SafeUnwrapString(rawText)
+    local sender = SafeUnwrapString(rawSender)
+    local chName = SafeUnwrapString(rawChannelName) or ""
+    local chBase = SafeUnwrapString(rawChannelBaseName) or ""
+    if not text or text == "" or not sender or sender == "" then return false end
+
+    local chanLow = str_lower(chName .. " " .. chBase)
+    if str_find(chanLow, "foreverbarker", 1, true)
+        or str_find(chanLow, "snuggies", 1, true)
+        or str_find(chanLow, "foreverport", 1, true)
+        or str_find(chanLow, "defense", 1, true)
+        or str_find(chanLow, "lookingforgroup", 1, true)
+        or ContainsWordPhrase(chanLow, "lfg")
+    then
+        return false
+    end
+    if (not str_find(chanLow, "trade", 1, true)) and (not str_find(chanLow, "general", 1, true)) then
+        return false
+    end
+
+    local buyerWire = self:NormalizeName(sender)
+    local buyerKey = str_lower(buyerWire)
+    if buyerKey == "" or self:IsSelfName(buyerWire) then return false end
+    if UnitInParty then
+        local okP, inP = pcall(UnitInParty, buyerWire)
+        if okP and inP then return false end
+    end
+    if self:IsPrivatelyIgnored(buyerWire) then return false end
+
+    local now = GetTime()
+    if (now - (self.leadLastTriggerAt or 0)) < self.LEAD_GLOBAL_CD_SECS then return false end
+    if self.leadBuyerCooldowns[buyerKey] and (now - self.leadBuyerCooldowns[buyerKey]) < self.LEAD_BUYER_CD_SECS then
+        return false
+    end
+    if self.leadClaims[buyerKey] and (now - self.leadClaims[buyerKey]) < self.LEAD_CLAIM_SECS then
+        return false
+    end
+
+    local books = self:GetMyBooks(false)
+    local lpSkill = self:GetLockpickingSkill()
+    local readyCdMask = self:GetReadyCooldownsMask()
+    local okMatch, matched = self:ClassifyChatLead(text, books, lpSkill, readyCdMask)
+    if not okMatch or type(matched) ~= "table" then return false end
+
+    -- Multi-host jittered claim (0.25-0.90s) prevents two ForeverBarker hosts from double-inviting the same buyer
+    local jitter = 0.25 + (math_random() * 0.65)
+    local function ExecuteLeadClaim()
+        if not CanMonitorChatLeadsNow() then return end
+        local tNow = GetTime()
+        if (tNow - (FB.leadLastTriggerAt or 0)) < FB.LEAD_GLOBAL_CD_SECS then return end
+        if FB.leadClaims[buyerKey] and (tNow - FB.leadClaims[buyerKey]) < FB.LEAD_CLAIM_SECS then return end
+        if FB.leadBuyerCooldowns[buyerKey] and (tNow - FB.leadBuyerCooldowns[buyerKey]) < FB.LEAD_BUYER_CD_SECS then return end
+
+        FB.leadClaims[buyerKey] = tNow
+        FB.leadBuyerCooldowns[buyerKey] = tNow
+        FB.leadLastTriggerAt = tNow
+        FB:BroadcastToNetwork("CL|" .. buyerKey)
+
+        local s = FB:GetSettings()
+        local _, _, _, city = FB:GetPlayerLocation()
+        local whisperText = FB:BuildChatLeadWhisper(matched, FB:GetPlayerClassFile(), city, s.feeMode, s.feeCopper, s.matsMode)
+
+        local invOk = false
+        if C_PartyInfo and C_PartyInfo.InviteUnit then
+            invOk = pcall(C_PartyInfo.InviteUnit, buyerWire)
+        elseif InviteUnit then
+            invOk = pcall(InviteUnit, buyerWire)
+        end
+
+        local msgOk = false
+        if SendChatMessage then
+            msgOk = pcall(SendChatMessage, whisperText, "WHISPER", nil, buyerWire)
+        end
+
+        local nonce = GenerateNonce()
+        local ord = {
+            nonce = nonce,
+            isCrafterSide = true,
+            crafterName = FB:GetPlayerName(),
+            crafterClass = FB:GetPlayerClassFile(),
+            customerName = buyerWire,
+            customerClass = "WARRIOR",
+            profKey = matched.profKey or "ENCHANTING",
+            city = city or "City",
+            recipeName = matched.name or "Craft Service",
+            feeMode = s.feeMode or "TIPS",
+            feeCopper = math_floor(tonumber(s.feeCopper) or 0),
+            startedAt = tNow,
+            tradeGoldCopper = 0,
+            tradeRecordedCopper = 0,
+            tradeVerified = false,
+            completed = false,
+            ratedByMe = false,
+            ratedByPeer = false,
+        }
+        if not FB.activeOrder or FB.activeOrder.completed then
+            FB.activeOrder = ord
+        end
+        FB:RecordRecentInteraction(buyerWire, city, ord.profKey, true, ord, "WARRIOR")
+
+        if invOk and msgOk then
+            FB:Print(str_format("Chat Lead matched! Invited & whispered |cfff5a623%s|r for |cff00aeff[%s]|r.", buyerWire, tostring(matched.name)))
+        else
+            FB:NotifyUI("CHAT_LEAD_FALLBACK", {
+                buyer = buyerWire,
+                recipeName = matched.name,
+                profKey = matched.profKey,
+                whisper = whisperText,
+            })
+        end
+    end
+
+    if C_Timer and C_Timer.After then
+        C_Timer.After(jitter, ExecuteLeadClaim)
+    else
+        ExecuteLeadClaim()
+    end
+    return true
 end
 
 -- ============================================================================
 -- Buyer Request Craft + 6-Gate Auto-Accept + Passive Trade Verify + 1-5★ Rating
 -- ============================================================================
-
-local function GenerateNonce()
-    return str_format("%x%x", time() % 1000000, math_random(1000, 9999))
-end
 
 local function StoreCompletedOrder(nonce, order)
     if type(nonce) ~= "string" or nonce == "" then return end
@@ -1733,11 +2913,13 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
                 local p1 = str_find(itemStr, "~", 1, true)
                 local p2 = p1 and str_find(itemStr, "~", p1 + 1, true)
                 if p1 and p2 then
-                    tbl_insert(book.recipes, {
+                    local rec = {
                         profKey = str_sub(itemStr, 1, p1 - 1),
                         name = str_sub(itemStr, p1 + 1, p2 - 1),
                         mats = str_sub(itemStr, p2 + 1),
-                    })
+                    }
+                    self:EnrichRecipeRecord(rec)
+                    tbl_insert(book.recipes, rec)
                 end
                 if not sep then break end
                 pos = sep + 1
@@ -1746,6 +2928,36 @@ function FB:HandleAddonMessage(prefix, message, channel, sender)
         if idx >= total then
             book.loading = false
             self:NotifyUI("BOOK_RECEIVED", senderShort)
+        end
+    elseif op == "BOOKMETA" then
+        if channel ~= "WHISPER" then return end
+        local key = str_lower(senderShort)
+        local book = self.remoteBooks[key]
+        local body = parts[3] or ""
+        if book and type(book.recipes) == "table" and body ~= "" then
+            local pos = 1
+            local blen = #body
+            while pos <= blen do
+                local sep = str_find(body, ";", pos, true)
+                local tok = sep and str_sub(body, pos, sep - 1) or str_sub(body, pos, blen)
+                local idxStr, idStr, spStr = str_match(tok, "^(%d+):(%d+):(%d+)$")
+                local rIdx = tonumber(idxStr)
+                if rIdx and book.recipes[rIdx] then
+                    local oid = tonumber(idStr) or 0
+                    local sid = tonumber(spStr) or 0
+                    if oid > 0 then book.recipes[rIdx].id = oid end
+                    if sid > 0 then book.recipes[rIdx].sp = sid end
+                    self:EnrichRecipeRecord(book.recipes[rIdx])
+                end
+                if not sep then break end
+                pos = sep + 1
+            end
+            self:NotifyUI("BOOK_RECEIVED", senderShort)
+        end
+    elseif op == "CL" then
+        local buyerKey = str_lower(tostring(parts[2] or ""))
+        if buyerKey ~= "" and not self:IsSelfName(senderShort) then
+            self.leadClaims[buyerKey] = GetTime()
         end
     elseif op == "Q" then
         if channel ~= "WHISPER" then return end
@@ -2194,6 +3406,7 @@ SafeRegisterEvent(evtFrame, "TRADE_SKILL_LIST_UPDATE")
 SafeRegisterEvent(evtFrame, "NEW_RECIPE_LEARNED")
 SafeRegisterEvent(evtFrame, "CRAFT_SHOW") -- Removed on Interface 16001 (12.0 engine); pcall-shielded!
 SafeRegisterEvent(evtFrame, "CHAT_MSG_ADDON")
+SafeRegisterEvent(evtFrame, "CHAT_MSG_CHANNEL")
 SafeRegisterEvent(evtFrame, "PARTY_INVITE_REQUEST")
 SafeRegisterEvent(evtFrame, "TRADE_SHOW")
 SafeRegisterEvent(evtFrame, "TRADE_MONEY_CHANGED")
@@ -2206,7 +3419,7 @@ SafeRegisterEvent(evtFrame, "PLAYER_REGEN_DISABLED")
 SafeRegisterEvent(evtFrame, "PLAYER_DEAD")
 SafeRegisterEvent(evtFrame, "PLAYER_LOGOUT")
 
-evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
+evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
     if event == "PLAYER_LOGIN" then
         FB:GetDB()
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
@@ -2241,6 +3454,8 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         end
     elseif event == "CHAT_MSG_ADDON" then
         FB:HandleAddonMessage(arg1, arg2, arg3, arg4)
+    elseif event == "CHAT_MSG_CHANNEL" then
+        FB:HandleChannelLead(arg1, arg2, arg4, arg9)
     elseif event == "PARTY_INVITE_REQUEST" then
         FB:HandlePartyInviteRequest(arg1)
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
