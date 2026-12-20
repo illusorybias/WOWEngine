@@ -38,7 +38,7 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.2.0.01"
+FB.VERSION = "1.2.0.02"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
@@ -367,6 +367,7 @@ function FB:GetDB()
     root.minimapAngle = s.minimapAngle
 
     EnsureTable(root, "privateIgnore")
+    EnsureTable(root, "charBooks")
     EnsureTable(root, "myBooks")
 
     local p = EnsureTable(root, "personal")
@@ -585,13 +586,103 @@ end
 -- Zero loot lag: triggers strictly on explicit profession window open!
 -- ============================================================================
 
+-- ERR-094: Strict per-character UnitGUID("player") book isolation (zero cross-alt leakage across same-name alts!)
+function FB:GetCharBookKey()
+    if type(UnitGUID) == "function" then
+        local ok, guid = pcall(UnitGUID, "player")
+        if ok and type(guid) == "string" and guid ~= "" then
+            return guid
+        end
+    end
+    local name = self:GetPlayerName() or "Player"
+    local realm = (type(GetRealmName) == "function" and select(2, pcall(GetRealmName))) or "Forever"
+    return str_lower(tostring(name) .. "@" .. tostring(realm))
+end
+
+function FB:GetPlayerLearnedProfSet()
+    local learned = {}
+    local foundAny = false
+    if GetNumSkillLines and GetSkillLineInfo then
+        local okN, num = pcall(GetNumSkillLines)
+        num = (okN and tonumber(num)) or 0
+        for i = 1, num do
+            local okI, name, isHeader = pcall(GetSkillLineInfo, i)
+            if okI and (not isHeader) and type(name) == "string" and name ~= "" then
+                local pk = Data and Data:ResolveProfessionKey(name)
+                if pk then
+                    learned[pk] = true
+                    foundAny = true
+                end
+            end
+        end
+    end
+    if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
+        local okP, p1, p2, _, _, p5 = pcall(GetProfessions)
+        if okP then
+            local indices = { p1, p2, p5 }
+            for i = 1, #indices do
+                local idx = indices[i]
+                if idx then
+                    local okI, name = pcall(GetProfessionInfo, idx)
+                    if okI and type(name) == "string" and name ~= "" then
+                        local pk = Data and Data:ResolveProfessionKey(name)
+                        if pk then
+                            learned[pk] = true
+                            foundAny = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return learned, foundAny
+end
+
+function FB:GetMyBooks(forWrite)
+    local root = self:GetDB()
+    local charBooks = EnsureTable(root, "charBooks")
+    local cKey = self:GetCharBookKey()
+    local mine = EnsureTable(charBooks, cKey)
+
+    -- One-time safe migration from legacy flat account-wide myBooks ONLY for professions actually learned on THIS character
+    if not mine._migrated and type(root.myBooks) == "table" then
+        local learned, hasLearned = self:GetPlayerLearnedProfSet()
+        if hasLearned then
+            for profKey, items in pairs(root.myBooks) do
+                if learned[profKey] and type(items) == "table" and #items > 0 and type(mine[profKey]) ~= "table" then
+                    mine[profKey] = items
+                end
+            end
+            mine._migrated = true
+        end
+    end
+
+    if forWrite then
+        return mine
+    end
+
+    -- Filter out any stale profession not currently learned by THIS character (e.g. dropped prof)
+    local learned, hasLearned = self:GetPlayerLearnedProfSet()
+    local out = {}
+    for profKey, items in pairs(mine) do
+        if profKey ~= "_migrated" and type(items) == "table" and #items > 0 then
+            if (not hasLearned) or learned[profKey] then
+                out[profKey] = items
+            end
+        end
+    end
+    return out
+end
+
+-- Interface 16001 (12.0 engine) + Classic Auto Profession & Enchant Book Scanner
+-- Zero loot lag: triggers strictly on explicit profession window open / update!
 function FB:ScanTradeSkillBook()
     local profName, profKey
     local list = {}
 
     if GetTradeSkillLine and GetNumTradeSkills and GetTradeSkillInfo then
         local okL, pName = pcall(GetTradeSkillLine)
-        if okL and type(pName) == "string" and pName ~= "" then
+        if okL and type(pName) == "string" and pName ~= "" and str_lower(pName) ~= "unknown" then
             profName = pName
             profKey = Data and Data:ResolveProfessionKey(profName)
         end
@@ -624,13 +715,23 @@ function FB:ScanTradeSkillBook()
         end
     end
 
-    -- Interface 16001 (12.0 engine) native C_TradeSkillUI fallback (covers all professions + Enchanting!)
+    -- Interface 16001 (12.0 engine) native C_TradeSkillUI scan (covers ALL professions + Enchanting!)
     if #list == 0 and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function" then
         if type(C_TradeSkillUI.GetBaseProfessionInfo) == "function" then
             local okP, baseInfo = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
-            if okP and type(baseInfo) == "table" and type(baseInfo.professionName) == "string" then
+            if okP and type(baseInfo) == "table" and type(baseInfo.professionName) == "string" and baseInfo.professionName ~= "" then
                 profName = baseInfo.professionName
                 profKey = Data and Data:ResolveProfessionKey(profName)
+            end
+        end
+        if not profKey and type(C_TradeSkillUI.GetChildProfessionInfo) == "function" then
+            local okC, childInfo = pcall(C_TradeSkillUI.GetChildProfessionInfo)
+            if okC and type(childInfo) == "table" then
+                local cand = childInfo.parentProfessionName or childInfo.professionName
+                if type(cand) == "string" and cand ~= "" then
+                    profName = cand
+                    profKey = Data and Data:ResolveProfessionKey(profName)
+                end
             end
         end
         if profKey then
@@ -676,10 +777,12 @@ function FB:ScanTradeSkillBook()
     end
 
     if not profKey or #list == 0 then return 0 end
-    self:GetDB().myBooks[profKey] = list
+    local myBooks = self:GetMyBooks(true)
+    myBooks[profKey] = list
+    myBooks._migrated = true
     self:NotifyUI("BOOKS_UPDATED", profKey)
     if self.barkingActive then self:SendBarkerBeacon() end
-    return #list
+    return #list, profName or profKey
 end
 
 function FB:ScanCraftBook()
@@ -710,10 +813,12 @@ function FB:ScanCraftBook()
             end
         end
     end
-    self:GetDB().myBooks[profKey] = list
+    local myBooks = self:GetMyBooks(true)
+    myBooks[profKey] = list
+    myBooks._migrated = true
     self:NotifyUI("BOOKS_UPDATED", profKey)
     if self.barkingActive then self:SendBarkerBeacon() end
-    return #list
+    return #list, profName or profKey
 end
 
 -- ============================================================================
@@ -867,7 +972,7 @@ function FB:UpdateLockpickerEntry(name, classFile, boxesPicked, lpSkill)
 end
 
 function FB:GetMyProfMaskAndBookCount()
-    local books = self:GetDB().myBooks
+    local books = self:GetMyBooks(false)
     local mask = 0
     local total = 0
     if Data and Data.PROFESSIONS then
@@ -1216,9 +1321,9 @@ function FB:RequestSellerBook(sellerName, searchQuery)
     if target == "" then return false end
     local key = str_lower(target)
     if key == str_lower(self:GetPlayerName()) then
-        -- Local instant book copy
+        -- Local instant book copy (strictly per-GUID active character!)
         local flat = {}
-        for profKey, items in pairs(self:GetDB().myBooks) do
+        for profKey, items in pairs(self:GetMyBooks(false)) do
             if type(items) == "table" then
                 for i = 1, #items do
                     tbl_insert(flat, { profKey = profKey, name = items[i].n, mats = items[i].m or "" })
@@ -1240,7 +1345,7 @@ end
 
 local function SendBookChunksToBuyer(buyerName, query)
     local qLow = str_lower(tostring(query or ""))
-    local books = FB:GetDB().myBooks
+    local books = FB:GetMyBooks(false)
     local matches = {}
     for profKey, items in pairs(books) do
         if type(items) == "table" then
@@ -2084,6 +2189,9 @@ SafeRegisterEvent(evtFrame, "PLAYER_LOGIN")
 SafeRegisterEvent(evtFrame, "PLAYER_ENTERING_WORLD")
 SafeRegisterEvent(evtFrame, "ZONE_CHANGED_NEW_AREA")
 SafeRegisterEvent(evtFrame, "TRADE_SKILL_SHOW")
+SafeRegisterEvent(evtFrame, "TRADE_SKILL_DATA_SOURCE_CHANGED")
+SafeRegisterEvent(evtFrame, "TRADE_SKILL_LIST_UPDATE")
+SafeRegisterEvent(evtFrame, "NEW_RECIPE_LEARNED")
 SafeRegisterEvent(evtFrame, "CRAFT_SHOW") -- Removed on Interface 16001 (12.0 engine); pcall-shielded!
 SafeRegisterEvent(evtFrame, "CHAT_MSG_ADDON")
 SafeRegisterEvent(evtFrame, "PARTY_INVITE_REQUEST")
@@ -2107,17 +2215,29 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         if C_Timer and C_Timer.After then
             C_Timer.After(4.0, function() FB:EnsureHiddenChannel() end)
         end
-    elseif event == "TRADE_SKILL_SHOW" then
+    elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" or event == "NEW_RECIPE_LEARNED" then
         local now = GetTime()
-        if (now - FB._lastScanAt) >= 0.5 then
-            FB._lastScanAt = now
-            pcall(FB.ScanTradeSkillBook, FB)
+        if (now - FB._lastScanAt) >= 0.4 then
+            local okS, cnt = pcall(FB.ScanTradeSkillBook, FB)
+            if okS and tonumber(cnt) and tonumber(cnt) > 0 then
+                FB._lastScanAt = now
+            elseif (event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and C_Timer and C_Timer.After then
+                -- Interface 16001 async C_TradeSkillUI settle scan (populates 0.1-0.3s after window opens!)
+                C_Timer.After(0.30, function()
+                    local ok2, cnt2 = pcall(FB.ScanTradeSkillBook, FB)
+                    if ok2 and tonumber(cnt2) and tonumber(cnt2) > 0 then
+                        FB._lastScanAt = GetTime()
+                    end
+                end)
+            end
         end
     elseif event == "CRAFT_SHOW" then
         local now = GetTime()
-        if (now - FB._lastScanAt) >= 0.5 then
-            FB._lastScanAt = now
-            pcall(FB.ScanCraftBook, FB)
+        if (now - FB._lastScanAt) >= 0.4 then
+            local okC, cntC = pcall(FB.ScanCraftBook, FB)
+            if okC and tonumber(cntC) and tonumber(cntC) > 0 then
+                FB._lastScanAt = now
+            end
         end
     elseif event == "CHAT_MSG_ADDON" then
         FB:HandleAddonMessage(arg1, arg2, arg3, arg4)

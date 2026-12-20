@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.65.0.04 (2026-12-20 — Hotfix: Mirrored ForeverBarker v1.2.0.02 Per-GUID Book Isolation, 16001 Async Scan & Craft Book UI Polish — ERR-094)
+
+- **Fixed `ERR-094` — Mirrored `ForeverBarker v1.2.0.02` Byte-Identically (`Modules/WOWEngine_ForeverBarker/ForeverBarkerCore.lua`, `ForeverBarkerUI.lua` — `30/30` 7-Repo SHA-256 Parity = `MATCH=True`):**
+  - **Strict Per-Character `UnitGUID("player")` Book Isolation:** Keyed scanned profession books per character (`db.charBooks[guid]`) and filtered against the active character's live learned professions so same-name alts never leak another alt's recipes (e.g., Leatherworking leaking onto an Enchanter + Tailor alt).
+  - **Reliable `Interface 16001` Async Profession & Enchanting Scan:** Registered `TRADE_SKILL_DATA_SOURCE_CHANGED`, `TRADE_SKILL_LIST_UPDATE`, and `NEW_RECIPE_LEARNED`, prevented empty early ticks from throttling real scans, added `C_Timer.After(0.30)` async settle + `C_TradeSkillUI.GetChildProfessionInfo()` fallback, and added a 1-click **`Scan Open Book`** button + clear per-character empty-state tip.
+  - **Zero-Overlap Craft Book Drawer & Button Padding:** Fixed 2-line Mats colliding over recipe names (`SetWordWrap(false)` + `SetMaxLines(1)` + full wrapped hover tooltip on every row, taller `412px` drawer / `28px` rows) and widened **`View My Scanned Book`** (`168px`), **`Flat Craft Fee`** (`106px`), and **`Toggle Your/My Mats`** (`156px`).
+
 ## 1.65.0.03 (2026-12-20 — Hotfix: Pixel-Locked Minimap Waypoint & Pin Projection via C_Minimap.GetViewRadius & 3D World Coordinates — ERR-093)
 
 - **Fixed `ERR-093` (Minimap Waypoints & Pins Drifting / Misaligned Until Standing Directly on NPC — `MapPins.lua`):**

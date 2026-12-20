@@ -284,7 +284,7 @@ end
 function FB:EnsureBookDrawer()
     if self.bookDrawer then return self.bookDrawer end
     local f = CreateThemedFrame("Frame", "ForeverBarkerBookDrawer", UIParent)
-    f:SetSize(440, 390)
+    f:SetSize(446, 412)
     f:SetPoint("CENTER", UIParent, "CENTER", 220, 10)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -322,21 +322,41 @@ function FB:EnsureBookDrawer()
     f.rows = {}
     for i = 1, BOOK_ROWS do
         local r = CreateFrame("Frame", nil, f)
-        r:SetSize(412, 26)
-        r:SetPoint("TOPLEFT", 14, -68 - (i - 1) * 28)
+        r:SetSize(418, 28)
+        r:SetPoint("TOPLEFT", 14, -68 - (i - 1) * 30)
+        r:EnableMouse(true)
         local bg = r:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(r)
         bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.05 or 0.02)
 
         r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r.name:SetPoint("TOPLEFT", 4, -2)
-        r.name:SetWidth(330)
+        r.name:SetWidth(338)
         r.name:SetJustifyH("LEFT")
+        if r.name.SetWordWrap then r.name:SetWordWrap(false) end
+        if r.name.SetMaxLines then r.name:SetMaxLines(1) end
 
         r.mats = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        r.mats:SetPoint("BOTTOMLEFT", 4, 2)
-        r.mats:SetWidth(330)
+        r.mats:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
+        r.mats:SetWidth(338)
         r.mats:SetJustifyH("LEFT")
+        if r.mats.SetWordWrap then r.mats:SetWordWrap(false) end
+        if r.mats.SetMaxLines then r.mats:SetMaxLines(1) end
+
+        r:SetScript("OnEnter", function(selfRow)
+            if not (selfRow._recipe and GameTooltip) then return end
+            GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(tostring(selfRow._recipe.name or "Recipe"), 0, 0.68, 1)
+            if selfRow._recipe.profKey then
+                GameTooltip:AddLine("Profession: " .. tostring(selfRow._recipe.profKey), 0.96, 0.65, 0.14)
+            end
+            local mTxt = (selfRow._recipe.mats and selfRow._recipe.mats ~= "") and selfRow._recipe.mats or "Inspect in trade/whisper"
+            GameTooltip:AddLine("Mats: " .. tostring(mTxt), 0.85, 0.90, 0.96, true)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
 
         local req = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
         req:SetSize(64, 20)
@@ -357,6 +377,8 @@ function FB:EnsureBookDrawer()
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.status:SetPoint("CENTER", 0, 0)
+    f.status:SetWidth(390)
+    f.status:SetJustifyH("CENTER")
 
     f.nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.nextBtn:SetSize(56, 20)
@@ -437,7 +459,11 @@ function FB:RefreshBookDrawer()
         end
     end
     if total == 0 then
-        f.status:SetText("No recipes matched (crafter should open their Profession/Enchanting window once to scan!).")
+        if key == str_lower(self:GetPlayerName() or "") then
+            f.status:SetText("No recipes scanned on THIS character yet.\nOpen your Enchanting / Tailoring / Craft window (or click Scan Open Book) to scan!")
+        else
+            f.status:SetText("No recipes matched (crafter should open their Profession/Enchanting window once to scan!).")
+        end
         f.status:Show()
     else
         f.status:Hide()
@@ -1142,16 +1168,36 @@ function FB:EnsureMainFrame()
     c.barkBtn:SetScript("OnClick", function() FB:ToggleBarking(); FB:RefreshMainUI() end)
 
     local myBookBtn = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
-    myBookBtn:SetSize(140, 24)
-    myBookBtn:SetPoint("LEFT", c.barkBtn, "RIGHT", 12, 0)
+    myBookBtn:SetSize(168, 24)
+    myBookBtn:SetPoint("LEFT", c.barkBtn, "RIGHT", 10, 0)
     myBookBtn:SetText("View My Scanned Book")
     myBookBtn:SetScript("OnClick", function() FB:OpenBookDrawer(FB:GetPlayerName()) end)
+
+    local scanNowBtn = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
+    scanNowBtn:SetSize(124, 24)
+    scanNowBtn:SetPoint("LEFT", myBookBtn, "RIGHT", 8, 0)
+    scanNowBtn:SetText("Scan Open Book")
+    scanNowBtn:SetScript("OnClick", function()
+        local cnt, pName = FB:ScanTradeSkillBook()
+        if (tonumber(cnt) or 0) <= 0 then
+            cnt, pName = FB:ScanCraftBook()
+        end
+        if (tonumber(cnt) or 0) > 0 then
+            FB:Print(str_format("Scanned |cff4cff88%d|r %s recipe(s) for this character!", tonumber(cnt), tostring(pName or "profession")))
+            if FB.bookDrawer and FB.bookDrawer:IsShown() then
+                FB:OpenBookDrawer(FB:GetPlayerName())
+            end
+        else
+            FB:Print("|cfff5a623Open your Enchanting / Tailoring / Profession window first, then click Scan Open Book!|r")
+        end
+        FB:RefreshMainUI()
+    end)
 
     c.scanInfo = sellerPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     c.scanInfo:SetPoint("TOPLEFT", 14, -46)
 
     local btnTips = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
-    btnTips:SetSize(112, 22)
+    btnTips:SetSize(96, 22)
     btnTips:SetPoint("TOPLEFT", 12, -68)
     btnTips:SetText("Free / Tips")
     btnTips:SetScript("OnClick", function()
@@ -1162,7 +1208,7 @@ function FB:EnsureMainFrame()
     end)
 
     local btnFlat = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
-    btnFlat:SetSize(96, 22)
+    btnFlat:SetSize(106, 22)
     btnFlat:SetPoint("LEFT", btnTips, "RIGHT", 6, 0)
     btnFlat:SetText("Flat Craft Fee")
     btnFlat:SetScript("OnClick", function()
@@ -1174,7 +1220,7 @@ function FB:EnsureMainFrame()
     end)
 
     local btnMats = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
-    btnMats:SetSize(124, 22)
+    btnMats:SetSize(156, 22)
     btnMats:SetPoint("LEFT", btnFlat, "RIGHT", 6, 0)
     btnMats:SetText("Toggle Your/My Mats")
     btnMats:SetScript("OnClick", function()
