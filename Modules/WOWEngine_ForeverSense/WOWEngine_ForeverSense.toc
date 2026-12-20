@@ -2,7 +2,7 @@
 ## Title: |cff00aeffWOWEngine|r -- |cfff5a623ForeverSense Swapper|r
 ## Notes: Embedded universal exclusive spell-tracker swapper (Mining, Herbalism, Hunter, Undead, Paladin, Warlock, Dwarf & Druid Cat) with compact quick-toggle icon strip below pill for WOWEngine (WoW: Forever 16001). Activates ONLY with 2+ trackers (0.00 ms dormant otherwise). Auto-yields cleanly if standalone ForeverSense is installed.
 ## Author: IllusoryBias
-## Version: 1.65.0.02
+## Version: 1.65.0.03
 ## Dependencies: WOWEngine
 ## OptionalDeps: ForeverSense
 ## Group: WOWEngine

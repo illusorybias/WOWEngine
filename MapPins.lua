@@ -86,8 +86,9 @@ MP.ZONE_MAP_IDS = {
     ["shen'dralas"]               = { retail = nil,  classic = nil,  isCity = false },
 }
 
-local MINIMAP_RADIUS_OUTDOOR = { [0] = 300, [1] = 240, [2] = 180, [3] = 120, [4] = 80, [5] = 50 }
-local MINIMAP_RADIUS_INDOOR  = { [0] = 150, [1] = 120, [2] = 90,  [3] = 60,  [4] = 40, [5] = 25 }
+-- Exact Blizzard / HereBeDragons minimap RADIUS in yards (diameter / 2); used ONLY as fallback if C_Minimap.GetViewRadius() is unavailable
+local MINIMAP_RADIUS_OUTDOOR = { [0] = 233.333333, [1] = 200.0, [2] = 166.666667, [3] = 133.333333, [4] = 100.0, [5] = 66.666667 }
+local MINIMAP_RADIUS_INDOOR  = { [0] = 150.0,      [1] = 120.0, [2] = 90.0,       [3] = 60.0,       [4] = 40.0,  [5] = 25.0 }
 
 local resolvedMapIDCache = {}
 
@@ -538,7 +539,47 @@ local function EntryMatchesMap(entry, targetMapID, targetZoneName, strictMapID)
     return false
 end
 
--- Compute distance in yards between player (0..1 or 0..100) and target entry (normalized 0..1)
+-- Reusable 2D vector scratch for zero-GC C_Map.GetWorldPosFromMapPos queries (ERR-093)
+local worldPosScratchVec = (type(CreateVector2D) == "function") and CreateVector2D(0, 0) or nil
+
+local function GetWorldPosYardsFromMap(mapID, nx, ny)
+    if not (mapID and type(nx) == "number" and type(ny) == "number") then return nil, nil, nil end
+    if not (C_Map and type(C_Map.GetWorldPosFromMapPos) == "function" and type(CreateVector2D) == "function") then
+        return nil, nil, nil
+    end
+    if not worldPosScratchVec then
+        worldPosScratchVec = CreateVector2D(nx, ny)
+    else
+        worldPosScratchVec:SetXY(nx, ny)
+    end
+    local ok, instID, wPos = pcall(C_Map.GetWorldPosFromMapPos, mapID, worldPosScratchVec)
+    if ok and type(instID) == "number" and type(wPos) == "table" then
+        local northY, westX
+        if type(wPos.GetXY) == "function" then
+            northY, westX = wPos:GetXY()
+        else
+            northY, westX = wPos.x, wPos.y
+        end
+        if type(northY) == "number" and type(westX) == "number" then
+            return instID, northY, westX
+        end
+    end
+    return nil, nil, nil
+end
+
+local function GetPlayerWorldPosYards(mapID, pnx, pny)
+    if type(UnitPosition) == "function" then
+        local ok, pNorth, pWest, _, pInst = pcall(UnitPosition, "player")
+        if ok and type(pNorth) == "number" and type(pWest) == "number" and type(pInst) == "number" then
+            return pInst, pNorth, pWest
+        end
+    end
+    return GetWorldPosYardsFromMap(mapID, pnx, pny)
+end
+
+-- Compute exact distance & (dxEast, dyNorth) in yards between player and target entry (ERR-093)
+-- Uses exact 3D world-yard coordinates (UnitPosition + C_Map.GetWorldPosFromMapPos) so pins stay
+-- pixel-locked to terrain across every zoom level, city/zone boundary, and aspect ratio!
 function MP:ComputeDistanceYards(mapID, px, py, entry)
     if type(entry) ~= "table" then return nil, nil, nil end
     local pnx, pny = MP:NormalizeCoordPair(px, py)
@@ -546,6 +587,23 @@ function MP:ComputeDistanceYards(mapID, px, py, entry)
     if not pnx or not pny or not tnx or not tny then
         return nil, nil, nil
     end
+
+    local targetMapID = entry.mapID or mapID
+    if targetMapID then
+        local tInst, tNorth, tWest = GetWorldPosYardsFromMap(targetMapID, tnx, tny)
+        if tInst then
+            local pInst, pNorth, pWest = GetPlayerWorldPosYards(mapID, pnx, pny)
+            if pInst and pInst == tInst then
+                -- WoW world axes: worldX = North (+Y on minimap), worldY = West (-X on minimap)
+                local dxEast  = pWest  - tWest
+                local dyNorth = tNorth - pNorth
+                local distYards = math.sqrt((dxEast * dxEast) + (dyNorth * dyNorth))
+                return distYards, dxEast, dyNorth
+            end
+        end
+    end
+
+    -- Fallback: same-map world size projection
     local mapW, mapH = MP:GetMapWorldSizeYards(mapID or entry.mapID, entry.isCity)
     local dxYards = (tnx - pnx) * mapW
     local dyYards = (pny - tny) * mapH -- north is positive on minimap
@@ -3100,18 +3158,32 @@ end
 -- MINIMAP PIN OVERLAY (ROTATING & STATIC MINIMAP SAFE)
 -- ============================================================
 local function GetMinimapRadiusYards()
+    -- ERR-093: Prefer native Interface 16001 C_Minimap.GetViewRadius() for exact client pixel-to-yard scale!
+    if C_Minimap and type(C_Minimap.GetViewRadius) == "function" then
+        local okR, vr = pcall(C_Minimap.GetViewRadius)
+        if okR and type(vr) == "number" and vr > 1 then
+            return vr
+        end
+    end
     local zoom = 0
     if Minimap and type(Minimap.GetZoom) == "function" then
         local okZ, z = pcall(Minimap.GetZoom, Minimap)
         if okZ and type(z) == "number" then zoom = z end
     end
+    -- Detect minimap indoor zoom state reliably via minimapZoom CVar (avoids false IsIndoors() 2x jumps under archways/buildings!)
     local indoor = false
-    if type(IsIndoors) == "function" then
+    if type(GetCVar) == "function" then
+        local okMZ, mz = pcall(GetCVar, "minimapZoom")
+        local mzNum = okMZ and tonumber(mz) or nil
+        if mzNum ~= nil then
+            indoor = (mzNum ~= zoom)
+        end
+    elseif type(IsIndoors) == "function" then
         local okI, res = pcall(IsIndoors)
         if okI and res then indoor = true end
     end
     local tbl = indoor and MINIMAP_RADIUS_INDOOR or MINIMAP_RADIUS_OUTDOOR
-    return tbl[zoom] or 140
+    return tbl[zoom] or 133.333333
 end
 
 function MP:HideMinimapPins(kindFilter)
@@ -3144,14 +3216,23 @@ local function GetMinimapZoneEntries(mapID, zoneName)
     return filtered
 end
 
-function MP:RefreshMinimapWaypointPin(mapID, zoneName, pxNorm, pyNorm, mmRadiusPx, viewRadiusYards, rotate, sinF, cosF)
+function MP:RefreshMinimapWaypointPin(mapID, zoneName, pxNorm, pyNorm, mapHalfW, mapHalfH, viewRadiusYards, rotate, sinF, cosF)
     if MP.minimapWaypointPin then MP.minimapWaypointPin:Hide() end
     local wp = MP.activeWaypoint
     if type(wp) ~= "table" or not Minimap or not (Minimap.IsShown and Minimap:IsShown()) then return end
     if not mapID or type(pxNorm) ~= "number" or type(pyNorm) ~= "number" then return end
+
     local sameMap = (wp.mapID and mapID == wp.mapID)
         or (zoneName and wp.zone and CanonicalZoneName(zoneName) ~= "" and CanonicalZoneName(zoneName) == CanonicalZoneName(wp.zone))
-    if not sameMap then return end
+    if not sameMap then
+        -- ERR-093: Also allow seamless cross-map projection when player & waypoint share the same continent instanceID (e.g. Durotar <-> Orgrimmar)!
+        local tnx, tny = MP:NormalizeCoordPair(wp.nx or wp.x, wp.ny or wp.y)
+        local tInst = (wp.mapID and tnx and tny) and select(1, GetWorldPosYardsFromMap(wp.mapID, tnx, tny)) or nil
+        local pInst = tInst and select(1, GetPlayerWorldPosYards(mapID, pxNorm, pyNorm)) or nil
+        if not (tInst and pInst and tInst == pInst) then
+            return
+        end
+    end
 
     local distYards, dxYards, dyYards = MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, wp)
     if not distYards or not dxYards or not dyYards then return end
@@ -3160,17 +3241,19 @@ function MP:RefreshMinimapWaypointPin(mapID, zoneName, pxNorm, pyNorm, mmRadiusP
         rx = (dxYards * cosF) + (dyYards * sinF)
         ry = -(dxYards * sinF) + (dyYards * cosF)
     end
-    local scalePxPerYd = mmRadiusPx / viewRadiusYards
-    local offX = rx * scalePxPerYd
-    local offY = ry * scalePxPerYd
-    local distPx = math.sqrt((offX * offX) + (offY * offY))
-    local maxPx = mmRadiusPx - 2
-    if distPx > maxPx and distPx > 0.01 then
-        -- Clamp active waypoint cleanly onto the minimap rim so the player always sees its direction!
-        local factor = maxPx / distPx
-        offX = offX * factor
-        offY = offY * factor
+    -- ERR-093: True unshrunk normalized minimap projection (matches Blizzard & HereBeDragons 1:1!)
+    local diffX = rx / viewRadiusYards
+    local diffY = ry / viewRadiusYards
+    local rimLimit = 0.90
+    local normDist = math.sqrt((diffX * diffX) + (diffY * diffY))
+    if normDist > rimLimit and normDist > 0.0001 then
+        -- Clamp active waypoint cleanly onto the minimap rim without distorting interior positions!
+        local factor = rimLimit / normDist
+        diffX = diffX * factor
+        diffY = diffY * factor
     end
+    local offX = diffX * mapHalfW
+    local offY = diffY * mapHalfH
     local btn = MP.minimapWaypointPin
     if not btn then
         btn = CreateActiveWaypointButton(Minimap, 16)
@@ -3211,14 +3294,20 @@ function MP:RefreshMinimapPins(force)
 
     local mmW = (type(Minimap.GetWidth) == "function" and Minimap:GetWidth()) or 140
     local mmH = (type(Minimap.GetHeight) == "function" and Minimap:GetHeight()) or 140
-    local mmRadiusPx = (math.min(mmW, mmH) * 0.5) - 6
-    if mmRadiusPx < 20 then mmRadiusPx = 60 end
+    -- ERR-093: Exact unshrunk half-dimensions (NO -6px shrinkage on projection scale!)
+    local mapHalfW = mmW * 0.5
+    local mapHalfH = mmH * 0.5
+    if mapHalfW < 20 then mapHalfW = 70 end
+    if mapHalfH < 20 then mapHalfH = 70 end
     local viewRadiusYards = GetMinimapRadiusYards()
     local cfgRangeYards = tonumber(cfg.minimapRangeYards)
     local maxRangeYards = (cfgRangeYards and cfgRangeYards > 0) and math.min(viewRadiusYards, cfgRangeYards) or viewRadiusYards
 
     local rotate = false
-    if type(GetCVar) == "function" then
+    if type(GetCVarBool) == "function" then
+        local okR, rotVal = pcall(GetCVarBool, "rotateMinimap")
+        if okR and rotVal == true then rotate = true end
+    elseif type(GetCVar) == "function" then
         local okR, rotVal = pcall(GetCVar, "rotateMinimap")
         if okR and (rotVal == "1" or rotVal == 1 or rotVal == true) then rotate = true end
     end
@@ -3234,7 +3323,7 @@ function MP:RefreshMinimapPins(force)
     end
 
     if hasActiveWp then
-        pcall(MP.RefreshMinimapWaypointPin, MP, mapID, zoneName, pxNorm, pyNorm, mmRadiusPx, viewRadiusYards, rotate, sinF, cosF)
+        pcall(MP.RefreshMinimapWaypointPin, MP, mapID, zoneName, pxNorm, pyNorm, mapHalfW, mapHalfH, viewRadiusYards, rotate, sinF, cosF)
     elseif MP.minimapWaypointPin then
         MP.minimapWaypointPin:Hide()
     end
@@ -3256,10 +3345,11 @@ function MP:RefreshMinimapPins(force)
         and prev.rotate == rotate
         and prev.viewRadiusYards == viewRadiusYards
         and prev.maxRangeYards == maxRangeYards
-        and prev.mmRadiusPx == mmRadiusPx
-        and math.abs(pxNorm - prev.px) < 0.00008
-        and math.abs(pyNorm - prev.py) < 0.00008
-        and (not rotate or math.abs(facingVal - prev.facing) < 0.008) then
+        and prev.mapHalfW == mapHalfW
+        and prev.mapHalfH == mapHalfH
+        and math.abs(pxNorm - prev.px) < 0.00003
+        and math.abs(pyNorm - prev.py) < 0.00003
+        and (not rotate or math.abs(facingVal - prev.facing) < 0.004) then
         return
     end
     MP._lastMinimapState = {
@@ -3270,7 +3360,8 @@ function MP:RefreshMinimapPins(force)
         rotate = rotate,
         viewRadiusYards = viewRadiusYards,
         maxRangeYards = maxRangeYards,
-        mmRadiusPx = mmRadiusPx,
+        mapHalfW = mapHalfW,
+        mapHalfH = mapHalfH,
         px = pxNorm,
         py = pyNorm,
         facing = facingVal,
@@ -3278,6 +3369,7 @@ function MP:RefreshMinimapPins(force)
 
     local zoneEntries = GetMinimapZoneEntries(mapID, zoneName)
     local used = 0
+    local rimLimitSq = 0.90 * 0.90
     for _, entry in ipairs(zoneEntries) do
         if MP:IsEntryVisibleByToggles(entry) then
             local distYards, dxYards, dyYards = MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, entry)
@@ -3291,11 +3383,11 @@ function MP:RefreshMinimapPins(force)
                         rx = (dxYards * cosF) + (dyYards * sinF)
                         ry = -(dxYards * sinF) + (dyYards * cosF)
                     end
-                    local scalePxPerYd = mmRadiusPx / viewRadiusYards
-                    local offX = rx * scalePxPerYd
-                    local offY = ry * scalePxPerYd
-                    local distPx = math.sqrt((offX * offX) + (offY * offY))
-                    if distPx <= (mmRadiusPx - 2) then
+                    local diffX = rx / viewRadiusYards
+                    local diffY = ry / viewRadiusYards
+                    if ((diffX * diffX) + (diffY * diffY)) <= rimLimitSq then
+                        local offX = diffX * mapHalfW
+                        local offY = diffY * mapHalfH
                         used = used + 1
                         local btn = MP.minimapPinPool[used]
                         if not btn then
@@ -3713,7 +3805,7 @@ function MP:Init()
             local step = dt or 0
             mmElapsed = mmElapsed + step
             rangeElapsed = rangeElapsed + step
-            if mmElapsed < 0.25 and rangeElapsed < 5.0 then
+            if mmElapsed < 0.05 and rangeElapsed < 5.0 then
                 return
             end
             local cfg = MP:GetConfig()
@@ -3721,7 +3813,7 @@ function MP:Init()
                 or (type(MP.activeWaypoint) == "table")
             local needHide = MP.minimapHasVisiblePins == true
             local needRange = cfg.minimapRangeAnalysis == true
-            if mmElapsed >= 0.25 then
+            if mmElapsed >= 0.05 then
                 mmElapsed = 0
                 if needPins then
                     pcall(MP.RefreshMinimapPins, MP, false)
@@ -3769,6 +3861,8 @@ function MP:Init()
         "ZONE_CHANGED_NEW_AREA",
         "ZONE_CHANGED",
         "ZONE_CHANGED_INDOORS",
+        "MINIMAP_UPDATE_ZOOM",
+        "CVAR_UPDATE",
         "NAME_PLATE_UNIT_ADDED",
         "UNIT_NAME_UPDATE",
         "PLAYER_TARGET_CHANGED",
@@ -3794,6 +3888,14 @@ function MP:Init()
             MP:RebuildAndRefreshAll()
         elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
             MP:SchedulePinRefresh(false)
+        elseif event == "MINIMAP_UPDATE_ZOOM" then
+            MP._lastMinimapState = nil
+            pcall(MP.RefreshMinimapPins, MP, true)
+        elseif event == "CVAR_UPDATE" then
+            if arg1 == "rotateMinimap" or arg1 == "ROTATE_MINIMAP" or arg1 == "minimapZoom" or arg1 == "minimapInsideZoom" then
+                MP._lastMinimapState = nil
+                pcall(MP.RefreshMinimapPins, MP, true)
+            end
         elseif event == "NAME_PLATE_UNIT_ADDED" then
             if type(arg1) == "string" and arg1 ~= ""
                 and not (InCombatLockdown and InCombatLockdown())

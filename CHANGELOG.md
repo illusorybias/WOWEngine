@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.65.0.03 (2026-12-20 — Hotfix: Pixel-Locked Minimap Waypoint & Pin Projection via C_Minimap.GetViewRadius & 3D World Coordinates — ERR-093)
+
+- **Fixed `ERR-093` (Minimap Waypoints & Pins Drifting / Misaligned Until Standing Directly on NPC — `MapPins.lua`):**
+  - **Exact Live Client Zoom Radius (`C_Minimap.GetViewRadius()`):** Replaced the wrong hardcoded outdoor zoom table (`300/240/180/120/80/50` — indoor diameters mistakenly used as outdoor radii!) and unreliable `IsIndoors()` 2x scale jumps with native `Interface 16001` **`C_Minimap.GetViewRadius()`** (matching Blizzard & HereBeDragons `1:1` across all zoom levels and indoor/outdoor transitions, with verified `HereBeDragons` radius fallbacks `233.33/200/166.67/133.33/100/66.67` outdoor & `150/120/90/60/40/25` indoor + `minimapZoom` CVar detection).
+  - **Eliminated `-8.6%` Projection Scale Shrinkage (`mapHalfW` / `mapHalfH`):** Removed the `-6px` subtraction from the projection divisor (`offX = (rx / viewRadiusYards) * (mmW * 0.5)`, `offY = (ry / viewRadiusYards) * (mmH * 0.5)`) and applied clean `0.90` rim clamping strictly to out-of-range active waypoints so interior pins stay `1:1` glued to terrain at every distance!
+  - **Exact 3D World-Yard Projection (`UnitPosition` + `C_Map.GetWorldPosFromMapPos`):** Upgraded `MP:ComputeDistanceYards()` and `MP:RefreshMinimapWaypointPin()` to compute exact `(dxEast = pWest - tWest, dyNorth = tNorth - pNorth)` in continuous world yards (with zero-GC reusable vector + seamless cross-map city↔zone projection on the same continent instance, falling back cleanly to `C_Map.GetMapWorldSize`).
+  - **Smooth `20 Hz` (`0.05s`) Update Cadence + Zoom/CVar Listeners:** Upgraded moving/rotating minimap pin refresh from `0.25s` to `0.05s` (retaining `O(1)` `0.00 ms` stationary fast-skip!) and registered `MINIMAP_UPDATE_ZOOM` & `CVAR_UPDATE` (`rotateMinimap`) for instant zero-lag pin locks.
+
 ## 1.65.0.02 (2026-12-20 — Hotfix: Live Seasonal Event Auto-Activation + Verified 1.60.1 Feast of Winter Veil & Lunar Festival Catalog — ERR-092)
 
 - **Fixed `ERR-092` (Seasonal / Feast of Winter Veil Recipes Not Showing Up in Alerts, Map Pins & Matrices — `Core.lua`, `VendorRecipeAlert.lua`, `MapPins.lua`, `ProfessionMatrices.lua`, `SettingsPanel.lua`):**
