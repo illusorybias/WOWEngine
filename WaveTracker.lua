@@ -792,7 +792,8 @@ end
 -- Reusable 100% nil-safe map waypoint helper (shared by Trainer Pin Selector & Vendor Recipe Alert)
 -- ERR-082: Always draws a dedicated WOWEngine WorldMap + Minimap active waypoint pin even on custom Forever zones (2521/2548)
 -- or when WorldMap/Minimap pin toggles are OFF, verifies C_Map.HasUserWaypoint, and flags cross-zone pins cleanly!
-function WT:PlaceMapPin(mapID, x, y, zoneName, label, chatPrefix)
+-- FU-113: Stores WT.activePlacedPin context so completing all recipes at a pinned vendor/trainer cleanly auto-clears the pin.
+function WT:PlaceMapPin(mapID, x, y, zoneName, label, chatPrefix, pinContext)
     if not mapID and zoneName then
         mapID = ResolveTrainerMapID(zoneName)
     end
@@ -876,6 +877,28 @@ function WT:PlaceMapPin(mapID, x, y, zoneName, label, chatPrefix)
     end
 
     if pinnedNative or pinnedTomTom or pinnedOverlay then
+        local ctx = type(pinContext) == "table" and pinContext or {}
+        local normZone = tostring(zoneName or "")
+        local normNpc = tostring(ctx.npcName or ctx.npc or "")
+        WT.activePlacedPin = {
+            mapID = tonumber(mapID),
+            x = coordX,
+            y = coordY,
+            nx = coordX / 100,
+            ny = coordY / 100,
+            zone = normZone,
+            zoneLow = string.lower(normZone),
+            label = pinTitle,
+            kind = tostring(ctx.kind or "recipe"),
+            npcID = tonumber(ctx.npcID),
+            npcName = normNpc,
+            npcNameLow = string.lower(normNpc),
+            entryKey = ctx.entryKey,
+            recipeName = ctx.recipeName,
+            itemID = tonumber(ctx.itemID),
+            spellID = tonumber(ctx.spellID),
+            placedAt = (type(time) == "function") and time() or 0,
+        }
         local viaParts = {}
         if pinnedNative then table.insert(viaParts, "Map Pin") end
         if pinnedTomTom then table.insert(viaParts, "TomTom") end
@@ -891,6 +914,104 @@ function WT:PlaceMapPin(mapID, x, y, zoneName, label, chatPrefix)
     return false
 end
 
+-- FU-113: Strict match check so completing recipes at one NPC NEVER clears a pin placed for a different NPC
+function WT:DoesActivePinMatchNPC(kind, npcID, npcName, entryKey, mapID, x, y)
+    local pin = WT.activePlacedPin
+    if type(pin) ~= "table" then return false end
+
+    local pinKind = tostring(pin.kind or "recipe")
+    if kind == "vendor" and pinKind == "trainer" then return false end
+    if kind == "trainer" and pinKind == "vendor" then return false end
+    if kind and pinKind == "bag" then return false end
+
+    if type(entryKey) == "string" and entryKey ~= "" and type(pin.entryKey) == "string" and pin.entryKey ~= "" then
+        if pin.entryKey == entryKey then return true end
+    end
+
+    local nid = tonumber(npcID)
+    if nid and pin.npcID then
+        if nid == pin.npcID then return true end
+        return false
+    end
+
+    local nLow = string.lower(tostring(npcName or ""))
+    if nLow ~= "" and pin.npcNameLow and pin.npcNameLow ~= "" then
+        if nLow == pin.npcNameLow then return true end
+        return false
+    end
+
+    if nLow ~= "" and (not pin.npcNameLow or pin.npcNameLow == "") and type(pin.label) == "string" then
+        local lblLow = string.lower(pin.label)
+        if string.sub(lblLow, 1, #nLow) == nLow then return true end
+    end
+
+    local mID = tonumber(mapID)
+    local cx, cy = tonumber(x), tonumber(y)
+    if mID and pin.mapID and mID == pin.mapID and cx and cy and pin.x and pin.y then
+        if math.abs(pin.x - cx) <= 1.5 and math.abs(pin.y - cy) <= 1.5 then
+            return true
+        end
+    end
+    return false
+end
+
+-- FU-113: Clear all 3 pin layers safely (NEVER deletes a Blizzard user waypoint the player moved elsewhere!)
+function WT:ClearPlacedMapPin(reasonLabel, silent)
+    local pin = WT.activePlacedPin
+    WT.activePlacedPin = nil
+    if type(pin) ~= "table" then return false end
+
+    -- Layer 1: Native Blizzard C_Map user waypoint (ONLY clear if it still matches our placed pin!)
+    if C_Map and type(C_Map.ClearUserWaypoint) == "function" then
+        local shouldClearNative = false
+        if type(C_Map.HasUserWaypoint) == "function" and type(C_Map.GetUserWaypoint) == "function" then
+            local okH, hasWp = pcall(C_Map.HasUserWaypoint)
+            if okH and hasWp then
+                local okG, wp = pcall(C_Map.GetUserWaypoint)
+                if okG and type(wp) == "table" and wp.uiMapID and pin.mapID and tonumber(wp.uiMapID) == tonumber(pin.mapID) then
+                    local wx, wy = nil, nil
+                    if wp.position and type(wp.position.GetXY) == "function" then
+                        local okXY, px, py = pcall(wp.position.GetXY, wp.position)
+                        if okXY then wx, wy = tonumber(px), tonumber(py) end
+                    elseif type(wp.position) == "table" then
+                        wx, wy = tonumber(wp.position.x), tonumber(wp.position.y)
+                    end
+                    if wx and wy and pin.nx and pin.ny
+                        and math.abs(wx - pin.nx) <= 0.015
+                        and math.abs(wy - pin.ny) <= 0.015
+                    then
+                        shouldClearNative = true
+                    end
+                end
+            end
+        end
+        if shouldClearNative then
+            pcall(C_Map.ClearUserWaypoint)
+        end
+    end
+
+    -- Layer 2: TomTom waypoint placed by WOWEngine
+    if WT.lastTomTomUID then
+        local uid = WT.lastTomTomUID
+        WT.lastTomTomUID = nil
+        if _G.TomTom and type(_G.TomTom.RemoveWaypoint) == "function" then
+            pcall(_G.TomTom.RemoveWaypoint, _G.TomTom, uid)
+        end
+    end
+
+    -- Layer 3: WOWEngine WorldMap + Minimap active waypoint overlay
+    if NS and NS.MapPins and type(NS.MapPins.ClearActiveWaypointPin) == "function" then
+        pcall(NS.MapPins.ClearActiveWaypointPin, NS.MapPins)
+    end
+
+    if not silent then
+        local disp = (type(pin.npcName) == "string" and pin.npcName ~= "") and pin.npcName or (pin.label or "Target")
+        local why = (type(reasonLabel) == "string" and reasonLabel ~= "") and reasonLabel or "no recipes left to buy or learn"
+        NS:Print(string.format("|cff00ff00Cleared Map Pin:|r |cffffd100%s|r (%s)", tostring(disp), why))
+    end
+    return true
+end
+
 function WT:PlaceTrainerMapPin(entry)
     if not entry then return false end
     local mapID = tonumber(entry.mapID) or ResolveTrainerMapID(entry.zone)
@@ -898,7 +1019,12 @@ function WT:PlaceTrainerMapPin(entry)
     local label = string.format("%s — %s %s (%s)", entry.npc or "Trainer", tierDisplay, entry.profession or "", entry.subzone or entry.zone or "")
     local chatPrefix = string.format("%s%s|r |cffffd100%s|r — %s",
         TIER_COLOR[entry.tier] or "|cffffd100", tierDisplay, entry.profession or "", entry.npc or "Trainer")
-    return WT:PlaceMapPin(mapID, entry.x, entry.y, entry.zone, label, chatPrefix)
+    return WT:PlaceMapPin(mapID, entry.x, entry.y, entry.zone, label, chatPrefix, {
+        kind = "trainer",
+        npcID = entry.npcID,
+        npcName = entry.npc or entry.name,
+        entryKey = entry.key,
+    })
 end
 
 function WT:BuildTrainerPinList(query)
@@ -1437,7 +1563,22 @@ function WT:LocateAndPinTarget(targetInfo)
     if x and y then
         local pinLabel = (subzone ~= "") and (label .. subzone) or label
         local pinChat = (subzone ~= "") and (chatPrefix .. " |cffaaaaaa(" .. tostring(targetInfo.subzone) .. ")|r") or chatPrefix
-        return WT:PlaceMapPin(mapID, x, y, zoneName, pinLabel, pinChat)
+        local roleLow = string.lower(roleTag)
+        local pinKind = tostring(targetInfo.kind or "")
+        if pinKind == "" then
+            if string.find(roleLow, "vendor", 1, true) then pinKind = "vendor"
+            elseif string.find(roleLow, "trainer", 1, true) then pinKind = "trainer"
+            else pinKind = "recipe" end
+        end
+        return WT:PlaceMapPin(mapID, x, y, zoneName, pinLabel, pinChat, {
+            kind = pinKind,
+            npcID = targetInfo.npcID,
+            npcName = npcName,
+            entryKey = targetInfo.entryKey,
+            recipeName = targetInfo.recipeName,
+            itemID = targetInfo.itemID,
+            spellID = targetInfo.spellID,
+        })
     end
     NS:Print(string.format("|cffffd100Located:|r %s in |cff00aeff%s%s|r", chatPrefix, zoneName, subzone))
     return true

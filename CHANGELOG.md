@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.67.0 (2026-12-20 — Full Feature Release: Auto-Clear Recipe & Trainer Map Pins on Completion + MP:SetPin Bridge — FU-113, ERR-096)
+
+- **Smart Map Pin Auto-Clear When 0 Recipes Remain to Buy or Learn (`FU-113` — `WaveTracker.lua`, `VendorRecipeAlert.lua`, `MapPins.lua`, `ProfessionMatrices.lua`):**
+  - **Context-Aware Pin Tracking (`WT:PlaceMapPin`, `WT.activePlacedPin`):** Stores full NPC/recipe context (`kind`, `npcID`, `npcName`, `entryKey`, `recipeName`, `itemID`, `spellID`, `mapID`, `nx`/`ny`) across every Vendor Alert, Recipe Matrix, Trainer Nearby, World/Minimap Pin, and Profession Matrix pin button.
+  - **Safe 3-Layer Auto-Clear (`WT:ClearPlacedMapPin`, `WT:DoesActivePinMatchNPC`):** Clears Blizzard's native `C_Map.ClearUserWaypoint()` **ONLY** if the active user waypoint still matches our placed pin (`same uiMapID` and `|dx|,|dy| <= 0.015` — NEVER deletes a waypoint the player manually placed elsewhere!), plus TomTom (`WT.lastTomTomUID`) and WOWEngine's WorldMap/Minimap waypoint overlay (`MP:ClearActiveWaypointPin()`), printing `"Cleared Map Pin: <NPC> (no recipes left to buy or learn)"`.
+  - **Vendor Purchase & Learn Auto-Clear (`VendorRecipeAlert.lua`):** Added `VRA:CountRemainingRecipesToBuyOrLearnAtVendor()` (excluding learned, owned-in-bags/bank, and sold-out limited recipes) and `VRA:CheckAndClearCompletedVendorPin()`, triggered cleanly on `MERCHANT_SHOW`, debounced `MERCHANT_UPDATE` (`0.15s`), `BAG_UPDATE_DELAYED`, `NEW_RECIPE_LEARNED`, `LEARNED_SPELL_IN_TAB`, `CHAT_MSG_SYSTEM` (`"learned"`), and `TRADE_SKILL_SHOW`. Also prunes newly-purchased bag scrolls from active vendor alert cards immediately so buying the final recipe closes the card AND clears the pin on the spot!
+  - **Trainer Completion Auto-Clear (`MapPins.lua`):** Added `MP:CheckAndClearCompletedTrainerPin()` wired into `ScanOpenTrainer` (`liveAvailCount == 0`), `SyncVisibleTrainerAlert` (`actionable == false`), and `ReevaluateActiveTrainerAlerts` (`NEW_RECIPE_LEARNED` / `LEARNED_SPELL_IN_TAB` / `SKILL_LINES_CHANGED` / `TRAINER_UPDATE`) — strictly matching the pinned trainer so completing a different NPC never clears an unrelated pin!
+- **Fixed `ERR-096` (`MapPins.lua`, `ProfessionMatrices.lua` — Missing `MP:SetPin` Bridge):**
+  - Added `MP:SetPin(zoneName, x, y, label, ctx)` forwarding cleanly to `WT:PlaceMapPin(mapID, x, y, zoneName, label, nil, ctx)` with `MP:SetActiveWaypointPin` fallback so **BagRouter** and **ProfessionMatrices BoE Vendor** pin buttons now place full 3-layer pins reliably with zero silent no-ops!
+
 ## 1.66.0 (2026-12-20 — Full Feature Release: ForeverBarker v1.3.0 Smart Craft Book, BiS Enchants/Food, Buyer-Only Chat Monitor & ProfessionMatrices ERR-095 Sync — FU-112, ERR-095)
 
 - **Mirrored `ForeverBarker v1.3.0` Byte-Identically (`Modules/WOWEngine_ForeverBarker/ForeverBarkerData.lua`, `ForeverBarkerCore.lua`, `ForeverBarkerUI.lua` — `30/30` 7-Repo SHA-256 Parity = `MATCH=True`, `FU-112`):**

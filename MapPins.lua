@@ -2147,7 +2147,13 @@ function MP:ScanOpenTrainer()
         -- ERR-063: Rebuild entries when a brand-new custom-zone profession trainer is opened
         MP:RebuildAndRefreshAll()
     end
-    -- ERR-082: Also re-evaluate any active Trainer Nearby alert queue so learning the last recipe auto-closes immediately
+    -- ERR-082 / FU-113: Re-evaluate active Trainer Nearby alert queue AND auto-clear completed trainer pin when 0 trainable left
+    if liveAvailCount == 0 then
+        local targetEntry = matchedEntry or { npcID = npcID, name = trainerName, mapID = liveMapID, x = liveX, y = liveY }
+        if type(MP.CheckAndClearCompletedTrainerPin) == "function" then
+            MP:CheckAndClearCompletedTrainerPin(targetEntry, 0)
+        end
+    end
     if type(MP.ReevaluateActiveTrainerAlerts) == "function" then
         MP:ReevaluateActiveTrainerAlerts()
     end
@@ -2286,7 +2292,12 @@ local function RenderTopTrainerAlert()
     f.pinBtn:SetScript("OnClick", function()
         if NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" then
             NS.WaveTracker:PlaceMapPin(entry.mapID, entry.x, entry.y, entry.zone,
-                entry.name .. " (Trainer)", "|cffffd100" .. entry.name .. "|r")
+                entry.name .. " (Trainer)", "|cffffd100" .. entry.name .. "|r", {
+                    kind = "trainer",
+                    npcID = entry.npcID,
+                    npcName = entry.name,
+                    entryKey = entry.key,
+                })
         end
     end)
     f.muteBtn:SetScript("OnClick", function(self)
@@ -2358,9 +2369,25 @@ function MP:ShowTrainerRangeAlert(entry, analysis)
     RenderTopTrainerAlert()
 end
 
--- ERR-082: Live-update or immediately auto-close any visible/queued Trainer Nearby alert when remaining trainable count changes
+-- FU-113: Clear placed map pin when a pinned trainer has 0 trainable recipes/skills left for this character
+function MP:CheckAndClearCompletedTrainerPin(entry, remainingCount)
+    if type(entry) ~= "table" then return false end
+    if tonumber(remainingCount) ~= 0 then return false end
+    local WT = NS and NS.WaveTracker
+    if type(WT) ~= "table" or type(WT.activePlacedPin) ~= "table" then return false end
+    if WT:DoesActivePinMatchNPC("trainer", entry.npcID, entry.name, entry.key, entry.mapID, entry.x, entry.y) then
+        return WT:ClearPlacedMapPin("no recipes left to buy or learn")
+    end
+    return false
+end
+
+-- ERR-082 / FU-113: Live-update or immediately auto-close any visible/queued Trainer Nearby alert AND clear matching pin when remaining trainable count hits 0
 function MP:SyncVisibleTrainerAlert(entry, analysis, actionable)
-    if type(entry) ~= "table" or type(MP.activeTrainerAlerts) ~= "table" or #MP.activeTrainerAlerts == 0 then
+    if type(entry) ~= "table" then return end
+    if not actionable then
+        MP:CheckAndClearCompletedTrainerPin(entry, 0)
+    end
+    if type(MP.activeTrainerAlerts) ~= "table" or #MP.activeTrainerAlerts == 0 then
         return
     end
     local changed = false
@@ -2387,16 +2414,38 @@ function MP:SyncVisibleTrainerAlert(entry, analysis, actionable)
 end
 
 function MP:ReevaluateActiveTrainerAlerts()
-    if type(MP.activeTrainerAlerts) ~= "table" or #MP.activeTrainerAlerts == 0 then return end
-    local snapshot = {}
-    for _, item in ipairs(MP.activeTrainerAlerts) do
-        if type(item) == "table" and type(item.entry) == "table" then
-            table.insert(snapshot, item.entry)
+    local seenKeys = {}
+    if type(MP.activeTrainerAlerts) == "table" and #MP.activeTrainerAlerts > 0 then
+        local snapshot = {}
+        for _, item in ipairs(MP.activeTrainerAlerts) do
+            if type(item) == "table" and type(item.entry) == "table" then
+                table.insert(snapshot, item.entry)
+            end
+        end
+        for _, entry in ipairs(snapshot) do
+            local latest = (entry.key and MP.entriesByKey[entry.key]) or entry
+            if latest.key then seenKeys[latest.key] = true end
+            MP:AnalyzeTrainerEntry(latest, { source = "alert_reeval", triggerAlert = false })
         end
     end
-    for _, entry in ipairs(snapshot) do
-        local latest = (entry.key and MP.entriesByKey[entry.key]) or entry
-        MP:AnalyzeTrainerEntry(latest, { source = "alert_reeval", triggerAlert = false })
+    -- FU-113: Also re-evaluate the currently pinned trainer even if no Trainer Nearby alert card is visible
+    local WT = NS and NS.WaveTracker
+    local pin = type(WT) == "table" and WT.activePlacedPin or nil
+    if type(pin) == "table" and (pin.kind == "trainer" or pin.kind == "recipe") then
+        local pinnedEntry = (pin.entryKey and MP.entriesByKey and MP.entriesByKey[pin.entryKey])
+            or (pin.npcID and MP.entriesByNpcID and MP.entriesByNpcID[pin.npcID])
+            or nil
+        if (not pinnedEntry) and pin.npcNameLow and pin.npcNameLow ~= "" and type(MP.entries) == "table" then
+            for _, e in ipairs(MP.entries) do
+                if type(e) == "table" and e.kind == "trainer" and SafeTrimLower(e.name) == pin.npcNameLow then
+                    pinnedEntry = e
+                    break
+                end
+            end
+        end
+        if type(pinnedEntry) == "table" and pinnedEntry.kind == "trainer" and not (pinnedEntry.key and seenKeys[pinnedEntry.key]) then
+            MP:AnalyzeTrainerEntry(pinnedEntry, { source = "pin_reeval", triggerAlert = false })
+        end
     end
 end
 
@@ -2690,7 +2739,12 @@ local function CreatePinButton(parent, size)
             local kindLbl = (e.kind == "vendor") and "Recipe Vendor" or "Profession Trainer"
             NS.WaveTracker:PlaceMapPin(e.mapID, e.x, e.y, e.zone,
                 string.format("%s (%s)", e.name, kindLbl),
-                string.format("|cffffd100%s|r (%s)", e.name, kindLbl))
+                string.format("|cffffd100%s|r (%s)", e.name, kindLbl), {
+                    kind = (e.kind == "vendor") and "vendor" or "trainer",
+                    npcID = e.npcID,
+                    npcName = e.name,
+                    entryKey = e.key,
+                })
         end
         MP:RefreshAllPins()
     end)
@@ -2869,6 +2923,23 @@ function MP:SetActiveWaypointPin(mapID, xPct, yPct, zoneName, label)
     }
     MP:RefreshAllPins()
     return true
+end
+
+-- ERR-096: Unified MP:SetPin bridge (called by BagRouter & ProfessionMatrices) forwarding cleanly to WT:PlaceMapPin
+function MP:SetPin(zoneName, x, y, label, ctx)
+    local pinCtx = type(ctx) == "table" and ctx or { kind = "bag" }
+    local mapID = tonumber(pinCtx.mapID)
+    if (not mapID) and type(zoneName) == "string" and zoneName ~= "" and type(MP.ResolveZoneMapIDs) == "function" then
+        local pref = MP:ResolveZoneMapIDs(zoneName, nil)
+        mapID = tonumber(pref)
+    end
+    if NS and NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" then
+        return NS.WaveTracker:PlaceMapPin(mapID, x, y, zoneName, label, nil, pinCtx)
+    end
+    if mapID then
+        return MP:SetActiveWaypointPin(mapID, x, y, zoneName, label)
+    end
+    return false
 end
 
 function MP:RefreshWorldWaypointPin()
@@ -3551,7 +3622,12 @@ function MP:RefreshControlWindow()
             row.statTxt:SetText(tostring((analysis and analysis.summary) or "Always-On Pin"))
             row.pinBtn:SetScript("OnClick", function()
                 if NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" then
-                    NS.WaveTracker:PlaceMapPin(entry.mapID, entry.x, entry.y, entry.zone, entry.name, "|cffffd100" .. entry.name .. "|r")
+                    NS.WaveTracker:PlaceMapPin(entry.mapID, entry.x, entry.y, entry.zone, entry.name, "|cffffd100" .. entry.name .. "|r", {
+                        kind = (entry.kind == "vendor") and "vendor" or "trainer",
+                        npcID = entry.npcID,
+                        npcName = entry.name,
+                        entryKey = entry.key,
+                    })
                 end
             end)
             row.scanBtn:SetScript("OnClick", function()

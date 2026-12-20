@@ -3186,7 +3186,12 @@ function VRA:EnsureAlertFrame()
         if not v then return end
         local pinTitle = string.format("%s (Unlearned Recipes)", v.name or "Vendor")
         if NS.WaveTracker and NS.WaveTracker.PlaceMapPin then
-            NS.WaveTracker:PlaceMapPin(v.mapID, v.x, v.y, v.zone, pinTitle, "|cffffd100" .. (v.name or "Vendor") .. "|r (Recipe Vendor)")
+            NS.WaveTracker:PlaceMapPin(v.mapID, v.x, v.y, v.zone, pinTitle, "|cffffd100" .. (v.name or "Vendor") .. "|r (Recipe Vendor)", {
+                kind = "vendor",
+                npcID = v.npcID,
+                npcName = v.name,
+                entryKey = GetVendorAlertKey(v),
+            })
         else
             NS:Print(string.format("|cffffd100Recipe Vendor:|r %s (%s, %.1f, %.1f)",
                 v.name or "Vendor", v.zone or "Current Zone", v.x or 0, v.y or 0))
@@ -3697,11 +3702,122 @@ function VRA:IsConfirmedKnownOnActiveChar(playerName, rec)
     return IsConfirmedKnownOnActiveChar(playerName, rec)
 end
 
+local function IsEventRecipesAllowed(eventName)
+    if NS and type(NS.IsSeasonalEventAllowed) == "function" then
+        return NS:IsSeasonalEventAllowed(eventName)
+    end
+    return (type(WOWEngineDB) == "table" and WOWEngineDB.showEventRecipes == true)
+end
+
+function VRA:CountRemainingRecipesToBuyOrLearnAtVendor(vendor, liveSoldOutSet)
+    if type(vendor) ~= "table" then return 0, 0 end
+    local playerName = C.GetPlayerName and C.GetPlayerName() or "Player"
+    local playerProfs = GetPlayerAllProfessions()
+
+    local recipes = vendor.recipes
+    if (type(recipes) ~= "table" or #recipes == 0) and vendor.npcID and type(VRA.VENDOR_RECIPES) == "table" then
+        local cat = VRA.VENDOR_RECIPES[tonumber(vendor.npcID)]
+        if type(cat) == "table" then recipes = cat.recipes end
+    end
+    if (type(recipes) ~= "table" or #recipes == 0) and type(vendor.name) == "string" and type(VRA.VENDOR_BY_NAME) == "table" then
+        local byN = VRA.VENDOR_BY_NAME[string.lower(vendor.name)]
+        if type(byN) == "table" and type(byN.data) == "table" then recipes = byN.data.recipes end
+    end
+    if type(recipes) ~= "table" or #recipes == 0 then return 0, 0 end
+
+    local remainingToBuy = 0
+    local remainingUnlearnedInclOwned = 0
+    for _, rec in ipairs(recipes) do
+        if type(rec) == "table" and not IsQuestOnlyRecipe(rec) then
+            local effEv = rec.event or vendor.event
+            local eventBlocked = (type(effEv) == "string" and effEv ~= "" and not IsEventRecipesAllowed(effEv))
+            local canonProf = NormalizeProfName(rec.prof)
+            local hasProf = (canonProf ~= nil) and ((tonumber(playerProfs[canonProf]) or 0) >= 1)
+            if (not eventBlocked) and hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
+                remainingUnlearnedInclOwned = remainingUnlearnedInclOwned + 1
+                local isOwned = false
+                if C and type(C.GetOwnedItemLocation) == "function" then
+                    local _, _, loc = C.GetOwnedItemLocation(playerName, rec.itemID, rec.name)
+                    if loc then isOwned = true end
+                end
+                local isSoldOut = false
+                if type(liveSoldOutSet) == "table" then
+                    if rec.itemID and liveSoldOutSet[tonumber(rec.itemID)] then isSoldOut = true end
+                    local rk = NormalizeRecipeKey(rec.name)
+                    if rk and liveSoldOutSet[rk] then isSoldOut = true end
+                end
+                if (not isOwned) and (not isSoldOut) then
+                    remainingToBuy = remainingToBuy + 1
+                end
+            end
+        end
+    end
+    return remainingToBuy, remainingUnlearnedInclOwned
+end
+
+function VRA:CheckAndClearCompletedVendorPin(liveVendor, liveRemaining)
+    local WT = NS and NS.WaveTracker
+    if type(WT) ~= "table" or type(WT.activePlacedPin) ~= "table" then return false end
+    local pin = WT.activePlacedPin
+    if pin.kind ~= "vendor" and pin.kind ~= "recipe" then return false end
+
+    if type(liveVendor) == "table" then
+        local vKey = GetVendorAlertKey(liveVendor)
+        if not WT:DoesActivePinMatchNPC("vendor", liveVendor.npcID, liveVendor.name, vKey, liveVendor.mapID, liveVendor.x, liveVendor.y) then
+            return false
+        end
+        local rem = (type(liveRemaining) == "number") and liveRemaining or select(1, VRA:CountRemainingRecipesToBuyOrLearnAtVendor(liveVendor))
+        if rem == 0 then
+            return WT:ClearPlacedMapPin("no recipes left to buy or learn")
+        end
+        return false
+    end
+
+    -- No live merchant passed (bag update / learn event): resolve pinned vendor from catalog or single pinned recipe
+    local pinnedVendor = nil
+    if pin.npcID and type(VRA.VENDOR_RECIPES) == "table" then
+        pinnedVendor = VRA.VENDOR_RECIPES[tonumber(pin.npcID)]
+    end
+    if not pinnedVendor and pin.npcNameLow and pin.npcNameLow ~= "" and type(VRA.VENDOR_BY_NAME) == "table" then
+        local byN = VRA.VENDOR_BY_NAME[pin.npcNameLow]
+        if type(byN) == "table" and type(byN.data) == "table" then
+            pinnedVendor = byN.data
+        end
+    end
+    if type(pinnedVendor) == "table" and type(pinnedVendor.recipes) == "table" and #pinnedVendor.recipes > 0 then
+        local rem = select(1, VRA:CountRemainingRecipesToBuyOrLearnAtVendor(pinnedVendor))
+        if rem == 0 then
+            return WT:ClearPlacedMapPin("no recipes left to buy or learn")
+        end
+        return false
+    end
+
+    -- Fallback for single-recipe matrix pin whose vendor isn't in VENDOR_RECIPES
+    if pin.kind == "recipe" and (pin.itemID or pin.spellID or (type(pin.recipeName) == "string" and pin.recipeName ~= "")) then
+        local playerName = C.GetPlayerName and C.GetPlayerName() or "Player"
+        local recProbe = { name = pin.recipeName, itemID = pin.itemID, spellID = pin.spellID }
+        local known = IsConfirmedKnownOnActiveChar(playerName, recProbe)
+        local owned = false
+        if (not known) and C and type(C.GetOwnedItemLocation) == "function" then
+            local _, _, loc = C.GetOwnedItemLocation(playerName, pin.itemID, pin.recipeName)
+            if loc then owned = true end
+        end
+        if known or owned then
+            return WT:ClearPlacedMapPin("no recipes left to buy or learn")
+        end
+    end
+    return false
+end
+
 function VRA:PruneLearnedFromActiveAlerts()
-    if type(VRA.activeAlerts) ~= "table" or #VRA.activeAlerts == 0 then return end
+    if type(VRA.activeAlerts) ~= "table" or #VRA.activeAlerts == 0 then
+        VRA:CheckAndClearCompletedVendorPin()
+        return
+    end
     local playerName = C.GetPlayerName and C.GetPlayerName() or "Player"
     local playerProfs = GetPlayerAllProfessions()
     local keptAlerts = {}
+    local clearedVendors = {}
     local changed = false
     for _, al in ipairs(VRA.activeAlerts) do
         if type(al) == "table" and type(al.unlearnedList) == "table" then
@@ -3709,7 +3825,12 @@ function VRA:PruneLearnedFromActiveAlerts()
             for _, rec in ipairs(al.unlearnedList) do
                 local canonProf = NormalizeProfName(rec.prof)
                 local hasProf = (canonProf ~= nil) and ((tonumber(playerProfs[canonProf]) or 0) >= 1)
-                if type(rec) == "table" and not IsQuestOnlyRecipe(rec) and hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
+                local isOwned = false
+                if type(rec) == "table" and C and type(C.GetOwnedItemLocation) == "function" then
+                    local _, _, loc = C.GetOwnedItemLocation(playerName, rec.itemID, rec.name)
+                    if loc then isOwned = true end
+                end
+                if type(rec) == "table" and not IsQuestOnlyRecipe(rec) and hasProf and (not isOwned) and not IsConfirmedKnownOnActiveChar(playerName, rec) then
                     table.insert(nextRecs, rec)
                 else
                     changed = true
@@ -3720,6 +3841,9 @@ function VRA:PruneLearnedFromActiveAlerts()
                 table.insert(keptAlerts, al)
             else
                 changed = true
+                if type(al.vendorData) == "table" then
+                    table.insert(clearedVendors, al.vendorData)
+                end
             end
         end
     end
@@ -3727,17 +3851,14 @@ function VRA:PruneLearnedFromActiveAlerts()
         VRA.activeAlerts = keptAlerts
         RenderTopActiveAlert(false)
     end
+    for _, cv in ipairs(clearedVendors) do
+        VRA:CheckAndClearCompletedVendorPin(cv, 0)
+    end
+    VRA:CheckAndClearCompletedVendorPin()
 end
 
 local function IsLimitedSupplyVendorsAllowed()
     return (type(WOWEngineDB) == "table" and WOWEngineDB.showLimitedSupplyVendors == true)
-end
-
-local function IsEventRecipesAllowed(eventName)
-    if NS and type(NS.IsSeasonalEventAllowed) == "function" then
-        return NS:IsSeasonalEventAllowed(eventName)
-    end
-    return (type(WOWEngineDB) == "table" and WOWEngineDB.showEventRecipes == true)
 end
 
 function VRA:ShowAlert(vendorData, unlearnedList, unit)
@@ -4320,12 +4441,19 @@ function VRA:ScanOpenMerchant()
 
     for i = 1, numItems do
         local itemName = nil
+        local numAvail = -1
         if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
             local okM, info = pcall(C_MerchantFrame.GetItemInfo, i)
-            if okM and type(info) == "table" then itemName = info.name end
+            if okM and type(info) == "table" then
+                itemName = info.name
+                if type(info.numAvailable) == "number" then numAvail = info.numAvailable end
+            end
         elseif GetMerchantItemInfo then
-            local okM, n = pcall(GetMerchantItemInfo, i)
-            if okM then itemName = n end
+            local okM, n, _, _, _, avail = pcall(GetMerchantItemInfo, i)
+            if okM then
+                itemName = n
+                if type(avail) == "number" then numAvail = avail end
+            end
         end
 
         local link = GetMerchantItemLink and select(2, pcall(GetMerchantItemLink, i)) or nil
@@ -4399,7 +4527,7 @@ function VRA:ScanOpenMerchant()
                         end
                         if locLabel then
                             recObj.ownedLoc = locLabel
-                        else
+                        elseif numAvail ~= 0 then
                             table.insert(unlearned, recObj)
                         end
                     end
@@ -4529,6 +4657,7 @@ function VRA:ScanOpenMerchant()
                 RenderTopActiveAlert(false)
             end
         end
+        VRA:CheckAndClearCompletedVendorPin(vendorInfo, 0)
         return
     end
     local isMuted, muteRec, matchedKey = IsVendorAlertMuted(vendorInfo)
@@ -4821,6 +4950,8 @@ local function CreateRecipeMatrixBar(parent, width, height)
             if NS.WaveTracker and type(NS.WaveTracker.LocateAndPinTarget) == "function" then
                 NS.WaveTracker:LocateAndPinTarget({
                     npc = v.name or "Vendor",
+                    npcID = v.npcID,
+                    entryKey = GetVendorAlertKey(v),
                     zone = v.zone or d.zoneName,
                     subzone = v.subzone or d.subzone,
                     x = v.x,
@@ -4832,7 +4963,13 @@ local function CreateRecipeMatrixBar(parent, width, height)
             elseif NS.WaveTracker and NS.WaveTracker.PlaceMapPin then
                 NS.WaveTracker:PlaceMapPin(v.mapID, v.x, v.y, v.zone or d.zoneName,
                     tostring(v.name or "Vendor") .. " (Unlearned Recipes)",
-                    "|cffffd100" .. tostring(v.name or "Vendor") .. "|r")
+                    "|cffffd100" .. tostring(v.name or "Vendor") .. "|r", {
+                        kind = "vendor",
+                        npcID = v.npcID,
+                        npcName = v.name,
+                        entryKey = GetVendorAlertKey(v),
+                        recipeName = firstRec,
+                    })
             end
         end
     end)
@@ -6246,11 +6383,17 @@ function VRA:RefreshRecipeMatrix()
                             if NS.WaveTracker and NS.WaveTracker.PlaceMapPin then
                                 NS.WaveTracker:PlaceMapPin(pv.mapID, pv.x, pv.y, pv.zone or z.zone,
                                     "World Drops: " .. tostring(z.zone or "Azeroth"),
-                                    "|cffa335ee[World Drop]|r " .. tostring(z.zone or "Azeroth"))
+                                    "|cffa335ee[World Drop]|r " .. tostring(z.zone or "Azeroth"), {
+                                        kind = "recipe",
+                                        npcName = pv.name,
+                                        recipeName = firstRec,
+                                    })
                             end
                         elseif NS.WaveTracker and type(NS.WaveTracker.LocateAndPinTarget) == "function" then
                             NS.WaveTracker:LocateAndPinTarget({
                                 npc = pv.name or "Vendor",
+                                npcID = pv.npcID,
+                                entryKey = GetVendorAlertKey(pv),
                                 zone = pv.zone or z.zone,
                                 subzone = pv.subzone or z.subzone,
                                 x = pv.x,
@@ -6261,7 +6404,13 @@ function VRA:RefreshRecipeMatrix()
                             })
                         elseif NS.WaveTracker and NS.WaveTracker.PlaceMapPin then
                             NS.WaveTracker:PlaceMapPin(pv.mapID, pv.x, pv.y, pv.zone or z.zone,
-                                tostring(pv.name or "Vendor"), "|cffffd100" .. tostring(pv.name or "Vendor") .. "|r")
+                                tostring(pv.name or "Vendor"), "|cffffd100" .. tostring(pv.name or "Vendor") .. "|r", {
+                                    kind = "vendor",
+                                    npcID = pv.npcID,
+                                    npcName = pv.name,
+                                    entryKey = GetVendorAlertKey(pv),
+                                    recipeName = firstRec,
+                                })
                         end
                     end
                 end)
@@ -6756,6 +6905,7 @@ local function ScheduleDebouncedBagRecipeScan(includeBank)
         vraBagScanDeferredCombat = false
         local ok, changed = pcall(VRA.ScanOwnedBagAndBankRecipes, VRA, doBank)
         if ok and changed then
+            pcall(VRA.PruneLearnedFromActiveAlerts, VRA)
             if VRA.matrixFrame and VRA.matrixFrame.IsShown and VRA.matrixFrame:IsShown() then
                 pcall(VRA.RefreshRecipeMatrix, VRA)
             end
@@ -6766,6 +6916,8 @@ local function ScheduleDebouncedBagRecipeScan(includeBank)
                     pcall(NS.MapPins.SchedulePinRefresh, NS.MapPins, true)
                 end
             end
+        elseif ok and NS and NS.WaveTracker and type(NS.WaveTracker.activePlacedPin) == "table" then
+            pcall(VRA.CheckAndClearCompletedVendorPin, VRA)
         end
     end
     if C_Timer and C_Timer.After then
@@ -6813,6 +6965,25 @@ local function ScheduleMerchantBoPOverlayUpdate()
     end
 end
 
+local merchantPinRecheckPending = false
+local function ScheduleMerchantPinRecheck()
+    if merchantPinRecheckPending then return end
+    merchantPinRecheckPending = true
+    local function doCheck()
+        merchantPinRecheckPending = false
+        pcall(VRA.ScanOwnedBagAndBankRecipes, VRA, false)
+        if MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() then
+            pcall(VRA.ScanOpenMerchant, VRA)
+        end
+        pcall(VRA.PruneLearnedFromActiveAlerts, VRA)
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.15, doCheck)
+    else
+        doCheck()
+    end
+end
+
 local function HandleVRAEvent(event, arg1)
     if event == "PLAYER_REGEN_ENABLED" then
         if vraBagScanDeferredCombat then
@@ -6857,11 +7028,15 @@ local function HandleVRAEvent(event, arg1)
         ScheduleMerchantBoPOverlayUpdate()
     elseif event == "MERCHANT_UPDATE" then
         ScheduleMerchantBoPOverlayUpdate()
+        ScheduleMerchantPinRecheck()
     elseif event == "MERCHANT_CLOSED" or event == "MAIL_SHOW" then
         VRA.merchantBoPUnlockedSlots = {}
         HideAllMerchantBoPOverlays()
     elseif event == "BAG_UPDATE_DELAYED" then
         ScheduleDebouncedBagRecipeScan(false)
+        if MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() then
+            ScheduleMerchantPinRecheck()
+        end
     elseif event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
         ScheduleDebouncedBagRecipeScan(true)
     elseif event == "CHAT_MSG_SYSTEM" then

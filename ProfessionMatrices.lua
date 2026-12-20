@@ -1806,21 +1806,37 @@ end
 
 local function LocateRecipeTarget(rec)
     if type(rec) ~= "table" then return end
+    local srcType = rec.sourceLabel or rec.sourceType or "Target"
     local target = {
         npc = rec.npc or "NPC",
+        npcID = rec.npcID,
+        entryKey = rec.entryKey,
         zone = rec.zone or "Current Zone",
         subzone = rec.subzone,
         x = rec.x,
         y = rec.y,
         mapID = rec.mapID,
-        sourceType = rec.sourceLabel or rec.sourceType or "Target",
+        sourceType = srcType,
         recipeName = rec.name,
+        itemID = rec.itemID,
+        spellID = rec.spellID,
         prof = rec.prof,
     }
     if NS.WaveTracker and type(NS.WaveTracker.LocateAndPinTarget) == "function" then
         NS.WaveTracker:LocateAndPinTarget(target)
     elseif NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" and rec.x and rec.y then
-        NS.WaveTracker:PlaceMapPin(rec.mapID, rec.x, rec.y, rec.zone, tostring(rec.npc) .. ": " .. tostring(rec.name))
+        local srcLow = string.lower(tostring(srcType))
+        local pinKind = string.find(srcLow, "vendor", 1, true) and "vendor"
+            or (string.find(srcLow, "trainer", 1, true) and "trainer" or "recipe")
+        NS.WaveTracker:PlaceMapPin(rec.mapID, rec.x, rec.y, rec.zone, tostring(rec.npc) .. ": " .. tostring(rec.name), nil, {
+            kind = pinKind,
+            npcID = rec.npcID,
+            npcName = rec.npc,
+            entryKey = rec.entryKey,
+            recipeName = rec.name,
+            itemID = rec.itemID,
+            spellID = rec.spellID,
+        })
     else
         NS:Print(string.format("|cffffd100%s|r (%s) — %s%s",
             tostring(rec.npc or "Target"), tostring(rec.sourceLabel or ""), tostring(rec.zone or "?"),
@@ -6590,7 +6606,14 @@ local function PinBoEVendorLocation(rec)
     if type(LocateRecipeTarget) == "function" then
         LocateRecipeTarget(rec)
     elseif NS and NS.MapPins and type(NS.MapPins.SetPin) == "function" and rec.zone and rec.x and rec.y then
-        NS.MapPins:SetPin(rec.zone, rec.x, rec.y, tostring(rec.name or "BoE Recipe") .. " — " .. tostring(rec.npc or "Vendor"))
+        NS.MapPins:SetPin(rec.zone, rec.x, rec.y, tostring(rec.name or "BoE Recipe") .. " — " .. tostring(rec.npc or "Vendor"), {
+            kind = "vendor",
+            npcID = rec.npcID,
+            npcName = rec.npc,
+            recipeName = rec.name,
+            itemID = rec.itemID,
+            spellID = rec.spellID,
+        })
     end
 end
 
@@ -9019,6 +9042,7 @@ local function PinCampFeatureLocation(cr)
     if NS and NS.WaveTracker and type(NS.WaveTracker.LocateAndPinTarget) == "function" then
         NS.WaveTracker:LocateAndPinTarget({
             npc = cr.npc or cr.dungeon or cr.name,
+            npcID = cr.npcID,
             zone = cr.zone,
             subzone = cr.dungeon or cr.subzone,
             x = xNum,
@@ -9026,11 +9050,20 @@ local function PinCampFeatureLocation(cr)
             mapID = cr.mapID,
             sourceType = (cr.unlockSource == "trainer") and "Trainer" or "Dungeon Drop",
             recipeName = cr.name,
+            itemID = cr.itemID,
+            spellID = cr.spellID,
         })
     elseif NS and NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" then
         NS.WaveTracker:PlaceMapPin(cr.mapID, xNum, yNum, cr.zone,
             tostring(cr.name or "Camp Blueprint"),
-            "|cffffd100" .. tostring(cr.npc or cr.name or "Camp Blueprint") .. "|r")
+            "|cffffd100" .. tostring(cr.npc or cr.name or "Camp Blueprint") .. "|r", {
+                kind = (cr.unlockSource == "trainer") and "trainer" or "recipe",
+                npcID = cr.npcID,
+                npcName = cr.npc or cr.dungeon or cr.name,
+                recipeName = cr.name,
+                itemID = cr.itemID,
+                spellID = cr.spellID,
+            })
     end
 end
 
