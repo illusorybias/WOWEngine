@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.65.0.01 (2026-12-19 — P0 Hotfix: Fix ForeverBarker Interface 16001 CRAFT_SHOW Load Crash & Balanced Quick Menu — ERR-091)
+
+- **Fixed P0 `ERR-091` (`WOWEngine_ForeverBarker` Failing to Load & Invisible in `WOWEngine v1.65.0` — `Modules/WOWEngine_ForeverBarker/ForeverBarkerCore.lua`, `ForeverBarkerUI.lua`, `UI.lua`):**
+  - **Mirrored `ForeverBarker v1.2.0.01` Byte-Identically (`30/30` 7-Repo SHA-256 Parity = `MATCH=True`):** Wrapped all `evtFrame:RegisterEvent(...)` calls in `ForeverBarkerCore.lua` with `SafeRegisterEvent` (`pcall`) so the removed `CRAFT_SHOW` event on WoW `12.0` (`Interface 16001`) no longer throws `Attempt to register unknown event "CRAFT_SHOW"` at load time — restoring full initialization of `WOWEngineDB.foreverBarker`, `_G.ForeverBarker`, `NS.ForeverBarker`, `NS:RegisterSuiteModule("ForeverBarker", ...)`, `/fb`, `/he barker`, the Group Finder `ForeverBarker` side tab, `Options -> AddOns -> WOWEngine -> ForeverBarker Crafter Market`, Matrices Hub card, and Quick Menu section!
+  - **Native `16001` `C_TradeSkillUI` Fallback:** Added `pcall`-shielded `C_TradeSkillUI` book-scanning fallback inside `FB:ScanTradeSkillBook()` covering all professions including Enchanting on `Interface 16001`, plus `pcall`-protected `lfgWatch:RegisterEvent(...)` in `ForeverBarkerUI.lua`.
+  - **Balanced 2-Column `WOWEngine Quick Menu` (`UI.lua`):** Moved `ForeverSense (Trackers)` & `ForeverCrest (Lordaeron)` to the right column, cutting max Quick Menu height by `136px` (`669px -> 533px` left vs `510px` right) so `ForeverBarker Market` is always cleanly visible across all resolutions and UI scales.
+
 ## 1.65.0 (2026-12-17 — Full Feature Release: ForeverSense v1.1.0 Universal Multi-Tracker Auto-Discovery & Quick Icon Strip — FU-110)
 
 - **Mirrored `ForeverSense v1.1.0` Universal Multi-Tracker Upgrade (`Modules/WOWEngine_ForeverSense/`, `SettingsPanel.lua`, `UI.lua` — `FU-110`):**

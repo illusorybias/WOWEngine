@@ -2089,8 +2089,8 @@ FB:RegisterUIListener("ForeverBarkerMainUI", function(kind, payload)
 end)
 
 local lfgWatch = CreateFrame("Frame")
-lfgWatch:RegisterEvent("ADDON_LOADED")
-lfgWatch:RegisterEvent("PLAYER_LOGIN")
+pcall(lfgWatch.RegisterEvent, lfgWatch, "ADDON_LOADED")
+pcall(lfgWatch.RegisterEvent, lfgWatch, "PLAYER_LOGIN")
 lfgWatch:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_LOGIN" or arg1 == "Blizzard_GroupFinder_VanillaStyle" then
         FB:RefreshGroupFinderTab()

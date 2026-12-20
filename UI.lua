@@ -2266,32 +2266,6 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                     },
                 })
             end
-            if showForeverSense then
-                table.insert(leftSections, {
-                    header = "ForeverSense (Trackers)",
-                    items = {
-                        { label = "ForeverSense Settings", fn = function()
-                            if fsApi and fsApi.ToggleSettingsFrame then fsApi:ToggleSettingsFrame() end
-                        end },
-                        { label = "Pause / Resume Auto-Cycle", fn = function()
-                            if fsApi and fsApi.TogglePause then fsApi:TogglePause(false) end
-                        end },
-                    },
-                })
-            end
-            if hasForeverCrest then
-                table.insert(leftSections, {
-                    header = "ForeverCrest (Lordaeron)",
-                    items = {
-                        { label = "Crest Settings / 5-Spot HUD", fn = function()
-                            if fcApi and fcApi.ToggleSettingsFrame then fcApi:ToggleSettingsFrame() end
-                        end },
-                        { label = "Test Crest Alert (/fc test)", fn = function()
-                            if fcApi and fcApi.TriggerTestPreview then fcApi:TriggerTestPreview() end
-                        end },
-                    },
-                })
-            end
             table.insert(leftSections, {
                 header = "Minimap Controls",
                 items = {
@@ -2350,6 +2324,32 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                     { label = "HUD Counters",        fn = function() if NS.PerformanceTracker and NS.PerformanceTracker.OpenHUDManager then NS.PerformanceTracker:OpenHUDManager() end end },
                 },
             })
+            if showForeverSense then
+                table.insert(rightSections, {
+                    header = "ForeverSense (Trackers)",
+                    items = {
+                        { label = "ForeverSense Settings", fn = function()
+                            if fsApi and fsApi.ToggleSettingsFrame then fsApi:ToggleSettingsFrame() end
+                        end },
+                        { label = "Pause / Resume Auto-Cycle", fn = function()
+                            if fsApi and fsApi.TogglePause then fsApi:TogglePause(false) end
+                        end },
+                    },
+                })
+            end
+            if hasForeverCrest then
+                table.insert(rightSections, {
+                    header = "ForeverCrest (Lordaeron)",
+                    items = {
+                        { label = "Crest Settings / 5-Spot HUD", fn = function()
+                            if fcApi and fcApi.ToggleSettingsFrame then fcApi:ToggleSettingsFrame() end
+                        end },
+                        { label = "Test Crest Alert (/fc test)", fn = function()
+                            if fcApi and fcApi.TriggerTestPreview then fcApi:TriggerTestPreview() end
+                        end },
+                    },
+                })
+            end
 
             local hUsed, bUsed = 0, 0
             local function renderColumn(sections, colX)

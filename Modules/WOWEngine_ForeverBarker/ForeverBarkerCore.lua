@@ -38,7 +38,7 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.2.0"
+FB.VERSION = "1.2.0.01"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
@@ -586,35 +586,96 @@ end
 -- ============================================================================
 
 function FB:ScanTradeSkillBook()
-    if not (GetTradeSkillLine and GetNumTradeSkills and GetTradeSkillInfo) then return 0 end
-    local profName = GetTradeSkillLine()
-    local profKey = Data and Data:ResolveProfessionKey(profName)
-    if not profKey then return 0 end
-
+    local profName, profKey
     local list = {}
-    local num = GetNumTradeSkills() or 0
-    for i = 1, num do
-        local name, skillType = GetTradeSkillInfo(i)
-        if name and skillType ~= "header" and skillType ~= "subheader" then
-            local mats = ""
-            if GetTradeSkillNumReagents and GetTradeSkillReagentInfo then
-                local nr = GetTradeSkillNumReagents(i) or 0
-                if nr > 0 then
-                    local parts = {}
-                    for r = 1, math_min(nr, 4) do
-                        local rName, _, rCnt = GetTradeSkillReagentInfo(i, r)
-                        if rName then
-                            tbl_insert(parts, tostring(rCnt or 1) .. "x " .. rName)
+
+    if GetTradeSkillLine and GetNumTradeSkills and GetTradeSkillInfo then
+        local okL, pName = pcall(GetTradeSkillLine)
+        if okL and type(pName) == "string" and pName ~= "" then
+            profName = pName
+            profKey = Data and Data:ResolveProfessionKey(profName)
+        end
+        if profKey then
+            local okN, num = pcall(GetNumTradeSkills)
+            num = (okN and tonumber(num)) or 0
+            for i = 1, num do
+                local okI, name, skillType = pcall(GetTradeSkillInfo, i)
+                if okI and type(name) == "string" and name ~= "" and skillType ~= "header" and skillType ~= "subheader" then
+                    local mats = ""
+                    if GetTradeSkillNumReagents and GetTradeSkillReagentInfo then
+                        local okR, nr = pcall(GetTradeSkillNumReagents, i)
+                        nr = (okR and tonumber(nr)) or 0
+                        if nr > 0 then
+                            local parts = {}
+                            for r = 1, math_min(nr, 4) do
+                                local okRI, rName, _, rCnt = pcall(GetTradeSkillReagentInfo, i, r)
+                                if okRI and type(rName) == "string" and rName ~= "" then
+                                    tbl_insert(parts, tostring(rCnt or 1) .. "x " .. rName)
+                                end
+                            end
+                            mats = tbl_concat(parts, ", ")
                         end
                     end
-                    mats = tbl_concat(parts, ", ")
+                    if #list < 180 then
+                        tbl_insert(list, { n = str_gsub(name, "[|;]+", " "), m = str_gsub(mats, "[|;]+", " ") })
+                    end
                 end
-            end
-            if #list < 180 then
-                tbl_insert(list, { n = str_gsub(name, "[|;]+", " "), m = str_gsub(mats, "[|;]+", " ") })
             end
         end
     end
+
+    -- Interface 16001 (12.0 engine) native C_TradeSkillUI fallback (covers all professions + Enchanting!)
+    if #list == 0 and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function" then
+        if type(C_TradeSkillUI.GetBaseProfessionInfo) == "function" then
+            local okP, baseInfo = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+            if okP and type(baseInfo) == "table" and type(baseInfo.professionName) == "string" then
+                profName = baseInfo.professionName
+                profKey = Data and Data:ResolveProfessionKey(profName)
+            end
+        end
+        if profKey then
+            local okIDs, recipeIDs = pcall(C_TradeSkillUI.GetAllRecipeIDs)
+            if okIDs and type(recipeIDs) == "table" then
+                for _, rID in ipairs(recipeIDs) do
+                    if #list >= 180 then break end
+                    local okRI, rInfo = pcall(C_TradeSkillUI.GetRecipeInfo, rID)
+                    if okRI and type(rInfo) == "table" and rInfo.learned and type(rInfo.name) == "string" and rInfo.name ~= "" then
+                        local mats = ""
+                        if type(C_TradeSkillUI.GetRecipeSchematic) == "function" then
+                            local okS, schem = pcall(C_TradeSkillUI.GetRecipeSchematic, rID, false)
+                            if okS and type(schem) == "table" and type(schem.reagentSlotSchematics) == "table" then
+                                local parts = {}
+                                for _, slot in ipairs(schem.reagentSlotSchematics) do
+                                    if #parts >= 4 then break end
+                                    if type(slot) == "table" and type(slot.reagents) == "table" and slot.reagents[1] then
+                                        local rg = slot.reagents[1]
+                                        local rName = nil
+                                        if rg.itemID then
+                                            if C_Item and type(C_Item.GetItemNameByID) == "function" then
+                                                local okN2, nm = pcall(C_Item.GetItemNameByID, rg.itemID)
+                                                if okN2 and type(nm) == "string" and nm ~= "" then rName = nm end
+                                            end
+                                            if not rName and type(GetItemInfo) == "function" then
+                                                local okN3, nm = pcall(GetItemInfo, rg.itemID)
+                                                if okN3 and type(nm) == "string" and nm ~= "" then rName = nm end
+                                            end
+                                        end
+                                        if rName then
+                                            tbl_insert(parts, tostring(slot.quantityRequired or 1) .. "x " .. rName)
+                                        end
+                                    end
+                                end
+                                mats = tbl_concat(parts, ", ")
+                            end
+                        end
+                        tbl_insert(list, { n = str_gsub(rInfo.name, "[|;]+", " "), m = str_gsub(mats, "[|;]+", " ") })
+                    end
+                end
+            end
+        end
+    end
+
+    if not profKey or #list == 0 then return 0 end
     self:GetDB().myBooks[profKey] = list
     self:NotifyUI("BOOKS_UPDATED", profKey)
     if self.barkingActive then self:SendBarkerBeacon() end
@@ -2014,23 +2075,28 @@ function FB:AttachWOWEngine(weNS)
 end
 
 local evtFrame = CreateFrame("Frame")
-evtFrame:RegisterEvent("PLAYER_LOGIN")
-evtFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-evtFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
-evtFrame:RegisterEvent("TRADE_SKILL_SHOW")
-evtFrame:RegisterEvent("CRAFT_SHOW")
-evtFrame:RegisterEvent("CHAT_MSG_ADDON")
-evtFrame:RegisterEvent("PARTY_INVITE_REQUEST")
-evtFrame:RegisterEvent("TRADE_SHOW")
-evtFrame:RegisterEvent("TRADE_MONEY_CHANGED")
-evtFrame:RegisterEvent("TRADE_PLAYER_ITEM_CHANGED")
-evtFrame:RegisterEvent("TRADE_TARGET_ITEM_CHANGED")
-evtFrame:RegisterEvent("TRADE_ACCEPT_UPDATE")
-evtFrame:RegisterEvent("TRADE_CLOSED")
-evtFrame:RegisterEvent("UI_INFO_MESSAGE")
-evtFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
-evtFrame:RegisterEvent("PLAYER_DEAD")
-evtFrame:RegisterEvent("PLAYER_LOGOUT")
+local function SafeRegisterEvent(frame, ev)
+    if frame and frame.RegisterEvent and type(ev) == "string" then
+        pcall(frame.RegisterEvent, frame, ev)
+    end
+end
+SafeRegisterEvent(evtFrame, "PLAYER_LOGIN")
+SafeRegisterEvent(evtFrame, "PLAYER_ENTERING_WORLD")
+SafeRegisterEvent(evtFrame, "ZONE_CHANGED_NEW_AREA")
+SafeRegisterEvent(evtFrame, "TRADE_SKILL_SHOW")
+SafeRegisterEvent(evtFrame, "CRAFT_SHOW") -- Removed on Interface 16001 (12.0 engine); pcall-shielded!
+SafeRegisterEvent(evtFrame, "CHAT_MSG_ADDON")
+SafeRegisterEvent(evtFrame, "PARTY_INVITE_REQUEST")
+SafeRegisterEvent(evtFrame, "TRADE_SHOW")
+SafeRegisterEvent(evtFrame, "TRADE_MONEY_CHANGED")
+SafeRegisterEvent(evtFrame, "TRADE_PLAYER_ITEM_CHANGED")
+SafeRegisterEvent(evtFrame, "TRADE_TARGET_ITEM_CHANGED")
+SafeRegisterEvent(evtFrame, "TRADE_ACCEPT_UPDATE")
+SafeRegisterEvent(evtFrame, "TRADE_CLOSED")
+SafeRegisterEvent(evtFrame, "UI_INFO_MESSAGE")
+SafeRegisterEvent(evtFrame, "PLAYER_REGEN_DISABLED")
+SafeRegisterEvent(evtFrame, "PLAYER_DEAD")
+SafeRegisterEvent(evtFrame, "PLAYER_LOGOUT")
 
 evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     if event == "PLAYER_LOGIN" then
