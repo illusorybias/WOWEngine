@@ -76,7 +76,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.1.0.01"
+S.VERSION = "1.1.0.02"
 
 -- WoW 12.0 (Interface 16001) Secret Value Guard (ERR-088 / ERR-101):
 -- Prevents "attempt to compare a secret number value" on unit/aura/raid-target/cooldown APIs!
@@ -431,15 +431,25 @@ function S:GetChatMacroForChannel(line, prefChannel, fallbackWhenNoGeneral)
 end
 
 function S:RefreshHubSecureButton(force)
-    if not (self.mainFrame and self.mainFrame.hubAskBtn) then return end
-    if InCombatLockdown and InCombatLockdown() then return end
+    local f = self.mainFrame
+    if not (f and f.hubAskSlotBtn) then return end
+    if InCombatLockdown and InCombatLockdown() then
+        -- ERR-103: never touch the UIParent secure overlay in combat; flushed on PLAYER_REGEN_ENABLED
+        self._pendingHubOverlaySync = true
+        return
+    end
+    local slot = f.hubAskSlotBtn
     local hubLbl, hubMacro = self:GetHubSayButtonSpec()
-    if force or self.mainFrame.hubAskBtn._lastHubLbl ~= hubLbl or self.mainFrame.hubAskBtn._lastHubMacro ~= hubMacro then
-        self.mainFrame.hubAskBtn._lastHubLbl = hubLbl
-        self.mainFrame.hubAskBtn._lastHubMacro = hubMacro
-        self.mainFrame.hubAskBtn:SetText(hubLbl)
-        self.mainFrame.hubAskBtn:SetAttribute("macrotext", hubMacro)
-        self.mainFrame.hubAskBtn:SetAttribute("macrotext1", hubMacro)
+    if force or slot._lastHubLbl ~= hubLbl or slot._lastHubMacro ~= hubMacro then
+        slot._lastHubLbl = hubLbl
+        slot._lastHubMacro = hubMacro
+        slot:SetText(hubLbl)
+        local ov = self.hubAskSecureBtn
+        if ov then
+            ov:SetText(hubLbl)
+            ov:SetAttribute("macrotext", hubMacro)
+            ov:SetAttribute("macrotext1", hubMacro)
+        end
     end
 end
 
@@ -2059,6 +2069,470 @@ function S:GetSortedLeaders(scope)
 end
 
 -- ============================================================
+-- ERR-103: UIParent-Parented Secure Action Overlays
+-- Zero implicit parent protection -- SnuggiesToastFrame & SnuggiesMainFrame contain NO
+-- SecureActionButtonTemplate descendants, so both windows open / close / drag freely IN COMBAT.
+-- Each real click is received by a lazily-built UIParent-parented secure overlay that is
+-- anchored exactly over a plain UIPanelButtonTemplate "slot" button, only out of combat,
+-- and hidden by a "[combat] hide; show" visibility state driver (no Lua taint).
+-- (Same pattern as ForeverPort ERR-100.)
+-- ============================================================
+
+local function InCombat()
+    return (InCombatLockdown and InCombatLockdown()) and true or false
+end
+
+local function RegisterSpecialFrame(name)
+    if type(UISpecialFrames) ~= "table" then return end
+    for i = 1, #UISpecialFrames do
+        if UISpecialFrames[i] == name then return end
+    end
+    tinsert(UISpecialFrames, name)
+end
+
+local function SetOverlayStateDriver(btn, active)
+    if not btn then return end
+    if active then
+        if not btn._hasStateDriver then
+            if RegisterStateDriver then
+                pcall(RegisterStateDriver, btn, "visibility", "[combat] hide; show")
+            end
+            btn._hasStateDriver = true
+        end
+    else
+        if btn._hasStateDriver and UnregisterStateDriver then
+            pcall(UnregisterStateDriver, btn, "visibility")
+        end
+        btn._hasStateDriver = false
+    end
+end
+
+local function CreateUIParentSecureButton(globalName, labelText)
+    if InCombat() then return nil end
+    local btn = CreateFrame("Button", globalName, UIParent, "SecureActionButtonTemplate, UIPanelButtonTemplate")
+    btn:SetFrameStrata("HIGH")
+    btn:RegisterForClicks("AnyDown", "AnyUp")
+    btn:SetAttribute("useOnKeyDown", false)
+    btn:SetAttribute("type", "macro")
+    btn:SetAttribute("type1", "macro")
+    btn:SetAttribute("macrotext", "")
+    btn:SetAttribute("macrotext1", "")
+    if labelText then btn:SetText(labelText) end
+    btn:Hide()
+    return btn
+end
+
+local function StoreOverlaySig(btn, slot)
+    local sg = btn._sig
+    if not sg then
+        sg = {}
+        btn._sig = sg
+    end
+    sg[1] = slot.GetLeft and slot:GetLeft() or nil
+    sg[2] = slot.GetBottom and slot:GetBottom() or nil
+    sg[3] = slot.GetWidth and slot:GetWidth() or nil
+    sg[4] = slot.GetHeight and slot:GetHeight() or nil
+    sg[5] = (slot.GetEffectiveScale and slot:GetEffectiveScale()) or 1
+    sg[6] = (slot.GetFrameLevel and slot:GetFrameLevel()) or 0
+    sg[7] = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+end
+
+local function OverlaySigChanged(btn, slot)
+    local sg = btn._sig
+    if not sg then return true end
+    if sg[1] ~= (slot.GetLeft and slot:GetLeft() or nil) then return true end
+    if sg[2] ~= (slot.GetBottom and slot:GetBottom() or nil) then return true end
+    if sg[3] ~= (slot.GetWidth and slot:GetWidth() or nil) then return true end
+    if sg[4] ~= (slot.GetHeight and slot:GetHeight() or nil) then return true end
+    if sg[5] ~= ((slot.GetEffectiveScale and slot:GetEffectiveScale()) or 1) then return true end
+    if sg[6] ~= ((slot.GetFrameLevel and slot:GetFrameLevel()) or 0) then return true end
+    if sg[7] ~= ((UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1) then return true end
+    return false
+end
+
+local function AnchorOverlayToSlot(btn, win, slot)
+    if not btn or not win or not slot then return end
+    btn:SetFrameStrata(win.GetFrameStrata and win:GetFrameStrata() or "HIGH")
+    btn:SetFrameLevel((slot.GetFrameLevel and slot:GetFrameLevel() or 10) + 10)
+    btn:ClearAllPoints()
+    local left = slot.GetLeft and slot:GetLeft()
+    local bottom = slot.GetBottom and slot:GetBottom()
+    local w = slot.GetWidth and slot:GetWidth()
+    local h = slot.GetHeight and slot:GetHeight()
+    if type(left) == "number" and type(bottom) == "number" and type(w) == "number" and w > 0 and type(h) == "number" and h > 0 then
+        local sSlot = (slot.GetEffectiveScale and slot:GetEffectiveScale()) or 1
+        local sParent = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+        local ratio = (sParent > 0) and (sSlot / sParent) or 1
+        btn:SetSize(w * ratio, h * ratio)
+        btn:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * ratio, bottom * ratio)
+    else
+        btn:SetAllPoints(slot)
+        if C_Timer and C_Timer.After and not btn._resyncScheduled then
+            btn._resyncScheduled = true
+            C_Timer.After(0, function()
+                btn._resyncScheduled = nil
+                S:SyncSecureActionOverlays()
+            end)
+        end
+    end
+    StoreOverlaySig(btn, slot)
+end
+
+-- Lightweight drift monitor (runs ONLY while an overlay is live, out of combat, 5 Hz):
+-- re-anchors an overlay if its slot moved / rescaled / was re-leveled (e.g. toplevel raise or tracker docking).
+local overlayLive = {}
+local overlayMonitor = nil
+local overlayElapsed = 0
+
+local function OverlayMonitorOnUpdate(_, elapsed)
+    overlayElapsed = overlayElapsed + (elapsed or 0)
+    if overlayElapsed < 0.2 then return end
+    overlayElapsed = 0
+    if InCombat() then return end
+    for i = 1, #overlayLive do
+        local e = overlayLive[i]
+        if e.btn:IsShown() and not e.win._dragging and OverlaySigChanged(e.btn, e.slot) then
+            S:SyncSecureActionOverlays()
+            return
+        end
+    end
+end
+
+local function UpdateOverlayMonitor()
+    if #overlayLive > 0 then
+        if not overlayMonitor then
+            overlayMonitor = CreateFrame("Frame")
+            S._overlayMonitor = overlayMonitor
+        end
+        overlayMonitor:SetScript("OnUpdate", OverlayMonitorOnUpdate)
+    elseif overlayMonitor then
+        overlayMonitor:SetScript("OnUpdate", nil)
+    end
+end
+
+-- Keeps the toast's secure primary state (stored on the plain toast frame) and the visual slot in sync;
+-- the UIParent secure overlay is only ever touched out of combat.
+function S:ApplyToastSecureState(label, macro)
+    local f = self.toastFrame
+    if not f then return end
+    if macro ~= nil then f._securePrimaryMacro = macro end
+    if label ~= nil then
+        f._securePrimaryLabel = label
+        if f.primaryBtn then f.primaryBtn:SetText(label) end
+    end
+    local btn = self.toastSecureBtn
+    if btn and not InCombat() then
+        if label ~= nil then btn:SetText(label) end
+        if macro ~= nil then
+            btn:SetAttribute("macrotext", macro)
+            btn:SetAttribute("macrotext1", macro)
+        end
+    end
+end
+
+function S:EnsureToastSecureBtn()
+    if self.toastSecureBtn then return self.toastSecureBtn end
+    local btn = CreateUIParentSecureButton("SnuggiesToastSecureBtn")
+    if not btn then return nil end
+
+    -- SecureActionButtonTemplate for open-world /say (100% Blizzard hardware-event compliant, zero ADDON_ACTION_BLOCKED)
+    -- Register both AnyDown & AnyUp + useOnKeyDown=false and NEVER call SetScript("OnClick", ...) on this button.
+    -- FU-062 + FU-069 + FU-079: Keep the toast open after clicking /s with "(Sent #N)" feedback, and rotate to the next
+    -- non-repeating WoW: Forever humorous line out of combat so every click stays fresh.
+    btn:HookScript("PreClick", function(b, _, down)
+        if down then return end
+        if InCombatLockdown and InCombatLockdown() then return end
+        local f = S.toastFrame
+        if not f then return end
+        if f._hostBagClick then
+            local m = S:WithHostDiamondMacro("/use item:" .. SLEEPING_BAG_ITEM_ID)
+            b:SetAttribute("macrotext", m)
+            b:SetAttribute("macrotext1", m)
+        elseif f._rotateHostInvite then
+            local rawM = f._rawHostMacro
+            if type(rawM) == "string" and rawM ~= "" then
+                local m = S:WithHostDiamondMacro(rawM)
+                b:SetAttribute("macrotext", m)
+                b:SetAttribute("macrotext1", m)
+            end
+        elseif f._clearDiamondClick then
+            local m = S:GetClearDiamondMacro()
+            b:SetAttribute("macrotext", m)
+            b:SetAttribute("macrotext1", m)
+        elseif f._clearDiamondPrefix then
+            local rawM = f._rawClearMacro
+            if type(rawM) == "string" and rawM ~= "" then
+                local m = S:WithClearDiamondMacro(rawM)
+                b:SetAttribute("macrotext", m)
+                b:SetAttribute("macrotext1", m)
+            end
+        end
+    end)
+    btn:HookScript("PostClick", function(b, _, down)
+        local f = S.toastFrame
+        if not down and f and f.titleText then
+            f._sayClicks = (f._sayClicks or 0) + 1
+            local baseTitle = f._baseTitle or "|cfff5a623Snuggies Alert|r"
+            f.titleText:SetText(baseTitle .. " |cff10b981(Sent #" .. f._sayClicks .. ")|r")
+            if f._rotateAskLine then
+                S._lastAskClickedAt = time()
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    local nextMacro, shortTag = S:GetAskMacroText()
+                    S:ApplyToastSecureState("Ask for Snuggies (" .. shortTag .. ")", nextMacro)
+                end
+            elseif f._rotateThankLine then
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    local nextMacro, shortTag, resolvedMode = S:GetThankYouMacroText()
+                    local lbl = (resolvedMode == "PARTY") and "Thanks in /p" or ((resolvedMode == "GENERAL") and ("Post Thanks (" .. shortTag .. ")") or "Say Thanks (/s)")
+                    S:ApplyToastSecureState(lbl, nextMacro)
+                end
+            elseif f._rotateHostInvite then
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    local rawMacro, shortTag = S:GetChatMacroForChannel(S:GetHostInviteLine(), S:GetShoutChatChannel(), "SAY")
+                    f._rawHostMacro = rawMacro
+                    local nextMacro = S:WithHostDiamondMacro(rawMacro)
+                    S:ApplyToastSecureState("Invite for Snuggies (" .. shortTag .. ")", nextMacro)
+                end
+            elseif f._rotateRestedTier then
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    local nextLine = S:NextRestedStackLine(f._rotateRestedTier)
+                    local nextMacro, shortTag, resolvedMode = S:GetChatMacroForChannel(nextLine, S:GetPointsChatChannel(), "SAY")
+                    local tierNum = tonumber(f._rotateRestedTier) or 1
+                    local lbl = (resolvedMode == "GENERAL")
+                        and ("Post Stack " .. tierNum .. "/3 (" .. shortTag .. ")")
+                        or ((resolvedMode == "PARTY") and ("Send Stack " .. tierNum .. "/3 (/p)") or ("Say Stack " .. tierNum .. "/3 (/s)"))
+                    S:ApplyToastSecureState(lbl, nextMacro)
+                    if f.bodyText then
+                        f.bodyText:SetText('"' .. nextLine .. '"')
+                    end
+                end
+            elseif f._hostBagClick then
+                -- FU-083 / ERR-065: Defer parent Hide() & ArmBagDown out of synchronous SecureActionButton PostClick
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.1, function()
+                        if f and f.IsShown and f:IsShown() and S._toastKind == "refresh" then
+                            f:Hide()
+                        end
+                        if not (InCombatLockdown and InCombatLockdown()) then
+                            pcall(S.ArmBagDown, S, 5)
+                        end
+                    end)
+                else
+                    f:Hide()
+                    pcall(S.ArmBagDown, S, 5)
+                end
+            elseif f._leaveAfterSay then
+                S._justLeftViaSnuggiesAt = time()
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.05, function()
+                        if f and f.IsShown and f:IsShown() then
+                            f:Hide()
+                        end
+                        S:PerformLeaveParty()
+                    end)
+                else
+                    f:Hide()
+                    S:PerformLeaveParty()
+                end
+            elseif f._hideAfterSay then
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.05, function()
+                        if f and f.IsShown and f:IsShown() then
+                            f:Hide()
+                        end
+                    end)
+                else
+                    f:Hide()
+                end
+            end
+        end
+    end)
+    self.toastSecureBtn = btn
+    return btn
+end
+
+function S:EnsureHubHostToggleSecureBtn()
+    if self.hubHostToggleSecureBtn then return self.hubHostToggleSecureBtn end
+    -- ERR-068: Hardware-secure Toggle Host button applies /target player + /tm 3 on ON, /tm 0 on OFF!
+    local btn = CreateUIParentSecureButton("SnuggiesHubHostToggleSecureBtn", "Toggle Host")
+    if not btn then return nil end
+    btn:HookScript("PreClick", function(b, _, down)
+        if down or (InCombatLockdown and InCombatLockdown()) then return end
+        local curOn = (S:EnsureDB().settings.hostEnabled == true) or (time() <= (S.bagDownUntil or 0))
+        local m = ""
+        b._ranClearDiamond = false
+        b._ranSetDiamond = false
+        if curOn then
+            m = S:GetClearDiamondMacro()
+            if m ~= "" then b._ranClearDiamond = true end
+        elseif S:CanUseHostDiamondMacro() then
+            m = S:BuildPlayerDiamondMacro(3)
+            if m ~= "" then b._ranSetDiamond = true end
+        end
+        b:SetAttribute("macrotext", m)
+        b:SetAttribute("macrotext1", m)
+    end)
+    btn:HookScript("PostClick", function(b, _, down)
+        if not down then
+            if b._ranClearDiamond then
+                b._ranClearDiamond = false
+                S._hostDiamondApplied = false
+                S._clearedDiamondBySecureClick = true
+            elseif b._ranSetDiamond then
+                b._ranSetDiamond = false
+                S._hostDiamondApplied = true
+            end
+            pcall(S.ToggleHostMode, S)
+        end
+    end)
+    self.hubHostToggleSecureBtn = btn
+    return btn
+end
+
+function S:EnsureHubBagDownSecureBtn()
+    if self.hubBagDownSecureBtn then return self.hubBagDownSecureBtn end
+    -- ERR-068: Hardware-secure Bag Down 5m button applies /target player + /tm 3 cleanly!
+    local btn = CreateUIParentSecureButton("SnuggiesHubBagDownSecureBtn", "Bag Down 5m")
+    if not btn then return nil end
+    btn:HookScript("PreClick", function(b, _, down)
+        if down or (InCombatLockdown and InCombatLockdown()) then return end
+        local m = S:CanUseHostDiamondMacro() and S:BuildPlayerDiamondMacro(3) or ""
+        b._ranSetDiamond = (m ~= "")
+        b:SetAttribute("macrotext", m)
+        b:SetAttribute("macrotext1", m)
+    end)
+    btn:HookScript("PostClick", function(b, _, down)
+        if not down then
+            if b._ranSetDiamond then
+                b._ranSetDiamond = false
+                S._hostDiamondApplied = true
+            end
+            pcall(S.ArmBagDown, S, 5)
+        end
+    end)
+    self.hubBagDownSecureBtn = btn
+    return btn
+end
+
+function S:EnsureHubAskSecureBtn()
+    if self.hubAskSecureBtn then return self.hubAskSecureBtn end
+    local initLbl, initMacro = self:GetHubSayButtonSpec()
+    local btn = CreateUIParentSecureButton("SnuggiesHubAskSecureBtn", initLbl)
+    if not btn then return nil end
+    btn:SetAttribute("macrotext", initMacro)
+    btn:SetAttribute("macrotext1", initMacro)
+    btn:HookScript("PreClick", function(b, _, down)
+        if down or (InCombatLockdown and InCombatLockdown()) then return end
+        local curLbl, curMacro = S:GetHubSayButtonSpec()
+        b:SetText(curLbl)
+        b:SetAttribute("macrotext", curMacro)
+        b:SetAttribute("macrotext1", curMacro)
+    end)
+    btn:HookScript("PostClick", function(b, _, down)
+        if not down then
+            local _, _, isHostBtn = S:GetHubSayButtonSpec()
+            if not isHostBtn then
+                S._lastAskClickedAt = time()
+            end
+            if not (InCombatLockdown and InCombatLockdown()) then
+                local nextLbl, nextMacro = S:GetHubSayButtonSpec()
+                b:SetText(nextLbl)
+                b:SetAttribute("macrotext", nextMacro)
+                b:SetAttribute("macrotext1", nextMacro)
+                local mf = S.mainFrame
+                local slot = mf and mf.hubAskSlotBtn
+                if slot then
+                    slot:SetText(nextLbl)
+                    slot._lastHubLbl = nextLbl
+                    slot._lastHubMacro = nextMacro
+                end
+            end
+        end
+    end)
+    self.hubAskSecureBtn = btn
+    return btn
+end
+
+-- Positions each UIParent secure overlay exactly over its plain slot button ONLY while the owning window is
+-- shown, not being dragged, and we are OUT of combat. In combat only plain slot buttons are touched (the
+-- visibility state driver hides every overlay with zero Lua taint); PLAYER_REGEN_ENABLED cleans up anything
+-- left behind when a window was closed mid-combat.
+function S:SyncSecureActionOverlays(forceCombat)
+    local inCombat = (forceCombat == true) or InCombat()
+    local tf, mf = self.toastFrame, self.mainFrame
+
+    -- 1. Plain slot buttons (always safe in combat)
+    if tf and tf.primaryBtn then
+        if inCombat and tf._useSecurePrimary then
+            tf.primaryBtn:Disable()
+        else
+            tf.primaryBtn:Enable()
+        end
+    end
+    local askSlot = mf and mf.hubAskSlotBtn
+    local specOk, specLbl, specMacro = false, nil, nil
+    if askSlot then
+        if inCombat then
+            askSlot:SetText("Ask (Combat)")
+            askSlot:Disable()
+        else
+            -- single GetHubSayButtonSpec() call per sync (it advances the ask-line shuffle bag)
+            specOk, specLbl, specMacro = pcall(self.GetHubSayButtonSpec, self)
+            if specOk and type(specLbl) == "string" then
+                askSlot:SetText(specLbl)
+            end
+            askSlot:Enable()
+        end
+    end
+    if inCombat then return end
+    self._pendingHubOverlaySync = false
+
+    -- 2. UIParent secure overlays (out of combat only)
+    for i = #overlayLive, 1, -1 do overlayLive[i] = nil end
+
+    local function handle(key, ensureFn, win, slot, wanted, prep)
+        local btn = self[key]
+        if wanted and win and slot then
+            btn = ensureFn(self)
+            if btn then
+                if prep then prep(btn) end
+                AnchorOverlayToSlot(btn, win, slot)
+                SetOverlayStateDriver(btn, true)
+                btn:Show()
+                overlayLive[#overlayLive + 1] = { btn = btn, win = win, slot = slot }
+            end
+        elseif btn then
+            SetOverlayStateDriver(btn, false)
+            btn:ClearAllPoints()
+            btn:Hide()
+        end
+    end
+
+    local toastWanted = (tf and tf:IsShown() and tf._useSecurePrimary and not tf._dragging) and true or false
+    handle("toastSecureBtn", self.EnsureToastSecureBtn, tf, tf and tf.primaryBtn, toastWanted, function(btn)
+        btn:SetText(tf._securePrimaryLabel or "OK")
+        local m = tf._securePrimaryMacro or ""
+        btn:SetAttribute("macrotext", m)
+        btn:SetAttribute("macrotext1", m)
+    end)
+
+    local hubWanted = (mf and mf:IsShown() and not mf._dragging) and true or false
+    handle("hubHostToggleSecureBtn", self.EnsureHubHostToggleSecureBtn, mf, mf and mf.hubHostToggleSlotBtn, hubWanted)
+    handle("hubBagDownSecureBtn", self.EnsureHubBagDownSecureBtn, mf, mf and mf.hubBagDownSlotBtn, hubWanted)
+    handle("hubAskSecureBtn", self.EnsureHubAskSecureBtn, mf, askSlot, hubWanted, function(btn)
+        if specOk and type(specLbl) == "string" then
+            btn:SetText(specLbl)
+            btn:SetAttribute("macrotext", specMacro)
+            btn:SetAttribute("macrotext1", specMacro)
+            askSlot._lastHubLbl = specLbl
+            askSlot._lastHubMacro = specMacro
+        end
+    end)
+
+    UpdateOverlayMonitor()
+end
+
+-- ============================================================
 -- Humorous Toast Frame (Hardware-Click Compliant /s & Actions)
 -- ============================================================
 
@@ -2098,7 +2572,11 @@ function S:EnsureToastFrame()
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(selfFrame) selfFrame:StartMoving() end)
+    f:SetScript("OnDragStart", function(selfFrame)
+        selfFrame._dragging = true
+        selfFrame:StartMoving()
+        S:SyncSecureActionOverlays()
+    end)
     f:SetScript("OnDragStop", function(selfFrame)
         selfFrame:StopMovingOrSizing()
         local p, _, _, x, y = selfFrame:GetPoint(1)
@@ -2106,7 +2584,16 @@ function S:EnsureToastFrame()
         db.toastPos.x = math_floor((x or 0) + 0.5)
         db.toastPos.y = math_floor((y or -245) + 0.5)
         db.toastPosCustom = true
+        selfFrame._dragging = false
+        S:SyncSecureActionOverlays()
     end)
+    -- ERR-103: unprotected window -> Show/Hide/drag always legal; keep the UIParent secure overlay in sync.
+    f:HookScript("OnShow", function() S:SyncSecureActionOverlays() end)
+    f:HookScript("OnHide", function(selfFrame)
+        selfFrame._dragging = false
+        S:SyncSecureActionOverlays()
+    end)
+    RegisterSpecialFrame("SnuggiesToastFrame")
     self:PositionToastFrame(f)
 
     self:ApplyBackdrop(f, "window")
@@ -2129,9 +2616,7 @@ function S:EnsureToastFrame()
         elseif S._toastKind == "refresh" then
             S:SnoozeRefreshAlerts(15)
         end
-        if not (InCombatLockdown and InCombatLockdown()) then
-            f:Hide()
-        end
+        f:Hide()
     end)
 
     local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -2148,136 +2633,8 @@ function S:EnsureToastFrame()
     primaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
     f.primaryBtn = primaryBtn
 
-    -- SecureActionButtonTemplate for open-world /say (100% Blizzard hardware-event compliant, zero ADDON_ACTION_BLOCKED)
-    -- Register both AnyDown & AnyUp + useOnKeyDown=false and NEVER call SetScript("OnClick", ...) on this button.
-    -- FU-062 + FU-069 + FU-079: Keep the toast open after clicking /s with "(Sent #N)" feedback, and rotate to the next
-    -- non-repeating WoW: Forever humorous line out of combat so every click stays fresh.
-    local securePrimaryBtn = CreateFrame("Button", "SnuggiesToastSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
-    securePrimaryBtn:SetSize(236, 24)
-    securePrimaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
-    securePrimaryBtn:RegisterForClicks("AnyDown", "AnyUp")
-    securePrimaryBtn:SetAttribute("useOnKeyDown", false)
-    securePrimaryBtn:SetAttribute("type", "macro")
-    securePrimaryBtn:SetAttribute("type1", "macro")
-    securePrimaryBtn:HookScript("PreClick", function(btn, _, down)
-        if down then return end
-        if InCombatLockdown and InCombatLockdown() then return end
-        if f._hostBagClick then
-            local m = S:WithHostDiamondMacro("/use item:" .. SLEEPING_BAG_ITEM_ID)
-            btn:SetAttribute("macrotext", m)
-            btn:SetAttribute("macrotext1", m)
-        elseif f._rotateHostInvite then
-            local rawM = btn._rawHostMacro
-            if type(rawM) == "string" and rawM ~= "" then
-                local m = S:WithHostDiamondMacro(rawM)
-                btn:SetAttribute("macrotext", m)
-                btn:SetAttribute("macrotext1", m)
-            end
-        elseif f._clearDiamondClick then
-            local m = S:GetClearDiamondMacro()
-            btn:SetAttribute("macrotext", m)
-            btn:SetAttribute("macrotext1", m)
-        elseif f._clearDiamondPrefix then
-            local rawM = btn._rawClearMacro
-            if type(rawM) == "string" and rawM ~= "" then
-                local m = S:WithClearDiamondMacro(rawM)
-                btn:SetAttribute("macrotext", m)
-                btn:SetAttribute("macrotext1", m)
-            end
-        end
-    end)
-    securePrimaryBtn:HookScript("PostClick", function(btn, _, down)
-        if not down and f and f.titleText then
-            f._sayClicks = (f._sayClicks or 0) + 1
-            local baseTitle = f._baseTitle or "|cfff5a623Snuggies Alert|r"
-            f.titleText:SetText(baseTitle .. " |cff10b981(Sent #" .. f._sayClicks .. ")|r")
-            if f._rotateAskLine then
-                S._lastAskClickedAt = time()
-                if not (InCombatLockdown and InCombatLockdown()) then
-                    local nextMacro, shortTag = S:GetAskMacroText()
-                    btn:SetAttribute("macrotext", nextMacro)
-                    btn:SetAttribute("macrotext1", nextMacro)
-                    btn:SetText("Ask for Snuggies (" .. shortTag .. ")")
-                end
-            elseif f._rotateThankLine then
-                if not (InCombatLockdown and InCombatLockdown()) then
-                    local nextMacro, shortTag, resolvedMode = S:GetThankYouMacroText()
-                    btn:SetAttribute("macrotext", nextMacro)
-                    btn:SetAttribute("macrotext1", nextMacro)
-                    local lbl = (resolvedMode == "PARTY") and "Thanks in /p" or ((resolvedMode == "GENERAL") and ("Post Thanks (" .. shortTag .. ")") or "Say Thanks (/s)")
-                    btn:SetText(lbl)
-                end
-            elseif f._rotateHostInvite then
-                if not (InCombatLockdown and InCombatLockdown()) then
-                    local rawMacro, shortTag = S:GetChatMacroForChannel(S:GetHostInviteLine(), S:GetShoutChatChannel(), "SAY")
-                    btn._rawHostMacro = rawMacro
-                    local nextMacro = S:WithHostDiamondMacro(rawMacro)
-                    btn:SetAttribute("macrotext", nextMacro)
-                    btn:SetAttribute("macrotext1", nextMacro)
-                    btn:SetText("Invite for Snuggies (" .. shortTag .. ")")
-                end
-            elseif f._rotateRestedTier then
-                if not (InCombatLockdown and InCombatLockdown()) then
-                    local nextLine = S:NextRestedStackLine(f._rotateRestedTier)
-                    local nextMacro, shortTag, resolvedMode = S:GetChatMacroForChannel(nextLine, S:GetPointsChatChannel(), "SAY")
-                    btn:SetAttribute("macrotext", nextMacro)
-                    btn:SetAttribute("macrotext1", nextMacro)
-                    local tierNum = tonumber(f._rotateRestedTier) or 1
-                    local lbl = (resolvedMode == "GENERAL")
-                        and ("Post Stack " .. tierNum .. "/3 (" .. shortTag .. ")")
-                        or ((resolvedMode == "PARTY") and ("Send Stack " .. tierNum .. "/3 (/p)") or ("Say Stack " .. tierNum .. "/3 (/s)"))
-                    btn:SetText(lbl)
-                    if f.bodyText then
-                        f.bodyText:SetText('"' .. nextLine .. '"')
-                    end
-                end
-            elseif f._hostBagClick then
-                -- FU-083 / ERR-065: Defer parent Hide() & ArmBagDown out of synchronous SecureActionButton PostClick
-                if C_Timer and C_Timer.After then
-                    C_Timer.After(0.1, function()
-                        if not (InCombatLockdown and InCombatLockdown()) then
-                            if f and f.IsShown and f:IsShown() and S._toastKind == "refresh" then
-                                f:Hide()
-                            end
-                            pcall(S.ArmBagDown, S, 5)
-                        end
-                    end)
-                else
-                    if not (InCombatLockdown and InCombatLockdown()) then
-                        f:Hide()
-                    end
-                    pcall(S.ArmBagDown, S, 5)
-                end
-            elseif f._leaveAfterSay then
-                S._justLeftViaSnuggiesAt = time()
-                if C_Timer and C_Timer.After then
-                    C_Timer.After(0.05, function()
-                        if f and f.IsShown and f:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
-                            f:Hide()
-                        end
-                        S:PerformLeaveParty()
-                    end)
-                else
-                    if not (InCombatLockdown and InCombatLockdown()) then
-                        f:Hide()
-                    end
-                    S:PerformLeaveParty()
-                end
-            elseif f._hideAfterSay then
-                if C_Timer and C_Timer.After then
-                    C_Timer.After(0.05, function()
-                        if f and f.IsShown and f:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
-                            f:Hide()
-                        end
-                    end)
-                elseif not (InCombatLockdown and InCombatLockdown()) then
-                    f:Hide()
-                end
-            end
-        end
-    end)
-    securePrimaryBtn:Hide()
-    f.securePrimaryBtn = securePrimaryBtn
+    -- ERR-103: The open-world /say, host-invite and Purple Diamond macros run on a UIParent-parented secure
+    -- overlay (S:EnsureToastSecureBtn) positioned exactly over this plain primaryBtn "slot". ZERO Secure* children here.
 
     local secondaryBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     secondaryBtn:SetSize(134, 24)
@@ -2295,9 +2652,7 @@ function S:EnsureToastFrame()
             S:CancelHostNudgeTimers()
         end
         S:SnoozeRefreshAlerts(15)
-        if not (InCombatLockdown and InCombatLockdown()) then
-            f:Hide()
-        end
+        f:Hide()
     end)
     snoozeBtn:Hide()
     f.snoozeBtn = snoozeBtn
@@ -2317,9 +2672,8 @@ end
 function S:HideToastIfKind(kind)
     if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() then
         if (not kind) or (self._toastKind == kind) then
-            if not (InCombatLockdown and InCombatLockdown()) then
-                self.toastFrame:Hide()
-            end
+            -- ERR-103: toast is an unprotected frame now -> Hide() is always legal (even in combat)
+            self.toastFrame:Hide()
         end
     end
 end
@@ -2372,7 +2726,6 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     if showSnooze and f.snoozeBtn then
         f:SetSize(468, 112)
         f.primaryBtn:SetSize(162, 24)
-        f.securePrimaryBtn:SetSize(162, 24)
         f.secondaryBtn:ClearAllPoints()
         f.secondaryBtn:SetSize(148, 24)
         f.secondaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 184, 12)
@@ -2384,7 +2737,6 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     else
         f:SetSize(412, 112)
         f.primaryBtn:SetSize(236, 24)
-        f.securePrimaryBtn:SetSize(236, 24)
         f.secondaryBtn:ClearAllPoints()
         f.secondaryBtn:SetSize(134, 24)
         f.secondaryBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
@@ -2395,37 +2747,38 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     f.bodyText:SetText(bodyText or "")
 
     if type(primaryAction) == "string" and primaryAction ~= "" then
-        f.primaryBtn:Hide()
-        f.securePrimaryBtn:SetText(primaryLabel or "OK")
-        f.securePrimaryBtn:SetAttribute("useOnKeyDown", false)
-        f.securePrimaryBtn:SetAttribute("type", "macro")
-        f.securePrimaryBtn:SetAttribute("type1", "macro")
+        -- ERR-103: plain primaryBtn is the visual slot; the UIParent secure overlay (S.toastSecureBtn) gets the real click.
+        f._useSecurePrimary = true
+        f._securePrimaryLabel = primaryLabel or "OK"
+        f._securePrimaryMacro = primaryAction
         if f._rotateHostInvite then
             local rawHost = str_gsub(primaryAction, "^/target player\n/tm 3\n/targetlasttarget\n", "")
             rawHost = str_gsub(rawHost, "^/target player\n/tm 3\n/cleartarget\n", "")
             rawHost = str_gsub(rawHost, "^/tm 3\n", "")
-            f.securePrimaryBtn._rawHostMacro = rawHost
-            f.securePrimaryBtn._rawClearMacro = nil
+            f._rawHostMacro = rawHost
+            f._rawClearMacro = nil
         elseif f._clearDiamondPrefix then
             local rawClr = str_gsub(primaryAction, "^/target player\n/tm 0\n/targetlasttarget\n", "")
             rawClr = str_gsub(rawClr, "^/target player\n/tm 0\n/cleartarget\n", "")
             rawClr = str_gsub(rawClr, "^/tm 0\n", "")
-            f.securePrimaryBtn._rawClearMacro = rawClr
-            f.securePrimaryBtn._rawHostMacro = nil
+            f._rawClearMacro = rawClr
+            f._rawHostMacro = nil
         else
-            f.securePrimaryBtn._rawHostMacro = nil
-            f.securePrimaryBtn._rawClearMacro = nil
+            f._rawHostMacro = nil
+            f._rawClearMacro = nil
         end
-        f.securePrimaryBtn:SetAttribute("macrotext", primaryAction)
-        f.securePrimaryBtn:SetAttribute("macrotext1", primaryAction)
-        f.securePrimaryBtn:Show()
+        f.primaryBtn:SetText(f._securePrimaryLabel)
+        f.primaryBtn:SetScript("OnClick", function() S:SyncSecureActionOverlays() end)
+        f.primaryBtn:Show()
     else
-        f.securePrimaryBtn:Hide()
+        f._useSecurePrimary = false
+        f._securePrimaryLabel = nil
+        f._securePrimaryMacro = nil
+        f._rawHostMacro = nil
+        f._rawClearMacro = nil
         f.primaryBtn:SetText(primaryLabel or "OK")
         f.primaryBtn:SetScript("OnClick", function()
-            if not (InCombatLockdown and InCombatLockdown()) then
-                f:Hide()
-            end
+            f:Hide()
             if type(primaryAction) == "function" then
                 pcall(primaryAction)
             end
@@ -2435,9 +2788,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
 
     f.secondaryBtn:SetText(secondaryLabel or "Snooze 15m")
     f.secondaryBtn:SetScript("OnClick", function()
-        if not (InCombatLockdown and InCombatLockdown()) then
-            f:Hide()
-        end
+        f:Hide()
         if type(secondaryFn) == "function" then
             pcall(secondaryFn)
         else
@@ -2447,6 +2798,7 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
     end)
 
     f:Show()
+    self:SyncSecureActionOverlays()
 end
 
 function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
@@ -2582,24 +2934,27 @@ function S:ScheduleHostInviteNudges()
             local partySize = (count == 0) and 1 or count
             if S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown() and S._toastKind == "host" then
                 local nextMacro, shortTag = S:GetHostInviteMacroText()
-                if not (InCombatLockdown and InCombatLockdown()) and S.toastFrame.securePrimaryBtn then
-                    S.toastFrame.securePrimaryBtn:SetText("Invite for Snuggies (" .. shortTag .. ")")
-                    S.toastFrame.securePrimaryBtn:SetAttribute("macrotext", nextMacro)
-                    S.toastFrame.securePrimaryBtn:SetAttribute("macrotext1", nextMacro)
-                end
+                S:ApplyToastSecureState("Invite for Snuggies (" .. shortTag .. ")", nextMacro)
                 if S.toastFrame.titleText then
                     S.toastFrame._baseTitle = "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r"
                     S.toastFrame.titleText:SetText(S.toastFrame._baseTitle .. " |cffffd100* Ready to Shout!|r")
                 end
-                if S.toastFrame.securePrimaryBtn and S.toastFrame.securePrimaryBtn.LockHighlight then
-                    pcall(S.toastFrame.securePrimaryBtn.LockHighlight, S.toastFrame.securePrimaryBtn)
-                    if C_Timer and C_Timer.After then
-                        C_Timer.After(1.8, function()
-                            if S.toastFrame and S.toastFrame.securePrimaryBtn and S.toastFrame.securePrimaryBtn.UnlockHighlight then
-                                pcall(S.toastFrame.securePrimaryBtn.UnlockHighlight, S.toastFrame.securePrimaryBtn)
-                            end
-                        end)
+                local function SetPulse(on)
+                    local tf = S.toastFrame
+                    if not tf then return end
+                    local targets = { tf.primaryBtn }
+                    if S.toastSecureBtn and not (InCombatLockdown and InCombatLockdown()) then
+                        targets[#targets + 1] = S.toastSecureBtn
                     end
+                    for ti = 1, #targets do
+                        local tb = targets[ti]
+                        local fn = on and tb.LockHighlight or tb.UnlockHighlight
+                        if fn then pcall(fn, tb) end
+                    end
+                end
+                SetPulse(true)
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(1.8, function() SetPulse(false) end)
                 end
                 S:ShowRaidWarning(str_format("Snuggies Camp (%d/5) -- click 'Invite for Snuggies (%s)' to shout a fresh invite!", partySize, shortTag), false)
             end
@@ -4037,19 +4392,14 @@ function S:ApplyHostDiamondMarker()
     end
     if not (InCombatLockdown and InCombatLockdown()) then
         self:RefreshHubSecureButton(false)
-        if self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown()
-            and self._toastKind == "host" and self.toastFrame.securePrimaryBtn
-        then
-            local rawM = self.toastFrame.securePrimaryBtn._rawHostMacro
+        local tf = self.toastFrame
+        if tf and tf.IsShown and tf:IsShown() and self._toastKind == "host" and tf._useSecurePrimary then
+            local rawM = tf._rawHostMacro
             if type(rawM) == "string" and rawM ~= "" then
-                local nextMacro = self:WithHostDiamondMacro(rawM)
-                self.toastFrame.securePrimaryBtn:SetAttribute("macrotext", nextMacro)
-                self.toastFrame.securePrimaryBtn:SetAttribute("macrotext1", nextMacro)
+                self:ApplyToastSecureState(nil, self:WithHostDiamondMacro(rawM))
             else
                 local nextMacro, shortTag = self:GetHostInviteMacroText()
-                self.toastFrame.securePrimaryBtn:SetText("Invite for Snuggies (" .. shortTag .. ")")
-                self.toastFrame.securePrimaryBtn:SetAttribute("macrotext", nextMacro)
-                self.toastFrame.securePrimaryBtn:SetAttribute("macrotext1", nextMacro)
+                self:ApplyToastSecureState("Invite for Snuggies (" .. shortTag .. ")", nextMacro)
             end
         end
     end
@@ -4445,8 +4795,16 @@ function S:CreateMainFrame()
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(selfFrame) selfFrame:StartMoving() end)
-    f:SetScript("OnDragStop", function(selfFrame) selfFrame:StopMovingOrSizing() end)
+    f:SetScript("OnDragStart", function(selfFrame)
+        selfFrame._dragging = true
+        selfFrame:StartMoving()
+        S:SyncSecureActionOverlays()
+    end)
+    f:SetScript("OnDragStop", function(selfFrame)
+        selfFrame:StopMovingOrSizing()
+        selfFrame._dragging = false
+        S:SyncSecureActionOverlays()
+    end)
     self:ApplyBackdrop(f, "window")
 
     -- Header Bar
@@ -4554,112 +4912,21 @@ function S:CreateMainFrame()
     }
     local bx = 16
     for _, bd in ipairs(btnDefs) do
-        local b
+        -- ERR-103: every Hub quick button is a PLAIN UIPanelButtonTemplate "slot" (zero Secure* descendants).
+        -- The real hardware-secure click is received by a UIParent overlay placed exactly over the slot (out of combat).
+        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         if bd.secureHostToggle then
-            -- ERR-068: Hardware-secure Toggle Host button applies /target player + /tm 3 on ON, /tm 0 on OFF!
-            b = CreateFrame("Button", "SnuggiesHubHostToggleSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
-            b:RegisterForClicks("AnyDown", "AnyUp")
-            b:SetAttribute("useOnKeyDown", false)
-            b:SetAttribute("type", "macro")
-            b:SetAttribute("type1", "macro")
-            b:SetAttribute("macrotext", "")
-            b:SetAttribute("macrotext1", "")
-            b:HookScript("PreClick", function(btn, _, down)
-                if down or (InCombatLockdown and InCombatLockdown()) then return end
-                local curOn = (S:EnsureDB().settings.hostEnabled == true) or (time() <= (S.bagDownUntil or 0))
-                local m = ""
-                btn._ranClearDiamond = false
-                btn._ranSetDiamond = false
-                if curOn then
-                    m = S:GetClearDiamondMacro()
-                    if m ~= "" then btn._ranClearDiamond = true end
-                elseif S:CanUseHostDiamondMacro() then
-                    m = S:BuildPlayerDiamondMacro(3)
-                    if m ~= "" then btn._ranSetDiamond = true end
-                end
-                btn:SetAttribute("macrotext", m)
-                btn:SetAttribute("macrotext1", m)
-            end)
-            b:HookScript("PostClick", function(btn, _, down)
-                if not down then
-                    if btn._ranClearDiamond then
-                        btn._ranClearDiamond = false
-                        S._hostDiamondApplied = false
-                        S._clearedDiamondBySecureClick = true
-                    elseif btn._ranSetDiamond then
-                        btn._ranSetDiamond = false
-                        S._hostDiamondApplied = true
-                    end
-                    pcall(S.ToggleHostMode, S)
-                end
-            end)
-            f.hubHostToggleBtn = b
+            -- In-combat fallback only (no Purple Diamond macro): plain Lua host toggle
+            b:SetScript("OnClick", function() pcall(S.ToggleHostMode, S) end)
+            f.hubHostToggleSlotBtn = b
         elseif bd.secureBagDown then
-            -- ERR-068: Hardware-secure Bag Down 5m button applies /target player + /tm 3 cleanly!
-            b = CreateFrame("Button", "SnuggiesHubBagDownSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
-            b:RegisterForClicks("AnyDown", "AnyUp")
-            b:SetAttribute("useOnKeyDown", false)
-            b:SetAttribute("type", "macro")
-            b:SetAttribute("type1", "macro")
-            b:SetAttribute("macrotext", "")
-            b:SetAttribute("macrotext1", "")
-            b:HookScript("PreClick", function(btn, _, down)
-                if down or (InCombatLockdown and InCombatLockdown()) then return end
-                local m = S:CanUseHostDiamondMacro() and S:BuildPlayerDiamondMacro(3) or ""
-                btn._ranSetDiamond = (m ~= "")
-                btn:SetAttribute("macrotext", m)
-                btn:SetAttribute("macrotext1", m)
-            end)
-            b:HookScript("PostClick", function(btn, _, down)
-                if not down then
-                    if btn._ranSetDiamond then
-                        btn._ranSetDiamond = false
-                        S._hostDiamondApplied = true
-                    end
-                    pcall(S.ArmBagDown, S, 5)
-                end
-            end)
-            f.hubBagDownBtn = b
-        elseif bd.secureAsk or bd.secureMacro then
-            b = CreateFrame("Button", "SnuggiesHubAskSecureBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
-            b:RegisterForClicks("AnyDown", "AnyUp")
-            b:SetAttribute("useOnKeyDown", false)
-            b:SetAttribute("type", "macro")
-            b:SetAttribute("type1", "macro")
-            local initLbl, initMacro = bd.secureAsk and S:GetHubSayButtonSpec() or bd.label, nil
-            if bd.secureAsk then
-                initLbl, initMacro = S:GetHubSayButtonSpec()
-            else
-                initLbl, initMacro = bd.label, bd.secureMacro
-            end
-            b:SetAttribute("macrotext", initMacro)
-            b:SetAttribute("macrotext1", initMacro)
-            if bd.secureAsk then
-                b:HookScript("PreClick", function(btn, _, down)
-                    if down or (InCombatLockdown and InCombatLockdown()) then return end
-                    local curLbl, curMacro = S:GetHubSayButtonSpec()
-                    btn:SetText(curLbl)
-                    btn:SetAttribute("macrotext", curMacro)
-                    btn:SetAttribute("macrotext1", curMacro)
-                end)
-                b:HookScript("PostClick", function(btn, _, down)
-                    if not down then
-                        local _, _, isHostBtn = S:GetHubSayButtonSpec()
-                        if not isHostBtn then
-                            S._lastAskClickedAt = time()
-                        end
-                        if not (InCombatLockdown and InCombatLockdown()) then
-                            local nextLbl, nextMacro = S:GetHubSayButtonSpec()
-                            btn:SetText(nextLbl)
-                            btn:SetAttribute("macrotext", nextMacro)
-                            btn:SetAttribute("macrotext1", nextMacro)
-                        end
-                    end
-                end)
-                f.hubAskBtn = b
-            end
+            -- In-combat fallback only: arm 5m Bag Down without the Purple Diamond macro
+            b:SetScript("OnClick", function() pcall(S.ArmBagDown, S, 5) end)
+            f.hubBagDownSlotBtn = b
+        elseif bd.secureAsk then
+            b:SetScript("OnClick", function() S:SyncSecureActionOverlays() end)
+            f.hubAskSlotBtn = b
         else
-            b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
             b:SetScript("OnClick", bd.fn)
         end
         b:SetSize(bd.w, 22)
@@ -4982,6 +5249,13 @@ function S:CreateMainFrame()
         "|cff00ff00Test 4,500 Jokes & Bag:|r  /snuggies joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]   |   /snuggies buffs"
     )
 
+    -- ERR-103: Hub has ZERO secure descendants -> opens / closes / drags in combat; Escape closes it.
+    f:HookScript("OnShow", function() S:SyncSecureActionOverlays() end)
+    f:HookScript("OnHide", function(selfFrame)
+        selfFrame._dragging = false
+        S:SyncSecureActionOverlays()
+    end)
+    RegisterSpecialFrame("SnuggiesMainFrame")
     f:Hide()
     self.mainFrame = f
     self:RefreshAllThemes()
@@ -5787,6 +6061,7 @@ evFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 evFrame:RegisterEvent("RAID_TARGET_UPDATE")
 evFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
 evFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+evFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 
 -- Dedicated C++-filtered UNIT_FACTION listeners (RegisterUnitEvent supports up to 2 unit tokens per frame in WoW 1.60.1)
 local function OnPartyUnitFaction(_, _, unit)
@@ -5942,7 +6217,14 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                 pcall(S.ApplyHostDiamondMarker, S)
             end
         end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        pcall(S.SyncSecureActionOverlays, S, true)
     elseif event == "PLAYER_REGEN_ENABLED" then
+        pcall(S.SyncSecureActionOverlays, S)
+        if S._pendingHubOverlaySync then
+            S._pendingHubOverlaySync = false
+            pcall(S.RefreshHubSecureButton, S, true)
+        end
         if S._pendingClearDiamond then
             S._pendingClearDiamond = false
             if IsPlayerMarkedDiamond() then

@@ -13,6 +13,32 @@ local str_format, str_lower, str_find = string.format, string.lower, string.find
 local math_sqrt, math_atan2, math_abs, math_floor, math_max, math_min, math_pi = math.sqrt, math.atan2, math.abs, math.floor, math.max, math.min, math.pi
 local tinsert = table.insert
 
+-- ERR-103: WoW 12.0 / Interface 16001 secret-value guards (never compare / do arithmetic on a secret number)
+local function IsPlainNumber(v)
+    if type(v) ~= "number" then return false end
+    if type(issecretvalue) == "function" then
+        local okS, isSec = pcall(issecretvalue, v)
+        if okS and isSec then return false end
+    end
+    return true
+end
+
+local function SafePlayerLevel()
+    if type(UnitLevel) ~= "function" then return 1 end
+    local okL, lv = pcall(UnitLevel, "player")
+    if not okL or lv == nil then return 1 end
+    if type(issecretvalue) == "function" then
+        local okS, isSec = pcall(issecretvalue, lv)
+        if okS and isSec then return 1 end
+    end
+    local okN, n = pcall(tonumber, lv)
+    if okN and type(n) == "number" then
+        local okC, good = pcall(function() return n == n and n >= 1 end)
+        if okC and good then return n end
+    end
+    return 1
+end
+
 -- ----------------------------------------------------------------------------
 -- 1. UNIVERSAL ZERO-CONFLICT STANDALONE <-> WOWENGINE BRIDGE GUARD
 -- ----------------------------------------------------------------------------
@@ -536,7 +562,7 @@ local function ResolveWorldPos(mapID, pctX, pctY)
         return nil, nil, nil
     end
     local okW, instID, wPos = pcall(C_Map.GetWorldPosFromMapPos, tonumber(mapID), vec)
-    if okW and tonumber(instID) and type(wPos) == "table" and type(wPos.x) == "number" and type(wPos.y) == "number" then
+    if okW and tonumber(instID) and type(wPos) == "table" and IsPlainNumber(wPos.x) and IsPlainNumber(wPos.y) then
         worldPosCache[key] = { inst = tonumber(instID), wx = wPos.x, wy = wPos.y }
         return tonumber(instID), wPos.x, wPos.y
     end
@@ -558,13 +584,13 @@ local function GetPlayerLocationSnapshot()
         if okP and type(pos) == "table" then
             if type(pos.GetXY) == "function" then
                 local okXY, rx, ry = pcall(pos.GetXY, pos)
-                if okXY and type(rx) == "number" and type(ry) == "number" and rx == rx and ry == ry and (rx > 0 or ry > 0) then
+                if okXY and IsPlainNumber(rx) and IsPlainNumber(ry) and rx == rx and ry == ry and (rx > 0 or ry > 0) then
                     pMapX, pMapY = rx * 100, ry * 100
                 end
             end
             if type(C_Map.GetWorldPosFromMapPos) == "function" then
                 local okW, instID, wPos = pcall(C_Map.GetWorldPosFromMapPos, curMapID, pos)
-                if okW and tonumber(instID) and type(wPos) == "table" and type(wPos.x) == "number" and type(wPos.y) == "number" then
+                if okW and tonumber(instID) and type(wPos) == "table" and IsPlainNumber(wPos.x) and IsPlainNumber(wPos.y) then
                     pInst, pWorldX, pWorldY = tonumber(instID), wPos.x, wPos.y
                 end
             end
@@ -572,7 +598,7 @@ local function GetPlayerLocationSnapshot()
     end
     if (not pInst) and type(UnitPosition) == "function" then
         local okU, uy, ux, _, uInst = pcall(UnitPosition, "player")
-        if okU and type(uy) == "number" and type(ux) == "number" and tonumber(uInst) then
+        if okU and IsPlainNumber(uy) and IsPlainNumber(ux) and IsPlainNumber(uInst) then
             pInst, pWorldX, pWorldY = tonumber(uInst), uy, ux
         end
     end
@@ -1192,7 +1218,7 @@ function SB:OnSleepingBagQuestTurnedIn(turnedInID)
 end
 
 function SB:ShouldShowSleepingBagTracker(charName, levelOverride, includeLiveBank, forceAutoAdvance)
-    local lv = tonumber(levelOverride) or (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+    local lv = tonumber(levelOverride) or SafePlayerLevel()
     local owned, ownedSrc, st = SB:SyncSleepingBagProgress(charName, includeLiveBank, forceAutoAdvance)
     if owned or (st and st.allStepsDone == true) then
         return false, "owned", st, ownedSrc or "quest_complete"
@@ -1518,7 +1544,7 @@ local function UpdateSleepingBagNavArrowNow(af)
     local facing = nil
     if type(GetPlayerFacing) == "function" then
         local okF, fVal = pcall(GetPlayerFacing)
-        if okF and type(fVal) == "number" and fVal == fVal then
+        if okF and IsPlainNumber(fVal) and fVal == fVal then
             facing = fVal
         end
     end
@@ -1548,7 +1574,7 @@ local function UpdateSleepingBagNavArrowNow(af)
         local okP, pos = pcall(C_Map.GetPlayerMapPosition, curMapID, "player")
         if okP and type(pos) == "table" and type(pos.GetXY) == "function" then
             local okXY, rx, ry = pcall(pos.GetXY, pos)
-            if okXY and type(rx) == "number" and type(ry) == "number" and rx == rx and ry == ry and (rx > 0 or ry > 0) then
+            if okXY and IsPlainNumber(rx) and IsPlainNumber(ry) and rx == rx and ry == ry and (rx > 0 or ry > 0) then
                 local dx = tx - rx
                 local dyNorth = ry - ty
                 local cachedSz = mapWorldSizeCache[curMapID]
@@ -1559,7 +1585,7 @@ local function UpdateSleepingBagNavArrowNow(af)
                     mapW, mapH = 1800, 1200
                     if type(C_Map.GetMapWorldSize) == "function" then
                         local okS, w, h = pcall(C_Map.GetMapWorldSize, curMapID)
-                        if okS and type(w) == "number" and type(h) == "number" and w > 50 and h > 50 then
+                        if okS and IsPlainNumber(w) and IsPlainNumber(h) and w > 50 and h > 50 then
                             mapW, mapH = w, h
                         end
                     end
@@ -2006,7 +2032,7 @@ function SB:RefreshSleepingBagFrame()
     st.stepIndex = idx
 
     local step = steps[idx]
-    local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+    local lv = SafePlayerLevel()
     local doneCount = tonumber(st.completedCount) or 0
     local isCurDone = (type(st.completedSteps) == "table" and st.completedSteps[idx] == true)
     local isCurGameDone = (type(st.questCompleted) == "table" and st.questCompleted[idx] == true)
@@ -2372,7 +2398,7 @@ function SB:EvaluateSleepingBagTracker(forceShow, levelOverride, includeLiveBank
                 local reEnableCmd = SB.wowEngineNS and "/he sleep on" or "/sleepbag on"
                 SBPrint("|cffff9900Sleeping Bag Tracker is disabled for this character.|r Run |cffffd100" .. reEnableCmd .. "|r to re-enable.")
             elseif reason == "under_level" then
-                local lv = tonumber(levelOverride) or (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+                local lv = tonumber(levelOverride) or SafePlayerLevel()
                 SBPrint(str_format("|cffffd100Sleeping Bag Tracker activates at Level %d+|r (currently Lv%d; %d/6 steps auto-detected).", SB.SLEEPING_BAG_MIN_LEVEL or 14, lv, tonumber(st and st.completedCount) or 0))
             end
         end
@@ -2484,7 +2510,7 @@ function SB:HandleSleepingBagSlash(rest)
         end
     elseif sub == "status" then
         local owned, ownedSrc, st = SB:SyncSleepingBagProgress(nil, false, false)
-        local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+        local lv = SafePlayerLevel()
         local dis = st and st.disabled == true
         SBPrint(str_format("Sleeping Bag Tracker (%s Lv%d): Owned=%s%s | Disabled=%s | Completed=%d/6 | Active Step=%d/6",
             tostring(GetPlayerNameSafe()), lv,
@@ -2496,7 +2522,7 @@ function SB:HandleSleepingBagSlash(rest)
     elseif sub == "debug" or sub == "diag" then
         local owned, ownedSrc, st = SB:SyncSleepingBagProgress(nil, false, false)
         local steps = SB:GetSleepingBagSteps()
-        local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+        local lv = SafePlayerLevel()
         local _, faction = GetRealmFaction()
         SBPrint(str_format("=== %s Sleeping Bag Debug (%s Lv%d %s) ===", SB.wowEngineNS and "WOWEngine" or "Snuggies", tostring(GetPlayerNameSafe()), lv, tostring(faction)))
         SBPrint(str_format("Owned=%s%s | stepIndex=%d/6 | completedCount=%d/6 | manualBrowse=%s | disabled=%s",
@@ -2581,7 +2607,7 @@ sbEventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
             pcall(SB.OnZoneOrContinentChanged, SB)
         end
     elseif event == "PLAYER_LEVEL_UP" then
-        local lv = tonumber(arg1) or (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+        local lv = tonumber(arg1) or SafePlayerLevel()
         if lv >= (SB.SLEEPING_BAG_MIN_LEVEL or 14) then
             pcall(SB.EvaluateSleepingBagTracker, SB, false, lv)
         end
@@ -2630,7 +2656,7 @@ sbEventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
         if st and (st.owned == true or st.allStepsDone == true or st.disabled == true) then
             return
         end
-        local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+        local lv = SafePlayerLevel()
         if lv < (SB.SLEEPING_BAG_MIN_LEVEL or 14) then
             return
         end

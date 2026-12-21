@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.70.0.01 (2026-12-20 — Hotfix: Mirrored Snuggies v1.1.0.02 Combat-Safe UIParent Secure Overlays & SleepingBagTracker Secret-Value Guards — ERR-103)
+
+- **Fixed `ERR-103` — Mirrored `Snuggies v1.1.0.02` (`ea5793fe`) Byte-Identically (`Modules/WOWEngine_Snuggies/Snuggies.lua`, `SleepingBagTracker.lua` — 7-Repo SHA-256 Parity = `MATCH=True`):**
+  - Moved all 4 Snuggies `SecureActionButtonTemplate` buttons (`SnuggiesToastSecureBtn`, `SnuggiesHubHostToggleSecureBtn`, `SnuggiesHubBagDownSecureBtn`, `SnuggiesHubAskSecureBtn`) onto **`UIParent`** as state-driven overlays (`RegisterStateDriver` `[combat] hide; show`) so `SnuggiesMainFrame`, `SnuggiesToastFrame`, and `SnuggiesGuideFrame` have **ZERO** `Secure*` descendants and close/drag freely in combat!
+  - Mirrored `SleepingBagTracker.lua` `SafePlayerLevel()` / `IsPlainNumber()` Interface `16001` secret-value guards across all `7` `UnitLevel` call sites.
+
 ## 1.70.0 (2026-12-20 — Full Feature Release: Dungeon BiS Boss & Attempts Tracker Popup + Snuggies v1.1.0.01 & ForeverBarker v1.5.0.01 Hotfixes — FU-116, ERR-101, ERR-102)
 
 - **NEW: Dungeon BiS Boss & Attempts Tracker Popup (`FU-116` — `DungeonBisTracker.lua`, `StatCapsUI.lua`, `Core.lua`, `UI.lua`, `SettingsPanel.lua`):**
