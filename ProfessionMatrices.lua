@@ -208,102 +208,116 @@ end
 PM.QUEST_RECIPES = {
     -- Alliance Cooking Quests
     { name = "Recipe: Kaldorei Spider Kabob", prof = "Cooking", reqSkill = 10, faction = "Alliance", itemID = 5482, spellID = 6412, questID = 4161, npc = "Zarrin", questName = "Recipe of the Kaldorei", zone = "Teldrassil", x = 57.1, y = 61.3 },
-    { name = "Recipe: Beer Basted Boar Ribs", prof = "Cooking", reqSkill = 10, faction = "Alliance", itemID = 2889, spellID = 2795, questID = 384, npc = "Ragnar Thunderbrew", questName = "Beer Basted Boar Ribs", zone = "Dun Morogh", x = 46.8, y = 52.4 },
+    { name = "Recipe: Beer Basted Boar Ribs", prof = "Cooking", reqSkill = 25, faction = "Alliance", itemID = 2889, spellID = 2795, questID = 384, npc = "Ragnar Thunderbrew", questName = "Beer Basted Boar Ribs", zone = "Dun Morogh", x = 46.8, y = 52.4 },
     { name = "Recipe: Goretusk Liver Pie", prof = "Cooking", reqSkill = 50, faction = "Alliance", itemID = 2697, spellID = 2542, questID = 22, npc = "Salma Saldean", questName = "Goretusk Liver Pie", zone = "Westfall", x = 56.4, y = 30.6 },
     { name = "Recipe: Westfall Stew", prof = "Cooking", reqSkill = 75, faction = "Alliance", itemID = 728, spellID = 2543, questID = 38, npc = "Salma Saldean", questName = "Westfall Stew", zone = "Westfall", x = 56.4, y = 30.6 },
-    { name = "Recipe: Crocolisk Steak", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 3678, spellID = 3397, questID = 385, npc = "Marek Ironheart", questName = "Crocolisk Hunting", zone = "Loch Modan", x = 81.8, y = 61.7 },
-    { name = "Recipe: Redridge Goulash", prof = "Cooking", reqSkill = 100, faction = "Alliance", itemID = 2699, spellID = 2545, questID = 92, npc = "Chef Breanna", questName = "Redridge Goulash", zone = "Redridge Mountains", x = 22.6, y = 44.0 },
+    { name = "Recipe: Crocolisk Steak", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 3678, spellID = 3370, questID = 385, npc = "Marek Ironheart", questName = "Crocolisk Hunting", zone = "Loch Modan", x = 81.8, y = 61.7 },
+    { name = "Recipe: Redridge Goulash", prof = "Cooking", reqSkill = 100, faction = "Alliance", itemID = 2699, spellID = 2547, questID = 92, npc = "Chef Breanna", questName = "Redridge Goulash", zone = "Redridge Mountains", x = 22.6, y = 44.0 },
     { name = "Recipe: Seasoned Wolf Kabob", prof = "Cooking", reqSkill = 100, faction = "Alliance", itemID = 2701, spellID = 2549, questID = 90, npc = "Chef Grual", questName = "Seasoned Wolf Kabob", zone = "Duskwood", x = 73.9, y = 43.5 },
-    { name = "Recipe: Gooey Spider Cake", prof = "Cooking", reqSkill = 110, faction = "Alliance", itemID = 3683, spellID = 3399, questID = 93, npc = "Chef Grual", questName = "Dusky Crab Cakes", zone = "Duskwood", x = 73.9, y = 43.5 },
-    { name = "Recipe: Dry Pork Ribs", prof = "Cooking", reqSkill = 80, faction = "Alliance", itemID = 2698, spellID = 2546, questID = 127, npc = "Dockmaster Baren", questName = "Selling Fish", zone = "Redridge Mountains", x = 27.7, y = 47.3 },
+    { name = "Recipe: Gooey Spider Cake", prof = "Cooking", reqSkill = 110, faction = "Alliance", itemID = 3683, spellID = 3377, questID = 93, npc = "Chef Grual", questName = "Dusky Crab Cakes", zone = "Duskwood", x = 73.9, y = 43.5 },
+    { name = "Recipe: Murloc Fin Soup", prof = "Cooking", reqSkill = 90, faction = "Alliance", itemID = 3680, spellID = 3372, questID = 127, npc = "Dockmaster Baren", questName = "Selling Fish", zone = "Redridge Mountains", x = 27.7, y = 47.3 },
     { name = "Recipe: Soothing Turtle Bisque", prof = "Cooking", reqSkill = 175, faction = "Alliance", itemID = 3737, spellID = 3400, questID = 555, npc = "Chef Jessen", questName = "Soothing Turtle Bisque", zone = "Hillsbrad Foothills", x = 51.8, y = 58.7 },
 
     -- Horde Cooking Quests
-    { name = "Recipe: Crispy Lizard Tail", prof = "Cooking", reqSkill = 100, faction = "Horde", itemID = 5488, spellID = 6416, questID = 862, npc = "Grub", questName = "Dig Rat Stew / Barrens Cooking", zone = "The Barrens", x = 55.3, y = 31.8 },
-    { name = "Recipe: Dig Rat Stew", prof = "Cooking", reqSkill = 90, faction = "Horde", itemID = 5478, spellID = 6417, questID = 862, npc = "Grub", questName = "Dig Rat Stew", zone = "The Barrens", x = 55.3, y = 31.8 },
+    { name = "Recipe: Dig Rat Stew", prof = "Cooking", reqSkill = 90, faction = "Horde", itemID = 5487, spellID = 6417, questID = 862, npc = "Grub", questName = "Dig Rat Stew", zone = "The Barrens", x = 55.3, y = 31.8 },
     { name = "Recipe: Soothing Turtle Bisque", prof = "Cooking", reqSkill = 175, faction = "Horde", itemID = 3737, spellID = 3400, questID = 7321, npc = "Christoph Jeffcoat", questName = "Soothing Turtle Bisque", zone = "Hillsbrad Foothills", x = 62.4, y = 19.1 },
-    { name = "Recipe: Smoked Desert Dumplings", prof = "Cooking", reqSkill = 285, faction = "Neutral", itemID = 20452, spellID = 24801, questID = 8313, npc = "Calandrath", questName = "Sharing the Knowledge", zone = "Silithus", x = 51.8, y = 39.1 },
 
     -- Neutral & Artisan Cooking Quests + WoW Forever Custom Quests
-    { name = "Recipe: Clamlette Surprise (Artisan Cooking)", prof = "Cooking", reqSkill = 225, faction = "Neutral", itemID = 16971, spellID = 15859, questID = 6610, npc = "Dirge Quikcleave", questName = "Clamlette Surprise", zone = "Tanaris", x = 52.6, y = 28.0, note = "Unlocks Artisan Cooking (225-300)" },
-    { name = "Recipe: Goldthorn Tea", prof = "Cooking", reqSkill = 175, faction = "Neutral", spellID = 13028, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0, note = "Razorfen Downs (inside dungeon)" },
+    { name = "Recipe: Barbecued Buzzard Wing", prof = "Cooking", reqSkill = 175, faction = "Neutral", itemID = 4609, spellID = 4094, bop = true, questID = 703, npc = "Rigglefuzz", questName = "Barbecued Buzzard Wings", zone = "Badlands", x = 42.4, y = 52.9 },
+    { name = "Smoked Desert Dumplings", prof = "Cooking", reqSkill = 285, faction = "Neutral", itemID = nil, spellID = 24801, questID = 8313, npc = "Calandrath", questName = "Sharing the Knowledge", zone = "Silithus", x = 51.8, y = 39.1, note = "Direct spell reward (Req Cooking 285)" },
+    { name = "Artisan Cooking (Clamlette Surprise)", prof = "Cooking", reqSkill = 225, unlockCap = 300, faction = "Neutral", itemID = nil, spellID = 18260, questID = 6610, npc = "Dirge Quikcleave", questName = "Clamlette Surprise", zone = "Tanaris", x = 52.6, y = 28.0, note = "Unlocks Artisan Cooking (225-300)" },
+    { name = "Goldthorn Tea", prof = "Cooking", reqSkill = 175, faction = "Neutral", itemID = nil, spellID = 13028, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0, note = "Razorfen Downs (inside dungeon dialogue)" },
     { name = "Recipe: Dirge's Kickin' Chimaerok Chops", prof = "Cooking", reqSkill = 300, faction = "Neutral", itemID = 21025, spellID = 25659, questID = 8586, npc = "Dirge Quikcleave", questName = "Dirge's Kickin' Chimaerok Chops", zone = "Tanaris", x = 52.6, y = 28.0, event = "AQ Scepter Chain (Brood of Nozdormu)", eventNote = "Only available during Ahn'Qiraj Scepter World Event / Phase-Gated Chain" },
-    { name = "Recipe: Skywall Souffle", prof = "Cooking", reqSkill = 25, spellID = 1270633, faction = "Neutral", npc = "Quest Giver (Restocking The Larders)", questName = "Restocking The Larders", zone = "Zephras Isle", x = 50.4, y = 51.2, reagents = { { name = "Mild Spices" }, { name = "Small Egg", qty = 1 } }, note = "WoW Forever Custom Cooking Quest (Reagents: Mild Spices, 1x Small Egg)" },
-    { name = "Recipe: Pincer Bites", prof = "Cooking", reqSkill = 35, spellID = 1270635, faction = "Neutral", npc = "Quest Giver (Crab Season)", questName = "Crab Season", zone = "Westfall", x = 36.2, y = 55.4, reagents = { { name = "Mild Spices" } }, note = "WoW Forever Custom Cooking Quest (Reagents: Mild Spices)" },
-    { name = "Recipe: Camping 101 Trail Rations", prof = "Cooking", reqSkill = 1, faction = "Neutral", npc = "Raan Wildwind", questName = "The Great Outdoors / Camping 101", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Shen'dar Village Quest" },
-    { name = "Recipe: Shen'dar Spiced Skewers", prof = "Cooking", reqSkill = 50, faction = "Neutral", npc = "Raan Wildwind", questName = "Camping 101: Cooking", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Shen'dar Village Quest" },
+    { name = "Recipe: Skywall Souffle", prof = "Cooking", reqSkill = 25, itemID = 263511, spellID = 1270633, questID = 92553, bop = false, faction = "Neutral", npc = "Raan Wildwind", questName = "Restocking the Larders", zone = "Zephras Isle", x = 50.4, y = 51.2, reagents = { { name = "Mild Spices" }, { name = "Small Egg", qty = 1 } }, note = "WoW Forever Custom Cooking Quest (Reagents: Mild Spices, 1x Small Egg)" },
+    { name = "Recipe: Pincer Bites", prof = "Cooking", reqSkill = 35, itemID = 263513, spellID = 1270635, questID = 93317, bop = false, faction = "Neutral", npc = "Quest Giver (Crab Season)", questName = "Crab Season", zone = "Zephras Isle", x = nil, y = nil, reagents = { { name = "Mild Spices" } }, note = "WoW Forever Custom Cooking Quest on Zephras Isle (Reagents: Mild Spices)" },
 
     -- First Aid Quests (Faction Separated + Verified WoW: Forever 1.60.1 Quests)
-    { name = "Artisan First Aid (Triage)", prof = "First Aid", reqSkill = 225, unlockCap = 300, faction = "Alliance", spellID = 10846, questID = 6624, npc = "Doctor Gustaf VanHowzen", questName = "Triage (Theramore)", zone = "Dustwallow Marsh", x = 67.8, y = 49.0, note = "Req Lv 35 & 225 First Aid — Unlocks Artisan First Aid (225-300)" },
-    { name = "Artisan First Aid (Triage)", prof = "First Aid", reqSkill = 225, unlockCap = 300, faction = "Horde", spellID = 10846, questID = 6622, npc = "Doctor Gregory Victor", questName = "Triage (Hammerfall)", zone = "Arathi Highlands", x = 73.4, y = 36.8, note = "Req Lv 35 & 225 First Aid — Unlocks Artisan First Aid (225-300)" },
-    { name = "First Aid Kit", prof = "First Aid", reqSkill = 20, faction = "Alliance", spellID = 1307244, questID = 97919, npc = "Raan Wildwind", questName = "Camping 101: First Aid", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Quest (Alliance 97919 / Zephras 97965)" },
-    { name = "First Aid Kit", prof = "First Aid", reqSkill = 20, faction = "Horde", spellID = 1307244, questID = nil, npc = "Raan Wildwind", questName = "Camping 101: First Aid", zone = "Zephras Isle", x = 50.4, y = 51.2, note = "WoW Forever Quest (Zephras 97965)" },
-    { name = "Manual: Powerful Poultice", prof = "First Aid", reqSkill = 280, faction = "Neutral", itemID = 255731, spellID = 1259345, questID = nil, npc = "Elder Bramblesnap", questName = "Transmuted Tincture", zone = "Azshara", x = 41.7, y = 19.5, note = "WoW Forever First Aid Quest" },
+    { name = "Artisan First Aid (Triage)", prof = "First Aid", reqSkill = 225, unlockCap = 300, faction = "Alliance", itemID = nil, spellID = 10846, questID = 6624, altQuestIDs = { 6622, 6624 }, npc = "Doctor Gustaf VanHowzen", questName = "Triage (Theramore)", zone = "Dustwallow Marsh", x = 67.8, y = 49.0, note = "Req Lv 35 & 225 First Aid — Unlocks Artisan First Aid (225-300)" },
+    { name = "Artisan First Aid (Triage)", prof = "First Aid", reqSkill = 225, unlockCap = 300, faction = "Horde", itemID = nil, spellID = 10846, questID = 6622, altQuestIDs = { 6622, 6624 }, npc = "Doctor Gregory Victor", questName = "Triage (Hammerfall)", zone = "Arathi Highlands", x = 73.4, y = 36.8, note = "Req Lv 35 & 225 First Aid — Unlocks Artisan First Aid (225-300)" },
+    { name = "Manual: Powerful Poultice", prof = "First Aid", reqSkill = 280, faction = "Neutral", itemID = 255731, spellID = 1259345, questID = 86812, npc = "Elder Bramblesnap", questName = "Transmuted Tincture", zone = "Azshara", x = 41.7, y = 19.5, note = "WoW Forever First Aid Quest" },
     { name = "Manual: Major Healing Potion", prof = "First Aid", reqSkill = 275, faction = "Horde", itemID = 255729, spellID = 1244436, questID = 96622, npc = "Ortak Lomgok", questName = "A Rest Without Pain", zone = "Mount Hyjal", x = 12.9, y = 52.9, note = "WoW Forever Horde Quest (also sold by Neutral rare vendor Pexmit)" },
 
     -- Alchemy Quests & Discoveries
-    { name = "Recipe: Elixir of Frost Power", prof = "Alchemy", reqSkill = 190, faction = "Alliance", itemID = 17709, spellID = 21923, questID = 7045, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Recipe: Elixir of Frost Power", prof = "Alchemy", reqSkill = 190, faction = "Horde", itemID = 17709, spellID = 21923, questID = 6984, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Recipe: Restorative Potion", prof = "Alchemy", reqSkill = 195, faction = "Neutral", itemID = 9030, spellID = 11452, questID = 2203, npc = "Jarkal Mossmeld / Ghak Healtouch", questName = "Badlands Reagent Run II", zone = "Badlands", x = 2.6, y = 46.1 },
-    { name = "Recipe: Mighty Troll's Blood Potion", prof = "Alchemy", reqSkill = 180, faction = "Neutral", itemID = 3831, spellID = 3451, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0 },
+    { name = "Recipe: Elixir of Frost Power", prof = "Alchemy", reqSkill = 190, faction = "Alliance", itemID = 17709, spellID = 21923, questID = 7045, randomReward = true, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Recipe: Elixir of Frost Power", prof = "Alchemy", reqSkill = 190, faction = "Horde", itemID = 17709, spellID = 21923, questID = 6984, randomReward = true, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Restorative Potion", prof = "Alchemy", reqSkill = 195, faction = "Horde", itemID = nil, spellID = 11452, questID = 2203, altQuestIDs = { 2203, 2501 }, npc = "Jarkal Mossmeld", questName = "Badlands Reagent Run II", zone = "Badlands", x = 2.6, y = 46.1, note = "Direct spell reward (Req Alchemy 195)" },
+    { name = "Restorative Potion", prof = "Alchemy", reqSkill = 195, faction = "Alliance", itemID = nil, spellID = 11452, questID = 2501, altQuestIDs = { 2203, 2501 }, npc = "Ghak Healtouch", questName = "Badlands Reagent Run II", zone = "Loch Modan", x = 37.0, y = 49.2, note = "Direct spell reward (Req Alchemy 195)" },
+    { name = "Troll's Blood Elixir", prof = "Alchemy", reqSkill = 180, faction = "Neutral", itemID = nil, spellID = 3451, npc = "Henry Stern", questName = "Taught by Henry Stern (RFD)", zone = "The Barrens", x = 49.0, y = 94.0, note = "Razorfen Downs (inside dungeon dialogue)" },
 
     -- Blacksmithing Specialization & Quest Plans (Faction Separated)
-    { name = "Plans: Weaponsmithing Specialization", prof = "Blacksmithing", reqSkill = 200, faction = "Horde", questID = 5284, npc = "Borgosh Corebender", questName = "The Way of the Weaponsmith", zone = "Orgrimmar", x = 79.8, y = 23.6 },
-    { name = "Plans: Armorsmithing Specialization", prof = "Blacksmithing", reqSkill = 200, faction = "Horde", questID = 5283, npc = "Okothos Ironrager", questName = "The Art of the Armorsmith", zone = "Orgrimmar", x = 79.8, y = 23.8 },
-    { name = "Plans: Weaponsmithing Specialization", prof = "Blacksmithing", reqSkill = 200, faction = "Alliance", questID = 5284, npc = "Ironus Coldsteel", questName = "The Way of the Weaponsmith", zone = "Ironforge", x = 50.5, y = 43.3 },
-    { name = "Plans: Armorsmithing Specialization", prof = "Blacksmithing", reqSkill = 200, faction = "Alliance", questID = 5283, npc = "Grumnus Steelshaper", questName = "The Art of the Armorsmith", zone = "Ironforge", x = 50.2, y = 42.8 },
-    { name = "Plans: Imperial Plate Belt", prof = "Blacksmithing", reqSkill = 265, faction = "Neutral", itemID = 12699, spellID = 16657, questID = 7653, npc = "Derotain Mudsipper", questName = "Imperial Plate Belt", zone = "Tanaris", x = 51.4, y = 28.7 },
-    { name = "Plans: Imperial Plate Chest", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 12705, spellID = 16663, questID = 7656, npc = "Derotain Mudsipper", questName = "Imperial Plate Chest", zone = "Tanaris", x = 51.4, y = 28.7 },
-    { name = "Plans: Mithril Spurs / Ornate Mithril", prof = "Blacksmithing", reqSkill = 215, faction = "Neutral", itemID = 7989, spellID = 9985, questID = 2761, npc = "Galvan the Ancient", questName = "The Art of the Imbue", zone = "Stranglethorn Vale", x = 50.6, y = 20.5 },
+    { name = "Plans: Weaponsmithing Specialization", prof = "Blacksmithing", reqSkill = 200, faction = "Horde", itemID = nil, spellID = 9787, questID = 5302, altQuestIDs = { 5284, 5302 }, npc = "Borgosh Corebender", questName = "The Way of the Weaponsmith", zone = "Orgrimmar", x = 79.8, y = 23.6 },
+    { name = "Plans: Armorsmithing Specialization", prof = "Blacksmithing", reqSkill = 200, faction = "Horde", itemID = nil, spellID = 9788, questID = 5301, altQuestIDs = { 5283, 5301 }, npc = "Okothos Ironrager", questName = "The Art of the Armorsmith", zone = "Orgrimmar", x = 79.8, y = 23.8 },
+    { name = "Plans: Weaponsmithing Specialization", prof = "Blacksmithing", reqSkill = 200, faction = "Alliance", itemID = nil, spellID = 9787, questID = 5284, altQuestIDs = { 5284, 5302 }, npc = "Ironus Coldsteel", questName = "The Way of the Weaponsmith", zone = "Ironforge", x = 50.5, y = 43.3 },
+    { name = "Plans: Armorsmithing Specialization", prof = "Blacksmithing", reqSkill = 200, faction = "Alliance", itemID = nil, spellID = 9788, questID = 5283, altQuestIDs = { 5283, 5301 }, npc = "Grumnus Steelshaper", questName = "The Art of the Armorsmith", zone = "Ironforge", x = 50.2, y = 42.8 },
+    { name = "Plans: Imperial Plate Belt", prof = "Blacksmithing", reqSkill = 240, faction = "Neutral", itemID = 12688, spellID = 16647, bop = true, questID = 7653, npc = "Derotain Mudsipper", questName = "Imperial Plate Belt", zone = "Tanaris", x = 51.4, y = 28.7 },
+    { name = "Plans: Imperial Plate Shoulders", prof = "Blacksmithing", reqSkill = 240, faction = "Neutral", itemID = 12687, spellID = 16646, bop = true, questID = 7659, npc = "Derotain Mudsipper", questName = "Imperial Plate Shoulders", zone = "Tanaris", x = 51.4, y = 28.7 },
+    { name = "Plans: Imperial Plate Bracers", prof = "Blacksmithing", reqSkill = 245, faction = "Neutral", itemID = 12690, spellID = 16649, bop = true, questID = 7655, npc = "Derotain Mudsipper", questName = "Imperial Plate Bracers", zone = "Tanaris", x = 51.4, y = 28.7 },
+    { name = "Plans: Imperial Plate Boots", prof = "Blacksmithing", reqSkill = 270, faction = "Neutral", itemID = 12700, spellID = 16657, bop = true, questID = 7654, npc = "Derotain Mudsipper", questName = "Imperial Plate Boots", zone = "Tanaris", x = 51.4, y = 28.7 },
+    { name = "Plans: Imperial Plate Helm", prof = "Blacksmithing", reqSkill = 270, faction = "Neutral", itemID = 12701, spellID = 16658, bop = true, questID = 7657, npc = "Derotain Mudsipper", questName = "Imperial Plate Helm", zone = "Tanaris", x = 51.4, y = 28.7 },
+    { name = "Plans: Imperial Plate Chest", prof = "Blacksmithing", reqSkill = 275, faction = "Neutral", itemID = 12705, spellID = 16663, bop = true, questID = 7656, npc = "Derotain Mudsipper", questName = "Imperial Plate Chest", zone = "Tanaris", x = 51.4, y = 28.7 },
+    { name = "Plans: Imperial Plate Leggings", prof = "Blacksmithing", reqSkill = 280, faction = "Neutral", itemID = 12715, spellID = 16730, bop = true, questID = 7658, npc = "Derotain Mudsipper", questName = "Imperial Plate Leggings", zone = "Tanaris", x = 51.4, y = 28.7 },
+    { name = "Plans: Ornate Mithril Pants", prof = "Blacksmithing", reqSkill = 195, faction = "Neutral", itemID = 7983, spellID = 9945, bop = true, questID = 2761, npc = "Galvan the Ancient", questName = "Smelt On, Smelt Off", zone = "Stranglethorn Vale", x = 50.6, y = 20.5 },
+    { name = "Plans: Ornate Mithril Gloves", prof = "Blacksmithing", reqSkill = 195, faction = "Neutral", itemID = 7984, spellID = 9950, bop = true, questID = 2762, npc = "Galvan the Ancient", questName = "The Great Silver Deceiver", zone = "Stranglethorn Vale", x = 50.6, y = 20.5 },
+    { name = "Plans: Ornate Mithril Shoulders", prof = "Blacksmithing", reqSkill = 200, faction = "Neutral", itemID = 7985, spellID = 9952, bop = true, questID = 2763, npc = "Galvan the Ancient", questName = "The Art of the Imbue", zone = "Stranglethorn Vale", x = 50.6, y = 20.5 },
 
     -- Engineering Specialization Quests (Faction Separated)
-    { name = "Schematic: Gnomish Engineering Specialization", prof = "Engineering", reqSkill = 200, faction = "Alliance", questID = 3630, npc = "Tinkmaster Overspark", questName = "Gnome Engineering", zone = "Ironforge", x = 69.5, y = 50.2 },
-    { name = "Schematic: Gnomish Engineering Specialization", prof = "Engineering", reqSkill = 200, faction = "Horde", questID = 3635, npc = "Oglethorpe Obnoticus", questName = "Gnome Engineering", zone = "Stranglethorn Vale", x = 28.3, y = 76.3 },
-    { name = "Schematic: Goblin Engineering Specialization", prof = "Engineering", reqSkill = 200, faction = "Neutral", questID = 3639, npc = "Nixx Sprocketspring", questName = "Show Your Work (Goblin)", zone = "Tanaris", x = 52.4, y = 27.3 },
-    { name = "Schematic: Mechanical Yeti", prof = "Engineering", reqSkill = 250, faction = "Neutral", itemID = 15778, spellID = 26011, questID = 5163, npc = "Umi Rumplesnicker", questName = "Are We There, Yeti?", zone = "Winterspring", x = 60.9, y = 37.6 },
+    { name = "Schematic: Gnomish Engineering Specialization", prof = "Engineering", reqSkill = 200, faction = "Alliance", itemID = nil, spellID = 20219, questID = 3641, altQuestIDs = { 3641, 3643 }, npc = "Tinkmaster Overspark", questName = "Show Your Work (Gnomish)", zone = "Ironforge", x = 69.5, y = 50.2 },
+    { name = "Schematic: Gnomish Engineering Specialization", prof = "Engineering", reqSkill = 200, faction = "Horde", itemID = nil, spellID = 20219, questID = 3643, altQuestIDs = { 3641, 3643 }, npc = "Oglethorpe Obnoticus", questName = "Show Your Work (Gnomish)", zone = "Stranglethorn Vale", x = 28.3, y = 76.3 },
+    { name = "Schematic: Goblin Engineering Specialization", prof = "Engineering", reqSkill = 200, faction = "Neutral", itemID = nil, spellID = 20222, questID = 3639, npc = "Nixx Sprocketspring", questName = "Show Your Work (Goblin)", zone = "Tanaris", x = 52.4, y = 27.3 },
+    { name = "Tranquil Mechanical Yeti", prof = "Engineering", reqSkill = 250, faction = "Neutral", itemID = nil, spellID = 26011, questID = 8798, npc = "Umi Rumplesnicker", questName = "A Yeti of Your Own", zone = "Winterspring", x = 60.9, y = 37.6, note = "Direct spell reward (Req Engineering 250)" },
 
-    -- Leatherworking Specialization Quests (Faction Separated)
-    { name = "Pattern: Elemental Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Horde", questID = 5144, npc = "Brumn Winterhoof", questName = "Elemental Leatherworking", zone = "Arathi Highlands", x = 28.2, y = 45.0 },
-    { name = "Pattern: Elemental Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Alliance", questID = 5144, npc = "Sarah Tanner", questName = "Elemental Leatherworking", zone = "Searing Gorge", x = 63.7, y = 75.7 },
-    { name = "Pattern: Dragonscale Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Horde", questID = 5141, npc = "Thorkaf Dragoneye", questName = "Dragonscale Leatherworking", zone = "Badlands", x = 62.2, y = 57.6 },
-    { name = "Pattern: Dragonscale Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Alliance", questID = 5141, npc = "Peter Galen", questName = "Dragonscale Leatherworking", zone = "Azshara", x = 37.5, y = 65.5 },
-    { name = "Pattern: Tribal Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Horde", questID = 5143, npc = "Se'Jib", questName = "Tribal Leatherworking", zone = "Stranglethorn Vale", x = 36.7, y = 34.2 },
-    { name = "Pattern: Tribal Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Alliance", questID = 5143, npc = "Caryssia Moonhunter", questName = "Tribal Leatherworking", zone = "Feralas", x = 89.4, y = 46.5 },
-    { name = "Pattern: Wild Leather Cloak & Vest", prof = "Leatherworking", reqSkill = 225, faction = "Horde", itemID = 8405, spellID = 10548, questID = 2856, npc = "Jangdor Swiftstrider", questName = "Wild Leather Armor", zone = "Feralas", x = 74.4, y = 42.9 },
-    { name = "Pattern: Wild Leather Cloak & Vest", prof = "Leatherworking", reqSkill = 225, faction = "Alliance", itemID = 8405, spellID = 10548, questID = 2848, npc = "Pratt McGrubben", questName = "Wild Leather Armor", zone = "Feralas", x = 30.6, y = 42.7 },
+    -- Leatherworking Specialization Quests & Wild Leather Armor (Faction Separated)
+    { name = "Pattern: Elemental Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Horde", itemID = nil, spellID = 10658, questID = 5146, altQuestIDs = { 5144, 5146 }, npc = "Brumn Winterhoof", questName = "Elemental Leatherworking", zone = "Arathi Highlands", x = 28.2, y = 45.0 },
+    { name = "Pattern: Elemental Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Alliance", itemID = nil, spellID = 10658, questID = 5144, altQuestIDs = { 5144, 5146 }, npc = "Sarah Tanner", questName = "Elemental Leatherworking", zone = "Searing Gorge", x = 63.7, y = 75.7 },
+    { name = "Pattern: Dragonscale Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Horde", itemID = nil, spellID = 10656, questID = 5145, altQuestIDs = { 5141, 5145 }, npc = "Thorkaf Dragoneye", questName = "Dragonscale Leatherworking", zone = "Badlands", x = 62.2, y = 57.6 },
+    { name = "Pattern: Dragonscale Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Alliance", itemID = nil, spellID = 10656, questID = 5141, altQuestIDs = { 5141, 5145 }, npc = "Peter Galen", questName = "Dragonscale Leatherworking", zone = "Azshara", x = 37.5, y = 65.5 },
+    { name = "Pattern: Tribal Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Horde", itemID = nil, spellID = 10660, questID = 5148, altQuestIDs = { 5143, 5148 }, npc = "Se'Jib", questName = "Tribal Leatherworking", zone = "Stranglethorn Vale", x = 36.7, y = 34.2 },
+    { name = "Pattern: Tribal Leatherworking", prof = "Leatherworking", reqSkill = 225, faction = "Alliance", itemID = nil, spellID = 10660, questID = 5143, altQuestIDs = { 5143, 5148 }, npc = "Caryssia Moonhunter", questName = "Tribal Leatherworking", zone = "Feralas", x = 89.4, y = 46.5 },
+    { name = "Pattern: Wild Leather Shoulders", prof = "Leatherworking", reqSkill = 195, faction = "Horde", itemID = 8403, spellID = 10529, bop = true, questID = 2855, npc = "Jangdor Swiftstrider", questName = "Wild Leather Shoulders", zone = "Feralas", x = 74.4, y = 42.9 },
+    { name = "Pattern: Wild Leather Shoulders", prof = "Leatherworking", reqSkill = 195, faction = "Alliance", itemID = 8403, spellID = 10529, bop = true, questID = 2848, npc = "Pratt McGrubben", questName = "Wild Leather Shoulders", zone = "Feralas", x = 30.6, y = 42.7 },
+    { name = "Pattern: Wild Leather Vest", prof = "Leatherworking", reqSkill = 200, faction = "Horde", itemID = 8404, spellID = 10544, bop = true, questID = 2856, npc = "Jangdor Swiftstrider", questName = "Wild Leather Vest", zone = "Feralas", x = 74.4, y = 42.9 },
+    { name = "Pattern: Wild Leather Vest", prof = "Leatherworking", reqSkill = 200, faction = "Alliance", itemID = 8404, spellID = 10544, bop = true, questID = 2849, npc = "Pratt McGrubben", questName = "Wild Leather Vest", zone = "Feralas", x = 30.6, y = 42.7 },
+    { name = "Pattern: Wild Leather Helmet", prof = "Leatherworking", reqSkill = 200, faction = "Horde", itemID = 8405, spellID = 10546, bop = true, questID = 2857, npc = "Jangdor Swiftstrider", questName = "Wild Leather Helmet", zone = "Feralas", x = 74.4, y = 42.9 },
+    { name = "Pattern: Wild Leather Helmet", prof = "Leatherworking", reqSkill = 200, faction = "Alliance", itemID = 8405, spellID = 10546, bop = true, questID = 2850, npc = "Pratt McGrubben", questName = "Wild Leather Helmet", zone = "Feralas", x = 30.6, y = 42.7 },
+    { name = "Pattern: Wild Leather Boots", prof = "Leatherworking", reqSkill = 220, faction = "Horde", itemID = 8406, spellID = 10566, bop = true, questID = 2858, npc = "Jangdor Swiftstrider", questName = "Wild Leather Boots", zone = "Feralas", x = 74.4, y = 42.9 },
+    { name = "Pattern: Wild Leather Boots", prof = "Leatherworking", reqSkill = 220, faction = "Alliance", itemID = 8406, spellID = 10566, bop = true, questID = 2851, npc = "Pratt McGrubben", questName = "Wild Leather Boots", zone = "Feralas", x = 30.6, y = 42.7 },
+    { name = "Pattern: Wild Leather Leggings", prof = "Leatherworking", reqSkill = 225, faction = "Horde", itemID = 8407, spellID = 10572, bop = true, questID = 2859, npc = "Jangdor Swiftstrider", questName = "Wild Leather Leggings", zone = "Feralas", x = 74.4, y = 42.9 },
+    { name = "Pattern: Wild Leather Leggings", prof = "Leatherworking", reqSkill = 225, faction = "Alliance", itemID = 8407, spellID = 10572, bop = true, questID = 2852, npc = "Pratt McGrubben", questName = "Wild Leather Leggings", zone = "Feralas", x = 30.6, y = 42.7 },
+    { name = "Pattern: Wild Leather Cloak", prof = "Leatherworking", reqSkill = 225, faction = "Horde", itemID = 8408, spellID = 10574, bop = true, questID = 2860, npc = "Jangdor Swiftstrider", questName = "Master of the Wild Leather", zone = "Feralas", x = 74.4, y = 42.9 },
+    { name = "Pattern: Wild Leather Cloak", prof = "Leatherworking", reqSkill = 225, faction = "Alliance", itemID = 8408, spellID = 10574, bop = true, questID = 2853, npc = "Pratt McGrubben", questName = "Master of the Wild Leather", zone = "Feralas", x = 30.6, y = 42.7 },
 
     -- Tailoring & Enchanting Quests
-    { name = "Pattern: Gordok Ogre Suit", prof = "Tailoring", reqSkill = 275, faction = "Neutral", itemID = 18258, spellID = 22813, questID = 5518, npc = "Knot Thimblejack", questName = "The Gordok Ogre Suit", zone = "Feralas", x = 60.2, y = 34.8, note = "Dire Maul North" },
-    { name = "Pattern: Shadoweave Mask", prof = "Tailoring", reqSkill = 245, faction = "Neutral", itemID = 10025, spellID = 12085, questID = 3402, npc = "Wizard's Sanctum / Dark Strand", questName = "The Undermarket", zone = "Searing Gorge", x = 39.0, y = 38.9 },
-    { name = "Formula: Artisan Enchanting (Uldaman)", prof = "Enchanting", reqSkill = 225, faction = "Neutral", npc = "Annora", questName = "Master Enchanter in Uldaman", zone = "Badlands", x = 43.2, y = 13.5, note = "Unlocks Artisan Enchanting (225-300)" },
+    { name = "Gordok Ogre Suit", prof = "Tailoring", reqSkill = 275, faction = "Neutral", itemID = nil, spellID = 22813, questID = 5518, npc = "Knot Thimblejack", questName = "The Gordok Ogre Suit", zone = "Feralas", x = 60.2, y = 34.8, note = "Dire Maul North (teaches Tailoring spell only to Tailors 275+)" },
+    { name = "Pattern: Shadoweave Mask", prof = "Tailoring", reqSkill = 200, faction = "Neutral", itemID = 10463, spellID = 12086, bop = false, questID = 3402, npc = "Vizzklick / Dark Strand", questName = "The Undermarket", zone = "Tanaris", x = 51.0, y = 27.4 },
+    { name = "Artisan Enchanting (Uldaman)", prof = "Enchanting", reqSkill = 225, unlockCap = 300, faction = "Neutral", itemID = nil, spellID = 13920, npc = "Annora", questName = "Master Enchanter in Uldaman", zone = "Badlands", x = 43.2, y = 13.5, note = "Unlocks Artisan Enchanting (225-300)" },
 
-    -- Seasonal / Holiday Quests — Feast of Winter Veil Special Gift 17726 (Dec 15 - Jan 2; 1.60.1.71139 verified)
-    { name = "Plans: Edge of Winter", prof = "Blacksmithing", reqSkill = 165, faction = "Alliance", itemID = 17706, spellID = 21913, questID = 7045, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Plans: Edge of Winter", prof = "Blacksmithing", reqSkill = 165, faction = "Horde", itemID = 17706, spellID = 21913, questID = 6984, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Schematic: Snowmaster 9000", prof = "Engineering", reqSkill = 190, faction = "Alliance", itemID = 17720, spellID = 21940, questID = 7045, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Schematic: Snowmaster 9000", prof = "Engineering", reqSkill = 190, faction = "Horde", itemID = 17720, spellID = 21940, questID = 6984, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Pattern: Gloves of the Greatfather", prof = "Leatherworking", reqSkill = 165, faction = "Alliance", itemID = 17722, spellID = 21943, questID = 7045, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Pattern: Gloves of the Greatfather", prof = "Leatherworking", reqSkill = 165, faction = "Horde", itemID = 17722, spellID = 21943, questID = 6984, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Pattern: Green Holiday Shirt", prof = "Tailoring", reqSkill = 155, faction = "Alliance", itemID = 17724, spellID = 21945, questID = 7045, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Pattern: Green Holiday Shirt", prof = "Tailoring", reqSkill = 155, faction = "Horde", itemID = 17724, spellID = 21945, questID = 6984, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Formula: Enchant Weapon - Winter's Might", prof = "Enchanting", reqSkill = 190, faction = "Alliance", itemID = 17725, spellID = 21931, questID = 7045, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
-    { name = "Formula: Enchant Weapon - Winter's Might", prof = "Enchanting", reqSkill = 190, faction = "Horde", itemID = 17725, spellID = 21931, questID = 6984, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726)" },
+    -- Seasonal / Holiday Quests — Feast of Winter Veil Special Gift 17726 (Dec 15 - Jan 2; 1.60.1.71139 verified; random 1-of-6 BoE scroll!)
+    { name = "Plans: Edge of Winter", prof = "Blacksmithing", reqSkill = 165, faction = "Alliance", itemID = 17706, spellID = 21913, questID = 7045, randomReward = true, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Plans: Edge of Winter", prof = "Blacksmithing", reqSkill = 165, faction = "Horde", itemID = 17706, spellID = 21913, questID = 6984, randomReward = true, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Schematic: Snowmaster 9000", prof = "Engineering", reqSkill = 190, faction = "Alliance", itemID = 17720, spellID = 21940, questID = 7045, randomReward = true, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Schematic: Snowmaster 9000", prof = "Engineering", reqSkill = 190, faction = "Horde", itemID = 17720, spellID = 21940, questID = 6984, randomReward = true, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Pattern: Gloves of the Greatfather", prof = "Leatherworking", reqSkill = 165, faction = "Alliance", itemID = 17722, spellID = 21943, questID = 7045, randomReward = true, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Pattern: Gloves of the Greatfather", prof = "Leatherworking", reqSkill = 165, faction = "Horde", itemID = 17722, spellID = 21943, questID = 6984, randomReward = true, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Pattern: Green Holiday Shirt", prof = "Tailoring", reqSkill = 155, faction = "Alliance", itemID = 17724, spellID = 21945, questID = 7045, randomReward = true, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Pattern: Green Holiday Shirt", prof = "Tailoring", reqSkill = 155, faction = "Horde", itemID = 17724, spellID = 21945, questID = 6984, randomReward = true, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Formula: Enchant Weapon - Winter's Might", prof = "Enchanting", reqSkill = 190, faction = "Alliance", itemID = 17725, spellID = 21931, questID = 7045, randomReward = true, npc = "Wulmort Jinglepocket / Greatfather Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Ironforge", x = 33.4, y = 67.3, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
+    { name = "Formula: Enchant Weapon - Winter's Might", prof = "Enchanting", reqSkill = 190, faction = "Horde", itemID = 17725, spellID = 21931, questID = 6984, randomReward = true, npc = "Kaymard Copperpinch / Great-father Winter", questName = "A Smokywood Pastures' Thank You! (Feast of Winter Veil)", zone = "Orgrimmar", x = 53.2, y = 66.5, event = "Feast of Winter Veil", eventNote = "Feast of Winter Veil (Dec 15 - Jan 2) — Smokywood Pastures Special Gift (17726, random 1-of-6 BoE scroll)" },
 
     -- Seasonal / Holiday Quests — Lunar Festival (Jan 18 - Feb 20; Fariel Starsong 15909, Moonglade 53.8, 35.3; 1.60.1.71139 verified)
-    { name = "Pattern: Festival Dress", prof = "Tailoring", reqSkill = 205, faction = "Neutral", itemID = 21722, spellID = 26403, questID = 8878, npc = "Fariel Starsong", questName = "Festive Recipes (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Pattern: Festival Suit", prof = "Tailoring", reqSkill = 205, faction = "Neutral", itemID = 21723, spellID = 26407, questID = 8878, npc = "Fariel Starsong", questName = "Festive Recipes (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Small Blue Rocket", prof = "Engineering", reqSkill = 125, faction = "Neutral", itemID = 21724, spellID = 26416, questID = 8876, npc = "Fariel Starsong", questName = "Small Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Small Green Rocket", prof = "Engineering", reqSkill = 125, faction = "Neutral", itemID = 21725, spellID = 26417, questID = 8876, npc = "Fariel Starsong", questName = "Small Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Small Red Rocket", prof = "Engineering", reqSkill = 125, faction = "Neutral", itemID = 21726, spellID = 26418, questID = 8876, npc = "Fariel Starsong", questName = "Small Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Large Blue Rocket", prof = "Engineering", reqSkill = 175, faction = "Neutral", itemID = 21727, spellID = 26420, questID = 8879, npc = "Fariel Starsong", questName = "Large Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Large Green Rocket", prof = "Engineering", reqSkill = 175, faction = "Neutral", itemID = 21728, spellID = 26421, questID = 8879, npc = "Fariel Starsong", questName = "Large Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Large Red Rocket", prof = "Engineering", reqSkill = 175, faction = "Neutral", itemID = 21729, spellID = 26422, questID = 8879, npc = "Fariel Starsong", questName = "Large Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Blue Rocket Cluster", prof = "Engineering", reqSkill = 225, faction = "Neutral", itemID = 21730, spellID = 26423, questID = 8880, npc = "Fariel Starsong", questName = "Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Green Rocket Cluster", prof = "Engineering", reqSkill = 225, faction = "Neutral", itemID = 21731, spellID = 26424, questID = 8880, npc = "Fariel Starsong", questName = "Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Red Rocket Cluster", prof = "Engineering", reqSkill = 225, faction = "Neutral", itemID = 21732, spellID = 26425, questID = 8880, npc = "Fariel Starsong", questName = "Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Large Blue Rocket Cluster", prof = "Engineering", reqSkill = 275, faction = "Neutral", itemID = 21733, spellID = 26426, questID = 8881, npc = "Fariel Starsong", questName = "Large Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Large Green Rocket Cluster", prof = "Engineering", reqSkill = 275, faction = "Neutral", itemID = 21734, spellID = 26427, questID = 8881, npc = "Fariel Starsong", questName = "Large Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
-    { name = "Schematic: Large Red Rocket Cluster", prof = "Engineering", reqSkill = 275, faction = "Neutral", itemID = 21735, spellID = 26428, questID = 8881, npc = "Fariel Starsong", questName = "Large Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Pattern: Festival Dress", prof = "Tailoring", reqSkill = 205, faction = "Neutral", itemID = 21722, spellID = 26403, questID = 8878, randomReward = true, npc = "Fariel Starsong", questName = "Festive Recipes (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Pattern: Festival Suit", prof = "Tailoring", reqSkill = 205, faction = "Neutral", itemID = 21723, spellID = 26407, questID = 8878, randomReward = true, npc = "Fariel Starsong", questName = "Festive Recipes (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Small Blue Rocket", prof = "Engineering", reqSkill = 125, faction = "Neutral", itemID = 21724, spellID = 26416, questID = 8876, randomReward = true, npc = "Fariel Starsong", questName = "Small Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Small Green Rocket", prof = "Engineering", reqSkill = 125, faction = "Neutral", itemID = 21725, spellID = 26417, questID = 8876, randomReward = true, npc = "Fariel Starsong", questName = "Small Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Small Red Rocket", prof = "Engineering", reqSkill = 125, faction = "Neutral", itemID = 21726, spellID = 26418, questID = 8876, randomReward = true, npc = "Fariel Starsong", questName = "Small Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Large Blue Rocket", prof = "Engineering", reqSkill = 175, faction = "Neutral", itemID = 21727, spellID = 26420, questID = 8879, randomReward = true, npc = "Fariel Starsong", questName = "Large Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Large Green Rocket", prof = "Engineering", reqSkill = 175, faction = "Neutral", itemID = 21728, spellID = 26421, questID = 8879, randomReward = true, npc = "Fariel Starsong", questName = "Large Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Large Red Rocket", prof = "Engineering", reqSkill = 175, faction = "Neutral", itemID = 21729, spellID = 26422, questID = 8879, randomReward = true, npc = "Fariel Starsong", questName = "Large Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Blue Rocket Cluster", prof = "Engineering", reqSkill = 225, faction = "Neutral", itemID = 21730, spellID = 26423, questID = 8880, randomReward = true, npc = "Fariel Starsong", questName = "Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Green Rocket Cluster", prof = "Engineering", reqSkill = 225, faction = "Neutral", itemID = 21731, spellID = 26424, questID = 8880, randomReward = true, npc = "Fariel Starsong", questName = "Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Red Rocket Cluster", prof = "Engineering", reqSkill = 225, faction = "Neutral", itemID = 21732, spellID = 26425, questID = 8880, randomReward = true, npc = "Fariel Starsong", questName = "Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Large Blue Rocket Cluster", prof = "Engineering", reqSkill = 275, faction = "Neutral", itemID = 21733, spellID = 26426, questID = 8881, randomReward = true, npc = "Fariel Starsong", questName = "Large Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Large Green Rocket Cluster", prof = "Engineering", reqSkill = 275, faction = "Neutral", itemID = 21734, spellID = 26427, questID = 8881, randomReward = true, npc = "Fariel Starsong", questName = "Large Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
+    { name = "Schematic: Large Red Rocket Cluster", prof = "Engineering", reqSkill = 275, faction = "Neutral", itemID = 21735, spellID = 26428, questID = 8881, randomReward = true, npc = "Fariel Starsong", questName = "Large Cluster Rockets (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
     { name = "Schematic: Firework Launcher", prof = "Engineering", reqSkill = 225, faction = "Neutral", itemID = 21738, spellID = 26442, questID = 8877, npc = "Fariel Starsong", questName = "Firework Launcher (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
     { name = "Schematic: Cluster Launcher", prof = "Engineering", reqSkill = 275, faction = "Neutral", itemID = 21737, spellID = 26443, questID = 8882, npc = "Fariel Starsong", questName = "Cluster Launcher (Coin of Ancestry)", zone = "Moonglade", x = 53.8, y = 35.3, bop = true, event = "Lunar Festival", eventNote = "Only available during Lunar Festival (Late Jan - Mid Feb)" },
     -- Lunar Festival: 12 Custom WoW: Forever 1.60.1.71139 Engineering Schematics (questID nil pending live Jan/Feb capture)
@@ -545,23 +559,23 @@ NS.PROFESSION_BOOK_RECIPES = {
     -- Cooking Books
     { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, unlockCap = 225, faction = "Horde", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npcID = 12036, npc = "Wulan", zone = "Desolace", subzone = "Shadowprey Village", x = 26.2, y = 69.8, note = "Unlocks Expert Cooking (125-225)" },
     { name = "Expert Cookbook", prof = "Cooking", reqSkill = 125, unlockCap = 225, faction = "Alliance", itemID = 16072, spellID = 3413, originType = "vendor", bop = false, npcID = 12043, npc = "Shandrina", zone = "Ashenvale", subzone = "Silverwind Refuge", x = 49.5, y = 67.1, note = "Unlocks Expert Cooking (125-225)" },
-    { name = "Clamlette Surprise (Artisan Cooking Guide)", prof = "Cooking", reqSkill = 225, unlockCap = 300, faction = "Neutral", itemID = 16971, spellID = 15859, originType = "quest", bop = true, npc = "Dirge Quikcleave", zone = "Tanaris", subzone = "Gadgetzan", x = 52.6, y = 28.0, questID = 6610, note = "Unlocks Artisan Cooking (225-300)" },
+    { name = "Clamlette Surprise (Artisan Cooking Guide)", prof = "Cooking", reqSkill = 225, unlockCap = 300, faction = "Neutral", itemID = nil, spellID = 18260, originType = "quest", bop = true, npc = "Dirge Quikcleave", zone = "Tanaris", subzone = "Gadgetzan", x = 52.6, y = 28.0, questID = 6610, note = "Unlocks Artisan Cooking (225-300)" },
 
     -- Fishing Books
     { name = "Expert Fishing - The Bass and You", prof = "Fishing", reqSkill = 125, unlockCap = 225, faction = "Neutral", itemID = 16083, spellID = 7732, originType = "vendor", bop = false, npcID = 2626, npc = "Old Man Heming", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 27.4, y = 77.0, note = "Unlocks Expert Fishing (125-225)" },
-    { name = "Nat Pagle's Guide to Extreme Anglin'", prof = "Fishing", reqSkill = 225, unlockCap = 300, faction = "Neutral", itemID = 19970, spellID = 18248, originType = "quest", bop = true, npc = "Nat Pagle", zone = "Dustwallow Marsh", subzone = "Theramore Isle", x = 58.7, y = 60.1, questID = 6607, note = "Quest: Nat Pagle, Angler Extreme (Artisan Fishing 225-300)" },
+    { name = "Nat Pagle's Guide to Extreme Anglin'", prof = "Fishing", reqSkill = 225, unlockCap = 300, faction = "Neutral", itemID = nil, spellID = 18248, originType = "quest", bop = true, npc = "Nat Pagle", zone = "Dustwallow Marsh", subzone = "Theramore Isle", x = 58.7, y = 60.1, questID = 6607, note = "Quest: Nat Pagle, Angler Extreme (Artisan Fishing 225-300)" },
 
     -- Crafting Tomes & Compendiums (Alchemy / Blacksmithing / Enchanting / Engineering / Leatherworking / Tailoring)
-    { name = "Recipe: Philosopher's Stone (Alchemist Compendium)", prof = "Alchemy", reqSkill = 225, faction = "Neutral", itemID = 9149, spellID = 11459, originType = "vendor", bop = false, npcID = 5594, npc = "Alchemist Pestlezugg", zone = "Tanaris", subzone = "Gadgetzan", x = 50.9, y = 27.0, note = "Required for all Transmutes" },
-    { name = "Enchanted Thorium Platemail: Volume I (Helm)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18769, spellID = 16745, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7651, note = "Dire Maul Library Tome Quest (Vol. I — Helm)" },
-    { name = "Enchanted Thorium Platemail: Volume II (Breastplate)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18770, spellID = 16742, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7650, note = "Dire Maul Library Tome Quest (Vol. II — Breastplate)" },
-    { name = "Enchanted Thorium Platemail: Volume III (Leggings)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 18771, spellID = 16744, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7649, note = "Dire Maul Library Tome Quest (Vol. III — Leggings)" },
-    { name = "Formula: Smoking Heart of the Mountain (Tome)", prof = "Enchanting", reqSkill = 265, faction = "Neutral", itemID = 11813, spellID = 15596, originType = "drop", bop = false, npc = "Lord Roccor (Blackrock Depths)", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "BRD Boss Drop" },
-    { name = "Gnomish Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Alliance", itemID = 10790, originType = "quest", bop = true, npc = "Tinkmaster Overspark", zone = "Ironforge", subzone = "Tinker Town", x = 69.5, y = 50.2, questID = 3630, note = "Gnomish Engineering Specialization Manual" },
-    { name = "Gnomish Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Horde", itemID = 10790, originType = "quest", bop = true, npc = "Oglethorpe Obnoticus", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.3, y = 76.3, questID = 3635, note = "Gnomish Engineering Specialization Manual" },
-    { name = "Goblin Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Neutral", itemID = 10791, originType = "quest", bop = true, npc = "Nixx Sprocketspring", zone = "Tanaris", subzone = "Gadgetzan", x = 52.4, y = 27.3, questID = 3639, note = "Goblin Engineering Specialization Manual" },
+    { name = "Recipe: Philosopher's Stone (Alchemist Compendium)", prof = "Alchemy", reqSkill = 225, faction = "Neutral", itemID = 9303, spellID = 11459, originType = "vendor", bop = true, npcID = 5594, npc = "Alchemist Pestlezugg", zone = "Tanaris", subzone = "Gadgetzan", x = 50.9, y = 27.0, note = "Required for all Transmutes" },
+    { name = "Enchanted Thorium Platemail: Volume I (Breastplate)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 12727, spellID = 16745, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7649, note = "Dire Maul Library Tome Quest (Vol. I — Breastplate)" },
+    { name = "Enchanted Thorium Platemail: Volume II (Leggings)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 12726, spellID = 16744, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7650, note = "Dire Maul Library Tome Quest (Vol. II — Leggings)" },
+    { name = "Enchanted Thorium Platemail: Volume III (Helm)", prof = "Blacksmithing", reqSkill = 300, faction = "Neutral", itemID = 12725, spellID = 16742, originType = "quest", bop = true, npc = "Lorekeeper Lydros", zone = "Feralas", subzone = "Dire Maul Library", x = 60.2, y = 34.8, questID = 7651, note = "Dire Maul Library Tome Quest (Vol. III — Helm)" },
+    { name = "Formula: Smoking Heart of the Mountain (Tome)", prof = "Enchanting", reqSkill = 265, faction = "Neutral", itemID = 11813, spellID = 15596, originType = "drop", bop = true, npc = "Lord Roccor (Blackrock Depths)", zone = "Blackrock Depths", x = 35.0, y = 84.0, note = "BRD Boss Drop" },
+    { name = "Gnomish Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Alliance", itemID = nil, spellID = 20219, originType = "quest", bop = true, npc = "Tinkmaster Overspark", zone = "Ironforge", subzone = "Tinker Town", x = 69.5, y = 50.2, questID = 3641, altQuestIDs = { 3641, 3643 }, note = "Gnomish Engineering Specialization Unlock" },
+    { name = "Gnomish Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Horde", itemID = nil, spellID = 20219, originType = "quest", bop = true, npc = "Oglethorpe Obnoticus", zone = "Stranglethorn Vale", subzone = "Booty Bay", x = 28.3, y = 76.3, questID = 3643, altQuestIDs = { 3641, 3643 }, note = "Gnomish Engineering Specialization Unlock" },
+    { name = "Goblin Engineering Compendium", prof = "Engineering", reqSkill = 200, faction = "Neutral", itemID = nil, spellID = 20222, originType = "quest", bop = true, npc = "Nixx Sprocketspring", zone = "Tanaris", subzone = "Gadgetzan", x = 52.4, y = 27.3, questID = 3639, note = "Goblin Engineering Specialization Unlock" },
     { name = "Pattern: Chromatic Cloak (Manual)", prof = "Leatherworking", reqSkill = 300, faction = "Neutral", itemID = 18517, spellID = 22926, originType = "drop", bop = false, npc = "Knot Thimblejack's Cache (DMN)", zone = "Feralas", subzone = "Dire Maul North", x = 60.2, y = 34.8, note = "Dire Maul North Cache Drop" },
-    { name = "Pattern: Mooncloth (Tome)", prof = "Tailoring", reqSkill = 250, faction = "Neutral", itemID = 14526, spellID = 18560, originType = "vendor", bop = false, npcID = 11189, npc = "Qia", zone = "Winterspring", subzone = "Everlook", x = 61.2, y = 37.2, note = "Everlook Vendor (Limited Supply)" },
+    { name = "Pattern: Mooncloth (Tome)", prof = "Tailoring", reqSkill = 230, faction = "Neutral", itemID = 14526, spellID = 18560, originType = "vendor", bop = true, npcID = 11189, npc = "Qia", zone = "Winterspring", subzone = "Everlook", x = 61.2, y = 37.2, note = "Everlook Vendor (Limited Supply)" },
 }
 PM.BOOK_RECIPES = NS.PROFESSION_BOOK_RECIPES
 if NS and NS.VendorRecipeAlert and type(NS.VendorRecipeAlert.InvalidateZoneDataCache) == "function" then
@@ -878,6 +892,35 @@ local function GetCharacterAllProfessionsSafe(charInfo, charName)
         end
     end
     local profs = {}
+    local isSelf = (C and type(C.IsCurrentPlayer) == "function" and C.IsCurrentPlayer(charName)) or false
+    if isSelf then
+        local liveLoaded = false
+        if type(C.GetPlayerProfessions) == "function" then
+            local okP, liveP = pcall(C.GetPlayerProfessions)
+            if okP and type(liveP) == "table" then
+                if next(liveP) ~= nil then liveLoaded = true end
+                for p, r in pairs(liveP) do
+                    local rk = tonumber(r) or 0
+                    local canon = (rk >= 1) and NormalizeProf(p) or nil
+                    if canon then profs[canon] = math.max(rk, profs[canon] or 0) end
+                end
+            end
+        end
+        if type(C.GetPlayerSubProfessions) == "function" then
+            local okS, liveS = pcall(C.GetPlayerSubProfessions)
+            if okS and type(liveS) == "table" then
+                if next(liveS) ~= nil then liveLoaded = true end
+                for p, r in pairs(liveS) do
+                    local rk = tonumber(r) or 0
+                    local canon = (rk >= 1) and NormalizeProf(p) or nil
+                    if canon then profs[canon] = math.max(rk, profs[canon] or 0) end
+                end
+            end
+        end
+        if liveLoaded or (type(GetNumSkillLines) == "function" and (tonumber(select(2, pcall(GetNumSkillLines))) or 0) > 0) then
+            return profs
+        end
+    end
     if type(charInfo) == "table" and type(charInfo.professions) == "table" then
         for p, r in pairs(charInfo.professions) do
             local rk = tonumber(r) or 0
@@ -892,56 +935,146 @@ local function GetCharacterAllProfessionsSafe(charInfo, charName)
             if canon then profs[canon] = math.max(rk, profs[canon] or 0) end
         end
     end
-    if C and type(C.IsCurrentPlayer) == "function" and C.IsCurrentPlayer(charName) then
-        if type(C.GetPlayerProfessions) == "function" then
-            local okP, liveP = pcall(C.GetPlayerProfessions)
-            if okP and type(liveP) == "table" then
-                for p, r in pairs(liveP) do
-                    local rk = tonumber(r) or 0
-                    local canon = (rk >= 1) and NormalizeProf(p) or nil
-                    if canon then profs[canon] = math.max(rk, profs[canon] or 0) end
-                end
-            end
-        end
-        if type(C.GetPlayerSubProfessions) == "function" then
-            local okS, liveS = pcall(C.GetPlayerSubProfessions)
-            if okS and type(liveS) == "table" then
-                for p, r in pairs(liveS) do
-                    local rk = tonumber(r) or 0
-                    local canon = (rk >= 1) and NormalizeProf(p) or nil
-                    if canon then profs[canon] = math.max(rk, profs[canon] or 0) end
-                end
-            end
-        end
-    end
     return profs
 end
 
--- Determine status ("known" | "owned" | "unknown" | "unscanned") for any recipe source
+-- ERR-105: Shared authoritative profession-ownership gate across VendorRecipeAlert & ProfessionMatrices.
+-- Returns: hasProf (true | false | nil), skillRank (number), isAuthoritative (boolean)
+function PM:CharHasProfession(charName, profName, charInfoOpt)
+    local VRA = NS and NS.VendorRecipeAlert
+    if VRA and type(VRA.CharHasProfession) == "function" then
+        local okH, hasP, rk, isAuth = pcall(VRA.CharHasProfession, VRA, charName, profName, charInfoOpt)
+        if okH then
+            return hasP, tonumber(rk) or 0, isAuth == true
+        end
+    end
+    local canon = NormalizeProf(profName) or (type(profName) == "string" and profName ~= "" and profName or nil)
+    if not canon then return nil, 0, false end
+    local profs = GetCharacterAllProfessionsSafe(charInfoOpt, charName)
+    local rk = tonumber(profs[canon]) or 0
+    if rk >= 1 then
+        return true, rk, true
+    end
+    local isSelf = (C and type(C.IsCurrentPlayer) == "function" and C.IsCurrentPlayer(charName)) or false
+    if isSelf or type(charInfoOpt) == "table" then
+        return false, 0, true
+    end
+    return false, 0, false
+end
+
+local EXCLUSIVE_SPEC_PEERS = {
+    [9787]  = { 9788 },         -- Weaponsmithing vs Armorsmithing
+    [9788]  = { 9787 },
+    [20219] = { 20222 },        -- Gnomish vs Goblin Engineering
+    [20222] = { 20219 },
+    [10656] = { 10658, 10660 }, -- Dragonscale vs Elemental vs Tribal LW
+    [10658] = { 10656, 10660 },
+    [10660] = { 10656, 10658 },
+}
+
+local function IsLiveSpellKnownDirect(spellID)
+    local sid = tonumber(spellID)
+    if not sid or sid <= 0 then return false end
+    if type(IsPlayerSpell) == "function" then
+        local okP, kn = pcall(IsPlayerSpell, sid)
+        if okP and kn == true then return true end
+    end
+    if type(IsSpellKnown) == "function" then
+        local okS, kn = pcall(IsSpellKnown, sid)
+        if okS and kn == true then return true end
+    end
+    if C_SpellBook and type(C_SpellBook.IsSpellKnown) == "function" then
+        local okSB, kn = pcall(C_SpellBook.IsSpellKnown, sid)
+        if okSB and kn == true then return true end
+    end
+    return false
+end
+
+local function HasConflictingSpecializationSpell(spellID)
+    local peers = spellID and EXCLUSIVE_SPEC_PEERS[tonumber(spellID)] or nil
+    if type(peers) ~= "table" then return false end
+    for _, peerID in ipairs(peers) do
+        if IsLiveSpellKnownDirect(peerID) then
+            return true
+        end
+    end
+    return false
+end
+
+local function IsAnyQuestCompletedForRecipe(rec)
+    if type(rec) ~= "table" then return false end
+    local checkFn = nil
+    if NS and NS.WaveTracker and type(NS.WaveTracker.IsQuestCompleted) == "function" then
+        checkFn = function(qid)
+            local okQ, done = pcall(NS.WaveTracker.IsQuestCompleted, NS.WaveTracker, qid)
+            return okQ and done == true
+        end
+    elseif C and type(C.IsQuestFlaggedCompleted) == "function" then
+        checkFn = function(qid)
+            local okQ, done = pcall(C.IsQuestFlaggedCompleted, qid)
+            return okQ and done == true
+        end
+    elseif C_QuestLog and type(C_QuestLog.IsQuestFlaggedCompleted) == "function" then
+        checkFn = function(qid)
+            local okQ, done = pcall(C_QuestLog.IsQuestFlaggedCompleted, qid)
+            return okQ and done == true
+        end
+    end
+    if not checkFn then return false end
+    local qid = tonumber(rec.questID)
+    if qid and qid > 0 and checkFn(qid) then
+        return true
+    end
+    if type(rec.altQuestIDs) == "table" then
+        for _, altQ in ipairs(rec.altQuestIDs) do
+            local aq = tonumber(altQ)
+            if aq and aq > 0 and checkFn(aq) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Determine status ("known" | "owned" | "unknown" | "unscanned") for any recipe source (ERR-105 hardened)
 function PM:GetRecipeStatusForChar(charName, rec)
     if type(rec) ~= "table" then return "unscanned", nil end
     local isSelf = (C and type(C.IsCurrentPlayer) == "function") and C.IsCurrentPlayer(charName) or false
+    local recProf = NormalizeProf(rec.prof) or rec.prof
+    local recItemID = tonumber(rec.itemID)
+    if recItemID and recItemID <= 0 then recItemID = nil end
 
-    -- 1. Check quest completion directly for current player on quest-reward recipes & quest books
-    if isSelf and (rec.sourceType == "quest" or rec.sourceType == "book") and tonumber(rec.questID) and NS.WaveTracker and type(NS.WaveTracker.IsQuestCompleted) == "function" then
-        local okQ, done = pcall(NS.WaveTracker.IsQuestCompleted, NS.WaveTracker, tonumber(rec.questID))
-        if okQ and done then
-            return "known", "Quest Completed"
+    -- 1. Authoritative Profession Ownership Gate (ERR-105 Fix #1):
+    -- If the character does NOT currently have rec.prof trained (rank <= 0), NEVER return "known"
+    -- across any sourceType (vendor, trainer, quest, drop, book, rep, camp) — even if stale caches exist!
+    local hasProf, mySkill, profAuth = true, 0, false
+    if recProf then
+        hasProf, mySkill, profAuth = PM:CharHasProfession(charName, recProf)
+    end
+    if hasProf == false then
+        if recItemID and C and type(C.GetOwnedItemLocation) == "function" then
+            local okO, _, _, locLabel = pcall(C.GetOwnedItemLocation, charName, recItemID, nil)
+            if okO and locLabel then
+                return "owned", locLabel
+            end
         end
+        return (profAuth and "unknown" or "unscanned"), "Not Trained"
     end
 
-    -- 1b. For tier-unlock books (e.g., Expert 225 / Artisan 300), check live profession cap on self
-    if isSelf and rec.sourceType == "book" and tonumber(rec.unlockCap) and C and type(C.GetPlayerProfessionCaps) == "function" and rec.prof then
+    -- 2. For tier-unlock books & Artisan cap quests (e.g., Expert 225 / Artisan 300), check live profession cap on self
+    if isSelf and hasProf == true and tonumber(rec.unlockCap) and C and type(C.GetPlayerProfessionCaps) == "function" and recProf then
         local okCap, caps = pcall(C.GetPlayerProfessionCaps)
-        if okCap and type(caps) == "table" and type(caps[rec.prof]) == "table" then
-            local maxRk = tonumber(caps[rec.prof].maxRank) or 0
-            if maxRk >= tonumber(rec.unlockCap) then
+        if okCap and type(caps) == "table" and type(caps[recProf]) == "table" then
+            local maxRk = tonumber(caps[recProf].maxRank) or 0
+            local curRk = tonumber(caps[recProf].rank) or 0
+            local wantCap = tonumber(rec.unlockCap)
+            if maxRk >= wantCap or curRk > (wantCap - 75) then
                 return "known", nil
             end
         end
     end
 
-    -- 2. Check VRA recipe knowledge check (live spellbook + TradeSkill/Craft cache + Altoholic + DataStore + Mastercraft)
+    -- 3. Check VRA recipe knowledge check (live spellbook + TradeSkill/Craft cache + Altoholic + DataStore + Mastercraft)
     local VRA = NS and NS.VendorRecipeAlert
     local state = "unscanned"
     if VRA and type(VRA.GetCharRecipeStatus) == "function" then
@@ -954,26 +1087,43 @@ function PM:GetRecipeStatusForChar(charName, rec)
         return "known", nil
     end
 
-    -- 3. Check if recipe item is already held in Bag/Bank
-    if C and type(C.GetOwnedItemLocation) == "function" and (rec.itemID or rec.name) then
-        local okO, _, _, locLabel = pcall(C.GetOwnedItemLocation, charName, rec.itemID, rec.name)
+    -- 4. Check if physical recipe scroll/book/blueprint item is currently held in Bag/Bank (ERR-105: strictly recItemID ~= nil so crafted consumables/kits never collide by name!)
+    if recItemID and C and type(C.GetOwnedItemLocation) == "function" then
+        local okO, _, _, locLabel = pcall(C.GetOwnedItemLocation, charName, recItemID, nil)
         if okO and locLabel then
             return "owned", locLabel
         end
     end
 
-    -- 4. For Trainer specialization / tier unlocks, check trained skill caps on self
-    if isSelf and rec.sourceType == "trainer" and C and type(C.GetPlayerProfessionCaps) == "function" and rec.prof and tonumber(rec.reqSkill) then
+    -- 5. Quest Turn-In Handling (ERR-105 Fix #2 — Never equate scroll/gift quest turn-in with recipe learned!):
+    if isSelf and hasProf == true and (rec.sourceType == "quest" or rec.sourceType == "book") and (tonumber(rec.questID) or type(rec.altQuestIDs) == "table") then
+        if IsAnyQuestCompletedForRecipe(rec) then
+            if rec.randomReward == true then
+                return "unknown", "Gift Quest Done (Scroll Not Learned)"
+            elseif recItemID ~= nil then
+                return "unknown", "Quest Done (Scroll Unlearned)"
+            else
+                -- Case B: Direct spell / specialization / cap quest with NO scroll item (recItemID == nil)
+                local reqSk = math.max(1, tonumber(rec.reqSkill) or 1)
+                if mySkill >= reqSk and not HasConflictingSpecializationSpell(rec.spellID) then
+                    return "known", "Quest Completed"
+                end
+            end
+        end
+    end
+
+    -- 6. For Trainer specialization / tier unlocks, check trained skill caps on self
+    if isSelf and rec.sourceType == "trainer" and C and type(C.GetPlayerProfessionCaps) == "function" and recProf and tonumber(rec.reqSkill) then
         local okC, caps = pcall(C.GetPlayerProfessionCaps)
-        if okC and type(caps) == "table" and type(caps[rec.prof]) == "table" then
-            local rk = tonumber(caps[rec.prof].rank) or 0
+        if okC and type(caps) == "table" and type(caps[recProf]) == "table" then
+            local rk = tonumber(caps[recProf].rank) or 0
             if state == "unscanned" and rk > 0 then
                 state = "unknown"
             end
         end
     end
 
-    -- 5. For Quest recipes on current player when quest wasn't completed and no spell was found
+    -- 7. For Quest recipes on current player when quest wasn't completed and no spell was found
     if isSelf and rec.sourceType == "quest" and state == "unscanned" then
         state = "unknown"
     end
@@ -1025,9 +1175,13 @@ function PM:BuildTrainerQuestCatalog()
                             name = tostring(q.name),
                             prof = NormalizeProf(q.prof) or tostring(q.prof or "Other"),
                             reqSkill = tonumber(q.reqSkill) or 0,
+                            unlockCap = tonumber(q.unlockCap),
                             itemID = tonumber(q.itemID),
                             spellID = tonumber(q.spellID),
                             questID = tonumber(q.questID),
+                            altQuestIDs = q.altQuestIDs,
+                            randomReward = (q.randomReward == true),
+                            bop = (q.bop == true),
                             sourceType = "quest",
                             sourceLabel = "Quest",
                             npc = tostring(q.npc or "Quest Giver"),
@@ -1337,6 +1491,8 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
                         itemID = tonumber(bk.itemID),
                         spellID = tonumber(bk.spellID),
                         questID = tonumber(bk.questID),
+                        altQuestIDs = bk.altQuestIDs,
+                        randomReward = (bk.randomReward == true),
                         bop = bk.bop == true,
                         sourceType = "book",
                         originType = bk.originType or "vendor",
@@ -1942,23 +2098,23 @@ local function SetBarVisual(bar, known, total, ownedOpt, labelOverride)
     if not bar then return end
     local tot = tonumber(total) or 0
     local kn = tonumber(known) or 0
-    local own = tonumber(ownedOpt) or 0
     if tot <= 0 then
         bar.fill:Hide()
         bar.txt:SetText(labelOverride or "|cff666666--|r")
         return
     end
-    local pct = math.min(100, math.floor((((kn + own) / tot) * 100) + 0.5))
+    -- ERR-105 Fix #3: Bar fill & % strictly reflect confirmed learned (kn) recipes only — never unlearned scrolls in bags!
+    local pct = math.min(100, math.floor(((kn / tot) * 100) + 0.5))
     bar.fill:Show()
     bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 80) * math.max(0.08, pct / 100))))
     if pct >= 100 then
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
+        if bar.fill.SetColorTexture then bar.fill.SetColorTexture(0.12, 0.68, 0.24, 0.92) end
     elseif pct >= 60 then
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.50, 0.82, 0.90) end
+        if bar.fill.SetColorTexture then bar.fill.SetColorTexture(0.14, 0.50, 0.82, 0.90) end
     elseif pct >= 25 then
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.82, 0.62, 0.12, 0.90) end
+        if bar.fill.SetColorTexture then bar.fill.SetColorTexture(0.82, 0.62, 0.12, 0.90) end
     else
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.68, 0.24, 0.18, 0.88) end
+        if bar.fill.SetColorTexture then bar.fill.SetColorTexture(0.68, 0.24, 0.18, 0.88) end
     end
     bar.txt:SetText(labelOverride or string.format("|cffffffff%d/%d (%d%%)|r", kn, tot, pct))
 end
@@ -2194,13 +2350,37 @@ function PM:RefreshTrainerQuestMatrix()
     local knownCnt, missingCnt = 0, 0
 
     for _, rec in ipairs(catalog) do
+        local mySk = tonumber(playerProfs[rec.prof]) or 0
+        local hasProf = (mySk >= 1)
         local profMatch = (PM.tqProfFilter == "ALL") or (rec.prof == PM.tqProfFilter)
         local srcMatch = (PM.tqSourceFilter == "ALL") or (rec.sourceType == PM.tqSourceFilter)
         if profMatch and srcMatch then
-            local state, locLabel = PM:GetRecipeStatusForChar(playerName, rec)
-            if state == "known" then knownCnt = knownCnt + 1 else missingCnt = missingCnt + 1 end
+            local state, locLabel = "notlearned", nil
+            if hasProf then
+                state, locLabel = PM:GetRecipeStatusForChar(playerName, rec)
+                if state == "known" then
+                    knownCnt = knownCnt + 1
+                else
+                    missingCnt = missingCnt + 1
+                end
+            else
+                -- ERR-105: Untrained profession on active character can NEVER be "known"; check physical scroll in bags only
+                local stRaw, locRaw = PM:GetRecipeStatusForChar(playerName, rec)
+                if stRaw == "owned" then
+                    state, locLabel = "owned", locRaw
+                end
+            end
 
-            if (not PM.tqOnlyUnlearned) or state ~= "known" then
+            local showRow = true
+            if PM.tqOnlyUnlearned then
+                if PM.tqProfFilter == "ALL" then
+                    showRow = hasProf and (state ~= "known")
+                else
+                    showRow = (state ~= "known")
+                end
+            end
+
+            if showRow then
                 rowUsed = rowUsed + 1
                 local row = f.rows[rowUsed]
                 if not row then
@@ -2286,6 +2466,9 @@ function PM:RefreshTrainerQuestMatrix()
                             if d.note then
                                 tt:AddLine("Note: " .. tostring(d.note), 0.85, 0.85, 0.85)
                             end
+                            if type(self.statusNote) == "string" and self.statusNote ~= "" then
+                                tt:AddLine("Status Detail: |cffffd100" .. self.statusNote .. "|r", 1.0, 0.85, 0.35, true)
+                            end
                             tt:AddLine(" ")
                             tt:AddLine("Click row to set Trainer Locator pin & zone guidance.", 0.25, 0.95, 0.45)
                         end)
@@ -2303,7 +2486,8 @@ function PM:RefreshTrainerQuestMatrix()
                 end
 
                 row.recData = rec
-                row.mySkill = tonumber(playerProfs[rec.prof]) or 0
+                row.mySkill = mySk
+                row.statusNote = (state ~= "owned" and state ~= "known" and hasProf and locLabel) or nil
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
                 row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
@@ -2324,12 +2508,17 @@ function PM:RefreshTrainerQuestMatrix()
                 end
                 row.rZone:SetText("|cffcccccc" .. zText .. "|r")
 
-                if state == "known" then
+                if not hasProf then
+                    if state == "owned" then
+                        row.rStat:SetText("|cff33dddd" .. tostring(locLabel or "Bag") .. "|r")
+                    else
+                        row.rStat:SetText("|cff777777No Prof|r")
+                    end
+                elseif state == "known" then
                     row.rStat:SetText("|cff00ff00Known|r")
                 elseif state == "owned" then
                     row.rStat:SetText("|cff33dddd" .. tostring(locLabel or "Bag") .. "|r")
                 elseif state == "unknown" then
-                    local mySk = tonumber(playerProfs[rec.prof]) or 0
                     if mySk >= (tonumber(rec.reqSkill) or 0) and mySk > 0 then
                         row.rStat:SetText("|cffffd100Ready|r")
                     else
@@ -2360,7 +2549,7 @@ function PM:RefreshTrainerQuestMatrix()
 end
 
 -- ============================================================
--- 2. MASTER PROFESSION COMPLETIONISM MATRIX (4 SOURCES AGGREGATED)
+-- 2. MASTER PROFESSION COMPLETIONISM MATRIX (ALL 6 SOURCES AGGREGATED)
 -- ============================================================
 
 function PM:OpenMasterMatrix(initialProfOpt)
@@ -2511,11 +2700,11 @@ function PM:OpenMasterMatrix(initialProfOpt)
             if not GameTooltip then return end
             AnchorTooltipOutside(self, PM.masterFrame)
             GameTooltip:ClearLines()
-            GameTooltip:AddLine("|cff00aeffAll 4 Sources Aggregation & Drill|r")
-            GameTooltip:AddLine("Aggregates Vendors, Trainers, Quests, and World/Dungeon Drops.", 0.9, 0.95, 1.0, true)
+            GameTooltip:AddLine("|cff00aeffAll 6 Sources Aggregation & Drill|r")
+            GameTooltip:AddLine("Aggregates Vendors, Trainers, Quests, World/Dungeon Drops, Books, and Camp Features.", 0.9, 0.95, 1.0, true)
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("|cff00ff00Left-Click:|r Clear any single-source lock -> aggregate All 4 Sources & toggle missing-recipe drill list.", 0.85, 1.0, 0.85, true)
-            GameTooltip:AddLine("|cffffd100Right-Click:|r Cycle single-source filter (Vendors / Trainers / Quests / Drops).", 1.0, 0.92, 0.65, true)
+            GameTooltip:AddLine("|cff00ff00Left-Click:|r Clear any single-source lock -> aggregate All 6 Sources & toggle missing-recipe drill list.", 0.85, 1.0, 0.85, true)
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Cycle single-source filter (Vendors / Trainers / Quests / Drops / Books / Camp).", 1.0, 0.92, 0.65, true)
             GameTooltip:Show()
         end)
         srcFilterBtn:SetScript("OnLeave", function()
@@ -2549,7 +2738,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
             AnchorTooltipOutside(self, PM.masterFrame)
             GameTooltip:ClearLines()
             GameTooltip:AddLine("|cffffd100All Professions Overview|r")
-            GameTooltip:AddLine("Switch to the cross-profession summary showing learned, remaining, and completion % across all professions, all 4 sources, and all locations.", 0.9, 0.95, 1.0, true)
+            GameTooltip:AddLine("Switch to the cross-profession summary showing learned, remaining, and completion % across all professions, all 6 sources, and all locations.", 0.9, 0.95, 1.0, true)
             GameTooltip:Show()
         end)
         clearSelBtn:SetScript("OnLeave", function()
@@ -2810,7 +2999,7 @@ function PM:OpenMasterMatrix(initialProfOpt)
         hrProf:SetPoint("LEFT", colRoster, "LEFT", 8, 0)
         hrProf:SetWidth(212)
         hrProf:SetJustifyH("LEFT")
-        hrProf:SetText("|cffffd100Profession (All 4 Sources)|r")
+        hrProf:SetText("|cffffd100Profession (All 6 Sources)|r")
         f.hrProf = hrProf
 
         f.rosterHeaders = {}
@@ -3032,15 +3221,15 @@ function PM:RefreshMasterMatrix()
     local srcShortLabels = { ALL = "All Sources", vendor = "Vendors", trainer = "Trainers", quest = "Quests", drop = "Drops", book = "Books", camp = "Camp Features" }
     if activeSrc == "ALL" then
         if PM.masterShowDrill then
-            FitBtnText(f.srcFilterBtn, "|cff00ff00All 4 Sources [Drill]|r", 6)
+            FitBtnText(f.srcFilterBtn, "|cff00ff00All 6 Sources [Drill]|r", 6)
         else
-            FitBtnText(f.srcFilterBtn, "|cff00ff00Drill: All 4 Sources|r", 6)
+            FitBtnText(f.srcFilterBtn, "|cff00ff00Drill: All 6 Sources|r", 6)
         end
     else
-        FitBtnText(f.srcFilterBtn, "|cffffd100" .. (srcShortLabels[activeSrc] or activeSrc) .. " -> All 4|r", 6)
+        FitBtnText(f.srcFilterBtn, "|cffffd100" .. (srcShortLabels[activeSrc] or activeSrc) .. " -> All 6|r", 6)
     end
 
-    -- Keep All Profs Overview, All 4 Sources, and Loc Filter always visible with clear active indicators
+    -- Keep All Profs Overview, All 6 Sources, and Loc Filter always visible with clear active indicators
     if f.srcFilterBtn then f.srcFilterBtn:Show() end
     if f.clearSelBtn then
         f.clearSelBtn:Show()
@@ -3073,7 +3262,7 @@ function PM:RefreshMasterMatrix()
         if f.colProf then f.colProf:Hide() end
         if f.colRoster then f.colRoster:Show() end
         if f.hrProf then
-            f.hrProf:SetText("|cffffd100Profession (" .. (srcShortLabels[activeSrc] or "All 4 Sources") .. ")|r")
+            f.hrProf:SetText("|cffffd100Profession (" .. (srcShortLabels[activeSrc] or "All 6 Sources") .. ")|r")
         end
         if f.prevAltBtn then f.prevAltBtn:Show() end
         if f.nextAltBtn then f.nextAltBtn:Show() end
@@ -3121,7 +3310,7 @@ function PM:RefreshMasterMatrix()
     local drillStartY = nil
 
     if not isRoster then
-        -- BY PROFESSION / ALL PROFS OVERVIEW (Cross-Profession Summary Banner + 8 Prof Rows + Optional 5-Source Drill-Down)
+        -- BY PROFESSION / ALL PROFS OVERVIEW (Cross-Profession Summary Banner + 12 Prof Rows + Optional 6-Source Drill-Down)
         local aggAll = {
             vendor  = { k = 0, o = 0, t = 0, miss = {} },
             trainer = { k = 0, o = 0, t = 0, miss = {} },
@@ -3144,6 +3333,19 @@ function PM:RefreshMasterMatrix()
         for _, pName in ipairs(TRACKED_PROFS) do
             local pData = byProf[pName]
             local recList = (type(pData) == "table" and type(pData.recipes) == "table") and pData.recipes or {}
+            local mySkill = tonumber(playerProfs[pName]) or 0
+            local hasProf = (mySkill >= 1)
+            local trainedAltCnt = 0
+            if evalIsAllRoster then
+                for _, rce in ipairs(rosterCharEntries) do
+                    if (tonumber(rce.profs[pName]) or 0) >= 1 then
+                        trainedAltCnt = trainedAltCnt + 1
+                    end
+                end
+            end
+            -- ERR-105 Fix #4C: In single-character view, exclude untrained professions from personal ALL PROFESSIONS summary & footer!
+            local includeInSummary = evalIsAllRoster or hasProf
+
             local stats = {
                 vendor  = { k = 0, o = 0, t = 0, miss = {} },
                 trainer = { k = 0, o = 0, t = 0, miss = {} },
@@ -3163,57 +3365,89 @@ function PM:RefreshMasterMatrix()
                     local st = stats[sKey] or stats.vendor
                     local ag = aggAll[sKey] or aggAll.vendor
                     st.t = st.t + 1
-                    ag.t = ag.t + 1
+                    if includeInSummary then
+                        ag.t = ag.t + 1
+                    end
                     local state = "missing"
+                    local locInfo = nil
                     local knownByList = nil
                     if evalIsAllRoster then
                         local kb = {}
-                        local hasOwned = false
+                        local ownedLoc = nil
                         for _, rce in ipairs(rosterCharEntries) do
                             if (tonumber(rce.profs[pName]) or 0) >= 1 then
-                                local cSt = PM:GetRecipeStatusForChar(rce.info.name, rec)
+                                local cSt, cLoc = PM:GetRecipeStatusForChar(rce.info.name, rec)
                                 if cSt == "known" then
                                     table.insert(kb, rce.info.name)
-                                elseif cSt == "owned" then
-                                    hasOwned = true
+                                elseif cSt == "owned" and not ownedLoc then
+                                    ownedLoc = cLoc or "Bag/Bank"
                                 end
                             end
                         end
                         if #kb > 0 then
                             state = "known"
                             knownByList = kb
-                        elseif hasOwned then
+                        elseif ownedLoc then
                             state = "owned"
+                            locInfo = ownedLoc
                         end
                     else
-                        state = PM:GetRecipeStatusForChar(evalCharName, rec)
-                        if state == "known" then
-                            knownByList = { evalCharName }
+                        if hasProf then
+                            state, locInfo = PM:GetRecipeStatusForChar(evalCharName, rec)
+                            if state == "known" then
+                                knownByList = { evalCharName }
+                            end
+                        else
+                            -- ERR-105 Hard Invariant: Untrained profession on single character MUST NEVER be "known" (force k = 0)
+                            local rawSt, rawLoc = PM:GetRecipeStatusForChar(evalCharName, rec)
+                            if rawSt == "owned" then
+                                state = "owned"
+                                locInfo = rawLoc
+                            else
+                                state = "not_trained"
+                                locInfo = "Not Trained"
+                            end
                         end
                     end
 
+                    -- ERR-105 Fix #3: Separate "owned" (unlearned scroll in bag/bank) from "known" ([Learned])!
                     if state == "known" then
                         st.k = st.k + 1
-                        ag.k = ag.k + 1
+                        if includeInSummary then
+                            ag.k = ag.k + 1
+                        end
                     elseif state == "owned" then
                         st.o = st.o + 1
-                        ag.o = ag.o + 1
+                        table.insert(st.miss, rec)
+                        if includeInSummary then
+                            ag.o = ag.o + 1
+                            table.insert(ag.miss, rec)
+                        end
                     else
                         table.insert(st.miss, rec)
-                        table.insert(ag.miss, rec)
+                        if includeInSummary then
+                            table.insert(ag.miss, rec)
+                        end
                     end
+
                     if activeSrc == "ALL" or sKey == activeSrc then
                         pTotal = pTotal + 1
-                        local drillWrap = { rec = rec, state = state, knownBy = knownByList }
+                        local drillWrap = {
+                            rec = rec,
+                            state = state,
+                            locInfo = locInfo,
+                            knownBy = knownByList,
+                            notTrained = (not evalIsAllRoster and not hasProf),
+                        }
                         table.insert(pAllItems, drillWrap)
                         if state == "known" then
                             pKnown = pKnown + 1
                             table.insert(pKnownAll, drillWrap)
-                        elseif state == "owned" then
-                            pOwned = pOwned + 1
-                            table.insert(pKnownAll, drillWrap)
                         else
-                            table.insert(pMissAll, rec)
+                            if state == "owned" then
+                                pOwned = pOwned + 1
+                            end
+                            table.insert(pMissAll, drillWrap)
                         end
                     end
                 end
@@ -3221,6 +3455,9 @@ function PM:RefreshMasterMatrix()
 
             table.insert(profComputations, {
                 pName = pName,
+                mySkill = mySkill,
+                hasProf = hasProf,
+                trainedAltCnt = trainedAltCnt,
                 stats = stats,
                 pKnown = pKnown,
                 pOwned = pOwned,
@@ -3229,22 +3466,29 @@ function PM:RefreshMasterMatrix()
             })
 
             if PM.masterShowDrill then
-                local profMatches = (PM.masterSelectedProf == nil) or (PM.masterSelectedProf == pName)
+                local profMatches = (PM.masterSelectedProf == pName) or (PM.masterSelectedProf == nil and includeInSummary)
                 if profMatches then
                     if activeStatus == "learned" then
                         for _, item in ipairs(pKnownAll) do table.insert(drillList, item) end
                     elseif activeStatus == "all" then
                         for _, item in ipairs(pAllItems) do table.insert(drillList, item) end
                     else
-                        for _, rec in ipairs(pMissAll) do table.insert(drillList, { rec = rec, state = "missing" }) end
+                        -- Surface unlearned scrolls currently sitting in Bag/Bank at the top of Missing so players never miss them on later pages!
+                        for _, item in ipairs(pMissAll) do
+                            if item.state == "owned" then table.insert(drillList, item) end
+                        end
+                        for _, item in ipairs(pMissAll) do
+                            if item.state ~= "owned" then table.insert(drillList, item) end
+                        end
                     end
                 end
             end
         end
 
-        -- Compute cross-profession totals for active source filter (ALL = Vendors + Trainers + Quests + Drops + Books)
+        -- ERR-105 Fix #4B & #3: Compute cross-profession totals across all 6 sources (ALL = Vendors + Trainers + Quests + Drops + Books + Camp);
+        -- completion % counts ONLY confirmed learned (grandKnown), never unlearned scrolls sitting in bags!
         local grandKnown, grandOwned, grandTotal, grandRemaining = 0, 0, 0, 0
-        for _, sKey in ipairs({ "vendor", "trainer", "quest", "drop", "book" }) do
+        for _, sKey in ipairs({ "vendor", "trainer", "quest", "drop", "book", "camp" }) do
             if activeSrc == "ALL" or activeSrc == sKey then
                 local ag = aggAll[sKey]
                 grandKnown = grandKnown + (ag.k or 0)
@@ -3253,7 +3497,7 @@ function PM:RefreshMasterMatrix()
                 grandRemaining = grandRemaining + #(ag.miss or {})
             end
         end
-        local grandPct = (grandTotal > 0) and math.floor((((grandKnown + grandOwned) / grandTotal) * 100) + 0.5) or 0
+        local grandPct = (grandTotal > 0) and math.floor(((grandKnown / grandTotal) * 100) + 0.5) or 0
 
         -- Top Cross-Profession Summary Row ("ALL PROFESSIONS SUMMARY")
         if not f.summaryRow then
@@ -3310,9 +3554,10 @@ function PM:RefreshMasterMatrix()
         if sr.bg and sr.bg.SetColorTexture then
             sr.bg:SetColorTexture(0.08, 0.22, 0.44, 0.92)
         end
-        sr.sLbl:SetText("|cff00aeffALL PROFESSIONS|r |cffffd100(" .. tostring(grandPct) .. "%)|r")
+        local summaryTitle = evalIsAllRoster and "ALL PROFESSIONS" or "ALL PROFESSIONS (TRAINED)"
+        sr.sLbl:SetText("|cff00aeff" .. summaryTitle .. "|r |cffffd100(" .. tostring(grandPct) .. "%)|r")
         sr.sSub:SetText(string.format("|cff00ff00%d learned|r • |cffffd100%d left|r (%s)",
-            grandKnown, grandRemaining, srcShortLabels[activeSrc] or "All 4"))
+            grandKnown, grandRemaining, srcShortLabels[activeSrc] or "All 6"))
         sr:SetScript("OnClick", function()
             PM.masterSelectedProf = nil
             PM.masterSourceFilter = "ALL"
@@ -3321,11 +3566,14 @@ function PM:RefreshMasterMatrix()
         end)
 
         local function bindSummaryBar(bar, sKey, sTitle, ag)
-            SetBarVisual(bar, ag.k, ag.t, ag.o, (ag.t > 0) and string.format("|cffffffff%d/%d|r", ag.k, ag.t) or "|cff666666--|r")
+            SetBarVisual(bar, ag.k, ag.t, 0, (ag.t > 0) and string.format("|cffffffff%d/%d|r", ag.k, ag.t) or "|cff666666--|r")
             bar.onTip = function()
-                local sp = (ag.t > 0) and math.floor((((ag.k + ag.o) / ag.t) * 100) + 0.5) or 0
-                GameTooltip:AddLine("|cff00aeffAll Professions|r — |cffffd100" .. sTitle .. "|r")
+                local sp = (ag.t > 0) and math.floor(((ag.k / ag.t) * 100) + 0.5) or 0
+                GameTooltip:AddLine("|cff00aeff" .. (evalIsAllRoster and "All Professions" or "Trained Professions") .. "|r — |cffffd100" .. sTitle .. "|r")
                 GameTooltip:AddLine(string.format("Learned: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", ag.k, ag.t, sp, #ag.miss), 1, 1, 1)
+                if (ag.o or 0) > 0 then
+                    GameTooltip:AddLine(string.format("In Bags/Bank (Unlearned): |cff33dddd%d|r", ag.o), 0.75, 0.95, 1.0)
+                end
                 GameTooltip:AddLine("Click to drill all missing " .. sTitle .. " across professions.", 0.25, 0.95, 0.45)
             end
             bar.onClick = function()
@@ -3343,14 +3591,21 @@ function PM:RefreshMasterMatrix()
         bindSummaryBar(sr.bars.book,    "book",    "Profession Books & Manuals", aggAll.book)
         bindSummaryBar(sr.bars.camp,    "camp",    "Forever Camp Features",      aggAll.camp)
 
-        SetBarVisual(sr.bars.total, grandKnown, grandTotal, grandOwned, string.format("|cffffffff%d%% (%d/%d)|r", grandPct, grandKnown, grandTotal))
+        if grandTotal <= 0 then
+            SetBarVisual(sr.bars.total, 0, 0, 0, "|cff666666--|r")
+        else
+            SetBarVisual(sr.bars.total, grandKnown, grandTotal, 0, string.format("|cffffffff%d%% (%d/%d)|r", grandPct, grandKnown, grandTotal))
+        end
         sr.bars.total.onTip = function()
-            GameTooltip:AddLine("|cff00aeffAll Professions Overview|r — |cffffd100" .. (srcShortLabels[activeSrc] or "All Sources") .. "|r")
+            GameTooltip:AddLine("|cff00aeff" .. (evalIsAllRoster and "All Professions Overview" or "Trained Professions Overview") .. "|r — |cffffd100" .. (srcShortLabels[activeSrc] or "All Sources") .. "|r")
             GameTooltip:AddLine(string.format("Learned: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", grandKnown, grandTotal, grandPct, grandRemaining), 1, 1, 1)
+            if grandOwned > 0 then
+                GameTooltip:AddLine(string.format("In Bags/Bank (Unlearned): |cff33dddd%d|r", grandOwned), 0.75, 0.95, 1.0)
+            end
             GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d  |  Quests: %d/%d", aggAll.vendor.k, aggAll.vendor.t, aggAll.trainer.k, aggAll.trainer.t, aggAll.quest.k, aggAll.quest.t), 0.85, 0.92, 1.0)
             GameTooltip:AddLine(string.format("  Drops: %d/%d  |  Books: %d/%d  |  Camp Features: %d/%d", aggAll.drop.k, aggAll.drop.t, aggAll.book.k, aggAll.book.t, aggAll.camp.k, aggAll.camp.t), 0.85, 0.92, 1.0)
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Click to aggregate All Sources and drill missing recipes.", 0.25, 0.95, 0.45)
+            GameTooltip:AddLine("Click to aggregate All 6 Sources and drill missing recipes.", 0.25, 0.95, 0.45)
         end
         sr.bars.total.onClick = function()
             PM.masterSelectedProf = nil
@@ -3420,10 +3675,23 @@ function PM:RefreshMasterMatrix()
                 ApplyRowStripeColor(row.bg, rowIdx % 2 == 0, isSel)
             end
 
-            local mySkill = tonumber(playerProfs[pName]) or 0
+            local mySkill = comp.mySkill or (tonumber(playerProfs[pName]) or 0)
+            local rowHasProf = evalIsAllRoster or (comp.hasProf == true)
             local selMark = isSel and "|cff00ff00> |r" or ""
             row.pLbl:SetText(selMark .. "|cffffd100" .. pName .. "|r")
-            row.pSub:SetText(mySkill > 0 and string.format("|cff00ff00Skill %d|r • %d missing", mySkill, #pMissAll) or string.format("|cff888888Not trained|r • %d left", #pMissAll))
+            if evalIsAllRoster then
+                local altCnt = tonumber(comp.trainedAltCnt) or 0
+                if altCnt > 0 then
+                    row.pSub:SetText(string.format("|cff00ff00%d alt%s trained|r • %d missing", altCnt, (altCnt == 1 and "" or "s"), #pMissAll))
+                else
+                    row.pSub:SetText("|cff777777No alt trained|r")
+                end
+            elseif rowHasProf then
+                row.pSub:SetText(string.format("|cff00ff00Skill %d|r • %d missing", mySkill, #pMissAll))
+            else
+                -- ERR-105 Fix #4C: Untrained single-character row displays clean muted "Not trained" without "• N left"
+                row.pSub:SetText("|cff777777Not trained|r")
+            end
 
             row:SetScript("OnClick", function()
                 if PM.masterSelectedProf == pName and PM.masterShowDrill then
@@ -3439,10 +3707,32 @@ function PM:RefreshMasterMatrix()
             end)
 
             local function bindSourceBar(bar, sKey, sTitle, st)
-                SetBarVisual(bar, st.k, st.t, st.o, (st.t > 0) and string.format("|cffffffff%d/%d|r", st.k, st.t) or "|cff666666--|r")
+                if not rowHasProf then
+                    SetBarVisual(bar, 0, 0, 0, "|cff666666--|r")
+                    bar.onTip = function()
+                        GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r", pName, sTitle))
+                        GameTooltip:AddLine(string.format("Not trained on %s. Click row (Show: All) to preview the %d %s recipes, or switch Char to All Roster.", tostring(evalCharName), st.t, pName), 0.72, 0.78, 0.85, true)
+                        if (st.o or 0) > 0 then
+                            GameTooltip:AddLine(string.format("In Bags/Bank (Unlearned): |cff33dddd%d|r", st.o), 0.75, 0.95, 1.0)
+                        end
+                    end
+                    bar.onClick = function()
+                        PM.masterSelectedProf = pName
+                        PM.masterSourceFilter = sKey
+                        PM.masterShowDrill = true
+                        PM.masterDrillPage = 1
+                        PM._scrollToMasterDrill = true
+                        PM:RefreshMasterMatrix()
+                    end
+                    return
+                end
+                SetBarVisual(bar, st.k, st.t, 0, (st.t > 0) and string.format("|cffffffff%d/%d|r", st.k, st.t) or "|cff666666--|r")
                 bar.onTip = function()
                     GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r", pName, sTitle))
                     GameTooltip:AddLine(string.format("Learned: |cff00ff00%d / %d|r  |  Remaining: |cffffd100%d|r", st.k, st.t, #st.miss), 1, 1, 1)
+                    if (st.o or 0) > 0 then
+                        GameTooltip:AddLine(string.format("In Bags/Bank (Unlearned): |cff33dddd%d|r", st.o), 0.75, 0.95, 1.0)
+                    end
                     if #st.miss > 0 then
                         GameTooltip:AddLine(" ")
                         GameTooltip:AddLine("Missing Recipes:", 1.0, 0.82, 0.1)
@@ -3476,15 +3766,30 @@ function PM:RefreshMasterMatrix()
             bindSourceBar(row.bars.book,    "book",    "Profession Books & Manuals", stats.book)
             bindSourceBar(row.bars.camp,    "camp",    "Forever Camp Features",      stats.camp)
 
-            local totPct = (pTotal > 0) and math.floor((((pKnown + pOwned) / pTotal) * 100) + 0.5) or 0
-            SetBarVisual(row.bars.total, pKnown, pTotal, pOwned, string.format("|cffffffff%d%% (%d/%d)|r", totPct, pKnown, pTotal))
+            local totPct = (pTotal > 0) and math.floor(((pKnown / pTotal) * 100) + 0.5) or 0
+            if (not rowHasProf) or (pTotal <= 0) then
+                -- ERR-105 Fix #4A & #4C: Render clean muted "--" whenever untrained or pTotal == 0 (never "0% (0/0)")!
+                SetBarVisual(row.bars.total, 0, 0, 0, "|cff666666--|r")
+            else
+                SetBarVisual(row.bars.total, pKnown, pTotal, 0, string.format("|cffffffff%d%% (%d/%d)|r", totPct, pKnown, pTotal))
+            end
             row.bars.total.onTip = function()
                 GameTooltip:AddLine(string.format("|cff00aeff%s|r — %s", pName, (activeSrc == "ALL" and "Master Completion (All 6 Sources)" or (srcShortLabels[activeSrc] or activeSrc))))
+                if not rowHasProf then
+                    GameTooltip:AddLine(string.format("Not trained on %s. Click row (Show: All) to preview the %d %s recipes, or switch Char to All Roster.", tostring(evalCharName), pTotal, pName), 0.72, 0.78, 0.85, true)
+                    if pOwned > 0 then
+                        GameTooltip:AddLine(string.format("In Bags/Bank (Unlearned): |cff33dddd%d|r", pOwned), 0.75, 0.95, 1.0)
+                    end
+                    return
+                end
                 GameTooltip:AddLine(string.format("Total: |cff00ff00%d / %d|r (%d%%) • Remaining: |cffffd100%d|r", pKnown, pTotal, totPct, #pMissAll), 1, 1, 1)
+                if pOwned > 0 then
+                    GameTooltip:AddLine(string.format("In Bags/Bank (Unlearned): |cff33dddd%d|r", pOwned), 0.75, 0.95, 1.0)
+                end
                 GameTooltip:AddLine(string.format("  Vendors: %d/%d  |  Trainers: %d/%d  |  Quests: %d/%d", stats.vendor.k, stats.vendor.t, stats.trainer.k, stats.trainer.t, stats.quest.k, stats.quest.t), 0.85, 0.92, 1.0)
                 GameTooltip:AddLine(string.format("  Drops: %d/%d  |  Books: %d/%d  |  Camp Features: %d/%d", stats.drop.k, stats.drop.t, stats.book.k, stats.book.t, stats.camp.k, stats.camp.t), 0.85, 0.92, 1.0)
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("Click to expand all 5 sources for " .. pName .. ".", 0.25, 0.95, 0.45)
+                GameTooltip:AddLine("Click to expand all 6 sources for " .. pName .. ".", 0.25, 0.95, 0.45)
             end
             row.bars.total.onClick = function()
                 PM.masterSelectedProf = pName
@@ -3499,7 +3804,7 @@ function PM:RefreshMasterMatrix()
             curY = curY + 36
         end
 
-        -- Drill-Down Section (works for BOTH a specific profession AND "All Professions" across All 4 Sources or single source!)
+        -- Drill-Down Section (works for BOTH a specific profession AND "All Professions" across All 6 Sources or single source!)
         if PM.masterShowDrill then
             curY = curY + 6
             drillStartY = curY
@@ -3531,6 +3836,7 @@ function PM:RefreshMasterMatrix()
                 PM.masterShowDrill = false
                 PM:RefreshMasterMatrix()
             end)
+            dHdr._rec = nil
             dHdr:Show()
             curY = curY + 26
 
@@ -3557,10 +3863,15 @@ function PM:RefreshMasterMatrix()
                 emptyRow:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
                 if emptyRow.bg and emptyRow.bg.SetColorTexture then emptyRow.bg:SetColorTexture(0.03, 0.12, 0.08, 0.65) end
                 if activeStatus == "learned" then
-                    emptyRow.txt:SetText("|cffaaaaaaNo learned recipes recorded yet for " .. charScopeLbl .. " (" .. scopeLabel .. " / " .. srcName .. "). Open TradeSkill or sync Altoholic/Mastercraft.|r")
+                    if (not evalIsAllRoster) and PM.masterSelectedProf and ((tonumber(playerProfs[PM.masterSelectedProf]) or 0) <= 0) then
+                        emptyRow.txt:SetText("|cffaaaaaaNo learned " .. tostring(PM.masterSelectedProf) .. " recipes — " .. tostring(evalCharName) .. " does not have " .. tostring(PM.masterSelectedProf) .. " trained.|r")
+                    else
+                        emptyRow.txt:SetText("|cffaaaaaaNo learned recipes recorded yet for " .. charScopeLbl .. " (" .. scopeLabel .. " / " .. srcName .. "). Open TradeSkill or sync Altoholic/Mastercraft.|r")
+                    end
                 else
                     emptyRow.txt:SetText("|cff00ff00Complete (0 " .. string.lower(statusLabel) .. " recipes for " .. charScopeLbl .. " — " .. scopeLabel .. " / " .. srcName .. ")!|r")
                 end
+                emptyRow._rec = nil
                 emptyRow:SetScript("OnClick", nil)
                 emptyRow:SetScript("OnEnter", nil)
                 emptyRow:SetScript("OnLeave", nil)
@@ -3598,6 +3909,9 @@ function PM:RefreshMasterMatrix()
                             if type(self._knownBy) == "table" and #self._knownBy > 0 then
                                 tt:AddLine("Learned by: |cff00ff00" .. table.concat(self._knownBy, ", ") .. "|r", 0.72, 1.0, 0.72, true)
                             end
+                            if type(self._statusNote) == "string" and self._statusNote ~= "" then
+                                tt:AddLine("Status: |cffffd100" .. tostring(self._statusNote) .. "|r", 1.0, 0.85, 0.35, true)
+                            end
                             if r.note then tt:AddLine("Note: " .. tostring(r.note), 0.85, 0.85, 0.85) end
                             tt:AddLine("Click to set map pin & highlight in Trainer Locator.", 0.25, 0.95, 0.45)
                         end)
@@ -3613,6 +3927,8 @@ function PM:RefreshMasterMatrix()
                     local dWrap = drillList[idx]
                     local rec = (type(dWrap) == "table" and type(dWrap.rec) == "table") and dWrap.rec or dWrap
                     local rState = (type(dWrap) == "table" and dWrap.state) or "missing"
+                    local rLocInfo = (type(dWrap) == "table" and dWrap.locInfo) or nil
+                    local rNotTrained = (type(dWrap) == "table" and dWrap.notTrained == true) or false
                     local rKnownBy = (type(dWrap) == "table" and dWrap.knownBy) or nil
                     slotIdx = slotIdx + 1
                     local dRow = f.drillRows[slotIdx + 1]
@@ -3647,10 +3963,24 @@ function PM:RefreshMasterMatrix()
                         or (rec.sourceType == "trainer" and "|cff00ff00[Trainer]|r")
                         or (rec.sourceType == "quest" and "|cffffd100[Quest]|r")
                         or (rec.sourceType == "book" and "|cff33dddd[Book]|r")
+                        or (rec.sourceType == "camp" and "|cff44dd88[Camp]|r")
                         or "|cffff77cc[Drop]|r"
-                    local stBadge = (rState == "known" and "|cff00ff00[Learned]|r ")
-                        or (rState == "owned" and "|cff33dddd[Owned]|r ")
-                        or ((activeStatus == "all") and "|cffffd100[Missing]|r " or "")
+                    local stBadge
+                    if rState == "known" then
+                        stBadge = "|cff00ff00[Learned]|r "
+                    elseif rState == "owned" then
+                        stBadge = "|cff33dddd[In Bag/Bank - Unlearned]|r " .. (rNotTrained and "|cff888888[Not Trained]|r " or "")
+                    elseif rNotTrained then
+                        stBadge = "|cff888888[Not Trained]|r "
+                    elseif rLocInfo == "Gift Quest Done (Scroll Not Learned)" then
+                        stBadge = "|cffffaa44[Gift Quest Done]|r "
+                    elseif rLocInfo == "Quest Done (Scroll Unlearned)" then
+                        stBadge = "|cffffaa44[Quest Done - Unlearned]|r "
+                    elseif activeStatus == "all" then
+                        stBadge = "|cffffd100[Missing]|r "
+                    else
+                        stBadge = ""
+                    end
                     local profPrefix = (PM.masterSelectedProf == nil and rec.prof) and ("|cff88bbff[" .. tostring(rec.prof) .. "]|r ") or ""
                     local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
                     local evTag = (type(rec.event) == "string" and rec.event ~= "") and (" |cffff77ff[Event: " .. rec.event .. "]|r") or ""
@@ -3666,6 +3996,7 @@ function PM:RefreshMasterMatrix()
                     dRow._bopTag = bopTag
                     dRow._locFull = locFull
                     dRow._knownBy = rKnownBy
+                    dRow._statusNote = (rState == "owned" and ("In " .. tostring(rLocInfo or "Bag/Bank") .. " (Unlearned)")) or rLocInfo or nil
                     dRow.txt:SetText(string.format("%s%s %s|cffffffff%s|r%s%s |cffaaaaaa(Req %d)|r  —  |cffffd100%s|r (%s)%s",
                         stBadge, srcCol, profPrefix, tostring(rec.name), bopTag, evTag, tonumber(rec.reqSkill) or 0, tostring(rec.npc or "?"), locFull, knownSuffix))
                     dRow:SetScript("OnClick", PM._masterDrillOnClick)
@@ -3732,10 +4063,10 @@ function PM:RefreshMasterMatrix()
         end
 
         f.subtitle:SetText(string.format("%s (%s) — %s | Mode: %s (%s).",
-            NS:GetDisplayRealmName(realm), tostring(faction), tostring(playerName),
-            (PM.masterSelectedProf or "All Profs Overview"), (srcShortLabels[activeSrc] or "All 4 Sources")))
+            NS:GetDisplayRealmName(realm), tostring(faction), tostring(evalIsAllRoster and "All Roster" or evalCharName),
+            (PM.masterSelectedProf or (evalIsAllRoster and "All Profs Overview" or "Trained Profs Overview")), (srcShortLabels[activeSrc] or "All 6 Sources")))
         f.footTxt:SetText(string.format("|cff00ff00%d / %d Known (%d%%)|r • |cffffd100%d Remaining|r (%s)",
-            grandKnown, grandTotal, grandPct, grandRemaining, srcShortLabels[activeSrc] or "All 4 Sources"))
+            grandKnown, grandTotal, grandPct, grandRemaining, srcShortLabels[activeSrc] or "All 6 Sources"))
     else
         -- ACROSS ROSTER VIEW (4-column two-line full-contrast character headers; respects active source filter)
         local chars = GetRosterCharsList()
@@ -3907,20 +4238,25 @@ function PM:RefreshMasterMatrix()
                                 firstMiss = rec
                             end
                         end
-                        local miss = math.max(0, tot - kn - own)
-                        local pct = (tot > 0) and math.floor((((kn + own) / tot) * 100) + 0.5) or 0
+                        local miss = math.max(0, tot - kn)
+                        local pct = (tot > 0) and math.floor(((kn / tot) * 100) + 0.5) or 0
                         local barLbl
-                        if activeStatus == "missing" then
+                        if tot <= 0 then
+                            barLbl = "|cff666666--|r"
+                        elseif activeStatus == "missing" then
                             barLbl = string.format("|cffffd100%d miss (%d%%)|r", miss, pct)
                         elseif activeStatus == "learned" then
                             barLbl = string.format("|cff00ff00%d learned (%d%%)|r", kn, pct)
                         else
                             barLbl = string.format("|cffffffff%d%% (%d/%d)|r", pct, kn, tot)
                         end
-                        SetBarVisual(row.bars[col], kn, tot, own, barLbl)
+                        SetBarVisual(row.bars[col], kn, tot, 0, barLbl)
                         row.bars[col].onTip = function()
                             GameTooltip:AddLine(string.format("|cff00aeff%s|r — |cffffd100%s|r (Skill %d)", pc.info.name, pName, tonumber(pc.profs[pName]) or 1))
                             GameTooltip:AddLine(string.format("%s Mastery: |cff00ff00%d / %d|r (%d%%) | Missing: |cffffd100%d|r", (srcShortLabels[activeSrc] or "All Sources"), kn, tot, pct, miss), 1, 1, 1)
+                            if own > 0 then
+                                GameTooltip:AddLine(string.format("In Bags/Bank (Unlearned): |cff33dddd%d|r", own), 0.75, 0.95, 1.0)
+                            end
                             GameTooltip:AddLine(string.format("  V: %d/%d  |  T: %d/%d  |  Q: %d/%d  |  D: %d/%d  |  B: %d/%d  |  C: %d/%d",
                                 sCounts.vendor.k, sCounts.vendor.t, sCounts.trainer.k, sCounts.trainer.t,
                                 sCounts.quest.k, sCounts.quest.t, sCounts.drop.k, sCounts.drop.t,
@@ -3985,6 +4321,10 @@ function PM:RefreshMasterMatrix()
                 dr:ClearAllPoints()
                 dr:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -curY)
                 dr:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -curY)
+                dr._rec = nil
+                dr._knownBy = nil
+                dr._neededBy = nil
+                dr._statusNote = nil
                 dr:SetScript("OnClick", nil)
                 dr:SetScript("OnEnter", nil)
                 dr:SetScript("OnLeave", nil)
@@ -4055,8 +4395,20 @@ function PM:RefreshMasterMatrix()
                                     end
                                     table.insert(lEnt.knownBy, tc.info.name)
                                 elseif st == "owned" then
+                                    -- ERR-105 Fix #3: Unlearned scroll in bag/bank stays in Missing/All (never inflates Learned or %)
                                     cb.owned = cb.owned + 1
-                                    table.insert(allEnt.knownBy, tc.info.name .. " (Owned)")
+                                    cb.missing = cb.missing + 1
+                                    local ownTag = tc.info.name .. " (In Bag/Bank - Unlearned)"
+                                    table.insert(allEnt.neededBy, ownTag)
+                                    local entry = missingByKey[mk]
+                                    if not entry then
+                                        entry = { rec = rec, prof = pName, knownBy = {}, neededBy = {}, hasOwned = true }
+                                        missingByKey[mk] = entry
+                                        table.insert(missingOrder, entry)
+                                    else
+                                        entry.hasOwned = true
+                                    end
+                                    table.insert(entry.neededBy, ownTag)
                                 else
                                     cb.missing = cb.missing + 1
                                     table.insert(allEnt.neededBy, tc.info.name)
@@ -4109,14 +4461,14 @@ function PM:RefreshMasterMatrix()
                         ApplyRowStripeColor(cRow.bg, cIdx % 2 == 0, isPickedChar)
                     end
                     local cHex = GetClassHex(cb.class)
-                    local pct = (cb.total > 0) and math.floor((((cb.known + cb.owned) / cb.total) * 100) + 0.5) or 0
+                    local pct = (cb.total > 0) and math.floor(((cb.known / cb.total) * 100) + 0.5) or 0
                     local mark = isPickedChar and "|cff00ff00* |r" or "  "
                     cRow.txt:SetText(string.format(
-                        "%s|c%s%s|r |cffaaaaaa(Lv%d)|r — |cff00ff00%d%%|r |cff88ccff[V:%d/%d T:%d/%d Q:%d/%d D:%d/%d B:%d/%d]|r • |cffffd100%d missing|r",
+                        "%s|c%s%s|r |cffaaaaaa(Lv%d)|r — |cff00ff00%d%%|r |cff88ccff[V:%d/%d T:%d/%d Q:%d/%d D:%d/%d B:%d/%d C:%d/%d]|r • |cffffd100%d missing|r",
                         mark, cHex, tostring(cb.name), cb.level, pct,
                         cb.vendor.k, cb.vendor.t, cb.trainer.k, cb.trainer.t,
                         cb.quest.k, cb.quest.t, cb.drop.k, cb.drop.t,
-                        cb.book.k, cb.book.t, cb.missing))
+                        cb.book.k, cb.book.t, cb.camp.k, cb.camp.t, cb.missing))
                     cRow:SetScript("OnClick", function()
                         if PM.masterRosterSelectedChar == cb.name then
                             PM.masterRosterSelectedChar = nil
@@ -4132,7 +4484,10 @@ function PM:RefreshMasterMatrix()
                         GameTooltip:AddLine(string.format("|c%s%s|r — Per-Source Breakdown", cHex, tostring(cb.name)))
                         GameTooltip:AddLine("Learned: " .. table.concat(cb.matchedProfs, ", "), 0.85, 0.92, 1.0, true)
                         GameTooltip:AddLine(string.format("Vendors: %d/%d  |  Trainers: %d/%d  |  Quests: %d/%d", cb.vendor.k, cb.vendor.t, cb.trainer.k, cb.trainer.t, cb.quest.k, cb.quest.t), 1, 1, 1)
-                        GameTooltip:AddLine(string.format("Drops: %d/%d  |  Books: %d/%d  |  Missing: |cffffd100%d|r", cb.drop.k, cb.drop.t, cb.book.k, cb.book.t, cb.missing), 1, 1, 1)
+                        GameTooltip:AddLine(string.format("Drops: %d/%d  |  Books: %d/%d  |  Camp: %d/%d  |  Missing: |cffffd100%d|r", cb.drop.k, cb.drop.t, cb.book.k, cb.book.t, cb.camp.k, cb.camp.t, cb.missing), 1, 1, 1)
+                        if (cb.owned or 0) > 0 then
+                            GameTooltip:AddLine(string.format("In Bags/Bank (Unlearned): |cff33dddd%d|r", cb.owned), 0.75, 0.95, 1.0)
+                        end
                         GameTooltip:AddLine("Click to filter missing items to this character (click again for all alts).", 0.25, 0.95, 0.45, true)
                         GameTooltip:Show()
                     end)
@@ -4201,6 +4556,7 @@ function PM:RefreshMasterMatrix()
                             or (rec.sourceType == "trainer" and "|cff00ff00[Trainer]|r")
                             or (rec.sourceType == "quest" and "|cffffd100[Quest]|r")
                             or (rec.sourceType == "book" and "|cff33dddd[Book]|r")
+                            or (rec.sourceType == "camp" and "|cff44dd88[Camp]|r")
                             or "|cffff77cc[Drop]|r"
                         local profPrefix = (PM.masterSelectedProf == nil and rec.prof) and ("|cff88bbff[" .. tostring(rec.prof) .. "]|r ") or ""
                         local bopTag = (rec.bop == true) and " |cffff4444[BoP]|r" or ""
@@ -4290,7 +4646,7 @@ function PM:RefreshMasterMatrix()
         end
 
         f.subtitle:SetText(string.format("%s (%s) — Roster Completionism (%s, Page %d/%d)%s.",
-            NS:GetDisplayRealmName(realm), tostring(faction), (srcShortLabels[activeSrc] or "All 4 Sources"), PM.masterCharPage, totalPages,
+            NS:GetDisplayRealmName(realm), tostring(faction), (srcShortLabels[activeSrc] or "All 6 Sources"), PM.masterCharPage, totalPages,
             PM.masterShowDrill and " [Drill Open]" or ""))
         f.footTxt:SetText(string.format("|cff00aeff%d Alts|r • Click any row, bar, or alt header to drill & pin", #chars))
     end
@@ -4628,23 +4984,42 @@ function PM:RefreshReputationMatrix()
     local knownCnt, missingCnt, availNowCnt = 0, 0, 0
 
     for _, rec in ipairs(catalog) do
+        local mySk = tonumber(playerProfs[rec.prof]) or 0
+        local hasProf = (mySk >= 1)
         local facMatch = (PM.repFactionFilter == "ALL") or (rec.repFaction == PM.repFactionFilter)
         local profMatch = (PM.repProfFilter == "ALL") or (rec.prof == PM.repProfFilter)
         if facMatch and profMatch then
-            local state, locLabel = PM:GetRecipeStatusForChar(playerName, rec)
-            if state == "known" then knownCnt = knownCnt + 1 else missingCnt = missingCnt + 1 end
+            local state, locLabel = "notlearned", nil
+            if hasProf then
+                state, locLabel = PM:GetRecipeStatusForChar(playerName, rec)
+                if state == "known" then knownCnt = knownCnt + 1 else missingCnt = missingCnt + 1 end
+            else
+                local stRaw, locRaw = PM:GetRecipeStatusForChar(playerName, rec)
+                if stRaw == "owned" then
+                    state, locLabel = "owned", locRaw
+                end
+            end
 
             local pStandLbl, pStandID = getStanding(rec.repFaction)
             local reqStandLow = string.lower(tostring(rec.repStanding or ""))
             local reqRank = STANDING_RANK_BY_NAME[reqStandLow]
             local isStandingAvail = (reqRank == nil) or (pStandID ~= nil and pStandID >= reqRank)
-            if isStandingAvail then availNowCnt = availNowCnt + 1 end
+            if hasProf and isStandingAvail then availNowCnt = availNowCnt + 1 end
 
             local standMatch = (stFilter == "ALL")
                 or (stFilter == "AVAILABLE" and isStandingAvail)
                 or (stFilter == "LOCKED" and not isStandingAvail)
 
-            if standMatch and ((not PM.repOnlyUnlearned) or state ~= "known") then
+            local showRow = true
+            if PM.repOnlyUnlearned then
+                if PM.repProfFilter == "ALL" then
+                    showRow = hasProf and (state ~= "known")
+                else
+                    showRow = (state ~= "known")
+                end
+            end
+
+            if standMatch and showRow then
                 rowUsed = rowUsed + 1
                 local row = f.rows[rowUsed]
                 if not row then
@@ -4749,7 +5124,8 @@ function PM:RefreshReputationMatrix()
                 end
 
                 row.recData = rec
-                row.mySkill = tonumber(playerProfs[rec.prof]) or 0
+                row.mySkill = mySk
+                row.statusNote = (state ~= "owned" and state ~= "known" and hasProf and locLabel) or nil
                 row.playerStanding = pStandLbl
                 row.isStandingAvail = isStandingAvail
 
@@ -4775,12 +5151,17 @@ function PM:RefreshReputationMatrix()
                 row.rFac:SetText(string.format("%s%s|r |cffaaaaaa(%s)|r", standCol, tostring(rec.repFaction), tostring(rec.repStanding)))
                 row.rCost:SetText("|cff66ccff" .. tostring(rec.cost or "Gold") .. "|r")
 
-                if state == "known" then
+                if not hasProf then
+                    if state == "owned" then
+                        row.rStat:SetText("|cff33dddd" .. tostring(locLabel or "Bag") .. "|r")
+                    else
+                        row.rStat:SetText("|cff777777No Prof|r")
+                    end
+                elseif state == "known" then
                     row.rStat:SetText("|cff00ff00Known|r")
                 elseif state == "owned" then
                     row.rStat:SetText("|cff33dddd" .. tostring(locLabel or "Bag") .. "|r")
                 elseif state == "unknown" then
-                    local mySk = tonumber(playerProfs[rec.prof]) or 0
                     if mySk >= (tonumber(rec.reqSkill) or 0) and mySk > 0 then
                         row.rStat:SetText("|cfff5a623Ready|r")
                     else
@@ -4960,6 +5341,8 @@ function PM:BuildBookRecipeCatalog()
                         x = tonumber(bk.x),
                         y = tonumber(bk.y),
                         questID = tonumber(bk.questID),
+                        altQuestIDs = bk.altQuestIDs,
+                        randomReward = (bk.randomReward == true),
                         note = bk.note,
                     })
                 end
@@ -5271,16 +5654,36 @@ function PM:RefreshBookMatrix()
     local knownCnt, missingCnt = 0, 0
 
     for _, rec in ipairs(catalog) do
+        local mySk = tonumber(playerProfs[rec.prof]) or 0
+        local hasProf = (mySk >= 1)
         local passProf = (PM.bookProfFilter == "ALL") or (rec.prof == PM.bookProfFilter)
         local passOrig = (PM.bookOriginFilter == "ALL") or (rec.originType == PM.bookOriginFilter)
         if passProf and passOrig then
-            local state, locLabel = PM:GetRecipeStatusForChar(playerName, rec)
-            if state == "known" then
-                knownCnt = knownCnt + 1
+            local state, locLabel = "notlearned", nil
+            if hasProf then
+                state, locLabel = PM:GetRecipeStatusForChar(playerName, rec)
+                if state == "known" then
+                    knownCnt = knownCnt + 1
+                else
+                    missingCnt = missingCnt + 1
+                end
             else
-                missingCnt = missingCnt + 1
+                local stRaw, locRaw = PM:GetRecipeStatusForChar(playerName, rec)
+                if stRaw == "owned" then
+                    state, locLabel = "owned", locRaw
+                end
             end
-            if (not PM.bookOnlyUnlearned) or (state ~= "known") then
+
+            local showRow = true
+            if PM.bookOnlyUnlearned then
+                if PM.bookProfFilter == "ALL" then
+                    showRow = hasProf and (state ~= "known")
+                else
+                    showRow = (state ~= "known")
+                end
+            end
+
+            if showRow then
                 rowUsed = rowUsed + 1
                 local row = f.rows[rowUsed]
                 if not row then
@@ -5398,12 +5801,17 @@ function PM:RefreshBookMatrix()
                 end
                 FitHeaderFont(row.rZone, "|cffcccccc" .. zText .. "|r", 140, 10)
 
-                if state == "known" then
+                if not hasProf then
+                    if state == "owned" then
+                        row.rStat:SetText("|cff33dddd" .. tostring(locLabel or "Bag") .. "|r")
+                    else
+                        row.rStat:SetText("|cff777777No Prof|r")
+                    end
+                elseif state == "known" then
                     row.rStat:SetText("|cff00ff00Known|r")
                 elseif state == "owned" then
                     row.rStat:SetText("|cff33dddd" .. tostring(locLabel or "Bag") .. "|r")
                 else
-                    local mySk = tonumber(playerProfs[rec.prof]) or 0
                     if mySk >= (tonumber(rec.reqSkill) or 0) and mySk > 0 then
                         row.rStat:SetText("|cffffd100Ready|r")
                     else
@@ -8950,6 +9358,7 @@ function PM:Init()
             or (PM.repFrame and PM.repFrame.IsShown and PM.repFrame:IsShown())
             or (PM.bookFrame and PM.bookFrame.IsShown and PM.bookFrame:IsShown())
             or (PM.worldDropFrame and PM.worldDropFrame.IsShown and PM.worldDropFrame:IsShown())
+            or (PM.campFrame and PM.campFrame.IsShown and PM.campFrame:IsShown())
         if not anyShown then return end
         pmEventRefreshPending = true
         local function doRefresh()

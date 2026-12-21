@@ -1010,6 +1010,14 @@ function R:ScanCurrentPlayer()
     local name = resolvedName or rawName
     local existing = roster[name] or {}
     local profs = C.GetPlayerProfessions()
+    local subs = C.GetPlayerSubProfessions()
+    local liveSkillsReady = (next(profs) ~= nil) or (next(subs) ~= nil)
+    if not liveSkillsReady and type(GetNumSkillLines) == "function" then
+        local okSL, numSL = pcall(GetNumSkillLines)
+        if okSL and (tonumber(numSL) or 0) > 0 then
+            liveSkillsReady = true
+        end
+    end
     existing.name = name
     existing.shortName = (rawName ~= name) and rawName or existing.shortName
     existing.guid = pGuid or existing.guid
@@ -1019,15 +1027,13 @@ function R:ScanCurrentPlayer()
     existing.verified = true
     existing.isOwnAlt = true
     existing.lastSeen = time()
-    if next(profs) ~= nil then
+    -- ERR-105: Authoritatively replace professions when live skills are loaded so dropped professions clear cleanly
+    if liveSkillsReady then
         existing.professions = profs
+        existing.subProfessions = subs
+        existing.professionsScanned = true
     else
         existing.professions = existing.professions or {}
-    end
-    local subs = C.GetPlayerSubProfessions()
-    if next(subs) ~= nil then
-        existing.subProfessions = subs
-    else
         existing.subProfessions = existing.subProfessions or {}
     end
     -- FU-086: Scan and persist Rogue Lockpicking skill rank (0 if non-Rogue or unlearned)
@@ -1124,19 +1130,23 @@ function R:ScanAltoholic()
                     entry.totalBagSlots = ch.totalBagSlots or 0
                     entry.regularBagSlots = ch.regularBagSlots or 0
                 end
-                if ch.professions and next(ch.professions) ~= nil then
-                    entry.professions = entry.professions or {}
-                    for pName, pRank in pairs(ch.professions) do
-                        if not entry.professions[pName] or (tonumber(pRank) or 0) > (tonumber(entry.professions[pName]) or 0) then
-                            entry.professions[pName] = pRank
+                -- ERR-105: Never overwrite or union-merge stale DataStore professions onto the currently logged-in character,
+                -- and for offline alts replace authoritatively rather than accumulating >2 primary professions after a drop.
+                if not C.IsCurrentPlayer(name) then
+                    if ch.professions and next(ch.professions) ~= nil then
+                        if entry.source ~= "login" or type(entry.professions) ~= "table" or next(entry.professions) == nil then
+                            entry.professions = ch.professions
                         end
                     end
-                end
-                if ch.subProfessions and next(ch.subProfessions) ~= nil then
-                    entry.subProfessions = entry.subProfessions or {}
-                    for sName, sRank in pairs(ch.subProfessions) do
-                        if not entry.subProfessions[sName] or (tonumber(sRank) or 0) > (tonumber(entry.subProfessions[sName]) or 0) then
-                            entry.subProfessions[sName] = sRank
+                    if ch.subProfessions and next(ch.subProfessions) ~= nil then
+                        if entry.source ~= "login" or type(entry.subProfessions) ~= "table" or next(entry.subProfessions) == nil then
+                            entry.subProfessions = ch.subProfessions
+                        else
+                            for sName, sRank in pairs(ch.subProfessions) do
+                                if entry.subProfessions[sName] and (tonumber(sRank) or 0) > (tonumber(entry.subProfessions[sName]) or 0) then
+                                    entry.subProfessions[sName] = sRank
+                                end
+                            end
                         end
                     end
                 end

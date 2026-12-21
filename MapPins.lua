@@ -2501,6 +2501,22 @@ function MP:CheckUnitNPC(unit, sourceTag)
     end
 end
 
+local function GetMinimapZoneEntries(mapID, zoneName)
+    local rev = MP._entriesRev or 0
+    local zc = MP._minimapZoneCache
+    if zc and zc.rev == rev and zc.mapID == mapID and zc.zoneName == zoneName then
+        return zc.list
+    end
+    local filtered = {}
+    for _, entry in ipairs(MP.entries) do
+        if EntryMatchesMap(entry, mapID, zoneName, true) then
+            table.insert(filtered, entry)
+        end
+    end
+    MP._minimapZoneCache = { rev = rev, mapID = mapID, zoneName = zoneName, list = filtered }
+    return filtered
+end
+
 function MP:RunMinimapRangeScan(forceAnalyze)
     if not forceAnalyze and InCombatLockdown and InCombatLockdown() then return 0 end
     local cfg = MP:GetConfig()
@@ -2522,7 +2538,7 @@ function MP:RunMinimapRangeScan(forceAnalyze)
     local newlyEntered = false
 
     -- Iterate ONLY cached current-zone entries instead of all Azeroth entries every scan
-    local scanList = GetMinimapZoneEntries and GetMinimapZoneEntries(mapID, zoneName) or MP.entries
+    local scanList = GetMinimapZoneEntries(mapID, zoneName)
     for _, entry in ipairs(scanList) do
         if MP:IsEntryEligibleForFaction(entry) and EntryMatchesMap(entry, mapID, zoneName, true) then
             local dist = MP:ComputeDistanceYards(mapID, pxNorm, pyNorm, entry)
@@ -3269,22 +3285,6 @@ function MP:HideMinimapPins(kindFilter)
     if not kindFilter or not anyRemaining then
         MP.minimapHasVisiblePins = false
     end
-end
-
-local function GetMinimapZoneEntries(mapID, zoneName)
-    local rev = MP._entriesRev or 0
-    local zc = MP._minimapZoneCache
-    if zc and zc.rev == rev and zc.mapID == mapID and zc.zoneName == zoneName then
-        return zc.list
-    end
-    local filtered = {}
-    for _, entry in ipairs(MP.entries) do
-        if EntryMatchesMap(entry, mapID, zoneName, true) then
-            table.insert(filtered, entry)
-        end
-    end
-    MP._minimapZoneCache = { rev = rev, mapID = mapID, zoneName = zoneName, list = filtered }
-    return filtered
 end
 
 function MP:RefreshMinimapWaypointPin(mapID, zoneName, pxNorm, pyNorm, mapHalfW, mapHalfH, viewRadiusYards, rotate, sinF, cosF)

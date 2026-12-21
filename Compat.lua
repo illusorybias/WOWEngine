@@ -2453,18 +2453,25 @@ function C.GetAltoholicCharacters(targetRealm, targetFaction)
 
                     local profs = {}
                     local subProfs = {}
+                    local hasExplicitPrimarySlots = false
                     if DS.GetProfession1 then
                         local okP1, rank1, _, name1 = pcall(DS.GetProfession1, DS, charKey)
-                        if okP1 and name1 and type(name1) == "string" and name1 ~= "" then
-                            local canon1 = MatchCanonicalProf(name1, KNOWN_PRIMARY_PROFS) or name1
-                            profs[canon1] = math.max(tonumber(profs[canon1]) or 0, tonumber(rank1) or 1)
+                        if okP1 then
+                            hasExplicitPrimarySlots = true
+                            if name1 and type(name1) == "string" and name1 ~= "" then
+                                local canon1 = MatchCanonicalProf(name1, KNOWN_PRIMARY_PROFS) or name1
+                                profs[canon1] = math.max(tonumber(profs[canon1]) or 0, tonumber(rank1) or 1)
+                            end
                         end
                     end
                     if DS.GetProfession2 then
                         local okP2, rank2, _, name2 = pcall(DS.GetProfession2, DS, charKey)
-                        if okP2 and name2 and type(name2) == "string" and name2 ~= "" then
-                            local canon2 = MatchCanonicalProf(name2, KNOWN_PRIMARY_PROFS) or name2
-                            profs[canon2] = math.max(tonumber(profs[canon2]) or 0, tonumber(rank2) or 1)
+                        if okP2 then
+                            hasExplicitPrimarySlots = true
+                            if name2 and type(name2) == "string" and name2 ~= "" then
+                                local canon2 = MatchCanonicalProf(name2, KNOWN_PRIMARY_PROFS) or name2
+                                profs[canon2] = math.max(tonumber(profs[canon2]) or 0, tonumber(rank2) or 1)
+                            end
                         end
                     end
                     if DS.GetFirstAid then
@@ -2485,6 +2492,8 @@ function C.GetAltoholicCharacters(targetRealm, targetFaction)
                             subProfs["Fishing"] = tonumber(rankFS)
                         end
                     end
+                    -- ERR-105: Only use DS.GetProfessions (DataStore_Crafts historical tables) as a primary-prof fallback
+                    -- when DS.GetProfession1/GetProfession2 were unavailable, so dropped professions never resurrect!
                     if DS.GetProfessions then
                         local okP, pTbl = pcall(DS.GetProfessions, DS, charKey)
                         if okP and type(pTbl) == "table" then
@@ -2493,8 +2502,10 @@ function C.GetAltoholicCharacters(targetRealm, targetFaction)
                                     local r = (type(pData) == "table" and (pData.Rank or pData.rank)) or tonumber(pData) or 1
                                     local subCanon = MatchCanonicalProf(pName, KNOWN_SUB_PROFS)
                                     if subCanon then
-                                        subProfs[subCanon] = math.max(tonumber(subProfs[subCanon]) or 0, tonumber(r) or 1)
-                                    elseif next(profs) == nil or not profs[pName] then
+                                        if not hasExplicitPrimarySlots or subProfs[subCanon] then
+                                            subProfs[subCanon] = math.max(tonumber(subProfs[subCanon]) or 0, tonumber(r) or 1)
+                                        end
+                                    elseif not hasExplicitPrimarySlots and (next(profs) == nil or not profs[pName]) then
                                         local primCanon = MatchCanonicalProf(pName, KNOWN_PRIMARY_PROFS)
                                         if primCanon then
                                             profs[primCanon] = tonumber(r) or 1

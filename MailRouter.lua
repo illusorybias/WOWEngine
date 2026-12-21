@@ -1626,6 +1626,32 @@ function MR:GetCharacterProfessionSkill(charName, profName)
     local wantLow = string.lower(C.Trim(tostring(profName)))
 
     if C.IsCurrentPlayer(charName) then
+        local VRA = NS and NS.VendorRecipeAlert
+        if VRA and type(VRA.CharHasProfession) == "function" then
+            local hasP, rk, isAuth = VRA:CharHasProfession(charName, profName)
+            if isAuth then
+                if hasP and (tonumber(rk) or 0) > 0 then
+                    return tonumber(rk), true, false
+                elseif wantLow == "first aid" then
+                    return 0, true, false
+                end
+                -- Live API is authoritative that current player does NOT have profName trained; check planned only
+                if NS and NS.Roster and type(NS.Roster.GetCharacterProfessionProfile) == "function" then
+                    local okProf, prof = pcall(NS.Roster.GetCharacterProfessionProfile, NS.Roster, charName)
+                    if okProf and type(prof) == "table" then
+                        for _, slot in ipairs({ prof.p1, prof.p2 }) do
+                            if slot and type(slot.name) == "string" and slot.learned ~= true then
+                                local sLow = string.lower(C.Trim(slot.name))
+                                if sLow == wantLow or string.find(sLow, wantLow, 1, true) then
+                                    return 0, false, true
+                                end
+                            end
+                        end
+                    end
+                end
+                return nil, false, false
+            end
+        end
         if C.GetPlayerProfessions then
             local okP, pTbl = pcall(C.GetPlayerProfessions)
             if okP and type(pTbl) == "table" then
@@ -2778,6 +2804,13 @@ end
 
 function MR:IsRecipeKnownByChar(charName, recipeInfo)
     if not charName or type(recipeInfo) ~= "table" then return false end
+    -- ERR-105: Never treat stale dropped-profession caches as "known" when character does not have reqProf trained
+    if recipeInfo.reqProf and NS and type(NS.VendorRecipeAlert) == "table" and type(NS.VendorRecipeAlert.CharHasProfession) == "function" then
+        local hasP = NS.VendorRecipeAlert:CharHasProfession(charName, recipeInfo.reqProf)
+        if hasP == false then
+            return false
+        end
+    end
     if C.IsCurrentPlayer(charName) and recipeInfo.alreadyKnownBySelf then
         return true
     end
@@ -2889,20 +2922,21 @@ function MR:FindBestRecipeRecipient(recipeInfo, simQueuedRecipes)
     if reqProf then
         for _, c in ipairs(candidateList) do
             local skill, isLearned, isPlanned = MR:GetCharacterProfessionSkill(c.name, reqProf)
+            local sk = tonumber(skill) or 0
+            local actuallyTrained = isLearned and (sk >= 1)
             local isConfiguredRoute = (c.cfgIdx < 999) and not HasTwoOtherPrimaryProfs(c.info, reqProf)
-            if (isLearned or isPlanned or isConfiguredRoute) and not MR:IsRecipeKnownByChar(c.name, recipeInfo) then
-                local sk = tonumber(skill) or 0
+            if (actuallyTrained or isPlanned or isConfiguredRoute) and not MR:IsRecipeKnownByChar(c.name, recipeInfo) then
                 local statusRank, statusName, gap
-                if isLearned and sk >= reqSkill then
+                if actuallyTrained and sk >= reqSkill then
                     statusRank = 1
                     statusName = "learnable"
                     gap = 0
-                elseif isLearned and sk > 0 and (reqSkill - sk) <= upcomingWin then
+                elseif actuallyTrained and sk > 0 and (reqSkill - sk) <= upcomingWin then
                     statusRank = 2
                     statusName = "upcoming"
                     gap = reqSkill - sk
-                elseif isLearned then
-                    -- Learn Later: character has this profession, even if skill is below reqSkill (e.g. LW 50 -> pattern 180)
+                elseif actuallyTrained then
+                    -- Learn Later: character has this profession trained, even if skill is below reqSkill (e.g. LW 50 -> pattern 180)
                     statusRank = 3
                     statusName = "future"
                     gap = math.max(0, reqSkill - sk)

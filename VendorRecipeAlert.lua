@@ -1443,9 +1443,21 @@ function VRA:GetFactionVendors(factionOpt)
 end
 
 local RECIPE_PREFIXES = {
-    "pattern:", "plans:", "schematic:", "formula:", "recipe:", "manual:",
+    "pattern:", "plans:", "schematic:", "formula:", "recipe:", "manual:", "blueprint:",
     "expert first aid", "expert fishing", "expert cookbook",
 }
+
+local function IsRecipeItemName(name)
+    if not name or (C and C.IsSecret and C.IsSecret(name)) then return false end
+    local trimmed = (C and type(C.Trim) == "function") and C.Trim(tostring(name)) or string.gsub(tostring(name), "^%s*(.-)%s*$", "%1")
+    local low = string.lower(trimmed)
+    for _, prefix in ipairs(RECIPE_PREFIXES) do
+        if string.sub(low, 1, #prefix) == prefix then
+            return true
+        end
+    end
+    return false
+end
 
 local KNOWN_PROFS_LOWER = {
     ["herbalism"] = "Herbalism",
@@ -1585,34 +1597,122 @@ local function GetPlayerAllProfessions()
     return all
 end
 
--- FU-028(b): Strictly returns ONLY professions this character has ACTUALLY LEARNED (rank >= 1 or verified TradeSkill scan).
--- Never pulls unlearned/planned professions (skill == 0) into vendor/recipe missing counts or hover tooltips.
-local function GetCharacterLearnedProfessions(charInfo, charName)
-    local learned = {}
-    if charName and C.IsCurrentPlayer(charName) then
-        return GetPlayerAllProfessions()
+local function IsLivePlayerProfessionsLoaded(liveProfs)
+    if type(liveProfs) == "table" and next(liveProfs) ~= nil then
+        return true
     end
-    if type(charInfo) == "table" then
-        MergeNormalizedProfMap(learned, charInfo.professions, true)
-        MergeNormalizedProfMap(learned, charInfo.subProfessions, true)
+    if type(GetNumSkillLines) == "function" then
+        local okN, num = pcall(GetNumSkillLines)
+        if okN and (tonumber(num) or 0) > 0 then
+            return true
+        end
     end
-    if charName and NS and NS.Roster and type(NS.Roster.GetCharacterProfessionProfile) == "function" then
-        local okP, prof = pcall(NS.Roster.GetCharacterProfessionProfile, NS.Roster, charName)
-        if okP and type(prof) == "table" then
-            if prof.p1 and type(prof.p1.name) == "string" and prof.p1.name ~= "" and prof.p1.name ~= "None" then
-                local sk1 = tonumber(prof.p1.skill) or 0
-                local ck1 = (sk1 >= 1) and NormalizeProfName(prof.p1.name) or nil
-                if ck1 and (not learned[ck1] or sk1 > learned[ck1]) then learned[ck1] = sk1 end
-            end
-            if prof.p2 and type(prof.p2.name) == "string" and prof.p2.name ~= "" and prof.p2.name ~= "None" then
-                local sk2 = tonumber(prof.p2.skill) or 0
-                local ck2 = (sk2 >= 1) and NormalizeProfName(prof.p2.name) or nil
-                if ck2 and (not learned[ck2] or sk2 > learned[ck2]) then learned[ck2] = sk2 end
+    if type(GetProfessions) == "function" then
+        local okP = pcall(GetProfessions)
+        if okP then
+            return true
+        end
+    end
+    return false
+end
+
+local function PruneDroppedProfsFromScanMeta(charName, activeProfMap)
+    if not charName or type(activeProfMap) ~= "table" then return end
+    if type(WOWEngineDB) ~= "table" or type(WOWEngineDB.recipeScanMeta) ~= "table" then return end
+    local ck = C and C.CanonicalCharKey and C.CanonicalCharKey(charName) or nil
+    local meta = ck and WOWEngineDB.recipeScanMeta[ck] or nil
+    if type(meta) == "table" and type(meta.profs) == "table" then
+        for pName in pairs(meta.profs) do
+            local canon = NormalizeProfName(pName)
+            if not canon or (tonumber(activeProfMap[canon]) or 0) <= 0 then
+                meta.profs[pName] = nil
             end
         end
     end
-    if charName and type(WOWEngineDB) == "table" and type(WOWEngineDB.recipeScanMeta) == "table" then
-        local ck = C and C.CanonicalCharKey and C.CanonicalCharKey(charName) or nil
+end
+
+local function ResolveRosterEntryForChar(charInfo, charName)
+    if type(charInfo) == "table" and (type(charInfo.professions) == "table" or type(charInfo.subProfessions) == "table" or charInfo.source ~= nil) then
+        return charInfo
+    end
+    if not charName or not NS or type(NS.GetActiveRoster) ~= "function" then return charInfo end
+    local roster = NS:GetActiveRoster()
+    if type(roster) ~= "table" then return charInfo end
+    if type(roster[charName]) == "table" then
+        return roster[charName]
+    end
+    local wantKey = C and C.CanonicalCharKey and C.CanonicalCharKey(charName) or nil
+    if wantKey then
+        for rName, rInfo in pairs(roster) do
+            if type(rInfo) == "table" and C.CanonicalCharKey(rName) == wantKey then
+                return rInfo
+            end
+        end
+    end
+    return charInfo
+end
+
+local function HasScannedRosterProfData(rEntry)
+    if type(rEntry) ~= "table" then return false end
+    if rEntry.professionsScanned == true or rEntry.source == "login" or rEntry.source == "altoholic" then
+        return true
+    end
+    if type(rEntry.professions) == "table" and next(rEntry.professions) ~= nil then
+        return true
+    end
+    if type(rEntry.subProfessions) == "table" and next(rEntry.subProfessions) ~= nil then
+        return true
+    end
+    return false
+end
+
+-- FU-028(b) & ERR-105: Strictly returns ONLY professions this character CURRENTLY has trained (rank >= 1).
+-- Never pulls unlearned/planned professions (skill == 0) or stale dropped-profession recipeScanMeta into learned maps.
+local function GetCharacterLearnedProfessions(charInfo, charName)
+    local targetName = charName or (type(charInfo) == "table" and charInfo.name) or nil
+    if targetName and C and C.IsCurrentPlayer and C.IsCurrentPlayer(targetName) then
+        local live = GetPlayerAllProfessions()
+        if IsLivePlayerProfessionsLoaded(live) then
+            PruneDroppedProfsFromScanMeta(targetName, live)
+            return live
+        end
+    end
+
+    local learned = {}
+    local rEntry = ResolveRosterEntryForChar(charInfo, targetName)
+    local hasRosterScan = HasScannedRosterProfData(rEntry)
+
+    if type(rEntry) == "table" then
+        MergeNormalizedProfMap(learned, rEntry.professions, true)
+        MergeNormalizedProfMap(learned, rEntry.subProfessions, true)
+    end
+    if type(charInfo) == "table" and charInfo ~= rEntry then
+        MergeNormalizedProfMap(learned, charInfo.professions, true)
+        MergeNormalizedProfMap(learned, charInfo.subProfessions, true)
+    end
+    if targetName and NS and NS.Roster and type(NS.Roster.GetCharacterProfessionProfile) == "function" then
+        local okP, prof = pcall(NS.Roster.GetCharacterProfessionProfile, NS.Roster, targetName)
+        if okP and type(prof) == "table" then
+            if prof.p1 and type(prof.p1.name) == "string" and prof.p1.name ~= "" and prof.p1.name ~= "None" then
+                local sk1 = tonumber(prof.p1.skill or prof.p1.rank) or 0
+                local ck1 = (prof.p1.learned ~= false and sk1 >= 1) and NormalizeProfName(prof.p1.name) or nil
+                if ck1 and (not learned[ck1] or sk1 > learned[ck1]) then learned[ck1] = sk1 end
+            end
+            if prof.p2 and type(prof.p2.name) == "string" and prof.p2.name ~= "" and prof.p2.name ~= "None" then
+                local sk2 = tonumber(prof.p2.skill or prof.p2.rank) or 0
+                local ck2 = (prof.p2.learned ~= false and sk2 >= 1) and NormalizeProfName(prof.p2.name) or nil
+                if ck2 and (not learned[ck2] or sk2 > learned[ck2]) then learned[ck2] = sk2 end
+            end
+            if type(prof.subs) == "table" then
+                MergeNormalizedProfMap(learned, prof.subs, true)
+            end
+        end
+    end
+
+    -- ERR-105: Only fall back to recipeScanMeta when no scanned roster entry exists at all,
+    -- so a dropped profession's historical TradeSkill scan never resurrects on a scanned character!
+    if (not hasRosterScan) and targetName and type(WOWEngineDB) == "table" and type(WOWEngineDB.recipeScanMeta) == "table" then
+        local ck = C and C.CanonicalCharKey and C.CanonicalCharKey(targetName) or nil
         local meta = ck and WOWEngineDB.recipeScanMeta[ck] or nil
         if type(meta) == "table" and type(meta.profs) == "table" then
             for pName, hasIt in pairs(meta.profs) do
@@ -1622,8 +1722,68 @@ local function GetCharacterLearnedProfessions(charInfo, charName)
                 end
             end
         end
+    elseif hasRosterScan and targetName then
+        PruneDroppedProfsFromScanMeta(targetName, learned)
     end
     return learned
+end
+
+-- ERR-105: Authoritative profession-ownership check for self & roster alts.
+-- Returns: hasProf (true | false | nil), skillRank (number), isAuthoritative (boolean)
+--   true,  rank, true  -> confirmed trained (rank >= 1)
+--   false, 0,    true  -> definitively NOT trained on this character
+--   nil,   0,    false -> offline character has zero scanned roster data yet
+function VRA:CharHasProfession(charName, profName, charInfoOpt)
+    local canonProf = NormalizeProfName(profName)
+    if not canonProf then
+        return nil, 0, false
+    end
+    local targetName = charName or (C and C.GetPlayerName and C.GetPlayerName()) or "Player"
+    local isSelf = (C and C.IsCurrentPlayer and C.IsCurrentPlayer(targetName)) or false
+
+    if isSelf then
+        local live = GetPlayerAllProfessions()
+        if IsLivePlayerProfessionsLoaded(live) then
+            PruneDroppedProfsFromScanMeta(targetName, live)
+            local rk = tonumber(live[canonProf]) or 0
+            if rk >= 1 then
+                return true, rk, true
+            end
+            return false, 0, true
+        end
+    end
+
+    local rEntry = ResolveRosterEntryForChar(charInfoOpt, targetName)
+    local hasRosterScan = HasScannedRosterProfData(rEntry)
+
+    -- Also check live DataStore character profession slots if DataStore is loaded for an alt not yet imported into roster
+    if (not hasRosterScan) and (not isSelf) and C and type(C.GetAltoholicCharacters) == "function" and _G.DataStore then
+        local realm, faction = (NS and type(NS.GetContextKeys) == "function") and NS:GetContextKeys() or nil, nil
+        local okDS, dsList = pcall(C.GetAltoholicCharacters, realm, faction)
+        if okDS and type(dsList) == "table" then
+            local wantKey = C.CanonicalCharKey and C.CanonicalCharKey(targetName) or nil
+            for _, dch in ipairs(dsList) do
+                if type(dch) == "table" and dch.name and (dch.name == targetName or (wantKey and C.CanonicalCharKey(dch.name) == wantKey)) then
+                    rEntry = dch
+                    hasRosterScan = true
+                    break
+                end
+            end
+        end
+    end
+
+    local learned = GetCharacterLearnedProfessions(rEntry, targetName)
+    local rk = tonumber(learned[canonProf]) or 0
+    if hasRosterScan then
+        if rk >= 1 then
+            return true, rk, true
+        end
+        return false, 0, true
+    end
+    if rk >= 1 then
+        return true, rk, false
+    end
+    return nil, 0, false
 end
 
 VRA.GetCharacterLearnedProfessions = GetCharacterLearnedProfessions
@@ -2404,8 +2564,15 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
     if not fullKey and not spellID and not itemID then return "unscanned" end
 
     local targetName = charName or (C.GetPlayerName and C.GetPlayerName()) or "Player"
+    local effProf = NormalizeProfName(profName)
+    if not effProf and itemID and VRA.RECIPE_META_BY_ITEM_ID and type(VRA.RECIPE_META_BY_ITEM_ID[itemID]) == "table" then
+        effProf = NormalizeProfName(VRA.RECIPE_META_BY_ITEM_ID[itemID].prof)
+    end
+    if not effProf and fullKey and VRA.RECIPE_META_BY_KEY and type(VRA.RECIPE_META_BY_KEY[fullKey]) == "table" then
+        effProf = NormalizeProfName(VRA.RECIPE_META_BY_KEY[fullKey].prof)
+    end
     local statusKey = tostring(targetName) .. "::" .. tostring(spellID or "") .. "::" .. tostring(itemID or "")
-        .. "::" .. tostring(fullKey or "") .. "::" .. tostring(profName or "")
+        .. "::" .. tostring(fullKey or "") .. "::" .. tostring(effProf or "")
     if type(VRA._charStatusCache) == "table" and VRA._charStatusCache[statusKey] ~= nil then
         return VRA._charStatusCache[statusKey]
     end
@@ -2415,6 +2582,15 @@ function VRA:GetCharRecipeStatus(charName, recOrName, spellIDOpt, itemIDOpt, pro
             VRA._charStatusCache[statusKey] = res
         end
         return res
+    end
+
+    -- ERR-105 Hard Invariant: If the character definitively does NOT have effProf trained (rank <= 0),
+    -- NEVER return "known" even if learnedRecipesByChar, MastercraftDB, or DataStore_Crafts has stale dropped-prof data!
+    if effProf then
+        local hasProf, _, isAuth = VRA:CharHasProfession(targetName, effProf)
+        if hasProf == false then
+            return finishStatus(isAuth and "unknown" or "unscanned")
+        end
     end
 
     local isSelf = C.IsCurrentPlayer and C.IsCurrentPlayer(targetName) or false
@@ -2706,8 +2882,8 @@ function VRA:RecordPassiveRangeVendor(vendorInfo, recipesList, sourceTag)
                 local status = VRA:GetCharRecipeStatus(playerName, rec)
                 if status == "unknown" then
                     local locLabel = nil
-                    if C and type(C.GetOwnedItemLocation) == "function" then
-                        local _, _, loc = C.GetOwnedItemLocation(playerName, rec.itemID, rec.name)
+                    if tonumber(rec.itemID) and tonumber(rec.itemID) > 0 and C and type(C.GetOwnedItemLocation) == "function" then
+                        local _, _, loc = C.GetOwnedItemLocation(playerName, tonumber(rec.itemID), nil)
                         locLabel = loc
                     end
                     if not locLabel then
@@ -2877,17 +3053,6 @@ local function ExtractNPCID(unit)
     local npcID = string.match(guid, "Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)")
         or string.match(guid, "Vehicle%-%d+%-%d+%-%d+%-%d+%-(%d+)")
     return tonumber(npcID)
-end
-
-local function IsRecipeItemName(name)
-    if not name or C.IsSecret(name) then return false end
-    local low = string.lower(C.Trim(tostring(name)))
-    for _, prefix in ipairs(RECIPE_PREFIXES) do
-        if string.sub(low, 1, #prefix) == prefix then
-            return true
-        end
-    end
-    return false
 end
 
 local scanTip = nil
@@ -3459,7 +3624,7 @@ function VRA:CheckZoneMutedUnlearnedPrompt()
                             if (not recProf) or (type(cProfs) == "table" and cProfs[recProf] ~= nil) then
                                 local st = VRA:GetCharRecipeStatus(ch.name, rec)
                                 if st == "unknown" then
-                                    local ownedLoc = (C and C.GetOwnedItemLocation) and select(3, C.GetOwnedItemLocation(ch.name, rec.itemID, rec.name)) or nil
+                                    local ownedLoc = (tonumber(rec.itemID) and tonumber(rec.itemID) > 0 and C and C.GetOwnedItemLocation) and select(3, C.GetOwnedItemLocation(ch.name, tonumber(rec.itemID), nil)) or nil
                                     if not ownedLoc then
                                         vHasMatch = true
                                         matchCount = matchCount + 1
@@ -3671,6 +3836,16 @@ local function IsConfirmedKnownOnActiveChar(playerName, rec)
     if not spellID and fk and VRA.RECIPE_META_BY_KEY and VRA.RECIPE_META_BY_KEY[fk] then
         spellID = tonumber(VRA.RECIPE_META_BY_KEY[fk].spellID)
     end
+    if not prof and itemID and VRA.RECIPE_META_BY_ITEM_ID and type(VRA.RECIPE_META_BY_ITEM_ID[itemID]) == "table" then
+        prof = NormalizeProfName(VRA.RECIPE_META_BY_ITEM_ID[itemID].prof)
+    end
+    if not prof and fk and VRA.RECIPE_META_BY_KEY and type(VRA.RECIPE_META_BY_KEY[fk]) == "table" then
+        prof = NormalizeProfName(VRA.RECIPE_META_BY_KEY[fk].prof)
+    end
+    -- ERR-105: Active character cannot know or record recipes for an untrained/dropped profession
+    if prof and VRA:CharHasProfession(playerName, prof) == false then
+        return false
+    end
     -- ERR-027: Check skill-cap unlock books (e.g. Expert Fishing / First Aid / Cookbook) directly against active profession caps
     local unlockCap, capProf = ResolveBookUnlockCap(rec, itemID, prof)
     if unlockCap and capProf and C and type(C.GetPlayerProfessionCaps) == "function" then
@@ -3736,8 +3911,8 @@ function VRA:CountRemainingRecipesToBuyOrLearnAtVendor(vendor, liveSoldOutSet)
             if (not eventBlocked) and hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
                 remainingUnlearnedInclOwned = remainingUnlearnedInclOwned + 1
                 local isOwned = false
-                if C and type(C.GetOwnedItemLocation) == "function" then
-                    local _, _, loc = C.GetOwnedItemLocation(playerName, rec.itemID, rec.name)
+                if tonumber(rec.itemID) and tonumber(rec.itemID) > 0 and C and type(C.GetOwnedItemLocation) == "function" then
+                    local _, _, loc = C.GetOwnedItemLocation(playerName, tonumber(rec.itemID), nil)
                     if loc then isOwned = true end
                 end
                 local isSoldOut = false
@@ -4163,8 +4338,8 @@ function VRA:CheckUnitVendor(unit, sourceTag)
             local status = VRA:GetCharRecipeStatus(playerName, rec)
             if status ~= "known" then
                 local locLabel = nil
-                if C and type(C.GetOwnedItemLocation) == "function" then
-                    local _, _, loc = C.GetOwnedItemLocation(playerName, rec.itemID, rec.name)
+                if tonumber(rec.itemID) and tonumber(rec.itemID) > 0 and C and type(C.GetOwnedItemLocation) == "function" then
+                    local _, _, loc = C.GetOwnedItemLocation(playerName, tonumber(rec.itemID), nil)
                     locLabel = loc
                 end
                 if not locLabel then
@@ -4521,8 +4696,8 @@ function VRA:ScanOpenMerchant()
                     if matchesProf and not seenNames[itemName] then
                         seenNames[itemName] = true
                         local locLabel = nil
-                        if C and type(C.GetOwnedItemLocation) == "function" then
-                            local _, _, loc = C.GetOwnedItemLocation(playerName, itemID, itemName)
+                        if tonumber(itemID) and tonumber(itemID) > 0 and C and type(C.GetOwnedItemLocation) == "function" then
+                            local _, _, loc = C.GetOwnedItemLocation(playerName, tonumber(itemID), nil)
                             locLabel = loc
                         end
                         if locLabel then
@@ -4989,7 +5164,7 @@ local function UpdateRecipeMatrixBar(bar, cellData)
     local unscanned = tonumber(cellData.unscanned) or 0
     local known = tonumber(cellData.known) or 0
     local verifiedTotal = known + unlearned + ownedUnlearned
-    local pct = (verifiedTotal > 0) and math.floor((((known + ownedUnlearned) / verifiedTotal) * 100) + 0.5) or 0
+    local pct = (verifiedTotal > 0) and math.floor(((known / verifiedTotal) * 100) + 0.5) or 0
     bar.fill:Show()
 
     if unlearned == 0 and ownedUnlearned == 0 and unscanned == 0 then
@@ -6305,8 +6480,8 @@ function VRA:RefreshRecipeMatrix()
                                 table.insert(knownList, rec)
                             else
                                 local locLabel = nil
-                                if C and type(C.GetOwnedItemLocation) == "function" then
-                                    local _, _, loc = C.GetOwnedItemLocation(chName, rec.itemID, rec.name)
+                                if tonumber(rec.itemID) and tonumber(rec.itemID) > 0 and C and type(C.GetOwnedItemLocation) == "function" then
+                                    local _, _, loc = C.GetOwnedItemLocation(chName, tonumber(rec.itemID), nil)
                                     locLabel = loc
                                 end
                                 if locLabel then
