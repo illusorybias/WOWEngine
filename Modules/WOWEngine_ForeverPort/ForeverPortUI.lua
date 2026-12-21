@@ -137,6 +137,7 @@ end
 -- ============================================================================
 
 local function UpdateSecureTargetButton(btn, hostName)
+    FP._pendingToastTargetHost = hostName
     if not btn then return end
     if InCombatLockdown and InCombatLockdown() then
         btn._pendingHost = hostName
@@ -146,11 +147,211 @@ local function UpdateSecureTargetButton(btn, hostName)
     local clean = FP:NormalizeName(hostName or "")
     if clean ~= "" then
         btn:SetAttribute("type", "macro")
+        btn:SetAttribute("type1", "macro")
         btn:SetAttribute("macrotext", "/targetexact " .. clean)
+        btn:SetAttribute("macrotext1", "/targetexact " .. clean)
         btn:Enable()
     else
         btn:SetAttribute("macrotext", "")
+        btn:SetAttribute("macrotext1", "")
         btn:Disable()
+    end
+end
+
+-- ============================================================================
+-- ERR-100: UIParent-Parented Secure Action Overlays (Zero Implicit Parent
+-- Protection — Every ForeverPort Window Closes & Drags Freely in Combat!)
+-- ============================================================================
+
+local function SetOverlayStateDriver(btn, active)
+    if not btn then return end
+    if active then
+        if RegisterStateDriver then
+            pcall(RegisterStateDriver, btn, "visibility", "[combat] hide; show")
+        end
+        btn._hasStateDriver = true
+    else
+        if btn._hasStateDriver and UnregisterStateDriver then
+            pcall(UnregisterStateDriver, btn, "visibility")
+        end
+        btn._hasStateDriver = false
+    end
+end
+
+local function CreateUIParentSecureButton(globalName, macroText)
+    if InCombatLockdown and InCombatLockdown() then return nil end
+    local btn = CreateFrame("Button", globalName, UIParent, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    btn:SetFrameStrata("HIGH")
+    btn:SetToplevel(true)
+    btn:RegisterForClicks("AnyDown", "AnyUp")
+    btn:SetAttribute("useOnKeyDown", false)
+    btn:SetAttribute("type", "macro")
+    btn:SetAttribute("type1", "macro")
+    if macroText then
+        btn:SetAttribute("macrotext", macroText)
+        btn:SetAttribute("macrotext1", macroText)
+    end
+    btn:Hide()
+    return btn
+end
+
+function FP:EnsureSecureCastScrollBtn()
+    if self.secureCastScrollBtn then return self.secureCastScrollBtn end
+    local btn = CreateUIParentSecureButton("ForeverPortCastScrollBtn", "/use item:213548")
+    if btn then
+        btn:SetText(str_format("Cast Scroll (%d)", self:GetScrollCount()))
+        self.secureCastScrollBtn = btn
+    end
+    return self.secureCastScrollBtn
+end
+
+function FP:EnsureSecureLFGCastScrollBtn()
+    if self.secureLFGCastScrollBtn then return self.secureLFGCastScrollBtn end
+    local btn = CreateUIParentSecureButton("ForeverPortLFGCastScrollBtn", "/use item:213548")
+    if btn then
+        btn:SetText(str_format("Cast Scroll (%d)", self:GetScrollCount()))
+        self.secureLFGCastScrollBtn = btn
+    end
+    return self.secureLFGCastScrollBtn
+end
+
+function FP:EnsureSecureToastTargetBtn()
+    if self.secureToastTargetBtn then return self.secureToastTargetBtn end
+    local btn = CreateUIParentSecureButton("ForeverPortToastTargetBtn", "")
+    if btn then
+        btn:SetText("Target Host to Trade")
+        self.secureToastTargetBtn = btn
+    end
+    return self.secureToastTargetBtn
+end
+
+local function AnchorOverlayToSlot(btn, win, slot)
+    if not btn or not win or not slot then return end
+    btn:SetFrameStrata(win.GetFrameStrata and win:GetFrameStrata() or "HIGH")
+    btn:SetFrameLevel((slot.GetFrameLevel and slot:GetFrameLevel() or 10) + 10)
+    btn:ClearAllPoints()
+    local left = slot.GetLeft and slot:GetLeft()
+    local bottom = slot.GetBottom and slot:GetBottom()
+    local w = slot.GetWidth and slot:GetWidth()
+    local h = slot.GetHeight and slot:GetHeight()
+    if type(left) == "number" and type(bottom) == "number" and type(w) == "number" and w > 0 and type(h) == "number" and h > 0 then
+        local sSlot = (slot.GetEffectiveScale and slot:GetEffectiveScale()) or 1
+        local sParent = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+        local ratio = (sParent > 0) and (sSlot / sParent) or 1
+        btn:SetSize(w * ratio, h * ratio)
+        btn:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * ratio, bottom * ratio)
+    else
+        btn:SetAllPoints(slot)
+        if C_Timer and C_Timer.After and not btn._resyncScheduled then
+            btn._resyncScheduled = true
+            C_Timer.After(0, function()
+                btn._resyncScheduled = nil
+                FP:SyncSecureActionOverlays()
+            end)
+        end
+    end
+end
+
+function FP:SyncSecureActionOverlays()
+    local inCombat = (InCombatLockdown and InCombatLockdown()) and true or false
+    local sc = self:GetScrollCount()
+    local scrollLabel = str_format("Cast Scroll (%d)", sc)
+
+    -- 1. MainFrame Cast Scroll slot + UIParent overlay
+    local mf = self.mainFrame
+    local mfSlot = mf and mf.castScrollSlotBtn
+    local mfShown = (mf and mf:IsShown()) and true or false
+    if mfSlot then
+        if inCombat then
+            mfSlot:SetText("Cast Scroll (Combat)")
+            mfSlot:Disable()
+        else
+            mfSlot:SetText(scrollLabel)
+            mfSlot:Enable()
+        end
+    end
+    if not inCombat then
+        if mfShown and mfSlot and not mf._dragging then
+            local btn = self:EnsureSecureCastScrollBtn()
+            if btn then
+                btn:SetText(scrollLabel)
+                AnchorOverlayToSlot(btn, mf, mfSlot)
+                SetOverlayStateDriver(btn, true)
+                btn:Show()
+            end
+        elseif self.secureCastScrollBtn then
+            SetOverlayStateDriver(self.secureCastScrollBtn, false)
+            self.secureCastScrollBtn:ClearAllPoints()
+            self.secureCastScrollBtn:Hide()
+        end
+    end
+
+    -- 2. LFG Embed Cast Scroll slot + UIParent overlay
+    local lp = self.lfgEmbedPanel
+    local lpSlot = lp and lp.castSlotBtn
+    local lfgParentOk = (not _G.LFGParentFrame) or (_G.LFGParentFrame.IsShown and _G.LFGParentFrame:IsShown())
+    local lpShown = (lp and lp:IsShown() and lfgParentOk) and true or false
+    if lpSlot then
+        if inCombat then
+            lpSlot:SetText("Cast Scroll (Combat)")
+            lpSlot:Disable()
+        else
+            lpSlot:SetText(scrollLabel)
+            lpSlot:Enable()
+        end
+    end
+    if not inCombat then
+        if lpShown and lpSlot then
+            local btn = self:EnsureSecureLFGCastScrollBtn()
+            if btn then
+                btn:SetText(scrollLabel)
+                AnchorOverlayToSlot(btn, lp, lpSlot)
+                SetOverlayStateDriver(btn, true)
+                btn:Show()
+            end
+        elseif self.secureLFGCastScrollBtn then
+            SetOverlayStateDriver(self.secureLFGCastScrollBtn, false)
+            self.secureLFGCastScrollBtn:ClearAllPoints()
+            self.secureLFGCastScrollBtn:Hide()
+        end
+    end
+
+    -- 3. ArrivalToast Target Host/Traveler slot + UIParent overlay
+    local at = self.arrivalToast
+    local atSlot = at and at.targetSlotBtn
+    local atShown = (at and at:IsShown()) and true or false
+    local targetLabel = (at and at._targetLabel) or "Target Host to Trade"
+    if atSlot then
+        if inCombat then
+            atSlot:SetText("Target (Combat)")
+            atSlot:Disable()
+        else
+            atSlot:SetText(targetLabel)
+            if self._pendingToastTargetHost and self:NormalizeName(self._pendingToastTargetHost) ~= "" then
+                atSlot:Enable()
+            else
+                atSlot:Disable()
+            end
+        end
+    end
+    if not inCombat then
+        if atShown and atSlot and not at._dragging then
+            local btn = self:EnsureSecureToastTargetBtn()
+            if btn then
+                btn:SetText(targetLabel)
+                local pendingPeer = btn._pendingHost or self._pendingToastTargetHost
+                if pendingPeer ~= nil then
+                    UpdateSecureTargetButton(btn, pendingPeer)
+                end
+                AnchorOverlayToSlot(btn, at, atSlot)
+                SetOverlayStateDriver(btn, true)
+                btn:Show()
+            end
+        elseif self.secureToastTargetBtn then
+            SetOverlayStateDriver(self.secureToastTargetBtn, false)
+            self.secureToastTargetBtn:ClearAllPoints()
+            self.secureToastTargetBtn:Hide()
+        end
     end
 end
 
@@ -168,8 +369,19 @@ function FP:EnsureArrivalToast()
     f:EnableMouse(true)
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    f:SetScript("OnDragStart", function(selfFrame)
+        selfFrame._dragging = true
+        FP:SyncSecureActionOverlays()
+        selfFrame:StartMoving()
+    end)
+    f:SetScript("OnDragStop", function(selfFrame)
+        selfFrame:StopMovingOrSizing()
+        selfFrame._dragging = false
+        FP:SyncSecureActionOverlays()
+    end)
+    if UISpecialFrames then
+        tbl_insert(UISpecialFrames, "ForeverPortArrivalToast")
+    end
     self:ApplyThemeBackdrop(f, "window")
 
     local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
@@ -193,16 +405,17 @@ function FP:EnsureArrivalToast()
     badge:SetJustifyH("LEFT")
     f.badge = badge
 
-    -- Hardware-safe Target Host button (ZERO TargetUnit() calls!)
-    local targetBtn = CreateFrame("Button", "ForeverPortToastTargetBtn", f, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-    targetBtn:SetSize(164, 24)
-    targetBtn:SetPoint("TOPLEFT", 14, -74)
-    targetBtn:SetText("Target Host to Trade")
-    f.targetBtn = targetBtn
+    -- ERR-100: Plain insecure slot button (actual SecureActionButton overlay lives on UIParent!)
+    local targetSlotBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    targetSlotBtn:SetSize(164, 24)
+    targetSlotBtn:SetPoint("TOPLEFT", 14, -74)
+    targetSlotBtn:SetText("Target Host to Trade")
+    f.targetSlotBtn = targetSlotBtn
+    f._targetLabel = "Target Host to Trade"
 
     local thankBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     thankBtn:SetSize(164, 24)
-    thankBtn:SetPoint("LEFT", targetBtn, "RIGHT", 16, 0)
+    thankBtn:SetPoint("LEFT", targetSlotBtn, "RIGHT", 16, 0)
     thankBtn:SetText("Thank & Leave Party")
     thankBtn:SetScript("OnClick", function()
         if f._hop then
@@ -233,6 +446,11 @@ function FP:EnsureArrivalToast()
         f.starBtns[i] = sb
     end
 
+    if f.HookScript then
+        f:HookScript("OnShow", function() FP:SyncSecureActionOverlays() end)
+        f:HookScript("OnHide", function() FP:SyncSecureActionOverlays() end)
+    end
+
     f:Hide()
     self.arrivalToast = f
     return f
@@ -250,16 +468,16 @@ function FP:ShowArrivalToast(hop)
     if hop.isHostSide then
         f.title:SetText("|cff00aeffForeverPort|r |cfff5a623Traveler Arrived!|r")
         f.sub:SetText(str_format("Traveler: |cfff5a623%s|r  |  Inn: |cff00aeff%s|r", tostring(peer), tostring(hop.innName or "")))
-        f.targetBtn:SetText("Target Traveler")
+        f._targetLabel = "Target Traveler"
         f.thankBtn:Hide()
     else
         f.title:SetText("|cff00aeffForeverPort|r |cfff5a623Welcome to the Inn!|r")
         f.sub:SetText(str_format("Host: |cfff5a623%s|r  |  Inn: |cff00aeff%s|r", tostring(peer), tostring(hop.innName or "")))
-        f.targetBtn:SetText("Target Host to Trade")
+        f._targetLabel = "Target Host to Trade"
         f.thankBtn:Show()
     end
 
-    UpdateSecureTargetButton(f.targetBtn, peer)
+    UpdateSecureTargetButton(self.secureToastTargetBtn, peer)
 
     if hop.tradeVerified then
         f.badge:SetText("|cff4cff885|r" .. STAR_ICON .. " |cff4cff88Trade Verified (OK)|r  (" .. self:FormatCopper(hop.tradeGoldCopper or 0) .. ")")
@@ -287,6 +505,7 @@ function FP:ShowArrivalToast(hop)
 
     f:Show()
     if f.Raise then f:Raise() end
+    self:SyncSecureActionOverlays()
 end
 
 -- ============================================================================
@@ -1171,9 +1390,7 @@ function FP:RefreshMainUI()
     else
         f.scrollBadge:SetText(str_format("%sScrolls: %d|r", scColor, sc))
     end
-    if f.castScrollBtn then
-        f.castScrollBtn:SetText(str_format("Cast Scroll (%d)", sc))
-    end
+    self:SyncSecureActionOverlays()
 
     -- Active hop summary in footer
     if self.activeHop and not self.activeHop.completed then
@@ -1297,8 +1514,16 @@ function FP:EnsureMainFrame()
     f:EnableMouse(true)
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    f:SetScript("OnDragStart", function(selfFrame)
+        selfFrame._dragging = true
+        FP:SyncSecureActionOverlays()
+        selfFrame:StartMoving()
+    end)
+    f:SetScript("OnDragStop", function(selfFrame)
+        selfFrame:StopMovingOrSizing()
+        selfFrame._dragging = false
+        FP:SyncSecureActionOverlays()
+    end)
     if UISpecialFrames then
         tbl_insert(UISpecialFrames, "ForeverPortMainFrame")
     end
@@ -2247,21 +2472,24 @@ function FP:EnsureMainFrame()
     c.ignoreStatus = ignoreStatus
 
     -- ========================================================================
-    -- Footer Action Bar (Hardware 1-Click Cast Scroll of Liminal Passage 213548)
+    -- Footer Action Bar (ERR-100: Plain Slot Button; Secure Overlay on UIParent!)
     -- ========================================================================
-    local castBtn = CreateFrame("Button", "ForeverPortCastScrollBtn", f, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-    castBtn:SetSize(140, 26)
-    castBtn:SetPoint("BOTTOMLEFT", 14, 12)
-    castBtn:SetAttribute("type", "macro")
-    castBtn:SetAttribute("macrotext", "/use item:213548")
-    castBtn:SetText("Cast Scroll (0)")
-    f.castScrollBtn = castBtn
+    local castScrollSlotBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    castScrollSlotBtn:SetSize(140, 26)
+    castScrollSlotBtn:SetPoint("BOTTOMLEFT", 14, 12)
+    castScrollSlotBtn:SetText("Cast Scroll (0)")
+    f.castScrollSlotBtn = castScrollSlotBtn
 
     local hopFooter = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hopFooter:SetPoint("LEFT", castBtn, "RIGHT", 12, 0)
+    hopFooter:SetPoint("LEFT", castScrollSlotBtn, "RIGHT", 12, 0)
     hopFooter:SetPoint("RIGHT", -16, 0)
     hopFooter:SetJustifyH("LEFT")
     f.hopFooter = hopFooter
+
+    if f.HookScript then
+        f:HookScript("OnShow", function() FP:SyncSecureActionOverlays() end)
+        f:HookScript("OnHide", function() FP:SyncSecureActionOverlays() end)
+    end
 
     f:Hide()
     self.mainFrame = f
@@ -3330,14 +3558,12 @@ function FP:EnsureLFGEmbedPanel()
         FP:RefreshLFGEmbedPanel()
     end)
 
-    -- Bottom Action Bar: 1-Click Hardware Cast Scroll + Pager
-    local castBtn = CreateFrame("Button", "ForeverPortLFGCastScrollBtn", p, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-    castBtn:SetSize(134, 22)
-    castBtn:SetPoint("BOTTOMLEFT", 8, 8)
-    castBtn:SetAttribute("type", "macro")
-    castBtn:SetAttribute("macrotext", "/use item:213548")
-    castBtn:SetText("Cast Scroll (0)")
-    p.castBtn = castBtn
+    -- Bottom Action Bar: ERR-100 Plain Slot Button (Secure Overlay on UIParent!) + Pager
+    local castSlotBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    castSlotBtn:SetSize(134, 22)
+    castSlotBtn:SetPoint("BOTTOMLEFT", 8, 8)
+    castSlotBtn:SetText("Cast Scroll (0)")
+    p.castSlotBtn = castSlotBtn
 
     local nextBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
     nextBtn:SetSize(44, 20)
@@ -3359,6 +3585,11 @@ function FP:EnsureLFGEmbedPanel()
     end)
     p.prevBtn = prevBtn
 
+    if p.HookScript then
+        p:HookScript("OnShow", function() FP:SyncSecureActionOverlays() end)
+        p:HookScript("OnHide", function() FP:SyncSecureActionOverlays() end)
+    end
+
     p:Hide()
     self.lfgEmbedPanel = p
     _G.ForeverPortLFGEmbedPanel = p
@@ -3371,9 +3602,7 @@ function FP:RefreshLFGEmbedPanel()
 
     self:ApplyThemeBackdrop(p, "window")
     local sc = self:GetScrollCount()
-    if p.castBtn then
-        p.castBtn:SetText(str_format("Cast Scroll (%d)", sc))
-    end
+    self:SyncSecureActionOverlays()
     if self.hostingActive then
         p.btnHost:SetText("|cffff6b6bStop Hosting|r")
     else
@@ -3462,7 +3691,11 @@ end
 
 function FP:ToggleLFGEmbeddedView()
     if InCombatLockdown and InCombatLockdown() then
-        self:ToggleMainUI("network")
+        if self.lfgEmbedPanel and self.lfgEmbedPanel:IsShown() then
+            self:HideLFGEmbedPanel()
+        else
+            self:ToggleMainUI("network")
+        end
         return
     end
     local parent = _G.LFGParentFrame
@@ -3725,12 +3958,19 @@ FP:RegisterUIListener("ForeverPortMainUI", function(kind, payload)
         if FP.hostBeacon and FP.hostBeacon:IsShown() then
             FP.hostBeacon:Hide()
         end
+    elseif kind == "COMBAT_STARTED" then
+        FP:SyncSecureActionOverlays()
     elseif kind == "COMBAT_ENDED" then
-        if FP.arrivalToast and FP.arrivalToast.targetBtn and FP.arrivalToast.targetBtn._pendingHost then
-            UpdateSecureTargetButton(FP.arrivalToast.targetBtn, FP.arrivalToast.targetBtn._pendingHost)
+        FP:SyncSecureActionOverlays()
+        if FP.secureToastTargetBtn and (FP.secureToastTargetBtn._pendingHost or FP._pendingToastTargetHost) then
+            UpdateSecureTargetButton(FP.secureToastTargetBtn, FP.secureToastTargetBtn._pendingHost or FP._pendingToastTargetHost)
         end
         FP:RefreshGroupFinderTab()
         FP:RefreshHostBeaconPill()
+    elseif kind == "SCROLL_UPDATED" then
+        FP:RefreshMainUI()
+        FP:RefreshLFGEmbedPanel()
+        FP:SyncSecureActionOverlays()
     else
         FP:RefreshMainUI()
         FP:RefreshLFGEmbedPanel()

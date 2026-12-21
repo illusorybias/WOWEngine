@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.69.0.01 (2026-12-20 — Hotfix: Mirrored ForeverPort v1.1.0.01 Combat-Safe Window Close & UIParent Secure Overlays — ERR-100)
+
+- **Fixed `ERR-100` — Mirrored `ForeverPort v1.1.0.01` Byte-Identically (`Modules/WOWEngine_ForeverPort/ForeverPortCore.lua`, `ForeverPortUI.lua` — 7-Repo SHA-256 Parity = `MATCH=True`):**
+  - Replaced child `SecureActionButtonTemplate` buttons on `ForeverPortMainFrame`, `ForeverPortLFGEmbedPanel`, and `ForeverPortArrivalToast` with plain insecure slot buttons (`castScrollSlotBtn`, `castSlotBtn`, `targetSlotBtn`) and moved `ForeverPortCastScrollBtn`, `ForeverPortLFGCastScrollBtn`, and `ForeverPortToastTargetBtn` onto **`UIParent`** lazily out of combat with scale-aware `UIParent` anchoring (`AnchorOverlayToSlot`) and native `RegisterStateDriver(btn, "visibility", "[combat] hide; show")`.
+  - Eliminated implicit parent protection across every ForeverPort window and Blizzard's `LFGParentFrame` so closing via `X`, `Escape` (`UISpecialFrames`, now including `ForeverPortArrivalToast`), `/fp`, LFG side tab, or dragging works cleanly in combat with zero `ADDON_ACTION_BLOCKED` errors.
+
 ## 1.69.0 (2026-12-20 — Full Feature Release: Mirrored ForeverBarker v1.5.0 Any-Zone Barking, Auto-City Turn-On, Auto-Pause/Resume & Status Pill — FU-115, ERR-099)
 
 - **Mirrored `ForeverBarker v1.5.0` Byte-Identically (`Modules/WOWEngine_ForeverBarker/ForeverBarkerData.lua`, `ForeverBarkerCore.lua`, `ForeverBarkerUI.lua` — `30/30` 7-Repo SHA-256 Parity = `MATCH=True`, `FU-115`, `ERR-099`):**

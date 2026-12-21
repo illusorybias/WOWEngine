@@ -2,7 +2,7 @@
 ## Title: |cff00aeffWOWEngine|r — |cfff5a623ForeverBarker Crafter Market|r
 ## Notes: Embedded ForeverBarker Crafter & Profession Services Market, live recipe books, stacked Group Finder tab, Barker Beacon Pill & Top-100 Crafter Leaderboards for WOWEngine (WoW: Forever 16001). Auto-yields cleanly if standalone ForeverBarker is installed.
 ## Author: IllusoryBias
-## Version: 1.69.0
+## Version: 1.69.0.01
 ## Dependencies: WOWEngine
 ## OptionalDeps: ForeverBarker, ForeverPort, TomTom
 ## Group: WOWEngine

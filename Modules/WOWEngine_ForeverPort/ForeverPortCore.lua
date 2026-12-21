@@ -35,7 +35,7 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.1.0"
+FP.VERSION = "1.1.0.01"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
@@ -3858,6 +3858,7 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         if FP:GetSettings().onCallOptIn == true then
             FP:BuildSelfOnCallRecord()
         end
+        FP:NotifyUI("COMBAT_STARTED")
     elseif event == "PLAYER_REGEN_ENABLED" then
         if FP.bagCheckPending then
             FP.bagCheckPending = false
