@@ -2948,6 +2948,9 @@ function WT:RefreshWavePhaseMatrix()
 end
 
 function WT:ShowUI(initialTab)
+    if NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("wave")
+    end
     local fw = GetStandaloneForeverWaves()
     if fw and fw.WavePlannerUI and type(fw.WavePlannerUI.ShowUI) == "function" and (initialTab == nil or initialTab == "groups") then
         if WT.activeGroupFilter then fw.WavePlannerUI.activeGroupFilter = WT.activeGroupFilter end
@@ -3027,11 +3030,13 @@ function WT:ShowUI(initialTab)
         f.ganttTopBtn = ganttTopBtn
 
         local matricesTopBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        matricesTopBtn:SetSize(96, 22)
+        matricesTopBtn:SetSize(108, 22)
         matricesTopBtn:SetPoint("LEFT", ganttTopBtn, "RIGHT", 6, 0)
-        matricesTopBtn:SetText("Matrices Hub")
-        matricesTopBtn:SetScript("OnClick", function()
-            if NS.ToggleMatricesHub then
+        matricesTopBtn:SetText("Spreadsheets v")
+        matricesTopBtn:SetScript("OnClick", function(self)
+            if NS and type(NS.ToggleMatrixSwitcherMenu) == "function" then
+                NS:ToggleMatrixSwitcherMenu(self, "wave_planner")
+            elseif NS.ToggleMatricesHub then
                 NS:ToggleMatricesHub()
             elseif NS.VendorRecipeAlert and NS.VendorRecipeAlert.ToggleRecipeMatrix then
                 NS.VendorRecipeAlert:ToggleRecipeMatrix()
@@ -3318,11 +3323,20 @@ function WT:ShowUI(initialTab)
         doneBtn:SetText("Close")
         doneBtn:SetScript("OnClick", function() f:Hide() end)
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "wave_planner", {
+                closeBtn = closeBtn, titleFS = title, subFS = subtitle, existingHubBtns = { matricesTopBtn },
+            })
+        end
+
         WT.frame = f
     end
 
     WT:RefreshUI()
     WT:SetWaveTrackerTab(initialTab or WT.activeTab or "groups")
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(WT.frame)
+    end
     WT.frame:Show()
     WT.frame:Raise()
 end

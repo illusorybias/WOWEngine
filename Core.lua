@@ -6,8 +6,8 @@ _G.WOWEngineNS = NS
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.70.0.03"
-NS.PACKAGER_VERSION = "1.70.0.03"
+NS.FALLBACK_VERSION = "1.70.1"
+NS.PACKAGER_VERSION = "1.70.1"
 NS.VERSION = NS.FALLBACK_VERSION
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
@@ -344,6 +344,20 @@ function NS:EnsureDB(forceFull)
     if WOWEngineDB.showLoginVersionMsg == nil then WOWEngineDB.showLoginVersionMsg = true end
     if WOWEngineDB.uiTheme ~= "default" and WOWEngineDB.uiTheme ~= "wow" then
         WOWEngineDB.uiTheme = "default"
+    end
+    if WOWEngineDB.matricesHubCategory ~= "all"
+        and WOWEngineDB.matricesHubCategory ~= "professions"
+        and WOWEngineDB.matricesHubCategory ~= "economy"
+        and WOWEngineDB.matricesHubCategory ~= "progression" then
+        WOWEngineDB.matricesHubCategory = "all"
+    end
+    if WOWEngineDB.sharedMatrixAnchor ~= nil then
+        local anc = WOWEngineDB.sharedMatrixAnchor
+        if type(anc) ~= "table" or type(anc.x) ~= "number" or type(anc.y) ~= "number" then
+            WOWEngineDB.sharedMatrixAnchor = nil
+        elseif type(anc.point) ~= "string" or anc.point == "" then
+            anc.point = "CENTER"
+        end
     end
     if type(WOWEngineDB.mapPins) ~= "table" then
         WOWEngineDB.mapPins = {}
@@ -1527,3 +1541,85 @@ local function InitDeathPopupYieldGuard()
     end
 end
 InitDeathPopupYieldGuard()
+
+-- ============================================================================
+-- FU-117: Shared Screen Anchor Across Spreadsheets & Graphic Matrices (v1.70.1)
+-- ============================================================================
+function NS:SyncSharedMatrixPosition(frame)
+    if type(frame) ~= "table" then return nil end
+    if type(frame.IsForbidden) == "function" then
+        local okF, forb = pcall(frame.IsForbidden, frame)
+        if okF and forb then return nil end
+    end
+    NS:EnsureDB()
+    local uiW = (UIParent and type(UIParent.GetWidth) == "function" and tonumber(UIParent:GetWidth())) or 0
+    local uiH = (UIParent and type(UIParent.GetHeight) == "function" and tonumber(UIParent:GetHeight())) or 0
+    local cx, cy = nil, nil
+    if type(frame.GetCenter) == "function" then
+        local okC, x, y = pcall(frame.GetCenter, frame)
+        if okC and type(x) == "number" and type(y) == "number" then
+            cx, cy = x, y
+        end
+    end
+    if cx and cy and uiW > 0 and uiH > 0 then
+        local ux, uy = uiW * 0.5, uiH * 0.5
+        if UIParent and type(UIParent.GetCenter) == "function" then
+            local okU, pux, puy = pcall(UIParent.GetCenter, UIParent)
+            if okU and type(pux) == "number" and type(puy) == "number" then
+                ux, uy = pux, puy
+            end
+        end
+        WOWEngineDB.sharedMatrixAnchor = {
+            point = "CENTER",
+            x = math.floor((cx - ux) + 0.5),
+            y = math.floor((cy - uy) + 0.5),
+        }
+        return WOWEngineDB.sharedMatrixAnchor
+    end
+    if type(frame.GetPoint) == "function" then
+        local okP, pt, _, _, ox, oy = pcall(frame.GetPoint, frame, 1)
+        if okP and type(pt) == "string" and pt ~= "" and type(ox) == "number" and type(oy) == "number" then
+            WOWEngineDB.sharedMatrixAnchor = {
+                point = pt,
+                x = math.floor(ox + 0.5),
+                y = math.floor(oy + 0.5),
+            }
+            return WOWEngineDB.sharedMatrixAnchor
+        end
+    end
+    return WOWEngineDB and WOWEngineDB.sharedMatrixAnchor or nil
+end
+
+function NS:ApplySharedMatrixPosition(frame)
+    if type(frame) ~= "table" or type(frame.SetPoint) ~= "function" then return false end
+    if type(frame.IsForbidden) == "function" then
+        local okF, forb = pcall(frame.IsForbidden, frame)
+        if okF and forb then return false end
+    end
+    NS:EnsureDB()
+    local anc = type(WOWEngineDB) == "table" and WOWEngineDB.sharedMatrixAnchor or nil
+    if type(anc) ~= "table" or type(anc.x) ~= "number" or type(anc.y) ~= "number" then
+        return false
+    end
+    local pt = (type(anc.point) == "string" and anc.point ~= "") and anc.point or "CENTER"
+    local ox, oy = anc.x, anc.y
+    if pt == "CENTER" and UIParent and type(UIParent.GetWidth) == "function" and type(frame.GetWidth) == "function" then
+        local uiW = tonumber(UIParent:GetWidth()) or 0
+        local uiH = tonumber(UIParent:GetHeight()) or 0
+        local fw = tonumber(frame:GetWidth()) or 0
+        local fh = tonumber(frame:GetHeight()) or 0
+        if uiW > fw and fw > 0 then
+            local maxX = math.max(0, (uiW - fw) * 0.5 - 6)
+            ox = math.max(-maxX, math.min(maxX, ox))
+        end
+        if uiH > fh and fh > 0 then
+            local maxY = math.max(0, (uiH - fh) * 0.5 - 6)
+            oy = math.max(-maxY, math.min(maxY, oy))
+        end
+    end
+    if type(frame.ClearAllPoints) == "function" then
+        pcall(frame.ClearAllPoints, frame)
+    end
+    pcall(frame.SetPoint, frame, pt, UIParent, pt, ox, oy)
+    return true
+end

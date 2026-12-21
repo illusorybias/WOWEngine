@@ -6319,9 +6319,18 @@ function VRA:OpenRecipeMatrix()
             end
         end)
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "vendor_recipes", {
+                closeBtn = closeBtn, titleFS = title, subFS = subtitle,
+            })
+        end
+
         VRA.matrixFrame = f
     end
 
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(VRA.matrixFrame)
+    end
     VRA.matrixFrame:Show()
     VRA.matrixFrame:Raise()
     VRA:RefreshRecipeMatrix()

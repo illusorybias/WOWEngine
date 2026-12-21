@@ -3361,11 +3361,15 @@ function PT:OpenPerformanceMatrix(timeframeOpt)
         f.hudToggleBtn = hudToggleBtn
 
         local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hubBtn:SetSize(108, 24)
+        hubBtn:SetSize(112, 24)
         hubBtn:SetPoint("LEFT", hudToggleBtn, "RIGHT", 6, 0)
-        FitBtnText(hubBtn, "Matrices Hub")
-        hubBtn:SetScript("OnClick", function()
-            if NS and type(NS.OpenMatricesHub) == "function" then NS:OpenMatricesHub() end
+        FitBtnText(hubBtn, "Spreadsheets v")
+        hubBtn:SetScript("OnClick", function(self)
+            if NS and type(NS.ToggleMatrixSwitcherMenu) == "function" then
+                NS:ToggleMatrixSwitcherMenu(self, "perf_matrix")
+            elseif NS and type(NS.OpenMatricesHub) == "function" then
+                NS:OpenMatricesHub()
+            end
         end)
 
         local footTxt = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -3381,9 +3385,18 @@ function PT:OpenPerformanceMatrix(timeframeOpt)
         FitBtnText(closeFoot, "Close")
         closeFoot:SetScript("OnClick", function() f:Hide() end)
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "perf_matrix", {
+                closeBtn = closeBtn, rightAnchor = matThemeBtn or closeBtn, titleFS = title, subFS = sub, existingHubBtns = { hubBtn },
+            })
+        end
+
         PT.matrixFrame = f
     end
 
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(PT.matrixFrame)
+    end
     PT:RefreshPerformanceMatrix()
     PT.matrixFrame:Show()
     PT.matrixFrame:Raise()

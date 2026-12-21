@@ -2197,11 +2197,15 @@ function BR:OpenBagPriorityMatrix()
         chatBtn:SetScript("OnClick", function() BR:PrintBagStatus() end)
 
         local hubBtn = CreateFrame("Button", nil, footerBar, "UIPanelButtonTemplate")
-        hubBtn:SetSize(102, 24)
+        hubBtn:SetSize(110, 24)
         hubBtn:SetPoint("LEFT", chatBtn, "RIGHT", 6, 0)
-        FitBagBtnText(hubBtn, "Matrices Hub")
-        hubBtn:SetScript("OnClick", function()
-            if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
+        FitBagBtnText(hubBtn, "Spreadsheets v")
+        hubBtn:SetScript("OnClick", function(self)
+            if NS and type(NS.ToggleMatrixSwitcherMenu) == "function" then
+                NS:ToggleMatrixSwitcherMenu(self, "bag_priority")
+            elseif NS and NS.OpenMatricesHub then
+                NS:OpenMatricesHub()
+            end
         end)
 
         local closeFoot = CreateFrame("Button", nil, footerBar, "UIPanelButtonTemplate")
@@ -2274,9 +2278,18 @@ function BR:OpenBagPriorityMatrix()
             })
         end
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "bag_priority", {
+                closeBtn = closeBtn, titleFS = title, subFS = subtitle, existingHubBtns = { hubBtn },
+            })
+        end
+
         BR.matrixFrame = f
     end
 
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(BR.matrixFrame)
+    end
     -- Show frame BEFORE Refresh so FontString width measurements in FitMiniBarText run on a visible layout (ERR-032)
     BR.matrixFrame:Show()
     BR.matrixFrame:Raise()

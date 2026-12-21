@@ -190,6 +190,15 @@ function NS:CloseOtherMatrices(keepId)
         local wf = (NS.WaveTracker and NS.WaveTracker.frame) or _G.WOWEngineWaveTrackerFrame
         safeHide(wf)
     end
+    if keep ~= "dungeonbis" and keep ~= "dungeon_bis" then
+        safeHide(NS.DungeonBisTracker and NS.DungeonBisTracker.frame)
+        safeHide(_G.WOWEngineDungeonBisFrame)
+    end
+    if keep ~= "gantt" and keep ~= "wavegantt" and keep ~= "wave_gantt" then
+        safeHide(NS.WaveGantt and NS.WaveGantt.frame)
+        safeHide(_G.WOWEngineWaveGanttFrame)
+    end
+    safeHide(_G.WOWEngineMatrixSwitcherMenu)
     if NS and NS.VendorRecipeAlert and NS.VendorRecipeAlert.locDropdownMenu then
         safeHide(NS.VendorRecipeAlert.locDropdownMenu)
     end
@@ -198,6 +207,7 @@ function NS:CloseOtherMatrices(keepId)
         pcall(GameTooltip.Hide, GameTooltip)
     end
 end
+NS.CloseOtherWOWEnginePanels = NS.CloseOtherMatrices
 
 -- ============================================================
 -- COMPLETE FACTION-SEPARATED QUEST, TRAINER & DROP RECIPE DATA
@@ -2292,11 +2302,15 @@ function PM:OpenTrainerQuestMatrix(initialProf)
         end)
 
         local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hubBtn:SetSize(102, 24)
+        hubBtn:SetSize(110, 24)
         hubBtn:SetPoint("LEFT", repBtn, "RIGHT", 6, 0)
-        FitBtnText(hubBtn, "Matrices Hub", 4)
-        hubBtn:SetScript("OnClick", function()
-            if NS.OpenMatricesHub then NS:OpenMatricesHub() end
+        FitBtnText(hubBtn, "Spreadsheets v", 4)
+        hubBtn:SetScript("OnClick", function(self)
+            if NS and type(NS.ToggleMatrixSwitcherMenu) == "function" then
+                NS:ToggleMatrixSwitcherMenu(self, "trainer_quest")
+            elseif NS.OpenMatricesHub then
+                NS:OpenMatricesHub()
+            end
         end)
 
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -2312,9 +2326,18 @@ function PM:OpenTrainerQuestMatrix(initialProf)
         if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
         f.footTxt = footTxt
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "trainer_quest", {
+                closeBtn = closeBtn, titleFS = title, subFS = sub, existingHubBtns = { hubBtn },
+            })
+        end
+
         PM.tqFrame = f
     end
 
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(PM.tqFrame)
+    end
     PM:RefreshTrainerQuestMatrix()
     PM.tqFrame:Show()
     PM.tqFrame:Raise()
@@ -3141,9 +3164,18 @@ function PM:OpenMasterMatrix(initialProfOpt)
             end
         end)
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "master_prof", {
+                closeBtn = closeBtn, titleFS = title, subFS = sub,
+            })
+        end
+
         PM.masterFrame = f
     end
 
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(PM.masterFrame)
+    end
     PM.masterFrame:Show()
     PM.masterFrame:Raise()
     PM:RefreshMasterMatrix()
@@ -4897,11 +4929,15 @@ function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
         end)
 
         local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hubBtn:SetSize(98, 24)
+        hubBtn:SetSize(110, 24)
         hubBtn:SetPoint("LEFT", tqBtn, "RIGHT", 6, 0)
-        FitBtnText(hubBtn, "Matrices Hub", 4)
-        hubBtn:SetScript("OnClick", function()
-            if NS.OpenMatricesHub then NS:OpenMatricesHub() end
+        FitBtnText(hubBtn, "Spreadsheets v", 4)
+        hubBtn:SetScript("OnClick", function(self)
+            if NS and type(NS.ToggleMatrixSwitcherMenu) == "function" then
+                NS:ToggleMatrixSwitcherMenu(self, "rep_recipes")
+            elseif NS.OpenMatricesHub then
+                NS:OpenMatricesHub()
+            end
         end)
 
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -4917,9 +4953,18 @@ function PM:OpenReputationMatrix(initialProfOpt, initialFactionOpt)
         if footTxt.SetWordWrap then footTxt:SetWordWrap(false) end
         f.footTxt = footTxt
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "rep_recipes", {
+                closeBtn = closeBtn, titleFS = title, subFS = sub, existingHubBtns = { hubBtn },
+            })
+        end
+
         PM.repFrame = f
     end
 
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(PM.repFrame)
+    end
     PM:RefreshReputationMatrix()
     PM.repFrame:Show()
     PM.repFrame:Raise()
@@ -5598,9 +5643,18 @@ function PM:OpenBookMatrix(initialProfOpt)
             end
         end)
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "book_recipes", {
+                closeBtn = closeBtn, titleFS = title, subFS = sub,
+            })
+        end
+
         PM.bookFrame = f
     end
 
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(PM.bookFrame)
+    end
     PM.bookFrame:Show()
     PM.bookFrame:Raise()
     PM:RefreshBookMatrix()
@@ -6225,9 +6279,18 @@ function PM:OpenWorldDropMatrix(initialProfOpt)
             end
         end)
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "world_drops", {
+                closeBtn = closeBtn, titleFS = title, subFS = sub,
+            })
+        end
+
         PM.worldDropFrame = f
     end
 
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(PM.worldDropFrame)
+    end
     PM.worldDropFrame:Show()
     PM.worldDropFrame:Raise()
     PM:RefreshWorldDropMatrix()
@@ -8156,11 +8219,15 @@ function PM:OpenBoEResaleMatrix()
         f.rows = {}
 
         local hubBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hubBtn:SetSize(108, 22)
+        hubBtn:SetSize(112, 22)
         hubBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 10)
-        FitBtnText(hubBtn, "Matrices Hub", 6)
-        hubBtn:SetScript("OnClick", function()
-            if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
+        FitBtnText(hubBtn, "Spreadsheets v", 6)
+        hubBtn:SetScript("OnClick", function(self)
+            if NS and type(NS.ToggleMatrixSwitcherMenu) == "function" then
+                NS:ToggleMatrixSwitcherMenu(self, "boe_resale")
+            elseif NS and NS.OpenMatricesHub then
+                NS:OpenMatricesHub()
+            end
         end)
 
         local matsJumpBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -8214,6 +8281,12 @@ function PM:OpenBoEResaleMatrix()
             })
         end
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "boe_resale", {
+                closeBtn = closeBtn, titleFS = title, subFS = subtitle, existingHubBtns = { hubBtn },
+            })
+        end
+
         PM.boeResaleFrame = f
     end
 
@@ -8222,6 +8295,9 @@ function PM:OpenBoEResaleMatrix()
     end
     if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
         pcall(C.CaptureActiveAHHubSnapshot, nil, PM:GetAllTrackedEconomyItems())
+    end
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(PM.boeResaleFrame)
     end
     PM.boeResaleFrame:Show()
     PM.boeResaleFrame:Raise()
@@ -9090,11 +9166,15 @@ function PM:OpenMatsProfitMatrix(profFilterOpt)
         f.rows = {}
 
         local hubFootBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hubFootBtn:SetSize(108, 22)
+        hubFootBtn:SetSize(112, 22)
         hubFootBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 10)
-        FitBtnText(hubFootBtn, "Matrices Hub", 6)
-        hubFootBtn:SetScript("OnClick", function()
-            if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
+        FitBtnText(hubFootBtn, "Spreadsheets v", 6)
+        hubFootBtn:SetScript("OnClick", function(self)
+            if NS and type(NS.ToggleMatrixSwitcherMenu) == "function" then
+                NS:ToggleMatrixSwitcherMenu(self, "mats_profit")
+            elseif NS and NS.OpenMatricesHub then
+                NS:OpenMatricesHub()
+            end
         end)
 
         local resaleBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -9142,6 +9222,12 @@ function PM:OpenMatsProfitMatrix(profFilterOpt)
             })
         end
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "mats_profit", {
+                closeBtn = closeBtn, titleFS = title, subFS = subtitle, existingHubBtns = { hubFootBtn },
+            })
+        end
+
         PM.matsProfitFrame = f
     end
 
@@ -9150,6 +9236,9 @@ function PM:OpenMatsProfitMatrix(profFilterOpt)
     end
     if C and type(C.CaptureActiveAHHubSnapshot) == "function" then
         pcall(C.CaptureActiveAHHubSnapshot, nil, PM:GetAllTrackedEconomyItems())
+    end
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(PM.matsProfitFrame)
     end
     PM.matsProfitFrame:Show()
     PM.matsProfitFrame:Raise()
@@ -9540,7 +9629,7 @@ function PM:OpenCampMatrix(initialOpt)
         title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
         title:SetJustifyH("LEFT")
         if title.SetWordWrap then title:SetWordWrap(false) end
-        StyleThickOutlineTitle(title, "|cff00aeffWOWEngine|r |cfff5a623-- Camp Features & Blueprints Matrix (41 Forever 1.60.1)|r")
+        StyleThickOutlineTitle(title, string.format("|cff00aeffWOWEngine|r |cfff5a623-- Camp Features & Blueprints Matrix (%d Forever 1.60.1)|r", #(PM.CAMP_RECIPES or {})))
 
         local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
@@ -9775,9 +9864,18 @@ function PM:OpenCampMatrix(initialOpt)
             end
         end)
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "camp_features", {
+                closeBtn = closeBtn, titleFS = title, subFS = sub,
+            })
+        end
+
         PM.campFrame = f
     end
 
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(PM.campFrame)
+    end
     PM.campFrame:Show()
     PM.campFrame:Raise()
     PM:RefreshCampMatrix()

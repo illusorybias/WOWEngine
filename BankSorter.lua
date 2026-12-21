@@ -1103,11 +1103,15 @@ function BS:ShowGoldLedgerWindow(viewOpt)
         chatBtn:SetScript("OnClick", function() BS:PrintGoldLedger() end)
 
         local hubBtnFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        hubBtnFoot:SetSize(96, 24)
+        hubBtnFoot:SetSize(108, 24)
         hubBtnFoot:SetPoint("LEFT", chatBtn, "RIGHT", 6, 0)
-        FitLedgerBtnText(hubBtnFoot, "Matrices Hub")
-        hubBtnFoot:SetScript("OnClick", function()
-            if NS and NS.OpenMatricesHub then NS:OpenMatricesHub() end
+        FitLedgerBtnText(hubBtnFoot, "Spreadsheets v")
+        hubBtnFoot:SetScript("OnClick", function(self)
+            if NS and type(NS.ToggleMatrixSwitcherMenu) == "function" then
+                NS:ToggleMatrixSwitcherMenu(self, "wealth_ledger")
+            elseif NS and NS.OpenMatricesHub then
+                NS:OpenMatricesHub()
+            end
         end)
 
         local boeResaleBtn = CreateFrame("Button", "WOWEngineLedgerBoEResaleBtn", f, "UIPanelButtonTemplate")
@@ -1189,9 +1193,18 @@ function BS:ShowGoldLedgerWindow(viewOpt)
             })
         end
 
+        if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+            NS:AttachMatrixSwitcherButton(f, "wealth_ledger", {
+                closeBtn = closeBtn, titleFS = title, subFS = subtitle, existingHubBtns = { hubBtnFoot },
+            })
+        end
+
         BS.ledgerFrame = f
     end
 
+    if NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(BS.ledgerFrame)
+    end
     BS:RefreshGoldLedgerWindow()
     BS.ledgerFrame:Show()
     BS.ledgerFrame:Raise()

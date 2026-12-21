@@ -1046,7 +1046,7 @@ function DBT:EvaluateInstanceState(allowAutoPop)
         local enabled = (type(WOWEngineDB) ~= "table" or WOWEngineDB.dungeonBisPopupEnabled ~= false)
         local yieldDeath = (NS and type(NS.ShouldYieldToDeathOrResPopup) == "function" and NS:ShouldYieldToDeathOrResPopup()) and true or false
         if enabled and hasUncollected and (not run.dismissedByUser) and (not yieldDeath) then
-            self:Show(dKey)
+            self:Show(dKey, true)
             return true
         end
     end
@@ -1126,6 +1126,9 @@ function DBT:EnsureFrame()
     f:SetScript("OnDragStop", function(selfF)
         selfF:StopMovingOrSizing()
         SaveFramePos(selfF)
+        if NS and type(NS.SyncSharedMatrixPosition) == "function" then
+            NS:SyncSharedMatrixPosition(selfF)
+        end
     end)
     if UISpecialFrames then
         tbl_insert(UISpecialFrames, "WOWEngineDungeonBisFrame")
@@ -1340,6 +1343,12 @@ function DBT:EnsureFrame()
             onThemeChanged = function()
                 if f:IsShown() then DBT:Refresh() end
             end,
+        })
+    end
+
+    if NS and type(NS.AttachMatrixSwitcherButton) == "function" then
+        NS:AttachMatrixSwitcherButton(f, "dungeon_bis", {
+            closeBtn = closeBtn, rightAnchor = minBtn, titleFS = titleFS, width = 104, height = 20, gap = 4, skipAutoPosOnShow = true,
         })
     end
 
@@ -1658,16 +1667,27 @@ function DBT:Refresh()
     f:SetSize(FRAME_W, desiredH)
 end
 
-function DBT:Show(dungeonKeyOpt)
+function DBT:Show(dungeonKeyOpt, isAutoPop)
+    if not isAutoPop and NS and type(NS.CloseOtherMatrices) == "function" then
+        NS:CloseOtherMatrices("dungeonbis")
+    end
     local f = self:EnsureFrame()
     if dungeonKeyOpt then
         self.selectedDungeonKey = dungeonKeyOpt
     elseif not self.selectedDungeonKey and self.currentDungeonKey then
         self.selectedDungeonKey = self.currentDungeonKey
     end
+    if not isAutoPop and NS and type(NS.ApplySharedMatrixPosition) == "function" then
+        NS:ApplySharedMatrixPosition(f)
+    end
     f:Show()
     if f.Raise then f:Raise() end
     self:Refresh()
+end
+
+function DBT:Open(dungeonKeyOpt)
+    self.minimized = false
+    self:Show(dungeonKeyOpt or self.currentDungeonKey or self.selectedDungeonKey, false)
 end
 
 function DBT:DismissAndHide()

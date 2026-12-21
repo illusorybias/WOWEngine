@@ -214,7 +214,7 @@ function SP:Init()
     end)
     bSetup:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -12)
 
-    local bMatrices = CreateActionButton(panel, 96, 24, "Matrices Hub", function()
+    local bMatrices = CreateActionButton(panel, 98, 24, "Spreadsheets", function()
         if NS.ToggleMatricesHub then NS:ToggleMatricesHub()
         elseif NS.OpenMatricesHub then NS:OpenMatricesHub() end
     end)
@@ -626,7 +626,7 @@ function SP:Init()
         "Active live holidays (e.g., Feast of Winter Veil Dec 15-Jan 2, Lunar Festival Jan 18-Feb 20) AUTOMATICALLY show alerts & map pins in-season! Check this to also show out-of-season holiday recipes year-round.")
     cbEventRecipes:SetPoint("TOPLEFT", cbLimitedVendors, "BOTTOMLEFT", 0, -4)
 
-    local bRecMatrices = CreateActionButton(pRec, 126, 24, "Matrices Hub", function()
+    local bRecMatrices = CreateActionButton(pRec, 164, 24, "Spreadsheets & Matrices", function()
         if NS.ToggleMatricesHub then NS:ToggleMatricesHub()
         elseif NS.OpenMatricesHub then NS:OpenMatricesHub() end
     end)
