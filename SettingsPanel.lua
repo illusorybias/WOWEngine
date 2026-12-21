@@ -794,16 +794,41 @@ function SP:Init()
         "Non-blocking HIGH-strata reminder when you have unspent Talent or Legacy points (auto-yields on death/res popups).")
     cbPointNag:SetPoint("TOPLEFT", sTal, "BOTTOMLEFT", 0, -12)
 
-    local bOpenTalent = CreateActionButton(pTal, 142, 24, "Talent Advisor", function()
+    local cbDunBisAuto = CreateOptCheckbox(pTal, "Auto-Show Dungeon BiS Boss & Attempts Popup on Dungeon Entry",
+        function()
+            return type(WOWEngineDB) ~= "table" or WOWEngineDB.dungeonBisPopupEnabled ~= false
+        end,
+        function(v)
+            NS:EnsureDB()
+            WOWEngineDB.dungeonBisPopupEnabled = v and true or false
+            if NS.DungeonBisTracker and type(NS.DungeonBisTracker.Refresh) == "function" then
+                pcall(NS.DungeonBisTracker.Refresh, NS.DungeonBisTracker)
+            end
+        end,
+        "Automatically opens the compact Dungeon BiS Boss & Attempts popup when entering a party/raid instance with uncollected PvE BiS drops.")
+    cbDunBisAuto:SetPoint("TOPLEFT", cbPointNag, "BOTTOMLEFT", 0, -6)
+
+    local cbDunBisCmp = CreateOptCheckbox(pTal, "Compare Equipped Gear on Dungeon BiS Hover",
+        function()
+            return type(WOWEngineDB) ~= "table" or WOWEngineDB.dungeonBisCompareTooltip ~= false
+        end,
+        function(v)
+            NS:EnsureDB()
+            WOWEngineDB.dungeonBisCompareTooltip = v and true or false
+        end,
+        "Automatically shows side-by-side equipped gear comparison tooltips when hovering items in the Dungeon BiS popup.")
+    cbDunBisCmp:SetPoint("TOPLEFT", cbDunBisAuto, "BOTTOMLEFT", 0, -6)
+
+    local bOpenTalent = CreateActionButton(pTal, 130, 24, "Talent Advisor", function()
         if NS.TalentAdvisor and NS.TalentAdvisor.ToggleUI then
             NS.TalentAdvisor:ToggleUI()
         elseif NS.TalentAdvisor and NS.TalentAdvisor.ShowUI then
             NS.TalentAdvisor:ShowUI()
         end
     end)
-    bOpenTalent:SetPoint("TOPLEFT", cbPointNag, "BOTTOMLEFT", 0, -14)
+    bOpenTalent:SetPoint("TOPLEFT", cbDunBisCmp, "BOTTOMLEFT", 0, -14)
 
-    local bOpenCaps = CreateActionButton(pTal, 142, 24, "Stat Caps & BiS", function()
+    local bOpenCaps = CreateActionButton(pTal, 130, 24, "Stat Caps & BiS", function()
         if NS.StatCapsUI and NS.StatCapsUI.Toggle then
             NS.StatCapsUI:Toggle()
         elseif NS.StatCapsUI and NS.StatCapsUI.Show then
@@ -812,7 +837,7 @@ function SP:Init()
     end)
     bOpenCaps:SetPoint("LEFT", bOpenTalent, "RIGHT", 8, 0)
 
-    local bOpenGuides = CreateActionButton(pTal, 142, 24, "Leveling Guides", function()
+    local bOpenGuides = CreateActionButton(pTal, 130, 24, "Leveling Guides", function()
         if NS.GuideReferenceUI and NS.GuideReferenceUI.Toggle then
             NS.GuideReferenceUI:Toggle()
         elseif NS.GuideReferenceUI and NS.GuideReferenceUI.Show then
@@ -821,8 +846,17 @@ function SP:Init()
     end)
     bOpenGuides:SetPoint("LEFT", bOpenCaps, "RIGHT", 8, 0)
 
+    local bOpenDunBis = CreateActionButton(pTal, 120, 24, "Dungeon BiS", function()
+        if NS.DungeonBisTracker and NS.DungeonBisTracker.Toggle then
+            NS.DungeonBisTracker:Toggle()
+        end
+    end)
+    bOpenDunBis:SetPoint("LEFT", bOpenGuides, "RIGHT", 8, 0)
+
     pTal:SetScript("OnShow", function()
         cbPointNag:Refresh()
+        cbDunBisAuto:Refresh()
+        cbDunBisCmp:Refresh()
     end)
     RegisterSubcategoryPanel("talents", "Talents, Stat Caps & Guides", pTal)
 

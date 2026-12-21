@@ -21,7 +21,7 @@ local tbl_insert, tbl_sort, tbl_concat = table.insert, table.sort, table.concat
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverBarker") .. "\\Media\\ForeverBarker-Icon"
 local STAR_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:11:11|t"
 local ROW_COUNT = 9
-local BOOK_ROWS = 11
+local BOOK_ROWS = 10
 local LFG_ROWS = 5
 
 local CLASS_COLORS = {
@@ -494,14 +494,21 @@ function FB:EnterBookDrilldown(profKey, smartFilter)
     self:RefreshBookDrawer()
 end
 
+local function TruncateSingleLine(txt, maxChars)
+    local s = tostring(txt or "")
+    if #s <= maxChars then return s end
+    return string.sub(s, 1, math_max(1, maxChars - 3)) .. "..."
+end
+
 function FB:EnsureBookDrawer()
     if self.bookDrawer then return self.bookDrawer end
     local f = CreateThemedFrame("Frame", "ForeverBarkerBookDrawer", UIParent)
     f:SetSize(560, 500)
-    f:SetPoint("CENTER", UIParent, "CENTER", 200, 10)
+    f:SetPoint("CENTER", UIParent, "CENTER", 40, 10)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
+    if f.SetClampRectInsets then pcall(f.SetClampRectInsets, f, 0, 0, 0, 0) end
     f:EnableMouse(true)
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
@@ -759,13 +766,14 @@ function FB:EnsureBookDrawer()
     bActHdr:SetPoint("TOPLEFT", 492, -114)
     bActHdr:SetText("|cfff5a623Action|r")
 
-    -- 11 Pooled Rows (y = -134..-462, clean clearance above pager at BOTTOMRIGHT y=10)
+    -- 10 Pooled Rows (y = -134..-452, 18px crisp clearance above pager at BOTTOMRIGHT y=10; ERR-102)
     f.rows = {}
     for i = 1, BOOK_ROWS do
         local r = CreateFrame("Frame", nil, dr)
-        r:SetSize(532, 28)
-        r:SetPoint("TOPLEFT", 14, -134 - (i - 1) * 30)
+        r:SetSize(532, 30)
+        r:SetPoint("TOPLEFT", 14, -134 - (i - 1) * 32)
         r:EnableMouse(true)
+        if r.SetClipsChildren then pcall(r.SetClipsChildren, r, true) end
         local bg = r:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(r)
         bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.05 or 0.02)
@@ -777,17 +785,15 @@ function FB:EnsureBookDrawer()
 
         r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r.name:SetPoint("TOPLEFT", 30, -2)
-        r.name:SetWidth(216)
+        r.name:SetSize(216, 14)
         r.name:SetJustifyH("LEFT")
-        if r.name.SetWordWrap then r.name:SetWordWrap(false) end
-        if r.name.SetMaxLines then r.name:SetMaxLines(1) end
+        LockSingleLine(r.name)
 
         r.mats = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        r.mats:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
-        r.mats:SetWidth(216)
+        r.mats:SetPoint("BOTTOMLEFT", 30, 2)
+        r.mats:SetSize(216, 12)
         r.mats:SetJustifyH("LEFT")
-        if r.mats.SetWordWrap then r.mats:SetWordWrap(false) end
-        if r.mats.SetMaxLines then r.mats:SetMaxLines(1) end
+        LockSingleLine(r.mats)
 
         r.profSlot = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r.profSlot:SetPoint("LEFT", 250, 0)
@@ -1235,8 +1241,8 @@ function FB:RefreshBookDrawer()
             row._fit = fit
             row._isOwnBook = isOwnBook
             row.icon:SetTexture(self:ResolveRecipeIcon(rec))
-            row.name:SetText("|cff00aeff" .. tostring(rec.name) .. "|r")
-            row.mats:SetText((rec.mats and rec.mats ~= "") and ("Mats: " .. tostring(rec.mats)) or "Inspect in trade/whisper")
+            row.name:SetText("|cff00aeff" .. TruncateSingleLine(rec.name, 34) .. "|r")
+            row.mats:SetText((rec.mats and rec.mats ~= "") and ("Mats: " .. TruncateSingleLine(rec.mats, 34)) or "Inspect in trade/whisper")
             local pObj = self.Data and self.Data:GetProfessionByKey(rec.profKey)
             local pHex = (pObj and pObj.hex) or "cccccc"
             row.profSlot:SetText("|cff" .. pHex .. tostring(fit.slotLabel or (pObj and pObj.short) or "") .. "|r")

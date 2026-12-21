@@ -483,6 +483,14 @@ local function IsBisItemCollected(itemID, itemName, equippedSet, playerNameCache
     return false, nil
 end
 
+function SC:BuildEquippedItemSetPublic()
+    return BuildEquippedItemSet()
+end
+
+function SC:IsBisItemCollectedPublic(itemID, itemName, equippedSet, playerNameCache)
+    return IsBisItemCollected(itemID, itemName, equippedSet, playerNameCache)
+end
+
 local function ResolvePlayerBracketKey()
     if SC.bracketOverride and BIS_BRACKET_LABELS[SC.bracketOverride] then
         return SC.bracketOverride, false
@@ -1872,6 +1880,110 @@ local function GetSortedBracketBisList(build, pClass, brKey, modeOpt)
     return out, uncollectedOnly, collectedCount, activeMode, orderScopeKey
 end
 
+-- FU-116: Public PvE Dungeon BiS candidate collector for NS.DungeonBisTracker
+-- Always reads PvE tables (even if StatCapsUI is in PvP mode), merges GetSortedBracketBisList
+-- + SPEC_BIS_CATALOG (and merges 45-59 + 60 at player level >= 45), respects entry.classes,
+-- and dedupes by itemID + normalized name.
+function SC:GetDungeonBisCandidates(buildOpt)
+    local ta = NS and NS.TalentAdvisor
+    local build = buildOpt
+    if type(build) ~= "table" then
+        build = (ta and type(ta.GetSelectedBuild) == "function") and ta:GetSelectedBuild()
+            or { label = "Active Spec", id = "", role = "DPS" }
+    end
+    local pClass = nil
+    if UnitClass then
+        local okC, _, ct = pcall(UnitClass, "player")
+        if okC and type(ct) == "string" and ct ~= "" then pClass = string.upper(ct) end
+    end
+    local playerLv = 60
+    if UnitLevel then
+        local okL, lv = pcall(UnitLevel, "player")
+        if okL and type(lv) == "number" and lv > 0 then playerLv = lv end
+    end
+    local brKey = ResolvePlayerBracketKey()
+    local brLabel = BIS_BRACKET_LABELS[brKey] or "Lv 60 BiS"
+    local archKey = ResolveBisArchetype(build, pClass)
+    local specLabel = tostring(build.label or "Active Spec")
+
+    local bracketsToMerge = { brKey }
+    local seenBr = { [brKey] = true }
+    if playerLv >= 45 then
+        if not seenBr["45-59"] then
+            table.insert(bracketsToMerge, "45-59")
+            seenBr["45-59"] = true
+        end
+        if not seenBr["60"] then
+            table.insert(bracketsToMerge, "60")
+            seenBr["60"] = true
+        end
+    end
+
+    local equippedSet = BuildEquippedItemSet()
+    local C = NS and NS.Compat
+    local playerNameCache = (C and type(C.GetPlayerName) == "function") and C.GetPlayerName() or nil
+
+    local candidates = {}
+    local seenKeys = {}
+
+    local function pushCandidate(item, sourceBracket)
+        if type(item) ~= "table" or not item.name or item.name == "" then return end
+        if pClass then
+            if type(item.classes) == "table" and not item.allClasses then
+                if item.classes[pClass] ~= true then return end
+            end
+            if not SC:IsClassEligibleForItem(item.itemID or item.name, pClass) then
+                return
+            end
+        end
+        local normName = string.lower(tostring(item.name))
+        normName = string.gsub(normName, "^%s+", "")
+        normName = string.gsub(normName, "%s+$", "")
+        local numID = tonumber(item.itemID) or 0
+        local dedupKey = tostring(numID) .. "::" .. normName
+        if seenKeys[dedupKey] then return end
+        seenKeys[dedupKey] = true
+
+        local isCol, colLoc = IsBisItemCollected(item.itemID, item.name, equippedSet, playerNameCache)
+        table.insert(candidates, {
+            itemID = (numID > 0) and numID or nil,
+            icon = item.icon,
+            q = item.q or 3,
+            ease = tonumber(item.ease) or 3,
+            slot = tostring(item.slot or item.rawSlot or "Gear"),
+            rawSlot = tostring(item.rawSlot or item.slot or "Gear"),
+            minLevel = tonumber(item.minLevel) or 1,
+            name = tostring(item.name),
+            boss = tostring(item.boss or "Boss"),
+            zone = tostring(item.zone or "Azeroth"),
+            note = tostring(item.note or ""),
+            classes = item.classes,
+            allClasses = item.allClasses,
+            bracket = sourceBracket,
+            collected = isCol and true or false,
+            collectedLoc = colLoc,
+        })
+    end
+
+    local archTbl = SPEC_BIS_CATALOG[archKey] or SPEC_BIS_CATALOG.MELEE_2H
+    for _, bk in ipairs(bracketsToMerge) do
+        local sortedList = GetSortedBracketBisList(build, pClass, bk, "PVE")
+        if type(sortedList) == "table" then
+            for _, item in ipairs(sortedList) do
+                pushCandidate(item, bk)
+            end
+        end
+        local rawCat = (type(archTbl) == "table" and type(archTbl[bk]) == "table") and archTbl[bk] or nil
+        if rawCat then
+            for _, item in ipairs(rawCat) do
+                pushCandidate(item, bk)
+            end
+        end
+    end
+
+    return candidates, specLabel, brKey, brLabel
+end
+
 -- ============================================================
 -- FU-038: O(1) ACTIVE SPEC/BRACKET/MODE BiS LOOKUP (For Bag Badges & Tooltips)
 -- ============================================================
@@ -3053,9 +3165,21 @@ function SC:BuildFullBracketBisFrame()
         end
     end
 
+    local dungeonBisBtn = CreateFrame("Button", "WOWEngineFullBisDungeonBtn", f, "UIPanelButtonTemplate")
+    dungeonBisBtn:SetSize(92, 22)
+    dungeonBisBtn:SetPoint("RIGHT", rightAnchor, "LEFT", -6, 0)
+    dungeonBisBtn:SetText("Dungeon BiS")
+    FitSpecButtonText(dungeonBisBtn, 4)
+    dungeonBisBtn:SetScript("OnClick", function()
+        if NS and NS.DungeonBisTracker and type(NS.DungeonBisTracker.Toggle) == "function" then
+            NS.DungeonBisTracker:Toggle()
+        end
+    end)
+    f.dungeonBisBtn = dungeonBisBtn
+
     local resetOrderBtn = CreateFrame("Button", "WOWEnginePvPResetOrderBtn", f, "UIPanelButtonTemplate")
     resetOrderBtn:SetSize(128, 22)
-    resetOrderBtn:SetPoint("RIGHT", rightAnchor, "LEFT", -6, 0)
+    resetOrderBtn:SetPoint("RIGHT", dungeonBisBtn, "LEFT", -6, 0)
     resetOrderBtn:SetText("Reset Default Order")
     FitSpecButtonText(resetOrderBtn, 4)
     resetOrderBtn:SetScript("OnClick", function()
@@ -3068,7 +3192,7 @@ function SC:BuildFullBracketBisFrame()
 
     local footHint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     footHint:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 15)
-    footHint:SetPoint("RIGHT", resetOrderBtn, "LEFT", -8, 0)
+    footHint:SetPoint("RIGHT", dungeonBisBtn, "LEFT", -8, 0)
     footHint:SetJustifyH("LEFT")
     if footHint.SetWordWrap then footHint:SetWordWrap(false) end
     footHint:SetText("Sorted: Easiest Uncollected (top) -> Already Collected (bottom)")
@@ -3137,10 +3261,14 @@ function SC:RefreshFullBracketBis()
         end
     end
     if f.footHint then
-        if activeMode == "PVP" then
-            f.footHint:SetText("PvP Buy Order: Use ^ / v to prioritize upgrades (saved per spec/bracket)")
-        else
-            f.footHint:SetText("Sorted: Easiest Uncollected (top) -> Already Collected (bottom)")
+        f.footHint:ClearAllPoints()
+        f.footHint:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 15)
+        if activeMode == "PVP" and f.resetOrderBtn then
+            f.footHint:SetPoint("RIGHT", f.resetOrderBtn, "LEFT", -8, 0)
+            f.footHint:SetText("PvP Buy Order: ^ / v to prioritize upgrades")
+        elseif f.dungeonBisBtn then
+            f.footHint:SetPoint("RIGHT", f.dungeonBisBtn, "LEFT", -8, 0)
+            f.footHint:SetText("Sorted: Easiest Uncollected (top) -> Collected (bottom)")
         end
     end
     if f.specLbl then
@@ -3877,7 +4005,8 @@ local function ScheduleLazyStatCapsRefresh()
     SC:InvalidateBisCache()
     local statShown = (SC.frame and SC.frame.IsShown and SC.frame:IsShown()) and true or false
     local bisShown  = (SC.fullBisFrame and SC.fullBisFrame.IsShown and SC.fullBisFrame:IsShown()) and true or false
-    if not statShown and not bisShown then
+    local dbtShown  = (NS and NS.DungeonBisTracker and NS.DungeonBisTracker.frame and NS.DungeonBisTracker.frame.IsShown and NS.DungeonBisTracker.frame:IsShown()) and true or false
+    if not statShown and not bisShown and not dbtShown then
         SC._dirty = true
         return
     end
@@ -3891,6 +4020,9 @@ local function ScheduleLazyStatCapsRefresh()
             pcall(function() SC:Refresh() end)
         elseif SC.fullBisFrame and SC.fullBisFrame.IsShown and SC.fullBisFrame:IsShown() then
             pcall(function() SC:RefreshFullBracketBis() end)
+        end
+        if NS and NS.DungeonBisTracker and NS.DungeonBisTracker.frame and NS.DungeonBisTracker.frame.IsShown and NS.DungeonBisTracker.frame:IsShown() then
+            pcall(function() NS.DungeonBisTracker:Refresh() end)
         end
     end
     if C_Timer and C_Timer.After then

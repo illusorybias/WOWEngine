@@ -76,15 +76,22 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.1.0"
+S.VERSION = "1.1.0.01"
 
--- WoW 12.0 (Interface 16001) Secret Value Guard (ERR-088):
--- Prevents "attempt to compare a secret number value" on unit/aura/raid-target APIs!
+-- WoW 12.0 (Interface 16001) Secret Value Guard (ERR-088 / ERR-101):
+-- Prevents "attempt to compare a secret number value" on unit/aura/raid-target/cooldown APIs!
 local function IsSecretValueSafe(val)
     if val == nil then return false end
     if type(issecretvalue) == "function" then
         local okS, isSec = pcall(issecretvalue, val)
         if okS and isSec then
+            return true
+        end
+    end
+    local weCompat = (type(NS) == "table" and NS.Compat) or (type(_G.WOWEngine) == "table" and _G.WOWEngine.Compat)
+    if type(weCompat) == "table" and type(weCompat.IsSecret) == "function" then
+        local okC, isSecC = pcall(weCompat.IsSecret, val)
+        if okC and isSecC then
             return true
         end
     end
@@ -1159,7 +1166,8 @@ function S:ShouldShowSleepingBagQuestCTA()
     if self:HasSleepingBagInBags() then
         return false
     end
-    local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 1
+    local rawLv = (type(UnitLevel) == "function" and select(2, pcall(UnitLevel, "player"))) or 1
+    local lv = SafeUnwrapNumber(rawLv, 1)
     if lv < 14 then
         return false
     end
@@ -1250,7 +1258,7 @@ function S:HasOpenPartySlot()
     if IsInRaid and IsInRaid() then
         return false
     end
-    local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    local count = SafeUnwrapNumber((GetNumGroupMembers and select(2, pcall(GetNumGroupMembers))) or 0, 0)
     if count == 0 then
         return true
     end
@@ -1386,21 +1394,24 @@ function S:IsSleepingBagCastSpell(spellID, spellName)
 end
 
 function S:CheckSleepingBagCooldown()
-    local start, duration, enable
+    local rawStart, rawDur, rawEn
     if C_Container and C_Container.GetItemCooldown then
         local ok, s, d, e = pcall(C_Container.GetItemCooldown, SLEEPING_BAG_ITEM_ID)
-        if ok then start, duration, enable = s, d, e end
+        if ok then rawStart, rawDur, rawEn = s, d, e end
     elseif type(GetItemCooldown) == "function" then
         local ok, s, d, e = pcall(GetItemCooldown, SLEEPING_BAG_ITEM_ID)
-        if ok then start, duration, enable = s, d, e end
+        if ok then rawStart, rawDur, rawEn = s, d, e end
     end
-    if not start or start <= 0 or not duration or duration < 10 then
+    local start, startSec = SafeUnwrapNumber(rawStart, 0)
+    local duration, durSec = SafeUnwrapNumber(rawDur, 0)
+    local enable, enSec = SafeUnwrapNumber(rawEn, 1)
+    if startSec or durSec or start <= 0 or duration < 10 then
         return
     end
-    if enable ~= nil and enable == 0 then
+    if (not enSec) and rawEn ~= nil and enable == 0 then
         return
     end
-    local now = (GetTime and GetTime()) or 0
+    local now = SafeUnwrapNumber((GetTime and GetTime()) or 0, 0)
     -- Only trigger when the Cozy Sleeping Bag cooldown JUST started (within last 3 seconds)
     if math_abs(start - (self._lastBagCooldownStart or 0)) > 1 and (now - start) >= -0.5 and (now - start) <= 3 then
         self._lastBagCooldownStart = start
@@ -1413,30 +1424,33 @@ function S:IsSleepingBagReadyToHost()
     local count = 0
     if C_Item and C_Item.GetItemCount then
         local ok, c = pcall(C_Item.GetItemCount, SLEEPING_BAG_ITEM_ID, false)
-        if ok and type(c) == "number" then count = c end
+        if ok then count = SafeUnwrapNumber(c, 0) end
     elseif type(GetItemCount) == "function" then
         local ok, c = pcall(GetItemCount, SLEEPING_BAG_ITEM_ID, false)
-        if ok and type(c) == "number" then count = c end
+        if ok then count = SafeUnwrapNumber(c, 0) end
     end
     if count <= 0 then
         return false, false, 0
     end
 
-    local start, duration, enable
+    local rawStart, rawDur, rawEn
     if C_Container and C_Container.GetItemCooldown then
         local ok, s, d, e = pcall(C_Container.GetItemCooldown, SLEEPING_BAG_ITEM_ID)
-        if ok then start, duration, enable = s, d, e end
+        if ok then rawStart, rawDur, rawEn = s, d, e end
     elseif type(GetItemCooldown) == "function" then
         local ok, s, d, e = pcall(GetItemCooldown, SLEEPING_BAG_ITEM_ID)
-        if ok then start, duration, enable = s, d, e end
+        if ok then rawStart, rawDur, rawEn = s, d, e end
     end
 
-    local now = (GetTime and GetTime()) or 0
+    local start, startSec = SafeUnwrapNumber(rawStart, 0)
+    local duration, durSec = SafeUnwrapNumber(rawDur, 0)
+    local enable, enSec = SafeUnwrapNumber(rawEn, 1)
+    local now = SafeUnwrapNumber((GetTime and GetTime()) or 0, 0)
     local cdRemaining = 0
-    if type(start) == "number" and start > 0 and type(duration) == "number" and duration > 1.5 then
+    if (not startSec) and (not durSec) and start > 0 and duration > 1.5 then
         cdRemaining = math_max(0, (start + duration) - now)
     end
-    if enable ~= nil and enable == 0 then
+    if (not enSec) and rawEn ~= nil and enable == 0 then
         return false, true, cdRemaining
     end
     local isReady = (cdRemaining <= 0)
@@ -1595,7 +1609,7 @@ end
 
 function S:HasPartyRoom()
     if IsInRaid and IsInRaid() then return false end
-    local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    local count = SafeUnwrapNumber((GetNumGroupMembers and select(2, pcall(GetNumGroupMembers))) or 0, 0)
     return count < 5
 end
 
@@ -1677,7 +1691,7 @@ function S:ScanUnitBuffs(unit)
     local getAuraByIdx = (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) or nil
     local unitBuffFn = (not getAuraByIdx and type(UnitBuff) == "function") and UnitBuff or nil
 
-    local rawGroupCount = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    local rawGroupCount = SafeUnwrapNumber((GetNumGroupMembers and select(2, pcall(GetNumGroupMembers))) or 0, 0)
     local isRaid = (IsInRaid and IsInRaid()) and true or false
     local partySize = (rawGroupCount == 0) and 1 or rawGroupCount
     local openSlots = isRaid and 0 or math_max(0, 5 - partySize)
@@ -2564,7 +2578,7 @@ function S:ScheduleHostInviteNudges()
                     return
                 end
             end
-            local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+            local count = SafeUnwrapNumber((GetNumGroupMembers and select(2, pcall(GetNumGroupMembers))) or 0, 0)
             local partySize = (count == 0) and 1 or count
             if S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown() and S._toastKind == "host" then
                 local nextMacro, shortTag = S:GetHostInviteMacroText()
@@ -2613,7 +2627,7 @@ function S:SyncHostInviteToast(customBody)
         end
     end
     local isRaid = (IsInRaid and IsInRaid()) and true or false
-    local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    local count = SafeUnwrapNumber((GetNumGroupMembers and select(2, pcall(GetNumGroupMembers))) or 0, 0)
     local partySize = (count == 0) and 1 or count
     if isRaid or count >= 5 then
         self:CancelHostNudgeTimers()
@@ -2664,7 +2678,7 @@ function S:ShowHostInviteToast(forceShow, customBody)
     self.lastToastAt = time()
     self._toastKind = "host"
     self.hostedCurrentGroup = true
-    local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    local count = SafeUnwrapNumber((GetNumGroupMembers and select(2, pcall(GetNumGroupMembers))) or 0, 0)
     local partySize = (count == 0) and 1 or count
     local hostMacro, hostShortTag, _, hostDispName = self:GetHostInviteMacroText()
     local bodyMsg = customBody or (db.settings.hostEnabled

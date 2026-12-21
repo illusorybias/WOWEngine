@@ -31,6 +31,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he talent|r / |cffffd100/he talent audit|r - Show next recommended talent or run live tree audit")
     NS:Print("|cffffd100/he guide|r - Toggle In-Game Spec Guide & Reference sheet (stats, gear & native macros)")
     NS:Print("|cffffd100/he stats|r / |cffffd100/he fullbis|r - Toggle Stat Caps (Top-3 Easiest BiS) or Full Bracket BiS pop-out")
+    NS:Print("|cffffd100/he dungeon|r [toggle|on|off|reset|min] (also |cffffd100/he dungeonbis|r, |cffffd100/he bispopup|r) - Dungeon BiS Boss & Attempts Tracker popup")
     NS:Print("|cffffd100/he nag|r [test|on|off] - Manage 60-second (1-minute) Unspent Point Watchdog banner")
     NS:Print("|cffffd100/he options|r - Open WOWEngine Settings panel")
     NS:Print("|cffffd100/wowengine theme|r [default|wow] (also |cffffd100/we theme|r, |cffffd100/he theme|r) - Switch UI theme live (Default Navy & Gold vs. Standard WoW)")
@@ -252,6 +253,10 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 NS.StatCapsUI:ToggleFullBracketBis()
             elseif NS.StatCapsUI and NS.StatCapsUI.Toggle then
                 NS.StatCapsUI:Toggle()
+            end
+        elseif cmd == "dungeon" or cmd == "dungeonbis" or cmd == "bispopup" then
+            if NS.DungeonBisTracker and NS.DungeonBisTracker.HandleSlash then
+                NS.DungeonBisTracker:HandleSlash(rest)
             end
         elseif cmd == "tutorial" or cmd == "walkthrough" then
             if NS.ShowGuide then NS:ShowGuide(1) end
@@ -1915,6 +1920,14 @@ function NS:OpenMatricesHub()
                     fn    = function() NS.BagRouter:OpenBagPriorityMatrix() end,
                 },
                 {
+                    id = "dungeon_bis", moduleId = "logistics", order = 52,
+                    title = "Dungeon BiS Boss & Attempts Tracker (/he dungeon)",
+                    desc  = "Per-boss BiS drop checklist, live Got It / Missed status, and lifetime boss attempts.",
+                    btn   = "Open BiS",
+                    isAvailable = function() return NS.DungeonBisTracker and type(NS.DungeonBisTracker.Toggle) == "function" end,
+                    fn    = function() NS.DungeonBisTracker:Toggle() end,
+                },
+                {
                     id = "wave_planner", moduleId = "waves", order = 60,
                     title = "Wave Planner 2.0 (Groups x Waves x Phases)",
                     desc  = "Groups of 4, targeted spec & professions, auto-detected 5-Wave x 19-Phase progress.",
@@ -2320,6 +2333,7 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                     end },
                     { label = "Stage AH / DE BoEs",  fn = function() if NS.MailRouter and NS.MailRouter.StageBoEsOnly then NS.MailRouter:StageBoEsOnly() end end },
                     { label = "Stat Caps & Targets", fn = function() if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end end },
+                    { label = "Dungeon BiS Tracker", fn = function() if NS.DungeonBisTracker and NS.DungeonBisTracker.Toggle then NS.DungeonBisTracker:Toggle() end end },
                     { label = "Plan Builder",        fn = function() if NS.PlanBuilder and NS.PlanBuilder.Show then NS.PlanBuilder:Show() end end },
                     { label = "HUD Counters",        fn = function() if NS.PerformanceTracker and NS.PerformanceTracker.OpenHUDManager then NS.PerformanceTracker:OpenHUDManager() end end },
                 },

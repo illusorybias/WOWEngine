@@ -6,8 +6,8 @@ _G.WOWEngineNS = NS
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.69.0.01"
-NS.PACKAGER_VERSION = "1.69.0.01"
+NS.FALLBACK_VERSION = "1.70.0"
+NS.PACKAGER_VERSION = "1.70.0"
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
 NS.Modules = {}
@@ -291,6 +291,9 @@ function NS:EnsureDB(forceFull)
     WOWEngineDB.VendorAuditLog = WOWEngineDB.VendorAuditLog or {}
     WOWEngineDB.alertMutes = WOWEngineDB.alertMutes or {}
     WOWEngineDB.performance = WOWEngineDB.performance or {}
+    if type(WOWEngineDB.dungeonBisTracker) ~= "table" then WOWEngineDB.dungeonBisTracker = {} end
+    if WOWEngineDB.dungeonBisPopupEnabled == nil then WOWEngineDB.dungeonBisPopupEnabled = true end
+    if WOWEngineDB.dungeonBisCompareTooltip == nil then WOWEngineDB.dungeonBisCompareTooltip = true end
     if WOWEngineDB.vendorRecipeAlertEnabled == nil then WOWEngineDB.vendorRecipeAlertEnabled = true end
     if WOWEngineDB.showLimitedSupplyVendors == nil then WOWEngineDB.showLimitedSupplyVendors = false end
     if type(WOWEngineDB.userPlan) ~= "table" then
