@@ -268,8 +268,11 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 NS:Print("|cffff9900ForeverSense module is currently disabled in the AddOn List.|r")
             end
         elseif cmd == "crest" or cmd == "shield" or cmd == "forevercrest" then
+            local subArg = C.Trim(rest or "")
             local api = NS.ForeverCrest or _G.ForeverCrest
-            if api and api.ToggleSettingsFrame then
+            if subArg ~= "" and SlashCmdList and type(SlashCmdList["FOREVERCREST"]) == "function" then
+                SlashCmdList["FOREVERCREST"](subArg)
+            elseif api and api.ToggleSettingsFrame then
                 api:ToggleSettingsFrame()
             else
                 NS:Print("|cffff9900ForeverCrest module is currently disabled in the AddOn List.|r")

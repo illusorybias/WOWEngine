@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.70.0.02 (2026-12-20 — P0 Hotfix: Mirrored ForeverCrest v1.0.0.01 Active-By-Default After Quest Completion, Auto SoftTargetInteract CVar, Live Probe, Spatial Pin & Visual Spot Fallback — ERR-104)
+
+- **Fixed `ERR-104` — Mirrored `ForeverCrest v1.0.0.01` Byte-Identically (`Modules/WOWEngine_ForeverCrest/ForeverCrestCore.lua`, `ForeverCrestUI.lua`) + Wired `/he crest <args>` Forwarding (`UI.lua`):**
+  - Migrated `partyHelperMode` to default **`true`** (`schemaVersion 1 -> 2` across both `ForeverCrestDB` and `WOWEngineDB.foreverCrest`) so ForeverCrest activates inside Ruins of Lordaeron (`2999`) even on characters that already completed Alliance `95189` or Horde `95204`.
+  - Added dungeon-scoped `SoftTargetInteract` CVar management (`autoSoftInteract`, default ON; backs up, sets `"3"` inside dungeon, restores on exit/uncheck/post-crash login, combat-deferred to `PLAYER_REGEN_ENABLED`).
+  - Added strict `UIParent`/`WorldFrame` tooltip-owner guard (zero self-triggers on ForeverCrest UI), `TooltipDataProcessor.AllTypes` + `GameTooltipTextLeft1..4` scanning, dungeon-only `0.35s` `_dungeonTicker` live probe (including immediate probe on activation for `/reload`), delayed `0.8s`/`2.5s` `PLAYER_ENTERING_WORLD` + `ZONE_CHANGED`/`ZONE_CHANGED_INDOORS` detection (rejecting Arena/PvP), spatial `UnitPosition` Minimap pin with `rotateMinimap` + `0.20s` shown-only ticker & 6-field `SPOT` party relay, **`Found Shield Here! (Mark & Ping)`** HUD button (`276×282`), `ForeverCrestAlertBanner` Escape close (`UISpecialFrames`), `/fc status` (`/fc diag`), and `/he crest <args>` forwarding in `UI.lua`.
+  - *Honest In-Game Limitation Note:* Because WoW may hide interactability and world tooltips on an already-completed one-time quest object, the manual **`Found Shield Here! (Mark & Ping)`** HUD button guarantees completed-quest party helpers can still mark, ping, and alert their party immediately when they spot the shield.
+
 ## 1.70.0.01 (2026-12-20 — Hotfix: Mirrored Snuggies v1.1.0.02 Combat-Safe UIParent Secure Overlays & SleepingBagTracker Secret-Value Guards — ERR-103)
 
 - **Fixed `ERR-103` — Mirrored `Snuggies v1.1.0.02` (`ea5793fe`) Byte-Identically (`Modules/WOWEngine_Snuggies/Snuggies.lua`, `SleepingBagTracker.lua` — 7-Repo SHA-256 Parity = `MATCH=True`):**

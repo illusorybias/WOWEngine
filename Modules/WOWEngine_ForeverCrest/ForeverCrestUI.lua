@@ -13,8 +13,8 @@ FC._uiLoaded = true
 
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local str_lower, str_find, str_format, str_gsub = string.lower, string.find, string.format, string.gsub
-local math_floor, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
-    math.floor, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
+local math_floor, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2, math_sqrt =
+    math.floor, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2, math.sqrt
 local tbl_insert = table.insert
 
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverCrest") .. "\\Media\\ForeverCrest-Icon"
@@ -159,8 +159,81 @@ function FC:EnsureMinimapMarker()
     return m
 end
 
+-- ============================================================================
+-- 1. Pulsing Shield (4504543) Spatial Minimap Pin (0.20s Ticker ONLY When Shown)
+-- ============================================================================
+
+local INDOOR_MINIMAP_RADIUS_YARDS = 55
+
+local function StopPinTicker()
+    if FC._pinTicker and FC._pinTicker.Cancel then
+        pcall(FC._pinTicker.Cancel, FC._pinTicker)
+    end
+    FC._pinTicker = nil
+end
+
+function FC:ComputeMinimapPinOffset(targetNorth, targetWest, playerNorth, playerWest, mmWidth, rotateMinimap, playerFacing)
+    if type(targetNorth) ~= "number" or type(targetWest) ~= "number"
+        or type(playerNorth) ~= "number" or type(playerWest) ~= "number"
+    then
+        return 0, 16, false
+    end
+    -- WoW UnitPosition returns (posNorth, posWest, posZ, instID): +North = Up, +West = Left -> dxEast = pWest - tWest
+    local dxEast = playerWest - targetWest
+    local dyNorth = targetNorth - playerNorth
+    local rx, ry = dxEast, dyNorth
+    if rotateMinimap and type(playerFacing) == "number" then
+        local c = math_cos(playerFacing)
+        local s = math_sin(playerFacing)
+        rx = (dxEast * c) + (dyNorth * s)
+        ry = -(dxEast * s) + (dyNorth * c)
+    end
+    local w = (type(mmWidth) == "number" and mmWidth > 20) and mmWidth or 140
+    local halfW = w * 0.5
+    local maxPx = w * 0.42
+    local offX = (rx / INDOOR_MINIMAP_RADIUS_YARDS) * halfW
+    local offY = (ry / INDOOR_MINIMAP_RADIUS_YARDS) * halfW
+    local distPx = math_sqrt((offX * offX) + (offY * offY))
+    if distPx > maxPx and distPx > 0.0001 then
+        local scale = maxPx / distPx
+        offX = offX * scale
+        offY = offY * scale
+    end
+    return offX, offY, true
+end
+
+function FC:UpdateMinimapPinPosition()
+    local m = self.minimapMarker
+    local info = self.detectedInfo
+    if not (m and Minimap and info) then return end
+    local offX, offY = 0, 16
+    if type(info.posNorth) == "number" and type(info.posWest) == "number" then
+        local pNorth, pWest = self:CapturePlayerPos()
+        if type(pNorth) == "number" and type(pWest) == "number" then
+            local rot = false
+            if type(GetCVarBool) == "function" then
+                local okR, rv = pcall(GetCVarBool, "rotateMinimap")
+                if okR and rv == true then rot = true end
+            elseif type(GetCVar) == "function" then
+                local okR, rv = pcall(GetCVar, "rotateMinimap")
+                if okR and (rv == "1" or rv == 1 or rv == true) then rot = true end
+            end
+            local facing = 0
+            if rot and type(GetPlayerFacing) == "function" then
+                local okF, fv = pcall(GetPlayerFacing)
+                if okF and type(fv) == "number" then facing = fv end
+            end
+            local mmW = (type(Minimap.GetWidth) == "function" and Minimap:GetWidth()) or 140
+            offX, offY = self:ComputeMinimapPinOffset(info.posNorth, info.posWest, pNorth, pWest, mmW, rot, facing)
+        end
+    end
+    m:ClearAllPoints()
+    m:SetPoint("CENTER", Minimap, "CENTER", offX, offY)
+end
+
 function FC:RefreshMinimapMarker()
     if not self.detectedInfo then
+        StopPinTicker()
         if self.minimapMarker then
             if self.minimapMarker.pulseAnim then pcall(self.minimapMarker.pulseAnim.Stop, self.minimapMarker.pulseAnim) end
             self.minimapMarker:Hide()
@@ -169,8 +242,18 @@ function FC:RefreshMinimapMarker()
     end
     local m = self:EnsureMinimapMarker()
     if not m then return end
+    self:UpdateMinimapPinPosition()
     m:Show()
     if m.pulseAnim then pcall(m.pulseAnim.Play, m.pulseAnim) end
+    if (not self._pinTicker) and C_Timer and type(C_Timer.NewTicker) == "function" then
+        self._pinTicker = C_Timer.NewTicker(0.20, function()
+            if not (FC.minimapMarker and FC.minimapMarker:IsShown() and FC.detectedInfo) then
+                StopPinTicker()
+                return
+            end
+            FC:UpdateMinimapPinPosition()
+        end)
+    end
 end
 
 -- ============================================================================
@@ -190,6 +273,13 @@ function FC:EnsureAlertBanner()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(selfF) selfF:StartMoving() end)
     f:SetScript("OnDragStop", function(selfF) selfF:StopMovingOrSizing() end)
+    if UISpecialFrames then
+        local exists = false
+        for i = 1, #UISpecialFrames do
+            if UISpecialFrames[i] == "ForeverCrestAlertBanner" then exists = true; break end
+        end
+        if not exists then tbl_insert(UISpecialFrames, "ForeverCrestAlertBanner") end
+    end
 
     local icon = f:CreateTexture(nil, "ARTWORK")
     icon:SetSize(28, 28)
@@ -272,13 +362,13 @@ function FC:HideAlertBanner()
 end
 
 -- ============================================================================
--- 3. Compact Collapsible 5-Spot Ruins of Lordaeron Checklist HUD (276 x 252)
+-- 3. Compact Collapsible 5-Spot Ruins of Lordaeron Checklist HUD (276 x 282)
 -- ============================================================================
 
 function FC:EnsureHudFrame()
     if self.hudFrame then return self.hudFrame end
     local f = CreateThemedFrame("Frame", "ForeverCrestHudFrame", UIParent)
-    f:SetSize(276, 252)
+    f:SetSize(276, 282)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
@@ -362,6 +452,21 @@ function FC:EnsureHudFrame()
     turnInLine:SetJustifyV("TOP")
     f.turnInLine = turnInLine
 
+    local btnFoundHere = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
+    btnFoundHere:SetSize(256, 22)
+    btnFoundHere:SetPoint("BOTTOMLEFT", 10, 38)
+    btnFoundHere:SetText("|cff4cff88Found Shield Here! (Mark & Ping)|r")
+    btnFoundHere:SetScript("OnClick", function() FC:ReportVisualSpot() end)
+    btnFoundHere:SetScript("OnEnter", function(selfB)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfB, "ANCHOR_LEFT")
+        GameTooltip:AddLine("|cff4cff88Manual Visual Spot Fallback|r")
+        GameTooltip:AddLine("Click when you visually spot the Crest of Lordaeron (especially if you already completed the quest and WoW hides interaction/tooltips on it) to sound the alert, place a spatial Minimap shield pin, ping the Minimap, and broadcast to your party!", 0.85, 0.92, 1.0, true)
+        GameTooltip:Show()
+    end)
+    btnFoundHere:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.btnFoundHere = btnFoundHere
+
     local btnTest = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
     btnTest:SetSize(80, 22)
     btnTest:SetPoint("BOTTOMLEFT", 10, 10)
@@ -409,13 +514,15 @@ function FC:RefreshHud(forceShow)
         return
     end
     f.body:Show()
-    f:SetHeight(252)
+    f:SetHeight(282)
     f.colBtn:SetText("-")
 
     if self.detectedInfo then
         f.statusLine:SetText("|cff4cff88DETECTED:|r |cff00aeff" .. tostring(self.detectedInfo.subzone) .. "|r")
     elseif self:HasCrestItemInBags() then
         f.statusLine:SetText("|cff4cff88Crest Looted!|r Turn in after dungeon.")
+    elseif self.activeInDungeon and self:IsQuestCompleted() then
+        f.statusLine:SetText("|cff00aeffActive (Quest Done)|r -- click Found Shield Here if spotted")
     elseif self.activeInDungeon then
         f.statusLine:SetText("|cff00aeffScanning Ruins of Lordaeron (5 Layers)|r")
     else
@@ -445,13 +552,13 @@ function FC:ToggleHudFrame()
 end
 
 -- ============================================================================
--- 4. Settings Window (440 x 332, HIGH Strata, Dual Theme, 0 Overlaps)
+-- 4. Settings Window (440 x 358, HIGH Strata, Dual Theme, 0 Overlaps)
 -- ============================================================================
 
 function FC:EnsureSettingsFrame()
     if self.settingsFrame then return self.settingsFrame end
     local f = CreateThemedFrame("Frame", "ForeverCrestSettingsFrame", UIParent)
-    f:SetSize(440, 332)
+    f:SetSize(440, 358)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -461,6 +568,13 @@ function FC:EnsureSettingsFrame()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(selfF) selfF:StartMoving() end)
     f:SetScript("OnDragStop", function(selfF) selfF:StopMovingOrSizing() end)
+    if UISpecialFrames then
+        local exists = false
+        for i = 1, #UISpecialFrames do
+            if UISpecialFrames[i] == "ForeverCrestAlertBanner" then exists = true; break end
+        end
+        if not exists then tbl_insert(UISpecialFrames, "ForeverCrestAlertBanner") end
+    end
     if UISpecialFrames then tbl_insert(UISpecialFrames, "ForeverCrestSettingsFrame") end
 
     local icon = f:CreateTexture(nil, "ARTWORK")
@@ -528,12 +642,21 @@ function FC:EnsureSettingsFrame()
         FC:RefreshHud()
     end)
 
-    c.cbHelper = CreateCheckbox(panel, 10, -94, "Party Helper Mode (Stay Active After Quest Completed)", function(v)
+    c.cbHelper = CreateCheckbox(panel, 10, -94, "Stay Active After Quest Completed (Default ON)", function(v)
         FC:GetSettings().partyHelperMode = v
         FC:UpdateDungeonState()
     end)
 
-    c.cbSeparate = CreateCheckbox(panel, 10, -120, "Keep Separate Standalone Minimap Icon", function(v)
+    c.cbAutoSoft = CreateCheckbox(panel, 10, -120, "Auto-enable Interact Key inside the dungeon", function(v)
+        FC:GetSettings().autoSoftInteract = v
+        if v and FC.activeInDungeon then
+            FC:ApplyDungeonSoftInteractCVar(true)
+        else
+            FC:ApplyDungeonSoftInteractCVar(false)
+        end
+    end)
+
+    c.cbSeparate = CreateCheckbox(panel, 10, -146, "Keep Separate Standalone Minimap Icon", function(v)
         local db = FC:GetDB()
         db.settings.separateMinimapIcon = v
         db.separateMinimapIcon = v
@@ -544,13 +667,13 @@ function FC:EnsureSettingsFrame()
 
     local btnFullTest = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     btnFullTest:SetSize(126, 24)
-    btnFullTest:SetPoint("TOPLEFT", 12, -154)
+    btnFullTest:SetPoint("TOPLEFT", 12, -180)
     btnFullTest:SetText("|cff4cff88Test Full Alert|r")
     btnFullTest:SetScript("OnClick", function() FC:TriggerTestPreview() end)
 
     c.btnTheme = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     c.btnTheme:SetSize(144, 24)
-    c.btnTheme:SetPoint("TOPLEFT", 146, -154)
+    c.btnTheme:SetPoint("TOPLEFT", 146, -180)
     c.btnTheme:SetScript("OnClick", function()
         local s = FC:GetSettings()
         s.theme = (s.theme == "wow") and "navy" or "wow"
@@ -559,12 +682,12 @@ function FC:EnsureSettingsFrame()
 
     local btnReset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     btnReset:SetSize(104, 24)
-    btnReset:SetPoint("TOPLEFT", 298, -154)
+    btnReset:SetPoint("TOPLEFT", 298, -180)
     btnReset:SetText("Reset Run")
     btnReset:SetScript("OnClick", function() FC:ResetRunState(false) end)
 
     c.turnInNote = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    c.turnInNote:SetPoint("TOPLEFT", 12, -186)
+    c.turnInNote:SetPoint("TOPLEFT", 12, -212)
     c.turnInNote:SetWidth(388)
     c.turnInNote:SetJustifyH("LEFT")
 
@@ -600,7 +723,8 @@ function FC:RefreshSettingsFrame()
 
     c.cbSound:SetChecked(s.playSound ~= false)
     c.cbShowHud:SetChecked(s.showHud ~= false)
-    c.cbHelper:SetChecked(s.partyHelperMode == true)
+    c.cbHelper:SetChecked(s.partyHelperMode ~= false)
+    if c.cbAutoSoft then c.cbAutoSoft:SetChecked(s.autoSoftInteract ~= false) end
     c.cbSeparate:SetChecked(s.separateMinimapIcon == true)
 
     local sndLbl = "Raid Warning (Loud)"
@@ -682,6 +806,13 @@ function FC:EnsureGuideFrame()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(selfF) selfF:StartMoving() end)
     f:SetScript("OnDragStop", function(selfF) selfF:StopMovingOrSizing() end)
+    if UISpecialFrames then
+        local exists = false
+        for i = 1, #UISpecialFrames do
+            if UISpecialFrames[i] == "ForeverCrestAlertBanner" then exists = true; break end
+        end
+        if not exists then tbl_insert(UISpecialFrames, "ForeverCrestAlertBanner") end
+    end
     if UISpecialFrames then tbl_insert(UISpecialFrames, "ForeverCrestGuideFrame") end
 
     local icon = f:CreateTexture(nil, "ARTWORK")
@@ -999,11 +1130,13 @@ SlashCmdList["FOREVERCREST"] = function(msg)
         FC:ToggleSettingsFrame()
     elseif cmd == "toggle" or cmd == "hud" then
         FC:ToggleHudFrame()
+    elseif cmd == "status" or cmd == "diag" then
+        FC:PrintStatus()
     elseif cmd == "helper" then
         local s = FC:GetSettings()
-        s.partyHelperMode = not (s.partyHelperMode == true)
+        s.partyHelperMode = not (s.partyHelperMode ~= false)
         FC:UpdateDungeonState()
-        FC:Print("Party Helper Mode: " .. (s.partyHelperMode and "|cff4cff88ON (Active even if quest completed)|r" or "|cff9bb3ccOFF|r"))
+        FC:Print("Stay Active After Quest Completed: " .. (s.partyHelperMode and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     elseif cmd == "test" or cmd == "preview" then
         FC:TriggerTestPreview()
     elseif cmd == "guide" or cmd == "tutorial" or cmd == "walkthrough" or cmd == "help" then
@@ -1031,7 +1164,7 @@ SlashCmdList["FOREVERCREST"] = function(msg)
         end
         FC:Print("Keep Separate Minimap Icon: " .. (nv and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     else
-        FC:Print("Commands: |cfff5a623/fc|r (Settings), |cfff5a623/fc toggle|r (5-Spot HUD), |cfff5a623/fc test|r (Full Preview), |cfff5a623/fc helper|r (Party Helper Mode), |cfff5a623/fc reset|r, |cfff5a623/fc guide|r, |cfff5a623/fc theme|r.")
+        FC:Print("Commands: |cfff5a623/fc|r (Settings), |cfff5a623/fc toggle|r (5-Spot HUD), |cfff5a623/fc test|r (Full Preview), |cfff5a623/fc status|r (Diagnostics), |cfff5a623/fc helper|r, |cfff5a623/fc reset|r, |cfff5a623/fc guide|r, |cfff5a623/fc theme|r.")
     end
 end
 
