@@ -284,6 +284,21 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             else
                 NS:Print("|cffff9900ForeverCrest module is currently disabled in the AddOn List.|r")
             end
+        elseif cmd == "nemesis" or cmd == "fn" or cmd == "forevernemesis"
+            or cmd == "vengeance" or cmd == "vengance" or cmd == "fv"
+            or cmd == "forevervengeance" or cmd == "forevervengance"
+        then
+            local subArg = C.Trim(rest or "")
+            local api = NS.ForeverNemesis or _G.ForeverNemesis
+            if subArg ~= "" and SlashCmdList and type(SlashCmdList["FOREVERNEMESIS"]) == "function" then
+                SlashCmdList["FOREVERNEMESIS"](subArg)
+            elseif api and api.HandleSlashCommand and subArg ~= "" then
+                api:HandleSlashCommand(subArg)
+            elseif api and api.ToggleMainUI then
+                api:ToggleMainUI()
+            else
+                NS:Print("|cffff9900ForeverNemesis module is currently disabled in the AddOn List.|r")
+            end
         elseif cmd == "guide" then
             local sub = string.lower(C.Trim(rest or ""))
             if sub == "ref" or sub == "reference" or sub == "spec" or sub == "class" then
@@ -1803,6 +1818,7 @@ local NON_MATRIX_STANDALONE_PREFIXES = {
     "foreverbarker",
     "foreversense",
     "forevercrest",
+    "forevernemesis",
 }
 
 local MATRIX_FRAME_GLOBAL_BY_ID = {
@@ -2982,6 +2998,9 @@ local function ToggleMinimapQuickMenu(anchorBtn)
             local fcApi = NS.ForeverCrest or _G.ForeverCrest
                 or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverCrest"]) == "table" and _G.WOWEngineModules["ForeverCrest"].api)
             local hasForeverCrest = (type(fcApi) == "table")
+            local fnApi = NS.ForeverNemesis or _G.ForeverNemesis
+                or (type(_G.WOWEngineModules) == "table" and type(_G.WOWEngineModules["ForeverNemesis"]) == "table" and _G.WOWEngineModules["ForeverNemesis"].api)
+            local hasForeverNemesis = (type(fnApi) == "table")
 
             local leftSections = {
                 {
@@ -3143,6 +3162,22 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                         end },
                         { label = "Test Crest Alert (/fc test)", fn = function()
                             if fcApi and fcApi.TriggerTestPreview then fcApi:TriggerTestPreview() end
+                        end },
+                    },
+                })
+            end
+            if hasForeverNemesis then
+                table.insert(rightSections, {
+                    header = "ForeverNemesis (PvP)",
+                    items = {
+                        { label = "Nemesis Ledger & Scanner", fn = function()
+                            if fnApi and fnApi.ToggleMainUI then fnApi:ToggleMainUI() end
+                        end },
+                        { label = "Toggle Auto-Scanner", fn = function()
+                            if fnApi and fnApi.ToggleScanner then fnApi:ToggleScanner(false) end
+                        end },
+                        { label = "Test Scanner Alert (/fn test)", fn = function()
+                            if fnApi and fnApi.TriggerTestPreview then fnApi:TriggerTestPreview() end
                         end },
                     },
                 })
@@ -3674,19 +3709,20 @@ function NS:EnsureCoreGuideFrame()
     end)
     f.btnStatCaps = btnStatCaps
 
-    -- Step 5: 6 Bundled Module 1-Click Tutorial Launchers (clean 2x3 grid, y = -104, -138, -172)
+    -- Step 5: 7 Bundled Module 1-Click Tutorial Launchers (clean 2x4 grid, y = -96, -124, -152, -180)
     local modLaunchDefs = {
-        { x = 14,  y = -104, label = "|cfff5a623Snuggies Guide|r (Camp & Bag)",    fn = function() OpenModuleGuide("Snuggies", "Snuggies", "Snuggies", "/snuggies guide") end },
-        { x = 270, y = -104, label = "|cff00aeffForeverWaves Guide|r (Gantt)",     fn = function() OpenModuleGuide("ForeverWaves", "ForeverWaves", "WaveGantt", "/fw guide") end },
-        { x = 14,  y = -138, label = "|cff4cff88ForeverPort Guide|r (Inns/OnCall)",fn = function() OpenModuleGuide("ForeverPort", "ForeverPort", "ForeverPort", "/fp guide") end },
-        { x = 270, y = -138, label = "|cffc084fcForeverBarker Guide|r (Crafters)", fn = function() OpenModuleGuide("ForeverBarker", "ForeverBarker", "ForeverBarker", "/fb guide") end },
-        { x = 14,  y = -172, label = "|cff4cff88ForeverSense Guide|r (Trackers)",  fn = function() OpenModuleGuide("ForeverSense", "ForeverSense", "ForeverSense", "/fs guide") end },
-        { x = 270, y = -172, label = "|cfff5a623ForeverCrest Guide|r (Lordaeron)", fn = function() OpenModuleGuide("ForeverCrest", "ForeverCrest", "ForeverCrest", "/fc guide") end },
+        { x = 14,  y = -96,  label = "|cfff5a623Snuggies Guide|r (Camp & Bag)",    fn = function() OpenModuleGuide("Snuggies", "Snuggies", "Snuggies", "/snuggies guide") end },
+        { x = 270, y = -96,  label = "|cff00aeffForeverWaves Guide|r (Gantt)",     fn = function() OpenModuleGuide("ForeverWaves", "ForeverWaves", "WaveGantt", "/fw guide") end },
+        { x = 14,  y = -124, label = "|cff4cff88ForeverPort Guide|r (Inns/OnCall)",fn = function() OpenModuleGuide("ForeverPort", "ForeverPort", "ForeverPort", "/fp guide") end },
+        { x = 270, y = -124, label = "|cffc084fcForeverBarker Guide|r (Crafters)", fn = function() OpenModuleGuide("ForeverBarker", "ForeverBarker", "ForeverBarker", "/fb guide") end },
+        { x = 14,  y = -152, label = "|cff4cff88ForeverSense Guide|r (Trackers)",  fn = function() OpenModuleGuide("ForeverSense", "ForeverSense", "ForeverSense", "/fs guide") end },
+        { x = 270, y = -152, label = "|cfff5a623ForeverCrest Guide|r (Lordaeron)", fn = function() OpenModuleGuide("ForeverCrest", "ForeverCrest", "ForeverCrest", "/fc guide") end },
+        { x = 14,  y = -180, label = "|cffff4d4dForeverNemesis Guide|r (PvP Scan)",fn = function() OpenModuleGuide("ForeverNemesis", "ForeverNemesis", "ForeverNemesis", "/fn guide") end },
     }
     f.modBtns = {}
     for i, md in ipairs(modLaunchDefs) do
         local mb = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-        mb:SetSize(246, 26)
+        mb:SetSize(246, 24)
         mb:SetPoint("TOPLEFT", md.x, md.y)
         mb:SetText(md.label)
         mb:SetScript("OnClick", md.fn)
@@ -3694,10 +3730,10 @@ function NS:EnsureCoreGuideFrame()
     end
 
     local modHint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    modHint:SetPoint("TOPLEFT", 14, -208)
+    modHint:SetPoint("TOPLEFT", 14, -212)
     modHint:SetWidth(504)
     modHint:SetJustifyH("LEFT")
-    modHint:SetText("Tip: Also open guides anytime via /snuggies, /fw, /fp, /fb, /fs, or /fc guide!")
+    modHint:SetText("Tip: Also open guides anytime via /snuggies, /fw, /fp, /fb, /fs, /fc, or /fn guide!")
     f.modHint = modHint
 
     -- Footer Row A: Don't show automatically + Step Counter

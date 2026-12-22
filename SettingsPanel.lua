@@ -139,6 +139,18 @@ local function GetForeverCrestModuleMode()
     return "disabled", "|cffff9900Disabled|r -- Enable |cffffd100WOWEngine_ForeverCrest|r or install standalone |cffffd100ForeverCrest|r in the AddOn List."
 end
 
+local function GetForeverNemesisModuleMode()
+    local mods = _G.WOWEngineModules
+    local fn = type(mods) == "table" and mods["ForeverNemesis"] or nil
+    if type(fn) == "table" and fn.standalone then
+        return "standalone", "|cff00ff88Standalone Addon (ForeverNemesis)|r -- Embedded WOWEngine_ForeverNemesis auto-yielded cleanly."
+    end
+    if (NS.subAddonLoaded and NS.subAddonLoaded["WOWEngine_ForeverNemesis"]) or NS.ForeverNemesis or _G.ForeverNemesis then
+        return "embedded", "|cff00aeffEmbedded Sub-Addon (WOWEngine_ForeverNemesis)|r -- Active inside WOWEngine."
+    end
+    return "disabled", "|cffff9900Disabled|r -- Enable |cffffd100WOWEngine_ForeverNemesis|r or install standalone |cffffd100ForeverNemesis|r in the AddOn List."
+end
+
 local function RegisterSubcategoryPanel(subKey, subTitle, subPanel)
     SP.subPanels = SP.subPanels or {}
     SP.subCategories = SP.subCategories or {}
@@ -318,9 +330,10 @@ function SP:Init()
         local _, barkTxt = GetForeverBarkerModuleMode()
         local _, senseTxt = GetForeverSenseModuleMode()
         local _, crestTxt = GetForeverCrestModuleMode()
+        local _, nemTxt = GetForeverNemesisModuleMode()
         modBody:SetText(string.format(
-            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s\n  • |cffffd100ForeverPort Inn Network:|r %s\n  • |cffffd100ForeverBarker Market:|r %s\n  • |cffffd100ForeverSense Swapper:|r %s\n  • |cffffd100ForeverCrest Detector:|r %s",
-            snugTxt, waveTxt, portTxt, barkTxt, senseTxt, crestTxt
+            "  • |cffffd100Snuggies & Sleeping Bag:|r %s\n  • |cffffd100ForeverWaves Planner:|r %s\n  • |cffffd100ForeverPort Inn Network:|r %s\n  • |cffffd100ForeverBarker Market:|r %s\n  • |cffffd100ForeverSense Swapper:|r %s\n  • |cffffd100ForeverCrest Detector:|r %s\n  • |cffffd100ForeverNemesis PvP Scanner:|r %s",
+            snugTxt, waveTxt, portTxt, barkTxt, senseTxt, crestTxt, nemTxt
         ))
     end
 
@@ -1263,6 +1276,78 @@ function SP:Init()
         bCrestGuide:SetEnabled(enabled)
     end)
     RegisterSubcategoryPanel("forevercrest", "ForeverCrest Detector", pCrest)
+
+    -- ============================================================
+    -- SUBCATEGORY 11: ForeverNemesis PvP Kill Ledger & 3D Scanner
+    -- ============================================================
+    local pNemesis = CreateFrame("Frame", "WOWEngineOptSubForeverNemesis", UIParent)
+    local _, sNemesis = CreateSubHeader(pNemesis,
+        "|cff00aeffWOWEngine|r -- |cfff5a623ForeverNemesis PvP Scanner|r",
+        "PvP Kill Ledger, Revenge Tracker & 6-Layer NPCScan-Style 3D Character Auto-Scanner with rotatable 3D PlayerModel, live pulled stats & 1-click /targetexact alert card.")
+
+    local nemStatusLbl = pNemesis:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    nemStatusLbl:SetPoint("TOPLEFT", sNemesis, "BOTTOMLEFT", 0, -12)
+    nemStatusLbl:SetWidth(575)
+    nemStatusLbl:SetJustifyH("LEFT")
+
+    local bOpenNem = CreateActionButton(pNemesis, 166, 24, "Open ForeverNemesis (/fn)", function()
+        local api = NS.ForeverNemesis or _G.ForeverNemesis
+        if api and api.ToggleMainUI then
+            api:ToggleMainUI()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverNemesis module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bOpenNem:SetPoint("TOPLEFT", nemStatusLbl, "BOTTOMLEFT", 0, -14)
+
+    local bTestNem = CreateActionButton(pNemesis, 152, 24, "|cff4cff88Test 3D Alert (/fn test)|r", function()
+        local api = NS.ForeverNemesis or _G.ForeverNemesis
+        if api and api.TriggerTestPreview then
+            api:TriggerTestPreview()
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverNemesis module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bTestNem:SetPoint("LEFT", bOpenNem, "RIGHT", 8, 0)
+
+    local bNemGuide = CreateActionButton(pNemesis, 130, 24, "|cfff5a6234-Step Guide|r", function()
+        local api = NS.ForeverNemesis or _G.ForeverNemesis
+        if api and api.ShowGuide then
+            api:ShowGuide(1)
+        elseif NS.Print then
+            NS:Print("|cffff9900ForeverNemesis module is currently disabled in the AddOn List.|r")
+        end
+    end)
+    bNemGuide:SetPoint("LEFT", bTestNem, "RIGHT", 8, 0)
+
+    local nemInfo = pNemesis:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    nemInfo:SetPoint("TOPLEFT", bOpenNem, "BOTTOMLEFT", 0, -16)
+    nemInfo:SetWidth(575)
+    nemInfo:SetJustifyH("LEFT")
+    nemInfo:SetText(
+        "|cffffd100ForeverNemesis Quick Commands & TOS Guarantees:|r\n" ..
+        "  - |cff00ff88/nemesis|r (|cff00ff88/fn|r) or |cff00ff88/vengeance|r (|cff00ff88/vengance|r, |cff00ff88/fv|r) or |cff00ff88/he nemesis|r -- Open Kill Ledger & Hit List\n" ..
+        "  - |cff00ff88/fn add <Name>|r -- Add to Auto-Scanner   |   |cff00ff88/fn on|off|toggle|r -- Toggle 6-Layer Scanner   |   |cff00ff88/fn test|r -- 3D Preview\n" ..
+        "  - |cffffd100100% Interface 16001 & Blizzard TOS Compliant:|r Uses Blizzard Death Recap, Nameplates, Mouseover, Target, Soft-Enemy & Emotes (zero restricted combat-log hooks; 0.00 ms when OFF)."
+    )
+
+    pNemesis:SetScript("OnShow", function()
+        local mode, modeTxt = GetForeverNemesisModuleMode()
+        local api = NS.ForeverNemesis or _G.ForeverNemesis
+        local detLine = ""
+        if type(api) == "table" and type(api.IsScannerEnabled) == "function" then
+            local scTxt = api:IsScannerEnabled()
+                and ("|cff00ff88ON (" .. tostring(api.activeWatchCount or 0) .. " active targets)|r")
+                or "|cffaaaaaaOFF (0.00 ms dormant)|r"
+            detLine = "\n|cffffd1006-Layer Auto-Scanner:|r " .. scTxt
+        end
+        nemStatusLbl:SetText("|cffffd100Active Mode:|r " .. modeTxt .. detLine)
+        local enabled = (mode ~= "disabled")
+        bOpenNem:SetEnabled(enabled)
+        bTestNem:SetEnabled(enabled)
+        bNemGuide:SetEnabled(enabled)
+    end)
+    RegisterSubcategoryPanel("forevernemesis", "ForeverNemesis PvP Scanner", pNemesis)
 end
 
 local spInit = CreateFrame("Frame")

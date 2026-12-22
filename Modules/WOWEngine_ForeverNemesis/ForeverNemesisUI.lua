@@ -1,0 +1,2240 @@
+local addonName, NS = ...
+-- ============================================================================
+-- ForeverNemesisUI.lua -- NPCScan-Style 3D Character Alert Card, Split-View
+-- Kill Ledger & Hit List Dossier Window, Scanner Status Pill & 4-Step Guide
+-- Built exclusively for World of Warcraft: Forever (1.60.1 / Interface 16001)
+-- Strictly HIGH/MEDIUM strata | Zero Secure* Descendants | Dual Theme | 0 Overlaps
+-- ============================================================================
+
+local FN = (type(NS) == "table" and NS.ForeverNemesis) or _G.ForeverNemesis
+if type(FN) ~= "table" or FN._uiLoaded then
+    return
+end
+FN._uiLoaded = true
+
+local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
+local time = time
+local str_lower, str_upper, str_find, str_sub, str_gsub, str_match, str_format =
+    string.lower, string.upper, string.find, string.sub, string.gsub, string.match, string.format
+local math_floor, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
+    math.floor, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
+local tbl_insert, tbl_sort, tbl_concat = table.insert, table.sort, table.concat
+
+local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverNemesis") .. "\\Media\\ForeverNemesis-Icon"
+
+local CLASS_ICON_TCOORDS = _G.CLASS_ICON_TCOORDS or {
+    WARRIOR     = { 0.00, 0.25, 0.00, 0.25 },
+    MAGE        = { 0.25, 0.50, 0.00, 0.25 },
+    ROGUE       = { 0.50, 0.75, 0.00, 0.25 },
+    DRUID       = { 0.75, 1.00, 0.00, 0.25 },
+    HUNTER      = { 0.00, 0.25, 0.25, 0.50 },
+    SHAMAN      = { 0.25, 0.50, 0.25, 0.50 },
+    PRIEST      = { 0.50, 0.75, 0.25, 0.50 },
+    WARLOCK     = { 0.75, 1.00, 0.25, 0.50 },
+    PALADIN     = { 0.00, 0.25, 0.50, 0.75 },
+    DEATHKNIGHT = { 0.25, 0.50, 0.50, 0.75 },
+}
+
+local SORT_MODES = {
+    { id = "deaths",  label = "Sort: Most Deaths" },
+    { id = "recent",  label = "Sort: Most Recent" },
+    { id = "revenge", label = "Sort: Revenge Owed" },
+    { id = "name",    label = "Sort: Name (A-Z)" },
+    { id = "tracked", label = "Sort: Tracked First" },
+}
+
+-- ============================================================================
+-- Combat & Special-Frame Helpers
+-- ============================================================================
+
+local function InCombat()
+    if type(InCombatLockdown) == "function" then
+        local ok, v = pcall(InCombatLockdown)
+        return ok and v == true
+    end
+    return false
+end
+
+local function IsPlayerDeadNow()
+    if type(UnitIsDeadOrGhost) == "function" then
+        local ok, v = pcall(UnitIsDeadOrGhost, "player")
+        if ok and not FN:IsSecret(v) and v == true then
+            return true
+        end
+    end
+    return false
+end
+
+local function RegisterSpecialFrame(globalName)
+    if type(UISpecialFrames) ~= "table" or type(globalName) ~= "string" then return end
+    for i = 1, #UISpecialFrames do
+        if UISpecialFrames[i] == globalName then return end
+    end
+    tbl_insert(UISpecialFrames, globalName)
+end
+
+local function Trim(s)
+    if type(s) ~= "string" then return "" end
+    return str_gsub(str_gsub(s, "^%s+", ""), "%s+$", "")
+end
+
+local function FormatAgo(ts)
+    local t = tonumber(ts)
+    if not t or t <= 0 then return "Never" end
+    local now = (type(time) == "function" and time()) or t
+    local diff = math_max(0, now - t)
+    if diff < 60 then return "Just now" end
+    if diff < 3600 then return tostring(math_floor(diff / 60)) .. "m ago" end
+    if diff < 86400 then return tostring(math_floor(diff / 3600)) .. "h ago" end
+    return tostring(math_floor(diff / 86400)) .. "d ago"
+end
+
+local function FormatLevelRaceClass(rec)
+    if type(rec) ~= "table" then return "Unknown Character" end
+    local lvlTxt = "Lv ??"
+    if type(rec.level) == "number" and rec.level > 0 then
+        lvlTxt = "Lv " .. tostring(rec.level)
+    elseif rec.isSkullLevel then
+        lvlTxt = "Lv ?? (Skull)"
+    end
+    local race = (rec.raceLoc and rec.raceLoc ~= "") and rec.raceLoc or ""
+    local cls = (rec.classLoc and rec.classLoc ~= "") and rec.classLoc
+        or ((rec.classFile and rec.classFile ~= "") and rec.classFile or "Player")
+    local sexTxt = (rec.sex == 2 and " (M)") or (rec.sex == 3 and " (F)") or ""
+    if race ~= "" then
+        return lvlTxt .. " " .. race .. " " .. cls .. sexTxt
+    end
+    return lvlTxt .. " " .. cls .. sexTxt
+end
+
+-- ============================================================================
+-- Dual Theme Helper (IllusoryBias Navy/Crimson/Gold vs Standard WoW)
+-- ============================================================================
+
+function FN:GetActiveTheme()
+    if self.wowEngineNS and type(WOWEngineDB) == "table" and WOWEngineDB.theme then
+        local wt = str_lower(tostring(WOWEngineDB.theme))
+        if str_find(wt, "wow", 1, true) or str_find(wt, "standard", 1, true) then
+            return "wow"
+        end
+        return "navy"
+    end
+    local s = self:GetSettings()
+    return (s.theme == "wow") and "wow" or "navy"
+end
+
+function FN:ApplyThemeBackdrop(frame, kind)
+    if not frame or not frame.SetBackdrop then return end
+    local theme = self:GetActiveTheme()
+    pcall(function()
+        if kind == "alert" then
+            frame:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            if theme == "wow" then
+                frame:SetBackdropColor(0.10, 0.07, 0.07, 0.96)
+                frame:SetBackdropBorderColor(0.82, 0.58, 0.24, 1.0)
+            else
+                frame:SetBackdropColor(0.05, 0.09, 0.18, 0.97)
+                frame:SetBackdropBorderColor(0.94, 0.24, 0.28, 1.0)
+            end
+        elseif kind == "panel" then
+            frame:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 10,
+                insets = { left = 2, right = 2, top = 2, bottom = 2 },
+            })
+            if theme == "wow" then
+                frame:SetBackdropColor(0.07, 0.07, 0.09, 0.88)
+                frame:SetBackdropBorderColor(0.52, 0.48, 0.38, 0.90)
+            else
+                frame:SetBackdropColor(0.06, 0.13, 0.24, 0.90)
+                frame:SetBackdropBorderColor(0.18, 0.42, 0.66, 0.90)
+            end
+        elseif kind == "pill" then
+            frame:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 10,
+                insets = { left = 2, right = 2, top = 2, bottom = 2 },
+            })
+            local on = self:IsScannerEnabled()
+            if theme == "wow" then
+                frame:SetBackdropColor(0.09, 0.09, 0.11, 0.94)
+                frame:SetBackdropBorderColor(on and 0.82 or 0.45, on and 0.66 or 0.45, on and 0.24 or 0.48, 1.0)
+            else
+                frame:SetBackdropColor(0.04, 0.10, 0.19, 0.95)
+                frame:SetBackdropBorderColor(on and 0.96 or 0.32, on and 0.65 or 0.40, on and 0.14 or 0.52, 1.0)
+            end
+        else
+            frame:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            if theme == "wow" then
+                frame:SetBackdropColor(0.08, 0.08, 0.10, 0.96)
+                frame:SetBackdropBorderColor(0.72, 0.62, 0.36, 1.0)
+            else
+                frame:SetBackdropColor(0.04, 0.10, 0.19, 0.97)
+                frame:SetBackdropBorderColor(0.96, 0.65, 0.14, 1.0)
+            end
+        end
+    end)
+end
+
+local function CreateThemedFrame(frameType, name, parent, extra)
+    local tmpl = extra
+    if BackdropTemplateMixin then
+        tmpl = (tmpl and tmpl ~= "") and (tmpl .. ",BackdropTemplate") or "BackdropTemplate"
+    end
+    return CreateFrame(frameType, name, parent, tmpl)
+end
+
+local function CreateStyledEditBox(parent, width, height)
+    local eb = CreateThemedFrame("EditBox", nil, parent)
+    eb:SetSize(width, height)
+    eb:SetAutoFocus(false)
+    if eb.SetFontObject then eb:SetFontObject("ChatFontNormal") end
+    if eb.SetTextInsets then eb:SetTextInsets(6, 6, 2, 2) end
+    if eb.SetMaxLetters then eb:SetMaxLetters(64) end
+    FN:ApplyThemeBackdrop(eb, "panel")
+    eb:SetScript("OnEscapePressed", function(selfEb) selfEb:ClearFocus() end)
+    return eb
+end
+
+-- ============================================================================
+-- 3D PlayerModel Helper (Mouse-Drag Rotation + Class Crest Fallback)
+-- ============================================================================
+
+local function AttachModelRotation(model)
+    if not model then return end
+    model._facing = 0.22
+    model:EnableMouse(true)
+    model:SetScript("OnMouseDown", function(selfM, btn)
+        if btn == "LeftButton" and type(GetCursorPosition) == "function" then
+            local cx = GetCursorPosition()
+            selfM._dragX = cx
+            selfM:SetScript("OnUpdate", function(m)
+                if type(GetCursorPosition) ~= "function" then return end
+                local nx = GetCursorPosition()
+                if nx and m._dragX then
+                    local dx = (nx - m._dragX) * 0.015
+                    m._dragX = nx
+                    m._facing = (m._facing or 0) + dx
+                    if m.SetFacing then pcall(m.SetFacing, m, m._facing) end
+                end
+            end)
+        end
+    end)
+    model:SetScript("OnMouseUp", function(selfM)
+        selfM._dragX = nil
+        selfM:SetScript("OnUpdate", nil)
+    end)
+    model:SetScript("OnHide", function(selfM)
+        selfM._dragX = nil
+        selfM:SetScript("OnUpdate", nil)
+    end)
+end
+
+local function Update3DViewport(box, rec, unitToken)
+    if not box then return false end
+    local applied3D = false
+    if unitToken and type(unitToken) == "string" and unitToken ~= "" and type(UnitExists) == "function" then
+        local okEx, ex = pcall(UnitExists, unitToken)
+        if okEx and not FN:IsSecret(ex) and ex == true and box.model then
+            if box.model.ClearModel then pcall(box.model.ClearModel, box.model) end
+            local okSet = false
+            if box.model.SetUnit then
+                okSet = pcall(box.model.SetUnit, box.model, unitToken)
+            end
+            if okSet then
+                if box.model.SetPortraitZoom then pcall(box.model.SetPortraitZoom, box.model, 0) end
+                box.model._facing = 0.22
+                if box.model.SetFacing then pcall(box.model.SetFacing, box.model, 0.22) end
+                box.model:Show()
+                applied3D = true
+            end
+        end
+    end
+
+    if applied3D then
+        if box.fallbackIcon then box.fallbackIcon:Hide() end
+        if box.fallbackText then box.fallbackText:Hide() end
+    else
+        if box.model then box.model:Hide() end
+        local cf = rec and rec.classFile and str_upper(tostring(rec.classFile)) or nil
+        local tc = cf and CLASS_ICON_TCOORDS[cf] or nil
+        if box.fallbackIcon then
+            if tc then
+                box.fallbackIcon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
+                box.fallbackIcon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+            else
+                box.fallbackIcon:SetTexture(ICON_PATH)
+                box.fallbackIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            end
+            box.fallbackIcon:Show()
+        end
+        if box.fallbackText then
+            box.fallbackText:SetText("Target in-game\nfor live 3D gear")
+            box.fallbackText:Show()
+        end
+    end
+    return applied3D
+end
+
+-- ============================================================================
+-- Out-of-Combat UIParent SecureActionButtonTemplate Overlay (/targetexact)
+-- Preserves all 5 Snuggies v1.1.0.03 (ERR-107) & ERR-045 guarantees:
+--   1. Parented strictly to UIParent (0 Secure* children in AlertFrame!)
+--   2. HIGH strata + SetToplevel(true) + FrameLevel = max(win, slot) + 30
+--   3. "[combat] hide; show" state driver, unconditionally unregistered on hide
+--   4. ActionButtonUseKeyDown 0/1 AnyDown/AnyUp sync + eager pre-armed macrotext
+--   5. Mid-combat close queues clean Hide() on PLAYER_REGEN_ENABLED
+-- ============================================================================
+
+local function QueryActionButtonUseKeyDown()
+    if type(GetCVarBool) == "function" then
+        local ok, val = pcall(GetCVarBool, "ActionButtonUseKeyDown")
+        if ok and val ~= nil then return val and true or false end
+    end
+    if C_CVar and type(C_CVar.GetCVarBool) == "function" then
+        local ok, val = pcall(C_CVar.GetCVarBool, "ActionButtonUseKeyDown")
+        if ok and val ~= nil then return val and true or false end
+    end
+    if type(GetCVar) == "function" then
+        local ok, raw = pcall(GetCVar, "ActionButtonUseKeyDown")
+        if ok and raw ~= nil then
+            return (tostring(raw) == "1" or tostring(raw) == "true")
+        end
+    end
+    return false
+end
+
+local function SetSecureStateDriver(btn, active)
+    if not btn then return end
+    if active then
+        if not btn._hasStateDriver then
+            if type(RegisterStateDriver) == "function" then
+                pcall(RegisterStateDriver, btn, "visibility", "[combat] hide; show")
+            end
+            btn._hasStateDriver = true
+        end
+    else
+        if type(UnregisterStateDriver) == "function" then
+            pcall(UnregisterStateDriver, btn, "visibility")
+        end
+        btn._hasStateDriver = false
+    end
+end
+
+function FN:DisarmTargetSecureOverlay()
+    local btn = self.targetSecureBtn
+    if not btn then return end
+    SetSecureStateDriver(btn, false)
+    if InCombat() then
+        self._pendingHideSecureOverlay = true
+    else
+        self._pendingHideSecureOverlay = false
+        btn:SetAttribute("macrotext", "")
+        btn:SetAttribute("macrotext1", "")
+        btn:ClearAllPoints()
+        btn:Hide()
+    end
+end
+
+function FN:SyncTargetSecureOverlay()
+    local af = self.alertFrame
+    if not af or not af:IsShown() or not af.targetSlotBtn then
+        self:DisarmTargetSecureOverlay()
+        return
+    end
+
+    local slot = af.targetSlotBtn
+    local targetName = Trim(tostring(af._targetExactName or ""))
+    if targetName == "" then
+        slot:SetText("Target Nemesis")
+        slot:Disable()
+        self:DisarmTargetSecureOverlay()
+        return
+    end
+
+    local shortLabel = (#targetName > 12) and (str_sub(targetName, 1, 11) .. "..") or targetName
+    if InCombat() then
+        slot:SetText("Target (In Combat)")
+        slot:Disable()
+        return
+    end
+
+    slot:SetText("Target " .. shortLabel)
+    slot:Enable()
+
+    if not self.targetSecureBtn then
+        local sec = CreateFrame("Button", "ForeverNemesisTargetSecureBtn", UIParent, "SecureActionButtonTemplate, UIPanelButtonTemplate")
+        sec:SetFrameStrata("HIGH")
+        if sec.SetToplevel then sec:SetToplevel(true) end
+        sec:RegisterForClicks("AnyDown", "AnyUp")
+        sec:SetAttribute("type", "macro")
+        sec:SetAttribute("type1", "macro")
+        sec:SetScript("PostClick", function()
+            if FN.alertFrame and FN.alertFrame:IsShown() and FN.currentAlertKey then
+                local lu = FN:FindLiveUnitForKey(FN.currentAlertKey)
+                if lu then
+                    FN:PullUnitStats(lu, "Target Click")
+                end
+            end
+        end)
+        sec:Hide()
+        self.targetSecureBtn = sec
+    end
+
+    local btn = self.targetSecureBtn
+    local cleanMacroTarget = str_gsub(targetName, "[\r\n]", "")
+    local macro = "/targetexact " .. cleanMacroTarget
+    if #macro > 250 then macro = str_sub(macro, 1, 250) end
+
+    btn:SetAttribute("useOnKeyDown", QueryActionButtonUseKeyDown())
+    btn:SetAttribute("type", "macro")
+    btn:SetAttribute("type1", "macro")
+    btn:SetAttribute("macrotext", macro)
+    btn:SetAttribute("macrotext1", macro)
+    btn:SetText("|cfff5a623Target " .. shortLabel .. "|r")
+
+    local winLvl = (af.GetFrameLevel and af:GetFrameLevel()) or 10
+    local slotLvl = (slot.GetFrameLevel and slot:GetFrameLevel()) or (winLvl + 1)
+    btn:SetFrameStrata("HIGH")
+    btn:SetFrameLevel(math_min(9000, math_max(winLvl, slotLvl) + 30))
+    btn:ClearAllPoints()
+    btn:SetPoint("TOPLEFT", slot, "TOPLEFT", 0, 0)
+    btn:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", 0, 0)
+    btn:SetSize(slot:GetWidth(), slot:GetHeight())
+    SetSecureStateDriver(btn, true)
+    btn:Show()
+end
+
+-- ============================================================================
+-- Window 1: NPCScan-Style 3D Character & Pulled Stats Alert Card (380 x 196)
+-- ============================================================================
+
+function FN:EnsureAlertFrame()
+    if self.alertFrame then return self.alertFrame end
+
+    local f = CreateThemedFrame("Frame", "ForeverNemesisAlertFrame", UIParent)
+    f:SetSize(380, 196)
+    local pos = self:GetSettings().alertPos
+    f:SetPoint(pos.point or "TOP", UIParent, pos.point or "TOP", pos.x or 0, pos.y or -132)
+    f:SetFrameStrata("HIGH")
+    if f.SetToplevel then f:SetToplevel(true) end
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    self:ApplyThemeBackdrop(f, "alert")
+    RegisterSpecialFrame("ForeverNemesisAlertFrame")
+
+    f:SetScript("OnDragStart", function(selfF) selfF:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfF)
+        selfF:StopMovingOrSizing()
+        local pt, _, _, x, y = selfF:GetPoint(1)
+        if type(pt) == "string" and type(x) == "number" and type(y) == "number" then
+            FN:GetSettings().alertPos = { point = pt, x = math_floor(x + 0.5), y = math_floor(y + 0.5) }
+        end
+        if not InCombat() then FN:SyncTargetSecureOverlay() end
+    end)
+    f:SetScript("OnMouseDown", function()
+        if not InCombat() then FN:SyncTargetSecureOverlay() end
+    end)
+    f:SetScript("OnMouseUp", function()
+        if not InCombat() then FN:SyncTargetSecureOverlay() end
+    end)
+    f:Hide()
+    f:SetScript("OnHide", function()
+        FN.currentAlertKey = nil
+        FN.currentAlertUnit = nil
+        FN:DisarmTargetSecureOverlay()
+    end)
+
+    -- Crimson/Gold Pulse Glow Overlay (0.00 ms native AnimationGroup!)
+    local glow = f:CreateTexture(nil, "BACKGROUND")
+    glow:SetPoint("TOPLEFT", 3, -3)
+    glow:SetPoint("BOTTOMRIGHT", -3, 3)
+    if glow.SetColorTexture then glow:SetColorTexture(0.75, 0.12, 0.16, 0.22) end
+    if glow.CreateAnimationGroup then
+        local ag = glow:CreateAnimationGroup()
+        ag:SetLooping("BOUNCE")
+        local a1 = ag:CreateAnimation("Alpha")
+        a1:SetFromAlpha(0.15)
+        a1:SetToAlpha(0.75)
+        a1:SetDuration(0.55)
+        f.pulseAnim = ag
+    end
+    f.glow = glow
+
+    local hdrBg = f:CreateTexture(nil, "ARTWORK")
+    hdrBg:SetPoint("TOPLEFT", 4, -4)
+    hdrBg:SetPoint("TOPRIGHT", -4, -4)
+    hdrBg:SetHeight(24)
+    if hdrBg.SetColorTexture then hdrBg:SetColorTexture(0.36, 0.06, 0.10, 0.92) end
+    f.hdrBg = hdrBg
+
+    local hdrTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hdrTitle:SetPoint("TOPLEFT", 12, -8)
+    hdrTitle:SetWidth(328)
+    hdrTitle:SetHeight(16)
+    hdrTitle:SetJustifyH("LEFT")
+    hdrTitle:SetText("|cffff4d4dNEMESIS DETECTED|r |cfff5a623-- 3D AUTO-SCANNER|r")
+    f.hdrTitle = hdrTitle
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(24, 24)
+    closeBtn:SetPoint("TOPRIGHT", -4, -4)
+    closeBtn:SetScript("OnClick", function() f:Hide() end)
+    f.closeBtn = closeBtn
+
+    -- Left 3D Character Model Box (110 x 120 at x=12..122, y=-34..-154)
+    local modelBox = CreateThemedFrame("Frame", nil, f)
+    modelBox:SetSize(110, 120)
+    modelBox:SetPoint("TOPLEFT", 12, -34)
+    self:ApplyThemeBackdrop(modelBox, "panel")
+
+    local model = CreateFrame("PlayerModel", nil, modelBox)
+    model:SetPoint("TOPLEFT", 3, -3)
+    model:SetPoint("BOTTOMRIGHT", -3, 3)
+    AttachModelRotation(model)
+    modelBox.model = model
+
+    local fbIcon = modelBox:CreateTexture(nil, "ARTWORK")
+    fbIcon:SetSize(40, 40)
+    fbIcon:SetPoint("TOP", modelBox, "TOP", 0, -22)
+    modelBox.fallbackIcon = fbIcon
+
+    local fbTxt = modelBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    fbTxt:SetPoint("BOTTOM", modelBox, "BOTTOM", 0, 10)
+    fbTxt:SetWidth(98)
+    fbTxt:SetHeight(28)
+    fbTxt:SetJustifyH("CENTER")
+    modelBox.fallbackText = fbTxt
+    f.modelBox = modelBox
+
+    -- Right Pulled Stats Stack (x=130..368, width=238, non-overlapping 16px rows)
+    local function MakeAlertLine(yOff, fontObj, h)
+        local fs = f:CreateFontString(nil, "OVERLAY", fontObj or "GameFontHighlightSmall")
+        fs:SetPoint("TOPLEFT", 130, yOff)
+        fs:SetWidth(238)
+        fs:SetHeight(h or 14)
+        fs:SetJustifyH("LEFT")
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        return fs
+    end
+
+    f.nameFS   = MakeAlertLine(-34,  "GameFontNormalLarge", 16)
+    f.metaFS   = MakeAlertLine(-52,  "GameFontHighlightSmall", 14)
+    f.statFS   = MakeAlertLine(-68,  "GameFontHighlightSmall", 14)
+    f.rivalFS  = MakeAlertLine(-86,  "GameFontHighlightSmall", 14)
+    f.kbNoteFS = MakeAlertLine(-104, "GameFontHighlightSmall", 14)
+    f.locFS    = MakeAlertLine(-122, "GameFontHighlightSmall", 14)
+    f.hintFS   = MakeAlertLine(-140, "GameFontDisableSmall", 14)
+
+    -- Bottom Action Row (y=-162, h=24: [Target] 152px | [Pin Spot] 104px | [Dismiss] 84px)
+    local targetSlotBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    targetSlotBtn:SetSize(152, 24)
+    targetSlotBtn:SetPoint("TOPLEFT", 12, -162)
+    targetSlotBtn:SetText("Target Nemesis")
+    targetSlotBtn:SetScript("OnEnter", function()
+        if not InCombat() then FN:SyncTargetSecureOverlay() end
+    end)
+    targetSlotBtn:SetScript("OnClick", function()
+        if InCombat() then
+            FN:Print("Cannot arm /targetexact mid-combat; click Target as soon as combat drops.")
+        end
+    end)
+    f.targetSlotBtn = targetSlotBtn
+
+    local pinBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    pinBtn:SetSize(104, 24)
+    pinBtn:SetPoint("TOPLEFT", 172, -162)
+    pinBtn:SetText("Pin Spot")
+    pinBtn:SetScript("OnClick", function()
+        local r = f._currentRec
+        if r then
+            FN:PinLocation(r.lastZone, r.lastMapID, r.lastX, r.lastY, r.name)
+        end
+    end)
+    f.pinBtn = pinBtn
+
+    local dismissBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    dismissBtn:SetSize(84, 24)
+    dismissBtn:SetPoint("TOPLEFT", 284, -162)
+    dismissBtn:SetText("Dismiss")
+    dismissBtn:SetScript("OnClick", function() f:Hide() end)
+    f.dismissBtn = dismissBtn
+
+    self.alertFrame = f
+    return f
+end
+
+function FN:PopulateAlertCard(rec, unitToken, sourceLabel, isUpdateOnly)
+    if type(rec) ~= "table" then return end
+    if IsPlayerDeadNow() then return end
+
+    local f = self:EnsureAlertFrame()
+    self:ApplyThemeBackdrop(f, "alert")
+    f._currentRec = rec
+    f._targetExactName = rec.name or ""
+
+    local guildPart = (rec.guildName and rec.guildName ~= "")
+        and (" |cff9bb3cc<" .. tostring(rec.guildName) .. ">|r")
+        or ""
+    f.nameFS:SetText(self:ColorizeName(rec.fullName or rec.name, rec.classFile) .. guildPart)
+
+    local rankPart = (rec.pvpRankName and rec.pvpRankName ~= "") and (" • |cfff5a623" .. rec.pvpRankName .. "|r") or ""
+    f.metaFS:SetText(FormatLevelRaceClass(rec) .. rankPart)
+
+    local hpTxt = "-- HP"
+    if type(rec.curHP) == "number" and type(rec.maxHP) == "number" and rec.maxHP > 100 then
+        hpTxt = self:FormatNumber(rec.curHP) .. "/" .. self:FormatNumber(rec.maxHP) .. " HP"
+    elseif type(rec.maxHP) == "number" and rec.maxHP > 100 then
+        hpTxt = self:FormatNumber(rec.maxHP) .. " Max HP"
+    end
+    local rngTxt = (rec.rangeBand and rec.rangeBand ~= "") and (" • " .. rec.rangeBand) or ""
+    f.statFS:SetText("|cff4cff88" .. hpTxt .. "|r" .. rngTxt .. " • |cff00aeff" .. tostring(sourceLabel or "Scanner") .. "|r")
+
+    f.rivalFS:SetText(str_format(
+        "Killed You: |cffff4d4d%dx|r   |   Revenge: |cff4cff88%dx|r",
+        tonumber(rec.deathsTo) or 0,
+        tonumber(rec.revengeKills) or 0
+    ))
+
+    if rec.note and rec.note ~= "" then
+        f.kbNoteFS:SetText("|cfff5a623Note:|r " .. tostring(rec.note))
+    elseif rec.lastKillingSpell and rec.lastKillingSpell ~= "" then
+        local amt = (tonumber(rec.lastKillingAmount) or 0) > 0 and (" (" .. self:FormatNumber(rec.lastKillingAmount) .. ")") or ""
+        f.kbNoteFS:SetText("|cffff8080Last KB:|r " .. tostring(rec.lastKillingSpell) .. amt)
+    else
+        f.kbNoteFS:SetText("|cff9bb3ccTracked Hit List Target|r")
+    end
+
+    local coordPart = (rec.lastX and rec.lastY) and str_format(" (%.1f, %.1f)", rec.lastX, rec.lastY) or ""
+    local zoneName = (rec.lastSubZone and rec.lastSubZone ~= "") and (tostring(rec.lastZone or "") .. " - " .. rec.lastSubZone) or tostring(rec.lastZone or "Nearby")
+    f.locFS:SetText("|cffd7e3f4" .. zoneName .. coordPart .. "|r")
+
+    local has3D = Update3DViewport(f.modelBox, rec, unitToken)
+    f.hintFS:SetText(str_format(
+        "Sightings: %dx • %s",
+        tonumber(rec.sightings) or 1,
+        has3D and "Drag 3D model to rotate" or "Click Target to load 3D model"
+    ))
+
+    local s = self:GetSettings()
+    if f.glow then
+        if s.flashAlertBorder ~= false then
+            f.glow:Show()
+            if f.pulseAnim and f.pulseAnim.Play then pcall(f.pulseAnim.Play, f.pulseAnim) end
+        else
+            if f.pulseAnim and f.pulseAnim.Stop then pcall(f.pulseAnim.Stop, f.pulseAnim) end
+            f.glow:Hide()
+        end
+    end
+
+    if not isUpdateOnly then
+        if s.playSound ~= false and type(PlaySound) == "function" then
+            pcall(PlaySound, tonumber(s.soundID) or 8959, "Master")
+        end
+        if RaidNotice_AddMessage and RaidWarningFrame then
+            pcall(RaidNotice_AddMessage, RaidWarningFrame,
+                "NEMESIS SPOTTED: " .. tostring(rec.name) .. " (" .. tostring(sourceLabel or "Scanner") .. ")",
+                { r = 1.0, g = 0.28, b = 0.28 })
+        end
+    end
+
+    self.currentAlertKey = rec.key
+    self.currentAlertUnit = unitToken
+    f:Show()
+    self:SyncTargetSecureOverlay()
+end
+
+-- ============================================================================
+-- Window 2: Compact Draggable On-Screen Scanner Status Pill (176 x 26)
+-- ============================================================================
+
+function FN:EnsurePillFrame()
+    if self.pillFrame then return self.pillFrame end
+
+    local p = CreateThemedFrame("Button", "ForeverNemesisPillFrame", UIParent)
+    p:SetSize(176, 26)
+    local pos = self:GetSettings().pillPos
+    p:SetPoint(pos.point or "TOP", UIParent, pos.point or "TOP", pos.x or 180, pos.y or -36)
+    p:SetFrameStrata("MEDIUM")
+    p:SetClampedToScreen(true)
+    p:EnableMouse(true)
+    p:SetMovable(true)
+    p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    p:RegisterForDrag("LeftButton")
+
+    local ic = p:CreateTexture(nil, "ARTWORK")
+    ic:SetSize(16, 16)
+    ic:SetPoint("LEFT", p, "LEFT", 7, 0)
+    ic:SetTexture(ICON_PATH)
+    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    p.icon = ic
+
+    local lbl = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    lbl:SetPoint("LEFT", p, "LEFT", 27, 0)
+    lbl:SetWidth(142)
+    lbl:SetHeight(16)
+    lbl:SetJustifyH("LEFT")
+    if lbl.SetWordWrap then lbl:SetWordWrap(false) end
+    p.label = lbl
+
+    p:SetScript("OnDragStart", function(selfP) selfP:StartMoving() end)
+    p:SetScript("OnDragStop", function(selfP)
+        selfP:StopMovingOrSizing()
+        local pt, _, _, x, y = selfP:GetPoint(1)
+        if type(pt) == "string" and type(x) == "number" and type(y) == "number" then
+            FN:GetSettings().pillPos = { point = pt, x = math_floor(x + 0.5), y = math_floor(y + 0.5) }
+        end
+    end)
+    p:SetScript("OnClick", function(_, mouseBtn)
+        if mouseBtn == "RightButton" then
+            FN:ToggleMainUI()
+        else
+            FN:ToggleScanner(false)
+        end
+    end)
+    p:SetScript("OnEnter", function(selfP)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfP, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine("|cff00aeffForeverNemesis|r |cfff5a623Auto-Scanner Pill|r")
+        GameTooltip:AddLine("Left-Click: Toggle 6-Layer Scanner ON / OFF", 0.85, 0.92, 1.0)
+        GameTooltip:AddLine("Right-Click: Open Kill Ledger & Hit List (/nemesis)", 0.85, 0.92, 1.0)
+        GameTooltip:AddLine("Drag: Reposition Status Pill", 0.72, 0.80, 0.90)
+        GameTooltip:Show()
+    end)
+    p:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    self.pillFrame = p
+    self:RefreshPillFrame()
+    return p
+end
+
+function FN:RefreshPillFrame()
+    local s = self:GetSettings()
+    if s.showStatusPill == false then
+        if self.pillFrame then self.pillFrame:Hide() end
+        return
+    end
+    local p = self:EnsurePillFrame()
+    self:ApplyThemeBackdrop(p, "pill")
+    if self:IsScannerEnabled() then
+        p.label:SetText("|cff4cff88Nemesis Scan: ON|r |cfff5a623(" .. tostring(self.activeWatchCount) .. ")|r")
+    else
+        p.label:SetText("|cff9bb3ccNemesis Scan: OFF|r")
+    end
+    p:Show()
+end
+
+-- ============================================================================
+-- Window 3: Main Command Window + 3D Character Dossier (704 x 484)
+-- Global names: ForeverNemesisFrame (and aliased ForeverNemesisMainFrame)
+-- ============================================================================
+
+local function CreateCheckRow(parent, x, y, textLabel, onToggle)
+    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    cb:SetSize(24, 24)
+    cb:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 28, y - 5)
+    fs:SetWidth(388)
+    fs:SetHeight(14)
+    fs:SetJustifyH("LEFT")
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    fs:SetText(textLabel)
+    cb:SetScript("OnClick", function(selfCb)
+        onToggle(selfCb:GetChecked() == true)
+    end)
+    return cb, fs
+end
+
+function FN:EnsureMainFrame()
+    if self.mainFrame then return self.mainFrame end
+
+    local f = CreateThemedFrame("Frame", "ForeverNemesisFrame", UIParent)
+    _G.ForeverNemesisMainFrame = f
+    f:SetSize(704, 484)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 18)
+    f:SetFrameStrata("HIGH")
+    if f.SetToplevel then f:SetToplevel(true) end
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(selfF) selfF:StartMoving() end)
+    f:SetScript("OnDragStop", function(selfF) selfF:StopMovingOrSizing() end)
+    self:ApplyThemeBackdrop(f, "window")
+    RegisterSpecialFrame("ForeverNemesisFrame")
+
+    f._activeTab = 1
+    f._sortIdx = 1
+    f._killPage = 1
+    f._watchPage = 1
+    f._searchQuery = ""
+
+    -- Header Bar (y=-4..-52)
+    local hdrBg = f:CreateTexture(nil, "ARTWORK")
+    hdrBg:SetPoint("TOPLEFT", 4, -4)
+    hdrBg:SetPoint("TOPRIGHT", -4, -4)
+    hdrBg:SetHeight(48)
+    if hdrBg.SetColorTexture then hdrBg:SetColorTexture(0.06, 0.15, 0.30, 0.94) end
+    f.hdrBg = hdrBg
+
+    local hdrIcon = f:CreateTexture(nil, "OVERLAY")
+    hdrIcon:SetSize(26, 26)
+    hdrIcon:SetPoint("TOPLEFT", 12, -13)
+    hdrIcon:SetTexture(ICON_PATH)
+    hdrIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    local titleFS = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    titleFS:SetPoint("TOPLEFT", 44, -10)
+    titleFS:SetWidth(286)
+    titleFS:SetHeight(18)
+    titleFS:SetJustifyH("LEFT")
+    titleFS:SetText("|cff00aeffForeverNemesis|r |cfff5a623v" .. self.VERSION .. "|r")
+    f.titleFS = titleFS
+
+    local subFS = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subFS:SetPoint("TOPLEFT", 44, -30)
+    subFS:SetWidth(286)
+    subFS:SetHeight(14)
+    subFS:SetJustifyH("LEFT")
+    subFS:SetText("PvP Kill Ledger & 3D Character Auto-Scanner")
+    f.subFS = subFS
+
+    -- Header Action Buttons (x=338..672, non-overlapping 6px gaps)
+    local scanToggleBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    scanToggleBtn:SetSize(112, 24)
+    scanToggleBtn:SetPoint("TOPLEFT", 338, -14)
+    scanToggleBtn:SetScript("OnClick", function() FN:ToggleScanner(false) end)
+    f.scanToggleBtn = scanToggleBtn
+
+    local addTargetBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    addTargetBtn:SetSize(104, 24)
+    addTargetBtn:SetPoint("TOPLEFT", 456, -14)
+    addTargetBtn:SetText("+ Add Target")
+    addTargetBtn:SetScript("OnClick", function() FN:AddCurrentTargetToWatchlist() end)
+    f.addTargetBtn = addTargetBtn
+
+    local guideBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    guideBtn:SetSize(54, 24)
+    guideBtn:SetPoint("TOPLEFT", 566, -14)
+    guideBtn:SetText("? Guide")
+    guideBtn:SetScript("OnClick", function() FN:ShowGuide(1, true) end)
+    f.guideBtn = guideBtn
+
+    local themeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    themeBtn:SetSize(46, 24)
+    themeBtn:SetPoint("TOPLEFT", 626, -14)
+    themeBtn:SetText("Theme")
+    themeBtn:SetScript("OnClick", function()
+        if FN.wowEngineNS and FN.wowEngineNS.Theme and type(FN.wowEngineNS.Theme.Toggle) == "function" then
+            FN.wowEngineNS.Theme:Toggle(true)
+        else
+            local s = FN:GetSettings()
+            s.theme = (s.theme == "wow") and "navy" or "wow"
+        end
+        FN:RefreshAllUI()
+    end)
+    f.themeBtn = themeBtn
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(24, 24)
+    closeBtn:SetPoint("TOPRIGHT", -4, -6)
+    closeBtn:SetScript("OnClick", function() f:Hide() end)
+    f.closeBtn = closeBtn
+
+    -- Top Tab Buttons (y=-58, h=24)
+    local tab1Btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    tab1Btn:SetSize(148, 24)
+    tab1Btn:SetPoint("TOPLEFT", 14, -58)
+    tab1Btn:SetScript("OnClick", function() f._activeTab = 1; FN:RefreshMainFrame() end)
+    f.tab1Btn = tab1Btn
+
+    local tab2Btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    tab2Btn:SetSize(156, 24)
+    tab2Btn:SetPoint("TOPLEFT", 168, -58)
+    tab2Btn:SetScript("OnClick", function() f._activeTab = 2; FN:RefreshMainFrame() end)
+    f.tab2Btn = tab2Btn
+
+    local tab3Btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    tab3Btn:SetSize(122, 24)
+    tab3Btn:SetPoint("TOPLEFT", 330, -58)
+    tab3Btn:SetScript("OnClick", function() f._activeTab = 3; FN:RefreshMainFrame() end)
+    f.tab3Btn = tab3Btn
+
+    -- Left Main Content Pane (438 x 382 at TOPLEFT 14, -88)
+    local leftPane = CreateThemedFrame("Frame", nil, f)
+    leftPane:SetSize(438, 382)
+    leftPane:SetPoint("TOPLEFT", 14, -88)
+    self:ApplyThemeBackdrop(leftPane, "panel")
+    f.leftPane = leftPane
+
+    -- ========================================================================
+    -- TAB 1 PANE: Kill Ledger (All Players Who Killed You)
+    -- ========================================================================
+    local t1 = CreateFrame("Frame", nil, leftPane)
+    t1:SetAllPoints(leftPane)
+    f.tab1Pane = t1
+
+    local sLbl = t1:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    sLbl:SetPoint("TOPLEFT", 8, -12)
+    sLbl:SetWidth(46)
+    sLbl:SetHeight(14)
+    sLbl:SetJustifyH("LEFT")
+    sLbl:SetText("Search:")
+
+    local searchBox = CreateStyledEditBox(t1, 148, 22)
+    searchBox:SetPoint("TOPLEFT", 56, -8)
+    searchBox:SetScript("OnTextChanged", function(selfEb)
+        f._searchQuery = str_lower(Trim(selfEb:GetText() or ""))
+        f._killPage = 1
+        FN:RefreshMainFrame()
+    end)
+    searchBox:SetScript("OnEnterPressed", function(selfEb) selfEb:ClearFocus() end)
+    t1.searchBox = searchBox
+
+    local sortBtn = CreateFrame("Button", nil, t1, "UIPanelButtonTemplate")
+    sortBtn:SetSize(140, 22)
+    sortBtn:SetPoint("TOPLEFT", 210, -8)
+    sortBtn:SetScript("OnClick", function()
+        f._sortIdx = (f._sortIdx % #SORT_MODES) + 1
+        f._killPage = 1
+        FN:RefreshMainFrame()
+    end)
+    t1.sortBtn = sortBtn
+
+    local kPrevBtn = CreateFrame("Button", nil, t1, "UIPanelButtonTemplate")
+    kPrevBtn:SetSize(22, 22)
+    kPrevBtn:SetPoint("TOPLEFT", 356, -8)
+    kPrevBtn:SetText("<")
+    kPrevBtn:SetScript("OnClick", function()
+        if f._killPage > 1 then f._killPage = f._killPage - 1; FN:RefreshMainFrame() end
+    end)
+    t1.prevBtn = kPrevBtn
+
+    local kPageLbl = t1:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    kPageLbl:SetPoint("TOPLEFT", 380, -12)
+    kPageLbl:SetWidth(26)
+    kPageLbl:SetHeight(14)
+    kPageLbl:SetJustifyH("CENTER")
+    t1.pageLbl = kPageLbl
+
+    local kNextBtn = CreateFrame("Button", nil, t1, "UIPanelButtonTemplate")
+    kNextBtn:SetSize(22, 22)
+    kNextBtn:SetPoint("TOPLEFT", 408, -8)
+    kNextBtn:SetText(">")
+    kNextBtn:SetScript("OnClick", function()
+        f._killPage = f._killPage + 1
+        FN:RefreshMainFrame()
+    end)
+    t1.nextBtn = kNextBtn
+
+    -- Column Headers (y=-36)
+    local function MakeColHdr(parent, x, y, w, txt)
+        local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        fs:SetPoint("TOPLEFT", x, y)
+        fs:SetWidth(w)
+        fs:SetHeight(14)
+        fs:SetJustifyH("LEFT")
+        fs:SetText("|cfff5a623" .. txt .. "|r")
+        return fs
+    end
+    MakeColHdr(t1, 10,  -36, 40,  "Scan")
+    MakeColHdr(t1, 55,  -36, 134, "Player / Class")
+    MakeColHdr(t1, 195, -36, 54,  "Killed U")
+    MakeColHdr(t1, 254, -36, 54,  "Revenge")
+    MakeColHdr(t1, 314, -36, 114, "Zone / Last KB")
+
+    t1.rows = {}
+    for i = 1, 10 do
+        local rf = CreateFrame("Frame", nil, t1)
+        rf:SetSize(422, 28)
+        rf:SetPoint("TOPLEFT", 8, -55 - (i - 1) * 30)
+
+        local bg = rf:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(rf)
+        if bg.SetColorTexture then bg:SetColorTexture(0.08, 0.16, 0.28, (i % 2 == 0) and 0.45 or 0.25) end
+        rf.bg = bg
+
+        local huntBtn = CreateFrame("Button", nil, rf, "UIPanelButtonTemplate")
+        huntBtn:SetSize(40, 22)
+        huntBtn:SetPoint("TOPLEFT", 2, -3)
+        huntBtn:SetScript("OnClick", function()
+            if rf._key then FN:ToggleWatchTarget(rf._key) end
+        end)
+        rf.huntBtn = huntBtn
+
+        local selBtn = CreateFrame("Button", nil, rf)
+        selBtn:SetSize(374, 24)
+        selBtn:SetPoint("TOPLEFT", 46, -2)
+        selBtn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        selBtn:SetScript("OnClick", function()
+            if rf._key then
+                FN.selectedDossierKey = rf._key
+                FN:RefreshMainFrame()
+            end
+        end)
+        rf.selBtn = selBtn
+
+        local nmFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        nmFS:SetPoint("TOPLEFT", 2, -5)
+        nmFS:SetWidth(136)
+        nmFS:SetHeight(14)
+        nmFS:SetJustifyH("LEFT")
+        if nmFS.SetWordWrap then nmFS:SetWordWrap(false) end
+        rf.nameFS = nmFS
+
+        local dthFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        dthFS:SetPoint("TOPLEFT", 142, -5)
+        dthFS:SetWidth(54)
+        dthFS:SetHeight(14)
+        dthFS:SetJustifyH("LEFT")
+        rf.deathsFS = dthFS
+
+        local revFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        revFS:SetPoint("TOPLEFT", 201, -5)
+        revFS:SetWidth(54)
+        revFS:SetHeight(14)
+        revFS:SetJustifyH("LEFT")
+        rf.revFS = revFS
+
+        local znFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        znFS:SetPoint("TOPLEFT", 260, -5)
+        znFS:SetWidth(110)
+        znFS:SetHeight(14)
+        znFS:SetJustifyH("LEFT")
+        if znFS.SetWordWrap then znFS:SetWordWrap(false) end
+        rf.zoneFS = znFS
+
+        t1.rows[i] = rf
+    end
+
+    local t1Foot = t1:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    t1Foot:SetPoint("TOPLEFT", 10, -359)
+    t1Foot:SetWidth(418)
+    t1Foot:SetHeight(14)
+    t1Foot:SetJustifyH("LEFT")
+    t1.footerFS = t1Foot
+
+    -- ========================================================================
+    -- TAB 2 PANE: Tracked Hit List (Manual NPCScan Character Auto-Scanner)
+    -- ========================================================================
+    local t2 = CreateFrame("Frame", nil, leftPane)
+    t2:SetAllPoints(leftPane)
+    f.tab2Pane = t2
+
+    local addNameBox = CreateStyledEditBox(t2, 146, 22)
+    addNameBox:SetPoint("TOPLEFT", 8, -8)
+    t2.addNameBox = addNameBox
+
+    local addNoteBox = CreateStyledEditBox(t2, 156, 22)
+    addNoteBox:SetPoint("TOPLEFT", 160, -8)
+    t2.addNoteBox = addNoteBox
+
+    local function SubmitManualAdd()
+        local nm = Trim(addNameBox:GetText() or "")
+        local nt = Trim(addNoteBox:GetText() or "")
+        if nm == "" then
+            FN:Print("Type a character name in the first box (or click + Target).")
+            return
+        end
+        if FN:AddToWatchlist(nm, nt, false) then
+            addNameBox:SetText("")
+            addNoteBox:SetText("")
+            addNameBox:ClearFocus()
+            addNoteBox:ClearFocus()
+        end
+    end
+
+    addNameBox:SetScript("OnEnterPressed", SubmitManualAdd)
+    addNoteBox:SetScript("OnEnterPressed", SubmitManualAdd)
+
+    local addSubmitBtn = CreateFrame("Button", nil, t2, "UIPanelButtonTemplate")
+    addSubmitBtn:SetSize(108, 22)
+    addSubmitBtn:SetPoint("TOPLEFT", 322, -8)
+    addSubmitBtn:SetText("+ Add Nemesis")
+    addSubmitBtn:SetScript("OnClick", SubmitManualAdd)
+    t2.addSubmitBtn = addSubmitBtn
+
+    local wHintFS = t2:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    wHintFS:SetPoint("TOPLEFT", 10, -37)
+    wHintFS:SetWidth(246)
+    wHintFS:SetHeight(14)
+    wHintFS:SetJustifyH("LEFT")
+    wHintFS:SetText("Name Box  |  Optional Note  |  Auto-Scans Live")
+
+    local wTgtBtn = CreateFrame("Button", nil, t2, "UIPanelButtonTemplate")
+    wTgtBtn:SetSize(88, 20)
+    wTgtBtn:SetPoint("TOPLEFT", 262, -34)
+    wTgtBtn:SetText("+ Target")
+    wTgtBtn:SetScript("OnClick", function()
+        local nt = Trim(addNoteBox:GetText() or "")
+        FN:AddCurrentTargetToWatchlist(nt ~= "" and nt or nil)
+    end)
+    t2.wTgtBtn = wTgtBtn
+
+    local wPrevBtn = CreateFrame("Button", nil, t2, "UIPanelButtonTemplate")
+    wPrevBtn:SetSize(22, 20)
+    wPrevBtn:SetPoint("TOPLEFT", 356, -34)
+    wPrevBtn:SetText("<")
+    wPrevBtn:SetScript("OnClick", function()
+        if f._watchPage > 1 then f._watchPage = f._watchPage - 1; FN:RefreshMainFrame() end
+    end)
+    t2.prevBtn = wPrevBtn
+
+    local wPageLbl = t2:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    wPageLbl:SetPoint("TOPLEFT", 380, -37)
+    wPageLbl:SetWidth(26)
+    wPageLbl:SetHeight(14)
+    wPageLbl:SetJustifyH("CENTER")
+    t2.pageLbl = wPageLbl
+
+    local wNextBtn = CreateFrame("Button", nil, t2, "UIPanelButtonTemplate")
+    wNextBtn:SetSize(22, 20)
+    wNextBtn:SetPoint("TOPLEFT", 408, -34)
+    wNextBtn:SetText(">")
+    wNextBtn:SetScript("OnClick", function()
+        f._watchPage = f._watchPage + 1
+        FN:RefreshMainFrame()
+    end)
+    t2.nextBtn = wNextBtn
+
+    MakeColHdr(t2, 10,  -58, 36,  "On")
+    MakeColHdr(t2, 52,  -58, 134, "Tracked Character")
+    MakeColHdr(t2, 190, -58, 52,  "Seen")
+    MakeColHdr(t2, 246, -58, 122, "Last Sighting / Note")
+    MakeColHdr(t2, 374, -58, 56,  "Test/Del")
+
+    t2.rows = {}
+    for i = 1, 9 do
+        local rf = CreateFrame("Frame", nil, t2)
+        rf:SetSize(422, 28)
+        rf:SetPoint("TOPLEFT", 8, -76 - (i - 1) * 31)
+
+        local bg = rf:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(rf)
+        if bg.SetColorTexture then bg:SetColorTexture(0.08, 0.16, 0.28, (i % 2 == 0) and 0.45 or 0.25) end
+        rf.bg = bg
+
+        local enBtn = CreateFrame("Button", nil, rf, "UIPanelButtonTemplate")
+        enBtn:SetSize(36, 22)
+        enBtn:SetPoint("TOPLEFT", 2, -3)
+        enBtn:SetScript("OnClick", function()
+            if rf._key then
+                local db = FN:GetDB()
+                local cur = db.watchlist[rf._key]
+                FN:SetWatchEnabled(rf._key, not (cur and cur.enabled ~= false))
+            end
+        end)
+        rf.enBtn = enBtn
+
+        local selBtn = CreateFrame("Button", nil, rf)
+        selBtn:SetSize(322, 24)
+        selBtn:SetPoint("TOPLEFT", 42, -2)
+        selBtn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        selBtn:SetScript("OnClick", function()
+            if rf._key then
+                FN.selectedDossierKey = rf._key
+                FN:RefreshMainFrame()
+            end
+        end)
+        rf.selBtn = selBtn
+
+        local nmFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        nmFS:SetPoint("TOPLEFT", 2, -5)
+        nmFS:SetWidth(134)
+        nmFS:SetHeight(14)
+        nmFS:SetJustifyH("LEFT")
+        if nmFS.SetWordWrap then nmFS:SetWordWrap(false) end
+        rf.nameFS = nmFS
+
+        local snFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        snFS:SetPoint("TOPLEFT", 140, -5)
+        snFS:SetWidth(50)
+        snFS:SetHeight(14)
+        snFS:SetJustifyH("LEFT")
+        rf.seenFS = snFS
+
+        local ntFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        ntFS:SetPoint("TOPLEFT", 194, -5)
+        ntFS:SetWidth(124)
+        ntFS:SetHeight(14)
+        ntFS:SetJustifyH("LEFT")
+        if ntFS.SetWordWrap then ntFS:SetWordWrap(false) end
+        rf.noteFS = ntFS
+
+        local testRowBtn = CreateFrame("Button", nil, rf, "UIPanelButtonTemplate")
+        testRowBtn:SetSize(26, 22)
+        testRowBtn:SetPoint("TOPLEFT", 368, -3)
+        testRowBtn:SetText("!")
+        testRowBtn:SetScript("OnClick", function()
+            if rf._key then FN:TriggerTestPreview(rf._key) end
+        end)
+        rf.testRowBtn = testRowBtn
+
+        local delRowBtn = CreateFrame("Button", nil, rf, "UIPanelButtonTemplate")
+        delRowBtn:SetSize(22, 22)
+        delRowBtn:SetPoint("TOPLEFT", 398, -3)
+        delRowBtn:SetText("X")
+        delRowBtn:SetScript("OnClick", function()
+            if rf._key then FN:RemoveFromWatchlist(rf._key, false) end
+        end)
+        rf.delRowBtn = delRowBtn
+
+        t2.rows[i] = rf
+    end
+
+    local t2Foot = t2:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    t2Foot:SetPoint("TOPLEFT", 10, -359)
+    t2Foot:SetWidth(418)
+    t2Foot:SetHeight(14)
+    t2Foot:SetJustifyH("LEFT")
+    t2.footerFS = t2Foot
+
+    -- ========================================================================
+    -- TAB 3 PANE: Scanner, Audio & Minimap Settings
+    -- ========================================================================
+    local t3 = CreateFrame("Frame", nil, leftPane)
+    t3:SetAllPoints(leftPane)
+    f.tab3Pane = t3
+
+    t3.cbScanner = CreateCheckRow(t3, 12, -12, "Enable 6-Layer NPCScan Auto-Scanner (0.00 ms when OFF)", function(v)
+        FN:SetScannerEnabled(v, false)
+    end)
+    t3.cbPill = CreateCheckRow(t3, 12, -46, "Show Compact On-Screen Scanner Status Pill", function(v)
+        FN:GetSettings().showStatusPill = v
+        FN:RefreshPillFrame()
+    end)
+    t3.cbSound = CreateCheckRow(t3, 12, -80, "Play Loud NPCScan Sound Alert on Nemesis Sighting", function(v)
+        FN:GetSettings().playSound = v
+    end)
+    t3.cbFlash = CreateCheckRow(t3, 12, -114, "Pulse Crimson Alert Glow & Raid-Warning Banner", function(v)
+        FN:GetSettings().flashAlertBorder = v
+    end)
+    t3.cbAutoWatch = CreateCheckRow(t3, 12, -148, "Auto-Add Players Who Kill Me to Auto-Scanner", function(v)
+        FN:GetSettings().autoWatchOnKill = v
+    end)
+    t3.cbPartySync = CreateCheckRow(t3, 12, -182, "Share & Receive Nemesis Sightings With Party Members", function(v)
+        FN:GetSettings().partyAlertSync = v
+    end)
+    t3.cbSepMini = CreateCheckRow(t3, 12, -216, "Keep Separate ForeverNemesis Minimap Button", function(v)
+        local db = FN:GetDB()
+        db.settings.separateMinimapIcon = v
+        db.separateMinimapIcon = v
+        if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.RefreshMinimapButtons) == "function" then
+            _G.IllusoryBiasHub:RefreshMinimapButtons()
+        else
+            FN:UpdateStandaloneMinimapVisibility()
+        end
+    end)
+
+    local soundBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
+    soundBtn:SetSize(204, 24)
+    soundBtn:SetPoint("TOPLEFT", 12, -256)
+    soundBtn:SetScript("OnClick", function()
+        local s = FN:GetSettings()
+        local idx = 1
+        for i, p in ipairs(FN.SOUND_PRESETS) do
+            if p.id == s.soundID then idx = i; break end
+        end
+        local nxt = FN.SOUND_PRESETS[(idx % #FN.SOUND_PRESETS) + 1]
+        s.soundID = nxt.id
+        if type(PlaySound) == "function" then pcall(PlaySound, s.soundID, "Master") end
+        FN:RefreshMainFrame()
+    end)
+    t3.soundBtn = soundBtn
+
+    local cdBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
+    cdBtn:SetSize(198, 24)
+    cdBtn:SetPoint("TOPLEFT", 224, -256)
+    cdBtn:SetScript("OnClick", function()
+        local s = FN:GetSettings()
+        local idx = 1
+        for i, v in ipairs(FN.COOLDOWN_PRESETS) do
+            if v == s.alertCooldownSecs then idx = i; break end
+        end
+        s.alertCooldownSecs = FN.COOLDOWN_PRESETS[(idx % #FN.COOLDOWN_PRESETS) + 1]
+        FN:RefreshMainFrame()
+    end)
+    t3.cdBtn = cdBtn
+
+    local testAlertBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
+    testAlertBtn:SetSize(204, 26)
+    testAlertBtn:SetPoint("TOPLEFT", 12, -290)
+    testAlertBtn:SetText("|cff4cff88Test 3D Nemesis Alert|r")
+    testAlertBtn:SetScript("OnClick", function() FN:TriggerTestPreview() end)
+    t3.testAlertBtn = testAlertBtn
+
+    local resetPosBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
+    resetPosBtn:SetSize(198, 26)
+    resetPosBtn:SetPoint("TOPLEFT", 224, -290)
+    resetPosBtn:SetText("Reset Alert & Pill Pos")
+    resetPosBtn:SetScript("OnClick", function() FN:ResetPositions() end)
+    t3.resetPosBtn = resetPosBtn
+
+    local tosFS = t3:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    tosFS:SetPoint("TOPLEFT", 12, -328)
+    tosFS:SetWidth(412)
+    tosFS:SetHeight(42)
+    tosFS:SetJustifyH("LEFT")
+    tosFS:SetJustifyV("TOP")
+    tosFS:SetText("100% Interface 16001 & Blizzard TOS Compliant: Uses Blizzard Death Recap, Nameplates, Mouseover, Target, Soft-Enemy & Nearby Emotes (zero restricted combat-log calls). Supports /nemesis (/fn) and /vengeance (/fv).")
+
+    -- ========================================================================
+    -- RIGHT PANE: 3D Character Dossier & Complete Pulled Stats (232 x 382)
+    -- ========================================================================
+    local dp = CreateThemedFrame("Frame", nil, f)
+    dp:SetSize(232, 382)
+    dp:SetPoint("TOPLEFT", 458, -88)
+    self:ApplyThemeBackdrop(dp, "panel")
+    f.dossierPane = dp
+
+    local dNameFS = dp:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    dNameFS:SetPoint("TOPLEFT", 10, -8)
+    dNameFS:SetWidth(212)
+    dNameFS:SetHeight(16)
+    dNameFS:SetJustifyH("LEFT")
+    if dNameFS.SetWordWrap then dNameFS:SetWordWrap(false) end
+    dp.nameFS = dNameFS
+
+    local dGuildFS = dp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    dGuildFS:SetPoint("TOPLEFT", 10, -25)
+    dGuildFS:SetWidth(212)
+    dGuildFS:SetHeight(14)
+    dGuildFS:SetJustifyH("LEFT")
+    if dGuildFS.SetWordWrap then dGuildFS:SetWordWrap(false) end
+    dp.guildFS = dGuildFS
+
+    local dModelBox = CreateThemedFrame("Frame", nil, dp)
+    dModelBox:SetSize(212, 128)
+    dModelBox:SetPoint("TOPLEFT", 10, -42)
+    self:ApplyThemeBackdrop(dModelBox, "panel")
+
+    local dModel = CreateFrame("PlayerModel", nil, dModelBox)
+    dModel:SetPoint("TOPLEFT", 3, -3)
+    dModel:SetPoint("BOTTOMRIGHT", -3, 3)
+    AttachModelRotation(dModel)
+    dModelBox.model = dModel
+
+    local dFbIcon = dModelBox:CreateTexture(nil, "ARTWORK")
+    dFbIcon:SetSize(44, 44)
+    dFbIcon:SetPoint("TOP", dModelBox, "TOP", 0, -24)
+    dModelBox.fallbackIcon = dFbIcon
+
+    local dFbTxt = dModelBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    dFbTxt:SetPoint("BOTTOM", dModelBox, "BOTTOM", 0, 12)
+    dFbTxt:SetWidth(194)
+    dFbTxt:SetHeight(28)
+    dFbTxt:SetJustifyH("CENTER")
+    dModelBox.fallbackText = dFbTxt
+    dp.modelBox = dModelBox
+
+    local function MakeDossierLine(yOff)
+        local fs = dp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        fs:SetPoint("TOPLEFT", 10, yOff)
+        fs:SetWidth(212)
+        fs:SetHeight(14)
+        fs:SetJustifyH("LEFT")
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        return fs
+    end
+
+    dp.line1 = MakeDossierLine(-176)
+    dp.line2 = MakeDossierLine(-192)
+    dp.line3 = MakeDossierLine(-208)
+    dp.line4 = MakeDossierLine(-224)
+    dp.line5 = MakeDossierLine(-240)
+    dp.line6 = MakeDossierLine(-256)
+    dp.line7 = MakeDossierLine(-272)
+
+    local dNoteBox = CreateStyledEditBox(dp, 154, 22)
+    dNoteBox:SetPoint("TOPLEFT", 10, -294)
+    dp.noteBox = dNoteBox
+
+    local dSaveNoteBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
+    dSaveNoteBtn:SetSize(54, 22)
+    dSaveNoteBtn:SetPoint("TOPLEFT", 168, -294)
+    dSaveNoteBtn:SetText("Save")
+    dSaveNoteBtn:SetScript("OnClick", function()
+        if FN.selectedDossierKey then
+            FN:SetNote(FN.selectedDossierKey, dNoteBox:GetText() or "")
+            dNoteBox:ClearFocus()
+            FN:Print("Saved note for selected Nemesis.")
+        end
+    end)
+    dNoteBox:SetScript("OnEnterPressed", function() dSaveNoteBtn:Click() end)
+    dp.saveNoteBtn = dSaveNoteBtn
+
+    local dTrackBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
+    dTrackBtn:SetSize(104, 22)
+    dTrackBtn:SetPoint("TOPLEFT", 10, -322)
+    dTrackBtn:SetScript("OnClick", function()
+        if FN.selectedDossierKey then FN:ToggleWatchTarget(FN.selectedDossierKey) end
+    end)
+    dp.trackBtn = dTrackBtn
+
+    local dPinBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
+    dPinBtn:SetSize(104, 22)
+    dPinBtn:SetPoint("TOPLEFT", 118, -322)
+    dPinBtn:SetText("Pin Last Spot")
+    dPinBtn:SetScript("OnClick", function()
+        if FN.selectedDossierKey then
+            local dos = FN:GetUnifiedDossier(FN.selectedDossierKey)
+            if dos then FN:PinLocation(dos.lastZone, dos.lastMapID, dos.lastX, dos.lastY, dos.name) end
+        end
+    end)
+    dp.pinBtn = dPinBtn
+
+    local dAlertBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
+    dAlertBtn:SetSize(212, 22)
+    dAlertBtn:SetPoint("TOPLEFT", 10, -348)
+    dAlertBtn:SetText("Preview 3D Alert Popup")
+    dAlertBtn:SetScript("OnClick", function()
+        FN:TriggerTestPreview(FN.selectedDossierKey)
+    end)
+    dp.alertBtn = dAlertBtn
+
+    f:Hide()
+    self.mainFrame = f
+    return f
+end
+
+function FN:RefreshDossierPane()
+    local f = self.mainFrame
+    if not f or not f.dossierPane then return end
+    local dp = f.dossierPane
+    self:ApplyThemeBackdrop(dp, "panel")
+    self:ApplyThemeBackdrop(dp.modelBox, "panel")
+    self:ApplyThemeBackdrop(dp.noteBox, "panel")
+
+    local dos = self.selectedDossierKey and self:GetUnifiedDossier(self.selectedDossierKey) or nil
+    if not dos then
+        dp.nameFS:SetText("|cfff5a623Nemesis 3D Dossier|r")
+        dp.guildFS:SetText("|cff9bb3ccSelect any player row on the left|r")
+        Update3DViewport(dp.modelBox, nil, nil)
+        dp.line1:SetText("Tracks every enemy player who kills you")
+        dp.line2:SetText("and auto-scans characters on your Hit List.")
+        dp.line3:SetText("Pulled Stats: Level, Class, Race, Gender")
+        dp.line4:SetText("Guild, PvP Honor Rank, Max HP & Power")
+        dp.line5:SetText("Last Killing-Blow Ability & Known Spells")
+        dp.line6:SetText("Sighting Zone, Map Coordinates & Notes")
+        dp.line7:SetText("Click [Preview 3D Alert Popup] to test!")
+        dp.noteBox:SetText("")
+        dp.noteBox:Disable()
+        dp.saveNoteBtn:Disable()
+        dp.trackBtn:SetText("+ Auto-Scan")
+        dp.trackBtn:Disable()
+        dp.pinBtn:Disable()
+        dp.alertBtn:SetText("Test 3D Alert (Self)")
+        return
+    end
+
+    dp.nameFS:SetText(self:ColorizeName(dos.fullName or dos.name, dos.classFile))
+    if dos.guildName and dos.guildName ~= "" then
+        local gRank = (dos.guildRankName and dos.guildRankName ~= "") and (" (" .. dos.guildRankName .. ")") or ""
+        dp.guildFS:SetText("|cff9bb3cc<" .. dos.guildName .. ">" .. gRank .. "|r")
+    else
+        dp.guildFS:SetText("|cff7f93aaNo Guild Recorded|r")
+    end
+
+    local liveUnit = self:FindLiveUnitForKey(dos.key)
+    Update3DViewport(dp.modelBox, dos, liveUnit)
+
+    dp.line1:SetText(FormatLevelRaceClass(dos))
+    local fac = (dos.faction and dos.faction ~= "") and dos.faction or "Unknown"
+    local rnk = (dos.pvpRankName and dos.pvpRankName ~= "") and dos.pvpRankName or "Unranked"
+    dp.line2:SetText("Faction: |cfff5a623" .. fac .. "|r • Rank: |cfff5a623" .. rnk .. "|r")
+
+    local hpStr = (type(dos.maxHP) == "number" and dos.maxHP > 100) and (self:FormatNumber(dos.maxHP) .. " HP") or "-- HP"
+    local pwStr = (type(dos.maxPower) == "number" and dos.maxPower > 0)
+        and (" • " .. self:FormatNumber(dos.maxPower) .. " " .. tostring(dos.powerName or "Pwr"))
+        or ""
+    dp.line3:SetText("Stats: |cff4cff88" .. hpStr .. pwStr .. "|r")
+
+    dp.line4:SetText(str_format("Killed You: |cffff4d4d%dx|r  |  Revenge: |cff4cff88%dx|r",
+        tonumber(dos.deathsTo) or 0, tonumber(dos.revengeKills) or 0))
+
+    if dos.lastKillingSpell and dos.lastKillingSpell ~= "" then
+        local amt = (tonumber(dos.lastKillingAmount) or 0) > 0 and (" (" .. self:FormatNumber(dos.lastKillingAmount) .. ")") or ""
+        dp.line5:SetText("Last KB: |cffff8080" .. tostring(dos.lastKillingSpell) .. amt .. "|r")
+    else
+        dp.line5:SetText("Last KB: |cff8aa2bcNone Recorded|r")
+    end
+
+    if type(dos.knownSpellsUsed) == "table" and #dos.knownSpellsUsed > 0 then
+        dp.line6:SetText("Spells: |cffd7e3f4" .. tbl_concat(dos.knownSpellsUsed, ", ") .. "|r")
+    else
+        dp.line6:SetText("Sightings: |cff00aeff" .. tostring(dos.sightings or 0) .. "x|r")
+    end
+
+    local coord = (dos.lastX and dos.lastY) and str_format(" (%.1f, %.1f)", dos.lastX, dos.lastY) or ""
+    dp.line7:SetText("Zone: |cffd7e3f4" .. tostring(dos.lastZone or "Unknown") .. coord .. "|r")
+
+    dp.noteBox:Enable()
+    if not dp.noteBox:HasFocus() then
+        dp.noteBox:SetText(dos.note or "")
+    end
+    dp.saveNoteBtn:Enable()
+    dp.trackBtn:Enable()
+    dp.trackBtn:SetText(dos.watchEnabled and "|cff4cff88Scanning: ON|r" or "+ Auto-Scan")
+    dp.pinBtn:SetEnabled(dos.lastMapID ~= nil and dos.lastX ~= nil)
+    dp.alertBtn:SetText("Preview 3D Alert Popup")
+end
+
+function FN:RefreshMainFrame()
+    local f = self.mainFrame
+    if not f then return end
+
+    self:ApplyThemeBackdrop(f, "window")
+    self:ApplyThemeBackdrop(f.leftPane, "panel")
+    local theme = self:GetActiveTheme()
+    if f.hdrBg and f.hdrBg.SetColorTexture then
+        if theme == "wow" then
+            f.hdrBg:SetColorTexture(0.16, 0.13, 0.08, 0.94)
+        else
+            f.hdrBg:SetColorTexture(0.06, 0.15, 0.30, 0.94)
+        end
+    end
+
+    local db = self:GetDB()
+    local s = db.settings
+
+    if self:IsScannerEnabled() then
+        f.scanToggleBtn:SetText("|cff4cff88Scanner: ON|r")
+    else
+        f.scanToggleBtn:SetText("|cff9bb3ccScanner: OFF|r")
+    end
+
+    -- Collect Kill Ledger & Watchlist arrays
+    local killList = {}
+    local totalDeaths, totalRevenge = 0, 0
+    for k, rec in pairs(db.killers) do
+        if type(rec) == "table" then
+            local d = tonumber(rec.deathsTo) or 0
+            totalDeaths = totalDeaths + d
+            totalRevenge = totalRevenge + (tonumber(rec.revengeKills) or 0)
+            local dos = self:GetUnifiedDossier(k)
+            if dos then
+                local q = f._searchQuery or ""
+                local match = (q == "")
+                    or (str_find(str_lower(dos.name or ""), q, 1, true) ~= nil)
+                    or (str_find(str_lower(dos.guildName or ""), q, 1, true) ~= nil)
+                    or (str_find(str_lower(dos.lastZone or ""), q, 1, true) ~= nil)
+                    or (str_find(str_lower(dos.classLoc or dos.classFile or ""), q, 1, true) ~= nil)
+                if match then
+                    tbl_insert(killList, dos)
+                end
+            end
+        end
+    end
+
+    local watchList = {}
+    for k, rec in pairs(db.watchlist) do
+        if type(rec) == "table" then
+            local dos = self:GetUnifiedDossier(k)
+            if dos then tbl_insert(watchList, dos) end
+        end
+    end
+
+    local sortMode = (SORT_MODES[f._sortIdx] and SORT_MODES[f._sortIdx].id) or "deaths"
+    tbl_sort(killList, function(a, b)
+        if sortMode == "recent" then
+            local ta, tb = tonumber(a.lastKilledMeAt) or 0, tonumber(b.lastKilledMeAt) or 0
+            if ta ~= tb then return ta > tb end
+        elseif sortMode == "revenge" then
+            local oa = (tonumber(a.deathsTo) or 0) - (tonumber(a.revengeKills) or 0)
+            local ob = (tonumber(b.deathsTo) or 0) - (tonumber(b.revengeKills) or 0)
+            if oa ~= ob then return oa > ob end
+        elseif sortMode == "name" then
+            return str_lower(a.name or "") < str_lower(b.name or "")
+        elseif sortMode == "tracked" then
+            if a.watchEnabled ~= b.watchEnabled then return a.watchEnabled == true end
+        end
+        local da, dbN = tonumber(a.deathsTo) or 0, tonumber(b.deathsTo) or 0
+        if da ~= dbN then return da > dbN end
+        return str_lower(a.name or "") < str_lower(b.name or "")
+    end)
+
+    tbl_sort(watchList, function(a, b)
+        if a.watchEnabled ~= b.watchEnabled then return a.watchEnabled == true end
+        local sa, sb = tonumber(a.lastSeenAt) or 0, tonumber(b.lastSeenAt) or 0
+        if sa ~= sb then return sa > sb end
+        return str_lower(a.name or "") < str_lower(b.name or "")
+    end)
+
+    if not self.selectedDossierKey then
+        if killList[1] then self.selectedDossierKey = killList[1].key
+        elseif watchList[1] then self.selectedDossierKey = watchList[1].key end
+    end
+
+    local kTotalCount = 0
+    for _ in pairs(db.killers) do kTotalCount = kTotalCount + 1 end
+    local wTotalCount = 0
+    for _ in pairs(db.watchlist) do wTotalCount = wTotalCount + 1 end
+
+    f.tab1Btn:SetText((f._activeTab == 1 and "|cfff5a623" or "") .. "Kill Ledger (" .. tostring(kTotalCount) .. ")" .. (f._activeTab == 1 and "|r" or ""))
+    f.tab2Btn:SetText((f._activeTab == 2 and "|cfff5a623" or "") .. "Tracked Hit List (" .. tostring(wTotalCount) .. ")" .. (f._activeTab == 2 and "|r" or ""))
+    f.tab3Btn:SetText((f._activeTab == 3 and "|cfff5a623" or "") .. "Settings & Audio" .. (f._activeTab == 3 and "|r" or ""))
+
+    f.tab1Pane:SetShown(f._activeTab == 1)
+    f.tab2Pane:SetShown(f._activeTab == 2)
+    f.tab3Pane:SetShown(f._activeTab == 3)
+
+    -- Populate Tab 1
+    local t1 = f.tab1Pane
+    self:ApplyThemeBackdrop(t1.searchBox, "panel")
+    t1.sortBtn:SetText(SORT_MODES[f._sortIdx].label)
+    local kMaxPage = math_max(1, math_floor((#killList + 9) / 10))
+    if f._killPage > kMaxPage then f._killPage = kMaxPage end
+    t1.pageLbl:SetText(tostring(f._killPage) .. "/" .. tostring(kMaxPage))
+    t1.prevBtn:SetEnabled(f._killPage > 1)
+    t1.nextBtn:SetEnabled(f._killPage < kMaxPage)
+
+    local kOffset = (f._killPage - 1) * 10
+    for i = 1, 10 do
+        local row = t1.rows[i]
+        local entry = killList[kOffset + i]
+        if entry then
+            row._key = entry.key
+            row.huntBtn:SetText(entry.watchEnabled and "|cff4cff88ON|r" or "+")
+            local lvlPart = (type(entry.level) == "number" and entry.level > 0) and (" L" .. tostring(entry.level))
+                or (entry.isSkullLevel and " ??" or "")
+            row.nameFS:SetText(self:ColorizeName(entry.name, entry.classFile) .. "|cff9bb3cc" .. lvlPart .. "|r")
+            row.deathsFS:SetText("|cffff4d4d" .. tostring(entry.deathsTo or 0) .. "x|r")
+            row.revFS:SetText("|cff4cff88" .. tostring(entry.revengeKills or 0) .. "x|r")
+            local kb = (entry.lastKillingSpell and entry.lastKillingSpell ~= "") and (" • " .. entry.lastKillingSpell) or ""
+            row.zoneFS:SetText(tostring(entry.lastZone or FormatAgo(entry.lastKilledMeAt)) .. kb)
+            row:Show()
+        else
+            row._key = nil
+            row:Hide()
+        end
+    end
+    t1.footerFS:SetText(str_format(
+        "PvP Deaths Logged: %d  |  Revenge Kills: %d  |  Click [+] to Auto-Scan or row for 3D Dossier",
+        totalDeaths, totalRevenge
+    ))
+
+    -- Populate Tab 2
+    local t2 = f.tab2Pane
+    self:ApplyThemeBackdrop(t2.addNameBox, "panel")
+    self:ApplyThemeBackdrop(t2.addNoteBox, "panel")
+    local wMaxPage = math_max(1, math_floor((#watchList + 8) / 9))
+    if f._watchPage > wMaxPage then f._watchPage = wMaxPage end
+    t2.pageLbl:SetText(tostring(f._watchPage) .. "/" .. tostring(wMaxPage))
+    t2.prevBtn:SetEnabled(f._watchPage > 1)
+    t2.nextBtn:SetEnabled(f._watchPage < wMaxPage)
+
+    local wOffset = (f._watchPage - 1) * 9
+    for i = 1, 9 do
+        local row = t2.rows[i]
+        local entry = watchList[wOffset + i]
+        if entry then
+            row._key = entry.key
+            row.enBtn:SetText(entry.watchEnabled and "|cff4cff88ON|r" or "|cff9bb3cc--|r")
+            local clsTag = (entry.classLoc and entry.classLoc ~= "") and (" |cff9bb3cc" .. entry.classLoc .. "|r") or ""
+            row.nameFS:SetText(self:ColorizeName(entry.name, entry.classFile) .. clsTag)
+            row.seenFS:SetText("|cff00aeff" .. tostring(entry.sightings or 0) .. "x|r")
+            local noteOrZone = (entry.note and entry.note ~= "") and entry.note
+                or ((entry.lastZone and entry.lastZone ~= "") and (entry.lastZone .. " (" .. FormatAgo(entry.lastSeenAt) .. ")") or "Awaiting sighting")
+            row.noteFS:SetText(noteOrZone)
+            row:Show()
+        else
+            row._key = nil
+            row:Hide()
+        end
+    end
+    t2.footerFS:SetText(str_format(
+        "Active Auto-Scan Targets: %d  |  Scanner: %s  |  Click [!] to preview 3D Alert",
+        self.activeWatchCount,
+        self:IsScannerEnabled() and "ON (6-Layer)" or "OFF (0.00 ms)"
+    ))
+
+    -- Populate Tab 3
+    local t3 = f.tab3Pane
+    t3.cbScanner:SetChecked(s.scannerEnabled ~= false)
+    t3.cbPill:SetChecked(s.showStatusPill ~= false)
+    t3.cbSound:SetChecked(s.playSound ~= false)
+    t3.cbFlash:SetChecked(s.flashAlertBorder ~= false)
+    t3.cbAutoWatch:SetChecked(s.autoWatchOnKill == true)
+    t3.cbPartySync:SetChecked(s.partyAlertSync ~= false)
+    t3.cbSepMini:SetChecked(s.separateMinimapIcon == true)
+
+    local soundLabel = "Raid Warning"
+    for _, p in ipairs(self.SOUND_PRESETS) do
+        if p.id == s.soundID then soundLabel = p.label; break end
+    end
+    t3.soundBtn:SetText("Sound: " .. soundLabel)
+    t3.cdBtn:SetText("Alert Cooldown: " .. tostring(s.alertCooldownSecs) .. "s")
+
+    self:RefreshDossierPane()
+end
+
+function FN:ToggleMainUI(tabNum)
+    local f = self:EnsureMainFrame()
+    if tabNum and (tabNum == 1 or tabNum == 2 or tabNum == 3) then
+        f._activeTab = tabNum
+        self:RefreshMainFrame()
+        f:Show()
+        return
+    end
+    if f:IsShown() then
+        f:Hide()
+    else
+        self:RefreshMainFrame()
+        f:Show()
+    end
+end
+
+function FN:ToggleSettingsFrame()
+    self:ToggleMainUI()
+end
+
+function FN:ResetPositions()
+    local s = self:GetSettings()
+    s.pillPos = { point = "TOP", x = 180, y = -36 }
+    s.alertPos = { point = "TOP", x = 0, y = -132 }
+    if self.pillFrame then
+        self.pillFrame:ClearAllPoints()
+        self.pillFrame:SetPoint("TOP", UIParent, "TOP", 180, -36)
+    end
+    if self.alertFrame then
+        self.alertFrame:ClearAllPoints()
+        self.alertFrame:SetPoint("TOP", UIParent, "TOP", 0, -132)
+        if not InCombat() then self:SyncTargetSecureOverlay() end
+    end
+    self:Print("Reset Scanner Pill & 3D Alert Popup positions.")
+end
+
+-- ============================================================================
+-- Window 4: 4-Step Interactive Guide (ForeverNemesisGuideFrame, 500 x 324)
+-- ============================================================================
+
+local GUIDE_STEPS = {
+    {
+        sub = "Step 1 of 4 -- Automatic PvP Kill Ledger & Revenge Counter",
+        heading = "Tracks Every Player Who Kills You (Zero Restricted Hooks)",
+        body = "• Whenever an enemy player kills you in World PvP or Battlegrounds, ForeverNemesis reads Blizzard's authoritative Death Recap + 12s Hostile Engagement intelligence.\n\n• Automatically records how many times they killed you, their Killing-Blow Ability & Damage, Zone + Map (x, y) coordinates, and all pullable character stats.\n\n• Slaying them back automatically increments your Revenge Kills tally!",
+    },
+    {
+        sub = "Step 2 of 4 -- Manual Hit List & Scanner ON / OFF Toggle",
+        heading = "Curate Your Tracked Hit List Like NPCScan",
+        body = "• Add any character manually in the Tracked Hit List tab, click [+ Add Target] while targeting a player, click [+] on any Kill Ledger row, or run /nemesis add <Name>.\n\n• Toggle the 6-Layer Auto-Scanner ON or OFF in 1 click from the movable on-screen Status Pill, header button, or /nemesis on|off.\n\n• When turned OFF, the scanner unregisters world chat/soft-enemy hooks (0.00 ms idle).",
+    },
+    {
+        sub = "Step 3 of 4 -- Live 3D Character Model Alert & Pulled Stats",
+        heading = "3D PlayerModel Viewport, Live Stats & 1-Click /targetexact",
+        body = "• When Scanner is ON, ForeverNemesis watches Nameplates, Mouseover, Target, Party/Raid Targets, Soft-Enemy & Nearby Emotes (catching stealthed Rogues emoting nearby!).\n\n• Pops a crimson/gold NPCScan-style card with a rotatable 3D Character Model, Level/Skull, Race, Class, Guild, PvP Rank, HP & Rivalry score.\n\n• Click [Target <Name>] out of combat to /targetexact instantly, or [Pin Spot] to drop a map waypoint!",
+    },
+    {
+        sub = "Step 4 of 4 -- Both Slash Families (/nemesis & /vengeance)",
+        heading = "Quick Commands & Dual Visual Themes",
+        body = "• Both command families work identically: /nemesis (/fn) AND /vengeance (/vengance, /fv)!\n• /nemesis add <Name>  |  /nemesis on|off|toggle  |  /nemesis test  |  /nemesis pill\n• Click [Theme] anytime to switch between IllusoryBias Navy/Gold and Standard WoW.",
+    },
+}
+
+function FN:EnsureGuideFrame()
+    if self.guideFrame then return self.guideFrame end
+
+    local g = CreateThemedFrame("Frame", "ForeverNemesisGuideFrame", UIParent)
+    g:SetSize(500, 324)
+    g:SetPoint("CENTER", UIParent, "CENTER", 0, 26)
+    g:SetFrameStrata("HIGH")
+    if g.SetToplevel then g:SetToplevel(true) end
+    g:SetClampedToScreen(true)
+    g:EnableMouse(true)
+    g:SetMovable(true)
+    g:RegisterForDrag("LeftButton")
+    g:SetScript("OnDragStart", function(selfG) selfG:StartMoving() end)
+    g:SetScript("OnDragStop", function(selfG) selfG:StopMovingOrSizing() end)
+    self:ApplyThemeBackdrop(g, "window")
+    RegisterSpecialFrame("ForeverNemesisGuideFrame")
+
+    local hdrBg = g:CreateTexture(nil, "ARTWORK")
+    hdrBg:SetPoint("TOPLEFT", 4, -4)
+    hdrBg:SetPoint("TOPRIGHT", -4, -4)
+    hdrBg:SetHeight(44)
+    if hdrBg.SetColorTexture then hdrBg:SetColorTexture(0.06, 0.16, 0.34, 0.95) end
+    g.hdrBg = hdrBg
+
+    local title = g:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 14, -9)
+    title:SetWidth(440)
+    title:SetHeight(18)
+    title:SetJustifyH("LEFT")
+    title:SetText("|cff00aeffForeverNemesis|r |cfff5a623Interactive 4-Step Guide|r")
+
+    local sub = g:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sub:SetPoint("TOPLEFT", 14, -29)
+    sub:SetWidth(440)
+    sub:SetHeight(14)
+    sub:SetJustifyH("LEFT")
+    g.subFS = sub
+
+    local closeBtn = CreateFrame("Button", nil, g, "UIPanelCloseButton")
+    closeBtn:SetSize(24, 24)
+    closeBtn:SetPoint("TOPRIGHT", -4, -4)
+    closeBtn:SetScript("OnClick", function()
+        FN:GetSettings().guideSeen = true
+        g:Hide()
+    end)
+
+    g.pips = {}
+    for i = 1, 4 do
+        local pip = g:CreateTexture(nil, "ARTWORK")
+        pip:SetSize(112, 5)
+        pip:SetPoint("TOPLEFT", 14 + (i - 1) * 120, -54)
+        if pip.SetColorTexture then pip:SetColorTexture(0.18, 0.32, 0.48, 0.70) end
+        g.pips[i] = pip
+    end
+
+    local panel = CreateThemedFrame("Frame", nil, g)
+    panel:SetSize(472, 206)
+    panel:SetPoint("TOPLEFT", 14, -66)
+    self:ApplyThemeBackdrop(panel, "panel")
+    g.panel = panel
+
+    local heading = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    heading:SetPoint("TOPLEFT", 12, -10)
+    heading:SetWidth(448)
+    heading:SetHeight(18)
+    heading:SetJustifyH("LEFT")
+    g.headingFS = heading
+
+    local body = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    body:SetPoint("TOPLEFT", 12, -34)
+    body:SetWidth(448)
+    body:SetHeight(130)
+    body:SetJustifyH("LEFT")
+    body:SetJustifyV("TOP")
+    g.bodyFS = body
+
+    local openMainBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    openMainBtn:SetSize(166, 24)
+    openMainBtn:SetPoint("TOPLEFT", 12, -172)
+    openMainBtn:SetText("Open Nemesis Ledger")
+    openMainBtn:SetScript("OnClick", function()
+        FN:GetSettings().guideSeen = true
+        g:Hide()
+        FN:ToggleMainUI(1)
+    end)
+    g.openMainBtn = openMainBtn
+
+    local testBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    testBtn:SetSize(166, 24)
+    testBtn:SetPoint("TOPLEFT", 186, -172)
+    testBtn:SetText("|cff4cff88Test 3D Alert (/fn test)|r")
+    testBtn:SetScript("OnClick", function() FN:TriggerTestPreview() end)
+    g.testBtn = testBtn
+
+    local skipBtn = CreateFrame("Button", nil, g, "UIPanelButtonTemplate")
+    skipBtn:SetSize(80, 24)
+    skipBtn:SetPoint("TOPLEFT", 14, -284)
+    skipBtn:SetText("Close")
+    skipBtn:SetScript("OnClick", function()
+        FN:GetSettings().guideSeen = true
+        g:Hide()
+    end)
+
+    local stepLbl = g:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    stepLbl:SetPoint("TOPLEFT", 190, -289)
+    stepLbl:SetWidth(90)
+    stepLbl:SetHeight(14)
+    stepLbl:SetJustifyH("CENTER")
+    g.stepLbl = stepLbl
+
+    local backBtn = CreateFrame("Button", nil, g, "UIPanelButtonTemplate")
+    backBtn:SetSize(92, 24)
+    backBtn:SetPoint("TOPLEFT", 292, -284)
+    backBtn:SetText("< Back")
+    backBtn:SetScript("OnClick", function()
+        if (g._step or 1) > 1 then
+            g._step = g._step - 1
+            FN:RefreshGuideStep()
+        end
+    end)
+    g.backBtn = backBtn
+
+    local nextBtn = CreateFrame("Button", nil, g, "UIPanelButtonTemplate")
+    nextBtn:SetSize(96, 24)
+    nextBtn:SetPoint("TOPLEFT", 390, -284)
+    nextBtn:SetText("Next >")
+    nextBtn:SetScript("OnClick", function()
+        if (g._step or 1) < #GUIDE_STEPS then
+            g._step = (g._step or 1) + 1
+            FN:RefreshGuideStep()
+        else
+            FN:GetSettings().guideSeen = true
+            g:Hide()
+        end
+    end)
+    g.nextBtn = nextBtn
+
+    g:Hide()
+    self.guideFrame = g
+    return g
+end
+
+function FN:RefreshGuideStep()
+    local g = self:EnsureGuideFrame()
+    self:ApplyThemeBackdrop(g, "window")
+    self:ApplyThemeBackdrop(g.panel, "panel")
+    local step = math_max(1, math_min(#GUIDE_STEPS, tonumber(g._step) or 1))
+    g._step = step
+    local def = GUIDE_STEPS[step]
+    g.subFS:SetText(def.sub)
+    g.headingFS:SetText("|cfff5a623" .. def.heading .. "|r")
+    g.bodyFS:SetText(def.body)
+    g.stepLbl:SetText("Step " .. tostring(step) .. " / " .. tostring(#GUIDE_STEPS))
+    g.backBtn:SetEnabled(step > 1)
+    g.nextBtn:SetText(step < #GUIDE_STEPS and "Next >" or "Finish")
+    for i = 1, 4 do
+        if g.pips[i] and g.pips[i].SetColorTexture then
+            if i <= step then
+                g.pips[i]:SetColorTexture(0.96, 0.65, 0.14, 0.95)
+            else
+                g.pips[i]:SetColorTexture(0.18, 0.32, 0.48, 0.55)
+            end
+        end
+    end
+end
+
+function FN:ShowGuide(stepNum)
+    if IsPlayerDeadNow() then return end
+    local g = self:EnsureGuideFrame()
+    g._step = tonumber(stepNum) or 1
+    self:RefreshGuideStep()
+    g:Show()
+end
+
+function FN:RefreshAllUI()
+    self:RefreshPillFrame()
+    if self.mainFrame and self.mainFrame:IsShown() then
+        self:RefreshMainFrame()
+    end
+    if self.alertFrame and self.alertFrame:IsShown() then
+        self:ApplyThemeBackdrop(self.alertFrame, "alert")
+        self:ApplyThemeBackdrop(self.alertFrame.modelBox, "panel")
+        if not InCombat() then self:SyncTargetSecureOverlay() end
+    end
+    if self.guideFrame and self.guideFrame:IsShown() then
+        self:RefreshGuideStep()
+    end
+end
+
+-- ============================================================================
+-- Standalone Minimap Button & Blizzard Options Panel (3-Tier IllusoryBiasHub)
+-- ============================================================================
+
+local function PosMinimap(btn, deg)
+    if not btn or not Minimap then return end
+    local rad = math_rad(tonumber(deg) or 142)
+    btn:ClearAllPoints()
+    btn:SetPoint("CENTER", Minimap, "CENTER", math_cos(rad) * 80, math_sin(rad) * 80)
+end
+
+function FN:EnsureStandaloneMinimapButton()
+    if self.minimapBtn then return self.minimapBtn end
+    if not Minimap then return nil end
+
+    local btn = CreateFrame("Button", "ForeverNemesisMinimapButton", Minimap)
+    btn:SetSize(32, 32)
+    btn:SetFrameStrata("MEDIUM")
+    btn:SetFrameLevel(8)
+    btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+    local overlay = btn:CreateTexture(nil, "OVERLAY")
+    overlay:SetSize(53, 53)
+    overlay:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    overlay:SetPoint("TOPLEFT")
+
+    local icon = btn:CreateTexture(nil, "BACKGROUND")
+    icon:SetSize(20, 20)
+    icon:SetPoint("CENTER", 0, 1)
+    icon:SetTexture(ICON_PATH)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:RegisterForDrag("LeftButton")
+    btn:SetScript("OnDragStart", function(selfB)
+        selfB:SetScript("OnUpdate", function(b)
+            if not Minimap or type(GetCursorPosition) ~= "function" then return end
+            local mx, my = Minimap:GetCenter()
+            local cx, cy = GetCursorPosition()
+            local scale = Minimap:GetEffectiveScale()
+            if not mx or not my or not cx or not cy or not scale or scale == 0 then return end
+            local deg = math_deg(math_atan2((cy / scale) - my, (cx / scale) - mx))
+            local db = FN:GetDB()
+            db.settings.minimapAngle = deg
+            db.minimapAngle = deg
+            PosMinimap(b, deg)
+        end)
+    end)
+    btn:SetScript("OnDragStop", function(selfB) selfB:SetScript("OnUpdate", nil) end)
+    btn:SetScript("OnClick", function(_, mouseBtn)
+        if mouseBtn == "RightButton" then
+            FN:ToggleScanner(false)
+        else
+            FN:ToggleMainUI()
+        end
+    end)
+    btn:SetScript("OnEnter", function(selfB)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfB, "ANCHOR_LEFT")
+        GameTooltip:AddLine("|cff00aeffForeverNemesis|r |cfff5a623PvP Kill Ledger & Auto-Scanner|r")
+        GameTooltip:AddLine("Left-Click: Open Kill Ledger & Hit List (/nemesis)", 0.85, 0.92, 1.0)
+        GameTooltip:AddLine("Right-Click: Toggle 6-Layer Auto-Scanner ON / OFF", 0.85, 0.92, 1.0)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    self.minimapBtn = btn
+    return btn
+end
+
+function FN:ShowStandaloneMinimapButton()
+    if self.IS_WOWENGINE_HOST then self:HideStandaloneMinimapButton(); return end
+    if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.ShouldAddonShowOwnMinimapButton) == "function" then
+        if not _G.IllusoryBiasHub:ShouldAddonShowOwnMinimapButton("ForeverNemesis") then
+            self:HideStandaloneMinimapButton()
+            return
+        end
+    end
+    local btn = self:EnsureStandaloneMinimapButton()
+    if btn then
+        PosMinimap(btn, self:GetSettings().minimapAngle or 142)
+        btn:Show()
+    end
+end
+
+function FN:HideStandaloneMinimapButton()
+    if self.minimapBtn then self.minimapBtn:Hide() end
+end
+
+function FN:UpdateStandaloneMinimapVisibility()
+    if self.IS_WOWENGINE_HOST then
+        self:HideStandaloneMinimapButton()
+    else
+        self:ShowStandaloneMinimapButton()
+    end
+end
+
+if (not FN.IS_WOWENGINE_HOST) and Settings and type(Settings.RegisterCanvasLayoutCategory) == "function" then
+    local optPanel = CreateFrame("Frame", "ForeverNemesisBlizzOptPanel", UIParent)
+    local h = optPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    h:SetPoint("TOPLEFT", 16, -16)
+    h:SetText("|cff00aeffForeverNemesis|r |cfff5a623v" .. FN.VERSION .. " -- PvP Kill Ledger & 3D Character Scanner|r")
+    local d = optPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    d:SetPoint("TOPLEFT", 16, -42)
+    d:SetWidth(540)
+    d:SetJustifyH("LEFT")
+    d:SetText("Tracks every player who has killed you (plus Revenge Kills) and auto-scans characters on your Hit List with a rotatable 3D PlayerModel & live pulled character stats.")
+    local b1 = CreateFrame("Button", nil, optPanel, "UIPanelButtonTemplate")
+    b1:SetSize(166, 24)
+    b1:SetPoint("TOPLEFT", 16, -84)
+    b1:SetText("Open Nemesis (/fn)")
+    b1:SetScript("OnClick", function() FN:ToggleMainUI() end)
+    local b2 = CreateFrame("Button", nil, optPanel, "UIPanelButtonTemplate")
+    b2:SetSize(150, 24)
+    b2:SetPoint("TOPLEFT", 192, -84)
+    b2:SetText("|cff4cff88Test Alert (/fn test)|r")
+    b2:SetScript("OnClick", function() FN:TriggerTestPreview() end)
+    local b3 = CreateFrame("Button", nil, optPanel, "UIPanelButtonTemplate")
+    b3:SetSize(134, 24)
+    b3:SetPoint("TOPLEFT", 352, -84)
+    b3:SetText("|cfff5a6234-Step Guide|r")
+    b3:SetScript("OnClick", function() FN:ShowGuide(1) end)
+    local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, optPanel, "ForeverNemesis")
+    if ok and cat and Settings.RegisterAddOnCategory then
+        pcall(Settings.RegisterAddOnCategory, cat)
+    end
+end
+
+-- ============================================================================
+-- UI Event Subscription, Addon Compartment, Both Slash Families & Hub
+-- ============================================================================
+
+FN:RegisterUIListener("ForeverNemesisMainUI", function(kind, payload)
+    if kind == "LOGIN_READY" then
+        FN:RefreshPillFrame()
+        FN:UpdateStandaloneMinimapVisibility()
+    elseif kind == "NEMESIS_DETECTED" then
+        if type(payload) == "table" and payload.rec then
+            FN:PopulateAlertCard(payload.rec, payload.unit, payload.source, false)
+        end
+        if FN.mainFrame and FN.mainFrame:IsShown() then
+            FN:RefreshMainFrame()
+        end
+    elseif kind == "LIVE_UNIT_UPGRADE" then
+        if FN.alertFrame and FN.alertFrame:IsShown() and type(payload) == "table" and payload.rec then
+            FN:PopulateAlertCard(payload.rec, payload.unit, payload.source, true)
+        end
+        if FN.mainFrame and FN.mainFrame:IsShown() then
+            FN:RefreshDossierPane()
+        end
+    elseif kind == "DOSSIER_UNIT_REFRESH" then
+        if FN.mainFrame and FN.mainFrame:IsShown() then
+            FN:RefreshDossierPane()
+        end
+    elseif kind == "PLAYER_DEAD" then
+        if FN.alertFrame and FN.alertFrame:IsShown() then FN.alertFrame:Hide() end
+        if FN.guideFrame and FN.guideFrame:IsShown() then FN.guideFrame:Hide() end
+    elseif kind == "COMBAT_LOCKDOWN_START" then
+        if FN.alertFrame and FN.alertFrame:IsShown() and FN.alertFrame.targetSlotBtn then
+            FN.alertFrame.targetSlotBtn:SetText("Target (In Combat)")
+            FN.alertFrame.targetSlotBtn:Disable()
+        end
+    elseif kind == "COMBAT_LOCKDOWN_END" then
+        if FN._pendingHideSecureOverlay and FN.targetSecureBtn then
+            FN._pendingHideSecureOverlay = false
+            SetSecureStateDriver(FN.targetSecureBtn, false)
+            FN.targetSecureBtn:SetAttribute("macrotext", "")
+            FN.targetSecureBtn:SetAttribute("macrotext1", "")
+            FN.targetSecureBtn:ClearAllPoints()
+            FN.targetSecureBtn:Hide()
+        end
+        if FN.alertFrame and FN.alertFrame:IsShown() then
+            FN:SyncTargetSecureOverlay()
+        end
+    else
+        FN:RefreshAllUI()
+    end
+end)
+
+function ForeverNemesis_OnAddonCompartmentClick(_, mouseBtn)
+    if mouseBtn == "RightButton" then FN:ToggleScanner(false) else FN:ToggleMainUI() end
+end
+_G.ForeverNemesis_OnAddonCompartmentClick = ForeverNemesis_OnAddonCompartmentClick
+
+function FN:HandleSlashCommand(rawMsg)
+    local trimmed = Trim(tostring(rawMsg or ""))
+    local cmd, rest = str_match(trimmed, "^(%S+)%s*(.-)$")
+    cmd = str_lower(cmd or "")
+    rest = Trim(rest or "")
+
+    if cmd == "" then
+        self:ToggleMainUI()
+    elseif cmd == "kills" or cmd == "ledger" then
+        self:ToggleMainUI(1)
+    elseif cmd == "list" or cmd == "hitlist" or cmd == "watch" or cmd == "scan" then
+        self:ToggleMainUI(2)
+    elseif cmd == "settings" or cmd == "config" or cmd == "options" then
+        self:ToggleMainUI(3)
+    elseif cmd == "on" or cmd == "enable" then
+        self:SetScannerEnabled(true, false)
+    elseif cmd == "off" or cmd == "disable" then
+        self:SetScannerEnabled(false, false)
+    elseif cmd == "toggle" then
+        self:ToggleScanner(false)
+    elseif cmd == "add" or cmd == "track" or cmd == "hunt" then
+        if rest == "" or str_lower(rest) == "target" then
+            self:AddCurrentTargetToWatchlist()
+        else
+            local nm, nt = str_match(rest, "^(%S+)%s*(.-)$")
+            self:AddToWatchlist(nm, nt, false)
+        end
+    elseif cmd == "remove" or cmd == "del" or cmd == "delete" or cmd == "untrack" then
+        if rest == "" then
+            self:Print("Usage: |cfff5a623/nemesis remove <CharacterName>|r")
+        else
+            self:RemoveFromWatchlist(rest, false)
+        end
+    elseif cmd == "pill" then
+        local s = self:GetSettings()
+        s.showStatusPill = not (s.showStatusPill ~= false)
+        self:RefreshPillFrame()
+        self:Print("Scanner Status Pill: " .. (s.showStatusPill and "|cff4cff88SHOWN|r" or "|cff9bb3ccHIDDEN|r"))
+    elseif cmd == "test" or cmd == "preview" then
+        self:TriggerTestPreview(rest ~= "" and rest or nil)
+    elseif cmd == "status" or cmd == "diag" then
+        self:PrintStatus()
+    elseif cmd == "guide" or cmd == "tutorial" or cmd == "walkthrough" or cmd == "help" then
+        self:ShowGuide(1)
+    elseif cmd == "theme" then
+        local s = self:GetSettings()
+        s.theme = (s.theme == "wow") and "navy" or "wow"
+        self:RefreshAllUI()
+        self:Print("Theme: " .. (s.theme == "navy" and "|cff00aeffIllusoryBias Navy & Gold|r" or "|cfff5a623Standard WoW|r"))
+    elseif cmd == "reset" then
+        self:ResetPositions()
+    elseif cmd == "separate" or cmd == "minimap" then
+        local db = self:GetDB()
+        local nv = not (db.settings.separateMinimapIcon == true)
+        db.settings.separateMinimapIcon = nv
+        db.separateMinimapIcon = nv
+        if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.RefreshMinimapButtons) == "function" then
+            _G.IllusoryBiasHub:RefreshMinimapButtons()
+        else
+            self:UpdateStandaloneMinimapVisibility()
+        end
+        self:Print("Keep Separate Minimap Icon: " .. (nv and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
+    else
+        self:Print("Commands (|cfff5a623/nemesis|r, |cfff5a623/fn|r, |cfff5a623/vengeance|r, |cfff5a623/vengance|r, |cfff5a623/fv|r): "
+            .. "|cfff5a623add <Name>|r, |cfff5a623remove <Name>|r, |cfff5a623on|off|toggle|r, |cfff5a623test|r, |cfff5a623pill|r, |cfff5a623status|r, |cfff5a623guide|r, |cfff5a623theme|r.")
+    end
+end
+
+-- Both Slash Command Families: /nemesis (/fn) AND /vengeance (/vengance, /fv)
+SLASH_FOREVERNEMESIS1 = "/nemesis"
+SLASH_FOREVERNEMESIS2 = "/fn"
+SLASH_FOREVERNEMESIS3 = "/forevernemesis"
+SLASH_FOREVERNEMESIS4 = "/vengeance"
+SLASH_FOREVERNEMESIS5 = "/vengance"
+SLASH_FOREVERNEMESIS6 = "/fv"
+SLASH_FOREVERNEMESIS7 = "/forevervengeance"
+SLASH_FOREVERNEMESIS8 = "/forevervengance"
+SlashCmdList["FOREVERNEMESIS"] = function(msg)
+    FN:HandleSlashCommand(msg)
+end
+
+-- FU-117 Hygiene: Register ONLY in 3-tier Minimap Hub (NEVER as a Spreadsheet Matrix card!)
+if (not FN.IS_WOWENGINE_HOST) and type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.RegisterAddon) == "function" then
+    _G.IllusoryBiasHub:RegisterAddon("ForeverNemesis", {
+        title = "ForeverNemesis (PvP)",
+        icon = ICON_PATH,
+        order = 50,
+        isLoaded = function() return true end,
+        onOpen = function() FN:ToggleMainUI() end,
+        menuActions = {
+            { label = "Nemesis Ledger & Hit List", fn = function() FN:ToggleMainUI() end },
+            { label = "Toggle Auto-Scanner ON/OFF", fn = function() FN:ToggleScanner(false) end },
+            { label = "Test 3D Nemesis Alert", fn = function() FN:TriggerTestPreview() end },
+            { label = "ForeverNemesis Guide", fn = function() FN:ShowGuide(1) end },
+        },
+        getMinimapDB = function() return FN:GetDB() end,
+        showOwnButton = function() FN:ShowStandaloneMinimapButton() end,
+        hideOwnButton = function() FN:HideStandaloneMinimapButton() end,
+        isSeparateOptOut = function()
+            local db = FN:GetDB()
+            return type(db) == "table" and db.separateMinimapIcon == true
+        end,
+        setSeparateOptOut = function(v)
+            local db = FN:GetDB()
+            if type(db) == "table" then
+                db.separateMinimapIcon = v and true or false
+                if type(db.settings) == "table" then
+                    db.settings.separateMinimapIcon = db.separateMinimapIcon
+                end
+            end
+            if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.RefreshMinimapButtons) == "function" then
+                _G.IllusoryBiasHub:RefreshMinimapButtons()
+            else
+                FN:UpdateStandaloneMinimapVisibility()
+            end
+            FN:RefreshAllUI()
+        end,
+    })
+end
