@@ -665,21 +665,22 @@ def test_suite_1_fear_the_spear_repro(ac: AssertionCounter) -> None:
     ac.check(after_totals == before_totals, f"100% item conservation: {after_totals} == {before_totals}")
 
     # Verify Pyrite consolidated into exact three 20-stacks and one 7-stack inside T2: ORE!
+    fwd = [int(gbs.VISUAL_FORWARD_SLOTS[i]) for i in range(1, 99)]
     t2_pyrite_counts = []
     t2_items = []
-    for s in range(1, 99):
+    for v_idx, s in enumerate(fwd, start=1):
         obj = ms.slots[2][s]
         if obj is not None:
-            t2_items.append((s, int(obj.itemID), int(obj.count)))
+            t2_items.append((v_idx, s, int(obj.itemID), int(obj.count)))
             if int(obj.itemID) == 251500:
                 t2_pyrite_counts.append(int(obj.count))
     ac.check(sorted(t2_pyrite_counts, reverse=True) == [20, 20, 20, 7], f"Pyrite consolidated to [20,20,20,7], got {t2_pyrite_counts}")
 
-    # Verify T2: ORE slots 1..M are contiguous (no gaps!) and ALL Mining items precede ALL non-Mining items!
+    # Verify T2: ORE visual forward slots 1..M (1, 8, 15, 22, ...) are contiguous (0 gaps!) and ALL Mining items precede ALL non-Mining items!
     mining_ids = {251500, 10620, 3860, 12363}
     seen_non_mining = False
-    for idx, (slot_no, iid, _) in enumerate(t2_items, start=1):
-        ac.check(slot_no == idx, f"Contiguous slot packing at slot {idx}, got {slot_no}")
+    for idx, (v_rank, slot_no, iid, _) in enumerate(t2_items, start=1):
+        ac.check(v_rank == idx and slot_no == fwd[idx - 1], f"Contiguous row-major packing at visual rank {idx} (slot {fwd[idx - 1]}), got slot {slot_no}")
         if iid in mining_ids:
             ac.check(not seen_non_mining, f"Mining item {iid} at slot {slot_no} must appear BEFORE all unrouted non-Mining items!")
         else:
@@ -704,11 +705,12 @@ def test_suite_1_fear_the_spear_repro(ac: AssertionCounter) -> None:
     lua.globals().__drainTimers(200)
     ac.check(bool(ms.pendingLoads[299991]) is True, "Requested C_Item.RequestLoadItemDataByID(299991)")
     ac.check(gbs.isSorting is False, "Finished cleanly even when GetItemInfo stayed nil")
-    # Both Mystery stacks (5 and 6) must NOT have merged (maxStack unknown -> nil -> non-mergeable) and packed into slots 1..3!
+    # Both Mystery stacks (5 and 6) must NOT have merged (maxStack unknown -> nil -> non-mergeable) and packed into visual forward slots 1..3 (slots 1, 8, 15)!
     mystery_counts = []
-    for s in range(1, 4):
+    for v_idx in range(1, 4):
+        s = fwd[v_idx - 1]
         obj = ms.slots[2][s]
-        ac.check(obj is not None, f"Slot {s} occupied")
+        ac.check(obj is not None, f"Visual slot #{v_idx} (slot {s}) occupied")
         if int(obj.itemID) == 299991:
             mystery_counts.append(int(obj.count))
     ac.check(sorted(mystery_counts) == [5, 6], f"Uncached maxStack==nil stacks never falsely merged: {mystery_counts}")
@@ -743,11 +745,11 @@ def test_suite_1_fear_the_spear_repro(ac: AssertionCounter) -> None:
     ac.check(gbs.isSorting is False, "Finished cleanly after circuit-breaker clamp")
     ac.check(int(gbs.observedMaxStack[251500]) == 10, f"Clamped observedMaxStack[251500] == 10, got {gbs.observedMaxStack[251500]}")
     ac.check(snapshot_totals(ms, 2) == before_cap_totals, "100% item conservation under server stack cap clamp")
-    # 7 + 5 merged to 10 + 2 under clamped cap 10, and all 4 Pyrite stacks (10,10,10,2) sit in slots 1..4 before Red Wolf Meat in slot 5!
-    got_slots = [(int(ms.slots[2][s].itemID), int(ms.slots[2][s].count)) for s in range(1, 6)]
+    # 7 + 5 merged to 10 + 2 under clamped cap 10, and all 4 Pyrite stacks (10,10,10,2) sit in visual forward slots 1..4 (1, 8, 15, 22) before Red Wolf Meat in visual slot 5 (29)!
+    got_slots = [(int(ms.slots[2][fwd[i - 1]].itemID), int(ms.slots[2][fwd[i - 1]].count)) for i in range(1, 6)]
     ac.check(
         got_slots == [(251500, 10), (251500, 10), (251500, 10), (251500, 2), (12203, 10)],
-        f"Clamped replan merged 7+5->10+2 and sorted slots 1..5 cleanly: {got_slots}",
+        f"Clamped replan merged 7+5->10+2 and sorted visual slots 1..5 cleanly: {got_slots}",
     )
 
     # ------------------------------------------------------------
@@ -763,8 +765,8 @@ def test_suite_1_fear_the_spear_repro(ac: AssertionCounter) -> None:
     ac.check(gbs.isSorting is False, "2-tick active-tab fallback completed")
     ac.check(ms.slots[1][8] is None, "Thorium Ore moved out of T1 via 2-tick active-tab fallback")
     ac.check(
-        ms.slots[2][1] is not None and ms.slots[2][2] is not None,
-        "Both Mining stacks now in T2 slots 1..2",
+        ms.slots[2][fwd[0]] is not None and ms.slots[2][fwd[1]] is not None,
+        "Both Mining stacks now in T2 visual forward slots 1..2 (slots 1 and 8)",
     )
     ac.check(int(ms.currentTab) == 2, "Restored originTab == 2 after 2-tick active-tab retry")
 
@@ -803,31 +805,32 @@ def test_suite_1_fear_the_spear_repro(ac: AssertionCounter) -> None:
     ac.check(int(plan_1c.merges) == 1, f"Only same-itemID Pyrite (251501: 8+5->13) merges; 251502 stays separate (merges={plan_1c.merges})")
     gbs.StartSort(gbs, "tab", 2)
     lua.globals().__drainTimers(200)
-    ac.check(int(ms.slots[2][1].itemID) == 251501 and int(ms.slots[2][1].count) == 13, "251501 merged to 13 in slot 1")
-    ac.check(int(ms.slots[2][2].itemID) == 251502 and int(ms.slots[2][2].count) == 7, "251502 kept separate count 7 in slot 2")
+    ac.check(int(ms.slots[2][fwd[0]].itemID) == 251501 and int(ms.slots[2][fwd[0]].count) == 13, "251501 merged to 13 in visual slot 1 (slot 1)")
+    ac.check(int(ms.slots[2][fwd[1]].itemID) == 251502 and int(ms.slots[2][fwd[1]].count) == 7, "251502 kept separate count 7 in visual slot 2 (slot 8)")
 
 
 def test_suite_2_mathematical_optimality(ac: AssertionCounter) -> None:
     lua, ns, gbs = build_lua_harness(ac)
     ms = lua.globals().__mockState
+    fwd = [int(gbs.VISUAL_FORWARD_SLOTS[i]) for i in range(1, 99)]
 
     # ------------------------------------------------------------
-    # 2A: Already-sorted tab with 20 identical full stacks -> 0 moves!
+    # 2A: Already-sorted tab with 20 identical full stacks in row-major visual slots 1..20 -> 0 moves!
     # ------------------------------------------------------------
     setup_fear_the_spear_base(lua, ms, gbs)
-    for s in range(1, 21):
-        put_slot(lua, ms, 2, s, 10620, "Thorium Ore", 20, unique_id=s)
+    for i in range(1, 21):
+        put_slot(lua, ms, 2, fwd[i - 1], 10620, "Thorium Ore", 20, unique_id=i)
     snap_2a = gbs.CaptureBankSnapshot(gbs, 2)
     plan_2a = gbs.BuildOptimalSortPlan(gbs, snap_2a, False)
     ac.check(int(plan_2a.totalSteps) == 0, f"20 already-sorted identical stacks -> 0 moves, got {plan_2a.totalSteps}")
     ac.check(bool(plan_2a.verifiedOptimal) is True, "verifiedOptimal == true")
 
     # ------------------------------------------------------------
-    # 2B: 12 identical 20x Ore stacks where 8 already sit in target range 1..12 -> exact 4 moves!
+    # 2B: 12 identical 20x Ore stacks where 8 already sit in target visual range 1..12 -> exact 4 moves!
     # ------------------------------------------------------------
     setup_fear_the_spear_base(lua, ms, gbs)
-    stationary_slots = [1, 2, 4, 6, 7, 9, 11, 12]
-    outside_slots = [40, 55, 72, 98]
+    stationary_slots = [fwd[i - 1] for i in (1, 2, 4, 6, 7, 9, 11, 12)]
+    outside_slots = [fwd[i - 1] for i in (40, 55, 72, 98)]
     for idx, s in enumerate(stationary_slots + outside_slots, start=1):
         put_slot(lua, ms, 2, s, 10620, "Thorium Ore", 20, unique_id=idx)
     snap_2b = gbs.CaptureBankSnapshot(gbs, 2)
@@ -839,26 +842,22 @@ def test_suite_2_mathematical_optimality(ac: AssertionCounter) -> None:
         ac.check(int(mv.srcSlot) not in stationary_slots, f"Stationary copy at slot {mv.srcSlot} was never moved!")
 
     # ------------------------------------------------------------
-    # 2C: Empty-slot chain of length 5 (u1 -> u2 -> u3 -> u4 -> u5 -> empty slot 1) -> exact 5 moves in reverse!
+    # 2C: Empty-slot chain of length 5 (u1 -> u2 -> u3 -> u4 -> u5 -> empty visual slot 1) -> exact 5 moves in reverse!
     # ------------------------------------------------------------
     setup_fear_the_spear_base(lua, ms, gbs)
-    # Create 5 distinct items whose sorted order is I1 (slot 1), I2 (slot 2), I3 (slot 3), I4 (slot 4), I5 (slot 5)
+    # Create 5 distinct items whose sorted order is I1 (fwd[0]=1), I2 (fwd[1]=8), I3 (fwd[2]=15), I4 (fwd[3]=22), I5 (fwd[4]=29)
     for k in range(1, 6):
         iid = 310000 + k
         register_item(lua, ms, iid, f"ChainOre_{k:02d}", 1, class_id=7, subclass_id=7, quality=3, ilvl=60)
-    # Place I1 at slot 2 (wants 1 - empty!), I2 at slot 3 (wants 2), I3 at slot 4 (wants 3), I4 at slot 5 (wants 4), I5 at slot 6 (wants 5)
-    # Chain: 6(I5) -> 5(I4) -> 4(I3) -> 3(I2) -> 2(I1) -> 1(empty)
-    put_slot(lua, ms, 2, 2, 310001, "ChainOre_01", 1)
-    put_slot(lua, ms, 2, 3, 310002, "ChainOre_02", 1)
-    put_slot(lua, ms, 2, 4, 310003, "ChainOre_03", 1)
-    put_slot(lua, ms, 2, 5, 310004, "ChainOre_04", 1)
-    put_slot(lua, ms, 2, 6, 310005, "ChainOre_05", 1)
+    # Place I1..I5 at fwd[1..5] (8, 15, 22, 29, 36) wanting fwd[0..4] (1, 8, 15, 22, 29)
+    for k in range(1, 6):
+        put_slot(lua, ms, 2, fwd[k], 310000 + k, f"ChainOre_{k:02d}", 1)
 
     snap_2c = gbs.CaptureBankSnapshot(gbs, 2)
     plan_2c = gbs.BuildOptimalSortPlan(gbs, snap_2c, False)
     ac.check(int(plan_2c.totalSteps) == 5, f"Length-5 empty-slot chain -> exact 5 moves, got {plan_2c.totalSteps}")
     ac.check(int(plan_2c.emptyMoves) == 5 and int(plan_2c.cycleSwaps) == 0, "5 empty-slot moves, 0 swaps")
-    expected_chain_moves = [(2, 1), (3, 2), (4, 3), (5, 4), (6, 5)]
+    expected_chain_moves = [(fwd[k], fwd[k - 1]) for k in range(1, 6)]
     actual_chain_moves = [(int(plan_2c.steps[i].srcSlot), int(plan_2c.steps[i].dstSlot)) for i in range(1, 6)]
     ac.check(
         actual_chain_moves == expected_chain_moves,
@@ -867,8 +866,8 @@ def test_suite_2_mathematical_optimality(ac: AssertionCounter) -> None:
     gbs.StartSort(gbs, "tab", 2)
     lua.globals().__drainTimers(200)
     for k in range(1, 6):
-        ac.check(int(ms.slots[2][k].itemID) == 310000 + k, f"Slot {k} holds ChainOre_{k:02d}")
-    ac.check(ms.slots[2][6] is None, "Slot 6 is now empty")
+        ac.check(int(ms.slots[2][fwd[k - 1]].itemID) == 310000 + k, f"Visual slot {k} (slot {fwd[k - 1]}) holds ChainOre_{k:02d}")
+    ac.check(ms.slots[2][fwd[5]] is None, f"Visual slot 6 (slot {fwd[5]}) is now empty")
 
     # ------------------------------------------------------------
     # 2D: Disjoint cycles of lengths 2, 3, 5 on a 100% FULL 98/98 tab (ZERO empty slots!)
@@ -878,16 +877,15 @@ def test_suite_2_mathematical_optimality(ac: AssertionCounter) -> None:
     for k in range(1, 99):
         iid = 320000 + k
         register_item(lua, ms, iid, f"FullSlotItem_{k:03d}", 1, class_id=7, subclass_id=7, quality=2, ilvl=60)
-        put_slot(lua, ms, 2, k, iid, f"FullSlotItem_{k:03d}", 1)
+        put_slot(lua, ms, 2, fwd[k - 1], iid, f"FullSlotItem_{k:03d}", 1)
 
-    def apply_cycle_setup(cycle_slots: list[int]):
-        # We want item at cycle_slots[i] to WANT cycle_slots[(i+1) % m],
-        # so cycle_slots[i] must hold FullSlotItem_{cycle_slots[(i+1) % m]}!
-        m = len(cycle_slots)
-        for idx, sl in enumerate(cycle_slots):
-            want_sl = cycle_slots[(idx + 1) % m]
-            iid = 320000 + want_sl
-            put_slot(lua, ms, 2, sl, iid, f"FullSlotItem_{want_sl:03d}", 1)
+    def apply_cycle_setup(cycle_ranks: list[int]):
+        # Item at fwd[cycle_ranks[i]-1] WANTS fwd[cycle_ranks[(i+1) % m]-1]
+        m = len(cycle_ranks)
+        for idx, rk in enumerate(cycle_ranks):
+            want_rk = cycle_ranks[(idx + 1) % m]
+            iid = 320000 + want_rk
+            put_slot(lua, ms, 2, fwd[rk - 1], iid, f"FullSlotItem_{want_rk:03d}", 1)
 
     apply_cycle_setup([3, 19])                 # 2-cycle -> 1 swap
     apply_cycle_setup([10, 40, 75])            # 3-cycle -> 2 swaps
@@ -903,7 +901,7 @@ def test_suite_2_mathematical_optimality(ac: AssertionCounter) -> None:
     lua.globals().__drainTimers(300)
     ac.check(int(gbs.actualMoves) == 7, f"Executed exact 7 swaps live, got {gbs.actualMoves}")
     for k in range(1, 99):
-        ac.check(int(ms.slots[2][k].itemID) == 320000 + k, f"98/98 full tab slot {k} holds exact item {320000 + k}")
+        ac.check(int(ms.slots[2][fwd[k - 1]].itemID) == 320000 + k, f"98/98 full tab visual slot {k} (slot {fwd[k - 1]}) holds exact item {320000 + k}")
 
     # ------------------------------------------------------------
     # 2E: 50 Randomized Multi-Tab Stress Inventories -> 100% Optimal, Sorted & Conserved!

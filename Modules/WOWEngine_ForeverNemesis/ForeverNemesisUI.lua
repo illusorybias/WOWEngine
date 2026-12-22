@@ -111,16 +111,218 @@ end
 -- Dual Theme Helper (IllusoryBias Navy/Crimson/Gold vs Standard WoW)
 -- ============================================================================
 
+function FN:EnsureWOWEngineThemeListener()
+    if self._weThemeListenerHooked then return end
+    local we = self.wowEngineNS
+    if type(we) == "table" and type(we.Theme) == "table" and type(we.Theme.RegisterListener) == "function" then
+        self._weThemeListenerHooked = true
+        pcall(we.Theme.RegisterListener, we.Theme, "ForeverNemesisThemeSync", function()
+            FN:RefreshAllUI()
+        end)
+    end
+end
+
 function FN:GetActiveTheme()
-    if self.wowEngineNS and type(WOWEngineDB) == "table" and WOWEngineDB.theme then
-        local wt = str_lower(tostring(WOWEngineDB.theme))
-        if str_find(wt, "wow", 1, true) or str_find(wt, "standard", 1, true) then
-            return "wow"
+    self:EnsureWOWEngineThemeListener()
+    if self.wowEngineNS then
+        if type(self.wowEngineNS.Theme) == "table" and type(self.wowEngineNS.Theme.GetMode) == "function" then
+            local okM, mode = pcall(self.wowEngineNS.Theme.GetMode, self.wowEngineNS.Theme)
+            if okM and mode == "wow" then
+                return "wow"
+            elseif okM and mode == "default" then
+                return "navy"
+            end
         end
-        return "navy"
+        if type(WOWEngineDB) == "table" and (WOWEngineDB.uiTheme or WOWEngineDB.theme) then
+            local wt = str_lower(tostring(WOWEngineDB.uiTheme or WOWEngineDB.theme))
+            if str_find(wt, "wow", 1, true) or str_find(wt, "standard", 1, true) or str_find(wt, "questie", 1, true) then
+                return "wow"
+            end
+            return "navy"
+        end
     end
     local s = self:GetSettings()
     return (s.theme == "wow") and "wow" or "navy"
+end
+
+local function SetQuestieTexColor(tex, r, g, b, a)
+    if not tex then return end
+    if tex.SetColorTexture then
+        tex:SetColorTexture(r, g, b, a or 1.0)
+    elseif tex.SetTexture then
+        tex:SetTexture("Interface\\Buttons\\WHITE8x8")
+        if tex.SetVertexColor then tex:SetVertexColor(r, g, b, a or 1.0) end
+    end
+end
+
+local function SetButtonNativeSlicesAlpha(btn, alphaVal)
+    for _, k in ipairs({ "Left", "Middle", "Right" }) do
+        local reg = btn[k]
+        if type(reg) == "table" and reg.SetAlpha then
+            pcall(reg.SetAlpha, reg, alphaVal)
+        end
+    end
+    for _, gName in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
+        local fn = btn[gName]
+        if type(fn) == "function" then
+            local okT, tex = pcall(fn, btn)
+            if okT and type(tex) == "table" and tex.SetAlpha then
+                pcall(tex.SetAlpha, tex, alphaVal)
+            end
+        end
+    end
+end
+
+function FN:StyleButton(btn, roleOpt, isActiveOpt, ownerFrameOpt)
+    if not btn or btn._isSecure or btn._skipThemeButtonSkin then return btn end
+    if roleOpt ~= nil then
+        btn._themeRole = tostring(roleOpt)
+    elseif btn._themeRole == nil then
+        btn._themeRole = "secondary"
+    end
+    if isActiveOpt ~= nil then
+        btn._themeActive = (isActiveOpt == true)
+    end
+    if type(ownerFrameOpt) == "table" then
+        ownerFrameOpt._fnThemedBtns = ownerFrameOpt._fnThemedBtns or {}
+        ownerFrameOpt._fnThemedBtnSet = ownerFrameOpt._fnThemedBtnSet or {}
+        if not ownerFrameOpt._fnThemedBtnSet[btn] then
+            ownerFrameOpt._fnThemedBtnSet[btn] = true
+            tbl_insert(ownerFrameOpt._fnThemedBtns, btn)
+        end
+    end
+
+    local theme = self:GetActiveTheme()
+    if theme ~= "wow" then
+        if btn._fnQuestieSkin then
+            local sk = btn._fnQuestieSkin
+            sk.bg:Hide()
+            sk.bTop:Hide()
+            sk.bBot:Hide()
+            sk.bLeft:Hide()
+            sk.bRight:Hide()
+            sk.topAccent:Hide()
+        end
+        if btn._fnSlicesSuppressed then
+            SetButtonNativeSlicesAlpha(btn, 1)
+            btn._fnSlicesSuppressed = false
+        end
+        return btn
+    end
+
+    if not btn._fnQuestieSkin and btn.CreateTexture then
+        local sk = {}
+        sk.bg = btn:CreateTexture(nil, "BACKGROUND")
+        sk.bg:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+        sk.bg:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
+
+        sk.bTop = btn:CreateTexture(nil, "BORDER")
+        sk.bTop:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+        sk.bTop:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 0, 0)
+        sk.bTop:SetHeight(1)
+
+        sk.bBot = btn:CreateTexture(nil, "BORDER")
+        sk.bBot:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+        sk.bBot:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+        sk.bBot:SetHeight(1)
+
+        sk.bLeft = btn:CreateTexture(nil, "BORDER")
+        sk.bLeft:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+        sk.bLeft:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+        sk.bLeft:SetWidth(1)
+
+        sk.bRight = btn:CreateTexture(nil, "BORDER")
+        sk.bRight:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 0, 0)
+        sk.bRight:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+        sk.bRight:SetWidth(1)
+
+        sk.topAccent = btn:CreateTexture(nil, "ARTWORK")
+        sk.topAccent:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+        sk.topAccent:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -1, -1)
+        sk.topAccent:SetHeight(2)
+        sk.topAccent:Hide()
+
+        btn._fnQuestieSkin = sk
+        if btn.HookScript then
+            btn:HookScript("OnEnter", function(selfB)
+                selfB._fnHovered = true
+                if FN:GetActiveTheme() == "wow" then
+                    FN:StyleButton(selfB, selfB._themeRole, selfB._themeActive)
+                end
+            end)
+            btn:HookScript("OnLeave", function(selfB)
+                selfB._fnHovered = false
+                if FN:GetActiveTheme() == "wow" then
+                    FN:StyleButton(selfB, selfB._themeRole, selfB._themeActive)
+                end
+            end)
+        end
+    end
+
+    local sk = btn._fnQuestieSkin
+    if not sk then return btn end
+    SetButtonNativeSlicesAlpha(btn, 0)
+    btn._fnSlicesSuppressed = true
+
+    local role = btn._themeRole or "secondary"
+    local isActive = (btn._themeActive == true)
+    local isHover = (btn._fnHovered == true)
+    local bgR, bgG, bgB, bgA = 0.114, 0.090, 0.071, 0.97
+    local bdR, bdG, bdB, bdA = 0.370, 0.290, 0.196, 0.96
+    local openBot, topBar = false, false
+
+    if role == "primary" then
+        if isHover then bgR, bgG, bgB, bgA = 0.45, 0.11, 0.11, 0.99
+        else bgR, bgG, bgB, bgA = 0.35, 0.085, 0.085, 0.98 end
+        bdR, bdG, bdB, bdA = 0.55, 0.43, 0.26, 1.0
+    elseif role == "tab" then
+        if isActive then
+            bgR, bgG, bgB, bgA = 0.149, 0.118, 0.082, 0.99
+            bdR, bdG, bdB, bdA = 0.851, 0.690, 0.263, 1.0
+            openBot, topBar = true, true
+        else
+            if isHover then bgR, bgG, bgB, bgA = 0.153, 0.118, 0.082, 0.98
+            else bgR, bgG, bgB, bgA = 0.071, 0.055, 0.043, 0.95 end
+            bdR, bdG, bdB, bdA = isHover and 0.56 or 0.278, isHover and 0.44 or 0.220, isHover and 0.26 or 0.145, 0.94
+        end
+    elseif role == "chip" or role == "card" then
+        if isActive then
+            bgR, bgG, bgB, bgA = 0.173, 0.145, 0.082, 0.98
+            bdR, bdG, bdB, bdA = 0.902, 0.761, 0.271, 1.0
+        else
+            if isHover then bgR, bgG, bgB, bgA = 0.153, 0.118, 0.082, 0.98
+            else bgR, bgG, bgB, bgA = 0.106, 0.082, 0.063, 0.96 end
+            bdR, bdG, bdB, bdA = isHover and 0.56 or 0.31, isHover and 0.44 or 0.24, isHover and 0.26 or 0.16, 0.94
+        end
+    elseif isHover then
+        bgR, bgG, bgB, bgA = 0.169, 0.133, 0.098, 0.99
+        bdR, bdG, bdB, bdA = 0.56, 0.44, 0.26, 1.0
+    end
+
+    SetQuestieTexColor(sk.bg, bgR, bgG, bgB, bgA)
+    SetQuestieTexColor(sk.bTop, bdR, bdG, bdB, bdA)
+    SetQuestieTexColor(sk.bBot, bdR, bdG, bdB, bdA)
+    SetQuestieTexColor(sk.bLeft, bdR, bdG, bdB, bdA)
+    SetQuestieTexColor(sk.bRight, bdR, bdG, bdB, bdA)
+    sk.bg:Show()
+    sk.bTop:Show()
+    if openBot then sk.bBot:Hide() else sk.bBot:Show() end
+    sk.bLeft:Show()
+    sk.bRight:Show()
+    if topBar then
+        SetQuestieTexColor(sk.topAccent, bdR, bdG, bdB, bdA)
+        sk.topAccent:Show()
+    else
+        sk.topAccent:Hide()
+    end
+    return btn
+end
+
+function FN:RefreshThemedButtons(ownerFrame)
+    if type(ownerFrame) ~= "table" or type(ownerFrame._fnThemedBtns) ~= "table" then return end
+    for _, btn in ipairs(ownerFrame._fnThemedBtns) do
+        self:StyleButton(btn, btn._themeRole, btn._themeActive)
+    end
 end
 
 function FN:ApplyThemeBackdrop(frame, kind)
@@ -135,23 +337,29 @@ function FN:ApplyThemeBackdrop(frame, kind)
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             })
             if theme == "wow" then
-                frame:SetBackdropColor(0.10, 0.07, 0.07, 0.96)
-                frame:SetBackdropBorderColor(0.82, 0.58, 0.24, 1.0)
+                frame:SetBackdropColor(0.102, 0.067, 0.055, 0.98)
+                frame:SetBackdropBorderColor(0.72, 0.54, 0.27, 1.0)
             else
                 frame:SetBackdropColor(0.05, 0.09, 0.18, 0.97)
                 frame:SetBackdropBorderColor(0.94, 0.24, 0.28, 1.0)
             end
         elseif kind == "panel" then
-            frame:SetBackdrop({
-                bgFile = "Interface\\Buttons\\WHITE8x8",
-                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                tile = true, tileSize = 16, edgeSize = 10,
-                insets = { left = 2, right = 2, top = 2, bottom = 2 },
-            })
             if theme == "wow" then
-                frame:SetBackdropColor(0.07, 0.07, 0.09, 0.88)
-                frame:SetBackdropBorderColor(0.52, 0.48, 0.38, 0.90)
+                frame:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    tile = false, tileSize = 0, edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                frame:SetBackdropColor(0.063, 0.051, 0.039, 0.97)
+                frame:SetBackdropBorderColor(0.350, 0.280, 0.185, 0.95)
             else
+                frame:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    tile = true, tileSize = 16, edgeSize = 10,
+                    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+                })
                 frame:SetBackdropColor(0.06, 0.13, 0.24, 0.90)
                 frame:SetBackdropBorderColor(0.18, 0.42, 0.66, 0.90)
             end
@@ -164,8 +372,8 @@ function FN:ApplyThemeBackdrop(frame, kind)
             })
             local on = self:IsScannerEnabled()
             if theme == "wow" then
-                frame:SetBackdropColor(0.09, 0.09, 0.11, 0.94)
-                frame:SetBackdropBorderColor(on and 0.82 or 0.45, on and 0.66 or 0.45, on and 0.24 or 0.48, 1.0)
+                frame:SetBackdropColor(0.086, 0.071, 0.055, 0.96)
+                frame:SetBackdropBorderColor(on and 0.85 or 0.40, on and 0.69 or 0.32, on and 0.26 or 0.21, 1.0)
             else
                 frame:SetBackdropColor(0.04, 0.10, 0.19, 0.95)
                 frame:SetBackdropBorderColor(on and 0.96 or 0.32, on and 0.65 or 0.40, on and 0.14 or 0.52, 1.0)
@@ -175,11 +383,11 @@ function FN:ApplyThemeBackdrop(frame, kind)
                 bgFile = "Interface\\Buttons\\WHITE8x8",
                 edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                 tile = true, tileSize = 16, edgeSize = 14,
-                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+                insets = { left = 4, right = 4, top = 4, bottom = 4 },
             })
             if theme == "wow" then
-                frame:SetBackdropColor(0.08, 0.08, 0.10, 0.96)
-                frame:SetBackdropBorderColor(0.72, 0.62, 0.36, 1.0)
+                frame:SetBackdropColor(0.086, 0.071, 0.055, 0.98)
+                frame:SetBackdropBorderColor(0.580, 0.460, 0.290, 1.0)
             else
                 frame:SetBackdropColor(0.04, 0.10, 0.19, 0.97)
                 frame:SetBackdropBorderColor(0.96, 0.65, 0.14, 1.0)
@@ -553,6 +761,7 @@ function FN:EnsureAlertFrame()
             FN:Print("Cannot arm /targetexact mid-combat; click Target as soon as combat drops.")
         end
     end)
+    self:StyleButton(targetSlotBtn, "primary", false, f)
     f.targetSlotBtn = targetSlotBtn
 
     local pinBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -565,6 +774,7 @@ function FN:EnsureAlertFrame()
             FN:PinLocation(r.lastZone, r.lastMapID, r.lastX, r.lastY, r.name)
         end
     end)
+    self:StyleButton(pinBtn, "secondary", false, f)
     f.pinBtn = pinBtn
 
     local dismissBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -572,6 +782,7 @@ function FN:EnsureAlertFrame()
     dismissBtn:SetPoint("TOPLEFT", 284, -162)
     dismissBtn:SetText("Dismiss")
     dismissBtn:SetScript("OnClick", function() f:Hide() end)
+    self:StyleButton(dismissBtn, "secondary", false, f)
     f.dismissBtn = dismissBtn
 
     self.alertFrame = f
@@ -584,6 +795,8 @@ function FN:PopulateAlertCard(rec, unitToken, sourceLabel, isUpdateOnly)
 
     local f = self:EnsureAlertFrame()
     self:ApplyThemeBackdrop(f, "alert")
+    self:ApplyThemeBackdrop(f.modelBox, "panel")
+    self:RefreshThemedButtons(f)
     f._currentRec = rec
     f._targetExactName = rec.name or ""
 
@@ -792,6 +1005,13 @@ function FN:EnsureMainFrame()
     if hdrBg.SetColorTexture then hdrBg:SetColorTexture(0.06, 0.15, 0.30, 0.94) end
     f.hdrBg = hdrBg
 
+    local hdrDivider = f:CreateTexture(nil, "OVERLAY")
+    hdrDivider:SetPoint("BOTTOMLEFT", hdrBg, "BOTTOMLEFT", 0, 0)
+    hdrDivider:SetPoint("BOTTOMRIGHT", hdrBg, "BOTTOMRIGHT", 0, 0)
+    hdrDivider:SetHeight(1)
+    if hdrDivider.SetColorTexture then hdrDivider:SetColorTexture(0.22, 0.44, 0.72, 0.85) end
+    f.hdrDivider = hdrDivider
+
     local hdrIcon = f:CreateTexture(nil, "OVERLAY")
     hdrIcon:SetSize(26, 26)
     hdrIcon:SetPoint("TOPLEFT", 12, -13)
@@ -819,6 +1039,7 @@ function FN:EnsureMainFrame()
     scanToggleBtn:SetSize(112, 24)
     scanToggleBtn:SetPoint("TOPLEFT", 338, -14)
     scanToggleBtn:SetScript("OnClick", function() FN:ToggleScanner(false) end)
+    self:StyleButton(scanToggleBtn, "chip", self:IsScannerEnabled(), f)
     f.scanToggleBtn = scanToggleBtn
 
     local addTargetBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -826,6 +1047,7 @@ function FN:EnsureMainFrame()
     addTargetBtn:SetPoint("TOPLEFT", 456, -14)
     addTargetBtn:SetText("+ Add Target")
     addTargetBtn:SetScript("OnClick", function() FN:AddCurrentTargetToWatchlist() end)
+    self:StyleButton(addTargetBtn, "primary", false, f)
     f.addTargetBtn = addTargetBtn
 
     local guideBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -833,6 +1055,7 @@ function FN:EnsureMainFrame()
     guideBtn:SetPoint("TOPLEFT", 566, -14)
     guideBtn:SetText("? Guide")
     guideBtn:SetScript("OnClick", function() FN:ShowGuide(1, true) end)
+    self:StyleButton(guideBtn, "secondary", false, f)
     f.guideBtn = guideBtn
 
     local themeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -848,6 +1071,7 @@ function FN:EnsureMainFrame()
         end
         FN:RefreshAllUI()
     end)
+    self:StyleButton(themeBtn, "secondary", false, f)
     f.themeBtn = themeBtn
 
     local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
@@ -856,24 +1080,142 @@ function FN:EnsureMainFrame()
     closeBtn:SetScript("OnClick", function() f:Hide() end)
     f.closeBtn = closeBtn
 
-    -- Top Tab Buttons (y=-58, h=24)
+    -- Top Folder Tab Buttons (y=-58, h=24)
     local tab1Btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     tab1Btn:SetSize(148, 24)
     tab1Btn:SetPoint("TOPLEFT", 14, -58)
     tab1Btn:SetScript("OnClick", function() f._activeTab = 1; FN:RefreshMainFrame() end)
+    self:StyleButton(tab1Btn, "tab", true, f)
     f.tab1Btn = tab1Btn
 
     local tab2Btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     tab2Btn:SetSize(156, 24)
     tab2Btn:SetPoint("TOPLEFT", 168, -58)
     tab2Btn:SetScript("OnClick", function() f._activeTab = 2; FN:RefreshMainFrame() end)
+    self:StyleButton(tab2Btn, "tab", false, f)
     f.tab2Btn = tab2Btn
 
     local tab3Btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     tab3Btn:SetSize(122, 24)
     tab3Btn:SetPoint("TOPLEFT", 330, -58)
     tab3Btn:SetScript("OnClick", function() f._activeTab = 3; FN:RefreshMainFrame() end)
+    self:StyleButton(tab3Btn, "tab", false, f)
     f.tab3Btn = tab3Btn
+
+    -- FU-124: Questie Right-Edge Vertical Icon Book-Tabs (36x36 protruding flush at TOPRIGHT -1, -46 - (i-1)*42; 0 2D overlaps!)
+    local sideTabDefs = {
+        { id = 1, label = "Kill Ledger",      desc = "All enemy players who killed you, last KB spell & Revenge score.", icon = "Interface\\Icons\\Ability_DualWield" },
+        { id = 2, label = "Tracked Hit List", desc = "6-Layer NPCScan Character Auto-Scanner watchlist & manual add.",  icon = "Interface\\Icons\\Ability_Hunter_SniperShot" },
+        { id = 3, label = "Settings & Audio", desc = "Scanner toggles, NPCScan alert sounds, cooldown & minimap options.", icon = "Interface\\Icons\\INV_Gizmo_02" },
+    }
+    f.sideTabs = {}
+    local function StyleNemesisSideTab(stb, isActive, isHover)
+        local isWow = (FN:GetActiveTheme() == "wow")
+        if isWow then
+            if isActive then
+                SetQuestieTexColor(stb.outerBorder, 0.949, 0.780, 0.220, 1.0)
+                SetQuestieTexColor(stb.housingBg, 0.145, 0.114, 0.078, 0.99)
+            else
+                SetQuestieTexColor(stb.outerBorder, 0.369, 0.294, 0.196, 0.96)
+                if isHover then SetQuestieTexColor(stb.housingBg, 0.145, 0.114, 0.078, 0.99)
+                else SetQuestieTexColor(stb.housingBg, 0.094, 0.075, 0.055, 0.98) end
+            end
+        else
+            if isActive then
+                SetQuestieTexColor(stb.outerBorder, 0.961, 0.651, 0.137, 1.0)
+                SetQuestieTexColor(stb.housingBg, 0.075, 0.185, 0.350, 0.99)
+            else
+                SetQuestieTexColor(stb.outerBorder, 0.24, 0.44, 0.70, 0.96)
+                if isHover then SetQuestieTexColor(stb.housingBg, 0.075, 0.185, 0.350, 0.99)
+                else SetQuestieTexColor(stb.housingBg, 0.039, 0.098, 0.184, 0.98) end
+            end
+        end
+        local showGlow = isActive or isHover
+        local gAlpha = isActive and 1.0 or 0.45
+        for _, gTex in ipairs(stb.glowEdges) do
+            if showGlow then
+                SetQuestieTexColor(gTex, 0.949, 0.780, 0.220, gAlpha)
+                gTex:Show()
+            else
+                gTex:Hide()
+            end
+        end
+        if stb.icon and stb.icon.SetAlpha then
+            stb.icon:SetAlpha((isActive or isHover) and 1.0 or 0.68)
+        end
+    end
+
+    for idx, sDef in ipairs(sideTabDefs) do
+        local stb = CreateFrame("Button", "ForeverNemesisSideTab" .. tostring(idx), f)
+        stb._skipThemeButtonSkin = true
+        stb._sideTabId = sDef.id
+        stb:SetSize(36, 36)
+        stb:SetPoint("TOPLEFT", f, "TOPRIGHT", -1, -46 - (idx - 1) * 42)
+
+        local outerBorder = stb:CreateTexture(nil, "BACKGROUND")
+        outerBorder:SetAllPoints(stb)
+        stb.outerBorder = outerBorder
+
+        local housingBg = stb:CreateTexture(nil, "BORDER")
+        housingBg:SetPoint("TOPLEFT", stb, "TOPLEFT", 1, -1)
+        housingBg:SetPoint("BOTTOMRIGHT", stb, "BOTTOMRIGHT", -1, 1)
+        stb.housingBg = housingBg
+
+        local gTop = stb:CreateTexture(nil, "ARTWORK")
+        gTop:SetPoint("TOPLEFT", stb, "TOPLEFT", 2, -2)
+        gTop:SetPoint("TOPRIGHT", stb, "TOPRIGHT", -2, -2)
+        gTop:SetHeight(2)
+        local gBot = stb:CreateTexture(nil, "ARTWORK")
+        gBot:SetPoint("BOTTOMLEFT", stb, "BOTTOMLEFT", 2, 2)
+        gBot:SetPoint("BOTTOMRIGHT", stb, "BOTTOMRIGHT", -2, 2)
+        gBot:SetHeight(2)
+        local gLeft = stb:CreateTexture(nil, "ARTWORK")
+        gLeft:SetPoint("TOPLEFT", stb, "TOPLEFT", 2, -2)
+        gLeft:SetPoint("BOTTOMLEFT", stb, "BOTTOMLEFT", 2, 2)
+        gLeft:SetWidth(2)
+        local gRight = stb:CreateTexture(nil, "ARTWORK")
+        gRight:SetPoint("TOPRIGHT", stb, "TOPRIGHT", -2, -2)
+        gRight:SetPoint("BOTTOMRIGHT", stb, "BOTTOMRIGHT", -2, 2)
+        gRight:SetWidth(2)
+        stb.glowEdges = { gTop, gBot, gLeft, gRight }
+
+        local ic = stb:CreateTexture(nil, "OVERLAY")
+        ic:SetSize(22, 22)
+        ic:SetPoint("CENTER", stb, "CENTER", 0, 0)
+        ic:SetTexture(sDef.icon)
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        stb.icon = ic
+
+        stb:SetScript("OnClick", function()
+            f._activeTab = sDef.id
+            FN:RefreshMainFrame()
+        end)
+        stb:SetScript("OnEnter", function(selfStb)
+            selfStb._hovered = true
+            StyleNemesisSideTab(selfStb, f._activeTab == sDef.id, true)
+            if GameTooltip then
+                GameTooltip:SetOwner(selfStb, "ANCHOR_RIGHT")
+                if GameTooltip.ClearLines then GameTooltip:ClearLines() end
+                GameTooltip:AddLine("|cfff2c738" .. sDef.label .. "|r")
+                GameTooltip:AddLine(sDef.desc, 0.90, 0.93, 0.98, true)
+                GameTooltip:Show()
+            end
+        end)
+        stb:SetScript("OnLeave", function(selfStb)
+            selfStb._hovered = false
+            StyleNemesisSideTab(selfStb, f._activeTab == sDef.id, false)
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+
+        f.sideTabs[idx] = stb
+    end
+
+    function f:RefreshSideTabs(activeTabOpt)
+        local act = tonumber(activeTabOpt) or self._activeTab or 1
+        for _, stb in ipairs(self.sideTabs or {}) do
+            StyleNemesisSideTab(stb, stb._sideTabId == act, stb._hovered == true)
+        end
+    end
 
     -- Left Main Content Pane (438 x 382 at TOPLEFT 14, -88)
     local leftPane = CreateThemedFrame("Frame", nil, f)
@@ -914,6 +1256,7 @@ function FN:EnsureMainFrame()
         f._killPage = 1
         FN:RefreshMainFrame()
     end)
+    self:StyleButton(sortBtn, "secondary", false, f)
     t1.sortBtn = sortBtn
 
     local kPrevBtn = CreateFrame("Button", nil, t1, "UIPanelButtonTemplate")
@@ -923,6 +1266,7 @@ function FN:EnsureMainFrame()
     kPrevBtn:SetScript("OnClick", function()
         if f._killPage > 1 then f._killPage = f._killPage - 1; FN:RefreshMainFrame() end
     end)
+    self:StyleButton(kPrevBtn, "secondary", false, f)
     t1.prevBtn = kPrevBtn
 
     local kPageLbl = t1:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -940,6 +1284,7 @@ function FN:EnsureMainFrame()
         f._killPage = f._killPage + 1
         FN:RefreshMainFrame()
     end)
+    self:StyleButton(kNextBtn, "secondary", false, f)
     t1.nextBtn = kNextBtn
 
     -- Column Headers (y=-36)
@@ -975,6 +1320,7 @@ function FN:EnsureMainFrame()
         huntBtn:SetScript("OnClick", function()
             if rf._key then FN:ToggleWatchTarget(rf._key) end
         end)
+        self:StyleButton(huntBtn, "chip", false, f)
         rf.huntBtn = huntBtn
 
         local selBtn = CreateFrame("Button", nil, rf)
@@ -1067,6 +1413,7 @@ function FN:EnsureMainFrame()
     addSubmitBtn:SetPoint("TOPLEFT", 322, -8)
     addSubmitBtn:SetText("+ Add Nemesis")
     addSubmitBtn:SetScript("OnClick", SubmitManualAdd)
+    self:StyleButton(addSubmitBtn, "primary", false, f)
     t2.addSubmitBtn = addSubmitBtn
 
     local wHintFS = t2:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -1084,6 +1431,7 @@ function FN:EnsureMainFrame()
         local nt = Trim(addNoteBox:GetText() or "")
         FN:AddCurrentTargetToWatchlist(nt ~= "" and nt or nil)
     end)
+    self:StyleButton(wTgtBtn, "secondary", false, f)
     t2.wTgtBtn = wTgtBtn
 
     local wPrevBtn = CreateFrame("Button", nil, t2, "UIPanelButtonTemplate")
@@ -1093,6 +1441,7 @@ function FN:EnsureMainFrame()
     wPrevBtn:SetScript("OnClick", function()
         if f._watchPage > 1 then f._watchPage = f._watchPage - 1; FN:RefreshMainFrame() end
     end)
+    self:StyleButton(wPrevBtn, "secondary", false, f)
     t2.prevBtn = wPrevBtn
 
     local wPageLbl = t2:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1110,6 +1459,7 @@ function FN:EnsureMainFrame()
         f._watchPage = f._watchPage + 1
         FN:RefreshMainFrame()
     end)
+    self:StyleButton(wNextBtn, "secondary", false, f)
     t2.nextBtn = wNextBtn
 
     MakeColHdr(t2, 10,  -58, 36,  "On")
@@ -1139,6 +1489,7 @@ function FN:EnsureMainFrame()
                 FN:SetWatchEnabled(rf._key, not (cur and cur.enabled ~= false))
             end
         end)
+        self:StyleButton(enBtn, "chip", false, f)
         rf.enBtn = enBtn
 
         local selBtn = CreateFrame("Button", nil, rf)
@@ -1183,6 +1534,7 @@ function FN:EnsureMainFrame()
         testRowBtn:SetScript("OnClick", function()
             if rf._key then FN:TriggerTestPreview(rf._key) end
         end)
+        self:StyleButton(testRowBtn, "secondary", false, f)
         rf.testRowBtn = testRowBtn
 
         local delRowBtn = CreateFrame("Button", nil, rf, "UIPanelButtonTemplate")
@@ -1192,6 +1544,7 @@ function FN:EnsureMainFrame()
         delRowBtn:SetScript("OnClick", function()
             if rf._key then FN:RemoveFromWatchlist(rf._key, false) end
         end)
+        self:StyleButton(delRowBtn, "secondary", false, f)
         rf.delRowBtn = delRowBtn
 
         t2.rows[i] = rf
@@ -1255,6 +1608,7 @@ function FN:EnsureMainFrame()
         if type(PlaySound) == "function" then pcall(PlaySound, s.soundID, "Master") end
         FN:RefreshMainFrame()
     end)
+    self:StyleButton(soundBtn, "secondary", false, f)
     t3.soundBtn = soundBtn
 
     local cdBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
@@ -1269,6 +1623,7 @@ function FN:EnsureMainFrame()
         s.alertCooldownSecs = FN.COOLDOWN_PRESETS[(idx % #FN.COOLDOWN_PRESETS) + 1]
         FN:RefreshMainFrame()
     end)
+    self:StyleButton(cdBtn, "secondary", false, f)
     t3.cdBtn = cdBtn
 
     local testAlertBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
@@ -1276,6 +1631,7 @@ function FN:EnsureMainFrame()
     testAlertBtn:SetPoint("TOPLEFT", 12, -290)
     testAlertBtn:SetText("|cff4cff88Test 3D Nemesis Alert|r")
     testAlertBtn:SetScript("OnClick", function() FN:TriggerTestPreview() end)
+    self:StyleButton(testAlertBtn, "primary", false, f)
     t3.testAlertBtn = testAlertBtn
 
     local resetPosBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
@@ -1283,6 +1639,7 @@ function FN:EnsureMainFrame()
     resetPosBtn:SetPoint("TOPLEFT", 224, -290)
     resetPosBtn:SetText("Reset Alert & Pill Pos")
     resetPosBtn:SetScript("OnClick", function() FN:ResetPositions() end)
+    self:StyleButton(resetPosBtn, "secondary", false, f)
     t3.resetPosBtn = resetPosBtn
 
     local tosFS = t3:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -1376,6 +1733,7 @@ function FN:EnsureMainFrame()
         end
     end)
     dNoteBox:SetScript("OnEnterPressed", function() dSaveNoteBtn:Click() end)
+    self:StyleButton(dSaveNoteBtn, "secondary", false, f)
     dp.saveNoteBtn = dSaveNoteBtn
 
     local dTrackBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
@@ -1384,6 +1742,7 @@ function FN:EnsureMainFrame()
     dTrackBtn:SetScript("OnClick", function()
         if FN.selectedDossierKey then FN:ToggleWatchTarget(FN.selectedDossierKey) end
     end)
+    self:StyleButton(dTrackBtn, "chip", false, f)
     dp.trackBtn = dTrackBtn
 
     local dPinBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
@@ -1396,6 +1755,7 @@ function FN:EnsureMainFrame()
             if dos then FN:PinLocation(dos.lastZone, dos.lastMapID, dos.lastX, dos.lastY, dos.name) end
         end
     end)
+    self:StyleButton(dPinBtn, "secondary", false, f)
     dp.pinBtn = dPinBtn
 
     local dAlertBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
@@ -1405,6 +1765,7 @@ function FN:EnsureMainFrame()
     dAlertBtn:SetScript("OnClick", function()
         FN:TriggerTestPreview(FN.selectedDossierKey)
     end)
+    self:StyleButton(dAlertBtn, "primary", false, f)
     dp.alertBtn = dAlertBtn
 
     f:Hide()
@@ -1490,6 +1851,7 @@ function FN:RefreshDossierPane()
     dp.saveNoteBtn:Enable()
     dp.trackBtn:Enable()
     dp.trackBtn:SetText(dos.watchEnabled and "|cff4cff88Scanning: ON|r" or "+ Auto-Scan")
+    self:StyleButton(dp.trackBtn, "chip", dos.watchEnabled == true, f)
     dp.pinBtn:SetEnabled(dos.lastMapID ~= nil and dos.lastX ~= nil)
     dp.alertBtn:SetText("Preview 3D Alert Popup")
 end
@@ -1503,20 +1865,29 @@ function FN:RefreshMainFrame()
     local theme = self:GetActiveTheme()
     if f.hdrBg and f.hdrBg.SetColorTexture then
         if theme == "wow" then
-            f.hdrBg:SetColorTexture(0.16, 0.13, 0.08, 0.94)
+            f.hdrBg:SetColorTexture(0.125, 0.098, 0.071, 0.99)
         else
             f.hdrBg:SetColorTexture(0.06, 0.15, 0.30, 0.94)
+        end
+    end
+    if f.hdrDivider and f.hdrDivider.SetColorTexture then
+        if theme == "wow" then
+            f.hdrDivider:SetColorTexture(0.43, 0.34, 0.21, 0.95)
+        else
+            f.hdrDivider:SetColorTexture(0.22, 0.44, 0.72, 0.85)
         end
     end
 
     local db = self:GetDB()
     local s = db.settings
 
-    if self:IsScannerEnabled() then
+    local scanOn = self:IsScannerEnabled()
+    if scanOn then
         f.scanToggleBtn:SetText("|cff4cff88Scanner: ON|r")
     else
         f.scanToggleBtn:SetText("|cff9bb3ccScanner: OFF|r")
     end
+    self:StyleButton(f.scanToggleBtn, "chip", scanOn, f)
 
     -- Collect Kill Ledger & Watchlist arrays
     local killList = {}
@@ -1589,6 +1960,13 @@ function FN:RefreshMainFrame()
     f.tab2Btn:SetText((f._activeTab == 2 and "|cfff5a623" or "") .. "Tracked Hit List (" .. tostring(wTotalCount) .. ")" .. (f._activeTab == 2 and "|r" or ""))
     f.tab3Btn:SetText((f._activeTab == 3 and "|cfff5a623" or "") .. "Settings & Audio" .. (f._activeTab == 3 and "|r" or ""))
 
+    self:StyleButton(f.tab1Btn, "tab", f._activeTab == 1, f)
+    self:StyleButton(f.tab2Btn, "tab", f._activeTab == 2, f)
+    self:StyleButton(f.tab3Btn, "tab", f._activeTab == 3, f)
+    if f.RefreshSideTabs then
+        f:RefreshSideTabs(f._activeTab)
+    end
+
     f.tab1Pane:SetShown(f._activeTab == 1)
     f.tab2Pane:SetShown(f._activeTab == 2)
     f.tab3Pane:SetShown(f._activeTab == 3)
@@ -1609,7 +1987,19 @@ function FN:RefreshMainFrame()
         local entry = killList[kOffset + i]
         if entry then
             row._key = entry.key
+            local isSel = (self.selectedDossierKey == entry.key)
+            if row.bg and row.bg.SetColorTexture then
+                if theme == "wow" then
+                    if isSel then row.bg:SetColorTexture(0.29, 0.22, 0.09, 0.90)
+                    elseif i % 2 == 0 then row.bg:SetColorTexture(0.075, 0.060, 0.046, 0.94)
+                    else row.bg:SetColorTexture(0.098, 0.078, 0.060, 0.94) end
+                else
+                    if isSel then row.bg:SetColorTexture(0.12, 0.28, 0.52, 0.78)
+                    else row.bg:SetColorTexture(0.08, 0.16, 0.28, (i % 2 == 0) and 0.45 or 0.25) end
+                end
+            end
             row.huntBtn:SetText(entry.watchEnabled and "|cff4cff88ON|r" or "+")
+            self:StyleButton(row.huntBtn, "chip", entry.watchEnabled == true, f)
             local lvlPart = (type(entry.level) == "number" and entry.level > 0) and (" L" .. tostring(entry.level))
                 or (entry.isSkullLevel and " ??" or "")
             row.nameFS:SetText(self:ColorizeName(entry.name, entry.classFile) .. "|cff9bb3cc" .. lvlPart .. "|r")
@@ -1644,7 +2034,19 @@ function FN:RefreshMainFrame()
         local entry = watchList[wOffset + i]
         if entry then
             row._key = entry.key
+            local isSel = (self.selectedDossierKey == entry.key)
+            if row.bg and row.bg.SetColorTexture then
+                if theme == "wow" then
+                    if isSel then row.bg:SetColorTexture(0.29, 0.22, 0.09, 0.90)
+                    elseif i % 2 == 0 then row.bg:SetColorTexture(0.075, 0.060, 0.046, 0.94)
+                    else row.bg:SetColorTexture(0.098, 0.078, 0.060, 0.94) end
+                else
+                    if isSel then row.bg:SetColorTexture(0.12, 0.28, 0.52, 0.78)
+                    else row.bg:SetColorTexture(0.08, 0.16, 0.28, (i % 2 == 0) and 0.45 or 0.25) end
+                end
+            end
             row.enBtn:SetText(entry.watchEnabled and "|cff4cff88ON|r" or "|cff9bb3cc--|r")
+            self:StyleButton(row.enBtn, "chip", entry.watchEnabled == true, f)
             local clsTag = (entry.classLoc and entry.classLoc ~= "") and (" |cff9bb3cc" .. entry.classLoc .. "|r") or ""
             row.nameFS:SetText(self:ColorizeName(entry.name, entry.classFile) .. clsTag)
             row.seenFS:SetText("|cff00aeff" .. tostring(entry.sightings or 0) .. "x|r")
@@ -1681,6 +2083,7 @@ function FN:RefreshMainFrame()
     t3.cdBtn:SetText("Alert Cooldown: " .. tostring(s.alertCooldownSecs) .. "s")
 
     self:RefreshDossierPane()
+    self:RefreshThemedButtons(f)
 end
 
 function FN:ToggleMainUI(tabNum)
@@ -1831,6 +2234,7 @@ function FN:EnsureGuideFrame()
         g:Hide()
         FN:ToggleMainUI(1)
     end)
+    self:StyleButton(openMainBtn, "primary", false, g)
     g.openMainBtn = openMainBtn
 
     local testBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -1838,6 +2242,7 @@ function FN:EnsureGuideFrame()
     testBtn:SetPoint("TOPLEFT", 186, -172)
     testBtn:SetText("|cff4cff88Test 3D Alert (/fn test)|r")
     testBtn:SetScript("OnClick", function() FN:TriggerTestPreview() end)
+    self:StyleButton(testBtn, "primary", false, g)
     g.testBtn = testBtn
 
     local skipBtn = CreateFrame("Button", nil, g, "UIPanelButtonTemplate")
@@ -1848,6 +2253,7 @@ function FN:EnsureGuideFrame()
         FN:GetSettings().guideSeen = true
         g:Hide()
     end)
+    self:StyleButton(skipBtn, "secondary", false, g)
 
     local stepLbl = g:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     stepLbl:SetPoint("TOPLEFT", 190, -289)
@@ -1866,6 +2272,7 @@ function FN:EnsureGuideFrame()
             FN:RefreshGuideStep()
         end
     end)
+    self:StyleButton(backBtn, "secondary", false, g)
     g.backBtn = backBtn
 
     local nextBtn = CreateFrame("Button", nil, g, "UIPanelButtonTemplate")
@@ -1881,6 +2288,7 @@ function FN:EnsureGuideFrame()
             g:Hide()
         end
     end)
+    self:StyleButton(nextBtn, "secondary", false, g)
     g.nextBtn = nextBtn
 
     g:Hide()
@@ -1892,6 +2300,14 @@ function FN:RefreshGuideStep()
     local g = self:EnsureGuideFrame()
     self:ApplyThemeBackdrop(g, "window")
     self:ApplyThemeBackdrop(g.panel, "panel")
+    if g.hdrBg and g.hdrBg.SetColorTexture then
+        if self:GetActiveTheme() == "wow" then
+            g.hdrBg:SetColorTexture(0.125, 0.098, 0.071, 0.99)
+        else
+            g.hdrBg:SetColorTexture(0.06, 0.16, 0.34, 0.95)
+        end
+    end
+    self:RefreshThemedButtons(g)
     local step = math_max(1, math_min(#GUIDE_STEPS, tonumber(g._step) or 1))
     g._step = step
     local def = GUIDE_STEPS[step]
@@ -1928,6 +2344,7 @@ function FN:RefreshAllUI()
     if self.alertFrame and self.alertFrame:IsShown() then
         self:ApplyThemeBackdrop(self.alertFrame, "alert")
         self:ApplyThemeBackdrop(self.alertFrame.modelBox, "panel")
+        self:RefreshThemedButtons(self.alertFrame)
         if not InCombat() then self:SyncTargetSecureOverlay() end
     end
     if self.guideFrame and self.guideFrame:IsShown() then

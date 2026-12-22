@@ -2059,19 +2059,38 @@ local function GetRosterCharsList()
     return list
 end
 
+local function ApplyMiniProgressBarTheme(bar, isHover)
+    if not bar then return end
+    local spec = GetMatrixThemeSpec()
+    local isWow = (spec and spec.id == "wow")
+    if bar.border and bar.border.SetColorTexture then
+        if isHover then
+            local hc = (isWow and spec.cardActiveBorderColor) or { 0.95, 0.78, 0.18, 0.95 }
+            bar.border:SetColorTexture(hc[1], hc[2], hc[3], hc[4] or 1.0)
+        else
+            local bc = (isWow and (spec.progressBorderColor or spec.cardBorderColor)) or { 0.28, 0.45, 0.72, 0.45 }
+            bar.border:SetColorTexture(bc[1], bc[2], bc[3], bc[4] or 0.94)
+        end
+    end
+    if bar.bg and bar.bg.SetColorTexture then
+        local tc = (isWow and spec.barTrackColor) or { 0.05, 0.09, 0.16, 0.92 }
+        bar.bg:SetColorTexture(tc[1], tc[2], tc[3], tc[4] or 0.96)
+    end
+end
+
 local function CreateMiniProgressBar(parent, width, height, matrixFrame)
     local bar = CreateFrame("Button", nil, parent)
     bar:SetSize(width, height)
 
     local border = bar:CreateTexture(nil, "BACKGROUND")
     border:SetAllPoints(bar)
-    if border.SetColorTexture then border:SetColorTexture(0.28, 0.45, 0.72, 0.45) end
     bar.border = border
 
     local bg = bar:CreateTexture(nil, "BORDER")
     bg:SetPoint("TOPLEFT", 1, -1)
     bg:SetPoint("BOTTOMRIGHT", -1, 1)
-    if bg.SetColorTexture then bg:SetColorTexture(0.05, 0.09, 0.16, 0.92) end
+    bar.bg = bg
+    ApplyMiniProgressBarTheme(bar, false)
 
     local fill = bar:CreateTexture(nil, "ARTWORK")
     fill:SetPoint("TOPLEFT", 1, -1)
@@ -2087,9 +2106,7 @@ local function CreateMiniProgressBar(parent, width, height, matrixFrame)
     bar.txt = txt
 
     bar:SetScript("OnEnter", function(self)
-        if self.border and self.border.SetColorTexture then
-            self.border:SetColorTexture(0.95, 0.78, 0.18, 0.95)
-        end
+        ApplyMiniProgressBarTheme(self, true)
         if GameTooltip and type(self.onTip) == "function" then
             AnchorTooltipOutside(self, matrixFrame)
             GameTooltip:ClearLines()
@@ -2098,9 +2115,7 @@ local function CreateMiniProgressBar(parent, width, height, matrixFrame)
         end
     end)
     bar:SetScript("OnLeave", function(self)
-        if self.border and self.border.SetColorTexture then
-            self.border:SetColorTexture(0.28, 0.45, 0.72, 0.45)
-        end
+        ApplyMiniProgressBarTheme(self, false)
         if GameTooltip then GameTooltip:Hide() end
     end)
     bar:SetScript("OnClick", function(self)
@@ -2113,6 +2128,7 @@ end
 
 local function SetBarVisual(bar, known, total, ownedOpt, labelOverride)
     if not bar then return end
+    ApplyMiniProgressBarTheme(bar, false)
     local tot = tonumber(total) or 0
     local kn = tonumber(known) or 0
     if tot <= 0 then
@@ -2124,14 +2140,27 @@ local function SetBarVisual(bar, known, total, ownedOpt, labelOverride)
     local pct = math.min(100, math.floor(((kn / tot) * 100) + 0.5))
     bar.fill:Show()
     bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 80) * math.max(0.08, pct / 100))))
-    if pct >= 100 then
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
-    elseif pct >= 60 then
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.50, 0.82, 0.90) end
-    elseif pct >= 25 then
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.82, 0.62, 0.12, 0.90) end
+    local spec = GetMatrixThemeSpec()
+    if spec and spec.id == "wow" then
+        -- FU-124: Questie Journey crisp emerald green progress bar fill (#256B2A)
+        local fc = spec.progressFillColor or { 0.145, 0.420, 0.165, 0.96 }
+        if pct >= 100 then
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.180, 0.500, 0.205, 0.98) end
+        elseif kn <= 0 then
+            bar.fill:Hide()
+        else
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(fc[1], fc[2], fc[3], fc[4] or 0.96) end
+        end
     else
-        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.68, 0.24, 0.18, 0.88) end
+        if pct >= 100 then
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
+        elseif pct >= 60 then
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.50, 0.82, 0.90) end
+        elseif pct >= 25 then
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.82, 0.62, 0.12, 0.90) end
+        else
+            if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.68, 0.24, 0.18, 0.88) end
+        end
     end
     bar.txt:SetText(labelOverride or string.format("|cffffffff%d/%d (%d%%)|r", kn, tot, pct))
 end
@@ -3177,6 +3206,92 @@ function PM:OpenMasterMatrix(initialProfOpt)
             })
         end
 
+        if NS and NS.Theme then
+            if type(NS.Theme.AddSubPanel) == "function" and f.listBox then
+                NS.Theme:AddSubPanel(f, f.listBox)
+            end
+            if type(NS.Theme.StyleButton) == "function" then
+                NS.Theme:StyleButton(viewBtn, "tab", false, f)
+                NS.Theme:StyleButton(srcFilterBtn, "chip", false, f)
+                NS.Theme:StyleButton(clearSelBtn, "tab", true, f)
+                NS.Theme:StyleButton(locFilterBtn, "chip", false, f)
+                NS.Theme:StyleButton(stAllBtn or f.stAllBtn, "chip", false, f)
+                NS.Theme:StyleButton(stMissBtn or f.stMissBtn, "chip", true, f)
+                NS.Theme:StyleButton(stLearnBtn or f.stLearnBtn, "chip", false, f)
+                NS.Theme:StyleButton(charFilterBtn, "chip", false, f)
+                NS.Theme:StyleButton(prevAltBtn, "secondary", false, f)
+                NS.Theme:StyleButton(nextAltBtn, "secondary", false, f)
+                NS.Theme:StyleButton(tqBtn, "secondary", false, f)
+                NS.Theme:StyleButton(vendBtn, "secondary", false, f)
+                NS.Theme:StyleButton(bookBtn, "secondary", false, f)
+                NS.Theme:StyleButton(dropBtn, "secondary", false, f)
+                NS.Theme:StyleButton(closeFoot, "secondary", false, f)
+                if f._matrixSwitcherBtn then
+                    NS.Theme:StyleButton(f._matrixSwitcherBtn, "secondary", false, f)
+                end
+            end
+            if type(NS.Theme.AttachSideTabs) == "function" then
+                local function selectSideSource(srcKey)
+                    if srcKey == "drop" and PM.masterSourceFilter == "drop" then
+                        PM.masterSourceFilter = "book"
+                    else
+                        PM.masterSourceFilter = srcKey
+                    end
+                    if PM.masterSourceFilter ~= "ALL" then
+                        PM.masterShowDrill = true
+                        PM.masterDrillPage = 1
+                        PM.masterRosterDrillPage = 1
+                        PM._scrollToMasterDrill = true
+                    end
+                    PM:RefreshMasterMatrix()
+                end
+                NS.Theme:AttachSideTabs(f, {
+                    {
+                        id = "ALL",
+                        label = "All Sources Combined",
+                        desc = "Aggregate Vendors, Trainers, Quests, Drops, Books & Forever Camp Features.",
+                        icon = "Interface\\Icons\\INV_Misc_Book_11",
+                        onClick = function() selectSideSource("ALL") end,
+                    },
+                    {
+                        id = "vendor",
+                        label = "Vendors & Reputation",
+                        desc = "Filter & drill down into Vendor and Reputation Quartermaster recipes.",
+                        icon = "Interface\\Icons\\INV_Misc_Coin_02",
+                        onClick = function() selectSideSource("vendor") end,
+                    },
+                    {
+                        id = "trainer",
+                        label = "Profession Trainers",
+                        desc = "Filter & drill down into Horde & Alliance Profession Trainer recipes.",
+                        icon = "Interface\\Icons\\INV_Scroll_03",
+                        onClick = function() selectSideSource("trainer") end,
+                    },
+                    {
+                        id = "quest",
+                        label = "Quest Rewards",
+                        desc = "Filter & drill down into Quest Reward recipes across Azeroth.",
+                        icon = "Interface\\Icons\\INV_Misc_Note_06",
+                        onClick = function() selectSideSource("quest") end,
+                    },
+                    {
+                        id = "drop",
+                        label = "Drops & Books",
+                        desc = "Filter & drill down into World/Dungeon Drops (click again to toggle Books & Manuals).",
+                        icon = "Interface\\Icons\\INV_Box_01",
+                        onClick = function() selectSideSource("drop") end,
+                    },
+                    {
+                        id = "camp",
+                        label = "Camp Blueprints",
+                        desc = "Filter & drill down into WoW: Forever 1.60.1 Camp Feature Blueprints.",
+                        icon = "Interface\\Icons\\INV_Misc_Lantern_01",
+                        onClick = function() selectSideSource("camp") end,
+                    },
+                }, { defaultId = "ALL", topOffset = 50, namePrefix = "WOWEngineMasterProfSideTab" })
+            end
+        end
+
         PM.masterFrame = f
     end
 
@@ -3282,6 +3397,20 @@ function PM:RefreshMasterMatrix()
         local locTxt = (activeLoc ~= "ALL") and ("|cff00ff00Loc: " .. locDisp .. "|r") or ("Loc: " .. locDisp)
         FitBtnText(f.locFilterBtn, locTxt, 6)
         f.locFilterBtn:Show()
+    end
+
+    if NS and NS.Theme and type(NS.Theme.StyleButton) == "function" then
+        if f.stAllBtn then NS.Theme:StyleButton(f.stAllBtn, "chip", activeStatus == "all", f) end
+        if f.stMissBtn then NS.Theme:StyleButton(f.stMissBtn, "chip", activeStatus == "missing", f) end
+        if f.stLearnBtn then NS.Theme:StyleButton(f.stLearnBtn, "chip", activeStatus == "learned", f) end
+        if f.viewBtn then NS.Theme:StyleButton(f.viewBtn, "tab", isRoster, f) end
+        if f.clearSelBtn then NS.Theme:StyleButton(f.clearSelBtn, "tab", isOverview, f) end
+        if f.srcFilterBtn then NS.Theme:StyleButton(f.srcFilterBtn, "chip", activeSrc ~= "ALL" or PM.masterShowDrill == true, f) end
+        if f.locFilterBtn then NS.Theme:StyleButton(f.locFilterBtn, "chip", activeLoc ~= "ALL", f) end
+    end
+    if type(f.RefreshSideTabs) == "function" then
+        local sideId = (activeSrc == "book") and "drop" or activeSrc
+        f:RefreshSideTabs(sideId)
     end
 
     if type(f.colProfBtns) == "table" then

@@ -6,13 +6,13 @@ local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tost
 local string, table, math = string, table, math
 
 -- ============================================================
--- WOWEngine Dual Visual Theme Manager (FU-001)
+-- WOWEngine Dual Visual Theme Manager (FU-001 / FU-124)
 -- Exclusively for World of Warcraft: Forever (1.60.1 / Interface 16001)
 -- 100% Blizzard TOS/API Compliant: pure visual styling, zero protected hooks.
 -- ============================================================
 -- Supports two live-switchable themes (no /reload required):
 --   "default" — IllusoryBias Navy & Gold (#0A192F / #F5A623)
---   "wow"     — Standard WoW In-Game Dialog/Tooltip Stone & Gold Theme
+--   "wow"     — Questie Journey-Grade Modern-Classic Dark Umber & 1px Antique Bronze
 -- ============================================================
 
 NS.Theme = NS.Theme or {}
@@ -42,6 +42,7 @@ Theme.THEMES = {
             underlayColor = { 0.039, 0.098, 0.184, 0.99 },
             borderColor = { 0.961, 0.651, 0.137, 0.98 },   -- #F5A623
             headerBarColor = { 0.06, 0.16, 0.34, 0.98 },
+            headerBorderColor = { 0.22, 0.44, 0.72, 0.85 },
             headerInset = 4,
             closeOffset = 4,
             contentPad = 14,
@@ -72,78 +73,127 @@ Theme.THEMES = {
             underlayColor = { 0.028, 0.075, 0.145, 0.98 }, -- Solid opaque backing over bright terrain
             borderColor = { 0.961, 0.651, 0.137, 1.0 },    -- Crisp full-opacity #F5A623 gold border
         },
-        stripBgColor    = { 0.05, 0.13, 0.27, 0.98 },
-        barTrackColor   = { 0.07, 0.12, 0.22, 0.98 },
-        gridLineColor   = { 0.24, 0.38, 0.62, 0.42 },
-        rowEvenColor    = { 0.04, 0.09, 0.19, 0.92 },
-        rowOddColor     = { 0.05, 0.12, 0.23, 0.92 },
-        rowHighlightBg  = { 0.08, 0.21, 0.42, 0.98 },
-        titleColor      = { 0.961, 0.651, 0.137, 1.0 },    -- Blizzard Gold #F5A623
-        bodyColor       = { 0.94, 0.96, 0.99, 1.0 },       -- Crisp off-white
-        buttonTextColor = { 1.0, 0.96, 0.86, 1.0 },
-        accentHex       = "|cfff5a623",
-        brandHex        = "|cff00aeff",
+        cardBgColor           = { 0.055, 0.130, 0.245, 0.96 },
+        cardBorderColor       = { 0.18, 0.36, 0.60, 0.90 },
+        cardHoverBgColor      = { 0.085, 0.195, 0.360, 0.98 },
+        cardHoverBorderColor  = { 0.42, 0.68, 0.96, 1.0 },
+        cardActiveBgColor     = { 0.095, 0.230, 0.430, 0.98 },
+        cardActiveBorderColor = { 0.961, 0.651, 0.137, 1.0 },
+        progressFillColor     = { 0.12, 0.68, 0.24, 0.94 },
+        progressBorderColor   = { 0.28, 0.45, 0.72, 0.55 },
+        barTrackColor         = { 0.05, 0.09, 0.16, 0.94 },
+        ctaBgColor            = { 0.10, 0.28, 0.54, 0.98 },
+        ctaHoverBgColor       = { 0.14, 0.36, 0.68, 0.99 },
+        ctaBorderColor        = { 0.961, 0.651, 0.137, 1.0 },
+        secBtnBgColor         = { 0.06, 0.14, 0.27, 0.97 },
+        secBtnHoverBgColor    = { 0.09, 0.20, 0.38, 0.99 },
+        secBtnBorderColor     = { 0.22, 0.42, 0.68, 0.95 },
+        tabActiveBgColor      = { 0.08, 0.20, 0.38, 0.99 },
+        tabActiveBorderColor  = { 0.961, 0.651, 0.137, 1.0 },
+        tabInactiveBgColor    = { 0.04, 0.09, 0.18, 0.95 },
+        tabInactiveBorderColor= { 0.16, 0.32, 0.54, 0.90 },
+        sideTabBgColor        = { 0.039, 0.098, 0.184, 0.98 },
+        sideTabActiveBgColor  = { 0.075, 0.185, 0.350, 0.99 },
+        sideTabBorderColor    = { 0.24, 0.44, 0.70, 0.96 },
+        sideTabActiveGlowColor= { 0.961, 0.651, 0.137, 1.0 },
+        stripBgColor          = { 0.05, 0.13, 0.27, 0.98 },
+        gridLineColor         = { 0.24, 0.38, 0.62, 0.48 },
+        rowEvenColor          = { 0.04, 0.09, 0.19, 0.92 },
+        rowOddColor           = { 0.05, 0.12, 0.23, 0.92 },
+        rowHighlightBg        = { 0.08, 0.21, 0.42, 0.98 },
+        titleColor            = { 0.961, 0.651, 0.137, 1.0 },    -- Blizzard Gold #F5A623
+        subHeaderColor        = { 0.961, 0.651, 0.137, 1.0 },
+        bodyColor             = { 0.94, 0.96, 0.99, 1.0 },       -- Crisp off-white
+        mutedColor            = { 0.62, 0.72, 0.86, 1.0 },
+        buttonTextColor       = { 1.0, 0.96, 0.86, 1.0 },
+        accentHex             = "|cfff5a623",
+        brandHex              = "|cff00aeff",
     },
 
     wow = {
         id = "wow",
         label = "Standard WoW",
-        displayName = "Standard WoW In-Game",
+        displayName = "Standard WoW (Questie Umber & Bronze)",
         buttonText = "Theme: Standard WoW",
         window = {
             backdrop = {
-                bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-                tile = true,
-                tileSize = 32,
-                edgeSize = 32,
-                insets = { left = 11, right = 12, top = 12, bottom = 11 },
-            },
-            bgColor = { 1.0, 1.0, 1.0, 1.0 },
-            underlayColor = { 0.12, 0.10, 0.08, 0.98 },    -- Solid warm Blizzard stone-slate underlay (zero bleed-through, zero navy)
-            borderColor = { 1.0, 1.0, 1.0, 1.0 },
-            headerBarColor = { 0.20, 0.16, 0.11, 0.96 },   -- Warm classic Blizzard bronze/stone header
-            headerInset = 11,
-            closeOffset = 9,
-            contentPad = 16,
-        },
-        panel = {
-            backdrop = {
-                bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+                bgFile = "Interface\\Buttons\\WHITE8X8",
                 edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                 tile = true,
                 tileSize = 16,
-                edgeSize = 12,
-                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+                edgeSize = 14,
+                insets = { left = 4, right = 4, top = 4, bottom = 4 },
             },
-            bgColor = { 0.16, 0.13, 0.10, 0.98 },          -- Warm stone/parchment-tinted dark panel
-            underlayColor = { 0.14, 0.12, 0.09, 0.98 },    -- Solid opaque backing prevents world text bleed-through
-            borderColor = { 0.82, 0.70, 0.44, 0.98 },      -- Classic Blizzard warm gold/stone border
+            bgColor = { 0.086, 0.071, 0.055, 0.98 },       -- #16120E Questie warm charcoal-umber
+            underlayColor = { 0.086, 0.071, 0.055, 0.99 }, -- Zero world bleed-through
+            borderColor = { 0.58, 0.46, 0.29, 1.0 },       -- #94754A antique bronze-gold outer frame
+            headerBarColor = { 0.125, 0.098, 0.071, 0.99 },-- #201912 dark bronze header bar
+            headerBorderColor = { 0.43, 0.34, 0.21, 0.95 },-- #6E5636 1px bottom divider hairline
+            headerInset = 4,
+            closeOffset = 4,
+            contentPad = 14,
+        },
+        panel = {
+            backdrop = {
+                bgFile = "Interface\\Buttons\\WHITE8X8",
+                edgeFile = "Interface\\Buttons\\WHITE8X8",
+                tile = false,
+                tileSize = 0,
+                edgeSize = 1,
+                insets = { left = 1, right = 1, top = 1, bottom = 1 },
+            },
+            bgColor = { 0.063, 0.051, 0.039, 0.97 },       -- #100D0A razor-sharp recessed espresso well
+            underlayColor = { 0.063, 0.051, 0.039, 0.98 },
+            borderColor = { 0.35, 0.28, 0.185, 0.95 },     -- #59472F crisp 1px antique bronze border
         },
         hud = {
             backdrop = {
-                bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+                bgFile = "Interface\\Buttons\\WHITE8X8",
                 edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                 tile = true,
                 tileSize = 16,
                 edgeSize = 14,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.08, 0.07, 0.055, 0.97 },         -- Deep obsidian-bronze backing for high legibility
-            underlayColor = { 0.06, 0.05, 0.04, 0.98 },    -- Solid opaque backing over bright gameplay scenes
-            borderColor = { 0.95, 0.80, 0.35, 1.0 },       -- Crisp full-opacity classic Blizzard gold border
+            bgColor = { 0.086, 0.071, 0.055, 0.97 },       -- Deep charcoal-umber HUD pill
+            underlayColor = { 0.063, 0.051, 0.039, 0.98 },
+            borderColor = { 0.62, 0.49, 0.30, 1.0 },       -- Antique bronze-gold border
         },
-        stripBgColor    = { 0.18, 0.15, 0.11, 0.98 },
-        barTrackColor   = { 0.11, 0.09, 0.07, 0.98 },
-        gridLineColor   = { 0.56, 0.48, 0.34, 0.42 },
-        rowEvenColor    = { 0.13, 0.11, 0.09, 0.95 },
-        rowOddColor     = { 0.16, 0.13, 0.10, 0.95 },
-        rowHighlightBg  = { 0.25, 0.20, 0.12, 0.98 },
-        titleColor      = { 1.0, 0.82, 0.0, 1.0 },         -- Classic Blizzard UI Gold #FFD100
-        bodyColor       = { 0.96, 0.93, 0.86, 1.0 },       -- Warm standard WoW ivory/stone text
-        buttonTextColor = { 1.0, 0.88, 0.45, 1.0 },
-        accentHex       = "|cffffd100",
-        brandHex        = "|cffffd100",
+        cardBgColor           = { 0.106, 0.082, 0.063, 0.96 }, -- #1B1510
+        cardBorderColor       = { 0.31, 0.24, 0.16, 0.94 },    -- #4F3D29
+        cardHoverBgColor      = { 0.153, 0.118, 0.082, 0.98 }, -- #271E15
+        cardHoverBorderColor  = { 0.56, 0.44, 0.26, 1.0 },     -- #8F7042
+        cardActiveBgColor     = { 0.173, 0.145, 0.082, 0.98 }, -- #2C2515 Questie olive-amber active card
+        cardActiveBorderColor = { 0.902, 0.761, 0.271, 1.0 },  -- #E6C245 Questie bright gold border
+        progressFillColor     = { 0.145, 0.420, 0.165, 0.96 }, -- #256B2A Questie emerald green
+        progressBorderColor   = { 0.31, 0.24, 0.16, 0.94 },    -- #4F3D29 1px bronze bar frame
+        barTrackColor         = { 0.043, 0.035, 0.027, 0.98 }, -- #0B0907 deep espresso track
+        ctaBgColor            = { 0.35, 0.085, 0.085, 0.98 },  -- #591616 Questie dark crimson CTA
+        ctaHoverBgColor       = { 0.45, 0.11, 0.11, 0.99 },
+        ctaBorderColor        = { 0.55, 0.43, 0.26, 1.0 },     -- #8C6E42 1px antique gold CTA border
+        secBtnBgColor         = { 0.114, 0.090, 0.071, 0.97 }, -- #1D1712 clean dark-umber button
+        secBtnHoverBgColor    = { 0.169, 0.133, 0.098, 0.99 },
+        secBtnBorderColor     = { 0.37, 0.29, 0.196, 0.96 },   -- #5E4B32 1px antique bronze
+        tabActiveBgColor      = { 0.149, 0.118, 0.082, 0.99 }, -- #261E15 active top folder tab
+        tabActiveBorderColor  = { 0.851, 0.690, 0.263, 1.0 },  -- #D9B043 top/left/right gold tab border
+        tabInactiveBgColor    = { 0.071, 0.055, 0.043, 0.95 }, -- #120E0B inactive folder tab
+        tabInactiveBorderColor= { 0.278, 0.220, 0.145, 0.92 }, -- #473825 muted bronze
+        sideTabBgColor        = { 0.094, 0.075, 0.055, 0.98 }, -- #18130E right-edge icon book-tab
+        sideTabActiveBgColor  = { 0.145, 0.114, 0.078, 0.99 },
+        sideTabBorderColor    = { 0.369, 0.294, 0.196, 0.96 }, -- #5E4B32
+        sideTabActiveGlowColor= { 0.949, 0.780, 0.220, 1.0 },  -- #F2C738 2px glowing gold inner border
+        stripBgColor          = { 0.106, 0.084, 0.063, 0.98 },
+        gridLineColor         = { 0.36, 0.28, 0.19, 0.55 },
+        rowEvenColor          = { 0.075, 0.060, 0.046, 0.94 },
+        rowOddColor           = { 0.098, 0.078, 0.060, 0.94 },
+        rowHighlightBg        = { 0.29, 0.22, 0.09, 0.90 },    -- Warm golden-amber active row highlight
+        titleColor            = { 0.95, 0.78, 0.22, 1.0 },     -- #F2C738 Questie gold
+        subHeaderColor        = { 0.80, 0.64, 0.34, 1.0 },     -- #CCA357 muted section divider gold
+        bodyColor             = { 0.95, 0.93, 0.89, 1.0 },     -- #F2EDE3 high-contrast warm ivory
+        mutedColor            = { 0.63, 0.58, 0.51, 1.0 },     -- #A19482
+        buttonTextColor       = { 0.96, 0.89, 0.70, 1.0 },
+        accentHex             = "|cfff2c738",
+        brandHex              = "|cfff2c738",
     },
 }
 
@@ -155,6 +205,32 @@ local function SafeIsForbidden(obj)
         if ok and forb then return true end
     end
     return false
+end
+
+local function SafeIsProtected(obj)
+    if type(obj) ~= "table" then return false end
+    if obj._isSecure == true then return true end
+    if type(obj.IsProtected) == "function" then
+        local ok, prot = pcall(obj.IsProtected, obj)
+        if ok and prot then return true end
+    end
+    return false
+end
+
+local function SetTexSolidColor(tex, c, alphaOverride)
+    if not tex or SafeIsForbidden(tex) then return end
+    local r = (type(c) == "table" and tonumber(c[1])) or 0.1
+    local g = (type(c) == "table" and tonumber(c[2])) or 0.1
+    local b = (type(c) == "table" and tonumber(c[3])) or 0.1
+    local a = tonumber(alphaOverride) or (type(c) == "table" and tonumber(c[4])) or 1.0
+    if type(tex.SetColorTexture) == "function" then
+        tex:SetColorTexture(r, g, b, a)
+    elseif type(tex.SetTexture) == "function" then
+        tex:SetTexture("Interface\\Buttons\\WHITE8x8")
+        if type(tex.SetVertexColor) == "function" then
+            tex:SetVertexColor(r, g, b, a)
+        end
+    end
 end
 
 -- Nil-safe backdrop applicator shared via Compat:ApplyBackdrop for Interface 16001
@@ -187,12 +263,7 @@ local function SafeApplyBackdrop(frame, backdropTbl, bgColor, borderColor, alpha
         ul:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(tonumber(ins.right) or 4), tonumber(ins.bottom) or 4)
         local uc = underlayColor or bgColor or { r, g, b, a }
         local ua = math.max(tonumber(uc[4]) or a, 0.94)
-        if ul.SetColorTexture then
-            ul:SetColorTexture(uc[1] or r, uc[2] or g, uc[3] or b, ua)
-        else
-            ul:SetTexture("Interface\\Buttons\\WHITE8x8")
-            ul:SetVertexColor(uc[1] or r, uc[2] or g, uc[3] or b, ua)
-        end
+        SetTexSolidColor(ul, uc, ua)
         ul:Show()
     end
 
@@ -222,12 +293,7 @@ local function SafeApplyBackdrop(frame, backdropTbl, bgColor, borderColor, alpha
             bgTex:SetAllPoints(frame)
             frame._wowEngineFallbackBg = bgTex
         end
-        if bgTex.SetColorTexture then
-            bgTex:SetColorTexture(r, g, b, a)
-        else
-            bgTex:SetTexture("Interface\\Buttons\\WHITE8x8")
-            bgTex:SetVertexColor(r, g, b, a)
-        end
+        SetTexSolidColor(bgTex, { r, g, b, a }, a)
         bgTex:Show()
         return true
     end
@@ -271,6 +337,517 @@ function Theme:GetButtonLabel()
     return spec.buttonText or "Theme: Default"
 end
 
+function Theme:ApplySubPanel(subPanel, specOpt)
+    if SafeIsForbidden(subPanel) then return false end
+    local spec = (type(specOpt) == "table" and specOpt.panel and specOpt) or Theme:GetCurrent()
+    local pStyle = spec.panel
+    if type(pStyle) ~= "table" then return false end
+    return SafeApplyBackdrop(subPanel, pStyle.backdrop, pStyle.bgColor, pStyle.borderColor, nil, pStyle.underlayColor)
+end
+
+-- ============================================================
+-- FU-124: QUESTIE JOURNEY BUTTON SKINNING, SECTION DIVIDERS & RIGHT-EDGE SIDE-TABS
+-- ============================================================
+
+local function IsSkinnablePanelButton(btn, closeBtnOpt)
+    if SafeIsForbidden(btn) or SafeIsProtected(btn) then return false end
+    if btn._skipThemeButtonSkin == true then return false end
+    if closeBtnOpt and btn == closeBtnOpt then return false end
+    if type(btn.GetObjectType) == "function" then
+        local okT, objType = pcall(btn.GetObjectType, btn)
+        if not okT or objType ~= "Button" then
+            return false
+        end
+    end
+    local nm = (type(btn.GetName) == "function" and btn:GetName()) or btn._name or ""
+    if type(nm) == "string" and nm ~= "" then
+        if string.find(nm, "CloseButton", 1, true) or string.find(nm, "CloseBtn", 1, true) then
+            return false
+        end
+    end
+    -- Only skin standard buttons that either have an explicit _themeRole, 3-slice UIPanelButtonTemplate regions, or a FontString
+    if btn._themeRole ~= nil then
+        return true
+    end
+    if btn.Left or btn.Middle or btn.Right then
+        return true
+    end
+    if type(btn.GetNormalTexture) == "function" then
+        local okN, nTex = pcall(btn.GetNormalTexture, btn)
+        if okN and nTex ~= nil then
+            -- Skip small square icon-only / close buttons with empty text
+            local w = (type(btn.GetWidth) == "function" and btn:GetWidth()) or 100
+            local h = (type(btn.GetHeight) == "function" and btn:GetHeight()) or 24
+            local txt = (type(btn.GetText) == "function" and btn:GetText()) or ""
+            if w <= 32 and h <= 32 and txt == "" then
+                return false
+            end
+            return true
+        end
+    end
+    if type(btn.GetFontString) == "function" then
+        local okF, fs = pcall(btn.GetFontString, btn)
+        if okF and fs ~= nil then
+            local txt = (type(btn.GetText) == "function" and btn:GetText()) or ""
+            if txt ~= "" then return true end
+        end
+    end
+    return false
+end
+
+local function SetNativeButtonSlicesAlpha(btn, alphaVal)
+    for _, sliceKey in ipairs({ "Left", "Middle", "Right" }) do
+        local region = btn[sliceKey]
+        if type(region) == "table" and not SafeIsForbidden(region) and type(region.SetAlpha) == "function" then
+            pcall(region.SetAlpha, region, alphaVal)
+        end
+    end
+    for _, getterName in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
+        local getter = btn[getterName]
+        if type(getter) == "function" then
+            local okG, tex = pcall(getter, btn)
+            if okG and type(tex) == "table" and not SafeIsForbidden(tex) and type(tex.SetAlpha) == "function" then
+                pcall(tex.SetAlpha, tex, alphaVal)
+            end
+        end
+    end
+end
+
+local function EnsureButtonQuestieSkin(btn)
+    if btn._questieSkin then return btn._questieSkin end
+    if type(btn.CreateTexture) ~= "function" then return nil end
+
+    local skin = {}
+    local bg = btn:CreateTexture(nil, "BACKGROUND", nil, 1)
+    bg:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    bg:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
+    skin.bg = bg
+
+    local bTop = btn:CreateTexture(nil, "BORDER", nil, 2)
+    bTop:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+    bTop:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 0, 0)
+    bTop:SetHeight(1)
+    skin.bTop = bTop
+
+    local bBot = btn:CreateTexture(nil, "BORDER", nil, 2)
+    bBot:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+    bBot:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+    bBot:SetHeight(1)
+    skin.bBot = bBot
+
+    local bLeft = btn:CreateTexture(nil, "BORDER", nil, 2)
+    bLeft:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+    bLeft:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+    bLeft:SetWidth(1)
+    skin.bLeft = bLeft
+
+    local bRight = btn:CreateTexture(nil, "BORDER", nil, 2)
+    bRight:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 0, 0)
+    bRight:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+    bRight:SetWidth(1)
+    skin.bRight = bRight
+
+    local topAccent = btn:CreateTexture(nil, "ARTWORK", nil, 2)
+    topAccent:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    topAccent:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -1, -1)
+    topAccent:SetHeight(2)
+    topAccent:Hide()
+    skin.topAccent = topAccent
+
+    btn._questieSkin = skin
+
+    if not btn._questieHoverHooked and type(btn.HookScript) == "function" then
+        btn._questieHoverHooked = true
+        pcall(btn.HookScript, btn, "OnEnter", function(selfBtn)
+            selfBtn._questieHovered = true
+            if Theme:GetMode() == "wow" then
+                Theme:StyleButton(selfBtn, selfBtn._themeRole, selfBtn._themeActive)
+            end
+        end)
+        pcall(btn.HookScript, btn, "OnLeave", function(selfBtn)
+            selfBtn._questieHovered = false
+            if Theme:GetMode() == "wow" then
+                Theme:StyleButton(selfBtn, selfBtn._themeRole, selfBtn._themeActive)
+            end
+        end)
+    end
+
+    return skin
+end
+
+local function ResolveRoleColors(spec, role, isActive, isHovered)
+    if role == "primary" then
+        local bg = isHovered and spec.ctaHoverBgColor or spec.ctaBgColor
+        return bg, spec.ctaBorderColor, false, false
+    elseif role == "tab" then
+        if isActive then
+            return spec.tabActiveBgColor, spec.tabActiveBorderColor, true, true
+        end
+        local bg = isHovered and spec.cardHoverBgColor or spec.tabInactiveBgColor
+        local bd = isHovered and spec.cardHoverBorderColor or spec.tabInactiveBorderColor
+        return bg, bd, false, false
+    elseif role == "card" or role == "chip" then
+        if isActive then
+            return spec.cardActiveBgColor, spec.cardActiveBorderColor, false, (role == "card")
+        end
+        local bg = isHovered and spec.cardHoverBgColor or spec.cardBgColor
+        local bd = isHovered and spec.cardHoverBorderColor or spec.cardBorderColor
+        return bg, bd, false, false
+    end
+    local bg = isHovered and spec.secBtnHoverBgColor or spec.secBtnBgColor
+    local bd = isHovered and spec.cardHoverBorderColor or spec.secBtnBorderColor
+    return bg, bd, false, false
+end
+
+function Theme:StyleButton(btn, roleOpt, isActiveOpt, ownerFrameOpt)
+    if SafeIsForbidden(btn) or SafeIsProtected(btn) then return btn end
+    if btn._skipThemeButtonSkin == true then return btn end
+
+    if roleOpt ~= nil then
+        btn._themeRole = tostring(roleOpt)
+    elseif btn._themeRole == nil then
+        btn._themeRole = "secondary"
+    end
+    if isActiveOpt ~= nil then
+        btn._themeActive = (isActiveOpt == true)
+    end
+
+    if type(ownerFrameOpt) == "table" and not SafeIsForbidden(ownerFrameOpt) then
+        ownerFrameOpt._wowEngineThemedButtons = ownerFrameOpt._wowEngineThemedButtons or {}
+        ownerFrameOpt._wowEngineThemedBtnSet = ownerFrameOpt._wowEngineThemedBtnSet or {}
+        if not ownerFrameOpt._wowEngineThemedBtnSet[btn] then
+            ownerFrameOpt._wowEngineThemedBtnSet[btn] = true
+            table.insert(ownerFrameOpt._wowEngineThemedButtons, btn)
+        end
+    end
+
+    local mode = Theme:GetMode()
+    local spec = Theme:GetCurrent()
+
+    if mode ~= "wow" then
+        -- Cleanly restore native Blizzard UIPanelButtonTemplate 3-slice textures in Default theme
+        if btn._questieSkin then
+            local sk = btn._questieSkin
+            sk.bg:Hide()
+            sk.bTop:Hide()
+            sk.bBot:Hide()
+            sk.bLeft:Hide()
+            sk.bRight:Hide()
+            sk.topAccent:Hide()
+        end
+        if btn._questieSlicesSuppressed then
+            SetNativeButtonSlicesAlpha(btn, 1)
+            btn._questieSlicesSuppressed = false
+        end
+        return btn
+    end
+
+    local skin = EnsureButtonQuestieSkin(btn)
+    if not skin then return btn end
+
+    SetNativeButtonSlicesAlpha(btn, 0)
+    btn._questieSlicesSuppressed = true
+
+    local role = btn._themeRole or "secondary"
+    local isActive = (btn._themeActive == true)
+    local isHovered = (btn._questieHovered == true)
+    local bgCol, bdCol, openBottom, showTopBar = ResolveRoleColors(spec, role, isActive, isHovered)
+
+    SetTexSolidColor(skin.bg, bgCol)
+    SetTexSolidColor(skin.bTop, bdCol)
+    SetTexSolidColor(skin.bBot, bdCol)
+    SetTexSolidColor(skin.bLeft, bdCol)
+    SetTexSolidColor(skin.bRight, bdCol)
+
+    skin.bg:Show()
+    skin.bTop:Show()
+    if openBottom then
+        skin.bBot:Hide()
+    else
+        skin.bBot:Show()
+    end
+    skin.bLeft:Show()
+    skin.bRight:Show()
+
+    if showTopBar then
+        SetTexSolidColor(skin.topAccent, bdCol)
+        skin.topAccent:Show()
+    else
+        skin.topAccent:Hide()
+    end
+
+    local fs = (type(btn.GetFontString) == "function" and btn:GetFontString()) or nil
+    if fs and not SafeIsForbidden(fs) and type(fs.SetTextColor) == "function" then
+        local tc = (role == "primary" and spec.titleColor)
+            or (isActive and spec.titleColor)
+            or spec.buttonTextColor
+        if type(tc) == "table" then
+            pcall(fs.SetTextColor, fs, tc[1], tc[2], tc[3], tc[4] or 1.0)
+        end
+    end
+
+    return btn
+end
+
+function Theme:CreateSectionDivider(parent, labelText, ownerWindowOpt)
+    if SafeIsForbidden(parent) then return nil end
+    local div = CreateFrame("Frame", nil, parent)
+    div:SetHeight(16)
+    if type(div.EnableMouse) == "function" then
+        div:EnableMouse(false)
+    end
+
+    local lbl = div:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lbl:SetPoint("CENTER", div, "CENTER", 0, 0)
+    lbl:SetJustifyH("CENTER")
+    if lbl.SetWordWrap then lbl:SetWordWrap(false) end
+    lbl:SetText(tostring(labelText or ""))
+    div.label = lbl
+
+    local lineL = div:CreateTexture(nil, "ARTWORK")
+    lineL:SetHeight(1)
+    lineL:SetPoint("LEFT", div, "LEFT", 4, 0)
+    lineL:SetPoint("RIGHT", lbl, "LEFT", -8, 0)
+    div.lineL = lineL
+
+    local lineR = div:CreateTexture(nil, "ARTWORK")
+    lineR:SetHeight(1)
+    lineR:SetPoint("LEFT", lbl, "RIGHT", 8, 0)
+    lineR:SetPoint("RIGHT", div, "RIGHT", -4, 0)
+    div.lineR = lineR
+
+    function div:ApplyTheme(specOpt)
+        local spec = (type(specOpt) == "table" and specOpt) or Theme:GetCurrent()
+        local sc = spec.subHeaderColor or spec.titleColor or { 0.80, 0.64, 0.34, 1.0 }
+        local gc = spec.gridLineColor or { 0.36, 0.28, 0.19, 0.55 }
+        if type(self.label.SetTextColor) == "function" then
+            pcall(self.label.SetTextColor, self.label, sc[1], sc[2], sc[3], sc[4] or 1.0)
+        end
+        SetTexSolidColor(self.lineL, gc)
+        SetTexSolidColor(self.lineR, gc)
+    end
+
+    div:ApplyTheme(Theme:GetCurrent())
+
+    local host = ownerWindowOpt or parent
+    if type(host) == "table" and not SafeIsForbidden(host) then
+        host._wowEngineSectionDividers = host._wowEngineSectionDividers or {}
+        table.insert(host._wowEngineSectionDividers, div)
+    end
+
+    return div
+end
+
+local function ApplySideTabVisual(tabBtn, isActive, isHovered, spec)
+    if SafeIsForbidden(tabBtn) then return end
+    spec = (type(spec) == "table" and spec) or Theme:GetCurrent()
+    local outerCol = isActive and (spec.sideTabActiveGlowColor or spec.titleColor) or (spec.sideTabBorderColor or { 0.37, 0.29, 0.20, 0.96 })
+    local bgCol = (isActive or isHovered) and (spec.sideTabActiveBgColor or spec.cardHoverBgColor) or (spec.sideTabBgColor or { 0.094, 0.075, 0.055, 0.98 })
+    SetTexSolidColor(tabBtn.outerBorder, outerCol)
+    SetTexSolidColor(tabBtn.housingBg, bgCol)
+
+    local glowCol = spec.sideTabActiveGlowColor or { 0.95, 0.78, 0.22, 1.0 }
+    local showGlow = isActive or isHovered
+    local glowAlpha = isActive and 1.0 or 0.45
+    for _, gTex in ipairs(tabBtn.glowEdges or {}) do
+        if showGlow then
+            SetTexSolidColor(gTex, glowCol, glowAlpha)
+            gTex:Show()
+        else
+            gTex:Hide()
+        end
+    end
+
+    if tabBtn.icon and not SafeIsForbidden(tabBtn.icon) then
+        if type(tabBtn.icon.SetAlpha) == "function" then
+            tabBtn.icon:SetAlpha((isActive or isHovered) and 1.0 or 0.68)
+        end
+    end
+end
+
+function Theme:AttachSideTabs(frame, tabDefs, opts)
+    if SafeIsForbidden(frame) or type(tabDefs) ~= "table" or #tabDefs == 0 then
+        return nil
+    end
+    opts = type(opts) == "table" and opts or {}
+    local tabSize = tonumber(opts.size) or 36
+    local stepY = tonumber(opts.stepY) or (tabSize + 6)
+    local topOffset = tonumber(opts.topOffset) or 38
+    local xOffset = (opts.xOffset ~= nil) and tonumber(opts.xOffset) or -1
+
+    -- Clean up any previously attached side tabs if re-attached
+    if type(frame._wowEngineSideTabs) == "table" then
+        for _, oldBtn in ipairs(frame._wowEngineSideTabs) do
+            if type(oldBtn) == "table" and type(oldBtn.Hide) == "function" then
+                oldBtn:Hide()
+            end
+        end
+    end
+
+    local tabs = {}
+    frame._wowEngineSideTabs = tabs
+    frame._wowEngineSideTabActiveId = opts.defaultId or (tabDefs[1] and tabDefs[1].id) or 1
+
+    for idx, def in ipairs(tabDefs) do
+        local btnName = opts.namePrefix and (tostring(opts.namePrefix) .. tostring(idx)) or nil
+        local tb = CreateFrame("Button", btnName, frame)
+        tb._skipThemeButtonSkin = true
+        tb._sideTabId = def.id
+        tb._sideTabDef = def
+        tb:SetSize(tabSize, tabSize)
+        tb:SetPoint("TOPLEFT", frame, "TOPRIGHT", xOffset, -topOffset - (idx - 1) * stepY)
+
+        local outerBorder = tb:CreateTexture(nil, "BACKGROUND", nil, 0)
+        outerBorder:SetAllPoints(tb)
+        tb.outerBorder = outerBorder
+
+        local housingBg = tb:CreateTexture(nil, "BACKGROUND", nil, 1)
+        housingBg:SetPoint("TOPLEFT", tb, "TOPLEFT", 1, -1)
+        housingBg:SetPoint("BOTTOMRIGHT", tb, "BOTTOMRIGHT", -1, 1)
+        tb.housingBg = housingBg
+
+        -- Questie 2px glowing gold inner border frame when active
+        local gTop = tb:CreateTexture(nil, "ARTWORK", nil, 1)
+        gTop:SetPoint("TOPLEFT", tb, "TOPLEFT", 2, -2)
+        gTop:SetPoint("TOPRIGHT", tb, "TOPRIGHT", -2, -2)
+        gTop:SetHeight(2)
+
+        local gBot = tb:CreateTexture(nil, "ARTWORK", nil, 1)
+        gBot:SetPoint("BOTTOMLEFT", tb, "BOTTOMLEFT", 2, 2)
+        gBot:SetPoint("BOTTOMRIGHT", tb, "BOTTOMRIGHT", -2, 2)
+        gBot:SetHeight(2)
+
+        local gLeft = tb:CreateTexture(nil, "ARTWORK", nil, 1)
+        gLeft:SetPoint("TOPLEFT", tb, "TOPLEFT", 2, -2)
+        gLeft:SetPoint("BOTTOMLEFT", tb, "BOTTOMLEFT", 2, 2)
+        gLeft:SetWidth(2)
+
+        local gRight = tb:CreateTexture(nil, "ARTWORK", nil, 1)
+        gRight:SetPoint("TOPRIGHT", tb, "TOPRIGHT", -2, -2)
+        gRight:SetPoint("BOTTOMRIGHT", tb, "BOTTOMRIGHT", -2, 2)
+        gRight:SetWidth(2)
+
+        tb.glowEdges = { gTop, gBot, gLeft, gRight }
+
+        local icon = tb:CreateTexture(nil, "ARTWORK", nil, 2)
+        local icSz = math.max(16, tabSize - 14)
+        icon:SetSize(icSz, icSz)
+        icon:SetPoint("CENTER", tb, "CENTER", 0, 0)
+        icon:SetTexture(def.icon or "Interface\\Icons\\INV_Misc_Book_09")
+        if type(icon.SetTexCoord) == "function" then
+            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
+        tb.icon = icon
+
+        tb:SetScript("OnClick", function(selfBtn)
+            if not def.transient then
+                frame._wowEngineSideTabActiveId = def.id
+            end
+            if type(frame.RefreshSideTabs) == "function" then
+                frame:RefreshSideTabs(frame._wowEngineSideTabActiveId)
+            end
+            if type(def.onClick) == "function" then
+                def.onClick(def.id, selfBtn)
+            end
+        end)
+
+        tb:SetScript("OnEnter", function(selfBtn)
+            selfBtn._hovered = true
+            ApplySideTabVisual(selfBtn, frame._wowEngineSideTabActiveId == def.id, true, Theme:GetCurrent())
+            if GameTooltip then
+                GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
+                GameTooltip:ClearLines()
+                local spec = Theme:GetCurrent()
+                GameTooltip:AddLine((spec.accentHex or "|cffffd100") .. tostring(def.label or def.title or def.id) .. "|r")
+                if type(def.desc) == "string" and def.desc ~= "" then
+                    GameTooltip:AddLine(def.desc, 0.90, 0.93, 0.98, true)
+                end
+                GameTooltip:Show()
+            end
+        end)
+
+        tb:SetScript("OnLeave", function(selfBtn)
+            selfBtn._hovered = false
+            ApplySideTabVisual(selfBtn, frame._wowEngineSideTabActiveId == def.id, false, Theme:GetCurrent())
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+
+        tabs[idx] = tb
+    end
+
+    function frame:RefreshSideTabs(activeIdOpt)
+        if activeIdOpt ~= nil then
+            self._wowEngineSideTabActiveId = activeIdOpt
+        end
+        local spec = Theme:GetCurrent()
+        for _, tb in ipairs(self._wowEngineSideTabs or {}) do
+            ApplySideTabVisual(tb, tb._sideTabId == self._wowEngineSideTabActiveId, tb._hovered == true, spec)
+        end
+    end
+
+    frame:RefreshSideTabs(frame._wowEngineSideTabActiveId)
+    return tabs
+end
+
+local function RefreshFrameDescendantButtons(frame, closeBtnOpt)
+    local visited = {}
+    local function maybeSkin(child)
+        if type(child) ~= "table" or visited[child] then return end
+        visited[child] = true
+        if IsSkinnablePanelButton(child, closeBtnOpt) then
+            Theme:StyleButton(child, child._themeRole, child._themeActive)
+        end
+    end
+
+    if type(frame._wowEngineThemedButtons) == "table" then
+        for _, btn in ipairs(frame._wowEngineThemedButtons) do
+            maybeSkin(btn)
+        end
+    end
+
+    local function walkChildren(node, depth)
+        if depth > 2 or SafeIsForbidden(node) or SafeIsProtected(node) then return end
+        if type(node.GetChildren) == "function" then
+            local okC, children = pcall(function() return { node:GetChildren() } end)
+            if okC and type(children) == "table" then
+                for _, ch in ipairs(children) do
+                    if not SafeIsForbidden(ch) and not SafeIsProtected(ch) then
+                        maybeSkin(ch)
+                        walkChildren(ch, depth + 1)
+                    end
+                end
+            end
+        elseif type(node._children) == "table" then
+            for _, ch in ipairs(node._children) do
+                if not SafeIsForbidden(ch) and not SafeIsProtected(ch) then
+                    maybeSkin(ch)
+                    walkChildren(ch, depth + 1)
+                end
+            end
+        end
+    end
+
+    walkChildren(frame, 1)
+end
+
+function Theme:RefreshFrameControls(frame)
+    if SafeIsForbidden(frame) then return end
+    local entry = Theme.registeredMap[frame]
+    local closeBtn = (entry and entry.opts and entry.opts.closeBtn) or nil
+    RefreshFrameDescendantButtons(frame, closeBtn)
+    if type(frame.RefreshSideTabs) == "function" then
+        pcall(frame.RefreshSideTabs, frame)
+    end
+    if type(frame._wowEngineSectionDividers) == "table" then
+        local spec = Theme:GetCurrent()
+        for _, div in ipairs(frame._wowEngineSectionDividers) do
+            if type(div) == "table" and type(div.ApplyTheme) == "function" then
+                pcall(div.ApplyTheme, div, spec)
+            end
+        end
+    end
+end
+
 function Theme:ApplyToEntry(entry)
     if type(entry) ~= "table" or SafeIsForbidden(entry.frame) then return end
     local f = entry.frame
@@ -283,7 +860,7 @@ function Theme:ApplyToEntry(entry)
     local effAlpha = (spec.id == "default" and tonumber(opts.alpha)) or (style.bgColor and style.bgColor[4]) or 0.98
     SafeApplyBackdrop(f, style.backdrop, style.bgColor, style.borderColor, effAlpha, style.underlayColor)
 
-    -- 2. Optional header bar inset adjustment so 32px Blizzard DialogBox borders never overlap headers
+    -- 2. Optional header bar inset adjustment + automatic 1px Questie bronze bottom hairline divider
     if type(opts.headerBg) == "table" and not SafeIsForbidden(opts.headerBg) then
         local hbg = opts.headerBg
         if hbg.SetColorTexture and type(style.headerBarColor) == "table" then
@@ -297,6 +874,19 @@ function Theme:ApplyToEntry(entry)
             hbg:SetPoint("TOPLEFT", f, "TOPLEFT", ins, -ins)
             hbg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -ins, -ins)
             if hgt and hgt > 0 then hbg:SetHeight(hgt) end
+        end
+        if type(f.CreateTexture) == "function" and type(style.headerBorderColor) == "table" then
+            local hDiv = f._wowEngineHeaderDivider
+            if not hDiv then
+                hDiv = f:CreateTexture(nil, "ARTWORK", nil, 2)
+                hDiv:SetHeight(1)
+                f._wowEngineHeaderDivider = hDiv
+            end
+            hDiv:ClearAllPoints()
+            hDiv:SetPoint("BOTTOMLEFT", hbg, "BOTTOMLEFT", 0, 0)
+            hDiv:SetPoint("BOTTOMRIGHT", hbg, "BOTTOMRIGHT", 0, 0)
+            SetTexSolidColor(hDiv, style.headerBorderColor)
+            hDiv:Show()
         end
     end
 
@@ -358,7 +948,7 @@ function Theme:ApplyToEntry(entry)
         end
     end
 
-    -- 5. Optional sub-panels / inset cards (with solid opaque underlay)
+    -- 5. Optional sub-panels / inset cards (1px recessed espresso wells in Standard WoW theme!)
     if type(opts.subPanels) == "table" then
         local pStyle = spec.panel
         for _, sp in ipairs(opts.subPanels) do
@@ -368,9 +958,24 @@ function Theme:ApplyToEntry(entry)
         end
     end
 
-    -- 6. Custom per-frame callback
+    -- 6. Custom per-frame callback (may update button _themeActive flags before control refresh)
     if type(opts.onThemeChanged) == "function" then
         pcall(opts.onThemeChanged, f, spec.id, spec)
+    end
+
+    -- 7. Questie child button skinning, section dividers & right-edge vertical icon side-tabs
+    if opts.skinButtons ~= false then
+        RefreshFrameDescendantButtons(f, opts.closeBtn)
+    end
+    if type(f.RefreshSideTabs) == "function" then
+        pcall(f.RefreshSideTabs, f)
+    end
+    if type(f._wowEngineSectionDividers) == "table" then
+        for _, div in ipairs(f._wowEngineSectionDividers) do
+            if type(div) == "table" and type(div.ApplyTheme) == "function" then
+                pcall(div.ApplyTheme, div, spec)
+            end
+        end
     end
 end
 
@@ -484,6 +1089,7 @@ local function FitToggleBtnLabel(btn, minW)
             btn:SetWidth(desiredW)
         end
     end
+    Theme:StyleButton(btn, btn._themeRole or "secondary", false)
 end
 
 function Theme:RefreshToggleButtons()
@@ -498,6 +1104,7 @@ function Theme:CreateThemeToggleButton(parent, opts)
     if SafeIsForbidden(parent) then return nil end
     opts = type(opts) == "table" and opts or {}
     local btn = CreateFrame("Button", opts.name, parent, "UIPanelButtonTemplate")
+    btn._themeRole = "secondary"
     local h = tonumber(opts.height) or 22
     local w = tonumber(opts.width) or 136
     btn:SetSize(w, h)
@@ -514,7 +1121,7 @@ function Theme:CreateThemeToggleButton(parent, opts)
         local cur = Theme:GetCurrent()
         GameTooltip:AddLine("|cff00aeffWOWEngine|r |cfff5a623Visual Theme|r")
         GameTooltip:AddLine("Active: |cffffffff" .. tostring(cur.displayName) .. "|r", 0.9, 0.95, 1.0)
-        GameTooltip:AddLine("Click to switch live between |cfff5a623Default (Navy & Gold)|r and |cffffd100Standard WoW|r (no /reload).", 0.85, 0.85, 0.85, true)
+        GameTooltip:AddLine("Click to switch live between |cfff5a623Default (Navy & Gold)|r and |cfff2c738Standard WoW (Questie Umber & Bronze)|r (no /reload).", 0.85, 0.85, 0.85, true)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function()
@@ -554,7 +1161,7 @@ function Theme:SetMode(themeId, announceChat)
     end
     WOWEngineDB = WOWEngineDB or {}
     local clean = string.lower(tostring(themeId or ""))
-    if clean == "standard" or clean == "blizzard" or clean == "classic" or clean == "ingame" then
+    if clean == "standard" or clean == "blizzard" or clean == "classic" or clean == "ingame" or clean == "questie" then
         clean = "wow"
     elseif clean == "navy" or clean == "gold" or clean == "illusorybias" then
         clean = "default"
@@ -586,7 +1193,7 @@ function Theme:HandleSlashCommand(rawArgs)
         Theme:Toggle(true)
     elseif arg == "default" or arg == "navy" or arg == "gold" then
         Theme:SetTheme("default", true)
-    elseif arg == "wow" or arg == "standard" or arg == "blizzard" or arg == "classic" then
+    elseif arg == "wow" or arg == "standard" or arg == "blizzard" or arg == "classic" or arg == "questie" then
         Theme:SetTheme("wow", true)
     else
         local cur = Theme:GetCurrent()

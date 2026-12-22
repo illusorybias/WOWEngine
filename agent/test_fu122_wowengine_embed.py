@@ -40,7 +40,7 @@ check(len(all_tocs) == 8, f"Expected 8 TOC manifests (WOWEngine + 7 Modules), fo
 for toc in all_tocs:
     txt = toc.read_text(encoding="utf-8")
     check("## Interface: 16001" in txt, f"{toc.name} missing ## Interface: 16001")
-    check("## Version: 1.72.0" in txt, f"{toc.name} not synced to ## Version: 1.72.0")
+    check("## Version: 1.72.1" in txt, f"{toc.name} not synced to ## Version: 1.72.1")
 
 pkgmeta_txt = (REPO_ROOT / ".pkgmeta").read_text(encoding="utf-8")
 expected_moves = [
@@ -736,7 +736,7 @@ for sub_toc in sorted((REPO_ROOT / "Modules").glob("WOWEngine_*/WOWEngine_*.toc"
 
 lua.execute('FireEvent("ADDON_LOADED", "WOWEngine"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD")')
 check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.0 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
-check(lua.eval("WOWEngine.Version") == "1.72.0", f"Expected WOWEngine.Version == 1.72.0, got {lua.eval('WOWEngine.Version')}")
+check(lua.eval("WOWEngine.Version") == "1.72.1", f"Expected WOWEngine.Version == 1.72.1, got {lua.eval('WOWEngine.Version')}")
 check(bool(lua.eval('WOWEngine.subAddonLoaded["WOWEngine_ForeverNemesis"] == true')), "Bridge.lua must mark WOWEngine_ForeverNemesis loaded")
 check(bool(lua.eval('WOWEngine.ForeverNemesis ~= nil and _G.ForeverNemesis ~= nil')), "ForeverNemesis API must attach onto WOWEngine NS")
 check(bool(lua.eval('_G.WOWEngineModules["ForeverNemesis"].standalone == false')), "Embedded mode must report standalone == false")

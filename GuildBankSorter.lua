@@ -29,6 +29,8 @@ local string, table, math = string, table, math
 
 local MAX_GBANK_TABS = 8
 local SLOTS_PER_TAB = 98
+local GBANK_ROWS = 7
+local GBANK_COLS = 14
 local STEP_INTERVAL_SEC = 0.22
 local VERIFY_SECOND_CHECK_SEC = 0.23 -- 0.22 + 0.23 = 0.45s post-dispatch verification window
 local RETRY_SPLIT_TICK_SEC = 0.15
@@ -36,8 +38,39 @@ local TAB_SCAN_TIMEOUT_SEC = 0.35
 local ITEM_INFO_TIMEOUT_SEC = 0.50
 local MAX_LOCK_WAIT_TICKS = 16
 local MAX_REPLAN_ATTEMPTS = 2
+local MAX_DRIFT_REPLANS = 6
+local MAX_POLISH_PASSES = 3
 
--- All 12 Authentic WoW: Forever 1.60.1 Professions + 6 Guild Bank Storage Categories (18 total tags = 3x6 grid)
+-- FU-123: Authoritative Row-Major Visual Grid Mapping for Blizzard GuildBankFrame (7 rows x 14 columns = 98 slots)
+-- Native Blizzard GuildBank slotIndex = (col - 1) * 7 + row runs vertically down columns (1..7 = Col 1, 8..14 = Col 2, ...).
+--   * VISUAL_FORWARD_SLOTS[1..98]: Top-Left (slot 1) -> Bottom-Right (slot 98) row-by-row left-to-right
+--       Row 1: 1, 8, 15, 22, 29, 36, 43, 50, 57, 64, 71, 78, 85, 92
+--       Row 2: 2, 9, 16, 23, 30, 37, 44, 51, 58, 65, 72, 79, 86, 93 ...
+--   * VISUAL_REVERSE_SLOTS[1..98]: Bottom-Right (slot 98) -> going backwards right-to-left, bottom-to-top toward Top-Left
+--       Reverse: 98, 91, 84, 77, 70, 63, 56, 49, 42, 35, 28, 21, 14, 7, 97, 90, ...
+GBS.VISUAL_FORWARD_SLOTS = {}
+GBS.VISUAL_REVERSE_SLOTS = {}
+GBS.VISUAL_RANK_BY_SLOT = {}
+GBS.VISUAL_REVERSE_RANK_BY_SLOT = {}
+local function BuildVisualGuildBankGrid()
+    local fwdIdx = 0
+    for row = 1, GBANK_ROWS do
+        for col = 1, GBANK_COLS do
+            fwdIdx = fwdIdx + 1
+            local slot = (col - 1) * GBANK_ROWS + row
+            GBS.VISUAL_FORWARD_SLOTS[fwdIdx] = slot
+            GBS.VISUAL_RANK_BY_SLOT[slot] = fwdIdx
+        end
+    end
+    for revIdx = 1, SLOTS_PER_TAB do
+        local slot = GBS.VISUAL_FORWARD_SLOTS[SLOTS_PER_TAB - revIdx + 1]
+        GBS.VISUAL_REVERSE_SLOTS[revIdx] = slot
+        GBS.VISUAL_REVERSE_RANK_BY_SLOT[slot] = revIdx
+    end
+end
+BuildVisualGuildBankGrid()
+
+-- All 12 Authentic WoW: Forever 1.60.1 Professions + 8 Guild Bank Storage Categories (20 total tags)
 GBS.CATEGORY_DEFS = {
     -- Authentic WoW: Forever 1.60.1 Primary & Secondary Professions (12)
     { id = "Mining",               short = "Mining",       rank = 1,  isProf = true },
@@ -52,13 +85,14 @@ GBS.CATEGORY_DEFS = {
     { id = "Cooking",              short = "Cooking",      rank = 10, isProf = true },
     { id = "First Aid",            short = "First Aid",    rank = 11, isProf = true },
     { id = "Fishing",              short = "Fishing",      rank = 12, isProf = true },
-    -- General Guild Bank Storage Categories (6)
+    -- General Guild Bank Storage Categories (8)
     { id = "Recipes & Plans",      short = "Recipes",      rank = 13, isProf = false },
     { id = "Gems & Stones",        short = "Gems",         rank = 14, isProf = false },
     { id = "Consumables",          short = "Consumables",  rank = 15, isProf = false },
     { id = "BoE Gear & Weapons",   short = "BoE Gear",     rank = 16, isProf = false },
     { id = "Bags & Containers",    short = "Bags",         rank = 17, isProf = false },
     { id = "Quest / Rep Turn-Ins", short = "Rep / Quest",  rank = 18, isProf = false },
+    { id = "Trash / To Sell",      short = "Trash / Sell", rank = 98, isProf = false },
     { id = "General / Overflow",   short = "Overflow",     rank = 99, isProf = false },
 }
 
@@ -630,7 +664,15 @@ function GBS:InferRulesFromTabName(rawName)
         return {}, true
     end
 
-    -- 2. Overflow / General / Dump detection
+    -- 2. Overflow / General / Dump & Trash / Sell detection
+    if string.find(low, "trash", 1, true)
+        or string.find(low, "to sell", 1, true)
+        or string.find(low, "tosell", 1, true)
+        or HasWordOrSub(low, true, "sell")
+        or string.find(low, "vendor", 1, true)
+        or string.find(low, "junk", 1, true) then
+        cats["Trash / To Sell"] = true
+    end
     if string.find(low, "overflow", 1, true)
         or string.find(low, "dump", 1, true)
         or string.find(low, "general", 1, true)
@@ -923,12 +965,663 @@ function GBS:ResetObservedMaxStacks()
     GBS.observedMaxStack = {}
 end
 
+-- ============================================================
+-- FU-123: TRASH & USER-MARKED "TO BE SOLD" ITEMS + SKILL / LEVEL / ARMOR-TYPE METADATA
+-- ============================================================
+
+function GBS:EnsureSellTrashDB()
+    if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+    WOWEngineDB = WOWEngineDB or {}
+    if type(WOWEngineDB.sellTrashItems) ~= "table" then
+        WOWEngineDB.sellTrashItems = {}
+    end
+    return WOWEngineDB.sellTrashItems
+end
+
+function GBS:IsItemProtectedFromTrash(itemLink, itemID)
+    if NS and NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsItemProtected) == "function" then
+        local okP, isProt = pcall(NS.SpecialtyGearGuard.IsItemProtected, NS.SpecialtyGearGuard, nil, nil, itemLink, itemID, nil)
+        if okP and isProt == true then
+            return true
+        end
+    end
+    return false
+end
+
+local function ParseAnyItemIDAndLink(itemIDOrLink, itemLinkOpt)
+    local link = (type(itemLinkOpt) == "string" and itemLinkOpt ~= "") and itemLinkOpt or nil
+    local numID = nil
+    if type(itemIDOrLink) == "number" then
+        numID = math.floor(itemIDOrLink)
+    elseif type(itemIDOrLink) == "string" then
+        local trimmed = (C and C.Trim and C.Trim(itemIDOrLink)) or string.gsub(itemIDOrLink, "^%s*(.-)%s*$", "%1")
+        if string.find(trimmed, "item:", 1, true) then
+            link = link or trimmed
+            numID = (C and C.ExtractItemID and C.ExtractItemID(trimmed)) or tonumber(string.match(trimmed, "item:(%d+)"))
+        else
+            numID = tonumber(trimmed)
+        end
+    end
+    if (not numID or numID <= 0) and link then
+        numID = (C and C.ExtractItemID and C.ExtractItemID(link)) or tonumber(string.match(link, "item:(%d+)"))
+    end
+    return numID, link
+end
+
+function GBS:IsItemMarkedToSell(itemIDOrLink)
+    local numID = ParseAnyItemIDAndLink(itemIDOrLink, nil)
+    if not numID or numID <= 0 then return false end
+    local db = GBS:EnsureSellTrashDB()
+    return db[numID] == true
+end
+
+function GBS:GetMarkedToSellCount()
+    local db = GBS:EnsureSellTrashDB()
+    local n = 0
+    for _, v in pairs(db) do
+        if v == true then n = n + 1 end
+    end
+    return n
+end
+
+function GBS:ClearAllMarkedToSell(announce)
+    if NS and type(NS.EnsureDB) == "function" then NS:EnsureDB() end
+    WOWEngineDB = WOWEngineDB or {}
+    local prev = GBS:GetMarkedToSellCount()
+    WOWEngineDB.sellTrashItems = {}
+    if GBS.configFrame and SafeIsShown(GBS.configFrame) then
+        GBS:RefreshConfigUI()
+    end
+    if announce and NS and type(NS.Print) == "function" then
+        NS:Print(string.format("Cleared |cffffd100%d|r user-marked 'To Be Sold' item(s). Grey trash still packs Bottom-Right backwards automatically.", prev))
+    end
+    return prev
+end
+
+function GBS:SetItemMarkedToSell(itemIDOrLink, flagOpt, forceOverrideGuard, itemLinkOpt, announceOpt)
+    local numID, link = ParseAnyItemIDAndLink(itemIDOrLink, itemLinkOpt)
+    if not numID or numID <= 0 then
+        return false, "invalid", nil
+    end
+    local db = GBS:EnsureSellTrashDB()
+    local cur = (db[numID] == true)
+    local nextVal = (flagOpt == nil) and (not cur) or (flagOpt == true)
+
+    if nextVal and (not forceOverrideGuard) and GBS:IsItemProtectedFromTrash(link, numID) then
+        if announceOpt and NS and type(NS.Print) == "function" then
+            local disp = link or ("Item #" .. tostring(numID))
+            NS:Print(string.format("|cffff9900Protected by Specialty Gear Guard:|r %s was NOT marked 'To Sell' (use |cffffd100/he marksell force %s|r or unprotect in |cffffd100/he guard|r to override).", tostring(disp), tostring(numID)))
+        end
+        return false, "protected", numID
+    end
+
+    if nextVal then
+        db[numID] = true
+    else
+        db[numID] = nil
+    end
+
+    if GBS.configFrame and SafeIsShown(GBS.configFrame) then
+        GBS:RefreshConfigUI()
+    end
+    if announceOpt and NS and type(NS.Print) == "function" then
+        local nm = (C and C.GetItemInfo and select(1, C.GetItemInfo(link or numID))) or link or ("Item #" .. tostring(numID))
+        if nextVal then
+            NS:Print(string.format("Marked |cffffd100%s|r (#%d) as |cffff6666To Be Sold|r — packs at Bottom-Right (Slot 98 -> Top-Left).", tostring(nm), numID))
+        else
+            NS:Print(string.format("Unmarked |cff00ff88%s|r (#%d) from 'To Be Sold' list.", tostring(nm), numID))
+        end
+    end
+    return true, nextVal, numID
+end
+
+function GBS:TryToggleCursorItemToSell()
+    if type(GetCursorInfo) ~= "function" then return false end
+    local okC, cType, cArg1, cArg2 = pcall(GetCursorInfo)
+    if not okC or not cType then return false end
+    if cType == "item" then
+        local iid = tonumber(cArg1)
+        local link = (type(cArg2) == "string" and cArg2 ~= "") and cArg2 or nil
+        if type(ClearCursor) == "function" then pcall(ClearCursor) end
+        if iid and iid > 0 then
+            GBS:SetItemMarkedToSell(iid, nil, false, link, true)
+            return true
+        end
+    end
+    return false
+end
+
+function GBS:HandleMarkSellSlash(rawArgs)
+    local trimmed = (C and C.Trim and C.Trim(rawArgs or "")) or string.gsub(tostring(rawArgs or ""), "^%s*(.-)%s*$", "%1")
+    local low = string.lower(trimmed)
+    if trimmed == "" then
+        if GBS:TryToggleCursorItemToSell() then
+            return
+        end
+        if NS and type(NS.Print) == "function" then
+            NS:Print(string.format(
+                "Marked 'To Be Sold' items: |cffffd100%d|r. Usage: |cffffd100/he marksell [ItemLink or ItemID]|r, |cffffd100/he marksell list|r, or |cffffd100/he marksell clear|r.",
+                GBS:GetMarkedToSellCount()
+            ))
+        end
+        return
+    end
+    if low == "clear" or low == "reset" then
+        GBS:ClearAllMarkedToSell(true)
+        return
+    end
+    if low == "list" then
+        local db = GBS:EnsureSellTrashDB()
+        local parts = {}
+        for iid, v in pairs(db) do
+            if v == true then
+                local nm = (C and C.GetItemInfo and select(1, C.GetItemInfo(iid))) or ("Item #" .. tostring(iid))
+                table.insert(parts, string.format("%s (#%s)", tostring(nm), tostring(iid)))
+            end
+        end
+        table.sort(parts)
+        if NS and type(NS.Print) == "function" then
+            if #parts == 0 then
+                NS:Print("No custom 'To Be Sold' items marked (grey quality=0 trash packs Bottom-Right automatically).")
+            else
+                NS:Print(string.format("Marked 'To Be Sold' (%d): %s", #parts, table.concat(parts, ", ")))
+            end
+        end
+        return
+    end
+
+    local forceOverride = false
+    local targetArg = trimmed
+    if string.sub(low, 1, 6) == "force " then
+        forceOverride = true
+        targetArg = (C and C.Trim and C.Trim(string.sub(trimmed, 7))) or string.sub(trimmed, 7)
+    end
+    local okSet, status = GBS:SetItemMarkedToSell(targetArg, nil, forceOverride, nil, true)
+    if not okSet and status == "invalid" and NS and type(NS.Print) == "function" then
+        NS:Print("|cffff5555Usage:|r |cffffd100/he marksell [ItemLink or ItemID]|r (or |cffffd100/he marksell clear|r).")
+    end
+end
+
+-- Deterministic 1..300 Profession Material Skill Tiers (Vanilla + Verified WoW: Forever 1.60.1)
+local MAT_SKILL_BY_ID = {
+    -- Mining Ores (1..300)
+    [2770] = 1,   -- Copper Ore
+    [2771] = 65,  -- Tin Ore
+    [2775] = 75,  -- Silver Ore
+    [2772] = 125, -- Iron Ore
+    [5833] = 150, -- Indurium Ore
+    [2776] = 155, -- Gold Ore
+    [3858] = 175, -- Mithril Ore
+    [7911] = 230, -- Truesilver Ore
+    [11370]= 232, -- Dark Iron Ore (230 Black Forge -> ordered immediately after Truesilver 230)
+    [10620]= 245, -- Thorium Ore
+    [18562]= 300, -- Elementium Ore
+    -- Smelted Bars (1..300)
+    [2840] = 1,   -- Copper Bar
+    [3576] = 65,  -- Tin Bar
+    [2841] = 66,  -- Bronze Bar (Copper + Tin)
+    [2842] = 75,  -- Silver Bar
+    [3575] = 125, -- Iron Bar
+    [3577] = 155, -- Gold Bar
+    [3859] = 165, -- Steel Bar
+    [3860] = 175, -- Mithril Bar
+    [6037] = 230, -- Truesilver Bar
+    [11371]= 232, -- Dark Iron Bar
+    [12359]= 250, -- Thorium Bar
+    [12655]= 252, -- Enchanted Thorium Bar
+    [12360]= 275, -- Arcanite Bar
+    [17771]= 300, -- Elementium Bar
+    [251290]=300, -- Legionite Bar (WoW: Forever 1.60.1)
+    -- Raw Stones (1..250)
+    [2835] = 1,   -- Rough Stone
+    [2836] = 65,  -- Coarse Stone
+    [2838] = 125, -- Heavy Stone
+    [7912] = 175, -- Solid Stone
+    [12365]= 250, -- Dense Stone
+    -- Gems (1..275)
+    [774]  = 1,   -- Malachite
+    [818]  = 10,  -- Tigerseye
+    [1210] = 65,  -- Shadowgem
+    [1206] = 125, -- Moss Agate
+    [1705] = 140, -- Lesser Moonstone
+    [1529] = 155, -- Jade
+    [3864] = 175, -- Citrine
+    [7909] = 200, -- Aquamarine
+    [7910] = 230, -- Star Ruby
+    [12799]= 245, -- Large Opal
+    [12361]= 250, -- Blue Sapphire
+    [12364]= 250, -- Huge Emerald
+    [12800]= 260, -- Azerothian Diamond
+    [11754]= 265, -- Black Diamond
+    [18335]= 275, -- Pristine Black Diamond
+    [12363]= 275, -- Arcane Crystal
+    [11382]= 275, -- Blood of the Mountain
+    -- Blacksmithing & Engineering Stones / Powders / Fluxes (1..300)
+    [2880] = 1,   [3470] = 1,   [2862] = 1,   [3239] = 1,   [4357] = 1,
+    [2863] = 65,  [3240] = 65,  [3478] = 75,  [4364] = 75,  [3466] = 100,
+    [3486] = 125, [2871] = 125, [3241] = 125, [4377] = 125, [3857] = 150,
+    [10505]= 175, [7966] = 200, [7964] = 200, [7965] = 200,
+    [12644]= 250, [12404]= 250, [12643]= 250, [15992]= 250,
+    [18567]= 275, [18262]= 300,
+    -- Herbalism (1..300)
+    [2447] = 1,   -- Peacebloom
+    [765]  = 1,   -- Silverleaf
+    [2449] = 15,  -- Earthroot
+    [785]  = 50,  -- Mageroyal
+    [2450] = 70,  -- Briarthorn
+    [2452] = 70,  -- Swiftthistle
+    [3820] = 85,  -- Stranglekelp
+    [2453] = 100, -- Bruiseweed
+    [3355] = 115, -- Wild Steelbloom
+    [3369] = 120, -- Grave Moss
+    [3356] = 125, -- Kingsblood
+    [3357] = 150, -- Liferoot
+    [3818] = 160, -- Fadeleaf
+    [3821] = 170, -- Goldthorn
+    [3358] = 185, -- Khadgar's Whisker
+    [3819] = 195, -- Wintersbite
+    [4625] = 205, -- Firebloom
+    [8831] = 210, -- Purple Lotus
+    [8153] = 210, -- Wildvine
+    [8836] = 220, -- Arthas' Tears
+    [8838] = 230, -- Sungrass
+    [8839] = 235, -- Blindweed
+    [8845] = 245, -- Ghost Mushroom
+    [8846] = 250, -- Gromsblood
+    [13464]= 260, -- Golden Sansam
+    [13463]= 270, -- Dreamfoil
+    [13465]= 280, -- Mountain Silversage
+    [13466]= 285, -- Plaguebloom
+    [13467]= 290, -- Icecap
+    [19726]= 300, -- Bloodvine
+    [13468]= 300, -- Black Lotus
+    -- Tailoring Cloths, Bolts, Threads & Spider Silks (1..300)
+    [2589] = 1,   [2996] = 1,   [2320] = 1,
+    [2592] = 75,  [2997] = 75,  [2321] = 75,
+    [4306] = 125, [4305] = 125, [3182] = 125, [4291] = 125,
+    [4338] = 175, [4339] = 175, [4337] = 175, [8343] = 175,
+    [10285]= 200,
+    [14047]= 250, [14048]= 250, [14341]= 250,
+    [14227]= 260, [14256]= 260,
+    [14342]= 300,
+    -- Skinning & Leatherworking (1..300)
+    [2934] = 1,   [2318] = 1,   [783]  = 1,   [2304] = 1,   [4231] = 35,
+    [2319] = 100, [4232] = 100, [4233] = 100, [2313] = 100,
+    [4234] = 150, [4235] = 150, [4236] = 150, [4265] = 150, [4289] = 150,
+    [4304] = 200, [8169] = 200, [8172] = 200, [8173] = 200,
+    [8170] = 250, [8171] = 250, [15407]= 250, [15564]= 250, [8150] = 250, [15409]= 250,
+    [15417]= 275, [17012]= 290, [15410]= 300, [12607]= 300,
+    -- Enchanting Dusts, Essences, Shards, Crystals & Oils (1..300)
+    [10940]= 1,   [10938]= 10,  [10939]= 40,  [20744]= 45,  [10978]= 80,
+    [11083]= 100, [10998]= 110, [11082]= 130, [11084]= 135, [20745]= 150,
+    [11137]= 150, [11134]= 160, [11135]= 175, [11138]= 180, [11139]= 195,
+    [20746]= 200, [11176]= 200, [11174]= 210, [11175]= 225, [11177]= 230,
+    [11178]= 245, [20747]= 250, [16204]= 250, [16202]= 260, [20750]= 275,
+    [16203]= 275, [14343]= 280, [14344]= 290, [12811]= 295,
+    [20748]= 300, [20749]= 300, [20725]= 300, [274030]=300,
+    -- First Aid Bandages, Healing Potions & Anti-Venoms (1..300)
+    [1251] = 1,   [118]  = 1,   [2581] = 40,  [858]  = 55,
+    [6452] = 80,  [3530] = 80,  [4596] = 90,  [929]  = 110, [3531] = 115,
+    [6453] = 130, [6450] = 150, [1710] = 155, [6451] = 180,
+    [8544] = 210, [3928] = 215, [8545] = 240,
+    [14529]= 260, [13446]= 275, [14530]= 290, [19440]= 300,
+}
+
+local ARMOR_SUBCLASS_ALPHA = {
+    [0] = "miscellaneous",
+    [1] = "cloth",
+    [2] = "leather",
+    [3] = "mail",
+    [4] = "plate",
+    [5] = "cosmetic",
+    [6] = "shields",
+    [7] = "librams",
+    [8] = "idols",
+    [9] = "totems",
+}
+
+local WEAPON_SUBCLASS_ALPHA = {
+    [0]  = "one-handed axes",
+    [1]  = "two-handed axes",
+    [2]  = "bows",
+    [3]  = "guns",
+    [4]  = "one-handed maces",
+    [5]  = "two-handed maces",
+    [6]  = "polearms",
+    [7]  = "one-handed swords",
+    [8]  = "two-handed swords",
+    [10] = "staves",
+    [13] = "fist weapons",
+    [14] = "miscellaneous",
+    [15] = "daggers",
+    [16] = "thrown",
+    [17] = "spears",
+    [18] = "crossbows",
+    [19] = "wands",
+    [20] = "fishing poles",
+}
+
+local recipeSkillByID = nil
+local recipeSkillByKey = nil
+local function EnsureRecipeSkillIndex()
+    if recipeSkillByID and recipeSkillByKey then return end
+    recipeSkillByID = {}
+    recipeSkillByKey = {}
+
+    local VRA = NS and NS.VendorRecipeAlert
+    if type(VRA) == "table" then
+        if type(VRA.RECIPE_META_BY_ITEM_ID) == "table" then
+            for iid, meta in pairs(VRA.RECIPE_META_BY_ITEM_ID) do
+                local nid = tonumber(iid)
+                local sk = type(meta) == "table" and (tonumber(meta.reqSkill) or tonumber(meta.skill)) or nil
+                if nid and sk and sk > 0 then
+                    recipeSkillByID[nid] = sk
+                end
+            end
+        end
+        if type(VRA.RECIPE_META_BY_KEY) == "table" then
+            for k, meta in pairs(VRA.RECIPE_META_BY_KEY) do
+                local sk = type(meta) == "table" and (tonumber(meta.reqSkill) or tonumber(meta.skill)) or nil
+                if type(k) == "string" and k ~= "" and sk and sk > 0 then
+                    recipeSkillByKey[string.lower(k)] = sk
+                end
+            end
+        end
+    end
+
+    local PM = NS and NS.ProfessionMatrices
+    if type(PM) == "table" then
+        for _, listKey in ipairs({
+            "TRAINER_RECIPES", "QUEST_RECIPES", "REPUTATION_RECIPES",
+            "DROP_RECIPES", "BOOK_RECIPES", "CAMP_RECIPES",
+        }) do
+            local tbl = PM[listKey]
+            if type(tbl) == "table" then
+                for _, entry in ipairs(tbl) do
+                    if type(entry) == "table" then
+                        local sk = tonumber(entry.reqSkill) or tonumber(entry.skill)
+                        if sk and sk > 0 then
+                            local nid = tonumber(entry.itemID)
+                            if nid and nid > 0 and not recipeSkillByID[nid] then
+                                recipeSkillByID[nid] = sk
+                            end
+                            if type(entry.name) == "string" and entry.name ~= "" then
+                                local lowN = string.lower((C and C.Trim and C.Trim(entry.name)) or entry.name)
+                                local stripped = string.gsub(lowN, "^[a-z]+:%s*", "")
+                                if stripped ~= "" and not recipeSkillByKey[stripped] then
+                                    recipeSkillByKey[stripped] = sk
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+GBS._tooltipMetaCache = GBS._tooltipMetaCache or {}
+local gbsScanTip = nil
+
+local function ReadCachedTooltipReqAndSkill(itemLink, numID)
+    local cacheKey = (type(itemLink) == "string" and itemLink ~= "" and itemLink) or (numID and numID > 0 and tostring(numID)) or nil
+    if not cacheKey then return 0, 0 end
+    local cached = GBS._tooltipMetaCache[cacheKey]
+    if cached ~= nil then
+        return cached.reqLevel or 0, cached.reqSkill or 0
+    end
+
+    local lines = {}
+    if type(itemLink) == "string" and itemLink ~= "" and type(C_TooltipInfo) == "table" and type(C_TooltipInfo.GetHyperlink) == "function" then
+        local okT, td = pcall(C_TooltipInfo.GetHyperlink, itemLink)
+        if okT and type(td) == "table" and type(td.lines) == "table" then
+            for _, ln in ipairs(td.lines) do
+                if type(ln) == "table" and type(ln.leftText) == "string" and not (C and C.IsSecret and C.IsSecret(ln.leftText)) then
+                    table.insert(lines, ln.leftText)
+                end
+            end
+        end
+    end
+
+    if #lines == 0 and type(itemLink) == "string" and itemLink ~= "" and _G.WorldFrame and type(CreateFrame) == "function" then
+        if not gbsScanTip then
+            local okTip, tipObj = pcall(CreateFrame, "GameTooltip", "WOWEngineGBankScanTooltip", nil, "GameTooltipTemplate")
+            if okTip and type(tipObj) == "table" and type(tipObj.SetOwner) == "function" and type(tipObj.SetHyperlink) == "function" then
+                pcall(tipObj.SetOwner, tipObj, _G.WorldFrame, "ANCHOR_NONE")
+                gbsScanTip = tipObj
+            end
+        end
+        if gbsScanTip and type(gbsScanTip.SetHyperlink) == "function" and type(gbsScanTip.NumLines) == "function" then
+            if type(gbsScanTip.ClearLines) == "function" then pcall(gbsScanTip.ClearLines, gbsScanTip) end
+            local okH = pcall(gbsScanTip.SetHyperlink, gbsScanTip, itemLink)
+            if okH then
+                local okN, nL = pcall(gbsScanTip.NumLines, gbsScanTip)
+                local count = (okN and tonumber(nL)) or 0
+                for i = 2, count do
+                    local fs = _G["WOWEngineGBankScanTooltipTextLeft" .. i]
+                    if type(fs) == "table" and type(fs.GetText) == "function" then
+                        local okTxt, txt = pcall(fs.GetText, fs)
+                        if okTxt and type(txt) == "string" and txt ~= "" and not (C and C.IsSecret and C.IsSecret(txt)) then
+                            table.insert(lines, txt)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local foundLevel, foundSkill = 0, 0
+    for _, raw in ipairs(lines) do
+        local clean = string.gsub(string.gsub(raw, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+        local lv = tonumber(string.match(clean, "[Rr]equires [Ll]evel (%d+)"))
+        if lv and lv > foundLevel then foundLevel = lv end
+        local sk = tonumber(string.match(clean, "[Rr]equires [%a%s]+ %((%d+)%)"))
+        if sk and sk > foundSkill then foundSkill = sk end
+    end
+
+    if #lines > 0 then
+        GBS._tooltipMetaCache[cacheKey] = { reqLevel = foundLevel, reqSkill = foundSkill }
+    end
+    return foundLevel, foundSkill
+end
+
+local function ResolveMaterialSkillByKeywords(lowName)
+    if type(lowName) ~= "string" or lowName == "" then return 0 end
+    -- Forever & Classic end-game 300 materials first
+    if string.find(lowName, "pyrite", 1, true)
+        or string.find(lowName, "legionite", 1, true)
+        or string.find(lowName, "elementium", 1, true)
+        or string.find(lowName, "black lotus", 1, true)
+        or string.find(lowName, "death lotus", 1, true)
+        or string.find(lowName, "bloodvine", 1, true)
+        or string.find(lowName, "mooncloth", 1, true)
+        or string.find(lowName, "nexus crystal", 1, true)
+        or string.find(lowName, "malleable essence", 1, true) then
+        return 300
+    end
+    if string.find(lowName, "marefoil", 1, true) then return 295 end
+    if string.find(lowName, "demonsage", 1, true) or string.find(lowName, "icecap", 1, true) then return 290 end
+    if string.find(lowName, "heavy runecloth", 1, true) then return 290 end
+    if string.find(lowName, "arcanite", 1, true) or string.find(lowName, "devilsaur", 1, true) then return 275 end
+    if string.find(lowName, "felcloth", 1, true) or string.find(lowName, "ironweb", 1, true) then return 260 end
+    if string.find(lowName, "enchanted thorium", 1, true) then return 252 end
+    if string.find(lowName, "thorium bar", 1, true) or string.find(lowName, "dense ", 1, true)
+        or string.find(lowName, "runecloth", 1, true) or string.find(lowName, "rugged ", 1, true)
+        or string.find(lowName, "illusion dust", 1, true) then
+        return 250
+    end
+    if string.find(lowName, "thorium", 1, true) then return 245 end
+    if string.find(lowName, "dark iron", 1, true) then return 232 end
+    if string.find(lowName, "truesilver", 1, true) then return 230 end
+    if string.find(lowName, "thick ", 1, true) or string.find(lowName, "dream dust", 1, true) then return 200 end
+    if string.find(lowName, "mithril", 1, true) or string.find(lowName, "solid ", 1, true)
+        or string.find(lowName, "mageweave", 1, true) then
+        return 175
+    end
+    if string.find(lowName, "steel bar", 1, true) then return 165 end
+    if string.find(lowName, "gold ore", 1, true) or string.find(lowName, "gold bar", 1, true) then return 155 end
+    if string.find(lowName, "vision dust", 1, true) then return 150 end
+    if string.find(lowName, "iron ore", 1, true) or string.find(lowName, "iron bar", 1, true)
+        or string.find(lowName, "heavy ", 1, true) or string.find(lowName, "silk", 1, true) then
+        return 125
+    end
+    if string.find(lowName, "medium ", 1, true) or string.find(lowName, "soul dust", 1, true) then return 100 end
+    if string.find(lowName, "silver ore", 1, true) or string.find(lowName, "silver bar", 1, true)
+        or string.find(lowName, "wool", 1, true) then
+        return 75
+    end
+    if string.find(lowName, "bronze bar", 1, true) then return 66 end
+    if string.find(lowName, "tin ore", 1, true) or string.find(lowName, "tin bar", 1, true)
+        or string.find(lowName, "coarse ", 1, true) then
+        return 65
+    end
+    if string.find(lowName, "copper ", 1, true) or string.find(lowName, "rough ", 1, true)
+        or string.find(lowName, "linen", 1, true) or string.find(lowName, "light leather", 1, true)
+        or string.find(lowName, "light hide", 1, true) or string.find(lowName, "ruined leather", 1, true)
+        or string.find(lowName, "strange dust", 1, true) or string.find(lowName, "peacebloom", 1, true)
+        or string.find(lowName, "silverleaf", 1, true) then
+        return 1
+    end
+    return 0
+end
+
+local function ResolveDomainAndSubGrouping(primaryCat, numID, lowName, classID, subClassID, itemSubType, itemEquipLoc, recProfOpt)
+    local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
+    local armorClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Armor) or 4
+    local containerClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Container) or 1
+    local quiverClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Quiver) or 11
+    local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+    local questClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
+    local consumableClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Consumable) or 0
+
+    -- Armor: canonical Armor Type string alphabetically ascending ("cloth" < "leather" < "mail" < "plate" < "shields" ...)
+    if classID == armorClassID then
+        local aType = nil
+        if itemEquipLoc == "INVTYPE_SHIELD" or subClassID == 6 then
+            aType = "shields"
+        else
+            aType = ARMOR_SUBCLASS_ALPHA[subClassID]
+        end
+        if not aType or aType == "" then
+            local rawSub = (type(itemSubType) == "string" and not (C and C.IsSecret and C.IsSecret(itemSubType))) and string.lower(itemSubType) or ""
+            aType = (rawSub ~= "") and rawSub or "miscellaneous"
+        end
+        return 1, 1, aType
+    end
+
+    -- Weapons: canonical Weapon Type string alphabetically ascending ("bows" < "crossbows" < "daggers" < ... < "wands")
+    if classID == weaponClassID then
+        local wType = WEAPON_SUBCLASS_ALPHA[subClassID]
+        if not wType or wType == "" then
+            local rawSub = (type(itemSubType) == "string" and not (C and C.IsSecret and C.IsSecret(itemSubType))) and string.lower(itemSubType) or ""
+            wType = (rawSub ~= "") and rawSub or "miscellaneous"
+        end
+        return 2, 1, wType
+    end
+
+    if classID == containerClassID or classID == quiverClassID or primaryCat == "Bags & Containers" then
+        local subOrd = (classID == quiverClassID or itemEquipLoc == "INVTYPE_QUIVER") and 2 or 1
+        return 3, subOrd, "container"
+    end
+
+    if primaryCat == "Recipes & Plans" or classID == recipeClassID then
+        local profAlpha = (type(recProfOpt) == "string" and recProfOpt ~= "") and string.lower(recProfOpt) or "zzz"
+        return 4, 1, profAlpha
+    end
+
+    -- Profession & Material Sub-Family Grouping (keeps Ores together, Bars together, Cloths together, Dusts together, etc.!)
+    if primaryCat == "Mining" then
+        if (numID and SMELTED_BAR_IDS[numID]) or string.find(lowName, " bar", 1, true) then
+            return 5, 2, "bar"
+        elseif string.find(lowName, " stone", 1, true) then
+            return 5, 3, "stone"
+        elseif (numID and MINED_GEM_IDS[numID]) or (classID == 7 and subClassID == 4) then
+            return 5, 4, "gem"
+        elseif string.find(lowName, " ore", 1, true) or string.find(lowName, "pyrite", 1, true) or (numID and RAW_ORE_STONE_IDS[numID]) then
+            return 5, 1, "ore"
+        end
+        return 5, 5, "mining_other"
+    elseif primaryCat == "Blacksmithing" then
+        if (numID and SMELTED_BAR_IDS[numID]) or string.find(lowName, " bar", 1, true) then
+            return 5, 1, "bar"
+        elseif string.find(lowName, "stone", 1, true) then
+            return 5, 2, "stone"
+        elseif string.find(lowName, "flux", 1, true) or lowName == "coal" then
+            return 5, 3, "flux"
+        end
+        return 5, 4, "bs_supply"
+    elseif primaryCat == "Engineering" then
+        if string.find(lowName, "blasting powder", 1, true) then
+            return 5, 1, "powder"
+        elseif string.find(lowName, "dynamite", 1, true) or string.find(lowName, "bomb", 1, true) or string.find(lowName, "grenade", 1, true) then
+            return 5, 3, "explosive"
+        end
+        return 5, 2, "part"
+    elseif primaryCat == "Herbalism" then
+        return 5, 1, "herb"
+    elseif primaryCat == "Alchemy" then
+        if string.find(lowName, "flask", 1, true) then return 5, 1, "flask"
+        elseif string.find(lowName, "elixir", 1, true) then return 5, 2, "elixir"
+        elseif string.find(lowName, "potion", 1, true) or string.find(lowName, "draught", 1, true) then return 5, 3, "potion"
+        elseif string.find(lowName, "oil", 1, true) or (numID and (numID == 6358 or numID == 6359 or numID == 13422)) then return 5, 4, "oil"
+        end
+        return 5, 5, "vial"
+    elseif primaryCat == "Skinning" or primaryCat == "Leatherworking" then
+        if string.find(lowName, " armor kit", 1, true) or string.find(lowName, "salt", 1, true) then
+            return 5, 4, "kit_salt"
+        elseif string.find(lowName, "scale", 1, true) then
+            return 5, 3, "scale"
+        elseif string.find(lowName, " hide", 1, true) then
+            return 5, 2, "hide"
+        end
+        return 5, 1, "leather"
+    elseif primaryCat == "Tailoring" then
+        if string.find(lowName, "bolt of ", 1, true) then
+            return 5, 2, "bolt"
+        elseif string.find(lowName, "cloth", 1, true) then
+            return 5, 1, "cloth_mat"
+        end
+        return 5, 3, "thread_silk"
+    elseif primaryCat == "Enchanting" then
+        if string.find(lowName, " dust", 1, true) then return 5, 1, "dust"
+        elseif string.find(lowName, " essence", 1, true) then return 5, 2, "essence"
+        elseif string.find(lowName, " shard", 1, true) or string.find(lowName, "crystal", 1, true) then return 5, 3, "shard"
+        end
+        return 5, 4, "ench_oil"
+    elseif primaryCat == "First Aid" then
+        if string.find(lowName, "bandage", 1, true) or string.find(lowName, "tourniquet", 1, true) then
+            return 5, 1, "bandage"
+        elseif string.find(lowName, "potion", 1, true) or string.find(lowName, "poultice", 1, true) then
+            return 5, 2, "healing_pot"
+        end
+        return 5, 3, "antivenom"
+    elseif primaryCat == "Cooking" then
+        if (numID and RAW_FISH_IDS[numID]) or string.sub(lowName, 1, 4) == "raw " or string.find(lowName, " meat", 1, true) or string.find(lowName, " egg", 1, true) then
+            return 5, 1, "raw_food"
+        elseif string.find(lowName, "spices", 1, true) then
+            return 5, 2, "spice"
+        end
+        return 5, 3, "cooked_food"
+    elseif primaryCat == "Fishing" then
+        if numID and FISHING_LURE_IDS[numID] then return 5, 2, "lure" end
+        return 5, 3, "fish"
+    elseif primaryCat == "Gems & Stones" then
+        return 5, 1, "gem"
+    end
+
+    if classID == consumableClassID then return 6, subClassID or 0, "consumable" end
+    if classID == 6 then return 7, subClassID or 0, "projectile" end
+    if classID == questClassID or primaryCat == "Quest / Rep Turn-Ins" then return 8, 1, "quest" end
+    return 9, subClassID or 0, "misc"
+end
+
 function GBS:ClassifyItem(itemLink, itemID)
     EnsureCampCatalogIndex()
+    EnsureRecipeSkillIndex()
     local numID = tonumber(itemID) or (itemLink and C and C.ExtractItemID and C.ExtractItemID(itemLink)) or nil
-    local itemName, _, quality, itemLevel, _, itemType, itemSubType, rawMaxStack, itemEquipLoc, _, _, classID, subClassID = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+    local itemName, _, quality, itemLevel, itemMinLevel, itemType, itemSubType, rawMaxStack, itemEquipLoc, _, _, classID, subClassID = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
     if C and type(C.GetItemInfo) == "function" then
-        itemName, _, quality, itemLevel, _, itemType, itemSubType, rawMaxStack, itemEquipLoc, _, _, classID, subClassID = C.GetItemInfo(itemLink or numID)
+        itemName, _, quality, itemLevel, itemMinLevel, itemType, itemSubType, rawMaxStack, itemEquipLoc, _, _, classID, subClassID = C.GetItemInfo(itemLink or numID)
     end
     local verifiedMaxStack = GBS:ResolveVerifiedMaxStack(itemLink, numID, rawMaxStack)
     if classID == nil or subClassID == nil or not itemEquipLoc or itemEquipLoc == "" then
@@ -950,25 +1643,72 @@ function GBS:ClassifyItem(itemLink, itemID)
     subClassID = tonumber(subClassID) or 0
     quality = tonumber(quality) or 1
     itemLevel = tonumber(itemLevel) or 1
+    local reqLevel = tonumber(itemMinLevel) or 0
 
     local cfg = GBS:GetGuildConfig()
     local barsToBS = (type(cfg) == "table" and cfg.barsToBlacksmithing == true)
+    local questClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
+    local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
+    local armorClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Armor) or 4
+    local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
 
-    local function result(candidates)
-        local primaryCat = candidates[1] or "General / Overflow"
+    -- Trash / "To Be Sold" evaluation (Grey quality==0 non-quest OR user-marked, strictly respecting SpecialtyGearGuard!)
+    local isProtectedGear = GBS:IsItemProtectedFromTrash(itemLink, numID)
+    local isMarkedSell = (numID and numID > 0 and GBS:IsItemMarkedToSell(numID)) and (not isProtectedGear)
+    local isGreyTrash = (quality == 0) and (classID ~= questClassID) and (not isProtectedGear)
+    local isTrashOrSell = (isGreyTrash or isMarkedSell) and true or false
+
+    local function result(candidates, recProfOpt)
+        local semanticCat = candidates[1] or "General / Overflow"
+        local skillRank = 0
+        if numID and MAT_SKILL_BY_ID[numID] then
+            skillRank = MAT_SKILL_BY_ID[numID]
+        elseif semanticCat == "Recipes & Plans" or classID == recipeClassID then
+            local stripped = string.gsub(low, "^[a-z]+:%s*", "")
+            skillRank = (numID and recipeSkillByID[numID])
+                or (stripped ~= "" and recipeSkillByKey[stripped])
+                or 0
+        else
+            skillRank = ResolveMaterialSkillByKeywords(low)
+        end
+
+        if (classID == weaponClassID or classID == armorClassID or classID == recipeClassID or semanticCat == "Recipes & Plans")
+            and (reqLevel <= 1 or skillRank == 0) and type(itemLink) == "string" and itemLink ~= "" then
+            local tipLv, tipSk = ReadCachedTooltipReqAndSkill(itemLink, numID)
+            if reqLevel <= 1 and tipLv > 0 then reqLevel = tipLv end
+            if skillRank == 0 and tipSk > 0 then skillRank = tipSk end
+        end
+
+        local domainOrder, subGroupOrder, subTypeAlpha = ResolveDomainAndSubGrouping(
+            semanticCat, numID, low, classID, subClassID, itemSubType, itemEquipLoc, recProfOpt
+        )
+
+        local finalCandidates = candidates
+        if isTrashOrSell then
+            finalCandidates = { "Trash / To Sell", "General / Overflow" }
+        end
+
         return {
             itemID = numID or 0,
             name = itemName,
             lowName = low,
             quality = quality,
+            reqLevel = reqLevel,
+            skillRank = skillRank,
             itemLevel = itemLevel,
             realMaxStack = verifiedMaxStack, -- strictly nil if uncached or <= 1 (NEVER guessed 20!)
             maxStack = verifiedMaxStack or 1,
             itemEquipLoc = itemEquipLoc or "",
+            itemSubType = itemSubType or "",
             classID = classID,
             subClassID = subClassID,
-            candidates = candidates,
-            catRank = CAT_RANK_BY_ID[primaryCat] or 99,
+            domainOrder = domainOrder,
+            subGroupOrder = subGroupOrder,
+            subTypeAlpha = subTypeAlpha,
+            isTrashOrSell = isTrashOrSell,
+            isMarkedToSell = isMarkedSell,
+            candidates = finalCandidates,
+            catRank = CAT_RANK_BY_ID[semanticCat] or 99,
         }
     end
 
@@ -982,14 +1722,13 @@ function GBS:ClassifyItem(itemLink, itemID)
     end
 
     -- 2. Recipes, Plans, Patterns, Schematics, Formulas, Manuals & Camp Blueprints
-    local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
     if classID == recipeClassID or itemType == "Recipe" or itemType == "Recipes"
         or (numID and campBlueprintProfByID[numID]) or IsRecipeNamePrefix(low) then
         local recProf = ResolveRecipeTargetProfession(numID, low, classID, subClassID)
         if recProf then
-            return result({ "Recipes & Plans", recProf, "General / Overflow" })
+            return result({ "Recipes & Plans", recProf, "General / Overflow" }, recProf)
         end
-        return result({ "Recipes & Plans", "General / Overflow" })
+        return result({ "Recipes & Plans", "General / Overflow" }, nil)
     end
 
     -- 3. Forever Crafted Camp Feature Deployable Kits
@@ -1004,8 +1743,6 @@ function GBS:ClassifyItem(itemLink, itemID)
     end
 
     -- 5. Weapons & Armor (BoE Gear — before "Leather Belt" / "Jade Sword" / "Linen Boots" name keywords!)
-    local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
-    local armorClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Armor) or 4
     if classID == weaponClassID or classID == armorClassID or itemType == "Weapon" or itemType == "Armor" then
         return result({ "BoE Gear & Weapons", "General / Overflow" })
     end
@@ -1185,7 +1922,6 @@ function GBS:ClassifyItem(itemLink, itemID)
     end
 
     -- 21. Quest & Reputation Turn-Ins
-    local questClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
     if (numID and QUEST_REP_TURNIN_IDS[numID]) or QUEST_REP_EXACT_NAMES[low]
         or classID == questClassID
         or string.find(low, "hakkari bijou", 1, true)
@@ -1677,28 +2413,68 @@ local function RefreshVirtualTabFlags(vItem, curTab)
     vItem.inOverflow = inO
 end
 
+local function CompareSharedItemOrder(a, b, tObj, hasDesig)
+    if hasDesig then
+        local aMatch = ItemMatchesTabDesignatedCats(a, tObj) and 0 or 1
+        local bMatch = ItemMatchesTabDesignatedCats(b, tObj) and 0 or 1
+        if aMatch ~= bMatch then return aMatch < bMatch end
+    end
+    local am, bm = a.meta, b.meta
+    -- 1. Like-Item Domain & Sub-Family Grouping
+    if am.catRank ~= bm.catRank then return am.catRank < bm.catRank end
+    if (am.domainOrder or 9) ~= (bm.domainOrder or 9) then
+        return (am.domainOrder or 9) < (bm.domainOrder or 9)
+    end
+    if (am.subGroupOrder or 9) ~= (bm.subGroupOrder or 9) then
+        return (am.subGroupOrder or 9) < (bm.subGroupOrder or 9)
+    end
+    -- 2. Armor Type / Weapon Type / Recipe Profession Alphabetically Ascending
+    --    ("cloth" < "leather" < "mail" < "plate" < "shields", etc.)
+    if (am.subTypeAlpha or "") ~= (bm.subTypeAlpha or "") then
+        return (am.subTypeAlpha or "") < (bm.subTypeAlpha or "")
+    end
+    -- 3. Skill & Level ASCENDING (STRICTLY HIGHER PRIORITY THAN ALPHABETICAL ITEM NAME!)
+    if (am.skillRank or 0) ~= (bm.skillRank or 0) then
+        return (am.skillRank or 0) < (bm.skillRank or 0)
+    end
+    if (am.reqLevel or 0) ~= (bm.reqLevel or 0) then
+        return (am.reqLevel or 0) < (bm.reqLevel or 0)
+    end
+    if (am.itemLevel or 1) ~= (bm.itemLevel or 1) then
+        return (am.itemLevel or 1) < (bm.itemLevel or 1)
+    end
+    -- 4. Like-Item Name & Variant Grouping (Alphabetical ASCENDING)
+    if am.lowName ~= bm.lowName then return am.lowName < bm.lowName end
+    if am.quality ~= bm.quality then return am.quality < bm.quality end
+    if (a.itemID or 0) ~= (b.itemID or 0) then return (a.itemID or 0) < (b.itemID or 0) end
+    if (a.exactLinkKey or "") ~= (b.exactLinkKey or "") then
+        return (a.exactLinkKey or "") < (b.exactLinkKey or "")
+    end
+    -- 5. Identical-Item Stack Consolidation Order (20, 20, 7 side-by-side)
+    if a.count ~= b.count then return a.count > b.count end
+    if a.tab ~= b.tab then return a.tab < b.tab end
+    return nil
+end
+
 local function MakeComparatorForTab(tObj)
     local hasDesig = (tObj and tObj.hasDesignatedCats == true)
     return function(a, b)
-        if hasDesig then
-            local aMatch = ItemMatchesTabDesignatedCats(a, tObj) and 0 or 1
-            local bMatch = ItemMatchesTabDesignatedCats(b, tObj) and 0 or 1
-            if aMatch ~= bMatch then return aMatch < bMatch end
-        end
-        local am, bm = a.meta, b.meta
-        if am.catRank ~= bm.catRank then return am.catRank < bm.catRank end
-        if am.classID ~= bm.classID then return am.classID < bm.classID end
-        if am.subClassID ~= bm.subClassID then return am.subClassID < bm.subClassID end
-        if am.quality ~= bm.quality then return am.quality > bm.quality end
-        if am.itemLevel ~= bm.itemLevel then return am.itemLevel > bm.itemLevel end
-        if am.lowName ~= bm.lowName then return am.lowName < bm.lowName end
-        if (a.itemID or 0) ~= (b.itemID or 0) then return (a.itemID or 0) < (b.itemID or 0) end
-        if (a.exactLinkKey or "") ~= (b.exactLinkKey or "") then
-            return (a.exactLinkKey or "") < (b.exactLinkKey or "")
-        end
-        if a.count ~= b.count then return a.count > b.count end
-        if a.tab ~= b.tab then return a.tab < b.tab end
-        return a.slot < b.slot
+        local cmp = CompareSharedItemOrder(a, b, tObj, hasDesig)
+        if cmp ~= nil then return cmp end
+        local ar = GBS.VISUAL_RANK_BY_SLOT[a.slot] or a.slot
+        local br = GBS.VISUAL_RANK_BY_SLOT[b.slot] or b.slot
+        return ar < br
+    end
+end
+
+local function MakeTrashComparatorForTab(tObj)
+    local hasDesig = (tObj and tObj.hasDesignatedCats == true)
+    return function(a, b)
+        local cmp = CompareSharedItemOrder(a, b, tObj, hasDesig)
+        if cmp ~= nil then return cmp end
+        local ar = GBS.VISUAL_REVERSE_RANK_BY_SLOT[a.slot] or (SLOTS_PER_TAB - a.slot + 1)
+        local br = GBS.VISUAL_REVERSE_RANK_BY_SLOT[b.slot] or (SLOTS_PER_TAB - b.slot + 1)
+        return ar < br
     end
 end
 
@@ -1807,12 +2583,19 @@ function GBS:BuildOptimalSortPlan(snap, allowCrossTab, failedPairsOpt)
         return 2
     end
 
+    local function SlotVisualTieRank(it)
+        if it and it.meta and it.meta.isTrashOrSell then
+            return GBS.VISUAL_REVERSE_RANK_BY_SLOT[it.slot] or (SLOTS_PER_TAB - it.slot + 1)
+        end
+        return GBS.VISUAL_RANK_BY_SLOT[it.slot] or it.slot
+    end
+
     local function CompareAsReceiver(a, b)
         local ar, br = ReceiverRank(a), ReceiverRank(b)
         if ar ~= br then return ar < br end
         if a.count ~= b.count then return a.count > b.count end -- largest count first
         if a.tab ~= b.tab then return a.tab < b.tab end
-        return a.slot < b.slot -- earliest slot tie-break
+        return SlotVisualTieRank(a) < SlotVisualTieRank(b) -- earliest visual target slot acts as receiver
     end
 
     local function CompareAsDonor(a, b)
@@ -1820,7 +2603,7 @@ function GBS:BuildOptimalSortPlan(snap, allowCrossTab, failedPairsOpt)
         if ar ~= br then return ar > br end -- outside target tab first!
         if a.count ~= b.count then return a.count < b.count end -- smallest count first!
         if a.tab ~= b.tab then return a.tab > b.tab end
-        return a.slot > b.slot -- tail slots empty first!
+        return SlotVisualTieRank(a) > SlotVisualTieRank(b) -- farthest visual slot empties first!
     end
 
     for _, gKey in ipairs(mergeKeysSorted) do
@@ -2115,7 +2898,11 @@ function GBS:BuildOptimalSortPlan(snap, allowCrossTab, failedPairsOpt)
         end
     end
 
-    -- Build flattened post-merge virtual board vBoard[pos] and desired board dBoard[pos]
+    -- FU-123: Row-Major Zero-Space Dual-End Compaction
+    --   * normalList (keep items): packed contiguously into VISUAL_FORWARD_SLOTS (Top-Left -> Bottom-Right, 0 spaces!)
+    --   * trashList (grey trash & user-marked "To Sell"): packed contiguously into VISUAL_REVERSE_SLOTS
+    --     (Bottom-Right slot 98 -> 91 -> 84 -> ... going backwards toward Top-Left, 0 spaces!)
+    --   * All remaining unpinned slots sit strictly in the empty middle!
     local vBoard = {}
     local dBoard = {}
     local unpinnedPositions = {}
@@ -2124,18 +2911,48 @@ function GBS:BuildOptimalSortPlan(snap, allowCrossTab, failedPairsOpt)
         if movableTabSet[tab] then
             local vt = vTabs[tab]
             local pinned = pinnedSlotsByTab[tab]
-            local desiredList = tabItemsAssigned[tab] or {}
-            table.sort(desiredList, MakeComparatorForTab(vt))
+            local assignedAll = tabItemsAssigned[tab] or {}
 
-            local dCursor = 1
-            for slot = 1, SLOTS_PER_TAB do
-                local pos = EncodeBoardPos(tab, slot)
-                if not pinned[slot] then
-                    table.insert(unpinnedPositions, pos)
-                    vBoard[pos] = vt.slots[slot]
-                    dBoard[pos] = desiredList[dCursor] -- nil once dCursor > #desiredList
-                    dCursor = dCursor + 1
+            local normalList = {}
+            local trashList = {}
+            for _, it in ipairs(assignedAll) do
+                if it.meta and it.meta.isTrashOrSell then
+                    table.insert(trashList, it)
+                else
+                    table.insert(normalList, it)
                 end
+            end
+            table.sort(normalList, MakeComparatorForTab(vt))
+            table.sort(trashList, MakeTrashComparatorForTab(vt))
+
+            local unpinnedFwdSlots = {}
+            for fwdIdx = 1, SLOTS_PER_TAB do
+                local slot = GBS.VISUAL_FORWARD_SLOTS[fwdIdx]
+                if not pinned[slot] then
+                    table.insert(unpinnedFwdSlots, slot)
+                end
+            end
+
+            local uCount = #unpinnedFwdSlots
+            local desiredBySlot = {}
+            for i = 1, #normalList do
+                local fwdSlot = unpinnedFwdSlots[i]
+                if fwdSlot then
+                    desiredBySlot[fwdSlot] = normalList[i]
+                end
+            end
+            for j = 1, #trashList do
+                local revSlot = unpinnedFwdSlots[uCount - j + 1]
+                if revSlot and desiredBySlot[revSlot] == nil then
+                    desiredBySlot[revSlot] = trashList[j]
+                end
+            end
+
+            for _, slot in ipairs(unpinnedFwdSlots) do
+                local pos = EncodeBoardPos(tab, slot)
+                table.insert(unpinnedPositions, pos)
+                vBoard[pos] = vt.slots[slot]
+                dBoard[pos] = desiredBySlot[slot]
             end
         end
     end
@@ -2731,6 +3548,31 @@ function GBS:ScheduleNextTick(delaySec, token)
     end
 end
 
+function GBS:TryFinishOrPolishSort(token)
+    if not GBS.isSorting or GBS._tickerToken ~= token then return end
+    local onlyTab = (GBS.sortMode == "tab") and GBS.sortSingleTab or nil
+    local allowCrossTab = (GBS.sortMode == "all")
+    local checkSnap = GBS:CaptureBankSnapshot(onlyTab)
+    local checkPlan = GBS:BuildOptimalSortPlan(checkSnap, allowCrossTab, GBS.failedPairs)
+    local remSteps = (checkPlan and checkPlan.steps and #checkPlan.steps) or 0
+    local prevPlanned = tonumber(GBS._lastPlannedCount) or 9999
+
+    if remSteps > 0 and (GBS._polishPassCount or 0) < MAX_POLISH_PASSES and remSteps < prevPlanned then
+        GBS._polishPassCount = (GBS._polishPassCount or 0) + 1
+        GBS._lastPlannedCount = remSteps
+        GBS.currentPlan = checkPlan
+        GBS.planQueue = checkPlan.steps
+        GBS.planIndex = 1
+        GBS.taintedPositions = {}
+        GBS.execSubState = "ready"
+        GBS.lockWaitTicks = 0
+        GBS:ScheduleNextTick(0.02, token)
+        return
+    end
+
+    GBS:FinishSortCleanly()
+end
+
 function GBS:BeginPlannedExecution(token)
     if not GBS.isSorting or GBS._tickerToken ~= token then return end
     local onlyTab = (GBS.sortMode == "tab") and GBS.sortSingleTab or nil
@@ -2740,6 +3582,7 @@ function GBS:BeginPlannedExecution(token)
 
     GBS.currentPlan = plan
     GBS.planQueue = (plan and plan.steps) or {}
+    GBS._lastPlannedCount = #GBS.planQueue
     GBS.planIndex = 1
     GBS.taintedPositions = {}
     GBS.sortPhase = "execute"
@@ -2794,7 +3637,51 @@ function GBS:TriggerCircuitBreakerOnStep(mv, curSrcID, curSrcCnt, curDstID, curD
     GBS.execSubState = "ready"
 
     if GBS.planIndex > #GBS.planQueue then
-        GBS:FinishSortCleanly()
+        GBS:TryFinishOrPolishSort(token)
+    else
+        GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+    end
+end
+
+local function DidMergeStepDrift(mv, curSrcCnt, curDstCnt)
+    if not mv or mv.kind ~= "MERGE" then return false end
+    local expSrc = tonumber(mv.expectSrcCount)
+    local expDst = tonumber(mv.expectDstCount)
+    if expSrc == nil or expDst == nil then return false end
+    return (tonumber(curSrcCnt) ~= expSrc) or (tonumber(curDstCnt) ~= expDst)
+end
+
+local function HandleCompletedStepAdvance(mv, curSrcCnt, curDstCnt, totalSteps, token)
+    GBS.actualMoves = (GBS.actualMoves or 0) + 1
+    GBS.stepCount = GBS.actualMoves
+
+    -- FU-123 Safeguard: If a server swapped (18, 15) -> (15, 18) or merged partial stacks with different counts
+    -- than simulated, do NOT falsely blacklist! Immediately replan from the live snapshot so vBoard never desyncs!
+    if DidMergeStepDrift(mv, curSrcCnt, curDstCnt) then
+        GBS._pairDriftCounts = GBS._pairDriftCounts or {}
+        local pKey = MakePairKey(mv.srcTab, mv.srcSlot, mv.dstTab, mv.dstSlot)
+        GBS._pairDriftCounts[pKey] = (GBS._pairDriftCounts[pKey] or 0) + 1
+        if GBS._pairDriftCounts[pKey] < 2 and (GBS._totalDriftReplans or 0) < MAX_DRIFT_REPLANS then
+            GBS._totalDriftReplans = (GBS._totalDriftReplans or 0) + 1
+            RestoreOriginTabIfOpen()
+            GBS:BeginPlannedExecution(token)
+            return
+        end
+        -- Pair drifted twice without converging -> blacklist that pair and replan once cleanly
+        GBS.failedPairs[MakePairKey(mv.srcTab, mv.srcSlot, mv.dstTab, mv.dstSlot)] = true
+        GBS.failedPairs[MakePairKey(mv.dstTab, mv.dstSlot, mv.srcTab, mv.srcSlot)] = true
+        if (GBS._totalDriftReplans or 0) < MAX_DRIFT_REPLANS then
+            GBS._totalDriftReplans = (GBS._totalDriftReplans or 0) + 1
+            RestoreOriginTabIfOpen()
+            GBS:BeginPlannedExecution(token)
+            return
+        end
+    end
+
+    GBS.planIndex = GBS.planIndex + 1
+    GBS.execSubState = "ready"
+    if GBS.planIndex > totalSteps then
+        GBS:TryFinishOrPolishSort(token)
     else
         GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
     end
@@ -2813,13 +3700,13 @@ function GBS:RunSortTick(token)
 
     local totalSteps = #(GBS.planQueue or {})
     if GBS.planIndex > totalSteps then
-        GBS:FinishSortCleanly()
+        GBS:TryFinishOrPolishSort(token)
         return
     end
 
     local mv = GBS.planQueue[GBS.planIndex]
     if not mv then
-        GBS:FinishSortCleanly()
+        GBS:TryFinishOrPolishSort(token)
         return
     end
 
@@ -2835,7 +3722,7 @@ function GBS:RunSortTick(token)
         GBS.planIndex = GBS.planIndex + 1
         GBS.execSubState = "ready"
         if GBS.planIndex > totalSteps then
-            GBS:FinishSortCleanly()
+            GBS:TryFinishOrPolishSort(token)
         else
             GBS:ScheduleNextTick(0.02, token)
         end
@@ -2908,15 +3795,7 @@ function GBS:RunSortTick(token)
         end
 
         if DidSlotsChangeFromPre(GBS._activeStepPre, curSrcID, curSrcCnt, curDstID, curDstCnt) then
-            GBS.actualMoves = (GBS.actualMoves or 0) + 1
-            GBS.stepCount = GBS.actualMoves
-            GBS.planIndex = GBS.planIndex + 1
-            GBS.execSubState = "ready"
-            if GBS.planIndex > totalSteps then
-                GBS:FinishSortCleanly()
-            else
-                GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
-            end
+            HandleCompletedStepAdvance(mv, curSrcCnt, curDstCnt, totalSteps, token)
             return
         end
 
@@ -2992,15 +3871,7 @@ function GBS:RunSortTick(token)
 
         if DidSlotsChangeFromPre(GBS._activeStepPre, curSrcID, curSrcCnt, curDstID, curDstCnt) then
             RestoreOriginTabIfOpen()
-            GBS.actualMoves = (GBS.actualMoves or 0) + 1
-            GBS.stepCount = GBS.actualMoves
-            GBS.planIndex = GBS.planIndex + 1
-            GBS.execSubState = "ready"
-            if GBS.planIndex > totalSteps then
-                GBS:FinishSortCleanly()
-            else
-                GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
-            end
+            HandleCompletedStepAdvance(mv, curSrcCnt, curDstCnt, totalSteps, token)
             return
         end
 
@@ -3070,6 +3941,10 @@ function GBS:StartSort(modeOpt, tabOpt)
     GBS.actualMoves = 0
     GBS.skippedMoves = 0
     GBS.replanCount = 0
+    GBS._totalDriftReplans = 0
+    GBS._pairDriftCounts = {}
+    GBS._polishPassCount = 0
+    GBS._lastPlannedCount = 0
     GBS.failedPairs = {}
     GBS.taintedPositions = {}
     GBS.planQueue = {}
@@ -3134,11 +4009,13 @@ function GBS:EnsureDockBar()
         GameTooltip:Show()
     end)
     rulesBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    rulesBtn._themeRole = "secondary"
     bar.rulesBtn = rulesBtn
 
     local sortTabBtn = CreateFrame("Button", "WOWEngineGBankSortTabBtn", bar, "UIPanelButtonTemplate")
     sortTabBtn:SetSize(88, 22)
     sortTabBtn:SetPoint("LEFT", rulesBtn, "RIGHT", 6, 0)
+    sortTabBtn._themeRole = "primary"
     FitSingleLineBtn(sortTabBtn, "Sort Tab")
     sortTabBtn:SetScript("OnClick", function()
         GBS:StartSort("tab")
@@ -3148,7 +4025,7 @@ function GBS:EnsureDockBar()
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:ClearLines()
         GameTooltip:AddLine("|cffffd100Sort Current Guild Bank Tab|r")
-        GameTooltip:AddLine("Consolidates partial stacks and neatly orders all 98 slots inside the active tab only.", 0.9, 0.95, 1.0, true)
+        GameTooltip:AddLine("Consolidates partial stacks, packs Top-Left -> Bottom-Right ascending by skill & level (0 spaces), and packs Trash/'To Sell' at Bottom-Right backwards.", 0.9, 0.95, 1.0, true)
         GameTooltip:Show()
     end)
     sortTabBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -3157,6 +4034,7 @@ function GBS:EnsureDockBar()
     local sortAllBtn = CreateFrame("Button", "WOWEngineGBankSortAllBtn", bar, "UIPanelButtonTemplate")
     sortAllBtn:SetSize(112, 22)
     sortAllBtn:SetPoint("LEFT", sortTabBtn, "RIGHT", 6, 0)
+    sortAllBtn._themeRole = "primary"
     FitSingleLineBtn(sortAllBtn, "Sort All Tabs")
     sortAllBtn:SetScript("OnClick", function()
         GBS:StartSort("all")
@@ -3166,7 +4044,7 @@ function GBS:EnsureDockBar()
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:ClearLines()
         GameTooltip:AddLine("|cffffd100Auto-Sort All Guild Bank Tabs|r")
-        GameTooltip:AddLine("Merges partial stacks across tabs, routes items into their designated Profession tabs (smart Mining vs Blacksmithing & Herbalism vs Alchemy splits), and sorts each tab cleanly.", 0.9, 0.95, 1.0, true)
+        GameTooltip:AddLine("Merges partial stacks across tabs, routes items into their designated Profession tabs, sorts Top-Left -> Bottom-Right ascending by skill & level (0 spaces), and packs Trash/'To Sell' at Bottom-Right backwards.", 0.9, 0.95, 1.0, true)
         GameTooltip:Show()
     end)
     sortAllBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -3175,6 +4053,7 @@ function GBS:EnsureDockBar()
     local stopOrPreviewBtn = CreateFrame("Button", "WOWEngineGBankPreviewStopBtn", bar, "UIPanelButtonTemplate")
     stopOrPreviewBtn:SetSize(84, 22)
     stopOrPreviewBtn:SetPoint("LEFT", sortAllBtn, "RIGHT", 6, 0)
+    stopOrPreviewBtn._themeRole = "secondary"
     FitSingleLineBtn(stopOrPreviewBtn, "Preview")
     stopOrPreviewBtn:SetScript("OnClick", function()
         if GBS.isSorting then
@@ -3185,6 +4064,12 @@ function GBS:EnsureDockBar()
     end)
     bar.stopOrPreviewBtn = stopOrPreviewBtn
 
+    if NS and NS.Theme and type(NS.Theme.StyleButton) == "function" then
+        NS.Theme:StyleButton(rulesBtn, "secondary", false, bar)
+        NS.Theme:StyleButton(sortTabBtn, "primary", false, bar)
+        NS.Theme:StyleButton(sortAllBtn, "primary", false, bar)
+        NS.Theme:StyleButton(stopOrPreviewBtn, "secondary", false, bar)
+    end
     if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
         NS.Theme:RegisterFrame(bar, { kind = "hud" })
     end
@@ -3261,6 +4146,7 @@ function GBS:CreateConfigWindow()
     local autoBtn = CreateFrame("Button", "WOWEngineGBankAutoDetectBtn", f, "UIPanelButtonTemplate")
     autoBtn:SetSize(166, 24)
     autoBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -48)
+    autoBtn._themeRole = "secondary"
     FitSingleLineBtn(autoBtn, "Auto-Detect Tab Names")
     autoBtn:SetScript("OnClick", function()
         GBS:AutoDetectTabRules(true)
@@ -3270,6 +4156,7 @@ function GBS:CreateConfigWindow()
     local barsToggleBtn = CreateFrame("Button", "WOWEngineGBankBarsModeBtn", f, "UIPanelButtonTemplate")
     barsToggleBtn:SetSize(162, 24)
     barsToggleBtn:SetPoint("LEFT", autoBtn, "RIGHT", 6, 0)
+    barsToggleBtn._themeRole = "secondary"
     barsToggleBtn:SetScript("OnClick", function()
         local cfg = GBS:GetGuildConfig()
         cfg.barsToBlacksmithing = not cfg.barsToBlacksmithing
@@ -3289,6 +4176,7 @@ function GBS:CreateConfigWindow()
     local previewBtn = CreateFrame("Button", "WOWEngineGBankCfgPreviewBtn", f, "UIPanelButtonTemplate")
     previewBtn:SetSize(118, 24)
     previewBtn:SetPoint("LEFT", barsToggleBtn, "RIGHT", 6, 0)
+    previewBtn._themeRole = "secondary"
     FitSingleLineBtn(previewBtn, "Preview Moves")
     previewBtn:SetScript("OnClick", function()
         GBS:RunPreviewAsync("all")
@@ -3298,6 +4186,7 @@ function GBS:CreateConfigWindow()
     local runAllBtn = CreateFrame("Button", "WOWEngineGBankCfgSortAllBtn", f, "UIPanelButtonTemplate")
     runAllBtn:SetSize(128, 24)
     runAllBtn:SetPoint("LEFT", previewBtn, "RIGHT", 6, 0)
+    runAllBtn._themeRole = "primary"
     FitSingleLineBtn(runAllBtn, "Sort All Tabs")
     runAllBtn:SetScript("OnClick", function()
         GBS:StartSort("all")
@@ -3339,6 +4228,7 @@ function GBS:CreateConfigWindow()
         if tSub.SetMaxLines then tSub:SetMaxLines(1) end
         rb.tSub = tSub
 
+        rb._themeRole = "card"
         rb:SetScript("OnClick", function()
             GBS.selectedConfigTab = t
             GBS:RefreshConfigUI()
@@ -3373,6 +4263,7 @@ function GBS:CreateConfigWindow()
     local lockTabBtn = CreateFrame("Button", "WOWEngineGBankLockTabBtn", rightPanel, "UIPanelButtonTemplate")
     lockTabBtn:SetSize(174, 22)
     lockTabBtn:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 12, -48)
+    lockTabBtn._themeRole = "chip"
     lockTabBtn:SetScript("OnClick", function()
         local cfg = GBS:GetGuildConfig()
         local t = GBS.selectedConfigTab or 1
@@ -3384,6 +4275,7 @@ function GBS:CreateConfigWindow()
     local clearTabBtn = CreateFrame("Button", "WOWEngineGBankClearTabBtn", rightPanel, "UIPanelButtonTemplate")
     clearTabBtn:SetSize(172, 22)
     clearTabBtn:SetPoint("LEFT", lockTabBtn, "RIGHT", 6, 0)
+    clearTabBtn._themeRole = "secondary"
     FitSingleLineBtn(clearTabBtn, "Clear Tab Tags")
     clearTabBtn:SetScript("OnClick", function()
         local cfg = GBS:GetGuildConfig()
@@ -3394,7 +4286,7 @@ function GBS:CreateConfigWindow()
     end)
     f.clearTabBtn = clearTabBtn
 
-    -- 19 Category Pills in a clean 3-column grid (3 x 114 + 2 x 5 = 352px inside 376px panel; 12px margins!)
+    -- 20 Category Pills in a clean 3-column grid (3 x 114 + 2 x 5 = 352px inside 376px panel; 12px margins!)
     f.catToggleBtns = {}
     for idx, def in ipairs(GBS.CATEGORY_DEFS) do
         local r = math.floor((idx - 1) / 3)
@@ -3403,6 +4295,7 @@ function GBS:CreateConfigWindow()
         cb:SetSize(114, 24)
         cb:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 12 + c * 119, -80 - r * 30)
         cb.catDef = def
+        cb._themeRole = "chip"
         cb:SetScript("OnClick", function()
             local cfg = GBS:GetGuildConfig()
             local t = GBS.selectedConfigTab or 1
@@ -3424,6 +4317,72 @@ function GBS:CreateConfigWindow()
         f.catToggleBtns[idx] = cb
     end
 
+    -- FU-123 / FU-124: Questie Section Divider + [Mark 'To Sell'] Cursor/Drop Controls (y = -296..-368 inside rightPanel)
+    if NS and NS.Theme and type(NS.Theme.CreateSectionDivider) == "function" then
+        local sellDiv = NS.Theme:CreateSectionDivider(rightPanel, "Trash & 'To Sell' Rule", f)
+        if sellDiv then
+            sellDiv:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 12, -296)
+            sellDiv:SetPoint("TOPRIGHT", rightPanel, "TOPRIGHT", -12, -296)
+            f.sellDivider = sellDiv
+        end
+    end
+
+    local markSellBtn = CreateFrame("Button", "WOWEngineGBankMarkSellBtn", rightPanel, "UIPanelButtonTemplate")
+    markSellBtn:SetSize(228, 24)
+    markSellBtn:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 12, -318)
+    markSellBtn._themeRole = "secondary"
+    FitSingleLineBtn(markSellBtn, "Mark 'To Sell' (Drop Bag Item)")
+    local function onMarkSellInteract()
+        if not GBS:TryToggleCursorItemToSell() then
+            if NS and type(NS.Print) == "function" then
+                NS:Print("Pick up an item from your bags and click/drop it on |cffffd100[Mark 'To Sell']|r, or run |cffffd100/he marksell [ItemLink]|r to toggle Bottom-Right 'To Sell' packing.")
+            end
+        end
+    end
+    markSellBtn:SetScript("OnClick", onMarkSellInteract)
+    if type(markSellBtn.SetScript) == "function" then
+        pcall(markSellBtn.SetScript, markSellBtn, "OnReceiveDrag", onMarkSellInteract)
+    end
+    markSellBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine("|cffffd100Trash & 'To Be Sold' Packing|r")
+        GameTooltip:AddLine("Grey vendor trash automatically packs at |cffff8888Bottom-Right (Slot 98 -> Top-Left)|r with zero spaces.", 0.92, 0.95, 1.0, true)
+        GameTooltip:AddLine("Drop a bag item here or use |cffffd100/he marksell [ItemLink]|r to toggle 'To Sell' on any non-grey item (Specialty Gear Guard items stay protected).", 0.85, 0.92, 0.85, true)
+        GameTooltip:Show()
+    end)
+    markSellBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.markSellBtn = markSellBtn
+
+    local clearSellBtn = CreateFrame("Button", "WOWEngineGBankClearSellBtn", rightPanel, "UIPanelButtonTemplate")
+    clearSellBtn:SetSize(118, 24)
+    clearSellBtn:SetPoint("LEFT", markSellBtn, "RIGHT", 6, 0)
+    clearSellBtn._themeRole = "secondary"
+    FitSingleLineBtn(clearSellBtn, "Clear List (0)")
+    clearSellBtn:SetScript("OnClick", function()
+        GBS:ClearAllMarkedToSell(true)
+    end)
+    clearSellBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine("|cffffd100Clear Custom 'To Sell' List|r")
+        GameTooltip:AddLine("Clears all manually marked 'To Be Sold' item IDs (grey vendor trash still packs Bottom-Right automatically).", 0.9, 0.95, 1.0, true)
+        GameTooltip:Show()
+    end)
+    clearSellBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.clearSellBtn = clearSellBtn
+
+    local sellHintFS = rightPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    sellHintFS:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 12, -349)
+    sellHintFS:SetPoint("RIGHT", rightPanel, "RIGHT", -12, 0)
+    sellHintFS:SetJustifyH("LEFT")
+    if sellHintFS.SetWordWrap then sellHintFS:SetWordWrap(false) end
+    if sellHintFS.SetMaxLines then sellHintFS:SetMaxLines(1) end
+    sellHintFS:SetText("Normal items fill Top-Left -> Bottom-Right; Trash/'To Sell' fills Bottom-Right -> Top-Left.")
+    f.sellHintFS = sellHintFS
+
     -- Footer Status Line (y = -470)
     local footerFS = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     footerFS:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -470)
@@ -3431,18 +4390,69 @@ function GBS:CreateConfigWindow()
     footerFS:SetJustifyH("LEFT")
     if footerFS.SetWordWrap then footerFS:SetWordWrap(false) end
     if footerFS.SetMaxLines then footerFS:SetMaxLines(1) end
-    footerFS:SetText("|cffbbbbbbTip: Separate Mining, Blacksmithing, Herbalism & Alchemy tabs automatically split raw mats from crafted goods!|r")
+    footerFS:SetText("|cffbbbbbbSorts Top-Left -> Bottom-Right ascending by Skill & Level (0 spaces); Trash/'To Sell' packs Bottom-Right backwards!|r")
     f.footerFS = footerFS
 
-    if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-        NS.Theme:RegisterFrame(f, {
-            kind = "window",
-            headerBg = headerBg,
-            headerHeight = 36,
-            closeBtn = closeBtn,
-            titleFS = titleFS,
-            subPanels = { leftPanel, rightPanel },
-        })
+    if NS and NS.Theme then
+        if type(NS.Theme.StyleButton) == "function" then
+            NS.Theme:StyleButton(autoBtn, "secondary", false, f)
+            NS.Theme:StyleButton(barsToggleBtn, "secondary", false, f)
+            NS.Theme:StyleButton(previewBtn, "secondary", false, f)
+            NS.Theme:StyleButton(runAllBtn, "primary", false, f)
+            NS.Theme:StyleButton(lockTabBtn, "chip", false, f)
+            NS.Theme:StyleButton(clearTabBtn, "secondary", false, f)
+            NS.Theme:StyleButton(markSellBtn, "secondary", false, f)
+            NS.Theme:StyleButton(clearSellBtn, "secondary", false, f)
+            for t = 1, MAX_GBANK_TABS do
+                NS.Theme:StyleButton(f.tabRowBtns[t], "card", t == GBS.selectedConfigTab, f)
+            end
+            for _, cb in ipairs(f.catToggleBtns) do
+                NS.Theme:StyleButton(cb, "chip", false, f)
+            end
+        end
+        if type(NS.Theme.AttachSideTabs) == "function" then
+            NS.Theme:AttachSideTabs(f, {
+                {
+                    id = "rules",
+                    label = "Tab Routing & Trash Rules",
+                    desc = "Configure per-tab profession assignments, Smelted Bars routing & custom 'To Be Sold' list.",
+                    icon = "Interface\\Icons\\INV_Box_02",
+                    onClick = function()
+                        GBS:RefreshConfigUI()
+                    end,
+                },
+                {
+                    id = "preview",
+                    label = "Preview Minimum-Move Plan",
+                    desc = "Deep-scan Guild Bank tabs and preview exact stack merges & minimum-move count.",
+                    icon = "Interface\\Icons\\INV_Misc_Spyglass_03",
+                    transient = true,
+                    onClick = function()
+                        GBS:RunPreviewAsync("all")
+                    end,
+                },
+                {
+                    id = "sortall",
+                    label = "Sort All Guild Bank Tabs",
+                    desc = "Execute row-major Top-Left -> Bottom-Right ascending sort & Bottom-Right Trash compaction.",
+                    icon = "Interface\\Icons\\INV_Misc_Coin_01",
+                    transient = true,
+                    onClick = function()
+                        GBS:StartSort("all")
+                    end,
+                },
+            }, { defaultId = "rules", topOffset = 42, namePrefix = "WOWEngineGBankSideTab" })
+        end
+        if type(NS.Theme.RegisterFrame) == "function" then
+            NS.Theme:RegisterFrame(f, {
+                kind = "window",
+                headerBg = headerBg,
+                headerHeight = 36,
+                closeBtn = closeBtn,
+                titleFS = titleFS,
+                subPanels = { leftPanel, rightPanel },
+            })
+        end
     end
 
     f:SetScript("OnShow", function()
@@ -3489,6 +4499,10 @@ function GBS:RefreshConfigUI()
         rb.tTitle:SetText(string.format("%sT%d: %s|r%s", selPrefix, t, tostring(tabName), permTag))
         rb.tSub:SetText(GBS:FormatTabRuleSummary(tCfg))
         rb:SetAlpha(purchased and 1.0 or 0.55)
+        rb._themeActive = (t == GBS.selectedConfigTab)
+        if NS and NS.Theme and type(NS.Theme.StyleButton) == "function" then
+            NS.Theme:StyleButton(rb, "card", t == GBS.selectedConfigTab, f)
+        end
     end
 
     local selTab = GBS.selectedConfigTab
@@ -3501,6 +4515,10 @@ function GBS:RefreshConfigUI()
     else
         FitSingleLineBtn(f.lockTabBtn, "[ ] Lock / Ignore Tab")
     end
+    f.lockTabBtn._themeActive = (selCfg.locked == true)
+    if NS and NS.Theme and type(NS.Theme.StyleButton) == "function" then
+        NS.Theme:StyleButton(f.lockTabBtn, "chip", selCfg.locked == true, f)
+    end
 
     for _, cb in ipairs(f.catToggleBtns) do
         local def = cb.catDef
@@ -3510,7 +4528,19 @@ function GBS:RefreshConfigUI()
         else
             FitSingleLineBtn(cb, def.short)
         end
+        cb._themeActive = on
         cb:SetAlpha(selCfg.locked and 0.45 or 1.0)
+        if NS and NS.Theme and type(NS.Theme.StyleButton) == "function" then
+            NS.Theme:StyleButton(cb, "chip", on, f)
+        end
+    end
+
+    if f.clearSellBtn then
+        local sellCnt = GBS:GetMarkedToSellCount()
+        FitSingleLineBtn(f.clearSellBtn, string.format("Clear List (%d)", sellCnt))
+    end
+    if type(f.RefreshSideTabs) == "function" then
+        f:RefreshSideTabs("rules")
     end
 end
 
@@ -3575,7 +4605,8 @@ function GBS:TryHookGuildBankFrame()
 end
 
 function GBS:HandleSlash(rawArgs)
-    local arg = string.lower((C and C.Trim and C.Trim(rawArgs or "")) or tostring(rawArgs or ""))
+    local trimmed = (C and C.Trim and C.Trim(rawArgs or "")) or string.gsub(tostring(rawArgs or ""), "^%s*(.-)%s*$", "%1")
+    local arg = string.lower(trimmed)
     if arg == "sort" or arg == "sortall" or arg == "all" then
         GBS:StartSort("all")
     elseif arg == "tab" or arg == "sorttab" then
@@ -3586,6 +4617,9 @@ function GBS:HandleSlash(rawArgs)
         GBS:AutoDetectTabRules(true)
     elseif arg == "preview" or arg == "dryrun" then
         GBS:RunPreviewAsync("all")
+    elseif arg == "sell" or arg == "marksell" or string.sub(arg, 1, 5) == "sell " or string.sub(arg, 1, 9) == "marksell " then
+        local rest = string.match(trimmed, "^%S+%s*(.-)$") or ""
+        GBS:HandleMarkSellSlash(rest)
     else
         GBS:ToggleConfigWindow()
     end

@@ -36,7 +36,7 @@ then
 end
 
 local FN = {}
-FN.VERSION = "1.0.0"
+FN.VERSION = "1.0.1"
 FN.ADDON_NAME = addonName or "ForeverNemesis"
 FN.IS_WOWENGINE_HOST = isWOWEngineHost
 FN.PREFIX = "FNEM"

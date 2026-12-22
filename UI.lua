@@ -58,7 +58,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagsources|r) - Open Bag Upgrade Priority Matrix or Verified Bag Sources Pop-Up")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r / |cffffd100gbank|r - Sort bank, bag, or multi-tab Guild Bank containers")
-    NS:Print("|cffffd100/he gbank|r [sort|tab|preview|auto|stop] (also |cffffd100/he guildbank|r) - Multi-Tab Guild Bank Profession Auto-Sorter")
+    NS:Print("|cffffd100/he gbank|r [sort|tab|preview|auto|stop|sell] (also |cffffd100/he marksell|r <link|id|clear>) - Multi-Tab Guild Bank Sorter & 'To Sell' Rule")
     NS:Print("|cffffd100/he icons|r [query|on|off] - Search & Sort Icon Picker (attaches to Macro, Bank Tab, Guild Bank Tab & Gear Set pickers)")
     NS:Print("|cffffd100/he specialty|r [on|off|speed|relock] (also |cffffd100/he guard|r) - Specialty Profession & Speed Gear Tagger & Sell/DE Guard")
     NS:Print("|cffffd100/hordebank|r (or |cffffd100/he ledger|r) - Open standalone Account Wealth Ledger pop-up window")
@@ -750,6 +750,12 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "gbank" or cmd == "guildbank" or cmd == "gbsort" then
             if NS.GuildBankSorter and type(NS.GuildBankSorter.HandleSlash) == "function" then
                 NS.GuildBankSorter:HandleSlash(rest)
+            else
+                NS:Print("|cffff5555Guild Bank Sorter module unavailable.|r")
+            end
+        elseif cmd == "marksell" or cmd == "sellmark" or cmd == "tosell" then
+            if NS.GuildBankSorter and type(NS.GuildBankSorter.HandleMarkSellSlash) == "function" then
+                NS.GuildBankSorter:HandleMarkSellSlash(rest)
             else
                 NS:Print("|cffff5555Guild Bank Sorter module unavailable.|r")
             end
@@ -2601,6 +2607,7 @@ function NS:OpenMatricesHub(categoryOpt)
             tb:SetSize(ts.width, 22)
             tb:SetPoint("TOPLEFT", f, "TOPLEFT", tabX, -54)
             tb._catId = ts.id
+            tb._themeRole = "tab"
             tb:SetScript("OnClick", function()
                 NS:EnsureDB()
                 WOWEngineDB.matricesHubCategory = ts.id
@@ -2614,6 +2621,7 @@ function NS:OpenMatricesHub(categoryOpt)
         local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         closeFoot:SetSize(80, 24)
         closeFoot:SetPoint("BOTTOMRIGHT", -14, 12)
+        closeFoot._themeRole = "secondary"
         FitHubBtnText(closeFoot, "Close")
         closeFoot:SetScript("OnClick", function() f:Hide() end)
 
@@ -2628,6 +2636,7 @@ function NS:OpenMatricesHub(categoryOpt)
         local hubGuideBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         hubGuideBtn:SetSize(76, 24)
         hubGuideBtn:SetPoint("RIGHT", hubThemeBtn or closeFoot, "LEFT", -6, 0)
+        hubGuideBtn._themeRole = "secondary"
         FitHubBtnText(hubGuideBtn, "|cfff5a623? Guide|r")
         hubGuideBtn:SetScript("OnClick", function()
             if NS.ShowGuide then NS:ShowGuide(1) end
@@ -2666,6 +2675,7 @@ function NS:OpenMatricesHub(categoryOpt)
             local diveBtn = CreateFrame("Button", nil, col, "UIPanelButtonTemplate")
             diveBtn:SetSize(colW - 12, 24)
             diveBtn:SetPoint("TOPLEFT", col, "TOPLEFT", 6, -6)
+            diveBtn._themeRole = "primary"
             col.diveBtn = diveBtn
             col.itemBtns = {}
             f.overviewCols[cIdx] = col
@@ -2676,6 +2686,7 @@ function NS:OpenMatricesHub(categoryOpt)
         local backBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         backBtn:SetSize(118, 20)
         backBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -82)
+        backBtn._themeRole = "secondary"
         FitHubBtnText(backBtn, "< All Categories")
         backBtn:SetScript("OnClick", function()
             NS:EnsureDB()
@@ -2737,6 +2748,13 @@ function NS:OpenMatricesHub(categoryOpt)
                 else
                     FitHubBtnText(tb, label)
                 end
+                tb._themeActive = (cid == activeCat)
+                if NS and NS.Theme and type(NS.Theme.StyleButton) == "function" then
+                    NS.Theme:StyleButton(tb, "tab", cid == activeCat, self)
+                end
+            end
+            if type(self.RefreshSideTabs) == "function" then
+                self:RefreshSideTabs(activeCat)
             end
 
             for i = 1, #self.cardPool do
@@ -2775,11 +2793,15 @@ function NS:OpenMatricesHub(categoryOpt)
                         if not ib then
                             ib = CreateFrame("Button", nil, col, "UIPanelButtonTemplate")
                             ib:SetSize(colW - 12, 24)
+                            ib._themeRole = "card"
                             col.itemBtns[idx] = ib
                         end
                         ib:ClearAllPoints()
                         ib:SetPoint("TOPLEFT", col, "TOPLEFT", 6, -36 - (idx - 1) * 28)
                         FitHubBtnText(ib, tostring(item.shortTitle or item.title))
+                        if NS and NS.Theme and type(NS.Theme.StyleButton) == "function" then
+                            NS.Theme:StyleButton(ib, "card", false, self)
+                        end
                         ib:SetScript("OnClick", function()
                             LaunchMatrixCardInSharedSpot(item, f)
                         end)
@@ -2836,6 +2858,7 @@ function NS:OpenMatricesHub(categoryOpt)
                         local openBtn = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
                         openBtn:SetSize(114, 24)
                         openBtn:SetPoint("RIGHT", card, "RIGHT", -10, 0)
+                        openBtn._themeRole = "primary"
                         card.openBtn = openBtn
 
                         local cTitle = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -2865,6 +2888,9 @@ function NS:OpenMatricesHub(categoryOpt)
                     card.cTitle:SetText("|cffffd100" .. tostring(item.title) .. "|r" .. slashHint)
                     card.cDesc:SetText("|cffbbbbbb" .. tostring(item.desc or "") .. "|r")
                     FitHubBtnText(card.openBtn, tostring(item.btn or "Open"))
+                    if NS and NS.Theme and type(NS.Theme.StyleButton) == "function" then
+                        NS.Theme:StyleButton(card.openBtn, "primary", false, self)
+                    end
                     card.openBtn:SetScript("OnClick", function()
                         LaunchMatrixCardInSharedSpot(item, f)
                     end)
@@ -2890,16 +2916,63 @@ function NS:OpenMatricesHub(categoryOpt)
             end
         end)
 
-        if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
-            NS.Theme:RegisterFrame(f, {
-                kind = "window",
-                headerBg = headerBg,
-                headerHeight = 44,
-                closeBtn = closeBtn,
-                titleFS = title,
-                bodyFS = sub,
-                subPanels = f.hubSubPanels,
-            })
+        if NS and NS.Theme then
+            if type(NS.Theme.StyleButton) == "function" then
+                NS.Theme:StyleButton(closeFoot, "secondary", false, f)
+                NS.Theme:StyleButton(hubGuideBtn, "secondary", false, f)
+                NS.Theme:StyleButton(backBtn, "secondary", false, f)
+                for _, col in ipairs(f.overviewCols) do
+                    NS.Theme:StyleButton(col.diveBtn, "primary", false, f)
+                end
+            end
+            if type(NS.Theme.AttachSideTabs) == "function" then
+                NS.Theme:AttachSideTabs(f, {
+                    {
+                        id = "all",
+                        label = "All Categories Overview",
+                        desc = "3-column dashboard across Professions, Economy & Progression matrices.",
+                        icon = "Interface\\Icons\\INV_Misc_Book_09",
+                        onClick = function() f:SetCategory("all") end,
+                    },
+                    {
+                        id = "professions",
+                        label = "Professions & Recipes",
+                        desc = "Master Completionism, Vendors, Trainers, Quests, Drops, Books & Camp Blueprints.",
+                        icon = "Interface\\Icons\\Trade_BlackSmithing",
+                        onClick = function() f:SetCategory("professions") end,
+                    },
+                    {
+                        id = "economy",
+                        label = "Economy, Gold & Bags",
+                        desc = "BoE Recipe Resale, Reagents Profit, Bag Upgrade Priority & Account Wealth.",
+                        icon = "Interface\\Icons\\INV_Misc_Coin_02",
+                        onClick = function() f:SetCategory("economy") end,
+                    },
+                    {
+                        id = "progression",
+                        label = "Progression, BiS & Graphs",
+                        desc = "Wave Planner, Gantt Timeline, Stat Caps & Performance Graphs.",
+                        icon = "Interface\\Icons\\INV_Helmet_03",
+                        onClick = function() f:SetCategory("progression") end,
+                    },
+                }, { defaultId = "all", topOffset = 46, namePrefix = "WOWEngineMatricesHubSideTab" })
+            end
+            if type(NS.Theme.RegisterFrame) == "function" then
+                NS.Theme:RegisterFrame(f, {
+                    kind = "window",
+                    headerBg = headerBg,
+                    headerHeight = 44,
+                    closeBtn = closeBtn,
+                    titleFS = title,
+                    bodyFS = sub,
+                    subPanels = f.hubSubPanels,
+                    onThemeChanged = function(frame)
+                        if frame:IsShown() and type(frame.RefreshCards) == "function" then
+                            pcall(frame.RefreshCards, frame)
+                        end
+                    end,
+                })
+            end
         end
 
         f._fullyBuilt = true
