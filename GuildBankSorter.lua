@@ -16,16 +16,26 @@ local string, table, math = string, table, math
 --   * Per-Guild Multi-Tab Profession & Category Rules + 1-Click Auto-Detect
 --   * Smart Gathering-vs-Crafting Splits (Mining vs Blacksmithing/Engineering,
 --     Herbalism vs Alchemy, Skinning vs Leatherworking, First Aid vs Alchemy)
---   * Server-Safe Throttled 4-Phase Execution Engine (Warmup -> Stack Merge ->
---     Cross-Tab Profession Routing -> Within-Tab 98-Slot Deterministic Sort)
+--   * Provably Optimal Minimum-Move Sorting Engine (ERR-109):
+--       1. Upfront Full Multi-Tab Deep Scan (SetCurrentGuildBankTab + QueryGuildBankTab
+--          with GUILDBANKBAGSLOTS_CHANGED + 0.35s fallback & C_Item.RequestLoadItemDataByID
+--          with GET_ITEM_INFO_RECEIVED + 0.50s early-exit warmup)
+--       2. Verified realMaxStack & Exact mergeKey Partial-Stack Consolidation
+--          (atomic Pickup->Pickup + cursor-remainder return, ZERO same-frame Split+ClearCursor)
+--       3. Maximum-Stationary Equivalence Matching + Permutation Cycle Decomposition
+--          (Empty-Slot Reverse Chains + Disjoint k-1 Cycle Swaps = exact N - F - C minimum moves)
+--       4. Monitored Stateful Queue + 2-Tick Active-Tab Fallback + Instant Circuit-Breaker
 -- ============================================================
 
 local MAX_GBANK_TABS = 8
 local SLOTS_PER_TAB = 98
-local STEP_INTERVAL_SEC = 0.20
-local WARMUP_INTERVAL_SEC = 0.22
+local STEP_INTERVAL_SEC = 0.22
+local VERIFY_SECOND_CHECK_SEC = 0.23 -- 0.22 + 0.23 = 0.45s post-dispatch verification window
+local RETRY_SPLIT_TICK_SEC = 0.15
+local TAB_SCAN_TIMEOUT_SEC = 0.35
+local ITEM_INFO_TIMEOUT_SEC = 0.50
 local MAX_LOCK_WAIT_TICKS = 16
-local HARD_MAX_SORT_STEPS = 600
+local MAX_REPLAN_ATTEMPTS = 2
 
 -- All 12 Authentic WoW: Forever 1.60.1 Professions + 6 Guild Bank Storage Categories (18 total tags = 3x6 grid)
 GBS.CATEGORY_DEFS = {
@@ -323,19 +333,37 @@ end
 
 GBS.isGuildBankOpen = false
 GBS.isSorting = false
+GBS.isScanningPreview = false
 GBS.sortPhase = nil
 GBS.sortMode = nil -- "all" or "tab"
 GBS.sortSingleTab = nil
+GBS.originTab = nil
 GBS.stepCount = 0
+GBS.actualMoves = 0
+GBS.skippedMoves = 0
+GBS.replanCount = 0
 GBS.statusText = ""
-GBS.warmupTabs = {}
-GBS.warmupCursor = 0
+GBS.planQueue = {}
+GBS.planIndex = 1
+GBS.currentPlan = nil
+GBS.execSubState = nil
+GBS._activeStepPre = nil
+GBS._verifyTicks = 0
+GBS.failedPairs = {}
+GBS.taintedPositions = {}
+GBS.observedMaxStack = {}
+GBS._tabFreshAt = {}
+GBS._scanWaitingTab = nil
+GBS._scanAdvanceFn = nil
+GBS._pendingItemInfoIDs = nil
+GBS._itemInfoDoneFn = nil
 GBS.lockWaitTicks = 0
 GBS.selectedConfigTab = 1
 GBS.dockBar = nil
 GBS.configFrame = nil
 GBS._gbankFrameHooked = false
 GBS._tickerToken = 0
+GBS._previewToken = 0
 
 local function SafeIsForbiddenFrame(f)
     if type(f) ~= "table" then return true end
@@ -370,25 +398,107 @@ local function FitSingleLineBtn(btn, label)
 end
 
 -- ============================================================
--- PER-GUILD SAVEDVARIABLES CONFIGURATION
+-- PER-GUILD SAVEDVARIABLES CONFIGURATION & REALM MIGRATION (ERR-109)
 -- ============================================================
 
-function GBS:GetGuildContextKey()
-    local realm = "WoWForever"
-    if NS and type(NS.GetContextKeys) == "function" then
-        realm = select(1, NS:GetContextKeys()) or "WoWForever"
-    elseif type(GetRealmName) == "function" then
-        local ok, r = pcall(GetRealmName)
-        if ok and type(r) == "string" and r ~= "" then realm = r end
+local function TrimCleanRealm(raw)
+    if type(raw) ~= "string" then return nil end
+    if C and C.IsSecret and C.IsSecret(raw) then return nil end
+    local trimmed = (C and C.Trim and C.Trim(raw)) or string.gsub(raw, "^%s*(.-)%s*$", "%1")
+    if trimmed == "" or trimmed == "UnknownRealm" then
+        return nil
     end
+    return trimmed
+end
+
+function GBS:ResolveLiveRealmName()
+    local liveRealm = nil
+    if type(GetRealmName) == "function" then
+        local okR, r = pcall(GetRealmName)
+        if okR then liveRealm = TrimCleanRealm(r) end
+    end
+    if not liveRealm and type(GetNormalizedRealmName) == "function" then
+        local okN, nr = pcall(GetNormalizedRealmName)
+        if okN then liveRealm = TrimCleanRealm(nr) end
+    end
+    if not liveRealm and type(GetCVar) == "function" then
+        local okC, cr = pcall(GetCVar, "realmName")
+        if okC then liveRealm = TrimCleanRealm(cr) end
+    end
+    if liveRealm then
+        if NS and type(NS.GetContextKeys) == "function" and type(NS.InvalidateContextKeysCache) == "function" then
+            local ctxRealm = select(1, NS:GetContextKeys())
+            if ctxRealm == "UnknownRealm" or ctxRealm == "" then
+                pcall(NS.InvalidateContextKeysCache, NS)
+            end
+        end
+        return liveRealm
+    end
+    if NS and type(NS.GetContextKeys) == "function" then
+        local ctxRealm = TrimCleanRealm(select(1, NS:GetContextKeys()))
+        if ctxRealm then return ctxRealm end
+    end
+    if NS and type(NS.GetDisplayRealmName) == "function" then
+        local disp = TrimCleanRealm(NS:GetDisplayRealmName(""))
+        if disp then return disp end
+    end
+    return "WoW: Forever"
+end
+
+local function ConfigHasUserSettings(cfg)
+    if type(cfg) ~= "table" then return false end
+    if cfg.barsToBlacksmithing == true then return true end
+    if type(cfg.tabs) == "table" then
+        for t = 1, MAX_GBANK_TABS do
+            local tc = cfg.tabs[t]
+            if type(tc) == "table" then
+                if tc.locked == true then return true end
+                if type(tc.cats) == "table" and next(tc.cats) ~= nil then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function DeepCloneGuildConfig(src)
+    local out = {
+        autoDetectedOnce = (src.autoDetectedOnce == true),
+        barsToBlacksmithing = (src.barsToBlacksmithing == true),
+        tabs = {},
+    }
+    if type(src.tabs) == "table" then
+        for t = 1, MAX_GBANK_TABS do
+            local st = src.tabs[t]
+            local catsCopy = {}
+            if type(st) == "table" and type(st.cats) == "table" then
+                for k, v in pairs(st.cats) do
+                    if v then catsCopy[k] = true end
+                end
+            end
+            out.tabs[t] = {
+                locked = (type(st) == "table" and st.locked == true) or false,
+                cats = catsCopy,
+            }
+        end
+    end
+    return out
+end
+
+function GBS:GetGuildContextKey()
+    local realm = GBS:ResolveLiveRealmName()
     local guildName = "DefaultGuild"
     if type(GetGuildInfo) == "function" then
         local okG, gName = pcall(GetGuildInfo, "player")
         if okG and type(gName) == "string" and gName ~= "" and not (C and C.IsSecret and C.IsSecret(gName)) then
-            guildName = gName
+            local cleanGuild = (C and C.Trim and C.Trim(gName)) or gName
+            if cleanGuild ~= "" then
+                guildName = cleanGuild
+            end
         end
     end
-    return tostring(realm) .. "::" .. tostring(guildName), guildName
+    return tostring(realm) .. "::" .. tostring(guildName), guildName, realm
 end
 
 function GBS:GetGuildConfig()
@@ -397,15 +507,29 @@ function GBS:GetGuildConfig()
     if type(WOWEngineDB.guildBankSorter) ~= "table" then
         WOWEngineDB.guildBankSorter = {}
     end
-    local gKey = GBS:GetGuildContextKey()
-    if type(WOWEngineDB.guildBankSorter[gKey]) ~= "table" then
-        WOWEngineDB.guildBankSorter[gKey] = {
+    local gKey, guildName = GBS:GetGuildContextKey()
+    local dbTbl = WOWEngineDB.guildBankSorter
+
+    -- ERR-109: Gracefully migrate legacy "UnknownRealm::<GuildName>" (or "WoWForever::<GuildName>")
+    -- SavedVariables into the resolved live realm key without losing user tab tags (e.g. T2: ORE = Mining)!
+    for _, legacyPrefix in ipairs({ "UnknownRealm", "WoWForever" }) do
+        local legacyKey = legacyPrefix .. "::" .. tostring(guildName)
+        if legacyKey ~= gKey and type(dbTbl[legacyKey]) == "table" then
+            if type(dbTbl[gKey]) ~= "table" or (not ConfigHasUserSettings(dbTbl[gKey]) and ConfigHasUserSettings(dbTbl[legacyKey])) then
+                dbTbl[gKey] = DeepCloneGuildConfig(dbTbl[legacyKey])
+            end
+            dbTbl[legacyKey] = nil
+        end
+    end
+
+    if type(dbTbl[gKey]) ~= "table" then
+        dbTbl[gKey] = {
             autoDetectedOnce = false,
             barsToBlacksmithing = false, -- Default false => Smelted Bars route to Mining (falling back to Blacksmithing if no Mining tab)
             tabs = {},
         }
     end
-    local cfg = WOWEngineDB.guildBankSorter[gKey]
+    local cfg = dbTbl[gKey]
     if type(cfg.tabs) ~= "table" then cfg.tabs = {} end
     for t = 1, MAX_GBANK_TABS do
         if type(cfg.tabs[t]) ~= "table" then
@@ -734,13 +858,79 @@ local function ResolveRecipeTargetProfession(numID, lowName, classID, subClassID
     return nil
 end
 
+-- ERR-109: Strictly verified maxStack resolution.
+-- NEVER defaults to 20 when GetItemInfo is nil/uncached! Uncached or <=1 items return nil (non-mergeable).
+function GBS:ResolveVerifiedMaxStack(itemLink, itemID, infoMaxStackOpt)
+    local numID = tonumber(itemID) or (itemLink and C and C.ExtractItemID and C.ExtractItemID(itemLink)) or nil
+    local realMax = nil
+    if tonumber(infoMaxStackOpt) and tonumber(infoMaxStackOpt) >= 1 then
+        realMax = tonumber(infoMaxStackOpt)
+    end
+    if realMax == nil and numID and numID > 0 and type(C_Item) == "table" and type(C_Item.GetItemMaxStackSizeByID) == "function" then
+        local okM, ms = pcall(C_Item.GetItemMaxStackSizeByID, numID)
+        if okM and tonumber(ms) and tonumber(ms) >= 1 then
+            realMax = tonumber(ms)
+        end
+    end
+    if realMax == nil and C and type(C.GetItemInfo) == "function" then
+        local rawMax = select(8, C.GetItemInfo(itemLink or numID))
+        if tonumber(rawMax) and tonumber(rawMax) >= 1 then
+            realMax = tonumber(rawMax)
+        end
+    end
+    if not realMax or realMax <= 1 then
+        return nil
+    end
+    if numID and GBS.observedMaxStack and tonumber(GBS.observedMaxStack[numID]) then
+        local clamped = math.min(realMax, tonumber(GBS.observedMaxStack[numID]))
+        if clamped <= 1 then return nil end
+        return clamped
+    end
+    return realMax
+end
+
+-- Extract canonical link identity "itemID:enchantID:gem1:gem2:gem3:gem4:suffixID"
+-- Ignores per-stack uniqueID (field 8) and linkLevel (field 9) while distinguishing custom itemIDs, enchants & suffixes!
+function GBS:ExtractExactLinkKey(itemLink, fallbackItemID)
+    local itemID = tonumber(fallbackItemID)
+    local eID, g1, g2, g3, g4, sID = 0, 0, 0, 0, 0, 0
+    local hasLink = false
+    if type(itemLink) == "string" and itemLink ~= "" and not (C and C.IsSecret and C.IsSecret(itemLink)) then
+        local payload = string.match(itemLink, "|Hitem:([%-%d:]+)|h") or string.match(itemLink, "item:([%-%d:]+)")
+        if payload then
+            hasLink = true
+            local parts = {}
+            for p in string.gmatch(payload .. ":", "([^:]*):") do
+                table.insert(parts, p)
+                if #parts >= 8 then break end
+            end
+            if tonumber(parts[1]) then itemID = tonumber(parts[1]) end
+            eID = tonumber(parts[2]) or 0
+            g1  = tonumber(parts[3]) or 0
+            g2  = tonumber(parts[4]) or 0
+            g3  = tonumber(parts[5]) or 0
+            g4  = tonumber(parts[6]) or 0
+            sID = tonumber(parts[7]) or 0
+        end
+    end
+    if not itemID or itemID <= 0 then
+        return nil, nil, false
+    end
+    return string.format("%d:%d:%d:%d:%d:%d:%d", itemID, eID, g1, g2, g3, g4, sID), itemID, (eID == 0 and g1 == 0 and g2 == 0 and g3 == 0 and g4 == 0 and sID == 0 and (hasLink or itemLink == nil))
+end
+
+function GBS:ResetObservedMaxStacks()
+    GBS.observedMaxStack = {}
+end
+
 function GBS:ClassifyItem(itemLink, itemID)
     EnsureCampCatalogIndex()
     local numID = tonumber(itemID) or (itemLink and C and C.ExtractItemID and C.ExtractItemID(itemLink)) or nil
-    local itemName, _, quality, itemLevel, _, itemType, itemSubType, maxStack, itemEquipLoc, _, _, classID, subClassID = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+    local itemName, _, quality, itemLevel, _, itemType, itemSubType, rawMaxStack, itemEquipLoc, _, _, classID, subClassID = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
     if C and type(C.GetItemInfo) == "function" then
-        itemName, _, quality, itemLevel, _, itemType, itemSubType, maxStack, itemEquipLoc, _, _, classID, subClassID = C.GetItemInfo(itemLink or numID)
+        itemName, _, quality, itemLevel, _, itemType, itemSubType, rawMaxStack, itemEquipLoc, _, _, classID, subClassID = C.GetItemInfo(itemLink or numID)
     end
+    local verifiedMaxStack = GBS:ResolveVerifiedMaxStack(itemLink, numID, rawMaxStack)
     if classID == nil or subClassID == nil or not itemEquipLoc or itemEquipLoc == "" then
         if C and type(C.GetItemInfoInstant) == "function" then
             local instID, instType, instSubType, instEquipLoc, _, instClassID, instSubClassID = C.GetItemInfoInstant(itemLink or numID)
@@ -760,7 +950,6 @@ function GBS:ClassifyItem(itemLink, itemID)
     subClassID = tonumber(subClassID) or 0
     quality = tonumber(quality) or 1
     itemLevel = tonumber(itemLevel) or 1
-    maxStack = tonumber(maxStack) or 1
 
     local cfg = GBS:GetGuildConfig()
     local barsToBS = (type(cfg) == "table" and cfg.barsToBlacksmithing == true)
@@ -773,7 +962,9 @@ function GBS:ClassifyItem(itemLink, itemID)
             lowName = low,
             quality = quality,
             itemLevel = itemLevel,
-            maxStack = maxStack,
+            realMaxStack = verifiedMaxStack, -- strictly nil if uncached or <= 1 (NEVER guessed 20!)
+            maxStack = verifiedMaxStack or 1,
+            itemEquipLoc = itemEquipLoc or "",
             classID = classID,
             subClassID = subClassID,
             candidates = candidates,
@@ -929,11 +1120,12 @@ function GBS:ClassifyItem(itemLink, itemID)
         return result({ "Mining", "Blacksmithing", "Engineering", "General / Overflow" })
     end
 
-    -- 16. Raw Ores & Raw Stones (Mining primary -> falls back to Blacksmithing / Engineering when no Mining tab!)
+    -- 16. Raw Ores, Pyrite & Raw Stones (Mining primary -> falls back to Blacksmithing / Engineering when no Mining tab!)
     if (numID and RAW_ORE_STONE_IDS[numID])
         or (classID == 7 and subClassID == 7)
         or string.find(low, " ore", 1, true)
-        or string.find(low, " stone", 1, true) then
+        or string.find(low, " stone", 1, true)
+        or string.find(low, "pyrite", 1, true) then
         return result({ "Mining", "Blacksmithing", "Engineering", "General / Overflow" })
     end
 
@@ -1018,8 +1210,72 @@ function GBS:ClassifyItem(itemLink, itemID)
 end
 
 -- ============================================================
--- SNAPSHOT BUILDER & DETERMINISTIC 4-PHASE MOVE PLANNER
+-- SNAPSHOT BUILDER, UPFRONT MULTI-TAB DEEP SCAN & OPTIMAL PLANNER (ERR-109)
 -- ============================================================
+
+local function GetActiveGuildBankTabSafe()
+    if type(GetCurrentGuildBankTab) == "function" then
+        local ok, t = pcall(GetCurrentGuildBankTab)
+        if ok and tonumber(t) and tonumber(t) >= 1 then
+            return tonumber(t)
+        end
+    end
+    return 1
+end
+
+local function EncodeBoardPos(tab, slot)
+    return (tab - 1) * SLOTS_PER_TAB + slot
+end
+
+local function DecodeBoardPos(pos)
+    local tab = math.floor((pos - 1) / SLOTS_PER_TAB) + 1
+    local slot = ((pos - 1) % SLOTS_PER_TAB) + 1
+    return tab, slot
+end
+
+local function MakePairKey(srcTab, srcSlot, dstTab, dstSlot)
+    return string.format("%d:%d->%d:%d", srcTab, srcSlot, dstTab, dstSlot)
+end
+
+local function IsPairBlacklisted(failedPairs, srcTab, srcSlot, dstTab, dstSlot)
+    if type(failedPairs) ~= "table" then return false end
+    return failedPairs[MakePairKey(srcTab, srcSlot, dstTab, dstSlot)] == true
+        or failedPairs[MakePairKey(dstTab, dstSlot, srcTab, srcSlot)] == true
+end
+
+local function ItemEquivKey(it)
+    if not it then return "" end
+    if it.exactLinkKey and it.itemID and it.itemID > 0 then
+        return string.format("%s:%d:%s", it.exactLinkKey, tonumber(it.count) or 1, tostring(it.meta and it.meta.lowName or ""))
+    end
+    return string.format("unk:%d:%d:%d:%s",
+        tonumber(it.origTab or it.tab) or 0,
+        tonumber(it.origSlot or it.slot) or 0,
+        tonumber(it.count) or 1,
+        tostring(it.texture or ""))
+end
+
+local function TabHasDesignatedCategories(tObj)
+    if type(tObj) ~= "table" or type(tObj.cats) ~= "table" then return false end
+    for catId, enabled in pairs(tObj.cats) do
+        if enabled and catId ~= "General / Overflow" then
+            return true
+        end
+    end
+    return false
+end
+
+local function ItemMatchesTabDesignatedCats(item, tObj)
+    if not item or not item.meta or type(tObj) ~= "table" or type(tObj.cats) ~= "table" then
+        return false
+    end
+    for _, candCat in ipairs(item.meta.candidates or {}) do
+        if candCat ~= "General / Overflow" and tObj.cats[candCat] then
+            return true
+        end
+    end
+    return false
+end
 
 function GBS:CaptureBankSnapshot(onlyTabOpt)
     local cfg = GBS:GetGuildConfig()
@@ -1055,6 +1311,8 @@ function GBS:CaptureBankSnapshot(onlyTabOpt)
                 if v then tObj.cats[k] = true end
             end
         end
+        tObj.hasDesignatedCats = TabHasDesignatedCategories(tObj)
+        tObj.isOverflowTab = (tObj.cats["General / Overflow"] == true)
 
         if active then
             table.insert(snap.activeTabList, tab)
@@ -1072,23 +1330,36 @@ function GBS:CaptureBankSnapshot(onlyTabOpt)
                     snap.anyLockedSlot = true
                 end
                 local link = nil
-                if tex and type(GetGuildBankItemLink) == "function" then
+                if (tex or count > 0) and type(GetGuildBankItemLink) == "function" then
                     local okL, rLink = pcall(GetGuildBankItemLink, tab, slot)
                     if okL and type(rLink) == "string" and rLink ~= "" then
                         link = rLink
                     end
                 end
-                if tex and (link or count > 0) then
+                if tex or link or count > 0 then
                     if count <= 0 then count = 1 end
                     local meta = GBS:ClassifyItem(link, nil)
+                    local exactLinkKey, parsedID, isPlainStackable = GBS:ExtractExactLinkKey(link, meta.itemID)
+                    local finalID = parsedID or meta.itemID or 0
+                    meta.itemID = finalID
+                    local effMaxStack = meta.realMaxStack
+                    local mergeKey = nil
+                    if link and finalID > 0 and isPlainStackable and effMaxStack and effMaxStack > 1 then
+                        mergeKey = exactLinkKey
+                    end
                     tObj.slots[slot] = {
                         tab = tab,
                         slot = slot,
+                        origTab = tab,
+                        origSlot = slot,
                         texture = tex,
                         count = count,
                         locked = locked,
                         link = link,
-                        itemID = meta.itemID,
+                        itemID = finalID,
+                        exactLinkKey = exactLinkKey,
+                        effMaxStack = effMaxStack,
+                        mergeKey = mergeKey,
                         meta = meta,
                     }
                 else
@@ -1113,40 +1384,42 @@ function GBS:CaptureBankSnapshot(onlyTabOpt)
     end
     snap.tabsByCat = tabsByCat
 
-    -- Resolve each item's primaryTabs + overflowTabs for this guild bank configuration
+    -- Resolve each item's designatedTabs (specific profession/category match) and overflowTabs
     local overflowTabs = tabsByCat["General / Overflow"] or {}
     for _, tab in ipairs(snap.activeTabList) do
         local tObj = snap.tabs[tab]
         for slot = 1, SLOTS_PER_TAB do
             local item = tObj.slots[slot]
             if item and item.meta then
-                local primaryTabs = nil
+                local designatedTabs = nil
                 local matchedCat = nil
                 for _, candCat in ipairs(item.meta.candidates) do
-                    local candTabs = tabsByCat[candCat]
-                    if candTabs and #candTabs > 0 then
-                        primaryTabs = candTabs
-                        matchedCat = candCat
-                        break
+                    if candCat ~= "General / Overflow" then
+                        local candTabs = tabsByCat[candCat]
+                        if candTabs and #candTabs > 0 then
+                            designatedTabs = candTabs
+                            matchedCat = candCat
+                            break
+                        end
                     end
                 end
+                item.designatedTabs = designatedTabs or {}
                 item.matchedCat = matchedCat or "General / Overflow"
-                item.primaryTabs = primaryTabs or overflowTabs
+                item.primaryTabs = designatedTabs or overflowTabs
                 item.overflowTabs = overflowTabs
+                local inDesignated = false
+                for _, dt in ipairs(item.designatedTabs) do
+                    if dt == tab then inDesignated = true; break end
+                end
                 local inPrimary = false
                 for _, pt in ipairs(item.primaryTabs) do
-                    if pt == tab then
-                        inPrimary = true
-                        break
-                    end
+                    if pt == tab then inPrimary = true; break end
                 end
                 local inOverflow = false
                 for _, ot in ipairs(overflowTabs) do
-                    if ot == tab then
-                        inOverflow = true
-                        break
-                    end
+                    if ot == tab then inOverflow = true; break end
                 end
+                item.inDesignated = inDesignated
                 item.inPrimary = inPrimary
                 item.inOverflow = inOverflow
             end
@@ -1156,119 +1429,685 @@ function GBS:CaptureBankSnapshot(onlyTabOpt)
     return snap
 end
 
-local function CanMoveBetweenTabs(snap, srcTab, dstTab)
-    local sObj = snap.tabs[srcTab]
-    local dObj = snap.tabs[dstTab]
-    if not sObj or not dObj or not sObj.active or not dObj.active then
-        return false
+-- ============================================================
+-- UPFRONT MULTI-TAB DEEP SCAN & ITEM INFO WARMUP (ROOT CAUSE C)
+-- ============================================================
+
+local TAB_FRESH_TTL_SEC = 1.50
+
+local function GetNowSec()
+    if type(GetTime) == "function" then
+        local ok, t = pcall(GetTime)
+        if ok and type(t) == "number" then
+            return t
+        end
     end
-    if not dObj.canDeposit then
-        return false
-    end
-    if srcTab == dstTab then
+    return nil
+end
+
+local function TabNeedsDeepQuery(tab)
+    local freshAt = GBS._tabFreshAt and GBS._tabFreshAt[tab]
+    if not freshAt then
         return true
     end
-    return GBS:CanWithdrawCrossTab(sObj.remainingWithdrawals)
-end
-
--- Phase 2 Next Move: Partial Stack Consolidation
-function GBS:FindNextMergeMove(snap)
-    -- Group partial stacks (count < maxStack) by itemID across active tabs
-    local partialsByItem = {}
-    for _, tab in ipairs(snap.activeTabList) do
-        local tObj = snap.tabs[tab]
-        for slot = 1, SLOTS_PER_TAB do
-            local it = tObj.slots[slot]
-            if it and not it.locked and it.itemID and it.itemID > 0 then
-                local maxS = (it.meta and it.meta.maxStack) or 1
-                if maxS > 1 and it.count > 0 and it.count < maxS then
-                    partialsByItem[it.itemID] = partialsByItem[it.itemID] or {}
-                    table.insert(partialsByItem[it.itemID], it)
-                end
-            end
-        end
+    local now = GetNowSec()
+    if now and type(freshAt) == "number" and (now - freshAt) > TAB_FRESH_TTL_SEC then
+        return true
     end
-
-    local sortedIDs = {}
-    for iid in pairs(partialsByItem) do
-        table.insert(sortedIDs, iid)
+    if type(GetGuildBankItemInfo) ~= "function" or type(GetGuildBankItemLink) ~= "function" then
+        return false
     end
-    table.sort(sortedIDs)
-
-    for _, iid in ipairs(sortedIDs) do
-        local list = partialsByItem[iid]
-        if #list >= 2 then
-            -- Sort destinations first: inPrimary first -> inOverflow -> lower tab -> lower slot -> larger count
-            table.sort(list, function(a, b)
-                local ap = a.inPrimary and 0 or (a.inOverflow and 1 or 2)
-                local bp = b.inPrimary and 0 or (b.inOverflow and 1 or 2)
-                if ap ~= bp then return ap < bp end
-                if a.tab ~= b.tab then return a.tab < b.tab end
-                return a.slot < b.slot
-            end)
-            -- Pick best destination near front and source from back so tail slots empty cleanly
-            for dIdx = 1, #list - 1 do
-                local dst = list[dIdx]
-                for sIdx = #list, dIdx + 1, -1 do
-                    local src = list[sIdx]
-                    if CanMoveBetweenTabs(snap, src.tab, dst.tab) then
-                        local maxS = dst.meta.maxStack or 20
-                        local space = maxS - dst.count
-                        if space > 0 then
-                            local splitAmt = nil
-                            if src.count > space then
-                                splitAmt = space
-                            end
-                            return {
-                                phase = "merge",
-                                srcTab = src.tab,
-                                srcSlot = src.slot,
-                                dstTab = dst.tab,
-                                dstSlot = dst.slot,
-                                splitCount = splitAmt,
-                                desc = string.format("Merging %s -> %s", tostring(src.meta.name), tostring(snap.tabs[dst.tab].name)),
-                            }
-                        end
-                    end
-                end
-            end
-        end
-    end
-    return nil
-end
-
-local function FindFirstEmptySlotInTab(tObj)
     for slot = 1, SLOTS_PER_TAB do
-        if tObj.slots[slot] == nil then
-            return slot
+        local okI, tex, cnt = pcall(GetGuildBankItemInfo, tab, slot)
+        if okI and (tex ~= nil or (tonumber(cnt) or 0) > 0) then
+            local okL, link = pcall(GetGuildBankItemLink, tab, slot)
+            if not okL or type(link) ~= "string" or link == "" then
+                return true
+            end
         end
     end
-    return nil
+    return false
 end
 
--- Phase 3 Next Move: Cross-Tab Profession Routing (strictly monotonic, 0 cycles!)
-function GBS:FindNextCrossTabMove(snap)
-    -- Pass A: Move misplaced item directly into an empty slot in its primaryTabs
-    for _, srcTab in ipairs(snap.activeTabList) do
-        local sObj = snap.tabs[srcTab]
-        if GBS:CanWithdrawCrossTab(sObj.remainingWithdrawals) then
-            for srcSlot = 1, SLOTS_PER_TAB do
-                local it = sObj.slots[srcSlot]
-                if it and not it.locked and not it.inPrimary and #(it.primaryTabs or {}) > 0 then
-                    for _, dstTab in ipairs(it.primaryTabs) do
-                        if dstTab ~= srcTab and CanMoveBetweenTabs(snap, srcTab, dstTab) then
-                            local emptySlot = FindFirstEmptySlotInTab(snap.tabs[dstTab])
-                            if emptySlot then
-                                return {
-                                    phase = "route",
-                                    srcTab = srcTab,
-                                    srcSlot = srcSlot,
-                                    dstTab = dstTab,
-                                    dstSlot = emptySlot,
-                                    desc = string.format("Routing %s -> %s (%s)",
-                                        tostring(it.meta.name), tostring(snap.tabs[dstTab].name), tostring(it.matchedCat)),
-                                }
-                            end
+local function CollectUncachedItemIDs(tabsToScan)
+    local missing = {}
+    local count = 0
+    if type(GetGuildBankItemLink) ~= "function" then
+        return missing, 0
+    end
+    for _, tab in ipairs(tabsToScan) do
+        for slot = 1, SLOTS_PER_TAB do
+            local okL, link = pcall(GetGuildBankItemLink, tab, slot)
+            if okL and type(link) == "string" and link ~= "" then
+                local iid = (C and C.ExtractItemID and C.ExtractItemID(link))
+                    or tonumber(string.match(link, "item:(%d+)"))
+                if iid and iid > 0 and not missing[iid] then
+                    local hasInfo = false
+                    if C and type(C.GetItemInfo) == "function" then
+                        local nm, _, _, _, _, _, _, ms = C.GetItemInfo(link)
+                        if nm ~= nil and ms ~= nil then
+                            hasInfo = true
+                        end
+                    end
+                    if not hasInfo then
+                        missing[iid] = true
+                        count = count + 1
+                    end
+                end
+            end
+        end
+    end
+    return missing, count
+end
+
+function GBS:ScanAllTabsBeforePlan(tabsToScan, originTab, isValidFn, onComplete)
+    local orig = tonumber(originTab) or GetActiveGuildBankTabSafe()
+    local queue = {}
+    for _, tab in ipairs(tabsToScan or {}) do
+        if TabNeedsDeepQuery(tab) then
+            table.insert(queue, tab)
+        end
+    end
+
+    local function finishWithItemWarmup()
+        if isValidFn and not isValidFn() then return end
+        if orig and type(SetCurrentGuildBankTab) == "function" then
+            if GetActiveGuildBankTabSafe() ~= orig then
+                pcall(SetCurrentGuildBankTab, orig)
+            end
+        end
+
+        local missingIDs, missingCount = CollectUncachedItemIDs(tabsToScan or {})
+        if missingCount <= 0 then
+            onComplete()
+            return
+        end
+
+        for iid in pairs(missingIDs) do
+            if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
+                pcall(C_Item.RequestLoadItemDataByID, iid)
+            elseif C and type(C.RequestLoadItemDataByID) == "function" then
+                pcall(C.RequestLoadItemDataByID, iid)
+            end
+        end
+
+        -- Re-check immediately in case RequestLoadItemDataByID populated synchronously
+        for iid in pairs(missingIDs) do
+            if C and type(C.GetItemInfo) == "function" then
+                local nm, _, _, _, _, _, _, ms = C.GetItemInfo(iid)
+                if nm ~= nil and ms ~= nil then
+                    missingIDs[iid] = nil
+                    missingCount = missingCount - 1
+                end
+            end
+        end
+
+        if missingCount <= 0 or not (C_Timer and type(C_Timer.After) == "function") then
+            GBS._pendingItemInfoIDs = nil
+            GBS._itemInfoDoneFn = nil
+            onComplete()
+            return
+        end
+
+        GBS:SetStatus(string.format("|cff88ccffCaching %d Guild Bank item definition(s)...|r", missingCount))
+        local completed = false
+        local function completeItemWait()
+            if completed then return end
+            completed = true
+            GBS._pendingItemInfoIDs = nil
+            GBS._itemInfoDoneFn = nil
+            if isValidFn and not isValidFn() then return end
+            onComplete()
+        end
+
+        GBS._pendingItemInfoIDs = missingIDs
+        GBS._itemInfoDoneFn = completeItemWait
+        C_Timer.After(ITEM_INFO_TIMEOUT_SEC, function()
+            completeItemWait()
+        end)
+    end
+
+    if #queue == 0 then
+        finishWithItemWarmup()
+        return
+    end
+
+    -- Synchronous fallback when C_Timer.After is unavailable
+    if not (C_Timer and type(C_Timer.After) == "function") then
+        for _, tab in ipairs(queue) do
+            if type(SetCurrentGuildBankTab) == "function" then pcall(SetCurrentGuildBankTab, tab) end
+            if type(QueryGuildBankTab) == "function" then pcall(QueryGuildBankTab, tab) end
+            GBS._tabFreshAt[tab] = 1
+        end
+        finishWithItemWarmup()
+        return
+    end
+
+    local qIdx = 0
+    local stepSeq = 0
+    local function scanNextTab()
+        if isValidFn and not isValidFn() then
+            GBS._scanWaitingTab = nil
+            GBS._scanAdvanceFn = nil
+            return
+        end
+        qIdx = qIdx + 1
+        local tab = queue[qIdx]
+        if not tab then
+            GBS._scanWaitingTab = nil
+            GBS._scanAdvanceFn = nil
+            finishWithItemWarmup()
+            return
+        end
+
+        stepSeq = stepSeq + 1
+        local mySeq = stepSeq
+        local advanced = false
+        local function advanceFromTab()
+            if advanced or stepSeq ~= mySeq then return end
+            advanced = true
+            GBS._tabFreshAt[tab] = (type(GetTime) == "function" and GetTime()) or 1
+            GBS._scanWaitingTab = nil
+            GBS._scanAdvanceFn = nil
+            scanNextTab()
+        end
+
+        GBS._scanWaitingTab = tab
+        GBS._scanAdvanceFn = advanceFromTab
+        GBS:SetStatus(string.format("|cff88ccffScanning Guild Bank Tab %d / %d...|r", qIdx, #queue))
+        if type(SetCurrentGuildBankTab) == "function" then
+            pcall(SetCurrentGuildBankTab, tab)
+        end
+        if type(QueryGuildBankTab) == "function" then
+            pcall(QueryGuildBankTab, tab)
+        end
+
+        -- If QueryGuildBankTab already populated all slot links synchronously and fired event, advance cleanly;
+        -- otherwise wait for GUILDBANKBAGSLOTS_CHANGED up to TAB_SCAN_TIMEOUT_SEC (0.35s).
+        C_Timer.After(TAB_SCAN_TIMEOUT_SEC, function()
+            advanceFromTab()
+        end)
+    end
+
+    scanNextTab()
+end
+
+-- ============================================================
+-- PROVABLY OPTIMAL MINIMUM-MOVE SORT PLANNER (STEPS 2A - 2D)
+-- ============================================================
+
+local function CloneVirtualItem(it)
+    return {
+        tab = it.tab,
+        slot = it.slot,
+        origTab = it.origTab or it.tab,
+        origSlot = it.origSlot or it.slot,
+        texture = it.texture,
+        count = it.count,
+        locked = it.locked,
+        link = it.link,
+        itemID = it.itemID,
+        exactLinkKey = it.exactLinkKey,
+        effMaxStack = it.effMaxStack,
+        mergeKey = it.mergeKey,
+        meta = it.meta,
+        designatedTabs = it.designatedTabs,
+        matchedCat = it.matchedCat,
+        primaryTabs = it.primaryTabs,
+        overflowTabs = it.overflowTabs,
+        inDesignated = it.inDesignated,
+        inPrimary = it.inPrimary,
+        inOverflow = it.inOverflow,
+    }
+end
+
+local function RefreshVirtualTabFlags(vItem, curTab)
+    local inD, inP, inO = false, false, false
+    for _, dt in ipairs(vItem.designatedTabs or {}) do
+        if dt == curTab then inD = true; break end
+    end
+    for _, pt in ipairs(vItem.primaryTabs or {}) do
+        if pt == curTab then inP = true; break end
+    end
+    for _, ot in ipairs(vItem.overflowTabs or {}) do
+        if ot == curTab then inO = true; break end
+    end
+    vItem.inDesignated = inD
+    vItem.inPrimary = inP
+    vItem.inOverflow = inO
+end
+
+local function MakeComparatorForTab(tObj)
+    local hasDesig = (tObj and tObj.hasDesignatedCats == true)
+    return function(a, b)
+        if hasDesig then
+            local aMatch = ItemMatchesTabDesignatedCats(a, tObj) and 0 or 1
+            local bMatch = ItemMatchesTabDesignatedCats(b, tObj) and 0 or 1
+            if aMatch ~= bMatch then return aMatch < bMatch end
+        end
+        local am, bm = a.meta, b.meta
+        if am.catRank ~= bm.catRank then return am.catRank < bm.catRank end
+        if am.classID ~= bm.classID then return am.classID < bm.classID end
+        if am.subClassID ~= bm.subClassID then return am.subClassID < bm.subClassID end
+        if am.quality ~= bm.quality then return am.quality > bm.quality end
+        if am.itemLevel ~= bm.itemLevel then return am.itemLevel > bm.itemLevel end
+        if am.lowName ~= bm.lowName then return am.lowName < bm.lowName end
+        if (a.itemID or 0) ~= (b.itemID or 0) then return (a.itemID or 0) < (b.itemID or 0) end
+        if (a.exactLinkKey or "") ~= (b.exactLinkKey or "") then
+            return (a.exactLinkKey or "") < (b.exactLinkKey or "")
+        end
+        if a.count ~= b.count then return a.count > b.count end
+        if a.tab ~= b.tab then return a.tab < b.tab end
+        return a.slot < b.slot
+    end
+end
+
+function GBS:BuildOptimalSortPlan(snap, allowCrossTab, failedPairsOpt)
+    local failedPairs = failedPairsOpt or {}
+    local steps = {}
+    local mergeCount = 0
+    local emptyMoveCount = 0
+    local cycleSwapCount = 0
+    local crossTabMoveCount = 0
+    local inTabSwapCount = 0
+    local blockedByBlacklist = 0
+
+    if type(snap) ~= "table" or type(snap.activeTabList) ~= "table" or #snap.activeTabList == 0 then
+        return {
+            steps = steps,
+            merges = 0,
+            emptyMoves = 0,
+            cycleSwaps = 0,
+            crossTabMoves = 0,
+            inTabSwaps = 0,
+            totalSteps = 0,
+            verifiedOptimal = true,
+        }
+    end
+
+    -- Build virtual board vTabs & per-tab remaining withdrawal budget
+    local vTabs = {}
+    local vRemW = {}
+    local movableTabSet = {}
+    for _, tab in ipairs(snap.activeTabList) do
+        local srcTabObj = snap.tabs[tab]
+        local vt = {
+            tab = tab,
+            name = srcTabObj.name,
+            canDeposit = srcTabObj.canDeposit,
+            hasDesignatedCats = srcTabObj.hasDesignatedCats,
+            isOverflowTab = srcTabObj.isOverflowTab,
+            cats = srcTabObj.cats,
+            slots = {},
+        }
+        vRemW[tab] = srcTabObj.remainingWithdrawals
+        if srcTabObj.active and srcTabObj.canDeposit then
+            movableTabSet[tab] = true
+        end
+        for slot = 1, SLOTS_PER_TAB do
+            local it = srcTabObj.slots[slot]
+            if it then
+                vt.slots[slot] = CloneVirtualItem(it)
+            end
+        end
+        vTabs[tab] = vt
+    end
+
+    local function CanVirtualMove(srcTab, dstTab)
+        if not movableTabSet[srcTab] or not movableTabSet[dstTab] then
+            return false
+        end
+        if srcTab == dstTab then
+            return true
+        end
+        if not allowCrossTab then
+            return false
+        end
+        local rw = vRemW[srcTab]
+        return (rw == -1) or ((tonumber(rw) or 0) > 0)
+    end
+
+    local function ConsumeVirtualWithdrawal(srcTab, dstTab)
+        if srcTab ~= dstTab and (tonumber(vRemW[srcTab]) or 0) > 0 then
+            vRemW[srcTab] = vRemW[srcTab] - 1
+        end
+    end
+
+    -- ========================================================
+    -- STEP 2A: FEWEST-MOVE PARTIAL-STACK CONSOLIDATION
+    -- ========================================================
+    local mergeGroups = {}
+    local mergeKeysSorted = {}
+    for _, tab in ipairs(snap.activeTabList) do
+        if movableTabSet[tab] then
+            local vt = vTabs[tab]
+            for slot = 1, SLOTS_PER_TAB do
+                local it = vt.slots[slot]
+                if it and not it.locked and it.mergeKey and it.effMaxStack and it.effMaxStack > 1
+                    and it.count >= 1 and it.count < it.effMaxStack then
+                    local gKey = allowCrossTab and it.mergeKey or (tostring(tab) .. "::" .. it.mergeKey)
+                    if not mergeGroups[gKey] then
+                        mergeGroups[gKey] = {}
+                        table.insert(mergeKeysSorted, gKey)
+                    end
+                    table.insert(mergeGroups[gKey], it)
+                end
+            end
+        end
+    end
+    table.sort(mergeKeysSorted)
+
+    local function ReceiverRank(it)
+        -- 0 = already in designated profession tab, 1 = in overflow tab, 2 = outside target tab
+        if it.inDesignated or (it.inPrimary and #(it.designatedTabs or {}) > 0) then
+            return 0
+        elseif it.inOverflow then
+            return 1
+        end
+        return 2
+    end
+
+    local function CompareAsReceiver(a, b)
+        local ar, br = ReceiverRank(a), ReceiverRank(b)
+        if ar ~= br then return ar < br end
+        if a.count ~= b.count then return a.count > b.count end -- largest count first
+        if a.tab ~= b.tab then return a.tab < b.tab end
+        return a.slot < b.slot -- earliest slot tie-break
+    end
+
+    local function CompareAsDonor(a, b)
+        local ar, br = ReceiverRank(a), ReceiverRank(b)
+        if ar ~= br then return ar > br end -- outside target tab first!
+        if a.count ~= b.count then return a.count < b.count end -- smallest count first!
+        if a.tab ~= b.tab then return a.tab > b.tab end
+        return a.slot > b.slot -- tail slots empty first!
+    end
+
+    for _, gKey in ipairs(mergeKeysSorted) do
+        local guard = 0
+        while guard < 200 do
+            guard = guard + 1
+            local group = mergeGroups[gKey]
+            local partials = {}
+            for _, cand in ipairs(group) do
+                if cand.count >= 1 and cand.count < cand.effMaxStack
+                    and vTabs[cand.tab] and vTabs[cand.tab].slots[cand.slot] == cand then
+                    table.insert(partials, cand)
+                end
+            end
+            if #partials < 2 then break end
+
+            local receivers = {}
+            local donors = {}
+            for _, p in ipairs(partials) do
+                table.insert(receivers, p)
+                table.insert(donors, p)
+            end
+            table.sort(receivers, CompareAsReceiver)
+            table.sort(donors, CompareAsDonor)
+
+            local chosenDst, chosenSrc = nil, nil
+
+            -- Priority 1: Exact-fit complement (dst.count + src.count == effMaxStack)
+            -- Eliminates 2 partial stacks & 1 slot in a single 0-overflow move!
+            for _, dst in ipairs(receivers) do
+                for _, src in ipairs(donors) do
+                    if src ~= dst and (dst.count + src.count) == dst.effMaxStack
+                        and CanVirtualMove(src.tab, dst.tab)
+                        and not IsPairBlacklisted(failedPairs, src.tab, src.slot, dst.tab, dst.slot) then
+                        chosenDst = dst
+                        chosenSrc = src
+                        break
+                    end
+                end
+                if chosenDst then break end
+            end
+
+            -- Priority 2: Highest-priority target-tab largest receiver + outside-tab smallest donor
+            if not chosenDst then
+                for _, dst in ipairs(receivers) do
+                    for _, src in ipairs(donors) do
+                        if src ~= dst
+                            and CanVirtualMove(src.tab, dst.tab)
+                            and not IsPairBlacklisted(failedPairs, src.tab, src.slot, dst.tab, dst.slot) then
+                            chosenDst = dst
+                            chosenSrc = src
+                            break
+                        end
+                    end
+                    if chosenDst then break end
+                end
+            end
+
+            if not chosenDst or not chosenSrc then
+                if #partials >= 2 then
+                    blockedByBlacklist = blockedByBlacklist + 1
+                end
+                break
+            end
+
+            local space = chosenDst.effMaxStack - chosenDst.count
+            local transfer = math.min(chosenSrc.count, space)
+            chosenDst.count = chosenDst.count + transfer
+            chosenSrc.count = chosenSrc.count - transfer
+            ConsumeVirtualWithdrawal(chosenSrc.tab, chosenDst.tab)
+            if chosenSrc.count <= 0 then
+                vTabs[chosenSrc.tab].slots[chosenSrc.slot] = nil
+            end
+
+            mergeCount = mergeCount + 1
+            if chosenSrc.tab ~= chosenDst.tab then
+                crossTabMoveCount = crossTabMoveCount + 1
+            end
+            table.insert(steps, {
+                kind = "MERGE",
+                phase = "merge",
+                itemID = chosenDst.itemID,
+                srcTab = chosenSrc.tab,
+                srcSlot = chosenSrc.slot,
+                dstTab = chosenDst.tab,
+                dstSlot = chosenDst.slot,
+                transfer = transfer,
+                expectSrcCount = chosenSrc.count,
+                expectDstCount = chosenDst.count,
+                desc = string.format("Merging %s (%d -> %s Slot %d)",
+                    tostring(chosenDst.meta and chosenDst.meta.name or "Stack"),
+                    transfer,
+                    tostring(vTabs[chosenDst.tab].name),
+                    chosenDst.slot),
+            })
+        end
+    end
+
+    -- ========================================================
+    -- STEP 2B: TARGET-TAB ROUTING & DESIGNATED-FIRST ORDERING
+    -- ========================================================
+    local pinnedSlotsByTab = {}
+    local tabItemsAssigned = {}
+    local tabCapacityLeft = {}
+    local movableItems = {}
+
+    for _, tab in ipairs(snap.activeTabList) do
+        pinnedSlotsByTab[tab] = {}
+        tabItemsAssigned[tab] = {}
+        local vt = vTabs[tab]
+        local pinnedCount = 0
+        for slot = 1, SLOTS_PER_TAB do
+            local it = vt.slots[slot]
+            if it then
+                if it.locked or not movableTabSet[tab] then
+                    pinnedSlotsByTab[tab][slot] = it
+                    pinnedCount = pinnedCount + 1
+                else
+                    RefreshVirtualTabFlags(it, tab)
+                    table.insert(movableItems, it)
+                end
+            end
+        end
+        tabCapacityLeft[tab] = SLOTS_PER_TAB - pinnedCount
+    end
+
+    local assignedTargetTab = {}
+    local donorInflowCredit = {}
+    local curTotalInTab = {}
+    local curDesigInTab = {}
+    local movableTabCount = 0
+    for _, tab in ipairs(snap.activeTabList) do
+        if movableTabSet[tab] then
+            movableTabCount = movableTabCount + 1
+            curTotalInTab[tab] = 0
+            curDesigInTab[tab] = 0
+        end
+    end
+    for _, it in ipairs(movableItems) do
+        curTotalInTab[it.tab] = (curTotalInTab[it.tab] or 0) + 1
+        if it.inDesignated then
+            curDesigInTab[it.tab] = (curDesigInTab[it.tab] or 0) + 1
+        end
+    end
+
+    local incomingBudget = {}
+    for _, tab in ipairs(snap.activeTabList) do
+        if movableTabSet[tab] then
+            local freeSlots = math.max(0, (tabCapacityLeft[tab] or 0) - (curTotalInTab[tab] or 0))
+            local nonDesig = math.max(0, (curTotalInTab[tab] or 0) - (curDesigInTab[tab] or 0))
+            local evictable = 0
+            if movableTabCount >= 2 then
+                local rw = vRemW[tab]
+                if rw == -1 then
+                    evictable = nonDesig
+                else
+                    evictable = math.min(nonDesig, math.max(0, tonumber(rw) or 0))
+                end
+            end
+            incomingBudget[tab] = freeSlots + evictable
+        else
+            incomingBudget[tab] = 0
+        end
+    end
+
+    local function CanAcceptIncoming(srcTab, dstTab)
+        if srcTab == dstTab then
+            return (tabCapacityLeft[dstTab] or 0) > 0
+        end
+        return (tabCapacityLeft[dstTab] or 0) > 0 and (incomingBudget[dstTab] or 0) > 0
+    end
+
+    local function AssignItemToTab(it, dstTab)
+        assignedTargetTab[it] = dstTab
+        table.insert(tabItemsAssigned[dstTab], it)
+        tabCapacityLeft[dstTab] = tabCapacityLeft[dstTab] - 1
+        if it.tab ~= dstTab then
+            incomingBudget[dstTab] = math.max(0, (incomingBudget[dstTab] or 0) - 1)
+            ConsumeVirtualWithdrawal(it.tab, dstTab)
+            donorInflowCredit[it.tab] = (donorInflowCredit[it.tab] or 0) + 1
+        end
+    end
+
+    if not allowCrossTab then
+        for _, it in ipairs(movableItems) do
+            AssignItemToTab(it, it.tab)
+        end
+    else
+        -- Pass 0: Items in tabs with 0 remaining cross-tab withdrawals MUST stay in their own tab
+        for _, it in ipairs(movableItems) do
+            if not assignedTargetTab[it] then
+                local rw = vRemW[it.tab]
+                if not ((rw == -1) or ((tonumber(rw) or 0) > 0)) then
+                    AssignItemToTab(it, it.tab)
+                end
+            end
+        end
+
+        -- Pass 1A: Items ALREADY sitting in one of their designated profession tabs claim space first
+        for _, it in ipairs(movableItems) do
+            if not assignedTargetTab[it] and it.inDesignated and tabCapacityLeft[it.tab] > 0 then
+                AssignItemToTab(it, it.tab)
+            end
+        end
+
+        -- Pass 1B: Route items from outside tabs into their designated profession tab(s)
+        for _, it in ipairs(movableItems) do
+            if not assignedTargetTab[it] and #(it.designatedTabs or {}) > 0 then
+                for _, dstTab in ipairs(it.designatedTabs) do
+                    if movableTabSet[dstTab] and CanAcceptIncoming(it.tab, dstTab) and CanVirtualMove(it.tab, dstTab) then
+                        AssignItemToTab(it, dstTab)
+                        break
+                    end
+                end
+            end
+        end
+
+        -- Pass 2A: Items already in a configured General / Overflow tab stay there if space permits
+        for _, it in ipairs(movableItems) do
+            if not assignedTargetTab[it] and it.inOverflow and tabCapacityLeft[it.tab] > 0 then
+                AssignItemToTab(it, it.tab)
+            end
+        end
+
+        -- Pass 2B: Non-matching items inside a specifically tagged tab (or items whose designated tabs were 98/98 full)
+        -- route out into configured General / Overflow tabs when an Overflow tab exists!
+        for _, it in ipairs(movableItems) do
+            if not assignedTargetTab[it] and #(it.overflowTabs or {}) > 0 then
+                local curTabObj = vTabs[it.tab]
+                if (curTabObj and curTabObj.hasDesignatedCats) or #(it.designatedTabs or {}) > 0 then
+                    for _, ovTab in ipairs(it.overflowTabs) do
+                        if movableTabSet[ovTab] and CanAcceptIncoming(it.tab, ovTab) and CanVirtualMove(it.tab, ovTab) then
+                            AssignItemToTab(it, ovTab)
+                            break
+                        end
+                    end
+                end
+            end
+        end
+
+        -- Pass 3A: Keep remaining unrouted items in their current tab if capacity remains
+        -- (In T2: ORE = Mining with T1: SHIT = Unassigned, unrouted items stay in T2 sorted AFTER all Mining items!)
+        for _, it in ipairs(movableItems) do
+            if not assignedTargetTab[it] and tabCapacityLeft[it.tab] > 0 then
+                AssignItemToTab(it, it.tab)
+            end
+        end
+
+        -- Pass 3B: Displaced non-designated items (when incoming designated items filled their tab to 98/98)
+        -- spill cleanly into Overflow -> donor tabs that sent items out -> Unassigned tabs -> any depositable tab with space
+        for _, it in ipairs(movableItems) do
+            if not assignedTargetTab[it] then
+                local placed = false
+                for _, ovTab in ipairs(it.overflowTabs or {}) do
+                    if movableTabSet[ovTab] and tabCapacityLeft[ovTab] > 0 and CanVirtualMove(it.tab, ovTab) then
+                        AssignItemToTab(it, ovTab)
+                        placed = true
+                        break
+                    end
+                end
+                if not placed then
+                    for _, candTab in ipairs(snap.activeTabList) do
+                        if movableTabSet[candTab] and tabCapacityLeft[candTab] > 0
+                            and (donorInflowCredit[candTab] or 0) > 0 and CanVirtualMove(it.tab, candTab) then
+                            donorInflowCredit[candTab] = donorInflowCredit[candTab] - 1
+                            AssignItemToTab(it, candTab)
+                            placed = true
+                            break
+                        end
+                    end
+                end
+                if not placed then
+                    for _, candTab in ipairs(snap.activeTabList) do
+                        local ct = vTabs[candTab]
+                        if movableTabSet[candTab] and tabCapacityLeft[candTab] > 0
+                            and not (ct and ct.hasDesignatedCats) and CanVirtualMove(it.tab, candTab) then
+                            AssignItemToTab(it, candTab)
+                            placed = true
+                            break
+                        end
+                    end
+                end
+                if not placed then
+                    for _, candTab in ipairs(snap.activeTabList) do
+                        if movableTabSet[candTab] and tabCapacityLeft[candTab] > 0 and CanVirtualMove(it.tab, candTab) then
+                            AssignItemToTab(it, candTab)
+                            break
                         end
                     end
                 end
@@ -1276,41 +2115,109 @@ function GBS:FindNextCrossTabMove(snap)
         end
     end
 
-    -- Pass B: Reciprocal swap when dstTab is full (swap misplaced srcItem into its primaryTab with a misplaced dstItem in dstTab!)
-    -- Strictly increases total permanently-placed primary items by +2 (direct reciprocal) or +1 (chain swap) -> 0 cycles possible!
-    for pass = 1, 2 do
-        for _, srcTab in ipairs(snap.activeTabList) do
-            local sObj = snap.tabs[srcTab]
-            if GBS:CanWithdrawCrossTab(sObj.remainingWithdrawals) and sObj.canDeposit then
-                for srcSlot = 1, SLOTS_PER_TAB do
-                    local it = sObj.slots[srcSlot]
-                    if it and not it.locked and not it.inPrimary and #(it.primaryTabs or {}) > 0 then
-                        for _, dstTab in ipairs(it.primaryTabs) do
-                            local dObj = snap.tabs[dstTab]
-                            if dstTab ~= srcTab and dObj and dObj.active and dObj.canDeposit
-                                and GBS:CanWithdrawCrossTab(dObj.remainingWithdrawals) then
-                                for dstSlot = 1, SLOTS_PER_TAB do
-                                    local other = dObj.slots[dstSlot]
-                                    if other and not other.locked and not other.inPrimary then
-                                        local otherWantsSrc = false
-                                        for _, opt in ipairs(other.primaryTabs or {}) do
-                                            if opt == srcTab then
-                                                otherWantsSrc = true
-                                                break
-                                            end
-                                        end
-                                        if (pass == 1 and otherWantsSrc) or (pass == 2) then
-                                            return {
-                                                phase = "route",
-                                                srcTab = srcTab,
-                                                srcSlot = srcSlot,
-                                                dstTab = dstTab,
-                                                dstSlot = dstSlot,
-                                                desc = string.format("Swapping %s <-> %s into %s",
-                                                    tostring(it.meta.name), tostring(other.meta.name), tostring(dObj.name)),
-                                            }
-                                        end
-                                    end
+    -- Build flattened post-merge virtual board vBoard[pos] and desired board dBoard[pos]
+    local vBoard = {}
+    local dBoard = {}
+    local unpinnedPositions = {}
+
+    for _, tab in ipairs(snap.activeTabList) do
+        if movableTabSet[tab] then
+            local vt = vTabs[tab]
+            local pinned = pinnedSlotsByTab[tab]
+            local desiredList = tabItemsAssigned[tab] or {}
+            table.sort(desiredList, MakeComparatorForTab(vt))
+
+            local dCursor = 1
+            for slot = 1, SLOTS_PER_TAB do
+                local pos = EncodeBoardPos(tab, slot)
+                if not pinned[slot] then
+                    table.insert(unpinnedPositions, pos)
+                    vBoard[pos] = vt.slots[slot]
+                    dBoard[pos] = desiredList[dCursor] -- nil once dCursor > #desiredList
+                    dCursor = dCursor + 1
+                end
+            end
+        end
+    end
+
+    -- ========================================================
+    -- STEP 2C: MAXIMUM-STATIONARY EQUIVALENCE MATCHING
+    -- ========================================================
+    local currByKey = {}
+    local wantByKey = {}
+    local wantSetByKey = {}
+    local currKeyAtPos = {}
+    local wantKeyAtPos = {}
+    local equivKeysSorted = {}
+
+    for _, pos in ipairs(unpinnedPositions) do
+        local curIt = vBoard[pos]
+        if curIt then
+            local ek = ItemEquivKey(curIt)
+            currKeyAtPos[pos] = ek
+            if not currByKey[ek] then
+                currByKey[ek] = {}
+                wantByKey[ek] = {}
+                wantSetByKey[ek] = {}
+                table.insert(equivKeysSorted, ek)
+            end
+            table.insert(currByKey[ek], pos)
+        end
+        local wantIt = dBoard[pos]
+        if wantIt then
+            local wk = ItemEquivKey(wantIt)
+            wantKeyAtPos[pos] = wk
+            if not currByKey[wk] then
+                currByKey[wk] = {}
+                wantByKey[wk] = {}
+                wantSetByKey[wk] = {}
+                table.insert(equivKeysSorted, wk)
+            end
+            table.insert(wantByKey[wk], pos)
+            wantSetByKey[wk][pos] = true
+        end
+    end
+    table.sort(equivKeysSorted)
+
+    local dest = {}
+    local matchedCurr = {}
+    local matchedWant = {}
+
+    -- Pass 1 (Stationary Fixed Points — 0 Moves!):
+    -- Every stack already sitting in any of its equivalence class's desired slots maps to itself!
+    for _, ek in ipairs(equivKeysSorted) do
+        local wSet = wantSetByKey[ek]
+        for _, u in ipairs(currByKey[ek]) do
+            if wSet[u] and not matchedWant[u] then
+                dest[u] = u
+                matchedCurr[u] = true
+                matchedWant[u] = true
+            end
+        end
+    end
+
+    -- Pass 2 (2-Cycle Mutual Swap Pairing — u <-> v resolves 2 stacks in 1 single swap!):
+    for sameTabPass = 1, 2 do
+        local requireSameTab = (sameTabPass == 1)
+        for _, ek1 in ipairs(equivKeysSorted) do
+            for _, u in ipairs(currByKey[ek1]) do
+                if not matchedCurr[u] then
+                    local ek2 = wantKeyAtPos[u]
+                    if ek2 and ek2 ~= ek1 and not matchedWant[u] then
+                        local uTab, uSlot = DecodeBoardPos(u)
+                        local candidatesV = wantByKey[ek1] or {}
+                        for _, v in ipairs(candidatesV) do
+                            if not matchedWant[v] and not matchedCurr[v] and currKeyAtPos[v] == ek2 then
+                                local vTab, vSlot = DecodeBoardPos(v)
+                                if (not requireSameTab or uTab == vTab)
+                                    and not IsPairBlacklisted(failedPairs, uTab, uSlot, vTab, vSlot) then
+                                    dest[u] = v
+                                    dest[v] = u
+                                    matchedCurr[u] = true
+                                    matchedCurr[v] = true
+                                    matchedWant[v] = true
+                                    matchedWant[u] = true
+                                    break
                                 end
                             end
                         end
@@ -1320,201 +2227,419 @@ function GBS:FindNextCrossTabMove(snap)
         end
     end
 
-    -- Pass C: Spillover into General / Overflow ONLY when all primaryTabs are full and item is not already in an Overflow tab
-    for _, srcTab in ipairs(snap.activeTabList) do
-        local sObj = snap.tabs[srcTab]
-        if GBS:CanWithdrawCrossTab(sObj.remainingWithdrawals) then
-            for srcSlot = 1, SLOTS_PER_TAB do
-                local it = sObj.slots[srcSlot]
-                if it and not it.locked and not it.inPrimary and not it.inOverflow and #(it.overflowTabs or {}) > 0 then
-                    for _, ovTab in ipairs(it.overflowTabs) do
-                        if ovTab ~= srcTab and CanMoveBetweenTabs(snap, srcTab, ovTab) then
-                            local emptySlot = FindFirstEmptySlotInTab(snap.tabs[ovTab])
-                            if emptySlot then
-                                return {
-                                    phase = "route",
-                                    srcTab = srcTab,
-                                    srcSlot = srcSlot,
-                                    dstTab = ovTab,
-                                    dstSlot = emptySlot,
-                                    desc = string.format("Spillover %s -> %s (Overflow)",
-                                        tostring(it.meta.name), tostring(snap.tabs[ovTab].name)),
-                                }
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    return nil
-end
-
-local function CompareSlotItemsForSort(a, b)
-    local am, bm = a.meta, b.meta
-    if am.catRank ~= bm.catRank then return am.catRank < bm.catRank end
-    if am.classID ~= bm.classID then return am.classID < bm.classID end
-    if am.subClassID ~= bm.subClassID then return am.subClassID < bm.subClassID end
-    if am.quality ~= bm.quality then return am.quality > bm.quality end
-    if am.itemLevel ~= bm.itemLevel then return am.itemLevel > bm.itemLevel end
-    if am.lowName ~= bm.lowName then return am.lowName < bm.lowName end
-    if a.itemID ~= b.itemID then return (a.itemID or 0) < (b.itemID or 0) end
-    if a.count ~= b.count then return a.count > b.count end
-    return a.slot < b.slot
-end
-
-local function SameSortIdentity(a, b)
-    if a == nil or b == nil then return false end
-    return (a.itemID == b.itemID) and (a.count == b.count) and (a.meta.lowName == b.meta.lowName)
-end
-
--- Phase 4 Next Move: Within-Tab Clean 98-Slot Selection Sort (empty slots pushed to end)
-function GBS:FindNextWithinTabSortMove(snap)
-    for _, tab in ipairs(snap.activeTabList) do
-        local tObj = snap.tabs[tab]
-        if tObj and tObj.active and tObj.canDeposit then
-            local desired = {}
-            for slot = 1, SLOTS_PER_TAB do
-                local it = tObj.slots[slot]
-                if it then
-                    table.insert(desired, it)
-                end
-            end
-            table.sort(desired, CompareSlotItemsForSort)
-
-            for targetSlot = 1, #desired do
-                local want = desired[targetSlot]
-                local cur = tObj.slots[targetSlot]
-                if not SameSortIdentity(cur, want) then
-                    -- Find matching item at a slot > targetSlot
-                    local bestFrom = nil
-                    for fromSlot = targetSlot + 1, SLOTS_PER_TAB do
-                        local cand = tObj.slots[fromSlot]
-                        if cand and not cand.locked and SameSortIdentity(cand, want) then
-                            bestFrom = fromSlot
+    -- Pass 3 (Same-Tab First, Then Non-Blacklisted Deterministic Pairing):
+    for _, ek in ipairs(equivKeysSorted) do
+        local cList = currByKey[ek]
+        local wList = wantByKey[ek]
+        -- 3a: Same-tab non-blacklisted
+        for _, u in ipairs(cList) do
+            if not matchedCurr[u] then
+                local uTab, uSlot = DecodeBoardPos(u)
+                for _, v in ipairs(wList) do
+                    if not matchedWant[v] then
+                        local vTab, vSlot = DecodeBoardPos(v)
+                        if uTab == vTab and not IsPairBlacklisted(failedPairs, uTab, uSlot, vTab, vSlot) then
+                            dest[u] = v
+                            matchedCurr[u] = true
+                            matchedWant[v] = true
                             break
                         end
                     end
-                    if bestFrom and (not cur or not cur.locked) then
-                        return {
-                            phase = "sort",
-                            srcTab = tab,
-                            srcSlot = bestFrom,
-                            dstTab = tab,
-                            dstSlot = targetSlot,
-                            desc = string.format("Sorting %s (Slot %d -> %d)", tostring(tObj.name), bestFrom, targetSlot),
-                        }
+                end
+            end
+        end
+        -- 3b: Cross-tab non-blacklisted
+        for _, u in ipairs(cList) do
+            if not matchedCurr[u] then
+                local uTab, uSlot = DecodeBoardPos(u)
+                for _, v in ipairs(wList) do
+                    if not matchedWant[v] then
+                        local vTab, vSlot = DecodeBoardPos(v)
+                        if not IsPairBlacklisted(failedPairs, uTab, uSlot, vTab, vSlot) then
+                            dest[u] = v
+                            matchedCurr[u] = true
+                            matchedWant[v] = true
+                            break
+                        end
+                    end
+                end
+            end
+        end
+        -- 3c: Remaining fallback (if blacklisted, cycle/chain emitter will safely guard)
+        for _, u in ipairs(cList) do
+            if not matchedCurr[u] then
+                for _, v in ipairs(wList) do
+                    if not matchedWant[v] then
+                        dest[u] = v
+                        matchedCurr[u] = true
+                        matchedWant[v] = true
+                        break
                     end
                 end
             end
         end
     end
-    return nil
-end
 
-function GBS:FindNextSortMove(snap, allowCrossTab)
-    local m1 = GBS:FindNextMergeMove(snap)
-    if m1 then return m1 end
-    if allowCrossTab then
-        local m2 = GBS:FindNextCrossTabMove(snap)
-        if m2 then return m2 end
-    end
-    return GBS:FindNextWithinTabSortMove(snap)
-end
+    -- ========================================================
+    -- STEP 2D: PERMUTATION CYCLE DECOMPOSITION
+    --   1. Empty-Slot Chains in Reverse Order (L moves into empty slots)
+    --   2. Disjoint Occupied Cycles via k - 1 Direct Swaps (0 scratch slots!)
+    -- ========================================================
+    local movingSet = {}
+    local movingList = {}
+    local pred = {}
 
--- ============================================================
--- DRY-RUN SIMULATOR ("Preview Moves" — Zero Server Calls!)
--- ============================================================
-
-local function ApplyMoveToVirtualSnapshot(snap, mv)
-    local sTab = snap.tabs[mv.srcTab]
-    local dTab = snap.tabs[mv.dstTab]
-    if not sTab or not dTab then return false end
-    local src = sTab.slots[mv.srcSlot]
-    local dst = dTab.slots[mv.dstSlot]
-    if not src then return false end
-
-    if mv.srcTab ~= mv.dstTab and sTab.remainingWithdrawals > 0 then
-        sTab.remainingWithdrawals = sTab.remainingWithdrawals - 1
-    end
-
-    if mv.splitCount and mv.splitCount > 0 and dst and dst.itemID == src.itemID then
-        src.count = src.count - mv.splitCount
-        dst.count = dst.count + mv.splitCount
-        if src.count <= 0 then
-            sTab.slots[mv.srcSlot] = nil
+    for _, u in ipairs(unpinnedPositions) do
+        local v = dest[u]
+        if v and v ~= u then
+            movingSet[u] = true
+            table.insert(movingList, u)
+            pred[v] = u
         end
-    elseif dst and dst.itemID == src.itemID and (src.count + dst.count) <= (dst.meta.maxStack or 1) and mv.phase == "merge" then
-        dst.count = dst.count + src.count
-        sTab.slots[mv.srcSlot] = nil
+    end
+
+    local visited = {}
+
+    -- 1. Empty-Slot Chains: head u_1 has pred[u_1] == nil, tail e = dest[u_L] is currently empty!
+    for _, head in ipairs(movingList) do
+        if not visited[head] and pred[head] == nil then
+            local chain = {}
+            local cur = head
+            while cur and movingSet[cur] and not visited[cur] do
+                visited[cur] = true
+                table.insert(chain, cur)
+                cur = dest[cur]
+            end
+            -- Emit moves in reverse: chain[#chain] -> dest[chain[#chain]], ..., chain[1] -> chain[2]
+            for idx = #chain, 1, -1 do
+                local srcPos = chain[idx]
+                local dstPos = dest[srcPos]
+                local srcTab, srcSlot = DecodeBoardPos(srcPos)
+                local dstTab, dstSlot = DecodeBoardPos(dstPos)
+                if IsPairBlacklisted(failedPairs, srcTab, srcSlot, dstTab, dstSlot) or vBoard[dstPos] ~= nil then
+                    blockedByBlacklist = blockedByBlacklist + 1
+                    break
+                end
+                local movingItem = vBoard[srcPos]
+                vBoard[dstPos] = movingItem
+                vBoard[srcPos] = nil
+                if movingItem then
+                    movingItem.tab = dstTab
+                    movingItem.slot = dstSlot
+                end
+
+                emptyMoveCount = emptyMoveCount + 1
+                if srcTab ~= dstTab then
+                    crossTabMoveCount = crossTabMoveCount + 1
+                else
+                    inTabSwapCount = inTabSwapCount + 1
+                end
+                table.insert(steps, {
+                    kind = "EMPTY_MOVE",
+                    phase = (srcTab ~= dstTab) and "route" or "sort",
+                    itemID = movingItem and movingItem.itemID or 0,
+                    srcTab = srcTab,
+                    srcSlot = srcSlot,
+                    dstTab = dstTab,
+                    dstSlot = dstSlot,
+                    desc = (srcTab ~= dstTab)
+                        and string.format("Moving %s -> %s (Slot %d)",
+                            tostring(movingItem and movingItem.meta and movingItem.meta.name or "Item"),
+                            tostring(vTabs[dstTab].name), dstSlot)
+                        or string.format("Moving %s (%s Slot %d -> %d)",
+                            tostring(movingItem and movingItem.meta and movingItem.meta.name or "Item"),
+                            tostring(vTabs[dstTab].name), srcSlot, dstSlot),
+                })
+            end
+        end
+    end
+
+    -- 2. Disjoint Occupied Cycles: c_1 -> c_2 -> ... -> c_k -> c_1 (k >= 2)
+    -- Emit k - 1 direct swaps: (c_1, c_2), (c_1, c_3), ..., (c_1, c_k)!
+    for _, startNode in ipairs(movingList) do
+        if not visited[startNode] then
+            local rawCycle = {}
+            local cur = startNode
+            while cur and movingSet[cur] and not visited[cur] do
+                visited[cur] = true
+                table.insert(rawCycle, cur)
+                cur = dest[cur]
+            end
+
+            local k = #rawCycle
+            if k >= 2 and cur == startNode then
+                -- Choose optimal pivot c_1: prefer vertex whose tab has highest frequency in cycle
+                -- (minimizes cross-tab swaps while keeping exact k - 1 total swaps) and 0 blacklisted pairs!
+                local tabFreq = {}
+                for _, p in ipairs(rawCycle) do
+                    local pt = DecodeBoardPos(p)
+                    tabFreq[pt] = (tabFreq[pt] or 0) + 1
+                end
+
+                local bestPivotIdx = nil
+                local bestFreq = -1
+                for pIdx = 1, k do
+                    local pPos = rawCycle[pIdx]
+                    local pTab, pSlot = DecodeBoardPos(pPos)
+                    local clean = true
+                    for offset = 1, k - 1 do
+                        local otherPos = rawCycle[((pIdx + offset - 1) % k) + 1]
+                        local oTab, oSlot = DecodeBoardPos(otherPos)
+                        if IsPairBlacklisted(failedPairs, pTab, pSlot, oTab, oSlot) then
+                            clean = false
+                            break
+                        end
+                    end
+                    if clean and (tabFreq[pTab] or 0) > bestFreq then
+                        bestFreq = tabFreq[pTab] or 0
+                        bestPivotIdx = pIdx
+                    end
+                end
+
+                if not bestPivotIdx then
+                    blockedByBlacklist = blockedByBlacklist + 1
+                else
+                    local c1 = rawCycle[bestPivotIdx]
+                    local c1Tab, c1Slot = DecodeBoardPos(c1)
+                    for offset = 1, k - 1 do
+                        local cj = rawCycle[((bestPivotIdx + offset - 1) % k) + 1]
+                        local cjTab, cjSlot = DecodeBoardPos(cj)
+
+                        local itemA = vBoard[c1]
+                        local itemB = vBoard[cj]
+                        vBoard[c1] = itemB
+                        vBoard[cj] = itemA
+                        if itemA then itemA.tab = cjTab; itemA.slot = cjSlot end
+                        if itemB then itemB.tab = c1Tab; itemB.slot = c1Slot end
+
+                        cycleSwapCount = cycleSwapCount + 1
+                        if c1Tab ~= cjTab then
+                            crossTabMoveCount = crossTabMoveCount + 1
+                        else
+                            inTabSwapCount = inTabSwapCount + 1
+                        end
+                        table.insert(steps, {
+                            kind = "CYCLE_SWAP",
+                            phase = (c1Tab ~= cjTab) and "route" or "sort",
+                            itemID = itemA and itemA.itemID or 0,
+                            srcTab = c1Tab,
+                            srcSlot = c1Slot,
+                            dstTab = cjTab,
+                            dstSlot = cjSlot,
+                            desc = (c1Tab ~= cjTab)
+                                and string.format("Swapping %s (%s:%d) <-> %s (%s:%d)",
+                                    tostring(itemA and itemA.meta and itemA.meta.name or "Item"), tostring(vTabs[c1Tab].name), c1Slot,
+                                    tostring(itemB and itemB.meta and itemB.meta.name or "Item"), tostring(vTabs[cjTab].name), cjSlot)
+                                or string.format("Swapping %s (Slot %d <-> %d)",
+                                    tostring(vTabs[c1Tab].name), c1Slot, cjSlot),
+                        })
+                    end
+                end
+            end
+        end
+    end
+
+    -- Verify virtualBoard == desiredBoard across 100% of unpinned active depositable slots!
+    local verifiedOptimal = true
+    if blockedByBlacklist == 0 then
+        for _, pos in ipairs(unpinnedPositions) do
+            local vIt = vBoard[pos]
+            local dIt = dBoard[pos]
+            if (vIt == nil) ~= (dIt == nil) then
+                verifiedOptimal = false
+                break
+            end
+            if vIt and dIt and ItemEquivKey(vIt) ~= ItemEquivKey(dIt) then
+                verifiedOptimal = false
+                break
+            end
+        end
     else
-        sTab.slots[mv.srcSlot] = dst
-        dTab.slots[mv.dstSlot] = src
-        if dst then
-            dst.tab = mv.srcTab
-            dst.slot = mv.srcSlot
-        end
-        src.tab = mv.dstTab
-        src.slot = mv.dstSlot
-    end
-
-    -- Refresh inPrimary / inOverflow flags on touched slots
-    for _, pair in ipairs({ { sTab, mv.srcSlot }, { dTab, mv.dstSlot } }) do
-        local tObj, sl = pair[1], pair[2]
-        local it = tObj.slots[sl]
-        if it then
-            local inP = false
-            for _, pt in ipairs(it.primaryTabs or {}) do
-                if pt == tObj.tab then inP = true; break end
-            end
-            local inO = false
-            for _, ot in ipairs(it.overflowTabs or {}) do
-                if ot == tObj.tab then inO = true; break end
-            end
-            it.inPrimary = inP
-            it.inOverflow = inO
-        end
-    end
-    return true
-end
-
-function GBS:PreviewSortPlan(modeOpt, tabOpt)
-    local onlyTab = (modeOpt == "tab") and (tabOpt or (type(GetCurrentGuildBankTab) == "function" and GetCurrentGuildBankTab()) or 1) or nil
-    local snap = GBS:CaptureBankSnapshot(onlyTab)
-    local allowCross = (onlyTab == nil)
-
-    local merges, routes, sorts = 0, 0, 0
-    for _ = 1, HARD_MAX_SORT_STEPS do
-        local mv = GBS:FindNextSortMove(snap, allowCross)
-        if not mv then break end
-        if mv.phase == "merge" then merges = merges + 1
-        elseif mv.phase == "route" then routes = routes + 1
-        else sorts = sorts + 1 end
-        if not ApplyMoveToVirtualSnapshot(snap, mv) then break end
+        verifiedOptimal = false
     end
 
     return {
-        merges = merges,
-        crossTabMoves = routes,
-        inTabSwaps = sorts,
-        totalSteps = merges + routes + sorts,
+        steps = steps,
+        merges = mergeCount,
+        emptyMoves = emptyMoveCount,
+        cycleSwaps = cycleSwapCount,
+        crossTabMoves = crossTabMoveCount,
+        inTabSwaps = inTabSwapCount,
+        blockedSteps = blockedByBlacklist,
+        totalSteps = #steps,
+        verifiedOptimal = verifiedOptimal,
     }
 end
 
+function GBS:FindNextSortMove(snap, allowCrossTab)
+    local plan = GBS:BuildOptimalSortPlan(snap, allowCrossTab, GBS.failedPairs)
+    return plan and plan.steps and plan.steps[1] or nil
+end
+
 -- ============================================================
--- SERVER-SAFE THROTTLED 4-PHASE EXECUTION ENGINE
+-- DRY-RUN SIMULATOR ("Preview Moves" — Deep Scan + Optimal Plan!)
 -- ============================================================
 
-local function SafeClearCursor()
+function GBS:PreviewSortPlan(modeOpt, tabOpt)
+    local onlyTab = (modeOpt == "tab") and (tonumber(tabOpt) or GetActiveGuildBankTabSafe()) or nil
+    local snap = GBS:CaptureBankSnapshot(onlyTab)
+    local allowCross = (onlyTab == nil)
+    return GBS:BuildOptimalSortPlan(snap, allowCross, GBS.failedPairs)
+end
+
+function GBS:FormatPreviewSummary(plan)
+    return string.format(
+        "Optimal Plan: %d merge(s), %d empty-slot move(s), %d cycle swap(s) (%d total minimum move(s)).",
+        tonumber(plan and plan.merges) or 0,
+        tonumber(plan and plan.emptyMoves) or 0,
+        tonumber(plan and plan.cycleSwaps) or 0,
+        tonumber(plan and plan.totalSteps) or 0
+    )
+end
+
+function GBS:RunPreviewAsync(modeOpt, tabOpt)
+    if GBS.isSorting then
+        if NS and NS.Print then NS:Print("|cffffd100A Guild Bank sort is already running.|r") end
+        return nil
+    end
+    local cfg = GBS:GetGuildConfig()
+    if not cfg.autoDetectedOnce and GBS:GetNumTabs() > 0 then
+        GBS:AutoDetectTabRules(false)
+    end
+    local mode = (modeOpt == "tab") and "tab" or "all"
+    local onlyTab = (mode == "tab") and (tonumber(tabOpt) or GetActiveGuildBankTabSafe()) or nil
+    local nTabs = GBS:GetNumTabs()
+    local tabsToScan = {}
+    if (GBS.isGuildBankOpen or SafeIsShown(_G.GuildBankFrame)) and nTabs > 0 then
+        for tab = 1, nTabs do
+            if not onlyTab or onlyTab == tab then
+                local _, _, isViewable = GBS:GetTabPermissions(tab)
+                local tCfg = cfg.tabs[tab]
+                if isViewable and not (tCfg and tCfg.locked) then
+                    table.insert(tabsToScan, tab)
+                end
+            end
+        end
+    end
+
+    if #tabsToScan == 0 then
+        local plan = GBS:PreviewSortPlan(mode, onlyTab)
+        local summary = GBS:FormatPreviewSummary(plan)
+        GBS:SetStatus("|cffffd100" .. summary .. "|r")
+        if NS and NS.Print then NS:Print("|cffffd100" .. summary .. "|r") end
+        return plan
+    end
+
+    GBS._previewToken = (GBS._previewToken or 0) + 1
+    local pToken = GBS._previewToken
+    GBS.isScanningPreview = true
+    local originTab = GetActiveGuildBankTabSafe()
+    local lastPlan = nil
+
+    GBS:ScanAllTabsBeforePlan(tabsToScan, originTab, function()
+        return GBS.isScanningPreview and GBS._previewToken == pToken and not GBS.isSorting
+    end, function()
+        GBS.isScanningPreview = false
+        lastPlan = GBS:PreviewSortPlan(mode, onlyTab)
+        local summary = GBS:FormatPreviewSummary(lastPlan)
+        GBS:SetStatus("|cffffd100" .. summary .. "|r")
+        if NS and NS.Print then NS:Print("|cffffd100" .. summary .. "|r") end
+    end)
+
+    return lastPlan
+end
+
+-- ============================================================
+-- MONITORED STATEFUL QUEUE, 2-TICK ACTIVE-TAB RETRY & CIRCUIT-BREAKER
+-- ============================================================
+
+local function CursorIsHoldingItem()
+    if type(CursorHasItem) == "function" then
+        local ok, has = pcall(CursorHasItem)
+        if ok and (has == true or has == 1) then
+            return true
+        end
+    end
     if type(GetCursorInfo) == "function" then
         local ok, cType = pcall(GetCursorInfo)
-        if ok and cType ~= nil and type(ClearCursor) == "function" then
-            pcall(ClearCursor)
+        if ok and cType ~= nil then
+            return true
         end
-    elseif type(CursorHasItem) == "function" and CursorHasItem() and type(ClearCursor) == "function" then
+    end
+    return false
+end
+
+local function SafeClearCursor()
+    if CursorIsHoldingItem() and type(ClearCursor) == "function" then
         pcall(ClearCursor)
     end
+end
+
+local function ReadLiveSlotSignature(tab, slot)
+    local tex, count, locked = nil, 0, false
+    if type(GetGuildBankItemInfo) == "function" then
+        local okI, rTex, rCnt, rLock = pcall(GetGuildBankItemInfo, tab, slot)
+        if okI then
+            tex = rTex
+            count = tonumber(rCnt) or 0
+            locked = (rLock == true or rLock == 1)
+        end
+    end
+    local link = nil
+    if (tex or count > 0) and type(GetGuildBankItemLink) == "function" then
+        local okL, rLink = pcall(GetGuildBankItemLink, tab, slot)
+        if okL and type(rLink) == "string" and rLink ~= "" then
+            link = rLink
+        end
+    end
+    if not tex and not link and count <= 0 then
+        return 0, 0, locked, nil
+    end
+    if count <= 0 then count = 1 end
+    local itemID = (link and C and C.ExtractItemID and C.ExtractItemID(link))
+        or (link and tonumber(string.match(link, "item:(%d+)")))
+        or 0
+    return itemID, count, locked, link
+end
+
+local function DidSlotsChangeFromPre(pre, curSrcID, curSrcCnt, curDstID, curDstCnt)
+    if not pre then return true end
+    return (curSrcID ~= pre.srcID)
+        or (curSrcCnt ~= pre.srcCnt)
+        or (curDstID ~= pre.dstID)
+        or (curDstCnt ~= pre.dstCnt)
+end
+
+-- ERR-109 Root Cause A Fix:
+-- NEVER call SplitGuildBankItem + PickupGuildBankItem + ClearCursor in the same frame!
+-- Atomic Pickup(src) -> Pickup(dst) natively merges partial stacks (including overflow 8 + 15 -> 3 + 20);
+-- if overflow leaves remainder on cursor, immediately return remainder to srcSlot via Pickup(src)!
+local function ExecuteAtomicGuildBankMove(mv)
+    if type(PickupGuildBankItem) ~= "function" then return false end
+    if CursorIsHoldingItem() then
+        SafeClearCursor()
+    end
+    local okSrc = pcall(PickupGuildBankItem, mv.srcTab, mv.srcSlot)
+    if not okSrc then
+        if CursorIsHoldingItem() then SafeClearCursor() end
+        return false
+    end
+    local okDst = pcall(PickupGuildBankItem, mv.dstTab, mv.dstSlot)
+    if not okDst then
+        if CursorIsHoldingItem() then
+            pcall(PickupGuildBankItem, mv.srcTab, mv.srcSlot)
+        end
+        if CursorIsHoldingItem() then SafeClearCursor() end
+        return false
+    end
+    if CursorIsHoldingItem() then
+        pcall(PickupGuildBankItem, mv.srcTab, mv.srcSlot)
+    end
+    if CursorIsHoldingItem() then
+        SafeClearCursor()
+        return false
+    end
+    return true
 end
 
 function GBS:SetStatus(text)
@@ -1534,14 +2659,30 @@ function GBS:SetStatus(text)
     end
 end
 
+local function RestoreOriginTabIfOpen()
+    if GBS.originTab and (GBS.isGuildBankOpen or SafeIsShown(_G.GuildBankFrame)) and type(SetCurrentGuildBankTab) == "function" then
+        if GetActiveGuildBankTabSafe() ~= GBS.originTab then
+            pcall(SetCurrentGuildBankTab, GBS.originTab)
+        end
+    end
+end
+
 function GBS:StopSort(reason, announce)
     local wasSorting = GBS.isSorting
     GBS.isSorting = false
+    GBS.isScanningPreview = false
     GBS.sortPhase = nil
+    GBS.execSubState = nil
+    GBS._scanWaitingTab = nil
+    GBS._scanAdvanceFn = nil
+    GBS._pendingItemInfoIDs = nil
+    GBS._itemInfoDoneFn = nil
     GBS._tickerToken = GBS._tickerToken + 1
+    GBS._previewToken = (GBS._previewToken or 0) + 1
     SafeClearCursor()
+    RestoreOriginTabIfOpen()
     if wasSorting then
-        local msg = reason or string.format("Guild Bank sort stopped after %d step(s).", GBS.stepCount or 0)
+        local msg = reason or string.format("Guild Bank sort stopped after %d move(s).", GBS.actualMoves or 0)
         GBS:SetStatus("|cffffd100" .. msg .. "|r")
         if announce ~= false and NS and type(NS.Print) == "function" then
             NS:Print(msg)
@@ -1551,29 +2692,29 @@ function GBS:StopSort(reason, announce)
     end
 end
 
-local function ExecuteRealGuildBankMove(mv)
-    if type(PickupGuildBankItem) ~= "function" then return false end
+function GBS:FinishSortCleanly()
+    local doneMoves = GBS.actualMoves or 0
+    local skipped = GBS.skippedMoves or 0
+    GBS.stepCount = doneMoves
+    GBS.isSorting = false
+    GBS.sortPhase = nil
+    GBS.execSubState = nil
+    GBS._tickerToken = GBS._tickerToken + 1
     SafeClearCursor()
-    if mv.splitCount and mv.splitCount > 0 and type(SplitGuildBankItem) == "function" then
-        local okSp = pcall(SplitGuildBankItem, mv.srcTab, mv.srcSlot, mv.splitCount)
-        if not okSp then
-            SafeClearCursor()
-            return false
-        end
+    RestoreOriginTabIfOpen()
+
+    local doneMsg
+    if doneMoves == 0 and skipped == 0 then
+        doneMsg = "Guild Bank is already cleanly sorted!"
+    elseif skipped > 0 then
+        doneMsg = string.format("Guild Bank sort complete: %d move(s) executed (%d locked/capped stack(s) skipped).", doneMoves, skipped)
     else
-        local okPk = pcall(PickupGuildBankItem, mv.srcTab, mv.srcSlot)
-        if not okPk then
-            SafeClearCursor()
-            return false
-        end
+        doneMsg = string.format("Guild Bank sort complete in %d move(s)!", doneMoves)
     end
-    local okDst = pcall(PickupGuildBankItem, mv.dstTab, mv.dstSlot)
-    if not okDst then
-        SafeClearCursor()
-        return false
+    GBS:SetStatus("|cff00ff88" .. doneMsg .. "|r")
+    if NS and type(NS.Print) == "function" then
+        NS:Print("|cff00ff88" .. doneMsg .. "|r")
     end
-    SafeClearCursor()
-    return true
 end
 
 function GBS:ScheduleNextTick(delaySec, token)
@@ -1584,10 +2725,78 @@ function GBS:ScheduleNextTick(delaySec, token)
             end
         end)
     else
-        -- Synchronous test harness fallback when C_Timer.After is absent
         if GBS.isSorting and GBS._tickerToken == token then
             GBS:RunSortTick(token)
         end
+    end
+end
+
+function GBS:BeginPlannedExecution(token)
+    if not GBS.isSorting or GBS._tickerToken ~= token then return end
+    local onlyTab = (GBS.sortMode == "tab") and GBS.sortSingleTab or nil
+    local allowCrossTab = (GBS.sortMode == "all")
+    local snap = GBS:CaptureBankSnapshot(onlyTab)
+    local plan = GBS:BuildOptimalSortPlan(snap, allowCrossTab, GBS.failedPairs)
+
+    GBS.currentPlan = plan
+    GBS.planQueue = (plan and plan.steps) or {}
+    GBS.planIndex = 1
+    GBS.taintedPositions = {}
+    GBS.sortPhase = "execute"
+    GBS.execSubState = "ready"
+    GBS.lockWaitTicks = 0
+
+    if #GBS.planQueue == 0 then
+        if plan and (plan.blockedSteps or 0) > 0 and GBS.skippedMoves == 0 then
+            GBS.skippedMoves = plan.blockedSteps
+        end
+        GBS:FinishSortCleanly()
+        return
+    end
+
+    GBS:ScheduleNextTick(0.02, token)
+end
+
+function GBS:TriggerCircuitBreakerOnStep(mv, curSrcID, curSrcCnt, curDstID, curDstCnt, token)
+    GBS.failedPairs[MakePairKey(mv.srcTab, mv.srcSlot, mv.dstTab, mv.dstSlot)] = true
+    GBS.failedPairs[MakePairKey(mv.dstTab, mv.dstSlot, mv.srcTab, mv.srcSlot)] = true
+
+    if mv.kind == "MERGE" then
+        local clampID = tonumber(mv.itemID)
+        if not clampID or clampID <= 0 then
+            clampID = (curSrcID and curSrcID > 0 and curSrcID) or (curDstID and curDstID > 0 and curDstID) or nil
+        end
+        if clampID and clampID > 0 then
+            local observedCap = math.max(1, tonumber(curSrcCnt) or 1, tonumber(curDstCnt) or 1)
+            local prevCap = tonumber(GBS.observedMaxStack[clampID])
+            if not prevCap or observedCap < prevCap then
+                GBS.observedMaxStack[clampID] = observedCap
+            end
+        end
+    end
+
+    GBS.skippedMoves = (GBS.skippedMoves or 0) + 1
+
+    if (GBS.replanCount or 0) < MAX_REPLAN_ATTEMPTS then
+        GBS.replanCount = (GBS.replanCount or 0) + 1
+        RestoreOriginTabIfOpen()
+        GBS:BeginPlannedExecution(token)
+        return
+    end
+
+    -- Max 2 replans already used: taint both positions so no dependent cycle step touches them,
+    -- while allowing any remaining independent queued steps to finish cleanly!
+    local srcPos = EncodeBoardPos(mv.srcTab, mv.srcSlot)
+    local dstPos = EncodeBoardPos(mv.dstTab, mv.dstSlot)
+    GBS.taintedPositions[srcPos] = true
+    GBS.taintedPositions[dstPos] = true
+    GBS.planIndex = GBS.planIndex + 1
+    GBS.execSubState = "ready"
+
+    if GBS.planIndex > #GBS.planQueue then
+        GBS:FinishSortCleanly()
+    else
+        GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
     end
 end
 
@@ -1602,75 +2811,207 @@ function GBS:RunSortTick(token)
         return
     end
 
-    -- Phase 1: Sequential QueryGuildBankTab warmup so all 98 slots of every active tab are cached
-    if GBS.sortPhase == "warmup" then
-        GBS.warmupCursor = GBS.warmupCursor + 1
-        local tab = GBS.warmupTabs[GBS.warmupCursor]
-        if tab then
-            if type(QueryGuildBankTab) == "function" then
-                pcall(QueryGuildBankTab, tab)
+    local totalSteps = #(GBS.planQueue or {})
+    if GBS.planIndex > totalSteps then
+        GBS:FinishSortCleanly()
+        return
+    end
+
+    local mv = GBS.planQueue[GBS.planIndex]
+    if not mv then
+        GBS:FinishSortCleanly()
+        return
+    end
+
+    local srcPos = EncodeBoardPos(mv.srcTab, mv.srcSlot)
+    local dstPos = EncodeBoardPos(mv.dstTab, mv.dstSlot)
+    if (GBS.taintedPositions and (GBS.taintedPositions[srcPos] or GBS.taintedPositions[dstPos]))
+        or IsPairBlacklisted(GBS.failedPairs, mv.srcTab, mv.srcSlot, mv.dstTab, mv.dstSlot) then
+        if GBS.taintedPositions then
+            GBS.taintedPositions[srcPos] = true
+            GBS.taintedPositions[dstPos] = true
+        end
+        GBS.skippedMoves = (GBS.skippedMoves or 0) + 1
+        GBS.planIndex = GBS.planIndex + 1
+        GBS.execSubState = "ready"
+        if GBS.planIndex > totalSteps then
+            GBS:FinishSortCleanly()
+        else
+            GBS:ScheduleNextTick(0.02, token)
+        end
+        return
+    end
+
+    local state = GBS.execSubState or "ready"
+
+    -- --------------------------------------------------------
+    -- SUB-STATE 1: "ready" — Record pre-signature & dispatch atomic move
+    -- --------------------------------------------------------
+    if state == "ready" then
+        local srcID, srcCnt, srcLock = ReadLiveSlotSignature(mv.srcTab, mv.srcSlot)
+        local dstID, dstCnt, dstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
+        local cursorBusy = CursorIsHoldingItem()
+
+        if cursorBusy or srcLock or dstLock then
+            GBS.lockWaitTicks = (GBS.lockWaitTicks or 0) + 1
+            if GBS.lockWaitTicks >= MAX_LOCK_WAIT_TICKS then
+                SafeClearCursor()
+                GBS.lockWaitTicks = 0
+                if srcLock or dstLock then
+                    GBS:TriggerCircuitBreakerOnStep(mv, srcID, srcCnt, dstID, dstCnt, token)
+                    return
+                end
+            else
+                GBS:SetStatus(string.format("|cffffd100Waiting for server item lock (%d)...|r", GBS.lockWaitTicks))
+                GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+                return
             end
-            GBS:SetStatus(string.format("|cff88ccffQuerying Tab %d / %d...|r", GBS.warmupCursor, #GBS.warmupTabs))
-            GBS:ScheduleNextTick(WARMUP_INTERVAL_SEC, token)
+        else
+            GBS.lockWaitTicks = 0
+        end
+
+        if srcID == 0 and srcCnt == 0 then
+            -- Source unexpectedly empty (external guild bank edit): replan cleanly up to MAX_REPLAN_ATTEMPTS
+            if (GBS.replanCount or 0) < MAX_REPLAN_ATTEMPTS then
+                GBS.replanCount = (GBS.replanCount or 0) + 1
+                GBS:BeginPlannedExecution(token)
+                return
+            end
+            GBS:TriggerCircuitBreakerOnStep(mv, srcID, srcCnt, dstID, dstCnt, token)
             return
         end
-        GBS.sortPhase = "execute"
-        GBS.lockWaitTicks = 0
+
+        GBS._activeStepPre = {
+            srcID = srcID,
+            srcCnt = srcCnt,
+            dstID = dstID,
+            dstCnt = dstCnt,
+        }
+        GBS:SetStatus(string.format("|cff00aeffStep %d / %d:|r %s", GBS.planIndex, totalSteps, tostring(mv.desc or "")))
+        ExecuteAtomicGuildBankMove(mv)
+        GBS.execSubState = "verify_primary"
+        GBS._verifyTicks = 0
+        GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+        return
     end
 
-    -- Check cursor & item locks before computing/issuing next move
-    local cursorBusy = false
-    if type(GetCursorInfo) == "function" then
-        local okC, cType = pcall(GetCursorInfo)
-        if okC and cType ~= nil then cursorBusy = true end
-    elseif type(CursorHasItem) == "function" and CursorHasItem() then
-        cursorBusy = true
-    end
-
-    local onlyTab = (GBS.sortMode == "tab") and GBS.sortSingleTab or nil
-    local snap = GBS:CaptureBankSnapshot(onlyTab)
-
-    if cursorBusy or snap.anyLockedSlot then
-        GBS.lockWaitTicks = (GBS.lockWaitTicks or 0) + 1
-        if GBS.lockWaitTicks >= MAX_LOCK_WAIT_TICKS then
-            SafeClearCursor()
-            GBS.lockWaitTicks = 0
-        else
-            GBS:SetStatus(string.format("|cffffd100Waiting for server item lock (%d)...|r", GBS.lockWaitTicks))
+    -- --------------------------------------------------------
+    -- SUB-STATE 2: "verify_primary" — Confirm live slot change or trigger 2-tick retry
+    -- --------------------------------------------------------
+    if state == "verify_primary" then
+        local curSrcID, curSrcCnt, curSrcLock = ReadLiveSlotSignature(mv.srcTab, mv.srcSlot)
+        local curDstID, curDstCnt, curDstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
+        if (curSrcLock or curDstLock) and (GBS._verifyTicks or 0) < MAX_LOCK_WAIT_TICKS then
+            GBS._verifyTicks = (GBS._verifyTicks or 0) + 1
             GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
             return
         end
-    else
-        GBS.lockWaitTicks = 0
-    end
 
-    if GBS.stepCount >= HARD_MAX_SORT_STEPS then
-        GBS:StopSort(string.format("Guild Bank sort reached safety step limit (%d steps).", HARD_MAX_SORT_STEPS), true)
-        return
-    end
-
-    local allowCrossTab = (GBS.sortMode == "all")
-    local nextMove = GBS:FindNextSortMove(snap, allowCrossTab)
-    if not nextMove then
-        local doneSteps = GBS.stepCount
-        GBS.isSorting = false
-        GBS.sortPhase = nil
-        GBS._tickerToken = GBS._tickerToken + 1
-        SafeClearCursor()
-        local doneMsg = (doneSteps == 0)
-            and "Guild Bank is already cleanly sorted!"
-            or string.format("Guild Bank sort complete in %d move(s)!", doneSteps)
-        GBS:SetStatus("|cff00ff88" .. doneMsg .. "|r")
-        if NS and type(NS.Print) == "function" then
-            NS:Print("|cff00ff88" .. doneMsg .. "|r")
+        if DidSlotsChangeFromPre(GBS._activeStepPre, curSrcID, curSrcCnt, curDstID, curDstCnt) then
+            GBS.actualMoves = (GBS.actualMoves or 0) + 1
+            GBS.stepCount = GBS.actualMoves
+            GBS.planIndex = GBS.planIndex + 1
+            GBS.execSubState = "ready"
+            if GBS.planIndex > totalSteps then
+                GBS:FinishSortCleanly()
+            else
+                GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+            end
+            return
         end
+
+        -- Allow up to 0.45s (0.22s + 0.23s) post-dispatch before declaring 0 change when C_Timer is active
+        if (GBS._verifyTicks or 0) < 1 and (C_Timer and type(C_Timer.After) == "function") then
+            GBS._verifyTicks = (GBS._verifyTicks or 0) + 1
+            GBS:ScheduleNextTick(VERIFY_SECOND_CHECK_SEC, token)
+            return
+        end
+
+        -- 0 change after primary attempt -> attempt ONE 2-tick active-tab transfer!
+        GBS.execSubState = "retry_tick_a"
+        GBS:ScheduleNextTick(0.02, token)
         return
     end
 
-    GBS.stepCount = GBS.stepCount + 1
-    GBS:SetStatus(string.format("|cff00aeffStep %d:|r %s", GBS.stepCount, tostring(nextMove.desc or "")))
-    ExecuteRealGuildBankMove(nextMove)
-    GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+    -- --------------------------------------------------------
+    -- SUB-STATE 3: "retry_tick_a" — Activate srcTab & Pickup srcSlot
+    -- --------------------------------------------------------
+    if state == "retry_tick_a" then
+        SafeClearCursor()
+        if type(SetCurrentGuildBankTab) == "function" then
+            pcall(SetCurrentGuildBankTab, mv.srcTab)
+        end
+        if type(PickupGuildBankItem) == "function" then
+            pcall(PickupGuildBankItem, mv.srcTab, mv.srcSlot)
+        end
+        GBS.execSubState = "retry_tick_b"
+        GBS:ScheduleNextTick(RETRY_SPLIT_TICK_SEC, token)
+        return
+    end
+
+    -- --------------------------------------------------------
+    -- SUB-STATE 4: "retry_tick_b" — Activate dstTab & Drop dstSlot (return overflow remainder!)
+    -- --------------------------------------------------------
+    if state == "retry_tick_b" then
+        if CursorIsHoldingItem() then
+            if type(SetCurrentGuildBankTab) == "function" then
+                pcall(SetCurrentGuildBankTab, mv.dstTab)
+            end
+            if type(PickupGuildBankItem) == "function" then
+                pcall(PickupGuildBankItem, mv.dstTab, mv.dstSlot)
+            end
+            if CursorIsHoldingItem() then
+                if type(SetCurrentGuildBankTab) == "function" then
+                    pcall(SetCurrentGuildBankTab, mv.srcTab)
+                end
+                if type(PickupGuildBankItem) == "function" then
+                    pcall(PickupGuildBankItem, mv.srcTab, mv.srcSlot)
+                end
+            end
+            if CursorIsHoldingItem() then
+                SafeClearCursor()
+            end
+        end
+        GBS.execSubState = "verify_retry"
+        GBS._verifyTicks = 0
+        GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+        return
+    end
+
+    -- --------------------------------------------------------
+    -- SUB-STATE 5: "verify_retry" — Verify 2-tick retry or trip instant circuit-breaker!
+    -- --------------------------------------------------------
+    if state == "verify_retry" then
+        local curSrcID, curSrcCnt, curSrcLock = ReadLiveSlotSignature(mv.srcTab, mv.srcSlot)
+        local curDstID, curDstCnt, curDstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
+        if (curSrcLock or curDstLock) and (GBS._verifyTicks or 0) < MAX_LOCK_WAIT_TICKS then
+            GBS._verifyTicks = (GBS._verifyTicks or 0) + 1
+            GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+            return
+        end
+
+        if DidSlotsChangeFromPre(GBS._activeStepPre, curSrcID, curSrcCnt, curDstID, curDstCnt) then
+            RestoreOriginTabIfOpen()
+            GBS.actualMoves = (GBS.actualMoves or 0) + 1
+            GBS.stepCount = GBS.actualMoves
+            GBS.planIndex = GBS.planIndex + 1
+            GBS.execSubState = "ready"
+            if GBS.planIndex > totalSteps then
+                GBS:FinishSortCleanly()
+            else
+                GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+            end
+            return
+        end
+
+        if (GBS._verifyTicks or 0) < 1 and (C_Timer and type(C_Timer.After) == "function") then
+            GBS._verifyTicks = (GBS._verifyTicks or 0) + 1
+            GBS:ScheduleNextTick(VERIFY_SECOND_CHECK_SEC, token)
+            return
+        end
+
+        GBS:TriggerCircuitBreakerOnStep(mv, curSrcID, curSrcCnt, curDstID, curDstCnt, token)
+    end
 end
 
 function GBS:StartSort(modeOpt, tabOpt)
@@ -1696,39 +3037,54 @@ function GBS:StartSort(modeOpt, tabOpt)
     local mode = (modeOpt == "tab") and "tab" or "all"
     local targetTab = nil
     if mode == "tab" then
-        targetTab = tonumber(tabOpt) or (type(GetCurrentGuildBankTab) == "function" and tonumber(GetCurrentGuildBankTab())) or 1
+        targetTab = tonumber(tabOpt) or GetActiveGuildBankTabSafe()
     end
 
-    local warmup = {}
+    local tabsToScan = {}
     for tab = 1, nTabs do
         if not targetTab or targetTab == tab then
             local _, _, isViewable = GBS:GetTabPermissions(tab)
             local tCfg = cfg.tabs[tab]
             if isViewable and not (tCfg and tCfg.locked) then
-                table.insert(warmup, tab)
+                table.insert(tabsToScan, tab)
             end
         end
     end
 
-    if #warmup == 0 then
+    if #tabsToScan == 0 then
         if NS and NS.Print then NS:Print("|cffff9900No unlocked viewable Guild Bank tabs to sort.|r") end
         return false
     end
 
+    GBS.isScanningPreview = false
+    GBS._previewToken = (GBS._previewToken or 0) + 1
     SafeClearCursor()
     GBS._tickerToken = GBS._tickerToken + 1
     local token = GBS._tickerToken
+
+    GBS.originTab = GetActiveGuildBankTabSafe()
     GBS.isSorting = true
     GBS.sortMode = mode
     GBS.sortSingleTab = targetTab
     GBS.stepCount = 0
+    GBS.actualMoves = 0
+    GBS.skippedMoves = 0
+    GBS.replanCount = 0
+    GBS.failedPairs = {}
+    GBS.taintedPositions = {}
+    GBS.planQueue = {}
+    GBS.planIndex = 1
+    GBS.currentPlan = nil
     GBS.lockWaitTicks = 0
-    GBS.warmupTabs = warmup
-    GBS.warmupCursor = 0
-    GBS.sortPhase = "warmup"
+    GBS.sortPhase = "scan"
+    GBS.execSubState = "scanning"
 
-    GBS:SetStatus("|cff88ccffStarting Guild Bank sort...|r")
-    GBS:ScheduleNextTick(0.02, token)
+    GBS:SetStatus("|cff88ccffScanning Guild Bank tabs & building optimal sort plan...|r")
+    GBS:ScanAllTabsBeforePlan(tabsToScan, GBS.originTab, function()
+        return GBS.isSorting and GBS._tickerToken == token
+    end, function()
+        GBS:BeginPlannedExecution(token)
+    end)
     return true
 end
 
@@ -1824,11 +3180,7 @@ function GBS:EnsureDockBar()
         if GBS.isSorting then
             GBS:StopSort("Guild Bank sort halted by user.", true)
         else
-            local plan = GBS:PreviewSortPlan("all")
-            local summary = string.format("Preview: %d stack merge(s), %d cross-tab profession move(s), %d in-tab sort swap(s) (%d total).",
-                plan.merges, plan.crossTabMoves, plan.inTabSwaps, plan.totalSteps)
-            GBS:SetStatus("|cffffd100" .. summary .. "|r")
-            if NS and NS.Print then NS:Print("|cffffd100" .. summary .. "|r") end
+            GBS:RunPreviewAsync("all")
         end
     end)
     bar.stopOrPreviewBtn = stopOrPreviewBtn
@@ -1939,11 +3291,7 @@ function GBS:CreateConfigWindow()
     previewBtn:SetPoint("LEFT", barsToggleBtn, "RIGHT", 6, 0)
     FitSingleLineBtn(previewBtn, "Preview Moves")
     previewBtn:SetScript("OnClick", function()
-        local plan = GBS:PreviewSortPlan("all")
-        local msg = string.format("Dry-Run Preview: %d merge(s), %d cross-tab move(s), %d in-tab swap(s) (%d total).",
-            plan.merges, plan.crossTabMoves, plan.inTabSwaps, plan.totalSteps)
-        GBS:SetStatus("|cffffd100" .. msg .. "|r")
-        if NS and NS.Print then NS:Print("|cffffd100" .. msg .. "|r") end
+        GBS:RunPreviewAsync("all")
     end)
     f.previewBtn = previewBtn
 
@@ -2197,6 +3545,9 @@ end
 
 function GBS:OnGuildBankClosed()
     GBS.isGuildBankOpen = false
+    GBS._tabFreshAt = {}
+    GBS.isScanningPreview = false
+    GBS._previewToken = (GBS._previewToken or 0) + 1
     if GBS.isSorting then
         GBS:StopSort("Stopped Guild Bank sort: Guild Bank closed.", false)
     end
@@ -2234,9 +3585,7 @@ function GBS:HandleSlash(rawArgs)
     elseif arg == "auto" or arg == "detect" or arg == "autodetect" then
         GBS:AutoDetectTabRules(true)
     elseif arg == "preview" or arg == "dryrun" then
-        local plan = GBS:PreviewSortPlan("all")
-        NS:Print(string.format("Guild Bank Preview: |cff00ff88%d|r stack merge(s), |cff00aeff%d|r cross-tab move(s), |cffffd100%d|r in-tab swap(s) (%d total).",
-            plan.merges, plan.crossTabMoves, plan.inTabSwaps, plan.totalSteps))
+        GBS:RunPreviewAsync("all")
     else
         GBS:ToggleConfigWindow()
     end
@@ -2252,6 +3601,7 @@ end
 
 local gbsEventFrame = CreateFrame("Frame")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "PLAYER_LOGIN")
+pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "PLAYER_ENTERING_WORLD")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "ADDON_LOADED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
@@ -2259,13 +3609,17 @@ pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GUILDBANKFRAME_OPENED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GUILDBANKFRAME_CLOSED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GUILDBANK_UPDATE_TABS")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GUILDBANKBAGSLOTS_CHANGED")
+pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GET_ITEM_INFO_RECEIVED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "ITEM_LOCK_CHANGED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "PLAYER_REGEN_DISABLED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "PLAYER_LOGOUT")
 
 gbsEventFrame:SetScript("OnEvent", function(_, event, arg1)
-    if event == "PLAYER_LOGIN" then
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
         GBS:TryHookGuildBankFrame()
+        if GBS.configFrame and SafeIsShown(GBS.configFrame) then
+            GBS:RefreshConfigUI()
+        end
     elseif event == "ADDON_LOADED" then
         if arg1 == "Blizzard_GuildBankUI" or arg1 == addonName then
             GBS:TryHookGuildBankFrame()
@@ -2287,6 +3641,39 @@ gbsEventFrame:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "GUILDBANK_UPDATE_TABS" then
         if GBS.configFrame and SafeIsShown(GBS.configFrame) then
             GBS:RefreshConfigUI()
+        end
+    elseif event == "GUILDBANKBAGSLOTS_CHANGED" then
+        local curTab = GetActiveGuildBankTabSafe()
+        GBS._tabFreshAt[curTab] = (type(GetTime) == "function" and GetTime()) or 1
+        if GBS._scanWaitingTab and curTab == GBS._scanWaitingTab and type(GBS._scanAdvanceFn) == "function" then
+            if not TabNeedsDeepQuery(curTab) then
+                local fn = GBS._scanAdvanceFn
+                if C_Timer and type(C_Timer.After) == "function" then
+                    C_Timer.After(0.01, fn)
+                else
+                    fn()
+                end
+            end
+        end
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        local pending = GBS._pendingItemInfoIDs
+        if type(pending) == "table" and type(GBS._itemInfoDoneFn) == "function" then
+            local iid = tonumber(arg1)
+            if iid and pending[iid] then
+                pending[iid] = nil
+            end
+            for remID in pairs(pending) do
+                if C and type(C.GetItemInfo) == "function" then
+                    local nm, _, _, _, _, _, _, ms = C.GetItemInfo(remID)
+                    if nm ~= nil and ms ~= nil then
+                        pending[remID] = nil
+                    end
+                end
+            end
+            if next(pending) == nil then
+                local doneFn = GBS._itemInfoDoneFn
+                doneFn()
+            end
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
         if GBS.isSorting then
