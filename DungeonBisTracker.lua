@@ -23,7 +23,8 @@ DBT.minimized = false
 DBT.selectedDungeonKey = nil
 DBT.currentDungeonKey = nil
 DBT.instanceEventsActive = false
-DBT._lastBossKillAt = {} -- [dungeonKey::bossKey] = GetTime() (60s triple-signal dedupe)
+DBT._lastBossKillAt = {} -- [dungeonKey::bossKey] = GetTime() (60s multi-signal dedupe)
+DBT._seenCorpseGUIDs = {} -- [guid] = true (anti-double-count guard for dead-corpse checks)
 DBT._resetHooked = false
 
 local RUN_PERSIST_WINDOW_SECS = 1800 -- 30 minutes without reset preserves corpse runs & /reload
@@ -81,6 +82,20 @@ local function SafeNum(val)
         return nil
     end)
     return ok and n or nil
+end
+
+local function SafeUnitBool(fn, unit)
+    if type(fn) ~= "function" then return false end
+    local ok, res = pcall(fn, unit)
+    if (not ok) or IsSecretSafe(res) then return false end
+    return res and true or false
+end
+
+local function SafeUnitStr(fn, unit)
+    if type(fn) ~= "function" then return nil end
+    local ok, res = pcall(fn, unit)
+    if (not ok) or res == nil or IsSecretSafe(res) then return nil end
+    return SafeStr(res)
 end
 
 local function Trim(s)
@@ -666,6 +681,8 @@ function DBT:MarkInstancesReset()
     if type(cdb.activeRun) == "table" then
         cdb.activeRun.wasReset = true
     end
+    self._seenCorpseGUIDs = {}
+    self._lastBossKillAt = {}
 end
 
 function DBT:StartOrResumeRun(dungeonKey)
@@ -684,6 +701,13 @@ function DBT:StartOrResumeRun(dungeonKey)
         if type(run.seenSubBosses) ~= "table" then run.seenSubBosses = {} end
         if type(run.spawnNotes) ~= "table" then run.spawnNotes = {} end
         return run, false
+    end
+
+    self._seenCorpseGUIDs = {}
+    for k in pairs(self._lastBossKillAt) do
+        if str_find(k, tostring(dungeonKey) .. "::", 1, true) == 1 then
+            self._lastBossKillAt[k] = nil
+        end
     end
 
     run = {
@@ -716,6 +740,7 @@ function DBT:ResetCurrentRun(dungeonKey, resetAttempts)
         cdb.activeRun.startedAt = nowTs
         cdb.activeRun.lastSeenInsideAt = nowTs
     end
+    self._seenCorpseGUIDs = {}
     for k in pairs(self._lastBossKillAt) do
         if str_find(k, dKey .. "::", 1, true) == 1 then
             self._lastBossKillAt[k] = nil
@@ -793,7 +818,7 @@ function DBT:MatchSlainBoss(dungeonKey, rawBossName)
     return matched, spawnNote
 end
 
--- Deduplicated boss kill handler: BOSS_KILL + ENCOUNTER_END + UNIT_DIED => strictly +1 attempt!
+-- Deduplicated boss kill handler: BOSS_KILL + ENCOUNTER_END + Out-of-Combat Corpse Check => strictly +1 attempt!
 function DBT:RecordBossKill(dungeonKey, rawBossName, sourceTag)
     local dKey = dungeonKey or self.currentDungeonKey
     if not dKey then return false end
@@ -979,6 +1004,90 @@ function DBT:AdjustBossAttempts(dungeonKey, bossKey, bossName, delta)
     self:Refresh()
 end
 
+-- ERR-106: 100% Interface 16001-safe out-of-combat dead-boss corpse check for Classic mini-bosses,
+-- rare spawns, BRD Ring of Law arena bosses, and Scholomance mini-bosses that may not fire BOSS_KILL.
+local CORPSE_UNITS = { "target", "mouseover", "softinteract" }
+
+function DBT:InspectDeadBossUnits(sourceTag)
+    local dKey = self.currentDungeonKey
+    if not dKey then return false end
+    if InCombatLockdown and InCombatLockdown() then
+        return false
+    end
+    if type(UnitExists) ~= "function" then return false end
+
+    self._seenCorpseGUIDs = self._seenCorpseGUIDs or {}
+    local cdb = self:EnsureCharDB()
+    local run = cdb.activeRun
+    if type(run) ~= "table" or run.dungeonKey ~= dKey then
+        run = self:StartOrResumeRun(dKey)
+    end
+    run.clearedBosses = run.clearedBosses or {}
+    run.seenSubBosses = run.seenSubBosses or {}
+
+    local anyRecorded = false
+    local subBossChanged = false
+
+    for i = 1, #CORPSE_UNITS do
+        local u = CORPSE_UNITS[i]
+        if SafeUnitBool(UnitExists, u)
+            and (not SafeUnitBool(UnitIsPlayer, u))
+            and (SafeUnitBool(UnitIsDead, u) or SafeUnitBool(UnitIsDeadOrGhost, u))
+        then
+            local guid = SafeUnitStr(UnitGUID, u)
+            local alreadySeenGUID = (guid ~= nil and guid ~= "" and self._seenCorpseGUIDs[guid] == true)
+            if not alreadySeenGUID then
+                local unitName = SafeUnitStr(UnitName, u)
+                if unitName and unitName ~= "" then
+                    local prevSubCount = 0
+                    if dKey == "scholomance" then
+                        for _ in pairs(run.seenSubBosses) do prevSubCount = prevSubCount + 1 end
+                    end
+
+                    local matchedKeys = self:MatchSlainBoss(dKey, unitName)
+
+                    if dKey == "scholomance" then
+                        local newSubCount = 0
+                        for _ in pairs(run.seenSubBosses) do newSubCount = newSubCount + 1 end
+                        if newSubCount > prevSubCount then
+                            subBossChanged = true
+                            if guid and guid ~= "" then
+                                self._seenCorpseGUIDs[guid] = true
+                            end
+                        end
+                    end
+
+                    if #matchedKeys > 0 then
+                        if guid and guid ~= "" then
+                            self._seenCorpseGUIDs[guid] = true
+                        end
+                        -- Anti-double-count guard: never re-increment attempts from corpse target/mouseover/loot
+                        -- if this bossKey is already cleared in the current activeRun!
+                        local needsRecord = false
+                        for kIdx = 1, #matchedKeys do
+                            local bKey = matchedKeys[kIdx]
+                            if run.clearedBosses[bKey] ~= true then
+                                needsRecord = true
+                                break
+                            end
+                        end
+                        if needsRecord then
+                            if self:RecordBossKill(dKey, unitName, sourceTag or "CORPSE_CHECK") then
+                                anyRecorded = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if subBossChanged and (not anyRecorded) and self.frame and self.frame:IsShown() then
+        self:Refresh()
+    end
+    return anyRecorded or subBossChanged
+end
+
 -- ============================================================================
 -- Dynamic Event Frame (0.00 ms Idle Outside Tracked Instances)
 -- ============================================================================
@@ -987,12 +1096,14 @@ local evtFrame = CreateFrame("Frame")
 local INSTANCE_ONLY_EVENTS = {
     "BOSS_KILL",
     "ENCOUNTER_END",
-    "COMBAT_LOG_EVENT_UNFILTERED",
     "LOOT_OPENED",
     "LOOT_CLOSED",
     "CHAT_MSG_LOOT",
     "BAG_UPDATE_DELAYED",
     "PLAYER_EQUIPMENT_CHANGED",
+    "PLAYER_REGEN_ENABLED",
+    "PLAYER_TARGET_CHANGED",
+    "UPDATE_MOUSEOVER_UNIT",
 }
 
 local function SafeReg(ev)
@@ -1771,22 +1882,13 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
         if success == 1 and encName and encName ~= "" then
             DBT:RecordBossKill(DBT.currentDungeonKey, encName, "ENCOUNTER_END")
         end
-    elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
-        if type(CombatLogGetCurrentEventInfo) == "function" then
-            local ok, _, subEvent, _, _, _, _, _, destGUID, destName = pcall(CombatLogGetCurrentEventInfo)
-            if ok then
-                local se = SafeStr(subEvent)
-                if se == "UNIT_DIED" or se == "PARTY_KILL" then
-                    local dn = SafeStr(destName)
-                    local _ = SafeStr(destGUID) -- secret-shielded read
-                    if dn and dn ~= "" then
-                        DBT:RecordBossKill(DBT.currentDungeonKey, dn, se)
-                    end
-                end
-            end
-        end
     elseif event == "LOOT_OPENED" or event == "LOOT_CLOSED" then
-        DBT:SyncOwnedItemsInActiveDungeon()
+        DBT:InspectDeadBossUnits(event)
+        if DBT:SyncOwnedItemsInActiveDungeon() and DBT.frame and DBT.frame:IsShown() then
+            DBT:Refresh()
+        end
+    elseif event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" then
+        DBT:InspectDeadBossUnits(event)
     elseif event == "CHAT_MSG_LOOT" then
         DBT:HandleSelfLootMessage(arg1)
     elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" then

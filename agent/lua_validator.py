@@ -28,6 +28,27 @@ FORBIDDEN_TOS_PATTERNS = [
     (r"'/script\b", "Slash /script command violates IllusoryBias TOS guardrail"),
 ]
 
+# ERR-106: Strictly forbidden WoW 12.0 (Interface 16001 / WoW: Forever 1.60.1) BlizzardOnly APIs & Events.
+# Registering or calling these from any addon triggers C++ ADDON_ACTION_FORBIDDEN even inside pcall!
+FORBIDDEN_INTERFACE_16001_PATTERNS = [
+    (
+        r"\bCOMBAT_LOG_EVENT_UNFILTERED\b",
+        "P0 Interface 16001 Forbidden Blizzard-Only API: COMBAT_LOG_EVENT_UNFILTERED triggers ADDON_ACTION_FORBIDDEN",
+    ),
+    (
+        r"\bCOMBAT_LOG_EVENT\b",
+        "P0 Interface 16001 Forbidden Blizzard-Only API: COMBAT_LOG_EVENT triggers ADDON_ACTION_FORBIDDEN",
+    ),
+    (
+        r"\bCombatLogGetCurrentEventInfo\b",
+        "P0 Interface 16001 Forbidden Blizzard-Only API: CombatLogGetCurrentEventInfo is restricted to Blizzard UI",
+    ),
+    (
+        r"\bC_CombatLog\b",
+        "P0 Interface 16001 Forbidden Blizzard-Only API: C_CombatLog namespace is restricted to Blizzard UI",
+    ),
+]
+
 
 def strip_comments_and_strings(txt: str, keep_strings: bool = False) -> str:
     """Single-pass Lua scanner that accurately distinguishes -- comments from -- inside strings."""
@@ -111,11 +132,14 @@ def validate_lua_file(path: Path) -> list[str]:
     if cleaned.count("{") != cleaned.count("}"):
         errors.append(f"{path}: unmatched curly braces")
 
-    # 3. Blizzard TOS compliance check (comments stripped, strings preserved)
+    # 3. Blizzard TOS & Interface 16001 Forbidden BlizzardOnly API check (comments stripped, strings preserved)
     no_comments = strip_comments_and_strings(txt, keep_strings=True)
     for pattern, reason in FORBIDDEN_TOS_PATTERNS:
         if re.search(pattern, no_comments):
             errors.append(f"{path}: TOS GUARDRAIL FAILED — {reason}")
+    for pattern, reason in FORBIDDEN_INTERFACE_16001_PATTERNS:
+        if re.search(pattern, no_comments):
+            errors.append(f"{path}: INTERFACE 16001 FORBIDDEN API — {reason}")
 
     # 4. Real Lua bytecode parse check via luac -p if available
     luac_bin = shutil.which("luac") or shutil.which("luac5.1") or shutil.which("luac5.4")

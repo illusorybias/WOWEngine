@@ -2,7 +2,7 @@
 ## Title: |cff00aeffWOWEngine|r -- |cfff5a623ForeverCrest Detector|r
 ## Notes: Embedded 5-layer Crest of Lordaeron hidden shield detector, loud alert sound, pulsing Minimap marker & party-synced 5-spot HUD inside Ruins of Lordaeron (instance 2999) for WOWEngine (WoW: Forever 16001). Dormant (0.00 ms) everywhere else. Auto-yields cleanly if standalone ForeverCrest is installed.
 ## Author: IllusoryBias
-## Version: 1.70.1
+## Version: 1.70.1.01
 ## Dependencies: WOWEngine
 ## OptionalDeps: ForeverCrest
 ## Group: WOWEngine
