@@ -721,8 +721,26 @@ function SP:Init()
                 WOWEngineDB.specialtyItemGuardEnabled = v
             end
         end,
-        "Automatically tags gear with profession bonuses (e.g. Herb+2, Fish+5, Mine+5, Skin+5, Spurs, Fishing Poles, Enchanting Rods) plus your Ctrl+Alt+Click custom tags, and prompts before allowing Vendor Sell, Disenchant, or BoE auto-mail.")
+        "Automatically tags gear with profession bonuses (e.g. Herb+2, Fish+5, Mine+5, Skin+5, Fishing Poles, Enchanting Rods) plus your Ctrl+Alt+Click custom tags, and prompts before allowing Vendor Sell, Disenchant, or BoE auto-mail.")
     cbSpecialtyGuard:SetPoint("TOPLEFT", cbSuppressMC, "BOTTOMLEFT", 0, -4)
+
+    local cbSpecialtySpeed = CreateOptCheckbox(pMail, "Include Movement, Swim & Mount Speed Bonus Gear",
+        function()
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsSpeedBonusesEnabled) == "function" then
+                return NS.SpecialtyGearGuard:IsSpeedBonusesEnabled()
+            end
+            return not (WOWEngineDB and WOWEngineDB.specialtyProtectSpeedBonuses == false)
+        end,
+        function(v)
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.SetSpeedBonusesEnabled) == "function" then
+                NS.SpecialtyGearGuard:SetSpeedBonusesEnabled(v, false)
+            else
+                NS:EnsureDB()
+                WOWEngineDB.specialtyProtectSpeedBonuses = v
+            end
+        end,
+        "When enabled (default), also auto-protects Movement Speed (Minor Speed boot enchant, Nifty Stopwatch, Goblin/Gnomish Rocket Boots, Swift Boots, Runeblade of Baron Rivendare, Arathi Basin Boots), Mount Speed (Mithril Spurs, Riding Skill gloves, Carrot on a Stick), and Swim Speed (Azure Silk Belt, Hydrocane) gear. Uncheck to restrict auto-protection strictly to Profession Skill gear & manual custom tags.")
+    cbSpecialtySpeed:SetPoint("TOPLEFT", cbSpecialtyGuard, "BOTTOMLEFT", 18, -2)
 
     local cbIconSearch = CreateOptCheckbox(pMail, "Attach Search & Sort Panel to Macro, Bank Tab & Gear Icon Pickers",
         function()
@@ -740,7 +758,7 @@ function SP:Init()
             end
         end,
         "Docks WOWEngine's searchable & sortable icon picker companion onto MacroPopupFrame, GuildBankPopupFrame, Personal/Warband Bank Tab settings, and Equipment Set icon pickers.")
-    cbIconSearch:SetPoint("TOPLEFT", cbSpecialtyGuard, "BOTTOMLEFT", 0, -4)
+    cbIconSearch:SetPoint("TOPLEFT", cbSpecialtySpeed, "BOTTOMLEFT", -18, -4)
 
     local bMultiMode = CreateFrame("Button", nil, pMail, "UIPanelButtonTemplate")
     bMultiMode:SetSize(215, 22)
@@ -823,6 +841,7 @@ function SP:Init()
         cbMailEqBoE:Refresh()
         cbSuppressMC:Refresh()
         cbSpecialtyGuard:Refresh()
+        cbSpecialtySpeed:Refresh()
         cbIconSearch:Refresh()
         RefreshModeButtons()
     end)

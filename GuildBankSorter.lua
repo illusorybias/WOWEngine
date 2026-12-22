@@ -1881,8 +1881,8 @@ function GBS:CreateConfigWindow()
     titleFS:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -14)
     titleFS:SetPoint("RIGHT", f, "TOPRIGHT", -176, -14)
     titleFS:SetJustifyH("LEFT")
-    if titleFS.SetWordWrap then titleFS.SetWordWrap(false) end
-    if titleFS.SetMaxLines then titleFS.SetMaxLines(1) end
+    if titleFS.SetWordWrap then titleFS:SetWordWrap(false) end
+    if titleFS.SetMaxLines then titleFS:SetMaxLines(1) end
     titleFS:SetText("|cff00aeffWOWEngine|r Guild Bank Profession Auto-Sorter")
     f.titleFS = titleFS
 
@@ -2016,8 +2016,8 @@ function GBS:CreateConfigWindow()
     rightSub:SetPoint("TOPLEFT", rightHdr, "BOTTOMLEFT", 0, -4)
     rightSub:SetPoint("RIGHT", rightPanel, "RIGHT", -12, 0)
     rightSub:SetJustifyH("LEFT")
-    if rightSub.SetWordWrap then rightSub.SetWordWrap(false) end
-    if rightSub.SetMaxLines then rightSub.SetMaxLines(1) end
+    if rightSub.SetWordWrap then rightSub:SetWordWrap(false) end
+    if rightSub.SetMaxLines then rightSub:SetMaxLines(1) end
     rightSub:SetText("Click one or more professions/categories routed into this tab:")
     f.rightSub = rightSub
 

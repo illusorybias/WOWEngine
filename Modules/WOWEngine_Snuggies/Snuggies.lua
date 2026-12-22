@@ -76,7 +76,7 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.1.0.02"
+S.VERSION = "1.1.0.03"
 
 -- WoW 12.0 (Interface 16001) Secret Value Guard (ERR-088 / ERR-101):
 -- Prevents "attempt to compare a secret number value" on unit/aura/raid-target/cooldown APIs!
@@ -184,6 +184,11 @@ S._wasInSleepingBag = false
 S._wasHostingDiamond = false
 S._diamondClearedOnBagExit = false
 S._manualHostDiamondArmed = false
+S._manualHostOverride = false
+S._curHubLine = nil
+S._curHubIsHost = nil
+S._curHubUseHumor = nil
+S._pendingPostCombatSayMode = nil
 S._pendingClearDiamond = false
 S._pendingClearReason = nil
 S._bagExpiryTimer = nil
@@ -425,9 +430,54 @@ function S:ResolveHardwareChatTarget(prefChannel, fallbackWhenNoGeneral)
     return "/say", "/s", "SAY", "Say (/s)", false, nil
 end
 
-function S:GetChatMacroForChannel(line, prefChannel, fallbackWhenNoGeneral)
+local function SanitizeChatLine(line, maxBytes)
+    local clean = tostring(line or "")
+    if str_find(clean, "[\r\n]") then
+        clean = str_gsub(clean, "[\r\n]+", " ")
+    end
+    if str_find(clean, "%s%s") then
+        clean = str_gsub(clean, "%s%s+", " ")
+    end
+    clean = (clean:gsub("^%s+", ""):gsub("%s+$", ""))
+    local cap = tonumber(maxBytes)
+    if cap then
+        cap = math_max(1, math_floor(cap))
+        if #clean > cap then
+            if cap <= 3 then
+                clean = str_sub(clean, 1, cap)
+            else
+                local limit = cap - 3
+                local cut = str_sub(clean, 1, limit)
+                local lastSpace = nil
+                for idx = #cut, math_max(1, #cut - 24), -1 do
+                    if str_sub(cut, idx, idx) == " " then
+                        lastSpace = idx
+                        break
+                    end
+                end
+                if lastSpace and lastSpace > 8 then
+                    cut = (str_sub(cut, 1, lastSpace - 1):gsub("%s+$", ""))
+                else
+                    cut = (cut:gsub("%s+$", ""))
+                end
+                clean = cut .. "..."
+            end
+        end
+    end
+    return clean
+end
+
+function S:SanitizeChatLine(line, maxBytes)
+    return SanitizeChatLine(line, maxBytes)
+end
+
+function S:GetChatMacroForChannel(line, prefChannel, fallbackWhenNoGeneral, reservePrefixBytes)
     local slash, shortTag, resolvedMode, displayName, fellBack, chId = self:ResolveHardwareChatTarget(prefChannel, fallbackWhenNoGeneral)
-    return slash .. " " .. tostring(line or ""), shortTag, resolvedMode, displayName, fellBack, chId
+    local reserve = math_max(0, math_floor(tonumber(reservePrefixBytes) or 0))
+    local maxTotal = math_max(#slash + 2, 255 - reserve)
+    local maxLineBytes = math_max(1, maxTotal - (#slash + 1))
+    local cleanLine = SanitizeChatLine(line, maxLineBytes)
+    return slash .. " " .. cleanLine, shortTag, resolvedMode, displayName, fellBack, chId
 end
 
 function S:RefreshHubSecureButton(force)
@@ -439,7 +489,7 @@ function S:RefreshHubSecureButton(force)
         return
     end
     local slot = f.hubAskSlotBtn
-    local hubLbl, hubMacro = self:GetHubSayButtonSpec()
+    local hubLbl, hubMacro = self:GetHubSayButtonSpec(false)
     if force or slot._lastHubLbl ~= hubLbl or slot._lastHubMacro ~= hubMacro then
         slot._lastHubLbl = hubLbl
         slot._lastHubMacro = hubMacro
@@ -570,7 +620,7 @@ function S:GetHostLeaveLine()
 end
 
 function S:GetHostLeaveMacroText(prefChannel)
-    return self:GetChatMacroForChannel(self:GetHostLeaveLine(), prefChannel or self:GetShoutChatChannel(), "SAY")
+    return self:GetChatMacroForChannel(self:GetHostLeaveLine(), prefChannel or self:GetShoutChatChannel(), "SAY", 40)
 end
 
 -- FU-087: 1,000 unique fun Host Invite shouts (Fisher-Yates non-repeating shuffle bag)
@@ -584,19 +634,32 @@ function S:GetHostInviteLine()
 end
 
 function S:GetHostInviteMacroText()
-    local macroText, shortTag, resolvedMode, displayName, fellBack, chId =
-        self:GetChatMacroForChannel(self:GetHostInviteLine(), self:GetShoutChatChannel(), "SAY")
-    macroText = self:WithHostDiamondMacro(macroText)
-    return macroText, shortTag, resolvedMode, displayName, fellBack, chId
+    local rawMacro, shortTag, resolvedMode, displayName, fellBack, chId =
+        self:GetChatMacroForChannel(self:GetHostInviteLine(), self:GetShoutChatChannel(), "SAY", 40)
+    local macroText = self:WithHostDiamondMacro(rawMacro)
+    return macroText, shortTag, resolvedMode, displayName, fellBack, chId, rawMacro
 end
 
-function S:GetHubSayButtonSpec()
+function S:GetHubSayButtonSpec(advanceLine)
     local db = self:EnsureDB()
-    if db.settings.hostEnabled or self:IsCurrentGroupHost() then
-        local macroText, shortTag = self:GetHostInviteMacroText()
+    local wantHost = (db.settings.hostEnabled == true) or (self:IsCurrentGroupHost() == true)
+    local useHumor = (db.settings.useHumorousAskLines ~= false)
+    if advanceLine
+        or type(self._curHubLine) ~= "string"
+        or self._curHubLine == ""
+        or self._curHubIsHost ~= wantHost
+        or self._curHubUseHumor ~= useHumor
+    then
+        self._curHubLine = wantHost and self:GetHostInviteLine() or self:GetAskLine()
+        self._curHubIsHost = wantHost
+        self._curHubUseHumor = useHumor
+    end
+    if wantHost then
+        local rawMacro, shortTag = self:GetChatMacroForChannel(self._curHubLine, self:GetShoutChatChannel(), "SAY", 40)
+        local macroText = self:WithHostDiamondMacro(rawMacro)
         return "Host (" .. shortTag .. ")", macroText, true
     end
-    local macroText, shortTag = self:GetAskMacroText()
+    local macroText, shortTag = self:GetChatMacroForChannel(self._curHubLine, self:GetShoutChatChannel(), "SAY")
     return "Ask (" .. shortTag .. ")", macroText, false
 end
 
@@ -703,24 +766,21 @@ end
 
 function S:GetThankYouMessage(buffInfo)
     local db = self:EnsureDB()
-    local base = self:GetBaseThankLine()
+    local base = SanitizeChatLine(self:GetBaseThankLine(), 245)
     if db.settings.smartBuffAskOnThanks == false then
         return base
     end
-    local suffix = self:BuildSmartBuffSuffix(buffInfo)
+    local suffix = SanitizeChatLine(self:BuildSmartBuffSuffix(buffInfo))
     if suffix == "" then
         return base
     end
     local combined = base .. " " .. suffix
-    if #combined <= 248 then
+    if #combined <= 245 then
         return combined
     end
     -- Keep the smart buff ask intact if a long line would approach WoW's 255-byte chat limit
-    local fallback = CLASSIC_THANK_LINE .. " " .. suffix
-    if #fallback <= 248 then
-        return fallback
-    end
-    return str_sub(fallback, 1, 248)
+    local fallback = SanitizeChatLine(CLASSIC_THANK_LINE .. " " .. suffix, 245)
+    return fallback
 end
 
 function S:GetThankYouMacroText(buffInfo)
@@ -1326,6 +1386,10 @@ function S:IsHostActive()
     if not self:HasOpenPartySlot() then
         return false
     end
+    -- ERR-107: Respect explicit manual Toggle Host ON (e.g. hosting a Campfire / Tent camp while Sleeping Bag is on CD!)
+    if self._manualHostOverride == true then
+        return true
+    end
     -- Host must either have bag actively down OR own a Cozy Sleeping Bag in bags
     if time() <= (self.bagDownUntil or 0) then
         return true
@@ -1483,12 +1547,15 @@ function S:ShowRaidWarning(msg, playSound)
 end
 
 -- FU-089: Auto-toggle Host Mode (whisper auto-invite) vs. Ask Mode from Cozy Sleeping Bag (211527) ownership & CD.
--- Critical Host Lock Guard: NEVER drops Host Mode while own bag is actively down (bagDownUntil) or hosting current group!
+-- Critical Host Lock Guard: NEVER drops Host Mode while own bag is actively down (bagDownUntil), hosting current group,
+-- or explicitly toggled ON by the user (_manualHostOverride)!
 function S:SyncAutoHostMode(forceSync)
     local db = self:EnsureDB()
     if db.settings.autoToggleHostByBag == false then return end
     local isReady, hasBag, cdRem = self:IsSleepingBagReadyToHost()
-    local hostLocked = (time() <= (self.bagDownUntil or 0)) or (self.hostedCurrentGroup == true)
+    local hostLocked = (time() <= (self.bagDownUntil or 0))
+        or (self.hostedCurrentGroup == true)
+        or (self._manualHostOverride == true and db.settings.hostEnabled == true)
     local wantHost = isReady or hostLocked
 
     if (not forceSync) and self._lastBagHostState == wantHost then
@@ -1981,6 +2048,7 @@ function S:BroadcastClaim(targetShort)
 end
 
 function S:HandleAddonMessage(prefix, message, channel, sender)
+    if IsSecretValueSafe(prefix) or IsSecretValueSafe(message) or IsSecretValueSafe(sender) then return end
     if prefix ~= self.PREFIX or type(message) ~= "string" then return end
     local _, myName = GetPlayerKey()
     if StripRealm(sender or "") == myName then return end
@@ -2100,19 +2168,59 @@ local function SetOverlayStateDriver(btn, active)
             btn._hasStateDriver = true
         end
     else
-        if btn._hasStateDriver and UnregisterStateDriver then
+        -- ERR-107: Unconditionally unregister visibility state driver so a window closed during combat
+        -- can never leave a "[combat] hide; show" driver alive to resurrect an orphan /s button on PLAYER_REGEN_ENABLED!
+        if UnregisterStateDriver then
             pcall(UnregisterStateDriver, btn, "visibility")
         end
         btn._hasStateDriver = false
     end
 end
 
+local function QueryActionButtonUseKeyDown()
+    if type(GetCVarBool) == "function" then
+        local ok, val = pcall(GetCVarBool, "ActionButtonUseKeyDown")
+        if ok and val ~= nil then
+            return val and true or false
+        end
+    end
+    if C_CVar and type(C_CVar.GetCVarBool) == "function" then
+        local ok, val = pcall(C_CVar.GetCVarBool, "ActionButtonUseKeyDown")
+        if ok and val ~= nil then
+            return val and true or false
+        end
+    end
+    if type(GetCVar) == "function" then
+        local ok, raw = pcall(GetCVar, "ActionButtonUseKeyDown")
+        if ok and raw ~= nil then
+            return (tostring(raw) == "1" or tostring(raw) == "true")
+        end
+    end
+    return false
+end
+
+local function ShouldFireOnEdge(btn, down)
+    local fireDown
+    if btn and btn.GetAttribute then
+        local useKD = btn:GetAttribute("useOnKeyDown")
+        if useKD ~= nil then
+            fireDown = (useKD == true or useKD == 1) and true or false
+        end
+    end
+    if fireDown == nil then
+        fireDown = QueryActionButtonUseKeyDown()
+    end
+    return ((down and true or false) == fireDown)
+end
+
 local function CreateUIParentSecureButton(globalName, labelText)
     if InCombat() then return nil end
     local btn = CreateFrame("Button", globalName, UIParent, "SecureActionButtonTemplate, UIPanelButtonTemplate")
+    -- ERR-045 + ERR-107: Keep strictly in HIGH strata (NEVER DIALOG where StaticPopup1 lives!) with SetToplevel(true)
     btn:SetFrameStrata("HIGH")
+    if btn.SetToplevel then btn:SetToplevel(true) end
     btn:RegisterForClicks("AnyDown", "AnyUp")
-    btn:SetAttribute("useOnKeyDown", false)
+    btn:SetAttribute("useOnKeyDown", QueryActionButtonUseKeyDown())
     btn:SetAttribute("type", "macro")
     btn:SetAttribute("type1", "macro")
     btn:SetAttribute("macrotext", "")
@@ -2122,7 +2230,7 @@ local function CreateUIParentSecureButton(globalName, labelText)
     return btn
 end
 
-local function StoreOverlaySig(btn, slot)
+local function StoreOverlaySig(btn, slot, win)
     local sg = btn._sig
     if not sg then
         sg = {}
@@ -2135,9 +2243,10 @@ local function StoreOverlaySig(btn, slot)
     sg[5] = (slot.GetEffectiveScale and slot:GetEffectiveScale()) or 1
     sg[6] = (slot.GetFrameLevel and slot:GetFrameLevel()) or 0
     sg[7] = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+    sg[8] = (win and win.GetFrameLevel and win:GetFrameLevel()) or 0
 end
 
-local function OverlaySigChanged(btn, slot)
+local function OverlaySigChanged(btn, slot, win)
     local sg = btn._sig
     if not sg then return true end
     if sg[1] ~= (slot.GetLeft and slot:GetLeft() or nil) then return true end
@@ -2145,15 +2254,30 @@ local function OverlaySigChanged(btn, slot)
     if sg[3] ~= (slot.GetWidth and slot:GetWidth() or nil) then return true end
     if sg[4] ~= (slot.GetHeight and slot:GetHeight() or nil) then return true end
     if sg[5] ~= ((slot.GetEffectiveScale and slot:GetEffectiveScale()) or 1) then return true end
-    if sg[6] ~= ((slot.GetFrameLevel and slot:GetFrameLevel()) or 0) then return true end
+    local slotLvl = (slot.GetFrameLevel and slot:GetFrameLevel()) or 0
+    local winLvl = (win and win.GetFrameLevel and win:GetFrameLevel()) or 0
+    if sg[6] ~= slotLvl then return true end
     if sg[7] ~= ((UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1) then return true end
+    if sg[8] ~= winLvl then return true end
+    local btnLvl = (btn.GetFrameLevel and btn:GetFrameLevel()) or 0
+    if btnLvl < math_min(9000, math_max(winLvl, slotLvl) + 30) then return true end
+    if btn.GetAttribute and btn:GetAttribute("useOnKeyDown") ~= QueryActionButtonUseKeyDown() then return true end
     return false
 end
 
 local function AnchorOverlayToSlot(btn, win, slot)
     if not btn or not win or not slot then return end
-    btn:SetFrameStrata(win.GetFrameStrata and win:GetFrameStrata() or "HIGH")
-    btn:SetFrameLevel((slot.GetFrameLevel and slot:GetFrameLevel() or 10) + 10)
+    local strata = (win.GetFrameStrata and win:GetFrameStrata()) or "HIGH"
+    if strata == "DIALOG" or strata == "FULLSCREEN" or strata == "FULLSCREEN_DIALOG" or strata == "TOOLTIP" then
+        strata = "HIGH"
+    end
+    btn:SetFrameStrata(strata)
+    local winLvl = (win.GetFrameLevel and win:GetFrameLevel()) or 10
+    local slotLvl = (slot.GetFrameLevel and slot:GetFrameLevel()) or 10
+    btn:SetFrameLevel(math_min(9000, math_max(winLvl, slotLvl) + 30))
+    if btn.SetAttribute then
+        btn:SetAttribute("useOnKeyDown", QueryActionButtonUseKeyDown())
+    end
     btn:ClearAllPoints()
     local left = slot.GetLeft and slot:GetLeft()
     local bottom = slot.GetBottom and slot:GetBottom()
@@ -2175,7 +2299,7 @@ local function AnchorOverlayToSlot(btn, win, slot)
             end)
         end
     end
-    StoreOverlaySig(btn, slot)
+    StoreOverlaySig(btn, slot, win)
 end
 
 -- Lightweight drift monitor (runs ONLY while an overlay is live, out of combat, 5 Hz):
@@ -2191,7 +2315,7 @@ local function OverlayMonitorOnUpdate(_, elapsed)
     if InCombat() then return end
     for i = 1, #overlayLive do
         local e = overlayLive[i]
-        if e.btn:IsShown() and not e.win._dragging and OverlaySigChanged(e.btn, e.slot) then
+        if e.btn:IsShown() and not e.win._dragging and OverlaySigChanged(e.btn, e.slot, e.win) then
             S:SyncSecureActionOverlays()
             return
         end
@@ -2230,18 +2354,35 @@ function S:ApplyToastSecureState(label, macro)
     end
 end
 
+function S:GetHubHostToggleMacroSpec()
+    local curOn = (self:EnsureDB().settings.hostEnabled == true) or (time() <= (self.bagDownUntil or 0))
+    if curOn then
+        local m = self:GetClearDiamondMacro()
+        return m, (m ~= ""), false
+    elseif self:CanUseHostDiamondMacro() then
+        local m = self:BuildPlayerDiamondMacro(3)
+        return m, false, (m ~= "")
+    end
+    return "", false, false
+end
+
+function S:GetHubBagDownMacroSpec()
+    local m = self:CanUseHostDiamondMacro() and self:BuildPlayerDiamondMacro(3) or ""
+    return m, (m ~= "")
+end
+
 function S:EnsureToastSecureBtn()
     if self.toastSecureBtn then return self.toastSecureBtn end
     local btn = CreateUIParentSecureButton("SnuggiesToastSecureBtn")
     if not btn then return nil end
 
     -- SecureActionButtonTemplate for open-world /say (100% Blizzard hardware-event compliant, zero ADDON_ACTION_BLOCKED)
-    -- Register both AnyDown & AnyUp + useOnKeyDown=false and NEVER call SetScript("OnClick", ...) on this button.
-    -- FU-062 + FU-069 + FU-079: Keep the toast open after clicking /s with "(Sent #N)" feedback, and rotate to the next
-    -- non-repeating WoW: Forever humorous line out of combat so every click stays fresh.
+    -- ERR-107: Syncs useOnKeyDown with ActionButtonUseKeyDown CVar, eagerly pre-arms macrotext, refreshes idempotent
+    -- /tm target prefixes before execution, and rotates to the next line strictly ONCE on the active firing edge!
     btn:HookScript("PreClick", function(b, _, down)
-        if down then return end
         if InCombatLockdown and InCombatLockdown() then return end
+        b:SetAttribute("useOnKeyDown", QueryActionButtonUseKeyDown())
+        if not ShouldFireOnEdge(b, down) then return end
         local f = S.toastFrame
         if not f then return end
         if f._hostBagClick then
@@ -2269,8 +2410,9 @@ function S:EnsureToastSecureBtn()
         end
     end)
     btn:HookScript("PostClick", function(b, _, down)
+        if not ShouldFireOnEdge(b, down) then return end
         local f = S.toastFrame
-        if not down and f and f.titleText then
+        if f and f.titleText then
             f._sayClicks = (f._sayClicks or 0) + 1
             local baseTitle = f._baseTitle or "|cfff5a623Snuggies Alert|r"
             f.titleText:SetText(baseTitle .. " |cff10b981(Sent #" .. f._sayClicks .. ")|r")
@@ -2288,7 +2430,7 @@ function S:EnsureToastSecureBtn()
                 end
             elseif f._rotateHostInvite then
                 if not (InCombatLockdown and InCombatLockdown()) then
-                    local rawMacro, shortTag = S:GetChatMacroForChannel(S:GetHostInviteLine(), S:GetShoutChatChannel(), "SAY")
+                    local rawMacro, shortTag = S:GetChatMacroForChannel(S:GetHostInviteLine(), S:GetShoutChatChannel(), "SAY", 40)
                     f._rawHostMacro = rawMacro
                     local nextMacro = S:WithHostDiamondMacro(rawMacro)
                     S:ApplyToastSecureState("Invite for Snuggies (" .. shortTag .. ")", nextMacro)
@@ -2310,7 +2452,7 @@ function S:EnsureToastSecureBtn()
                 -- FU-083 / ERR-065: Defer parent Hide() & ArmBagDown out of synchronous SecureActionButton PostClick
                 if C_Timer and C_Timer.After then
                     C_Timer.After(0.1, function()
-                        if f and f.IsShown and f:IsShown() and S._toastKind == "refresh" then
+                        if f and f.IsShown and f:IsShown() and (S._toastKind == "refresh" or S._toastKind == "ask") then
                             f:Hide()
                         end
                         if not (InCombatLockdown and InCombatLockdown()) then
@@ -2353,37 +2495,35 @@ end
 
 function S:EnsureHubHostToggleSecureBtn()
     if self.hubHostToggleSecureBtn then return self.hubHostToggleSecureBtn end
-    -- ERR-068: Hardware-secure Toggle Host button applies /target player + /tm 3 on ON, /tm 0 on OFF!
+    -- ERR-068 + ERR-107: Hardware-secure Toggle Host button applies /target player + /tm 3 on ON, /tm 0 on OFF!
     local btn = CreateUIParentSecureButton("SnuggiesHubHostToggleSecureBtn", "Toggle Host")
     if not btn then return nil end
+    local initM, initClr, initSet = self:GetHubHostToggleMacroSpec()
+    btn._ranClearDiamond = initClr
+    btn._ranSetDiamond = initSet
+    btn:SetAttribute("macrotext", initM)
+    btn:SetAttribute("macrotext1", initM)
     btn:HookScript("PreClick", function(b, _, down)
-        if down or (InCombatLockdown and InCombatLockdown()) then return end
-        local curOn = (S:EnsureDB().settings.hostEnabled == true) or (time() <= (S.bagDownUntil or 0))
-        local m = ""
-        b._ranClearDiamond = false
-        b._ranSetDiamond = false
-        if curOn then
-            m = S:GetClearDiamondMacro()
-            if m ~= "" then b._ranClearDiamond = true end
-        elseif S:CanUseHostDiamondMacro() then
-            m = S:BuildPlayerDiamondMacro(3)
-            if m ~= "" then b._ranSetDiamond = true end
-        end
+        if InCombatLockdown and InCombatLockdown() then return end
+        b:SetAttribute("useOnKeyDown", QueryActionButtonUseKeyDown())
+        if not ShouldFireOnEdge(b, down) then return end
+        local m, willClear, willSet = S:GetHubHostToggleMacroSpec()
+        b._ranClearDiamond = willClear
+        b._ranSetDiamond = willSet
         b:SetAttribute("macrotext", m)
         b:SetAttribute("macrotext1", m)
     end)
     btn:HookScript("PostClick", function(b, _, down)
-        if not down then
-            if b._ranClearDiamond then
-                b._ranClearDiamond = false
-                S._hostDiamondApplied = false
-                S._clearedDiamondBySecureClick = true
-            elseif b._ranSetDiamond then
-                b._ranSetDiamond = false
-                S._hostDiamondApplied = true
-            end
-            pcall(S.ToggleHostMode, S)
+        if not ShouldFireOnEdge(b, down) then return end
+        if b._ranClearDiamond then
+            b._ranClearDiamond = false
+            S._hostDiamondApplied = false
+            S._clearedDiamondBySecureClick = true
+        elseif b._ranSetDiamond then
+            b._ranSetDiamond = false
+            S._hostDiamondApplied = true
         end
+        pcall(S.ToggleHostMode, S)
     end)
     self.hubHostToggleSecureBtn = btn
     return btn
@@ -2391,24 +2531,29 @@ end
 
 function S:EnsureHubBagDownSecureBtn()
     if self.hubBagDownSecureBtn then return self.hubBagDownSecureBtn end
-    -- ERR-068: Hardware-secure Bag Down 5m button applies /target player + /tm 3 cleanly!
+    -- ERR-068 + ERR-107: Hardware-secure Bag Down 5m button applies /target player + /tm 3 cleanly!
     local btn = CreateUIParentSecureButton("SnuggiesHubBagDownSecureBtn", "Bag Down 5m")
     if not btn then return nil end
+    local initM, initSet = self:GetHubBagDownMacroSpec()
+    btn._ranSetDiamond = initSet
+    btn:SetAttribute("macrotext", initM)
+    btn:SetAttribute("macrotext1", initM)
     btn:HookScript("PreClick", function(b, _, down)
-        if down or (InCombatLockdown and InCombatLockdown()) then return end
-        local m = S:CanUseHostDiamondMacro() and S:BuildPlayerDiamondMacro(3) or ""
-        b._ranSetDiamond = (m ~= "")
+        if InCombatLockdown and InCombatLockdown() then return end
+        b:SetAttribute("useOnKeyDown", QueryActionButtonUseKeyDown())
+        if not ShouldFireOnEdge(b, down) then return end
+        local m, willSet = S:GetHubBagDownMacroSpec()
+        b._ranSetDiamond = willSet
         b:SetAttribute("macrotext", m)
         b:SetAttribute("macrotext1", m)
     end)
     btn:HookScript("PostClick", function(b, _, down)
-        if not down then
-            if b._ranSetDiamond then
-                b._ranSetDiamond = false
-                S._hostDiamondApplied = true
-            end
-            pcall(S.ArmBagDown, S, 5)
+        if not ShouldFireOnEdge(b, down) then return end
+        if b._ranSetDiamond then
+            b._ranSetDiamond = false
+            S._hostDiamondApplied = true
         end
+        pcall(S.ArmBagDown, S, 5)
     end)
     self.hubBagDownSecureBtn = btn
     return btn
@@ -2416,36 +2561,39 @@ end
 
 function S:EnsureHubAskSecureBtn()
     if self.hubAskSecureBtn then return self.hubAskSecureBtn end
-    local initLbl, initMacro = self:GetHubSayButtonSpec()
+    local initLbl, initMacro = self:GetHubSayButtonSpec(false)
     local btn = CreateUIParentSecureButton("SnuggiesHubAskSecureBtn", initLbl)
     if not btn then return nil end
     btn:SetAttribute("macrotext", initMacro)
     btn:SetAttribute("macrotext1", initMacro)
     btn:HookScript("PreClick", function(b, _, down)
-        if down or (InCombatLockdown and InCombatLockdown()) then return end
-        local curLbl, curMacro = S:GetHubSayButtonSpec()
+        if InCombatLockdown and InCombatLockdown() then return end
+        b:SetAttribute("useOnKeyDown", QueryActionButtonUseKeyDown())
+        if not ShouldFireOnEdge(b, down) then return end
+        -- Idempotent refresh (advanceLine = false) updates /tm target prefix without rotating the joke line!
+        local curLbl, curMacro = S:GetHubSayButtonSpec(false)
         b:SetText(curLbl)
         b:SetAttribute("macrotext", curMacro)
         b:SetAttribute("macrotext1", curMacro)
     end)
     btn:HookScript("PostClick", function(b, _, down)
-        if not down then
-            local _, _, isHostBtn = S:GetHubSayButtonSpec()
-            if not isHostBtn then
-                S._lastAskClickedAt = time()
-            end
-            if not (InCombatLockdown and InCombatLockdown()) then
-                local nextLbl, nextMacro = S:GetHubSayButtonSpec()
-                b:SetText(nextLbl)
-                b:SetAttribute("macrotext", nextMacro)
-                b:SetAttribute("macrotext1", nextMacro)
-                local mf = S.mainFrame
-                local slot = mf and mf.hubAskSlotBtn
-                if slot then
-                    slot:SetText(nextLbl)
-                    slot._lastHubLbl = nextLbl
-                    slot._lastHubMacro = nextMacro
-                end
+        if not ShouldFireOnEdge(b, down) then return end
+        local _, _, wasHostBtn = S:GetHubSayButtonSpec(false)
+        if not wasHostBtn then
+            S._lastAskClickedAt = time()
+        end
+        if not (InCombatLockdown and InCombatLockdown()) then
+            -- Rotate to the NEXT joke line strictly ONCE per click (advanceLine = true) and pre-arm immediately!
+            local nextLbl, nextMacro = S:GetHubSayButtonSpec(true)
+            b:SetText(nextLbl)
+            b:SetAttribute("macrotext", nextMacro)
+            b:SetAttribute("macrotext1", nextMacro)
+            local mf = S.mainFrame
+            local slot = mf and mf.hubAskSlotBtn
+            if slot then
+                slot:SetText(nextLbl)
+                slot._lastHubLbl = nextLbl
+                slot._lastHubMacro = nextMacro
             end
         end
     end)
@@ -2476,8 +2624,8 @@ function S:SyncSecureActionOverlays(forceCombat)
             askSlot:SetText("Ask (Combat)")
             askSlot:Disable()
         else
-            -- single GetHubSayButtonSpec() call per sync (it advances the ask-line shuffle bag)
-            specOk, specLbl, specMacro = pcall(self.GetHubSayButtonSpec, self)
+            -- Idempotent GetHubSayButtonSpec(false): never rotates the shuffle bag on mere window/hover re-sync!
+            specOk, specLbl, specMacro = pcall(self.GetHubSayButtonSpec, self, false)
             if specOk and type(specLbl) == "string" then
                 askSlot:SetText(specLbl)
             end
@@ -2503,6 +2651,8 @@ function S:SyncSecureActionOverlays(forceCombat)
             end
         elseif btn then
             SetOverlayStateDriver(btn, false)
+            btn:SetAttribute("macrotext", "")
+            btn:SetAttribute("macrotext1", "")
             btn:ClearAllPoints()
             btn:Hide()
         end
@@ -2517,15 +2667,31 @@ function S:SyncSecureActionOverlays(forceCombat)
     end)
 
     local hubWanted = (mf and mf:IsShown() and not mf._dragging) and true or false
-    handle("hubHostToggleSecureBtn", self.EnsureHubHostToggleSecureBtn, mf, mf and mf.hubHostToggleSlotBtn, hubWanted)
-    handle("hubBagDownSecureBtn", self.EnsureHubBagDownSecureBtn, mf, mf and mf.hubBagDownSlotBtn, hubWanted)
+    handle("hubHostToggleSecureBtn", self.EnsureHubHostToggleSecureBtn, mf, mf and mf.hubHostToggleSlotBtn, hubWanted, function(btn)
+        local m, willClear, willSet = self:GetHubHostToggleMacroSpec()
+        btn._ranClearDiamond = willClear
+        btn._ranSetDiamond = willSet
+        btn:SetAttribute("macrotext", m)
+        btn:SetAttribute("macrotext1", m)
+    end)
+    handle("hubBagDownSecureBtn", self.EnsureHubBagDownSecureBtn, mf, mf and mf.hubBagDownSlotBtn, hubWanted, function(btn)
+        local m, willSet = self:GetHubBagDownMacroSpec()
+        btn._ranSetDiamond = willSet
+        btn:SetAttribute("macrotext", m)
+        btn:SetAttribute("macrotext1", m)
+    end)
     handle("hubAskSecureBtn", self.EnsureHubAskSecureBtn, mf, askSlot, hubWanted, function(btn)
+        if not (specOk and type(specLbl) == "string") then
+            specOk, specLbl, specMacro = pcall(self.GetHubSayButtonSpec, self, false)
+        end
         if specOk and type(specLbl) == "string" then
             btn:SetText(specLbl)
             btn:SetAttribute("macrotext", specMacro)
             btn:SetAttribute("macrotext1", specMacro)
-            askSlot._lastHubLbl = specLbl
-            askSlot._lastHubMacro = specMacro
+            if askSlot then
+                askSlot._lastHubLbl = specLbl
+                askSlot._lastHubMacro = specMacro
+            end
         end
     end)
 
@@ -2587,11 +2753,18 @@ function S:EnsureToastFrame()
         selfFrame._dragging = false
         S:SyncSecureActionOverlays()
     end)
-    -- ERR-103: unprotected window -> Show/Hide/drag always legal; keep the UIParent secure overlay in sync.
+    -- ERR-103 + ERR-107: unprotected window -> Show/Hide/drag always legal; synchronously re-elevate the UIParent
+    -- secure overlay on window click (SetToplevel raise) and slot hover so zero /s clicks can ever be swallowed!
     f:HookScript("OnShow", function() S:SyncSecureActionOverlays() end)
     f:HookScript("OnHide", function(selfFrame)
         selfFrame._dragging = false
         S:SyncSecureActionOverlays()
+    end)
+    f:HookScript("OnMouseDown", function()
+        if not InCombat() then S:SyncSecureActionOverlays() end
+    end)
+    f:HookScript("OnMouseUp", function()
+        if not InCombat() then S:SyncSecureActionOverlays() end
     end)
     RegisterSpecialFrame("SnuggiesToastFrame")
     self:PositionToastFrame(f)
@@ -2631,6 +2804,9 @@ function S:EnsureToastFrame()
     local primaryBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     primaryBtn:SetSize(236, 24)
     primaryBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
+    primaryBtn:HookScript("OnEnter", function()
+        if not InCombat() then S:SyncSecureActionOverlays() end
+    end)
     f.primaryBtn = primaryBtn
 
     -- ERR-103: The open-world /say, host-invite and Purple Diamond macros run on a UIParent-parented secure
@@ -2808,18 +2984,25 @@ function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
         if time() < (self.snoozeUntil or 0) then return end
         if (time() - (self.lastToastAt or 0)) < self.TOAST_COOLDOWN then return end
         if self:IsAutoPaused() then return end
-        -- Bug #1 fix: Never ask for a Snuggies invite while already grouped or actively resting/refreshing!
+        -- ERR-107: Never block Snuggies refresh/ask toasts just because IsResting() is true (Orgrimmar/Stormwind/Inns
+        -- are where Snuggies camps happen!). Suppress passive auto-refresh ONLY when already grouped, actively inside a
+        -- Cozy Sleeping Bag, or already covered by 3/3 fresh Well-Rested / Bonus XP!
         if IsInGroup and IsInGroup() then
             self:HideRefreshToast()
             return
         end
-        if IsResting and IsResting() then
+        local _, stacksNow, remNow, inBagNow, hasBonusXPNow = self:ScanUnitBuffs("player")
+        local warnSecsNow = (tonumber(db.settings.refreshWarnMins) or 60) * 60
+        local alreadyFresh3 = (stacksNow >= 3) and (hasBonusXPNow or remNow <= 0 or remNow >= warnSecsNow)
+        if inBagNow or alreadyFresh3 then
             self:HideRefreshToast()
             return
         end
     end
     self.lastToastAt = time()
-    self._toastKind = "refresh"
+    -- ERR-107: Give manual forceMode == "ask" (/snuggies ask & /snuggies say) its own _toastKind = "ask"
+    -- so HideRefreshToast() NEVER kills a manual /s Ask toast!
+    self._toastKind = (forceMode == "ask") and "ask" or "refresh"
 
     -- FU-083: Default refresh prompt to "Host a Snuggie!" when Cozy Sleeping Bag (211527) is owned & off cooldown!
     local isReady, hasBag, cdRemaining = self:IsSleepingBagReadyToHost()
@@ -2933,7 +3116,8 @@ function S:ScheduleHostInviteNudges()
             local count = SafeUnwrapNumber((GetNumGroupMembers and select(2, pcall(GetNumGroupMembers))) or 0, 0)
             local partySize = (count == 0) and 1 or count
             if S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown() and S._toastKind == "host" then
-                local nextMacro, shortTag = S:GetHostInviteMacroText()
+                local nextMacro, shortTag, _, _, _, _, rawMacro = S:GetHostInviteMacroText()
+                S.toastFrame._rawHostMacro = rawMacro
                 S:ApplyToastSecureState("Invite for Snuggies (" .. shortTag .. ")", nextMacro)
                 if S.toastFrame.titleText then
                     S.toastFrame._baseTitle = "|cff00ff00Cozy Sleeping Bag Down! (" .. partySize .. "/5)|r"
@@ -3152,7 +3336,7 @@ function S:ShowLeavePartyToast(fromTurnover, forceHost)
         local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
         local bagStillActive = time() <= (self.bagDownUntil or 0)
         local hostLine = self:GetHostLeaveLine()
-        local hostMacro, hostShortTag, hostMode = self:GetChatMacroForChannel(hostLine, prefChannel, "SAY")
+        local hostMacro, hostShortTag, hostMode = self:GetChatMacroForChannel(hostLine, prefChannel, "SAY", 40)
         hostMacro = self:WithClearDiamondMacro(hostMacro)
         local offerPartySec = inParty and (hostMode ~= "PARTY")
         self._toastKind = "turnover"
@@ -3620,7 +3804,7 @@ function S:LeaveSnuggiesPartyWithFarewell()
 end
 
 -- Open-world Blizzard API blocks addon SendChatMessage(..., "SAY"/"CHANNEL") outside instances;
--- route /snuggies ask safely to the 1-click SecureActionButtonTemplate toast when outdoors.
+-- route /snuggies ask & /snuggies say safely to the 1-click SecureActionButtonTemplate toast when outdoors.
 function S:SayLookingForSnuggies()
     self._lastAskClickedAt = time()
     local shoutMode = self:GetShoutChatChannel()
@@ -3638,8 +3822,73 @@ function S:SayLookingForSnuggies()
         pcall(SendChatMessage, self:GetAskLine(), "SAY")
         return
     end
+    if InCombat() then
+        self._pendingPostCombatSayMode = "ask"
+        self:Print("In combat -- your 1-click Snuggies Ask toast will pop automatically the instant combat ends!")
+        return
+    end
     self:ShowRefreshToast(true, nil, "ask")
     local _, shortTag = self:ResolveHardwareChatTarget(shoutMode, "SAY")
+    self:Print("Click |cfff5a623'Ask for Snuggies (" .. shortTag .. ")'|r on the toast (rotates 500 WoW: Forever lines; change channel via |cff00ff00/snuggies channel|r).")
+end
+
+-- ERR-107: Ergonomic /snuggies s & /snuggies say (/snug s, /snug say) handler:
+--   * /snuggies say (or /snug s): sends directly in /s inside instances, or pops the 1-click /s Host Invite toast
+--     (when hosting) or 1-click /s Ask toast (when seeking) outdoors!
+--   * /snuggies say channel | on: sets Ask/Host/Thanks shout channel to Say (/s) with clear feedback.
+function S:TriggerQuickSayCommand(subArg)
+    local arg = str_lower(Trim(subArg or ""))
+    if arg == "channel" or arg == "on" or arg == "shouts" or arg == "shout" then
+        self:SetShoutChatChannel("SAY", false)
+        return
+    elseif arg == "all" or arg == "both" then
+        self:SetPointsChatChannel("SAY", true)
+        self:SetShoutChatChannel("SAY", true)
+        self:Print("All Snuggies channels set to |cff00ff00Say (/s)|r -- 1-click hardware-safe buttons outdoors per Blizzard TOS.")
+        return
+    elseif arg == "points" or arg == "stacks" then
+        self:SetPointsChatChannel("SAY", false)
+        return
+    elseif arg == "thanks" or arg == "thank" or arg == "ty" then
+        self:SayThankYouForSnuggies()
+        return
+    elseif arg == "leave" or arg == "bye" then
+        self:LeaveSnuggiesPartyWithFarewell()
+        return
+    end
+
+    local db = self:EnsureDB()
+    local forceHost = (arg == "host" or arg == "invite")
+    local forceAsk = (arg == "ask" or arg == "lf")
+    local isHosting = (not forceAsk) and (forceHost or db.settings.hostEnabled == true or self:IsCurrentGroupHost())
+
+    local inInst = false
+    if IsInInstance then
+        local ok, res = pcall(IsInInstance)
+        if ok and res then inInst = true end
+    end
+    if inInst and type(SendChatMessage) == "function" then
+        local line = isHosting and self:GetHostInviteLine() or self:GetAskLine()
+        pcall(SendChatMessage, SanitizeChatLine(line, 250), "SAY")
+        return
+    end
+
+    if InCombat() then
+        self._pendingPostCombatSayMode = isHosting and "host" or "ask"
+        self:Print("In combat -- your 1-click Snuggies /s toast will pop automatically the instant combat ends!")
+        return
+    end
+
+    if isHosting and self:HasPartyRoom() then
+        self:ShowHostInviteToast(true)
+        local _, shortTag = self:ResolveHardwareChatTarget(self:GetShoutChatChannel(), "SAY")
+        self:Print("Click |cff00ff00'Invite for Snuggies (" .. shortTag .. ")'|r on the toast to post your Host shout!")
+        return
+    end
+
+    self._lastAskClickedAt = time()
+    self:ShowRefreshToast(true, nil, "ask")
+    local _, shortTag = self:ResolveHardwareChatTarget(self:GetShoutChatChannel(), "SAY")
     self:Print("Click |cfff5a623'Ask for Snuggies (" .. shortTag .. ")'|r on the toast (rotates 500 WoW: Forever lines; change channel via |cff00ff00/snuggies channel|r).")
 end
 
@@ -3666,7 +3915,6 @@ local HOST_EXCLUSION_BIGRAM_SET = MakeWordSet({
     "bag down",
     "putting bag",
     "dropping bag",
-    "free snuggies",
     "giving snuggies",
     "whisper for",
     "pst for",
@@ -3695,8 +3943,11 @@ local HOST_EXCLUSION_PHRASE_FALLBACK = {
     "putting down a bag",
 }
 
-local TRADE_LFG_WORD_SET = MakeWordSet({
+local HARD_TRADE_LFG_WORD_SET = MakeWordSet({
     "wtb", "wts", "wtt", "selling", "buying", "lfm",
+})
+
+local DUNGEON_LFG_WORD_SET = MakeWordSet({
     "rfc", "wc", "dm", "vc", "sfk", "bfd", "gnomer", "sm",
     "rfk", "rfd", "ulda", "zf", "mara", "brd", "lbrs", "ubrs",
     "strat", "scholo", "mc", "ony", "bwl", "zg", "aq20", "aq40", "naxx",
@@ -3707,17 +3958,47 @@ local TRADE_LFG_BIGRAM_SET = MakeWordSet({
     "need tank", "need heal", "need healer", "need dps",
 })
 
-local EXIT_EXCLUSION_WORD_SET = MakeWordSet({
-    "thanks", "thx", "ty", "tyvm", "leaving", "nvm", "full",
+local HARD_EXIT_WORD_SET = MakeWordSet({
+    "leaving", "nvm",
 })
 
-local EXIT_EXCLUSION_BIGRAM_SET = MakeWordSet({
-    "thank you", "already got", "already have",
-    "no thanks", "all set", "good now",
+local HARD_EXIT_BIGRAM_SET = MakeWordSet({
+    "already got", "already have",
+    "no thanks", "no ty", "all set", "good now",
+    "freeing up", "making room", "rotating out", "stepping out", "scooting out", "all buffed", "yielding my",
 })
 
-local EXIT_EXCLUSION_TRIGRAM_SET = MakeWordSet({
+local HARD_EXIT_TRIGRAM_SET = MakeWordSet({
     "have 3 3", "got 3 3",
+})
+
+local SEEKER_3OF3_ASK_WORD_SET = MakeWordSet({
+    "inv", "invite", "invites", "join", "seeking", "lf", "lfg",
+})
+
+local DONE_3OF3_WORD_SET = MakeWordSet({
+    "already", "got", "have", "achieved", "unlocked", "reached", "max", "done", "finished", "complete",
+})
+
+local SOFT_POLITE_WORD_SET = MakeWordSet({
+    "thanks", "thx", "ty", "tyvm",
+})
+
+local SOFT_POLITE_BIGRAM_SET = MakeWordSet({
+    "thank you",
+})
+
+local GRATITUDE_FOR_BIGRAM_SET = MakeWordSet({
+    "thanks for", "thx for", "ty for", "tyvm for",
+})
+
+local GRATITUDE_FOR_TRIGRAM_SET = MakeWordSet({
+    "thank you for",
+})
+
+local FULL_QUESTION_ASK_WORD_SET = MakeWordSet({
+    "room", "spot", "spots", "slot", "slots", "space",
+    "inv", "invite", "invites", "join", "pls", "plz", "please",
 })
 
 -- Pre-compiled O(1) Tier 1 Dictionary & Thesaurus (Direct Snuggies / Cuddle / Sleep Synonyms)
@@ -3821,9 +4102,7 @@ function S:ClassifySnuggiesChat(msg, event)
     if rawLow == "" then
         return "IGNORE", "none", "empty"
     end
-    if str_find(rawLow, "3/3", 1, true) then
-        return "IGNORE", "excluded", "exit(3/3)"
-    end
+    local hasThreeOfThree = (str_find(rawLow, "3/3", 1, true) ~= nil)
 
     local hasQuestion = (str_find(rawLow, "?", 1, true) ~= nil)
     local norm = Trim(str_gsub(str_gsub(rawLow, "[%p]+", " "), "%s+", " "))
@@ -3844,9 +4123,19 @@ function S:ClassifySnuggiesChat(msg, event)
     local prevTok = nil
     local prev2Tok = nil
     local exactSnuggies = false
+    local hasSleepingBagTopic = false
     local tier1Reason = nil
     local tier2Topic = nil
     local intentReason = hasQuestion and "?" or nil
+    local nonThanksIntentReason = hasQuestion and "?" or nil
+    local hasRoomOrJoinAsk = false
+    local hasSoftPolite = nil
+    local hasGratitudeFor = nil
+    local hasFullWord = false
+    local hasFreeSnuggies = false
+    local hasSeeker3of3Ask = false
+    local hasDone3of3Word = false
+    local dungeonWord = nil
     local hasCasual = false
     local whisperWord = nil
 
@@ -3855,7 +4144,7 @@ function S:ClassifySnuggiesChat(msg, event)
         local bigram = prevTok and (prevTok .. " " .. tok) or nil
         local trigram = (prev2Tok and bigram) and (prev2Tok .. " " .. bigram) or nil
 
-        -- 1. O(1) False-positive exclusion checks (abort immediately!)
+        -- 1. Hard O(1) False-positive exclusion checks (host ads, WTS/WTB/LFM, hard exits abort immediately)
         if HOST_EXCLUSION_WORD_SET[tok] then
             return "IGNORE", "excluded", "host(" .. tok .. ")"
         end
@@ -3865,20 +4154,54 @@ function S:ClassifySnuggiesChat(msg, event)
         if trigram and HOST_EXCLUSION_TRIGRAM_SET[trigram] then
             return "IGNORE", "excluded", "host(" .. trigram .. ")"
         end
-        if TRADE_LFG_WORD_SET[tok] then
+        if HARD_TRADE_LFG_WORD_SET[tok] then
             return "IGNORE", "excluded", "lfg/trade(" .. tok .. ")"
         end
         if bigram and TRADE_LFG_BIGRAM_SET[bigram] then
             return "IGNORE", "excluded", "lfg(" .. bigram .. ")"
         end
-        if EXIT_EXCLUSION_WORD_SET[tok] then
+        if HARD_EXIT_WORD_SET[tok] then
             return "IGNORE", "excluded", "exit(" .. tok .. ")"
         end
-        if bigram and EXIT_EXCLUSION_BIGRAM_SET[bigram] then
+        if bigram and HARD_EXIT_BIGRAM_SET[bigram] then
             return "IGNORE", "excluded", "exit(" .. bigram .. ")"
         end
-        if trigram and EXIT_EXCLUSION_TRIGRAM_SET[trigram] then
+        if trigram and HARD_EXIT_TRIGRAM_SET[trigram] then
             return "IGNORE", "excluded", "exit(" .. trigram .. ")"
+        end
+
+        -- Track soft context exclusions (evaluated after scanning all tokens so polite /s requests aren't dropped!)
+        if (not dungeonWord) and DUNGEON_LFG_WORD_SET[tok] then
+            dungeonWord = tok
+        end
+        if tok == "full" then
+            hasFullWord = true
+        end
+        if bigram == "free snuggies" then
+            hasFreeSnuggies = true
+        end
+        if SEEKER_3OF3_ASK_WORD_SET[tok] or (bigram and (bigram == "can i" or bigram == "could i" or bigram == "may i")) then
+            hasSeeker3of3Ask = true
+        end
+        if DONE_3OF3_WORD_SET[tok] then
+            hasDone3of3Word = true
+        end
+        if (not hasSoftPolite) then
+            if SOFT_POLITE_WORD_SET[tok] then
+                hasSoftPolite = tok
+            elseif bigram and SOFT_POLITE_BIGRAM_SET[bigram] then
+                hasSoftPolite = bigram
+            end
+        end
+        if (not hasGratitudeFor) then
+            if bigram and GRATITUDE_FOR_BIGRAM_SET[bigram] then
+                hasGratitudeFor = bigram
+            elseif trigram and GRATITUDE_FOR_TRIGRAM_SET[trigram] then
+                hasGratitudeFor = trigram
+            end
+        end
+        if (not hasRoomOrJoinAsk) and FULL_QUESTION_ASK_WORD_SET[tok] then
+            hasRoomOrJoinAsk = true
         end
 
         -- 2. O(1) Exact snuggies word & Tier 1 dictionary/thesaurus checks
@@ -3886,6 +4209,9 @@ function S:ClassifySnuggiesChat(msg, event)
             if EXACT_SNUGGIES_WORD_SET[tok] then
                 exactSnuggies = true
             end
+        end
+        if tok == "sleepingbag" or (bigram and (bigram == "sleeping bag" or bigram == "sleep bag" or bigram == "cozy bag")) then
+            hasSleepingBagTopic = true
         end
         if not tier1Reason then
             if TIER1_WORD_SET[tok] then
@@ -3925,6 +4251,15 @@ function S:ClassifySnuggiesChat(msg, event)
                 intentReason = tok
             end
         end
+        if not nonThanksIntentReason then
+            if trigram and REQUEST_INTENT_TRIGRAM_SET[trigram] then
+                nonThanksIntentReason = trigram
+            elseif bigram and REQUEST_INTENT_BIGRAM_SET[bigram] then
+                nonThanksIntentReason = bigram
+            elseif REQUEST_INTENT_WORD_SET[tok] and tok ~= "inviting" then
+                nonThanksIntentReason = tok
+            end
+        end
 
         if (not hasCasual) and CASUAL_COMMENT_WORD_SET[tok] then
             hasCasual = true
@@ -3935,6 +4270,36 @@ function S:ClassifySnuggiesChat(msg, event)
 
         prev2Tok = prevTok
         prevTok = tok
+    end
+
+    -- Evaluate context-sensitive soft exclusions AFTER scanning the full message:
+    -- 0) "3/3" excludes stack-3 celebrations & "got 3/3" exits, while allowing seekers explicitly asking for an
+    --    invite to earn 3/3 ("seeking warm bedroll and 3/3 Well-Rested stacks -- snuggies invite?" -> INVITE!)
+    if hasThreeOfThree and ((not hasSeeker3of3Ask) or hasDone3of3Word) then
+        return "IGNORE", "excluded", "exit(3/3)"
+    end
+    -- 0b) "free snuggies" excludes host ads ("free snuggies here!"), while allowing seeker questions/pleas
+    --     ("Is this the line for free snuggies? Invite please!" -> INVITE!)
+    if hasFreeSnuggies and not (hasQuestion and hasSeeker3of3Ask) then
+        return "IGNORE", "excluded", "host(free snuggies)"
+    end
+    -- 1) Polite words ("ty", "thx", "thanks", "thank you") exclude ONLY when thanking ("thanks for ...") or when
+    --    there is NO request/join intent ("thanks for the snuggies!" -> IGNORE; "inv for snuggies pls ty!" -> INVITE!)
+    if hasGratitudeFor then
+        return "IGNORE", "excluded", "exit(" .. hasGratitudeFor .. ")"
+    end
+    if hasSoftPolite and (not nonThanksIntentReason) then
+        return "IGNORE", "excluded", "exit(" .. hasSoftPolite .. ")"
+    end
+    -- 2) "full" excludes ONLY when not paired with a question or room/spot/invite request
+    --    ("camp is full" -> IGNORE; "are you full or room for snuggies?" -> INVITE!)
+    if hasFullWord and not (hasQuestion or hasRoomOrJoinAsk) then
+        return "IGNORE", "excluded", "exit(full)"
+    end
+    -- 3) Dungeon abbreviations ("brd", "sm", "dm", "wc", etc.) do NOT block a message that explicitly asks for
+    --    Snuggies or a Sleeping Bag ("snuggies inv before brd?" -> INVITE; "lf group for brd" -> IGNORE!)
+    if dungeonWord and not ((exactSnuggies or hasSleepingBagTopic) and intentReason) then
+        return "IGNORE", "excluded", "lfg/trade(" .. dungeonWord .. ")"
     end
 
     local db = self:EnsureDB()
@@ -4049,7 +4414,11 @@ function S:SuggestInviteToLeader(targetFull, targetShort, whisperOnly)
 end
 
 function S:HandleChatMessage(event, msg, sender)
-    if type(msg) ~= "string" or type(sender) ~= "string" or sender == "" then return end
+    -- ERR-107: Interface 16001 secret-string shield so protected encounter/aura chat values never throw!
+    if IsSecretValueSafe(msg) or IsSecretValueSafe(sender) then return end
+    msg = SafeUnwrapString(msg, nil)
+    sender = SafeUnwrapString(sender, nil)
+    if type(msg) ~= "string" or msg == "" or type(sender) ~= "string" or sender == "" then return end
 
     -- Track incoming Snuggies host welcome whispers (even when player isn't hosting) so joining pops the Thank-You toast
     if event == "CHAT_MSG_WHISPER" then
@@ -4278,28 +4647,49 @@ function S:GetClearDiamondMacro()
     return self:BuildPlayerDiamondMacro(0)
 end
 
-function S:WithHostDiamondMacro(baseMacro)
-    local m = tostring(baseMacro or "")
-    if m == "" or not self:CanUseHostDiamondMacro() then
-        return m
+local function CombineDiamondAndBaseMacro(diamondMacro, baseMacro)
+    local raw = tostring(baseMacro or "")
+    local cleanBase = Trim(str_gsub(raw, "[\r\n]+", " "))
+    if cleanBase == "" then
+        return diamondMacro
     end
-    local prefixed = self:BuildPlayerDiamondMacro(3) .. "\n" .. m
+    local prefix = diamondMacro .. "\n"
+    local prefixed = prefix .. cleanBase
     if #prefixed <= 255 then
         return prefixed
     end
-    return m
+    local budget = 255 - #prefix
+    local slash, chatBody = cleanBase:match("^(/%S+)%s+(.+)$")
+    if slash and chatBody and budget > (#slash + 4) then
+        local trimmedBody = SanitizeChatLine(chatBody, budget - (#slash + 1))
+        return prefix .. slash .. " " .. trimmedBody
+    end
+    if budget >= 4 then
+        return prefix .. str_sub(cleanBase, 1, budget)
+    end
+    return str_sub(cleanBase, 1, 255)
+end
+
+function S:WithHostDiamondMacro(baseMacro)
+    local m = Trim(str_gsub(tostring(baseMacro or ""), "[\r\n]+", " "))
+    if m == "" then
+        return ""
+    end
+    if not self:CanUseHostDiamondMacro() then
+        return (#m <= 255) and m or str_sub(m, 1, 255)
+    end
+    return CombineDiamondAndBaseMacro(self:BuildPlayerDiamondMacro(3), m)
 end
 
 function S:WithClearDiamondMacro(baseMacro)
-    local m = tostring(baseMacro or "")
-    if m == "" or not self:CanClearHostDiamondMacro() then
-        return m
+    local m = Trim(str_gsub(tostring(baseMacro or ""), "[\r\n]+", " "))
+    if m == "" then
+        return ""
     end
-    local prefixed = self:BuildPlayerDiamondMacro(0) .. "\n" .. m
-    if #prefixed <= 255 then
-        return prefixed
+    if not self:CanClearHostDiamondMacro() then
+        return (#m <= 255) and m or str_sub(m, 1, 255)
     end
-    return m
+    return CombineDiamondAndBaseMacro(self:BuildPlayerDiamondMacro(0), m)
 end
 
 function S:ShowClearDiamondToast(reasonText)
@@ -4379,29 +4769,59 @@ function S:ScheduleBagExpiryCheck(mins)
     end
 end
 
-function S:ApplyHostDiamondMarker()
-    -- ERR-065 + ERR-068: Zero direct Lua SetRaidTarget() calls! Refresh secure Host buttons so
-    -- Blizzard's native /target player + /tm 3 applies Purple Diamond safely on hardware click.
-    local db = self:EnsureDB()
-    if db.hostDiamondMarker == false or db.settings.hostDiamondMarker == false then
-        return false
+function S:RefreshLiveSecureDiamondMacros()
+    if InCombatLockdown and InCombatLockdown() then return end
+    self:RefreshHubSecureButton(false)
+    if self.hubHostToggleSecureBtn and self.hubHostToggleSecureBtn:IsShown() then
+        local m, willClear, willSet = self:GetHubHostToggleMacroSpec()
+        self.hubHostToggleSecureBtn._ranClearDiamond = willClear
+        self.hubHostToggleSecureBtn._ranSetDiamond = willSet
+        self.hubHostToggleSecureBtn:SetAttribute("macrotext", m)
+        self.hubHostToggleSecureBtn:SetAttribute("macrotext1", m)
     end
+    if self.hubBagDownSecureBtn and self.hubBagDownSecureBtn:IsShown() then
+        local m, willSet = self:GetHubBagDownMacroSpec()
+        self.hubBagDownSecureBtn._ranSetDiamond = willSet
+        self.hubBagDownSecureBtn:SetAttribute("macrotext", m)
+        self.hubBagDownSecureBtn:SetAttribute("macrotext1", m)
+    end
+    local tf = self.toastFrame
+    if tf and tf.IsShown and tf:IsShown() and tf._useSecurePrimary then
+        if tf._hostBagClick then
+            self:ApplyToastSecureState(nil, self:WithHostDiamondMacro("/use item:" .. SLEEPING_BAG_ITEM_ID))
+        elseif tf._rotateHostInvite then
+            local rawM = tf._rawHostMacro
+            if type(rawM) == "string" and rawM ~= "" then
+                self:ApplyToastSecureState(nil, self:WithHostDiamondMacro(rawM))
+            else
+                local nextMacro, shortTag, _, _, _, _, rawMacro = self:GetHostInviteMacroText()
+                tf._rawHostMacro = rawMacro
+                self:ApplyToastSecureState("Invite for Snuggies (" .. shortTag .. ")", nextMacro)
+            end
+        elseif tf._clearDiamondClick then
+            self:ApplyToastSecureState(nil, self:GetClearDiamondMacro())
+        elseif tf._clearDiamondPrefix then
+            local rawM = tf._rawClearMacro
+            if type(rawM) == "string" and rawM ~= "" then
+                self:ApplyToastSecureState(nil, self:WithClearDiamondMacro(rawM))
+            end
+        end
+    end
+end
+
+function S:ApplyHostDiamondMarker()
+    -- ERR-065 + ERR-068 + ERR-107: Zero direct Lua SetRaidTarget() calls! Refresh all live secure Host/Toast buttons so
+    -- Blizzard's native /target player + /tm 3 (or /tm 0) is always pre-armed safely before any hardware click.
+    local db = self:EnsureDB()
     local markNow, isSecret = GetPlayerRaidMarkSafe()
     if (not isSecret) and markNow == 3 then
         self._hostDiamondApplied = true
     end
     if not (InCombatLockdown and InCombatLockdown()) then
-        self:RefreshHubSecureButton(false)
-        local tf = self.toastFrame
-        if tf and tf.IsShown and tf:IsShown() and self._toastKind == "host" and tf._useSecurePrimary then
-            local rawM = tf._rawHostMacro
-            if type(rawM) == "string" and rawM ~= "" then
-                self:ApplyToastSecureState(nil, self:WithHostDiamondMacro(rawM))
-            else
-                local nextMacro, shortTag = self:GetHostInviteMacroText()
-                self:ApplyToastSecureState("Invite for Snuggies (" .. shortTag .. ")", nextMacro)
-            end
-        end
+        self:RefreshLiveSecureDiamondMacros()
+    end
+    if db.hostDiamondMarker == false or db.settings.hostDiamondMarker == false then
+        return false
     end
     return true
 end
@@ -4561,9 +4981,14 @@ function S:EvaluatePlayerBuffs()
         self._raidWarnMilestones = {}
     end
 
-    -- Bug #1 fix: Always immediately dismiss any Ask/Refresh invite toast once grouped, inside a bag, resting, or gaining stacks!
-    if inAnyGroup or inBag or isRestingNow or gainedStack then
+    -- ERR-107: Dismiss passive refresh toast once grouped, inside a bag, gaining stacks, or fully 3/3 covered
+    -- (NEVER dismiss just because IsResting() is true in Capital Cities / Inns!). Also dismiss manual "ask" toast
+    -- once inside a bag, gaining stacks, or fully covered!
+    if inAnyGroup or inBag or gainedStack or isFullyCovered then
         self:HideRefreshToast()
+        if inBag or gainedStack or isFullyCovered then
+            self:HideToastIfKind("ask")
+        end
     end
 
     -- ERR-054: Keep Host Invite toast visible across 1/5..4/5 joins & sync live count; auto-hide ONLY on 5/5 full (or raid/death)
@@ -4658,7 +5083,7 @@ function S:EvaluatePlayerBuffs()
         end
         return
     end
-    if inAnyGroup or inBag or isRestingNow then
+    if inAnyGroup or inBag then
         return
     end
 
@@ -4733,6 +5158,8 @@ function S:ArmBagDown(mins)
     end
     if self.mainFrame and self.mainFrame:IsShown() then
         self:RefreshMainUI()
+    elseif not InCombat() then
+        self:SyncSecureActionOverlays()
     end
 end
 
@@ -4754,11 +5181,15 @@ function S:ToggleHostMode(explicitState)
 
     local status = db.settings.hostEnabled and "|cff00ff00ON|r" or "|cffff5555OFF|r"
     if db.settings.hostEnabled then
+        self._manualHostOverride = true
+        self._lastBagHostState = true
         self._diamondClearedOnBagExit = false
         self._manualHostDiamondArmed = true
         self._wasHostingDiamond = true
         self:ApplyHostDiamondMarker()
     else
+        self._manualHostOverride = false
+        self._lastBagHostState = false
         self._manualHostDiamondArmed = false
         self._wasHostingDiamond = false
         self:CancelBagExpiryTimer()
@@ -4775,6 +5206,8 @@ function S:ToggleHostMode(explicitState)
     self:Print("Snuggies Auto-Invite Host Mode: " .. status)
     if self.mainFrame and self.mainFrame:IsShown() then
         self:RefreshMainUI()
+    elseif not InCombat() then
+        self:SyncSecureActionOverlays()
     end
 end
 
@@ -4918,13 +5351,16 @@ function S:CreateMainFrame()
         if bd.secureHostToggle then
             -- In-combat fallback only (no Purple Diamond macro): plain Lua host toggle
             b:SetScript("OnClick", function() pcall(S.ToggleHostMode, S) end)
+            b:HookScript("OnEnter", function() if not InCombat() then S:SyncSecureActionOverlays() end end)
             f.hubHostToggleSlotBtn = b
         elseif bd.secureBagDown then
             -- In-combat fallback only: arm 5m Bag Down without the Purple Diamond macro
             b:SetScript("OnClick", function() pcall(S.ArmBagDown, S, 5) end)
+            b:HookScript("OnEnter", function() if not InCombat() then S:SyncSecureActionOverlays() end end)
             f.hubBagDownSlotBtn = b
         elseif bd.secureAsk then
             b:SetScript("OnClick", function() S:SyncSecureActionOverlays() end)
+            b:HookScript("OnEnter", function() if not InCombat() then S:SyncSecureActionOverlays() end end)
             f.hubAskSlotBtn = b
         else
             b:SetScript("OnClick", bd.fn)
@@ -5204,6 +5640,22 @@ function S:CreateMainFrame()
         cb:SetScript("OnClick", function(selfBtn)
             local checked = selfBtn:GetChecked() and true or false
             db.settings[cd.key] = checked
+            if cd.key == "hostEnabled" then
+                S._manualHostOverride = checked
+                S._lastBagHostState = checked
+                if not checked then
+                    S.bagDownUntil = 0
+                    S.hostedCurrentGroup = false
+                    S._manualHostDiamondArmed = false
+                    S:CancelBagExpiryTimer()
+                    S:CancelHostNudgeTimers()
+                    S:HideToastIfKind("host")
+                else
+                    S._manualHostDiamondArmed = true
+                    S._diamondClearedOnBagExit = false
+                    S:ApplyHostDiamondMarker()
+                end
+            end
             if cd.key == "useHumorousAskLines" then
                 S:RefreshHubSecureButton(true)
             end
@@ -5249,11 +5701,19 @@ function S:CreateMainFrame()
         "|cff00ff00Test 4,500 Jokes & Bag:|r  /snuggies joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]   |   /snuggies buffs"
     )
 
-    -- ERR-103: Hub has ZERO secure descendants -> opens / closes / drags in combat; Escape closes it.
+    -- ERR-103 + ERR-107: Hub has ZERO secure descendants -> opens / closes / drags in combat; Escape closes it.
+    -- Hook OnMouseDown & OnMouseUp so clicking anywhere on SnuggiesMainFrame (SetToplevel raise) immediately
+    -- re-elevates the UIParent secure overlays above the raised window!
     f:HookScript("OnShow", function() S:SyncSecureActionOverlays() end)
     f:HookScript("OnHide", function(selfFrame)
         selfFrame._dragging = false
         S:SyncSecureActionOverlays()
+    end)
+    f:HookScript("OnMouseDown", function()
+        if not InCombat() then S:SyncSecureActionOverlays() end
+    end)
+    f:HookScript("OnMouseUp", function()
+        if not InCombat() then S:SyncSecureActionOverlays() end
     end)
     RegisterSpecialFrame("SnuggiesMainFrame")
     f:Hide()
@@ -5281,6 +5741,8 @@ function S:RefreshMainUI(force)
             hostStr = "|cff00ff00HOSTING (Bag Down " .. math_max(1, math_ceil((self.bagDownUntil - time()) / 60)) .. "m)|r"
         elseif self:HasSleepingBagInBags() then
             hostStr = "|cff00ff00READY (Bag Owned)|r"
+        elseif self._manualHostOverride then
+            hostStr = "|cff00ff00HOSTING (Manual ON)|r"
         else
             hostStr = "|cffffaa00ON (Need Sleeping Bag or /snuggies down)|r"
         end
@@ -5449,6 +5911,9 @@ function S:RefreshMainUI(force)
             end
         end
     end
+    if not InCombat() then
+        self:SyncSecureActionOverlays()
+    end
 end
 
 function S:ToggleMainUI()
@@ -5459,6 +5924,9 @@ function S:ToggleMainUI()
         self:RefreshMainUI(true)
         f:Show()
         if f.Raise then f:Raise() end
+        if not InCombat() then
+            self:SyncSecureActionOverlays()
+        end
         self:MaybeShowFirstOpenGuide()
     end
 end
@@ -5783,6 +6251,12 @@ function S:HandleSlash(msg)
         self:ToggleHostMode(false)
     elseif cmd == "ask" or cmd == "lf" then
         self:SayLookingForSnuggies()
+    elseif cmd == "s" or cmd == "say" or cmd:sub(1, 2) == "s " or cmd:sub(1, 4) == "say " then
+        local saySub = ""
+        if cmd:sub(1, 2) == "s " or cmd:sub(1, 4) == "say " then
+            saySub = Trim(raw:gsub("^%S+%s*", ""))
+        end
+        self:TriggerQuickSayCommand(saySub)
     elseif cmd == "thanks" or cmd == "thank" or cmd == "ty" or cmd == "demothanks" then
         self:SayThankYouForSnuggies()
     elseif cmd == "leave" or cmd == "bye" or cmd == "farewell" or cmd == "demoleave" then
@@ -5803,7 +6277,8 @@ function S:HandleSlash(msg)
             self:ShowFarewellToast(true, true)
         elseif arg == "hostinvite" or arg == "hostinv" or arg == "invite" then
             local sampleLine = self:GetHostInviteLine()
-            local sampleMacro, sampleShortTag = self:GetChatMacroForChannel(sampleLine, self:GetShoutChatChannel(), "SAY")
+            local sampleMacro, sampleShortTag = self:GetChatMacroForChannel(sampleLine, self:GetShoutChatChannel(), "SAY", 40)
+            sampleMacro = self:WithHostDiamondMacro(sampleMacro)
             self._toastKind = "host"
             self:ShowToast(
                 "|cff00ff00Host Invite Preview (1 of 1,000)|r",
@@ -6016,7 +6491,7 @@ function S:HandleSlash(msg)
             (aTop and aTop.name) or "None"
         ))
     else
-        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623guide|r (4-Step Tutorial), |cfff5a623host|r (Toggle Host), |cfff5a623quest|r (or |cfff5a623/sleepbag|r), |cfff5a623channel [points|shouts] [party|general|say]|r, |cfff5a623toggle/on/off|r, |cfff5a623autoleave|r, |cfff5a623automode|r, |cfff5a623raidwarn|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
+        self:Print("Commands: |cfff5a623/snuggies|r (UI), |cfff5a623guide|r (4-Step Tutorial), |cfff5a623say|r/|cfff5a623s|r (1-click /s Ask or Host shout), |cfff5a623host|r (Toggle Host), |cfff5a623quest|r (or |cfff5a623/sleepbag|r), |cfff5a623channel [points|shouts] [party|general|say]|r, |cfff5a623toggle/on/off|r, |cfff5a623autoleave|r, |cfff5a623automode|r, |cfff5a623raidwarn|r, |cfff5a623ask|r, |cfff5a623thanks|r, |cfff5a623leave|r, |cfff5a623joke [1|2|3|ask|thanks|leave|hostleave|hostinvite]|r, |cfff5a623suggest <name>|r, |cfff5a623buffs|r, |cfff5a623pvp|r, |cfff5a623down|r, |cfff5a623status|r, |cfff5a623testphrase <msg>|r, |cfff5a623theme|r, |cfff5a623demo|r")
     end
 end
 
@@ -6200,8 +6675,12 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
         S._stackBaselineInit = false
     elseif event == "PLAYER_UPDATE_RESTING" then
-        if IsResting and IsResting() then
+        -- ERR-107: Standing in or entering a Capital City / Inn (IsResting() == true) MUST NOT kill the player's
+        -- Snuggies Ask or Refresh /s toast! Only dismiss if the player is actively inside a Cozy Sleeping Bag.
+        local _, _, _, inBagNow = S:ScanUnitBuffs("player")
+        if inBagNow then
             S:HideRefreshToast()
+            S:HideToastIfKind("ask")
         end
     elseif event == "RAID_TARGET_UPDATE" or event == "PLAYER_TARGET_CHANGED" then
         if event == "RAID_TARGET_UPDATE" then
@@ -6214,16 +6693,34 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         end
         if not (InCombatLockdown and InCombatLockdown()) then
             if (S.toastFrame and S.toastFrame.IsShown and S.toastFrame:IsShown()) or (S.mainFrame and S.mainFrame:IsShown()) then
-                pcall(S.ApplyHostDiamondMarker, S)
+                pcall(S.RefreshLiveSecureDiamondMacros, S)
             end
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
         pcall(S.SyncSecureActionOverlays, S, true)
     elseif event == "PLAYER_REGEN_ENABLED" then
         pcall(S.SyncSecureActionOverlays, S)
+        if C_Timer and C_Timer.After then
+            -- ERR-107: Next-tick guard ensures even if Blizzard's SecureStateDriverManager evaluated "[combat] hide; show"
+            -- after our PLAYER_REGEN_ENABLED handler, any overlay whose parent closed mid-combat stays unregistered & hidden!
+            C_Timer.After(0, function()
+                if not InCombat() then
+                    pcall(S.SyncSecureActionOverlays, S)
+                end
+            end)
+        end
         if S._pendingHubOverlaySync then
             S._pendingHubOverlaySync = false
             pcall(S.RefreshHubSecureButton, S, true)
+        end
+        if S._pendingPostCombatSayMode then
+            local deferredMode = S._pendingPostCombatSayMode
+            S._pendingPostCombatSayMode = nil
+            if deferredMode == "host" and S:HasPartyRoom() then
+                pcall(S.ShowHostInviteToast, S, true)
+            else
+                pcall(S.ShowRefreshToast, S, true, nil, "ask")
+            end
         end
         if S._pendingClearDiamond then
             S._pendingClearDiamond = false
@@ -6257,6 +6754,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         -- Joining a party offers cheeky Thank-You + Smart Buff-Ask toast (Guests ONLY — never a Host!)
         if nowInGroup and not S._wasInGroup then
             S:HideRefreshToast()
+            S:HideToastIfKind("ask")
             if not isRaid and not S:IsAutoPaused() then
                 local nearCamp, _, _, inBag = S:ScanUnitBuffs("player")
                 local nowTs = time()

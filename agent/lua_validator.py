@@ -49,6 +49,36 @@ FORBIDDEN_INTERFACE_16001_PATTERNS = [
     ),
 ]
 
+# ERR-108: Standard WoW C++ Region / Frame / FontString / Texture / Button / StatusBar / ScrollFrame / GameTooltip
+# widget methods that MUST be invoked with colon ':' (passing self) rather than dot '.' (unless passed to pcall/xpcall/hooksecurefunc
+# or defined as `function obj.Method(...)`). Calling `widget.SetWordWrap(false)` with a dot crashes C++ (`bad self`) mid-frame build!
+CPP_WIDGET_COLON_METHODS = (
+    "SetWordWrap", "SetMaxLines", "SetNonSpaceWrap", "SetJustifyH", "SetJustifyV",
+    "SetText", "SetFormattedText", "SetTextColor", "SetFont", "SetFontObject",
+    "SetPoint", "ClearAllPoints", "SetAllPoints", "SetSize", "SetWidth", "SetHeight",
+    "SetAlpha", "SetFrameStrata", "SetFrameLevel", "SetToplevel", "SetMovable",
+    "EnableMouse", "EnableMouseWheel", "SetClampedToScreen", "SetClipsChildren",
+    "SetTexture", "SetColorTexture", "SetVertexColor", "SetTexCoord", "SetBlendMode",
+    "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor",
+    "Show", "Hide", "SetShown", "Raise", "Lower",
+    "RegisterEvent", "UnregisterEvent", "UnregisterAllEvents", "RegisterUnitEvent",
+    "SetScript", "GetScript", "HookScript", "RegisterForClicks", "RegisterForDrag",
+    "SetAttribute", "GetAttribute", "SetEnabled", "Enable", "Disable",
+    "SetChecked", "GetChecked", "SetValue", "GetValue", "SetMinMaxValues", "SetValueStep", "SetObeyStepOnDrag",
+    "SetStatusBarTexture", "SetStatusBarColor",
+    "SetOwner", "GetOwner", "AddLine", "AddDoubleLine", "ClearLines", "NumLines",
+    "SetHyperlink", "SetBagItem", "SetInventoryItem",
+    "CreateFontString", "CreateTexture", "SetScrollChild", "UpdateScrollChildRect", "SetVerticalScroll",
+    "StartMoving", "StopMovingOrSizing",
+    "GetWidth", "GetHeight", "GetSize", "GetPoint", "GetNumPoints", "GetCenter", "GetLeft", "GetRight", "GetTop", "GetBottom",
+    "GetEffectiveScale", "SetScale", "GetScale", "GetParent", "SetParent", "GetFontString",
+    "SetNormalTexture", "SetPushedTexture", "SetHighlightTexture", "SetDisabledTexture", "SetHitRectInsets",
+    "SetMaxLetters", "SetAutoFocus", "SetTextInsets", "ClearFocus", "HasFocus",
+)
+DOT_WIDGET_METHOD_RE = re.compile(
+    r"([A-Za-z_][A-Za-z0-9_\[\]\.]*)\.(" + "|".join(CPP_WIDGET_COLON_METHODS) + r")\s*\("
+)
+
 
 def strip_comments_and_strings(txt: str, keep_strings: bool = False) -> str:
     """Single-pass Lua scanner that accurately distinguishes -- comments from -- inside strings."""
@@ -140,6 +170,23 @@ def validate_lua_file(path: Path) -> list[str]:
     for pattern, reason in FORBIDDEN_INTERFACE_16001_PATTERNS:
         if re.search(pattern, no_comments):
             errors.append(f"{path}: INTERFACE 16001 FORBIDDEN API — {reason}")
+
+    # 3B. ERR-108: P0 Dot-Instead-of-Colon C++ Widget Method Call Detector
+    for ln_no, stripped_line in enumerate(cleaned.splitlines(), 1):
+        for m in DOT_WIDGET_METHOD_RE.finditer(stripped_line):
+            recv = m.group(1)
+            method_nm = m.group(2)
+            # Exclude Blizzard static C_* namespaces (e.g. C_Item, C_TooltipInfo, C_Map)
+            top_ident = recv.split(".", 1)[0].split("[", 1)[0]
+            if top_ident.startswith("C_"):
+                continue
+            before = stripped_line[: m.start()].rstrip()
+            if before.endswith(("pcall(", "xpcall(", "hooksecurefunc(", "function")):
+                continue
+            errors.append(
+                f"{path}:{ln_no}: P0 DOT-VS-COLON WIDGET CALL (ERR-108) — "
+                f"`{recv}.{method_nm}(...)` uses '.' instead of ':' (`{recv}:{method_nm}(...)`)"
+            )
 
     # 4. Real Lua bytecode parse check via luac -p if available
     luac_bin = shutil.which("luac") or shutil.which("luac5.1") or shutil.which("luac5.4")

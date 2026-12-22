@@ -2125,13 +2125,13 @@ local function SetBarVisual(bar, known, total, ownedOpt, labelOverride)
     bar.fill:Show()
     bar.fill:SetWidth(math.max(4, math.floor((bar.fullW or 80) * math.max(0.08, pct / 100))))
     if pct >= 100 then
-        if bar.fill.SetColorTexture then bar.fill.SetColorTexture(0.12, 0.68, 0.24, 0.92) end
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.12, 0.68, 0.24, 0.92) end
     elseif pct >= 60 then
-        if bar.fill.SetColorTexture then bar.fill.SetColorTexture(0.14, 0.50, 0.82, 0.90) end
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.14, 0.50, 0.82, 0.90) end
     elseif pct >= 25 then
-        if bar.fill.SetColorTexture then bar.fill.SetColorTexture(0.82, 0.62, 0.12, 0.90) end
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.82, 0.62, 0.12, 0.90) end
     else
-        if bar.fill.SetColorTexture then bar.fill.SetColorTexture(0.68, 0.24, 0.18, 0.88) end
+        if bar.fill.SetColorTexture then bar.fill:SetColorTexture(0.68, 0.24, 0.18, 0.88) end
     end
     bar.txt:SetText(labelOverride or string.format("|cffffffff%d/%d (%d%%)|r", kn, tot, pct))
 end

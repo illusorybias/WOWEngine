@@ -60,7 +60,7 @@ local function PrintHelp()
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r / |cffffd100gbank|r - Sort bank, bag, or multi-tab Guild Bank containers")
     NS:Print("|cffffd100/he gbank|r [sort|tab|preview|auto|stop] (also |cffffd100/he guildbank|r) - Multi-Tab Guild Bank Profession Auto-Sorter")
     NS:Print("|cffffd100/he icons|r [query|on|off] - Search & Sort Icon Picker (attaches to Macro, Bank Tab, Guild Bank Tab & Gear Set pickers)")
-    NS:Print("|cffffd100/he specialty|r [on|off|relock] (also |cffffd100/he guard|r) - Specialty Profession-Buff Gear Tagger & Sell/Disenchant Prompt Guard")
+    NS:Print("|cffffd100/he specialty|r [on|off|speed|relock] (also |cffffd100/he guard|r) - Specialty Profession & Speed Gear Tagger & Sell/DE Guard")
     NS:Print("|cffffd100/hordebank|r (or |cffffd100/he ledger|r) - Open standalone Account Wealth Ledger pop-up window")
     NS:Print("|cffffd100/he minimap|r - Toggle minimap button visibility")
     NS:Print("|cffffd100/he pins|r [world|minimap|vendors|trainers|range|scan|status] - Open Map Pins window or toggle pin visibility")
@@ -2504,9 +2504,12 @@ function NS:OpenMatricesHub(categoryOpt)
     end
 
     local f = _G.WOWEngineMatricesHubFrame
-    if not f then
+    if not f or not f._fullyBuilt then
+        if f and f.Hide then pcall(f.Hide, f) end
         local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-        f = CreateFrame("Frame", "WOWEngineMatricesHubFrame", UIParent, template)
+        f = CreateFrame("Frame", (not _G.WOWEngineMatricesHubFrame) and "WOWEngineMatricesHubFrame" or nil, UIParent, template)
+        _G.WOWEngineMatricesHubFrame = f
+        f:Hide()
         f:SetSize(HUB_W, HUB_H)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
         f:SetFrameStrata("HIGH")
@@ -2663,13 +2666,15 @@ function NS:OpenMatricesHub(categoryOpt)
             WOWEngineDB.matricesHubCategory = "all"
             f:RefreshCards()
         end)
+        backBtn:Hide()
         f.backBtn = backBtn
 
         local drillHdr = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         drillHdr:SetPoint("LEFT", backBtn, "RIGHT", 10, 0)
         drillHdr:SetPoint("RIGHT", f, "TOPRIGHT", -14, -92)
         drillHdr:SetJustifyH("LEFT")
-        if drillHdr.SetWordWrap then drillHdr.SetWordWrap(false) end
+        if drillHdr.SetWordWrap then drillHdr:SetWordWrap(false) end
+        drillHdr:Hide()
         f.drillHdr = drillHdr
 
         f.cardPool = {}
@@ -2822,7 +2827,7 @@ function NS:OpenMatricesHub(categoryOpt)
                         cTitle:SetPoint("RIGHT", openBtn, "LEFT", -10, 0)
                         cTitle:SetJustifyH("LEFT")
                         if cTitle.SetWordWrap then cTitle:SetWordWrap(false) end
-                        if cTitle.SetMaxLines then cTitle.SetMaxLines(1) end
+                        if cTitle.SetMaxLines then cTitle:SetMaxLines(1) end
                         card.cTitle = cTitle
 
                         local cDesc = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -2830,7 +2835,7 @@ function NS:OpenMatricesHub(categoryOpt)
                         cDesc:SetPoint("RIGHT", openBtn, "LEFT", -10, 0)
                         cDesc:SetJustifyH("LEFT")
                         if cDesc.SetWordWrap then cDesc:SetWordWrap(false) end
-                        if cDesc.SetMaxLines then cDesc.SetMaxLines(1) end
+                        if cDesc.SetMaxLines then cDesc:SetMaxLines(1) end
                         card.cDesc = cDesc
 
                         self.cardPool[idx] = card
@@ -2863,7 +2868,10 @@ function NS:OpenMatricesHub(categoryOpt)
             if NS and type(NS.ApplySharedMatrixPosition) == "function" then
                 NS:ApplySharedMatrixPosition(self)
             end
-            pcall(self.RefreshCards, self)
+            local okR, errR = pcall(self.RefreshCards, self)
+            if not okR and NS and NS.RecordError then
+                NS:RecordError("MatricesHub:OnShow", errR)
+            end
         end)
 
         if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
@@ -2877,13 +2885,19 @@ function NS:OpenMatricesHub(categoryOpt)
                 subPanels = f.hubSubPanels,
             })
         end
+
+        f._fullyBuilt = true
     end
 
     if NS and type(NS.ApplySharedMatrixPosition) == "function" then
         NS:ApplySharedMatrixPosition(f)
     end
     if type(f.RefreshCards) == "function" then
-        pcall(f.RefreshCards, f)
+        local okR, errR = pcall(f.RefreshCards, f)
+        if not okR then
+            if NS and NS.RecordError then NS:RecordError("MatricesHub:Refresh", errR) end
+            if NS and NS.Print then NS:Print("|cffff4444Matrices Hub refresh error:|r " .. tostring(errR)) end
+        end
     end
     f:Show()
     f:Raise()

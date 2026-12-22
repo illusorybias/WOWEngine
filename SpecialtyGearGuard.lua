@@ -8,17 +8,21 @@ local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tost
 local string, table, math = string, table, math
 
 -- ============================================================
--- FU-120: SPECIALTY PROFESSION-BUFF GEAR TAGGER & SELL / DISENCHANT GUARD
+-- FU-120 / FU-121: SPECIALTY PROFESSION & SPEED GEAR TAGGER & SELL / DISENCHANT GUARD
 -- Exclusively for World of Warcraft: Forever (1.60.1 / Interface 16001)
 -- 100% Blizzard TOS & Interface 16001 Combat-Safe:
 --   * Automatically detects profession-skill enchants & bonuses on gear
---     (e.g. Herb+2, Herb+5, Fish+2, Fish+5, Mine+2, Mine+5, Skin+5, Ride+,
+--     (e.g. Herb+2, Herb+5, Fish+2, Fish+5, Mine+2, Mine+5, Skin+5,
 --     Fishing Poles, Enchanting Rods, Gathering Tools & Profession Helmets/Gloves)
+--     PLUS optional Speed / Mount-Speed / Swim-Speed bonuses (FU-121: Minor Speed,
+--     Mithril Spurs, Riding Skill, Nifty Stopwatch, Rocket Boots, Carrot on a Stick,
+--     Azure Silk Belt, Runeblade of Baron Rivendare, AB Boots & equippable speed gear,
+--     independently toggleable via WOWEngineDB.specialtyProtectSpeedBonuses)
 --     keyed by exact item-instance signature (itemID:enchantID:suffixID) so
---     enchanted gloves are protected while plain unenchanted copies are NOT!
+--     enchanted gear is protected while plain unenchanted copies are NOT!
 --   * Custom User Tagging via Ctrl+Alt+Click or /he specialty (/he guard)
---     with preset pills (Herb+2, Herb+5, Fish+2, Fish+5, Mine+5, Skin+5,
---     Ride+, FR Set, NR Set, Speed) + custom short labels + [Ignore Auto-Tag].
+--     with preset pills + custom short labels + [Unprotect Item] + Category Filter Bar
+--     ([All] | [Professions] | [Speed] | [Custom]).
 --   * Passive corner badge on bag slots (EnableMouse(false), zero taint) +
 --     GameTooltip status line.
 --   * Prompts BEFORE allowing Vendor Sell (MerchantFrame open) or Disenchant
@@ -29,8 +33,8 @@ local string, table, math = string, table, math
 
 local DISENCHANT_SPELL_ID = 13262
 
--- Verified Classic / WoW: Forever 1.60.1 Enchantment IDs from item hyperlinks
-local ENCHANT_ID_TAGS = {
+-- Verified Classic / WoW: Forever 1.60.1 Profession Skill Enchantment IDs from item hyperlinks
+local PROF_ENCHANT_ID_TAGS = {
     [844]  = "Herb+2",  -- Enchant Gloves - Herbalism (+2)
     [906]  = "Herb+5",  -- Enchant Gloves - Advanced Herbalism (+5)
     [843]  = "Mine+2",  -- Enchant Gloves - Mining (+2)
@@ -38,11 +42,16 @@ local ENCHANT_ID_TAGS = {
     [846]  = "Fish+2",  -- Enchant Gloves - Fishing (+2)
     [2603] = "Fish+5",  -- Eternium Line (+5 Fishing)
     [865]  = "Skin+5",  -- Enchant Gloves - Skinning (+5)
-    [930]  = "Ride+",   -- Enchant Gloves - Riding Skill
-    [464]  = "Ride+",   -- Mithril Spurs (Boots)
 }
 
--- Verified Classic / WoW: Forever 1.60.1 Profession Tools, Rods & Iconic Profession Gear
+-- Verified Classic / WoW: Forever 1.60.1 Movement & Mount Speed Enchantment IDs (FU-121: category = "speed")
+local SPEED_ENCHANT_ID_TAGS = {
+    [911]  = "Speed+",  -- Enchant Boots - Minor Speed
+    [464]  = "Ride+",   -- Mithril Spurs (Boots)
+    [930]  = "Ride+",   -- Enchant Gloves - Riding Skill
+}
+
+-- Verified Classic / WoW: Forever 1.60.1 Profession Tools, Rods & Iconic Profession Gear (category = "prof")
 local KNOWN_PROF_GEAR_BY_ID = {
     -- Enchanting Rods
     [6218]  = "EnchRod", -- Runed Copper Rod
@@ -74,7 +83,23 @@ local KNOWN_PROF_GEAR_BY_ID = {
     [10542] = "Mine+5",  -- Goblin Mining Helmet
     [19972] = "Fish+5",  -- Lucky Fishing Hat
     [19969] = "Fish+5",  -- Nat Pagle's Extreme Fishing Boots
-    [11122] = "Ride+",   -- Carrot on a Stick
+}
+
+-- Verified Classic / WoW: Forever 1.60.1 Movement, Mount & Swim Speed Equippable Gear (FU-121: category = "speed")
+-- Strictly equippable gear/trinkets/weapons ONLY — never consumables like Swiftness Potion (2459)!
+local KNOWN_SPEED_GEAR_BY_ID = {
+    -- Foot / Run / Movement Speed Gear
+    [2820]  = "Speed+",  -- Nifty Stopwatch (Trinket)
+    [4984]  = "Speed+",  -- Skull of Impending Doom (Off-Hand)
+    [7189]  = "Speed+",  -- Goblin Rocket Boots (Feet)
+    [10724] = "Speed+",  -- Gnomish Rocket Boots (Feet)
+    [7391]  = "Speed+",  -- Swift Boots (Feet)
+    [13505] = "Speed+",  -- Runeblade of Baron Rivendare (2H Sword)
+    -- Mount / Riding Speed Gear
+    [11122] = "Ride+",   -- Carrot on a Stick (Trinket)
+    -- Swim Speed & Underwater Gear
+    [7052]  = "Swim+",   -- Azure Silk Belt (Waist)
+    [9452]  = "Swim+",   -- Hydrocane (Staff)
 }
 
 -- Authentic WoW: Forever 1.60.1 12 Professions for Tooltip Bonus Scanning
@@ -94,8 +119,8 @@ local PROF_BONUS_PATTERNS = {
 }
 
 SGG.PRESET_TAGS = {
-    "Herb+2", "Herb+5", "Fish+2", "Fish+5", "Mine+2",
-    "Mine+5", "Skin+5", "Ride+", "FR Set", "Speed",
+    "Herb+2", "Herb+5", "Fish+2", "Fish+5", "Mine+5",
+    "Skin+5", "Speed+", "Ride+", "Swim+", "FR Set",
 }
 
 SGG.isMerchantOpen = false
@@ -169,6 +194,9 @@ local function EnsureSpecialtyDB()
     if WOWEngineDB.specialtyItemGuardEnabled == nil then
         WOWEngineDB.specialtyItemGuardEnabled = true
     end
+    if WOWEngineDB.specialtyProtectSpeedBonuses == nil then
+        WOWEngineDB.specialtyProtectSpeedBonuses = true
+    end
     if type(WOWEngineDB.specialtyItemTags) ~= "table" then
         WOWEngineDB.specialtyItemTags = {}
     end
@@ -197,6 +225,25 @@ function SGG:SetEnabled(enabled, announce)
         NS:Print("Specialty Profession-Buff Sell/DE Guard: " .. (db.specialtyItemGuardEnabled and "|cff00ff88ENABLED|r" or "|cffff9900DISABLED|r"))
     end
     return db.specialtyItemGuardEnabled
+end
+
+-- FU-121: Independent Speed Bonuses auto-protection toggle (Movement, Swim & Mount Speed gear)
+function SGG:IsSpeedBonusesEnabled()
+    local db = EnsureSpecialtyDB()
+    return db.specialtyProtectSpeedBonuses ~= false
+end
+
+function SGG:SetSpeedBonusesEnabled(enabled, announce)
+    local db = EnsureSpecialtyDB()
+    db.specialtyProtectSpeedBonuses = (enabled ~= false)
+    SGG:RefreshAllVisibleBags()
+    if SGG.managerFrame and SafeIsShown(SGG.managerFrame) then
+        SGG:RefreshManagerUI()
+    end
+    if announce and NS and NS.Print then
+        NS:Print("Specialty Guard — Speed Bonuses Filter: " .. (db.specialtyProtectSpeedBonuses and "|cff00ff88INCLUDED (Speed+/Ride+/Swim+ Protected)|r" or "|cffff9900EXCLUDED (Speed-Only Auto-Tags Off)|r"))
+    end
+    return db.specialtyProtectSpeedBonuses
 end
 
 -- Extract normalized item signature "item:<itemID>:<enchantID>:<suffixID>"
@@ -361,10 +408,52 @@ local function ExtractProfessionBonusFromTooltipLines(lines)
                         end
                     end
                 end
+            end
+        end
+    end
+    return nil
+end
+
+-- FU-121: Live Equippable-Gear Speed Bonus Tooltip Scanner (strictly gated behind IsEquippableNonBagGear!)
+local function ExtractSpeedBonusFromTooltipLines(lines)
+    if type(lines) ~= "table" then return nil end
+    for _, rec in ipairs(lines) do
+        if (rec.index or 0) >= 2 and type(rec.text) == "string" and rec.text ~= "" then
+            local low = string.lower((C and C.Trim and C.Trim(rec.text)) or rec.text)
+            local isRequirement = (string.sub(low, 1, 8) == "requires")
+            if not isRequirement then
+                -- 1. Mount / Riding Speed
                 if string.find(low, "mithril spurs", 1, true)
                     or string.find(low, "mount speed", 1, true)
                     or string.find(low, "riding skill", 1, true) then
                     return "Ride+"
+                end
+                -- 2. Swim Speed
+                if string.find(low, "swim speed", 1, true)
+                    or string.find(low, "swimming speed", 1, true) then
+                    return "Swim+"
+                end
+                -- 3. Foot / Run / Movement Speed (strictly exclude weapon swing / haste / cast speed!)
+                local isCombatHaste = string.find(low, "attack speed", 1, true)
+                    or string.find(low, "casting speed", 1, true)
+                    or string.find(low, "cast speed", 1, true)
+                    or string.find(low, "ranged speed", 1, true)
+                if not isCombatHaste then
+                    if string.find(low, "minor speed", 1, true)
+                        or string.find(low, "movement speed", 1, true)
+                        or string.find(low, "running speed", 1, true)
+                        or string.find(low, "run speed", 1, true)
+                        or string.find(low, "increases speed", 1, true)
+                        or string.find(low, "increase your speed", 1, true)
+                        or string.find(low, "increases your speed", 1, true)
+                        or string.find(low, "boar's speed", 1, true)
+                        or string.find(low, "cat's swiftness", 1, true)
+                        or string.find(low, "%f[%a]sprint%f[%A]")
+                        or low == "speed"
+                        or string.match(low, "^%+?%d+%%?%s+speed$") ~= nil
+                        or string.match(low, "^speed%s*%+%d+%%?$") ~= nil then
+                        return "Speed+"
+                    end
                 end
             end
         end
@@ -397,13 +486,14 @@ local function IsEquippableNonBagGear(itemLink, numID)
     if classID == weaponClassID or classID == armorClassID then
         return true, classID, subClassID, itemSubType
     end
-    if type(itemEquipLoc) == "string" and itemEquipLoc ~= "" and itemEquipLoc ~= "INVTYPE_NON_EQUIP" and itemEquipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" then
+    if type(itemEquipLoc) == "string" and string.sub(itemEquipLoc, 1, 8) == "INVTYPE_"
+        and itemEquipLoc ~= "INVTYPE_NON_EQUIP" and itemEquipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" then
         return true, classID, subClassID, itemSubType
     end
     return false, classID, subClassID, itemSubType
 end
 
--- Returns: tagString (or nil), source ("custom" | "auto" | nil), sig
+-- Returns: tagString (or nil), source ("custom" | "auto" | "auto_speed" | nil), sig, category ("custom" | "prof" | "speed" | nil)
 function SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
     local db = EnsureSpecialtyDB()
     if (not itemLink or itemLink == "") and bag ~= nil and slot ~= nil and C and C.GetContainerItemLink then
@@ -415,30 +505,30 @@ function SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
     end
     local numID, enchantID, _, sig = SGG:ParseLinkParts(itemLink, itemID)
     if not sig or not numID then
-        return nil, nil, nil
+        return nil, nil, nil, nil
     end
 
-    -- 1. Custom User Tag always takes highest priority
+    -- 1. Custom User Tag always takes highest priority (unaffected by Speed Bonuses toggle!)
     local customRec = db.specialtyItemTags[sig]
     if type(customRec) == "table" and type(customRec.tag) == "string" and customRec.tag ~= "" then
-        return customRec.tag, "custom", sig
+        return customRec.tag, "custom", sig, "custom"
     elseif type(customRec) == "string" and customRec ~= "" then
-        return customRec, "custom", sig
+        return customRec, "custom", sig, "custom"
     end
 
-    -- 2. User explicit opt-out ([Ignore Auto-Tag])
+    -- 2. User explicit opt-out ([Unprotect Item])
     if db.specialtyItemIgnored[sig] == true then
-        return nil, nil, sig
+        return nil, nil, sig, nil
     end
 
-    -- 3A. O(1) Hyperlink enchantID lookup (+2/+5 Herb, +2/+5 Fish, +2/+5 Mine, +5 Skin, Spurs/Riding)
-    if enchantID and enchantID > 0 and ENCHANT_ID_TAGS[enchantID] then
-        return ENCHANT_ID_TAGS[enchantID], "auto", sig
+    -- 3A. O(1) Hyperlink Profession enchantID lookup (+2/+5 Herb, +2/+5 Fish, +2/+5 Mine, +5 Skin)
+    if enchantID and enchantID > 0 and PROF_ENCHANT_ID_TAGS[enchantID] then
+        return PROF_ENCHANT_ID_TAGS[enchantID], "auto", sig, "prof"
     end
 
     -- 3B. Known Profession Tools, Enchanting Rods, Fishing Poles & Iconic Profession Gear
     if KNOWN_PROF_GEAR_BY_ID[numID] then
-        return KNOWN_PROF_GEAR_BY_ID[numID], "auto", sig
+        return KNOWN_PROF_GEAR_BY_ID[numID], "auto", sig, "prof"
     end
 
     local isEquipGear, classID, subClassID, itemSubType = IsEquippableNonBagGear(itemLink, numID)
@@ -446,40 +536,58 @@ function SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
     if classID == weaponClassID and (subClassID == 20 or string.lower(tostring(itemSubType or "")) == "fishing poles") then
         local lines = ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
         local tipTag = ExtractProfessionBonusFromTooltipLines(lines)
-        return tipTag or "Fish", "auto", sig
+        return tipTag or "Fish", "auto", sig, "prof"
     end
 
-    -- 3C. Cached Tooltip Profession-Buff Line Scan (strictly on equippable Weapons/Armor — 0 false positives on lures/recipes/mats!)
-    if not isEquipGear then
-        return nil, nil, sig
-    end
+    local speedEnabled = (db.specialtyProtectSpeedBonuses ~= false)
 
-    local cached = SGG.autoTagCache[sig]
-    if cached ~= nil then
-        if cached == false then return nil, nil, sig end
-        return cached, "auto", sig
-    end
-
-    local lines = ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
-    if #lines > 0 then
-        local tipTag = ExtractProfessionBonusFromTooltipLines(lines)
-        SGG.autoTagCache[sig] = tipTag or false
-        if tipTag then
-            return tipTag, "auto", sig
+    -- 3C. O(1) Speed Enchant & Known Speed Gear lookup (when Speed Bonuses filter is enabled)
+    if speedEnabled then
+        if enchantID and enchantID > 0 and SPEED_ENCHANT_ID_TAGS[enchantID] then
+            return SPEED_ENCHANT_ID_TAGS[enchantID], "auto_speed", sig, "speed"
+        end
+        if KNOWN_SPEED_GEAR_BY_ID[numID] then
+            return KNOWN_SPEED_GEAR_BY_ID[numID], "auto_speed", sig, "speed"
         end
     end
 
-    return nil, nil, sig
+    -- 3D. Cached Tooltip Profession & Speed Line Scan (strictly on equippable Weapons/Armor — 0 false positives on potions/food/lures/recipes/mats!)
+    if not isEquipGear then
+        return nil, nil, sig, nil
+    end
+
+    local cached = SGG.autoTagCache[sig]
+    if cached == nil then
+        local lines = ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
+        if #lines > 0 then
+            cached = {
+                profTag = ExtractProfessionBonusFromTooltipLines(lines) or false,
+                speedTag = ExtractSpeedBonusFromTooltipLines(lines) or false,
+            }
+            SGG.autoTagCache[sig] = cached
+        end
+    end
+
+    if type(cached) == "table" then
+        if cached.profTag then
+            return cached.profTag, "auto", sig, "prof"
+        end
+        if speedEnabled and cached.speedTag then
+            return cached.speedTag, "auto_speed", sig, "speed"
+        end
+    end
+
+    return nil, nil, sig, nil
 end
 
 -- Helper queried by MailRouter.lua and bag/merchant/disenchant guards
 function SGG:IsItemProtected(bag, slot, itemLink, itemID, invSlot)
-    if not SGG:IsEnabled() then return false, nil, nil, nil end
-    local tag, src, sig = SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
+    if not SGG:IsEnabled() then return false, nil, nil, nil, nil end
+    local tag, src, sig, cat = SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
     if tag and tag ~= "" then
-        return true, tag, src, sig
+        return true, tag, src, sig, cat
     end
-    return false, nil, nil, sig
+    return false, nil, nil, sig, nil
 end
 
 -- ============================================================
@@ -590,6 +698,8 @@ local function FormatTagColorHex(tag, src)
     if string.sub(low, 1, 4) == "skin" then return "|cfffb923c" end
     if string.sub(low, 1, 4) == "ench" then return "|cffc084fc" end
     if string.sub(low, 1, 4) == "ride" then return "|cfffacc15" end
+    if string.sub(low, 1, 5) == "speed" then return "|cff22d3ee" end
+    if string.sub(low, 1, 4) == "swim" then return "|cff60a5fa" end
     return "|cff10b981"
 end
 
@@ -1004,7 +1114,7 @@ function SGG:AppendSpecialtyTooltipLine(tooltip, bag, slot, invSlot, itemLink, i
     local tag, src = SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
     if not tag or tag == "" then return end
 
-    local srcLabel = (src == "custom") and "Custom Tag" or "Auto-Tagged"
+    local srcLabel = (src == "custom") and "Custom Tag" or ((src == "auto_speed") and "Auto Speed Bonus" or "Auto-Tagged")
     if SGG:IsEnabled() then
         tooltip:AddLine(
             string.format("|cff10b981WOWEngine Specialty [%s]|r |cffaaaaaa(%s — Prompts before Sell/Disenchant; Ctrl+Alt+Click to edit)|r",
@@ -1190,7 +1300,7 @@ function SGG:CollectGearRosterForManager()
         if not link and not itemID then return end
         local numID, _, _, sig = SGG:ParseLinkParts(link, itemID)
         if not sig or seenSig[sig] then return end
-        local tag, src = SGG:ResolveItemSpecialty(bag, slot, link, numID, invSlot)
+        local tag, src, _, cat = SGG:ResolveItemSpecialty(bag, slot, link, numID, invSlot)
         local isEquip = IsEquippableNonBagGear(link, numID)
         if not tag and not isEquip then return end
         seenSig[sig] = true
@@ -1202,6 +1312,7 @@ function SGG:CollectGearRosterForManager()
             name = nm,
             tag = tag,
             source = src,
+            category = cat,
             loc = locLabel,
         })
     end
@@ -1241,6 +1352,7 @@ function SGG:CollectGearRosterForManager()
                 name = rec.name or sig,
                 tag = rec.tag,
                 source = "custom",
+                category = "custom",
                 loc = "Saved Rule",
             })
         end
@@ -1258,12 +1370,67 @@ end
 
 local MANAGER_VISIBLE_ROWS = 9
 
+local MANAGER_FILTER_CATEGORIES = {
+    { key = "all",    label = "All",         btnName = "WOWEngineSpecialtyCatAllBtn",    width = 131 },
+    { key = "prof",   label = "Professions", btnName = "WOWEngineSpecialtyCatProfBtn",   width = 134 },
+    { key = "speed",  label = "Speed",       btnName = "WOWEngineSpecialtyCatSpeedBtn",  width = 131 },
+    { key = "custom", label = "Custom",      btnName = "WOWEngineSpecialtyCatCustomBtn", width = 134 },
+}
+
+function SGG:GetManagerFilteredRows()
+    local f = SGG:CreateManagerWindow()
+    local allRows = SGG:CollectGearRosterForManager()
+    local counts = { all = 0, prof = 0, speed = 0, custom = 0, untagged = 0 }
+    for _, r in ipairs(allRows) do
+        if r.tag ~= nil and r.tag ~= "" then
+            if r.category == "speed" then
+                counts.speed = counts.speed + 1
+            elseif r.category == "custom" then
+                counts.custom = counts.custom + 1
+            else
+                counts.prof = counts.prof + 1
+            end
+            counts.all = counts.all + 1
+        else
+            counts.untagged = counts.untagged + 1
+        end
+    end
+
+    local activeCat = f.activeCategory or "all"
+    local filtered = {}
+    for _, r in ipairs(allRows) do
+        local isTagged = (r.tag ~= nil and r.tag ~= "")
+        if activeCat == "prof" then
+            if isTagged and r.category == "prof" then table.insert(filtered, r) end
+        elseif activeCat == "speed" then
+            if isTagged and r.category == "speed" then table.insert(filtered, r) end
+        elseif activeCat == "custom" then
+            if isTagged and r.category == "custom" then table.insert(filtered, r) end
+        else
+            if isTagged or f.showUntagged then
+                table.insert(filtered, r)
+            end
+        end
+    end
+    return filtered, counts, allRows
+end
+
+function SGG:SetManagerCategoryFilter(catKey)
+    local f = SGG:CreateManagerWindow()
+    local valid = (catKey == "all" or catKey == "prof" or catKey == "speed" or catKey == "custom") and catKey or "all"
+    f.activeCategory = valid
+    f.rowOffset = 0
+    SGG:RefreshManagerUI()
+    return valid
+end
+
 function SGG:CreateManagerWindow()
     if SGG.managerFrame then return SGG.managerFrame end
 
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineSpecialtyManagerFrame", UIParent, template)
-    f:SetSize(560, 444)
+    _G.WOWEngineSpecialtyGuardFrame = f
+    f:SetSize(580, 480)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(115)
@@ -1288,7 +1455,7 @@ function SGG:CreateManagerWindow()
 
     local titleFS = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     titleFS:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -14)
-    titleFS:SetPoint("RIGHT", f, "TOPRIGHT", -42, -14)
+    titleFS:SetPoint("RIGHT", f, "TOPRIGHT", -44, -14)
     titleFS:SetJustifyH("LEFT")
     titleFS:SetText("|cff00aeffWOWEngine|r Specialty Gear Tag & Sell/DE Guard")
     f.titleFS = titleFS
@@ -1298,29 +1465,61 @@ function SGG:CreateManagerWindow()
     closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
     closeBtn:SetScript("OnClick", function() f:Hide() end)
 
-    -- Master Toggle Button + Filter Toggle + Help Hint (y = -48, h = 24)
+    -- Toolbar Row 1: Master Guard Toggle + [x] Speed Bonuses + Untagged Toggle + Re-Lock (y = -52, h = 24; x = 16..564)
     local toggleGuardBtn = CreateFrame("Button", "WOWEngineSpecialtyToggleBtn", f, "UIPanelButtonTemplate")
-    toggleGuardBtn:SetSize(218, 24)
-    toggleGuardBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -48)
+    toggleGuardBtn:SetSize(182, 24)
+    toggleGuardBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -52)
     toggleGuardBtn:SetScript("OnClick", function()
         SGG:SetEnabled(not SGG:IsEnabled(), true)
     end)
     f.toggleGuardBtn = toggleGuardBtn
 
+    local speedCB = CreateFrame("CheckButton", "WOWEngineSpecialtySpeedCB", f, "UICheckButtonTemplate")
+    speedCB:SetSize(22, 22)
+    speedCB:SetPoint("TOPLEFT", f, "TOPLEFT", 206, -53)
+    local builtInTxt = _G["WOWEngineSpecialtySpeedCBText"] or speedCB.Text
+    if builtInTxt and builtInTxt.SetText then builtInTxt:SetText("") end
+    local speedLbl = speedCB:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    speedLbl:SetPoint("LEFT", speedCB, "RIGHT", 4, 0)
+    speedLbl:SetText("Speed Bonuses")
+    if speedLbl.SetWordWrap then speedLbl:SetWordWrap(false) end
+    if speedLbl.SetMaxLines then speedLbl:SetMaxLines(1) end
+    if speedCB.SetHitRectInsets then
+        pcall(speedCB.SetHitRectInsets, speedCB, 0, -94, 0, 0)
+    end
+    speedCB:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Include Speed Bonuses", 1.0, 0.85, 0.1)
+        GameTooltip:AddLine("Automatically protects Movement Speed (Minor Speed, Nifty Stopwatch, Rocket Boots, Runeblade, AB Boots), Mount Speed (Mithril Spurs, Riding Skill, Carrot on a Stick) & Swim Speed (Azure Silk Belt, Hydrocane) gear from Vendor Sell, Disenchant & BoE Auto-Mail.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    speedCB:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    speedCB:SetScript("OnClick", function(self)
+        SGG:SetSpeedBonusesEnabled(self:GetChecked() and true or false, true)
+    end)
+    f.speedBonusesCB = speedCB
+    f.speedBonusesLbl = speedLbl
+
     local filterBtn = CreateFrame("Button", "WOWEngineSpecialtyFilterBtn", f, "UIPanelButtonTemplate")
-    filterBtn:SetSize(166, 24)
-    filterBtn:SetPoint("LEFT", toggleGuardBtn, "RIGHT", 8, 0)
-    f.showUntagged = true
+    filterBtn:SetSize(116, 24)
+    filterBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 330, -52)
+    f.showUntagged = false
     filterBtn:SetScript("OnClick", function()
         f.showUntagged = not f.showUntagged
+        if f.showUntagged then
+            f.activeCategory = "all"
+        end
         f.rowOffset = 0
         SGG:RefreshManagerUI()
     end)
     f.filterBtn = filterBtn
 
     local resetUnlocksBtn = CreateFrame("Button", "WOWEngineSpecialtyRelockBtn", f, "UIPanelButtonTemplate")
-    resetUnlocksBtn:SetSize(128, 24)
-    resetUnlocksBtn:SetPoint("LEFT", filterBtn, "RIGHT", 8, 0)
+    resetUnlocksBtn:SetSize(112, 24)
+    resetUnlocksBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 452, -52)
     FitSingleLineBtn(resetUnlocksBtn, "Re-Lock Session")
     resetUnlocksBtn:SetScript("OnClick", function()
         SGG.unlockedSellKeys = {}
@@ -1329,10 +1528,28 @@ function SGG:CreateManagerWindow()
         if NS and NS.Print then NS:Print("|cff00ff88Re-locked all session-unlocked specialty gear items.|r") end
     end)
 
-    -- List Panel (x = 16, y = -80, w = 528, h = 316)
+    -- Category Filter Bar Row 2: [All] | [Professions] | [Speed] | [Custom] (y = -82, h = 22; 131 + 6 + 134 + 6 + 131 + 6 + 134 = 548px)
+    f.activeCategory = "all"
+    f.categoryBtns = {}
+    local catX = 16
+    for idx, cDef in ipairs(MANAGER_FILTER_CATEGORIES) do
+        local cb = CreateFrame("Button", cDef.btnName, f, "UIPanelButtonTemplate")
+        cb:SetSize(cDef.width, 22)
+        cb:SetPoint("TOPLEFT", f, "TOPLEFT", catX, -82)
+        cb._catKey = cDef.key
+        cb._baseLabel = cDef.label
+        cb:SetScript("OnClick", function()
+            SGG:SetManagerCategoryFilter(cDef.key)
+        end)
+        f.categoryBtns[idx] = cb
+        f.categoryBtns[cDef.key] = cb
+        catX = catX + cDef.width + 6
+    end
+
+    -- List Panel (x = 16, y = -112, w = 548, h = 320)
     local listPanel = CreateFrame("Frame", "WOWEngineSpecialtyListPanel", f, template)
-    listPanel:SetSize(528, 316)
-    listPanel:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -80)
+    listPanel:SetSize(548, 320)
+    listPanel:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -112)
     listPanel:EnableMouseWheel(true)
     f.rowOffset = 0
     listPanel:SetScript("OnMouseWheel", function(_, delta)
@@ -1344,12 +1561,12 @@ function SGG:CreateManagerWindow()
     f.rows = {}
     for i = 1, MANAGER_VISIBLE_ROWS do
         local row = CreateFrame("Frame", nil, listPanel)
-        row:SetSize(508, 30)
+        row:SetSize(528, 30)
         row:SetPoint("TOPLEFT", listPanel, "TOPLEFT", 10, -10 - (i - 1) * 33)
 
         local nameFS = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         nameFS:SetPoint("LEFT", row, "LEFT", 4, 0)
-        nameFS:SetWidth(232)
+        nameFS:SetWidth(242)
         nameFS:SetJustifyH("LEFT")
         if nameFS.SetWordWrap then nameFS:SetWordWrap(false) end
         if nameFS.SetMaxLines then nameFS:SetMaxLines(1) end
@@ -1357,10 +1574,10 @@ function SGG:CreateManagerWindow()
 
         local statusFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         statusFS:SetPoint("LEFT", nameFS, "RIGHT", 6, 0)
-        statusFS:SetWidth(122)
+        statusFS:SetWidth(132)
         statusFS:SetJustifyH("LEFT")
-        if statusFS.SetWordWrap then statusFS.SetWordWrap(false) end
-        if statusFS.SetMaxLines then statusFS.SetMaxLines(1) end
+        if statusFS.SetWordWrap then statusFS:SetWordWrap(false) end
+        if statusFS.SetMaxLines then statusFS:SetMaxLines(1) end
         row.statusFS = statusFS
 
         local editBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
@@ -1377,10 +1594,10 @@ function SGG:CreateManagerWindow()
         f.rows[i] = row
     end
 
-    -- Footer Navigation & Hint (y = -406, h = 22)
+    -- Footer Navigation & Hint (y = -442, h = 22)
     local prevBtn = CreateFrame("Button", "WOWEngineSpecialtyPrevBtn", f, "UIPanelButtonTemplate")
     prevBtn:SetSize(64, 22)
-    prevBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -406)
+    prevBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -442)
     FitSingleLineBtn(prevBtn, "< Prev")
     prevBtn:SetScript("OnClick", function()
         f.rowOffset = math.max(0, (f.rowOffset or 0) - MANAGER_VISIBLE_ROWS)
@@ -1390,7 +1607,7 @@ function SGG:CreateManagerWindow()
 
     local nextBtn = CreateFrame("Button", "WOWEngineSpecialtyNextBtn", f, "UIPanelButtonTemplate")
     nextBtn:SetSize(64, 22)
-    nextBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -406)
+    nextBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -442)
     FitSingleLineBtn(nextBtn, "Next >")
     nextBtn:SetScript("OnClick", function()
         f.rowOffset = (f.rowOffset or 0) + MANAGER_VISIBLE_ROWS
@@ -1423,6 +1640,7 @@ function SGG:CreateManagerWindow()
     end)
 
     SGG.managerFrame = f
+    SGG.guardFrame = f
     return f
 end
 
@@ -1433,17 +1651,30 @@ function SGG:RefreshManagerUI()
     else
         FitSingleLineBtn(f.toggleGuardBtn, "|cffff9900Guard: OFF (Disabled)|r")
     end
+    if f.speedBonusesCB then
+        f.speedBonusesCB:SetChecked(SGG:IsSpeedBonusesEnabled())
+    end
     if f.showUntagged then
-        FitSingleLineBtn(f.filterBtn, "View: All Equipped & Bag Gear")
+        FitSingleLineBtn(f.filterBtn, "|cff00ff88Untagged: ON|r")
     else
-        FitSingleLineBtn(f.filterBtn, "View: Tagged Items Only")
+        FitSingleLineBtn(f.filterBtn, "Untagged: OFF")
     end
 
-    local allRows = SGG:CollectGearRosterForManager()
-    local filtered = {}
-    for _, r in ipairs(allRows) do
-        if f.showUntagged or (r.tag ~= nil and r.tag ~= "") then
-            table.insert(filtered, r)
+    local filtered, counts = SGG:GetManagerFilteredRows()
+    local activeCat = f.activeCategory or "all"
+    for _, cDef in ipairs(MANAGER_FILTER_CATEGORIES) do
+        local cb = f.categoryBtns and f.categoryBtns[cDef.key]
+        if cb then
+            local n = counts[cDef.key] or 0
+            if cDef.key == "all" and f.showUntagged then
+                n = (counts.all or 0) + (counts.untagged or 0)
+            end
+            local rawTxt = string.format("%s (%d)", cDef.label, n)
+            if activeCat == cDef.key then
+                FitSingleLineBtn(cb, "|cffffd100" .. rawTxt .. "|r")
+            else
+                FitSingleLineBtn(cb, "|cffcccccc" .. rawTxt .. "|r")
+            end
         end
     end
 
@@ -1457,7 +1688,7 @@ function SGG:RefreshManagerUI()
         if rec then
             rowUI.nameFS:SetText(string.format("%s |cff888888(%s)|r", tostring(rec.link or ("|cffffd100" .. tostring(rec.name) .. "|r")), tostring(rec.loc)))
             if rec.tag and rec.tag ~= "" then
-                local srcShort = (rec.source == "custom") and "Custom" or "Auto"
+                local srcShort = (rec.source == "custom") and "Custom" or ((rec.source == "auto_speed") and "Speed" or "Auto")
                 rowUI.statusFS:SetText(string.format("%s[%s]|r |cffaaaaaa(%s)|r", FormatTagColorHex(rec.tag, rec.source), tostring(rec.tag), srcShort))
                 FitSingleLineBtn(rowUI.editBtn, "Edit Tag")
                 rowUI.clearBtn:Show()
@@ -1470,7 +1701,7 @@ function SGG:RefreshManagerUI()
                 SGG:OpenTagDialog(rec.link, rec.itemID, rec.name)
             end)
             rowUI.clearBtn:SetScript("OnClick", function()
-                SGG:ClearCustomTag(rec.link, rec.itemID, rec.source == "auto")
+                SGG:ClearCustomTag(rec.link, rec.itemID, rec.source ~= "custom")
             end)
             rowUI:Show()
         else
@@ -1499,6 +1730,12 @@ function SGG:HandleSlash(rawArgs)
         SGG:SetEnabled(true, true)
     elseif arg == "off" or arg == "disable" then
         SGG:SetEnabled(false, true)
+    elseif arg == "speed" then
+        SGG:SetSpeedBonusesEnabled(not SGG:IsSpeedBonusesEnabled(), true)
+    elseif arg == "speed on" or arg == "speed enable" then
+        SGG:SetSpeedBonusesEnabled(true, true)
+    elseif arg == "speed off" or arg == "speed disable" then
+        SGG:SetSpeedBonusesEnabled(false, true)
     elseif arg == "relock" or arg == "reset" then
         SGG.unlockedSellKeys = {}
         SGG.unlockedDisenchantKeys = {}

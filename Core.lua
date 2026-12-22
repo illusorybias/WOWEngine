@@ -6,8 +6,8 @@ _G.WOWEngineNS = NS
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.71.0"
-NS.PACKAGER_VERSION = "1.71.0"
+NS.FALLBACK_VERSION = "1.71.1"
+NS.PACKAGER_VERSION = "1.71.1"
 NS.VERSION = NS.FALLBACK_VERSION
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
@@ -298,6 +298,7 @@ function NS:EnsureDB(forceFull)
     if type(WOWEngineDB.guildBankSorter) ~= "table" then WOWEngineDB.guildBankSorter = {} end
     if WOWEngineDB.enableIconPickerSearch == nil then WOWEngineDB.enableIconPickerSearch = true end
     if WOWEngineDB.specialtyItemGuardEnabled == nil then WOWEngineDB.specialtyItemGuardEnabled = true end
+    if WOWEngineDB.specialtyProtectSpeedBonuses == nil then WOWEngineDB.specialtyProtectSpeedBonuses = true end
     if type(WOWEngineDB.specialtyItemTags) ~= "table" then WOWEngineDB.specialtyItemTags = {} end
     if type(WOWEngineDB.specialtyItemIgnored) ~= "table" then WOWEngineDB.specialtyItemIgnored = {} end
     if WOWEngineDB.vendorRecipeAlertEnabled == nil then WOWEngineDB.vendorRecipeAlertEnabled = true end
