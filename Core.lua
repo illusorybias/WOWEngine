@@ -6,8 +6,8 @@ _G.WOWEngineNS = NS
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.70.1.01"
-NS.PACKAGER_VERSION = "1.70.1.01"
+NS.FALLBACK_VERSION = "1.71.0"
+NS.PACKAGER_VERSION = "1.71.0"
 NS.VERSION = NS.FALLBACK_VERSION
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"
@@ -295,6 +295,11 @@ function NS:EnsureDB(forceFull)
     if type(WOWEngineDB.dungeonBisTracker) ~= "table" then WOWEngineDB.dungeonBisTracker = {} end
     if WOWEngineDB.dungeonBisPopupEnabled == nil then WOWEngineDB.dungeonBisPopupEnabled = true end
     if WOWEngineDB.dungeonBisCompareTooltip == nil then WOWEngineDB.dungeonBisCompareTooltip = true end
+    if type(WOWEngineDB.guildBankSorter) ~= "table" then WOWEngineDB.guildBankSorter = {} end
+    if WOWEngineDB.enableIconPickerSearch == nil then WOWEngineDB.enableIconPickerSearch = true end
+    if WOWEngineDB.specialtyItemGuardEnabled == nil then WOWEngineDB.specialtyItemGuardEnabled = true end
+    if type(WOWEngineDB.specialtyItemTags) ~= "table" then WOWEngineDB.specialtyItemTags = {} end
+    if type(WOWEngineDB.specialtyItemIgnored) ~= "table" then WOWEngineDB.specialtyItemIgnored = {} end
     if WOWEngineDB.vendorRecipeAlertEnabled == nil then WOWEngineDB.vendorRecipeAlertEnabled = true end
     if WOWEngineDB.showLimitedSupplyVendors == nil then WOWEngineDB.showLimitedSupplyVendors = false end
     if type(WOWEngineDB.userPlan) ~= "table" then

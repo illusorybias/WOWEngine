@@ -389,7 +389,14 @@ function MR:IsHardProtected(itemID, itemLink, bag, slot, isLocked, isBoundFlag)
 end
 
 -- Soft protection (addon holds): bypassed when user explicitly creates a Custom Addition for the item
-function MR:IsAddonHoldProtected(itemID, itemLink)
+function MR:IsAddonHoldProtected(itemID, itemLink, bag, slot)
+    if NS and NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsItemProtected) == "function" then
+        local okS, prot = pcall(NS.SpecialtyGearGuard.IsItemProtected, NS.SpecialtyGearGuard, bag, slot, itemLink, itemID, nil)
+        if okS and prot == true then
+            return true, "specialty"
+        end
+    end
+
     if WOWEngineDB and WOWEngineDB.protectMastercraftQueue and C.IsMastercraftReserved(itemID) then
         return true, "mastercraft"
     end
@@ -4262,10 +4269,11 @@ function MR:StageBoEsOnly()
             if link then
                 itemID = itemID or C.ExtractItemID(link)
                 local hardProt = MR:IsHardProtected(itemID, link, bag, slot, isLocked, isBound)
+                local addonHeld = MR:IsAddonHoldProtected(itemID, link, bag, slot)
                 local cleanName = C.ExtractItemName(link)
                 local isCharExcluded = NS.Roster and type(NS.Roster.IsItemExcludedForChar) == "function"
                     and NS.Roster:IsItemExcludedForChar(C.GetPlayerName(), cleanName, itemID)
-                if not hardProt and not isCharExcluded then
+                if not hardProt and not addonHeld and not isCharExcluded then
                     local cat = MR:ResolveCategoryForItem(link, itemID, bagQuality, bag, slot)
                     if cat == "DisenchantBoE" or cat == "BankAlt" then
                         local emptySlot = FindFirstEmptyMailSlot(maxAttach)

@@ -57,7 +57,10 @@ local function PrintHelp()
     NS:Print("|cffffd100/he perf|r [hud|hudconfig|graph|deep|lock|xp|gold|quests|time] - Open Performance Matrix, Running Graph, or FPS-style HUD Counters")
     NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagsources|r) - Open Bag Upgrade Priority Matrix or Verified Bag Sources Pop-Up")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
-    NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r - Sort bank or bag containers")
+    NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r / |cffffd100gbank|r - Sort bank, bag, or multi-tab Guild Bank containers")
+    NS:Print("|cffffd100/he gbank|r [sort|tab|preview|auto|stop] (also |cffffd100/he guildbank|r) - Multi-Tab Guild Bank Profession Auto-Sorter")
+    NS:Print("|cffffd100/he icons|r [query|on|off] - Search & Sort Icon Picker (attaches to Macro, Bank Tab, Guild Bank Tab & Gear Set pickers)")
+    NS:Print("|cffffd100/he specialty|r [on|off|relock] (also |cffffd100/he guard|r) - Specialty Profession-Buff Gear Tagger & Sell/Disenchant Prompt Guard")
     NS:Print("|cffffd100/hordebank|r (or |cffffd100/he ledger|r) - Open standalone Account Wealth Ledger pop-up window")
     NS:Print("|cffffd100/he minimap|r - Toggle minimap button visibility")
     NS:Print("|cffffd100/he pins|r [world|minimap|vendors|trainers|range|scan|status] - Open Map Pins window or toggle pin visibility")
@@ -91,6 +94,10 @@ SlashCmdList["WOWENGINESHIP"] = function(msg)
         local lower = string.lower(cmd)
         if lower == "bank" then
             NS.BankSorter:RunSort("bank")
+        elseif lower == "gbank" or lower == "guildbank" then
+            if NS.GuildBankSorter and NS.GuildBankSorter.StartSort then
+                NS.GuildBankSorter:StartSort("all")
+            end
         elseif lower == "bags" or lower == "sort" then
             NS.BankSorter:RunSort("bags")
         elseif lower == "next" then
@@ -724,6 +731,24 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
                 NS.MailRouter:PrintFishingPoleStatus()
             else
                 NS:Print("|cffff5555Fishing pole tracker unavailable.|r")
+            end
+        elseif cmd == "gbank" or cmd == "guildbank" or cmd == "gbsort" then
+            if NS.GuildBankSorter and type(NS.GuildBankSorter.HandleSlash) == "function" then
+                NS.GuildBankSorter:HandleSlash(rest)
+            else
+                NS:Print("|cffff5555Guild Bank Sorter module unavailable.|r")
+            end
+        elseif cmd == "icons" or cmd == "iconpicker" or cmd == "iconsearch" then
+            if NS.IconPickerSearch and type(NS.IconPickerSearch.HandleSlash) == "function" then
+                NS.IconPickerSearch:HandleSlash(rest)
+            else
+                NS:Print("|cffff5555Icon Picker Search module unavailable.|r")
+            end
+        elseif cmd == "specialty" or cmd == "guard" or cmd == "profguard" or cmd == "gearguard" then
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.HandleSlash) == "function" then
+                NS.SpecialtyGearGuard:HandleSlash(rest)
+            else
+                NS:Print("|cffff5555Specialty Gear Guard module unavailable.|r")
             end
         elseif cmd == "fav" or cmd == "favorite" or cmd == "favmat" then
             if NS.MailRouter and type(NS.MailRouter.HandleFavoriteSlash) == "function" then
@@ -3073,6 +3098,9 @@ local function ToggleMinimapQuickMenu(anchorBtn)
                         end
                     end },
                     { label = "Stage AH / DE BoEs",  fn = function() if NS.MailRouter and NS.MailRouter.StageBoEsOnly then NS.MailRouter:StageBoEsOnly() end end },
+                    { label = "Guild Bank Sorter",   fn = function() if NS.GuildBankSorter and NS.GuildBankSorter.ToggleConfigWindow then NS.GuildBankSorter:ToggleConfigWindow() end end },
+                    { label = "Specialty Gear Guard", fn = function() if NS.SpecialtyGearGuard and NS.SpecialtyGearGuard.ToggleManagerWindow then NS.SpecialtyGearGuard:ToggleManagerWindow() end end },
+                    { label = "Icon Search & Sort",  fn = function() if NS.IconPickerSearch and NS.IconPickerSearch.ToggleStandalone then NS.IconPickerSearch:ToggleStandalone() end end },
                     { label = "Stat Caps & Targets", fn = function() if NS.StatCapsUI and NS.StatCapsUI.Toggle then NS.StatCapsUI:Toggle() end end },
                     { label = "Dungeon BiS Tracker", fn = function() if NS.DungeonBisTracker and NS.DungeonBisTracker.Toggle then NS.DungeonBisTracker:Toggle() end end },
                     { label = "Plan Builder",        fn = function() if NS.PlanBuilder and NS.PlanBuilder.Show then NS.PlanBuilder:Show() end end },

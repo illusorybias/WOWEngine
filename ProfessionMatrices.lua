@@ -186,6 +186,13 @@ function NS:CloseOtherMatrices(keepId)
     safeHide(_G.WOWEngineManageAltsFrame)
     safeHide(_G.WOWEngineWaveWizardFrame)
     safeHide(_G.WOWEngineWaveProcessFrame)
+    if keep ~= "guildbank" and keep ~= "gbank" then
+        safeHide(_G.WOWEngineGuildBankConfigFrame)
+    end
+    if keep ~= "specialty" and keep ~= "guard" then
+        safeHide(_G.WOWEngineSpecialtyManagerFrame)
+        safeHide(_G.WOWEngineSpecialtyTagDialog)
+    end
     if keep ~= "wave" then
         local wf = (NS.WaveTracker and NS.WaveTracker.frame) or _G.WOWEngineWaveTrackerFrame
         safeHide(wf)

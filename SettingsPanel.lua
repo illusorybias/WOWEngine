@@ -706,9 +706,45 @@ function SP:Init()
         "Auto-hides Mastercraft's 'Send materials to an alt' window on mailbox open so WOWEngine's mail controls stay unobstructed. Still openable via /he mcmail.")
     cbSuppressMC:SetPoint("TOPLEFT", cbMailEqBoE, "BOTTOMLEFT", 0, -4)
 
+    local cbSpecialtyGuard = CreateOptCheckbox(pMail, "Protect Specialty / Profession-Buff Gear from Vendor Sell & Disenchant",
+        function()
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsEnabled) == "function" then
+                return NS.SpecialtyGearGuard:IsEnabled()
+            end
+            return not (WOWEngineDB and WOWEngineDB.specialtyItemGuardEnabled == false)
+        end,
+        function(v)
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.SetEnabled) == "function" then
+                NS.SpecialtyGearGuard:SetEnabled(v, false)
+            else
+                NS:EnsureDB()
+                WOWEngineDB.specialtyItemGuardEnabled = v
+            end
+        end,
+        "Automatically tags gear with profession bonuses (e.g. Herb+2, Fish+5, Mine+5, Skin+5, Spurs, Fishing Poles, Enchanting Rods) plus your Ctrl+Alt+Click custom tags, and prompts before allowing Vendor Sell, Disenchant, or BoE auto-mail.")
+    cbSpecialtyGuard:SetPoint("TOPLEFT", cbSuppressMC, "BOTTOMLEFT", 0, -4)
+
+    local cbIconSearch = CreateOptCheckbox(pMail, "Attach Search & Sort Panel to Macro, Bank Tab & Gear Icon Pickers",
+        function()
+            if NS.IconPickerSearch and type(NS.IconPickerSearch.IsEnabled) == "function" then
+                return NS.IconPickerSearch:IsEnabled()
+            end
+            return not (WOWEngineDB and WOWEngineDB.enableIconPickerSearch == false)
+        end,
+        function(v)
+            if NS.IconPickerSearch and type(NS.IconPickerSearch.SetEnabled) == "function" then
+                NS.IconPickerSearch:SetEnabled(v)
+            else
+                NS:EnsureDB()
+                WOWEngineDB.enableIconPickerSearch = v
+            end
+        end,
+        "Docks WOWEngine's searchable & sortable icon picker companion onto MacroPopupFrame, GuildBankPopupFrame, Personal/Warband Bank Tab settings, and Equipment Set icon pickers.")
+    cbIconSearch:SetPoint("TOPLEFT", cbSpecialtyGuard, "BOTTOMLEFT", 0, -4)
+
     local bMultiMode = CreateFrame("Button", nil, pMail, "UIPanelButtonTemplate")
     bMultiMode:SetSize(215, 22)
-    bMultiMode:SetPoint("TOPLEFT", cbSuppressMC, "BOTTOMLEFT", 0, -12)
+    bMultiMode:SetPoint("TOPLEFT", cbIconSearch, "BOTTOMLEFT", 0, -12)
 
     local bMcMode = CreateFrame("Button", nil, pMail, "UIPanelButtonTemplate")
     bMcMode:SetSize(205, 22)
@@ -758,6 +794,27 @@ function SP:Init()
     end)
     bMailSetup:SetPoint("LEFT", bMailLedger, "RIGHT", 8, 0)
 
+    local bMailGBank = CreateActionButton(pMail, 150, 24, "Guild Bank Sorter", function()
+        if NS.GuildBankSorter and NS.GuildBankSorter.ToggleConfigWindow then
+            NS.GuildBankSorter:ToggleConfigWindow()
+        end
+    end)
+    bMailGBank:SetPoint("TOPLEFT", bMailBagMatrix, "BOTTOMLEFT", 0, -8)
+
+    local bMailSpecialty = CreateActionButton(pMail, 146, 24, "Specialty Gear Guard", function()
+        if NS.SpecialtyGearGuard and NS.SpecialtyGearGuard.ToggleManagerWindow then
+            NS.SpecialtyGearGuard:ToggleManagerWindow()
+        end
+    end)
+    bMailSpecialty:SetPoint("LEFT", bMailGBank, "RIGHT", 8, 0)
+
+    local bMailIconSearch = CreateActionButton(pMail, 132, 24, "Icon Search", function()
+        if NS.IconPickerSearch and NS.IconPickerSearch.ToggleStandalone then
+            NS.IconPickerSearch:ToggleStandalone()
+        end
+    end)
+    bMailIconSearch:SetPoint("LEFT", bMailSpecialty, "RIGHT", 8, 0)
+
     pMail:SetScript("OnShow", function()
         cbAlto:Refresh()
         cbKeepOwn:Refresh()
@@ -765,6 +822,8 @@ function SP:Init()
         cbAuc:Refresh()
         cbMailEqBoE:Refresh()
         cbSuppressMC:Refresh()
+        cbSpecialtyGuard:Refresh()
+        cbIconSearch:Refresh()
         RefreshModeButtons()
     end)
     RegisterSubcategoryPanel("mail", "Mail, Bag & Bank Logistics", pMail)
