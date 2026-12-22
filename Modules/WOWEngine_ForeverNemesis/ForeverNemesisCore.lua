@@ -36,10 +36,35 @@ then
 end
 
 local FN = {}
-FN.VERSION = "1.0.1.01"
+FN.VERSION = "1.0.1.02"
 FN.ADDON_NAME = addonName or "ForeverNemesis"
 FN.IS_WOWENGINE_HOST = isWOWEngineHost
 FN.PREFIX = "FNEM"
+FN.RADAR_TICK_INTERVAL = 0.45
+
+-- Pre-allocated zero-GC unit token tables for 0.45s hands-free multi-token & *target radar sweep
+local NAMEPLATE_TOKENS = {}
+local NAMEPLATE_TARGET_TOKENS = {}
+local RAID_TOKENS = {}
+local RAID_TARGET_TOKENS = {}
+local PARTY_TOKENS = {}
+local PARTY_TARGET_TOKENS = {}
+local ARENA_TOKENS = {}
+local ARENA_TARGET_TOKENS = {}
+for i = 1, 40 do
+    NAMEPLATE_TOKENS[i] = "nameplate" .. i
+    NAMEPLATE_TARGET_TOKENS[i] = "nameplate" .. i .. "target"
+    RAID_TOKENS[i] = "raid" .. i
+    RAID_TARGET_TOKENS[i] = "raid" .. i .. "target"
+end
+for i = 1, 4 do
+    PARTY_TOKENS[i] = "party" .. i
+    PARTY_TARGET_TOKENS[i] = "party" .. i .. "target"
+end
+for i = 1, 5 do
+    ARENA_TOKENS[i] = "arena" .. i
+    ARENA_TARGET_TOKENS[i] = "arena" .. i .. "target"
+end
 
 FN.SOUND_PRESETS = {
     { id = 8959,  label = "Raid Warning" },
@@ -245,6 +270,12 @@ FN.activeWatchCount = 0
 FN.lastAlertByKey = {}    -- [shortKey] = GetTime()
 FN.lastRevengeByKey = {}  -- [shortKey] = GetTime() (60s dedupe)
 FN.lastRelayByKey = {}    -- [shortKey] = GetTime()
+FN.bgAnnouncedByKey = {}  -- [shortKey] = per-BG-instance early-warning dedupe key
+FN._bgInstanceSeq = 0
+FN._radarTicker = nil     -- 0.45s C_Timer.NewTicker (strictly nil / 0.00 ms when OFF or 0 targets)
+FN._pendingSoftEnemyCVar = nil
+FN._shownNameplateOffTip = false
+FN._loginReady = false
 FN.currentAlertKey = nil
 FN.currentAlertUnit = nil
 FN.selectedDossierKey = nil
@@ -325,6 +356,42 @@ local function SafeBool(fn, ...)
     return v and true or false
 end
 
+local function SafeGetCVar(name)
+    if C_CVar and type(C_CVar.GetCVar) == "function" then
+        local s = SafeStr(C_CVar.GetCVar, name)
+        if s ~= "" then return s end
+    end
+    if type(GetCVar) == "function" then
+        local s = SafeStr(GetCVar, name)
+        if s ~= "" then return s end
+    end
+    if C_CVar and type(C_CVar.GetCVarBool) == "function" then
+        local ok, b = pcall(C_CVar.GetCVarBool, name)
+        if ok and not IsSecretVal(b) and type(b) == "boolean" then
+            return b and "1" or "0"
+        end
+    end
+    if type(GetCVarBool) == "function" then
+        local ok, b = pcall(GetCVarBool, name)
+        if ok and not IsSecretVal(b) and type(b) == "boolean" then
+            return b and "1" or "0"
+        end
+    end
+    return ""
+end
+
+local function SafeSetCVar(name, value)
+    if C_CVar and type(C_CVar.SetCVar) == "function" then
+        local ok = pcall(C_CVar.SetCVar, name, tostring(value))
+        if ok then return true end
+    end
+    if type(SetCVar) == "function" then
+        local ok = pcall(SetCVar, name, tostring(value))
+        if ok then return true end
+    end
+    return false
+end
+
 local function EnsureTable(parent, key)
     if type(parent[key]) ~= "table" then
         parent[key] = {}
@@ -335,6 +402,39 @@ end
 local function TrimStr(s)
     if type(s) ~= "string" then return "" end
     return str_gsub(str_gsub(s, "^%s+", ""), "%s+$", "")
+end
+
+-- ERR-111: Filter out frame-0 uncached nameplate/unit names ("Unknown", UNKNOWNOBJECT, UKNOWNBEING)
+local function IsUnknownUnitName(nm)
+    if type(nm) ~= "string" or nm == "" then return true end
+    local low = str_lower(TrimStr(nm))
+    if low == "" or low == "unknown" then return true end
+    local unkObj = SafeStrVal(_G.UNKNOWNOBJECT)
+    if unkObj ~= "" and low == str_lower(TrimStr(unkObj)) then return true end
+    local unkBeing = SafeStrVal(_G.UKNOWNBEING)
+    if unkBeing ~= "" and low == str_lower(TrimStr(unkBeing)) then return true end
+    return false
+end
+
+local function ContainsWordBoundaryPhrase(haystackLow, needleLow)
+    if type(haystackLow) ~= "string" or type(needleLow) ~= "string" then return false end
+    if haystackLow == "" or needleLow == "" then return false end
+    local startIdx = 1
+    local nLen = #needleLow
+    local hLen = #haystackLow
+    while startIdx <= hLen do
+        local s, e = str_find(haystackLow, needleLow, startIdx, true)
+        if not s then return false end
+        local prevCh = (s > 1) and str_sub(haystackLow, s - 1, s - 1) or ""
+        local nextCh = (e < hLen) and str_sub(haystackLow, e + 1, e + 1) or ""
+        local prevIsWord = (prevCh ~= "" and str_match(prevCh, "[%w]") ~= nil)
+        local nextIsWord = (nextCh ~= "" and str_match(nextCh, "[%w]") ~= nil)
+        if (not prevIsWord) and (not nextIsWord) then
+            return true
+        end
+        startIdx = s + 1
+    end
+    return false
 end
 
 local function CapitalizeWord(word)
@@ -925,6 +1025,7 @@ function FN:GetDB()
 
     if s.theme ~= "navy" and s.theme ~= "wow" then s.theme = "navy" end
     if s.scannerEnabled == nil then s.scannerEnabled = true end
+    if s.enableSoftEnemyCone == nil then s.enableSoftEnemyCone = false end
     if s.showStatusPill == nil then s.showStatusPill = true end
     if s.playSound == nil then s.playSound = true end
     if type(s.soundID) ~= "number" or s.soundID <= 0 then s.soundID = 8959 end
@@ -967,6 +1068,93 @@ end
 
 function FN:IsScannerEnabled()
     return self:GetSettings().scannerEnabled ~= false
+end
+
+function FN:AreEnemyNameplatesEnabled()
+    local v = SafeGetCVar("nameplateShowEnemies")
+    if v == "" then return true end
+    local low = str_lower(TrimStr(v))
+    return (low ~= "0" and low ~= "false")
+end
+
+function FN:AreFriendlyNameplatesEnabled()
+    local v = SafeGetCVar("nameplateShowFriends")
+    if v == "" then return false end
+    local low = str_lower(TrimStr(v))
+    return (low ~= "0" and low ~= "false")
+end
+
+function FN:SyncSoftEnemyConeCVar()
+    local db = self:GetDB()
+    local s = db.settings
+    local wantEnable = (s.enableSoftEnemyCone == true) and self:IsScannerEnabled()
+    local inCombat = (type(InCombatLockdown) == "function" and SafeBool(InCombatLockdown))
+
+    if wantEnable then
+        if inCombat then
+            self._pendingSoftEnemyCVar = "enable"
+            return false
+        end
+        self._pendingSoftEnemyCVar = nil
+        local cur = SafeGetCVar("SoftTargetEnemy")
+        if cur ~= "3" then
+            if db.savedSoftEnemyCVar == nil then
+                db.savedSoftEnemyCVar = (cur ~= "") and cur or "0"
+            end
+            SafeSetCVar("SoftTargetEnemy", "3")
+        end
+        return true
+    else
+        if db.savedSoftEnemyCVar == nil then
+            self._pendingSoftEnemyCVar = nil
+            return false
+        end
+        if inCombat then
+            self._pendingSoftEnemyCVar = "restore"
+            return false
+        end
+        self._pendingSoftEnemyCVar = nil
+        SafeSetCVar("SoftTargetEnemy", tostring(db.savedSoftEnemyCVar))
+        db.savedSoftEnemyCVar = nil
+        return true
+    end
+end
+
+function FN:FlushPendingSoftEnemyCVar()
+    if not self._pendingSoftEnemyCVar then return end
+    if type(InCombatLockdown) == "function" and SafeBool(InCombatLockdown) then return end
+    self:SyncSoftEnemyConeCVar()
+end
+
+function FN:SetSoftEnemyConeEnabled(enabled, silent)
+    local s = self:GetSettings()
+    s.enableSoftEnemyCone = (enabled == true)
+    local applied = self:SyncSoftEnemyConeCVar()
+    if not silent then
+        if s.enableSoftEnemyCone then
+            if applied then
+                self:Print("45-yd Forward Cone Radar (SoftTargetEnemy): |cff4cff88ENABLED|r (auto-restores when unchecked or Scanner OFF).")
+            else
+                self:Print("45-yd Forward Cone Radar (SoftTargetEnemy): |cfff5a623QUEUED|r (applies automatically on combat end).")
+            end
+        else
+            self:Print("45-yd Forward Cone Radar (SoftTargetEnemy): |cff9bb3ccDISABLED|r (previous CVar restored).")
+        end
+    end
+    self:NotifyUI("SETTINGS_UPDATED", s.enableSoftEnemyCone)
+    if s.enableSoftEnemyCone and self:IsScannerEnabled() and self.activeWatchCount > 0 then
+        self:QuickMatchOrTrackUnit("softenemy", "Soft-Enemy", true)
+    end
+end
+
+function FN:CheckNameplateDiagnosticTip()
+    if not self._loginReady then return end
+    if self._shownNameplateOffTip then return end
+    if not self:IsScannerEnabled() or self.activeWatchCount == 0 then return end
+    if not self:AreEnemyNameplatesEnabled() then
+        self._shownNameplateOffTip = true
+        self:Print("|cffffb84dTip:|r Enemy Nameplates are currently OFF. Press |cfff5a623'V'|r (Enemy Nameplates ON) or enable |cfff5a62345-yd Forward Cone Radar|r in |cfff5a623/nemesis settings|r for automatic hands-free 3D scanning!")
+    end
 end
 
 function FN:RebuildWatchIndex()
@@ -1236,9 +1424,45 @@ local function EstimateUnitRangeBand(u)
         end
     end
     if str_sub(u, 1, 9) == "nameplate" then
+        if str_sub(u, -6) == "target" then
+            return "Enemy Target"
+        end
         return "Nameplate Range"
     end
+    if str_sub(u, 1, 4) == "raid" and str_sub(u, -6) == "target" then
+        return "BG/Raid Target"
+    end
+    if str_sub(u, 1, 5) == "party" and str_sub(u, -6) == "target" then
+        return "Party Target"
+    end
     return "In Sight"
+end
+
+function FN:FormatUnitSourceLabel(u)
+    if type(u) ~= "string" or u == "" then return "Unit" end
+    if u == "target" then return "Target" end
+    if u == "targettarget" then return "Target's Target" end
+    if u == "focus" then return "Focus" end
+    if u == "focustarget" then return "Focus Target" end
+    if u == "mouseover" then return "Mouseover" end
+    if u == "mouseovertarget" then return "Mouseover Target" end
+    if u == "pettarget" then return "Pet Target" end
+    if u == "softenemy" then return "Soft-Enemy" end
+    if u == "softfriend" then return "Soft-Friend" end
+    if u == "softinteract" then return "Soft-Interact" end
+    if str_sub(u, 1, 9) == "nameplate" then
+        return (str_sub(u, -6) == "target") and "Nameplate Target" or "Nameplate"
+    end
+    if str_sub(u, 1, 4) == "raid" then
+        return (str_sub(u, -6) == "target") and "Teammate Target" or "Raid Member"
+    end
+    if str_sub(u, 1, 5) == "party" then
+        return (str_sub(u, -6) == "target") and "Party Target" or "Party Member"
+    end
+    if str_sub(u, 1, 5) == "arena" then
+        return (str_sub(u, -6) == "target") and "Arena Target" or "Arena"
+    end
+    return "Unit"
 end
 
 local function ResolvePVPRank(u)
@@ -1296,9 +1520,11 @@ function FN:PullUnitStats(u, sourceLabel, allowSelf)
     if (not allowSelf) and SafeBool(UnitIsUnit, u, "player") then return nil end
 
     local uName, uRealm = SafePairStr(UnitName, u)
+    if IsUnknownUnitName(uName) then uName = "" end
     local fName, fRealm = "", ""
     if type(UnitFullName) == "function" then
         fName, fRealm = SafePairStr(UnitFullName, u)
+        if IsUnknownUnitName(fName) then fName = "" end
     end
     local rawName, rawRealm = "", ""
     if str_find(uName, " ", 1, true) then
@@ -1308,7 +1534,7 @@ function FN:PullUnitStats(u, sourceLabel, allowSelf)
     else
         rawName, rawRealm = uName, uRealm
     end
-    if rawName == "" then return nil end
+    if IsUnknownUnitName(rawName) then return nil end
 
     local shortKey, cleanName, cleanRealm, fullDisplay = self:NormalizeName(rawName, rawRealm)
     if shortKey == "" then return nil end
@@ -1502,6 +1728,62 @@ function FN:PullUnitStats(u, sourceLabel, allowSelf)
     return snap
 end
 
+-- ERR-111: Fast <0.05 ms O(1) pre-filter for 0.45s multi-token & *target radar sweeps.
+-- Skips expensive GetGuildInfo / CapturePlayerLocation for non-watched BG bystanders!
+function FN:QuickMatchOrTrackUnit(u, sourceLabel, trackHostileCandidate)
+    if type(u) ~= "string" or u == "" then return nil end
+    if not SafeBool(UnitExists, u) then return nil end
+    if not SafeBool(UnitIsPlayer, u) then return nil end
+    if SafeBool(UnitIsUnit, u, "player") then return nil end
+
+    local uName, uRealm = SafePairStr(UnitName, u)
+    if IsUnknownUnitName(uName) then uName = "" end
+    local fName, fRealm = "", ""
+    if not str_find(uName, " ", 1, true) and type(UnitFullName) == "function" then
+        fName, fRealm = SafePairStr(UnitFullName, u)
+        if IsUnknownUnitName(fName) then fName = "" end
+    end
+    local rawName, rawRealm = "", ""
+    if str_find(uName, " ", 1, true) then
+        rawName, rawRealm = uName, (uRealm ~= "" and uRealm) or fRealm
+    elseif fName ~= "" then
+        rawName, rawRealm = fName, (fRealm ~= "" and fRealm) or uRealm
+    else
+        rawName, rawRealm = uName, uRealm
+    end
+    if IsUnknownUnitName(rawName) then return nil end
+
+    local shortKey, cleanName = self:NormalizeName(rawName, rawRealm)
+    if shortKey == "" or self:IsSelfKey(shortKey) then return nil end
+
+    local matchedWatchKey = (self:IsScannerEnabled() and self.activeWatchCount > 0)
+        and self:FindWatchMatchKey(shortKey, cleanName)
+        or nil
+
+    if matchedWatchKey ~= nil then
+        return self:PullUnitStats(u, sourceLabel or self:FormatUnitSourceLabel(u))
+    end
+
+    if trackHostileCandidate then
+        local nowMono = (type(GetTime) == "function" and GetTime()) or 0
+        local prevH = self.recentHostiles[shortKey]
+        if u == "target" or u == "mouseover" or u == "softenemy" then
+            if not prevH or (nowMono - (prevH.lastHostileSeenAt or 0)) >= 2.0 then
+                return self:PullUnitStats(u, sourceLabel or self:FormatUnitSourceLabel(u))
+            end
+        elseif str_sub(u, 1, 9) == "nameplate" and str_sub(u, -6) ~= "target" then
+            if (SafeBool(UnitAffectingCombat, "player") or SafeBool(UnitAffectingCombat, u))
+                and (SafeBool(UnitIsEnemy, "player", u) or SafeBool(UnitCanAttack, "player", u))
+            then
+                if not prevH or (nowMono - (prevH.lastHostileSeenAt or 0)) >= 2.5 then
+                    return self:PullUnitStats(u, sourceLabel or "Nameplate")
+                end
+            end
+        end
+    end
+    return nil
+end
+
 -- Passive INSPECT_READY enrichment (never spams NotifyInspect; reads only when already inspected)
 function FN:OnPassiveInspectReady(inspectGUID)
     local g = SafeStrVal(inspectGUID)
@@ -1539,14 +1821,17 @@ function FN:FindLiveUnitForKey(shortKey)
     if type(shortKey) ~= "string" or shortKey == "" then return nil end
     local wantFirst = self:GetFirstNameKey(shortKey)
     local function MatchesUnit(u)
+        if not SafeBool(UnitExists, u) or not SafeBool(UnitIsPlayer, u) then return false end
         local uName, uRealm = SafePairStr(UnitName, u)
+        if IsUnknownUnitName(uName) then uName = "" end
         local fName, fRealm = "", ""
-        if type(UnitFullName) == "function" then
+        if not str_find(uName, " ", 1, true) and type(UnitFullName) == "function" then
             fName, fRealm = SafePairStr(UnitFullName, u)
+            if IsUnknownUnitName(fName) then fName = "" end
         end
         local nm = str_find(uName, " ", 1, true) and uName or ((fName ~= "" and fName) or uName)
         local rl = (fRealm ~= "" and fRealm) or uRealm
-        if nm == "" then return false end
+        if IsUnknownUnitName(nm) then return false end
         local uk = self:NormalizeName(nm, rl)
         if uk == shortKey then return true end
         if (not str_find(uk, " ", 1, true) or not str_find(shortKey, " ", 1, true)) and self:GetFirstNameKey(uk) == wantFirst then
@@ -1554,18 +1839,49 @@ function FN:FindLiveUnitForKey(shortKey)
         end
         return false
     end
-    local candidates = { "target", "mouseover", "softenemy" }
-    for i = 1, #candidates do
-        local u = candidates[i]
-        if SafeBool(UnitExists, u) and SafeBool(UnitIsPlayer, u) and MatchesUnit(u) then
+
+    local directCandidates = {
+        "target", "mouseover", "focus", "softenemy", "softfriend", "softinteract",
+        "targettarget", "focustarget", "mouseovertarget", "pettarget",
+    }
+    for i = 1, #directCandidates do
+        local u = directCandidates[i]
+        if MatchesUnit(u) then
             return u
         end
     end
     for i = 1, 40 do
-        local u = "nameplate" .. i
-        if SafeBool(UnitExists, u) and SafeBool(UnitIsPlayer, u) and MatchesUnit(u) then
-            return u
+        local np = NAMEPLATE_TOKENS[i]
+        if MatchesUnit(np) then return np end
+    end
+    for i = 1, 40 do
+        local npt = NAMEPLATE_TARGET_TOKENS[i]
+        if MatchesUnit(npt) then return npt end
+    end
+    if SafeBool(IsInRaid) then
+        for i = 1, 40 do
+            local rt = RAID_TARGET_TOKENS[i]
+            if MatchesUnit(rt) then return rt end
         end
+        for i = 1, 40 do
+            local ru = RAID_TOKENS[i]
+            if MatchesUnit(ru) then return ru end
+        end
+    elseif SafeBool(IsInGroup) then
+        for i = 1, 4 do
+            local pt = PARTY_TARGET_TOKENS[i]
+            if MatchesUnit(pt) then return pt end
+        end
+        for i = 1, 4 do
+            local pu = PARTY_TOKENS[i]
+            if MatchesUnit(pu) then return pu end
+        end
+    end
+    for i = 1, 5 do
+        local au = ARENA_TOKENS[i]
+        if MatchesUnit(au) then return au end
+        local at = ARENA_TARGET_TOKENS[i]
+        if MatchesUnit(at) then return at end
     end
     return nil
 end
@@ -2344,17 +2660,101 @@ function FN:ToggleScanner(silent)
     self:SetScannerEnabled(not self:IsScannerEnabled(), silent)
 end
 
-function FN:SweepVisibleUnits(reasonLabel)
-    if not self:IsScannerEnabled() or self.activeWatchCount == 0 then return end
-    self:PullUnitStats("target", reasonLabel or "Target")
-    self:PullUnitStats("mouseover", reasonLabel or "Mouseover")
-    self:PullUnitStats("softenemy", reasonLabel or "Soft-Enemy")
-    for i = 1, 40 do
-        local np = "nameplate" .. i
-        if SafeBool(UnitExists, np) then
-            self:PullUnitStats(np, reasonLabel or "Nameplate")
+function FN:IsRadarTickerActive()
+    return self._radarTicker ~= nil
+end
+
+function FN:StopRadarTicker()
+    local tk = self._radarTicker
+    self._radarTicker = nil
+    if tk and type(tk.Cancel) == "function" then
+        pcall(tk.Cancel, tk)
+    end
+end
+
+function FN:StartRadarTicker()
+    if not self:IsScannerEnabled() or self.activeWatchCount == 0 then
+        self:StopRadarTicker()
+        return
+    end
+    if self._radarTicker ~= nil then return end
+    if C_Timer and type(C_Timer.NewTicker) == "function" then
+        local okT, tk = pcall(C_Timer.NewTicker, self.RADAR_TICK_INTERVAL, function()
+            FN:RunRadarSweepTick()
+        end)
+        if okT and tk then
+            self._radarTicker = tk
         end
     end
+end
+
+function FN:RunRadarSweepTick(reasonOverride)
+    if not self:IsScannerEnabled() or self.activeWatchCount == 0 then
+        self:StopRadarTicker()
+        return
+    end
+
+    self:QuickMatchOrTrackUnit("target", reasonOverride or "Target", true)
+    self:QuickMatchOrTrackUnit("targettarget", reasonOverride or "Target's Target", false)
+    self:QuickMatchOrTrackUnit("focus", reasonOverride or "Focus", false)
+    self:QuickMatchOrTrackUnit("focustarget", reasonOverride or "Focus Target", false)
+    self:QuickMatchOrTrackUnit("mouseover", reasonOverride or "Mouseover", true)
+    self:QuickMatchOrTrackUnit("mouseovertarget", reasonOverride or "Mouseover Target", false)
+    self:QuickMatchOrTrackUnit("pettarget", reasonOverride or "Pet Target", false)
+    self:QuickMatchOrTrackUnit("softenemy", reasonOverride or "Soft-Enemy", true)
+    self:QuickMatchOrTrackUnit("softfriend", reasonOverride or "Soft-Friend", false)
+    self:QuickMatchOrTrackUnit("softinteract", reasonOverride or "Soft-Interact", false)
+
+    for i = 1, 40 do
+        local np = NAMEPLATE_TOKENS[i]
+        local npt = NAMEPLATE_TARGET_TOKENS[i]
+        if SafeBool(UnitExists, np) then
+            self:QuickMatchOrTrackUnit(np, reasonOverride or "Nameplate", true)
+            self:QuickMatchOrTrackUnit(npt, reasonOverride or "Nameplate Target", false)
+        elseif SafeBool(UnitExists, npt) then
+            self:QuickMatchOrTrackUnit(npt, reasonOverride or "Nameplate Target", false)
+        end
+    end
+
+    if SafeBool(IsInRaid) then
+        for i = 1, 40 do
+            local ru = RAID_TOKENS[i]
+            local rt = RAID_TARGET_TOKENS[i]
+            if SafeBool(UnitExists, ru) then
+                self:QuickMatchOrTrackUnit(ru, reasonOverride or "Raid Member", false)
+                self:QuickMatchOrTrackUnit(rt, reasonOverride or "Teammate Target", false)
+            elseif SafeBool(UnitExists, rt) then
+                self:QuickMatchOrTrackUnit(rt, reasonOverride or "Teammate Target", false)
+            end
+        end
+    elseif SafeBool(IsInGroup) then
+        for i = 1, 4 do
+            local pu = PARTY_TOKENS[i]
+            local pt = PARTY_TARGET_TOKENS[i]
+            if SafeBool(UnitExists, pu) then
+                self:QuickMatchOrTrackUnit(pu, reasonOverride or "Party Member", false)
+                self:QuickMatchOrTrackUnit(pt, reasonOverride or "Party Target", false)
+            elseif SafeBool(UnitExists, pt) then
+                self:QuickMatchOrTrackUnit(pt, reasonOverride or "Party Target", false)
+            end
+        end
+    end
+
+    for i = 1, 5 do
+        local au = ARENA_TOKENS[i]
+        local at = ARENA_TARGET_TOKENS[i]
+        if SafeBool(UnitExists, au) then
+            self:QuickMatchOrTrackUnit(au, reasonOverride or "Arena", true)
+            self:QuickMatchOrTrackUnit(at, reasonOverride or "Arena Target", false)
+        elseif SafeBool(UnitExists, at) then
+            self:QuickMatchOrTrackUnit(at, reasonOverride or "Arena Target", false)
+        end
+    end
+end
+
+function FN:SweepVisibleUnits(reasonLabel)
+    if not self:IsScannerEnabled() or self.activeWatchCount == 0 then return end
+    self:RunRadarSweepTick(reasonLabel)
 end
 
 function FN:BroadcastPartySighting(rec, loc)
@@ -2513,6 +2913,197 @@ function FN:OnAddonMessage(prefix, message, channel, sender)
     self:OnWatchedCharacterDetected(shortKey, liveUnit, "Party (" .. relayFrom .. ")", snap, loc, true)
 end
 
+-- ERR-111 Layer 7: Battleground Objective System Announcements (WSG Flag / AB Base / AV Tower)
+function FN:OnBattlegroundSystemMessage(event, msg, sender)
+    if not self:IsScannerEnabled() or self.activeWatchCount == 0 then return end
+    local text = SafeStrVal(msg)
+    local cleanSender = SafeStrVal(sender)
+    local loc = self:CapturePlayerLocation()
+    local triggered = {}
+
+    if cleanSender ~= "" and not IsUnknownUnitName(cleanSender) then
+        local sk, cleanName = self:NormalizeName(cleanSender)
+        if sk ~= "" and not self:IsSelfKey(sk) then
+            local mk = self:FindWatchMatchKey(sk, cleanName)
+            if mk then
+                triggered[mk] = true
+                local wRec = self.activeWatchIndex[mk]
+                local snap = self.intelCache[mk] or { key = mk, name = (wRec and wRec.name) or cleanName }
+                self.intelCache[mk] = snap
+                local liveUnit = self:FindLiveUnitForKey(mk)
+                self:OnWatchedCharacterDetected(mk, liveUnit, "BG Objective Alert", snap, loc, false)
+            end
+        end
+    end
+
+    if text == "" then return end
+    local lowText = str_lower(text)
+
+    -- 1. Check exact activeWatchIndex keys with strict word boundaries
+    for watchKey, watchRec in pairs(self.activeWatchIndex) do
+        if not triggered[watchKey] and not self:IsSelfKey(watchKey) then
+            if ContainsWordBoundaryPhrase(lowText, watchKey) then
+                triggered[watchKey] = true
+                local snap = self.intelCache[watchKey] or { key = watchKey, name = watchRec.name, realm = watchRec.realm }
+                self.intelCache[watchKey] = snap
+                local liveUnit = self:FindLiveUnitForKey(watchKey)
+                self:OnWatchedCharacterDetected(watchKey, liveUnit, "BG Objective Alert", snap, loc, false)
+            end
+        end
+    end
+
+    -- 2. Check unambiguous 1-word prefix aliases (e.g. "/nemesis add Sarrid" matching "...picked up by Sarrid Backwood!")
+    if type(self.activeWatchPrefixIndex) == "table" then
+        for firstKey, watchKey in pairs(self.activeWatchPrefixIndex) do
+            if not triggered[watchKey] and not self:IsSelfKey(watchKey) then
+                if ContainsWordBoundaryPhrase(lowText, firstKey) then
+                    triggered[watchKey] = true
+                    local watchRec = self.activeWatchIndex[watchKey]
+                    local snap = self.intelCache[watchKey] or { key = watchKey, name = (watchRec and watchRec.name) or CapitalizeName(watchKey) }
+                    self.intelCache[watchKey] = snap
+                    local liveUnit = self:FindLiveUnitForKey(watchKey)
+                    self:OnWatchedCharacterDetected(watchKey, liveUnit, "BG Objective Alert", snap, loc, false)
+                end
+            end
+        end
+    end
+end
+
+-- ERR-111 Layer 8: Battleground Scoreboard Match Presence Radar (UPDATE_BATTLEFIELD_SCORE)
+-- Enriches class/race/faction & prints 1-time per-BG-instance early-warning heads-up WITHOUT
+-- touching lastAlertByKey[shortKey] so the full 3D PlayerModel popup still fires on proximity!
+function FN:OnUpdateBattlefieldScore()
+    if not self:IsScannerEnabled() or self.activeWatchCount == 0 then return end
+
+    local numScores = 0
+    if type(GetNumBattlefieldScores) == "function" then
+        numScores = SafeCallNum(GetNumBattlefieldScores) or 0
+    end
+    local hasPvPScoreInfo = (type(C_PvP) == "table" and type(C_PvP.GetScoreInfo) == "function")
+    if numScores <= 0 and hasPvPScoreInfo then
+        for probe = 1, 80 do
+            local okP, inf = pcall(C_PvP.GetScoreInfo, probe)
+            if (not okP) or IsSecretVal(inf) or type(inf) ~= "table" then break end
+            numScores = probe
+        end
+    end
+    if numScores <= 0 then return end
+
+    local myFaction = SafeStr(UnitFactionGroup, "player")
+    local loc = self:CapturePlayerLocation()
+    local bgSessionID = tostring(self._bgInstanceSeq or 1) .. ":" .. str_lower(tostring(loc.zone or "bg"))
+    local db = self:GetDB()
+    local enrichedAny = false
+
+    for i = 1, math_min(numScores, 120) do
+        local rawName, guid, factionVal, raceLoc, classLoc, classFile = "", "", nil, "", "", ""
+
+        if hasPvPScoreInfo then
+            local okI, info = pcall(C_PvP.GetScoreInfo, i)
+            if okI and not IsSecretVal(info) and type(info) == "table" then
+                rawName = SafeStrVal(info.name)
+                guid = SafeStrVal(info.guid)
+                factionVal = SafeVal(info.faction)
+                raceLoc = SafeStrVal(info.raceName)
+                classLoc = SafeStrVal(info.className)
+                classFile = str_upper(SafeStrVal(info.classToken))
+            end
+        end
+
+        if type(GetBattlefieldScore) == "function" then
+            local okS, sName, _, _, _, _, sFaction, a7, a8, a9, a10 = pcall(GetBattlefieldScore, i)
+            if okS then
+                if rawName == "" then rawName = SafeStrVal(sName) end
+                if factionVal == nil then factionVal = SafeVal(sFaction) end
+                if not IsSecretVal(a7) and type(a7) == "number" then
+                    if raceLoc == "" then raceLoc = SafeStrVal(a8) end
+                    if classLoc == "" then classLoc = SafeStrVal(a9) end
+                    if classFile == "" then classFile = str_upper(SafeStrVal(a10)) end
+                else
+                    if raceLoc == "" then raceLoc = SafeStrVal(a7) end
+                    if classLoc == "" then classLoc = SafeStrVal(a8) end
+                    if classFile == "" then classFile = str_upper(SafeStrVal(a9)) end
+                end
+            end
+        end
+
+        if not IsUnknownUnitName(rawName) then
+            local shortKey, cleanName, cleanRealm = self:NormalizeName(rawName)
+            if shortKey ~= "" and not self:IsSelfKey(shortKey) then
+                local matchedWatchKey = self:FindWatchMatchKey(shortKey, cleanName)
+                if matchedWatchKey then
+                    local factionStr = ""
+                    if factionVal == 0 or factionVal == "0" or str_lower(tostring(factionVal or "")) == "horde" then
+                        factionStr = "Horde"
+                    elseif factionVal == 1 or factionVal == "1" or str_lower(tostring(factionVal or "")) == "alliance" then
+                        factionStr = "Alliance"
+                    end
+
+                    local snap = self.intelCache[matchedWatchKey] or { key = matchedWatchKey }
+                    snap.key = matchedWatchKey
+                    if str_find(cleanName, " ", 1, true) or not snap.name or snap.name == "" then
+                        snap.name = cleanName
+                    end
+                    if cleanRealm ~= "" then snap.realm = cleanRealm end
+                    snap.fullName = (snap.realm and snap.realm ~= "") and (snap.name .. "-" .. snap.realm) or snap.name
+                    if guid ~= "" and str_sub(guid, 1, 7) == "Player-" then
+                        snap.guid = guid
+                        self.intelByGUID[guid] = matchedWatchKey
+                    end
+                    if classFile ~= "" then
+                        snap.classFile = classFile
+                        snap.classLoc = (classLoc ~= "" and classLoc) or self.CLASS_LOCALIZED_NAMES[classFile] or snap.classLoc
+                    elseif classLoc ~= "" then
+                        snap.classLoc = classLoc
+                    end
+                    if raceLoc ~= "" then snap.raceLoc = raceLoc end
+                    if factionStr ~= "" then snap.faction = factionStr end
+                    self:BackfillRecordClassAndRank(snap)
+                    self.intelCache[matchedWatchKey] = snap
+
+                    local wRec = db.watchlist[matchedWatchKey]
+                    if wRec then
+                        MergePulledStats(wRec, snap)
+                        self:BackfillRecordClassAndRank(wRec)
+                    end
+                    local kRec = db.killers[matchedWatchKey]
+                    if kRec then
+                        MergePulledStats(kRec, snap)
+                        self:BackfillRecordClassAndRank(kRec)
+                    end
+                    enrichedAny = true
+
+                    local isEnemyBG = (myFaction == "" or factionStr == "" or factionStr ~= myFaction)
+                    if isEnemyBG and self.bgAnnouncedByKey[matchedWatchKey] ~= bgSessionID then
+                        self.bgAnnouncedByKey[matchedWatchKey] = bgSessionID
+                        local dispName = (wRec and wRec.name) or snap.name or cleanName
+                        local cf = (wRec and wRec.classFile) or snap.classFile or classFile
+                        local clsDisp = (wRec and wRec.classLoc and wRec.classLoc ~= "" and wRec.classLoc)
+                            or (snap.classLoc and snap.classLoc ~= "" and snap.classLoc)
+                            or (cf ~= "" and self.CLASS_LOCALIZED_NAMES[cf])
+                            or "Player"
+                        local plainMsg = str_format(
+                            "BG RADAR: Tracked Nemesis %s (%s) is in this Battleground! Auto-scanning nameplates & teammate targets...",
+                            tostring(dispName),
+                            tostring(clsDisp)
+                        )
+                        self:Print("|cffffb84dBG RADAR:|r Tracked Nemesis "
+                            .. self:ColorizeName(dispName, cf)
+                            .. " (" .. tostring(clsDisp) .. ") is in this Battleground! Auto-scanning nameplates & teammate targets...")
+                        if RaidNotice_AddMessage and RaidWarningFrame then
+                            pcall(RaidNotice_AddMessage, RaidWarningFrame, plainMsg, { r = 1.0, g = 0.72, b = 0.20 })
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if enrichedAny then
+        self:NotifyUI("WATCHLIST_UPDATED", nil)
+    end
+end
+
 -- Test Preview (renders player's own live 3D model + live stats anywhere!)
 function FN:TriggerTestPreview(targetKeyOrNil)
     local dossier = nil
@@ -2632,11 +3223,17 @@ function FN:PrintStatus()
             totalRev = totalRev + (tonumber(r.revengeKills) or 0)
         end
     end
+    local npOn = self:AreEnemyNameplatesEnabled()
+    local coneOn = (db.settings.enableSoftEnemyCone == true)
+    local tickerOn = self:IsRadarTickerActive()
     self:Print(str_format(
-        "v%s | Scanner: %s (%d active targets) | Kill Ledger: %d players (%d PvP deaths, %d revenge kills).",
+        "v%s | Scanner: %s (%d active, Radar: %s) | Nameplates (V): %s | 45-yd Cone: %s | Kill Ledger: %d players (%d PvP deaths, %d revenge kills).",
         self.VERSION,
         self:IsScannerEnabled() and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r",
         self.activeWatchCount,
+        tickerOn and "|cff4cff880.45s Active|r" or "|cff9bb3cc0.00ms Dormant|r",
+        npOn and "|cff4cff88ON|r" or "|cffffb84dOFF (Press V)|r",
+        coneOn and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r",
         kCount,
         totalDeaths,
         totalRev
@@ -2656,8 +3253,10 @@ local CORE_EVENTS = {
     "PLAYER_ENTERING_WORLD",
     "ZONE_CHANGED_NEW_AREA",
     "PLAYER_TARGET_CHANGED",
+    "PLAYER_FOCUS_CHANGED",
     "UPDATE_MOUSEOVER_UNIT",
     "NAME_PLATE_UNIT_ADDED",
+    "UNIT_NAME_UPDATE",
     "UNIT_TARGET",
     "UNIT_FLAGS",
     "PLAYER_REGEN_DISABLED",
@@ -2669,6 +3268,14 @@ local CORE_EVENTS = {
 
 local SCANNER_ONLY_EVENTS = {
     "PLAYER_SOFT_ENEMY_CHANGED",
+    "PLAYER_SOFT_FRIEND_CHANGED",
+    "PLAYER_SOFT_INTERACT_CHANGED",
+    "UNIT_AURA",
+    "UNIT_SPELLCAST_START",
+    "CHAT_MSG_BG_SYSTEM_ALLIANCE",
+    "CHAT_MSG_BG_SYSTEM_HORDE",
+    "CHAT_MSG_BG_SYSTEM_NEUTRAL",
+    "UPDATE_BATTLEFIELD_SCORE",
     "CHAT_MSG_TEXT_EMOTE",
     "CHAT_MSG_EMOTE",
     "CHAT_MSG_SAY",
@@ -2685,9 +3292,13 @@ function FN:UpdateScannerState()
         for i = 1, #SCANNER_ONLY_EVENTS do
             pcall(scanOnlyEvtFrame.RegisterEvent, scanOnlyEvtFrame, SCANNER_ONLY_EVENTS[i])
         end
+        self:StartRadarTicker()
+        self:CheckNameplateDiagnosticTip()
     else
         scanOnlyEvtFrame:UnregisterAllEvents()
+        self:StopRadarTicker()
     end
+    self:SyncSoftEnemyConeCVar()
 end
 
 coreEvtFrame:SetScript("OnEvent", function(_, event, arg1)
@@ -2699,6 +3310,7 @@ coreEvtFrame:SetScript("OnEvent", function(_, event, arg1)
             FN:RebuildWatchIndex()
         end
     elseif event == "PLAYER_LOGIN" then
+        FN._loginReady = true
         local db = FN:GetDB()
         FN:MigrateDB(db)
         FN:RebuildWatchIndex()
@@ -2708,26 +3320,70 @@ coreEvtFrame:SetScript("OnEvent", function(_, event, arg1)
         FN:UpdateScannerState()
         FN:NotifyUI("LOGIN_READY")
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+        if event == "PLAYER_ENTERING_WORLD" then
+            FN._bgInstanceSeq = (FN._bgInstanceSeq or 0) + 1
+            FN.bgAnnouncedByKey = {}
+        end
         FN:UpdateScannerState()
         FN:NotifyUI("ZONE_UPDATED")
         if FN:IsScannerEnabled() and FN.activeWatchCount > 0 then
-            FN:PullUnitStats("target", "Zone Scan")
-            FN:PullUnitStats("softenemy", "Soft-Enemy")
+            if event == "PLAYER_ENTERING_WORLD" and type(IsInInstance) == "function" and type(RequestBattlefieldScoreData) == "function" then
+                local okIn, inInst, instType = pcall(IsInInstance)
+                if okIn and not IsSecretVal(inInst) and inInst == true and SafeStrVal(instType) == "pvp" then
+                    pcall(RequestBattlefieldScoreData)
+                end
+            end
+            FN:SweepVisibleUnits("Zone Scan")
         end
     elseif event == "PLAYER_TARGET_CHANGED" then
         FN:PullUnitStats("target", "Target")
+        if FN:IsScannerEnabled() and FN.activeWatchCount > 0 then
+            FN:QuickMatchOrTrackUnit("targettarget", "Target's Target", false)
+        end
+    elseif event == "PLAYER_FOCUS_CHANGED" then
+        FN:PullUnitStats("focus", "Focus")
+        if FN:IsScannerEnabled() and FN.activeWatchCount > 0 then
+            FN:QuickMatchOrTrackUnit("focustarget", "Focus Target", false)
+        end
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
         FN:PullUnitStats("mouseover", "Mouseover")
+        if FN:IsScannerEnabled() and FN.activeWatchCount > 0 then
+            FN:QuickMatchOrTrackUnit("mouseovertarget", "Mouseover Target", false)
+        end
     elseif event == "NAME_PLATE_UNIT_ADDED" then
         local u = SafeStrVal(arg1)
         if u ~= "" then
             FN:PullUnitStats(u, "Nameplate")
+            if FN:IsScannerEnabled() and FN.activeWatchCount > 0 then
+                FN:QuickMatchOrTrackUnit(u .. "target", "Nameplate Target", false)
+            end
+        end
+    elseif event == "UNIT_NAME_UPDATE" then
+        local u = SafeStrVal(arg1)
+        if u ~= "" and u ~= "player" then
+            if FN:IsScannerEnabled() and FN.activeWatchCount > 0 then
+                local isDirect = (u == "target" or u == "mouseover" or u == "softenemy" or str_sub(u, 1, 9) == "nameplate")
+                FN:QuickMatchOrTrackUnit(u, FN:FormatUnitSourceLabel(u), isDirect)
+                if str_sub(u, -6) ~= "target" then
+                    FN:QuickMatchOrTrackUnit(u .. "target", FN:FormatUnitSourceLabel(u .. "target"), false)
+                end
+            elseif u == "target" or u == "mouseover" or str_sub(u, 1, 9) == "nameplate" then
+                FN:PullUnitStats(u, FN:FormatUnitSourceLabel(u))
+            end
         end
     elseif event == "UNIT_TARGET" then
         local u = SafeStrVal(arg1)
         if u ~= "" and u ~= "player" then
-            FN:PullUnitStats(u, "Unit")
-            FN:PullUnitStats(u .. "target", "Party/Raid Target")
+            local isDirect = (u == "target" or u == "mouseover" or str_sub(u, 1, 9) == "nameplate")
+            if FN:IsScannerEnabled() and FN.activeWatchCount > 0 then
+                FN:QuickMatchOrTrackUnit(u, FN:FormatUnitSourceLabel(u), isDirect)
+                if str_sub(u, -6) ~= "target" then
+                    local tgtTok = u .. "target"
+                    FN:QuickMatchOrTrackUnit(tgtTok, FN:FormatUnitSourceLabel(tgtTok), false)
+                end
+            elseif isDirect then
+                FN:PullUnitStats(u, "Unit")
+            end
         end
     elseif event == "UNIT_FLAGS" then
         local u = SafeStrVal(arg1)
@@ -2739,6 +3395,7 @@ coreEvtFrame:SetScript("OnEvent", function(_, event, arg1)
         FN:PullUnitStats("softenemy", "Soft-Enemy")
         FN:NotifyUI("COMBAT_LOCKDOWN_START")
     elseif event == "PLAYER_REGEN_ENABLED" then
+        FN:FlushPendingSoftEnemyCVar()
         FN:PullUnitStats("target", "Combat End")
         FN:NotifyUI("COMBAT_LOCKDOWN_END")
     elseif event == "PLAYER_DEAD" then
@@ -2753,7 +3410,24 @@ end)
 scanOnlyEvtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12)
     if not FN:IsScannerEnabled() or FN.activeWatchCount == 0 then return end
     if event == "PLAYER_SOFT_ENEMY_CHANGED" then
-        FN:PullUnitStats("softenemy", "Soft-Enemy")
+        FN:QuickMatchOrTrackUnit("softenemy", "Soft-Enemy", true)
+    elseif event == "PLAYER_SOFT_FRIEND_CHANGED" then
+        FN:QuickMatchOrTrackUnit("softfriend", "Soft-Friend", false)
+    elseif event == "PLAYER_SOFT_INTERACT_CHANGED" then
+        FN:QuickMatchOrTrackUnit("softinteract", "Soft-Interact", false)
+    elseif event == "UNIT_AURA" or event == "UNIT_SPELLCAST_START" then
+        local u = SafeStrVal(arg1)
+        if u ~= "" and u ~= "player" then
+            local isDirect = (u == "target" or u == "mouseover" or u == "softenemy" or str_sub(u, 1, 9) == "nameplate")
+            FN:QuickMatchOrTrackUnit(u, FN:FormatUnitSourceLabel(u), isDirect)
+            if str_sub(u, -6) ~= "target" then
+                FN:QuickMatchOrTrackUnit(u .. "target", FN:FormatUnitSourceLabel(u .. "target"), false)
+            end
+        end
+    elseif event == "CHAT_MSG_BG_SYSTEM_ALLIANCE" or event == "CHAT_MSG_BG_SYSTEM_HORDE" or event == "CHAT_MSG_BG_SYSTEM_NEUTRAL" then
+        FN:OnBattlegroundSystemMessage(event, arg1, arg2)
+    elseif event == "UPDATE_BATTLEFIELD_SCORE" then
+        FN:OnUpdateBattlefieldScore()
     elseif event == "CHAT_MSG_ADDON" then
         FN:OnAddonMessage(arg1, arg2, arg3, arg4)
     else

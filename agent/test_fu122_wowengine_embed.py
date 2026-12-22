@@ -40,7 +40,7 @@ check(len(all_tocs) == 8, f"Expected 8 TOC manifests (WOWEngine + 7 Modules), fo
 for toc in all_tocs:
     txt = toc.read_text(encoding="utf-8")
     check("## Interface: 16001" in txt, f"{toc.name} missing ## Interface: 16001")
-    check("## Version: 1.72.1.01" in txt, f"{toc.name} not synced to ## Version: 1.72.1.01")
+    check("## Version: 1.72.1.02" in txt, f"{toc.name} not synced to ## Version: 1.72.1.02")
 
 pkgmeta_txt = (REPO_ROOT / ".pkgmeta").read_text(encoding="utf-8")
 expected_moves = [
@@ -133,8 +133,11 @@ Enum = {
 FORBIDDEN_LOG = {}
 BLOCKED_LOG = {}
 CHAT_LOG = {}
+RAID_WARNINGS = {}
 ALL_FRAMES = {}
 TIMERS = {}
+TICKERS = {}
+_G.UNKNOWNOBJECT = "Unknown"
 
 local FORBIDDEN_EVENTS = {
     ["COMBAT_LOG_EVENT_UNFILTERED"] = true,
@@ -146,11 +149,19 @@ STATE = {
     nowWall = 1766400000,
     inCombat = false,
     isDead = false,
+    inRaid = false,
+    inGroup = false,
     faction = "Horde",
     playerName = "Illusorybias",
     realmName = "WoW Forever",
     guildName = "IllusoryBias Guild",
     targetEnemy = nil,
+    extraUnits = {},
+    cvars = {
+        nameplateShowEnemies = "1",
+        SoftTargetEnemy = "0",
+    },
+    bgScores = {},
 }
 
 function issecretvalue(v) return type(v) == "table" and v.__secret == true end
@@ -170,47 +181,73 @@ function GetGuildInfo(u)
 end
 function IsInGuild() return true end
 function IsGuildLeader() return false end
+local function ResolveSimUnit(u)
+    if type(u) ~= "string" then return nil end
+    if STATE.extraUnits and STATE.extraUnits[u] then return STATE.extraUnits[u] end
+    if string.sub(u, -6) == "target" then
+        local base = string.sub(u, 1, #u - 6)
+        local bu = STATE.extraUnits and STATE.extraUnits[base]
+        if bu and bu.targetUnit and STATE.extraUnits[bu.targetUnit] then
+            return STATE.extraUnits[bu.targetUnit]
+        end
+    end
+    return nil
+end
 function UnitName(u)
     if u == "player" or u == nil then return STATE.playerName, nil end
     if u == "target" and STATE.targetEnemy then return STATE.targetEnemy.name, STATE.targetEnemy.realm end
+    local eu = ResolveSimUnit(u); if eu then return eu.name, eu.realm end
     return nil
 end
 function UnitFullName(u)
     if u == "player" or u == nil then return STATE.playerName, STATE.realmName end
     if u == "target" and STATE.targetEnemy then return STATE.targetEnemy.name, STATE.targetEnemy.realm end
+    local eu = ResolveSimUnit(u); if eu then return eu.name, eu.realm end
     return nil
 end
 function UnitFactionGroup(u)
     if u == "target" and STATE.targetEnemy then return STATE.targetEnemy.faction end
+    local eu = ResolveSimUnit(u); if eu and eu.faction then return eu.faction end
     return STATE.faction, STATE.faction
 end
 function UnitClass(u)
     if u == "target" and STATE.targetEnemy then return STATE.targetEnemy.classLoc, STATE.targetEnemy.classFile, 4 end
+    local eu = ResolveSimUnit(u); if eu then return eu.classLoc, eu.classFile, 3 end
     return "Mage", "MAGE", 8
 end
 function UnitRace(u)
     if u == "target" and STATE.targetEnemy then return STATE.targetEnemy.raceLoc, STATE.targetEnemy.raceFile end
+    local eu = ResolveSimUnit(u); if eu then return eu.raceLoc, eu.raceFile end
     return "Troll", "Troll"
 end
 function UnitSex(u) return 2 end
 function UnitLevel(u)
     if u == "target" and STATE.targetEnemy then return STATE.targetEnemy.level end
+    local eu = ResolveSimUnit(u); if eu and eu.level then return eu.level end
     return 60
 end
 function UnitGUID(u)
     if u == "player" or u == nil then return "Player-16001-00000001" end
     if u == "target" and STATE.targetEnemy then return STATE.targetEnemy.guid end
+    local eu = ResolveSimUnit(u); if eu then return eu.guid end
     return nil
 end
 function UnitExists(u)
     if u == "player" then return true end
     if u == "target" then return STATE.targetEnemy ~= nil end
-    return false
+    local eu = ResolveSimUnit(u)
+    return eu ~= nil and eu.exists ~= false
 end
-function UnitIsPlayer(u) return UnitExists(u) end
+function UnitIsPlayer(u)
+    local eu = ResolveSimUnit(u)
+    if eu then return eu.isPlayer ~= false end
+    return UnitExists(u)
+end
 function UnitIsUnit(a, b) return UnitGUID(a) ~= nil and UnitGUID(a) == UnitGUID(b) end
 function UnitIsEnemy(a, b)
     if a == "player" and b == "target" and STATE.targetEnemy then return true end
+    local eu = ResolveSimUnit(b)
+    if a == "player" and eu then return eu.enemy == true or (eu.faction and eu.faction ~= STATE.faction) end
     return false
 end
 function UnitCanAttack(a, b) return UnitIsEnemy(a, b) end
@@ -236,9 +273,17 @@ function GetSubZoneText() return "Valley of Strength" end
 function GetMinimapZoneText() return "Valley of Strength" end
 function IsInInstance() return false, "none" end
 function GetInstanceInfo() return "Orgrimmar", "none", 0, "", 5, 0, false, 1, 0 end
-function IsInGroup() return false end
-function IsInRaid() return false end
-function GetNumGroupMembers() return 0 end
+function IsInGroup() return STATE.inGroup == true or STATE.inRaid == true end
+function IsInRaid() return STATE.inRaid == true end
+function GetNumGroupMembers() return STATE.inRaid and 10 or (STATE.inGroup and 4 or 0) end
+function GetNumBattlefieldScores() return #(STATE.bgScores or {}) end
+function GetBattlefieldScore(idx)
+    local row = STATE.bgScores and STATE.bgScores[idx]
+    if not row then return nil end
+    return row.name, 0, 0, 0, 0, row.faction, 0, row.raceLoc, row.classLoc, row.classFile
+end
+RaidWarningFrame = {}
+function RaidNotice_AddMessage(_, msg) table.insert(RAID_WARNINGS, tostring(msg or "")) end
 function InCombatLockdown() return STATE.inCombat == true end
 function SpellIsTargeting() return false end
 function IsResting() return true end
@@ -249,9 +294,18 @@ function IsModifiedClick() return false end
 function GetCursorPosition() return 500, 500 end
 function PlaySound() end
 function PlaySoundFile() end
-function GetCVarBool() return true end
-function GetCVar() return "1" end
-function SetCVar() end
+function GetCVarBool(k)
+    if STATE.cvars and STATE.cvars[k] ~= nil then return STATE.cvars[k] == "1" end
+    return true
+end
+function GetCVar(k)
+    if STATE.cvars and STATE.cvars[k] ~= nil then return tostring(STATE.cvars[k]) end
+    return "1"
+end
+function SetCVar(k, v)
+    STATE.cvars = STATE.cvars or {}
+    STATE.cvars[k] = tostring(v)
+end
 function GetNumSkillLines() return 0 end
 function GetProfessions() return nil, nil, nil, nil, nil end
 function GetNumQuestLogEntries() return 0, 0 end
@@ -292,7 +346,12 @@ C_ChatInfo = {
 }
 C_Timer = {
     After = function(sec, fn) table.insert(TIMERS, fn) end,
-    NewTicker = function(sec, fn) return { Cancel = function() end } end,
+    NewTicker = function(sec, fn)
+        local t = { sec = sec, fn = fn, cancelled = false }
+        function t:Cancel() self.cancelled = true end
+        table.insert(TICKERS, t)
+        return t
+    end,
 }
 C_Traits = {}
 C_TooltipInfo = { GetBagItem = function() return nil end, GetInventoryItem = function() return nil end, GetHyperlink = function() return { lines = {} } end }
@@ -735,15 +794,15 @@ for sub_toc in sorted((REPO_ROOT / "Modules").glob("WOWEngine_*/WOWEngine_*.toc"
         load_fn(lf.read_text(encoding="utf-8"), f"@{sub_name}/{lf.name}")(sub_name, sub_ns)
 
 lua.execute('FireEvent("ADDON_LOADED", "WOWEngine"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD")')
-check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.1.01 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
-check(lua.eval("WOWEngine.Version") == "1.72.1.01", f"Expected WOWEngine.Version == 1.72.1.01, got {lua.eval('WOWEngine.Version')}")
-check(lua.eval("ForeverNemesis.VERSION") == "1.0.1.01", f"Expected ForeverNemesis.VERSION == 1.0.1.01, got {lua.eval('ForeverNemesis.VERSION')}")
+check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.1.02 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
+check(lua.eval("WOWEngine.Version") == "1.72.1.02", f"Expected WOWEngine.Version == 1.72.1.02, got {lua.eval('WOWEngine.Version')}")
+check(lua.eval("ForeverNemesis.VERSION") == "1.0.1.02", f"Expected ForeverNemesis.VERSION == 1.0.1.02, got {lua.eval('ForeverNemesis.VERSION')}")
 check(bool(lua.eval('WOWEngine.subAddonLoaded["WOWEngine_ForeverNemesis"] == true')), "Bridge.lua must mark WOWEngine_ForeverNemesis loaded")
 check(bool(lua.eval('WOWEngine.ForeverNemesis ~= nil and _G.ForeverNemesis ~= nil')), "ForeverNemesis API must attach onto WOWEngine NS")
 check(bool(lua.eval('_G.WOWEngineModules["ForeverNemesis"].standalone == false')), "Embedded mode must report standalone == false")
 check(bool(lua.eval('not (ForeverNemesisMinimapButton and ForeverNemesisMinimapButton:IsShown())')),
       "Embedded ForeverNemesis MUST yield its standalone minimap button to WOWEngine!")
-print("[PASS 2] WOWEngine v1.72.1.01 + all 7 embedded sub-addons loaded cleanly with 0 forbidden calls")
+print("[PASS 2] WOWEngine v1.72.1.02 + all 7 embedded sub-addons loaded cleanly with 0 forbidden calls")
 
 # Slash forwarding (/he nemesis, /he vengeance, /he vengance, /he fn, /he fv + Forever two-part surname preservation!)
 lua.execute(r"""
@@ -874,6 +933,75 @@ for theme_mode in ("default", "wow"):
 
 print("[PASS 3] Slash routing, ERR-110 6-defect regression gate, SettingsPanel, Minimap menu, FU-117 Matrix Hub hygiene & 0 2D overlaps across both themes verified")
 
+# Embedded ERR-111 Hands-Free Non-Mouseover Detection & BG Radar Verification inside WOWEngine v1.72.1.02!
+lua.execute(r"""
+ForeverNemesis.lastAlertByKey = {}
+ForeverNemesis.bgAnnouncedByKey = {}
+if ForeverNemesisAlertFrame then ForeverNemesisAlertFrame:Hide() end
+STATE.inRaid = true
+STATE.bgScores = {
+    { name = "Sarrid Backwood", faction = 1, raceLoc = "Night Elf", classLoc = "Hunter", classFile = "HUNTER" },
+}
+RAID_WARNINGS = {}
+FireEvent("UPDATE_BATTLEFIELD_SCORE")
+
+-- 1. Frame-0 Unknown nameplate -> UNIT_NAME_UPDATE hands-free 3D detection
+STATE.extraUnits.nameplate4 = {
+    exists = true, isPlayer = true, name = "Unknown", realm = "",
+    guid = "Player-16001-005A771D", classLoc = "Hunter", classFile = "HUNTER",
+    raceLoc = "Night Elf", raceFile = "NightElf", level = 50, faction = "Alliance", enemy = true,
+}
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate4")
+assert(not (ForeverNemesisAlertFrame and ForeverNemesisAlertFrame:IsShown()), "Unknown frame-0 nameplate must wait for name packet")
+STATE.extraUnits.nameplate4.name = "Sarrid Backwood"
+FireEvent("UNIT_NAME_UPDATE", "nameplate4")
+""")
+check(len(lua.globals().RAID_WARNINGS) == 2
+      and "BG RADAR: Tracked Nemesis Sarrid Backwood (Hunter)" in str(lua.globals().RAID_WARNINGS[1])
+      and "NEMESIS SPOTTED: Sarrid Backwood" in str(lua.globals().RAID_WARNINGS[2]),
+      f"ERR-111 Embedded: UPDATE_BATTLEFIELD_SCORE must emit 1-time BG RADAR early warning followed by proximity NEMESIS SPOTTED banner, got {dict(lua.globals().RAID_WARNINGS)}!")
+check(bool(lua.eval('ForeverNemesisAlertFrame:IsShown() and ForeverNemesisAlertFrame.modelBox.model._unitSet == "nameplate4"')),
+      "ERR-111 Embedded: Frame-0 Unknown -> UNIT_NAME_UPDATE must pop 3D Alert hands-free with 'nameplate4'!")
+
+lua.execute(r"""
+STATE.extraUnits.nameplate4 = nil
+ForeverNemesisAlertFrame:Hide()
+STATE.nowMono = STATE.nowMono + 60.0
+STATE.extraUnits.remoteSarrid = {
+    exists = true, isPlayer = true, name = "Sarrid Backwood", realm = "",
+    guid = "Player-16001-005A771D", classLoc = "Hunter", classFile = "HUNTER",
+    raceLoc = "Night Elf", raceFile = "NightElf", level = 50, faction = "Alliance", enemy = true,
+}
+STATE.extraUnits.raid7 = {
+    exists = true, isPlayer = true, name = "Thrallbro", guid = "Player-16001-00007777",
+    faction = "Horde", enemy = false, targetUnit = "remoteSarrid",
+}
+ForeverNemesis:RunRadarSweepTick()
+""")
+check(bool(lua.eval('ForeverNemesisAlertFrame:IsShown() and ForeverNemesisAlertFrame.modelBox.model._unitSet == "raid7target"')),
+      "ERR-111 Embedded: 0.45s radar sweep must detect Nemesis hands-free via teammate 'raid7target' & bind 3D PlayerModel!")
+
+lua.execute(r"""
+STATE.extraUnits.raid7 = nil
+STATE.extraUnits.remoteSarrid = nil
+ForeverNemesisAlertFrame:Hide()
+STATE.nowMono = STATE.nowMono + 60.0
+FireEvent("CHAT_MSG_BG_SYSTEM_HORDE", "The Horde Flag was picked up by Sarrid Backwood!")
+""")
+check(bool(lua.eval("ForeverNemesisAlertFrame:IsShown()")),
+      "ERR-111 Embedded: CHAT_MSG_BG_SYSTEM_HORDE must pop BG Objective Nemesis Alert!")
+
+lua.execute(r"""
+SlashCmdList["WOWENGINEHELP"]("nemesis cone on")
+""")
+check(lua.eval("STATE.cvars.SoftTargetEnemy") == "3", "ERR-111 Embedded: /he nemesis cone on must set SoftTargetEnemy = '3'")
+lua.execute(r"""
+SlashCmdList["WOWENGINEHELP"]("nemesis off")
+""")
+check(bool(lua.eval("not ForeverNemesis:IsRadarTickerActive()")) and lua.eval("STATE.cvars.SoftTargetEnemy") == "0",
+      "ERR-111 Embedded: /he nemesis off must cancel 0.45s ticker (0.00 ms) and restore prior SoftTargetEnemy = '0'!")
+print("[PASS 3B] Embedded ERR-111 hands-free detection, raid7target 3D bind, BG Flag/Scoreboard radar, 45-yd cone & 0.00ms dormancy verified")
+
 # ============================================================================
 # 3. Runtime B: Standalone ForeverNemesis Installed Alongside WOWEngine -> Auto-Yield!
 # ============================================================================
@@ -905,4 +1033,4 @@ check(bool(lua2.eval('WOWEngine.ForeverNemesis == _G.ForeverNemesis and _G.Forev
       "Standalone ForeverNemesis must transparently link onto WOWEngine NS")
 print("[PASS 4] Standalone + WOWEngine zero-conflict auto-yield verified (0 duplicate frames/hooks)")
 
-print(f"\nALL {PASS_COUNT}/{PASS_COUNT} FU-122 + ERR-110 WOWENGINE v1.72.1.01 EMBED & PARITY ASSERTIONS PASSED 100% GREEN!")
+print(f"\nALL {PASS_COUNT}/{PASS_COUNT} FU-122 + ERR-110 + ERR-111 WOWENGINE v1.72.1.02 EMBED & PARITY ASSERTIONS PASSED 100% GREEN!")

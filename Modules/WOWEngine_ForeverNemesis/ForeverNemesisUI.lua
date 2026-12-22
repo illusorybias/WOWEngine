@@ -579,23 +579,32 @@ local function AttachModelRotation(model)
     end)
 end
 
-local function Update3DViewport(box, rec, unitToken)
+local function Update3DViewport(box, rec, unitToken, preserveExisting3D)
     if not box then return false end
+    local recKey = (type(rec) == "table" and rec.key) or nil
     local applied3D = false
     if unitToken and type(unitToken) == "string" and unitToken ~= "" and type(UnitExists) == "function" then
         local okEx, ex = pcall(UnitExists, unitToken)
         if okEx and not FN:IsSecret(ex) and ex == true and box.model then
-            if box.model.ClearModel then pcall(box.model.ClearModel, box.model) end
-            local okSet = false
-            if box.model.SetUnit then
-                okSet = pcall(box.model.SetUnit, box.model, unitToken)
-            end
-            if okSet then
-                if box.model.SetPortraitZoom then pcall(box.model.SetPortraitZoom, box.model, 0) end
-                box.model._facing = 0.22
-                if box.model.SetFacing then pcall(box.model.SetFacing, box.model, 0.22) end
-                box.model:Show()
+            if preserveExisting3D and box.model:IsShown() and box._activeModelKey ~= nil
+                and box._activeModelKey == recKey and box._activeModelUnit == unitToken
+            then
                 applied3D = true
+            else
+                if box.model.ClearModel then pcall(box.model.ClearModel, box.model) end
+                local okSet = false
+                if box.model.SetUnit then
+                    okSet = pcall(box.model.SetUnit, box.model, unitToken)
+                end
+                if okSet then
+                    if box.model.SetPortraitZoom then pcall(box.model.SetPortraitZoom, box.model, 0) end
+                    box.model._facing = 0.22
+                    if box.model.SetFacing then pcall(box.model.SetFacing, box.model, 0.22) end
+                    box.model:Show()
+                    box._activeModelKey = recKey
+                    box._activeModelUnit = unitToken
+                    applied3D = true
+                end
             end
         end
     end
@@ -604,6 +613,8 @@ local function Update3DViewport(box, rec, unitToken)
         if box.fallbackIcon then box.fallbackIcon:Hide() end
         if box.fallbackText then box.fallbackText:Hide() end
     else
+        box._activeModelKey = nil
+        box._activeModelUnit = nil
         if box.model then box.model:Hide() end
         local cf = rec and rec.classFile and str_upper(tostring(rec.classFile)) or nil
         local tc = cf and CLASS_ICON_TCOORDS[cf] or nil
@@ -974,7 +985,7 @@ function FN:PopulateAlertCard(rec, unitToken, sourceLabel, isUpdateOnly)
 
     f.locFS:SetText("|cffd7e3f4" .. FormatAlertLocation(rec.lastZone, rec.lastSubZone, rec.lastX, rec.lastY) .. "|r")
 
-    local has3D = Update3DViewport(f.modelBox, rec, unitToken)
+    local has3D = Update3DViewport(f.modelBox, rec, unitToken, isUpdateOnly == true)
     f.hintFS:SetText(str_format(
         "Sightings: %dx • %s",
         tonumber(rec.sightings) or 1,
@@ -1100,7 +1111,7 @@ local function CreateCheckRow(parent, x, y, textLabel, onToggle)
     cb:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 28, y - 5)
-    fs:SetWidth(388)
+    fs:SetWidth(416)
     fs:SetHeight(14)
     fs:SetJustifyH("LEFT")
     if fs.SetWordWrap then fs:SetWordWrap(false) end
@@ -1713,26 +1724,29 @@ function FN:EnsureMainFrame()
     t3:SetAllPoints(leftPane)
     f.tab3Pane = t3
 
-    t3.cbScanner = CreateCheckRow(t3, 12, -12, "Enable 6-Layer NPCScan Auto-Scanner (0.00 ms when OFF)", function(v)
+    t3.cbScanner = CreateCheckRow(t3, 12, -10, "Enable 6-Layer NPCScan Auto-Scanner (0.00 ms when OFF)", function(v)
         FN:SetScannerEnabled(v, false)
     end)
-    t3.cbPill = CreateCheckRow(t3, 12, -46, "Show Compact On-Screen Scanner Status Pill", function(v)
+    t3.cbSoftCone = CreateCheckRow(t3, 12, -38, "Enable 45-yd Forward Cone Radar (WoW Soft-Target Enemy)", function(v)
+        FN:SetSoftEnemyConeEnabled(v, false)
+    end)
+    t3.cbPill = CreateCheckRow(t3, 12, -66, "Show Compact On-Screen Scanner Status Pill", function(v)
         FN:GetSettings().showStatusPill = v
         FN:RefreshPillFrame()
     end)
-    t3.cbSound = CreateCheckRow(t3, 12, -80, "Play Loud NPCScan Sound Alert on Nemesis Sighting", function(v)
+    t3.cbSound = CreateCheckRow(t3, 12, -94, "Play Loud NPCScan Sound Alert on Nemesis Sighting", function(v)
         FN:GetSettings().playSound = v
     end)
-    t3.cbFlash = CreateCheckRow(t3, 12, -114, "Pulse Crimson Alert Glow & Raid-Warning Banner", function(v)
+    t3.cbFlash = CreateCheckRow(t3, 12, -122, "Pulse Crimson Alert Glow & Raid-Warning Banner", function(v)
         FN:GetSettings().flashAlertBorder = v
     end)
-    t3.cbAutoWatch = CreateCheckRow(t3, 12, -148, "Auto-Add Players Who Kill Me to Auto-Scanner", function(v)
+    t3.cbAutoWatch = CreateCheckRow(t3, 12, -150, "Auto-Add Players Who Kill Me to Auto-Scanner", function(v)
         FN:GetSettings().autoWatchOnKill = v
     end)
-    t3.cbPartySync = CreateCheckRow(t3, 12, -182, "Share & Receive Nemesis Sightings With Party Members", function(v)
+    t3.cbPartySync = CreateCheckRow(t3, 12, -178, "Share & Receive Nemesis Sightings With Party Members", function(v)
         FN:GetSettings().partyAlertSync = v
     end)
-    t3.cbSepMini = CreateCheckRow(t3, 12, -216, "Keep Separate ForeverNemesis Minimap Button", function(v)
+    t3.cbSepMini = CreateCheckRow(t3, 12, -206, "Keep Separate ForeverNemesis Minimap Button", function(v)
         local db = FN:GetDB()
         db.settings.separateMinimapIcon = v
         db.separateMinimapIcon = v
@@ -1745,7 +1759,7 @@ function FN:EnsureMainFrame()
 
     local soundBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
     soundBtn:SetSize(218, 24)
-    soundBtn:SetPoint("TOPLEFT", 12, -256)
+    soundBtn:SetPoint("TOPLEFT", 12, -240)
     FitButtonLabel(soundBtn, "Sound: Raid Warning")
     soundBtn:SetScript("OnClick", function()
         local s = FN:GetSettings()
@@ -1763,7 +1777,7 @@ function FN:EnsureMainFrame()
 
     local cdBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
     cdBtn:SetSize(218, 24)
-    cdBtn:SetPoint("TOPLEFT", 240, -256)
+    cdBtn:SetPoint("TOPLEFT", 240, -240)
     FitButtonLabel(cdBtn, "Alert Cooldown: 45s")
     cdBtn:SetScript("OnClick", function()
         local s = FN:GetSettings()
@@ -1779,7 +1793,7 @@ function FN:EnsureMainFrame()
 
     local testAlertBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
     testAlertBtn:SetSize(218, 26)
-    testAlertBtn:SetPoint("TOPLEFT", 12, -290)
+    testAlertBtn:SetPoint("TOPLEFT", 12, -270)
     FitButtonLabel(testAlertBtn, "|cff4cff88Test 3D Nemesis Alert|r")
     testAlertBtn:SetScript("OnClick", function() FN:TriggerTestPreview() end)
     self:StyleButton(testAlertBtn, "primary", false, f)
@@ -1787,19 +1801,28 @@ function FN:EnsureMainFrame()
 
     local resetPosBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
     resetPosBtn:SetSize(218, 26)
-    resetPosBtn:SetPoint("TOPLEFT", 240, -290)
+    resetPosBtn:SetPoint("TOPLEFT", 240, -270)
     FitButtonLabel(resetPosBtn, "Reset Alert & Pill Pos")
     resetPosBtn:SetScript("OnClick", function() FN:ResetPositions() end)
     self:StyleButton(resetPosBtn, "secondary", false, f)
     t3.resetPosBtn = resetPosBtn
 
+    local diagFS = t3:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    diagFS:SetPoint("TOPLEFT", 12, -304)
+    diagFS:SetWidth(446)
+    diagFS:SetHeight(14)
+    diagFS:SetJustifyH("LEFT")
+    if diagFS.SetWordWrap then diagFS:SetWordWrap(false) end
+    t3.diagFS = diagFS
+
     local tosFS = t3:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    tosFS:SetPoint("TOPLEFT", 12, -328)
+    tosFS:SetPoint("TOPLEFT", 12, -324)
     tosFS:SetWidth(446)
-    tosFS:SetHeight(42)
+    tosFS:SetHeight(48)
     tosFS:SetJustifyH("LEFT")
     tosFS:SetJustifyV("TOP")
-    tosFS:SetText("100% Interface 16001 & Blizzard TOS Compliant: Uses Blizzard Death Recap, Nameplates, Mouseover, Target, Soft-Enemy & Nearby Emotes (zero restricted combat-log calls). Supports /nemesis (/fn) and /vengeance (/fv).")
+    tosFS:SetText("100% Interface 16001 & Blizzard TOS Compliant: Uses Blizzard Death Recap, Nameplates, Teammate/BG Radar, Mouseover, Target, Soft-Enemy & Emotes (zero restricted combat-log calls). Supports /nemesis (/fn) and /vengeance (/fv).")
+    t3.tosFS = tosFS
 
     -- ========================================================================
     -- RIGHT PANE: 3D Character Dossier & Complete Pulled Stats (272 x 382)
@@ -1965,7 +1988,7 @@ function FN:RefreshDossierPane()
     end
 
     local liveUnit = self:FindLiveUnitForKey(dos.key)
-    Update3DViewport(dp.modelBox, dos, liveUnit)
+    Update3DViewport(dp.modelBox, dos, liveUnit, true)
 
     dp.line1:SetText(FormatLevelRaceClass(dos))
     local fac = (dos.faction and dos.faction ~= "") and dos.faction or "Unknown"
@@ -2168,10 +2191,18 @@ function FN:RefreshMainFrame()
             row:Hide()
         end
     end
-    t1.footerFS:SetText(str_format(
-        "PvP Deaths: %d  |  Revenge: %d  |  Click [+] to Track or row for Dossier",
-        totalDeaths, totalRevenge
-    ))
+    local showNameplateWarn = scanOn and (self.activeWatchCount > 0)
+        and (type(self.AreEnemyNameplatesEnabled) == "function" and not self:AreEnemyNameplatesEnabled())
+    local npWarnText = "|cffffb84dTip: Press 'V' (Enemy Nameplates ON) for automatic 40-yd hands-free 3D scanning!|r"
+
+    if showNameplateWarn then
+        t1.footerFS:SetText(npWarnText)
+    else
+        t1.footerFS:SetText(str_format(
+            "PvP Deaths: %d  |  Revenge: %d  |  Click [+] to Track or row for Dossier",
+            totalDeaths, totalRevenge
+        ))
+    end
 
     -- Populate Tab 2
     local t2 = f.tab2Pane
@@ -2219,21 +2250,40 @@ function FN:RefreshMainFrame()
             row:Hide()
         end
     end
-    t2.footerFS:SetText(str_format(
-        "Active Targets: %d  |  Scanner: %s  |  Click [!] to preview Alert",
-        self.activeWatchCount,
-        self:IsScannerEnabled() and "ON (6-Layer)" or "OFF (0.00 ms)"
-    ))
+    if showNameplateWarn then
+        t2.footerFS:SetText(npWarnText)
+    else
+        t2.footerFS:SetText(str_format(
+            "Active Targets: %d  |  Scanner: %s  |  Click [!] to preview Alert",
+            self.activeWatchCount,
+            scanOn and "ON (Hands-Free)" or "OFF (0.00 ms)"
+        ))
+    end
 
     -- Populate Tab 3
     local t3 = f.tab3Pane
     t3.cbScanner:SetChecked(s.scannerEnabled ~= false)
+    if t3.cbSoftCone then
+        t3.cbSoftCone:SetChecked(s.enableSoftEnemyCone == true)
+    end
     t3.cbPill:SetChecked(s.showStatusPill ~= false)
     t3.cbSound:SetChecked(s.playSound ~= false)
     t3.cbFlash:SetChecked(s.flashAlertBorder ~= false)
     t3.cbAutoWatch:SetChecked(s.autoWatchOnKill == true)
     t3.cbPartySync:SetChecked(s.partyAlertSync ~= false)
     t3.cbSepMini:SetChecked(s.separateMinimapIcon == true)
+
+    if t3.diagFS then
+        if showNameplateWarn then
+            t3.diagFS:SetText(npWarnText)
+        elseif scanOn then
+            t3.diagFS:SetText("|cff4cff88Radar Status: Enemy Nameplates (V) ON"
+                .. (s.enableSoftEnemyCone and " + 45-yd Forward Cone ON" or "")
+                .. " • 0.45s Multi-Token Sweep|r")
+        else
+            t3.diagFS:SetText("|cff9bb3ccRadar Status: Auto-Scanner OFF (0.00 ms dormant)|r")
+        end
+    end
 
     local soundLabel = "Raid Warning"
     for _, p in ipairs(self.SOUND_PRESETS) do
@@ -2298,9 +2348,9 @@ local GUIDE_STEPS = {
         body = "• Add any character manually in the Tracked Hit List tab, click [+ Add Target] while targeting a player, click [+] on any Kill Ledger row, or run /nemesis add <Name>.\n\n• Toggle the 6-Layer Auto-Scanner ON or OFF in 1 click from the movable on-screen Status Pill, header button, or /nemesis on|off.\n\n• When turned OFF, the scanner unregisters world chat/soft-enemy hooks (0.00 ms idle).",
     },
     {
-        sub = "Step 3 of 4 -- Live 3D Character Model Alert & Pulled Stats",
-        heading = "3D PlayerModel Viewport, Live Stats & 1-Click /targetexact",
-        body = "• When Scanner is ON, ForeverNemesis watches Nameplates, Mouseover, Target, Party/Raid Targets, Soft-Enemy & Nearby Emotes (catching stealthed Rogues emoting nearby!).\n\n• Pops a crimson/gold NPCScan-style card with a rotatable 3D Character Model, Level/Skull, Race, Class, Guild, PvP Rank, HP & Rivalry score.\n\n• Click [Target <Name>] out of combat to /targetexact instantly, or [Pin Spot] to drop a map waypoint!",
+        sub = "Step 3 of 4 -- Hands-Free 3D Character Radar & Pulled Stats",
+        heading = "Nameplates (V), Teammate/BG Radar, 3D Model & /targetexact",
+        body = "• Hands-Free Scanning: Keep Enemy Nameplates ON ('V') or enable the opt-in 45-yd Forward Cone Radar in Settings! ForeverNemesis sweeps Nameplates, Teammate/Enemy *target tokens, BG Objectives/Scoreboards, Mouseover & Emotes.\n\n• Pops a crimson/gold NPCScan-style card with a rotatable 3D Character Model, Level/Skull, Race, Class, Guild, PvP Rank, HP & Rivalry score.\n\n• Click [Target <Name>] out of combat to /targetexact instantly, or [Pin Spot] to drop a map waypoint!",
     },
     {
         sub = "Step 4 of 4 -- Both Slash Families (/nemesis & /vengeance)",
@@ -2774,6 +2824,15 @@ function FN:HandleSlashCommand(rawMsg)
         s.showStatusPill = not (s.showStatusPill ~= false)
         self:RefreshPillFrame()
         self:Print("Scanner Status Pill: " .. (s.showStatusPill and "|cff4cff88SHOWN|r" or "|cff9bb3ccHIDDEN|r"))
+    elseif cmd == "cone" or cmd == "softenemy" then
+        local cur = (self:GetSettings().enableSoftEnemyCone == true)
+        if rest == "on" or rest == "enable" or rest == "1" then
+            self:SetSoftEnemyConeEnabled(true, false)
+        elseif rest == "off" or rest == "disable" or rest == "0" then
+            self:SetSoftEnemyConeEnabled(false, false)
+        else
+            self:SetSoftEnemyConeEnabled(not cur, false)
+        end
     elseif cmd == "test" or cmd == "preview" then
         self:TriggerTestPreview(rest ~= "" and rest or nil)
     elseif cmd == "status" or cmd == "diag" then
