@@ -36,19 +36,182 @@ then
 end
 
 local FN = {}
-FN.VERSION = "1.0.1"
+FN.VERSION = "1.0.1.01"
 FN.ADDON_NAME = addonName or "ForeverNemesis"
 FN.IS_WOWENGINE_HOST = isWOWEngineHost
 FN.PREFIX = "FNEM"
 
 FN.SOUND_PRESETS = {
-    { id = 8959,  label = "Raid Warning (NPCScan Loud)" },
-    { id = 8174,  label = "PvP Flag Taken Horn" },
-    { id = 8960,  label = "Ready Check Chime" },
-    { id = 11466, label = "Level Up Fanfare" },
+    { id = 8959,  label = "Raid Warning" },
+    { id = 8174,  label = "PvP Flag" },
+    { id = 8960,  label = "Ready Check" },
+    { id = 11466, label = "Drum" },
 }
 
 FN.COOLDOWN_PRESETS = { 20, 45, 90, 180 }
+
+FN.CLASS_LOCALIZED_NAMES = {
+    WARRIOR     = "Warrior",
+    PALADIN     = "Paladin",
+    HUNTER      = "Hunter",
+    ROGUE       = "Rogue",
+    PRIEST      = "Priest",
+    DEATHKNIGHT = "Death Knight",
+    SHAMAN      = "Shaman",
+    MAGE        = "Mage",
+    WARLOCK     = "Warlock",
+    MONK        = "Monk",
+    DRUID       = "Druid",
+    DEMONHUNTER = "Demon Hunter",
+}
+
+-- ERR-110: Deterministic WoW: Forever 1.60.1 class-exclusive spell fallback
+-- Used ONLY when UnitClass / GetPlayerInfoByGUID is unavailable (e.g. post-BG saved records).
+FN.INFERRABLE_SPELL_CLASS = {
+    -- Hunter
+    ["auto shot"]              = "HUNTER",
+    ["serpent sting"]          = "HUNTER",
+    ["arcane shot"]            = "HUNTER",
+    ["aimed shot"]             = "HUNTER",
+    ["multi-shot"]             = "HUNTER",
+    ["concussive shot"]        = "HUNTER",
+    ["viper sting"]            = "HUNTER",
+    ["scorpid sting"]          = "HUNTER",
+    ["wyvern sting"]           = "HUNTER",
+    ["tranquilizing shot"]     = "HUNTER",
+    ["scatter shot"]           = "HUNTER",
+    ["raptor strike"]          = "HUNTER",
+    ["mongoose bite"]          = "HUNTER",
+    ["wing clip"]              = "HUNTER",
+    ["counterattack"]          = "HUNTER",
+    ["hunter's mark"]          = "HUNTER",
+    ["volley"]                 = "HUNTER",
+    ["explosive trap"]         = "HUNTER",
+    ["explosive trap effect"]  = "HUNTER",
+    ["immolation trap"]        = "HUNTER",
+    ["immolation trap effect"] = "HUNTER",
+    -- Warlock
+    ["shadow bolt"]            = "WARLOCK",
+    ["corruption"]             = "WARLOCK",
+    ["immolate"]               = "WARLOCK",
+    ["curse of agony"]         = "WARLOCK",
+    ["curse of doom"]          = "WARLOCK",
+    ["siphon life"]            = "WARLOCK",
+    ["drain life"]             = "WARLOCK",
+    ["drain soul"]             = "WARLOCK",
+    ["searing pain"]           = "WARLOCK",
+    ["soul fire"]              = "WARLOCK",
+    ["shadowburn"]             = "WARLOCK",
+    ["conflagrate"]            = "WARLOCK",
+    ["death coil"]             = "WARLOCK",
+    ["hellfire"]               = "WARLOCK",
+    ["hellfire effect"]        = "WARLOCK",
+    ["rain of fire"]           = "WARLOCK",
+    -- Mage
+    ["frostbolt"]              = "MAGE",
+    ["fireball"]               = "MAGE",
+    ["pyroblast"]              = "MAGE",
+    ["arcane missiles"]        = "MAGE",
+    ["arcane explosion"]       = "MAGE",
+    ["fire blast"]             = "MAGE",
+    ["cone of cold"]           = "MAGE",
+    ["frost nova"]             = "MAGE",
+    ["scorch"]                 = "MAGE",
+    ["blast wave"]             = "MAGE",
+    ["blizzard"]               = "MAGE",
+    ["flamestrike"]            = "MAGE",
+    -- Rogue
+    ["sinister strike"]        = "ROGUE",
+    ["backstab"]               = "ROGUE",
+    ["eviscerate"]             = "ROGUE",
+    ["ambush"]                 = "ROGUE",
+    ["cheap shot"]             = "ROGUE",
+    ["kidney shot"]            = "ROGUE",
+    ["garrote"]                = "ROGUE",
+    ["rupture"]                = "ROGUE",
+    ["hemorrhage"]             = "ROGUE",
+    ["ghostly strike"]         = "ROGUE",
+    ["gouge"]                  = "ROGUE",
+    ["deadly poison"]          = "ROGUE",
+    ["instant poison"]         = "ROGUE",
+    ["wound poison"]           = "ROGUE",
+    -- Warrior
+    ["mortal strike"]          = "WARRIOR",
+    ["bloodthirst"]            = "WARRIOR",
+    ["heroic strike"]          = "WARRIOR",
+    ["execute"]                = "WARRIOR",
+    ["overpower"]              = "WARRIOR",
+    ["whirlwind"]              = "WARRIOR",
+    ["hamstring"]              = "WARRIOR",
+    ["rend"]                   = "WARRIOR",
+    ["revenge"]                = "WARRIOR",
+    ["shield slam"]            = "WARRIOR",
+    ["cleave"]                 = "WARRIOR",
+    ["slam"]                   = "WARRIOR",
+    ["intercept"]              = "WARRIOR",
+    ["charge"]                 = "WARRIOR",
+    ["thunder clap"]           = "WARRIOR",
+    -- Priest
+    ["mind blast"]             = "PRIEST",
+    ["shadow word: pain"]      = "PRIEST",
+    ["mind flay"]              = "PRIEST",
+    ["smite"]                  = "PRIEST",
+    ["holy fire"]              = "PRIEST",
+    ["holy nova"]              = "PRIEST",
+    ["mana burn"]              = "PRIEST",
+    ["devouring plague"]       = "PRIEST",
+    ["starshards"]             = "PRIEST",
+    ["touch of weakness"]      = "PRIEST",
+    -- Shaman
+    ["earth shock"]            = "SHAMAN",
+    ["flame shock"]            = "SHAMAN",
+    ["frost shock"]            = "SHAMAN",
+    ["chain lightning"]        = "SHAMAN",
+    ["lightning bolt"]         = "SHAMAN",
+    ["stormstrike"]            = "SHAMAN",
+    ["searing totem"]          = "SHAMAN",
+    ["magma totem"]            = "SHAMAN",
+    ["fire nova totem"]        = "SHAMAN",
+    ["windfury attack"]        = "SHAMAN",
+    -- Paladin
+    ["hammer of wrath"]        = "PALADIN",
+    ["consecration"]           = "PALADIN",
+    ["judgement"]              = "PALADIN",
+    ["judgement of command"]   = "PALADIN",
+    ["judgement of righteousness"] = "PALADIN",
+    ["judgement of blood"]     = "PALADIN",
+    ["holy shock"]             = "PALADIN",
+    ["exorcism"]               = "PALADIN",
+    ["hammer of justice"]      = "PALADIN",
+    ["holy shield"]            = "PALADIN",
+    ["seal of command"]        = "PALADIN",
+    ["seal of righteousness"]  = "PALADIN",
+    -- Druid
+    ["wrath"]                  = "DRUID",
+    ["starfire"]               = "DRUID",
+    ["moonfire"]               = "DRUID",
+    ["insect swarm"]           = "DRUID",
+    ["entangling roots"]       = "DRUID",
+    ["feral charge"]           = "DRUID",
+    ["shred"]                  = "DRUID",
+    ["rake"]                   = "DRUID",
+    ["rip"]                    = "DRUID",
+    ["ferocious bite"]         = "DRUID",
+    ["ravage"]                 = "DRUID",
+    ["pounce"]                 = "DRUID",
+    ["maul"]                   = "DRUID",
+    ["swipe"]                  = "DRUID",
+    ["claw"]                   = "DRUID",
+}
+
+FN.FOREVER_PVP_TITLES = {
+    "Grand Marshal", "Field Marshal", "Lieutenant Commander", "Knight-Champion",
+    "Knight-Captain", "Knight-Lieutenant", "Sergeant Major", "Master Sergeant",
+    "Marshal", "Commander", "Knight", "Sergeant", "Corporal", "Private",
+    "High Warlord", "Lieutenant General", "First Sergeant", "Senior Sergeant",
+    "Blood Guard", "Stone Guard", "Warlord", "General", "Champion", "Centurion",
+    "Legionnaire", "Grunt", "Scout",
+}
 
 FN.CLASS_COLORS = {
     WARRIOR     = "c79c6e",
@@ -174,54 +337,256 @@ local function TrimStr(s)
     return str_gsub(str_gsub(s, "^%s+", ""), "%s+$", "")
 end
 
-local function CapitalizeName(shortName)
-    if type(shortName) ~= "string" or shortName == "" then return "" end
-    -- Preserve existing mixed-case if user/API provided uppercase beyond char 1; otherwise TitleCase
-    local first = str_upper(str_sub(shortName, 1, 1))
-    local rest = str_sub(shortName, 2)
-    if rest == str_upper(rest) then
+local function CapitalizeWord(word)
+    if type(word) ~= "string" or word == "" then return "" end
+    local first = str_upper(str_sub(word, 1, 1))
+    local rest = str_sub(word, 2)
+    if rest == str_upper(rest) or rest == str_lower(rest) then
         rest = str_lower(rest)
     end
     return first .. rest
 end
 
-function FN:NormalizeName(rawName, rawRealm)
-    local nm = SafeStrVal(rawName)
-    local rl = SafeStrVal(rawRealm)
-    nm = TrimStr(nm)
-    rl = TrimStr(rl)
-    if nm == "" then return "", "", "", "" end
+local function CapitalizeName(fullName)
+    if type(fullName) ~= "string" or fullName == "" then return "" end
+    local collapsed = TrimStr(str_gsub(fullName, "%s+", " "))
+    if collapsed == "" then return "" end
+    local parts = {}
+    for tok in string.gmatch(collapsed, "%S+") do
+        parts[#parts + 1] = CapitalizeWord(tok)
+    end
+    return tbl_concat(parts, " ")
+end
 
-    -- Strip color codes or brackets if pasted from chat
+local function NormRealmToken(s)
+    if type(s) ~= "string" or s == "" then return "" end
+    return str_lower(str_gsub(s, "[%s%-']", ""))
+end
+
+function FN:IsKnownServerRealm(candidate)
+    local norm = NormRealmToken(SafeStrVal(candidate))
+    if norm == "" or #norm < 2 or tonumber(norm) ~= nil then
+        return false
+    end
+    if norm == "forever" or norm == "wowforever" then
+        return true
+    end
+    if type(GetRealmName) == "function" then
+        local liveR = NormRealmToken(SafeStr(GetRealmName))
+        if liveR ~= "" and #liveR >= 2 and tonumber(liveR) == nil and norm == liveR then
+            return true
+        end
+    end
+    if type(GetNormalizedRealmName) == "function" then
+        local normR = NormRealmToken(SafeStr(GetNormalizedRealmName))
+        if normR ~= "" and #normR >= 2 and tonumber(normR) == nil and norm == normR then
+            return true
+        end
+    end
+    return false
+end
+
+-- ERR-110: Preserve spaces in WoW: Forever 1.60.1 two-part character names
+-- ("Sarrid Backwood", "Illusorybias Lockherbmine"). Never turn surnames into fake "-Realm"
+-- suffixes, and heal C++ UnitFullName / DeathRecap "First-Surname" splits when the suffix
+-- is not the player's server realm.
+function FN:StripRealmPreserveSpaces(rawName, rawRealm)
+    local nm = TrimStr(SafeStrVal(rawName))
+    local rl = TrimStr(SafeStrVal(rawRealm))
+    if nm == "" then return "", "" end
+
     nm = str_gsub(nm, "|c%x%x%x%x%x%x%x%x", "")
     nm = str_gsub(nm, "|r", "")
     nm = str_gsub(nm, "^%[", "")
     nm = str_gsub(nm, "%]$", "")
-    nm = TrimStr(nm)
+    nm = TrimStr(str_gsub(nm, "%s+", " "))
+    if nm == "" then return "", "" end
 
     local dashPos = str_find(nm, "-", 1, true)
     if dashPos and dashPos > 1 then
-        local splitRealm = TrimStr(str_sub(nm, dashPos + 1))
-        nm = TrimStr(str_sub(nm, 1, dashPos - 1))
-        if rl == "" and splitRealm ~= "" then
-            rl = splitRealm
+        local leftPart = TrimStr(str_sub(nm, 1, dashPos - 1))
+        local rightPart = TrimStr(str_sub(nm, dashPos + 1))
+        if leftPart ~= "" then
+            if rightPart ~= "" and self:IsKnownServerRealm(rightPart) then
+                nm = leftPart
+            elseif rightPart ~= "" then
+                -- Forever 1.60.1 single megarealm: non-realm suffix is the character's surname!
+                nm = leftPart .. " " .. rightPart
+            else
+                nm = leftPart
+            end
         end
     end
-    -- Strip trailing whitespace/words if any invalid characters slipped in
-    nm = str_match(nm, "^([^%s]+)") or nm
+
+    if rl ~= "" then
+        if self:IsKnownServerRealm(rl) then
+            rl = ""
+        else
+            -- UnitFullName / GetPlayerInfoByGUID returned Forever surname as 2nd value
+            local lowNm = str_lower(nm)
+            local lowRl = str_lower(rl)
+            if lowNm ~= lowRl and str_sub(lowNm, -(#lowRl + 1)) ~= (" " .. lowRl) then
+                nm = nm .. " " .. rl
+            end
+            rl = ""
+        end
+    end
+
+    nm = TrimStr(str_gsub(nm, "%s+", " "))
+    return nm, rl
+end
+
+function FN:NormalizeName(rawName, rawRealm)
+    local nm, rl = self:StripRealmPreserveSpaces(rawName, rawRealm)
     if nm == "" then return "", "", "", "" end
 
-    local shortKey = str_lower(nm)
-    local cleanShort = CapitalizeName(nm)
-    local fullDisplay = (rl ~= "") and (cleanShort .. "-" .. rl) or cleanShort
-    return shortKey, cleanShort, rl, fullDisplay
+    local cleanName = CapitalizeName(nm)
+    local shortKey = str_lower(cleanName)
+    local fullDisplay = (rl ~= "") and (cleanName .. "-" .. rl) or cleanName
+    return shortKey, cleanName, rl, fullDisplay
+end
+
+function FN:GetFirstNameKey(shortKey)
+    if type(shortKey) ~= "string" or shortKey == "" then return "" end
+    return str_match(shortKey, "^(%S+)") or shortKey
+end
+
+function FN:IsEligibleKillLedgerRecord(rec)
+    if type(rec) ~= "table" then return false end
+    return (tonumber(rec.deathsTo) or 0) > 0 or (tonumber(rec.revengeKills) or 0) > 0
+end
+
+function FN:InferClassFromSpell(spellName)
+    local s = TrimStr(str_lower(SafeStrVal(spellName)))
+    if s == "" then return nil, nil end
+    s = TrimStr(str_gsub(s, "%s*%(%s*rank%s+%d+%s*%)$", ""))
+    local cf = self.INFERRABLE_SPELL_CLASS[s]
+    if cf then
+        return cf, self.CLASS_LOCALIZED_NAMES[cf] or CapitalizeWord(cf)
+    end
+    return nil, nil
+end
+
+function FN:EnrichFromPlayerGUID(guid, dst)
+    local g = SafeStrVal(guid)
+    if g == "" or str_sub(g, 1, 7) ~= "Player-" or type(dst) ~= "table" then return false end
+    dst.guid = (dst.guid and dst.guid ~= "") and dst.guid or g
+    if type(GetPlayerInfoByGUID) ~= "function" then return false end
+    local okP, cLoc, cFile, rLoc, rFile, sexNum, gName, gRealm = pcall(GetPlayerInfoByGUID, g)
+    if not okP then return false end
+    local scFile = SafeStrVal(cFile)
+    local scLoc = SafeStrVal(cLoc)
+    local srLoc = SafeStrVal(rLoc)
+    local srFile = SafeStrVal(rFile)
+    local sx = SafeNum(sexNum)
+    if scFile ~= "" then
+        dst.classFile = str_upper(scFile)
+        dst.classLoc = (scLoc ~= "" and scLoc) or self.CLASS_LOCALIZED_NAMES[dst.classFile] or dst.classLoc
+    elseif scLoc ~= "" and (not dst.classLoc or dst.classLoc == "") then
+        dst.classLoc = scLoc
+    end
+    if srLoc ~= "" then dst.raceLoc = srLoc end
+    if srFile ~= "" then dst.raceFile = srFile end
+    if sx == 2 or sx == 3 then dst.sex = sx end
+    local sgName = SafeStrVal(gName)
+    local sgRealm = SafeStrVal(gRealm)
+    if sgName ~= "" then
+        local _, cleanGName, cleanGRealm, fullGDisp = self:NormalizeName(sgName, sgRealm)
+        if cleanGName ~= "" then
+            -- Upgrade single-word name to full two-part Forever name if GUID resolved surname
+            if (not dst.name or dst.name == "")
+                or (not str_find(dst.name, " ", 1, true) and str_find(cleanGName, " ", 1, true)
+                    and self:GetFirstNameKey(str_lower(dst.name)) == self:GetFirstNameKey(str_lower(cleanGName)))
+            then
+                dst.name = cleanGName
+                dst.realm = cleanGRealm
+                dst.fullName = fullGDisp
+            end
+        end
+    end
+    return (dst.classFile ~= nil and dst.classFile ~= "")
+end
+
+function FN:BackfillRecordClassAndRank(rec)
+    if type(rec) ~= "table" then return rec end
+    if (not rec.classFile or rec.classFile == "") and rec.guid and rec.guid ~= "" then
+        self:EnrichFromPlayerGUID(rec.guid, rec)
+    end
+    if not rec.classFile or rec.classFile == "" then
+        local cf, cl = self:InferClassFromSpell(rec.lastKillingSpell)
+        if not cf and type(rec.knownSpellsUsed) == "table" then
+            for i = 1, #rec.knownSpellsUsed do
+                cf, cl = self:InferClassFromSpell(rec.knownSpellsUsed[i])
+                if cf then break end
+            end
+        end
+        if not cf and type(rec.killHistory) == "table" then
+            for i = 1, #rec.killHistory do
+                local h = rec.killHistory[i]
+                if type(h) == "table" then
+                    cf, cl = self:InferClassFromSpell(h.spell)
+                    if cf then break end
+                end
+            end
+        end
+        if cf then
+            rec.classFile = cf
+            rec.classLoc = cl
+        end
+    elseif not rec.classLoc or rec.classLoc == "" then
+        local up = str_upper(tostring(rec.classFile))
+        rec.classLoc = self.CLASS_LOCALIZED_NAMES[up] or CapitalizeWord(up)
+    end
+
+    if (not rec.pvpRankName or rec.pvpRankName == "") then
+        local altRank = SafeStrVal(rec.pvpTitle)
+        if altRank == "" then altRank = SafeStrVal(rec.rankName) end
+        if altRank ~= "" then
+            rec.pvpRankName = altRank
+        end
+    end
+    return rec
+end
+
+function FN:GetDisplayRank(rec)
+    if type(rec) ~= "table" then return "Unranked" end
+    for _, field in ipairs({ "pvpRankName", "pvpTitle", "rankName", "guildRankName" }) do
+        local v = TrimStr(SafeStrVal(rec[field]))
+        if v ~= "" then return v end
+    end
+    return "Unranked"
 end
 
 function FN:GetPlayerShortKey()
-    local pName = SafeStr(UnitName, "player")
-    if pName == "" then return "" end
-    local k = self:NormalizeName(pName)
+    local uName, uRealm = SafePairStr(UnitName, "player")
+    local fName, fRealm = "", ""
+    if type(UnitFullName) == "function" then
+        fName, fRealm = SafePairStr(UnitFullName, "player")
+    end
+    if str_find(uName, " ", 1, true) then
+        local k = self:NormalizeName(uName, uRealm)
+        return k
+    end
+    if fName ~= "" then
+        local k = self:NormalizeName(fName, (fRealm ~= "" and fRealm) or uRealm)
+        if k ~= "" then return k end
+    end
+    if uName == "" then return "" end
+    local k = self:NormalizeName(uName, uRealm)
     return k
+end
+
+function FN:IsSelfKey(shortKey)
+    if type(shortKey) ~= "string" or shortKey == "" then return false end
+    local myKey = self:GetPlayerShortKey()
+    if myKey == "" then return false end
+    if shortKey == myKey then return true end
+    local rawOnly = SafeStr(UnitName, "player")
+    if rawOnly ~= "" then
+        local rk = self:NormalizeName(rawOnly)
+        if rk ~= "" and shortKey == rk then return true end
+    end
+    return false
 end
 
 function FN:GetClassHex(classFile)
@@ -273,6 +638,39 @@ end
 -- SavedVariables Management (Unified Standalone ForeverNemesisDB <-> WOWEngineDB)
 -- ============================================================================
 
+local function MergeSingleRecord(dst, src)
+    if type(dst) ~= "table" or type(src) ~= "table" or dst == src then return dst end
+    if (tonumber(src.deathsTo) or 0) > (tonumber(dst.deathsTo) or 0) then
+        dst.deathsTo = tonumber(src.deathsTo)
+        dst.deathsToPlayer = dst.deathsTo
+    end
+    if (tonumber(src.revengeKills) or 0) > (tonumber(dst.revengeKills) or 0) then
+        dst.revengeKills = tonumber(src.revengeKills)
+    end
+    if (tonumber(src.sightings) or 0) > (tonumber(dst.sightings) or 0) then
+        dst.sightings = tonumber(src.sightings)
+    end
+    if type(src.knownSpellsUsed) == "table" then
+        dst.knownSpellsUsed = type(dst.knownSpellsUsed) == "table" and dst.knownSpellsUsed or {}
+        for i = #src.knownSpellsUsed, 1, -1 do
+            local sp = src.knownSpellsUsed[i]
+            if type(sp) == "string" and sp ~= "" then
+                local dup = false
+                for j = 1, #dst.knownSpellsUsed do
+                    if str_lower(dst.knownSpellsUsed[j]) == str_lower(sp) then dup = true; break end
+                end
+                if not dup then tbl_insert(dst.knownSpellsUsed, sp) end
+            end
+        end
+    end
+    for fk, fv in pairs(src) do
+        if dst[fk] == nil or dst[fk] == "" then
+            dst[fk] = fv
+        end
+    end
+    return dst
+end
+
 local function MergeRecordsTable(dst, src)
     if type(dst) ~= "table" or type(src) ~= "table" then return end
     for k, v in pairs(src) do
@@ -280,25 +678,210 @@ local function MergeRecordsTable(dst, src)
             if type(dst[k]) ~= "table" then
                 dst[k] = v
             else
-                local d = dst[k]
-                if (tonumber(v.deathsTo) or 0) > (tonumber(d.deathsTo) or 0) then
-                    d.deathsTo = tonumber(v.deathsTo)
-                    d.deathsToPlayer = d.deathsTo
+                MergeSingleRecord(dst[k], v)
+            end
+        end
+    end
+end
+
+-- ERR-110: One-pass SavedVariables migration & sanitizer:
+--   1. Reconciles legacy "First-Surname" / fake realm="Surname" into "First Surname" ("sarrid backwood")
+--   2. Prunes 0x / 0x untracked bystander records (e.g. BG assists/scans) while preserving tracked/noted records
+--   3. Backfills missing classFile / classLoc from Player GUID or Forever 1.60.1 signature spells (e.g. Serpent Sting -> Hunter)
+function FN:MigrateDB(rootOpt)
+    local root = type(rootOpt) == "table" and rootOpt or _G.ForeverNemesisDB
+    if type(root) ~= "table" then return end
+    EnsureTable(root, "killers")
+    EnsureTable(root, "watchlist")
+
+    -- Support migrating any legacy `db.players` table if present
+    if type(root.players) == "table" then
+        for pk, pv in pairs(root.players) do
+            if type(pv) == "table" then
+                local d = tonumber(pv.deathsTo) or 0
+                local r = tonumber(pv.revengeKills) or 0
+                local tr = (pv.tracked == true or pv.watchEnabled == true)
+                local nt = TrimStr(SafeStrVal(pv.note))
+                if tr then
+                    if not root.watchlist[pk] then
+                        root.watchlist[pk] = {
+                            key = pk,
+                            name = pv.name or pk,
+                            realm = pv.realm or "",
+                            fullName = pv.fullName,
+                            enabled = (pv.enabled ~= false),
+                            sightings = tonumber(pv.sightings) or 0,
+                            deathsTo = d,
+                            revengeKills = r,
+                            note = nt,
+                        }
+                        MergeSingleRecord(root.watchlist[pk], pv)
+                    end
                 end
-                if (tonumber(v.revengeKills) or 0) > (tonumber(d.revengeKills) or 0) then
-                    d.revengeKills = tonumber(v.revengeKills)
+                if d > 0 or r > 0 then
+                    if not root.killers[pk] then
+                        root.killers[pk] = pv
+                    else
+                        MergeSingleRecord(root.killers[pk], pv)
+                    end
                 end
-                if (tonumber(v.sightings) or 0) > (tonumber(d.sightings) or 0) then
-                    d.sightings = tonumber(v.sightings)
+            end
+            root.players[pk] = nil
+        end
+    end
+
+    local function NormalizeTableKeys(tbl)
+        local moves = {}
+        for k, rec in pairs(tbl) do
+            if type(k) == "string" and type(rec) == "table" then
+                local rawSource = SafeStrVal(rec.name)
+                if rawSource == "" then rawSource = k end
+                local rawRealm = SafeStrVal(rec.realm)
+                -- If fullName had "First-Surname" where Suffix isn't a server realm, recover full two-part name
+                local rawFull = SafeStrVal(rec.fullName)
+                if rawFull ~= "" and str_find(rawFull, "-", 1, true) and rawRealm == "" then
+                    rawSource = rawFull
+                elseif str_find(k, "-", 1, true) and not str_find(rawSource, " ", 1, true) and rawRealm == "" then
+                    rawSource = k
                 end
-                for fk, fv in pairs(v) do
-                    if d[fk] == nil or d[fk] == "" then
-                        d[fk] = fv
+                local sk, cleanName, cleanRealm, fullDisp = self:NormalizeName(rawSource, rawRealm)
+                if sk ~= "" then
+                    rec.key = sk
+                    rec.name = cleanName
+                    rec.realm = cleanRealm
+                    rec.fullName = fullDisp
+                    if sk ~= k then
+                        moves[#moves + 1] = { oldKey = k, newKey = sk, rec = rec }
                     end
                 end
             end
         end
+        for i = 1, #moves do
+            local mv = moves[i]
+            if tbl[mv.oldKey] == mv.rec then
+                tbl[mv.oldKey] = nil
+            end
+            if type(tbl[mv.newKey]) == "table" then
+                MergeSingleRecord(tbl[mv.newKey], mv.rec)
+                tbl[mv.newKey].key = mv.newKey
+                tbl[mv.newKey].name = mv.rec.name
+                tbl[mv.newKey].realm = mv.rec.realm
+                tbl[mv.newKey].fullName = mv.rec.fullName
+            else
+                tbl[mv.newKey] = mv.rec
+            end
+        end
     end
+
+    NormalizeTableKeys(root.watchlist)
+    NormalizeTableKeys(root.killers)
+
+    -- Merge any 1-word key ("sarrid") into its full 2-word key ("sarrid backwood") if both exist
+    local function MergeFirstWordDuplicates(tbl, otherTbl)
+        local fullByFirst = {}
+        local counts = {}
+        local function scanForTwoWord(t)
+            for k, rec in pairs(t) do
+                if type(k) == "string" and type(rec) == "table" and str_find(k, " ", 1, true) then
+                    local fk = self:GetFirstNameKey(k)
+                    if fk ~= "" and fk ~= k then
+                        if fullByFirst[fk] and fullByFirst[fk] ~= k then
+                            counts[fk] = 2
+                        else
+                            fullByFirst[fk] = k
+                            counts[fk] = 1
+                        end
+                    end
+                end
+            end
+        end
+        scanForTwoWord(tbl)
+        if type(otherTbl) == "table" then scanForTwoWord(otherTbl) end
+
+        local toUpgrade = {}
+        for k, rec in pairs(tbl) do
+            if type(k) == "string" and type(rec) == "table" and not str_find(k, " ", 1, true) then
+                if counts[k] == 1 and fullByFirst[k] then
+                    toUpgrade[#toUpgrade + 1] = { oldKey = k, newKey = fullByFirst[k], rec = rec }
+                end
+            end
+        end
+        for i = 1, #toUpgrade do
+            local u = toUpgrade[i]
+            tbl[u.oldKey] = nil
+            local _, cleanFull, cleanRl, fullDisp = self:NormalizeName(u.newKey)
+            if type(tbl[u.newKey]) == "table" then
+                MergeSingleRecord(tbl[u.newKey], u.rec)
+            else
+                tbl[u.newKey] = u.rec
+            end
+            tbl[u.newKey].key = u.newKey
+            tbl[u.newKey].name = cleanFull
+            tbl[u.newKey].realm = cleanRl
+            tbl[u.newKey].fullName = fullDisp
+        end
+    end
+
+    MergeFirstWordDuplicates(root.watchlist, root.killers)
+    MergeFirstWordDuplicates(root.killers, root.watchlist)
+
+    -- Prune 0x / 0x untracked bystanders from Kill Ledger while preserving any tracked/noted entry
+    local pruneKeys = {}
+    for k, rec in pairs(root.killers) do
+        if type(rec) ~= "table" then
+            pruneKeys[#pruneKeys + 1] = k
+        else
+            local d = tonumber(rec.deathsTo) or 0
+            local r = tonumber(rec.revengeKills) or 0
+            if d <= 0 and r <= 0 then
+                local nt = TrimStr(SafeStrVal(rec.note))
+                local isTracked = (root.watchlist[k] ~= nil) or (rec.tracked == true)
+                if rec.tracked == true and not root.watchlist[k] then
+                    root.watchlist[k] = {
+                        key = k,
+                        name = rec.name or CapitalizeName(k),
+                        realm = rec.realm or "",
+                        fullName = rec.fullName or rec.name or CapitalizeName(k),
+                        enabled = true,
+                        sightings = tonumber(rec.sightings) or 0,
+                        deathsTo = 0,
+                        revengeKills = 0,
+                        note = nt,
+                    }
+                    MergeSingleRecord(root.watchlist[k], rec)
+                elseif nt ~= "" and root.watchlist[k] and TrimStr(SafeStrVal(root.watchlist[k].note)) == "" then
+                    root.watchlist[k].note = nt
+                end
+                -- Remove 0x / 0x record from killers so Kill Ledger strictly contains >= 1x kill/revenge records!
+                if not isTracked and nt == "" then
+                    pruneKeys[#pruneKeys + 1] = k
+                elseif root.watchlist[k] ~= nil then
+                    pruneKeys[#pruneKeys + 1] = k
+                end
+            end
+        end
+    end
+    for i = 1, #pruneKeys do
+        root.killers[pruneKeys[i]] = nil
+    end
+
+    -- Backfill missing classFile / classLoc & PvP Rank across killers and watchlist
+    for k, rec in pairs(root.killers) do
+        self:BackfillRecordClassAndRank(rec)
+        if type(root.watchlist[k]) == "table" then
+            MergeSingleRecord(root.watchlist[k], rec)
+            self:BackfillRecordClassAndRank(root.watchlist[k])
+        end
+    end
+    for k, rec in pairs(root.watchlist) do
+        if type(root.killers[k]) == "table" then
+            MergeSingleRecord(rec, root.killers[k])
+        end
+        self:BackfillRecordClassAndRank(rec)
+    end
+
+    root.schemaVersion = 2
+    root._err110Migrated = true
 end
 
 function FN:GetDB()
@@ -372,6 +955,9 @@ function FN:GetDB()
 
     root.separateMinimapIcon = (s.separateMinimapIcon == true)
     root.minimapAngle = s.minimapAngle
+    if not root._err110Migrated or (tonumber(root.schemaVersion) or 1) < 2 then
+        self:MigrateDB(root)
+    end
     return root
 end
 
@@ -386,25 +972,130 @@ end
 function FN:RebuildWatchIndex()
     local db = self:GetDB()
     local idx = {}
+    local prefixIdx = {}
+    local prefixCounts = {}
     local cnt = 0
     for k, rec in pairs(db.watchlist) do
         if type(rec) == "table" then
-            local sk, cleanName, rl = self:NormalizeName(rec.name or k, rec.realm)
+            local sk, cleanName, rl, fullDisp = self:NormalizeName(rec.name or k, rec.realm)
             if sk ~= "" then
                 rec.key = sk
-                if not rec.name or rec.name == "" then rec.name = cleanName end
-                if (not rec.realm or rec.realm == "") and rl ~= "" then rec.realm = rl end
+                rec.name = cleanName
+                rec.realm = rl
+                rec.fullName = fullDisp
                 if rec.enabled ~= false then
                     rec.enabled = true
                     idx[sk] = rec
                     cnt = cnt + 1
+                    local fk = self:GetFirstNameKey(sk)
+                    if fk ~= "" then
+                        prefixCounts[fk] = (prefixCounts[fk] or 0) + 1
+                        prefixIdx[fk] = sk
+                    end
                 end
             end
         end
     end
+    local cleanPrefix = {}
+    for fk, sk in pairs(prefixIdx) do
+        if prefixCounts[fk] == 1 then
+            cleanPrefix[fk] = sk
+        end
+    end
     self.activeWatchIndex = idx
+    self.activeWatchPrefixIndex = cleanPrefix
     self.activeWatchCount = cnt
     return cnt
+end
+
+function FN:UpgradeShortKeyToFullName(oldShortKey, newFullKey, newCleanName)
+    if type(oldShortKey) ~= "string" or type(newFullKey) ~= "string" then return end
+    if oldShortKey == "" or newFullKey == "" or oldShortKey == newFullKey then return end
+    if str_find(oldShortKey, " ", 1, true) or not str_find(newFullKey, " ", 1, true) then return end
+    if self:GetFirstNameKey(newFullKey) ~= oldShortKey then return end
+
+    local db = self:GetDB()
+    local changedWatch = false
+    for _, tbl in ipairs({ db.watchlist, db.killers }) do
+        local oldRec = tbl[oldShortKey]
+        if type(oldRec) == "table" then
+            tbl[oldShortKey] = nil
+            if tbl == db.watchlist then changedWatch = true end
+            if type(tbl[newFullKey]) == "table" then
+                MergeSingleRecord(tbl[newFullKey], oldRec)
+            else
+                tbl[newFullKey] = oldRec
+            end
+            tbl[newFullKey].key = newFullKey
+            tbl[newFullKey].name = newCleanName
+            tbl[newFullKey].realm = ""
+            tbl[newFullKey].fullName = newCleanName
+        end
+    end
+    if self.intelCache[oldShortKey] and not self.intelCache[newFullKey] then
+        self.intelCache[newFullKey] = self.intelCache[oldShortKey]
+        self.intelCache[newFullKey].key = newFullKey
+        self.intelCache[newFullKey].name = newCleanName
+        self.intelCache[newFullKey].fullName = newCleanName
+    end
+    if self.lastAlertByKey[oldShortKey] and not self.lastAlertByKey[newFullKey] then
+        self.lastAlertByKey[newFullKey] = self.lastAlertByKey[oldShortKey]
+    end
+    if self.lastRevengeByKey[oldShortKey] and not self.lastRevengeByKey[newFullKey] then
+        self.lastRevengeByKey[newFullKey] = self.lastRevengeByKey[oldShortKey]
+    end
+    if self.selectedDossierKey == oldShortKey then self.selectedDossierKey = newFullKey end
+    if self.currentAlertKey == oldShortKey then self.currentAlertKey = newFullKey end
+    if changedWatch then
+        self:RebuildWatchIndex()
+    end
+end
+
+function FN:ResolveExistingKey(nameOrKey)
+    local shortKey, cleanName, cleanRealm, fullDisplay = self:NormalizeName(nameOrKey)
+    if shortKey == "" then return "", "", "", "" end
+    local db = self:GetDB()
+    if db.watchlist[shortKey] or db.killers[shortKey] or self.intelCache[shortKey] or self.recentHostiles[shortKey] then
+        return shortKey, cleanName, cleanRealm, fullDisplay
+    end
+    if not str_find(shortKey, " ", 1, true) then
+        local matchKey = nil
+        local ambiguous = false
+        for _, tbl in ipairs({ db.watchlist, db.killers, self.intelCache, self.recentHostiles }) do
+            for k, rec in pairs(tbl) do
+                if type(k) == "string" and type(rec) == "table" and self:GetFirstNameKey(k) == shortKey then
+                    if matchKey and matchKey ~= k then
+                        ambiguous = true
+                        break
+                    end
+                    matchKey = k
+                end
+            end
+            if ambiguous then break end
+        end
+        if matchKey and not ambiguous then
+            local _, mClean, mRl, mFull = self:NormalizeName(matchKey)
+            return matchKey, mClean, mRl, mFull
+        end
+    end
+    return shortKey, cleanName, cleanRealm, fullDisplay
+end
+
+function FN:FindWatchMatchKey(shortKey, cleanName)
+    if type(shortKey) ~= "string" or shortKey == "" then return nil end
+    if self.activeWatchIndex[shortKey] then
+        return shortKey
+    end
+    local fk = self:GetFirstNameKey(shortKey)
+    local prefMatch = self.activeWatchPrefixIndex and self.activeWatchPrefixIndex[fk] or nil
+    if prefMatch then
+        if str_find(shortKey, " ", 1, true) and not str_find(prefMatch, " ", 1, true) then
+            self:UpgradeShortKeyToFullName(prefMatch, shortKey, cleanName or CapitalizeName(shortKey))
+            return shortKey
+        end
+        return prefMatch
+    end
+    return nil
 end
 
 -- ============================================================================
@@ -554,12 +1245,27 @@ local function ResolvePVPRank(u)
     local rankNum = SafeCallNum(UnitPVPRank, u)
     local rankName = ""
     if rankNum and rankNum > 0 and type(GetPVPRankInfo) == "function" then
-        local rName, rNumber = SafePairStr(GetPVPRankInfo, rankNum)
-        if rName ~= "" then
-            rankName = rName
+        local okR, rName, rNumber = pcall(GetPVPRankInfo, rankNum)
+        if okR then
+            local sr = SafeStrVal(rName)
+            if sr ~= "" then rankName = sr end
+            local rn = SafeNum(rNumber)
+            if rn and rn > 0 then rankNum = rn end
         end
-        local rn = SafeNum(rNumber)
-        if rn and rn > 0 then rankNum = rn end
+    end
+    if rankName == "" and type(UnitPVPName) == "function" then
+        local pvpFull = TrimStr(SafeStr(UnitPVPName, u))
+        if pvpFull ~= "" then
+            local lowP = str_lower(pvpFull)
+            for i = 1, #FN.FOREVER_PVP_TITLES do
+                local t = FN.FOREVER_PVP_TITLES[i]
+                local lowT = str_lower(t)
+                if str_sub(lowP, 1, #lowT + 1) == (lowT .. " ") then
+                    rankName = t
+                    break
+                end
+            end
+        end
     end
     return rankNum, rankName
 end
@@ -589,18 +1295,36 @@ function FN:PullUnitStats(u, sourceLabel, allowSelf)
     if not SafeBool(UnitIsPlayer, u) then return nil end
     if (not allowSelf) and SafeBool(UnitIsUnit, u, "player") then return nil end
 
-    local rawName, rawRealm = "", ""
+    local uName, uRealm = SafePairStr(UnitName, u)
+    local fName, fRealm = "", ""
     if type(UnitFullName) == "function" then
-        rawName, rawRealm = SafePairStr(UnitFullName, u)
+        fName, fRealm = SafePairStr(UnitFullName, u)
     end
-    if rawName == "" then
-        rawName, rawRealm = SafePairStr(UnitName, u)
+    local rawName, rawRealm = "", ""
+    if str_find(uName, " ", 1, true) then
+        rawName, rawRealm = uName, (uRealm ~= "" and uRealm) or fRealm
+    elseif fName ~= "" then
+        rawName, rawRealm = fName, (fRealm ~= "" and fRealm) or uRealm
+    else
+        rawName, rawRealm = uName, uRealm
     end
     if rawName == "" then return nil end
 
     local shortKey, cleanName, cleanRealm, fullDisplay = self:NormalizeName(rawName, rawRealm)
     if shortKey == "" then return nil end
-    if (not allowSelf) and shortKey == self:GetPlayerShortKey() then return nil end
+    if (not allowSelf) and self:IsSelfKey(shortKey) then return nil end
+
+    if str_find(shortKey, " ", 1, true) then
+        local fk = self:GetFirstNameKey(shortKey)
+        if fk ~= "" and fk ~= shortKey then
+            self:UpgradeShortKeyToFullName(fk, shortKey, cleanName)
+        end
+    else
+        local resolvedKey, resolvedClean, resolvedRealm, resolvedFull = self:ResolveExistingKey(shortKey)
+        if resolvedKey ~= "" and str_find(resolvedKey, " ", 1, true) then
+            shortKey, cleanName, cleanRealm, fullDisplay = resolvedKey, resolvedClean, resolvedRealm, resolvedFull
+        end
+    end
 
     local guid = SafeStr(UnitGUID, u)
     if guid ~= "" and str_sub(guid, 1, 7) ~= "Player-" then
@@ -658,6 +1382,9 @@ function FN:PullUnitStats(u, sourceLabel, allowSelf)
     if raceLoc ~= "" then snap.raceLoc = raceLoc end
     if raceFile ~= "" then snap.raceFile = raceFile end
     if sex == 2 or sex == 3 then snap.sex = sex end
+    if (not snap.classFile or snap.classFile == "") and guid ~= "" then
+        self:EnrichFromPlayerGUID(guid, snap)
+    end
     if lvl and lvl > 0 then
         snap.level = math_max(tonumber(snap.level) or 0, lvl)
         snap.isSkullLevel = false
@@ -765,8 +1492,11 @@ function FN:PullUnitStats(u, sourceLabel, allowSelf)
     end
 
     -- Subsystem C: 6-Layer NPCScan-Style Auto-Scanner Trigger
-    if (not allowSelf) and self:IsScannerEnabled() and self.activeWatchIndex[shortKey] then
-        self:OnWatchedCharacterDetected(shortKey, u, sourceLabel or "Unit Scan", snap, loc)
+    if (not allowSelf) and self:IsScannerEnabled() then
+        local matchedWatchKey = self:FindWatchMatchKey(shortKey, cleanName)
+        if matchedWatchKey then
+            self:OnWatchedCharacterDetected(matchedWatchKey, u, sourceLabel or "Unit Scan", snap, loc)
+        end
     end
 
     return snap
@@ -807,30 +1537,41 @@ end
 
 function FN:FindLiveUnitForKey(shortKey)
     if type(shortKey) ~= "string" or shortKey == "" then return nil end
+    local wantFirst = self:GetFirstNameKey(shortKey)
+    local function MatchesUnit(u)
+        local uName, uRealm = SafePairStr(UnitName, u)
+        local fName, fRealm = "", ""
+        if type(UnitFullName) == "function" then
+            fName, fRealm = SafePairStr(UnitFullName, u)
+        end
+        local nm = str_find(uName, " ", 1, true) and uName or ((fName ~= "" and fName) or uName)
+        local rl = (fRealm ~= "" and fRealm) or uRealm
+        if nm == "" then return false end
+        local uk = self:NormalizeName(nm, rl)
+        if uk == shortKey then return true end
+        if (not str_find(uk, " ", 1, true) or not str_find(shortKey, " ", 1, true)) and self:GetFirstNameKey(uk) == wantFirst then
+            return true
+        end
+        return false
+    end
     local candidates = { "target", "mouseover", "softenemy" }
     for i = 1, #candidates do
         local u = candidates[i]
-        if SafeBool(UnitExists, u) and SafeBool(UnitIsPlayer, u) then
-            local nm = SafeStr(UnitName, u)
-            if nm ~= "" and self:NormalizeName(nm) == shortKey then
-                return u
-            end
+        if SafeBool(UnitExists, u) and SafeBool(UnitIsPlayer, u) and MatchesUnit(u) then
+            return u
         end
     end
     for i = 1, 40 do
         local u = "nameplate" .. i
-        if SafeBool(UnitExists, u) and SafeBool(UnitIsPlayer, u) then
-            local nm = SafeStr(UnitName, u)
-            if nm ~= "" and self:NormalizeName(nm) == shortKey then
-                return u
-            end
+        if SafeBool(UnitExists, u) and SafeBool(UnitIsPlayer, u) and MatchesUnit(u) then
+            return u
         end
     end
     return nil
 end
 
 function FN:GetUnifiedDossier(nameOrKey)
-    local shortKey, cleanName, cleanRealm = self:NormalizeName(nameOrKey)
+    local shortKey, cleanName, cleanRealm = self:ResolveExistingKey(nameOrKey)
     if shortKey == "" then return nil end
     local db = self:GetDB()
     local kRec = db.killers[shortKey]
@@ -870,6 +1611,8 @@ function FN:GetUnifiedDossier(nameOrKey)
     if kRec then MergePulledStats(out, kRec) end
     if wRec then MergePulledStats(out, wRec) end
     if iRec then MergePulledStats(out, iRec) end
+    self:BackfillRecordClassAndRank(out)
+    out.displayRank = self:GetDisplayRank(out)
 
     if out.realm and out.realm ~= "" then
         out.fullName = out.name .. "-" .. out.realm
@@ -971,9 +1714,21 @@ local function PushUniqueSpell(list, spellName)
     end
 end
 
-function FN:RecordDeathToPlayer(killerName, killerRealm, killerGUID, spellName, amount, isCrit, pendingDeath, assistants)
-    local shortKey, cleanName, cleanRealm = self:NormalizeName(killerName, killerRealm)
-    if shortKey == "" or shortKey == self:GetPlayerShortKey() then return nil end
+function FN:RecordDeathToPlayer(killerName, killerRealm, killerGUID, spellName, amount, isCrit, pendingDeath, assistants, extraSpells)
+    local shortKey, cleanName, cleanRealm, fullDisplay = self:NormalizeName(killerName, killerRealm)
+    if shortKey == "" or self:IsSelfKey(shortKey) then return nil end
+
+    if str_find(shortKey, " ", 1, true) then
+        local fk = self:GetFirstNameKey(shortKey)
+        if fk ~= "" and fk ~= shortKey then
+            self:UpgradeShortKeyToFullName(fk, shortKey, cleanName)
+        end
+    else
+        local rKey, rClean, rRealm, rFull = self:ResolveExistingKey(shortKey)
+        if rKey ~= "" and str_find(rKey, " ", 1, true) then
+            shortKey, cleanName, cleanRealm, fullDisplay = rKey, rClean, rRealm, rFull
+        end
+    end
 
     local db = self:GetDB()
     local rec = db.killers[shortKey]
@@ -982,6 +1737,7 @@ function FN:RecordDeathToPlayer(killerName, killerRealm, killerGUID, spellName, 
             key = shortKey,
             name = cleanName,
             realm = cleanRealm,
+            fullName = fullDisplay,
             deathsTo = 0,
             deathsToPlayer = 0,
             revengeKills = 0,
@@ -993,10 +1749,23 @@ function FN:RecordDeathToPlayer(killerName, killerRealm, killerGUID, spellName, 
     end
 
     if cleanName ~= "" then rec.name = cleanName end
-    if cleanRealm ~= "" then rec.realm = cleanRealm end
+    rec.realm = cleanRealm
+    rec.fullName = fullDisplay
     if killerGUID and killerGUID ~= "" then
         rec.guid = killerGUID
         self.intelByGUID[killerGUID] = shortKey
+        self:EnrichFromPlayerGUID(killerGUID, rec)
+        -- If GetPlayerInfoByGUID resolved a two-part Forever name, upgrade key cleanly
+        if rec.name and str_find(rec.name, " ", 1, true) then
+            local gKey, gClean, gRealm, gFull = self:NormalizeName(rec.name, rec.realm)
+            if gKey ~= "" and gKey ~= shortKey then
+                self:UpgradeShortKeyToFullName(shortKey, gKey, gClean)
+                shortKey, cleanName, cleanRealm, fullDisplay = gKey, gClean, gRealm, gFull
+                rec = db.killers[shortKey] or rec
+                db.killers[shortKey] = rec
+                self.intelByGUID[killerGUID] = shortKey
+            end
+        end
     end
 
     local snapHostile = pendingDeath and pendingDeath.hostilesSnap and pendingDeath.hostilesSnap[shortKey]
@@ -1020,6 +1789,11 @@ function FN:RecordDeathToPlayer(killerName, killerRealm, killerGUID, spellName, 
     rec.lastY = loc.y
 
     rec.knownSpellsUsed = type(rec.knownSpellsUsed) == "table" and rec.knownSpellsUsed or {}
+    if type(extraSpells) == "table" then
+        for i = #extraSpells, 1, -1 do
+            PushUniqueSpell(rec.knownSpellsUsed, extraSpells[i])
+        end
+    end
     PushUniqueSpell(rec.knownSpellsUsed, rec.lastKillingSpell)
 
     rec.killHistory = type(rec.killHistory) == "table" and rec.killHistory or {}
@@ -1038,41 +1812,38 @@ function FN:RecordDeathToPlayer(killerName, killerRealm, killerGUID, spellName, 
         tbl_remove(rec.killHistory)
     end
 
+    -- ERR-110: Backfill class from GUID or Forever 1.60.1 iconic spells before chat/UI sync
+    self:BackfillRecordClassAndRank(rec)
+
     -- Sync onto watchlist record if tracked
     local wRec = db.watchlist[shortKey]
     if type(wRec) == "table" then
         wRec.deathsTo = rec.deathsTo
         wRec.deathsToPlayer = rec.deathsTo
         MergePulledStats(wRec, rec)
+        self:BackfillRecordClassAndRank(wRec)
     end
 
-    -- Record Assisting Enemy Players without inflating their killing-blow count
+    -- ERR-110: NEVER create 0x / 0x bystander entries in db.killers for assisting enemy players!
+    -- Only enrich existing real killers/revenge records; keep bystanders strictly in-memory.
     if type(assistants) == "table" then
         for aKey, aInfo in pairs(assistants) do
-            if aKey ~= shortKey and aKey ~= self:GetPlayerShortKey() then
+            if aKey ~= shortKey and not self:IsSelfKey(aKey) then
                 local aRec = db.killers[aKey]
-                if type(aRec) ~= "table" then
-                    aRec = {
-                        key = aKey,
-                        name = aInfo.name,
-                        realm = aInfo.realm or "",
-                        deathsTo = 0,
-                        deathsToPlayer = 0,
-                        revengeKills = 0,
-                        assistsAgainstMe = 0,
-                        knownSpellsUsed = {},
-                        killHistory = {},
-                    }
-                    db.killers[aKey] = aRec
+                if self:IsEligibleKillLedgerRecord(aRec) then
+                    aRec.assistsAgainstMe = (tonumber(aRec.assistsAgainstMe) or 0) + 1
+                    if aInfo.guid and aInfo.guid ~= "" then
+                        aRec.guid = aInfo.guid
+                        self:EnrichFromPlayerGUID(aInfo.guid, aRec)
+                    end
+                    if aInfo.spell and aInfo.spell ~= "" then
+                        aRec.knownSpellsUsed = type(aRec.knownSpellsUsed) == "table" and aRec.knownSpellsUsed or {}
+                        PushUniqueSpell(aRec.knownSpellsUsed, aInfo.spell)
+                    end
+                    local aSnap = (pendingDeath and pendingDeath.hostilesSnap and pendingDeath.hostilesSnap[aKey]) or self.intelCache[aKey]
+                    if aSnap then MergePulledStats(aRec, aSnap) end
+                    self:BackfillRecordClassAndRank(aRec)
                 end
-                aRec.assistsAgainstMe = (tonumber(aRec.assistsAgainstMe) or 0) + 1
-                if aInfo.guid and aInfo.guid ~= "" then aRec.guid = aInfo.guid end
-                if aInfo.spell and aInfo.spell ~= "" then
-                    aRec.knownSpellsUsed = type(aRec.knownSpellsUsed) == "table" and aRec.knownSpellsUsed or {}
-                    PushUniqueSpell(aRec.knownSpellsUsed, aInfo.spell)
-                end
-                local aSnap = (pendingDeath and pendingDeath.hostilesSnap and pendingDeath.hostilesSnap[aKey]) or self.intelCache[aKey]
-                if aSnap then MergePulledStats(aRec, aSnap) end
             end
         end
     end
@@ -1086,7 +1857,7 @@ function FN:RecordDeathToPlayer(killerName, killerRealm, killerGUID, spellName, 
             or ""
         self:Print("Slain by " .. self:ColorizeName(rec.name, rec.classFile)
             .. " (|cffff4d4d" .. tostring(rec.deathsTo) .. "x|r" .. kbExtra
-            .. ")! Open |cfff5a623/nemesis|r or click |cff4cff88[+ Scan]|r to hunt them.")
+            .. ")! Open |cfff5a623/nemesis|r or click |cff4cff88[+]|r to hunt them.")
     end
 
     self.selectedDossierKey = self.selectedDossierKey or shortKey
@@ -1098,13 +1869,13 @@ function FN:TryResolvePendingDeath(pendingDeath, allowFallback)
     if type(pendingDeath) ~= "table" or pendingDeath.resolved then return false end
 
     local myGUID = SafeStr(UnitGUID, "player")
-    local myKey = self:GetPlayerShortKey()
 
     -- 1. Primary Authoritative Source: Blizzard C_DeathRecap
     local events = FetchBlizzardDeathRecapEvents()
     if type(events) == "table" and #events > 0 then
         local order = BuildOrderedRecapIndices(events)
         local primaryKiller = nil
+        local primaryExtraSpells = {}
         local assistants = {}
 
         for idx = 1, #order do
@@ -1114,7 +1885,7 @@ function FN:TryResolvePendingDeath(pendingDeath, allowFallback)
                 local srcName = SafeStrVal(ev.sourceName)
                 local isSelf = (myGUID ~= "" and srcGUID ~= "" and srcGUID == myGUID)
                 local sk, cleanName, cleanRealm = self:NormalizeName(srcName)
-                if (not isSelf) and sk ~= "" and sk == myKey and (srcGUID == "" or srcGUID == myGUID) then
+                if (not isSelf) and sk ~= "" and self:IsSelfKey(sk) and (srcGUID == "" or srcGUID == myGUID) then
                     isSelf = true
                 end
 
@@ -1123,6 +1894,21 @@ function FN:TryResolvePendingDeath(pendingDeath, allowFallback)
                     local isKnownHostilePlayer = (srcGUID == "" and sk ~= "" and pendingDeath.hostilesSnap and pendingDeath.hostilesSnap[sk] ~= nil)
 
                     if isPlayerGUID or isKnownHostilePlayer then
+                        if isPlayerGUID then
+                            local guidSnap = (sk ~= "" and self.intelCache[sk]) or {}
+                            self:EnrichFromPlayerGUID(srcGUID, guidSnap)
+                            if cleanName == "" and guidSnap.name and guidSnap.name ~= "" then
+                                sk, cleanName, cleanRealm = self:NormalizeName(guidSnap.name, guidSnap.realm)
+                            elseif guidSnap.name and str_find(guidSnap.name, " ", 1, true) and not str_find(cleanName, " ", 1, true) then
+                                sk, cleanName, cleanRealm = self:NormalizeName(guidSnap.name, guidSnap.realm)
+                            end
+                            if sk ~= "" then
+                                guidSnap.key = sk
+                                guidSnap.name = (guidSnap.name and guidSnap.name ~= "") and guidSnap.name or cleanName
+                                self.intelCache[sk] = MergePulledStats(self.intelCache[sk] or { key = sk }, guidSnap)
+                                self.intelByGUID[srcGUID] = sk
+                            end
+                        end
                         if cleanName == "" and srcGUID ~= "" and self.intelByGUID[srcGUID] then
                             sk = self.intelByGUID[srcGUID]
                             local cached = self.intelCache[sk]
@@ -1152,8 +1938,7 @@ function FN:TryResolvePendingDeath(pendingDeath, allowFallback)
                                     spell = spellName,
                                 }
                             elseif sk == primaryKiller.key and spellName ~= "" then
-                                -- Enrich known spells from earlier hits by the same killer
-                                assistants[sk] = assistants[sk] or { spellOnly = spellName }
+                                primaryExtraSpells[#primaryExtraSpells + 1] = spellName
                             end
                         end
                     end
@@ -1163,7 +1948,6 @@ function FN:TryResolvePendingDeath(pendingDeath, allowFallback)
 
         if primaryKiller then
             pendingDeath.resolved = true
-            local extraSpell = assistants[primaryKiller.key] and assistants[primaryKiller.key].spellOnly
             assistants[primaryKiller.key] = nil
             local rec = self:RecordDeathToPlayer(
                 primaryKiller.name,
@@ -1173,10 +1957,11 @@ function FN:TryResolvePendingDeath(pendingDeath, allowFallback)
                 primaryKiller.amount,
                 primaryKiller.crit,
                 pendingDeath,
-                assistants
+                assistants,
+                primaryExtraSpells
             )
-            if rec and extraSpell then
-                PushUniqueSpell(rec.knownSpellsUsed, extraSpell)
+            if rec then
+                self:BackfillRecordClassAndRank(rec)
             end
             return true
         end
@@ -1188,7 +1973,7 @@ function FN:TryResolvePendingDeath(pendingDeath, allowFallback)
     local bestHostile, bestScore = nil, -999
     local deathMono = pendingDeath.deathMono or 0
     for sk, h in pairs(pendingDeath.hostilesSnap or {}) do
-        if sk ~= myKey then
+        if not self:IsSelfKey(sk) then
             local age = deathMono - (h.lastHostileSeenAt or 0)
             if age >= -0.5 and age <= 12.0 then
                 local score = 100 - (math_max(0, age) * 4)
@@ -1219,6 +2004,7 @@ function FN:TryResolvePendingDeath(pendingDeath, allowFallback)
             0,
             false,
             pendingDeath,
+            nil,
             nil
         )
         return true
@@ -1284,6 +2070,17 @@ end
 
 function FN:RecordRevengeKill(shortKey, rawDisplayName, methodLabel, parsedRankName)
     if type(shortKey) ~= "string" or shortKey == "" then return false end
+    local resolvedKey, resolvedClean = self:ResolveExistingKey(rawDisplayName or shortKey)
+    if resolvedKey ~= "" then
+        if str_find(shortKey, " ", 1, true) and not str_find(resolvedKey, " ", 1, true) then
+            self:UpgradeShortKeyToFullName(resolvedKey, shortKey, CapitalizeName(rawDisplayName or shortKey))
+        else
+            shortKey = resolvedKey
+            if (not rawDisplayName or rawDisplayName == "") and resolvedClean ~= "" then
+                rawDisplayName = resolvedClean
+            end
+        end
+    end
     local db = self:GetDB()
     local kRec = db.killers[shortKey]
     local wRec = db.watchlist[shortKey]
@@ -1298,6 +2095,23 @@ function FN:RecordRevengeKill(shortKey, rawDisplayName, methodLabel, parsedRankN
 
     local nowTs = (type(time) == "function" and time()) or 0
     local newRev = 1
+    if not kRec and wRec then
+        -- Tracked Hit List target slain in revenge -> create real Kill Ledger revenge record!
+        kRec = {
+            key = shortKey,
+            name = wRec.name or CapitalizeName(rawDisplayName or shortKey),
+            realm = wRec.realm or "",
+            fullName = wRec.fullName or wRec.name or CapitalizeName(rawDisplayName or shortKey),
+            deathsTo = tonumber(wRec.deathsTo) or 0,
+            deathsToPlayer = tonumber(wRec.deathsTo) or 0,
+            revengeKills = tonumber(wRec.revengeKills) or 0,
+            assistsAgainstMe = 0,
+            knownSpellsUsed = {},
+            killHistory = {},
+        }
+        MergePulledStats(kRec, wRec)
+        db.killers[shortKey] = kRec
+    end
     if kRec then
         kRec.revengeKills = (tonumber(kRec.revengeKills) or 0) + 1
         kRec.lastRevengeAt = nowTs
@@ -1324,8 +2138,9 @@ function FN:OnCombatHonorGain(msg)
     local text = SafeStrVal(msg)
     if text == "" then return end
 
-    local victimToken = str_match(text, "^([^%s]+) dies, honorable kill")
-        or str_match(text, "^([^%s]+) dies")
+    local victimToken = str_match(text, "^(.-)%s+dies,%s*honorable kill")
+        or str_match(text, "^(.-)%s+dies[%.,!]?$")
+        or str_match(text, "^(.-)%s+dies%s")
     if not victimToken or victimToken == "" then return end
 
     local rankName = str_match(text, "Rank:%s*([^%(%\r%\n]+)")
@@ -1341,14 +2156,27 @@ end
 -- ============================================================================
 
 function FN:AddToWatchlist(rawName, note, silent)
-    local shortKey, cleanName, cleanRealm = self:NormalizeName(rawName)
+    local shortKey, cleanName, cleanRealm, fullDisplay = self:NormalizeName(rawName)
     if shortKey == "" then
         if not silent then self:Print("Enter a valid character name to add to the Auto-Scanner.") end
         return nil
     end
-    if shortKey == self:GetPlayerShortKey() then
+    if self:IsSelfKey(shortKey) then
         if not silent then self:Print("You cannot add yourself to your Nemesis Hit List.") end
         return nil
+    end
+
+    -- Upgrade 1-word add ("Sarrid") if full Forever two-part name ("Sarrid Backwood") is already known
+    if not str_find(shortKey, " ", 1, true) then
+        local rKey, rClean, rRealm, rFull = self:ResolveExistingKey(shortKey)
+        if rKey ~= "" and str_find(rKey, " ", 1, true) then
+            shortKey, cleanName, cleanRealm, fullDisplay = rKey, rClean, rRealm, rFull
+        end
+    else
+        local fk = self:GetFirstNameKey(shortKey)
+        if fk ~= "" and fk ~= shortKey then
+            self:UpgradeShortKeyToFullName(fk, shortKey, cleanName)
+        end
     end
 
     local db = self:GetDB()
@@ -1359,6 +2187,7 @@ function FN:AddToWatchlist(rawName, note, silent)
             key = shortKey,
             name = cleanName,
             realm = cleanRealm,
+            fullName = fullDisplay,
             enabled = true,
             addedAt = (type(time) == "function" and time()) or 0,
             sightings = 0,
@@ -1369,9 +2198,9 @@ function FN:AddToWatchlist(rawName, note, silent)
         db.watchlist[shortKey] = rec
     else
         rec.enabled = true
-        if cleanRealm ~= "" and (not rec.realm or rec.realm == "") then
-            rec.realm = cleanRealm
-        end
+        rec.name = cleanName
+        rec.realm = cleanRealm
+        rec.fullName = fullDisplay
     end
 
     if type(note) == "string" and TrimStr(note) ~= "" then
@@ -1388,6 +2217,7 @@ function FN:AddToWatchlist(rawName, note, silent)
     if self.intelCache[shortKey] then
         MergePulledStats(rec, self.intelCache[shortKey])
     end
+    self:BackfillRecordClassAndRank(rec)
 
     self:RebuildWatchIndex()
     self:UpdateScannerState()
@@ -1428,7 +2258,7 @@ function FN:AddCurrentTargetToWatchlist(note)
 end
 
 function FN:RemoveFromWatchlist(nameOrKey, silent)
-    local shortKey = self:NormalizeName(nameOrKey)
+    local shortKey = self:ResolveExistingKey(nameOrKey)
     if shortKey == "" then return false end
     local db = self:GetDB()
     local old = db.watchlist[shortKey]
@@ -1446,7 +2276,7 @@ function FN:RemoveFromWatchlist(nameOrKey, silent)
 end
 
 function FN:SetWatchEnabled(nameOrKey, enabled)
-    local shortKey, cleanName = self:NormalizeName(nameOrKey)
+    local shortKey, cleanName = self:ResolveExistingKey(nameOrKey)
     if shortKey == "" then return nil end
     local db = self:GetDB()
     local rec = db.watchlist[shortKey]
@@ -1464,7 +2294,7 @@ function FN:SetWatchEnabled(nameOrKey, enabled)
 end
 
 function FN:ToggleWatchTarget(nameOrKey)
-    local shortKey, cleanName = self:NormalizeName(nameOrKey)
+    local shortKey, cleanName = self:ResolveExistingKey(nameOrKey)
     if shortKey == "" then return false end
     local db = self:GetDB()
     local rec = db.watchlist[shortKey]
@@ -1482,7 +2312,7 @@ function FN:ToggleWatchTarget(nameOrKey)
 end
 
 function FN:SetNote(nameOrKey, noteText)
-    local shortKey = self:NormalizeName(nameOrKey)
+    local shortKey = self:ResolveExistingKey(nameOrKey)
     if shortKey == "" then return false end
     local cleanNote = TrimStr(tostring(noteText or ""))
     local db = self:GetDB()
@@ -1626,25 +2456,17 @@ function FN:OnNearbyChatOrEmote(event, msg, sender, _, _, _, _, _, _, _, _, _, g
     if cleanSender == "" then return end
 
     local shortKey, cleanName, cleanRealm = self:NormalizeName(cleanSender)
-    if shortKey == "" or shortKey == self:GetPlayerShortKey() then return end
-    if not self.activeWatchIndex[shortKey] then return end
+    if shortKey == "" or self:IsSelfKey(shortKey) then return end
+    local matchedWatchKey = self:FindWatchMatchKey(shortKey, cleanName)
+    if not matchedWatchKey then return end
+    shortKey = matchedWatchKey
 
     local g = SafeStrVal(guid)
     local snap = self.intelCache[shortKey] or { key = shortKey, name = cleanName, realm = cleanRealm }
     if g ~= "" and str_sub(g, 1, 7) == "Player-" then
         snap.guid = g
         self.intelByGUID[g] = shortKey
-        if type(GetPlayerInfoByGUID) == "function" then
-            local okP, cLoc, cFile, rLoc, rFile, sexNum = pcall(GetPlayerInfoByGUID, g)
-            if okP then
-                if not IsSecretVal(cLoc) and type(cLoc) == "string" and cLoc ~= "" then snap.classLoc = cLoc end
-                if not IsSecretVal(cFile) and type(cFile) == "string" and cFile ~= "" then snap.classFile = cFile end
-                if not IsSecretVal(rLoc) and type(rLoc) == "string" and rLoc ~= "" then snap.raceLoc = rLoc end
-                if not IsSecretVal(rFile) and type(rFile) == "string" and rFile ~= "" then snap.raceFile = rFile end
-                local sx = SafeNum(sexNum)
-                if sx == 2 or sx == 3 then snap.sex = sx end
-            end
-        end
+        self:EnrichFromPlayerGUID(g, snap)
     end
     self.intelCache[shortKey] = snap
 
@@ -1661,14 +2483,17 @@ function FN:OnAddonMessage(prefix, message, channel, sender)
     if str_sub(body, 1, 6) ~= "SIGHT|" then return end
 
     local senderShort = self:NormalizeName(sender)
-    if senderShort ~= "" and senderShort == self:GetPlayerShortKey() then return end
+    if senderShort ~= "" and self:IsSelfKey(senderShort) then return end
 
     local nm, cf, lvlStr, zone, mapStr, xStr, yStr =
         str_match(body, "^SIGHT|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
     if not nm or nm == "" then return end
 
     local shortKey, cleanName = self:NormalizeName(nm)
-    if shortKey == "" or not self.activeWatchIndex[shortKey] then return end
+    if shortKey == "" then return end
+    local matchedWatchKey = self:FindWatchMatchKey(shortKey, cleanName)
+    if not matchedWatchKey then return end
+    shortKey = matchedWatchKey
 
     local snap = self.intelCache[shortKey] or { key = shortKey, name = cleanName }
     if cf and cf ~= "" then snap.classFile = cf end
@@ -1801,9 +2626,11 @@ function FN:PrintStatus()
     local db = self:GetDB()
     local kCount, totalDeaths, totalRev = 0, 0, 0
     for _, r in pairs(db.killers) do
-        kCount = kCount + 1
-        totalDeaths = totalDeaths + (tonumber(r.deathsTo) or 0)
-        totalRev = totalRev + (tonumber(r.revengeKills) or 0)
+        if self:IsEligibleKillLedgerRecord(r) then
+            kCount = kCount + 1
+            totalDeaths = totalDeaths + (tonumber(r.deathsTo) or 0)
+            totalRev = totalRev + (tonumber(r.revengeKills) or 0)
+        end
     end
     self:Print(str_format(
         "v%s | Scanner: %s (%d active targets) | Kill Ledger: %d players (%d PvP deaths, %d revenge kills).",
@@ -1824,6 +2651,7 @@ local coreEvtFrame = CreateFrame("Frame")
 local scanOnlyEvtFrame = CreateFrame("Frame")
 
 local CORE_EVENTS = {
+    "ADDON_LOADED",
     "PLAYER_LOGIN",
     "PLAYER_ENTERING_WORLD",
     "ZONE_CHANGED_NEW_AREA",
@@ -1863,8 +2691,16 @@ function FN:UpdateScannerState()
 end
 
 coreEvtFrame:SetScript("OnEvent", function(_, event, arg1)
-    if event == "PLAYER_LOGIN" then
-        FN:GetDB()
+    if event == "ADDON_LOADED" then
+        local loadedName = SafeStrVal(arg1)
+        if loadedName == "" or loadedName == FN.ADDON_NAME or loadedName == "ForeverNemesis" or loadedName == "WOWEngine" or loadedName == "WOWEngine_ForeverNemesis" then
+            local db = FN:GetDB()
+            FN:MigrateDB(db)
+            FN:RebuildWatchIndex()
+        end
+    elseif event == "PLAYER_LOGIN" then
+        local db = FN:GetDB()
+        FN:MigrateDB(db)
         FN:RebuildWatchIndex()
         if C_ChatInfo and type(C_ChatInfo.RegisterAddonMessagePrefix) == "function" then
             pcall(C_ChatInfo.RegisterAddonMessagePrefix, FN.PREFIX)

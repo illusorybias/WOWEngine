@@ -2,7 +2,7 @@
 ## Title: |cff00aeffWOWEngine|r -- |cfff5a623ForeverNemesis PvP Scanner|r
 ## Notes: Embedded PvP Kill Ledger, Revenge Tracker & 6-Layer NPCScan-Style 3D Character Auto-Scanner with live pulled character stats & 1-click /targetexact alert card for WOWEngine (WoW: Forever 16001). Supports both /nemesis (/fn) and /vengeance (/vengance, /fv). Auto-yields cleanly if standalone ForeverNemesis is installed.
 ## Author: IllusoryBias
-## Version: 1.72.1
+## Version: 1.72.1.01
 ## Dependencies: WOWEngine
 ## OptionalDeps: ForeverNemesis, TomTom
 ## Group: WOWEngine

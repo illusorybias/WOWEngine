@@ -40,7 +40,7 @@ check(len(all_tocs) == 8, f"Expected 8 TOC manifests (WOWEngine + 7 Modules), fo
 for toc in all_tocs:
     txt = toc.read_text(encoding="utf-8")
     check("## Interface: 16001" in txt, f"{toc.name} missing ## Interface: 16001")
-    check("## Version: 1.72.1" in txt, f"{toc.name} not synced to ## Version: 1.72.1")
+    check("## Version: 1.72.1.01" in txt, f"{toc.name} not synced to ## Version: 1.72.1.01")
 
 pkgmeta_txt = (REPO_ROOT / ".pkgmeta").read_text(encoding="utf-8")
 expected_moves = [
@@ -735,25 +735,32 @@ for sub_toc in sorted((REPO_ROOT / "Modules").glob("WOWEngine_*/WOWEngine_*.toc"
         load_fn(lf.read_text(encoding="utf-8"), f"@{sub_name}/{lf.name}")(sub_name, sub_ns)
 
 lua.execute('FireEvent("ADDON_LOADED", "WOWEngine"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD")')
-check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.0 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
-check(lua.eval("WOWEngine.Version") == "1.72.1", f"Expected WOWEngine.Version == 1.72.1, got {lua.eval('WOWEngine.Version')}")
+check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.1.01 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
+check(lua.eval("WOWEngine.Version") == "1.72.1.01", f"Expected WOWEngine.Version == 1.72.1.01, got {lua.eval('WOWEngine.Version')}")
+check(lua.eval("ForeverNemesis.VERSION") == "1.0.1.01", f"Expected ForeverNemesis.VERSION == 1.0.1.01, got {lua.eval('ForeverNemesis.VERSION')}")
 check(bool(lua.eval('WOWEngine.subAddonLoaded["WOWEngine_ForeverNemesis"] == true')), "Bridge.lua must mark WOWEngine_ForeverNemesis loaded")
 check(bool(lua.eval('WOWEngine.ForeverNemesis ~= nil and _G.ForeverNemesis ~= nil')), "ForeverNemesis API must attach onto WOWEngine NS")
 check(bool(lua.eval('_G.WOWEngineModules["ForeverNemesis"].standalone == false')), "Embedded mode must report standalone == false")
 check(bool(lua.eval('not (ForeverNemesisMinimapButton and ForeverNemesisMinimapButton:IsShown())')),
       "Embedded ForeverNemesis MUST yield its standalone minimap button to WOWEngine!")
-print("[PASS 2] WOWEngine v1.72.0 + all 7 embedded sub-addons loaded cleanly with 0 forbidden calls")
+print("[PASS 2] WOWEngine v1.72.1.01 + all 7 embedded sub-addons loaded cleanly with 0 forbidden calls")
 
-# Slash forwarding (/he nemesis, /he vengeance, /he vengance, /he fn, /he fv + direct /nemesis, /vengeance, /vengance)
+# Slash forwarding (/he nemesis, /he vengeance, /he vengance, /he fn, /he fv + Forever two-part surname preservation!)
 lua.execute(r"""
 SlashCmdList["WOWENGINEHELP"]("nemesis add Grimreaper STV bridge")
-SlashCmdList["WOWENGINEHELP"]("vengeance add Nightblade Hillsbrad")
+SlashCmdList["WOWENGINEHELP"]("vengeance add Nightblade - Hillsbrad")
+SlashCmdList["WOWENGINEHELP"]("nemesis add Sarrid Backwood")
 SlashCmdList["WOWENGINEHELP"]("vengance test")
 SlashCmdList["WOWENGINEHELP"]("nemesis")
 """)
 check(bool(lua.eval('ForeverNemesisDB.watchlist["grimreaper"] ~= nil')), "/he nemesis add must populate watchlist")
-check(bool(lua.eval('ForeverNemesisDB.watchlist["nightblade"] ~= nil')), "/he vengeance add must populate watchlist")
+check(bool(lua.eval('ForeverNemesisDB.watchlist["nightblade"] ~= nil and ForeverNemesisDB.watchlist["nightblade"].note == "Hillsbrad"')),
+      "/he vengeance add Nightblade - Hillsbrad must store note cleanly")
+check(bool(lua.eval('ForeverNemesisDB.watchlist["sarrid backwood"] ~= nil and ForeverNemesisDB.watchlist["sarrid backwood"].name == "Sarrid Backwood"')),
+      "ERR-110.4: /he nemesis add Sarrid Backwood must preserve two-part Forever surname with space!")
 check(bool(lua.eval("ForeverNemesisAlertFrame and ForeverNemesisAlertFrame:IsShown()")), "/he vengance test must open 3D Alert popup")
+check(int(lua.eval("ForeverNemesisAlertFrame:GetWidth()")) == 488 and int(lua.eval("ForeverNemesisAlertFrame:GetHeight()")) == 244,
+      "ERR-110.5: Embedded ForeverNemesisAlertFrame must be 488x244")
 check(bool(lua.eval("ForeverNemesisFrame and ForeverNemesisFrame:IsShown()")), "/he nemesis must open main window")
 
 # Verify WOWEngineOptSubForeverNemesis SettingsPanel & WOWEngineMinimapMenu & WOWEngineGuideFrame Step 5 & FU-117 15-Matrix Hub!
@@ -799,19 +806,73 @@ end)()
 """))
 check(not matrix_has_nemesis, "FU-117 violation: ForeverNemesis MUST NOT appear as a card in Spreadsheets & Graphic Matrices!")
 
-# 2D Overlap checks on WOWEngineGuideFrame (Steps 1..5), WOWEngineMatricesHubFrame, and embedded ForeverNemesis windows across BOTH themes!
+# 2D Overlap + ERR-110 Button-Fit, DB Migration, Class/Rank Backfill & EditBox Placeholders in embedded WOWEngine runtime!
+import re
+
+
+def strip_wow_colors(s: str) -> str:
+    return re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", s or "")
+
+
+lua.execute(r"""
+ForeverNemesisDB.killers["bubba"] = { key = "bubba", name = "Bubba", level = 58, deathsTo = 0, revengeKills = 0, lastZone = "Warsong Gulch" }
+ForeverNemesisDB.killers["sarrid"] = {
+    key = "sarrid", name = "Sarrid", realm = "Backwood", fullName = "Sarrid-Backwood",
+    level = 50, faction = "Alliance", guildName = "Lux Vult", guildRankName = "Squire",
+    deathsTo = 1, deathsToPlayer = 1, revengeKills = 0,
+    lastKillingSpell = "Serpent Sting", lastKillingAmount = 209,
+    knownSpellsUsed = { "Auto Shot", "Serpent Sting" },
+    lastZone = "Warsong Gulch",
+}
+ForeverNemesisDB._err110Migrated = false
+ForeverNemesisDB.schemaVersion = 1
+ForeverNemesis:MigrateDB(ForeverNemesisDB)
+ForeverNemesis.selectedDossierKey = "sarrid backwood"
+ForeverNemesis:RefreshAllUI()
+""")
+check(lua.eval('ForeverNemesisDB.killers["bubba"]') is None, "ERR-110.2: Embedded DB migration must prune 0x/0x Bubba")
+check(lua.eval('ForeverNemesisDB.killers["sarrid backwood"] and ForeverNemesisDB.killers["sarrid backwood"].classFile') == "HUNTER",
+      "ERR-110.3/4: Embedded DB migration must migrate 'Sarrid Backwood' & backfill HUNTER from Serpent Sting!")
+check(strip_wow_colors(str(lua.eval("ForeverNemesisFrame.dossierPane.line2:GetText()"))) == "Faction: Alliance • Rank: Squire",
+      "ERR-110.3: Embedded Dossier must show 'Rank: Squire' without Unranked contradiction!")
+check(strip_wow_colors(str(lua.eval("ForeverNemesisFrame.dossierPane.trackBtn:GetText()"))) == "Track Target: ON",
+      "ERR-110.6: Embedded Dossier per-player toggle must display 'Track Target: ON'!")
+check(str(lua.eval("ForeverNemesisFrame.tab2Pane.addNameBox.placeholderFS:GetText()")) == "Player name...",
+      "ERR-110.6: Embedded Hit List Name EditBox must display 'Player name...' placeholder!")
+
 for theme_mode in ("default", "wow"):
     lua.execute(f'WOWEngine.Theme:SetMode("{theme_mode}", false); ForeverNemesis:RefreshAllUI()')
     for step_i in range(1, 6):
         lua.execute(f"WOWEngine:ShowGuide({step_i}, true)")
         ov_g = [v for v in lua.eval("ResolveFrameRects(WOWEngineGuideFrame)").values()]
         check(len(ov_g) == 0, f"2D Overlap in WOWEngineGuideFrame Step {step_i} ({theme_mode}): {ov_g}")
-    ov_f = [v for v in lua.eval("ResolveFrameRects(ForeverNemesisFrame)").values()]
-    check(len(ov_f) == 0, f"2D Overlap in embedded ForeverNemesisFrame ({theme_mode}): {ov_f}")
+    for tab_idx in (1, 2, 3):
+        lua.execute(f"ForeverNemesis:ToggleMainUI({tab_idx})")
+        ov_f = [v for v in lua.eval("ResolveFrameRects(ForeverNemesisFrame)").values()]
+        check(len(ov_f) == 0, f"2D Overlap in embedded ForeverNemesisFrame Tab {tab_idx} ({theme_mode}): {ov_f}")
+        btns = lua.eval(r"""
+        (function()
+            local out = {}
+            local function walk(n)
+                if not n or not n._shown then return end
+                if n._type == "Button" and tostring(n._text or "") ~= "" then
+                    out[#out + 1] = { text = tostring(n._text), width = tonumber(n._width) or 0 }
+                end
+                for _, c in ipairs(n._children or {}) do walk(c) end
+            end
+            walk(ForeverNemesisFrame)
+            walk(ForeverNemesisAlertFrame)
+            return out
+        end)()
+        """)
+        for b in btns.values():
+            plain = strip_wow_colors(str(b["text"]))
+            check(len(plain) * 7.2 + 16.0 <= float(b["width"]) + 1e-6,
+                  f"ERR-110.1 Embedded Button Overflow ({theme_mode}/Tab{tab_idx}): '{plain}' > {b['width']}px")
     ov_a = [v for v in lua.eval("ResolveFrameRects(ForeverNemesisAlertFrame)").values()]
     check(len(ov_a) == 0, f"2D Overlap in embedded ForeverNemesisAlertFrame ({theme_mode}): {ov_a}")
 
-print("[PASS 3] Slash routing, SettingsPanel, Minimap menu, FU-117 Matrix Hub hygiene & 0 2D overlaps across both themes verified")
+print("[PASS 3] Slash routing, ERR-110 6-defect regression gate, SettingsPanel, Minimap menu, FU-117 Matrix Hub hygiene & 0 2D overlaps across both themes verified")
 
 # ============================================================================
 # 3. Runtime B: Standalone ForeverNemesis Installed Alongside WOWEngine -> Auto-Yield!
@@ -844,4 +905,4 @@ check(bool(lua2.eval('WOWEngine.ForeverNemesis == _G.ForeverNemesis and _G.Forev
       "Standalone ForeverNemesis must transparently link onto WOWEngine NS")
 print("[PASS 4] Standalone + WOWEngine zero-conflict auto-yield verified (0 duplicate frames/hooks)")
 
-print(f"\nALL {PASS_COUNT}/{PASS_COUNT} FU-122 WOWENGINE v1.72.0 EMBED & PARITY ASSERTIONS PASSED 100% GREEN!")
+print(f"\nALL {PASS_COUNT}/{PASS_COUNT} FU-122 + ERR-110 WOWENGINE v1.72.1.01 EMBED & PARITY ASSERTIONS PASSED 100% GREEN!")

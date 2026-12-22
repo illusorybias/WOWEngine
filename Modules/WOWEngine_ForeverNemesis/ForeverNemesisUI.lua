@@ -89,8 +89,42 @@ local function FormatAgo(ts)
     return tostring(math_floor(diff / 86400)) .. "d ago"
 end
 
+local COMPACT_ZONE_MAP = {
+    ["Warsong Gulch"]       = "WSG",
+    ["Arathi Basin"]        = "AB",
+    ["Alterac Valley"]      = "AV",
+    ["Stranglethorn Vale"]  = "STV",
+    ["Hillsbrad Foothills"] = "Hillsbrad",
+    ["Blackrock Mountain"]  = "BRM",
+    ["Eastern Plaguelands"] = "EPL",
+    ["Western Plaguelands"] = "WPL",
+}
+
+local function FitButtonLabel(btn, text, padX)
+    if not btn then return end
+    local pad = tonumber(padX) or 8
+    if text ~= nil and btn.SetText then
+        btn:SetText(text)
+    end
+    local fs = (type(btn.GetFontString) == "function") and btn:GetFontString() or nil
+    if fs then
+        if fs.ClearAllPoints and fs.SetPoint then
+            fs:ClearAllPoints()
+            fs:SetPoint("LEFT", btn, "LEFT", pad, 0)
+            fs:SetPoint("RIGHT", btn, "RIGHT", -pad, 0)
+        end
+        if fs.SetJustifyH then fs:SetJustifyH("CENTER") end
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end
+        if fs.SetMaxLines then pcall(fs.SetMaxLines, fs, 1) end
+    end
+end
+
 local function FormatLevelRaceClass(rec)
     if type(rec) ~= "table" then return "Unknown Character" end
+    if FN.BackfillRecordClassAndRank then
+        FN:BackfillRecordClassAndRank(rec)
+    end
     local lvlTxt = "Lv ??"
     if type(rec.level) == "number" and rec.level > 0 then
         lvlTxt = "Lv " .. tostring(rec.level)
@@ -98,13 +132,60 @@ local function FormatLevelRaceClass(rec)
         lvlTxt = "Lv ?? (Skull)"
     end
     local race = (rec.raceLoc and rec.raceLoc ~= "") and rec.raceLoc or ""
-    local cls = (rec.classLoc and rec.classLoc ~= "") and rec.classLoc
-        or ((rec.classFile and rec.classFile ~= "") and rec.classFile or "Player")
+    local cf = (rec.classFile and rec.classFile ~= "") and str_upper(tostring(rec.classFile)) or ""
+    local clsPlain = (rec.classLoc and rec.classLoc ~= "") and rec.classLoc
+        or ((cf ~= "" and FN.CLASS_LOCALIZED_NAMES and FN.CLASS_LOCALIZED_NAMES[cf]) or (cf ~= "" and cf or "Player"))
+    local clsTxt = (cf ~= "") and FN:ColorizeName(clsPlain, cf) or clsPlain
     local sexTxt = (rec.sex == 2 and " (M)") or (rec.sex == 3 and " (F)") or ""
     if race ~= "" then
-        return lvlTxt .. " " .. race .. " " .. cls .. sexTxt
+        return lvlTxt .. " " .. race .. " " .. clsTxt .. sexTxt
     end
-    return lvlTxt .. " " .. cls .. sexTxt
+    return lvlTxt .. " " .. clsTxt .. sexTxt
+end
+
+local function FormatAlertLocation(zoneRaw, subZoneRaw, x, y)
+    local zone = Trim(tostring(zoneRaw or ""))
+    if zone == "" then zone = "Nearby" end
+    local sub = Trim(tostring(subZoneRaw or ""))
+    if sub ~= "" and str_lower(sub) == str_lower(zone) then
+        sub = ""
+    elseif sub ~= "" then
+        local zFirst = str_match(zone, "^(%S+)")
+        if zFirst and #zFirst >= 4 and str_lower(str_sub(sub, 1, #zFirst + 1)) == (str_lower(zFirst) .. " ") then
+            sub = Trim(str_sub(sub, #zFirst + 2))
+        end
+    end
+    local coordPart = (type(x) == "number" and type(y) == "number") and str_format(" (%.1f, %.1f)", x, y) or ""
+    local base = (sub ~= "") and (zone .. " • " .. sub) or zone
+    local maxBaseLen = 46 - #coordPart
+    if maxBaseLen < 16 then maxBaseLen = 16 end
+    if #base > maxBaseLen then
+        if sub ~= "" and #(zone .. " • ") < maxBaseLen - 3 then
+            local rem = maxBaseLen - #(zone .. " • ") - 2
+            if rem >= 4 then
+                base = zone .. " • " .. str_sub(sub, 1, rem) .. ".."
+            else
+                base = zone
+            end
+        else
+            base = str_sub(zone, 1, maxBaseLen - 2) .. ".."
+        end
+    end
+    return base .. coordPart
+end
+
+local function FormatKillRowZoneKB(zoneRaw, kbSpell)
+    local zone = Trim(tostring(zoneRaw or "Unknown"))
+    local kb = Trim(tostring(kbSpell or ""))
+    if kb == "" then
+        return zone
+    end
+    local full = zone .. " • " .. kb
+    if #full <= 23 then
+        return full
+    end
+    local shortZone = COMPACT_ZONE_MAP[zone] or zone
+    return shortZone .. " • " .. kb
 end
 
 -- ============================================================================
@@ -404,7 +485,29 @@ local function CreateThemedFrame(frameType, name, parent, extra)
     return CreateFrame(frameType, name, parent, tmpl)
 end
 
-local function CreateStyledEditBox(parent, width, height)
+local function UpdateEditBoxPlaceholder(eb)
+    if not eb or not eb.placeholderFS then return end
+    local txt = (type(eb.GetText) == "function" and eb:GetText()) or ""
+    local focused = (type(eb.HasFocus) == "function" and eb:HasFocus() == true) or (eb._hasFocus == true)
+    if txt ~= "" or focused or (eb._placeholderText or "") == "" then
+        eb.placeholderFS:Hide()
+    else
+        if FN:GetActiveTheme() == "wow" then
+            eb.placeholderFS:SetTextColor(0.64, 0.56, 0.44, 0.85)
+        else
+            eb.placeholderFS:SetTextColor(0.55, 0.65, 0.78, 0.85)
+        end
+        eb.placeholderFS:Show()
+    end
+end
+
+local function SetEditBoxValue(eb, txt)
+    if not eb then return end
+    if eb.SetText then eb:SetText(txt or "") end
+    UpdateEditBoxPlaceholder(eb)
+end
+
+local function CreateStyledEditBox(parent, width, height, placeholderText)
     local eb = CreateThemedFrame("EditBox", nil, parent)
     eb:SetSize(width, height)
     eb:SetAutoFocus(false)
@@ -412,7 +515,33 @@ local function CreateStyledEditBox(parent, width, height)
     if eb.SetTextInsets then eb:SetTextInsets(6, 6, 2, 2) end
     if eb.SetMaxLetters then eb:SetMaxLetters(64) end
     FN:ApplyThemeBackdrop(eb, "panel")
+    eb._placeholderText = tostring(placeholderText or "")
+
+    local ph = eb:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    ph:SetPoint("LEFT", eb, "LEFT", 7, 0)
+    ph:SetPoint("RIGHT", eb, "RIGHT", -6, 0)
+    ph:SetHeight(14)
+    ph:SetJustifyH("LEFT")
+    if ph.SetWordWrap then ph:SetWordWrap(false) end
+    ph:SetText(eb._placeholderText)
+    eb.placeholderFS = ph
+
     eb:SetScript("OnEscapePressed", function(selfEb) selfEb:ClearFocus() end)
+    eb:SetScript("OnEditFocusGained", function(selfEb)
+        selfEb._hasFocus = true
+        UpdateEditBoxPlaceholder(selfEb)
+    end)
+    eb:SetScript("OnEditFocusLost", function(selfEb)
+        selfEb._hasFocus = false
+        UpdateEditBoxPlaceholder(selfEb)
+    end)
+    eb:SetScript("OnTextChanged", function(selfEb)
+        UpdateEditBoxPlaceholder(selfEb)
+    end)
+    eb:SetScript("OnShow", function(selfEb)
+        UpdateEditBoxPlaceholder(selfEb)
+    end)
+    UpdateEditBoxPlaceholder(eb)
     return eb
 end
 
@@ -566,20 +695,22 @@ function FN:SyncTargetSecureOverlay()
     local slot = af.targetSlotBtn
     local targetName = Trim(tostring(af._targetExactName or ""))
     if targetName == "" then
-        slot:SetText("Target Nemesis")
+        FitButtonLabel(slot, "Target Nemesis")
         slot:Disable()
         self:DisarmTargetSecureOverlay()
         return
     end
 
-    local shortLabel = (#targetName > 12) and (str_sub(targetName, 1, 11) .. "..") or targetName
+    local firstWord = str_match(targetName, "^(%S+)") or targetName
+    local displayTarget = (#targetName <= 16) and targetName or firstWord
+    local shortLabel = (#displayTarget > 16) and (str_sub(displayTarget, 1, 15) .. "..") or displayTarget
     if InCombat() then
-        slot:SetText("Target (In Combat)")
+        FitButtonLabel(slot, "Target (In Combat)")
         slot:Disable()
         return
     end
 
-    slot:SetText("Target " .. shortLabel)
+    FitButtonLabel(slot, "Target " .. shortLabel)
     slot:Enable()
 
     if not self.targetSecureBtn then
@@ -611,7 +742,7 @@ function FN:SyncTargetSecureOverlay()
     btn:SetAttribute("type1", "macro")
     btn:SetAttribute("macrotext", macro)
     btn:SetAttribute("macrotext1", macro)
-    btn:SetText("|cfff5a623Target " .. shortLabel .. "|r")
+    FitButtonLabel(btn, "|cfff5a623Target " .. shortLabel .. "|r")
 
     local winLvl = (af.GetFrameLevel and af:GetFrameLevel()) or 10
     local slotLvl = (slot.GetFrameLevel and slot:GetFrameLevel()) or (winLvl + 1)
@@ -626,14 +757,14 @@ function FN:SyncTargetSecureOverlay()
 end
 
 -- ============================================================================
--- Window 1: NPCScan-Style 3D Character & Pulled Stats Alert Card (380 x 196)
+-- Window 1: NPCScan-Style 3D Character & Pulled Stats Alert Card (488 x 244)
 -- ============================================================================
 
 function FN:EnsureAlertFrame()
     if self.alertFrame then return self.alertFrame end
 
     local f = CreateThemedFrame("Frame", "ForeverNemesisAlertFrame", UIParent)
-    f:SetSize(380, 196)
+    f:SetSize(488, 244)
     local pos = self:GetSettings().alertPos
     f:SetPoint(pos.point or "TOP", UIParent, pos.point or "TOP", pos.x or 0, pos.y or -132)
     f:SetFrameStrata("HIGH")
@@ -692,7 +823,7 @@ function FN:EnsureAlertFrame()
 
     local hdrTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     hdrTitle:SetPoint("TOPLEFT", 12, -8)
-    hdrTitle:SetWidth(328)
+    hdrTitle:SetWidth(436)
     hdrTitle:SetHeight(16)
     hdrTitle:SetJustifyH("LEFT")
     hdrTitle:SetText("|cffff4d4dNEMESIS DETECTED|r |cfff5a623-- 3D AUTO-SCANNER|r")
@@ -704,9 +835,9 @@ function FN:EnsureAlertFrame()
     closeBtn:SetScript("OnClick", function() f:Hide() end)
     f.closeBtn = closeBtn
 
-    -- Left 3D Character Model Box (110 x 120 at x=12..122, y=-34..-154)
+    -- Left 3D Character Model Box (118 x 156 at x=12..130, y=-34..-190)
     local modelBox = CreateThemedFrame("Frame", nil, f)
-    modelBox:SetSize(110, 120)
+    modelBox:SetSize(118, 156)
     modelBox:SetPoint("TOPLEFT", 12, -34)
     self:ApplyThemeBackdrop(modelBox, "panel")
 
@@ -717,23 +848,23 @@ function FN:EnsureAlertFrame()
     modelBox.model = model
 
     local fbIcon = modelBox:CreateTexture(nil, "ARTWORK")
-    fbIcon:SetSize(40, 40)
-    fbIcon:SetPoint("TOP", modelBox, "TOP", 0, -22)
+    fbIcon:SetSize(44, 44)
+    fbIcon:SetPoint("TOP", modelBox, "TOP", 0, -30)
     modelBox.fallbackIcon = fbIcon
 
     local fbTxt = modelBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    fbTxt:SetPoint("BOTTOM", modelBox, "BOTTOM", 0, 10)
-    fbTxt:SetWidth(98)
+    fbTxt:SetPoint("BOTTOM", modelBox, "BOTTOM", 0, 14)
+    fbTxt:SetWidth(106)
     fbTxt:SetHeight(28)
     fbTxt:SetJustifyH("CENTER")
     modelBox.fallbackText = fbTxt
     f.modelBox = modelBox
 
-    -- Right Pulled Stats Stack (x=130..368, width=238, non-overlapping 16px rows)
+    -- Right Pulled Stats Stack (x=140..476, width=336, 8 non-overlapping rows)
     local function MakeAlertLine(yOff, fontObj, h)
         local fs = f:CreateFontString(nil, "OVERLAY", fontObj or "GameFontHighlightSmall")
-        fs:SetPoint("TOPLEFT", 130, yOff)
-        fs:SetWidth(238)
+        fs:SetPoint("TOPLEFT", 140, yOff)
+        fs:SetWidth(336)
         fs:SetHeight(h or 14)
         fs:SetJustifyH("LEFT")
         if fs.SetWordWrap then fs:SetWordWrap(false) end
@@ -741,18 +872,19 @@ function FN:EnsureAlertFrame()
     end
 
     f.nameFS   = MakeAlertLine(-34,  "GameFontNormalLarge", 16)
-    f.metaFS   = MakeAlertLine(-52,  "GameFontHighlightSmall", 14)
-    f.statFS   = MakeAlertLine(-68,  "GameFontHighlightSmall", 14)
-    f.rivalFS  = MakeAlertLine(-86,  "GameFontHighlightSmall", 14)
-    f.kbNoteFS = MakeAlertLine(-104, "GameFontHighlightSmall", 14)
-    f.locFS    = MakeAlertLine(-122, "GameFontHighlightSmall", 14)
-    f.hintFS   = MakeAlertLine(-140, "GameFontDisableSmall", 14)
+    f.guildFS  = MakeAlertLine(-53,  "GameFontHighlightSmall", 14)
+    f.metaFS   = MakeAlertLine(-70,  "GameFontHighlightSmall", 14)
+    f.statFS   = MakeAlertLine(-87,  "GameFontHighlightSmall", 14)
+    f.rivalFS  = MakeAlertLine(-104, "GameFontHighlightSmall", 14)
+    f.kbNoteFS = MakeAlertLine(-121, "GameFontHighlightSmall", 14)
+    f.locFS    = MakeAlertLine(-138, "GameFontHighlightSmall", 14)
+    f.hintFS   = MakeAlertLine(-155, "GameFontDisableSmall", 14)
 
-    -- Bottom Action Row (y=-162, h=24: [Target] 152px | [Pin Spot] 104px | [Dismiss] 84px)
+    -- Bottom Action Row (y=-204, h=26: [Target] 216px | [Pin Spot] 124px | [Dismiss] 108px)
     local targetSlotBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    targetSlotBtn:SetSize(152, 24)
-    targetSlotBtn:SetPoint("TOPLEFT", 12, -162)
-    targetSlotBtn:SetText("Target Nemesis")
+    targetSlotBtn:SetSize(216, 26)
+    targetSlotBtn:SetPoint("TOPLEFT", 12, -204)
+    FitButtonLabel(targetSlotBtn, "Target Nemesis")
     targetSlotBtn:SetScript("OnEnter", function()
         if not InCombat() then FN:SyncTargetSecureOverlay() end
     end)
@@ -765,9 +897,9 @@ function FN:EnsureAlertFrame()
     f.targetSlotBtn = targetSlotBtn
 
     local pinBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    pinBtn:SetSize(104, 24)
-    pinBtn:SetPoint("TOPLEFT", 172, -162)
-    pinBtn:SetText("Pin Spot")
+    pinBtn:SetSize(124, 26)
+    pinBtn:SetPoint("TOPLEFT", 236, -204)
+    FitButtonLabel(pinBtn, "Pin Spot")
     pinBtn:SetScript("OnClick", function()
         local r = f._currentRec
         if r then
@@ -778,9 +910,9 @@ function FN:EnsureAlertFrame()
     f.pinBtn = pinBtn
 
     local dismissBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    dismissBtn:SetSize(84, 24)
-    dismissBtn:SetPoint("TOPLEFT", 284, -162)
-    dismissBtn:SetText("Dismiss")
+    dismissBtn:SetSize(108, 26)
+    dismissBtn:SetPoint("TOPLEFT", 368, -204)
+    FitButtonLabel(dismissBtn, "Dismiss")
     dismissBtn:SetScript("OnClick", function() f:Hide() end)
     self:StyleButton(dismissBtn, "secondary", false, f)
     f.dismissBtn = dismissBtn
@@ -792,6 +924,9 @@ end
 function FN:PopulateAlertCard(rec, unitToken, sourceLabel, isUpdateOnly)
     if type(rec) ~= "table" then return end
     if IsPlayerDeadNow() then return end
+    if self.BackfillRecordClassAndRank then
+        self:BackfillRecordClassAndRank(rec)
+    end
 
     local f = self:EnsureAlertFrame()
     self:ApplyThemeBackdrop(f, "alert")
@@ -800,12 +935,17 @@ function FN:PopulateAlertCard(rec, unitToken, sourceLabel, isUpdateOnly)
     f._currentRec = rec
     f._targetExactName = rec.name or ""
 
-    local guildPart = (rec.guildName and rec.guildName ~= "")
-        and (" |cff9bb3cc<" .. tostring(rec.guildName) .. ">|r")
-        or ""
-    f.nameFS:SetText(self:ColorizeName(rec.fullName or rec.name, rec.classFile) .. guildPart)
+    f.nameFS:SetText(self:ColorizeName(rec.fullName or rec.name, rec.classFile))
+    if rec.guildName and rec.guildName ~= "" then
+        local gRank = (rec.guildRankName and rec.guildRankName ~= "") and (" (" .. tostring(rec.guildRankName) .. ")") or ""
+        f.guildFS:SetText("|cff9bb3cc<" .. tostring(rec.guildName) .. ">" .. gRank .. "|r")
+    else
+        local facLbl = (rec.faction and rec.faction ~= "") and (tostring(rec.faction) .. " Player") or "No Guild Recorded"
+        f.guildFS:SetText("|cff7f93aa" .. facLbl .. "|r")
+    end
 
-    local rankPart = (rec.pvpRankName and rec.pvpRankName ~= "") and (" • |cfff5a623" .. rec.pvpRankName .. "|r") or ""
+    local dispRank = (self.GetDisplayRank and self:GetDisplayRank(rec)) or (rec.pvpRankName or "")
+    local rankPart = (dispRank ~= "" and dispRank ~= "Unranked") and (" • |cfff5a623" .. dispRank .. "|r") or ""
     f.metaFS:SetText(FormatLevelRaceClass(rec) .. rankPart)
 
     local hpTxt = "-- HP"
@@ -832,9 +972,7 @@ function FN:PopulateAlertCard(rec, unitToken, sourceLabel, isUpdateOnly)
         f.kbNoteFS:SetText("|cff9bb3ccTracked Hit List Target|r")
     end
 
-    local coordPart = (rec.lastX and rec.lastY) and str_format(" (%.1f, %.1f)", rec.lastX, rec.lastY) or ""
-    local zoneName = (rec.lastSubZone and rec.lastSubZone ~= "") and (tostring(rec.lastZone or "") .. " - " .. rec.lastSubZone) or tostring(rec.lastZone or "Nearby")
-    f.locFS:SetText("|cffd7e3f4" .. zoneName .. coordPart .. "|r")
+    f.locFS:SetText("|cffd7e3f4" .. FormatAlertLocation(rec.lastZone, rec.lastSubZone, rec.lastX, rec.lastY) .. "|r")
 
     local has3D = Update3DViewport(f.modelBox, rec, unitToken)
     f.hintFS:SetText(str_format(
@@ -978,7 +1116,7 @@ function FN:EnsureMainFrame()
 
     local f = CreateThemedFrame("Frame", "ForeverNemesisFrame", UIParent)
     _G.ForeverNemesisMainFrame = f
-    f:SetSize(704, 484)
+    f:SetSize(776, 484)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 18)
     f:SetFrameStrata("HIGH")
     if f.SetToplevel then f:SetToplevel(true) end
@@ -1020,7 +1158,7 @@ function FN:EnsureMainFrame()
 
     local titleFS = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     titleFS:SetPoint("TOPLEFT", 44, -10)
-    titleFS:SetWidth(286)
+    titleFS:SetWidth(296)
     titleFS:SetHeight(18)
     titleFS:SetJustifyH("LEFT")
     titleFS:SetText("|cff00aeffForeverNemesis|r |cfff5a623v" .. self.VERSION .. "|r")
@@ -1028,40 +1166,41 @@ function FN:EnsureMainFrame()
 
     local subFS = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     subFS:SetPoint("TOPLEFT", 44, -30)
-    subFS:SetWidth(286)
+    subFS:SetWidth(296)
     subFS:SetHeight(14)
     subFS:SetJustifyH("LEFT")
     subFS:SetText("PvP Kill Ledger & 3D Character Auto-Scanner")
     f.subFS = subFS
 
-    -- Header Action Buttons (x=338..672, non-overlapping 6px gaps)
+    -- Header Action Buttons (x=348..734, generous width + 6px gaps)
     local scanToggleBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    scanToggleBtn:SetSize(112, 24)
-    scanToggleBtn:SetPoint("TOPLEFT", 338, -14)
+    scanToggleBtn:SetSize(116, 24)
+    scanToggleBtn:SetPoint("TOPLEFT", 348, -14)
+    FitButtonLabel(scanToggleBtn, "|cff4cff88Scanner: ON|r")
     scanToggleBtn:SetScript("OnClick", function() FN:ToggleScanner(false) end)
     self:StyleButton(scanToggleBtn, "chip", self:IsScannerEnabled(), f)
     f.scanToggleBtn = scanToggleBtn
 
     local addTargetBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    addTargetBtn:SetSize(104, 24)
-    addTargetBtn:SetPoint("TOPLEFT", 456, -14)
-    addTargetBtn:SetText("+ Add Target")
+    addTargetBtn:SetSize(114, 24)
+    addTargetBtn:SetPoint("TOPLEFT", 470, -14)
+    FitButtonLabel(addTargetBtn, "+ Add Target")
     addTargetBtn:SetScript("OnClick", function() FN:AddCurrentTargetToWatchlist() end)
     self:StyleButton(addTargetBtn, "primary", false, f)
     f.addTargetBtn = addTargetBtn
 
     local guideBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    guideBtn:SetSize(54, 24)
-    guideBtn:SetPoint("TOPLEFT", 566, -14)
-    guideBtn:SetText("? Guide")
+    guideBtn:SetSize(74, 24)
+    guideBtn:SetPoint("TOPLEFT", 590, -14)
+    FitButtonLabel(guideBtn, "? Guide")
     guideBtn:SetScript("OnClick", function() FN:ShowGuide(1, true) end)
     self:StyleButton(guideBtn, "secondary", false, f)
     f.guideBtn = guideBtn
 
     local themeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    themeBtn:SetSize(46, 24)
-    themeBtn:SetPoint("TOPLEFT", 626, -14)
-    themeBtn:SetText("Theme")
+    themeBtn:SetSize(64, 24)
+    themeBtn:SetPoint("TOPLEFT", 670, -14)
+    FitButtonLabel(themeBtn, "Theme")
     themeBtn:SetScript("OnClick", function()
         if FN.wowEngineNS and FN.wowEngineNS.Theme and type(FN.wowEngineNS.Theme.Toggle) == "function" then
             FN.wowEngineNS.Theme:Toggle(true)
@@ -1082,22 +1221,25 @@ function FN:EnsureMainFrame()
 
     -- Top Folder Tab Buttons (y=-58, h=24)
     local tab1Btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tab1Btn:SetSize(148, 24)
+    tab1Btn:SetSize(156, 24)
     tab1Btn:SetPoint("TOPLEFT", 14, -58)
+    FitButtonLabel(tab1Btn, "Kill Ledger (0)")
     tab1Btn:SetScript("OnClick", function() f._activeTab = 1; FN:RefreshMainFrame() end)
     self:StyleButton(tab1Btn, "tab", true, f)
     f.tab1Btn = tab1Btn
 
     local tab2Btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tab2Btn:SetSize(156, 24)
-    tab2Btn:SetPoint("TOPLEFT", 168, -58)
+    tab2Btn:SetSize(180, 24)
+    tab2Btn:SetPoint("TOPLEFT", 176, -58)
+    FitButtonLabel(tab2Btn, "Tracked Hit List (0)")
     tab2Btn:SetScript("OnClick", function() f._activeTab = 2; FN:RefreshMainFrame() end)
     self:StyleButton(tab2Btn, "tab", false, f)
     f.tab2Btn = tab2Btn
 
     local tab3Btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tab3Btn:SetSize(122, 24)
-    tab3Btn:SetPoint("TOPLEFT", 330, -58)
+    tab3Btn:SetSize(146, 24)
+    tab3Btn:SetPoint("TOPLEFT", 362, -58)
+    FitButtonLabel(tab3Btn, "Settings & Audio")
     tab3Btn:SetScript("OnClick", function() f._activeTab = 3; FN:RefreshMainFrame() end)
     self:StyleButton(tab3Btn, "tab", false, f)
     f.tab3Btn = tab3Btn
@@ -1217,15 +1359,15 @@ function FN:EnsureMainFrame()
         end
     end
 
-    -- Left Main Content Pane (438 x 382 at TOPLEFT 14, -88)
+    -- Left Main Content Pane (470 x 382 at TOPLEFT 14, -88)
     local leftPane = CreateThemedFrame("Frame", nil, f)
-    leftPane:SetSize(438, 382)
+    leftPane:SetSize(470, 382)
     leftPane:SetPoint("TOPLEFT", 14, -88)
     self:ApplyThemeBackdrop(leftPane, "panel")
     f.leftPane = leftPane
 
     -- ========================================================================
-    -- TAB 1 PANE: Kill Ledger (All Players Who Killed You)
+    -- TAB 1 PANE: Kill Ledger (All Players Who Killed You / Revenge Kills)
     -- ========================================================================
     local t1 = CreateFrame("Frame", nil, leftPane)
     t1:SetAllPoints(leftPane)
@@ -1238,9 +1380,9 @@ function FN:EnsureMainFrame()
     sLbl:SetJustifyH("LEFT")
     sLbl:SetText("Search:")
 
-    local searchBox = CreateStyledEditBox(t1, 148, 22)
+    local searchBox = CreateStyledEditBox(t1, 164, 22, "Filter name, guild...")
     searchBox:SetPoint("TOPLEFT", 56, -8)
-    searchBox:SetScript("OnTextChanged", function(selfEb)
+    searchBox:HookScript("OnTextChanged", function(selfEb)
         f._searchQuery = str_lower(Trim(selfEb:GetText() or ""))
         f._killPage = 1
         FN:RefreshMainFrame()
@@ -1249,8 +1391,9 @@ function FN:EnsureMainFrame()
     t1.searchBox = searchBox
 
     local sortBtn = CreateFrame("Button", nil, t1, "UIPanelButtonTemplate")
-    sortBtn:SetSize(140, 22)
-    sortBtn:SetPoint("TOPLEFT", 210, -8)
+    sortBtn:SetSize(160, 22)
+    sortBtn:SetPoint("TOPLEFT", 226, -8)
+    FitButtonLabel(sortBtn, SORT_MODES[1].label)
     sortBtn:SetScript("OnClick", function()
         f._sortIdx = (f._sortIdx % #SORT_MODES) + 1
         f._killPage = 1
@@ -1260,9 +1403,9 @@ function FN:EnsureMainFrame()
     t1.sortBtn = sortBtn
 
     local kPrevBtn = CreateFrame("Button", nil, t1, "UIPanelButtonTemplate")
-    kPrevBtn:SetSize(22, 22)
-    kPrevBtn:SetPoint("TOPLEFT", 356, -8)
-    kPrevBtn:SetText("<")
+    kPrevBtn:SetSize(24, 22)
+    kPrevBtn:SetPoint("TOPLEFT", 392, -8)
+    FitButtonLabel(kPrevBtn, "<", 4)
     kPrevBtn:SetScript("OnClick", function()
         if f._killPage > 1 then f._killPage = f._killPage - 1; FN:RefreshMainFrame() end
     end)
@@ -1270,16 +1413,16 @@ function FN:EnsureMainFrame()
     t1.prevBtn = kPrevBtn
 
     local kPageLbl = t1:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    kPageLbl:SetPoint("TOPLEFT", 380, -12)
-    kPageLbl:SetWidth(26)
+    kPageLbl:SetPoint("TOPLEFT", 417, -12)
+    kPageLbl:SetWidth(20)
     kPageLbl:SetHeight(14)
     kPageLbl:SetJustifyH("CENTER")
     t1.pageLbl = kPageLbl
 
     local kNextBtn = CreateFrame("Button", nil, t1, "UIPanelButtonTemplate")
-    kNextBtn:SetSize(22, 22)
-    kNextBtn:SetPoint("TOPLEFT", 408, -8)
-    kNextBtn:SetText(">")
+    kNextBtn:SetSize(24, 22)
+    kNextBtn:SetPoint("TOPLEFT", 438, -8)
+    FitButtonLabel(kNextBtn, ">", 4)
     kNextBtn:SetScript("OnClick", function()
         f._killPage = f._killPage + 1
         FN:RefreshMainFrame()
@@ -1297,16 +1440,16 @@ function FN:EnsureMainFrame()
         fs:SetText("|cfff5a623" .. txt .. "|r")
         return fs
     end
-    MakeColHdr(t1, 10,  -36, 40,  "Scan")
-    MakeColHdr(t1, 55,  -36, 134, "Player / Class")
-    MakeColHdr(t1, 195, -36, 54,  "Killed U")
-    MakeColHdr(t1, 254, -36, 54,  "Revenge")
-    MakeColHdr(t1, 314, -36, 114, "Zone / Last KB")
+    MakeColHdr(t1, 10,  -36, 38,  "Scan")
+    MakeColHdr(t1, 54,  -36, 146, "Player / Class")
+    MakeColHdr(t1, 204, -36, 46,  "Killed")
+    MakeColHdr(t1, 254, -36, 50,  "Revenge")
+    MakeColHdr(t1, 308, -36, 152, "Zone / Last KB")
 
     t1.rows = {}
     for i = 1, 10 do
         local rf = CreateFrame("Frame", nil, t1)
-        rf:SetSize(422, 28)
+        rf:SetSize(454, 28)
         rf:SetPoint("TOPLEFT", 8, -55 - (i - 1) * 30)
 
         local bg = rf:CreateTexture(nil, "BACKGROUND")
@@ -1315,8 +1458,9 @@ function FN:EnsureMainFrame()
         rf.bg = bg
 
         local huntBtn = CreateFrame("Button", nil, rf, "UIPanelButtonTemplate")
-        huntBtn:SetSize(40, 22)
+        huntBtn:SetSize(38, 22)
         huntBtn:SetPoint("TOPLEFT", 2, -3)
+        FitButtonLabel(huntBtn, "+", 4)
         huntBtn:SetScript("OnClick", function()
             if rf._key then FN:ToggleWatchTarget(rf._key) end
         end)
@@ -1324,8 +1468,8 @@ function FN:EnsureMainFrame()
         rf.huntBtn = huntBtn
 
         local selBtn = CreateFrame("Button", nil, rf)
-        selBtn:SetSize(374, 24)
-        selBtn:SetPoint("TOPLEFT", 46, -2)
+        selBtn:SetSize(408, 24)
+        selBtn:SetPoint("TOPLEFT", 44, -2)
         selBtn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
         selBtn:SetScript("OnClick", function()
             if rf._key then
@@ -1337,29 +1481,29 @@ function FN:EnsureMainFrame()
 
         local nmFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         nmFS:SetPoint("TOPLEFT", 2, -5)
-        nmFS:SetWidth(136)
+        nmFS:SetWidth(146)
         nmFS:SetHeight(14)
         nmFS:SetJustifyH("LEFT")
         if nmFS.SetWordWrap then nmFS:SetWordWrap(false) end
         rf.nameFS = nmFS
 
         local dthFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        dthFS:SetPoint("TOPLEFT", 142, -5)
-        dthFS:SetWidth(54)
+        dthFS:SetPoint("TOPLEFT", 152, -5)
+        dthFS:SetWidth(46)
         dthFS:SetHeight(14)
         dthFS:SetJustifyH("LEFT")
         rf.deathsFS = dthFS
 
         local revFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        revFS:SetPoint("TOPLEFT", 201, -5)
-        revFS:SetWidth(54)
+        revFS:SetPoint("TOPLEFT", 202, -5)
+        revFS:SetWidth(50)
         revFS:SetHeight(14)
         revFS:SetJustifyH("LEFT")
         rf.revFS = revFS
 
         local znFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        znFS:SetPoint("TOPLEFT", 260, -5)
-        znFS:SetWidth(110)
+        znFS:SetPoint("TOPLEFT", 256, -5)
+        znFS:SetWidth(150)
         znFS:SetHeight(14)
         znFS:SetJustifyH("LEFT")
         if znFS.SetWordWrap then znFS:SetWordWrap(false) end
@@ -1370,9 +1514,10 @@ function FN:EnsureMainFrame()
 
     local t1Foot = t1:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     t1Foot:SetPoint("TOPLEFT", 10, -359)
-    t1Foot:SetWidth(418)
+    t1Foot:SetWidth(450)
     t1Foot:SetHeight(14)
     t1Foot:SetJustifyH("LEFT")
+    if t1Foot.SetWordWrap then t1Foot:SetWordWrap(false) end
     t1.footerFS = t1Foot
 
     -- ========================================================================
@@ -1382,12 +1527,12 @@ function FN:EnsureMainFrame()
     t2:SetAllPoints(leftPane)
     f.tab2Pane = t2
 
-    local addNameBox = CreateStyledEditBox(t2, 146, 22)
+    local addNameBox = CreateStyledEditBox(t2, 156, 22, "Player name...")
     addNameBox:SetPoint("TOPLEFT", 8, -8)
     t2.addNameBox = addNameBox
 
-    local addNoteBox = CreateStyledEditBox(t2, 156, 22)
-    addNoteBox:SetPoint("TOPLEFT", 160, -8)
+    local addNoteBox = CreateStyledEditBox(t2, 162, 22, "Optional note...")
+    addNoteBox:SetPoint("TOPLEFT", 170, -8)
     t2.addNoteBox = addNoteBox
 
     local function SubmitManualAdd()
@@ -1398,10 +1543,12 @@ function FN:EnsureMainFrame()
             return
         end
         if FN:AddToWatchlist(nm, nt, false) then
-            addNameBox:SetText("")
-            addNoteBox:SetText("")
+            SetEditBoxValue(addNameBox, "")
+            SetEditBoxValue(addNoteBox, "")
             addNameBox:ClearFocus()
             addNoteBox:ClearFocus()
+            UpdateEditBoxPlaceholder(addNameBox)
+            UpdateEditBoxPlaceholder(addNoteBox)
         end
     end
 
@@ -1409,24 +1556,24 @@ function FN:EnsureMainFrame()
     addNoteBox:SetScript("OnEnterPressed", SubmitManualAdd)
 
     local addSubmitBtn = CreateFrame("Button", nil, t2, "UIPanelButtonTemplate")
-    addSubmitBtn:SetSize(108, 22)
-    addSubmitBtn:SetPoint("TOPLEFT", 322, -8)
-    addSubmitBtn:SetText("+ Add Nemesis")
+    addSubmitBtn:SetSize(124, 22)
+    addSubmitBtn:SetPoint("TOPLEFT", 338, -8)
+    FitButtonLabel(addSubmitBtn, "+ Add Nemesis")
     addSubmitBtn:SetScript("OnClick", SubmitManualAdd)
     self:StyleButton(addSubmitBtn, "primary", false, f)
     t2.addSubmitBtn = addSubmitBtn
 
     local wHintFS = t2:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     wHintFS:SetPoint("TOPLEFT", 10, -37)
-    wHintFS:SetWidth(246)
+    wHintFS:SetWidth(276)
     wHintFS:SetHeight(14)
     wHintFS:SetJustifyH("LEFT")
-    wHintFS:SetText("Name Box  |  Optional Note  |  Auto-Scans Live")
+    wHintFS:SetText("Enter Name & Note above, or target in-game:")
 
     local wTgtBtn = CreateFrame("Button", nil, t2, "UIPanelButtonTemplate")
-    wTgtBtn:SetSize(88, 20)
-    wTgtBtn:SetPoint("TOPLEFT", 262, -34)
-    wTgtBtn:SetText("+ Target")
+    wTgtBtn:SetSize(90, 20)
+    wTgtBtn:SetPoint("TOPLEFT", 292, -34)
+    FitButtonLabel(wTgtBtn, "+ Target")
     wTgtBtn:SetScript("OnClick", function()
         local nt = Trim(addNoteBox:GetText() or "")
         FN:AddCurrentTargetToWatchlist(nt ~= "" and nt or nil)
@@ -1435,9 +1582,9 @@ function FN:EnsureMainFrame()
     t2.wTgtBtn = wTgtBtn
 
     local wPrevBtn = CreateFrame("Button", nil, t2, "UIPanelButtonTemplate")
-    wPrevBtn:SetSize(22, 20)
-    wPrevBtn:SetPoint("TOPLEFT", 356, -34)
-    wPrevBtn:SetText("<")
+    wPrevBtn:SetSize(24, 20)
+    wPrevBtn:SetPoint("TOPLEFT", 388, -34)
+    FitButtonLabel(wPrevBtn, "<", 4)
     wPrevBtn:SetScript("OnClick", function()
         if f._watchPage > 1 then f._watchPage = f._watchPage - 1; FN:RefreshMainFrame() end
     end)
@@ -1445,16 +1592,16 @@ function FN:EnsureMainFrame()
     t2.prevBtn = wPrevBtn
 
     local wPageLbl = t2:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    wPageLbl:SetPoint("TOPLEFT", 380, -37)
-    wPageLbl:SetWidth(26)
+    wPageLbl:SetPoint("TOPLEFT", 413, -37)
+    wPageLbl:SetWidth(24)
     wPageLbl:SetHeight(14)
     wPageLbl:SetJustifyH("CENTER")
     t2.pageLbl = wPageLbl
 
     local wNextBtn = CreateFrame("Button", nil, t2, "UIPanelButtonTemplate")
-    wNextBtn:SetSize(22, 20)
-    wNextBtn:SetPoint("TOPLEFT", 408, -34)
-    wNextBtn:SetText(">")
+    wNextBtn:SetSize(24, 20)
+    wNextBtn:SetPoint("TOPLEFT", 438, -34)
+    FitButtonLabel(wNextBtn, ">", 4)
     wNextBtn:SetScript("OnClick", function()
         f._watchPage = f._watchPage + 1
         FN:RefreshMainFrame()
@@ -1463,15 +1610,15 @@ function FN:EnsureMainFrame()
     t2.nextBtn = wNextBtn
 
     MakeColHdr(t2, 10,  -58, 36,  "On")
-    MakeColHdr(t2, 52,  -58, 134, "Tracked Character")
-    MakeColHdr(t2, 190, -58, 52,  "Seen")
-    MakeColHdr(t2, 246, -58, 122, "Last Sighting / Note")
-    MakeColHdr(t2, 374, -58, 56,  "Test/Del")
+    MakeColHdr(t2, 52,  -58, 148, "Tracked Character")
+    MakeColHdr(t2, 204, -58, 38,  "Seen")
+    MakeColHdr(t2, 246, -58, 156, "Last Sighting / Note")
+    MakeColHdr(t2, 406, -58, 54,  "Test/Del")
 
     t2.rows = {}
     for i = 1, 9 do
         local rf = CreateFrame("Frame", nil, t2)
-        rf:SetSize(422, 28)
+        rf:SetSize(454, 28)
         rf:SetPoint("TOPLEFT", 8, -76 - (i - 1) * 31)
 
         local bg = rf:CreateTexture(nil, "BACKGROUND")
@@ -1482,6 +1629,7 @@ function FN:EnsureMainFrame()
         local enBtn = CreateFrame("Button", nil, rf, "UIPanelButtonTemplate")
         enBtn:SetSize(36, 22)
         enBtn:SetPoint("TOPLEFT", 2, -3)
+        FitButtonLabel(enBtn, "ON", 4)
         enBtn:SetScript("OnClick", function()
             if rf._key then
                 local db = FN:GetDB()
@@ -1493,7 +1641,7 @@ function FN:EnsureMainFrame()
         rf.enBtn = enBtn
 
         local selBtn = CreateFrame("Button", nil, rf)
-        selBtn:SetSize(322, 24)
+        selBtn:SetSize(354, 24)
         selBtn:SetPoint("TOPLEFT", 42, -2)
         selBtn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
         selBtn:SetScript("OnClick", function()
@@ -1506,31 +1654,31 @@ function FN:EnsureMainFrame()
 
         local nmFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         nmFS:SetPoint("TOPLEFT", 2, -5)
-        nmFS:SetWidth(134)
+        nmFS:SetWidth(148)
         nmFS:SetHeight(14)
         nmFS:SetJustifyH("LEFT")
         if nmFS.SetWordWrap then nmFS:SetWordWrap(false) end
         rf.nameFS = nmFS
 
         local snFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        snFS:SetPoint("TOPLEFT", 140, -5)
-        snFS:SetWidth(50)
+        snFS:SetPoint("TOPLEFT", 154, -5)
+        snFS:SetWidth(38)
         snFS:SetHeight(14)
         snFS:SetJustifyH("LEFT")
         rf.seenFS = snFS
 
         local ntFS = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        ntFS:SetPoint("TOPLEFT", 194, -5)
-        ntFS:SetWidth(124)
+        ntFS:SetPoint("TOPLEFT", 196, -5)
+        ntFS:SetWidth(156)
         ntFS:SetHeight(14)
         ntFS:SetJustifyH("LEFT")
         if ntFS.SetWordWrap then ntFS:SetWordWrap(false) end
         rf.noteFS = ntFS
 
         local testRowBtn = CreateFrame("Button", nil, rf, "UIPanelButtonTemplate")
-        testRowBtn:SetSize(26, 22)
-        testRowBtn:SetPoint("TOPLEFT", 368, -3)
-        testRowBtn:SetText("!")
+        testRowBtn:SetSize(24, 22)
+        testRowBtn:SetPoint("TOPLEFT", 400, -3)
+        FitButtonLabel(testRowBtn, "!", 4)
         testRowBtn:SetScript("OnClick", function()
             if rf._key then FN:TriggerTestPreview(rf._key) end
         end)
@@ -1538,9 +1686,9 @@ function FN:EnsureMainFrame()
         rf.testRowBtn = testRowBtn
 
         local delRowBtn = CreateFrame("Button", nil, rf, "UIPanelButtonTemplate")
-        delRowBtn:SetSize(22, 22)
-        delRowBtn:SetPoint("TOPLEFT", 398, -3)
-        delRowBtn:SetText("X")
+        delRowBtn:SetSize(24, 22)
+        delRowBtn:SetPoint("TOPLEFT", 428, -3)
+        FitButtonLabel(delRowBtn, "X", 4)
         delRowBtn:SetScript("OnClick", function()
             if rf._key then FN:RemoveFromWatchlist(rf._key, false) end
         end)
@@ -1552,9 +1700,10 @@ function FN:EnsureMainFrame()
 
     local t2Foot = t2:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     t2Foot:SetPoint("TOPLEFT", 10, -359)
-    t2Foot:SetWidth(418)
+    t2Foot:SetWidth(450)
     t2Foot:SetHeight(14)
     t2Foot:SetJustifyH("LEFT")
+    if t2Foot.SetWordWrap then t2Foot:SetWordWrap(false) end
     t2.footerFS = t2Foot
 
     -- ========================================================================
@@ -1595,8 +1744,9 @@ function FN:EnsureMainFrame()
     end)
 
     local soundBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
-    soundBtn:SetSize(204, 24)
+    soundBtn:SetSize(218, 24)
     soundBtn:SetPoint("TOPLEFT", 12, -256)
+    FitButtonLabel(soundBtn, "Sound: Raid Warning")
     soundBtn:SetScript("OnClick", function()
         local s = FN:GetSettings()
         local idx = 1
@@ -1612,8 +1762,9 @@ function FN:EnsureMainFrame()
     t3.soundBtn = soundBtn
 
     local cdBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
-    cdBtn:SetSize(198, 24)
-    cdBtn:SetPoint("TOPLEFT", 224, -256)
+    cdBtn:SetSize(218, 24)
+    cdBtn:SetPoint("TOPLEFT", 240, -256)
+    FitButtonLabel(cdBtn, "Alert Cooldown: 45s")
     cdBtn:SetScript("OnClick", function()
         local s = FN:GetSettings()
         local idx = 1
@@ -1627,41 +1778,41 @@ function FN:EnsureMainFrame()
     t3.cdBtn = cdBtn
 
     local testAlertBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
-    testAlertBtn:SetSize(204, 26)
+    testAlertBtn:SetSize(218, 26)
     testAlertBtn:SetPoint("TOPLEFT", 12, -290)
-    testAlertBtn:SetText("|cff4cff88Test 3D Nemesis Alert|r")
+    FitButtonLabel(testAlertBtn, "|cff4cff88Test 3D Nemesis Alert|r")
     testAlertBtn:SetScript("OnClick", function() FN:TriggerTestPreview() end)
     self:StyleButton(testAlertBtn, "primary", false, f)
     t3.testAlertBtn = testAlertBtn
 
     local resetPosBtn = CreateFrame("Button", nil, t3, "UIPanelButtonTemplate")
-    resetPosBtn:SetSize(198, 26)
-    resetPosBtn:SetPoint("TOPLEFT", 224, -290)
-    resetPosBtn:SetText("Reset Alert & Pill Pos")
+    resetPosBtn:SetSize(218, 26)
+    resetPosBtn:SetPoint("TOPLEFT", 240, -290)
+    FitButtonLabel(resetPosBtn, "Reset Alert & Pill Pos")
     resetPosBtn:SetScript("OnClick", function() FN:ResetPositions() end)
     self:StyleButton(resetPosBtn, "secondary", false, f)
     t3.resetPosBtn = resetPosBtn
 
     local tosFS = t3:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     tosFS:SetPoint("TOPLEFT", 12, -328)
-    tosFS:SetWidth(412)
+    tosFS:SetWidth(446)
     tosFS:SetHeight(42)
     tosFS:SetJustifyH("LEFT")
     tosFS:SetJustifyV("TOP")
     tosFS:SetText("100% Interface 16001 & Blizzard TOS Compliant: Uses Blizzard Death Recap, Nameplates, Mouseover, Target, Soft-Enemy & Nearby Emotes (zero restricted combat-log calls). Supports /nemesis (/fn) and /vengeance (/fv).")
 
     -- ========================================================================
-    -- RIGHT PANE: 3D Character Dossier & Complete Pulled Stats (232 x 382)
+    -- RIGHT PANE: 3D Character Dossier & Complete Pulled Stats (272 x 382)
     -- ========================================================================
     local dp = CreateThemedFrame("Frame", nil, f)
-    dp:SetSize(232, 382)
-    dp:SetPoint("TOPLEFT", 458, -88)
+    dp:SetSize(272, 382)
+    dp:SetPoint("TOPLEFT", 490, -88)
     self:ApplyThemeBackdrop(dp, "panel")
     f.dossierPane = dp
 
     local dNameFS = dp:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     dNameFS:SetPoint("TOPLEFT", 10, -8)
-    dNameFS:SetWidth(212)
+    dNameFS:SetWidth(252)
     dNameFS:SetHeight(16)
     dNameFS:SetJustifyH("LEFT")
     if dNameFS.SetWordWrap then dNameFS:SetWordWrap(false) end
@@ -1669,14 +1820,14 @@ function FN:EnsureMainFrame()
 
     local dGuildFS = dp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     dGuildFS:SetPoint("TOPLEFT", 10, -25)
-    dGuildFS:SetWidth(212)
+    dGuildFS:SetWidth(252)
     dGuildFS:SetHeight(14)
     dGuildFS:SetJustifyH("LEFT")
     if dGuildFS.SetWordWrap then dGuildFS:SetWordWrap(false) end
     dp.guildFS = dGuildFS
 
     local dModelBox = CreateThemedFrame("Frame", nil, dp)
-    dModelBox:SetSize(212, 128)
+    dModelBox:SetSize(252, 128)
     dModelBox:SetPoint("TOPLEFT", 10, -42)
     self:ApplyThemeBackdrop(dModelBox, "panel")
 
@@ -1693,7 +1844,7 @@ function FN:EnsureMainFrame()
 
     local dFbTxt = dModelBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     dFbTxt:SetPoint("BOTTOM", dModelBox, "BOTTOM", 0, 12)
-    dFbTxt:SetWidth(194)
+    dFbTxt:SetWidth(232)
     dFbTxt:SetHeight(28)
     dFbTxt:SetJustifyH("CENTER")
     dModelBox.fallbackText = dFbTxt
@@ -1702,7 +1853,7 @@ function FN:EnsureMainFrame()
     local function MakeDossierLine(yOff)
         local fs = dp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         fs:SetPoint("TOPLEFT", 10, yOff)
-        fs:SetWidth(212)
+        fs:SetWidth(252)
         fs:SetHeight(14)
         fs:SetJustifyH("LEFT")
         if fs.SetWordWrap then fs:SetWordWrap(false) end
@@ -1717,18 +1868,19 @@ function FN:EnsureMainFrame()
     dp.line6 = MakeDossierLine(-256)
     dp.line7 = MakeDossierLine(-272)
 
-    local dNoteBox = CreateStyledEditBox(dp, 154, 22)
+    local dNoteBox = CreateStyledEditBox(dp, 188, 22, "Add note for player...")
     dNoteBox:SetPoint("TOPLEFT", 10, -294)
     dp.noteBox = dNoteBox
 
     local dSaveNoteBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
-    dSaveNoteBtn:SetSize(54, 22)
-    dSaveNoteBtn:SetPoint("TOPLEFT", 168, -294)
-    dSaveNoteBtn:SetText("Save")
+    dSaveNoteBtn:SetSize(60, 22)
+    dSaveNoteBtn:SetPoint("TOPLEFT", 202, -294)
+    FitButtonLabel(dSaveNoteBtn, "Save")
     dSaveNoteBtn:SetScript("OnClick", function()
         if FN.selectedDossierKey then
             FN:SetNote(FN.selectedDossierKey, dNoteBox:GetText() or "")
             dNoteBox:ClearFocus()
+            UpdateEditBoxPlaceholder(dNoteBox)
             FN:Print("Saved note for selected Nemesis.")
         end
     end)
@@ -1737,8 +1889,9 @@ function FN:EnsureMainFrame()
     dp.saveNoteBtn = dSaveNoteBtn
 
     local dTrackBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
-    dTrackBtn:SetSize(104, 22)
+    dTrackBtn:SetSize(142, 22)
     dTrackBtn:SetPoint("TOPLEFT", 10, -322)
+    FitButtonLabel(dTrackBtn, "Track Target: OFF")
     dTrackBtn:SetScript("OnClick", function()
         if FN.selectedDossierKey then FN:ToggleWatchTarget(FN.selectedDossierKey) end
     end)
@@ -1746,9 +1899,9 @@ function FN:EnsureMainFrame()
     dp.trackBtn = dTrackBtn
 
     local dPinBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
-    dPinBtn:SetSize(104, 22)
-    dPinBtn:SetPoint("TOPLEFT", 118, -322)
-    dPinBtn:SetText("Pin Last Spot")
+    dPinBtn:SetSize(106, 22)
+    dPinBtn:SetPoint("TOPLEFT", 156, -322)
+    FitButtonLabel(dPinBtn, "Pin Spot")
     dPinBtn:SetScript("OnClick", function()
         if FN.selectedDossierKey then
             local dos = FN:GetUnifiedDossier(FN.selectedDossierKey)
@@ -1759,9 +1912,9 @@ function FN:EnsureMainFrame()
     dp.pinBtn = dPinBtn
 
     local dAlertBtn = CreateFrame("Button", nil, dp, "UIPanelButtonTemplate")
-    dAlertBtn:SetSize(212, 22)
+    dAlertBtn:SetSize(252, 22)
     dAlertBtn:SetPoint("TOPLEFT", 10, -348)
-    dAlertBtn:SetText("Preview 3D Alert Popup")
+    FitButtonLabel(dAlertBtn, "Preview 3D Alert Popup")
     dAlertBtn:SetScript("OnClick", function()
         FN:TriggerTestPreview(FN.selectedDossierKey)
     end)
@@ -1793,13 +1946,13 @@ function FN:RefreshDossierPane()
         dp.line5:SetText("Last Killing-Blow Ability & Known Spells")
         dp.line6:SetText("Sighting Zone, Map Coordinates & Notes")
         dp.line7:SetText("Click [Preview 3D Alert Popup] to test!")
-        dp.noteBox:SetText("")
+        SetEditBoxValue(dp.noteBox, "")
         dp.noteBox:Disable()
         dp.saveNoteBtn:Disable()
-        dp.trackBtn:SetText("+ Auto-Scan")
+        FitButtonLabel(dp.trackBtn, "Track Target: OFF")
         dp.trackBtn:Disable()
         dp.pinBtn:Disable()
-        dp.alertBtn:SetText("Test 3D Alert (Self)")
+        FitButtonLabel(dp.alertBtn, "Test 3D Alert (Self)")
         return
     end
 
@@ -1816,7 +1969,7 @@ function FN:RefreshDossierPane()
 
     dp.line1:SetText(FormatLevelRaceClass(dos))
     local fac = (dos.faction and dos.faction ~= "") and dos.faction or "Unknown"
-    local rnk = (dos.pvpRankName and dos.pvpRankName ~= "") and dos.pvpRankName or "Unranked"
+    local rnk = (self.GetDisplayRank and self:GetDisplayRank(dos)) or ((dos.pvpRankName and dos.pvpRankName ~= "") and dos.pvpRankName or "Unranked")
     dp.line2:SetText("Faction: |cfff5a623" .. fac .. "|r • Rank: |cfff5a623" .. rnk .. "|r")
 
     local hpStr = (type(dos.maxHP) == "number" and dos.maxHP > 100) and (self:FormatNumber(dos.maxHP) .. " HP") or "-- HP"
@@ -1846,14 +1999,14 @@ function FN:RefreshDossierPane()
 
     dp.noteBox:Enable()
     if not dp.noteBox:HasFocus() then
-        dp.noteBox:SetText(dos.note or "")
+        SetEditBoxValue(dp.noteBox, dos.note or "")
     end
     dp.saveNoteBtn:Enable()
     dp.trackBtn:Enable()
-    dp.trackBtn:SetText(dos.watchEnabled and "|cff4cff88Scanning: ON|r" or "+ Auto-Scan")
+    FitButtonLabel(dp.trackBtn, dos.watchEnabled and "|cff4cff88Track Target: ON|r" or "|cff9bb3ccTrack Target: OFF|r")
     self:StyleButton(dp.trackBtn, "chip", dos.watchEnabled == true, f)
     dp.pinBtn:SetEnabled(dos.lastMapID ~= nil and dos.lastX ~= nil)
-    dp.alertBtn:SetText("Preview 3D Alert Popup")
+    FitButtonLabel(dp.alertBtn, "Preview 3D Alert Popup")
 end
 
 function FN:RefreshMainFrame()
@@ -1883,17 +2036,18 @@ function FN:RefreshMainFrame()
 
     local scanOn = self:IsScannerEnabled()
     if scanOn then
-        f.scanToggleBtn:SetText("|cff4cff88Scanner: ON|r")
+        FitButtonLabel(f.scanToggleBtn, "|cff4cff88Scanner: ON|r")
     else
-        f.scanToggleBtn:SetText("|cff9bb3ccScanner: OFF|r")
+        FitButtonLabel(f.scanToggleBtn, "|cff9bb3ccScanner: OFF|r")
     end
     self:StyleButton(f.scanToggleBtn, "chip", scanOn, f)
 
-    -- Collect Kill Ledger & Watchlist arrays
+    -- Collect Kill Ledger (STRICTLY deathsTo > 0 or revengeKills > 0!) & Watchlist arrays
     local killList = {}
-    local totalDeaths, totalRevenge = 0, 0
+    local kTotalCount, totalDeaths, totalRevenge = 0, 0, 0
     for k, rec in pairs(db.killers) do
-        if type(rec) == "table" then
+        if self:IsEligibleKillLedgerRecord(rec) then
+            kTotalCount = kTotalCount + 1
             local d = tonumber(rec.deathsTo) or 0
             totalDeaths = totalDeaths + d
             totalRevenge = totalRevenge + (tonumber(rec.revengeKills) or 0)
@@ -1946,19 +2100,20 @@ function FN:RefreshMainFrame()
         return str_lower(a.name or "") < str_lower(b.name or "")
     end)
 
+    if self.selectedDossierKey and not self:GetUnifiedDossier(self.selectedDossierKey) then
+        self.selectedDossierKey = nil
+    end
     if not self.selectedDossierKey then
         if killList[1] then self.selectedDossierKey = killList[1].key
         elseif watchList[1] then self.selectedDossierKey = watchList[1].key end
     end
 
-    local kTotalCount = 0
-    for _ in pairs(db.killers) do kTotalCount = kTotalCount + 1 end
     local wTotalCount = 0
     for _ in pairs(db.watchlist) do wTotalCount = wTotalCount + 1 end
 
-    f.tab1Btn:SetText((f._activeTab == 1 and "|cfff5a623" or "") .. "Kill Ledger (" .. tostring(kTotalCount) .. ")" .. (f._activeTab == 1 and "|r" or ""))
-    f.tab2Btn:SetText((f._activeTab == 2 and "|cfff5a623" or "") .. "Tracked Hit List (" .. tostring(wTotalCount) .. ")" .. (f._activeTab == 2 and "|r" or ""))
-    f.tab3Btn:SetText((f._activeTab == 3 and "|cfff5a623" or "") .. "Settings & Audio" .. (f._activeTab == 3 and "|r" or ""))
+    FitButtonLabel(f.tab1Btn, (f._activeTab == 1 and "|cfff5a623" or "") .. "Kill Ledger (" .. tostring(kTotalCount) .. ")" .. (f._activeTab == 1 and "|r" or ""))
+    FitButtonLabel(f.tab2Btn, (f._activeTab == 2 and "|cfff5a623" or "") .. "Tracked Hit List (" .. tostring(wTotalCount) .. ")" .. (f._activeTab == 2 and "|r" or ""))
+    FitButtonLabel(f.tab3Btn, (f._activeTab == 3 and "|cfff5a623" or "") .. "Settings & Audio" .. (f._activeTab == 3 and "|r" or ""))
 
     self:StyleButton(f.tab1Btn, "tab", f._activeTab == 1, f)
     self:StyleButton(f.tab2Btn, "tab", f._activeTab == 2, f)
@@ -1974,7 +2129,8 @@ function FN:RefreshMainFrame()
     -- Populate Tab 1
     local t1 = f.tab1Pane
     self:ApplyThemeBackdrop(t1.searchBox, "panel")
-    t1.sortBtn:SetText(SORT_MODES[f._sortIdx].label)
+    UpdateEditBoxPlaceholder(t1.searchBox)
+    FitButtonLabel(t1.sortBtn, SORT_MODES[f._sortIdx].label)
     local kMaxPage = math_max(1, math_floor((#killList + 9) / 10))
     if f._killPage > kMaxPage then f._killPage = kMaxPage end
     t1.pageLbl:SetText(tostring(f._killPage) .. "/" .. tostring(kMaxPage))
@@ -1998,15 +2154,14 @@ function FN:RefreshMainFrame()
                     else row.bg:SetColorTexture(0.08, 0.16, 0.28, (i % 2 == 0) and 0.45 or 0.25) end
                 end
             end
-            row.huntBtn:SetText(entry.watchEnabled and "|cff4cff88ON|r" or "+")
+            FitButtonLabel(row.huntBtn, entry.watchEnabled and "|cff4cff88ON|r" or "+", 4)
             self:StyleButton(row.huntBtn, "chip", entry.watchEnabled == true, f)
             local lvlPart = (type(entry.level) == "number" and entry.level > 0) and (" L" .. tostring(entry.level))
                 or (entry.isSkullLevel and " ??" or "")
             row.nameFS:SetText(self:ColorizeName(entry.name, entry.classFile) .. "|cff9bb3cc" .. lvlPart .. "|r")
             row.deathsFS:SetText("|cffff4d4d" .. tostring(entry.deathsTo or 0) .. "x|r")
             row.revFS:SetText("|cff4cff88" .. tostring(entry.revengeKills or 0) .. "x|r")
-            local kb = (entry.lastKillingSpell and entry.lastKillingSpell ~= "") and (" • " .. entry.lastKillingSpell) or ""
-            row.zoneFS:SetText(tostring(entry.lastZone or FormatAgo(entry.lastKilledMeAt)) .. kb)
+            row.zoneFS:SetText(FormatKillRowZoneKB(entry.lastZone or FormatAgo(entry.lastKilledMeAt), entry.lastKillingSpell))
             row:Show()
         else
             row._key = nil
@@ -2014,7 +2169,7 @@ function FN:RefreshMainFrame()
         end
     end
     t1.footerFS:SetText(str_format(
-        "PvP Deaths Logged: %d  |  Revenge Kills: %d  |  Click [+] to Auto-Scan or row for 3D Dossier",
+        "PvP Deaths: %d  |  Revenge: %d  |  Click [+] to Track or row for Dossier",
         totalDeaths, totalRevenge
     ))
 
@@ -2022,6 +2177,8 @@ function FN:RefreshMainFrame()
     local t2 = f.tab2Pane
     self:ApplyThemeBackdrop(t2.addNameBox, "panel")
     self:ApplyThemeBackdrop(t2.addNoteBox, "panel")
+    UpdateEditBoxPlaceholder(t2.addNameBox)
+    UpdateEditBoxPlaceholder(t2.addNoteBox)
     local wMaxPage = math_max(1, math_floor((#watchList + 8) / 9))
     if f._watchPage > wMaxPage then f._watchPage = wMaxPage end
     t2.pageLbl:SetText(tostring(f._watchPage) .. "/" .. tostring(wMaxPage))
@@ -2045,9 +2202,12 @@ function FN:RefreshMainFrame()
                     else row.bg:SetColorTexture(0.08, 0.16, 0.28, (i % 2 == 0) and 0.45 or 0.25) end
                 end
             end
-            row.enBtn:SetText(entry.watchEnabled and "|cff4cff88ON|r" or "|cff9bb3cc--|r")
+            FitButtonLabel(row.enBtn, entry.watchEnabled and "|cff4cff88ON|r" or "|cff9bb3cc--|r", 4)
             self:StyleButton(row.enBtn, "chip", entry.watchEnabled == true, f)
-            local clsTag = (entry.classLoc and entry.classLoc ~= "") and (" |cff9bb3cc" .. entry.classLoc .. "|r") or ""
+            local clsTag = ""
+            if entry.classLoc and entry.classLoc ~= "" and #(entry.name or "") <= 14 then
+                clsTag = " |cff9bb3cc" .. entry.classLoc .. "|r"
+            end
             row.nameFS:SetText(self:ColorizeName(entry.name, entry.classFile) .. clsTag)
             row.seenFS:SetText("|cff00aeff" .. tostring(entry.sightings or 0) .. "x|r")
             local noteOrZone = (entry.note and entry.note ~= "") and entry.note
@@ -2060,7 +2220,7 @@ function FN:RefreshMainFrame()
         end
     end
     t2.footerFS:SetText(str_format(
-        "Active Auto-Scan Targets: %d  |  Scanner: %s  |  Click [!] to preview 3D Alert",
+        "Active Targets: %d  |  Scanner: %s  |  Click [!] to preview Alert",
         self.activeWatchCount,
         self:IsScannerEnabled() and "ON (6-Layer)" or "OFF (0.00 ms)"
     ))
@@ -2079,8 +2239,8 @@ function FN:RefreshMainFrame()
     for _, p in ipairs(self.SOUND_PRESETS) do
         if p.id == s.soundID then soundLabel = p.label; break end
     end
-    t3.soundBtn:SetText("Sound: " .. soundLabel)
-    t3.cdBtn:SetText("Alert Cooldown: " .. tostring(s.alertCooldownSecs) .. "s")
+    FitButtonLabel(t3.soundBtn, "Sound: " .. soundLabel)
+    FitButtonLabel(t3.cdBtn, "Alert Cooldown: " .. tostring(s.alertCooldownSecs) .. "s")
 
     self:RefreshDossierPane()
     self:RefreshThemedButtons(f)
@@ -2226,9 +2386,9 @@ function FN:EnsureGuideFrame()
     g.bodyFS = body
 
     local openMainBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    openMainBtn:SetSize(166, 24)
+    openMainBtn:SetSize(180, 24)
     openMainBtn:SetPoint("TOPLEFT", 12, -172)
-    openMainBtn:SetText("Open Nemesis Ledger")
+    FitButtonLabel(openMainBtn, "Open Nemesis Ledger")
     openMainBtn:SetScript("OnClick", function()
         FN:GetSettings().guideSeen = true
         g:Hide()
@@ -2238,9 +2398,9 @@ function FN:EnsureGuideFrame()
     g.openMainBtn = openMainBtn
 
     local testBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    testBtn:SetSize(166, 24)
-    testBtn:SetPoint("TOPLEFT", 186, -172)
-    testBtn:SetText("|cff4cff88Test 3D Alert (/fn test)|r")
+    testBtn:SetSize(208, 24)
+    testBtn:SetPoint("TOPLEFT", 200, -172)
+    FitButtonLabel(testBtn, "|cff4cff88Test 3D Alert (/fn test)|r")
     testBtn:SetScript("OnClick", function() FN:TriggerTestPreview() end)
     self:StyleButton(testBtn, "primary", false, g)
     g.testBtn = testBtn
@@ -2248,7 +2408,7 @@ function FN:EnsureGuideFrame()
     local skipBtn = CreateFrame("Button", nil, g, "UIPanelButtonTemplate")
     skipBtn:SetSize(80, 24)
     skipBtn:SetPoint("TOPLEFT", 14, -284)
-    skipBtn:SetText("Close")
+    FitButtonLabel(skipBtn, "Close")
     skipBtn:SetScript("OnClick", function()
         FN:GetSettings().guideSeen = true
         g:Hide()
@@ -2265,7 +2425,7 @@ function FN:EnsureGuideFrame()
     local backBtn = CreateFrame("Button", nil, g, "UIPanelButtonTemplate")
     backBtn:SetSize(92, 24)
     backBtn:SetPoint("TOPLEFT", 292, -284)
-    backBtn:SetText("< Back")
+    FitButtonLabel(backBtn, "< Back")
     backBtn:SetScript("OnClick", function()
         if (g._step or 1) > 1 then
             g._step = g._step - 1
@@ -2278,7 +2438,7 @@ function FN:EnsureGuideFrame()
     local nextBtn = CreateFrame("Button", nil, g, "UIPanelButtonTemplate")
     nextBtn:SetSize(96, 24)
     nextBtn:SetPoint("TOPLEFT", 390, -284)
-    nextBtn:SetText("Next >")
+    FitButtonLabel(nextBtn, "Next >")
     nextBtn:SetScript("OnClick", function()
         if (g._step or 1) < #GUIDE_STEPS then
             g._step = (g._step or 1) + 1
@@ -2316,7 +2476,7 @@ function FN:RefreshGuideStep()
     g.bodyFS:SetText(def.body)
     g.stepLbl:SetText("Step " .. tostring(step) .. " / " .. tostring(#GUIDE_STEPS))
     g.backBtn:SetEnabled(step > 1)
-    g.nextBtn:SetText(step < #GUIDE_STEPS and "Next >" or "Finish")
+    FitButtonLabel(g.nextBtn, step < #GUIDE_STEPS and "Next >" or "Finish")
     for i = 1, 4 do
         if g.pips[i] and g.pips[i].SetColorTexture then
             if i <= step then
@@ -2462,17 +2622,17 @@ if (not FN.IS_WOWENGINE_HOST) and Settings and type(Settings.RegisterCanvasLayou
     local b1 = CreateFrame("Button", nil, optPanel, "UIPanelButtonTemplate")
     b1:SetSize(166, 24)
     b1:SetPoint("TOPLEFT", 16, -84)
-    b1:SetText("Open Nemesis (/fn)")
+    FitButtonLabel(b1, "Open Nemesis (/fn)")
     b1:SetScript("OnClick", function() FN:ToggleMainUI() end)
     local b2 = CreateFrame("Button", nil, optPanel, "UIPanelButtonTemplate")
-    b2:SetSize(150, 24)
+    b2:SetSize(176, 24)
     b2:SetPoint("TOPLEFT", 192, -84)
-    b2:SetText("|cff4cff88Test Alert (/fn test)|r")
+    FitButtonLabel(b2, "|cff4cff88Test Alert (/fn test)|r")
     b2:SetScript("OnClick", function() FN:TriggerTestPreview() end)
     local b3 = CreateFrame("Button", nil, optPanel, "UIPanelButtonTemplate")
-    b3:SetSize(134, 24)
-    b3:SetPoint("TOPLEFT", 352, -84)
-    b3:SetText("|cfff5a6234-Step Guide|r")
+    b3:SetSize(140, 24)
+    b3:SetPoint("TOPLEFT", 378, -84)
+    FitButtonLabel(b3, "|cfff5a6234-Step Guide|r")
     b3:SetScript("OnClick", function() FN:ShowGuide(1) end)
     local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, optPanel, "ForeverNemesis")
     if ok and cat and Settings.RegisterAddOnCategory then
@@ -2511,7 +2671,7 @@ FN:RegisterUIListener("ForeverNemesisMainUI", function(kind, payload)
         if FN.guideFrame and FN.guideFrame:IsShown() then FN.guideFrame:Hide() end
     elseif kind == "COMBAT_LOCKDOWN_START" then
         if FN.alertFrame and FN.alertFrame:IsShown() and FN.alertFrame.targetSlotBtn then
-            FN.alertFrame.targetSlotBtn:SetText("Target (In Combat)")
+            FitButtonLabel(FN.alertFrame.targetSlotBtn, "Target (In Combat)")
             FN.alertFrame.targetSlotBtn:Disable()
         end
     elseif kind == "COMBAT_LOCKDOWN_END" then
@@ -2536,6 +2696,46 @@ function ForeverNemesis_OnAddonCompartmentClick(_, mouseBtn)
 end
 _G.ForeverNemesis_OnAddonCompartmentClick = ForeverNemesis_OnAddonCompartmentClick
 
+local function ParseSlashAddArgs(rest)
+    local qName, qNote = str_match(rest, '^"([^"]+)"%s*(.-)$')
+    if not qName then
+        qName, qNote = str_match(rest, "^'([^']+)'%s*(.-)$")
+    end
+    if qName and Trim(qName) ~= "" then
+        qNote = Trim(str_gsub(qNote or "", "^[%-%|:]+%s*", ""))
+        return Trim(qName), qNote
+    end
+    local sepName, sepNote = str_match(rest, "^(.-)%s+[%-%|:]%s+(.-)$")
+    if sepName and Trim(sepName) ~= "" then
+        return Trim(sepName), Trim(sepNote or "")
+    end
+
+    local words = {}
+    for w in string.gmatch(rest, "%S+") do
+        words[#words + 1] = w
+    end
+    if #words == 0 then return "", "" end
+    if #words == 1 then return words[1], "" end
+
+    local db = FN:GetDB()
+    local twoWordKey = str_lower(words[1] .. " " .. words[2])
+    local oneWordKey = str_lower(words[1])
+    local function IsExactKnown(k)
+        return (db.watchlist[k] ~= nil) or (db.killers[k] ~= nil)
+            or (FN.intelCache[k] ~= nil) or (FN.recentHostiles[k] ~= nil)
+    end
+    if IsExactKnown(twoWordKey) then
+        return words[1] .. " " .. words[2], tbl_concat(words, " ", 3)
+    end
+    if IsExactKnown(oneWordKey) then
+        return words[1], tbl_concat(words, " ", 2)
+    end
+    if #words == 2 then
+        -- WoW: Forever 1.60.1 two-part character name ("Sarrid Backwood")
+        return words[1] .. " " .. words[2], ""
+    end
+    return words[1], tbl_concat(words, " ", 2)
+end
 function FN:HandleSlashCommand(rawMsg)
     local trimmed = Trim(tostring(rawMsg or ""))
     local cmd, rest = str_match(trimmed, "^(%S+)%s*(.-)$")
@@ -2560,7 +2760,7 @@ function FN:HandleSlashCommand(rawMsg)
         if rest == "" or str_lower(rest) == "target" then
             self:AddCurrentTargetToWatchlist()
         else
-            local nm, nt = str_match(rest, "^(%S+)%s*(.-)$")
+            local nm, nt = ParseSlashAddArgs(rest)
             self:AddToWatchlist(nm, nt, false)
         end
     elseif cmd == "remove" or cmd == "del" or cmd == "delete" or cmd == "untrack" then
