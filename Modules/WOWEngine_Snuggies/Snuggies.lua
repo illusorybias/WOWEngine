@@ -70,13 +70,17 @@ local time = time
 local GetTime = GetTime
 local InCombatLockdown = InCombatLockdown
 
+local function InCombat()
+    return (InCombatLockdown and InCombatLockdown()) and true or false
+end
+
 local S = {}
 _G.Snuggies = S
 if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.1.0.03"
+S.VERSION = "1.1.1"
 
 -- WoW 12.0 (Interface 16001) Secret Value Guard (ERR-088 / ERR-101):
 -- Prevents "attempt to compare a secret number value" on unit/aura/raid-target/cooldown APIs!
@@ -191,6 +195,10 @@ S._curHubUseHumor = nil
 S._pendingPostCombatSayMode = nil
 S._pendingClearDiamond = false
 S._pendingClearReason = nil
+S._inCapitalCity = false
+S._capitalCityName = nil
+S._pendingCapitalCityDisarm = false
+S._pendingCapitalCityResume = false
 S._bagExpiryTimer = nil
 S._askShuffleBag = nil
 S._askShuffleIdx = 0
@@ -1058,9 +1066,11 @@ function S:EnsureStandaloneMinimapButton()
     btn:SetScript("OnEnter", function(selfBtn)
         if not GameTooltip then return end
         local db = S:EnsureDB()
+        local inCity = S:IsInCapitalCity()
+        local hostTip = inCity and "|cffff5555OFF (Capital City)|r" or (db.settings.hostEnabled and "|cff00ff00ON|r" or "|cffff5555OFF|r")
         GameTooltip:SetOwner(selfBtn, "ANCHOR_LEFT")
         GameTooltip:AddLine("|cff00aeffSnuggies|r |cfff5a623v" .. tostring(S.VERSION) .. "|r")
-        GameTooltip:AddLine("Host Mode: " .. (db.settings.hostEnabled and "|cff00ff00ON|r" or "|cffff5555OFF|r"), 0.9, 0.9, 0.9)
+        GameTooltip:AddLine("Host Mode: " .. hostTip, 0.9, 0.9, 0.9)
         GameTooltip:AddLine("Left-Click: Snuggies Hub  |  Right-Click: Sleeping Bag Tracker", 0.75, 0.95, 0.8)
         GameTooltip:AddLine("Shift-Click: Toggle Host  |  Drag: Move Icon", 0.75, 0.85, 1.0)
         GameTooltip:Show()
@@ -1276,8 +1286,218 @@ function S:OnSleepingBagQuestOwned()
 end
 
 -- ============================================================
--- Blizzard State Guards (Combat, LFG, Instance, Party, Auras)
+-- Blizzard State Guards (Capital Cities, Combat, LFG, Instance, Party, Auras)
+-- FU-126: Authoritative Capital City Auto-Shutoff (Horde & Alliance Parity)
+--   * Detects all 8 WoW: Forever (1.60.1 / Interface 16001) Capital Cities via uiMapID
+--     (walking parentMapID up to 4 hops for micro-areas like Cleft of Shadow 86 -> 85)
+--     AND exact normalized GetRealZoneText() / GetZoneText() lookup.
+--   * NEVER substring-matches "city": Forever dungeons "City of Dalaran" (Lv 33-52) and
+--     "The Drowned City" (Lv 40), plus non-capital world inns ("The Crossroads",
+--     "Goldshire", "Booty Bay", "Gadgetzan", "Razor Hill", "Brill", etc.) stay ON!
 -- ============================================================
+
+local CAPITAL_CITY_MAP_IDS = {
+    -- Horde Capital Cities
+    [1454] = "Orgrimmar",
+    [85]   = "Orgrimmar",
+    [86]   = "Orgrimmar",       -- Cleft of Shadow micro-map
+    [1456] = "Thunder Bluff",
+    [88]   = "Thunder Bluff",
+    [1458] = "Undercity",
+    [90]   = "Undercity",
+    [1954] = "Silvermoon City",
+    [110]  = "Silvermoon City",
+    -- Alliance Capital Cities
+    [1453] = "Stormwind City",
+    [84]   = "Stormwind City",
+    [1455] = "Ironforge",
+    [87]   = "Ironforge",
+    [1457] = "Darnassus",
+    [89]   = "Darnassus",
+    [1947] = "The Exodar",
+    [103]  = "The Exodar",
+}
+
+local CAPITAL_CITY_NAMES = {
+    -- Horde Capital Cities
+    ["orgrimmar"]       = "Orgrimmar",
+    ["thunder bluff"]   = "Thunder Bluff",
+    ["undercity"]       = "Undercity",
+    ["silvermoon city"] = "Silvermoon City",
+    -- Alliance Capital Cities
+    ["stormwind city"]  = "Stormwind City",
+    ["stormwind"]       = "Stormwind City",
+    ["ironforge"]       = "Ironforge",
+    ["darnassus"]       = "Darnassus",
+    ["the exodar"]      = "The Exodar",
+    ["exodar"]          = "The Exodar",
+}
+
+function S:IsInCapitalCity()
+    if C_Map and type(C_Map.GetBestMapForUnit) == "function" then
+        local okM, rawMapID = pcall(C_Map.GetBestMapForUnit, "player")
+        local curID, isSec = SafeUnwrapNumber(okM and rawMapID or nil, nil)
+        if (not isSec) and curID and curID > 0 then
+            local directCity = CAPITAL_CITY_MAP_IDS[curID]
+            if directCity then
+                return true, directCity
+            end
+            if type(C_Map.GetMapInfo) == "function" then
+                for _ = 1, 4 do
+                    local okInfo, info = pcall(C_Map.GetMapInfo, curID)
+                    if (not okInfo) or type(info) ~= "table" then
+                        break
+                    end
+                    local rawMapName = SafeUnwrapString(info.name, nil)
+                    if rawMapName and rawMapName ~= "" then
+                        local normMapName = str_lower(Trim(rawMapName))
+                        local byMapName = CAPITAL_CITY_NAMES[normMapName]
+                        if byMapName then
+                            return true, byMapName
+                        end
+                    end
+                    local parentID, pSec = SafeUnwrapNumber(info.parentMapID, nil)
+                    if pSec or (not parentID) or parentID <= 0 or parentID == curID then
+                        break
+                    end
+                    local parentCity = CAPITAL_CITY_MAP_IDS[parentID]
+                    if parentCity then
+                        return true, parentCity
+                    end
+                    curID = parentID
+                end
+            end
+        end
+    end
+
+    local rawZone = nil
+    if type(GetRealZoneText) == "function" then
+        local okRZ, rz = pcall(GetRealZoneText)
+        local cleanRZ = SafeUnwrapString(okRZ and rz or nil, nil)
+        if cleanRZ and Trim(cleanRZ) ~= "" then
+            rawZone = cleanRZ
+        end
+    end
+    if (not rawZone) and type(GetZoneText) == "function" then
+        local okGZ, gz = pcall(GetZoneText)
+        local cleanGZ = SafeUnwrapString(okGZ and gz or nil, nil)
+        if cleanGZ and Trim(cleanGZ) ~= "" then
+            rawZone = cleanGZ
+        end
+    end
+    if rawZone then
+        local normZone = str_lower(Trim(rawZone))
+        local byZoneName = CAPITAL_CITY_NAMES[normZone]
+        if byZoneName then
+            return true, byZoneName
+        end
+    end
+
+    return false, nil
+end
+
+function S:ClearSelfHostMark()
+    -- ERR-065 Guardrail: Zero direct Lua SetRaidTarget() calls (protected / ADDON_ACTION_BLOCKED on Interface 16001).
+    -- Clears Snuggies's self-diamond ownership & pending clear toast cleanly with zero city popups.
+    self._hostDiamondApplied = false
+    self._manualHostDiamondArmed = false
+    self._wasHostingDiamond = false
+    self._wasInSleepingBag = false
+    self._diamondClearedOnBagExit = false
+    self._pendingClearDiamond = false
+    self._pendingClearReason = nil
+end
+
+function S:HideAndDisarmCapitalCityUI()
+    if self.statusPill and self.statusPill.Hide then
+        self.statusPill:Hide()
+    end
+    if self.miniBanner and self.miniBanner.Hide then
+        self.miniBanner:Hide()
+    end
+    local tf = self.toastFrame
+    if tf then
+        tf._useSecurePrimary = false
+        tf._securePrimaryLabel = nil
+        tf._securePrimaryMacro = nil
+        tf._rawHostMacro = nil
+        tf._rawClearMacro = nil
+        if tf.IsShown and tf:IsShown() then
+            local tfProtected = false
+            if type(tf.IsProtected) == "function" then
+                local okP, prot = pcall(tf.IsProtected, tf)
+                if okP and prot then tfProtected = true end
+            end
+            if tfProtected and InCombat() then
+                self._pendingCapitalCityDisarm = true
+            else
+                tf:Hide()
+            end
+        end
+    end
+    if InCombat() then
+        self._pendingCapitalCityDisarm = true
+        self:SyncSecureActionOverlays(true)
+    else
+        self._pendingCapitalCityDisarm = false
+        self:SyncSecureActionOverlays()
+    end
+end
+
+function S:UpdateCapitalCityState()
+    local inCity, cityName = self:IsInCapitalCity()
+    local wasInCity = (self._inCapitalCity == true)
+    if inCity then
+        self._inCapitalCity = true
+        self._capitalCityName = cityName
+        self._pendingCapitalCityResume = false
+        -- Turn Snuggies OFF automatically inside Capital Cities without destroying saved outdoor db.settings.hostEnabled
+        self._manualHostOverride = false
+        self.bagDownUntil = 0
+        self.hostedCurrentGroup = false
+        self._inSnuggiesParty = false
+        self._pendingPostCombatSayMode = nil
+        self._hostToastDismissed = false
+        self._fullNotifiedThisCamp = false
+        self._stackBaselineInit = false
+        self._raidWarnMilestones = {}
+        self._stackJokeSent = {}
+        self._wrapUpJokeSent = false
+        self._refreshCampDone = false
+        self:CancelBagExpiryTimer()
+        self:CancelHostNudgeTimers()
+        self:CancelRefreshCampTimers()
+        self:ClearSelfHostMark()
+        self:HideAndDisarmCapitalCityUI()
+        if self.mainFrame and self.mainFrame:IsShown() then
+            self:RefreshMainUI()
+        end
+        return true, cityName
+    end
+
+    self._inCapitalCity = false
+    self._capitalCityName = nil
+    self._pendingCapitalCityDisarm = false
+    if wasInCity or self._pendingCapitalCityResume then
+        if InCombat() then
+            self._pendingCapitalCityResume = true
+            if self.mainFrame and self.mainFrame:IsShown() then
+                self:RefreshMainUI()
+            end
+        else
+            self._pendingCapitalCityResume = false
+            self._stackBaselineInit = false
+            self._lastBagHostState = nil
+            self:SyncAutoHostMode(false)
+            self:EvaluatePlayerBuffs()
+            self:SyncSecureActionOverlays()
+            if self.mainFrame and self.mainFrame:IsShown() then
+                self:RefreshMainUI()
+            end
+        end
+    end
+    return false, nil
+end
 
 function S:IsInLFGOrQueue()
     if C_LFGList and C_LFGList.HasActiveEntryInfo then
@@ -1297,6 +1517,9 @@ function S:IsInLFGOrQueue()
 end
 
 function S:IsAutoPaused()
+    if self:IsInCapitalCity() then
+        return true, "Capital City"
+    end
     if UnitIsDeadOrGhost then
         local ok, dead = pcall(UnitIsDeadOrGhost, "player")
         if ok and dead then return true, "dead/ghost" end
@@ -1375,6 +1598,9 @@ function S:HasSleepingBagInBags()
 end
 
 function S:IsHostActive()
+    if self:IsInCapitalCity() then
+        return false
+    end
     local db = self:EnsureDB()
     if not db.settings.hostEnabled then
         return false
@@ -1399,6 +1625,8 @@ function S:IsHostActive()
     end
     return false
 end
+
+S.IsHostingActive = S.IsHostActive
 
 -- Known WoW: Forever (1.60.1) / Classic Cozy Sleeping Bag (Item 211527) spell IDs
 local SLEEPING_BAG_ITEM_ID = 211527
@@ -1468,6 +1696,7 @@ function S:IsSleepingBagCastSpell(spellID, spellName)
 end
 
 function S:CheckSleepingBagCooldown()
+    if self:IsInCapitalCity() then return end
     local rawStart, rawDur, rawEn
     if C_Container and C_Container.GetItemCooldown then
         local ok, s, d, e = pcall(C_Container.GetItemCooldown, SLEEPING_BAG_ITEM_ID)
@@ -1533,6 +1762,7 @@ end
 
 -- FU-089: Native client-side Raid Warning banner + optional chime (100% TOS-safe, works in/out of combat)
 function S:ShowRaidWarning(msg, playSound)
+    if self:IsInCapitalCity() then return end
     if type(msg) ~= "string" or msg == "" then return end
     local db = self:EnsureDB()
     if db.settings.raidWarningAlerts == false then return end
@@ -1550,6 +1780,7 @@ end
 -- Critical Host Lock Guard: NEVER drops Host Mode while own bag is actively down (bagDownUntil), hosting current group,
 -- or explicitly toggled ON by the user (_manualHostOverride)!
 function S:SyncAutoHostMode(forceSync)
+    if self:IsInCapitalCity() then return end
     local db = self:EnsureDB()
     if db.settings.autoToggleHostByBag == false then return end
     local isReady, hasBag, cdRem = self:IsSleepingBagReadyToHost()
@@ -1997,6 +2228,7 @@ function S:SendAddonMsg(payload, channel, target)
 end
 
 function S:BroadcastSelfStats(whisperTarget)
+    if self:IsInCapitalCity() then return end
     local db = self:EnsureDB()
     local playerKey, displayName, realm = GetPlayerKey()
     local faction = GetPlayerFaction()
@@ -2031,6 +2263,7 @@ function S:BroadcastSelfStats(whisperTarget)
 end
 
 function S:BroadcastClaim(targetShort)
+    if self:IsInCapitalCity() then return end
     local db = self:EnsureDB()
     local payload = "CLAIM|" .. str_lower(targetShort or "")
     if IsInGroup and IsInGroup() then
@@ -2048,6 +2281,7 @@ function S:BroadcastClaim(targetShort)
 end
 
 function S:HandleAddonMessage(prefix, message, channel, sender)
+    if self:IsInCapitalCity() then return end
     if IsSecretValueSafe(prefix) or IsSecretValueSafe(message) or IsSecretValueSafe(sender) then return end
     if prefix ~= self.PREFIX or type(message) ~= "string" then return end
     local _, myName = GetPlayerKey()
@@ -2145,10 +2379,6 @@ end
 -- and hidden by a "[combat] hide; show" visibility state driver (no Lua taint).
 -- (Same pattern as ForeverPort ERR-100.)
 -- ============================================================
-
-local function InCombat()
-    return (InCombatLockdown and InCombatLockdown()) and true or false
-end
 
 local function RegisterSpecialFrame(name)
     if type(UISpecialFrames) ~= "table" then return end
@@ -2607,11 +2837,12 @@ end
 -- left behind when a window was closed mid-combat.
 function S:SyncSecureActionOverlays(forceCombat)
     local inCombat = (forceCombat == true) or InCombat()
+    local inCity = self:IsInCapitalCity()
     local tf, mf = self.toastFrame, self.mainFrame
 
     -- 1. Plain slot buttons (always safe in combat)
     if tf and tf.primaryBtn then
-        if inCombat and tf._useSecurePrimary then
+        if (inCombat or inCity) and tf._useSecurePrimary then
             tf.primaryBtn:Disable()
         else
             tf.primaryBtn:Enable()
@@ -2620,7 +2851,10 @@ function S:SyncSecureActionOverlays(forceCombat)
     local askSlot = mf and mf.hubAskSlotBtn
     local specOk, specLbl, specMacro = false, nil, nil
     if askSlot then
-        if inCombat then
+        if inCity then
+            askSlot:SetText("OFF (City)")
+            askSlot:Disable()
+        elseif inCombat then
             askSlot:SetText("Ask (Combat)")
             askSlot:Disable()
         else
@@ -2635,7 +2869,7 @@ function S:SyncSecureActionOverlays(forceCombat)
     if inCombat then return end
     self._pendingHubOverlaySync = false
 
-    -- 2. UIParent secure overlays (out of combat only)
+    -- 2. UIParent secure overlays (out of combat only; strictly disarmed inside Capital Cities per FU-126)
     for i = #overlayLive, 1, -1 do overlayLive[i] = nil end
 
     local function handle(key, ensureFn, win, slot, wanted, prep)
@@ -2658,7 +2892,7 @@ function S:SyncSecureActionOverlays(forceCombat)
         end
     end
 
-    local toastWanted = (tf and tf:IsShown() and tf._useSecurePrimary and not tf._dragging) and true or false
+    local toastWanted = ((not inCity) and tf and tf:IsShown() and tf._useSecurePrimary and not tf._dragging) and true or false
     handle("toastSecureBtn", self.EnsureToastSecureBtn, tf, tf and tf.primaryBtn, toastWanted, function(btn)
         btn:SetText(tf._securePrimaryLabel or "OK")
         local m = tf._securePrimaryMacro or ""
@@ -2666,7 +2900,7 @@ function S:SyncSecureActionOverlays(forceCombat)
         btn:SetAttribute("macrotext1", m)
     end)
 
-    local hubWanted = (mf and mf:IsShown() and not mf._dragging) and true or false
+    local hubWanted = ((not inCity) and mf and mf:IsShown() and not mf._dragging) and true or false
     handle("hubHostToggleSecureBtn", self.EnsureHubHostToggleSecureBtn, mf, mf and mf.hubHostToggleSlotBtn, hubWanted, function(btn)
         local m, willClear, willSet = self:GetHubHostToggleMacroSpec()
         btn._ranClearDiamond = willClear
@@ -2859,6 +3093,10 @@ function S:HideRefreshToast()
 end
 
 function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondaryLabel, secondaryFn, toastOpts)
+    if self:IsInCapitalCity() then
+        self:HideAndDisarmCapitalCityUI()
+        return
+    end
     if InCombatLockdown and InCombatLockdown() then return end
     if UnitIsDeadOrGhost then
         local ok, dead = pcall(UnitIsDeadOrGhost, "player")
@@ -2978,15 +3216,22 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
 end
 
 function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
+    local inCity, cityName = self:IsInCapitalCity()
+    if inCity then
+        self:HideAndDisarmCapitalCityUI()
+        if forceDemo then
+            self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. "). Step outside the city to use Snuggies toasts!")
+        end
+        return
+    end
     local db = self:EnsureDB()
     if not forceDemo then
         if not db.settings.refreshToasts then return end
         if time() < (self.snoozeUntil or 0) then return end
         if (time() - (self.lastToastAt or 0)) < self.TOAST_COOLDOWN then return end
         if self:IsAutoPaused() then return end
-        -- ERR-107: Never block Snuggies refresh/ask toasts just because IsResting() is true (Orgrimmar/Stormwind/Inns
-        -- are where Snuggies camps happen!). Suppress passive auto-refresh ONLY when already grouped, actively inside a
-        -- Cozy Sleeping Bag, or already covered by 3/3 fresh Well-Rested / Bonus XP!
+        -- ERR-107 + FU-126: Capital Cities turn Snuggies OFF above; in non-capital world inns (Crossroads, Goldshire,
+        -- Booty Bay, Gadgetzan, Razor Hill, Brill) IsResting() is true and refresh/ask toasts remain ON!
         if IsInGroup and IsInGroup() then
             self:HideRefreshToast()
             return
@@ -3253,6 +3498,7 @@ function S:ShowHostInviteToast(forceShow, customBody)
 end
 
 function S:OnSleepingBagPlaced()
+    if self:IsInCapitalCity() then return end
     local now = time()
     if (now - (self._lastBagPlacedAt or 0)) < 10 then
         return
@@ -3285,6 +3531,14 @@ function S:OnSleepingBagPlaced()
 end
 
 function S:ShowThankYouToast(forceDemo)
+    local inCity, cityName = self:IsInCapitalCity()
+    if inCity then
+        self:HideAndDisarmCapitalCityUI()
+        if forceDemo then
+            self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. ").")
+        end
+        return
+    end
     if InCombatLockdown and InCombatLockdown() then return end
     local db = self:EnsureDB()
     if not forceDemo then
@@ -3767,6 +4021,11 @@ function S:OnRestedStackGained(newStacks)
 end
 
 function S:SayThankYouForSnuggies()
+    local inCity, cityName = self:IsInCapitalCity()
+    if inCity then
+        self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. ").")
+        return
+    end
     local shoutMode = self:GetShoutChatChannel()
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
     if shoutMode == "PARTY" and inParty and type(SendChatMessage) == "function" then
@@ -3788,6 +4047,11 @@ function S:SayThankYouForSnuggies()
 end
 
 function S:LeaveSnuggiesPartyWithFarewell()
+    local inCity, cityName = self:IsInCapitalCity()
+    if inCity then
+        self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. ").")
+        return
+    end
     local db = self:EnsureDB()
     local _, shortTag = self:ResolveHardwareChatTarget(self:GetShoutChatChannel(), "SAY")
     if IsInGroup and IsInGroup() then
@@ -3806,6 +4070,11 @@ end
 -- Open-world Blizzard API blocks addon SendChatMessage(..., "SAY"/"CHANNEL") outside instances;
 -- route /snuggies ask & /snuggies say safely to the 1-click SecureActionButtonTemplate toast when outdoors.
 function S:SayLookingForSnuggies()
+    local inCity, cityName = self:IsInCapitalCity()
+    if inCity then
+        self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. "). Step outside the city to ask for Snuggies!")
+        return
+    end
     self._lastAskClickedAt = time()
     local shoutMode = self:GetShoutChatChannel()
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
@@ -3854,6 +4123,12 @@ function S:TriggerQuickSayCommand(subArg)
         return
     elseif arg == "leave" or arg == "bye" then
         self:LeaveSnuggiesPartyWithFarewell()
+        return
+    end
+
+    local inCity, cityName = self:IsInCapitalCity()
+    if inCity then
+        self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. "). Step outside the city to ask or host Snuggies!")
         return
     end
 
@@ -4336,6 +4611,7 @@ function S:ClassifySnuggiesChat(msg, event)
 end
 
 function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
+    if self:IsInCapitalCity() then return end
     -- FU-080 Hard Guard: NEVER call InviteUnit when in a party and NOT the party leader
     if IsInGroup and IsInGroup() and UnitIsGroupLeader and not UnitIsGroupLeader("player") then
         self:SuggestInviteToLeader(senderFull, senderShort, false)
@@ -4384,6 +4660,7 @@ end
 
 -- FU-080: Non-Leader Suggest Invite to Group Leader (never calls unauthorized InviteUnit!)
 function S:SuggestInviteToLeader(targetFull, targetShort, whisperOnly)
+    if self:IsInCapitalCity() then return end
     if not (IsInGroup and IsInGroup()) then
         self:Print("You are not currently in a party -- join a camp party first or invite directly.")
         return
@@ -4414,6 +4691,7 @@ function S:SuggestInviteToLeader(targetFull, targetShort, whisperOnly)
 end
 
 function S:HandleChatMessage(event, msg, sender)
+    if self:IsInCapitalCity() then return end
     -- ERR-107: Interface 16001 secret-string shield so protected encounter/aura chat values never throw!
     if IsSecretValueSafe(msg) or IsSecretValueSafe(sender) then return end
     msg = SafeUnwrapString(msg, nil)
@@ -4913,6 +5191,11 @@ end
 -- ============================================================
 
 function S:EvaluatePlayerBuffs()
+    -- FU-126: Full automatic shutoff inside all 8 Horde & Alliance Capital Cities
+    if self:IsInCapitalCity() then
+        self:UpdateCapitalCityState()
+        return
+    end
     -- P0 Res-Popup Safety: auto-hide any Snuggies toast while dead or ghost
     if UnitIsDeadOrGhost then
         local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
@@ -5134,6 +5417,12 @@ function S:EvaluatePlayerBuffs()
 end
 
 function S:ArmBagDown(mins)
+    local inCity, cityName = self:IsInCapitalCity()
+    if inCity then
+        self:UpdateCapitalCityState()
+        self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. "). Step outside the city to host a Snuggies camp!")
+        return
+    end
     mins = tonumber(mins) or 5
     local db = self:EnsureDB()
     db.settings.hostEnabled = true
@@ -5165,6 +5454,20 @@ end
 
 function S:ToggleHostMode(explicitState)
     local db = self:EnsureDB()
+    local inCity, cityName = self:IsInCapitalCity()
+    if inCity then
+        if explicitState == false then
+            db.settings.hostEnabled = false
+        end
+        self:UpdateCapitalCityState()
+        self:Print(
+            "Snuggies automatically turns OFF inside Capital Cities (" ..
+            tostring(cityName or "Capital City") ..
+            "). Outdoor Host preference: " ..
+            (db.settings.hostEnabled and "|cff00ff00ON|r" or "|cffff5555OFF|r") .. "."
+        )
+        return
+    end
     if explicitState == true then
         db.settings.hostEnabled = true
     elseif explicitState == false then
@@ -5641,19 +5944,25 @@ function S:CreateMainFrame()
             local checked = selfBtn:GetChecked() and true or false
             db.settings[cd.key] = checked
             if cd.key == "hostEnabled" then
-                S._manualHostOverride = checked
-                S._lastBagHostState = checked
-                if not checked then
-                    S.bagDownUntil = 0
-                    S.hostedCurrentGroup = false
-                    S._manualHostDiamondArmed = false
-                    S:CancelBagExpiryTimer()
-                    S:CancelHostNudgeTimers()
-                    S:HideToastIfKind("host")
+                if S:IsInCapitalCity() then
+                    S._manualHostOverride = false
+                    S:UpdateCapitalCityState()
+                    S:Print("Saved outdoor Host Mode preference (" .. (checked and "|cff00ff00ON|r" or "|cffff5555OFF|r") .. "). Snuggies remains OFF (Capital City) while in town.")
                 else
-                    S._manualHostDiamondArmed = true
-                    S._diamondClearedOnBagExit = false
-                    S:ApplyHostDiamondMarker()
+                    S._manualHostOverride = checked
+                    S._lastBagHostState = checked
+                    if not checked then
+                        S.bagDownUntil = 0
+                        S.hostedCurrentGroup = false
+                        S._manualHostDiamondArmed = false
+                        S:CancelBagExpiryTimer()
+                        S:CancelHostNudgeTimers()
+                        S:HideToastIfKind("host")
+                    else
+                        S._manualHostDiamondArmed = true
+                        S._diamondClearedOnBagExit = false
+                        S:ApplyHostDiamondMarker()
+                    end
                 end
             end
             if cd.key == "useHumorousAskLines" then
@@ -5732,9 +6041,12 @@ function S:RefreshMainUI(force)
 
     -- Update top status strip
     local _, stacks, rem, _, _, buffInfo = self:ScanUnitBuffs("player")
+    local inCapitalCity = self:IsInCapitalCity()
     local paused, pauseReason = self:IsAutoPaused()
     local hostStr
-    if db.settings.hostEnabled then
+    if inCapitalCity then
+        hostStr = "|cffff5555OFF (Capital City)|r"
+    elseif db.settings.hostEnabled then
         if paused then
             hostStr = "|cffffaa00PAUSED (" .. tostring(pauseReason) .. ")|r"
         elseif time() <= (self.bagDownUntil or 0) then
@@ -6165,7 +6477,9 @@ function S:RefreshGuideStep()
         )
         local ready, hasBag = self:IsSleepingBagReadyToHost()
         local bagState = ready and "|cff00ff00Sleeping Bag Ready!|r" or (hasBag and "|cfff5a623Bag Owned (On Cooldown)|r" or "|cff9bb3ccBag Not Owned Yet|r")
-        f.stepTip:SetText("Host Status: " .. (db.settings.hostEnabled and "|cff00ff00ON|r" or "OFF") .. "  |  " .. bagState)
+        local inCityGuide = self:IsInCapitalCity()
+        local hostGuideStr = inCityGuide and "|cffff5555OFF (Capital City)|r" or (db.settings.hostEnabled and "|cff00ff00ON|r" or "OFF")
+        f.stepTip:SetText("Host Status: " .. hostGuideStr .. "  |  " .. bagState)
     elseif step == 3 then
         f.stepHeading:SetText("|cff00aeff3. Joining, Auto-Invites & Tent Calls|r")
         f.stepBody:SetText(
@@ -6472,10 +6786,12 @@ function S:HandleSlash(msg)
                 and str_format("Yes (+%d%% XP)", buffInfo.tentXPPercent)
                 or "Yes"
         end
+        local inCityStatus = self:IsInCapitalCity()
+        local hostStatusLabel = inCityStatus and "OFF (Capital City)" or (db.settings.hostEnabled and "ON" or "OFF")
         self:Print(str_format(
             "v%s | Host: %s (AutoMode: %s) | Chat: Points=%s Shouts=%s | AutoLeave(Guest): %s | RaidWarn: %s | Campfire: %s | Tent: %s | InBag: %s | BonusXP: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
             tostring(self.VERSION),
-            db.settings.hostEnabled and "ON" or "OFF",
+            hostStatusLabel,
             (db.settings.autoToggleHostByBag ~= false) and "ON" or "OFF",
             self:GetPointsChatChannel(),
             self:GetShoutChatChannel(),
@@ -6533,6 +6849,8 @@ evFrame:RegisterEvent("BAG_UPDATE_COOLDOWN")
 evFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
 evFrame:RegisterEvent("CHANNEL_UI_UPDATE")
 evFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+evFrame:RegisterEvent("ZONE_CHANGED")
+evFrame:RegisterEvent("ZONE_CHANGED_INDOORS")
 evFrame:RegisterEvent("RAID_TARGET_UPDATE")
 evFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
 evFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -6540,6 +6858,7 @@ evFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 
 -- Dedicated C++-filtered UNIT_FACTION listeners (RegisterUnitEvent supports up to 2 unit tokens per frame in WoW 1.60.1)
 local function OnPartyUnitFaction(_, _, unit)
+    if S:IsInCapitalCity() then return end
     if (S._inSnuggiesParty or time() <= (S.bagDownUntil or 0)) and not (InCombatLockdown and InCombatLockdown()) then
         pcall(S.CheckCampPvPMismatch, S, false)
     end
@@ -6572,13 +6891,16 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         end
         S._wasInGroup = (IsInGroup and IsInGroup()) and true or false
         S:GetSleepingBagItemSpell()
-        S:SyncAutoHostMode(false)
-        S:EvaluatePlayerBuffs()
+        S:UpdateCapitalCityState()
+        if not S:IsInCapitalCity() then
+            S:SyncAutoHostMode(false)
+            S:EvaluatePlayerBuffs()
+        end
         -- Periodic 15s buff-duration check so 3/3 Well-Rested ticking below 60m (no Bonus XP) triggers reliably even without UNIT_AURA
         if C_Timer and C_Timer.NewTicker then
             if not S._evalTicker then
                 S._evalTicker = C_Timer.NewTicker(15, function()
-                    if not (InCombatLockdown and InCombatLockdown()) then
+                    if (not (InCombatLockdown and InCombatLockdown())) and (not S:IsInCapitalCity()) then
                         pcall(S.EvaluatePlayerBuffs, S)
                     end
                 end)
@@ -6590,14 +6912,18 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                 elapsedAcc = elapsedAcc + (elapsed or 0)
                 if elapsedAcc >= 15 then
                     elapsedAcc = 0
-                    if not (InCombatLockdown and InCombatLockdown()) then
+                    if (not (InCombatLockdown and InCombatLockdown())) and (not S:IsInCapitalCity()) then
                         pcall(S.EvaluatePlayerBuffs, S)
                     end
                 end
             end)
         end
         if C_Timer and C_Timer.After then
-            C_Timer.After(5, function() S:BroadcastSelfStats() end)
+            C_Timer.After(5, function()
+                if not S:IsInCapitalCity() then
+                    S:BroadcastSelfStats()
+                end
+            end)
         end
     elseif event == "CHAT_MSG_SAY" or event == "CHAT_MSG_YELL" or event == "CHAT_MSG_WHISPER" then
         local msg, sender = ...
@@ -6608,6 +6934,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "UNIT_AURA" then
         local unit = ...
         if unit == "player" then
+            if S:IsInCapitalCity() then return end
             -- FU-068: Debounce player UNIT_AURA bursts (0.25s) to eliminate redundant buff scans
             if not S._auraEvalPending then
                 S._auraEvalPending = true
@@ -6625,6 +6952,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             end
         end
     elseif event == "UNIT_FACTION" then
+        if S:IsInCapitalCity() then return end
         local unit = ...
         if unit == "player" or (type(unit) == "string" and str_sub(unit, 1, 5) == "party") then
             if (S._inSnuggiesParty or time() <= (S.bagDownUntil or 0)) and not (InCombatLockdown and InCombatLockdown()) then
@@ -6635,6 +6963,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             end
         end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if S:IsInCapitalCity() then return end
         local unit, _, spellID = ...
         if unit == "player" then
             local spellName = ""
@@ -6656,6 +6985,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         S._stackBaselineInit = false
         S:InvalidateGeneralChannelCache()
         S:ClearHostDiamondMarker(false)
+        S:UpdateCapitalCityState()
         if UnitIsDeadOrGhost then
             local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
             if okDead and isDead then
@@ -6675,8 +7005,11 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
         S._stackBaselineInit = false
     elseif event == "PLAYER_UPDATE_RESTING" then
-        -- ERR-107: Standing in or entering a Capital City / Inn (IsResting() == true) MUST NOT kill the player's
-        -- Snuggies Ask or Refresh /s toast! Only dismiss if the player is actively inside a Cozy Sleeping Bag.
+        -- FU-126: Capital Cities (Orgrimmar, Stormwind, Ironforge, Thunder Bluff, Undercity, Darnassus, Silvermoon, Exodar)
+        -- turn Snuggies OFF automatically; non-capital world inns (Crossroads, Goldshire, Booty Bay, etc.) preserve ERR-107!
+        if S:UpdateCapitalCityState() then
+            return
+        end
         local _, _, _, inBagNow = S:ScanUnitBuffs("player")
         if inBagNow then
             S:HideRefreshToast()
@@ -6699,6 +7032,9 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_REGEN_DISABLED" then
         pcall(S.SyncSecureActionOverlays, S, true)
     elseif event == "PLAYER_REGEN_ENABLED" then
+        if S._pendingCapitalCityDisarm or S._pendingCapitalCityResume or S:IsInCapitalCity() then
+            pcall(S.UpdateCapitalCityState, S)
+        end
         pcall(S.SyncSecureActionOverlays, S)
         if C_Timer and C_Timer.After then
             -- ERR-107: Next-tick guard ensures even if Blizzard's SecureStateDriverManager evaluated "[combat] hide; show"
@@ -6716,19 +7052,26 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         if S._pendingPostCombatSayMode then
             local deferredMode = S._pendingPostCombatSayMode
             S._pendingPostCombatSayMode = nil
-            if deferredMode == "host" and S:HasPartyRoom() then
-                pcall(S.ShowHostInviteToast, S, true)
-            else
-                pcall(S.ShowRefreshToast, S, true, nil, "ask")
+            if not S:IsInCapitalCity() then
+                if deferredMode == "host" and S:HasPartyRoom() then
+                    pcall(S.ShowHostInviteToast, S, true)
+                else
+                    pcall(S.ShowRefreshToast, S, true, nil, "ask")
+                end
             end
         end
         if S._pendingClearDiamond then
             S._pendingClearDiamond = false
-            if IsPlayerMarkedDiamond() then
+            if (not S:IsInCapitalCity()) and IsPlayerMarkedDiamond() then
                 S:ShowClearDiamondToast(S._pendingClearReason)
             end
         end
+    elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
+        S:UpdateCapitalCityState()
     elseif event == "CHANNEL_UI_UPDATE" or event == "ZONE_CHANGED_NEW_AREA" then
+        if event == "ZONE_CHANGED_NEW_AREA" then
+            S:UpdateCapitalCityState()
+        end
         S:InvalidateGeneralChannelCache()
         if not (InCombatLockdown and InCombatLockdown()) then
             pcall(S.RefreshHubSecureButton, S, false)
@@ -6737,8 +7080,8 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             end
         end
     elseif event == "BAG_UPDATE_COOLDOWN" then
-        -- P2 Combat GCD Gate: skip mid-combat GCD bursts & throttle to 0.5s out of combat
-        if InCombatLockdown and InCombatLockdown() then return end
+        -- P2 Combat GCD Gate & FU-126 Capital City Shutoff: skip mid-combat GCD bursts, cities & throttle to 0.5s
+        if (InCombatLockdown and InCombatLockdown()) or S:IsInCapitalCity() then return end
         local nowCd = (GetTime and GetTime()) or 0
         if (nowCd - (S._lastBagCdEvent or 0)) < 0.5 then return end
         S._lastBagCdEvent = nowCd
@@ -6746,6 +7089,11 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         pcall(S.SyncAutoHostMode, S, false)
     elseif event == "GROUP_ROSTER_UPDATE" then
         local nowInGroup = (IsInGroup and IsInGroup()) and true or false
+        if S:IsInCapitalCity() then
+            S._wasInGroup = nowInGroup
+            S:UpdateCapitalCityState()
+            return
+        end
         local isRaid = (IsInRaid and IsInRaid()) and true or false
         -- Bug #1 fix: Always immediately dismiss any open Ask/Refresh invite toast while in a group
         if nowInGroup then

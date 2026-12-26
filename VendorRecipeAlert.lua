@@ -1131,6 +1131,8 @@ VRA.VENDORS_BY_FACTION = {
         },
         [266901] = {
             npcID = 266901, name = "Pexmit", zone = "Mount Hyjal", subzone = "Dae'gun", isMajorCity = false, x = 46.9, y = 80.7,
+            multiSpawn = true,
+            locationNote = "Multiple Mount Hyjal spawn points — pin updates dynamically where found",
             prof = "Blacksmithing / Engineering / First Aid / Leatherworking / Tailoring",
             repNote = "Rare Spawn (~40m active / ~2h respawn)",
             recipes = {
@@ -2808,13 +2810,23 @@ local function RecordVendorSighting(vendorInfo, recipesList, sourceTag)
     entry.npcID = tonumber(vendorInfo.npcID) or entry.npcID
     entry.name = vendorInfo.name or entry.name or "Vendor"
     entry.zone = vendorInfo.zone or entry.zone or "Unknown Zone"
-    if type(vendorInfo.subzone) == "string" and vendorInfo.subzone ~= "" then
+    local preserveDynamicCoords = (entry.dynamicSpawn == true and vendorInfo.dynamicSpawn ~= true
+        and (sourceTag == "minimap_range" or sourceTag == "proximity"))
+    if not preserveDynamicCoords and type(vendorInfo.subzone) == "string" and vendorInfo.subzone ~= "" then
         entry.subzone = vendorInfo.subzone
     end
+    if vendorInfo.dynamicSpawn == true then
+        entry.dynamicSpawn = true
+    end
+    if type(vendorInfo.lastPosSource) == "string" and vendorInfo.lastPosSource ~= "" then
+        entry.lastPosSource = vendorInfo.lastPosSource
+    end
     entry.faction = vendorInfo.faction or entry.faction or "Neutral"
-    entry.mapID = vendorInfo.mapID or entry.mapID
-    entry.x = tonumber(vendorInfo.x) or entry.x
-    entry.y = tonumber(vendorInfo.y) or entry.y
+    if not preserveDynamicCoords then
+        entry.mapID = vendorInfo.mapID or entry.mapID
+        entry.x = tonumber(vendorInfo.x) or entry.x
+        entry.y = tonumber(vendorInfo.y) or entry.y
+    end
     entry.lastSeen = (type(time) == "function") and time() or 0
     local wasLiveMerchant = (entry.source == "merchant")
     if wasLiveMerchant and sourceTag ~= "merchant" then
@@ -2896,6 +2908,200 @@ function VRA:RecordPassiveRangeVendor(vendorInfo, recipesList, sourceTag)
     if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
         pcall(function() VRA:RefreshRecipeMatrix() end)
     end
+end
+
+-- FU-125: Dynamic Multi-Spawn Vendor Coordinate Resolution & Live Vignette / Unit Position Recorder
+local function ZonesMatchForDynamicSpawn(zoneA, zoneB)
+    if type(zoneA) ~= "string" or type(zoneB) ~= "string" then return false end
+    local a = string.lower((C and C.Trim and C.Trim(zoneA)) or string.gsub(zoneA, "^%s*(.-)%s*$", "%1"))
+    local b = string.lower((C and C.Trim and C.Trim(zoneB)) or string.gsub(zoneB, "^%s*(.-)%s*$", "%1"))
+    if a == "" or b == "" then return false end
+    if a == b then return true end
+    if (a == "hyjal" or a == "mount hyjal") and (b == "hyjal" or b == "mount hyjal") then return true end
+    return false
+end
+
+function VRA:GetEffectiveVendorCoords(npcID, vData)
+    local nid = tonumber(npcID) or (type(vData) == "table" and tonumber(vData.npcID)) or nil
+    local cat = (nid and type(VRA.VENDOR_RECIPES) == "table" and VRA.VENDOR_RECIPES[nid]) or nil
+    if not cat and type(vData) == "table" and type(vData.name) == "string" and vData.name ~= "" and type(VRA.VENDOR_BY_NAME) == "table" then
+        local byN = VRA.VENDOR_BY_NAME[string.lower(vData.name)]
+        if type(byN) == "table" and type(byN.data) == "table" then
+            cat = byN.data
+            nid = nid or tonumber(byN.npcID)
+        end
+    end
+    local base = type(vData) == "table" and vData or cat
+    local defX = tonumber(cat and cat.x) or tonumber(base and base.x)
+    local defY = tonumber(cat and cat.y) or tonumber(base and base.y)
+    local defSub = (cat and type(cat.subzone) == "string" and cat.subzone ~= "" and cat.subzone)
+        or (base and type(base.subzone) == "string" and base.subzone ~= "" and base.subzone)
+        or nil
+    local defMapID = tonumber(cat and cat.mapID) or tonumber(base and base.mapID)
+    local catZone = (cat and cat.zone) or (base and base.zone) or nil
+    local isMulti = (cat and cat.multiSpawn == true) or (base and base.multiSpawn == true) or false
+
+    local db = GetVendorSightingsDB()
+    local sData = (nid and type(db[tostring(nid)]) == "table") and db[tostring(nid)] or nil
+    if not sData and type(base) == "table" and type(base.name) == "string" and base.name ~= "" then
+        local wantLow = string.lower(base.name)
+        for _, cand in pairs(db) do
+            if type(cand) == "table" and type(cand.name) == "string" and string.lower(cand.name) == wantLow then
+                if not catZone or not cand.zone or cand.zone == "" or ZonesMatchForDynamicSpawn(catZone, cand.zone) then
+                    sData = cand
+                    break
+                end
+            end
+        end
+    end
+
+    if type(sData) == "table" and not (sData.source == "minimap_range" and sData.dynamicSpawn ~= true) then
+        local sx, sy = tonumber(sData.x), tonumber(sData.y)
+        local zoneOk = (not catZone) or (not sData.zone) or sData.zone == "" or ZonesMatchForDynamicSpawn(catZone, sData.zone)
+        if sx and sy and sx > 0 and sy > 0 and zoneOk then
+            local moved = (not defX or not defY) or (math.abs(sx - defX) >= 0.15 or math.abs(sy - defY) >= 0.15)
+            if sData.dynamicSpawn == true or moved then
+                local effSub = (type(sData.subzone) == "string" and sData.subzone ~= "" and (not catZone or string.lower(sData.subzone) ~= string.lower(catZone)))
+                    and sData.subzone or defSub
+                local effMapID = tonumber(sData.mapID) or defMapID
+                return sx, sy, effSub, effMapID, true, sData
+            end
+        end
+    end
+
+    return defX, defY, defSub, defMapID, false, nil
+end
+
+function VRA:UpdateDynamicVendorPosition(npcID, liveMapID, liveX, liveY, liveZone, liveSubzone, sourceTag, vendorNameOpt)
+    if VRA._updatingDynamicPos then return false end
+    local nid = tonumber(npcID)
+    local catVendor = (nid and type(VRA.VENDOR_RECIPES) == "table" and VRA.VENDOR_RECIPES[nid]) or nil
+    if not catVendor and type(vendorNameOpt) == "string" and vendorNameOpt ~= "" and type(VRA.VENDOR_BY_NAME) == "table" then
+        local byN = VRA.VENDOR_BY_NAME[string.lower(vendorNameOpt)]
+        if type(byN) == "table" and type(byN.data) == "table" then
+            catVendor = byN.data
+            nid = nid or tonumber(byN.npcID)
+        end
+    end
+    if not catVendor or not nid then return false end
+
+    local rx, ry = tonumber(liveX), tonumber(liveY)
+    if not rx or not ry or rx <= 0 or ry <= 0 or rx > 100 or ry > 100 then return false end
+    rx = math.floor(rx * 10 + 0.5) / 10
+    ry = math.floor(ry * 10 + 0.5) / 10
+
+    if type(liveZone) == "string" and liveZone ~= "" and type(catVendor.zone) == "string" and catVendor.zone ~= "" then
+        if not ZonesMatchForDynamicSpawn(catVendor.zone, liveZone) then
+            return false
+        end
+    end
+
+    local isMulti = (catVendor.multiSpawn == true)
+    local defX, defY = tonumber(catVendor.x), tonumber(catVendor.y)
+    local shiftedFromDefault = (not defX or not defY) or (math.abs(rx - defX) > 1.5 or math.abs(ry - defY) > 1.5)
+
+    local db = GetVendorSightingsDB()
+    local sKey = tostring(nid)
+    local entry = type(db[sKey]) == "table" and db[sKey] or { recipes = {} }
+    local prevX, prevY = tonumber(entry.x), tonumber(entry.y)
+    local prevSub = entry.subzone
+    local prevMap = tonumber(entry.mapID)
+
+    local cleanSub = nil
+    if type(liveSubzone) == "string" and liveSubzone ~= "" and string.lower(liveSubzone) ~= string.lower(tostring(catVendor.zone or "")) then
+        cleanSub = liveSubzone
+    end
+
+    if not isMulti and not shiftedFromDefault and entry.dynamicSpawn ~= true then
+        return false
+    end
+
+    VRA._updatingDynamicPos = true
+    entry.npcID = nid
+    entry.name = catVendor.name
+    entry.zone = catVendor.zone
+    entry.faction = catVendor.faction or entry.faction or "Neutral"
+    if tonumber(liveMapID) and tonumber(liveMapID) > 0 then
+        entry.mapID = tonumber(liveMapID)
+    end
+    entry.x = rx
+    entry.y = ry
+    if cleanSub then
+        entry.subzone = cleanSub
+    elseif not entry.subzone or (shiftedFromDefault and entry.subzone == catVendor.subzone and sourceTag == "vignette") then
+        entry.subzone = cleanSub or entry.subzone
+    end
+    entry.dynamicSpawn = true
+    entry.lastSeen = (type(time) == "function") and time() or 0
+    entry.lastPosSource = tostring(sourceTag or "live")
+    if entry.source ~= "merchant" then
+        entry.source = tostring(sourceTag or entry.source or "proximity")
+    end
+    if type(entry.recipes) ~= "table" or next(entry.recipes) == nil then
+        entry.recipes = {}
+        if type(catVendor.recipes) == "table" then
+            for _, rec in ipairs(catVendor.recipes) do
+                if type(rec) == "table" and rec.name then
+                    local rKey = NormalizeRecipeKey(rec.name)
+                    if rKey then
+                        entry.recipes[rKey] = {
+                            name = tostring(rec.name),
+                            itemID = tonumber(rec.itemID),
+                            spellID = tonumber(rec.spellID),
+                            prof = rec.prof,
+                            reqSkill = tonumber(rec.reqSkill),
+                            bop = (rec.bop == true) or nil,
+                            repFaction = rec.repFaction,
+                            repFactionID = tonumber(rec.repFactionID),
+                            standing = rec.standing,
+                            repNote = rec.repNote,
+                            currency = rec.currency,
+                        }
+                    end
+                end
+            end
+        end
+    end
+    db[sKey] = entry
+
+    local posChanged = (not prevX or not prevY)
+        or (math.abs(prevX - rx) >= 0.05 or math.abs(prevY - ry) >= 0.05)
+        or (cleanSub and cleanSub ~= prevSub)
+        or (entry.mapID and entry.mapID ~= prevMap)
+
+    if type(VRA.currentVendor) == "table" and tonumber(VRA.currentVendor.npcID) == nid then
+        VRA.currentVendor.x = rx
+        VRA.currentVendor.y = ry
+        VRA.currentVendor.mapID = entry.mapID or VRA.currentVendor.mapID
+        VRA.currentVendor.subzone = entry.subzone or VRA.currentVendor.subzone
+        VRA.currentVendor.dynamicSpawn = true
+    end
+
+    if posChanged then
+        VRA:InvalidateZoneDataCache()
+        if VRA.matrixFrame and VRA.matrixFrame:IsShown() then
+            pcall(function() VRA:RefreshRecipeMatrix() end)
+        end
+        if NS and NS.ProfessionMatrices then
+            if NS.ProfessionMatrices.masterFrame and NS.ProfessionMatrices.masterFrame:IsShown() then
+                pcall(function() NS.ProfessionMatrices:RefreshMasterMatrix() end)
+            end
+            if NS.ProfessionMatrices.bookFrame and NS.ProfessionMatrices.bookFrame:IsShown() and type(NS.ProfessionMatrices.RefreshBookMatrix) == "function" then
+                pcall(function() NS.ProfessionMatrices:RefreshBookMatrix() end)
+            end
+            if NS.ProfessionMatrices.boeResaleFrame and NS.ProfessionMatrices.boeResaleFrame:IsShown() then
+                pcall(function() NS.ProfessionMatrices:RefreshBoEResaleMatrix() end)
+            end
+        end
+    end
+
+    if NS and NS.MapPins and type(NS.MapPins.OnDynamicVendorPositionUpdated) == "function" then
+        pcall(NS.MapPins.OnDynamicVendorPositionUpdated, NS.MapPins,
+            nid, catVendor.name, catVendor.zone, entry.subzone, entry.mapID, rx, ry, sourceTag)
+    end
+
+    VRA._updatingDynamicPos = false
+    return true
 end
 
 -- Build lowercase vendor-name & faction-scoped catalog recipe-ID lookup indexes (strictly preserving bop = true flags across shared itemIDs)
@@ -3349,9 +3555,18 @@ function VRA:EnsureAlertFrame()
     pinBtn:SetScript("OnClick", function()
         local v = VRA.currentVendor
         if not v then return end
+        local px, py, pSub, pMap = v.x, v.y, v.subzone, v.mapID
+        if VRA.GetEffectiveVendorCoords then
+            local ex, ey, esub, emap = VRA:GetEffectiveVendorCoords(v.npcID, v)
+            if ex and ey then
+                px, py = ex, ey
+                pSub = esub or pSub
+                pMap = emap or pMap
+            end
+        end
         local pinTitle = string.format("%s (Unlearned Recipes)", v.name or "Vendor")
         if NS.WaveTracker and NS.WaveTracker.PlaceMapPin then
-            NS.WaveTracker:PlaceMapPin(v.mapID, v.x, v.y, v.zone, pinTitle, "|cffffd100" .. (v.name or "Vendor") .. "|r (Recipe Vendor)", {
+            NS.WaveTracker:PlaceMapPin(pMap, px, py, v.zone, pinTitle, "|cffffd100" .. (v.name or "Vendor") .. "|r (Recipe Vendor)", {
                 kind = "vendor",
                 npcID = v.npcID,
                 npcName = v.name,
@@ -3359,7 +3574,7 @@ function VRA:EnsureAlertFrame()
             })
         else
             NS:Print(string.format("|cffffd100Recipe Vendor:|r %s (%s, %.1f, %.1f)",
-                v.name or "Vendor", v.zone or "Current Zone", v.x or 0, v.y or 0))
+                v.name or "Vendor", v.zone or "Current Zone", px or 0, py or 0))
         end
     end)
     f.pinBtn = pinBtn
@@ -3704,6 +3919,9 @@ RenderTopActiveAlert = function(playSound)
     f.title:SetText("|cff00aeffUnlearned Recipes:|r |cffffd100" .. tostring(vendorData.name or "Vendor") .. "|r" .. queueTag)
     local locStr = VRA.FormatLocationLabel and VRA:FormatLocationLabel(vendorData.subzone, vendorData.zone, vendorData.x, vendorData.y)
         or (vendorData.zone or "Current Zone")
+    if vendorData.dynamicSpawn == true then
+        locStr = locStr .. " |cff00ff88[Found Live]|r"
+    end
     if type(vendorData.locationNote) == "string" and vendorData.locationNote ~= "" then
         locStr = locStr .. "  •  |cffffd100" .. vendorData.locationNote .. "|r"
     end
@@ -4119,7 +4337,10 @@ function VRA:ReconcileCatalogSightings()
             or lowNpcName == "gerald crawley"
             or lowNpcName == "zizzek"
             or npcKey == "forever:riverglades_quartermaster"
-        if type(sData) ~= "table" or sData.source ~= "merchant" or isStaleVendor then
+        local keepDynamicSpawn = (type(sData) == "table")
+            and (sData.dynamicSpawn == true)
+            and tonumber(sData.x) ~= nil and tonumber(sData.y) ~= nil
+        if type(sData) ~= "table" or (sData.source ~= "merchant" and not keepDynamicSpawn) or isStaleVendor then
             sightings[npcKey] = nil
         end
     end
@@ -4305,12 +4526,26 @@ function VRA:CheckUnitVendor(unit, sourceTag)
     end
 
     local liveMapID, liveX, liveY, liveZone = GetCurrentZoneAndCoords()
+    local liveSubzone = (type(GetSubZoneText) == "function" and C.SafeStr(GetSubZoneText())) or ""
+    local zoneMatchesCatalog = (not catalogEntry.zone) or (not liveZone) or liveZone == ""
+        or ZonesMatchForDynamicSpawn(catalogEntry.zone, liveZone)
+    local effSubzone = (zoneMatchesCatalog and type(liveSubzone) == "string" and liveSubzone ~= ""
+        and string.lower(liveSubzone) ~= string.lower(tostring(catalogEntry.zone or "")))
+        and liveSubzone
+        or catalogEntry.subzone
+    local isDynVendor = (catalogEntry.multiSpawn == true)
+        or (zoneMatchesCatalog and liveX and liveY and catalogEntry.x and catalogEntry.y
+            and (math.abs(liveX - catalogEntry.x) > 1.5 or math.abs(liveY - catalogEntry.y) > 1.5))
+
     local vendorInfo = {
         npcID = npcID,
         name = unitName or catalogEntry.name or "Vendor",
-        zone = liveZone or catalogEntry.zone or "Unknown Zone",
-        subzone = catalogEntry.subzone,
+        zone = (zoneMatchesCatalog and catalogEntry.zone) or liveZone or catalogEntry.zone or "Unknown Zone",
+        subzone = effSubzone,
         locationNote = catalogEntry.locationNote,
+        multiSpawn = catalogEntry.multiSpawn == true or nil,
+        dynamicSpawn = isDynVendor or nil,
+        lastPosSource = sourceTag or "nameplate",
         limitedSupply = catalogEntry.limitedSupply == true or nil,
         isFavorHub = catalogEntry.isFavorHub == true or nil,
         repFaction = catalogEntry.repFaction,
@@ -4319,11 +4554,14 @@ function VRA:CheckUnitVendor(unit, sourceTag)
         currency = catalogEntry.currency,
         faction = catalogEntry.faction or playerFaction or "Neutral",
         mapID = liveMapID,
-        x = liveX or catalogEntry.x,
-        y = liveY or catalogEntry.y,
+        x = (zoneMatchesCatalog and liveX) or catalogEntry.x,
+        y = (zoneMatchesCatalog and liveY) or catalogEntry.y,
     }
 
-    -- Always persist passive proximity/nameplate sighting & tag verified unlearned recipes for the active character
+    -- Always update dynamic multi-spawn position FIRST (so prevX/prevY diff detects coordinate change cleanly and invalidates all Matrix caches)
+    if zoneMatchesCatalog and liveX and liveY and npcID then
+        VRA:UpdateDynamicVendorPosition(npcID, liveMapID, liveX, liveY, vendorInfo.zone, effSubzone, sourceTag or "nameplate", vendorInfo.name)
+    end
     RecordVendorSighting(vendorInfo, recipesList, sourceTag or "nameplate")
 
     -- ERR-085: Vendor recipe alerts trigger for ALL unlearned matching-profession recipes REGARDLESS of character level,
@@ -4430,6 +4668,162 @@ function VRA:ScanActiveNameplates()
         end
     end
     return scanned
+end
+
+-- FU-125: Minimap Rare Vignette Scanner (C_VignetteInfo.GetVignettes / GetVignetteInfo / GetVignettePosition)
+-- Extracts exact (vx, vy) map coordinates of Rare Spawn vendors like Pexmit (npcID 266901) the instant
+-- their minimap star appears, snapping MapPins, Matrices & active Waypoints before the player even reaches them!
+function VRA:ProcessVignetteGUID(vGUID, bestMapIDOpt)
+    if not vGUID or (C and C.IsSecret and C.IsSecret(vGUID)) then return false end
+    if not (C_VignetteInfo and type(C_VignetteInfo.GetVignetteInfo) == "function") then return false end
+    local okI, info = pcall(C_VignetteInfo.GetVignetteInfo, vGUID)
+    if not okI or type(info) ~= "table" or (C and C.IsSecret and C.IsSecret(info)) then return false end
+
+    local objGUID = (not (C and C.IsSecret and C.IsSecret(info.objectGUID))) and info.objectGUID or nil
+    local vName = (not (C and C.IsSecret and C.IsSecret(info.name)) and type(info.name) == "string") and C.SafeStr(info.name) or nil
+    local npcID = nil
+    if type(objGUID) == "string" and objGUID ~= "" then
+        local idStr = string.match(objGUID, "^[^-]+%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)")
+        npcID = idStr and tonumber(idStr) or nil
+    end
+
+    local catVendor = (npcID and type(VRA.VENDOR_RECIPES) == "table" and VRA.VENDOR_RECIPES[npcID]) or nil
+    if not catVendor and vName and vName ~= "" and type(VRA.VENDOR_BY_NAME) == "table" then
+        local byN = VRA.VENDOR_BY_NAME[string.lower(vName)]
+        if type(byN) == "table" and type(byN.data) == "table" then
+            catVendor = byN.data
+            npcID = npcID or tonumber(byN.npcID)
+        end
+    end
+    if not catVendor or not npcID then return false end
+    if catVendor.limitedSupply == true and not IsLimitedSupplyVendorsAllowed() then return false end
+
+    local _, playerFaction = NS:GetContextKeys()
+    if catVendor.faction and catVendor.faction ~= "Neutral" and playerFaction and catVendor.faction ~= playerFaction then
+        return false
+    end
+
+    local liveMapID, playerX, playerY, liveZone = GetCurrentZoneAndCoords()
+    local uiMapID = tonumber(bestMapIDOpt) or tonumber(liveMapID)
+    if (not uiMapID) and NS and NS.MapPins and type(NS.MapPins.ResolveZoneMapIDs) == "function" then
+        uiMapID = tonumber(NS.MapPins:ResolveZoneMapIDs(catVendor.zone, nil))
+    end
+
+    local vx, vy = nil, nil
+    if uiMapID and type(C_VignetteInfo.GetVignettePosition) == "function" then
+        local okP, pos = pcall(C_VignetteInfo.GetVignettePosition, vGUID, uiMapID)
+        if okP and pos and not (C and C.IsSecret and C.IsSecret(pos)) then
+            local rx, ry = nil, nil
+            if type(pos.GetXY) == "function" then
+                local okXY, x1, y1 = pcall(pos.GetXY, pos)
+                if okXY and not (C and C.IsSecret and C.IsSecret(x1)) and not (C and C.IsSecret and C.IsSecret(y1)) then
+                    rx, ry = tonumber(x1), tonumber(y1)
+                end
+            end
+            if rx == nil and type(pos) == "table" then
+                if not (C and C.IsSecret and C.IsSecret(pos.x)) then rx = tonumber(pos.x) end
+                if not (C and C.IsSecret and C.IsSecret(pos.y)) then ry = tonumber(pos.y) end
+            end
+            if rx and ry and rx > 0 and ry > 0 then
+                if rx <= 1.001 and ry <= 1.001 then
+                    vx = math.floor(rx * 1000 + 0.5) / 10
+                    vy = math.floor(ry * 1000 + 0.5) / 10
+                elseif rx <= 100 and ry <= 100 then
+                    vx = math.floor(rx * 10 + 0.5) / 10
+                    vy = math.floor(ry * 10 + 0.5) / 10
+                end
+            end
+        end
+    end
+
+    local inVendorZone = (not liveZone or liveZone == "") or ZonesMatchForDynamicSpawn(catVendor.zone, liveZone)
+    if (not vx or not vy) and inVendorZone and playerX and playerY then
+        vx, vy = playerX, playerY
+    end
+    if not vx or not vy then return false end
+
+    local liveSubzone = (inVendorZone and type(GetSubZoneText) == "function" and C.SafeStr(GetSubZoneText())) or ""
+    local effSub = (type(liveSubzone) == "string" and liveSubzone ~= ""
+        and string.lower(liveSubzone) ~= string.lower(tostring(catVendor.zone or "")))
+        and liveSubzone
+        or nil
+
+    VRA:UpdateDynamicVendorPosition(npcID, uiMapID, vx, vy, catVendor.zone, effSub, "vignette", catVendor.name)
+
+    -- Also evaluate unlearned matching-profession recipes for optional alert toast (when out of combat)
+    if WOWEngineDB and WOWEngineDB.vendorRecipeAlertEnabled == false then
+        return true
+    end
+    local recipesList = NormalizeEntryRecipesList(catVendor)
+    if #recipesList == 0 then return true end
+
+    local vendorInfo = {
+        npcID = npcID,
+        name = catVendor.name,
+        zone = catVendor.zone,
+        subzone = effSub or catVendor.subzone,
+        locationNote = catVendor.locationNote,
+        multiSpawn = catVendor.multiSpawn == true or nil,
+        dynamicSpawn = true,
+        lastPosSource = "vignette",
+        limitedSupply = catVendor.limitedSupply == true or nil,
+        isFavorHub = catVendor.isFavorHub == true or nil,
+        repFaction = catVendor.repFaction,
+        repFactionID = catVendor.repFactionID,
+        repNote = catVendor.repNote,
+        currency = catVendor.currency,
+        faction = catVendor.faction or playerFaction or "Neutral",
+        mapID = uiMapID,
+        x = vx,
+        y = vy,
+    }
+
+    local playerName = C.GetPlayerName() or "Player"
+    local playerProfs = GetPlayerAllProfessions()
+    local missingToBuy = {}
+    for _, rec in ipairs(recipesList) do
+        local canonProf = NormalizeProfName(rec.prof)
+        local hasProf = (canonProf ~= nil) and ((tonumber(playerProfs[canonProf]) or 0) >= 1)
+        if hasProf and not IsConfirmedKnownOnActiveChar(playerName, rec) then
+            local status = VRA:GetCharRecipeStatus(playerName, rec)
+            if status ~= "known" then
+                local locLabel = nil
+                if tonumber(rec.itemID) and tonumber(rec.itemID) > 0 and C and type(C.GetOwnedItemLocation) == "function" then
+                    local _, _, loc = C.GetOwnedItemLocation(playerName, tonumber(rec.itemID), nil)
+                    locLabel = loc
+                end
+                if not locLabel then
+                    TagUnknownRecipeForChar(playerName, rec, vendorInfo, false)
+                    table.insert(missingToBuy, rec)
+                end
+            end
+        end
+    end
+
+    if #missingToBuy > 0 and not (InCombatLockdown and InCombatLockdown()) and not IsVendorAlertMuted(vendorInfo) then
+        local now = (type(time) == "function") and time() or 0
+        local cdKey = npcID
+        local lastSeen = VRA.npcCooldowns[cdKey] or 0
+        if (now - lastSeen) >= VRA.COOLDOWN_SECONDS then
+            VRA.npcCooldowns[cdKey] = now
+            VRA:ShowAlert(vendorInfo, missingToBuy, nil)
+        end
+    end
+    return true
+end
+
+function VRA:ScanActiveVignettes()
+    if not (C_VignetteInfo and type(C_VignetteInfo.GetVignettes) == "function") then return 0 end
+    local okV, list = pcall(C_VignetteInfo.GetVignettes)
+    if not okV or type(list) ~= "table" or (C and C.IsSecret and C.IsSecret(list)) then return 0 end
+    local matched = 0
+    for i = 1, #list do
+        local vGUID = list[i]
+        if vGUID and VRA:ProcessVignetteGUID(vGUID) then
+            matched = matched + 1
+        end
+    end
+    return matched
 end
 
 -- 100% read-only passive merchant catalog audit on MERCHANT_SHOW.
@@ -4747,6 +5141,12 @@ function VRA:ScanOpenMerchant()
         name = vendorName,
         zone = liveZone,
         subzone = effSubzone,
+        locationNote = catMatch and catMatch.locationNote or nil,
+        multiSpawn = (catMatch and catMatch.multiSpawn == true) or nil,
+        dynamicSpawn = (catMatch and (catMatch.multiSpawn == true
+            or (liveX and liveY and catMatch.x and catMatch.y
+                and (math.abs(liveX - catMatch.x) > 1.5 or math.abs(liveY - catMatch.y) > 1.5)))) or nil,
+        lastPosSource = "merchant",
         isFavorHub = (catMatch and catMatch.isFavorHub == true) or nil,
         repFaction = catMatch and catMatch.repFaction or nil,
         repFactionID = catMatch and catMatch.repFactionID or nil,
@@ -4759,8 +5159,11 @@ function VRA:ScanOpenMerchant()
     }
 
     if #allVendorRecipes > 0 or catMatch ~= nil then
+        if npcID and liveX and liveY and catMatch then
+            VRA:UpdateDynamicVendorPosition(npcID, liveMapID, liveX, liveY, liveZone, effSubzone, "merchant", vendorName)
+        end
         RecordVendorSighting(vendorInfo, allVendorRecipes, "merchant")
-        VRA._zoneDataCache = {}
+        VRA:InvalidateZoneDataCache()
 
         -- ERR-024: Prune stale or already-known unknownRecipesByChar tags for this vendor against live merchant stock
         local liveKeySet = {}
@@ -5276,6 +5679,8 @@ function VRA:BuildZoneRecipeData(onlySighted)
         local vName = tostring((catVendor and catVendor.name) or vData.name or "Vendor")
         local effX = tonumber(vData.x) or (catVendor and tonumber(catVendor.x)) or nil
         local effY = tonumber(vData.y) or (catVendor and tonumber(catVendor.y)) or nil
+        local effMapID = tonumber(vData.mapID) or (catVendor and tonumber(catVendor.mapID)) or nil
+        local isDynSpawn = (vData.dynamicSpawn == true) or nil
         local prevV = zObj.vendors[vName]
         zObj.vendors[vName] = {
             npcID = effNpcID or (prevV and prevV.npcID) or nil,
@@ -5283,9 +5688,10 @@ function VRA:BuildZoneRecipeData(onlySighted)
             zone = zObj.zone,
             subzone = effSubzone or zObj.subzone or (prevV and prevV.subzone) or nil,
             faction = effFaction,
-            mapID = vData.mapID or (prevV and prevV.mapID) or nil,
+            mapID = effMapID or (prevV and prevV.mapID) or nil,
             x = effX or (prevV and prevV.x) or nil,
             y = effY or (prevV and prevV.y) or nil,
+            dynamicSpawn = (isDynSpawn or (prevV and prevV.dynamicSpawn)) or nil,
             sighted = (isSighted or (prevV and prevV.sighted)) and true or false,
         }
         local npcLow = string.lower(vName)
@@ -5340,14 +5746,22 @@ function VRA:BuildZoneRecipeData(onlySighted)
                             currency = effCurrency,
                             vendorName = vName,
                             npcID = effNpcID,
-                            mapID = vData.mapID,
+                            mapID = effMapID,
                             x = effX,
                             y = effY,
+                            dynamicSpawn = isDynSpawn,
                             sighted = isSighted and true or false,
                         }
                         table.insert(zObj.recipeOrder, dedupKey)
                     else
                         if isSighted then existing.sighted = true end
+                        if isDynSpawn then
+                            existing.dynamicSpawn = true
+                            if effX then existing.x = effX end
+                            if effY then existing.y = effY end
+                            if effMapID then existing.mapID = effMapID end
+                            if effSubzone then existing.subzone = effSubzone end
+                        end
                         if effBoP then existing.bop = true end
                         if effLimitedStock then existing.limitedStock = true end
                         if effEvent and not existing.event then existing.event = effEvent end
@@ -5386,6 +5800,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
         end
     end
 
+    local alreadyIngestedSightingKeys = {}
     if not onlySighted then
         local factionVendors = VRA:GetFactionVendors(playerFaction)
         for vKey, vData in pairs(factionVendors) do
@@ -5393,7 +5808,20 @@ function VRA:BuildZoneRecipeData(onlySighted)
             local vLow = (type(vData) == "table" and type(vData.name) == "string") and string.lower(vData.name) or nil
             local hasLiveMerchant = (vnID and liveMerchantByID[vnID] ~= nil) or (vLow and liveMerchantByName[vLow] ~= nil)
             if not hasLiveMerchant then
-                ingestVendor(vData, vnID, false)
+                local effX, effY, effSub, effMapID, isDyn, sEntry = VRA:GetEffectiveVendorCoords(vnID, vData)
+                if isDyn and type(vData) == "table" then
+                    local overlaid = {}
+                    for fk, fv in pairs(vData) do overlaid[fk] = fv end
+                    overlaid.x = effX
+                    overlaid.y = effY
+                    overlaid.subzone = effSub or vData.subzone
+                    overlaid.mapID = effMapID or vData.mapID
+                    overlaid.dynamicSpawn = true
+                    ingestVendor(overlaid, vnID, sEntry ~= nil)
+                    if vnID then alreadyIngestedSightingKeys[tostring(vnID)] = true end
+                else
+                    ingestVendor(vData, vnID, false)
+                end
             end
         end
 
@@ -5404,14 +5832,17 @@ function VRA:BuildZoneRecipeData(onlySighted)
                 if type(bk) == "table" and bk.originType == "vendor" and bk.name then
                     local bkF = bk.faction or "Neutral"
                     if bkF == "Neutral" or bkF == playerFaction then
+                        local bX, bY, bSub, bMap, bDyn = VRA:GetEffectiveVendorCoords(bk.npcID, bk)
                         ingestVendor({
                             npcID = bk.npcID,
                             name = bk.npc or "Profession Book Vendor",
                             zone = bk.zone or "Azeroth",
-                            subzone = bk.subzone,
+                            subzone = bSub or bk.subzone,
                             faction = bkF,
-                            x = bk.x,
-                            y = bk.y,
+                            mapID = bMap,
+                            x = bX or bk.x,
+                            y = bY or bk.y,
+                            dynamicSpawn = bDyn or nil,
                             repNote = bk.note,
                             recipes = {
                                 {
@@ -5426,7 +5857,7 @@ function VRA:BuildZoneRecipeData(onlySighted)
                                     repNote = bk.note,
                                 },
                             },
-                        }, tonumber(bk.npcID), false)
+                        }, tonumber(bk.npcID), bDyn == true)
                     end
                 end
             end
@@ -5434,7 +5865,9 @@ function VRA:BuildZoneRecipeData(onlySighted)
     end
 
     for npcKey, sData in pairs(sightings) do
-        ingestVendor(sData, tonumber(npcKey), true)
+        if not alreadyIngestedSightingKeys[tostring(npcKey)] then
+            ingestVendor(sData, tonumber(npcKey), true)
+        end
     end
 
     -- Also merge any explicitly tagged per-character unknown recipes (pruning any that are now known or absent from live merchant stock)
@@ -7133,6 +7566,10 @@ pcall(vraEvents.RegisterEvent, vraEvents, "UPDATE_FACTION")
 pcall(vraEvents.RegisterEvent, vraEvents, "BAG_UPDATE_DELAYED")
 pcall(vraEvents.RegisterEvent, vraEvents, "BANKFRAME_OPENED")
 pcall(vraEvents.RegisterEvent, vraEvents, "PLAYERBANKSLOTS_CHANGED")
+pcall(vraEvents.RegisterEvent, vraEvents, "GOSSIP_SHOW")
+pcall(vraEvents.RegisterEvent, vraEvents, "PLAYER_SOFT_INTERACT_CHANGED")
+pcall(vraEvents.RegisterEvent, vraEvents, "VIGNETTE_MINIMAP_UPDATED")
+pcall(vraEvents.RegisterEvent, vraEvents, "VIGNETTES_UPDATED")
 -- Debounced MERCHANT_UPDATE & top-level VRA event dispatcher (zero per-event closure allocations, FU-068)
 local merchantOverlayPending = false
 local function ScheduleMerchantBoPOverlayUpdate()
@@ -7202,6 +7639,28 @@ local function HandleVRAEvent(event, arg1)
             and not (UnitIsDead and UnitIsDead("target")) then
             VRA:CheckUnitVendor("target", "target")
         end
+    elseif event == "GOSSIP_SHOW" then
+        local gUnit = (UnitExists and UnitExists("npc") and "npc") or "target"
+        if not (UnitIsPlayer and UnitIsPlayer(gUnit))
+            and not (UnitCanAttack and UnitCanAttack("player", gUnit))
+            and not (UnitIsDead and UnitIsDead(gUnit)) then
+            VRA:CheckUnitVendor(gUnit, "gossip")
+        end
+    elseif event == "PLAYER_SOFT_INTERACT_CHANGED" then
+        if not (InCombatLockdown and InCombatLockdown())
+            and not (UnitIsPlayer and UnitIsPlayer("softinteract"))
+            and not (UnitCanAttack and UnitCanAttack("player", "softinteract"))
+            and not (UnitIsDead and UnitIsDead("softinteract")) then
+            VRA:CheckUnitVendor("softinteract", "softinteract")
+        end
+    elseif event == "VIGNETTE_MINIMAP_UPDATED" then
+        if arg1 then
+            VRA:ProcessVignetteGUID(arg1)
+        else
+            VRA:ScanActiveVignettes()
+        end
+    elseif event == "VIGNETTES_UPDATED" then
+        VRA:ScanActiveVignettes()
     elseif event == "MERCHANT_SHOW" then
         VRA.merchantBoPUnlockedSlots = {}
         VRA:EnsureMerchantFrameBoPHooks()
@@ -7256,10 +7715,12 @@ local function HandleVRAEvent(event, arg1)
         if C_Timer and C_Timer.After then
             C_Timer.After(1.5, function()
                 pcall(VRA.ScanActiveNameplates, VRA)
+                pcall(VRA.ScanActiveVignettes, VRA)
                 pcall(VRA.CheckZoneMutedUnlearnedPrompt, VRA)
             end)
         else
             VRA:ScanActiveNameplates()
+            pcall(VRA.ScanActiveVignettes, VRA)
             pcall(VRA.CheckZoneMutedUnlearnedPrompt, VRA)
         end
     else

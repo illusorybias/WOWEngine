@@ -858,7 +858,12 @@ function WT:PlaceMapPin(mapID, x, y, zoneName, label, chatPrefix, pinContext)
 
     -- 3. Dedicated WOWEngine WorldMap + Minimap Active Waypoint Pin (works on ALL custom Forever maps 2521/2548!)
     if mapID and NS and NS.MapPins and type(NS.MapPins.SetActiveWaypointPin) == "function" then
-        local okO, didO = pcall(NS.MapPins.SetActiveWaypointPin, NS.MapPins, mapID, coordX, coordY, zoneName, pinTitle)
+        local ctxMeta = type(pinContext) == "table" and {
+            npcID = pinContext.npcID,
+            npcName = pinContext.npcName or pinContext.npc,
+            entryKey = pinContext.entryKey,
+        } or nil
+        local okO, didO = pcall(NS.MapPins.SetActiveWaypointPin, NS.MapPins, mapID, coordX, coordY, zoneName, pinTitle, ctxMeta)
         if okO and didO then pinnedOverlay = true end
     end
 

@@ -40,7 +40,7 @@ check(len(all_tocs) == 8, f"Expected 8 TOC manifests (WOWEngine + 7 Modules), fo
 for toc in all_tocs:
     txt = toc.read_text(encoding="utf-8")
     check("## Interface: 16001" in txt, f"{toc.name} missing ## Interface: 16001")
-    check("## Version: 1.72.1.02" in txt, f"{toc.name} not synced to ## Version: 1.72.1.02")
+    check("## Version: 1.72.2" in txt, f"{toc.name} not synced to ## Version: 1.72.2")
 
 pkgmeta_txt = (REPO_ROOT / ".pkgmeta").read_text(encoding="utf-8")
 expected_moves = [
@@ -794,15 +794,15 @@ for sub_toc in sorted((REPO_ROOT / "Modules").glob("WOWEngine_*/WOWEngine_*.toc"
         load_fn(lf.read_text(encoding="utf-8"), f"@{sub_name}/{lf.name}")(sub_name, sub_ns)
 
 lua.execute('FireEvent("ADDON_LOADED", "WOWEngine"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD")')
-check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.1.02 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
-check(lua.eval("WOWEngine.Version") == "1.72.1.02", f"Expected WOWEngine.Version == 1.72.1.02, got {lua.eval('WOWEngine.Version')}")
+check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.2 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
+check(lua.eval("WOWEngine.Version") == "1.72.2", f"Expected WOWEngine.Version == 1.72.2, got {lua.eval('WOWEngine.Version')}")
 check(lua.eval("ForeverNemesis.VERSION") == "1.0.1.02", f"Expected ForeverNemesis.VERSION == 1.0.1.02, got {lua.eval('ForeverNemesis.VERSION')}")
 check(bool(lua.eval('WOWEngine.subAddonLoaded["WOWEngine_ForeverNemesis"] == true')), "Bridge.lua must mark WOWEngine_ForeverNemesis loaded")
 check(bool(lua.eval('WOWEngine.ForeverNemesis ~= nil and _G.ForeverNemesis ~= nil')), "ForeverNemesis API must attach onto WOWEngine NS")
 check(bool(lua.eval('_G.WOWEngineModules["ForeverNemesis"].standalone == false')), "Embedded mode must report standalone == false")
 check(bool(lua.eval('not (ForeverNemesisMinimapButton and ForeverNemesisMinimapButton:IsShown())')),
       "Embedded ForeverNemesis MUST yield its standalone minimap button to WOWEngine!")
-print("[PASS 2] WOWEngine v1.72.1.02 + all 7 embedded sub-addons loaded cleanly with 0 forbidden calls")
+print("[PASS 2] WOWEngine v1.72.2 + all 7 embedded sub-addons loaded cleanly with 0 forbidden calls")
 
 # Slash forwarding (/he nemesis, /he vengeance, /he vengance, /he fn, /he fv + Forever two-part surname preservation!)
 lua.execute(r"""
@@ -1033,4 +1033,4 @@ check(bool(lua2.eval('WOWEngine.ForeverNemesis == _G.ForeverNemesis and _G.Forev
       "Standalone ForeverNemesis must transparently link onto WOWEngine NS")
 print("[PASS 4] Standalone + WOWEngine zero-conflict auto-yield verified (0 duplicate frames/hooks)")
 
-print(f"\nALL {PASS_COUNT}/{PASS_COUNT} FU-122 + ERR-110 + ERR-111 WOWENGINE v1.72.1.02 EMBED & PARITY ASSERTIONS PASSED 100% GREEN!")
+print(f"\nALL {PASS_COUNT}/{PASS_COUNT} FU-122 + ERR-110 + ERR-111 WOWENGINE v1.72.2 EMBED & PARITY ASSERTIONS PASSED 100% GREEN!")

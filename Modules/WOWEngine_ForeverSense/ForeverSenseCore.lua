@@ -40,7 +40,7 @@ _G.BINDING_HEADER_FOREVERSENSE = "ForeverSense (Universal Multi-Tracker Swapper)
 _G["BINDING_NAME_CLICK ForeverSenseSwapBtn:LeftButton"] = "Cycle Next Enabled Tracker"
 
 local FS = {}
-FS.VERSION = "1.1.0"
+FS.VERSION = "1.1.0.01"
 FS.ADDON_NAME = addonName or "ForeverSense"
 FS.IS_WOWENGINE_HOST = isWOWEngineHost
 
@@ -82,6 +82,8 @@ end
 FS.MIN_INTERVAL = 2
 FS.MAX_INTERVAL = 10
 FS.DEFAULT_INTERVAL = 3
+FS.SINGLE_LOCK_RETRY_THROTTLE = 0.50
+FS.SINGLE_LOCK_MAX_AUTO_RETRIES = 3
 
 -- Runtime state (strictly in-memory)
 FS.wowEngineNS = isWOWEngineHost and NS or nil
@@ -92,6 +94,16 @@ FS.isDualGatherer = false    -- backwards-compatible alias (= hasMultipleTracker
 FS.activeKey = nil           -- key of currently active exclusive spell tracker
 FS.activeTracker = nil       -- table of currently active exclusive spell tracker
 FS.unselectedActiveName = nil -- non-nil if player manually enabled an exclusive spell tracker NOT in cycle
+FS._managedActiveKey = nil    -- last tracker key known to be selected/activated by ForeverSense
+FS._singleLockAppliedKey = nil
+FS._singleLockConfirmedByAPI = false
+FS._singleLockPreSwapKey = nil
+FS._externalOverrideKey = nil
+FS._pendingSingleLock = false
+FS._lastSingleLockAttemptAt = 0
+FS._lastSingleLockAttemptKey = nil
+FS._singleLockRetryCount = 0
+FS._singleLockVerifyQueued = false
 FS.isLooting = false
 FS.userPaused = false
 FS.pauseReason = nil
@@ -405,17 +417,83 @@ function FS:DiscoverTrackers(announceIfNew)
         end
     end
 
-    -- Determine whether the currently active spell tracker is an UNSELECTED manual override (Gate #9)
-    local sel = self:GetCharDB().selectedTrackers
-    if activeKey and not (sel[activeKey] == true) then
-        self.unselectedActiveName = activeTracker and activeTracker.name or "Other Tracker"
-    else
-        self.unselectedActiveName = nil
-    end
+    -- Determine whether the currently active spell tracker is an UNSELECTED manual override (Gate #9 / ERR-112)
+    self:SyncManualOverrideState()
 
-    self:SyncCycleTicker()
+    self:SyncCycleTicker("DISCOVER")
     self:NotifyUI("DETECTION_UPDATED", self.hasMultipleTrackers)
     return self.hasMultipleTrackers
+end
+
+function FS:ClearManualOverride()
+    self._externalOverrideKey = nil
+    self.unselectedActiveName = nil
+    self._singleLockRetryCount = 0
+end
+
+function FS:SyncManualOverrideState()
+    local sel = self:GetCharDB().selectedTrackers
+    local enabled = self:GetEnabledTrackers()
+    local activeKey = self.activeKey
+    local activeTracker = self.activeTracker
+
+    if not activeKey then
+        self._managedActiveKey = nil
+        self._externalOverrideKey = nil
+        self._singleLockAppliedKey = nil
+        self._singleLockConfirmedByAPI = false
+        self._singleLockPreSwapKey = nil
+        self.unselectedActiveName = nil
+        return
+    end
+
+    if sel[activeKey] == true then
+        self._managedActiveKey = activeKey
+        self._externalOverrideKey = nil
+        self.unselectedActiveName = nil
+        if #enabled == 1 and enabled[1].key == activeKey then
+            self._singleLockAppliedKey = activeKey
+            self._singleLockConfirmedByAPI = true
+            self._singleLockPreSwapKey = nil
+            self._pendingSingleLock = false
+            self._singleLockRetryCount = 0
+        else
+            self._singleLockAppliedKey = nil
+            self._singleLockConfirmedByAPI = false
+            self._singleLockPreSwapKey = nil
+        end
+        return
+    end
+
+    -- activeKey is non-nil and NOT currently selected in ForeverSense
+    if #enabled == 1 then
+        local lockedRec = enabled[1]
+        if self._externalOverrideKey == activeKey
+            or (self._singleLockConfirmedByAPI == true and self._singleLockAppliedKey == lockedRec.key)
+        then
+            -- Genuine post-lock external manual override via Blizzard's tracking menu/spellbook
+            self._externalOverrideKey = activeKey
+            self.unselectedActiveName = (activeTracker and activeTracker.name) or "Other Tracker"
+            self._pendingSingleLock = false
+        else
+            -- Leftover pre-lock/login/shapeshift buff (or async server swap still in-flight): switch to lockedRec!
+            self._externalOverrideKey = nil
+            self.unselectedActiveName = nil
+        end
+    else
+        self._singleLockAppliedKey = nil
+        self._singleLockConfirmedByAPI = false
+        self._singleLockPreSwapKey = nil
+        self._pendingSingleLock = false
+        if activeKey == self._managedActiveKey then
+            -- User just unchecked the currently active tracker inside ForeverSense: do not falsely yield!
+            self._externalOverrideKey = nil
+            self.unselectedActiveName = nil
+        else
+            self._externalOverrideKey = activeKey
+            self.unselectedActiveName = (activeTracker and activeTracker.name) or "Other Tracker"
+        end
+    end
 end
 
 -- Backwards-compatible aliases
@@ -454,19 +532,24 @@ function FS:ToggleTrackerEnabled(key, quiet)
     local nextVal = not (sel[key] == true)
     sel[key] = nextVal
 
-    -- Re-evaluate Gate #9 unselected override immediately
-    if self.activeKey and not (sel[self.activeKey] == true) then
-        self.unselectedActiveName = self.activeTracker and self.activeTracker.name or "Other Tracker"
-    else
-        self.unselectedActiveName = nil
-    end
+    -- ERR-112: User toggled trackers inside ForeverSense -> clear stale external overrides so Single-Lock or rotation switches cleanly!
+    self:ClearManualOverride()
+    self._singleLockAppliedKey = nil
+    self._singleLockConfirmedByAPI = false
+    self._singleLockPreSwapKey = nil
+    self._lastSingleLockAttemptAt = 0
 
-    -- If user toggled ON a tracker and auto-cycle is enabled with >= 2 trackers, ensure timer is primed
     local enabled = self:GetEnabledTrackers()
-    if #enabled >= 2 and self:GetSettings().autoCycle == true and not self.userPaused then
-        self.nextSwapAt = GetTime() + (tonumber(self:GetSettings().intervalSecs) or self.DEFAULT_INTERVAL)
+    local s = self:GetSettings()
+    if #enabled >= 2 and s.autoCycle == true and not self.userPaused then
+        self.nextSwapAt = GetTime() + (tonumber(s.intervalSecs) or self.DEFAULT_INTERVAL)
     end
-    self:SyncCycleTicker()
+    self:SyncCycleTicker("TOGGLE_TRACKER")
+
+    -- If >= 2 trackers remain enabled and the user just unchecked the active tracker while auto-cycling, swap off it immediately
+    if (not nextVal) and self.activeKey == key and #enabled >= 2 and s.autoCycle == true and (not self.userPaused) and self:EvaluatePauseReason() == nil then
+        self:ExecuteTrackSwap(true)
+    end
 
     if not quiet then
         self:Print(str_format(
@@ -502,10 +585,37 @@ local PAUSE_LABELS = {
     OTHER_TRACK        = "Yielding (Manual Tracker)",
 }
 
+function FS:GetSingleLockBlocker()
+    if SafeBool(InCombatLockdown) then return "COMBAT" end
+    if SafeBool(UnitIsDeadOrGhost, "player") then return "DEAD" end
+    if SafeStr(UnitCastingInfo, "player") ~= "" or SafeStr(UnitChannelInfo, "player") ~= "" then
+        return "CASTING"
+    end
+    if self.isLooting == true then return "LOOTING" end
+    if SafeBool(UnitOnTaxi, "player") or SafeBool(IsFlying) then return "FLIGHT" end
+    return nil
+end
+
 function FS:FormatPauseLabel(reason)
     if not reason then return "Auto-Cycling" end
     if reason == "OTHER_TRACK" and self.unselectedActiveName then
         return "Yielding (" .. tostring(self.unselectedActiveName) .. ")"
+    end
+    if reason == "SINGLE_LOCK" then
+        local enabled = self:GetEnabledTrackers()
+        local lockedRec = enabled[1]
+        if lockedRec and self.activeKey ~= lockedRec.key then
+            local blocker = self:GetSingleLockBlocker()
+            if blocker == "COMBAT" then
+                return "Single Lock (Queued - Combat)"
+            elseif blocker == "DEAD" then
+                return "Single Lock (Queued - Dead)"
+            elseif self._pendingSingleLock then
+                return "Single Lock (Queued)"
+            end
+            return "Click or Wait: " .. tostring(lockedRec.short)
+        end
+        return "Single Tracker Locked"
     end
     return PAUSE_LABELS[reason] or tostring(reason)
 end
@@ -514,7 +624,12 @@ function FS:EvaluatePauseReason()
     if not self.hasMultipleTrackers then return "NOT_ELIGIBLE" end
     local enabled = self:GetEnabledTrackers()
     if #enabled == 0 then return "NONE_ENABLED" end
-    if #enabled == 1 then return "SINGLE_LOCK" end
+    if #enabled == 1 then
+        if self.userPaused == true then return "USER_PAUSED" end
+        if self.setTrackingBlocked == true then return "PROTECTED_FALLBACK" end
+        if self.unselectedActiveName ~= nil then return "OTHER_TRACK" end
+        return "SINGLE_LOCK"
+    end
     local s = self:GetSettings()
     if s.autoCycle ~= true then return "MANUAL_OFF" end
     if self.userPaused == true then return "USER_PAUSED" end
@@ -542,6 +657,128 @@ function FS:EvaluatePauseReason()
     return nil
 end
 
+function FS:EnsureSingleLockedTrackerActive(triggerSource)
+    if not self.hasMultipleTrackers then
+        self._pendingSingleLock = false
+        return false, "NOT_ELIGIBLE"
+    end
+
+    local enabled = self:GetEnabledTrackers()
+    if #enabled ~= 1 then
+        self._pendingSingleLock = false
+        self._singleLockAppliedKey = nil
+        self._singleLockConfirmedByAPI = false
+        return false, "NOT_SINGLE_LOCK"
+    end
+
+    local lockedRec = enabled[1]
+    if not lockedRec then
+        self._pendingSingleLock = false
+        return false, "NO_TARGET"
+    end
+
+    if self.activeKey == lockedRec.key then
+        self._managedActiveKey = lockedRec.key
+        self._singleLockAppliedKey = lockedRec.key
+        self._pendingSingleLock = false
+        self._singleLockRetryCount = 0
+        return true, "ALREADY_ACTIVE"
+    end
+
+    if self.userPaused == true then
+        self._pendingSingleLock = false
+        return false, "USER_PAUSED"
+    end
+    if self.setTrackingBlocked == true then
+        self._pendingSingleLock = false
+        return false, "PROTECTED_FALLBACK"
+    end
+    if self.unselectedActiveName ~= nil and self._externalOverrideKey == self.activeKey and self.activeKey ~= nil then
+        self._pendingSingleLock = false
+        return false, "OTHER_TRACK"
+    end
+
+    -- Note: pauseInCity and pauseInInstance intentionally DO NOT block Single-Tracker Lock activation!
+    local blocker = self:GetSingleLockBlocker()
+    if blocker ~= nil then
+        self._pendingSingleLock = true
+        self.pauseReason = self:EvaluatePauseReason()
+        return false, blocker
+    end
+
+    if not lockedRec.minimapIndex then
+        self._pendingSingleLock = true
+        self.pauseReason = self:EvaluatePauseReason()
+        return false, "NO_MINIMAP_INDEX"
+    end
+
+    if not (C_Minimap and type(C_Minimap.SetTracking) == "function") then
+        self.setTrackingBlocked = true
+        self._pendingSingleLock = false
+        self:SyncCycleTicker("BLOCKED_STOP")
+        return false, "NO_API"
+    end
+
+    local now = GetTime()
+    local isDirectUserAction = (triggerSource == "TOGGLE_TRACKER" or triggerSource == "USER_RESUME" or triggerSource == "MANUAL_SWAP")
+    if isDirectUserAction or self._lastSingleLockAttemptKey ~= lockedRec.key then
+        self._singleLockRetryCount = 0
+    else
+        if (self._singleLockRetryCount or 0) >= self.SINGLE_LOCK_MAX_AUTO_RETRIES then
+            self._pendingSingleLock = true
+            self.pauseReason = self:EvaluatePauseReason()
+            return false, "MAX_RETRIES"
+        end
+        if (now - (self._lastSingleLockAttemptAt or 0)) < self.SINGLE_LOCK_RETRY_THROTTLE then
+            self._pendingSingleLock = true
+            if (not self._singleLockVerifyQueued) and C_Timer and C_Timer.After then
+                self._singleLockVerifyQueued = true
+                local waitSec = math_max(0.10, self.SINGLE_LOCK_RETRY_THROTTLE - (now - (self._lastSingleLockAttemptAt or 0)) + 0.02)
+                C_Timer.After(waitSec, function()
+                    FS._singleLockVerifyQueued = false
+                    if FS.hasMultipleTrackers and FS._pendingSingleLock then
+                        FS:DiscoverTrackers(false)
+                    end
+                end)
+            end
+            self.pauseReason = self:EvaluatePauseReason()
+            return false, "THROTTLED"
+        end
+    end
+
+    self._lastSingleLockAttemptAt = now
+    self._lastSingleLockAttemptKey = lockedRec.key
+    self._singleLockRetryCount = (self._singleLockRetryCount or 0) + 1
+    self._singleLockPreSwapKey = self.activeKey
+    self._singleLockConfirmedByAPI = false
+
+    local ok, err = pcall(C_Minimap.SetTracking, lockedRec.minimapIndex, true)
+    if not ok then
+        self.setTrackingBlocked = true
+        self._pendingSingleLock = false
+        self:SyncCycleTicker("BLOCKED_STOP")
+        self:Print("|cfff5a623Single-Tracker Lock:|r client restricted SetTracking. Left-Click the ForeverSense pill or press your keybind to activate " .. tostring(lockedRec.name) .. "!")
+        self:NotifyUI("TRACK_UPDATED")
+        return false, tostring(err)
+    end
+
+    for _, t in ipairs(self.availableTrackers) do
+        t.active = (t.key == lockedRec.key)
+    end
+    self.activeKey = lockedRec.key
+    self.activeTracker = lockedRec
+    self._managedActiveKey = lockedRec.key
+    self._singleLockAppliedKey = lockedRec.key
+    self._externalOverrideKey = nil
+    self.unselectedActiveName = nil
+    self._pendingSingleLock = false
+    self.lastSwapAt = now
+    self:GetCharDB().lastActiveKey = lockedRec.key
+    self.pauseReason = self:EvaluatePauseReason()
+    self:NotifyUI("TRACK_UPDATED", lockedRec.key)
+    return true, lockedRec.name
+end
+
 function FS:GetNextEnabledTracker()
     local enabled = self:GetEnabledTrackers()
     if #enabled == 0 then
@@ -565,11 +802,14 @@ function FS:GetNextSwapSpellName()
     return (nxt and nxt.name) or "Find Minerals"
 end
 
-function FS:ExecuteTrackSwap()
+function FS:ExecuteTrackSwap(isManualCommand)
     if not self.hasMultipleTrackers then return false, "NOT_ELIGIBLE" end
     if SafeBool(InCombatLockdown) then return false, "COMBAT" end
+    if isManualCommand then
+        self:ClearManualOverride()
+    end
     self:DiscoverTrackers(false)
-    if self.unselectedActiveName then return false, "OTHER_TRACK" end
+    if (not isManualCommand) and self.unselectedActiveName then return false, "OTHER_TRACK" end
 
     local enabled = self:GetEnabledTrackers()
     if #enabled < 1 then return false, "NONE_ENABLED" end
@@ -580,14 +820,14 @@ function FS:ExecuteTrackSwap()
     end
     if not (C_Minimap and type(C_Minimap.SetTracking) == "function") then
         self.setTrackingBlocked = true
-        self:SyncCycleTicker()
+        self:SyncCycleTicker("BLOCKED_STOP")
         return false, "NO_API"
     end
 
     local ok, err = pcall(C_Minimap.SetTracking, nxt.minimapIndex, true)
     if not ok then
         self.setTrackingBlocked = true
-        self:SyncCycleTicker()
+        self:SyncCycleTicker("BLOCKED_STOP")
         self:Print("|cfff5a623Auto-Cycle paused:|r client restricted SetTracking. Use Left-Click on the pill or your ForeverSense keybind to cycle anytime!")
         self:NotifyUI("TRACK_UPDATED")
         return false, tostring(err)
@@ -595,8 +835,16 @@ function FS:ExecuteTrackSwap()
 
     local now = GetTime()
     local iv = tonumber(self:GetSettings().intervalSecs) or self.DEFAULT_INTERVAL
+    for _, t in ipairs(self.availableTrackers) do
+        t.active = (t.key == nxt.key)
+    end
     self.activeKey = nxt.key
     self.activeTracker = nxt
+    self._managedActiveKey = nxt.key
+    if #enabled == 1 then
+        self._singleLockAppliedKey = nxt.key
+        self._pendingSingleLock = false
+    end
     self.lastSwapAt = now
     self.nextSwapAt = now + iv
     self:GetCharDB().lastActiveKey = nxt.key
@@ -632,9 +880,10 @@ function FS:OnCycleTick()
     end
 end
 
-function FS:SyncCycleTicker()
+function FS:SyncCycleTicker(triggerSource)
     local s = self:GetSettings()
-    local enabledCount = #(self:GetEnabledTrackers())
+    local enabled = self:GetEnabledTrackers()
+    local enabledCount = #enabled
     local shouldRun = self.hasMultipleTrackers
         and (enabledCount >= 2)
         and (s.autoCycle == true)
@@ -642,6 +891,9 @@ function FS:SyncCycleTicker()
         and (not self.setTrackingBlocked)
 
     if shouldRun then
+        self._pendingSingleLock = false
+        self._singleLockAppliedKey = nil
+        self._singleLockConfirmedByAPI = false
         if not self.cycleTicker and C_Timer and C_Timer.NewTicker then
             local now = GetTime()
             local iv = tonumber(s.intervalSecs) or self.DEFAULT_INTERVAL
@@ -657,6 +909,13 @@ function FS:SyncCycleTicker()
             self.cycleTicker:Cancel()
             self.cycleTicker = nil
         end
+        if self.hasMultipleTrackers and enabledCount == 1 and triggerSource ~= "BLOCKED_STOP" then
+            self:EnsureSingleLockedTrackerActive(triggerSource or "SYNC")
+        elseif enabledCount ~= 1 then
+            self._pendingSingleLock = false
+            self._singleLockAppliedKey = nil
+            self._singleLockConfirmedByAPI = false
+        end
     end
     self.pauseReason = self:EvaluatePauseReason()
 end
@@ -667,9 +926,10 @@ function FS:SetAutoCycle(enabled, quiet)
     if s.autoCycle then
         self.userPaused = false
         self.setTrackingBlocked = false
+        self:ClearManualOverride()
         self.nextSwapAt = GetTime() + (tonumber(s.intervalSecs) or self.DEFAULT_INTERVAL)
     end
-    self:SyncCycleTicker()
+    self:SyncCycleTicker(s.autoCycle and "USER_RESUME" or "SETTINGS")
     if not quiet then
         self:Print("Auto-Cycle: " .. (s.autoCycle and ("|cff4cff88ON|r (every " .. tostring(s.intervalSecs) .. "s)") or "|cfff5a623OFF (Manual Pill / Keybind)|r"))
     end
@@ -684,9 +944,10 @@ function FS:TogglePause(quiet)
     end
     self.userPaused = not self.userPaused
     if not self.userPaused then
+        self:ClearManualOverride()
         self.nextSwapAt = GetTime() + (tonumber(s.intervalSecs) or self.DEFAULT_INTERVAL)
     end
-    self:SyncCycleTicker()
+    self:SyncCycleTicker((not self.userPaused) and "USER_RESUME" or "USER_PAUSE")
     if not quiet then
         self:Print("Auto-Cycle: " .. (self.userPaused and "|cfff5a623PAUSED|r (Right-Click pill or /fs toggle to resume)" or "|cff4cff88RESUMED|r"))
     end
@@ -750,9 +1011,14 @@ else
     unitEvt:RegisterEvent("PLAYER_FLAGS_CHANGED")
 end
 
-unitEvt:SetScript("OnEvent", function(_, _, unit)
+unitEvt:SetScript("OnEvent", function(_, event, unit)
     if unit and unit ~= "player" then return end
     if not FS.hasMultipleTrackers then return end
+    if event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" or event == "PLAYER_FLAGS_CHANGED" then
+        if FS._pendingSingleLock or #(FS:GetEnabledTrackers()) == 1 then
+            FS:EnsureSingleLockedTrackerActive(event)
+        end
+    end
     FS.pauseReason = FS:EvaluatePauseReason()
     FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
 end)
@@ -761,6 +1027,7 @@ evtFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         FS:GetDB()
         FS:GetCharDB()
+        FS._singleLockRetryCount = 0
         FS:DiscoverTrackers(false)
         if C_Timer and C_Timer.After then
             C_Timer.After(1.5, function()
@@ -768,10 +1035,14 @@ evtFrame:SetScript("OnEvent", function(_, event)
             end)
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
+        FS._singleLockRetryCount = 0
         FS:DiscoverTrackers(false)
     elseif event == "SKILL_LINES_CHANGED" or event == "SPELLS_CHANGED" then
         FS:DiscoverTrackers(true)
-    elseif event == "MINIMAP_UPDATE_TRACKING" or event == "UPDATE_SHAPESHIFT_FORM" then
+    elseif event == "UPDATE_SHAPESHIFT_FORM" then
+        FS._singleLockRetryCount = 0
+        FS:DiscoverTrackers(false)
+    elseif event == "MINIMAP_UPDATE_TRACKING" then
         FS:DiscoverTrackers(false)
     elseif event == "LOOT_OPENED" then
         FS.isLooting = true
@@ -782,18 +1053,47 @@ evtFrame:SetScript("OnEvent", function(_, event)
     elseif event == "LOOT_CLOSED" then
         FS.isLooting = false
         if FS.hasMultipleTrackers then
+            FS:EnsureSingleLockedTrackerActive("LOOT_CLOSED")
             FS.pauseReason = FS:EvaluatePauseReason()
             FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
+        FS._singleLockRetryCount = 0
         if FS.hasMultipleTrackers then
+            FS:EnsureSingleLockedTrackerActive("PLAYER_REGEN_ENABLED")
             FS.pauseReason = FS:EvaluatePauseReason()
             FS:NotifyUI("COMBAT_ENDED")
         end
     elseif event == "PLAYER_DEAD" then
         if FS.hasMultipleTrackers then
+            FS:DiscoverTrackers(false)
             FS.pauseReason = FS:EvaluatePauseReason()
             FS:NotifyUI("PLAYER_DEAD")
+        end
+    elseif event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+        FS._singleLockRetryCount = 0
+        FS:DiscoverTrackers(false)
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.35, function()
+                if FS.hasMultipleTrackers then
+                    FS:DiscoverTrackers(false)
+                end
+            end)
+        end
+    elseif event == "PLAYER_CONTROL_GAINED" then
+        FS._singleLockRetryCount = 0
+        if FS.hasMultipleTrackers then
+            FS:EnsureSingleLockedTrackerActive("PLAYER_CONTROL_GAINED")
+            FS.pauseReason = FS:EvaluatePauseReason()
+            FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.35, function()
+                    if FS.hasMultipleTrackers and FS._pendingSingleLock then
+                        FS:EnsureSingleLockedTrackerActive("PLAYER_CONTROL_GAINED_DELAY")
+                        FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
+                    end
+                end)
+            end
         end
     else
         if FS.hasMultipleTrackers then

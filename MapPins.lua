@@ -295,6 +295,7 @@ local ZONE_NAME_ALIASES = {
     ["the hinterlands"]           = "hinterlands",
     ["northern barrens"]          = "the barrens",
     ["barrens"]                   = "the barrens",
+    ["hyjal"]                     = "mount hyjal",
     -- WoW: Forever 1.60.1 Zephras Isle (uiMapID 2521) verified subzones (ERR-063)
     ["bandit hideout"]            = "zephras isle",
     ["east pylon watchtower"]     = "zephras isle",
@@ -921,6 +922,7 @@ function MP:BuildEntries()
                     repNote = vData.repNote and tostring(vData.repNote) or nil,
                     note = vData.note and tostring(vData.note) or nil,
                     locationNote = (type(vData.locationNote) == "string" and vData.locationNote ~= "") and vData.locationNote or nil,
+                    multiSpawn = (vData.multiSpawn == true) or false,
                     limitedSupply = (vData.limitedSupply == true) or false,
                     event = (type(vData.event) == "string" and vData.event ~= "") and vData.event or nil,
                     prof = vData.prof and tostring(vData.prof) or nil,
@@ -948,6 +950,42 @@ function MP:BuildEntries()
                     matchEntry.sighted = true
                     matchEntry.lastSeen = tonumber(sData.lastSeen) or matchEntry.lastSeen
                     matchEntry.sightSource = sData.source or matchEntry.sightSource
+                    -- FU-125: Apply live dynamic spawn coordinates & subzone from vendorRecipeSightings (e.g. Pexmit 266901 across Mount Hyjal)
+                    local ov = MP:GetEntryOverride(matchEntry)
+                    local hasManualCoordOverride = (type(ov) == "table" and (tonumber(ov.x) ~= nil or tonumber(ov.y) ~= nil))
+                    local sx, sy = tonumber(sData.x), tonumber(sData.y)
+                    local sameZone = (not sData.zone or sData.zone == "")
+                        or (CanonicalZoneName(sData.zone) == CanonicalZoneName(matchEntry.zone))
+                    local isPassiveRangeOnly = (sData.source == "minimap_range" and sData.dynamicSpawn ~= true)
+                    if (not hasManualCoordOverride) and (not isPassiveRangeOnly) and sx and sy and sx > 0 and sy > 0 and sameZone then
+                        local moved = (not matchEntry.x or not matchEntry.y)
+                            or (math.abs(sx - matchEntry.x) >= 0.15 or math.abs(sy - matchEntry.y) >= 0.15)
+                        if sData.dynamicSpawn == true or moved then
+                            matchEntry.defaultX = matchEntry.defaultX or matchEntry.x
+                            matchEntry.defaultY = matchEntry.defaultY or matchEntry.y
+                            matchEntry.defaultSubzone = matchEntry.defaultSubzone or matchEntry.subzone
+                            local nx, ny = MP:NormalizeCoordPair(sx, sy)
+                            if nx and ny then
+                                matchEntry.nx = nx
+                                matchEntry.ny = ny
+                                matchEntry.x = nx * 100
+                                matchEntry.y = ny * 100
+                            end
+                            if tonumber(sData.mapID) and tonumber(sData.mapID) > 0 then
+                                local prefMapID, mapSet, isCity, mapIDVerified = MP:ResolveZoneMapIDs(matchEntry.zone, tonumber(sData.mapID))
+                                matchEntry.mapID = prefMapID
+                                matchEntry.mapIDs = mapSet
+                                matchEntry.isCity = isCity
+                                matchEntry.mapIDVerified = mapIDVerified
+                            end
+                            if type(sData.subzone) == "string" and sData.subzone ~= ""
+                                and SafeTrimLower(sData.subzone) ~= SafeTrimLower(matchEntry.zone)
+                            then
+                                matchEntry.subzone = tostring(sData.subzone)
+                            end
+                            matchEntry.dynamicSpawn = true
+                        end
+                    end
                     if type(sData.recipes) == "table" then
                         if sData.source == "merchant" then
                             -- ERR-024: Live MERCHANT_SHOW stock is authoritative and replaces static recipes cleanly
@@ -1550,8 +1588,12 @@ function MP:AnalyzeVendorEntry(entry, opts)
 
     MP.analysisCache[entry.key] = result
 
-    -- When triggered from minimap range, persist passive sighting & optionally show visual recipe alert
-    if type(opts) == "table" and opts.triggerAlert and not result.overrideIgnored then
+    -- When triggered from minimap range, persist passive sighting & optionally show visual recipe alert.
+    -- FU-125: For multiSpawn rare vendors (e.g. Pexmit 266901) not yet spotted live, walking near the default
+    -- pre-sighting fallback pin does NOT mean the NPC spawned there — wait for a real vignette/unit/merchant sighting.
+    local isUnconfirmedMultiSpawnRange = (entry.multiSpawn == true and entry.dynamicSpawn ~= true
+        and (type(opts) ~= "table" or not opts.source or opts.source == "minimap_range"))
+    if type(opts) == "table" and opts.triggerAlert and not result.overrideIgnored and not isUnconfirmedMultiSpawnRange then
         local vendorInfo = {
             npcID = entry.npcID,
             name = entry.name,
@@ -2476,7 +2518,7 @@ function MP:CheckUnitNPC(unit, sourceTag)
         end
     end
 
-    local mapID, _, _, zoneName = MP:GetPlayerMapContext()
+    local mapID, pxPct, pyPct, zoneName = MP:GetPlayerMapContext()
     local matched = nil
     if npcID and MP.entriesByNpcID[npcID] then
         matched = MP.entriesByNpcID[npcID]
@@ -2496,6 +2538,28 @@ function MP:CheckUnitNPC(unit, sourceTag)
     if matched then
         matched.sighted = true
         matched.lastSeen = SafeTime()
+        -- FU-125: Dynamically snap multi-spawn / shifted vendor coordinates & active waypoints to live found spot
+        if matched.kind == "vendor" and type(pxPct) == "number" and type(pyPct) == "number"
+            and EntryMatchesMap(matched, mapID, zoneName)
+        then
+            local isDyn = (matched.multiSpawn == true) or (matched.dynamicSpawn == true)
+                or (matched.x and matched.y and (math.abs(pxPct - matched.x) > 1.5 or math.abs(pyPct - matched.y) > 1.5))
+            if isDyn then
+                local liveSub = ""
+                if type(GetSubZoneText) == "function" then
+                    local okS, subRaw = pcall(GetSubZoneText)
+                    if okS and type(subRaw) == "string" and (not C or not C.IsSecret or not C.IsSecret(subRaw)) then
+                        liveSub = subRaw
+                    end
+                end
+                local VRA = NS and NS.VendorRecipeAlert
+                if VRA and type(VRA.UpdateDynamicVendorPosition) == "function" and matched.npcID then
+                    VRA:UpdateDynamicVendorPosition(matched.npcID, mapID, pxPct, pyPct, matched.zone, liveSub, sourceTag or "unit", matched.name)
+                else
+                    MP:OnDynamicVendorPositionUpdated(matched.npcID, matched.name, matched.zone, liveSub, mapID, pxPct, pyPct, sourceTag or "unit")
+                end
+            end
+        end
         MP:AnalyzeEntry(matched, { source = sourceTag or "unit", unit = unit, triggerAlert = (matched.kind == "trainer") })
         MP:RefreshAllPins()
     end
@@ -2602,8 +2666,9 @@ local function PopulatePinTooltip(pinBtn, entry)
     GameTooltip:AddLine(string.format("%s %s", tostring(entry.name or "NPC"), kindTag), 1, 1, 1)
 
     local sub = entry.subzone and (entry.zone .. " — " .. entry.subzone) or tostring(entry.zone or "")
+    local dynTxt = (entry.dynamicSpawn == true) and "  |cff00ff88[Found Live]|r" or ""
     local distTxt = entry.lastDistYards and string.format("  |cff00ff00(%.0f yd)|r", entry.lastDistYards) or ""
-    GameTooltip:AddLine(string.format("%s (%.1f, %.1f)  •  %s%s", sub, tonumber(entry.x) or 0, tonumber(entry.y) or 0, tostring(entry.faction or "Neutral"), distTxt), 0.78, 0.84, 0.92)
+    GameTooltip:AddLine(string.format("%s (%.1f, %.1f)%s  •  %s%s", sub, tonumber(entry.x) or 0, tonumber(entry.y) or 0, dynTxt, tostring(entry.faction or "Neutral"), distTxt), 0.78, 0.84, 0.92)
     if type(entry.prof) == "string" and entry.prof ~= "" and type(entry.currency) == "string" and entry.currency ~= "" then
         GameTooltip:AddLine("Profession: |cff00ff00" .. entry.prof .. "|r  •  Currency: |cffffd100" .. entry.currency .. "|r", 1, 0.92, 0.6)
     elseif type(entry.currency) == "string" and entry.currency ~= "" then
@@ -2925,9 +2990,10 @@ function MP:ClearActiveWaypointPin()
     end
 end
 
-function MP:SetActiveWaypointPin(mapID, xPct, yPct, zoneName, label)
+function MP:SetActiveWaypointPin(mapID, xPct, yPct, zoneName, label, metaOpt)
     local nx, ny = MP:NormalizeCoordPair(xPct, yPct)
     if not mapID or not nx or not ny then return false end
+    local meta = type(metaOpt) == "table" and metaOpt or nil
     MP.activeWaypoint = {
         mapID = tonumber(mapID),
         x = nx * 100,
@@ -2936,8 +3002,194 @@ function MP:SetActiveWaypointPin(mapID, xPct, yPct, zoneName, label)
         ny = ny,
         zone = zoneName or "Zone",
         label = label or "WOWEngine Waypoint",
+        npcID = meta and tonumber(meta.npcID) or nil,
+        npcName = meta and meta.npcName or nil,
+        entryKey = meta and meta.entryKey or nil,
+        dynamicSnapped = meta and (meta.dynamicSnapped == true) or nil,
     }
     MP:RefreshAllPins()
+    return true
+end
+
+-- FU-125: Live Dynamic Multi-Spawn Entry & Active Waypoint Snap
+function MP:OnDynamicVendorPositionUpdated(npcID, vendorName, zoneName, subzoneName, mapID, liveX, liveY, sourceTag)
+    local nid = tonumber(npcID)
+    local nx, ny = MP:NormalizeCoordPair(liveX, liveY)
+    if not nx or not ny then return false end
+    local cx, cy = nx * 100, ny * 100
+
+    if not MP.entries or #MP.entries == 0 then
+        MP:BuildEntries()
+    end
+
+    local entry = (nid and MP.entriesByNpcID and MP.entriesByNpcID[nid]) or nil
+    if not entry and type(vendorName) == "string" and vendorName ~= "" and MP.entriesByName then
+        local cands = MP.entriesByName[SafeTrimLower(vendorName)]
+        if type(cands) == "table" then
+            for _, cand in ipairs(cands) do
+                if not zoneName or CanonicalZoneName(cand.zone) == CanonicalZoneName(zoneName) then
+                    entry = cand
+                    break
+                end
+            end
+            entry = entry or cands[1]
+        end
+    end
+
+    local effMapID = tonumber(mapID)
+    if entry then
+        local ov = MP:GetEntryOverride(entry)
+        local hasManualCoordOverride = (type(ov) == "table" and (tonumber(ov.x) ~= nil or tonumber(ov.y) ~= nil))
+        if not hasManualCoordOverride then
+            entry.defaultX = entry.defaultX or entry.x
+            entry.defaultY = entry.defaultY or entry.y
+            entry.defaultSubzone = entry.defaultSubzone or entry.subzone
+            entry.nx = nx
+            entry.ny = ny
+            entry.x = cx
+            entry.y = cy
+            if effMapID and effMapID > 0 then
+                local prefMapID, mapSet, isCity, mapIDVerified = MP:ResolveZoneMapIDs(entry.zone, effMapID)
+                entry.mapID = prefMapID
+                entry.mapIDs = mapSet
+                entry.isCity = isCity
+                entry.mapIDVerified = mapIDVerified
+                effMapID = prefMapID or effMapID
+            else
+                effMapID = entry.mapID
+            end
+            if type(subzoneName) == "string" and subzoneName ~= "" and SafeTrimLower(subzoneName) ~= SafeTrimLower(entry.zone) then
+                entry.subzone = tostring(subzoneName)
+            end
+            entry.dynamicSpawn = true
+            entry.sighted = true
+            entry.lastSeen = SafeTime()
+            entry.sightSource = sourceTag or entry.sightSource
+        end
+    end
+
+    if not effMapID and type(zoneName) == "string" and zoneName ~= "" then
+        effMapID = tonumber(MP:ResolveZoneMapIDs(zoneName, nil))
+    end
+
+    -- Snap any active waypoint currently tracking this vendor (WT.activePlacedPin + MP.activeWaypoint + Native + TomTom)!
+    local WT = NS and NS.WaveTracker
+    local entryKey = (entry and entry.key) or (nid and ("vendor:" .. tostring(nid))) or nil
+    local vLow = SafeTrimLower(vendorName or (entry and entry.name) or "")
+
+    local wtMatched = false
+    if type(WT) == "table" and type(WT.activePlacedPin) == "table" then
+        local pin = WT.activePlacedPin
+        if type(WT.DoesActivePinMatchNPC) == "function"
+            and WT:DoesActivePinMatchNPC("vendor", nid, vendorName, entryKey, nil, nil, nil)
+        then
+            wtMatched = true
+        elseif vLow ~= "" and type(pin.label) == "string" and string.find(SafeTrimLower(pin.label), vLow, 1, true) ~= nil then
+            if not zoneName or not pin.zone or CanonicalZoneName(pin.zone) == CanonicalZoneName(zoneName) then
+                wtMatched = true
+            end
+        end
+    end
+
+    local mpMatched = false
+    local wp = MP.activeWaypoint
+    if type(wp) == "table" then
+        if wtMatched then
+            mpMatched = true
+        elseif nid and wp.npcID and tonumber(wp.npcID) == nid then
+            mpMatched = true
+        elseif entryKey and wp.entryKey and wp.entryKey == entryKey then
+            mpMatched = true
+        elseif vLow ~= "" and wp.npcName and SafeTrimLower(wp.npcName) == vLow then
+            mpMatched = true
+        elseif vLow ~= "" and type(wp.label) == "string" and string.find(SafeTrimLower(wp.label), vLow, 1, true) ~= nil then
+            if not zoneName or not wp.zone or CanonicalZoneName(wp.zone) == CanonicalZoneName(zoneName) then
+                mpMatched = true
+            end
+        end
+    end
+
+    if wtMatched or mpMatched then
+        local targetMap = effMapID or (wp and tonumber(wp.mapID)) or (wtMatched and tonumber(WT.activePlacedPin.mapID)) or nil
+        if targetMap then
+            if mpMatched and type(wp) == "table" then
+                wp.mapID = targetMap
+                wp.x = cx
+                wp.y = cy
+                wp.nx = nx
+                wp.ny = ny
+                wp.zone = zoneName or (entry and entry.zone) or wp.zone
+                wp.npcID = wp.npcID or nid
+                wp.npcName = wp.npcName or vendorName or (entry and entry.name)
+                wp.entryKey = wp.entryKey or entryKey
+                wp.dynamicSnapped = true
+            else
+                local pinLbl = (wtMatched and WT.activePlacedPin.label) or ((vendorName or "Vendor") .. " (Found Live)")
+                MP:SetActiveWaypointPin(targetMap, cx, cy, zoneName or (entry and entry.zone) or "Zone", pinLbl, {
+                    npcID = nid,
+                    npcName = vendorName or (entry and entry.name),
+                    entryKey = entryKey,
+                    dynamicSnapped = true,
+                })
+            end
+
+            if wtMatched and type(WT.activePlacedPin) == "table" then
+                local pin = WT.activePlacedPin
+                local movedPin = (not pin.x or not pin.y) or (math.abs(pin.x - cx) >= 0.10 or math.abs(pin.y - cy) >= 0.10) or (pin.mapID ~= targetMap)
+                pin.mapID = targetMap
+                pin.x = cx
+                pin.y = cy
+                pin.nx = nx
+                pin.ny = ny
+                pin.npcID = pin.npcID or nid
+                pin.entryKey = pin.entryKey or entryKey
+                pin.dynamicSnapped = true
+
+                if movedPin then
+                    if C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+                        pcall(function()
+                            local canPin = true
+                            if C_Map.CanSetUserWaypointOnMap then
+                                local okC, allowed = pcall(C_Map.CanSetUserWaypointOnMap, targetMap)
+                                if okC and allowed == false then canPin = false end
+                            end
+                            if canPin then
+                                local pt = UiMapPoint.CreateFromCoordinates(targetMap, nx, ny)
+                                if pt then
+                                    C_Map.SetUserWaypoint(pt)
+                                    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                                        C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+                                    end
+                                end
+                            end
+                        end)
+                    end
+                    local TT = _G.TomTom
+                    if TT and type(TT.AddWaypoint) == "function" and WT.lastTomTomUID then
+                        pcall(function()
+                            if type(TT.RemoveWaypoint) == "function" then
+                                TT:RemoveWaypoint(WT.lastTomTomUID)
+                            end
+                            WT.lastTomTomUID = TT:AddWaypoint(targetMap, nx, ny, {
+                                title = pin.label or (tostring(vendorName or "Vendor") .. " [Found Live]"),
+                                persistent = false,
+                                minimap = true,
+                                world = true,
+                            })
+                        end)
+                    end
+                end
+            end
+        end
+    end
+
+    MP._minimapZoneCache = nil
+    MP._lastMinimapState = nil
+    MP._lastRangeScanPos = nil
+    MP:RefreshAllPins()
+    if MP.controlFrame and MP.controlFrame.IsShown and MP.controlFrame:IsShown() then
+        pcall(MP.RefreshControlWindow, MP)
+    end
     return true
 end
 
@@ -3943,6 +4195,10 @@ function MP:Init()
         "UNIT_NAME_UPDATE",
         "PLAYER_TARGET_CHANGED",
         "UPDATE_MOUSEOVER_UNIT",
+        "GOSSIP_SHOW",
+        "PLAYER_SOFT_INTERACT_CHANGED",
+        "VIGNETTE_MINIMAP_UPDATED",
+        "VIGNETTES_UPDATED",
         "MERCHANT_SHOW",
         "TRAINER_SHOW",
         "TRAINER_UPDATE",
@@ -3999,6 +4255,34 @@ function MP:Init()
                 and not (UnitCanAttack and UnitCanAttack("player", "mouseover"))
                 and not (UnitIsDead and UnitIsDead("mouseover")) then
                 MP:CheckUnitNPC("mouseover", "mouseover")
+            end
+        elseif event == "GOSSIP_SHOW" then
+            local gUnit = (UnitExists and UnitExists("npc") and "npc") or "target"
+            if not (UnitIsPlayer and UnitIsPlayer(gUnit))
+                and not (UnitCanAttack and UnitCanAttack("player", gUnit))
+                and not (UnitIsDead and UnitIsDead(gUnit)) then
+                MP:CheckUnitNPC(gUnit, "gossip")
+            end
+        elseif event == "PLAYER_SOFT_INTERACT_CHANGED" then
+            if not (InCombatLockdown and InCombatLockdown())
+                and not (UnitIsPlayer and UnitIsPlayer("softinteract"))
+                and not (UnitCanAttack and UnitCanAttack("player", "softinteract"))
+                and not (UnitIsDead and UnitIsDead("softinteract")) then
+                MP:CheckUnitNPC("softinteract", "softinteract")
+            end
+        elseif event == "VIGNETTE_MINIMAP_UPDATED" then
+            local VRA = NS and NS.VendorRecipeAlert
+            if VRA and type(VRA.ProcessVignetteGUID) == "function" then
+                if arg1 then
+                    VRA:ProcessVignetteGUID(arg1)
+                elseif type(VRA.ScanActiveVignettes) == "function" then
+                    VRA:ScanActiveVignettes()
+                end
+            end
+        elseif event == "VIGNETTES_UPDATED" then
+            local VRA = NS and NS.VendorRecipeAlert
+            if VRA and type(VRA.ScanActiveVignettes) == "function" then
+                VRA:ScanActiveVignettes()
             end
         elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
             MP:ScanOpenTrainer()

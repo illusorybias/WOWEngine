@@ -1372,12 +1372,15 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
                                 sourceType = "vendor",
                                 sourceLabel = "Vendor",
                                 npc = tostring(r.vendorName or "Vendor"),
+                                npcID = tonumber(r.npcID),
+                                entryKey = tonumber(r.npcID) and ("vendor:" .. tostring(tonumber(r.npcID))) or nil,
+                                dynamicSpawn = (r.dynamicSpawn == true) or nil,
                                 zone = tostring(r.zone or zObj.zone or "Azeroth"),
                                 subzone = r.subzone or zObj.subzone,
                                 mapID = tonumber(r.mapID),
                                 x = tonumber(r.x),
                                 y = tonumber(r.y),
-                                note = r.repNote or r.currency,
+                                note = (r.dynamicSpawn == true and ((r.repNote or r.currency or "Vendor") .. " [Found Live]")) or r.repNote or r.currency,
                             })
                         end
                     end
@@ -1515,8 +1518,12 @@ function PM:BuildMasterCatalogByProfession(locFilterOpt)
                         originType = bk.originType or "vendor",
                         sourceLabel = "Book",
                         npc = tostring(bk.npc or "Book Source"),
+                        npcID = tonumber(bk.npcID),
+                        entryKey = bk.entryKey or (tonumber(bk.npcID) and (bk.originType or "vendor") == "vendor" and ("vendor:" .. tostring(tonumber(bk.npcID)))) or nil,
+                        dynamicSpawn = (bk.dynamicSpawn == true) or nil,
                         zone = tostring(bk.zone or "Azeroth"),
                         subzone = bk.subzone,
+                        mapID = tonumber(bk.mapID),
                         x = tonumber(bk.x),
                         y = tonumber(bk.y),
                         note = bk.note or "Profession Book",
@@ -1980,15 +1987,38 @@ end
 local function LocateRecipeTarget(rec)
     if type(rec) ~= "table" then return end
     local srcType = rec.sourceLabel or rec.sourceType or "Target"
+    local effX, effY, effSub, effMapID = rec.x, rec.y, rec.subzone, rec.mapID
+    local srcLowCheck = string.lower(tostring(srcType))
+    local isVendorBacked = (string.find(srcLowCheck, "vendor", 1, true) ~= nil)
+        or (string.find(srcLowCheck, "book", 1, true) ~= nil and string.lower(tostring(rec.originType or "")) == "vendor")
+    if isVendorBacked and NS and NS.VendorRecipeAlert
+        and type(NS.VendorRecipeAlert.GetEffectiveVendorCoords) == "function"
+    then
+        local lx, ly, lsub, lmap = NS.VendorRecipeAlert:GetEffectiveVendorCoords(rec.npcID, {
+            npcID = rec.npcID,
+            name = rec.npc,
+            zone = rec.zone,
+            subzone = rec.subzone,
+            mapID = rec.mapID,
+            x = rec.x,
+            y = rec.y,
+        })
+        if lx and ly then
+            effX, effY = lx, ly
+            effSub = lsub or effSub
+            effMapID = lmap or effMapID
+        end
+    end
+    local effEntryKey = rec.entryKey or (tonumber(rec.npcID) and isVendorBacked and ("vendor:" .. tostring(tonumber(rec.npcID)))) or nil
     local target = {
         npc = rec.npc or "NPC",
         npcID = rec.npcID,
-        entryKey = rec.entryKey,
+        entryKey = effEntryKey,
         zone = rec.zone or "Current Zone",
-        subzone = rec.subzone,
-        x = rec.x,
-        y = rec.y,
-        mapID = rec.mapID,
+        subzone = effSub,
+        x = effX,
+        y = effY,
+        mapID = effMapID,
         sourceType = srcType,
         recipeName = rec.name,
         itemID = rec.itemID,
@@ -1997,15 +2027,15 @@ local function LocateRecipeTarget(rec)
     }
     if NS.WaveTracker and type(NS.WaveTracker.LocateAndPinTarget) == "function" then
         NS.WaveTracker:LocateAndPinTarget(target)
-    elseif NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" and rec.x and rec.y then
+    elseif NS.WaveTracker and type(NS.WaveTracker.PlaceMapPin) == "function" and effX and effY then
         local srcLow = string.lower(tostring(srcType))
         local pinKind = string.find(srcLow, "vendor", 1, true) and "vendor"
             or (string.find(srcLow, "trainer", 1, true) and "trainer" or "recipe")
-        NS.WaveTracker:PlaceMapPin(rec.mapID, rec.x, rec.y, rec.zone, tostring(rec.npc) .. ": " .. tostring(rec.name), nil, {
+        NS.WaveTracker:PlaceMapPin(effMapID, effX, effY, rec.zone, tostring(rec.npc) .. ": " .. tostring(rec.name), nil, {
             kind = pinKind,
             npcID = rec.npcID,
             npcName = rec.npc,
-            entryKey = rec.entryKey,
+            entryKey = effEntryKey,
             recipeName = rec.name,
             itemID = rec.itemID,
             spellID = rec.spellID,
@@ -2013,7 +2043,7 @@ local function LocateRecipeTarget(rec)
     else
         NS:Print(string.format("|cffffd100%s|r (%s) — %s%s",
             tostring(rec.npc or "Target"), tostring(rec.sourceLabel or ""), tostring(rec.zone or "?"),
-            (rec.x and rec.y) and string.format(" (%.1f, %.1f)", rec.x, rec.y) or ""))
+            (effX and effY) and string.format(" (%.1f, %.1f)", effX, effY) or ""))
     end
 end
 
@@ -5488,8 +5518,10 @@ local BOOK_PROFS = {
 }
 
 function PM:BuildBookRecipeCatalog()
+    local VRA = NS and NS.VendorRecipeAlert
+    local vraVer = (VRA and tonumber(VRA._catalogVersion)) or 1
     local _, faction = NS:GetContextKeys()
-    local cacheKey = tostring(faction or "Neutral") .. "::" .. tostring(PM._catalogCacheVersion or 1)
+    local cacheKey = tostring(faction or "Neutral") .. "::" .. tostring(vraVer) .. "::" .. tostring(PM._catalogCacheVersion or 1)
     if type(PM._bookCache) == "table" and type(PM._bookCache[cacheKey]) == "table" then
         return PM._bookCache[cacheKey]
     end
@@ -5505,6 +5537,19 @@ function PM:BuildBookRecipeCatalog()
                 local dedup = tostring(bk.itemID or rKey) .. "::" .. tostring(bk.prof or "") .. "::" .. tostring(rKey or "")
                 if not seen[dedup] then
                     seen[dedup] = true
+                    local origType = tostring(bk.originType or "vendor")
+                    local bNpcID = tonumber(bk.npcID)
+                    local effX, effY, effSub, effMap, isDynB = tonumber(bk.x), tonumber(bk.y), bk.subzone, tonumber(bk.mapID), false
+                    if origType == "vendor" and VRA and type(VRA.GetEffectiveVendorCoords) == "function" then
+                        local dx, dy, dsub, dmap, ddyn = VRA:GetEffectiveVendorCoords(bNpcID, bk)
+                        if dx and dy then
+                            effX, effY = tonumber(dx), tonumber(dy)
+                            effSub = dsub or effSub
+                            effMap = tonumber(dmap) or effMap
+                            isDynB = (ddyn == true)
+                        end
+                    end
+                    local baseNote = bk.note
                     table.insert(list, {
                         key = rKey,
                         name = tostring(bk.name),
@@ -5514,17 +5559,21 @@ function PM:BuildBookRecipeCatalog()
                         itemID = tonumber(bk.itemID),
                         spellID = tonumber(bk.spellID),
                         bop = bk.bop == true,
-                        originType = tostring(bk.originType or "vendor"),
+                        originType = origType,
                         sourceType = "book",
                         npc = tostring(bk.npc or "Book Source"),
+                        npcID = bNpcID,
+                        entryKey = (origType == "vendor" and bNpcID) and ("vendor:" .. tostring(bNpcID)) or nil,
+                        dynamicSpawn = isDynB or nil,
                         zone = tostring(bk.zone or "Azeroth"),
-                        subzone = bk.subzone,
-                        x = tonumber(bk.x),
-                        y = tonumber(bk.y),
+                        subzone = effSub,
+                        mapID = effMap,
+                        x = effX,
+                        y = effY,
                         questID = tonumber(bk.questID),
                         altQuestIDs = bk.altQuestIDs,
                         randomReward = (bk.randomReward == true),
-                        note = bk.note,
+                        note = (isDynB and baseNote and (tostring(baseNote) .. " [Found Live]")) or baseNote,
                     })
                 end
             end
@@ -7143,10 +7192,21 @@ function PM:BuildBoEResaleCatalog(hubKeyOpt)
                 local vLow = (type(v.name) == "string" and v.name ~= "") and string.lower(v.name) or nil
                 local liveM = (vnID and liveMerchantByID[vnID]) or (vLow and liveMerchantByName[vLow]) or nil
                 local recSource = (type(liveM) == "table" and type(liveM.recipes) == "table") and liveM.recipes or v.recipes
+                local effVX, effVY, effVSub, effVMap, isDynV = v.x, v.y, v.subzone, v.mapID, false
+                if vra and type(vra.GetEffectiveVendorCoords) == "function" then
+                    local dx, dy, dsub, dmap, ddyn = vra:GetEffectiveVendorCoords(vnID, v)
+                    if dx and dy then
+                        effVX, effVY = dx, dy
+                        effVSub = dsub or effVSub
+                        effVMap = dmap or effVMap
+                        isDynV = (ddyn == true)
+                    end
+                end
                 if type(recSource) == "table" then
                     for _, r in pairs(recSource) do
                         if type(r) == "table" and r.bop ~= true then
                             local isLim = (r.limited == true) or (type(r.repNote) == "string" and string.find(string.lower(r.repNote), "limited", 1, true) ~= nil)
+                            local baseNote = r.note or r.repNote or (isLim and "Limited stock vendor recipe (BoE)" or "Vendor recipe (BoE)")
                             pushCandidate({
                                 itemID = r.itemID,
                                 name = r.name,
@@ -7154,15 +7214,17 @@ function PM:BuildBoEResaleCatalog(hubKeyOpt)
                                 reqSkill = r.reqSkill,
                                 npc = v.name,
                                 npcID = vnID,
+                                mapID = effVMap,
                                 zone = v.zone,
-                                subzone = v.subzone,
-                                x = v.x,
-                                y = v.y,
+                                subzone = effVSub,
+                                x = effVX,
+                                y = effVY,
+                                dynamicSpawn = isDynV or nil,
                                 limited = isLim,
                                 costCopper = r.costCopper,
                                 bop = r.bop,
                                 repNote = r.repNote,
-                                note = r.note or r.repNote or (isLim and "Limited stock vendor recipe (BoE)" or "Vendor recipe (BoE)"),
+                                note = isDynV and (tostring(baseNote) .. " [Found Live]") or baseNote,
                             })
                         end
                     end
@@ -7173,10 +7235,22 @@ function PM:BuildBoEResaleCatalog(hubKeyOpt)
 
     -- 2. Verified BoE Vendor Profession Books & Manuals (originType == "vendor", Neutral/Both/faction)
     if type(NS.PROFESSION_BOOK_RECIPES) == "table" then
+        local vra = NS and NS.VendorRecipeAlert
         for _, bk in ipairs(NS.PROFESSION_BOOK_RECIPES) do
             if type(bk) == "table" and bk.bop ~= true and (bk.originType == "vendor" or bk.sourceType == "Vendor") then
                 local fac = bk.faction or "Neutral"
                 if fac == "Neutral" or fac == "Both" or fac == faction then
+                    local effBX, effBY, effBSub, effBMap, isDynB = bk.x, bk.y, bk.subzone, bk.mapID, false
+                    if vra and type(vra.GetEffectiveVendorCoords) == "function" then
+                        local dx, dy, dsub, dmap, ddyn = vra:GetEffectiveVendorCoords(bk.npcID, bk)
+                        if dx and dy then
+                            effBX, effBY = dx, dy
+                            effBSub = dsub or effBSub
+                            effBMap = dmap or effBMap
+                            isDynB = (ddyn == true)
+                        end
+                    end
+                    local baseNote = bk.note or "Vendor manual/book (BoE)"
                     pushCandidate({
                         itemID = bk.itemID,
                         name = bk.name,
@@ -7184,14 +7258,16 @@ function PM:BuildBoEResaleCatalog(hubKeyOpt)
                         reqSkill = bk.reqSkill,
                         npc = bk.npc or "Vendor",
                         npcID = bk.npcID,
+                        mapID = effBMap,
                         zone = bk.zone,
-                        subzone = bk.subzone,
-                        x = bk.x,
-                        y = bk.y,
+                        subzone = effBSub,
+                        x = effBX,
+                        y = effBY,
+                        dynamicSpawn = isDynB or nil,
                         limited = bk.limited,
                         costCopper = bk.costCopper,
                         bop = bk.bop,
-                        note = bk.note or "Vendor manual/book (BoE)",
+                        note = isDynB and (tostring(baseNote) .. " [Found Live]") or baseNote,
                     })
                 end
             end
@@ -7273,6 +7349,7 @@ PM.VENDOR_PREVIEW_NPC_IDS = {
     ["kilxx"] = 3495, ["grimtak"] = 3172, ["tari'qa"] = 3482, ["zargh"] = 3481,
     ["micha yance"] = 2381, ["killian sanatha"] = 5748, ["wik'tar"] = 11969,
     ["balai lok'wein"] = 13476, ["deneb walker"] = 2805, ["laird"] = 4166,
+    ["pexmit"] = 266901,
 }
 
 local function ResolveVendorPreviewIds(rec)

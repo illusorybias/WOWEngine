@@ -34,15 +34,65 @@ local STRIP_PAD = 5
 -- Dual Theme Helper (IllusoryBias Navy #0A192F & Gold #F5A623 vs Standard WoW)
 -- ============================================================================
 
+function FS:EnsureWOWEngineThemeListener()
+    if self._weThemeListenerHooked then return end
+    local we = self.wowEngineNS
+    if type(we) == "table" and type(we.Theme) == "table" and type(we.Theme.RegisterListener) == "function" then
+        self._weThemeListenerHooked = true
+        pcall(we.Theme.RegisterListener, we.Theme, "ForeverSenseThemeSync", function()
+            FS:RefreshAllUI()
+        end)
+    end
+end
+
 function FS:GetActiveTheme()
-    if self.wowEngineNS and type(WOWEngineDB) == "table" and WOWEngineDB.theme then
-        local wt = str_lower(tostring(WOWEngineDB.theme))
-        if str_find(wt, "wow", 1, true) or str_find(wt, "standard", 1, true) then
-            return "wow"
+    self:EnsureWOWEngineThemeListener()
+    if self.wowEngineNS then
+        if type(self.wowEngineNS.Theme) == "table" and type(self.wowEngineNS.Theme.GetMode) == "function" then
+            local okM, mode = pcall(self.wowEngineNS.Theme.GetMode, self.wowEngineNS.Theme)
+            if okM and mode == "wow" then
+                return "wow"
+            elseif okM and mode == "default" then
+                return "navy"
+            end
+        end
+        if type(WOWEngineDB) == "table" then
+            local rawTheme = WOWEngineDB.uiTheme
+            if rawTheme == nil then rawTheme = WOWEngineDB.theme end
+            if rawTheme ~= nil then
+                local wt = str_lower(tostring(rawTheme))
+                if str_find(wt, "wow", 1, true) or str_find(wt, "standard", 1, true) or str_find(wt, "questie", 1, true) then
+                    return "wow"
+                end
+                return "navy"
+            end
         end
     end
     local s = self:GetSettings()
     return (s.theme == "wow") and "wow" or "navy"
+end
+
+function FS:ToggleActiveTheme(quiet)
+    local nextTheme = (self:GetActiveTheme() == "wow") and "navy" or "wow"
+    local s = self:GetSettings()
+    s.theme = nextTheme
+    if self.wowEngineNS then
+        if type(self.wowEngineNS.Theme) == "table" and type(self.wowEngineNS.Theme.SetMode) == "function" then
+            pcall(self.wowEngineNS.Theme.SetMode, self.wowEngineNS.Theme, (nextTheme == "wow") and "wow" or "default")
+        elseif type(WOWEngineDB) == "table" then
+            if WOWEngineDB.uiTheme ~= nil or WOWEngineDB.theme == nil then
+                WOWEngineDB.uiTheme = (nextTheme == "wow") and "wow" or "default"
+            end
+            if WOWEngineDB.theme ~= nil then
+                WOWEngineDB.theme = (nextTheme == "wow") and "wow" or "default"
+            end
+        end
+    end
+    self:RefreshAllUI()
+    if not quiet then
+        self:Print("Theme: " .. (nextTheme == "navy" and "|cff00aeffIllusoryBias Navy & Gold|r" or "|cfff5a623Standard WoW|r"))
+    end
+    return nextTheme
 end
 
 function FS:ApplyThemeBackdrop(frame, kind)
@@ -301,6 +351,9 @@ function FS:EnsureTrackingPill()
         elseif mouseBtn == "MiddleButton" then
             FS:ToggleSettingsFrame()
         else
+            if FS.ClearManualOverride then
+                FS:ClearManualOverride()
+            end
             local iv = tonumber(FS:GetSettings().intervalSecs) or FS.DEFAULT_INTERVAL
             FS.nextSwapAt = GetTime() + iv
             if C_Timer and C_Timer.After then
@@ -325,7 +378,7 @@ function FS:EnsureTrackingPill()
     f.icon = icon
 
     local line1 = swapBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    line1:SetPoint("TOPLEFT", 34, -3)
+    line1:SetPoint("TOPLEFT", 34, -2)
     line1:SetWidth(142)
     line1:SetJustifyH("LEFT")
     LockSingleLine(line1)
@@ -353,11 +406,17 @@ function FS:EnsureTrackingPill()
     swapBtn:SetScript("OnEnter", function(selfB)
         if not GameTooltip then return end
         local enabled = FS:GetEnabledTrackers()
+        local lockedRec = (#enabled == 1) and enabled[1] or nil
         GameTooltip:SetOwner(selfB, "ANCHOR_TOP")
         GameTooltip:AddLine("|cff00aeffForeverSense|r |cfff5a623v" .. FS.VERSION .. "|r")
         GameTooltip:AddLine("Active: " .. (FS.activeTracker and ("|cff4cff88" .. tostring(FS.activeTracker.name) .. "|r") or "|cff9bb3ccNone|r"), 1, 1, 1)
         GameTooltip:AddLine(str_format("Rotation: %d/%d trackers enabled (%s)", #enabled, #(FS.availableTrackers or {}), FS:FormatPauseLabel(FS.pauseReason)), 0.85, 0.92, 1.0)
-        GameTooltip:AddLine("Left-Click: Cycle Next (/cast " .. FS:GetNextSwapSpellName() .. ")", 0.4, 1.0, 0.6)
+        if lockedRec then
+            local actionVerb = (FS.activeKey == lockedRec.key) and "Re-Apply Locked Tracker" or "Activate Locked Tracker"
+            GameTooltip:AddLine("Left-Click: " .. actionVerb .. " (/cast " .. tostring(lockedRec.name) .. ")", 0.4, 1.0, 0.6)
+        else
+            GameTooltip:AddLine("Left-Click: Cycle Next (/cast " .. FS:GetNextSwapSpellName() .. ")", 0.4, 1.0, 0.6)
+        end
         GameTooltip:AddLine("Right-Click: Pause / Resume Auto-Cycle", 0.96, 0.78, 0.35)
         GameTooltip:AddLine("Drag: Move Pill  |  v/^: Toggle Icons  |  ?: Settings", 0.75, 0.82, 0.92)
         GameTooltip:Show()
@@ -470,6 +529,18 @@ function FS:RefreshPill()
         end
         f.barBg:Show()
         f.barFill:Show()
+    elseif reason == "SINGLE_LOCK" then
+        local enabled = self:GetEnabledTrackers()
+        local lockedRec = enabled[1]
+        if lockedRec and self.activeKey == lockedRec.key then
+            f.line2:SetText("|cff4cff88Single Tracker Locked|r")
+        elseif lockedRec then
+            f.line2:SetText("|cfff5a623Click or Wait: " .. tostring(lockedRec.short) .. "|r")
+        else
+            f.line2:SetText("|cfff5a623" .. self:FormatPauseLabel(reason) .. "|r")
+        end
+        f.barBg:Hide()
+        f.barFill:Hide()
     else
         f.line2:SetText("|cfff5a623" .. self:FormatPauseLabel(reason) .. "|r")
         f.barBg:Hide()
@@ -641,9 +712,7 @@ function FS:EnsureSettingsFrame()
     c.btnTheme:SetSize(152, 24)
     c.btnTheme:SetPoint("TOPLEFT", 150, -318)
     c.btnTheme:SetScript("OnClick", function()
-        local s = FS:GetSettings()
-        s.theme = (s.theme == "wow") and "navy" or "wow"
-        FS:RefreshAllUI()
+        FS:ToggleActiveTheme(true)
     end)
 
     local btnReset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -1135,7 +1204,7 @@ SlashCmdList["FOREVERSENSE"] = function(msg)
             FS:Print("Dormant: requires 2+ exclusive tracking spells on this character.")
             return
         end
-        local ok, info = FS:ExecuteTrackSwap()
+        local ok, info = FS:ExecuteTrackSwap(true)
         if ok then
             FS:Print("Cycled tracking to |cff4cff88" .. tostring(info) .. "|r.")
         else
@@ -1156,10 +1225,7 @@ SlashCmdList["FOREVERSENSE"] = function(msg)
     elseif cmd == "reset" then
         FS:ResetPillPosition()
     elseif cmd == "theme" then
-        local s = FS:GetSettings()
-        s.theme = (s.theme == "wow") and "navy" or "wow"
-        FS:RefreshAllUI()
-        FS:Print("Theme: " .. (s.theme == "navy" and "|cff00aeffIllusoryBias Navy & Gold|r" or "|cfff5a623Standard WoW|r"))
+        FS:ToggleActiveTheme(false)
     elseif cmd == "separate" or cmd == "minimap" then
         local db = FS:GetDB()
         local nv = not (db.settings.separateMinimapIcon == true)
