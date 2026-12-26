@@ -19,7 +19,18 @@ local str_lower, str_find, str_gsub, str_match, str_format, str_sub = string.low
 local tbl_insert = table.insert
 
 local Inns = {}
-Inns.VERSION = "1.1.0"
+Inns.VERSION = "1.2.0"
+
+-- Verified WoW: Forever 1.60.1 Cozy Sleeping Bag resting auras (refused by Scroll of Liminal Passage outside Capitals!)
+local SLEEPING_BAG_AURAS = { 1331671, 429960 }
+local CAPITAL_MAPS = {
+    [1453] = true, -- Stormwind City
+    [1454] = true, -- Orgrimmar
+    [1455] = true, -- Ironforge
+    [1456] = true, -- Thunder Bluff
+    [1457] = true, -- Darnassus
+    [1458] = true, -- Undercity
+}
 
 -- Interface 16001 (12.0 engine) secret-value safe wrappers
 local function IsSecretVal(v)
@@ -58,12 +69,14 @@ local STATIC_INNS = {
     { id = "tb_city",       name = "Thunder Bluff",       zone = "Thunder Bluff",         continent = "Kalimdor",         faction = "H", mapID = 1456, isCapital = true,  aliases = "lower rise,middle rise,high rise,central rise,wind rider roost,elder rise,hunter rise,spirit rise,thunder bluff" },
     { id = "uc_city",       name = "Undercity",           zone = "Undercity",             continent = "Eastern Kingdoms", faction = "H", mapID = 1458, isCapital = true,  aliases = "trade quarter,war quarter,magic quarter,rogues' quarter,apothecarium,royal quarter,sewers,undercity" },
 
-    -- WoW: Forever Exclusive Zones (5)
+    -- WoW: Forever Exclusive Zones (7)
     { id = "z_shendar",     name = "Shen'dar Village",    zone = "Zephras Isle",          continent = "Zephras Isle",     faction = "N", mapID = 2521, isCapital = false, aliases = "shendar,shen'dar,zephras" },
     { id = "z_valanaar",    name = "Valanaar",            zone = "Zephras Isle",          continent = "Zephras Isle",     faction = "N", mapID = 2521, isCapital = false, aliases = "valanaar,zephras isle" },
     { id = "rg_farholde",   name = "Farholde Keep",       zone = "The Riverglades",       continent = "Eastern Kingdoms", faction = "A", mapID = 2548, isCapital = false, aliases = "farholde,riverglades" },
     { id = "rg_rogmar",     name = "Rog'mar",             zone = "The Riverglades",       continent = "Eastern Kingdoms", faction = "H", mapID = 2548, isCapital = false, aliases = "rogmar,rog'mar,riverglades" },
+    { id = "rg_powderfuse", name = "Powderfuse Port",     zone = "The Riverglades",       continent = "Eastern Kingdoms", faction = "N", mapID = 2548, isCapital = false, aliases = "powderfuse,powderfuse port,riverglades" },
     { id = "hyj_malorne",   name = "Malorne's Retreat",   zone = "Mount Hyjal",           continent = "Kalimdor",         faction = "N", mapID = 1467, isCapital = false, aliases = "malorne,hyjal,mount hyjal" },
+    { id = "hyj_summit",    name = "Summit of Eternity",  zone = "Mount Hyjal",           continent = "Kalimdor",         faction = "N", mapID = 2482, isCapital = false, aliases = "summit of eternity,elderwild,mount hyjal,hyjal" },
 
     -- Eastern Kingdoms — Alliance Inns (14)
     { id = "ek_goldshire",  name = "Goldshire",           zone = "Elwynn Forest",         continent = "Eastern Kingdoms", faction = "A", mapID = 1429, isCapital = false, aliases = "lion's pride inn,goldshire" },
@@ -148,47 +161,144 @@ for _, entry in ipairs(STATIC_INNS) do
 end
 
 -- Open-world camp/tent/sleeping-bag buff tokens strictly excluded from Official Inn hosting
+-- Note: "camp benefits" (1229741) persists after leaving a camp and does NOT block Scroll of Liminal Passage!
 local CAMP_BUFF_TOKENS = {
     "cozy sleeping bag",
     "sleeping bag",
     "basic campfire",
-    "campfire",
+    "campfire nearby",
     "camp tent",
     "leatherworking tent",
     "cozy fire",
     "bright campfire",
 }
 
-local function GetBuffNameByIndex(idx)
+-- Verified Classic AreaTableID -> ForeverPort Inn ID table for zero-slot MageLink (P:<areaID> / R:<areaID>) interop
+local CLASSIC_AREA_TO_INN_ID = {
+    [1519] = "sw_city",       [1537] = "if_city",       [1657] = "darn_city",
+    [1637] = "org_city",      [1638] = "tb_city",       [1497] = "uc_city",
+    [131]  = "ek_kharanos",   [87]   = "ek_goldshire",  [186]  = "kal_dolanaar",
+    [144]  = "ek_thelsamar",  [108]  = "ek_sentinel",   [69]   = "ek_lakeshire",
+    [42]   = "ek_darkshire",  [150]  = "ek_menethil",   [271]  = "ek_southshore",
+    [272]  = "ek_tarren",     [320]  = "ek_refuge",     [321]  = "ek_hammerfall",
+    [35]   = "ek_bootybay",   [117]  = "ek_gromgol",    [348]  = "ek_aerie",
+    [3317] = "ek_revantusk",  [75]   = "ek_stonard",    [340]  = "ek_kargath",
+    [159]  = "ek_brill",      [228]  = "ek_sepulcher",  [362]  = "kal_razorhill",
+    [222]  = "kal_bloodhoof", [380]  = "kal_crossroads",[392]  = "kal_ratchet",
+    [378]  = "kal_taurajo",   [442]  = "kal_auberdine", [415]  = "kal_astranaar",
+    [431]  = "kal_splinter",  [467]  = "kal_stonetalon",[460]  = "kal_sunrock",
+    [608]  = "kal_nijel",     [2408] = "kal_shadowprey",[484]  = "kal_freewind",
+    [1116] = "kal_feather",   [1099] = "kal_mojache",   [513]  = "kal_theramore",
+    [496]  = "kal_bracken",   [976]  = "kal_gadgetzan", [2361] = "kal_nighthaven",
+    [3425] = "kal_cenarion",  [2255] = "kal_everlook",  [16849]= "hyj_summit",
+    [2268] = "ek_lightshope",
+}
+
+local function GetBuffDataSafe(idx)
     if C_UnitAuras and C_UnitAuras.GetBuffDataByIndex then
         local ok, aura = pcall(C_UnitAuras.GetBuffDataByIndex, "player", idx)
-        if ok and type(aura) == "table" and type(aura.name) == "string" then
-            return aura.name
+        if ok and (not IsSecretVal(aura)) and type(aura) == "table" then
+            local nm = (not IsSecretVal(aura.name)) and type(aura.name) == "string" and aura.name or nil
+            local sid = (not IsSecretVal(aura.spellId)) and tonumber(aura.spellId) or nil
+            return nm, sid
         end
-        return nil
+        return nil, nil
     end
     if UnitBuff then
-        local ok, name = pcall(UnitBuff, "player", idx)
-        if ok and type(name) == "string" then
-            return name
+        local ok, name, _, _, _, _, _, _, _, _, spellId = pcall(UnitBuff, "player", idx)
+        if ok and (not IsSecretVal(name)) and type(name) == "string" then
+            local sid = (not IsSecretVal(spellId)) and tonumber(spellId) or nil
+            return name, sid
         end
     end
-    return nil
+    return nil, nil
+end
+
+-- ERR-113: Verified O(1) Cozy Sleeping Bag resting-aura detector (1331671 "Resting" & 429960)
+function Inns:HasSleepingBagAura()
+    if C_UnitAuras and type(C_UnitAuras.GetPlayerAuraBySpellID) == "function" then
+        for i = 1, #SLEEPING_BAG_AURAS do
+            local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, SLEEPING_BAG_AURAS[i])
+            if ok and aura ~= nil and (not IsSecretVal(aura)) then
+                return true, SLEEPING_BAG_AURAS[i]
+            end
+        end
+    end
+    for i = 1, 40 do
+        local name, sid = GetBuffDataSafe(i)
+        if not name and not sid then break end
+        if sid == 1331671 or sid == 429960 then
+            return true, sid
+        end
+    end
+    return false, nil
+end
+
+function Inns:IsInMajorCapitalMap(mapID)
+    local cur = tonumber(mapID) or 0
+    for _ = 1, 4 do
+        if cur <= 0 then return false end
+        if CAPITAL_MAPS[cur] then return true end
+        if not (C_Map and type(C_Map.GetMapInfo) == "function") then
+            return false
+        end
+        local ok, info = pcall(C_Map.GetMapInfo, cur)
+        if not ok or IsSecretVal(info) or type(info) ~= "table" then
+            return false
+        end
+        local parent = (not IsSecretVal(info.parentMapID)) and tonumber(info.parentMapID) or 0
+        if parent <= 0 or parent == cur then
+            return false
+        end
+        cur = parent
+    end
+    return false
 end
 
 -- Returns true if the player has an open-world Campfire / Camp Tent / Cozy Sleeping Bag aura
 function Inns:IsOpenWorldCampRest()
+    local hasBag = self:HasSleepingBagAura()
+    if hasBag then
+        return true, "Cozy Sleeping Bag"
+    end
     for i = 1, 40 do
-        local name = GetBuffNameByIndex(i)
+        local name = GetBuffDataSafe(i)
         if not name then break end
         local low = str_lower(name)
-        for j = 1, #CAMP_BUFF_TOKENS do
-            if str_find(low, CAMP_BUFF_TOKENS[j], 1, true) then
-                return true, name
+        if low ~= "camp benefits" then
+            for j = 1, #CAMP_BUFF_TOKENS do
+                if str_find(low, CAMP_BUFF_TOKENS[j], 1, true) then
+                    return true, name
+                end
             end
         end
     end
     return false, nil
+end
+
+function Inns:DoesInnMatchClassicAreaID(inn, areaID)
+    if type(inn) ~= "table" then return false end
+    local aid = tonumber(areaID) or 0
+    if aid <= 0 then return false end
+    local mappedID = CLASSIC_AREA_TO_INN_ID[aid]
+    if mappedID then
+        if inn.id == mappedID then return true end
+        if (mappedID == "hyj_summit" or mappedID == "hyj_malorne") and str_find(str_lower(inn.zone or ""), "hyjal", 1, true) then
+            return true
+        end
+    end
+    if C_Map and type(C_Map.GetAreaInfo) == "function" then
+        local ok, areaName = pcall(C_Map.GetAreaInfo, aid)
+        if ok and (not IsSecretVal(areaName)) and type(areaName) == "string" and areaName ~= "" then
+            local aLow = str_lower(areaName)
+            local nLow = str_lower(inn.name or "")
+            local zLow = str_lower(inn.zone or "")
+            if aLow == nLow or (inn.isCapital and aLow == zLow) or str_find(inn.searchBlob or "", aLow, 1, true) then
+                return true
+            end
+        end
+    end
+    return false
 end
 
 function Inns:GetPlayerFactionCode()
@@ -268,7 +378,8 @@ function Inns:RegisterDynamicInn(name, zone, mapID, factionCode)
     return entry
 end
 
--- Match an Inn entry from arbitrary zone/subZone/mapID text (used for detection & LSSN passive interop)
+-- Match an Inn entry from arbitrary zone/subZone/mapID text (used for detection & cross-addon interop)
+-- Returns (inn, matchTier): tier 1 = subZone, 2 = Major Capital, 3 = single-inn zone, 4 = free-text
 function Inns:MatchInnByLocation(zoneText, subZoneText, mapID, factionCode)
     local zLow = str_lower(tostring(zoneText or ""))
     local szLow = str_lower(tostring(subZoneText or ""))
@@ -283,7 +394,7 @@ function Inns:MatchInnByLocation(zoneText, subZoneText, mapID, factionCode)
                 local nLow = str_lower(inn.name)
                 if szLow == nLow or str_find(szLow, nLow, 1, true) or str_find(inn.searchBlob, szLow, 1, true) then
                     if mID == 0 or inn.mapID == 0 or inn.mapID == mID or zLow == "" or str_find(str_lower(inn.zone), zLow, 1, true) then
-                        return inn
+                        return inn, 1
                     end
                 end
             end
@@ -296,7 +407,7 @@ function Inns:MatchInnByLocation(zoneText, subZoneText, mapID, factionCode)
             local inn = ALL_LIST[i]
             if inn.isCapital and self:IsInnValidForFaction(inn, fCode) then
                 if (zLow ~= "" and zLow == str_lower(inn.zone)) or (mID > 0 and inn.mapID == mID) then
-                    return inn
+                    return inn, 2
                 end
             end
         end
@@ -318,22 +429,22 @@ function Inns:MatchInnByLocation(zoneText, subZoneText, mapID, factionCode)
             end
         end
         if matchCount == 1 and matchInn then
-            return matchInn
+            return matchInn, 3
         end
     end
 
-    -- Pass 4: Fallback free-text match (for external LSSN broadcasts)
+    -- Pass 4: Fallback free-text match (for external broadcasts)
     local combined = (szLow ~= "" and szLow) or zLow
     if combined ~= "" then
         for i = 1, #ALL_LIST do
             local inn = ALL_LIST[i]
-            if str_find(inn.searchBlob, combined, 1, true) then
-                return inn
+            if self:IsInnValidForFaction(inn, fCode) and str_find(inn.searchBlob, combined, 1, true) then
+                return inn, 4
             end
         end
     end
 
-    return nil
+    return nil, 0
 end
 
 -- Detects whether the player is currently inside an OFFICIAL Inn or Major Capital.
@@ -359,12 +470,18 @@ function Inns:DetectCurrentOfficialInn()
     end
 
     local fCode = self:GetPlayerFactionCode()
-    local matched = self:MatchInnByLocation(zone, subZone, mapID, fCode)
+    local matched, matchTier = self:MatchInnByLocation(zone, subZone, mapID, fCode)
+    local inCapital = (matched and matched.isCapital == true) or self:IsInMajorCapitalMap(mapID)
 
-    -- Strict open-world Campfire / Camp Tent / Cozy Sleeping Bag exclusion:
-    -- Even if IsResting() is true from a camp/tent/bag, block hosting unless standing inside an official capital/inn!
+    -- ERR-113: Strict Cozy Sleeping Bag (1331671 "Resting" & 429960) & open-world Campfire / Tent exclusion!
+    -- Even in single-inn zones (e.g. Durotar 1411 -> Razor Hill), an outdoor Cozy Sleeping Bag MUST return CAMP_REST
+    -- because Scroll of Liminal Passage refuses aura 1331671 everywhere outside the 6 Major Capitals!
+    if self:HasSleepingBagAura() and (not inCapital) then
+        return nil, "CAMP_REST"
+    end
+
     local isCampRest = self:IsOpenWorldCampRest()
-    if isCampRest and not matched then
+    if isCampRest and (not inCapital) and (not (matched and matchTier == 1)) then
         return nil, "CAMP_REST"
     end
 

@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ADDON_DIRS = ["WOWEngine", "HordeEngine", "AllianceEngine", "Modules"]
+ADDON_DIRS = ["WOWEngine", "HordeEngine", "AllianceEngine", "Modules", "Libs"]
 
 # Strictly forbidden patterns under Blizzard Terms of Service & IllusoryBias rules
 FORBIDDEN_TOS_PATTERNS = [
@@ -153,7 +153,7 @@ def validate_lua_file(path: Path) -> list[str]:
 
     # 2. Structural block & delimiter balance check (single-pass stripped)
     cleaned = strip_comments_and_strings(txt, keep_strings=False)
-    opens = len(re.findall(r"\b(function|if|for|while)\b", cleaned))
+    opens = len(re.findall(r"\b(function|if|do)\b", cleaned))
     ends = len(re.findall(r"\bend\b", cleaned))
     if opens != ends:
         errors.append(f"{path}: Lua block mismatch (opens={opens}, ends={ends})")

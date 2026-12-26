@@ -40,7 +40,7 @@ check(len(all_tocs) == 8, f"Expected 8 TOC manifests (WOWEngine + 7 Modules), fo
 for toc in all_tocs:
     txt = toc.read_text(encoding="utf-8")
     check("## Interface: 16001" in txt, f"{toc.name} missing ## Interface: 16001")
-    check("## Version: 1.72.2" in txt, f"{toc.name} not synced to ## Version: 1.72.2")
+    check("## Version: 1.72.3" in txt, f"{toc.name} not synced to ## Version: 1.72.3")
 
 pkgmeta_txt = (REPO_ROOT / ".pkgmeta").read_text(encoding="utf-8")
 expected_moves = [
@@ -79,7 +79,7 @@ for mod_dir, stand_dir in mod_map:
             check(cand.exists(), f"Missing standalone mirror for {f} -> {cand}")
             shared_pairs.append((f, cand))
 
-check(len(shared_pairs) == 34, f"Expected 34 shared file pairs across 8 public repos, got {len(shared_pairs)}")
+check(len(shared_pairs) == 38, f"Expected 38 shared file pairs across 8 public repos, got {len(shared_pairs)}")
 for fa, fb in shared_pairs:
     ha = hashlib.sha256(fa.read_bytes()).hexdigest()
     hb = hashlib.sha256(fb.read_bytes()).hexdigest()
@@ -99,7 +99,7 @@ for pr in private_repos:
         out = subprocess.check_output(["git", "-C", str(pdir), "remote"], text=True).strip()
         check(out == "", f"Private repo {pr} MUST have 0 git remotes, found: {out}")
 
-print("[PASS 1] 8/8 TOCs @ v1.72.0, .pkgmeta 8-folder layout, 34/34 8-repo SHA-256 parity & 0 private remotes verified")
+print("[PASS 1] 8/8 TOCs @ v1.72.3, .pkgmeta 8-folder layout, 38/38 8-repo SHA-256 parity & 0 private remotes verified")
 
 # ============================================================================
 # 2. Full WOWEngine + All 7 Embedded Sub-Addons Live Runtime Simulation
@@ -108,6 +108,18 @@ WOW_SIM_LUA = r"""
 _G = _G or {}
 unpack = unpack or table.unpack
 loadstring = loadstring or load
+strmatch = string.match
+strfind = string.find
+strsub = string.sub
+strlen = string.len
+strlower = string.lower
+strupper = string.upper
+format = string.format
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+function Ambiguate(name, _)
+    if type(name) ~= "string" then return "" end
+    return (string.gsub(name, "%-.*$", ""))
+end
 
 WOWEngineDB = {}
 WOWEngineModules = {}
@@ -442,8 +454,8 @@ local function NewWidget(frameType, name, parent, template)
         if wasShown and self._scripts["OnHide"] then self._scripts["OnHide"](self) end
     end
     function w:SetShown(v) if v then self:Show() else self:Hide() end end
-    function w:SetSize(a, b) self._width = tonumber(a) or self._width; self._height = tonumber(b) or self._height end
-    function w:SetWidth(a) self._width = tonumber(a) or self._width end
+    function w:SetSize(a, b) self._explicitWidth = true; self._width = tonumber(a) or self._width; self._height = tonumber(b) or self._height end
+    function w:SetWidth(a) self._explicitWidth = true; self._width = tonumber(a) or self._width end
     function w:SetHeight(b) self._height = tonumber(b) or self._height end
     function w:GetWidth() return self._width end
     function w:GetHeight() return self._height end
@@ -535,10 +547,16 @@ local function NewWidget(frameType, name, parent, template)
     function w:SetText(t)
         self._text = tostring(t or "")
         if self._fs then self._fs._text = self._text end
+        if self._type == "FontString" and not self._explicitWidth then
+            local plain = (string.gsub((string.gsub(self._text, "|T[^|]*|t", "*")), "|c%x%x%x%x%x%x%x%x", ""))
+            plain = (string.gsub(plain, "|r", ""))
+            self._width = math.max(8, #plain * 6.5)
+        end
     end
     function w:SetFormattedText(fmt, ...) self:SetText(string.format(fmt, ...)) end
     function w:GetText() return self._text or "" end
     function w:GetStringWidth() return #(self._text or "") * 6.5 end
+    function w:GetUnboundedStringWidth() return #(self._text or "") * 6.5 end
     function w:GetStringHeight() return 14 end
     function w:SetTextColor() end
     function w:SetFont() end
@@ -774,7 +792,7 @@ def parse_toc_lua_files(toc_path: Path) -> list[Path]:
         line = raw.strip()
         if not line or line.startswith("#") or not line.lower().endswith(".lua"):
             continue
-        out.append(toc_path.parent / line)
+        out.append(toc_path.parent / line.replace("\\", "/"))
     return out
 
 
@@ -794,15 +812,17 @@ for sub_toc in sorted((REPO_ROOT / "Modules").glob("WOWEngine_*/WOWEngine_*.toc"
         load_fn(lf.read_text(encoding="utf-8"), f"@{sub_name}/{lf.name}")(sub_name, sub_ns)
 
 lua.execute('FireEvent("ADDON_LOADED", "WOWEngine"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD")')
-check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.2 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
-check(lua.eval("WOWEngine.Version") == "1.72.2", f"Expected WOWEngine.Version == 1.72.2, got {lua.eval('WOWEngine.Version')}")
+check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.3 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
+check(lua.eval("WOWEngine.Version") == "1.72.3", f"Expected WOWEngine.Version == 1.72.3, got {lua.eval('WOWEngine.Version')}")
+check(lua.eval("ForeverPort.VERSION") == "1.2.0", f"Expected ForeverPort.VERSION == 1.2.0, got {lua.eval('ForeverPort.VERSION')}")
+check(bool(lua.eval('LibStub and LibStub("LibSharedScrollsNetwork-3.0", true) ~= nil')), "Embedded WOWEngine_ForeverPort must load LibSharedScrollsNetwork-3.0")
 check(lua.eval("ForeverNemesis.VERSION") == "1.0.1.02", f"Expected ForeverNemesis.VERSION == 1.0.1.02, got {lua.eval('ForeverNemesis.VERSION')}")
 check(bool(lua.eval('WOWEngine.subAddonLoaded["WOWEngine_ForeverNemesis"] == true')), "Bridge.lua must mark WOWEngine_ForeverNemesis loaded")
 check(bool(lua.eval('WOWEngine.ForeverNemesis ~= nil and _G.ForeverNemesis ~= nil')), "ForeverNemesis API must attach onto WOWEngine NS")
 check(bool(lua.eval('_G.WOWEngineModules["ForeverNemesis"].standalone == false')), "Embedded mode must report standalone == false")
 check(bool(lua.eval('not (ForeverNemesisMinimapButton and ForeverNemesisMinimapButton:IsShown())')),
       "Embedded ForeverNemesis MUST yield its standalone minimap button to WOWEngine!")
-print("[PASS 2] WOWEngine v1.72.2 + all 7 embedded sub-addons loaded cleanly with 0 forbidden calls")
+print("[PASS 2] WOWEngine v1.72.3 + all 7 embedded sub-addons (including ForeverPort v1.2.0 + LSSN-3.0) loaded cleanly with 0 forbidden calls")
 
 # Slash forwarding (/he nemesis, /he vengeance, /he vengance, /he fn, /he fv + Forever two-part surname preservation!)
 lua.execute(r"""
@@ -1031,6 +1051,37 @@ check(frames_after_embed == frames_before_embed,
 check(bool(lua2.eval('_G.WOWEngineModules["ForeverNemesis"].standalone == true')), "Standalone descriptor must remain owner")
 check(bool(lua2.eval('WOWEngine.ForeverNemesis == _G.ForeverNemesis and _G.ForeverNemesis.wowEngineNS and _G.ForeverNemesis.wowEngineNS.Brand == "IllusoryBias"')),
       "Standalone ForeverNemesis must transparently link onto WOWEngine NS")
-print("[PASS 4] Standalone + WOWEngine zero-conflict auto-yield verified (0 duplicate frames/hooks)")
+print("[PASS 4] Standalone ForeverNemesis + WOWEngine zero-conflict auto-yield verified (0 duplicate frames/hooks)")
 
-print(f"\nALL {PASS_COUNT}/{PASS_COUNT} FU-122 + ERR-110 + ERR-111 WOWENGINE v1.72.2 EMBED & PARITY ASSERTIONS PASSED 100% GREEN!")
+# ============================================================================
+# 4. Embedded ForeverPort v1.2.0 (FU-127 + ERR-113) Dual-Theme 2D & Auto-Yield Gate
+# ============================================================================
+for theme_mode in ("default", "wow"):
+    lua.execute(f'WOWEngine.Theme:SetMode("{theme_mode}", false); ForeverPort:NotifyUI("THEME_UPDATED")')
+    for fp_tab in ("network", "oncall", "host"):
+        lua.execute(f'ForeverPort:ToggleMainUI("{fp_tab}")')
+        ov_fp = [v for v in lua.eval("ResolveFrameRects(ForeverPortMainFrame)").values()]
+        check(len(ov_fp) == 0, f"2D Overlap in embedded ForeverPortMainFrame ({theme_mode}/{fp_tab}): {ov_fp}")
+
+lua3 = LuaRuntime(unpack_returned_tuples=True)
+lua3.execute(WOW_SIM_LUA)
+load3 = lua3.eval("load or loadstring")
+fp_stand_ns = lua3.table()
+for lf in parse_toc_lua_files(GITHUB_ROOT / "ForeverPort" / "ForeverPort.toc"):
+    load3(lf.read_text(encoding="utf-8"), f"@StandaloneFP/{lf.name}")("ForeverPort", fp_stand_ns)
+lua3.execute('FireEvent("PLAYER_LOGIN")')
+we_ns3 = lua3.table()
+for lf in parse_toc_lua_files(REPO_ROOT / "WOWEngine.toc"):
+    load3(lf.read_text(encoding="utf-8"), f"@{lf.name}")("WOWEngine", we_ns3)
+fp_sub_ns = lua3.table()
+fp_frames_before = int(lua3.eval("#ALL_FRAMES"))
+for lf in parse_toc_lua_files(REPO_ROOT / "Modules" / "WOWEngine_ForeverPort" / "WOWEngine_ForeverPort.toc"):
+    load3(lf.read_text(encoding="utf-8"), f"@EmbedFP/{lf.name}")("WOWEngine_ForeverPort", fp_sub_ns)
+fp_frames_after = int(lua3.eval("#ALL_FRAMES"))
+check(fp_frames_after == fp_frames_before,
+      f"Embedded WOWEngine_ForeverPort MUST auto-yield with 0 duplicate frames (including LibStub/LSSN-3.0)! ({fp_frames_before} -> {fp_frames_after})")
+check(bool(lua3.eval('_G.WOWEngineModules["ForeverPort"].standalone == true and WOWEngine.ForeverPort == _G.ForeverPort')),
+      "Standalone ForeverPort must remain owner & link onto WOWEngine NS")
+print("[PASS 5] Embedded ForeverPort v1.2.0 dual-theme 2D layout & standalone + LSSN-3.0 auto-yield verified")
+
+print(f"\nALL {PASS_COUNT}/{PASS_COUNT} WOWENGINE v1.72.3 EMBED & 38/38 8-REPO PARITY ASSERTIONS PASSED 100% GREEN!")

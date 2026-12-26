@@ -19,7 +19,8 @@ end
 FP._uiLoaded = true
 
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
-local str_lower, str_find, str_format, str_gsub = string.lower, string.find, string.format, string.gsub
+local str_lower, str_find, str_format, str_gsub, str_sub, str_match =
+    string.lower, string.find, string.format, string.gsub, string.sub, string.match
 local math_floor, math_ceil, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
     math.floor, math.ceil, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
 local tbl_insert, tbl_sort, tbl_concat = table.insert, table.sort, table.concat
@@ -68,6 +69,11 @@ FP.uiState = {
 -- ============================================================================
 
 function FP:GetActiveTheme()
+    if self.wowEngineNS and type(self.wowEngineNS.Theme) == "table" and type(self.wowEngineNS.Theme.GetMode) == "function" then
+        local okM, mode = pcall(self.wowEngineNS.Theme.GetMode, self.wowEngineNS.Theme)
+        if okM and mode == "wow" then return "wow" end
+        if okM and mode == "default" then return "navy" end
+    end
     if self.wowEngineNS and type(WOWEngineDB) == "table" and WOWEngineDB.theme then
         local wt = str_lower(tostring(WOWEngineDB.theme))
         if str_find(wt, "wow", 1, true) or str_find(wt, "standard", 1, true) then
@@ -83,16 +89,23 @@ function FP:ApplyThemeBackdrop(frame, kind)
     local theme = self:GetActiveTheme()
     pcall(function()
         if kind == "panel" then
-            frame:SetBackdrop({
-                bgFile = "Interface\\Buttons\\WHITE8x8",
-                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                tile = true, tileSize = 16, edgeSize = 10,
-                insets = { left = 2, right = 2, top = 2, bottom = 2 },
-            })
             if theme == "wow" then
-                frame:SetBackdropColor(0.06, 0.06, 0.08, 0.85)
-                frame:SetBackdropBorderColor(0.55, 0.55, 0.60, 0.90)
+                -- Questie Journey-Grade Recessed Espresso Well & 1px Antique Bronze Border
+                frame:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    tile = false, tileSize = 0, edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                frame:SetBackdropColor(0.063, 0.051, 0.039, 0.97)
+                frame:SetBackdropBorderColor(0.35, 0.28, 0.185, 0.95)
             else
+                frame:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    tile = true, tileSize = 16, edgeSize = 10,
+                    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+                })
                 frame:SetBackdropColor(0.06, 0.14, 0.26, 0.88)
                 frame:SetBackdropBorderColor(0.18, 0.44, 0.68, 0.90)
             end
@@ -104,8 +117,9 @@ function FP:ApplyThemeBackdrop(frame, kind)
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             })
             if theme == "wow" then
-                frame:SetBackdropColor(0.08, 0.08, 0.10, 0.95)
-                frame:SetBackdropBorderColor(0.72, 0.62, 0.36, 1.0)
+                -- Questie Warm Charcoal-Umber & Antique Bronze-Gold Frame
+                frame:SetBackdropColor(0.086, 0.071, 0.055, 0.98)
+                frame:SetBackdropBorderColor(0.58, 0.46, 0.29, 1.0)
             else
                 -- IllusoryBias Navy (#0A192F) & Gold (#F5A623)
                 frame:SetBackdropColor(0.04, 0.10, 0.19, 0.97)
@@ -256,6 +270,7 @@ function FP:SyncSecureActionOverlays()
     local inCombat = (InCombatLockdown and InCombatLockdown()) and true or false
     local sc = self:GetScrollCount()
     local scrollLabel = str_format("Cast Scroll (%d)", sc)
+    local castMacro = (not inCombat and self.BuildCastScrollMacroText) and self:BuildCastScrollMacroText() or nil
 
     -- 1. MainFrame Cast Scroll slot + UIParent overlay
     local mf = self.mainFrame
@@ -271,9 +286,17 @@ function FP:SyncSecureActionOverlays()
         end
     end
     if not inCombat then
+        if self.secureCastScrollBtn and castMacro then
+            self.secureCastScrollBtn:SetAttribute("macrotext", castMacro)
+            self.secureCastScrollBtn:SetAttribute("macrotext1", castMacro)
+        end
         if mfShown and mfSlot and not mf._dragging then
             local btn = self:EnsureSecureCastScrollBtn()
             if btn then
+                if castMacro then
+                    btn:SetAttribute("macrotext", castMacro)
+                    btn:SetAttribute("macrotext1", castMacro)
+                end
                 btn:SetText(scrollLabel)
                 AnchorOverlayToSlot(btn, mf, mfSlot)
                 SetOverlayStateDriver(btn, true)
@@ -301,9 +324,17 @@ function FP:SyncSecureActionOverlays()
         end
     end
     if not inCombat then
+        if self.secureLFGCastScrollBtn and castMacro then
+            self.secureLFGCastScrollBtn:SetAttribute("macrotext", castMacro)
+            self.secureLFGCastScrollBtn:SetAttribute("macrotext1", castMacro)
+        end
         if lpShown and lpSlot then
             local btn = self:EnsureSecureLFGCastScrollBtn()
             if btn then
+                if castMacro then
+                    btn:SetAttribute("macrotext", castMacro)
+                    btn:SetAttribute("macrotext1", castMacro)
+                end
                 btn:SetText(scrollLabel)
                 AnchorOverlayToSlot(btn, lp, lpSlot)
                 SetOverlayStateDriver(btn, true)
@@ -753,12 +784,19 @@ local function SortHostsList(list, sortKey, sortAsc)
         end
 
         if cmp ~= 0 then
-            return asc and (cmp < 0) or (cmp > 0)
+            if asc then
+                return cmp < 0
+            else
+                return cmp > 0
+            end
         end
         local da = str_lower(tostring(a.innName or ""))
         local db = str_lower(tostring(b.innName or ""))
         if da ~= db then return da < db end
-        return str_lower(FP:GetDisplayName(a)) < str_lower(FP:GetDisplayName(b))
+        local na = str_lower(FP:GetDisplayName(a))
+        local nb = str_lower(FP:GetDisplayName(b))
+        if na ~= nb then return na < nb end
+        return str_lower(tostring(a.listingKey or a.wireName or a.name or "")) < str_lower(tostring(b.listingKey or b.wireName or b.name or ""))
     end)
 end
 
@@ -801,6 +839,21 @@ function FP:RefreshSortHeaderLabels()
             end
         end
     end
+end
+
+function FP:FormatSourceBadge(h)
+    if type(h) ~= "table" then return "" end
+    local src = h.source or "FP"
+    if src == "LSSN" then
+        return " |cff4cff88[Shared Net]|r"
+    elseif src == "PTX" then
+        return " |cfff5a623[Portaxi]|r"
+    elseif src == "PTAXI" then
+        return " |cffc084fc[PortalTaxi]|r"
+    elseif src == "LIMPASS" then
+        return " |cff8aa2bc[Liminal]|r"
+    end
+    return " |cff00aeff[FP]|r"
 end
 
 function FP:RefreshNetworkRows()
@@ -871,8 +924,8 @@ function FP:RefreshNetworkRows()
             end
             local afkTag = h.isAfkFree and " |cff4cff88[AFK-FREE]|r" or ""
             local autoTag = h.autoAccept and " |cff4cff88[Auto]|r" or ""
-            local srcTag = (h.source == "LSSN") and " |cff8aa2bc[LSSN]|r" or ""
-            row.hostText:SetText(ColorByClass(self:GetDisplayName(h), h.classFile) .. afkTag .. autoTag .. srcTag)
+            local srcTag = self:FormatSourceBadge(h)
+            row.hostText:SetText(ColorByClass(self:GetDisplayName(h), h.classFile) .. srcTag .. afkTag .. autoTag)
             if isPortal then
                 row.roleText:SetText("|cffc084fcPortal Seller|r")
             elseif h.role == "ARCANE" then
@@ -883,7 +936,7 @@ function FP:RefreshNetworkRows()
             row.feeText:SetText(self:FormatFeeLabel(h.feeMode, h.feeCopper, h.isAfkFree))
             local rTxt = self:FormatRating(h.starSum, h.starCount)
             row.rateText:SetText(rTxt)
-            if isPortal and row.pinBtn then
+            if isPortal and (h.mapID or 0) > 0 and row.pinBtn then
                 row.pinBtn:Show()
             elseif row.pinBtn then
                 row.pinBtn:Hide()
@@ -902,15 +955,18 @@ function FP:RefreshNetworkRows()
         end
     end
 
+    if f.bridgeNetLine and self.FormatBridgeStatusSummary then
+        f.bridgeNetLine:SetText(self:FormatBridgeStatusSummary())
+    end
+
     if total == 0 then
         local innCnt = (self.Inns and self.Inns.GetStaticCount) and self.Inns:GetStaticCount() or 60
         f.emptyText:SetText(str_format(
             "No matching hosts online right now across %d+ verified WoW: Forever Inns.\n" ..
-            "Listening on hidden channel |cff00aeff%s|r%s.\n" ..
-            "Tip: Step into any official Inn & open |cfff5a623Host & Settings|r to host as Arcane Host or Friend of Mage!",
+            "Active Cross-Addon Bridges: %s\n" ..
+            "Tip: Step into any official Inn & open |cfff5a623Host & Settings|r to host across all enabled networks!",
             innCnt,
-            tostring(self:GetFactionChannelName()),
-            self:GetSettings().libSharedInterop and " + LSSN passive interop" or ""
+            (self.FormatBridgeStatusSummary and self:FormatBridgeStatusSummary()) or tostring(self:GetFactionChannelName())
         ))
         f.emptyText:Show()
     else
@@ -1437,7 +1493,7 @@ function FP:RefreshHostSettingsPanel()
 
     if c.portalToggleBtn then
         if self.portalSellerActive then
-            c.portalToggleBtn:SetText("|cffff6b6bStop Selling Portals|r")
+            c.portalToggleBtn:SetText("|cffff6b6bStop Portal Sales|r")
         else
             c.portalToggleBtn:SetText("|cffc084fcSell City Portals|r")
         end
@@ -1458,7 +1514,13 @@ function FP:RefreshHostSettingsPanel()
     c.cbAutoAccept:SetChecked(s.autoAcceptInInn == true)
     c.cbAutoHost:SetChecked(s.autoHostInInn == true)
     c.cbAllowNew:SetChecked(s.allowNewRiders == true)
-    c.cbLSSN:SetChecked(s.libSharedInterop == true)
+    c.cbLSSN:SetChecked(s.libSharedInterop ~= false)
+    if c.cbExtraBridges then
+        c.cbExtraBridges:SetChecked(s.extraBridgesInterop ~= false)
+    end
+    if c.cbAutoSummon then
+        c.cbAutoSummon:SetChecked(s.autoConfirmScrollSummon ~= false)
+    end
     c.cbAutoThank:SetChecked(s.autoThankLeave == true)
     c.cbLFGTab:SetChecked(s.showGroupFinderTab == true)
     c.cbShowBeacon:SetChecked(s.showHostBeacon ~= false)
@@ -1477,14 +1539,17 @@ function FP:RefreshHostSettingsPanel()
     end
 
     local minStar = tonumber(s.minTravelerRating) or 0
-    c.minStarBtn:SetText(minStar > 0 and str_format("Min Traveler Rating: %.1f+ Stars", minStar) or "Min Traveler Rating: Any")
-    c.themeBtn:SetText(self:GetActiveTheme() == "navy" and "Theme: IllusoryBias Navy & Gold" or "Theme: Standard WoW")
+    c.minStarBtn:SetText(minStar > 0 and str_format("Min Rating: %.1f+ Stars", minStar) or "Min Rating: Any")
+    c.themeBtn:SetText(self:GetActiveTheme() == "navy" and "Theme: IllusoryBias Navy" or "Theme: Standard WoW")
 
     local ignCount = 0
     for _ in pairs(self:GetDB().privateIgnore) do
         ignCount = ignCount + 1
     end
     c.ignoreStatus:SetText(str_format("Local Private Ignore List: |cfff5a623%d|r player(s)  |cff8aa2bc(Strictly local -- NEVER broadcast)|r", ignCount))
+    if c.bridgeStatus and self.FormatBridgeStatusSummary then
+        c.bridgeStatus:SetText("Bridges: " .. self:FormatBridgeStatusSummary())
+    end
 end
 
 local function CreateCheckbox(parent, x, y, label, onClick)
@@ -1506,7 +1571,7 @@ function FP:EnsureMainFrame()
     end
 
     local f = CreateThemedFrame("Frame", "ForeverPortMainFrame", UIParent)
-    f:SetSize(672, 574)
+    f:SetSize(672, 604)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -1551,9 +1616,9 @@ function FP:EnsureMainFrame()
     scrollBadge:SetPoint("TOPRIGHT", -36, -40)
     f.scrollBadge = scrollBadge
 
-    -- Primary Tab Bar (5 crisp non-overlapping tabs across 14..658 = 644px)
+    -- Primary Tab Bar (5 crisp non-overlapping tabs across 14..656 <= 658px, strict button-fit!)
     local tabNet = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabNet:SetSize(134, 24)
+    tabNet:SetSize(128, 24)
     tabNet:SetPoint("TOPLEFT", 14, -60)
     tabNet:SetText("Live Network")
     tabNet:SetScript("OnClick", function()
@@ -1562,7 +1627,7 @@ function FP:EnsureMainFrame()
     end)
 
     local tabOnCall = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabOnCall:SetSize(122, 24)
+    tabOnCall:SetSize(128, 24)
     tabOnCall:SetPoint("LEFT", tabNet, "RIGHT", 6, 0)
     tabOnCall:SetText("|cff4cff88On-Call Runners|r")
     tabOnCall:SetScript("OnClick", function()
@@ -1572,7 +1637,7 @@ function FP:EnsureMainFrame()
     end)
 
     local tabHost = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabHost:SetSize(124, 24)
+    tabHost:SetSize(128, 24)
     tabHost:SetPoint("LEFT", tabOnCall, "RIGHT", 6, 0)
     tabHost:SetText("Host & Settings")
     tabHost:SetScript("OnClick", function()
@@ -1591,8 +1656,8 @@ function FP:EnsureMainFrame()
     end)
 
     local tabGuide = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabGuide:SetSize(104, 24)
-    tabGuide:SetPoint("LEFT", tabStats, "RIGHT", 8, 0)
+    tabGuide:SetSize(100, 24)
+    tabGuide:SetPoint("LEFT", tabStats, "RIGHT", 6, 0)
     tabGuide:SetText("|cfff5a623? Guide|r")
     tabGuide:SetScript("OnClick", function()
         FP:ShowWalkthrough(1, true)
@@ -1636,8 +1701,8 @@ function FP:EnsureMainFrame()
     searchLbl:SetText("Search:")
 
     local searchBox = CreateFrame("EditBox", nil, netPanel, "InputBoxTemplate")
-    searchBox:SetSize(150, 20)
-    searchBox:SetPoint("LEFT", searchLbl, "RIGHT", 8, 0)
+    searchBox:SetSize(136, 20)
+    searchBox:SetPoint("TOPLEFT", 64, -8)
     searchBox:SetAutoFocus(false)
     searchBox:SetScript("OnTextChanged", function(self)
         if not FP.mainFrame or not FP.mainFrame:IsShown() then return end
@@ -1650,14 +1715,14 @@ function FP:EnsureMainFrame()
     searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
     local filters = {
-        { id = "ALL",    label = "All",     w = 34 },
-        { id = "INN",    label = "Inns",    w = 40 },
-        { id = "PORTAL", label = "Portals", w = 54 },
-        { id = "FREE",   label = "Free",    w = 40 },
-        { id = "FRIEND", label = "Friend",  w = 48 },
-        { id = "STAR4",  label = "4+ Stars", w = 54 },
+        { id = "ALL",    label = "All",      w = 40 },
+        { id = "INN",    label = "Inns",     w = 46 },
+        { id = "PORTAL", label = "Portals",  w = 68 },
+        { id = "FREE",   label = "Free",     w = 46 },
+        { id = "FRIEND", label = "Friend",   w = 62 },
+        { id = "STAR4",  label = "4+ Stars", w = 74 },
     }
-    local fx = 220
+    local fx = 212
     for _, flt in ipairs(filters) do
         local b = CreateFrame("Button", nil, netPanel, "UIPanelButtonTemplate")
         b:SetSize(flt.w, 20)
@@ -1668,18 +1733,18 @@ function FP:EnsureMainFrame()
             FP.uiState.scrollOffset = 0
             FP:RefreshNetworkRows()
         end)
-        fx = fx + flt.w + 3
+        fx = fx + flt.w + 4
     end
 
     -- Clickable Sortable Column Headers (ASC <-> DESC with crisp ASCII [^]/[v])
     local hdrY = -32
     f.sortHeaders = {}
     local hdrDefs = {
-        { key = "INN",    x = 10,  w = 170, label = "Destination Inn" },
-        { key = "HOST",   x = 185, w = 126, label = "Host" },
-        { key = "ROLE",   x = 316, w = 94,  label = "Role" },
-        { key = "FEE",    x = 414, w = 78,  label = "Listed Rate" },
-        { key = "RATING", x = 496, w = 74,  label = "Rating" },
+        { key = "INN",    x = 10,  w = 160, label = "Destination Inn" },
+        { key = "HOST",   x = 174, w = 132, label = "Host / Network" },
+        { key = "ROLE",   x = 310, w = 92,  label = "Role" },
+        { key = "FEE",    x = 406, w = 74,  label = "Listed Rate" },
+        { key = "RATING", x = 484, w = 70,  label = "Rating" },
     }
     for _, hd in ipairs(hdrDefs) do
         local hb = CreateFrame("Button", nil, netPanel)
@@ -1698,7 +1763,7 @@ function FP:EnsureMainFrame()
         tbl_insert(f.sortHeaders, { key = hd.key, label = hd.label, btn = hb, fs = fs })
     end
     local actHdr = netPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    actHdr:SetPoint("TOPLEFT", 576, hdrY - 2)
+    actHdr:SetPoint("TOPLEFT", 568, hdrY - 2)
     actHdr:SetText("|cfff5a623Action|r")
 
     -- Pooled 10 Browser Rows (Zero per-refresh allocations!)
@@ -1707,6 +1772,7 @@ function FP:EnsureMainFrame()
         local row = CreateFrame("Frame", nil, netPanel)
         row:SetSize(628, 26)
         row:SetPoint("TOPLEFT", 10, -54 - (i - 1) * 29)
+        row:EnableMouse(true)
 
         local bg = row:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(row)
@@ -1714,36 +1780,41 @@ function FP:EnsureMainFrame()
 
         local innText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         innText:SetPoint("LEFT", 2, 0)
-        innText:SetWidth(170)
+        innText:SetWidth(160)
         innText:SetJustifyH("LEFT")
+        if innText.SetWordWrap then pcall(innText.SetWordWrap, innText, false) end
         row.innText = innText
 
         local hostText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        hostText:SetPoint("LEFT", 175, 0)
-        hostText:SetWidth(128)
+        hostText:SetPoint("LEFT", 164, 0)
+        hostText:SetWidth(132)
         hostText:SetJustifyH("LEFT")
+        if hostText.SetWordWrap then pcall(hostText.SetWordWrap, hostText, false) end
         row.hostText = hostText
 
         local roleText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        roleText:SetPoint("LEFT", 306, 0)
-        roleText:SetWidth(94)
+        roleText:SetPoint("LEFT", 300, 0)
+        roleText:SetWidth(92)
         roleText:SetJustifyH("LEFT")
+        if roleText.SetWordWrap then pcall(roleText.SetWordWrap, roleText, false) end
         row.roleText = roleText
 
         local feeText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        feeText:SetPoint("LEFT", 404, 0)
-        feeText:SetWidth(78)
+        feeText:SetPoint("LEFT", 396, 0)
+        feeText:SetWidth(74)
         feeText:SetJustifyH("LEFT")
+        if feeText.SetWordWrap then pcall(feeText.SetWordWrap, feeText, false) end
         row.feeText = feeText
 
         local rateText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        rateText:SetPoint("LEFT", 486, 0)
-        rateText:SetWidth(76)
+        rateText:SetPoint("LEFT", 474, 0)
+        rateText:SetWidth(70)
         rateText:SetJustifyH("LEFT")
+        if rateText.SetWordWrap then pcall(rateText.SetWordWrap, rateText, false) end
         row.rateText = rateText
 
         local reqBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        reqBtn:SetSize(56, 20)
+        reqBtn:SetSize(68, 20)
         reqBtn:SetPoint("RIGHT", -2, 0)
         reqBtn:SetText("Request")
         reqBtn:SetScript("OnClick", function()
@@ -1758,7 +1829,7 @@ function FP:EnsureMainFrame()
         row.reqBtn = reqBtn
 
         local pinBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        pinBtn:SetSize(36, 20)
+        pinBtn:SetSize(40, 20)
         pinBtn:SetPoint("RIGHT", reqBtn, "LEFT", -3, 0)
         pinBtn:SetText("Pin")
         pinBtn:SetScript("OnClick", function()
@@ -1769,29 +1840,55 @@ function FP:EnsureMainFrame()
         pinBtn:Hide()
         row.pinBtn = pinBtn
 
+        row:SetScript("OnEnter", function(selfRow)
+            if not GameTooltip or not selfRow._host then return end
+            local h = selfRow._host
+            local srcName = (FP.SOURCE_LABELS and FP.SOURCE_LABELS[h.source or "FP"]) or tostring(h.source or "ForeverPort")
+            if h.alsoOnLSSN then
+                srcName = srcName .. " + Shared Scroll Network"
+            end
+            GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(ColorByClass(FP:GetDisplayName(h), h.classFile) .. FP:FormatSourceBadge(h))
+            GameTooltip:AddLine("Destination: |cff00aeff" .. tostring(h.innName or h.innID or "Official Inn") .. "|r", 0.9, 0.95, 1.0)
+            if h.zoneLabel and h.zoneLabel ~= "" then
+                GameTooltip:AddLine("Location: " .. tostring(h.zoneLabel), 0.82, 0.90, 1.0)
+            end
+            GameTooltip:AddLine("Network: |cfff5a623" .. srcName .. "|r", 0.9, 0.95, 1.0)
+            GameTooltip:AddLine("Listed Rate: " .. FP:FormatFeeLabel(h.feeMode, h.feeCopper, h.isAfkFree), 0.9, 0.95, 1.0)
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
         row:Hide()
         f.netRows[i] = row
     end
 
     local emptyText = netPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     emptyText:SetPoint("CENTER", netPanel, "CENTER", 0, -4)
-    emptyText:SetWidth(540)
+    emptyText:SetWidth(560)
     emptyText:SetJustifyH("CENTER")
     f.emptyText = emptyText
 
-    -- Mousewheel + Prev/Next Pager
+    -- Mousewheel + Prev/Next Pager + Live Multi-Network Status Strip
     netPanel:EnableMouseWheel(true)
     netPanel:SetScript("OnMouseWheel", function(_, delta)
         FP.uiState.scrollOffset = FP.uiState.scrollOffset - delta
         FP:RefreshNetworkRows()
     end)
 
+    local bridgeNetLine = netPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    bridgeNetLine:SetPoint("BOTTOMLEFT", 10, 28)
+    bridgeNetLine:SetPoint("BOTTOMRIGHT", -10, 28)
+    bridgeNetLine:SetJustifyH("LEFT")
+    if bridgeNetLine.SetWordWrap then pcall(bridgeNetLine.SetWordWrap, bridgeNetLine, false) end
+    f.bridgeNetLine = bridgeNetLine
+
     local scrollLabel = netPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     scrollLabel:SetPoint("BOTTOMLEFT", 10, 8)
     f.scrollLabel = scrollLabel
 
     local nextBtn = CreateFrame("Button", nil, netPanel, "UIPanelButtonTemplate")
-    nextBtn:SetSize(58, 20)
+    nextBtn:SetSize(62, 20)
     nextBtn:SetPoint("BOTTOMRIGHT", -10, 5)
     nextBtn:SetText("Next >")
     nextBtn:SetScript("OnClick", function()
@@ -1801,7 +1898,7 @@ function FP:EnsureMainFrame()
     f.nextBtn = nextBtn
 
     local prevBtn = CreateFrame("Button", nil, netPanel, "UIPanelButtonTemplate")
-    prevBtn:SetSize(58, 20)
+    prevBtn:SetSize(62, 20)
     prevBtn:SetPoint("RIGHT", nextBtn, "LEFT", -6, 0)
     prevBtn:SetText("< Prev")
     prevBtn:SetScript("OnClick", function()
@@ -1823,8 +1920,8 @@ function FP:EnsureMainFrame()
     f.hostControls = c
 
     local hostToggleBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    hostToggleBtn:SetSize(156, 26)
-    hostToggleBtn:SetPoint("TOPLEFT", 12, -12)
+    hostToggleBtn:SetSize(152, 26)
+    hostToggleBtn:SetPoint("TOPLEFT", 10, -12)
     hostToggleBtn:SetScript("OnClick", function()
         FP:ToggleHosting()
         FP:RefreshMainUI()
@@ -1832,8 +1929,8 @@ function FP:EnsureMainFrame()
     c.hostToggleBtn = hostToggleBtn
 
     local portalToggleBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    portalToggleBtn:SetSize(150, 26)
-    portalToggleBtn:SetPoint("LEFT", hostToggleBtn, "RIGHT", 10, 0)
+    portalToggleBtn:SetSize(148, 26)
+    portalToggleBtn:SetPoint("LEFT", hostToggleBtn, "RIGHT", 8, 0)
     portalToggleBtn:SetText("|cffc084fcSell City Portals|r")
     portalToggleBtn:SetScript("OnClick", function()
         FP:TogglePortalSelling()
@@ -1842,8 +1939,8 @@ function FP:EnsureMainFrame()
     c.portalToggleBtn = portalToggleBtn
 
     local roleArcane = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    roleArcane:SetSize(132, 24)
-    roleArcane:SetPoint("LEFT", portalToggleBtn, "RIGHT", 10, 0)
+    roleArcane:SetSize(148, 24)
+    roleArcane:SetPoint("LEFT", portalToggleBtn, "RIGHT", 8, 0)
     roleArcane:SetText("Arcane Host (Mage)")
     roleArcane:SetScript("OnClick", function()
         FP:GetSettings().role = "ARCANE"
@@ -1852,9 +1949,9 @@ function FP:EnsureMainFrame()
     end)
 
     local roleFriend = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    roleFriend:SetSize(146, 24)
-    roleFriend:SetPoint("LEFT", roleArcane, "RIGHT", 10, 0)
-    roleFriend:SetText("Friend of Mage (Any)")
+    roleFriend:SetSize(158, 24)
+    roleFriend:SetPoint("LEFT", roleArcane, "RIGHT", 8, 0)
+    roleFriend:SetText("Friend (Any Class)")
     roleFriend:SetScript("OnClick", function()
         FP:GetSettings().role = "FRIEND"
         if FP.hostingActive then FP:SendHostBeacon() end
@@ -1879,8 +1976,8 @@ function FP:EnsureMainFrame()
     end)
 
     local rateTip = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    rateTip:SetSize(102, 22)
-    rateTip:SetPoint("LEFT", rateFree, "RIGHT", 10, 0)
+    rateTip:SetSize(112, 22)
+    rateTip:SetPoint("LEFT", rateFree, "RIGHT", 8, 0)
     rateTip:SetText("Suggested Tip")
     rateTip:SetScript("OnClick", function()
         local s = FP:GetSettings()
@@ -1891,8 +1988,8 @@ function FP:EnsureMainFrame()
     end)
 
     local rateFixed = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    rateFixed:SetSize(84, 22)
-    rateFixed:SetPoint("LEFT", rateTip, "RIGHT", 10, 0)
+    rateFixed:SetSize(92, 22)
+    rateFixed:SetPoint("LEFT", rateTip, "RIGHT", 8, 0)
     rateFixed:SetText("Listed Fee")
     rateFixed:SetScript("OnClick", function()
         local s = FP:GetSettings()
@@ -1904,7 +2001,7 @@ function FP:EnsureMainFrame()
 
     local goldEdit = CreateFrame("EditBox", nil, hostPanel, "InputBoxTemplate")
     goldEdit:SetSize(42, 20)
-    goldEdit:SetPoint("LEFT", rateFixed, "RIGHT", 16, 0)
+    goldEdit:SetPoint("LEFT", rateFixed, "RIGHT", 14, 0)
     goldEdit:SetNumeric(true)
     goldEdit:SetMaxLetters(4)
     goldEdit:SetAutoFocus(false)
@@ -1916,7 +2013,7 @@ function FP:EnsureMainFrame()
 
     local silverEdit = CreateFrame("EditBox", nil, hostPanel, "InputBoxTemplate")
     silverEdit:SetSize(34, 20)
-    silverEdit:SetPoint("LEFT", gLbl, "RIGHT", 12, 0)
+    silverEdit:SetPoint("LEFT", gLbl, "RIGHT", 10, 0)
     silverEdit:SetNumeric(true)
     silverEdit:SetMaxLetters(2)
     silverEdit:SetAutoFocus(false)
@@ -1927,8 +2024,8 @@ function FP:EnsureMainFrame()
     sLbl:SetText("|cffc7c7cfs|r")
 
     local applyRateBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    applyRateBtn:SetSize(82, 22)
-    applyRateBtn:SetPoint("LEFT", sLbl, "RIGHT", 12, 0)
+    applyRateBtn:SetSize(92, 22)
+    applyRateBtn:SetPoint("LEFT", sLbl, "RIGHT", 10, 0)
     applyRateBtn:SetText("Apply Rate")
     applyRateBtn:SetScript("OnClick", function()
         local s = FP:GetSettings()
@@ -1956,44 +2053,73 @@ function FP:EnsureMainFrame()
     c.rateStatus = rateStatus
 
     -- Checkboxes (2 clean non-overlapping columns, >= 60px clearance, strict 26px pitch!)
-    c.cbAutoAccept = CreateCheckbox(hostPanel, 10, -120, "Auto-Accept Verified Inn Requests (Official Inn ONLY, 15s nonce)", function(v)
+    c.cbAutoAccept = CreateCheckbox(hostPanel, 10, -118, "Auto-Accept Verified Inn Requests (Official Inn)", function(v)
         FP:GetSettings().autoAcceptInInn = v
-        if FP.hostingActive then FP:SendHostBeacon() end
+        if FP.hostingActive then
+            FP:SendHostBeacon()
+            FP:SyncOutboundBridgeHosting(false)
+        end
     end)
-    c.cbAutoHost = CreateCheckbox(hostPanel, 10, -146, "Auto-Enable Hosting When Entering an Official Inn", function(v)
+    c.cbExtraBridges = CreateCheckbox(hostPanel, 356, -118, "Extra Bridges (MageLink / Portaxi / Taxi)", function(v)
+        FP:GetSettings().extraBridgesInterop = v
+        FP:SyncNetworkBridges(true)
+        FP:RefreshMainUI()
+    end)
+    c.cbExtraBridges:SetScript("OnEnter", function(selfCb)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Cross-Addon Extra Bridges (Default ON)")
+        GameTooltip:AddLine("Connects MageLink (0 slots), Portaxi (PortaxiNet), PortalTaxi & Liminal Passage automatically whenever >= 2 free chat slots remain.", 0.85, 0.92, 1.0, true)
+        GameTooltip:Show()
+    end)
+    c.cbExtraBridges:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    c.cbAutoHost = CreateCheckbox(hostPanel, 10, -144, "Auto-Enable Hosting on Official Inn Entry", function(v)
         FP:GetSettings().autoHostInInn = v
         if v then FP:UpdateCurrentInn(false) end
     end)
-    c.cbAllowNew = CreateCheckbox(hostPanel, 10, -172, "Allow New Riders (0 Stars) When Min-Star Filter Is Active", function(v)
+    c.cbPortalAutoAccept = CreateCheckbox(hostPanel, 356, -144, "Auto-Accept Portal Buyer Invites", function(v)
+        FP:GetSettings().portalAutoAccept = v
+        if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
+    end)
+
+    c.cbAllowNew = CreateCheckbox(hostPanel, 10, -170, "Allow New Riders (0 Stars) With Min-Star Filter", function(v)
         FP:GetSettings().allowNewRiders = v
     end)
-    c.cbLSSN = CreateCheckbox(hostPanel, 10, -198, "LibSharedScrollsNetwork-3.0 Interop", function(v)
+    c.cbAutoSummon = CreateCheckbox(hostPanel, 356, -170, "Auto-Confirm Own Scroll Summon", function(v)
+        FP:GetSettings().autoConfirmScrollSummon = v
+    end)
+    c.cbAutoSummon:SetScript("OnEnter", function(selfCb)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Auto-Confirm Verified Scroll of Liminal Passage Summon")
+        GameTooltip:AddLine("Automatically accepts CONFIRM_SUMMON from your active ForeverPort host and hides Blizzard's blank leftover ghost dialog on arrival.", 0.85, 0.92, 1.0, true)
+        GameTooltip:Show()
+    end)
+    c.cbAutoSummon:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    c.cbLSSN = CreateCheckbox(hostPanel, 10, -196, "Shared Scroll Network (LSSN / Innlight / Magetunnel)", function(v)
         FP:GetSettings().libSharedInterop = v
+        FP:SyncNetworkBridges(true)
+        FP:RefreshMainUI()
     end)
     c.cbLSSN:SetScript("OnEnter", function(selfCb)
         if not GameTooltip then return end
         GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Read-Only LibSharedScrollsNetwork-3.0 Passive Interop")
-        GameTooltip:AddLine("Passively displays existing Day-1 server hosts without transmitting on external prefixes.", 0.85, 0.92, 1.0, true)
+        GameTooltip:AddLine("Two-Way Shared Scroll Network (LibSharedScrollsNetwork-3.0)")
+        GameTooltip:AddLine("Shares resting hosts & passage requests two-way across ForeverPort, LiminalNetwork, Magetunnel UI, Innlight, Liminal Link & PortalRoulette in 1 shared slot.", 0.85, 0.92, 1.0, true)
         GameTooltip:Show()
     end)
     c.cbLSSN:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    c.cbPortalAutoAccept = CreateCheckbox(hostPanel, 360, -198, "Auto-Accept Portal Buyer Invites", function(v)
-        FP:GetSettings().portalAutoAccept = v
-        if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
-    end)
-    c.cbAutoThank = CreateCheckbox(hostPanel, 10, -224, "Auto-Thank & Leave on Free Rides", function(v)
-        FP:GetSettings().autoThankLeave = v
-    end)
-    c.cbShowBeacon = CreateCheckbox(hostPanel, 360, -224, "Show On-Screen Host Beacon Pill", function(v)
+
+    c.cbShowBeacon = CreateCheckbox(hostPanel, 356, -196, "Show On-Screen Host Beacon Pill", function(v)
         FP:GetSettings().showHostBeacon = v
         FP:RefreshHostBeaconPill()
     end)
-    c.cbLFGTab = CreateCheckbox(hostPanel, 10, -250, "Group Finder Side Tab & Embed", function(v)
-        FP:GetSettings().showGroupFinderTab = v
-        FP:RefreshGroupFinderTab()
+    c.cbAutoThank = CreateCheckbox(hostPanel, 10, -222, "Auto-Thank & Leave on Free Rides", function(v)
+        FP:GetSettings().autoThankLeave = v
     end)
-    c.cbSeparateIcon = CreateCheckbox(hostPanel, 360, -250, "Keep Separate Minimap Icon", function(v)
+    c.cbSeparateIcon = CreateCheckbox(hostPanel, 356, -222, "Keep Separate Minimap Icon", function(v)
         local db = FP:GetDB()
         db.settings.separateMinimapIcon = v
         db.separateMinimapIcon = v
@@ -2001,22 +2127,11 @@ function FP:EnsureMainFrame()
             _G.IllusoryBiasHub:RefreshMinimapButtons()
         end
     end)
-    c.cbShowSecondName = CreateCheckbox(hostPanel, 10, -276, "Show Full / 2nd Name (when allowed)", function(v)
-        FP:GetSettings().showSecondName = v
-        if FP.hostingActive then FP:SendHostBeacon() end
-        if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
-        FP:RefreshMainUI()
-        FP:RefreshLFGEmbedPanel()
+    c.cbLFGTab = CreateCheckbox(hostPanel, 10, -248, "Group Finder Side Tab & Embed", function(v)
+        FP:GetSettings().showGroupFinderTab = v
+        FP:RefreshGroupFinderTab()
     end)
-    c.cbShowSecondName:SetScript("OnEnter", function(selfCb)
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Show Full / 2nd Name Preference")
-        GameTooltip:AddLine("Default OFF: displays single character names only. When ON, shows full/second names for yourself and hosts who opt in.", 0.85, 0.92, 1.0, true)
-        GameTooltip:Show()
-    end)
-    c.cbShowSecondName:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    c.cbAfkFreePorts = CreateCheckbox(hostPanel, 360, -276, "AFK While Hosting = Free Ports", function(v)
+    c.cbAfkFreePorts = CreateCheckbox(hostPanel, 356, -248, "AFK While Hosting = Free Ports", function(v)
         FP:GetSettings().afkFreePorts = v
         FP:SyncAfkHostingState(false)
         if FP.hostingActive then FP:SendHostBeacon() end
@@ -2032,7 +2147,37 @@ function FP:EnsureMainFrame()
         GameTooltip:Show()
     end)
     c.cbAfkFreePorts:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    c.cbPromptOnInn = CreateCheckbox(hostPanel, 10, -302, "Prompt to Host on Inn / Capital Entry", function(v)
+
+    c.cbShowSecondName = CreateCheckbox(hostPanel, 10, -274, "Show Full / 2nd Name (when allowed)", function(v)
+        FP:GetSettings().showSecondName = v
+        if FP.hostingActive then FP:SendHostBeacon() end
+        if FP.portalSellerActive then FP:SendPortalSellerBeacon() end
+        FP:RefreshMainUI()
+        FP:RefreshLFGEmbedPanel()
+    end)
+    c.cbShowSecondName:SetScript("OnEnter", function(selfCb)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Show Full / 2nd Name Preference")
+        GameTooltip:AddLine("Default OFF: displays single character names only. When ON, shows full/second names for yourself and hosts who opt in.", 0.85, 0.92, 1.0, true)
+        GameTooltip:Show()
+    end)
+    c.cbShowSecondName:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    c.cbOnCallOptIn = CreateCheckbox(hostPanel, 356, -274, "Opt-In: On-Call Inn Runner", function(v)
+        FP:SetOnCallOptIn(v, false)
+        FP:RefreshMainUI()
+    end)
+    c.cbOnCallOptIn:SetScript("OnEnter", function(selfCb)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Opt-In: On-Call Inn Runner (Default OFF)")
+        GameTooltip:AddLine("List yourself in ForeverPort's searchable On-Call Runners tab so travelers can politely whisper you to travel to an Inn for a Scroll of Liminal Passage port.", 0.85, 0.92, 1.0, true)
+        GameTooltip:Show()
+    end)
+    c.cbOnCallOptIn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    c.cbPromptOnInn = CreateCheckbox(hostPanel, 10, -300, "Prompt to Host on Inn / Capital Entry", function(v)
         FP:GetSettings().promptHostOnInnEnter = v
         if not v then
             FP:HideHostPromptToast()
@@ -2046,19 +2191,6 @@ function FP:EnsureMainFrame()
         GameTooltip:Show()
     end)
     c.cbPromptOnInn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-
-    c.cbOnCallOptIn = CreateCheckbox(hostPanel, 360, -302, "Opt-In: On-Call Inn Runner", function(v)
-        FP:SetOnCallOptIn(v, false)
-        FP:RefreshMainUI()
-    end)
-    c.cbOnCallOptIn:SetScript("OnEnter", function(selfCb)
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(selfCb, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Opt-In: On-Call Inn Runner (Default OFF)")
-        GameTooltip:AddLine("List yourself in ForeverPort's searchable On-Call Runners tab so travelers can politely whisper you to travel to an Inn for a Conscription Scroll port.", 0.85, 0.92, 1.0, true)
-        GameTooltip:Show()
-    end)
-    c.cbOnCallOptIn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
     -- ========================================================================
     -- PANEL 3: FU-106 Searchable Opt-In "On-Call Inn Runners" Database
@@ -2396,10 +2528,10 @@ function FP:EnsureMainFrame()
         FP:RefreshOnCallPanel()
     end)
 
-    -- Min-Star Cycler & Dual Theme Toggle (strict >= 8px gap below checkboxes)
+    -- Min-Star Cycler, Dual Theme Toggle & Bridge Sync (strict >= 8px gap below checkboxes)
     local minStarBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    minStarBtn:SetSize(210, 24)
-    minStarBtn:SetPoint("TOPLEFT", 12, -334)
+    minStarBtn:SetSize(200, 24)
+    minStarBtn:SetPoint("TOPLEFT", 12, -332)
     minStarBtn:SetScript("OnClick", function()
         local s = FP:GetSettings()
         local cur = tonumber(s.minTravelerRating) or 0
@@ -2417,8 +2549,8 @@ function FP:EnsureMainFrame()
     c.minStarBtn = minStarBtn
 
     local themeBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    themeBtn:SetSize(230, 24)
-    themeBtn:SetPoint("LEFT", minStarBtn, "RIGHT", 12, 0)
+    themeBtn:SetSize(244, 24)
+    themeBtn:SetPoint("LEFT", minStarBtn, "RIGHT", 10, 0)
     themeBtn:SetScript("OnClick", function()
         local s = FP:GetSettings()
         s.theme = (s.theme == "wow") and "navy" or "wow"
@@ -2430,15 +2562,26 @@ function FP:EnsureMainFrame()
     end)
     c.themeBtn = themeBtn
 
+    local syncBridgesBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
+    syncBridgesBtn:SetSize(160, 24)
+    syncBridgesBtn:SetPoint("LEFT", themeBtn, "RIGHT", 10, 0)
+    syncBridgesBtn:SetText("Sync All Bridges")
+    syncBridgesBtn:SetScript("OnClick", function()
+        FP:SyncNetworkBridges(true)
+        FP:RefreshMainUI()
+        FP:Print("Synced cross-addon bridges: " .. FP:FormatBridgeStatusSummary())
+    end)
+    c.syncBridgesBtn = syncBridgesBtn
+
     -- Local Private Ignore Manager (strict TOPLEFT anchoring >= 10px below Min-Star/Theme!)
     local ignBox = CreateFrame("EditBox", nil, hostPanel, "InputBoxTemplate")
     ignBox:SetSize(160, 20)
-    ignBox:SetPoint("TOPLEFT", 16, -368)
+    ignBox:SetPoint("TOPLEFT", 16, -366)
     ignBox:SetAutoFocus(false)
     ignBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
     local addIgnBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    addIgnBtn:SetSize(92, 22)
+    addIgnBtn:SetSize(96, 22)
     addIgnBtn:SetPoint("LEFT", ignBox, "RIGHT", 10, 0)
     addIgnBtn:SetText("Add Ignore")
     addIgnBtn:SetScript("OnClick", function()
@@ -2460,22 +2603,29 @@ function FP:EnsureMainFrame()
     end)
 
     local guideBtn = CreateFrame("Button", nil, hostPanel, "UIPanelButtonTemplate")
-    guideBtn:SetSize(194, 22)
-    guideBtn:SetPoint("TOPLEFT", 442, -368)
+    guideBtn:SetSize(200, 22)
+    guideBtn:SetPoint("TOPLEFT", 436, -366)
     guideBtn:SetText("|cfff5a623How to Host / Sell Guide|r")
     guideBtn:SetScript("OnClick", function()
         FP:ShowWalkthrough(1, true)
     end)
 
     local ignoreStatus = hostPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    ignoreStatus:SetPoint("TOPLEFT", 14, -398)
+    ignoreStatus:SetPoint("TOPLEFT", 14, -396)
     c.ignoreStatus = ignoreStatus
+
+    local bridgeStatus = hostPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    bridgeStatus:SetPoint("TOPLEFT", 14, -418)
+    bridgeStatus:SetPoint("RIGHT", -14, 0)
+    bridgeStatus:SetJustifyH("LEFT")
+    if bridgeStatus.SetWordWrap then pcall(bridgeStatus.SetWordWrap, bridgeStatus, false) end
+    c.bridgeStatus = bridgeStatus
 
     -- ========================================================================
     -- Footer Action Bar (ERR-100: Plain Slot Button; Secure Overlay on UIParent!)
     -- ========================================================================
     local castScrollSlotBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    castScrollSlotBtn:SetSize(140, 26)
+    castScrollSlotBtn:SetSize(168, 26)
     castScrollSlotBtn:SetPoint("BOTTOMLEFT", 14, 12)
     castScrollSlotBtn:SetText("Cast Scroll (0)")
     f.castScrollSlotBtn = castScrollSlotBtn
@@ -3448,7 +3598,7 @@ function FP:EnsureLFGEmbedPanel()
 
     -- Compact Search + Filter Row
     local sBox = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
-    sBox:SetSize(118, 18)
+    sBox:SetSize(96, 18)
     sBox:SetPoint("TOPLEFT", 12, -72)
     sBox:SetAutoFocus(false)
     sBox:SetScript("OnTextChanged", function(selfBox)
@@ -3463,17 +3613,19 @@ function FP:EnsureLFGEmbedPanel()
     p.searchBox = sBox
 
     local quickFilters = {
-        { id = "ALL",    lbl = "All",     w = 28 },
-        { id = "INN",    lbl = "Inn",     w = 30 },
-        { id = "PORTAL", lbl = "Portals", w = 48 },
-        { id = "FREE",   lbl = "Free",    w = 34 },
-        { id = "FRIEND", lbl = "Frnd",    w = 36 },
+        { id = "ALL",    lbl = "All",     w = 34 },
+        { id = "INN",    lbl = "Inn",     w = 36 },
+        { id = "PORTAL", lbl = "Portals", w = 60 },
+        { id = "FREE",   lbl = "Free",    w = 40 },
+        { id = "FRIEND", lbl = "Frnd",    w = 42 },
     }
-    local qx = 132
+    local qx = 110
     for _, qf in ipairs(quickFilters) do
         local qb = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
         qb:SetSize(qf.w, 18)
         qb:SetPoint("TOPLEFT", qx, -71)
+        if qb.SetNormalFontObject then pcall(qb.SetNormalFontObject, qb, "GameFontNormalSmall") end
+        if qb.SetHighlightFontObject then pcall(qb.SetHighlightFontObject, qb, "GameFontHighlightSmall") end
         qb:SetText(qf.lbl)
         qb:SetScript("OnClick", function()
             FP.uiState.filterMode = qf.id
@@ -3662,9 +3814,10 @@ function FP:RefreshLFGEmbedPanel()
             local destClr = isPortal and "|cffc084fc" or "|cff00aeff"
             row.line1:SetText(str_format("%s%s|r | %s | %s", destClr, tostring(h.innName or h.innID or "Inn"), self:FormatFeeLabel(h.feeMode, h.feeCopper, h.isAfkFree), rTxt))
             local roleTag = isPortal and "|cffc084fc[Portal]|r" or ((h.role == "ARCANE") and "|cff3fc7eb[Arcane]|r" or "|cfff5a623[Friend]|r")
+            local srcTag = self:FormatSourceBadge(h)
             local afkTag = h.isAfkFree and " |cff4cff88[AFK-FREE]|r" or ""
             local autoTag = h.autoAccept and " |cff4cff88[Auto]|r" or ""
-            row.line2:SetText(ColorByClass(self:GetDisplayName(h), h.classFile) .. " " .. roleTag .. afkTag .. autoTag)
+            row.line2:SetText(ColorByClass(self:GetDisplayName(h), h.classFile) .. " " .. roleTag .. srcTag .. afkTag .. autoTag)
             if h.isSelf then
                 row.reqBtn:SetText("You")
                 row.reqBtn:Disable()
@@ -4067,6 +4220,36 @@ SlashCmdList["FOREVERPORT"] = function(msg)
         FP:RefreshMainUI()
         FP:RefreshLFGEmbedPanel()
         FP:Print("Show Full / 2nd Name: " .. (s.showSecondName and "|cff4cff88ON|r" or "|cff9bb3ccOFF (Single Name Only)|r"))
+    elseif cmd == "status" or str_sub(cmd, 1, 7) == "bridges" or str_sub(cmd, 1, 6) == "bridge" then
+        local s = FP:GetSettings()
+        local sub = str_gsub(cmd, "^bridges?%s*", "")
+        if sub == "sync" or sub == "refresh" then
+            FP:SyncNetworkBridges(true)
+        elseif sub == "lssn" or sub == "shared" then
+            s.libSharedInterop = not (s.libSharedInterop ~= false)
+            FP:SyncNetworkBridges(true)
+        elseif sub == "magelink" then
+            s.mageLinkInterop = not (s.mageLinkInterop ~= false)
+            FP:SyncNetworkBridges(false)
+        elseif sub == "portaxi" or sub == "ptx" then
+            s.portaxiInterop = not (s.portaxiInterop ~= false)
+            FP:SyncNetworkBridges(true)
+        elseif sub == "portaltaxi" or sub == "ptaxi" then
+            s.portalTaxiInterop = not (s.portalTaxiInterop ~= false)
+            FP:SyncNetworkBridges(false)
+        elseif sub == "liminal" or sub == "limpass" then
+            s.limpassInterop = not (s.limpassInterop ~= false)
+            FP:SyncNetworkBridges(true)
+        elseif sub == "extra" then
+            s.extraBridgesInterop = not (s.extraBridgesInterop ~= false)
+            FP:SyncNetworkBridges(true)
+        end
+        local hostList = FP:GetLiveHostsSnapshot({})
+        local innTxt = FP.currentInn and ((FP.Inns and FP.Inns:FormatInnLabel(FP.currentInn)) or FP.currentInn.name) or "None (Outside Official Inn)"
+        FP:Print(str_format("v%s | Official Inn: |cff00aeff%s|r | Hosting: %s | Live Listings: |cfff5a623%d|r",
+            tostring(FP.VERSION), tostring(innTxt), FP.hostingActive and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r", #hostList))
+        FP:Print("Bridges: " .. FP:FormatBridgeStatusSummary())
+        FP:RefreshMainUI()
     elseif cmd == "theme" then
         local s = FP:GetSettings()
         s.theme = (s.theme == "wow") and "navy" or "wow"
@@ -4079,7 +4262,7 @@ SlashCmdList["FOREVERPORT"] = function(msg)
             FP:RefreshWalkthroughStep()
         end
     else
-        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp oncall|r (On-Call Runners), |cfff5a623/fp guide|r (5-Step Walkthrough), |cfff5a623/fp stats|r, |cfff5a623/fp afkstats|r, |cfff5a623/fp host|r, |cfff5a623/fp prompt|r, |cfff5a623/fp afkfree|r, |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp fullname|r, |cfff5a623/fp theme|r.")
+        FP:Print("Commands: |cfff5a623/fp|r (Network), |cfff5a623/fp status|r, |cfff5a623/fp bridges [sync|lssn|magelink|portaxi|portaltaxi|limpass]|r, |cfff5a623/fp oncall|r, |cfff5a623/fp guide|r, |cfff5a623/fp stats|r, |cfff5a623/fp afkstats|r, |cfff5a623/fp host|r, |cfff5a623/fp prompt|r, |cfff5a623/fp afkfree|r, |cfff5a623/fp free|r, |cfff5a623/fp beacon|r, |cfff5a623/fp fullname|r, |cfff5a623/fp theme|r.")
     end
 end
 

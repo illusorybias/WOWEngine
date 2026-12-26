@@ -35,12 +35,25 @@ then
 end
 
 local FP = {}
-FP.VERSION = "1.1.0.01"
+FP.VERSION = "1.2.0"
 FP.ADDON_NAME = addonName or "ForeverPort"
 FP.IS_WOWENGINE_HOST = isWOWEngineHost
 FP.PREFIX = "FPORT1"
 FP.SCROLL_ITEM_ID = 213548 -- Verified WoW: Forever 1.60.1 Scroll of Liminal Passage
+FP.SCROLL_SPELL_ID = 434752 -- Verified WoW: Forever 1.60.1 Liminal Passage cast spell
 FP.RUNE_OF_PORTALS_ID = 17032 -- Verified WoW: Forever 1.60.1 Rune of Portals
+FP.MIN_SPARE_CHANNEL_SLOTS = 2 -- Always preserve >= 2 free chat channel slots out of MAX_WOW_CHAT_CHANNELS (10)
+FP.STANDARD_CHANNEL_FALLBACK_SECS = 8.0 -- Wait for /1 General, bounded 8.0s fallback for cityless/instance login
+FP.MAGELINK_PREFIX = "MageLink" -- MIT 1nd1v1d/WOW4E_MageLink (0 channel slots, WHISPER only)
+FP.PTX_CHANNEL = "PortaxiNet"   -- MIT wejrcze/Portaxi Inn-Hop & City Taxi channel
+FP.PTX_PREFIX = "PTX"
+FP.PTX_TTL = 150
+FP.PTAXI_CHANNEL = "PortalTaxi" -- MIT Xorpio89/PortalTaxi Mage Duty channel (+ GUILD)
+FP.PTAXI_PREFIX = "PTAXI"
+FP.PTAXI_TTL = 180
+FP.LIMPASS_CHANNEL = "LiminalPassage" -- Public cptn-cosmo/liminal-passage Query/Whisper channel
+FP.LIMPASS_PREFIX = "LIMPASS"
+FP.LIMPASS_TTL = 180
 FP.MAX_LEADERBOARD = 100
 FP.MAX_AFK_RECENT = 25
 FP.MAX_ONCALL_DB = 250 -- Bounded opt-in On-Call Inn Runners cap (LRU + 7-day pruning)
@@ -81,12 +94,38 @@ FP.MAGE_PORTALS = {
     { bit = 32, spellID = 11420, city = "Thunder Bluff", faction = "H", level = 50 },
 }
 
--- Optional read-only passive listener prefixes for LibSharedScrollsNetwork-3.0 interop
-local LSSN_PREFIXES = {
-    "LSSN3",
-    "LibSharedScrolls",
-    "SharedScrolls",
-    "LSSN",
+-- Verified external source display metadata (zero dead guessed LSSN3/LSSN/SharedScrolls prefixes!)
+FP.SOURCE_LABELS = {
+    FP      = "ForeverPort Native",
+    LSSN    = "Shared Scroll Network (LSSN-3.0)",
+    PTX     = "Portaxi (PortaxiNet)",
+    PTAXI   = "PortalTaxi",
+    LIMPASS = "Liminal Passage",
+}
+
+local PTX_CITY_TO_INN = {
+    SW = "sw_city",
+    IF = "if_city",
+    DN = "darn_city",
+    OG = "org_city",
+    UC = "uc_city",
+    TB = "tb_city",
+}
+local PTX_INN_TO_CITY = {
+    sw_city   = "SW",
+    if_city   = "IF",
+    darn_city = "DN",
+    org_city  = "OG",
+    uc_city   = "UC",
+    tb_city   = "TB",
+}
+local PTX_CITY_TO_BIT = {
+    SW = 1,
+    IF = 2,
+    DN = 4,
+    OG = 8,
+    UC = 16,
+    TB = 32,
 }
 
 local Inns = (type(NS) == "table" and NS.ForeverPortInns) or _G.ForeverPortInns
@@ -105,6 +144,26 @@ FP.lastPromptedInnID = nil
 FP.lastPromptedAt = 0
 FP.channelName = nil
 FP.channelID = 0
+FP.ptxChannelID = 0
+FP.ptaxiChannelID = 0
+FP.limpassChannelID = 0
+FP._loginAt = 0
+FP._chatFiltersInstalled = false
+FP._lssnLib = nil
+FP._lssnHooked = false
+FP._lssnOwner = {}
+FP._lastLimpassQueryAt = 0
+FP._limpassQueryID = nil
+FP._pendingScrollMacroSync = false
+FP.passwordLockedChannels = {}
+FP.bridgeStates = {
+    FP       = "INIT",
+    LSSN     = "INIT",
+    MAGELINK = "READY",
+    PTX      = "INIT",
+    PTAXI    = "INIT",
+    LIMPASS  = "INIT",
+}
 FP.heartbeatTicker = nil
 FP.portalTicker = nil
 FP.onCallTicker = nil
@@ -479,6 +538,12 @@ function FP:GetDB()
     if type(settings.minTravelerRating) ~= "number" then settings.minTravelerRating = 0 end
     if settings.allowNewRiders == nil then settings.allowNewRiders = true end
     if settings.libSharedInterop == nil then settings.libSharedInterop = true end
+    if settings.extraBridgesInterop == nil then settings.extraBridgesInterop = true end
+    if settings.mageLinkInterop == nil then settings.mageLinkInterop = true end
+    if settings.portaxiInterop == nil then settings.portaxiInterop = true end
+    if settings.portalTaxiInterop == nil then settings.portalTaxiInterop = true end
+    if settings.limpassInterop == nil then settings.limpassInterop = true end
+    if settings.autoConfirmScrollSummon == nil then settings.autoConfirmScrollSummon = true end
     if settings.autoThankLeave == nil then settings.autoThankLeave = true end
     if settings.showGroupFinderTab == nil then settings.showGroupFinderTab = true end
     if settings.showHostBeacon == nil then settings.showHostBeacon = true end
@@ -850,21 +915,35 @@ end
 
 -- Auto-detect known WoW: Forever (1.60.1) Mage Portals via IsSpellKnown
 function FP:GetKnownPortalsMask()
-    if not self:IsPlayerMage() then return 0, 0 end
+    if not self:IsPlayerMage() then return 0, 0, {} end
     local mask = 0
     local count = 0
+    local cities = {}
     local fCode = self:GetPlayerFactionCode()
     for i = 1, #self.MAGE_PORTALS do
         local p = self.MAGE_PORTALS[i]
-        if p.faction == fCode and IsSpellKnown then
-            local ok, known = pcall(IsSpellKnown, p.spellID)
-            if ok and known then
+        if p.faction == fCode then
+            local known = false
+            if C_SpellBook and type(C_SpellBook.IsSpellKnown) == "function" then
+                local ok, res = pcall(C_SpellBook.IsSpellKnown, p.spellID)
+                if ok and res == true then known = true end
+            elseif IsSpellKnown then
+                local ok, res = pcall(IsSpellKnown, p.spellID)
+                if ok and res == true then known = true end
+            end
+            if known then
                 mask = mask + p.bit
                 count = count + 1
+                tbl_insert(cities, p.city)
             end
         end
     end
-    return mask, count
+    return mask, count, cities
+end
+
+function FP:GetKnownPortalMask()
+    local mask, _, cities = self:GetKnownPortalsMask()
+    return mask, cities
 end
 
 function FP:FormatPortalMask(mask)
@@ -917,9 +996,43 @@ function FP:GetPlayerMapPosition()
     return mapID, x100, y100, label, zone
 end
 
--- Native WoW User Waypoint + TomTom /way pin helper (100% Blizzard TOS-Safe)
-function FP:PinLocation(mapID, x100, y100, title)
-    local mID = tonumber(mapID) or 0
+-- Unified Native WoW User Waypoint + TomTom /way pin helper (100% Blizzard TOS-Safe)
+-- Supports BOTH (mapID, x100, y100, title) AND (innTableOrSearchText)!
+function FP:PinLocation(arg1, x100, y100, title)
+    if type(arg1) == "table" or (type(arg1) == "string" and x100 == nil) then
+        local inn = (type(arg1) == "table") and arg1 or self:ResolveInnFromText(tostring(arg1 or ""))
+        if not inn then
+            self:Print("Location note: head to |cff00aeff" .. tostring(arg1 or "requested Inn") .. "|r to host your Scroll of Liminal Passage port.")
+            return false
+        end
+        local label = Inns and Inns:FormatInnLabel(inn) or (inn.name or "Inn")
+        local mapID = tonumber(inn.mapID) or 0
+        local pinned = false
+        if mapID > 0 and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+            local ok, pt = pcall(UiMapPoint.CreateFromCoordinates, mapID, 0.50, 0.50)
+            if ok and pt then
+                local okSet = pcall(C_Map.SetUserWaypoint, pt)
+                if okSet then
+                    pinned = true
+                    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                        pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+                    end
+                end
+            end
+        end
+        if (not pinned) and type(_G.TomTom) == "table" and type(_G.TomTom.AddWaypoint) == "function" and mapID > 0 then
+            local okT = pcall(_G.TomTom.AddWaypoint, _G.TomTom, mapID, 0.50, 0.50, { title = "ForeverPort: " .. label })
+            if okT then pinned = true end
+        end
+        if pinned then
+            self:Print("Pinned |cff00aeff" .. label .. "|r (" .. tostring(inn.continent or "Azeroth") .. ") on your world map!")
+        else
+            self:Print("Destination: |cff00aeff" .. label .. "|r -- |cfff5a623" .. tostring(inn.continent or "Azeroth") .. "|r (Open your map to route there).")
+        end
+        return true
+    end
+
+    local mID = tonumber(arg1) or 0
     local x = (tonumber(x100) or 0) / 1000
     local y = (tonumber(y100) or 0) / 1000
     if mID <= 0 or (x <= 0 and y <= 0) then
@@ -955,7 +1068,7 @@ function FP:PinLocation(mapID, x100, y100, title)
 end
 
 -- ============================================================================
--- Hidden Faction-Scoped P2P Channel (ForeverPortH / ForeverPortA)
+-- Hidden Faction-Scoped P2P Channel + Smart 2-Spare-Slot Multi-Bridge Manager
 -- ============================================================================
 
 function FP:GetFactionChannelName()
@@ -965,27 +1078,227 @@ function FP:GetFactionChannelName()
     return "ForeverPortN"
 end
 
+function FP:GetPlayerLevel()
+    if UnitLevel then
+        local ok, lvl = pcall(UnitLevel, "player")
+        if ok and (not (type(issecretvalue) == "function" and issecretvalue(lvl))) and tonumber(lvl) then
+            return math_max(1, math_min(100, math_floor(tonumber(lvl))))
+        end
+    end
+    return 60
+end
+
+function FP:GetPlayerFactionFull()
+    local f = self:GetPlayerFactionCode()
+    if f == "H" then return "Horde" end
+    if f == "A" then return "Alliance" end
+    return "Neutral"
+end
+
+function FP:IsManagedHiddenChannel(chanName)
+    if type(chanName) ~= "string" or chanName == "" then return false end
+    local low = str_lower(chanName)
+    return low == "foreverporth"
+        or low == "foreverporta"
+        or low == "foreverportn"
+        or low == str_lower(self.PTX_CHANNEL)
+        or low == str_lower(self.PTAXI_CHANNEL)
+        or low == str_lower(self.LIMPASS_CHANNEL)
+end
+
+function FP:HideAddonChannelFromChatFrames(chanName)
+    if type(chanName) ~= "string" or chanName == "" then return end
+    local removeFn = rawget(_G, "ChatFrame_RemoveChannel") or (_G.ChatFrameUtil and _G.ChatFrameUtil.RemoveChannel)
+    if type(removeFn) == "function" then
+        if DEFAULT_CHAT_FRAME then
+            pcall(removeFn, DEFAULT_CHAT_FRAME, chanName)
+        end
+        local maxWin = tonumber(rawget(_G, "NUM_CHAT_WINDOWS")) or 10
+        for i = 1, maxWin do
+            local cf = _G["ChatFrame" .. i]
+            if cf then
+                pcall(removeFn, cf, chanName)
+            end
+        end
+    end
+end
+
+function FP:InstallHiddenChannelChatFilters()
+    if self._chatFiltersInstalled then return end
+    if type(ChatFrame_AddMessageEventFilter) ~= "function" then return end
+    self._chatFiltersInstalled = true
+    local function filterHidden(_, _, ...)
+        local base = select(9, ...)
+        local full = select(4, ...)
+        if type(issecretvalue) == "function" and (issecretvalue(base) or issecretvalue(full)) then
+            return false
+        end
+        local cname = (type(base) == "string" and base ~= "") and base or (type(full) == "string" and full or "")
+        if cname == "" then return false end
+        local low = str_lower(cname)
+        return str_find(low, "foreverporth", 1, true) ~= nil
+            or str_find(low, "foreverporta", 1, true) ~= nil
+            or str_find(low, "foreverportn", 1, true) ~= nil
+            or str_find(low, "portaxinet", 1, true) ~= nil
+            or str_find(low, "portaltaxi", 1, true) ~= nil
+            or low == "liminalpassage"
+    end
+    local evs = {
+        "CHAT_MSG_CHANNEL_NOTICE",
+        "CHAT_MSG_CHANNEL_NOTICE_USER",
+        "CHAT_MSG_CHANNEL",
+        "CHAT_MSG_CHANNEL_JOIN",
+        "CHAT_MSG_CHANNEL_LEAVE",
+    }
+    for i = 1, #evs do
+        pcall(ChatFrame_AddMessageEventFilter, evs[i], filterHidden)
+    end
+end
+
+function FP:GetUsedChannelCount()
+    local maxSlots = tonumber(rawget(_G, "MAX_WOW_CHAT_CHANNELS")) or 10
+    local used = 0
+    if type(GetChannelName) == "function" then
+        for i = 1, maxSlots do
+            local ok, id, cname = pcall(GetChannelName, i)
+            if ok and not (type(issecretvalue) == "function" and (issecretvalue(id) or issecretvalue(cname))) then
+                if (tonumber(id) or 0) > 0 and (cname == nil or (type(cname) == "string" and cname ~= "")) then
+                    -- Beware: GetChannelName(1) returns (0, nil) when slot 1 is empty, or (1, "General - Orgrimmar") when occupied
+                    if type(cname) == "string" and cname ~= "" then
+                        used = used + 1
+                    end
+                end
+            end
+        end
+    end
+    if used == 0 and type(GetChannelList) == "function" then
+        local ok, list = pcall(function() return { GetChannelList() } end)
+        if ok and type(list) == "table" then
+            for i = 1, #list, 3 do
+                local cid = list[i]
+                if not (type(issecretvalue) == "function" and issecretvalue(cid)) and (tonumber(cid) or 0) > 0 then
+                    used = used + 1
+                end
+            end
+        end
+    end
+    return used, maxSlots
+end
+
+function FP:GetFreeChannelSlots()
+    local used, maxSlots = self:GetUsedChannelCount()
+    return math_max(0, maxSlots - used)
+end
+
+function FP:AreStandardChannelsReady()
+    if type(GetChannelName) == "function" then
+        local ok, id, cname = pcall(GetChannelName, 1)
+        if ok and not (type(issecretvalue) == "function" and (issecretvalue(id) or issecretvalue(cname))) then
+            if (tonumber(id) or 0) > 0 and (cname == nil or cname ~= "") then
+                if type(cname) == "string" then
+                    if not self:IsManagedHiddenChannel(cname) then
+                        return true
+                    end
+                else
+                    return true
+                end
+            end
+        end
+    end
+    if (self._loginAt or 0) > 0 and ((GetTime() - self._loginAt) >= self.STANDARD_CHANNEL_FALLBACK_SECS) then
+        return true
+    end
+    return false
+end
+
+-- Strict compliance guard: if ANY channel ever requests a password or reports WRONG_PASSWORD,
+-- mark it OFF-LIMITS immediately, close Blizzard's prompt, and NEVER pass or bypass a password!
+function FP:OnChannelPasswordLocked(chanName)
+    if type(chanName) ~= "string" or chanName == "" then return end
+    local low = str_lower(chanName)
+    if not self:IsManagedHiddenChannel(low) then return end
+    self.passwordLockedChannels[low] = true
+    if StaticPopup_Hide then
+        pcall(StaticPopup_Hide, "CHAT_CHANNEL_PASSWORD")
+    end
+    if str_find(low, "foreverport", 1, true) then
+        self.channelID = 0
+        self.bridgeStates.FP = "OFF_LIMITS_PASSWORD"
+    elseif low == str_lower(self.PTX_CHANNEL) then
+        self.ptxChannelID = 0
+        self.bridgeStates.PTX = "OFF_LIMITS_PASSWORD"
+    elseif low == str_lower(self.PTAXI_CHANNEL) then
+        self.ptaxiChannelID = 0
+        self.bridgeStates.PTAXI = "OFF_LIMITS_PASSWORD"
+    elseif low == str_lower(self.LIMPASS_CHANNEL) then
+        self.limpassChannelID = 0
+        self.bridgeStates.LIMPASS = "OFF_LIMITS_PASSWORD"
+    end
+    self:NotifyUI("SETTINGS_UPDATED")
+end
+
+function FP:JoinBudgetedChannel(chanName, bridgeKey, requireSpareSlots)
+    if type(chanName) ~= "string" or chanName == "" then return 0 end
+    local low = str_lower(chanName)
+    if self.passwordLockedChannels[low] then
+        self.bridgeStates[bridgeKey] = "OFF_LIMITS_PASSWORD"
+        return 0
+    end
+    local id = 0
+    if type(GetChannelName) == "function" then
+        local ok, cid = pcall(GetChannelName, chanName)
+        if ok and not (type(issecretvalue) == "function" and issecretvalue(cid)) then
+            id = tonumber(cid) or 0
+        end
+    end
+    if id > 0 then
+        self:HideAddonChannelFromChatFrames(chanName)
+        self.bridgeStates[bridgeKey] = "CONNECTED"
+        return id
+    end
+    if not self:AreStandardChannelsReady() then
+        self.bridgeStates[bridgeKey] = "WAITING_GENERAL"
+        return 0
+    end
+    local free = self:GetFreeChannelSlots()
+    if requireSpareSlots then
+        if free <= self.MIN_SPARE_CHANNEL_SLOTS then
+            self.bridgeStates[bridgeKey] = "SKIPPED_SLOTS"
+            return 0
+        end
+    elseif free < 1 then
+        self.bridgeStates[bridgeKey] = "SKIPPED_SLOTS"
+        return 0
+    end
+    self:InstallHiddenChannelChatFilters()
+    if type(JoinTemporaryChannel) == "function" then
+        -- Strictly 1 argument (channel name ONLY — NEVER a password argument!)
+        pcall(JoinTemporaryChannel, chanName)
+        self:HideAddonChannelFromChatFrames(chanName)
+    end
+    if type(GetChannelName) == "function" then
+        local ok, cid = pcall(GetChannelName, chanName)
+        if ok and not (type(issecretvalue) == "function" and issecretvalue(cid)) then
+            id = tonumber(cid) or 0
+        end
+    end
+    if self.passwordLockedChannels[low] then
+        self.bridgeStates[bridgeKey] = "OFF_LIMITS_PASSWORD"
+        return 0
+    end
+    self.bridgeStates[bridgeKey] = (id > 0) and "CONNECTED" or "JOINING"
+    return id
+end
+
 function FP:EnsureHiddenChannel()
     local chanName = self:GetFactionChannelName()
     self.channelName = chanName
-    local id = GetChannelName and select(1, GetChannelName(chanName)) or 0
-    if id and id > 0 then
-        self.channelID = id
-        return id
-    end
-    if JoinTemporaryChannel then
-        pcall(JoinTemporaryChannel, chanName)
-        -- Strictly keep hidden from DEFAULT_CHAT_FRAME (background addon data only)
-        if ChatFrame_RemoveChannel and DEFAULT_CHAT_FRAME then
-            pcall(ChatFrame_RemoveChannel, DEFAULT_CHAT_FRAME, chanName)
-        end
-    end
-    id = GetChannelName and select(1, GetChannelName(chanName)) or 0
-    self.channelID = tonumber(id) or 0
+    self.channelID = self:JoinBudgetedChannel(chanName, "FP", false)
     return self.channelID
 end
 
-function FP:SendWire(payload, distribution, target)
+function FP:SendWirePrefix(prefix, payload, distribution, target)
+    if type(prefix) ~= "string" or prefix == "" then return false end
     if type(payload) ~= "string" or payload == "" then return false end
     if #payload > self.MAX_WIRE_BYTES then
         payload = str_sub(payload, 1, self.MAX_WIRE_BYTES)
@@ -993,8 +1306,12 @@ function FP:SendWire(payload, distribution, target)
     if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then
         return false
     end
-    local ok = pcall(C_ChatInfo.SendAddonMessage, self.PREFIX, payload, distribution, target)
+    local ok = pcall(C_ChatInfo.SendAddonMessage, prefix, payload, distribution, target)
     return ok == true
+end
+
+function FP:SendWire(payload, distribution, target)
+    return self:SendWirePrefix(self.PREFIX, payload, distribution, target)
 end
 
 function FP:BroadcastToNetwork(payload)
@@ -1686,6 +2003,7 @@ function FP:StartHosting(quiet)
     self:EnsureHiddenChannel()
     self:SyncAfkHostingState(true)
     self:SendHostBeacon()
+    self:SyncOutboundBridgeHosting(true)
 
     if self.heartbeatTicker and self.heartbeatTicker.Cancel then
         self.heartbeatTicker:Cancel()
@@ -1697,6 +2015,7 @@ function FP:StartHosting(quiet)
                 local liveInn = FP:UpdateCurrentInn(true)
                 if liveInn then
                     FP:SendHostBeacon()
+                    FP:SyncOutboundBridgeHosting(false)
                 end
             end
         end)
@@ -1747,9 +2066,12 @@ function FP:StopHosting(quiet, reason, preservePause)
     end
     if wasHosting then
         self:BroadcastToNetwork("O|" .. tostring(lastInnID))
+        self:SyncOutboundBridgeHosting(true)
         if not quiet then
             self:Print("ForeverPort Hosting turned |cffff6b6bOFF|r.")
         end
+    else
+        self:SyncOutboundBridgeHosting(false)
     end
     self:NotifyUI("HOST_STATE_UPDATED", false)
     return true
@@ -2021,7 +2343,15 @@ function FP:PruneStaleHosts()
         local isPortal = (h.listingType == "PORTAL" or str_sub(key, 1, 7) == "portal:")
         local baseName, secondName, fullName, canon, wireName = self:ParseNameParts(h.wireName or h.fullName or h.name or key)
         local expectedKey = isPortal and ("portal:" .. canon) or canon
-        if (not h.isSelf) and (now - (h.lastSeen or 0) > self.HOST_STALE_SECS) then
+        local ttl = self.HOST_STALE_SECS
+        if h.source == "PTAXI" then
+            ttl = self.PTAXI_TTL
+        elseif h.source == "LIMPASS" then
+            ttl = self.LIMPASS_TTL
+        elseif h.source == "LSSN" then
+            ttl = 205
+        end
+        if (not h.isSelf) and (now - (h.lastSeen or 0) > ttl) then
             tbl_insert(toRemove, key)
             pruned = true
         elseif key ~= expectedKey then
@@ -2151,8 +2481,10 @@ function FP:RequestPort(hostEntry)
     local feePlain = self:FormatFeePlain(hostEntry.feeMode, hostEntry.feeCopper, isAfkFree)
     local displayLabel = self:GetDisplayName(hostEntry)
 
+    local src = hostEntry.source or "FP"
     self.activeHop = {
         nonce = nonce,
+        bridgeProtocol = src,
         isHostSide = false,
         hostName = hostWire,
         hostDisplay = displayLabel,
@@ -2176,7 +2508,55 @@ function FP:RequestPort(hostEntry)
         ratedByPeer = false,
     }
 
-    -- 1. Send verified WHISPER addon handshake nonce to FULL wireName!
+    -- External Cross-Addon Handshake Routing (FU-127):
+    if src == "LSSN" and self._lssnLib and type(self._lssnLib.Ask) == "function" then
+        if not self:IsPlayerMage() then
+            self.activeHop = nil
+            self:Print("|cffff6b6bScroll of Liminal Passage (213548) is Mage-only.|r Switch to a Mage character to request a Shared Scroll Network passage.")
+            return false
+        end
+        local okAsk, res, why = pcall(self._lssnLib.Ask, self._lssnLib, hostWire)
+        if not okAsk or not res then
+            self.activeHop = nil
+            self:Print(str_format("Shared Scroll Network could not ask |cfff5a623%s|r (%s).", displayLabel, tostring(why or "unavailable")))
+            return false
+        end
+        self.activeHop.expectInviteFrom = hostWire
+        self:Print(str_format(
+            "Requested Shared Scroll Network passage from |cfff5a623%s|r -> |cff00aeff%s|r. Waiting for host's auto-invite...",
+            displayLabel, innLabel
+        ))
+        self:RecordRecentInteraction(hostWire, self.activeHop.innID, innLabel, self.activeHop.hostRole, false, self.activeHop, self.activeHop.hostClass)
+        self:NotifyUI("HOP_UPDATED", self.activeHop)
+        return true
+    elseif src == "PTX" then
+        local selfSlug = str_lower(str_gsub(self:GetPlayerName(), "[^%w]", ""))
+        if selfSlug == "" then selfSlug = "mage" end
+        self._ptxSeq = (self._ptxSeq or (time() % 100000)) + 1
+        local reqId = selfSlug .. ":h" .. tostring(self._ptxSeq)
+        self.activeHop.ptxReqId = reqId
+        self:SendWirePrefix(self.PTX_PREFIX, str_format("HOP|1|%s|%d", reqId, self:GetPlayerLevel()), "WHISPER", hostWire)
+        self:Print(str_format(
+            "Sent Portaxi Inn-Hop request to |cfff5a623%s|r -> |cff00aeff%s|r. ForeverPort will invite them automatically as soon as they accept!",
+            displayLabel, innLabel
+        ))
+        self:RecordRecentInteraction(hostWire, self.activeHop.innID, innLabel, self.activeHop.hostRole, false, self.activeHop, self.activeHop.hostClass)
+        self:NotifyUI("HOP_UPDATED", self.activeHop)
+        return true
+    elseif src == "LIMPASS" then
+        local rid = str_format("%06x", math_random(0, 16777215))
+        self.activeHop.limpassRid = rid
+        self:SendWirePrefix(self.LIMPASS_PREFIX, "R~" .. rid, "WHISPER", hostWire)
+        self:Print(str_format(
+            "Sent Liminal Passage request to |cfff5a623%s|r -> |cff00aeff%s|r. Waiting for host handshake...",
+            displayLabel, innLabel
+        ))
+        self:RecordRecentInteraction(hostWire, self.activeHop.innID, innLabel, self.activeHop.hostRole, false, self.activeHop, self.activeHop.hostClass)
+        self:NotifyUI("HOP_UPDATED", self.activeHop)
+        return true
+    end
+
+    -- 1. Native ForeverPort (FPORT1): Send verified WHISPER addon handshake nonce to FULL wireName!
     local qMsg = str_format(
         "Q|%s|%s|%s|%s|%d|%d|%d",
         nonce,
@@ -2256,17 +2636,23 @@ function FP:CompleteActiveHop(goldOverride, tradeVerifiedOverride)
         end
     end
 
-    -- Notify peer so mutual nonce is unlocked for Two-Way 1-5★ Rating!
+    -- Notify peer on matching protocol so mutual nonce / external trip is completed cleanly!
     local peer = hop.isHostSide and hop.travelerName or hop.hostName
     if peer and peer ~= "" then
-        local cMsg = str_format(
-            "C|%s|%s|%d|%s",
-            tostring(hop.nonce),
-            tostring(hop.innID or ""),
-            math_floor(tonumber(hop.tradeGoldCopper) or 0),
-            hop.tradeVerified and "1" or "0"
-        )
-        self:SendWire(cMsg, "WHISPER", peer)
+        if (not hop.isHostSide) and hop.bridgeProtocol == "LSSN" and self._lssnLib and type(self._lssnLib.Arrived) == "function" then
+            pcall(self._lssnLib.Arrived, self._lssnLib, peer)
+        elseif (not hop.isHostSide) and hop.bridgeProtocol == "LIMPASS" and hop.limpassRid then
+            self:SendWirePrefix(self.LIMPASS_PREFIX, "T~" .. tostring(hop.limpassRid), "WHISPER", peer)
+        elseif hop.bridgeProtocol == nil or hop.bridgeProtocol == "FP" then
+            local cMsg = str_format(
+                "C|%s|%s|%d|%s",
+                tostring(hop.nonce),
+                tostring(hop.innID or ""),
+                math_floor(tonumber(hop.tradeGoldCopper) or 0),
+                hop.tradeVerified and "1" or "0"
+            )
+            self:SendWire(cMsg, "WHISPER", peer)
+        end
     end
 
     if self:GetSettings().soundAlerts and PlaySound and SOUNDKIT and SOUNDKIT.READY_CHECK then
@@ -2359,24 +2745,72 @@ local function IsQueuedOrInLFG()
     return false
 end
 
+function FP:NamesMatchPeer(candidateRaw, expectedRaw)
+    if type(candidateRaw) ~= "string" or type(expectedRaw) ~= "string" then return false end
+    local baseA, secA, _, keyA = self:ParseNameParts(candidateRaw)
+    local baseB, secB, _, keyB = self:ParseNameParts(expectedRaw)
+    if keyA == "" or keyB == "" then return false end
+    if keyA == keyB then return true end
+    if str_lower(baseA) == str_lower(baseB) and (secA == "" or secB == "") then
+        return true
+    end
+    return false
+end
+
 function FP:HandlePartyInviteRequest(inviterRaw)
+    if type(issecretvalue) == "function" and issecretvalue(inviterRaw) then return end
     local s = self:GetSettings()
     local inviter = self:NormalizeName(inviterRaw)
     local key = str_lower(inviter)
-    if self:IsPrivatelyIgnored(inviter) then return end
+    if key == "" or self:IsPrivatelyIgnored(inviter) then return end
 
-    -- Gate 4 (Early Check): Verified WHISPER addon nonce handshake within last 15s!
+    -- Case A (FU-127 Traveler Auto-Accept): We requested an external host (LSSN / LIMPASS lead) who sends us the invite!
+    local hop = self.activeHop
+    if hop and (not hop.isHostSide) and (not hop.completed) and type(hop.expectInviteFrom) == "string" and hop.expectInviteFrom ~= "" then
+        if self:NamesMatchPeer(inviter, hop.expectInviteFrom) or self:NamesMatchPeer(inviter, hop.hostName) then
+            if (not self:IsBlockedInTransit())
+                and (not (InCombatLockdown and InCombatLockdown()))
+                and (not ((IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid())))
+                and (not IsQueuedOrInLFG())
+            then
+                hop.hostAccepted = true
+                hop.inviteAcceptedPendingRoster = true
+                if AcceptGroup then
+                    pcall(AcceptGroup)
+                end
+                -- NOTE (LSSN AGENTS.md): Close PARTY_INVITE only once GROUP_ROSTER_UPDATE confirms we joined,
+                -- because hiding PARTY_INVITE before group formation declines the invite on 16001!
+                self:Print(str_format("|cff4cff88Accepted invite from %s!|r Click |cff00aeffCast Scroll|r once grouped.", inviter))
+                self:NotifyUI("HOP_UPDATED", hop)
+            end
+            return
+        end
+    end
+
+    -- Gate 4 (Early Check): Verified WHISPER addon nonce handshake within window!
     local hs = self.pendingHandshakes[key]
-    if not hs or (GetTime() - (hs.ts or 0) > self.NONCE_WINDOW_SECS) then
+    if not hs then
+        local invBase = select(1, self:ParseNameParts(inviter))
+        for k, cand in pairs(self.pendingHandshakes) do
+            if self:NamesMatchPeer(k, invBase) then
+                hs = cand
+                key = k
+                break
+            end
+        end
+    end
+    local hsWindow = (hs and hs.windowSecs) or self.NONCE_WINDOW_SECS
+    if not hs or (GetTime() - (hs.ts or 0) > hsWindow) then
         return
     end
 
     local isPortalReq = (hs.isPortal == true)
+    local isPreApprovedExternal = (hs.preApproved == true)
     local inn = nil
     if isPortalReq then
         if not (s.portalAutoAccept and self.portalSellerActive) then return end
     else
-        if not (s.autoAcceptInInn and self:IsHostingActive()) then return end
+        if not ((s.autoAcceptInInn or isPreApprovedExternal or self:IsAfkHostingFree()) and self:IsHostingActive()) then return end
         inn = self:UpdateCurrentInn(true, true)
         if not inn then return end
     end
@@ -2388,9 +2822,9 @@ function FP:HandlePartyInviteRequest(inviterRaw)
     if (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then return end
     if IsQueuedOrInLFG() then return end
 
-    -- Gate 5: Uber Minimum-Star Filter
+    -- Gate 5: Uber Minimum-Star Filter (applied to native FP handshakes; external protocols carry no star history)
     local minStar = tonumber(s.minTravelerRating) or 0
-    if minStar > 0 then
+    if minStar > 0 and (not hs.bridgeProtocol) then
         local k = tonumber(hs.starCount) or 0
         if k == 0 then
             if not s.allowNewRiders then
@@ -2406,7 +2840,7 @@ function FP:HandlePartyInviteRequest(inviterRaw)
         end
     end
 
-    -- Gate 6: All checks passed -> unprotected AcceptGroup() + hide popup!
+    -- Gate 6: All checks passed -> unprotected AcceptGroup()!
     self.pendingHandshakes[key] = nil
     local isAfkFree = (not isPortalReq) and self:IsAfkHostingFree()
     if isAfkFree and not self.afkSession then
@@ -2422,6 +2856,7 @@ function FP:HandlePartyInviteRequest(inviterRaw)
 
     self.activeHop = {
         nonce = hs.nonce,
+        bridgeProtocol = hs.bridgeProtocol or "FP",
         isHostSide = true,
         isPortalSale = isPortalReq,
         portalCity = hs.portalCity,
@@ -2429,7 +2864,7 @@ function FP:HandlePartyInviteRequest(inviterRaw)
         hostRole = isPortalReq and "PORTAL" or (s.role or "FRIEND"),
         hostClass = self:GetPlayerClassFile(),
         travelerName = inviter,
-        travelerClass = hs.classFile or "WARRIOR",
+        travelerClass = hs.classFile or "MAGE",
         travelerRace = hs.raceName or "Unknown",
         innID = destID,
         innName = destLabel,
@@ -2448,67 +2883,1191 @@ function FP:HandlePartyInviteRequest(inviterRaw)
     if AcceptGroup then
         pcall(AcceptGroup)
     end
-    if StaticPopup_Hide then
+    if not hs.bridgeProtocol and StaticPopup_Hide then
         pcall(StaticPopup_Hide, "PARTY_INVITE")
+    else
+        self.activeHop.inviteAcceptedPendingRoster = true
     end
 
-    local aMsg = str_format("A|%s|%s|%s|%d|%s", tostring(hs.nonce), tostring(destID), tostring(feeM), feeC, isAfkFree and "1" or "0")
-    self:SendWire(aMsg, "WHISPER", inviter)
+    if not hs.bridgeProtocol then
+        local aMsg = str_format("A|%s|%s|%s|%d|%s", tostring(hs.nonce), tostring(destID), tostring(feeM), feeC, isAfkFree and "1" or "0")
+        self:SendWire(aMsg, "WHISPER", inviter)
+    end
     if isAfkFree and SendChatMessage then
         pcall(SendChatMessage, str_format("[ForeverPort] Host is currently AFK in %s -- this port is FREE! Safe travels!", tostring(destLabel)), "WHISPER", nil, inviter)
     end
     self:RecordRecentInteraction(inviter, destID, destLabel, self.activeHop.hostRole, true, self.activeHop, self.activeHop.travelerClass)
-    self:Print(str_format("Auto-accepted verified ForeverPort %s |cfff5a623%s|r -> |cff00aeff%s|r%s!", isPortalReq and "portal buyer" or "traveler", inviter, destLabel, isAfkFree and " |cff4cff88(AFK-FREE)|r" or ""))
+    self:Print(str_format("Auto-accepted verified %s %s |cfff5a623%s|r -> |cff00aeff%s|r%s!", hs.bridgeProtocol or "ForeverPort", isPortalReq and "portal buyer" or "traveler", inviter, destLabel, isAfkFree and " |cff4cff88(AFK-FREE)|r" or ""))
     self:NotifyUI("HOP_UPDATED", self.activeHop)
 end
 
 -- ============================================================================
--- Inbound Addon Protocol + Read-Only LibSharedScrollsNetwork-3.0 Listener
+-- FU-127 + ERR-113: Official MIT LibSharedScrollsNetwork-3.0 (r9) Two-Way Bridge
+-- + MageLink (0-Slot), Portaxi (PTX), PortalTaxi (PTAXI) & LiminalPassage (LIMPASS)
 -- ============================================================================
 
-local function HandleLSSNPassiveMessage(message, sender)
-    if not FP:GetSettings().libSharedInterop then return end
-    local hostName = FP:NormalizeName(sender)
-    if hostName == "" or FP:IsSelfName(hostName) then return end
-    if FP:IsPrivatelyIgnored(hostName) then return end
+local EXTERNAL_VISIT_POPUP = "FOREVERPORT_EXTERNAL_VISIT"
 
-    local existing = FP.liveHosts[str_lower(hostName)]
-    -- Never overwrite a native ForeverPort beacon with a passive LSSN guess
-    if existing and existing.source == "FP" and (GetTime() - (existing.lastSeen or 0) < FP.HOST_STALE_SECS) then
+local function EnsureExternalVisitPopup()
+    if type(StaticPopupDialogs) ~= "table" then return false end
+    if StaticPopupDialogs[EXTERNAL_VISIT_POPUP] then return true end
+    StaticPopupDialogs[EXTERNAL_VISIT_POPUP] = {
+        text = "|cff00aeff[ForeverPort]|r %s wants to visit your Inn via %s. Invite / allow passage?",
+        button1 = ACCEPT or "Accept",
+        button2 = DECLINE or "Decline",
+        OnAccept = function(_, data)
+            if type(data) == "table" and type(data.cb) == "function" then
+                pcall(data.cb, true)
+            end
+        end,
+        OnCancel = function(_, data, reason)
+            if reason == "timeout" and type(data) == "table" and data.skipOnTimeout then
+                return
+            end
+            if type(data) == "table" and type(data.cb) == "function" then
+                pcall(data.cb, false, "busy")
+            end
+        end,
+        timeout = 18,
+        whileDead = true,
+        hideOnEscape = true,
+        multiple = true,
+        preferredIndex = 3,
+    }
+    return true
+end
+
+function FP:PromptExternalVisitorConfirm(visitorLabel, sourceLabel, skipOnTimeout, cb)
+    if not EnsureExternalVisitPopup() or type(StaticPopup_Show) ~= "function" then
+        if type(cb) == "function" then cb(false, "busy") end
+        return false
+    end
+    local ok, dlg = pcall(StaticPopup_Show, EXTERNAL_VISIT_POPUP, tostring(visitorLabel or "Mage"), tostring(sourceLabel or "Shared Network"), {
+        cb = cb,
+        skipOnTimeout = (skipOnTimeout == true),
+    })
+    if not ok or not dlg then
+        if type(cb) == "function" then cb(false, "busy") end
+        return false
+    end
+    return true
+end
+
+function FP:CanHostInvitePartyMember()
+    if IsInRaid and SafeBoolCall(IsInRaid) then return false end
+    if IsQueuedOrInLFG() then return false end
+    local n = (type(GetNumGroupMembers) == "function" and tonumber(GetNumGroupMembers())) or 0
+    if n <= 0 then return true end
+    if n >= 5 then return false end
+    if type(UnitIsGroupLeader) == "function" and SafeBoolCall(UnitIsGroupLeader, "player") then
+        return true
+    end
+    return false
+end
+
+function FP:PurgeExternalHostsBySource(sourceCode)
+    local removed = false
+    for k, h in pairs(self.liveHosts) do
+        if type(h) == "table" and (not h.isSelf) and h.source == sourceCode then
+            self.liveHosts[k] = nil
+            removed = true
+        end
+    end
+    if removed then
+        self:NotifyUI("HOSTS_UPDATED")
+    end
+end
+
+function FP:SyncFromLSSN()
+    local lib = self._lssnLib
+    local s = self:GetSettings()
+    if not lib or s.libSharedInterop == false then
+        self:PurgeExternalHostsBySource("LSSN")
         return
     end
+    local ok, list = pcall(lib.GetHosts, lib)
+    if not ok or type(list) ~= "table" then return end
 
-    if not Inns or not Inns.MatchInnByLocation then return end
-    -- Safely extract probable zone/inn token from common pipe/colon/comma delimited LSSN messages
-    local clean = str_gsub(tostring(message or ""), "[|;,:]+", " ")
-    local matchedInn = Inns:MatchInnByLocation(clean, clean, 0, FP:GetPlayerFactionCode())
-    if not matchedInn then return end
+    local seenKeys = {}
+    local changed = false
+    local fCode = self:GetPlayerFactionCode()
+    local now = GetTime()
 
-    FP:UpsertLiveHost(hostName, {
-        name = hostName,
-        innID = matchedInn.id,
-        innName = Inns:FormatInnLabel(matchedInn),
-        role = "ARCANE",
-        feeMode = "TIP",
-        feeCopper = 0,
-        autoAccept = false,
-        starSum = 0,
-        starCount = 0,
-        portsHosted = 0,
-        classFile = "MAGE",
-        source = "LSSN",
-        isSelf = false,
-        lastSeen = GetTime(),
-    })
+    for i = 1, #list do
+        local h = list[i]
+        if type(h) == "table" then
+            local rawName = (type(h.full) == "string" and h.full ~= "") and h.full or tostring(h.name or "")
+            local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(rawName)
+            if canonK ~= "" and (not self:IsSelfMatch(wireN, nil, false)) and (not self:IsPrivatelyIgnored(wireN)) and (not self:IsPrivatelyIgnored(baseN)) then
+                seenKeys[canonK] = true
+                local existing = self.liveHosts[canonK]
+                if existing and existing.source == "FP" and (now - (existing.lastSeen or 0) <= self.HOST_STALE_SECS) then
+                    -- AGENTS.md merge rule: merge by name so hosts running both ForeverPort & LSSN never show twice!
+                    if not existing.alsoOnLSSN then
+                        existing.alsoOnLSSN = true
+                        changed = true
+                    end
+                    if (not existing.mapID or existing.mapID == 0) and tonumber(h.map) then
+                        existing.mapID = tonumber(h.map)
+                        existing.x100 = tonumber(h.x) and math_floor(tonumber(h.x) * 1000 + 0.5) or existing.x100
+                        existing.y100 = tonumber(h.y) and math_floor(tonumber(h.y) * 1000 + 0.5) or existing.y100
+                    end
+                else
+                    local zoneTxt = tostring(h.zone or "")
+                    local subTxt = tostring(h.subzone or "")
+                    local mapNum = tonumber(h.map) or 0
+                    local inn = Inns and Inns:MatchInnByLocation(zoneTxt, subTxt, mapNum, fCode)
+                    if not inn and Inns and (zoneTxt ~= "" or subTxt ~= "") then
+                        local hubName = (subTxt ~= "") and subTxt or zoneTxt
+                        inn = Inns:RegisterDynamicInn(hubName, (zoneTxt ~= "") and zoneTxt or hubName, mapNum, fCode)
+                    end
+                    if inn then
+                        local cls = (type(h.class) == "string" and h.class ~= "") and h.class or "MAGE"
+                        self.liveHosts[canonK] = {
+                            name = wireN,
+                            baseName = baseN,
+                            secondName = secN,
+                            fullName = fullN,
+                            wireName = wireN,
+                            allowSecondName = (secN ~= ""),
+                            innID = inn.id,
+                            innName = Inns and Inns:FormatInnLabel(inn) or inn.name,
+                            zoneLabel = (subTxt ~= "" and (zoneTxt .. " - " .. subTxt)) or zoneTxt,
+                            mapID = (mapNum > 0 and mapNum) or (inn.mapID or 0),
+                            x100 = tonumber(h.x) and math_floor(tonumber(h.x) * 1000 + 0.5) or 0,
+                            y100 = tonumber(h.y) and math_floor(tonumber(h.y) * 1000 + 0.5) or 0,
+                            role = (cls == "MAGE") and "ARCANE" or "FRIEND",
+                            feeMode = "FREE",
+                            feeCopper = 0,
+                            isAfkFree = false,
+                            autoAccept = true,
+                            starSum = 0,
+                            starCount = 0,
+                            portsHosted = 0,
+                            classFile = cls,
+                            level = tonumber(h.level) or nil,
+                            server = tonumber(h.server) or nil,
+                            source = "LSSN",
+                            isSelf = false,
+                            lastSeen = now,
+                        }
+                        changed = true
+                    end
+                end
+            end
+        end
+    end
+
+    for k, existing in pairs(self.liveHosts) do
+        if type(existing) == "table" and existing.source == "LSSN" and (not seenKeys[k]) then
+            self.liveHosts[k] = nil
+            changed = true
+        elseif type(existing) == "table" and existing.source == "FP" and existing.alsoOnLSSN and (not seenKeys[k]) then
+            existing.alsoOnLSSN = nil
+        end
+    end
+
+    if changed then
+        self:NotifyUI("HOSTS_UPDATED")
+    end
+end
+
+function FP:InitOrSyncLSSN(forceQuery)
+    local s = self:GetSettings()
+    if not self._lssnLib and (type(LibStub) == "table" or type(LibStub) == "function") then
+        local ok, lib = pcall(LibStub, "LibSharedScrollsNetwork-3.0", true)
+        if ok and type(lib) == "table" then
+            self._lssnLib = lib
+        end
+    end
+    local lib = self._lssnLib
+    if not lib then
+        self.bridgeStates.LSSN = "MISSING_LIB"
+        return false
+    end
+
+    if s.libSharedInterop == false then
+        pcall(lib.SetOpen, lib, false)
+        if self._lssnHooked then
+            pcall(lib.SetInviteCheck, lib, self._lssnOwner, nil)
+        end
+        self:PurgeExternalHostsBySource("LSSN")
+        self.bridgeStates.LSSN = "OFF"
+        return false
+    end
+
+    pcall(lib.SetSpareSlots, lib, self.MIN_SPARE_CHANNEL_SLOTS)
+    pcall(lib.SetAudience, lib, "all")
+
+    if not self._lssnHooked then
+        self._lssnHooked = true
+        pcall(lib.RegisterCallback, self._lssnOwner, "HostsChanged", function()
+            FP:SyncFromLSSN()
+        end)
+        pcall(lib.RegisterCallback, self._lssnOwner, "ConnectionChanged", function(_, on, why)
+            if on then
+                FP.bridgeStates.LSSN = "CONNECTED"
+            elseif why == "password" then
+                FP.bridgeStates.LSSN = "OFF_LIMITS_PASSWORD"
+            elseif why == "slots" then
+                FP.bridgeStates.LSSN = "SKIPPED_SLOTS"
+            else
+                FP.bridgeStates.LSSN = str_upper(tostring(why or "IDLE"))
+            end
+            FP:NotifyUI("SETTINGS_UPDATED")
+        end)
+        pcall(lib.RegisterCallback, self._lssnOwner, "ListingChanged", function()
+            FP:NotifyUI("HOST_STATE_UPDATED", FP.hostingActive)
+        end)
+        pcall(lib.RegisterCallback, self._lssnOwner, "Answered", function(_, name, yes, detail)
+            local hop = FP.activeHop
+            if not hop or hop.isHostSide or hop.bridgeProtocol ~= "LSSN" then return end
+            if not FP:NamesMatchPeer(name, hop.hostName) then return end
+            if yes then
+                hop.hostAccepted = true
+                if type(detail) == "string" and detail ~= "" then
+                    hop.expectInviteFrom = FP:NormalizeName(detail)
+                else
+                    hop.expectInviteFrom = hop.hostName
+                end
+                FP:Print(str_format("|cff4cff88%s accepted via Shared Scroll Network!|r Auto-accepting party invite...", tostring(name)))
+            else
+                FP:Print(str_format("|cfff5a623%s|r could not take passage right now (%s).", tostring(name), tostring(detail or "busy")))
+            end
+            FP:NotifyUI("HOP_UPDATED", hop)
+        end)
+        pcall(lib.RegisterCallback, self._lssnOwner, "Coming", function(_, name, mage)
+            local rawVisitor = (type(mage) == "table" and type(mage.full) == "string" and mage.full ~= "") and mage.full or tostring(name or "")
+            local wireV = FP:NormalizeName(rawVisitor)
+            if wireV == "" then return end
+            local inn = FP.currentInn
+            local destID = (inn and inn.id) or ""
+            local destLabel = (inn and Inns and Inns:FormatInnLabel(inn)) or (inn and inn.name) or "Official Inn"
+            local isAfkFree = FP:IsAfkHostingFree()
+            local cfg = FP:GetSettings()
+            FP.activeHop = {
+                nonce = GenerateNonce(),
+                bridgeProtocol = "LSSN",
+                isHostSide = true,
+                hostName = FP:GetPlayerName(),
+                hostRole = cfg.role or "FRIEND",
+                hostClass = FP:GetPlayerClassFile(),
+                travelerName = wireV,
+                travelerClass = (type(mage) == "table" and mage.class) or "MAGE",
+                travelerRace = "Unknown",
+                innID = destID,
+                innName = destLabel,
+                feeMode = isAfkFree and "FREE" or (cfg.feeMode or "FREE"),
+                feeCopper = isAfkFree and 0 or math_floor(tonumber(cfg.feeCopper) or 0),
+                wasAfkFree = isAfkFree,
+                waivedCopper = isAfkFree and FP:GetGoodwillEstimateCopper(cfg.feeMode, cfg.feeCopper) or 0,
+                startedAt = GetTime(),
+                arrived = false,
+                tradeGoldCopper = 0,
+                tradeVerified = false,
+                ratedByMe = false,
+                ratedByPeer = false,
+            }
+            FP:RecordRecentInteraction(wireV, destID, destLabel, FP.activeHop.hostRole, true, FP.activeHop, FP.activeHop.travelerClass)
+            FP:Print(str_format("Shared Scroll Network traveler |cfff5a623%s|r is on the way to |cff00aeff%s|r!", wireV, destLabel))
+            FP:NotifyUI("HOP_UPDATED", FP.activeHop)
+        end)
+        pcall(lib.RegisterCallback, self._lssnOwner, "Cancelled", function(_, name)
+            local hop = FP.activeHop
+            if hop and hop.isHostSide and hop.bridgeProtocol == "LSSN" and FP:NamesMatchPeer(name, hop.travelerName) then
+                FP.activeHop = nil
+                FP:NotifyUI("HOP_UPDATED", nil)
+            end
+        end)
+        pcall(lib.RegisterCallback, self._lssnOwner, "Arrived", function(_, name)
+            local hop = FP.activeHop
+            if hop and hop.isHostSide and (not hop.completed) and hop.bridgeProtocol == "LSSN" and FP:NamesMatchPeer(name, hop.travelerName) then
+                FP:CompleteActiveHop(0, false)
+            end
+        end)
+    end
+
+    pcall(lib.SetInviteCheck, lib, self._lssnOwner, function(name, mage, answer)
+        local rawVisitor = (type(mage) == "table" and type(mage.full) == "string" and mage.full ~= "") and mage.full or tostring(name or "")
+        if FP:IsPrivatelyIgnored(rawVisitor) then
+            return false
+        end
+        if not FP:IsHostingActive() then
+            return false, "busy"
+        end
+        local cfg = FP:GetSettings()
+        local minStar = tonumber(cfg.minTravelerRating) or 0
+        if minStar > 0 and (not cfg.allowNewRiders) then
+            return false, "busy"
+        end
+        if cfg.autoAcceptInInn == true or FP:IsAfkHostingFree() then
+            return true
+        end
+        local lvlTxt = (type(mage) == "table" and tonumber(mage.level)) and (" (Lv" .. tostring(mage.level) .. " Mage)") or " (Mage)"
+        FP:PromptExternalVisitorConfirm(FP:NormalizeName(rawVisitor) .. lvlTxt, "Shared Scroll Network", true, function(ok, why)
+            if type(answer) == "function" then
+                answer(ok == true, why or "busy")
+            end
+        end)
+    end)
+
+    -- Ownerless Refresh holds LiminalPassageNet for the session so LSSN never calls LeaveChannelByName on a timer (ADDON_ACTION_BLOCKED on 16001!)
+    if self:AreStandardChannelsReady() then
+        pcall(lib.Refresh, lib, forceQuery == true)
+    end
+    pcall(lib.SetOpen, lib, self:IsHostingActive())
+
+    local okConn, connected, connWhy = pcall(lib.IsConnected, lib)
+    if okConn and connected then
+        self.bridgeStates.LSSN = "CONNECTED"
+    elseif okConn and connWhy == "slots" then
+        self.bridgeStates.LSSN = "SKIPPED_SLOTS"
+    elseif okConn and connWhy == "password" then
+        self.bridgeStates.LSSN = "OFF_LIMITS_PASSWORD"
+    else
+        self.bridgeStates.LSSN = self:AreStandardChannelsReady() and "JOINING" or "WAITING_GENERAL"
+    end
+    self:SyncFromLSSN()
+    return true
+end
+
+function FP:SendPortaxiHostState(forceUnhost)
+    local s = self:GetSettings()
+    if s.extraBridgesInterop == false or s.portaxiInterop == false then return false end
+    if self.ptxChannelID <= 0 then
+        self.ptxChannelID = self:JoinBudgetedChannel(self.PTX_CHANNEL, "PTX", true)
+    end
+    if self.ptxChannelID <= 0 then return false end
+
+    if forceUnhost or (not self:IsHostingActive()) then
+        if self._ptxHostAnnounced then
+            self._ptxHostAnnounced = false
+            return self:SendWirePrefix(self.PTX_PREFIX, "UNHOST|1", "CHANNEL", self.ptxChannelID)
+        end
+        return false
+    end
+
+    local inn = self.currentInn
+    if not inn then return false end
+    local facFull = self:GetPlayerFactionFull()
+    if facFull ~= "Alliance" and facFull ~= "Horde" then return false end
+    local cleanZone = str_gsub(tostring(inn.zone or "Azeroth"), "[|,%c]", "")
+    local cleanSub = inn.isCapital and "" or str_gsub(tostring(inn.name or ""), "[|,%c]", "")
+    local cityCode = PTX_INN_TO_CITY[inn.id] or ""
+    local isFree = ((not self.activeHop) or self.activeHop.completed == true) and self:CanHostInvitePartyMember()
+    local payload = str_format(
+        "HOST|1|%s|%d|%s|%s|%s|%s",
+        facFull,
+        self:GetPlayerLevel(),
+        cleanZone,
+        cleanSub,
+        cityCode,
+        isFree and "1" or "0"
+    )
+    self._ptxHostAnnounced = true
+    return self:SendWirePrefix(self.PTX_PREFIX, payload, "CHANNEL", self.ptxChannelID)
+end
+
+function FP:SendLimpassQuery(force)
+    local s = self:GetSettings()
+    if s.extraBridgesInterop == false or s.limpassInterop == false then return false end
+    if self.limpassChannelID <= 0 then
+        self.limpassChannelID = self:JoinBudgetedChannel(self.LIMPASS_CHANNEL, "LIMPASS", true)
+    end
+    if self.limpassChannelID <= 0 then return false end
+    local now = GetTime()
+    if (not force) and ((now - (self._lastLimpassQueryAt or 0)) < 20) then
+        return false
+    end
+    self._lastLimpassQueryAt = now
+    local qid = str_format("%06x", math_random(0, 16777215))
+    self._limpassQueryID = qid
+    return self:SendWirePrefix(self.LIMPASS_PREFIX, "Q~" .. qid .. "~0~", "CHANNEL", self.limpassChannelID)
+end
+
+function FP:SyncOutboundBridgeHosting(isStateTransition)
+    local s = self:GetSettings()
+    if self._lssnLib and s.libSharedInterop ~= false then
+        pcall(self._lssnLib.SetOpen, self._lssnLib, self:IsHostingActive())
+    end
+    if s.extraBridgesInterop ~= false and s.portaxiInterop ~= false then
+        self:SendPortaxiHostState(not self:IsHostingActive())
+    elseif isStateTransition and self._ptxHostAnnounced and self.ptxChannelID > 0 then
+        self._ptxHostAnnounced = false
+        self:SendWirePrefix(self.PTX_PREFIX, "UNHOST|1", "CHANNEL", self.ptxChannelID)
+    end
+end
+
+function FP:SyncNetworkBridges(forceQuery)
+    local s = self:GetSettings()
+
+    -- Priority 1: Native ForeverPortH / ForeverPortA (FPORT1)
+    self:EnsureHiddenChannel()
+
+    -- Priority 2: Official MIT LibSharedScrollsNetwork-3.0 (LiminalPassageNet / LiminalPassage)
+    self:InitOrSyncLSSN(forceQuery == true)
+
+    -- Priority 3: Zero-Slot MIT MageLink WHISPER Responder (0 channel slots!)
+    if s.extraBridgesInterop ~= false and s.mageLinkInterop ~= false then
+        self.bridgeStates.MAGELINK = "CONNECTED"
+    else
+        self.bridgeStates.MAGELINK = "OFF"
+    end
+
+    -- Priority 4: MIT Portaxi Inn-Hop & City Taxi Bridge (PortaxiNet / PTX, >= 2 spare slots)
+    if s.extraBridgesInterop ~= false and s.portaxiInterop ~= false then
+        self.ptxChannelID = self:JoinBudgetedChannel(self.PTX_CHANNEL, "PTX", true)
+        if self.ptxChannelID > 0 and self:IsHostingActive() then
+            self:SendPortaxiHostState(false)
+        end
+    else
+        self.ptxChannelID = 0
+        self.bridgeStates.PTX = "OFF"
+        self:PurgeExternalHostsBySource("PTX")
+    end
+
+    -- Priority 5: MIT PortalTaxi Mage Duty Bridge (PortalTaxi / PTAXI, >= 2 spare slots + GUILD)
+    if s.extraBridgesInterop ~= false and s.portalTaxiInterop ~= false then
+        self.ptaxiChannelID = self:JoinBudgetedChannel(self.PTAXI_CHANNEL, "PTAXI", true)
+    else
+        self.ptaxiChannelID = 0
+        self.bridgeStates.PTAXI = "OFF"
+        self:PurgeExternalHostsBySource("PTAXI")
+    end
+
+    -- Priority 6: Public Liminal Passage Query/Whisper Bridge (LiminalPassage / LIMPASS, >= 2 spare slots)
+    if s.extraBridgesInterop ~= false and s.limpassInterop ~= false then
+        self.limpassChannelID = self:JoinBudgetedChannel(self.LIMPASS_CHANNEL, "LIMPASS", true)
+        if self.limpassChannelID > 0 then
+            self:SendLimpassQuery(forceQuery == true)
+        end
+    else
+        self.limpassChannelID = 0
+        self.bridgeStates.LIMPASS = "OFF"
+        self:PurgeExternalHostsBySource("LIMPASS")
+    end
+
+    self:NotifyUI("SETTINGS_UPDATED")
+end
+
+function FP:FormatBridgeStatusSummary()
+    local function Tag(lbl, st)
+        if st == "CONNECTED" or st == "READY" then
+            return "|cff4cff88[" .. lbl .. ": ON]|r"
+        elseif st == "SKIPPED_SLOTS" then
+            return "|cfff5a623[" .. lbl .. ": 2-Slot Guard]|r"
+        elseif st == "OFF_LIMITS_PASSWORD" then
+            return "|cffff6b6b[" .. lbl .. ": Off-Limits]|r"
+        elseif st == "WAITING_GENERAL" or st == "JOINING" then
+            return "|cff00aeff[" .. lbl .. ": Syncing]|r"
+        end
+        return "|cff8aa2bc[" .. lbl .. ": OFF]|r"
+    end
+    local bs = self.bridgeStates
+    return str_format(
+        "%s %s %s %s %s %s |cff8aa2bc(Free Slots: %d)|r",
+        Tag("FP", bs.FP),
+        Tag("SharedNet", bs.LSSN),
+        Tag("MageLink", bs.MAGELINK),
+        Tag("Portaxi", bs.PTX),
+        Tag("PortalTaxi", bs.PTAXI),
+        Tag("Liminal", bs.LIMPASS),
+        self:GetFreeChannelSlots()
+    )
+end
+
+-- ============================================================================
+-- Inbound External Protocol Handlers (MageLink, PTX, PTAXI, LIMPASS)
+-- ============================================================================
+
+local function SplitChar(msg, sepChar)
+    local out = {}
+    if type(msg) ~= "string" then return out end
+    local pos = 1
+    local len = #msg
+    while pos <= len do
+        local idx = str_find(msg, sepChar, pos, true)
+        if idx then
+            tbl_insert(out, str_sub(msg, pos, idx - 1))
+            pos = idx + 1
+        else
+            tbl_insert(out, str_sub(msg, pos, len))
+            break
+        end
+    end
+    if len > 0 and str_sub(msg, len, len) == sepChar then
+        tbl_insert(out, "")
+    end
+    return out
+end
+
+function FP:HandleMageLinkMessage(message, channel, sender)
+    local s = self:GetSettings()
+    if s.extraBridgesInterop == false or s.mageLinkInterop == false then return end
+    local baseN, _, _, canonK, wireN = self:ParseNameParts(sender)
+    if canonK == "" or self:IsSelfMatch(wireN, nil, false) then return end
+    if self:IsPrivatelyIgnored(wireN) or self:IsPrivatelyIgnored(baseN) then return end
+
+    local parts = SplitChar(message, ":")
+    local cmd = parts[1]
+    if cmd == "P" then
+        local areaID = tonumber(parts[2]) or 0
+        local hosting = self:IsHostingActive() and self.currentInn ~= nil
+        local inTown = hosting and Inns and Inns:DoesInnMatchClassicAreaID(self.currentInn, areaID) or false
+        local autoBit = (s.autoAcceptInInn == true or self:IsAfkHostingFree()) and 1 or 0
+        self:SendWirePrefix(self.MAGELINK_PREFIX, str_format("S:%d:%d:%d", hosting and 1 or 0, autoBit, inTown and 1 or 0), "WHISPER", wireN)
+    elseif cmd == "R" then
+        local areaID = tonumber(parts[2]) or 0
+        local inn = self:UpdateCurrentInn(true, true)
+        local eligible = self:IsHostingActive()
+            and inn ~= nil
+            and (Inns and Inns:DoesInnMatchClassicAreaID(inn, areaID))
+            and self:CanHostInvitePartyMember()
+            and (not self:IsBlockedInTransit())
+            and (not (InCombatLockdown and InCombatLockdown()))
+        if not eligible then
+            self:SendWirePrefix(self.MAGELINK_PREFIX, "N", "WHISPER", wireN)
+            return
+        end
+        local function InviteMageLinkVisitor()
+            if C_PartyInfo and C_PartyInfo.InviteUnit then
+                pcall(C_PartyInfo.InviteUnit, wireN)
+            elseif InviteUnit then
+                pcall(InviteUnit, wireN)
+            end
+            local destLabel = (Inns and Inns:FormatInnLabel(inn)) or inn.name or "Official Inn"
+            local isAfkFree = self:IsAfkHostingFree()
+            self.activeHop = {
+                nonce = GenerateNonce(),
+                bridgeProtocol = "MAGELINK",
+                isHostSide = true,
+                hostName = self:GetPlayerName(),
+                hostRole = s.role or "FRIEND",
+                hostClass = self:GetPlayerClassFile(),
+                travelerName = wireN,
+                travelerClass = "MAGE",
+                travelerRace = "Unknown",
+                innID = inn.id,
+                innName = destLabel,
+                feeMode = isAfkFree and "FREE" or (s.feeMode or "FREE"),
+                feeCopper = isAfkFree and 0 or math_floor(tonumber(s.feeCopper) or 0),
+                wasAfkFree = isAfkFree,
+                waivedCopper = isAfkFree and self:GetGoodwillEstimateCopper(s.feeMode, s.feeCopper) or 0,
+                startedAt = GetTime(),
+                arrived = false,
+                tradeGoldCopper = 0,
+                tradeVerified = false,
+                ratedByMe = false,
+                ratedByPeer = false,
+            }
+            self:RecordRecentInteraction(wireN, inn.id, destLabel, self.activeHop.hostRole, true, self.activeHop, "MAGE")
+            self:Print(str_format("Invited MageLink traveler |cfff5a623%s|r -> |cff00aeff%s|r!", wireN, destLabel))
+            self:NotifyUI("HOP_UPDATED", self.activeHop)
+        end
+        if s.autoAcceptInInn == true or self:IsAfkHostingFree() then
+            InviteMageLinkVisitor()
+        else
+            self:PromptExternalVisitorConfirm(wireN .. " (Mage)", "MageLink", false, function(ok)
+                if ok then
+                    InviteMageLinkVisitor()
+                else
+                    self:SendWirePrefix(self.MAGELINK_PREFIX, "N", "WHISPER", wireN)
+                end
+            end)
+        end
+    end
+end
+
+function FP:HandlePortaxiMessage(message, channel, sender)
+    local s = self:GetSettings()
+    if s.extraBridgesInterop == false or s.portaxiInterop == false then return end
+    local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(sender)
+    if canonK == "" or self:IsSelfMatch(wireN, nil, false) then return end
+    if self:IsPrivatelyIgnored(wireN) or self:IsPrivatelyIgnored(baseN) then return end
+
+    local parts = SplitChar(message, "|")
+    local op = parts[1]
+    local proto = parts[2]
+    if proto ~= "1" then return end
+    local myFacFull = self:GetPlayerFactionFull()
+    local fCode = self:GetPlayerFactionCode()
+    local now = GetTime()
+
+    if op == "HOST" then
+        -- HOST|1|<Alliance|Horde>|<lvl>|<zone>|<sub>|<cityCode|"">|<free:1|0>
+        local fac = parts[3] or ""
+        if fac ~= "" and myFacFull ~= "Neutral" and fac ~= myFacFull then return end
+        local existing = self.liveHosts[canonK]
+        if existing and (existing.source == "FP" or existing.source == "LSSN") and (now - (existing.lastSeen or 0) <= self.HOST_STALE_SECS) then
+            return
+        end
+        if parts[8] == "0" then
+            if existing and existing.source == "PTX" then
+                self.liveHosts[canonK] = nil
+                self:NotifyUI("HOSTS_UPDATED")
+            end
+            return
+        end
+        local zoneTxt = parts[5] or ""
+        local subTxt = parts[6] or ""
+        local cityCode = parts[7] or ""
+        local inn = (cityCode ~= "" and PTX_CITY_TO_INN[cityCode] and Inns and Inns:GetInnByID(PTX_CITY_TO_INN[cityCode]))
+            or (Inns and Inns:MatchInnByLocation(zoneTxt, subTxt, 0, fCode))
+        if not inn and Inns and (zoneTxt ~= "" or subTxt ~= "") then
+            local hub = (subTxt ~= "") and subTxt or zoneTxt
+            inn = Inns:RegisterDynamicInn(hub, (zoneTxt ~= "") and zoneTxt or hub, 0, fCode)
+        end
+        if not inn then return end
+        self.liveHosts[canonK] = {
+            name = wireN,
+            baseName = baseN,
+            secondName = secN,
+            fullName = fullN,
+            wireName = wireN,
+            allowSecondName = (secN ~= ""),
+            innID = inn.id,
+            innName = Inns and Inns:FormatInnLabel(inn) or inn.name,
+            zoneLabel = (subTxt ~= "" and (zoneTxt .. " - " .. subTxt)) or zoneTxt,
+            mapID = inn.mapID or 0,
+            role = "FRIEND",
+            feeMode = "FREE",
+            feeCopper = 0,
+            autoAccept = false,
+            starSum = 0,
+            starCount = 0,
+            portsHosted = 0,
+            classFile = "MAGE",
+            level = tonumber(parts[4]) or nil,
+            source = "PTX",
+            isSelf = false,
+            lastSeen = now,
+        }
+        self:NotifyUI("HOSTS_UPDATED")
+    elseif op == "UNHOST" or op == "BYE" then
+        local changed = false
+        if self.liveHosts[canonK] and self.liveHosts[canonK].source == "PTX" then
+            self.liveHosts[canonK] = nil
+            changed = true
+        end
+        local pKey = "portal:" .. canonK
+        if op == "BYE" and self.liveHosts[pKey] and self.liveHosts[pKey].source == "PTX" then
+            self.liveHosts[pKey] = nil
+            changed = true
+        end
+        if changed then self:NotifyUI("HOSTS_UPDATED") end
+    elseif op == "HELLO" then
+        -- HELLO|1|<Alliance|Horde>|MAGE|<lvl>|<place>|<OG,UC,...>|<COME:30000,PICK:15000>|<resp>|<wait>
+        local fac = parts[3] or ""
+        if fac ~= "" and myFacFull ~= "Neutral" and fac ~= myFacFull then return end
+        local pKey = "portal:" .. canonK
+        local existingP = self.liveHosts[pKey]
+        if existingP and existingP.source == "FP" and (now - (existingP.lastSeen or 0) <= self.HOST_STALE_SECS) then
+            return
+        end
+        local mask = 0
+        local destTokens = SplitChar(parts[7] or "", ",")
+        for i = 1, #destTokens do
+            local b = PTX_CITY_TO_BIT[destTokens[i]]
+            if b and (math_floor(mask / b) % 2 == 0) then
+                mask = mask + b
+            end
+        end
+        if mask <= 0 then return end
+        local pickCopper, comeCopper = nil, nil
+        local askTokens = SplitChar(parts[8] or "", ",")
+        for i = 1, #askTokens do
+            local k, v = str_match(askTokens[i], "^([^:]+):(%d+)$")
+            if k == "PICK" then pickCopper = tonumber(v)
+            elseif k == "COME" then comeCopper = tonumber(v) end
+        end
+        local bestCopper = pickCopper or comeCopper or 0
+        self.liveHosts[pKey] = {
+            listingKey = pKey,
+            listingType = "PORTAL",
+            name = wireN,
+            baseName = baseN,
+            secondName = secN,
+            fullName = fullN,
+            wireName = wireN,
+            allowSecondName = (secN ~= ""),
+            portalMask = mask,
+            portalCities = self:FormatPortalMask(mask),
+            innID = "portal_ptx",
+            innName = self:FormatPortalMask(mask),
+            zoneLabel = parts[6] or "Azeroth",
+            mapID = 0,
+            x100 = 0,
+            y100 = 0,
+            role = "PORTAL",
+            feeMode = (bestCopper > 0) and "FIXED" or "FREE",
+            feeCopper = bestCopper,
+            autoAccept = true,
+            starSum = 0,
+            starCount = 0,
+            portsHosted = 0,
+            classFile = "MAGE",
+            level = tonumber(parts[5]) or nil,
+            source = "PTX",
+            isSelf = false,
+            lastSeen = now,
+        }
+        self:NotifyUI("HOSTS_UPDATED")
+    elseif op == "HOP" then
+        -- HOP|1|<reqId>|<mageLvl> (WHISPER from a Portaxi Mage asking to hop to our Inn!)
+        if channel ~= "WHISPER" then return end
+        local reqId = parts[3] or ""
+        if reqId == "" then return end
+        local inn = self:UpdateCurrentInn(true, true)
+        local eligible = self:IsHostingActive()
+            and inn ~= nil
+            and (not ((IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid())))
+            and (not self:IsBlockedInTransit())
+            and (not (InCombatLockdown and InCombatLockdown()))
+            and (not IsQueuedOrInLFG())
+        if not eligible then
+            self:SendWirePrefix(self.PTX_PREFIX, "HOPNO|1|" .. reqId .. "|busy", "WHISPER", wireN)
+            return
+        end
+        local function AcceptPortaxiHop()
+            self.pendingHandshakes[canonK] = {
+                nonce = reqId,
+                innID = inn.id,
+                classFile = "MAGE",
+                raceName = "Unknown",
+                ts = GetTime(),
+                windowSecs = 60,
+                bridgeProtocol = "PTX",
+                preApproved = true,
+            }
+            self:SendWirePrefix(self.PTX_PREFIX, "HOPOK|1|" .. reqId, "WHISPER", wireN)
+            self:Print(str_format("Accepted Portaxi Inn-Hop from |cfff5a623%s|r -> |cff00aeff%s|r (awaiting party invite)!", wireN, Inns and Inns:FormatInnLabel(inn) or inn.name))
+        end
+        if s.autoAcceptInInn == true or self:IsAfkHostingFree() then
+            AcceptPortaxiHop()
+        else
+            local mageLvl = tonumber(parts[4])
+            local lbl = wireN .. (mageLvl and (" (Lv" .. tostring(mageLvl) .. " Mage)") or " (Mage)")
+            self:PromptExternalVisitorConfirm(lbl, "Portaxi", false, function(ok)
+                if ok then
+                    AcceptPortaxiHop()
+                else
+                    self:SendWirePrefix(self.PTX_PREFIX, "HOPNO|1|" .. reqId .. "|declined", "WHISPER", wireN)
+                end
+            end)
+        end
+    elseif op == "HOPOK" then
+        -- HOPOK|1|<reqId>: Portaxi host accepted -> Portaxi expects the MAGE (Traveler) to send the party invite now!
+        if channel ~= "WHISPER" then return end
+        local reqId = parts[3] or ""
+        local hop = self.activeHop
+        if hop and (not hop.isHostSide) and hop.bridgeProtocol == "PTX" and hop.ptxReqId == reqId then
+            hop.hostAccepted = true
+            if C_PartyInfo and C_PartyInfo.InviteUnit then
+                pcall(C_PartyInfo.InviteUnit, wireN)
+            elseif InviteUnit then
+                pcall(InviteUnit, wireN)
+            end
+            self:Print(str_format("|cff4cff88%s accepted via Portaxi!|r Sent party invite -- click |cff00aeffCast Scroll|r once grouped.", wireN))
+            self:NotifyUI("HOP_UPDATED", hop)
+        end
+    elseif op == "HOPNO" then
+        if channel ~= "WHISPER" then return end
+        local reqId = parts[3] or ""
+        local why = parts[4] or "busy"
+        local hop = self.activeHop
+        if hop and (not hop.isHostSide) and hop.bridgeProtocol == "PTX" and hop.ptxReqId == reqId then
+            self:Print(str_format("|cfff5a623%s|r declined Portaxi Inn-Hop (%s).", wireN, tostring(why)))
+            self:NotifyUI("HOP_UPDATED", hop)
+        end
+    end
+end
+
+function FP:HandlePortalTaxiMessage(message, channel, sender)
+    local s = self:GetSettings()
+    if s.extraBridgesInterop == false or s.portalTaxiInterop == false then return end
+    local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(sender)
+    if canonK == "" or self:IsSelfMatch(wireN, nil, false) then return end
+    if self:IsPrivatelyIgnored(wireN) or self:IsPrivatelyIgnored(baseN) then return end
+
+    local parts = SplitChar(message, "^")
+    local kind = parts[1]
+    local myFacFull = self:GetPlayerFactionFull()
+    local fCode = self:GetPlayerFactionCode()
+    local now = GetTime()
+
+    if kind == "DUTY" then
+        -- DUTY^<1|0>^<ver>^<location>^<minCopper>^<scrolls>^<runes>^<Alliance|Horde>
+        local fac = parts[8] or ""
+        if fac ~= "" and myFacFull ~= "Neutral" and fac ~= myFacFull then return end
+        local pKey = "portal:" .. canonK
+        if parts[2] ~= "1" then
+            if self.liveHosts[pKey] and self.liveHosts[pKey].source == "PTAXI" then
+                self.liveHosts[pKey] = nil
+                self:NotifyUI("HOSTS_UPDATED")
+            end
+            return
+        end
+        local existingP = self.liveHosts[pKey]
+        if existingP and existingP.source == "FP" and (now - (existingP.lastSeen or 0) <= self.HOST_STALE_SECS) then
+            return
+        end
+        local mask = (fCode == "H") and (8 + 16 + 32) or (1 + 2 + 4)
+        local minCopper = math_max(0, math_floor(tonumber(parts[5]) or 0))
+        self.liveHosts[pKey] = {
+            listingKey = pKey,
+            listingType = "PORTAL",
+            name = wireN,
+            baseName = baseN,
+            secondName = secN,
+            fullName = fullN,
+            wireName = wireN,
+            allowSecondName = (secN ~= ""),
+            portalMask = mask,
+            portalCities = self:FormatPortalMask(mask),
+            innID = "portal_ptaxi",
+            innName = self:FormatPortalMask(mask),
+            zoneLabel = (parts[4] and parts[4] ~= "") and parts[4] or "Azeroth",
+            mapID = 0,
+            x100 = 0,
+            y100 = 0,
+            role = "PORTAL",
+            feeMode = (minCopper > 0) and "FIXED" or "FREE",
+            feeCopper = minCopper,
+            autoAccept = false,
+            starSum = 0,
+            starCount = 0,
+            portsHosted = 0,
+            scrollCount = tonumber(parts[6]) or 0,
+            runeCount = tonumber(parts[7]) or 0,
+            classFile = "MAGE",
+            source = "PTAXI",
+            isSelf = false,
+            lastSeen = now,
+        }
+        self:NotifyUI("HOSTS_UPDATED")
+    elseif kind == "JOB" and channel == "WHISPER" then
+        local hop = self.activeHop
+        if hop and (not hop.isHostSide) and self:NamesMatchPeer(wireN, hop.hostName) then
+            if parts[2] == "ACCEPTED" then
+                hop.hostAccepted = true
+                self:NotifyUI("HOP_UPDATED", hop)
+            end
+        end
+    end
+end
+
+function FP:HandleLimpassMessage(message, channel, sender)
+    local s = self:GetSettings()
+    if s.extraBridgesInterop == false or s.limpassInterop == false then return end
+    local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(sender)
+    if canonK == "" or self:IsSelfMatch(wireN, nil, false) then return end
+    if self:IsPrivatelyIgnored(wireN) or self:IsPrivatelyIgnored(baseN) then return end
+
+    local f = SplitChar(message, "~")
+    local op = f[1]
+    local fCode = self:GetPlayerFactionCode()
+    local now = GetTime()
+
+    if op == "Q" then
+        -- Q~<qid>~<qMapID>~<qText>: Traveler searching for resting hosts
+        if not self:IsHostingActive() or not self.currentInn then return end
+        local qid = f[2] or ""
+        if qid == "" then return end
+        local qMapID = tonumber(f[3]) or 0
+        local qText = str_lower(tostring(f[4] or ""))
+        local inn = self.currentInn
+        if qMapID > 0 and inn.mapID and inn.mapID > 0 and qMapID ~= inn.mapID then
+            return
+        end
+        if qText ~= "" and (not str_find(inn.searchBlob or "", qText, 1, true)) then
+            return
+        end
+        local delay = 0.15 + (math_random() * 1.1)
+        local function SendPresenceReply()
+            if not FP:IsHostingActive() or not FP.currentInn then return end
+            local mID, x100, y100, _, zone = FP:GetPlayerMapPosition()
+            local sub = (GetSubZoneText and GetSubZoneText()) or FP.currentInn.name or ""
+            local st = (FP:GetSettings().autoAcceptInInn or FP:IsAfkHostingFree()) and "online" or "busy"
+            local xStr = (x100 > 0) and str_format("%.4f", x100 / 1000) or ""
+            local yStr = (y100 > 0) and str_format("%.4f", y100 / 1000) or ""
+            local cleanZone = str_gsub(tostring(zone or FP.currentInn.zone or ""), "[~|\r\n]", "")
+            local cleanSub = str_gsub(tostring(sub or ""), "[~|\r\n]", "")
+            local reply = str_format(
+                "P~%s~%s~%d~%s~%s~%s~%d~%s~%s",
+                qid, st, (mID > 0 and mID) or (FP.currentInn.mapID or 0),
+                xStr, yStr, FP:GetPlayerClassFile(), FP:GetPlayerLevel(), cleanZone, cleanSub
+            )
+            FP:SendWirePrefix(FP.LIMPASS_PREFIX, reply, "WHISPER", wireN)
+        end
+        if C_Timer and C_Timer.After then
+            C_Timer.After(delay, SendPresenceReply)
+        else
+            SendPresenceReply()
+        end
+    elseif op == "P" and channel == "WHISPER" then
+        -- P~<qid>~<online|busy>~<mapID>~<x>~<y>~<CLASS>~<level>~<zone>~<sub>
+        local status = f[3]
+        if status ~= "online" and status ~= "busy" then return end
+        local existing = self.liveHosts[canonK]
+        if existing and (existing.source == "FP" or existing.source == "LSSN" or existing.source == "PTX") and (now - (existing.lastSeen or 0) <= self.HOST_STALE_SECS) then
+            return
+        end
+        local mID = tonumber(f[4]) or 0
+        local xNum = tonumber(f[5])
+        local yNum = tonumber(f[6])
+        local cls = (type(f[7]) == "string" and f[7] ~= "") and f[7] or "MAGE"
+        local zoneTxt = f[9] or ""
+        local subTxt = f[10] or ""
+        local inn = Inns and Inns:MatchInnByLocation(zoneTxt, subTxt, mID, fCode)
+        if not inn and Inns and (zoneTxt ~= "" or subTxt ~= "") then
+            local hub = (subTxt ~= "") and subTxt or zoneTxt
+            inn = Inns:RegisterDynamicInn(hub, (zoneTxt ~= "") and zoneTxt or hub, mID, fCode)
+        end
+        if not inn then return end
+        self.liveHosts[canonK] = {
+            name = wireN,
+            baseName = baseN,
+            secondName = secN,
+            fullName = fullN,
+            wireName = wireN,
+            allowSecondName = (secN ~= ""),
+            innID = inn.id,
+            innName = Inns and Inns:FormatInnLabel(inn) or inn.name,
+            zoneLabel = (subTxt ~= "" and (zoneTxt .. " - " .. subTxt)) or zoneTxt,
+            mapID = (mID > 0 and mID) or (inn.mapID or 0),
+            x100 = xNum and math_floor(xNum * 1000 + 0.5) or 0,
+            y100 = yNum and math_floor(yNum * 1000 + 0.5) or 0,
+            role = (cls == "MAGE") and "ARCANE" or "FRIEND",
+            feeMode = "FREE",
+            feeCopper = 0,
+            autoAccept = (status == "online"),
+            starSum = 0,
+            starCount = 0,
+            portsHosted = 0,
+            classFile = cls,
+            level = tonumber(f[8]) or nil,
+            source = "LIMPASS",
+            isSelf = false,
+            lastSeen = now,
+        }
+        self:NotifyUI("HOSTS_UPDATED")
+    elseif op == "R" and channel == "WHISPER" then
+        -- R~<rid>: Traveler requesting passage
+        local rid = f[2] or ""
+        if rid == "" then return end
+        local inn = self:UpdateCurrentInn(true, true)
+        if not self:IsHostingActive() or not inn then
+            self:SendWirePrefix(self.LIMPASS_PREFIX, "D~" .. rid .. "~notresting", "WHISPER", wireN)
+            return
+        end
+        if InCombatLockdown and InCombatLockdown() then
+            self:SendWirePrefix(self.LIMPASS_PREFIX, "D~" .. rid .. "~combat", "WHISPER", wireN)
+            return
+        end
+        if not self:CanHostInvitePartyMember() then
+            self:SendWirePrefix(self.LIMPASS_PREFIX, "D~" .. rid .. "~full", "WHISPER", wireN)
+            return
+        end
+        local isGrouped = (IsInGroup and SafeBoolCall(IsInGroup))
+        local mode = isGrouped and "lead" or "solo"
+        local function ApproveLimpass()
+            self.pendingHandshakes[canonK] = {
+                nonce = rid,
+                innID = inn.id,
+                classFile = "MAGE",
+                raceName = "Unknown",
+                ts = GetTime(),
+                windowSecs = 60,
+                bridgeProtocol = "LIMPASS",
+                preApproved = true,
+            }
+            self:SendWirePrefix(self.LIMPASS_PREFIX, "A~" .. rid .. "~" .. mode, "WHISPER", wireN)
+        end
+        if s.autoAcceptInInn == true or self:IsAfkHostingFree() then
+            ApproveLimpass()
+        else
+            self:SendWirePrefix(self.LIMPASS_PREFIX, "W~" .. rid, "WHISPER", wireN)
+            self:PromptExternalVisitorConfirm(wireN .. " (Mage)", "Liminal Passage", false, function(ok)
+                if ok then
+                    ApproveLimpass()
+                else
+                    self:SendWirePrefix(self.LIMPASS_PREFIX, "D~" .. rid .. "~declined", "WHISPER", wireN)
+                end
+            end)
+        end
+    elseif op == "I" and channel == "WHISPER" then
+        -- I~<rid>: Traveler asks group-leading host to send the invite
+        local rid = f[2] or ""
+        local hs = self.pendingHandshakes[canonK]
+        if hs and hs.bridgeProtocol == "LIMPASS" and hs.nonce == rid and self:CanHostInvitePartyMember() then
+            self.pendingHandshakes[canonK] = nil
+            if C_PartyInfo and C_PartyInfo.InviteUnit then
+                pcall(C_PartyInfo.InviteUnit, wireN)
+            elseif InviteUnit then
+                pcall(InviteUnit, wireN)
+            end
+        end
+    elseif op == "A" and channel == "WHISPER" then
+        -- A~<rid>~<solo|lead|same>
+        local rid = f[2] or ""
+        local groupMode = f[3] or "solo"
+        local hop = self.activeHop
+        if hop and (not hop.isHostSide) and hop.bridgeProtocol == "LIMPASS" and hop.limpassRid == rid then
+            hop.hostAccepted = true
+            if groupMode == "lead" then
+                hop.expectInviteFrom = wireN
+                self:SendWirePrefix(self.LIMPASS_PREFIX, "I~" .. rid, "WHISPER", wireN)
+                self:Print(str_format("|cff4cff88%s accepted!|r Waiting for group leader invite...", wireN))
+            else
+                if C_PartyInfo and C_PartyInfo.InviteUnit then
+                    pcall(C_PartyInfo.InviteUnit, wireN)
+                elseif InviteUnit then
+                    pcall(InviteUnit, wireN)
+                end
+                self:Print(str_format("|cff4cff88%s accepted!|r Sent party invite -- click |cff00aeffCast Scroll|r once grouped.", wireN))
+            end
+            self:NotifyUI("HOP_UPDATED", hop)
+        end
+    elseif op == "D" and channel == "WHISPER" then
+        local rid = f[2] or ""
+        local reason = f[3] or "busy"
+        local hop = self.activeHop
+        if hop and (not hop.isHostSide) and hop.bridgeProtocol == "LIMPASS" and hop.limpassRid == rid then
+            self:Print(str_format("|cfff5a623%s|r could not accept Liminal Passage (%s).", wireN, tostring(reason)))
+            self:NotifyUI("HOP_UPDATED", hop)
+        end
+    elseif op == "T" and channel == "WHISPER" then
+        local rid = f[2] or ""
+        local hop = self.activeHop
+        if hop and hop.isHostSide and (not hop.completed) and hop.bridgeProtocol == "LIMPASS" and hop.nonce == rid then
+            self:CompleteActiveHop(0, false)
+        end
+    end
+end
+
+-- ============================================================================
+-- ERR-113: Party-Target Cast Scroll Macro & CONFIRM_SUMMON Ghost-Dialog Fix
+-- ============================================================================
+
+function FP:ResolveHopHostPartyUnit()
+    local hop = self.activeHop
+    if not hop or hop.isHostSide or hop.isPortalSale or hop.completed then
+        return nil, nil
+    end
+    local hostWire = self:NormalizeName(hop.hostName or "")
+    if hostWire == "" then return nil, nil end
+    if type(UnitName) == "function" then
+        for i = 1, 4 do
+            local unit = "party" .. i
+            local exists = true
+            if type(UnitExists) == "function" then
+                exists = SafeBoolCall(UnitExists, unit)
+            end
+            if exists then
+                local ok, first, second = pcall(UnitName, unit)
+                if ok and not (type(issecretvalue) == "function" and (issecretvalue(first) or issecretvalue(second))) then
+                    if type(first) == "string" and first ~= "" then
+                        local full = (type(second) == "string" and second ~= "") and (first .. " " .. second) or first
+                        if self:NamesMatchPeer(full, hostWire) or self:NamesMatchPeer(first, hostWire) then
+                            return unit, hostWire
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nil, hostWire
+end
+
+function FP:BuildCastScrollMacroText()
+    local unit, hostWire = self:ResolveHopHostPartyUnit()
+    if unit then
+        return "/target " .. unit .. "\n/use [@" .. unit .. ",exists,nocombat] item:213548", unit
+    end
+    if type(hostWire) == "string" and hostWire ~= "" then
+        local safeTarget = str_gsub(hostWire, "[\r\n|/%c]", "")
+        safeTarget = str_sub(safeTarget, 1, 48)
+        if safeTarget ~= "" then
+            return "/targetexact " .. safeTarget .. "\n/use [exists,nocombat] item:213548", nil
+        end
+    end
+    return "/use item:213548", nil
+end
+
+function FP:HandleGroupRosterUpdate()
+    local hop = self.activeHop
+    if hop and hop.inviteAcceptedPendingRoster then
+        if IsInGroup and SafeBoolCall(IsInGroup) then
+            hop.inviteAcceptedPendingRoster = nil
+            if StaticPopup_Hide then
+                pcall(StaticPopup_Hide, "PARTY_INVITE")
+            end
+        end
+    end
+    if hop and (not hop.isHostSide) and (not hop.completed) then
+        local unit = self:ResolveHopHostPartyUnit()
+        if unit then
+            hop.groupedWithHost = true
+            hop.hostPartyUnit = unit
+            hop.hostAccepted = true
+        end
+        self:NotifyUI("HOP_UPDATED", hop)
+    end
+    if self.hostingActive and self:GetSettings().portaxiInterop ~= false then
+        self:SendPortaxiHostState(false)
+    end
+end
+
+function FP:HandleConfirmSummon()
+    local hop = self.activeHop
+    if not hop or hop.isHostSide or hop.isPortalSale or hop.completed then
+        return
+    end
+    local summoner = nil
+    if C_SummonInfo and type(C_SummonInfo.GetSummonConfirmSummoner) == "function" then
+        local ok, sName = pcall(C_SummonInfo.GetSummonConfirmSummoner)
+        if ok and not (type(issecretvalue) == "function" and issecretvalue(sName)) and type(sName) == "string" and sName ~= "" then
+            summoner = sName
+        end
+    end
+    local recentCast = (hop.scrollCastAt or 0) > 0 and ((GetTime() - hop.scrollCastAt) <= 15)
+    local matchedHost = (summoner ~= nil) and self:NamesMatchPeer(summoner, hop.hostName)
+    if (not matchedHost) and (not (summoner == nil and recentCast)) then
+        return
+    end
+    hop.summonPending = true
+    if self:GetSettings().autoConfirmScrollSummon ~= false then
+        if (not (InCombatLockdown and InCombatLockdown()))
+            and ((not PlayerCanTeleport) or SafeBoolCall(PlayerCanTeleport))
+            and C_SummonInfo and type(C_SummonInfo.ConfirmSummon) == "function"
+        then
+            local okConfirm = pcall(C_SummonInfo.ConfirmSummon)
+            if okConfirm then
+                hop.summonConfirmedAt = GetTime()
+                hop.summonPending = false
+                -- ERR-113 (FOREVER-PROBE.md #63): Blizzard leaves a blank ghost CONFIRM_SUMMON dialog after addon ConfirmSummon!
+                if StaticPopup_Hide then
+                    pcall(StaticPopup_Hide, "CONFIRM_SUMMON")
+                end
+            end
+        end
+    end
+    self:NotifyUI("HOP_UPDATED", hop)
 end
 
 function FP:HandleAddonMessage(prefix, message, channel, sender)
+    if type(issecretvalue) == "function" and (issecretvalue(prefix) or issecretvalue(message) or issecretvalue(sender)) then
+        return
+    end
     if prefix ~= self.PREFIX then
-        for i = 1, #LSSN_PREFIXES do
-            if prefix == LSSN_PREFIXES[i] then
-                HandleLSSNPassiveMessage(message, sender)
-                return
-            end
+        if prefix == self.MAGELINK_PREFIX then
+            self:HandleMageLinkMessage(message, channel, sender)
+        elseif prefix == self.PTX_PREFIX then
+            self:HandlePortaxiMessage(message, channel, sender)
+        elseif prefix == self.PTAXI_PREFIX then
+            self:HandlePortalTaxiMessage(message, channel, sender)
+        elseif prefix == self.LIMPASS_PREFIX then
+            self:HandleLimpassMessage(message, channel, sender)
         end
         return
     end
@@ -2945,8 +4504,12 @@ function FP:PruneOnCallDB()
     if #keys > self.MAX_ONCALL_DB then
         tbl_sort(keys, function(a, b)
             local ra, rb = tbl[a], tbl[b]
-            if ra.isSelf ~= rb.isSelf then return ra.isSelf == true end
-            return (tonumber(ra.lastSeenWall) or 0) > (tonumber(rb.lastSeenWall) or 0)
+            local sa, sb = (ra.isSelf == true), (rb.isSelf == true)
+            if sa ~= sb then return sa end
+            local wa = tonumber(ra.lastSeenWall) or 0
+            local wb = tonumber(rb.lastSeenWall) or 0
+            if wa ~= wb then return wa > wb end
+            return tostring(a) < tostring(b)
         end)
         for i = self.MAX_ONCALL_DB + 1, #keys do
             tbl[keys[i]] = nil
@@ -3211,39 +4774,6 @@ function FP:ResolveInnFromText(innText)
         end
     end
     return nil
-end
-
-function FP:PinLocation(innOrText)
-    local inn = (type(innOrText) == "table") and innOrText or self:ResolveInnFromText(tostring(innOrText or ""))
-    if not inn then
-        self:Print("Location note: head to |cff00aeff" .. tostring(innOrText or "requested Inn") .. "|r to host your Conscription Scroll port.")
-        return false
-    end
-    local label = Inns and Inns:FormatInnLabel(inn) or (inn.name or "Inn")
-    local mapID = tonumber(inn.mapID) or 0
-    local pinned = false
-    if mapID > 0 and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
-        local ok, pt = pcall(UiMapPoint.CreateFromCoordinates, mapID, 0.50, 0.50)
-        if ok and pt then
-            local okSet = pcall(C_Map.SetUserWaypoint, pt)
-            if okSet then
-                pinned = true
-                if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
-                    pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
-                end
-            end
-        end
-    end
-    if (not pinned) and type(_G.TomTom) == "table" and type(_G.TomTom.AddWaypoint) == "function" and mapID > 0 then
-        local okT = pcall(_G.TomTom.AddWaypoint, _G.TomTom, mapID, 0.50, 0.50, { title = "ForeverPort: " .. label })
-        if okT then pinned = true end
-    end
-    if pinned then
-        self:Print("Pinned |cff00aeff" .. label .. "|r (" .. tostring(inn.continent or "Azeroth") .. ") on your world map!")
-    else
-        self:Print("Destination: |cff00aeff" .. label .. "|r -- |cfff5a623" .. tostring(inn.continent or "Azeroth") .. "|r (Open your map to route there).")
-    end
-    return true
 end
 
 function FP:GetOnCallWhisperCooldownRemaining(entry)
@@ -3733,6 +5263,12 @@ evtFrame:RegisterEvent("TRADE_TARGET_ITEM_CHANGED")
 evtFrame:RegisterEvent("TRADE_ACCEPT_UPDATE")
 evtFrame:RegisterEvent("TRADE_CLOSED")
 evtFrame:RegisterEvent("UI_INFO_MESSAGE")
+evtFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
+evtFrame:RegisterEvent("CONFIRM_SUMMON")
+evtFrame:RegisterEvent("CANCEL_SUMMON")
+evtFrame:RegisterEvent("LOADING_SCREEN_DISABLED")
+evtFrame:RegisterEvent("CHANNEL_PASSWORD_REQUEST")
+evtFrame:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE")
 evtFrame:RegisterEvent("PLAYER_LOGOUT")
 evtFrame:RegisterEvent("PLAYER_DEAD")
 
@@ -3757,17 +5293,30 @@ unitEvtFrame:SetScript("OnEvent", function(_, event, unit, _, spellID)
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         local hop = FP.activeHop
         if not hop or hop.isHostSide or hop.completed then return end
-        local spellName = nil
-        if spellID and GetSpellInfo then
-            local ok, n = pcall(GetSpellInfo, spellID)
-            if ok and type(n) == "string" then spellName = n end
+        local isScrollSpell = false
+        if not (type(issecretvalue) == "function" and issecretvalue(spellID)) and tonumber(spellID) == FP.SCROLL_SPELL_ID then
+            isScrollSpell = true
+        else
+            local spellName = nil
+            if spellID and C_Spell and type(C_Spell.GetSpellName) == "function" then
+                local ok, n = pcall(C_Spell.GetSpellName, spellID)
+                if ok and not (type(issecretvalue) == "function" and issecretvalue(n)) and type(n) == "string" then
+                    spellName = n
+                end
+            elseif spellID and GetSpellInfo then
+                local ok, n = pcall(GetSpellInfo, spellID)
+                if ok and type(n) == "string" then spellName = n end
+            end
+            local low = str_lower(tostring(spellName or ""))
+            local targetSpell = str_lower(tostring(FP.scrollSpellName or ""))
+            if (targetSpell ~= "" and low == targetSpell)
+                or str_find(low, "liminal", 1, true)
+                or str_find(low, "passage", 1, true)
+            then
+                isScrollSpell = true
+            end
         end
-        local low = str_lower(tostring(spellName or ""))
-        local targetSpell = str_lower(tostring(FP.scrollSpellName or ""))
-        if (targetSpell ~= "" and low == targetSpell)
-            or str_find(low, "liminal", 1, true)
-            or str_find(low, "passage", 1, true)
-        then
+        if isScrollSpell then
             hop.scrollCastAt = GetTime()
             FP:NotifyUI("HOP_UPDATED", hop)
         end
@@ -3783,35 +5332,51 @@ local function CheckTravelerArrival()
     local hop = FP.activeHop
     if not hop or hop.isHostSide or hop.completed then return end
     local now = GetTime()
-    local recentlyCast = (hop.scrollCastAt or 0) > 0 and (now - hop.scrollCastAt <= 45)
+    local summonDone = (hop.summonConfirmedAt or 0) > 0 and (now - hop.summonConfirmedAt <= 60)
+    local recentlyCast = (hop.scrollCastAt or 0) > 0 and (now - hop.scrollCastAt <= 45) and (not hop.summonPending)
     local inn = FP.currentInn
     local matchedDest = (inn ~= nil and hop.innID ~= "" and inn.id == hop.innID)
-    if recentlyCast or (matchedDest and (now - (hop.startedAt or 0) <= 180)) then
+    if summonDone or (recentlyCast and matchedDest) or (matchedDest and (now - (hop.startedAt or 0) <= 180)) then
+        if StaticPopup_Hide and (hop.summonConfirmedAt or 0) > 0 then
+            pcall(StaticPopup_Hide, "CONFIRM_SUMMON")
+        end
         FP:CompleteActiveHop()
     end
 end
 
-evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
+evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
     if event == "PLAYER_LOGIN" then
+        FP._loginAt = GetTime()
         FP:GetDB()
+        FP:InstallHiddenChannelChatFilters()
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
             pcall(C_ChatInfo.RegisterAddonMessagePrefix, FP.PREFIX)
-            for i = 1, #LSSN_PREFIXES do
-                pcall(C_ChatInfo.RegisterAddonMessagePrefix, LSSN_PREFIXES[i])
-            end
+            pcall(C_ChatInfo.RegisterAddonMessagePrefix, FP.MAGELINK_PREFIX)
+            pcall(C_ChatInfo.RegisterAddonMessagePrefix, FP.PTX_PREFIX)
+            pcall(C_ChatInfo.RegisterAddonMessagePrefix, FP.PTAXI_PREFIX)
+            pcall(C_ChatInfo.RegisterAddonMessagePrefix, FP.LIMPASS_PREFIX)
         end
         FP:RefreshScrollInfo()
         FP:UpdateCurrentInn(true)
         FP:PruneOnCallDB()
         FP:SyncOnCallTicker()
+        -- Wait until /1 General is joined (or 8.0s cityless/instance fallback) before joining hidden addon channels!
         if C_Timer and C_Timer.After then
-            C_Timer.After(3.0, function()
-                FP:EnsureHiddenChannel()
-                FP:RequestOnCallSync(true)
-                if FP:GetSettings().onCallOptIn == true then
-                    FP:BroadcastOnCallState(true)
-                end
-            end)
+            local checks = { 1.5, 3.5, 6.0, 8.2 }
+            for i = 1, #checks do
+                C_Timer.After(checks[i], function()
+                    if FP:AreStandardChannelsReady() then
+                        local firstJoin = (FP.channelID == 0)
+                        FP:SyncNetworkBridges(firstJoin)
+                        if firstJoin then
+                            FP:RequestOnCallSync(true)
+                            if FP:GetSettings().onCallOptIn == true then
+                                FP:BroadcastOnCallState(true)
+                            end
+                        end
+                    end
+                end)
+            end
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
         FP:RefreshScrollInfo()
@@ -3821,6 +5386,40 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
             FP:SyncPauseWatchTicker()
         end
         CheckTravelerArrival()
+    elseif event == "LOADING_SCREEN_DISABLED" then
+        if FP.activeHop and (FP.activeHop.summonConfirmedAt or 0) > 0 and StaticPopup_Hide then
+            pcall(StaticPopup_Hide, "CONFIRM_SUMMON")
+        end
+        FP:UpdateCurrentInn(true)
+        CheckTravelerArrival()
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        FP:HandleGroupRosterUpdate()
+    elseif event == "CONFIRM_SUMMON" then
+        FP:HandleConfirmSummon()
+    elseif event == "CANCEL_SUMMON" then
+        if FP.activeHop then
+            FP.activeHop.summonPending = false
+            FP:NotifyUI("HOP_UPDATED", FP.activeHop)
+        end
+    elseif event == "CHANNEL_PASSWORD_REQUEST" then
+        if not (type(issecretvalue) == "function" and issecretvalue(arg1)) and type(arg1) == "string" then
+            FP:OnChannelPasswordLocked(arg1)
+        end
+    elseif event == "CHAT_MSG_CHANNEL_NOTICE" then
+        if not (type(issecretvalue) == "function" and (issecretvalue(arg1) or issecretvalue(arg9) or issecretvalue(arg4))) then
+            local notice = tostring(arg1 or "")
+            local chanBase = (type(arg9) == "string" and arg9 ~= "") and arg9 or tostring(arg4 or "")
+            if notice == "WRONG_PASSWORD" or notice == "BANNED" then
+                FP:OnChannelPasswordLocked(chanBase)
+            elseif (notice == "YOU_JOINED" or notice == "YOU_CHANGED") and FP:IsManagedHiddenChannel(chanBase) then
+                FP:HideAddonChannelFromChatFrames(chanBase)
+            elseif not FP:IsManagedHiddenChannel(chanBase) and (notice == "YOU_JOINED" or notice == "YOU_CHANGED") then
+                -- Standard channel (/1 General) just joined -> sync budgeted bridges immediately!
+                if FP.channelID == 0 and FP:AreStandardChannelsReady() then
+                    FP:SyncNetworkBridges(true)
+                end
+            end
+        end
     elseif event == "PLAYER_CONTROL_LOST" then
         FP:UpdateCurrentInn(false)
         FP:SyncPauseWatchTicker()
