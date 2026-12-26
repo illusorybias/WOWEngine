@@ -107,8 +107,9 @@ function FS:ApplyThemeBackdrop(frame, kind)
                 insets = { left = 2, right = 2, top = 2, bottom = 2 },
             })
             if theme == "wow" then
-                frame:SetBackdropColor(0.06, 0.06, 0.08, 0.85)
-                frame:SetBackdropBorderColor(0.55, 0.55, 0.60, 0.90)
+                -- Questie Journey-grade Standard WoW recessed espresso pane (#100D0A / #59472F)
+                frame:SetBackdropColor(0.063, 0.051, 0.039, 0.90)
+                frame:SetBackdropBorderColor(0.349, 0.278, 0.184, 0.95)
             else
                 frame:SetBackdropColor(0.06, 0.14, 0.26, 0.88)
                 frame:SetBackdropBorderColor(0.18, 0.44, 0.68, 0.90)
@@ -121,8 +122,9 @@ function FS:ApplyThemeBackdrop(frame, kind)
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             })
             if theme == "wow" then
-                frame:SetBackdropColor(0.08, 0.08, 0.10, 0.95)
-                frame:SetBackdropBorderColor(0.72, 0.62, 0.36, 1.0)
+                -- Questie Journey-grade Standard WoW charcoal window (#16120E / #B89E5C)
+                frame:SetBackdropColor(0.086, 0.071, 0.055, 0.96)
+                frame:SetBackdropBorderColor(0.722, 0.620, 0.361, 1.00)
             else
                 frame:SetBackdropColor(0.04, 0.10, 0.19, 0.97)
                 frame:SetBackdropBorderColor(0.96, 0.65, 0.14, 1.0)
@@ -139,24 +141,28 @@ local function CreateThemedFrame(frameType, name, parent, extra)
     return CreateFrame(frameType, name, parent, tmpl)
 end
 
-local function CreateCheckbox(parent, x, y, label, onClick)
+local function LockSingleLine(fs)
+    if not fs then return end
+    if fs.SetWordWrap then pcall(fs.SetWordWrap, fs, false) end
+    if fs.SetNonSpaceWrap then pcall(fs.SetNonSpaceWrap, fs, false) end
+    if fs.SetMaxLines then pcall(fs.SetMaxLines, fs, 1) end
+end
+
+local function CreateCheckbox(parent, x, y, label, onClick, labelWidth)
     local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     cb:SetSize(24, 24)
     cb:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     local txt = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     txt:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+    txt:SetWidth(tonumber(labelWidth) or 376)
+    txt:SetJustifyH("LEFT")
+    LockSingleLine(txt)
     txt:SetText(label)
     cb.labelFS = txt
     cb:SetScript("OnClick", function(selfCb)
         onClick(selfCb:GetChecked() == true)
     end)
     return cb
-end
-
-local function LockSingleLine(fs)
-    if not fs then return end
-    if fs.SetWordWrap then pcall(fs.SetWordWrap, fs, false) end
-    if fs.SetMaxLines then pcall(fs.SetMaxLines, fs, 1) end
 end
 
 -- ============================================================================
@@ -172,9 +178,11 @@ function FS:UpdateSecureSwapButton()
         return
     end
     self._pendingSecureRearm = false
-    local nextSpell = self:GetNextSwapSpellName()
+    local macroText = (type(self.GetSecureMacroText) == "function")
+        and self:GetSecureMacroText()
+        or ("/cast " .. tostring(self:GetNextSwapSpellName()))
     pcall(btn.SetAttribute, btn, "type1", "macro")
-    pcall(btn.SetAttribute, btn, "macrotext1", "/cast " .. tostring(nextSpell))
+    pcall(btn.SetAttribute, btn, "macrotext1", macroText)
 end
 
 function FS:EnsureIconStrip(pill)
@@ -407,11 +415,31 @@ function FS:EnsureTrackingPill()
         if not GameTooltip then return end
         local enabled = FS:GetEnabledTrackers()
         local lockedRec = (#enabled == 1) and enabled[1] or nil
+        local preArmPvP, pvpHumRec = false, nil
+        if type(FS.ShouldPreArmHunterPvPHumanoids) == "function" then
+            preArmPvP, pvpHumRec = FS:ShouldPreArmHunterPvPHumanoids()
+        end
         GameTooltip:SetOwner(selfB, "ANCHOR_TOP")
         GameTooltip:AddLine("|cff00aeffForeverSense|r |cfff5a623v" .. FS.VERSION .. "|r")
         GameTooltip:AddLine("Active: " .. (FS.activeTracker and ("|cff4cff88" .. tostring(FS.activeTracker.name) .. "|r") or "|cff9bb3ccNone|r"), 1, 1, 1)
         GameTooltip:AddLine(str_format("Rotation: %d/%d trackers enabled (%s)", #enabled, #(FS.availableTrackers or {}), FS:FormatPauseLabel(FS.pauseReason)), 0.85, 0.92, 1.0)
-        if lockedRec then
+        if type(FS.IsPlayerHunter) == "function" and FS:IsPlayerHunter() then
+            if FS._pvpBlockedAlert then
+                GameTooltip:AddLine("Hunter PvP: |cfff5a623PvP! Click Pill / Keybind for Track Humanoids|r", 0.96, 0.78, 0.35)
+            elseif FS._pvpHumanoidsLockActive then
+                GameTooltip:AddLine("Hunter PvP: |cff4cff88ACTIVE (Track Humanoids Held in Combat)|r", 0.3, 1.0, 0.5)
+            elseif FS._pendingPvPHumanoids then
+                GameTooltip:AddLine("Hunter PvP: |cfff5a623QUEUED (Track Humanoids After Cast)|r", 0.96, 0.78, 0.35)
+            elseif FS:GetSettings().hunterPvPHumanoids ~= false then
+                local hasHum = (type(FS.GetHunterHumanoidsTracker) == "function" and FS:GetHunterHumanoidsTracker() ~= nil)
+                GameTooltip:AddLine("Hunter PvP Auto-Humanoids: " .. (hasHum and "|cff4cff88ON|r (BGs, Arenas, Duels & World PvP)" or "|cff9bb3ccON (Learn Track Humanoids at Lvl 10)|r"), 0.85, 0.92, 1.0)
+            else
+                GameTooltip:AddLine("Hunter PvP Auto-Humanoids: |cff9bb3ccOFF (/fs pvp to enable)|r", 0.75, 0.82, 0.92)
+            end
+        end
+        if preArmPvP and pvpHumRec then
+            GameTooltip:AddLine("Left-Click: Activate PvP Humanoids (/cast !" .. tostring(pvpHumRec.name) .. ")", 0.96, 0.78, 0.35)
+        elseif lockedRec then
             local actionVerb = (FS.activeKey == lockedRec.key) and "Re-Apply Locked Tracker" or "Activate Locked Tracker"
             GameTooltip:AddLine("Left-Click: " .. actionVerb .. " (/cast " .. tostring(lockedRec.name) .. ")", 0.4, 1.0, 0.6)
         else
@@ -479,7 +507,7 @@ end
 
 function FS:RefreshPill()
     local s = self:GetSettings()
-    local shouldShow = self:IsEligible() and (s.showPill ~= false)
+    local shouldShow = (self:IsEligible() or self._pvpBlockedAlert == true) and (s.showPill ~= false)
     if not shouldShow then
         if self.pillFrame and self.pillFrame:IsShown() then
             if not (InCombatLockdown and InCombatLockdown()) then
@@ -529,6 +557,18 @@ function FS:RefreshPill()
         end
         f.barBg:Show()
         f.barFill:Show()
+    elseif reason == "PVP_ALERT" then
+        f.line2:SetText("|cfff5a623PvP! Track Humanoids|r")
+        f.barBg:Hide()
+        f.barFill:Hide()
+    elseif reason == "PVP_HUMANOIDS" then
+        f.line2:SetText("|cff4cff88PvP: Track Humanoids|r")
+        f.barBg:Hide()
+        f.barFill:Hide()
+    elseif reason == "PVP_QUEUED" then
+        f.line2:SetText("|cfff5a623PvP: Queued (Casting)|r")
+        f.barBg:Hide()
+        f.barFill:Hide()
     elseif reason == "SINGLE_LOCK" then
         local enabled = self:GetEnabledTrackers()
         local lockedRec = enabled[1]
@@ -561,7 +601,7 @@ function FS:ResetPillPosition()
 end
 
 -- ============================================================================
--- ForeverSense Settings Window (460 x 464, HIGH Strata, Dual Theme, 0 Overlaps)
+-- ForeverSense Settings Window (460 x 496, HIGH Strata, Dual Theme, 0 Overlaps)
 -- Dynamically mirrors THIS character's discovered exclusive spell trackers!
 -- ============================================================================
 
@@ -570,7 +610,7 @@ local MAX_SETTINGS_TRACKER_CBS = 10
 function FS:EnsureSettingsFrame()
     if self.settingsFrame then return self.settingsFrame end
     local f = CreateThemedFrame("Frame", "ForeverSenseSettingsFrame", UIParent)
-    f:SetSize(460, 464)
+    f:SetSize(460, 496)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 16)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -589,6 +629,9 @@ function FS:EnsureSettingsFrame()
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+    title:SetWidth(296)
+    title:SetJustifyH("LEFT")
+    LockSingleLine(title)
     title:SetText("|cff00aeffForeverSense|r |cfff5a623v" .. self.VERSION .. "|r")
 
     local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
@@ -610,7 +653,7 @@ function FS:EnsureSettingsFrame()
     statusLbl:SetJustifyV("TOP")
     f.statusLbl = statusLbl
 
-    -- Inner Panel (432 x 346 at y = -74..-420)
+    -- Inner Panel (432 x 378 at y = -74..-452)
     local panel = CreateThemedFrame("Frame", nil, f)
     panel:SetPoint("TOPLEFT", 14, -74)
     panel:SetPoint("BOTTOMRIGHT", -14, 44)
@@ -619,9 +662,12 @@ function FS:EnsureSettingsFrame()
     local c = {}
     f.ctrl = c
 
-    -- Section A: Dynamic Per-Character Tracker Selection (2 columns x 5 rows, y = -8..-134)
+    -- Section A: Dynamic Per-Character Tracker Selection (2 columns x 5 rows, y = -8..-132)
     local trkHdr = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     trkHdr:SetPoint("TOPLEFT", 12, -8)
+    trkHdr:SetWidth(408)
+    trkHdr:SetJustifyH("LEFT")
+    LockSingleLine(trkHdr)
     trkHdr:SetText("|cfff5a623This Character's Trackers (Checked = Included in Cycle):|r")
 
     c.trackerCBs = {}
@@ -634,7 +680,7 @@ function FS:EnsureSettingsFrame()
             if cb._trackerKey then
                 FS:ToggleTrackerEnabled(cb._trackerKey, false)
             end
-        end)
+        end, 178)
         cb:SetSize(20, 20)
         cb:Hide()
         c.trackerCBs[i] = cb
@@ -646,13 +692,16 @@ function FS:EnsureSettingsFrame()
     c.noTrackersLbl:SetJustifyH("LEFT")
     c.noTrackersLbl:Hide()
 
-    -- Section B: Auto-Cycle & Safety Settings (y = -140..-306)
+    -- Section B: Auto-Cycle, Hunter PvP & Safety Settings (y = -140..-345)
     c.cbAutoCycle = CreateCheckbox(panel, 10, -140, "Enable Smart Auto-Cycle (9 Safety Pause Gates)", function(v)
         FS:SetAutoCycle(v, false)
-    end)
+    end, 376)
 
     local ivLbl = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     ivLbl:SetPoint("TOPLEFT", 14, -172)
+    ivLbl:SetWidth(94)
+    ivLbl:SetJustifyH("LEFT")
+    LockSingleLine(ivLbl)
     ivLbl:SetText("Swap Interval:")
 
     local ivPresets = { 2, 3, 5, 7, 10 }
@@ -671,60 +720,74 @@ function FS:EnsureSettingsFrame()
         FS:GetSettings().showIconStrip = v
         if v then FS:GetSettings().stripCollapsed = false end
         FS:RefreshPill()
-    end)
+    end, 376)
 
-    c.cbPauseCity = CreateCheckbox(panel, 10, -220, "Pause Auto-Cycle in Major Cities / Inns (Rested)", function(v)
+    c.cbPauseCity = CreateCheckbox(panel, 10, -221, "Pause Auto-Cycle in Major Cities / Inns (Rested)", function(v)
         FS:GetSettings().pauseInCity = v
         FS:SyncCycleTicker()
         FS:RefreshAllUI()
-    end)
+    end, 376)
 
-    c.cbPauseInst = CreateCheckbox(panel, 10, -244, "Pause Auto-Cycle Inside Dungeons / Raids / BGs", function(v)
+    c.cbPauseInst = CreateCheckbox(panel, 10, -246, "Pause Auto-Cycle Inside Dungeons / Raids / BGs", function(v)
         FS:GetSettings().pauseInInstance = v
         FS:SyncCycleTicker()
         FS:RefreshAllUI()
-    end)
+    end, 376)
 
-    c.cbShowPill = CreateCheckbox(panel, 10, -268, "Show Draggable Pill", function(v)
+    c.cbHunterPvP = CreateCheckbox(panel, 10, -271, "Hunter PvP Combat: Auto-Cast Track Humanoids", function(v)
+        FS:SetHunterPvPHumanoids(v, false)
+    end, 376)
+    c.cbHunterPvP:SetScript("OnEnter", function(selfB)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfB, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("|cff00aeffHunter PvP Auto-Track Humanoids|r", 1, 1, 1)
+        GameTooltip:AddLine("Automatically activates Track Humanoids (19883) whenever a Hunter enters PvP combat (Battlegrounds, Arenas, Duels, or World PvP vs enemy players) if not already active.", 0.85, 0.92, 1.0, true)
+        GameTooltip:AddLine("Never interrupts Aimed Shot / Volley / Mend Pet casts, never breaks Feign Death, skips plain PvE mobs, and restores your PvE tracking state when combat ends!", 0.4, 1.0, 0.6, true)
+        GameTooltip:Show()
+    end)
+    c.cbHunterPvP:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    c.cbShowPill = CreateCheckbox(panel, 10, -296, "Show Draggable Pill", function(v)
         FS:GetSettings().showPill = v
         FS:RefreshPill()
-    end)
+    end, 174)
 
-    c.cbLockPill = CreateCheckbox(panel, 220, -268, "Lock Pill Position", function(v)
+    c.cbLockPill = CreateCheckbox(panel, 220, -296, "Lock Pill Position", function(v)
         FS:GetSettings().pillLocked = v
-    end)
+    end, 174)
 
-    c.cbSeparate = CreateCheckbox(panel, 10, -292, "Keep Separate Standalone Minimap Icon", function(v)
+    c.cbSeparate = CreateCheckbox(panel, 10, -321, "Keep Separate Standalone Minimap Icon", function(v)
         local db = FS:GetDB()
         db.settings.separateMinimapIcon = v
         db.separateMinimapIcon = v
         if type(_G.IllusoryBiasHub) == "table" and type(_G.IllusoryBiasHub.RefreshMinimapButtons) == "function" then
             _G.IllusoryBiasHub:RefreshMinimapButtons()
         end
-    end)
+    end, 376)
 
     c.btnPause = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     c.btnPause:SetSize(130, 24)
-    c.btnPause:SetPoint("TOPLEFT", 12, -318)
+    c.btnPause:SetPoint("TOPLEFT", 12, -348)
     c.btnPause:SetScript("OnClick", function() FS:TogglePause(false) end)
 
     c.btnTheme = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     c.btnTheme:SetSize(152, 24)
-    c.btnTheme:SetPoint("TOPLEFT", 150, -318)
+    c.btnTheme:SetPoint("TOPLEFT", 150, -348)
     c.btnTheme:SetScript("OnClick", function()
         FS:ToggleActiveTheme(true)
     end)
 
     local btnReset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     btnReset:SetSize(110, 24)
-    btnReset:SetPoint("TOPLEFT", 310, -318)
+    btnReset:SetPoint("TOPLEFT", 310, -348)
     btnReset:SetText("Reset Pill")
     btnReset:SetScript("OnClick", function() FS:ResetPillPosition() end)
 
     local keyHint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     keyHint:SetPoint("BOTTOMLEFT", 14, 16)
-    keyHint:SetWidth(350)
+    keyHint:SetWidth(346)
     keyHint:SetJustifyH("LEFT")
+    LockSingleLine(keyHint)
     keyHint:SetText("Keybind: ESC -> Options -> Keybindings -> ForeverSense")
 
     local closeFoot = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -750,9 +813,13 @@ function FS:RefreshSettingsFrame()
 
     if self:IsEligible() then
         local actTxt = self.activeTracker and ("|cff4cff88" .. tostring(self.activeTracker.name) .. "|r") or "|cff9bb3ccNone|r"
+        local pvpTag = ""
+        if type(self.IsPlayerHunter) == "function" and self:IsPlayerHunter() then
+            pvpTag = "  |  Hunter PvP: " .. ((s.hunterPvPHumanoids ~= false) and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r")
+        end
         f.statusLbl:SetText(str_format(
-            "|cff4cff88Active:|r %d exclusive trackers discovered (%d in cycle)  |  Now: %s\nStatus: |cff00aeff%s|r",
-            #avail, #enabled, actTxt, self:FormatPauseLabel(self.pauseReason)
+            "|cff4cff88Active:|r %d exclusive trackers discovered (%d in cycle)  |  Now: %s\nStatus: |cff00aeff%s|r%s",
+            #avail, #enabled, actTxt, self:FormatPauseLabel(self.pauseReason), pvpTag
         ))
     else
         f.statusLbl:SetText(str_format(
@@ -787,6 +854,9 @@ function FS:RefreshSettingsFrame()
     c.cbShowStrip:SetChecked(s.showIconStrip ~= false)
     c.cbPauseCity:SetChecked(s.pauseInCity ~= false)
     c.cbPauseInst:SetChecked(s.pauseInInstance ~= false)
+    if c.cbHunterPvP then
+        c.cbHunterPvP:SetChecked(s.hunterPvPHumanoids ~= false)
+    end
     c.cbShowPill:SetChecked(s.showPill ~= false)
     c.cbLockPill:SetChecked(s.pillLocked == true)
     c.cbSeparate:SetChecked(s.separateMinimapIcon == true)
@@ -839,10 +909,10 @@ local FS_GUIDE_STEPS = {
             .. "|cff00aeff- Any Combo Works:|r Click icons to build Beasts + Humanoids + Herbs, Minerals + Herbs + Beasts, or Track Undead + Herbs -- click v/^ anytime to tuck the strip!",
     },
     {
-        title = "9 Safety Pause Gates & Zero-Taint Keybind",
-        heading = "|cff00aeff3. Smart Auto-Cycle, 9 Safety Gates & Keybind|r",
-        body = "Auto-Cycle rotates round-robin every 2-10s (default 3s) and pauses automatically in Combat, Gathering/Casting, Looting, Flight Paths, Dead, AFK, Instances & Rested Cities.\n\n"
-            .. "|cff4cff88- Smart Yield:|r Manually turning on any excluded spell tracker pauses Auto-Cycle cleanly until you turn it off.\n"
+        title = "9 Safety Gates, Hunter PvP & Keybind",
+        heading = "|cff00aeff3. Smart Auto-Cycle, Hunter PvP & Keybind|r",
+        body = "Auto-Cycle rotates round-robin every 2-10s (default 3s) and pauses automatically in Combat, Gathering/Casting, Looting, Flight Paths, Dead, Feign Death, AFK, Instances & Rested Cities.\n\n"
+            .. "|cff4cff88- Hunter PvP Auto-Humanoids:|r Automatically casts Track Humanoids when a Hunter enters PvP combat (BGs, Arenas, Duels & World PvP) without interrupting Aimed Shot or Feign Death!\n"
             .. "|cfff5a623- 1-Click & Keybind:|r Left-Click pill (or bind ForeverSense in Keybindings) to cycle via zero-taint /cast; Right-Click pauses/resumes!",
     },
     {
@@ -850,8 +920,8 @@ local FS_GUIDE_STEPS = {
         heading = "|cfff5a6234. Slash Commands & Dual Visual Themes|r",
         body = "Switch live between IllusoryBias Navy & Gold and Standard WoW themes anytime (auto-synced with WOWEngine).\n\n"
             .. "|cfff5a623Core Slash Commands:|r\n"
-            .. "|cff00aeff/fs|r (Settings)  |  |cff00aeff/fs toggle|r (Pause/Resume)  |  |cff00aeff/fs strip|r (Icon Strip)\n"
-            .. "|cff00aeff/fs interval 4|r (Set 2-10s)  |  |cff00aeff/fs reset|r (Reset Pill)  |  |cff00aeff/fs guide|r",
+            .. "|cff00aeff/fs|r (Settings)  |  |cff00aeff/fs toggle|r (Pause/Resume)  |  |cff00aeff/fs pvp|r (Hunter PvP Toggle)\n"
+            .. "|cff00aeff/fs strip|r (Icon Strip)  |  |cff00aeff/fs interval 4|r (2-10s)  |  |cff00aeff/fs guide|r",
     },
 }
 
@@ -1161,6 +1231,9 @@ end
 FS:RegisterUIListener("ForeverSenseMainUI", function(kind)
     if kind == "TICK_PROGRESS" then
         FS:RefreshPill()
+    elseif kind == "ZONE_UPDATED" or kind == "TARGET_UPDATED" or kind == "PRE_COMBAT_ENGAGE" then
+        FS:UpdateSecureSwapButton()
+        FS:RefreshPill()
     elseif kind == "COMBAT_ENDED" then
         if FS._pendingSecureRearm then
             FS:UpdateSecureSwapButton()
@@ -1193,6 +1266,17 @@ SlashCmdList["FOREVERSENSE"] = function(msg)
         FS:ShowGuide(1, true)
     elseif cmd == "toggle" or cmd == "pause" or cmd == "resume" then
         FS:TogglePause(false)
+    elseif cmd == "pvp" or cmd == "hunterpvp" then
+        local rLow = str_lower(str_gsub(str_gsub(tostring(rest or ""), "^%s+", ""), "%s+$", ""))
+        local nextVal
+        if rLow == "on" or rLow == "true" or rLow == "1" or rLow == "enable" then
+            nextVal = true
+        elseif rLow == "off" or rLow == "false" or rLow == "0" or rLow == "disable" then
+            nextVal = false
+        else
+            nextVal = not (FS:GetSettings().hunterPvPHumanoids ~= false)
+        end
+        FS:SetHunterPvPHumanoids(nextVal, false)
     elseif cmd == "strip" or cmd == "icons" then
         local s = FS:GetSettings()
         s.showIconStrip = not (s.showIconStrip ~= false)
@@ -1236,7 +1320,7 @@ SlashCmdList["FOREVERSENSE"] = function(msg)
         end
         FS:Print("Keep Separate Minimap Icon: " .. (nv and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     else
-        FS:Print("Commands: |cfff5a623/fs|r (Settings), |cfff5a623/fs toggle|r (Pause/Resume), |cfff5a623/fs strip|r (Icon Strip), |cfff5a623/fs swap|r, |cfff5a623/fs interval <2-10>|r, |cfff5a623/fs pill|r, |cfff5a623/fs reset|r, |cfff5a623/fs guide|r, |cfff5a623/fs theme|r.")
+        FS:Print("Commands: |cfff5a623/fs|r (Settings), |cfff5a623/fs toggle|r (Pause/Resume), |cfff5a623/fs pvp|r (Hunter PvP Humanoids), |cfff5a623/fs strip|r (Icon Strip), |cfff5a623/fs swap|r, |cfff5a623/fs interval <2-10>|r, |cfff5a623/fs pill|r, |cfff5a623/fs reset|r, |cfff5a623/fs guide|r, |cfff5a623/fs theme|r.")
     end
 end
 

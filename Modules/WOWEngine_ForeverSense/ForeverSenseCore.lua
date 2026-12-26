@@ -40,7 +40,7 @@ _G.BINDING_HEADER_FOREVERSENSE = "ForeverSense (Universal Multi-Tracker Swapper)
 _G["BINDING_NAME_CLICK ForeverSenseSwapBtn:LeftButton"] = "Cycle Next Enabled Tracker"
 
 local FS = {}
-FS.VERSION = "1.1.0.01"
+FS.VERSION = "1.2.0"
 FS.ADDON_NAME = addonName or "ForeverSense"
 FS.IS_WOWENGINE_HOST = isWOWEngineHost
 
@@ -49,6 +49,8 @@ FS.IS_WOWENGINE_HOST = isWOWEngineHost
 -- so any Undead racial or custom WoW: Forever 1.60.1 spell tracker is auto-discovered immediately!
 FS.FIND_MINERALS_ID = 2580
 FS.FIND_HERBS_ID = 2383
+FS.TRACK_HUMANOIDS_HUNTER_ID = 19883
+FS.FEIGN_DEATH_ID = 5384
 FS.MINING_ICON = "Interface\\Icons\\Spell_Nature_Earthquake"
 FS.HERB_ICON = "Interface\\Icons\\INV_Misc_Flower_02"
 
@@ -84,6 +86,8 @@ FS.MAX_INTERVAL = 10
 FS.DEFAULT_INTERVAL = 3
 FS.SINGLE_LOCK_RETRY_THROTTLE = 0.50
 FS.SINGLE_LOCK_MAX_AUTO_RETRIES = 3
+FS.PVP_HUMANOIDS_RETRY_THROTTLE = 0.50
+FS.PVP_HUMANOIDS_MAX_RETRIES = 3
 
 -- Runtime state (strictly in-memory)
 FS.wowEngineNS = isWOWEngineHost and NS or nil
@@ -104,6 +108,19 @@ FS._lastSingleLockAttemptAt = 0
 FS._lastSingleLockAttemptKey = nil
 FS._singleLockRetryCount = 0
 FS._singleLockVerifyQueued = false
+FS._pvpHumanoidsLockActive = false
+FS._pendingPvPHumanoids = false
+FS._pvpBlockedAlert = false
+FS._pvpCombatSetTrackingBlocked = false
+FS._pvpManualOverrideInCombat = false
+FS._lastPvPHumanoidsAttemptAt = 0
+FS._pvpHumanoidsRetryCount = 0
+FS._pvpVerifyQueued = false
+FS._prePvPActiveKey = nil
+FS._prePvPWasAlreadyHumanoids = false
+FS._pendingPostPvPRestoreKey = nil
+FS._duelActive = false
+FS._duelRequested = false
 FS.isLooting = false
 FS.userPaused = false
 FS.pauseReason = nil
@@ -258,6 +275,7 @@ function FS:GetDB()
     end
     if s.pauseInCity == nil then s.pauseInCity = true end
     if s.pauseInInstance == nil then s.pauseInInstance = true end
+    if s.hunterPvPHumanoids == nil then s.hunterPvPHumanoids = true end
     if s.showPill == nil then s.showPill = true end
     if s.showIconStrip == nil then s.showIconStrip = true end
     if s.stripCollapsed == nil then s.stripCollapsed = false end
@@ -437,6 +455,28 @@ function FS:SyncManualOverrideState()
     local activeKey = self.activeKey
     local activeTracker = self.activeTracker
 
+    if self._pvpHumanoidsLockActive == true then
+        local humRec = self:GetHunterHumanoidsTracker()
+        if humRec and activeKey == humRec.key then
+            self._managedActiveKey = activeKey
+            self._externalOverrideKey = nil
+            self.unselectedActiveName = nil
+            return
+        elseif activeKey ~= nil and humRec and activeKey ~= humRec.key then
+            if activeKey == self._prePvPActiveKey and (GetTime() - (self._lastPvPHumanoidsAttemptAt or 0)) < 0.60 then
+                -- Async server swap still in-flight from pre-PvP buff: keep clean
+                self._externalOverrideKey = nil
+                self.unselectedActiveName = nil
+                return
+            end
+            -- Hunter manually switched to another tracker mid-PvP fight (e.g. Track Hidden): respect it!
+            self._pvpManualOverrideInCombat = true
+            self._externalOverrideKey = activeKey
+            self.unselectedActiveName = (activeTracker and activeTracker.name) or "Other Tracker"
+            return
+        end
+    end
+
     if not activeKey then
         self._managedActiveKey = nil
         self._externalOverrideKey = nil
@@ -564,6 +604,610 @@ function FS:ToggleTrackerEnabled(key, quiet)
 end
 
 -- ============================================================================
+-- FU-128: Hunter PvP Combat Auto-Track Humanoids (Zero-Taint 16001 Engine)
+-- ============================================================================
+
+function FS:IsPlayerHunter()
+    if type(UnitClass) ~= "function" then return false end
+    local ok, _, classFile = pcall(UnitClass, "player")
+    if (not ok) or IsSecretVal(classFile) then return false end
+    return classFile == "HUNTER"
+end
+
+function FS:GetHunterHumanoidsSpellName()
+    if C_Spell and type(C_Spell.GetSpellName) == "function" then
+        local n = SafeStr(C_Spell.GetSpellName, self.TRACK_HUMANOIDS_HUNTER_ID)
+        if n ~= "" then return n end
+    end
+    return "Track Humanoids"
+end
+
+function FS:GetHunterHumanoidsTracker()
+    if not self:IsPlayerHunter() then return nil end
+    local locLow = str_lower(self:GetHunterHumanoidsSpellName())
+
+    for _, rec in ipairs(self.availableTrackers or {}) do
+        if (not rec.druidCat) and (
+            rec.spellID == self.TRACK_HUMANOIDS_HUNTER_ID
+            or (tonumber(rec.spellID or 0) == 0 and (str_lower(rec.name) == "track humanoids" or str_lower(rec.name) == locLow))
+        ) then
+            -- Refresh live minimapIndex if needed
+            if (not rec.minimapIndex) and C_Minimap and type(C_Minimap.GetNumTrackingTypes) == "function" then
+                local okN, numTypes = pcall(C_Minimap.GetNumTrackingTypes)
+                if okN and (not IsSecretVal(numTypes)) and type(numTypes) == "number" then
+                    for i = 1, numTypes do
+                        local name, tex, active, spellID, kind = SafeTrackingInfo(i)
+                        if kind == "spell" and name and (
+                            spellID == self.TRACK_HUMANOIDS_HUNTER_ID
+                            or str_lower(name) == "track humanoids"
+                            or str_lower(name) == locLow
+                        ) then
+                            rec.minimapIndex = i
+                            rec.icon = tex or rec.icon
+                            rec.active = (active == true)
+                            break
+                        end
+                    end
+                end
+            end
+            return rec
+        end
+    end
+
+    -- Direct C_Minimap fallback in case DiscoverTrackers has not run yet
+    if C_Minimap and type(C_Minimap.GetNumTrackingTypes) == "function" then
+        local okN, numTypes = pcall(C_Minimap.GetNumTrackingTypes)
+        if okN and (not IsSecretVal(numTypes)) and type(numTypes) == "number" then
+            for i = 1, numTypes do
+                local name, tex, active, spellID, kind = SafeTrackingInfo(i)
+                if kind == "spell" and name and spellID ~= 5225 and (
+                    spellID == self.TRACK_HUMANOIDS_HUNTER_ID
+                    or str_lower(name) == "track humanoids"
+                    or str_lower(name) == locLow
+                ) then
+                    local resolvedID = (spellID and spellID > 0) and spellID or self.TRACK_HUMANOIDS_HUNTER_ID
+                    return {
+                        key = MakeTrackerKey(resolvedID, name),
+                        spellID = resolvedID,
+                        name = name,
+                        short = "Humanoids",
+                        icon = tex or "Interface\\Icons\\Spell_Holy_PrayerOfHealing",
+                        minimapIndex = i,
+                        active = (active == true),
+                        isGathering = false,
+                        druidCat = false,
+                    }
+                end
+            end
+        end
+    end
+    return nil
+end
+
+function FS:IsHunterHumanoidsCurrentlyActive(humanoidsRec)
+    local rec = humanoidsRec or self:GetHunterHumanoidsTracker()
+    if not rec then return false end
+    local locLow = str_lower(self:GetHunterHumanoidsSpellName())
+
+    -- 1. Authoritative live C_Minimap check (refreshes index if tracking slots shifted)
+    local hasMinimapAPI = (C_Minimap and type(C_Minimap.GetTrackingInfo) == "function")
+    local checkedMinimap = false
+    if hasMinimapAPI and rec.minimapIndex then
+        local name, _, active, spellID, kind = SafeTrackingInfo(rec.minimapIndex)
+        if kind == "spell" and name and (
+            spellID == self.TRACK_HUMANOIDS_HUNTER_ID
+            or str_lower(name) == str_lower(rec.name)
+            or str_lower(name) == locLow
+        ) then
+            checkedMinimap = true
+            rec.active = (active == true)
+            if active == true then
+                self.activeKey = rec.key
+                self.activeTracker = rec
+                return true
+            end
+        elseif C_Minimap.GetNumTrackingTypes then
+            local okN, numTypes = pcall(C_Minimap.GetNumTrackingTypes)
+            if okN and (not IsSecretVal(numTypes)) and type(numTypes) == "number" then
+                for i = 1, numTypes do
+                    local n2, _, act2, sid2, k2 = SafeTrackingInfo(i)
+                    if k2 == "spell" and n2 and sid2 ~= 5225 and (
+                        sid2 == self.TRACK_HUMANOIDS_HUNTER_ID
+                        or str_lower(n2) == "track humanoids"
+                        or str_lower(n2) == locLow
+                    ) then
+                        rec.minimapIndex = i
+                        rec.active = (act2 == true)
+                        checkedMinimap = true
+                        if act2 == true then
+                            self.activeKey = rec.key
+                            self.activeTracker = rec
+                            return true
+                        end
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2. Aura check (19883)
+    if C_UnitAuras and type(C_UnitAuras.GetPlayerAuraBySpellID) == "function" then
+        local okA, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, self.TRACK_HUMANOIDS_HUNTER_ID)
+        if okA and (not IsSecretVal(aura)) and aura ~= nil then
+            return true
+        end
+    end
+
+    -- 3. Fallback runtime state when C_Minimap slot was not available
+    if (not checkedMinimap) and self.activeKey == rec.key then
+        return true
+    end
+    return false
+end
+
+function FS:IsFeignDeathActive()
+    if not self:IsPlayerHunter() then return false end
+    if C_UnitAuras and type(C_UnitAuras.GetPlayerAuraBySpellID) == "function" then
+        local okFD, fdAura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, self.FEIGN_DEATH_ID)
+        if okFD and (not IsSecretVal(fdAura)) and fdAura ~= nil then
+            return true
+        end
+    end
+    local fdNameLow = "feign death"
+    if C_Spell and type(C_Spell.GetSpellName) == "function" then
+        local n = SafeStr(C_Spell.GetSpellName, self.FEIGN_DEATH_ID)
+        if n ~= "" then fdNameLow = str_lower(n) end
+    end
+    if C_UnitAuras and type(C_UnitAuras.GetAuraDataByIndex) == "function" then
+        for i = 1, 40 do
+            local okA, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if (not okA) or IsSecretVal(aura) or type(aura) ~= "table" then break end
+            local sid = (not IsSecretVal(aura.spellId)) and tonumber(aura.spellId) or nil
+            local aname = (not IsSecretVal(aura.name) and type(aura.name) == "string") and str_lower(aura.name) or ""
+            if sid == self.FEIGN_DEATH_ID or aname == "feign death" or aname == fdNameLow then
+                return true
+            end
+        end
+    elseif type(UnitBuff) == "function" then
+        for i = 1, 40 do
+            local okB, bName, _, _, _, _, _, _, _, _, bSpellID = pcall(UnitBuff, "player", i)
+            if (not okB) or IsSecretVal(bName) or bName == nil then break end
+            local sid = (not IsSecretVal(bSpellID)) and tonumber(bSpellID) or nil
+            local aname = (type(bName) == "string") and str_lower(bName) or ""
+            if sid == self.FEIGN_DEATH_ID or aname == "feign death" or aname == fdNameLow then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function FS:IsInPvPInstance()
+    if type(IsInInstance) ~= "function" then return false, "none" end
+    local okI, _, instType = pcall(IsInInstance)
+    if (not okI) or IsSecretVal(instType) or type(instType) ~= "string" then
+        return false, "none"
+    end
+    if instType == "pvp" or instType == "arena" then
+        return true, instType
+    end
+    return false, instType
+end
+
+function FS:IsHostilePlayerUnit(u)
+    if type(u) ~= "string" or u == "" then return false end
+    if not SafeBool(UnitExists, u) then return false end
+    if not SafeBool(UnitIsPlayer, u) then return false end
+    if SafeBool(UnitIsDeadOrGhost, u) then return false end
+    if SafeBool(UnitCanAttack, "player", u) or SafeBool(UnitIsEnemy, "player", u) then
+        return true
+    end
+    return false
+end
+
+local DIRECT_PVP_UNITS = { "target", "pettarget", "softenemy", "focus" }
+local AMBIENT_PVP_UNITS = { "mouseover", "softenemy", "focus" }
+
+function FS:IsInPvPCombatContext(triggerEvent)
+    local isOutgoingEngage = (triggerEvent == "PLAYER_ENTER_COMBAT" or triggerEvent == "START_AUTOREPEAT_SPELL")
+    local isPrearmCheck = (triggerEvent == "PREARM")
+    local isInCombatNow = (triggerEvent == "PLAYER_REGEN_DISABLED")
+        or SafeBool(InCombatLockdown)
+        or SafeBool(UnitAffectingCombat, "player")
+        or SafeBool(UnitAffectingCombat, "pet")
+
+    -- 1. Battleground or Arena Instance
+    local inPvPInst, instType = self:IsInPvPInstance()
+    if inPvPInst and (isOutgoingEngage or isInCombatNow or isPrearmCheck) then
+        return true, instType
+    end
+
+    if (not isOutgoingEngage) and (not isInCombatNow) and (not isPrearmCheck) then
+        return false, nil
+    end
+
+    -- 2. Active Duel (DUEL_INBOUNDS / DUEL_REQUESTED -> DUEL_FINISHED)
+    if self._duelActive == true then
+        return true, "duel"
+    end
+    if self._duelRequested == true then
+        local hasNonPlayerTarget = SafeBool(UnitExists, "target") and (not SafeBool(UnitIsPlayer, "target"))
+        if not hasNonPlayerTarget then
+            return true, "duel"
+        end
+    end
+
+    -- 3A. Direct Hunter / Pet Target Engage
+    if self:IsHostilePlayerUnit("target") or self:IsHostilePlayerUnit("pettarget") then
+        return true, "target"
+    end
+
+    -- Check softenemy / focus when either no non-player PvE mob is targeted OR that unit is actively fighting/targeting us
+    local hasPvEMobTarget = SafeBool(UnitExists, "target") and (not SafeBool(UnitIsPlayer, "target"))
+    for _, u in ipairs(DIRECT_PVP_UNITS) do
+        if u ~= "target" and u ~= "pettarget" and self:IsHostilePlayerUnit(u) then
+            if (not hasPvEMobTarget)
+                or SafeBool(UnitAffectingCombat, u)
+                or SafeBool(UnitIsUnit, u .. "target", "player")
+                or SafeBool(UnitIsUnit, u .. "target", "pet")
+            then
+                return true, u
+            end
+        end
+    end
+
+    if isPrearmCheck then
+        return false, nil
+    end
+
+    -- 3B. Ambushed / Multi-Target World PvP (mouseover, nameplates, party/raid targets)
+    if isInCombatNow then
+        for _, u in ipairs(AMBIENT_PVP_UNITS) do
+            if self:IsHostilePlayerUnit(u) and (
+                SafeBool(UnitAffectingCombat, u)
+                or SafeBool(UnitIsUnit, u .. "target", "player")
+                or SafeBool(UnitIsUnit, u .. "target", "pet")
+            ) then
+                return true, u
+            end
+        end
+        for i = 1, 40 do
+            local np = "nameplate" .. tostring(i)
+            if self:IsHostilePlayerUnit(np) and (
+                SafeBool(UnitAffectingCombat, np)
+                or SafeBool(UnitIsUnit, np .. "target", "player")
+                or SafeBool(UnitIsUnit, np .. "target", "pet")
+            ) then
+                return true, np
+            end
+        end
+        if SafeBool(IsInRaid) then
+            for i = 1, 40 do
+                local rt = "raid" .. tostring(i) .. "target"
+                if self:IsHostilePlayerUnit(rt) and (
+                    SafeBool(UnitAffectingCombat, rt)
+                    or SafeBool(UnitIsUnit, rt .. "target", "player")
+                    or SafeBool(UnitIsUnit, rt .. "target", "pet")
+                ) then
+                    return true, rt
+                end
+            end
+        elseif SafeBool(IsInGroup) then
+            for i = 1, 4 do
+                local pt = "party" .. tostring(i) .. "target"
+                if self:IsHostilePlayerUnit(pt) and (
+                    SafeBool(UnitAffectingCombat, pt)
+                    or SafeBool(UnitIsUnit, pt .. "target", "player")
+                    or SafeBool(UnitIsUnit, pt .. "target", "pet")
+                ) then
+                    return true, pt
+                end
+            end
+        end
+    end
+
+    return false, nil
+end
+
+function FS:EvaluateHunterPvPTracking(triggerEvent)
+    local s = self:GetSettings()
+    if s.hunterPvPHumanoids == false then return false, "DISABLED" end
+    if not self:IsPlayerHunter() then return false, "NOT_HUNTER" end
+
+    local humanoidsRec = self:GetHunterHumanoidsTracker()
+    if not humanoidsRec then return false, "SPELL_NOT_KNOWN" end
+
+    -- Respect manual mid-combat tracker switch (e.g. Hunter manually selected Track Hidden during PvP fight)
+    if self._pvpHumanoidsLockActive and self._pvpManualOverrideInCombat and self.activeKey ~= nil then
+        return false, "MANUAL_IN_COMBAT"
+    end
+
+    local inPvPCombat = self:IsInPvPCombatContext(triggerEvent)
+    if (not inPvPCombat) and self._pendingPvPHumanoids and (
+        SafeBool(InCombatLockdown) or SafeBool(UnitAffectingCombat, "player") or SafeBool(UnitAffectingCombat, "pet")
+    ) then
+        inPvPCombat = true
+    end
+    if not inPvPCombat then
+        return false, "NOT_PVP_COMBAT"
+    end
+
+    -- Safety Guard 1: Dead / Ghost
+    if SafeBool(UnitIsDeadOrGhost, "player") then
+        return false, "DEAD"
+    end
+
+    -- Safety Guard 2: Flight Path Taxi
+    if SafeBool(UnitOnTaxi, "player") then
+        return false, "FLIGHT"
+    end
+
+    -- Already Active Check (Zero wasted 1.5s GCD, zero toggle-off!)
+    if self:IsHunterHumanoidsCurrentlyActive(humanoidsRec) then
+        if not self._pvpHumanoidsLockActive then
+            self._prePvPActiveKey = humanoidsRec.key
+            self._prePvPWasAlreadyHumanoids = true
+            self._pvpHumanoidsLockActive = true
+        end
+        self._pendingPvPHumanoids = false
+        self._pvpBlockedAlert = false
+        self._externalOverrideKey = nil
+        self.unselectedActiveName = nil
+        self.pauseReason = self:EvaluatePauseReason()
+        self:NotifyUI("TRACK_UPDATED", humanoidsRec.key)
+        return true, "ALREADY_ACTIVE"
+    end
+
+    -- Safety Guard 3: Feign Death (5384) -- NEVER call SetTracking while Feign Death is active!
+    if self:IsFeignDeathActive() then
+        if (not self._pvpHumanoidsLockActive) and self._prePvPActiveKey == nil then
+            self._prePvPActiveKey = self.activeKey or "NONE"
+            self._prePvPWasAlreadyHumanoids = false
+        end
+        self._pendingPvPHumanoids = true
+        self.pauseReason = self:EvaluatePauseReason()
+        self:NotifyUI("PAUSE_UPDATED", self.pauseReason)
+        return false, "FEIGN_DEATH"
+    end
+
+    -- Safety Guard 4: Active Hard-Cast / Channel (Aimed Shot, Volley, Revive Pet, Mend Pet, Eyes of the Beast)
+    if SafeStr(UnitCastingInfo, "player") ~= "" or SafeStr(UnitChannelInfo, "player") ~= "" then
+        if (not self._pvpHumanoidsLockActive) and self._prePvPActiveKey == nil then
+            self._prePvPActiveKey = self.activeKey or "NONE"
+            self._prePvPWasAlreadyHumanoids = false
+        end
+        self._pendingPvPHumanoids = true
+        self.pauseReason = self:EvaluatePauseReason()
+        self:NotifyUI("PAUSE_UPDATED", self.pauseReason)
+        return false, "CASTING_DEFERRED"
+    end
+
+    -- Fallback alert if client blocked SetTracking
+    if self.setTrackingBlocked == true or (SafeBool(InCombatLockdown) and self._pvpCombatSetTrackingBlocked == true) then
+        self._pvpBlockedAlert = true
+        self.pauseReason = self:EvaluatePauseReason()
+        self:NotifyUI("PAUSE_UPDATED", self.pauseReason)
+        return false, "PROTECTED_FALLBACK"
+    end
+
+    if not humanoidsRec.minimapIndex then
+        return false, "NO_MINIMAP_INDEX"
+    end
+    if not (C_Minimap and type(C_Minimap.SetTracking) == "function") then
+        self.setTrackingBlocked = true
+        self._pvpBlockedAlert = true
+        self.pauseReason = self:EvaluatePauseReason()
+        self:NotifyUI("PAUSE_UPDATED", self.pauseReason)
+        return false, "NO_API"
+    end
+
+    local now = GetTime()
+    local isDirectSetting = (triggerEvent == "SETTINGS_ON")
+    if not isDirectSetting then
+        if (self._pvpHumanoidsRetryCount or 0) >= self.PVP_HUMANOIDS_MAX_RETRIES then
+            return false, "MAX_RETRIES"
+        end
+        if (now - (self._lastPvPHumanoidsAttemptAt or 0)) < self.PVP_HUMANOIDS_RETRY_THROTTLE then
+            self._pendingPvPHumanoids = true
+            if (not self._pvpVerifyQueued) and C_Timer and C_Timer.After then
+                self._pvpVerifyQueued = true
+                local waitSec = math_max(0.10, self.PVP_HUMANOIDS_RETRY_THROTTLE - (now - (self._lastPvPHumanoidsAttemptAt or 0)) + 0.02)
+                C_Timer.After(waitSec, function()
+                    FS._pvpVerifyQueued = false
+                    if FS._pendingPvPHumanoids then
+                        FS:EvaluateHunterPvPTracking("RETRY_TIMER")
+                    end
+                end)
+            end
+            return false, "THROTTLED"
+        end
+    end
+
+    if (not self._pvpHumanoidsLockActive) and self._prePvPActiveKey == nil then
+        self._prePvPActiveKey = self.activeKey or "NONE"
+        self._prePvPWasAlreadyHumanoids = false
+    end
+
+    self._lastPvPHumanoidsAttemptAt = now
+    self._pvpHumanoidsRetryCount = (self._pvpHumanoidsRetryCount or 0) + 1
+    -- Pre-set lock BEFORE C_Minimap.SetTracking fires synchronous MINIMAP_UPDATE_TRACKING
+    self._pvpHumanoidsLockActive = true
+    self._pvpManualOverrideInCombat = false
+
+    local ok, err = pcall(C_Minimap.SetTracking, humanoidsRec.minimapIndex, true)
+    if not ok then
+        self._pvpHumanoidsLockActive = false
+        if SafeBool(InCombatLockdown) then
+            self._pvpCombatSetTrackingBlocked = true
+        else
+            self.setTrackingBlocked = true
+        end
+        self._pvpBlockedAlert = true
+        self._pendingPvPHumanoids = false
+        self.pauseReason = self:EvaluatePauseReason()
+        self:NotifyUI("TRACK_UPDATED")
+        return false, tostring(err)
+    end
+
+    for _, t in ipairs(self.availableTrackers) do
+        t.active = (t.key == humanoidsRec.key)
+    end
+    humanoidsRec.active = true
+    self.activeKey = humanoidsRec.key
+    self.activeTracker = humanoidsRec
+    self._managedActiveKey = humanoidsRec.key
+    self._externalOverrideKey = nil
+    self.unselectedActiveName = nil
+    self._pendingPvPHumanoids = false
+    self._pvpBlockedAlert = false
+    self.lastSwapAt = now
+    self:GetCharDB().lastActiveKey = humanoidsRec.key
+    self.pauseReason = self:EvaluatePauseReason()
+    self:NotifyUI("TRACK_UPDATED", humanoidsRec.key)
+    return true, humanoidsRec.name
+end
+
+function FS:RestorePostPvPTracking(triggerEvent)
+    local wasPvPLock = (self._pvpHumanoidsLockActive == true)
+    local preKey = self._prePvPActiveKey
+    local wasAlreadyHumanoids = (self._prePvPWasAlreadyHumanoids == true)
+
+    self._pvpHumanoidsLockActive = false
+    self._pendingPvPHumanoids = false
+    self._pvpBlockedAlert = false
+    self._pvpCombatSetTrackingBlocked = false
+    self._pvpManualOverrideInCombat = false
+    self._pvpHumanoidsRetryCount = 0
+    self._lastPvPHumanoidsAttemptAt = 0
+    self._prePvPActiveKey = nil
+    self._prePvPWasAlreadyHumanoids = false
+
+    if not self.hasMultipleTrackers then
+        self.pauseReason = self:EvaluatePauseReason()
+        return
+    end
+
+    if wasPvPLock then
+        self._managedActiveKey = self.activeKey
+        self._externalOverrideKey = nil
+        self.unselectedActiveName = nil
+        self._singleLockConfirmedByAPI = false
+        self._singleLockAppliedKey = nil
+    end
+
+    -- Never call SetTracking while Feign Death is active (defer restore until Hunter stands up!)
+    if self:IsFeignDeathActive() then
+        local enabled = self:GetEnabledTrackers()
+        if #enabled == 1 then
+            self._pendingSingleLock = true
+        elseif wasPvPLock and (not wasAlreadyHumanoids) and preKey and preKey ~= "NONE" then
+            self._pendingPostPvPRestoreKey = preKey
+        end
+        self.pauseReason = self:EvaluatePauseReason()
+        return
+    end
+
+    local enabled = self:GetEnabledTrackers()
+    if #enabled == 1 then
+        self._pendingPostPvPRestoreKey = nil
+        self:EnsureSingleLockedTrackerActive(triggerEvent or "PLAYER_REGEN_ENABLED")
+    elseif #enabled >= 2 then
+        local s = self:GetSettings()
+        local iv = tonumber(s.intervalSecs) or self.DEFAULT_INTERVAL
+        self:SyncCycleTicker(triggerEvent or "PLAYER_REGEN_ENABLED")
+        local restoreKey = preKey or self._pendingPostPvPRestoreKey
+        self._pendingPostPvPRestoreKey = nil
+        if wasPvPLock and (not wasAlreadyHumanoids) and self:EvaluatePauseReason() == nil then
+            if self.activeKey and self:IsTrackerSelected(self.activeKey) then
+                -- Track Humanoids is already one of their enabled cycling trackers: keep smoothly with 0 extra casts!
+                self.nextSwapAt = GetTime() + iv
+            else
+                local targetRec = (restoreKey and restoreKey ~= "NONE" and self:IsTrackerSelected(restoreKey) and self.availableByKey[restoreKey])
+                    or enabled[1]
+                if targetRec and targetRec.minimapIndex and targetRec.key ~= self.activeKey and (not self.setTrackingBlocked)
+                    and C_Minimap and type(C_Minimap.SetTracking) == "function"
+                then
+                    local ok = pcall(C_Minimap.SetTracking, targetRec.minimapIndex, true)
+                    if ok then
+                        for _, t in ipairs(self.availableTrackers) do
+                            t.active = (t.key == targetRec.key)
+                        end
+                        self.activeKey = targetRec.key
+                        self.activeTracker = targetRec
+                        self._managedActiveKey = targetRec.key
+                    end
+                end
+                self.nextSwapAt = GetTime() + iv
+            end
+        end
+    else
+        self._pendingPostPvPRestoreKey = nil
+    end
+
+    self.pauseReason = self:EvaluatePauseReason()
+end
+
+function FS:SetHunterPvPHumanoids(enabled, quiet)
+    local s = self:GetSettings()
+    local nv = (enabled == true)
+    s.hunterPvPHumanoids = nv
+    if not nv then
+        self._pvpHumanoidsLockActive = false
+        self._pendingPvPHumanoids = false
+        self._pvpBlockedAlert = false
+        self._pvpManualOverrideInCombat = false
+        self._pvpHumanoidsRetryCount = 0
+        self._prePvPActiveKey = nil
+        self._prePvPWasAlreadyHumanoids = false
+        self._pendingPostPvPRestoreKey = nil
+        self:SyncCycleTicker("SETTINGS")
+    else
+        self._pvpHumanoidsRetryCount = 0
+        self:EvaluateHunterPvPTracking("SETTINGS_ON")
+    end
+    self.pauseReason = self:EvaluatePauseReason()
+    if not quiet then
+        self:Print("Hunter PvP Auto-Track Humanoids: " .. (nv and "|cff4cff88ON|r (auto-activates in PvP combat)" or "|cfff5a623OFF|r"))
+    end
+    self:NotifyUI("SETTINGS_UPDATED")
+    return nv
+end
+
+function FS:ShouldPreArmHunterPvPHumanoids()
+    local s = self:GetSettings()
+    if s.hunterPvPHumanoids == false then return false, nil end
+    if not self:IsPlayerHunter() then return false, nil end
+    local humanoidsRec = self:GetHunterHumanoidsTracker()
+    if not humanoidsRec then return false, nil end
+    if self:IsHunterHumanoidsCurrentlyActive(humanoidsRec) then return false, nil end
+    if self._pvpBlockedAlert or self._pendingPvPHumanoids then
+        return true, humanoidsRec
+    end
+    if self:IsInPvPInstance() then
+        return true, humanoidsRec
+    end
+    if self:IsInPvPCombatContext("PREARM") then
+        return true, humanoidsRec
+    end
+    return false, nil
+end
+
+function FS:GetSecureMacroText()
+    local preArm, humRec = self:ShouldPreArmHunterPvPHumanoids()
+    local macro
+    if preArm and humRec and type(humRec.name) == "string" and humRec.name ~= "" then
+        macro = "/cast !" .. humRec.name
+    else
+        macro = "/cast " .. tostring(self:GetNextSwapSpellName())
+    end
+    if #macro > 255 then
+        macro = string.sub(macro, 1, 255)
+    end
+    return macro
+end
+
+-- ============================================================================
 -- 9 Safety Pause Gates & N-Way Round-Robin Auto-Cycle (Path A + Path B)
 -- ============================================================================
 
@@ -576,6 +1220,7 @@ local PAUSE_LABELS = {
     PROTECTED_FALLBACK = "Click/Keybind Only",
     COMBAT             = "Paused (Combat)",
     DEAD               = "Paused (Dead)",
+    FEIGN_DEATH        = "Paused (Feign Death)",
     CASTING            = "Paused (Gathering)",
     LOOTING            = "Paused (Looting)",
     FLIGHT             = "Paused (Flight Path)",
@@ -583,9 +1228,14 @@ local PAUSE_LABELS = {
     INSTANCE           = "Paused (Instance)",
     CITY               = "Paused (Rested/City)",
     OTHER_TRACK        = "Yielding (Manual Tracker)",
+    PVP_HUMANOIDS      = "PvP: Track Humanoids",
+    PVP_QUEUED         = "PvP: Queued (Casting)",
+    PVP_ALERT          = "PvP! Track Humanoids",
 }
 
 function FS:GetSingleLockBlocker()
+    if self._pvpHumanoidsLockActive or self._pendingPvPHumanoids then return "PVP_HUMANOIDS" end
+    if self:IsFeignDeathActive() then return "FEIGN_DEATH" end
     if SafeBool(InCombatLockdown) then return "COMBAT" end
     if SafeBool(UnitIsDeadOrGhost, "player") then return "DEAD" end
     if SafeStr(UnitCastingInfo, "player") ~= "" or SafeStr(UnitChannelInfo, "player") ~= "" then
@@ -621,6 +1271,9 @@ function FS:FormatPauseLabel(reason)
 end
 
 function FS:EvaluatePauseReason()
+    if self._pvpBlockedAlert == true then return "PVP_ALERT" end
+    if self._pvpHumanoidsLockActive == true then return "PVP_HUMANOIDS" end
+    if self._pendingPvPHumanoids == true then return "PVP_QUEUED" end
     if not self.hasMultipleTrackers then return "NOT_ELIGIBLE" end
     local enabled = self:GetEnabledTrackers()
     if #enabled == 0 then return "NONE_ENABLED" end
@@ -634,6 +1287,7 @@ function FS:EvaluatePauseReason()
     if s.autoCycle ~= true then return "MANUAL_OFF" end
     if self.userPaused == true then return "USER_PAUSED" end
     if self.setTrackingBlocked == true then return "PROTECTED_FALLBACK" end
+    if self:IsFeignDeathActive() then return "FEIGN_DEATH" end
     if SafeBool(InCombatLockdown) then return "COMBAT" end
     if SafeBool(UnitIsDeadOrGhost, "player") then return "DEAD" end
     if SafeStr(UnitCastingInfo, "player") ~= "" or SafeStr(UnitChannelInfo, "player") ~= "" then
@@ -658,6 +1312,9 @@ function FS:EvaluatePauseReason()
 end
 
 function FS:EnsureSingleLockedTrackerActive(triggerSource)
+    if self._pvpHumanoidsLockActive or self._pendingPvPHumanoids then
+        return false, "PVP_HUMANOIDS_HOLD"
+    end
     if not self.hasMultipleTrackers then
         self._pendingSingleLock = false
         return false, "NOT_ELIGIBLE"
@@ -985,12 +1642,24 @@ end
 local evtFrame = CreateFrame("Frame")
 evtFrame:RegisterEvent("PLAYER_LOGIN")
 evtFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+evtFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 evtFrame:RegisterEvent("SKILL_LINES_CHANGED")
 evtFrame:RegisterEvent("SPELLS_CHANGED")
 evtFrame:RegisterEvent("MINIMAP_UPDATE_TRACKING")
 evtFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
+evtFrame:RegisterEvent("PLAYER_ENTER_COMBAT")
+evtFrame:RegisterEvent("START_AUTOREPEAT_SPELL")
 evtFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 evtFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+evtFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
+evtFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+evtFrame:RegisterEvent("UNIT_TARGET")
+evtFrame:RegisterEvent("UNIT_FLAGS")
+evtFrame:RegisterEvent("UNIT_PET")
+evtFrame:RegisterEvent("DUEL_REQUESTED")
+evtFrame:RegisterEvent("DUEL_INBOUNDS")
+evtFrame:RegisterEvent("DUEL_FINISHED")
+evtFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
 evtFrame:RegisterEvent("LOOT_OPENED")
 evtFrame:RegisterEvent("LOOT_CLOSED")
 evtFrame:RegisterEvent("PLAYER_UPDATE_RESTING")
@@ -1005,29 +1674,63 @@ if unitEvt.RegisterUnitEvent then
     unitEvt:RegisterUnitEvent("PLAYER_FLAGS_CHANGED", "player")
     unitEvt:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
     unitEvt:RegisterUnitEvent("UNIT_SPELLCAST_STOP", "player")
+    unitEvt:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
+    unitEvt:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
     unitEvt:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
     unitEvt:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player")
+    unitEvt:RegisterUnitEvent("UNIT_AURA", "player")
 else
     unitEvt:RegisterEvent("PLAYER_FLAGS_CHANGED")
+    unitEvt:RegisterEvent("UNIT_SPELLCAST_START")
+    unitEvt:RegisterEvent("UNIT_SPELLCAST_STOP")
+    unitEvt:RegisterEvent("UNIT_SPELLCAST_FAILED")
+    unitEvt:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED")
+    unitEvt:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START")
+    unitEvt:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP")
+    unitEvt:RegisterEvent("UNIT_AURA")
 end
 
 unitEvt:SetScript("OnEvent", function(_, event, unit)
     if unit and unit ~= "player" then return end
-    if not FS.hasMultipleTrackers then return end
-    if event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" or event == "PLAYER_FLAGS_CHANGED" then
-        if FS._pendingSingleLock or #(FS:GetEnabledTrackers()) == 1 then
+    if event == "UNIT_SPELLCAST_STOP"
+        or event == "UNIT_SPELLCAST_CHANNEL_STOP"
+        or event == "UNIT_SPELLCAST_FAILED"
+        or event == "UNIT_SPELLCAST_INTERRUPTED"
+    then
+        if FS._pendingPvPHumanoids or FS:IsPlayerHunter() then
+            FS:EvaluateHunterPvPTracking(event)
+        end
+        if FS.hasMultipleTrackers and (FS._pendingSingleLock or #(FS:GetEnabledTrackers()) == 1) then
+            FS:EnsureSingleLockedTrackerActive(event)
+        end
+    elseif event == "UNIT_AURA" then
+        if not FS:IsPlayerHunter() then return end
+        if FS._pendingPvPHumanoids and (not FS:IsFeignDeathActive()) then
+            FS:EvaluateHunterPvPTracking("UNIT_AURA")
+        elseif (not FS._pvpHumanoidsLockActive) and (not FS:IsFeignDeathActive()) then
+            if FS._pendingSingleLock and FS.hasMultipleTrackers then
+                FS:EnsureSingleLockedTrackerActive("UNIT_AURA")
+            elseif FS._pendingPostPvPRestoreKey and FS.hasMultipleTrackers then
+                FS:RestorePostPvPTracking("UNIT_AURA")
+            end
+        end
+    elseif event == "PLAYER_FLAGS_CHANGED" then
+        if FS.hasMultipleTrackers and (FS._pendingSingleLock or #(FS:GetEnabledTrackers()) == 1) then
             FS:EnsureSingleLockedTrackerActive(event)
         end
     end
-    FS.pauseReason = FS:EvaluatePauseReason()
-    FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
+    if FS.hasMultipleTrackers or FS._pvpHumanoidsLockActive or FS._pendingPvPHumanoids or FS._pvpBlockedAlert then
+        FS.pauseReason = FS:EvaluatePauseReason()
+        FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
+    end
 end)
 
-evtFrame:SetScript("OnEvent", function(_, event)
+evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "PLAYER_LOGIN" then
         FS:GetDB()
         FS:GetCharDB()
         FS._singleLockRetryCount = 0
+        FS._pvpHumanoidsRetryCount = 0
         FS:DiscoverTrackers(false)
         if C_Timer and C_Timer.After then
             C_Timer.After(1.5, function()
@@ -1036,7 +1739,23 @@ evtFrame:SetScript("OnEvent", function(_, event)
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
         FS._singleLockRetryCount = 0
+        FS._pvpHumanoidsRetryCount = 0
+        FS._lastPvPHumanoidsAttemptAt = 0
+        FS._duelActive = false
+        FS._duelRequested = false
+        FS._pvpHumanoidsLockActive = false
+        FS._pendingPvPHumanoids = false
+        FS._pvpBlockedAlert = false
         FS:DiscoverTrackers(false)
+        if FS:IsPlayerHunter() then
+            FS:EvaluateHunterPvPTracking(event)
+            FS:NotifyUI("ZONE_UPDATED")
+        end
+    elseif event == "ZONE_CHANGED_NEW_AREA" then
+        if FS.hasMultipleTrackers or FS:IsPlayerHunter() then
+            FS.pauseReason = FS:EvaluatePauseReason()
+            FS:NotifyUI("ZONE_UPDATED")
+        end
     elseif event == "SKILL_LINES_CHANGED" or event == "SPELLS_CHANGED" then
         FS:DiscoverTrackers(true)
     elseif event == "UPDATE_SHAPESHIFT_FORM" then
@@ -1044,6 +1763,67 @@ evtFrame:SetScript("OnEvent", function(_, event)
         FS:DiscoverTrackers(false)
     elseif event == "MINIMAP_UPDATE_TRACKING" then
         FS:DiscoverTrackers(false)
+    elseif event == "DUEL_REQUESTED" then
+        FS._duelRequested = true
+    elseif event == "DUEL_INBOUNDS" then
+        FS._duelActive = true
+        FS._duelRequested = false
+        if FS:IsPlayerHunter() then
+            FS:EvaluateHunterPvPTracking(event)
+        end
+    elseif event == "DUEL_FINISHED" then
+        FS._duelActive = false
+        FS._duelRequested = false
+        if not (SafeBool(InCombatLockdown) or SafeBool(UnitAffectingCombat, "player")) then
+            FS:RestorePostPvPTracking("DUEL_FINISHED")
+            FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
+        end
+    elseif event == "PLAYER_ENTER_COMBAT" or event == "START_AUTOREPEAT_SPELL" then
+        if FS:IsPlayerHunter() then
+            FS:EvaluateHunterPvPTracking(event)
+            FS:NotifyUI("PRE_COMBAT_ENGAGE")
+        end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        if FS:IsPlayerHunter() then
+            FS:EvaluateHunterPvPTracking(event)
+        end
+        if FS.hasMultipleTrackers or FS._pvpHumanoidsLockActive or FS._pendingPvPHumanoids or FS._pvpBlockedAlert then
+            FS.pauseReason = FS:EvaluatePauseReason()
+            FS:NotifyUI("PAUSE_UPDATED", FS.pauseReason)
+        end
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        if FS:IsPlayerHunter() then
+            if SafeBool(InCombatLockdown) or SafeBool(UnitAffectingCombat, "player") or SafeBool(UnitAffectingCombat, "pet") then
+                FS:EvaluateHunterPvPTracking(event)
+            else
+                FS:NotifyUI("TARGET_UPDATED")
+            end
+        end
+    elseif event == "NAME_PLATE_UNIT_ADDED" or event == "UNIT_TARGET" or event == "UNIT_FLAGS" or event == "UNIT_PET" then
+        if FS:IsPlayerHunter()
+            and (not FS._pvpHumanoidsLockActive)
+            and (SafeBool(InCombatLockdown) or SafeBool(UnitAffectingCombat, "player") or SafeBool(UnitAffectingCombat, "pet"))
+        then
+            FS:EvaluateHunterPvPTracking(event)
+        end
+    elseif event == "ADDON_ACTION_BLOCKED" then
+        local blockedAddon = (not IsSecretVal(arg1) and type(arg1) == "string") and arg1 or ""
+        local blockedFunc = (not IsSecretVal(arg2) and type(arg2) == "string") and arg2 or ""
+        if (blockedAddon == FS.ADDON_NAME or blockedAddon == "WOWEngine" or blockedAddon == "WOWEngine_ForeverSense")
+            and str_find(str_lower(blockedFunc), "settracking", 1, true)
+        then
+            if SafeBool(InCombatLockdown) then
+                FS._pvpCombatSetTrackingBlocked = true
+            else
+                FS.setTrackingBlocked = true
+            end
+            if FS:IsPlayerHunter() and FS:IsInPvPCombatContext("ADDON_ACTION_BLOCKED") then
+                FS._pvpHumanoidsLockActive = false
+                FS._pvpBlockedAlert = true
+                FS.pauseReason = FS:EvaluatePauseReason()
+                FS:NotifyUI("TRACK_UPDATED")
+            end
+        end
     elseif event == "LOOT_OPENED" then
         FS.isLooting = true
         if FS.hasMultipleTrackers then
@@ -1059,12 +1839,18 @@ evtFrame:SetScript("OnEvent", function(_, event)
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
         FS._singleLockRetryCount = 0
+        FS:RestorePostPvPTracking("PLAYER_REGEN_ENABLED")
         if FS.hasMultipleTrackers then
             FS:EnsureSingleLockedTrackerActive("PLAYER_REGEN_ENABLED")
             FS.pauseReason = FS:EvaluatePauseReason()
-            FS:NotifyUI("COMBAT_ENDED")
         end
+        FS:NotifyUI("COMBAT_ENDED")
     elseif event == "PLAYER_DEAD" then
+        FS._pvpHumanoidsLockActive = false
+        FS._pendingPvPHumanoids = false
+        FS._pvpBlockedAlert = false
+        FS._pvpManualOverrideInCombat = false
+        FS._prePvPActiveKey = nil
         if FS.hasMultipleTrackers then
             FS:DiscoverTrackers(false)
             FS.pauseReason = FS:EvaluatePauseReason()
@@ -1072,6 +1858,7 @@ evtFrame:SetScript("OnEvent", function(_, event)
         end
     elseif event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
         FS._singleLockRetryCount = 0
+        FS._pvpHumanoidsRetryCount = 0
         FS:DiscoverTrackers(false)
         if C_Timer and C_Timer.After then
             C_Timer.After(0.35, function()

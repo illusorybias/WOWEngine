@@ -988,6 +988,24 @@ function GBS:IsItemProtectedFromTrash(itemLink, itemID)
     return false
 end
 
+function GBS:IsTrashOrSellItem(itemLink, itemID, qualityOpt, classIDOpt)
+    local numID = tonumber(itemID) or (itemLink and C and C.ExtractItemID and C.ExtractItemID(itemLink)) or nil
+    if GBS:IsItemProtectedFromTrash(itemLink, numID) then
+        return false
+    end
+    local quality = tonumber(qualityOpt)
+    local classID = tonumber(classIDOpt)
+    if (quality == nil or classID == nil) and C and type(C.GetItemInfo) == "function" and (itemLink or numID) then
+        local _, _, q, _, _, _, _, _, _, _, _, cid = C.GetItemInfo(itemLink or numID)
+        if quality == nil then quality = tonumber(q) end
+        if classID == nil then classID = tonumber(cid) end
+    end
+    local questClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
+    local isMarked = (numID and numID > 0 and GBS:IsItemMarkedToSell(numID)) and true or false
+    local isGrey = (quality == 0) and (classID ~= questClassID)
+    return (isGrey or isMarked) and true or false
+end
+
 local function ParseAnyItemIDAndLink(itemIDOrLink, itemLinkOpt)
     local link = (type(itemLinkOpt) == "string" and itemLinkOpt ~= "") and itemLinkOpt or nil
     local numID = nil
@@ -1921,8 +1939,11 @@ function GBS:ClassifyItem(itemLink, itemID)
         return result({ "Cooking", "General / Overflow" })
     end
 
-    -- 21. Quest & Reputation Turn-Ins
+    -- 21. Quest & Reputation Turn-Ins (including Darkmoon Faire Rep Turn-Ins, Cards, Decks & Prize Tickets!)
+    local isDarkmoonProtected = (NS and NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsDarkmoonProtectedItem) == "function"
+        and NS.SpecialtyGearGuard:IsDarkmoonProtectedItem(itemLink, numID)) or false
     if (numID and QUEST_REP_TURNIN_IDS[numID]) or QUEST_REP_EXACT_NAMES[low]
+        or isDarkmoonProtected
         or classID == questClassID
         or string.find(low, "hakkari bijou", 1, true)
         or (string.find(low, " coin", 1, true) and (string.find(low, "zulian", 1, true) or string.find(low, "hakkari", 1, true) or string.find(low, "razzashi", 1, true) or string.find(low, "gurubashi", 1, true) or string.find(low, "sandfury", 1, true) or string.find(low, "bloodscalp", 1, true) or string.find(low, "skullsplitter", 1, true) or string.find(low, "vilebranch", 1, true) or string.find(low, "witherbark", 1, true)))

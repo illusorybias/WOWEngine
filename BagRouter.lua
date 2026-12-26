@@ -3294,10 +3294,30 @@ end
 --   "AH_DEL" -> Non-soulbound / tradeable leftover quest item (e.g. Sunscale Feather — sell on AH or destroy)
 --   "INFO"   -> Useful soulbound consumable/Use: reward (e.g. Student Fodder — keep to use, never crimson DEL?)
 --   nil      -> Not flagged (active quest, incomplete, repeatable, equipable, or normal item)
+function BR:IsProtectedFromGreyJunkSale(bagID, slotID, itemID, itemLink)
+    local numID = tonumber(itemID) or (itemLink and C and C.ExtractItemID and C.ExtractItemID(itemLink)) or nil
+    if numID and NEVER_DELETE_QUEST_ITEM_IDS[numID] then
+        return true, "protected_list"
+    end
+    if NS and NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsItemProtected) == "function" then
+        local okS, isProt, tag = pcall(NS.SpecialtyGearGuard.IsItemProtected, NS.SpecialtyGearGuard, bagID, slotID, itemLink, numID, nil)
+        if okS and isProt == true then
+            return true, tag or "specialty_protected"
+        end
+    end
+    return false, nil
+end
+
 function BR:ClassifyCompletedQuestItem(bagID, slotID, itemID, itemLink)
     itemID = tonumber(itemID)
     if not itemID or itemID <= 0 then return nil, nil, "invalid_item", nil end
     if NEVER_DELETE_QUEST_ITEM_IDS[itemID] then return nil, nil, "protected_list", nil end
+    if NS and NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsItemProtected) == "function" then
+        local okS, isProt = pcall(NS.SpecialtyGearGuard.IsItemProtected, NS.SpecialtyGearGuard, bagID, slotID, itemLink, itemID, nil)
+        if okS and isProt == true then
+            return nil, nil, "specialty_protected", nil
+        end
+    end
 
     -- Known useful quest consumable rewards (e.g. Student Fodder 211528) always get cyan INFO, never DEL?
     if QUEST_CONSUMABLE_INFO_IDS[itemID] then

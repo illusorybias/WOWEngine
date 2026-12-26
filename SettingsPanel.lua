@@ -719,7 +719,7 @@ function SP:Init()
         "Auto-hides Mastercraft's 'Send materials to an alt' window on mailbox open so WOWEngine's mail controls stay unobstructed. Still openable via /he mcmail.")
     cbSuppressMC:SetPoint("TOPLEFT", cbMailEqBoE, "BOTTOMLEFT", 0, -4)
 
-    local cbSpecialtyGuard = CreateOptCheckbox(pMail, "Protect Specialty / Profession-Buff Gear from Vendor Sell & Disenchant",
+    local cbSpecialtyGuard = CreateOptCheckbox(pMail, "Protect Specialty Items, BoP Recipes & Darkmoon Turn-Ins (Sell / DE / Delete)",
         function()
             if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsEnabled) == "function" then
                 return NS.SpecialtyGearGuard:IsEnabled()
@@ -734,10 +734,19 @@ function SP:Init()
                 WOWEngineDB.specialtyItemGuardEnabled = v
             end
         end,
-        "Automatically tags gear with profession bonuses (e.g. Herb+2, Fish+5, Mine+5, Skin+5, Fishing Poles, Enchanting Rods) plus your Ctrl+Alt+Click custom tags, and prompts before allowing Vendor Sell, Disenchant, or BoE auto-mail.")
+        "Automatically tags gear with profession bonuses (e.g. Herb+2, Fish+5, Mine+5, Skin+5, Fishing Poles, Enchanting Rods) plus enabled Speed, Aquatic, Special-Use, BoP Recipe, Darkmoon Faire & Ctrl+Alt+Click custom tags, and prompts before allowing Vendor Sell, Disenchant, Delete, or BoE auto-mail.")
     cbSpecialtyGuard:SetPoint("TOPLEFT", cbSuppressMC, "BOTTOMLEFT", 0, -4)
 
-    local cbSpecialtySpeed = CreateOptCheckbox(pMail, "Include Movement, Swim & Mount Speed Bonus Gear",
+    local function ClampSubOptLabel(cb, maxW)
+        if cb and cb.label then
+            cb.label:SetWidth(maxW or 244)
+            cb.label:SetJustifyH("LEFT")
+            if cb.label.SetWordWrap then cb.label:SetWordWrap(false) end
+            if cb.label.SetMaxLines then cb.label:SetMaxLines(1) end
+        end
+    end
+
+    local cbSpecialtySpeed = CreateOptCheckbox(pMail, "Movement & Mount Speed Gear",
         function()
             if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsSpeedBonusesEnabled) == "function" then
                 return NS.SpecialtyGearGuard:IsSpeedBonusesEnabled()
@@ -752,8 +761,85 @@ function SP:Init()
                 WOWEngineDB.specialtyProtectSpeedBonuses = v
             end
         end,
-        "When enabled (default), also auto-protects Movement Speed (Minor Speed boot enchant, Nifty Stopwatch, Goblin/Gnomish Rocket Boots, Swift Boots, Runeblade of Baron Rivendare, Arathi Basin Boots), Mount Speed (Mithril Spurs, Riding Skill gloves, Carrot on a Stick), and Swim Speed (Azure Silk Belt, Hydrocane) gear. Uncheck to restrict auto-protection strictly to Profession Skill gear & manual custom tags.")
+        "Auto-protects Movement Speed (Minor Speed boot enchant, Nifty Stopwatch, Goblin/Gnomish Rocket Boots, Swift Boots, Runeblade of Baron Rivendare) & Mount Speed (Mithril Spurs, Riding Skill gloves, Carrot on a Stick) gear.")
+    ClampSubOptLabel(cbSpecialtySpeed, 244)
     cbSpecialtySpeed:SetPoint("TOPLEFT", cbSpecialtyGuard, "BOTTOMLEFT", 18, -2)
+
+    local cbSpecialtyAquatic = CreateOptCheckbox(pMail, "Water, Swim & Breath Gear",
+        function()
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsAquaticEnabled) == "function" then
+                return NS.SpecialtyGearGuard:IsAquaticEnabled()
+            end
+            return not (WOWEngineDB and WOWEngineDB.specialtyProtectAquatic == false)
+        end,
+        function(v)
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.SetAquaticEnabled) == "function" then
+                NS.SpecialtyGearGuard:SetAquaticEnabled(v, false)
+            else
+                NS:EnsureDB()
+                WOWEngineDB.specialtyProtectAquatic = v
+            end
+        end,
+        "Auto-protects On-Use & Equip Water-Walking gear (WWalk), Underwater Breathing gear (Breath: Hydrocane, Deepdive Helmet, Band of Icy Depths) & Swim Speed gear (Swim+: Azure Silk Belt).")
+    ClampSubOptLabel(cbSpecialtyAquatic, 244)
+    cbSpecialtyAquatic:SetPoint("TOPLEFT", cbSpecialtyGuard, "BOTTOMLEFT", 296, -2)
+
+    local cbSpecialtyUse = CreateOptCheckbox(pMail, "Special Use & Gadgets",
+        function()
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsSpecialUseEnabled) == "function" then
+                return NS.SpecialtyGearGuard:IsSpecialUseEnabled()
+            end
+            return not (WOWEngineDB and WOWEngineDB.specialtyProtectSpecialUse == false)
+        end,
+        function(v)
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.SetSpecialUseEnabled) == "function" then
+                NS.SpecialtyGearGuard:SetSpecialUseEnabled(v, false)
+            else
+                NS:EnsureDB()
+                WOWEngineDB.specialtyProtectSpecialUse = v
+            end
+        end,
+        "Auto-protects situational Use:/Equip: utility gear — Teleport/Recall (Port), Slow Fall/Parachute (Fall), Stealth/Detection (Stealth), and Jumper Cables, Reflectors, Mind Control Cap, Net-o-Matic, PvP Insignias & Disguises (Gadget).")
+    ClampSubOptLabel(cbSpecialtyUse, 244)
+    cbSpecialtyUse:SetPoint("TOPLEFT", cbSpecialtySpeed, "BOTTOMLEFT", 0, -2)
+
+    local cbSpecialtyBoP = CreateOptCheckbox(pMail, "Bind-on-Pickup Recipes",
+        function()
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsBoPRecipesEnabled) == "function" then
+                return NS.SpecialtyGearGuard:IsBoPRecipesEnabled()
+            end
+            return not (WOWEngineDB and WOWEngineDB.specialtyProtectBoPRecipes == false)
+        end,
+        function(v)
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.SetBoPRecipesEnabled) == "function" then
+                NS.SpecialtyGearGuard:SetBoPRecipesEnabled(v, false)
+            else
+                NS:EnsureDB()
+                WOWEngineDB.specialtyProtectBoPRecipes = v
+            end
+        end,
+        "Auto-tags Soulbound / Bind-on-Pickup recipes & blueprints in your bags and bank (BoP-Tail, BoP-Ench, BoP-BS, BoP-LW, BoP-Alch, BoP-Eng, BoP-Cook, BoP-FA, BoP Rec) with Learnable / Already Known / Wrong Profession tooltip status.")
+    ClampSubOptLabel(cbSpecialtyBoP, 244)
+    cbSpecialtyBoP:SetPoint("TOPLEFT", cbSpecialtyAquatic, "BOTTOMLEFT", 0, -2)
+
+    local cbSpecialtyDMF = CreateOptCheckbox(pMail, "Darkmoon Faire & Rep Items",
+        function()
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsDarkmoonEnabled) == "function" then
+                return NS.SpecialtyGearGuard:IsDarkmoonEnabled()
+            end
+            return not (WOWEngineDB and WOWEngineDB.specialtyProtectDarkmoon == false)
+        end,
+        function(v)
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.SetDarkmoonEnabled) == "function" then
+                NS.SpecialtyGearGuard:SetDarkmoonEnabled(v, false)
+            else
+                NS:EnsureDB()
+                WOWEngineDB.specialtyProtectDarkmoon = v
+            end
+        end,
+        "Auto-tags all 21 Darkmoon Faire Rep turn-ins (including Grey beast drops — protected from grey auto-sell & Guild Bank trash!), Prize Tickets, Darkmoon Cards, Decks, Fortunes & Prizes.")
+    ClampSubOptLabel(cbSpecialtyDMF, 244)
+    cbSpecialtyDMF:SetPoint("TOPLEFT", cbSpecialtyUse, "BOTTOMLEFT", 0, -2)
 
     local cbIconSearch = CreateOptCheckbox(pMail, "Attach Search & Sort Panel to Macro, Bank Tab & Gear Icon Pickers",
         function()
@@ -771,7 +857,7 @@ function SP:Init()
             end
         end,
         "Docks WOWEngine's searchable & sortable icon picker companion onto MacroPopupFrame, GuildBankPopupFrame, Personal/Warband Bank Tab settings, and Equipment Set icon pickers.")
-    cbIconSearch:SetPoint("TOPLEFT", cbSpecialtySpeed, "BOTTOMLEFT", -18, -4)
+    cbIconSearch:SetPoint("TOPLEFT", cbSpecialtyDMF, "BOTTOMLEFT", -18, -4)
 
     local bMultiMode = CreateFrame("Button", nil, pMail, "UIPanelButtonTemplate")
     bMultiMode:SetSize(215, 22)
@@ -855,6 +941,10 @@ function SP:Init()
         cbSuppressMC:Refresh()
         cbSpecialtyGuard:Refresh()
         cbSpecialtySpeed:Refresh()
+        cbSpecialtyAquatic:Refresh()
+        cbSpecialtyUse:Refresh()
+        cbSpecialtyBoP:Refresh()
+        cbSpecialtyDMF:Refresh()
         cbIconSearch:Refresh()
         RefreshModeButtons()
     end)

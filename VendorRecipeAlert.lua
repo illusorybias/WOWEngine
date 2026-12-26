@@ -7263,25 +7263,33 @@ local function EnsureMerchantSlotOverlay(btnIndex, itemBtn)
     local ov = VRA.merchantBoPOverlays[btnIndex]
     if ov and ov.parent == itemBtn then return ov end
 
-    -- Corner BoP Badge (visible on every BoP recipe/pattern slot; respects Default & Standard WoW themes)
+    -- Unified Specialty-Style BoP Recipe Pill Badge (FU-129: matches SpecialtyGearGuard pill & dual themes)
     local badge = CreateFrame("Frame", nil, itemBtn)
-    badge:SetSize(28, 13)
-    badge:SetPoint("TOPLEFT", itemBtn, "TOPLEFT", 1, -1)
+    badge:SetSize(34, 12)
+    badge:SetPoint("TOPRIGHT", itemBtn, "TOPRIGHT", -1, -1)
+    if badge.EnableMouse then badge:EnableMouse(false) end
     if badge.SetFrameLevel and itemBtn.GetFrameLevel then
         pcall(badge.SetFrameLevel, badge, (itemBtn:GetFrameLevel() or 5) + 6)
     end
-    local bBg = badge:CreateTexture(nil, "BACKGROUND")
+    local bBorder = badge:CreateTexture(nil, "BACKGROUND")
+    bBorder:SetPoint("TOPLEFT", badge, "TOPLEFT", -1, 1)
+    bBorder:SetPoint("BOTTOMRIGHT", badge, "BOTTOMRIGHT", 1, -1)
+    if bBorder.SetColorTexture then bBorder:SetColorTexture(1.00, 0.42, 0.42, 0.80) end
+    local bBg = badge:CreateTexture(nil, "ARTWORK")
     bBg:SetAllPoints(badge)
-    if bBg.SetColorTexture then bBg:SetColorTexture(0.05, 0.08, 0.16, 0.90) end
+    if bBg.SetColorTexture then bBg:SetColorTexture(0.03, 0.08, 0.14, 0.92) end
     local bTxt = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     bTxt:SetAllPoints(badge)
     bTxt:SetJustifyH("CENTER")
     bTxt:SetJustifyV("MIDDLE")
+    if bTxt.SetWordWrap then bTxt:SetWordWrap(false) end
+    if bTxt.SetMaxLines then bTxt:SetMaxLines(1) end
     if type(bTxt.SetFont) == "function" then
         local fPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-        pcall(bTxt.SetFont, bTxt, fPath, 9, "OUTLINE")
+        pcall(bTxt.SetFont, bTxt, fPath, 8, "OUTLINE")
     end
-    bTxt:SetText("|cffff4444BoP|r")
+    bTxt:SetText("|cffff6b6bBoP Rec|r")
+    badge.border = bBorder
     badge.bg = bBg
     badge.txt = bTxt
     badge:Hide()
@@ -7429,11 +7437,24 @@ function VRA:UpdateMerchantBoPOverlays()
 
                 if isBoP then
                     local ov = EnsureMerchantSlotOverlay(i, itemBtn)
-                    if ov.badge and ov.badge.bg and ov.badge.bg.SetColorTexture then
-                        if isWoWTheme then
-                            ov.badge.bg:SetColorTexture(0.14, 0.11, 0.08, 0.92)
-                        else
-                            ov.badge.bg:SetColorTexture(0.04, 0.10, 0.19, 0.94)
+                    local profShortMap = {
+                        ["Tailoring"] = "BoP-Tail", ["Enchanting"] = "BoP-Ench", ["Blacksmithing"] = "BoP-BS",
+                        ["Leatherworking"] = "BoP-LW", ["Alchemy"] = "BoP-Alch", ["Engineering"] = "BoP-Eng",
+                        ["Cooking"] = "BoP-Cook", ["First Aid"] = "BoP-FA", ["Fishing"] = "BoP-Fish",
+                    }
+                    local shortLabel = (reqProf and profShortMap[reqProf]) or "BoP Rec"
+                    if ov.badge then
+                        local w = math.max(26, math.min(35, math.floor(#shortLabel * 4.1 + 4)))
+                        ov.badge:SetWidth(w)
+                        if ov.badge.txt then
+                            ov.badge.txt:SetText("|cffff6b6b" .. shortLabel .. "|r")
+                        end
+                        if ov.badge.bg and ov.badge.bg.SetColorTexture then
+                            if isWoWTheme then
+                                ov.badge.bg:SetColorTexture(0.086, 0.071, 0.055, 0.94)
+                            else
+                                ov.badge.bg:SetColorTexture(0.03, 0.08, 0.14, 0.92)
+                            end
                         end
                     end
                     ov.badge:Show()
