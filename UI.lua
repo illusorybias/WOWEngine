@@ -58,7 +58,8 @@ local function PrintHelp()
     NS:Print("|cffffd100/he bagmatrix|r (or |cffffd100/he bagsources|r) - Open Bag Upgrade Priority Matrix or Verified Bag Sources Pop-Up")
     NS:Print("|cffffd100/he mcmail|r [show|on|off] - Toggle Mastercraft's 'Send materials to an alt' window or auto-hide setting")
     NS:Print("|cffffd100/hordeship bank|r / |cffffd100bags|r / |cffffd100gbank|r - Sort bank, bag, or multi-tab Guild Bank containers")
-    NS:Print("|cffffd100/he gbank|r [sort|tab|preview|auto|stop|sell] (also |cffffd100/he marksell|r <link|id|clear>) - Multi-Tab Guild Bank Sorter & 'To Sell' Rule")
+    NS:Print("|cffffd100/gbsort|r (or |cffffd100/gbs|r) [all|tab|stop|config|macro|preview] - Turbo Multi-Tab Guild Bank Sort & 1-Click Macro")
+    NS:Print("|cffffd100/he gbank|r [sort|tab|preview|auto|stop|macro|sell] (also |cffffd100/he marksell|r <link|id|clear>) - Multi-Tab Guild Bank Sorter & 'To Sell' Rule")
     NS:Print("|cffffd100/he icons|r [query|on|off] - Search & Sort Icon Picker (attaches to Macro, Bank Tab, Guild Bank Tab & Gear Set pickers)")
     NS:Print("|cffffd100/he specialty|r [on|off|speed|relock] (also |cffffd100/he guard|r) - Specialty Profession & Speed Gear Tagger & Sell/DE Guard")
     NS:Print("|cffffd100/hordebank|r (or |cffffd100/he ledger|r) - Open standalone Account Wealth Ledger pop-up window")
@@ -747,7 +748,15 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
             else
                 NS:Print("|cffff5555Fishing pole tracker unavailable.|r")
             end
-        elseif cmd == "gbank" or cmd == "guildbank" or cmd == "gbsort" then
+        elseif cmd == "gbsort" or cmd == "gbs" then
+            if NS.GuildBankSorter and type(NS.GuildBankSorter.HandleSortSlash) == "function" then
+                NS.GuildBankSorter:HandleSortSlash(rest)
+            elseif NS.GuildBankSorter and type(NS.GuildBankSorter.StartSort) == "function" then
+                NS.GuildBankSorter:StartSort("all")
+            else
+                NS:Print("|cffff5555Guild Bank Sorter module unavailable.|r")
+            end
+        elseif cmd == "gbank" or cmd == "guildbank" then
             if NS.GuildBankSorter and type(NS.GuildBankSorter.HandleSlash) == "function" then
                 NS.GuildBankSorter:HandleSlash(rest)
             else

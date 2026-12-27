@@ -31,15 +31,25 @@ local MAX_GBANK_TABS = 8
 local SLOTS_PER_TAB = 98
 local GBANK_ROWS = 7
 local GBANK_COLS = 14
-local STEP_INTERVAL_SEC = 0.22
-local VERIFY_SECOND_CHECK_SEC = 0.23 -- 0.22 + 0.23 = 0.45s post-dispatch verification window
+local MIN_WAVE_COOLDOWN_SEC = 0.08 -- 80ms minimum inter-wave floor (<= ~35 moves/sec peak; 0 Internal Bag Error / DC)
+local WAVE_VERIFY_FALLBACK_SEC = 0.18 -- Watchdog fallback when event wakeup hasn't fired yet
+local STEP_INTERVAL_SEC = WAVE_VERIFY_FALLBACK_SEC
+local VERIFY_SECOND_CHECK_SEC = 0.27 -- 0.18 + 0.27 = 0.45s post-dispatch verification window before 2-tick retry
+local WAVE_LOCK_POLL_SEC = 0.08
 local RETRY_SPLIT_TICK_SEC = 0.15
-local TAB_SCAN_TIMEOUT_SEC = 0.35
+local TAB_SCAN_TIMEOUT_SEC = 0.20
 local ITEM_INFO_TIMEOUT_SEC = 0.50
+local DEFAULT_WAVE_BATCH_SIZE = 3 -- K = 3 strictly slot-disjoint 2-pickup moves per RTT wave (adaptive 3 -> 1)
 local MAX_LOCK_WAIT_TICKS = 16
 local MAX_REPLAN_ATTEMPTS = 2
 local MAX_DRIFT_REPLANS = 6
 local MAX_POLISH_PASSES = 3
+
+GBS.DEFAULT_WAVE_BATCH_SIZE = DEFAULT_WAVE_BATCH_SIZE
+GBS.MIN_WAVE_COOLDOWN_SEC = MIN_WAVE_COOLDOWN_SEC
+GBS.MACRO_NAME = "GBankSort"
+GBS.MACRO_ICON = "INV_Misc_Coin_01"
+GBS.MACRO_BODY = "#showtooltip\n/gbsort [btn:2] stop; [mod:shift] tab; [mod:ctrl] config; all"
 
 -- FU-123: Authoritative Row-Major Visual Grid Mapping for Blizzard GuildBankFrame (7 rows x 14 columns = 98 slots)
 -- Native Blizzard GuildBank slotIndex = (col - 1) * 7 + row runs vertically down columns (1..7 = Col 1, 8..14 = Col 2, ...).
@@ -408,29 +418,45 @@ GBS.sortSingleTab = nil
 GBS.originTab = nil
 GBS.stepCount = 0
 GBS.actualMoves = 0
+GBS.wavesExecuted = 0
+GBS.effectiveBatchSize = DEFAULT_WAVE_BATCH_SIZE
 GBS.skippedMoves = 0
 GBS.replanCount = 0
 GBS.statusText = ""
 GBS.planQueue = {}
+GBS.planDone = {}
 GBS.planIndex = 1
 GBS.currentPlan = nil
 GBS.execSubState = nil
 GBS._activeStepPre = nil
+GBS._activeWave = nil
+GBS._retryEntry = nil
+GBS._waveDispatchedAt = 0
 GBS._verifyTicks = 0
 GBS.failedPairs = {}
 GBS.taintedPositions = {}
 GBS.observedMaxStack = {}
 GBS._tabFreshAt = {}
+GBS._prewarmingTabs = {}
+GBS._inflightQueriedTabs = {}
 GBS._scanWaitingTab = nil
 GBS._scanAdvanceFn = nil
+GBS._scanPendingTabs = nil
+GBS._scanAllDoneFn = nil
 GBS._pendingItemInfoIDs = nil
 GBS._itemInfoDoneFn = nil
+GBS._classifyCache = {}
+GBS._classifyCacheStamp = nil
+GBS._classifyEpoch = 0
+GBS._classifyCacheHits = 0
+GBS._classifyCacheMisses = 0
 GBS.lockWaitTicks = 0
 GBS.selectedConfigTab = 1
 GBS.dockBar = nil
 GBS.configFrame = nil
 GBS._gbankFrameHooked = false
 GBS._tickerToken = 0
+GBS._scheduledSeq = 0
 GBS._previewToken = 0
 
 local function SafeIsForbiddenFrame(f)
@@ -995,8 +1021,15 @@ function GBS:ExtractExactLinkKey(itemLink, fallbackItemID)
     return string.format("%d:%d:%d:%d:%d:%d:%d", itemID, eID, g1, g2, g3, g4, sID), itemID, (eID == 0 and g1 == 0 and g2 == 0 and g3 == 0 and g4 == 0 and sID == 0 and (hasLink or itemLink == nil))
 end
 
+function GBS:InvalidateClassifyCache()
+    GBS._classifyEpoch = (GBS._classifyEpoch or 0) + 1
+    GBS._classifyCache = {}
+    GBS._classifyCacheStamp = nil
+end
+
 function GBS:ResetObservedMaxStacks()
     GBS.observedMaxStack = {}
+    GBS:InvalidateClassifyCache()
 end
 
 -- ============================================================
@@ -1081,6 +1114,7 @@ function GBS:ClearAllMarkedToSell(announce)
     WOWEngineDB = WOWEngineDB or {}
     local prev = GBS:GetMarkedToSellCount()
     WOWEngineDB.sellTrashItems = {}
+    GBS:InvalidateClassifyCache()
     if GBS.configFrame and SafeIsShown(GBS.configFrame) then
         GBS:RefreshConfigUI()
     end
@@ -1112,6 +1146,7 @@ function GBS:SetItemMarkedToSell(itemIDOrLink, flagOpt, forceOverrideGuard, item
     else
         db[numID] = nil
     end
+    GBS:InvalidateClassifyCache()
 
     if GBS.configFrame and SafeIsShown(GBS.configFrame) then
         GBS:RefreshConfigUI()
@@ -2081,8 +2116,80 @@ local function ItemMatchesTabDesignatedCats(item, tObj)
     return false
 end
 
+local function ComputeClassifyContextStamp(cfg)
+    local parts = {
+        tostring(GBS._classifyEpoch or 0),
+        (type(cfg) == "table" and cfg.barsToBlacksmithing == true) and "B1" or "B0",
+    }
+    local wdb = type(WOWEngineDB) == "table" and WOWEngineDB or nil
+    if wdb then
+        parts[#parts + 1] = tostring(wdb.specialtyProtectProfessions ~= false)
+        parts[#parts + 1] = tostring(wdb.specialtyProtectSpeed ~= false)
+        parts[#parts + 1] = tostring(wdb.specialtyProtectAquatic ~= false)
+        parts[#parts + 1] = tostring(wdb.specialtyProtectSpecialUse ~= false)
+        parts[#parts + 1] = tostring(wdb.specialtyProtectBoPRecipes ~= false)
+        parts[#parts + 1] = tostring(wdb.specialtyProtectDarkmoon ~= false)
+        parts[#parts + 1] = tostring(wdb.specialtyProtectRepTurnIns ~= false)
+        if type(wdb.sellTrashItems) == "table" then
+            local sellCnt, sellSum = 0, 0
+            for k, v in pairs(wdb.sellTrashItems) do
+                if v == true then
+                    sellCnt = sellCnt + 1
+                    sellSum = sellSum + (tonumber(k) or 1)
+                end
+            end
+            if sellCnt > 0 then
+                parts[#parts + 1] = string.format("S%d:%d", sellCnt, sellSum)
+            end
+        end
+    end
+    local sgg = NS and NS.SpecialtyGearGuard
+    if type(sgg) == "table" and type(sgg.db) == "table" then
+        local sdb = sgg.db
+        parts[#parts + 1] = string.format("G%s%s%s%s%s%s%s",
+            sdb.filterProfessions == false and "0" or "1",
+            sdb.filterSpeed == false and "0" or "1",
+            sdb.filterAquatic == false and "0" or "1",
+            sdb.filterSpecialUse == false and "0" or "1",
+            sdb.filterBoPRecipes == false and "0" or "1",
+            sdb.filterDarkmoon == false and "0" or "1",
+            sdb.filterRepTurnIns == false and "0" or "1"
+        )
+        local cTags = sdb.customTags
+        if type(cTags) == "table" then
+            local cCnt, cSum = 0, 0
+            for k, v in pairs(cTags) do
+                if v then
+                    cCnt = cCnt + 1
+                    cSum = cSum + (tonumber(k) or #tostring(k))
+                end
+            end
+            if cCnt > 0 then
+                parts[#parts + 1] = string.format("C%d:%d", cCnt, cSum)
+            end
+        end
+    end
+    if type(GBS.observedMaxStack) == "table" and next(GBS.observedMaxStack) ~= nil then
+        local oCnt, oSum = 0, 0
+        for k, v in pairs(GBS.observedMaxStack) do
+            oCnt = oCnt + 1
+            oSum = oSum + (tonumber(k) or 0) * 31 + (tonumber(v) or 0)
+        end
+        if oCnt > 0 then
+            parts[#parts + 1] = string.format("O%d:%d", oCnt, oSum)
+        end
+    end
+    return table.concat(parts, "|")
+end
+
 function GBS:CaptureBankSnapshot(onlyTabOpt)
     local cfg = GBS:GetGuildConfig()
+    local curStamp = ComputeClassifyContextStamp(cfg)
+    if GBS._classifyCacheStamp ~= curStamp or type(GBS._classifyCache) ~= "table" then
+        GBS._classifyCache = {}
+        GBS._classifyCacheStamp = curStamp
+    end
+    local classifyCache = GBS._classifyCache
     local nTabs = GBS:GetNumTabs()
     local snap = {
         numTabs = nTabs,
@@ -2142,8 +2249,30 @@ function GBS:CaptureBankSnapshot(onlyTabOpt)
                 end
                 if tex or link or count > 0 then
                     if count <= 0 then count = 1 end
-                    local meta = GBS:ClassifyItem(link, nil)
-                    local exactLinkKey, parsedID, isPlainStackable = GBS:ExtractExactLinkKey(link, meta.itemID)
+                    local preLinkKey, preParsedID, prePlainStack = GBS:ExtractExactLinkKey(link, nil)
+                    local meta = (preLinkKey and classifyCache[preLinkKey]) or nil
+                    if meta then
+                        GBS._classifyCacheHits = (GBS._classifyCacheHits or 0) + 1
+                    else
+                        GBS._classifyCacheMisses = (GBS._classifyCacheMisses or 0) + 1
+                        meta = GBS:ClassifyItem(link, preParsedID)
+                        local exactKeyAfter = preLinkKey
+                        if not exactKeyAfter then
+                            exactKeyAfter, preParsedID, prePlainStack = GBS:ExtractExactLinkKey(link, meta.itemID)
+                        end
+                        local finalCacheID = preParsedID or meta.itemID or 0
+                        meta.itemID = finalCacheID
+                        if exactKeyAfter and link and C and type(C.GetItemInfo) == "function" then
+                            local cName, _, _, _, _, _, _, cMaxStack = C.GetItemInfo(link or finalCacheID)
+                            if cName ~= nil and cMaxStack ~= nil then
+                                classifyCache[exactKeyAfter] = meta
+                            end
+                        end
+                    end
+                    local exactLinkKey, parsedID, isPlainStackable = preLinkKey, preParsedID, prePlainStack
+                    if not exactLinkKey then
+                        exactLinkKey, parsedID, isPlainStackable = GBS:ExtractExactLinkKey(link, meta.itemID)
+                    end
                     local finalID = parsedID or meta.itemID or 0
                     meta.itemID = finalID
                     local effMaxStack = meta.realMaxStack
@@ -2234,10 +2363,10 @@ function GBS:CaptureBankSnapshot(onlyTabOpt)
 end
 
 -- ============================================================
--- UPFRONT MULTI-TAB DEEP SCAN & ITEM INFO WARMUP (ROOT CAUSE C)
+-- UPFRONT PARALLEL ZERO-FLICKER MULTI-TAB DEEP SCAN & OPEN PRE-WARM (ERR-114 / FU-132)
 -- ============================================================
 
-local TAB_FRESH_TTL_SEC = 1.50
+local TAB_FRESH_TTL_SEC = 300.0 -- Kept fresh while Guild Bank stays open; cleared on GUILDBANKFRAME_CLOSED
 
 local function GetNowSec()
     if type(GetTime) == "function" then
@@ -2249,15 +2378,7 @@ local function GetNowSec()
     return nil
 end
 
-local function TabNeedsDeepQuery(tab)
-    local freshAt = GBS._tabFreshAt and GBS._tabFreshAt[tab]
-    if not freshAt then
-        return true
-    end
-    local now = GetNowSec()
-    if now and type(freshAt) == "number" and (now - freshAt) > TAB_FRESH_TTL_SEC then
-        return true
-    end
+local function TabHasMissingItemLinks(tab)
     if type(GetGuildBankItemInfo) ~= "function" or type(GetGuildBankItemLink) ~= "function" then
         return false
     end
@@ -2271,6 +2392,18 @@ local function TabNeedsDeepQuery(tab)
         end
     end
     return false
+end
+
+local function TabNeedsDeepQuery(tab)
+    local freshAt = GBS._tabFreshAt and GBS._tabFreshAt[tab]
+    if not freshAt then
+        return true
+    end
+    local now = GetNowSec()
+    if now and type(freshAt) == "number" and (now - freshAt) > TAB_FRESH_TTL_SEC then
+        return true
+    end
+    return TabHasMissingItemLinks(tab)
 end
 
 local function CollectUncachedItemIDs(tabsToScan)
@@ -2304,6 +2437,40 @@ local function CollectUncachedItemIDs(tabsToScan)
     return missing, count
 end
 
+local function RequestMissingItemDefinitions(missingIDs)
+    for iid in pairs(missingIDs) do
+        if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
+            pcall(C_Item.RequestLoadItemDataByID, iid)
+        elseif C and type(C.RequestLoadItemDataByID) == "function" then
+            pcall(C.RequestLoadItemDataByID, iid)
+        end
+    end
+end
+
+-- ERR-114 / FU-132: Silent zero-flicker background pre-warm on Guild Bank open!
+-- Fires QueryGuildBankTab(tab) in parallel WITHOUT SetCurrentGuildBankTab so clicking Sort / /gbsort starts in 0 ms!
+function GBS:PrewarmTabsOnOpen()
+    if GBS.isSorting or GBS.isScanningPreview then return end
+    local nTabs = GBS:GetNumTabs()
+    if nTabs <= 0 then return end
+    local viewableTabs = {}
+    GBS._prewarmingTabs = GBS._prewarmingTabs or {}
+    for tab = 1, nTabs do
+        local _, _, isViewable = GBS:GetTabPermissions(tab)
+        if isViewable then
+            table.insert(viewableTabs, tab)
+            if TabNeedsDeepQuery(tab) then
+                GBS._prewarmingTabs[tab] = true
+                if type(QueryGuildBankTab) == "function" then
+                    pcall(QueryGuildBankTab, tab)
+                end
+            end
+        end
+    end
+    local missingIDs = CollectUncachedItemIDs(viewableTabs)
+    RequestMissingItemDefinitions(missingIDs)
+end
+
 function GBS:ScanAllTabsBeforePlan(tabsToScan, originTab, isValidFn, onComplete)
     local orig = tonumber(originTab) or GetActiveGuildBankTabSafe()
     local queue = {}
@@ -2327,13 +2494,7 @@ function GBS:ScanAllTabsBeforePlan(tabsToScan, originTab, isValidFn, onComplete)
             return
         end
 
-        for iid in pairs(missingIDs) do
-            if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
-                pcall(C_Item.RequestLoadItemDataByID, iid)
-            elseif C and type(C.RequestLoadItemDataByID) == "function" then
-                pcall(C.RequestLoadItemDataByID, iid)
-            end
-        end
+        RequestMissingItemDefinitions(missingIDs)
 
         -- Re-check immediately in case RequestLoadItemDataByID populated synchronously
         for iid in pairs(missingIDs) do
@@ -2376,64 +2537,54 @@ function GBS:ScanAllTabsBeforePlan(tabsToScan, originTab, isValidFn, onComplete)
         return
     end
 
-    -- Synchronous fallback when C_Timer.After is unavailable
+    -- Synchronous fallback when C_Timer.After is unavailable (0 SetCurrentGuildBankTab flicker!)
     if not (C_Timer and type(C_Timer.After) == "function") then
+        local stamp = GetNowSec() or 1
         for _, tab in ipairs(queue) do
-            if type(SetCurrentGuildBankTab) == "function" then pcall(SetCurrentGuildBankTab, tab) end
             if type(QueryGuildBankTab) == "function" then pcall(QueryGuildBankTab, tab) end
-            GBS._tabFreshAt[tab] = 1
+            GBS._tabFreshAt[tab] = stamp
         end
         finishWithItemWarmup()
         return
     end
 
-    local qIdx = 0
-    local stepSeq = 0
-    local function scanNextTab()
-        if isValidFn and not isValidFn() then
-            GBS._scanWaitingTab = nil
-            GBS._scanAdvanceFn = nil
-            return
-        end
-        qIdx = qIdx + 1
-        local tab = queue[qIdx]
-        if not tab then
-            GBS._scanWaitingTab = nil
-            GBS._scanAdvanceFn = nil
-            finishWithItemWarmup()
-            return
-        end
+    -- Parallel Zero-Flicker Query: fire QueryGuildBankTab(tab) for all un-fresh tabs simultaneously
+    -- WITHOUT calling SetCurrentGuildBankTab(tab), advancing immediately once GUILDBANKBAGSLOTS_CHANGED
+    -- populates all slot links (or after a single bounded TAB_SCAN_TIMEOUT_SEC fallback).
+    local pendingSet = {}
+    for _, tab in ipairs(queue) do
+        pendingSet[tab] = true
+    end
 
-        stepSeq = stepSeq + 1
-        local mySeq = stepSeq
-        local advanced = false
-        local function advanceFromTab()
-            if advanced or stepSeq ~= mySeq then return end
-            advanced = true
-            GBS._tabFreshAt[tab] = (type(GetTime) == "function" and GetTime()) or 1
-            GBS._scanWaitingTab = nil
-            GBS._scanAdvanceFn = nil
-            scanNextTab()
+    local scanFinished = false
+    local function completeParallelScan()
+        if scanFinished then return end
+        scanFinished = true
+        GBS._scanPendingTabs = nil
+        GBS._scanAllDoneFn = nil
+        GBS._scanWaitingTab = nil
+        GBS._scanAdvanceFn = nil
+        if isValidFn and not isValidFn() then return end
+        local stamp = GetNowSec() or 1
+        for _, tab in ipairs(queue) do
+            GBS._tabFreshAt[tab] = stamp
+            if GBS._prewarmingTabs then GBS._prewarmingTabs[tab] = nil end
         end
+        finishWithItemWarmup()
+    end
 
-        GBS._scanWaitingTab = tab
-        GBS._scanAdvanceFn = advanceFromTab
-        GBS:SetStatus(string.format("|cff88ccffScanning Guild Bank Tab %d / %d...|r", qIdx, #queue))
-        if type(SetCurrentGuildBankTab) == "function" then
-            pcall(SetCurrentGuildBankTab, tab)
-        end
+    GBS._scanPendingTabs = pendingSet
+    GBS._scanAllDoneFn = completeParallelScan
+    GBS:SetStatus(string.format("|cff88ccffScanning %d Guild Bank tab(s)...|r", #queue))
+    for _, tab in ipairs(queue) do
         if type(QueryGuildBankTab) == "function" then
             pcall(QueryGuildBankTab, tab)
         end
-
-        -- If QueryGuildBankTab already populated all slot links synchronously and fired event, advance cleanly;
-        -- otherwise wait for GUILDBANKBAGSLOTS_CHANGED up to TAB_SCAN_TIMEOUT_SEC (0.35s).
-        C_Timer.After(TAB_SCAN_TIMEOUT_SEC, function()
-            advanceFromTab()
-        end)
     end
 
-    scanNextTab()
+    C_Timer.After(TAB_SCAN_TIMEOUT_SEC, function()
+        completeParallelScan()
+    end)
 end
 
 -- ============================================================
@@ -3240,7 +3391,37 @@ function GBS:BuildOptimalSortPlan(snap, allowCrossTab, failedPairsOpt)
     end
 
     -- 2. Disjoint Occupied Cycles: c_1 -> c_2 -> ... -> c_k -> c_1 (k >= 2)
-    -- Emit k - 1 direct swaps: (c_1, c_2), (c_1, c_3), ..., (c_1, c_k)!
+    -- FU-132 Chordal Parallel Cycle Halving:
+    --   Each round matches up to floor(m / 2) vertex-disjoint adjacent directed edges (u -> v)
+    --   (preferring same-tab edges first to minimize cross-tab withdrawals!), placing every v's final item
+    --   directly home in parallel so the cycle contracts from k -> ceil(k / 2) -> ... -> 1 in ceil(log2(k)) waves
+    --   while executing the EXACT provably minimum k - 1 total swaps!
+    local function EmitSwapOnBoard(posA, posB, outList)
+        local aTab, aSlot = DecodeBoardPos(posA)
+        local bTab, bSlot = DecodeBoardPos(posB)
+        local itemA = vBoard[posA]
+        local itemB = vBoard[posB]
+        vBoard[posA] = itemB
+        vBoard[posB] = itemA
+        if itemA then itemA.tab = bTab; itemA.slot = bSlot end
+        if itemB then itemB.tab = aTab; itemB.slot = aSlot end
+        table.insert(outList, {
+            kind = "CYCLE_SWAP",
+            phase = (aTab ~= bTab) and "route" or "sort",
+            itemID = itemA and itemA.itemID or 0,
+            srcTab = aTab,
+            srcSlot = aSlot,
+            dstTab = bTab,
+            dstSlot = bSlot,
+            desc = (aTab ~= bTab)
+                and string.format("Swapping %s (%s:%d) <-> %s (%s:%d)",
+                    tostring(itemA and itemA.meta and itemA.meta.name or "Item"), tostring(vTabs[aTab].name), aSlot,
+                    tostring(itemB and itemB.meta and itemB.meta.name or "Item"), tostring(vTabs[bTab].name), bSlot)
+                or string.format("Swapping %s (Slot %d <-> %d)",
+                    tostring(vTabs[aTab].name), aSlot, bSlot),
+        })
+    end
+
     for _, startNode in ipairs(movingList) do
         if not visited[startNode] then
             local rawCycle = {}
@@ -3253,71 +3434,137 @@ function GBS:BuildOptimalSortPlan(snap, allowCrossTab, failedPairsOpt)
 
             local k = #rawCycle
             if k >= 2 and cur == startNode then
-                -- Choose optimal pivot c_1: prefer vertex whose tab has highest frequency in cycle
-                -- (minimizes cross-tab swaps while keeping exact k - 1 total swaps) and 0 blacklisted pairs!
-                local tabFreq = {}
-                for _, p in ipairs(rawCycle) do
-                    local pt = DecodeBoardPos(p)
-                    tabFreq[pt] = (tabFreq[pt] or 0) + 1
+                -- Save original vBoard bindings for rawCycle in case adversarial failedPairs force star fallback
+                local savedItems = {}
+                for idx = 1, k do
+                    savedItems[idx] = vBoard[rawCycle[idx]]
                 end
 
-                local bestPivotIdx = nil
-                local bestFreq = -1
-                for pIdx = 1, k do
-                    local pPos = rawCycle[pIdx]
-                    local pTab, pSlot = DecodeBoardPos(pPos)
-                    local clean = true
-                    for offset = 1, k - 1 do
-                        local otherPos = rawCycle[((pIdx + offset - 1) % k) + 1]
-                        local oTab, oSlot = DecodeBoardPos(otherPos)
-                        if IsPairBlacklisted(failedPairs, pTab, pSlot, oTab, oSlot) then
-                            clean = false
-                            break
+                local chordalSwaps = {}
+                local active = {}
+                for idx = 1, k do active[idx] = rawCycle[idx] end
+                local chordalOK = true
+
+                while #active >= 2 do
+                    local m = #active
+                    local usedInRound = {}
+                    local dropped = {}
+                    local selectedPairs = {}
+
+                    -- Pass A: Match maximum disjoint same-tab edges first (0 cross-tab withdrawals!)
+                    for idx = 1, m do
+                        local nxt = (idx % m) + 1
+                        if not usedInRound[idx] and not usedInRound[nxt] then
+                            local u, v = active[idx], active[nxt]
+                            local uTab, uSlot = DecodeBoardPos(u)
+                            local vTab, vSlot = DecodeBoardPos(v)
+                            if uTab == vTab and not IsPairBlacklisted(failedPairs, uTab, uSlot, vTab, vSlot) then
+                                table.insert(selectedPairs, { u = u, v = v })
+                                usedInRound[idx] = true
+                                usedInRound[nxt] = true
+                                dropped[nxt] = true
+                            end
                         end
                     end
-                    if clean and (tabFreq[pTab] or 0) > bestFreq then
-                        bestFreq = tabFreq[pTab] or 0
-                        bestPivotIdx = pIdx
+
+                    -- Pass B: Match remaining disjoint cross-tab non-blacklisted edges in parallel
+                    for idx = 1, m do
+                        local nxt = (idx % m) + 1
+                        if not usedInRound[idx] and not usedInRound[nxt] then
+                            local u, v = active[idx], active[nxt]
+                            local uTab, uSlot = DecodeBoardPos(u)
+                            local vTab, vSlot = DecodeBoardPos(v)
+                            if not IsPairBlacklisted(failedPairs, uTab, uSlot, vTab, vSlot) then
+                                table.insert(selectedPairs, { u = u, v = v })
+                                usedInRound[idx] = true
+                                usedInRound[nxt] = true
+                                dropped[nxt] = true
+                            end
+                        end
                     end
+
+                    if #selectedPairs == 0 then
+                        chordalOK = false
+                        break
+                    end
+
+                    for _, pr in ipairs(selectedPairs) do
+                        EmitSwapOnBoard(pr.u, pr.v, chordalSwaps)
+                    end
+
+                    local nextActive = {}
+                    for idx = 1, m do
+                        if not dropped[idx] then
+                            table.insert(nextActive, active[idx])
+                        end
+                    end
+                    active = nextActive
                 end
 
-                if not bestPivotIdx then
-                    blockedByBlacklist = blockedByBlacklist + 1
-                else
-                    local c1 = rawCycle[bestPivotIdx]
-                    local c1Tab, c1Slot = DecodeBoardPos(c1)
-                    for offset = 1, k - 1 do
-                        local cj = rawCycle[((bestPivotIdx + offset - 1) % k) + 1]
-                        local cjTab, cjSlot = DecodeBoardPos(cj)
-
-                        local itemA = vBoard[c1]
-                        local itemB = vBoard[cj]
-                        vBoard[c1] = itemB
-                        vBoard[cj] = itemA
-                        if itemA then itemA.tab = cjTab; itemA.slot = cjSlot end
-                        if itemB then itemB.tab = c1Tab; itemB.slot = c1Slot end
-
+                if chordalOK and #chordalSwaps == (k - 1) then
+                    for _, sw in ipairs(chordalSwaps) do
                         cycleSwapCount = cycleSwapCount + 1
-                        if c1Tab ~= cjTab then
+                        if sw.srcTab ~= sw.dstTab then
                             crossTabMoveCount = crossTabMoveCount + 1
                         else
                             inTabSwapCount = inTabSwapCount + 1
                         end
-                        table.insert(steps, {
-                            kind = "CYCLE_SWAP",
-                            phase = (c1Tab ~= cjTab) and "route" or "sort",
-                            itemID = itemA and itemA.itemID or 0,
-                            srcTab = c1Tab,
-                            srcSlot = c1Slot,
-                            dstTab = cjTab,
-                            dstSlot = cjSlot,
-                            desc = (c1Tab ~= cjTab)
-                                and string.format("Swapping %s (%s:%d) <-> %s (%s:%d)",
-                                    tostring(itemA and itemA.meta and itemA.meta.name or "Item"), tostring(vTabs[c1Tab].name), c1Slot,
-                                    tostring(itemB and itemB.meta and itemB.meta.name or "Item"), tostring(vTabs[cjTab].name), cjSlot)
-                                or string.format("Swapping %s (Slot %d <-> %d)",
-                                    tostring(vTabs[c1Tab].name), c1Slot, cjSlot),
-                        })
+                        table.insert(steps, sw)
+                    end
+                else
+                    -- Restore saved vBoard state for rawCycle and try clean-pivot star fallback against failedPairs
+                    for idx = 1, k do
+                        local pPos = rawCycle[idx]
+                        local pTab, pSlot = DecodeBoardPos(pPos)
+                        local sIt = savedItems[idx]
+                        vBoard[pPos] = sIt
+                        if sIt then sIt.tab = pTab; sIt.slot = pSlot end
+                    end
+
+                    local tabFreq = {}
+                    for _, p in ipairs(rawCycle) do
+                        local pt = DecodeBoardPos(p)
+                        tabFreq[pt] = (tabFreq[pt] or 0) + 1
+                    end
+
+                    local bestPivotIdx = nil
+                    local bestFreq = -1
+                    for pIdx = 1, k do
+                        local pPos = rawCycle[pIdx]
+                        local pTab, pSlot = DecodeBoardPos(pPos)
+                        local clean = true
+                        for offset = 1, k - 1 do
+                            local otherPos = rawCycle[((pIdx + offset - 1) % k) + 1]
+                            local oTab, oSlot = DecodeBoardPos(otherPos)
+                            if IsPairBlacklisted(failedPairs, pTab, pSlot, oTab, oSlot) then
+                                clean = false
+                                break
+                            end
+                        end
+                        if clean and (tabFreq[pTab] or 0) > bestFreq then
+                            bestFreq = tabFreq[pTab] or 0
+                            bestPivotIdx = pIdx
+                        end
+                    end
+
+                    if not bestPivotIdx then
+                        blockedByBlacklist = blockedByBlacklist + 1
+                    else
+                        local c1 = rawCycle[bestPivotIdx]
+                        local starSwaps = {}
+                        for offset = 1, k - 1 do
+                            local cj = rawCycle[((bestPivotIdx + offset - 1) % k) + 1]
+                            EmitSwapOnBoard(c1, cj, starSwaps)
+                        end
+                        for _, sw in ipairs(starSwaps) do
+                            cycleSwapCount = cycleSwapCount + 1
+                            if sw.srcTab ~= sw.dstTab then
+                                crossTabMoveCount = crossTabMoveCount + 1
+                            else
+                                inTabSwapCount = inTabSwapCount + 1
+                            end
+                            table.insert(steps, sw)
+                        end
                     end
                 end
             end
@@ -3558,11 +3805,17 @@ function GBS:StopSort(reason, announce)
     GBS.isScanningPreview = false
     GBS.sortPhase = nil
     GBS.execSubState = nil
+    GBS._activeWave = nil
+    GBS._retryEntry = nil
+    GBS._inflightQueriedTabs = {}
     GBS._scanWaitingTab = nil
     GBS._scanAdvanceFn = nil
+    GBS._scanPendingTabs = nil
+    GBS._scanAllDoneFn = nil
     GBS._pendingItemInfoIDs = nil
     GBS._itemInfoDoneFn = nil
     GBS._tickerToken = GBS._tickerToken + 1
+    GBS._scheduledSeq = (GBS._scheduledSeq or 0) + 1
     GBS._previewToken = (GBS._previewToken or 0) + 1
     SafeClearCursor()
     RestoreOriginTabIfOpen()
@@ -3584,7 +3837,11 @@ function GBS:FinishSortCleanly()
     GBS.isSorting = false
     GBS.sortPhase = nil
     GBS.execSubState = nil
+    GBS._activeWave = nil
+    GBS._retryEntry = nil
+    GBS._inflightQueriedTabs = {}
     GBS._tickerToken = GBS._tickerToken + 1
+    GBS._scheduledSeq = (GBS._scheduledSeq or 0) + 1
     SafeClearCursor()
     RestoreOriginTabIfOpen()
 
@@ -3603,17 +3860,98 @@ function GBS:FinishSortCleanly()
 end
 
 function GBS:ScheduleNextTick(delaySec, token)
+    GBS._scheduledSeq = (GBS._scheduledSeq or 0) + 1
+    local mySeq = GBS._scheduledSeq
     if C_Timer and type(C_Timer.After) == "function" then
         C_Timer.After(delaySec, function()
-            if GBS.isSorting and GBS._tickerToken == token then
+            if GBS.isSorting and GBS._tickerToken == token and GBS._scheduledSeq == mySeq then
                 GBS:RunSortTick(token)
             end
         end)
     else
-        if GBS.isSorting and GBS._tickerToken == token then
+        if GBS.isSorting and GBS._tickerToken == token and GBS._scheduledSeq == mySeq then
             GBS:RunSortTick(token)
         end
     end
+end
+
+local function AdvancePlanIndexPastDone()
+    local total = #(GBS.planQueue or {})
+    local doneMap = GBS.planDone or {}
+    while GBS.planIndex <= total and doneMap[GBS.planIndex] == true do
+        GBS.planIndex = GBS.planIndex + 1
+    end
+end
+
+local function IsOverflowMergeStep(mv)
+    if not mv or mv.kind ~= "MERGE" then return false end
+    return (tonumber(mv.expectSrcCount) or 0) > 0
+end
+
+-- FU-132 Topological Hazard Scoreboard:
+-- Selects up to maxBatchSize (K=3 default, K=1 after adaptive step-down or for overflow merges)
+-- pairwise slot-disjoint moves while strictly preserving per-slot causal order (0 RAW/WAR/WAW hazards!).
+function GBS:SelectNextDisjointWave(maxBatchOpt)
+    local queue = GBS.planQueue or {}
+    local total = #queue
+    local doneMap = GBS.planDone or {}
+    local tainted = GBS.taintedPositions or {}
+    local maxBatch = math.max(1, tonumber(maxBatchOpt) or tonumber(GBS.effectiveBatchSize) or DEFAULT_WAVE_BATCH_SIZE)
+
+    AdvancePlanIndexPastDone()
+    local waveCandidates = {}
+    local usedSlots = {}
+    local blockedSlots = {}
+
+    local idx = GBS.planIndex
+    while idx <= total do
+        if not doneMap[idx] then
+            local mv = queue[idx]
+            if mv then
+                local srcPos = EncodeBoardPos(mv.srcTab, mv.srcSlot)
+                local dstPos = EncodeBoardPos(mv.dstTab, mv.dstSlot)
+                if tainted[srcPos] or tainted[dstPos] or IsPairBlacklisted(GBS.failedPairs, mv.srcTab, mv.srcSlot, mv.dstTab, mv.dstSlot) then
+                    if #waveCandidates == 0 and next(blockedSlots) == nil then
+                        tainted[srcPos] = true
+                        tainted[dstPos] = true
+                        doneMap[idx] = true
+                        GBS.skippedMoves = (GBS.skippedMoves or 0) + 1
+                        AdvancePlanIndexPastDone()
+                    else
+                        blockedSlots[srcPos] = true
+                        blockedSlots[dstPos] = true
+                    end
+                elseif blockedSlots[srcPos] or blockedSlots[dstPos] or usedSlots[srcPos] or usedSlots[dstPos] then
+                    blockedSlots[srcPos] = true
+                    blockedSlots[dstPos] = true
+                else
+                    local isOverflow = IsOverflowMergeStep(mv)
+                    if isOverflow then
+                        if #waveCandidates == 0 then
+                            table.insert(waveCandidates, { qIdx = idx, mv = mv, srcPos = srcPos, dstPos = dstPos })
+                            break
+                        else
+                            blockedSlots[srcPos] = true
+                            blockedSlots[dstPos] = true
+                        end
+                    else
+                        table.insert(waveCandidates, { qIdx = idx, mv = mv, srcPos = srcPos, dstPos = dstPos })
+                        usedSlots[srcPos] = true
+                        usedSlots[dstPos] = true
+                        if #waveCandidates >= maxBatch then
+                            break
+                        end
+                    end
+                end
+            else
+                doneMap[idx] = true
+                AdvancePlanIndexPastDone()
+            end
+        end
+        idx = idx + 1
+    end
+
+    return waveCandidates
 end
 
 function GBS:TryFinishOrPolishSort(token)
@@ -3630,11 +3968,14 @@ function GBS:TryFinishOrPolishSort(token)
         GBS._lastPlannedCount = remSteps
         GBS.currentPlan = checkPlan
         GBS.planQueue = checkPlan.steps
+        GBS.planDone = {}
         GBS.planIndex = 1
+        GBS._activeWave = nil
+        GBS._retryEntry = nil
         GBS.taintedPositions = {}
         GBS.execSubState = "ready"
         GBS.lockWaitTicks = 0
-        GBS:ScheduleNextTick(0.02, token)
+        GBS:ScheduleNextTick(0.01, token)
         return
     end
 
@@ -3650,8 +3991,11 @@ function GBS:BeginPlannedExecution(token)
 
     GBS.currentPlan = plan
     GBS.planQueue = (plan and plan.steps) or {}
+    GBS.planDone = {}
     GBS._lastPlannedCount = #GBS.planQueue
     GBS.planIndex = 1
+    GBS._activeWave = nil
+    GBS._retryEntry = nil
     GBS.taintedPositions = {}
     GBS.sortPhase = "execute"
     GBS.execSubState = "ready"
@@ -3665,10 +4009,10 @@ function GBS:BeginPlannedExecution(token)
         return
     end
 
-    GBS:ScheduleNextTick(0.02, token)
+    GBS:ScheduleNextTick(0.01, token)
 end
 
-function GBS:TriggerCircuitBreakerOnStep(mv, curSrcID, curSrcCnt, curDstID, curDstCnt, token)
+function GBS:TriggerCircuitBreakerOnStep(mv, curSrcID, curSrcCnt, curDstID, curDstCnt, token, qIdxOpt)
     GBS.failedPairs[MakePairKey(mv.srcTab, mv.srcSlot, mv.dstTab, mv.dstSlot)] = true
     GBS.failedPairs[MakePairKey(mv.dstTab, mv.dstSlot, mv.srcTab, mv.srcSlot)] = true
 
@@ -3682,6 +4026,7 @@ function GBS:TriggerCircuitBreakerOnStep(mv, curSrcID, curSrcCnt, curDstID, curD
             local prevCap = tonumber(GBS.observedMaxStack[clampID])
             if not prevCap or observedCap < prevCap then
                 GBS.observedMaxStack[clampID] = observedCap
+                GBS:InvalidateClassifyCache()
             end
         end
     end
@@ -3701,13 +4046,19 @@ function GBS:TriggerCircuitBreakerOnStep(mv, curSrcID, curSrcCnt, curDstID, curD
     local dstPos = EncodeBoardPos(mv.dstTab, mv.dstSlot)
     GBS.taintedPositions[srcPos] = true
     GBS.taintedPositions[dstPos] = true
-    GBS.planIndex = GBS.planIndex + 1
+    local doneIdx = tonumber(qIdxOpt) or GBS.planIndex
+    if GBS.planDone then
+        GBS.planDone[doneIdx] = true
+    end
+    AdvancePlanIndexPastDone()
+    GBS._activeWave = nil
+    GBS._retryEntry = nil
     GBS.execSubState = "ready"
 
     if GBS.planIndex > #GBS.planQueue then
         GBS:TryFinishOrPolishSort(token)
     else
-        GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+        GBS:ScheduleNextTick(0.01, token)
     end
 end
 
@@ -3719,39 +4070,89 @@ local function DidMergeStepDrift(mv, curSrcCnt, curDstCnt)
     return (tonumber(curSrcCnt) ~= expSrc) or (tonumber(curDstCnt) ~= expDst)
 end
 
-local function HandleCompletedStepAdvance(mv, curSrcCnt, curDstCnt, totalSteps, token)
-    GBS.actualMoves = (GBS.actualMoves or 0) + 1
-    GBS.stepCount = GBS.actualMoves
+local function ComputeInterWaveRemainingDelay()
+    local now = GetNowSec()
+    local sentAt = tonumber(GBS._waveDispatchedAt) or 0
+    if not now or sentAt <= 0 then
+        return 0.005
+    end
+    local rem = MIN_WAVE_COOLDOWN_SEC - (now - sentAt)
+    if rem < 0.005 then
+        return 0.005
+    end
+    return rem
+end
 
-    -- FU-123 Safeguard: If a server swapped (18, 15) -> (15, 18) or merged partial stacks with different counts
-    -- than simulated, do NOT falsely blacklist! Immediately replan from the live snapshot so vBoard never desyncs!
-    if DidMergeStepDrift(mv, curSrcCnt, curDstCnt) then
-        GBS._pairDriftCounts = GBS._pairDriftCounts or {}
-        local pKey = MakePairKey(mv.srcTab, mv.srcSlot, mv.dstTab, mv.dstSlot)
-        GBS._pairDriftCounts[pKey] = (GBS._pairDriftCounts[pKey] or 0) + 1
-        if GBS._pairDriftCounts[pKey] < 2 and (GBS._totalDriftReplans or 0) < MAX_DRIFT_REPLANS then
-            GBS._totalDriftReplans = (GBS._totalDriftReplans or 0) + 1
-            RestoreOriginTabIfOpen()
-            GBS:BeginPlannedExecution(token)
-            return
+local function CheckAndHandleMergeDrift(driftedMv, token)
+    if not driftedMv then return false end
+    GBS._pairDriftCounts = GBS._pairDriftCounts or {}
+    local pKey = MakePairKey(driftedMv.srcTab, driftedMv.srcSlot, driftedMv.dstTab, driftedMv.dstSlot)
+    GBS._pairDriftCounts[pKey] = (GBS._pairDriftCounts[pKey] or 0) + 1
+    if GBS._pairDriftCounts[pKey] < 2 and (GBS._totalDriftReplans or 0) < MAX_DRIFT_REPLANS then
+        GBS._totalDriftReplans = (GBS._totalDriftReplans or 0) + 1
+        RestoreOriginTabIfOpen()
+        GBS:BeginPlannedExecution(token)
+        return true
+    end
+    GBS.failedPairs[MakePairKey(driftedMv.srcTab, driftedMv.srcSlot, driftedMv.dstTab, driftedMv.dstSlot)] = true
+    GBS.failedPairs[MakePairKey(driftedMv.dstTab, driftedMv.dstSlot, driftedMv.srcTab, driftedMv.srcSlot)] = true
+    if (GBS._totalDriftReplans or 0) < MAX_DRIFT_REPLANS then
+        GBS._totalDriftReplans = (GBS._totalDriftReplans or 0) + 1
+        RestoreOriginTabIfOpen()
+        GBS:BeginPlannedExecution(token)
+        return true
+    end
+    return false
+end
+
+-- ERR-114 Event-Driven Wakeup:
+-- Called on GUILDBANKBAGSLOTS_CHANGED and ITEM_LOCK_CHANGED during sortPhase == "execute".
+-- Immediately wakes RunSortTick once all in-flight wave slots unlock & update (respecting the 80ms inter-wave floor!).
+function GBS:OnSortEventWakeup()
+    if not GBS.isSorting or GBS.sortPhase ~= "execute" then return end
+    local token = GBS._tickerToken
+    local state = GBS.execSubState
+
+    if state == "ready" and (GBS.lockWaitTicks or 0) > 0 then
+        local mv = GBS.planQueue and GBS.planQueue[GBS.planIndex]
+        if mv and not CursorIsHoldingItem() then
+            local _, _, srcLock = ReadLiveSlotSignature(mv.srcTab, mv.srcSlot)
+            local _, _, dstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
+            if not srcLock and not dstLock then
+                GBS:ScheduleNextTick(0.005, token)
+            end
         end
-        -- Pair drifted twice without converging -> blacklist that pair and replan once cleanly
-        GBS.failedPairs[MakePairKey(mv.srcTab, mv.srcSlot, mv.dstTab, mv.dstSlot)] = true
-        GBS.failedPairs[MakePairKey(mv.dstTab, mv.dstSlot, mv.srcTab, mv.srcSlot)] = true
-        if (GBS._totalDriftReplans or 0) < MAX_DRIFT_REPLANS then
-            GBS._totalDriftReplans = (GBS._totalDriftReplans or 0) + 1
-            RestoreOriginTabIfOpen()
-            GBS:BeginPlannedExecution(token)
-            return
-        end
+        return
     end
 
-    GBS.planIndex = GBS.planIndex + 1
-    GBS.execSubState = "ready"
-    if GBS.planIndex > totalSteps then
-        GBS:TryFinishOrPolishSort(token)
-    else
-        GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+    if state == "verify_primary" and type(GBS._activeWave) == "table" and #GBS._activeWave > 0 then
+        if CursorIsHoldingItem() then return end
+        for _, entry in ipairs(GBS._activeWave) do
+            if not entry.verified then
+                local mv = entry.mv
+                local curSrcID, curSrcCnt, curSrcLock = ReadLiveSlotSignature(mv.srcTab, mv.srcSlot)
+                local curDstID, curDstCnt, curDstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
+                if curSrcLock or curDstLock then
+                    return
+                end
+                if not DidSlotsChangeFromPre(entry.pre, curSrcID, curSrcCnt, curDstID, curDstCnt) then
+                    return
+                end
+            end
+        end
+        GBS:ScheduleNextTick(ComputeInterWaveRemainingDelay(), token)
+        return
+    end
+
+    if state == "verify_retry" and type(GBS._retryEntry) == "table" then
+        if CursorIsHoldingItem() then return end
+        local entry = GBS._retryEntry
+        local mv = entry.mv
+        local curSrcID, curSrcCnt, curSrcLock = ReadLiveSlotSignature(mv.srcTab, mv.srcSlot)
+        local curDstID, curDstCnt, curDstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
+        if not curSrcLock and not curDstLock and DidSlotsChangeFromPre(entry.pre, curSrcID, curSrcCnt, curDstID, curDstCnt) then
+            GBS:ScheduleNextTick(ComputeInterWaveRemainingDelay(), token)
+        end
     end
 end
 
@@ -3767,116 +4168,241 @@ function GBS:RunSortTick(token)
     end
 
     local totalSteps = #(GBS.planQueue or {})
+    AdvancePlanIndexPastDone()
     if GBS.planIndex > totalSteps then
         GBS:TryFinishOrPolishSort(token)
-        return
-    end
-
-    local mv = GBS.planQueue[GBS.planIndex]
-    if not mv then
-        GBS:TryFinishOrPolishSort(token)
-        return
-    end
-
-    local srcPos = EncodeBoardPos(mv.srcTab, mv.srcSlot)
-    local dstPos = EncodeBoardPos(mv.dstTab, mv.dstSlot)
-    if (GBS.taintedPositions and (GBS.taintedPositions[srcPos] or GBS.taintedPositions[dstPos]))
-        or IsPairBlacklisted(GBS.failedPairs, mv.srcTab, mv.srcSlot, mv.dstTab, mv.dstSlot) then
-        if GBS.taintedPositions then
-            GBS.taintedPositions[srcPos] = true
-            GBS.taintedPositions[dstPos] = true
-        end
-        GBS.skippedMoves = (GBS.skippedMoves or 0) + 1
-        GBS.planIndex = GBS.planIndex + 1
-        GBS.execSubState = "ready"
-        if GBS.planIndex > totalSteps then
-            GBS:TryFinishOrPolishSort(token)
-        else
-            GBS:ScheduleNextTick(0.02, token)
-        end
         return
     end
 
     local state = GBS.execSubState or "ready"
 
     -- --------------------------------------------------------
-    -- SUB-STATE 1: "ready" — Record pre-signature & dispatch atomic move
+    -- SUB-STATE 1: "ready" — Pack up to K=3 disjoint moves & dispatch wave
     -- --------------------------------------------------------
     if state == "ready" then
-        local srcID, srcCnt, srcLock = ReadLiveSlotSignature(mv.srcTab, mv.srcSlot)
-        local dstID, dstCnt, dstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
-        local cursorBusy = CursorIsHoldingItem()
-
-        if cursorBusy or srcLock or dstLock then
-            GBS.lockWaitTicks = (GBS.lockWaitTicks or 0) + 1
-            if GBS.lockWaitTicks >= MAX_LOCK_WAIT_TICKS then
-                SafeClearCursor()
-                GBS.lockWaitTicks = 0
-                if srcLock or dstLock then
-                    GBS:TriggerCircuitBreakerOnStep(mv, srcID, srcCnt, dstID, dstCnt, token)
-                    return
-                end
-            else
-                GBS:SetStatus(string.format("|cffffd100Waiting for server item lock (%d)...|r", GBS.lockWaitTicks))
-                GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
-                return
-            end
-        else
-            GBS.lockWaitTicks = 0
+        local candidates = GBS:SelectNextDisjointWave(GBS.effectiveBatchSize)
+        AdvancePlanIndexPastDone()
+        if GBS.planIndex > totalSteps then
+            GBS:TryFinishOrPolishSort(token)
+            return
         end
-
-        if srcID == 0 and srcCnt == 0 then
-            -- Source unexpectedly empty (external guild bank edit): replan cleanly up to MAX_REPLAN_ATTEMPTS
-            if (GBS.replanCount or 0) < MAX_REPLAN_ATTEMPTS then
-                GBS.replanCount = (GBS.replanCount or 0) + 1
-                GBS:BeginPlannedExecution(token)
-                return
-            end
-            GBS:TriggerCircuitBreakerOnStep(mv, srcID, srcCnt, dstID, dstCnt, token)
+        if #candidates == 0 then
+            GBS:TryFinishOrPolishSort(token)
             return
         end
 
-        GBS._activeStepPre = {
-            srcID = srcID,
-            srcCnt = srcCnt,
-            dstID = dstID,
-            dstCnt = dstCnt,
-        }
-        GBS:SetStatus(string.format("|cff00aeffStep %d / %d:|r %s", GBS.planIndex, totalSteps, tostring(mv.desc or "")))
-        ExecuteAtomicGuildBankMove(mv)
+        local dispatchedWave = {}
+        local touchedTabs = {}
+        local activeUiTab = GetActiveGuildBankTabSafe()
+
+        for cIdx, cand in ipairs(candidates) do
+            local mv = cand.mv
+            local srcID, srcCnt, srcLock = ReadLiveSlotSignature(mv.srcTab, mv.srcSlot)
+            local dstID, dstCnt, dstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
+            local cursorBusy = CursorIsHoldingItem()
+
+            if cursorBusy or srcLock or dstLock then
+                if cIdx == 1 then
+                    GBS.lockWaitTicks = (GBS.lockWaitTicks or 0) + 1
+                    if GBS.lockWaitTicks >= MAX_LOCK_WAIT_TICKS then
+                        SafeClearCursor()
+                        GBS.lockWaitTicks = 0
+                        if (GBS.effectiveBatchSize or 1) > 1 then
+                            GBS.effectiveBatchSize = 1
+                        end
+                        if srcLock or dstLock then
+                            GBS:TriggerCircuitBreakerOnStep(mv, srcID, srcCnt, dstID, dstCnt, token, cand.qIdx)
+                            return
+                        end
+                    else
+                        if (GBS.effectiveBatchSize or 1) > 1 and GBS.lockWaitTicks >= 2 then
+                            GBS.effectiveBatchSize = 1
+                        end
+                        GBS:SetStatus(string.format("|cffffd100Waiting for server item lock (%d)...|r", GBS.lockWaitTicks))
+                        GBS:ScheduleNextTick(WAVE_LOCK_POLL_SEC, token)
+                        return
+                    end
+                else
+                    break
+                end
+            end
+
+            if srcID == 0 and srcCnt == 0 then
+                if cIdx == 1 then
+                    if (GBS.replanCount or 0) < MAX_REPLAN_ATTEMPTS then
+                        GBS.replanCount = (GBS.replanCount or 0) + 1
+                        GBS:BeginPlannedExecution(token)
+                        return
+                    end
+                    GBS:TriggerCircuitBreakerOnStep(mv, srcID, srcCnt, dstID, dstCnt, token, cand.qIdx)
+                    return
+                else
+                    break
+                end
+            end
+
+            GBS.lockWaitTicks = 0
+            local preSig = {
+                srcID = srcID,
+                srcCnt = srcCnt,
+                dstID = dstID,
+                dstCnt = dstCnt,
+            }
+            local okExec = ExecuteAtomicGuildBankMove(mv)
+            table.insert(dispatchedWave, {
+                qIdx = cand.qIdx,
+                mv = mv,
+                pre = preSig,
+                verified = false,
+            })
+            touchedTabs[mv.srcTab] = true
+            touchedTabs[mv.dstTab] = true
+
+            if not okExec or CursorIsHoldingItem() then
+                SafeClearCursor()
+                break
+            end
+        end
+
+        if #dispatchedWave == 0 then
+            GBS:ScheduleNextTick(WAVE_LOCK_POLL_SEC, token)
+            return
+        end
+
+        -- ERR-114 Zero-Flicker Background Query:
+        -- Refresh client cache for any touched non-active tab WITHOUT calling SetCurrentGuildBankTab!
+        GBS._inflightQueriedTabs = {}
+        if type(QueryGuildBankTab) == "function" then
+            for t in pairs(touchedTabs) do
+                if t ~= activeUiTab then
+                    GBS._inflightQueriedTabs[t] = true
+                    pcall(QueryGuildBankTab, t)
+                end
+            end
+        end
+
+        GBS.wavesExecuted = (GBS.wavesExecuted or 0) + 1
+        GBS._activeWave = dispatchedWave
+        GBS._activeStepPre = dispatchedWave[1].pre
+        GBS._waveDispatchedAt = GetNowSec() or 0
+        local firstMv = dispatchedWave[1].mv
+        if #dispatchedWave > 1 then
+            GBS:SetStatus(string.format("|cff00aeffStep %d / %d (x%d wave):|r %s",
+                dispatchedWave[1].qIdx, totalSteps, #dispatchedWave, tostring(firstMv.desc or "")))
+        else
+            GBS:SetStatus(string.format("|cff00aeffStep %d / %d:|r %s",
+                dispatchedWave[1].qIdx, totalSteps, tostring(firstMv.desc or "")))
+        end
+
         GBS.execSubState = "verify_primary"
         GBS._verifyTicks = 0
-        GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+        GBS:ScheduleNextTick(WAVE_VERIFY_FALLBACK_SEC, token)
         return
     end
 
     -- --------------------------------------------------------
-    -- SUB-STATE 2: "verify_primary" — Confirm live slot change or trigger 2-tick retry
+    -- SUB-STATE 2: "verify_primary" — Confirm wave moves or step down & trigger 2-tick retry
     -- --------------------------------------------------------
     if state == "verify_primary" then
-        local curSrcID, curSrcCnt, curSrcLock = ReadLiveSlotSignature(mv.srcTab, mv.srcSlot)
-        local curDstID, curDstCnt, curDstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
-        if (curSrcLock or curDstLock) and (GBS._verifyTicks or 0) < MAX_LOCK_WAIT_TICKS then
+        local wave = GBS._activeWave or {}
+        if #wave == 0 then
+            GBS.execSubState = "ready"
+            GBS:ScheduleNextTick(0.005, token)
+            return
+        end
+
+        local anyLocked = false
+        local allVerified = true
+        local firstUnverified = nil
+        local driftedMergeMv = nil
+
+        for _, entry in ipairs(wave) do
+            if not entry.verified then
+                local mv = entry.mv
+                local curSrcID, curSrcCnt, curSrcLock = ReadLiveSlotSignature(mv.srcTab, mv.srcSlot)
+                local curDstID, curDstCnt, curDstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
+                if curSrcLock or curDstLock then
+                    anyLocked = true
+                    allVerified = false
+                    if not firstUnverified then firstUnverified = entry end
+                elseif DidSlotsChangeFromPre(entry.pre, curSrcID, curSrcCnt, curDstID, curDstCnt) then
+                    entry.verified = true
+                    GBS.planDone[entry.qIdx] = true
+                    GBS.actualMoves = (GBS.actualMoves or 0) + 1
+                    GBS.stepCount = GBS.actualMoves
+                    if not driftedMergeMv and DidMergeStepDrift(mv, curSrcCnt, curDstCnt) then
+                        driftedMergeMv = mv
+                    end
+                else
+                    allVerified = false
+                    if not firstUnverified then firstUnverified = entry end
+                end
+            end
+        end
+
+        if anyLocked and (GBS._verifyTicks or 0) < MAX_LOCK_WAIT_TICKS then
             GBS._verifyTicks = (GBS._verifyTicks or 0) + 1
-            GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+            if GBS._verifyTicks >= 3 and (GBS.effectiveBatchSize or 1) > 1 then
+                GBS.effectiveBatchSize = 1
+            end
+            GBS:ScheduleNextTick(WAVE_LOCK_POLL_SEC, token)
             return
         end
 
-        if DidSlotsChangeFromPre(GBS._activeStepPre, curSrcID, curSrcCnt, curDstID, curDstCnt) then
-            HandleCompletedStepAdvance(mv, curSrcCnt, curDstCnt, totalSteps, token)
+        if allVerified then
+            GBS._activeWave = nil
+            GBS._inflightQueriedTabs = {}
+            if driftedMergeMv and CheckAndHandleMergeDrift(driftedMergeMv, token) then
+                return
+            end
+            AdvancePlanIndexPastDone()
+            GBS.execSubState = "ready"
+            if GBS.planIndex > totalSteps then
+                GBS:TryFinishOrPolishSort(token)
+            else
+                -- ERR-114 Fix: ZERO redundant second 0.22s sleep! Respect only remaining 80ms inter-wave floor!
+                GBS:ScheduleNextTick(ComputeInterWaveRemainingDelay(), token)
+            end
             return
         end
 
-        -- Allow up to 0.45s (0.22s + 0.23s) post-dispatch before declaring 0 change when C_Timer is active
+        -- Allow up to 0.45s (0.18s + 0.27s) post-dispatch before declaring 0 change when C_Timer is active
         if (GBS._verifyTicks or 0) < 1 and (C_Timer and type(C_Timer.After) == "function") then
             GBS._verifyTicks = (GBS._verifyTicks or 0) + 1
+            if type(QueryGuildBankTab) == "function" and firstUnverified and firstUnverified.mv then
+                local activeUiTab = GetActiveGuildBankTabSafe()
+                if firstUnverified.mv.srcTab ~= activeUiTab then pcall(QueryGuildBankTab, firstUnverified.mv.srcTab) end
+                if firstUnverified.mv.dstTab ~= activeUiTab and firstUnverified.mv.dstTab ~= firstUnverified.mv.srcTab then
+                    pcall(QueryGuildBankTab, firstUnverified.mv.dstTab)
+                end
+            end
             GBS:ScheduleNextTick(VERIFY_SECOND_CHECK_SEC, token)
             return
         end
 
-        -- 0 change after primary attempt -> attempt ONE 2-tick active-tab transfer!
+        -- Adaptive step-down (K: 3 -> 1) on stalled wave + 2-tick active-tab retry for firstUnverified
+        -- (any other unverified entries in wave remain planDone[qIdx] == nil and re-queue cleanly!)
+        if (GBS.effectiveBatchSize or 1) > 1 then
+            GBS.effectiveBatchSize = 1
+        end
+        if driftedMergeMv and CheckAndHandleMergeDrift(driftedMergeMv, token) then
+            return
+        end
+        GBS._activeWave = nil
+        GBS._retryEntry = firstUnverified
+        GBS._activeStepPre = firstUnverified and firstUnverified.pre or nil
+        AdvancePlanIndexPastDone()
         GBS.execSubState = "retry_tick_a"
-        GBS:ScheduleNextTick(0.02, token)
+        GBS:ScheduleNextTick(0.01, token)
+        return
+    end
+
+    local retryEntry = GBS._retryEntry
+    local mv = (retryEntry and retryEntry.mv) or GBS.planQueue[GBS.planIndex]
+    if not mv then
+        GBS._retryEntry = nil
+        GBS.execSubState = "ready"
+        GBS:ScheduleNextTick(0.005, token)
         return
     end
 
@@ -3919,9 +4445,10 @@ function GBS:RunSortTick(token)
                 SafeClearCursor()
             end
         end
+        GBS._waveDispatchedAt = GetNowSec() or 0
         GBS.execSubState = "verify_retry"
         GBS._verifyTicks = 0
-        GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+        GBS:ScheduleNextTick(WAVE_VERIFY_FALLBACK_SEC, token)
         return
     end
 
@@ -3933,13 +4460,28 @@ function GBS:RunSortTick(token)
         local curDstID, curDstCnt, curDstLock = ReadLiveSlotSignature(mv.dstTab, mv.dstSlot)
         if (curSrcLock or curDstLock) and (GBS._verifyTicks or 0) < MAX_LOCK_WAIT_TICKS then
             GBS._verifyTicks = (GBS._verifyTicks or 0) + 1
-            GBS:ScheduleNextTick(STEP_INTERVAL_SEC, token)
+            GBS:ScheduleNextTick(WAVE_LOCK_POLL_SEC, token)
             return
         end
 
-        if DidSlotsChangeFromPre(GBS._activeStepPre, curSrcID, curSrcCnt, curDstID, curDstCnt) then
+        local preCheck = (retryEntry and retryEntry.pre) or GBS._activeStepPre
+        if DidSlotsChangeFromPre(preCheck, curSrcID, curSrcCnt, curDstID, curDstCnt) then
             RestoreOriginTabIfOpen()
-            HandleCompletedStepAdvance(mv, curSrcCnt, curDstCnt, totalSteps, token)
+            local rIdx = (retryEntry and retryEntry.qIdx) or GBS.planIndex
+            GBS.planDone[rIdx] = true
+            GBS.actualMoves = (GBS.actualMoves or 0) + 1
+            GBS.stepCount = GBS.actualMoves
+            GBS._retryEntry = nil
+            if DidMergeStepDrift(mv, curSrcCnt, curDstCnt) and CheckAndHandleMergeDrift(mv, token) then
+                return
+            end
+            AdvancePlanIndexPastDone()
+            GBS.execSubState = "ready"
+            if GBS.planIndex > totalSteps then
+                GBS:TryFinishOrPolishSort(token)
+            else
+                GBS:ScheduleNextTick(ComputeInterWaveRemainingDelay(), token)
+            end
             return
         end
 
@@ -3949,7 +4491,9 @@ function GBS:RunSortTick(token)
             return
         end
 
-        GBS:TriggerCircuitBreakerOnStep(mv, curSrcID, curSrcCnt, curDstID, curDstCnt, token)
+        local failIdx = (retryEntry and retryEntry.qIdx) or GBS.planIndex
+        GBS._retryEntry = nil
+        GBS:TriggerCircuitBreakerOnStep(mv, curSrcID, curSrcCnt, curDstID, curDstCnt, token, failIdx)
     end
 end
 
@@ -4007,6 +4551,8 @@ function GBS:StartSort(modeOpt, tabOpt)
     GBS.sortSingleTab = targetTab
     GBS.stepCount = 0
     GBS.actualMoves = 0
+    GBS.wavesExecuted = 0
+    GBS.effectiveBatchSize = DEFAULT_WAVE_BATCH_SIZE
     GBS.skippedMoves = 0
     GBS.replanCount = 0
     GBS._totalDriftReplans = 0
@@ -4016,7 +4562,11 @@ function GBS:StartSort(modeOpt, tabOpt)
     GBS.failedPairs = {}
     GBS.taintedPositions = {}
     GBS.planQueue = {}
+    GBS.planDone = {}
     GBS.planIndex = 1
+    GBS._activeWave = nil
+    GBS._retryEntry = nil
+    GBS._inflightQueriedTabs = {}
     GBS.currentPlan = nil
     GBS.lockWaitTicks = 0
     GBS.sortPhase = "scan"
@@ -4050,7 +4600,8 @@ function GBS:EnsureDockBar()
 
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local bar = CreateFrame("Frame", "WOWEngineGuildBankBar", gbFrame, template)
-    bar:SetSize(412, 30)
+    -- 5 single-line buttons: 8 + 92 + 6 + 88 + 6 + 112 + 6 + 84 + 6 + 64 + 8 = 480px exact (0 overlaps!)
+    bar:SetSize(480, 30)
     bar:SetPoint("BOTTOMRIGHT", gbFrame, "TOPRIGHT", -32, 2)
     bar:SetFrameStrata("HIGH")
     if gbFrame.GetFrameLevel then
@@ -4132,11 +4683,32 @@ function GBS:EnsureDockBar()
     end)
     bar.stopOrPreviewBtn = stopOrPreviewBtn
 
+    local macroBtn = CreateFrame("Button", "WOWEngineGBankMacroBtn", bar, "UIPanelButtonTemplate")
+    macroBtn:SetSize(64, 22)
+    macroBtn:SetPoint("LEFT", stopOrPreviewBtn, "RIGHT", 6, 0)
+    macroBtn._themeRole = "secondary"
+    FitSingleLineBtn(macroBtn, "Macro")
+    macroBtn:SetScript("OnClick", function()
+        GBS:CreateOrPickupSortMacro(true)
+    end)
+    macroBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine("|cffffd100Create / Pickup /gbsort Macro|r")
+        GameTooltip:AddLine("Creates or updates the |cff00ff88GBankSort|r WoW macro out of combat and places it on your cursor to drop onto any action bar keybind.", 0.9, 0.95, 1.0, true)
+        GameTooltip:AddLine("Left-Click: Sort All  |  Shift: Current Tab  |  Ctrl: Tab Rules  |  Right-Click: Stop", 0.85, 0.92, 0.85, true)
+        GameTooltip:Show()
+    end)
+    macroBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    bar.macroBtn = macroBtn
+
     if NS and NS.Theme and type(NS.Theme.StyleButton) == "function" then
         NS.Theme:StyleButton(rulesBtn, "secondary", false, bar)
         NS.Theme:StyleButton(sortTabBtn, "primary", false, bar)
         NS.Theme:StyleButton(sortAllBtn, "primary", false, bar)
         NS.Theme:StyleButton(stopOrPreviewBtn, "secondary", false, bar)
+        NS.Theme:StyleButton(macroBtn, "secondary", false, bar)
     end
     if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
         NS.Theme:RegisterFrame(bar, { kind = "hud" })
@@ -4210,24 +4782,25 @@ function GBS:CreateConfigWindow()
         end
     end
 
-    -- Top Action Strip (y = -48, h = 24; 16px outer margins; 166 + 6 + 162 + 6 + 118 + 6 + 128 = 592px exact!)
+    -- Top Action Strip (y = -48, h = 24; 16px outer margins; 138 + 6 + 152 + 6 + 82 + 6 + 78 + 6 + 118 = 592px exact!)
     local autoBtn = CreateFrame("Button", "WOWEngineGBankAutoDetectBtn", f, "UIPanelButtonTemplate")
-    autoBtn:SetSize(166, 24)
+    autoBtn:SetSize(138, 24)
     autoBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -48)
     autoBtn._themeRole = "secondary"
-    FitSingleLineBtn(autoBtn, "Auto-Detect Tab Names")
+    FitSingleLineBtn(autoBtn, "Auto-Detect Tabs")
     autoBtn:SetScript("OnClick", function()
         GBS:AutoDetectTabRules(true)
     end)
     f.autoBtn = autoBtn
 
     local barsToggleBtn = CreateFrame("Button", "WOWEngineGBankBarsModeBtn", f, "UIPanelButtonTemplate")
-    barsToggleBtn:SetSize(162, 24)
+    barsToggleBtn:SetSize(152, 24)
     barsToggleBtn:SetPoint("LEFT", autoBtn, "RIGHT", 6, 0)
     barsToggleBtn._themeRole = "secondary"
     barsToggleBtn:SetScript("OnClick", function()
         local cfg = GBS:GetGuildConfig()
         cfg.barsToBlacksmithing = not cfg.barsToBlacksmithing
+        GBS:InvalidateClassifyCache()
         GBS:RefreshConfigUI()
     end)
     barsToggleBtn:SetScript("OnEnter", function(self)
@@ -4242,18 +4815,38 @@ function GBS:CreateConfigWindow()
     f.barsToggleBtn = barsToggleBtn
 
     local previewBtn = CreateFrame("Button", "WOWEngineGBankCfgPreviewBtn", f, "UIPanelButtonTemplate")
-    previewBtn:SetSize(118, 24)
+    previewBtn:SetSize(82, 24)
     previewBtn:SetPoint("LEFT", barsToggleBtn, "RIGHT", 6, 0)
     previewBtn._themeRole = "secondary"
-    FitSingleLineBtn(previewBtn, "Preview Moves")
+    FitSingleLineBtn(previewBtn, "Preview")
     previewBtn:SetScript("OnClick", function()
         GBS:RunPreviewAsync("all")
     end)
     f.previewBtn = previewBtn
 
+    local macroCfgBtn = CreateFrame("Button", "WOWEngineGBankCfgMacroBtn", f, "UIPanelButtonTemplate")
+    macroCfgBtn:SetSize(78, 24)
+    macroCfgBtn:SetPoint("LEFT", previewBtn, "RIGHT", 6, 0)
+    macroCfgBtn._themeRole = "secondary"
+    FitSingleLineBtn(macroCfgBtn, "Macro")
+    macroCfgBtn:SetScript("OnClick", function()
+        GBS:CreateOrPickupSortMacro(true)
+    end)
+    macroCfgBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine("|cffffd100Create / Pickup /gbsort Macro|r")
+        GameTooltip:AddLine("Creates or updates |cff00ff88GBankSort|r (<=255B, 100% Blizzard-native macro conditionals) and picks it up onto your cursor to drop onto any action bar slot.", 0.9, 0.95, 1.0, true)
+        GameTooltip:AddLine("Left-Click: Sort All  |  Shift: Current Tab  |  Ctrl: Tab Rules  |  Right-Click: Stop", 0.85, 0.92, 0.85, true)
+        GameTooltip:Show()
+    end)
+    macroCfgBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.macroCfgBtn = macroCfgBtn
+
     local runAllBtn = CreateFrame("Button", "WOWEngineGBankCfgSortAllBtn", f, "UIPanelButtonTemplate")
-    runAllBtn:SetSize(128, 24)
-    runAllBtn:SetPoint("LEFT", previewBtn, "RIGHT", 6, 0)
+    runAllBtn:SetSize(118, 24)
+    runAllBtn:SetPoint("LEFT", macroCfgBtn, "RIGHT", 6, 0)
     runAllBtn._themeRole = "primary"
     FitSingleLineBtn(runAllBtn, "Sort All Tabs")
     runAllBtn:SetScript("OnClick", function()
@@ -4466,6 +5059,7 @@ function GBS:CreateConfigWindow()
             NS.Theme:StyleButton(autoBtn, "secondary", false, f)
             NS.Theme:StyleButton(barsToggleBtn, "secondary", false, f)
             NS.Theme:StyleButton(previewBtn, "secondary", false, f)
+            NS.Theme:StyleButton(macroCfgBtn, "secondary", false, f)
             NS.Theme:StyleButton(runAllBtn, "primary", false, f)
             NS.Theme:StyleButton(lockTabBtn, "chip", false, f)
             NS.Theme:StyleButton(clearTabBtn, "secondary", false, f)
@@ -4497,6 +5091,16 @@ function GBS:CreateConfigWindow()
                     transient = true,
                     onClick = function()
                         GBS:RunPreviewAsync("all")
+                    end,
+                },
+                {
+                    id = "macro",
+                    label = "Create / Pickup /gbsort Macro",
+                    desc = "Create or update the GBankSort macro out of combat and place it on your cursor for action bar keybinding.",
+                    icon = "Interface\\Icons\\INV_Misc_Note_01",
+                    transient = true,
+                    onClick = function()
+                        GBS:CreateOrPickupSortMacro(true)
                     end,
                 },
                 {
@@ -4628,6 +5232,7 @@ end
 -- ============================================================
 
 function GBS:OnGuildBankOpened()
+    local wasOpen = GBS.isGuildBankOpen
     GBS.isGuildBankOpen = true
     local cfg = GBS:GetGuildConfig()
     if not cfg.autoDetectedOnce and GBS:GetNumTabs() > 0 then
@@ -4635,6 +5240,9 @@ function GBS:OnGuildBankOpened()
     end
     local bar = GBS:EnsureDockBar()
     if bar then bar:Show() end
+    if not wasOpen then
+        GBS:PrewarmTabsOnOpen()
+    end
     -- Also ensure GuildBankPopupFrame is hooked for Icon Picker Search & Sort (FU-119)
     if NS.IconPickerSearch and type(NS.IconPickerSearch.DiscoverAndHookPopups) == "function" then
         pcall(NS.IconPickerSearch.DiscoverAndHookPopups, NS.IconPickerSearch)
@@ -4644,6 +5252,9 @@ end
 function GBS:OnGuildBankClosed()
     GBS.isGuildBankOpen = false
     GBS._tabFreshAt = {}
+    GBS._prewarmingTabs = {}
+    GBS._inflightQueriedTabs = {}
+    GBS:InvalidateClassifyCache()
     GBS.isScanningPreview = false
     GBS._previewToken = (GBS._previewToken or 0) + 1
     if GBS.isSorting then
@@ -4672,24 +5283,251 @@ function GBS:TryHookGuildBankFrame()
     return true
 end
 
+-- FU-132: 1-Click Out-of-Combat GBankSort Macro Generator & Cursor Pickup (100% Blizzard TOS Compliant)
+function GBS:CreateOrPickupSortMacro(pickupToCursor)
+    if InCombatLockdown and InCombatLockdown() then
+        if NS and type(NS.Print) == "function" then
+            NS:Print("|cffff5555Cannot create or update the GBankSort macro during combat.|r")
+        end
+        return false, "combat", nil
+    end
+
+    local macroName = GBS.MACRO_NAME or "GBankSort"
+    local macroIcon = GBS.MACRO_ICON or "INV_Misc_Coin_01"
+    local macroBody = GBS.MACRO_BODY or "#showtooltip\n/gbsort [btn:2] stop; [mod:shift] tab; [mod:ctrl] config; all"
+    if #macroBody > 255 then
+        macroBody = string.sub(macroBody, 1, 255)
+    end
+
+    local existingIdx = 0
+    if type(GetMacroIndexByName) == "function" then
+        local okI, rIdx = pcall(GetMacroIndexByName, macroName)
+        if okI and tonumber(rIdx) and tonumber(rIdx) > 0 then
+            existingIdx = tonumber(rIdx)
+        end
+    end
+
+    local finalIdx = existingIdx
+    local actionStatus = "updated"
+
+    if existingIdx > 0 then
+        if type(EditMacro) == "function" then
+            local okE, editedIdx = pcall(EditMacro, existingIdx, macroName, macroIcon, macroBody)
+            if okE and tonumber(editedIdx) and tonumber(editedIdx) > 0 then
+                finalIdx = tonumber(editedIdx)
+            end
+        end
+    else
+        if type(CreateMacro) ~= "function" then
+            if NS and type(NS.Print) == "function" then
+                NS:Print("Macro API unavailable. Paste into |cffffd100/macro|r: |cff00ff88/gbsort [btn:2] stop; [mod:shift] tab; [mod:ctrl] config; all|r")
+            end
+            return false, "unavailable", nil
+        end
+
+        local maxGlobal = tonumber(_G.MAX_ACCOUNT_MACROS) or 120
+        local maxChar = tonumber(_G.MAX_CHARACTER_MACROS) or 18
+        local numGlobal, numChar = 0, 0
+        if type(GetNumMacros) == "function" then
+            local okN, gCnt, cCnt = pcall(GetNumMacros)
+            if okN then
+                numGlobal = tonumber(gCnt) or 0
+                numChar = tonumber(cCnt) or 0
+            end
+        end
+
+        local usePerChar = nil
+        if numGlobal < maxGlobal then
+            usePerChar = nil
+            actionStatus = "created_global"
+        elseif numChar < maxChar then
+            usePerChar = true
+            actionStatus = "created_char"
+        else
+            if NS and type(NS.Print) == "function" then
+                NS:Print(string.format(
+                    "|cffff9900Macro slots full (%d/%d General, %d/%d Character).|r Free 1 slot in |cffffd100/macro|r or bind: |cff00ff88/gbsort|r",
+                    numGlobal, maxGlobal, numChar, maxChar
+                ))
+            end
+            return false, "full", nil
+        end
+
+        local okC, createdIdx = pcall(CreateMacro, macroName, macroIcon, macroBody, usePerChar)
+        if not okC or not tonumber(createdIdx) or tonumber(createdIdx) <= 0 then
+            if NS and type(NS.Print) == "function" then
+                NS:Print("|cffff5555Could not create GBankSort macro.|r Paste into |cffffd100/macro|r: |cff00ff88/gbsort|r")
+            end
+            return false, "create_failed", nil
+        end
+        finalIdx = tonumber(createdIdx)
+    end
+
+    if pickupToCursor ~= false and not CursorIsHoldingItem() and type(PickupMacro) == "function" then
+        pcall(PickupMacro, finalIdx)
+    end
+
+    if NS and type(NS.Print) == "function" then
+        local verb = (actionStatus == "updated") and "Updated" or "Created"
+        NS:Print(string.format(
+            "%s |cffffd100%s|r macro and placed it on your cursor — drop it onto any action bar slot! (|cff00ff88Click:|r Sort All | |cff88ccffShift:|r Sort Tab | |cffffd100Ctrl:|r Rules | |cffff6666Right-Click:|r Stop)",
+            verb, macroName
+        ))
+    end
+    return true, actionStatus, finalIdx
+end
+
+local function FallbackParseMacroConditionals(raw)
+    if type(raw) ~= "string" or not string.find(raw, "[", 1, true) then
+        return raw
+    end
+    local isShift = (type(IsShiftKeyDown) == "function" and IsShiftKeyDown() == true) or false
+    local isCtrl = (type(IsControlKeyDown) == "function" and IsControlKeyDown() == true) or false
+    local isAlt = (type(IsAltKeyDown) == "function" and IsAltKeyDown() == true) or false
+    local mouseBtn = (type(GetMouseButtonClicked) == "function" and GetMouseButtonClicked()) or "LeftButton"
+
+    for clause in string.gmatch(raw .. ";", "([^;]*);") do
+        local cTrim = (C and C.Trim and C.Trim(clause)) or string.gsub(clause, "^%s*(.-)%s*$", "%1")
+        if cTrim ~= "" then
+            local condBlock, action = string.match(cTrim, "^%[([^%]]*)%]%s*(.*)$")
+            if not condBlock then
+                return cTrim
+            end
+            local condLow = string.lower(condBlock)
+            local matched = true
+            for tok in string.gmatch(condLow .. ",", "([^,]*),") do
+                local t = string.gsub(tok, "^%s*(.-)%s*$", "%1")
+                if t == "btn:2" or t == "button:2" then
+                    if mouseBtn ~= "RightButton" then matched = false; break end
+                elseif t == "btn:1" or t == "button:1" then
+                    if mouseBtn ~= "LeftButton" then matched = false; break end
+                elseif t == "mod:shift" then
+                    if not isShift then matched = false; break end
+                elseif t == "mod:ctrl" or t == "mod:control" then
+                    if not isCtrl then matched = false; break end
+                elseif t == "mod:alt" then
+                    if not isAlt then matched = false; break end
+                elseif t == "nomod" then
+                    if isShift or isCtrl or isAlt then matched = false; break end
+                end
+            end
+            if matched then
+                return (C and C.Trim and C.Trim(action)) or string.gsub(action, "^%s*(.-)%s*$", "%1")
+            end
+        end
+    end
+    return nil
+end
+
+function GBS:HandleSortSlash(rawArgs)
+    local raw = tostring(rawArgs or "")
+    local parsed = raw
+    if string.find(raw, "[", 1, true) and string.find(raw, "]", 1, true) then
+        if type(SecureCmdOptionParse) == "function" then
+            local okP, res = pcall(SecureCmdOptionParse, raw)
+            if okP then
+                if res == nil then return end
+                parsed = tostring(res)
+            else
+                parsed = FallbackParseMacroConditionals(raw)
+                if parsed == nil then return end
+            end
+        else
+            parsed = FallbackParseMacroConditionals(raw)
+            if parsed == nil then return end
+        end
+    end
+
+    local trimmed = (C and C.Trim and C.Trim(parsed)) or string.gsub(parsed, "^%s*(.-)%s*$", "%1")
+    local arg = string.lower(trimmed)
+
+    if arg == "" then
+        if type(IsControlKeyDown) == "function" and IsControlKeyDown() == true then
+            GBS:ToggleConfigWindow()
+            return
+        elseif type(IsShiftKeyDown) == "function" and IsShiftKeyDown() == true then
+            if GBS.isSorting then
+                if NS and NS.Print then
+                    NS:Print(string.format("|cff00aeffGuild Bank sort in progress|r (%d / %d moves). Right-click macro or run |cffffd100/gbsort stop|r to halt.",
+                        GBS.actualMoves or 0, #(GBS.planQueue or {})))
+                end
+            else
+                GBS:StartSort("tab")
+            end
+            return
+        end
+        arg = "all"
+    end
+
+    if arg == "all" or arg == "sort" or arg == "sortall" then
+        if GBS.isSorting then
+            if NS and NS.Print then
+                NS:Print(string.format("|cff00aeffGuild Bank sort in progress|r (%d / %d moves). Right-click macro or run |cffffd100/gbsort stop|r to halt.",
+                    GBS.actualMoves or 0, #(GBS.planQueue or {})))
+            end
+            return
+        end
+        GBS:StartSort("all")
+    elseif arg == "tab" or arg == "current" or arg == "sorttab" or string.match(arg, "^tab%s+%d+$") then
+        if GBS.isSorting then
+            if NS and NS.Print then
+                NS:Print(string.format("|cff00aeffGuild Bank sort in progress|r (%d / %d moves). Right-click macro or run |cffffd100/gbsort stop|r to halt.",
+                    GBS.actualMoves or 0, #(GBS.planQueue or {})))
+            end
+            return
+        end
+        local explicitTab = tonumber(string.match(arg, "^tab%s+(%d+)$"))
+        GBS:StartSort("tab", explicitTab)
+    elseif arg == "stop" or arg == "cancel" or arg == "halt" then
+        GBS:StopSort("Guild Bank sort stopped.", true)
+    elseif arg == "config" or arg == "rules" or arg == "open" or arg == "options" or arg == "ui" then
+        GBS:ToggleConfigWindow()
+    elseif arg == "macro" or arg == "createmacro" then
+        GBS:CreateOrPickupSortMacro(true)
+    elseif arg == "preview" or arg == "dryrun" then
+        GBS:RunPreviewAsync("all")
+    else
+        GBS:HandleSlash(trimmed)
+    end
+end
+
 function GBS:HandleSlash(rawArgs)
     local trimmed = (C and C.Trim and C.Trim(rawArgs or "")) or string.gsub(tostring(rawArgs or ""), "^%s*(.-)%s*$", "%1")
+    if string.find(trimmed, "[", 1, true) and string.find(trimmed, "]", 1, true) then
+        GBS:HandleSortSlash(trimmed)
+        return
+    end
     local arg = string.lower(trimmed)
     if arg == "sort" or arg == "sortall" or arg == "all" then
         GBS:StartSort("all")
-    elseif arg == "tab" or arg == "sorttab" then
-        GBS:StartSort("tab")
-    elseif arg == "stop" or arg == "cancel" then
+    elseif arg == "tab" or arg == "current" or arg == "sorttab" or string.match(arg, "^tab%s+%d+$") then
+        local explicitTab = tonumber(string.match(arg, "^tab%s+(%d+)$"))
+        GBS:StartSort("tab", explicitTab)
+    elseif arg == "stop" or arg == "cancel" or arg == "halt" then
         GBS:StopSort("Guild Bank sort stopped.", true)
     elseif arg == "auto" or arg == "detect" or arg == "autodetect" then
         GBS:AutoDetectTabRules(true)
     elseif arg == "preview" or arg == "dryrun" then
         GBS:RunPreviewAsync("all")
+    elseif arg == "macro" or arg == "createmacro" then
+        GBS:CreateOrPickupSortMacro(true)
     elseif arg == "sell" or arg == "marksell" or string.sub(arg, 1, 5) == "sell " or string.sub(arg, 1, 9) == "marksell " then
         local rest = string.match(trimmed, "^%S+%s*(.-)$") or ""
         GBS:HandleMarkSellSlash(rest)
     else
         GBS:ToggleConfigWindow()
+    end
+end
+
+SLASH_WOWENGINEGBSORT1 = "/gbsort"
+SLASH_WOWENGINEGBSORT2 = "/gbs"
+if type(SlashCmdList) == "table" then
+    SlashCmdList["WOWENGINEGBSORT"] = function(msg)
+        local ok, err = pcall(GBS.HandleSortSlash, GBS, msg)
+        if not ok then
+            if NS and NS.RecordError then NS:RecordError("/gbsort", err) end
+            if NS and NS.Print then NS:Print("|cffff4444Error in /gbsort:|r " .. tostring(err)) end
+        end
     end
 end
 
@@ -4745,17 +5583,57 @@ gbsEventFrame:SetScript("OnEvent", function(_, event, arg1)
             GBS:RefreshConfigUI()
         end
     elseif event == "GUILDBANKBAGSLOTS_CHANGED" then
+        local now = GetNowSec() or 1
         local curTab = GetActiveGuildBankTabSafe()
-        GBS._tabFreshAt[curTab] = (type(GetTime) == "function" and GetTime()) or 1
-        if GBS._scanWaitingTab and curTab == GBS._scanWaitingTab and type(GBS._scanAdvanceFn) == "function" then
-            if not TabNeedsDeepQuery(curTab) then
-                local fn = GBS._scanAdvanceFn
+        if not TabHasMissingItemLinks(curTab) then
+            GBS._tabFreshAt[curTab] = now
+        end
+        if type(GBS._prewarmingTabs) == "table" and next(GBS._prewarmingTabs) ~= nil then
+            local newlyReady = {}
+            for t in pairs(GBS._prewarmingTabs) do
+                if not TabHasMissingItemLinks(t) then
+                    GBS._tabFreshAt[t] = now
+                    GBS._prewarmingTabs[t] = nil
+                    table.insert(newlyReady, t)
+                end
+            end
+            if #newlyReady > 0 then
+                local missingIDs = CollectUncachedItemIDs(newlyReady)
+                RequestMissingItemDefinitions(missingIDs)
+            end
+        end
+        if type(GBS._inflightQueriedTabs) == "table" and next(GBS._inflightQueriedTabs) ~= nil then
+            for t in pairs(GBS._inflightQueriedTabs) do
+                if not TabHasMissingItemLinks(t) then
+                    GBS._tabFreshAt[t] = now
+                end
+            end
+        end
+        if type(GBS._scanPendingTabs) == "table" and type(GBS._scanAllDoneFn) == "function" then
+            local allReady = true
+            for t in pairs(GBS._scanPendingTabs) do
+                if TabHasMissingItemLinks(t) then
+                    allReady = false
+                else
+                    GBS._tabFreshAt[t] = now
+                    GBS._scanPendingTabs[t] = nil
+                end
+            end
+            if allReady and next(GBS._scanPendingTabs) == nil then
+                local fn = GBS._scanAllDoneFn
                 if C_Timer and type(C_Timer.After) == "function" then
                     C_Timer.After(0.01, fn)
                 else
                     fn()
                 end
             end
+        end
+        if GBS.isSorting and GBS.sortPhase == "execute" then
+            GBS:OnSortEventWakeup()
+        end
+    elseif event == "ITEM_LOCK_CHANGED" then
+        if GBS.isSorting and GBS.sortPhase == "execute" then
+            GBS:OnSortEventWakeup()
         end
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         local pending = GBS._pendingItemInfoIDs
