@@ -3938,7 +3938,8 @@ local function HasAnyVisibleContainerOrBankFrame()
     if combined and combined.IsShown and combined:IsShown() then return true end
     if BankFrame and BankFrame.IsShown and BankFrame:IsShown() then return true end
     if BankPanel and BankPanel.IsShown and BankPanel:IsShown() then return true end
-    for i = 1, 13 do
+    local maxCF = math.max(16, tonumber(_G.NUM_CONTAINER_FRAMES) or 16)
+    for i = 1, maxCF do
         local cf = _G["ContainerFrame" .. i]
         if cf and cf.IsShown and cf:IsShown() then return true end
     end
@@ -3949,7 +3950,8 @@ function BR:RefreshBagBiSOverlays()
     if not HasAnyVisibleContainerOrBankFrame() then
         return
     end
-    for i = 1, 13 do
+    local maxCF = math.max(16, tonumber(_G.NUM_CONTAINER_FRAMES) or 16)
+    for i = 1, maxCF do
         local cf = _G["ContainerFrame" .. i]
         if cf and cf.IsShown and cf:IsShown() then
             pcall(RefreshContainerFrameBiS, cf, nil)
@@ -4153,7 +4155,8 @@ function BR:InstallBagBiSHooks()
                 end
             end)
         end
-        for i = 1, 13 do
+        local maxCF = math.max(16, tonumber(_G.NUM_CONTAINER_FRAMES) or 16)
+        for i = 1, maxCF do
             local cf = _G["ContainerFrame" .. i]
             if cf then
                 if type(cf.HookScript) == "function" then

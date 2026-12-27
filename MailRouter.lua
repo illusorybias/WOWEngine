@@ -921,26 +921,23 @@ local BOE_REP_EXACT = {
     ["gurubashi coin"]          = { faction = "Zandalar Tribe",      shortTag = "ZG" },
     ["vilebranch coin"]         = { faction = "Zandalar Tribe",      shortTag = "ZG" },
     ["witherbark coin"]         = { faction = "Zandalar Tribe",      shortTag = "ZG" },
-    -- Thorium Brotherhood (pure rep items only; never hijacks core mining/leather/herb trade goods)
-    ["dark iron residue"]       = { faction = "Thorium Brotherhood", shortTag = "TB" },
-    ["incendosaur scale"]       = { faction = "Thorium Brotherhood", shortTag = "TB" },
-    ["fiery core"]              = { faction = "Thorium Brotherhood", shortTag = "TB" },
-    ["lava core"]               = { faction = "Thorium Brotherhood", shortTag = "TB" },
-    ["blood of the mountain"]   = { faction = "Thorium Brotherhood", shortTag = "TB" },
-    -- Timbermaw Hold (tradeable variants only; BoP versions are already blocked by IsHardProtected)
-    ["blackmaw pouch"]          = { faction = "Timbermaw Hold",      shortTag = "TM" },
-    ["deadwood headdress feather"] = { faction = "Timbermaw Hold",   shortTag = "TM" },
-    ["winterfall spirit beads"] = { faction = "Timbermaw Hold",      shortTag = "TM" },
-    -- Shen'dralar
-    ["pristine black diamond"]  = { faction = "Shen'dralar",         shortTag = "SD" },
-    ["libram of rapidity"]      = { faction = "Shen'dralar",         shortTag = "SD" },
-    ["libram of focus"]         = { faction = "Shen'dralar",         shortTag = "SD" },
-    ["libram of protection"]    = { faction = "Shen'dralar",         shortTag = "SD" },
-    ["libram of rumination"]    = { faction = "Shen'dralar",         shortTag = "SD" },
-    ["libram of constitution"]  = { faction = "Shen'dralar",         shortTag = "SD" },
-    ["libram of tenacity"]      = { faction = "Shen'dralar",         shortTag = "SD" },
-    ["libram of resilience"]    = { faction = "Shen'dralar",         shortTag = "SD" },
-    ["libram of voracity"]      = { faction = "Shen'dralar",         shortTag = "SD" },
+    -- Thorium Brotherhood (tradeable pure rep items only; never hijacks core mining/leather/herb/MC crafting mats)
+    ["dark iron residue"]       = { faction = "Thorium Brotherhood",  shortTag = "TB" },
+    -- Timbermaw Hold (tradeable BoE variants only; BoP Deadwood Headdress Feather 21377 & Winterfall Spirit Beads 21383 stay bound!)
+    ["blackmaw pouch"]          = { faction = "Timbermaw Hold",       shortTag = "TM" },
+    -- Shen'dralar (Dire Maul Library +200 Rep Librams only; Burning Steppes 0-rep Librams 11732..11737 excluded!)
+    ["pristine black diamond"]  = { faction = "Shen'dralar",          shortTag = "SD" },
+    ["libram of rapidity"]      = { faction = "Shen'dralar",          shortTag = "SD" },
+    ["libram of focus"]         = { faction = "Shen'dralar",          shortTag = "SD" },
+    ["libram of protection"]    = { faction = "Shen'dralar",          shortTag = "SD" },
+    ["libram of binding"]       = { faction = "Shen'dralar",          shortTag = "SD" },
+    -- WoW: Forever 1.60.1 & Classic Tradeable World Rep Turn-Ins
+    ["carved centaur totem"]    = { faction = "WoW Forever Factions", shortTag = "FOV" },
+    ["sealed craftsman's writ"] = { faction = "WoW Forever Factions", shortTag = "FOV" },
+    ["sealed apprentice's writ"]= { faction = "WoW Forever Factions", shortTag = "FOV" },
+    ["sealed journeyman's writ"]= { faction = "WoW Forever Factions", shortTag = "FOV" },
+    ["sealed expert's writ"]    = { faction = "WoW Forever Factions", shortTag = "FOV" },
+    ["sealed artisan's writ"]   = { faction = "WoW Forever Factions", shortTag = "FOV" },
 }
 
 local REP_SHORT_BY_FACTION = {

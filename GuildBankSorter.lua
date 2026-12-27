@@ -319,14 +319,37 @@ local FISHING_LURE_IDS = {
 
 local QUEST_REP_TURNIN_IDS = {
     [5134] = true, [5117] = true, [4582] = true, [11407] = true, [11404] = true, [19933] = true,
-    [12840] = true, [12841] = true, [12843] = true, [12844] = true, [22523] = true, [22524] = true,
-    [20404] = true, [20513] = true, [20514] = true, [20515] = true,
+    [12840] = true, [12841] = true, [12843] = true, [12844] = true, [13320] = true, [13354] = true, [13356] = true, [13357] = true,
+    [13920] = true, [22523] = true, [22524] = true, [22525] = true, [22526] = true, [22527] = true, [22528] = true, [22529] = true,
+    [22568] = true, [22373] = true, [22374] = true, [22375] = true, [22376] = true,
+    [20384] = true, [20404] = true, [20513] = true, [20514] = true, [20515] = true,
+    [20800] = true, [20801] = true, [20802] = true, [20803] = true, [20810] = true, [21508] = true, [21515] = true, [21229] = true, [21230] = true,
+    [20858] = true, [20859] = true, [20860] = true, [20861] = true, [20862] = true, [20863] = true, [20864] = true, [20865] = true,
+    [20866] = true, [20867] = true, [20868] = true, [20869] = true, [20870] = true, [20871] = true, [20872] = true, [20873] = true,
+    [20874] = true, [20875] = true, [20876] = true, [20877] = true, [20878] = true, [20879] = true, [20881] = true, [20882] = true,
     [19698] = true, [19699] = true, [19700] = true, [19701] = true, [19702] = true,
     [19703] = true, [19704] = true, [19705] = true, [19706] = true,
     [19707] = true, [19708] = true, [19709] = true, [19710] = true, [19711] = true,
-    [19712] = true, [19713] = true, [19714] = true, [19715] = true,
-    [18945] = true, [17010] = true, [17011] = true, [11382] = true,
-    [21377] = true, [21383] = true, [18335] = true,
+    [19712] = true, [19713] = true, [19714] = true, [19715] = true, [19858] = true, [22637] = true,
+    [18944] = true, [18945] = true, [17010] = true, [17011] = true, [11382] = true,
+    [20741] = true, [20742] = true, [21377] = true, [21383] = true,
+    [16885] = true, [17124] = true, [18332] = true, [18333] = true, [18334] = true, [18335] = true, [282712] = true,
+    [11040] = true, [6995] = true, [21436] = true, [21438] = true, [18969] = true, [18972] = true,
+    [8483] = true, [18250] = true, [18240] = true, [18956] = true, [18958] = true, [9259] = true,
+    [12622] = true, [12623] = true, [264360] = true, [264361] = true,
+    -- WoW: Forever 1.60.1 Custom Faction Reputation Turn-Ins (Barkskin, Timbermaw/Blackmaw, Nightclaw, Kirin Tor/Earthen Ring, Watchers, Centaur, ACA/DSL, Darkspear Islands)
+    [263439] = true, [235256] = true, [273050] = true, [258771] = true, [274964] = true,
+    [275985] = true, [254432] = true, [257685] = true, [262902] = true, [262917] = true, [280179] = true, [280180] = true,
+    [248206] = true, [262887] = true, [262888] = true, [262889] = true, [262890] = true,
+    [248765] = true, [248766] = true, [248767] = true, [248768] = true,
+    [248770] = true, [248771] = true, [248772] = true, [248773] = true,
+    -- PvP Battleground Marks & AV Turn-Ins
+    [20558] = true, [20559] = true, [20560] = true, [274895] = true,
+    [19213] = true, [19322] = true, [19725] = true, [17422] = true, [17423] = true, [17306] = true,
+    [17642] = true, [17643] = true, [17502] = true, [17503] = true, [17504] = true,
+    [17326] = true, [17327] = true, [17328] = true, [17522] = true, [17542] = true,
+    [17353] = true, [17442] = true, [18142] = true, [18143] = true, [18144] = true,
+    [18145] = true, [18146] = true, [18147] = true, [18148] = true, [18206] = true, [18207] = true,
 }
 
 local QUEST_REP_EXACT_NAMES = {
@@ -336,6 +359,17 @@ local QUEST_REP_EXACT_NAMES = {
     ["dark iron residue"] = true, ["incendosaur scale"] = true, ["fiery core"] = true,
     ["lava core"] = true, ["blood of the mountain"] = true, ["pristine black diamond"] = true,
     ["deadwood headdress feather"] = true, ["winterfall spirit beads"] = true,
+    ["deadwood tribal beads"] = true, ["severed legashi horn"] = true, ["blackmaw pouch"] = true,
+    ["deadwood ritual totem"] = true, ["winterfall ritual totem"] = true,
+    ["al'aketh cultist's ear"] = true, ["mote of unstable magic"] = true,
+    ["unsullied owl statuette"] = true, ["carved centaur totem"] = true, ["totem tote"] = true,
+    ["forged delivery receipt"] = true, ["notarized shipping container"] = true, ["shipping label"] = true,
+    ["sealed craftsman's writ"] = true, ["arcane quickener"] = true, ["ogre tannin"] = true,
+    ["diemetradon meat"] = true, ["pterrordax meat"] = true,
+    ["shardtooth meat"] = true, ["chillwind meat"] = true,
+    ["morrowgrain"] = true, ["corrupted kor gem"] = true,
+    ["heavy junkbox"] = true, ["syndicate emblem"] = true,
+    ["darkspear islands mark of honor"] = true,
 }
 
 local RECIPE_SUBCLASS_TO_PROF = {
@@ -1920,7 +1954,14 @@ function GBS:ClassifyItem(itemLink, itemID)
         return result({ "Tailoring", "Leatherworking", "General / Overflow" })
     end
 
-    -- 20. Raw Edible Fish (Cooking / Fishing) & Raw Cooking Meats / Eggs / Spices
+    -- 20. Dedicated Wintersaber / Ravasaur Rep Turn-In Meats (BEFORE generic Cooking " meat"!)
+    if (numID and (numID == 12622 or numID == 12623 or numID == 264360 or numID == 264361))
+        or low == "shardtooth meat" or low == "chillwind meat"
+        or low == "diemetradon meat" or low == "pterrordax meat" then
+        return result({ "Quest / Rep Turn-Ins", "Cooking", "General / Overflow" })
+    end
+
+    -- 20B. Raw Edible Fish (Cooking / Fishing) & Raw Cooking Meats / Eggs / Spices
     if numID and RAW_FISH_IDS[numID] then
         return result({ "Cooking", "Fishing", "General / Overflow" })
     end
@@ -1939,12 +1980,18 @@ function GBS:ClassifyItem(itemLink, itemID)
         return result({ "Cooking", "General / Overflow" })
     end
 
-    -- 21. Quest & Reputation Turn-Ins (including Darkmoon Faire Rep Turn-Ins, Cards, Decks & Prize Tickets!)
+    -- 21. Quest & Reputation Turn-Ins (including Darkmoon Faire & Classic + Forever 1.60.1 Rep Turn-Ins!)
     local isDarkmoonProtected = (NS and NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsDarkmoonProtectedItem) == "function"
         and NS.SpecialtyGearGuard:IsDarkmoonProtectedItem(itemLink, numID)) or false
+    local isRepProtected = (NS and NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsRepTurnInProtectedItem) == "function"
+        and NS.SpecialtyGearGuard:IsRepTurnInProtectedItem(itemLink, numID)) or false
     if (numID and QUEST_REP_TURNIN_IDS[numID]) or QUEST_REP_EXACT_NAMES[low]
         or isDarkmoonProtected
+        or isRepProtected
         or classID == questClassID
+        or string.sub(low, 1, 17) == "waylaid supplies:"
+        or string.sub(low, 1, 14) == "waylaid crate:"
+        or string.sub(low, 1, 16) == "craftsman's writ"
         or string.find(low, "hakkari bijou", 1, true)
         or (string.find(low, " coin", 1, true) and (string.find(low, "zulian", 1, true) or string.find(low, "hakkari", 1, true) or string.find(low, "razzashi", 1, true) or string.find(low, "gurubashi", 1, true) or string.find(low, "sandfury", 1, true) or string.find(low, "bloodscalp", 1, true) or string.find(low, "skullsplitter", 1, true) or string.find(low, "vilebranch", 1, true) or string.find(low, "witherbark", 1, true)))
         or string.sub(low, 1, 10) == "libram of " then

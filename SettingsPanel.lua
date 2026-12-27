@@ -719,7 +719,7 @@ function SP:Init()
         "Auto-hides Mastercraft's 'Send materials to an alt' window on mailbox open so WOWEngine's mail controls stay unobstructed. Still openable via /he mcmail.")
     cbSuppressMC:SetPoint("TOPLEFT", cbMailEqBoE, "BOTTOMLEFT", 0, -4)
 
-    local cbSpecialtyGuard = CreateOptCheckbox(pMail, "Protect Specialty Items, BoP Recipes & Darkmoon Turn-Ins (Sell / DE / Delete)",
+    local cbSpecialtyGuard = CreateOptCheckbox(pMail, "Protect Specialty Items, BoP Recipes, Darkmoon & Rep Turn-Ins (Sell / DE / Delete)",
         function()
             if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsEnabled) == "function" then
                 return NS.SpecialtyGearGuard:IsEnabled()
@@ -734,7 +734,7 @@ function SP:Init()
                 WOWEngineDB.specialtyItemGuardEnabled = v
             end
         end,
-        "Automatically tags gear with profession bonuses (e.g. Herb+2, Fish+5, Mine+5, Skin+5, Fishing Poles, Enchanting Rods) plus enabled Speed, Aquatic, Special-Use, BoP Recipe, Darkmoon Faire & Ctrl+Alt+Click custom tags, and prompts before allowing Vendor Sell, Disenchant, Delete, or BoE auto-mail.")
+        "Automatically tags gear with profession bonuses (e.g. Herb+2, Fish+5, Mine+5, Skin+5, Fishing Poles, Enchanting Rods) plus enabled Speed, Aquatic, Special-Use, BoP Recipe, Darkmoon Faire, Reputation Turn-In & Ctrl+Alt+Click custom tags across Player Bags, Personal Bank & Guild Bank, and prompts before allowing Vendor Sell, Disenchant, Delete, or BoE auto-mail.")
     cbSpecialtyGuard:SetPoint("TOPLEFT", cbSuppressMC, "BOTTOMLEFT", 0, -4)
 
     local function ClampSubOptLabel(cb, maxW)
@@ -822,7 +822,7 @@ function SP:Init()
     ClampSubOptLabel(cbSpecialtyBoP, 244)
     cbSpecialtyBoP:SetPoint("TOPLEFT", cbSpecialtyAquatic, "BOTTOMLEFT", 0, -2)
 
-    local cbSpecialtyDMF = CreateOptCheckbox(pMail, "Darkmoon Faire & Rep Items",
+    local cbSpecialtyDMF = CreateOptCheckbox(pMail, "Darkmoon Faire Items",
         function()
             if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsDarkmoonEnabled) == "function" then
                 return NS.SpecialtyGearGuard:IsDarkmoonEnabled()
@@ -840,6 +840,26 @@ function SP:Init()
         "Auto-tags all 21 Darkmoon Faire Rep turn-ins (including Grey beast drops — protected from grey auto-sell & Guild Bank trash!), Prize Tickets, Darkmoon Cards, Decks, Fortunes & Prizes.")
     ClampSubOptLabel(cbSpecialtyDMF, 244)
     cbSpecialtyDMF:SetPoint("TOPLEFT", cbSpecialtyUse, "BOTTOMLEFT", 0, -2)
+
+    local cbSpecialtyRep = CreateOptCheckbox(pMail, "Reputation Turn-In Items",
+        function()
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.IsRepTurnInsEnabled) == "function" then
+                return NS.SpecialtyGearGuard:IsRepTurnInsEnabled()
+            end
+            return not (WOWEngineDB and WOWEngineDB.specialtyProtectRepTurnIns == false)
+        end,
+        function(v)
+            if NS.SpecialtyGearGuard and type(NS.SpecialtyGearGuard.SetRepTurnInsEnabled) == "function" then
+                NS.SpecialtyGearGuard:SetRepTurnInsEnabled(v, false)
+            else
+                NS:EnsureDB()
+                WOWEngineDB.specialtyProtectRepTurnIns = v
+            end
+        end,
+        "Auto-tags Classic + WoW: Forever 1.60.1 Reputation Turn-In items (Deadwood Tribal Beads, Severed Legashi Horn, Winterfall Spirit Beads, Deadwood Headdress Feather, Blackmaw Pouch, Al'Aketh Cultist's Ear, Mote of Unstable Magic, Shipping Labels/Receipts & Writs, Scourgestones, Twilight Texts, ZG Coins/Bijous, Dark Iron Residue, Marks of Honor & more) across Player Bags, Personal Bank & Guild Bank without false-tagging everyday crafting mats.")
+    ClampSubOptLabel(cbSpecialtyRep, 244)
+    cbSpecialtyRep:SetPoint("TOPLEFT", cbSpecialtyBoP, "BOTTOMLEFT", 0, -2)
+    pMail.cbSpecialtyRep = cbSpecialtyRep
 
     local cbIconSearch = CreateOptCheckbox(pMail, "Attach Search & Sort Panel to Macro, Bank Tab & Gear Icon Pickers",
         function()
@@ -945,6 +965,7 @@ function SP:Init()
         cbSpecialtyUse:Refresh()
         cbSpecialtyBoP:Refresh()
         cbSpecialtyDMF:Refresh()
+        cbSpecialtyRep:Refresh()
         cbIconSearch:Refresh()
         RefreshModeButtons()
     end)

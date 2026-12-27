@@ -8,8 +8,9 @@ local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tost
 local string, table, math = string, table, math
 
 -- ============================================================
--- FU-120 / FU-121 / FU-129: UNIFIED SPECIALTY GEAR, AQUATIC, SPECIAL-USE,
--- BOP RECIPE & DARKMOON FAIRE TAGGER & SELL / DISENCHANT / DELETE GUARD
+-- FU-120 / FU-121 / FU-129 / FU-130: UNIFIED SPECIALTY GEAR, AQUATIC, SPECIAL-USE,
+-- BOP RECIPE, DARKMOON FAIRE & REPUTATION TURN-IN TAGGER + SELL / DE / DELETE GUARD
+-- (Across Player Bags, 48-Slot Personal Bank Vault, Personal Bank Bags & 98-Slot Guild Bank!)
 -- Exclusively for World of Warcraft: Forever (1.60.1 / Interface 16001)
 -- 100% Blizzard TOS & Interface 16001 Combat-Safe:
 --   * Profession Skill Gear & Tools (Herb+2/+5, Fish+2/+5/+25, Mine+2/+5/+7, Skin+5/+10, Rods, Poles)
@@ -21,7 +22,14 @@ local string, table, math = string, table, math
 --     with live Learnable / Already Known / Wrong Profession tooltip breakdown
 --   * Full Darkmoon Faire & Darkmoon Rep Turn-Ins (DMF REP, DMF TIX, DMF CARD, DMF DECK, DMF)
 --     with exact batch size + Rep & Ticket reward breakdown and Grey-Junk / Guild Bank Trash immunity!
---   * Zero false positives on combat stat trinkets/gear or disposable stackable potions/elixirs/consumables.
+--   * Full Classic + WoW: Forever 1.60.1 Reputation Turn-In Items (TMH REP, HYJ REP, AD REP, CC REP, AQ REP,
+--     ZG REP, TB REP, NC REP, ACA/DSL, PVP REP, REP: Deadwood Tribal Beads, Severed Legashi Horn,
+--     Winterfall Spirit Beads, Deadwood Headdress Feather, Blackmaw Pouch, Al'Aketh Cultist's Ear,
+--     Mote of Unstable Magic, Carved Centaur Totem, Unsullied Owl Statuette, Waylaid/Sealed Crates & Writs,
+--     Scourgestones, Twilight Texts, ZG Coins/Bijous, Dark Iron Residue, Marks of Honor & more — excluding
+--     everyday trade mats like Runecloth/Silk/Leather/Iron/Coal/Kingsblood!)
+--   * Full Visual Corner Pill Badges, 1px Accent Borders & Rich Tooltips in Player Bags, Personal Bank & Guild Bank!
+--   * Zero false positives on combat stat trinkets/gear, everyday crafting mats, or disposable stackable potions.
 --   * Prompts BEFORE Vendor Sell, Disenchant (13262), or Drag-Delete (DELETE_ITEM_CONFIRM via ClearCursor, zero taint)!
 -- ============================================================
 
@@ -221,6 +229,391 @@ local DARKMOON_OTHER_BY_ID = {
     [19491] = "DMF",     -- Amulet of the Darkmoon
 }
 
+-- ============================================================
+-- FU-130: VERIFIED CLASSIC + WOW: FOREVER 1.60.1 REPUTATION TURN-IN CATALOG
+-- Cross-verified against QuestieDB_Forever.toc CBOR, WaylaidHelper & Wowhead Forever XML!
+-- Everyday crafting materials (Runecloth, Wool/Silk/Mageweave/Linen Cloth, Heavy/Rugged Leather,
+-- Iron/Mithril/Thorium/Arcanite Bars, Dark Iron Ore, Kingsblood, Coal, Shards/Crystals) are
+-- STRICTLY EXCLUDED so normal trade goods are never spam-tagged!
+-- ============================================================
+
+local REP_EXCLUDED_EVERYDAY_MAT_IDS = {
+    -- Everyday Cloths, Bolts, Threads & Dyes
+    [2589] = true, [2592] = true, [4306] = true, [4338] = true, [14047] = true,
+    [2996] = true, [2997] = true, [4305] = true, [4339] = true, [14048] = true,
+    [14256] = true, [14342] = true, [14341] = true, [2604] = true, [14227] = true,
+    -- Everyday Leathers, Cured Hides & Raid Crafting Cores (Fiery/Lava Core, Core Leather, Blood of the Mountain)
+    [2318] = true, [2319] = true, [4234] = true, [4304] = true, [8170] = true,
+    [4232] = true, [4235] = true, [8169] = true, [15407] = true, [12810] = true,
+    [17010] = true, [17011] = true, [17012] = true, [11382] = true,
+    -- Everyday Ores, Bars, Flux, Coal, Herbs, Vials & Enchanting Shards/Crystals
+    [2770] = true, [2771] = true, [2772] = true, [2775] = true, [2776] = true,
+    [3858] = true, [7911] = true, [10620] = true, [11370] = true, [18562] = true,
+    [2840] = true, [3576] = true, [2841] = true, [2842] = true, [3575] = true,
+    [3859] = true, [3577] = true, [3860] = true, [6037] = true, [12359] = true,
+    [11371] = true, [12360] = true, [12655] = true, [17771] = true, [251290] = true,
+    [3857] = true, [3466] = true, [2880] = true, [3356] = true, [3371] = true,
+    [14344] = true, [11178] = true, [20725] = true, [12363] = true, [12364] = true,
+}
+
+local REP_EXCLUDED_EVERYDAY_MAT_NAMES = {
+    ["linen cloth"] = true, ["wool cloth"] = true, ["silk cloth"] = true,
+    ["mageweave cloth"] = true, ["runecloth"] = true, ["bolt of runecloth"] = true,
+    ["mooncloth"] = true, ["rune thread"] = true, ["red dye"] = true,
+    ["light leather"] = true, ["medium leather"] = true, ["heavy leather"] = true,
+    ["thick leather"] = true, ["rugged leather"] = true, ["cured rugged hide"] = true,
+    ["enchanted leather"] = true, ["iron bar"] = true, ["mithril bar"] = true,
+    ["thorium bar"] = true, ["enchanted thorium bar"] = true, ["arcanite bar"] = true,
+    ["dark iron ore"] = true, ["elementium ore"] = true, ["coal"] = true,
+    ["strong flux"] = true, ["kingsblood"] = true, ["empty vial"] = true,
+    ["fiery core"] = true, ["lava core"] = true, ["core leather"] = true, ["blood of the mountain"] = true,
+    ["large brilliant shard"] = true, ["large radiant shard"] = true,
+    ["nexus crystal"] = true, ["arcane crystal"] = true, ["huge emerald"] = true,
+    ["ironweb spider silk"] = true,
+}
+
+local REP_TURNINS_BY_ID = {
+    -- 1. Barkskin Burrow (2747 — WoW: Forever 1.60.1 Mount Hyjal)
+    [263439] = {
+        name = "Deadwood Tribal Beads", tag = "HYJ REP",
+        detail = "Barkskin Burrow Rep Turn-In: 8x -> +150 Rep (Brerufa, Mount Hyjal 20.6, 71.7; also Quartermaster currency)",
+    },
+
+    -- 2. Timbermaw Hold (576 — Classic + WoW: Forever 1.60.1 Azshara Extensions)
+    [235256] = {
+        name = "Severed Legashi Horn", tag = "TMH REP",
+        detail = "Timbermaw Hold Rep Turn-In: 5x -> +100 Rep (Ekkal, Azshara 42.0, 38.9)",
+    },
+    [273050] = {
+        name = "Blackmaw Pouch", tag = "TMH REP",
+        detail = "Timbermaw Hold Rep Turn-In: 5x -> +100 Rep (+150 first turn-in • Ekkal, Azshara 42.0, 38.9)",
+    },
+    [21377] = {
+        name = "Deadwood Headdress Feather", tag = "TMH REP",
+        detail = "Timbermaw Hold Rep Turn-In: 5x -> +50 Rep (Grazle 50.9, 85.0 / Nafien 64.8, 8.1, Felwood)",
+    },
+    [21383] = {
+        name = "Winterfall Spirit Beads", tag = "TMH REP",
+        detail = "Timbermaw Hold Rep Turn-In: 5x -> +50 Rep (Salfa, Winterspring 27.7, 34.5)",
+    },
+    [20741] = {
+        name = "Deadwood Ritual Totem", tag = "TMH REP",
+        detail = "Timbermaw Hold Rep Quest Starter: 1x -> +150 Rep at Neutral+ (Kernda, Timbermaw Hold 65.5, 3.5)",
+    },
+    [20742] = {
+        name = "Winterfall Ritual Totem", tag = "TMH REP",
+        detail = "Timbermaw Hold Rep Quest Starter: 1x -> +150 Rep at Neutral+ (Kernda, Timbermaw Hold 65.5, 3.5)",
+    },
+
+    -- 3. Nightclaw Druids (2758 — WoW: Forever 1.60.1 Zephras Isle)
+    [258771] = {
+        name = "Al'Aketh Cultist's Ear", tag = "NC REP",
+        detail = "Nightclaw Druids Rep Turn-In: 5x -> +200 Rep (+1000 first turn-in • Vayn Moongaze, Zephras Isle 63.8, 36.0)",
+    },
+
+    -- 4. Kirin Tor (2740 [A]) & The Earthen Ring (2787 [H] — WoW: Forever 1.60.1)
+    [274964] = {
+        name = "Mote of Unstable Magic", tag = "KT/ER", tagA = "KT REP", tagH = "ER REP",
+        detail = "Kirin Tor [A] / Earthen Ring [H] Rep Turn-In: 10x -> +150 Rep (+500 first • Celindra, Dalaran / Nuara Tremorhoof, Mulgore)",
+        detailA = "Kirin Tor Rep Turn-In: 10x -> +150 Rep (+500 first, to Honored • Archmage Celindra, Dalaran 14.2, 60.1)",
+        detailH = "The Earthen Ring Rep Turn-In: 10x -> +150 Rep (+500 first, to Honored • Nuara Tremorhoof, Mulgore 33.5, 22.6)",
+    },
+
+    -- 5. Gelkis (92) & Magram (93) Clan Centaur (Desolace, WoW: Forever 1.60.1)
+    [254432] = {
+        name = "Carved Centaur Totem", tag = "CENT REP",
+        detail = "Gelkis / Magram Centaur Rep Turn-In: 5x -> +750 Rep (Molkar 35.7, 92.2 / Gorhak 66.3, 79.4, Desolace; also currency)",
+    },
+    [257685] = {
+        name = "Totem Tote", tag = "CENT REP",
+        detail = "Gelkis / Magram Centaur Rep Turn-In: 1x -> +3000 Rep (Molkar 35.7, 92.2 / Gorhak 66.3, 79.4, Desolace)",
+    },
+
+    -- 6. The Watchers (2819 — Barrow Deeps Raid, Winterspring, WoW: Forever 1.60.1)
+    [275985] = {
+        name = "Unsullied Owl Statuette", tag = "WTCH REP",
+        detail = "The Watchers Rep Turn-In: 1x -> +1500 Rep (Thera Duskwhisper, Winterspring 53.0, 40.4)",
+    },
+
+    -- 7. Ravasaur Trainers (630 [H], Forever 1.60.1) & Wintersaber Trainers (589 [A])
+    [264360] = {
+        name = "Diemetradon Meat", tag = "RAV REP",
+        detail = "Ravasaur Trainers Rep Turn-In: 5x Diemetradon + 5x Pterrordax Meat -> +50 Rep (Mor'vek, Un'Goro 71.6, 73.9)",
+    },
+    [264361] = {
+        name = "Pterrordax Meat", tag = "RAV REP",
+        detail = "Ravasaur Trainers Rep Turn-In: 5x Diemetradon + 5x Pterrordax Meat -> +50 Rep (Mor'vek, Un'Goro 71.6, 73.9)",
+    },
+    [12622] = {
+        name = "Shardtooth Meat", tag = "WS REP",
+        detail = "Wintersaber Trainers Rep Turn-In: 5x Shardtooth + 5x Chillwind Meat -> +50 Rep (Rivern Frostwind, Winterspring 49.8, 9.9)",
+    },
+    [12623] = {
+        name = "Chillwind Meat", tag = "WS REP",
+        detail = "Wintersaber Trainers Rep Turn-In: 5x Shardtooth + 5x Chillwind Meat -> +50 Rep (Rivern Frostwind, Winterspring 49.8, 9.9)",
+    },
+
+    -- 8. Azeroth Commerce Authority (2586 [A]) & Durotar Supply and Logistics (2587 [H] — Forever 1.60.1)
+    --    (Note: Empty/Sealed Waylaid Crates pay Merchant's Favor currency 3402 only, so only actual Rep items are tagged!)
+    [280179] = {
+        name = "Shipping Label", tag = "ACA REP",
+        detail = "Azeroth Commerce Authority Rep Quest Starter: 1x -> +2000 Rep (Marcy Baker, Redridge 9.7, 70.9)",
+    },
+    [280180] = {
+        name = "Shipping Label", tag = "DSL REP",
+        detail = "Durotar Supply & Logistics Rep Quest Starter: 1x -> +2000 Rep (Dokimi, The Barrens 50.1, 29.4)",
+    },
+    [262902] = {
+        name = "Forged Delivery Receipt", tag = "ACA/DSL", tagA = "ACA REP", tagH = "DSL REP",
+        detail = "ACA [A] / Durotar Supply & Logistics [H] Rep Item: Use on empty Waylaid Crate -> Notarized Container (+50 Rep)",
+        detailA = "Azeroth Commerce Authority Rep Item: Use on empty Waylaid Crate -> Notarized Container (+50 Rep, Marcy Baker, Redridge)",
+        detailH = "Durotar Supply & Logistics Rep Item: Use on empty Waylaid Crate -> Notarized Container (+50 Rep, Dokimi, The Barrens)",
+    },
+    [262917] = {
+        name = "Notarized Shipping Container", tag = "ACA/DSL", tagA = "ACA REP", tagH = "DSL REP",
+        detail = "ACA [A] / Durotar Supply & Logistics [H] Rep Turn-In: 1x -> +50 Rep (Marcy Baker, Redridge / Dokimi, The Barrens)",
+        detailA = "Azeroth Commerce Authority Rep Turn-In: 1x -> +50 Rep (Marcy Baker, Redridge 9.7, 70.9)",
+        detailH = "Durotar Supply & Logistics Rep Turn-In: 1x -> +50 Rep (Dokimi, The Barrens 50.1, 29.4)",
+    },
+    [248206] = {
+        name = "Sealed Craftsman's Writ", tag = "WRIT REP",
+        detail = "ACA [A] / Durotar Supply & Logistics [H] Sealed Craftsman's Writ (+175/+225/+300 Rep on delivery)",
+    },
+    [262887] = {
+        name = "Sealed Apprentice's Writ", tag = "WRIT REP",
+        detail = "ACA [A] / Durotar Supply & Logistics [H] Sealed Apprentice's Writ (+175 Rep Writ)",
+    },
+    [262888] = {
+        name = "Sealed Journeyman's Writ", tag = "WRIT REP",
+        detail = "ACA [A] / Durotar Supply & Logistics [H] Sealed Journeyman's Writ (+175 Rep Writ)",
+    },
+    [262889] = {
+        name = "Sealed Expert's Writ", tag = "WRIT REP",
+        detail = "ACA [A] / Durotar Supply & Logistics [H] Sealed Expert's Writ (+225 Rep Writ)",
+    },
+    [262890] = {
+        name = "Sealed Artisan's Writ", tag = "WRIT REP",
+        detail = "ACA [A] / Durotar Supply & Logistics [H] Sealed Artisan's Writ (+300 Rep Writ)",
+    },
+
+    -- 9. Argent Dawn (529)
+    [12840]  = { name = "Minion's Scourgestone",     tag = "AD REP", detail = "Argent Dawn Rep Turn-In: 20x -> +25 Rep + Valor Token (WPL / Light's Hope Chapel)" },
+    [12841]  = { name = "Invader's Scourgestone",    tag = "AD REP", detail = "Argent Dawn Rep Turn-In: 10x -> +25 Rep + Valor Token (WPL / Light's Hope Chapel)" },
+    [12843]  = { name = "Corruptor's Scourgestone",  tag = "AD REP", detail = "Argent Dawn Rep Turn-In: 1x -> +25 Rep + Valor Token (WPL / Light's Hope Chapel)" },
+    [12844]  = { name = "Argent Dawn Valor Token",   tag = "AD REP", detail = "Argent Dawn Rep Token: Use for +25 Rep (or turn in for Craftsman's Writ)" },
+    [13320]  = { name = "Arcane Quickener",          tag = "AD REP", detail = "Argent Dawn Cauldron Catalyst: 1x (+ Cauldron Drops) -> +25 Rep (WPL Cauldrons)" },
+    [13354]  = { name = "Ectoplasmic Resonator",     tag = "AD REP", detail = "Argent Dawn Cauldron Rep Turn-In: 4x -> +25 Rep (Gahrron's Withering Cauldron, WPL)" },
+    [13356]  = { name = "Somatic Intensifier",       tag = "AD REP", detail = "Argent Dawn Cauldron Rep Turn-In: 4x -> +25 Rep (Dalson's Tears / Writhing Haunt, WPL)" },
+    [13357]  = { name = "Osseous Agitator",          tag = "AD REP", detail = "Argent Dawn Cauldron Rep Turn-In: 6x -> +25 Rep (Felstone Field Cauldron, WPL)" },
+    [13920]  = { name = "Healthy Dragon Scale",      tag = "AD REP", detail = "Argent Dawn Rep Turn-In: 1x -> +50 Rep (Betina Bigglezink, Light's Hope Chapel 81.5, 59.6)" },
+    [22523]  = { name = "Insignia of the Dawn",      tag = "AD REP", detail = "Argent Dawn Rep Token: 6x+ -> +100 Rep (Miranda Breechlock, Light's Hope Chapel 81.5, 59.2)" },
+    [22524]  = { name = "Insignia of the Crusade",   tag = "AD REP", detail = "Argent Dawn Rep Token: 6x+ -> +100 Rep (Miranda Breechlock, Light's Hope Chapel 81.5, 59.2)" },
+    [22525]  = { name = "Crypt Fiend Parts",         tag = "AD REP", detail = "Argent Dawn Rep Turn-In: 30x -> +10 Rep + Insignia of the Crusade (Huntsman Leopold, EPL)" },
+    [22526]  = { name = "Bone Fragments",            tag = "AD REP", detail = "Argent Dawn Rep Turn-In: 30x -> +10 Rep + Insignia of the Crusade (Rohan the Assassin, EPL)" },
+    [22527]  = { name = "Core of Elements",          tag = "AD REP", detail = "Argent Dawn Rep Turn-In: 30x -> +10 Rep + Insignia of the Dawn (Angela Dosantos, EPL)" },
+    [22528]  = { name = "Dark Iron Scraps",          tag = "AD REP", detail = "Argent Dawn Rep Turn-In: 30x -> +10 Rep + Insignia of the Dawn (Korfax, EPL)" },
+    [22529]  = { name = "Savage Frond",              tag = "AD REP", detail = "Argent Dawn Rep Turn-In: 30x -> +10 Rep + Insignia of the Dawn (Rayne, EPL)" },
+    [22568]  = { name = "Sealed Craftsman's Writ",   tag = "AD REP", detail = "Argent Dawn Sealed Craftsman's Writ (+50 Rep + Insignia • Light's Hope Chapel, EPL)" },
+    [22373]  = { name = "Wartorn Leather Scrap",     tag = "AD REP", detail = "Argent Dawn Tier 3 Turn-In (+200 Rep quests, Light's Hope Chapel)" },
+    [22374]  = { name = "Wartorn Chain Scrap",       tag = "AD REP", detail = "Argent Dawn Tier 3 Turn-In (+200 Rep quests, Light's Hope Chapel)" },
+    [22375]  = { name = "Wartorn Plate Scrap",       tag = "AD REP", detail = "Argent Dawn Tier 3 Turn-In (+200 Rep quests, Light's Hope Chapel)" },
+    [22376]  = { name = "Wartorn Cloth Scrap",       tag = "AD REP", detail = "Argent Dawn Tier 3 Turn-In (+200 Rep quests, Light's Hope Chapel)" },
+
+    -- 10. Cenarion Circle (609) & Brood of Nozdormu (910)
+    [20404]  = { name = "Encrypted Twilight Text",    tag = "CC REP", detail = "Cenarion Circle Rep Turn-In: 10x -> +100 Rep (Bor Wildmane, Silithus 48.6, 37.8)" },
+    [20513]  = { name = "Abyssal Crest",              tag = "CC REP", detail = "Cenarion Circle Rep Turn-In: 3x -> +50 Rep (Bor Wildmane, Silithus 48.6, 37.8)" },
+    [20514]  = { name = "Abyssal Signet",             tag = "CC REP", detail = "Cenarion Circle Rep Turn-In: 3x -> +100 Rep (Bor Wildmane, Silithus 48.6, 37.8)" },
+    [20515]  = { name = "Abyssal Scepter",            tag = "CC REP", detail = "Cenarion Circle Rep Turn-In: 3x -> +150 Rep (Bor Wildmane, Silithus 48.6, 37.8)" },
+    [20800]  = { name = "Cenarion Logistics Badge",   tag = "CC REP", detail = "Cenarion Circle Rep Badge: 1x each Badge -> +200 Rep (Windcaller Kaldon / Vargus, Silithus)" },
+    [20801]  = { name = "Cenarion Tactical Badge",    tag = "CC REP", detail = "Cenarion Circle Rep Badge: 1x each Badge -> +200 Rep (Windcaller Kaldon / Vargus, Silithus)" },
+    [20802]  = { name = "Cenarion Combat Badge",      tag = "CC REP", detail = "Cenarion Circle Rep Badge: 1x each Badge -> +200 Rep (Windcaller Kaldon / Vargus, Silithus)" },
+    [20803]  = { name = "Twilight Battle Orders",     tag = "CC REP", detail = "Cenarion Circle Field Duty Turn-In: +50 Rep (Commander Mar'alith, Silithus)" },
+    [20810]  = { name = "Signed Field Duty Papers",   tag = "CC REP", detail = "Cenarion Circle Field Duty Turn-In: +25 Rep (Windcaller Kaldon, Silithus)" },
+    [21508]  = { name = "Mark of Cenarius",           tag = "CC REP", detail = "Cenarion Circle Rep Turn-In: 1x -> +50 Rep (Vargus, Silithus 51.2, 38.8)" },
+    [21515]  = { name = "Mark of Remulos",            tag = "CC REP", detail = "Cenarion Circle Rep Turn-In: 1x -> +50 Rep (Vargus, Silithus 51.2, 38.8)" },
+    [20866]  = { name = "Azure Idol",                 tag = "CC REP", detail = "Cenarion Circle AQ20 Set & Rep Turn-In: 2x -> +100 Rep (Ruins of Ahn'Qiraj)" },
+    [20867]  = { name = "Onyx Idol",                  tag = "CC REP", detail = "Cenarion Circle AQ20 Set & Rep Turn-In: 2x -> +100 Rep (Ruins of Ahn'Qiraj)" },
+    [20868]  = { name = "Lambent Idol",               tag = "CC REP", detail = "Cenarion Circle AQ20 Set & Rep Turn-In: 2x -> +100 Rep (Ruins of Ahn'Qiraj)" },
+    [20869]  = { name = "Amber Idol",                 tag = "CC REP", detail = "Cenarion Circle AQ20 Set & Rep Turn-In: 2x -> +100 Rep (Ruins of Ahn'Qiraj)" },
+    [20870]  = { name = "Jasper Idol",                tag = "CC REP", detail = "Cenarion Circle AQ20 Set & Rep Turn-In: 2x -> +100 Rep (Ruins of Ahn'Qiraj)" },
+    [20871]  = { name = "Obsidian Idol",              tag = "CC REP", detail = "Cenarion Circle AQ20 Set & Rep Turn-In: 2x -> +100 Rep (Ruins of Ahn'Qiraj)" },
+    [20872]  = { name = "Vermillion Idol",            tag = "CC REP", detail = "Cenarion Circle AQ20 Set & Rep Turn-In: 2x -> +100 Rep (Ruins of Ahn'Qiraj)" },
+    [20873]  = { name = "Alabaster Idol",             tag = "CC REP", detail = "Cenarion Circle AQ20 Set & Rep Turn-In: 2x -> +100 Rep (Ruins of Ahn'Qiraj)" },
+    [20384]  = { name = "Silithid Carapace Fragment", tag = "AQ REP", detail = "Brood of Nozdormu Rep Turn-In: 200x -> +200 Rep (Baristolth, Silithus 49.6, 36.6)" },
+    [21229]  = { name = "Qiraji Lord's Insignia",     tag = "AQ REP", detail = "Brood of Nozdormu (+500 Rep) & Cenarion Circle (+100 Rep) Turn-In (Kandrostrasz, AQ40)" },
+    [21230]  = { name = "Ancient Qiraji Artifact",    tag = "AQ REP", detail = "Brood of Nozdormu Rep Turn-In: 1x -> +1000 Rep (Andorgos, AQ40)" },
+    [20858]  = { name = "Stone Scarab",               tag = "AQ REP", detail = "Ahn'Qiraj Scarab Rep & Set Turn-In: 5x -> +200 Brood / +100 Cenarion Rep (AQ20/40)" },
+    [20859]  = { name = "Gold Scarab",                tag = "AQ REP", detail = "Ahn'Qiraj Scarab Rep & Set Turn-In: 5x -> +200 Brood / +100 Cenarion Rep (AQ20/40)" },
+    [20860]  = { name = "Silver Scarab",              tag = "AQ REP", detail = "Ahn'Qiraj Scarab Rep & Set Turn-In: 5x -> +200 Brood / +100 Cenarion Rep (AQ20/40)" },
+    [20861]  = { name = "Bronze Scarab",              tag = "AQ REP", detail = "Ahn'Qiraj Scarab Rep & Set Turn-In: 5x -> +200 Brood / +100 Cenarion Rep (AQ20/40)" },
+    [20862]  = { name = "Crystal Scarab",             tag = "AQ REP", detail = "Ahn'Qiraj Scarab Rep & Set Turn-In: 5x -> +200 Brood / +100 Cenarion Rep (AQ20/40)" },
+    [20863]  = { name = "Clay Scarab",                tag = "AQ REP", detail = "Ahn'Qiraj Scarab Rep & Set Turn-In: 5x -> +200 Brood / +100 Cenarion Rep (AQ20/40)" },
+    [20864]  = { name = "Bone Scarab",                tag = "AQ REP", detail = "Ahn'Qiraj Scarab Rep & Set Turn-In: 5x -> +200 Brood / +100 Cenarion Rep (AQ20/40)" },
+    [20865]  = { name = "Ivory Scarab",               tag = "AQ REP", detail = "Ahn'Qiraj Scarab Rep & Set Turn-In: 5x -> +200 Brood / +100 Cenarion Rep (AQ20/40)" },
+    [20874]  = { name = "Idol of the Sun",            tag = "AQ REP", detail = "Brood of Nozdormu AQ40 Set & Rep Turn-In: 2x -> +200 Rep (Temple of Ahn'Qiraj)" },
+    [20875]  = { name = "Idol of Night",              tag = "AQ REP", detail = "Brood of Nozdormu AQ40 Set & Rep Turn-In: 2x -> +200 Rep (Temple of Ahn'Qiraj)" },
+    [20876]  = { name = "Idol of Death",              tag = "AQ REP", detail = "Brood of Nozdormu AQ40 Set & Rep Turn-In: 2x -> +200 Rep (Temple of Ahn'Qiraj)" },
+    [20877]  = { name = "Idol of the Sage",           tag = "AQ REP", detail = "Brood of Nozdormu AQ40 Set & Rep Turn-In: 2x -> +200 Rep (Temple of Ahn'Qiraj)" },
+    [20878]  = { name = "Idol of Rebirth",            tag = "AQ REP", detail = "Brood of Nozdormu AQ40 Set & Rep Turn-In: 2x -> +200 Rep (Temple of Ahn'Qiraj)" },
+    [20879]  = { name = "Idol of Life",               tag = "AQ REP", detail = "Brood of Nozdormu AQ40 Set & Rep Turn-In: 2x -> +200 Rep (Temple of Ahn'Qiraj)" },
+    [20881]  = { name = "Idol of Strife",             tag = "AQ REP", detail = "Brood of Nozdormu AQ40 Set & Rep Turn-In: 2x -> +200 Rep (Temple of Ahn'Qiraj)" },
+    [20882]  = { name = "Idol of War",                tag = "AQ REP", detail = "Brood of Nozdormu AQ40 Set & Rep Turn-In: 2x -> +200 Rep (Temple of Ahn'Qiraj)" },
+
+    -- 11. Zandalar Tribe (270)
+    [19698]  = { name = "Zulian Coin",        tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Zulian/Razzashi/Hakkari Coin Trio -> +25 Rep + Honor Token (Vinchaxa, Yojamba Isle)" },
+    [19699]  = { name = "Razzashi Coin",      tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Zulian/Razzashi/Hakkari Coin Trio -> +25 Rep + Honor Token (Vinchaxa, Yojamba Isle)" },
+    [19700]  = { name = "Hakkari Coin",       tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Zulian/Razzashi/Hakkari Coin Trio -> +25 Rep + Honor Token (Vinchaxa, Yojamba Isle)" },
+    [19701]  = { name = "Gurubashi Coin",     tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Gurubashi/Vilebranch/Witherbark Coin Trio -> +25 Rep + Honor Token (Vinchaxa, Yojamba Isle)" },
+    [19702]  = { name = "Vilebranch Coin",    tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Gurubashi/Vilebranch/Witherbark Coin Trio -> +25 Rep + Honor Token (Vinchaxa, Yojamba Isle)" },
+    [19703]  = { name = "Witherbark Coin",    tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Gurubashi/Vilebranch/Witherbark Coin Trio -> +25 Rep + Honor Token (Vinchaxa, Yojamba Isle)" },
+    [19704]  = { name = "Sandfury Coin",      tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Sandfury/Skullsplitter/Bloodscalp Coin Trio -> +25 Rep + Honor Token (Vinchaxa, Yojamba Isle)" },
+    [19705]  = { name = "Skullsplitter Coin", tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Sandfury/Skullsplitter/Bloodscalp Coin Trio -> +25 Rep + Honor Token (Vinchaxa, Yojamba Isle)" },
+    [19706]  = { name = "Bloodscalp Coin",    tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Sandfury/Skullsplitter/Bloodscalp Coin Trio -> +25 Rep + Honor Token (Vinchaxa, Yojamba Isle)" },
+    [19707]  = { name = "Red Hakkari Bijou",    tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Destroy at Altar of Zanza -> +75 Rep + Honor Token (Yojamba Isle 14.5, 15.8)" },
+    [19708]  = { name = "Blue Hakkari Bijou",   tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Destroy at Altar of Zanza -> +75 Rep + Honor Token (Yojamba Isle 14.5, 15.8)" },
+    [19709]  = { name = "Yellow Hakkari Bijou", tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Destroy at Altar of Zanza -> +75 Rep + Honor Token (Yojamba Isle 14.5, 15.8)" },
+    [19710]  = { name = "Orange Hakkari Bijou", tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Destroy at Altar of Zanza -> +75 Rep + Honor Token (Yojamba Isle 14.5, 15.8)" },
+    [19711]  = { name = "Green Hakkari Bijou",  tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Destroy at Altar of Zanza -> +75 Rep + Honor Token (Yojamba Isle 14.5, 15.8)" },
+    [19712]  = { name = "Purple Hakkari Bijou", tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Destroy at Altar of Zanza -> +75 Rep + Honor Token (Yojamba Isle 14.5, 15.8)" },
+    [19713]  = { name = "Bronze Hakkari Bijou", tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Destroy at Altar of Zanza -> +75 Rep + Honor Token (Yojamba Isle 14.5, 15.8)" },
+    [19714]  = { name = "Silver Hakkari Bijou", tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Destroy at Altar of Zanza -> +75 Rep + Honor Token (Yojamba Isle 14.5, 15.8)" },
+    [19715]  = { name = "Gold Hakkari Bijou",   tag = "ZG REP", detail = "Zandalar Tribe Rep Turn-In: Destroy at Altar of Zanza -> +75 Rep + Honor Token (Yojamba Isle 14.5, 15.8)" },
+    [19858]  = { name = "Zandalar Honor Token", tag = "ZG REP", detail = "Zandalar Tribe Rep Token: Use for +50 Zandalar Tribe Rep" },
+    [22637]  = { name = "Primal Hakkari Idol",  tag = "ZG REP", detail = "Zandalar Tribe Enchant & +100 Rep Turn-In (Zanza the Restless, Zul'Gurub)" },
+
+    -- 12. Thorium Brotherhood (59 — Strictly dedicated rep drops only; everyday trade mats & MC cores excluded!)
+    [18945]  = { name = "Dark Iron Residue", tag = "TB REP", detail = "Thorium Brotherhood Rep Turn-In: 4x -> +25 Rep (Master Smith Burninate, Searing Gorge 38.8, 28.5)" },
+    [18944]  = { name = "Incendosaur Scale", tag = "TB REP", detail = "Thorium Brotherhood Rep Turn-In: 2x (+ Coal & Mat) -> +25 Rep (Master Smith Burninate, Searing Gorge)" },
+
+    -- 13. Ravenholdt (349) & Shen'dralar (809 — Classic + Forever 1.60.1 Libram of Binding)
+    [16885]  = { name = "Heavy Junkbox",        tag = "RAV REP", detail = "Ravenholdt Rep Turn-In: 5x -> +75 Rep (Fahrad, Ravenholdt Manor 84.6, 80.3)" },
+    [17124]  = { name = "Syndicate Emblem",     tag = "RAV REP", detail = "Ravenholdt Rep Turn-In: 1x -> +250 Rep up to Friendly (Ravenholdt Guard, Hillsbrad 85.2, 79.4)" },
+    [18332]  = { name = "Libram of Rapidity",   tag = "SD REP",  detail = "Shen'dralar Rep Turn-In: 1x -> +200 Rep + Arcanum of Rapidity (Lorekeeper Lydros, Dire Maul)" },
+    [18333]  = { name = "Libram of Focus",      tag = "SD REP",  detail = "Shen'dralar Rep Turn-In: 1x -> +200 Rep + Arcanum of Focus (Lorekeeper Lydros, Dire Maul)" },
+    [18334]  = { name = "Libram of Protection", tag = "SD REP",  detail = "Shen'dralar Rep Turn-In: 1x -> +200 Rep + Arcanum of Protection (Lorekeeper Lydros, Dire Maul)" },
+    [282712] = { name = "Libram of Binding",    tag = "SD REP",  detail = "Shen'dralar Rep Turn-In: 1x -> +200 Rep + Arcanum of Binding (Lorekeeper Lydros, Dire Maul)" },
+
+    -- 14. Capital Cities, Steamwheedle Cartel / Powderfuse & Wildhammer Clan
+    [11040]  = {
+        name = "Morrowgrain", tag = "CITY REP",
+        detail = "Darnassus [A] / Thunder Bluff [H] Rep Turn-In: 10x -> +50 Rep (Mathrengyl Bearwalker / Bashana Runetotem)",
+        detailA = "Darnassus Rep Turn-In: 10x -> +50 Rep (Mathrengyl Bearwalker, Darnassus 35.2, 8.0)",
+        detailH = "Thunder Bluff Rep Turn-In: 10x -> +50 Rep (Bashana Runetotem, Thunder Bluff 70.8, 33.8)",
+    },
+    [6995]   = { name = "Corrupted Kor Gem",            tag = "CITY REP", detail = "Undercity Rep Turn-In: 1x -> +75 Rep (Ulric Frostveil, Ashenvale)" },
+    [21436]  = { name = "Alliance Commendation Signet", tag = "CITY REP", detail = "Alliance Capital Rep Turn-In: 10x -> +75 Rep (Alliance Commendation Officers)" },
+    [21438]  = { name = "Horde Commendation Signet",    tag = "CITY REP", detail = "Horde Capital Rep Turn-In: 10x -> +75 Rep (Horde Commendation Officers)" },
+    [18969]  = { name = "Pristine Yeti Hide",           tag = "CITY REP", detail = "Darnassus Rep Turn-In: 1x -> +100 Rep (Pratt McGrubben, Feralas 30.6, 42.7)" },
+    [18972]  = { name = "Perfect Yeti Hide",            tag = "CITY REP", detail = "Thunder Bluff Rep Turn-In: 1x -> +100 Rep (Jangdor Swiftstrider, Feralas 74.4, 42.9)" },
+    [8483]   = { name = "Wastewander Water Pouch",      tag = "SWC REP",  detail = "Gadgetzan / Steamwheedle & Powderfuse Rep Turn-In: 5x -> +10 Rep (Luglunket, Tanaris 52.5, 28.5)" },
+    [18250]  = { name = "Gordok Shackle Key",           tag = "SWC REP",  detail = "Steamwheedle Cartel & Powderfuse Rep Turn-In: 1x -> +150 Rep (Knot Thimblejack, Dire Maul North)" },
+    [18240]  = { name = "Ogre Tannin",                  tag = "SWC REP",  detail = "Steamwheedle Cartel & Powderfuse Rep Turn-In: 1x -> +50 Rep (Knot Thimblejack, Dire Maul North)" },
+    [18956]  = { name = "Miniaturization Residue",      tag = "SWC REP",  detail = "Steamwheedle Cartel & Powderfuse Rep Turn-In: 10x -> +25 Rep (Zorbin Fandazzle, Feralas 44.8, 43.4)" },
+    [18958]  = { name = "Water Elemental Core",         tag = "SWC REP",  detail = "Steamwheedle Cartel & Powderfuse Rep Turn-In: 6x -> +25 Rep (Zorbin Fandazzle, Feralas 44.8, 43.4)" },
+    [9259]   = { name = "Troll Tribal Necklace",        tag = "WH REP",   detail = "Wildhammer Clan Rep Turn-In: 5x -> +25 Rep (Fraggar Thundermantle, Aerie Peak 14.8, 44.6)" },
+
+    -- 15. PvP Battlegrounds (Frostwolf / Stormpike / Warsong / Silverwing / Arathor / Defilers / Darkspear Raiders / Theramore Exp.)
+    [20558]  = {
+        name = "Warsong Gulch Mark of Honor", tag = "BG REP",
+        detail = "Warsong Outriders [H] / Silverwing Sentinels [A] Rep Turn-In: 3x -> +100 Rep (Capital Battlemasters)",
+        detailA = "Silverwing Sentinels Rep Turn-In: 3x -> +100 Rep (Alliance Brigadier General)",
+        detailH = "Warsong Outriders Rep Turn-In: 3x -> +100 Rep (Horde Warbringer)",
+    },
+    [20559]  = {
+        name = "Arathi Basin Mark of Honor", tag = "BG REP",
+        detail = "The Defilers [H] / League of Arathor [A] Rep Turn-In: 3x -> +100 Rep (Capital Battlemasters)",
+        detailA = "The League of Arathor Rep Turn-In: 3x -> +100 Rep (Alliance Brigadier General)",
+        detailH = "The Defilers Rep Turn-In: 3x -> +100 Rep (Horde Warbringer)",
+    },
+    [20560]  = {
+        name = "Alterac Valley Mark of Honor", tag = "BG REP",
+        detail = "Frostwolf Clan [H] / Stormpike Guard [A] Rep Turn-In: 3x -> +100 Rep (Capital Battlemasters)",
+        detailA = "Stormpike Guard Rep Turn-In: 3x -> +100 Rep (Alliance Brigadier General)",
+        detailH = "Frostwolf Clan Rep Turn-In: 3x -> +100 Rep (Horde Warbringer)",
+    },
+    [274895] = {
+        name = "Darkspear Islands Mark of Honor", tag = "BG REP",
+        detail = "Darkspear Raiders [H] / Theramore Exp. Force [A] Rep Turn-In: 3x -> +100 Rep (+150 first • Capital Battlemasters)",
+        detailA = "Theramore Expeditionary Force Rep Turn-In: 3x -> +100 Rep (+150 first • Alliance Brigadier General)",
+        detailH = "Darkspear Raiders Rep Turn-In: 3x -> +100 Rep (+150 first • Horde Warbringer)",
+    },
+    [19213]  = { name = "Silverwing Talisman of Merit",   tag = "BG REP", detail = "Silverwing Sentinels Rep Turn-In: 1x -> +75 Rep (Sentinel Farsong, Ashenvale)" },
+    [19322]  = { name = "Warsong Mark of Honor",          tag = "BG REP", detail = "Warsong Outriders Rep Turn-In: 1x -> +75 Rep (Mor'shan Base Camp, The Barrens)" },
+    [19725]  = { name = "Arathi Resource Crate",          tag = "BG REP", detail = "League of Arathor [A] / The Defilers [H] Rep Turn-In: 1x -> +75 Rep (Arathi Highlands)" },
+    [17422]  = { name = "Armor Scraps",                   tag = "AV REP", detail = "Stormpike [A] / Frostwolf [H] Rep Turn-In: 20x -> +10 Rep (Murgot Deepforge / Smith Regzar, AV)" },
+    [17423]  = { name = "Storm Crystal",                  tag = "AV REP", detail = "Stormpike Guard & Darnassus Rep Turn-In: 5x -> +5 Rep (Arch Druid Renferal, Alterac Valley)" },
+    [17306]  = { name = "Stormpike Soldier's Blood",      tag = "AV REP", detail = "Frostwolf Clan & Orgrimmar Rep Turn-In: 5x -> +5 Rep (Primalist Thurloga, Alterac Valley)" },
+    [17642]  = { name = "Alterac Ram Hide",               tag = "AV REP", detail = "Frostwolf Clan Rep Turn-In: 1x -> +2.5 Rep (Frostwolf Wolf Rider Commander, Alterac Valley)" },
+    [17643]  = { name = "Frostwolf Hide",                 tag = "AV REP", detail = "Stormpike Guard Rep Turn-In: 1x -> +2.5 Rep (Stormpike Ram Rider Commander, Alterac Valley)" },
+    [17502]  = { name = "Frostwolf Soldier's Medal",      tag = "AV REP", detail = "Stormpike Guard & Ironforge Rep Turn-In: 1x -> +10 Rep (Wing Commander Slidore, Alterac Valley)" },
+    [17503]  = { name = "Frostwolf Lieutenant's Medal",   tag = "AV REP", detail = "Stormpike Guard & Ironforge Rep Turn-In: 1x -> +10 Rep (Wing Commander Vipore, Alterac Valley)" },
+    [17504]  = { name = "Frostwolf Commander's Medal",    tag = "AV REP", detail = "Stormpike Guard & Ironforge Rep Turn-In: 1x -> +10 Rep (Wing Commander Ichman, Alterac Valley)" },
+    [17326]  = { name = "Stormpike Soldier's Flesh",      tag = "AV REP", detail = "Frostwolf Clan & Orgrimmar Rep Turn-In: 1x -> +10 Rep (Wing Commander Guse, Alterac Valley)" },
+    [17327]  = { name = "Stormpike Lieutenant's Flesh",   tag = "AV REP", detail = "Frostwolf Clan & Orgrimmar Rep Turn-In: 1x -> +10 Rep (Wing Commander Jeztor, Alterac Valley)" },
+    [17328]  = { name = "Stormpike Commander's Flesh",    tag = "AV REP", detail = "Frostwolf Clan & Orgrimmar Rep Turn-In: 1x -> +10 Rep (Wing Commander Mulverick, Alterac Valley)" },
+    [17522]  = { name = "Irondeep Supplies",              tag = "AV REP", detail = "Stormpike [A] / Frostwolf [H] Mine Supply Rep Turn-In: 10x -> +10 Rep (AV Quartermaster)" },
+    [17542]  = { name = "Coldtooth Supplies",             tag = "AV REP", detail = "Stormpike [A] / Frostwolf [H] Mine Supply Rep Turn-In: 10x -> +10 Rep (AV Quartermaster)" },
+    [17353]  = { name = "Stormpike Assault Orders",       tag = "AV REP", detail = "Stormpike Guard & Ironforge Rep Turn-In: 1x -> +10 Rep (Field Marshal Teravaine, AV)" },
+    [17442]  = { name = "Frostwolf Assault Orders",       tag = "AV REP", detail = "Frostwolf Clan & Orgrimmar Rep Turn-In: 1x -> +10 Rep (Warmaster Garrick, AV)" },
+    [18142]  = { name = "Severed Night Elf Head",         tag = "AV REP", detail = "Darkspear Trolls & Frostwolf Clan Rep Turn-In: 1x -> +10 Rep (Najak Hexxen, Alterac Valley)" },
+    [18143]  = { name = "Tuft of Gnome Hair",             tag = "AV REP", detail = "Thunder Bluff & Frostwolf Clan Rep Turn-In: 1x -> +10 Rep (Ravak Grimtotem, Alterac Valley)" },
+    [18144]  = { name = "Human Bone Chip",                tag = "AV REP", detail = "Undercity & Frostwolf Clan Rep Turn-In: 1x -> +10 Rep (Commander Louis Philips, Alterac Valley)" },
+    [18145]  = { name = "Tauren Hoof",                    tag = "AV REP", detail = "Gnomeregan Exiles & Stormpike Guard Rep Turn-In: 1x -> +10 Rep (Dirk Swindle, Alterac Valley)" },
+    [18146]  = { name = "Darkspear Troll Mojo",           tag = "AV REP", detail = "Darnassus & Stormpike Guard Rep Turn-In: 1x -> +10 Rep (Athramanis, Alterac Valley)" },
+    [18147]  = { name = "Forsaken Heart",                 tag = "AV REP", detail = "Stormwind & Stormpike Guard Rep Turn-In: 1x -> +10 Rep (Commander Karl Philips, Alterac Valley)" },
+    [18148]  = { name = "Skull of Korrak",                tag = "AV REP", detail = "Frostwolf / Stormpike Rep Turn-In: 1x -> +25 Rep (Alterac Valley)" },
+    [18206]  = { name = "Dwarf Spine",                    tag = "AV REP", detail = "Orgrimmar Rep Turn-In: 1x -> +10 Rep (Frostwolf Keep, Alterac Valley)" },
+    [18207]  = { name = "Orc Tooth",                      tag = "AV REP", detail = "Ironforge Rep Turn-In: 1x -> +10 Rep (Dun Baldar, Alterac Valley)" },
+}
+
+-- Programmatically populate all 150 contiguous unsealed Forever Craftsman's Writs (264011..264160, Q3 Rare, BoE),
+-- Classic Argent Dawn Craftsman's Writs (22600..22626), and ZG Punctured Voodoo Dolls (19813..19821)
+for _, wr in ipairs({
+    { first = 264011, last = 264055, rank = "Journeyman", rep = 175 },
+    { first = 264056, last = 264115, rank = "Expert",     rep = 225 },
+    { first = 264116, last = 264160, rank = "Artisan",    rep = 300 },
+}) do
+    for wid = wr.first, wr.last do
+        REP_TURNINS_BY_ID[wid] = {
+            tag = "WRIT REP",
+            detail = string.format("ACA [A] / Durotar Supply & Logistics [H] %s Craftsman's Writ: 1x -> +%d Rep (3 Writs complete Special Deliveries +4000 Rep)", wr.rank, wr.rep),
+            detailA = string.format("Azeroth Commerce Authority %s Craftsman's Writ: 1x -> +%d Rep (3 Writs complete Special Deliveries +4000 Rep)", wr.rank, wr.rep),
+            detailH = string.format("Durotar Supply & Logistics %s Craftsman's Writ: 1x -> +%d Rep (3 Writs complete Special Deliveries +4000 Rep)", wr.rank, wr.rep),
+        }
+    end
+end
+for wid = 22600, 22626 do
+    REP_TURNINS_BY_ID[wid] = { tag = "AD REP", detail = "Argent Dawn Craftsman's Writ: 1x -> +50 Rep + Insignia (Packmaster Stonebruiser, Light's Hope Chapel)" }
+end
+for vid = 19813, 19821 do
+    REP_TURNINS_BY_ID[vid] = { tag = "ZG REP", detail = "Zandalar Tribe Enchant & +100 Rep Turn-In (Zanza the Restless, Zul'Gurub)" }
+end
+
+-- Exact lowercased name fallback (auto-indexed from verified catalog so uncached client items resolve immediately!)
+local REP_TURNINS_BY_NAME = {}
+for _, rec in pairs(REP_TURNINS_BY_ID) do
+    if type(rec) == "table" and type(rec.name) == "string" and rec.name ~= "" then
+        local k = string.lower(rec.name)
+        if not REP_TURNINS_BY_NAME[k] then
+            REP_TURNINS_BY_NAME[k] = rec
+        end
+    end
+end
+REP_TURNINS_BY_NAME["shipping label"] = {
+    tag = "ACA/DSL", tagA = "ACA REP", tagH = "DSL REP",
+    detail = "ACA [A] / Durotar Supply & Logistics [H] Rep Quest Starter: 1x -> +2000 Rep (Marcy Baker / Dokimi)",
+    detailA = REP_TURNINS_BY_ID[280179].detail,
+    detailH = REP_TURNINS_BY_ID[280180].detail,
+}
+REP_TURNINS_BY_NAME["sealed craftsman's writ"] = {
+    tag = "WRIT REP",
+    detail = "Sealed Craftsman's Writ (ACA / Durotar Supply & Logistics or Argent Dawn Rep Turn-In)",
+}
+REP_TURNINS_BY_NAME["sealed apprentice writ"] = REP_TURNINS_BY_ID[262887]
+REP_TURNINS_BY_NAME["sealed journeyman writ"] = REP_TURNINS_BY_ID[262888]
+REP_TURNINS_BY_NAME["sealed expert writ"]     = REP_TURNINS_BY_ID[262889]
+REP_TURNINS_BY_NAME["sealed artisan writ"]    = REP_TURNINS_BY_ID[262890]
+
 -- Authentic WoW: Forever 1.60.1 12 Professions for Tooltip Bonus & BoP Recipe Scanning
 local PROF_BONUS_PATTERNS = {
     { key = "herbalism",      tag = "Herb",   bopTag = "BoP-Herb", canonical = "Herbalism" },
@@ -251,7 +644,7 @@ local RECIPE_SUBCLASS_BOP_TAGS = {
 
 SGG.PRESET_TAGS = {
     "Herb+5", "Fish+5", "Mine+5", "Skin+5", "Speed+",
-    "WWalk", "Breath", "Swim+", "BoP Rec", "DMF REP",
+    "WWalk", "Breath", "BoP Rec", "DMF REP", "TMH REP",
 }
 
 SGG.isMerchantOpen = false
@@ -267,6 +660,10 @@ SGG.lastCursorItem = nil
 SGG.managerFrame = nil
 SGG.tagDialog = nil
 SGG._hooksInstalled = false
+SGG._gbankFrameHooked = false
+SGG._gbankUpdateMethodHooked = false
+SGG._gbankGlobalUpdateHooked = false
+SGG._setGuildBankTabHooked = false
 SGG._refreshPending = false
 
 local scanTip = nil
@@ -353,6 +750,11 @@ local function SyncFilterAliases(db)
         db.specialtyProtectDarkmoon = (db.filterDarkmoon ~= false)
     end
     db.filterDarkmoon = (db.specialtyProtectDarkmoon ~= false)
+
+    if db.specialtyProtectRepTurnIns == nil then
+        db.specialtyProtectRepTurnIns = (db.filterRepTurnIns ~= false)
+    end
+    db.filterRepTurnIns = (db.specialtyProtectRepTurnIns ~= false)
 end
 
 local function EnsureSpecialtyDB()
@@ -486,6 +888,24 @@ function SGG:SetDarkmoonEnabled(enabled, announce)
     return val
 end
 
+function SGG:IsRepTurnInsEnabled()
+    local db = EnsureSpecialtyDB()
+    if db.filterRepTurnIns == false or db.specialtyProtectRepTurnIns == false then return false end
+    return true
+end
+
+function SGG:SetRepTurnInsEnabled(enabled, announce)
+    local db = EnsureSpecialtyDB()
+    local val = (enabled ~= false)
+    db.specialtyProtectRepTurnIns = val
+    db.filterRepTurnIns = val
+    RefreshAfterSettingChange()
+    if announce and NS and NS.Print then
+        NS:Print("Specialty Guard — Reputation Turn-Ins Filter: " .. (val and "|cff00ff88ON (Classic & Forever 1.60.1 Rep Items Protected)|r" or "|cffff9900OFF|r"))
+    end
+    return val
+end
+
 -- Extract normalized item signature "item:<itemID>:<enchantID>:<suffixID>"
 function SGG:ParseLinkParts(itemLink, fallbackItemID)
     local itemID = tonumber(fallbackItemID)
@@ -551,10 +971,10 @@ function SGG:ClearCustomTag(itemLink, itemID, alsoIgnoreAuto)
 end
 
 -- ============================================================
--- MULTI-LAYER TOOLTIP & METADATA CLASSIFIER (FU-120 / FU-121 / FU-129)
+-- MULTI-LAYER TOOLTIP & METADATA CLASSIFIER (FU-120 / FU-121 / FU-129 / FU-130)
 -- ============================================================
 
-local function ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
+local function ReadItemTooltipTextLines(bag, slot, invSlot, itemLink, gbankTab, gbankSlot)
     local out = {}
     local function collectFromTipData(tipData)
         if type(tipData) ~= "table" or type(tipData.lines) ~= "table" then return end
@@ -580,7 +1000,10 @@ local function ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
     end
 
     if type(C_TooltipInfo) == "table" then
-        if bag ~= nil and slot ~= nil and type(C_TooltipInfo.GetBagItem) == "function" then
+        if gbankTab ~= nil and gbankSlot ~= nil and type(C_TooltipInfo.GetGuildBankItem) == "function" then
+            local ok, td = pcall(C_TooltipInfo.GetGuildBankItem, gbankTab, gbankSlot)
+            if ok then collectFromTipData(td) end
+        elseif bag ~= nil and slot ~= nil and type(C_TooltipInfo.GetBagItem) == "function" then
             local ok, td = pcall(C_TooltipInfo.GetBagItem, bag, slot)
             if ok then collectFromTipData(td) end
         elseif invSlot ~= nil and type(C_TooltipInfo.GetInventoryItem) == "function" then
@@ -599,15 +1022,20 @@ local function ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
             if tip.SetOwner then pcall(tip.SetOwner, tip, WorldFrame, "ANCHOR_NONE") end
             pcall(tip.ClearLines, tip)
             local okSet = false
-            if bag ~= nil and slot ~= nil and type(tip.SetBagItem) == "function" then
+            if gbankTab ~= nil and gbankSlot ~= nil and type(tip.SetGuildBankItem) == "function" then
+                okSet = pcall(tip.SetGuildBankItem, tip, gbankTab, gbankSlot)
+            elseif bag ~= nil and slot ~= nil and type(tip.SetBagItem) == "function" then
                 okSet = pcall(tip.SetBagItem, tip, bag, slot)
             elseif invSlot ~= nil and type(tip.SetInventoryItem) == "function" then
                 okSet = pcall(tip.SetInventoryItem, tip, "player", invSlot)
-            elseif type(itemLink) == "string" and itemLink ~= "" and type(tip.SetHyperlink) == "function" then
-                okSet = pcall(tip.SetHyperlink, tip, itemLink)
             end
-            if okSet then
-                local nLines = (tip.NumLines and tip:NumLines()) or 0
+            local nLines = okSet and ((tip.NumLines and tip:NumLines()) or 0) or 0
+            if (not okSet or nLines == 0) and type(itemLink) == "string" and itemLink ~= "" and type(tip.SetHyperlink) == "function" then
+                pcall(tip.ClearLines, tip)
+                okSet = pcall(tip.SetHyperlink, tip, itemLink)
+                nLines = okSet and ((tip.NumLines and tip:NumLines()) or 0) or 0
+            end
+            if okSet and nLines > 0 then
                 for i = 1, nLines do
                     local fs = _G["WOWEngineSpecialtyScanTooltipTextLeft" .. i]
                     local lt = (fs and fs.GetText) and fs:GetText() or nil
@@ -1056,7 +1484,7 @@ local function ReadPlayerProfSkillsMap()
     return map, count
 end
 
-local function ResolveBoPRecipeSpecialty(bag, slot, invSlot, itemLink, numID, meta, lines)
+local function ResolveBoPRecipeSpecialty(bag, slot, invSlot, itemLink, numID, meta, lines, gbankTab, gbankSlot)
     if type(meta) ~= "table" or meta.isEquipGear then return nil, nil end
     local tradeGoodsClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7
     local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
@@ -1074,7 +1502,7 @@ local function ResolveBoPRecipeSpecialty(bag, slot, invSlot, itemLink, numID, me
         return nil, nil
     end
 
-    lines = lines or ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
+    lines = lines or ReadItemTooltipTextLines(bag, slot, invSlot, itemLink, gbankTab, gbankSlot)
     local tipBoP = false
     local tipBoE = false
     local alreadyKnown = false
@@ -1196,7 +1624,7 @@ local function BuildBoPRecipeTooltipStatus(bopInfo)
 end
 
 -- FU-129: Full Darkmoon Faire & Darkmoon Rep Turn-In Detector
-local function ResolveDarkmoonSpecialty(bag, slot, invSlot, itemLink, numID, meta, lines)
+local function ResolveDarkmoonSpecialty(bag, slot, invSlot, itemLink, numID, meta, lines, gbankTab, gbankSlot)
     local repInfo = numID and DARKMOON_REP_TURNINS_BY_ID[numID] or nil
     if repInfo then
         return "DMF REP", {
@@ -1249,7 +1677,7 @@ local function ResolveDarkmoonSpecialty(bag, slot, invSlot, itemLink, numID, met
 
     -- Scan tooltip lines when name suggests a card/deck/Darkmoon item OR when lines are already available
     if hasNameCue or lines ~= nil then
-        local tipLines = lines or ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
+        local tipLines = lines or ReadItemTooltipTextLines(bag, slot, invSlot, itemLink, gbankTab, gbankSlot)
         for _, rec in ipairs(tipLines) do
             local low = string.lower((C and C.Trim and C.Trim(rec.text)) or tostring(rec.text or ""))
             if string.find(low, "combine the ace through eight", 1, true) then
@@ -1272,6 +1700,112 @@ local function ResolveDarkmoonSpecialty(bag, slot, invSlot, itemLink, numID, met
         return "DMF", { kind = "fortune" }
     end
 
+    return nil, nil
+end
+
+-- FU-130: Full Classic + WoW: Forever 1.60.1 Reputation Turn-In Detector
+local function IsExcludedEverydayMatForRep(numID, lowName)
+    if numID and REP_EXCLUDED_EVERYDAY_MAT_IDS[numID] then return true end
+    if lowName ~= "" and REP_EXCLUDED_EVERYDAY_MAT_NAMES[lowName] then return true end
+    return false
+end
+
+local function ResolveFactionSpecificRepFields(rec)
+    if type(rec) ~= "table" then return nil, nil end
+    local fac = nil
+    if type(UnitFactionGroup) == "function" then
+        local okF, f = pcall(UnitFactionGroup, "player")
+        if okF and type(f) == "string" then fac = f end
+    end
+    if fac == "Alliance" then
+        return rec.tagA or rec.tag, rec.detailA or rec.detail
+    elseif fac == "Horde" then
+        return rec.tagH or rec.tag, rec.detailH or rec.detail
+    end
+    return rec.tag, rec.detail
+end
+
+local function ResolveRepTurnInByIDOrName(itemLink, numID, meta)
+    local rawName = (type(meta) == "table" and meta.name)
+        or (itemLink and C and C.ExtractItemName and C.ExtractItemName(itemLink))
+        or ""
+    local lowName = string.lower((C and C.Trim and C.Trim(tostring(rawName or ""))) or tostring(rawName or ""))
+    if IsExcludedEverydayMatForRep(numID, lowName) then
+        return nil, nil
+    end
+
+    local byID = numID and REP_TURNINS_BY_ID[numID] or nil
+    if type(byID) == "table" then
+        return ResolveFactionSpecificRepFields(byID)
+    end
+
+    if lowName ~= "" then
+        local byName = REP_TURNINS_BY_NAME[lowName]
+        if type(byName) == "table" then
+            return ResolveFactionSpecificRepFields(byName)
+        end
+        if string.sub(lowName, 1, 17) == "craftsman's writ:" then
+            return "WRIT REP", "ACA [A] / Durotar Supply & Logistics [H] Craftsman's Writ (+175/+225/+300 Rep on delivery)"
+        end
+        if string.sub(lowName, 1, 19) == "craftsman's writ - " then
+            return "AD REP", "Argent Dawn Craftsman's Writ: 1x -> +50 Rep + Insignia (Packmaster Stonebruiser, Light's Hope Chapel)"
+        end
+        if string.sub(lowName, 1, 19) == "punctured voodoo do" then
+            return "ZG REP", "Zandalar Tribe Enchant & +100 Rep Turn-In (Zanza the Restless, Zul'Gurub)"
+        end
+        if string.find(lowName, "hakkari bijou", 1, true) then
+            return "ZG REP", "Zandalar Tribe Rep Turn-In: Destroy at Altar of Zanza -> +75 Rep + Honor Token (Yojamba Isle 14.5, 15.8)"
+        end
+    end
+
+    return nil, nil
+end
+
+local function ExtractRepTurnInFromTooltipLines(numID, meta, lines)
+    if type(meta) ~= "table" or meta.isEquipGear or type(lines) ~= "table" then return nil, nil end
+    local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
+    local armorClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Armor) or 4
+    local containerClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Container) or 1
+    local tradeGoodsClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7
+    local recipeClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+    local quiverClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Quiver) or 11
+    if meta.classID == weaponClassID or meta.classID == armorClassID
+        or meta.classID == containerClassID or meta.classID == tradeGoodsClassID
+        or meta.classID == recipeClassID or meta.classID == quiverClassID
+        or meta.itemType == "Trade Goods" or meta.itemType == "Recipe" then
+        return nil, nil
+    end
+    local lowName = string.lower((C and C.Trim and C.Trim(tostring(meta.name or ""))) or tostring(meta.name or ""))
+    if IsExcludedEverydayMatForRep(numID, lowName) then
+        return nil, nil
+    end
+    if string.find(lowName, "potion", 1, true)
+        or string.find(lowName, "elixir", 1, true)
+        or string.find(lowName, "flask of ", 1, true)
+        or string.find(lowName, "scroll of ", 1, true)
+        or string.find(lowName, "tabard", 1, true) then
+        return nil, nil
+    end
+
+    for _, rec in ipairs(lines) do
+        if (rec.index or 0) >= 2 and type(rec.text) == "string" and rec.text ~= "" then
+            local low = string.lower((C and C.Trim and C.Trim(rec.text)) or rec.text)
+            -- Never false-match vendor standing requirement lines like "Requires Timbermaw Hold - Friendly"
+            if string.sub(low, 1, 8) ~= "requires" then
+                if string.find(low, "to earn their trust", 1, true)
+                    or string.find(low, "earn their trust", 1, true)
+                    or string.find(low, "increase your faction", 1, true)
+                    or string.find(low, "increase your reputation", 1, true)
+                    or string.find(low, "increases your reputation", 1, true)
+                    or string.find(low, "grants reputation with", 1, true)
+                    or (string.find(low, "grants ", 1, true) and string.find(low, " reputation with ", 1, true))
+                    or (string.find(low, "turn in", 1, true) and string.find(low, "reputation", 1, true))
+                    or (string.find(low, "exchange", 1, true) and string.find(low, "reputation with", 1, true)) then
+                    return "REP", "Reputation Turn-In Item"
+                end
+            end
+        end
+    end
     return nil, nil
 end
 
@@ -1302,8 +1836,12 @@ local function BuildDarkmoonTooltipDetail(dmfInfo)
 end
 
 -- Returns: tagString (or nil), source, sig, category, detailTextOpt
-function SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
+function SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot, gbankTab, gbankSlot)
     local db = EnsureSpecialtyDB()
+    if (not itemLink or itemLink == "") and gbankTab ~= nil and gbankSlot ~= nil and type(GetGuildBankItemLink) == "function" then
+        local okG, gLink = pcall(GetGuildBankItemLink, gbankTab, gbankSlot)
+        if okG and type(gLink) == "string" and gLink ~= "" then itemLink = gLink end
+    end
     if (not itemLink or itemLink == "") and bag ~= nil and slot ~= nil and C and C.GetContainerItemLink then
         itemLink = C.GetContainerItemLink(bag, slot)
     end
@@ -1342,22 +1880,31 @@ function SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
     local meta = GetNormalizedItemMetadata(itemLink, numID)
     local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
     if meta.classID == weaponClassID and (meta.subClassID == 20 or string.lower(tostring(meta.itemSubType or "")) == "fishing poles") then
-        local lines = ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
+        local lines = ReadItemTooltipTextLines(bag, slot, invSlot, itemLink, gbankTab, gbankSlot)
         local tipTag = ExtractProfessionBonusFromTooltipLines(lines)
         return tipTag or "Fish", "auto", sig, "prof", "Auto Fishing Pole"
     end
 
     -- 3C. Darkmoon Faire & Darkmoon Rep Turn-Ins (O(1) ID lookup + dynamic Forever card/deck/fortune fallback)
     if SGG:IsDarkmoonEnabled() then
-        local dmfTag, dmfInfo = ResolveDarkmoonSpecialty(bag, slot, invSlot, itemLink, numID, meta, nil)
+        local dmfTag, dmfInfo = ResolveDarkmoonSpecialty(bag, slot, invSlot, itemLink, numID, meta, nil, gbankTab, gbankSlot)
         if dmfTag then
             return dmfTag, "auto_dmf", sig, "darkmoon", BuildDarkmoonTooltipDetail(dmfInfo)
         end
     end
 
-    -- 3D. Unified Bind-on-Pickup Recipes (bag, bank, or hyperlink)
+    -- 3C2. Classic + WoW: Forever 1.60.1 Reputation Turn-In Items (O(1) ID & exact/prefix name lookup)
+    local repEnabled = SGG:IsRepTurnInsEnabled()
+    if repEnabled then
+        local repTag, repDetail = ResolveRepTurnInByIDOrName(itemLink, numID, meta)
+        if repTag then
+            return repTag, "auto_rep", sig, "rep_turnin", repDetail
+        end
+    end
+
+    -- 3D. Unified Bind-on-Pickup Recipes (bag, personal bank, guild bank, or hyperlink)
     if SGG:IsBoPRecipesEnabled() then
-        local bopTag, bopInfo = ResolveBoPRecipeSpecialty(bag, slot, invSlot, itemLink, numID, meta, nil)
+        local bopTag, bopInfo = ResolveBoPRecipeSpecialty(bag, slot, invSlot, itemLink, numID, meta, nil, gbankTab, gbankSlot)
         if bopTag then
             return bopTag, "auto_bop", sig, "bop_recipe", BuildBoPRecipeTooltipStatus(bopInfo)
         end
@@ -1383,36 +1930,64 @@ function SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
         return KNOWN_SPECIAL_USE_BY_ID[numID], "auto_use", sig, "use", "Auto Special-Use Utility"
     end
 
-    -- 3F. Cached Tooltip Line Scan for Wearable Gear & Reusable Non-Consumable Utility Items
+    -- 3F. Cached Tooltip Line Scan for Wearable Gear, Reusable Gadgets & Custom Forever Quest/Misc Rep Tokens
     local lines = nil
+    local questClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
+    local miscClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Miscellaneous) or 15
     if not meta.isEquipGear then
-        -- Check eligibility before reading tooltip for obvious consumables/trade goods
         local consumableClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Consumable) or 0
         local tradeGoodsClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7
         if meta.classID == consumableClassID or meta.itemType == "Consumable"
-            or meta.classID == tradeGoodsClassID or meta.itemType == "Trade Goods"
-            or (meta.maxStack and meta.maxStack > 1) then
+            or meta.classID == tradeGoodsClassID or meta.itemType == "Trade Goods" then
             return nil, nil, sig, nil, nil
         end
-        lines = ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
-        -- Also check dynamic Darkmoon card/deck tooltip lines on custom Forever items whose name didn't contain "Darkmoon"
-        if SGG:IsDarkmoonEnabled() and #lines > 0 then
-            local dmfTag, dmfInfo = ResolveDarkmoonSpecialty(bag, slot, invSlot, itemLink, numID, meta, lines)
-            if dmfTag then
-                return dmfTag, "auto_dmf", sig, "darkmoon", BuildDarkmoonTooltipDetail(dmfInfo)
+        local canScanRepToken = repEnabled and (meta.classID == questClassID or meta.classID == miscClassID or meta.classID == nil)
+        if (meta.maxStack and meta.maxStack > 1) and (not canScanRepToken) then
+            return nil, nil, sig, nil, nil
+        end
+        local cachedNonEquip = SGG.autoTagCache[sig]
+        if cachedNonEquip == nil then
+            lines = ReadItemTooltipTextLines(bag, slot, invSlot, itemLink, gbankTab, gbankSlot)
+            if #lines > 0 then
+                local dmfTipTag, dmfTipInfo = ResolveDarkmoonSpecialty(bag, slot, invSlot, itemLink, numID, meta, lines, gbankTab, gbankSlot)
+                local repTipTag, repTipDetail = ExtractRepTurnInFromTooltipLines(numID, meta, lines)
+                local utilOk = IsEligibleForUtilityScan(meta, lines)
+                cachedNonEquip = {
+                    profTag    = false,
+                    aquaticTag = (utilOk and ExtractAquaticFromTooltipLines(lines)) or false,
+                    speedTag   = false,
+                    useTag     = (utilOk and ExtractSpecialUseFromTooltipLines(lines)) or false,
+                    dmfTag     = dmfTipTag or false,
+                    dmfDetail  = (dmfTipTag and BuildDarkmoonTooltipDetail(dmfTipInfo)) or nil,
+                    repTag     = repTipTag or false,
+                    repDetail  = repTipDetail or nil,
+                }
+                SGG.autoTagCache[sig] = cachedNonEquip
             end
         end
-        if not IsEligibleForUtilityScan(meta, lines) then
-            return nil, nil, sig, nil, nil
+        if type(cachedNonEquip) == "table" then
+            if SGG:IsDarkmoonEnabled() and cachedNonEquip.dmfTag then
+                return cachedNonEquip.dmfTag, "auto_dmf", sig, "darkmoon", cachedNonEquip.dmfDetail
+            end
+            if repEnabled and cachedNonEquip.repTag then
+                return cachedNonEquip.repTag, "auto_rep", sig, "rep_turnin", cachedNonEquip.repDetail
+            end
+            if aquaticEnabled and cachedNonEquip.aquaticTag then
+                return cachedNonEquip.aquaticTag, "auto_aquatic", sig, "aquatic", "Auto Water / Swim Utility"
+            end
+            if useEnabled and cachedNonEquip.useTag then
+                return cachedNonEquip.useTag, "auto_use", sig, "use", "Auto Special-Use Utility"
+            end
         end
+        return nil, nil, sig, nil, nil
     end
 
     local cached = SGG.autoTagCache[sig]
     if cached == nil then
-        lines = lines or ReadItemTooltipTextLines(bag, slot, invSlot, itemLink)
+        lines = lines or ReadItemTooltipTextLines(bag, slot, invSlot, itemLink, gbankTab, gbankSlot)
         if #lines > 0 then
             -- Custom Forever Darkmoon card/deck tooltip check on equippable/misc items too
-            local dmfTipTag, dmfTipInfo = ResolveDarkmoonSpecialty(bag, slot, invSlot, itemLink, numID, meta, lines)
+            local dmfTipTag, dmfTipInfo = ResolveDarkmoonSpecialty(bag, slot, invSlot, itemLink, numID, meta, lines, gbankTab, gbankSlot)
             cached = {
                 profTag    = (meta.isEquipGear and ExtractProfessionBonusFromTooltipLines(lines)) or false,
                 aquaticTag = ExtractAquaticFromTooltipLines(lines) or false,
@@ -1447,9 +2022,9 @@ function SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
 end
 
 -- Helper queried by MailRouter.lua, GuildBankSorter.lua, BagRouter.lua & bag/merchant/disenchant/delete guards
-function SGG:IsItemProtected(bag, slot, itemLink, itemID, invSlot)
+function SGG:IsItemProtected(bag, slot, itemLink, itemID, invSlot, gbankTab, gbankSlot)
     if not SGG:IsEnabled() then return false, nil, nil, nil, nil end
-    local tag, src, sig, cat, detail = SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
+    local tag, src, sig, cat, detail = SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot, gbankTab, gbankSlot)
     if tag and tag ~= "" then
         return true, tag, src, sig, cat, detail
     end
@@ -1463,8 +2038,19 @@ function SGG:IsDarkmoonProtectedItem(itemLink, itemID)
     if numID and (DARKMOON_REP_TURNINS_BY_ID[numID] or DARKMOON_CARDS_BY_ID[numID] or DARKMOON_DECKS_BY_ID[numID] or DARKMOON_OTHER_BY_ID[numID]) then
         return true
     end
-    local dmfTag = ResolveDarkmoonSpecialty(nil, nil, nil, itemLink, numID, nil, nil)
+    local dmfTag = ResolveDarkmoonSpecialty(nil, nil, nil, itemLink, numID, nil, nil, nil, nil)
     return dmfTag ~= nil
+end
+
+-- FU-130: O(1) fast-path helper for Reputation Turn-In classification & Grey/Guild Bank Trash immunity
+function SGG:IsRepTurnInProtectedItem(itemLink, itemID)
+    if not SGG:IsEnabled() or not SGG:IsRepTurnInsEnabled() then return false end
+    local numID = tonumber(itemID) or (itemLink and C and C.ExtractItemID and C.ExtractItemID(itemLink)) or nil
+    if numID and REP_TURNINS_BY_ID[numID] then
+        return true
+    end
+    local repTag = ResolveRepTurnInByIDOrName(itemLink, numID, nil)
+    return repTag ~= nil
 end
 
 -- ============================================================
@@ -1590,6 +2176,9 @@ local function FormatTagColorHex(tag, src, cat)
     if src == "custom" or cat == "custom" then return "|cff34d399", 0.20, 0.83, 0.60 end
     if cat == "bop_recipe" or string.sub(low, 1, 3) == "bop" then return "|cffff6b6b", 1.00, 0.42, 0.42 end
     if cat == "darkmoon" or string.sub(low, 1, 3) == "dmf" then return "|cffe879f9", 0.91, 0.47, 0.98 end
+    if cat == "rep_turnin" or low == "rep" or low == "aca/dsl" or string.sub(low, -4) == " rep" then
+        return "|cfffbbf24", 0.98, 0.75, 0.14
+    end
     if cat == "aquatic" or low == "wwalk" or low == "breath" or string.sub(low, 1, 4) == "swim" then
         return "|cff38bdf8", 0.22, 0.74, 0.97
     end
@@ -1617,6 +2206,24 @@ local function GetOrCreatePassiveSpecialtyBadge(itemBtn)
     if badge.SetFrameLevel and itemBtn.GetFrameLevel then
         pcall(badge.SetFrameLevel, badge, (itemBtn:GetFrameLevel() or 10) + 9)
     end
+    -- 1px color-matched slot perimeter accent border around the 37x37 slot button (auto-shows/hides with badge!)
+    local slotTop = badge:CreateTexture(nil, "OVERLAY")
+    slotTop:SetPoint("TOPLEFT", itemBtn, "TOPLEFT", 0, 0)
+    slotTop:SetPoint("TOPRIGHT", itemBtn, "TOPRIGHT", 0, 0)
+    slotTop:SetHeight(1)
+    local slotBottom = badge:CreateTexture(nil, "OVERLAY")
+    slotBottom:SetPoint("BOTTOMLEFT", itemBtn, "BOTTOMLEFT", 0, 0)
+    slotBottom:SetPoint("BOTTOMRIGHT", itemBtn, "BOTTOMRIGHT", 0, 0)
+    slotBottom:SetHeight(1)
+    local slotLeft = badge:CreateTexture(nil, "OVERLAY")
+    slotLeft:SetPoint("TOPLEFT", itemBtn, "TOPLEFT", 0, -1)
+    slotLeft:SetPoint("BOTTOMLEFT", itemBtn, "BOTTOMLEFT", 0, 1)
+    slotLeft:SetWidth(1)
+    local slotRight = badge:CreateTexture(nil, "OVERLAY")
+    slotRight:SetPoint("TOPRIGHT", itemBtn, "TOPRIGHT", 0, -1)
+    slotRight:SetPoint("BOTTOMRIGHT", itemBtn, "BOTTOMRIGHT", 0, 1)
+    slotRight:SetWidth(1)
+
     local border = badge:CreateTexture(nil, "BACKGROUND")
     border:SetPoint("TOPLEFT", badge, "TOPLEFT", -1, 1)
     border:SetPoint("BOTTOMRIGHT", badge, "BOTTOMRIGHT", 1, -1)
@@ -1637,6 +2244,7 @@ local function GetOrCreatePassiveSpecialtyBadge(itemBtn)
         local fp = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
         pcall(txt.SetFont, txt, fp, 8, "OUTLINE")
     end
+    badge.slotEdges = { slotTop, slotBottom, slotLeft, slotRight }
     badge.border = border
     badge.bg = bg
     badge.txt = txt
@@ -1752,21 +2360,70 @@ local function ReleaseGuardForBtn(itemBtn)
     end
 end
 
-local function ResolveBagAndSlotFromButton(btn, fallbackBagID)
-    if type(btn) ~= "table" then return nil, nil end
-    if type(btn.GetBagID) == "function" and type(btn.GetID) == "function" then
-        local okB, b = pcall(btn.GetBagID, btn)
-        local okS, s = pcall(btn.GetID, btn)
-        if okB and okS and type(b) == "number" and type(s) == "number" and s > 0 then
-            return b, s
+local function RenderPassiveSpecialtyBadge(itemBtn, tag, src, cat)
+    local badge = GetOrCreatePassiveSpecialtyBadge(itemBtn)
+    local shortDisp = string.sub(tag, 1, 8)
+    local w = math.max(24, math.min(35, math.floor(#shortDisp * 4.1 + 4)))
+    badge:SetWidth(w)
+    local hex, br, bgc, bb = FormatTagColorHex(tag, src, cat)
+    if badge.border and badge.border.SetColorTexture then
+        badge.border:SetColorTexture(br, bgc, bb, 0.78)
+    end
+    if type(badge.slotEdges) == "table" then
+        for _, edgeTex in ipairs(badge.slotEdges) do
+            if edgeTex and edgeTex.SetColorTexture then
+                edgeTex:SetColorTexture(br, bgc, bb, 0.72)
+            end
         end
     end
-    local slotID = (type(btn.GetID) == "function") and select(2, pcall(btn.GetID, btn)) or nil
-    if type(slotID) ~= "number" or slotID <= 0 then
+    local isWoWTheme = (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode() == "wow")
+    if badge.bg and badge.bg.SetColorTexture then
+        if isWoWTheme then
+            badge.bg:SetColorTexture(0.086, 0.071, 0.055, 0.94)
+        else
+            badge.bg:SetColorTexture(0.03, 0.08, 0.14, 0.92)
+        end
+    end
+    badge.txt:SetText(hex .. shortDisp .. "|r")
+    badge:SetAlpha(SGG:IsEnabled() and 1.0 or 0.55)
+    badge:Show()
+    return badge
+end
+
+local function ResolveBagAndSlotFromButton(btn, fallbackBagID)
+    if type(btn) ~= "table" then return nil, nil end
+    local bagID = (type(fallbackBagID) == "number") and fallbackBagID or nil
+    local slotID = nil
+    if type(btn.GetSlotAndBagID) == "function" then
+        local okSB, s, b = pcall(btn.GetSlotAndBagID, btn)
+        if okSB then
+            if type(s) == "number" and s > 0 then slotID = s end
+            if bagID == nil and type(b) == "number" then bagID = b end
+        end
+    end
+    if bagID == nil and type(btn.GetBankTabID) == "function" and type(btn.GetContainerSlotID) == "function" then
+        local okT, bt = pcall(btn.GetBankTabID, btn)
+        local okCS, cs = pcall(btn.GetContainerSlotID, btn)
+        if okT and okCS and type(bt) == "number" and type(cs) == "number" and cs > 0 then
+            return bt, cs
+        end
+    end
+    if bagID == nil and type(btn.GetBagID) == "function" then
+        local okB, b = pcall(btn.GetBagID, btn)
+        if okB and type(b) == "number" then bagID = b end
+    end
+    if bagID == nil and type(btn.bagID) == "number" then
+        bagID = btn.bagID
+    end
+    if slotID == nil and type(btn.GetID) == "function" then
+        local okS, s = pcall(btn.GetID, btn)
+        if okS and type(s) == "number" and s > 0 then slotID = s end
+    end
+    if not slotID or slotID <= 0 then
         return nil, nil
     end
-    if type(fallbackBagID) == "number" then
-        return fallbackBagID, slotID
+    if bagID ~= nil then
+        return bagID, slotID
     end
     local parent = (type(btn.GetParent) == "function") and select(2, pcall(btn.GetParent, btn)) or nil
     if type(parent) == "table" and type(parent.GetID) == "function" then
@@ -1804,7 +2461,7 @@ function SGG:UpdateBagButtonSpecialty(itemBtn, fallbackBagID)
     local itemID = (C and C.GetContainerItemID and C.GetContainerItemID(bagID, slotID))
         or (C and C.ExtractItemID and C.ExtractItemID(link))
         or nil
-    local tag, src, sig, cat = SGG:ResolveItemSpecialty(bagID, slotID, link, itemID, nil)
+    local tag, src, sig, cat = SGG:ResolveItemSpecialty(bagID, slotID, link, itemID, nil, nil, nil)
 
     if not tag or tag == "" then
         if itemBtn._wowEngineSpecialtyBadge then itemBtn._wowEngineSpecialtyBadge:Hide() end
@@ -1813,25 +2470,7 @@ function SGG:UpdateBagButtonSpecialty(itemBtn, fallbackBagID)
     end
 
     -- 1. Render passive corner tag pill + color-matched 1px accent border (fits 37x37 bag/bank slot cleanly!)
-    local badge = GetOrCreatePassiveSpecialtyBadge(itemBtn)
-    local shortDisp = string.sub(tag, 1, 8)
-    local w = math.max(24, math.min(35, math.floor(#shortDisp * 4.1 + 4)))
-    badge:SetWidth(w)
-    local hex, br, bgc, bb = FormatTagColorHex(tag, src, cat)
-    if badge.border and badge.border.SetColorTexture then
-        badge.border:SetColorTexture(br, bgc, bb, 0.78)
-    end
-    local isWoWTheme = (NS and NS.Theme and type(NS.Theme.GetMode) == "function" and NS.Theme:GetMode() == "wow")
-    if badge.bg and badge.bg.SetColorTexture then
-        if isWoWTheme then
-            badge.bg:SetColorTexture(0.086, 0.071, 0.055, 0.94)
-        else
-            badge.bg:SetColorTexture(0.03, 0.08, 0.14, 0.92)
-        end
-    end
-    badge.txt:SetText(hex .. shortDisp .. "|r")
-    badge:SetAlpha(SGG:IsEnabled() and 1.0 or 0.55)
-    badge:Show()
+    RenderPassiveSpecialtyBadge(itemBtn, tag, src, cat)
 
     -- 2. Click-intercept confirmation guard ONLY out of combat while Vendor OR Disenchant targeting is active!
     local deActive = SGG:IsDisenchantGuardActive()
@@ -1863,10 +2502,99 @@ function SGG:UpdateBagButtonSpecialty(itemBtn, fallbackBagID)
     end
 end
 
+-- FU-130: Full Visual Pill Badge & 1px Accent Border Rendering on Guild Bank Slots (7 columns x 14 buttons = 98 slots)
+function SGG:UpdateGuildBankButtonSpecialty(itemBtn, tab, slot)
+    if type(itemBtn) ~= "table" or SafeIsForbiddenFrame(itemBtn) or not SafeIsShown(itemBtn) then
+        if type(itemBtn) == "table" and itemBtn._wowEngineSpecialtyBadge then
+            itemBtn._wowEngineSpecialtyBadge:Hide()
+        end
+        return
+    end
+    local tabNum = tonumber(tab) or 1
+    local slotNum = tonumber(slot)
+    if not slotNum or slotNum <= 0 then
+        if itemBtn._wowEngineSpecialtyBadge then itemBtn._wowEngineSpecialtyBadge:Hide() end
+        return
+    end
+
+    -- Post-hook OnClick once per Guild Bank slot button for zero-taint Ctrl+Alt+Click custom tag editor support
+    if not itemBtn._wowEngineSGGClickHooked and type(itemBtn.HookScript) == "function" then
+        itemBtn._wowEngineSGGClickHooked = true
+        pcall(itemBtn.HookScript, itemBtn, "OnClick", function(self)
+            if InCombatLockdown and InCombatLockdown() then return end
+            if IsControlKeyDown and IsControlKeyDown() and IsAltKeyDown and IsAltKeyDown() then
+                local cTab = self._wowEngineGBankTab or ((type(GetCurrentGuildBankTab) == "function" and tonumber(GetCurrentGuildBankTab())) or 1)
+                local cSlot = self._wowEngineGBankSlot
+                if cSlot and type(GetGuildBankItemLink) == "function" then
+                    local okL, gLink = pcall(GetGuildBankItemLink, cTab, cSlot)
+                    if okL and type(gLink) == "string" and gLink ~= "" then
+                        SGG:OpenTagDialog(gLink, nil, nil)
+                    end
+                end
+            end
+        end)
+    end
+    itemBtn._wowEngineGBankTab = tabNum
+    itemBtn._wowEngineGBankSlot = slotNum
+
+    local link = nil
+    if type(GetGuildBankItemLink) == "function" then
+        local okL, gLink = pcall(GetGuildBankItemLink, tabNum, slotNum)
+        if okL and type(gLink) == "string" and gLink ~= "" and not (C and C.IsSecret and C.IsSecret(gLink)) then
+            link = gLink
+        end
+    end
+    if not link then
+        if itemBtn._wowEngineSpecialtyBadge then itemBtn._wowEngineSpecialtyBadge:Hide() end
+        return
+    end
+
+    local itemID = (C and C.ExtractItemID and C.ExtractItemID(link)) or nil
+    local tag, src, _, cat = SGG:ResolveItemSpecialty(nil, nil, link, itemID, nil, tabNum, slotNum)
+    if not tag or tag == "" then
+        if itemBtn._wowEngineSpecialtyBadge then itemBtn._wowEngineSpecialtyBadge:Hide() end
+        return
+    end
+
+    RenderPassiveSpecialtyBadge(itemBtn, tag, src, cat)
+end
+
+function SGG:RefreshGuildBank()
+    local gb = _G.GuildBankFrame
+    if type(gb) ~= "table" or SafeIsForbiddenFrame(gb) or not SafeIsShown(gb) then return end
+    local curTab = 1
+    if type(GetCurrentGuildBankTab) == "function" then
+        local okT, t = pcall(GetCurrentGuildBankTab)
+        if okT and tonumber(t) and tonumber(t) >= 1 then
+            curTab = tonumber(t)
+        end
+    end
+
+    local seenBtn = {}
+    local cols = (type(gb.Columns) == "table") and gb.Columns or nil
+    for col = 1, 7 do
+        local colFrame = (cols and type(cols[col]) == "table" and cols[col]) or _G["GuildBankColumn" .. col]
+        local colBtns = (type(colFrame) == "table" and type(colFrame.Buttons) == "table") and colFrame.Buttons or nil
+        for btnIdx = 1, 14 do
+            local slot = (col - 1) * 14 + btnIdx
+            local b1 = colBtns and colBtns[btnIdx] or nil
+            local b2 = _G["GuildBankColumn" .. col .. "Button" .. btnIdx]
+            if type(b1) == "table" and not seenBtn[b1] then
+                seenBtn[b1] = true
+                pcall(SGG.UpdateGuildBankButtonSpecialty, SGG, b1, curTab, slot)
+            end
+            if type(b2) == "table" and not seenBtn[b2] then
+                seenBtn[b2] = true
+                pcall(SGG.UpdateGuildBankButtonSpecialty, SGG, b2, curTab, slot)
+            end
+        end
+    end
+end
+
 local function RefreshContainerFrameSpecialty(cf, forcedBagID)
     if type(cf) ~= "table" or SafeIsForbiddenFrame(cf) or not SafeIsShown(cf) then return end
     local cfBagID = forcedBagID
-    if cfBagID == nil and type(cf.GetID) == "function" and cf ~= _G.ContainerFrameCombinedBags then
+    if cfBagID == nil and type(cf.GetID) == "function" and cf ~= _G.ContainerFrameCombinedBags and cf ~= _G.BankPanel then
         local ok, id = pcall(cf.GetID, cf)
         if ok and type(id) == "number" then cfBagID = id end
     end
@@ -1876,6 +2604,20 @@ local function RefreshContainerFrameSpecialty(cf, forcedBagID)
         if ok and type(iter) == "function" then
             local any = false
             for _, btn in iter, state, init do
+                if btn then
+                    any = true
+                    SGG:UpdateBagButtonSpecialty(btn, cfBagID)
+                end
+            end
+            if any then return end
+        end
+    end
+
+    if type(cf.itemButtonPool) == "table" and type(cf.itemButtonPool.EnumerateActive) == "function" then
+        local ok, iter, state, init = pcall(cf.itemButtonPool.EnumerateActive, cf.itemButtonPool)
+        if ok and type(iter) == "function" then
+            local any = false
+            for btn in iter, state, init do
                 if btn then
                     any = true
                     SGG:UpdateBagButtonSpecialty(btn, cfBagID)
@@ -1915,26 +2657,81 @@ function SGG:RefreshAllVisibleBags()
         end
     end
 
-    for i = 1, 13 do
+    local seenCF = {}
+    local maxCF = math.max(16, tonumber(_G.NUM_CONTAINER_FRAMES) or 16)
+    for i = 1, maxCF do
         local cf = _G["ContainerFrame" .. i]
-        if cf and SafeIsShown(cf) then
+        if cf and not seenCF[cf] and SafeIsShown(cf) then
+            seenCF[cf] = true
             pcall(RefreshContainerFrameSpecialty, cf, nil)
+        end
+    end
+    if type(_G.ContainerFrameContainer) == "table" and type(_G.ContainerFrameContainer.ContainerFrames) == "table" then
+        for _, cf in ipairs(_G.ContainerFrameContainer.ContainerFrames) do
+            if cf and not seenCF[cf] and SafeIsShown(cf) then
+                seenCF[cf] = true
+                pcall(RefreshContainerFrameSpecialty, cf, nil)
+            end
         end
     end
     if _G.ContainerFrameCombinedBags and SafeIsShown(_G.ContainerFrameCombinedBags) then
         pcall(RefreshContainerFrameSpecialty, _G.ContainerFrameCombinedBags, nil)
     end
+    -- Personal Bank 48-Slot Vault (BankFrame / BankSlotsFrame / BankFrameItem1..48, bagID = -1)
     if _G.BankFrame and SafeIsShown(_G.BankFrame) then
-        local baseBankID = (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or -1
+        local baseBankID = (Enum and Enum.BagIndex and tonumber(Enum.BagIndex.Bank)) or tonumber(_G.BANK_CONTAINER) or -1
         for slot = 1, 48 do
-            local bBtn = _G["BankFrameItem" .. slot]
+            local bBtn = _G["BankFrameItem" .. slot] or (_G.BankSlotsFrame and _G.BankSlotsFrame["Item" .. slot])
             if bBtn and SafeIsShown(bBtn) then
                 pcall(SGG.UpdateBagButtonSpecialty, SGG, bBtn, baseBankID)
             end
         end
     end
-    if _G.BankPanel and SafeIsShown(_G.BankPanel) and type(_G.BankPanel.EnumerateValidItems) == "function" then
+    -- Modern Personal BankPanel (if present on Interface 16001)
+    if _G.BankPanel and SafeIsShown(_G.BankPanel) then
         pcall(RefreshContainerFrameSpecialty, _G.BankPanel, nil)
+    end
+    -- Guild Bank (Blizzard_GuildBankUI / GuildBankFrame — all 98 slots across 7 columns x 14 buttons)
+    if _G.GuildBankFrame and SafeIsShown(_G.GuildBankFrame) then
+        pcall(SGG.RefreshGuildBank, SGG)
+    end
+    -- Open Merchant Slots (non-BoP-recipe Specialty items on MerchantItem1..12ItemButton)
+    if _G.MerchantFrame and SafeIsShown(_G.MerchantFrame) then
+        pcall(SGG.RefreshMerchantSlots, SGG)
+    end
+end
+
+function SGG:RefreshMerchantSlots()
+    local mf = _G.MerchantFrame
+    if type(mf) ~= "table" or SafeIsForbiddenFrame(mf) or not SafeIsShown(mf) then return end
+    if type(GetMerchantItemLink) ~= "function" then return end
+    local perPage = tonumber(_G.MERCHANT_ITEMS_PER_PAGE) or 10
+    local page = (tonumber(mf.page) and tonumber(mf.page) >= 1) and tonumber(mf.page) or 1
+    local selectedTab = tonumber(mf.selectedTab) or 1
+    local VRA = NS and NS.VendorRecipeAlert
+    for btnIdx = 1, math.max(12, perPage) do
+        local mBtn = _G["MerchantItem" .. btnIdx .. "ItemButton"]
+        if type(mBtn) == "table" then
+            local vraOv = (type(VRA) == "table" and type(VRA.merchantBoPOverlays) == "table") and VRA.merchantBoPOverlays[btnIdx] or nil
+            local vraBadgeShown = (type(vraOv) == "table" and vraOv.badge and SafeIsShown(vraOv.badge))
+            if selectedTab ~= 1 or btnIdx > perPage or vraBadgeShown or not SafeIsShown(mBtn) then
+                if mBtn._wowEngineSpecialtyBadge then mBtn._wowEngineSpecialtyBadge:Hide() end
+            else
+                local mSlot = (page - 1) * perPage + btnIdx
+                local okL, mLink = pcall(GetMerchantItemLink, mSlot)
+                if okL and type(mLink) == "string" and mLink ~= "" then
+                    local itemID = (C and C.ExtractItemID and C.ExtractItemID(mLink)) or nil
+                    local tag, src, _, cat = SGG:ResolveItemSpecialty(nil, nil, mLink, itemID, nil, nil, nil)
+                    if tag and tag ~= "" and cat ~= "bop_recipe" then
+                        RenderPassiveSpecialtyBadge(mBtn, tag, src, cat)
+                    elseif mBtn._wowEngineSpecialtyBadge then
+                        mBtn._wowEngineSpecialtyBadge:Hide()
+                    end
+                elseif mBtn._wowEngineSpecialtyBadge then
+                    mBtn._wowEngineSpecialtyBadge:Hide()
+                end
+            end
+        end
     end
 end
 
@@ -2096,10 +2893,37 @@ local function TooltipHasNeedle(tooltip, needle)
     return false
 end
 
-function SGG:AppendSpecialtyTooltipLine(tooltip, bag, slot, invSlot, itemLink, itemID)
+function SGG:AppendSpecialtyTooltipLine(tooltip, bag, slot, invSlot, itemLink, itemID, gbankTab, gbankSlot)
     if type(tooltip) ~= "table" or type(tooltip.AddLine) ~= "function" then return end
     if TooltipHasNeedle(tooltip, "WOWEngine Specialty") then return end
 
+    -- Map BankFrameItem1..48 tooltip owners (which fire SetInventoryItem("player", invSlot)) back to (-1, slot) if needed!
+    if bag == nil and slot == nil and gbankTab == nil and type(tooltip.GetOwner) == "function" then
+        local okO, owner = pcall(tooltip.GetOwner, tooltip)
+        if okO and type(owner) == "table" then
+            if owner._wowEngineGBankSlot and owner._wowEngineGBankTab then
+                gbankTab = tonumber(owner._wowEngineGBankTab)
+                gbankSlot = tonumber(owner._wowEngineGBankSlot)
+            else
+                local oName = (type(owner.GetName) == "function") and select(2, pcall(owner.GetName, owner)) or nil
+                local bankVaultSlot = type(oName) == "string" and tonumber(string.match(oName, "^BankFrameItem(%d+)$")) or nil
+                if bankVaultSlot and bankVaultSlot >= 1 and bankVaultSlot <= 48 then
+                    bag = (Enum and Enum.BagIndex and tonumber(Enum.BagIndex.Bank)) or tonumber(_G.BANK_CONTAINER) or -1
+                    slot = bankVaultSlot
+                end
+            end
+        end
+    end
+
+    if not itemLink and gbankTab ~= nil and gbankSlot ~= nil and type(GetGuildBankItemLink) == "function" then
+        local okG, gLink = pcall(GetGuildBankItemLink, gbankTab, gbankSlot)
+        if okG and type(gLink) == "string" and gLink ~= "" then
+            itemLink = gLink
+        end
+    end
+    if not itemLink and bag ~= nil and slot ~= nil and C and C.GetContainerItemLink then
+        itemLink = C.GetContainerItemLink(bag, slot)
+    end
     if not itemLink and type(tooltip.GetItem) == "function" then
         local ok, _, link = pcall(tooltip.GetItem, tooltip)
         if ok and type(link) == "string" then
@@ -2107,7 +2931,7 @@ function SGG:AppendSpecialtyTooltipLine(tooltip, bag, slot, invSlot, itemLink, i
         end
     end
 
-    local tag, src, _, cat, detail = SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot)
+    local tag, src, _, cat, detail = SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot, gbankTab, gbankSlot)
     if not tag or tag == "" then return end
 
     local hex = FormatTagColorHex(tag, src, cat)
@@ -2292,11 +3116,11 @@ function SGG:CollectGearRosterForManager()
     local rows = {}
     local seenSig = {}
 
-    local function consider(link, itemID, locLabel, bag, slot, invSlot)
+    local function consider(link, itemID, locLabel, bag, slot, invSlot, gbankTab, gbankSlot)
         if not link and not itemID then return end
         local numID, _, _, sig = SGG:ParseLinkParts(link, itemID)
         if not sig or seenSig[sig] then return end
-        local tag, src, _, cat = SGG:ResolveItemSpecialty(bag, slot, link, numID, invSlot)
+        local tag, src, _, cat = SGG:ResolveItemSpecialty(bag, slot, link, numID, invSlot, gbankTab, gbankSlot)
         local meta = GetNormalizedItemMetadata(link, numID)
         if not tag and not meta.isEquipGear then return end
         seenSig[sig] = true
@@ -2318,7 +3142,7 @@ function SGG:CollectGearRosterForManager()
         for inv = 1, 18 do
             local okL, eqLink = pcall(GetInventoryItemLink, "player", inv)
             if okL and type(eqLink) == "string" and eqLink ~= "" then
-                consider(eqLink, nil, "Equipped", nil, nil, inv)
+                consider(eqLink, nil, "Equipped", nil, nil, inv, nil, nil)
             end
         end
     end
@@ -2330,27 +3154,53 @@ function SGG:CollectGearRosterForManager()
             for slot = 1, nSlots do
                 local link = C.GetContainerItemLink(bag, slot)
                 if link then
-                    consider(link, nil, string.format("Bag %d:%d", bag, slot), bag, slot, nil)
+                    consider(link, nil, string.format("Bag %d:%d", bag, slot), bag, slot, nil, nil, nil)
                 end
             end
         end
-        -- 2B. Open Bank Vault (-1) & Bank Bags (6..13) when Bank is open
-        if _G.BankFrame and SafeIsShown(_G.BankFrame) then
-            local baseBankID = (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or -1
-            local bSlots = C.GetContainerNumSlots(baseBankID) or 0
+        -- 2B. Open Personal Bank Vault (-1) & Personal Bank Bags when Bank is open
+        if (_G.BankFrame and SafeIsShown(_G.BankFrame)) or (_G.BankPanel and SafeIsShown(_G.BankPanel)) then
+            local baseBankID = (Enum and Enum.BagIndex and tonumber(Enum.BagIndex.Bank)) or tonumber(_G.BANK_CONTAINER) or -1
+            local firstBankBag, maxBank = 6, 8
+            if C and type(C.GetBankBagIDRange) == "function" then
+                local bBase, bFirst, bMax = C.GetBankBagIDRange()
+                if tonumber(bBase) then baseBankID = tonumber(bBase) end
+                if tonumber(bFirst) and tonumber(bFirst) > 5 then firstBankBag = tonumber(bFirst) end
+                if tonumber(bMax) and tonumber(bMax) >= 1 then maxBank = tonumber(bMax) end
+            end
+            local bSlots = math.max(C.GetContainerNumSlots(baseBankID) or 0, 48)
             for slot = 1, bSlots do
                 local link = C.GetContainerItemLink(baseBankID, slot)
                 if link then
-                    consider(link, nil, string.format("Bank:%d", slot), baseBankID, slot, nil)
+                    consider(link, nil, string.format("Bank:%d", slot), baseBankID, slot, nil, nil, nil)
                 end
             end
-            for bag = 6, 13 do
+            for bag = firstBankBag, (firstBankBag + maxBank - 1) do
                 local nSlots = C.GetContainerNumSlots(bag) or 0
                 for slot = 1, nSlots do
                     local link = C.GetContainerItemLink(bag, slot)
                     if link then
-                        consider(link, nil, string.format("BankBag %d:%d", bag - 5, slot), bag, slot, nil)
+                        consider(link, nil, string.format("BankBag %d:%d", bag - firstBankBag + 1, slot), bag, slot, nil, nil, nil)
                     end
+                end
+            end
+        end
+    end
+
+    -- 2C. Open Guild Bank Tabs (all 98 slots per tab) when GuildBankFrame is open
+    if _G.GuildBankFrame and SafeIsShown(_G.GuildBankFrame) and type(GetGuildBankItemLink) == "function" then
+        local nTabs = 1
+        if type(GetNumGuildBankTabs) == "function" then
+            local okN, nt = pcall(GetNumGuildBankTabs)
+            if okN and tonumber(nt) and tonumber(nt) >= 1 then
+                nTabs = math.min(8, tonumber(nt))
+            end
+        end
+        for tab = 1, nTabs do
+            for slot = 1, 98 do
+                local okG, gLink = pcall(GetGuildBankItemLink, tab, slot)
+                if okG and type(gLink) == "string" and gLink ~= "" then
+                    consider(gLink, nil, string.format("GBank T%d:%d", tab, slot), nil, nil, nil, tab, slot)
                 end
             end
         end
@@ -2387,14 +3237,15 @@ end
 local MANAGER_VISIBLE_ROWS = 9
 
 local MANAGER_FILTER_CATEGORIES = {
-    { key = "all",        label = "All",    btnName = "WOWEngineSpecialtyCatAllBtn",    width = 72 },
-    { key = "prof",       label = "Prof",   btnName = "WOWEngineSpecialtyCatProfBtn",   width = 72 },
-    { key = "speed",      label = "Speed",  btnName = "WOWEngineSpecialtyCatSpeedBtn",  width = 73 },
-    { key = "aquatic",    label = "Water",  btnName = "WOWEngineSpecialtyCatWaterBtn",  width = 73 },
-    { key = "use",        label = "Use",    btnName = "WOWEngineSpecialtyCatUseBtn",    width = 72 },
-    { key = "bop_recipe", label = "BoP",    btnName = "WOWEngineSpecialtyCatBoPBtn",    width = 72 },
-    { key = "darkmoon",   label = "DMF",    btnName = "WOWEngineSpecialtyCatDMFBtn",    width = 73 },
-    { key = "custom",     label = "Custom", btnName = "WOWEngineSpecialtyCatCustomBtn", width = 73 },
+    { key = "all",        label = "All",    btnName = "WOWEngineSpecialtyCatAllBtn",    width = 68 },
+    { key = "prof",       label = "Prof",   btnName = "WOWEngineSpecialtyCatProfBtn",   width = 69 },
+    { key = "speed",      label = "Speed",  btnName = "WOWEngineSpecialtyCatSpeedBtn",  width = 71 },
+    { key = "aquatic",    label = "Water",  btnName = "WOWEngineSpecialtyCatWaterBtn",  width = 71 },
+    { key = "use",        label = "Use",    btnName = "WOWEngineSpecialtyCatUseBtn",    width = 67 },
+    { key = "bop_recipe", label = "BoP",    btnName = "WOWEngineSpecialtyCatBoPBtn",    width = 67 },
+    { key = "darkmoon",   label = "DMF",    btnName = "WOWEngineSpecialtyCatDMFBtn",    width = 68 },
+    { key = "rep_turnin", label = "Rep",    btnName = "WOWEngineSpecialtyCatRepBtn",    width = 68 },
+    { key = "custom",     label = "Custom", btnName = "WOWEngineSpecialtyCatCustomBtn", width = 79 },
 }
 
 local VALID_MANAGER_CATS = {}
@@ -2407,7 +3258,7 @@ function SGG:GetManagerFilteredRows()
     local allRows = SGG:CollectGearRosterForManager()
     local counts = {
         all = 0, prof = 0, speed = 0, aquatic = 0, use = 0,
-        bop_recipe = 0, darkmoon = 0, custom = 0, untagged = 0,
+        bop_recipe = 0, darkmoon = 0, rep_turnin = 0, custom = 0, untagged = 0,
     }
     for _, r in ipairs(allRows) do
         if r.tag ~= nil and r.tag ~= "" then
@@ -2453,7 +3304,7 @@ local function CreateManagerFilterCheckbox(parent, cbName, x, y, labelText, tipT
     if builtInTxt and builtInTxt.SetText then builtInTxt:SetText("") end
     local lbl = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     lbl:SetPoint("LEFT", cb, "RIGHT", 3, 0)
-    lbl:SetWidth(94)
+    lbl:SetWidth(83)
     lbl:SetJustifyH("LEFT")
     LockSingleLineFS(lbl)
     lbl:SetText(labelText)
@@ -2480,7 +3331,7 @@ function SGG:CreateManagerWindow()
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     local f = CreateFrame("Frame", "WOWEngineSpecialtyManagerFrame", UIParent, template)
     _G.WOWEngineSpecialtyGuardFrame = f
-    f:SetSize(640, 512)
+    f:SetSize(692, 512)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -2507,7 +3358,7 @@ function SGG:CreateManagerWindow()
     titleFS:SetPoint("RIGHT", f, "TOPRIGHT", -44, -14)
     titleFS:SetJustifyH("LEFT")
     LockSingleLineFS(titleFS)
-    titleFS:SetText("|cff00aeffWOWEngine|r Specialty Item, BoP Recipe & Darkmoon Guard")
+    titleFS:SetText("|cff00aeffWOWEngine|r Specialty Item, BoP Recipe, Darkmoon & Rep Guard")
     f.titleFS = titleFS
 
     local closeBtn = CreateFrame("Button", "WOWEngineSpecialtyMgrCloseBtn", f, "UIPanelCloseButton")
@@ -2515,9 +3366,9 @@ function SGG:CreateManagerWindow()
     closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
     closeBtn:SetScript("OnClick", function() f:Hide() end)
 
-    -- Toolbar Row 1: Master Guard Toggle + Untagged Toggle + Re-Lock Session (y = -48, h = 24; x = 16..624)
+    -- Toolbar Row 1: Master Guard Toggle + Untagged Toggle + Re-Lock Session (y = -48, h = 24; x = 16..676)
     local toggleGuardBtn = CreateFrame("Button", "WOWEngineSpecialtyToggleBtn", f, "UIPanelButtonTemplate")
-    toggleGuardBtn:SetSize(196, 24)
+    toggleGuardBtn:SetSize(204, 24)
     toggleGuardBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -48)
     toggleGuardBtn:SetScript("OnClick", function()
         SGG:SetEnabled(not SGG:IsEnabled(), true)
@@ -2525,8 +3376,8 @@ function SGG:CreateManagerWindow()
     f.toggleGuardBtn = toggleGuardBtn
 
     local filterBtn = CreateFrame("Button", "WOWEngineSpecialtyFilterBtn", f, "UIPanelButtonTemplate")
-    filterBtn:SetSize(132, 24)
-    filterBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 352, -48)
+    filterBtn:SetSize(136, 24)
+    filterBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 396, -48)
     f.showUntagged = false
     filterBtn:SetScript("OnClick", function()
         f.showUntagged = not f.showUntagged
@@ -2539,8 +3390,8 @@ function SGG:CreateManagerWindow()
     f.filterBtn = filterBtn
 
     local resetUnlocksBtn = CreateFrame("Button", "WOWEngineSpecialtyRelockBtn", f, "UIPanelButtonTemplate")
-    resetUnlocksBtn:SetSize(132, 24)
-    resetUnlocksBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 492, -48)
+    resetUnlocksBtn:SetSize(136, 24)
+    resetUnlocksBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 540, -48)
     FitSingleLineBtn(resetUnlocksBtn, "Re-Lock Session")
     resetUnlocksBtn:SetScript("OnClick", function()
         SGG.unlockedSellKeys = {}
@@ -2550,7 +3401,7 @@ function SGG:CreateManagerWindow()
         if NS and NS.Print then NS:Print("|cff00ff88Re-locked all session-unlocked specialty items.|r") end
     end)
 
-    -- Toolbar Row 2: 5 Independent Auto-Protection Category Checkboxes (y = -77, h = 20; 0 overlaps!)
+    -- Toolbar Row 2: 6 Independent Auto-Protection Category Checkboxes across 660px (y = -77, h = 20; 110px stride, 0 overlaps!)
     f.speedBonusesCB = CreateManagerFilterCheckbox(
         f, "WOWEngineSpecialtySpeedCB", 16, -77, "Speed/Mount",
         "Movement & Mount Speed Gear",
@@ -2558,31 +3409,37 @@ function SGG:CreateManagerWindow()
         function(v) SGG:SetSpeedBonusesEnabled(v, true) end
     )
     f.aquaticCB = CreateManagerFilterCheckbox(
-        f, "WOWEngineSpecialtyAquaticCB", 138, -77, "Water/Swim",
+        f, "WOWEngineSpecialtyAquaticCB", 126, -77, "Water/Swim",
         "Water Walking, Underwater Breathing & Swim Speed",
         "Auto-tags On-Use & Equip Water-Walking gear (WWalk), Underwater Breathing gear (Breath: Hydrocane, Deepdive Helmet, Band of Icy Depths) & Swim Speed gear (Swim+: Azure Silk Belt).",
         function(v) SGG:SetAquaticEnabled(v, true) end
     )
     f.specialUseCB = CreateManagerFilterCheckbox(
-        f, "WOWEngineSpecialtyUseCB", 260, -77, "Special Use",
+        f, "WOWEngineSpecialtyUseCB", 236, -77, "Special Use",
         "Situational Use: / Equip: Utility Gear & Gadgets",
         "Auto-tags Teleport/Recall gear (Port), Parachute/Slow-Fall gear (Fall), Stealth/Detection gear (Stealth), and Jumper Cables, Reflectors, Mind Control Cap, Net-o-Matic, PvP Insignias & Disguises (Gadget).",
         function(v) SGG:SetSpecialUseEnabled(v, true) end
     )
     f.bopRecipesCB = CreateManagerFilterCheckbox(
-        f, "WOWEngineSpecialtyBoPCB", 382, -77, "BoP Recipes",
+        f, "WOWEngineSpecialtyBoPCB", 346, -77, "BoP Recipes",
         "Bind-on-Pickup Recipes & Blueprints",
         "Auto-tags Soulbound / Bind-on-Pickup recipes (BoP-Tail, BoP-Ench, BoP-BS, BoP-LW, BoP-Alch, BoP-Eng, BoP-Cook, BoP-FA, BoP Rec) with Learnable / Already Known / Wrong Profession tooltip info.",
         function(v) SGG:SetBoPRecipesEnabled(v, true) end
     )
     f.darkmoonCB = CreateManagerFilterCheckbox(
-        f, "WOWEngineSpecialtyDMFCB", 504, -77, "Darkmoon",
+        f, "WOWEngineSpecialtyDMFCB", 456, -77, "Darkmoon",
         "Darkmoon Faire & Reputation Turn-Ins",
         "Auto-tags all 21 Darkmoon Faire Rep turn-ins (including Grey beast drops — protected from grey auto-sell & Guild Bank trash!), Prize Tickets, Darkmoon Cards, Decks, Fortunes & Prizes.",
         function(v) SGG:SetDarkmoonEnabled(v, true) end
     )
+    f.repTurnInsCB = CreateManagerFilterCheckbox(
+        f, "WOWEngineSpecialtyRepCB", 566, -77, "Rep Items",
+        "Classic + WoW: Forever 1.60.1 Reputation Turn-In Items",
+        "Auto-tags Deadwood Tribal Beads, Severed Legashi Horn, Winterfall Spirit Beads, Deadwood Headdress Feather, Blackmaw Pouch, Al'Aketh Cultist's Ear, Mote of Unstable Magic, Shipping Labels/Receipts & Writs, Scourgestones, Twilight Texts, ZG Coins/Bijous, Dark Iron Residue, Marks of Honor & more across Player Bags, Personal Bank & Guild Bank (everyday trade mats like Runecloth/Silk/Leather/Iron excluded).",
+        function(v) SGG:SetRepTurnInsEnabled(v, true) end
+    )
 
-    -- Category Filter Bar Row 3: 8 Tabs across 608px (y = -104, h = 22)
+    -- Category Filter Bar Row 3: 9 Tabs across 660px (y = -104, h = 22)
     f.activeCategory = "all"
     f.categoryBtns = {}
     local catX = 16
@@ -2600,9 +3457,9 @@ function SGG:CreateManagerWindow()
         catX = catX + cDef.width + 4
     end
 
-    -- List Panel (x = 16, y = -132, w = 608, h = 328)
+    -- List Panel (x = 16, y = -132, w = 660, h = 328)
     local listPanel = CreateFrame("Frame", "WOWEngineSpecialtyListPanel", f, template)
-    listPanel:SetSize(608, 328)
+    listPanel:SetSize(660, 328)
     listPanel:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -132)
     listPanel:EnableMouseWheel(true)
     f.rowOffset = 0
@@ -2615,19 +3472,19 @@ function SGG:CreateManagerWindow()
     f.rows = {}
     for i = 1, MANAGER_VISIBLE_ROWS do
         local row = CreateFrame("Frame", nil, listPanel)
-        row:SetSize(588, 30)
+        row:SetSize(640, 30)
         row:SetPoint("TOPLEFT", listPanel, "TOPLEFT", 10, -10 - (i - 1) * 33)
 
         local nameFS = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         nameFS:SetPoint("LEFT", row, "LEFT", 4, 0)
-        nameFS:SetWidth(284)
+        nameFS:SetWidth(324)
         nameFS:SetJustifyH("LEFT")
         LockSingleLineFS(nameFS)
         row.nameFS = nameFS
 
         local statusFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         statusFS:SetPoint("LEFT", nameFS, "RIGHT", 6, 0)
-        statusFS:SetWidth(150)
+        statusFS:SetWidth(162)
         statusFS:SetJustifyH("LEFT")
         LockSingleLineFS(statusFS)
         row.statusFS = statusFS
@@ -2672,7 +3529,7 @@ function SGG:CreateManagerWindow()
     hintFS:SetPoint("RIGHT", nextBtn, "LEFT", -8, 0)
     hintFS:SetJustifyH("CENTER")
     LockSingleLineFS(hintFS)
-    hintFS:SetText("|cffbbbbbbCtrl+Alt+Click any item in your bags to set or edit its Specialty Tag!|r")
+    hintFS:SetText("|cffbbbbbbCtrl+Alt+Click any item in Bags, Personal Bank, or Guild Bank to set or edit its Specialty Tag!|r")
     f.hintFS = hintFS
 
     if NS and NS.Theme and type(NS.Theme.RegisterFrame) == "function" then
@@ -2703,6 +3560,7 @@ local CATEGORY_SHORT_LABELS = {
     use        = "Use",
     bop_recipe = "BoP",
     darkmoon   = "DMF",
+    rep_turnin = "Rep",
 }
 
 function SGG:RefreshManagerUI()
@@ -2717,6 +3575,7 @@ function SGG:RefreshManagerUI()
     if f.specialUseCB then f.specialUseCB:SetChecked(SGG:IsSpecialUseEnabled()) end
     if f.bopRecipesCB then f.bopRecipesCB:SetChecked(SGG:IsBoPRecipesEnabled()) end
     if f.darkmoonCB then f.darkmoonCB:SetChecked(SGG:IsDarkmoonEnabled()) end
+    if f.repTurnInsCB then f.repTurnInsCB:SetChecked(SGG:IsRepTurnInsEnabled()) end
 
     if f.showUntagged then
         FitSingleLineBtn(f.filterBtn, "|cff00ff88Untagged: ON|r")
@@ -2815,6 +3674,8 @@ function SGG:HandleSlash(rawArgs)
         SGG:SetBoPRecipesEnabled(ParseToggleSubArg(tail, SGG:IsBoPRecipesEnabled()), true)
     elseif head == "dmf" or head == "darkmoon" then
         SGG:SetDarkmoonEnabled(ParseToggleSubArg(tail, SGG:IsDarkmoonEnabled()), true)
+    elseif head == "rep" or head == "repturnin" or head == "repturnins" or head == "reputation" then
+        SGG:SetRepTurnInsEnabled(ParseToggleSubArg(tail, SGG:IsRepTurnInsEnabled()), true)
     elseif arg == "relock" or arg == "reset" then
         SGG.unlockedSellKeys = {}
         SGG.unlockedDisenchantKeys = {}
@@ -2829,8 +3690,57 @@ function SGG:HandleSlash(rawArgs)
 end
 
 -- ============================================================
--- HOOKS & EVENT WIRING
+-- HOOKS & EVENT WIRING (PLAYER BAGS, PERSONAL BANK & GUILD BANK)
 -- ============================================================
+
+local function IsGuildBankerInteraction(interactionType)
+    local num = tonumber(interactionType)
+    if not num then return false end
+    local enumVal = (type(Enum) == "table" and type(Enum.PlayerInteractionType) == "table"
+        and (Enum.PlayerInteractionType.GuildBanker or Enum.PlayerInteractionType.GuildBank)) or 10
+    return num == tonumber(enumVal) or num == 10
+end
+
+local function IsPersonalBankerInteraction(interactionType)
+    local num = tonumber(interactionType)
+    if not num then return false end
+    local enumVal = (type(Enum) == "table" and type(Enum.PlayerInteractionType) == "table"
+        and Enum.PlayerInteractionType.Banker) or 8
+    return num == tonumber(enumVal) or num == 8
+end
+
+function SGG:TryHookGuildBankFrame()
+    if type(hooksecurefunc) == "function" then
+        if not SGG._gbankGlobalUpdateHooked and type(_G.GuildBankFrame_Update) == "function" then
+            SGG._gbankGlobalUpdateHooked = true
+            pcall(hooksecurefunc, "GuildBankFrame_Update", function()
+                SGG:ScheduleRefresh()
+            end)
+        end
+        if not SGG._setGuildBankTabHooked and type(_G.SetCurrentGuildBankTab) == "function" then
+            SGG._setGuildBankTabHooked = true
+            pcall(hooksecurefunc, "SetCurrentGuildBankTab", function()
+                SGG:ScheduleRefresh()
+            end)
+        end
+    end
+
+    local gb = _G.GuildBankFrame
+    if type(gb) ~= "table" or SafeIsForbiddenFrame(gb) then return false end
+    if not SGG._gbankFrameHooked and type(gb.HookScript) == "function" then
+        SGG._gbankFrameHooked = true
+        pcall(gb.HookScript, gb, "OnShow", function()
+            SGG:ScheduleRefresh()
+        end)
+    end
+    if not SGG._gbankUpdateMethodHooked and type(hooksecurefunc) == "function" and type(gb.Update) == "function" then
+        SGG._gbankUpdateMethodHooked = true
+        pcall(hooksecurefunc, gb, "Update", function()
+            SGG:ScheduleRefresh()
+        end)
+    end
+    return true
+end
 
 function SGG:InstallHooks()
     if SGG._hooksInstalled then return end
@@ -2860,7 +3770,8 @@ function SGG:InstallHooks()
                 end)
             end
         end
-        for i = 1, 13 do
+        local maxCF = math.max(16, tonumber(_G.NUM_CONTAINER_FRAMES) or 16)
+        for i = 1, maxCF do
             local cf = _G["ContainerFrame" .. i]
             if cf then
                 if type(cf.HookScript) == "function" then
@@ -2884,10 +3795,13 @@ function SGG:InstallHooks()
         if _G.BankFrame and type(_G.BankFrame.HookScript) == "function" then
             pcall(_G.BankFrame.HookScript, _G.BankFrame, "OnShow", function() SGG:ScheduleRefresh() end)
         end
+        if _G.BankPanel and type(_G.BankPanel.HookScript) == "function" then
+            pcall(_G.BankPanel.HookScript, _G.BankPanel, "OnShow", function() SGG:ScheduleRefresh() end)
+        end
         if type(_G.BankFrameItemButton_Update) == "function" then
             pcall(hooksecurefunc, "BankFrameItemButton_Update", function(btn)
                 if btn and SafeIsShown(btn) then
-                    local baseBankID = (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or -1
+                    local baseBankID = (Enum and Enum.BagIndex and tonumber(Enum.BagIndex.Bank)) or tonumber(_G.BANK_CONTAINER) or -1
                     pcall(SGG.UpdateBagButtonSpecialty, SGG, btn, baseBankID)
                 end
             end)
@@ -2895,25 +3809,55 @@ function SGG:InstallHooks()
         if _G.GameTooltip and type(_G.GameTooltip.SetBagItem) == "function" then
             pcall(hooksecurefunc, _G.GameTooltip, "SetBagItem", function(tt, bag, slot)
                 if tt == _G.GameTooltip then
-                    pcall(SGG.AppendSpecialtyTooltipLine, SGG, tt, bag, slot, nil, nil, nil)
+                    pcall(SGG.AppendSpecialtyTooltipLine, SGG, tt, bag, slot, nil, nil, nil, nil, nil)
                 end
             end)
         end
         if _G.GameTooltip and type(_G.GameTooltip.SetInventoryItem) == "function" then
             pcall(hooksecurefunc, _G.GameTooltip, "SetInventoryItem", function(tt, unit, invSlot)
                 if tt == _G.GameTooltip and unit == "player" then
-                    pcall(SGG.AppendSpecialtyTooltipLine, SGG, tt, nil, nil, invSlot, nil, nil)
+                    pcall(SGG.AppendSpecialtyTooltipLine, SGG, tt, nil, nil, invSlot, nil, nil, nil, nil)
                 end
+            end)
+        end
+        if _G.GameTooltip and type(_G.GameTooltip.SetGuildBankItem) == "function" then
+            pcall(hooksecurefunc, _G.GameTooltip, "SetGuildBankItem", function(tt, tab, slot)
+                if tt == _G.GameTooltip and tonumber(tab) and tonumber(slot) then
+                    pcall(SGG.AppendSpecialtyTooltipLine, SGG, tt, nil, nil, nil, nil, nil, tonumber(tab), tonumber(slot))
+                end
+            end)
+        end
+        if _G.GameTooltip and type(_G.GameTooltip.SetMerchantItem) == "function" then
+            pcall(hooksecurefunc, _G.GameTooltip, "SetMerchantItem", function(tt, mSlot)
+                if tt == _G.GameTooltip and tonumber(mSlot) and type(GetMerchantItemLink) == "function" then
+                    local okL, mLink = pcall(GetMerchantItemLink, tonumber(mSlot))
+                    if okL and type(mLink) == "string" and mLink ~= "" then
+                        pcall(SGG.AppendSpecialtyTooltipLine, SGG, tt, nil, nil, nil, mLink, nil, nil, nil)
+                    end
+                end
+            end)
+        end
+        if type(_G.MerchantFrame_UpdateMerchantInfo) == "function" then
+            pcall(hooksecurefunc, "MerchantFrame_UpdateMerchantInfo", function()
+                SGG:ScheduleRefresh()
             end)
         end
         if _G.GameTooltip and type(_G.GameTooltip.SetHyperlink) == "function" then
             pcall(hooksecurefunc, _G.GameTooltip, "SetHyperlink", function(tt, link)
                 if tt == _G.GameTooltip and type(link) == "string" then
-                    pcall(SGG.AppendSpecialtyTooltipLine, SGG, tt, nil, nil, nil, link, nil)
+                    pcall(SGG.AppendSpecialtyTooltipLine, SGG, tt, nil, nil, nil, link, nil, nil, nil)
                 end
             end)
         end
     end
+
+    if NS and NS.Theme and type(NS.Theme.RegisterListener) == "function" then
+        NS.Theme:RegisterListener("SpecialtyGearGuardBadges", function()
+            SGG:RefreshAllVisibleBags()
+        end)
+    end
+
+    SGG:TryHookGuildBankFrame()
 
     if _G.TooltipDataProcessor and type(_G.TooltipDataProcessor.AddTooltipPostCall) == "function"
         and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
@@ -2921,7 +3865,7 @@ function SGG:InstallHooks()
             if tooltip == _G.GameTooltip or tooltip == _G.ItemRefTooltip then
                 local id = (type(data) == "table") and tonumber(data.id) or nil
                 local link = (type(data) == "table" and type(data.hyperlink) == "string") and data.hyperlink or nil
-                pcall(SGG.AppendSpecialtyTooltipLine, SGG, tooltip, nil, nil, nil, link, id)
+                pcall(SGG.AppendSpecialtyTooltipLine, SGG, tooltip, nil, nil, nil, link, id, nil, nil)
             end
         end)
     end
@@ -2930,9 +3874,16 @@ end
 local sggEventFrame = CreateFrame("Frame")
 pcall(sggEventFrame.RegisterEvent, sggEventFrame, "PLAYER_LOGIN")
 pcall(sggEventFrame.RegisterEvent, sggEventFrame, "PLAYER_ENTERING_WORLD")
+pcall(sggEventFrame.RegisterEvent, sggEventFrame, "ADDON_LOADED")
+pcall(sggEventFrame.RegisterEvent, sggEventFrame, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 pcall(sggEventFrame.RegisterEvent, sggEventFrame, "BAG_UPDATE_DELAYED")
 pcall(sggEventFrame.RegisterEvent, sggEventFrame, "BANKFRAME_OPENED")
 pcall(sggEventFrame.RegisterEvent, sggEventFrame, "PLAYERBANKSLOTS_CHANGED")
+pcall(sggEventFrame.RegisterEvent, sggEventFrame, "PLAYERBANKBAGSLOTS_CHANGED")
+pcall(sggEventFrame.RegisterEvent, sggEventFrame, "GUILDBANKFRAME_OPENED")
+pcall(sggEventFrame.RegisterEvent, sggEventFrame, "GUILDBANKFRAME_CLOSED")
+pcall(sggEventFrame.RegisterEvent, sggEventFrame, "GUILDBANKBAGSLOTS_CHANGED")
+pcall(sggEventFrame.RegisterEvent, sggEventFrame, "GUILDBANK_UPDATE_TABS")
 pcall(sggEventFrame.RegisterEvent, sggEventFrame, "MERCHANT_SHOW")
 pcall(sggEventFrame.RegisterEvent, sggEventFrame, "MERCHANT_CLOSED")
 pcall(sggEventFrame.RegisterEvent, sggEventFrame, "MERCHANT_UPDATE")
@@ -2956,6 +3907,24 @@ sggEventFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
         EnsureSpecialtyDB()
         SGG:InstallHooks()
+        SGG:ScheduleRefresh()
+    elseif event == "ADDON_LOADED" then
+        if arg1 == "Blizzard_GuildBankUI" or arg1 == addonName then
+            SGG:TryHookGuildBankFrame()
+            SGG:ScheduleRefresh()
+        end
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
+        if IsGuildBankerInteraction(arg1) then
+            SGG:TryHookGuildBankFrame()
+            SGG:ScheduleRefresh()
+        elseif IsPersonalBankerInteraction(arg1) then
+            SGG:ScheduleRefresh()
+        end
+    elseif event == "GUILDBANKFRAME_OPENED" then
+        SGG:TryHookGuildBankFrame()
+        SGG:RefreshGuildBank()
+        SGG:ScheduleRefresh()
+    elseif event == "GUILDBANKBAGSLOTS_CHANGED" or event == "GUILDBANK_UPDATE_TABS" or event == "GUILDBANKFRAME_CLOSED" then
         SGG:ScheduleRefresh()
     elseif event == "MERCHANT_SHOW" then
         SGG.isMerchantOpen = true
@@ -3018,7 +3987,8 @@ sggEventFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
             end
         end
     elseif event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED"
-        or event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYER_REGEN_ENABLED" then
+        or event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYERBANKBAGSLOTS_CHANGED"
+        or event == "PLAYER_REGEN_ENABLED" then
         SGG:ScheduleRefresh()
     end
 end)
