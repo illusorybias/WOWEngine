@@ -6,8 +6,8 @@ _G.WOWEngineNS = NS
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
 local string, table, math = string, table, math
 
-NS.FALLBACK_VERSION = "1.72.5"
-NS.PACKAGER_VERSION = "1.72.5"
+NS.FALLBACK_VERSION = "1.72.6"
+NS.PACKAGER_VERSION = "1.72.6"
 NS.VERSION = NS.FALLBACK_VERSION
 NS.Version = NS.FALLBACK_VERSION
 NS.Brand = "IllusoryBias"

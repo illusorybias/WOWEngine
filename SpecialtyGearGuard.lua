@@ -53,39 +53,65 @@ local SPEED_ENCHANT_ID_TAGS = {
     [930]  = "Ride+",   -- Enchant Gloves - Riding Skill
 }
 
--- Verified Classic / WoW: Forever 1.60.1 Profession Tools, Rods & Iconic Profession Gear (category = "prof")
-local KNOWN_PROF_GEAR_BY_ID = {
-    -- Enchanting Rods
-    [6218]  = "EnchRod", -- Runed Copper Rod
-    [6339]  = "EnchRod", -- Runed Silver Rod
-    [11130] = "EnchRod", -- Runed Golden Rod
-    [11145] = "EnchRod", -- Runed Truesilver Rod
-    [16207] = "EnchRod", -- Runed Arcanite Rod
-    -- Gathering & Crafting Tools
-    [2901]  = "Mine",    -- Mining Pick
-    [7005]  = "Skin",    -- Skinning Knife
-    [5956]  = "BS",      -- Blacksmith Hammer
-    [6219]  = "Eng",     -- Arclight Spanner
-    [10498] = "Eng",     -- Gyromatic Micro-Adjustor
-    [9149]  = "Alch",    -- Philosopher's Stone
-    -- Fishing Poles (Verified Forever 1.60.1)
-    [6256]  = "Fish",    -- Fishing Pole
-    [6365]  = "Fish+5",  -- Strong Fishing Pole
-    [6366]  = "Fish+15", -- Darkwood Fishing Pole
-    [6367]  = "Fish+20", -- Big Iron Fishing Pole
-    [12225] = "Fish+3",  -- Blump Family Fishing Pole
-    [19022] = "Fish+25", -- Nat Pagle's Extreme Angler FC-5000
+-- Verified Classic / WoW: Forever 1.60.1 Permanent Bag Tools, Rods, Fishing Poles & Iconic Profession Gear (category = "prof")
+-- Cross-verified against WoW Forever 1.60.1.71139 ItemSparse TotemCategoryID tools & Wowhead Forever XML!
+-- Strictly permanent tools & gear ONLY — stackable consumables (Simple/Star Wood, Flux, Vials, Thread, Lures) excluded!
+local KNOWN_PROF_TOOL_META_BY_ID = {
+    -- FU-131: Campfire & Cooking Permanent Bag Tool
+    [4471]   = { name = "Flint and Tinder",                    tag = "CAMP",    detail = "Protected Tool: Flint and Tinder (Required for Basic Campfire & Cooking)" },
+    -- Rogue & Forever 1.60.1 Multi-Profession Bag Tools
+    [5060]   = { name = "Thieves' Tools",                      tag = "TOOL",    detail = "Protected Tool: Thieves' Tools (Permanent Rogue Lockpicking & Disarm Trap Tool)" },
+    [260811] = { name = "Gnomish Army Knife",                  tag = "TOOL",    detail = "Protected Multi-Tool: Gnomish Army Knife (Spanner, Micro-Adjustor, Hammer & Mining Pick)" },
+    -- Enchanting Rods (Irreplaceable Soulbound Required Bag Tools)
+    [6218]   = { name = "Runed Copper Rod",                    tag = "EnchRod", detail = "Protected Enchanting Tool: Runed Copper Rod (Required Bag Tool)" },
+    [6339]   = { name = "Runed Silver Rod",                    tag = "EnchRod", detail = "Protected Enchanting Tool: Runed Silver Rod (Required Bag Tool)" },
+    [11130]  = { name = "Runed Golden Rod",                    tag = "EnchRod", detail = "Protected Enchanting Tool: Runed Golden Rod (Required Bag Tool)" },
+    [11145]  = { name = "Runed Truesilver Rod",                tag = "EnchRod", detail = "Protected Enchanting Tool: Runed Truesilver Rod (Required Bag Tool)" },
+    [16207]  = { name = "Runed Arcanite Rod",                  tag = "EnchRod", detail = "Protected Enchanting Tool: Runed Arcanite Rod (Required Bag Tool)" },
+    -- Alchemy Transmute Tools (Classic + Forever 1.60.1)
+    [9149]   = { name = "Philosopher's Stone",                 tag = "Alch",    detail = "Protected Alchemy Tool: Philosopher's Stone (Required in Bags for Transmutes)" },
+    [13503]  = { name = "Alchemist's Stone",                   tag = "Alch",    detail = "Protected Alchemy Tool: Alchemist's Stone (Trinket & Philosopher's Stone Transmute Tool)" },
+    -- Engineering, Blacksmithing, Mining & Skinning Required Bag Tools (Classic + Forever 1.60.1)
+    [6219]   = { name = "Arclight Spanner",                    tag = "Eng",     detail = "Protected Engineering Tool: Arclight Spanner (Required Bag Tool)" },
+    [10498]  = { name = "Gyromatic Micro-Adjustor",            tag = "Eng",     detail = "Protected Engineering Tool: Gyromatic Micro-Adjustor (Required Bag Tool)" },
+    [5956]   = { name = "Blacksmith Hammer",                   tag = "BS",      detail = "Protected Blacksmithing Tool: Blacksmith Hammer (Required Bag Tool)" },
+    [285280] = { name = "Mithril Blacksmith Hammer",           tag = "BS",      detail = "Protected Blacksmithing Tool: Mithril Blacksmith Hammer (Serves as Blacksmith Hammer)" },
+    [285281] = { name = "Arcanite Blacksmith Hammer",          tag = "BS",      detail = "Protected Blacksmithing Tool: Arcanite Blacksmith Hammer (Serves as Blacksmith Hammer)" },
+    [2901]   = { name = "Mining Pick",                         tag = "Mine",    detail = "Protected Mining Tool: Mining Pick (Required Bag Tool)" },
+    [6206]   = { name = "Rock Chipper",                        tag = "Mine",    detail = "Protected Mining Tool: Rock Chipper (Serves as a Mining Pick)" },
+    [259229] = { name = "Vindael's Spectral Pickaxe",          tag = "Mine",    detail = "Protected Mining Tool: Vindael's Spectral Pickaxe (Reveals Ghostly Iron & Serves as Mining Pick)" },
+    [7005]   = { name = "Skinning Knife",                      tag = "Skin",    detail = "Protected Skinning Tool: Skinning Knife (Required Bag Tool)" },
+    [269716] = { name = "Keen Skinning Knife",                 tag = "Skin+3",  detail = "Protected Skinning Tool: Keen Skinning Knife (+3 Skinning & Serves as Skinning Knife)" },
+    -- Fishing Poles & Forever 1.60.1 Fishing Gear
+    [6256]   = { name = "Fishing Pole",                        tag = "Fish",    detail = "Protected Fishing Tool: Fishing Pole" },
+    [12225]  = { name = "Blump Family Fishing Pole",           tag = "Fish+3",  detail = "Protected Fishing Pole: Blump Family Fishing Pole (+3 Fishing)" },
+    [6365]   = { name = "Strong Fishing Pole",                 tag = "Fish+5",  detail = "Protected Fishing Pole: Strong Fishing Pole (+5 Fishing)" },
+    [6366]   = { name = "Darkwood Fishing Pole",               tag = "Fish+15", detail = "Protected Fishing Pole: Darkwood Fishing Pole (+15 Fishing)" },
+    [6367]   = { name = "Big Iron Fishing Pole",               tag = "Fish+20", detail = "Protected Fishing Pole: Big Iron Fishing Pole (+20 Fishing)" },
+    [19022]  = { name = "Nat Pagle's Extreme Angler FC-5000",  tag = "Fish+25", detail = "Protected Fishing Pole: Nat Pagle's Extreme Angler FC-5000 (+25 Fishing)" },
+    [19970]  = { name = "Arcanite Fishing Pole",               tag = "Fish+35", detail = "Protected Fishing Pole: Arcanite Fishing Pole (+35 Fishing)" },
+    [7996]   = { name = "Worn Fishing Hat",                    tag = "Fish+5",  detail = "Auto Profession Gear: Worn Fishing Hat (+5 Fishing)" },
+    [19972]  = { name = "Lucky Fishing Hat",                   tag = "Fish+5",  detail = "Auto Profession Gear: Lucky Fishing Hat (+5 Fishing)" },
+    [19969]  = { name = "Nat Pagle's Extreme Fishing Boots",   tag = "Fish+5",  detail = "Auto Profession Gear: Nat Pagle's Extreme Fishing Boots (+5 Fishing)" },
+    [259846] = { name = "Wide-Brimmed Fishing Hat",            tag = "Fish+25", detail = "Auto Profession Gear: Wide-Brimmed Fishing Hat (On-Use +25 Fishing Lure)" },
     -- Iconic Profession-Buff Armor & Weapons
-    [7349]  = "Herb+5",  -- Herbalist's Gloves
-    [19727] = "Herb",    -- Bloodscythe
-    [12709] = "Skin+5",  -- Pip's Skinner
-    [12738] = "Skin+10", -- Finkle's Skinner
-    [19901] = "Skin+10", -- Zulian Slicer
-    [9375]  = "Mine+7",  -- Expert Goldminer's Helmet
-    [10542] = "Mine+5",  -- Goblin Mining Helmet
-    [19972] = "Fish+5",  -- Lucky Fishing Hat
-    [19969] = "Fish+5",  -- Nat Pagle's Extreme Fishing Boots
+    [7349]   = { name = "Herbalist's Gloves",                  tag = "Herb+5",  detail = "Auto Profession Gear: Herbalist's Gloves (+5 Herbalism)" },
+    [19727]  = { name = "Bloodscythe",                         tag = "Herb",    detail = "Protected Herbalism Tool: Bloodscythe (Bloodvine Harvesting Sickle)" },
+    [12709]  = { name = "Pip's Skinner",                       tag = "Skin+5",  detail = "Auto Profession Gear: Pip's Skinner (+5 Skinning)" },
+    [12738]  = { name = "Finkle's Skinner",                    tag = "Skin+10", detail = "Auto Profession Gear: Finkle's Skinner (+10 Skinning)" },
+    [19901]  = { name = "Zulian Slicer",                       tag = "Skin+10", detail = "Auto Profession Gear: Zulian Slicer (+10 Skinning)" },
+    [9375]   = { name = "Expert Goldminer's Helmet",           tag = "Mine+7",  detail = "Auto Profession Gear: Expert Goldminer's Helmet (+7 Mining)" },
+    [10542]  = { name = "Goblin Mining Helmet",                tag = "Mine+5",  detail = "Auto Profession Gear: Goblin Mining Helmet (+5 Mining)" },
 }
+
+local KNOWN_PROF_GEAR_BY_ID = {}
+local KNOWN_PROF_TOOL_META_BY_NAME = {}
+for id, rec in pairs(KNOWN_PROF_TOOL_META_BY_ID) do
+    KNOWN_PROF_GEAR_BY_ID[id] = rec.tag
+    if type(rec.name) == "string" and rec.name ~= "" then
+        KNOWN_PROF_TOOL_META_BY_NAME[string.lower(rec.name)] = rec
+    end
+end
 
 -- Verified Classic / WoW: Forever 1.60.1 Movement & Mount Speed Equippable Gear (category = "speed")
 -- Strictly equippable gear/trinkets/weapons ONLY — never consumables like Swiftness Potion (2459)!
@@ -726,6 +752,11 @@ end
 
 local function SyncFilterAliases(db)
     -- Allow both specialtyProtect* and filter* keys to stay synchronized
+    if db.specialtyProtectProfessions == nil then
+        db.specialtyProtectProfessions = (db.filterProfessions ~= false)
+    end
+    db.filterProfessions = (db.specialtyProtectProfessions ~= false)
+
     if db.specialtyProtectSpeedBonuses == nil then
         db.specialtyProtectSpeedBonuses = (db.filterSpeed ~= false)
     end
@@ -796,6 +827,24 @@ function SGG:SetEnabled(enabled, announce)
         NS:Print("Specialty Item Sell/DE/Delete Guard: " .. (db.specialtyItemGuardEnabled and "|cff00ff88ENABLED|r" or "|cffff9900DISABLED|r"))
     end
     return db.specialtyItemGuardEnabled
+end
+
+function SGG:IsProfessionsEnabled()
+    local db = EnsureSpecialtyDB()
+    if db.filterProfessions == false or db.specialtyProtectProfessions == false then return false end
+    return true
+end
+
+function SGG:SetProfessionsEnabled(enabled, announce)
+    local db = EnsureSpecialtyDB()
+    local val = (enabled ~= false)
+    db.specialtyProtectProfessions = val
+    db.filterProfessions = val
+    RefreshAfterSettingChange()
+    if announce and NS and NS.Print then
+        NS:Print("Specialty Guard — Profession Tools & Gear Filter: " .. (val and "|cff00ff88ON (Flint & Tinder / Rods / Tools / Skill+)|r" or "|cffff9900OFF|r"))
+    end
+    return val
 end
 
 function SGG:IsSpeedBonusesEnabled()
@@ -1867,19 +1916,33 @@ function SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot, gbankTab
         return nil, nil, sig, nil, nil
     end
 
+    local profEnabled = SGG:IsProfessionsEnabled()
+
     -- 3A. O(1) Hyperlink Profession enchantID lookup (+2/+5 Herb, +2/+5 Fish, +2/+5 Mine, +5 Skin)
-    if enchantID and enchantID > 0 and PROF_ENCHANT_ID_TAGS[enchantID] then
+    if profEnabled and enchantID and enchantID > 0 and PROF_ENCHANT_ID_TAGS[enchantID] then
         return PROF_ENCHANT_ID_TAGS[enchantID], "auto", sig, "prof", "Auto Profession Enchant"
     end
 
-    -- 3B. Known Profession Tools, Enchanting Rods, Fishing Poles & Iconic Profession Gear
-    if KNOWN_PROF_GEAR_BY_ID[numID] then
-        return KNOWN_PROF_GEAR_BY_ID[numID], "auto", sig, "prof", "Auto Profession Gear"
+    -- 3B. Known Permanent Bag Tools (Flint and Tinder, Thieves' Tools, Rods, Stones, Picks, Hammers, Spanners, Poles & Gear)
+    if profEnabled and KNOWN_PROF_GEAR_BY_ID[numID] then
+        local toolMeta = KNOWN_PROF_TOOL_META_BY_ID[numID]
+        return KNOWN_PROF_GEAR_BY_ID[numID], "auto", sig, "prof", (toolMeta and toolMeta.detail) or "Auto Profession Gear"
     end
 
     local meta = GetNormalizedItemMetadata(itemLink, numID)
+    if profEnabled then
+        local rawToolName = (type(meta) == "table" and meta.name)
+            or (itemLink and C and C.ExtractItemName and C.ExtractItemName(itemLink))
+            or ""
+        local lowToolName = string.lower((C and C.Trim and C.Trim(tostring(rawToolName or ""))) or tostring(rawToolName or ""))
+        local byToolName = (lowToolName ~= "") and KNOWN_PROF_TOOL_META_BY_NAME[lowToolName] or nil
+        if type(byToolName) == "table" then
+            return byToolName.tag, "auto", sig, "prof", byToolName.detail or "Auto Profession Gear"
+        end
+    end
+
     local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
-    if meta.classID == weaponClassID and (meta.subClassID == 20 or string.lower(tostring(meta.itemSubType or "")) == "fishing poles") then
+    if profEnabled and meta.classID == weaponClassID and (meta.subClassID == 20 or string.lower(tostring(meta.itemSubType or "")) == "fishing poles") then
         local lines = ReadItemTooltipTextLines(bag, slot, invSlot, itemLink, gbankTab, gbankSlot)
         local tipTag = ExtractProfessionBonusFromTooltipLines(lines)
         return tipTag or "Fish", "auto", sig, "prof", "Auto Fishing Pole"
@@ -2004,7 +2067,7 @@ function SGG:ResolveItemSpecialty(bag, slot, itemLink, itemID, invSlot, gbankTab
         if SGG:IsDarkmoonEnabled() and cached.dmfTag then
             return cached.dmfTag, "auto_dmf", sig, "darkmoon", cached.dmfDetail
         end
-        if cached.profTag then
+        if profEnabled and cached.profTag then
             return cached.profTag, "auto", sig, "prof", "Auto Profession Bonus"
         end
         if aquaticEnabled and cached.aquaticTag then
@@ -2185,6 +2248,7 @@ local function FormatTagColorHex(tag, src, cat)
     if cat == "use" or low == "port" or low == "fall" or low == "stealth" or low == "gadget" then
         return "|cffa78bfa", 0.65, 0.55, 0.98
     end
+    if low == "camp" or low == "flint" then return "|cfff97316", 0.98, 0.45, 0.09 end
     if string.sub(low, 1, 4) == "herb" then return "|cff10b981", 0.06, 0.73, 0.51 end
     if string.sub(low, 1, 4) == "fish" then return "|cff38bdf8", 0.22, 0.74, 0.97 end
     if string.sub(low, 1, 4) == "mine" then return "|cfff59e0b", 0.96, 0.62, 0.04 end
@@ -3664,6 +3728,8 @@ function SGG:HandleSlash(rawArgs)
         SGG:SetEnabled(true, true)
     elseif arg == "off" or arg == "disable" then
         SGG:SetEnabled(false, true)
+    elseif head == "prof" or head == "profs" or head == "profession" or head == "professions" or head == "tools" then
+        SGG:SetProfessionsEnabled(ParseToggleSubArg(tail, SGG:IsProfessionsEnabled()), true)
     elseif head == "speed" then
         SGG:SetSpeedBonusesEnabled(ParseToggleSubArg(tail, SGG:IsSpeedBonusesEnabled()), true)
     elseif head == "water" or head == "aquatic" or head == "swim" or head == "breath" then

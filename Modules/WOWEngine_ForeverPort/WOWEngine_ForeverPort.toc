@@ -2,7 +2,7 @@
 ## Title: |cff00aeffWOWEngine|r — |cfff5a623ForeverPort Inn Network|r
 ## Notes: Embedded ForeverPort Inn-to-Inn Scroll of Liminal Passage Network with out-of-the-box cross-addon bridges (Shared Scroll Network LSSN-3.0, MageLink, Portaxi, PortalTaxi & Liminal Passage), Group Finder Mage Network tab & Peer-Synced Top-100 Leaderboards for WOWEngine (WoW: Forever 16001). Auto-yields cleanly if standalone ForeverPort is installed.
 ## Author: IllusoryBias
-## Version: 1.72.5
+## Version: 1.72.6
 ## Dependencies: WOWEngine
 ## OptionalDeps: ForeverPort
 ## Group: WOWEngine
