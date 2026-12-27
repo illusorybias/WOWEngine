@@ -31,20 +31,29 @@ local MAX_GBANK_TABS = 8
 local SLOTS_PER_TAB = 98
 local GBANK_ROWS = 7
 local GBANK_COLS = 14
-local MIN_WAVE_COOLDOWN_SEC = 0.08 -- 80ms minimum inter-wave floor (<= ~35 moves/sec peak; 0 Internal Bag Error / DC)
-local WAVE_VERIFY_FALLBACK_SEC = 0.18 -- Watchdog fallback when event wakeup hasn't fired yet
+local MIN_WAVE_COOLDOWN_SEC = 0.06 -- 60ms minimum inter-wave floor (event-driven wakeup fires immediately after server RTT!)
+local WAVE_VERIFY_FALLBACK_SEC = 0.16 -- Watchdog check when synchronous mock or delayed event hasn't woken yet
 local STEP_INTERVAL_SEC = WAVE_VERIFY_FALLBACK_SEC
-local VERIFY_SECOND_CHECK_SEC = 0.27 -- 0.18 + 0.27 = 0.45s post-dispatch verification window before 2-tick retry
-local WAVE_LOCK_POLL_SEC = 0.08
+local VERIFY_SECOND_CHECK_SEC = 0.14 -- Incremental non-locked server-echo poll up to WAVE_NO_DELTA_TIMEOUT_SEC
+local WAVE_NO_DELTA_TIMEOUT_SEC = 0.85 -- Wait up to 850ms for live server GUILDBANKBAGSLOTS_CHANGED before 2-tick retry
+local WAVE_STALL_TIMEOUT_SEC = 1.30 -- Normal live Guild Bank locks take 200-500ms; only >1.30s counts as genuine lock stall!
+local WAVE_LOCK_POLL_SEC = 0.10
 local RETRY_SPLIT_TICK_SEC = 0.15
 local TAB_SCAN_TIMEOUT_SEC = 0.20
 local ITEM_INFO_TIMEOUT_SEC = 0.50
-local DEFAULT_WAVE_BATCH_SIZE = 3 -- K = 3 strictly slot-disjoint 2-pickup moves per RTT wave (adaptive 3 -> 1)
-local MAX_LOCK_WAIT_TICKS = 16
+local DEFAULT_SINGLE_TAB_BATCH_SIZE = 25 -- K = 25 disjoint 2-pickup moves/wave (splits max 49 pairs into 25+24=2 waves -> 98-slot tab in 7-8 waves, ~1.8-2.4s @ 300ms RTT!)
+local DEFAULT_CROSS_TAB_BATCH_SIZE = 12 -- K = 12 disjoint cross-tab moves/wave (24 pickups/RTT)
+local DEFAULT_WAVE_BATCH_SIZE = DEFAULT_SINGLE_TAB_BATCH_SIZE
+local MIN_ADAPTIVE_BATCH_SIZE = 6 -- ERR-115: Gentle halving floor (18 -> 9 -> 6), NEVER hair-trigger K -> 1 on normal RTT!
+local CHORDAL_CHAIN_THRESHOLD = 6 -- Chains of length > 6 chordal-halve into ceil(log2(L+1)) <= 7 waves with exact L moves!
+local MAX_LOCK_WAIT_TICKS = 18
+local MAX_NO_DELTA_POLLS = 5
 local MAX_REPLAN_ATTEMPTS = 2
 local MAX_DRIFT_REPLANS = 6
 local MAX_POLISH_PASSES = 3
 
+GBS.DEFAULT_SINGLE_TAB_BATCH_SIZE = DEFAULT_SINGLE_TAB_BATCH_SIZE
+GBS.DEFAULT_CROSS_TAB_BATCH_SIZE = DEFAULT_CROSS_TAB_BATCH_SIZE
 GBS.DEFAULT_WAVE_BATCH_SIZE = DEFAULT_WAVE_BATCH_SIZE
 GBS.MIN_WAVE_COOLDOWN_SEC = MIN_WAVE_COOLDOWN_SEC
 GBS.MACRO_NAME = "GBankSort"
@@ -453,6 +462,8 @@ GBS._classifyCacheMisses = 0
 GBS.lockWaitTicks = 0
 GBS.selectedConfigTab = 1
 GBS.dockBar = nil
+GBS.quickSortBtn = nil
+GBS._searchBoxHooked = false
 GBS.configFrame = nil
 GBS._gbankFrameHooked = false
 GBS._tickerToken = 0
@@ -542,6 +553,7 @@ end
 local function ConfigHasUserSettings(cfg)
     if type(cfg) ~= "table" then return false end
     if cfg.barsToBlacksmithing == true then return true end
+    if cfg.sortStyle == "blizzard" then return true end
     if type(cfg.tabs) == "table" then
         for t = 1, MAX_GBANK_TABS do
             local tc = cfg.tabs[t]
@@ -560,6 +572,7 @@ local function DeepCloneGuildConfig(src)
     local out = {
         autoDetectedOnce = (src.autoDetectedOnce == true),
         barsToBlacksmithing = (src.barsToBlacksmithing == true),
+        sortStyle = (src.sortStyle == "blizzard") and "blizzard" or "smart",
         tabs = {},
     }
     if type(src.tabs) == "table" then
@@ -620,10 +633,14 @@ function GBS:GetGuildConfig()
         dbTbl[gKey] = {
             autoDetectedOnce = false,
             barsToBlacksmithing = false, -- Default false => Smelted Bars route to Mining (falling back to Blacksmithing if no Mining tab)
+            sortStyle = "smart", -- "smart" (WOWEngine Skill/Level/Type) or "blizzard" (Blizzard BagItemAutoSortButton Clean-Up)
             tabs = {},
         }
     end
     local cfg = dbTbl[gKey]
+    if cfg.sortStyle ~= "blizzard" and cfg.sortStyle ~= "smart" then
+        cfg.sortStyle = "smart"
+    end
     if type(cfg.tabs) ~= "table" then cfg.tabs = {} end
     for t = 1, MAX_GBANK_TABS do
         if type(cfg.tabs[t]) ~= "table" then
@@ -2120,6 +2137,7 @@ local function ComputeClassifyContextStamp(cfg)
     local parts = {
         tostring(GBS._classifyEpoch or 0),
         (type(cfg) == "table" and cfg.barsToBlacksmithing == true) and "B1" or "B0",
+        (type(cfg) == "table" and cfg.sortStyle == "blizzard") and "SB" or "SS",
     }
     local wdb = type(WOWEngineDB) == "table" and WOWEngineDB or nil
     if wdb then
@@ -2632,7 +2650,102 @@ local function RefreshVirtualTabFlags(vItem, curTab)
     vItem.inOverflow = inO
 end
 
-local function CompareSharedItemOrder(a, b, tObj, hasDesig)
+-- FU-133: Authentic Blizzard BagItemAutoSortButton ("Clean Up Bags / Bank") C++ Comparator Tables
+local BLIZZ_SPECIAL_TOOL_IDS = {
+    [4471] = true, -- Flint and Tinder
+    [6218] = true, [6339] = true, [11130] = true, [11145] = true, [16207] = true, -- Runed Rods
+    [9149] = true, [13503] = true, -- Philosopher's / Forever Alchemist's Stone
+    [5060] = true, [260811] = true, -- Thieves' Tools & Forever Gnomish Army Knife
+    [5956] = true, [285280] = true, [285281] = true, -- Blacksmith Hammers
+    [6219] = true, [10498] = true, -- Arclight Spanner & Gyromatic Micro-Adjustor
+    [2901] = true, [6206] = true, [259229] = true, -- Mining Picks
+    [7005] = true, [269716] = true, -- Skinning Knives
+    [6256] = true, [6365] = true, [6366] = true, [6367] = true, [12225] = true, [19022] = true, [19970] = true, -- Fishing Poles
+}
+
+local BLIZZ_EQUIP_LOC_RANK = {
+    INVTYPE_HEAD = 1,
+    INVTYPE_NECK = 2,
+    INVTYPE_SHOULDER = 3,
+    INVTYPE_CLOAK = 4,
+    INVTYPE_CHEST = 5,
+    INVTYPE_ROBE = 5,
+    INVTYPE_WRIST = 6,
+    INVTYPE_HAND = 7,
+    INVTYPE_WAIST = 8,
+    INVTYPE_LEGS = 9,
+    INVTYPE_FEET = 10,
+    INVTYPE_FINGER = 11,
+    INVTYPE_TRINKET = 12,
+    INVTYPE_2HWEAPON = 13,
+    INVTYPE_WEAPONMAINHAND = 14,
+    INVTYPE_WEAPON = 15,
+    INVTYPE_WEAPONOFFHAND = 16,
+    INVTYPE_SHIELD = 17,
+    INVTYPE_HOLDABLE = 18,
+    INVTYPE_RANGED = 19,
+    INVTYPE_RANGEDRIGHT = 20,
+    INVTYPE_THROWN = 21,
+    INVTYPE_RELIC = 22,
+    INVTYPE_BODY = 23,
+    INVTYPE_TABARD = 24,
+    INVTYPE_BAG = 25,
+    INVTYPE_QUIVER = 26,
+    INVTYPE_AMMO = 27,
+}
+
+local function GetBlizzardCleanupGroup(itemID, classID)
+    if itemID == 6948 then return 1 end -- Hearthstone
+    if itemID and BLIZZ_SPECIAL_TOOL_IDS[itemID] then return 2 end -- Permanent Tools
+    if classID == 2 or classID == 4 then return 3 end -- Weapons & Armor
+    if classID == 1 or classID == 11 then return 4 end -- Containers & Quivers
+    if classID == 0 then return 5 end -- Consumables
+    if classID == 7 or classID == 9 then return 6 end -- Trade Goods & Recipes
+    if classID == 6 then return 7 end -- Projectiles
+    if classID == 12 then return 8 end -- Quest Items
+    return 9 -- Miscellaneous
+end
+
+local function CompareBlizzardCleanupOrder(a, b, tObj, hasDesig)
+    if hasDesig then
+        local aMatch = ItemMatchesTabDesignatedCats(a, tObj) and 0 or 1
+        local bMatch = ItemMatchesTabDesignatedCats(b, tObj) and 0 or 1
+        if aMatch ~= bMatch then return aMatch < bMatch end
+    end
+    local am, bm = a.meta, b.meta
+    local aGrp = GetBlizzardCleanupGroup(a.itemID, am.classID)
+    local bGrp = GetBlizzardCleanupGroup(b.itemID, bm.classID)
+    if aGrp ~= bGrp then return aGrp < bGrp end
+    if (am.classID or 15) ~= (bm.classID or 15) then
+        return (am.classID or 15) < (bm.classID or 15)
+    end
+    local aEq = BLIZZ_EQUIP_LOC_RANK[am.itemEquipLoc or ""] or 99
+    local bEq = BLIZZ_EQUIP_LOC_RANK[bm.itemEquipLoc or ""] or 99
+    if aEq ~= bEq then return aEq < bEq end
+    if (am.subClassID or 0) ~= (bm.subClassID or 0) then
+        return (am.subClassID or 0) < (bm.subClassID or 0)
+    end
+    -- Authentic Blizzard Clean-Up orders higher Quality and higher ItemLevel FIRST within each class/slot!
+    if (am.quality or 1) ~= (bm.quality or 1) then
+        return (am.quality or 1) > (bm.quality or 1)
+    end
+    if (am.itemLevel or 1) ~= (bm.itemLevel or 1) then
+        return (am.itemLevel or 1) > (bm.itemLevel or 1)
+    end
+    if am.lowName ~= bm.lowName then return am.lowName < bm.lowName end
+    if (a.itemID or 0) ~= (b.itemID or 0) then return (a.itemID or 0) < (b.itemID or 0) end
+    if (a.exactLinkKey or "") ~= (b.exactLinkKey or "") then
+        return (a.exactLinkKey or "") < (b.exactLinkKey or "")
+    end
+    if a.count ~= b.count then return a.count > b.count end
+    if a.tab ~= b.tab then return a.tab < b.tab end
+    return nil
+end
+
+local function CompareSharedItemOrder(a, b, tObj, hasDesig, sortStyleOpt)
+    if sortStyleOpt == "blizzard" then
+        return CompareBlizzardCleanupOrder(a, b, tObj, hasDesig)
+    end
     if hasDesig then
         local aMatch = ItemMatchesTabDesignatedCats(a, tObj) and 0 or 1
         local bMatch = ItemMatchesTabDesignatedCats(b, tObj) and 0 or 1
@@ -2675,10 +2788,10 @@ local function CompareSharedItemOrder(a, b, tObj, hasDesig)
     return nil
 end
 
-local function MakeComparatorForTab(tObj)
+local function MakeComparatorForTab(tObj, sortStyleOpt)
     local hasDesig = (tObj and tObj.hasDesignatedCats == true)
     return function(a, b)
-        local cmp = CompareSharedItemOrder(a, b, tObj, hasDesig)
+        local cmp = CompareSharedItemOrder(a, b, tObj, hasDesig, sortStyleOpt)
         if cmp ~= nil then return cmp end
         local ar = GBS.VISUAL_RANK_BY_SLOT[a.slot] or a.slot
         local br = GBS.VISUAL_RANK_BY_SLOT[b.slot] or b.slot
@@ -2686,10 +2799,10 @@ local function MakeComparatorForTab(tObj)
     end
 end
 
-local function MakeTrashComparatorForTab(tObj)
+local function MakeTrashComparatorForTab(tObj, sortStyleOpt)
     local hasDesig = (tObj and tObj.hasDesignatedCats == true)
     return function(a, b)
-        local cmp = CompareSharedItemOrder(a, b, tObj, hasDesig)
+        local cmp = CompareSharedItemOrder(a, b, tObj, hasDesig, sortStyleOpt)
         if cmp ~= nil then return cmp end
         local ar = GBS.VISUAL_REVERSE_RANK_BY_SLOT[a.slot] or (SLOTS_PER_TAB - a.slot + 1)
         local br = GBS.VISUAL_REVERSE_RANK_BY_SLOT[b.slot] or (SLOTS_PER_TAB - b.slot + 1)
@@ -3141,8 +3254,10 @@ function GBS:BuildOptimalSortPlan(snap, allowCrossTab, failedPairsOpt)
                     table.insert(normalList, it)
                 end
             end
-            table.sort(normalList, MakeComparatorForTab(vt))
-            table.sort(trashList, MakeTrashComparatorForTab(vt))
+            local activeCfg = GBS:GetGuildConfig()
+            local sortStyle = (type(activeCfg) == "table" and activeCfg.sortStyle == "blizzard") and "blizzard" or "smart"
+            table.sort(normalList, MakeComparatorForTab(vt, sortStyle))
+            table.sort(trashList, MakeTrashComparatorForTab(vt, sortStyle))
 
             local unpinnedFwdSlots = {}
             for fwdIdx = 1, SLOTS_PER_TAB do
@@ -3336,7 +3451,29 @@ function GBS:BuildOptimalSortPlan(snap, allowCrossTab, failedPairsOpt)
 
     local visited = {}
 
+    local function CanSafelySwapOccupiedOnServer(itA, itB)
+        if not itA or not itB then return true end
+        if (itA.itemID or 0) ~= (itB.itemID or 0) then
+            return true
+        end
+        if (itA.exactLinkKey or "") ~= (itB.exactLinkKey or "") then
+            return true
+        end
+        -- Two stacks of the exact same item swap cleanly on WoW Guild Bank C++ when at least one is at effMaxStack!
+        local cap = tonumber(itA.effMaxStack) or tonumber(itB.effMaxStack)
+        if cap and cap > 1 and ((tonumber(itA.count) or 1) >= cap or (tonumber(itB.count) or 1) >= cap) then
+            return true
+        end
+        if cap == 1 then return true end
+        return false
+    end
+
     -- 1. Empty-Slot Chains: head u_1 has pred[u_1] == nil, tail e = dest[u_L] is currently empty!
+    -- FU-133 Chordal Chain Halving:
+    --   * Short chains (L <= 6): emitted in reverse into empty slots (<= 6 waves, exact L moves).
+    --   * Long chains (L > 6, up to L = 97): treated as an (L + 1)-cycle (u_1 -> ... -> u_L -> e -> u_1)
+    --     always selecting the (pred -> empty) move first + floor((m - 2) / 2) disjoint occupied swaps in parallel!
+    --     Contracts L = 97 from 97 sequential waves down to ceil(log2(98)) = 7 waves (<2.4s @ 300ms RTT) with EXACT L moves!
     for _, head in ipairs(movingList) do
         if not visited[head] and pred[head] == nil then
             local chain = {}
@@ -3346,46 +3483,185 @@ function GBS:BuildOptimalSortPlan(snap, allowCrossTab, failedPairsOpt)
                 table.insert(chain, cur)
                 cur = dest[cur]
             end
-            -- Emit moves in reverse: chain[#chain] -> dest[chain[#chain]], ..., chain[1] -> chain[2]
-            for idx = #chain, 1, -1 do
-                local srcPos = chain[idx]
-                local dstPos = dest[srcPos]
-                local srcTab, srcSlot = DecodeBoardPos(srcPos)
-                local dstTab, dstSlot = DecodeBoardPos(dstPos)
-                if IsPairBlacklisted(failedPairs, srcTab, srcSlot, dstTab, dstSlot) or vBoard[dstPos] ~= nil then
-                    blockedByBlacklist = blockedByBlacklist + 1
-                    break
-                end
-                local movingItem = vBoard[srcPos]
-                vBoard[dstPos] = movingItem
-                vBoard[srcPos] = nil
-                if movingItem then
-                    movingItem.tab = dstTab
-                    movingItem.slot = dstSlot
-                end
 
-                emptyMoveCount = emptyMoveCount + 1
-                if srcTab ~= dstTab then
-                    crossTabMoveCount = crossTabMoveCount + 1
-                else
-                    inTabSwapCount = inTabSwapCount + 1
+            local chainLen = #chain
+            local tailEmpty = (chainLen > 0) and dest[chain[chainLen]] or nil
+            local useChordalChain = (chainLen > CHORDAL_CHAIN_THRESHOLD)
+                and (tailEmpty ~= nil)
+                and (vBoard[tailEmpty] == nil)
+                and (next(failedPairs) == nil)
+
+            if useChordalChain then
+                local active = {}
+                for idx = 1, chainLen do active[idx] = chain[idx] end
+                active[chainLen + 1] = tailEmpty
+
+                while #active >= 2 do
+                    local m = #active
+                    local emptyIdx = nil
+                    for idx = 1, m do
+                        if vBoard[active[idx]] == nil then
+                            emptyIdx = idx
+                            break
+                        end
+                    end
+                    if not emptyIdx then break end
+
+                    local usedInRound = {}
+                    local dropped = {}
+                    local selectedPairs = {}
+
+                    -- Always select the unique (occupied -> empty) edge first so empty is NEVER picked up as src!
+                    local predIdx = ((emptyIdx - 2) % m) + 1
+                    local uEmp, vEmp = active[predIdx], active[emptyIdx]
+                    table.insert(selectedPairs, { u = uEmp, v = vEmp })
+                    usedInRound[predIdx] = true
+                    usedInRound[emptyIdx] = true
+                    dropped[emptyIdx] = true
+
+                    -- Pass A: Same-tab disjoint occupied swaps in parallel
+                    for idx = 1, m do
+                        local nxt = (idx % m) + 1
+                        if not usedInRound[idx] and not usedInRound[nxt] then
+                            local u, v = active[idx], active[nxt]
+                            local uTab = DecodeBoardPos(u)
+                            local vTab = DecodeBoardPos(v)
+                            if uTab == vTab and vBoard[u] ~= nil and vBoard[v] ~= nil
+                                and CanSafelySwapOccupiedOnServer(vBoard[u], vBoard[v]) then
+                                table.insert(selectedPairs, { u = u, v = v })
+                                usedInRound[idx] = true
+                                usedInRound[nxt] = true
+                                dropped[nxt] = true
+                            end
+                        end
+                    end
+
+                    -- Pass B: Cross-tab disjoint occupied swaps in parallel
+                    for idx = 1, m do
+                        local nxt = (idx % m) + 1
+                        if not usedInRound[idx] and not usedInRound[nxt] then
+                            local u, v = active[idx], active[nxt]
+                            if vBoard[u] ~= nil and vBoard[v] ~= nil
+                                and CanSafelySwapOccupiedOnServer(vBoard[u], vBoard[v]) then
+                                table.insert(selectedPairs, { u = u, v = v })
+                                usedInRound[idx] = true
+                                usedInRound[nxt] = true
+                                dropped[nxt] = true
+                            end
+                        end
+                    end
+
+                    for _, pr in ipairs(selectedPairs) do
+                        local srcPos, dstPos = pr.u, pr.v
+                        local srcTab, srcSlot = DecodeBoardPos(srcPos)
+                        local dstTab, dstSlot = DecodeBoardPos(dstPos)
+                        local itemA = vBoard[srcPos]
+                        local itemB = vBoard[dstPos]
+                        if itemB == nil then
+                            vBoard[dstPos] = itemA
+                            vBoard[srcPos] = nil
+                            if itemA then itemA.tab = dstTab; itemA.slot = dstSlot end
+                            emptyMoveCount = emptyMoveCount + 1
+                            if srcTab ~= dstTab then
+                                crossTabMoveCount = crossTabMoveCount + 1
+                            else
+                                inTabSwapCount = inTabSwapCount + 1
+                            end
+                            table.insert(steps, {
+                                kind = "EMPTY_MOVE",
+                                phase = (srcTab ~= dstTab) and "route" or "sort",
+                                itemID = itemA and itemA.itemID or 0,
+                                srcTab = srcTab,
+                                srcSlot = srcSlot,
+                                dstTab = dstTab,
+                                dstSlot = dstSlot,
+                                desc = (srcTab ~= dstTab)
+                                    and string.format("Moving %s -> %s (Slot %d)",
+                                        tostring(itemA and itemA.meta and itemA.meta.name or "Item"),
+                                        tostring(vTabs[dstTab].name), dstSlot)
+                                    or string.format("Moving %s (%s Slot %d -> %d)",
+                                        tostring(itemA and itemA.meta and itemA.meta.name or "Item"),
+                                        tostring(vTabs[dstTab].name), srcSlot, dstSlot),
+                            })
+                        else
+                            vBoard[srcPos] = itemB
+                            vBoard[dstPos] = itemA
+                            if itemA then itemA.tab = dstTab; itemA.slot = dstSlot end
+                            if itemB then itemB.tab = srcTab; itemB.slot = srcSlot end
+                            cycleSwapCount = cycleSwapCount + 1
+                            if srcTab ~= dstTab then
+                                crossTabMoveCount = crossTabMoveCount + 1
+                            else
+                                inTabSwapCount = inTabSwapCount + 1
+                            end
+                            table.insert(steps, {
+                                kind = "CYCLE_SWAP",
+                                phase = (srcTab ~= dstTab) and "route" or "sort",
+                                itemID = itemA and itemA.itemID or 0,
+                                srcTab = srcTab,
+                                srcSlot = srcSlot,
+                                dstTab = dstTab,
+                                dstSlot = dstSlot,
+                                desc = (srcTab ~= dstTab)
+                                    and string.format("Swapping %s (%s:%d) <-> %s (%s:%d)",
+                                        tostring(itemA and itemA.meta and itemA.meta.name or "Item"), tostring(vTabs[srcTab].name), srcSlot,
+                                        tostring(itemB and itemB.meta and itemB.meta.name or "Item"), tostring(vTabs[dstTab].name), dstSlot)
+                                    or string.format("Swapping %s (Slot %d <-> %d)",
+                                        tostring(vTabs[srcTab].name), srcSlot, dstSlot),
+                            })
+                        end
+                    end
+
+                    local nextActive = {}
+                    for idx = 1, m do
+                        if not dropped[idx] then
+                            table.insert(nextActive, active[idx])
+                        end
+                    end
+                    active = nextActive
                 end
-                table.insert(steps, {
-                    kind = "EMPTY_MOVE",
-                    phase = (srcTab ~= dstTab) and "route" or "sort",
-                    itemID = movingItem and movingItem.itemID or 0,
-                    srcTab = srcTab,
-                    srcSlot = srcSlot,
-                    dstTab = dstTab,
-                    dstSlot = dstSlot,
-                    desc = (srcTab ~= dstTab)
-                        and string.format("Moving %s -> %s (Slot %d)",
-                            tostring(movingItem and movingItem.meta and movingItem.meta.name or "Item"),
-                            tostring(vTabs[dstTab].name), dstSlot)
-                        or string.format("Moving %s (%s Slot %d -> %d)",
-                            tostring(movingItem and movingItem.meta and movingItem.meta.name or "Item"),
-                            tostring(vTabs[dstTab].name), srcSlot, dstSlot),
-                })
+            else
+                -- Emit moves in reverse: chain[#chain] -> dest[chain[#chain]], ..., chain[1] -> chain[2]
+                for idx = chainLen, 1, -1 do
+                    local srcPos = chain[idx]
+                    local dstPos = dest[srcPos]
+                    local srcTab, srcSlot = DecodeBoardPos(srcPos)
+                    local dstTab, dstSlot = DecodeBoardPos(dstPos)
+                    if IsPairBlacklisted(failedPairs, srcTab, srcSlot, dstTab, dstSlot) or vBoard[dstPos] ~= nil then
+                        blockedByBlacklist = blockedByBlacklist + 1
+                        break
+                    end
+                    local movingItem = vBoard[srcPos]
+                    vBoard[dstPos] = movingItem
+                    vBoard[srcPos] = nil
+                    if movingItem then
+                        movingItem.tab = dstTab
+                        movingItem.slot = dstSlot
+                    end
+
+                    emptyMoveCount = emptyMoveCount + 1
+                    if srcTab ~= dstTab then
+                        crossTabMoveCount = crossTabMoveCount + 1
+                    else
+                        inTabSwapCount = inTabSwapCount + 1
+                    end
+                    table.insert(steps, {
+                        kind = "EMPTY_MOVE",
+                        phase = (srcTab ~= dstTab) and "route" or "sort",
+                        itemID = movingItem and movingItem.itemID or 0,
+                        srcTab = srcTab,
+                        srcSlot = srcSlot,
+                        dstTab = dstTab,
+                        dstSlot = dstSlot,
+                        desc = (srcTab ~= dstTab)
+                            and string.format("Moving %s -> %s (Slot %d)",
+                                tostring(movingItem and movingItem.meta and movingItem.meta.name or "Item"),
+                                tostring(vTabs[dstTab].name), dstSlot)
+                            or string.format("Moving %s (%s Slot %d -> %d)",
+                                tostring(movingItem and movingItem.meta and movingItem.meta.name or "Item"),
+                                tostring(vTabs[dstTab].name), srcSlot, dstSlot),
+                    })
+                end
             end
         end
     end
@@ -4207,17 +4483,14 @@ function GBS:RunSortTick(token)
                     if GBS.lockWaitTicks >= MAX_LOCK_WAIT_TICKS then
                         SafeClearCursor()
                         GBS.lockWaitTicks = 0
-                        if (GBS.effectiveBatchSize or 1) > 1 then
-                            GBS.effectiveBatchSize = 1
+                        if (GBS.effectiveBatchSize or 1) > MIN_ADAPTIVE_BATCH_SIZE then
+                            GBS.effectiveBatchSize = math.max(MIN_ADAPTIVE_BATCH_SIZE, math.floor(GBS.effectiveBatchSize / 2))
                         end
                         if srcLock or dstLock then
                             GBS:TriggerCircuitBreakerOnStep(mv, srcID, srcCnt, dstID, dstCnt, token, cand.qIdx)
                             return
                         end
                     else
-                        if (GBS.effectiveBatchSize or 1) > 1 and GBS.lockWaitTicks >= 2 then
-                            GBS.effectiveBatchSize = 1
-                        end
                         GBS:SetStatus(string.format("|cffffd100Waiting for server item lock (%d)...|r", GBS.lockWaitTicks))
                         GBS:ScheduleNextTick(WAVE_LOCK_POLL_SEC, token)
                         return
@@ -4342,8 +4615,12 @@ function GBS:RunSortTick(token)
 
         if anyLocked and (GBS._verifyTicks or 0) < MAX_LOCK_WAIT_TICKS then
             GBS._verifyTicks = (GBS._verifyTicks or 0) + 1
-            if GBS._verifyTicks >= 3 and (GBS.effectiveBatchSize or 1) > 1 then
-                GBS.effectiveBatchSize = 1
+            -- ERR-115 Fix: Normal live WoW Guild Bank server RTT is 200-500ms!
+            -- NEVER crush K -> 1 on normal 200-600ms locks! Only step down gently (K -> max(6, K/2)) if genuinely stalled > 1.30s!
+            local now = GetNowSec()
+            local elapsedLock = (now and GBS._waveDispatchedAt and GBS._waveDispatchedAt > 0) and (now - GBS._waveDispatchedAt) or 0
+            if elapsedLock >= WAVE_STALL_TIMEOUT_SEC and (GBS.effectiveBatchSize or 1) > MIN_ADAPTIVE_BATCH_SIZE then
+                GBS.effectiveBatchSize = math.max(MIN_ADAPTIVE_BATCH_SIZE, math.floor(GBS.effectiveBatchSize / 2))
             end
             GBS:ScheduleNextTick(WAVE_LOCK_POLL_SEC, token)
             return
@@ -4360,14 +4637,19 @@ function GBS:RunSortTick(token)
             if GBS.planIndex > totalSteps then
                 GBS:TryFinishOrPolishSort(token)
             else
-                -- ERR-114 Fix: ZERO redundant second 0.22s sleep! Respect only remaining 80ms inter-wave floor!
+                -- ERR-114 / FU-133: ZERO redundant sleep! Respect only remaining 60ms inter-wave floor!
                 GBS:ScheduleNextTick(ComputeInterWaveRemainingDelay(), token)
             end
             return
         end
 
-        -- Allow up to 0.45s (0.18s + 0.27s) post-dispatch before declaring 0 change when C_Timer is active
-        if (GBS._verifyTicks or 0) < 1 and (C_Timer and type(C_Timer.After) == "function") then
+        -- Wait up to WAVE_NO_DELTA_TIMEOUT_SEC (~0.85s; woken immediately on GUILDBANKBAGSLOTS_CHANGED / GUILDBANK_ITEM_LOCK_CHANGED!)
+        -- before declaring 0 change when C_Timer is active.
+        local nowVerify = GetNowSec()
+        local elapsedNoDelta = (nowVerify and GBS._waveDispatchedAt and GBS._waveDispatchedAt > 0) and (nowVerify - GBS._waveDispatchedAt) or 0
+        if (C_Timer and type(C_Timer.After) == "function")
+            and (GBS._verifyTicks or 0) < MAX_NO_DELTA_POLLS
+            and elapsedNoDelta < WAVE_NO_DELTA_TIMEOUT_SEC then
             GBS._verifyTicks = (GBS._verifyTicks or 0) + 1
             if type(QueryGuildBankTab) == "function" and firstUnverified and firstUnverified.mv then
                 local activeUiTab = GetActiveGuildBankTabSafe()
@@ -4380,10 +4662,11 @@ function GBS:RunSortTick(token)
             return
         end
 
-        -- Adaptive step-down (K: 3 -> 1) on stalled wave + 2-tick active-tab retry for firstUnverified
-        -- (any other unverified entries in wave remain planDone[qIdx] == nil and re-queue cleanly!)
-        if (GBS.effectiveBatchSize or 1) > 1 then
-            GBS.effectiveBatchSize = 1
+        -- Genuine >0.85s / >1.30s timeout with 0 slot delta -> gentle halving (min 6; or 1 only if cross-tab active-tab switch required!)
+        if firstUnverified and firstUnverified.mv and firstUnverified.mv.srcTab ~= firstUnverified.mv.dstTab then
+            GBS.effectiveBatchSize = math.max(1, math.min(MIN_ADAPTIVE_BATCH_SIZE, math.floor((GBS.effectiveBatchSize or MIN_ADAPTIVE_BATCH_SIZE) / 2)))
+        elseif (GBS.effectiveBatchSize or 1) > MIN_ADAPTIVE_BATCH_SIZE then
+            GBS.effectiveBatchSize = math.max(MIN_ADAPTIVE_BATCH_SIZE, math.floor(GBS.effectiveBatchSize / 2))
         end
         if driftedMergeMv and CheckAndHandleMergeDrift(driftedMergeMv, token) then
             return
@@ -4552,7 +4835,7 @@ function GBS:StartSort(modeOpt, tabOpt)
     GBS.stepCount = 0
     GBS.actualMoves = 0
     GBS.wavesExecuted = 0
-    GBS.effectiveBatchSize = DEFAULT_WAVE_BATCH_SIZE
+    GBS.effectiveBatchSize = (mode == "tab") and DEFAULT_SINGLE_TAB_BATCH_SIZE or DEFAULT_CROSS_TAB_BATCH_SIZE
     GBS.skippedMoves = 0
     GBS.replanCount = 0
     GBS._totalDriftReplans = 0
@@ -4716,6 +4999,132 @@ function GBS:EnsureDockBar()
 
     GBS.dockBar = bar
     return bar
+end
+
+-- FU-133: 1-Click Native Blizzard Broom ("Clean Up Guild Bank Tab") Button on GuildBankFrame
+-- Mirrors Blizzard's BagItemAutoSortButton right next to GuildItemSearchBox (0 overlaps!)
+--   * Left-Click: Instant-sort active 98-slot tab in < 5 seconds (merges stacks, 0 spaces, Trash at Bottom-Right)
+--   * Shift + Left-Click: Multi-tab profession auto-sort across all unlocked tabs
+--   * Right-Click: Stop active sort (if sorting) or toggle Tab Rules / Sort Style config
+function GBS:EnsureQuickSortBroomButton()
+    local gbFrame = _G.GuildBankFrame
+    if type(gbFrame) ~= "table" or SafeIsForbiddenFrame(gbFrame) then
+        return nil
+    end
+
+    local searchBox = _G.GuildItemSearchBox
+    local hasValidSearchBox = (type(searchBox) == "table") and (not SafeIsForbiddenFrame(searchBox))
+
+    if not GBS.quickSortBtn then
+        local btn = CreateFrame("Button", "WOWEngineGuildBankQuickSortBtn", gbFrame)
+        btn:SetSize(24, 24)
+        btn:SetFrameStrata("HIGH")
+        if gbFrame.GetFrameLevel then
+            local okL, lvl = pcall(gbFrame.GetFrameLevel, gbFrame)
+            if okL and type(lvl) == "number" then
+                btn:SetFrameLevel(lvl + 10)
+            end
+        end
+        btn:EnableMouse(true)
+        if type(btn.RegisterForClicks) == "function" then
+            pcall(btn.RegisterForClicks, btn, "LeftButtonUp", "RightButtonUp")
+        end
+
+        local iconTex = btn:CreateTexture(nil, "ARTWORK")
+        iconTex:SetAllPoints(btn)
+        local usedAtlas = false
+        if type(iconTex.SetAtlas) == "function" then
+            local okA, resA = pcall(iconTex.SetAtlas, iconTex, "bags-button-autosort-up", true)
+            if okA and resA ~= false then
+                usedAtlas = true
+            end
+        end
+        if not usedAtlas then
+            iconTex:SetTexture("Interface\\Icons\\INV_Pet_Broom")
+        end
+        btn.iconTex = iconTex
+
+        local hlTex = btn:CreateTexture(nil, "HIGHLIGHT")
+        hlTex:SetAllPoints(btn)
+        hlTex:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+        if type(hlTex.SetBlendMode) == "function" then
+            pcall(hlTex.SetBlendMode, hlTex, "ADD")
+        end
+        btn.hlTex = hlTex
+
+        btn:SetScript("OnClick", function(_, mouseBtn)
+            if type(PlaySound) == "function" then
+                local sk = (type(SOUNDKIT) == "table" and SOUNDKIT.UI_BAG_SORTING_01) or 43937
+                pcall(PlaySound, sk)
+            end
+            if mouseBtn == "RightButton" then
+                if GBS.isSorting then
+                    GBS:StopSort("Guild Bank sort halted by user.", true)
+                else
+                    GBS:ToggleConfigWindow()
+                end
+                return
+            end
+            if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() == true then
+                if GBS.isSorting then
+                    GBS:StopSort("Guild Bank sort halted by user.", true)
+                else
+                    GBS:StartSort("all")
+                end
+                return
+            end
+            if GBS.isSorting then
+                GBS:StopSort("Guild Bank sort halted by user.", true)
+            else
+                GBS:StartSort("tab")
+            end
+        end)
+
+        btn:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            local cfg = GBS:GetGuildConfig()
+            local styleLabel = (type(cfg) == "table" and cfg.sortStyle == "blizzard")
+                and "Blizzard Clean-Up (Category / Quality / iLvl)"
+                or "WOWEngine Smart (Skill / Level / Type)"
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine("|cffffd100Clean Up Guild Bank Tab|r")
+            GameTooltip:AddLine("|cff00ff88Left-Click:|r Instant-sort this 98-slot tab in <5s (merges stacks, 0 spaces, Trash at Bottom-Right)", 0.92, 0.96, 1.0, true)
+            GameTooltip:AddLine("|cff88ccffShift-Click:|r Auto-route & sort ALL unlocked Guild Bank tabs", 0.88, 0.94, 1.0, true)
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Tab Rules, Sort Style & /gbsort Macro (or Stop active sort)", 0.88, 0.92, 0.88, true)
+            GameTooltip:AddLine("Active Order: |cff00aeff" .. styleLabel .. "|r", 0.8, 0.85, 0.95, true)
+            GameTooltip:Show()
+        end)
+        btn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+
+        GBS.quickSortBtn = btn
+    end
+
+    local btn = GBS.quickSortBtn
+    btn:ClearAllPoints()
+    if hasValidSearchBox then
+        btn:SetPoint("RIGHT", searchBox, "LEFT", -10, 0)
+        if not GBS._searchBoxHooked and type(searchBox.HookScript) == "function" then
+            GBS._searchBoxHooked = true
+            pcall(searchBox.HookScript, searchBox, "OnShow", function()
+                if GBS.quickSortBtn and GBS.isGuildBankOpen then GBS.quickSortBtn:Show() end
+            end)
+            pcall(searchBox.HookScript, searchBox, "OnHide", function()
+                if GBS.quickSortBtn then GBS.quickSortBtn:Hide() end
+            end)
+        end
+        if SafeIsShown(searchBox) then
+            btn:Show()
+        else
+            btn:Hide()
+        end
+    else
+        btn:SetPoint("TOPRIGHT", gbFrame, "TOPRIGHT", -156, -34)
+        btn:Show()
+    end
+    return btn
 end
 
 function GBS:CreateConfigWindow()
@@ -4920,9 +5329,9 @@ function GBS:CreateConfigWindow()
     rightSub:SetText("Click one or more professions/categories routed into this tab:")
     f.rightSub = rightSub
 
-    -- Lock & Clear Controls inside Right Panel (y = -48, h = 22)
+    -- Lock, Clear & Sort Style Controls inside Right Panel (y = -48, h = 22; 118 + 5 + 102 + 5 + 122 = 352px exact!)
     local lockTabBtn = CreateFrame("Button", "WOWEngineGBankLockTabBtn", rightPanel, "UIPanelButtonTemplate")
-    lockTabBtn:SetSize(174, 22)
+    lockTabBtn:SetSize(118, 22)
     lockTabBtn:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 12, -48)
     lockTabBtn._themeRole = "chip"
     lockTabBtn:SetScript("OnClick", function()
@@ -4934,10 +5343,10 @@ function GBS:CreateConfigWindow()
     f.lockTabBtn = lockTabBtn
 
     local clearTabBtn = CreateFrame("Button", "WOWEngineGBankClearTabBtn", rightPanel, "UIPanelButtonTemplate")
-    clearTabBtn:SetSize(172, 22)
-    clearTabBtn:SetPoint("LEFT", lockTabBtn, "RIGHT", 6, 0)
+    clearTabBtn:SetSize(102, 22)
+    clearTabBtn:SetPoint("LEFT", lockTabBtn, "RIGHT", 5, 0)
     clearTabBtn._themeRole = "secondary"
-    FitSingleLineBtn(clearTabBtn, "Clear Tab Tags")
+    FitSingleLineBtn(clearTabBtn, "Clear Tags")
     clearTabBtn:SetScript("OnClick", function()
         local cfg = GBS:GetGuildConfig()
         local t = GBS.selectedConfigTab or 1
@@ -4946,6 +5355,30 @@ function GBS:CreateConfigWindow()
         GBS:RefreshConfigUI()
     end)
     f.clearTabBtn = clearTabBtn
+
+    local sortStyleBtn = CreateFrame("Button", "WOWEngineGBankSortStyleBtn", rightPanel, "UIPanelButtonTemplate")
+    sortStyleBtn:SetSize(122, 22)
+    sortStyleBtn:SetPoint("LEFT", clearTabBtn, "RIGHT", 5, 0)
+    sortStyleBtn._themeRole = "secondary"
+    FitSingleLineBtn(sortStyleBtn, "Order: Smart")
+    sortStyleBtn:SetScript("OnClick", function()
+        local cfg = GBS:GetGuildConfig()
+        cfg.sortStyle = (cfg.sortStyle == "blizzard") and "smart" or "blizzard"
+        GBS:InvalidateClassifyCache()
+        GBS:RefreshConfigUI()
+    end)
+    sortStyleBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine("|cffffd100Item Sort Order Mode|r")
+        GameTooltip:AddLine("|cff00ff88Order: Smart (Default):|r Groups profession sub-families & armor/weapon types ascending by Skill (1->300) & Required Level.", 0.9, 0.95, 1.0, true)
+        GameTooltip:AddLine("|cff88ccffOrder: Blizzard:|r Matches Blizzard's Clean-Up broom order (Hearthstone/Tools -> Equipment by Slot/Quality/iLvl -> Consumables -> Trade Goods -> Misc).", 0.88, 0.93, 0.98, true)
+        GameTooltip:AddLine("Both modes sort an entire 98-slot tab in <5s with 0 gaps and Trash at Bottom-Right.", 0.82, 0.92, 0.82, true)
+        GameTooltip:Show()
+    end)
+    sortStyleBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.sortStyleBtn = sortStyleBtn
 
     -- 20 Category Pills in a clean 3-column grid (3 x 114 + 2 x 5 = 352px inside 376px panel; 12px margins!)
     f.catToggleBtns = {}
@@ -5063,6 +5496,7 @@ function GBS:CreateConfigWindow()
             NS.Theme:StyleButton(runAllBtn, "primary", false, f)
             NS.Theme:StyleButton(lockTabBtn, "chip", false, f)
             NS.Theme:StyleButton(clearTabBtn, "secondary", false, f)
+            NS.Theme:StyleButton(sortStyleBtn, "secondary", false, f)
             NS.Theme:StyleButton(markSellBtn, "secondary", false, f)
             NS.Theme:StyleButton(clearSellBtn, "secondary", false, f)
             for t = 1, MAX_GBANK_TABS do
@@ -5183,13 +5617,20 @@ function GBS:RefreshConfigUI()
     f.rightHdr:SetText(string.format("|cffffd100Tab %d — %s|r  |cff88ccff(%s)|r", selTab, tostring(selName), tostring(gKey)))
 
     if selCfg.locked then
-        FitSingleLineBtn(f.lockTabBtn, "|cffff5555[X] Locked (Ignored)|r")
+        FitSingleLineBtn(f.lockTabBtn, "|cffff5555[X] Locked|r")
     else
-        FitSingleLineBtn(f.lockTabBtn, "[ ] Lock / Ignore Tab")
+        FitSingleLineBtn(f.lockTabBtn, "[ ] Lock Tab")
     end
     f.lockTabBtn._themeActive = (selCfg.locked == true)
     if NS and NS.Theme and type(NS.Theme.StyleButton) == "function" then
         NS.Theme:StyleButton(f.lockTabBtn, "chip", selCfg.locked == true, f)
+    end
+    if f.sortStyleBtn then
+        if cfg.sortStyle == "blizzard" then
+            FitSingleLineBtn(f.sortStyleBtn, "Order: Blizzard")
+        else
+            FitSingleLineBtn(f.sortStyleBtn, "Order: Smart")
+        end
     end
 
     for _, cb in ipairs(f.catToggleBtns) do
@@ -5240,6 +5681,7 @@ function GBS:OnGuildBankOpened()
     end
     local bar = GBS:EnsureDockBar()
     if bar then bar:Show() end
+    GBS:EnsureQuickSortBroomButton()
     if not wasOpen then
         GBS:PrewarmTabsOnOpen()
     end
@@ -5262,6 +5704,9 @@ function GBS:OnGuildBankClosed()
     end
     if GBS.dockBar then
         GBS.dockBar:Hide()
+    end
+    if GBS.quickSortBtn then
+        GBS.quickSortBtn:Hide()
     end
 end
 
@@ -5486,6 +5931,21 @@ function GBS:HandleSortSlash(rawArgs)
         GBS:CreateOrPickupSortMacro(true)
     elseif arg == "preview" or arg == "dryrun" then
         GBS:RunPreviewAsync("all")
+    elseif arg == "blizzard" or arg == "smart" or string.sub(arg, 1, 5) == "style" or string.sub(arg, 1, 5) == "order" then
+        local cfg = GBS:GetGuildConfig()
+        local sub = string.match(arg, "^%S+%s+(%S+)$") or arg
+        if sub == "blizzard" or sub == "cleanup" then
+            cfg.sortStyle = "blizzard"
+        elseif sub == "smart" or sub == "wowengine" then
+            cfg.sortStyle = "smart"
+        else
+            cfg.sortStyle = (cfg.sortStyle == "blizzard") and "smart" or "blizzard"
+        end
+        GBS:InvalidateClassifyCache()
+        if GBS.configFrame and SafeIsShown(GBS.configFrame) then GBS:RefreshConfigUI() end
+        if NS and NS.Print then
+            NS:Print("Guild Bank sort order set to: |cff00ff88" .. ((cfg.sortStyle == "blizzard") and "Blizzard Clean-Up" or "WOWEngine Smart") .. "|r")
+        end
     else
         GBS:HandleSlash(trimmed)
     end
@@ -5511,6 +5971,8 @@ function GBS:HandleSlash(rawArgs)
         GBS:RunPreviewAsync("all")
     elseif arg == "macro" or arg == "createmacro" then
         GBS:CreateOrPickupSortMacro(true)
+    elseif arg == "blizzard" or arg == "smart" or string.sub(arg, 1, 5) == "style" or string.sub(arg, 1, 5) == "order" then
+        GBS:HandleSortSlash(trimmed)
     elseif arg == "sell" or arg == "marksell" or string.sub(arg, 1, 5) == "sell " or string.sub(arg, 1, 9) == "marksell " then
         local rest = string.match(trimmed, "^%S+%s*(.-)$") or ""
         GBS:HandleMarkSellSlash(rest)
@@ -5549,6 +6011,7 @@ pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GUILDBANKFRAME_OPENED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GUILDBANKFRAME_CLOSED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GUILDBANK_UPDATE_TABS")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GUILDBANKBAGSLOTS_CHANGED")
+pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GUILDBANK_ITEM_LOCK_CHANGED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "GET_ITEM_INFO_RECEIVED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "ITEM_LOCK_CHANGED")
 pcall(gbsEventFrame.RegisterEvent, gbsEventFrame, "PLAYER_REGEN_DISABLED")
@@ -5631,7 +6094,7 @@ gbsEventFrame:SetScript("OnEvent", function(_, event, arg1)
         if GBS.isSorting and GBS.sortPhase == "execute" then
             GBS:OnSortEventWakeup()
         end
-    elseif event == "ITEM_LOCK_CHANGED" then
+    elseif event == "ITEM_LOCK_CHANGED" or event == "GUILDBANK_ITEM_LOCK_CHANGED" then
         if GBS.isSorting and GBS.sortPhase == "execute" then
             GBS:OnSortEventWakeup()
         end

@@ -143,7 +143,7 @@ def install_realistic_rtt_server(lua, rtt_sec: float = 0.050) -> None:
                 local settleDelay = MS.rttSec
                 if MS.artificialStallOnce then
                     MS.artificialStallOnce = false
-                    settleDelay = 0.60 -- Exceeds 0.45s primary verification window -> triggers adaptive K: 3 -> 1!
+                    settleDelay = 1.45 -- Exceeds 1.30s genuine lock-stall threshold -> triggers gentle K: 18 -> 9 halving!
                 end
 
                 _G.C_Timer.After(settleDelay, function()
@@ -320,10 +320,10 @@ def test_suite_2_turbo_waves_background_query_and_speed_benchmarks(ac: Assertion
     ac.check(elapsed_25 < 1.20, f"25-move sort took {elapsed_25:.3f}s (< 1.20s; ~13x faster than 11.5s baseline!)")
 
     waves_25 = list(ms.waveHistory.values())
-    ac.check(len(waves_25) == 9, f"25 disjoint moves @ K=3 packed into exact ceil(25/3)=9 waves, got {len(waves_25)}")
+    ac.check(len(waves_25) == 1, f"25 disjoint moves @ K=25 packed into exact ceil(25/25)=1 wave, got {len(waves_25)}")
     for w_idx, w in enumerate(waves_25, start=1):
         mvs = list(w.moves.values())
-        ac.check(1 <= len(mvs) <= 3, f"Wave {w_idx} size {len(mvs)} within [1..3]")
+        ac.check(1 <= len(mvs) <= 25, f"Wave {w_idx} size {len(mvs)} within [1..25]")
         touched = set()
         for m in mvs:
             p1 = (int(m.srcTab), int(m.srcSlot))
@@ -333,7 +333,7 @@ def test_suite_2_turbo_waves_background_query_and_speed_benchmarks(ac: Assertion
             touched.add(p2)
         if w_idx > 1:
             dt = float(w.time) - float(waves_25[w_idx - 2].time)
-            ac.check(dt >= 0.079, f"Wave {w_idx} respected 80ms inter-wave safety floor (dt={dt:.4f}s)")
+            ac.check(dt >= 0.059, f"Wave {w_idx} respected 60ms inter-wave safety floor (dt={dt:.4f}s)")
 
     # ------------------------------------------------------------
     # 2B: Overflow MERGE Solo Rule (K = 1) vs Non-Overflow MERGE Batching (K = 3)
@@ -475,10 +475,10 @@ def test_suite_2_turbo_waves_background_query_and_speed_benchmarks(ac: Assertion
     ms.artificialStallOnce = True
     pre_stall = snapshot_totals(ms, 2)
     gbs.StartSort(gbs, "tab", 2)
-    ac.check(int(gbs.effectiveBatchSize) == 3, "Starts at effectiveBatchSize == 3")
+    ac.check(int(gbs.effectiveBatchSize) == 25, "Starts at effectiveBatchSize == 25")
     lua.globals().__drainTimers(500)
-    ac.check(gbs.isSorting is False, "Completed cleanly after artificial 600ms lag spike")
-    ac.check(int(gbs.effectiveBatchSize) == 1, f"Adaptively stepped down effectiveBatchSize 3 -> 1 (got {gbs.effectiveBatchSize})")
+    ac.check(gbs.isSorting is False, "Completed cleanly after artificial 1.45s genuine stall")
+    ac.check(6 <= int(gbs.effectiveBatchSize) <= 12, f"Gently halved effectiveBatchSize 25 -> 12 (never crushed to 1! got {gbs.effectiveBatchSize})")
     ac.check(snapshot_totals(ms, 2) == pre_stall, "100% item conservation under adaptive K: 3 -> 1 fallback")
     for k in range(9):
         ac.check(ms.slots[2][fwd[k]] is not None, f"Visual slot {k + 1} packed cleanly after adaptive fallback")
