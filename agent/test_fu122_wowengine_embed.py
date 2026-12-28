@@ -40,7 +40,7 @@ check(len(all_tocs) == 8, f"Expected 8 TOC manifests (WOWEngine + 7 Modules), fo
 for toc in all_tocs:
     txt = toc.read_text(encoding="utf-8")
     check("## Interface: 16001" in txt, f"{toc.name} missing ## Interface: 16001")
-    check("## Version: 1.72.8" in txt, f"{toc.name} not synced to ## Version: 1.72.8")
+    check("## Version: 1.72.9" in txt, f"{toc.name} not synced to ## Version: 1.72.9")
 
 pkgmeta_txt = (REPO_ROOT / ".pkgmeta").read_text(encoding="utf-8")
 expected_moves = [
@@ -99,7 +99,7 @@ for pr in private_repos:
         out = subprocess.check_output(["git", "-C", str(pdir), "remote"], text=True).strip()
         check(out == "", f"Private repo {pr} MUST have 0 git remotes, found: {out}")
 
-print("[PASS 1] 8/8 TOCs @ v1.72.8, .pkgmeta 8-folder layout, 38/38 8-repo SHA-256 parity & 0 private remotes verified")
+print("[PASS 1] 8/8 TOCs @ v1.72.9, .pkgmeta 8-folder layout, 38/38 8-repo SHA-256 parity & 0 private remotes verified")
 
 # ============================================================================
 # 2. Full WOWEngine + All 7 Embedded Sub-Addons Live Runtime Simulation
@@ -812,8 +812,14 @@ for sub_toc in sorted((REPO_ROOT / "Modules").glob("WOWEngine_*/WOWEngine_*.toc"
         load_fn(lf.read_text(encoding="utf-8"), f"@{sub_name}/{lf.name}")(sub_name, sub_ns)
 
 lua.execute('FireEvent("ADDON_LOADED", "WOWEngine"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD")')
-check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.8 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
-check(lua.eval("WOWEngine.Version") == "1.72.8", f"Expected WOWEngine.Version == 1.72.8, got {lua.eval('WOWEngine.Version')}")
+check(len(lua.globals().FORBIDDEN_LOG) == 0, f"Forbidden calls during WOWEngine v1.72.9 boot: {dict(lua.globals().FORBIDDEN_LOG)}")
+check(lua.eval("WOWEngine.Version") == "1.72.9", f"Expected WOWEngine.Version == 1.72.9, got {lua.eval('WOWEngine.Version')}")
+check(lua.eval("Snuggies.VERSION") == "1.1.2", f"Expected Snuggies.VERSION == 1.1.2, got {lua.eval('Snuggies.VERSION')}")
+check(bool(lua.eval('Snuggies:IsMaxLevelSuppressed() == true')), "FU-134: Embedded Snuggies v1.1.2 must auto-suppress prompts at Level 60")
+check(bool(lua.eval('select(2, WOWEngine.SleepingBagTracker:EvaluateSleepingBagTracker(false)) == "max_level"')),
+      "FU-134: Passive SleepingBagTracker evaluation must auto-suppress with reason 'max_level' at Level 60")
+check(bool(lua.eval('not (SnuggiesToastFrame and SnuggiesToastFrame:IsShown())')),
+      "FU-134: SnuggiesToastFrame must stay hidden at Level 60")
 check(lua.eval("ForeverPort.VERSION") == "1.2.0", f"Expected ForeverPort.VERSION == 1.2.0, got {lua.eval('ForeverPort.VERSION')}")
 check(bool(lua.eval('LibStub and LibStub("LibSharedScrollsNetwork-3.0", true) ~= nil')), "Embedded WOWEngine_ForeverPort must load LibSharedScrollsNetwork-3.0")
 check(lua.eval("ForeverNemesis.VERSION") == "1.0.1.02", f"Expected ForeverNemesis.VERSION == 1.0.1.02, got {lua.eval('ForeverNemesis.VERSION')}")
@@ -822,7 +828,7 @@ check(bool(lua.eval('WOWEngine.ForeverNemesis ~= nil and _G.ForeverNemesis ~= ni
 check(bool(lua.eval('_G.WOWEngineModules["ForeverNemesis"].standalone == false')), "Embedded mode must report standalone == false")
 check(bool(lua.eval('not (ForeverNemesisMinimapButton and ForeverNemesisMinimapButton:IsShown())')),
       "Embedded ForeverNemesis MUST yield its standalone minimap button to WOWEngine!")
-print("[PASS 2] WOWEngine v1.72.8 + all 7 embedded sub-addons (including ForeverPort v1.2.0 + LSSN-3.0) loaded cleanly with 0 forbidden calls")
+print("[PASS 2] WOWEngine v1.72.9 + all 7 embedded sub-addons (including Snuggies v1.1.2 + ForeverPort v1.2.0 + LSSN-3.0) loaded cleanly with 0 forbidden calls")
 
 # Slash forwarding (/he nemesis, /he vengeance, /he vengance, /he fn, /he fv + Forever two-part surname preservation!)
 lua.execute(r"""
@@ -1084,4 +1090,4 @@ check(bool(lua3.eval('_G.WOWEngineModules["ForeverPort"].standalone == true and 
       "Standalone ForeverPort must remain owner & link onto WOWEngine NS")
 print("[PASS 5] Embedded ForeverPort v1.2.0 dual-theme 2D layout & standalone + LSSN-3.0 auto-yield verified")
 
-print(f"\nALL {PASS_COUNT}/{PASS_COUNT} WOWENGINE v1.72.8 EMBED & 38/38 8-REPO PARITY ASSERTIONS PASSED 100% GREEN!")
+print(f"\nALL {PASS_COUNT}/{PASS_COUNT} WOWENGINE v1.72.9 EMBED & 38/38 8-REPO PARITY ASSERTIONS PASSED 100% GREEN!")

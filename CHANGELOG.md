@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.72.9 (2026-12-28 — Full Release: Embedded `Snuggies v1.1.2` Automatic Level 60 Max-Level Prompt Suppression — `FU-134`)
+
+- **NEW (`FU-134`) — Embedded `Snuggies v1.1.2` (`WOWEngine_Snuggies`) Automatic Level 60 Prompt Suppression (`Modules/WOWEngine_Snuggies/Snuggies.lua`):**
+  - **100% Byte-Identical `Snuggies v1.1.2` Mirror (`SHA-256: E96E5B6DD575FF2F4CA9BCE42175A4C721FEECA6B334A1135C03334DC9270C37`, `38/38` 8-Repo Parity `MATCH=True`):** Automatically suppresses **100%** of automatic Snuggies & passive `SleepingBagTracker` prompts once your character reaches **Level 60** (`MAX_PLAYER_LEVEL = 60` in WoW: Forever `1.60.1` / `Interface 16001`) — including campfire/tent proximity toasts, Cozy Sleeping Bag reminders, expiring-buff Raid Warnings & `PlaySound` cues, stack `1/3..3/3` & refresh banter chat reminders, party join/leave thank-you & clear-diamond popups, PvP mismatch nags, bag-cast auto-hosting, `/s` / `/y` / whisper auto-invites, and passive `SleepingBagTracker` popups (`suppressAtMaxLevel = true` default ON with seamless upgrade for existing Level 60 characters).
+  - **Live `PLAYER_LEVEL_UP` (`59 -> 60`) Frame-Timing & Combat-Safe Dismissal + Manual Hub Access Preserved:** Caches `S.playerMaxSeenLevel = math.max(newLevel, UnitLevel("player"))` on `PLAYER_LEVEL_UP` so hitting Level 60 (even mid-combat when `UnitLevel("player")` still returns `59` on the ding frame) immediately cancels camp/nudge/expiry timers and hides/disarms open toasts, pills, banners, and secure overlays with zero `ADDON_ACTION_BLOCKED` taint. Manual `/snuggies` (`/he snuggies`) and `/sleepbag` (`/he sleep`) remain accessible anytime (`OFF (Level 60 Max)` status + `"Disable All Prompts at Level 60 (Max Level)"` opt-out checkbox / `/snuggies lv60`), while Levels `1–59` retain `100%` of `FU-126` (8-Capital-City auto-shutoff) and `ERR-107` (world inns behavior).
+
 ## 1.72.8 (2026-12-27 — Full Release: `< 5.0s` 1-Button Native Blizzard Broom Guild Bank Tab Sorter, `K = 25` Wave Engine, Chordal Chain Halving & Blizzard Clean-Up Mode — `ERR-115`, `FU-133`)
 
 - **Fixed `ERR-115` — Eliminated Live-Server `250–400 ms` RTT Hair-Trigger `K -> 1` Downgrade & Long Shift-Chain Serialization (`GuildBankSorter.lua`):**

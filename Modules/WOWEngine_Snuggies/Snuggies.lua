@@ -80,7 +80,8 @@ if type(NS) == "table" then
     NS.Snuggies = S
 end
 
-S.VERSION = "1.1.1"
+S.VERSION = "1.1.2"
+S.MAX_PLAYER_LEVEL = 60          -- Classic / WoW: Forever (1.60.1 / Interface 16001) level cap
 
 -- WoW 12.0 (Interface 16001) Secret Value Guard (ERR-088 / ERR-101):
 -- Prevents "attempt to compare a secret number value" on unit/aura/raid-target/cooldown APIs!
@@ -199,6 +200,10 @@ S._inCapitalCity = false
 S._capitalCityName = nil
 S._pendingCapitalCityDisarm = false
 S._pendingCapitalCityResume = false
+S.playerMaxSeenLevel = 0
+S._atMaxLevelSuppressed = false
+S._pendingMaxLevelDisarm = false
+S._pendingMaxLevelResume = false
 S._bagExpiryTimer = nil
 S._askShuffleBag = nil
 S._askShuffleIdx = 0
@@ -918,6 +923,7 @@ function S:EnsureDB()
     if type(root.settings) ~= "table" then root.settings = {} end
     local cfg = root.settings
     if cfg.hostEnabled == nil then cfg.hostEnabled = false end
+    if cfg.suppressAtMaxLevel == nil then cfg.suppressAtMaxLevel = true end
     if cfg.autoToggleHostByBag == nil then cfg.autoToggleHostByBag = true end
     if cfg.autoArmOnBagCast == nil then cfg.autoArmOnBagCast = true end
     if cfg.autoInviteAllRequests == nil then cfg.autoInviteAllRequests = true end
@@ -1067,7 +1073,9 @@ function S:EnsureStandaloneMinimapButton()
         if not GameTooltip then return end
         local db = S:EnsureDB()
         local inCity = S:IsInCapitalCity()
-        local hostTip = inCity and "|cffff5555OFF (Capital City)|r" or (db.settings.hostEnabled and "|cff00ff00ON|r" or "|cffff5555OFF|r")
+        local maxSup = S:IsMaxLevelSuppressed()
+        local hostTip = inCity and "|cffff5555OFF (Capital City)|r"
+            or (maxSup and "|cffaaaaaaOFF (Level 60 Max)|r" or (db.settings.hostEnabled and "|cff00ff00ON|r" or "|cffff5555OFF|r"))
         GameTooltip:SetOwner(selfBtn, "ANCHOR_LEFT")
         GameTooltip:AddLine("|cff00aeffSnuggies|r |cfff5a623v" .. tostring(S.VERSION) .. "|r")
         GameTooltip:AddLine("Host Mode: " .. hostTip, 0.9, 0.9, 0.9)
@@ -1242,12 +1250,78 @@ function S:GetSleepingBagTrackerAPI()
     return nil
 end
 
+function S:RefreshPlayerLevel(newLevel)
+    local argLv = SafeUnwrapNumber(newLevel, 0) or 0
+    local unitLv = 0
+    if type(UnitLevel) == "function" then
+        local okL, rawLv = pcall(UnitLevel, "player")
+        if okL then
+            unitLv = SafeUnwrapNumber(rawLv, 0) or 0
+        end
+    end
+    local best = math_max(tonumber(self.playerMaxSeenLevel) or 0, argLv, unitLv)
+    self.playerMaxSeenLevel = best
+    return best
+end
+
+function S:GetPlayerLevel()
+    return self:RefreshPlayerLevel(nil)
+end
+
+function S:IsPlayerAtMaxLevel()
+    return self:GetPlayerLevel() >= (self.MAX_PLAYER_LEVEL or 60)
+end
+
+function S:IsMaxLevelSuppressed()
+    local db = self:EnsureDB()
+    if db.settings.suppressAtMaxLevel == false then
+        return false
+    end
+    return self:IsPlayerAtMaxLevel()
+end
+
+function S:SyncSleepingBagTrackerMaxLevel(isSuppressed)
+    local sb = self:GetSleepingBagTrackerAPI()
+    if type(sb) ~= "table" then return end
+    if (not sb._snuggiesMaxLevelHooked) and type(sb.EvaluateSleepingBagTracker) == "function" then
+        local origEval = sb.EvaluateSleepingBagTracker
+        sb._snuggiesMaxLevelHooked = true
+        sb.EvaluateSleepingBagTracker = function(sbSelf, forceShow, levelOverride, includeLiveBank, forceAutoAdvance)
+            if (not forceShow) and S:IsMaxLevelSuppressed() then
+                if type(sbSelf.HideSleepingBagNavArrow) == "function" then
+                    pcall(sbSelf.HideSleepingBagNavArrow, sbSelf, false)
+                end
+                if sbSelf.sleepingBagFrame and sbSelf.sleepingBagFrame.IsShown and sbSelf.sleepingBagFrame:IsShown() then
+                    sbSelf.sleepingBagFrame:Hide()
+                end
+                return false, "max_level"
+            end
+            return origEval(sbSelf, forceShow, levelOverride, includeLiveBank, forceAutoAdvance)
+        end
+    end
+    if isSuppressed then
+        sb.sleepingBagSessionDismissed = true
+        sb._snuggiesMaxLevelDismissed = true
+        if type(sb.HideSleepingBagNavArrow) == "function" then
+            pcall(sb.HideSleepingBagNavArrow, sb, false)
+        end
+        if sb.sleepingBagFrame and sb.sleepingBagFrame.IsShown and sb.sleepingBagFrame:IsShown() then
+            sb.sleepingBagFrame:Hide()
+        end
+    elseif sb._snuggiesMaxLevelDismissed then
+        sb._snuggiesMaxLevelDismissed = false
+        sb.sleepingBagSessionDismissed = false
+    end
+end
+
 function S:ShouldShowSleepingBagQuestCTA()
+    if self:IsPlayerAtMaxLevel() or self:IsMaxLevelSuppressed() then
+        return false
+    end
     if self:HasSleepingBagInBags() then
         return false
     end
-    local rawLv = (type(UnitLevel) == "function" and select(2, pcall(UnitLevel, "player"))) or 1
-    local lv = SafeUnwrapNumber(rawLv, 1)
+    local lv = self:GetPlayerLevel()
     if lv < 14 then
         return false
     end
@@ -1479,6 +1553,11 @@ function S:UpdateCapitalCityState()
     self._capitalCityName = nil
     self._pendingCapitalCityDisarm = false
     if wasInCity or self._pendingCapitalCityResume then
+        if self:IsMaxLevelSuppressed() then
+            self._pendingCapitalCityResume = false
+            self:UpdateMaxLevelState()
+            return false, nil
+        end
         if InCombat() then
             self._pendingCapitalCityResume = true
             if self.mainFrame and self.mainFrame:IsShown() then
@@ -1497,6 +1576,100 @@ function S:UpdateCapitalCityState()
         end
     end
     return false, nil
+end
+
+function S:HideAndDisarmMaxLevelUI()
+    if self.statusPill and self.statusPill.Hide then
+        self.statusPill:Hide()
+    end
+    if self.miniBanner and self.miniBanner.Hide then
+        self.miniBanner:Hide()
+    end
+    local tf = self.toastFrame
+    if tf then
+        tf._useSecurePrimary = false
+        tf._securePrimaryLabel = nil
+        tf._securePrimaryMacro = nil
+        tf._rawHostMacro = nil
+        tf._rawClearMacro = nil
+        if tf.IsShown and tf:IsShown() then
+            local tfProtected = false
+            if type(tf.IsProtected) == "function" then
+                local okP, prot = pcall(tf.IsProtected, tf)
+                if okP and prot then tfProtected = true end
+            end
+            if tfProtected and InCombat() then
+                self._pendingMaxLevelDisarm = true
+            else
+                tf:Hide()
+            end
+        end
+    end
+    self:SyncSleepingBagTrackerMaxLevel(true)
+    if InCombat() then
+        self._pendingMaxLevelDisarm = true
+        self:SyncSecureActionOverlays(true)
+    else
+        self._pendingMaxLevelDisarm = false
+        self:SyncSecureActionOverlays()
+    end
+end
+
+function S:UpdateMaxLevelState()
+    local suppressed = self:IsMaxLevelSuppressed()
+    local wasSuppressed = (self._atMaxLevelSuppressed == true)
+    if suppressed then
+        self._atMaxLevelSuppressed = true
+        self._pendingMaxLevelResume = false
+        -- Suppress all automatic Snuggies prompts/hosting/timers at Level 60 without wiping saved settings
+        self._manualHostOverride = false
+        self.bagDownUntil = 0
+        self.hostedCurrentGroup = false
+        self._inSnuggiesParty = false
+        self._pendingPostCombatSayMode = nil
+        self._hostToastDismissed = false
+        self._fullNotifiedThisCamp = false
+        self._stackBaselineInit = false
+        self._raidWarnMilestones = {}
+        self._stackJokeSent = {}
+        self._wrapUpJokeSent = false
+        self._refreshCampDone = false
+        self:CancelBagExpiryTimer()
+        self:CancelHostNudgeTimers()
+        self:CancelRefreshCampTimers()
+        self:ClearSelfHostMark()
+        self:HideAndDisarmMaxLevelUI()
+        if self.mainFrame and self.mainFrame:IsShown() then
+            self:RefreshMainUI()
+        end
+        return true
+    end
+
+    self._atMaxLevelSuppressed = false
+    self._pendingMaxLevelDisarm = false
+    self:SyncSleepingBagTrackerMaxLevel(false)
+    if wasSuppressed or self._pendingMaxLevelResume then
+        if self:IsInCapitalCity() then
+            self._pendingMaxLevelResume = false
+            self:UpdateCapitalCityState()
+        elseif InCombat() then
+            self._pendingMaxLevelResume = true
+            if self.mainFrame and self.mainFrame:IsShown() then
+                self:RefreshMainUI()
+            end
+        else
+            self._pendingMaxLevelResume = false
+            self._stackBaselineInit = false
+            self._lastBagHostState = nil
+            self:SyncAutoHostMode(false)
+            self:EvaluatePlayerBuffs()
+            self:SyncSecureActionOverlays()
+            if self.mainFrame and self.mainFrame:IsShown() then
+                self:RefreshMainUI()
+            end
+        end
+    end
+    return false
 end
 
 function S:IsInLFGOrQueue()
@@ -1519,6 +1692,9 @@ end
 function S:IsAutoPaused()
     if self:IsInCapitalCity() then
         return true, "Capital City"
+    end
+    if self:IsMaxLevelSuppressed() then
+        return true, "Level 60 (Max Level)"
     end
     if UnitIsDeadOrGhost then
         local ok, dead = pcall(UnitIsDeadOrGhost, "player")
@@ -1598,7 +1774,7 @@ function S:HasSleepingBagInBags()
 end
 
 function S:IsHostActive()
-    if self:IsInCapitalCity() then
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then
         return false
     end
     local db = self:EnsureDB()
@@ -1696,7 +1872,7 @@ function S:IsSleepingBagCastSpell(spellID, spellName)
 end
 
 function S:CheckSleepingBagCooldown()
-    if self:IsInCapitalCity() then return end
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     local rawStart, rawDur, rawEn
     if C_Container and C_Container.GetItemCooldown then
         local ok, s, d, e = pcall(C_Container.GetItemCooldown, SLEEPING_BAG_ITEM_ID)
@@ -1762,7 +1938,7 @@ end
 
 -- FU-089: Native client-side Raid Warning banner + optional chime (100% TOS-safe, works in/out of combat)
 function S:ShowRaidWarning(msg, playSound)
-    if self:IsInCapitalCity() then return end
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     if type(msg) ~= "string" or msg == "" then return end
     local db = self:EnsureDB()
     if db.settings.raidWarningAlerts == false then return end
@@ -1780,7 +1956,7 @@ end
 -- Critical Host Lock Guard: NEVER drops Host Mode while own bag is actively down (bagDownUntil), hosting current group,
 -- or explicitly toggled ON by the user (_manualHostOverride)!
 function S:SyncAutoHostMode(forceSync)
-    if self:IsInCapitalCity() then return end
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     local db = self:EnsureDB()
     if db.settings.autoToggleHostByBag == false then return end
     local isReady, hasBag, cdRem = self:IsSleepingBagReadyToHost()
@@ -1853,6 +2029,9 @@ end
 
 function S:CheckCampPvPMismatch(forcePrint)
     local db = self:EnsureDB()
+    if (not forcePrint) and (self:IsInCapitalCity() or self:IsMaxLevelSuppressed()) then
+        return false
+    end
     if (not forcePrint) and db.settings.pvpMismatchWarning == false then
         return false
     end
@@ -2227,8 +2406,9 @@ function S:SendAddonMsg(payload, channel, target)
     pcall(C_ChatInfo.SendAddonMessage, self.PREFIX, payload, channel, target)
 end
 
-function S:BroadcastSelfStats(whisperTarget)
+function S:BroadcastSelfStats(whisperTarget, forceManual)
     if self:IsInCapitalCity() then return end
+    if (not forceManual) and self:IsMaxLevelSuppressed() then return end
     local db = self:EnsureDB()
     local playerKey, displayName, realm = GetPlayerKey()
     local faction = GetPlayerFaction()
@@ -2263,7 +2443,7 @@ function S:BroadcastSelfStats(whisperTarget)
 end
 
 function S:BroadcastClaim(targetShort)
-    if self:IsInCapitalCity() then return end
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     local db = self:EnsureDB()
     local payload = "CLAIM|" .. str_lower(targetShort or "")
     if IsInGroup and IsInGroup() then
@@ -2288,6 +2468,7 @@ function S:HandleAddonMessage(prefix, message, channel, sender)
     if StripRealm(sender or "") == myName then return end
 
     local kind, a, b, c, d, e, f, g = strsplit("|", message)
+    if kind ~= "STAT" and self:IsMaxLevelSuppressed() then return end
     if kind == "STAT" then
         local faction = a
         local dispName = b
@@ -2838,11 +3019,12 @@ end
 function S:SyncSecureActionOverlays(forceCombat)
     local inCombat = (forceCombat == true) or InCombat()
     local inCity = self:IsInCapitalCity()
+    local maxSuppressed = self:IsMaxLevelSuppressed()
     local tf, mf = self.toastFrame, self.mainFrame
 
     -- 1. Plain slot buttons (always safe in combat)
     if tf and tf.primaryBtn then
-        if (inCombat or inCity) and tf._useSecurePrimary then
+        if (inCombat or inCity or maxSuppressed) and tf._useSecurePrimary then
             tf.primaryBtn:Disable()
         else
             tf.primaryBtn:Enable()
@@ -2853,6 +3035,9 @@ function S:SyncSecureActionOverlays(forceCombat)
     if askSlot then
         if inCity then
             askSlot:SetText("OFF (City)")
+            askSlot:Disable()
+        elseif maxSuppressed then
+            askSlot:SetText("OFF (Lv 60)")
             askSlot:Disable()
         elseif inCombat then
             askSlot:SetText("Ask (Combat)")
@@ -2869,7 +3054,7 @@ function S:SyncSecureActionOverlays(forceCombat)
     if inCombat then return end
     self._pendingHubOverlaySync = false
 
-    -- 2. UIParent secure overlays (out of combat only; strictly disarmed inside Capital Cities per FU-126)
+    -- 2. UIParent secure overlays (out of combat only; strictly disarmed inside Capital Cities & at Level 60)
     for i = #overlayLive, 1, -1 do overlayLive[i] = nil end
 
     local function handle(key, ensureFn, win, slot, wanted, prep)
@@ -2892,7 +3077,7 @@ function S:SyncSecureActionOverlays(forceCombat)
         end
     end
 
-    local toastWanted = ((not inCity) and tf and tf:IsShown() and tf._useSecurePrimary and not tf._dragging) and true or false
+    local toastWanted = ((not inCity) and (not maxSuppressed) and tf and tf:IsShown() and tf._useSecurePrimary and not tf._dragging) and true or false
     handle("toastSecureBtn", self.EnsureToastSecureBtn, tf, tf and tf.primaryBtn, toastWanted, function(btn)
         btn:SetText(tf._securePrimaryLabel or "OK")
         local m = tf._securePrimaryMacro or ""
@@ -2900,7 +3085,7 @@ function S:SyncSecureActionOverlays(forceCombat)
         btn:SetAttribute("macrotext1", m)
     end)
 
-    local hubWanted = ((not inCity) and mf and mf:IsShown() and not mf._dragging) and true or false
+    local hubWanted = ((not inCity) and (not maxSuppressed) and mf and mf:IsShown() and not mf._dragging) and true or false
     handle("hubHostToggleSecureBtn", self.EnsureHubHostToggleSecureBtn, mf, mf and mf.hubHostToggleSlotBtn, hubWanted, function(btn)
         local m, willClear, willSet = self:GetHubHostToggleMacroSpec()
         btn._ranClearDiamond = willClear
@@ -3097,6 +3282,10 @@ function S:ShowToast(titleText, bodyText, primaryLabel, primaryAction, secondary
         self:HideAndDisarmCapitalCityUI()
         return
     end
+    if self:IsMaxLevelSuppressed() then
+        self:HideAndDisarmMaxLevelUI()
+        return
+    end
     if InCombatLockdown and InCombatLockdown() then return end
     if UnitIsDeadOrGhost then
         local ok, dead = pcall(UnitIsDeadOrGhost, "player")
@@ -3221,6 +3410,13 @@ function S:ShowRefreshToast(forceDemo, remainingSecs, forceMode)
         self:HideAndDisarmCapitalCityUI()
         if forceDemo then
             self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. "). Step outside the city to use Snuggies toasts!")
+        end
+        return
+    end
+    if self:IsMaxLevelSuppressed() then
+        self:HideAndDisarmMaxLevelUI()
+        if forceDemo then
+            self:Print("Snuggies prompts are disabled at Level 60 (Max Level). Uncheck 'Disable All Prompts at Level 60 (Max Level)' in /snuggies Settings to re-enable.")
         end
         return
     end
@@ -3399,6 +3595,11 @@ end
 -- ERR-054: Keep Host Invite toast visible across 1/5 -> 2/5 -> 3/5 -> 4/5 joins with live count updates.
 -- Auto-hide ONLY when party hits 5/5 full (or raid), player dies/ghosts (ERR-045), or user explicitly dismisses it.
 function S:SyncHostInviteToast(customBody)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then
+        self:CancelHostNudgeTimers()
+        self:HideToastIfKind("host")
+        return
+    end
     if not (self.toastFrame and self.toastFrame.IsShown and self.toastFrame:IsShown() and self._toastKind == "host") then
         return
     end
@@ -3435,6 +3636,10 @@ function S:SyncHostInviteToast(customBody)
 end
 
 function S:ShowHostInviteToast(forceShow, customBody)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then
+        self:HideAndDisarmMaxLevelUI()
+        return
+    end
     if InCombatLockdown and InCombatLockdown() then return end
     local db = self:EnsureDB()
     if not self:HasPartyRoom() then
@@ -3498,7 +3703,7 @@ function S:ShowHostInviteToast(forceShow, customBody)
 end
 
 function S:OnSleepingBagPlaced()
-    if self:IsInCapitalCity() then return end
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     local now = time()
     if (now - (self._lastBagPlacedAt or 0)) < 10 then
         return
@@ -3536,6 +3741,13 @@ function S:ShowThankYouToast(forceDemo)
         self:HideAndDisarmCapitalCityUI()
         if forceDemo then
             self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. ").")
+        end
+        return
+    end
+    if self:IsMaxLevelSuppressed() then
+        self:HideAndDisarmMaxLevelUI()
+        if forceDemo then
+            self:Print("Snuggies prompts are disabled at Level 60 (Max Level). Uncheck 'Disable All Prompts at Level 60 (Max Level)' in /snuggies Settings to re-enable.")
         end
         return
     end
@@ -3581,6 +3793,12 @@ function S:ShowThankYouToast(forceDemo)
 end
 
 function S:ShowLeavePartyToast(fromTurnover, forceHost)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then
+        if self:IsMaxLevelSuppressed() then
+            self:HideAndDisarmMaxLevelUI()
+        end
+        return
+    end
     if InCombatLockdown and InCombatLockdown() then return end
     local db = self:EnsureDB()
     local isHost = (forceHost == true) or ((forceHost ~= false) and self:IsCurrentGroupHost())
@@ -3672,6 +3890,15 @@ function S:ShowLeavePartyToast(fromTurnover, forceHost)
 end
 
 function S:ShowFarewellToast(forceDemo, wasHost)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then
+        if self:IsMaxLevelSuppressed() then
+            self:HideAndDisarmMaxLevelUI()
+            if forceDemo then
+                self:Print("Snuggies prompts are disabled at Level 60 (Max Level). Uncheck 'Disable All Prompts at Level 60 (Max Level)' in /snuggies Settings to re-enable.")
+            end
+        end
+        return
+    end
     if InCombatLockdown and InCombatLockdown() then return end
     local db = self:EnsureDB()
     if not forceDemo then
@@ -3710,6 +3937,12 @@ end
 -- Outdoors: hardware-gated SecureActionButtonTemplate 1-click toast for General/Say (ZERO ADDON_ACTION_BLOCKED).
 -- Inside instances (non-demo, Say mode): safe direct SendChatMessage(..., "SAY").
 function S:ShowRestedStackJokeToast(tier, forceDemo)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then
+        if self:IsMaxLevelSuppressed() then
+            self:HideAndDisarmMaxLevelUI()
+        end
+        return
+    end
     tier = tonumber(tier) or 1
     if tier < 1 then tier = 1 elseif tier > 3 then tier = 3 end
     local db = self:EnsureDB()
@@ -3790,6 +4023,7 @@ end
 
 -- Hardware-safe 1-click toast for Refresh Camp 15s / 45s banter when user selects General or Say for Points
 function S:ShowPointsBanterToast(line, titleText, tier)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     if type(line) ~= "string" or line == "" then return end
     if InCombatLockdown and InCombatLockdown() then return end
     local pointsMode = self:GetPointsChatChannel()
@@ -3823,6 +4057,7 @@ end
 -- Strictly 100% Blizzard TOS-safe: uses "PARTY" when grouped (non-hardware-protected in 1.60.1),
 -- or clean local chat print when solo (NEVER calls unprotected open-world "SAY").
 function S:SendAutoPartyOrLocalJoke(line, localTag)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     if type(line) ~= "string" or line == "" then return end
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
     if inParty and type(SendChatMessage) == "function" then
@@ -3895,6 +4130,7 @@ end
 -- Guests: auto /p farewell joke -> 1.75s delivery beat -> opt-in C_PartyInfo.LeaveParty() -> Raid Warning stand cue.
 -- Hosts:  auto /p HOST_LEAVE_LINES wrap-up joke -> Raid Warning stand cue -> HARD FU-084 GUARD: NEVER auto-leaves party!
 function S:OnCampComplete(mode)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     if self._wrapUpJokeSent then return end
     self._wrapUpJokeSent = true
     self.turnoverNotified = true
@@ -3982,6 +4218,7 @@ function S:OnCampComplete(mode)
 end
 
 function S:OnRestedStackGained(newStacks)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     newStacks = tonumber(newStacks) or 0
     if newStacks < 1 or newStacks > 3 then return end
     local db = self:EnsureDB()
@@ -4026,6 +4263,10 @@ function S:SayThankYouForSnuggies()
         self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. ").")
         return
     end
+    if self:IsMaxLevelSuppressed() then
+        self:Print("Snuggies prompts are disabled at Level 60 (Max Level). Uncheck 'Disable All Prompts at Level 60 (Max Level)' in /snuggies Settings to re-enable.")
+        return
+    end
     local shoutMode = self:GetShoutChatChannel()
     local inParty = (IsInGroup and IsInGroup()) and not (IsInRaid and IsInRaid())
     if shoutMode == "PARTY" and inParty and type(SendChatMessage) == "function" then
@@ -4052,6 +4293,14 @@ function S:LeaveSnuggiesPartyWithFarewell()
         self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. ").")
         return
     end
+    if self:IsMaxLevelSuppressed() then
+        if IsInGroup and IsInGroup() then
+            self:PerformLeaveParty()
+        else
+            self:Print("Snuggies prompts are disabled at Level 60 (Max Level). Uncheck 'Disable All Prompts at Level 60 (Max Level)' in /snuggies Settings to re-enable.")
+        end
+        return
+    end
     local db = self:EnsureDB()
     local _, shortTag = self:ResolveHardwareChatTarget(self:GetShoutChatChannel(), "SAY")
     if IsInGroup and IsInGroup() then
@@ -4073,6 +4322,10 @@ function S:SayLookingForSnuggies()
     local inCity, cityName = self:IsInCapitalCity()
     if inCity then
         self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. "). Step outside the city to ask for Snuggies!")
+        return
+    end
+    if self:IsMaxLevelSuppressed() then
+        self:Print("Snuggies prompts are disabled at Level 60 (Max Level). Uncheck 'Disable All Prompts at Level 60 (Max Level)' in /snuggies Settings to re-enable.")
         return
     end
     self._lastAskClickedAt = time()
@@ -4129,6 +4382,10 @@ function S:TriggerQuickSayCommand(subArg)
     local inCity, cityName = self:IsInCapitalCity()
     if inCity then
         self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. "). Step outside the city to ask or host Snuggies!")
+        return
+    end
+    if self:IsMaxLevelSuppressed() then
+        self:Print("Snuggies prompts are disabled at Level 60 (Max Level). Uncheck 'Disable All Prompts at Level 60 (Max Level)' in /snuggies Settings to re-enable.")
         return
     end
 
@@ -4611,7 +4868,7 @@ function S:ClassifySnuggiesChat(msg, event)
 end
 
 function S:InvitePlayerForSnuggies(senderFull, senderShort, manualClick)
-    if self:IsInCapitalCity() then return end
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     -- FU-080 Hard Guard: NEVER call InviteUnit when in a party and NOT the party leader
     if IsInGroup and IsInGroup() and UnitIsGroupLeader and not UnitIsGroupLeader("player") then
         self:SuggestInviteToLeader(senderFull, senderShort, false)
@@ -4660,7 +4917,7 @@ end
 
 -- FU-080: Non-Leader Suggest Invite to Group Leader (never calls unauthorized InviteUnit!)
 function S:SuggestInviteToLeader(targetFull, targetShort, whisperOnly)
-    if self:IsInCapitalCity() then return end
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     if not (IsInGroup and IsInGroup()) then
         self:Print("You are not currently in a party -- join a camp party first or invite directly.")
         return
@@ -4691,7 +4948,7 @@ function S:SuggestInviteToLeader(targetFull, targetShort, whisperOnly)
 end
 
 function S:HandleChatMessage(event, msg, sender)
-    if self:IsInCapitalCity() then return end
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then return end
     -- ERR-107: Interface 16001 secret-string shield so protected encounter/aura chat values never throw!
     if IsSecretValueSafe(msg) or IsSecretValueSafe(sender) then return end
     msg = SafeUnwrapString(msg, nil)
@@ -4971,6 +5228,11 @@ function S:WithClearDiamondMacro(baseMacro)
 end
 
 function S:ShowClearDiamondToast(reasonText)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then
+        self._pendingClearDiamond = false
+        self._pendingClearReason = nil
+        return false
+    end
     if not IsPlayerMarkedDiamond() then
         self._pendingClearDiamond = false
         return false
@@ -5003,10 +5265,15 @@ function S:ShowClearDiamondToast(reasonText)
 end
 
 function S:OfferClearDiamondIfMarked(reasonText, delaySecs)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then
+        self._pendingClearDiamond = false
+        self._pendingClearReason = nil
+        return false
+    end
     local d = tonumber(delaySecs) or 0
     if d > 0 and C_Timer and C_Timer.After then
         C_Timer.After(d, function()
-            if IsPlayerMarkedDiamond() then
+            if (not S:IsInCapitalCity()) and (not S:IsMaxLevelSuppressed()) and IsPlayerMarkedDiamond() then
                 S:ShowClearDiamondToast(reasonText)
             end
         end)
@@ -5030,6 +5297,7 @@ function S:ScheduleBagExpiryCheck(mins)
     local secs = (tonumber(mins) or 5) * 60 + 1
     local function onExpire()
         S._bagExpiryTimer = nil
+        if S:IsInCapitalCity() or S:IsMaxLevelSuppressed() then return end
         if time() <= (S.bagDownUntil or 0) then return end
         S:SyncAutoHostMode(false)
         local _, _, _, inBagNow = S:ScanUnitBuffs("player")
@@ -5119,6 +5387,10 @@ function S:ClearHostDiamondMarker(force, offerToast, reasonText)
 end
 
 function S:SyncHostDiamondMarker(inBag, forceClear)
+    if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then
+        self:ClearSelfHostMark()
+        return
+    end
     local db = self:EnsureDB()
     local enabled = (db.hostDiamondMarker ~= false) and (db.settings.hostDiamondMarker ~= false)
     local nowTs = time()
@@ -5194,6 +5466,11 @@ function S:EvaluatePlayerBuffs()
     -- FU-126: Full automatic shutoff inside all 8 Horde & Alliance Capital Cities
     if self:IsInCapitalCity() then
         self:UpdateCapitalCityState()
+        return
+    end
+    -- v1.1.2: Full automatic prompt suppression at Level 60 (Max Level)
+    if self:IsMaxLevelSuppressed() then
+        self:UpdateMaxLevelState()
         return
     end
     -- P0 Res-Popup Safety: auto-hide any Snuggies toast while dead or ghost
@@ -5423,6 +5700,11 @@ function S:ArmBagDown(mins)
         self:Print("Snuggies automatically turns OFF inside Capital Cities (" .. tostring(cityName or "Capital City") .. "). Step outside the city to host a Snuggies camp!")
         return
     end
+    if self:IsMaxLevelSuppressed() then
+        self:UpdateMaxLevelState()
+        self:Print("Snuggies prompts are disabled at Level 60 (Max Level). Uncheck 'Disable All Prompts at Level 60 (Max Level)' in /snuggies Settings to host.")
+        return
+    end
     mins = tonumber(mins) or 5
     local db = self:EnsureDB()
     db.settings.hostEnabled = true
@@ -5466,6 +5748,14 @@ function S:ToggleHostMode(explicitState)
             "). Outdoor Host preference: " ..
             (db.settings.hostEnabled and "|cff00ff00ON|r" or "|cffff5555OFF|r") .. "."
         )
+        return
+    end
+    if self:IsMaxLevelSuppressed() then
+        if explicitState == false then
+            db.settings.hostEnabled = false
+        end
+        self:UpdateMaxLevelState()
+        self:Print("Snuggies prompts & hosting are disabled at Level 60 (Max Level). Uncheck 'Disable All Prompts at Level 60 (Max Level)' in /snuggies Settings to re-enable.")
         return
     end
     if explicitState == true then
@@ -5622,7 +5912,7 @@ function S:CreateMainFrame()
         { label = "Thanks",       w = 74, fn = function() S:ShowThankYouToast(true) end },
         { label = "Test Toast",   w = 78, fn = function() S:ShowRefreshToast(true) end },
         { label = "Sync Peers",   w = 78, fn = function()
-            S:BroadcastSelfStats()
+            S:BroadcastSelfStats(nil, true)
             if IsInGroup and IsInGroup() then
                 S:SendAddonMsg("PING", (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
             end
@@ -5913,6 +6203,7 @@ function S:CreateMainFrame()
     tosNote:SetText("Blizzard TOS: Party (/p) points auto-send; General & Say use 1-click hardware-safe buttons outdoors.")
 
     local cbDefs = {
+        { key = "suppressAtMaxLevel",    label = "Disable All Prompts at Level 60 (Max Level) -- suppresses all auto toasts, sounds & reminders" },
         { key = "hostEnabled",           label = "Enable Auto-Invite Host Mode (responds when party < 5, out of combat, not in LFG)" },
         { key = "autoToggleHostByBag",   label = "Auto-toggle Host vs. Ask Mode from Cozy Sleeping Bag CD (keeps active camps locked ON)" },
         { key = "autoArmOnBagCast",      label = "Auto-arm 5-minute Host Mode when you place a Cozy Sleeping Bag" },
@@ -5943,11 +6234,21 @@ function S:CreateMainFrame()
         cb:SetScript("OnClick", function(selfBtn)
             local checked = selfBtn:GetChecked() and true or false
             db.settings[cd.key] = checked
+            if cd.key == "suppressAtMaxLevel" then
+                S:UpdateMaxLevelState()
+                S:Print("Disable All Prompts at Level 60 (Max Level): " .. (checked and "|cff00ff00ON|r" or "|cffff5555OFF|r"))
+                S:RefreshMainUI()
+                return
+            end
             if cd.key == "hostEnabled" then
                 if S:IsInCapitalCity() then
                     S._manualHostOverride = false
                     S:UpdateCapitalCityState()
                     S:Print("Saved outdoor Host Mode preference (" .. (checked and "|cff00ff00ON|r" or "|cffff5555OFF|r") .. "). Snuggies remains OFF (Capital City) while in town.")
+                elseif S:IsMaxLevelSuppressed() then
+                    S._manualHostOverride = false
+                    S:UpdateMaxLevelState()
+                    S:Print("Saved Host Mode preference (" .. (checked and "|cff00ff00ON|r" or "|cffff5555OFF|r") .. "). Snuggies remains OFF at Level 60 while 'Disable All Prompts at Level 60' is checked.")
                 else
                     S._manualHostOverride = checked
                     S._lastBagHostState = checked
@@ -6000,8 +6301,8 @@ function S:CreateMainFrame()
     end
 
     local macroBox = setPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -364)
-    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -364)
+    macroBox:SetPoint("TOPLEFT", setPanel, "TOPLEFT", 18, -382)
+    macroBox:SetPoint("TOPRIGHT", setPanel, "TOPRIGHT", -18, -382)
     macroBox:SetJustifyH("LEFT")
     macroBox:SetText(
         "|cfff5a623100% Blizzard TOS-Compliant Native Macros (Zero /run or /script):|r\n" ..
@@ -6042,10 +6343,13 @@ function S:RefreshMainUI(force)
     -- Update top status strip
     local _, stacks, rem, _, _, buffInfo = self:ScanUnitBuffs("player")
     local inCapitalCity = self:IsInCapitalCity()
+    local maxSuppressed = self:IsMaxLevelSuppressed()
     local paused, pauseReason = self:IsAutoPaused()
     local hostStr
     if inCapitalCity then
         hostStr = "|cffff5555OFF (Capital City)|r"
+    elseif maxSuppressed then
+        hostStr = "|cffaaaaaaOFF (Level 60 Max)|r"
     elseif db.settings.hostEnabled then
         if paused then
             hostStr = "|cffffaa00PAUSED (" .. tostring(pauseReason) .. ")|r"
@@ -6072,9 +6376,11 @@ function S:RefreshMainUI(force)
     end
     local buffStr = (stacks > 0) and str_format("|cff10b981%d/3 (%dm)|r", stacks, math_floor((rem or 0) / 60)) or "|cffff5555None|r"
     local pvpSuffix = ""
-    local pvpHasIssue = self:GetCampPvPMismatchInfo()
-    if pvpHasIssue then
-        pvpSuffix = "  |  |cffff5555PvP: Check (/pvp)|r"
+    if (not inCapitalCity) and (not maxSuppressed) then
+        local pvpHasIssue = self:GetCampPvPMismatchInfo()
+        if pvpHasIssue then
+            pvpSuffix = "  |  |cffff5555PvP: Check (/pvp)|r"
+        end
     end
     f.statusText:SetText("Host: " .. hostStr .. "  |  Fire: " .. fireStr .. "  |  Tent: " .. tentStr .. "  |  Bag: " .. buffStr .. pvpSuffix)
 
@@ -6478,7 +6784,8 @@ function S:RefreshGuideStep()
         local ready, hasBag = self:IsSleepingBagReadyToHost()
         local bagState = ready and "|cff00ff00Sleeping Bag Ready!|r" or (hasBag and "|cfff5a623Bag Owned (On Cooldown)|r" or "|cff9bb3ccBag Not Owned Yet|r")
         local inCityGuide = self:IsInCapitalCity()
-        local hostGuideStr = inCityGuide and "|cffff5555OFF (Capital City)|r" or (db.settings.hostEnabled and "|cff00ff00ON|r" or "OFF")
+        local hostGuideStr = inCityGuide and "|cffff5555OFF (Capital City)|r"
+            or (self:IsMaxLevelSuppressed() and "|cffaaaaaaOFF (Level 60 Max)|r" or (db.settings.hostEnabled and "|cff00ff00ON|r" or "OFF"))
         f.stepTip:SetText("Host Status: " .. hostGuideStr .. "  |  " .. bagState)
     elseif step == 3 then
         f.stepHeading:SetText("|cff00aeff3. Joining, Auto-Invites & Tent Calls|r")
@@ -6531,8 +6838,9 @@ end
 
 function S:MaybeShowFirstOpenGuide()
     if self._guideAutoShownThisSession then return end
-    -- Smart First-Open Guard: only auto-open once on first explicit Hub open when standalone (zero login spam, zero WOWEngine multi-popup!)
+    -- Smart First-Open Guard: only auto-open once on first explicit Hub open when standalone (zero login spam, zero WOWEngine multi-popup, zero Lv60 nag!)
     if isWOWEngineHost or self.wowEngineNS then return end
+    if self:IsMaxLevelSuppressed() then return end
     if InCombatLockdown and InCombatLockdown() then return end
     if UnitIsDeadOrGhost then
         local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
@@ -6590,6 +6898,13 @@ function S:HandleSlash(msg)
         elseif arg == "hostleave" or arg == "host" or arg == "wrapup" then
             self:ShowFarewellToast(true, true)
         elseif arg == "hostinvite" or arg == "hostinv" or arg == "invite" then
+            if self:IsInCapitalCity() or self:IsMaxLevelSuppressed() then
+                if self:IsMaxLevelSuppressed() then
+                    self:HideAndDisarmMaxLevelUI()
+                    self:Print("Snuggies prompts are disabled at Level 60 (Max Level). Uncheck 'Disable All Prompts at Level 60 (Max Level)' in /snuggies Settings to re-enable.")
+                end
+                return
+            end
             local sampleLine = self:GetHostInviteLine()
             local sampleMacro, sampleShortTag = self:GetChatMacroForChannel(sampleLine, self:GetShoutChatChannel(), "SAY", 40)
             sampleMacro = self:WithHostDiamondMacro(sampleMacro)
@@ -6775,6 +7090,12 @@ function S:HandleSlash(msg)
             self:ShowRaidWarning("Snuggies Raid Warning Alerts ENABLED!", true)
         end
         if self.mainFrame and self.mainFrame:IsShown() then self:RefreshMainUI() end
+    elseif cmd == "maxlevel" or cmd == "lv60" or cmd == "level60" then
+        local db = self:EnsureDB()
+        db.settings.suppressAtMaxLevel = not (db.settings.suppressAtMaxLevel ~= false)
+        self:UpdateMaxLevelState()
+        self:Print("Disable All Prompts at Level 60 (Max Level): " .. (db.settings.suppressAtMaxLevel and "|cff00ff00ON|r" or "|cffff5555OFF|r"))
+        if self.mainFrame and self.mainFrame:IsShown() then self:RefreshMainUI() end
     elseif cmd == "status" then
         local db = self:EnsureDB()
         local _, stacks, rem, inBag, hasBonusXP, buffInfo = self:ScanUnitBuffs("player")
@@ -6787,7 +7108,8 @@ function S:HandleSlash(msg)
                 or "Yes"
         end
         local inCityStatus = self:IsInCapitalCity()
-        local hostStatusLabel = inCityStatus and "OFF (Capital City)" or (db.settings.hostEnabled and "ON" or "OFF")
+        local hostStatusLabel = inCityStatus and "OFF (Capital City)"
+            or (self:IsMaxLevelSuppressed() and "OFF (Level 60 Max)" or (db.settings.hostEnabled and "ON" or "OFF"))
         self:Print(str_format(
             "v%s | Host: %s (AutoMode: %s) | Chat: Points=%s Shouts=%s | AutoLeave(Guest): %s | RaidWarn: %s | Campfire: %s | Tent: %s | InBag: %s | BonusXP: %s | Buff: %d/3 (%dm) | Horde #1: %s | Alliance #1: %s",
             tostring(self.VERSION),
@@ -6829,6 +7151,7 @@ local evFrame = CreateFrame("Frame")
 evFrame:RegisterEvent("PLAYER_LOGIN")
 evFrame:RegisterEvent("PLAYER_LOGOUT")
 evFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+evFrame:RegisterEvent("PLAYER_LEVEL_UP")
 evFrame:RegisterEvent("PLAYER_DEAD")
 evFrame:RegisterEvent("PLAYER_UNGHOST")
 evFrame:RegisterEvent("PLAYER_ALIVE")
@@ -6858,7 +7181,7 @@ evFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 
 -- Dedicated C++-filtered UNIT_FACTION listeners (RegisterUnitEvent supports up to 2 unit tokens per frame in WoW 1.60.1)
 local function OnPartyUnitFaction(_, _, unit)
-    if S:IsInCapitalCity() then return end
+    if S:IsInCapitalCity() or S:IsMaxLevelSuppressed() then return end
     if (S._inSnuggiesParty or time() <= (S.bagDownUntil or 0)) and not (InCombatLockdown and InCombatLockdown()) then
         pcall(S.CheckCampPvPMismatch, S, false)
     end
@@ -6879,7 +7202,9 @@ end
 
 evFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
+        S.playerMaxSeenLevel = 0
         S:EnsureDB()
+        S:RefreshPlayerLevel(nil)
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
             pcall(C_ChatInfo.RegisterAddonMessagePrefix, S.PREFIX)
         end
@@ -6892,7 +7217,8 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         S._wasInGroup = (IsInGroup and IsInGroup()) and true or false
         S:GetSleepingBagItemSpell()
         S:UpdateCapitalCityState()
-        if not S:IsInCapitalCity() then
+        S:UpdateMaxLevelState()
+        if (not S:IsInCapitalCity()) and (not S:IsMaxLevelSuppressed()) then
             S:SyncAutoHostMode(false)
             S:EvaluatePlayerBuffs()
         end
@@ -6900,7 +7226,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         if C_Timer and C_Timer.NewTicker then
             if not S._evalTicker then
                 S._evalTicker = C_Timer.NewTicker(15, function()
-                    if (not (InCombatLockdown and InCombatLockdown())) and (not S:IsInCapitalCity()) then
+                    if (not (InCombatLockdown and InCombatLockdown())) and (not S:IsInCapitalCity()) and (not S:IsMaxLevelSuppressed()) then
                         pcall(S.EvaluatePlayerBuffs, S)
                     end
                 end)
@@ -6912,7 +7238,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                 elapsedAcc = elapsedAcc + (elapsed or 0)
                 if elapsedAcc >= 15 then
                     elapsedAcc = 0
-                    if (not (InCombatLockdown and InCombatLockdown())) and (not S:IsInCapitalCity()) then
+                    if (not (InCombatLockdown and InCombatLockdown())) and (not S:IsInCapitalCity()) and (not S:IsMaxLevelSuppressed()) then
                         pcall(S.EvaluatePlayerBuffs, S)
                     end
                 end
@@ -6920,10 +7246,21 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         end
         if C_Timer and C_Timer.After then
             C_Timer.After(5, function()
-                if not S:IsInCapitalCity() then
+                if (not S:IsInCapitalCity()) and (not S:IsMaxLevelSuppressed()) then
                     S:BroadcastSelfStats()
                 end
             end)
+        end
+    elseif event == "PLAYER_LEVEL_UP" then
+        -- Classic / Forever 1.60.1 timing guard: UnitLevel("player") can still return 59 on the frame PLAYER_LEVEL_UP(60) fires!
+        local newLevel = ...
+        S:RefreshPlayerLevel(newLevel)
+        S:UpdateMaxLevelState()
+        if (not S:IsInCapitalCity()) and (not S:IsMaxLevelSuppressed()) and not (InCombatLockdown and InCombatLockdown()) then
+            pcall(S.EvaluatePlayerBuffs, S)
+        end
+        if S.mainFrame and S.mainFrame:IsShown() then
+            pcall(S.RefreshMainUI, S)
         end
     elseif event == "CHAT_MSG_SAY" or event == "CHAT_MSG_YELL" or event == "CHAT_MSG_WHISPER" then
         local msg, sender = ...
@@ -6934,14 +7271,14 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "UNIT_AURA" then
         local unit = ...
         if unit == "player" then
-            if S:IsInCapitalCity() then return end
+            if S:IsInCapitalCity() or S:IsMaxLevelSuppressed() then return end
             -- FU-068: Debounce player UNIT_AURA bursts (0.25s) to eliminate redundant buff scans
             if not S._auraEvalPending then
                 S._auraEvalPending = true
                 if C_Timer and C_Timer.After then
                     C_Timer.After(0.25, function()
                         S._auraEvalPending = false
-                        if not (InCombatLockdown and InCombatLockdown()) then
+                        if (not (InCombatLockdown and InCombatLockdown())) and (not S:IsInCapitalCity()) and (not S:IsMaxLevelSuppressed()) then
                             pcall(S.EvaluatePlayerBuffs, S)
                         end
                     end)
@@ -6952,7 +7289,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             end
         end
     elseif event == "UNIT_FACTION" then
-        if S:IsInCapitalCity() then return end
+        if S:IsInCapitalCity() or S:IsMaxLevelSuppressed() then return end
         local unit = ...
         if unit == "player" or (type(unit) == "string" and str_sub(unit, 1, 5) == "party") then
             if (S._inSnuggiesParty or time() <= (S.bagDownUntil or 0)) and not (InCombatLockdown and InCombatLockdown()) then
@@ -6963,7 +7300,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             end
         end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-        if S:IsInCapitalCity() then return end
+        if S:IsInCapitalCity() or S:IsMaxLevelSuppressed() then return end
         local unit, _, spellID = ...
         if unit == "player" then
             local spellName = ""
@@ -6984,8 +7321,10 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         -- Reset stack baseline & invalidate General channel cache on zoning/reload
         S._stackBaselineInit = false
         S:InvalidateGeneralChannelCache()
+        S:RefreshPlayerLevel(nil)
         S:ClearHostDiamondMarker(false)
         S:UpdateCapitalCityState()
+        S:UpdateMaxLevelState()
         if UnitIsDeadOrGhost then
             local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
             if okDead and isDead then
@@ -7007,7 +7346,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_UPDATE_RESTING" then
         -- FU-126: Capital Cities (Orgrimmar, Stormwind, Ironforge, Thunder Bluff, Undercity, Darnassus, Silvermoon, Exodar)
         -- turn Snuggies OFF automatically; non-capital world inns (Crossroads, Goldshire, Booty Bay, etc.) preserve ERR-107!
-        if S:UpdateCapitalCityState() then
+        if S:UpdateCapitalCityState() or S:UpdateMaxLevelState() then
             return
         end
         local _, _, _, inBagNow = S:ScanUnitBuffs("player")
@@ -7035,6 +7374,9 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         if S._pendingCapitalCityDisarm or S._pendingCapitalCityResume or S:IsInCapitalCity() then
             pcall(S.UpdateCapitalCityState, S)
         end
+        if S._pendingMaxLevelDisarm or S._pendingMaxLevelResume or S:IsMaxLevelSuppressed() then
+            pcall(S.UpdateMaxLevelState, S)
+        end
         pcall(S.SyncSecureActionOverlays, S)
         if C_Timer and C_Timer.After then
             -- ERR-107: Next-tick guard ensures even if Blizzard's SecureStateDriverManager evaluated "[combat] hide; show"
@@ -7052,7 +7394,7 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         if S._pendingPostCombatSayMode then
             local deferredMode = S._pendingPostCombatSayMode
             S._pendingPostCombatSayMode = nil
-            if not S:IsInCapitalCity() then
+            if (not S:IsInCapitalCity()) and (not S:IsMaxLevelSuppressed()) then
                 if deferredMode == "host" and S:HasPartyRoom() then
                     pcall(S.ShowHostInviteToast, S, true)
                 else
@@ -7062,15 +7404,17 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         end
         if S._pendingClearDiamond then
             S._pendingClearDiamond = false
-            if (not S:IsInCapitalCity()) and IsPlayerMarkedDiamond() then
+            if (not S:IsInCapitalCity()) and (not S:IsMaxLevelSuppressed()) and IsPlayerMarkedDiamond() then
                 S:ShowClearDiamondToast(S._pendingClearReason)
             end
         end
     elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
         S:UpdateCapitalCityState()
+        S:UpdateMaxLevelState()
     elseif event == "CHANNEL_UI_UPDATE" or event == "ZONE_CHANGED_NEW_AREA" then
         if event == "ZONE_CHANGED_NEW_AREA" then
             S:UpdateCapitalCityState()
+            S:UpdateMaxLevelState()
         end
         S:InvalidateGeneralChannelCache()
         if not (InCombatLockdown and InCombatLockdown()) then
@@ -7080,8 +7424,8 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
             end
         end
     elseif event == "BAG_UPDATE_COOLDOWN" then
-        -- P2 Combat GCD Gate & FU-126 Capital City Shutoff: skip mid-combat GCD bursts, cities & throttle to 0.5s
-        if (InCombatLockdown and InCombatLockdown()) or S:IsInCapitalCity() then return end
+        -- P2 Combat GCD Gate & FU-126 Capital City / Lv60 Shutoff: skip mid-combat GCD bursts, cities, Lv60 & throttle to 0.5s
+        if (InCombatLockdown and InCombatLockdown()) or S:IsInCapitalCity() or S:IsMaxLevelSuppressed() then return end
         local nowCd = (GetTime and GetTime()) or 0
         if (nowCd - (S._lastBagCdEvent or 0)) < 0.5 then return end
         S._lastBagCdEvent = nowCd
@@ -7092,6 +7436,11 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
         if S:IsInCapitalCity() then
             S._wasInGroup = nowInGroup
             S:UpdateCapitalCityState()
+            return
+        end
+        if S:IsMaxLevelSuppressed() then
+            S._wasInGroup = nowInGroup
+            S:UpdateMaxLevelState()
             return
         end
         local isRaid = (IsInRaid and IsInRaid()) and true or false
@@ -7118,7 +7467,10 @@ evFrame:SetScript("OnEvent", function(_, event, ...)
                     if S:EnsureDB().settings.thankYouToast ~= false then
                         if C_Timer and C_Timer.After then
                             C_Timer.After(0.35, function()
-                                if IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) and not S:IsCurrentGroupHost() and not (InCombatLockdown and InCombatLockdown()) then
+                                if (not S:IsInCapitalCity()) and (not S:IsMaxLevelSuppressed())
+                                    and IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid())
+                                    and not S:IsCurrentGroupHost() and not (InCombatLockdown and InCombatLockdown())
+                                then
                                     pcall(S.ShowThankYouToast, S, false)
                                 end
                             end)
