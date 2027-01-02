@@ -113,7 +113,7 @@ Theme.THEMES = {
     wow = {
         id = "wow",
         label = "Standard WoW",
-        displayName = "Standard WoW (Questie Umber & Bronze)",
+        displayName = "Standard WoW (Mastercraft Sculpted Bronze)",
         buttonText = "Theme: Standard WoW",
         window = {
             backdrop = {
@@ -124,11 +124,11 @@ Theme.THEMES = {
                 edgeSize = 14,
                 insets = { left = 4, right = 4, top = 4, bottom = 4 },
             },
-            bgColor = { 0.086, 0.071, 0.055, 0.98 },       -- #16120E Questie warm charcoal-umber
-            underlayColor = { 0.086, 0.071, 0.055, 0.99 }, -- Zero world bleed-through
-            borderColor = { 0.58, 0.46, 0.29, 1.0 },       -- #94754A antique bronze-gold outer frame
-            headerBarColor = { 0.125, 0.098, 0.071, 0.99 },-- #201912 dark bronze header bar
-            headerBorderColor = { 0.43, 0.34, 0.21, 0.95 },-- #6E5636 1px bottom divider hairline
+            bgColor = { 0.071, 0.055, 0.039, 0.98 },       -- #120E0A Mastercraft warm obsidian-espresso
+            underlayColor = { 0.047, 0.039, 0.027, 0.99 }, -- #0C0A07 zero world bleed-through
+            borderColor = { 0.0, 0.0, 0.0, 0.0 },          -- Suppress rounded UI-Tooltip-Border under sculpted DiamondMetal frame!
+            headerBarColor = { 0.118, 0.090, 0.063, 0.99 },-- #1E1710 dark bronze header bar
+            headerBorderColor = { 0.46, 0.35, 0.20, 0.95 },-- 1px bronze bottom divider hairline
             headerInset = 4,
             closeOffset = 4,
             contentPad = 14,
@@ -144,7 +144,7 @@ Theme.THEMES = {
             },
             bgColor = { 0.063, 0.051, 0.039, 0.97 },       -- #100D0A razor-sharp recessed espresso well
             underlayColor = { 0.063, 0.051, 0.039, 0.98 },
-            borderColor = { 0.35, 0.28, 0.185, 0.95 },     -- #59472F crisp 1px antique bronze border
+            borderColor = { 0.42, 0.32, 0.19, 0.95 },      -- Crisp 1px antique bronze border
         },
         hud = {
             backdrop = {
@@ -155,44 +155,46 @@ Theme.THEMES = {
                 edgeSize = 14,
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             },
-            bgColor = { 0.086, 0.071, 0.055, 0.97 },       -- Deep charcoal-umber HUD pill
+            bgColor = { 0.071, 0.055, 0.039, 0.97 },       -- Deep obsidian-umber HUD pill
             underlayColor = { 0.063, 0.051, 0.039, 0.98 },
             borderColor = { 0.62, 0.49, 0.30, 1.0 },       -- Antique bronze-gold border
         },
-        cardBgColor           = { 0.106, 0.082, 0.063, 0.96 }, -- #1B1510
-        cardBorderColor       = { 0.31, 0.24, 0.16, 0.94 },    -- #4F3D29
-        cardHoverBgColor      = { 0.153, 0.118, 0.082, 0.98 }, -- #271E15
-        cardHoverBorderColor  = { 0.56, 0.44, 0.26, 1.0 },     -- #8F7042
-        cardActiveBgColor     = { 0.173, 0.145, 0.082, 0.98 }, -- #2C2515 Questie olive-amber active card
-        cardActiveBorderColor = { 0.902, 0.761, 0.271, 1.0 },  -- #E6C245 Questie bright gold border
-        progressFillColor     = { 0.145, 0.420, 0.165, 0.96 }, -- #256B2A Questie emerald green
-        progressBorderColor   = { 0.31, 0.24, 0.16, 0.94 },    -- #4F3D29 1px bronze bar frame
-        barTrackColor         = { 0.043, 0.035, 0.027, 0.98 }, -- #0B0907 deep espresso track
-        ctaBgColor            = { 0.35, 0.085, 0.085, 0.98 },  -- #591616 Questie dark crimson CTA
-        ctaHoverBgColor       = { 0.45, 0.11, 0.11, 0.99 },
-        ctaBorderColor        = { 0.55, 0.43, 0.26, 1.0 },     -- #8C6E42 1px antique gold CTA border
-        secBtnBgColor         = { 0.114, 0.090, 0.071, 0.97 }, -- #1D1712 clean dark-umber button
-        secBtnHoverBgColor    = { 0.169, 0.133, 0.098, 0.99 },
-        secBtnBorderColor     = { 0.37, 0.29, 0.196, 0.96 },   -- #5E4B32 1px antique bronze
-        tabActiveBgColor      = { 0.149, 0.118, 0.082, 0.99 }, -- #261E15 active top folder tab
-        tabActiveBorderColor  = { 0.851, 0.690, 0.263, 1.0 },  -- #D9B043 top/left/right gold tab border
-        tabInactiveBgColor    = { 0.071, 0.055, 0.043, 0.95 }, -- #120E0B inactive folder tab
-        tabInactiveBorderColor= { 0.278, 0.220, 0.145, 0.92 }, -- #473825 muted bronze
-        sideTabBgColor        = { 0.094, 0.075, 0.055, 0.98 }, -- #18130E right-edge icon book-tab
+        cardBgColor           = { 0.115, 0.090, 0.065, 0.88 }, -- #1D1710 Mastercraft elevated warm-umber card
+        cardBorderColor       = { 0.46, 0.35, 0.20, 0.42 },    -- Soft bronze hairline
+        cardHoverBgColor      = { 0.165, 0.125, 0.085, 0.98 },
+        cardHoverBorderColor  = { 0.784, 0.608, 0.294, 1.0 },  -- #C89B4B hover bronze-gold
+        cardActiveBgColor     = { 0.190, 0.148, 0.082, 0.98 },
+        cardActiveBorderColor = { 0.949, 0.761, 0.278, 1.0 },  -- #F2C247 Mastercraft burnished gold
+        progressFillColor     = { 0.145, 0.420, 0.165, 0.96 },
+        progressBorderColor   = { 0.31, 0.24, 0.16, 0.94 },
+        barTrackColor         = { 0.043, 0.035, 0.027, 0.98 },
+        ctaBgColor            = { 0.290, 0.055, 0.055, 0.98 }, -- #4A0E0E Mastercraft Primary Burgundy-Crimson
+        ctaHoverBgColor       = { 0.380, 0.080, 0.080, 0.99 },
+        ctaBorderColor        = { 0.549, 0.412, 0.204, 1.0 },  -- #8C6934 burnished bronze-gold border
+        secBtnBgColor         = { 0.118, 0.086, 0.059, 0.97 }, -- #1E160F Mastercraft Secondary Espresso
+        secBtnHoverBgColor    = { 0.175, 0.125, 0.085, 0.99 },
+        secBtnBorderColor     = { 0.490, 0.376, 0.196, 0.98 }, -- #7D6032 burnished bronze
+        neutralBtnBgColor     = { 0.090, 0.100, 0.118, 0.96 }, -- #171A1E Mastercraft Neutral/Disabled Slate-Iron
+        neutralBtnBorderColor = { 0.240, 0.260, 0.290, 0.94 },
+        tabActiveBgColor      = { 0.220, 0.055, 0.055, 0.99 },
+        tabActiveBorderColor  = { 0.880, 0.690, 0.280, 1.0 },
+        tabInactiveBgColor    = { 0.086, 0.065, 0.047, 0.95 },
+        tabInactiveBorderColor= { 0.340, 0.265, 0.160, 0.92 },
+        sideTabBgColor        = { 0.094, 0.075, 0.055, 0.98 },
         sideTabActiveBgColor  = { 0.145, 0.114, 0.078, 0.99 },
-        sideTabBorderColor    = { 0.369, 0.294, 0.196, 0.96 }, -- #5E4B32
-        sideTabActiveGlowColor= { 0.949, 0.780, 0.220, 1.0 },  -- #F2C738 2px glowing gold inner border
+        sideTabBorderColor    = { 0.369, 0.294, 0.196, 0.96 },
+        sideTabActiveGlowColor= { 0.949, 0.780, 0.220, 1.0 },
         stripBgColor          = { 0.106, 0.084, 0.063, 0.98 },
-        gridLineColor         = { 0.36, 0.28, 0.19, 0.55 },
-        rowEvenColor          = { 0.075, 0.060, 0.046, 0.94 },
-        rowOddColor           = { 0.098, 0.078, 0.060, 0.94 },
-        rowHighlightBg        = { 0.29, 0.22, 0.09, 0.90 },    -- Warm golden-amber active row highlight
-        titleColor            = { 0.95, 0.78, 0.22, 1.0 },     -- #F2C738 Questie gold
-        subHeaderColor        = { 0.80, 0.64, 0.34, 1.0 },     -- #CCA357 muted section divider gold
-        bodyColor             = { 0.95, 0.93, 0.89, 1.0 },     -- #F2EDE3 high-contrast warm ivory
-        mutedColor            = { 0.63, 0.58, 0.51, 1.0 },     -- #A19482
-        buttonTextColor       = { 0.96, 0.89, 0.70, 1.0 },
-        accentHex             = "|cfff2c738",
+        gridLineColor         = { 0.43, 0.32, 0.17, 0.34 },
+        rowEvenColor          = { 0.115, 0.088, 0.062, 0.72 },
+        rowOddColor           = { 0.140, 0.105, 0.070, 0.65 },
+        rowHighlightBg        = { 0.29, 0.22, 0.09, 0.90 },
+        titleColor            = { 0.95, 0.76, 0.28, 1.0 },     -- #F2C247 Burnished Mastercraft Gold
+        subHeaderColor        = { 0.84, 0.67, 0.34, 1.0 },
+        bodyColor             = { 1.00, 0.96, 0.90, 1.0 },     -- #FFF5E6 Crisp Warm Ivory
+        mutedColor            = { 0.68, 0.63, 0.56, 1.0 },     -- #AEA18F Muted Warm Stone
+        buttonTextColor       = { 0.95, 0.76, 0.28, 1.0 },     -- #F2C247 Burnished Gold
+        accentHex             = "|cfff2c247",
         brandHex              = "|cfff2c738",
     },
 }
@@ -475,10 +477,14 @@ local function EnsureButtonQuestieSkin(btn)
     return skin
 end
 
-local function ResolveRoleColors(spec, role, isActive, isHovered)
-    if role == "primary" then
+local function ResolveRoleColors(spec, role, isActive, isHovered, isDisabled)
+    if isDisabled or role == "neutral" then
+        return spec.neutralBtnBgColor or { 0.09, 0.10, 0.12, 0.96 },
+            spec.neutralBtnBorderColor or { 0.24, 0.26, 0.29, 0.94 }, false, false
+    elseif role == "primary" then
         local bg = isHovered and spec.ctaHoverBgColor or spec.ctaBgColor
-        return bg, spec.ctaBorderColor, false, false
+        local bd = isHovered and spec.cardHoverBorderColor or spec.ctaBorderColor
+        return bg, bd, false, true
     elseif role == "tab" then
         if isActive then
             return spec.tabActiveBgColor, spec.tabActiveBorderColor, true, true
@@ -534,6 +540,7 @@ function Theme:StyleButton(btn, roleOpt, isActiveOpt, ownerFrameOpt)
             sk.bLeft:Hide()
             sk.bRight:Hide()
             sk.topAccent:Hide()
+            if sk.mcLeft then sk.mcLeft:Hide(); sk.mcMid:Hide(); sk.mcRight:Hide() end
         end
         if btn._questieSlicesSuppressed then
             SetNativeButtonSlicesAlpha(btn, 1)
@@ -550,35 +557,77 @@ function Theme:StyleButton(btn, roleOpt, isActiveOpt, ownerFrameOpt)
 
     local role = btn._themeRole or "secondary"
     local isActive = (btn._themeActive == true)
-    local isHovered = (btn._questieHovered == true)
-    local bgCol, bdCol, openBottom, showTopBar = ResolveRoleColors(spec, role, isActive, isHovered)
+    local isDisabled = (type(btn.IsEnabled) == "function") and (not btn:IsEnabled()) or false
+    local isHovered = (btn._questieHovered == true) and (not isDisabled)
+    local bgCol, bdCol, openBottom, showTopBar = ResolveRoleColors(spec, role, isActive, isHovered, isDisabled)
 
     SetTexSolidColor(skin.bg, bgCol)
-    SetTexSolidColor(skin.bTop, bdCol)
-    SetTexSolidColor(skin.bBot, bdCol)
-    SetTexSolidColor(skin.bLeft, bdCol)
-    SetTexSolidColor(skin.bRight, bdCol)
-
     skin.bg:Show()
-    skin.bTop:Show()
-    if openBottom then
-        skin.bBot:Hide()
-    else
-        skin.bBot:Show()
-    end
-    skin.bLeft:Show()
-    skin.bRight:Show()
 
-    if showTopBar then
-        SetTexSolidColor(skin.topAccent, bdCol)
-        skin.topAccent:Show()
+    -- Use chamfered 3-slice Mastercraft UI-Panel-Button-Up for primary/secondary/neutral buttons; flat 1px for tab/card/chip!
+    local useChamfer = (role ~= "tab" and role ~= "card" and role ~= "chip")
+    if useChamfer and type(btn.CreateTexture) == "function" then
+        if not skin.mcLeft then
+            skin.mcLeft = btn:CreateTexture(nil, "BORDER", nil, 3)
+            skin.mcLeft:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+            skin.mcLeft:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+            skin.mcLeft:SetWidth(12)
+            skin.mcLeft:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+            skin.mcLeft:SetTexCoord(0, 0.09375, 0, 0.6875)
+
+            skin.mcRight = btn:CreateTexture(nil, "BORDER", nil, 3)
+            skin.mcRight:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 0, 0)
+            skin.mcRight:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+            skin.mcRight:SetWidth(12)
+            skin.mcRight:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+            skin.mcRight:SetTexCoord(0.53125, 0.625, 0, 0.6875)
+
+            skin.mcMid = btn:CreateTexture(nil, "BORDER", nil, 3)
+            skin.mcMid:SetPoint("TOPLEFT", skin.mcLeft, "TOPRIGHT", 0, 0)
+            skin.mcMid:SetPoint("BOTTOMRIGHT", skin.mcRight, "BOTTOMLEFT", 0, 0)
+            skin.mcMid:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+            skin.mcMid:SetTexCoord(0.09375, 0.53125, 0, 0.6875)
+        end
+        local desat = true
+        local vr, vg, vb, va
+        if isDisabled then
+            desat = true; vr, vg, vb, va = 0.55, 0.55, 0.58, 0.90
+        elseif role == "neutral" then
+            desat = true; vr, vg, vb, va = isHovered and 0.94 or 0.76, isHovered and 0.95 or 0.78, isHovered and 0.98 or 0.82, 1.0
+        elseif role == "primary" or isActive then
+            desat = false; vr, vg, vb, va = isHovered and 1.00 or 0.96, isHovered and 1.00 or 0.90, isHovered and 1.00 or 0.84, 1.0
+        else
+            desat = true; vr, vg, vb, va = isHovered and 1.00 or 0.98, isHovered and 0.88 or 0.78, isHovered and 0.56 or 0.44, 1.0
+        end
+        for _, sl in ipairs({ skin.mcLeft, skin.mcMid, skin.mcRight }) do
+            if type(sl.SetDesaturated) == "function" then pcall(sl.SetDesaturated, sl, desat) end
+            if type(sl.SetVertexColor) == "function" then sl:SetVertexColor(vr, vg, vb, va) end
+            sl:Show()
+        end
+        skin.bTop:Hide(); skin.bBot:Hide(); skin.bLeft:Hide(); skin.bRight:Hide(); skin.topAccent:Hide()
     else
-        skin.topAccent:Hide()
+        if skin.mcLeft then skin.mcLeft:Hide(); skin.mcMid:Hide(); skin.mcRight:Hide() end
+        SetTexSolidColor(skin.bTop, bdCol)
+        SetTexSolidColor(skin.bBot, bdCol)
+        SetTexSolidColor(skin.bLeft, bdCol)
+        SetTexSolidColor(skin.bRight, bdCol)
+        skin.bTop:Show()
+        if openBottom then skin.bBot:Hide() else skin.bBot:Show() end
+        skin.bLeft:Show()
+        skin.bRight:Show()
+        if showTopBar then
+            SetTexSolidColor(skin.topAccent, bdCol)
+            skin.topAccent:Show()
+        else
+            skin.topAccent:Hide()
+        end
     end
 
     local fs = (type(btn.GetFontString) == "function" and btn:GetFontString()) or nil
     if fs and not SafeIsForbidden(fs) and type(fs.SetTextColor) == "function" then
-        local tc = (role == "primary" and spec.titleColor)
+        local tc = (isDisabled and spec.mutedColor)
+            or (role == "neutral" and spec.mutedColor)
+            or (role == "primary" and { 0.96, 0.82, 0.42, 1.0 })
             or (isActive and spec.titleColor)
             or spec.buttonTextColor
         if type(tc) == "table" then
@@ -587,6 +636,152 @@ function Theme:StyleButton(btn, roleOpt, isActiveOpt, ownerFrameOpt)
     end
 
     return btn
+end
+
+-- Mastercraft 2.5.5 Sculpted 4-Corner DiamondMetal Bronze/Iron Frame + Subtle Stone Layer + Top-Right [X] Corner Housing
+function Theme:ApplyMastercraftBorder(frame, closeBtnOpt, kindOpt)
+    if SafeIsForbidden(frame) or SafeIsProtected(frame) then return end
+    if kindOpt == "panel" then return end
+    local isWow = (Theme:GetMode() == "wow")
+
+    if not frame._wowEngineMcBorder and type(frame.CreateTexture) == "function" then
+        local tmpl = (type(BackdropTemplateMixin) == "table") and "BackdropTemplate" or nil
+        local ov = CreateFrame("Frame", nil, frame, tmpl)
+        ov:SetPoint("TOPLEFT", frame, "TOPLEFT", -5, 5)
+        ov:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 5, -5)
+        if type(ov.EnableMouse) == "function" then ov:EnableMouse(false) end
+        if type(frame.GetFrameLevel) == "function" and type(ov.SetFrameLevel) == "function" then
+            pcall(ov.SetFrameLevel, ov, (frame:GetFrameLevel() or 1) + 3)
+        end
+
+        local hasDiamond = false
+        if type(C_Texture) == "table" and type(C_Texture.GetAtlasInfo) == "function" then
+            local okA, infoA = pcall(C_Texture.GetAtlasInfo, "UI-Frame-DiamondMetal-CornerTopLeft")
+            hasDiamond = okA and type(infoA) == "table"
+        end
+
+        if hasDiamond and type(ov.CreateTexture) == "function" then
+            local tl = ov:CreateTexture(nil, "OVERLAY", nil, 2)
+            tl:SetAtlas("UI-Frame-DiamondMetal-CornerTopLeft"); tl:SetSize(32, 32); tl:SetPoint("TOPLEFT", ov, "TOPLEFT", 0, 0)
+            local tr = ov:CreateTexture(nil, "OVERLAY", nil, 2)
+            tr:SetAtlas("UI-Frame-DiamondMetal-CornerTopRight"); tr:SetSize(32, 32); tr:SetPoint("TOPRIGHT", ov, "TOPRIGHT", 0, 0)
+            local bl = ov:CreateTexture(nil, "OVERLAY", nil, 2)
+            bl:SetAtlas("UI-Frame-DiamondMetal-CornerBottomLeft"); bl:SetSize(32, 32); bl:SetPoint("BOTTOMLEFT", ov, "BOTTOMLEFT", 0, 0)
+            local br = ov:CreateTexture(nil, "OVERLAY", nil, 2)
+            br:SetAtlas("UI-Frame-DiamondMetal-CornerBottomRight"); br:SetSize(32, 32); br:SetPoint("BOTTOMRIGHT", ov, "BOTTOMRIGHT", 0, 0)
+
+            local te = ov:CreateTexture(nil, "BORDER", nil, 2)
+            te:SetAtlas("_UI-Frame-DiamondMetal-EdgeTop", false); if te.SetHorizTile then te:SetHorizTile(true) end
+            te:SetHeight(32); te:SetPoint("TOPLEFT", tl, "TOPRIGHT", 0, 0); te:SetPoint("TOPRIGHT", tr, "TOPLEFT", 0, 0)
+
+            local be = ov:CreateTexture(nil, "BORDER", nil, 2)
+            be:SetAtlas("_UI-Frame-DiamondMetal-EdgeBottom", false); if be.SetHorizTile then be:SetHorizTile(true) end
+            be:SetHeight(32); be:SetPoint("BOTTOMLEFT", bl, "BOTTOMRIGHT", 0, 0); be:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT", 0, 0)
+
+            local le = ov:CreateTexture(nil, "BORDER", nil, 2)
+            le:SetAtlas("!UI-Frame-DiamondMetal-EdgeLeft", false); if le.SetVertTile then le:SetVertTile(true) end
+            le:SetWidth(32); le:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, 0); le:SetPoint("BOTTOMLEFT", bl, "TOPLEFT", 0, 0)
+
+            local re = ov:CreateTexture(nil, "BORDER", nil, 2)
+            re:SetAtlas("!UI-Frame-DiamondMetal-EdgeRight", false); if re.SetVertTile then re:SetVertTile(true) end
+            re:SetWidth(32); re:SetPoint("TOPRIGHT", tr, "BOTTOMRIGHT", 0, 0); re:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT", 0, 0)
+
+            for _, piece in ipairs({ tl, tr, bl, br, te, be, le, re }) do
+                if type(piece.SetVertexColor) == "function" then
+                    piece:SetVertexColor(0.92, 0.72, 0.38, 1.0)
+                end
+            end
+        elseif type(ov.SetBackdrop) == "function" then
+            pcall(ov.SetBackdrop, ov, {
+                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+                tile = true, tileSize = 24, edgeSize = 24,
+                insets = { left = 5, right = 5, top = 5, bottom = 5 },
+            })
+            pcall(ov.SetBackdropBorderColor, ov, 0.88, 0.70, 0.38, 1.0)
+        end
+
+        local rock = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+        rock:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -4)
+        rock:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
+        rock:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock")
+        if type(rock.SetVertexColor) == "function" then
+            rock:SetVertexColor(0.550, 0.420, 0.280, 0.10)
+        end
+        ov.rockTex = rock
+
+        local bevel = CreateFrame("Frame", nil, frame, tmpl)
+        bevel:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -4)
+        bevel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
+        if type(bevel.EnableMouse) == "function" then bevel:EnableMouse(false) end
+        if type(bevel.SetBackdrop) == "function" then
+            pcall(bevel.SetBackdrop, bevel, {
+                edgeFile = "Interface\\Buttons\\WHITE8X8",
+                edgeSize = 1,
+            })
+            pcall(bevel.SetBackdropBorderColor, bevel, 0.310, 0.239, 0.141, 0.78)
+        end
+        ov.innerBevel = bevel
+
+        local ch = CreateFrame("Frame", nil, ov)
+        ch:SetSize(26, 26)
+        ch:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
+        if type(ch.EnableMouse) == "function" then ch:EnableMouse(false) end
+        if type(ch.CreateTexture) == "function" then
+            local chFill = ch:CreateTexture(nil, "BACKGROUND", nil, 2)
+            chFill:SetSize(22, 22)
+            chFill:SetPoint("CENTER", ch, "CENTER", 0, 0)
+            SetTexSolidColor(chFill, { 0.165, 0.031, 0.031, 0.96 })
+
+            local chRim = ch:CreateTexture(nil, "BORDER", nil, 3)
+            chRim:SetAllPoints(ch)
+            local hasPerksSq = false
+            if type(C_Texture) == "table" and type(C_Texture.GetAtlasInfo) == "function" then
+                local okP, infoP = pcall(C_Texture.GetAtlasInfo, "perks-border-square-gold")
+                hasPerksSq = okP and type(infoP) == "table"
+            end
+            if hasPerksSq and type(chRim.SetAtlas) == "function" then
+                chRim:SetAtlas("perks-border-square-gold")
+            else
+                chRim:SetTexture("Interface\\FrameGeneral\\UI-Frame")
+                if type(chRim.SetTexCoord) == "function" then
+                    chRim:SetTexCoord(0.6328125, 0.890625, 0.28125, 0.5390625)
+                end
+            end
+            if type(chRim.SetVertexColor) == "function" then
+                chRim:SetVertexColor(0.92, 0.74, 0.38, 1.0)
+            end
+        end
+        ov.closeHousing = ch
+
+        frame._wowEngineMcBorder = ov
+    end
+
+    if closeBtnOpt then
+        frame._wowEngineMcCloseBtn = closeBtnOpt
+    end
+
+    local ov = frame._wowEngineMcBorder
+    if not ov then return end
+    if isWow then
+        ov:Show()
+        if ov.rockTex then ov.rockTex:Show() end
+        if ov.innerBevel then ov.innerBevel:Show() end
+        if ov.closeHousing then
+            if frame._wowEngineMcCloseBtn then
+                ov.closeHousing:Show()
+                if type(frame._wowEngineMcCloseBtn.SetFrameLevel) == "function" and type(ov.GetFrameLevel) == "function" then
+                    pcall(frame._wowEngineMcCloseBtn.SetFrameLevel, frame._wowEngineMcCloseBtn, (ov:GetFrameLevel() or 5) + 2)
+                end
+            else
+                ov.closeHousing:Hide()
+            end
+        end
+    else
+        ov:Hide()
+        if ov.rockTex then ov.rockTex:Hide() end
+        if ov.innerBevel then ov.innerBevel:Hide() end
+        if ov.closeHousing then ov.closeHousing:Hide() end
+    end
 end
 
 function Theme:CreateSectionDivider(parent, labelText, ownerWindowOpt)
@@ -859,6 +1054,9 @@ function Theme:ApplyToEntry(entry)
     -- 1. Main frame backdrop & colors (solid opaque underlay prevents world text bleed-through in both themes)
     local effAlpha = (spec.id == "default" and tonumber(opts.alpha)) or (style.bgColor and style.bgColor[4]) or 0.98
     SafeApplyBackdrop(f, style.backdrop, style.bgColor, style.borderColor, effAlpha, style.underlayColor)
+    if kind == "window" then
+        Theme:ApplyMastercraftBorder(f, opts.closeBtn, kind)
+    end
 
     -- 2. Optional header bar inset adjustment + automatic 1px Questie bronze bottom hairline divider
     if type(opts.headerBg) == "table" and not SafeIsForbidden(opts.headerBg) then

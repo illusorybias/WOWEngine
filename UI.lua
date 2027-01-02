@@ -438,7 +438,9 @@ SlashCmdList["WOWENGINEHELP"] = function(msg)
         elseif cmd == "barker" or cmd == "foreverbarker" or cmd == "fb" or cmd == "crafters" then
             local fbApi = NS.ForeverBarker or _G.ForeverBarker
             if fbApi and type(fbApi.ToggleMainUI) == "function" then
-                if rest == "stats" or rest == "top" or rest == "leaderboard" then
+                if type(SlashCmdList) == "table" and type(SlashCmdList["FOREVERBARKER"]) == "function" and rest ~= "" then
+                    SlashCmdList["FOREVERBARKER"](rest)
+                elseif rest == "stats" or rest == "top" or rest == "leaderboard" then
                     if type(fbApi.ToggleStatsUI) == "function" then fbApi:ToggleStatsUI() end
                 elseif rest == "bark" or rest == "host" or rest == "toggle" then
                     if type(fbApi.ToggleBarking) == "function" then fbApi:ToggleBarking() end

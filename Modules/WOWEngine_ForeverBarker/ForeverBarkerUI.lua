@@ -13,9 +13,37 @@ end
 FB._uiLoaded = true
 
 local pairs, ipairs, type, tostring, tonumber, pcall = pairs, ipairs, type, tostring, tonumber, pcall
-local str_lower, str_find, str_format, str_gsub = string.lower, string.find, string.format, string.gsub
-local math_floor, math_ceil, math_max, math_min, math_rad, math_cos, math_sin, math_deg, math_atan2 =
-    math.floor, math.ceil, math.max, math.min, math.rad, math.cos, math.sin, math.deg, math.atan2
+local raw_lower, raw_upper = string.lower, string.upper
+local str_find, str_sub, str_match, str_gmatch, str_format, str_gsub, str_byte, str_char =
+    string.find, string.sub, string.match, string.gmatch, string.format, string.gsub, string.byte, string.char
+local math_floor, math_ceil, math_max, math_min, math_abs, math_rad, math_cos, math_sin, math_deg, math_atan2 =
+    math.floor, math.ceil, math.max, math.min, math.abs, math.rad, math.cos, math.sin, math.deg, math.atan2
+
+local ASCII_LOWER_MAP, ASCII_UPPER_MAP, UTF8_C3_LOWER_MAP, UTF8_C3_UPPER_MAP = {}, {}, {}, {}
+for b = 65, 90 do
+    local u, l = str_char(b), str_char(b + 32)
+    ASCII_LOWER_MAP[u] = l
+    ASCII_UPPER_MAP[l] = u
+end
+for b = 128, 158 do
+    if b ~= 151 then
+        local uSeq, lSeq = "\195" .. str_char(b), "\195" .. str_char(b + 32)
+        UTF8_C3_LOWER_MAP[uSeq] = lSeq
+        UTF8_C3_UPPER_MAP[lSeq] = uSeq
+    end
+end
+local function str_lower(s)
+    if type(s) ~= "string" then s = tostring(s or "") end
+    if not str_find(s, "[\128-\255]") then return raw_lower(s) end
+    s = str_gsub(s, "[A-Z]", ASCII_LOWER_MAP)
+    return (str_gsub(s, "\195[\128-\158]", UTF8_C3_LOWER_MAP))
+end
+local function str_upper(s)
+    if type(s) ~= "string" then s = tostring(s or "") end
+    if not str_find(s, "[\128-\255]") then return raw_upper(s) end
+    s = str_gsub(s, "[a-z]", ASCII_UPPER_MAP)
+    return (str_gsub(s, "\195[\160-\190]", UTF8_C3_UPPER_MAP))
+end
 local tbl_insert, tbl_sort, tbl_concat = table.insert, table.sort, table.concat
 
 local ICON_PATH = "Interface\\AddOns\\" .. (addonName or "ForeverBarker") .. "\\Media\\ForeverBarker-Icon"
@@ -33,7 +61,16 @@ local rawSellersScratch = {}
 local filtSellersScratch = {}
 
 FB.uiState = {
-    activeTab = "market",     -- "market" | "seller"
+    activeTab = "offers",     -- "offers" | "market" | "seller" | "glossary"
+    offerRoleFilter = "ALL",  -- "ALL" | "SELLERS" | "BUYERS"
+    offerCatFilter = "ALL",   -- "ALL" | "ENCHANTING" | "ALCHEMY" | "BLACKSMITHING" | "ENGINEERING" | "LEATHERWORKING" | "TAILORING" | "PORTALS_LOCKS" | "MATERIALS"
+    offerSearchText = "",
+    offerListOffset = 0,
+    offerDetailOffset = 0,
+    selectedOfferKey = nil,
+    glossaryGroup = "ALL",
+    glossarySearch = "",
+    glossaryOffset = 0,
     profFilter = "ALL",       -- "ALL" | "ENCHANTING" | "LOCKPICKING" | "COOLDOWNS" | "ALCHEMY" | "BLACKSMITHING" | "TAILORING" | "LEATHERWORKING" | "ENGINEERING" | "COOKING"
     lockMinSkill = 0,         -- 0 | 70 | 125 | 175 | 225 | 250 | 300
     filterMyCity = false,
@@ -55,32 +92,489 @@ FB.uiState = {
 }
 
 -- ============================================================================
--- Dual Theme Helper (IllusoryBias Navy #0A192F & Gold #F5A623 vs Standard WoW)
+-- Dual Theme Helper (IllusoryBias Navy #0A192F & Gold #F5A623 vs
+-- Mastercraft 2.5.5 Sculpted Bronze, 4-Corner Caps & Warm Obsidian #120E0A)
+-- Verified 100% Native Interface 16001 Blizzard CASC Art | Zero Green Squares
 -- ============================================================================
 
+local str_sub, str_upper, str_match = string.sub, string.upper, string.match
+
+function FB:EnsureWOWEngineThemeListener()
+    if self._weThemeListenerHooked then return end
+    local we = self.wowEngineNS
+    if type(we) == "table" and type(we.Theme) == "table" and type(we.Theme.RegisterListener) == "function" then
+        self._weThemeListenerHooked = true
+        pcall(we.Theme.RegisterListener, we.Theme, "ForeverBarkerThemeSync", function()
+            FB:RefreshAllThemeSurfaces()
+        end)
+    end
+end
+
 function FB:GetActiveTheme()
-    if self.wowEngineNS and type(WOWEngineDB) == "table" and WOWEngineDB.theme then
-        local wt = str_lower(tostring(WOWEngineDB.theme))
-        if str_find(wt, "wow", 1, true) or str_find(wt, "standard", 1, true) then return "wow" end
+    self:EnsureWOWEngineThemeListener()
+    if self.wowEngineNS then
+        if type(self.wowEngineNS.Theme) == "table" and type(self.wowEngineNS.Theme.GetMode) == "function" then
+            local okM, mode = pcall(self.wowEngineNS.Theme.GetMode, self.wowEngineNS.Theme)
+            if okM and mode == "wow" then return "wow"
+            elseif okM and mode == "default" then return "navy" end
+        end
+        if type(WOWEngineDB) == "table" then
+            local rawTheme = WOWEngineDB.uiTheme
+            if rawTheme == nil then rawTheme = WOWEngineDB.theme end
+            if rawTheme ~= nil then
+                local wt = str_lower(tostring(rawTheme))
+                if str_find(wt, "wow", 1, true) or str_find(wt, "standard", 1, true) or str_find(wt, "questie", 1, true) or str_find(wt, "mastercraft", 1, true) then
+                    return "wow"
+                end
+                return "navy"
+            end
+        end
     end
     return (self:GetSettings().theme == "wow") and "wow" or "navy"
 end
 
-function FB:ApplyThemeBackdrop(frame, kind)
+function FB:ToggleActiveTheme(quiet)
+    local nextTheme = (self:GetActiveTheme() == "wow") and "navy" or "wow"
+    self:GetSettings().theme = nextTheme
+    if self.wowEngineNS and type(self.wowEngineNS.Theme) == "table" and type(self.wowEngineNS.Theme.SetMode) == "function" then
+        pcall(self.wowEngineNS.Theme.SetMode, self.wowEngineNS.Theme, (nextTheme == "wow") and "wow" or "default", false)
+    end
+    self:RefreshAllThemeSurfaces()
+    if not quiet then
+        self:Print("Theme: " .. (nextTheme == "navy" and "|cff00aeffIllusoryBias Navy & Gold|r" or "|cfff2c247Standard WoW (Mastercraft Sculpted Bronze)|r"))
+    end
+    return nextTheme
+end
+
+local function CreateThemedFrame(frameType, name, parent, extra)
+    local tmpl = extra
+    if BackdropTemplateMixin then
+        tmpl = (tmpl and tmpl ~= "") and (tmpl .. ",BackdropTemplate") or "BackdropTemplate"
+    end
+    return CreateFrame(frameType, name, parent, tmpl)
+end
+
+local function LockSingleLine(fs)
+    if not fs then return end
+    if fs.SetWordWrap then pcall(fs.SetWordWrap, fs, false) end
+    if fs.SetNonSpaceWrap then pcall(fs.SetNonSpaceWrap, fs, false) end
+    if fs.SetMaxLines then pcall(fs.SetMaxLines, fs, 1) end
+end
+
+local function FitButtonSingleLine(btn, text, padX)
+    if not btn then return end
+    local pad = tonumber(padX) or 6
+    if text ~= nil and btn.SetText then
+        btn:SetText(text)
+    end
+    local fs = (type(btn.GetFontString) == "function") and btn:GetFontString() or nil
+    if fs then
+        if fs.ClearAllPoints and fs.SetPoint then
+            fs:ClearAllPoints()
+            fs:SetPoint("LEFT", btn, "LEFT", pad, 0)
+            fs:SetPoint("RIGHT", btn, "RIGHT", -pad, 0)
+        end
+        if fs.SetJustifyH then fs:SetJustifyH("CENTER") end
+        if fs.SetWordWrap then pcall(fs.SetWordWrap, fs, false) end
+        if fs.SetNonSpaceWrap then pcall(fs.SetNonSpaceWrap, fs, false) end
+        if fs.SetMaxLines then pcall(fs.SetMaxLines, fs, 1) end
+    end
+end
+
+-- Mastercraft 2.5.5 3-Tier Button Skinning (Neutral Slate/Iron | Secondary Espresso/Bronze | Primary Crimson/Gold)
+local function SetNativeBtnSlicesAlpha(btn, alphaVal)
+    for _, k in ipairs({ "Left", "Middle", "Right" }) do
+        local reg = btn[k]
+        if type(reg) == "table" and reg.SetAlpha then pcall(reg.SetAlpha, reg, alphaVal) end
+    end
+    for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
+        if type(btn[g]) == "function" then
+            local okT, tex = pcall(btn[g], btn)
+            if okT and type(tex) == "table" and tex.SetAlpha then pcall(tex.SetAlpha, tex, alphaVal) end
+        end
+    end
+end
+
+function FB:StyleMastercraftButton(btn, roleOpt, isActiveOpt)
+    if not btn or btn._skipMcButtonSkin then return btn end
+    if roleOpt ~= nil then btn._mcRole = roleOpt end
+    if isActiveOpt ~= nil then btn._mcActive = (isActiveOpt == true) end
+
+    local theme = self:GetActiveTheme()
+    if theme ~= "wow" then
+        if btn._mcSkin then
+            local sk = btn._mcSkin
+            sk.left:Hide(); sk.mid:Hide(); sk.right:Hide()
+        end
+        if btn._mcSlicesHidden then
+            SetNativeBtnSlicesAlpha(btn, 1)
+            btn._mcSlicesHidden = false
+        end
+        return btn
+    end
+
+    -- Mastercraft 45-degree chamfered 3-slice UI-Panel-Button-Up (Verified Jimmy Art QA)
+    if not btn._mcSkin and btn.CreateTexture then
+        local sk = {}
+        sk.left = btn:CreateTexture(nil, "BACKGROUND", nil, 1)
+        sk.left:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+        sk.left:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+        sk.left:SetWidth(12)
+        sk.left:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+        sk.left:SetTexCoord(0, 0.09375, 0, 0.6875)
+
+        sk.right = btn:CreateTexture(nil, "BACKGROUND", nil, 1)
+        sk.right:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 0, 0)
+        sk.right:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+        sk.right:SetWidth(12)
+        sk.right:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+        sk.right:SetTexCoord(0.53125, 0.625, 0, 0.6875)
+
+        sk.mid = btn:CreateTexture(nil, "BACKGROUND", nil, 1)
+        sk.mid:SetPoint("TOPLEFT", sk.left, "TOPRIGHT", 0, 0)
+        sk.mid:SetPoint("BOTTOMRIGHT", sk.right, "BOTTOMLEFT", 0, 0)
+        sk.mid:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+        sk.mid:SetTexCoord(0.09375, 0.53125, 0, 0.6875)
+
+        btn._mcSkin = sk
+        if btn.HookScript and not btn._mcHoverHooked then
+            btn._mcHoverHooked = true
+            pcall(btn.HookScript, btn, "OnEnter", function(b)
+                b._mcHover = true
+                if FB:GetActiveTheme() == "wow" then FB:StyleMastercraftButton(b) end
+            end)
+            pcall(btn.HookScript, btn, "OnLeave", function(b)
+                b._mcHover = false
+                if FB:GetActiveTheme() == "wow" then FB:StyleMastercraftButton(b) end
+            end)
+        end
+    end
+
+    local sk = btn._mcSkin
+    if not sk then return btn end
+    SetNativeBtnSlicesAlpha(btn, 0)
+    btn._mcSlicesHidden = true
+
+    local enabled = (type(btn.IsEnabled) ~= "function") or btn:IsEnabled()
+    local role = btn._mcRole or "secondary"
+    local active = (btn._mcActive == true)
+    local hov = (btn._mcHover == true) and enabled
+
+    local desat = true
+    local vr, vg, vb, va
+    local txR, txG, txB
+
+    if not enabled then
+        -- Tier 1 Disabled: Matte forged iron + muted stone text
+        desat = true
+        vr, vg, vb, va = 0.55, 0.55, 0.58, 0.90
+        txR, txG, txB = 0.47, 0.45, 0.42
+    elseif role == "neutral" then
+        -- Tier 1 Neutral (Back style): Matte forged iron #121212 + beveled steel rim
+        desat = true
+        vr, vg, vb, va = hov and 0.94 or 0.76, hov and 0.95 or 0.78, hov and 0.98 or 0.82, 1.0
+        txR, txG, txB = hov and 0.949 or 0.682, hov and 0.918 or 0.659, hov and 0.847 or 0.631
+    elseif role == "primary" or active then
+        -- Tier 3 Primary (Got it style): Deep burgundy-crimson + sculpted bronze-gold rim
+        desat = false
+        vr, vg, vb, va = hov and 1.00 or 0.96, hov and 1.00 or 0.90, hov and 1.00 or 0.84, 1.0
+        txR, txG, txB = hov and 0.980 or 0.961, hov and 0.945 or 0.824, hov and 0.863 or 0.420
+    else
+        -- Tier 2 Secondary (Next style): Warm obsidian #15100A + sculpted #D9A860 antique bronze-gold rim
+        desat = true
+        vr, vg, vb, va = hov and 1.00 or 0.98, hov and 0.88 or 0.78, hov and 0.56 or 0.44, 1.0
+        txR, txG, txB = hov and 0.980 or 0.949, hov and 0.863 or 0.761, hov and 0.478 or 0.278
+    end
+
+    for _, sl in ipairs({ sk.left, sk.mid, sk.right }) do
+        if sl.SetDesaturated then pcall(sl.SetDesaturated, sl, desat) end
+        sl:SetVertexColor(vr, vg, vb, va)
+        sl:Show()
+    end
+
+    local fs = (type(btn.GetFontString) == "function") and btn:GetFontString() or nil
+    if fs and fs.SetTextColor then
+        pcall(fs.SetTextColor, fs, txR, txG, txB, 1.0)
+    end
+    return btn
+end
+
+-- Recessed Double-Gold Input Pill (True 3-Slice Interface\Common\Common-Input-Border + #0E0B08 well)
+function FB:StyleMastercraftInputBox(box, placeholderText)
+    if not box then return box end
+    if placeholderText and not box.placeholderFS and box.CreateFontString then
+        local ph = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        ph:SetPoint("LEFT", box, "LEFT", 8, 0)
+        ph:SetPoint("RIGHT", box, "RIGHT", -6, 0)
+        ph:SetJustifyH("LEFT")
+        LockSingleLine(ph)
+        ph:SetText(placeholderText)
+        ph:SetTextColor(0.631, 0.580, 0.514, 0.85)
+        box.placeholderFS = ph
+        local function syncPh()
+            local txt = (box.GetText and box:GetText()) or ""
+            local focused = (box.HasFocus and box:HasFocus()) or false
+            if txt == "" and not focused then ph:Show() else ph:Hide() end
+            if box._mcPill and FB:GetActiveTheme() == "wow" then
+                local rc = focused and { 1.000, 0.860, 0.480 } or { 0.880, 0.710, 0.360 }
+                box._mcPill.left:SetVertexColor(rc[1], rc[2], rc[3], 1.0)
+                box._mcPill.mid:SetVertexColor(rc[1], rc[2], rc[3], 1.0)
+                box._mcPill.right:SetVertexColor(rc[1], rc[2], rc[3], 1.0)
+            end
+        end
+        if box.HookScript then
+            pcall(box.HookScript, box, "OnTextChanged", syncPh)
+            pcall(box.HookScript, box, "OnEditFocusGained", syncPh)
+            pcall(box.HookScript, box, "OnEditFocusLost", syncPh)
+        end
+        syncPh()
+    end
+
+    if not box._mcPill and box.CreateTexture then
+        local pill = {}
+        pill.bg = box:CreateTexture(nil, "BACKGROUND", nil, 0)
+        pill.bg:SetPoint("TOPLEFT", box, "TOPLEFT", -2, -1)
+        pill.bg:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 1, 1)
+
+        pill.left = box:CreateTexture(nil, "BORDER", nil, 3)
+        pill.left:SetTexture("Interface\\Common\\Common-Input-Border")
+        pill.left:SetWidth(8)
+        pill.left:SetPoint("TOPLEFT", box, "TOPLEFT", -3, 1)
+        pill.left:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", -3, -1)
+        pill.left:SetTexCoord(0.0, 0.0625, 0.0, 0.625)
+
+        pill.right = box:CreateTexture(nil, "BORDER", nil, 3)
+        pill.right:SetTexture("Interface\\Common\\Common-Input-Border")
+        pill.right:SetWidth(8)
+        pill.right:SetPoint("TOPRIGHT", box, "TOPRIGHT", 2, 1)
+        pill.right:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 2, -1)
+        pill.right:SetTexCoord(0.9375, 1.0, 0.0, 0.625)
+
+        pill.mid = box:CreateTexture(nil, "BORDER", nil, 3)
+        pill.mid:SetTexture("Interface\\Common\\Common-Input-Border")
+        pill.mid:SetPoint("TOPLEFT", pill.left, "TOPRIGHT", 0, 0)
+        pill.mid:SetPoint("BOTTOMRIGHT", pill.right, "BOTTOMLEFT", 0, 0)
+        pill.mid:SetTexCoord(0.0625, 0.9375, 0.0, 0.625)
+
+        box._mcPill = pill
+    end
+
+    local pill = box._mcPill
+    if not pill then return box end
+    local isWow = (self:GetActiveTheme() == "wow")
+    for _, k in ipairs({ "Left", "Middle", "Right" }) do
+        if box[k] and box[k].SetAlpha then pcall(box[k].SetAlpha, box[k], isWow and 0 or 1) end
+    end
+    if isWow then
+        local focused = (box.HasFocus and box:HasFocus()) or false
+        local rc = focused and { 1.000, 0.860, 0.480 } or { 0.880, 0.710, 0.360 }
+        pill.bg:SetColorTexture(0.055, 0.043, 0.031, 0.98); pill.bg:Show()
+        pill.left:SetVertexColor(rc[1], rc[2], rc[3], 1.0); pill.left:Show()
+        pill.mid:SetVertexColor(rc[1], rc[2], rc[3], 1.0); pill.mid:Show()
+        pill.right:SetVertexColor(rc[1], rc[2], rc[3], 1.0); pill.right:Show()
+        if box.SetTextColor then pcall(box.SetTextColor, box, 0.949, 0.918, 0.847, 1.0) end
+    else
+        pill.bg:Hide(); pill.left:Hide(); pill.mid:Hide(); pill.right:Hide()
+        if box.SetTextColor then pcall(box.SetTextColor, box, 1.00, 1.00, 1.00, 1.0) end
+    end
+    return box
+end
+
+local function HasDiamondMetalAtlases()
+    if C_Texture and type(C_Texture.GetAtlasInfo) == "function" then
+        local ok, info = pcall(C_Texture.GetAtlasInfo, "UI-Frame-DiamondMetal-CornerTopLeft")
+        return ok and type(info) == "table"
+    end
+    return false
+end
+
+local function HasPerksSquareGoldAtlas()
+    if C_Texture and type(C_Texture.GetAtlasInfo) == "function" then
+        local ok, info = pcall(C_Texture.GetAtlasInfo, "perks-border-square-gold")
+        return ok and type(info) == "table"
+    end
+    return false
+end
+
+-- Mastercraft 2.5.5 Sculpted 4-Corner DiamondMetal Antique-Bronze Rail + Stone Warmth + Top-Right [X] Corner Housing
+function FB:ApplyMastercraftBorder(frame, closeBtnOpt)
+    if not frame then return end
+    local isWow = (self:GetActiveTheme() == "wow")
+
+    if not frame._mcBorderOverlay and frame.CreateTexture then
+        local ov = CreateThemedFrame("Frame", nil, frame)
+        ov:SetPoint("TOPLEFT", frame, "TOPLEFT", -5, 5)
+        ov:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 5, -5)
+        if ov.EnableMouse then ov:EnableMouse(false) end
+        if frame.GetFrameLevel and ov.SetFrameLevel then
+            ov:SetFrameLevel((frame:GetFrameLevel() or 1) + 4)
+        end
+
+        if HasDiamondMetalAtlases() and ov.CreateTexture then
+            -- Verified Interface 16001 NineSliceLayouts.Dialog 8-piece DiamondMetal sculpted rail & 4 carved corners
+            local tl = ov:CreateTexture(nil, "OVERLAY", nil, 2)
+            tl:SetAtlas("UI-Frame-DiamondMetal-CornerTopLeft"); tl:SetSize(32, 32); tl:SetPoint("TOPLEFT", ov, "TOPLEFT", 0, 0)
+            local tr = ov:CreateTexture(nil, "OVERLAY", nil, 2)
+            tr:SetAtlas("UI-Frame-DiamondMetal-CornerTopRight"); tr:SetSize(32, 32); tr:SetPoint("TOPRIGHT", ov, "TOPRIGHT", 0, 0)
+            local bl = ov:CreateTexture(nil, "OVERLAY", nil, 2)
+            bl:SetAtlas("UI-Frame-DiamondMetal-CornerBottomLeft"); bl:SetSize(32, 32); bl:SetPoint("BOTTOMLEFT", ov, "BOTTOMLEFT", 0, 0)
+            local br = ov:CreateTexture(nil, "OVERLAY", nil, 2)
+            br:SetAtlas("UI-Frame-DiamondMetal-CornerBottomRight"); br:SetSize(32, 32); br:SetPoint("BOTTOMRIGHT", ov, "BOTTOMRIGHT", 0, 0)
+
+            local te = ov:CreateTexture(nil, "BORDER", nil, 2)
+            te:SetAtlas("_UI-Frame-DiamondMetal-EdgeTop", false); if te.SetHorizTile then te:SetHorizTile(true) end
+            te:SetHeight(32); te:SetPoint("TOPLEFT", tl, "TOPRIGHT", 0, 0); te:SetPoint("TOPRIGHT", tr, "TOPLEFT", 0, 0)
+
+            local be = ov:CreateTexture(nil, "BORDER", nil, 2)
+            be:SetAtlas("_UI-Frame-DiamondMetal-EdgeBottom", false); if be.SetHorizTile then be:SetHorizTile(true) end
+            be:SetHeight(32); be:SetPoint("BOTTOMLEFT", bl, "BOTTOMRIGHT", 0, 0); be:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT", 0, 0)
+
+            local le = ov:CreateTexture(nil, "BORDER", nil, 2)
+            le:SetAtlas("!UI-Frame-DiamondMetal-EdgeLeft", false); if le.SetVertTile then le:SetVertTile(true) end
+            le:SetWidth(32); le:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, 0); le:SetPoint("BOTTOMLEFT", bl, "TOPLEFT", 0, 0)
+
+            local re = ov:CreateTexture(nil, "BORDER", nil, 2)
+            re:SetAtlas("!UI-Frame-DiamondMetal-EdgeRight", false); if re.SetVertTile then re:SetVertTile(true) end
+            re:SetWidth(32); re:SetPoint("TOPRIGHT", tr, "BOTTOMRIGHT", 0, 0); re:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT", 0, 0)
+
+            for _, piece in ipairs({ tl, tr, bl, br, te, be, le, re }) do
+                piece:SetVertexColor(0.92, 0.72, 0.38, 1.0)
+            end
+        elseif ov.SetBackdrop then
+            pcall(ov.SetBackdrop, ov, {
+                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+                tile = true, tileSize = 24, edgeSize = 24,
+                insets = { left = 5, right = 5, top = 5, bottom = 5 },
+            })
+            pcall(ov.SetBackdropBorderColor, ov, 0.88, 0.70, 0.38, 1.0)
+        end
+
+        -- Subtle warm stone texture layer inside window (#120E0A obsidian + UI-Background-Rock @ 0.10 alpha)
+        local rock = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+        rock:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -4)
+        rock:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
+        rock:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock")
+        rock:SetVertexColor(0.550, 0.420, 0.280, 0.10)
+        ov.rockTex = rock
+
+        -- 1px inner bevel frame (#4F3D24)
+        local bevel = CreateThemedFrame("Frame", nil, frame)
+        bevel:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -4)
+        bevel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
+        if bevel.EnableMouse then bevel:EnableMouse(false) end
+        if bevel.SetBackdrop then
+            pcall(bevel.SetBackdrop, bevel, {
+                edgeFile = "Interface\\Buttons\\WHITE8x8",
+                edgeSize = 1,
+            })
+            pcall(bevel.SetBackdropBorderColor, bevel, 0.310, 0.239, 0.141, 0.78)
+        end
+        ov.innerBevel = bevel
+
+        -- Sculpted Top-Right [X] Close-Button Chamfered Bronze-Gold Corner Housing (#2A0808 fill + perks-border-square-gold)
+        local ch = CreateFrame("Frame", nil, ov)
+        ch:SetSize(26, 26)
+        ch:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
+        if ch.EnableMouse then ch:EnableMouse(false) end
+        local chFill = ch:CreateTexture(nil, "BACKGROUND", nil, 2)
+        chFill:SetSize(22, 22)
+        chFill:SetPoint("CENTER", ch, "CENTER", 0, 0)
+        chFill:SetColorTexture(0.165, 0.031, 0.031, 0.96)
+        local chRim = ch:CreateTexture(nil, "BORDER", nil, 3)
+        chRim:SetAllPoints(ch)
+        if HasPerksSquareGoldAtlas() and chRim.SetAtlas then
+            chRim:SetAtlas("perks-border-square-gold")
+            chRim:SetVertexColor(0.92, 0.74, 0.38, 1.0)
+        else
+            chRim:SetTexture("Interface\\FrameGeneral\\UI-Frame")
+            chRim:SetTexCoord(0.6328125, 0.890625, 0.28125, 0.5390625)
+            chRim:SetVertexColor(0.92, 0.74, 0.38, 1.0)
+        end
+        ov.closeHousing = ch
+
+        frame._mcBorderOverlay = ov
+    end
+
+    if closeBtnOpt then
+        frame._mcCloseBtn = closeBtnOpt
+    end
+
+    local ov = frame._mcBorderOverlay
+    if not ov then return end
+    if isWow then
+        ov:Show()
+        if ov.rockTex then ov.rockTex:Show() end
+        if ov.innerBevel then ov.innerBevel:Show() end
+        if ov.closeHousing then
+            if frame._mcCloseBtn then
+                ov.closeHousing:Show()
+                if frame._mcCloseBtn.SetFrameLevel and ov.GetFrameLevel then
+                    pcall(frame._mcCloseBtn.SetFrameLevel, frame._mcCloseBtn, (ov:GetFrameLevel() or 5) + 2)
+                end
+            else
+                ov.closeHousing:Hide()
+            end
+        end
+    else
+        ov:Hide()
+        if ov.rockTex then ov.rockTex:Hide() end
+        if ov.innerBevel then ov.innerBevel:Hide() end
+        if ov.closeHousing then ov.closeHousing:Hide() end
+    end
+end
+
+function FB:SkinChildControlsForTheme(rootFrame, skipBtnOpt)
+    if not rootFrame then return end
+    local function walk(node, depth)
+        if depth > 3 or type(node) ~= "table" then return end
+        local kids = nil
+        if type(node.GetChildren) == "function" then
+            local okC, res = pcall(function() return { node:GetChildren() } end)
+            if okC then kids = res end
+        elseif type(node._children) == "table" then
+            kids = node._children
+        end
+        if type(kids) ~= "table" then return end
+        for _, ch in ipairs(kids) do
+            if type(ch) == "table" and ch ~= skipBtnOpt then
+                local oType = (type(ch.GetObjectType) == "function" and select(2, pcall(ch.GetObjectType, ch))) or ch._type
+                local nm = (type(ch.GetName) == "function" and ch:GetName()) or ch._name or ""
+                if oType == "Button" and not ch._skipMcButtonSkin and not str_find(tostring(nm), "Close", 1, true) then
+                    if ch._mcRole or ch.Left or ch.Middle or ch.Right or (type(ch.GetText) == "function" and (ch:GetText() or "") ~= "") then
+                        self:StyleMastercraftButton(ch)
+                    end
+                elseif oType == "EditBox" then
+                    self:StyleMastercraftInputBox(ch)
+                end
+                walk(ch, depth + 1)
+            end
+        end
+    end
+    walk(rootFrame, 1)
+end
+
+function FB:ApplyThemeBackdrop(frame, kind, closeBtnOpt)
     if not frame or not frame.SetBackdrop then return end
     local theme = self:GetActiveTheme()
     pcall(function()
         if kind == "panel" then
-            frame:SetBackdrop({
-                bgFile = "Interface\\Buttons\\WHITE8x8",
-                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                tile = true, tileSize = 16, edgeSize = 10,
-                insets = { left = 2, right = 2, top = 2, bottom = 2 },
-            })
             if theme == "wow" then
-                frame:SetBackdropColor(0.06, 0.06, 0.08, 0.85)
-                frame:SetBackdropBorderColor(0.55, 0.55, 0.60, 0.90)
+                frame:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    tile = false, tileSize = 0, edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+                })
+                -- Warm recessed espresso sub-pane (#15100B / soft antique-bronze 1px hairline)
+                frame:SetBackdropColor(0.082, 0.063, 0.043, 0.92)
+                frame:SetBackdropBorderColor(0.42, 0.32, 0.19, 0.85)
             else
+                frame:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    tile = true, tileSize = 16, edgeSize = 10,
+                    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+                })
                 frame:SetBackdropColor(0.06, 0.14, 0.26, 0.88)
                 frame:SetBackdropBorderColor(0.18, 0.44, 0.68, 0.90)
             end
@@ -92,22 +586,34 @@ function FB:ApplyThemeBackdrop(frame, kind)
                 insets = { left = 3, right = 3, top = 3, bottom = 3 },
             })
             if theme == "wow" then
-                frame:SetBackdropColor(0.08, 0.08, 0.10, 0.95)
-                frame:SetBackdropBorderColor(0.72, 0.62, 0.36, 1.0)
+                -- Mastercraft 2.5.5 deep warm obsidian-espresso (#120E0A); suppress inner UI-Tooltip-Border tube so sculpted DiamondMetal frame stands cleanly!
+                frame:SetBackdropColor(0.071, 0.055, 0.039, 0.98)
+                frame:SetBackdropBorderColor(0, 0, 0, 0)
             else
                 frame:SetBackdropColor(0.04, 0.10, 0.19, 0.97)
                 frame:SetBackdropBorderColor(0.96, 0.65, 0.14, 1.0)
             end
         end
     end)
+    if kind ~= "panel" then
+        self:ApplyMastercraftBorder(frame, closeBtnOpt)
+    end
 end
 
-local function CreateThemedFrame(frameType, name, parent, extra)
-    local tmpl = extra
-    if BackdropTemplateMixin then
-        tmpl = (tmpl and tmpl ~= "") and (tmpl .. ",BackdropTemplate") or "BackdropTemplate"
+function FB:RefreshAllThemeSurfaces()
+    self:RefreshMainUI()
+    self:RefreshLFGEmbedPanel()
+    self:RefreshBarkerBeaconPill()
+    if self.bookDrawer and self.bookDrawer:IsShown() then
+        self:ApplyThemeBackdrop(self.bookDrawer, "window")
+        self:SkinChildControlsForTheme(self.bookDrawer)
+        self:RefreshBookDrawer()
     end
-    return CreateFrame(frameType, name, parent, tmpl)
+    if self.RefreshStatsUI then self:RefreshStatsUI() end
+    if self.guideFrame and self.guideFrame:IsShown() then
+        self:SkinChildControlsForTheme(self.guideFrame)
+        self:RefreshGuideStep()
+    end
 end
 
 local function ColorName(name, classFile)
@@ -199,13 +705,6 @@ end
 -- ============================================================================
 -- Draggable On-Screen Live Barker Status Pill (ForeverPort-Style, HIGH Strata)
 -- ============================================================================
-
-local function LockSingleLine(fs)
-    if not fs then return end
-    if fs.SetWordWrap then pcall(fs.SetWordWrap, fs, false) end
-    if fs.SetNonSpaceWrap then pcall(fs.SetNonSpaceWrap, fs, false) end
-    if fs.SetMaxLines then pcall(fs.SetMaxLines, fs, 1) end
-end
 
 local function GetBeaconLineWidth(fs)
     if not fs then return 0 end
@@ -1636,20 +2135,374 @@ function FB:RefreshSellerPanel()
     if c.cbAutoBarkCity then c.cbAutoBarkCity:SetChecked(s.autoBarkInCity ~= false) end
     local ms = tonumber(s.minBuyerRating) or 0
     c.minStarBtn:SetText(ms > 0 and str_format("Min Buyer Rating: %.1f+ Stars", ms) or "Min Buyer Rating: Any")
-    c.themeBtn:SetText(self:GetActiveTheme() == "navy" and "Theme: IllusoryBias Navy & Gold" or "Theme: Standard WoW")
+    c.themeBtn:SetText(self:GetActiveTheme() == "navy" and "Theme: IllusoryBias Navy & Gold" or "Theme: Standard WoW (Mastercraft Bronze)")
     if c.ignoreStatus then
         local ignCount = 0
         for _ in pairs(self:GetDB().privateIgnore) do ignCount = ignCount + 1 end
         c.ignoreStatus:SetText(str_format("Local Private Ignore List: |cfff5a623%d|r player(s)  |cff8aa2bc(Strictly local -- NEVER broadcast)|r", ignCount))
     end
+    if c.notifyModeSettingBtn then
+        local nm = s.notifyMode or "silent"
+        local nLbl = (nm == "auto_once" and "Notify: 1x Opt-Out (60s)")
+            or (nm == "manual" and "Notify: Manual Click")
+            or "Notify: Silent (TOS Safe)"
+        FitButtonSingleLine(c.notifyModeSettingBtn, nLbl, 8)
+    end
+    if c.optOutStatus then
+        local blkCount = 0
+        for _ in pairs(self:GetDB().blockedPlayers or {}) do blkCount = blkCount + 1 end
+        local notCount = 0
+        for _ in pairs(self:GetDB().notifiedPlayers or {}) do notCount = notCount + 1 end
+        c.optOutStatus:SetText(str_format("Opt-Out Blocklist: |cffff6b6b%d|r  |  1-Time Notified Ledger: |cff4cff88%d|r  |  Peer App Users: |cff00aeffBehind-the-Scenes FBARK Mesh|r", blkCount, notCount))
+    end
+end
+
+local OFFER_LIST_ROWS = 8
+local OFFER_DETAIL_ROWS = 8
+local GLOSSARY_ROWS = 10
+
+local function FormatSecondsAgo(wallTs)
+    local t = tonumber(wallTs) or 0
+    local now = (type(time) == "function" and time()) or t
+    local diff = math_max(0, now - t)
+    if diff < 60 then return tostring(diff) .. "s ago" end
+    if diff < 3600 then return tostring(math_floor(diff / 60)) .. "m ago" end
+    return tostring(math_floor(diff / 3600)) .. "h ago"
+end
+
+function FB:CycleNotifyMode()
+    local s = self:GetSettings()
+    local cur = s.notifyMode or "silent"
+    if cur == "silent" then s.notifyMode = "manual"
+    elseif cur == "manual" then s.notifyMode = "auto_once"
+    else s.notifyMode = "silent" end
+    self:RefreshMainUI()
+    return s.notifyMode
+end
+
+function FB:RefreshOffersPanel()
+    local f = self.mainFrame
+    if not f or not f.offersCtrl or not f.offersPanel:IsShown() then return end
+    local c = f.offersCtrl
+    local s = self:GetSettings()
+    local ui = self.uiState
+    local isWow = (self:GetActiveTheme() == "wow")
+
+    self:ApplyThemeBackdrop(c.leftPane, "panel")
+    self:ApplyThemeBackdrop(c.rightPane, "panel")
+
+    local scanOn = (s.chatScannerEnabled ~= false)
+    FitButtonSingleLine(c.scanToggleBtn, scanOn and "Scanner: ON" or "Scanner: OFF", 6)
+    self:StyleMastercraftButton(c.scanToggleBtn, scanOn and "primary" or "neutral", scanOn)
+
+    for _, rb in ipairs(c.roleBtns) do
+        local act = (ui.offerRoleFilter == rb.id)
+        local txt = act and ((isWow and "|cfff5d26b" or "|cff00aeff") .. rb.lbl .. "|r") or rb.lbl
+        FitButtonSingleLine(rb.btn, txt, 6)
+        self:StyleMastercraftButton(rb.btn, act and "primary" or "secondary", act)
+    end
+
+    for _, cb in ipairs(c.catBtns) do
+        local act = (ui.offerCatFilter == cb.id)
+        local txt = act and ((isWow and "|cfff5d26b" or "|cff00aeff") .. cb.lbl .. "|r") or cb.lbl
+        FitButtonSingleLine(cb.btn, txt, 4)
+        self:StyleMastercraftButton(cb.btn, act and "primary" or "secondary", act)
+    end
+
+    local nm = s.notifyMode or "silent"
+    local nLbl = (nm == "auto_once" and "Notify: 1x Opt-Out (60s)")
+        or (nm == "manual" and "Notify: Manual Click")
+        or "Notify: Silent (TOS Safe)"
+    FitButtonSingleLine(c.notifyModeBtn, nLbl, 6)
+    self:StyleMastercraftButton(c.notifyModeBtn, (nm == "silent") and "secondary" or "primary", nm ~= "silent")
+
+    local echoHidden = (s.hideProtocolWhispers ~= false)
+    FitButtonSingleLine(c.hideEchoBtn, echoHidden and "Hide Echoes: ON" or "Hide Echoes: OFF", 6)
+    self:StyleMastercraftButton(c.hideEchoBtn, "secondary", echoHidden)
+
+    local chCfg = s.scanChannels or {}
+    for _, chB in ipairs(c.chanBtns) do
+        local on = (chCfg[chB.key] == true)
+        local txt = on and ("|cff4cff88" .. chB.lbl .. "|r") or ("|cff888888" .. chB.lbl .. "|r")
+        FitButtonSingleLine(chB.btn, txt, 4)
+        self:StyleMastercraftButton(chB.btn, on and "secondary" or "neutral", false)
+    end
+
+    local list = self:GetFilteredChatListings(ui.offerRoleFilter, ui.offerCatFilter, ui.offerSearchText)
+    local total = #list
+    local maxOff = math_max(0, total - OFFER_LIST_ROWS)
+    if ui.offerListOffset > maxOff then ui.offerListOffset = maxOff end
+    if ui.offerListOffset < 0 then ui.offerListOffset = 0 end
+    local off = ui.offerListOffset
+
+    -- Auto-select most recent visible player if current selection disappeared
+    local selectedEntry = nil
+    if ui.selectedOfferKey then
+        for i = 1, total do
+            if list[i].canonKey == ui.selectedOfferKey then
+                selectedEntry = list[i]
+                break
+            end
+        end
+    end
+    if not selectedEntry and total > 0 then
+        selectedEntry = list[1]
+        ui.selectedOfferKey = selectedEntry.canonKey
+        ui.offerDetailOffset = 0
+    end
+
+    for i = 1, OFFER_LIST_ROWS do
+        local row = c.leftRows[i]
+        local entry = list[off + i]
+        if entry then
+            row._entry = entry
+            local isSel = (selectedEntry and entry.canonKey == selectedEntry.canonKey)
+            if isWow then
+                if isSel then
+                    row.bg:SetColorTexture(0.24, 0.175, 0.08, 0.88)
+                    row.hairTop:SetColorTexture(0.88, 0.70, 0.30, 0.85)
+                else
+                    row.bg:SetColorTexture(0.14, 0.105, 0.07, (i % 2 == 0) and 0.68 or 0.46)
+                    row.hairTop:SetColorTexture(0.43, 0.32, 0.17, 0.28)
+                end
+            else
+                row.bg:SetColorTexture(isSel and 0.12 or 1, isSel and 0.28 or 1, isSel and 0.48 or 1, isSel and 0.88 or ((i % 2 == 0) and 0.06 or 0.03))
+                row.hairTop:SetColorTexture(0.22, 0.44, 0.72, isSel and 0.85 or 0.22)
+            end
+
+            local hasOff = #(entry.offerings or {}) > 0 or (entry.bookLink ~= nil)
+            local hasWtb = #(entry.wtb or {}) > 0
+            local roleBadge
+            if hasOff and hasWtb then
+                local pShort = (entry.primaryProf and self.Data and self.Data:GetProfessionByKey(entry.primaryProf) and self.Data:GetProfessionByKey(entry.primaryProf).short) or "Offer"
+                roleBadge = "|cfff2c247[" .. pShort .. "|r+|cff38bdf8WTB]|r"
+            elseif hasWtb then
+                roleBadge = "|cff38bdf8[BUYER: WTB]|r"
+            else
+                local pName = (entry.primaryProf and self.Data and self.Data:GetProfessionByKey(entry.primaryProf) and self.Data:GetProfessionByKey(entry.primaryProf).name)
+                    or entry.bookProfName or "Seller"
+                roleBadge = "|cff4cff88[" .. pName .. "]|r"
+            end
+            local bookTag = entry.bookLink and " |cffffd000[Book]|r" or ""
+            local confTag = (entry.status == "confirmed") and " |cff4cff88[OK]|r" or ""
+            local nameCol = isWow and "|cfffff5e6" or "|cffffffff"
+            row.line1:SetText(nameCol .. tostring(entry.displayName or entry.wireName) .. "|r " .. roleBadge .. bookTag .. confTag)
+
+            local counts = {}
+            if #(entry.offerings or {}) > 0 then tbl_insert(counts, tostring(#entry.offerings) .. " offer" .. (#entry.offerings == 1 and "" or "s")) end
+            if #(entry.wtb or {}) > 0 then tbl_insert(counts, tostring(#entry.wtb) .. " WTB") end
+            local cntStr = (#counts > 0) and tbl_concat(counts, " · ") or "Book"
+            local subCol = isWow and "|cffaea18f" or "|cff9bb3cc"
+            row.line2:SetText(subCol .. tostring(entry.location or "Trade") .. " · " .. cntStr .. " · " .. FormatSecondsAgo(entry.lastUpdated) .. "|r")
+            self:StyleMastercraftButton(row.wBtn, "secondary", false)
+            row:Show()
+        else
+            row._entry = nil
+            row:Hide()
+        end
+    end
+
+    c.leftCountLbl:SetText(str_format("%d-%d of %d", total > 0 and (off + 1) or 0, math_min(total, off + OFFER_LIST_ROWS), total))
+    c.leftPrevBtn:SetEnabled(off > 0); self:StyleMastercraftButton(c.leftPrevBtn, off > 0 and "secondary" or "neutral", false)
+    c.leftNextBtn:SetEnabled(off < maxOff); self:StyleMastercraftButton(c.leftNextBtn, off < maxOff and "secondary" or "neutral", false)
+
+    if total == 0 then
+        c.leftEmptyLbl:SetText(scanOn
+            and "Listening silently to Trade / World / Yell...\nClick |cfff2c247Sample|r (or |cff00aeff/barker scan test|r) to preview live!"
+            or "Chat Scanner is currently PAUSED.\nClick |cfff2c247Scanner: OFF|r above to resume.")
+        c.leftEmptyLbl:Show()
+    else
+        c.leftEmptyLbl:Hide()
+    end
+
+    -- Populate Right Selected Player Detail Pane
+    if not selectedEntry then
+        c.detailTitle:SetText(isWow and "|cfffff5e6Select a Crafter, Seller, or Buyer|r" or "|cfff5a623Select a Crafter, Seller, or Buyer|r")
+        c.detailSub:SetText("|cffaea18fClick Sample (/barker scan test) to preview Shadøw Night & Milkyy Man!|r")
+        c.openBookBtn:SetEnabled(false); FitButtonSingleLine(c.openBookBtn, "No Linked Book", 6); self:StyleMastercraftButton(c.openBookBtn, "neutral", false)
+        c.whisperSelBtn:SetEnabled(false); self:StyleMastercraftButton(c.whisperSelBtn, "neutral", false)
+        c.notifySelBtn:SetEnabled(false); FitButtonSingleLine(c.notifySelBtn, "Notify", 6); self:StyleMastercraftButton(c.notifySelBtn, "neutral", false)
+        c.blockSelBtn:SetEnabled(false); self:StyleMastercraftButton(c.blockSelBtn, "neutral", false)
+        for i = 1, OFFER_DETAIL_ROWS do c.detailRows[i]:Hide() end
+        c.rawBarkFS:SetText("")
+        c.detailCountLbl:SetText("0 items")
+        c.detailPrevBtn:SetEnabled(false); self:StyleMastercraftButton(c.detailPrevBtn, "neutral", false)
+        c.detailNextBtn:SetEnabled(false); self:StyleMastercraftButton(c.detailNextBtn, "neutral", false)
+        return
+    end
+
+    c._selectedEntry = selectedEntry
+    local pObj = selectedEntry.primaryProf and self.Data and self.Data:GetProfessionByKey(selectedEntry.primaryProf) or nil
+    local profHeader = (pObj and pObj.name) or selectedEntry.bookProfName
+        or ((#(selectedEntry.wtb or {}) > 0 and #(selectedEntry.offerings or {}) == 0) and "Buyer (WTB)" or "Seller & Buyer")
+    local hdrCol = isWow and "|cfffff5e6" or "|cffffffff"
+    local goldCol = isWow and "|cfff2c247" or "|cfff5a623"
+    c.detailTitle:SetText(hdrCol .. tostring(selectedEntry.displayName or selectedEntry.wireName) .. "|r  —  " .. goldCol .. tostring(profHeader) .. "|r")
+
+    local statusTxt = (selectedEntry.status == "confirmed" and "|cff4cff88Confirmed [OK]|r")
+        or (selectedEntry.hasApp and "|cff00aeffForeverBarker User|r")
+        or (self:GetDB().notifiedPlayers[selectedEntry.canonKey] and "|cfff2c247Notified (1x)|r")
+        or "Listed Silently"
+    local polTxt = selectedEntry.generalPolicy and ("  ·  Terms: " .. goldCol .. selectedEntry.generalPolicy .. "|r") or ""
+    c.detailSub:SetText("|cffaea18fLoc:|r |cff00aeff" .. tostring(selectedEntry.location or "Unknown") .. "|r  ·  |cffaea18fCh:|r " .. tostring(selectedEntry.lastChannel or "Trade") .. "  ·  " .. statusTxt .. polTxt)
+
+    if selectedEntry.bookLink and selectedEntry.bookLinkPayload then
+        local bName = selectedEntry.bookProfName or (pObj and pObj.name) or "Recipe"
+        c.openBookBtn:SetEnabled(true)
+        FitButtonSingleLine(c.openBookBtn, "Open [" .. tostring(bName) .. "] Book", 6)
+        self:StyleMastercraftButton(c.openBookBtn, "primary", true)
+    else
+        c.openBookBtn:SetEnabled(false)
+        FitButtonSingleLine(c.openBookBtn, "No Recipe Book Link", 6)
+        self:StyleMastercraftButton(c.openBookBtn, "neutral", false)
+    end
+
+    c.whisperSelBtn:SetEnabled(true); self:StyleMastercraftButton(c.whisperSelBtn, "secondary", false)
+    c.blockSelBtn:SetEnabled(true); self:StyleMastercraftButton(c.blockSelBtn, "secondary", false)
+
+    local canNotify = self:CanSendDiscreetNotifyNow(selectedEntry.canonKey, true)
+    if selectedEntry.status == "confirmed" then
+        c.notifySelBtn:SetEnabled(false); FitButtonSingleLine(c.notifySelBtn, "Confirmed [OK]", 6); self:StyleMastercraftButton(c.notifySelBtn, "neutral", false)
+    elseif selectedEntry.hasApp or self.knownAppUsers[selectedEntry.canonKey] then
+        c.notifySelBtn:SetEnabled(false); FitButtonSingleLine(c.notifySelBtn, "Has App", 6); self:StyleMastercraftButton(c.notifySelBtn, "neutral", false)
+    elseif self:GetDB().notifiedPlayers[selectedEntry.canonKey] then
+        c.notifySelBtn:SetEnabled(false); FitButtonSingleLine(c.notifySelBtn, "Notified (1x)", 6); self:StyleMastercraftButton(c.notifySelBtn, "neutral", false)
+    else
+        c.notifySelBtn:SetEnabled(canNotify == true); FitButtonSingleLine(c.notifySelBtn, "Notify Opt-Out", 6); self:StyleMastercraftButton(c.notifySelBtn, canNotify and "secondary" or "neutral", false)
+    end
+
+    -- Build combined detail lines: [Book Row] -> Seller Offerings -> Buyer WTB Items
+    local detailItems = {}
+    if selectedEntry.bookLink and selectedEntry.bookLinkPayload then
+        local bName = selectedEntry.bookProfName or (pObj and pObj.name) or "Profession"
+        tbl_insert(detailItems, {
+            rowKind = "BOOK",
+            text = "|cffffd000[Book]|r Open their |cffffd000[" .. tostring(bName) .. "]|r Recipe Book |cffaea18f(Click to Open)|r",
+        })
+    end
+    for i = 1, #(selectedEntry.offerings or {}) do
+        local o = selectedEntry.offerings[i]
+        local bullet = (o.kind == "REAGENT_SUPPLY") and "|cff4cff88[Mats]|r " or (goldCol .. "•|r ")
+        local txtCol = isWow and "|cfffff5e6" or "|cffffffff"
+        tbl_insert(detailItems, {
+            rowKind = "OFFER",
+            item = o,
+            text = bullet .. txtCol .. tostring(o.displayLine or o.name) .. "|r",
+        })
+    end
+    for i = 1, #(selectedEntry.wtb or {}) do
+        local w = selectedEntry.wtb[i]
+        local haveCnt = self:GetPlayerBagItemCount(w.itemID, w.itemName)
+        local haveBadge = (haveCnt > 0) and ("  |cff4cff88[You Have: " .. tostring(haveCnt) .. "]|r") or ""
+        local txtCol = isWow and "|cfffff5e6" or "|cffffffff"
+        tbl_insert(detailItems, {
+            rowKind = "WTB",
+            item = w,
+            text = "|cff38bdf8[WTB]|r " .. txtCol .. tostring(w.displayLine or w.itemName) .. "|r" .. haveBadge,
+        })
+    end
+
+    local dTotal = #detailItems
+    local dMaxOff = math_max(0, dTotal - OFFER_DETAIL_ROWS)
+    if ui.offerDetailOffset > dMaxOff then ui.offerDetailOffset = dMaxOff end
+    if ui.offerDetailOffset < 0 then ui.offerDetailOffset = 0 end
+    local dOff = ui.offerDetailOffset
+
+    for i = 1, OFFER_DETAIL_ROWS do
+        local dr = c.detailRows[i]
+        local dItem = detailItems[dOff + i]
+        if dItem then
+            dr._detail = dItem
+            dr._entry = selectedEntry
+            if isWow then
+                dr.bg:SetColorTexture(0.14, 0.105, 0.07, (i % 2 == 0) and 0.65 or 0.42)
+                dr.lineBot:SetColorTexture(0.43, 0.32, 0.17, 0.24)
+            else
+                dr.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.055 or 0.025)
+                dr.lineBot:SetColorTexture(0.22, 0.44, 0.72, 0.20)
+            end
+            dr.fs:SetText(dItem.text)
+            dr:Show()
+        else
+            dr._detail = nil
+            dr._entry = nil
+            dr:Hide()
+        end
+    end
+
+    local rawLines = {}
+    if selectedEntry.rawOfferBark then tbl_insert(rawLines, "Offer: " .. selectedEntry.rawOfferBark) end
+    if selectedEntry.rawWtbBark then tbl_insert(rawLines, "WTB: " .. selectedEntry.rawWtbBark) end
+    local rawJoined = tbl_concat(rawLines, "  ||  ")
+    if #rawJoined > 165 then rawJoined = str_sub(rawJoined, 1, 162) .. "..." end
+    c.rawBarkFS:SetText("|cffaea18fRaw Bark:|r " .. rawJoined)
+
+    c.detailCountLbl:SetText(str_format("Items %d-%d of %d (Click row to pre-fill whisper)", dTotal > 0 and (dOff + 1) or 0, math_min(dTotal, dOff + OFFER_DETAIL_ROWS), dTotal))
+    c.detailPrevBtn:SetEnabled(dOff > 0); self:StyleMastercraftButton(c.detailPrevBtn, dOff > 0 and "secondary" or "neutral", false)
+    c.detailNextBtn:SetEnabled(dOff < dMaxOff); self:StyleMastercraftButton(c.detailNextBtn, dOff < dMaxOff and "secondary" or "neutral", false)
+end
+
+function FB:RefreshGlossaryPanel()
+    local f = self.mainFrame
+    if not f or not f.glossaryCtrl or not f.glossaryPanel:IsShown() then return end
+    local g = f.glossaryCtrl
+    local ui = self.uiState
+    local isWow = (self:GetActiveTheme() == "wow")
+
+    for _, gb in ipairs(g.groupBtns) do
+        local act = (ui.glossaryGroup == gb.id)
+        local txt = act and ((isWow and "|cfff5d26b" or "|cff00aeff") .. gb.lbl .. "|r") or gb.lbl
+        FitButtonSingleLine(gb.btn, txt, 4)
+        self:StyleMastercraftButton(gb.btn, act and "primary" or "secondary", act)
+    end
+
+    local rows, totalAliases = {}, 0
+    if self.Data and self.Data.GetGlossaryEntries then
+        rows, totalAliases = self.Data:GetGlossaryEntries(ui.glossarySearch, ui.glossaryGroup, self:GetDB().customAliases)
+    end
+    g.statsLbl:SetText(str_format("|cfff2c247%d|r Mapped Aliases", totalAliases))
+
+    local total = #rows
+    local maxOff = math_max(0, total - GLOSSARY_ROWS)
+    if ui.glossaryOffset > maxOff then ui.glossaryOffset = maxOff end
+    if ui.glossaryOffset < 0 then ui.glossaryOffset = 0 end
+    local off = ui.glossaryOffset
+
+    for i = 1, GLOSSARY_ROWS do
+        local r = g.rows[i]
+        local item = rows[off + i]
+        if item then
+            if isWow then
+                r.bg:SetColorTexture(0.14, 0.105, 0.07, (i % 2 == 0) and 0.65 or 0.42)
+            else
+                r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.055 or 0.025)
+            end
+            local shortTxt = tostring(item.shorthand or "")
+            if #shortTxt > 34 then shortTxt = str_sub(shortTxt, 1, 31) .. "..." end
+            r.colShort:SetText("|cfff2c247" .. shortTxt .. "|r")
+            r.colCanon:SetText((isWow and "|cfffff5e6" or "|cff00aeff") .. tostring(item.canonical or "") .. "|r")
+            local meanTxt = tostring(item.meaning or "")
+            if #meanTxt > 58 then meanTxt = str_sub(meanTxt, 1, 55) .. "..." end
+            r.colMean:SetText("|cffaea18f" .. meanTxt .. "|r")
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+
+    g.pageLbl:SetText(str_format("Showing %d-%d of %d terms", total > 0 and (off + 1) or 0, math_min(total, off + GLOSSARY_ROWS), total))
+    g.prevBtn:SetEnabled(off > 0); self:StyleMastercraftButton(g.prevBtn, off > 0 and "secondary" or "neutral", false)
+    g.nextBtn:SetEnabled(off < maxOff); self:StyleMastercraftButton(g.nextBtn, off < maxOff and "secondary" or "neutral", false)
 end
 
 function FB:RefreshMainUI()
     local f = self.mainFrame
     if not f or not f:IsShown() then return end
-    self:ApplyThemeBackdrop(f, "window")
+    self:ApplyThemeBackdrop(f, "window", f.closeBtn)
+    self:ApplyThemeBackdrop(f.offersPanel, "panel")
     self:ApplyThemeBackdrop(f.mktPanel, "panel")
     self:ApplyThemeBackdrop(f.sellerPanel, "panel")
+    self:ApplyThemeBackdrop(f.glossaryPanel, "panel")
 
     local _, bookCount = self:GetMyProfMaskAndBookCount()
     local _, _, _, city = self:GetPlayerLocation()
@@ -1666,25 +2519,45 @@ function FB:RefreshMainUI()
             shopLabel = "|cff4cff88OPEN FOR BUSINESS|r"
         end
     end
+    local selfNote = ""
+    if self.selfLastChatBarkStatus and type(self.selfLastChatBarkStatus.summary) == "string" and self.selfLastChatBarkStatus.summary ~= "" then
+        selfNote = "  |  |cff4cff88Your Bark Synced (" .. self.selfLastChatBarkStatus.summary .. ")|r"
+    end
     f.statusBar:SetText(str_format(
-        "Location: |cff00aeff%s|r  |  Your Scanned Recipes: |cfff5a623%d|r  |  Shop: %s",
-        tostring(city), bookCount, shopLabel
+        "Location: |cff00aeff%s|r  |  Live Chat Listings: |cfff2c247%d|r  |  Scanned Recipes: |cfff5a623%d|r  |  Shop: %s%s",
+        tostring(city), #(self.chatListingOrder or {}), bookCount, shopLabel, selfNote
     ))
-    if self.uiState.activeTab == "seller" then
-        f.mktPanel:Hide()
-        f.sellerPanel:Show()
+
+    local tab = self.uiState.activeTab or "offers"
+    if f.topTabs then
+        for _, tb in ipairs(f.topTabs) do
+            local isAct = (tb.id == tab)
+            self:StyleMastercraftButton(tb.btn, isAct and "primary" or "secondary", isAct)
+        end
+    end
+
+    f.offersPanel:SetShown(tab == "offers")
+    f.mktPanel:SetShown(tab == "market")
+    f.sellerPanel:SetShown(tab == "seller")
+    f.glossaryPanel:SetShown(tab == "glossary")
+
+    if tab == "offers" then
+        self:RefreshOffersPanel()
+    elseif tab == "seller" then
         self:RefreshSellerPanel()
+    elseif tab == "glossary" then
+        self:RefreshGlossaryPanel()
     else
-        f.sellerPanel:Hide()
-        f.mktPanel:Show()
         self:RefreshMarketRows()
     end
+
+    self:SkinChildControlsForTheme(f, f.closeBtn)
 end
 
 function FB:EnsureMainFrame()
     if self.mainFrame then return self.mainFrame end
     local f = CreateThemedFrame("Frame", "ForeverBarkerMainFrame", UIParent)
-    f:SetSize(704, 560)
+    f:SetSize(828, 596)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -1703,44 +2576,646 @@ function FB:EnsureMainFrame()
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-    title:SetText("|cff00aeffForeverBarker|r |cfff5a623Crafter & Enchanter Marketplace|r |cff8aa2bc(v" .. self.VERSION .. ")|r")
+    title:SetText("|cff00aeffForeverBarker|r |cfff2c247Live Chat Offer Processor & Crafter Market|r |cffaea18f(v" .. self.VERSION .. ")|r")
 
     local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     closeBtn:SetSize(26, 26)
     closeBtn:SetPoint("TOPRIGHT", -3, -3)
     closeBtn:SetScript("OnClick", function() f:Hide() end)
+    f.closeBtn = closeBtn
 
     f.statusBar = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.statusBar:SetPoint("TOPLEFT", 14, -40)
+    LockSingleLine(f.statusBar)
+
+    -- Top Navigation Tab Strip (strictly non-overlapping across 828px!)
+    local tabOffers = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    tabOffers:SetSize(136, 24)
+    tabOffers:SetPoint("TOPLEFT", 14, -58)
+    FitButtonSingleLine(tabOffers, "Live Offers (Chat)", 6)
+    tabOffers:SetScript("OnClick", function() FB.uiState.activeTab = "offers"; FB:RefreshMainUI() end)
 
     local tabMkt = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabMkt:SetSize(148, 24)
-    tabMkt:SetPoint("TOPLEFT", 14, -58)
-    tabMkt:SetText("Live Crafter Market")
+    tabMkt:SetSize(132, 24)
+    tabMkt:SetPoint("LEFT", tabOffers, "RIGHT", 6, 0)
+    FitButtonSingleLine(tabMkt, "Crafter Beacons", 6)
     tabMkt:SetScript("OnClick", function() FB.uiState.activeTab = "market"; FB:RefreshMainUI() end)
 
     local tabSel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabSel:SetSize(148, 24)
-    tabSel:SetPoint("LEFT", tabMkt, "RIGHT", 8, 0)
-    tabSel:SetText("Barker & Settings")
+    tabSel:SetSize(136, 24)
+    tabSel:SetPoint("LEFT", tabMkt, "RIGHT", 6, 0)
+    FitButtonSingleLine(tabSel, "Barker & Settings", 6)
     tabSel:SetScript("OnClick", function() FB.uiState.activeTab = "seller"; FB:RefreshMainUI() end)
 
+    local tabTerms = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    tabTerms:SetSize(126, 24)
+    tabTerms:SetPoint("LEFT", tabSel, "RIGHT", 6, 0)
+    FitButtonSingleLine(tabTerms, "Terms Glossary", 6)
+    tabTerms:SetScript("OnClick", function() FB.uiState.activeTab = "glossary"; FB:RefreshMainUI() end)
+
     local tabStats = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabStats:SetSize(148, 24)
-    tabStats:SetPoint("LEFT", tabSel, "RIGHT", 8, 0)
-    tabStats:SetText("Top-100 & Graphs")
+    tabStats:SetSize(128, 24)
+    tabStats:SetPoint("LEFT", tabTerms, "RIGHT", 6, 0)
+    FitButtonSingleLine(tabStats, "Top-100 & Graphs", 6)
     tabStats:SetScript("OnClick", function() if FB.ToggleStatsUI then FB:ToggleStatsUI() end end)
 
     local tabGuide = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    tabGuide:SetSize(108, 24)
+    tabGuide:SetSize(96, 24)
     tabGuide:SetPoint("TOPRIGHT", -14, -58)
-    tabGuide:SetText("|cfff5a623? Guide|r")
+    FitButtonSingleLine(tabGuide, "? Guide", 6)
     tabGuide:SetScript("OnClick", function() FB:ShowGuide(1) end)
 
-    -- PANEL 1: Live Marketplace (680 x 460, zero bounding-box collisions!)
+    f.topTabs = {
+        { id = "offers",   btn = tabOffers },
+        { id = "market",   btn = tabMkt },
+        { id = "seller",   btn = tabSel },
+        { id = "glossary", btn = tabTerms },
+    }
+
+    -- ========================================================================
+    -- PANEL 0 (FU-135): Live Chat Crafter, Seller & Buyer (WTB) Offer Processor
+    -- ========================================================================
+    local offersPanel = CreateThemedFrame("Frame", nil, f)
+    offersPanel:SetPoint("TOPLEFT", 12, -88)
+    offersPanel:SetPoint("BOTTOMRIGHT", -12, 12)
+    f.offersPanel = offersPanel
+
+    local oc = {}
+    f.offersCtrl = oc
+
+    -- Row 1: Scanner Toggle + Role Filter (All | Crafters & Sellers | Buyers WTB) + Search + Sample + Clear
+    oc.scanToggleBtn = CreateFrame("Button", nil, offersPanel, "UIPanelButtonTemplate")
+    oc.scanToggleBtn:SetSize(108, 22)
+    oc.scanToggleBtn:SetPoint("TOPLEFT", 10, -8)
+    oc.scanToggleBtn:SetScript("OnClick", function()
+        local s = FB:GetSettings()
+        s.chatScannerEnabled = (s.chatScannerEnabled == false)
+        FB:RefreshOffersPanel()
+    end)
+
+    local roleDefs = {
+        { id = "ALL",     lbl = "All",                x = 124, w = 44 },
+        { id = "SELLERS", lbl = "Crafters & Sellers", x = 172, w = 124 },
+        { id = "BUYERS",  lbl = "Buyers (WTB)",       x = 300, w = 102 },
+    }
+    oc.roleBtns = {}
+    for _, rd in ipairs(roleDefs) do
+        local rb = CreateFrame("Button", nil, offersPanel, "UIPanelButtonTemplate")
+        rb:SetSize(rd.w, 22)
+        rb:SetPoint("TOPLEFT", rd.x, -8)
+        FitButtonSingleLine(rb, rd.lbl, 6)
+        rb:SetScript("OnClick", function()
+            FB.uiState.offerRoleFilter = rd.id
+            FB.uiState.offerListOffset = 0
+            FB:RefreshOffersPanel()
+        end)
+        tbl_insert(oc.roleBtns, { id = rd.id, lbl = rd.lbl, btn = rb })
+    end
+
+    local offerSearchBox = CreateFrame("EditBox", nil, offersPanel, "InputBoxTemplate")
+    offerSearchBox:SetSize(232, 20)
+    offerSearchBox:SetPoint("TOPLEFT", 414, -9)
+    offerSearchBox:SetAutoFocus(false)
+    self:StyleMastercraftInputBox(offerSearchBox, "Search player, enchant, WTB...")
+    offerSearchBox:SetScript("OnTextChanged", function(selfBox)
+        if not FB.mainFrame or not FB.mainFrame:IsShown() then return end
+        local txt = selfBox:GetText() or ""
+        if txt == FB.uiState.offerSearchText then return end
+        FB.uiState.offerSearchText = txt
+        FB.uiState.offerListOffset = 0
+        FB:RefreshOffersPanel()
+    end)
+    offerSearchBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus() end)
+    oc.offerSearchBox = offerSearchBox
+
+    local sampleBtn = CreateFrame("Button", nil, offersPanel, "UIPanelButtonTemplate")
+    sampleBtn:SetSize(72, 22)
+    sampleBtn:SetPoint("TOPLEFT", 656, -8)
+    FitButtonSingleLine(sampleBtn, "Sample", 6)
+    sampleBtn:SetScript("OnClick", function()
+        FB:InjectSampleChatOffers()
+        FB:RefreshMainUI()
+    end)
+    sampleBtn:SetScript("OnEnter", function(selfBtn)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_TOP")
+        GameTooltip:AddLine("Load Realistic Live-Chat Preview (/barker scan test)")
+        GameTooltip:AddLine("Silently previews Shadøw Night's Enchanting bark + book, Milkyy Man's Enchanting + WTB 3x Nexus Crystal, and Location parsing (0 network traffic).", 0.88, 0.90, 0.95, true)
+        GameTooltip:Show()
+    end)
+    sampleBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    oc.sampleBtn = sampleBtn
+
+    local clearBtn = CreateFrame("Button", nil, offersPanel, "UIPanelButtonTemplate")
+    clearBtn:SetSize(60, 22)
+    clearBtn:SetPoint("TOPLEFT", 734, -8)
+    FitButtonSingleLine(clearBtn, "Clear", 6)
+    clearBtn:SetScript("OnClick", function()
+        FB:ClearAllChatListings()
+    end)
+    oc.clearBtn = clearBtn
+
+    -- Row 2: 9 Category / Profession Filter Pills
+    local offerCatDefs = {
+        { id = "ALL",            lbl = "All",               w = 40 },
+        { id = "ENCHANTING",     lbl = "Enchanting",        w = 78 },
+        { id = "ALCHEMY",        lbl = "Alchemy",           w = 68 },
+        { id = "BLACKSMITHING",  lbl = "Blacksmithing",     w = 96 },
+        { id = "ENGINEERING",    lbl = "Engineering",       w = 86 },
+        { id = "LEATHERWORKING", lbl = "Leatherwork",       w = 90 },
+        { id = "TAILORING",      lbl = "Tailoring",         w = 70 },
+        { id = "PORTALS_LOCKS",  lbl = "Portals/Locks",     w = 96 },
+        { id = "MATERIALS",      lbl = "Materials / Items", w = 124 },
+    }
+    oc.catBtns = {}
+    local ocx = 10
+    for _, cd in ipairs(offerCatDefs) do
+        local b = CreateFrame("Button", nil, offersPanel, "UIPanelButtonTemplate")
+        b:SetSize(cd.w, 20)
+        b:SetPoint("TOPLEFT", ocx, -34)
+        FitButtonSingleLine(b, cd.lbl, 4)
+        b:SetScript("OnClick", function()
+            FB.uiState.offerCatFilter = cd.id
+            FB.uiState.offerListOffset = 0
+            FB:RefreshOffersPanel()
+        end)
+        tbl_insert(oc.catBtns, { id = cd.id, lbl = cd.lbl, btn = b })
+        ocx = ocx + cd.w + 4
+    end
+
+    -- Row 3: Discreet Behind-the-Scenes Notification Mode + Echo Hider + Channel Toggles
+    oc.notifyModeBtn = CreateFrame("Button", nil, offersPanel, "UIPanelButtonTemplate")
+    oc.notifyModeBtn:SetSize(232, 20)
+    oc.notifyModeBtn:SetPoint("TOPLEFT", 10, -58)
+    oc.notifyModeBtn:SetScript("OnClick", function() FB:CycleNotifyMode() end)
+    oc.notifyModeBtn:SetScript("OnEnter", function(selfBtn)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_TOP")
+        GameTooltip:AddLine("Discreet Behind-the-Scenes Notification Mode (100% TOS Safe)")
+        GameTooltip:AddLine("• Silent (Default): 0 automatic whispers; all sync runs invisibly via FBARK addon packets.\n• Manual Click: Only sends when you click [Notify Opt-Out] on a listing.\n• 1x Opt-Out (60s): Hardware-piggybacked, peer-deduped (CLAIM/EXISTS), once per player, never in combat/instances, never to existing listings or app users!", 0.90, 0.88, 0.82, true)
+        GameTooltip:Show()
+    end)
+    oc.notifyModeBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    oc.hideEchoBtn = CreateFrame("Button", nil, offersPanel, "UIPanelButtonTemplate")
+    oc.hideEchoBtn:SetSize(136, 20)
+    oc.hideEchoBtn:SetPoint("TOPLEFT", 248, -58)
+    oc.hideEchoBtn:SetScript("OnClick", function()
+        local s = FB:GetSettings()
+        s.hideProtocolWhispers = (s.hideProtocolWhispers == false)
+        FB:RefreshOffersPanel()
+    end)
+    oc.hideEchoBtn:SetScript("OnEnter", function(selfBtn)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_TOP")
+        GameTooltip:AddLine("Discreet Whisper Echo Filter (DBM/WIM Style)")
+        GameTooltip:AddLine("Suppresses outgoing [ForeverBarker] listing notices and exact single-word YES/NO/BLOCK control replies from cluttering your chat box while letting 100% of normal conversation whispers pass through.", 0.90, 0.88, 0.82, true)
+        GameTooltip:Show()
+    end)
+    oc.hideEchoBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+    local chanDefs = {
+        { key = "trade",   lbl = "Trade",   w = 56 },
+        { key = "world",   lbl = "World",   w = 56 },
+        { key = "general", lbl = "General", w = 64 },
+        { key = "yell",    lbl = "Yell",    w = 50 },
+        { key = "say",     lbl = "Say",     w = 46 },
+        { key = "guild",   lbl = "Guild",   w = 54 },
+    }
+    oc.chanBtns = {}
+    local chx = 396
+    for _, chd in ipairs(chanDefs) do
+        local b = CreateFrame("Button", nil, offersPanel, "UIPanelButtonTemplate")
+        b:SetSize(chd.w, 20)
+        b:SetPoint("TOPLEFT", chx, -58)
+        b:SetScript("OnClick", function()
+            local sc = FB:GetSettings().scanChannels
+            sc[chd.key] = not (sc[chd.key] == true)
+            FB:RefreshOffersPanel()
+        end)
+        tbl_insert(oc.chanBtns, { key = chd.key, lbl = chd.lbl, btn = b })
+        chx = chx + chd.w + 4
+    end
+
+    -- Split View Left: Deduplicated Player List (316 x 402)
+    local leftPane = CreateThemedFrame("Frame", nil, offersPanel)
+    leftPane:SetSize(316, 402)
+    leftPane:SetPoint("TOPLEFT", 10, -84)
+    leftPane:EnableMouseWheel(true)
+    leftPane:SetScript("OnMouseWheel", function(_, d)
+        FB.uiState.offerListOffset = FB.uiState.offerListOffset - d
+        FB:RefreshOffersPanel()
+    end)
+    oc.leftPane = leftPane
+
+    local leftHdr = leftPane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    leftHdr:SetPoint("TOPLEFT", 8, -6)
+    leftHdr:SetText("|cfff2c247Crafters, Sellers & Buyers (Most Recent)|r")
+
+    oc.leftRows = {}
+    for i = 1, OFFER_LIST_ROWS do
+        local row = CreateFrame("Frame", nil, leftPane)
+        row:SetSize(300, 40)
+        row:SetPoint("TOPLEFT", 8, -24 - (i - 1) * 43)
+
+        local bg = row:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(row)
+        row.bg = bg
+
+        local hairTop = row:CreateTexture(nil, "BORDER")
+        hairTop:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+        hairTop:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
+        hairTop:SetHeight(1)
+        row.hairTop = hairTop
+
+        -- Non-overlapping select area (x = 0..262) + disjoint [W] whisper button (x = 266..298)
+        local selBtn = CreateFrame("Button", nil, row)
+        selBtn._skipMcButtonSkin = true
+        selBtn:SetSize(262, 40)
+        selBtn:SetPoint("TOPLEFT", 0, 0)
+        local hl = selBtn:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(selBtn)
+        hl:SetColorTexture(1, 0.85, 0.45, 0.10)
+        selBtn:SetScript("OnClick", function()
+            if row._entry then
+                FB.uiState.selectedOfferKey = row._entry.canonKey
+                FB.uiState.offerDetailOffset = 0
+                FB:RefreshOffersPanel()
+            end
+        end)
+        row.selBtn = selBtn
+
+        row.line1 = selBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.line1:SetPoint("TOPLEFT", 6, -4)
+        row.line1:SetPoint("RIGHT", -4, 0)
+        row.line1:SetJustifyH("LEFT")
+        LockSingleLine(row.line1)
+
+        row.line2 = selBtn:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        row.line2:SetPoint("BOTTOMLEFT", 6, 4)
+        row.line2:SetPoint("RIGHT", -4, 0)
+        row.line2:SetJustifyH("LEFT")
+        LockSingleLine(row.line2)
+
+        local wBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        wBtn:SetSize(32, 22)
+        wBtn:SetPoint("TOPRIGHT", -2, -9)
+        FitButtonSingleLine(wBtn, "W", 2)
+        wBtn:SetScript("OnClick", function()
+            if row._entry then FB:PrefillOfferWhisper(row._entry, nil, false) end
+        end)
+        row.wBtn = wBtn
+
+        row:Hide()
+        oc.leftRows[i] = row
+    end
+
+    oc.leftEmptyLbl = leftPane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    oc.leftEmptyLbl:SetPoint("CENTER", 0, 0)
+    oc.leftEmptyLbl:SetWidth(284)
+    oc.leftEmptyLbl:SetJustifyH("CENTER")
+
+    oc.leftCountLbl = leftPane:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    oc.leftCountLbl:SetPoint("BOTTOMLEFT", 8, 8)
+
+    oc.leftNextBtn = CreateFrame("Button", nil, leftPane, "UIPanelButtonTemplate")
+    oc.leftNextBtn:SetSize(54, 18)
+    oc.leftNextBtn:SetPoint("BOTTOMRIGHT", -8, 6)
+    FitButtonSingleLine(oc.leftNextBtn, "Next >", 4)
+    oc.leftNextBtn:SetScript("OnClick", function()
+        FB.uiState.offerListOffset = FB.uiState.offerListOffset + OFFER_LIST_ROWS
+        FB:RefreshOffersPanel()
+    end)
+
+    oc.leftPrevBtn = CreateFrame("Button", nil, leftPane, "UIPanelButtonTemplate")
+    oc.leftPrevBtn:SetSize(54, 18)
+    oc.leftPrevBtn:SetPoint("RIGHT", oc.leftNextBtn, "LEFT", -4, 0)
+    FitButtonSingleLine(oc.leftPrevBtn, "< Prev", 4)
+    oc.leftPrevBtn:SetScript("OnClick", function()
+        FB.uiState.offerListOffset = FB.uiState.offerListOffset - OFFER_LIST_ROWS
+        FB:RefreshOffersPanel()
+    end)
+
+    -- Split View Right: Selected Player Detail Pane (460 x 402)
+    local rightPane = CreateThemedFrame("Frame", nil, offersPanel)
+    rightPane:SetSize(460, 402)
+    rightPane:SetPoint("TOPLEFT", 334, -84)
+    rightPane:EnableMouseWheel(true)
+    rightPane:SetScript("OnMouseWheel", function(_, d)
+        FB.uiState.offerDetailOffset = FB.uiState.offerDetailOffset - d
+        FB:RefreshOffersPanel()
+    end)
+    oc.rightPane = rightPane
+
+    oc.detailTitle = rightPane:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    oc.detailTitle:SetPoint("TOPLEFT", 10, -8)
+    oc.detailTitle:SetPoint("RIGHT", -10, 0)
+    oc.detailTitle:SetJustifyH("LEFT")
+    LockSingleLine(oc.detailTitle)
+
+    oc.detailSub = rightPane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    oc.detailSub:SetPoint("TOPLEFT", 10, -26)
+    oc.detailSub:SetPoint("RIGHT", -10, 0)
+    oc.detailSub:SetJustifyH("LEFT")
+    LockSingleLine(oc.detailSub)
+
+    oc.openBookBtn = CreateFrame("Button", nil, rightPane, "UIPanelButtonTemplate")
+    oc.openBookBtn:SetSize(166, 22)
+    oc.openBookBtn:SetPoint("TOPLEFT", 10, -46)
+    oc.openBookBtn:SetScript("OnClick", function()
+        if oc._selectedEntry then FB:OpenLinkedTradeBook(oc._selectedEntry) end
+    end)
+
+    oc.whisperSelBtn = CreateFrame("Button", nil, rightPane, "UIPanelButtonTemplate")
+    oc.whisperSelBtn:SetSize(82, 22)
+    oc.whisperSelBtn:SetPoint("TOPLEFT", 182, -46)
+    FitButtonSingleLine(oc.whisperSelBtn, "Whisper", 6)
+    oc.whisperSelBtn:SetScript("OnClick", function()
+        if oc._selectedEntry then FB:PrefillOfferWhisper(oc._selectedEntry, nil, false) end
+    end)
+
+    oc.notifySelBtn = CreateFrame("Button", nil, rightPane, "UIPanelButtonTemplate")
+    oc.notifySelBtn:SetSize(104, 22)
+    oc.notifySelBtn:SetPoint("TOPLEFT", 270, -46)
+    oc.notifySelBtn:SetScript("OnClick", function()
+        if oc._selectedEntry then
+            FB:SendListingNotificationNow(oc._selectedEntry.canonKey, true)
+            FB:RefreshOffersPanel()
+        end
+    end)
+
+    oc.blockSelBtn = CreateFrame("Button", nil, rightPane, "UIPanelButtonTemplate")
+    oc.blockSelBtn:SetSize(68, 22)
+    oc.blockSelBtn:SetPoint("TOPLEFT", 380, -46)
+    FitButtonSingleLine(oc.blockSelBtn, "Opt-Out", 6)
+    oc.blockSelBtn:SetScript("OnClick", function()
+        if oc._selectedEntry then
+            local k = oc._selectedEntry.canonKey
+            FB:GetDB().blockedPlayers[k] = time()
+            FB:RemoveChatListingByKey(k, false)
+        end
+    end)
+
+    oc.detailRows = {}
+    for i = 1, OFFER_DETAIL_ROWS do
+        local dr = CreateFrame("Button", nil, rightPane)
+        dr._skipMcButtonSkin = true
+        dr:SetSize(440, 29)
+        dr:SetPoint("TOPLEFT", 10, -74 - (i - 1) * 32)
+
+        local bg = dr:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(dr)
+        dr.bg = bg
+
+        local lineBot = dr:CreateTexture(nil, "BORDER")
+        lineBot:SetPoint("BOTTOMLEFT", dr, "BOTTOMLEFT", 0, 0)
+        lineBot:SetPoint("BOTTOMRIGHT", dr, "BOTTOMRIGHT", 0, 0)
+        lineBot:SetHeight(1)
+        dr.lineBot = lineBot
+
+        local hl = dr:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(dr)
+        hl:SetColorTexture(1, 0.85, 0.45, 0.12)
+
+        dr.fs = dr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        dr.fs:SetPoint("LEFT", 8, 0)
+        dr.fs:SetPoint("RIGHT", -8, 0)
+        dr.fs:SetJustifyH("LEFT")
+        LockSingleLine(dr.fs)
+
+        dr:SetScript("OnClick", function(selfRow)
+            local d = selfRow._detail
+            local ent = selfRow._entry
+            if not d or not ent then return end
+            if d.rowKind == "BOOK" then
+                FB:OpenLinkedTradeBook(ent)
+            elseif d.rowKind == "WTB" then
+                FB:PrefillOfferWhisper(ent, d.item, true)
+            else
+                FB:PrefillOfferWhisper(ent, d.item, false)
+            end
+        end)
+        dr:SetScript("OnEnter", function(selfRow)
+            if not GameTooltip or not selfRow._detail then return end
+            local d = selfRow._detail
+            local it = d.item
+            GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
+            if d.rowKind == "BOOK" and selfRow._entry then
+                GameTooltip:AddLine("|cffffd000Linked Profession Recipe Book|r")
+                GameTooltip:AddLine("Click to open " .. tostring(selfRow._entry.displayName) .. "'s live " .. tostring(selfRow._entry.bookProfName or "Profession") .. " window right in WoW!", 0.90, 0.88, 0.82, true)
+            elseif it then
+                local shownNative = false
+                if it.itemLink and GameTooltip.SetHyperlink then
+                    shownNative = pcall(GameTooltip.SetHyperlink, GameTooltip, it.itemLink)
+                elseif it.itemID and GameTooltip.SetItemByID then
+                    shownNative = pcall(GameTooltip.SetItemByID, GameTooltip, it.itemID)
+                elseif it.spellID and GameTooltip.SetSpellByID then
+                    shownNative = pcall(GameTooltip.SetSpellByID, GameTooltip, it.spellID)
+                end
+                if not shownNative then
+                    GameTooltip:AddLine("|cfff2c247" .. tostring(it.displayLine or it.name) .. "|r")
+                end
+                GameTooltip:AddLine("Click to pre-fill whisper in chat box (100% TOS-safe; press Enter to send).", 0.65, 0.92, 0.72, true)
+            end
+            GameTooltip:Show()
+        end)
+        dr:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+        dr:Hide()
+        oc.detailRows[i] = dr
+    end
+
+    oc.rawBarkFS = rightPane:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    oc.rawBarkFS:SetPoint("TOPLEFT", 10, -334)
+    oc.rawBarkFS:SetWidth(440)
+    oc.rawBarkFS:SetHeight(34)
+    oc.rawBarkFS:SetJustifyH("LEFT")
+    oc.rawBarkFS:SetJustifyV("TOP")
+
+    oc.detailCountLbl = rightPane:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    oc.detailCountLbl:SetPoint("BOTTOMLEFT", 10, 8)
+
+    oc.detailNextBtn = CreateFrame("Button", nil, rightPane, "UIPanelButtonTemplate")
+    oc.detailNextBtn:SetSize(54, 18)
+    oc.detailNextBtn:SetPoint("BOTTOMRIGHT", -8, 6)
+    FitButtonSingleLine(oc.detailNextBtn, "Next >", 4)
+    oc.detailNextBtn:SetScript("OnClick", function()
+        FB.uiState.offerDetailOffset = FB.uiState.offerDetailOffset + OFFER_DETAIL_ROWS
+        FB:RefreshOffersPanel()
+    end)
+
+    oc.detailPrevBtn = CreateFrame("Button", nil, rightPane, "UIPanelButtonTemplate")
+    oc.detailPrevBtn:SetSize(54, 18)
+    oc.detailPrevBtn:SetPoint("RIGHT", oc.detailNextBtn, "LEFT", -4, 0)
+    FitButtonSingleLine(oc.detailPrevBtn, "< Prev", 4)
+    oc.detailPrevBtn:SetScript("OnClick", function()
+        FB.uiState.offerDetailOffset = FB.uiState.offerDetailOffset - OFFER_DETAIL_ROWS
+        FB:RefreshOffersPanel()
+    end)
+
+    -- ========================================================================
+    -- PANEL 3 (FU-135): Common Terms & Meanings Directory (LEXICON Glossary)
+    -- ========================================================================
+    local glossaryPanel = CreateThemedFrame("Frame", nil, f)
+    glossaryPanel:SetPoint("TOPLEFT", 12, -88)
+    glossaryPanel:SetPoint("BOTTOMRIGHT", -12, 12)
+    glossaryPanel:Hide()
+    f.glossaryPanel = glossaryPanel
+
+    local gc = {}
+    f.glossaryCtrl = gc
+
+    local termSearchBox = CreateFrame("EditBox", nil, glossaryPanel, "InputBoxTemplate")
+    termSearchBox:SetSize(220, 20)
+    termSearchBox:SetPoint("TOPLEFT", 10, -9)
+    termSearchBox:SetAutoFocus(false)
+    self:StyleMastercraftInputBox(termSearchBox, "Search shorthand or meaning...")
+    termSearchBox:SetScript("OnTextChanged", function(selfBox)
+        if not FB.mainFrame or not FB.mainFrame:IsShown() then return end
+        FB.uiState.glossarySearch = selfBox:GetText() or ""
+        FB.uiState.glossaryOffset = 0
+        FB:RefreshGlossaryPanel()
+    end)
+    termSearchBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus() end)
+    gc.termSearchBox = termSearchBox
+
+    local grpDefs = {
+        { id = "ALL",                     lbl = "All",         w = 42 },
+        { id = "PROFESSIONS",             lbl = "Profs",       w = 66 },
+        { id = "ENCHANTS_AND_CRAFTS",     lbl = "Enchants",    w = 78 },
+        { id = "MATERIALS_AND_ITEMS",     lbl = "Materials",   w = 78 },
+        { id = "STATS_AND_SLOTS",         lbl = "Stats/Slots", w = 86 },
+        { id = "TRADE_TERMS_AND_PRICING", lbl = "Terms",       w = 64 },
+        { id = "LOCATIONS",               lbl = "Zones",       w = 60 },
+        { id = "CUSTOM",                  lbl = "Custom",      w = 64 },
+    }
+    gc.groupBtns = {}
+    local gbx = 240
+    for _, gd in ipairs(grpDefs) do
+        local b = CreateFrame("Button", nil, glossaryPanel, "UIPanelButtonTemplate")
+        b:SetSize(gd.w, 20)
+        b:SetPoint("TOPLEFT", gbx, -8)
+        FitButtonSingleLine(b, gd.lbl, 4)
+        b:SetScript("OnClick", function()
+            FB.uiState.glossaryGroup = gd.id
+            FB.uiState.glossaryOffset = 0
+            FB:RefreshGlossaryPanel()
+        end)
+        tbl_insert(gc.groupBtns, { id = gd.id, lbl = gd.lbl, btn = b })
+        gbx = gbx + gd.w + 4
+    end
+
+    -- Custom User Alias Bar (/barker alias <shorthand> = <Canonical Meaning>)
+    local aliasKeyBox = CreateFrame("EditBox", nil, glossaryPanel, "InputBoxTemplate")
+    aliasKeyBox:SetSize(150, 20)
+    aliasKeyBox:SetPoint("TOPLEFT", 10, -36)
+    aliasKeyBox:SetAutoFocus(false)
+    self:StyleMastercraftInputBox(aliasKeyBox, "Shorthand (e.g. sader)...")
+    aliasKeyBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus() end)
+
+    local aliasValBox = CreateFrame("EditBox", nil, glossaryPanel, "InputBoxTemplate")
+    aliasValBox:SetSize(240, 20)
+    aliasValBox:SetPoint("TOPLEFT", 172, -36)
+    aliasValBox:SetAutoFocus(false)
+    self:StyleMastercraftInputBox(aliasValBox, "Canonical meaning (e.g. Crusader)...")
+    aliasValBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus() end)
+
+    local saveAliasBtn = CreateFrame("Button", nil, glossaryPanel, "UIPanelButtonTemplate")
+    saveAliasBtn:SetSize(96, 22)
+    saveAliasBtn:SetPoint("TOPLEFT", 422, -35)
+    FitButtonSingleLine(saveAliasBtn, "Save Alias", 6)
+    saveAliasBtn:SetScript("OnClick", function()
+        local k = aliasKeyBox:GetText() or ""
+        local v = aliasValBox:GetText() or ""
+        if k ~= "" and v ~= "" then
+            FB:SetCustomTermAlias(k, v)
+            aliasKeyBox:SetText(""); aliasValBox:SetText("")
+            aliasKeyBox:ClearFocus(); aliasValBox:ClearFocus()
+            FB:RefreshGlossaryPanel()
+        end
+    end)
+
+    local delAliasBtn = CreateFrame("Button", nil, glossaryPanel, "UIPanelButtonTemplate")
+    delAliasBtn:SetSize(86, 22)
+    delAliasBtn:SetPoint("TOPLEFT", 524, -35)
+    FitButtonSingleLine(delAliasBtn, "Remove", 6)
+    delAliasBtn:SetScript("OnClick", function()
+        local k = aliasKeyBox:GetText() or ""
+        if k ~= "" then
+            FB:SetCustomTermAlias(k, "")
+            aliasKeyBox:SetText(""); aliasValBox:SetText("")
+            aliasKeyBox:ClearFocus(); aliasValBox:ClearFocus()
+            FB:RefreshGlossaryPanel()
+        end
+    end)
+
+    gc.statsLbl = glossaryPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    gc.statsLbl:SetPoint("TOPLEFT", 620, -40)
+
+    local gHdr1 = glossaryPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    gHdr1:SetPoint("TOPLEFT", 14, -66); gHdr1:SetText("|cfff2c247Shorthand / Aliases|r")
+    local gHdr2 = glossaryPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    gHdr2:SetPoint("TOPLEFT", 244, -66); gHdr2:SetText("|cfff2c247Canonical Term|r")
+    local gHdr3 = glossaryPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    gHdr3:SetPoint("TOPLEFT", 434, -66); gHdr3:SetText("|cfff2c247Verified WoW: Forever 1.60.1 Meaning|r")
+
+    gc.rows = {}
+    for i = 1, GLOSSARY_ROWS do
+        local gr = CreateFrame("Frame", nil, glossaryPanel)
+        gr:SetSize(784, 33)
+        gr:SetPoint("TOPLEFT", 10, -88 - (i - 1) * 36)
+        local bg = gr:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(gr)
+        gr.bg = bg
+
+        gr.colShort = gr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        gr.colShort:SetPoint("LEFT", 6, 0); gr.colShort:SetWidth(220); gr.colShort:SetJustifyH("LEFT")
+        LockSingleLine(gr.colShort)
+
+        gr.colCanon = gr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        gr.colCanon:SetPoint("LEFT", 234, 0); gr.colCanon:SetWidth(182); gr.colCanon:SetJustifyH("LEFT")
+        LockSingleLine(gr.colCanon)
+
+        gr.colMean = gr:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        gr.colMean:SetPoint("LEFT", 424, 0); gr.colMean:SetWidth(352); gr.colMean:SetJustifyH("LEFT")
+        LockSingleLine(gr.colMean)
+
+        gr:Hide()
+        gc.rows[i] = gr
+    end
+
+    glossaryPanel:EnableMouseWheel(true)
+    glossaryPanel:SetScript("OnMouseWheel", function(_, d)
+        FB.uiState.glossaryOffset = FB.uiState.glossaryOffset - d
+        FB:RefreshGlossaryPanel()
+    end)
+
+    gc.pageLbl = glossaryPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    gc.pageLbl:SetPoint("BOTTOMLEFT", 10, 8)
+
+    gc.nextBtn = CreateFrame("Button", nil, glossaryPanel, "UIPanelButtonTemplate")
+    gc.nextBtn:SetSize(56, 20)
+    gc.nextBtn:SetPoint("BOTTOMRIGHT", -10, 6)
+    FitButtonSingleLine(gc.nextBtn, "Next >", 4)
+    gc.nextBtn:SetScript("OnClick", function()
+        FB.uiState.glossaryOffset = FB.uiState.glossaryOffset + GLOSSARY_ROWS
+        FB:RefreshGlossaryPanel()
+    end)
+
+    gc.prevBtn = CreateFrame("Button", nil, glossaryPanel, "UIPanelButtonTemplate")
+    gc.prevBtn:SetSize(56, 20)
+    gc.prevBtn:SetPoint("RIGHT", gc.nextBtn, "LEFT", -6, 0)
+    FitButtonSingleLine(gc.prevBtn, "< Prev", 4)
+    gc.prevBtn:SetScript("OnClick", function()
+        FB.uiState.glossaryOffset = FB.uiState.glossaryOffset - GLOSSARY_ROWS
+        FB:RefreshGlossaryPanel()
+    end)
+
+    -- PANEL 1: Live Crafter Beacons Marketplace (zero bounding-box collisions!)
     local mktPanel = CreateThemedFrame("Frame", nil, f)
     mktPanel:SetPoint("TOPLEFT", 12, -88)
     mktPanel:SetPoint("BOTTOMRIGHT", -12, 12)
+    mktPanel:Hide()
     f.mktPanel = mktPanel
 
     -- Row 1: Search Box + 1-Click Match My Bags (Lockbox Auto-Scanner)
@@ -1752,6 +3227,7 @@ function FB:EnsureMainFrame()
     sBox:SetSize(168, 20)
     sBox:SetPoint("TOPLEFT", 62, -9)
     sBox:SetAutoFocus(false)
+    self:StyleMastercraftInputBox(sBox, "Search crafter or recipe...")
     sBox:SetScript("OnTextChanged", function(selfBox)
         if not FB.mainFrame or not FB.mainFrame:IsShown() then return end
         local txt = selfBox:GetText() or ""
@@ -2150,16 +3626,10 @@ function FB:EnsureMainFrame()
     end)
 
     c.themeBtn = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
-    c.themeBtn:SetSize(230, 24)
+    c.themeBtn:SetSize(256, 24)
     c.themeBtn:SetPoint("LEFT", c.minStarBtn, "RIGHT", 12, 0)
     c.themeBtn:SetScript("OnClick", function()
-        local s = FB:GetSettings()
-        s.theme = (s.theme == "wow") and "navy" or "wow"
-        FB:RefreshMainUI()
-        FB:RefreshLFGEmbedPanel()
-        FB:RefreshBarkerBeaconPill()
-        if FB.RefreshStatsUI then FB:RefreshStatsUI() end
-        if FB.guideFrame and FB.guideFrame:IsShown() then FB:RefreshGuideStep() end
+        FB:ToggleActiveTheme(false)
     end)
 
     -- Local Private Ignore Manager (strict TOPLEFT layout, >= 10px clearance!)
@@ -2167,6 +3637,7 @@ function FB:EnsureMainFrame()
     ignBox:SetSize(160, 20)
     ignBox:SetPoint("TOPLEFT", 16, -348)
     ignBox:SetAutoFocus(false)
+    self:StyleMastercraftInputBox(ignBox, "Player name...")
     ignBox:SetScript("OnEscapePressed", function(selfBox) selfBox:ClearFocus() end)
 
     local addIgnBtn = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
@@ -2191,6 +3662,25 @@ function FB:EnsureMainFrame()
 
     c.ignoreStatus = sellerPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     c.ignoreStatus:SetPoint("TOPLEFT", 14, -378)
+
+    -- FU-135: Discreet Opt-Out Blocklist & Notification Mode Controls (y = -408, >= 30px clearance!)
+    c.notifyModeSettingBtn = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
+    c.notifyModeSettingBtn:SetSize(244, 24)
+    c.notifyModeSettingBtn:SetPoint("TOPLEFT", 12, -408)
+    c.notifyModeSettingBtn:SetScript("OnClick", function() FB:CycleNotifyMode() end)
+
+    c.clearBlockedBtn = CreateFrame("Button", nil, sellerPanel, "UIPanelButtonTemplate")
+    c.clearBlockedBtn:SetSize(188, 24)
+    c.clearBlockedBtn:SetPoint("LEFT", c.notifyModeSettingBtn, "RIGHT", 12, 0)
+    FitButtonSingleLine(c.clearBlockedBtn, "Clear Opt-Out Blocklist", 8)
+    c.clearBlockedBtn:SetScript("OnClick", function()
+        local blk = FB:GetDB().blockedPlayers
+        for k in pairs(blk) do blk[k] = nil end
+        FB:RefreshSellerPanel()
+    end)
+
+    c.optOutStatus = sellerPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    c.optOutStatus:SetPoint("TOPLEFT", 14, -440)
 
     f:Hide()
     self.mainFrame = f
@@ -2995,11 +4485,72 @@ _G.ForeverBarker_OnAddonCompartmentClick = ForeverBarker_OnAddonCompartmentClick
 
 SLASH_FOREVERBARKER1 = "/fb"
 SLASH_FOREVERBARKER2 = "/foreverbarker"
+SLASH_FOREVERBARKER3 = "/barker"
 SlashCmdList["FOREVERBARKER"] = function(msg)
-    local cmd = str_lower(str_gsub(tostring(msg or ""), "^%s+", ""))
-    cmd = str_gsub(cmd, "%s+$", "")
+    local rawTrim = str_gsub(str_gsub(tostring(msg or ""), "^%s+", ""), "%s+$", "")
+    local cmd = str_lower(rawTrim)
     if cmd == "" then
+        FB:ToggleMainUI("offers")
+    elseif cmd == "offers" or cmd == "chat" or cmd == "scanner" or cmd == "scan" then
+        FB:ToggleMainUI("offers")
+    elseif cmd == "scan test" or cmd == "test" or cmd == "sample" then
+        local n = FB:InjectSampleChatOffers()
+        FB.uiState.activeTab = "offers"
+        local f = FB:EnsureMainFrame()
+        f:Show(); if f.Raise then f:Raise() end
+        FB:RefreshMainUI()
+        FB:Print(str_format("Loaded |cfff2c247%d|r realistic sample chat profiles (Shadøw Night, Milkyy Man Seller + WTB, Arcanum in Org) silently!", n))
+    elseif cmd == "scan on" then
+        FB:GetSettings().chatScannerEnabled = true
+        FB:RefreshMainUI()
+        FB:Print("Live Chat Offer & WTB Scanner: |cff4cff88ON (Discreet Behind-the-Scenes)|r")
+    elseif cmd == "scan off" then
+        FB:GetSettings().chatScannerEnabled = false
+        FB:RefreshMainUI()
+        FB:Print("Live Chat Offer & WTB Scanner: |cff9bb3ccPAUSED (0.00 ms)|r")
+    elseif cmd == "scan clear" or cmd == "clear" then
+        FB:ClearAllChatListings()
+        FB:Print("Cleared live chat listings.")
+    elseif cmd == "market" or cmd == "beacons" or cmd == "crafters" then
         FB:ToggleMainUI("market")
+    elseif cmd == "terms" or cmd == "glossary" or cmd == "lexicon" or str_sub(cmd, 1, 6) == "terms " then
+        local q = (str_sub(cmd, 1, 6) == "terms ") and str_gsub(str_sub(rawTrim, 7), "^%s+", "") or ""
+        FB.uiState.glossarySearch = q
+        FB.uiState.glossaryOffset = 0
+        FB.uiState.activeTab = "glossary"
+        local f = FB:EnsureMainFrame()
+        f:Show(); if f.Raise then f:Raise() end
+        if f.glossaryCtrl and f.glossaryCtrl.termSearchBox then
+            f.glossaryCtrl.termSearchBox:SetText(q)
+        end
+        FB:RefreshMainUI()
+    elseif str_sub(cmd, 1, 6) == "alias " then
+        local body = str_sub(rawTrim, 7)
+        local lhs, rhs = str_match(body, "^(.-)=(.*)$")
+        if lhs and rhs then
+            local ok, mode = FB:SetCustomTermAlias(lhs, rhs)
+            if ok and mode == "added" then
+                FB:Print("Saved custom term alias: |cfff2c247" .. str_gsub(lhs, "%s+$", "") .. "|r -> |cff4cff88" .. str_gsub(rhs, "^%s+", "") .. "|r")
+            elseif ok then
+                FB:Print("Removed custom term alias: |cfff2c247" .. str_gsub(lhs, "%s+$", "") .. "|r")
+            end
+        else
+            FB:Print("Usage: |cfff2c247/barker alias <shorthand> = <Canonical Meaning>|r (use `= remove` to delete)")
+        end
+    elseif cmd == "notify" or str_sub(cmd, 1, 7) == "notify " then
+        local sub = str_sub(cmd, 8)
+        local s = FB:GetSettings()
+        if sub == "silent" or sub == "off" then s.notifyMode = "silent"
+        elseif sub == "manual" then s.notifyMode = "manual"
+        elseif sub == "auto" or sub == "once" then s.notifyMode = "auto_once"
+        else FB:CycleNotifyMode() end
+        FB:RefreshMainUI()
+        FB:Print("Notification Mode: |cfff2c247" .. tostring(s.notifyMode) .. "|r")
+    elseif cmd == "echoes" or cmd == "filter" then
+        local s = FB:GetSettings()
+        s.hideProtocolWhispers = (s.hideProtocolWhispers == false)
+        FB:RefreshMainUI()
+        FB:Print("Hide Protocol Whisper Echoes: " .. (s.hideProtocolWhispers and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     elseif cmd == "guide" or cmd == "tutorial" or cmd == "walkthrough" or cmd == "help" then
         FB:ShowGuide(1, true)
     elseif cmd == "stats" or cmd == "top" or cmd == "graphs" then
@@ -3046,13 +4597,9 @@ SlashCmdList["FOREVERBARKER"] = function(msg)
         FB:RefreshMainUI(); FB:RefreshBarkerBeaconPill()
         FB:Print("Auto-Turn On When Entering Cities & Hubs: " .. (s.autoBarkInCity and "|cff4cff88ON|r" or "|cff9bb3ccOFF|r"))
     elseif cmd == "theme" then
-        local s = FB:GetSettings()
-        s.theme = (s.theme == "wow") and "navy" or "wow"
-        FB:RefreshMainUI(); FB:RefreshLFGEmbedPanel(); FB:RefreshBarkerBeaconPill()
-        if FB.RefreshStatsUI then FB:RefreshStatsUI() end
-        if FB.guideFrame and FB.guideFrame:IsShown() then FB:RefreshGuideStep() end
+        FB:ToggleActiveTheme(false)
     else
-        FB:Print("Commands: |cfff5a623/fb|r (Market), |cfff5a623/fb guide|r (4-Step Walkthrough), |cfff5a623/fb lock|r (Lockpicking), |cfff5a623/fb bags|r (Match My Bags), |cfff5a623/fb bark|r (Open/Close Shop), |cfff5a623/fb autobark|r (Auto-City), |cfff5a623/fb chatleads|r (Chat Monitor), |cfff5a623/fb stats|r, |cfff5a623/fb fullname|r, |cfff5a623/fb beacon|r, |cfff5a623/fb theme|r.")
+        FB:Print("Commands: |cfff2c247/barker|r or |cfff2c247/fb|r (Live Chat Offers), |cfff2c247/barker scan test|r (Sample Preview), |cfff2c247/barker terms [query]|r (260+ Terms Glossary), |cfff2c247/barker alias <short> = <Meaning>|r, |cfff2c247/barker market|r, |cfff2c247/barker bark|r, |cfff2c247/barker bags|r, |cfff2c247/barker stats|r, |cfff2c247/barker theme|r.")
     end
 end
 
@@ -3063,9 +4610,11 @@ if type(_G.IllusoryBiasHub) == "table" then
             icon = ICON_PATH,
             order = 35,
             isLoaded = function() return true end,
-            onOpen = function() FB:ToggleMainUI("market") end,
+            onOpen = function() FB:ToggleMainUI("offers") end,
             menuActions = {
-                { label = "ForeverBarker Market", fn = function() FB:ToggleMainUI("market") end },
+                { label = "ForeverBarker Live Chat Offers", fn = function() FB:ToggleMainUI("offers") end },
+                { label = "ForeverBarker Crafter Beacons", fn = function() FB:ToggleMainUI("market") end },
+                { label = "ForeverBarker Terms Glossary", fn = function() FB:ToggleMainUI("glossary") end },
                 { label = "ForeverBarker Guide", fn = function() FB:ShowGuide(1, true) end },
                 { label = "ForeverBarker Top-100 Stats", fn = function() if FB.ToggleStatsUI then FB:ToggleStatsUI() else FB:ToggleMainUI() end end },
                 { label = "Toggle Open for Business", fn = function() FB:ToggleBarking() end },

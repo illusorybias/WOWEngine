@@ -157,8 +157,11 @@ end
 function FB:RefreshStatsUI()
     local f = self.statsFrame
     if not f or not f:IsShown() then return end
-    self:ApplyThemeBackdrop(f, "window")
+    self:ApplyThemeBackdrop(f, "window", f.closeBtn)
     self:ApplyThemeBackdrop(f.contentPanel, "panel")
+    if self.SkinChildControlsForTheme then
+        self:SkinChildControlsForTheme(f, f.closeBtn)
+    end
 
     local st = self.statsState
     local db = self:GetDB()
@@ -301,6 +304,7 @@ function FB:EnsureStatsFrame()
     local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     closeBtn:SetSize(26, 26); closeBtn:SetPoint("TOPRIGHT", -3, -3)
     closeBtn:SetScript("OnClick", function() f:Hide() end)
+    f.closeBtn = closeBtn
 
     local tabs = {
         { id = "overview",    lbl = "Overview",    w = 76 },

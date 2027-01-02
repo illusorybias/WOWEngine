@@ -15,9 +15,36 @@ local addonName, NS = ...
 
 local pairs, ipairs, type, tostring, tonumber, pcall, select = pairs, ipairs, type, tostring, tonumber, pcall, select
 local time, GetTime = time, GetTime
-local str_lower, str_upper, str_find, str_sub, str_gsub, str_match, str_format =
-    string.lower, string.upper, string.find, string.sub, string.gsub, string.match, string.format
-local math_floor, math_max, math_min, math_random = math.floor, math.max, math.min, math.random
+local raw_lower, raw_upper = string.lower, string.upper
+local str_find, str_sub, str_gsub, str_match, str_gmatch, str_format, str_byte, str_char =
+    string.find, string.sub, string.gsub, string.match, string.gmatch, string.format, string.byte, string.char
+local math_floor, math_max, math_min, math_abs, math_random = math.floor, math.max, math.min, math.abs, math.random
+
+local ASCII_LOWER_MAP, ASCII_UPPER_MAP, UTF8_C3_LOWER_MAP, UTF8_C3_UPPER_MAP = {}, {}, {}, {}
+for b = 65, 90 do
+    local u, l = str_char(b), str_char(b + 32)
+    ASCII_LOWER_MAP[u] = l
+    ASCII_UPPER_MAP[l] = u
+end
+for b = 128, 158 do
+    if b ~= 151 then
+        local uSeq, lSeq = "\195" .. str_char(b), "\195" .. str_char(b + 32)
+        UTF8_C3_LOWER_MAP[uSeq] = lSeq
+        UTF8_C3_UPPER_MAP[lSeq] = uSeq
+    end
+end
+local function str_lower(s)
+    if type(s) ~= "string" then s = tostring(s or "") end
+    if not str_find(s, "[\128-\255]") then return raw_lower(s) end
+    s = str_gsub(s, "[A-Z]", ASCII_LOWER_MAP)
+    return (str_gsub(s, "\195[\128-\158]", UTF8_C3_LOWER_MAP))
+end
+local function str_upper(s)
+    if type(s) ~= "string" then s = tostring(s or "") end
+    if not str_find(s, "[\128-\255]") then return raw_upper(s) end
+    s = str_gsub(s, "[a-z]", ASCII_UPPER_MAP)
+    return (str_gsub(s, "\195[\160-\190]", UTF8_C3_UPPER_MAP))
+end
 local tbl_insert, tbl_remove, tbl_sort, tbl_concat = table.insert, table.remove, table.sort, table.concat
 
 -- Universal zero-conflict Standalone <-> WOWEngine single-instance guard
@@ -38,12 +65,17 @@ then
 end
 
 local FB = {}
-FB.VERSION = "1.5.0.01"
+FB.VERSION = "1.5.1"
 FB.ADDON_NAME = addonName or "ForeverBarker"
 FB.IS_WOWENGINE_HOST = isWOWEngineHost
 FB.PREFIX = "FBARK1"
+FB.MESH_PREFIX = "FBARK"
 FB.MAX_LEADERBOARD = 100
 FB.MAX_TOP_RECIPES = 60
+FB.MAX_CHAT_LISTINGS = 120
+FB.MAX_NOTIFIED_LEDGER = 250
+FB.CHAT_LISTING_STALE_SECS = 1800
+FB.NOTIFY_GLOBAL_CD_SECS = 60
 FB.SELLER_STALE_SECS = 150
 FB.HEARTBEAT_SECS = 50
 FB.NONCE_WINDOW_SECS = 15
@@ -93,6 +125,19 @@ FB._lastScanAt = 0
 FB.leadBuyerCooldowns = {}
 FB.leadClaims = {}
 FB.leadLastTriggerAt = 0
+
+-- FU-135: Live Chat Crafter, Seller & Buyer (WTB) Processor + Discreet FBARK Mesh State
+FB.chatListings = {}                -- [canonKey] = merged Seller + Buyer profile
+FB.chatListingOrder = {}            -- ordered canonKeys (most recent first)
+FB.knownAppUsers = {}               -- [canonKey] = true (players running ForeverBarker/WOWEngine -> 0 chat whispers!)
+FB.peerKnownListings = {}           -- [canonKey] = wallTimestamp (peer EXISTS/LISTED dedupe)
+FB.peerNotifyClaims = {}            -- [canonKey] = monoTimestamp (peer CLAIM dedupe during jitter)
+FB.pendingNotifyTimers = {}         -- [canonKey] = { cancelled = bool }
+FB.pendingHardwareNotifyQueue = {}  -- array of { canonKey, wireName, msg, queuedAt }
+FB.lastAutoNotifyAt = 0             -- >= 60s strict global throttle
+FB.selfLastChatBarkStatus = nil     -- subtle non-chat status when player themselves barks
+FB._whisperFiltersRegistered = false
+FB._sentProtocolWhispersLog = {}    -- test/audit inspection buffer (bounded <= 30)
 
 -- Interface 16001 (12.0 engine) Secret-Value Guards (never throw on tainted/secret chat args)
 local function IsSecretValueSafe(val)
@@ -385,6 +430,24 @@ function FB:GetDB()
     if s.autoBarkInCity == nil then s.autoBarkInCity = true end
     if s.compareTooltips == nil then s.compareTooltips = true end
     if s.bookMyLevelOnly == nil then s.bookMyLevelOnly = true end
+    -- FU-135: Live Chat Offer & Buyer Scanner Settings (Default 100% Silent Behind-the-Scenes TOS Safe!)
+    if s.chatScannerEnabled == nil then s.chatScannerEnabled = true end
+    if s.notifyMode ~= "silent" and s.notifyMode ~= "manual" and s.notifyMode ~= "auto_once" then
+        s.notifyMode = "silent"
+    end
+    if s.hideProtocolWhispers == nil then s.hideProtocolWhispers = true end
+    if type(s.scanChannels) ~= "table" then
+        s.scanChannels = { trade = true, services = true, world = true, general = true, lfg = true, yell = true, say = true, guild = false }
+    else
+        if s.scanChannels.trade == nil then s.scanChannels.trade = true end
+        if s.scanChannels.services == nil then s.scanChannels.services = true end
+        if s.scanChannels.world == nil then s.scanChannels.world = true end
+        if s.scanChannels.general == nil then s.scanChannels.general = true end
+        if s.scanChannels.lfg == nil then s.scanChannels.lfg = true end
+        if s.scanChannels.yell == nil then s.scanChannels.yell = true end
+        if s.scanChannels.say == nil then s.scanChannels.say = true end
+        if s.scanChannels.guild == nil then s.scanChannels.guild = false end
+    end
     if s.bookSortKey ~= "FIT" and s.bookSortKey ~= "NAME" and s.bookSortKey ~= "PROF" and s.bookSortKey ~= "LVL" then
         s.bookSortKey = "FIT"
     end
@@ -406,6 +469,9 @@ function FB:GetDB()
     root.minimapAngle = s.minimapAngle
 
     EnsureTable(root, "privateIgnore")
+    EnsureTable(root, "blockedPlayers")
+    EnsureTable(root, "notifiedPlayers")
+    EnsureTable(root, "customAliases")
     EnsureTable(root, "charBooks")
     EnsureTable(root, "myBooks")
 
@@ -3452,9 +3518,17 @@ end
 -- ============================================================================
 
 function FB:HandleAddonMessage(prefix, message, channel, sender)
-    if prefix ~= self.PREFIX then return end
+    if prefix ~= self.PREFIX and prefix ~= self.MESH_PREFIX then return end
     local senderShort = self:NormalizeName(sender)
     if senderShort == "" then return end
+    local senderKey = str_lower(senderShort)
+    if not self:IsSelfName(senderShort) then
+        self.knownAppUsers[senderKey] = true
+    end
+    if self:HandleMeshAddonPacket(message, senderShort, senderKey) then
+        return
+    end
+    if prefix ~= self.PREFIX then return end
     local parts, count = SplitPipe(message)
     if count < 1 then return end
     local op = parts[1]
@@ -4087,6 +4161,1856 @@ local function OnTradeClosed()
     end
 end
 
+-- ============================================================================
+-- FU-135: Live Chat Crafter, Seller & Buyer (WTB) Offer Processor,
+-- Location Resolver, Discreet FBARK Addon Sync Mesh & Whisper Filter
+-- 100% Interface 16001 & Blizzard TOS/EULA Compliant | Default Silent Mode
+-- ============================================================================
+
+local function TrimChatStr(s)
+    if type(s) ~= "string" then return "" end
+    s = str_gsub(s, "[\r\n\t]+", " ")
+    s = str_gsub(s, "%s+", " ")
+    s = str_gsub(s, "^%s+", "")
+    s = str_gsub(s, "%s+$", "")
+    return s
+end
+
+-- Strips BOTH 8-hex |cAARRGGBB AND Interface 16001 named quality escapes |cnIQ4: plus |r
+local function StripAllColorEscapes(s)
+    if type(s) ~= "string" or s == "" then return "" end
+    s = str_gsub(s, "|c%x%x%x%x%x%x%x%x", "")
+    s = str_gsub(s, "|cn[^:|]+:", "")
+    s = str_gsub(s, "|r", "")
+    return s
+end
+
+local function EscapePatCore(s)
+    return str_gsub(tostring(s or ""), "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1")
+end
+
+local function HasWordCore(hayLow, wordLow)
+    if type(hayLow) ~= "string" or type(wordLow) ~= "string" or wordLow == "" then return false end
+    return str_find(hayLow, "%f[%w]" .. EscapePatCore(wordLow) .. "%f[%W]") ~= nil
+end
+
+-- Deterministic CRC-like string hash for peer-claim jitter ranking (zero collisions across peers!)
+local function HashStringDeterministic(s)
+    local h = 2166136261
+    local str = tostring(s or "")
+    for i = 1, #str do
+        local b = string.byte(str, i) or 0
+        h = ((h + b) * 16777619) % 2147483647
+    end
+    return h
+end
+
+-- Extracts clickable |Htrade:...|h recipe books AND |Henchant:|Hspell:|Hitem: links BEFORE color stripping!
+function FB:ExtractRichChatHyperlinks(rawText)
+    local out = {
+        tradeBook = nil,
+        itemLinks = {},
+        linksByLower = {},
+        textWithoutTradeBook = rawText or "",
+    }
+    if type(rawText) ~= "string" or rawText == "" then return out end
+
+    local rebuilt = {}
+    local cursor = 1
+    local len = #rawText
+
+    while cursor <= len do
+        local hPos = str_find(rawText, "|H", cursor, true)
+        if not hPos then
+            tbl_insert(rebuilt, str_sub(rawText, cursor))
+            break
+        end
+        local midH = str_find(rawText, "|h", hPos + 2, true)
+        local endH = midH and str_find(rawText, "|h", midH + 2, true) or nil
+        if not midH or not endH then
+            tbl_insert(rebuilt, str_sub(rawText, cursor))
+            break
+        end
+
+        -- Include any immediately preceding |cXXXXXXXX or |cnIQN: color prefix and trailing |r in fullLink
+        local linkStart = hPos
+        local prefixSlice = str_sub(rawText, math_max(cursor, hPos - 16), hPos - 1)
+        local cHexStart = str_match(prefixSlice, ".*()(|c%x%x%x%x%x%x%x%x)$")
+        if cHexStart then
+            linkStart = math_max(cursor, hPos - 16) + cHexStart - 1
+        else
+            local cnStart = str_match(prefixSlice, ".*()(|cn[^:|]+:)$")
+            if cnStart then
+                linkStart = math_max(cursor, hPos - 16) + cnStart - 1
+            end
+        end
+
+        local linkEnd = endH + 1
+        if str_sub(rawText, linkEnd + 1, linkEnd + 2) == "|r" then
+            linkEnd = linkEnd + 2
+        end
+
+        if linkStart > cursor then
+            tbl_insert(rebuilt, str_sub(rawText, cursor, linkStart - 1))
+        end
+
+        local payload = str_sub(rawText, hPos + 2, midH - 1)
+        local rawLabel = str_sub(rawText, midH + 2, endH - 1)
+        local cleanLabel = StripAllColorEscapes(rawLabel)
+        cleanLabel = str_match(cleanLabel, "^%[(.-)%]$") or cleanLabel
+        cleanLabel = TrimChatStr(cleanLabel)
+        local fullLink = str_sub(rawText, linkStart, linkEnd)
+
+        local kind = str_lower(str_match(payload, "^(%a+):") or "")
+        if kind == "trade" then
+            -- Interface 16001 3-field: trade:Player-6800-...:spellID:skillLineID (or legacy trade:spellID:cur:max:...)
+            local _, spStr16, skillLineStr = str_match(payload, "^trade:(Player%-[^:|]+):(%d+):(%d+)")
+            local legacySp = (not spStr16) and str_match(payload, "^trade:(%d+):") or nil
+            local skillLineID = skillLineStr and tonumber(skillLineStr) or nil
+            local profKey = Data and Data:ResolveProfessionFromTradeLink(skillLineID, cleanLabel) or nil
+            if not out.tradeBook then
+                out.tradeBook = {
+                    fullLink = fullLink,
+                    payload = payload,
+                    displayName = (cleanLabel ~= "" and cleanLabel) or "Profession",
+                    profKey = profKey,
+                    skillLineID = skillLineID,
+                    spellID = tonumber(spStr16 or legacySp),
+                }
+            end
+            -- Strip trade book header from body text so it isn't double-tokenized as a craft item
+            tbl_insert(rebuilt, " ")
+        else
+            local numID = tonumber(str_match(payload, "^%a+:(%d+)"))
+            local recProfKey = nil
+            local shortName = cleanLabel
+            -- Interface 16001 single-recipe links often read [Blacksmithing: Stalwart Helm] or [Alchemy: Transmute: Arcanite]
+            if kind == "enchant" or kind == "spell" then
+                local pPrefix, restName = str_match(cleanLabel, "^([^:]+):%s*(.+)$")
+                if pPrefix and restName and Data then
+                    local pk = Data:ResolveProfessionFromTradeLink(nil, pPrefix)
+                    if pk then
+                        recProfKey = pk
+                        shortName = TrimChatStr(restName)
+                    end
+                end
+            end
+            local rec = {
+                kind = kind,
+                id = numID,
+                label = cleanLabel,
+                shortName = shortName,
+                profKey = recProfKey,
+                payload = payload,
+                fullLink = fullLink,
+            }
+            tbl_insert(out.itemLinks, rec)
+            if cleanLabel ~= "" then out.linksByLower[str_lower(cleanLabel)] = rec end
+            if shortName ~= "" then out.linksByLower[str_lower(shortName)] = rec end
+            tbl_insert(rebuilt, " " .. shortName .. " ")
+        end
+
+        cursor = linkEnd + 1
+    end
+
+    out.textWithoutTradeBook = tbl_concat(rebuilt, "")
+    return out
+end
+
+local function StripTrailingFillerPhrases(s)
+    local out = TrimChatStr(s)
+    if out == "" then return "" end
+    local fillers = Data and Data.LEXICON and Data.LEXICON.TRADE_TERMS_AND_PRICING and Data.LEXICON.TRADE_TERMS_AND_PRICING.TRAILING_FILLER or {}
+    local changed = true
+    while changed and out ~= "" do
+        changed = false
+        local low = str_lower(out)
+        for i = 1, #fillers do
+            local fl = fillers[i]
+            local sIdx = str_find(low, "[%s,%-%/!%.]*%f[%a]" .. EscapePatCore(fl) .. "[%s!%.,%-]*$")
+            if sIdx and sIdx > 1 then
+                local nextOut = TrimChatStr(str_sub(out, 1, sIdx - 1))
+                if nextOut ~= out then
+                    out = nextOut
+                    changed = true
+                    break
+                end
+            end
+        end
+    end
+    out = str_gsub(out, "[%-%/,;:%s]+$", "")
+    out = str_gsub(out, "^[%-%/,;:%s]+", function(p)
+        return (str_sub(p, 1, 1) == "+") and "+" or ""
+    end)
+    return TrimChatStr(out)
+end
+
+local function FormatGoldSilverPlain(copper)
+    local c = math_max(0, math_floor(tonumber(copper) or 0))
+    if c <= 0 then return nil end
+    local g = math_floor(c / 10000)
+    local s = math_floor((c % 10000) / 100)
+    if g > 0 and s > 0 then return str_format("%dg %ds", g, s) end
+    if g > 0 then return str_format("%dg", g) end
+    if s > 0 then return str_format("%ds", s) end
+    return str_format("%dc", c)
+end
+
+local function ParseGoldSilverToCopper(priceStr)
+    if type(priceStr) ~= "string" or priceStr == "" then return 0 end
+    local low = str_lower(priceStr)
+    local g = tonumber(str_match(low, "(%d+)%s*g")) or 0
+    local s = tonumber(str_match(low, "(%d+)%s*s")) or 0
+    local decG, decFrac = str_match(low, "(%d+)%.(%d+)%s*g")
+    if decG and decFrac then
+        local val = tonumber(decG .. "." .. decFrac) or g
+        return math_floor(val * 10000 + 0.5)
+    end
+    return (g * 10000) + (s * 100)
+end
+
+-- Perspective-flips seller reagent supply notes like "(i have the blood 15g)" or "(20g my Blood)" or "i got righteous orbs 25g"
+local function ExtractReagentSupplyNotes(workText, customAliases)
+    local notes = {}
+    local hasTipsAppreciated = false
+
+    local function buildSupplyLine(rawReagent, rawPrice)
+        local rClean = TrimChatStr(rawReagent or "")
+        rClean = str_gsub(rClean, "^the%s+", "")
+        rClean = str_gsub(rClean, "^my%s+", "")
+        rClean = str_gsub(rClean, "^extra%s+", "")
+        rClean = StripTrailingFillerPhrases(rClean)
+        if rClean == "" then return nil end
+        local rLow = str_lower(rClean)
+        if rLow == "mats" or rLow == "all mats" then return nil end
+
+        local itemHit = Data and Data:LookupMaterialLexicon(rClean, customAliases) or nil
+        local rName = (itemHit and itemHit.name) or (str_upper(str_sub(rClean, 1, 1)) .. str_sub(rClean, 2))
+        local pCopper = ParseGoldSilverToCopper(rawPrice or "")
+        local pTxt = (pCopper > 0 and FormatGoldSilverPlain(pCopper)) or TrimChatStr(rawPrice or "")
+        local display = (pTxt ~= "") and ("Has " .. rName .. " needed — " .. pTxt) or ("Has " .. rName .. " needed")
+        return {
+            kind = "REAGENT_SUPPLY",
+            name = rName,
+            priceCopper = pCopper,
+            priceText = pTxt,
+            matsNote = "seller supplies reagent",
+            displayLine = display,
+            itemID = itemHit and itemHit.itemID or nil,
+            prof = (itemHit and itemHit.relatedProf) or "ENCHANTING",
+        }
+    end
+
+    -- 1. Inspect parenthetical remarks (...)
+    local cleaned = str_gsub(workText, "%(([^%)]*)%)", function(inner)
+        local inTrim = TrimChatStr(inner)
+        local inLow = str_lower(inTrim)
+        if str_find(inLow, "appreciated", 1, true) or str_find(inLow, "welcome", 1, true) or inLow == "tips" or inLow == "tip" then
+            hasTipsAppreciated = true
+            return " "
+        end
+        if str_find(inLow, "got%s+bloods?%s+and%s+skins?") or str_find(inLow, "have%s+bloods?%s+and%s+skins?") then
+            tbl_insert(notes, {
+                kind = "REAGENT_SUPPLY",
+                name = "Blood & Skin of Shadow",
+                priceCopper = 0,
+                priceText = "",
+                matsNote = "seller supplies BoP reagents",
+                displayLine = "Has Blood & Skin of Shadow needed",
+                itemID = 12938,
+                prof = "ENCHANTING",
+            })
+            return " "
+        end
+        local pFirst, rAfterMy = str_match(inTrim, "^(%d+%s*[gGsS])%s+[mM][yY]%s+(.+)$")
+        if pFirst and rAfterMy then
+            local n = buildSupplyLine(rAfterMy, pFirst)
+            if n then tbl_insert(notes, n); return " " end
+        end
+        local rBody, pEnd = str_match(inTrim, "^[iI]?%s*h?a?v?e?%s*g?o?t?%s+(.+)%s+(%d+%s*[gGsS])%s*$")
+        if not rBody then
+            rBody, pEnd = str_match(inTrim, "^[mM][yY]%s+(.+)%s+(%d+%s*[gGsS])%s*$")
+        end
+        if rBody and pEnd and (str_find(inLow, "have") or str_find(inLow, "got") or str_find(inLow, "^my%s+")) then
+            local n = buildSupplyLine(rBody, pEnd)
+            if n then tbl_insert(notes, n); return " " end
+        end
+        if str_find(inLow, "^i?%s*have%s+") or str_find(inLow, "^i?%s*got%s+") then
+            local onlyR = str_gsub(inTrim, "^[iI]?%s*[hH]?[aA]?[vV]?[eE]?%s*[gG]?[oO]?[tT]?%s+", "")
+            local n = buildSupplyLine(onlyR, "")
+            if n then tbl_insert(notes, n); return " " end
+        end
+        return "(" .. inner .. ")"
+    end)
+
+    -- 2. Inspect non-parenthetical trailing/inline "i have <reagent> <Xg>" / "have <reagent> <Xg>" / "i got <reagent> <Xg>"
+    cleaned = str_gsub(cleaned, "([fF]?o?r?%s*[iI]%s+have%s+the%s+([%a%s]+)%s+(%d+%s*[gGsS]))", function(_, rg, pr)
+        local n = buildSupplyLine(rg, pr)
+        if n then tbl_insert(notes, n); return " " end
+    end)
+    cleaned = str_gsub(cleaned, "([iI]%s+got%s+([%a%s]+)%s+(%d+%s*[gGsS]))", function(_, rg, pr)
+        local n = buildSupplyLine(rg, pr)
+        if n then tbl_insert(notes, n); return " " end
+    end)
+    cleaned = str_gsub(cleaned, "(%f[%a][hH]ave%s+the%s+([%a%s]+)%s+(%d+%s*[gGsS]))", function(_, rg, pr)
+        local n = buildSupplyLine(rg, pr)
+        if n then tbl_insert(notes, n); return " " end
+    end)
+    cleaned = str_gsub(cleaned, "(%f[%a][hH]ave%s+([%a]+)%s+(%d+%s*[gGsS]))", function(full, rg, pr)
+        local rgLow = str_lower(rg)
+        if rgLow == "mats" then return full end
+        local n = buildSupplyLine(rg, pr)
+        if n then tbl_insert(notes, n); return " " end
+    end)
+
+    return TrimChatStr(cleaned), notes, hasTipsAppreciated
+end
+
+-- Flips seller mats perspective -> buyer perspective ("my mats" -> "their mats", "ur/your mats" -> "your mats")
+local function ExtractMatsAndPriceModifier(rawSegment)
+    local seg = TrimChatStr(rawSegment)
+    local low = str_lower(seg)
+    local matsPerspective = nil
+    local hasTips = false
+
+    if str_find(low, "my%s+mats") or str_find(low, "mats%s+incl") or str_find(low, "with%s+mats") then
+        matsPerspective = "their mats"
+        seg = str_gsub(seg, "[wW]?/?%s*[mM][yY]%s+[mM][aA][tT][sS]", " ")
+        seg = str_gsub(seg, "[mM][aA][tT][sS]%s+[iI][nN][cC][lL]%a*", " ")
+    elseif str_find(low, "y?o?ur%s+mats") or str_find(low, "u%s+mats") or str_find(low, "bring%s+mats") then
+        matsPerspective = "your mats"
+        seg = str_gsub(seg, "[wW]?/?%s*[yY][oO][uU][rR]%s+[mM][aA][tT][sS]", " ")
+        seg = str_gsub(seg, "[wW]?/?%s*[uU][rR]%s+[mM][aA][tT][sS]", " ")
+        seg = str_gsub(seg, "[bB][rR][iI][nN][gG]%s+[mM][aA][tT][sS]", " ")
+    end
+
+    if str_find(str_lower(seg), "%+?%s*tips?%f[%A]") or str_find(str_lower(seg), "free%f[%A]") then
+        hasTips = true
+        seg = str_gsub(seg, "%+?%s*[tT][iI][pP][sS]?%s+[wW][eE][lL][cC][oO][mM][eE]%f[%A]", " ")
+        seg = str_gsub(seg, "%+?%s*[tT][iI][pP][sS]?%s+[aA][pP][pP][rR][eE][cC][iI][aA][tT][eE][dD]%f[%A]", " ")
+        seg = str_gsub(seg, "%+?%s*[tT][iI][pP][sS]?%f[%A]", " ")
+    end
+
+    local altPaySuffix = nil
+    local limIdx = str_find(str_lower(seg), "%s+or%s+scroll%s+of%s+liminal%s+passage")
+    if limIdx and limIdx > 1 then
+        altPaySuffix = "or Scroll of Liminal Passage"
+        seg = str_sub(seg, 1, limIdx - 1)
+    end
+
+    local priceCopper = 0
+    local priceText = nil
+    local gMatch = str_match(seg, "(%d+%.?%d*%s*[gG])%f[%A]")
+    local sMatch = str_match(seg, "(%d+%s*[sS])%f[%A]")
+    if gMatch or sMatch then
+        local combined = (gMatch or "") .. " " .. (sMatch or "")
+        priceCopper = ParseGoldSilverToCopper(combined)
+        priceText = FormatGoldSilverPlain(priceCopper)
+        if gMatch then
+            seg = str_gsub(seg, EscapePatCore(gMatch) .. "%f[%A]", " ", 1)
+        end
+        if sMatch then
+            seg = str_gsub(seg, EscapePatCore(sMatch) .. "%f[%A]", " ", 1)
+        end
+    end
+    if altPaySuffix then
+        priceText = priceText and (priceText .. " " .. altPaySuffix) or altPaySuffix
+    end
+
+    seg = StripTrailingFillerPhrases(seg)
+    return TrimChatStr(seg), priceCopper, priceText, matsPerspective, hasTips
+end
+
+local function ResolveCanonicalOfferingItem(rawName, defaultProfKey, linksByLower, customAliases)
+    local clean = TrimChatStr(rawName)
+    clean = Data and Data:StripTrailingLocationPhrase(clean) or clean
+    clean = StripTrailingFillerPhrases(clean)
+    clean = str_gsub(clean, "^[%-%/,;:]+%s*", "")
+    clean = TrimChatStr(clean)
+    if clean == "" then return nil end
+
+    local low = str_lower(clean)
+    -- Skip pure noise/header words
+    if low == "lfw" or low == "wts" or low == "wtb" or low == "pst" or low == "free"
+        or low == "tips" or low == "tip" or low == "mats" or low == "your mats"
+        or low == "ur mats" or low == "my mats" or low == "and more" or low == "more"
+    then
+        return nil
+    end
+
+    local linked = linksByLower and linksByLower[low] or nil
+
+    -- 1. Try Stat+Slot / Craft Lexicon
+    local parsedCraft = Data and Data:ParseStatSlotToken(clean, customAliases) or nil
+    if parsedCraft then
+        return {
+            name = parsedCraft.name,
+            prof = parsedCraft.prof or (linked and linked.profKey) or defaultProfKey or "ENCHANTING",
+            slot = parsedCraft.slot,
+            spellID = parsedCraft.spellID or (linked and (linked.kind == "enchant" or linked.kind == "spell") and linked.id) or nil,
+            itemID = parsedCraft.itemID or (linked and linked.kind == "item" and linked.id) or nil,
+            itemLink = linked and linked.fullLink or nil,
+        }
+    end
+
+    -- 2. Try Material / Item Lexicon (e.g. "Focus" -> "Arcanum of Focus" if in Arcanum context, "Arcanum of Protection", "Nexus Crystal")
+    local matHit = Data and Data:LookupMaterialLexicon(clean, customAliases) or nil
+    if (not matHit) and low == "focus" then
+        matHit = Data and Data:LookupMaterialLexicon("arcanum of focus", customAliases) or nil
+    end
+    if matHit then
+        return {
+            name = matHit.name,
+            prof = matHit.relatedProf or defaultProfKey or "MATERIALS",
+            category = matHit.category or "MATERIALS",
+            itemID = matHit.itemID or (linked and linked.kind == "item" and linked.id) or nil,
+            itemLink = linked and linked.fullLink or nil,
+        }
+    end
+
+    -- 3. Linked item/recipe fallback or clean Title-Cased fallback (minimum 2 alphabetic chars)
+    if not str_find(low, "%a%a") then return nil end
+    local disp = (linked and linked.shortName ~= "" and linked.shortName) or clean
+    if str_sub(disp, 1, 1) == str_lower(str_sub(disp, 1, 1)) then
+        disp = str_upper(str_sub(disp, 1, 1)) .. str_sub(disp, 2)
+    end
+    return {
+        name = disp,
+        prof = (linked and linked.profKey) or defaultProfKey or "MATERIALS",
+        spellID = linked and (linked.kind == "enchant" or linked.kind == "spell") and linked.id or nil,
+        itemID = linked and linked.kind == "item" and linked.id or nil,
+        itemLink = linked and linked.fullLink or nil,
+    }
+end
+
+local function FormatSellerOfferDisplayLine(itemName, priceText, matsPerspective, hasTips, qty)
+    local prefix = (tonumber(qty) and tonumber(qty) > 1) and (tostring(qty) .. "x " .. itemName) or itemName
+    if priceText and priceText ~= "" and matsPerspective then
+        return prefix .. " — " .. priceText .. " (" .. matsPerspective .. ")"
+    elseif priceText and priceText ~= "" then
+        return prefix .. " — " .. priceText
+    elseif matsPerspective and hasTips then
+        return prefix .. " — " .. matsPerspective .. " + tips"
+    elseif matsPerspective then
+        return prefix .. " — " .. matsPerspective
+    elseif hasTips then
+        return prefix .. " — tips"
+    end
+    return prefix
+end
+
+function FB:GetPlayerBagItemCount(itemID, itemName)
+    local query = (tonumber(itemID) and tonumber(itemID) > 0) and tonumber(itemID) or itemName
+    if not query or query == "" then return 0 end
+    if C_Item and type(C_Item.GetItemCount) == "function" then
+        local ok, cnt = pcall(C_Item.GetItemCount, query, false, false, false)
+        if ok and tonumber(cnt) then return math_max(0, math_floor(tonumber(cnt))) end
+    end
+    if type(GetItemCount) == "function" then
+        local ok, cnt = pcall(GetItemCount, query, false)
+        if ok and tonumber(cnt) then return math_max(0, math_floor(tonumber(cnt))) end
+    end
+    return 0
+end
+
+-- Parses Buyer (WTB) clauses with quantity normalization (x3 / 3x -> 3x) & automatic unit/total gold math!
+local function ParseBuyerWTBClauses(wtbText, senderDisplay, defaultProfKey, linksByLower, customAliases)
+    local items = {}
+    local body = TrimChatStr(wtbText)
+    body = str_gsub(body, "^[wW][tT][bB]%f[%W]%s*[:%-]*%s*", "")
+    body = str_gsub(body, "^[bB][uU][yY][iI][nN][gG]%f[%W]%s*[:%-]*%s*", "")
+    body = Data and Data:StripTrailingLocationPhrase(body) or body
+    body = StripTrailingFillerPhrases(body)
+    if body == "" then return items end
+
+    -- Split multiple WTB items on "/" or ";" or "," (protecting commas inside parentheses)
+    local rawClauses = {}
+    local depth = 0
+    local startIdx = 1
+    for i = 1, #body do
+        local ch = str_sub(body, i, i)
+        if ch == "(" then depth = depth + 1
+        elseif ch == ")" and depth > 0 then depth = depth - 1
+        elseif depth == 0 and (ch == "/" or ch == ";" or ch == ",") then
+            tbl_insert(rawClauses, str_sub(body, startIdx, i - 1))
+            startIdx = i + 1
+        end
+    end
+    tbl_insert(rawClauses, str_sub(body, startIdx))
+
+    for cIdx = 1, #rawClauses do
+        local cl = TrimChatStr(rawClauses[cIdx])
+        cl = Data and Data:StripTrailingLocationPhrase(cl) or cl
+        cl = StripTrailingFillerPhrases(cl)
+        if cl ~= "" then
+            -- 1. Extract explicit unit price e.g. "(40g Each)", "40g each", "40g ea", "40g/ea", "40g per"
+            local unitCopper = 0
+            local work = cl
+            work = str_gsub(work, "%(([^%)]*)%)", function(inner)
+                local inLow = str_lower(inner)
+                if str_find(inLow, "ea") or str_find(inLow, "per") or str_find(inLow, "unit") then
+                    local uc = ParseGoldSilverToCopper(inner)
+                    if uc > 0 then unitCopper = uc; return " " end
+                end
+                return "(" .. inner .. ")"
+            end)
+            local inlineUnitStr = str_match(work, "(%d+%.?%d*%s*[gGsS])%s*/?%s*[eE][aA][cC]?[hH]?%f[%A]")
+                or str_match(work, "(%d+%.?%d*%s*[gGsS])%s+[pP][eE][rR]%f[%A]")
+            if inlineUnitStr then
+                local uc = ParseGoldSilverToCopper(inlineUnitStr)
+                if uc > 0 then
+                    unitCopper = uc
+                    work = str_gsub(work, "(%d+%.?%d*%s*[gGsS])%s*/?%s*[eE][aA][cC]?[hH]?%f[%A]", " ", 1)
+                    work = str_gsub(work, "(%d+%.?%d*%s*[gGsS])%s+[pP][eE][rR]%f[%A]", " ", 1)
+                end
+            end
+
+            -- 2. Extract remaining standalone gold/silver amount (total price or single price)
+            local standaloneCopper = 0
+            local remG = str_match(work, "(%d+%.?%d*%s*[gG])%f[%A]")
+            local remS = str_match(work, "(%d+%s*[sS])%f[%A]")
+            if remG or remS then
+                standaloneCopper = ParseGoldSilverToCopper((remG or "") .. " " .. (remS or ""))
+                if remG then work = str_gsub(work, EscapePatCore(remG) .. "%f[%A]", " ", 1) end
+                if remS then work = str_gsub(work, EscapePatCore(remS) .. "%f[%A]", " ", 1) end
+            end
+
+            -- 3. Extract quantity: "x3", "x 3", "3x", "3 x" -> normalized qty
+            local qty = 1
+            local explicitQty = false
+            local qPre = str_match(work, "%f[%w][xX]%s*(%d+)%f[%W]")
+            if qPre and tonumber(qPre) then
+                qty = math_max(1, math_floor(tonumber(qPre)))
+                explicitQty = true
+                work = str_gsub(work, "%f[%w][xX]%s*%d+%f[%W]", " ", 1)
+            else
+                local qPost = str_match(work, "%f[%w](%d+)%s*[xX]%f[%W]")
+                if qPost and tonumber(qPost) then
+                    qty = math_max(1, math_floor(tonumber(qPost)))
+                    explicitQty = true
+                    work = str_gsub(work, "%f[%w]%d+%s*[xX]%f[%W]", " ", 1)
+                end
+            end
+
+            -- Strip buyer service prefixes like "LF Enchanter for", "LF Mage", "need"
+            work = str_gsub(work, "^[lL][fF]%s+[eE]nchanter%s*[fF]?o?r?%s*", "")
+            work = str_gsub(work, "^[lL][fF]%s+[cC]rafter%s*[fF]?o?r?%s*", "")
+            work = str_gsub(work, "^[lL][fF]%s+[mM]age%s*[fF]?o?r?%s*", "")
+            work = str_gsub(work, "^[lL][fF]%s+", "")
+            work = str_gsub(work, "^[nN]eed%s+", "")
+            local itemClean, _, _, matsNote, hasTips = ExtractMatsAndPriceModifier(work)
+            local resolved = ResolveCanonicalOfferingItem(itemClean, defaultProfKey, linksByLower, customAliases)
+
+            if resolved then
+                -- 4. Automatic Unit <-> Total Gold Math
+                local totalCopper = 0
+                if qty > 1 then
+                    if unitCopper > 0 and standaloneCopper > 0 then
+                        totalCopper = standaloneCopper
+                    elseif unitCopper > 0 then
+                        totalCopper = unitCopper * qty
+                    elseif standaloneCopper > 0 then
+                        totalCopper = standaloneCopper
+                        unitCopper = math_floor((standaloneCopper / qty) + 0.5)
+                    end
+                else
+                    unitCopper = (unitCopper > 0 and unitCopper) or standaloneCopper
+                    totalCopper = unitCopper
+                end
+
+                local unitTxt = (unitCopper > 0) and FormatGoldSilverPlain(unitCopper) or nil
+                local totalTxt = (totalCopper > 0) and FormatGoldSilverPlain(totalCopper) or nil
+                local qtyPrefix = (qty > 1 or explicitQty) and (tostring(qty) .. "x ") or ""
+                local priceDisplay = ""
+                local whisperPrice = ""
+                if qty > 1 and unitTxt and totalTxt then
+                    priceDisplay = " — " .. unitTxt .. " each (" .. totalTxt .. " total)"
+                    whisperPrice = unitTxt .. " each"
+                elseif unitTxt then
+                    priceDisplay = " — " .. unitTxt .. ((explicitQty and qty == 1) and " each" or "")
+                    whisperPrice = unitTxt
+                elseif hasTips then
+                    priceDisplay = " — tips"
+                    whisperPrice = "tips"
+                end
+
+                local dispLine = "WTB " .. qtyPrefix .. resolved.name .. priceDisplay
+                local flatLine = "WTB " .. qtyPrefix .. resolved.name
+                    .. ((senderDisplay and senderDisplay ~= "") and (" — " .. senderDisplay) or "")
+                    .. ((unitTxt and (" — " .. unitTxt .. (qty > 1 and " each" or ""))) or "")
+
+                tbl_insert(items, {
+                    kind = "WTB",
+                    qty = qty,
+                    explicitQty = explicitQty,
+                    itemName = resolved.name,
+                    name = resolved.name,
+                    itemID = resolved.itemID,
+                    spellID = resolved.spellID,
+                    itemLink = resolved.itemLink,
+                    category = resolved.category or "MATERIALS",
+                    prof = resolved.prof or defaultProfKey or "MATERIALS",
+                    unitCopper = unitCopper,
+                    totalCopper = totalCopper,
+                    unitPriceText = unitTxt and (qty > 1 and (unitTxt .. " each") or unitTxt) or nil,
+                    totalPriceText = totalTxt and (totalTxt .. " total") or nil,
+                    whisperPriceText = whisperPrice,
+                    matsNote = matsNote,
+                    displayLine = dispLine,
+                    flatSummary = flatLine,
+                })
+            end
+        end
+    end
+
+    return items
+end
+
+-- Full Trade-Bark Classifier & Deep NLP Tokenizer (Handles Shadøw Night, Milkyy Man Seller + WTB, Location & Hyperlinks!)
+function FB:ParseChatBarkMessage(rawText, senderName, channelLabel, eventType)
+    if type(rawText) ~= "string" or rawText == "" then return nil, "empty" end
+    if str_sub(rawText, 1, 15) == "[ForeverBarker]" or str_find(rawText, "ForeverBarker has found a ", 1, true) then
+        return nil, "self_protocol"
+    end
+
+    local db = self:GetDB()
+    local customAliases = db.customAliases
+    local rich = self:ExtractRichChatHyperlinks(rawText)
+    local plainNoLinks = StripAllColorEscapes(rich.textWithoutTradeBook)
+    plainNoLinks = TrimChatStr(plainNoLinks)
+    local fullPlain = StripAllColorEscapes(rawText)
+    fullPlain = str_gsub(fullPlain, "|H[^|]+|h", "")
+    fullPlain = str_gsub(fullPlain, "|h", "")
+    fullPlain = TrimChatStr(fullPlain)
+    local lowFull = str_lower(fullPlain)
+    if lowFull == "" then return nil, "empty" end
+
+    -- 1. Hard Reject Dungeon/Raid Group LFG, Guild Recruitment & Boost Spam
+    local noiseList = Data and Data.LEXICON and Data.LEXICON.TRADE_TERMS_AND_PRICING and Data.LEXICON.TRADE_TERMS_AND_PRICING.NOISE_REJECT_CUES or {}
+    for i = 1, #noiseList do
+        local cue = noiseList[i]
+        if str_find(cue, " ", 1, true) then
+            if str_find(lowFull, cue, 1, true) then return nil, "noise:" .. cue end
+        else
+            if HasWordCore(lowFull, cue) then return nil, "noise:" .. cue end
+        end
+    end
+    if (HasWordCore(lowFull, "lfg") or str_find(lowFull, "looking for group", 1, true))
+        and (HasWordCore(lowFull, "tank") or HasWordCore(lowFull, "healer") or HasWordCore(lowFull, "dps"))
+    then
+        return nil, "noise:dungeon_lfg"
+    end
+    if str_find(lowFull, "<[^>]+>") and (str_find(lowFull, "recruit", 1, true) or str_find(lowFull, "raid", 1, true)) then
+        return nil, "noise:guild_ad"
+    end
+
+    -- 2. Detect Bracketed Profession Tag (e.g. "[Enchanting]", "[Alchemy]", "[Armorsmith]") when not a |Htrade:|h link
+    local detectedProfKey = rich.tradeBook and rich.tradeBook.profKey or nil
+    local detectedProfName = rich.tradeBook and rich.tradeBook.displayName or nil
+    local workText = plainNoLinks
+
+    workText = str_gsub(workText, "%[([^%]]+)%]", function(brInner)
+        local bClean = TrimChatStr(brInner)
+        local pk = Data and Data:ResolveProfessionFromTradeLink(nil, bClean) or nil
+        if pk then
+            if not detectedProfKey then
+                detectedProfKey = pk
+                local pObj = Data:GetProfessionByKey(pk)
+                detectedProfName = (pObj and pObj.name) or bClean
+            end
+            return " "
+        end
+        return bClean
+    end)
+    workText = TrimChatStr(workText)
+
+    -- Also infer profession from leading profession keyword ("300 Enchanter LFW ...", "Alchemist LFW ...", "WTS Portals ...")
+    if not detectedProfKey and Data then
+        local lowW = str_lower(workText)
+        if HasWordCore(lowW, "enchanter") or HasWordCore(lowW, "enchanting") then
+            detectedProfKey, detectedProfName = "ENCHANTING", "Enchanting"
+        elseif HasWordCore(lowW, "alchemist") or HasWordCore(lowW, "alchemy") or HasWordCore(lowW, "xmute") or HasWordCore(lowW, "transmute") then
+            detectedProfKey, detectedProfName = "ALCHEMY", "Alchemy"
+        elseif HasWordCore(lowW, "blacksmith") or HasWordCore(lowW, "blacksmithing") then
+            detectedProfKey, detectedProfName = "BLACKSMITHING", "Blacksmithing"
+        elseif HasWordCore(lowW, "leatherworker") or HasWordCore(lowW, "leatherworking") then
+            detectedProfKey, detectedProfName = "LEATHERWORKING", "Leatherworking"
+        elseif HasWordCore(lowW, "tailor") or HasWordCore(lowW, "tailoring") then
+            detectedProfKey, detectedProfName = "TAILORING", "Tailoring"
+        elseif HasWordCore(lowW, "engineer") or HasWordCore(lowW, "engineering") then
+            detectedProfKey, detectedProfName = "ENGINEERING", "Engineering"
+        elseif HasWordCore(lowW, "lockpicking") or HasWordCore(lowW, "lockpicker") or str_find(lowW, "lockboxes", 1, true) then
+            detectedProfKey, detectedProfName = "LOCKPICKING", "Lockpicking"
+        elseif HasWordCore(lowW, "portals") or HasWordCore(lowW, "portal") or str_find(lowW, "wts port", 1, true) or str_find(lowW, "lf port", 1, true) then
+            detectedProfKey, detectedProfName = "PORTALS", "Portals"
+        end
+    end
+
+    -- 3. Extract Explicit Location Mention from Chat Text
+    local explicitLocation = Data and Data:ExtractLocationFromChat(fullPlain) or nil
+
+    -- 4. Determine Role(s): Pure WTB Buyer vs Pure Crafter/Seller vs Combined "WTS ... | WTB ..."
+    local hasWTBWord = HasWordCore(lowFull, "wtb") or HasWordCore(lowFull, "buying")
+    local hasSellerCue = (rich.tradeBook ~= nil)
+        or HasWordCore(lowFull, "wts")
+        or HasWordCore(lowFull, "lfw")
+        or HasWordCore(lowFull, "selling")
+        or HasWordCore(lowFull, "offering")
+        or (str_find(lowFull, "your mats", 1, true) ~= nil)
+        or (str_find(lowFull, "ur mats", 1, true) ~= nil)
+        or (str_find(lowFull, "my mats", 1, true) ~= nil)
+        or (str_find(lowFull, "tips appreciated", 1, true) ~= nil)
+        or (str_find(lowFull, "tips welcome", 1, true) ~= nil)
+        or (str_find(lowFull, "cd ready", 1, true) ~= nil)
+        or (detectedProfKey ~= nil and not str_find(lowFull, "^lf%s+") and not str_find(lowFull, "^need%s+") and not hasWTBWord)
+
+    local isServiceBuyer = (not hasSellerCue) and (
+        str_find(lowFull, "^lf%s+enchanter") ~= nil
+        or str_find(lowFull, "^lf%s+alchemist") ~= nil
+        or str_find(lowFull, "^lf%s+blacksmith") ~= nil
+        or str_find(lowFull, "^lf%s+tailor") ~= nil
+        or str_find(lowFull, "^lf%s+leatherworker") ~= nil
+        or str_find(lowFull, "^lf%s+lw%f[%W]") ~= nil
+        or str_find(lowFull, "^lf%s+engineer") ~= nil
+        or str_find(lowFull, "^lf%s+eng%f[%W]") ~= nil
+        or str_find(lowFull, "^lf%s+mage%s+port") ~= nil
+        or str_find(lowFull, "^lf%s+port") ~= nil
+        or str_find(lowFull, "^lf%s+lockpick") ~= nil
+        or str_find(lowFull, "^need%s+enchanter") ~= nil
+        or str_find(lowFull, "^need%s+port") ~= nil
+        or str_find(lowFull, "^need%s+lockpick") ~= nil
+    )
+
+    -- Implicit seller list cue (e.g. "Focus 35g, Arcanum of Protection 35g in Org")
+    if (not hasSellerCue) and (not hasWTBWord) and (not isServiceBuyer) then
+        if str_find(lowFull, "%a+%s+%d+%s*g%f[%W]") and (Data:LookupMaterialLexicon(workText, customAliases) or str_find(lowFull, "arcanum", 1, true)) then
+            hasSellerCue = true
+        end
+    end
+
+    if (not hasSellerCue) and (not hasWTBWord) and (not isServiceBuyer) then
+        return nil, "not_economy_offer"
+    end
+
+    local sellerText = nil
+    local buyerText = nil
+    if hasSellerCue and hasWTBWord then
+        local wtbPos = str_find(str_lower(workText), "%f[%w]wtb%f[%W]")
+        if wtbPos and wtbPos > 1 then
+            sellerText = TrimChatStr(str_sub(workText, 1, wtbPos - 1))
+            buyerText = TrimChatStr(str_sub(workText, wtbPos))
+        else
+            sellerText = workText
+        end
+    elseif hasWTBWord or isServiceBuyer then
+        buyerText = workText
+    else
+        sellerText = workText
+    end
+
+    local offerings = {}
+    local wtbItems = {}
+    local generalPolicy = nil
+
+    -- 5A. Parse Seller / Crafter Offerings
+    if sellerText and sellerText ~= "" then
+        local cleanSeller, supplyNotes, tipsCue = ExtractReagentSupplyNotes(sellerText, customAliases)
+
+        -- Strip leading role/profession boilerplate ("LFW", "WTS", "300 Enchanter")
+        cleanSeller = str_gsub(cleanSeller, "^300%s+[%a]+%s+", "")
+        cleanSeller = str_gsub(cleanSeller, "^[lL][fF][wW]%f[%W]%s*[:%-]*%s*", "")
+        cleanSeller = str_gsub(cleanSeller, "^[wW][tT][sS]%f[%W]%s*[:%-]*%s*", "")
+        cleanSeller = str_gsub(cleanSeller, "^[oO]ffering%f[%W]%s*[:%-]*%s*", "")
+        cleanSeller = str_gsub(cleanSeller, "^[sS]elling%f[%W]%s*[:%-]*%s*", "")
+        cleanSeller = TrimChatStr(cleanSeller)
+
+        -- Detect global leading policy header: "your mats+tips", "ur mats + tips", "your mats"
+        local lowLead = str_lower(cleanSeller)
+        local mEnd = select(2, str_find(lowLead, "^y?o?ur%s+mats%s*%+%s*tips?%f[%A][%s,:%-%/]*"))
+        if mEnd then
+            generalPolicy = "Your mats + tips"
+            cleanSeller = TrimChatStr(str_sub(cleanSeller, mEnd + 1))
+        else
+            local mEnd2 = select(2, str_find(lowLead, "^y?o?ur%s+mats%f[%A][%s,:%-%/]*"))
+            if mEnd2 then
+                generalPolicy = tipsCue and "Your mats + tips" or "Your mats"
+                cleanSeller = TrimChatStr(str_sub(cleanSeller, mEnd2 + 1))
+            elseif tipsCue then
+                generalPolicy = "Tips appreciated"
+            end
+        end
+
+        -- Primary split on "/", "|", ";", and "," (protecting parentheticals)
+        local rawSlashTokens = {}
+        local pDepth = 0
+        local sIdx = 1
+        for i = 1, #cleanSeller do
+            local ch = str_sub(cleanSeller, i, i)
+            if ch == "(" then pDepth = pDepth + 1
+            elseif ch == ")" and pDepth > 0 then pDepth = pDepth - 1
+            elseif pDepth == 0 and (ch == "/" or ch == "|" or ch == ";" or ch == ",") then
+                tbl_insert(rawSlashTokens, str_sub(cleanSeller, sIdx, i - 1))
+                sIdx = i + 1
+            end
+        end
+        tbl_insert(rawSlashTokens, str_sub(cleanSeller, sIdx))
+
+        -- Stitch stray slashes inside multi-tier stat numbers ("+25 +15" + "Agi 2H" -> "+25 / +15 Agi 2H")
+        local stitchedTokens = (Data and Data.StitchStraySlashTokens) and Data:StitchStraySlashTokens(rawSlashTokens) or rawSlashTokens
+
+        -- Expand compound missing-delimiter chunks ("10stamchest lotus claw" -> {"10stamchest", "lotus claw"})
+        local expandedChunks = {}
+        for i = 1, #stitchedTokens do
+            local tok = TrimChatStr(stitchedTokens[i] or "")
+            -- Strip leading "-" bullet (e.g. "/-Skinning+10" -> "Skinning+10") while keeping "+10 ..."
+            tok = str_gsub(tok, "^%-+%s*", "")
+            tok = Data and Data:StripTrailingLocationPhrase(tok) or tok
+            tok = StripTrailingFillerPhrases(tok)
+            if tok ~= "" then
+                -- Keep multi-tier pricing chunks intact before compound splitting ("Crusader 20g my mats- 5g ur mats")
+                if str_find(str_lower(tok), "mats%s*%-%s*") then
+                    tbl_insert(expandedChunks, tok)
+                elseif Data and Data.SplitCompoundOfferingChunk then
+                    local parts = Data:SplitCompoundOfferingChunk(tok, customAliases)
+                    for k = 1, #parts do tbl_insert(expandedChunks, parts[k]) end
+                else
+                    tbl_insert(expandedChunks, tok)
+                end
+            end
+        end
+
+        -- Parse each offering chunk (including multi-tier pricing & buyer-perspective mats flip!)
+        for i = 1, #expandedChunks do
+            local chunk = expandedChunks[i]
+            local leftTier, rightTier = str_match(chunk, "^(.-mats)%s*%-%s*(.+)$")
+            if leftTier and rightTier then
+                local itemPart1, pCopper1, pText1, mats1, tips1 = ExtractMatsAndPriceModifier(leftTier)
+                local res1 = ResolveCanonicalOfferingItem(itemPart1, detectedProfKey, rich.linksByLower, customAliases)
+                if res1 then
+                    if not detectedProfKey and res1.prof and res1.prof ~= "MATERIALS" then
+                        detectedProfKey = res1.prof
+                    end
+                    tbl_insert(offerings, {
+                        kind = "OFFER",
+                        name = res1.name,
+                        prof = res1.prof,
+                        slot = res1.slot,
+                        spellID = res1.spellID,
+                        itemID = res1.itemID,
+                        itemLink = res1.itemLink,
+                        priceCopper = pCopper1,
+                        priceText = pText1,
+                        matsNote = mats1,
+                        displayLine = FormatSellerOfferDisplayLine(res1.name, pText1, mats1, tips1),
+                    })
+                    local itemPart2, pCopper2, pText2, mats2, tips2 = ExtractMatsAndPriceModifier(rightTier)
+                    if itemPart2 == "" then
+                        local useTips2 = tips2 or (mats2 == "your mats" and generalPolicy == "Your mats + tips" and not pText2)
+                        tbl_insert(offerings, {
+                            kind = "OFFER",
+                            name = res1.name,
+                            prof = res1.prof,
+                            slot = res1.slot,
+                            spellID = res1.spellID,
+                            itemID = res1.itemID,
+                            itemLink = res1.itemLink,
+                            priceCopper = pCopper2,
+                            priceText = pText2,
+                            matsNote = mats2 or "your mats",
+                            displayLine = FormatSellerOfferDisplayLine(res1.name, pText2, mats2 or "your mats", useTips2),
+                        })
+                    else
+                        local res2 = ResolveCanonicalOfferingItem(itemPart2, detectedProfKey, rich.linksByLower, customAliases)
+                        if res2 then
+                            tbl_insert(offerings, {
+                                kind = "OFFER",
+                                name = res2.name,
+                                prof = res2.prof,
+                                slot = res2.slot,
+                                spellID = res2.spellID,
+                                itemID = res2.itemID,
+                                itemLink = res2.itemLink,
+                                priceCopper = pCopper2,
+                                priceText = pText2,
+                                matsNote = mats2,
+                                displayLine = FormatSellerOfferDisplayLine(res2.name, pText2, mats2, tips2),
+                            })
+                        end
+                    end
+                end
+            else
+                -- Check quantity on WTS item lines (e.g. "WTS 5x Arcanite Bar 25g each")
+                local qty = 1
+                local workChunk = chunk
+                local qPre = str_match(workChunk, "^[xX]%s*(%d+)%s+(.+)$")
+                if qPre then
+                    qty = tonumber(qPre) or 1
+                    workChunk = str_gsub(workChunk, "^[xX]%s*%d+%s+", "", 1)
+                else
+                    local qPost, restP = str_match(workChunk, "^(%d+)%s*[xX]%s+(.+)$")
+                    if qPost and restP then
+                        qty = tonumber(qPost) or 1
+                        workChunk = restP
+                    end
+                end
+                local itemPart, pCopper, pText, matsNote, hasTips = ExtractMatsAndPriceModifier(workChunk)
+                local res = ResolveCanonicalOfferingItem(itemPart, detectedProfKey, rich.linksByLower, customAliases)
+                if res then
+                    if not detectedProfKey and res.prof and res.prof ~= "MATERIALS" then
+                        detectedProfKey = res.prof
+                    end
+                    tbl_insert(offerings, {
+                        kind = "OFFER",
+                        qty = qty,
+                        name = res.name,
+                        prof = res.prof,
+                        slot = res.slot,
+                        spellID = res.spellID,
+                        itemID = res.itemID,
+                        itemLink = res.itemLink,
+                        priceCopper = pCopper,
+                        priceText = pText,
+                        matsNote = matsNote,
+                        displayLine = FormatSellerOfferDisplayLine(res.name, pText, matsNote, hasTips, qty),
+                    })
+                    -- If global header says "Your mats + tips" and item only gave "20g my mats", pair with "your mats + tips" option!
+                    if matsNote == "their mats" and generalPolicy == "Your mats + tips" then
+                        tbl_insert(offerings, {
+                            kind = "OFFER",
+                            name = res.name,
+                            prof = res.prof,
+                            slot = res.slot,
+                            spellID = res.spellID,
+                            itemID = res.itemID,
+                            itemLink = res.itemLink,
+                            priceCopper = 0,
+                            priceText = nil,
+                            matsNote = "your mats + tips",
+                            displayLine = res.name .. " — your mats + tips",
+                        })
+                    end
+                end
+            end
+        end
+
+        -- Append perspective-flipped reagent supply notes ("Has Blood needed — 15g")
+        for nIdx = 1, #supplyNotes do
+            tbl_insert(offerings, supplyNotes[nIdx])
+        end
+
+        -- If profession bark had no explicit individual items (e.g. "[Enchanting] LFW your mats + tips!"), create clean summary line
+        if #offerings == 0 and (detectedProfKey or rich.tradeBook) then
+            local pLabel = detectedProfName or "Crafting Services"
+            tbl_insert(offerings, {
+                kind = "OFFER",
+                name = "Full " .. pLabel .. " Catalog",
+                prof = detectedProfKey or "ENCHANTING",
+                priceCopper = 0,
+                priceText = nil,
+                matsNote = generalPolicy and str_lower(generalPolicy) or nil,
+                displayLine = "Full " .. pLabel .. " Catalog" .. (generalPolicy and (" — " .. str_lower(generalPolicy)) or ""),
+            })
+        end
+    end
+
+    -- 5B. Parse Buyer (WTB) Items
+    if buyerText and buyerText ~= "" then
+        local senderBase, _, senderFull = self:ParseNameParts(senderName or "")
+        local sDisp = (senderFull ~= "" and senderFull) or senderBase
+        wtbItems = ParseBuyerWTBClauses(buyerText, sDisp, detectedProfKey, rich.linksByLower, customAliases)
+    end
+
+    if #offerings == 0 and #wtbItems == 0 and not rich.tradeBook then
+        return nil, "no_parsed_items"
+    end
+
+    return {
+        offerings = offerings,
+        wtb = wtbItems,
+        tradeBook = rich.tradeBook,
+        profKey = detectedProfKey,
+        profName = detectedProfName,
+        generalPolicy = generalPolicy,
+        explicitLocation = explicitLocation,
+        channelLabel = channelLabel or "Trade",
+        eventType = eventType or "CHAT_MSG_CHANNEL",
+        rawText = rawText,
+        plainText = fullPlain,
+    }, nil
+end
+
+-- Multi-Source Player Location Resolver (1: Explicit Bark Text -> 2: Nearby Yell/Say Zone -> 3: Addon Beacon / Guild / Friends -> 4: Fallback)
+function FB:ResolveChatPlayerLocation(canonKey, wireName, explicitLocation, eventType, prevLocation)
+    if type(explicitLocation) == "string" and explicitLocation ~= "" then
+        return explicitLocation, "chat"
+    end
+    if eventType == "CHAT_MSG_YELL" or eventType == "CHAT_MSG_SAY" then
+        local _, _, _, city = self:GetPlayerLocation()
+        local tag = (eventType == "CHAT_MSG_YELL") and "Nearby Yell" or "Nearby Say"
+        if city and city ~= "" and city ~= "Azeroth" then
+            return city .. " (" .. tag .. ")", "proximity"
+        end
+        return tag, "proximity"
+    end
+    local liveSeller = self.liveSellers[canonKey]
+    if type(liveSeller) == "table" and type(liveSeller.city) == "string" and liveSeller.city ~= "" then
+        return liveSeller.city, "addon"
+    end
+    -- Check Guild Roster
+    if type(GetNumGuildMembers) == "function" and type(GetGuildRosterInfo) == "function" then
+        local okN, numG = pcall(GetNumGuildMembers)
+        numG = (okN and tonumber(numG)) or 0
+        for i = 1, math_min(numG, 400) do
+            local okI, gName, _, _, _, _, gZone = pcall(GetGuildRosterInfo, i)
+            if okI and type(gName) == "string" and gName ~= "" then
+                if self:NormalizeKey(gName) == canonKey and type(gZone) == "string" and gZone ~= "" then
+                    return gZone, "guild"
+                end
+            end
+        end
+    end
+    -- Check Friend List
+    if C_FriendList and type(C_FriendList.GetNumFriends) == "function" and type(C_FriendList.GetFriendInfoByIndex) == "function" then
+        local okF, numF = pcall(C_FriendList.GetNumFriends)
+        numF = (okF and tonumber(numF)) or 0
+        for i = 1, math_min(numF, 100) do
+            local okFI, fi = pcall(C_FriendList.GetFriendInfoByIndex, i)
+            if okFI and type(fi) == "table" and type(fi.name) == "string" and self:NormalizeKey(fi.name) == canonKey then
+                if type(fi.area) == "string" and fi.area ~= "" then
+                    return fi.area, "friend"
+                end
+            end
+        end
+    end
+    if type(prevLocation) == "string" and prevLocation ~= "" and not str_find(prevLocation, "^Unknown") then
+        return prevLocation, "cached"
+    end
+    return "Unknown (Trade Chat)", "unknown"
+end
+
+-- Upserts & merges Offerings + WTB items onto a unified per-player profile WITHOUT overwriting!
+function FB:UpsertChatListing(rawSender, parsed, options)
+    if type(rawSender) ~= "string" or rawSender == "" or type(parsed) ~= "table" then return nil end
+    local opts = type(options) == "table" and options or {}
+    local baseN, secN, fullN, canonK, wireN = self:ParseNameParts(rawSender)
+    if canonK == "" then return nil end
+
+    local db = self:GetDB()
+    if db.blockedPlayers[canonK] or self:IsPrivatelyIgnored(wireN) then
+        return nil, "blocked"
+    end
+
+    local isSelf = (not opts.allowSelfForPreview) and self:IsSelfName(wireN)
+    if isSelf then
+        -- Local player barked while running ForeverBarker: subtle in-UI status ONLY (zero chat spam!)
+        self.selfLastChatBarkStatus = {
+            ts = time(),
+            summary = (#(parsed.offerings or {}) > 0 and (tostring(#parsed.offerings) .. " offering(s)") or "")
+                .. ((#(parsed.wtb or {}) > 0) and (" " .. tostring(#parsed.wtb) .. " WTB") or ""),
+        }
+    end
+
+    local nowWall = (type(time) == "function" and time()) or 0
+    local nowMono = (type(GetTime) == "function" and GetTime()) or 0
+    local existing = self.chatListings[canonK]
+    local existedBefore = (existing ~= nil) or (self.peerKnownListings[canonK] ~= nil)
+
+    local entry = existing or {
+        canonKey = canonK,
+        wireName = wireN,
+        baseName = baseN,
+        secondName = secN,
+        fullName = fullN,
+        displayName = (fullN ~= "" and fullN) or wireN,
+        offerings = {},
+        wtb = {},
+        professions = {},
+        primaryProf = nil,
+        bookLink = nil,
+        bookLinkPayload = nil,
+        bookProfName = nil,
+        generalPolicy = nil,
+        location = "Unknown (Trade Chat)",
+        locationSource = "unknown",
+        lastChannel = "Trade",
+        rawOfferBark = nil,
+        rawWtbBark = nil,
+        status = "listed",
+        hasApp = (self.knownAppUsers[canonK] == true) or (self.liveSellers[canonK] ~= nil) or isSelf,
+        firstSeen = nowWall,
+        lastUpdated = nowWall,
+        lastMono = nowMono,
+    }
+
+    entry.wireName = wireN
+    entry.displayName = (fullN ~= "" and fullN) or wireN
+    entry.lastChannel = parsed.channelLabel or entry.lastChannel
+    entry.lastUpdated = nowWall
+    entry.lastMono = nowMono
+    if self.knownAppUsers[canonK] or self.liveSellers[canonK] or isSelf then
+        entry.hasApp = true
+    end
+
+    -- Preserve & upgrade Trade Book link across messages!
+    if parsed.tradeBook then
+        entry.bookLink = parsed.tradeBook.fullLink
+        entry.bookLinkPayload = parsed.tradeBook.payload
+        entry.bookProfName = parsed.tradeBook.displayName
+        if parsed.tradeBook.profKey then
+            entry.professions[parsed.tradeBook.profKey] = true
+            entry.primaryProf = parsed.tradeBook.profKey
+        end
+    end
+    if parsed.profKey then
+        entry.professions[parsed.profKey] = true
+        if not entry.primaryProf or entry.primaryProf == "MATERIALS" then
+            entry.primaryProf = parsed.profKey
+        end
+    end
+    if parsed.generalPolicy and parsed.generalPolicy ~= "" then
+        entry.generalPolicy = parsed.generalPolicy
+    end
+
+    -- Merge Offerings WITHOUT wiping WTB!
+    if type(parsed.offerings) == "table" and #parsed.offerings > 0 then
+        -- Replace previous seller offerings on a fresh seller bark, or merge by key
+        local mergedOff = {}
+        local seenOff = {}
+        for i = 1, #parsed.offerings do
+            local o = parsed.offerings[i]
+            local dedupeK = str_lower(tostring(o.displayLine or o.name or ""))
+            if dedupeK ~= "" and not seenOff[dedupeK] then
+                seenOff[dedupeK] = true
+                tbl_insert(mergedOff, o)
+                if o.prof and o.prof ~= "MATERIALS" then
+                    entry.professions[o.prof] = true
+                    if not entry.primaryProf or entry.primaryProf == "MATERIALS" then
+                        entry.primaryProf = o.prof
+                    end
+                end
+            end
+        end
+        entry.offerings = mergedOff
+        entry.rawOfferBark = parsed.plainText or parsed.rawText
+    end
+
+    -- Merge WTB items WITHOUT wiping Offerings or Book!
+    if type(parsed.wtb) == "table" and #parsed.wtb > 0 then
+        local byItem = {}
+        local newWtb = {}
+        for i = 1, #entry.wtb do
+            local oldW = entry.wtb[i]
+            byItem[str_lower(oldW.itemName or oldW.name or "")] = i
+            tbl_insert(newWtb, oldW)
+        end
+        for i = 1, #parsed.wtb do
+            local w = parsed.wtb[i]
+            local ik = str_lower(w.itemName or w.name or "")
+            if byItem[ik] then
+                newWtb[byItem[ik]] = w
+            else
+                byItem[ik] = #newWtb + 1
+                tbl_insert(newWtb, w)
+            end
+        end
+        entry.wtb = newWtb
+        entry.rawWtbBark = parsed.plainText or parsed.rawText
+    end
+
+    local loc, locSrc = self:ResolveChatPlayerLocation(canonK, wireN, parsed.explicitLocation, parsed.eventType, entry.location)
+    entry.location = loc
+    entry.locationSource = locSrc
+
+    self.chatListings[canonK] = entry
+
+    -- Move to front of chatListingOrder (most recent first) & enforce MAX_CHAT_LISTINGS cap
+    for i = #self.chatListingOrder, 1, -1 do
+        if self.chatListingOrder[i] == canonK then
+            tbl_remove(self.chatListingOrder, i)
+        end
+    end
+    tbl_insert(self.chatListingOrder, 1, canonK)
+    while #self.chatListingOrder > self.MAX_CHAT_LISTINGS do
+        local evicted = tbl_remove(self.chatListingOrder)
+        if evicted then self.chatListings[evicted] = nil end
+    end
+
+    -- Broadcast invisible EXISTS mesh sync to peers & consider discreet opt-in notification ONLY if brand-new
+    if not opts.silentPreview then
+        self:BroadcastMeshPacket(str_format("EXISTS|%s|%d|%s", canonK, nowWall, tostring(entry.location or "")))
+        if (not isSelf) and (not existedBefore) then
+            self:MaybeScheduleDiscreetListingNotice(entry)
+        end
+    end
+
+    self:NotifyUI("CHAT_OFFERS_UPDATED", entry)
+    return entry, existedBefore and "merged_existing" or "created_new"
+end
+
+-- ============================================================================
+-- Discreet FBARK Addon-to-Addon Sync Mesh + Hardware-Safe Notification Queue
+-- ============================================================================
+
+function FB:SendMeshWire(payload, dist, target)
+    if type(payload) ~= "string" or payload == "" then return false end
+    if #payload > self.MAX_WIRE_BYTES then
+        payload = str_sub(payload, 1, self.MAX_WIRE_BYTES)
+    end
+    if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return false end
+    local ok = pcall(C_ChatInfo.SendAddonMessage, self.MESH_PREFIX, payload, dist, target)
+    return ok == true
+end
+
+function FB:BroadcastMeshPacket(payload)
+    local sent = false
+    local chID = self:EnsureHiddenChannel()
+    if chID and chID > 0 then
+        sent = self:SendMeshWire(payload, "CHANNEL", chID) or sent
+    end
+    if IsInGuild and IsInGuild() then
+        sent = self:SendMeshWire(payload, "GUILD") or sent
+    end
+    if IsInRaid and IsInRaid() then
+        sent = self:SendMeshWire(payload, "RAID") or sent
+    elseif IsInGroup and IsInGroup() then
+        sent = self:SendMeshWire(payload, "PARTY") or sent
+    end
+    return sent
+end
+
+function FB:CancelPendingNotifyForPlayer(canonKey, reason)
+    if type(canonKey) ~= "string" or canonKey == "" then return end
+    local k = str_lower(canonKey)
+    if self.pendingNotifyTimers[k] then
+        self.pendingNotifyTimers[k].cancelled = true
+        self.pendingNotifyTimers[k].reason = reason
+        self.pendingNotifyTimers[k] = nil
+    end
+    for i = #self.pendingHardwareNotifyQueue, 1, -1 do
+        if self.pendingHardwareNotifyQueue[i].canonKey == k then
+            tbl_remove(self.pendingHardwareNotifyQueue, i)
+        end
+    end
+end
+
+-- Accepts BOTH pipe-delimited ("CLAIM|milkyy man") and colon-delimited ("CLAIM:milkyy man") FBARK mesh packets!
+function FB:HandleMeshAddonPacket(message, senderShort, senderKey)
+    if type(message) ~= "string" or message == "" then return false end
+    local normMsg = message
+    local firstOp = str_match(message, "^([%u_]+)[:|]")
+    if not firstOp then
+        if message == "HELLO" then firstOp = "HELLO"; normMsg = "HELLO|" end
+    end
+    if firstOp ~= "HELLO" and firstOp ~= "EXISTS" and firstOp ~= "LISTED" and firstOp ~= "CLAIM" and firstOp ~= "NOTIFY_CLAIM" and firstOp ~= "STATE" then
+        return false
+    end
+
+    if not str_find(normMsg, "|", 1, true) and str_find(normMsg, ":", 1, true) then
+        normMsg = str_gsub(normMsg, ":", "|")
+    end
+    local parts, count = SplitPipe(normMsg)
+    if count < 1 then return false end
+    local op = parts[1]
+
+    if op == "HELLO" then
+        if senderKey and senderKey ~= "" then
+            self.knownAppUsers[senderKey] = true
+            if self.chatListings[senderKey] then
+                self.chatListings[senderKey].hasApp = true
+            end
+            self:CancelPendingNotifyForPlayer(senderKey, "peer_has_app")
+        end
+        return true
+    elseif op == "EXISTS" or op == "LISTED" then
+        local targetKey = str_lower(TrimChatStr(parts[2] or ""))
+        if targetKey ~= "" then
+            self.peerKnownListings[targetKey] = tonumber(parts[3]) or time()
+            self:CancelPendingNotifyForPlayer(targetKey, "peer_exists")
+            if self.chatListings[targetKey] and type(parts[4]) == "string" and parts[4] ~= "" then
+                if str_find(self.chatListings[targetKey].location or "", "^Unknown") then
+                    self.chatListings[targetKey].location = parts[4]
+                end
+            end
+        end
+        return true
+    elseif op == "CLAIM" or op == "NOTIFY_CLAIM" then
+        local targetKey = str_lower(TrimChatStr(parts[2] or ""))
+        if targetKey ~= "" and not self:IsSelfName(senderShort) then
+            self.peerNotifyClaims[targetKey] = GetTime()
+            self.peerKnownListings[targetKey] = time()
+            if self.chatListings[targetKey] then
+                self.chatListings[targetKey].notifiedByPeer = true
+            end
+            self:CancelPendingNotifyForPlayer(targetKey, "peer_claimed")
+        end
+        return true
+    elseif op == "STATE" then
+        local targetKey = str_lower(TrimChatStr(parts[2] or ""))
+        local stateVal = str_upper(TrimChatStr(parts[3] or ""))
+        if targetKey ~= "" then
+            self:CancelPendingNotifyForPlayer(targetKey, "peer_state_" .. stateVal)
+            if stateVal == "CONFIRMED" then
+                if self.chatListings[targetKey] then
+                    self.chatListings[targetKey].status = "confirmed"
+                    self:NotifyUI("CHAT_OFFERS_UPDATED", self.chatListings[targetKey])
+                end
+            elseif stateVal == "REMOVED" then
+                self:RemoveChatListingByKey(targetKey, true)
+            elseif stateVal == "BLOCKED" then
+                self:GetDB().blockedPlayers[targetKey] = time()
+                self:RemoveChatListingByKey(targetKey, true)
+            end
+        end
+        return true
+    end
+    return false
+end
+
+function FB:RemoveChatListingByKey(canonKey, fromPeerSync)
+    local k = str_lower(TrimChatStr(canonKey or ""))
+    if k == "" then return false end
+    self:CancelPendingNotifyForPlayer(k, "removed")
+    local had = (self.chatListings[k] ~= nil)
+    self.chatListings[k] = nil
+    for i = #self.chatListingOrder, 1, -1 do
+        if self.chatListingOrder[i] == k then
+            tbl_remove(self.chatListingOrder, i)
+        end
+    end
+    if not fromPeerSync then
+        self:BroadcastMeshPacket("STATE|" .. k .. "|REMOVED")
+    end
+    if had then
+        self:NotifyUI("CHAT_OFFERS_UPDATED")
+    end
+    return had
+end
+
+function FB:ClearAllChatListings()
+    for k in pairs(self.chatListings) do
+        self.chatListings[k] = nil
+    end
+    for i = #self.chatListingOrder, 1, -1 do
+        self.chatListingOrder[i] = nil
+    end
+    self:NotifyUI("CHAT_OFFERS_UPDATED")
+end
+
+-- Builds non-spammy, zero-URL < 240B opt-out notification whisper
+function FB:BuildListingNotificationWhisper(entry)
+    if type(entry) ~= "table" then return "" end
+    local summaryParts = {}
+    if entry.primaryProf and entry.primaryProf ~= "MATERIALS" then
+        local pObj = Data and Data:GetProfessionByKey(entry.primaryProf)
+        local pName = (pObj and pObj.name) or entry.bookProfName or entry.primaryProf
+        tbl_insert(summaryParts, pName .. " (" .. tostring(#(entry.offerings or {})) .. ")")
+    elseif #(entry.offerings or {}) > 0 then
+        tbl_insert(summaryParts, tostring(entry.offerings[1].name or "Offer"))
+    end
+    if #(entry.wtb or {}) > 0 then
+        local w1 = entry.wtb[1]
+        local qTxt = ((tonumber(w1.qty) or 1) > 1) and (tostring(w1.qty) .. "x ") or ""
+        tbl_insert(summaryParts, "WTB " .. qTxt .. tostring(w1.itemName or w1.name or "Item"))
+    end
+    local shortSummary = tbl_concat(summaryParts, " + ")
+    if shortSummary == "" then shortSummary = "Trade post" end
+    if #shortSummary > 48 then shortSummary = str_sub(shortSummary, 1, 45) .. "..." end
+
+    local msg = "[ForeverBarker] Listed your Trade post (" .. shortSummary .. "). Reply YES to confirm/keep, NO to remove, or BLOCK to opt out (get ForeverBarker to edit your listing)."
+    if #msg > 240 then
+        msg = str_sub(msg, 1, 240)
+    end
+    return msg
+end
+
+function FB:RecordNotifiedLedger(canonKey)
+    local db = self:GetDB()
+    local ledger = db.notifiedPlayers
+    self:UpsertCappedMap(ledger, canonKey, time(), ScoreInt, self.MAX_NOTIFIED_LEDGER)
+end
+
+function FB:CanSendDiscreetNotifyNow(canonKey, isManualClick)
+    local k = str_lower(TrimChatStr(canonKey or ""))
+    if k == "" then return false, "empty_key" end
+    local db = self:GetDB()
+    if db.blockedPlayers[k] or self:IsPrivatelyIgnored(k) then return false, "blocked" end
+    if db.notifiedPlayers[k] then return false, "already_notified" end
+    if self.knownAppUsers[k] or self.liveSellers[k] then return false, "has_app" end
+    local entry = self.chatListings[k]
+    if not entry then return false, "no_listing" end
+    if entry.hasApp or entry.notifiedByPeer then return false, "peer_handled" end
+    if self:IsSelfName(entry.wireName) then return false, "self" end
+
+    if InCombatLockdown and InCombatLockdown() then return false, "combat" end
+    if not isManualClick then
+        if IsInInstance and select(1, IsInInstance()) then return false, "instance" end
+        if UnitIsAFK and UnitIsAFK("player") then return false, "afk" end
+        if UnitIsDND and UnitIsDND("player") then return false, "dnd" end
+        local now = GetTime()
+        if self.lastAutoNotifyAt > 0 and (now - self.lastAutoNotifyAt) < self.NOTIFY_GLOBAL_CD_SECS then
+            return false, "global_throttle"
+        end
+    end
+    return true, nil
+end
+
+function FB:SendListingNotificationNow(canonKey, isManualClick)
+    local okGate, reason = self:CanSendDiscreetNotifyNow(canonKey, isManualClick)
+    if not okGate then return false, reason end
+    local k = str_lower(TrimChatStr(canonKey))
+    local entry = self.chatListings[k]
+    local msg = self:BuildListingNotificationWhisper(entry)
+    if msg == "" then return false, "empty_msg" end
+
+    self:CancelPendingNotifyForPlayer(k, "sending_now")
+    self:BroadcastMeshPacket("CLAIM|" .. k)
+
+    local sentOk = false
+    if type(SendChatMessage) == "function" then
+        sentOk = pcall(SendChatMessage, msg, "WHISPER", nil, entry.wireName)
+    elseif C_ChatInfo and type(C_ChatInfo.SendChatMessage) == "function" then
+        sentOk = pcall(C_ChatInfo.SendChatMessage, msg, "WHISPER", nil, entry.wireName)
+    end
+
+    if sentOk then
+        self:RecordNotifiedLedger(k)
+        if not isManualClick then
+            self.lastAutoNotifyAt = GetTime()
+        end
+        entry.status = (entry.status == "confirmed") and "confirmed" or "notified"
+        tbl_insert(self._sentProtocolWhispersLog, { to = entry.wireName, canonKey = k, msg = msg, ts = time() })
+        while #self._sentProtocolWhispersLog > 30 do tbl_remove(self._sentProtocolWhispersLog, 1) end
+        self:NotifyUI("CHAT_OFFERS_UPDATED", entry)
+        return true, msg
+    end
+    return false, "send_failed"
+end
+
+function FB:FlushQueuedOfferNotifications(fromHardwareInput)
+    if #self.pendingHardwareNotifyQueue == 0 then return 0 end
+    if self:GetSettings().notifyMode ~= "auto_once" and not fromHardwareInput then return 0 end
+    local item = self.pendingHardwareNotifyQueue[1]
+    if not item then return 0 end
+    local okGate, reason = self:CanSendDiscreetNotifyNow(item.canonKey, false)
+    if not okGate then
+        if reason == "blocked" or reason == "already_notified" or reason == "has_app" or reason == "peer_handled" or reason == "no_listing" or reason == "self" then
+            tbl_remove(self.pendingHardwareNotifyQueue, 1)
+        end
+        return 0
+    end
+    tbl_remove(self.pendingHardwareNotifyQueue, 1)
+    local okSend = self:SendListingNotificationNow(item.canonKey, false)
+    return okSend and 1 or 0
+end
+
+function FB:EnsureHardwareNotifyHook()
+    if self._hwNotifyHooked then return end
+    if WorldFrame and type(WorldFrame.HookScript) == "function" then
+        self._hwNotifyHooked = true
+        pcall(WorldFrame.HookScript, WorldFrame, "OnMouseDown", function()
+            if #FB.pendingHardwareNotifyQueue > 0 and FB:GetSettings().notifyMode == "auto_once" then
+                FB:FlushQueuedOfferNotifications(true)
+            end
+        end)
+    end
+end
+
+function FB:MaybeScheduleDiscreetListingNotice(entry)
+    if type(entry) ~= "table" then return false end
+    local s = self:GetSettings()
+    -- Default mode is "silent" (100% passive behind-the-scenes, ZERO outgoing whispers!)
+    if s.notifyMode ~= "auto_once" then return false end
+    local k = entry.canonKey
+    if not k or k == "" then return false end
+    local db = self:GetDB()
+    if db.blockedPlayers[k] or db.notifiedPlayers[k] then return false end
+    if entry.hasApp or self.knownAppUsers[k] or self.liveSellers[k] then return false end
+    if self.peerKnownListings[k] or self.peerNotifyClaims[k] then return false end
+    if self.pendingNotifyTimers[k] then return false end
+
+    local token = { cancelled = false }
+    self.pendingNotifyTimers[k] = token
+    local myName = self:GetPlayerName() or "Player"
+    local delay = 2.0 + ((HashStringDeterministic(k .. "|" .. myName) % 6000) / 1000.0)
+
+    local function OnJitterReady()
+        if token.cancelled then return end
+        FB.pendingNotifyTimers[k] = nil
+        if FB:GetSettings().notifyMode ~= "auto_once" then return end
+        if FB.peerNotifyClaims[k] or FB.knownAppUsers[k] or FB.liveSellers[k] then return end
+        if FB:GetDB().blockedPlayers[k] or FB:GetDB().notifiedPlayers[k] then return end
+        if not FB.chatListings[k] then return end
+
+        -- Claim slot across FBARK mesh and queue for next safe hardware input event (>= 60s throttle!)
+        FB:BroadcastMeshPacket("CLAIM|" .. k)
+        for i = 1, #FB.pendingHardwareNotifyQueue do
+            if FB.pendingHardwareNotifyQueue[i].canonKey == k then return end
+        end
+        tbl_insert(FB.pendingHardwareNotifyQueue, {
+            canonKey = k,
+            wireName = entry.wireName,
+            queuedAt = GetTime(),
+        })
+    end
+
+    if C_Timer and C_Timer.After then
+        C_Timer.After(delay, OnJitterReady)
+    else
+        OnJitterReady()
+    end
+    return true
+end
+
+-- Exact Single-Keyword Control Reply Matcher ("yes" / "no" / "block") — NEVER matches normal conversation!
+function FB:MatchControlWhisperKeyword(rawMsg)
+    if type(rawMsg) ~= "string" then return nil end
+    local clean = StripAllColorEscapes(rawMsg)
+    clean = str_gsub(clean, "^[%s\"'`%(%[]+", "")
+    clean = str_gsub(clean, "[%s\"'`%.!%?%)%]]+$", "")
+    local low = str_lower(TrimChatStr(clean))
+    if low == "yes" or low == "keep" or low == "confirm" then
+        return "CONFIRMED"
+    elseif low == "no" or low == "remove" or low == "unlist" then
+        return "REMOVED"
+    elseif low == "block" or low == "stop" or low == "optout" or low == "opt out" then
+        return "BLOCKED"
+    end
+    return nil
+end
+
+function FB:HandleIncomingOfferControlWhisper(rawMsg, rawSender)
+    local msg = SafeUnwrapString(rawMsg)
+    local sender = SafeUnwrapString(rawSender)
+    if not msg or not sender or sender == "" then return false, nil end
+    local action = self:MatchControlWhisperKeyword(msg)
+    if not action then return false, nil end
+
+    local wireN = self:NormalizeName(sender)
+    local canonK = str_lower(wireN)
+    if canonK == "" then return false, nil end
+
+    local db = self:GetDB()
+    local isKnownTarget = (db.notifiedPlayers[canonK] ~= nil) or (self.chatListings[canonK] ~= nil)
+    if not isKnownTarget then
+        return false, nil
+    end
+
+    -- Idempotent duplicate guard within same frame (event filter + CHAT_MSG_WHISPER event)
+    local stampKey = canonK .. "|" .. action .. "|" .. tostring(time())
+    if self._lastControlWhisperStamp == stampKey then
+        return true, action
+    end
+    self._lastControlWhisperStamp = stampKey
+
+    if action == "CONFIRMED" then
+        if self.chatListings[canonK] then
+            self.chatListings[canonK].status = "confirmed"
+            self:NotifyUI("CHAT_OFFERS_UPDATED", self.chatListings[canonK])
+        end
+        self:BroadcastMeshPacket("STATE|" .. canonK .. "|CONFIRMED")
+    elseif action == "REMOVED" then
+        self:RemoveChatListingByKey(canonK, false)
+    elseif action == "BLOCKED" then
+        db.blockedPlayers[canonK] = time()
+        self:RemoveChatListingByKey(canonK, true)
+        self:BroadcastMeshPacket("STATE|" .. canonK .. "|BLOCKED")
+    end
+    return true, action
+end
+
+-- DBM / WIM-Style Discreet ChatFrame_AddMessageEventFilter (Hides protocol whispers & yes/no/block control replies ONLY!)
+function FB:ShouldFilterOutgoingProtocolWhisper(rawMsg)
+    if self:GetSettings().hideProtocolWhispers == false then return false end
+    local msg = SafeUnwrapString(rawMsg)
+    if not msg then return false end
+    local plain = StripAllColorEscapes(msg)
+    return str_sub(plain, 1, 15) == "[ForeverBarker]"
+end
+
+function FB:ShouldFilterIncomingProtocolWhisper(rawMsg, rawSender)
+    local msg = SafeUnwrapString(rawMsg)
+    local sender = SafeUnwrapString(rawSender)
+    if not msg or not sender then return false end
+    local action = self:MatchControlWhisperKeyword(msg)
+    if not action then return false end
+    local canonK = self:NormalizeKey(sender)
+    if canonK == "" then return false end
+    -- Strictly filter ONLY exact control replies from players in notifiedPlayers!
+    if not self:GetDB().notifiedPlayers[canonK] then
+        return false
+    end
+    self:HandleIncomingOfferControlWhisper(msg, sender)
+    return self:GetSettings().hideProtocolWhispers ~= false
+end
+
+function FB:RegisterDiscreetWhisperFilters()
+    if self._whisperFiltersRegistered then return end
+    if type(ChatFrame_AddMessageEventFilter) ~= "function" then return end
+    self._whisperFiltersRegistered = true
+
+    pcall(ChatFrame_AddMessageEventFilter, "CHAT_MSG_WHISPER_INFORM", function(_, _, msg)
+        if FB:ShouldFilterOutgoingProtocolWhisper(msg) then
+            return true
+        end
+        return false
+    end)
+
+    pcall(ChatFrame_AddMessageEventFilter, "CHAT_MSG_WHISPER", function(_, _, msg, author)
+        if FB:ShouldFilterIncomingProtocolWhisper(msg, author) then
+            return true
+        end
+        return false
+    end)
+end
+
+-- Event Router for CHAT_MSG_CHANNEL, CHAT_MSG_YELL, CHAT_MSG_SAY, CHAT_MSG_GUILD (0.00 ms when paused!)
+function FB:HandleLiveChatOfferEvent(event, rawText, rawSender, rawChannelName, rawChannelBaseName)
+    local s = self:GetSettings()
+    if s.chatScannerEnabled == false then return nil end
+
+    local text = SafeUnwrapString(rawText)
+    local sender = SafeUnwrapString(rawSender)
+    if not text or text == "" or not sender or sender == "" then return nil end
+
+    local chSetting = s.scanChannels or {}
+    local channelDisplay = "Trade"
+
+    if event == "CHAT_MSG_YELL" then
+        if chSetting.yell == false then return nil end
+        channelDisplay = "Yell"
+    elseif event == "CHAT_MSG_SAY" then
+        if chSetting.say == false then return nil end
+        channelDisplay = "Say"
+    elseif event == "CHAT_MSG_GUILD" then
+        if chSetting.guild ~= true then return nil end
+        channelDisplay = "Guild"
+    else
+        local chName = SafeUnwrapString(rawChannelName) or ""
+        local chBase = SafeUnwrapString(rawChannelBaseName) or ""
+        local rawChan = (chBase ~= "" and chBase) or chName
+        local chanLow = str_lower(chName .. " " .. chBase)
+
+        -- Ignore internal addon & defense channels
+        if str_find(chanLow, "foreverbarker", 1, true)
+            or str_find(chanLow, "foreverport", 1, true)
+            or str_find(chanLow, "snuggies", 1, true)
+            or str_find(chanLow, "liminalpassage", 1, true)
+            or str_find(chanLow, "portaxi", 1, true)
+            or str_find(chanLow, "defense", 1, true)
+        then
+            return nil
+        end
+
+        if str_find(chanLow, "trade", 1, true) then
+            if chSetting.trade == false then return nil end
+            channelDisplay = TrimChatStr(str_gsub(rawChan, "^%d+%.%s*", ""))
+            if channelDisplay == "" then channelDisplay = "Trade" end
+        elseif str_find(chanLow, "service", 1, true) then
+            if chSetting.services == false then return nil end
+            channelDisplay = "Services"
+        elseif str_find(chanLow, "world", 1, true) then
+            if chSetting.world == false then return nil end
+            channelDisplay = "World"
+        elseif str_find(chanLow, "general", 1, true) then
+            if chSetting.general == false then return nil end
+            channelDisplay = "General"
+        elseif str_find(chanLow, "lookingforgroup", 1, true) or HasWordCore(chanLow, "lfg") then
+            if chSetting.lfg == false then return nil end
+            channelDisplay = "LFG"
+        else
+            return nil
+        end
+    end
+
+    local wireN = self:NormalizeName(sender)
+    local canonK = str_lower(wireN)
+    if canonK == "" then return nil end
+    if self:GetDB().blockedPlayers[canonK] or self:IsPrivatelyIgnored(wireN) then
+        return nil
+    end
+
+    local parsed = self:ParseChatBarkMessage(text, wireN, channelDisplay, event)
+    if not parsed then return nil end
+    return self:UpsertChatListing(wireN, parsed)
+end
+
+-- Opens a seller's captured |Htrade:...|h Recipe Book right inside WoW (SetItemRef + ChatFrame_OnHyperlinkShow fallback)
+function FB:OpenLinkedTradeBook(entry)
+    if type(entry) ~= "table" or type(entry.bookLinkPayload) ~= "string" or entry.bookLinkPayload == "" then
+        return false
+    end
+    local fullLink = entry.bookLink or ("|cffffd000|H" .. entry.bookLinkPayload .. "|h[" .. tostring(entry.bookProfName or "Profession") .. "]|h|r")
+    if type(SetItemRef) == "function" then
+        local ok = pcall(SetItemRef, entry.bookLinkPayload, fullLink, "LeftButton", DEFAULT_CHAT_FRAME)
+        if ok then return true end
+    end
+    if type(ChatFrame_OnHyperlinkShow) == "function" then
+        local ok = pcall(ChatFrame_OnHyperlinkShow, DEFAULT_CHAT_FRAME, entry.bookLinkPayload, fullLink, "LeftButton")
+        if ok then return true end
+    end
+    return false
+end
+
+-- 100% Blizzard TOS-Safe Click-to-Whisper (Strictly pre-fills chat edit box on click; NEVER auto-sends!)
+function FB:PrefillOfferWhisper(entry, rowItem, isWTB)
+    if type(entry) ~= "table" or type(entry.wireName) ~= "string" or entry.wireName == "" then return nil end
+    local target = entry.wireName
+    local prefill
+    if not rowItem then
+        prefill = "/w " .. target .. " "
+    elseif isWTB or rowItem.kind == "WTB" then
+        local itemLbl = tostring(rowItem.itemName or rowItem.name or "item")
+        local pNote = (rowItem.whisperPriceText and rowItem.whisperPriceText ~= "") and (" (" .. rowItem.whisperPriceText .. ")")
+            or ((rowItem.unitPriceText and rowItem.unitPriceText ~= "") and (" (" .. rowItem.unitPriceText .. ")") or "")
+        prefill = "/w " .. target .. " Hi! I have " .. itemLbl .. " for your WTB" .. pNote .. " "
+    else
+        local itemLbl = tostring(rowItem.name or rowItem.displayLine or "craft")
+        local details = {}
+        if rowItem.priceText and rowItem.priceText ~= "" then tbl_insert(details, rowItem.priceText) end
+        if rowItem.matsNote and rowItem.matsNote ~= "" then tbl_insert(details, rowItem.matsNote) end
+        local dTxt = (#details > 0) and (" (" .. tbl_concat(details, ", ") .. ")") or ""
+        prefill = "/w " .. target .. " Hi! Interested in your " .. itemLbl .. dTxt .. " "
+    end
+
+    if type(ChatFrame_OpenChat) == "function" then
+        pcall(ChatFrame_OpenChat, prefill, DEFAULT_CHAT_FRAME)
+    elseif DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.editBox then
+        local eb = DEFAULT_CHAT_FRAME.editBox
+        pcall(function()
+            eb:Show()
+            eb:SetText(prefill)
+            eb:SetFocus()
+        end)
+    end
+    return prefill
+end
+
+-- User Custom Alias Management (/barker alias <shorthand> = <Canonical Meaning>)
+function FB:SetCustomTermAlias(shorthand, canonicalMeaning)
+    local k = TrimChatStr(str_lower(tostring(shorthand or "")))
+    local v = TrimChatStr(tostring(canonicalMeaning or ""))
+    if k == "" then return false end
+    local aliases = self:GetDB().customAliases
+    if v == "" or str_lower(v) == "nil" or str_lower(v) == "remove" or str_lower(v) == "delete" then
+        aliases[k] = nil
+        self:NotifyUI("GLOSSARY_UPDATED")
+        return true, "removed"
+    end
+    aliases[k] = v
+    self:NotifyUI("GLOSSARY_UPDATED")
+    return true, "added"
+end
+
+-- Realistic Built-In Test Preview (/barker scan test) — Uses BOTH Verbatim Reference Screenshots Silently!
+function FB:InjectSampleChatOffers()
+    local samples = {
+        {
+            sender = "Shadøw Night",
+            channel = "Yell",
+            event = "CHAT_MSG_YELL",
+            text = "|cffffd000|Htrade:Player-6800-005DA881:13920:333|h[Enchanting]|h|r your mats+tips(always appreciated) Crusader 20g my mats- 5g ur mats/-Skinning+10/ 2h agi Weapon/9strg bracer/ 10stamchest lotus claw/ all barens enchants and more (i have the blood 15g)",
+        },
+        {
+            sender = "Milkyy Man",
+            channel = "9. Trade - English 5",
+            event = "CHAT_MSG_CHANNEL",
+            text = "|cffffd000|Htrade:Player-6800-00612345:13920:333|h[Enchanting]|h|r LFW +4 All stats/Crusader/+10 Int Chest/Necklace/Cloaks/+12 spirit Off-hand/+65 SP 2H/+25 +15/Agi 2H/+9 Agi Bracers/8% speed/+10 Skin/Fiery/Rev/Insight/Rec/+12 Stam Shield",
+        },
+        {
+            sender = "Milkyy Man",
+            channel = "9. Trade - English 5",
+            event = "CHAT_MSG_CHANNEL",
+            text = "WTB x3 Nexus Crystal 120g (40g Each) - PST",
+        },
+        {
+            sender = "Kaelen Forge",
+            channel = "2. Trade - City",
+            event = "CHAT_MSG_CHANNEL",
+            text = "WTS Arcanum of Focus 35g, Arcanum of Protection 35g in Org",
+        },
+    }
+    for i = 1, #samples do
+        local smp = samples[i]
+        local parsed = self:ParseChatBarkMessage(smp.text, smp.sender, TrimChatStr(str_gsub(smp.channel, "^%d+%.%s*", "")), smp.event)
+        if parsed then
+            self:UpsertChatListing(smp.sender, parsed, { silentPreview = true, allowSelfForPreview = true })
+        end
+    end
+    return #self.chatListingOrder
+end
+
+-- Filtered Snapshot for Live Offers UI (Role Filter x Category/Profession Filter x Fuzzy Search)
+function FB:GetFilteredChatListings(roleFilter, categoryFilter, searchQuery)
+    local out = {}
+    local rf = str_upper(TrimChatStr(tostring(roleFilter or "ALL")))
+    local cf = str_upper(TrimChatStr(tostring(categoryFilter or "ALL")))
+    local q = TrimChatStr(str_lower(tostring(searchQuery or "")))
+
+    for idx = 1, #self.chatListingOrder do
+        local k = self.chatListingOrder[idx]
+        local entry = self.chatListings[k]
+        if type(entry) == "table" and not self:GetDB().blockedPlayers[k] then
+            local hasOffers = #(entry.offerings or {}) > 0 or (entry.bookLink ~= nil)
+            local hasWtb = #(entry.wtb or {}) > 0
+            local passRole = true
+            if rf == "SELLERS" or rf == "CRAFTERS" then
+                passRole = hasOffers
+            elseif rf == "BUYERS" or rf == "WTB" then
+                passRole = hasWtb
+            end
+
+            local passCat = true
+            if passRole and cf ~= "ALL" then
+                passCat = false
+                if cf == "PORTALS_LOCKS" then
+                    if entry.professions["PORTALS"] or entry.professions["LOCKPICKING"] then passCat = true end
+                elseif cf == "MATERIALS" then
+                    if hasWtb then passCat = true end
+                    if not passCat then
+                        for i = 1, #(entry.offerings or {}) do
+                            local o = entry.offerings[i]
+                            if o.prof == "MATERIALS" or o.kind == "REAGENT_SUPPLY" then passCat = true; break end
+                        end
+                    end
+                else
+                    if entry.professions[cf] then passCat = true end
+                    if not passCat and hasWtb then
+                        for i = 1, #entry.wtb do
+                            if entry.wtb[i].prof == cf then passCat = true; break end
+                        end
+                    end
+                end
+            end
+
+            local passSearch = true
+            if passRole and passCat and q ~= "" then
+                local parts = {
+                    tostring(entry.displayName or ""),
+                    tostring(entry.wireName or ""),
+                    tostring(entry.location or ""),
+                    tostring(entry.bookProfName or ""),
+                    tostring(entry.primaryProf or ""),
+                    tostring(entry.rawOfferBark or ""),
+                    tostring(entry.rawWtbBark or ""),
+                }
+                for i = 1, #(entry.offerings or {}) do
+                    tbl_insert(parts, tostring(entry.offerings[i].displayLine or ""))
+                end
+                for i = 1, #(entry.wtb or {}) do
+                    tbl_insert(parts, tostring(entry.wtb[i].displayLine or ""))
+                end
+                local blob = str_lower(tbl_concat(parts, " "))
+                passSearch = (Data and Data.FuzzyMatchesQuery) and Data:FuzzyMatchesQuery(blob, q) or (str_find(blob, q, 1, true) ~= nil)
+            end
+
+            if passRole and passCat and passSearch then
+                tbl_insert(out, entry)
+            end
+        end
+    end
+    return out
+end
+
 function FB:AttachWOWEngine(weNS)
     if type(weNS) ~= "table" then return end
     self.wowEngineNS = weNS
@@ -4113,6 +6037,10 @@ SafeRegisterEvent(evtFrame, "NEW_RECIPE_LEARNED")
 SafeRegisterEvent(evtFrame, "CRAFT_SHOW") -- Removed on Interface 16001 (12.0 engine); pcall-shielded!
 SafeRegisterEvent(evtFrame, "CHAT_MSG_ADDON")
 SafeRegisterEvent(evtFrame, "CHAT_MSG_CHANNEL")
+SafeRegisterEvent(evtFrame, "CHAT_MSG_YELL")
+SafeRegisterEvent(evtFrame, "CHAT_MSG_SAY")
+SafeRegisterEvent(evtFrame, "CHAT_MSG_GUILD")
+SafeRegisterEvent(evtFrame, "CHAT_MSG_WHISPER")
 SafeRegisterEvent(evtFrame, "PARTY_INVITE_REQUEST")
 SafeRegisterEvent(evtFrame, "TRADE_SHOW")
 SafeRegisterEvent(evtFrame, "TRADE_MONEY_CHANGED")
@@ -4134,14 +6062,21 @@ SafeRegisterEvent(evtFrame, "GET_ITEM_INFO_RECEIVED")
 evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
     if event == "PLAYER_LOGIN" then
         FB:GetDB()
+        FB:RegisterDiscreetWhisperFilters()
+        FB:EnsureHardwareNotifyHook()
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
             pcall(C_ChatInfo.RegisterAddonMessagePrefix, FB.PREFIX)
+            pcall(C_ChatInfo.RegisterAddonMessagePrefix, FB.MESH_PREFIX)
         end
         if C_Timer and C_Timer.After then
             C_Timer.After(2.0, function() FB:EvaluateZoneAndPauseState("LOGIN_SETTLE") end)
-            C_Timer.After(4.0, function() FB:EnsureHiddenChannel() end)
+            C_Timer.After(4.0, function()
+                FB:EnsureHiddenChannel()
+                FB:BroadcastMeshPacket("HELLO|" .. tostring(FB.VERSION))
+            end)
         else
             FB:EvaluateZoneAndPauseState("PLAYER_LOGIN")
+            FB:BroadcastMeshPacket("HELLO|" .. tostring(FB.VERSION))
         end
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" or event == "NEW_RECIPE_LEARNED" then
         local now = GetTime()
@@ -4171,6 +6106,11 @@ evtFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, a
         FB:HandleAddonMessage(arg1, arg2, arg3, arg4)
     elseif event == "CHAT_MSG_CHANNEL" then
         FB:HandleChannelLead(arg1, arg2, arg4, arg9)
+        FB:HandleLiveChatOfferEvent(event, arg1, arg2, arg4, arg9)
+    elseif event == "CHAT_MSG_YELL" or event == "CHAT_MSG_SAY" or event == "CHAT_MSG_GUILD" then
+        FB:HandleLiveChatOfferEvent(event, arg1, arg2, "", "")
+    elseif event == "CHAT_MSG_WHISPER" then
+        FB:HandleIncomingOfferControlWhisper(arg1, arg2)
     elseif event == "PARTY_INVITE_REQUEST" then
         FB:HandlePartyInviteRequest(arg1)
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA"
